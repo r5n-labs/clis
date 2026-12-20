@@ -1,62 +1,127 @@
+import { createHash, randomUUID } from "node:crypto";
 import fs from "node:fs";
 import { errorCode } from "./errors";
 import { readTextIfPresentSync } from "./read-text";
 
+export type LockHolder = { readonly content: string; readonly modifiedMs: number };
+
+export type LockFilePolicy = {
+  readonly owner: string;
+  readonly isStale: (holder: LockHolder) => boolean;
+  readonly pollMs: number;
+  readonly timeoutMs: number;
+};
+
+type LockFile = LockHolder & { readonly inode: bigint; readonly modifiedNs: bigint; readonly key: string };
+
 const LOCK_SUFFIX = ".lock";
-const BREAK_SUFFIX = ".break";
+const READ_ONLY = "r";
+const ALREADY_EXISTS = "EEXIST";
+const NOT_FOUND = "ENOENT";
+const GUARD_INFIX = ".break-";
+const KEY_LENGTH = 16;
+const NANOSECONDS_PER_MILLISECOND = 1_000_000n;
 const POLL_INTERVAL_MS = 10;
 const WAIT_TIMEOUT_MS = 10_000;
 const STALE_AFTER_MS = 5_000;
 
 export function withFileLock<T>(path: string, action: () => T): T {
   const lockPath = `${path}${LOCK_SUFFIX}`;
-  const token = crypto.randomUUID();
-  acquire(lockPath, token);
+  const owner = randomUUID();
+  const policy = { isStale: untouchedTooLong, owner, pollMs: POLL_INTERVAL_MS, timeoutMs: WAIT_TIMEOUT_MS };
+  if (!acquireLockFile(lockPath, policy)) {
+    throw new Error(`timed out waiting for ${lockPath}, which another process holds`);
+  }
   try {
     return action();
   } finally {
-    release(lockPath, token);
+    releaseLockFile(lockPath, owner);
   }
 }
 
-function acquire(lockPath: string, token: string): void {
-  const deadline = Date.now() + WAIT_TIMEOUT_MS;
-  while (!tryCreate(lockPath, token)) {
-    if (Date.now() > deadline) throw new Error(`timed out waiting for ${lockPath}, which another process holds`);
-    if (isStale(lockPath)) breakStale(lockPath, token);
-    else Bun.sleepSync(POLL_INTERVAL_MS);
+export function acquireLockFile(path: string, policy: LockFilePolicy): boolean {
+  const deadline = Date.now() + policy.timeoutMs;
+  while (!createLockFile(path, policy.owner)) {
+    if (Date.now() > deadline) return false;
+    if (!breakStaleLock(path, policy)) Bun.sleepSync(policy.pollMs);
+  }
+  return true;
+}
+
+export function releaseLockFile(path: string, owner: string): void {
+  if (readTextIfPresentSync(path) === owner) fs.rmSync(path, { force: true });
+}
+
+function untouchedTooLong(holder: LockHolder): boolean {
+  return Date.now() - holder.modifiedMs > STALE_AFTER_MS;
+}
+
+function breakStaleLock(path: string, policy: LockFilePolicy): boolean {
+  const judged = inspect(path);
+  if (judged === null || !policy.isStale(judged)) return false;
+  const generation = takeGuard(path, judged.key, policy);
+  if (generation === null) return false;
+  const current = inspect(path);
+  const unchanged = current !== null && sameFile(current, judged);
+  if (unchanged && !policy.isStale(current)) {
+    fs.rmSync(guardPath(path, judged.key, generation), { force: true });
+    return false;
+  }
+  if (unchanged) fs.rmSync(path, { force: true });
+  for (let passed = generation; passed >= 0; passed -= 1)
+    fs.rmSync(guardPath(path, judged.key, passed), { force: true });
+  return true;
+}
+
+function takeGuard(path: string, key: string, policy: LockFilePolicy): number | null {
+  for (let generation = 0; ; generation += 1) {
+    const guard = guardPath(path, key, generation);
+    if (createLockFile(guard, policy.owner)) return generation;
+    const holder = inspect(guard);
+    if (holder === null || !policy.isStale(holder)) return null;
   }
 }
 
-function release(lockPath: string, token: string): void {
-  if (readTextIfPresentSync(lockPath) === token) fs.rmSync(lockPath, { force: true });
+function guardPath(path: string, key: string, generation: number): string {
+  return `${path}${GUARD_INFIX}${key}-${generation}`;
 }
 
-function breakStale(lockPath: string, token: string): void {
-  const breakPath = `${lockPath}${BREAK_SUFFIX}`;
-  if (!tryCreate(breakPath, token)) {
-    if (isStale(breakPath)) fs.rmSync(breakPath, { force: true });
-    else Bun.sleepSync(POLL_INTERVAL_MS);
-    return;
-  }
+function createLockFile(path: string, owner: string): boolean {
   try {
-    if (isStale(lockPath)) fs.rmSync(lockPath, { force: true });
-  } finally {
-    release(breakPath, token);
-  }
-}
-
-function tryCreate(path: string, token: string): boolean {
-  try {
-    fs.writeFileSync(path, token, { flag: "wx" });
+    fs.writeFileSync(path, owner, { flag: "wx" });
     return true;
   } catch (error) {
-    if (errorCode(error) === "EEXIST") return false;
+    if (errorCode(error) === ALREADY_EXISTS) return false;
     throw error;
   }
 }
 
-function isStale(path: string): boolean {
-  const modified = fs.statSync(path, { throwIfNoEntry: false })?.mtimeMs;
-  return modified !== undefined && Date.now() - modified > STALE_AFTER_MS;
+function inspect(path: string): LockFile | null {
+  const descriptor = openIfPresent(path);
+  if (descriptor === null) return null;
+  try {
+    const stats = fs.fstatSync(descriptor, { bigint: true });
+    const content = fs.readFileSync(descriptor, "utf8");
+    const key = createHash("sha256")
+      .update(`${stats.ino}:${stats.mtimeNs}:${content}`)
+      .digest("hex")
+      .slice(0, KEY_LENGTH);
+    const modifiedMs = Number(stats.mtimeNs / NANOSECONDS_PER_MILLISECOND);
+    return { content, inode: stats.ino, key, modifiedMs, modifiedNs: stats.mtimeNs };
+  } finally {
+    fs.closeSync(descriptor);
+  }
+}
+
+function openIfPresent(path: string): number | null {
+  try {
+    return fs.openSync(path, READ_ONLY);
+  } catch (error) {
+    if (errorCode(error) === NOT_FOUND) return null;
+    throw error;
+  }
+}
+
+function sameFile(left: LockFile, right: LockFile): boolean {
+  return left.inode === right.inode && left.modifiedNs === right.modifiedNs && left.content === right.content;
 }

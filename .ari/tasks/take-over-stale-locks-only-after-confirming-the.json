@@ -1,0 +1,435 @@
+{
+  "approvals": [],
+  "attempts": 0,
+  "base": "20c7bf5500abda9fcf76aaa8e010c2f5d73c60f6",
+  "contractHash": "1601f701e3a8dba2936f6fffdf384f0475830432f5c01ea82dd1a5e3f4311514",
+  "evidence": [
+    {
+      "at": "2026-12-20T14:07:51.914Z",
+      "gates": [
+        {
+          "checks": [],
+          "details": [],
+          "gate": "artifact",
+          "ok": true,
+          "summary": ".ari/designs/take-over-stale-locks-only-after-confirming-the.md has 14541 bytes, 7 required sections filled, 4 criteria traced"
+        },
+        {
+          "checks": [
+            {
+              "command": "claude -p {prompt} --tools Read,Grep,Glob --permission-mode dontAsk --strict-mcp-config --model opus",
+              "durationMs": 31921,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "review:claude",
+              "ok": true,
+              "outputSha256": "0735381036d4f0f5bef8726062df7d481896e80955292f6445a329c1ac53ff2b",
+              "outputTail": "{\"verdict\":\"pass\",\"findings\":[{\"severity\":\"minor\",\"file\":\".ari/tasks/break-stale-locks-only-after-confirming-the-file.md\",\"line\":1,\"summary\":\"The change adds a second task, 'break-stale-locks-only-after-confirming-the-file', with the same scope, checks and nearly the same criteria as this task. Its design at .ari/designs/break-stale-locks-only-after-confirming-the-file.md is still the empty TODO template. It looks like an abandoned earlier draft of this task. If it is committed, two open tasks cover the same files, which can confuse `ari next` and verify's coverage. It should be removed or blocked as a duplicate before this lands.\"},{\"severity\":\"info\",\"file\":\".ari/designs/take-over-stale-locks-only-after-confirming-the.md\",\"line\":34,\"summary\":\"Hydra's `updateRunnerRecords` currently waits with `await Bun.sleep`. Core's `acquireLockFile` is shown as synchronous, the way `withFileLock` uses `Bun.sleepSync`, so a hydra command waiting on a live holder would block its event loop for up to 10 s. That seems acceptable because only the start, stop, remove, provision, profile and adopt commands call it, and the supervisor does not. The design should still say this, or the policy should allow an async wait.\"},{\"severity\":\"info\",\"file\":\".ari/designs/take-over-stale-locks-only-after-confirming-the.md\",\"line\":37,\"summary\":\"The ariadne lock content changes from a bare pid to a pid line followed by a start-token line. The design covers ari 0.11, whose `parseInt` still reads the pid. The implementation should also check that no other ariadne reader, such as the doctor or the run-state checks, reads a record lock file as a whole pid string.\"}]}",
+              "timedOut": false
+            }
+          ],
+          "details": [
+            "minor .ari/tasks/break-stale-locks-only-after-confirming-the-file.md:1: The change adds a second task, 'break-stale-locks-only-after-confirming-the-file', with the same scope, checks and nearly the same criteria as this task. Its design at .ari/designs/break-stale-locks-only-after-confirming-the-file.md is still the empty TODO template. It looks like an abandoned earlier draft of this task. If it is committed, two open tasks cover the same files, which can confuse `ari next` and verify's coverage. It should be removed or blocked as a duplicate before this lands.",
+            "info .ari/designs/take-over-stale-locks-only-after-confirming-the.md:34: Hydra's `updateRunnerRecords` currently waits with `await Bun.sleep`. Core's `acquireLockFile` is shown as synchronous, the way `withFileLock` uses `Bun.sleepSync`, so a hydra command waiting on a live holder would block its event loop for up to 10 s. That seems acceptable because only the start, stop, remove, provision, profile and adopt commands call it, and the supervisor does not. The design should still say this, or the policy should allow an async wait.",
+            "info .ari/designs/take-over-stale-locks-only-after-confirming-the.md:37: The ariadne lock content changes from a bare pid to a pid line followed by a start-token line. The design covers ari 0.11, whose `parseInt` still reads the pid. The implementation should also check that no other ariadne reader, such as the doctor or the run-state checks, reads a record lock file as a whole pid string."
+          ],
+          "gate": "review",
+          "ok": true,
+          "summary": "the review agent claude passed the change"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "0 changed files inside the scope"
+        }
+      ],
+      "stage": "design",
+      "testHashes": {
+        "packages/core/tests/util/file-lock.test.ts": "5ffa8ccfb7f95b6e3b5bdf96c1afd93fb3cf0d49dc79a34e87614762cb00aa97"
+      },
+      "treeHash": "6a37fc6ae063bcfb14d99314f8a284a0c7228ea1"
+    },
+    {
+      "at": "2026-12-20T14:13:55.254Z",
+      "gates": [
+        {
+          "checks": [],
+          "details": [],
+          "gate": "criteria",
+          "ok": true,
+          "summary": "4 criteria bound to existing checks"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun test packages/core/tests/util/file-lock.test.ts --timeout 60000",
+              "durationMs": 2153,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "core-lock",
+              "ok": true,
+              "outputSha256": "176343eeca3e361f15897fe6a10fe7ee70e0c343a9dc51061c3da8d15023d16e",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 5 pass\n 0 fail\n 20 expect() calls\nRan 5 tests across 1 file. [2.11s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/services/record-lock.test.ts --timeout 60000",
+              "durationMs": 2555,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "ari-lock",
+              "ok": true,
+              "outputSha256": "d8de560166df577376d7e9190a10824c09a192cbdbe0b53fc7f33c8e7b524f08",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 3 pass\n 0 fail\n 13 expect() calls\nRan 3 tests across 1 file. [2.50s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/hydra/tests/runner-records.test.ts --timeout 60000",
+              "durationMs": 11301,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "hydra-records",
+              "ok": true,
+              "outputSha256": "ee920c0da7b97d15f9d203efbbd15c4d783019aed1951e21de019e1f898c287e",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 3 pass\n 0 fail\n 9 expect() calls\nRan 3 tests across 1 file. [11.27s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/core/tests/config-manager.test.ts packages/ariadne/tests/services/store.test.ts packages/hydra/tests/start-stop-regressions.test.ts packages/hydra/tests/runner-safety.test.ts --timeout 60000",
+              "durationMs": 59984,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "unchanged",
+              "ok": true,
+              "outputSha256": "ebb99fa8cd16c2da0834108a03833ee37b330c4163b8de0ee781a9cd0a431b16",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n│\n▲  Config file corrupted at /private/var/folders/2r/wwv5746n76d079xwrrh8nvfm0000gn/T/core-config-O7IjQ7/config.json. Using defaults.\n│\n▲  Config file corrupted at /private/var/folders/2r/wwv5746n76d079xwrrh8nvfm0000gn/T/core-config-hM6Pwm/config.json. Using defaults.\n│\n▲  Config file corrupted at /private/var/folders/2r/wwv5746n76d079xwrrh8nvfm0000gn/T/core-config-7nEDye/config.json. Using defaults.\n│\n▲  Config file corrupted at /private/var/folders/2r/wwv5746n76d079xwrrh8nvfm0000gn/T/core-config-P6jhLW/config.json. Using defaults.\n│\n▲  Config file corrupted at /private/var/folders/2r/wwv5746n76d079xwrrh8nvfm0000gn/T/core-config-4bt9yv/config.json. Using defaults.\n\n 103 pass\n 0 fail\n 289 expect() calls\nRan 103 tests across 4 files. [59.94s]",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "checks",
+          "ok": true,
+          "summary": "4 of 4 checks passed"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun check",
+              "durationMs": 1084,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[0]",
+              "ok": true,
+              "outputSha256": "8b495d9b2c6c248ecf7cf8b3fe47ecbd8616f62cc90ad7ba1592a15e116007c0",
+              "outputTail": "note: tsconfig.json has no files of its own. Checked the projects it references, like tsc -b.\n✓ No type errors in 1,512 files across 7 projects [2.90s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun biome check packages/core",
+              "durationMs": 1158,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[1]",
+              "ok": true,
+              "outputSha256": "43b21d0e13b3439604ca6603c73104431d2310fbe36779befe2f6722aaab6605",
+              "outputTail": "Checked 80 files in 943ms. No fixes applied.",
+              "timedOut": false
+            },
+            {
+              "command": "bun biome check packages/ariadne",
+              "durationMs": 3597,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[2]",
+              "ok": true,
+              "outputSha256": "41ae9c73693085f95a002b7c5ed201bba49f0c5e5703e2049a41ff994e3ff725",
+              "outputTail": "Checked 606 files in 3s. No fixes applied.",
+              "timedOut": false
+            },
+            {
+              "command": "bun biome check packages/hydra",
+              "durationMs": 2486,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[3]",
+              "ok": true,
+              "outputSha256": "96946bd4b936885bf04d621fa23236793597681189bc09545cb23ae9a877026b",
+              "outputTail": "Checked 128 files in 2s. No fixes applied.",
+              "timedOut": false
+            },
+            {
+              "command": "bun run lint:size",
+              "durationMs": 897,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[4]",
+              "ok": true,
+              "outputSha256": "6b06365b98eaad9febc4ff10d7de1e25aa0499cf6765ef931f9f0dfda08d9168",
+              "outputTail": "$ bun tools/scripts/check-file-size.ts\nChecked 1266 tracked TypeScript files; none exceeds 1000 lines.",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "invariants",
+          "ok": true,
+          "summary": "5 of 5 invariants passed"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "10 changed files inside the scope"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "locked",
+          "ok": true,
+          "summary": "0 locked files unchanged"
+        }
+      ],
+      "stage": "implement",
+      "testHashes": {
+        "packages/ariadne/tests/services/record-lock.test.ts": "d31c7795757fe96c73291d4905b2266786e1aed3e793a5295437943b8934ced9",
+        "packages/core/tests/fixtures/lock-holder.ts": "e5b3a7a371149dec79f965898659289494b8736fe2f3914f690f00d678a71663",
+        "packages/core/tests/util/file-lock.test.ts": "0738f019a442dfc21439b49fac93a789fea23225170d92908d8776925017433a",
+        "packages/hydra/tests/runner-records.test.ts": "3330b13b411db6fc5d4304499cc559d6559803635bea231d31794ca3156b9e88"
+      },
+      "treeHash": "7ab91b0803d5e1813399f721faecac10d86bad5a"
+    },
+    {
+      "at": "2026-12-20T15:02:44.759Z",
+      "gates": [
+        {
+          "checks": [
+            {
+              "command": "claude -p {prompt} --tools Read,Grep,Glob --permission-mode dontAsk --strict-mcp-config --model opus",
+              "durationMs": 90829,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "review:claude",
+              "ok": true,
+              "outputSha256": "2cbb44310e689c235929887c1a536d74b4eb90b9783ac6ec5f8f19213aa1b1f4",
+              "outputTail": "{\"verdict\":\"pass\",\"findings\":[{\"severity\":\"minor\",\"file\":\".ari/tasks/break-stale-locks-only-after-confirming-the-file.md\",\"line\":1,\"summary\":\"The change adds a second task contract, 'break-stale-locks-only-after-confirming-the-file', which duplicates this task under an earlier title. Its design file is still the unfilled TODO template. Neither file is the active task's design or contract, so both sit outside what the task may change under .ari/. Committing them leaves an orphaned task that `ari next` can pick up.\"},{\"severity\":\"minor\",\"file\":\"packages/hydra/src/runner-records.ts\",\"line\":73,\"summary\":\"`acquire` now waits with core's `Bun.sleepSync` polling instead of `await Bun.sleep`, so a command waiting on another command's runner-records lock blocks its event loop for up to 10 seconds. While it waits, other async work in the same process stalls, such as the concurrent workers in provision, child-process pipes and timers. The critical section was already synchronous, so correctness is unaffected; only responsiveness changes while another process holds the lock.\"},{\"severity\":\"info\",\"file\":\"packages/core/src/util/file-lock.ts\",\"line\":104,\"summary\":\"A lock's identity is its inode, its modification time in nanoseconds and its content. ariadne's owner text (pid plus start token) is the same every time one process takes a lock, so on file systems with coarse timestamps (HFS+, FAT, some network mounts) an identity could recur after the inode is reused. The safety argument assumes identities never recur. In practice the risk is negligible, because a live owner is never judged stale, but the design document does not state this assumption.\"},{\"severity\":\"info\",\"file\":\"packages/core/src/util/file-lock.ts\",\"line\":70,\"summary\":\"The protocol was checked against the schedule from the counterexample. Because the lock is removed before any guard, a waiter that later takes a guard of the old key always finds the lock changed and leaves it alone. A guard is passed only when stale and is removed only in clean-up after the lock it names is gone. Release removes the lock only while it still holds the owner text. AC-1 to AC-3 are met, and each replacement test fails on the previous code.\"}]}",
+              "timedOut": false
+            }
+          ],
+          "details": [
+            "minor .ari/tasks/break-stale-locks-only-after-confirming-the-file.md:1: The change adds a second task contract, 'break-stale-locks-only-after-confirming-the-file', which duplicates this task under an earlier title. Its design file is still the unfilled TODO template. Neither file is the active task's design or contract, so both sit outside what the task may change under .ari/. Committing them leaves an orphaned task that `ari next` can pick up.",
+            "minor packages/hydra/src/runner-records.ts:73: `acquire` now waits with core's `Bun.sleepSync` polling instead of `await Bun.sleep`, so a command waiting on another command's runner-records lock blocks its event loop for up to 10 seconds. While it waits, other async work in the same process stalls, such as the concurrent workers in provision, child-process pipes and timers. The critical section was already synchronous, so correctness is unaffected; only responsiveness changes while another process holds the lock.",
+            "info packages/core/src/util/file-lock.ts:104: A lock's identity is its inode, its modification time in nanoseconds and its content. ariadne's owner text (pid plus start token) is the same every time one process takes a lock, so on file systems with coarse timestamps (HFS+, FAT, some network mounts) an identity could recur after the inode is reused. The safety argument assumes identities never recur. In practice the risk is negligible, because a live owner is never judged stale, but the design document does not state this assumption.",
+            "info packages/core/src/util/file-lock.ts:70: The protocol was checked against the schedule from the counterexample. Because the lock is removed before any guard, a waiter that later takes a guard of the old key always finds the lock changed and leaves it alone. A guard is passed only when stale and is removed only in clean-up after the lock it names is gone. Release removes the lock only while it still holds the owner text. AC-1 to AC-3 are met, and each replacement test fails on the previous code."
+          ],
+          "gate": "review",
+          "ok": true,
+          "summary": "the review agent claude passed the change"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun test packages/core/tests/util/file-lock.test.ts --timeout 60000",
+              "durationMs": 1904,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "core-lock",
+              "ok": true,
+              "outputSha256": "932223082b6c7478a89a82fad088fd619548a257aaa38bf8f13b32836b629ca2",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 5 pass\n 0 fail\n 20 expect() calls\nRan 5 tests across 1 file. [1.85s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/services/record-lock.test.ts --timeout 60000",
+              "durationMs": 1815,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "ari-lock",
+              "ok": true,
+              "outputSha256": "a8b2e7b1cb06a025d0daae3e952846322d893eef6fce6f3c4541ef5f5ccb634f",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 3 pass\n 0 fail\n 13 expect() calls\nRan 3 tests across 1 file. [1.75s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/hydra/tests/runner-records.test.ts --timeout 60000",
+              "durationMs": 10427,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "hydra-records",
+              "ok": true,
+              "outputSha256": "3c1612bc05fd81e53bd511e4b6a1cfb888e7f0f333b253b27f00e89e0bfeddd1",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 3 pass\n 0 fail\n 9 expect() calls\nRan 3 tests across 1 file. [10.37s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/core/tests/config-manager.test.ts packages/ariadne/tests/services/store.test.ts packages/hydra/tests/start-stop-regressions.test.ts packages/hydra/tests/runner-safety.test.ts --timeout 60000",
+              "durationMs": 46489,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "unchanged",
+              "ok": true,
+              "outputSha256": "9e88a2de2b8e181e788fae6ddf62561ff3674d3451ea6b93eb39256f40b5c970",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n│\n▲  Config file corrupted at /private/var/folders/2r/wwv5746n76d079xwrrh8nvfm0000gn/T/core-config-3U3oNd/config.json. Using defaults.\n│\n▲  Config file corrupted at /private/var/folders/2r/wwv5746n76d079xwrrh8nvfm0000gn/T/core-config-Pnp5U9/config.json. Using defaults.\n│\n▲  Config file corrupted at /private/var/folders/2r/wwv5746n76d079xwrrh8nvfm0000gn/T/core-config-2gHDO6/config.json. Using defaults.\n│\n▲  Config file corrupted at /private/var/folders/2r/wwv5746n76d079xwrrh8nvfm0000gn/T/core-config-qOZSP0/config.json. Using defaults.\n│\n▲  Config file corrupted at /private/var/folders/2r/wwv5746n76d079xwrrh8nvfm0000gn/T/core-config-99mzRt/config.json. Using defaults.\n\n 103 pass\n 0 fail\n 289 expect() calls\nRan 103 tests across 4 files. [46.47s]",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "checks",
+          "ok": true,
+          "summary": "4 of 4 checks passed"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun check",
+              "durationMs": 412,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[0]",
+              "ok": true,
+              "outputSha256": "9c6126d51274d8df963f0084cf5cefdbde0af96fbd6dc1cd7ce00810297a73f6",
+              "outputTail": "note: tsconfig.json has no files of its own. Checked the projects it references, like tsc -b.\n✓ No type errors in 1,512 files across 7 projects [923.56ms]",
+              "timedOut": false
+            },
+            {
+              "command": "bun biome check packages/core",
+              "durationMs": 1047,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[1]",
+              "ok": true,
+              "outputSha256": "2caa85b0b102e28dd39ab2b5bffa9589164a3b8cb04720e05f67c9aac71d0022",
+              "outputTail": "Checked 80 files in 691ms. No fixes applied.",
+              "timedOut": false
+            },
+            {
+              "command": "bun biome check packages/ariadne",
+              "durationMs": 1187,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[2]",
+              "ok": true,
+              "outputSha256": "2e83ff011735cd9d8769a1b1b943017da43c62c66070341a282f80bd47804c50",
+              "outputTail": "Checked 606 files in 977ms. No fixes applied.",
+              "timedOut": false
+            },
+            {
+              "command": "bun biome check packages/hydra",
+              "durationMs": 731,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[3]",
+              "ok": true,
+              "outputSha256": "bdd38b17535942794ae007d530de546966fd94315b90e78ee5b6179628b939e0",
+              "outputTail": "Checked 128 files in 591ms. No fixes applied.",
+              "timedOut": false
+            },
+            {
+              "command": "bun run lint:size",
+              "durationMs": 346,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[4]",
+              "ok": true,
+              "outputSha256": "6b06365b98eaad9febc4ff10d7de1e25aa0499cf6765ef931f9f0dfda08d9168",
+              "outputTail": "$ bun tools/scripts/check-file-size.ts\nChecked 1266 tracked TypeScript files; none exceeds 1000 lines.",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "invariants",
+          "ok": true,
+          "summary": "5 of 5 invariants passed"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "10 changed files inside the scope"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "locked",
+          "ok": true,
+          "summary": "0 locked files unchanged"
+        }
+      ],
+      "stage": "review",
+      "testHashes": {
+        "packages/ariadne/tests/services/record-lock.test.ts": "d31c7795757fe96c73291d4905b2266786e1aed3e793a5295437943b8934ced9",
+        "packages/core/tests/fixtures/lock-holder.ts": "e5b3a7a371149dec79f965898659289494b8736fe2f3914f690f00d678a71663",
+        "packages/core/tests/util/file-lock.test.ts": "0738f019a442dfc21439b49fac93a789fea23225170d92908d8776925017433a",
+        "packages/hydra/tests/runner-records.test.ts": "3330b13b411db6fc5d4304499cc559d6559803635bea231d31794ca3156b9e88"
+      },
+      "treeHash": "7ab91b0803d5e1813399f721faecac10d86bad5a"
+    }
+  ],
+  "gatesHash": "8df452e3eacb7c84eaedfe04a1f297cb4f01dfcbb823373de3783173e1972122",
+  "history": [
+    {
+      "at": "2026-12-20T13:59:21.184Z",
+      "by": null,
+      "detail": null,
+      "stage": null,
+      "type": "created"
+    },
+    {
+      "at": "2026-12-20T13:59:42.365Z",
+      "by": null,
+      "detail": null,
+      "stage": null,
+      "type": "ready"
+    },
+    {
+      "at": "2026-12-20T14:00:03.687Z",
+      "by": null,
+      "detail": "20c7bf5500abda9fcf76aaa8e010c2f5d73c60f6",
+      "stage": null,
+      "type": "started"
+    },
+    {
+      "at": "2026-12-20T14:07:51.914Z",
+      "by": null,
+      "detail": null,
+      "stage": "design",
+      "type": "advanced"
+    },
+    {
+      "at": "2026-12-20T14:13:55.254Z",
+      "by": null,
+      "detail": null,
+      "stage": "implement",
+      "type": "advanced"
+    },
+    {
+      "at": "2026-12-20T15:02:44.759Z",
+      "by": null,
+      "detail": null,
+      "stage": "review",
+      "type": "done"
+    }
+  ],
+  "id": "take-over-stale-locks-only-after-confirming-the",
+  "journalStats": {
+    "check": 3,
+    "done": 3,
+    "failedAttempts": 0,
+    "foldedDigest": 215060628700096
+  },
+  "knowledgeUsed": [],
+  "lastFailure": null,
+  "lockHashes": {},
+  "notes": [],
+  "question": null,
+  "stage": 2,
+  "stageTestHashes": {
+    "packages/ariadne/tests/services/record-lock.test.ts": "d31c7795757fe96c73291d4905b2266786e1aed3e793a5295437943b8934ced9",
+    "packages/core/tests/fixtures/lock-holder.ts": "e5b3a7a371149dec79f965898659289494b8736fe2f3914f690f00d678a71663",
+    "packages/core/tests/util/file-lock.test.ts": "0738f019a442dfc21439b49fac93a789fea23225170d92908d8776925017433a",
+    "packages/hydra/tests/runner-records.test.ts": "3330b13b411db6fc5d4304499cc559d6559803635bea231d31794ca3156b9e88"
+  },
+  "status": "done"
+}
