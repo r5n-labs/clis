@@ -11,10 +11,12 @@ const COMMAND_NOT_EXECUTABLE_EXIT_CODE = 126;
 const PROFILE_USAGE = "Usage: atlas run --profile <name,...> <command...>";
 const CWD_USAGE = "Usage: atlas run --cwd <dir> <command...>";
 const SPAWN_FAILED_TAG = "AtlasSpawnFailed";
+const SIGNAL_FAILED_TAG = "AtlasSignalFailed";
 const FORWARDED_SIGNALS = ["SIGTERM", "SIGHUP", "SIGUSR1", "SIGUSR2"] as const;
 const TERMINAL_SIGNALS = ["SIGINT", "SIGQUIT"] as const;
 const CONTROLLING_TERMINAL = "/dev/tty";
 const WINDOWS_PLATFORM = "win32";
+const EMPTY_GROUP_CODES = new Set(["ESRCH", "EPERM"]);
 const PROBE_FLAGS = constants.O_RDONLY | constants.O_NONBLOCK | constants.O_NOCTTY;
 
 export const run = defineCommand({
@@ -82,10 +84,11 @@ export async function runChild(spawn: (ownGroup: boolean) => Child): Promise<num
   const terminalOwnsInterrupts = hasTerminal();
   const ownGroup = !terminalOwnsInterrupts && process.platform !== WINDOWS_PLATFORM;
   const early: NodeJS.Signals[] = [];
+  const forwarded = new Set<NodeJS.Signals>();
   let child: Child | undefined;
   const deliver = (target: Child, signal: NodeJS.Signals): void => {
-    if (ownGroup) signalGroup(target, signal);
-    else target.kill(signal);
+    forwarded.add(signal);
+    target.kill(signal);
   };
   const forward = (signal: NodeJS.Signals): void => {
     if (child === undefined) early.push(signal);
@@ -101,18 +104,27 @@ export async function runChild(spawn: (ownGroup: boolean) => Child): Promise<num
   try {
     child = spawn(ownGroup);
     for (const signal of early) deliver(child, signal);
-    return await child.exited;
+    const exitCode = await child.exited;
+    if (ownGroup) signalLeftovers(child, forwarded);
+    return exitCode;
   } finally {
     for (const { handler, signal } of handlers) process.off(signal, handler);
   }
 }
 
-function signalGroup(child: Child, signal: NodeJS.Signals): void {
-  if (child.exitCode !== null || child.signalCode !== null) return;
+function signalLeftovers(child: Child, forwarded: ReadonlySet<NodeJS.Signals>): void {
+  const signal = [...forwarded].find((candidate) => candidate === child.signalCode);
+  if (signal === undefined) return;
   try {
     process.kill(-child.pid, signal);
-  } catch {
-    child.kill(signal);
+  } catch (error) {
+    if (EMPTY_GROUP_CODES.has(errorCode(error) ?? "")) return;
+    throw new Exit(
+      `Failed to send ${signal} to the process group ${child.pid} the command left behind`,
+      "Stop the remaining processes of the command by hand",
+      undefined,
+      { cause: error, tag: SIGNAL_FAILED_TAG },
+    );
   }
 }
 
