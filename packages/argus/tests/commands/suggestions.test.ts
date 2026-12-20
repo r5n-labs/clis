@@ -145,6 +145,19 @@ test("a stale lock that a kept reclaim file blocks suggests no run and names the
   expect(commands(await suggestions(f.root))[0]).toBe("argus run");
 });
 
+test("a stale lock whose reclaim file and that file's own reclaim file are both dead suggests no run", async () => {
+  const f = await snapshotted();
+  writeLock(f, FINISHED_PID);
+  const guard = join(f.stateDir, "cache", "run.lock.reclaim");
+  const dead = JSON.stringify({ pid: FINISHED_PID, host: hostname(), token: "dead" });
+  writeFileSync(guard, dead);
+  expect(commands(await suggestions(f.root))[0]).toBe("argus run");
+  writeFileSync(`${guard}.reclaim`, dead);
+  const blocked = await suggestions(f.root);
+  expect(commands(blocked)).toEqual(["argus report list"]);
+  expect(blocked[0]?.reason).toContain("cache/run.lock.reclaim");
+});
+
 test("pending or blocked checks in the newest run report suggest run or a larger request limit", async () => {
   const f = await evaluated();
   const reports = join(f.stateDir, "reports");

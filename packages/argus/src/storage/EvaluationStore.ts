@@ -1,12 +1,14 @@
 import {
+  closeSync,
+  constants,
   existsSync,
-  linkSync,
   mkdirSync,
+  openSync,
   readdirSync,
   readFileSync,
-  renameSync,
   unlinkSync,
   writeFileSync,
+  writeSync,
 } from "node:fs";
 import { hostname } from "node:os";
 import { dirname, join } from "node:path";
@@ -25,15 +27,17 @@ export const PENDING_DIRECTORY = "pending";
 export const EVALUATIONS_DIRECTORY = "evaluations";
 
 const RECLAIM_SUFFIX = ".reclaim";
-const STALE_SUFFIX = ".stale";
+const MAX_RECLAIM_DEPTH = 2;
+const FILE_START = 0;
+const PADDING_BYTE = 0x20;
 const HASH_PATTERN = /^[a-f0-9]{64}$/;
 const PRIVATE_MODE = 0o600;
 const DIRECTORY_MODE = 0o700;
 const RELEASE_SIGNALS = ["SIGINT", "SIGTERM"] as const;
-const RESTORE_FAILED_TAG = "CacheLockRestoreFailed";
+const REPLACE_FAILED_TAG = "CacheLockReplaceFailed";
 const LOCKED_HINT = "If a previous run was terminated, verify it is no longer running before removing run.lock";
 const RECLAIMING_HINT =
-  "Another Argus process is replacing a stale run.lock; retry, or remove run.lock.reclaim if no Argus process is running";
+  "Another Argus process is replacing a stale run.lock; retry, or remove the run.lock.reclaim files if no Argus process is running";
 
 function processExists(pid: number): boolean {
   try {
@@ -44,23 +48,25 @@ function processExists(pid: number): boolean {
   }
 }
 
-export function reclaimFile(lockPath: string): string {
+function reclaimFile(lockPath: string): string {
   return `${lockPath}${RECLAIM_SUFFIX}`;
 }
 
-function staleOwner(path: string): string | undefined {
+function staleContent(content: string): boolean {
   try {
-    const content = readFileSync(path, "utf8");
     const owner = record(JSON.parse(content), "cache lock");
-    const stale = owner.host === hostname() && Number.isSafeInteger(owner.pid) && !processExists(Number(owner.pid));
-    return stale ? content : undefined;
+    return owner.host === hostname() && Number.isSafeInteger(owner.pid) && !processExists(Number(owner.pid));
   } catch {
-    return undefined;
+    return false;
   }
 }
 
 export function isStaleLock(path: string): boolean {
-  return staleOwner(path) !== undefined;
+  try {
+    return staleContent(readFileSync(path, "utf8"));
+  } catch {
+    return false;
+  }
 }
 
 function createLock(path: string, owner: string): boolean {
@@ -80,7 +86,7 @@ function createLock(path: string, owner: string): boolean {
 
 function holdsLock(path: string, owner: string): boolean {
   try {
-    return readFileSync(path, "utf8") === owner;
+    return readFileSync(path, "utf8").trimEnd() === owner;
   } catch (error) {
     if (hasErrorCode(error, "ENOENT")) return false;
     throw error;
@@ -96,61 +102,66 @@ function releaseOwned(path: string, owner: string): void {
   }
 }
 
-type Retirement = "absent" | "retired" | "displaced";
-
-function restoreDisplaced(retired: string, path: string): void {
+function openForTakeOver(path: string): number | undefined {
   try {
-    linkSync(retired, path);
+    return openSync(path, constants.O_RDWR);
   } catch (error) {
-    if (!hasErrorCode(error, "EEXIST"))
-      throw new Exit(
-        `Cannot restore the Argus cache lock that was moved aside: ${retired}`,
-        `Move ${retired} back to ${path} if the process that owns it is still running`,
-        1,
-        { tag: RESTORE_FAILED_TAG, cause: error },
-      );
+    if (hasErrorCode(error, "ENOENT")) return undefined;
+    throw new Exit(
+      `Cannot replace the stale Argus lock file: ${path}`,
+      "Check its permissions, or remove it once no Argus process is running",
+      1,
+      { tag: REPLACE_FAILED_TAG, cause: error },
+    );
   }
-  unlinkSync(retired);
 }
 
-function retireStale(path: string, judged: string): Retirement {
-  const retired = `${path}.${crypto.randomUUID()}${STALE_SUFFIX}`;
+function overwriteStale(descriptor: number, owner: string): boolean {
+  const current = readFileSync(descriptor);
+  if (!staleContent(current.toString("utf8"))) return false;
+  const next = Buffer.from(owner);
+  const padding = Buffer.alloc(Math.max(0, current.length - next.length), PADDING_BYTE);
+  const replacement = Buffer.concat([next, padding]);
+  writeSync(descriptor, replacement, 0, replacement.length, FILE_START);
+  return true;
+}
+
+function takeOver(path: string, owner: string): boolean {
+  const descriptor = openForTakeOver(path);
+  if (descriptor === undefined) return createLock(path, owner);
+  let replaced: boolean;
   try {
-    renameSync(path, retired);
-  } catch (error) {
-    if (hasErrorCode(error, "ENOENT")) return "absent";
-    throw error;
+    replaced = overwriteStale(descriptor, owner);
+  } finally {
+    closeSync(descriptor);
   }
-  if (readFileSync(retired, "utf8") !== judged) {
-    restoreDisplaced(retired, path);
-    return "displaced";
-  }
-  unlinkSync(retired);
-  return "retired";
+  return replaced && (holdsLock(path, owner) || createLock(path, owner));
 }
 
-function takeReclaimFile(guard: string, path: string, owner: string): void {
-  if (createLock(guard, owner)) return;
-  const judged = staleOwner(guard);
-  if (judged !== undefined) {
-    const outcome = retireStale(guard, judged);
-    if (outcome === "retired") console.error(`Removed stale Argus reclaim file left by a terminated process: ${guard}`);
-    if (outcome !== "displaced" && createLock(guard, owner)) return;
-  }
-  throw new Exit(`Argus cache is locked: ${path}`, RECLAIMING_HINT);
+type Claim = "held" | "kept" | "blocked";
+
+const REFUSAL_HINTS: Record<Exclude<Claim, "held">, string> = { kept: LOCKED_HINT, blocked: RECLAIMING_HINT };
+
+function replaceable(path: string, depth: number): boolean {
+  if (!existsSync(path)) return true;
+  return depth < MAX_RECLAIM_DEPTH && isStaleLock(path) && replaceable(reclaimFile(path), depth + 1);
 }
 
-function replaceStaleLock(path: string, owner: string): boolean {
-  if (!isStaleLock(path)) return false;
+export function isReplaceableLock(path: string): boolean {
+  return replaceable(path, 0);
+}
+
+function claim(path: string, owner: string, depth: number): Claim {
+  if (createLock(path, owner)) return "held";
+  if (depth >= MAX_RECLAIM_DEPTH || !isStaleLock(path)) return "kept";
   const guard = reclaimFile(path);
-  takeReclaimFile(guard, path, owner);
+  if (claim(guard, owner, depth + 1) !== "held") return "blocked";
   try {
-    const judged = staleOwner(path);
-    if (judged === undefined) return createLock(path, owner);
-    const outcome = retireStale(path, judged);
-    if (outcome === "displaced") return false;
-    if (outcome === "retired") console.error(`Removed stale Argus cache lock left by a terminated process: ${path}`);
-    return createLock(path, owner);
+    if (!takeOver(path, owner)) return "kept";
+    console.error(
+      `Removed stale Argus ${depth === 0 ? "cache lock" : "reclaim file"} left by a terminated process: ${path}`,
+    );
+    return "held";
   } finally {
     releaseOwned(guard, owner);
   }
@@ -261,8 +272,8 @@ export class EvaluationStore {
     };
     for (const signal of RELEASE_SIGNALS) process.once(signal, onSignal);
     try {
-      if (!createLock(path, owner) && !replaceStaleLock(path, owner))
-        throw new Exit(`Argus cache is locked: ${path}`, LOCKED_HINT);
+      const outcome = claim(path, owner, 0);
+      if (outcome !== "held") throw new Exit(`Argus cache is locked: ${path}`, REFUSAL_HINTS[outcome]);
       this.restorePending();
     } catch (error) {
       release();

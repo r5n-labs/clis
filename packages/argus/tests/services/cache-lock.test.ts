@@ -50,19 +50,54 @@ function onProbe(pid: number, between: () => void) {
   }) as typeof process.kill);
 }
 
-function takeOverWhileReclaiming(f: { lockPath: string; store: { directory: string } }, stalePid: number) {
-  const guard = `${f.lockPath}.reclaim`;
-  const takeover = {
-    held: "",
-    release: undefined as (() => void) | undefined,
-    kill: onProbe(stalePid, () => {
-      if (!existsSync(guard) || takeover.release) return;
-      unlinkSync(f.lockPath);
-      takeover.release = new EvaluationStore(f.store.directory).lock();
-      takeover.held = readFileSync(f.lockPath, "utf8");
-    }),
+const OBSERVED_CALLS = {
+  renameSync: fs.renameSync,
+  linkSync: fs.linkSync,
+  unlinkSync: fs.unlinkSync,
+  openSync: fs.openSync,
+  closeSync: fs.closeSync,
+  writeSync: fs.writeSync,
+  writeFileSync: fs.writeFileSync,
+  readFileSync: fs.readFileSync,
+};
+
+function watchFiles(directory: string, files: ReadonlyMap<string, string>) {
+  const read = fs.readFileSync;
+  const exists = fs.existsSync;
+  const disturbed: string[] = [];
+  const intruders: Array<() => void> = [];
+  let inside = false;
+  const spies = Object.entries(OBSERVED_CALLS).map(([name, function_]) => {
+    const original = function_ as (...args: unknown[]) => unknown;
+    return spyOn(fs, name as keyof typeof OBSERVED_CALLS).mockImplementation(((...args: unknown[]) => {
+      if (!inside) {
+        inside = true;
+        for (const [path, content] of files)
+          if (!exists(path) || read(path, "utf8") !== content) disturbed.push(`${name}: ${path}`);
+        try {
+          intruders.push(new EvaluationStore(directory).lock());
+        } catch {}
+        inside = false;
+      }
+      return original(...args);
+    }) as never);
+  });
+  return {
+    disturbed,
+    intruders,
+    stop() {
+      for (const spy of spies) spy.mockRestore();
+    },
   };
-  return takeover;
+}
+
+function onceBetween(pid: number, condition: () => boolean, action: () => void) {
+  let done = false;
+  return onProbe(pid, () => {
+    if (done || !condition()) return;
+    done = true;
+    action();
+  });
 }
 
 test("run replaces a lock left by a terminated process on this host and releases its own", async () => {
@@ -190,46 +225,99 @@ test.each([
   expect(readFileSync(`${f.lockPath}.reclaim`, "utf8")).toBe(guard);
 });
 
-test("a live lock that took the place of a stale one while it was being reclaimed is put back", async () => {
+test("a live lock that took the place of a stale one while it was being replaced is never moved and stays the only lock", async () => {
   const f = await emptyProject();
   const stalePid = await finishedPid();
   writeFileSync(f.lockPath, ownerFile(stalePid, hostname(), "stale"));
-  const takeover = takeOverWhileReclaiming(f, stalePid);
+  const guard = `${f.lockPath}.reclaim`;
+  let watch: ReturnType<typeof watchFiles> | undefined;
+  let release: (() => void) | undefined;
+  let held = "";
+  const kill = onceBetween(
+    stalePid,
+    () => existsSync(guard),
+    () => {
+      unlinkSync(f.lockPath);
+      release = new EvaluationStore(f.store.directory).lock();
+      held = readFileSync(f.lockPath, "utf8");
+      watch = watchFiles(f.store.directory, new Map([[f.lockPath, held]]));
+    },
+  );
   try {
     expect(() => new EvaluationStore(f.store.directory).lock()).toThrow("Argus cache is locked");
   } finally {
-    takeover.kill.mockRestore();
+    watch?.stop();
+    kill.mockRestore();
   }
-  expect(takeover.release).toBeDefined();
-  expect(readFileSync(f.lockPath, "utf8")).toBe(takeover.held);
+  expect(release).toBeDefined();
+  expect(watch?.disturbed).toEqual([]);
+  expect(watch?.intruders).toHaveLength(0);
+  expect(() => new EvaluationStore(f.store.directory).lock()).toThrow("Argus cache is locked");
+  expect(readFileSync(f.lockPath, "utf8")).toBe(held);
   expect(readdirSync(f.store.directory).filter((name) => name.startsWith("run.lock"))).toEqual(["run.lock"]);
-  takeover.release?.();
+  release?.();
   expect(existsSync(f.lockPath)).toBe(false);
 });
 
-test("a live lock that cannot be linked back stays under its moved name and the run names it", async () => {
+test("a stale lock that a person removes before it is replaced is created afresh for exactly one run", async () => {
   const f = await emptyProject();
   const stalePid = await finishedPid();
   writeFileSync(f.lockPath, ownerFile(stalePid, hostname(), "stale"));
-  const takeover = takeOverWhileReclaiming(f, stalePid);
-  const link = spyOn(fs, "linkSync").mockImplementation((() => {
-    throw Object.assign(new Error("hard links are not supported"), { code: "EPERM" });
-  }) as typeof fs.linkSync);
+  const kill = onceBetween(
+    stalePid,
+    () => !existsSync(`${f.lockPath}.reclaim`),
+    () => unlinkSync(f.lockPath),
+  );
+  let release: (() => void) | undefined;
+  try {
+    release = new EvaluationStore(f.store.directory).lock();
+  } finally {
+    kill.mockRestore();
+  }
+  expect(JSON.parse(readFileSync(f.lockPath, "utf8")).pid).toBe(process.pid);
+  expect(() => new EvaluationStore(f.store.directory).lock()).toThrow("Argus cache is locked");
+  release();
+  expect(readdirSync(f.store.directory).filter((name) => name.startsWith("run.lock"))).toEqual([]);
+});
+
+test("a stale lock is overwritten in place, whatever its length, and nothing else is left behind", async () => {
+  const f = await emptyProject();
+  const stale = JSON.stringify({
+    pid: await finishedPid(),
+    host: hostname(),
+    token: "stale",
+    padding: "x".repeat(400),
+  });
+  writeFileSync(f.lockPath, stale);
+  const release = f.store.lock();
+  const held = JSON.parse(readFileSync(f.lockPath, "utf8"));
+  expect(held.pid).toBe(process.pid);
+  expect(held.token).not.toBe("stale");
+  expect(() => new EvaluationStore(f.store.directory).lock()).toThrow("Argus cache is locked");
+  release();
+  expect(readdirSync(f.store.directory).filter((name) => name.startsWith("run.lock"))).toEqual([]);
+});
+
+test("a stale lock that cannot be opened for replacing is reported with its name and the reclaim file is released", async () => {
+  const f = await emptyProject();
+  const contents = ownerFile(await finishedPid(), hostname(), "stale");
+  writeFileSync(f.lockPath, contents);
+  const open = spyOn(fs, "openSync").mockImplementation(((path: fs.PathLike) => {
+    if (path === f.lockPath) throw Object.assign(new Error("permission denied"), { code: "EACCES" });
+    throw new Error(`unexpected open of ${String(path)}`);
+  }) as typeof fs.openSync);
   let failure: unknown;
   try {
     new EvaluationStore(f.store.directory).lock();
   } catch (error) {
     failure = error;
   } finally {
-    link.mockRestore();
-    takeover.kill.mockRestore();
+    open.mockRestore();
   }
   expect(failure).toBeInstanceOf(Exit);
-  expect((failure as Exit)._tag).toBe("CacheLockRestoreFailed");
-  const moved = readdirSync(f.store.directory).filter((name) => name.endsWith(".stale"));
-  expect(moved).toHaveLength(1);
-  expect((failure as Exit).message).toContain(moved[0] ?? "");
-  expect(readFileSync(join(f.store.directory, moved[0] ?? ""), "utf8")).toBe(takeover.held);
+  expect((failure as Exit)._tag).toBe("CacheLockReplaceFailed");
+  expect((failure as Exit).message).toContain(f.lockPath);
+  expect(readFileSync(f.lockPath, "utf8")).toBe(contents);
   expect(existsSync(`${f.lockPath}.reclaim`)).toBe(false);
 });
 
@@ -252,7 +340,7 @@ test("a reclaim file that disappears while it is in use does not fail the run th
   expect(readdirSync(f.store.directory).filter((name) => name.startsWith("run.lock"))).toEqual([]);
 });
 
-test("a live reclaim file that took the place of a dead one while it was being judged is put back", async () => {
+test("a live reclaim file that took the place of a dead one while it was being judged is never moved and stays", async () => {
   const f = await emptyProject();
   const lock = ownerFile(await finishedPid(), hostname(), "stale");
   const deadPid = await finishedPid();
@@ -260,16 +348,24 @@ test("a live reclaim file that took the place of a dead one while it was being j
   const live = ownerFile(process.pid, hostname(), "live");
   writeFileSync(f.lockPath, lock);
   writeFileSync(guard, ownerFile(deadPid, hostname(), "dead"));
-  const kill = onProbe(deadPid, () => {
-    if (readFileSync(guard, "utf8") === live) return;
-    unlinkSync(guard);
-    writeFileSync(guard, live);
-  });
+  let watch: ReturnType<typeof watchFiles> | undefined;
+  const kill = onceBetween(
+    deadPid,
+    () => readFileSync(guard, "utf8") !== live,
+    () => {
+      unlinkSync(guard);
+      writeFileSync(guard, live);
+      watch = watchFiles(f.store.directory, new Map([[guard, live]]));
+    },
+  );
   try {
     expect(() => new EvaluationStore(f.store.directory).lock()).toThrow("Argus cache is locked");
   } finally {
+    watch?.stop();
     kill.mockRestore();
   }
+  expect(watch?.disturbed).toEqual([]);
+  expect(watch?.intruders).toHaveLength(0);
   expect(readFileSync(guard, "utf8")).toBe(live);
   expect(readFileSync(f.lockPath, "utf8")).toBe(lock);
   expect(
@@ -277,6 +373,53 @@ test("a live reclaim file that took the place of a dead one while it was being j
       .filter((name) => name.startsWith("run.lock"))
       .sort(),
   ).toEqual(["run.lock", "run.lock.reclaim"]);
+});
+
+test("a second run that judges the same dead reclaim file while the first one replaces it is refused", async () => {
+  const f = await emptyProject();
+  const stalePid = await finishedPid();
+  const deadPid = await finishedPid();
+  const guard = `${f.lockPath}.reclaim`;
+  writeFileSync(f.lockPath, ownerFile(stalePid, hostname(), "stale"));
+  writeFileSync(guard, ownerFile(deadPid, hostname(), "dead"));
+  const refusals: string[] = [];
+  const kill = onceBetween(
+    deadPid,
+    () => existsSync(`${guard}.reclaim`),
+    () => {
+      try {
+        new EvaluationStore(f.store.directory).lock()();
+      } catch (error) {
+        refusals.push(error instanceof Error ? error.message : String(error));
+      }
+    },
+  );
+  let release: (() => void) | undefined;
+  try {
+    release = new EvaluationStore(f.store.directory).lock();
+  } finally {
+    kill.mockRestore();
+  }
+  expect(refusals).toHaveLength(1);
+  expect(refusals[0]).toContain("Argus cache is locked");
+  expect(JSON.parse(readFileSync(f.lockPath, "utf8")).pid).toBe(process.pid);
+  release();
+  expect(readdirSync(f.store.directory).filter((name) => name.startsWith("run.lock"))).toEqual([]);
+});
+
+test("run keeps a stale lock whose reclaim file and that file's own reclaim file were left by terminated processes", async () => {
+  const f = await emptyProject();
+  const lock = ownerFile(await finishedPid(), hostname(), "stale");
+  const second = ownerFile(await finishedPid(), hostname(), "dead-second");
+  writeFileSync(f.lockPath, lock);
+  writeFileSync(`${f.lockPath}.reclaim`, ownerFile(await finishedPid(), hostname(), "dead-first"));
+  writeFileSync(`${f.lockPath}.reclaim.reclaim`, second);
+  const result = await cli(f.loaded.root, ["run", "--config", f.loaded.path]);
+  expect(result.code).toBe(1);
+  expect(result.stderr).toContain("Argus cache is locked");
+  expect(result.stderr).toContain("run.lock.reclaim");
+  expect(readFileSync(f.lockPath, "utf8")).toBe(lock);
+  expect(readFileSync(`${f.lockPath}.reclaim.reclaim`, "utf8")).toBe(second);
 });
 
 test("a lock that cannot be created is reported as an IO failure, not as a held lock", async () => {

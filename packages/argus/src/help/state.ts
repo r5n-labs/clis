@@ -5,10 +5,10 @@ import { CACHE_DIRECTORY, REPORTS_DIRECTORY } from "../constants";
 import { isSettled } from "../reports/candidates";
 import {
   EVALUATIONS_DIRECTORY,
+  isReplaceableLock,
   isStaleLock,
   LOCK_FILE,
   PENDING_DIRECTORY,
-  reclaimFile,
 } from "../storage/EvaluationStore";
 import { RUN_REPORT_NAME } from "../storage/RunReports";
 import { indexFile, LATEST_SNAPSHOT_FILE, reviewsDirectory, templateFile } from "../verification/ReviewSnapshotStore";
@@ -52,8 +52,7 @@ function lockState(cache: string): LockState {
   const path = join(cache, LOCK_FILE);
   if (!existsSync(path)) return "none";
   if (!isStaleLock(path)) return "live";
-  const guard = reclaimFile(path);
-  return existsSync(guard) && !isStaleLock(guard) ? "reclaiming" : "stale";
+  return isReplaceableLock(path) ? "stale" : "reclaiming";
 }
 
 function count(value: unknown): number {
