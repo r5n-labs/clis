@@ -14,7 +14,7 @@ export type { JobHookState } from "./job-hooks";
 export { inspectJobHooks, newProfileJobHooks, resolveJobHooks } from "./job-hooks";
 export { formatFileSize, pickLogFile, tailLines } from "./log-files";
 export { RUNNER_FILE, readRunnerRegistration } from "./runner-file";
-export type { StartResult, StopResult } from "./runner-process";
+export type { StartOptions, StartResult, StopResult } from "./runner-process";
 export type { RunnerInfo, RunnerLogFile, RunnerStatus } from "./types";
 export { UNKNOWN_RUNNER_NAME } from "./types";
 

@@ -40,6 +40,7 @@ import {
   provisioningProblem,
   runnerBusy,
   runningPid,
+  type StartOptions,
   type StartResult,
   type StopResult,
   startRunnerProcess,
@@ -176,9 +177,10 @@ export class GitHubRunnerProvider implements RunnerProvider {
     }
   }
 
-  async start(ids: string[]): Promise<StartResult[]> {
+  async start(ids: string[], options: StartOptions = {}): Promise<StartResult[]> {
+    const { wanted = () => true } = options;
     const results: StartResult[] = [];
-    for (const id of ids) results.push(await startRunnerProcess(id, this.runnerDirectory(id)));
+    for (const id of ids) results.push(await startRunnerProcess(id, this.runnerDirectory(id), () => wanted(id)));
     return results;
   }
 

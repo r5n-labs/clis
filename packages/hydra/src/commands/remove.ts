@@ -6,7 +6,7 @@ import { checkConsentArgs, consentArgs, consented } from "../consent";
 import { NO_RUNNERS_HINT } from "../constants";
 import { defineCommand } from "../define-command";
 import { createProvider, RUNNER_FILE } from "../providers";
-import { assertRecordedDirectory, dropRunnerRecords } from "../runner-records";
+import { assertRecordedDirectory, dropRunnerRecords, setDesiredState } from "../runner-records";
 import type { RunnerEntry } from "../types";
 import { resolveProfile, resolveRunnerIds } from "../utils";
 
@@ -71,6 +71,7 @@ export const remove = defineCommand({
     for (const entry of selected) {
       s.start(`Stopping and removing ${entry.id}...`);
       try {
+        await setDesiredState(ctx.config, profileName, [entry.id], "stopped");
         await provider.remove([entry]);
       } catch (error) {
         s.stop(`${color.red("✗")} ${entry.id}`);

@@ -1,5 +1,7 @@
 import { type ConfigManager, Exit, errorMessage } from "@r5n/cli-core";
 import type { Alert } from "../alerts";
+import { loadConfig } from "../config/load";
+import { homeOf } from "../home";
 import { createProvider } from "../providers";
 import type { RunnerProvider } from "../providers/types";
 import { assertRecordedDirectory } from "../runner-records";
@@ -24,6 +26,17 @@ const MS_PER_MINUTE = 60_000;
 
 export function runnerKey(profile: string, id: string): string {
   return `${profile}/${id}`;
+}
+
+export function recordedRunning(config: ConfigManager<HydraConfig>, profile: string): (id: string) => boolean {
+  const home = homeOf(config);
+  return (id) => {
+    const fresh = loadConfig(home);
+    if (fresh.failure) return false;
+    return (fresh.get("runners") ?? []).some(
+      (entry) => entry.profile === profile && entry.id === id && entry.desired === "running",
+    );
+  };
 }
 
 export async function superviseRunners(deps: TickDeps): Promise<TickReport> {
@@ -110,7 +123,16 @@ async function restart(deps: TickDeps, run: ProfileRun, entry: RunnerEntry, trac
   const key = runnerKey(profileName, entry.id);
   try {
     assertRecordedDirectory(profile, entry);
-    await provider.start([entry.id]);
+    const [outcome] = await provider.start([entry.id], { wanted: recordedRunning(deps.config, profileName) });
+    if (outcome === "unwanted") {
+      deps.emit(`${key} was stopped meanwhile; left it stopped`);
+      return;
+    }
+    if (outcome === "running") {
+      report.alive.add(key);
+      deps.emit(`${key} was running already; recorded its process`);
+      return;
+    }
     report.restarted.push(key);
     report.alive.add(key);
     deps.emit(`${key} was not running; started it (attempt ${track.failures})`);
