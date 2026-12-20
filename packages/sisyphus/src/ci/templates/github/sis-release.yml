@@ -32,6 +32,8 @@ jobs:
           RELEASE_DIR="$(git rev-parse --git-path sisyphus/release)"
           echo "SIS_RELEASE_DIR=$RELEASE_DIR" >> "$GITHUB_ENV"
           rm -rf "$RELEASE_DIR"
+          RUN_LOCK="$(git rev-parse --git-path sisyphus/release-run.lock)"
+          rm -f "$RUN_LOCK" "$RUN_LOCK".*
 
       - name: Restore release state
         if: github.server_url != 'https://github.com'

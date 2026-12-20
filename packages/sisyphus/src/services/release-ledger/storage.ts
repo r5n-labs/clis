@@ -4,7 +4,7 @@ import { dirname, join, relative, resolve, sep } from "node:path";
 import { errorMessage, hasErrorCode } from "@r5n/cli-core";
 import { isEscapingPath } from "../ReleaseSource";
 import type { LedgerPaths, ReleaseLedgerArtifact, ReleaseLedgerData } from "./types";
-import { FULL_GIT_OID_PATTERN, ReleaseLedgerError, validateReleaseId } from "./types";
+import { FULL_GIT_OID_PATTERN, LedgerChangedError, ReleaseLedgerError, validateReleaseId } from "./types";
 import { acquireLedgerWriteLock, releaseLedgerWriteLock, syncPath } from "./write-lock";
 
 async function readGitPath(cwd: string, what: string, ...args: string[]): Promise<string> {
@@ -142,7 +142,7 @@ export async function atomicWriteJson(
         );
       }
       if (current.updatedAt !== expectedUpdatedAt) {
-        throw new ReleaseLedgerError("Active release ledger changed in another process");
+        throw new LedgerChangedError();
       }
     }
 

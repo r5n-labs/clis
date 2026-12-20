@@ -18,6 +18,7 @@ import { initRepository, tempDirectoryFactory } from "@r5n/cli-core/testing";
 import { ReleaseOrchestrator } from "../../src/services/ReleaseOrchestrator";
 import {
   type CreateReleaseLedgerInput,
+  LedgerChangedError,
   ReleaseLedger,
   type ReleaseLedgerData,
 } from "../../src/services/release-ledger";
@@ -700,6 +701,25 @@ describe("ReleaseLedger", () => {
 
     expect(existsSync(ledger.activePath)).toBe(false);
     expect(existsSync(ledger.artifactsDirectory)).toBe(false);
+  });
+
+  test("claims an unverified ledger without checking its files and refuses a stale claim", async () => {
+    const root = createRepository();
+    const ledger = await ReleaseLedger.create(input(), root);
+    const stale = await ReleaseLedger.loadActive(root);
+    if (!stale) throw new Error("Expected the active ledger");
+    rmSync(join(root, PACKAGE_FILE));
+    const unverified = await ReleaseLedger.loadActive(root, { verifyFiles: false });
+    if (!unverified) throw new Error("Expected the active ledger");
+
+    await unverified.claim();
+
+    const claimed = JSON.parse(readFileSync(ledger.activePath, "utf-8")) as ReleaseLedgerData;
+    expect(claimed.updatedAt).not.toBe(ledger.data.updatedAt);
+    expect({ ...claimed, updatedAt: ledger.data.updatedAt }).toEqual(ledger.data);
+    expect(unverified.data).toEqual(claimed);
+    await expect(stale.claim()).rejects.toBeInstanceOf(LedgerChangedError);
+    expect(JSON.parse(readFileSync(ledger.activePath, "utf-8"))).toEqual(claimed);
   });
 
   test("atomically moves completed state to history and keeps durable artifacts", async () => {

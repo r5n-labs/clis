@@ -34,6 +34,8 @@ jobs:
           RELEASE_DIR="$(git rev-parse --git-path sisyphus/release)"
           echo "SIS_RELEASE_DIR=$RELEASE_DIR" >> "$GITHUB_ENV"
           rm -rf "$RELEASE_DIR"
+          RUN_LOCK="$(git rev-parse --git-path sisyphus/release-run.lock)"
+          rm -f "$RUN_LOCK" "$RUN_LOCK".*
       - name: Restore release state
         uses: actions/cache/restore@v6
         with:
@@ -71,7 +73,7 @@ jobs:
           key: sisyphus-release-${{ github.run_id }}-${{ github.run_attempt }}
 ```
 
-Once a release pushes or publishes, `roll` keeps a recovery ledger under `$(git rev-parse --git-path sisyphus/release)`. The cache steps carry that ledger between attempts of the same workflow run, so re-running the failed job resumes the release on a fresh runner: `roll --resume` checks out the recorded release commit when the job starts from the release's base commit with no tracked changes, then reconciles the push and npm state instead of starting over. Recover with **Re-run failed jobs**; a new workflow run, including a manual dispatch, starts without the ledger. The state is saved only when it holds an incomplete or completed release, so an attempt that fails before writing a ledger cannot hide an earlier attempt's state. The reset step keeps a persistent self-hosted runner from resuming a ledger left by another run.
+Once a release pushes or publishes, `roll` keeps a recovery ledger under `$(git rev-parse --git-path sisyphus/release)`. The cache steps carry that ledger between attempts of the same workflow run, so re-running the failed job resumes the release on a fresh runner: `roll --resume` checks out the recorded release commit when the job starts from the release's base commit with no tracked changes, then reconciles the push and npm state instead of starting over. Recover with **Re-run failed jobs**; a new workflow run, including a manual dispatch, starts without the ledger. The state is saved only when it holds an incomplete or completed release, so an attempt that fails before writing a ledger cannot hide an earlier attempt's state. The reset step keeps a persistent self-hosted runner from resuming a ledger left by another run, and removes the release run lock and push record of a cancelled job, which a runner whose container hostname changes between jobs could not recover automatically.
 
 The example above runs on `push`, so its cache is writable. The pull request flow below does not: the run that a merged pull request starts has a read-only cache scope, and a failed publish would leave no ledger. On github.com the generated `sis-release.yml` therefore uploads the ledger as the `sisyphus-release-state` artifact of the run (hidden files included, because the ledger lives under `.git`, and replaced on every attempt) and downloads it on a later attempt of the same run. The job needs `actions: read` to list the run's artifacts, and it stops if they cannot be listed instead of resuming from nothing. On other hosts it keeps the cache, because `upload-artifact` and `download-artifact` v4 and later do not support GitHub Enterprise Server.
 
