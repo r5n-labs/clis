@@ -84,6 +84,10 @@ export function snapshotDirectory(repo: TestRepo): string {
   return join(repo.root, ".git", "ari", "snapshots");
 }
 
+export function snapshotLockPath(repo: TestRepo): string {
+  return join(repo.root, ".git", "ari", "locks", "snapshots.lock");
+}
+
 export function snapshotIds(repo: TestRepo): string[] {
   const directory = snapshotDirectory(repo);
   if (!existsSync(directory)) return [];

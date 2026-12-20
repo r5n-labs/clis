@@ -1,0 +1,243 @@
+{
+  "approvals": [],
+  "attempts": 0,
+  "base": "c751f58c963b38f3a97210e3281eebc787bc8af5",
+  "contractHash": "65f9ff53b054c1b13209f110dea13c763e313f91fde3d4882326251b6ea603c0",
+  "evidence": [
+    {
+      "at": "2026-12-20T15:52:16.983Z",
+      "gates": [
+        {
+          "checks": [],
+          "details": [],
+          "gate": "criteria",
+          "ok": true,
+          "summary": "5 criteria bound to existing checks"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun test packages/ariadne/tests/snapshots/restore-concurrency.test.ts --timeout 60000 -t \"became a symbolic link after the plan\"",
+              "durationMs": 2705,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "link-after-plan",
+              "ok": true,
+              "outputSha256": "186301081cb31cf941aefc91dfe37864fb856ce048a6b8fd123a58c4810a9751",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 2 pass\n 7 filtered out\n 0 fail\n 12 expect() calls\nRan 2 tests across 1 file. [2.69s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/snapshots/restore-concurrency.test.ts --timeout 60000 -t \"an editor wrote after the plan\"",
+              "durationMs": 2533,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "editor-bytes",
+              "ok": true,
+              "outputSha256": "d66f3f636ba45b574a5df849f49bb98d2019333e04b70b51ec22240da120bfa3",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 2 pass\n 7 filtered out\n 0 fail\n 6 expect() calls\nRan 2 tests across 1 file. [2.52s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/snapshots/restore-concurrency.test.ts packages/ariadne/tests/snapshots/save.test.ts --timeout 60000 -t \"timestamp of its\"",
+              "durationMs": 2335,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "clocks",
+              "ok": true,
+              "outputSha256": "43f0e651e9c5e0420dd531500fd024dd154c244b4477ff92155e4c2623a4a8d2",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 2 pass\n 27 filtered out\n 0 fail\n 4 expect() calls\nRan 2 tests across 2 files. [2.32s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/snapshots/restore-concurrency.test.ts --timeout 60000 -t \"was pruned while the restore waited\"",
+              "durationMs": 2115,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "stale-entry",
+              "ok": true,
+              "outputSha256": "3ed1157859b988d5a9ae682d9a19f4202193972bf7f465cb41bcb63e660b8d95",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 1 pass\n 8 filtered out\n 0 fail\n 5 expect() calls\nRan 1 test across 1 file. [2.10s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/snapshots/restore-concurrency.test.ts --timeout 60000 -t \"at once\"",
+              "durationMs": 4213,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "concurrent",
+              "ok": true,
+              "outputSha256": "854945e6c1cb1181c56e5c3ecd25d9d6f2be617f3a6fe126c34a4f75483ef6af",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 2 pass\n 7 filtered out\n 0 fail\n 15 expect() calls\nRan 2 tests across 1 file. [4.20s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/snapshots/restore-concurrency.test.ts --timeout 60000 -t \"dry run\"",
+              "durationMs": 1401,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "dry-run",
+              "ok": true,
+              "outputSha256": "3068cd2fe812a048f7b36c82f4e08277d45ae606867f00730ed4f48980a2e68d",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 1 pass\n 8 filtered out\n 0 fail\n 4 expect() calls\nRan 1 test across 1 file. [1388.00ms]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/snapshots packages/ariadne/tests/memory/memory-locks.test.ts --timeout 60000",
+              "durationMs": 118052,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "unchanged",
+              "ok": true,
+              "outputSha256": "bdd5ae821e6a41c58bbe8ec773f384bb00d3ab8df269368ec55ac093e0fdc8ae",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 69 pass\n 0 fail\n 233 expect() calls\nRan 69 tests across 5 files. [118.04s]",
+              "timedOut": false
+            },
+            {
+              "command": "grep -q \"stops the restore at that file\" packages/ariadne/docs/design.md",
+              "durationMs": 9,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "docs-design",
+              "ok": true,
+              "outputSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "outputTail": "",
+              "timedOut": false
+            },
+            {
+              "command": "grep -q \"stops at that file\" packages/ariadne/docs/reference.md",
+              "durationMs": 9,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "docs-reference",
+              "ok": true,
+              "outputSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "outputTail": "",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "checks",
+          "ok": true,
+          "summary": "9 of 9 checks passed"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun check",
+              "durationMs": 240,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[0]",
+              "ok": true,
+              "outputSha256": "0bb4969318b1e3d2c18ed583f558f398f3dbab1e93389221d67523203eecd7f8",
+              "outputTail": "note: tsconfig.json has no files of its own. Checked the projects it references, like tsc -b.\n✓ No type errors in 1,510 files across 7 projects [408.63ms]",
+              "timedOut": false
+            },
+            {
+              "command": "bun biome check packages/ariadne",
+              "durationMs": 540,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[1]",
+              "ok": true,
+              "outputSha256": "95350faec96c6c4d519617a4cdd35860d7ecef7f7fec25948e7a4bd2640b335a",
+              "outputTail": "Checked 606 files in 438ms. No fixes applied.",
+              "timedOut": false
+            },
+            {
+              "command": "bun run lint:size",
+              "durationMs": 167,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[2]",
+              "ok": true,
+              "outputSha256": "d4590971eaf0e328eeaf8613d0ba9e451112cd7479c2c233c7edb498be0b315b",
+              "outputTail": "$ bun tools/scripts/check-file-size.ts\nChecked 1267 tracked TypeScript files; none exceeds 1000 lines.",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "invariants",
+          "ok": true,
+          "summary": "3 of 3 invariants passed"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "7 changed files inside the scope"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "locked",
+          "ok": true,
+          "summary": "0 locked files unchanged"
+        }
+      ],
+      "stage": "implement",
+      "testHashes": {
+        "packages/ariadne/tests/snapshots/auto.test.ts": "252d7547a7c62653d3a3d531538b607648b0cc67f9c23621ee218125cb53cd92",
+        "packages/ariadne/tests/snapshots/helpers.ts": "5ed383666cd16bcb9704c86a4618a67c7245720d9e96be9b9aebafd6e6b0a88a",
+        "packages/ariadne/tests/snapshots/restore-concurrency.test.ts": "c76a9ac0b3656f12d8e75590c00234a391ff0d5feb7dbe597382c481102a6b2c",
+        "packages/ariadne/tests/snapshots/restore.test.ts": "68c5a774d282f9289c7acf09d0d0de88c36572c147c7989b3f4ff05a003d28ef",
+        "packages/ariadne/tests/snapshots/save.test.ts": "3d64ff96c3299096bad277eefeaa1f978374063b7eafc270307ad7ebfbdcb7fe"
+      },
+      "treeHash": "14047c872a39098cc663340d1be0bd5e24104309"
+    }
+  ],
+  "gatesHash": "bccc826a58c1f285945f56c5fde19a0c37d564ad948a69e30145b61dbbf58918",
+  "history": [
+    {
+      "at": "2026-12-20T15:29:41.318Z",
+      "by": null,
+      "detail": null,
+      "stage": null,
+      "type": "created"
+    },
+    {
+      "at": "2026-12-20T15:30:55.804Z",
+      "by": null,
+      "detail": null,
+      "stage": null,
+      "type": "ready"
+    },
+    {
+      "at": "2026-12-20T15:30:56.338Z",
+      "by": null,
+      "detail": "c751f58c963b38f3a97210e3281eebc787bc8af5",
+      "stage": null,
+      "type": "started"
+    },
+    {
+      "at": "2026-12-20T15:52:16.983Z",
+      "by": null,
+      "detail": null,
+      "stage": "implement",
+      "type": "done"
+    }
+  ],
+  "id": "address-review-restore-snapshots-entirely-under-the-snapshot",
+  "journalStats": {
+    "check": 2,
+    "done": 1,
+    "failedAttempts": 0,
+    "foldedDigest": 127075049217632
+  },
+  "knowledgeUsed": [],
+  "lastFailure": null,
+  "lockHashes": {},
+  "notes": [],
+  "question": null,
+  "stage": 0,
+  "stageTestHashes": {
+    "packages/ariadne/tests/snapshots/auto.test.ts": "252d7547a7c62653d3a3d531538b607648b0cc67f9c23621ee218125cb53cd92",
+    "packages/ariadne/tests/snapshots/helpers.ts": "5ed383666cd16bcb9704c86a4618a67c7245720d9e96be9b9aebafd6e6b0a88a",
+    "packages/ariadne/tests/snapshots/restore-concurrency.test.ts": "c76a9ac0b3656f12d8e75590c00234a391ff0d5feb7dbe597382c481102a6b2c",
+    "packages/ariadne/tests/snapshots/restore.test.ts": "68c5a774d282f9289c7acf09d0d0de88c36572c147c7989b3f4ff05a003d28ef",
+    "packages/ariadne/tests/snapshots/save.test.ts": "3d64ff96c3299096bad277eefeaa1f978374063b7eafc270307ad7ebfbdcb7fe"
+  },
+  "status": "done"
+}
