@@ -226,7 +226,8 @@ export function writeActive(state: string, pointer: ActivePointer): void {
   writeAtomically(join(state, ACTIVE_FILE), stableStringify(pointer));
 }
 
-export function clearActive(state: string): void {
+export function clearActive(state: string, id: string): void {
+  if (readActive(state)?.task !== id) return;
   rmSync(join(state, ACTIVE_FILE), { force: true });
 }
 
