@@ -5,19 +5,21 @@ import type { TaskStatus } from "../../domain/types";
 import type { Clock } from "../clock";
 import { groupState, ownerAlive, type ProcessIdentity, stopProvenGroup } from "../process-identity";
 import { gitPath } from "../repo";
+import { recordedResult } from "../run-turn";
 import { readActive, readRecord } from "../store";
+import type { TaskView } from "../workflow";
 import { contractReason, personAction, recoveryReason, trustReady, untrustedReason, type WaitsFor } from "./actions";
 import { branchRef } from "./branch";
 import { ancestor, reasonOf, revision, taskGit, taskHead, taskStateDirectory } from "./git";
 import { keep, keepRefused } from "./kept";
 import { readLease, removeLease, storeLease, updateLease, withLeaseLock } from "./lease";
-import type { Lease, LeaseState } from "./lease-schema";
+import type { Lease, LeaseAgent, LeaseState } from "./lease-schema";
 import type { RunPaths } from "./paths";
 import type { Kept, Recovered } from "./report-schema";
 import { committedStatus, isFileError, readInTaskWorktree, taskInputsChanged, taskView } from "./task-view";
 import { deleteTaskBranch, removeWorktree, type WorktreeContext } from "./worktree";
 
-export type Mark = "commit" | "settle" | "interrupted" | "gone";
+export type Mark = "commit" | "settle" | "recorded" | "interrupted" | "gone";
 export type Recovery =
   | { kind: "stop" }
   | { kind: "mark"; mark: Mark }
@@ -263,6 +265,14 @@ async function classify(context: RecoveryContext, lease: Lease, fate: AgentFate)
   if (record.status === "active" && isWaiting(record, view.stage ?? "")) {
     return left(context, lease, "waiting", null, "approval");
   }
+  if (fate === "exited" && exitedTurn(view, lease.agent) === "recorded") {
+    context.recovered.push({
+      detail: "starting a new turn after the one whose result is recorded",
+      id,
+      kind: "turn-recorded",
+    });
+    return { kind: "mark", mark: "recorded" };
+  }
   if (fate === "exited") {
     context.recovered.push({ detail: "settling the stage that the last turn left", id, kind: "turn-settled" });
     return { kind: "mark", mark: "settle" };
@@ -281,6 +291,12 @@ async function classify(context: RecoveryContext, lease: Lease, fate: AgentFate)
     return left(context, lease, "waiting", untrustedReason(context.branch, lease.worktree), "config");
   }
   return { kind: "left", state: lease.state };
+}
+
+export function exitedTurn(view: TaskView, agent: LeaseAgent | null): "settle" | "recorded" {
+  if (agent === null || agent.history === null) return "settle";
+  const mark = { history: agent.history, lastFailureAt: agent.lastFailureAt };
+  return recordedResult(view, mark) === null ? "settle" : "recorded";
 }
 
 async function integratedAt(context: RecoveryContext, lease: Lease, head: string): Promise<boolean> {

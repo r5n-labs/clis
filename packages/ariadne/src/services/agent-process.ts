@@ -1,4 +1,5 @@
-import { Exit, FAILURE_EXIT_CODE } from "@r5n/cli-core";
+import { closeSync, openSync, readSync } from "node:fs";
+import { Exit, errorCode, FAILURE_EXIT_CODE } from "@r5n/cli-core";
 import { agentRoles, MODEL_PLACEHOLDER, PROMPT_PLACEHOLDER } from "../domain/agents-config";
 import { isModelName, MODEL_NAME_HINT, MODEL_NAME_RULE } from "../domain/model-name";
 import type { AgentConfig, AgentRef, AgentRole, AriConfig } from "../domain/types";
@@ -48,6 +49,19 @@ const MAX_TIMER_MS = 2_147_483_647;
 const MAX_CAPTURE_BYTES = 1_048_576;
 const NOTHING_CAPTURED: CapturedOutput = { overflowed: false, text: "" };
 const ARGUMENTS_TOO_LONG = "E2BIG";
+const PROGRAM_MISSING = "ENOENT";
+const NOT_EXECUTABLE = "ENOEXEC";
+const BROKEN_PIPE = "EPIPE";
+const OPTION_PREFIX = "-";
+const SHEBANG = "#!";
+const HEAD_BYTES = 512;
+const NUL_BYTE = 0;
+const GATE_GONE = (): void => undefined;
+const GATE_SHELL = "/bin/sh";
+const GATE_NAME = "ari-agent";
+const GATE_CLOSED_EXIT = 125;
+const GATE_SCRIPT = `IFS= read -r _ || exit ${GATE_CLOSED_EXIT}; exec "$@" </dev/null`;
+const GATE_LINE = "\n";
 const ROUTES: Record<AgentStdout, StdoutRoute> = {
   capture: "capture",
   inherit: "stdout",
@@ -221,9 +235,10 @@ export async function runTrustedProcess(argv: string[], options: TrustedProcessO
   const started = performance.now();
   const spawned: { child: Bun.Subprocess | null } = { child: null };
   const release = onInterrupt(() => (spawned.child === null ? undefined : stopAgent(spawned.child)));
+  const gated = options.onSpawn !== undefined && options.stdin === undefined;
   const child = (() => {
     try {
-      return spawnProcess(argv, options, recorded !== null);
+      return spawnProcess(gated ? gatedArgv(argv, options) : argv, options, recorded !== null, gated);
     } catch (error) {
       release();
       recorded?.log.close();
@@ -253,6 +268,7 @@ export async function runTrustedProcess(argv: string[], options: TrustedProcessO
   };
   try {
     if (identity !== null) options.onSpawn?.(identity);
+    if (gated) openGate(child);
   } catch (error) {
     signalGroup(child.pid, "SIGKILL");
     release();
@@ -302,19 +318,68 @@ export async function runTrustedProcess(argv: string[], options: TrustedProcessO
   return { exitCode, overflowed, stdout: text, timedOut: deadline.timedOut };
 }
 
-function spawnProcess(argv: string[], options: TrustedProcessOptions, piped: boolean): Bun.Subprocess {
+function spawnProcess(argv: string[], options: TrustedProcessOptions, piped: boolean, gated: boolean): Bun.Subprocess {
   const chosen = UNPIPED[options.stdout];
+  const input = options.stdin === undefined ? "ignore" : new TextEncoder().encode(options.stdin);
   try {
     return Bun.spawn(argv, {
       cwd: options.cwd,
       detached: true,
       env: options.environment,
       stderr: piped ? "pipe" : "inherit",
-      stdin: options.stdin === undefined ? "ignore" : new TextEncoder().encode(options.stdin),
+      stdin: gated ? "pipe" : input,
       stdout: piped ? "pipe" : chosen,
     });
   } catch (error) {
     throw options.startFailure(argv[0] ?? "", error);
+  }
+}
+
+function gatedArgv(argv: string[], options: TrustedProcessOptions): string[] {
+  const [program = "", ...rest] = argv;
+  const path = options.environment === undefined ? process.env.PATH : options.environment.PATH;
+  const resolved = Bun.which(program, { cwd: options.cwd, PATH: path ?? "" });
+  if (resolved === null) throw options.startFailure(program, startError(`${program} was not found`, PROGRAM_MISSING));
+  if (textWithoutShebang(resolved)) {
+    throw options.startFailure(program, startError(`${program} is text without a #! line`, NOT_EXECUTABLE));
+  }
+  const target = program.startsWith(OPTION_PREFIX) ? resolved : program;
+  return [GATE_SHELL, "-c", GATE_SCRIPT, GATE_NAME, target, ...rest];
+}
+
+function startError(message: string, code: string): Error {
+  return Object.assign(new Error(message), { code });
+}
+
+function textWithoutShebang(path: string): boolean {
+  const head = fileHead(path);
+  if (head === null) return false;
+  const shebang = new TextDecoder().decode(head.subarray(0, SHEBANG.length)) === SHEBANG;
+  return !shebang && !head.includes(NUL_BYTE);
+}
+
+function fileHead(path: string): Uint8Array | null {
+  try {
+    const descriptor = openSync(path, "r");
+    try {
+      const head = new Uint8Array(HEAD_BYTES);
+      return head.subarray(0, readSync(descriptor, head, 0, HEAD_BYTES, 0));
+    } finally {
+      closeSync(descriptor);
+    }
+  } catch {
+    return null;
+  }
+}
+
+function openGate(child: Bun.Subprocess): void {
+  const gate = child.stdin;
+  if (typeof gate !== "object" || gate === null) return;
+  try {
+    gate.write(GATE_LINE);
+    void Promise.resolve(gate.end()).catch(GATE_GONE);
+  } catch (error) {
+    if (errorCode(error) !== BROKEN_PIPE) throw error;
   }
 }
 

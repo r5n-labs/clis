@@ -5,7 +5,7 @@ import { groupState, ownerAlive, type ProcessIdentity } from "../process-identit
 import type { LoopHooks } from "../run-loop";
 import { reasonOf } from "./git";
 import { readableLeases, readLease, storeLease, updateLease, withLeaseLock } from "./lease";
-import { type Lease, NO_INTERRUPTED_RUNS, NO_SKIPPED_RUNS } from "./lease-schema";
+import { type Lease, type LeaseAgent, NO_INTERRUPTED_RUNS, NO_SKIPPED_RUNS } from "./lease-schema";
 import { canonical, type RunPaths } from "./paths";
 
 export const UNCOUNTED: Pick<Lease, "interruptedRuns" | "skippedRuns"> = {
@@ -26,8 +26,16 @@ export function leaseHooks(paths: RunPaths, id: string, clock: Clock): LoopHooks
     onSettled: (settled) => {
       updateLease(paths, id, (lease) => ({ ...lease, ...(settled ? UNCOUNTED : {}), agent: null, updated: clock() }));
     },
-    onSpawn: (group) => {
-      const agent = { exited: false, pgid: group.pgid, pid: group.pid, since: clock(), start: group.start };
+    onSpawn: (group, mark) => {
+      const agent: LeaseAgent = {
+        exited: false,
+        history: mark.history,
+        lastFailureAt: mark.lastFailureAt,
+        pgid: group.pgid,
+        pid: group.pid,
+        since: clock(),
+        start: group.start,
+      };
       updateLease(paths, id, (lease) => ({ ...lease, agent, updated: clock() }));
     },
   };

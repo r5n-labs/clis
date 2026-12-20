@@ -1,0 +1,206 @@
+{
+  "approvals": [],
+  "attempts": 0,
+  "base": "11d1388b63d3849bea594fee733545e67b919445",
+  "contractHash": "69003ce22f9d259b8504c90fc5d30acd302cfde0ef8717bda05d083510e30aea",
+  "evidence": [
+    {
+      "at": "2026-12-20T17:00:09.080Z",
+      "gates": [
+        {
+          "checks": [],
+          "details": [],
+          "gate": "criteria",
+          "ok": true,
+          "summary": "5 criteria bound to existing checks"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun test packages/ariadne/tests/cli/run-crash-recovery.test.ts --timeout 180000",
+              "durationMs": 27152,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "recovery",
+              "ok": true,
+              "outputSha256": "e2dee97502c26f1739289122c060394a06c72be7a1a60623bb37c153b9bb2ad0",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 5 pass\n 0 fail\n 35 expect() calls\nRan 5 tests across 1 file. [27.14s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/cli/run-spawn-gate.test.ts --timeout 180000",
+              "durationMs": 19672,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "spawn-gate",
+              "ok": true,
+              "outputSha256": "96bf4cfd3bb85de297078a75c86fc2a1f9a433b6ad2fa0e2ddaaa7bdf61a1230",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 5 pass\n 0 fail\n 17 expect() calls\nRan 5 tests across 1 file. [19.66s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/cli/run-plain-owner.test.ts --timeout 180000",
+              "durationMs": 8926,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "plain-owner",
+              "ok": true,
+              "outputSha256": "72db0928cdd869414e7896e55cce026899b7d4fb6ac4a81b2f0c2b42244370a1",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 4 pass\n 0 fail\n 20 expect() calls\nRan 4 tests across 1 file. [8.91s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/services/agent-process.test.ts packages/ariadne/tests/services/run-watch.test.ts --timeout 60000",
+              "durationMs": 24699,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "agent-process",
+              "ok": true,
+              "outputSha256": "2171d202cc2a5676bb594fbd9498428fa043516b900997d05755d073760e55b2",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 17 pass\n 0 fail\n 70 expect() calls\nRan 17 tests across 2 files. [24.68s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/cli/run-recovery.test.ts packages/ariadne/tests/cli/run-rerun-attempts.test.ts packages/ariadne/tests/cli/run-rerun-bound.test.ts packages/ariadne/tests/cli/run-resume.test.ts packages/ariadne/tests/cli/workers-takeover.test.ts packages/ariadne/tests/cli/workers-crash.test.ts packages/ariadne/tests/cli/workers-resume.test.ts packages/ariadne/tests/cli/run.test.ts packages/ariadne/tests/cli/run-silent.test.ts packages/ariadne/tests/cli/run-interrupt.test.ts packages/ariadne/tests/cli/interrupt.test.ts packages/ariadne/tests/cli/interrupt-at-start.test.ts packages/ariadne/tests/cli/review.test.ts --timeout 180000",
+              "durationMs": 397457,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "unchanged",
+              "ok": true,
+              "outputSha256": "d219f19f8d4dabbf612e2cb333500f9044a84b4e84b153f6f00c562097599a4d",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 116 pass\n 0 fail\n 604 expect() calls\nRan 116 tests across 13 files. [397.44s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/cli/run-docs.test.ts packages/ariadne/tests/cli/run-rerun-docs.test.ts packages/ariadne/tests/cli/run-resume-docs.test.ts --timeout 60000",
+              "durationMs": 197,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "unchanged-docs",
+              "ok": true,
+              "outputSha256": "b3041e67701b806e314fa5100de3e53f3210756dedae94ff1b07c84330077907",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 21 pass\n 0 fail\n 208 expect() calls\nRan 21 tests across 3 files. [174.00ms]",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "checks",
+          "ok": true,
+          "summary": "6 of 6 checks passed"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun check",
+              "durationMs": 252,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[0]",
+              "ok": true,
+              "outputSha256": "12c0c29a1947ed32e57d254bdbf09f6e3f82db695b1eacdf18418a304cf17497",
+              "outputTail": "note: tsconfig.json has no files of its own. Checked the projects it references, like tsc -b.\n✓ No type errors in 1,513 files across 7 projects [520.29ms]",
+              "timedOut": false
+            },
+            {
+              "command": "bun biome check packages/ariadne",
+              "durationMs": 656,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[1]",
+              "ok": true,
+              "outputSha256": "dcade98409d2bef06a6fcf646e97958e18ebd745fcd76ba645bf05a7a00ec802",
+              "outputTail": "Checked 609 files in 483ms. No fixes applied.",
+              "timedOut": false
+            },
+            {
+              "command": "bun run lint:size",
+              "durationMs": 161,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[2]",
+              "ok": true,
+              "outputSha256": "13bd9a9c2587d8ea1089af2be2dfbd3db0aeb181eda7a1543c7a308a156d8952",
+              "outputTail": "$ bun tools/scripts/check-file-size.ts\nChecked 1270 tracked TypeScript files; none exceeds 1000 lines.",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "invariants",
+          "ok": true,
+          "summary": "3 of 3 invariants passed"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "10 changed files inside the scope"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "locked",
+          "ok": true,
+          "summary": "0 locked files unchanged"
+        }
+      ],
+      "stage": "implement",
+      "testHashes": {
+        "packages/ariadne/tests/cli/run-crash-recovery.test.ts": "3c16767259b301155e7d25381d55a687a5acc0da2643d57f51cc858584b3ff60",
+        "packages/ariadne/tests/cli/run-plain-owner.test.ts": "af0a68b72afb3471c04b038e5044ec7ae7a9f212fb1a642b8128d9bb6996c2ec",
+        "packages/ariadne/tests/cli/run-spawn-gate.test.ts": "6d4487fedec7fe9de587249dd8d8f696b9f4dd3e5fcfdef98fda39a5145bb982"
+      },
+      "treeHash": "d37a837b840878f4306d5e823c4f7ef0b487c98d"
+    }
+  ],
+  "gatesHash": "bccc826a58c1f285945f56c5fde19a0c37d564ad948a69e30145b61dbbf58918",
+  "history": [
+    {
+      "at": "2026-12-20T16:00:56.792Z",
+      "by": null,
+      "detail": null,
+      "stage": null,
+      "type": "created"
+    },
+    {
+      "at": "2026-12-20T16:03:27.457Z",
+      "by": null,
+      "detail": null,
+      "stage": null,
+      "type": "ready"
+    },
+    {
+      "at": "2026-12-20T16:03:27.713Z",
+      "by": null,
+      "detail": "11d1388b63d3849bea594fee733545e67b919445",
+      "stage": null,
+      "type": "started"
+    },
+    {
+      "at": "2026-12-20T17:00:09.080Z",
+      "by": null,
+      "detail": null,
+      "stage": "implement",
+      "type": "done"
+    }
+  ],
+  "id": "address-review-never-settle-a-stage-without-a",
+  "journalStats": {
+    "check": 1,
+    "done": 1,
+    "failedAttempts": 0,
+    "foldedDigest": 5923048114891
+  },
+  "knowledgeUsed": [],
+  "lastFailure": null,
+  "lockHashes": {},
+  "notes": [],
+  "question": null,
+  "stage": 0,
+  "stageTestHashes": {
+    "packages/ariadne/tests/cli/run-crash-recovery.test.ts": "3c16767259b301155e7d25381d55a687a5acc0da2643d57f51cc858584b3ff60",
+    "packages/ariadne/tests/cli/run-plain-owner.test.ts": "af0a68b72afb3471c04b038e5044ec7ae7a9f212fb1a642b8128d9bb6996c2ec",
+    "packages/ariadne/tests/cli/run-spawn-gate.test.ts": "6d4487fedec7fe9de587249dd8d8f696b9f4dd3e5fcfdef98fda39a5145bb982"
+  },
+  "status": "done"
+}
