@@ -107,10 +107,13 @@ describe("the CI and release AGENTS.md", () => {
       "It sets `ARI_TRUST_CONFIG=1` on the verify step only",
       "that adds no exposure, because the job already runs the pull request's own `bun install` and contract checks",
       "to see why a check failed, run its command",
+      "names each command on stderr as it starts",
+      "the redacted last 60 lines of each failing command's output",
       "`Ariadne Verify` is not a required check yet",
       "adding the `Ariadne Verify` check to the required status checks of the rules that protect `develop` and `main`",
     ]) {
       expect(ci).toContain(statement);
     }
+    expect(ci).not.toContain("does not print yet");
   });
 });

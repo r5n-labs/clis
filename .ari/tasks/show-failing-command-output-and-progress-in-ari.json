@@ -1,0 +1,494 @@
+{
+  "approvals": [],
+  "attempts": 0,
+  "base": "2a90992b2fd5741aea103c2f19d815b2d88bfe97",
+  "contractHash": "40d6ff894305c16b6f67bd5a0b561bf7b69bdb58af96fddb752a3529d95c33a3",
+  "evidence": [
+    {
+      "at": "2026-12-21T14:45:13.778Z",
+      "gates": [
+        {
+          "checks": [],
+          "details": [],
+          "gate": "artifact",
+          "ok": true,
+          "summary": ".ari/designs/show-failing-command-output-and-progress-in-ari.md has 23407 bytes, 7 required sections filled, 5 criteria traced"
+        },
+        {
+          "checks": [
+            {
+              "command": "claude -p {prompt} --tools Read,Grep,Glob --permission-mode dontAsk --strict-mcp-config --model opus",
+              "durationMs": 65564,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "review:claude",
+              "ok": true,
+              "outputSha256": "c950cc344819b8216783bf8756f5e1400fe9f2a1dd9c33f2e0129700b42476e9",
+              "outputTail": "{\"verdict\":\"pass\",\"findings\":[{\"severity\":\"info\",\"file\":\".ari/designs/show-failing-command-output-and-progress-in-ari.md\",\"line\":null,\"summary\":\"Every claim the design makes about the code matches the base tree. runSpecs and runConfigSpecs have the stated signatures (evidence.ts:19-41). sharedRun caches by [runner.kind, run, expect, timeoutSeconds] and returns null after a checkout change (reproduce.ts:97-113). rerun returns early when now.ok === check.ok (reproduce.ts:164). evaluateRegression discards the setup, @base and HEAD runs except through details (regression.ts:23-65). commandOutcome and regressionOutcome are in recompute.ts. verify(root, mode) builds VerifyContext only at verify.ts:108. integrate.ts:119 calls verify with two arguments, so an optional third VerifyOptions leaves that locked file unchanged. withPrivateRedaction is a pure wrapper (record.ts:115). CheckRun and checkRun are in replay.ts. indent() exists only in the verify command.\"},{\"severity\":\"info\",\"file\":\".ari/designs/show-failing-command-output-and-progress-in-ari.md\",\"line\":null,\"summary\":\"The design passes the replay header, the ok, REGRESSED and cited-by lines, and the check lines through oneLine and inert, not only the tail lines that AC-4 names. The contract does not forbid this, and the design states it openly. The only existing replay text assertion (replay.test.ts:80, 'Replayed 1 done tasks … ok <id>') holds no hidden character and no '##[', so it stays byte for byte. Plain verify's output is unaffected.\"},{\"severity\":\"info\",\"file\":\".ari/designs/show-failing-command-output-and-progress-in-ari.md\",\"line\":null,\"summary\":\"The `::` guard is sound for the heading lines as well as the tail lines. A heading starts with the check name after its indentation. Contract check names must match /^[A-Za-z][A-Za-z0-9._-]*$/ (contract.ts:25). The other names are 'command', 'invariants[i]', 'setup[i]' and '<name>@base', so no heading can start with '::'. Progress lines start with 'ari verify: '.\"},{\"severity\":\"info\",\"file\":\".ari/designs/show-failing-command-output-and-progress-in-ari.md\",\"line\":null,\"summary\":\"The pinned-shape change is limited to verify-push.test.ts:106, as the design says. The invariants gate assertion at line 113 uses toMatchObject, so the new failing key on that failing gate does not break it. The design's argument that only failing gates carry `failing` holds: recomputeTask skips any recorded gate that is not ok (recompute.ts:78), so every recorded check was ok, and a failing re-run always adds a detail line.\"}]}",
+              "timedOut": false
+            }
+          ],
+          "details": [
+            "info .ari/designs/show-failing-command-output-and-progress-in-ari.md: Every claim the design makes about the code matches the base tree. runSpecs and runConfigSpecs have the stated signatures (evidence.ts:19-41). sharedRun caches by [runner.kind, run, expect, timeoutSeconds] and returns null after a checkout change (reproduce.ts:97-113). rerun returns early when now.ok === check.ok (reproduce.ts:164). evaluateRegression discards the setup, @base and HEAD runs except through details (regression.ts:23-65). commandOutcome and regressionOutcome are in recompute.ts. verify(root, mode) builds VerifyContext only at verify.ts:108. integrate.ts:119 calls verify with two arguments, so an optional third VerifyOptions leaves that locked file unchanged. withPrivateRedaction is a pure wrapper (record.ts:115). CheckRun and checkRun are in replay.ts. indent() exists only in the verify command.",
+            "info .ari/designs/show-failing-command-output-and-progress-in-ari.md: The design passes the replay header, the ok, REGRESSED and cited-by lines, and the check lines through oneLine and inert, not only the tail lines that AC-4 names. The contract does not forbid this, and the design states it openly. The only existing replay text assertion (replay.test.ts:80, 'Replayed 1 done tasks … ok <id>') holds no hidden character and no '##[', so it stays byte for byte. Plain verify's output is unaffected.",
+            "info .ari/designs/show-failing-command-output-and-progress-in-ari.md: The `::` guard is sound for the heading lines as well as the tail lines. A heading starts with the check name after its indentation. Contract check names must match /^[A-Za-z][A-Za-z0-9._-]*$/ (contract.ts:25). The other names are 'command', 'invariants[i]', 'setup[i]' and '<name>@base', so no heading can start with '::'. Progress lines start with 'ari verify: '.",
+            "info .ari/designs/show-failing-command-output-and-progress-in-ari.md: The pinned-shape change is limited to verify-push.test.ts:106, as the design says. The invariants gate assertion at line 113 uses toMatchObject, so the new failing key on that failing gate does not break it. The design's argument that only failing gates carry `failing` holds: recomputeTask skips any recorded gate that is not ok (recompute.ts:78), so every recorded check was ok, and a failing re-run always adds a detail line."
+          ],
+          "gate": "review",
+          "ok": true,
+          "summary": "the review agent claude passed the change"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "0 changed files inside the scope"
+        }
+      ],
+      "stage": "design",
+      "testHashes": {
+        "packages/ariadne/tests/cli/verify-push.test.ts": "b59cb20060f478c47634733d1d15d3dbdea5e4ecf5e8b78895889816735b47fd",
+        "packages/ariadne/tests/cli/verify-regression.test.ts": "8b4e5f30bc5e321ae00ab91a37469dbcda6438a075c34762593b6eba620e22b5",
+        "packages/ariadne/tests/helpers/verify-push.ts": "51e19d2283fc2405ad96b8afa77d67837f8ac42519a4ecbd1605fce3c301e3a2",
+        "packages/ariadne/tests/memory/replay.test.ts": "e18b869ad51dfc5fef8d7af270716aede41100dfd94933d3eaf7c43dc1adb9b1",
+        "tools/scripts/repository-guide.test.ts": "4506b18a12ae0e820d438a47de28bcf032b5e25009317b3cada3268b226e8512"
+      },
+      "treeHash": "01754ef6e7432dd549d9a91086e6f8964e60ae4f"
+    },
+    {
+      "at": "2026-12-21T15:39:04.718Z",
+      "gates": [
+        {
+          "checks": [],
+          "details": [],
+          "gate": "criteria",
+          "ok": true,
+          "summary": "5 criteria bound to existing checks"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun test packages/ariadne/tests/cli/verify-output.test.ts --timeout 30000",
+              "durationMs": 21694,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "output",
+              "ok": true,
+              "outputSha256": "cc65d091bf1c46f8e90b67acd3ecb8f7c0ab95ac3482e8ed5897c98bf2966f62",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 6 pass\n 0 fail\n 41 expect() calls\nRan 6 tests across 1 file. [21.68s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/cli/verify-regression.test.ts --timeout 30000",
+              "durationMs": 18880,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "regression",
+              "ok": true,
+              "outputSha256": "0635866ce2c04c0d208dfcfb23c20b7950e46ad3afe69def0eae23ee3d6b0dc1",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 7 pass\n 0 fail\n 33 expect() calls\nRan 7 tests across 1 file. [18.87s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/cli/verify-push.test.ts packages/ariadne/tests/cli/verify-push-findings.test.ts packages/ariadne/tests/cli/verify-push-docs.test.ts packages/ariadne/tests/memory/verify.test.ts --timeout 30000",
+              "durationMs": 55001,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "push",
+              "ok": true,
+              "outputSha256": "25d2c904b9547827d0af20d8920ae77e06d01908bd5d146b45540448939ad376",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 33 pass\n 0 fail\n 241 expect() calls\nRan 33 tests across 4 files. [54.99s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/memory/replay.test.ts --timeout 30000",
+              "durationMs": 6945,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "replay",
+              "ok": true,
+              "outputSha256": "10504f44e1fb4d47c10855e9f863376ad53af7344300242c72782768a2e7c4c3",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 4 pass\n 0 fail\n 19 expect() calls\nRan 4 tests across 1 file. [6.93s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/cli/privacy-secrets.test.ts --timeout 30000",
+              "durationMs": 20676,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "privacy",
+              "ok": true,
+              "outputSha256": "d9d7335c2d498b9cb37de9e0e03bc517e44a68a5d0eef7a0f794afd94f337faf",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 24 pass\n 0 fail\n 198 expect() calls\nRan 24 tests across 1 file. [20.67s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/cli/command-drift.test.ts tools/scripts/repository-guide.test.ts --timeout 30000",
+              "durationMs": 1136,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "docs",
+              "ok": true,
+              "outputSha256": "bd088ef1a75b2fe2e47226a4e3162a1245ce88fa21421b4d358e5b61735169b2",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 23 pass\n 0 fail\n 83 expect() calls\nRan 23 tests across 2 files. [1126.00ms]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/cli/verify-forgery.test.ts packages/ariadne/tests/cli/verify-recompute.test.ts packages/ariadne/tests/cli/verify-deleted.test.ts packages/ariadne/tests/cli/decisions-sign.test.ts --timeout 30000 -t 'documentation of ari verify|documents which gates verify recomputes|in the reference|the reference say|in the package guide'",
+              "durationMs": 1848,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "doc-pins",
+              "ok": true,
+              "outputSha256": "908ddda871e4609e3933e5c0c91a83a886ca0f7e63ced4816bdda4fa4f0c34c8",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 18 pass\n 63 filtered out\n 0 fail\n 91 expect() calls\nRan 18 tests across 4 files. [1.84s]",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "checks",
+          "ok": true,
+          "summary": "7 of 7 checks passed"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun check",
+              "durationMs": 147,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[0]",
+              "ok": true,
+              "outputSha256": "031b97a49097d5bb628439b57d135a5762de332ed3a532a9c84c497ed7470c15",
+              "outputTail": "note: tsconfig.json has no files of its own. Checked the projects it references, like tsc -b.\n✓ No type errors in 1,544 files across 7 projects [241.60ms]",
+              "timedOut": false
+            },
+            {
+              "command": "bun biome check packages/ariadne tools/scripts/repository-guide.test.ts",
+              "durationMs": 419,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[1]",
+              "ok": true,
+              "outputSha256": "faba2f1893f0a63fc947e440b376e932a59e606e5753054fa923b890edde2888",
+              "outputTail": "Checked 622 files in 336ms. No fixes applied.",
+              "timedOut": false
+            },
+            {
+              "command": "bun run lint:size",
+              "durationMs": 144,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[2]",
+              "ok": true,
+              "outputSha256": "d9cb1e521ca4d04fb7d95d256dc48b1ab2464ff31a4b260be201865f24cbbbdd",
+              "outputTail": "$ bun tools/scripts/check-file-size.ts\nChecked 1299 tracked TypeScript files; none exceeds 1000 lines.",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "invariants",
+          "ok": true,
+          "summary": "3 of 3 invariants passed"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "21 changed files inside the scope"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "locked",
+          "ok": true,
+          "summary": "9 locked files unchanged"
+        }
+      ],
+      "stage": "implement",
+      "testHashes": {
+        "packages/ariadne/tests/cli/verify-output.test.ts": "5a7cecb6d848d796b63007df949e1d76ff0fd03daa94b850a10318b82d4086d2",
+        "packages/ariadne/tests/cli/verify-push.test.ts": "6e078b6c2d134853a783c13504f9d163248456c2e4ea99a5f7b10dd763f5c8d3",
+        "packages/ariadne/tests/cli/verify-regression.test.ts": "ff64f0f85ad0797dfa83885e95a1338e8c0ff85721d0fd3fdd242173c99cbba3",
+        "packages/ariadne/tests/helpers/verify-output.ts": "1ba33d19644a2c762a2211598419f3fa69d54c3eae47699fa29443adebff2ffa",
+        "packages/ariadne/tests/helpers/verify-push.ts": "f24c10d5f908544916b6830d4bebc2c81da9f50dae6d1ce491ba7af10711ef4b",
+        "packages/ariadne/tests/memory/replay.test.ts": "37c176c81ab29d3ebc91bffa4fb051dd71ec0169287252d923491495e544e648",
+        "tools/scripts/repository-guide.test.ts": "6eee32729ca2a21a3ae8932b70cee2efd71b6c0ceacbeba3e4ee7c0f68e80933"
+      },
+      "treeHash": "f31e2c10b617ec1e62c2b5ad60ed327a212a74c9"
+    },
+    {
+      "at": "2026-12-21T23:03:51.920Z",
+      "gates": [
+        {
+          "checks": [
+            {
+              "command": "claude -p {prompt} --tools Read,Grep,Glob --permission-mode dontAsk --strict-mcp-config --model opus",
+              "durationMs": 63148,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "review:claude",
+              "ok": true,
+              "outputSha256": "aeaa552c1eecdca654225074eb432c9d12ba207b97ae62bcc6f8b0dc213d3e49",
+              "outputTail": "```json\n{\"verdict\":\"pass\",\"findings\":[{\"severity\":\"info\",\"file\":\"packages/ariadne/src/services/verify/reproduce.ts\",\"line\":137,\"summary\":\"`publicTail` does more than AC-1's `withPrivateRedaction(withoutLocalIds)`. It replaces the first line of a tail of 8189 bytes or more with `<line cut at the 8 KiB limit>`, and it redacts each line a second time with its terminal codes stripped. Both are stricter than the contract asks and still read nothing. The design and SECURITY.md describe both. A long tail that the limit did not actually cut also loses its first line to the marker.\"},{\"severity\":\"info\",\"file\":\"packages/ariadne/src/commands/memory/verify.ts\",\"line\":157,\"summary\":\"`renderReplay` now passes every replay text line through `oneLine` and `inert`, including the header, `ok`, `REGRESSED`, check and `cited by` lines, not only the tails. This goes beyond AC-4 on purpose and the design records it. The replay JSON stays raw, as required.\"},{\"severity\":\"info\",\"file\":null,\"line\":null,\"summary\":\"I read the code but did not run the checks; this review has no shell tool. Against the contract: `CommandProgress`/`QUIET_PROGRESS` default to silent; `announcedProgress` returns `QUIET_PROGRESS` when there is no `notify`, so the locked `integrate.ts` call stays silent; `sharedRun` passes progress only to a command it starts; `verification()` adds `failing` only when the list is non-empty; plain `ari verify` never reaches a runner. All new report lines and stderr lines go through `oneLine` and `inert`, and the existing report lines do not. Check names match `^[A-Za-z][A-Za-z0-9._-]*$`, so no heading can start with `::`. Every changed file is in scope, and the docs pins and test assertions match AC-1 to AC-5.\"}]}\n```",
+              "timedOut": false
+            }
+          ],
+          "details": [
+            "info packages/ariadne/src/services/verify/reproduce.ts:137: `publicTail` does more than AC-1's `withPrivateRedaction(withoutLocalIds)`. It replaces the first line of a tail of 8189 bytes or more with `<line cut at the 8 KiB limit>`, and it redacts each line a second time with its terminal codes stripped. Both are stricter than the contract asks and still read nothing. The design and SECURITY.md describe both. A long tail that the limit did not actually cut also loses its first line to the marker.",
+            "info packages/ariadne/src/commands/memory/verify.ts:157: `renderReplay` now passes every replay text line through `oneLine` and `inert`, including the header, `ok`, `REGRESSED`, check and `cited by` lines, not only the tails. This goes beyond AC-4 on purpose and the design records it. The replay JSON stays raw, as required.",
+            "info: I read the code but did not run the checks; this review has no shell tool. Against the contract: `CommandProgress`/`QUIET_PROGRESS` default to silent; `announcedProgress` returns `QUIET_PROGRESS` when there is no `notify`, so the locked `integrate.ts` call stays silent; `sharedRun` passes progress only to a command it starts; `verification()` adds `failing` only when the list is non-empty; plain `ari verify` never reaches a runner. All new report lines and stderr lines go through `oneLine` and `inert`, and the existing report lines do not. Check names match `^[A-Za-z][A-Za-z0-9._-]*$`, so no heading can start with `::`. Every changed file is in scope, and the docs pins and test assertions match AC-1 to AC-5."
+          ],
+          "gate": "review",
+          "ok": true,
+          "summary": "the review agent claude passed the change"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun test packages/ariadne/tests/cli/verify-output.test.ts --timeout 30000",
+              "durationMs": 27529,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "output",
+              "ok": true,
+              "outputSha256": "733cb962866d4563ad21f0db144a1203da7ab14a052ba01540ddd91de3bc9395",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n\n 7 pass\n 0 fail\n 53 expect() calls\nRan 7 tests across 1 file. [27.52s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/cli/verify-regression.test.ts --timeout 30000",
+              "durationMs": 25615,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "regression",
+              "ok": true,
+              "outputSha256": "f81fefc3913ccad4af6fe72a8c885f545393fdbbc573c502f10c79a6a48ffc3d",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n\n 7 pass\n 0 fail\n 33 expect() calls\nRan 7 tests across 1 file. [25.60s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/cli/verify-push.test.ts packages/ariadne/tests/cli/verify-push-findings.test.ts packages/ariadne/tests/cli/verify-push-docs.test.ts packages/ariadne/tests/memory/verify.test.ts --timeout 30000",
+              "durationMs": 68061,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "push",
+              "ok": true,
+              "outputSha256": "e981ca9aea2d3ce73f844c1e30f500ec5701dc038b1159a1a93b9d48fe692587",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n\n 33 pass\n 0 fail\n 241 expect() calls\nRan 33 tests across 4 files. [68.05s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/memory/replay.test.ts --timeout 30000",
+              "durationMs": 14417,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "replay",
+              "ok": true,
+              "outputSha256": "e89d03b5d0ace8a031eea24a7847175b34e505304175585940e9b24d029e36cc",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n\n 4 pass\n 0 fail\n 23 expect() calls\nRan 4 tests across 1 file. [14.40s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/cli/privacy-secrets.test.ts --timeout 30000",
+              "durationMs": 35201,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "privacy",
+              "ok": true,
+              "outputSha256": "4b198865ab682ac5f37ec37bc2e27ea85d0e473a4f051969272ba2bbf542bbe1",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n\n 24 pass\n 0 fail\n 198 expect() calls\nRan 24 tests across 1 file. [35.18s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/cli/command-drift.test.ts tools/scripts/repository-guide.test.ts --timeout 30000",
+              "durationMs": 1482,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "docs",
+              "ok": true,
+              "outputSha256": "89618b94d939eb49c154ec6f2897d96065237fbb44ef00d1b0585371cdd9a034",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n\n 23 pass\n 0 fail\n 83 expect() calls\nRan 23 tests across 2 files. [1466.00ms]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/cli/verify-forgery.test.ts packages/ariadne/tests/cli/verify-recompute.test.ts packages/ariadne/tests/cli/verify-deleted.test.ts packages/ariadne/tests/cli/decisions-sign.test.ts --timeout 30000 -t 'documentation of ari verify|documents which gates verify recomputes|in the reference|the reference say|in the package guide'",
+              "durationMs": 2165,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "doc-pins",
+              "ok": true,
+              "outputSha256": "c3e34d688c2218cf843b2161133d43a75d97a21be454a2d75ec782f75048bdf6",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n\n 18 pass\n 63 filtered out\n 0 fail\n 91 expect() calls\nRan 18 tests across 4 files. [2.15s]",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "checks",
+          "ok": true,
+          "summary": "7 of 7 checks passed"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun check",
+              "durationMs": 185,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[0]",
+              "ok": true,
+              "outputSha256": "47bec9070f6fca77045d63671bbe5730d92f3c9fef3afb14c6fb074375b476c7",
+              "outputTail": "note: tsconfig.json has no files of its own. Checked the projects it references, like tsc -b.\n✓ No type errors in 1,544 files across 7 projects [340.71ms]",
+              "timedOut": false
+            },
+            {
+              "command": "bun biome check packages/ariadne tools/scripts/repository-guide.test.ts",
+              "durationMs": 580,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[1]",
+              "ok": true,
+              "outputSha256": "9d4fefd0215b2ab87124767312b0bca153629188a7066b0f99bf7413cc7e6581",
+              "outputTail": "Checked 622 files in 392ms. No fixes applied.",
+              "timedOut": false
+            },
+            {
+              "command": "bun run lint:size",
+              "durationMs": 150,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[2]",
+              "ok": true,
+              "outputSha256": "d9cb1e521ca4d04fb7d95d256dc48b1ab2464ff31a4b260be201865f24cbbbdd",
+              "outputTail": "$ bun tools/scripts/check-file-size.ts\nChecked 1299 tracked TypeScript files; none exceeds 1000 lines.",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "invariants",
+          "ok": true,
+          "summary": "3 of 3 invariants passed"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "21 changed files inside the scope"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "locked",
+          "ok": true,
+          "summary": "9 locked files unchanged"
+        }
+      ],
+      "stage": "review",
+      "testHashes": {
+        "packages/ariadne/tests/cli/verify-output.test.ts": "4466d0115b8b1c462a39bfc03cdd46a0782f3597ffa5d0e559fde5f46291c7d9",
+        "packages/ariadne/tests/cli/verify-push.test.ts": "6e078b6c2d134853a783c13504f9d163248456c2e4ea99a5f7b10dd763f5c8d3",
+        "packages/ariadne/tests/cli/verify-regression.test.ts": "f13019fdec6961542faf07cfb08044bd55e333cd8096bda9bd45743211f9d756",
+        "packages/ariadne/tests/helpers/verify-output.ts": "35707b2890d29f7b6a3f89cd3c9bd7e0b92ff37c3fc8c6a1f908ba3024e145bb",
+        "packages/ariadne/tests/helpers/verify-push.ts": "f24c10d5f908544916b6830d4bebc2c81da9f50dae6d1ce491ba7af10711ef4b",
+        "packages/ariadne/tests/memory/replay.test.ts": "37ba55dfd5307f9b7f9e7af0a4fcbddc68cc40eb3b7e1fb0ad11ee60b4fc72f6",
+        "tools/scripts/repository-guide.test.ts": "6eee32729ca2a21a3ae8932b70cee2efd71b6c0ceacbeba3e4ee7c0f68e80933"
+      },
+      "treeHash": "61a56c18f84374c27b323f82f348bdcea08d0b81"
+    }
+  ],
+  "gatesHash": "8df452e3eacb7c84eaedfe04a1f297cb4f01dfcbb823373de3783173e1972122",
+  "history": [
+    {
+      "at": "2026-12-21T14:24:10.459Z",
+      "by": null,
+      "detail": null,
+      "stage": null,
+      "type": "created"
+    },
+    {
+      "at": "2026-12-21T14:32:55.122Z",
+      "by": null,
+      "detail": null,
+      "stage": null,
+      "type": "ready"
+    },
+    {
+      "at": "2026-12-21T14:32:55.200Z",
+      "by": null,
+      "detail": "2a90992b2fd5741aea103c2f19d815b2d88bfe97",
+      "stage": null,
+      "type": "started"
+    },
+    {
+      "at": "2026-12-21T14:45:13.778Z",
+      "by": null,
+      "detail": null,
+      "stage": "design",
+      "type": "advanced"
+    },
+    {
+      "at": "2026-12-21T15:39:04.718Z",
+      "by": null,
+      "detail": null,
+      "stage": "implement",
+      "type": "advanced"
+    },
+    {
+      "at": "2026-12-21T23:03:51.920Z",
+      "by": null,
+      "detail": null,
+      "stage": "review",
+      "type": "done"
+    }
+  ],
+  "id": "show-failing-command-output-and-progress-in-ari",
+  "journalStats": {
+    "check": 9,
+    "context": 1,
+    "done": 5,
+    "failedAttempts": 0,
+    "foldedDigest": 174158872050058
+  },
+  "knowledgeUsed": [
+    "ari-covers-the-run-loop-task",
+    "commits-and-pull-requests-carry-no",
+    "no-source-or-test-file-may",
+    "plain-ari-verify-local-mode-the",
+    "run-notify-de-duplicates-task-events",
+    "when-a-piece-of-work-is"
+  ],
+  "lastFailure": null,
+  "lockHashes": {
+    ".github/workflows/ci.yml": "b0ea7d36d4dbbd39e4072701951216a3074e77c85affa4c9f98ede5519d5c02e",
+    "packages/ariadne/src/domain/privacy.ts": "280982419da4dcb8480b88ffdf8a335ef9c9acd3e40526b060f74a19ec8a486b",
+    "packages/ariadne/src/services/gates.ts": "aed1c47b6f556a21150d2a1400409dbf9d614dc6165016c6bf75122973281f3e",
+    "packages/ariadne/src/services/privacy-guard.ts": "66423406ab0ad011efe0aec174208e7a4c33ea667e67f8a7a8f8e19cb316b421",
+    "packages/ariadne/src/services/run-queue/integrate.ts": "1c824f1990c25f2c2f7bbdf39e4fa61e6a93dc78b1c4194335e01393766bd0c9",
+    "packages/ariadne/src/services/runner.ts": "72641b4e21dc2d300ff3e100d7049e3e881bf41c6a7cd44298c4615c95bdf819",
+    "packages/ariadne/tests/cli/privacy-secrets.test.ts": "1cf37fce6e810327064ccee48931ceb17f27eddc4ef3afc3420e23e5dfd37dd1",
+    "packages/ariadne/tests/cli/verify-push-docs.test.ts": "d9089b2bcd5002180bf520e523c4c7b40a2793d2556ad50158dfaf2dbf831366",
+    "packages/ariadne/tests/memory/verify.test.ts": "79882e3fabdb8dcab52c065fb2228b9aa56a44f92b581b75184f0b74120d093b"
+  },
+  "notes": [
+    {
+      "at": "2026-12-21T15:39:20.253Z",
+      "promoted": false,
+      "text": "Design stage: the review agent twice wrapped its passing JSON verdict in prose or a json fence, which ari reported as no verdict without spending an attempt; re-running ari check and then ari done got a parsed verdict."
+    }
+  ],
+  "question": null,
+  "stage": 2,
+  "stageTestHashes": {
+    "packages/ariadne/tests/cli/verify-output.test.ts": "4466d0115b8b1c462a39bfc03cdd46a0782f3597ffa5d0e559fde5f46291c7d9",
+    "packages/ariadne/tests/cli/verify-push.test.ts": "6e078b6c2d134853a783c13504f9d163248456c2e4ea99a5f7b10dd763f5c8d3",
+    "packages/ariadne/tests/cli/verify-regression.test.ts": "f13019fdec6961542faf07cfb08044bd55e333cd8096bda9bd45743211f9d756",
+    "packages/ariadne/tests/helpers/verify-output.ts": "35707b2890d29f7b6a3f89cd3c9bd7e0b92ff37c3fc8c6a1f908ba3024e145bb",
+    "packages/ariadne/tests/helpers/verify-push.ts": "f24c10d5f908544916b6830d4bebc2c81da9f50dae6d1ce491ba7af10711ef4b",
+    "packages/ariadne/tests/memory/replay.test.ts": "37ba55dfd5307f9b7f9e7af0a4fcbddc68cc40eb3b7e1fb0ad11ee60b4fc72f6",
+    "tools/scripts/repository-guide.test.ts": "6eee32729ca2a21a3ae8932b70cee2efd71b6c0ceacbeba3e4ee7c0f68e80933"
+  },
+  "status": "done"
+}

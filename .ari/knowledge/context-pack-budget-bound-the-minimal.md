@@ -2,7 +2,7 @@
 kind: "pattern"
 scope: ["packages/ariadne/src/services/context*.ts"]
 sources: ["surface-the-rules-that-apply-to-a-task"]
-status: "active"
+status: "archived"
 supersedes: []
 supersededBy: null
 created: "2026-12-16"

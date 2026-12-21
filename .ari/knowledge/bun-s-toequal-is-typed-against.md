@@ -2,7 +2,7 @@
 kind: "gotcha"
 scope: []
 sources: ["sign-decisions-with-ssh-keys-and-verify-them"]
-status: "active"
+status: "archived"
 supersedes: []
 supersededBy: null
 created: "2026-12-17"

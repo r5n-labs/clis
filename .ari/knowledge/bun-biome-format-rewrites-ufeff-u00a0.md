@@ -2,7 +2,7 @@
 kind: "gotcha"
 scope: []
 sources: ["report-and-set-up-decision-signing-in-doctor"]
-status: "active"
+status: "archived"
 supersedes: []
 supersededBy: null
 created: "2026-12-18"

@@ -2,7 +2,7 @@
 kind: "gotcha"
 scope: ["packages/ariadne/tests/**"]
 sources: ["bound-the-sleep-ledger-and-lock-and-protect"]
-status: "active"
+status: "archived"
 supersedes: []
 supersededBy: null
 created: "2026-12-16"

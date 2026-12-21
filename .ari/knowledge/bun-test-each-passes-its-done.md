@@ -2,7 +2,7 @@
 kind: "gotcha"
 scope: []
 sources: ["resolve-what-a-shell-command-names-before-asking"]
-status: "active"
+status: "archived"
 supersedes: []
 supersededBy: null
 created: "2026-12-16"
