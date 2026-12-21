@@ -1,5 +1,53 @@
 # Changelog
 
+## 2026-12-21 - @r5n/ariadne@0.12.1
+
+**Packages**
+- 🐛 `@r5n/ariadne` 0.12.0 → 0.12.1
+
+### 🪨 Tests
+**Packages:** `@r5n/ariadne`
+
+<details>
+<summary>Commits (1)</summary>
+
+- [`d384514`](https://github.com/r5n-labs/clis/commit/d384514) test(ariadne): wait for the lease before killing a run (#196)
+  <details>
+  <summary>Details</summary>
+
+  The macOS test job of the 0.12.0 release pull request (#194) failed
+  once in run-worktree-cleanup.test.ts: "stops the proven group before
+  the task starts afresh" found the first agent's leader still alive
+  after the next run.
+  
+  killedRun() sent SIGKILL to ari run --all as soon as the agent wrote
+  its first marker. ari records the agent's group in the lease only after
+  the spawn: runTrustedProcess computes the pid, process group and start
+  token, which on macOS runs ps synchronously, and only then calls
+  onSpawn, which writes the lease. A kill inside that window leaves a
+  lease without an agent, so recovery cannot prove the group and by
+  design leaves it running while the task starts afresh. A slow ps
+  stand-in on the spawned ari's PATH makes the test fail on every run of
+  the base code, and pass once the kill waits for the record.
+  
+  Every test that kills a run, a worker or a person's run with SIGKILL
+  while its agent runs, and then relies on the recorded group, now waits
+  through one shared helper until the lease records the group's pid,
+  process group and start token. An agent that kills its own run, or
+  breaks its lease, waits in its script the same way. When the record
+  never appears, the helper names the lease and the group and stops the
+  processes it was given, so a failed wait leaves nothing running. No
+  assertion, timeout or poll budget is loosened, and no product code
+  changes.
+  
+  The design and the reference now say that a run killed between starting
+  an agent and recording its group leaves a group that no lease names,
+  which recovery neither stops nor reports. Closing that window in the
+  product is left as a follow-up.
+  </details>
+
+</details>
+
 ## 2026-12-20 - @r5n/ariadne@0.12.0
 
 **Packages**
