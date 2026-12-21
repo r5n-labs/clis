@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { existsSync, lstatSync, mkdirSync, readFileSync, renameSync, rmSync, symlinkSync } from "node:fs";
 import { join } from "node:path";
+import { waitForRecordedGroup } from "../helpers/agent-group";
 import { spawnAri } from "../helpers/cli";
 import { perTestRepo, seededRepo } from "../helpers/git-repo";
 import { alive } from "../helpers/process";
@@ -57,9 +58,9 @@ async function waitingAgent(before: string): Promise<QueueAgent> {
 async function killedRun(): Promise<number> {
   const child = spawnAri(repo, ["run", "--all", "--json"]);
   await waitFor(() => existsSync(marker("leader")), "the first agent turn");
+  const leader = await waitForRecordedGroup(repo, "a", marker("leader"), [child.pid]);
   child.kill(SIGKILL);
   await child.exited;
-  const leader = Number(readFileSync(marker("leader"), "utf8").trim());
   started.push(leader);
   expect(alive(leader)).toBe(true);
   return leader;

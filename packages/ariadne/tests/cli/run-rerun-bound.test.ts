@@ -9,6 +9,7 @@ import {
   SKIPPED_RUNS_BEFORE_BLOCK,
   skippedQuestion,
 } from "../../src/services/run-queue/actions";
+import { AWAIT_RECORDED_GROUP, waitForRecordedGroup } from "../helpers/agent-group";
 import { ari, CLI_ENTRY, cliEnv, spawnAri } from "../helpers/cli";
 import { perTestRepo, seededRepo } from "../helpers/git-repo";
 import { alive } from "../helpers/process";
@@ -130,9 +131,9 @@ async function attemptsOnBranch(id: string): Promise<number> {
 async function vanishedRun(turn: number): Promise<void> {
   const run = spawnAri(repo, ["run", "--all", "--json"]);
   await waitFor(() => existsSync(started(turn)), `turn ${turn}`);
+  const group = await waitForRecordedGroup(repo, "a", marker("leader"), [run.pid]);
   run.kill(SIGKILL);
   await run.exited;
-  const group = Number(readFileSync(marker("leader"), "utf8").trim());
   process.kill(-group, SIGKILL);
   await waitFor(() => !alive(group), "the killed agent group");
 }
@@ -141,7 +142,7 @@ async function interruptedPerson(turn: number): Promise<number | null> {
   return (await stoppedPerson(turn)).exitCode;
 }
 
-async function stoppedPerson(turn: number): Promise<Stopped> {
+async function stoppedPerson(turn: number, ready = started(turn)): Promise<Stopped> {
   const person = Bun.spawn([process.execPath, CLI_ENTRY, "run", "--json"], {
     cwd: worktreeOf(repo, "a"),
     env: cliEnv(repo),
@@ -150,7 +151,7 @@ async function stoppedPerson(turn: number): Promise<Stopped> {
     stdout: "pipe",
   });
   const stderr = new Response(person.stderr).text();
-  await waitFor(() => existsSync(started(turn)), `the person's turn ${turn}`);
+  await waitFor(() => existsSync(ready), `the person's turn ${turn} to write ${ready}`);
   person.kill("SIGINT");
   return { exitCode: await person.exited, stderr: await stderr };
 }
@@ -246,7 +247,9 @@ describe("a run that dies while it drives a task", () => {
     async () => {
       const sleeper = marker("sleeper");
       const member = `sleep ${OUTLIVE_SECONDS} >/dev/null 2>&1 </dev/null & echo $! > '${sleeper}'`;
-      const agent = await oneTask(`echo $$ > '${marker("leader")}'; ${WRITE_OWN_FILE}; ${member}; ${KILL_RUN}; exit 0`);
+      const agent = await oneTask(
+        `echo $$ > '${marker("leader")}'; ${WRITE_OWN_FILE}; ${member}; ${AWAIT_RECORDED_GROUP}; ${KILL_RUN}; exit 0`,
+      );
 
       const runs: Attempt[] = [];
       for (let index = 0; index < LEFTOVER_RUNS; index += 1) {
@@ -450,10 +453,16 @@ describe("a run that ari stopped on a signal", () => {
     "says on stderr when the clean-up of a Ctrl-C cannot record the interrupt in the task's lease",
     async () => {
       const lease = join(runDirectory(repo), "tasks", "a.json");
-      await oneTask(turnScript([waiting(), `printf 'broken' > '${lease}'; ${waiting()}`], WRITE_OWN_FILE));
+      const broken = marker("broken");
+      await oneTask(
+        turnScript(
+          [waiting(), `${AWAIT_RECORDED_GROUP}; printf 'broken' > '${lease}'; : > '${broken}'; ${waiting()}`],
+          WRITE_OWN_FILE,
+        ),
+      );
       await vanishedRun(1);
 
-      const stopped = await stoppedPerson(2);
+      const stopped = await stoppedPerson(2, broken);
 
       expect(stopped.exitCode).toBe(SIGINT_EXIT);
       expect(stopped.stderr).toContain(

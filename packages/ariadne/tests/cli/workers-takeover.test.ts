@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { INTERRUPTED_LINE } from "../../src/services/run-prompt";
+import { LEASE, waitForRecordedGroup } from "../helpers/agent-group";
 import { ari, CLI_ENTRY, cliEnv } from "../helpers/cli";
 import { perTestRepo, seededRepo } from "../helpers/git-repo";
 import { alive } from "../helpers/process";
@@ -22,7 +23,6 @@ import { finished, fixtureFile, newestReport, starts, startWorkers, waitFor, wor
 const SIGKILL = 9;
 const BACKGROUND_SECONDS = 60;
 const RUN_TIMEOUT_MS = 120_000;
-const LEASE = '"$(git rev-parse --path-format=absolute --git-common-dir)/ari/run/tasks/$id.json"';
 
 const repo = perTestRepo(() => seededRepo({ "README.md": "# fixture\n" }));
 
@@ -45,14 +45,16 @@ async function refused(cwd: string, args: string[]): Promise<ErrorDocument["erro
 }
 
 async function orphanedAgent(body: string): Promise<QueueAgent> {
-  const agent = workersAgent(repo, body);
+  const leader = file("s-task.leader");
+  const agent = workersAgent(repo, `echo $$ > '${leader}'\n${body}`);
   await repo.commitAll("agent");
   await readyTasks(repo, [basicContract("s-task")]);
   const run = startWorkers(repo, ["--workers", "2", "--json"]);
   await waitFor(() => starts(repo, "s-task").length === 1, "the agent of s-task");
+  const child = starts(repo, "s-task")[0]?.ppid ?? 0;
+  await waitForRecordedGroup(repo, "s-task", leader, [run.pid, child]);
   run.child.kill(SIGKILL);
   await run.child.exited;
-  const child = starts(repo, "s-task")[0]?.ppid ?? 0;
   process.kill(child, SIGKILL);
   await waitFor(() => !alive(child), "the killed child");
   return agent;
