@@ -1,0 +1,361 @@
+{
+  "approvals": [],
+  "attempts": 0,
+  "base": "d6a10c2520818af5d8b736d22a2f5b9f01993ac7",
+  "contractHash": "f4f4df1f1638a562cd0037fbbc7421a0222b4c6e45cf93aef994dadf6c359abb",
+  "evidence": [
+    {
+      "at": "2026-12-20T23:42:26.174Z",
+      "gates": [
+        {
+          "checks": [],
+          "details": [],
+          "gate": "artifact",
+          "ok": true,
+          "summary": ".ari/designs/run-ari-verify-against-the-base-in-ci.md has 25240 bytes, 7 required sections filled, 11 criteria traced"
+        },
+        {
+          "checks": [
+            {
+              "command": "claude -p {prompt} --tools Read,Grep,Glob --permission-mode dontAsk --strict-mcp-config --model opus",
+              "durationMs": 69137,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "review:claude",
+              "ok": true,
+              "outputSha256": "a3138f4543ef9d7354922ef05058e130685f562bd4d1b7df340944db4493406f",
+              "outputTail": "```json\n{\"verdict\":\"pass\",\"findings\":[{\"severity\":\"minor\",\"file\":\".ari/designs/run-ari-verify-against-the-base-in-ci.md\",\"line\":63,\"summary\":\"The verify command puts `--no-env-file --config=\\\"$RUNNER_TEMP/ari-base/bunfig.toml\\\"` between `bun` and the base `cli.ts`, so it differs in wording from AC-3's `bun <dir>/packages/ariadne/src/cli.ts verify --base <sha>`. The design explains the change (it stops the pull request's `.env` and `bunfig.toml` preload from reaching the verifier), and it still meets what AC-3 requires. The AC-3 and AC-7 tests should match the command structurally, not as an exact string. The verify fixture's base commit must hold a `bunfig.toml`, because `--config=` points at it.\"},{\"severity\":\"minor\",\"file\":\".ari/designs/run-ari-verify-against-the-base-in-ci.md\",\"line\":69,\"summary\":\"The design says the base ari is 'never older than the ari that wrote what it reads'. That holds only when `pull_request.base.sha` is current. Here is a case where it is not: a pull request is opened, then develop gains a record-format change and a release, and the author upgrades their global ari. The pull request's `base.sha` can then be older than that release until the next pull-request event or a rebase. The Risks section names only the case where the pull request itself changes the format. This stale-base case should be listed next to it, with the same remedy: rebase or merge the base, and the job is not required anyway.\"},{\"severity\":\"info\",\"file\":\"tools/scripts/workflows.test.ts\",\"line\":182,\"summary\":\"The design says that `workflows.test.ts` (279 lines today) needs no `workflow-*.ts` helper. The new fetch, extract, install and verify fixtures plus the expression table add a lot of code. If the file nears the 1000-line limit, the contract already allows `tools/scripts/workflow-*.ts`.\"},{\"severity\":\"info\",\"file\":\".ari/designs/run-ari-verify-against-the-base-in-ci.md\",\"line\":24,\"summary\":\"I checked the design's claims against the repository and they hold. Every check and invariant in `.ari/tasks` is a `bun` command, and none of them starts npm. `.ari/packs/autonomous.yaml` has no command gates. `.ari/config.json` has an empty `regression.setup`. No `.gitattributes` has `export-ignore`, so `git archive` gives the full base tree. The root `bunfig.toml` holds only a `[test]` preload. The checkout pattern, the pinned SHA and `release-check`'s condition in `ci.yml` match what the design describes.\"}]}\n```",
+              "timedOut": false
+            }
+          ],
+          "details": [
+            "minor .ari/designs/run-ari-verify-against-the-base-in-ci.md:63: The verify command puts `--no-env-file --config=\"$RUNNER_TEMP/ari-base/bunfig.toml\"` between `bun` and the base `cli.ts`, so it differs in wording from AC-3's `bun <dir>/packages/ariadne/src/cli.ts verify --base <sha>`. The design explains the change (it stops the pull request's `.env` and `bunfig.toml` preload from reaching the verifier), and it still meets what AC-3 requires. The AC-3 and AC-7 tests should match the command structurally, not as an exact string. The verify fixture's base commit must hold a `bunfig.toml`, because `--config=` points at it.",
+            "minor .ari/designs/run-ari-verify-against-the-base-in-ci.md:69: The design says the base ari is 'never older than the ari that wrote what it reads'. That holds only when `pull_request.base.sha` is current. Here is a case where it is not: a pull request is opened, then develop gains a record-format change and a release, and the author upgrades their global ari. The pull request's `base.sha` can then be older than that release until the next pull-request event or a rebase. The Risks section names only the case where the pull request itself changes the format. This stale-base case should be listed next to it, with the same remedy: rebase or merge the base, and the job is not required anyway.",
+            "info tools/scripts/workflows.test.ts:182: The design says that `workflows.test.ts` (279 lines today) needs no `workflow-*.ts` helper. The new fetch, extract, install and verify fixtures plus the expression table add a lot of code. If the file nears the 1000-line limit, the contract already allows `tools/scripts/workflow-*.ts`.",
+            "info .ari/designs/run-ari-verify-against-the-base-in-ci.md:24: I checked the design's claims against the repository and they hold. Every check and invariant in `.ari/tasks` is a `bun` command, and none of them starts npm. `.ari/packs/autonomous.yaml` has no command gates. `.ari/config.json` has an empty `regression.setup`. No `.gitattributes` has `export-ignore`, so `git archive` gives the full base tree. The root `bunfig.toml` holds only a `[test]` preload. The checkout pattern, the pinned SHA and `release-check`'s condition in `ci.yml` match what the design describes."
+          ],
+          "gate": "review",
+          "ok": true,
+          "summary": "the review agent claude passed the change"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "0 changed files inside the scope"
+        }
+      ],
+      "stage": "design",
+      "testHashes": {
+        "tools/scripts/repository-guide.test.ts": "d8d06670fdfbf5c60427b59427776f5e4555a36f262ffc5bcff7a64028051f71",
+        "tools/scripts/workflows.test.ts": "cfafc6361229b5f2b57d01e4923d87bb5bd7614a22cf9773e713d2ba76bde886"
+      },
+      "treeHash": "7e18cf52fc0805b3c8efe426bfbfdfdc178df7fb"
+    },
+    {
+      "at": "2026-12-20T23:45:23.837Z",
+      "gates": [
+        {
+          "checks": [],
+          "details": [],
+          "gate": "criteria",
+          "ok": true,
+          "summary": "11 criteria bound to existing checks"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun test tools/scripts/workflows.test.ts --timeout 30000",
+              "durationMs": 2265,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "workflows",
+              "ok": true,
+              "outputSha256": "3b9d3fd40c84c693617c3f169526e7747d7b74727b1d3cdc96a2ea028ce39cde",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 48 pass\n 0 fail\n 172 expect() calls\nRan 48 tests across 1 file. [2.26s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test tools/scripts/repository-guide.test.ts --timeout 30000",
+              "durationMs": 19,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "guides",
+              "ok": true,
+              "outputSha256": "4ddce0be24321a2d135288b482718fa5abd7ff637e92024e5d8ac4ec5fa8afa6",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 12 pass\n 0 fail\n 27 expect() calls\nRan 12 tests across 1 file. [10.00ms]",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "checks",
+          "ok": true,
+          "summary": "2 of 2 checks passed"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun check",
+              "durationMs": 132,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[0]",
+              "ok": true,
+              "outputSha256": "e6a21cce369d122aa179b9199c40d309db66644a594d3083d8872cf768da71f8",
+              "outputTail": "note: tsconfig.json has no files of its own. Checked the projects it references, like tsc -b.\n✓ No type errors in 1,514 files across 7 projects [207.06ms]",
+              "timedOut": false
+            },
+            {
+              "command": "bun biome check tools",
+              "durationMs": 199,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[1]",
+              "ok": true,
+              "outputSha256": "5c9a270951597470c32b4b4c8fd1ac5829c28cd0ec789a06b32d62cef5d16d06",
+              "outputTail": "Checked 32 files in 130ms. No fixes applied.",
+              "timedOut": false
+            },
+            {
+              "command": "bun run lint:size",
+              "durationMs": 109,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[2]",
+              "ok": true,
+              "outputSha256": "5e56243a6834fb2c754091685a8bf9901ba5aee00a316a3247482ad48636bf25",
+              "outputTail": "$ bun tools/scripts/check-file-size.ts\nChecked 1271 tracked TypeScript files; none exceeds 1000 lines.",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "invariants",
+          "ok": true,
+          "summary": "3 of 3 invariants passed"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "5 changed files inside the scope"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "locked",
+          "ok": true,
+          "summary": "0 locked files unchanged"
+        }
+      ],
+      "stage": "implement",
+      "testHashes": {
+        "tools/scripts/repository-guide.test.ts": "4f684b3249760445cc906ea0b5d89d8baa2c24be081aac52aaffae897df8e740",
+        "tools/scripts/workflows.test.ts": "cfec750cb9e80f205a505be544d3f93bd40578cab2bbb45042d06fe0a3b7b5d4"
+      },
+      "treeHash": "389f95e09c13757197d1bff07eeec80ccce1523b"
+    },
+    {
+      "at": "2026-12-21T09:09:44.216Z",
+      "gates": [
+        {
+          "checks": [
+            {
+              "command": "claude -p {prompt} --tools Read,Grep,Glob --permission-mode dontAsk --strict-mcp-config --model opus",
+              "durationMs": 63626,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "review:claude",
+              "ok": true,
+              "outputSha256": "b1edc0533562573090b9e1cc4dd6c2d7eb09edf4205a617ac7237c17974359aa",
+              "outputTail": "{\"verdict\":\"pass\",\"findings\":[{\"severity\":\"info\",\"file\":\".ari/designs/run-ari-verify-against-the-base-in-ci.md\",\"line\":null,\"summary\":\"The forgery run of the simulation was not carried out because ari's agent hooks refuse edits to task records. The design says so and relies on ari's own verify-forgery and verify-recompute tests. The contract lists this as a way for a reviewer to verify the change, not as an acceptance criterion, but a person should still run it with the job's step scripts. The pull request's own `Ariadne Verify` run remains the proof that counts.\"},{\"severity\":\"info\",\"file\":\".github/workflows/ci.yml\",\"line\":324,\"summary\":\"actionlint was not run, as the contract expects, so GitHub validates the workflow only when the pull request runs. The tests parse the YAML with Bun.YAML. The new job follows the existing jobs' patterns: the pinned checkout, the `Checkout submodules` step, `./tools/github/setup`, `env:`-only expressions and no `${{` inside any `run:`.\"},{\"severity\":\"info\",\"file\":\".github/workflows/ci.yml\",\"line\":359,\"summary\":\"The base install's retry loop has no time limit per attempt, so a hung `bun install` runs until the job's 45-minute limit. The design accepts this and explains it; it is acceptable because the job is not a required check.\"},{\"severity\":\"info\",\"file\":\"tools/scripts/workflows.test.ts\",\"line\":83,\"summary\":\"`EXPRESSION_OPENING = \\\"$\\\" + \\\"{{\\\"` splits a literal in two for no stated reason. A template literal or a plain string would read more clearly. This is cosmetic only, and the Biome invariant is expected to accept it.\"}]}",
+              "timedOut": false
+            }
+          ],
+          "details": [
+            "info .ari/designs/run-ari-verify-against-the-base-in-ci.md: The forgery run of the simulation was not carried out because ari's agent hooks refuse edits to task records. The design says so and relies on ari's own verify-forgery and verify-recompute tests. The contract lists this as a way for a reviewer to verify the change, not as an acceptance criterion, but a person should still run it with the job's step scripts. The pull request's own `Ariadne Verify` run remains the proof that counts.",
+            "info .github/workflows/ci.yml:324: actionlint was not run, as the contract expects, so GitHub validates the workflow only when the pull request runs. The tests parse the YAML with Bun.YAML. The new job follows the existing jobs' patterns: the pinned checkout, the `Checkout submodules` step, `./tools/github/setup`, `env:`-only expressions and no `${{` inside any `run:`.",
+            "info .github/workflows/ci.yml:359: The base install's retry loop has no time limit per attempt, so a hung `bun install` runs until the job's 45-minute limit. The design accepts this and explains it; it is acceptable because the job is not a required check.",
+            "info tools/scripts/workflows.test.ts:83: `EXPRESSION_OPENING = \"$\" + \"{{\"` splits a literal in two for no stated reason. A template literal or a plain string would read more clearly. This is cosmetic only, and the Biome invariant is expected to accept it."
+          ],
+          "gate": "review",
+          "ok": true,
+          "summary": "the review agent claude passed the change"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun test tools/scripts/workflows.test.ts --timeout 30000",
+              "durationMs": 11300,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "workflows",
+              "ok": true,
+              "outputSha256": "ea0d4473ec8b4cc5a906cd4739854722aff3bfc02f2157e82aba531b0178a3e9",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 51 pass\n 0 fail\n 180 expect() calls\nRan 51 tests across 1 file. [11.28s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test tools/scripts/repository-guide.test.ts --timeout 30000",
+              "durationMs": 53,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "guides",
+              "ok": true,
+              "outputSha256": "ba17756e373bcee9609f0be426a7a7f9603fd70956dfffcfd1f6702ca2b4fd9d",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 12 pass\n 0 fail\n 30 expect() calls\nRan 12 tests across 1 file. [36.00ms]",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "checks",
+          "ok": true,
+          "summary": "2 of 2 checks passed"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun check",
+              "durationMs": 745,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[0]",
+              "ok": true,
+              "outputSha256": "7b2e44fd72b8df7278b844e2da31ef8332383ec50ba5bf16bcca775ebbdd8b2c",
+              "outputTail": "note: tsconfig.json has no files of its own. Checked the projects it references, like tsc -b.\n✓ No type errors in 1,514 files across 7 projects [1.60s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun biome check tools",
+              "durationMs": 817,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[1]",
+              "ok": true,
+              "outputSha256": "e088394ee266d73cfa1724104d78b39f8dde430b58885e461122fb16c47f3879",
+              "outputTail": "Checked 32 files in 654ms. No fixes applied.",
+              "timedOut": false
+            },
+            {
+              "command": "bun run lint:size",
+              "durationMs": 397,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[2]",
+              "ok": true,
+              "outputSha256": "5e56243a6834fb2c754091685a8bf9901ba5aee00a316a3247482ad48636bf25",
+              "outputTail": "$ bun tools/scripts/check-file-size.ts\nChecked 1271 tracked TypeScript files; none exceeds 1000 lines.",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "invariants",
+          "ok": true,
+          "summary": "3 of 3 invariants passed"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "5 changed files inside the scope"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "locked",
+          "ok": true,
+          "summary": "0 locked files unchanged"
+        }
+      ],
+      "stage": "review",
+      "testHashes": {
+        "tools/scripts/repository-guide.test.ts": "4506b18a12ae0e820d438a47de28bcf032b5e25009317b3cada3268b226e8512",
+        "tools/scripts/workflows.test.ts": "a23915183e839406270686a5cf51ba3db7de56040ec2b2d26a6cd458c521c4d7"
+      },
+      "treeHash": "6177aff9cc0c2a6bc6ffd09a1f0536aaa148a682"
+    }
+  ],
+  "gatesHash": "8df452e3eacb7c84eaedfe04a1f297cb4f01dfcbb823373de3783173e1972122",
+  "history": [
+    {
+      "at": "2026-12-20T23:15:28.487Z",
+      "by": null,
+      "detail": null,
+      "stage": null,
+      "type": "created"
+    },
+    {
+      "at": "2026-12-20T23:23:26.599Z",
+      "by": null,
+      "detail": null,
+      "stage": null,
+      "type": "ready"
+    },
+    {
+      "at": "2026-12-20T23:23:26.668Z",
+      "by": null,
+      "detail": "d6a10c2520818af5d8b736d22a2f5b9f01993ac7",
+      "stage": null,
+      "type": "started"
+    },
+    {
+      "at": "2026-12-20T23:42:26.174Z",
+      "by": null,
+      "detail": null,
+      "stage": "design",
+      "type": "advanced"
+    },
+    {
+      "at": "2026-12-20T23:45:23.837Z",
+      "by": null,
+      "detail": null,
+      "stage": "implement",
+      "type": "advanced"
+    },
+    {
+      "at": "2026-12-21T09:09:44.216Z",
+      "by": null,
+      "detail": null,
+      "stage": "review",
+      "type": "done"
+    }
+  ],
+  "id": "run-ari-verify-against-the-base-in-ci",
+  "journalStats": {
+    "check": 4,
+    "context": 1,
+    "done": 4,
+    "failedAttempts": 0,
+    "foldedDigest": 38175888247253
+  },
+  "knowledgeUsed": [
+    "a-commit-outside-a-task-s",
+    "a-merged-release-commit-whose-publish",
+    "a-submodule-repository-that-git-keeps",
+    "ari-covers-the-run-loop-task",
+    "before-merging-a-release-pr-check",
+    "commits-and-pull-requests-carry-no",
+    "mutation-checks-of-git-or-release",
+    "no-source-or-test-file-may",
+    "plain-ari-verify-local-mode-the",
+    "run-notify-de-duplicates-task-events",
+    "run-the-whole-ariadne-suite-with",
+    "the-before-shell-hook-denies-a",
+    "the-sisyphus-release-pr-is-opened",
+    "the-test-preload-sets-protocol-file",
+    "to-pin-which-commands-ari-verify",
+    "when-a-piece-of-work-is"
+  ],
+  "lastFailure": null,
+  "lockHashes": {},
+  "notes": [],
+  "question": null,
+  "stage": 2,
+  "stageTestHashes": {
+    "tools/scripts/repository-guide.test.ts": "4506b18a12ae0e820d438a47de28bcf032b5e25009317b3cada3268b226e8512",
+    "tools/scripts/workflows.test.ts": "a23915183e839406270686a5cf51ba3db7de56040ec2b2d26a6cd458c521c4d7"
+  },
+  "status": "done"
+}

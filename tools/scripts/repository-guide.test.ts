@@ -47,6 +47,16 @@ describe("the root AGENTS.md", () => {
     expect(custom).not.toBeNull();
     for (const name of [".argus/config.json", "lint:size", "tools/AGENTS.md"]) expect(custom).toContain(name);
   });
+
+  test("says that the pre-push verify re-runs no command and that CI's Ariadne Verify re-runs them", () => {
+    const hooks = section(rootGuide, "## Git Hooks and Custom Checks");
+    for (const statement of [
+      "Since #195 the pre-push `ari verify` re-runs no command",
+      "CI's `Ariadne Verify` job re-runs the checks, invariants, regression and command gates of a pull request's tasks with `ari verify --base`",
+    ]) {
+      expect(hooks).toContain(statement);
+    }
+  });
 });
 
 describe("the tools AGENTS.md", () => {
@@ -82,5 +92,25 @@ describe("the CI and release AGENTS.md", () => {
       .filter((line) => line.startsWith("- ") && line.includes("roll --npm") && line.includes("package:dryRun"));
     expect(bullets).not.toEqual([]);
     for (const bullet of bullets) expect(bullet).toContain("`.argus/`");
+  });
+
+  test("describes the Ariadne Verify job in its CI section and says that it is not a required check yet", () => {
+    const ci = section(githubGuide, "## CI");
+    for (const statement of [
+      "The `Ariadne Verify` job runs `ari verify --base`",
+      "It runs only on pull requests: every change reaches `develop` and `main` through a pull request",
+      "the release commit, which carries no task",
+      "is both the `--base` and the source of the verifier",
+      "extracts its tree under `runner.temp`, outside the checkout",
+      "with `--no-env-file` and `--config=/dev/null`",
+      "For a pull request stacked on another feature branch, the base is that branch's tip",
+      "It sets `ARI_TRUST_CONFIG=1` on the verify step only",
+      "that adds no exposure, because the job already runs the pull request's own `bun install` and contract checks",
+      "to see why a check failed, run its command",
+      "`Ariadne Verify` is not a required check yet",
+      "adding the `Ariadne Verify` check to the required status checks of the rules that protect `develop` and `main`",
+    ]) {
+      expect(ci).toContain(statement);
+    }
   });
 });
