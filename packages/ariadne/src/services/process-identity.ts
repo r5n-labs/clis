@@ -12,9 +12,14 @@ const NO_SUCH_PROCESS = "ESRCH";
 const STOP_GRACE_MS = 5000;
 const POLL_MS = 50;
 const PROC_ROOT = "/proc";
+const UNIVERSAL_TIME = "UTC";
 
 export function startToken(pid: number): string | null {
   return procStartToken(pid) ?? psStartToken(pid);
+}
+
+export function stableStartToken(pid: number): string | null {
+  return procStartToken(pid) ?? psStartToken(pid, { TZ: UNIVERSAL_TIME });
 }
 
 export function currentProcess(): ProcessIdentity {
@@ -65,10 +70,10 @@ function procStartToken(pid: number): string | null {
   }
 }
 
-function psStartToken(pid: number): string | null {
+function psStartToken(pid: number, overrides: Record<string, string> = {}): string | null {
   try {
     const result = Bun.spawnSync(["ps", "-o", "lstart=", "-p", String(pid)], {
-      env: { ...process.env, LC_ALL: "C" },
+      env: { ...process.env, LC_ALL: "C", ...overrides },
       stderr: "ignore",
       stdin: "ignore",
       stdout: "pipe",

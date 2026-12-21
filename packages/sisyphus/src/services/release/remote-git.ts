@@ -57,6 +57,29 @@ export async function runRemoteGit(
   }, context);
 }
 
+export async function runObservedRemoteGit(
+  args: readonly string[],
+  options: RemoteGitOptions,
+  context: string,
+  onSpawn: (pid: number) => Promise<void>,
+): Promise<void> {
+  const env = await getRemoteGitEnv(options.interactive, options.cwd);
+  const child = await runInContext(
+    async () => Bun.spawn(["git", ...args], { cwd: options.cwd, env, stderr: "pipe", stdin: "ignore", stdout: "pipe" }),
+    context,
+  );
+  const stderr = new Response(child.stderr).text();
+  const stdout = new Response(child.stdout).text();
+  try {
+    await onSpawn(child.pid);
+  } finally {
+    await Promise.all([child.exited, stdout]);
+  }
+  const exitCode = await child.exited;
+  if (exitCode === 0) return;
+  throw new Error(`${context}: ${(await stderr).trim() || `Failed with exit code ${exitCode}`}`);
+}
+
 async function resolveBatchSshCommand(env: GitEnvironment, cwd?: string): Promise<string | undefined> {
   const config = await readSshConfig(env, cwd);
   const configured = env.GIT_SSH_COMMAND?.trim() || config.command;

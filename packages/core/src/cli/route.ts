@@ -36,8 +36,12 @@ export async function execute<TConfig extends object>(cli: CliRuntime<TConfig>, 
   try {
     return await route(cli, scope);
   } catch (error) {
-    return { code: renderFailure(error, { json: requestsJson(scope) }), exitNow: false };
+    return failed(error, requestsJson(scope));
   }
+}
+
+function failed(error: unknown, json: boolean): Outcome {
+  return { code: renderFailure(error, { json }), exitNow: true };
 }
 
 export function optionScope(commands: readonly CommandShape[], argv: readonly string[]): Scope {
@@ -71,7 +75,7 @@ async function route<TConfig extends object>(cli: CliRuntime<TConfig>, { options
   rejectRetired(cli.info.bin, cli.retired, [name, ...leadingWords(restArgs)]);
   const target = resolve(cli, name, restArgs);
   if (flags.help) return written(commandHelp(cli, target, json, false));
-  return { code: await runCommand(cli, target, operands, json), exitNow: false };
+  return runCommand(cli, target, operands, json);
 }
 
 export function requestsJson({ options }: Scope): boolean {
@@ -145,7 +149,7 @@ async function runCommand<TConfig extends object>(
   { command, path, tokens }: Target<Command<TConfig>>,
   operands: readonly string[],
   json: boolean,
-): Promise<number> {
+): Promise<Outcome> {
   const hint = `Run "${path} --help" for usage.`;
   const definitions = { ...command.args, ...COMMAND_GLOBAL_ARGS };
   const offered = command.json ? definitions : { ...command.args, help: COMMAND_GLOBAL_ARGS.help };
@@ -157,8 +161,7 @@ async function runCommand<TConfig extends object>(
   const surplus = command.strict ? surplusPositional(rawPositionals, command.positionals) : undefined;
   if (surplus !== undefined) throw new UsageError(`Unexpected argument: ${surplus}`, hint);
   if (!command.run) {
-    writeStdout(commandHelp(cli, { command, path, tokens }, json, false));
-    return SUCCESS_EXIT_CODE;
+    return written(commandHelp(cli, { command, path, tokens }, json, false));
   }
 
   const positionals = mapPositionals(rawPositionals, command.positionals);
@@ -169,8 +172,8 @@ async function runCommand<TConfig extends object>(
   const input = { args: declaredArgs(args, command.args), interactive, json, positionals };
   const output = createOutput(json);
   try {
-    return await invoke(command, path, buildContext(cli, input, output), output);
+    return { code: await invoke(command, path, buildContext(cli, input, output), output), exitNow: false };
   } catch (error) {
-    return renderFailure(error, { json: json && !output.emitted() });
+    return failed(error, json && !output.emitted());
   }
 }

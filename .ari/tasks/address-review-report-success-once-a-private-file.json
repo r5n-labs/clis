@@ -1,0 +1,158 @@
+{
+  "approvals": [],
+  "attempts": 0,
+  "base": "43f14350e46bea72a68aba947265a2dab3dad9dc",
+  "contractHash": "2859aa113329f2e58d311c757d4fbcb7a0fe29addb7197328fda6ee168cc0a0f",
+  "evidence": [
+    {
+      "at": "2026-12-20T14:12:45.074Z",
+      "gates": [
+        {
+          "checks": [],
+          "details": [],
+          "gate": "criteria",
+          "ok": true,
+          "summary": "3 criteria bound to existing checks"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun test packages/atlas/src/services/file-output.test.ts --timeout 30000",
+              "durationMs": 3774,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "injected",
+              "ok": true,
+              "outputSha256": "11eb837b70498418d2fac46cdb30d0aa1dd5ecd1c216a14cdd4d70f991103161",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 10 pass\n 0 fail\n 58 expect() calls\nRan 10 tests across 1 file. [3.74s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/atlas/src/commands/init.test.ts packages/atlas/src/commands/export.test.ts packages/atlas/src/commands/validation.test.ts --timeout 30000",
+              "durationMs": 16911,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "unchanged",
+              "ok": true,
+              "outputSha256": "2bec515b047e9992310fffefe0f044dce28af0ded6f7c4fdbfbc051949012271",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n│\n◆  Wrote /private/var/folders/2r/wwv5746n76d079xwrrh8nvfm0000gn/T/atlas-export-Kwm29J/repo/.env.generated using app:web\n│\n◆  Wrote /private/var/folders/2r/wwv5746n76d079xwrrh8nvfm0000gn/T/atlas-export-17TlAn/repo/.env.generated using app:web\n│\n◆  Wrote /private/var/folders/2r/wwv5746n76d079xwrrh8nvfm0000gn/T/atlas-export-kdhNfa/repo/.env.generated using app:web\n│\n◆  Wrote /private/var/folders/2r/wwv5746n76d079xwrrh8nvfm0000gn/T/atlas-export-YSQQQf/repo/.env.generated using app:web\n│\n◆  Wrote /private/var/folders/2r/wwv5746n76d079xwrrh8nvfm0000gn/T/atlas-export-vZFR0K/repo/.env.generated using app:web\n│\n◆  Wrote /private/var/folders/2r/wwv5746n76d079xwrrh8nvfm0000gn/T/atlas-export-pRnUWb/repo/.env.generated using app:web\n│\n◆  Wrote /private/var/folders/2r/wwv5746n76d079xwrrh8nvfm0000gn/T/atlas-export-O8fRUk/repo/.env.generated using app:web\n│\n◆  Wrote /private/var/folders/2r/wwv5746n76d079xwrrh8nvfm0000gn/T/atlas-export-W4favy/repo/.env.prod using app:web, env:prod\n│\n◆  Wrote /private/var/folders/2r/wwv5746n76d079xwrrh8nvfm0000gn/T/atlas-export-P0B8nI/repo/apps/web/out.env using app:web\n\n 79 pass\n 0 fail\n 289 expect() calls\nRan 79 tests across 3 files. [16.89s]",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "checks",
+          "ok": true,
+          "summary": "2 of 2 checks passed"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun check",
+              "durationMs": 777,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[0]",
+              "ok": true,
+              "outputSha256": "b65c5d078b5d59c8a60acaea177d6dfbf5f0582f6f30951bd18202492c3cb186",
+              "outputTail": "note: tsconfig.json has no files of its own. Checked the projects it references, like tsc -b.\n✓ No type errors in 1,510 files across 7 projects [1.67s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun biome check packages/atlas",
+              "durationMs": 1254,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[1]",
+              "ok": true,
+              "outputSha256": "6889dbb09abcbdbe50746f303915623cf5e2e396c4b7685d0f6b918bc0b4f908",
+              "outputTail": "Checked 33 files in 1019ms. No fixes applied.",
+              "timedOut": false
+            },
+            {
+              "command": "bun run lint:size",
+              "durationMs": 416,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[2]",
+              "ok": true,
+              "outputSha256": "d4590971eaf0e328eeaf8613d0ba9e451112cd7479c2c233c7edb498be0b315b",
+              "outputTail": "$ bun tools/scripts/check-file-size.ts\nChecked 1267 tracked TypeScript files; none exceeds 1000 lines.",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "invariants",
+          "ok": true,
+          "summary": "3 of 3 invariants passed"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "2 changed files inside the scope"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "locked",
+          "ok": true,
+          "summary": "0 locked files unchanged"
+        }
+      ],
+      "stage": "implement",
+      "testHashes": {
+        "packages/atlas/src/services/file-output.test.ts": "b9b2f02c5046415aa5f82707b9a92ae5e9857e4bda104b66abf6ce09d7648699"
+      },
+      "treeHash": "96b19912272b4f57a9133f729c05bbab864cd022"
+    }
+  ],
+  "gatesHash": "bccc826a58c1f285945f56c5fde19a0c37d564ad948a69e30145b61dbbf58918",
+  "history": [
+    {
+      "at": "2026-12-20T14:10:18.275Z",
+      "by": null,
+      "detail": null,
+      "stage": null,
+      "type": "created"
+    },
+    {
+      "at": "2026-12-20T14:10:34.018Z",
+      "by": null,
+      "detail": null,
+      "stage": null,
+      "type": "ready"
+    },
+    {
+      "at": "2026-12-20T14:10:34.297Z",
+      "by": null,
+      "detail": "43f14350e46bea72a68aba947265a2dab3dad9dc",
+      "stage": null,
+      "type": "started"
+    },
+    {
+      "at": "2026-12-20T14:12:45.074Z",
+      "by": null,
+      "detail": null,
+      "stage": "implement",
+      "type": "done"
+    }
+  ],
+  "id": "address-review-report-success-once-a-private-file",
+  "journalStats": {
+    "check": 1,
+    "done": 1,
+    "failedAttempts": 0,
+    "foldedDigest": 269656979196559
+  },
+  "knowledgeUsed": [],
+  "lastFailure": null,
+  "lockHashes": {},
+  "notes": [],
+  "question": null,
+  "stage": 0,
+  "stageTestHashes": {
+    "packages/atlas/src/services/file-output.test.ts": "b9b2f02c5046415aa5f82707b9a92ae5e9857e4bda104b66abf6ce09d7648699"
+  },
+  "status": "done"
+}

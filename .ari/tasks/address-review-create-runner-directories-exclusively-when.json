@@ -1,0 +1,185 @@
+{
+  "approvals": [],
+  "attempts": 0,
+  "base": "c6ea31358f89bc0bcd3a9080cdf0099aefafaab5",
+  "contractHash": "920fd2d2203447d140ab7c40828963419cd3a35869847afc6f09b7aabc2b536d",
+  "evidence": [
+    {
+      "at": "2026-12-20T14:37:55.251Z",
+      "gates": [
+        {
+          "checks": [],
+          "details": [],
+          "gate": "criteria",
+          "ok": true,
+          "summary": "4 criteria bound to existing checks"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun test packages/hydra/tests/provision-race.test.ts -t \"claims the runner directory exclusively\" --timeout 60000",
+              "durationMs": 1659,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "exclusive",
+              "ok": true,
+              "outputSha256": "11e6791918e8dc373ff47a8b49e9438030b6d470cc55b9cf2d89c70c2bb4ee77",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 1 pass\n 9 filtered out\n 0 fail\n 7 expect() calls\nRan 1 test across 1 file. [1.60s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/hydra/tests/provision-race.test.ts -t \"reports the directory it created\" --timeout 60000",
+              "durationMs": 3904,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "reports",
+              "ok": true,
+              "outputSha256": "23f511baeda68ca7ed825faa05167650a7c7164c9113e3a69fe59656efb2c335",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 5 pass\n 5 filtered out\n 0 fail\n 19 expect() calls\nRan 5 tests across 1 file. [3.87s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/hydra/tests/provision-race.test.ts -t \"start --create\" --timeout 60000",
+              "durationMs": 3741,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "command",
+              "ok": true,
+              "outputSha256": "6d2d5ca74ecf6eb51fd6eba4c0daa502470d663a07170cce30be4d9e36418449",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 4 pass\n 6 filtered out\n 0 fail\n 21 expect() calls\nRan 4 tests across 1 file. [3.70s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/hydra/tests/runner-lifecycle.test.ts packages/hydra/tests/runner-safety.test.ts packages/hydra/tests/fleet-batch.test.ts packages/hydra/tests/update-rolling.test.ts --timeout 60000",
+              "durationMs": 89233,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "unchanged",
+              "ok": true,
+              "outputSha256": "56ac6bdaf8c0dc7d2f350bd4517df7afb642c4c9354bf59e88b4c3d1a47b8f56",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 78 pass\n 0 fail\n 411 expect() calls\nRan 78 tests across 4 files. [89.21s]",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "checks",
+          "ok": true,
+          "summary": "4 of 4 checks passed"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun check",
+              "durationMs": 989,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[0]",
+              "ok": true,
+              "outputSha256": "35092dddba95dd5daf20bc68271c7e41e02ff794db056acf0b8b09d523902536",
+              "outputTail": "note: tsconfig.json has no files of its own. Checked the projects it references, like tsc -b.\n✓ No type errors in 1,510 files across 7 projects [1.52s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun biome check packages/hydra",
+              "durationMs": 2271,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[1]",
+              "ok": true,
+              "outputSha256": "14a277be9259cce45980444874df3df8ea49c81a242073354f76a05d165069f5",
+              "outputTail": "Checked 128 files in 1843ms. No fixes applied.",
+              "timedOut": false
+            },
+            {
+              "command": "bun run lint:size",
+              "durationMs": 785,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[2]",
+              "ok": true,
+              "outputSha256": "d4590971eaf0e328eeaf8613d0ba9e451112cd7479c2c233c7edb498be0b315b",
+              "outputTail": "$ bun tools/scripts/check-file-size.ts\nChecked 1267 tracked TypeScript files; none exceeds 1000 lines.",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "invariants",
+          "ok": true,
+          "summary": "3 of 3 invariants passed"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "4 changed files inside the scope"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "locked",
+          "ok": true,
+          "summary": "4 locked files unchanged"
+        }
+      ],
+      "stage": "implement",
+      "testHashes": {
+        "packages/hydra/tests/provision-race.test.ts": "445a729e6e41f0e8c1278945316c9bc9c317880bb3e3620777e41984c412f711"
+      },
+      "treeHash": "44a249d9b0db44456bd3464ac0fa3ecda8c697ef"
+    }
+  ],
+  "gatesHash": "bccc826a58c1f285945f56c5fde19a0c37d564ad948a69e30145b61dbbf58918",
+  "history": [
+    {
+      "at": "2026-12-20T14:30:08.458Z",
+      "by": null,
+      "detail": null,
+      "stage": null,
+      "type": "created"
+    },
+    {
+      "at": "2026-12-20T14:30:52.426Z",
+      "by": null,
+      "detail": null,
+      "stage": null,
+      "type": "ready"
+    },
+    {
+      "at": "2026-12-20T14:30:59.782Z",
+      "by": null,
+      "detail": "c6ea31358f89bc0bcd3a9080cdf0099aefafaab5",
+      "stage": null,
+      "type": "started"
+    },
+    {
+      "at": "2026-12-20T14:37:55.251Z",
+      "by": null,
+      "detail": null,
+      "stage": "implement",
+      "type": "done"
+    }
+  ],
+  "id": "address-review-create-runner-directories-exclusively-when",
+  "journalStats": {
+    "check": 1,
+    "done": 1,
+    "failedAttempts": 0,
+    "foldedDigest": 259231044935638
+  },
+  "knowledgeUsed": [],
+  "lastFailure": null,
+  "lockHashes": {
+    "packages/hydra/tests/fleet-batch.test.ts": "789ce4eef485c0deb77b62a61e00e39c54e4d56014b8ed086665fc812300cfa4",
+    "packages/hydra/tests/runner-lifecycle.test.ts": "6fabe0dbbece64b215d9edf9905599bfbd9d2d58a9ab7a44826e9cb89372623f",
+    "packages/hydra/tests/runner-safety.test.ts": "1b779b7a61a401123424f5330c21fff7308e38a67da179e55b95aab853ed6584",
+    "packages/hydra/tests/update-rolling.test.ts": "db35cf840d96f7313cd00dd48c9067ca6d4eef37a994a9234a60bb439a3906f8"
+  },
+  "notes": [],
+  "question": null,
+  "stage": 0,
+  "stageTestHashes": {
+    "packages/hydra/tests/provision-race.test.ts": "445a729e6e41f0e8c1278945316c9bc9c317880bb3e3620777e41984c412f711"
+  },
+  "status": "done"
+}

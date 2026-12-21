@@ -10,6 +10,7 @@ import { prepareNpmArtifacts } from "./npm-artifacts";
 import { publishToNpm } from "./npm-publish";
 import { createProviderReleases } from "./provider-release";
 import { pushReleaseRefs } from "./release-push";
+import { withReleaseRunLock } from "./run-lock";
 import {
   completeRelease,
   createIncompleteReleaseError,
@@ -28,6 +29,13 @@ function isReconcileRefusal(error: unknown): error is Exit {
 }
 
 export async function resumeRelease(
+  config: ConfigManager<SisyphusConfig>,
+  runtime: ReleaseRuntime,
+): Promise<ResumeResult> {
+  return withReleaseRunLock(() => resumeLockedRelease(config, runtime));
+}
+
+async function resumeLockedRelease(
   config: ConfigManager<SisyphusConfig>,
   runtime: ReleaseRuntime,
 ): Promise<ResumeResult> {

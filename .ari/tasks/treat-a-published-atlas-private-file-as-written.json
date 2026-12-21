@@ -1,0 +1,335 @@
+{
+  "approvals": [],
+  "attempts": 0,
+  "base": "20c7bf5500abda9fcf76aaa8e010c2f5d73c60f6",
+  "contractHash": "4f2ce307428a10c85638921ef0a515fa03e3091e0f7db4cf3de3596b6ef84ad9",
+  "evidence": [
+    {
+      "at": "2026-12-20T14:02:49.877Z",
+      "gates": [
+        {
+          "checks": [],
+          "details": [],
+          "gate": "artifact",
+          "ok": true,
+          "summary": ".ari/designs/treat-a-published-atlas-private-file-as-written.md has 5904 bytes, 7 required sections filled, 3 criteria traced"
+        },
+        {
+          "checks": [
+            {
+              "command": "claude -p {prompt} --tools Read,Grep,Glob --permission-mode dontAsk --strict-mcp-config --model opus",
+              "durationMs": 45516,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "review:claude",
+              "ok": true,
+              "outputSha256": "544c07b6cb6e94fbe14122ea68ef85de7988f298e4d65f0e8b9498ab65166041",
+              "outputTail": "{\"verdict\":\"pass\",\"findings\":[{\"severity\":\"info\",\"file\":\"packages/atlas/src/services/file-output.ts\",\"line\":65,\"summary\":\"The design matches the code. The plain `rm(tempPath)` at line 65 runs after `link` has published the file, inside the `try` at lines 46–71, and `writePrivateFile` (lines 17–24) turns the error into `AtlasWriteFailed`. Option 2 moves the removal out of the `try` and makes it best-effort through a helper that the failure path also uses. That handles ENOENT, EBUSY and EPERM, and leaves the EEXIST → `AtlasOutputExists` path, the `rename` force path and every tag unchanged. This meets AC-1, AC-2 and AC-3, and it stays within the two files in scope.\"},{\"severity\":\"info\",\"file\":\"packages/atlas/src/services/file-output.test.ts\",\"line\":null,\"summary\":\"The planned regression test uses `runProcess` from `@r5n/cli-core/testing`, plus `cliEnv` and `CLI_ENTRY` from `src/testing/helpers.ts`. All three exist. The atlas `runCli` helper builds its own argv (`--no-env-file CLI_ENTRY`), so the test has to build its argv by hand to add the preload that calls `mock.module('node:fs/promises')`, and it must keep `--no-env-file`. The 'none' control case guards against a Bun release that stops honouring the mock for that built-in module.\"},{\"severity\":\"minor\",\"file\":null,\"line\":null,\"summary\":\"The 'locked' case makes `rm` of the temporary file throw EBUSY, so that file stays in the directory after a successful publish. The design accepts this risk. The test should still assert that the destination is a regular 0600 file with the expected content and should not assume the directory is empty. Only the vanished case should assert that the directory holds just the published file, as AC-2 requires.\"}]}",
+              "timedOut": false
+            }
+          ],
+          "details": [
+            "info packages/atlas/src/services/file-output.ts:65: The design matches the code. The plain `rm(tempPath)` at line 65 runs after `link` has published the file, inside the `try` at lines 46–71, and `writePrivateFile` (lines 17–24) turns the error into `AtlasWriteFailed`. Option 2 moves the removal out of the `try` and makes it best-effort through a helper that the failure path also uses. That handles ENOENT, EBUSY and EPERM, and leaves the EEXIST → `AtlasOutputExists` path, the `rename` force path and every tag unchanged. This meets AC-1, AC-2 and AC-3, and it stays within the two files in scope.",
+            "info packages/atlas/src/services/file-output.test.ts: The planned regression test uses `runProcess` from `@r5n/cli-core/testing`, plus `cliEnv` and `CLI_ENTRY` from `src/testing/helpers.ts`. All three exist. The atlas `runCli` helper builds its own argv (`--no-env-file CLI_ENTRY`), so the test has to build its argv by hand to add the preload that calls `mock.module('node:fs/promises')`, and it must keep `--no-env-file`. The 'none' control case guards against a Bun release that stops honouring the mock for that built-in module.",
+            "minor: The 'locked' case makes `rm` of the temporary file throw EBUSY, so that file stays in the directory after a successful publish. The design accepts this risk. The test should still assert that the destination is a regular 0600 file with the expected content and should not assume the directory is empty. Only the vanished case should assert that the directory holds just the published file, as AC-2 requires."
+          ],
+          "gate": "review",
+          "ok": true,
+          "summary": "the review agent claude passed the change"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "0 changed files inside the scope"
+        }
+      ],
+      "stage": "design",
+      "testHashes": {},
+      "treeHash": "c043858bf28e140685e08aea36d57cbd731a97d1"
+    },
+    {
+      "at": "2026-12-20T14:04:04.280Z",
+      "gates": [
+        {
+          "checks": [],
+          "details": [],
+          "gate": "criteria",
+          "ok": true,
+          "summary": "3 criteria bound to existing checks"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun test packages/atlas/src/services/file-output.test.ts --timeout 30000",
+              "durationMs": 3625,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "published",
+              "ok": true,
+              "outputSha256": "6ed640ff98301eaa85090d70915c7a574db1a18a89dc8ae96b2ece97d56459a6",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 7 pass\n 0 fail\n 32 expect() calls\nRan 7 tests across 1 file. [3.59s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/atlas/src/commands/init.test.ts packages/atlas/src/commands/export.test.ts packages/atlas/src/commands/validation.test.ts --timeout 30000",
+              "durationMs": 18795,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "unchanged",
+              "ok": true,
+              "outputSha256": "34b414e36f7d91f6fe1edbf50bc49f0ec50cc1f01ecf5efd62a4817a80d71970",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n│\n◆  Wrote /private/var/folders/2r/wwv5746n76d079xwrrh8nvfm0000gn/T/atlas-export-dMwmiQ/repo/.env.generated using app:web\n│\n◆  Wrote /private/var/folders/2r/wwv5746n76d079xwrrh8nvfm0000gn/T/atlas-export-rWoBIr/repo/.env.generated using app:web\n│\n◆  Wrote /private/var/folders/2r/wwv5746n76d079xwrrh8nvfm0000gn/T/atlas-export-TizCQi/repo/.env.generated using app:web\n│\n◆  Wrote /private/var/folders/2r/wwv5746n76d079xwrrh8nvfm0000gn/T/atlas-export-Q5GbFv/repo/.env.generated using app:web\n│\n◆  Wrote /private/var/folders/2r/wwv5746n76d079xwrrh8nvfm0000gn/T/atlas-export-D0IqVb/repo/.env.generated using app:web\n│\n◆  Wrote /private/var/folders/2r/wwv5746n76d079xwrrh8nvfm0000gn/T/atlas-export-DpY5Ki/repo/.env.generated using app:web\n│\n◆  Wrote /private/var/folders/2r/wwv5746n76d079xwrrh8nvfm0000gn/T/atlas-export-loVMFn/repo/.env.generated using app:web\n│\n◆  Wrote /private/var/folders/2r/wwv5746n76d079xwrrh8nvfm0000gn/T/atlas-export-3qfBQf/repo/.env.prod using app:web, env:prod\n│\n◆  Wrote /private/var/folders/2r/wwv5746n76d079xwrrh8nvfm0000gn/T/atlas-export-qUKu0k/repo/apps/web/out.env using app:web\n\n 79 pass\n 0 fail\n 289 expect() calls\nRan 79 tests across 3 files. [18.77s]",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "checks",
+          "ok": true,
+          "summary": "2 of 2 checks passed"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun check",
+              "durationMs": 817,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[0]",
+              "ok": true,
+              "outputSha256": "cbb5c195aac4df6030c7792404fdfddcf513c21b5fdb04a9b2082c06b43ee8e0",
+              "outputTail": "note: tsconfig.json has no files of its own. Checked the projects it references, like tsc -b.\n✓ No type errors in 1,510 files across 7 projects [1.58s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun biome check packages/atlas",
+              "durationMs": 1258,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[1]",
+              "ok": true,
+              "outputSha256": "54cca834a49222245616cf1c36e5e16a8ba93811ab4a84d0bc3e3d9b5e0f52d6",
+              "outputTail": "Checked 33 files in 846ms. No fixes applied.",
+              "timedOut": false
+            },
+            {
+              "command": "bun run lint:size",
+              "durationMs": 768,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[2]",
+              "ok": true,
+              "outputSha256": "6b06365b98eaad9febc4ff10d7de1e25aa0499cf6765ef931f9f0dfda08d9168",
+              "outputTail": "$ bun tools/scripts/check-file-size.ts\nChecked 1266 tracked TypeScript files; none exceeds 1000 lines.",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "invariants",
+          "ok": true,
+          "summary": "3 of 3 invariants passed"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "2 changed files inside the scope"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "locked",
+          "ok": true,
+          "summary": "0 locked files unchanged"
+        }
+      ],
+      "stage": "implement",
+      "testHashes": {
+        "packages/atlas/src/services/file-output.test.ts": "d35ce546248dcc6eb637c173397f3c096145de548794d4fe79488adf4f37989c"
+      },
+      "treeHash": "bb39ee9813dffa4239c16be6bf61a407b1b2737e"
+    },
+    {
+      "at": "2026-12-20T14:05:59.643Z",
+      "gates": [
+        {
+          "checks": [
+            {
+              "command": "claude -p {prompt} --tools Read,Grep,Glob --permission-mode dontAsk --strict-mcp-config --model opus",
+              "durationMs": 28448,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "review:claude",
+              "ok": true,
+              "outputSha256": "e2a8ee88e459cdd3d65faa36d8b564c1c089ac0518e81b1e1220c4b99796c187",
+              "outputTail": "{\"verdict\":\"pass\",\"findings\":[{\"severity\":\"info\",\"file\":\"packages/atlas/src/services/file-output.ts\",\"line\":68,\"summary\":\"The removal of the temporary file now runs after the try/catch and through the best-effort `discardTemporaryFile` helper. Once `link` has published the file, an ENOENT, EBUSY or EPERM from `rm` can no longer reach the `AtlasWriteFailed` wrapper. The force branch still returns straight after `rename`. The EEXIST path still throws `AtlasOutputExists` and cleans up through the same helper. The `Exit` arguments were only reformatted, so tags, messages and modes are unchanged.\"},{\"severity\":\"info\",\"file\":\"packages/atlas/src/services/file-output.test.ts\",\"line\":19,\"summary\":\"The test runs the real CLI in a subprocess and wraps `node:fs/promises` with `mock.module` before loading the entry dynamically. The regex for the temporary file matches the 36-character UUID suffix. It covers `init` and `export` with no fault, a vanished temporary file and a locked temporary file. The previous code's plain `rm` would exit 1 on both fault cases. The check that only the published file remains is made for `export` only, which is enough for AC-2.\"},{\"severity\":\"minor\",\"file\":\"packages/atlas/src/services/file-output.test.ts\",\"line\":108,\"summary\":\"The `lockedTemporaryFile` cases do not check that the leftover `.<name>.<uuid>.tmp` hard link stays at mode 0600. The design document accepts the leftover, so this is only a gap in test coverage.\"}]}",
+              "timedOut": false
+            }
+          ],
+          "details": [
+            "info packages/atlas/src/services/file-output.ts:68: The removal of the temporary file now runs after the try/catch and through the best-effort `discardTemporaryFile` helper. Once `link` has published the file, an ENOENT, EBUSY or EPERM from `rm` can no longer reach the `AtlasWriteFailed` wrapper. The force branch still returns straight after `rename`. The EEXIST path still throws `AtlasOutputExists` and cleans up through the same helper. The `Exit` arguments were only reformatted, so tags, messages and modes are unchanged.",
+            "info packages/atlas/src/services/file-output.test.ts:19: The test runs the real CLI in a subprocess and wraps `node:fs/promises` with `mock.module` before loading the entry dynamically. The regex for the temporary file matches the 36-character UUID suffix. It covers `init` and `export` with no fault, a vanished temporary file and a locked temporary file. The previous code's plain `rm` would exit 1 on both fault cases. The check that only the published file remains is made for `export` only, which is enough for AC-2.",
+            "minor packages/atlas/src/services/file-output.test.ts:108: The `lockedTemporaryFile` cases do not check that the leftover `.<name>.<uuid>.tmp` hard link stays at mode 0600. The design document accepts the leftover, so this is only a gap in test coverage."
+          ],
+          "gate": "review",
+          "ok": true,
+          "summary": "the review agent claude passed the change"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun test packages/atlas/src/services/file-output.test.ts --timeout 30000",
+              "durationMs": 1463,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "published",
+              "ok": true,
+              "outputSha256": "44bf37c81e47f80adb342add2d28bcecbf1a890f6d30c012f9bb3053a1e5ed9f",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 7 pass\n 0 fail\n 32 expect() calls\nRan 7 tests across 1 file. [1438.00ms]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/atlas/src/commands/init.test.ts packages/atlas/src/commands/export.test.ts packages/atlas/src/commands/validation.test.ts --timeout 30000",
+              "durationMs": 16919,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "unchanged",
+              "ok": true,
+              "outputSha256": "ed6672314ba5a0abc4c92211c670a3af6ff4abdb83b740c5d15280458ecb10ec",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n│\n◆  Wrote /private/var/folders/2r/wwv5746n76d079xwrrh8nvfm0000gn/T/atlas-export-iURXSw/repo/.env.generated using app:web\n│\n◆  Wrote /private/var/folders/2r/wwv5746n76d079xwrrh8nvfm0000gn/T/atlas-export-pwIL0g/repo/.env.generated using app:web\n│\n◆  Wrote /private/var/folders/2r/wwv5746n76d079xwrrh8nvfm0000gn/T/atlas-export-izlHeu/repo/.env.generated using app:web\n│\n◆  Wrote /private/var/folders/2r/wwv5746n76d079xwrrh8nvfm0000gn/T/atlas-export-VsQq6T/repo/.env.generated using app:web\n│\n◆  Wrote /private/var/folders/2r/wwv5746n76d079xwrrh8nvfm0000gn/T/atlas-export-1EL6Sp/repo/.env.generated using app:web\n│\n◆  Wrote /private/var/folders/2r/wwv5746n76d079xwrrh8nvfm0000gn/T/atlas-export-QOMeX6/repo/.env.generated using app:web\n│\n◆  Wrote /private/var/folders/2r/wwv5746n76d079xwrrh8nvfm0000gn/T/atlas-export-44aAAi/repo/.env.generated using app:web\n│\n◆  Wrote /private/var/folders/2r/wwv5746n76d079xwrrh8nvfm0000gn/T/atlas-export-k2Mpna/repo/.env.prod using app:web, env:prod\n│\n◆  Wrote /private/var/folders/2r/wwv5746n76d079xwrrh8nvfm0000gn/T/atlas-export-CxxUZT/repo/apps/web/out.env using app:web\n\n 79 pass\n 0 fail\n 289 expect() calls\nRan 79 tests across 3 files. [16.89s]",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "checks",
+          "ok": true,
+          "summary": "2 of 2 checks passed"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun check",
+              "durationMs": 1316,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[0]",
+              "ok": true,
+              "outputSha256": "5be9c508747017b76465ec4005dcd1d5cebb399832d81303a8fd4f72fce38565",
+              "outputTail": "note: tsconfig.json has no files of its own. Checked the projects it references, like tsc -b.\n✓ No type errors in 1,510 files across 7 projects [2.87s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun biome check packages/atlas",
+              "durationMs": 2702,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[1]",
+              "ok": true,
+              "outputSha256": "9445b8604f21946634d636d967af6ea1bfe9a196ce92e2ecd88d0cfefe2f0e2d",
+              "outputTail": "Checked 33 files in 2s. No fixes applied.",
+              "timedOut": false
+            },
+            {
+              "command": "bun run lint:size",
+              "durationMs": 1012,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[2]",
+              "ok": true,
+              "outputSha256": "6b06365b98eaad9febc4ff10d7de1e25aa0499cf6765ef931f9f0dfda08d9168",
+              "outputTail": "$ bun tools/scripts/check-file-size.ts\nChecked 1266 tracked TypeScript files; none exceeds 1000 lines.",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "invariants",
+          "ok": true,
+          "summary": "3 of 3 invariants passed"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "2 changed files inside the scope"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "locked",
+          "ok": true,
+          "summary": "0 locked files unchanged"
+        }
+      ],
+      "stage": "review",
+      "testHashes": {
+        "packages/atlas/src/services/file-output.test.ts": "d35ce546248dcc6eb637c173397f3c096145de548794d4fe79488adf4f37989c"
+      },
+      "treeHash": "bb39ee9813dffa4239c16be6bf61a407b1b2737e"
+    }
+  ],
+  "gatesHash": "8df452e3eacb7c84eaedfe04a1f297cb4f01dfcbb823373de3783173e1972122",
+  "history": [
+    {
+      "at": "2026-12-20T13:59:58.326Z",
+      "by": null,
+      "detail": null,
+      "stage": null,
+      "type": "created"
+    },
+    {
+      "at": "2026-12-20T14:00:02.687Z",
+      "by": null,
+      "detail": null,
+      "stage": null,
+      "type": "ready"
+    },
+    {
+      "at": "2026-12-20T14:00:16.161Z",
+      "by": null,
+      "detail": "20c7bf5500abda9fcf76aaa8e010c2f5d73c60f6",
+      "stage": null,
+      "type": "started"
+    },
+    {
+      "at": "2026-12-20T14:02:49.877Z",
+      "by": null,
+      "detail": null,
+      "stage": "design",
+      "type": "advanced"
+    },
+    {
+      "at": "2026-12-20T14:04:04.280Z",
+      "by": null,
+      "detail": null,
+      "stage": "implement",
+      "type": "advanced"
+    },
+    {
+      "at": "2026-12-20T14:05:59.643Z",
+      "by": null,
+      "detail": null,
+      "stage": "review",
+      "type": "done"
+    }
+  ],
+  "id": "treat-a-published-atlas-private-file-as-written",
+  "journalStats": {
+    "check": 3,
+    "done": 3,
+    "failedAttempts": 0,
+    "foldedDigest": 244492253811107
+  },
+  "knowledgeUsed": [],
+  "lastFailure": null,
+  "lockHashes": {},
+  "notes": [],
+  "question": null,
+  "stage": 2,
+  "stageTestHashes": {
+    "packages/atlas/src/services/file-output.test.ts": "d35ce546248dcc6eb637c173397f3c096145de548794d4fe79488adf4f37989c"
+  },
+  "status": "done"
+}

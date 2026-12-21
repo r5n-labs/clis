@@ -27,7 +27,7 @@ export async function saveSnapshot(root: string, options: SaveOptions = {}): Pro
   const state = await stateDirectory(root);
   const task = options.task ?? activeTaskId(state);
   const { plan, warnings } = await capturePlan(root, task, config);
-  const at = (options.clock ?? systemClock)();
+  const clock = options.clock ?? systemClock;
   return withSnapshotLock(state, () => {
     const own = readSnapshots(state).entries.filter((entry) => entry.task === task);
     const latest = own.findLast(isSave);
@@ -35,7 +35,7 @@ export async function saveSnapshot(root: string, options: SaveOptions = {}): Pro
       return describe(latest.id, task, plan, [], warnings, false);
     }
     const pruned = own.slice(0, Math.max(0, own.length + 1 - config.snapshots.keep)).map((entry) => entry.id);
-    const entry = writeSnapshotEntry(state, at, {
+    const entry = writeSnapshotEntry(state, clock(), {
       ...plan,
       kind: "save",
       pruned,

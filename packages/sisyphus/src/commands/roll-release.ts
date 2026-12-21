@@ -41,9 +41,11 @@ export async function executeRelease(
   await orchestrator.preflight(packages, originalStones);
 
   const s = reporter;
+  let canRestoreLocalState = false;
 
   try {
     await orchestrator.initializeExternalRelease(packages, originalStones, false);
+    canRestoreLocalState = true;
     state.report.ledger = orchestrator.getLedgerSnapshot() ?? undefined;
 
     s.start("Updating package versions...");
@@ -113,6 +115,7 @@ export async function executeRelease(
       s.stop("Release incomplete, local state preserved");
       throw orchestrator.createIncompleteReleaseError(error);
     }
+    if (!canRestoreLocalState) throw error;
 
     s.stop("Release failed, rolling back...");
     await rollBackRelease(orchestrator, error);

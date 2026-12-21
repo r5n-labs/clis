@@ -20,6 +20,7 @@ const REPOSITORY_RELEASE_WORKFLOW = join(import.meta.dir, "../../../../.github/w
 const GITHUB_RELEASE_TEMPLATE = join(TEMPLATE_ROOT, "github/sis-release.yml");
 const GITLAB_RELEASE_TEMPLATE = join(TEMPLATE_ROOT, "gitlab/sis-release.yml");
 const LEDGER_DIRECTORY = ".git/sisyphus/release";
+const RUN_LOCK_PATH = ".git/sisyphus/release-run.lock";
 const EXECUTABLE_MODE = 0o755;
 const RELEASE_DIR_EXPRESSION = "$" + "{{ env.SIS_RELEASE_DIR }}";
 const RUN_ID_EXPRESSION = "$" + "{{ github.run_id }}";
@@ -338,6 +339,22 @@ describe("release workflow templates", () => {
       expect(existsSync(join(root, LEDGER_DIRECTORY, "active.json"))).toBe(true);
     },
   );
+
+  test("GitHub template removes a release run lock and push record that a cancelled job left behind", async () => {
+    const steps = await readReleaseSteps(GITHUB_RELEASE_TEMPLATE);
+    const reset = findStep(steps, runsScript("SIS_RELEASE_DIR="));
+    const lockPath = join(root, RUN_LOCK_PATH);
+    const leftovers = ["", ".0123.owner", ".0123.claim", ".push", ".42.tmp"].map((suffix) => `${lockPath}${suffix}`);
+    const unrelated = join(root, ".git/sisyphus/other.json");
+    mkdirSync(dirname(lockPath), { recursive: true });
+    for (const path of [...leftovers, unrelated]) writeFileSync(path, "{}\n");
+
+    const result = await runShell(stepScript(reset), root, { GITHUB_ENV: join(root, "github-env") });
+
+    expect(result).toEqual({ exitCode: 0, stderr: "" });
+    expect(leftovers.filter((path) => existsSync(path))).toEqual([]);
+    expect(existsSync(unrelated)).toBe(true);
+  });
 
   test.each(githubLedgerCases)(
     "$workflow saves the ledger after $name only when it holds state",

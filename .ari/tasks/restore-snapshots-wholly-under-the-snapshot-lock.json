@@ -1,0 +1,462 @@
+{
+  "approvals": [],
+  "attempts": 0,
+  "base": "20c7bf5500abda9fcf76aaa8e010c2f5d73c60f6",
+  "contractHash": "7b0143ffc6ba11f23198625404c50ebb1a239cb5abf677be3757556f655ca52b",
+  "evidence": [
+    {
+      "at": "2026-12-20T14:06:06.433Z",
+      "gates": [
+        {
+          "checks": [],
+          "details": [],
+          "gate": "artifact",
+          "ok": true,
+          "summary": ".ari/designs/restore-snapshots-wholly-under-the-snapshot-lock.md has 9985 bytes, 7 required sections filled, 4 criteria traced"
+        },
+        {
+          "checks": [
+            {
+              "command": "claude -p {prompt} --tools Read,Grep,Glob --permission-mode dontAsk --strict-mcp-config --model opus",
+              "durationMs": 31566,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "review:claude",
+              "ok": true,
+              "outputSha256": "4deabf8ea796aa10940b305f1f2eec41ecbfeefe1a8342b96734abafdc7aa877",
+              "outputTail": "{\"verdict\":\"pass\",\"findings\":[{\"severity\":\"minor\",\"file\":\".ari/tasks/restore-snapshots-entirely-under-the-snapshot-lock.md\",\"line\":1,\"summary\":\"The change adds a second high-priority task, 'restore-snapshots-entirely-under-the-snapshot-lock'. Its contract and scope match this task's, and its design (.ari/designs/restore-snapshots-entirely-under-the-snapshot-lock.md) is only the TODO template. The rule is to edit only the active task's design under .ari/, and this leftover will make ari schedule the same work twice. Drop both files or block the duplicate.\"},{\"severity\":\"info\",\"file\":\".ari/designs/restore-snapshots-wholly-under-the-snapshot-lock.md\",\"line\":5,\"summary\":\"The design names the model 'snapshot-ari.tla.ts' and its fix 'snapshot-ari-fixed.tla.ts', while the contract names 'snapshot.tla.ts'. Use one name in both.\"},{\"severity\":\"info\",\"file\":\".ari/designs/restore-snapshots-wholly-under-the-snapshot-lock.md\",\"line\":38,\"summary\":\"Checked against the code. restore.ts currently reads the entry, runs the checks and plans before withSnapshotLock, and reads the clock before it waits. Everything after stateDirectory is synchronous, and withLock is synchronous. So moving readSnapshot through to the pruning inside the lock and reading the clock under it is possible. It covers AC-1 to AC-3, and a refused stale entry also covers the loser case of AC-2. AC-4 keeps the dry run lock-free. Every file the design plans to change is inside the contract's scope.\"}]}",
+              "timedOut": false
+            }
+          ],
+          "details": [
+            "minor .ari/tasks/restore-snapshots-entirely-under-the-snapshot-lock.md:1: The change adds a second high-priority task, 'restore-snapshots-entirely-under-the-snapshot-lock'. Its contract and scope match this task's, and its design (.ari/designs/restore-snapshots-entirely-under-the-snapshot-lock.md) is only the TODO template. The rule is to edit only the active task's design under .ari/, and this leftover will make ari schedule the same work twice. Drop both files or block the duplicate.",
+            "info .ari/designs/restore-snapshots-wholly-under-the-snapshot-lock.md:5: The design names the model 'snapshot-ari.tla.ts' and its fix 'snapshot-ari-fixed.tla.ts', while the contract names 'snapshot.tla.ts'. Use one name in both.",
+            "info .ari/designs/restore-snapshots-wholly-under-the-snapshot-lock.md:38: Checked against the code. restore.ts currently reads the entry, runs the checks and plans before withSnapshotLock, and reads the clock before it waits. Everything after stateDirectory is synchronous, and withLock is synchronous. So moving readSnapshot through to the pruning inside the lock and reading the clock under it is possible. It covers AC-1 to AC-3, and a refused stale entry also covers the loser case of AC-2. AC-4 keeps the dry run lock-free. Every file the design plans to change is inside the contract's scope."
+          ],
+          "gate": "review",
+          "ok": true,
+          "summary": "the review agent claude passed the change"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "0 changed files inside the scope"
+        }
+      ],
+      "stage": "design",
+      "testHashes": {
+        "packages/ariadne/tests/snapshots/auto.test.ts": "252d7547a7c62653d3a3d531538b607648b0cc67f9c23621ee218125cb53cd92",
+        "packages/ariadne/tests/snapshots/helpers.ts": "a6484ce2cc8f0f069dfba28892e1301ad103a7535d08135e10d076f2d600654b",
+        "packages/ariadne/tests/snapshots/restore.test.ts": "68c5a774d282f9289c7acf09d0d0de88c36572c147c7989b3f4ff05a003d28ef",
+        "packages/ariadne/tests/snapshots/save.test.ts": "0c342746568d9974d40e7b78c2bcfe1c217eb4b34533c7ed59b8629f47957ec8"
+      },
+      "treeHash": "04dc49d4671b7ccf0c164b322a8a74edec63096c"
+    },
+    {
+      "at": "2026-12-20T14:47:28.183Z",
+      "gates": [
+        {
+          "checks": [],
+          "details": [],
+          "gate": "criteria",
+          "ok": true,
+          "summary": "4 criteria bound to existing checks"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun test packages/ariadne/tests/snapshots/restore-concurrency.test.ts --timeout 60000 -t \"was pruned while the restore waited\"",
+              "durationMs": 4681,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "stale-entry",
+              "ok": true,
+              "outputSha256": "7032b17f8b996096e5a7845fde138a0466e5ef53b76aecd282ff0e917903d0a3",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 1 pass\n 5 filtered out\n 0 fail\n 4 expect() calls\nRan 1 test across 1 file. [4.66s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/snapshots/restore-concurrency.test.ts --timeout 60000 -t \"at once\"",
+              "durationMs": 10227,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "concurrent",
+              "ok": true,
+              "outputSha256": "fcbd06004104b56d1f7f6f13a112583b3eeacf0852c7456ff8c4662d0239c892",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 2 pass\n 4 filtered out\n 0 fail\n 13 expect() calls\nRan 2 tests across 1 file. [10.20s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/snapshots/restore-concurrency.test.ts --timeout 60000 -t \"names twice\"",
+              "durationMs": 3197,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "reread",
+              "ok": true,
+              "outputSha256": "96cae6e1f08d7152952bd8d5656e7ae1f56799636463e64ece4f2eb553d925e6",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 1 pass\n 5 filtered out\n 0 fail\n 4 expect() calls\nRan 1 test across 1 file. [3.18s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/snapshots/restore-concurrency.test.ts --timeout 60000 -t \"dry run\"",
+              "durationMs": 3590,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "dry-run",
+              "ok": true,
+              "outputSha256": "a5115fbc7e1b831ec7c27cb0d2ef93f0ded87bae12c8fa63251c8b48b409a95c",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 1 pass\n 5 filtered out\n 0 fail\n 4 expect() calls\nRan 1 test across 1 file. [3.57s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/snapshots packages/ariadne/tests/memory/memory-locks.test.ts --timeout 60000",
+              "durationMs": 251448,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "unchanged",
+              "ok": true,
+              "outputSha256": "1b1ba07f89f21d965d0a4cd2802cdeb194c80b029774729bbcf88ae280580304",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 65 pass\n 0 fail\n 214 expect() calls\nRan 65 tests across 5 files. [251.42s]",
+              "timedOut": false
+            },
+            {
+              "command": "grep -q \"takes the snapshot lock before it reads the entry\" packages/ariadne/docs/design.md",
+              "durationMs": 35,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "docs-design",
+              "ok": true,
+              "outputSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "outputTail": "",
+              "timedOut": false
+            },
+            {
+              "command": "grep -q \"takes the snapshot lock before it reads the entry\" packages/ariadne/docs/reference.md",
+              "durationMs": 32,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "docs-reference",
+              "ok": true,
+              "outputSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "outputTail": "",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "checks",
+          "ok": true,
+          "summary": "7 of 7 checks passed"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun check",
+              "durationMs": 1005,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[0]",
+              "ok": true,
+              "outputSha256": "ce6f8fd9413bd14513596a4f437067ae4bb54fff562605673840dbd54adef85a",
+              "outputTail": "note: tsconfig.json has no files of its own. Checked the projects it references, like tsc -b.\n✓ No type errors in 1,510 files across 7 projects [1.91s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun biome check packages/ariadne",
+              "durationMs": 2640,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[1]",
+              "ok": true,
+              "outputSha256": "e01888cac6de7aaab6d4e44e577ce619ee3bce0e8ebf451d2dad1f11a63a71ab",
+              "outputTail": "Checked 606 files in 2s. No fixes applied.",
+              "timedOut": false
+            },
+            {
+              "command": "bun run lint:size",
+              "durationMs": 336,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[2]",
+              "ok": true,
+              "outputSha256": "6b06365b98eaad9febc4ff10d7de1e25aa0499cf6765ef931f9f0dfda08d9168",
+              "outputTail": "$ bun tools/scripts/check-file-size.ts\nChecked 1266 tracked TypeScript files; none exceeds 1000 lines.",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "invariants",
+          "ok": true,
+          "summary": "3 of 3 invariants passed"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "4 changed files inside the scope"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "locked",
+          "ok": true,
+          "summary": "0 locked files unchanged"
+        }
+      ],
+      "stage": "implement",
+      "testHashes": {
+        "packages/ariadne/tests/snapshots/auto.test.ts": "252d7547a7c62653d3a3d531538b607648b0cc67f9c23621ee218125cb53cd92",
+        "packages/ariadne/tests/snapshots/helpers.ts": "a6484ce2cc8f0f069dfba28892e1301ad103a7535d08135e10d076f2d600654b",
+        "packages/ariadne/tests/snapshots/restore-concurrency.test.ts": "bb4983c68c6dcfec18837ca8cfda68b9217a566e1b52792bcd08cd924d31915b",
+        "packages/ariadne/tests/snapshots/restore.test.ts": "68c5a774d282f9289c7acf09d0d0de88c36572c147c7989b3f4ff05a003d28ef",
+        "packages/ariadne/tests/snapshots/save.test.ts": "0c342746568d9974d40e7b78c2bcfe1c217eb4b34533c7ed59b8629f47957ec8"
+      },
+      "treeHash": "b4c2fc8de17d4ccf099f0167c2ba223aded5efcb"
+    },
+    {
+      "at": "2026-12-20T14:58:07.780Z",
+      "gates": [
+        {
+          "checks": [
+            {
+              "command": "claude -p {prompt} --tools Read,Grep,Glob --permission-mode dontAsk --strict-mcp-config --model opus",
+              "durationMs": 64188,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "review:claude",
+              "ok": true,
+              "outputSha256": "7e07e5c4ddcb5eecb028fdad5520be706f8e72966f306e6259ca1857f06cef02",
+              "outputTail": "{\"verdict\":\"pass\",\"findings\":[{\"severity\":\"minor\",\"file\":\".ari/tasks/restore-snapshots-entirely-under-the-snapshot-lock.md\",\"line\":1,\"summary\":\"The change adds a second task, 'restore-snapshots-entirely-under-the-snapshot-lock', whose contract repeats this one. Its design (.ari/designs/restore-snapshots-entirely-under-the-snapshot-lock.md) is still the untouched TODO template. It looks like a leftover from creating the task twice. Committing it would leave a duplicate draft task in the repository, so drop both files.\"},{\"severity\":\"info\",\"file\":\"packages/ariadne/src/services/snapshots/restore.ts\",\"line\":132,\"summary\":\"applyPlan checks each path again just before writing it. If a path became a link or a directory after planWrites ran under the lock, the restore throws after the earlier files are already written, and nothing is logged. The window is only a few system calls, the design's risks section names it, and before this change the same thing could happen when an atomic write failed. Not a blocker.\"},{\"severity\":\"info\",\"file\":\"packages/ariadne/src/services/snapshots/restore.ts\",\"line\":46,\"summary\":\"Meets AC-1 to AC-3. A real restore now runs readSnapshot, the entry checks, planWrites, the per-file re-read, the clock, logRestore and the pruning inside one synchronous withSnapshotLock call. A dry run calls restoreFrom without the lock. No await spans the lock: readTask and resolvePack are synchronous and take no record lock. The new tests hold snapshots.lock themselves to force the interleavings and cover every check id in the contract. Both docs contain the required sentence.\"}]}",
+              "timedOut": false
+            }
+          ],
+          "details": [
+            "minor .ari/tasks/restore-snapshots-entirely-under-the-snapshot-lock.md:1: The change adds a second task, 'restore-snapshots-entirely-under-the-snapshot-lock', whose contract repeats this one. Its design (.ari/designs/restore-snapshots-entirely-under-the-snapshot-lock.md) is still the untouched TODO template. It looks like a leftover from creating the task twice. Committing it would leave a duplicate draft task in the repository, so drop both files.",
+            "info packages/ariadne/src/services/snapshots/restore.ts:132: applyPlan checks each path again just before writing it. If a path became a link or a directory after planWrites ran under the lock, the restore throws after the earlier files are already written, and nothing is logged. The window is only a few system calls, the design's risks section names it, and before this change the same thing could happen when an atomic write failed. Not a blocker.",
+            "info packages/ariadne/src/services/snapshots/restore.ts:46: Meets AC-1 to AC-3. A real restore now runs readSnapshot, the entry checks, planWrites, the per-file re-read, the clock, logRestore and the pruning inside one synchronous withSnapshotLock call. A dry run calls restoreFrom without the lock. No await spans the lock: readTask and resolvePack are synchronous and take no record lock. The new tests hold snapshots.lock themselves to force the interleavings and cover every check id in the contract. Both docs contain the required sentence."
+          ],
+          "gate": "review",
+          "ok": true,
+          "summary": "the review agent claude passed the change"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun test packages/ariadne/tests/snapshots/restore-concurrency.test.ts --timeout 60000 -t \"was pruned while the restore waited\"",
+              "durationMs": 4854,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "stale-entry",
+              "ok": true,
+              "outputSha256": "acad6256ce1ddf0d6131568923c32b288542585ee5d0f5fa07e736c496b09c48",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 1 pass\n 5 filtered out\n 0 fail\n 4 expect() calls\nRan 1 test across 1 file. [4.84s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/snapshots/restore-concurrency.test.ts --timeout 60000 -t \"at once\"",
+              "durationMs": 9294,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "concurrent",
+              "ok": true,
+              "outputSha256": "754ae0c4f9b4163059237b3acc6541de006c9440fd7ee7f21eeac18e629339b4",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 2 pass\n 4 filtered out\n 0 fail\n 13 expect() calls\nRan 2 tests across 1 file. [9.28s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/snapshots/restore-concurrency.test.ts --timeout 60000 -t \"names twice\"",
+              "durationMs": 2528,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "reread",
+              "ok": true,
+              "outputSha256": "277cb7dff29e40f515565c2fe5acc42bad1022f2702cc9d33bc026399c8e858a",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 1 pass\n 5 filtered out\n 0 fail\n 4 expect() calls\nRan 1 test across 1 file. [2.50s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/snapshots/restore-concurrency.test.ts --timeout 60000 -t \"dry run\"",
+              "durationMs": 3126,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "dry-run",
+              "ok": true,
+              "outputSha256": "b45aa852d0ccaa0d865e5ecef1b2d9731ac602165b813e4797068768ebb35ea7",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 1 pass\n 5 filtered out\n 0 fail\n 4 expect() calls\nRan 1 test across 1 file. [3.08s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/snapshots packages/ariadne/tests/memory/memory-locks.test.ts --timeout 60000",
+              "durationMs": 202587,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "unchanged",
+              "ok": true,
+              "outputSha256": "d0876848ee4d1be9d7018f23e0e7232ddad14713a075216defb1b474a3142fed",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 65 pass\n 0 fail\n 214 expect() calls\nRan 65 tests across 5 files. [202.56s]",
+              "timedOut": false
+            },
+            {
+              "command": "grep -q \"takes the snapshot lock before it reads the entry\" packages/ariadne/docs/design.md",
+              "durationMs": 12,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "docs-design",
+              "ok": true,
+              "outputSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "outputTail": "",
+              "timedOut": false
+            },
+            {
+              "command": "grep -q \"takes the snapshot lock before it reads the entry\" packages/ariadne/docs/reference.md",
+              "durationMs": 12,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "docs-reference",
+              "ok": true,
+              "outputSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "outputTail": "",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "checks",
+          "ok": true,
+          "summary": "7 of 7 checks passed"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun check",
+              "durationMs": 365,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[0]",
+              "ok": true,
+              "outputSha256": "2f30005c95cdbe25faa8c5cee16e297819b4e12e01dacf435c6157a6be4802de",
+              "outputTail": "note: tsconfig.json has no files of its own. Checked the projects it references, like tsc -b.\n✓ No type errors in 1,510 files across 7 projects [710.80ms]",
+              "timedOut": false
+            },
+            {
+              "command": "bun biome check packages/ariadne",
+              "durationMs": 860,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[1]",
+              "ok": true,
+              "outputSha256": "8f125ecda5ee842dbf85ee14286410406c61a7c95d70de5ec8cb21847e9a318a",
+              "outputTail": "Checked 606 files in 656ms. No fixes applied.",
+              "timedOut": false
+            },
+            {
+              "command": "bun run lint:size",
+              "durationMs": 200,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[2]",
+              "ok": true,
+              "outputSha256": "6b06365b98eaad9febc4ff10d7de1e25aa0499cf6765ef931f9f0dfda08d9168",
+              "outputTail": "$ bun tools/scripts/check-file-size.ts\nChecked 1266 tracked TypeScript files; none exceeds 1000 lines.",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "invariants",
+          "ok": true,
+          "summary": "3 of 3 invariants passed"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "4 changed files inside the scope"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "locked",
+          "ok": true,
+          "summary": "0 locked files unchanged"
+        }
+      ],
+      "stage": "review",
+      "testHashes": {
+        "packages/ariadne/tests/snapshots/auto.test.ts": "252d7547a7c62653d3a3d531538b607648b0cc67f9c23621ee218125cb53cd92",
+        "packages/ariadne/tests/snapshots/helpers.ts": "a6484ce2cc8f0f069dfba28892e1301ad103a7535d08135e10d076f2d600654b",
+        "packages/ariadne/tests/snapshots/restore-concurrency.test.ts": "bb4983c68c6dcfec18837ca8cfda68b9217a566e1b52792bcd08cd924d31915b",
+        "packages/ariadne/tests/snapshots/restore.test.ts": "68c5a774d282f9289c7acf09d0d0de88c36572c147c7989b3f4ff05a003d28ef",
+        "packages/ariadne/tests/snapshots/save.test.ts": "0c342746568d9974d40e7b78c2bcfe1c217eb4b34533c7ed59b8629f47957ec8"
+      },
+      "treeHash": "b4c2fc8de17d4ccf099f0167c2ba223aded5efcb"
+    }
+  ],
+  "gatesHash": "8df452e3eacb7c84eaedfe04a1f297cb4f01dfcbb823373de3783173e1972122",
+  "history": [
+    {
+      "at": "2026-12-20T14:03:06.816Z",
+      "by": null,
+      "detail": null,
+      "stage": null,
+      "type": "created"
+    },
+    {
+      "at": "2026-12-20T14:03:14.271Z",
+      "by": null,
+      "detail": null,
+      "stage": null,
+      "type": "ready"
+    },
+    {
+      "at": "2026-12-20T14:03:52.523Z",
+      "by": null,
+      "detail": "20c7bf5500abda9fcf76aaa8e010c2f5d73c60f6",
+      "stage": null,
+      "type": "started"
+    },
+    {
+      "at": "2026-12-20T14:06:06.433Z",
+      "by": null,
+      "detail": null,
+      "stage": "design",
+      "type": "advanced"
+    },
+    {
+      "at": "2026-12-20T14:47:28.183Z",
+      "by": null,
+      "detail": null,
+      "stage": "implement",
+      "type": "advanced"
+    },
+    {
+      "at": "2026-12-20T14:58:07.780Z",
+      "by": null,
+      "detail": null,
+      "stage": "review",
+      "type": "done"
+    }
+  ],
+  "id": "restore-snapshots-wholly-under-the-snapshot-lock",
+  "journalStats": {
+    "check": 3,
+    "done": 3,
+    "failedAttempts": 0,
+    "foldedDigest": 202440561881915
+  },
+  "knowledgeUsed": [],
+  "lastFailure": null,
+  "lockHashes": {},
+  "notes": [],
+  "question": null,
+  "stage": 2,
+  "stageTestHashes": {
+    "packages/ariadne/tests/snapshots/auto.test.ts": "252d7547a7c62653d3a3d531538b607648b0cc67f9c23621ee218125cb53cd92",
+    "packages/ariadne/tests/snapshots/helpers.ts": "a6484ce2cc8f0f069dfba28892e1301ad103a7535d08135e10d076f2d600654b",
+    "packages/ariadne/tests/snapshots/restore-concurrency.test.ts": "bb4983c68c6dcfec18837ca8cfda68b9217a566e1b52792bcd08cd924d31915b",
+    "packages/ariadne/tests/snapshots/restore.test.ts": "68c5a774d282f9289c7acf09d0d0de88c36572c147c7989b3f4ff05a003d28ef",
+    "packages/ariadne/tests/snapshots/save.test.ts": "0c342746568d9974d40e7b78c2bcfe1c217eb4b34533c7ed59b8629f47957ec8"
+  },
+  "status": "done"
+}

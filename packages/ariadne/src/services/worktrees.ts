@@ -1,18 +1,19 @@
 import { existsSync, realpathSync } from "node:fs";
 import { resolve } from "node:path";
 import { Exit, errorCode, FAILURE_EXIT_CODE } from "@r5n/cli-core";
-import type { ActivePointer } from "../domain/types";
+import type { ActivePointer, TaskStatus } from "../domain/types";
 import { worktreeRoots } from "./repo";
 import { revision } from "./run-queue/git";
 import { readableLeases } from "./run-queue/lease";
 import { runPaths } from "./run-queue/paths";
 import { statusesAt } from "./run-queue/tip";
-import { readActive, stateDirectory } from "./store";
+import { readActive, readRecord, stateDirectory } from "./store";
 
 export const TASK_HELD_ELSEWHERE = "TaskHeldElsewhere";
 
 const NOT_FOUND = "ENOENT";
 const DONE = "done";
+const HOLDING: ReadonlySet<TaskStatus> = new Set(["active", "blocked"]);
 
 export async function claimsElsewhere(root: string): Promise<Map<string, string>> {
   const here = canonicalPath(root);
@@ -20,7 +21,8 @@ export async function claimsElsewhere(root: string): Promise<Map<string, string>
   for (const worktree of await worktreeRoots(root)) {
     if (canonicalPath(worktree) === here) continue;
     const pointer = readOtherPointer(await stateDirectory(worktree));
-    if (pointer !== null && !claims.has(pointer.task)) claims.set(pointer.task, worktree);
+    if (pointer === null || claims.has(pointer.task) || !holdsThere(worktree, pointer.task)) continue;
+    claims.set(pointer.task, worktree);
   }
   for (const lease of readableLeases(await runPaths(root))) {
     if (canonicalPath(lease.worktree) === here || !existsSync(lease.worktree)) continue;
@@ -34,6 +36,15 @@ function readOtherPointer(state: string): ActivePointer | null {
     return readActive(state);
   } catch (error) {
     if (error instanceof Exit) return null;
+    throw error;
+  }
+}
+
+function holdsThere(worktree: string, id: string): boolean {
+  try {
+    return HOLDING.has(readRecord(worktree, id).status);
+  } catch (error) {
+    if (error instanceof Exit || errorCode(error) !== undefined) return true;
     throw error;
   }
 }

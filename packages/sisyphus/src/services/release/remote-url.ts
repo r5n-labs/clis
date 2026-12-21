@@ -4,8 +4,9 @@ import { Exit } from "@r5n/cli-core";
 import { parseRemoteUrl, type RemoteInfo } from "../../providers";
 import type { ProviderConfig } from "../../types";
 import type { ReleaseLedgerPushOperation, ReleaseLedgerRemoteDestination } from "../release-ledger";
-import { type RemoteGitContext, runRemoteGit } from "./remote-git";
+import { type RemoteGitContext, runObservedRemoteGit, runRemoteGit } from "./remote-git";
 import { runInContext } from "./run";
+import { clearReleasePush, recordReleasePush } from "./run-lock";
 
 export type PushTarget = { branch: string; remote: string };
 
@@ -113,11 +114,16 @@ export async function performAtomicPush(
 ): Promise<void> {
   const pushUrl = await getValidatedPushUrl(operation, remote.repositoryRoot);
   const refspecs = operation.refs.map((ref) => `${ref.oid}:${ref.destination}`);
-  await runRemoteGit(
-    ["push", "--atomic", pushUrl, ...refspecs],
-    { interactive: remote.interactive },
-    "Failed to atomically push release refs",
-  );
+  try {
+    await runObservedRemoteGit(
+      ["push", "--atomic", pushUrl, ...refspecs],
+      { interactive: remote.interactive },
+      "Failed to atomically push release refs",
+      (pid) => recordReleasePush(pid),
+    );
+  } finally {
+    await clearReleasePush();
+  }
 }
 
 export async function verifyRemoteRefs(

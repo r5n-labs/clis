@@ -51,6 +51,14 @@ export { canPrompt } from "./src/runtime";
 export { writeFileAtomically } from "./src/util/atomic-write";
 export { color } from "./src/util/color";
 export { attempt, attemptAsync, errorCode, errorMessage, hasErrorCode } from "./src/util/errors";
+export {
+  acquireLockFile,
+  acquireLockFileAsync,
+  type LockFilePolicy,
+  type LockHolder,
+  releaseLockFile,
+  withFileLock,
+} from "./src/util/file-lock";
 export { deepMerge } from "./src/util/index";
 export { updateJson } from "./src/util/json-format";
 export { parseGlobalArgs } from "./src/util/mri-utils";

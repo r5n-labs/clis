@@ -124,7 +124,14 @@ export type WriteLockMetadata = {
   acquiredAt: string;
 };
 
-export type LedgerWriteLock = { lockPath: string; metadata: WriteLockMetadata; ownerPath: string };
+export type LockSubject = { heldBy: string; name: string };
+
+export type LedgerWriteLock = {
+  lockPath: string;
+  metadata: WriteLockMetadata;
+  ownerPath: string;
+  subject: LockSubject;
+};
 
 export type StaleWriteLock = {
   lockPath: string;
@@ -136,6 +143,14 @@ export type StaleWriteLock = {
 
 export class ReleaseLedgerError extends Error {
   readonly _tag = "ReleaseLedgerError";
+}
+
+export class LockHeldError extends ReleaseLedgerError {}
+
+export class LedgerChangedError extends ReleaseLedgerError {
+  constructor() {
+    super("Active release ledger changed in another process");
+  }
 }
 
 export function invalid(path: string, detail: string): never {

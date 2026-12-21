@@ -1,12 +1,12 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Exit } from "@r5n/cli-core";
 import type { Alert } from "../src/alerts";
 import { loadConfig } from "../src/config/load";
 import { createGitHubClient } from "../src/github";
-import type { RunnerInfo } from "../src/providers";
+import type { RunnerInfo, StartOptions } from "../src/providers";
 import type { RunnerProvider } from "../src/providers/types";
 import { checkOffline } from "../src/supervisor/github-checks";
 import type { RestartSettings, Track } from "../src/supervisor/policy";
@@ -61,7 +61,16 @@ function entry(root: string, id: string, desired?: DesiredState): RunnerEntry {
   };
 }
 
-function world(runners: [string, DesiredState | undefined][], options: { failStart?: Error } = {}) {
+function recordDesired(root: string, desired: DesiredState): void {
+  const path = join(root, "home/config.json");
+  const config = JSON.parse(readFileSync(path, "utf8")) as HydraConfig;
+  writeFileSync(path, JSON.stringify({ ...config, runners: config.runners?.map((entry) => ({ ...entry, desired })) }));
+}
+
+function world(
+  runners: [string, DesiredState | undefined][],
+  options: { alreadyRunning?: boolean; failStart?: Error } = {},
+) {
   const root = mkdtempSync(join(tmpdir(), "hydra-supervisor-"));
   roots.push(root);
   const config: HydraConfig = {
@@ -93,11 +102,14 @@ function world(runners: [string, DesiredState | undefined][], options: { failSta
         name: id,
         status: state.running.has(id) ? "running" : "stopped",
       })),
-    start: async (ids: string[]) => {
+    start: async (ids: string[], { wanted = () => true }: StartOptions = {}) => {
       state.calls.start.push(...ids);
       if (options.failStart) throw options.failStart;
-      for (const id of ids) state.running.add(id);
-      return ids.map(() => "started" as const);
+      return ids.map((id) => {
+        if (!wanted(id)) return "unwanted" as const;
+        state.running.add(id);
+        return options.alreadyRunning ? ("running" as const) : ("started" as const);
+      });
     },
     stop: async (ids: string[]) => {
       state.calls.stop.push(...ids);
@@ -198,6 +210,32 @@ describe("superviseRunners", () => {
     ]);
   });
 
+  test("leaves a runner stopped that hydra stop recorded after the pass read the config", async () => {
+    const w = world([["runner-1", "running"]]);
+    const deps = w.deps();
+    expect(deps.config.get("runners")?.[0]?.desired).toBe("running");
+    recordDesired(w.root, "stopped");
+
+    const report = await superviseRunners(deps);
+
+    expect(w.state.running.size).toBe(0);
+    expect(report.restarted).toEqual([]);
+    expect(report.alive.size).toBe(0);
+    expect(w.state.alerts).toEqual([]);
+    expect(w.state.emitted).toEqual(["default/runner-1 was stopped meanwhile; left it stopped"]);
+  });
+
+  test("counts a runner that start found running, or adopted, as alive and raises no alert", async () => {
+    const w = world([["runner-1", "running"]], { alreadyRunning: true });
+
+    const report = await superviseRunners(w.deps());
+
+    expect(report.restarted).toEqual([]);
+    expect([...report.alive]).toEqual(["default/runner-1"]);
+    expect(w.state.alerts).toEqual([]);
+    expect(w.state.emitted).toEqual(["default/runner-1 was running already; recorded its process"]);
+  });
+
   test("forgets the history of a runner that is no longer wanted", async () => {
     const w = world([["runner-1", "running"]]);
     await superviseRunners(w.deps());
@@ -282,6 +320,31 @@ describe("checkOffline", () => {
     expect(w.state.calls).toMatchObject({ start: ["runner-1"], stop: ["runner-1"] });
     expect(w.state.alerts).toMatchObject([{ reason: "runner-offline", runner: "runner-1" }]);
     expect(since.size).toBe(0);
+  });
+
+  test("does not start a runner again that hydra stop recorded after the pass read the config", async () => {
+    const w = world([["runner-1", "running"]]);
+    w.state.running.add("runner-1");
+    const deps = w.deps();
+    expect(deps.config.get("runners")?.[0]?.desired).toBe("running");
+    recordDesired(w.root, "stopped");
+
+    const report = await checkOffline({
+      alive: new Set(["default/runner-1"]),
+      config: deps.config,
+      connection: github("offline"),
+      emit: deps.emit,
+      now: deps.now,
+      offlineAfterMs: OFFLINE_AFTER,
+      offlineSince: new Map([["default/runner-1", START - OFFLINE_AFTER]]),
+      providerFor: deps.providerFor,
+      raise: deps.raise,
+    });
+
+    expect(report.restarted).toEqual([]);
+    expect(w.state.calls).toMatchObject({ start: ["runner-1"], stop: ["runner-1"] });
+    expect(w.state.running.size).toBe(0);
+    expect(w.state.emitted.join("\n")).toContain("it was stopped meanwhile, so it is left stopped");
   });
 
   test("treats a registration GitHub does not list like an offline one", async () => {

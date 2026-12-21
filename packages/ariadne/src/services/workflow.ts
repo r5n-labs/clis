@@ -1,5 +1,5 @@
 import { rmSync } from "node:fs";
-import { Exit, FAILURE_EXIT_CODE } from "@r5n/cli-core";
+import { canPrompt, Exit, errorMessage, FAILURE_EXIT_CODE } from "@r5n/cli-core";
 import { acceptCommand, answerCommand, blockCommand, startCommand } from "../domain/commands";
 import { compareStrings } from "../domain/compare";
 import {
@@ -43,8 +43,10 @@ import {
 } from "../domain/record";
 import { utf8ByteLength } from "../domain/tokens";
 import type {
+  ActivePointer,
   AriConfig,
   Contract,
+  GateKind,
   GateResult,
   JournalEvent,
   JournalEventType,
@@ -77,8 +79,17 @@ import {
   withCommittable,
   withheldText,
 } from "./privacy-guard";
-import { withLockWhile } from "./record-lock";
-import { changedFilesSince, fileHashes, headCommit, hiddenFiles, mergeBase, resolveCommit, treeHash } from "./repo";
+import { withLock, withLockWhile } from "./record-lock";
+import {
+  changedFilesBetween,
+  changedFilesSince,
+  fileHashes,
+  headCommit,
+  hiddenFiles,
+  mergeBase,
+  resolveCommit,
+  treeHash,
+} from "./repo";
 import type { Ledger } from "./run-ledger/ledger";
 import {
   appendJournal,
@@ -104,6 +115,7 @@ import {
   updateRecord,
   writeActive,
 } from "./store";
+import { requireTrustedConfig } from "./trust/guard";
 import { claimsElsewhere, doneOnBranch, TASK_HELD_ELSEWHERE } from "./worktrees";
 
 export type WorkflowOptions = { clock?: Clock; ledger?: Ledger | null };
@@ -136,6 +148,7 @@ export type StageCompletion = {
   attempts: number;
   budget: number;
   recorded: boolean;
+  warnings: string[];
 };
 export type ResolvedTask = { task: Task; knowledgeId: string | null };
 export type BlockedTask = Task & { withheld: string[] };
@@ -147,12 +160,30 @@ type ContractProblem = string | { private: string } | { local: string };
 
 export const FROZEN_GATES_CHANGED = "FrozenGatesChanged";
 export const TASK_DONE_ON_BRANCH = "TaskDoneOnBranch";
+export const POINTER_NOT_RESTORED = "PointerNotRestored";
+export const TREE_CHANGED_DURING_GATES = "TreeChangedDuringGates";
 export const UNWRITABLE_SCOPE = "UnwritableScope";
 
 const TASK_ID_WORDS = 8;
 const SUCCESS_ONLY_CLASSES: readonly StageClass[] = ["passed", "waiting", "escalated"];
 const TEMPLATE_SCOPE_LINE = "\nscope: []\n";
 const DIRTY_PATHS_SHOWN = 10;
+const CLAIM_SUBJECT = "the tasks that worktrees hold";
+const UNJUDGED_PATHS = [".ari/knowledge/**"];
+const NEVER = (): boolean => false;
+const STARTS_CONFIGURED_COMMANDS: Record<GateKind, (config: AriConfig) => boolean> = {
+  approval: NEVER,
+  artifact: NEVER,
+  checks: NEVER,
+  command: () => true,
+  criteria: NEVER,
+  invariants: NEVER,
+  locked: NEVER,
+  regression: (config) => config.regression.setup.length > 0,
+  review: (config) => config.review.agent !== undefined || config.review.command !== null,
+  scope: NEVER,
+  "tests-unchanged": NEVER,
+};
 const OCCUPYING_HINTS: Record<OccupyingStatus, (id: string) => string> = {
   active: (id) => `Finish it with 'ari done', or block it with '${blockCommand(id)}'`,
   blocked: (id) => `A person answers it with '${answerCommand(id)}'`,
@@ -232,8 +263,8 @@ export async function startTask(root: string, id: string, options: WorkflowOptio
   await requireCleanTree(root, id, designArtifacts(packOf(workspace, contract), id));
   requireLockCoverage(contract, lockHashes);
   return claimed(workspace, id, () => {
-    const record = updateRecord(root, workspace.state, id, begin);
-    writeActive(workspace.state, { since: at, task: id });
+    const pointer = { since: at, task: id };
+    const record = recordUnderPointer(workspace.state, pointer, () => updateRecord(root, workspace.state, id, begin));
     const started = { contract, record };
     return { ...instructionFor(started, packOf(workspace, contract)), task: started };
   });
@@ -273,12 +304,14 @@ export async function completeStage(root: string, options: CompletionOptions = {
   const stage = currentStage(task, pack);
   const clock = clockOf(options);
   const started = clock();
+  await settleTrustFirst(workspace, stage);
   const tree = await treeHash(root, [RECORD_GLOB]);
   const gates = await evaluateStage({ config: workspace.config, ledger: options.ledger ?? null, pack, root, task });
   const redact = await committedRedaction(root, task.record.base ?? undefined);
   const recorded = committedText(gates, redact);
   const at = clock();
   const outcome = classifyStage(gates);
+  if (outcome === "passed") await requireUnchangedJudgedTree(root, contract.id, tree);
   appendJournal(workspace.state, gateEvent("done", task, stage, gates, at, { outcome, tree }));
   const budget = contract.budget.attempts;
   const summary = { budget, gates, stage: stage.name };
@@ -295,8 +328,9 @@ export async function completeStage(root: string, options: CompletionOptions = {
     outcome: result,
     recorded: true,
     task: { contract, record },
+    warnings: [],
   });
-  const unrecorded = { ...summary, attempts: task.record.attempts, next: null, recorded: false, task };
+  const unrecorded = { ...summary, attempts: task.record.attempts, next: null, recorded: false, task, warnings: [] };
 
   if (options.successOnly === true && !SUCCESS_ONLY_CLASSES.includes(outcome)) {
     return { ...unrecorded, outcome: outcome === "unavailable" ? "unavailable" : "failed" };
@@ -338,9 +372,9 @@ export async function completeStage(root: string, options: CompletionOptions = {
   const finished = record.status === "done";
   const advanced = { contract, record };
   if (finished) {
-    clearActive(workspace.state);
     removeJournal(workspace.state, contract.id);
-    return settled(record, "done");
+    const released = await releaseWorktree(workspace, contract.id);
+    return { ...settled(record, "done"), warnings: released === null ? [] : [released] };
   }
   return { ...settled(record, "advanced"), next: instructionFor(advanced, pack) };
 }
@@ -615,10 +649,44 @@ function adoptTask(workspace: Workspace, task: Task, at: string): StartedTask {
 }
 
 async function claimed(workspace: Workspace, id: string, claim: () => StartedTask): Promise<StartedTask> {
-  return withLockWhile(await claimLockPath(workspace.root), "the tasks that worktrees hold", async () => {
+  return withLockWhile(await claimLockPath(workspace.root), CLAIM_SUBJECT, async () => {
     await requireClaimable(workspace, id);
     return claim();
   });
+}
+
+function recordUnderPointer(state: string, pointer: ActivePointer, write: () => TaskRecord): TaskRecord {
+  const previous = readActive(state);
+  writeActive(state, pointer);
+  try {
+    return write();
+  } catch (error) {
+    restorePointer(state, previous, pointer.task, error);
+    throw error;
+  }
+}
+
+function restorePointer(state: string, previous: ActivePointer | null, id: string, failure: unknown): void {
+  try {
+    if (previous === null) clearActive(state, id);
+    else writeActive(state, previous);
+  } catch (error) {
+    throw new Exit(
+      `Task "${id}" was not started (${errorMessage(failure)}), and the previous active pointer could not be put back: ${errorMessage(error)}`,
+      "Run 'ari next' to see which task this worktree holds now",
+      FAILURE_EXIT_CODE,
+      { cause: failure, tag: POINTER_NOT_RESTORED },
+    );
+  }
+}
+
+async function releaseWorktree(workspace: Workspace, id: string): Promise<string | null> {
+  try {
+    withLock(await claimLockPath(workspace.root), CLAIM_SUBJECT, () => clearActive(workspace.state, id));
+    return null;
+  } catch (error) {
+    return `Task "${id}" is done, but ari could not clear the active pointer of this worktree (${errorMessage(error)}); a pointer on a done task holds nothing, and the next 'ari task <id> --start' replaces it`;
+  }
 }
 
 async function requireClaimable(workspace: Workspace, id: string): Promise<void> {
@@ -801,6 +869,25 @@ function requireSameStage(reviewed: TaskRecord, fresh: TaskRecord): void {
   throw new Exit(
     `Task "${fresh.id}" moved to another stage while its approval was recorded`,
     `Review the current stage, then run 'ari approve ${fresh.id}' again`,
+  );
+}
+
+async function settleTrustFirst(workspace: Workspace, stage: Stage): Promise<void> {
+  const { config, root } = workspace;
+  if (!canPrompt() || !stage.gates.some((gate) => STARTS_CONFIGURED_COMMANDS[gate.kind](config))) return;
+  await requireTrustedConfig({ config, root }, `run the gates of stage "${stage.name}"`);
+}
+
+async function requireUnchangedJudgedTree(root: string, id: string, judged: string): Promise<void> {
+  const after = await treeHash(root, [RECORD_GLOB]);
+  if (after === judged) return;
+  const changed = await changedFilesBetween(root, judged, after);
+  if (changed.every((path) => matchesAny(path, UNJUDGED_PATHS))) return;
+  throw new Exit(
+    `Nothing was recorded for task "${id}": the working tree changed while the gates ran`,
+    "Keep checks and invariants from writing files that git tracks or would track (ignore what they generate), then run 'ari done' again",
+    FAILURE_EXIT_CODE,
+    { tag: TREE_CHANGED_DURING_GATES },
   );
 }
 

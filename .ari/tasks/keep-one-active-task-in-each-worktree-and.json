@@ -1,0 +1,364 @@
+{
+  "approvals": [],
+  "attempts": 0,
+  "base": "20c7bf5500abda9fcf76aaa8e010c2f5d73c60f6",
+  "contractHash": "0d6c33029d5ff35d0dc5a1d8d4b7c7ee1f611f6b60220fb9fcc05225317031f6",
+  "evidence": [
+    {
+      "at": "2026-12-20T14:14:00.027Z",
+      "gates": [
+        {
+          "checks": [],
+          "details": [],
+          "gate": "artifact",
+          "ok": true,
+          "summary": ".ari/designs/keep-one-active-task-in-each-worktree-and.md has 22817 bytes, 7 required sections filled, 4 criteria traced"
+        },
+        {
+          "checks": [
+            {
+              "command": "claude -p {prompt} --tools Read,Grep,Glob --permission-mode dontAsk --strict-mcp-config --model opus",
+              "durationMs": 88892,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "review:claude",
+              "ok": true,
+              "outputSha256": "5e6a620c8cc2f8bda3ce8792a10b380af1f29c9386e55676f404f6e1e742a869",
+              "outputTail": "{\"verdict\":\"pass\",\"findings\":[{\"severity\":\"minor\",\"file\":\".ari/tasks/keep-one-active-task-per-worktree-and-evidence.md\",\"line\":1,\"summary\":\"The change adds a second task, 'keep-one-active-task-per-worktree-and-evidence'. Its contract repeats this task's scope, criteria and checks, and its design (.ari/designs/keep-one-active-task-per-worktree-and-evidence.md) is still the TODO template. It looks like a leftover from an earlier `ari task --new`. If it stays committed, `ari next` will list a duplicate draft for the same work, so remove it before this task finishes.\"},{\"severity\":\"info\",\"file\":\".ari/designs/keep-one-active-task-in-each-worktree-and.md\",\"line\":135,\"summary\":\"AC-3 links only to the `evidence` check (tests/services/workflow.test.ts), but the planned test there covers only the rewrite that gets refused. Two other parts of AC-3 are covered only by the `unchanged` check under AC-4: accepting a change limited to .ari/knowledge/ (pinned by tests/cli/review.test.ts) and still recording failed or waiting outcomes (pinned by existing tests). This is acceptable, but a focused test in workflow.test.ts would make AC-3 check itself.\"},{\"severity\":\"info\",\"file\":\".ari/designs/keep-one-active-task-in-each-worktree-and.md\",\"line\":104,\"summary\":\"Section 3a moves the trust question in an interactive `ari done` to before the first gate. The contract does not ask for this, but the design explains it: tests/cli/review-recheck.test.ts needs it to keep passing (AC-4). It stays inside workflow.ts, and the trust refusals in non-interactive and JSON mode stay as they are, which trust.test.ts pins. I checked the claims against the code: the order of `completeStage`, `requireFreeWorktree` treating a pointer to a ready task as free, `claimed` holding the claim lock, `treeHash` returning git tree ids that `changedFilesBetween` can compare, and `requireTrustedConfig` returning early once trusted. They match the base.\"}]}",
+              "timedOut": false
+            }
+          ],
+          "details": [
+            "minor .ari/tasks/keep-one-active-task-per-worktree-and-evidence.md:1: The change adds a second task, 'keep-one-active-task-per-worktree-and-evidence'. Its contract repeats this task's scope, criteria and checks, and its design (.ari/designs/keep-one-active-task-per-worktree-and-evidence.md) is still the TODO template. It looks like a leftover from an earlier `ari task --new`. If it stays committed, `ari next` will list a duplicate draft for the same work, so remove it before this task finishes.",
+            "info .ari/designs/keep-one-active-task-in-each-worktree-and.md:135: AC-3 links only to the `evidence` check (tests/services/workflow.test.ts), but the planned test there covers only the rewrite that gets refused. Two other parts of AC-3 are covered only by the `unchanged` check under AC-4: accepting a change limited to .ari/knowledge/ (pinned by tests/cli/review.test.ts) and still recording failed or waiting outcomes (pinned by existing tests). This is acceptable, but a focused test in workflow.test.ts would make AC-3 check itself.",
+            "info .ari/designs/keep-one-active-task-in-each-worktree-and.md:104: Section 3a moves the trust question in an interactive `ari done` to before the first gate. The contract does not ask for this, but the design explains it: tests/cli/review-recheck.test.ts needs it to keep passing (AC-4). It stays inside workflow.ts, and the trust refusals in non-interactive and JSON mode stay as they are, which trust.test.ts pins. I checked the claims against the code: the order of `completeStage`, `requireFreeWorktree` treating a pointer to a ready task as free, `claimed` holding the claim lock, `treeHash` returning git tree ids that `changedFilesBetween` can compare, and `requireTrustedConfig` returning early once trusted. They match the base."
+          ],
+          "gate": "review",
+          "ok": true,
+          "summary": "the review agent claude passed the change"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "0 changed files inside the scope"
+        }
+      ],
+      "stage": "design",
+      "testHashes": {
+        "packages/ariadne/tests/services/workflow.test.ts": "1fdf8cc8ae5f980401b3b9f290ddfddc85569d0e6f93d8840e6c33671f31bdd1"
+      },
+      "treeHash": "40afc605b346605405d15291d8115bf21ccb1851"
+    },
+    {
+      "at": "2026-12-20T14:52:38.555Z",
+      "gates": [
+        {
+          "checks": [],
+          "details": [],
+          "gate": "criteria",
+          "ok": true,
+          "summary": "4 criteria bound to existing checks"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun test packages/ariadne/tests/services/active-pointer.test.ts --timeout 60000",
+              "durationMs": 9981,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "pointer",
+              "ok": true,
+              "outputSha256": "3c97840015dcf82a95da86ce5d2046eca2da486a8bf3e2cdb2855e845d04906b",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 5 pass\n 0 fail\n 19 expect() calls\nRan 5 tests across 1 file. [9.94s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/services/workflow.test.ts --timeout 60000",
+              "durationMs": 86147,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "evidence",
+              "ok": true,
+              "outputSha256": "506a7724b0ef2cf3aa7648990fd6f17f9367b84697290b86a1e2306e8842a833",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 27 pass\n 0 fail\n 126 expect() calls\nRan 27 tests across 1 file. [86.11s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test --parallel packages/ariadne/tests/cli/workflow.test.ts packages/ariadne/tests/cli/concurrency.test.ts packages/ariadne/tests/cli/review-recheck.test.ts packages/ariadne/tests/cli/review-unavailable.test.ts packages/ariadne/tests/cli/done-waiting.test.ts packages/ariadne/tests/services/worktrees.test.ts packages/ariadne/tests/cli/review.test.ts packages/ariadne/tests/cli/trust.test.ts --timeout 120000",
+              "durationMs": 149266,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "unchanged",
+              "ok": true,
+              "outputSha256": "7116f2d0696fa302cc8926d5eb366b6621d2045e9228c6a0bc93174dd5c6345c",
+              "outputTail": "bun test v1.4.5 (a7733435c) 16x PARALLEL\n\n 89 pass\n 0 fail\n 447 expect() calls\nRan 89 tests across 8 files. [149.24s]",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "checks",
+          "ok": true,
+          "summary": "3 of 3 checks passed"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun check",
+              "durationMs": 624,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[0]",
+              "ok": true,
+              "outputSha256": "29068de28e06460582ca4e2273892dcafab806ee73e0861c3e6a005159e77d3e",
+              "outputTail": "note: tsconfig.json has no files of its own. Checked the projects it references, like tsc -b.\n✓ No type errors in 1,510 files across 7 projects [1174.93ms]",
+              "timedOut": false
+            },
+            {
+              "command": "bun biome check packages/ariadne",
+              "durationMs": 1707,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[1]",
+              "ok": true,
+              "outputSha256": "394ed5cced3734e820d278f0444f3704d9c8522325e5cd44c80a4baaa0b2c45f",
+              "outputTail": "Checked 606 files in 1458ms. No fixes applied.",
+              "timedOut": false
+            },
+            {
+              "command": "bun run lint:size",
+              "durationMs": 404,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[2]",
+              "ok": true,
+              "outputSha256": "6b06365b98eaad9febc4ff10d7de1e25aa0499cf6765ef931f9f0dfda08d9168",
+              "outputTail": "$ bun tools/scripts/check-file-size.ts\nChecked 1266 tracked TypeScript files; none exceeds 1000 lines.",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "invariants",
+          "ok": true,
+          "summary": "3 of 3 invariants passed"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "5 changed files inside the scope"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "locked",
+          "ok": true,
+          "summary": "0 locked files unchanged"
+        }
+      ],
+      "stage": "implement",
+      "testHashes": {
+        "packages/ariadne/tests/services/active-pointer.test.ts": "540b180b8ff85fb022681c36699525589eaed4f510fa2fba4b2a946ae4db21c7",
+        "packages/ariadne/tests/services/workflow.test.ts": "150f13de662edaeeb3cd0b7d1eb1ae0992faab69a3ec8f1a1c48994451d670e7"
+      },
+      "treeHash": "9ae22a13b7ec068932ee3b5c5eb9e8541b2a089c"
+    },
+    {
+      "at": "2026-12-20T15:08:31.982Z",
+      "gates": [
+        {
+          "checks": [
+            {
+              "command": "claude -p {prompt} --tools Read,Grep,Glob --permission-mode dontAsk --strict-mcp-config --model opus",
+              "durationMs": 100702,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "review:claude",
+              "ok": true,
+              "outputSha256": "79a4c375e1e0c629b149dc2b5cbdd820324bb432f984ab5724e7dc459c8b434d",
+              "outputTail": "```json\n{\"verdict\":\"pass\",\"findings\":[{\"severity\":\"minor\",\"file\":\".ari/tasks/keep-one-active-task-per-worktree-and-evidence.md\",\"line\":1,\"summary\":\"The change commits a second task, 'keep-one-active-task-per-worktree-and-evidence'. It has the same scope, criteria and body as this task, and its record says 'ready'. Its design, .ari/designs/keep-one-active-task-per-worktree-and-evidence.md, is still the template with every section set to TODO. 'ari next' or 'ari run --all' can now offer or start a copy of work that is already done. Remove the task's contract, record and design from the change.\"},{\"severity\":\"minor\",\"file\":\"packages/ariadne/src/services/workflow.ts\",\"line\":868,\"summary\":\"settleTrustFirst asks the trust question when any gate of the stage could start a configured command. In an interactive 'ari done', a person may now be asked even when an earlier gate fails and the review or regression gate never runs, and a refusal now names the stage instead of the agent or command. The design lists this as an accepted trade-off. Runs without a terminal and JSON runs behave as before, as tests/cli/trust.test.ts pins.\"},{\"severity\":\"info\",\"file\":\"packages/ariadne/src/services/workflow.ts\",\"line\":313,\"summary\":\"Only a passed outcome is hashed a second time, and the check runs before the journal event and before any record write. A changed tree therefore leaves nothing recorded and does not advance the stage, while failed, waiting, escalated and unavailable outcomes and the successOnly path keep their earlier behaviour (AC-3). Changes under .ari/knowledge/** are let through by comparing the two trees with changedFilesBetween.\"},{\"severity\":\"info\",\"file\":\"packages/ariadne/src/services/workflow.ts\",\"line\":656,\"summary\":\"recordUnderPointer writes the pointer before the record, inside the claim lock that claimed() holds. If the record write fails, the previous pointer is put back, or the pointer is cleared when there was none; if that also fails, the error is tagged PointerNotRestored and keeps the original failure as its cause. releaseWorktree clears the pointer under the claim lock, and the new clearActive deletes it only when it names the finished task. No caller of completeStage holds the claim lock, so this cannot deadlock (AC-1, AC-2).\"},{\"severity\":\"info\",\"file\":\"packages/ariadne/tests/services/active-pointer.test.ts\",\"line\":86,\"summary\":\"The race test runs 'ari done' in a child process with a mocked updateRecord, which starts a second task after the first task's record is written as done and before the pointer is cleared. The code before this change deletes the second task's pointer, so the test would have failed then. The two read-only tests also fail on the old order of writes. I could not run the tests or the invariants here, because this copy offers no shell.\"}]}\n```",
+              "timedOut": false
+            }
+          ],
+          "details": [
+            "minor .ari/tasks/keep-one-active-task-per-worktree-and-evidence.md:1: The change commits a second task, 'keep-one-active-task-per-worktree-and-evidence'. It has the same scope, criteria and body as this task, and its record says 'ready'. Its design, .ari/designs/keep-one-active-task-per-worktree-and-evidence.md, is still the template with every section set to TODO. 'ari next' or 'ari run --all' can now offer or start a copy of work that is already done. Remove the task's contract, record and design from the change.",
+            "minor packages/ariadne/src/services/workflow.ts:868: settleTrustFirst asks the trust question when any gate of the stage could start a configured command. In an interactive 'ari done', a person may now be asked even when an earlier gate fails and the review or regression gate never runs, and a refusal now names the stage instead of the agent or command. The design lists this as an accepted trade-off. Runs without a terminal and JSON runs behave as before, as tests/cli/trust.test.ts pins.",
+            "info packages/ariadne/src/services/workflow.ts:313: Only a passed outcome is hashed a second time, and the check runs before the journal event and before any record write. A changed tree therefore leaves nothing recorded and does not advance the stage, while failed, waiting, escalated and unavailable outcomes and the successOnly path keep their earlier behaviour (AC-3). Changes under .ari/knowledge/** are let through by comparing the two trees with changedFilesBetween.",
+            "info packages/ariadne/src/services/workflow.ts:656: recordUnderPointer writes the pointer before the record, inside the claim lock that claimed() holds. If the record write fails, the previous pointer is put back, or the pointer is cleared when there was none; if that also fails, the error is tagged PointerNotRestored and keeps the original failure as its cause. releaseWorktree clears the pointer under the claim lock, and the new clearActive deletes it only when it names the finished task. No caller of completeStage holds the claim lock, so this cannot deadlock (AC-1, AC-2).",
+            "info packages/ariadne/tests/services/active-pointer.test.ts:86: The race test runs 'ari done' in a child process with a mocked updateRecord, which starts a second task after the first task's record is written as done and before the pointer is cleared. The code before this change deletes the second task's pointer, so the test would have failed then. The two read-only tests also fail on the old order of writes. I could not run the tests or the invariants here, because this copy offers no shell."
+          ],
+          "gate": "review",
+          "ok": true,
+          "summary": "the review agent claude passed the change"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun test packages/ariadne/tests/services/active-pointer.test.ts --timeout 60000",
+              "durationMs": 8344,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "pointer",
+              "ok": true,
+              "outputSha256": "f0e22ab22bbdbf89fc4d3eb0c4df3bdcaf0cd12a0f50eb2fd94ce7b09a699db4",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 5 pass\n 0 fail\n 19 expect() calls\nRan 5 tests across 1 file. [8.32s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/services/workflow.test.ts --timeout 60000",
+              "durationMs": 51082,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "evidence",
+              "ok": true,
+              "outputSha256": "2addd9459a8b330641a19fe1f7f44bb5f5ca35582389f1ea954204f98e0c19ca",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 27 pass\n 0 fail\n 126 expect() calls\nRan 27 tests across 1 file. [51.06s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test --parallel packages/ariadne/tests/cli/workflow.test.ts packages/ariadne/tests/cli/concurrency.test.ts packages/ariadne/tests/cli/review-recheck.test.ts packages/ariadne/tests/cli/review-unavailable.test.ts packages/ariadne/tests/cli/done-waiting.test.ts packages/ariadne/tests/services/worktrees.test.ts packages/ariadne/tests/cli/review.test.ts packages/ariadne/tests/cli/trust.test.ts --timeout 120000",
+              "durationMs": 126691,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "unchanged",
+              "ok": true,
+              "outputSha256": "5e00af8f316c1b4022e247e402b7116a8383b95ca077d3bd4a0dfb2ff76d7fa6",
+              "outputTail": "bun test v1.4.5 (a7733435c) 16x PARALLEL\n\n 89 pass\n 0 fail\n 447 expect() calls\nRan 89 tests across 8 files. [126.67s]",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "checks",
+          "ok": true,
+          "summary": "3 of 3 checks passed"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun check",
+              "durationMs": 481,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[0]",
+              "ok": true,
+              "outputSha256": "24815e84ebcee7779a168453f2b0e24fce0ca0d73c2bc786b0cb03e8386da028",
+              "outputTail": "note: tsconfig.json has no files of its own. Checked the projects it references, like tsc -b.\n✓ No type errors in 1,510 files across 7 projects [976.33ms]",
+              "timedOut": false
+            },
+            {
+              "command": "bun biome check packages/ariadne",
+              "durationMs": 1214,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[1]",
+              "ok": true,
+              "outputSha256": "0d8652dd781ca246d720899d00646af479190fd975d646f1b3e084e7c8898310",
+              "outputTail": "Checked 606 files in 1032ms. No fixes applied.",
+              "timedOut": false
+            },
+            {
+              "command": "bun run lint:size",
+              "durationMs": 262,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[2]",
+              "ok": true,
+              "outputSha256": "6b06365b98eaad9febc4ff10d7de1e25aa0499cf6765ef931f9f0dfda08d9168",
+              "outputTail": "$ bun tools/scripts/check-file-size.ts\nChecked 1266 tracked TypeScript files; none exceeds 1000 lines.",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "invariants",
+          "ok": true,
+          "summary": "3 of 3 invariants passed"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "5 changed files inside the scope"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "locked",
+          "ok": true,
+          "summary": "0 locked files unchanged"
+        }
+      ],
+      "stage": "review",
+      "testHashes": {
+        "packages/ariadne/tests/services/active-pointer.test.ts": "540b180b8ff85fb022681c36699525589eaed4f510fa2fba4b2a946ae4db21c7",
+        "packages/ariadne/tests/services/workflow.test.ts": "150f13de662edaeeb3cd0b7d1eb1ae0992faab69a3ec8f1a1c48994451d670e7"
+      },
+      "treeHash": "3ef50fb6af227eb822f2b4b95c960aa6fa797d57"
+    }
+  ],
+  "gatesHash": "8df452e3eacb7c84eaedfe04a1f297cb4f01dfcbb823373de3783173e1972122",
+  "history": [
+    {
+      "at": "2026-12-20T14:09:36.581Z",
+      "by": null,
+      "detail": null,
+      "stage": null,
+      "type": "created"
+    },
+    {
+      "at": "2026-12-20T14:09:56.496Z",
+      "by": null,
+      "detail": null,
+      "stage": null,
+      "type": "ready"
+    },
+    {
+      "at": "2026-12-20T14:09:56.799Z",
+      "by": null,
+      "detail": "20c7bf5500abda9fcf76aaa8e010c2f5d73c60f6",
+      "stage": null,
+      "type": "started"
+    },
+    {
+      "at": "2026-12-20T14:14:00.027Z",
+      "by": null,
+      "detail": null,
+      "stage": "design",
+      "type": "advanced"
+    },
+    {
+      "at": "2026-12-20T14:52:38.555Z",
+      "by": null,
+      "detail": null,
+      "stage": "implement",
+      "type": "advanced"
+    },
+    {
+      "at": "2026-12-20T15:08:31.982Z",
+      "by": null,
+      "detail": null,
+      "stage": "review",
+      "type": "done"
+    }
+  ],
+  "id": "keep-one-active-task-in-each-worktree-and",
+  "journalStats": {
+    "check": 4,
+    "done": 3,
+    "failedAttempts": 0,
+    "foldedDigest": 231456622536452
+  },
+  "knowledgeUsed": [],
+  "lastFailure": null,
+  "lockHashes": {},
+  "notes": [],
+  "question": null,
+  "stage": 2,
+  "stageTestHashes": {
+    "packages/ariadne/tests/services/active-pointer.test.ts": "540b180b8ff85fb022681c36699525589eaed4f510fa2fba4b2a946ae4db21c7",
+    "packages/ariadne/tests/services/workflow.test.ts": "150f13de662edaeeb3cd0b7d1eb1ae0992faab69a3ec8f1a1c48994451d670e7"
+  },
+  "status": "done"
+}

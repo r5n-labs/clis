@@ -1,6 +1,6 @@
 import type { RunnerEntry } from "../types";
 import type { JobHookSync } from "./job-hooks";
-import type { StartResult, StopResult } from "./runner-process";
+import type { StartOptions, StartResult, StopResult } from "./runner-process";
 
 export const UNKNOWN_RUNNER_NAME = "unknown";
 
@@ -18,15 +18,20 @@ export type RunnerInfo = {
 
 export type DownloadResult = { version: string; path: string };
 
+export type CreateOptions = {
+  onDirectoryCreated?: (directory: string) => void;
+  onDirectoryRemoved?: (directory: string) => void;
+};
+
 export type LogFileType = "runner" | "worker";
 
 export type RunnerLogFile = { type: LogFileType; name: string; path: string; mtime: Date; size: number };
 
 export interface RunnerProvider {
   download(): Promise<DownloadResult>;
-  create(ids: string[]): Promise<RunnerInfo[]>;
+  create(ids: string[], options?: CreateOptions): Promise<RunnerInfo[]>;
   remove(entries: readonly RunnerEntry[]): Promise<void>;
-  start(ids: string[]): Promise<StartResult[]>;
+  start(ids: string[], options?: StartOptions): Promise<StartResult[]>;
   stop(ids: string[]): Promise<StopResult[]>;
   busy(id: string): Promise<boolean>;
   registered(id: string): boolean;

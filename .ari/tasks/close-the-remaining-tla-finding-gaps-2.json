@@ -1,0 +1,394 @@
+{
+  "approvals": [],
+  "attempts": 0,
+  "base": "918e22e2b230f261010cd88e270734f235eb3670",
+  "contractHash": "354870923b681a4cc03bb19234c978e0d7ee66e3e741a2b997b1a92298018b10",
+  "evidence": [
+    {
+      "at": "2026-12-20T18:39:39.673Z",
+      "gates": [
+        {
+          "checks": [],
+          "details": [],
+          "gate": "artifact",
+          "ok": true,
+          "summary": ".ari/designs/close-the-remaining-tla-finding-gaps-2.md has 6755 bytes, 7 required sections filled, 3 criteria traced"
+        },
+        {
+          "checks": [
+            {
+              "command": "claude -p {prompt} --tools Read,Grep,Glob --permission-mode dontAsk --strict-mcp-config --model opus",
+              "durationMs": 52180,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "review:claude",
+              "ok": true,
+              "outputSha256": "ec1ef02ae927ad4406699631f0787c9621f41c9c6e4ba3a902cee57859920356",
+              "outputTail": "{\"verdict\":\"pass\",\"findings\":[{\"severity\":\"minor\",\"file\":\".ari/designs/close-the-remaining-tla-finding-gaps-2.md\",\"line\":44,\"summary\":\"AC-2 relies on a thin timing margin. The fallback releases the winner after about four reads of the pid file. Each acquireSupervisorLock attempt reads it twice (pidFileState's readPid and breakStaleLock's inspect), so the loser has roughly three attempts left, 50 ms apart (LOCK_ATTEMPTS = 5). In that window the test must see the read count, write the go file, and the winner's poll must notice it, unlink the pid file and link its own. On a loaded CI host the loser could hit SupervisorLockContended instead of SupervisorRunning. The implementation should keep the control-file poll interval well below LOCK_RETRY_MS, or hold the winner's fallback to the smallest safe read count, so the check-based gates stay deterministic.\"},{\"severity\":\"info\",\"file\":\".ari/tasks/close-the-remaining-tla-finding-gaps-2.md\",\"line\":10,\"summary\":\"AC-1 and AC-2 also require the test to fail on 84e747b6^ on every run. No gate checks that half: the two-crashes, repeated and lock checks run only against the current code. The design says this is checked by hand on a throwaway copy, so the reviewer of the implementation stage needs to see evidence of that manual run.\"},{\"severity\":\"info\",\"file\":\".ari/designs/close-the-remaining-tla-finding-gaps-2.md\",\"line\":28,\"summary\":\"The design's event ordering fits the current code. In the current breakStaleLock the lock is removed before any guard (the guard release and removeIfSame of passed guards come after removeFile), so on this code the 'first guard removal' pause is never the step that orders the contenders. The progress fallback (holds, exited, or extra reads) must cover that path too. The contender fixture should also skip the guard's staging files (<guard>.<pid>.<uuid>) when it matches unlink paths, as the current test does with its pid infix check.\"}]}",
+              "timedOut": false
+            }
+          ],
+          "details": [
+            "minor .ari/designs/close-the-remaining-tla-finding-gaps-2.md:44: AC-2 relies on a thin timing margin. The fallback releases the winner after about four reads of the pid file. Each acquireSupervisorLock attempt reads it twice (pidFileState's readPid and breakStaleLock's inspect), so the loser has roughly three attempts left, 50 ms apart (LOCK_ATTEMPTS = 5). In that window the test must see the read count, write the go file, and the winner's poll must notice it, unlink the pid file and link its own. On a loaded CI host the loser could hit SupervisorLockContended instead of SupervisorRunning. The implementation should keep the control-file poll interval well below LOCK_RETRY_MS, or hold the winner's fallback to the smallest safe read count, so the check-based gates stay deterministic.",
+            "info .ari/tasks/close-the-remaining-tla-finding-gaps-2.md:10: AC-1 and AC-2 also require the test to fail on 84e747b6^ on every run. No gate checks that half: the two-crashes, repeated and lock checks run only against the current code. The design says this is checked by hand on a throwaway copy, so the reviewer of the implementation stage needs to see evidence of that manual run.",
+            "info .ari/designs/close-the-remaining-tla-finding-gaps-2.md:28: The design's event ordering fits the current code. In the current breakStaleLock the lock is removed before any guard (the guard release and removeIfSame of passed guards come after removeFile), so on this code the 'first guard removal' pause is never the step that orders the contenders. The progress fallback (holds, exited, or extra reads) must cover that path too. The contender fixture should also skip the guard's staging files (<guard>.<pid>.<uuid>) when it matches unlink paths, as the current test does with its pid infix check."
+          ],
+          "gate": "review",
+          "ok": true,
+          "summary": "the review agent claude passed the change"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "0 changed files inside the scope"
+        }
+      ],
+      "stage": "design",
+      "testHashes": {
+        "packages/hydra/tests/fixtures/stalled-breaker.ts": "b3bf42dbb22d3864ba16f0c581eb767129bc3b563246de7a14dc2f004b64453b",
+        "packages/hydra/tests/helpers/breaker.ts": "33525f87526970d47f0225d53b44368dcbac1ccc2c7ee565adaca031569f6cc4",
+        "packages/hydra/tests/helpers/cli.ts": "864efedd579dc8ae41ed541b280b0d2a518fb808a255f69c8ac2b9521afb1931",
+        "packages/hydra/tests/helpers/failure.ts": "517e14641dbcf8cea2d163bcee70fdf5defc25745b9010920c42ca5ebff91415",
+        "packages/hydra/tests/helpers/fake-discord.ts": "842eedecb6b82ff98ae7aee88433a473454d7257e8f0b6bc0303dddec7e159da",
+        "packages/hydra/tests/helpers/fake-github.ts": "e7e5664fa7f67c69ce7d4f3790c69db521de827e02d2d1ff47a5658867f7994c",
+        "packages/hydra/tests/helpers/runner-fleet.ts": "c938e1f6994f779e6ac13730c0e90d0e93c8dbcc445281026a7139d9b8c3c6c5",
+        "packages/hydra/tests/runner-lock.test.ts": "2c975a50c1ce095ecb778ef2ac51f4576fb931a99c510a9171355cf12eb1b27e"
+      },
+      "treeHash": "742bf4129024340ad1c01459dfb41483de84ff28"
+    },
+    {
+      "at": "2026-12-20T18:46:15.630Z",
+      "gates": [
+        {
+          "checks": [],
+          "details": [],
+          "gate": "criteria",
+          "ok": true,
+          "summary": "3 criteria bound to existing checks"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun test packages/hydra/tests/lock-two-crashes.test.ts --timeout 60000",
+              "durationMs": 1949,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "two-crashes",
+              "ok": true,
+              "outputSha256": "339044ad57904a06a07a462c903f6e3f45eaf2e2facb08f2bf9cb75a5bba27dc",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 2 pass\n 0 fail\n 9 expect() calls\nRan 2 tests across 1 file. [1.94s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/hydra/tests/lock-two-crashes.test.ts --timeout 60000 --rerun-each 10",
+              "durationMs": 20632,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "repeated",
+              "ok": true,
+              "outputSha256": "6795cc97701420601d019c6ded47bd0448ebc46f09a4b6bf8bec4f0a29db42a5",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 20 pass\n 0 fail\n 90 expect() calls\nRan 20 tests across 1 file. [20.62s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/hydra/tests/runner-lock.test.ts packages/hydra/tests/runner-races.test.ts --timeout 90000",
+              "durationMs": 54761,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "lock",
+              "ok": true,
+              "outputSha256": "a7d2372475f399a991a3ce67a305c9356c71c4c11c1b84c41e3a3fbb8891170c",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 24 pass\n 0 fail\n 88 expect() calls\nRan 24 tests across 2 files. [54.75s]",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "checks",
+          "ok": true,
+          "summary": "3 of 3 checks passed"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun check",
+              "durationMs": 368,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[0]",
+              "ok": true,
+              "outputSha256": "ff5cf0f335b09fb5d0db45be2f5707ec43e529aec9c642f480425522a4a93f97",
+              "outputTail": "note: tsconfig.json has no files of its own. Checked the projects it references, like tsc -b.\n✓ No type errors in 1,536 files across 7 projects [705.89ms]",
+              "timedOut": false
+            },
+            {
+              "command": "bun biome check packages/hydra",
+              "durationMs": 559,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[1]",
+              "ok": true,
+              "outputSha256": "21fa47688ba6c1aa8a15a8bb6537a28d98ec847c99950a1654df5ca88e6598ef",
+              "outputTail": "Checked 136 files in 438ms. No fixes applied.",
+              "timedOut": false
+            },
+            {
+              "command": "bun run lint:size",
+              "durationMs": 286,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[2]",
+              "ok": true,
+              "outputSha256": "aeda0f64a1d0a829e92935efc72580d67f7e29f6b1c672e12b2d8e12bd00b935",
+              "outputTail": "$ bun tools/scripts/check-file-size.ts\nChecked 1291 tracked TypeScript files; none exceeds 1000 lines.",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "invariants",
+          "ok": true,
+          "summary": "3 of 3 invariants passed"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "3 changed files inside the scope"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "locked",
+          "ok": true,
+          "summary": "0 locked files unchanged"
+        }
+      ],
+      "stage": "implement",
+      "testHashes": {
+        "packages/hydra/tests/fixtures/lock-contender.ts": "bd611b4ba234870934802a83e76d3380ca77fdf21c14beec65b66ab2bb3279d3",
+        "packages/hydra/tests/fixtures/stalled-breaker.ts": "b3bf42dbb22d3864ba16f0c581eb767129bc3b563246de7a14dc2f004b64453b",
+        "packages/hydra/tests/helpers/breaker.ts": "33525f87526970d47f0225d53b44368dcbac1ccc2c7ee565adaca031569f6cc4",
+        "packages/hydra/tests/helpers/cli.ts": "864efedd579dc8ae41ed541b280b0d2a518fb808a255f69c8ac2b9521afb1931",
+        "packages/hydra/tests/helpers/failure.ts": "517e14641dbcf8cea2d163bcee70fdf5defc25745b9010920c42ca5ebff91415",
+        "packages/hydra/tests/helpers/fake-discord.ts": "842eedecb6b82ff98ae7aee88433a473454d7257e8f0b6bc0303dddec7e159da",
+        "packages/hydra/tests/helpers/fake-github.ts": "e7e5664fa7f67c69ce7d4f3790c69db521de827e02d2d1ff47a5658867f7994c",
+        "packages/hydra/tests/helpers/runner-fleet.ts": "c938e1f6994f779e6ac13730c0e90d0e93c8dbcc445281026a7139d9b8c3c6c5",
+        "packages/hydra/tests/lock-two-crashes.test.ts": "5f8a42f32e883f5d40721a03c000723563703943bd68ad66d2cebcbd94ab4bac",
+        "packages/hydra/tests/runner-lock.test.ts": "8d4b6d617d1e52a948881019a9162d48a894c4b1730ef721f042a639ac18fe73"
+      },
+      "treeHash": "ac0e28e7dbd79f5c78aa05b74f7b71f0a48bf546"
+    },
+    {
+      "at": "2026-12-20T18:49:23.024Z",
+      "gates": [
+        {
+          "checks": [
+            {
+              "command": "claude -p {prompt} --tools Read,Grep,Glob --permission-mode dontAsk --strict-mcp-config --model opus",
+              "durationMs": 105718,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "review:claude",
+              "ok": true,
+              "outputSha256": "45e90063cbf17b42a3b99c63d60b07c71a24f5f54c398e4809e8e3c4cf7ea1ff",
+              "outputTail": "```json\n{\"verdict\":\"pass\",\"findings\":[{\"severity\":\"minor\",\"file\":\"packages/hydra/tests/lock-two-crashes.test.ts\",\"line\":131,\"summary\":\"The supervisor scenario on the current code leaves the losing contender very little room. acquireSupervisorLock gives it five attempts 50 ms apart, and each attempt reads the pid file twice (pidFileState, then inspect). The waiter's baseline is taken only when the interleaver sees the breaker paused, so it can already be one or two attempts in. With STALL_READS = 4 the breaker is released only around the waiter's third or fourth attempt, which leaves one spare attempt. On a slow or loaded CI host the waiter could reach SupervisorLockContended instead of SupervisorRunning, and the run would fail. The design names this risk, but STALL_READS is not tuned per kind to widen the margin.\"},{\"severity\":\"minor\",\"file\":\"packages/hydra/tests/fixtures/lock-contender.ts\",\"line\":51,\"summary\":\"The overlap check lists the `.in` markers and then writes its own, which is not atomic. Two contenders entering at the same moment could both see an empty control directory, and the double holder would go unrecorded. On the old code the scheduled order makes this practically impossible, because the first holder writes `held` and `in` back to back synchronously and stays in until the second holds. Still, the old code's failure depends on that ordering rather than on an atomic check, for example an exclusive create of a shared `inside` marker.\"},{\"severity\":\"info\",\"file\":\"packages/hydra/tests/lock-two-crashes.test.ts\",\"line\":26,\"summary\":\"STEPS assume that FIRST takes the takeover guard before SECOND, but which process wins is not fixed. I traced the current code: whichever contender breaks, the fallbacks (held, finished, at least 4 more reads) release every pause, so neither ordering deadlocks. I traced the old code against the single-`.break`-guard behaviour the design describes, and the scheduled order puts both holders in. I could not run either check here (read-only review), and the contract leaves the run against 84e747b6^ to a person.\"},{\"severity\":\"info\",\"file\":\"packages/hydra/tests/runner-lock.test.ts\",\"line\":178,\"summary\":\"The removal is clean. It drops only the timing-based test and the constants and the waitFor helper that only it used. The imports it leaves (mock, readFileSync, crashedBreaker, exitedPid, occupancy) are all still used, and the other runner lock tests are unchanged. All changed files are inside the task scope or are the task's own design and contract, and no production code changed.\"}]}\n```",
+              "timedOut": false
+            }
+          ],
+          "details": [
+            "minor packages/hydra/tests/lock-two-crashes.test.ts:131: The supervisor scenario on the current code leaves the losing contender very little room. acquireSupervisorLock gives it five attempts 50 ms apart, and each attempt reads the pid file twice (pidFileState, then inspect). The waiter's baseline is taken only when the interleaver sees the breaker paused, so it can already be one or two attempts in. With STALL_READS = 4 the breaker is released only around the waiter's third or fourth attempt, which leaves one spare attempt. On a slow or loaded CI host the waiter could reach SupervisorLockContended instead of SupervisorRunning, and the run would fail. The design names this risk, but STALL_READS is not tuned per kind to widen the margin.",
+            "minor packages/hydra/tests/fixtures/lock-contender.ts:51: The overlap check lists the `.in` markers and then writes its own, which is not atomic. Two contenders entering at the same moment could both see an empty control directory, and the double holder would go unrecorded. On the old code the scheduled order makes this practically impossible, because the first holder writes `held` and `in` back to back synchronously and stays in until the second holds. Still, the old code's failure depends on that ordering rather than on an atomic check, for example an exclusive create of a shared `inside` marker.",
+            "info packages/hydra/tests/lock-two-crashes.test.ts:26: STEPS assume that FIRST takes the takeover guard before SECOND, but which process wins is not fixed. I traced the current code: whichever contender breaks, the fallbacks (held, finished, at least 4 more reads) release every pause, so neither ordering deadlocks. I traced the old code against the single-`.break`-guard behaviour the design describes, and the scheduled order puts both holders in. I could not run either check here (read-only review), and the contract leaves the run against 84e747b6^ to a person.",
+            "info packages/hydra/tests/runner-lock.test.ts:178: The removal is clean. It drops only the timing-based test and the constants and the waitFor helper that only it used. The imports it leaves (mock, readFileSync, crashedBreaker, exitedPid, occupancy) are all still used, and the other runner lock tests are unchanged. All changed files are inside the task scope or are the task's own design and contract, and no production code changed."
+          ],
+          "gate": "review",
+          "ok": true,
+          "summary": "the review agent claude passed the change"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun test packages/hydra/tests/lock-two-crashes.test.ts --timeout 60000",
+              "durationMs": 1771,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "two-crashes",
+              "ok": true,
+              "outputSha256": "4e79a0458d10d27b4b6e0034e5a2b038388119b177105704a25f86fa0b750ff6",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 2 pass\n 0 fail\n 9 expect() calls\nRan 2 tests across 1 file. [1.75s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/hydra/tests/lock-two-crashes.test.ts --timeout 60000 --rerun-each 10",
+              "durationMs": 19660,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "repeated",
+              "ok": true,
+              "outputSha256": "b2975ef80e9f454fe56ee7be521a475f8a08ed128d9ac546781fe08e10208163",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 20 pass\n 0 fail\n 90 expect() calls\nRan 20 tests across 1 file. [19.64s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/hydra/tests/runner-lock.test.ts packages/hydra/tests/runner-races.test.ts --timeout 90000",
+              "durationMs": 52688,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "lock",
+              "ok": true,
+              "outputSha256": "c5afde7c926511b344dc5c85335c5706768a1c8e46e25b0ff8bbebabf248f9c1",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 24 pass\n 0 fail\n 88 expect() calls\nRan 24 tests across 2 files. [52.67s]",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "checks",
+          "ok": true,
+          "summary": "3 of 3 checks passed"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun check",
+              "durationMs": 142,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[0]",
+              "ok": true,
+              "outputSha256": "f149bcf1418715c6bf767e674cdd1d9b689d83e263e2c3faecf7899c8a2f0765",
+              "outputTail": "note: tsconfig.json has no files of its own. Checked the projects it references, like tsc -b.\n✓ No type errors in 1,536 files across 7 projects [241.94ms]",
+              "timedOut": false
+            },
+            {
+              "command": "bun biome check packages/hydra",
+              "durationMs": 226,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[1]",
+              "ok": true,
+              "outputSha256": "38d840e85f0873291e39f462039b8c280aaaf353bcaa90fb7924dc4d2d2b0a17",
+              "outputTail": "Checked 136 files in 155ms. No fixes applied.",
+              "timedOut": false
+            },
+            {
+              "command": "bun run lint:size",
+              "durationMs": 116,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[2]",
+              "ok": true,
+              "outputSha256": "aeda0f64a1d0a829e92935efc72580d67f7e29f6b1c672e12b2d8e12bd00b935",
+              "outputTail": "$ bun tools/scripts/check-file-size.ts\nChecked 1291 tracked TypeScript files; none exceeds 1000 lines.",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "invariants",
+          "ok": true,
+          "summary": "3 of 3 invariants passed"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "3 changed files inside the scope"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "locked",
+          "ok": true,
+          "summary": "0 locked files unchanged"
+        }
+      ],
+      "stage": "review",
+      "testHashes": {
+        "packages/hydra/tests/fixtures/lock-contender.ts": "bd611b4ba234870934802a83e76d3380ca77fdf21c14beec65b66ab2bb3279d3",
+        "packages/hydra/tests/fixtures/stalled-breaker.ts": "b3bf42dbb22d3864ba16f0c581eb767129bc3b563246de7a14dc2f004b64453b",
+        "packages/hydra/tests/helpers/breaker.ts": "33525f87526970d47f0225d53b44368dcbac1ccc2c7ee565adaca031569f6cc4",
+        "packages/hydra/tests/helpers/cli.ts": "864efedd579dc8ae41ed541b280b0d2a518fb808a255f69c8ac2b9521afb1931",
+        "packages/hydra/tests/helpers/failure.ts": "517e14641dbcf8cea2d163bcee70fdf5defc25745b9010920c42ca5ebff91415",
+        "packages/hydra/tests/helpers/fake-discord.ts": "842eedecb6b82ff98ae7aee88433a473454d7257e8f0b6bc0303dddec7e159da",
+        "packages/hydra/tests/helpers/fake-github.ts": "e7e5664fa7f67c69ce7d4f3790c69db521de827e02d2d1ff47a5658867f7994c",
+        "packages/hydra/tests/helpers/runner-fleet.ts": "c938e1f6994f779e6ac13730c0e90d0e93c8dbcc445281026a7139d9b8c3c6c5",
+        "packages/hydra/tests/lock-two-crashes.test.ts": "5f8a42f32e883f5d40721a03c000723563703943bd68ad66d2cebcbd94ab4bac",
+        "packages/hydra/tests/runner-lock.test.ts": "8d4b6d617d1e52a948881019a9162d48a894c4b1730ef721f042a639ac18fe73"
+      },
+      "treeHash": "ac0e28e7dbd79f5c78aa05b74f7b71f0a48bf546"
+    }
+  ],
+  "gatesHash": "8df452e3eacb7c84eaedfe04a1f297cb4f01dfcbb823373de3783173e1972122",
+  "history": [
+    {
+      "at": "2026-12-20T18:35:03.005Z",
+      "by": null,
+      "detail": null,
+      "stage": null,
+      "type": "created"
+    },
+    {
+      "at": "2026-12-20T18:37:15.533Z",
+      "by": null,
+      "detail": null,
+      "stage": null,
+      "type": "ready"
+    },
+    {
+      "at": "2026-12-20T18:37:15.653Z",
+      "by": null,
+      "detail": "918e22e2b230f261010cd88e270734f235eb3670",
+      "stage": null,
+      "type": "started"
+    },
+    {
+      "at": "2026-12-20T18:39:39.673Z",
+      "by": null,
+      "detail": null,
+      "stage": "design",
+      "type": "advanced"
+    },
+    {
+      "at": "2026-12-20T18:46:15.630Z",
+      "by": null,
+      "detail": null,
+      "stage": "implement",
+      "type": "advanced"
+    },
+    {
+      "at": "2026-12-20T18:49:23.024Z",
+      "by": null,
+      "detail": null,
+      "stage": "review",
+      "type": "done"
+    }
+  ],
+  "id": "close-the-remaining-tla-finding-gaps-2",
+  "journalStats": {
+    "check": 2,
+    "done": 3,
+    "failedAttempts": 0,
+    "foldedDigest": 62926263553435
+  },
+  "knowledgeUsed": [],
+  "lastFailure": null,
+  "lockHashes": {},
+  "notes": [],
+  "question": null,
+  "stage": 2,
+  "stageTestHashes": {
+    "packages/hydra/tests/fixtures/lock-contender.ts": "bd611b4ba234870934802a83e76d3380ca77fdf21c14beec65b66ab2bb3279d3",
+    "packages/hydra/tests/fixtures/stalled-breaker.ts": "b3bf42dbb22d3864ba16f0c581eb767129bc3b563246de7a14dc2f004b64453b",
+    "packages/hydra/tests/helpers/breaker.ts": "33525f87526970d47f0225d53b44368dcbac1ccc2c7ee565adaca031569f6cc4",
+    "packages/hydra/tests/helpers/cli.ts": "864efedd579dc8ae41ed541b280b0d2a518fb808a255f69c8ac2b9521afb1931",
+    "packages/hydra/tests/helpers/failure.ts": "517e14641dbcf8cea2d163bcee70fdf5defc25745b9010920c42ca5ebff91415",
+    "packages/hydra/tests/helpers/fake-discord.ts": "842eedecb6b82ff98ae7aee88433a473454d7257e8f0b6bc0303dddec7e159da",
+    "packages/hydra/tests/helpers/fake-github.ts": "e7e5664fa7f67c69ce7d4f3790c69db521de827e02d2d1ff47a5658867f7994c",
+    "packages/hydra/tests/helpers/runner-fleet.ts": "c938e1f6994f779e6ac13730c0e90d0e93c8dbcc445281026a7139d9b8c3c6c5",
+    "packages/hydra/tests/lock-two-crashes.test.ts": "5f8a42f32e883f5d40721a03c000723563703943bd68ad66d2cebcbd94ab4bac",
+    "packages/hydra/tests/runner-lock.test.ts": "8d4b6d617d1e52a948881019a9162d48a894c4b1730ef721f042a639ac18fe73"
+  },
+  "status": "done"
+}

@@ -5,8 +5,12 @@ import { validateReleaseCommitCandidate } from "./commit-tree";
 import { getHeadCommit, resolveRef } from "./git-state";
 import { inspectRemotePush } from "./push-reconcile";
 import type { RemoteGitContext } from "./remote-git";
+import { claimReleaseLedger } from "./rollback";
 import { runInContext } from "./run";
+import { withReleaseRunLock } from "./run-lock";
 import { type ReleaseRuntime, resolveRepositoryRoot } from "./session";
+
+const ABORT_CLAIM_HINT = `Nothing was discarded; run ${CLI_BIN} roll --resume to reconcile the release`;
 
 export type AbortOutcome = {
   commitDiscarded: boolean;
@@ -16,6 +20,10 @@ export type AbortOutcome = {
 };
 
 export async function abortActiveRelease(runtime: ReleaseRuntime): Promise<AbortOutcome> {
+  return withReleaseRunLock(() => abortLockedRelease(runtime));
+}
+
+async function abortLockedRelease(runtime: ReleaseRuntime): Promise<AbortOutcome> {
   const ledger = await ReleaseLedger.loadActive(process.cwd(), { verifyFiles: false });
   if (!ledger) throw new Exit("No incomplete release found", "Nothing to abort");
 
@@ -30,7 +38,9 @@ export async function abortActiveRelease(runtime: ReleaseRuntime): Promise<Abort
   const data = ledger.data;
   const warnings: string[] = [];
   const releaseCommit = await findLocalReleaseCommit(data);
-  const commitDiscarded = await discardReleaseCommit(data, releaseCommit, warnings);
+  const discardable = await isDiscardableReleaseCommit(data, releaseCommit, warnings);
+  await claimReleaseLedger(ledger, `Cannot abort release ${ledger.id}`, ABORT_CLAIM_HINT);
+  const commitDiscarded = discardable && (await discardReleaseCommit(data, releaseCommit));
   const deletedTags = await deleteReleaseTags(data, releaseCommit, warnings);
   await ledger.remove();
   return { commitDiscarded, deletedTags, ledger: data, warnings };
@@ -75,7 +85,7 @@ async function findLocalReleaseCommit(data: ReleaseLedgerData): Promise<string |
   }
 }
 
-async function discardReleaseCommit(
+async function isDiscardableReleaseCommit(
   data: ReleaseLedgerData,
   releaseCommit: string | undefined,
   warnings: string[],
@@ -89,11 +99,12 @@ async function discardReleaseCommit(
   }
 
   const head = await getHeadCommit();
-  if (head !== releaseCommit) {
-    warnings.push(`Kept release commit ${releaseCommit} because HEAD moved to ${head}; remove it manually if unwanted`);
-    return false;
-  }
+  if (head === releaseCommit) return true;
+  warnings.push(`Kept release commit ${releaseCommit} because HEAD moved to ${head}; remove it manually if unwanted`);
+  return false;
+}
 
+async function discardReleaseCommit(data: ReleaseLedgerData, releaseCommit: string | undefined): Promise<boolean> {
   const result = await Bun.$`git reset --quiet --keep ${data.baseCommit}`.quiet().nothrow();
   if (result.exitCode === 0) return true;
   throw new Exit(

@@ -1,0 +1,395 @@
+{
+  "approvals": [],
+  "attempts": 0,
+  "base": "f69e8fdbf5dd86cbae4a895f654add56af6f4587",
+  "contractHash": "990ce18c17538cf5b2b9f295250942ebefdcb2fe377ee9733d9bd4f71fd940b2",
+  "evidence": [
+    {
+      "at": "2026-12-19T15:46:42.572Z",
+      "gates": [
+        {
+          "checks": [],
+          "details": [],
+          "gate": "artifact",
+          "ok": true,
+          "summary": ".ari/designs/stop-runners-for-good-and-never-start-a.md has 14376 bytes, 7 required sections filled, 6 criteria traced"
+        },
+        {
+          "checks": [
+            {
+              "command": "claude -p {prompt} --tools Read,Grep,Glob --permission-mode dontAsk --strict-mcp-config --model opus",
+              "durationMs": 64420,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "review:claude",
+              "ok": true,
+              "outputSha256": "1a5d5ccfa06308f7eaf1ccaa244a41726bc8e6f04498d50535cecb78c9d00542",
+              "outputTail": "{\"verdict\":\"pass\",\"findings\":[{\"severity\":\"minor\",\"file\":\".ari/designs/stop-runners-for-good-and-never-start-a.md\",\"line\":null,\"summary\":\"The design does not fully meet AC-3 as written. AC-3 says any Runner.Listener running from the directory without a .pid naming it is adopted. The design adopts it only when its process-group leader is still alive. An orphaned listener, whose `bash run.sh` has exited, makes start fail with RunnerUntracked instead. The design says so openly, and refusing keeps to the task's safety goal of never launching a second listener: the current pidFileState would treat a .pid naming a dead group leader as dead, so adopting that group would not work without further changes. The person approving the design should accept this narrowing explicitly, or have the contract text amended.\"},{\"severity\":\"minor\",\"file\":\"packages/hydra/src/supervisor/tick.ts\",\"line\":71,\"summary\":\"In the orphan case, provider.list() reports the runner as down on every pass. observe() therefore keeps counting restart attempts, and each attempt fails with RunnerUntracked. After maxRestarts the supervisor raises a 'runner-crash-loop' alert saying the runner 'kept exiting', yet the listener is alive and still taking jobs. The design says only that the runner-down alert is rate-limited. It should state how the RunnerUntracked failure interacts with the crash-loop policy, so operators get an accurate alert ('untracked listener, run hydra stop').\"},{\"severity\":\"minor\",\"file\":\"packages/hydra/tests/supervisor-tick.test.ts\",\"line\":null,\"summary\":\"The design adds a 'guard-aware fake provider' to supervisor-tick.test.ts. AC-6 requires the existing tick tests to pass unchanged. That fake should be added next to the existing one, not by changing the provider the current tests use, so those tests stay byte-for-byte as they are.\"},{\"severity\":\"info\",\"file\":\"packages/hydra/AGENTS.md\",\"line\":null,\"summary\":\"The guide currently says `desired` is written by start, stop and service install only. The design correctly plans to add remove and profile --remove to that list. That edit should land with the code change, because the rule is used to judge later changes.\"},{\"severity\":\"info\",\"file\":\".ari/designs/stop-runners-for-good-and-never-start-a.md\",\"line\":null,\"summary\":\"The design's scope matches the contract: tick.ts, github-checks.ts and lock.ts fall under supervisor/**, reference.md under docs/**, and runner-records.ts and update.ts are left alone. The approach covers AC-1 to AC-5: stopped is recorded before signalling; a link-based per-runner lock is broken only when its holder has exited; wanted() is re-read inside the lock; stop signals every owned group and deletes .pid only if it still names the pid it read; the supervisor pid file is created exclusively and released only if it still holds the supervisor's own pid. The listed residual risks (a `.break` file removed by age, a start killed before Runner.Listener appears) are documented and acceptable.\"}]}",
+              "timedOut": false
+            }
+          ],
+          "details": [
+            "minor .ari/designs/stop-runners-for-good-and-never-start-a.md: The design does not fully meet AC-3 as written. AC-3 says any Runner.Listener running from the directory without a .pid naming it is adopted. The design adopts it only when its process-group leader is still alive. An orphaned listener, whose `bash run.sh` has exited, makes start fail with RunnerUntracked instead. The design says so openly, and refusing keeps to the task's safety goal of never launching a second listener: the current pidFileState would treat a .pid naming a dead group leader as dead, so adopting that group would not work without further changes. The person approving the design should accept this narrowing explicitly, or have the contract text amended.",
+            "minor packages/hydra/src/supervisor/tick.ts:71: In the orphan case, provider.list() reports the runner as down on every pass. observe() therefore keeps counting restart attempts, and each attempt fails with RunnerUntracked. After maxRestarts the supervisor raises a 'runner-crash-loop' alert saying the runner 'kept exiting', yet the listener is alive and still taking jobs. The design says only that the runner-down alert is rate-limited. It should state how the RunnerUntracked failure interacts with the crash-loop policy, so operators get an accurate alert ('untracked listener, run hydra stop').",
+            "minor packages/hydra/tests/supervisor-tick.test.ts: The design adds a 'guard-aware fake provider' to supervisor-tick.test.ts. AC-6 requires the existing tick tests to pass unchanged. That fake should be added next to the existing one, not by changing the provider the current tests use, so those tests stay byte-for-byte as they are.",
+            "info packages/hydra/AGENTS.md: The guide currently says `desired` is written by start, stop and service install only. The design correctly plans to add remove and profile --remove to that list. That edit should land with the code change, because the rule is used to judge later changes.",
+            "info .ari/designs/stop-runners-for-good-and-never-start-a.md: The design's scope matches the contract: tick.ts, github-checks.ts and lock.ts fall under supervisor/**, reference.md under docs/**, and runner-records.ts and update.ts are left alone. The approach covers AC-1 to AC-5: stopped is recorded before signalling; a link-based per-runner lock is broken only when its holder has exited; wanted() is re-read inside the lock; stop signals every owned group and deletes .pid only if it still names the pid it read; the supervisor pid file is created exclusively and released only if it still holds the supervisor's own pid. The listed residual risks (a `.break` file removed by age, a start killed before Runner.Listener appears) are documented and acceptable."
+          ],
+          "gate": "review",
+          "ok": true,
+          "summary": "the review agent claude passed the change"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "0 changed files inside the scope"
+        }
+      ],
+      "stage": "design",
+      "testHashes": {
+        "packages/hydra/tests/runner-processes.test.ts": "428e269630f3cc4cb6f1813decea6d951959264ba104ae7ba22d49a60472f948",
+        "packages/hydra/tests/supervise.test.ts": "cd5d727e7e400dd0f131fe938c3f08ad9042c97925c0854ceb3ca67b1b311f29",
+        "packages/hydra/tests/supervisor-tick.test.ts": "a584da87c8d5ba0e7495cf72e41293218a03d7984b96660a8692278cad43608b"
+      },
+      "treeHash": "c686a21d575434af8ae7deb0bddba6115de5ddad"
+    },
+    {
+      "at": "2026-12-19T16:02:58.172Z",
+      "gates": [
+        {
+          "checks": [],
+          "details": [],
+          "gate": "criteria",
+          "ok": true,
+          "summary": "6 criteria bound to existing checks"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun test packages/hydra/tests/runner-races.test.ts --timeout 90000",
+              "durationMs": 60977,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "races",
+              "ok": true,
+              "outputSha256": "75885208af648618c4478690e5fb107394202030847199c0c0b17cbf4a87835d",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 14 pass\n 0 fail\n 54 expect() calls\nRan 14 tests across 1 file. [60.90s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/hydra/tests/supervisor-tick.test.ts --timeout 30000",
+              "durationMs": 641,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "tick",
+              "ok": true,
+              "outputSha256": "1c2abf339a8c20e6382f7e37a45705b2a6cc38e2243a81d43e3929f733901b49",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 13 pass\n 0 fail\n 42 expect() calls\nRan 13 tests across 1 file. [560.00ms]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/hydra/tests/supervise.test.ts --timeout 60000",
+              "durationMs": 13646,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "supervise",
+              "ok": true,
+              "outputSha256": "3ec43e00b84ac23fd24d6b7ce37f86278142e26cd150fd85a49652b012537c5e",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 8 pass\n 0 fail\n 20 expect() calls\nRan 8 tests across 1 file. [13.57s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/hydra/tests/runner-processes.test.ts packages/hydra/tests/start-stop-regressions.test.ts packages/hydra/tests/runner-lifecycle.test.ts packages/hydra/tests/runner-safety.test.ts packages/hydra/tests/update-rolling.test.ts packages/hydra/tests/profile-command.test.ts packages/hydra/tests/docs-links.test.ts --timeout 60000",
+              "durationMs": 190614,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "unchanged",
+              "ok": true,
+              "outputSha256": "0393af76b7ac90cc5d1a125be915bd706b8c02cff5f294984c477a925e076804",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 92 pass\n 0 fail\n 497 expect() calls\nRan 92 tests across 7 files. [190.41s]",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "checks",
+          "ok": true,
+          "summary": "4 of 4 checks passed"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun check",
+              "durationMs": 937,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[0]",
+              "ok": true,
+              "outputSha256": "5ee91bf683db9f132c8369d456fbf61b83b4601e1fd7ab7bec5f2715c1d54f87",
+              "outputTail": "note: tsconfig.json has no files of its own. Checked the projects it references, like tsc -b.\n✓ No type errors in 1,374 files across 7 projects [2.09s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun biome check packages/hydra",
+              "durationMs": 2443,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[1]",
+              "ok": true,
+              "outputSha256": "e35a1c5ee742069f502e0852a50a2b8b626bb3f827c497c1dc7b1d7f0a8fd34b",
+              "outputTail": "Checked 129 files in 2s. No fixes applied.",
+              "timedOut": false
+            },
+            {
+              "command": "bun run lint:size",
+              "durationMs": 625,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[2]",
+              "ok": true,
+              "outputSha256": "a2fe082c3f98533f92b890a3e9f5f6a1005db9fe5997a750cd1489185c47906b",
+              "outputTail": "$ bun tools/scripts/check-file-size.ts\nChecked 1129 tracked TypeScript files; none exceeds 1000 lines.",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "invariants",
+          "ok": true,
+          "summary": "3 of 3 invariants passed"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "16 changed files inside the scope"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "locked",
+          "ok": true,
+          "summary": "0 locked files unchanged"
+        }
+      ],
+      "stage": "implement",
+      "testHashes": {
+        "packages/hydra/tests/runner-processes.test.ts": "428e269630f3cc4cb6f1813decea6d951959264ba104ae7ba22d49a60472f948",
+        "packages/hydra/tests/runner-races.test.ts": "4dbe37deb1177670f6ff8c175bc581c5605b90e6611754f7fb1d8dcc7442221a",
+        "packages/hydra/tests/supervise.test.ts": "cd5d727e7e400dd0f131fe938c3f08ad9042c97925c0854ceb3ca67b1b311f29",
+        "packages/hydra/tests/supervisor-tick.test.ts": "daa11e86c8fc2b12573554632d5aedf034031d1415b195ff90c8e1f877e456bb"
+      },
+      "treeHash": "cf7d7fdeff69dba60e0d97f0054cdd4c7a4494d1"
+    },
+    {
+      "at": "2026-12-19T16:11:16.865Z",
+      "gates": [
+        {
+          "checks": [
+            {
+              "command": "claude -p {prompt} --tools Read,Grep,Glob --permission-mode dontAsk --strict-mcp-config --model opus",
+              "durationMs": 77224,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "review:claude",
+              "ok": true,
+              "outputSha256": "f60a176fc6822be7d8287699dca73271c3ca993721371e0ad81b7f5b39178d3d",
+              "outputTail": "{\"verdict\":\"pass\",\"findings\":[{\"severity\":\"minor\",\"file\":\"packages/hydra/src/providers/runner-lock.ts\",\"line\":69,\"summary\":\"When a lock is judged abandoned but another contender holds the fresh `<lock>.break` guard, `breakAbandoned` returns at once and the loop `continue`s without sleeping or checking the deadline. Each pass then creates and links a staging file, reads the lock and probes the pid, so the loop spins hot. If a killed breaker left the guard behind, this lasts until the guard is ten seconds old. Sleeping `LOCK_POLL_MS` when the break did not happen would avoid it.\"},{\"severity\":\"minor\",\"file\":\"packages/hydra/src/supervisor/github-checks.ts\",\"line\":111,\"summary\":\"Offline recovery raises the `runner-offline` alert before `wanted` is checked, so a runner that is now recorded as stopped still produces an alert in that pass. It is not reported as restarted, and the alert describes the offline state, not a restart. AC-2's \\\"without an alert\\\" holds for the restart path but is arguable here.\"},{\"severity\":\"info\",\"file\":\"packages/hydra/src/supervisor/github-checks.ts\",\"line\":128,\"summary\":\"In offline recovery, a `running` outcome (start found a live `.pid` or adopted a listener under the lock) is still reported as \\\"restarted it\\\" and counted in `restarted`. `tick.ts` treats the same outcome as already alive.\"},{\"severity\":\"info\",\"file\":\"packages/hydra/src/providers/runner-process.ts\",\"line\":193,\"summary\":\"`hydra stop` now signals the process group of any Runner.Listener or Runner.Worker running from the runner's directory. A listener started by hand without job control shares its parent's group, which would also get SIGTERM. The design records this as an accepted risk.\"}]}",
+              "timedOut": false
+            }
+          ],
+          "details": [
+            "minor packages/hydra/src/providers/runner-lock.ts:69: When a lock is judged abandoned but another contender holds the fresh `<lock>.break` guard, `breakAbandoned` returns at once and the loop `continue`s without sleeping or checking the deadline. Each pass then creates and links a staging file, reads the lock and probes the pid, so the loop spins hot. If a killed breaker left the guard behind, this lasts until the guard is ten seconds old. Sleeping `LOCK_POLL_MS` when the break did not happen would avoid it.",
+            "minor packages/hydra/src/supervisor/github-checks.ts:111: Offline recovery raises the `runner-offline` alert before `wanted` is checked, so a runner that is now recorded as stopped still produces an alert in that pass. It is not reported as restarted, and the alert describes the offline state, not a restart. AC-2's \"without an alert\" holds for the restart path but is arguable here.",
+            "info packages/hydra/src/supervisor/github-checks.ts:128: In offline recovery, a `running` outcome (start found a live `.pid` or adopted a listener under the lock) is still reported as \"restarted it\" and counted in `restarted`. `tick.ts` treats the same outcome as already alive.",
+            "info packages/hydra/src/providers/runner-process.ts:193: `hydra stop` now signals the process group of any Runner.Listener or Runner.Worker running from the runner's directory. A listener started by hand without job control shares its parent's group, which would also get SIGTERM. The design records this as an accepted risk."
+          ],
+          "gate": "review",
+          "ok": true,
+          "summary": "the review agent claude passed the change"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun test packages/hydra/tests/runner-races.test.ts --timeout 90000",
+              "durationMs": 25378,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "races",
+              "ok": true,
+              "outputSha256": "adf0b5c4c59679f2a80468b1947a7c6aa3897e20bad2cdb6f05b59d65cdaa01b",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 14 pass\n 0 fail\n 54 expect() calls\nRan 14 tests across 1 file. [25.36s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/hydra/tests/supervisor-tick.test.ts --timeout 30000",
+              "durationMs": 90,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "tick",
+              "ok": true,
+              "outputSha256": "a049073fd3e008ffe0bc75985769aa0938d8ae4796dbcc7ae6e0c915d81af17a",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 13 pass\n 0 fail\n 42 expect() calls\nRan 13 tests across 1 file. [78.00ms]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/hydra/tests/supervise.test.ts --timeout 60000",
+              "durationMs": 7107,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "supervise",
+              "ok": true,
+              "outputSha256": "fce9431696800f41a927307405a6c4d02299521dbe3112c2002e088fac7f3e13",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 8 pass\n 0 fail\n 20 expect() calls\nRan 8 tests across 1 file. [7.09s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/hydra/tests/runner-processes.test.ts packages/hydra/tests/start-stop-regressions.test.ts packages/hydra/tests/runner-lifecycle.test.ts packages/hydra/tests/runner-safety.test.ts packages/hydra/tests/update-rolling.test.ts packages/hydra/tests/profile-command.test.ts packages/hydra/tests/docs-links.test.ts --timeout 60000",
+              "durationMs": 64639,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "unchanged",
+              "ok": true,
+              "outputSha256": "7f3755fc1693e2ae9d0c89d38391cf50d2baf5e7172c27a9f18c0001c39381aa",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 92 pass\n 0 fail\n 497 expect() calls\nRan 92 tests across 7 files. [64.61s]",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "checks",
+          "ok": true,
+          "summary": "4 of 4 checks passed"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun check",
+              "durationMs": 231,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[0]",
+              "ok": true,
+              "outputSha256": "98859875e5e0f5a0d98710e4b95b7dccb03d7f892d58d25e1e1f21e61ef668d3",
+              "outputTail": "note: tsconfig.json has no files of its own. Checked the projects it references, like tsc -b.\n✓ No type errors in 1,374 files across 7 projects [491.18ms]",
+              "timedOut": false
+            },
+            {
+              "command": "bun biome check packages/hydra",
+              "durationMs": 400,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[1]",
+              "ok": true,
+              "outputSha256": "6c46d67c5ca3405ab0cf210c5657f3c61f556945deec21bf186779415e3e6edc",
+              "outputTail": "Checked 129 files in 280ms. No fixes applied.",
+              "timedOut": false
+            },
+            {
+              "command": "bun run lint:size",
+              "durationMs": 138,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[2]",
+              "ok": true,
+              "outputSha256": "a2fe082c3f98533f92b890a3e9f5f6a1005db9fe5997a750cd1489185c47906b",
+              "outputTail": "$ bun tools/scripts/check-file-size.ts\nChecked 1129 tracked TypeScript files; none exceeds 1000 lines.",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "invariants",
+          "ok": true,
+          "summary": "3 of 3 invariants passed"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "16 changed files inside the scope"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "locked",
+          "ok": true,
+          "summary": "0 locked files unchanged"
+        }
+      ],
+      "stage": "review",
+      "testHashes": {
+        "packages/hydra/tests/runner-processes.test.ts": "428e269630f3cc4cb6f1813decea6d951959264ba104ae7ba22d49a60472f948",
+        "packages/hydra/tests/runner-races.test.ts": "4dbe37deb1177670f6ff8c175bc581c5605b90e6611754f7fb1d8dcc7442221a",
+        "packages/hydra/tests/supervise.test.ts": "cd5d727e7e400dd0f131fe938c3f08ad9042c97925c0854ceb3ca67b1b311f29",
+        "packages/hydra/tests/supervisor-tick.test.ts": "daa11e86c8fc2b12573554632d5aedf034031d1415b195ff90c8e1f877e456bb"
+      },
+      "treeHash": "cf7d7fdeff69dba60e0d97f0054cdd4c7a4494d1"
+    }
+  ],
+  "gatesHash": "8df452e3eacb7c84eaedfe04a1f297cb4f01dfcbb823373de3783173e1972122",
+  "history": [
+    {
+      "at": "2026-12-19T15:28:57.815Z",
+      "by": null,
+      "detail": null,
+      "stage": null,
+      "type": "created"
+    },
+    {
+      "at": "2026-12-19T15:38:35.984Z",
+      "by": null,
+      "detail": null,
+      "stage": null,
+      "type": "ready"
+    },
+    {
+      "at": "2026-12-19T15:38:47.710Z",
+      "by": null,
+      "detail": "f69e8fdbf5dd86cbae4a895f654add56af6f4587",
+      "stage": null,
+      "type": "started"
+    },
+    {
+      "at": "2026-12-19T15:46:42.572Z",
+      "by": null,
+      "detail": null,
+      "stage": "design",
+      "type": "advanced"
+    },
+    {
+      "at": "2026-12-19T16:02:58.172Z",
+      "by": null,
+      "detail": null,
+      "stage": "implement",
+      "type": "advanced"
+    },
+    {
+      "at": "2026-12-19T16:11:16.865Z",
+      "by": null,
+      "detail": null,
+      "stage": "review",
+      "type": "done"
+    }
+  ],
+  "id": "stop-runners-for-good-and-never-start-a",
+  "journalStats": {
+    "check": 4,
+    "done": 4,
+    "failedAttempts": 0,
+    "foldedDigest": 26517206030157
+  },
+  "knowledgeUsed": [],
+  "lastFailure": null,
+  "lockHashes": {},
+  "notes": [],
+  "question": null,
+  "stage": 2,
+  "stageTestHashes": {
+    "packages/hydra/tests/runner-processes.test.ts": "428e269630f3cc4cb6f1813decea6d951959264ba104ae7ba22d49a60472f948",
+    "packages/hydra/tests/runner-races.test.ts": "4dbe37deb1177670f6ff8c175bc581c5605b90e6611754f7fb1d8dcc7442221a",
+    "packages/hydra/tests/supervise.test.ts": "cd5d727e7e400dd0f131fe938c3f08ad9042c97925c0854ceb3ca67b1b311f29",
+    "packages/hydra/tests/supervisor-tick.test.ts": "daa11e86c8fc2b12573554632d5aedf034031d1415b195ff90c8e1f877e456bb"
+  },
+  "status": "done"
+}

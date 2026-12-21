@@ -3,7 +3,7 @@ import { concurrencyArgs, mapLimit, parseConcurrency } from "../concurrency";
 import { NO_RUNNERS_HINT } from "../constants";
 import { defineCommand } from "../define-command";
 import { createProvider, type StopResult } from "../providers";
-import { assertRecordedDirectory, DIRECTORY_MOVED, setDesiredState } from "../runner-records";
+import { assertRecordedDirectory, setDesiredState } from "../runner-records";
 import type { RunnerEntry } from "../types";
 import { resolveProfile, resolveRunnerIds } from "../utils";
 import { batchFailure, failureLine, type RunnerFailure, runnerFailure } from "./runner-failures";
@@ -61,9 +61,24 @@ export const stop = defineCommand({
       stopped: [],
     };
     const concurrency = parseConcurrency(ctx.args.concurrency);
-    const outcomes = await mapLimit(ids, concurrency, async (id): Promise<StopOutcome> => {
+    const refused = new Map<string, RunnerFailure>();
+    for (const id of ids) {
       try {
         assertRecordedDirectory(profile, profileEntries.find((entry) => entry.id === id) as RunnerEntry);
+      } catch (error) {
+        refused.set(id, runnerFailure(id, error));
+      }
+    }
+    const intended = ids.filter((id) => !refused.has(id));
+    await setDesiredState(ctx.config, profileName, intended, "stopped");
+
+    const outcomes = await mapLimit(ids, concurrency, async (id): Promise<StopOutcome> => {
+      const refusal = refused.get(id);
+      if (refusal) {
+        log.info(failureLine(refusal));
+        return { failure: refusal };
+      }
+      try {
         const [outcome = "not-running"] = await provider.stop([id]);
         log.info(OUTCOME_LINES[outcome](id));
         return { id, outcome };
@@ -78,9 +93,6 @@ export const stop = defineCommand({
       if ("failure" in outcome) result.failed.push(outcome.failure);
       else result[OUTCOME_BUCKETS[outcome.outcome]].push(outcome.id);
     }
-    const refused = new Set(result.failed.filter((failure) => failure._tag === DIRECTORY_MOVED).map(({ id }) => id));
-    const intended = ids.filter((id) => !refused.has(id));
-    await setDesiredState(ctx.config, profileName, intended, "stopped");
 
     log.info(`${color.green("Stopped")} ${result.stopped.length} runner(s).`);
     ctx.output.result(result);

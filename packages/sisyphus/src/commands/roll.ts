@@ -92,9 +92,18 @@ async function executeRoll(state: RollState): Promise<number | undefined> {
 
   if (ctx.args.publishOnly) {
     state.report.mode = "publish-only";
-    return executePublishOnly(state);
+    return withRunLockUnlessDryRun(state, () => executePublishOnly(state));
   }
 
+  return withRunLockUnlessDryRun(state, () => executeNewRelease(state));
+}
+
+function withRunLockUnlessDryRun<T>(state: RollState, run: () => Promise<T>): Promise<T> {
+  return state.ctx.args.dryRun ? run() : ReleaseOrchestrator.withRunLock(run);
+}
+
+async function executeNewRelease(state: RollState): Promise<number | undefined> {
+  const { ctx } = state;
   await ReleaseOrchestrator.assertNoActiveRelease();
   const options = resolveOptions(ctx);
 

@@ -34,6 +34,7 @@ export const RECOVERED_KINDS = [
   "pid-reused",
   "agent-gone",
   "turn-settled",
+  "turn-recorded",
   "committed",
   "rebase-aborted",
   "cleaned-up",
