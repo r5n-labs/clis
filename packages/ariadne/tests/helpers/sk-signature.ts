@@ -1,4 +1,4 @@
-import { createHash, generateKeyPairSync, type KeyObject, sign } from "node:crypto";
+import { createHash, createPrivateKey, createPublicKey, generateKeyPairSync, type KeyObject, sign } from "node:crypto";
 
 export type SkKind = "ed25519" | "ecdsa";
 export type SkKey = { kind: SkKind; keyType: string; privateKey: KeyObject; publicBlob: Buffer; publicLine: string };
@@ -33,13 +33,26 @@ const BEGIN = "-----BEGIN SSH SIGNATURE-----";
 const END = "-----END SSH SIGNATURE-----";
 
 export function skKey(kind: SkKind): SkKey {
-  if (kind === "ed25519") {
-    const { privateKey, publicKey } = generateKeyPairSync("ed25519");
+  const { privateKey } =
+    kind === "ed25519" ? generateKeyPairSync("ed25519") : generateKeyPairSync("ec", { namedCurve: "prime256v1" });
+  return skKeyOf(privateKey);
+}
+
+export function skKeyFromPem(pem: string): SkKey {
+  return skKeyOf(createPrivateKey(pem));
+}
+
+export function skKeyPem(key: SkKey): string {
+  return key.privateKey.export({ format: "pem", type: "pkcs8" }).toString();
+}
+
+function skKeyOf(privateKey: KeyObject): SkKey {
+  const publicKey = createPublicKey(privateKey.export({ format: "pem", type: "pkcs8" }));
+  if (privateKey.asymmetricKeyType === "ed25519") {
     const raw = Buffer.from(publicKey.export({ format: "jwk" }).x ?? "", "base64url");
     const publicBlob = Buffer.concat([sshString(SK_ED25519), sshString(raw), sshString(DEFAULT_APPLICATION)]);
-    return keyOf(kind, SK_ED25519, privateKey, publicBlob);
+    return keyOf("ed25519", SK_ED25519, privateKey, publicBlob);
   }
-  const { privateKey, publicKey } = generateKeyPairSync("ec", { namedCurve: "prime256v1" });
   const { x = "", y = "" } = publicKey.export({ format: "jwk" });
   const point = Buffer.concat([
     Buffer.from([UNCOMPRESSED_POINT]),
@@ -52,7 +65,7 @@ export function skKey(kind: SkKind): SkKey {
     sshString(point),
     sshString(DEFAULT_APPLICATION),
   ]);
-  return keyOf(kind, SK_ECDSA, privateKey, publicBlob);
+  return keyOf("ecdsa", SK_ECDSA, privateKey, publicBlob);
 }
 
 export function skSignature(input: SkSignatureInput): string {
