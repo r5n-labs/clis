@@ -321,3 +321,58 @@ jobs:
 
       - name: Check for pending releases
         run: bun release:check
+
+  ari-verify:
+    name: Ariadne Verify
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          repository: ${{ github.event.pull_request.head.repo.full_name || github.repository }}
+
+      - name: Checkout submodules
+        env:
+          GIT_CONFIG_COUNT: "1"
+          GIT_CONFIG_KEY_0: "url.https://github.com/.insteadOf"
+          GIT_CONFIG_VALUE_0: "git@github.com:"
+        run: git submodule update --init --recursive
+
+      - name: Setup workspace
+        uses: ./tools/github/setup
+        with:
+          bun-version: ${{ env.BUN_VERSION }}
+
+      - name: Fetch the base commit
+        env:
+          BASE_REPOSITORY: ${{ github.repository }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: git fetch --no-tags "https://github.com/$BASE_REPOSITORY.git" "$BASE_SHA"
+
+      - name: Extract the base commit's source
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          mkdir "$RUNNER_TEMP/ari-base"
+          git archive --output "$RUNNER_TEMP/ari-base.tar" "$BASE_SHA"
+          tar -xf "$RUNNER_TEMP/ari-base.tar" -C "$RUNNER_TEMP/ari-base"
+
+      - name: Install the base commit's dependencies
+        working-directory: ${{ runner.temp }}/ari-base
+        run: |
+          for attempt in 1 2 3; do
+            bun install --frozen-lockfile && exit 0
+            echo "Attempt $attempt of 3 to install the base commit's dependencies failed" >&2
+            sleep 1
+          done
+          exit 1
+
+      - name: Verify the pull request's ari tasks
+        env:
+          ARI_TRUST_CONFIG: "1"
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: bun --no-env-file --config=/dev/null "$RUNNER_TEMP/ari-base/packages/ariadne/src/cli.ts" verify --base "$BASE_SHA"
