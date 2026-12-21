@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { waitForRecordedGroup } from "../helpers/agent-group";
 import { ari } from "../helpers/cli";
 import { perTestRepo, seededRepo } from "../helpers/git-repo";
 import { alive } from "../helpers/process";
@@ -47,6 +48,7 @@ async function releasedAgent(): Promise<void> {
   workersAgent(
     repo,
     [
+      `echo $$ > "${file("$id.leader")}"`,
       "started",
       `case "$id" in s-task) await_file "${file("release")}" && write_own ;; *) write_own ;; esac`,
       "ended",
@@ -58,9 +60,11 @@ async function releasedAgent(): Promise<void> {
 async function crashedSupervisor(): Promise<number> {
   const run = startWorkers(repo, ["--workers", "2", "--json"]);
   await waitFor(() => starts(repo, "s-task").length === 1, "the agent of s-task");
+  const child = starts(repo, "s-task")[0]?.ppid ?? 0;
+  await waitForRecordedGroup(repo, "s-task", file("s-task.leader"), [run.pid, child]);
   run.child.kill(SIGKILL);
   await run.child.exited;
-  return starts(repo, "s-task")[0]?.ppid ?? 0;
+  return child;
 }
 
 function leaseText(id: string): string {
@@ -85,9 +89,11 @@ describe("a worker that dies", () => {
       await readyTasks(repo, [basicContract("k-task"), basicContract("o-task")]);
       const run = startWorkers(repo, ["--workers", "2", "--json"]);
       await waitFor(() => existsSync(file("leader")) && existsSync(file("background")), "the agent of k-task");
+      const worker = starts(repo, "k-task")[0]?.ppid ?? 0;
+      await waitForRecordedGroup(repo, "k-task", file("leader"), [run.pid, worker]);
       const group = [pidIn("leader"), pidIn("background")];
 
-      process.kill(starts(repo, "k-task")[0]?.ppid ?? 0, SIGKILL);
+      process.kill(worker, SIGKILL);
       const result = await finished(run);
 
       expect(result.exitCode).toBe(1);

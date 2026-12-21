@@ -4,6 +4,7 @@ import { hostname } from "node:os";
 import { join } from "node:path";
 import { startToken } from "../../src/services/process-identity";
 import { INTERRUPTED_LINE } from "../../src/services/run-prompt";
+import { waitForRecordedGroup } from "../helpers/agent-group";
 import { ari, CLI_ENTRY, cliEnv, spawnAri } from "../helpers/cli";
 import { perTestRepo, seededRepo } from "../helpers/git-repo";
 import { alive } from "../helpers/process";
@@ -59,6 +60,12 @@ async function startedRun(id: string): Promise<Bun.Subprocess<"ignore", "pipe", 
   return child;
 }
 
+async function recordedRun(id: string): Promise<Bun.Subprocess<"ignore", "pipe", "pipe">> {
+  const child = await startedRun(id);
+  await waitForRecordedGroup(repo, id, marker(`${id}.leader`), [child.pid]);
+  return child;
+}
+
 async function killed(child: Bun.Subprocess<"ignore", "pipe", "pipe">): Promise<void> {
   child.kill(SIGKILL);
   await child.exited;
@@ -74,7 +81,7 @@ function passingThenWaiting(rerun: string): string {
 }
 
 async function vanished(id: string): Promise<void> {
-  await killed(await startedRun(id));
+  await killed(await recordedRun(id));
   const group = leader(id);
   process.kill(-group, SIGKILL);
   await waitFor(() => !alive(group), "the killed agent group");
@@ -98,7 +105,7 @@ async function attemptsOnBranch(id: string): Promise<number> {
 describe("a run that another run holds", () => {
   test("refuses a second run and a person's run, then stops the agent of a killed run and resumes it", async () => {
     const agent = await oneTask(agentScript());
-    const child = await startedRun("a");
+    const child = await recordedRun("a");
     const lease = readFileSync(join(runDirectory(repo), "tasks", "a.json"), "utf8");
     const status = await repo.gitIn(worktreeOf(repo, "a"), "status", "--porcelain");
 
@@ -138,7 +145,7 @@ describe("a run that another run holds", () => {
         "esac",
       ].join("\n"),
     );
-    await killed(await startedRun("a"));
+    await killed(await recordedRun("a"));
     process.kill(-leader("a"), SIGKILL);
     await waitFor(() => !alive(leader("a")), "the killed agent");
     const person = Bun.spawn([process.execPath, CLI_ENTRY, "run", "--json"], {
@@ -231,7 +238,7 @@ describe("a run that another run holds", () => {
 
   test("commits a task that its agent finished after the run died, without a new turn", async () => {
     const agent = await oneTask(agentScript({ finish: `${WRITE_OWN_FILE}; ari done >/dev/null 2>&1` }));
-    await killed(await startedRun("a"));
+    await killed(await recordedRun("a"));
     const group = leader("a");
     writeFileSync(marker("release"), "");
     await waitFor(() => !alive(group), "the agent to finish");
@@ -249,7 +256,7 @@ describe("a run that another run holds", () => {
     const agent = await oneTask(
       `if [ ! -e '${member}' ]; then sleep ${LONG_SLEEP_SECONDS} & echo $! > '${member}'; fi; ${agentScript()}`,
     );
-    await killed(await startedRun("a"));
+    await killed(await recordedRun("a"));
     const group = leader("a");
     process.kill(group, SIGKILL);
     await waitFor(() => !alive(group), "the leader to die");
@@ -273,7 +280,7 @@ describe("a run that another run holds", () => {
 
   test("never signals a pid that another process reuses", async () => {
     await oneTask(agentScript());
-    await killed(await startedRun("a"));
+    await killed(await recordedRun("a"));
     process.kill(-leader("a"), SIGKILL);
     await waitFor(() => !alive(leader("a")), "the killed agent");
     const stranger = Bun.spawn(["sleep", String(LONG_SLEEP_SECONDS)], { stdin: "ignore" });

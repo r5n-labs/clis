@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { existsSync, mkdirSync, readFileSync, renameSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, renameSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { inTaskWorktree, TASK_UNREADABLE } from "../../src/services/run-queue/task-view";
+import { waitForRecordedGroup } from "../helpers/agent-group";
 import { spawnAri } from "../helpers/cli";
 import { perTestRepo, seededRepo } from "../helpers/git-repo";
 import { alive } from "../helpers/process";
@@ -183,9 +184,9 @@ describe("a task worktree that cannot be read", () => {
       await readyTasks(repo, [basicContract("a")]);
       const killed = spawnAri(repo, ["run", "--all", "--json"]);
       await waitFor(() => existsSync(file("a.started")), "a's agent");
+      const leader = await waitForRecordedGroup(repo, "a", file("a.leader"), [killed.pid]);
       killed.kill("SIGKILL");
       await killed.exited;
-      const leader = Number(readFileSync(file("a.leader"), "utf8").trim());
       groups.push(leader);
 
       const second = await runAll(repo);
