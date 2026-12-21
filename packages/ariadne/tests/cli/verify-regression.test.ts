@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { sha256Hex } from "../../src/domain/hash";
 import type { TaskRecord } from "../../src/domain/types";
+import type { VerifyReport } from "../../src/services/verify";
 import { ari, expectOk, startedTask } from "../helpers/cli";
 import { perTestRepo, seededRepo } from "../helpers/git-repo";
 import { editConfig } from "../helpers/run";
@@ -21,6 +22,7 @@ import {
   verifyIn,
 } from "../helpers/verify";
 import { attested, forgeDone, NOT_TRUSTED, passedCheck, passedGate, stageEvidence } from "../helpers/verify-forge";
+import { positionOf, progressLines } from "../helpers/verify-output";
 
 const PROBE = "tests/probe.sh";
 const FIXED_APP = "v2\n";
@@ -68,6 +70,40 @@ describe("ari verify recomputes the regression gate of a done bugfix task", () =
     expect(weakened.exitCode).toBe(1);
     expect(regressionOf(weakened, id)).toMatchObject([{ current: false, ok: false }]);
     expect(regressionOf(weakened, id)[0]?.details).toContain("probe@base should fail but exited with 0");
+  });
+
+  test("keeps the base run that missed its expectation and names each regression run on stderr", async () => {
+    const base = await repo.git("rev-parse", "HEAD");
+    const id = await fixedTask(bugfix());
+    repo.write(PROBE, "echo weakened; true\n");
+    await repo.commitAll("weaken the probe");
+
+    const result = await ari(repo, ["verify", "--base", base, "--json"]);
+    const report = JSON.parse(result.stdout) as VerifyReport;
+    const progress = progressLines(result.stderr);
+    const started = positionOf(progress, (line) => line.startsWith(`${id} regression: probe@base started`));
+    const failed = positionOf(progress, (line) =>
+      new RegExp(`^${id} regression: probe@base should fail but exited with 0 after \\d+\\.\\d s$`).test(line),
+    );
+    const head = positionOf(progress, (line) => line.startsWith(`${id} regression: probe started`));
+
+    const regression = entryOf(report, id).gates.filter((gate) => gate.gate === "regression");
+
+    expect(result.exitCode).toBe(1);
+    expect(regression).toMatchObject([{ current: false, ok: false }]);
+    expect(regression[0]?.failing).toEqual([
+      {
+        command: `sh ${PROBE}`,
+        exitCode: 0,
+        expect: "fail",
+        name: "probe@base",
+        ok: false,
+        outputTail: "weakened",
+        timedOut: false,
+      },
+    ]);
+    expect(started).toBeLessThan(failed);
+    expect(failed).toBeLessThan(head);
   });
 
   test("attests the regression gate without running regression.setup when the configuration is not trusted", async () => {

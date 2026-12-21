@@ -2,7 +2,7 @@
 kind: "gotcha"
 scope: ["packages/core/**", "tools/**"]
 sources: ["claude-memory:71fb3fe02ac02ae11e246c31b60da7400df31bb4032dea652f339f19083bc8ea"]
-status: "active"
+status: "archived"
 supersedes: []
 supersededBy: null
 created: "2026-12-10"

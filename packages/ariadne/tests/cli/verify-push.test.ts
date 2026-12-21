@@ -5,6 +5,7 @@ import { startedTask } from "../helpers/cli";
 import { perTestRepo, seededRepo } from "../helpers/git-repo";
 import { editConfig } from "../helpers/run";
 import {
+  CHECK,
   DONE_FILE,
   entryOf,
   forgeFinishedTask,
@@ -14,6 +15,7 @@ import {
   withOrigin,
 } from "../helpers/verify";
 import { attested, NOT_TRUSTED } from "../helpers/verify-forge";
+import { PROGRESS_PREFIX } from "../helpers/verify-output";
 import {
   BROKEN_APP,
   basicProbed,
@@ -92,6 +94,7 @@ describe("plain ari verify starts no command", () => {
     expect(entry.attested).toEqual([skipped("checks", "implement"), skipped("invariants", "implement")]);
 
     expect(text).toMatchObject({ commands: [], exitCode: 0, gitCalls: [] });
+    expect(text.stderr.split("\n").filter((line) => line.startsWith(PROGRESS_PREFIX))).toEqual([]);
     expect(text.lines).toContain(`ok ${id} (implement)`);
     expect(text.lines.filter((line) => line.startsWith("  attested: "))).toEqual([
       attestedLine("checks", "implement"),
@@ -106,6 +109,17 @@ describe("plain ari verify starts no command", () => {
     expect(gates.find((gate) => gate.gate === "checks")).toEqual({
       current: false,
       details: ["works should pass but exited with 1"],
+      failing: [
+        {
+          command: probed("works", CHECK),
+          exitCode: 1,
+          expect: "pass",
+          name: "works",
+          ok: false,
+          outputTail: "",
+          timedOut: false,
+        },
+      ],
       gate: "checks",
       ok: false,
       recorded: true,
