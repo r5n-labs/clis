@@ -11,6 +11,7 @@ import {
   changesKnowledge,
   digestOf,
   hashOfFile,
+  isNoteSupersede,
   isWorkEntry,
   pruneLedger,
   readLedger,
@@ -60,7 +61,7 @@ type UndoPlan = {
 };
 
 const KNOWLEDGE_DIRECTORY = "knowledge";
-const HISTORY_HINT = `Every 'ari memory --sleep' pass that changed something and every '--apply' writes an entry under <git-path>/ari/sleep/, which keeps the newest ${SLEEP_LEDGER_KEEP}`;
+const HISTORY_HINT = `Every 'ari memory --sleep' pass that changed something and every '--apply' writes an entry under <git-path>/ari/sleep/, which keeps the newest ${SLEEP_LEDGER_KEEP}; an 'ari note --supersedes' entry is undone only by the ledger id that the note printed`;
 
 export async function undoSleep(root: string, id: string | undefined, options: UndoOptions = {}): Promise<UndoReport> {
   const state = await stateDirectory(root);
@@ -158,7 +159,9 @@ function planUndo(root: string, state: string, id: string | undefined): UndoPlan
 function chooseTarget(entries: readonly LedgerEntry[], id: string | undefined): LedgerWorkEntry {
   const undone = undoneBy(entries);
   if (id === undefined) {
-    const latest = entries.filter(isWorkEntry).findLast((entry) => !undone.has(entry.id) && changesKnowledge(entry));
+    const latest = entries
+      .filter(isWorkEntry)
+      .findLast((entry) => !undone.has(entry.id) && changesKnowledge(entry) && !isNoteSupersede(entry));
     if (latest !== undefined) return latest;
     throw new Exit("The sleep ledger has no entry that changed knowledge and is not undone yet", HISTORY_HINT);
   }

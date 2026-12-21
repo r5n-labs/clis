@@ -7,6 +7,7 @@ import { DESIGN, designText, startSdlc } from "../snapshots/helpers";
 
 type Failure = { error: { _tag: string; message: string; hint: string; exitCode: number } };
 type Described = { name: string; options: { flag: string }[] };
+type DescribedOption = { flag: string; description: string };
 
 const RETIRED_NAMES = ["ari knowledge", "ari snapshot ", "ari snapshot'", "ari snapshot`", "ari sleep"];
 
@@ -194,6 +195,22 @@ describe("the mode rules of ari memory and ari verify", () => {
     ["a ledger id without --undo", ["memory", "--sleep", "x"], "A ledger id needs --undo"],
     ["--undo with --if-due", ["memory", "--sleep", "--undo", "--if-due"], "--undo cannot be combined with --if-due"],
     ["--apply with --if-due", ["memory", "--sleep", "--apply", "p.json", "--if-due"], "--if-due cannot be combined"],
+    ["--superseded-by on the list", ["memory", "--superseded-by", "x"], "--superseded-by applies only with --archive"],
+    [
+      "--superseded-by with --unarchive",
+      ["memory", "a", "--unarchive", "--superseded-by", "x"],
+      "--superseded-by applies only with --archive",
+    ],
+    [
+      "--superseded-by with --sleep",
+      ["memory", "--sleep", "--superseded-by", "x"],
+      "--superseded-by applies only with --archive",
+    ],
+    [
+      "--superseded-by with --import",
+      ["memory", "--import", "--superseded-by", "x"],
+      "--superseded-by applies only with --archive",
+    ],
     ["--since without --replay", ["verify", "--since", "HEAD"], "--since applies only with --replay"],
     ["--replay with --all", ["verify", "--replay", "--all"], "--replay cannot be combined with --all"],
     ["--replay with --base", ["verify", "--replay", "--base", "HEAD"], "--replay cannot be combined with --base"],
@@ -228,6 +245,20 @@ describe("the texts that teach the memory commands", () => {
 
     expect(flags("note")).toEqual(expect.arrayContaining(["--global", "--kind", "--scope"]));
     expect(flags("context")).toEqual(expect.arrayContaining(["--budget"]));
+    expect(flags("note")).toEqual(expect.arrayContaining(["--supersedes", "--force"]));
+    expect(flags("memory")).toEqual(expect.arrayContaining(["--superseded-by"]));
+    const described = (name: string, flag: string): string =>
+      (
+        help.commands.find((command) => command.name === name)?.options.find((option) => option.flag === flag) as
+          | DescribedOption
+          | undefined
+      )?.description ?? "";
+    expect(described("note", "--kind")).toContain("with --supersedes, the old entry's kind");
+    expect(described("note", "--scope")).toContain("with --supersedes, the old entry's scope");
+    expect(described("memory", "--undo")).toContain("default: the latest pass or --apply that changed knowledge");
+    expect(described("memory", "--superseded-by")).toBe(
+      "With --archive: the active committed entry that replaces it, recorded as its supersededBy",
+    );
   });
 
   test("session start, the managed block and the design template name the memory command and no retired one", async () => {

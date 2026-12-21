@@ -43,7 +43,8 @@ export function renderEntry(view: KnowledgeView): string {
 }
 
 export function renderArchived(entry: KnowledgeEntry): string {
-  return `Archived ${entry.kind} ${entry.id}${localMark(entry)}`;
+  const successor = entry.supersededBy === null ? "" : `, superseded by ${entry.supersededBy}`;
+  return `Archived ${entry.kind} ${entry.id}${localMark(entry)}${successor}`;
 }
 
 export function renderUnarchived(entry: KnowledgeEntry): string {

@@ -347,6 +347,50 @@ describe("ari memory <id> --unarchive", () => {
   });
 });
 
+describe("a note that superseded an entry", () => {
+  test("is skipped by a bare --sleep --undo and its --dry-run, and is undone only by its own ledger id", async () => {
+    const { ledger: apply } = await applyFixture();
+    const rule = knowledgeText("rule");
+    const note = ariJson<{ ledger: string; entry: { id: string } }>(
+      repo,
+      "note",
+      "--global",
+      "--supersedes",
+      "rule",
+      "--force",
+      "Publish only from the release workflow.",
+    );
+    expect(note.exitCode, note.stderr).toBe(0);
+
+    const preview = ariJson<{ undoes: string }>(repo, "memory", "--sleep", "--undo", "--dry-run");
+    expect(preview.exitCode, preview.stderr).toBe(0);
+    expect(preview.data.undoes).toBe(apply);
+    const undone = ariJson<{ undoes: string }>(repo, "memory", "--sleep", "--undo");
+    expect(undone.data.undoes).toBe(apply);
+
+    for (const dryRun of [[], ["--dry-run"]]) {
+      const left = ariJson<{ error: { message: string; hint: string } }>(
+        repo,
+        "memory",
+        "--sleep",
+        "--undo",
+        ...dryRun,
+      );
+      expect(left.exitCode).toBe(1);
+      expect(left.data.error.message).toBe(
+        "The sleep ledger has no entry that changed knowledge and is not undone yet",
+      );
+      expect(left.data.error.hint).toContain(
+        "an 'ari note --supersedes' entry is undone only by the ledger id that the note printed",
+      );
+    }
+    const byId = ariJson<{ undoes: string }>(repo, "memory", "--sleep", "--undo", note.data.ledger);
+    expect(byId.data.undoes).toBe(note.data.ledger);
+    expect(existsSync(join(repo.root, ".ari", "knowledge", `${note.data.entry.id}.md`))).toBe(false);
+    expect(knowledgeText("rule")).toBe(rule);
+  });
+});
+
 function knowledgeCopy(created: string): string {
   return [
     "---",
