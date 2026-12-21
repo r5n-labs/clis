@@ -3,11 +3,13 @@ import { startCommand } from "../domain/commands";
 import { KNOWLEDGE_KINDS } from "../domain/knowledge";
 import type { InvalidTask } from "../domain/next";
 import type { Priority } from "../domain/priority";
+import { isLocalId } from "../domain/quote";
 import type { GateResult, KnowledgeEntry, KnowledgeKind, Task, TaskStatus } from "../domain/types";
 import { TASK_STATUSES } from "../domain/types";
 import { buildContext, type ContextPack } from "./context";
 import type { ScaffoldedDesign } from "./design-scaffold";
 import { addGlobalNote, addLocalNote, isKnowledgeKind } from "./knowledge";
+import { type SupersededLink, supersedeEntry } from "./knowledge-supersede";
 import { requireCommittable } from "./privacy-guard";
 import { ledgerFromEnvironment } from "./run-ledger/ledger";
 import { type FinishedStage, finishStage } from "./run-loop";
@@ -39,7 +41,7 @@ export type DoneDocument = Pick<
 > & { task: string; snapshot?: string };
 export type NoteDocument =
   | { target: "task"; task: string; index: number; at: string; text: string }
-  | { target: "knowledge"; entry: KnowledgeEntry }
+  | { target: "knowledge"; entry: KnowledgeEntry; superseded?: SupersededLink[]; ledger?: string; warnings?: string[] }
   | { target: "local"; entry: KnowledgeEntry };
 export type NoteInput = {
   readText: () => Promise<string>;
@@ -47,6 +49,8 @@ export type NoteInput = {
   local?: boolean;
   kind?: string;
   scope?: readonly string[];
+  supersedes?: string;
+  force?: boolean;
 };
 export type NewTaskInput = {
   title: string;
@@ -156,7 +160,7 @@ export async function doneDocument(root: string): Promise<Reported<DoneDocument>
 }
 
 export async function noteDocument(root: string, input: NoteInput): Promise<NoteDocument> {
-  const { global, kind, scope } = input;
+  const { global, scope, supersedes } = input;
   const local = input.local === true;
   if (global && local) {
     throw new UsageError(
@@ -164,15 +168,17 @@ export async function noteDocument(root: string, input: NoteInput): Promise<Note
       "Pass --global for a committed entry or --local for one that stays in this clone",
     );
   }
-  if (!global && !local && (kind !== undefined || scope !== undefined)) {
+  if (!global && !local && (input.kind !== undefined || scope !== undefined)) {
     throw new UsageError("--kind and --scope apply only to knowledge entries", "Add --global or --local, or drop them");
   }
-  const entryKind = kind ?? DEFAULT_KIND;
-  if (!isKnowledgeKind(entryKind)) {
-    throw new UsageError(`--kind must be one of ${KNOWLEDGE_KINDS.join(", ")}, got "${entryKind}"`, "Pass --kind fact");
-  }
+  requireSupersedeUsage(input);
+  const kind = givenKind(input.kind);
   const text = await input.readText();
-  const draft = { kind: entryKind, scope: [...(scope ?? [])], text };
+  if (supersedes !== undefined) {
+    const superseded = await supersedeEntry(root, supersedes, { kind, scope, text }, { force: input.force });
+    return { target: "knowledge", ...superseded };
+  }
+  const draft = { kind: kind ?? DEFAULT_KIND, scope: [...(scope ?? [])], text };
   if (local) return { entry: await addLocalNote(root, draft), target: "local" };
   if (global) return { entry: await addGlobalNote(root, draft), target: "knowledge" };
   readConfig(root);
@@ -181,6 +187,32 @@ export async function noteDocument(root: string, input: NoteInput): Promise<Note
   const index = task.record.notes.length - 1;
   const added = task.record.notes[index];
   return { at: added?.at ?? "", index, target: "task", task: task.contract.id, text: added?.text ?? text };
+}
+
+function requireSupersedeUsage(input: NoteInput): void {
+  const { supersedes } = input;
+  if (supersedes !== undefined && !input.global) {
+    throw new UsageError(
+      "--supersedes applies only with --global",
+      "Add --global to correct a committed knowledge entry; archive a local entry with 'ari memory <id> --archive'",
+    );
+  }
+  if (input.force === true && supersedes === undefined) {
+    throw new UsageError(
+      "--force applies only with --supersedes",
+      "Add --supersedes <id> to replace a constraint or decision on purpose, or drop --force",
+    );
+  }
+  if (supersedes === undefined || !isLocalId(supersedes)) return;
+  throw new UsageError(
+    `--supersedes names a committed entry, but "${supersedes}" is a local one`,
+    "Archive a local entry with 'ari memory <id> --archive', and write the correction with 'ari note --local'",
+  );
+}
+
+function givenKind(kind: string | undefined): KnowledgeKind | undefined {
+  if (kind === undefined || isKnowledgeKind(kind)) return kind;
+  throw new UsageError(`--kind must be one of ${KNOWLEDGE_KINDS.join(", ")}, got "${kind}"`, "Pass --kind fact");
 }
 
 export async function contextDocument(root: string, options: { id?: string; budget?: number }): Promise<ContextPack> {

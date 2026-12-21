@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { sha256Hex } from "../../src/domain/hash";
 import { parseEntry, serialiseEntry } from "../../src/domain/knowledge";
@@ -7,7 +7,7 @@ import { stateDirectory } from "../../src/services/store";
 import { ari, ariJson } from "../helpers/cli";
 import { perTestRepo, seededRepo } from "../helpers/git-repo";
 import { DESIGN, designText, type Restored, readEntry, save, snapshotIds, startSdlc } from "../snapshots/helpers";
-import { addEntries, entry } from "./helpers";
+import { addEntries, entry, ledgerIds } from "./helpers";
 
 const SLEEP_LOCK = "sleep.ledger.lock";
 const SNAPSHOT_LOCK = "snapshots.lock";
@@ -66,6 +66,56 @@ describe("archive and unarchive of a committed entry", () => {
       supersededBy: null,
       text: "The database listens on port 6543.",
     });
+  });
+});
+
+describe("superseding a committed entry", () => {
+  test("a note checks the old entry again once it holds the sleep lock, so an archive made meanwhile refuses it", async () => {
+    const old = entry({ id: "port-fact", text: "The database listens on port 5432." });
+    addEntries(repo, old);
+    const lock = await holdLock(SLEEP_LOCK);
+
+    const waiting = ari(repo, [
+      "note",
+      "--global",
+      "--supersedes",
+      "port-fact",
+      "The database listens on port 6543.",
+      "--json",
+    ]);
+    await Bun.sleep(HEAD_START_MS);
+    repo.write(knowledgeFile("port-fact"), serialiseEntry({ ...old, status: "archived" }));
+    rmSync(lock, { force: true });
+    const result = await waiting;
+
+    expect(result.exitCode, result.stderr).toBe(1);
+    expect(JSON.parse(result.stdout).error).toMatchObject({
+      _tag: "KnowledgeArchived",
+      message: 'Knowledge entry "port-fact" is already archived',
+    });
+    expect(readdirSync(join(repo.root, ".ari", "knowledge"))).toEqual(["port-fact.md"]);
+    expect(ledgerIds(repo)).toEqual([]);
+  });
+
+  test("--archive --superseded-by reads the successor once it holds the sleep lock, so one archived meanwhile refuses it", async () => {
+    const successor = entry({ id: "port-6543", text: "The database listens on port 6543." });
+    addEntries(repo, entry({ id: "port-5432", text: "The database listens on port 5432." }), successor);
+    const before = repo.read(knowledgeFile("port-5432"));
+    const lock = await holdLock(SLEEP_LOCK);
+
+    const waiting = ari(repo, ["memory", "port-5432", "--archive", "--superseded-by", "port-6543", "--json"]);
+    await Bun.sleep(HEAD_START_MS);
+    const retired = serialiseEntry({ ...successor, status: "archived" });
+    repo.write(knowledgeFile("port-6543"), retired);
+    rmSync(lock, { force: true });
+    const result = await waiting;
+
+    expect(result.exitCode, result.stderr).toBe(1);
+    expect(JSON.parse(result.stdout).error).toMatchObject({
+      _tag: "KnowledgeArchived",
+      message: 'Knowledge entry "port-6543" is archived, so it cannot supersede "port-5432"',
+    });
+    expect([repo.read(knowledgeFile("port-5432")), repo.read(knowledgeFile("port-6543"))]).toEqual([before, retired]);
   });
 });
 
