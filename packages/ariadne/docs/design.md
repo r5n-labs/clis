@@ -820,3 +820,23 @@ Outside these rules, the hook does not analyse:
 - every program that rule 2 does not name, such as `patch`, `rsync`, `install`, `tar`, `curl -o`, `awk`, formatters and code generators;
 - every other git command, such as `git apply`, `git stash`, `git reset`, `git clean` or `git checkout <branch>`;
 - `ari` or `git` under another name.
+
+### Platform facts for presence
+
+The presence-confirmed approvals (a key touch or Touch ID before a decision is recorded) rest on behaviour that ari does not control. These facts were probed without prompting anybody on macOS 27.2.1 (arm64) with Apple's `OpenSSH_10.5p1, LibreSSL 3.3.6`:
+
+- **LocalAuthentication through JXA.** `/usr/bin/osascript -l JavaScript` with `ObjC.import("LocalAuthentication")` and `LAContext.canEvaluatePolicyError(LAPolicyDeviceOwnerAuthenticationWithBiometrics, …)` printed `{"ok":true,"code":0,"biometryType":"1"}` in 0.07 s. It does so with stdin from `/dev/null`, under `env -i HOME=… PATH=/usr/bin:/bin LANG=…`, and from a coding agent's shell tool, and the reason text arrives as an argument of `run(argv)`.
+- **The reply block of evaluatePolicy.** `evaluatePolicyLocalizedReasonReply` with `interactionNotAllowed = true`, followed by `NSRunLoop.currentRunLoop.runUntilDate` in 50 ms steps until the reply has run, printed `{"ok":false,"code":"-1004"}` (`LAErrorNotInteractive`) in 0.2 s and showed no dialog. The run-loop spin therefore delivers the reply in JXA, and an error code crosses the bridge as a string.
+- **`ssh-keygen -Y verify` and the user-presence flag.** Signatures of `sk-ssh-ed25519@openssh.com` and `sk-ecdsa-sha2-nistp256@openssh.com` keys, built in the `PROTOCOL.u2f` layout, verify with exit 0 (`Good "ari-presence" signature … with ED25519-SK key`, and `ECDSA-SK`) for the flags 0x01, 0x05 and 0x00. A signature without a touch passes too: neither `-Y verify` nor `allowed_signers` can require one. Changing the flags byte after signing makes verification fail with exit 255 (`incorrect signature`, `error in libcrypto`), because the authenticator signs `sha256(application) || flags || counter || sha256(data)`. So `services/decisions/sshsig.ts` reads the flags from the signature bytes, and a caller trusts them only after `ssh-keygen -Y verify` accepted the signature. `tests/services/sshsig.test.ts` pins both results against the `ssh-keygen` on PATH, so CI's Linux job checks the Linux build too.
+- **Security keys in Apple's OpenSSH.** `ssh -Q key` lists both sk key types. `/usr/bin/ssh-keygen` names `SSH_SK_PROVIDER` and links no libfido2. `/usr/lib/ssh-keychain.dylib` exists, and `sc_auth create-ctk-identity -l <label> -k p-256 -t bio` is offered.
+
+These facts need a person and stay open until somebody runs the command:
+
+| Open fact | How a person settles it |
+|---|---|
+| A real Touch ID dialog appears and reports success and cancel from a terminal, from Claude Code's `!` prefix and from its Bash tool | Run the `evaluatePolicy` probe above without `interactionNotAllowed`, once with a touch and once with Cancel, from each place |
+| Claude Code's `!` commands pass PreToolUse hooks, have a controlling terminal, and show their stderr before a system dialog | Run `!tty; echo shown >&2; sleep 1; /usr/bin/osascript -l JavaScript <probe>` with a logging PreToolUse hook installed |
+| Apple's `ssh-keygen` signs with a USB FIDO key without `SSH_SK_PROVIDER` | `ssh-keygen -t ed25519-sk -f <file>`, then `ssh-keygen -Y sign -n ari-presence -f <file> <message>`, with the key plugged in |
+| A Secure Enclave key made with `sc_auth create-ctk-identity -t bio` signs through `/usr/lib/ssh-keychain.dylib` as `sk-ecdsa-sha2-nistp256@openssh.com` with the user-presence flag set after Touch ID | `SSH_SK_PROVIDER=/usr/lib/ssh-keychain.dylib ssh-keygen -K`, then sign as above and read the flags |
+
+Ariadne checks no FIDO attestation, so the flag proves a touch only while the owner lists hardware keys alone in `.ari/allowed_signers`: a software key with an `sk-` public key, or a provider that answers for one, can set the flag without a touch.
