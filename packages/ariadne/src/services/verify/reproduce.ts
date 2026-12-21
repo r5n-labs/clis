@@ -5,19 +5,20 @@ import type { CheckKind } from "../evidence-integrity";
 import type { TrustContext } from "../trust/guard";
 import type { TaskHistory } from "./authority";
 import { checkoutChange, checkoutState, type Disturbance } from "./checkout";
-import type { GateOutcome, SharedRun, VerifyContext } from "./context";
+import type { AttestedGate, GateOutcome, SharedRun, VerifyContext } from "./context";
 import { lockedOutcome } from "./locks";
 import { contractAt } from "./record-history";
 import { type ScopeBasis, scopeOutcome } from "./scope";
 
-export type PlannedGate = {
-  recorded: GateResult;
-  runs: boolean;
-  settle: () => Promise<GateOutcome>;
-  attested?: string;
-};
+type PlannedOutcome = { recorded: GateResult; settle: () => Promise<GateOutcome>; attested?: string };
+export type SettledGate = PlannedOutcome & { runs: false };
+export type RunningGate = PlannedOutcome & { runs: true; stage: string; starts: boolean };
+export type PlannedGate = SettledGate | RunningGate;
+export type StartingGate = RunningGate & { starts: true };
 export type Runner = { kind: string; run: (spec: CommandSpec, expect: StageExpectation) => Promise<CheckEvidence[]> };
 export type Guarded<T> = { value: T; changed: string | null };
+
+export const NOT_RERUN = "not re-run before the push; ari verify --base <ref> re-runs it";
 
 const INVARIANT_NAME = /^invariants\[(\d+)\]$/;
 const CONTRACT_RUNNER = "contract";
@@ -44,6 +45,7 @@ export async function plannedGate(
   task: Task,
   recorded: GateResult,
   basis: ScopeBasis,
+  stage: string,
 ): Promise<PlannedGate | null> {
   switch (recorded.gate) {
     case "checks":
@@ -51,7 +53,8 @@ export async function plannedGate(
       const kind = recorded.gate;
       const { checks } = recorded;
       if (checks.length === 0) return null;
-      return { recorded, runs: true, settle: () => rerun(context, task.contract, kind, checks) };
+      const starts = checks.some((check) => contractCommand(task.contract, kind, check.name) !== null);
+      return { recorded, runs: true, settle: () => rerun(context, task.contract, kind, checks), stage, starts };
     }
     case "locked":
       return settledGate(recorded, await lockedOutcome(context, history, task));
@@ -66,8 +69,21 @@ export function runsNoCommand({ runs }: PlannedGate): boolean {
   return !runs;
 }
 
-export function settledGate(recorded: GateResult, outcome: GateOutcome): PlannedGate {
-  const planned: PlannedGate = { recorded, runs: false, settle: async () => outcome };
+export function startsCommand(gate: PlannedGate): gate is StartingGate {
+  return gate.runs && gate.starts;
+}
+
+export function notRerun(gates: readonly StartingGate[]): AttestedGate[] {
+  const entries = new Map<string, AttestedGate>();
+  for (const { recorded, stage } of gates) {
+    const key = JSON.stringify([recorded.gate, stage]);
+    if (!entries.has(key)) entries.set(key, { gate: recorded.gate, reason: NOT_RERUN, stage });
+  }
+  return [...entries.values()];
+}
+
+export function settledGate(recorded: GateResult, outcome: GateOutcome): SettledGate {
+  const planned: SettledGate = { recorded, runs: false, settle: async () => outcome };
   return outcome.attested === undefined ? planned : { ...planned, attested: outcome.attested };
 }
 

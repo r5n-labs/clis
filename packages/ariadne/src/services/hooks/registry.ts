@@ -32,7 +32,7 @@ export function hookAdapter(name: string): HookAdapter {
   if (pluginOnly !== undefined) {
     throw new Exit(
       `${pluginOnly} hooks run only as in-process plugins, which ari does not ship`,
-      "Rely on the AGENTS.md block from 'ari install', the git hooks from 'ari install --git-hooks' and 'ari verify' in CI",
+      "Rely on the AGENTS.md block from 'ari install', the git hooks from 'ari install --git-hooks' and 'ari verify --base <ref>' in CI",
     );
   }
   const names = HOOK_ADAPTERS.map((candidate) => candidate.name).join(", ");

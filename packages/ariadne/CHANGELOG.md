@@ -1,5 +1,132 @@
 # @r5n/ariadne
 
+## ✨ 0.12.0 (2026-12-20)
+
+### 🪨 Features
+
+- [`20c7bf5`](https://github.com/r5n-labs/clis/commit/20c7bf5) feat(ariadne): read notes from files, set run setup on install and rerun vanished turns (#192)
+  <details>
+  <summary>Details</summary>
+
+  ari note took its text only from its arguments, ari install could not write run.setup, and ari uninstall --skills reported one row per agent and removed files through links. ari note now reads --file or --stdin under the same guards as argument text; ari install --run-setup writes run.setup without a shell and never carries trust over; uninstall works per skill directory and never through a link; and ari install warns about an untracked hooks file.
+  
+  Unattended runs settled a turn whose agent group vanished from the tree it left, so they could integrate a task no agent had finished, and nothing bounded a run that died in every turn. A vanished turn is now resumed with one interrupted turn, a handled interrupt is recorded in the lease, and a task whose driving run keeps dying is blocked after 2 deaths or 3 handled stops in a row. Leases can hold interrupted and interruptedRuns, which ari 0.11 and earlier reject.
+  </details>
+
+### 🪨 Bug fixes
+
+- [`45132f9`](https://github.com/r5n-labs/clis/commit/45132f9) fix(ariadne): stop the pre-push verify from re-running commands (#195)
+  <details>
+  <summary>Details</summary>
+
+  * chore: add the ari contract for a command-free pre-push verify
+  
+  Plain `ari verify`, the pre-push hook, re-runs every check, invariant,
+  regression and command gate of the tasks that the unpushed commits touch,
+  so pushing a branch with two done tasks makes the hook take minutes and an
+  SSH push fails while it waits. The contract drafts a task in which local
+  mode starts no command, lists each skipped gate as attested with a pointer
+  to `ari verify --base <ref>`, and keeps `--base`, `--all`, `--replay` and
+  the run queue's integration unchanged, with the suites that pin them locked.
+  
+  * fix(ariadne): stop the pre-push verify from re-running commands
+  
+  Plain `ari verify` is the pre-push hook. It re-ran every contract check,
+  invariant, regression gate and command gate of every task in the
+  unpushed commits, one after another, and hashed the whole checkout
+  before the first command and after each. Pushing a branch with two done
+  tasks made the hook take about 487 seconds, twice, and over SSH the push
+  then failed: git reads the remote's refs before it runs the hook, and
+  the remote closed the idle connection. The re-run bought no authority.
+  The hook is early feedback, `git push --no-verify` skips it, and CI's
+  `ari verify --base <ref>` is the boundary that re-runs the commands.
+  
+  Local mode now starts no command. A planned gate that runs carries its
+  stage and whether settling it starts a command. After lost done tasks
+  lose their gates, local mode takes every gate that would start a
+  command out of `gates` and lists it under the task's `attested`, once
+  per gate kind and stage, with the reason "not re-run before the push;
+  ari verify --base <ref> re-runs it". A skipped gate neither passes nor
+  fails a task. Everything that verify decides without a command stays as
+  it was, including a regression gate whose frozen contract has no
+  regression check, which still fails without a command. The run order is
+  computed only when more than one task starts a command, so local mode
+  makes no base worktree, runs no `regression.setup` and takes no
+  checkout hash. `--base`, `--all`, `--replay` and the integration of
+  `ari run --all` re-run every command as before.
+  
+  On a clone of the two-task branch the hook now starts no command and
+  makes 83 git calls with no `write-tree`, and it finishes in about two
+  seconds. Before, it started 19 commands and made 324 git calls with 20
+  `write-tree` calls. New tests pin the commands and git calls that each
+  mode starts with a recording probe and a git wrapper on the PATH of the
+  CLI, the command-free findings of local mode, and the documentation.
+  
+  Behaviour change: plain `ari verify` no longer re-runs any check,
+  invariant, regression or command gate, so a branch whose checks fail
+  at HEAD passes the pre-push hook. Run `ari verify --base <ref>` in CI,
+  or put `ari verify --base <upstream>` in the pre-push hook to re-run
+  the commands at push time. The JSON report gains no key and loses none.
+  
+  * fix(ariadne): name ari verify --base in the hint for plugin-only agents
+  
+  `ari hook amp` and `ari hook opencode` fail with a hint that tells a
+  person to rely on the AGENTS.md block, the git hooks and "'ari verify'
+  in CI". Plain `ari verify` is the pre-push hook and no longer re-runs a
+  check, invariant, regression or command gate, and in a CI clone whose
+  remote-tracking refs hold HEAD it selects almost nothing, so that advice
+  leaves CI without the mode that re-runs the commands. Every document
+  already says that CI runs `ari verify --base <ref>`.
+  
+  The hint now names 'ari verify --base <ref>' in CI. A new test spawns
+  `ari hook` for both agents and fails on the old hint.
+  
+  * docs(ariadne): describe the command-free pre-push verify in one place
+  
+  The documents of the command-free pre-push `ari verify` had four
+  problems.
+  
+  - The design described local mode in the range bullet, and the
+    reference in What runs. Both documents repeated it elsewhere: the
+    reference's `ari verify` row and the design's attested bullet.
+  - The documents described the present relative to the past ("exactly as
+    before", "the hook went from 19 commands ..."). After the release,
+    "before" refers to nothing.
+  - Two sentences of Recomputed gates still said, for every mode, that a
+    regression or command gate runs again.
+  - The advice to put `ari verify --base <upstream>` in the pre-push hook
+    did not say which reference to use. The obvious one, `@{upstream}`,
+    names no commit on the first push of a branch without an upstream, so
+    such a hook would refuse every first push.
+  
+  SECURITY.md said that the git hooks decide, and that verify runs its
+  commands in one checkout, without saying that the pre-push hook now
+  re-runs none of them. The README's CI row did not list the contract's
+  checks and invariants, although CI is now the only place that re-runs
+  them.
+  
+  Both documents now describe local mode once, under What runs, and point
+  to it from the range, the `ari verify` row and the attested list. The
+  wording is in the present tense. The cost paragraph gives the git calls
+  of the pre-push run without the before and after figures. The regression
+  and command sentences now say "under `--base` and `--all`". The push-time
+  advice names a fixed `<ref>`, such as `origin/main`, and says why
+  `@{upstream}` fails. SECURITY.md says that only CI's
+  `ari verify --base <ref>` re-runs the commands, and qualifies the
+  one-checkout paragraph. The README's CI row lists the checks and
+  invariants. The documentation test pins each text once, includes
+  SECURITY.md, and rejects the old wording.
+  </details>
+
+### 🪨 Tests
+
+- [`e5b5c8a`](https://github.com/r5n-labs/clis/commit/e5b5c8a) test(ariadne): stop the local host checks matching commit hashes (#193)
+  <details>
+  <summary>Details</summary>
+
+  Four privacy tests asserted that a task record does not contain "db7", the first label of the local host db7.corp.internal. The record also holds random hex hashes, so any that contained "db7" failed the test, about one run in a hundred. The tests now match db7 as a whole word, which no hex hash can do and every leak of the host still does.
+  </details>
+
 ## ✨ 0.11.0 (2026-12-19)
 
 ### 🪨 Features

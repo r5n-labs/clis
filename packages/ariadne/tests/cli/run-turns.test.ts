@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { waitForRecordedGroup } from "../helpers/agent-group";
 import { ari, spawnAri } from "../helpers/cli";
 import { perTestRepo, seededRepo } from "../helpers/git-repo";
 import { PASS_VERDICT } from "../helpers/run";
@@ -166,13 +167,14 @@ describe("the turns file of a run", () => {
 
   test("leaves an open launch after SIGKILL that the next run reports as interruptedLog", async () => {
     const release = marker("release");
-    const script = `if [ "$id" = a ] && [ ! -e '${marker("a.slept")}' ]; then : > '${marker("a.slept")}'; until [ -e '${release}' ]; do sleep 0.1; done; fi; ${WRITE_OWN_FILE}`;
+    const script = `if [ "$id" = a ] && [ ! -e '${marker("a.slept")}' ]; then echo $$ > '${marker("a.leader")}'; : > '${marker("a.slept")}'; until [ -e '${release}' ]; do sleep 0.1; done; fi; ${WRITE_OWN_FILE}`;
     ledgerAgent(repo, script);
     await repo.commitAll("agent");
     await readyTasks(repo, [reviewedContract("a", { pack: "basic" })]);
     const child = spawnAri(repo, ["run", "--all", "--json"]);
     children.push(child);
     await waitFor(() => existsSync(marker("a.slept")), "the sleeping agent");
+    await waitForRecordedGroup(repo, "a", marker("a.leader"), [child.pid]);
     child.kill(SIGKILL);
     await child.exited;
     const [killedRun = ""] = readdirSync(turnsDirectory(repo)).map((name) => name.replace(/\.jsonl$/, ""));

@@ -1,0 +1,633 @@
+{
+  "approvals": [],
+  "attempts": 0,
+  "base": "38eef81d2b0cb0b381bac4ada746f44f2daf583a",
+  "contractHash": "fc465054790cc35aba0eb1a704412c457931adfdfcdc9615cbb3b5093b7050c8",
+  "evidence": [
+    {
+      "at": "2026-12-21T00:04:33.279Z",
+      "gates": [
+        {
+          "checks": [],
+          "details": [],
+          "gate": "artifact",
+          "ok": true,
+          "summary": ".ari/designs/wait-for-the-lease-before-killing-a-run.md has 24295 bytes, 7 required sections filled, 6 criteria traced"
+        },
+        {
+          "checks": [
+            {
+              "command": "claude -p {prompt} --tools Read,Grep,Glob --permission-mode dontAsk --strict-mcp-config --model opus",
+              "durationMs": 25174,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "review:claude",
+              "ok": true,
+              "outputSha256": "85ebe9d4da966dcbe9c204e77d31fc1c3f7131b03748e03b889d8983a6df5245",
+              "outputTail": "{\"verdict\":\"pass\",\"findings\":[{\"severity\":\"info\",\"file\":\".ari/designs/wait-for-the-lease-before-killing-a-run.md\",\"line\":null,\"summary\":\"The design's diagnosis matches the base code. In agent-process.ts, lines 244–247 compute { pgid, pid, start: startToken(child.pid) } after the spawn, and only line 255 calls onSpawn. On macOS, process-identity.ts falls back to a synchronous ps. In recovery.ts, agentFate (line 211) returns 'none' for a null agent, and classify (line 270) resumes a running lease with fate 'none'. In run-handshake.ts, takeoverResume treats a null slot as 'interrupted'. The helpers the design relies on exist: waitFor (50 ms polls, 600 polls), readLeaseFile, WAIT_POLLS and POLL_SECONDS. Both docs anchor sentences exist (design.md:484, reference.md:983).\"},{\"severity\":\"info\",\"file\":\".ari/designs/wait-for-the-lease-before-killing-a-run.md\",\"line\":null,\"summary\":\"The sweep table covers all 18 files that match rg 'SIGKILL|kill -9' under packages/ariadne/tests, and all 4 files that use killOn or killAfter. It names every test listed in the contract body and gives a verdict for each. AC-2's proof records the slow ps stand-in, its delay, the commands, the load averages and 3 of 3 failures with the agent null at the kill, and passes once the kill waits, as AC-2 requires. The AC-6 stress evidence is correctly left for the implement stage.\"},{\"severity\":\"minor\",\"file\":\".ari/designs/wait-for-the-lease-before-killing-a-run.md\",\"line\":null,\"summary\":\"AWAIT_RECORDED_GROUP finds the agent's group by matching text in the pretty-printed lease. The match must be limited to the lease's agent object, so that a \\\"pid\\\" elsewhere in the lease, such as the owner's, or a \\\"start\\\" key from another object cannot satisfy it. Otherwise it is weaker than AC-1/AC-3's pid, pgid and non-null start condition. The implementation should make sure the pattern can only match inside \\\"agent\\\": { … }.\"}]}",
+              "timedOut": false
+            }
+          ],
+          "details": [
+            "info .ari/designs/wait-for-the-lease-before-killing-a-run.md: The design's diagnosis matches the base code. In agent-process.ts, lines 244–247 compute { pgid, pid, start: startToken(child.pid) } after the spawn, and only line 255 calls onSpawn. On macOS, process-identity.ts falls back to a synchronous ps. In recovery.ts, agentFate (line 211) returns 'none' for a null agent, and classify (line 270) resumes a running lease with fate 'none'. In run-handshake.ts, takeoverResume treats a null slot as 'interrupted'. The helpers the design relies on exist: waitFor (50 ms polls, 600 polls), readLeaseFile, WAIT_POLLS and POLL_SECONDS. Both docs anchor sentences exist (design.md:484, reference.md:983).",
+            "info .ari/designs/wait-for-the-lease-before-killing-a-run.md: The sweep table covers all 18 files that match rg 'SIGKILL|kill -9' under packages/ariadne/tests, and all 4 files that use killOn or killAfter. It names every test listed in the contract body and gives a verdict for each. AC-2's proof records the slow ps stand-in, its delay, the commands, the load averages and 3 of 3 failures with the agent null at the kill, and passes once the kill waits, as AC-2 requires. The AC-6 stress evidence is correctly left for the implement stage.",
+            "minor .ari/designs/wait-for-the-lease-before-killing-a-run.md: AWAIT_RECORDED_GROUP finds the agent's group by matching text in the pretty-printed lease. The match must be limited to the lease's agent object, so that a \"pid\" elsewhere in the lease, such as the owner's, or a \"start\" key from another object cannot satisfy it. Otherwise it is weaker than AC-1/AC-3's pid, pgid and non-null start condition. The implementation should make sure the pattern can only match inside \"agent\": { … }."
+          ],
+          "gate": "review",
+          "ok": true,
+          "summary": "the review agent claude passed the change"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "0 changed files inside the scope"
+        }
+      ],
+      "stage": "design",
+      "testHashes": {
+        "packages/ariadne/tests/cli/run-cleanup-docs.test.ts": "07cb6c5e35efc86cbd8a19c1fbb523df4824295305d2046cd8abe273416e608f",
+        "packages/ariadne/tests/cli/run-isolation-recovery.test.ts": "94066c7ba35bedc948006822bce18308340644aa4c9e31987c5356a0b5e5dc4d",
+        "packages/ariadne/tests/cli/run-recovery.test.ts": "37f7481e0b57b483bb7443513ff45a0d89b044891ff321e9261e8abc789c72cc",
+        "packages/ariadne/tests/cli/run-rerun-bound.test.ts": "300408644bd9ae3ce500ad70ff47d1b6025905734fe9d1a87a029f238c45303b",
+        "packages/ariadne/tests/cli/run-turns.test.ts": "a02460586944f8a10e6af18e5bc16641f2f61e134d1fe674ee0f37ca4ce34f34",
+        "packages/ariadne/tests/cli/run-worktree-cleanup.test.ts": "4c31ec035cda95ee362fd305b844cfa6f5d42eefd580daf15a8e65048822da78",
+        "packages/ariadne/tests/cli/workers-crash.test.ts": "7dd2c2b74783e2575858a4b50a01d434d61fbdbb2cfe02e03414e5e1efaefa75",
+        "packages/ariadne/tests/cli/workers-takeover.test.ts": "20826f2e307ebe91bb1c99c399e9de1ddca8eac14124b53ba9f610d40c87ee23",
+        "packages/ariadne/tests/helpers/agents-block.ts": "4f7db64c4ab6df7897caa2ba01586bf797ff1837f6c815261530ef5ba2f7c494",
+        "packages/ariadne/tests/helpers/approve-prompt.ts": "5e2ac20ecdc1061709bea6d36f3dae49b351e28ceff0cfe9b74451674952d8a8",
+        "packages/ariadne/tests/helpers/argus.ts": "fc1f6b9a71a4ac0b13efdb99f2f19ade34af3d3ba4a34d3b970ab8c252cf0251",
+        "packages/ariadne/tests/helpers/ari-0.7.ts": "5d42cf35b3b2bf9fe7374002b7b8a495e71e9a86a051fb7817e63fccfc26294b",
+        "packages/ariadne/tests/helpers/claude-memory.ts": "1efd908d56d8e495ebb6632661885e60c6d54a5421ce97252ecfffa933696f46",
+        "packages/ariadne/tests/helpers/cli.ts": "25b532b2bd42dcb0dd7f217d2fc296da121bb124eeb87bf91fe0cf9be8d6b28f",
+        "packages/ariadne/tests/helpers/deliver-queued.ts": "d76279618573b7db31ba31a61961d40083d9aaca7b0eef3cc41cee06a2d2c247",
+        "packages/ariadne/tests/helpers/design.ts": "f9787919ff9f982ca1b0a41f03e26875f8749845463041a168231683834e592d",
+        "packages/ariadne/tests/helpers/errors.ts": "582d279664cb448efbe87a53a5f6bc2c046998640563419d5db924cc327e3656",
+        "packages/ariadne/tests/helpers/git-repo.ts": "953ee7bdc01b6931d05d8ceff408b47b478c6cc7023d3edfbbd992f2ef922594",
+        "packages/ariadne/tests/helpers/installation.ts": "e315296fc82a0c4f7b6910bcc1fd9b744460b9d043107d631fcfee1a3143d300",
+        "packages/ariadne/tests/helpers/interrupt-fixture.ts": "108d7c5c31ad95ba8e171df41df601f35797491526e07ac178d4712ffb8b9f64",
+        "packages/ariadne/tests/helpers/memory-browser.ts": "56c5c263e33ba2082b22e4c37338e23e35a0752846d6b5ad1a77c8c0d9253772",
+        "packages/ariadne/tests/helpers/opencode.ts": "97f73e1b6deb6b42c5121c419e30f59ce47cce4b07c7d1acfa7a075032e18849",
+        "packages/ariadne/tests/helpers/priority.ts": "dfa1ac80d9c63d0e588425b25fa875aeb7e05e440adc4aac6a90116a407c9c8b",
+        "packages/ariadne/tests/helpers/process.ts": "5d4e068d98d54747c3c7e8dde0baad92cefaff4377206c34be7bb18c50c240bb",
+        "packages/ariadne/tests/helpers/pty.ts": "718d3d00b104d6af8dd7817b41114aa8a4156f1ac45e75f08e987ef1265bf7d1",
+        "packages/ariadne/tests/helpers/review.ts": "5e573d643ee3f9ae6b3adaed2861100bedd3f3baa33f4201db2b0c74dfd952fe",
+        "packages/ariadne/tests/helpers/run-ledger.ts": "5c376cc843cd88df9c4aaef6ef89a0524485bddafc3d422ab63cb21f386f96a5",
+        "packages/ariadne/tests/helpers/run-notify.ts": "2102e778c1c93daa0b699f39fac1785e36005e967f81376324b790ef6ec9dcbb",
+        "packages/ariadne/tests/helpers/run-queue.ts": "c796955e06506e1fa725e1b19e424885d8e945f80b5c44b0d5d9b3210cc80413",
+        "packages/ariadne/tests/helpers/run-watch.ts": "12923cd9cb6556675c3ba998a49d8c99a769699c4b304f2b7c13dbd443a0da52",
+        "packages/ariadne/tests/helpers/run.ts": "421d6d18aa41d3ea063e991bf68df9470addd09a2332239925ec2de6600f6e00",
+        "packages/ariadne/tests/helpers/session-text.ts": "b1df620344d80dc8d78cac0ab4edc303dc3e0b797762b8e4961e8b15f59fdfb3",
+        "packages/ariadne/tests/helpers/signing.ts": "644e2c3514d377635a8089486b14a4fef3e61618e53da2ffd363f5a244c95d62",
+        "packages/ariadne/tests/helpers/tasks.ts": "cdac60a74f6cc477d7f7e67012e78f127e89139a35948ddba331b5697dc22228",
+        "packages/ariadne/tests/helpers/terminal-entry.ts": "791f18c16462d5e3242eb9716c622ffb900305de250e98bde8695a9ca83b8d81",
+        "packages/ariadne/tests/helpers/terminal.ts": "ba4411b66b466ebc384f892d1d20bac1adbc18ea4307954c095d0f7ec0c0ef7f",
+        "packages/ariadne/tests/helpers/verify-forge.ts": "b91189b0dfbe7981193f94c7c52108ef1d54ed36b7b991a5f71c3d1f18d0f67f",
+        "packages/ariadne/tests/helpers/verify-push.ts": "51e19d2283fc2405ad96b8afa77d67837f8ac42519a4ecbd1605fce3c301e3a2",
+        "packages/ariadne/tests/helpers/verify.ts": "7372d697d3995b2f62cd2185ddf0f779b99222b0b294e4acd5010b343b3da34f",
+        "packages/ariadne/tests/helpers/workers.ts": "463dc9062aaab3e696d105bdad9d6a31127845e6e23a22860f9be029158c0fc1"
+      },
+      "treeHash": "1dad2108531ca412d3d298e69f0458ea557ba383"
+    },
+    {
+      "at": "2026-12-21T00:33:10.439Z",
+      "gates": [
+        {
+          "checks": [],
+          "details": [],
+          "gate": "criteria",
+          "ok": true,
+          "summary": "6 criteria bound to existing checks"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun test packages/ariadne/tests/cli/run-worktree-cleanup.test.ts --timeout 30000",
+              "durationMs": 22544,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "cleanup",
+              "ok": true,
+              "outputSha256": "62d611764ba112a7b8ad89e6d4640d00e51d76a370b6fffa7dffa8517e42ad45",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 6 pass\n 0 fail\n 59 expect() calls\nRan 6 tests across 1 file. [22.53s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/cli/run-worktree-cleanup.test.ts -t 'outlived a killed run' --rerun-each 10 --timeout 30000",
+              "durationMs": 62758,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "stress",
+              "ok": true,
+              "outputSha256": "6f0be1c6d77456e1e0afdc057ca810cdc2b41014a3284e241b0eccffccb425ec",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 20 pass\n 40 filtered out\n 0 fail\n 130 expect() calls\nRan 20 tests across 1 file. [62.75s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/cli/run-recovery.test.ts --timeout 30000",
+              "durationMs": 79521,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "recovery",
+              "ok": true,
+              "outputSha256": "ae4bce2a8697a155c264ca4fc172c774c8adc47999b305247ad6c85ed8b07e6b",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 16 pass\n 0 fail\n 90 expect() calls\nRan 16 tests across 1 file. [79.51s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/cli/run-isolation-recovery.test.ts --timeout 30000",
+              "durationMs": 82975,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "isolation",
+              "ok": true,
+              "outputSha256": "c324b22db2ee08b366d6024f6a0bae7b195b264f070c93580d576ab18ed8f047",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 15 pass\n 0 fail\n 99 expect() calls\nRan 15 tests across 1 file. [82.96s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/cli/run-rerun-bound.test.ts --timeout 30000",
+              "durationMs": 82733,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "bound",
+              "ok": true,
+              "outputSha256": "ba2f3ecd15ab925a5de0754168d40bab6d0e1dc6a84f34e10ab3b37831ef95ae",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 20 pass\n 0 fail\n 122 expect() calls\nRan 20 tests across 1 file. [82.72s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/cli/workers-takeover.test.ts packages/ariadne/tests/cli/workers-crash.test.ts --timeout 30000",
+              "durationMs": 26051,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "workers",
+              "ok": true,
+              "outputSha256": "871e889afc13809aaa6af65e1b20e835dbe183bae5d2cd36c80ea7483a812dd6",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 7 pass\n 0 fail\n 54 expect() calls\nRan 7 tests across 2 files. [26.04s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/cli/run-turns.test.ts --timeout 30000",
+              "durationMs": 19803,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "turns",
+              "ok": true,
+              "outputSha256": "46557f987d7a014fef70c9a482eacce39b1acab73a4d4e3dc9dee9c7a1d8b252",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 8 pass\n 0 fail\n 104 expect() calls\nRan 8 tests across 1 file. [19.79s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/cli/run-cleanup-docs.test.ts packages/ariadne/tests/cli/command-drift.test.ts --timeout 30000",
+              "durationMs": 1228,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "docs",
+              "ok": true,
+              "outputSha256": "5fd1e6b533d3bb5dbf2a6e6f41effa35e95acdce2938886da99db5247b450511",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 16 pass\n 0 fail\n 107 expect() calls\nRan 16 tests across 2 files. [1219.00ms]",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "checks",
+          "ok": true,
+          "summary": "8 of 8 checks passed"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun check",
+              "durationMs": 143,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[0]",
+              "ok": true,
+              "outputSha256": "23f4388643079288aece12328f96b0eec005c570ea863983f1de45b659b74fa5",
+              "outputTail": "note: tsconfig.json has no files of its own. Checked the projects it references, like tsc -b.\n✓ No type errors in 1,515 files across 7 projects [235.61ms]",
+              "timedOut": false
+            },
+            {
+              "command": "bun biome check packages/ariadne",
+              "durationMs": 406,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[1]",
+              "ok": true,
+              "outputSha256": "2299990ca06e8331d3a28646334df801ce00d09a2f075987d435e06969869dbe",
+              "outputTail": "Checked 611 files in 326ms. No fixes applied.",
+              "timedOut": false
+            },
+            {
+              "command": "bun run lint:size",
+              "durationMs": 148,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[2]",
+              "ok": true,
+              "outputSha256": "5e56243a6834fb2c754091685a8bf9901ba5aee00a316a3247482ad48636bf25",
+              "outputTail": "$ bun tools/scripts/check-file-size.ts\nChecked 1271 tracked TypeScript files; none exceeds 1000 lines.",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "invariants",
+          "ok": true,
+          "summary": "3 of 3 invariants passed"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "11 changed files inside the scope"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "locked",
+          "ok": true,
+          "summary": "4 locked files unchanged"
+        }
+      ],
+      "stage": "implement",
+      "testHashes": {
+        "packages/ariadne/tests/cli/run-cleanup-docs.test.ts": "81331c750cb5b33af42e4826589727da520f17fcdefb4d620a5a44d1ba1e7ec1",
+        "packages/ariadne/tests/cli/run-isolation-recovery.test.ts": "bb2842c00a052533226ead0dc161c1e5618d8afdc718a4d8b9952071352ae95e",
+        "packages/ariadne/tests/cli/run-recovery.test.ts": "0402eb2018ac5d7d03a570093575a0c195edf3c4b548de476d6cd976332090ac",
+        "packages/ariadne/tests/cli/run-rerun-bound.test.ts": "e1d03a7d692bd03315466e2122189a5123ba5c8e7f80ac665ae7a6c506a8fe13",
+        "packages/ariadne/tests/cli/run-turns.test.ts": "c934d14af625fba41611553cbb2e0deb5ab276849c54212f0eece214a4c33b75",
+        "packages/ariadne/tests/cli/run-worktree-cleanup.test.ts": "982d638a235bf5de59fb09a3d7eb7547c0a0e6cf76c83fb43c0b4e1a96b6c908",
+        "packages/ariadne/tests/cli/workers-crash.test.ts": "16c54969501cae3dcdfd65242c3fce81c3556a813e3ad54171e81f3add108825",
+        "packages/ariadne/tests/cli/workers-takeover.test.ts": "3a9e0f81a6a5a081d5e3ff6fe1812628892f8c7086d5ff9d50b04f3b51981b63",
+        "packages/ariadne/tests/helpers/agent-group.ts": "a91b284087d0aba678062c71c44a2e955c1f1fb37899d0fb544c8d302a312d85",
+        "packages/ariadne/tests/helpers/agents-block.ts": "4f7db64c4ab6df7897caa2ba01586bf797ff1837f6c815261530ef5ba2f7c494",
+        "packages/ariadne/tests/helpers/approve-prompt.ts": "5e2ac20ecdc1061709bea6d36f3dae49b351e28ceff0cfe9b74451674952d8a8",
+        "packages/ariadne/tests/helpers/argus.ts": "fc1f6b9a71a4ac0b13efdb99f2f19ade34af3d3ba4a34d3b970ab8c252cf0251",
+        "packages/ariadne/tests/helpers/ari-0.7.ts": "5d42cf35b3b2bf9fe7374002b7b8a495e71e9a86a051fb7817e63fccfc26294b",
+        "packages/ariadne/tests/helpers/claude-memory.ts": "1efd908d56d8e495ebb6632661885e60c6d54a5421ce97252ecfffa933696f46",
+        "packages/ariadne/tests/helpers/cli.ts": "25b532b2bd42dcb0dd7f217d2fc296da121bb124eeb87bf91fe0cf9be8d6b28f",
+        "packages/ariadne/tests/helpers/deliver-queued.ts": "d76279618573b7db31ba31a61961d40083d9aaca7b0eef3cc41cee06a2d2c247",
+        "packages/ariadne/tests/helpers/design.ts": "f9787919ff9f982ca1b0a41f03e26875f8749845463041a168231683834e592d",
+        "packages/ariadne/tests/helpers/errors.ts": "582d279664cb448efbe87a53a5f6bc2c046998640563419d5db924cc327e3656",
+        "packages/ariadne/tests/helpers/git-repo.ts": "953ee7bdc01b6931d05d8ceff408b47b478c6cc7023d3edfbbd992f2ef922594",
+        "packages/ariadne/tests/helpers/installation.ts": "e315296fc82a0c4f7b6910bcc1fd9b744460b9d043107d631fcfee1a3143d300",
+        "packages/ariadne/tests/helpers/interrupt-fixture.ts": "108d7c5c31ad95ba8e171df41df601f35797491526e07ac178d4712ffb8b9f64",
+        "packages/ariadne/tests/helpers/memory-browser.ts": "56c5c263e33ba2082b22e4c37338e23e35a0752846d6b5ad1a77c8c0d9253772",
+        "packages/ariadne/tests/helpers/opencode.ts": "97f73e1b6deb6b42c5121c419e30f59ce47cce4b07c7d1acfa7a075032e18849",
+        "packages/ariadne/tests/helpers/priority.ts": "dfa1ac80d9c63d0e588425b25fa875aeb7e05e440adc4aac6a90116a407c9c8b",
+        "packages/ariadne/tests/helpers/process.ts": "5d4e068d98d54747c3c7e8dde0baad92cefaff4377206c34be7bb18c50c240bb",
+        "packages/ariadne/tests/helpers/pty.ts": "718d3d00b104d6af8dd7817b41114aa8a4156f1ac45e75f08e987ef1265bf7d1",
+        "packages/ariadne/tests/helpers/review.ts": "5e573d643ee3f9ae6b3adaed2861100bedd3f3baa33f4201db2b0c74dfd952fe",
+        "packages/ariadne/tests/helpers/run-ledger.ts": "5c376cc843cd88df9c4aaef6ef89a0524485bddafc3d422ab63cb21f386f96a5",
+        "packages/ariadne/tests/helpers/run-notify.ts": "2102e778c1c93daa0b699f39fac1785e36005e967f81376324b790ef6ec9dcbb",
+        "packages/ariadne/tests/helpers/run-queue.ts": "c796955e06506e1fa725e1b19e424885d8e945f80b5c44b0d5d9b3210cc80413",
+        "packages/ariadne/tests/helpers/run-watch.ts": "12923cd9cb6556675c3ba998a49d8c99a769699c4b304f2b7c13dbd443a0da52",
+        "packages/ariadne/tests/helpers/run.ts": "421d6d18aa41d3ea063e991bf68df9470addd09a2332239925ec2de6600f6e00",
+        "packages/ariadne/tests/helpers/session-text.ts": "b1df620344d80dc8d78cac0ab4edc303dc3e0b797762b8e4961e8b15f59fdfb3",
+        "packages/ariadne/tests/helpers/signing.ts": "644e2c3514d377635a8089486b14a4fef3e61618e53da2ffd363f5a244c95d62",
+        "packages/ariadne/tests/helpers/tasks.ts": "cdac60a74f6cc477d7f7e67012e78f127e89139a35948ddba331b5697dc22228",
+        "packages/ariadne/tests/helpers/terminal-entry.ts": "791f18c16462d5e3242eb9716c622ffb900305de250e98bde8695a9ca83b8d81",
+        "packages/ariadne/tests/helpers/terminal.ts": "ba4411b66b466ebc384f892d1d20bac1adbc18ea4307954c095d0f7ec0c0ef7f",
+        "packages/ariadne/tests/helpers/verify-forge.ts": "b91189b0dfbe7981193f94c7c52108ef1d54ed36b7b991a5f71c3d1f18d0f67f",
+        "packages/ariadne/tests/helpers/verify-push.ts": "51e19d2283fc2405ad96b8afa77d67837f8ac42519a4ecbd1605fce3c301e3a2",
+        "packages/ariadne/tests/helpers/verify.ts": "7372d697d3995b2f62cd2185ddf0f779b99222b0b294e4acd5010b343b3da34f",
+        "packages/ariadne/tests/helpers/workers.ts": "463dc9062aaab3e696d105bdad9d6a31127845e6e23a22860f9be029158c0fc1"
+      },
+      "treeHash": "34167b1fc4e246728d65741213c8a6e4d5c65c0b"
+    },
+    {
+      "at": "2026-12-21T01:24:47.182Z",
+      "gates": [
+        {
+          "checks": [
+            {
+              "command": "claude -p {prompt} --tools Read,Grep,Glob --permission-mode dontAsk --strict-mcp-config --model opus",
+              "durationMs": 97492,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "review:claude",
+              "ok": true,
+              "outputSha256": "2ab3487e7f4c7853cbea7c933141134b8698946e946cfa0dd991985d6b88eb2b",
+              "outputTail": "{\"verdict\":\"pass\",\"findings\":[{\"severity\":\"info\",\"file\":\"packages/ariadne/tests/helpers/agent-group.ts\",\"line\":18,\"summary\":\"AWAIT_RECORDED_GROUP finds the agent slot by matching text in the pretty-printed lease, which ties it to the line layout that stableStringify writes. If that layout ever changes, the wait runs out after WAIT_POLLS polls and exits 1 with a message, so the test fails loudly and never passes by mistake. The design names this risk. The sed range stops at the first '}', and the pid and pgid patterns end in a comma; with sorted keys this stays correct.\"},{\"severity\":\"info\",\"file\":\"packages/ariadne/docs/design.md\",\"line\":484,\"summary\":\"The new sentence includes 'the supervisor of a worker that died' and says recovery goes on with the task. That is accurate, because run-workers.ts crashed() calls settleRecovered, which calls recoverLease, so a null slot is treated as fate 'none'. In that path, though, the supervisor reports the task as 'skipped' and the next run resumes it. The wording is slightly loose here, but it does not contradict recovery.ts or run-handshake.ts.\"},{\"severity\":\"info\",\"file\":null,\"line\":null,\"summary\":\"I could not run the checks myself. The verdict rests on reading the code and on the evidence recorded in the design. I checked the following. waitForRecordedGroup polls through waitFor (200 polls, below the default 600) over readLeaseFile, treats a missing lease as not recorded, and fails with a message that names the task's lease and the agent group. On failure it also kills the processes that drive the task and the agent's group. $$ is the leader and its group, because every agent starts as 'sh -c'. WorkersRun.pid exists. Every hit of rg 'SIGKILL|kill -9' under tests, and the gitShim users, appear in the design's sweep table. No assertion, timeout or poll constant was loosened or raised, and nothing under src changed. Each doc sentence is an insertion only, and it matches agentFate, classify and recoverMissing in recovery.ts and resumeFromSlot in run-handshake.ts. The AC-2 proof and the AC-6 stress results are recorded with their commands, delays, pass and fail counts, wall times and load averages.\"}]}",
+              "timedOut": false
+            }
+          ],
+          "details": [
+            "info packages/ariadne/tests/helpers/agent-group.ts:18: AWAIT_RECORDED_GROUP finds the agent slot by matching text in the pretty-printed lease, which ties it to the line layout that stableStringify writes. If that layout ever changes, the wait runs out after WAIT_POLLS polls and exits 1 with a message, so the test fails loudly and never passes by mistake. The design names this risk. The sed range stops at the first '}', and the pid and pgid patterns end in a comma; with sorted keys this stays correct.",
+            "info packages/ariadne/docs/design.md:484: The new sentence includes 'the supervisor of a worker that died' and says recovery goes on with the task. That is accurate, because run-workers.ts crashed() calls settleRecovered, which calls recoverLease, so a null slot is treated as fate 'none'. In that path, though, the supervisor reports the task as 'skipped' and the next run resumes it. The wording is slightly loose here, but it does not contradict recovery.ts or run-handshake.ts.",
+            "info: I could not run the checks myself. The verdict rests on reading the code and on the evidence recorded in the design. I checked the following. waitForRecordedGroup polls through waitFor (200 polls, below the default 600) over readLeaseFile, treats a missing lease as not recorded, and fails with a message that names the task's lease and the agent group. On failure it also kills the processes that drive the task and the agent's group. $$ is the leader and its group, because every agent starts as 'sh -c'. WorkersRun.pid exists. Every hit of rg 'SIGKILL|kill -9' under tests, and the gitShim users, appear in the design's sweep table. No assertion, timeout or poll constant was loosened or raised, and nothing under src changed. Each doc sentence is an insertion only, and it matches agentFate, classify and recoverMissing in recovery.ts and resumeFromSlot in run-handshake.ts. The AC-2 proof and the AC-6 stress results are recorded with their commands, delays, pass and fail counts, wall times and load averages."
+          ],
+          "gate": "review",
+          "ok": true,
+          "summary": "the review agent claude passed the change"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun test packages/ariadne/tests/cli/run-worktree-cleanup.test.ts --timeout 30000",
+              "durationMs": 21816,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "cleanup",
+              "ok": true,
+              "outputSha256": "176baf9a18740a77cf6d5cebe6c847656725d24aa276399d24f70aaa99dbe8c2",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 6 pass\n 0 fail\n 59 expect() calls\nRan 6 tests across 1 file. [21.81s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/cli/run-worktree-cleanup.test.ts -t 'outlived a killed run' --rerun-each 10 --timeout 30000",
+              "durationMs": 63880,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "stress",
+              "ok": true,
+              "outputSha256": "8fcdc002bb69a8b0bad2b9c6c5d16fc0f8de50fc0687e5a1ab0bab548e0e0483",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 20 pass\n 40 filtered out\n 0 fail\n 130 expect() calls\nRan 20 tests across 1 file. [63.87s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/cli/run-recovery.test.ts --timeout 30000",
+              "durationMs": 47412,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "recovery",
+              "ok": true,
+              "outputSha256": "ee0c8815a61f1bb325d9daf7c1da1110ee249c4b038303cebce0feffd4309526",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 16 pass\n 0 fail\n 90 expect() calls\nRan 16 tests across 1 file. [47.40s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/cli/run-isolation-recovery.test.ts --timeout 30000",
+              "durationMs": 50376,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "isolation",
+              "ok": true,
+              "outputSha256": "f855ca4bd35fb0cb80cab23f7d6239b401bebe71b528a43ed14f08d15a838287",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 15 pass\n 0 fail\n 99 expect() calls\nRan 15 tests across 1 file. [50.37s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/cli/run-rerun-bound.test.ts --timeout 30000",
+              "durationMs": 77353,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "bound",
+              "ok": true,
+              "outputSha256": "037017a10d0fcd7053fe248d6c41c2daa5b7b302c1a0581b5253295b575d2aa1",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 20 pass\n 0 fail\n 122 expect() calls\nRan 20 tests across 1 file. [77.34s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/cli/workers-takeover.test.ts packages/ariadne/tests/cli/workers-crash.test.ts --timeout 30000",
+              "durationMs": 24648,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "workers",
+              "ok": true,
+              "outputSha256": "cc15f0a1412ce6f4e61aafcccb9ab070785122350f5b9aeab1b254a40c521bc0",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 7 pass\n 0 fail\n 54 expect() calls\nRan 7 tests across 2 files. [24.64s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/cli/run-turns.test.ts --timeout 30000",
+              "durationMs": 18288,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "turns",
+              "ok": true,
+              "outputSha256": "5889442cfffd0c7ec20acb7dd2e020a178829988182d885a3878546bb6dac0a4",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 8 pass\n 0 fail\n 104 expect() calls\nRan 8 tests across 1 file. [18.28s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/cli/run-cleanup-docs.test.ts packages/ariadne/tests/cli/command-drift.test.ts --timeout 30000",
+              "durationMs": 1194,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "docs",
+              "ok": true,
+              "outputSha256": "2661da12928f4cc0817971bb65759eb4ef0f9a7cd779510791b536587dbf3424",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 16 pass\n 0 fail\n 107 expect() calls\nRan 16 tests across 2 files. [1184.00ms]",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "checks",
+          "ok": true,
+          "summary": "8 of 8 checks passed"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun check",
+              "durationMs": 135,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[0]",
+              "ok": true,
+              "outputSha256": "add136adca8a530f68429678cbc535e4f4e0070f5cfaba4849e1c535e8f00ba2",
+              "outputTail": "note: tsconfig.json has no files of its own. Checked the projects it references, like tsc -b.\n✓ No type errors in 1,515 files across 7 projects [216.61ms]",
+              "timedOut": false
+            },
+            {
+              "command": "bun biome check packages/ariadne",
+              "durationMs": 305,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[1]",
+              "ok": true,
+              "outputSha256": "70eea963de12a7c29dcb6ba0473149512f46080dd7a83445cd780d622db51db2",
+              "outputTail": "Checked 611 files in 234ms. No fixes applied.",
+              "timedOut": false
+            },
+            {
+              "command": "bun run lint:size",
+              "durationMs": 107,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[2]",
+              "ok": true,
+              "outputSha256": "5e56243a6834fb2c754091685a8bf9901ba5aee00a316a3247482ad48636bf25",
+              "outputTail": "$ bun tools/scripts/check-file-size.ts\nChecked 1271 tracked TypeScript files; none exceeds 1000 lines.",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "invariants",
+          "ok": true,
+          "summary": "3 of 3 invariants passed"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "11 changed files inside the scope"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "locked",
+          "ok": true,
+          "summary": "4 locked files unchanged"
+        }
+      ],
+      "stage": "review",
+      "testHashes": {
+        "packages/ariadne/tests/cli/run-cleanup-docs.test.ts": "7e6447c2b7fd9c4cce64d5419d4642c1d874b39d7f88128a87dd121a048bfe62",
+        "packages/ariadne/tests/cli/run-isolation-recovery.test.ts": "53f6fd352870a2f58a54607ae3718a2d0437ad96db0ba8bee5eee23742985100",
+        "packages/ariadne/tests/cli/run-recovery.test.ts": "35f4cb6f204bb7e0cc13d75a570639e530210df6ae8c89c289e314511d00809b",
+        "packages/ariadne/tests/cli/run-rerun-bound.test.ts": "34d30157c75328441a4bd77c94a94d798d28f3d33910eaec610ca6f44b707c25",
+        "packages/ariadne/tests/cli/run-turns.test.ts": "60bf262df6ef3bf52f1145c07ad506a50b4c2decf744d7e768b721ac594d41fe",
+        "packages/ariadne/tests/cli/run-worktree-cleanup.test.ts": "04419c25ad35b43e36b4bb6bf97d3f9a438fcc58084611a0eb53b7ae47bbb928",
+        "packages/ariadne/tests/cli/workers-crash.test.ts": "a23853d05f94a521e248bf99efeffafc0b0fd6ed6ab4519c50ce776d9953128f",
+        "packages/ariadne/tests/cli/workers-takeover.test.ts": "284c23420f9d15c7dc04e882ead75a8b7828d2f5886d1b1c347a246686b8ddde",
+        "packages/ariadne/tests/helpers/agent-group.ts": "cb7f904b037572a60f034008299fe8e74283d8f83a6c367dccd9a9631cd441a7",
+        "packages/ariadne/tests/helpers/agents-block.ts": "4f7db64c4ab6df7897caa2ba01586bf797ff1837f6c815261530ef5ba2f7c494",
+        "packages/ariadne/tests/helpers/approve-prompt.ts": "5e2ac20ecdc1061709bea6d36f3dae49b351e28ceff0cfe9b74451674952d8a8",
+        "packages/ariadne/tests/helpers/argus.ts": "fc1f6b9a71a4ac0b13efdb99f2f19ade34af3d3ba4a34d3b970ab8c252cf0251",
+        "packages/ariadne/tests/helpers/ari-0.7.ts": "5d42cf35b3b2bf9fe7374002b7b8a495e71e9a86a051fb7817e63fccfc26294b",
+        "packages/ariadne/tests/helpers/claude-memory.ts": "1efd908d56d8e495ebb6632661885e60c6d54a5421ce97252ecfffa933696f46",
+        "packages/ariadne/tests/helpers/cli.ts": "25b532b2bd42dcb0dd7f217d2fc296da121bb124eeb87bf91fe0cf9be8d6b28f",
+        "packages/ariadne/tests/helpers/deliver-queued.ts": "d76279618573b7db31ba31a61961d40083d9aaca7b0eef3cc41cee06a2d2c247",
+        "packages/ariadne/tests/helpers/design.ts": "f9787919ff9f982ca1b0a41f03e26875f8749845463041a168231683834e592d",
+        "packages/ariadne/tests/helpers/errors.ts": "582d279664cb448efbe87a53a5f6bc2c046998640563419d5db924cc327e3656",
+        "packages/ariadne/tests/helpers/git-repo.ts": "953ee7bdc01b6931d05d8ceff408b47b478c6cc7023d3edfbbd992f2ef922594",
+        "packages/ariadne/tests/helpers/installation.ts": "e315296fc82a0c4f7b6910bcc1fd9b744460b9d043107d631fcfee1a3143d300",
+        "packages/ariadne/tests/helpers/interrupt-fixture.ts": "108d7c5c31ad95ba8e171df41df601f35797491526e07ac178d4712ffb8b9f64",
+        "packages/ariadne/tests/helpers/memory-browser.ts": "56c5c263e33ba2082b22e4c37338e23e35a0752846d6b5ad1a77c8c0d9253772",
+        "packages/ariadne/tests/helpers/opencode.ts": "97f73e1b6deb6b42c5121c419e30f59ce47cce4b07c7d1acfa7a075032e18849",
+        "packages/ariadne/tests/helpers/priority.ts": "dfa1ac80d9c63d0e588425b25fa875aeb7e05e440adc4aac6a90116a407c9c8b",
+        "packages/ariadne/tests/helpers/process.ts": "5d4e068d98d54747c3c7e8dde0baad92cefaff4377206c34be7bb18c50c240bb",
+        "packages/ariadne/tests/helpers/pty.ts": "718d3d00b104d6af8dd7817b41114aa8a4156f1ac45e75f08e987ef1265bf7d1",
+        "packages/ariadne/tests/helpers/review.ts": "5e573d643ee3f9ae6b3adaed2861100bedd3f3baa33f4201db2b0c74dfd952fe",
+        "packages/ariadne/tests/helpers/run-ledger.ts": "5c376cc843cd88df9c4aaef6ef89a0524485bddafc3d422ab63cb21f386f96a5",
+        "packages/ariadne/tests/helpers/run-notify.ts": "2102e778c1c93daa0b699f39fac1785e36005e967f81376324b790ef6ec9dcbb",
+        "packages/ariadne/tests/helpers/run-queue.ts": "c796955e06506e1fa725e1b19e424885d8e945f80b5c44b0d5d9b3210cc80413",
+        "packages/ariadne/tests/helpers/run-watch.ts": "12923cd9cb6556675c3ba998a49d8c99a769699c4b304f2b7c13dbd443a0da52",
+        "packages/ariadne/tests/helpers/run.ts": "421d6d18aa41d3ea063e991bf68df9470addd09a2332239925ec2de6600f6e00",
+        "packages/ariadne/tests/helpers/session-text.ts": "b1df620344d80dc8d78cac0ab4edc303dc3e0b797762b8e4961e8b15f59fdfb3",
+        "packages/ariadne/tests/helpers/signing.ts": "644e2c3514d377635a8089486b14a4fef3e61618e53da2ffd363f5a244c95d62",
+        "packages/ariadne/tests/helpers/tasks.ts": "cdac60a74f6cc477d7f7e67012e78f127e89139a35948ddba331b5697dc22228",
+        "packages/ariadne/tests/helpers/terminal-entry.ts": "791f18c16462d5e3242eb9716c622ffb900305de250e98bde8695a9ca83b8d81",
+        "packages/ariadne/tests/helpers/terminal.ts": "ba4411b66b466ebc384f892d1d20bac1adbc18ea4307954c095d0f7ec0c0ef7f",
+        "packages/ariadne/tests/helpers/verify-forge.ts": "b91189b0dfbe7981193f94c7c52108ef1d54ed36b7b991a5f71c3d1f18d0f67f",
+        "packages/ariadne/tests/helpers/verify-push.ts": "51e19d2283fc2405ad96b8afa77d67837f8ac42519a4ecbd1605fce3c301e3a2",
+        "packages/ariadne/tests/helpers/verify.ts": "7372d697d3995b2f62cd2185ddf0f779b99222b0b294e4acd5010b343b3da34f",
+        "packages/ariadne/tests/helpers/workers.ts": "463dc9062aaab3e696d105bdad9d6a31127845e6e23a22860f9be029158c0fc1"
+      },
+      "treeHash": "a001c336624980f67cf7c0f10f220abb531b21c3"
+    }
+  ],
+  "gatesHash": "8df452e3eacb7c84eaedfe04a1f297cb4f01dfcbb823373de3783173e1972122",
+  "history": [
+    {
+      "at": "2026-12-20T23:46:53.296Z",
+      "by": null,
+      "detail": null,
+      "stage": null,
+      "type": "created"
+    },
+    {
+      "at": "2026-12-20T23:51:04.016Z",
+      "by": null,
+      "detail": null,
+      "stage": null,
+      "type": "ready"
+    },
+    {
+      "at": "2026-12-20T23:51:04.104Z",
+      "by": null,
+      "detail": "38eef81d2b0cb0b381bac4ada746f44f2daf583a",
+      "stage": null,
+      "type": "started"
+    },
+    {
+      "at": "2026-12-21T00:04:33.279Z",
+      "by": null,
+      "detail": null,
+      "stage": "design",
+      "type": "advanced"
+    },
+    {
+      "at": "2026-12-21T00:33:10.439Z",
+      "by": null,
+      "detail": null,
+      "stage": "implement",
+      "type": "advanced"
+    },
+    {
+      "at": "2026-12-21T01:24:47.182Z",
+      "by": null,
+      "detail": null,
+      "stage": "review",
+      "type": "done"
+    }
+  ],
+  "id": "wait-for-the-lease-before-killing-a-run",
+  "journalStats": {
+    "check": 5,
+    "done": 3,
+    "failedAttempts": 0,
+    "foldedDigest": 132387130164390
+  },
+  "knowledgeUsed": [],
+  "lastFailure": null,
+  "lockHashes": {
+    "packages/ariadne/src/services/agent-process.ts": "0d185f829725afa35832fcf2b44fbad785a38211349a8e962cbc106c8171667b",
+    "packages/ariadne/src/services/process-identity.ts": "5c61fcf666def6ee92a982b07055532205bddb548549753416774c24ee232d94",
+    "packages/ariadne/src/services/run-queue/hooks.ts": "c10a9c74408f8c230ae2f2f39484c6613939a0cc3e50d41eb93858c5dcd78669",
+    "packages/ariadne/src/services/run-queue/recovery.ts": "f5256f4d90b10f2b8afa09a40bf11920e1c4ded6c9a7a94becf7ffbec19369fe"
+  },
+  "notes": [],
+  "question": null,
+  "stage": 2,
+  "stageTestHashes": {
+    "packages/ariadne/tests/cli/run-cleanup-docs.test.ts": "7e6447c2b7fd9c4cce64d5419d4642c1d874b39d7f88128a87dd121a048bfe62",
+    "packages/ariadne/tests/cli/run-isolation-recovery.test.ts": "53f6fd352870a2f58a54607ae3718a2d0437ad96db0ba8bee5eee23742985100",
+    "packages/ariadne/tests/cli/run-recovery.test.ts": "35f4cb6f204bb7e0cc13d75a570639e530210df6ae8c89c289e314511d00809b",
+    "packages/ariadne/tests/cli/run-rerun-bound.test.ts": "34d30157c75328441a4bd77c94a94d798d28f3d33910eaec610ca6f44b707c25",
+    "packages/ariadne/tests/cli/run-turns.test.ts": "60bf262df6ef3bf52f1145c07ad506a50b4c2decf744d7e768b721ac594d41fe",
+    "packages/ariadne/tests/cli/run-worktree-cleanup.test.ts": "04419c25ad35b43e36b4bb6bf97d3f9a438fcc58084611a0eb53b7ae47bbb928",
+    "packages/ariadne/tests/cli/workers-crash.test.ts": "a23853d05f94a521e248bf99efeffafc0b0fd6ed6ab4519c50ce776d9953128f",
+    "packages/ariadne/tests/cli/workers-takeover.test.ts": "284c23420f9d15c7dc04e882ead75a8b7828d2f5886d1b1c347a246686b8ddde",
+    "packages/ariadne/tests/helpers/agent-group.ts": "cb7f904b037572a60f034008299fe8e74283d8f83a6c367dccd9a9631cd441a7",
+    "packages/ariadne/tests/helpers/agents-block.ts": "4f7db64c4ab6df7897caa2ba01586bf797ff1837f6c815261530ef5ba2f7c494",
+    "packages/ariadne/tests/helpers/approve-prompt.ts": "5e2ac20ecdc1061709bea6d36f3dae49b351e28ceff0cfe9b74451674952d8a8",
+    "packages/ariadne/tests/helpers/argus.ts": "fc1f6b9a71a4ac0b13efdb99f2f19ade34af3d3ba4a34d3b970ab8c252cf0251",
+    "packages/ariadne/tests/helpers/ari-0.7.ts": "5d42cf35b3b2bf9fe7374002b7b8a495e71e9a86a051fb7817e63fccfc26294b",
+    "packages/ariadne/tests/helpers/claude-memory.ts": "1efd908d56d8e495ebb6632661885e60c6d54a5421ce97252ecfffa933696f46",
+    "packages/ariadne/tests/helpers/cli.ts": "25b532b2bd42dcb0dd7f217d2fc296da121bb124eeb87bf91fe0cf9be8d6b28f",
+    "packages/ariadne/tests/helpers/deliver-queued.ts": "d76279618573b7db31ba31a61961d40083d9aaca7b0eef3cc41cee06a2d2c247",
+    "packages/ariadne/tests/helpers/design.ts": "f9787919ff9f982ca1b0a41f03e26875f8749845463041a168231683834e592d",
+    "packages/ariadne/tests/helpers/errors.ts": "582d279664cb448efbe87a53a5f6bc2c046998640563419d5db924cc327e3656",
+    "packages/ariadne/tests/helpers/git-repo.ts": "953ee7bdc01b6931d05d8ceff408b47b478c6cc7023d3edfbbd992f2ef922594",
+    "packages/ariadne/tests/helpers/installation.ts": "e315296fc82a0c4f7b6910bcc1fd9b744460b9d043107d631fcfee1a3143d300",
+    "packages/ariadne/tests/helpers/interrupt-fixture.ts": "108d7c5c31ad95ba8e171df41df601f35797491526e07ac178d4712ffb8b9f64",
+    "packages/ariadne/tests/helpers/memory-browser.ts": "56c5c263e33ba2082b22e4c37338e23e35a0752846d6b5ad1a77c8c0d9253772",
+    "packages/ariadne/tests/helpers/opencode.ts": "97f73e1b6deb6b42c5121c419e30f59ce47cce4b07c7d1acfa7a075032e18849",
+    "packages/ariadne/tests/helpers/priority.ts": "dfa1ac80d9c63d0e588425b25fa875aeb7e05e440adc4aac6a90116a407c9c8b",
+    "packages/ariadne/tests/helpers/process.ts": "5d4e068d98d54747c3c7e8dde0baad92cefaff4377206c34be7bb18c50c240bb",
+    "packages/ariadne/tests/helpers/pty.ts": "718d3d00b104d6af8dd7817b41114aa8a4156f1ac45e75f08e987ef1265bf7d1",
+    "packages/ariadne/tests/helpers/review.ts": "5e573d643ee3f9ae6b3adaed2861100bedd3f3baa33f4201db2b0c74dfd952fe",
+    "packages/ariadne/tests/helpers/run-ledger.ts": "5c376cc843cd88df9c4aaef6ef89a0524485bddafc3d422ab63cb21f386f96a5",
+    "packages/ariadne/tests/helpers/run-notify.ts": "2102e778c1c93daa0b699f39fac1785e36005e967f81376324b790ef6ec9dcbb",
+    "packages/ariadne/tests/helpers/run-queue.ts": "c796955e06506e1fa725e1b19e424885d8e945f80b5c44b0d5d9b3210cc80413",
+    "packages/ariadne/tests/helpers/run-watch.ts": "12923cd9cb6556675c3ba998a49d8c99a769699c4b304f2b7c13dbd443a0da52",
+    "packages/ariadne/tests/helpers/run.ts": "421d6d18aa41d3ea063e991bf68df9470addd09a2332239925ec2de6600f6e00",
+    "packages/ariadne/tests/helpers/session-text.ts": "b1df620344d80dc8d78cac0ab4edc303dc3e0b797762b8e4961e8b15f59fdfb3",
+    "packages/ariadne/tests/helpers/signing.ts": "644e2c3514d377635a8089486b14a4fef3e61618e53da2ffd363f5a244c95d62",
+    "packages/ariadne/tests/helpers/tasks.ts": "cdac60a74f6cc477d7f7e67012e78f127e89139a35948ddba331b5697dc22228",
+    "packages/ariadne/tests/helpers/terminal-entry.ts": "791f18c16462d5e3242eb9716c622ffb900305de250e98bde8695a9ca83b8d81",
+    "packages/ariadne/tests/helpers/terminal.ts": "ba4411b66b466ebc384f892d1d20bac1adbc18ea4307954c095d0f7ec0c0ef7f",
+    "packages/ariadne/tests/helpers/verify-forge.ts": "b91189b0dfbe7981193f94c7c52108ef1d54ed36b7b991a5f71c3d1f18d0f67f",
+    "packages/ariadne/tests/helpers/verify-push.ts": "51e19d2283fc2405ad96b8afa77d67837f8ac42519a4ecbd1605fce3c301e3a2",
+    "packages/ariadne/tests/helpers/verify.ts": "7372d697d3995b2f62cd2185ddf0f779b99222b0b294e4acd5010b343b3da34f",
+    "packages/ariadne/tests/helpers/workers.ts": "463dc9062aaab3e696d105bdad9d6a31127845e6e23a22860f9be029158c0fc1"
+  },
+  "status": "done"
+}

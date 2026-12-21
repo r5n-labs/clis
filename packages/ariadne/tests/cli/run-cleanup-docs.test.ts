@@ -152,3 +152,14 @@ describe("the documentation of a run that cleans up only its own worktrees and l
     );
   });
 });
+
+describe("the documentation of an agent group that no lease recorded", () => {
+  test("the design and the reference say that recovery can neither prove nor stop it and goes on beside it", () => {
+    expect(section(DESIGN, "## Unattended runs")).toContain(
+      "This holds only for a group that the lease recorded: a run that dies after it started an agent but before the lease recorded the agent's group (its pid, process group and start token) leaves a group that no lease names, so recovery, in the next run or in the supervisor of a worker that died, and a person's `ari run` that takes the worktree over cannot prove that group, neither signal it nor report it as `agent-stopped`, `leftover` or `kept`, and go on with the task while that group may still run, resuming with the interrupted line a `running` lease whose task is still active and not waiting for a person, or starting the task afresh once a deleted worktree's registration is removed.",
+    );
+    expect(section(REFERENCE, "#### How a lease moves on")).toContain(
+      "Both hold only for a group that the lease records: a run that dies after it started an agent but before the lease recorded the agent's group (its pid, process group and start token) leaves a group that no lease names, so recovery, whether the worktree is there or gone, and a person's `ari run` that takes the worktree over cannot prove that group, neither signal it nor report it (no `agent-stopped`, `agent-gone` or `pid-reused` entry, no `leftover` state and no `kept` entry names it), and go on with the task while that group may still run: a `running` lease whose worktree is there and whose task is still active and not waiting for a person is resumed with the interrupted line, and one whose worktree is gone goes on to the removal below, after which the task starts afresh beside that group.",
+    );
+  });
+});

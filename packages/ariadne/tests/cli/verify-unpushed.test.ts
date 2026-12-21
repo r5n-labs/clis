@@ -20,6 +20,7 @@ import {
   verifyIn,
   withOrigin,
 } from "../helpers/verify";
+import { NOT_RERUN } from "../helpers/verify-push";
 
 const repo = perTestRepo(() => seededRepo(SEED));
 
@@ -42,7 +43,13 @@ describe("ari verify without --base or --all", () => {
     expect(report).toMatchObject({ failed: [id], mode: "local", ref: null });
     expect(entry.problems).toContain(CONTRACT_CHANGED);
     expect(entry.problems).toContain(changedAfterFinish(finish, ["contractHash", "evidence"]));
-    expect(entry.gates.find((gate) => gate.gate === "checks")).toMatchObject({
+    expect(entry.gates.map((gate) => gate.gate)).not.toContain("checks");
+    expect(entry.attested).toContainEqual({ gate: "checks", reason: NOT_RERUN, stage: "implement" });
+
+    const ranged = await verifyIn(repo, ["--base", finish], clone);
+
+    expect(ranged.exitCode).toBe(1);
+    expect(entryOf(ranged.report, id).gates.find((gate) => gate.gate === "checks")).toMatchObject({
       current: false,
       details: ["works should pass but exited with 1"],
     });

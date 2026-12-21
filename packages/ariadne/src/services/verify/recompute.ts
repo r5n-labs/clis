@@ -1,6 +1,6 @@
 import { basename } from "node:path";
 import { criteriaProblems } from "../../domain/contract";
-import type { AriConfig, Gate, GateKind, GateResult, StageEvidence, Task } from "../../domain/types";
+import type { AriConfig, CheckSpec, Gate, GateKind, GateResult, StageEvidence, Task } from "../../domain/types";
 import {
   type ArtifactFile,
   type ArtifactInput,
@@ -63,6 +63,7 @@ const OPTION = "-";
 const REVIEW_SUBCOMMAND = "review";
 const WORDS = /\s+/;
 const NO_BASE = "the record holds no base commit to run the regression checks against";
+const NO_REGRESSION_CHECK = "the contract has no check with expect: regression";
 
 export async function recomputeTask(input: RecomputeInput): Promise<Recomputed> {
   const walk: Walk = { ...input, rangeFiles: null, result: { attested: [], gates: [], problems: [] } };
@@ -223,8 +224,20 @@ async function regressionGate(walk: Walk, stage: string, recorded: GateResult): 
     return;
   }
   const against = standIn === null ? null : `the regression checks ran against ${standIn}`;
+  if (context.window.mode === "local" && !task.contract.checks.some(isRegressionCheck)) {
+    const outcome: GateOutcome = {
+      current: false,
+      details: [NO_REGRESSION_CHECK, ...(against === null ? [] : [against])],
+    };
+    result.gates.push({ recorded, runs: true, settle: async () => outcome, stage, starts: false });
+    return;
+  }
   const settle = (): Promise<GateOutcome> => regressionOutcome(walk, { against, commit }, config, changes.files);
-  result.gates.push({ recorded, runs: true, settle });
+  result.gates.push({ recorded, runs: true, settle, stage, starts: true });
+}
+
+function isRegressionCheck({ expect }: CheckSpec): boolean {
+  return expect === "regression";
 }
 
 async function regressionOutcome(
@@ -261,7 +274,8 @@ function commandGate(walk: Walk, stage: string, recorded: GateResult, position: 
     return;
   }
   const spec: CommandSpec = { name: COMMAND, run, timeoutSeconds: located.pair.config.checkTimeoutSeconds };
-  result.gates.push({ recorded, runs: true, settle: () => commandOutcome(context, task.contract.id, spec, trust) });
+  const settle = (): Promise<GateOutcome> => commandOutcome(context, task.contract.id, spec, trust);
+  result.gates.push({ recorded, runs: true, settle, stage, starts: true });
 }
 
 async function commandOutcome(

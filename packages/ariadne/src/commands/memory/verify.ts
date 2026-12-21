@@ -2,7 +2,13 @@ import { args, FAILURE_EXIT_CODE, UsageError } from "@r5n/cli-core";
 import { defineCommand } from "../../define-command";
 import { escapeHidden } from "../../domain/visible-text";
 import { DEFAULT_REPLAY_SINCE, type ReplayReport, replay } from "../../services/replay";
-import { shortCommit, type VerifyMode, type VerifyReport, verify as verifyTasks } from "../../services/verify";
+import {
+  NOT_RERUN,
+  shortCommit,
+  type VerifyMode,
+  type VerifyReport,
+  verify as verifyTasks,
+} from "../../services/verify";
 import { projectRoot } from "../shared";
 
 const REPLAY_FORM = "ari verify --replay [--since <ref>]";
@@ -89,7 +95,8 @@ function taskLines(report: VerifyReport): string[] {
     const attested = task.attested.map(
       ({ gate, reason, stage }) => `  attested: ${gate}${stage.length === 0 ? "" : ` (${stage})`}: ${reason}`,
     );
-    const empty = task.ok && task.gates.length === 0 ? " (nothing to reproduce)" : "";
+    const skipped = task.attested.some(({ reason }) => reason === NOT_RERUN);
+    const empty = task.ok && task.gates.length === 0 && !skipped ? " (nothing to reproduce)" : "";
     return [`${task.ok ? "ok" : "FAILED"} ${task.task}${stage}${empty}`, ...problems, ...mismatches, ...attested];
   });
 }
