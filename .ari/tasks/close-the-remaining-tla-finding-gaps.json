@@ -33,6 +33,13 @@
       "detail": "The design review agent cannot start because nobody has trusted the commands in .ari on this machine. Can a person review and trust the .ari configuration in this worktree (ari's config approval command), so ari done can run the design and review gates? The runner-lock fix, its regression test and docs are already committed for the reviewer to judge.",
       "stage": null,
       "type": "blocked"
+    },
+    {
+      "at": "2026-12-21T08:47:31.117Z",
+      "by": null,
+      "detail": "Config is trusted in this worktree; continue",
+      "stage": null,
+      "type": "resolved"
     }
   ],
   "id": "close-the-remaining-tla-finding-gaps",
@@ -45,12 +52,17 @@
       "at": "2026-12-19T21:41:04.160Z",
       "promoted": false,
       "text": "hydra's runner lock and supervisor pid file break abandoned files with breakStaleLock (runner-lock.ts): guards are named <lock>.break-<key>-<n>, keyed by inode, mtime and content; tests reach a dead or live breaker through tests/fixtures/stalled-breaker.ts instead of planting guard files by name"
+    },
+    {
+      "at": "2026-12-21T08:47:31.117Z",
+      "promoted": true,
+      "text": "Config is trusted in this worktree; continue"
     }
   ],
-  "question": "The design review agent cannot start because nobody has trusted the commands in .ari on this machine. Can a person review and trust the .ari configuration in this worktree (ari's config approval command), so ari done can run the design and review gates? The runner-lock fix, its regression test and docs are already committed for the reviewer to judge.",
+  "question": null,
   "stage": 0,
   "stageTestHashes": {
     "packages/hydra/tests/runner-races.test.ts": "0c65fc387fede86ca7d380b079c17bdde5dcfff224cf8f2ee2a49c29ba8a1c81"
   },
-  "status": "blocked"
+  "status": "active"
 }
