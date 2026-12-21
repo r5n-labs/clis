@@ -2,7 +2,7 @@
 kind: "gotcha"
 scope: ["packages/ariadne/src/services/decisions/**"]
 sources: ["sign-decisions-with-ssh-keys-and-verify-them"]
-status: "active"
+status: "archived"
 supersedes: []
 supersededBy: null
 created: "2026-12-18"

@@ -2,7 +2,7 @@
 kind: "gotcha"
 scope: ["packages/ariadne/src/services/verify/**"]
 sources: ["check-paths-under-ari-and-every-commit-against"]
-status: "active"
+status: "archived"
 supersedes: []
 supersededBy: null
 created: "2026-12-17"

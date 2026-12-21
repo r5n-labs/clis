@@ -2,7 +2,7 @@
 kind: "fact"
 scope: ["packages/atlas/**"]
 sources: ["claude-memory:d05f9a6ce34a7042a76486dcd4378a234dad6ef85f6617500bad23acbfc4dc02"]
-status: "active"
+status: "archived"
 supersedes: []
 supersededBy: null
 created: "2026-12-10"
