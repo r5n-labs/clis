@@ -1,0 +1,20 @@
+{
+  "commits": [
+    {
+      "body": "Four privacy tests asserted that a task record does not contain \"db7\", the first label of the local host db7.corp.internal. The record also holds random hex hashes, so any that contained \"db7\" failed the test, about one run in a hundred. The tests now match db7 as a whole word, which no hex hash can do and every leak of the host still does.",
+      "hash": "e5b5c8a",
+      "message": "stop the local host checks matching commit hashes (#193)",
+      "packages": [
+        "@r5n/ariadne"
+      ],
+      "scope": "ariadne",
+      "subject": "test(ariadne): stop the local host checks matching commit hashes (#193)",
+      "type": "test"
+    }
+  ],
+  "id": "0003-3b6bec95",
+  "message": "Tests",
+  "patch": [
+    "@r5n/ariadne"
+  ]
+}
