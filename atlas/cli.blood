@@ -1,0 +1,245 @@
+namespace atlas
+
+pub const NAME: str = "atlas"
+pub const VERSION: str = "0.9.0"
+pub const DESCRIPTION: str = "Profile-based env composition for apps and environments"
+
+@derive(cli.Command, Copy)
+pub struct Globals {
+    @cli.Command(short: "j", help: "Write one JSON document to stdout")
+    pub json: bool,
+}
+
+@derive(cli.Command)
+pub enum Cmd {
+    @cli.Command(help: "Create an Atlas config")
+    Init {
+        @cli.Command(short: "g", help: "Write ~/.atlas/config.json")
+        global: bool,
+    },
+    @cli.Command(help: "List Atlas profiles, or show one profile and its source")
+    Profiles {
+        @cli.Command(value_name: "DIR", help: "Working directory override")
+        cwd: Option<str>,
+        @cli.Command(positional: true, value_name: "PROFILE", help: "Profile to show; omit it to list every profile")
+        profile: Option<str>,
+    },
+    @cli.Command(help: "Export resolved Atlas env to a dotenv file or stdout")
+    Export {
+        @cli.Command(value_name: "DIR", help: "Working directory override")
+        cwd: Option<str>,
+        @cli.Command(short: "f", help: "Overwrite an existing file")
+        force: bool,
+        @cli.Command(short: "o", value_name: "PATH", help: "Output .env path, or - to print the body to stdout")
+        out: Option<str>,
+        @cli.Command(short: "p", value_name: "NAMES", help: "Comma-separated profiles to apply")
+        profile: Option<str>,
+    },
+}
+
+/// Profile-based env composition for apps and environments
+@derive(cli.Command)
+pub struct Cli {
+    pub global: Globals,
+    pub cmd: Cmd,
+}
+
+/// The parser's description of the command line.
+pub fn spec() -> cli.Spec {
+    cli.with_after_help(cli.with_version(cli.describe<Cli>(NAME), VERSION), EXIT_CODES)
+}
+
+/// The exit codes, as the root help lists them.
+pub const EXIT_CODES: str = "Exit codes:\n  0  success\n  1  failure\n  2  usage error"
+
+/// One option as `--help --json` describes it.
+pub struct OptionDoc {
+    pub flag: str
+    pub short: str = ""
+    pub value: str = ""
+    pub description: str
+}
+
+/// One command as `--help --json` describes it.
+pub struct CommandDoc {
+    pub name: str
+    pub description: str
+    pub json: bool = true
+    pub options: Vec<OptionDoc> = []
+    pub positionals: Vec<(str, str)> = []
+}
+
+priv fn cwd_doc() -> OptionDoc {
+    OptionDoc { flag: "--cwd", value: "DIR", description: "Working directory override" }
+}
+
+priv fn profile_doc() -> OptionDoc {
+    OptionDoc { flag: "--profile", short: "-p", value: "NAMES", description: "Comma-separated profiles to apply" }
+}
+
+/// Every command, in the order help lists them.
+pub fn command_docs() -> Vec<CommandDoc> {
+    [
+        CommandDoc {
+            name: "init",
+            description: "Create an Atlas config",
+            options: [OptionDoc { flag: "--global", short: "-g", description: "Write ~/.atlas/config.json" }],
+        },
+        CommandDoc {
+            name: "profiles",
+            description: "List Atlas profiles, or show one profile and its source",
+            options: [cwd_doc()],
+            positionals: [("PROFILE", "Profile to show; omit it to list every profile")],
+        },
+        CommandDoc {
+            name: "export",
+            description: "Export resolved Atlas env to a dotenv file or stdout",
+            options: [
+                cwd_doc(),
+                OptionDoc { flag: "--force", short: "-f", description: "Overwrite an existing file" },
+                OptionDoc { flag: "--out", short: "-o", value: "PATH", description: "Output .env path, or - to print the body to stdout" },
+                profile_doc(),
+            ],
+        },
+    ]
+}
+
+/// The retired command paths and the commands that replace them.
+pub fn retired_paths() -> Vec<(str, str)> {
+    [("profiles list", "atlas profiles"), ("profiles show", "atlas profiles <profile>")]
+}
+
+/// What a look at the raw words finds before parsing: JSON mode, the operands before any `--`.
+pub struct Scan {
+    pub json: bool = false
+    pub operands: Vec<str> = []
+}
+
+/// Whether `word`, a whole long option such as `--out`, takes the next word as its value in `command`.
+priv fn long_takes_value(command: str, word: str) -> bool {
+    for doc in command_docs() {
+        if doc.name != command { continue }
+        for o in doc.options {
+            if o.flag == word { return !o.value.is_empty() }
+        }
+    }
+    false
+}
+
+/// Whether the short option `letter` takes a value in `command`.
+priv fn short_takes_value(command: str, letter: u8) -> bool {
+    for doc in command_docs() {
+        if doc.name != command { continue }
+        for o in doc.options {
+            if o.short.len() == 2 && o.short.byte(1) == letter { return !o.value.is_empty() }
+        }
+    }
+    false
+}
+
+/// Reads `args` the way the parser will: options up to `--`, the value an option of the command
+/// takes, and short clusters such as `-fj`, where an option that takes a value takes the rest of
+/// the cluster.
+pub fn scan(args: [str]) -> Scan {
+    let found = Scan {}
+    loop (i: u64 = 0) {
+        if i >= args.len() { break }
+        let word = args[i].clone()
+        if word == "--" { break }
+        let command: str = if found.operands.is_empty() { "" } else { found.operands[0].clone() }
+        if word.starts_with("--") {
+            if word == "--json" { found.json = true }
+            continue(if long_takes_value(command, word) { i + 2 } else { i + 1 })
+        }
+        if word.starts_with("-") && word.len() > 1 {
+            let skip_next = loop (at: u64 = 1) {
+                if at >= word.len() { break false }
+                let b = word.byte(at)
+                if b == 'j' { found.json = true }
+                if short_takes_value(command, b) { break at + 1 == word.len() }
+                continue(at + 1)
+            }
+            continue(if skip_next { i + 2 } else { i + 1 })
+        }
+        found.operands.push(word)
+        continue(i + 1)
+    }
+    found
+}
+
+/// The retired path the first two operands name, with its replacement.
+pub fn retired_match(found: Scan) -> Option<(str, str)> {
+    if found.operands.len() < 2 { return .None }
+    let path = "${found.operands[0]} ${found.operands[1]}"
+    for pair in retired_paths() {
+        if pair.0 == path { return .Some(pair.clone()) }
+    }
+    .None
+}
+
+/// The command `cmd` names in `s`, as help and error hints show it.
+pub fn usage_line(s: cli.Spec, cmd: cli.CmdId) -> str {
+    cli.usage(s, cmd)
+}
+
+/// The options of the root command line, which every command accepts.
+const GLOBAL_FLAGS: [str; 7] = ["--json", "-j", "--help", "-h", "--help-all", "--version", "-V"]
+
+/// `flag` when Atlas itself defines an option of that name, so naming it repeats nothing the user
+/// typed that could be a value.
+priv fn shown_flag(flag: str) -> Option<str> {
+    let name = flag_name(flag)
+    if contains_str(GLOBAL_FLAGS, name) { return .Some(name) }
+    for doc in command_docs() {
+        for o in doc.options {
+            if o.flag == name || o.short == name { return .Some(name) }
+        }
+    }
+    .None
+}
+
+priv fn flag_name(flag: str) -> str {
+    match (try flag.find("=")) {
+        .Ok(at) => flag[..at].clone(),
+        .Err(_) => flag.clone(),
+    }
+}
+
+priv fn long_of(s: cli.Spec, arg: cli.ArgId) -> str {
+    let field: str = s.field(arg).to_owned()
+    "--${field.replace("_", "-")}"
+}
+
+/// A refused command line as a `UsageError`, worded from what the parser found and never
+/// quoting an operand or a value.
+pub fn parse_fault(s: cli.Spec, err: cli.ParseError) -> Fault {
+    let hint = cli.usage(s, err.cmd())
+    let command: str = s.command_name(err.cmd()).to_owned()
+    let message: str = match err {
+        .UnknownFlag { flag, .. } => match shown_flag(flag) {
+            .Some(name) => "Unknown option $name for $command",
+            .None => "Unknown option",
+        },
+        .UnknownSubcommand { .. } => "Unknown command",
+        .UnexpectedArgument { .. } => "$command takes no more operands",
+        .UnexpectedValue { flag, .. } => match shown_flag(flag) {
+            .Some(name) => "$name takes no value",
+            .None => "An option takes no value",
+        },
+        .MissingValue { arg, flag, .. } => match arg {
+            .Some(id) => "${long_of(s, id)} needs a value",
+            .None => match shown_flag(flag) {
+                .Some(name) => "$name needs a value",
+                .None => "An option needs a value",
+            },
+        },
+        .InvalidValue { arg, .. } => "${long_of(s, arg)} has an invalid value",
+        .Duplicate { arg, .. } => "${long_of(s, arg)} was given more than once",
+        .MissingRequired { .. } => "$command is missing a required argument",
+        .MissingSubcommand { .. } => "Missing command",
+        .Conflict { first, second, .. } => "${long_of(s, first)} conflicts with ${long_of(s, second)}",
+        .MissingDependency { arg, required, .. } => "${long_of(s, arg)} needs ${long_of(s, required)}",
+        .Custom { .. } => "Invalid command line",
+    }
+    usage_error(message, hint)
+}

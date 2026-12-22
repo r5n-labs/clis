@@ -10,6 +10,7 @@ This file holds what every change needs. **Before changing a directory listed he
 | [`packages/hydra`](packages/hydra/AGENTS.md) | runner lifecycle, supervisor and release tests |
 | [`packages/argus`](packages/argus/AGENTS.md) | review state, performance tests, grammars |
 | [`packages/ariadne`](packages/ariadne/AGENTS.md) | contracts, gates, memory |
+| [`atlas`](atlas/AGENTS.md) | the Blood port of atlas: toolchain, tests, layout |
 | [`packages/core`](packages/core/README.md) | the cli-core v1 contract |
 | [`tools`](tools/AGENTS.md) | builder, publish scripts, shared config |
 | [`.github`](.github/AGENTS.md) | CI, releases, npm publishing |
@@ -32,8 +33,7 @@ Keep this file under 150 lines. Detail that only one package needs belongs in th
 | Run tests by name | `bun test -t "pattern"` |
 | Lint workflows | `actionlint` |
 | Clean and reinstall | `bun clean` |
-| Run a CLI from source | `bun sis <command>` (also `hydra`, `atlas`, `argus`, `ari`) |
-| Debug a CLI | `bun sis:dbg <command>` (also `hydra:dbg`, `atlas:dbg`, `argus:dbg`, `ari:dbg`) |
+| Run or debug a CLI from source | `bun sis <command>`, `bun sis:dbg <command>` (also `hydra`, `atlas`, `argus`, `ari`) |
 | Describe a CLI for tools | `bun sis --help --json` (`<command> --help --json` for one command) |
 
 ## Core Mandates
@@ -58,13 +58,13 @@ packages/
   atlas/     @r5n/atlas     published: profile-based env composition (init, profiles, run, export)
   argus/     @r5n/argus     published: incremental syntax-aware reviews with decision models
   ariadne/   @r5n/ariadne   published: task contracts, CLI-evaluated gates and tiered memory for coding agents (bins: ari, ariadne)
+atlas/       Blood port of atlas, one native binary; replaces packages/atlas once released (see atlas/AGENTS.md)
 tools/       @r5n/tools     private: bunPackageBuilder, publish scripts, shared tsconfig/biome, CI composite action
 ```
 
 - Every CLI package has the scripts `dev`, `build`, `package:prepare`, `package:dryRun` and `package:publish`. The last three run `tools/scripts/*` inside the package or through `bun --filter <name> <script>`.
 - Type checking needs no package script: `bun check` uses the package's `tsconfig.json`, and at the root every project in the root `references`, so add a new workspace there. Never name a script `check`; it shadows Bun's built-in.
-- Tests live in `packages/<name>/tests/`, except atlas (`src/**/*.test.ts`) and tools (beside the scripts).
-- The `.gitmodules` entry is historical and inert.
+- Tests live in `packages/<name>/tests/`, except atlas (`src/**/*.test.ts`, and `atlas/*_tests.blood` for the Blood port) and tools (beside the scripts). The `.gitmodules` entry is historical and inert.
 
 ## Versions and Pins
 

@@ -1,0 +1,273 @@
+namespace atlas
+
+priv fn env_of(pairs: [(str, str)]) -> Map<str, str> {
+    let env: Map<str, str> = Map.new()
+    for pair in pairs {
+        env.insert(pair.0.clone(), pair.1.clone())
+    }
+    env
+}
+
+priv fn same_env(a: Map<str, str>, b: Map<str, str>) -> bool {
+    if a.len() != b.len() { return false }
+    for key in a.keys_view() {
+        let left: Option<str> = a.get_cloned(key)
+        let right: Option<str> = b.get_cloned(key)
+        if left != right { return false }
+    }
+    true
+}
+
+priv fn parsed(input: str) -> Map<str, str> {
+    try { parse_dotenv(input)? } catch {
+        DotenvSyntax { message } => env_of([("PARSE_ERROR", message)]),
+    }
+}
+
+priv fn parse_error(input: str) -> str {
+    try {
+        let _ = parse_dotenv(input)?
+        ""
+    } catch {
+        DotenvSyntax { message } => message,
+    }
+}
+
+priv fn refused_key(env: Map<str, str>) -> str {
+    try {
+        let _ = serialize_dotenv(env)?
+        ""
+    } catch {
+        Unrepresentable { key } => key,
+    }
+}
+
+priv fn round_trips(env: Map<str, str>) -> bool {
+    let text: str = try { serialize_dotenv(env)? } catch {
+        Unrepresentable { .. } => return false,
+    }
+    same_env(parsed(text), env)
+}
+
+test "dotenv: parses comments, export prefixes, quotes, empty values and inline comments" {
+    let input = "\n# ignored\nexport APP=web\nMODE=development # inline comment\nEMPTY=\nQUOTED=\"hello world\"\nSINGLE='literal # value'\nPLAIN=ok\n"
+    let want = env_of([("APP", "web"), ("EMPTY", ""), ("MODE", "development"), ("PLAIN", "ok"), ("QUOTED", "hello world"), ("SINGLE", "literal # value")])
+    assert same_env(parsed(input), want)
+}
+
+test "dotenv: refuses an invalid key naming only the line" {
+    assert parse_error("BAD-KEY=value") == "Invalid dotenv key at line 1"
+}
+
+test "dotenv: takes prototype-shaped keys as ordinary names" {
+    assert same_env(parsed("__proto__=value\nconstructor=x\n"), env_of([("__proto__", "value"), ("constructor", "x")]))
+}
+
+test "dotenv: reads quoted values before stripping inline comments" {
+    assert same_env(parsed("TOKEN=\"abc\" # staging\nSINGLE='literal' # local\n"), env_of([("SINGLE", "literal"), ("TOKEN", "abc")]))
+}
+
+test "dotenv: reports a malformed line without its text" {
+    let message = parse_error("# heading\nsensitive-value-without-equals\n")
+    assert message == "Invalid dotenv syntax at line 2: expected KEY=VALUE"
+    assert !message.contains("sensitive")
+}
+
+test "dotenv: decodes double-quoted escapes in one pass" {
+    let input = r#"ESCAPED="line\nreturn\rtab\tquote\"slash\\end"
+LITERAL="literal\\n\\r\\t"
+BACKSLASH_QUOTE="literal\\\"quote"
+"#
+    let want = env_of([("BACKSLASH_QUOTE", r#"literal\"quote"#), ("ESCAPED", "line\nreturn\rtab\tquote\"slash\\end"), ("LITERAL", r"literal\n\r\t")])
+    assert same_env(parsed(input), want)
+}
+
+test "dotenv: keeps a hash without white space before it" {
+    assert same_env(parsed("TOKEN=abc#fragment\n"), env_of([("TOKEN", "abc#fragment")]))
+}
+
+test "dotenv: treats a hash after white space following the equals sign as a comment" {
+    assert same_env(parsed("A= #c\n"), env_of([("A", "")]))
+    assert same_env(parsed("A=\t#c\n"), env_of([("A", "")]))
+    assert same_env(parsed("export A = # fill me in\n"), env_of([("A", "")]))
+    assert same_env(parsed("A=#c\n"), env_of([("A", "#c")]))
+    assert same_env(parsed("A= 'x #y'\n"), env_of([("A", "x #y")]))
+    assert same_env(parsed("A=v # c\n"), env_of([("A", "v")]))
+}
+
+test "dotenv: reads quoted values across lines" {
+    assert same_env(parsed("A=\"first\nsecond\"\nB=b\n"), env_of([("A", "first\nsecond"), ("B", "b")]))
+    assert same_env(parsed("A=\"first\nB=second\"\n"), env_of([("A", "first\nB=second")]))
+    assert same_env(parsed("A=`first\nsecond`\nB=b\n"), env_of([("A", "first\nsecond"), ("B", "b")]))
+    assert same_env(parsed("A='first\nB=second'\nC=c\n"), env_of([("A", "first\nB=second"), ("C", "c")]))
+    let pem = "KEY='-----BEGIN PRIVATE KEY-----\nMIIBVwIBADAN\nBgkqhkiG9w0B\n-----END PRIVATE KEY-----'\nAFTER=ok\n"
+    assert same_env(parsed(pem), env_of([("AFTER", "ok"), ("KEY", "-----BEGIN PRIVATE KEY-----\nMIIBVwIBADAN\nBgkqhkiG9w0B\n-----END PRIVATE KEY-----")]))
+}
+
+test "dotenv: keeps an unterminated quote literal" {
+    assert same_env(parsed("A=\"first\nB=second\n"), env_of([("A", "\"first"), ("B", "second")]))
+    assert same_env(parsed("A=\"first\n"), env_of([("A", "\"first")]))
+    assert same_env(parsed("A='first\nB=second\n"), env_of([("A", "'first"), ("B", "second")]))
+    assert same_env(parsed("A=`first\nB=second\n"), env_of([("A", "`first"), ("B", "second")]))
+}
+
+test "dotenv: keeps backslashes literal in single-quoted and backtick values" {
+    let input = "A='a\\'b\nc'\nB=`d\\`e\nf`\nC='g\\nh\ni'\n"
+    assert same_env(parsed(input), env_of([("A", "a\\'b\nc"), ("B", "d\\`e\nf"), ("C", "g\\nh\ni")]))
+}
+
+test "dotenv: drops a comment after a closing multiline quote" {
+    let input = "A='first\nsecond' # comment\nB=`third\nfourth` # comment\nC=c\n"
+    assert same_env(parsed(input), env_of([("A", "first\nsecond"), ("B", "third\nfourth"), ("C", "c")]))
+}
+
+test "dotenv: reads CRLF input" {
+    let input = "A='first\r\nsecond'\r\nB=`third\r\nfourth`\r\nC=c\r\n"
+    assert same_env(parsed(input), env_of([("A", "first\nsecond"), ("B", "third\nfourth"), ("C", "c")]))
+}
+
+test "dotenv: reads single-line backtick values" {
+    let input = "A=`hello # world`\nB=``\nC=`trailing` # comment\n"
+    assert same_env(parsed(input), env_of([("A", "hello # world"), ("B", ""), ("C", "trailing")]))
+}
+
+test "dotenv: refuses content after a closing multiline quote" {
+    assert parse_error("A='first\nsecond' trailing\nC=c\n") == "Invalid dotenv syntax at line 2: expected KEY=VALUE"
+}
+
+test "dotenv: trims JavaScript white space around keys and values" {
+    assert same_env(parsed("\u{feff}A=\u{a0}value\u{a0}\n"), env_of([("A", "value")]))
+    assert same_env(parsed("A=value\u{a0}#c\n"), env_of([("A", "value")]))
+    assert same_env(parsed("A=\u{feff}#c\n"), env_of([("A", "")]))
+}
+
+test "dotenv: writes sorted keys in the plainest form" {
+    let env = env_of([("B", "simple"), ("A", " leading and trailing "), ("C", "#hash"), ("D", "it's # literal"), ("EMPTY", "")])
+    let text: str = serialize_dotenv(env) ?? ""
+    assert text == "A=' leading and trailing '\nB=simple\nC='#hash'\nD=\"it's # literal\"\nEMPTY=\n"
+}
+
+test "dotenv: quotes values with JavaScript white space at either end" {
+    assert (serialize_dotenv(env_of([("A", "\u{a0}x")])) ?? "") == "A='\u{a0}x'\n"
+    assert (serialize_dotenv(env_of([("A", "x\u{feff}")])) ?? "") == "A='x\u{feff}'\n"
+    assert round_trips(env_of([("A", "\u{a0}x\u{a0}"), ("B", "\u{feff}y")]))
+}
+
+test "dotenv: round-trips supported values" {
+    let env = env_of([
+        ("ATLAS_BOTH_QUOTES", "both ' and \" quotes"),
+        ("ATLAS_CARRIAGE", "left\rright"),
+        ("ATLAS_DOLLAR", r"price $5 and \$HOME"),
+        ("ATLAS_DOUBLE_QUOTE", "say \"hello\""),
+        ("ATLAS_EMPTY", ""),
+        ("ATLAS_HASH", "token#fragment"),
+        ("ATLAS_LITERAL_ESCAPES", r"literal\n\r\t\\end"),
+        ("ATLAS_NEWLINE", "line one\nit's line two"),
+        ("ATLAS_PLAIN", "simple"),
+        ("ATLAS_SINGLE_QUOTE", "it's # literal"),
+        ("ATLAS_SPACES", "  spaced value  "),
+    ])
+    assert round_trips(env)
+}
+
+test "dotenv: writes dollars so that they read back" {
+    let env = env_of([
+        ("ATLAS_DOUBLE_DOLLAR_END", "'trailing$$"),
+        ("ATLAS_DOUBLE_DOLLAR_MIDDLE", "middle$$value'#"),
+        ("ATLAS_DOUBLE_DOLLAR_START", "$$leading'#"),
+        ("ATLAS_SINGLE_DOLLAR_END", " trailing$$"),
+        ("ATLAS_SINGLE_DOLLAR_MIDDLE", "middle$$value #"),
+        ("ATLAS_SINGLE_DOLLAR_START", "$$leading "),
+        ("ATLAS_UNQUOTED_DOLLAR_END", "trailing$$"),
+        ("ATLAS_UNQUOTED_DOLLAR_MIDDLE", "middle$$value"),
+        ("ATLAS_UNQUOTED_DOLLAR_ONLY", "$$"),
+        ("ATLAS_UNQUOTED_DOLLAR_START", "$$leading"),
+    ])
+    let text: str = serialize_dotenv(env) ?? ""
+    assert text.contains("ATLAS_UNQUOTED_DOLLAR_ONLY=$$\n")
+    assert text.contains("ATLAS_UNQUOTED_DOLLAR_END=trailing$$\n")
+    assert text.contains("ATLAS_UNQUOTED_DOLLAR_START=\\$$leading\n")
+    assert text.contains("ATLAS_SINGLE_DOLLAR_END=' trailing$$'\n")
+    assert text.contains("ATLAS_SINGLE_DOLLAR_START='\\$$leading '\n")
+    assert text.contains("ATLAS_DOUBLE_DOLLAR_END=\"'trailing$$\"\n")
+    assert text.contains("ATLAS_DOUBLE_DOLLAR_START=\"\\$$leading'#\"\n")
+    assert round_trips(env)
+}
+
+test "dotenv: round-trips even trailing backslash runs" {
+    let env = env_of([("ATLAS_AFTER", "after"), ("ATLAS_BEFORE", "before"), ("ATLAS_FOUR", " leading\\\\\\\\"), ("ATLAS_TWO", " leading\\\\")])
+    assert round_trips(env)
+}
+
+test "dotenv: refuses unrepresentable values naming only the key" {
+    assert refused_key(env_of([("SECRET", "line one\nsay \"hidden\"")])) == "SECRET"
+    assert refused_key(env_of([("SECRET", "sensitive\0value")])) == "SECRET"
+    assert refused_key(env_of([("SECRET", "\"sensitive' # value")])) == "SECRET"
+    assert refused_key(env_of([("AFTER", "safe"), ("SECRET", " leading\\")])) == "SECRET"
+    assert refused_key(env_of([("AFTER", "safe"), ("SECRET", " leading\\\\\\")])) == "SECRET"
+    assert refused_key(env_of([("AFTER", "safe"), ("SECRET", "#hash\\")])) == "SECRET"
+    assert refused_key(env_of([("SECRET", r"\$")])) == "SECRET"
+    assert refused_key(env_of([("SECRET", r"a\$")])) == "SECRET"
+    assert refused_key(env_of([("SECRET", r" trailing\$")])) == "SECRET"
+}
+
+const ROUND_TRIP_CASES: u64 = 3000
+const MAX_ENTRIES: u64 = 3
+const MAX_KEY_TAIL: u64 = 5
+const MAX_VALUE_LEN: u64 = 12
+const KEY_HEAD: [str; 4] = ["A", "z", "_", "Q"]
+const KEY_TAIL: [str; 6] = ["A", "z", "0", "_", "9", "K"]
+const ALPHABET: [str; 16] = ["a", "Z", "0", " ", "\t", "#", "$", "\\", "'", "\"", "`", "\n", "\r", "=", "\u{a0}", "é"]
+
+priv fn next_seed(seed: u64) -> u64 {
+    let x = seed ^ (seed << 13)
+    let y = x ^ (x >> 7)
+    y ^ (y << 17)
+}
+
+/// `count` words of `alphabet` drawn from `seed`, and the seed after them.
+priv fn draw(alphabet: [str], count: u64, seed: u64, mut out: str) -> u64 {
+    loop (i: u64 = 0, s: u64 = seed) {
+        if i >= count { break s }
+        out.push(alphabet[s % alphabet.len()])
+        continue(i + 1, next_seed(s))
+    }
+}
+
+test "dotenv: every written map of generated keys and values reads back the same or is refused" {
+    let mismatches: u64 = 0
+    let written: u64 = 0
+    let multi: u64 = 0
+    loop (case: u64 = 0, seed: u64 = 0x9E3779B97F4A7C15) {
+        if case >= ROUND_TRIP_CASES { break }
+        let env: Map<str, str> = Map.new()
+        let entries = 1 + seed % MAX_ENTRIES
+        let state = loop (n: u64 = 0, s: u64 = next_seed(seed)) {
+            if n >= entries { break s }
+            let key = ""
+            let after_head = draw(KEY_HEAD, 1, s, mut key)
+            let after_key = draw(KEY_TAIL, after_head % (MAX_KEY_TAIL + 1), next_seed(after_head), mut key)
+            let value = ""
+            let after_value = draw(ALPHABET, after_key % (MAX_VALUE_LEN + 1), next_seed(after_key), mut value)
+            env.insert(move key, move value)
+            continue(n + 1, next_seed(after_value))
+        }
+        let text: Option<str> = try { .Some(serialize_dotenv(env)?) } catch {
+            Unrepresentable { .. } => .None,
+        }
+        if text is .Some(t) {
+            written += 1
+            if env.len() > 1 { multi += 1 }
+            if !same_env(parsed(t), env) { mismatches += 1 }
+        }
+        continue(case + 1, next_seed(state))
+    }
+    assert mismatches == 0
+    assert written > ROUND_TRIP_CASES / 8
+    assert multi > ROUND_TRIP_CASES / 16
+}
+
+test "dotenv: an empty environment is a single newline" {
+    assert (serialize_dotenv(Map.new()) ?? "refused") == "\n"
+    assert parsed("\n").len() == 0
+}

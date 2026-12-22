@@ -1,0 +1,231 @@
+namespace atlas
+
+/// A dotenv file that does not follow the grammar; `message` names the line, never its text.
+pub struct DotenvSyntax {
+    pub message: str
+}
+
+/// A value the dotenv writer cannot write so that it reads back the same; carries only the key.
+pub struct Unrepresentable {
+    pub key: str
+}
+
+const DOUBLE_QUOTE: u8 = '"'
+const SINGLE_QUOTE: u8 = '\''
+const BACKTICK: u8 = '`'
+const BACKSLASH: u8 = '\\'
+const EXPORT_PREFIX: str = "export "
+
+/// The lines of `input` split at `\n` or `\r\n`, as JavaScript's `split(/\r?\n/)` gives them.
+pub fn split_lines(input: str) -> Vec<str> {
+    let pieces = input.split("\n")
+    let lines: Vec<str> = []
+    let last = pieces.len() - 1
+    for i in 0..pieces.len() {
+        let piece = pieces[i].clone()
+        let cut = i < last && piece.ends_with("\r")
+        lines.push(if cut { piece[..piece.len() - 1].clone() } else { piece })
+    }
+    lines
+}
+
+/// The variables a dotenv file sets, later lines overriding earlier ones.
+pub fn parse_dotenv(input: str) -> Map<str, str> fails { DotenvSyntax } {
+    let env: Map<str, str> = Map.new()
+    let lines = split_lines(input)
+    loop (index: u64 = 0) {
+        if index >= lines.len() { break }
+        let line_number = index + 1
+        let raw_line = lines[index].clone()
+        let line = js_trim(raw_line)
+        if line.is_empty() || line.starts_with("#") { continue(index + 1) }
+        let body: str = if line.starts_with(EXPORT_PREFIX) { js_trim_start(line[EXPORT_PREFIX.len()..].clone()) } else { line }
+        let equals = try { body.find("=")? } catch {
+            NotFound { .. } => fail DotenvSyntax { message: "Invalid dotenv syntax at line $line_number: expected KEY=VALUE" },
+        }
+        let key = js_trim(body[..equals])
+        if !is_env_key(key) { fail DotenvSyntax { message: "Invalid dotenv key at line $line_number" } }
+        let raw_value = body[equals + 1..]
+        if starts_with_space_hash(raw_value) {
+            env.insert(key, "")
+            continue(index + 1)
+        }
+        let value = js_trim(raw_value)
+        if read_multiline(value, raw_line, lines, index) is .Some((end, text)) {
+            env.insert(key, text)
+            continue(end + 1)
+        }
+        env.insert(key, parse_value(value))
+        continue(index + 1)
+    }
+    env
+}
+
+priv fn starts_with_space_hash(value: str) -> bool {
+    let at = skip_js_space(value, 0)
+    at > 0 && at < value.len() && value.byte(at) == '#'
+}
+
+priv fn quote_of(value: str) -> Option<u8> {
+    if value.is_empty() { return .None }
+    let b = value.byte(0)
+    if b == DOUBLE_QUOTE || b == SINGLE_QUOTE || b == BACKTICK { .Some(b) } else { .None }
+}
+
+priv fn odd_backslashes_before(value: str, index: u64) -> bool {
+    let count: u64 = loop (at: u64 = index, n: u64 = 0) {
+        if at == 0 || value.byte(at - 1) != BACKSLASH { break n }
+        continue(at - 1, n + 1)
+    }
+    count % 2 == 1
+}
+
+priv fn find_unescaped_quote(value: str, quote: u8, from: u64) -> Option<u64> {
+    for i in from..value.len() {
+        if value.byte(i) == quote && !odd_backslashes_before(value, i) { return .Some(i) }
+    }
+    .None
+}
+
+priv fn comment_only_trailer(value: str, from: u64) -> bool {
+    let at = skip_js_space(value, from)
+    at >= value.len() || value.byte(at) == '#'
+}
+
+priv fn first_byte(s: str, b: u8) -> u64 {
+    for i in 0..s.len() {
+        if s.byte(i) == b { return i }
+    }
+    s.len()
+}
+
+priv fn read_multiline(value: str, raw_line: str, lines: Vec<str>, line_index: u64) -> Option<(u64, str)> {
+    let .Some(quote) = quote_of(value) else { return .None }
+    if find_unescaped_quote(value, quote, 1) is .Some(_) { return .None }
+    let open = first_byte(raw_line, quote)
+    let fragments: Vec<str> = [raw_line[open + 1..].clone()]
+    for index in line_index + 1..lines.len() {
+        let fragment = lines[index].clone()
+        if find_unescaped_quote(fragment, quote, 0) is .Some(close) {
+            if !comment_only_trailer(fragment, close + 1) { return .None }
+            fragments.push(fragment[..close].clone())
+            return .Some((index, decode_quoted(join(fragments, "\n"), quote)))
+        }
+        fragments.push(fragment)
+    }
+    .None
+}
+
+priv fn read_quoted(value: str, quote: u8) -> Option<str> {
+    let .Some(end) = find_unescaped_quote(value, quote, 1) else { return .None }
+    if !comment_only_trailer(value, end + 1) { return .None }
+    .Some(value[1..end].clone())
+}
+
+priv fn parse_value(value: str) -> str {
+    if quote_of(value) is .Some(quote) {
+        if read_quoted(value, quote) is .Some(inner) { return decode_quoted(inner, quote) }
+    }
+    decode_dollar_escapes(js_trim_end(strip_inline_comment(value)))
+}
+
+priv fn strip_inline_comment(value: str) -> str {
+    match find_space_hash(value) {
+        .Some(at) => value[..at].clone(),
+        .None => value.clone(),
+    }
+}
+
+priv fn decode_quoted(value: str, quote: u8) -> str {
+    if quote == DOUBLE_QUOTE { decode_double_quoted(value) } else { decode_dollar_escapes(value) }
+}
+
+priv fn double_quoted_escape(b: u8) -> Option<str> {
+    match b {
+        'n' => .Some("\n"),
+        'r' => .Some("\r"),
+        't' => .Some("\t"),
+        '"' => .Some("\""),
+        '\\' => .Some("\\"),
+        '$' => .Some("$"),
+        _ => .None,
+    }
+}
+
+priv fn decode_double_quoted(value: str) -> str {
+    let out = ""
+    loop (at: u64 = 0, start: u64 = 0) {
+        if at + 1 >= value.len() {
+            out.push(value[start..])
+            break
+        }
+        if value.byte(at) == BACKSLASH {
+            if double_quoted_escape(value.byte(at + 1)) is .Some(text) {
+                out.push(value[start..at])
+                out.push(text)
+                continue(at + 2, at + 2)
+            }
+        }
+        continue(at + 1, start)
+    }
+    out
+}
+
+priv fn decode_dollar_escapes(value: str) -> str {
+    value.replace("\\$", "$")
+}
+
+/// `env` as a dotenv file: keys sorted, each value in the plainest form that reads back the same.
+pub fn serialize_dotenv(env: Map<str, str>) -> str fails { Unrepresentable } {
+    let keys: Vec<str> = []
+    for key in env.keys_view() {
+        keys.push(key.clone())
+    }
+    keys.sort()
+    if keys.is_empty() { return "\n" }
+    let out = ""
+    for key in keys {
+        let value: str = env.get_cloned(key) ?? ""
+        let formatted = format_value(value, key)?
+        if parse_value(formatted) != value { fail Unrepresentable { key: key.clone() } }
+        out.push("$key=$formatted\n")
+    }
+    out
+}
+
+priv fn format_value(value: str, key: str) -> str fails { Unrepresentable } {
+    if value.contains("\0") { fail Unrepresentable { key: key.clone() } }
+    if value.is_empty() { return "" }
+    let safe = escape_dollar_expansions(value)
+    if can_use_unquoted(value) { return safe }
+    let line_break = value.contains("\n") || value.contains("\r")
+    if !line_break && !value.contains("'") && !odd_backslashes_before(value, value.len()) { return "'$safe'" }
+    if !value.contains("\"") && !value.contains("\\") {
+        let escaped = safe.replace("\n", "\\n").replace("\r", "\\r")
+        return "\"$escaped\""
+    }
+    fail Unrepresentable { key: key.clone() }
+}
+
+priv fn can_use_unquoted(value: str) -> bool {
+    if value.contains("\n") || value.contains("\r") || value.contains("#") { return false }
+    if js_trim(value) != value { return false }
+    quote_of(value).is_none()
+}
+
+priv fn escape_dollar_expansions(value: str) -> str {
+    let out = ""
+    loop (at: u64 = 0, start: u64 = 0) {
+        if at + 1 >= value.len() {
+            out.push(value[start..])
+            break
+        }
+        if value.byte(at) == '$' {
+            out.push(value[start..at])
+            out.push("\\$$")
+            continue(at + 1, at + 1)
+        }
+        continue(at + 1, start)
+    }
+    out
+}
