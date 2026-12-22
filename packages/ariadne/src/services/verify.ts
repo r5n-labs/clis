@@ -5,6 +5,7 @@ import { parseConfig } from "../domain/config";
 import { availablePacks } from "../domain/packs";
 import type { AriConfig, GateKind, GateResult, Task, TaskRecord } from "../domain/types";
 import { designArtifacts } from "./ari-paths";
+import type { CheckRun, Notify } from "./evidence";
 import { evidenceProblems, reproducibleGates } from "./evidence-integrity";
 import {
   currentGates,
@@ -46,6 +47,7 @@ import { type ScopeBasis, scopeOutcome } from "./verify/scope";
 import { allWindow, baseWindow, changedTaskIds, doneIds, HEAD, startPositions } from "./verify/selection";
 import { decisionReview, signingSource } from "./verify/signatures";
 
+export type { CheckRun } from "./evidence";
 export type { ConfigChange } from "./verify/config-changes";
 export type { AttestedGate } from "./verify/context";
 export {
@@ -59,7 +61,15 @@ export { shortCommit } from "./verify/record-history";
 export { REF_CONFIG_INVALID, rangePolicy } from "./verify/ref-config";
 export { NOT_RERUN } from "./verify/reproduce";
 export type VerifyMode = { kind: "base"; ref: string } | { kind: "all" } | { kind: "local" };
-export type GateVerification = { gate: GateKind; recorded: boolean; current: boolean; ok: boolean; details: string[] };
+export type VerifyOptions = { notify?: Notify };
+export type GateVerification = {
+  gate: GateKind;
+  recorded: boolean;
+  current: boolean;
+  ok: boolean;
+  details: string[];
+  failing?: CheckRun[];
+};
 export type TaskVerification = {
   task: string;
   status: string;
@@ -94,7 +104,7 @@ const INVALID_STATUS = "invalid";
 const NO_EVIDENCE = "the task is done but has no stage evidence";
 const NO_FINDINGS: Findings = { attested: [], problems: [] };
 
-export async function verify(root: string, mode: VerifyMode): Promise<VerifyReport> {
+export async function verify(root: string, mode: VerifyMode, options: VerifyOptions = {}): Promise<VerifyReport> {
   const ref = mode.kind === "base" ? mode.ref : null;
   const empty: VerifyReport = { configChanges: [], failed: [], mode: mode.kind, ref, tasks: [], uncovered: [] };
   const initialised = existsSync(join(root, ARI_DIRECTORY));
@@ -109,6 +119,7 @@ export async function verify(root: string, mode: VerifyMode): Promise<VerifyRepo
     checkout: checkoutGuard(),
     config,
     gates: new Map(),
+    notify: options.notify,
     packs,
     results: new Map(),
     root,
@@ -355,5 +366,7 @@ async function settle(plan: Plan): Promise<TaskVerification> {
 
 function verification(recorded: GateResult, outcome: GateOutcome): GateVerification {
   const ok = outcome.current === recorded.ok && outcome.details.length === 0;
-  return { current: outcome.current, details: outcome.details, gate: recorded.gate, ok, recorded: recorded.ok };
+  const gate = { current: outcome.current, details: outcome.details, gate: recorded.gate, ok, recorded: recorded.ok };
+  const failing = outcome.failing ?? [];
+  return failing.length === 0 ? gate : { ...gate, failing };
 }

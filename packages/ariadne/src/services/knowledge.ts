@@ -1,12 +1,12 @@
 import { readFileSync } from "node:fs";
-import { Exit, FAILURE_EXIT_CODE } from "@r5n/cli-core";
+import { Exit, errorCode, FAILURE_EXIT_CODE } from "@r5n/cli-core";
 import { rankBm25 } from "../domain/bm25";
 import { type EntryFilter, filterEntries, NO_FILTER } from "../domain/entry-filter";
 import { INSTRUCTION_IDS, slugify, uniqueId } from "../domain/ids";
 import { KNOWLEDGE_KINDS, parseEntry, serialiseEntry } from "../domain/knowledge";
 import { isLocalId } from "../domain/quote";
 import { utf8ByteLength } from "../domain/tokens";
-import type { KnowledgeEntry, KnowledgeKind, Task } from "../domain/types";
+import type { AriConfig, KnowledgeEntry, KnowledgeKind, Task } from "../domain/types";
 import { readEnum, readNonEmptyString, readWrittenGlobList, ValidationError, withValidation } from "../domain/validate";
 import { type Clock, systemClock } from "./clock";
 import {
@@ -43,12 +43,15 @@ export type KnowledgeMatch = { entry: KnowledgeEntry; score: number };
 export type KnowledgeSearch = { query: string; matches: KnowledgeMatch[] };
 export type KnowledgeView = { entry: KnowledgeEntry; uses: number };
 export type ListOptions = { all?: boolean; filter?: EntryFilter; files?: readonly string[] };
-export type ArchiveOptions = { force?: boolean };
+export type ArchiveOptions = { force?: boolean; supersededBy?: string };
 export type AddOptions = { clock?: Clock; sources?: readonly string[]; guard?: EntryGuard };
 export type KnowledgeBudget = { maxBytes: number; hint: string };
 export type CreateOptions = { guard?: EntryGuard; budget: KnowledgeBudget | null };
 
+export const KNOWLEDGE_ARCHIVED = "KnowledgeArchived";
+
 const KNOWLEDGE_OVER_BUDGET = "KnowledgeOverBudget";
+const NOTE_HINT = "Shorten the text or fix the --kind and --scope values";
 const PROTECTED_KINDS: readonly KnowledgeKind[] = ["constraint", "decision"];
 const KNOWLEDGE_DIRECTORY = ".ari/knowledge/";
 const INSTRUCTION_NAMED = "KnowledgeInstructionName";
@@ -155,10 +158,18 @@ export function protectedDraftBytes(drafts: readonly EntryDraft[]): number {
   return drafts.filter(isProtected).reduce((sum, draft) => sum + utf8ByteLength(draft.text), 0);
 }
 
-function requireProtectedRoom(root: string, draft: EntryDraft, budget: KnowledgeBudget | null): void {
+export function requireProtectedRoom(
+  root: string,
+  draft: EntryDraft,
+  budget: KnowledgeBudget | null,
+  retired: readonly string[] = [],
+): void {
   if (budget === null || !isProtected(draft)) return;
-  const total = protectedBytes(listKnowledge(root)) + protectedDraftBytes([draft]);
-  if (total <= budget.maxBytes) return;
+  const entries = listKnowledge(root);
+  const before = protectedBytes(entries);
+  const kept = entries.filter((entry) => !retired.includes(entry.id));
+  const total = protectedBytes(kept) + protectedDraftBytes([draft]);
+  if (total <= budget.maxBytes || total <= before) return;
   throw new Exit(
     `Constraints and decisions would hold ${total} bytes of active text, over knowledge.maxBytes (${budget.maxBytes})`,
     budget.hint,
@@ -167,7 +178,7 @@ function requireProtectedRoom(root: string, draft: EntryDraft, budget: Knowledge
   );
 }
 
-function budgetFor(maxBytes: number, sources: readonly string[]): KnowledgeBudget {
+export function budgetFor(maxBytes: number, sources: readonly string[]): KnowledgeBudget {
   return { hint: sources.length > 0 ? TASK_NOTE_HINT : NO_TASK_HINT, maxBytes };
 }
 
@@ -234,11 +245,13 @@ export function splitGlobList(value: string): string[] {
   return globs.filter((glob) => glob.length > 0);
 }
 
+export function noteDraft(config: AriConfig, input: EntryDraft): EntryDraft {
+  return withValidation("note", NOTE_HINT, () => readDraft(input, "note", config.knowledge.maxEntryBytes));
+}
+
 export function addKnowledge(root: string, state: string, input: EntryDraft, options: AddOptions = {}): KnowledgeEntry {
   const config = readConfig(root);
-  const draft = withValidation("note", "Shorten the text or fix the --kind and --scope values", () =>
-    readDraft(input, "note", config.knowledge.maxEntryBytes),
-  );
+  const draft = noteDraft(config, input);
   const created = dateOf((options.clock ?? systemClock)());
   const origin = { created, sources: [...(options.sources ?? [])], supersedes: [] };
   const budget = budgetFor(config.knowledge.maxBytes, origin.sources);
@@ -260,9 +273,7 @@ export async function addLocalNote(root: string, input: EntryDraft, options: Add
   const config = readConfig(root);
   const state = await stateDirectory(root);
   const local = await localDirectory(root);
-  const draft = withValidation("note", "Shorten the text or fix the --kind and --scope values", () =>
-    readDraft(input, "note", config.knowledge.maxEntryBytes),
-  );
+  const draft = noteDraft(config, input);
   const created = dateOf((options.clock ?? systemClock)());
   const sources = activeSources(root, state);
   return withLocalLock(local, () => {
@@ -275,7 +286,7 @@ export async function addLocalNote(root: string, input: EntryDraft, options: Add
   });
 }
 
-function activeSources(root: string, state: string): string[] {
+export function activeSources(root: string, state: string): string[] {
   const active = readActive(state)?.task;
   return active !== undefined && taskIds(root).includes(active) ? [active] : [];
 }
@@ -319,7 +330,7 @@ export async function archiveKnowledge(
 ): Promise<KnowledgeEntry> {
   if (isLocalId(id)) {
     return withLocalLock(local, () => {
-      const result = archivedEntry(requireAnyEntry(root, local, id), options);
+      const result = archivedEntry(requireAnyEntry(root, local, id), { force: options.force });
       rewriteLocalEntry(local, result);
       return result;
     });
@@ -328,6 +339,7 @@ export async function archiveKnowledge(
   const state = await stateDirectory(root);
   return withSleepLock(state, () => {
     const result = archivedEntry(requireEntry(root, id), options);
+    if (result.supersededBy !== null) requireSuccessor(root, result.supersededBy, id);
     rewriteEntry(root, result);
     return result;
   });
@@ -335,16 +347,63 @@ export async function archiveKnowledge(
 
 function archivedEntry(entry: KnowledgeEntry, options: ArchiveOptions): KnowledgeEntry {
   const { id } = entry;
+  const successor = options.supersededBy ?? null;
+  if (entry.status === "archived" && successor !== null) {
+    throw new Exit(
+      `Knowledge entry "${id}" is already archived`,
+      `Run 'ari memory ${id} --unarchive' first, then archive it with --superseded-by`,
+      FAILURE_EXIT_CODE,
+      { tag: KNOWLEDGE_ARCHIVED },
+    );
+  }
   if (entry.status === "archived") {
     throw new Exit(`Knowledge entry "${id}" is already archived`, "Run 'ari memory' to see the active entries");
   }
   if (isProtected(entry) && options.force !== true) {
     throw new Exit(
       `Knowledge entry "${id}" is a ${entry.kind}; ${entry.kind} entries are archived only on purpose`,
-      `Run 'ari memory ${id} --archive --force' if it no longer holds`,
+      successor === null
+        ? `Run 'ari memory ${id} --archive --force' if it no longer holds`
+        : `Run 'ari memory ${id} --archive --force --superseded-by ${successor}' if it no longer holds`,
     );
   }
-  return archived(entry, null);
+  return archived(entry, successor);
+}
+
+function requireSuccessor(root: string, id: string, replaced: string): void {
+  const successor = requireChangeableEntry(root, id);
+  if (successor.status === "active") return;
+  const reached = activeSuccessor(root, successor);
+  const holds = reached === replaced ? null : reached;
+  throw new Exit(
+    `Knowledge entry "${id}" is archived, so it cannot supersede "${replaced}"`,
+    holds === null
+      ? `Run 'ari memory ${id} --unarchive' first, or archive "${replaced}" without --superseded-by`
+      : `It is superseded by "${holds}"; pass --superseded-by ${holds} to link the entry that holds now`,
+    FAILURE_EXIT_CODE,
+    { tag: KNOWLEDGE_ARCHIVED },
+  );
+}
+
+export function activeSuccessor(root: string, entry: KnowledgeEntry): string | null {
+  const ids = new Set(knowledgeIds(root));
+  const seen = new Set([entry.id]);
+  for (let next = entry.supersededBy; next !== null && ids.has(next) && !seen.has(next); ) {
+    seen.add(next);
+    const successor = readableEntry(root, next);
+    if (successor?.status === "active") return successor.id;
+    next = successor?.supersededBy ?? null;
+  }
+  return null;
+}
+
+function readableEntry(root: string, id: string): KnowledgeEntry | null {
+  try {
+    return storedEntry(root, id);
+  } catch (error) {
+    if (error instanceof Exit || errorCode(error) !== undefined) return null;
+    throw error;
+  }
 }
 
 export function requireAnyEntry(root: string, local: string, id: string): KnowledgeEntry {
@@ -356,9 +415,24 @@ export function requireAnyEntry(root: string, local: string, id: string): Knowle
 }
 
 export function requireEntry(root: string, id: string): KnowledgeEntry {
+  requireListed(root, id);
+  return storedEntry(root, id);
+}
+
+export function requireChangeableEntry(root: string, id: string): KnowledgeEntry {
+  requireListed(root, id);
+  requireChangeable(id);
+  return storedEntry(root, id);
+}
+
+function requireListed(root: string, id: string): void {
   readConfig(root);
-  if (knowledgeIds(root).includes(id)) return parseEntry(id, readFileSync(knowledgePath(root, id), "utf8"));
+  if (knowledgeIds(root).includes(id)) return;
   throw new Exit(`Knowledge entry "${id}" does not exist`, "Run 'ari memory --all' to see every entry");
+}
+
+function storedEntry(root: string, id: string): KnowledgeEntry {
+  return parseEntry(id, readFileSync(knowledgePath(root, id), "utf8"));
 }
 
 function roundScore(score: number): number {

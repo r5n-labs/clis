@@ -1,6 +1,18 @@
 import { hashContract } from "../../domain/contract";
-import type { CheckEvidence, Contract, GateResult, Task } from "../../domain/types";
-import { type CommandSpec, describeCheck, runConfigSpecs, runSpecs, type StageExpectation } from "../evidence";
+import { withoutLocalIds } from "../../domain/quote";
+import { withPrivateRedaction } from "../../domain/record";
+import type { CheckEvidence, Contract, GateKind, GateResult, Task } from "../../domain/types";
+import {
+  announcedProgress,
+  type CheckRun,
+  type CommandProgress,
+  type CommandSpec,
+  checkRun,
+  describeCheck,
+  runConfigSpecs,
+  runSpecs,
+  type StageExpectation,
+} from "../evidence";
 import type { CheckKind } from "../evidence-integrity";
 import type { TrustContext } from "../trust/guard";
 import type { TaskHistory } from "./authority";
@@ -15,8 +27,12 @@ export type SettledGate = PlannedOutcome & { runs: false };
 export type RunningGate = PlannedOutcome & { runs: true; stage: string; starts: boolean };
 export type PlannedGate = SettledGate | RunningGate;
 export type StartingGate = RunningGate & { starts: true };
-export type Runner = { kind: string; run: (spec: CommandSpec, expect: StageExpectation) => Promise<CheckEvidence[]> };
+export type Runner = {
+  kind: string;
+  run: (spec: CommandSpec, expect: StageExpectation, progress: CommandProgress) => Promise<CheckEvidence[]>;
+};
 export type Guarded<T> = { value: T; changed: string | null };
+export type RunStep = { task: string; gate: GateKind };
 
 export const NOT_RERUN = "not re-run before the push; ari verify --base <ref> re-runs it";
 
@@ -24,6 +40,20 @@ const INVARIANT_NAME = /^invariants\[(\d+)\]$/;
 const CONTRACT_RUNNER = "contract";
 const CONFIG_RUNNER = "configuration";
 const COMMAND_GATE_ACTION = "re-run a command gate of a project pack";
+const LINE_BREAK = "\n";
+const TAIL_MAX_BYTES = 8192;
+const MAX_DROPPED_CONTINUATION_BYTES = 3;
+const CUT_TAIL_BYTES = TAIL_MAX_BYTES - MAX_DROPPED_CONTINUATION_BYTES;
+const CUT_LINE = "<line cut at the 8 KiB limit>";
+const ESCAPE_CODE_POINT = 0x1b;
+const BELL_CODE_POINT = 0x07;
+const ESCAPE = String.fromCodePoint(ESCAPE_CODE_POINT);
+const BELL = String.fromCodePoint(BELL_CODE_POINT);
+const TERMINAL_SEQUENCES = new RegExp(
+  `${ESCAPE}(?:\\[[0-?]*[ -/]*[@-~]|\\][^${BELL}${ESCAPE}]*(?:${BELL}|${ESCAPE}\\\\)?|[ -/]*[0-~])`,
+  "g",
+);
+const redactOutput = withPrivateRedaction(withoutLocalIds);
 
 export async function reproducedTask(
   context: VerifyContext,
@@ -90,13 +120,36 @@ export function settledGate(recorded: GateResult, outcome: GateOutcome): Settled
 export function configRunner(trust: TrustContext): Runner {
   return {
     kind: CONFIG_RUNNER,
-    run: (spec, expect) => runConfigSpecs(trust, COMMAND_GATE_ACTION, [spec], expect, trust.root),
+    run: (spec, expect, progress) => runConfigSpecs(trust, COMMAND_GATE_ACTION, [spec], expect, trust.root, progress),
   };
+}
+
+export function gateProgress(context: VerifyContext, task: string, gate: GateKind): CommandProgress {
+  return announcedProgress(`${task} ${gate}`, context.notify);
+}
+
+export function failingRuns(evidence: readonly CheckEvidence[]): CheckRun[] {
+  return evidence
+    .filter((check) => !check.ok)
+    .map((check) => ({ ...checkRun(check), outputTail: publicTail(check.outputTail) }));
+}
+
+function publicTail(tail: string): string {
+  const lines = tail.split(LINE_BREAK);
+  const kept = Buffer.byteLength(tail) < CUT_TAIL_BYTES ? lines : [CUT_LINE, ...lines.slice(1)];
+  return redactOutput(kept.join(LINE_BREAK)).split(LINE_BREAK).map(redactedAsShown).join(LINE_BREAK);
+}
+
+function redactedAsShown(line: string): string {
+  const shown = line.replace(TERMINAL_SEQUENCES, "");
+  if (shown === line) return line;
+  const redacted = redactOutput(shown);
+  return redacted === shown ? line : redacted;
 }
 
 export async function sharedRun(
   context: VerifyContext,
-  task: string,
+  step: RunStep,
   spec: CommandSpec,
   expect: StageExpectation,
   runner: Runner,
@@ -105,9 +158,10 @@ export async function sharedRun(
   const known = context.results.get(key);
   if (known !== undefined) return known;
   if (context.checkout.disturbance !== null) return null;
-  const pending = guardedRun(context, task, spec.name, () => runOne(context.root, spec, expect, runner)).then(
-    ({ changed, value }) => ({ changed, evidence: value }),
-  );
+  const progress = gateProgress(context, step.task, step.gate);
+  const pending = guardedRun(context, step.task, spec.name, () =>
+    runOne(context.root, spec, expect, runner, progress),
+  ).then(({ changed, value }) => ({ changed, evidence: value }));
   context.results.set(key, pending);
   return pending;
 }
@@ -143,8 +197,10 @@ async function rerun(
   recorded: readonly CheckEvidence[],
 ): Promise<GateOutcome> {
   const details: string[] = [];
+  const failing: CheckRun[] = [];
   let current = true;
   const runner = contractRunner(context.root);
+  const step: RunStep = { gate: kind, task: contract.id };
   for (const check of recorded) {
     const run = contractCommand(contract, kind, check.name);
     if (run === null) continue;
@@ -152,7 +208,7 @@ async function rerun(
       contract.checks.find((candidate) => candidate.name === check.name)?.timeoutSeconds ??
       context.config.checkTimeoutSeconds;
     const spec = { name: check.name, run, timeoutSeconds };
-    const shared = await sharedRun(context, contract.id, spec, check.expect, runner);
+    const shared = await sharedRun(context, step, spec, check.expect, runner);
     if (shared === null) {
       current = false;
       details.push(notRun(check.name, context.checkout.disturbance));
@@ -160,15 +216,16 @@ async function rerun(
     }
     const now = { ...shared.evidence, name: check.name };
     current &&= now.ok;
+    failing.push(...failingRuns([now]));
     if (shared.changed !== null) details.push(changedCheckout(check.name, shared.changed));
     if (now.ok === check.ok) continue;
     details.push(now.ok ? `${check.name} now meets its expectation (${check.expect})` : describeCheck(now));
   }
-  return { current, details };
+  return { current, details, failing };
 }
 
 function contractRunner(root: string): Runner {
-  return { kind: CONTRACT_RUNNER, run: (spec, expect) => runSpecs([spec], expect, root) };
+  return { kind: CONTRACT_RUNNER, run: (spec, expect, progress) => runSpecs([spec], expect, root, progress) };
 }
 
 async function runOne(
@@ -176,8 +233,9 @@ async function runOne(
   spec: CommandSpec,
   expect: StageExpectation,
   runner: Runner,
+  progress: CommandProgress,
 ): Promise<CheckEvidence> {
-  const [evidence] = await runner.run(spec, expect);
+  const [evidence] = await runner.run(spec, expect, progress);
   if (evidence === undefined) throw new Error(`Running ${spec.name} (${spec.run}) in ${root} recorded no evidence`);
   return evidence;
 }

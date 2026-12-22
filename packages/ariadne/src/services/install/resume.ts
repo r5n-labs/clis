@@ -3,7 +3,7 @@ import { startCommand } from "../../domain/commands";
 import type { Task } from "../../domain/types";
 import { readSleepFacts } from "../sleep";
 import { sleepDue } from "../sleep-due";
-import { changesKnowledge, isWorkEntry, readLedger, undoneBy } from "../sleep-ledger";
+import { changesKnowledge, isNoteSupersede, isWorkEntry, readLedger, undoneBy } from "../sleep-ledger";
 import { listTasks, readActive, readConfig, stateDirectory } from "../store";
 import { claimsElsewhere } from "../worktrees";
 
@@ -57,7 +57,9 @@ async function sleepDueNow(root: string): Promise<boolean> {
 function hasUndoableSleep(state: string): boolean {
   const entries = readLedger(state);
   const undone = undoneBy(entries);
-  return entries.some((entry) => isWorkEntry(entry) && !undone.has(entry.id) && changesKnowledge(entry));
+  return entries.some(
+    (entry) => isWorkEntry(entry) && !undone.has(entry.id) && changesKnowledge(entry) && !isNoteSupersede(entry),
+  );
 }
 
 async function quietly<T>(read: () => T | Promise<T>): Promise<T | null> {

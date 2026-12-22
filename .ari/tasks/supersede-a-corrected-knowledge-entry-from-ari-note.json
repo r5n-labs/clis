@@ -1,0 +1,507 @@
+{
+  "approvals": [],
+  "attempts": 0,
+  "base": "996ef10cc76c7a3f5e6f9e70c097f4adba2e9131",
+  "contractHash": "ae471b6d5c8b58db77e8c3c0d095397a14435320e1e1195fba77aca8db2f3f4c",
+  "evidence": [
+    {
+      "at": "2026-12-21T14:45:44.808Z",
+      "gates": [
+        {
+          "checks": [],
+          "details": [],
+          "gate": "artifact",
+          "ok": true,
+          "summary": ".ari/designs/supersede-a-corrected-knowledge-entry-from-ari-note.md has 28470 bytes, 7 required sections filled, 8 criteria traced"
+        },
+        {
+          "checks": [
+            {
+              "command": "claude -p {prompt} --tools Read,Grep,Glob --permission-mode dontAsk --strict-mcp-config --model opus",
+              "durationMs": 62182,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "review:claude",
+              "ok": true,
+              "outputSha256": "72c8cc66f73ea7bfc8aea33359219abc54190a9ad1833667672d1ae613871695",
+              "outputTail": "```json\n{\"verdict\":\"pass\",\"findings\":[{\"severity\":\"minor\",\"file\":\".ari/designs/supersede-a-corrected-knowledge-entry-from-ari-note.md\",\"line\":null,\"summary\":\"The note reads the inherited kind and scope before it takes the locks and does not read them again under the locks. If someone edits the old entry's kind or scope while the note waits, the new entry gets the stale values. Only the archive and protection checks are repeated. The design lists this under Risks. It is acceptable at this stage, but the implementation could resolve the defaults again under the sleep lock at little cost.\"},{\"severity\":\"minor\",\"file\":\".ari/designs/supersede-a-corrected-knowledge-entry-from-ari-note.md\",\"line\":null,\"summary\":\"Design point 2 rewords HISTORY_HINT for the bare undo and for 'already undone by'. The import-undo hint still tells users to run a bare 'ari memory --sleep --undo' for 'the later sleep entry', and that command now skips a note supersede. The design admits this and puts it out of scope. A user who follows that hint after a note supersede is sent to a command that will not undo the note, although nothing is written or lost.\"},{\"severity\":\"info\",\"file\":\".ari/designs/supersede-a-corrected-knowledge-entry-from-ari-note.md\",\"line\":null,\"summary\":\"Where the design builds the ledger creation it writes `replaces: [old]`, but Creation.replaces is string[]. The implementation must pass old.id. The contract asks for `replaces: [<id>]`.\"},{\"severity\":\"info\",\"file\":null,\"line\":null,\"summary\":\"Checked against the code at the base: the ledger schema accepts kind 'apply' with proposal null. sleep-apply always writes a proposal hash and the pass writes kind 'pass', so isNoteSupersede picks out note entries correctly. Adding `&& after > before` to requireProtectedRoom gives a plain note the same result as today. survivorFinder and creditedUses already follow supersededBy. The lock order sleep → ids → local matches applyProposal and the documented order. The supersedes usage checks sit in noteDocument before readText, so they run before --file is opened.\"}]}\n```",
+              "timedOut": false
+            }
+          ],
+          "details": [
+            "minor .ari/designs/supersede-a-corrected-knowledge-entry-from-ari-note.md: The note reads the inherited kind and scope before it takes the locks and does not read them again under the locks. If someone edits the old entry's kind or scope while the note waits, the new entry gets the stale values. Only the archive and protection checks are repeated. The design lists this under Risks. It is acceptable at this stage, but the implementation could resolve the defaults again under the sleep lock at little cost.",
+            "minor .ari/designs/supersede-a-corrected-knowledge-entry-from-ari-note.md: Design point 2 rewords HISTORY_HINT for the bare undo and for 'already undone by'. The import-undo hint still tells users to run a bare 'ari memory --sleep --undo' for 'the later sleep entry', and that command now skips a note supersede. The design admits this and puts it out of scope. A user who follows that hint after a note supersede is sent to a command that will not undo the note, although nothing is written or lost.",
+            "info .ari/designs/supersede-a-corrected-knowledge-entry-from-ari-note.md: Where the design builds the ledger creation it writes `replaces: [old]`, but Creation.replaces is string[]. The implementation must pass old.id. The contract asks for `replaces: [<id>]`.",
+            "info: Checked against the code at the base: the ledger schema accepts kind 'apply' with proposal null. sleep-apply always writes a proposal hash and the pass writes kind 'pass', so isNoteSupersede picks out note entries correctly. Adding `&& after > before` to requireProtectedRoom gives a plain note the same result as today. survivorFinder and creditedUses already follow supersededBy. The lock order sleep → ids → local matches applyProposal and the documented order. The supersedes usage checks sit in noteDocument before readText, so they run before --file is opened."
+          ],
+          "gate": "review",
+          "ok": true,
+          "summary": "the review agent claude passed the change"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "0 changed files inside the scope"
+        }
+      ],
+      "stage": "design",
+      "testHashes": {
+        "packages/ariadne/tests/cli/install-summary.test.ts": "61170c3c19ea07c8f89031f9a9ea96bc3cf4b92443c405f8ed2547e92a86504b",
+        "packages/ariadne/tests/cli/memory.test.ts": "cec4e62e607b9660f732c4d8224452c51e7ce86a40e5be1897c03936ccb021d1",
+        "packages/ariadne/tests/memory/helpers.ts": "0e6b8738a314e451dfd3e1e020af5737cfca31f453f0412bcd1a5ce8b4197b51",
+        "packages/ariadne/tests/memory/memory-locks.test.ts": "28063bd58da85ac56b496d8cb2af40c72a12422f12ed4f5e20b6497e578c5e4a",
+        "packages/ariadne/tests/memory/sleep-undo.test.ts": "5ecac23a2353810d735558d9a6a5b0fbf3b0e40fbce96d10c5ed226e34d118ec"
+      },
+      "treeHash": "e84457c9b040900074b526312be4ff4c6b7f844a"
+    },
+    {
+      "at": "2026-12-21T15:44:25.537Z",
+      "gates": [
+        {
+          "checks": [],
+          "details": [],
+          "gate": "criteria",
+          "ok": true,
+          "summary": "8 criteria bound to existing checks"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun test packages/ariadne/tests/memory/note-supersede.test.ts --timeout 30000",
+              "durationMs": 8982,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "note-supersede",
+              "ok": true,
+              "outputSha256": "2d5717597a85c4ae5bc9b19bfece942b19eb043645a5a3e031838436e2e398c9",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 20 pass\n 0 fail\n 117 expect() calls\nRan 20 tests across 1 file. [8.97s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/memory/archive-superseded-by.test.ts --timeout 30000",
+              "durationMs": 3575,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "superseded-by",
+              "ok": true,
+              "outputSha256": "bfcfaeab048a758c52313883ffc41a0acd46a3234be35452c525faa61545a5d5",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 13 pass\n 0 fail\n 82 expect() calls\nRan 13 tests across 1 file. [3.57s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/memory/memory-locks.test.ts --timeout 30000",
+              "durationMs": 27385,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "locks",
+              "ok": true,
+              "outputSha256": "1531e4e160010fa94d44d18a05c16b824f20ded87e3c37e15ceaa6ea7ab487b4",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 6 pass\n 0 fail\n 20 expect() calls\nRan 6 tests across 1 file. [27.38s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/memory/sleep-undo.test.ts packages/ariadne/tests/cli/install-summary.test.ts --timeout 30000",
+              "durationMs": 37768,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "undo-default",
+              "ok": true,
+              "outputSha256": "b5549614f90e362402b2533f8264dc45610889a642b1b75d755a6c6479409cc7",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 22 pass\n 0 fail\n 112 expect() calls\nRan 22 tests across 2 files. [37.76s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/cli/memory.test.ts packages/ariadne/tests/cli/command-drift.test.ts packages/ariadne/tests/cli/help.test.ts --timeout 30000",
+              "durationMs": 36695,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "surface",
+              "ok": true,
+              "outputSha256": "52b26b9b43b4101b4f6411f3b82b9de54ba945784c61ca763e99203fa57492fc",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 88 pass\n 0 fail\n 1850 expect() calls\nRan 88 tests across 3 files. [36.69s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/memory/note.test.ts packages/ariadne/tests/memory/knowledge.test.ts packages/ariadne/tests/memory/knowledge-budget.test.ts packages/ariadne/tests/memory/sleep-ledger.test.ts packages/ariadne/tests/memory/instruction-named.test.ts packages/ariadne/tests/cli/local-knowledge.test.ts packages/ariadne/tests/cli/note-input.test.ts packages/ariadne/tests/cli/agents-block.test.ts packages/ariadne/tests/hooks/session-start.test.ts --timeout 30000",
+              "durationMs": 68046,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "unchanged",
+              "ok": true,
+              "outputSha256": "5a0a29e3da9106b49f9257dee8f336c3c414505511495b63e2106aa81d900339",
+              "outputTail": "bun test v1.4.5 (a7733435c)\n\n 81 pass\n 0 fail\n 627 expect() calls\nRan 81 tests across 9 files. [68.04s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun -e 'import { readFileSync } from \"node:fs\"; const lines = (id) => readFileSync(`.ari/knowledge/${id}.md`, \"utf8\").split(\"\\n\"); const old = lines(\"bun-reads-bunfig-toml-preload-included\"); const next = lines(\"bun-resolves-a-relative-preload-in\"); const linked = old.includes(`status: \"archived\"`) && old.includes(`supersededBy: \"bun-resolves-a-relative-preload-in\"`) && old.some((line) => line.startsWith(\"Bun reads bunfig.toml (preload included)\")) && next.includes(`status: \"active\"`) && next.includes(\"supersedes: []\") && next.includes(\"supersededBy: null\"); if (!linked) { console.error(\"bun-reads-bunfig-toml-preload-included is not archived with supersededBy bun-resolves-a-relative-preload-in beside an active successor\"); process.exit(1); }'",
+              "durationMs": 13,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "bun-pair",
+              "ok": true,
+              "outputSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "outputTail": "",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "checks",
+          "ok": true,
+          "summary": "7 of 7 checks passed"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun check",
+              "durationMs": 129,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[0]",
+              "ok": true,
+              "outputSha256": "bbb96f327c3d18be36baa26daea955fd265f168991303bb32209f945c82c824a",
+              "outputTail": "note: tsconfig.json has no files of its own. Checked the projects it references, like tsc -b.\n✓ No type errors in 1,545 files across 7 projects [217.66ms]",
+              "timedOut": false
+            },
+            {
+              "command": "bun biome check packages/ariadne",
+              "durationMs": 308,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[1]",
+              "ok": true,
+              "outputSha256": "fc139094d2c8b3b4f3e9f10b6dcd3d136d08986b4b11527d17407e46bf7a1823",
+              "outputTail": "Checked 622 files in 236ms. No fixes applied.",
+              "timedOut": false
+            },
+            {
+              "command": "bun run lint:size",
+              "durationMs": 105,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[2]",
+              "ok": true,
+              "outputSha256": "d9cb1e521ca4d04fb7d95d256dc48b1ab2464ff31a4b260be201865f24cbbbdd",
+              "outputTail": "$ bun tools/scripts/check-file-size.ts\nChecked 1299 tracked TypeScript files; none exceeds 1000 lines.",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "invariants",
+          "ok": true,
+          "summary": "3 of 3 invariants passed"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "21 changed files inside the scope"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "locked",
+          "ok": true,
+          "summary": "14 locked files unchanged"
+        }
+      ],
+      "stage": "implement",
+      "testHashes": {
+        "packages/ariadne/tests/cli/install-summary.test.ts": "1e94d78a16f649c4fb0f701631ba7a5ffeb3fa98bb27cefa164d2a075e7c8802",
+        "packages/ariadne/tests/cli/memory.test.ts": "bf9328267b9d336d9286f3ab3182e2a59eec90bf8ee7392037d74a432997121b",
+        "packages/ariadne/tests/memory/archive-superseded-by.test.ts": "bae4b259047f9f7e9594fac2bb445666135202b18622e87cc392b229ae8bb190",
+        "packages/ariadne/tests/memory/helpers.ts": "0e6b8738a314e451dfd3e1e020af5737cfca31f453f0412bcd1a5ce8b4197b51",
+        "packages/ariadne/tests/memory/memory-locks.test.ts": "0815b48d6236eeee27857c6433a5fc7b78489a5f165f988dfc628157670bc712",
+        "packages/ariadne/tests/memory/note-supersede.test.ts": "040d156f1786ed55a16811affaf0a87394c6fb4cc29828998972ddc7531100fe",
+        "packages/ariadne/tests/memory/sleep-undo.test.ts": "4d47c9b488b0ee1346fe214d098f927142619a17445224d70b3cd0ea7c452a15"
+      },
+      "treeHash": "9e950724e7f4735a82ec2c0395b28fab8590f876"
+    },
+    {
+      "at": "2026-12-21T23:08:23.503Z",
+      "gates": [
+        {
+          "checks": [
+            {
+              "command": "claude -p {prompt} --tools Read,Grep,Glob --permission-mode dontAsk --strict-mcp-config --model opus",
+              "durationMs": 89520,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "review:claude",
+              "ok": true,
+              "outputSha256": "d0fc1050121c71c264fd51ddd69dea70bae7d750b3c72e868a3622bf6824e80f",
+              "outputTail": "{\"verdict\":\"pass\",\"findings\":[{\"severity\":\"minor\",\"file\":\"packages/ariadne/src/services/memory-import/undo.ts\",\"line\":21,\"summary\":\"The import-undo refusal hints still tell the user to run a bare 'ari memory --sleep --undo' to undo the later sleep entry. Once a note supersede is that entry, the bare form skips it and undoes the latest unrelated pass or --apply instead, which deletes that apply's created entries. The design and the reference's 'Superseding an entry' section document this, and the file is outside the task's scope. The hint should name the blocking ledger id in a follow-up task.\"},{\"severity\":\"info\",\"file\":\"packages/ariadne/src/services/knowledge-supersede.ts\",\"line\":56,\"summary\":\"The inherited kind and scope come from the read made before the locks. Inside the locks the code checks the old entry again only for archive and protection, so an edit to its kind or scope made while the note waits is not inherited. The design lists this as an accepted risk.\"},{\"severity\":\"info\",\"file\":\"packages/ariadne/src/services/documents.ts\",\"line\":165,\"summary\":\"With both --global and --local, '--supersedes' reports '--global and --local exclude each other', not '--supersedes applies only with --global'. AC-2's '--local' case is tested and passes as '--local' without '--global', so this ordering is consistent with the existing note rules.\"}]}",
+              "timedOut": false
+            }
+          ],
+          "details": [
+            "minor packages/ariadne/src/services/memory-import/undo.ts:21: The import-undo refusal hints still tell the user to run a bare 'ari memory --sleep --undo' to undo the later sleep entry. Once a note supersede is that entry, the bare form skips it and undoes the latest unrelated pass or --apply instead, which deletes that apply's created entries. The design and the reference's 'Superseding an entry' section document this, and the file is outside the task's scope. The hint should name the blocking ledger id in a follow-up task.",
+            "info packages/ariadne/src/services/knowledge-supersede.ts:56: The inherited kind and scope come from the read made before the locks. Inside the locks the code checks the old entry again only for archive and protection, so an edit to its kind or scope made while the note waits is not inherited. The design lists this as an accepted risk.",
+            "info packages/ariadne/src/services/documents.ts:165: With both --global and --local, '--supersedes' reports '--global and --local exclude each other', not '--supersedes applies only with --global'. AC-2's '--local' case is tested and passes as '--local' without '--global', so this ordering is consistent with the existing note rules."
+          ],
+          "gate": "review",
+          "ok": true,
+          "summary": "the review agent claude passed the change"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun test packages/ariadne/tests/memory/note-supersede.test.ts --timeout 30000",
+              "durationMs": 12439,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "note-supersede",
+              "ok": true,
+              "outputSha256": "c8848ed15d88ead19b65a708408e8d61d10fe13df860297665b4087e570e91cd",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n\n 21 pass\n 0 fail\n 128 expect() calls\nRan 21 tests across 1 file. [12.42s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/memory/archive-superseded-by.test.ts --timeout 30000",
+              "durationMs": 5081,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "superseded-by",
+              "ok": true,
+              "outputSha256": "0f3c232cacb9196f12149c4db9c88eded934c7a082f65c1f495d0868febb2e1b",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n\n 14 pass\n 0 fail\n 90 expect() calls\nRan 14 tests across 1 file. [5.04s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/memory/memory-locks.test.ts --timeout 30000",
+              "durationMs": 27340,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "locks",
+              "ok": true,
+              "outputSha256": "e81b2babcbddf244c38f499d2cf11b1e807ad257bf308c40f354e0a5b519bb8f",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n\n 6 pass\n 0 fail\n 20 expect() calls\nRan 6 tests across 1 file. [27.33s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/memory/sleep-undo.test.ts packages/ariadne/tests/cli/install-summary.test.ts --timeout 30000",
+              "durationMs": 37199,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "undo-default",
+              "ok": true,
+              "outputSha256": "f8bc26d8e47cc6c3bf7d3e8e015ed7fe42f10fed0ce4a94ba49af7e4cc912e40",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n\n 22 pass\n 0 fail\n 112 expect() calls\nRan 22 tests across 2 files. [37.19s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/cli/memory.test.ts packages/ariadne/tests/cli/command-drift.test.ts packages/ariadne/tests/cli/help.test.ts --timeout 30000",
+              "durationMs": 32119,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "surface",
+              "ok": true,
+              "outputSha256": "30b6d521a746425239567b30199011ef7cc983437f36eda556a70dfa732aa752",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n\n 88 pass\n 0 fail\n 1850 expect() calls\nRan 88 tests across 3 files. [32.11s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/memory/note.test.ts packages/ariadne/tests/memory/knowledge.test.ts packages/ariadne/tests/memory/knowledge-budget.test.ts packages/ariadne/tests/memory/sleep-ledger.test.ts packages/ariadne/tests/memory/instruction-named.test.ts packages/ariadne/tests/cli/local-knowledge.test.ts packages/ariadne/tests/cli/note-input.test.ts packages/ariadne/tests/cli/agents-block.test.ts packages/ariadne/tests/hooks/session-start.test.ts --timeout 30000",
+              "durationMs": 66322,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "unchanged",
+              "ok": true,
+              "outputSha256": "ceeef6df6a794a917658e2bbfa1e8eb4a581d6b169d4587e2772527326facf9a",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n\n 81 pass\n 0 fail\n 627 expect() calls\nRan 81 tests across 9 files. [66.31s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun -e 'import { readFileSync } from \"node:fs\"; const lines = (id) => readFileSync(`.ari/knowledge/${id}.md`, \"utf8\").split(\"\\n\"); const old = lines(\"bun-reads-bunfig-toml-preload-included\"); const next = lines(\"bun-resolves-a-relative-preload-in\"); const linked = old.includes(`status: \"archived\"`) && old.includes(`supersededBy: \"bun-resolves-a-relative-preload-in\"`) && old.some((line) => line.startsWith(\"Bun reads bunfig.toml (preload included)\")) && next.includes(`status: \"active\"`) && next.includes(\"supersedes: []\") && next.includes(\"supersededBy: null\"); if (!linked) { console.error(\"bun-reads-bunfig-toml-preload-included is not archived with supersededBy bun-resolves-a-relative-preload-in beside an active successor\"); process.exit(1); }'",
+              "durationMs": 14,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "bun-pair",
+              "ok": true,
+              "outputSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "outputTail": "",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "checks",
+          "ok": true,
+          "summary": "7 of 7 checks passed"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun check",
+              "durationMs": 137,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[0]",
+              "ok": true,
+              "outputSha256": "2fec4c818c0bc88005c2ee55c8a76e339481859ab83e56e22f895afcc43824c8",
+              "outputTail": "note: tsconfig.json has no files of its own. Checked the projects it references, like tsc -b.\n✓ No type errors in 1,545 files across 7 projects [259.18ms]",
+              "timedOut": false
+            },
+            {
+              "command": "bun biome check packages/ariadne",
+              "durationMs": 313,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[1]",
+              "ok": true,
+              "outputSha256": "edf521d46db9eeb0583dbb93b7b6d0cb7a8775bfc0d61b746e0646b53f4f5884",
+              "outputTail": "Checked 622 files in 243ms. No fixes applied.",
+              "timedOut": false
+            },
+            {
+              "command": "bun run lint:size",
+              "durationMs": 115,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[2]",
+              "ok": true,
+              "outputSha256": "d9cb1e521ca4d04fb7d95d256dc48b1ab2464ff31a4b260be201865f24cbbbdd",
+              "outputTail": "$ bun tools/scripts/check-file-size.ts\nChecked 1299 tracked TypeScript files; none exceeds 1000 lines.",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "invariants",
+          "ok": true,
+          "summary": "3 of 3 invariants passed"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "21 changed files inside the scope"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "locked",
+          "ok": true,
+          "summary": "14 locked files unchanged"
+        }
+      ],
+      "stage": "review",
+      "testHashes": {
+        "packages/ariadne/tests/cli/install-summary.test.ts": "1e94d78a16f649c4fb0f701631ba7a5ffeb3fa98bb27cefa164d2a075e7c8802",
+        "packages/ariadne/tests/cli/memory.test.ts": "bf9328267b9d336d9286f3ab3182e2a59eec90bf8ee7392037d74a432997121b",
+        "packages/ariadne/tests/memory/archive-superseded-by.test.ts": "1241a6c52842c37ba421404aea324927263fc73fc4f6c1d0cd78ca517f162daf",
+        "packages/ariadne/tests/memory/helpers.ts": "0e6b8738a314e451dfd3e1e020af5737cfca31f453f0412bcd1a5ce8b4197b51",
+        "packages/ariadne/tests/memory/memory-locks.test.ts": "0815b48d6236eeee27857c6433a5fc7b78489a5f165f988dfc628157670bc712",
+        "packages/ariadne/tests/memory/note-supersede.test.ts": "268616a98cf29bdc78b1d84ca933a61aa25a639130a91c8f5dcdc7df017b5c51",
+        "packages/ariadne/tests/memory/sleep-undo.test.ts": "4d47c9b488b0ee1346fe214d098f927142619a17445224d70b3cd0ea7c452a15"
+      },
+      "treeHash": "47dbcbad0908dbe76f1e369af2c68535f87c66cf"
+    }
+  ],
+  "gatesHash": "8df452e3eacb7c84eaedfe04a1f297cb4f01dfcbb823373de3783173e1972122",
+  "history": [
+    {
+      "at": "2026-12-21T14:25:51.106Z",
+      "by": null,
+      "detail": null,
+      "stage": null,
+      "type": "created"
+    },
+    {
+      "at": "2026-12-21T14:33:13.735Z",
+      "by": null,
+      "detail": null,
+      "stage": null,
+      "type": "ready"
+    },
+    {
+      "at": "2026-12-21T14:33:13.808Z",
+      "by": null,
+      "detail": "996ef10cc76c7a3f5e6f9e70c097f4adba2e9131",
+      "stage": null,
+      "type": "started"
+    },
+    {
+      "at": "2026-12-21T14:45:44.808Z",
+      "by": null,
+      "detail": null,
+      "stage": "design",
+      "type": "advanced"
+    },
+    {
+      "at": "2026-12-21T15:44:25.537Z",
+      "by": null,
+      "detail": null,
+      "stage": "implement",
+      "type": "advanced"
+    },
+    {
+      "at": "2026-12-21T23:08:23.503Z",
+      "by": null,
+      "detail": null,
+      "stage": "review",
+      "type": "done"
+    }
+  ],
+  "id": "supersede-a-corrected-knowledge-entry-from-ari-note",
+  "journalStats": {
+    "check": 8,
+    "context": 1,
+    "done": 4,
+    "failedAttempts": 0,
+    "foldedDigest": 130140668557911
+  },
+  "knowledgeUsed": [
+    "commits-and-pull-requests-carry-no",
+    "no-source-or-test-file-may",
+    "run-notify-de-duplicates-task-events",
+    "when-a-piece-of-work-is"
+  ],
+  "lastFailure": null,
+  "lockHashes": {
+    "packages/ariadne/src/domain/knowledge.ts": "1709ffc20da84c85fb96871940c7505ffebe3800c0a75bf4c44343dceec10b23",
+    "packages/ariadne/src/services/hooks/session-start.ts": "82aeb10ad82ae65e21d01557ad6c652327c40b99f5ae85a01248bcf6d97b1462",
+    "packages/ariadne/src/services/sleep-ledger-schema.ts": "48b3f025badaf1a4d9fc8ceaad1dce8f7bf6229cdd30f7d7d89ef1085b63776c",
+    "packages/ariadne/src/services/sleep-ledger-types.ts": "05d6b46d75957590404a7d57cb765ebbce3cb66a4ec1aebf9f59b06a56a3b33c",
+    "packages/ariadne/tests/cli/agents-block.test.ts": "ca7b30ebbbb51d1fa733e2bb3882b70f54e90429b95fc70be3d1350425083dbf",
+    "packages/ariadne/tests/cli/local-knowledge.test.ts": "40a51b6300adc6c2335322d53547aa2fcd7a802b0ca137a12a235ce8b9203d0f",
+    "packages/ariadne/tests/cli/note-input.test.ts": "89d6ecc990335452541e2a4974d945b616ada7a13d2446a87c73a9519f42c042",
+    "packages/ariadne/tests/helpers/session-text.ts": "b1df620344d80dc8d78cac0ab4edc303dc3e0b797762b8e4961e8b15f59fdfb3",
+    "packages/ariadne/tests/hooks/session-start.test.ts": "08759e1bee7164a823af278086bc9775132b1a9aa26b66c245a8bb0a4102121c",
+    "packages/ariadne/tests/memory/instruction-named.test.ts": "2087b45206349ae8b804421206062cd2b658ec2546a7c6a56d74a45090314da5",
+    "packages/ariadne/tests/memory/knowledge-budget.test.ts": "aa92ca313ada8760d3591242d3d8b05794932f067e4fce52f6afeb0f8b87c04a",
+    "packages/ariadne/tests/memory/knowledge.test.ts": "8258ca772ca2fcecbeacf59ab2b21a6424cd284594a35d2344a28e587e1ac2c3",
+    "packages/ariadne/tests/memory/note.test.ts": "850beca383faa393764899d3bfb9889c4f8d8a208d61855231e9d2191592def5",
+    "packages/ariadne/tests/memory/sleep-ledger.test.ts": "486325dd7f85750ac01a7375559402109ba3cb373c49647902fcba4853ea2463"
+  },
+  "notes": [
+    {
+      "at": "2026-12-21T15:38:12.368Z",
+      "promoted": false,
+      "text": "The command drift test reads quoted ari commands in source strings with each placeholder replaced by <x>, so a template that puts a placeholder right after a flag ('--force${link}') fuses into an undeclared flag such as --force<x>; write each command form as a whole template string instead."
+    },
+    {
+      "at": "2026-12-21T15:38:12.484Z",
+      "promoted": false,
+      "text": "In ariadne tests, configure(repo, { maxBytes, maxEntryBytes }) must keep maxEntryBytes at or below maxBytes, or every command fails with 'Invalid config: knowledge.maxEntryBytes must not exceed knowledge.maxBytes'; a budget test at a small cap needs a second protected entry so that each text stays under maxEntryBytes."
+    },
+    {
+      "at": "2026-12-21T15:38:12.595Z",
+      "promoted": false,
+      "text": "The review gate reports 'gave no verdict' (no attempt spent) when the review agent prints prose before its JSON object; running ari check or ari done again usually gets a verdict."
+    }
+  ],
+  "question": null,
+  "stage": 2,
+  "stageTestHashes": {
+    "packages/ariadne/tests/cli/install-summary.test.ts": "1e94d78a16f649c4fb0f701631ba7a5ffeb3fa98bb27cefa164d2a075e7c8802",
+    "packages/ariadne/tests/cli/memory.test.ts": "bf9328267b9d336d9286f3ab3182e2a59eec90bf8ee7392037d74a432997121b",
+    "packages/ariadne/tests/memory/archive-superseded-by.test.ts": "1241a6c52842c37ba421404aea324927263fc73fc4f6c1d0cd78ca517f162daf",
+    "packages/ariadne/tests/memory/helpers.ts": "0e6b8738a314e451dfd3e1e020af5737cfca31f453f0412bcd1a5ce8b4197b51",
+    "packages/ariadne/tests/memory/memory-locks.test.ts": "0815b48d6236eeee27857c6433a5fc7b78489a5f165f988dfc628157670bc712",
+    "packages/ariadne/tests/memory/note-supersede.test.ts": "268616a98cf29bdc78b1d84ca933a61aa25a639130a91c8f5dcdc7df017b5c51",
+    "packages/ariadne/tests/memory/sleep-undo.test.ts": "4d47c9b488b0ee1346fe214d098f927142619a17445224d70b3cd0ea7c452a15"
+  },
+  "status": "done"
+}

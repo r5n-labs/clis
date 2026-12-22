@@ -108,6 +108,8 @@ describe("the CI and release AGENTS.md", () => {
       "It sets `ARI_TRUST_CONFIG=1` on the verify step only",
       "that adds no exposure, because the job already runs the pull request's own `bun install` and contract checks",
       "to see why a check failed, run its command",
+      "names each command on stderr as it starts",
+      "the redacted last 60 lines of each failing command's output",
       "`Ariadne Verify` is a required check on `develop`",
       "the `develop only through checked pull requests` ruleset",
       "CI runs on pushes to `main` and `develop`",
@@ -116,6 +118,7 @@ describe("the CI and release AGENTS.md", () => {
     }
     expect(ci).not.toContain("not a required check");
     expect(ci).not.toContain("protect `develop` and `main`");
+    expect(ci).not.toContain("does not print yet");
   });
 
   test("says that a release commit cancels the Release PR run but never a running Release run", () => {

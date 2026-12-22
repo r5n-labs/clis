@@ -3,6 +3,7 @@ import { defineCommand } from "../../define-command";
 import { escapeHidden } from "../../domain/visible-text";
 import { DEFAULT_REPLAY_SINCE, type ReplayReport, replay } from "../../services/replay";
 import {
+  type CheckRun,
   NOT_RERUN,
   shortCommit,
   type VerifyMode,
@@ -12,8 +13,15 @@ import {
 import { projectRoot } from "../shared";
 
 const REPLAY_FORM = "ari verify --replay [--since <ref>]";
+const LINE_BREAK = "\n";
 const LINE_BREAKS = /\n/g;
 const ESCAPED_LINE_BREAK = "\\u000a";
+const PROGRESS_PREFIX = "ari verify: ";
+const LEGACY_WORKFLOW_COMMAND = /##\[/g;
+const FULLWIDTH_LEFT_SQUARE_BRACKET = 0xff3b;
+const INERT_LEGACY_COMMAND = `##${String.fromCodePoint(FULLWIDTH_LEFT_SQUARE_BRACKET)}`;
+const REPORT_GUTTER = "      | ";
+const REPLAY_GUTTER = "    | ";
 
 export const verify = defineCommand({
   name: "verify",
@@ -50,7 +58,7 @@ export const verify = defineCommand({
       if (all || base !== undefined) {
         throw new UsageError(`--replay cannot be combined with ${all ? "--all" : "--base"}`, `Run '${REPLAY_FORM}'`);
       }
-      const report = await replay(await projectRoot(), { since: since ?? DEFAULT_REPLAY_SINCE });
+      const report = await replay(await projectRoot(), { notify: progressLine, since: since ?? DEFAULT_REPLAY_SINCE });
       ctx.output.result(report, renderReplay);
       return report.regressed.length === 0 ? undefined : FAILURE_EXIT_CODE;
     }
@@ -58,11 +66,15 @@ export const verify = defineCommand({
     if (all && base !== undefined) throw new UsageError("--all and --base exclude each other", "Pass one of them");
     const mode: VerifyMode =
       base !== undefined ? { kind: "base", ref: base } : all ? { kind: "all" } : { kind: "local" };
-    const report = await verifyTasks(await projectRoot(), mode);
+    const report = await verifyTasks(await projectRoot(), mode, { notify: progressLine });
     ctx.output.result(report, renderVerify);
     return report.failed.length === 0 && report.uncovered.length === 0 ? undefined : FAILURE_EXIT_CODE;
   },
 });
+
+function progressLine(message: string): void {
+  process.stderr.write(`${PROGRESS_PREFIX}${inert(oneLine(message))}${LINE_BREAK}`);
+}
 
 function renderVerify(report: VerifyReport): string {
   const { configChanges, tasks, uncovered } = report;
@@ -79,10 +91,11 @@ function renderVerify(report: VerifyReport): string {
         `uncovered ${shortCommit(commit)} ${path}: no task's scope and window covers it (requireTask is true at ${policy})`,
     ),
   ];
-  return lines.map(oneLine).join("\n");
+  return lines.map(oneLine).join(LINE_BREAK);
 }
 
 function taskLines(report: VerifyReport): string[] {
+  const shown = new Map<string, string>();
   return report.tasks.flatMap((task) => {
     const stage = task.stage === null ? "" : ` (${task.stage})`;
     const mismatches = task.gates
@@ -90,6 +103,7 @@ function taskLines(report: VerifyReport): string[] {
       .flatMap((gate) => [
         `  ${gate.gate}: recorded ${verdict(gate.recorded)}, now ${verdict(gate.current)}`,
         ...gate.details.map((detail) => `    ${detail}`),
+        ...(gate.failing ?? []).flatMap((run) => outputLines(run, `${task.task} ${gate.gate}`, shown)),
       ]);
     const problems = task.problems.map((problem) => `  ${problem}`);
     const attested = task.attested.map(
@@ -99,6 +113,26 @@ function taskLines(report: VerifyReport): string[] {
     const empty = task.ok && task.gates.length === 0 && !skipped ? " (nothing to reproduce)" : "";
     return [`${task.ok ? "ok" : "FAILED"} ${task.task}${stage}${empty}`, ...problems, ...mismatches, ...attested];
   });
+}
+
+function outputLines(run: CheckRun, where: string, shown: Map<string, string>): string[] {
+  const heading = `    ${run.name} (${run.command})`;
+  const key = JSON.stringify([run.command, run.expect, run.exitCode, run.timedOut, run.outputTail]);
+  const first = shown.get(key);
+  if (first !== undefined) return [inert(`${heading} output: shown above under ${first}`)];
+  shown.set(key, where);
+  const tail = tailLines(run.outputTail, REPORT_GUTTER);
+  if (tail.length === 0) return [inert(`${heading} printed no output`)];
+  return [`${heading} output:`, ...tail].map(inert);
+}
+
+function tailLines(text: string, gutter: string): string[] {
+  const trimmed = text.trimEnd();
+  return trimmed.length === 0 ? [] : trimmed.split(LINE_BREAK).map((line) => `${gutter}${line}`);
+}
+
+function inert(line: string): string {
+  return line.replace(LEGACY_WORKFLOW_COMMAND, INERT_LEGACY_COMMAND);
 }
 
 function oneLine(text: string): string {
@@ -115,20 +149,12 @@ function renderReplay(report: ReplayReport): string {
       `REGRESSED ${task.task}`,
       ...failing.flatMap((check) => [
         `  ${check.name} should ${check.expect}: ${check.command}`,
-        indent(check.outputTail),
+        ...tailLines(check.outputTail, REPLAY_GUTTER),
       ]),
       ...cited,
     ];
   });
-  return [header, ...lines].join("\n");
-}
-
-function indent(text: string): string {
-  return text
-    .trimEnd()
-    .split("\n")
-    .map((line) => `    ${line}`)
-    .join("\n");
+  return [header, ...lines].map((line) => inert(oneLine(line))).join(LINE_BREAK);
 }
 
 function verdict(ok: boolean): string {

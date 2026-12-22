@@ -28,7 +28,7 @@ import { restoreSnapshot } from "../../services/snapshots/restore";
 import { saveSnapshot } from "../../services/snapshots/save";
 import { taskNotes, taskNotesListing } from "../../services/task-notes";
 import { listTasks } from "../../services/workflow";
-import { projectRoot, requireOutsideRun } from "../shared";
+import { projectRoot, requireOutsideRun, SUPERSEDE_IN_RUN_HINT, warned } from "../shared";
 import { renderListing, renderRestore, renderSave, renderView } from "../snapshot-render";
 import { browseMemory } from "./browse";
 import { renderCandidates, renderImportApplied, renderImportUndone } from "./import-render";
@@ -52,6 +52,7 @@ import {
 import { type DueResult, renderApplied, renderDue, renderReport, renderUndone } from "./sleep-render";
 
 const BROWSE_POINTER = "Browse interactively with 'ari memory --browse'.";
+const LINK_COMMAND = "ari memory --archive --superseded-by";
 
 export const memory = defineCommand({
   args: args({
@@ -125,6 +126,10 @@ export const memory = defineCommand({
       description: "List saved snapshots and restores, or show snapshot <id>",
       type: "boolean",
     },
+    supersededBy: {
+      description: "With --archive: the active committed entry that replaces it, recorded as its supersededBy",
+      type: "string",
+    },
     task: {
       description:
         "With the list or --search: only entries learned in this task; with --snapshot or a bare --snapshots: the task (default: the active task)",
@@ -139,7 +144,7 @@ export const memory = defineCommand({
     undo: {
       default: false,
       description:
-        "With --sleep: undo a sleep ledger entry (default: the latest that changed knowledge); with --import: undo an import",
+        "With --sleep: undo a sleep ledger entry (default: the latest pass or --apply that changed knowledge); with --import: undo an import",
       type: "boolean",
     },
   }),
@@ -174,6 +179,9 @@ export const memory = defineCommand({
     const flags: MemoryFlags = ctx.args;
     const request = memoryRequest(flags, ctx.positionals.operands, { json: ctx.json });
     if (request.kind === "restore") requireOutsideRun("ari memory --restore");
+    if (request.kind === "archive" && request.supersededBy !== undefined) {
+      requireOutsideRun(LINK_COMMAND, SUPERSEDE_IN_RUN_HINT);
+    }
     if (request.kind === "browse" && !canPrompt(ctx)) {
       throw new UsageError("ari memory --browse needs a terminal", BROWSE_TERMINAL_HINT);
     }
@@ -208,12 +216,11 @@ async function runRequest(output: Output, root: string, request: MemoryRequest):
     case "browse":
       output.result(await browseMemory(root));
       return;
-    case "archive":
-      output.result(
-        await archiveKnowledge(root, await localDirectory(root), request.id, { force: request.force }),
-        renderArchived,
-      );
+    case "archive": {
+      const options = { force: request.force, supersededBy: request.supersededBy };
+      output.result(await archiveKnowledge(root, await localDirectory(root), request.id, options), renderArchived);
       return;
+    }
     case "unarchive":
       output.result(await restoreKnowledge(root, await localDirectory(root), request.id), renderUnarchived);
       return;
@@ -259,11 +266,6 @@ async function runSleep(output: Output, root: string, options: SleepRequest, led
     return;
   }
   output.result(await consolidate(root, dryRun), renderReport);
-}
-
-function warned<T extends { warnings?: string[] }>(result: T): T {
-  for (const warning of result.warnings ?? []) process.stderr.write(`${warning}\n`);
-  return result;
 }
 
 async function runImport(output: Output, root: string, request: ImportRequest): Promise<void> {

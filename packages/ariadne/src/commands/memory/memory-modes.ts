@@ -2,9 +2,11 @@ import { UsageError } from "@r5n/cli-core";
 import { type EntryFilter, isTier, NO_FILTER } from "../../domain/entry-filter";
 import { globProblem } from "../../domain/glob";
 import { KNOWLEDGE_KINDS } from "../../domain/knowledge";
+import { isLocalId } from "../../domain/quote";
 import type { KnowledgeKind } from "../../domain/types";
 import { isKnowledgeKind, splitGlobList } from "../../services/knowledge";
 import { isTaskId } from "../../services/store";
+import { optionalText } from "../shared";
 
 export type MemoryFlags = {
   all: boolean;
@@ -25,6 +27,7 @@ export type MemoryFlags = {
   sleep: boolean;
   snapshot: boolean;
   snapshots: boolean;
+  supersededBy?: string;
   task?: string;
   tier?: string;
   unarchive: boolean;
@@ -43,7 +46,7 @@ export type MemoryRequest =
   | { kind: "search"; query: string; all: boolean; filter: EntryFilter }
   | { kind: "notes"; id?: string }
   | { kind: "browse" }
-  | { kind: "archive"; id: string; force: boolean }
+  | { kind: "archive"; id: string; force: boolean; supersededBy?: string }
   | { kind: "unarchive"; id: string }
   | { kind: "snapshot"; reason?: string; task?: string }
   | { kind: "snapshots"; task?: string }
@@ -87,6 +90,7 @@ const BROWSE_OTHER_OPTIONS = [
   "kind",
   "path",
   "reason",
+  "supersededBy",
   "task",
   "tier",
   "undo",
@@ -96,7 +100,7 @@ export const BROWSE_TERMINAL_HINT =
   "Without a terminal, read memory with 'ari memory', 'ari memory <id>', 'ari memory --search <words>', 'ari memory --notes [<task>]' or 'ari memory --snapshots [<id>]'.";
 const WORD_SEPARATOR = " ";
 const FORMS: Readonly<Record<Mode | "list" | "show", string>> = {
-  archive: "ari memory <id> --archive [--force]",
+  archive: "ari memory <id> --archive [--force] [--superseded-by <id>]",
   import:
     "ari memory --import [--from <dir>], ari memory --import --apply <file> [--from <dir>] [--dry-run] or ari memory --import --undo [<ledger-id>] [--dry-run]",
   browse: "ari memory --browse",
@@ -128,6 +132,9 @@ export function memoryRequest(
   if (flags.from !== undefined && mode !== "import") {
     throw new UsageError("--from applies only with --import", "Run 'ari memory --import --from <dir>'");
   }
+  if (flags.supersededBy !== undefined && mode !== "archive") {
+    throw usage("--superseded-by applies only with --archive", "archive");
+  }
   if (mode === "import") return importRequest(flags, operands);
   requireDependentOptions(flags, mode, operands);
   switch (mode) {
@@ -139,7 +146,7 @@ export function memoryRequest(
     case "notes":
       return { id: operands[0], kind: "notes" };
     case "archive":
-      return { force: flags.force, id: oneOperand(operands, mode, "an entry id"), kind: "archive" };
+      return archiveRequest(flags, oneOperand(operands, mode, "an entry id"));
     case "unarchive":
       return { id: oneOperand(operands, mode, "an entry id"), kind: "unarchive" };
     case "snapshot":
@@ -291,6 +298,17 @@ function entryRequest(flags: MemoryFlags, operands: readonly string[], filter: E
     `ari memory shows one entry, but got ${operands.length} words`,
     `Run '${FORMS.search}' to search, or '${FORMS.show}' to show one entry`,
   );
+}
+
+function archiveRequest(flags: MemoryFlags, id: string): MemoryRequest {
+  const supersededBy = optionalText(flags.supersededBy, "--superseded-by");
+  if (supersededBy === undefined) return { force: flags.force, id, kind: "archive" };
+  if (supersededBy === id) throw usage("--superseded-by names the entry that it archives", "archive");
+  const local = [id, supersededBy].find(isLocalId);
+  if (local !== undefined) {
+    throw usage(`--superseded-by links committed entries only, but "${local}" is a local entry`, "archive");
+  }
+  return { force: flags.force, id, kind: "archive", supersededBy };
 }
 
 function snapshotRequest(flags: MemoryFlags, operands: readonly string[]): MemoryRequest {
