@@ -43,6 +43,7 @@ import { userHome, userReceipts } from "../integrations/user-paths";
 import { entryAt } from "../paths";
 import type { UninstallMode } from "./execute";
 import type { UninstallRow, UninstallSelection, UninstallTarget } from "./types";
+import { clearUserState, userStateDetail, userStateParts } from "./user-state";
 
 export type AgentHeld = "held" | "unreadable" | "none";
 export type SurveyedAgent = { held: AgentHeld; receipt: boolean };
@@ -178,8 +179,14 @@ export function manifestOutcome(
   });
   const file = userManifestDisplay();
   if (agents.length === 0 && skills.length === 0) {
-    if (mode === "apply") underLock(() => removeUserManifest());
-    return { action: "removed", detail: null, file };
+    const state = userStateParts();
+    if (mode === "apply") {
+      underLock(() => {
+        clearUserState(state);
+        removeUserManifest();
+      });
+    }
+    return { action: "removed", detail: userStateDetail(state), file };
   }
   if (sameMembers(agents, manifest.agents) && sameMembers(skills, manifest.skills)) return null;
   if (mode === "apply") underLock(() => rewriteUserManifest({ ...manifest, agents, skills }));

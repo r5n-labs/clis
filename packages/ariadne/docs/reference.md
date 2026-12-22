@@ -286,6 +286,7 @@ A target that fails (a settings file that is not valid JSON, one that cannot be 
 ```
 
 - `kind` is `git`, `skill`, `mcp`, `hooks`, `user-skill`, `manifest` or `memory`; a `memory` row names its key in `detail`, and is `unchanged` with a `reason` when the key stays.
+- With `--scope user`, the `manifest` row is `restored` while a user target remains, and `removed` when none does. Then the user state goes with `~/.ari/user-install.json`: `~/.ari/update.json`, `~/.ari/update.lock`, `~/.ari/notices.json`, `~/.ari/seen.json` and the `updates` key of `~/.ari/cli-state.json` (the file too when no other key remains), which turns [the update notices](#the-update-check) back on. The row's `detail` names what went, `with the user state: <files>`, only what existed, and is `null` when nothing did; `--dry-run` names the same. A file that cannot be removed fails the row and keeps the manifest, so running the uninstall again retries. `~/.ari/trust/` and `~/.ari/receipts/` stay, and the `kept` list says so.
 - `action` is `removed` (the file or key is gone), `restored` (the file is back, from the receipt or without ari's entries, as `detail` says), `unchanged`, `skipped` with a `reason`, or `failed` with a `reason` and a `hint`. `root` is `null` for `--scope user`.
 - Exits 0 when no row failed, 1 when one did, and 2 for a usage error.
 

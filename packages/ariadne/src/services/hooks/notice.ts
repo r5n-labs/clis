@@ -6,7 +6,7 @@ import { fieldOf } from "./payload";
 import { readState, writeAtomically } from "./settings-file";
 import type { HookAdapter, HookEvent, HookNotice, HookOutcome, HookPayload } from "./types";
 
-const NOTICES_FILE = "notices.json";
+export const NOTICES_FILE = "notices.json";
 const NOTICE_INTERVAL_MILLISECONDS = 86_400_000;
 const PRIVATE_MODE = 0o600;
 const NOTICE_AGENTS: ReadonlySet<string> = new Set(["claude", "codex", "gemini"]);
