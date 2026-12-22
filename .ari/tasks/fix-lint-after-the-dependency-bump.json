@@ -1,0 +1,154 @@
+{
+  "approvals": [],
+  "attempts": 0,
+  "base": "126ea9ee06dd0814c3626f6e314598cafbfe1067",
+  "contractHash": "6ad5f4df82f53c3b3ed720438d9728fdf881b4a332b495d79741ebb91f148540",
+  "evidence": [
+    {
+      "at": "2026-12-22T11:48:39.481Z",
+      "gates": [
+        {
+          "checks": [],
+          "details": [],
+          "gate": "criteria",
+          "ok": true,
+          "summary": "2 criteria bound to existing checks"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun biome check",
+              "durationMs": 551,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "lint",
+              "ok": true,
+              "outputSha256": "996945184fed7e3e3f09037d9171e59db813138aa0054b4c10fb873b8ca4ac6b",
+              "outputTail": "Checked 1361 files in 410ms. No fixes applied.",
+              "timedOut": false
+            },
+            {
+              "command": "bun check",
+              "durationMs": 163,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "types",
+              "ok": true,
+              "outputSha256": "92640959a845ab83073c16231a3c412013572c562c8f382fb0fb278dba5d3432",
+              "outputTail": "note: tsconfig.json has no files of its own. Checked the projects it references, like tsc -b.\n✓ No type errors in 1,515 files across 7 projects [281.17ms]",
+              "timedOut": false
+            },
+            {
+              "command": "bun run lint:size",
+              "durationMs": 109,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "size",
+              "ok": true,
+              "outputSha256": "27bbce39a8e6c8355b4ca1f80b25920381ab47c3ce5bd7d161b57fa3a3b65341",
+              "outputTail": "$ bun tools/scripts/check-file-size.ts\nChecked 1272 tracked TypeScript files; none exceeds 1000 lines.",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/argus/tests/formats packages/argus/tests/architecture --timeout 60000",
+              "durationMs": 234,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "gettext",
+              "ok": true,
+              "outputSha256": "0f0aeefd7e806cf6e1be294b9da944a008f8f4b357bbf9aaf935eea27cb61020",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n\n 49 pass\n 0 fail\n 142 expect() calls\nRan 49 tests across 5 files. [222.00ms]",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "checks",
+          "ok": true,
+          "summary": "4 of 4 checks passed"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun run build",
+              "durationMs": 397,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[0]",
+              "ok": true,
+              "outputSha256": "e5f80ece8be6c2f397189bc26eab8ea24c92fbdec74664064b57966f9689247a",
+              "outputTail": "$ bun --filter '*' build\n@r5n/atlas build: ✓ No type errors in 77 files [64.89ms]\n@r5n/sisyphus build: ✓ No type errors in 214 files [68.89ms]\n@r5n/hydra build: ✓ No type errors in 172 files [87.69ms]\n@r5n/ariadne build: ✓ No type errors in 657 files [107.39ms]\n@r5n/atlas build: ✅ @r5n/atlas build successful (80.84 KB, 1 file)\n@r5n/sisyphus build: ✅ @r5n/sisyphus build successful (294.38 KB, 1 file)\n@r5n/hydra build: ✅ @r5n/hydra build successful (201.43 KB, 1 file)\n@r5n/ariadne build: ✅ @r5n/ariadne build successful (784.34 KB, 1 file)\n@r5n/argus build: ✓ No type errors in 291 files [43.72ms]\n@r5n/argus build: ✅ @r5n/argus build successful (1648.67 KB, 1 file)\n@r5n/atlas build:    ⏱️  @r5n/atlas --version: 18.6 ms, 29.2 MB peak RSS (best of 5)\n@r5n/atlas build: Exited with code 0\n@r5n/hydra build:    ⏱️  @r5n/hydra --version: 22.3 ms, 32.0 MB peak RSS (best of 5)\n@r5n/sisyphus build:    ⏱️  @r5n/sisyphus --version: 22.9 ms, 32.3 MB peak RSS (best of 5)\n@r5n/hydra build: Exited with code 0\n@r5n/sisyphus build: Exited with code 0\n@r5n/ariadne build:    ⏱️  @r5n/ariadne --version: 32.5 ms, 38.5 MB peak RSS (best of 5)\n@r5n/ariadne build: Exited with code 0\n@r5n/argus build:    ⏱️  @r5n/argus --version: 25.6 ms, 37.4 MB peak RSS (best of 5)\n@r5n/argus build: Exited with code 0",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "invariants",
+          "ok": true,
+          "summary": "1 of 1 invariant passed"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "8 changed files inside the scope"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "locked",
+          "ok": true,
+          "summary": "0 locked files unchanged"
+        }
+      ],
+      "stage": "implement",
+      "testHashes": {},
+      "treeHash": "5c74dbe098096d3d968c94d1ca2cdd8cfa38ead0"
+    }
+  ],
+  "gatesHash": "bccc826a58c1f285945f56c5fde19a0c37d564ad948a69e30145b61dbbf58918",
+  "history": [
+    {
+      "at": "2026-12-22T11:46:25.755Z",
+      "by": null,
+      "detail": null,
+      "stage": null,
+      "type": "created"
+    },
+    {
+      "at": "2026-12-22T11:46:34.460Z",
+      "by": null,
+      "detail": null,
+      "stage": null,
+      "type": "ready"
+    },
+    {
+      "at": "2026-12-22T11:46:34.589Z",
+      "by": null,
+      "detail": "126ea9ee06dd0814c3626f6e314598cafbfe1067",
+      "stage": null,
+      "type": "started"
+    },
+    {
+      "at": "2026-12-22T11:48:39.481Z",
+      "by": null,
+      "detail": null,
+      "stage": "implement",
+      "type": "done"
+    }
+  ],
+  "id": "fix-lint-after-the-dependency-bump",
+  "journalStats": {
+    "check": 1,
+    "done": 1,
+    "failedAttempts": 0,
+    "foldedDigest": 152636170688632
+  },
+  "knowledgeUsed": [],
+  "lastFailure": null,
+  "lockHashes": {},
+  "notes": [],
+  "question": null,
+  "stage": 0,
+  "stageTestHashes": {},
+  "status": "done"
+}

@@ -13,12 +13,9 @@ import {
 import type { SignatureCheck } from "./verify-signature";
 
 export type BackingProblem =
-  | { kind: "missing" }
-  | { kind: "mismatch"; fields: string[] }
-  | { kind: "invalid"; reason: string; signer: string };
+  { kind: "missing" } | { kind: "mismatch"; fields: string[] } | { kind: "invalid"; reason: string; signer: string };
 export type Backing =
-  | { entry: SignatureEntry; problem: null }
-  | { entry: SignatureEntry | null; problem: BackingProblem };
+  { entry: SignatureEntry; problem: null } | { entry: SignatureEntry | null; problem: BackingProblem };
 export type Verifier = (entry: SignatureEntry) => Promise<SignatureCheck>;
 export type DecisionAt = { index: number; kind: DecisionKind; event: HistoryEvent };
 export type JudgedDecision = DecisionAt & { backing: Backing };

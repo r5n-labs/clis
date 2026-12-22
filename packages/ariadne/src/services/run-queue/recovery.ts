@@ -19,10 +19,7 @@ import { deleteTaskBranch, removeWorktree, type WorktreeContext } from "./worktr
 
 export type Mark = "commit" | "settle" | "interrupted" | "gone";
 export type Recovery =
-  | { kind: "stop" }
-  | { kind: "mark"; mark: Mark }
-  | { kind: "cleanup" }
-  | { kind: "left"; state: LeaseState };
+  { kind: "stop" } | { kind: "mark"; mark: Mark } | { kind: "cleanup" } | { kind: "left"; state: LeaseState };
 export type RecoveryContext = WorktreeContext & {
   me: ProcessIdentity;
   clock: Clock;
