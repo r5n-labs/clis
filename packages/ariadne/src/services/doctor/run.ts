@@ -22,6 +22,7 @@ import { runStateChecks } from "./run-state";
 import { checkSigning } from "./signing";
 import { checkSnapshots } from "./snapshots";
 import { checkTasks } from "./tasks";
+import { checkUserSetup } from "./user-setup";
 
 export type DoctorOptions = { cwd: string; version: string; environment?: NodeJS.ProcessEnv };
 
@@ -30,6 +31,7 @@ type Section = { checks: DoctorCheck[]; skipped: DoctorSkip[] };
 const GIT = "git on PATH";
 const MEMORY_IMPORT = "Claude Code memory import";
 const INSTRUCTIONS = "Claude Code instructions";
+const USER_SETUP = "user setup";
 const CLAUDE_HOOKS = "hooks:claude";
 const REPORT_COMMAND = "ari doctor --json";
 const NOT_A_REPOSITORY = "not inside a git working tree";
@@ -66,7 +68,7 @@ export async function runDoctor({ cwd, environment = process.env, version }: Doc
   ];
   const section =
     root === null
-      ? await outsideSection(cwd, git === null ? NO_GIT : NOT_A_REPOSITORY)
+      ? await outsideSection(cwd, git === null ? NO_GIT : NOT_A_REPOSITORY, environment)
       : await repositorySection(root, environment);
   const checks = [...tools, ...section.checks];
   const summary = countChecks(checks);
@@ -82,11 +84,12 @@ async function findRoot(cwd: string): Promise<string | null> {
   }
 }
 
-async function outsideSection(cwd: string, reason: string): Promise<Section> {
+async function outsideSection(cwd: string, reason: string, environment: NodeJS.ProcessEnv): Promise<Section> {
   const user = await scopeBase("user", cwd);
   const checks = [
     ...(await attempt("legacy integrations", () => legacyChecks(detectLegacyState(null)))),
     ...(await attempt("receipts", () => [checkReceipts([user])])),
+    ...(await attempt(USER_SETUP, () => checkUserSetup(environment))),
   ];
   return { checks, skipped: REPOSITORY_ONLY.map((name) => ({ name, reason })) };
 }
@@ -107,11 +110,20 @@ async function repositorySection(root: string, environment: NodeJS.ProcessEnv): 
   const scopes = await attempt("receipts", async () => [
     checkReceipts(await Promise.all([scopeBase("project", root), scopeBase("user", root)])),
   ]);
+  const userSetup = await attempt(USER_SETUP, () => checkUserSetup(environment));
   const leftovers = await attempt("temporary files", async () => [await checkLeftovers(root)]);
   const dependent = config === null ? { first: [], last: [] } : await configured(root, config, environment);
   const skip = configuration.skipReason;
   return {
-    checks: [configuration.check, ...dependent.first, ...detected, ...scopes, ...dependent.last, ...leftovers],
+    checks: [
+      configuration.check,
+      ...dependent.first,
+      ...detected,
+      ...scopes,
+      ...userSetup,
+      ...dependent.last,
+      ...leftovers,
+    ],
     skipped: config === null && skip !== null ? NEEDS_CONFIGURATION.map((name) => ({ name, reason: skip })) : [],
   };
 }

@@ -2,6 +2,7 @@ import { Exit, errorMessage, FAILURE_EXIT_CODE, UsageError } from "@r5n/cli-core
 import type { UserEnvironment } from "../integrations/user-paths";
 import { HOOK_ADAPTERS, renderDecision } from "./adapters";
 import { implementedEvents } from "./install";
+import { renderOutcome } from "./notice";
 import { evaluateHook } from "./policy";
 import { isJsonObject } from "./settings-file";
 import {
@@ -54,8 +55,12 @@ export async function respondToHook(
   try {
     const payload = parsePayload(stdin);
     if (hookEvent === "session-start" && userScope(env)) return await userSessionStart(adapter, payload, cwd, env);
-    const { decision, expired, warning } = await evaluateHook(adapter.parse(hookEvent, payload, cwd), adapter);
-    return { expired, stdout: renderDecision(adapter, hookEvent, decision), warning };
+    const outcome = await evaluateHook(adapter.parse(hookEvent, payload, cwd), adapter);
+    return {
+      expired: outcome.expired,
+      stdout: renderOutcome(adapter, hookEvent, outcome, payload, env),
+      warning: outcome.warning,
+    };
   } catch (error) {
     if (!PERMISSION_EVENTS.has(hookEvent)) {
       const warning = `ari hook ${hookEvent} could not finish, so it allows: ${errorMessage(error)}`;
@@ -78,8 +83,12 @@ async function userSessionStart(
   if (stepsAside(host, input.cwd, env)) {
     return { expired: false, stdout: renderDecision(host, SESSION_START, ALLOW), warning: null };
   }
-  const { decision, expired, warning } = await evaluateHook(input, host);
-  return { expired, stdout: renderDecision(host, SESSION_START, decision), warning };
+  const outcome = await evaluateHook(input, host);
+  return {
+    expired: outcome.expired,
+    stdout: renderOutcome(host, SESSION_START, outcome, payload, env),
+    warning: outcome.warning,
+  };
 }
 
 function requireEvent(adapter: HookAdapter, event: string): HookEvent {

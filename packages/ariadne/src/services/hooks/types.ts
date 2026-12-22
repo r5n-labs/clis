@@ -20,7 +20,9 @@ export type HookDecision =
   | { kind: "block"; reason: string }
   | { kind: "context"; text: string };
 
-export type HookOutcome = { decision: HookDecision; expired: boolean; warning: string | null };
+export type HookNotice = { text: string; key: string };
+
+export type HookOutcome = { decision: HookDecision; expired: boolean; warning: string | null; notice?: HookNotice };
 
 export type AgentSupport = "verified" | "partial";
 

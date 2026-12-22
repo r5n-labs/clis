@@ -12,7 +12,13 @@ import { snapshotAutomatically } from "../snapshots/save";
 import { appendJournal, listProjectPacks, RECORD_GLOB } from "../store";
 import type { ActiveWorkspace } from "./active";
 import { canonicalPath, faultOf, inside, type Project, type ProjectFinder, projectFinder } from "./projects";
-import { ariInstalledAt, faultText, hooksWithoutState, missingStateText, sessionStartText } from "./session-start";
+import {
+  ariInstalledAt,
+  faultText,
+  hooksWithoutState,
+  missingStateText,
+  sessionStart as startSession,
+} from "./session-start";
 import { readState, writeAtomically } from "./settings-file";
 import { shellDecision } from "./shell-policy";
 import { type HookAdapter, type HookDecision, type HookInput, type HookOutcome, PERMISSION_EVENTS } from "./types";
@@ -75,8 +81,12 @@ async function sessionStart(projects: ProjectFinder, input: HookInput, adapter: 
   }
   if (project.workspace === null) return stateFault(project.fault ?? "");
   const warnings: string[] = [];
-  const text = await sessionStartText(project.workspace, warnings);
-  return { ...decided(context(text)), warning: warnings.length === 0 ? null : warnings.join("; ") };
+  const { notice, text } = await startSession(project.workspace, adapter, warnings);
+  return {
+    ...decided(context(text)),
+    ...(notice === null ? {} : { notice }),
+    warning: warnings.length === 0 ? null : warnings.join("; "),
+  };
 }
 
 async function openedProject(projects: ProjectFinder, cwd: string): Promise<OpenedProject> {

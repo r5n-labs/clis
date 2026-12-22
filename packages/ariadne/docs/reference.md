@@ -315,6 +315,7 @@ Reads the setup and writes nothing, not even the receipts or the temporary files
 | `Claude Code memory import` | Only when the [lookup](#where-claude-codes-memory-is) finds a directory with a Markdown file. It warns with `<n> of <m> file(s) in <dir> are neither imported nor rejected` and the hint `ari memory --import` while [the import hint](#the-import-hint) holds, adding `; <k> of them were imported in <worktree>, which no longer exists, and are not on this branch` for `elsewhere` files. It passes with `<m> file(s) in <dir> are imported or rejected`, with `Claude Code's auto memory is on here, so ari does not offer the import`, or, for a shared directory, with `<dir> serves other projects too (<via>), so ari does not offer the import; 'ari memory --import' still reads it`. It fails on an import ledger that cannot be read |
 | `snapshots` | Every [snapshot](#snapshots) entry can be read and matches its hashes, and the directory can be written; a damaged entry or a read-only directory warns with the command that fixes it. Doctor only reads, so it asks the file system whether the directory is writable and creates none |
 | `run lock`, `run leases`, `run worktrees`, `run agent groups`, `run branch`, `run setup` | What runs left behind, only when `<git-common-dir>/ari/run/` exists; each warns, never fails (see [the run ledger](#the-run-ledger)) |
+| `user setup` | Only while `~/.ari/user-install.json` exists or a problem is found, inside and outside a repository: the user hooks of every agent it lists and its skill places, as [the setup check](#the-setup-check) reads them; `ok` when everything is in place, else a warning with every problem, every file it could not check and the command that fixes them |
 | `temporary files` | An `ari-base-*` worktree or an `ari-index-<tag>-*` directory of this repository that is older than an hour, which a killed run leaves behind. It is only reported, with the command that removes it (for the copy of a killed review, which is a repository of its own, `rm -r` and then `git worktree prune`); `<tag>` is the first 12 hex digits of the SHA-256 of the repository's real path, so another repository's leftovers are not yours |
 
 Outside a repository it checks `ari`, `git`, the user-scope leftovers of ari 0.7, Claude Code's state file and the receipts under `~/.ari/receipts`, and lists what it skipped in `skipped`, with the reason. Where the configuration is missing or invalid, the checks that need it are skipped the same way, under their names (`sleep` and `knowledge size` among them).
@@ -1624,6 +1625,7 @@ An allow prints nothing, except `{}` for a Codex CLI or Cursor stop and other Cu
 
 Next: <instruction of the ari next action for this worktree>
 Run: <its commands, joined with ", ">
+Setup: <the first setup problem>; ask the person to run '<command>' (<n> more: 'ari doctor').
 Rules:
 - Change only files inside the active task's scope.
 - Read ari's state with 'ari task <id> --json', 'ari next --json', 'ari context', cat or jq, and change files with your editor tool: the shell hook stops a command that can write and names ari's own files under .ari/.
@@ -1645,8 +1647,28 @@ The parts are built independently, and the answer is never empty where ari is in
 - For a blocked task `Run:` becomes `Wait: a person answers with 'ari approve <id> --answer "<answer>"'.`, and for a stage that waits for a person `Wait: ask a person to run 'ari approve <id>' for stage <stage>.`.
 - Inside an unattended run (`ARI_RUN` set) the `Rules:` lines say that nobody reads the session, that the agent works only on the active task inside its scope and edits its contract only when the stage asks for it, the line on reading ari's state from the block above, that ari runs `ari done` itself once the stage's work is complete, that a person is asked with `ari task <id> --block "<question>"`, and that `ari approve`, `ari memory --restore` and `ari uninstall` refuse; the `Run:` line then leaves `ari done` out. No `Run:` line names a command that only people run, and a stage instruction names one only after `ask a person to run` (the `spec-driven` pack's specify stage: "then ask a person to run ari approve <id> --contract and to approve it"). When the next action cannot be computed, the part is left out and stderr says why.
 - When `.ari/` cannot be read (a configuration that cannot be opened or parsed, a missing active contract), the first two parts become "ari cannot read this repository's Ariadne state: <fault>. Run 'ari doctor'.". In a repository whose agent hook file registers ari but that has no `.ari/`, they become `ari's hooks are installed here but .ari/ is missing; run 'ari doctor'.`.
+- The `Setup:` line is printed only while [the setup check](#the-setup-check) finds a problem, and never inside an unattended run; the `(<n> more: 'ari doctor')` tail only when it finds more than one.
 - The `Import:` part is printed only while [the import hint](#the-import-hint) holds, and never inside an unattended run. When the memory directory cannot be read, it is left out and a stderr line says why ("ari left the import hint out (…)").
 - Outside a git repository, and in a repository without `.ari/` whose hook file does not register ari, the hook allows: nothing, or `{}` for Cursor.
+
+#### The setup check
+
+At every session start in a repository that ari governs, outside an unattended run, ari checks its own setup. It reads files only: it starts no process, never reaches the network and reads at most 16 files of at most 256 KiB each; a file it cannot read gives no problem. It looks for these problems, in this order, and the `Setup:` line names the first with its command:
+
+| Problem | Command |
+|---|---|
+| `~/.ari/user-install.json` lists the host agent, and its user hooks are missing or outdated | `ari install --scope user --agent <agents>` |
+| the manifest lists a skill place that the host agent reads, and its `SKILL.md` is missing | `ari install --scope user --agent <agents>` |
+| the commands in `.ari/config.json` need a person's trust on this machine (`ARI_TRUST_CONFIG=1` opts out) | `ari approve --config` |
+| the repository's hooks for the host agent are outdated | `ari install --agent <agent> --hooks` |
+| the AGENTS.md block is present and outdated | `ari install` |
+| exactly one of ari's git hooks is installed, or one is outdated or not executable | `ari install --git-hooks` |
+
+`<agents>` is every agent that the manifest lists, plus, for a missing skill place that none of them reads, the host when it reads the place or else the place's first reader; `--hooks` follows when the manifest lists no skill place, so the command never brings back a skill that was left out. A missing AGENTS.md block, project hooks that are not installed and absent git hooks are no problems, nor are git hooks where `ari install --git-hooks` refuses: another hook without ari's marker, a lefthook file or `.husky/` at the root, or `hookspath` or an `[include` section in the repository's git config.
+
+Claude Code, Codex CLI and Gemini CLI also show the person the first problem, as `systemMessage` beside the context in `hookSpecificOutput.additionalContext`: `ari: <problem>. Run '<command>'.`, with ` (<n> more: run 'ari doctor')` before the full stop. ari shows each notice at most once in 24 hours and records when it did in `~/.ari/notices.json`, keyed by the notice text, with the repository root in front for a repository's problem; entries older than a day are dropped when the file is written, and a write that fails only lets the notice show again. It answers with a notice only when the payload names the session start event (`hook_event_name`) and carries none of Cursor's fields (`workspace_roots`, `cursor_version`) or Copilot's (`sessionId`, `initialPrompt` or `timestamp` without `transcript_path`), because both run a repository's Claude Code hooks; Cursor and Copilot get the `Setup:` line only, and nothing is written for them. Without a problem the answer is byte for byte what it is without the check.
+
+Bare `ari` and `ari doctor` run the user part of the check for every agent and skill place that the manifest lists. Bare `ari` puts its first problem, with the command, before the repository's rows; `ari doctor` reports it as the `user setup` check, inside and outside a repository, whenever the manifest exists or a problem is found: `ok` when everything that the manifest lists is in place, else `warn` with every problem and every file that it could not check.
 
 #### The session brief
 

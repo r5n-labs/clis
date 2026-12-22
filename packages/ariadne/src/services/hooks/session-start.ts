@@ -6,13 +6,18 @@ import { buildContext } from "../context";
 import { autoMemoryDecisionAt } from "../doctor/auto-memory";
 import { importHint, importHintLines } from "../memory-import/status";
 import { insideRun } from "../run-marker";
+import { ALL_SETUP, runSetupProbes } from "../setup-check/check";
+import { setupLine, setupNotice } from "../setup-check/text";
+import type { SetupFinding } from "../setup-check/types";
 import { ARI_DIRECTORY, appendJournal } from "../store";
 import { next } from "../workflow";
 import type { ActiveWorkspace } from "./active";
 import { sessionBrief } from "./brief";
 import { agentHooksInstalled } from "./install";
 import { canonicalPath, isDirectory } from "./projects";
-import type { HookAdapter } from "./types";
+import type { HookAdapter, HookNotice } from "./types";
+
+export type SessionStart = { text: string; notice: HookNotice | null };
 
 const PART_SEPARATOR = "\n\n";
 const LINE_SEPARATOR = "\n";
@@ -51,10 +56,27 @@ export const UNATTENDED_SESSION_RULES: readonly string[] = [
 
 export const MISSING_STATE = "ari's hooks are installed here but .ari/ is missing; run 'ari doctor'.";
 
-export async function sessionStartText(workspace: ActiveWorkspace, warnings: string[]): Promise<string> {
+export async function sessionStart(
+  workspace: ActiveWorkspace,
+  adapter: HookAdapter,
+  warnings: string[],
+): Promise<SessionStart> {
   const first = await attemptPart(warnings, firstPartName(workspace), () => firstPart(workspace, warnings));
   const action = await attemptPart(warnings, "the next action", async () => nextLines(await next(workspace.root)));
-  return withFixedParts(first, action, importPart(workspace, warnings));
+  const setup = setupPart(workspace, adapter, warnings);
+  const line = setupLine(setup);
+  const text = withFixedParts(first, action, importPart(workspace, warnings), line === null ? [] : [line]);
+  return { notice: setupNotice(setup, workspace.root), text };
+}
+
+function setupPart(workspace: ActiveWorkspace, adapter: HookAdapter, warnings: string[]): SetupFinding[] {
+  if (insideRun()) return [];
+  try {
+    return runSetupProbes({ agent: adapter.name, env: process.env, workspace }, ALL_SETUP).findings;
+  } catch (error) {
+    warnings.push(`ari left the setup check out of the session start (${errorMessage(error)})`);
+    return [];
+  }
 }
 
 function importPart(workspace: ActiveWorkspace, warnings: string[]): string[] {
@@ -105,8 +127,13 @@ export function sessionRules(environment: NodeJS.ProcessEnv = process.env): read
   return insideRun(environment) ? UNATTENDED_SESSION_RULES : SESSION_RULES;
 }
 
-function withFixedParts(first: string | null, action: string | null, imports: readonly string[] = []): string {
-  const fixed = [...(action === null ? [] : [action]), ...sessionRules(), ...SESSION_MEMORY, ...imports].join(
+function withFixedParts(
+  first: string | null,
+  action: string | null,
+  imports: readonly string[] = [],
+  setup: readonly string[] = [],
+): string {
+  const fixed = [...(action === null ? [] : [action]), ...setup, ...sessionRules(), ...SESSION_MEMORY, ...imports].join(
     LINE_SEPARATOR,
   );
   return [...(first === null || first.trim().length === 0 ? [] : [first]), fixed].join(PART_SEPARATOR);

@@ -33,6 +33,10 @@ export function userManifestPath(env: UserEnvironment = process.env): string {
   return join(userState(env), MANIFEST_FILE);
 }
 
+export function userManifestOf(value: unknown): UserManifest {
+  return manifestSchema(value);
+}
+
 export function readUserManifest(env: UserEnvironment = process.env): UserManifest | null {
   return readState(userManifestPath(env), (value) => manifestSchema(value), null);
 }
