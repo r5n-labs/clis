@@ -30,6 +30,7 @@ const TIERS: readonly (readonly [string, string])[] = [
   ["install", "advanced"],
   ["uninstall", "advanced"],
   ["doctor", "advanced"],
+  ["update", "advanced"],
   ["verify", "advanced"],
   ["run", "advanced"],
   ["review", "advanced"],
@@ -170,7 +171,7 @@ function callsOf(path: string): string[][] {
   return [words, [...words, "extra", "words"], [...words, "--yes"], [...words, "--help"], ["help", ...words]];
 }
 
-test("--help --json lists the 17 commands in help order with their tiers, and every report command has --json", async () => {
+test("--help --json lists the 18 commands in help order with their tiers, and every report command has --json", async () => {
   const described = await description();
 
   expect(described).toMatchObject({ bin: "ari", name: "Ariadne" });

@@ -22,6 +22,7 @@ import { runStateChecks } from "./run-state";
 import { checkSigning } from "./signing";
 import { checkSnapshots } from "./snapshots";
 import { checkTasks } from "./tasks";
+import { checkUpdate } from "./update";
 import { checkUserSetup } from "./user-setup";
 
 export type DoctorOptions = { cwd: string; version: string; environment?: NodeJS.ProcessEnv };
@@ -65,6 +66,7 @@ export async function runDoctor({ cwd, environment = process.env, version }: Doc
   const tools = [
     ...(await attempt("ari on PATH", async () => [await checkExecutable(version)])),
     git === null ? fail(GIT, "git is not on PATH, so ari cannot read any repository", "Install git") : pass(GIT, git),
+    ...(await attempt("ari update", () => checkUpdate(version, environment))),
   ];
   const section =
     root === null
