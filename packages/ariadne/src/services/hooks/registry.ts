@@ -4,6 +4,7 @@ import { HOOK_ADAPTERS, renderDecision } from "./adapters";
 import { implementedEvents } from "./install";
 import { renderAsideNotice, renderOutcome } from "./notice";
 import { evaluateHook } from "./policy";
+import { sessionOutcome } from "./session-outcome";
 import { isJsonObject } from "./settings-file";
 import {
   HOOK_EVENTS,
@@ -55,7 +56,11 @@ export async function respondToHook(
   try {
     const payload = parsePayload(stdin);
     if (hookEvent === "session-start" && userScope(env)) return await userSessionStart(adapter, payload, cwd, env);
-    const outcome = await evaluateHook(adapter.parse(hookEvent, payload, cwd), adapter);
+    const input = adapter.parse(hookEvent, payload, cwd);
+    const outcome =
+      hookEvent === SESSION_START
+        ? await sessionOutcome(input, adapter, "project")
+        : await evaluateHook(input, adapter);
     return {
       expired: outcome.expired,
       stdout: renderOutcome(adapter, hookEvent, outcome, payload, env),
@@ -86,7 +91,7 @@ async function userSessionStart(
   if (answer === "aside") {
     return { expired: false, stdout: renderDecision(host, SESSION_START, ALLOW), warning: null };
   }
-  const outcome = await evaluateHook(input, host, "user");
+  const outcome = await sessionOutcome(input, host, "user");
   return {
     expired: outcome.expired,
     stdout: renderOutcome(host, SESSION_START, outcome, payload, env),

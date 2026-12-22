@@ -17,7 +17,8 @@ import type { ActiveWorkspace } from "./active";
 import { sessionBrief } from "./brief";
 import { agentHooksInstalled } from "./install";
 import { canonicalPath, holdsProject, isDirectory } from "./projects";
-import type { HookAdapter, HookNotice, HookScope } from "./types";
+import type { HookNotice, HookScope } from "./session-outcome";
+import type { HookAdapter } from "./types";
 
 export type SessionStart = { text: string; notice: HookNotice | null };
 
@@ -72,9 +73,13 @@ export const UNTRUSTED_LINE =
 export const USER_FAULT_LINE =
   "Setup: ari cannot read this repository's Ariadne state, so it shows only its fixed rules here; ask a person to run 'ari doctor'.";
 
+export async function sessionStartText(workspace: ActiveWorkspace, warnings: string[]): Promise<string> {
+  return (await sessionStart(workspace, null, warnings)).text;
+}
+
 export async function sessionStart(
   workspace: ActiveWorkspace,
-  adapter: HookAdapter,
+  adapter: HookAdapter | null,
   warnings: string[],
   scope: HookScope = "project",
 ): Promise<SessionStart> {
@@ -99,13 +104,13 @@ function untrusted({ config, root }: ActiveWorkspace): boolean {
 
 function setupPart(
   workspace: ActiveWorkspace,
-  adapter: HookAdapter,
+  adapter: HookAdapter | null,
   warnings: string[],
   scope: HookScope,
 ): SetupFinding[] {
   if (insideRun()) return [];
   try {
-    const input = { agent: adapter.name, env: process.env, userCopy: scope === "user", workspace };
+    const input = { agent: adapter?.name ?? null, env: process.env, userCopy: scope === "user", workspace };
     return runSetupProbes(input, ALL_SETUP).findings;
   } catch (error) {
     warnings.push(`ari left the setup check out of the session start (${errorMessage(error)})`);

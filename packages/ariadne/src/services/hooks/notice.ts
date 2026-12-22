@@ -4,9 +4,10 @@ import { type UserEnvironment, userState } from "../integrations/user-paths";
 import { renderDecision } from "./adapters";
 import { fieldOf } from "./payload";
 import { canonicalPath } from "./projects";
+import type { HookNotice, SessionOutcome } from "./session-outcome";
 import { repositoryRootOf } from "./session-start";
 import { readState, writeAtomically } from "./settings-file";
-import type { HookAdapter, HookEvent, HookNotice, HookOutcome, HookPayload } from "./types";
+import type { HookAdapter, HookEvent, HookPayload } from "./types";
 
 export const NOTICES_FILE = "notices.json";
 const NOTICE_INTERVAL_MILLISECONDS = 86_400_000;
@@ -22,7 +23,7 @@ const noticesSchema = record(string());
 export function renderOutcome(
   adapter: HookAdapter,
   event: HookEvent,
-  outcome: HookOutcome,
+  outcome: SessionOutcome,
   payload: HookPayload,
   env: UserEnvironment = process.env,
 ): string {

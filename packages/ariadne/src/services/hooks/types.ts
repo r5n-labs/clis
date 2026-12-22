@@ -1,5 +1,3 @@
-export type HookScope = "project" | "user";
-
 export type HookEvent = "before-edit" | "before-shell" | "after-tool" | "stop" | "pre-compact" | "session-start";
 
 export const HOOK_EVENTS: readonly HookEvent[] = [
@@ -22,9 +20,7 @@ export type HookDecision =
   | { kind: "block"; reason: string }
   | { kind: "context"; text: string };
 
-export type HookNotice = { text: string; key: string };
-
-export type HookOutcome = { decision: HookDecision; expired: boolean; warning: string | null; notice?: HookNotice };
+export type HookOutcome = { decision: HookDecision; expired: boolean; warning: string | null };
 
 export type AgentSupport = "verified" | "partial";
 
