@@ -344,7 +344,7 @@ Checks the npm registry for a newer ari and, in a terminal, updates it. It works
 - `method` is the package manager that installed the running ari, read from the real path of its entry: `bun` (`.bun/install/global/node_modules/@r5n/ariadne/`), `pnpm` (`pnpm/global/`), `yarn` (`yarn/global/`) or `npm` (`lib/node_modules/@r5n/ariadne/`). It is null for anything else, such as a source checkout. `command` is that manager's global install command of the newest release, or of the `latest` tag (`next` for a pre-release) when the newest release is unknown, and null without a method.
 - `userInstall` is null here; `--apply` and `--dry-run` fill it (below).
 
-Agents may run it; it changes nothing but the cache.
+Agents may run it; it changes nothing but the cache. Review agents run with `ARI_UPDATE_CHECK=0`, so an `ari update` in a reviewer's copy asks no registry.
 
 **`ari update --apply`** updates ari:
 
@@ -364,7 +364,7 @@ The cache is `~/.ari/update.json` (mode 0600): when the last attempt was made, w
 
 - **The request.** `GET <registry>/-/package/@r5n%2fariadne/dist-tags` with the header `User-Agent: ari-update-check`. The registry is `ARI_UPDATE_REGISTRY`, else `npm_config_registry`, else `https://registry.npmjs.org/`. ari drops any user name, password, query and fragment from it, so a token in that URL is never sent, stored or printed. Nothing else leaves the machine: no `.npmrc` data, no credentials, no repository data.
 - **When it refreshes.** A session start in a repository with `.ari/` refreshes the cache when there is none, when it is from another registry, when the last answer is 24 h old, or when the last failure is 6 h old. It takes `~/.ari/update.lock`, so concurrent sessions start one refresh, stamps the attempt, starts `ari update --json` as a detached process with a minimal environment, and returns without waiting. The refresh releases the lock when it is done, and a lock older than 60 s counts as abandoned. Bare `ari` and `ari doctor` only read the cache.
-- **When it is off.** The background refresh and every notice are off while any of these hold: `ARI_UPDATE_CHECK=0`, `NO_UPDATE_NOTIFIER` is set, `CI` is set to anything but empty, `0` or `false`, `ARI_RUN` is set, or `ari update --notify off` was run. `ARI_UPDATE_CHECK=0` also stops `ari update` and `--apply` from asking the registry; `--apply` then installs the `latest` tag.
+- **When it is off.** The background refresh and every notice are off while any of these hold: `ARI_UPDATE_CHECK=0`, `NO_UPDATE_NOTIFIER` is set, `CI` is set to anything but empty, `0` or `false`, `ARI_RUN` is set, or `ari update --notify off` was run. `ARI_UPDATE_CHECK=0` also stops `ari update` and `--apply` from asking the registry; `--apply` then installs the `latest` tag. ari starts every review agent with `ARI_UPDATE_CHECK=0`, whatever `env` or `inheritEnv` it has, so a reviewer's session and its own `ari update` stay off the registry and show no notice; task agents of a run are covered by `ARI_RUN`.
 - **The notices.** While a newer release is cached, the session start adds a `Setup:` line (see [the session start](#the-session-start)), bare `ari` suggests `ari update --apply`, and `ari doctor` warns.
 
 ## Tasks

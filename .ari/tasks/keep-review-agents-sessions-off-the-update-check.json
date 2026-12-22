@@ -1,0 +1,368 @@
+{
+  "approvals": [],
+  "attempts": 0,
+  "base": "dd7b7ec02e1a74bf9bb4b30b5d1aa87c57def6c0",
+  "contractHash": "ee41d67603177a4d3e5205e2bd7bda7ea947151d173ced5158da1e885c440377",
+  "evidence": [
+    {
+      "at": "2026-12-22T15:20:24.828Z",
+      "gates": [
+        {
+          "checks": [],
+          "details": [],
+          "gate": "artifact",
+          "ok": true,
+          "summary": ".ari/designs/keep-review-agents-sessions-off-the-update-check.md has 8927 bytes, 7 required sections filled, 4 criteria traced"
+        },
+        {
+          "checks": [
+            {
+              "command": "claude -p {prompt} --tools Read,Grep,Glob --permission-mode dontAsk --strict-mcp-config --model opus",
+              "durationMs": 56091,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "review:claude",
+              "ok": true,
+              "outputSha256": "2d60bee033eff40b0ca1d39f52ae20ecab67eb594f2a3ab54fcc880d5e417749",
+              "outputTail": "{\"verdict\":\"pass\",\"findings\":[{\"severity\":\"minor\",\"file\":\".ari/designs/keep-review-agents-sessions-off-the-update-check.md\",\"line\":48,\"summary\":\"The design calls the timing wording 'kept exact', but 'at most once a day after an answer and at most every 6 h after a failure' is not. By docs/reference.md:366 and services/update/refresh.ts, a session start also refreshes when the cache comes from another registry, and docs/design.md:716 adds an attempt time in the future. SECURITY.md should say the limit holds per registry, or link to the reference.\"},{\"severity\":\"minor\",\"file\":\".ari/designs/keep-review-agents-sessions-off-the-update-check.md\",\"line\":51,\"summary\":\"'They never make the request at all, automatic or explicit' is stronger than an environment variable can guarantee: a reviewer that can run shell commands can unset or override ARI_UPDATE_CHECK. SECURITY.md should say that ari starts review agents with ARI_UPDATE_CHECK=0, so neither their session start nor a plain 'ari update' sends the request, and not present it as an enforced boundary.\"},{\"severity\":\"minor\",\"file\":\".ari/designs/keep-review-agents-sessions-off-the-update-check.md\",\"line\":60,\"summary\":\"AC-3 literally says that unattended runs never make the dist-tags request, but an explicit 'ari update' by a task agent still does, because checkNow obeys only networkOff. The design reads 'it' as the automatic check and has SECURITY.md disclose the exception. That is accurate and acceptable, but the person approving the design should know that the criterion is met by this reading.\"},{\"severity\":\"info\",\"file\":\".ari/designs/keep-review-agents-sessions-off-the-update-check.md\",\"line\":43,\"summary\":\"The sentence after the false one in SECURITY.md:75 ('The agent CLIs that it starts do, to their own providers…') depends on it grammatically. Replacing only the first sentence leaves 'do' without a referent, so reword both together.\"},{\"severity\":\"info\",\"file\":\".ari/designs/keep-review-agents-sessions-off-the-update-check.md\",\"line\":49,\"summary\":\"'Whenever someone runs ari update' is slightly too broad: 'ari update --notify on|off' returns before the check and sends no request (commands/update.ts:54), while '--apply' and '--dry-run' do check the registry. Naming the forms that send the request would make the SECURITY.md text precise.\"}]}",
+              "timedOut": false
+            }
+          ],
+          "details": [
+            "minor .ari/designs/keep-review-agents-sessions-off-the-update-check.md:48: The design calls the timing wording 'kept exact', but 'at most once a day after an answer and at most every 6 h after a failure' is not. By docs/reference.md:366 and services/update/refresh.ts, a session start also refreshes when the cache comes from another registry, and docs/design.md:716 adds an attempt time in the future. SECURITY.md should say the limit holds per registry, or link to the reference.",
+            "minor .ari/designs/keep-review-agents-sessions-off-the-update-check.md:51: 'They never make the request at all, automatic or explicit' is stronger than an environment variable can guarantee: a reviewer that can run shell commands can unset or override ARI_UPDATE_CHECK. SECURITY.md should say that ari starts review agents with ARI_UPDATE_CHECK=0, so neither their session start nor a plain 'ari update' sends the request, and not present it as an enforced boundary.",
+            "minor .ari/designs/keep-review-agents-sessions-off-the-update-check.md:60: AC-3 literally says that unattended runs never make the dist-tags request, but an explicit 'ari update' by a task agent still does, because checkNow obeys only networkOff. The design reads 'it' as the automatic check and has SECURITY.md disclose the exception. That is accurate and acceptable, but the person approving the design should know that the criterion is met by this reading.",
+            "info .ari/designs/keep-review-agents-sessions-off-the-update-check.md:43: The sentence after the false one in SECURITY.md:75 ('The agent CLIs that it starts do, to their own providers…') depends on it grammatically. Replacing only the first sentence leaves 'do' without a referent, so reword both together.",
+            "info .ari/designs/keep-review-agents-sessions-off-the-update-check.md:49: 'Whenever someone runs ari update' is slightly too broad: 'ari update --notify on|off' returns before the check and sends no request (commands/update.ts:54), while '--apply' and '--dry-run' do check the registry. Naming the forms that send the request would make the SECURITY.md text precise."
+          ],
+          "gate": "review",
+          "ok": true,
+          "summary": "the review agent claude passed the change"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "0 changed files inside the scope"
+        }
+      ],
+      "stage": "design",
+      "testHashes": {
+        "packages/ariadne/tests/cli/review.test.ts": "baffca0bb7b9d1a6f61156fb1a4d08630ce94c2dce6842bb3088fd7dad62115f"
+      },
+      "treeHash": "da7e774c5e6307297152ec8c90b3dd6d8a0f76d6"
+    },
+    {
+      "at": "2026-12-22T15:30:34.833Z",
+      "gates": [
+        {
+          "checks": [],
+          "details": [],
+          "gate": "criteria",
+          "ok": true,
+          "summary": "4 criteria bound to existing checks"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun test packages/ariadne/tests/cli/review.test.ts --timeout 60000",
+              "durationMs": 173907,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "review",
+              "ok": true,
+              "outputSha256": "412bded9f9f251756d36774cc3e560464db72a5c6c886715ff56bfe258f933a3",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n\n 24 pass\n 0 fail\n 76 expect() calls\nRan 24 tests across 1 file. [173.86s]",
+              "timedOut": false
+            },
+            {
+              "command": "grep -q 'dist-tags' SECURITY.md && grep -q 'ARI_UPDATE_CHECK=0' SECURITY.md && ! grep -q 'opens no network connection of its own' SECURITY.md",
+              "durationMs": 58,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "security",
+              "ok": true,
+              "outputSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "outputTail": "",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/cli/run-notify-docs.test.ts packages/ariadne/tests/cli/import-surface.test.ts packages/ariadne/tests/cli/workers-surface.test.ts packages/ariadne/tests/cli/run-ledger-docs.test.ts packages/ariadne/tests/cli/run-docs.test.ts packages/ariadne/tests/cli/command-drift.test.ts --timeout 60000",
+              "durationMs": 111523,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "docs",
+              "ok": true,
+              "outputSha256": "b1532f984ac2b15f82a2e1a55891daab69fcb4a685514d30aad6bd5ebbca07ab",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n\n 77 pass\n 0 fail\n 335 expect() calls\nRan 77 tests across 6 files. [111.50s]",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "checks",
+          "ok": true,
+          "summary": "3 of 3 checks passed"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun check",
+              "durationMs": 1014,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[0]",
+              "ok": true,
+              "outputSha256": "7a1c0404709a722c400580dc01739da43f71020e045a53acf20cc77a46d0fd8b",
+              "outputTail": "note: tsconfig.json has no files of its own. Checked the projects it references, like tsc -b.\n✓ No type errors in 1,571 files across 7 projects [2.31s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun biome check packages/ariadne",
+              "durationMs": 2991,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[1]",
+              "ok": true,
+              "outputSha256": "319695fda73320fe1e760e523eae53f49655b9703ef451a10c9cd14a6767be6a",
+              "outputTail": "Checked 648 files in 2s. No fixes applied.",
+              "timedOut": false
+            },
+            {
+              "command": "bun run lint:size",
+              "durationMs": 898,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[2]",
+              "ok": true,
+              "outputSha256": "b7d074be6a869fc9b09016aa2f99489a7fade1f142d5f49d8f53dfd042d34e7d",
+              "outputTail": "$ bun tools/scripts/check-file-size.ts\nChecked 1328 tracked TypeScript files; none exceeds 1000 lines.",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "invariants",
+          "ok": true,
+          "summary": "3 of 3 invariants passed"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "5 changed files inside the scope"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "locked",
+          "ok": true,
+          "summary": "7 locked files unchanged"
+        }
+      ],
+      "stage": "implement",
+      "testHashes": {
+        "packages/ariadne/tests/cli/review.test.ts": "46d8ea3fac7319a90ada9d18a4d9ce4321376cef49af7fd25a2b9d36dae388b0"
+      },
+      "treeHash": "34c89b93005959aa43ab3d42ef43e888c7374b5b"
+    },
+    {
+      "at": "2026-12-22T15:37:27.868Z",
+      "gates": [
+        {
+          "checks": [
+            {
+              "command": "claude -p {prompt} --tools Read,Grep,Glob --permission-mode dontAsk --strict-mcp-config --model opus",
+              "durationMs": 39349,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "review:claude",
+              "ok": true,
+              "outputSha256": "ba0cbda66ecd024f3d04691dfafcd783a8992bac914a2102257cfc456680f8c0",
+              "outputTail": "{\"verdict\":\"pass\",\"findings\":[{\"severity\":\"info\",\"file\":\"SECURITY.md\",\"line\":77,\"summary\":\"AC-3 asks the section to say that unattended runs never make the request. The text says this only of the automatic check, and adds that an agent in a run that calls 'ari update' itself still sends the request. This matches the code: checkNow obeys only networkOff, that is ARI_UPDATE_CHECK=0, while ARI_RUN is read only by checkOff. The accurate wording is better than the literal claim, and the design records this reading. Making the literal claim true would need a later change in commands/update.ts or services/update, outside this scope.\"},{\"severity\":\"info\",\"file\":\"packages/ariadne/src/services/review/run.ts\",\"line\":251,\"summary\":\"Checked by reading, no tests were run: the override is spread after agentEnvironment, so it wins over the base set, a configured env name and inheritEnv. reviewEnvironment is the only place that builds a review agent's environment. The extended environment test would fail on the previous behaviour, because the base set dropped the variable and inheritEnv passed 1 through.\"}]}",
+              "timedOut": false
+            }
+          ],
+          "details": [
+            "info SECURITY.md:77: AC-3 asks the section to say that unattended runs never make the request. The text says this only of the automatic check, and adds that an agent in a run that calls 'ari update' itself still sends the request. This matches the code: checkNow obeys only networkOff, that is ARI_UPDATE_CHECK=0, while ARI_RUN is read only by checkOff. The accurate wording is better than the literal claim, and the design records this reading. Making the literal claim true would need a later change in commands/update.ts or services/update, outside this scope.",
+            "info packages/ariadne/src/services/review/run.ts:251: Checked by reading, no tests were run: the override is spread after agentEnvironment, so it wins over the base set, a configured env name and inheritEnv. reviewEnvironment is the only place that builds a review agent's environment. The extended environment test would fail on the previous behaviour, because the base set dropped the variable and inheritEnv passed 1 through."
+          ],
+          "gate": "review",
+          "ok": true,
+          "summary": "the review agent claude passed the change"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun test packages/ariadne/tests/cli/review.test.ts --timeout 60000",
+              "durationMs": 257871,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "review",
+              "ok": true,
+              "outputSha256": "d139d4772518fe6bdc0cc5376bd1f8b85680ae7ec89e6573d3157d4de26c101a",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n\n 24 pass\n 0 fail\n 76 expect() calls\nRan 24 tests across 1 file. [257.83s]",
+              "timedOut": false
+            },
+            {
+              "command": "grep -q 'dist-tags' SECURITY.md && grep -q 'ARI_UPDATE_CHECK=0' SECURITY.md && ! grep -q 'opens no network connection of its own' SECURITY.md",
+              "durationMs": 100,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "security",
+              "ok": true,
+              "outputSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "outputTail": "",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/cli/run-notify-docs.test.ts packages/ariadne/tests/cli/import-surface.test.ts packages/ariadne/tests/cli/workers-surface.test.ts packages/ariadne/tests/cli/run-ledger-docs.test.ts packages/ariadne/tests/cli/run-docs.test.ts packages/ariadne/tests/cli/command-drift.test.ts --timeout 60000",
+              "durationMs": 98327,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "docs",
+              "ok": true,
+              "outputSha256": "8c230ef52233202e9102102a6761e0b0d9a2b26130ac40826d7f254bc7050936",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n\n 77 pass\n 0 fail\n 335 expect() calls\nRan 77 tests across 6 files. [98.28s]",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "checks",
+          "ok": true,
+          "summary": "3 of 3 checks passed"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun check",
+              "durationMs": 1044,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[0]",
+              "ok": true,
+              "outputSha256": "a43ec73f5e6f46c3659c598465871d9cfcd843b89f9fc5b7eb56d87c8bd59fe5",
+              "outputTail": "note: tsconfig.json has no files of its own. Checked the projects it references, like tsc -b.\n✓ No type errors in 1,571 files across 7 projects [2.18s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun biome check packages/ariadne",
+              "durationMs": 3515,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[1]",
+              "ok": true,
+              "outputSha256": "e60e2a29ffaa17bc1a45b8a5f9c1a4181e476daadba9a6109143629eb2f2fd4a",
+              "outputTail": "Checked 648 files in 3s. No fixes applied.",
+              "timedOut": false
+            },
+            {
+              "command": "bun run lint:size",
+              "durationMs": 806,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[2]",
+              "ok": true,
+              "outputSha256": "b7d074be6a869fc9b09016aa2f99489a7fade1f142d5f49d8f53dfd042d34e7d",
+              "outputTail": "$ bun tools/scripts/check-file-size.ts\nChecked 1328 tracked TypeScript files; none exceeds 1000 lines.",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "invariants",
+          "ok": true,
+          "summary": "3 of 3 invariants passed"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "5 changed files inside the scope"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "locked",
+          "ok": true,
+          "summary": "7 locked files unchanged"
+        }
+      ],
+      "stage": "review",
+      "testHashes": {
+        "packages/ariadne/tests/cli/review.test.ts": "46d8ea3fac7319a90ada9d18a4d9ce4321376cef49af7fd25a2b9d36dae388b0"
+      },
+      "treeHash": "34c89b93005959aa43ab3d42ef43e888c7374b5b"
+    }
+  ],
+  "gatesHash": "8df452e3eacb7c84eaedfe04a1f297cb4f01dfcbb823373de3783173e1972122",
+  "history": [
+    {
+      "at": "2026-12-22T15:15:21.983Z",
+      "by": null,
+      "detail": null,
+      "stage": null,
+      "type": "created"
+    },
+    {
+      "at": "2026-12-22T15:15:53.843Z",
+      "by": null,
+      "detail": null,
+      "stage": null,
+      "type": "ready"
+    },
+    {
+      "at": "2026-12-22T15:15:54.027Z",
+      "by": null,
+      "detail": "dd7b7ec02e1a74bf9bb4b30b5d1aa87c57def6c0",
+      "stage": null,
+      "type": "started"
+    },
+    {
+      "at": "2026-12-22T15:20:24.828Z",
+      "by": null,
+      "detail": null,
+      "stage": "design",
+      "type": "advanced"
+    },
+    {
+      "at": "2026-12-22T15:30:34.833Z",
+      "by": null,
+      "detail": null,
+      "stage": "implement",
+      "type": "advanced"
+    },
+    {
+      "at": "2026-12-22T15:37:27.868Z",
+      "by": null,
+      "detail": null,
+      "stage": "review",
+      "type": "done"
+    }
+  ],
+  "id": "keep-review-agents-sessions-off-the-update-check",
+  "journalStats": {
+    "check": 3,
+    "done": 3,
+    "failedAttempts": 0,
+    "foldedDigest": 277640585358498
+  },
+  "knowledgeUsed": [],
+  "lastFailure": null,
+  "lockHashes": {
+    "packages/ariadne/src/services/agent-process.ts": "5ae5217bb31af71a07f4aeb6e16c07d0c53f3a19c227cc5752e4b0c5ea144a13",
+    "packages/ariadne/src/services/update/enabled.ts": "3fa0675686d667a7a38235cf3b2d45b224afe0eaea2e3a7b67e2ec28b472710a",
+    "packages/ariadne/tests/cli/import-surface.test.ts": "e8001f46f00ce30d617398bc594d106f7ac126626e9e5c2ef0daa097db5d9c5e",
+    "packages/ariadne/tests/cli/run-docs.test.ts": "a58ee6e11f47c9ffc325797f4bf16b409cc966b3ed6155d9214f2da9aad01335",
+    "packages/ariadne/tests/cli/run-ledger-docs.test.ts": "4150781ab78d072cdbf09805abf46c8ddbe751e19ac0593fc26e2683a5904ff6",
+    "packages/ariadne/tests/cli/run-notify-docs.test.ts": "9a28a43afccd7fc85b10834dac918ef21785987a1f97d3d479b1e906d4fdc297",
+    "packages/ariadne/tests/cli/workers-surface.test.ts": "8088a54d2b338e80bfa096ef83a65901a67f56d86be9835f4f8811c85d16c66b"
+  },
+  "notes": [],
+  "question": null,
+  "stage": 2,
+  "stageTestHashes": {
+    "packages/ariadne/tests/cli/review.test.ts": "46d8ea3fac7319a90ada9d18a4d9ce4321376cef49af7fd25a2b9d36dae388b0"
+  },
+  "status": "done"
+}
