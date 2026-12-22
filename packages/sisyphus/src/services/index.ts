@@ -5,6 +5,7 @@ export * from "./GitRemoteParser";
 export * from "./PackageUpdater";
 export * from "./PublishManifest";
 export * from "./PullRequestAnalyzer";
+export * from "./prepared-release";
 export * from "./ReleaseOrchestrator";
 export * from "./ReleaseSource";
 export { getNpmTag, resolveReleaseNpmTag } from "./release/npm-registry";

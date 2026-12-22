@@ -2,7 +2,7 @@
 kind: "gotcha"
 scope: []
 sources: ["make-verify-trust-git-history-over-the-task"]
-status: "active"
+status: "archived"
 supersedes: []
 supersededBy: null
 created: "2026-12-16"

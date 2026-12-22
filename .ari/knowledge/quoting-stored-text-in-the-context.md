@@ -2,7 +2,7 @@
 kind: "pattern"
 scope: ["packages/ariadne/src/services/context*.ts", "packages/ariadne/src/services/run-prompt.ts", "packages/ariadne/src/domain/quote.ts"]
 sources: ["quote-stored-text-and-split-failures-in-the"]
-status: "active"
+status: "archived"
 supersedes: []
 supersededBy: null
 created: "2026-12-17"

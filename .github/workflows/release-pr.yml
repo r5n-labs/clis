@@ -20,7 +20,6 @@ jobs:
   release-pr:
     name: Release PR
     runs-on: macos-latest
-    if: "!startsWith(github.event.head_commit.message, 'chore(release):')"
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -45,10 +44,18 @@ jobs:
           bun sis roll --pr --json > "$REPORT"
           cat "$REPORT"
           STATUS=$(jq -r '.status' "$REPORT")
+          CARRIED=$(jq -r '.carried // empty | "\(.commit[0:7]) merged \([.packages[] | "\(.name)@\(.version)"] | join(", ")) after develop moved past its cut; this release PR carries its stones"' "$REPORT")
+          if [ -n "$CARRIED" ]; then
+            echo "::warning title=Unpublishable release::$CARRIED"
+          fi
           {
             echo "## Release PR: $STATUS"
             jq -r '.pr.url // empty' "$REPORT"
             jq -r '.packages[]? | "- `\(.name)` \(.version) → \(.newVersion // .version)"' "$REPORT"
+            if [ -n "$CARRIED" ]; then
+              echo ""
+              echo "$CARRIED"
+            fi
           } >> "$GITHUB_STEP_SUMMARY"
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

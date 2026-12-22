@@ -2,7 +2,7 @@
 kind: "fact"
 scope: ["packages/ariadne/src/domain/**"]
 sources: ["surface-the-rules-that-apply-to-a-task"]
-status: "active"
+status: "archived"
 supersedes: []
 supersededBy: null
 created: "2026-12-16"

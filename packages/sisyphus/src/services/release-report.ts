@@ -4,6 +4,7 @@ import type { NpmVisibility } from "./release/npm-visibility";
 import type { ReleaseLedgerData } from "./release-ledger";
 
 const RELEASE_REPORT_SCHEMA_VERSION = 1 as const;
+const UNTYPED_ERROR_TAG = "Error";
 
 export type ReleaseReportMode = "abort" | "dry-run" | "publish-only" | "release" | "resume";
 
@@ -27,6 +28,8 @@ export type ReleaseReportChangelog = { file: string; entry: string };
 
 export type ReleaseReportAbort = { commitDiscarded: boolean; deletedTags: string[] };
 
+export type ReleaseReportError = { _tag: string; message: string; hint?: string; causes?: string[] };
+
 export type ReleaseReport = {
   schemaVersion: typeof RELEASE_REPORT_SCHEMA_VERSION;
   command: "roll";
@@ -45,7 +48,7 @@ export type ReleaseReport = {
   abort?: ReleaseReportAbort;
   blockers?: ReleaseReportIssue[];
   changelogs?: ReleaseReportChangelog[];
-  error?: { message: string; hint?: string; causes?: string[] };
+  error?: ReleaseReportError;
 };
 
 export type ReleaseReportInput = {
@@ -158,11 +161,22 @@ function hasCompletedProviderReleases(ledger: ReleaseLedgerData | null): boolean
   return releases.length > 0 && releases.every((release) => release.state === "completed");
 }
 
-function describeError(error: unknown): { message: string; hint?: string; causes?: string[] } {
+function describeError(error: unknown): ReleaseReportError {
   const hint = error instanceof Exit ? error.hint : undefined;
   const causes = collectCauses(error);
 
-  return { ...(causes.length > 0 ? { causes } : {}), ...(hint ? { hint } : {}), message: errorMessage(error) };
+  return {
+    _tag: tagOf(error),
+    ...(causes.length > 0 ? { causes } : {}),
+    ...(hint ? { hint } : {}),
+    message: errorMessage(error),
+  };
+}
+
+function tagOf(error: unknown): string {
+  if (!(error instanceof Error)) return UNTYPED_ERROR_TAG;
+  const tag: unknown = Reflect.get(error, "_tag");
+  return typeof tag === "string" ? tag : error.name;
 }
 
 function collectCauses(error: unknown, seen = new Set<unknown>()): string[] {
