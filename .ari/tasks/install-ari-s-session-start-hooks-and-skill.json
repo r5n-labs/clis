@@ -1,0 +1,52 @@
+{
+  "approvals": [],
+  "attempts": 0,
+  "base": "04a64cb190e4934865014fc8e1f44c37ef8e24de",
+  "contractHash": "a25a9918d5009b33fadc23bb99f45728d6695dd28cf38781665ac931699cf4e6",
+  "evidence": [],
+  "gatesHash": "8df452e3eacb7c84eaedfe04a1f297cb4f01dfcbb823373de3783173e1972122",
+  "history": [
+    {
+      "at": "2026-12-22T09:00:42.291Z",
+      "by": null,
+      "detail": null,
+      "stage": null,
+      "type": "created"
+    },
+    {
+      "at": "2026-12-22T09:02:08.687Z",
+      "by": null,
+      "detail": null,
+      "stage": null,
+      "type": "ready"
+    },
+    {
+      "at": "2026-12-22T09:02:08.766Z",
+      "by": null,
+      "detail": "04a64cb190e4934865014fc8e1f44c37ef8e24de",
+      "stage": null,
+      "type": "started"
+    },
+    {
+      "at": "2026-12-22T09:15:39.099Z",
+      "by": null,
+      "detail": "The design passed review, but the review agent required a contract change after the contract was frozen. Adding --scope to ari install necessarily breaks two pins in packages/ariadne/tests/cli/install-paths.test.ts: the exact key list of the project install report, which gains scope, and the row that expects 'install --scope user --yes' to be an unknown option. I therefore added that test file to the scope and to the project check, and clarified AC-4 (a dropped Cursor gets no row; two linked skill places give one written row) and AC-8 (install-paths.test.ts changes only for those two pins). Please review the diff of the contract and, if you agree, accept it with the contract approval, then answer this question so the task continues.",
+      "stage": null,
+      "type": "blocked"
+    }
+  ],
+  "id": "install-ari-s-session-start-hooks-and-skill",
+  "journalStats": null,
+  "knowledgeUsed": [],
+  "lastFailure": null,
+  "lockHashes": {
+    "packages/ariadne/src/services/hooks/install.ts": "6ed78df4973c32b80b491d3814a428da9dc7ac18579ab5d319d014d791f2689d",
+    "packages/ariadne/src/services/install/apply.ts": "af091aafbfe939e9c26b996e98c45a1c7f87aea6d91c1b58f2df4a916dc359b4",
+    "packages/ariadne/src/services/install/planner.ts": "3e94977e2ee1eb08c52692930136c791eda611188e0503911ad5d97cb37caaca"
+  },
+  "notes": [],
+  "question": "The design passed review, but the review agent required a contract change after the contract was frozen. Adding --scope to ari install necessarily breaks two pins in packages/ariadne/tests/cli/install-paths.test.ts: the exact key list of the project install report, which gains scope, and the row that expects 'install --scope user --yes' to be an unknown option. I therefore added that test file to the scope and to the project check, and clarified AC-4 (a dropped Cursor gets no row; two linked skill places give one written row) and AC-8 (install-paths.test.ts changes only for those two pins). Please review the diff of the contract and, if you agree, accept it with the contract approval, then answer this question so the task continues.",
+  "stage": 0,
+  "stageTestHashes": {},
+  "status": "blocked"
+}
