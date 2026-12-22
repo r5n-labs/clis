@@ -1,9 +1,310 @@
 {
   "approvals": [],
-  "attempts": 0,
+  "attempts": 1,
   "base": "04a64cb190e4934865014fc8e1f44c37ef8e24de",
-  "contractHash": "a25a9918d5009b33fadc23bb99f45728d6695dd28cf38781665ac931699cf4e6",
-  "evidence": [],
+  "contractHash": "00d8ffeb13de0dc8de2681942b89829233ee4c0ec571e48ce82d4d8e84770d9e",
+  "evidence": [
+    {
+      "at": "2026-12-22T11:53:06.823Z",
+      "gates": [
+        {
+          "checks": [],
+          "details": [],
+          "gate": "artifact",
+          "ok": true,
+          "summary": ".ari/designs/install-ari-s-session-start-hooks-and-skill.md has 14368 bytes, 7 required sections filled, 8 criteria traced"
+        },
+        {
+          "checks": [
+            {
+              "command": "claude -p {prompt} --tools Read,Grep,Glob --permission-mode dontAsk --strict-mcp-config --model opus",
+              "durationMs": 136456,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "review:claude",
+              "ok": true,
+              "outputSha256": "c515157c7da47a6a0eb138c00187b15d29c057017d7064e0215796091f889fc7",
+              "outputTail": "{\"verdict\":\"pass\",\"findings\":[{\"severity\":\"minor\",\"file\":\".ari/designs/install-ari-s-session-start-hooks-and-skill.md\",\"line\":98,\"summary\":\"AC-3 asks for the exact text of every file that would change, but `files` is built only from the target rows, so the manifest and the receipts are left out without a word. With `installedAt` in it, the manifest's text could not be predicted byte for byte anyway. State that `files` covers only the agents' hook and skill files, or drop `installedAt` (AC-1 does not ask for it) and list the manifest too.\"},{\"severity\":\"minor\",\"file\":\".ari/designs/install-ari-s-session-start-hooks-and-skill.md\",\"line\":112,\"summary\":\"`--check` looks only at rows. If user-install.json is missing (for example after a crash between the last target and the manifest write) or holds an older ari version, it reports up to date although the next apply would rewrite that file. Say how `--check` treats a missing or stale manifest. Also say that an apply with all rows unchanged still writes it, because the project flow this copies returns early when nothing changes (install.ts:142).\"},{\"severity\":\"minor\",\"file\":\".ari/designs/install-ari-s-session-start-hooks-and-skill.md\",\"line\":64,\"summary\":\"The hand-off is placed only 'before projectRoot()', but runInstall first calls requireOutsideRun for --run-setup and --signing (install.ts:108-109). If the hand-off comes after those lines, `--scope user --signing` or `--scope user --run-setup` with ARI_RUN set exits 1 with InsideRun instead of 2 with InstallScopeConflict, as AC-5 requires. Make the scope parse and the conflict check the first step.\"},{\"severity\":\"minor\",\"file\":\".ari/designs/install-ari-s-session-start-hooks-and-skill.md\",\"line\":84,\"summary\":\"Default agent selection calls userHooksInText on every agent's user file, and that throws when a file is not valid JSON (hooks/install.ts:71). A broken ~/.gemini/settings.json would then stop the whole install, even when Gemini is not on PATH and was not chosen. Define this case, for example by treating an unreadable file of an agent that is not on PATH as holding no ari entries, with a warning.\"},{\"severity\":\"minor\",\"file\":\".ari/designs/install-ari-s-session-start-hooks-and-skill.md\",\"line\":112,\"summary\":\"The drift hint is fixed as `ari install --scope user --agent <list> --yes`, also for `--check --hooks`. Following it would then write the skill that the person left out with --hooks. The project hint keeps the flag (install-check.ts:32); add --hooks to the hint when it was given.\"},{\"severity\":\"info\",\"file\":\".ari/designs/install-ari-s-session-start-hooks-and-skill.md\",\"line\":127,\"summary\":\"docs/design.md, which the package AGENTS.md calls the source of truth, is outside the scope and will be out of date: line 39 describes ~/.ari/receipts/ as holding only ari 0.7 receipts, line 678 calls the hooks with the CLI the one channel, and its user-scope section does not mention the installer or the skill. Record this as a follow-up.\"},{\"severity\":\"info\",\"file\":\".ari/designs/install-ari-s-session-start-hooks-and-skill.md\",\"line\":123,\"summary\":\"User settings files can hold credentials, for example in an env block. AC-3 requires the full text in the JSON, but the human line diff should print only changed lines, without surrounding context, and docs/reference.md should say that the dry-run JSON contains the whole file.\"}]}",
+              "timedOut": false
+            }
+          ],
+          "details": [
+            "minor .ari/designs/install-ari-s-session-start-hooks-and-skill.md:98: AC-3 asks for the exact text of every file that would change, but `files` is built only from the target rows, so the manifest and the receipts are left out without a word. With `installedAt` in it, the manifest's text could not be predicted byte for byte anyway. State that `files` covers only the agents' hook and skill files, or drop `installedAt` (AC-1 does not ask for it) and list the manifest too.",
+            "minor .ari/designs/install-ari-s-session-start-hooks-and-skill.md:112: `--check` looks only at rows. If user-install.json is missing (for example after a crash between the last target and the manifest write) or holds an older ari version, it reports up to date although the next apply would rewrite that file. Say how `--check` treats a missing or stale manifest. Also say that an apply with all rows unchanged still writes it, because the project flow this copies returns early when nothing changes (install.ts:142).",
+            "minor .ari/designs/install-ari-s-session-start-hooks-and-skill.md:64: The hand-off is placed only 'before projectRoot()', but runInstall first calls requireOutsideRun for --run-setup and --signing (install.ts:108-109). If the hand-off comes after those lines, `--scope user --signing` or `--scope user --run-setup` with ARI_RUN set exits 1 with InsideRun instead of 2 with InstallScopeConflict, as AC-5 requires. Make the scope parse and the conflict check the first step.",
+            "minor .ari/designs/install-ari-s-session-start-hooks-and-skill.md:84: Default agent selection calls userHooksInText on every agent's user file, and that throws when a file is not valid JSON (hooks/install.ts:71). A broken ~/.gemini/settings.json would then stop the whole install, even when Gemini is not on PATH and was not chosen. Define this case, for example by treating an unreadable file of an agent that is not on PATH as holding no ari entries, with a warning.",
+            "minor .ari/designs/install-ari-s-session-start-hooks-and-skill.md:112: The drift hint is fixed as `ari install --scope user --agent <list> --yes`, also for `--check --hooks`. Following it would then write the skill that the person left out with --hooks. The project hint keeps the flag (install-check.ts:32); add --hooks to the hint when it was given.",
+            "info .ari/designs/install-ari-s-session-start-hooks-and-skill.md:127: docs/design.md, which the package AGENTS.md calls the source of truth, is outside the scope and will be out of date: line 39 describes ~/.ari/receipts/ as holding only ari 0.7 receipts, line 678 calls the hooks with the CLI the one channel, and its user-scope section does not mention the installer or the skill. Record this as a follow-up.",
+            "info .ari/designs/install-ari-s-session-start-hooks-and-skill.md:123: User settings files can hold credentials, for example in an env block. AC-3 requires the full text in the JSON, but the human line diff should print only changed lines, without surrounding context, and docs/reference.md should say that the dry-run JSON contains the whole file."
+          ],
+          "gate": "review",
+          "ok": true,
+          "summary": "the review agent claude passed the change"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "0 changed files inside the scope"
+        }
+      ],
+      "stage": "design",
+      "testHashes": {
+        "packages/ariadne/tests/cli/install-paths.test.ts": "80fc816ad9468eacbfbbb1f8c52a4f2b133838fa51a83f790a3d572264314451"
+      },
+      "treeHash": "f146a808389020fe1adae46f4c7456935d161ce1"
+    },
+    {
+      "at": "2026-12-22T12:06:10.178Z",
+      "gates": [
+        {
+          "checks": [],
+          "details": [],
+          "gate": "criteria",
+          "ok": true,
+          "summary": "8 criteria bound to existing checks"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun test packages/ariadne/tests/cli/install-user.test.ts --timeout 60000",
+              "durationMs": 2352,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "user",
+              "ok": true,
+              "outputSha256": "29f524078a98628a6183d520f0ebdbc88c9b84b824721077bc616e38ecf160c0",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n\n 18 pass\n 0 fail\n 95 expect() calls\nRan 18 tests across 1 file. [2.34s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/cli/command-drift.test.ts --timeout 60000",
+              "durationMs": 965,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "drift",
+              "ok": true,
+              "outputSha256": "a26db297cc753dbd027a8ea93c9f9783f85a9ad3578bbe31af9426059265f1ca",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n\n 11 pass\n 0 fail\n 50 expect() calls\nRan 11 tests across 1 file. [953.00ms]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/cli/install.test.ts packages/ariadne/tests/cli/install-interactive.test.ts packages/ariadne/tests/cli/install-surface.test.ts packages/ariadne/tests/cli/install-check.test.ts packages/ariadne/tests/cli/install-summary.test.ts packages/ariadne/tests/cli/install-paths.test.ts packages/ariadne/tests/cli/uninstall.test.ts packages/ariadne/tests/cli/help.test.ts --timeout 60000",
+              "durationMs": 58412,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "project",
+              "ok": true,
+              "outputSha256": "7716654f2e321a398eb61ea3c4f603b867df500fec4c5773508ddc8875f7d43e",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n\n 121 pass\n 0 fail\n 9807 expect() calls\nRan 121 tests across 8 files. [58.40s]",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "checks",
+          "ok": true,
+          "summary": "3 of 3 checks passed"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun check",
+              "durationMs": 122,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[0]",
+              "ok": true,
+              "outputSha256": "8323deb71b0f386d5d69a239a6a5ddeae2476d3b5d05277fe2199208e585b5e4",
+              "outputTail": "note: tsconfig.json has no files of its own. Checked the projects it references, like tsc -b.\n✓ No type errors in 1,558 files across 7 projects [234.33ms]",
+              "timedOut": false
+            },
+            {
+              "command": "bun biome check packages/ariadne",
+              "durationMs": 315,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[1]",
+              "ok": true,
+              "outputSha256": "cba861458031bcdf07f0e6ea0978e6fb911fdb428b6912f8cbf9195a3ce8b6b2",
+              "outputTail": "Checked 635 files in 247ms. No fixes applied.",
+              "timedOut": false
+            },
+            {
+              "command": "bun run lint:size",
+              "durationMs": 109,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[2]",
+              "ok": true,
+              "outputSha256": "ca5639fc8ae012d9bf9bc006a4ca584dd3314820bd0e6eb18618a1af9e5c4f65",
+              "outputTail": "$ bun tools/scripts/check-file-size.ts\nChecked 1307 tracked TypeScript files; none exceeds 1000 lines.",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "invariants",
+          "ok": true,
+          "summary": "3 of 3 invariants passed"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "15 changed files inside the scope"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "locked",
+          "ok": true,
+          "summary": "3 locked files unchanged"
+        }
+      ],
+      "stage": "implement",
+      "testHashes": {
+        "packages/ariadne/tests/cli/install-paths.test.ts": "e853985e3dbe215e9392ad0240ca2f757385325f1f73bec1ff694db5ad2d9a6c",
+        "packages/ariadne/tests/cli/install-user.test.ts": "10f013d34cc33af60690cdc40d64e11ea7345c213ff452c4a2eb70bd3e4febeb",
+        "packages/ariadne/tests/helpers/user-scope.ts": "5bfc1a879980ca14a8a5c5acf3c1c0bc4a0e15579d52af87a597fa38b5c9c8aa"
+      },
+      "treeHash": "fbfbd9935f3be628a83b6ae0aff4d8bffae81557"
+    },
+    {
+      "at": "2026-12-22T13:57:35.542Z",
+      "gates": [
+        {
+          "checks": [
+            {
+              "command": "claude -p {prompt} --tools Read,Grep,Glob --permission-mode dontAsk --strict-mcp-config --model opus",
+              "durationMs": 136395,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "review:claude",
+              "ok": true,
+              "outputSha256": "ed8fd743ada3a370c1076a40ba8c3576d0c697c2e0dee99cdb9cc764464442aa",
+              "outputTail": "{\"verdict\":\"pass\",\"findings\":[{\"severity\":\"minor\",\"file\":\"packages/ariadne/src/commands/install-user.ts\",\"line\":192,\"summary\":\"In an interactive terminal, failed checks lose their hints. closing() prints only checksText(report.checks), which leaves out check.hint and cuts each line to 72 columns, and the text renderer is skipped when visual is true. A person who runs 'ari install --scope user --check' in a terminal therefore never sees the 'ari install --scope user --agent <list> --yes' command, and a failed 'ari on PATH' check after an apply gives no fix. The project install logs each failing check with its hint. JSON and non-terminal output do carry the hint, so AC-6 still holds.\"},{\"severity\":\"minor\",\"file\":\"packages/ariadne/src/commands/install-user.ts\",\"line\":83,\"summary\":\"The confirmation depends only on changed target rows. When every row is unchanged but the manifest is missing or stale (for example after an ari upgrade), a guided run without --yes writes ~/.ari/user-install.json without asking and without showing it in the plan. docs/reference.md says that without --yes the command shows the plan and asks 'Write these changes?'.\"},{\"severity\":\"minor\",\"file\":\"packages/ariadne/src/services/install/user-install.ts\",\"line\":200,\"summary\":\"When a found Cursor is dropped, the hooks-twice fix says \\\"Cursor was left out; Claude Code's user hook covers it\\\", even if ~/.cursor/hooks.json already holds ari's user entry. The contract keeps that entry, so the session start still runs twice in Cursor and the message wrongly suggests the duplicate is resolved. The text should say that the existing entry remains and has to be removed.\"},{\"severity\":\"minor\",\"file\":\"packages/ariadne/docs/reference.md\",\"line\":113,\"summary\":\"The 'ari install' heading and its option table do not list the new --scope project|user option, although the 'ari uninstall' heading lists its own. The option is documented only in the later '--scope user' subsection.\"},{\"severity\":\"info\",\"file\":\"packages/ariadne/src/commands/install-user.ts\",\"line\":86,\"summary\":\"The manifest is read and written after executeUserInstall has released ~/.ari/receipts/install.lock. Two concurrent installs with different agents could leave a manifest that lists only the first one's agents until the next run corrects it. Hook, skill and receipt writes are inside the lock.\"},{\"severity\":\"info\",\"file\":null,\"line\":null,\"summary\":\"This review read the code and tests only. The contract's checks and invariants (the user, drift and project tests, bun check, biome and lint:size) were not run here, because only read and search tools were available.\"}]}",
+              "timedOut": false
+            }
+          ],
+          "details": [
+            "minor packages/ariadne/src/commands/install-user.ts:192: In an interactive terminal, failed checks lose their hints. closing() prints only checksText(report.checks), which leaves out check.hint and cuts each line to 72 columns, and the text renderer is skipped when visual is true. A person who runs 'ari install --scope user --check' in a terminal therefore never sees the 'ari install --scope user --agent <list> --yes' command, and a failed 'ari on PATH' check after an apply gives no fix. The project install logs each failing check with its hint. JSON and non-terminal output do carry the hint, so AC-6 still holds.",
+            "minor packages/ariadne/src/commands/install-user.ts:83: The confirmation depends only on changed target rows. When every row is unchanged but the manifest is missing or stale (for example after an ari upgrade), a guided run without --yes writes ~/.ari/user-install.json without asking and without showing it in the plan. docs/reference.md says that without --yes the command shows the plan and asks 'Write these changes?'.",
+            "minor packages/ariadne/src/services/install/user-install.ts:200: When a found Cursor is dropped, the hooks-twice fix says \"Cursor was left out; Claude Code's user hook covers it\", even if ~/.cursor/hooks.json already holds ari's user entry. The contract keeps that entry, so the session start still runs twice in Cursor and the message wrongly suggests the duplicate is resolved. The text should say that the existing entry remains and has to be removed.",
+            "minor packages/ariadne/docs/reference.md:113: The 'ari install' heading and its option table do not list the new --scope project|user option, although the 'ari uninstall' heading lists its own. The option is documented only in the later '--scope user' subsection.",
+            "info packages/ariadne/src/commands/install-user.ts:86: The manifest is read and written after executeUserInstall has released ~/.ari/receipts/install.lock. Two concurrent installs with different agents could leave a manifest that lists only the first one's agents until the next run corrects it. Hook, skill and receipt writes are inside the lock.",
+            "info: This review read the code and tests only. The contract's checks and invariants (the user, drift and project tests, bun check, biome and lint:size) were not run here, because only read and search tools were available."
+          ],
+          "gate": "review",
+          "ok": true,
+          "summary": "the review agent claude passed the change"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun test packages/ariadne/tests/cli/install-user.test.ts --timeout 60000",
+              "durationMs": 16825,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "user",
+              "ok": true,
+              "outputSha256": "79a357383b7d2985d6135e807fc6f05dbd9b9bfecfee7ee8c141f7344b83c98e",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n\n 23 pass\n 0 fail\n 113 expect() calls\nRan 23 tests across 1 file. [16.80s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/cli/command-drift.test.ts --timeout 60000",
+              "durationMs": 5553,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "drift",
+              "ok": true,
+              "outputSha256": "5b4d5c9bff01ee1aa3bd742dca79c95d6a446992ba699d95b799e6a923bf0b23",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n\n 11 pass\n 0 fail\n 50 expect() calls\nRan 11 tests across 1 file. [5.53s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/cli/install.test.ts packages/ariadne/tests/cli/install-interactive.test.ts packages/ariadne/tests/cli/install-surface.test.ts packages/ariadne/tests/cli/install-check.test.ts packages/ariadne/tests/cli/install-summary.test.ts packages/ariadne/tests/cli/install-paths.test.ts packages/ariadne/tests/cli/uninstall.test.ts packages/ariadne/tests/cli/help.test.ts --timeout 60000",
+              "durationMs": 253097,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "project",
+              "ok": true,
+              "outputSha256": "038593b091a05ce20b6bd97a50957a1950914a34f4ce8789f43ffb0c6ab4066f",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n\n 121 pass\n 0 fail\n 9807 expect() calls\nRan 121 tests across 8 files. [253.07s]",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "checks",
+          "ok": true,
+          "summary": "3 of 3 checks passed"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun check",
+              "durationMs": 677,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[0]",
+              "ok": true,
+              "outputSha256": "899166b0149a75fcaedb9a79e4d69126484c89961c9d5abb295892dabb754fb2",
+              "outputTail": "note: tsconfig.json has no files of its own. Checked the projects it references, like tsc -b.\n✓ No type errors in 1,558 files across 7 projects [1.60s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun biome check packages/ariadne",
+              "durationMs": 1832,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[1]",
+              "ok": true,
+              "outputSha256": "9a7604c498b5fd5cf76fc692c5785450f252c807d94283059a27521cbe37902b",
+              "outputTail": "Checked 635 files in 1628ms. No fixes applied.",
+              "timedOut": false
+            },
+            {
+              "command": "bun run lint:size",
+              "durationMs": 561,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[2]",
+              "ok": true,
+              "outputSha256": "ca5639fc8ae012d9bf9bc006a4ca584dd3314820bd0e6eb18618a1af9e5c4f65",
+              "outputTail": "$ bun tools/scripts/check-file-size.ts\nChecked 1307 tracked TypeScript files; none exceeds 1000 lines.",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "invariants",
+          "ok": true,
+          "summary": "3 of 3 invariants passed"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "15 changed files inside the scope"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "locked",
+          "ok": true,
+          "summary": "3 locked files unchanged"
+        }
+      ],
+      "stage": "review",
+      "testHashes": {
+        "packages/ariadne/tests/cli/install-paths.test.ts": "e853985e3dbe215e9392ad0240ca2f757385325f1f73bec1ff694db5ad2d9a6c",
+        "packages/ariadne/tests/cli/install-user.test.ts": "b169eb24ce40b9d438f81430aa7bd596573d319f6ab4b5c8376a3d06e42a2b17",
+        "packages/ariadne/tests/helpers/user-scope.ts": "c9a5b8ce261e2e9ed19787176963e9e8c60e07dd9ed3890524ff55b1ff200b75"
+      },
+      "treeHash": "c47eb574b2f0d680ff72a61da94b52c0b2abe865"
+    }
+  ],
   "gatesHash": "8df452e3eacb7c84eaedfe04a1f297cb4f01dfcbb823373de3783173e1972122",
   "history": [
     {
@@ -33,10 +334,60 @@
       "detail": "The design passed review, but the review agent required a contract change after the contract was frozen. Adding --scope to ari install necessarily breaks two pins in packages/ariadne/tests/cli/install-paths.test.ts: the exact key list of the project install report, which gains scope, and the row that expects 'install --scope user --yes' to be an unknown option. I therefore added that test file to the scope and to the project check, and clarified AC-4 (a dropped Cursor gets no row; two linked skill places give one written row) and AC-8 (install-paths.test.ts changes only for those two pins). Please review the diff of the contract and, if you agree, accept it with the contract approval, then answer this question so the task continues.",
       "stage": null,
       "type": "blocked"
+    },
+    {
+      "at": "2026-12-22T11:05:19.835Z",
+      "by": null,
+      "detail": "Agreed: install-paths.test.ts changes only for the two pins that --scope breaks; continue",
+      "stage": null,
+      "type": "resolved"
+    },
+    {
+      "at": "2026-12-22T11:05:24.539Z",
+      "by": null,
+      "detail": "Adding --scope to ari install breaks two pins in install-paths.test.ts; AC-4 and AC-8 clarified (contract 00d8ffeb13de0dc8de2681942b89829233ee4c0ec571e48ce82d4d8e84770d9e, gates 8df452e3eacb7c84eaedfe04a1f297cb4f01dfcbb823373de3783173e1972122, locks 299b237f0424ebb53f9d873599209d0a5fe283e22627232672dbaac2e2ea40c9, tests b2f433c9cf75495fbbec3a1b81f34452edccf33406ed5251d665a5971dff38d2)",
+      "stage": null,
+      "type": "amended"
+    },
+    {
+      "at": "2026-12-22T11:53:06.823Z",
+      "by": null,
+      "detail": null,
+      "stage": "design",
+      "type": "advanced"
+    },
+    {
+      "at": "2026-12-22T12:06:10.178Z",
+      "by": null,
+      "detail": null,
+      "stage": "implement",
+      "type": "advanced"
+    },
+    {
+      "at": "2026-12-22T12:09:39.726Z",
+      "by": null,
+      "detail": "attempt 1 of 4: review",
+      "stage": "review",
+      "type": "failed"
+    },
+    {
+      "at": "2026-12-22T13:57:35.542Z",
+      "by": null,
+      "detail": null,
+      "stage": "review",
+      "type": "done"
     }
   ],
   "id": "install-ari-s-session-start-hooks-and-skill",
-  "journalStats": null,
+  "journalStats": {
+    "check": 8,
+    "done": 4,
+    "failedAttempts": 1,
+    "foldedDigest": 190301491265328,
+    "shell": 20,
+    "stop": 1,
+    "tool": 1
+  },
   "knowledgeUsed": [],
   "lastFailure": null,
   "lockHashes": {
@@ -44,9 +395,24 @@
     "packages/ariadne/src/services/install/apply.ts": "af091aafbfe939e9c26b996e98c45a1c7f87aea6d91c1b58f2df4a916dc359b4",
     "packages/ariadne/src/services/install/planner.ts": "3e94977e2ee1eb08c52692930136c791eda611188e0503911ad5d97cb37caaca"
   },
-  "notes": [],
-  "question": "The design passed review, but the review agent required a contract change after the contract was frozen. Adding --scope to ari install necessarily breaks two pins in packages/ariadne/tests/cli/install-paths.test.ts: the exact key list of the project install report, which gains scope, and the row that expects 'install --scope user --yes' to be an unknown option. I therefore added that test file to the scope and to the project check, and clarified AC-4 (a dropped Cursor gets no row; two linked skill places give one written row) and AC-8 (install-paths.test.ts changes only for those two pins). Please review the diff of the contract and, if you agree, accept it with the contract approval, then answer this question so the task continues.",
-  "stage": 0,
-  "stageTestHashes": {},
-  "status": "blocked"
+  "notes": [
+    {
+      "at": "2026-12-22T11:05:19.835Z",
+      "promoted": true,
+      "text": "Agreed: install-paths.test.ts changes only for the two pins that --scope breaks; continue"
+    },
+    {
+      "at": "2026-12-22T13:50:33.351Z",
+      "promoted": false,
+      "text": "A home directory that is itself a git repository holds ~/.ari, so services/hooks/projects.ts and ariStateAbove take the home for an ari project; ari install --scope user only warns (home-repository). Fixing the finder (for example, ignoring a .ari/ without config.json at the user home) is a follow-up."
+    }
+  ],
+  "question": null,
+  "stage": 2,
+  "stageTestHashes": {
+    "packages/ariadne/tests/cli/install-paths.test.ts": "e853985e3dbe215e9392ad0240ca2f757385325f1f73bec1ff694db5ad2d9a6c",
+    "packages/ariadne/tests/cli/install-user.test.ts": "b169eb24ce40b9d438f81430aa7bd596573d319f6ab4b5c8376a3d06e42a2b17",
+    "packages/ariadne/tests/helpers/user-scope.ts": "c9a5b8ce261e2e9ed19787176963e9e8c60e07dd9ed3890524ff55b1ff200b75"
+  },
+  "status": "done"
 }

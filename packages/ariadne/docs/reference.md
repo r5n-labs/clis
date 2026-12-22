@@ -2,7 +2,7 @@
 
 [Ariadne](../README.md) / Command reference
 
-Every command runs inside a git working tree and finds the repository root itself. Commands other than `install`, `uninstall`, `doctor` and `hook` need `.ari/` (run `ari install` first). `ari doctor` and `ari uninstall --scope user` also work outside a repository.
+Every command runs inside a git working tree and finds the repository root itself. Commands other than `install`, `uninstall`, `doctor` and `hook` need `.ari/` (run `ari install` first). `ari doctor`, `ari install --scope user` and `ari uninstall --scope user` also work outside a repository.
 
 `ari --help` lists `next`, `task`, `check`, `done` and `approve` first, then the other commands under "More commands". `hook` and `scope`, which agents and git hooks call, are internal: `ari help --all` lists them, and `ari --help --json` gives every command with its `tier` (`primary`, `advanced` or `internal`).
 
@@ -194,7 +194,7 @@ After writing, and when nothing needed writing, it checks the result: `ari` must
 }
 ```
 
-- `kind` is `config`, `hooks`, `memory`, `git`, `routing` or `signing`; routing rows name the configuration `key` they set and describe it in `detail`, and a `memory` row names the settings `key` (`autoMemoryEnabled`) that the hooks row of the same file adds. The two `signing` rows are `.ari/allowed_signers`, with the principal in `key` and `<key type> SHA256:<fingerprint> (user.signingkey from the <scope> git config)` in `detail`, then `.ari/config.json`, with `key` `decisions.signing` and `detail` `required`. Every row has `scope` `project`.
+- `kind` is `config`, `hooks`, `memory`, `git`, `routing` or `signing`; routing rows name the configuration `key` they set and describe it in `detail`, and a `memory` row names the settings `key` (`autoMemoryEnabled`) that the hooks row of the same file adds. The two `signing` rows are `.ari/allowed_signers`, with the principal in `key` and `<key type> SHA256:<fingerprint> (user.signingkey from the <scope> git config)` in `detail`, then `.ari/config.json`, with `key` `decisions.signing` and `detail` `required`. Every row has `scope` `project`, and so has the report itself, beside `root`.
 - `action` is `created`, `updated` or `unchanged`; `skipped` with a `reason`; `failed` with a `reason` and a `hint`; or `pending` for a target that did not run. A `memory` row is `created` when ari adds the key, `unchanged` when ari's value is there, and `skipped` when the file sets the key itself: ari leaves a value you set, `true` or `false`, and does not record it. With `--dry-run` the actions are what a real run would do.
 - `warnings[].code` is `agent-not-found`, `agents-md-skipped`, `git-hooks-managed`, `hooks-twice`, `hooks-untracked`, `legacy-integrations`, `run-setup-untrusted` or `target-blocked`.
 - `upToDate` is true when nothing needed writing; `ok` is false when a target failed or a check did not pass. `check` is true under `--check`, which sets `dryRun` as well.
@@ -230,6 +230,27 @@ It refuses, with a `failed` signing row whose `reason` and `hint` say why, exit 
 - `.ari/config.json` is missing (`Run 'ari install' first`) or the result would not be a valid configuration.
 
 Values from git's configuration appear in these messages with control characters, tabs and line breaks written as `\uXXXX` escapes.
+
+#### Your home directory: `--scope user`
+
+`ari install --scope user` sets ari up once for you rather than for one repository. It needs no git repository and works from any directory. It writes:
+
+- ari's session start hook into each chosen agent's own user file: `$CLAUDE_CONFIG_DIR/settings.json`, else `~/.claude/settings.json`; `$CODEX_HOME/hooks.json`, else `~/.codex/hooks.json`; `~/.gemini/settings.json` (under `$GEMINI_CLI_HOME` when set); `~/.cursor/hooks.json`; and `~/.copilot/hooks/ari.json` (under `$COPILOT_HOME` when set). Only the session start event is registered, with `command -v ari >/dev/null 2>&1 || exit 0; ARI_HOOK_SCOPE=user exec ari hook <agent> session-start` (wrapped in `sh -c '...'` for Codex), so a machine without ari skips it. In a repository whose own hooks register ari for that agent, the user copy steps aside. Enforcement stays with a project install: the user copy never registers the shell, write or stop hooks.
+- unless `--hooks` is given, the skill `ari`, which teaches an agent the task loop: `~/.claude/skills/ari/SKILL.md` (under `$CLAUDE_CONFIG_DIR` when set) for Claude Code, and `~/.agents/skills/ari/SKILL.md`, which Codex, Gemini CLI and Copilot CLI read, when one of those agents is chosen. Cursor has no user skill place of its own.
+- the receipts, in `~/.ari/receipts/user-hooks.json` and `~/.ari/receipts/user-skills.json`, then `~/.ari/user-install.json`: `{ "schema": 1, "ariVersion", "agents", "skills", "installedAt" }`, the agents whose file holds ari's user hook and the skill places (`claude`, `agents`) that hold ari's skill after the install. It is rewritten only when anything but `installedAt` changes.
+
+The agents are those that `--agent` names, else those whose binary is on `PATH` and those whose user file already holds ari's user hook. Cursor runs Claude Code's user hooks too, so when Claude Code is chosen ari leaves a found Cursor out, with the warning `hooks-twice`, and leaves its file as it is; naming both in `--agent` keeps Cursor and still warns. With no agent at all it is a usage error. Writes merge as the project install does: other keys, comments and indentation stay, a settings file that is a symbolic link is written through and keeps its link (the row's `link` names the file behind it), and a second run reports every row `unchanged` and changes no byte. A `SKILL.md` at the skill's place that ari did not write is `skipped` and left as it is. When both skill places are one directory through a symbolic link, the Claude Code row writes the file and the other is `skipped`, naming it, or giving the same reason when the Claude Code row is skipped too. When your home directory is itself a git repository, the report warns `home-repository`: ari keeps its user state in `~/.ari`, so it can take your home directory, and repositories inside it, for repositories that it governs, and its session start can speak there.
+
+It changes your personal files, so only you apply it:
+
+- `--git-hooks`, `--pack`, `--run-setup`, `--signing`, `--task-agent`, `--task-model`, `--review-agent` and `--review-model` belong to a repository: with `--scope user` each is a usage error (exit 2) with the tag `InstallScopeConflict`. A scope other than `project` or `user` is a plain usage error (exit 2).
+- While `ARI_RUN` is set, applying fails with exit 1 and the tag `InsideRun`.
+- Without a terminal on stdin and stdout, applying fails with exit 1 and the tag `UserScopeNeedsTerminal`. In a terminal it shows the plan and asks `Write these changes?`, unless `--yes` is given; with `--json`, which cannot ask, it needs `--yes`.
+- `--dry-run` and `--check` need neither a terminal nor a person and write nothing, inside a run too. `--check` exits 1 while a file would change, the manifest included (an older ari's `ariVersion`, say), with the `user install plan` check naming `ari install --scope user --agent <list> --yes` (with `--hooks` when it was given), and runs the self-check on the files that are current. `upToDate` is true only when no row and not the manifest needed writing.
+
+After writing, the self-check reads every file back (`<agent> user hooks`, `user skill for <agents>`) and checks that `ari` is on `PATH`. Codex skips a new or changed hook until you review it in `/hooks`, so `next` says so whenever the Codex file changed.
+
+The JSON report is `{ "scope": "user", "home", "check", "dryRun", "ok", "upToDate", "agents", "targets", "files", "warnings", "checks", "next", "manifest" }`. Each row of `targets` has `id` (`hooks:<agent>`, `skill:claude` or `skill:agents`), `kind` (`hooks` or `skill`), `agent`, `skill`, the absolute `file`, `link`, `action`, `reason` and `hint`, with the actions of the project install: when a target fails while ari plans, nothing is written, the failed row says why and every row that would have changed is `pending`. `files` is empty unless this is a dry run or a check; then it holds, for each file that would change, its `file`, the exact `text` that the apply writes and a line `diff`. `manifest` gives the manifest's `file` and `action`.
 
 ### `ari uninstall [--agent <list>] [--hooks] [--git-hooks] [--mcp] [--skills] [--scope project|user] [--dry-run] [--yes]` (JSON)
 

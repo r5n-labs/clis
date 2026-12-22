@@ -186,3 +186,10 @@ Option 2.
 - **Copilot location.** Copilot reading `~/.agents/skills` is documented but not run-verified. The file is harmless if Copilot ignores it.
 - **Shell deny list.** An agent with a terminal could still run the apply. Adding `ari install --scope user` to the machine-wide shell deny list is the later people-only task.
 - **Two writers.** Concurrent installs are serialised by the lock. A person editing a settings file while ari writes it is the same risk as the project install.
+- **Deviations in the implementation.**
+  - Each entry of `files` also carries `diff`, the line diff that the human dry run prints, so the renderer needs no second read.
+  - `manifest` in the report is `{file, action}`; a dry run reports `pending` when the manifest would change, because `installedAt` cannot be predicted, so the manifest is never among `files`.
+  - The `--check` hint keeps `--hooks` when it was given, so the command it names installs what was checked.
+  - An explicit `--agent cursor` with Claude Code's user entries already installed also keeps Cursor and warns `hooks-twice`; only a Cursor that was found, not named, is dropped.
+  - The skill marker is `<!-- ari:user-skill -->`, which names no command, so it never has to change when the uninstall gains user-scope rows.
+  - After the first review: a target that fails while ari plans a real apply turns every row that would have changed into `pending`, as the project install does; the manifest counts as drift in `upToDate` and `--check`; a linked skill place behind a skipped Claude Code row repeats that row's reason; and the report warns `home-repository` when the home directory is a git repository, because `~/.ari` then makes the project finder take the home for an ari project. The finder itself (`services/hooks/projects.ts`) lies outside this task's scope, so that root cause is a follow-up.

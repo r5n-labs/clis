@@ -39,6 +39,8 @@ After it writes, `ari install` prints what changed with the command that undoes 
 
 Flags choose one layer at a time: `ari install --agent claude --hooks` installs or refreshes Claude Code's hooks, `ari install --git-hooks` the git hooks, and `ari agents add` one agent for headless runs. Then tune the few keys that ari cannot derive, as [Tuning ari to a repository](#tuning-ari-to-a-repository) describes.
 
+To set ari up once for yourself instead of per repository, run `ari install --scope user` in a terminal. It needs no repository: it registers ari's session start hook in each agent's own user settings, so a session in any repository that holds `.ari/` starts with the brief and the next action, and installs the skill `ari`, which teaches the loop, in `~/.claude/skills/` for Claude Code and in `~/.agents/skills/` for Codex, Gemini CLI and Copilot CLI. It keeps receipts and a manifest under `~/.ari/`, shows the plan with `--dry-run` without writing, and never applies without a terminal or inside an unattended run. Enforcement stays with the project install: the user hook only starts sessions, and where a repository registers ari's own hooks it steps aside. Codex runs a new or changed hook only after you review it in `/hooks`.
+
 Create a task and write its contract:
 
 ```sh
