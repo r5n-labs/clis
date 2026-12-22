@@ -4,6 +4,7 @@ import { matchesAny } from "../../domain/glob";
 import { holdsAriState, scopedPaths } from "../ari-paths";
 import { FATAL, runGit, SUCCESS, splitNul } from "../repo";
 import { AGENT_WRITABLE_ARI, ARI_DIRECTORY, isAriPath } from "../store";
+import { homeProblem } from "./home-guard";
 import { canonicalPath, inside, linkAt, type Project, type ProjectFinder } from "./projects";
 import { artifactsOf } from "./scope";
 
@@ -24,6 +25,8 @@ const NUL = "\0";
 const NOT_IGNORED = 1;
 
 export async function editProblem(projects: ProjectFinder, path: string): Promise<string | null> {
+  const home = await homeProblem(projects, { kind: "file", path });
+  if (home !== null) return home;
   const target = canonicalPath(path);
   const governing = await projects.governing(target);
   const guarded = gitProblem(projects.opened(), target);

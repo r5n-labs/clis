@@ -40,7 +40,7 @@ async function installed(scope: UserScope, args: readonly string[] = []): Promis
 }
 
 async function uninstall(args: readonly string[]): Promise<{ exitCode: number; report: Report }> {
-  const { report, result } = await userRunJson<Report>(repo, scopeOf(), [...UNINSTALL, ...args]);
+  const { report, result } = await userRunJson<Report>(repo, scopeOf(), [...UNINSTALL, ...args], TERMINAL);
   return { exitCode: result.exitCode, report };
 }
 
@@ -265,7 +265,7 @@ describe("ari uninstall --scope user after ari install --scope user", () => {
     });
     const run = async (id: string): Promise<Report> => {
       const words = (undo.get(id) ?? "").split(" ").slice(1);
-      const { report: done, result } = await userRunJson<Report>(repo, scope, [...words, "--yes"]);
+      const { report: done, result } = await userRunJson<Report>(repo, scope, [...words, "--yes"], TERMINAL);
       expect(result.exitCode).toBe(0);
       return done;
     };

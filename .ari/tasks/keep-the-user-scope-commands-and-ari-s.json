@@ -1,0 +1,474 @@
+{
+  "approvals": [],
+  "attempts": 2,
+  "base": "36d4b9d8b0051095903c83041b4c8665b9be4397",
+  "contractHash": "7f171302a61f5eb8bd667bc953a09286936ad0aa933ea62b05d67f9e77be047d",
+  "evidence": [
+    {
+      "at": "2026-12-22T16:17:34.135Z",
+      "gates": [
+        {
+          "checks": [],
+          "details": [],
+          "gate": "artifact",
+          "ok": true,
+          "summary": ".ari/designs/keep-the-user-scope-commands-and-ari-s.md has 17827 bytes, 7 required sections filled, 4 criteria traced"
+        },
+        {
+          "checks": [
+            {
+              "command": "claude -p {prompt} --tools Read,Grep,Glob --permission-mode dontAsk --strict-mcp-config --model opus",
+              "durationMs": 125102,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "review:claude",
+              "ok": true,
+              "outputSha256": "0deb9eea9717767d68e9aa3c8cc113b2fd2b4c9b294b95c7309d9c5ee80ad9d7",
+              "outputTail": "{\"verdict\":\"pass\",\"findings\":[{\"severity\":\"minor\",\"file\":\".ari/designs/keep-the-user-scope-commands-and-ari-s.md\",\"line\":85,\"summary\":\"The stated fallback for commands the home guard does not resolve ('stay unresolved writers, which ask a person where a task is active, as today') is only partly true. shell-mentions.ts asks only when a token or directory resolves into a guarded project root, or when the prefix is not plain, as with '~/'. With an active task, 'find ~/.ari -name \\\"*.json\\\" -delete' has a plain absolute prefix and no governing project, so it is allowed without a question. '(cd ~/.ari && rm -f user-install.json)' names no .ari path in the rm, so it is probably allowed too. Correct the risk text, or make the guard ask or deny when an unresolved writer names a guarded place.\"},{\"severity\":\"minor\",\"file\":\".ari/designs/keep-the-user-scope-commands-and-ari-s.md\",\"line\":55,\"summary\":\"Fully literal 'cp -t ~/.ari/trust forged.json' and 'mv -t ~/.ari/trust forged.json' pass both steps. transferWrites returns null for -t/--target-directory, so step 4 gets no targets, and step 5 reads only commands that are not literal. With an absolute path the mention rule does not ask either. For the home guard, read the target directory of cp, mv and ln, and apply the positional reading to any command that shellSteps leaves unresolved, not only to non-literal ones. Add test cases for this.\"},{\"severity\":\"minor\",\"file\":\".ari/designs/keep-the-user-scope-commands-and-ari-s.md\",\"line\":54,\"summary\":\"Only leading literal 'cd' commands set the base directory, and relative operands are skipped when the base is unknown. So 'echo start; cd ~/.ari && rm -rf receipts', the same line in a subshell, and a bare 'cd && rm -rf .ari' (which goes to HOME) are not denied. After the home words are replaced, an absolute literal 'cd' gives a known base wherever it stands. placeCommands in shell-places.ts already tracks such moves and could be reused instead of the leading-only rule.\"},{\"severity\":\"minor\",\"file\":\".ari/designs/keep-the-user-scope-commands-and-ari-s.md\",\"line\":53,\"summary\":\"Leaving the whole line unexpanded when it assigns HOME fails open. In 'HOME=/tmp/x rm -rf ~/.ari' the shell expands '~' before the prefix assignment takes effect, so the real ~/.ari is removed while the guard sees an unresolved word. An unrelated 'env HOME=/tmp/x bun test; rm -rf ~/.ari' also switches the guard off. Limit the exception to words after a standalone or exported HOME assignment.\"},{\"severity\":\"minor\",\"file\":\".ari/designs/keep-the-user-scope-commands-and-ari-s.md\",\"line\":37,\"summary\":\"The Context says the new rule looks at ari's own argument words and not at free text, but the criteria apply it to every spelling that everyCommand sees, and everyCommand parses any quoted word with blanks as a command. So \\\"grep -rn 'ari install --scope user' docs\\\" and a commit message or 'ari note' text with these words are denied, now also outside governed repositories. Either read only code that a shell runs, as the home guard's step 1 does, or give PERSONAL_REASON the advice of the approve and signing reasons to pass such text in a file.\"},{\"severity\":\"minor\",\"file\":\".ari/designs/keep-the-user-scope-commands-and-ari-s.md\",\"line\":45,\"summary\":\"gitWrites reports the pathspecs of 'git checkout -- .' and 'git restore .' as 'removed' targets. In a home directory that is a plain dotfiles repository without ari governance, both commands would count as removing a directory that contains ~/.ari and be denied, although git does not touch an untracked ~/.ari. That changes writes elsewhere, which AC-3 says stay unchanged. Apply the containment rule only to real removals (rm, rmdir, mv sources), not to git restores of a parent directory.\"},{\"severity\":\"info\",\"file\":\".ari/designs/keep-the-user-scope-commands-and-ari-s.md\",\"line\":56,\"summary\":\"packages/ariadne/AGENTS.md says the shell hook judges only literal commands and must not grow into a shell interpreter. The guard adds its own nested-code reader and glob and brace matcher, beside similar code in shell-mentions.ts, shell-places.ts and shell-braces.ts. Reuse those helpers where possible, and state this exception and its limits in AGENTS.md and docs/design.md.\"}]}",
+              "timedOut": false
+            }
+          ],
+          "details": [
+            "minor .ari/designs/keep-the-user-scope-commands-and-ari-s.md:85: The stated fallback for commands the home guard does not resolve ('stay unresolved writers, which ask a person where a task is active, as today') is only partly true. shell-mentions.ts asks only when a token or directory resolves into a guarded project root, or when the prefix is not plain, as with '~/'. With an active task, 'find ~/.ari -name \"*.json\" -delete' has a plain absolute prefix and no governing project, so it is allowed without a question. '(cd ~/.ari && rm -f user-install.json)' names no .ari path in the rm, so it is probably allowed too. Correct the risk text, or make the guard ask or deny when an unresolved writer names a guarded place.",
+            "minor .ari/designs/keep-the-user-scope-commands-and-ari-s.md:55: Fully literal 'cp -t ~/.ari/trust forged.json' and 'mv -t ~/.ari/trust forged.json' pass both steps. transferWrites returns null for -t/--target-directory, so step 4 gets no targets, and step 5 reads only commands that are not literal. With an absolute path the mention rule does not ask either. For the home guard, read the target directory of cp, mv and ln, and apply the positional reading to any command that shellSteps leaves unresolved, not only to non-literal ones. Add test cases for this.",
+            "minor .ari/designs/keep-the-user-scope-commands-and-ari-s.md:54: Only leading literal 'cd' commands set the base directory, and relative operands are skipped when the base is unknown. So 'echo start; cd ~/.ari && rm -rf receipts', the same line in a subshell, and a bare 'cd && rm -rf .ari' (which goes to HOME) are not denied. After the home words are replaced, an absolute literal 'cd' gives a known base wherever it stands. placeCommands in shell-places.ts already tracks such moves and could be reused instead of the leading-only rule.",
+            "minor .ari/designs/keep-the-user-scope-commands-and-ari-s.md:53: Leaving the whole line unexpanded when it assigns HOME fails open. In 'HOME=/tmp/x rm -rf ~/.ari' the shell expands '~' before the prefix assignment takes effect, so the real ~/.ari is removed while the guard sees an unresolved word. An unrelated 'env HOME=/tmp/x bun test; rm -rf ~/.ari' also switches the guard off. Limit the exception to words after a standalone or exported HOME assignment.",
+            "minor .ari/designs/keep-the-user-scope-commands-and-ari-s.md:37: The Context says the new rule looks at ari's own argument words and not at free text, but the criteria apply it to every spelling that everyCommand sees, and everyCommand parses any quoted word with blanks as a command. So \"grep -rn 'ari install --scope user' docs\" and a commit message or 'ari note' text with these words are denied, now also outside governed repositories. Either read only code that a shell runs, as the home guard's step 1 does, or give PERSONAL_REASON the advice of the approve and signing reasons to pass such text in a file.",
+            "minor .ari/designs/keep-the-user-scope-commands-and-ari-s.md:45: gitWrites reports the pathspecs of 'git checkout -- .' and 'git restore .' as 'removed' targets. In a home directory that is a plain dotfiles repository without ari governance, both commands would count as removing a directory that contains ~/.ari and be denied, although git does not touch an untracked ~/.ari. That changes writes elsewhere, which AC-3 says stay unchanged. Apply the containment rule only to real removals (rm, rmdir, mv sources), not to git restores of a parent directory.",
+            "info .ari/designs/keep-the-user-scope-commands-and-ari-s.md:56: packages/ariadne/AGENTS.md says the shell hook judges only literal commands and must not grow into a shell interpreter. The guard adds its own nested-code reader and glob and brace matcher, beside similar code in shell-mentions.ts, shell-places.ts and shell-braces.ts. Reuse those helpers where possible, and state this exception and its limits in AGENTS.md and docs/design.md."
+          ],
+          "gate": "review",
+          "ok": true,
+          "summary": "the review agent claude passed the change"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "0 changed files inside the scope"
+        }
+      ],
+      "stage": "design",
+      "testHashes": {
+        "packages/ariadne/tests/cli/agents-block.test.ts": "ca7b30ebbbb51d1fa733e2bb3882b70f54e90429b95fc70be3d1350425083dbf",
+        "packages/ariadne/tests/cli/command-drift.test.ts": "271a4a3df5ac1395367f15c6513bf2627309694778e25411946ddef05b580e2f",
+        "packages/ariadne/tests/cli/help.test.ts": "0702d409862463107446c09703a4afeea2629ea4794facc03410a719209585ac",
+        "packages/ariadne/tests/cli/install-user.test.ts": "b169eb24ce40b9d438f81430aa7bd596573d319f6ab4b5c8376a3d06e42a2b17",
+        "packages/ariadne/tests/cli/legacy-integrations.test.ts": "189334c273d4c08b2769a8ba4c84ecd17d77526e2fbca8fb1d24e999a2d24a56",
+        "packages/ariadne/tests/cli/uninstall-skills.test.ts": "7f8bfa687e9ee9e601eaa754d4ce630df8e93c9db8c6795cba08f0f7b4e717d3",
+        "packages/ariadne/tests/cli/uninstall-user.test.ts": "1c70a4f373dfc7b50f0bd303c12ec5b92743bdeb01918f25dc963b6f1d3f3fe2",
+        "packages/ariadne/tests/cli/uninstall.test.ts": "eb3284aa9394de53949931409e613b54d72bdc3e52e10281574fbd095461bef7",
+        "packages/ariadne/tests/helpers/ari-0.7.ts": "5d42cf35b3b2bf9fe7374002b7b8a495e71e9a86a051fb7817e63fccfc26294b",
+        "packages/ariadne/tests/helpers/user-scope.ts": "e03b997670314994baea62da9e83bca2affcbc383290dd75f2207aae34ddf0b2",
+        "packages/ariadne/tests/hooks/people-only.test.ts": "613dd13dea26c42e9f5748bc98ff091325c6900854c67300de179345d8c4fdbd",
+        "packages/ariadne/tests/hooks/shell.test.ts": "44fff3dc5670abf02a5b61c59d1e11a04ebf9927bbe144a33b68b9b2adeff4d2",
+        "packages/ariadne/tests/hooks/write-ari-paths.test.ts": "864cbb872fed7362353122359c875f4965db8ede2ee1c5ace0f40cbae9dda776"
+      },
+      "treeHash": "50316dbb4af4a66e6b6ac065ff46b775cc91c5fc"
+    },
+    {
+      "at": "2026-12-22T16:31:29.280Z",
+      "gates": [
+        {
+          "checks": [],
+          "details": [],
+          "gate": "criteria",
+          "ok": true,
+          "summary": "4 criteria bound to existing checks"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun test packages/ariadne/tests/hooks/user-scope-guards.test.ts --timeout 60000",
+              "durationMs": 7305,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "guards",
+              "ok": true,
+              "outputSha256": "7087329240a03893c06e13dcfeb895693779cee8768a49ab8ab9f6471a1e958a",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n\n 119 pass\n 0 fail\n 188 expect() calls\nRan 119 tests across 1 file. [7.29s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/cli/uninstall-user.test.ts packages/ariadne/tests/cli/install-user.test.ts --timeout 60000",
+              "durationMs": 7886,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "uninstall",
+              "ok": true,
+              "outputSha256": "01f7f8eef07220872ca27891295683ad6d5864ee116a55e0596d1abdd94336c3",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n\n 33 pass\n 0 fail\n 183 expect() calls\nRan 33 tests across 2 files. [7.87s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/cli/uninstall.test.ts packages/ariadne/tests/cli/uninstall-skills.test.ts packages/ariadne/tests/cli/legacy-integrations.test.ts --timeout 60000",
+              "durationMs": 31737,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "legacy",
+              "ok": true,
+              "outputSha256": "2f145cf0497b3c358526a546c67585831814926ab2385019f76a955701d5af53",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n\n 38 pass\n 0 fail\n 276 expect() calls\nRan 38 tests across 3 files. [31.71s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/hooks/shell.test.ts packages/ariadne/tests/hooks/people-only.test.ts packages/ariadne/tests/hooks/write-ari-paths.test.ts --timeout 60000",
+              "durationMs": 27814,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "hooks",
+              "ok": true,
+              "outputSha256": "7dd1861b541cd08b0fd6d80c9c79c71e7f9ecfff58956066d7c79841f15616cc",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n\n 320 pass\n 0 fail\n 346 expect() calls\nRan 320 tests across 3 files. [27.79s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/cli/command-drift.test.ts packages/ariadne/tests/cli/agents-block.test.ts packages/ariadne/tests/cli/help.test.ts --timeout 60000",
+              "durationMs": 66507,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "drift",
+              "ok": true,
+              "outputSha256": "eefb50821d662ae445ab0ce96cf2cd15da1511821c17a468b835767fe27b92eb",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n\n 52 pass\n 0 fail\n 1699 expect() calls\nRan 52 tests across 3 files. [66.48s]",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "checks",
+          "ok": true,
+          "summary": "5 of 5 checks passed"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun check",
+              "durationMs": 571,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[0]",
+              "ok": true,
+              "outputSha256": "e1ecc2d28acb389f84b0f3652b88d7321599b07f7dc3d8d2a131b8f0486002d3",
+              "outputTail": "note: tsconfig.json has no files of its own. Checked the projects it references, like tsc -b.\n✓ No type errors in 1,572 files across 7 projects [1343.38ms]",
+              "timedOut": false
+            },
+            {
+              "command": "bun biome check packages/ariadne",
+              "durationMs": 1712,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[1]",
+              "ok": true,
+              "outputSha256": "867480e3071db736b040bba9b52fa5bd3d0ff19a6740e24fc945e165dd6ca58c",
+              "outputTail": "Checked 649 files in 1441ms. No fixes applied.",
+              "timedOut": false
+            },
+            {
+              "command": "bun run lint:size",
+              "durationMs": 467,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[2]",
+              "ok": true,
+              "outputSha256": "be84b6b7bff7af1435e5268b272e6bcec5c32ca099fb2a383ee30c91f99a38d1",
+              "outputTail": "$ bun tools/scripts/check-file-size.ts\nChecked 1327 tracked TypeScript files; none exceeds 1000 lines.",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "invariants",
+          "ok": true,
+          "summary": "3 of 3 invariants passed"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "16 changed files inside the scope"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "locked",
+          "ok": true,
+          "summary": "0 locked files unchanged"
+        }
+      ],
+      "stage": "implement",
+      "testHashes": {
+        "packages/ariadne/tests/cli/agents-block.test.ts": "ca7b30ebbbb51d1fa733e2bb3882b70f54e90429b95fc70be3d1350425083dbf",
+        "packages/ariadne/tests/cli/command-drift.test.ts": "271a4a3df5ac1395367f15c6513bf2627309694778e25411946ddef05b580e2f",
+        "packages/ariadne/tests/cli/help.test.ts": "0702d409862463107446c09703a4afeea2629ea4794facc03410a719209585ac",
+        "packages/ariadne/tests/cli/install-user.test.ts": "b169eb24ce40b9d438f81430aa7bd596573d319f6ab4b5c8376a3d06e42a2b17",
+        "packages/ariadne/tests/cli/legacy-integrations.test.ts": "1d2aef6b360c236445e9d0496ed22d10ac8a2b630b7255c08812ada7f223b628",
+        "packages/ariadne/tests/cli/uninstall-skills.test.ts": "1eae00b7c0e97a0321cee816c548289add5a6c4638dadb2b5f2a3d7706a7be94",
+        "packages/ariadne/tests/cli/uninstall-user.test.ts": "77485ef612de54c2f716c1172fa56d462a87dfc5056cbe1569821bf0a77080eb",
+        "packages/ariadne/tests/cli/uninstall.test.ts": "729db4528e0bb3d697fa549c974ae42f89531016ed410a346c2908de21a44315",
+        "packages/ariadne/tests/helpers/ari-0.7.ts": "5d42cf35b3b2bf9fe7374002b7b8a495e71e9a86a051fb7817e63fccfc26294b",
+        "packages/ariadne/tests/helpers/user-scope.ts": "008e11bf5732bb0e9748c71b6a3b89cf66d04ea823f4d07c41c134269a61bd1c",
+        "packages/ariadne/tests/hooks/people-only.test.ts": "613dd13dea26c42e9f5748bc98ff091325c6900854c67300de179345d8c4fdbd",
+        "packages/ariadne/tests/hooks/shell.test.ts": "44fff3dc5670abf02a5b61c59d1e11a04ebf9927bbe144a33b68b9b2adeff4d2",
+        "packages/ariadne/tests/hooks/user-scope-guards.test.ts": "3fd5333fc23424b0775d265c0b90ce34f7815b3c63fd4321ad9ff8991c4fa3f0",
+        "packages/ariadne/tests/hooks/write-ari-paths.test.ts": "864cbb872fed7362353122359c875f4965db8ede2ee1c5ace0f40cbae9dda776"
+      },
+      "treeHash": "e6e84a6ae4724a92527334dc4a3ae216ef634dbb"
+    },
+    {
+      "at": "2026-12-22T16:59:54.397Z",
+      "gates": [
+        {
+          "checks": [
+            {
+              "command": "claude -p {prompt} --tools Read,Grep,Glob --permission-mode dontAsk --strict-mcp-config --model opus",
+              "durationMs": 130070,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "review:claude",
+              "ok": true,
+              "outputSha256": "c6cc827a17069fc3638c108fb7da74fab7f1dd0a570b4c9d9f3443fe5f516686",
+              "outputTail": "{\"verdict\":\"pass\",\"findings\":[{\"severity\":\"minor\",\"file\":\"packages/ariadne/src/services/hooks/home-guard.ts\",\"line\":127,\"summary\":\"One HOME assignment anywhere on the line switches off '~' and '$HOME' expansion for the whole line, including commands it does not affect. The shell expands '~' in 'HOME=/tmp/x rm -rf ~/.ari' and 'env HOME=/tmp/x rm -rf ~/.ari' with the old HOME. In 'HOME=/tmp/x bun test; rm -rf ~/.ari' the assignment covers only the first command. All three remove the real ~/.ari and the home guard does not deny them. The design documents the exclusion, but it could be limited to commands after an assignment that persists (export or a bare assignment).\"},{\"severity\":\"minor\",\"file\":\"packages/ariadne/src/services/hooks/home-guard.ts\",\"line\":91,\"summary\":\"forms.slice(0, 2) is meant to take the lexical and parent-resolved forms, but formsOf removes duplicates first. When those two are equal (the parent directory is already canonical), the slice also includes the fully canonical form. Removing or moving a symbolic link that merely points at the home directory or an ancestor of it (such as 'rm link-to-home') is then denied as a removal of ~/.ari, although only the link goes.\"},{\"severity\":\"minor\",\"file\":\"packages/ariadne/src/services/hooks/home-guard.ts\",\"line\":285,\"summary\":\"Paths are resolved while they still hold the placeholder '/.ari-hook-home', and the real HOME is put back only afterwards. A '..' straight after the home word therefore collapses against '/': '~/../<user>/.ari' becomes '/<user>/.ari' and is not guarded, and 'cd ~/.. && rm -rf <user>/.ari' is missed the same way. Substituting the real home before resolve() would fix both.\"},{\"severity\":\"minor\",\"file\":\"packages/ariadne/src/services/hooks/home-guard.ts\",\"line\":22,\"summary\":\"TILDE does not accept '{' or ',' before '~'. The shell expands braces before tildes, so 'rm -rf {~/.ari,~/.cache}' removes ~/.ari, but the guard reads the words as relative paths and does not deny the command.\"},{\"severity\":\"minor\",\"file\":\"packages/ariadne/tests/hooks/user-scope-guards.test.ts\",\"line\":258,\"summary\":\"The brace-group test asserts a wall-clock budget (performance.now() under 5000 ms). The repository guidelines say performance tests pin structural counters, never wall-clock budgets, and this one can fail on a loaded CI machine.\"}]}",
+              "timedOut": false
+            }
+          ],
+          "details": [
+            "minor packages/ariadne/src/services/hooks/home-guard.ts:127: One HOME assignment anywhere on the line switches off '~' and '$HOME' expansion for the whole line, including commands it does not affect. The shell expands '~' in 'HOME=/tmp/x rm -rf ~/.ari' and 'env HOME=/tmp/x rm -rf ~/.ari' with the old HOME. In 'HOME=/tmp/x bun test; rm -rf ~/.ari' the assignment covers only the first command. All three remove the real ~/.ari and the home guard does not deny them. The design documents the exclusion, but it could be limited to commands after an assignment that persists (export or a bare assignment).",
+            "minor packages/ariadne/src/services/hooks/home-guard.ts:91: forms.slice(0, 2) is meant to take the lexical and parent-resolved forms, but formsOf removes duplicates first. When those two are equal (the parent directory is already canonical), the slice also includes the fully canonical form. Removing or moving a symbolic link that merely points at the home directory or an ancestor of it (such as 'rm link-to-home') is then denied as a removal of ~/.ari, although only the link goes.",
+            "minor packages/ariadne/src/services/hooks/home-guard.ts:285: Paths are resolved while they still hold the placeholder '/.ari-hook-home', and the real HOME is put back only afterwards. A '..' straight after the home word therefore collapses against '/': '~/../<user>/.ari' becomes '/<user>/.ari' and is not guarded, and 'cd ~/.. && rm -rf <user>/.ari' is missed the same way. Substituting the real home before resolve() would fix both.",
+            "minor packages/ariadne/src/services/hooks/home-guard.ts:22: TILDE does not accept '{' or ',' before '~'. The shell expands braces before tildes, so 'rm -rf {~/.ari,~/.cache}' removes ~/.ari, but the guard reads the words as relative paths and does not deny the command.",
+            "minor packages/ariadne/tests/hooks/user-scope-guards.test.ts:258: The brace-group test asserts a wall-clock budget (performance.now() under 5000 ms). The repository guidelines say performance tests pin structural counters, never wall-clock budgets, and this one can fail on a loaded CI machine."
+          ],
+          "gate": "review",
+          "ok": true,
+          "summary": "the review agent claude passed the change"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun test packages/ariadne/tests/hooks/user-scope-guards.test.ts --timeout 60000",
+              "durationMs": 22413,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "guards",
+              "ok": true,
+              "outputSha256": "13a8396f2e9874949cc4d013bfa2e52a861e05b0d2e8787fc82a6d6637d767cc",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n\n 162 pass\n 0 fail\n 268 expect() calls\nRan 162 tests across 1 file. [22.38s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/cli/uninstall-user.test.ts packages/ariadne/tests/cli/install-user.test.ts --timeout 60000",
+              "durationMs": 15823,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "uninstall",
+              "ok": true,
+              "outputSha256": "aefb1ef50067347d00dce18e13d4b88ed883905d5f11cb27d010715e0e711083",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n\n 33 pass\n 0 fail\n 183 expect() calls\nRan 33 tests across 2 files. [15.79s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/cli/uninstall.test.ts packages/ariadne/tests/cli/uninstall-skills.test.ts packages/ariadne/tests/cli/legacy-integrations.test.ts --timeout 60000",
+              "durationMs": 60988,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "legacy",
+              "ok": true,
+              "outputSha256": "d0b75401a681738409f9ba23b0e806773b16d0f2330ff9a11529fa3222508cd4",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n\n 38 pass\n 0 fail\n 276 expect() calls\nRan 38 tests across 3 files. [60.96s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/hooks/shell.test.ts packages/ariadne/tests/hooks/people-only.test.ts packages/ariadne/tests/hooks/write-ari-paths.test.ts --timeout 60000",
+              "durationMs": 24954,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "hooks",
+              "ok": true,
+              "outputSha256": "7263373719eef925f37cba674f73ef56227a8c5d72129f406d22edde275d67ee",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n\n 320 pass\n 0 fail\n 346 expect() calls\nRan 320 tests across 3 files. [24.93s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/cli/command-drift.test.ts packages/ariadne/tests/cli/agents-block.test.ts packages/ariadne/tests/cli/help.test.ts --timeout 60000",
+              "durationMs": 29982,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "drift",
+              "ok": true,
+              "outputSha256": "b654d4b57d5fc1c14a6ad3e6db37c7f6201eac6d71ed18734dad5952bf3ce4c9",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n\n 52 pass\n 0 fail\n 1699 expect() calls\nRan 52 tests across 3 files. [29.96s]",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "checks",
+          "ok": true,
+          "summary": "5 of 5 checks passed"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun check",
+              "durationMs": 205,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[0]",
+              "ok": true,
+              "outputSha256": "58e8a98c007846d018c3eced7dfab4c87e67de8b12ac9700c1eff19e7c0bba3d",
+              "outputTail": "note: tsconfig.json has no files of its own. Checked the projects it references, like tsc -b.\n✓ No type errors in 1,572 files across 7 projects [355.30ms]",
+              "timedOut": false
+            },
+            {
+              "command": "bun biome check packages/ariadne",
+              "durationMs": 555,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[1]",
+              "ok": true,
+              "outputSha256": "c969644766cce66ca59c4fdcc310cccdb97ec88d515967f4d4444b981a307b82",
+              "outputTail": "Checked 649 files in 432ms. No fixes applied.",
+              "timedOut": false
+            },
+            {
+              "command": "bun run lint:size",
+              "durationMs": 149,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[2]",
+              "ok": true,
+              "outputSha256": "be84b6b7bff7af1435e5268b272e6bcec5c32ca099fb2a383ee30c91f99a38d1",
+              "outputTail": "$ bun tools/scripts/check-file-size.ts\nChecked 1327 tracked TypeScript files; none exceeds 1000 lines.",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "invariants",
+          "ok": true,
+          "summary": "3 of 3 invariants passed"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "16 changed files inside the scope"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "locked",
+          "ok": true,
+          "summary": "0 locked files unchanged"
+        }
+      ],
+      "stage": "review",
+      "testHashes": {
+        "packages/ariadne/tests/cli/agents-block.test.ts": "ca7b30ebbbb51d1fa733e2bb3882b70f54e90429b95fc70be3d1350425083dbf",
+        "packages/ariadne/tests/cli/command-drift.test.ts": "271a4a3df5ac1395367f15c6513bf2627309694778e25411946ddef05b580e2f",
+        "packages/ariadne/tests/cli/help.test.ts": "0702d409862463107446c09703a4afeea2629ea4794facc03410a719209585ac",
+        "packages/ariadne/tests/cli/install-user.test.ts": "b169eb24ce40b9d438f81430aa7bd596573d319f6ab4b5c8376a3d06e42a2b17",
+        "packages/ariadne/tests/cli/legacy-integrations.test.ts": "1d2aef6b360c236445e9d0496ed22d10ac8a2b630b7255c08812ada7f223b628",
+        "packages/ariadne/tests/cli/uninstall-skills.test.ts": "1eae00b7c0e97a0321cee816c548289add5a6c4638dadb2b5f2a3d7706a7be94",
+        "packages/ariadne/tests/cli/uninstall-user.test.ts": "77485ef612de54c2f716c1172fa56d462a87dfc5056cbe1569821bf0a77080eb",
+        "packages/ariadne/tests/cli/uninstall.test.ts": "729db4528e0bb3d697fa549c974ae42f89531016ed410a346c2908de21a44315",
+        "packages/ariadne/tests/helpers/ari-0.7.ts": "5d42cf35b3b2bf9fe7374002b7b8a495e71e9a86a051fb7817e63fccfc26294b",
+        "packages/ariadne/tests/helpers/user-scope.ts": "008e11bf5732bb0e9748c71b6a3b89cf66d04ea823f4d07c41c134269a61bd1c",
+        "packages/ariadne/tests/hooks/people-only.test.ts": "613dd13dea26c42e9f5748bc98ff091325c6900854c67300de179345d8c4fdbd",
+        "packages/ariadne/tests/hooks/shell.test.ts": "44fff3dc5670abf02a5b61c59d1e11a04ebf9927bbe144a33b68b9b2adeff4d2",
+        "packages/ariadne/tests/hooks/user-scope-guards.test.ts": "f804c5727bc27f19ebe1c7faf73e2daacf5019fcdbd76df09042d865d412f81d",
+        "packages/ariadne/tests/hooks/write-ari-paths.test.ts": "864cbb872fed7362353122359c875f4965db8ede2ee1c5ace0f40cbae9dda776"
+      },
+      "treeHash": "7d798af8c6470ab3dd455ac0e618afa0ec16a70f"
+    }
+  ],
+  "gatesHash": "8df452e3eacb7c84eaedfe04a1f297cb4f01dfcbb823373de3783173e1972122",
+  "history": [
+    {
+      "at": "2026-12-22T16:03:58.495Z",
+      "by": null,
+      "detail": null,
+      "stage": null,
+      "type": "created"
+    },
+    {
+      "at": "2026-12-22T16:04:29.125Z",
+      "by": null,
+      "detail": null,
+      "stage": null,
+      "type": "ready"
+    },
+    {
+      "at": "2026-12-22T16:04:29.466Z",
+      "by": null,
+      "detail": "36d4b9d8b0051095903c83041b4c8665b9be4397",
+      "stage": null,
+      "type": "started"
+    },
+    {
+      "at": "2026-12-22T16:17:34.135Z",
+      "by": null,
+      "detail": null,
+      "stage": "design",
+      "type": "advanced"
+    },
+    {
+      "at": "2026-12-22T16:31:29.280Z",
+      "by": null,
+      "detail": null,
+      "stage": "implement",
+      "type": "advanced"
+    },
+    {
+      "at": "2026-12-22T16:36:05.446Z",
+      "by": null,
+      "detail": "attempt 1 of 4: review",
+      "stage": "review",
+      "type": "failed"
+    },
+    {
+      "at": "2026-12-22T16:47:43.117Z",
+      "by": null,
+      "detail": "attempt 2 of 4: review",
+      "stage": "review",
+      "type": "failed"
+    },
+    {
+      "at": "2026-12-22T16:59:54.397Z",
+      "by": null,
+      "detail": null,
+      "stage": "review",
+      "type": "done"
+    }
+  ],
+  "id": "keep-the-user-scope-commands-and-ari-s",
+  "journalStats": {
+    "check": 5,
+    "done": 5,
+    "failedAttempts": 2,
+    "foldedDigest": 264799810572983
+  },
+  "knowledgeUsed": [],
+  "lastFailure": null,
+  "lockHashes": {},
+  "notes": [],
+  "question": null,
+  "stage": 2,
+  "stageTestHashes": {
+    "packages/ariadne/tests/cli/agents-block.test.ts": "ca7b30ebbbb51d1fa733e2bb3882b70f54e90429b95fc70be3d1350425083dbf",
+    "packages/ariadne/tests/cli/command-drift.test.ts": "271a4a3df5ac1395367f15c6513bf2627309694778e25411946ddef05b580e2f",
+    "packages/ariadne/tests/cli/help.test.ts": "0702d409862463107446c09703a4afeea2629ea4794facc03410a719209585ac",
+    "packages/ariadne/tests/cli/install-user.test.ts": "b169eb24ce40b9d438f81430aa7bd596573d319f6ab4b5c8376a3d06e42a2b17",
+    "packages/ariadne/tests/cli/legacy-integrations.test.ts": "1d2aef6b360c236445e9d0496ed22d10ac8a2b630b7255c08812ada7f223b628",
+    "packages/ariadne/tests/cli/uninstall-skills.test.ts": "1eae00b7c0e97a0321cee816c548289add5a6c4638dadb2b5f2a3d7706a7be94",
+    "packages/ariadne/tests/cli/uninstall-user.test.ts": "77485ef612de54c2f716c1172fa56d462a87dfc5056cbe1569821bf0a77080eb",
+    "packages/ariadne/tests/cli/uninstall.test.ts": "729db4528e0bb3d697fa549c974ae42f89531016ed410a346c2908de21a44315",
+    "packages/ariadne/tests/helpers/ari-0.7.ts": "5d42cf35b3b2bf9fe7374002b7b8a495e71e9a86a051fb7817e63fccfc26294b",
+    "packages/ariadne/tests/helpers/user-scope.ts": "008e11bf5732bb0e9748c71b6a3b89cf66d04ea823f4d07c41c134269a61bd1c",
+    "packages/ariadne/tests/hooks/people-only.test.ts": "613dd13dea26c42e9f5748bc98ff091325c6900854c67300de179345d8c4fdbd",
+    "packages/ariadne/tests/hooks/shell.test.ts": "44fff3dc5670abf02a5b61c59d1e11a04ebf9927bbe144a33b68b9b2adeff4d2",
+    "packages/ariadne/tests/hooks/user-scope-guards.test.ts": "f804c5727bc27f19ebe1c7faf73e2daacf5019fcdbd76df09042d865d412f81d",
+    "packages/ariadne/tests/hooks/write-ari-paths.test.ts": "864cbb872fed7362353122359c875f4965db8ede2ee1c5ace0f40cbae9dda776"
+  },
+  "status": "done"
+}

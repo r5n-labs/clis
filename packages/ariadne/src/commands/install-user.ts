@@ -1,16 +1,4 @@
-import {
-  Cancel,
-  cancel,
-  color,
-  confirm,
-  Exit,
-  FAILURE_EXIT_CODE,
-  intro,
-  log,
-  note,
-  outro,
-  UsageError,
-} from "@r5n/cli-core";
+import { Cancel, cancel, color, confirm, FAILURE_EXIT_CODE, intro, log, note, outro, UsageError } from "@r5n/cli-core";
 import type { UserAgent } from "../services/hooks/user-hooks";
 import { parseAgents } from "../services/install/answers";
 import { CHANGED_ACTIONS } from "../services/install/planner";
@@ -43,7 +31,7 @@ import {
   userSummaryText,
   userUndoLines,
 } from "./install-user-render";
-import { requireOutsideRun } from "./shared";
+import { requireOutsideRun, requireTerminal } from "./shared";
 
 const NOTE_FORMAT = { format: (line: string) => line };
 const CODEX: UserAgent = "codex";
@@ -104,14 +92,7 @@ function requireUserFlags(flags: InstallContext["args"]): void {
 
 function requireAttended(visual: boolean, yes: boolean): void {
   requireOutsideRun(USER_INSTALL_COMMAND);
-  if (process.stdin.isTTY !== true || process.stdout.isTTY !== true) {
-    throw new Exit(
-      `'${USER_INSTALL_COMMAND}' changes files in your home directory, so it writes only from a terminal: stdin and stdout must both be terminals`,
-      `Run '${USER_INSTALL_COMMAND}' in a terminal; add --dry-run to see the plan without writing`,
-      FAILURE_EXIT_CODE,
-      { tag: "UserScopeNeedsTerminal" },
-    );
-  }
+  requireTerminal(USER_INSTALL_COMMAND, "write", "writing");
   if (visual || yes) return;
   throw new UsageError(
     `'${USER_INSTALL_COMMAND} --json' cannot ask before it writes`,

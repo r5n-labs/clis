@@ -9,7 +9,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { dirname, join } from "node:path";
-import { type AriResult, ariWithoutTerminal } from "./cli";
+import { type AriOptions, type AriResult, ari, ariWithoutTerminal } from "./cli";
 import type { TestRepo } from "./git-repo";
 import { runInTerminal } from "./terminal";
 
@@ -60,6 +60,17 @@ export async function userInstallJson<T>(
   const result = await userInstall(repo, scope, [...args, "--json"], run);
   if (result.stdout.length === 0) throw new Error(`ari install --scope user printed nothing: ${result.stderr}`);
   return { report: JSON.parse(result.stdout) as T, result };
+}
+
+export function removesFromHome(args: readonly string[]): boolean {
+  const scope = args.indexOf("--scope");
+  const user = args.includes("--scope=user") || (scope !== -1 && args[scope + 1] === "user");
+  return args[0] === "uninstall" && user && !args.includes("--dry-run") && !args.includes("-d");
+}
+
+export async function ariAtHome(repo: TestRepo, args: readonly string[], options: AriOptions = {}): Promise<AriResult> {
+  if (!removesFromHome(args)) return ari(repo, args, options);
+  return runInTerminal(repo, args, options.env ?? {}, options.cwd ?? repo.root);
 }
 
 export function homeFiles(home: string): Record<string, string> {

@@ -39,6 +39,16 @@ export function requireOutsideRun(action: string): void {
   );
 }
 
+export function requireTerminal(command: string, verb: string, gerund: string): void {
+  if (process.stdin.isTTY === true && process.stdout.isTTY === true) return;
+  throw new Exit(
+    `'${command}' changes files in your home directory, so it ${verb}s only from a terminal: stdin and stdout must both be terminals`,
+    `Run '${command}' in a terminal; add --dry-run to see the plan without ${gerund}`,
+    FAILURE_EXIT_CODE,
+    { tag: "UserScopeNeedsTerminal" },
+  );
+}
+
 export function renderGates(gates: readonly GateResult[]): string {
   return gates.flatMap((gate) => gateLines(gate)).join("\n");
 }

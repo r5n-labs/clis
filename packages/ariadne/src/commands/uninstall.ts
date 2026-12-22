@@ -19,10 +19,11 @@ import { executeUninstall } from "../services/uninstall/execute";
 import { keptByUninstall } from "../services/uninstall/kept";
 import { planUninstall, requireScopeFits, uninstallBases } from "../services/uninstall/plan";
 import type { UninstallKind, UninstallRow, UninstallSelection } from "../services/uninstall/types";
-import { projectRoot, requireOutsideRun } from "./shared";
+import { projectRoot, requireOutsideRun, requireTerminal } from "./shared";
 import { countsText, keptText, planText, renderUninstall, type UninstallReport } from "./uninstall-render";
 
 const NOTE_FORMAT = { format: (line: string) => line };
+const USER_UNINSTALL_COMMAND = "ari uninstall --scope user";
 
 const uninstallArgs = args({
   agent: { description: `Only these agents, comma-separated: ${INSTALL_AGENT_NAMES.join(", ")}`, type: "string" },
@@ -70,6 +71,7 @@ async function runUninstall(ctx: UninstallContext): Promise<number> {
   const selection = selectionOf(ctx.args);
   const dryRun = ctx.args.dryRun === true;
   const yes = ctx.args.yes === true;
+  if (selection.scope === "user" && !dryRun) requireTerminal(USER_UNINSTALL_COMMAND, "remove", "removing");
   if (!ctx.interactive && !yes && !dryRun) throw cannotAsk();
   const visual = ctx.interactive;
   const root = selection.scope === "project" ? await projectRoot() : null;
