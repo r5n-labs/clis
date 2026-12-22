@@ -2,7 +2,7 @@ import { Exit, errorMessage, FAILURE_EXIT_CODE, UsageError } from "@r5n/cli-core
 import type { UserEnvironment } from "../integrations/user-paths";
 import { HOOK_ADAPTERS, renderDecision } from "./adapters";
 import { implementedEvents } from "./install";
-import { renderOutcome } from "./notice";
+import { renderAsideNotice, renderOutcome } from "./notice";
 import { evaluateHook } from "./policy";
 import { isJsonObject } from "./settings-file";
 import {
@@ -14,7 +14,7 @@ import {
   isHookEvent,
   PERMISSION_EVENTS,
 } from "./types";
-import { markSeen, stepsAside, userHost, userScope } from "./user-scope";
+import { markSeen, userAnswer, userHost, userScope } from "./user-scope";
 
 export type HookResponse = { stdout: string; expired: boolean; warning: string | null };
 
@@ -80,10 +80,13 @@ async function userSessionStart(
   const host = userHost(adapter, payload);
   const input = host.parse(SESSION_START, payload, cwd);
   markSeen(host, input.cwd, env);
-  if (stepsAside(host, input.cwd, env)) {
+  const answer = userAnswer(host, input.cwd, env);
+  if (answer === "unsure")
+    return { expired: false, stdout: renderAsideNotice(host, input.cwd, payload, env), warning: null };
+  if (answer === "aside") {
     return { expired: false, stdout: renderDecision(host, SESSION_START, ALLOW), warning: null };
   }
-  const outcome = await evaluateHook(input, host);
+  const outcome = await evaluateHook(input, host, "user");
   return {
     expired: outcome.expired,
     stdout: renderOutcome(host, SESSION_START, outcome, payload, env),

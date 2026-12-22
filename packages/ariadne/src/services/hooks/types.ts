@@ -1,3 +1,5 @@
+export type HookScope = "project" | "user";
+
 export type HookEvent = "before-edit" | "before-shell" | "after-tool" | "stop" | "pre-compact" | "session-start";
 
 export const HOOK_EVENTS: readonly HookEvent[] = [

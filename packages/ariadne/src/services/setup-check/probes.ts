@@ -4,6 +4,7 @@ import { AGENTS_FILE, agentsBlockText } from "../agents-md";
 import { HOOK_ADAPTERS } from "../hooks/adapters";
 import { GIT_HOOK_NAMES, gitHookScript, hookManagerFile, MANAGED_MARKER } from "../hooks/git";
 import { agentHooksText, hooksInText } from "../hooks/install";
+import type { HookAdapter } from "../hooks/types";
 import { USER_AGENTS, type UserAgent, userHookPath, userHooksInText, userHooksText } from "../hooks/user-hooks";
 import { type UserManifest, userManifestOf, userManifestPath } from "../install/user-manifest";
 import { USER_SKILL_LABELS, USER_SKILL_READERS, type UserSkill, userSkillPath } from "../install/user-skill";
@@ -23,6 +24,8 @@ const COMMON_CONFIG = "config";
 const WORKTREE_CONFIG = "config.worktree";
 const REDIRECTS = [/hookspath/i, /^\s*\[\s*include/im];
 const OWNER_EXECUTE = 0o100;
+const CLAUDE = "claude";
+const CLAUDE_READERS: ReadonlySet<string> = new Set(["cursor", "copilot"]);
 
 export const USER_HOOKS_PROBE: SetupProbe = { id: "user-hooks", run: userHooksFindings, scope: "user" };
 export const USER_SKILL_PROBE: SetupProbe = { id: "user-skill", run: userSkillFindings, scope: "user" };
@@ -71,9 +74,11 @@ function trustFindings({ env, workspace }: SetupInput): SetupFinding[] {
   return [{ command: TRUST_COMMAND, id: TRUST_PROBE.id, problem, scope: "project" }];
 }
 
-function projectHooksFindings({ agent, workspace }: SetupInput, read: SetupReader): SetupFinding[] {
+function projectHooksFindings(input: SetupInput, read: SetupReader): SetupFinding[] {
+  const { agent, workspace } = input;
   const adapter = HOOK_ADAPTERS.find((candidate) => candidate.name === agent);
   if (workspace === null || adapter === undefined) return [];
+  if (input.userCopy === true) return missingProjectHooks(adapter, workspace.root, read);
   const outdated = read.checked(
     join(workspace.root, adapter.file),
     (text) => hooksInText(adapter, text) && agentHooksText(adapter, text) !== text,
@@ -87,6 +92,24 @@ function projectHooksFindings({ agent, workspace }: SetupInput, read: SetupReade
       scope: "project",
     },
   ];
+}
+
+function missingProjectHooks(adapter: HookAdapter, root: string, read: SetupReader): SetupFinding[] {
+  const readers = CLAUDE_READERS.has(adapter.name) ? [adapter, ...HOOK_ADAPTERS.filter(isClaude)] : [adapter];
+  const held = readers.some((reader) => read.checked(join(root, reader.file), (text) => hooksInText(reader, text)));
+  if (held) return [];
+  return [
+    {
+      command: `ari install --agent ${adapter.name} --hooks`,
+      id: PROJECT_HOOKS_PROBE.id,
+      problem: `this repository has no ari project hooks for ${adapter.label}, so nothing enforces ari's rules in this session`,
+      scope: "project",
+    },
+  ];
+}
+
+function isClaude(adapter: HookAdapter): boolean {
+  return adapter.name === CLAUDE;
 }
 
 function agentsBlockFindings({ workspace }: SetupInput, read: SetupReader): SetupFinding[] {

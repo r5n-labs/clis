@@ -21,7 +21,14 @@ import {
 } from "./session-start";
 import { readState, writeAtomically } from "./settings-file";
 import { shellDecision } from "./shell-policy";
-import { type HookAdapter, type HookDecision, type HookInput, type HookOutcome, PERMISSION_EVENTS } from "./types";
+import {
+  type HookAdapter,
+  type HookDecision,
+  type HookInput,
+  type HookOutcome,
+  type HookScope,
+  PERMISSION_EVENTS,
+} from "./types";
 import { editProblem } from "./write-policy";
 
 type StopMarker = { task: string; tree: string };
@@ -51,10 +58,14 @@ const SLEEP_BEFORE_COMPACTION: HookSleepFailure = {
 };
 const stopMarkerSchema = object({ task: string(), tree: string() });
 
-export async function evaluateHook(input: HookInput, adapter: HookAdapter): Promise<HookOutcome> {
+export async function evaluateHook(
+  input: HookInput,
+  adapter: HookAdapter,
+  scope: HookScope = "project",
+): Promise<HookOutcome> {
   const projects = projectFinder();
   if (PERMISSION_EVENTS.has(input.event)) return inTime(permissionDecision(projects, input));
-  if (input.event === "session-start") return sessionStart(projects, input, adapter);
+  if (input.event === "session-start") return sessionStart(projects, input, adapter, scope);
   const project = await projects.at(input.cwd);
   if (project === null) return decided(ALLOW);
   if (project.workspace === null) return skipped(input, project.fault ?? "");
@@ -72,16 +83,23 @@ function skipped({ event }: HookInput, fault: string): HookOutcome {
   return { ...decided(ALLOW), warning: `ari hook skipped ${event}: ${fault}` };
 }
 
-async function sessionStart(projects: ProjectFinder, input: HookInput, adapter: HookAdapter): Promise<HookOutcome> {
+async function sessionStart(
+  projects: ProjectFinder,
+  input: HookInput,
+  adapter: HookAdapter,
+  scope: HookScope,
+): Promise<HookOutcome> {
   const opened = await openedProject(projects, input.cwd);
-  if (opened.fault !== null) return ariInstalledAt(input.cwd, adapter) ? stateFault(opened.fault) : decided(ALLOW);
+  if (opened.fault !== null) {
+    return ariInstalledAt(input.cwd, adapter) ? stateFault(opened.fault, scope) : decided(ALLOW);
+  }
   const { project } = opened;
   if (project === null) {
-    return decided(hooksWithoutState(input.cwd, adapter) ? context(missingStateText()) : ALLOW);
+    return decided(hooksWithoutState(input.cwd, adapter) ? context(missingStateText(scope)) : ALLOW);
   }
-  if (project.workspace === null) return stateFault(project.fault ?? "");
+  if (project.workspace === null) return stateFault(project.fault ?? "", scope);
   const warnings: string[] = [];
-  const { notice, text } = await startSession(project.workspace, adapter, warnings);
+  const { notice, text } = await startSession(project.workspace, adapter, warnings, scope);
   return {
     ...decided(context(text)),
     ...(notice === null ? {} : { notice }),
@@ -97,8 +115,8 @@ async function openedProject(projects: ProjectFinder, cwd: string): Promise<Open
   }
 }
 
-function stateFault(fault: string): HookOutcome {
-  return { ...decided(context(faultText(fault))), warning: `${SESSION_PARTS_LEFT_OUT} (${fault})` };
+function stateFault(fault: string, scope: HookScope): HookOutcome {
+  return { ...decided(context(faultText(fault, scope))), warning: `${SESSION_PARTS_LEFT_OUT} (${fault})` };
 }
 
 function context(text: string): HookDecision {

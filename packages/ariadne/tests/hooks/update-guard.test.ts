@@ -12,7 +12,7 @@ type Decision = { kind: string; reason?: string };
 
 const CLAUDE = hookAdapter("claude");
 const UPDATE_REASON =
-  "'ari update --apply' replaces the ari that every hook and gate runs, and applies only from a person's terminal; ask a person to run it, and use 'ari update --dry-run' to see the command";
+  "'ari update --apply' replaces the ari that every hook and gate runs, and applies only from a terminal; ask a person to run it, and use 'ari update --dry-run' to see the command";
 const FIELDS: ContractFields = {
   checks: { feature: { run: "test -f src/feature.txt" } },
   criteria: [{ checks: ["feature"], id: "AC-1", text: "The feature file exists" }],
@@ -81,7 +81,7 @@ function named(template: string): string[] {
   return NAMES.map((name) => template.replaceAll("{ari}", name));
 }
 
-describe("the before-shell hook keeps ari update --apply with a person's terminal", () => {
+describe("the before-shell hook keeps ari update --apply with a terminal", () => {
   test.each(APPLYING.flatMap(named))("denies %s outside every repository", async (command) => {
     fixture();
     expect(await shell(command, outside)).toEqual({ kind: "deny", reason: UPDATE_REASON });

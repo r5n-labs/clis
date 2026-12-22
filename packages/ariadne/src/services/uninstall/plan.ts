@@ -51,7 +51,8 @@ export async function planUninstall(
   for (const kind of order.filter((candidate) => selection.kinds?.has(candidate) ?? true)) {
     targets.push(...(await kindTargets(kind, root, selection, bases)));
   }
-  return { scope, targets };
+  const clearsState = scope === "user" && (selection.kinds === undefined || selection.kinds.has("hooks"));
+  return { clearsState, scope, targets };
 }
 
 async function kindTargets(

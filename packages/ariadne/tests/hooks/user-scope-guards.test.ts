@@ -13,7 +13,7 @@ type Failure = { error: { _tag: string; message: string; hint: string } };
 
 const CLAUDE = hookAdapter("claude");
 const PERSONAL_REASON =
-  "'ari install --scope user' and 'ari uninstall --scope user' change files in the person's home directory, and apply only from a person's terminal; ask a person to run them, and use --dry-run to see the plan";
+  "'ari install --scope user' and 'ari uninstall --scope user' change files in the person's home directory, and apply only from a terminal; ask a person to run them, and use --dry-run to see the plan";
 const OWN_FILES = "is ari's own file in your home directory (~/.ari)";
 const BRACE_BUDGET_MS = 5000;
 const FIELDS: ContractFields = {
@@ -155,7 +155,7 @@ function named(template: string): string[] {
   return NAMES.map((name) => template.replaceAll("{ari}", name));
 }
 
-describe("the before-shell hook keeps the user-scope commands with a person's terminal", () => {
+describe("the before-shell hook keeps the user-scope commands with a terminal", () => {
   test.each(PERSONAL.flatMap(named))("denies %s outside every repository", async (command) => {
     fixture();
     expect(await shell(command, outside)).toEqual({ kind: "deny", reason: PERSONAL_REASON });

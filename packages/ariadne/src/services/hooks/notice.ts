@@ -3,6 +3,8 @@ import { record, string } from "banditypes";
 import { type UserEnvironment, userState } from "../integrations/user-paths";
 import { renderDecision } from "./adapters";
 import { fieldOf } from "./payload";
+import { canonicalPath } from "./projects";
+import { repositoryRootOf } from "./session-start";
 import { readState, writeAtomically } from "./settings-file";
 import type { HookAdapter, HookEvent, HookNotice, HookOutcome, HookPayload } from "./types";
 
@@ -14,6 +16,7 @@ const EVENT_FIELD = "hook_event_name";
 const TRANSCRIPT_FIELD = "transcript_path";
 const CURSOR_FIELDS = ["workspace_roots", "cursor_version"];
 const COPILOT_FIELDS = ["sessionId", "initialPrompt", "timestamp"];
+const SESSION_EVENT: HookEvent = "session-start";
 const noticesSchema = record(string());
 
 export function renderOutcome(
@@ -32,6 +35,19 @@ export function renderOutcome(
     hookSpecificOutput: { additionalContext: decision.text, hookEventName: agentEvent },
     systemMessage: notice.text,
   });
+}
+
+export function renderAsideNotice(
+  host: HookAdapter,
+  cwd: string,
+  payload: HookPayload,
+  env: UserEnvironment = process.env,
+): string {
+  const allow = renderDecision(host, SESSION_EVENT, { kind: "allow" });
+  if (noticeEvent(host, SESSION_EVENT, payload) === null) return allow;
+  const root = repositoryRootOf(canonicalPath(cwd)) ?? cwd;
+  const text = `ari: this repository registers ari's project hooks, but ari cannot tell whether ${host.label} runs them here; if this session shows no ari context, run 'ari doctor'.`;
+  return due({ key: `${root}\n${text}`, text }, env) ? JSON.stringify({ systemMessage: text }) : allow;
 }
 
 function noticeEvent(adapter: HookAdapter, event: HookEvent, payload: HookPayload): string | null {

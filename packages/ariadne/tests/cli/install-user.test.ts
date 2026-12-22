@@ -50,6 +50,7 @@ const CLAUDE_SKILL = ".claude/skills/ari/SKILL.md";
 const AGENTS_SKILL = ".agents/skills/ari/SKILL.md";
 const HOOK_RECEIPTS = ".ari/receipts/user-hooks.json";
 const SKILL_RECEIPTS = ".ari/receipts/user-skills.json";
+const CREATED_DIRECTORIES = ".ari/receipts/user-directories.json";
 const MANIFEST = ".ari/user-install.json";
 const APPLY = ["--yes"];
 const TERMINAL = { terminal: true };
@@ -91,7 +92,16 @@ describe("ari install --scope user", () => {
     ]);
     const after = homeFiles(scope.home);
     expect(changedFiles(before, after)).toEqual(
-      [AGENTS_SKILL, CLAUDE_SETTINGS, CLAUDE_SKILL, CODEX_HOOKS, MANIFEST, HOOK_RECEIPTS, SKILL_RECEIPTS].sort(),
+      [
+        AGENTS_SKILL,
+        CLAUDE_SETTINGS,
+        CLAUDE_SKILL,
+        CODEX_HOOKS,
+        CREATED_DIRECTORIES,
+        MANIFEST,
+        HOOK_RECEIPTS,
+        SKILL_RECEIPTS,
+      ].sort(),
     );
     expect(userHooksInText("claude", after[CLAUDE_SETTINGS] ?? null)).toBe(true);
     expect(userHooksInText("codex", after[CODEX_HOOKS] ?? null)).toBe(true);
@@ -289,10 +299,14 @@ describe("ari install --scope user", () => {
     expect(JSON.stringify(report.checks[0])).toContain("user-install.json");
   });
 
-  test("warns when the home directory is itself a git repository", async () => {
+  test("warns when the home directory is a git repository that ari governs, and only then", async () => {
     const scope = userScope(repo);
     mkdirSync(join(scope.home, ".git"));
 
+    const plain = await userInstallJson<Report>(repo, scope, ["--dry-run"]);
+    expect(plain.report.warnings).toEqual([]);
+
+    writeHomeFile(scope, ".ari/config.json", "{}\n");
     const { report } = await userInstallJson<Report>(repo, scope, ["--dry-run"]);
 
     expect(report.warnings.map((warning) => warning.code)).toEqual(["home-repository"]);

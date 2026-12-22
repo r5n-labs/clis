@@ -9,11 +9,13 @@ import { USER_AGENTS, type UserAgent, userHookPath, userHooksFile, userHooksInTe
 import { overlayView } from "../integrations/file-view";
 import { installManagedFile, type ManagedFile } from "../integrations/managed-file";
 import { claudeHome, type UserEnvironment, userHome, userReceipts } from "../integrations/user-paths";
+import { CONFIG_PATH } from "../store";
 import { hintOf } from "./apply";
 import { CHANGED_ACTIONS, INSTALLED_ACTIONS } from "./planner";
 import { checkAriOnPath } from "./self-check";
 import { AGENT_BINARIES } from "./state";
 import type { InstallCheck, TargetAction } from "./types";
+import { missingDirectories, recordCreatedDirectories } from "./user-directories";
 import {
   isUserSkill,
   USER_SKILL_LABELS,
@@ -118,8 +120,16 @@ export function executeUserInstall(
   };
   if (mode === "preview") return { failed: run(), files, rows };
   const receipts = userReceipts(env);
+  const created = missingDirectories(
+    plan.targets.filter((target) => target.skip === null).map((target) => target.file),
+    env,
+  );
   mkdirSync(receipts, { recursive: true });
-  return { failed: withFileLock(join(receipts, LOCK_NAME), run), files, rows };
+  const locked = (): boolean => {
+    recordCreatedDirectories(created, env);
+    return run();
+  };
+  return { failed: withFileLock(join(receipts, LOCK_NAME), locked), files, rows };
 }
 
 export function userSelfCheck(rows: readonly UserRow[]): InstallCheck[] {
@@ -206,12 +216,12 @@ function hooksTwice(explicit: boolean, env: UserEnvironment): UserWarning {
 
 function homeRepository(env: UserEnvironment): UserWarning[] {
   const home = userHome(env);
-  if (!existsSync(join(home, GIT_DIRECTORY))) return [];
+  if (!existsSync(join(home, GIT_DIRECTORY)) || !existsSync(join(home, CONFIG_PATH))) return [];
   return [
     {
       code: "home-repository",
       fix: "Keep repositories that ari should not govern outside your home directory's repository, or set ari up per repository with 'ari install' instead",
-      message: `${home} is a git repository, and ari keeps its user state in ${join(home, ".ari")}, so ari can take your home directory and repositories inside it for repositories that it governs, and its session start can speak there`,
+      message: `${home} is a git repository that ari governs (it holds ${CONFIG_PATH}), so ari's session start speaks in every folder of your home directory that no other repository holds`,
     },
   ];
 }

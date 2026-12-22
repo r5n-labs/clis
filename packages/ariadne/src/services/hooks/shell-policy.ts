@@ -26,9 +26,9 @@ const SIGNING_REASON =
 const UNINSTALL_REASON =
   "'ari uninstall' and 'ari hooks uninstall' remove the hooks that guard this repository; ask a person to run them";
 const PERSONAL_REASON =
-  "'ari install --scope user' and 'ari uninstall --scope user' change files in the person's home directory, and apply only from a person's terminal; ask a person to run them, and use --dry-run to see the plan";
+  "'ari install --scope user' and 'ari uninstall --scope user' change files in the person's home directory, and apply only from a terminal; ask a person to run them, and use --dry-run to see the plan";
 const UPDATE_REASON =
-  "'ari update --apply' replaces the ari that every hook and gate runs, and applies only from a person's terminal; ask a person to run it, and use 'ari update --dry-run' to see the command";
+  "'ari update --apply' replaces the ari that every hook and gate runs, and applies only from a terminal; ask a person to run it, and use 'ari update --dry-run' to see the command";
 const COMMIT_REASON =
   "'git commit --no-verify' skips ari's pre-commit scope check; commit without --no-verify, -n or core.hooksPath, and fix what the check reports";
 const ARI_WORD = /(?:^|\/)(?:ari|ariadne)(?:@[^/]*)?$/;

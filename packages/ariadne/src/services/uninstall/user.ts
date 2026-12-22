@@ -14,6 +14,7 @@ import {
 } from "../hooks/user-hooks";
 import { INSTALL_AGENT_NAMES } from "../install/planner";
 import type { InstallAgent } from "../install/types";
+import { removeEmptyCreated, takeCreatedDirectories } from "../install/user-directories";
 import {
   readUserManifest,
   removeUserManifest,
@@ -43,7 +44,7 @@ import { userHome, userReceipts } from "../integrations/user-paths";
 import { entryAt } from "../paths";
 import type { UninstallMode } from "./execute";
 import type { UninstallRow, UninstallSelection, UninstallTarget } from "./types";
-import { clearUserState, userStateDetail, userStateParts } from "./user-state";
+import { clearUserState, type UserStateParts, userStateDetail, userStateParts } from "./user-state";
 
 export type AgentHeld = "held" | "unreadable" | "none";
 export type SurveyedAgent = { held: AgentHeld; receipt: boolean };
@@ -74,6 +75,7 @@ const SKILL_YOURS = "it no longer holds ari's marker, so it is yours now and sta
 const SKILL_EDITED = "it changed after ari wrote it, so it stays; delete it yourself";
 const MANIFEST_LISTS = "it now lists only what is still installed";
 const NOTHING: Removed = { action: "unchanged", restored: null };
+const NO_MANIFEST: Pick<UserManifest, "agents" | "skills"> = { agents: [], skills: [] };
 
 export function surveyUser(): UserSurvey {
   const agents = Object.fromEntries(USER_AGENTS.map((agent) => [agent, surveyAgent(agent)])) as Record<
@@ -152,9 +154,10 @@ export function manifestOutcome(
   survey: UserSurvey,
   outcomes: readonly { target: UninstallTarget; row: UninstallRow }[],
   mode: UninstallMode,
+  clearsState: boolean,
 ): ManifestOutcome | null {
-  const { manifest } = survey;
-  if (manifest === null) return null;
+  if (survey.manifest === null && !clearsState) return null;
+  const manifest = survey.manifest ?? NO_MANIFEST;
   const rowOf = (kind: UninstallTarget["kind"], match: (target: UninstallTarget) => boolean): UninstallRow | null =>
     outcomes.find(({ target }) => target.kind === kind && target.scope === "user" && match(target))?.row ?? null;
   const agents = USER_AGENTS.filter((agent) => {
@@ -180,16 +183,14 @@ export function manifestOutcome(
   const file = userManifestDisplay();
   if (agents.length === 0 && skills.length === 0) {
     const state = userStateParts();
-    if (mode === "apply") {
-      underLock(() => {
-        clearUserState(state);
-        removeUserManifest();
-      });
-    }
-    return { action: "removed", detail: userStateDetail(state), file };
+    const detail = userStateDetail(state);
+    if (mode === "apply") clearUserInstall(state);
+    return survey.manifest === null && detail === null ? null : { action: "removed", detail, file };
   }
+  const listed = survey.manifest;
+  if (listed === null) return null;
   if (sameMembers(agents, manifest.agents) && sameMembers(skills, manifest.skills)) return null;
-  if (mode === "apply") underLock(() => rewriteUserManifest({ ...manifest, agents, skills }));
+  if (mode === "apply") underLock(() => rewriteUserManifest({ ...listed, agents, skills }));
   return { action: "restored", detail: MANIFEST_LISTS, file };
 }
 
@@ -273,6 +274,16 @@ function afterRemoval(removed: Removed, file: string): void {
   if (removed.action !== "removed") return;
   const directory = dirname(file);
   if (existsSync(directory) && readdirSync(directory).length === 0) rmdirSync(directory);
+}
+
+function clearUserInstall(state: UserStateParts): void {
+  let created: string[] = [];
+  underLock(() => {
+    clearUserState(state);
+    removeUserManifest();
+    created = takeCreatedDirectories();
+  });
+  removeEmptyCreated(created);
 }
 
 function underLock(run: () => void): void {

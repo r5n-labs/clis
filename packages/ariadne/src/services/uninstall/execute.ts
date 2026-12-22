@@ -89,7 +89,7 @@ export async function executeUninstall(
     rows.push(...done);
     for (const shown of done) outcomes.push({ row: shown, target });
   }
-  const manifest = user === null ? [] : manifestRows(user, outcomes, mode);
+  const manifest = user === null ? [] : manifestRows(user, outcomes, mode, plan.clearsState);
   return mode === "apply" ? [...rows, ...forgetVanishedSkills(skills), ...manifest] : [...rows, ...manifest];
 }
 
@@ -109,6 +109,7 @@ function manifestRows(
   user: UserSurvey,
   outcomes: readonly { target: UninstallTarget; row: UninstallRow }[],
   mode: UninstallMode,
+  clearsState: boolean,
 ): UninstallRow[] {
   const manifest = {
     agent: null,
@@ -119,7 +120,7 @@ function manifestRows(
     scope: "user" as const,
   };
   try {
-    const outcome = manifestOutcome(user, outcomes, mode);
+    const outcome = manifestOutcome(user, outcomes, mode, clearsState);
     if (outcome === null) return [];
     return [{ ...manifest, action: outcome.action, detail: outcome.detail, file: outcome.file }];
   } catch (error) {

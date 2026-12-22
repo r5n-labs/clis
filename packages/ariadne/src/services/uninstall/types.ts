@@ -20,7 +20,7 @@ export type UninstallTarget = {
   skill?: UserSkill;
 };
 
-export type UninstallPlan = { scope: InstallScope; targets: readonly UninstallTarget[] };
+export type UninstallPlan = { scope: InstallScope; targets: readonly UninstallTarget[]; clearsState: boolean };
 
 export type UninstallRow = {
   agent: string | null;

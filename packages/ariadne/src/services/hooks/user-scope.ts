@@ -10,6 +10,8 @@ import { ariStateAbove, repositoryRootOf } from "./session-start";
 import { isJsonObject, parseJsonObject, readState, writeAtomically } from "./settings-file";
 import type { HookAdapter, HookPayload } from "./types";
 
+export type UserAnswer = "answer" | "aside" | "unsure";
+
 type HooksLoad = "yes" | "no" | "unknown";
 type FolderRule = { path: string; trusted: boolean };
 
@@ -41,20 +43,25 @@ export function userHost(adapter: HookAdapter, payload: HookPayload): HookAdapte
   return fromCursor ? adapterNamed("cursor") : adapter;
 }
 
-export function stepsAside(host: HookAdapter, cwd: string, env: UserEnvironment = process.env): boolean {
+export function userAnswer(host: HookAdapter, cwd: string, env: UserEnvironment = process.env): UserAnswer {
   const directory = canonicalPath(cwd);
   const root = repositoryRootOf(directory);
-  if (root === null) return false;
+  if (root === null) return "answer";
   const readers = CLAUDE_READERS.has(host.name) ? [host, adapterNamed("claude")] : [host];
-  if (!readers.some((reader) => registered(root, reader))) return false;
-  return projectHooksLoad(host, [directory, cwd, root], env) !== "no";
+  if (!readers.some((reader) => registered(root, reader))) return "answer";
+  const load = projectHooksLoad(host, [directory, cwd, root], env);
+  return load === "no" ? "answer" : load === "yes" ? "aside" : "unsure";
+}
+
+export function readSeen(env: UserEnvironment = process.env): Record<string, string> {
+  return readState(join(userState(env), SEEN_FILE), (value) => seenSchema(value), {});
 }
 
 export function markSeen(host: HookAdapter, cwd: string, env: UserEnvironment = process.env, now = new Date()): void {
   try {
     if (!ariStateAbove(canonicalPath(cwd))) return;
     const path = join(userState(env), SEEN_FILE);
-    const seen = readState(path, (value) => seenSchema(value), {});
+    const seen = readSeen(env);
     const last = Date.parse(seen[host.name] ?? "");
     if (!Number.isNaN(last) && now.getTime() - last < SEEN_INTERVAL_MILLISECONDS) return;
     writeAtomically(path, `${JSON.stringify({ ...seen, [host.name]: now.toISOString() })}\n`);

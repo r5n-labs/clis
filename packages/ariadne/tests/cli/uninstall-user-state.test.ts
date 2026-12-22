@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { existsSync, mkdirSync, readFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { createRepo, perTestRepo } from "../helpers/git-repo";
 import {
@@ -58,7 +58,7 @@ function present(scope: UserScope, file: string): boolean {
 }
 
 describe("the user-scope uninstall clears the user state with the manifest", () => {
-  test("a dry run names the state, and the real run removes it and keeps the trust records and receipts", async () => {
+  test("a dry run names the state, and the real run removes it and keeps the trust records", async () => {
     const scope = await installed();
     writeState(scope);
     const before = homeFiles(scope.home);
@@ -75,7 +75,7 @@ describe("the user-scope uninstall clears the user state with the manifest", () 
     expect(manifestRow(real.report)).toMatchObject({ action: "removed", detail: ALL_STATE });
     for (const file of [MANIFEST, CACHE, LOCK, NOTICES, SEEN, CLI_STATE]) expect(present(scope, file)).toBe(false);
     expect(present(scope, TRUST)).toBe(true);
-    expect(existsSync(join(scope.home, ".ari/receipts"))).toBe(true);
+    expect(existsSync(join(scope.home, ".ari/receipts"))).toBe(false);
     expect(real.report.kept.map((item) => item.what).join("\n")).toContain("the trust records and the receipts");
   });
 
@@ -108,9 +108,40 @@ describe("the user-scope uninstall clears the user state with the manifest", () 
     for (const file of [CACHE, LOCK, NOTICES, SEEN, CLI_STATE]) expect(after[file]).toBe(before[file] ?? "");
   });
 
-  test("an uninstall without a user install leaves the state alone", async () => {
+  test("an uninstall without a manifest still clears the state once no user target remains", async () => {
     const scope = userScope(repo);
     writeState(scope);
+    const before = homeFiles(scope.home);
+
+    const preview = await uninstall(scope, ["--dry-run"]);
+
+    expect(preview.exitCode).toBe(0);
+    expect(manifestRow(preview.report)).toMatchObject({ action: "removed", detail: ALL_STATE });
+    expect(homeFiles(scope.home)).toEqual(before);
+
+    const real = await uninstall(scope, ["--yes"]);
+
+    expect(real.exitCode).toBe(0);
+    expect(manifestRow(real.report)).toMatchObject({ action: "removed", detail: ALL_STATE });
+    for (const file of [CACHE, LOCK, NOTICES, SEEN, CLI_STATE]) expect(present(scope, file)).toBe(false);
+    expect(present(scope, TRUST)).toBe(true);
+  });
+
+  test("an uninstall without a manifest that selects neither the hooks nor everything leaves the state alone", async () => {
+    const scope = userScope(repo);
+    writeState(scope);
+    const before = homeFiles(scope.home);
+
+    const legacy = await uninstall(scope, ["--mcp", "--skills", "--yes"]);
+
+    expect(legacy.exitCode).toBe(0);
+    expect(manifestRow(legacy.report)).toBeUndefined();
+    expect(homeFiles(scope.home)).toEqual(before);
+  });
+
+  test("an uninstall with neither a user target nor user state reports no manifest row", async () => {
+    const scope = userScope(repo);
+    writeHomeFile(scope, TRUST, "{}\n");
     const before = homeFiles(scope.home);
 
     const none = await uninstall(scope, ["--yes"]);
@@ -118,6 +149,20 @@ describe("the user-scope uninstall clears the user state with the manifest", () 
     expect(none.exitCode).toBe(0);
     expect(manifestRow(none.report)).toBeUndefined();
     expect(homeFiles(scope.home)).toEqual(before);
+  });
+
+  test("an uninstall whose manifest went missing keeps the state while a user target remains", async () => {
+    const scope = await installed();
+    writeState(scope);
+    rmSync(join(scope.home, MANIFEST));
+    const before = homeFiles(scope.home);
+
+    const partial = await uninstall(scope, ["--agent", "codex", "--yes"]);
+
+    expect(partial.exitCode).toBe(0);
+    expect(manifestRow(partial.report)).toBeUndefined();
+    const after = homeFiles(scope.home);
+    for (const file of [CACHE, LOCK, NOTICES, SEEN, CLI_STATE]) expect(after[file]).toBe(before[file] ?? "");
   });
 
   test("a state file that cannot be removed fails the row, keeps the manifest and is retried", async () => {
@@ -130,5 +175,49 @@ describe("the user-scope uninstall clears the user state with the manifest", () 
     expect(manifestRow(failed.report)).toMatchObject({ action: "failed" });
     expect(manifestRow(failed.report)?.hint).not.toBeNull();
     expect(present(scope, MANIFEST)).toBe(true);
+  });
+});
+
+describe("the user-scope uninstall leaves the home as the install found it", () => {
+  function entries(home: string): string[] {
+    return readdirSync(home, { recursive: true }).map(String).sort();
+  }
+
+  test("removes the directories and empty receipt stores that the install created, and keeps the others", async () => {
+    const scope = userScope(repo);
+    const settings = writeHomeFile(scope, ".claude/settings.json", '{\n  "theme": "dark"\n}\n');
+    const before = homeFiles(scope.home);
+    const listed = entries(scope.home);
+
+    const { result } = await userInstallJson(repo, scope, ["--agent", "claude,codex", "--yes"], TERMINAL);
+    expect(result.exitCode).toBe(0);
+    expect(entries(scope.home)).toEqual(
+      expect.arrayContaining([".agents/skills", ".ari/receipts", ".claude/skills", ".codex"]),
+    );
+
+    const removed = await uninstall(scope, ["--yes"]);
+
+    expect(removed.exitCode).toBe(0);
+    expect(homeFiles(scope.home)).toEqual(before);
+    expect(entries(scope.home)).toEqual(listed);
+    expect(readFileSync(settings, "utf8")).toBe('{\n  "theme": "dark"\n}\n');
+  });
+
+  test("keeps a created directory that holds another file, and a directory that existed before", async () => {
+    const scope = userScope(repo);
+    mkdirSync(join(scope.home, ".codex"), { recursive: true });
+
+    const { result } = await userInstallJson(repo, scope, ["--agent", "claude,codex", "--yes"], TERMINAL);
+    expect(result.exitCode).toBe(0);
+    writeHomeFile(scope, ".agents/notes.md", "mine\n");
+
+    const removed = await uninstall(scope, ["--yes"]);
+
+    expect(removed.exitCode).toBe(0);
+    expect(existsSync(join(scope.home, ".codex"))).toBe(true);
+    expect(existsSync(join(scope.home, ".agents/skills"))).toBe(false);
+    expect(readFileSync(join(scope.home, ".agents/notes.md"), "utf8")).toBe("mine\n");
+    expect(existsSync(join(scope.home, ".claude"))).toBe(false);
+    expect(existsSync(join(scope.home, ".ari"))).toBe(false);
   });
 });
