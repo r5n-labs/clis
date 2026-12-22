@@ -197,7 +197,7 @@ export class StoneManager {
     return new Date().toISOString().replace(/[:.]/g, "-");
   }
 
-  private getArchivePath(timestamp: string): string {
+  getArchivePath(timestamp: string): string {
     if (!RELEASE_TIMESTAMP_PATTERN.test(timestamp)) {
       throw new Error(`Invalid released stone timestamp "${timestamp}"`);
     }

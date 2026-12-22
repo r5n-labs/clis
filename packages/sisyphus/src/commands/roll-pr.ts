@@ -1,5 +1,5 @@
 import { readdir, rm, rmdir } from "node:fs/promises";
-import { dirname, join } from "node:path";
+import { dirname, join, relative } from "node:path";
 import { type ConfigManager, color, Exit, log, spinner, UsageError } from "@r5n/cli-core";
 import { CLI_BIN } from "../constants";
 import { Package, Stone } from "../domain";
@@ -30,13 +30,16 @@ import {
   buildReleasePrTitle,
   RELEASE_BRANCH,
   type ReleasePrContext,
+  type UnpublishedRelease,
 } from "./roll-pr-body";
+import { type CarriedRelease, findUnpublishableRelease } from "./roll-pr-carry";
 
 const RELEASE_LABEL = "sisyphus-release";
 const RELEASE_LABEL_DESCRIPTION = "Sisyphus release PR";
 const RELEASE_LABEL_COLOR = "6f42c1";
 
 const STAGED_CHANGES_EXIT_CODE = 1;
+const STALE_STONES_HINT = "Remove or update the stale stones before creating a release PR";
 
 export type ProviderLoader = (settings?: ProviderConfig) => Promise<GitProvider>;
 
@@ -59,6 +62,7 @@ type ReleasePrResult = {
   packages?: { name: string; version: string; newVersion?: string }[];
   stones?: string[];
   pr?: { number: number; url: string };
+  carried?: UnpublishedRelease;
 };
 
 export async function runReleasePr(ctx: RollContext, loadProvider: ProviderLoader): Promise<void> {
@@ -114,17 +118,25 @@ async function prepareRelease(
   checkout: ReleaseCheckout,
   dryRun: boolean,
 ): Promise<ReleasePrResult> {
-  const { generated, packages, stones } = await collectReleaseData(config, dryRun);
+  const carriedRelease = await findUnpublishableRelease(config, checkout);
+  const { generated, packages, stones } = await collectReleaseData(config, carriedRelease, dryRun);
 
   if (stones.length === 0) {
     log.info(color.dim("No pending stones found, skipping release PR"));
     return { status: "skipped" };
   }
 
-  const context: ReleasePrContext = { release: config.get("release"), sections: config.get("changelog").sections };
+  const carried = carriedRelease && describeCarried(carriedRelease);
+  const context: ReleasePrContext = {
+    ...(carried ? { carried } : {}),
+    release: config.get("release"),
+    sections: config.get("changelog").sections,
+    source: { base: checkout.baseBranch, commit: checkout.cutCommit },
+  };
   const title = buildReleasePrTitle(packages);
   const body = buildReleasePrBody(packages, stones, context);
   const summary = {
+    ...(carried ? { carried } : {}),
     packages: packages.map((pkg) => ({ name: pkg.name, newVersion: pkg.newVersion, version: pkg.version })),
     stones: stones.map((stone) => stone.id),
     title,
@@ -146,6 +158,10 @@ async function prepareRelease(
   await commitAndPushChanges(config, stones, packages, checkout, buildReleaseCommitMessage(packages, stones, context));
   const { pr, status } = await createOrUpdatePr(provider, checkout.baseBranch, title, body);
   return { ...summary, pr, status };
+}
+
+function describeCarried({ commit, packages, reason, timestamp }: CarriedRelease): UnpublishedRelease {
+  return { commit, packages, reason, timestamp };
 }
 
 async function checkoutReleaseBranch(
@@ -194,10 +210,18 @@ async function listUntrackedFiles(root: string): Promise<string[]> {
   return result.stdout.toString().split("\0").filter(Boolean);
 }
 
-async function collectReleaseData(config: ConfigManager<SisyphusConfig>, dryRun: boolean): Promise<ReleaseData> {
+async function collectReleaseData(
+  config: ConfigManager<SisyphusConfig>,
+  carried: CarriedRelease | undefined,
+  dryRun: boolean,
+): Promise<ReleaseData> {
   const manager = new StoneManager(config);
   const pendingStones = await manager.list();
-  const generated = await generateStonesFromCommits(config, pendingStones.length, dryRun);
+  const carriedStones = withoutPending(carried?.stones ?? [], pendingStones);
+  const generated = [
+    ...carriedStones,
+    ...(await generateStonesFromCommits(config, pendingStones.length + carriedStones.length, dryRun)),
+  ];
   const collected = [...pendingStones, ...generated];
 
   if (collected.length === 0) return { generated: [], packages: [], stones: [] };
@@ -214,7 +238,9 @@ async function collectReleaseData(config: ConfigManager<SisyphusConfig>, dryRun:
   if (reason.kind === "unknown-packages") {
     throw new Exit(
       `Pending stones reference unknown packages: ${reason.names.join(", ")}`,
-      "Remove or update the stale stones before creating a release PR",
+      carried
+        ? `${STALE_STONES_HINT}, or remove currentRelease from ${relative(process.cwd(), config.path)} on the base branch to drop the unpublished release ${carried.timestamp}`
+        : STALE_STONES_HINT,
     );
   }
   const { cycle, ordered } = orderForRelease(
@@ -230,6 +256,15 @@ async function collectReleaseData(config: ConfigManager<SisyphusConfig>, dryRun:
   }
 
   return { generated, packages: ordered, stones };
+}
+
+function withoutPending(carried: readonly Stone[], pending: readonly Stone[]): Stone[] {
+  const pendingIds = new Set(pending.map((stone) => stone.id));
+  const duplicates = carried.filter((stone) => pendingIds.has(stone.id)).map((stone) => stone.id);
+  if (duplicates.length > 0) {
+    log.warn(color.yellow(`Carried stones already pending: ${duplicates.join(", ")}; keeping the pending files`));
+  }
+  return carried.filter((stone) => !pendingIds.has(stone.id));
 }
 
 async function generateStonesFromCommits(

@@ -1,0 +1,471 @@
+{
+  "approvals": [],
+  "attempts": 1,
+  "base": "95a0f7d941e6163ed002eab1f8ee6acfc7c1e2a1",
+  "contractHash": "35af60dcddc67184f3c188e51fc644ec1b55c37ca885077c702da1f6ad518182",
+  "evidence": [
+    {
+      "at": "2026-12-21T14:41:42.056Z",
+      "gates": [
+        {
+          "checks": [],
+          "details": [],
+          "gate": "artifact",
+          "ok": true,
+          "summary": ".ari/designs/carry-an-unpublishable-release-into-the-next-release.md has 24627 bytes, 7 required sections filled, 10 criteria traced"
+        },
+        {
+          "checks": [
+            {
+              "command": "claude -p {prompt} --tools Read,Grep,Glob --permission-mode dontAsk --strict-mcp-config --model opus",
+              "durationMs": 71518,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "review:claude",
+              "ok": true,
+              "outputSha256": "26321b9ce2d6a4226806528da01a2932f06a9ca9c73050c6ef1ef1b2dbc59d7c",
+              "outputTail": "{\"verdict\":\"pass\",\"findings\":[{\"severity\":\"minor\",\"file\":\".ari/designs/carry-an-unpublishable-release-into-the-next-release.md\",\"line\":59,\"summary\":\"The `UnpublishedReleaseUnreadable` hint says to 'Restore <archive>', but the carry reads the archived stones at R, not at the tip. R is the newest first-parent commit that added a file under the archive (`--diff-filter=A`). A later fix to a file that was edited or corrupted, or the removal of an extra file, is an M or D change, so R stays the broken commit and the failure repeats. Only re-adding a missing file moves R. The hint should say that restoring the archive works only for missing files, or point to removing `currentRelease` first. The run still fails closed and the second option in the hint recovers it, so this is not major.\"},{\"severity\":\"minor\",\"file\":\".ari/designs/carry-an-unpublishable-release-into-the-next-release.md\",\"line\":59,\"summary\":\"If a person restores a missing archive file in a later commit X, `git log -1 --diff-filter=A` on the archive directory returns X, not the merge commit. The carry then validates at X. That gives the right stale verdict, because X's source differs from the prepared source. But the `carried.commit` that the report, the warning and the PR body show is X, not the release commit. The design should mention this or check that the commit it finds is a `chore(release):` commit.\"},{\"severity\":\"info\",\"file\":\".ari/tasks/carry-an-unpublishable-release-into-the-next-release.md\",\"line\":65,\"summary\":\"The design-stage diff edits AC-9 only to name the checks as the `ci.yml` jobs and reorder them. The job names Lint, Type Check, Test, Build, Integration Tests, Release Check and Ariadne Verify match `ci.yml`, and the meaning of the criterion is unchanged.\"},{\"severity\":\"info\",\"file\":\".ari/designs/carry-an-unpublishable-release-into-the-next-release.md\",\"line\":null,\"summary\":\"The design's claims match the code at the base. `roll-publish.ts` lines 80–136 run the checks in the stated order with untagged `Exit`s, and `validateArchivedPackagePlan` starts at 327. `StoneManager.archive` skips a stone with no pending file, and `getArchivePath` is private. Core's `tagOf` falls back to `_tag`, then `name`, then `Error`. `release-pr.yml` has a job-level `if` and workflow-level `cancel-in-progress: true`. Sisyphus and core have no dynamic `import()`. Gating `release` with `needs: release-source` and the same `if` leaves non-release pushes unchanged. Passing on `blocked` keeps `--resume` reachable. Every planned file is inside the contract's scope and touches no locked path.\"}]}",
+              "timedOut": false
+            }
+          ],
+          "details": [
+            "minor .ari/designs/carry-an-unpublishable-release-into-the-next-release.md:59: The `UnpublishedReleaseUnreadable` hint says to 'Restore <archive>', but the carry reads the archived stones at R, not at the tip. R is the newest first-parent commit that added a file under the archive (`--diff-filter=A`). A later fix to a file that was edited or corrupted, or the removal of an extra file, is an M or D change, so R stays the broken commit and the failure repeats. Only re-adding a missing file moves R. The hint should say that restoring the archive works only for missing files, or point to removing `currentRelease` first. The run still fails closed and the second option in the hint recovers it, so this is not major.",
+            "minor .ari/designs/carry-an-unpublishable-release-into-the-next-release.md:59: If a person restores a missing archive file in a later commit X, `git log -1 --diff-filter=A` on the archive directory returns X, not the merge commit. The carry then validates at X. That gives the right stale verdict, because X's source differs from the prepared source. But the `carried.commit` that the report, the warning and the PR body show is X, not the release commit. The design should mention this or check that the commit it finds is a `chore(release):` commit.",
+            "info .ari/tasks/carry-an-unpublishable-release-into-the-next-release.md:65: The design-stage diff edits AC-9 only to name the checks as the `ci.yml` jobs and reorder them. The job names Lint, Type Check, Test, Build, Integration Tests, Release Check and Ariadne Verify match `ci.yml`, and the meaning of the criterion is unchanged.",
+            "info .ari/designs/carry-an-unpublishable-release-into-the-next-release.md: The design's claims match the code at the base. `roll-publish.ts` lines 80–136 run the checks in the stated order with untagged `Exit`s, and `validateArchivedPackagePlan` starts at 327. `StoneManager.archive` skips a stone with no pending file, and `getArchivePath` is private. Core's `tagOf` falls back to `_tag`, then `name`, then `Error`. `release-pr.yml` has a job-level `if` and workflow-level `cancel-in-progress: true`. Sisyphus and core have no dynamic `import()`. Gating `release` with `needs: release-source` and the same `if` leaves non-release pushes unchanged. Passing on `blocked` keeps `--resume` reachable. Every planned file is inside the contract's scope and touches no locked path."
+          ],
+          "gate": "review",
+          "ok": true,
+          "summary": "the review agent claude passed the change"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "0 changed files inside the scope"
+        }
+      ],
+      "stage": "design",
+      "testHashes": {
+        "packages/sisyphus/tests/services/release-report.test.ts": "f3b7f03299d68a563d09858d2e534187b882b31c2ff30bc985cc42756fbc5536",
+        "tools/scripts/repository-guide.test.ts": "4506b18a12ae0e820d438a47de28bcf032b5e25009317b3cada3268b226e8512",
+        "tools/scripts/workflows.test.ts": "a23915183e839406270686a5cf51ba3db7de56040ec2b2d26a6cd458c521c4d7"
+      },
+      "treeHash": "26b618092df29d886a489e95b92d9bd4fb4d3c78"
+    },
+    {
+      "at": "2026-12-21T22:35:48.155Z",
+      "gates": [
+        {
+          "checks": [],
+          "details": [],
+          "gate": "criteria",
+          "ok": true,
+          "summary": "10 criteria bound to existing checks"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun test packages/sisyphus/tests/commands/roll-pr-stale.test.ts --timeout 30000",
+              "durationMs": 16836,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "stale",
+              "ok": true,
+              "outputSha256": "0fdcf1d50ead716712985d2a11bcb060a0254fbe9c90c202cf8d85f708879d4d",
+              "outputTail": "│  ---\n│  *This PR was automatically created by [Sisyphus](https://github.com/r5n-labs/clis).*\n│  *Merging this PR will trigger the release workflow.*\n│\n●  Release PR: chore(release): @fixture/foo@1.0.1\n│\n●  Packages: @fixture/foo\n│\n◒  Applying release changes...\n◇  Release branch ready\n│\n◒  Creating PR...\n◇  PR #42 created\n│\n●\n│  Release PR created: https://example.invalid/pull/42\n│\n●  Release PR: chore(release): @fixture/foo@1.0.1\n│\n●  Packages: @fixture/foo\n│\n◒  Applying release changes...\n◇  Release branch ready\n│\n◒  Creating PR...\n◇  PR #42 created\n│\n●\n│  Release PR created: https://example.invalid/pull/42\n│\n●  Release PR: chore(release): @fixture/foo@1.0.1\n│\n●  Packages: @fixture/foo\n│\n◒  Applying release changes...\n◇  Release branch ready\n│\n◒  Creating PR...\n◇  PR #42 created\n│\n●\n│  Release PR created: https://example.invalid/pull/42\n│\n●  Release PR: chore(release): @fixture/foo@1.0.1\n│\n●  Packages: @fixture/foo\n│\n◒  Applying release changes...\n◇  Release branch ready\n│\n◒  Creating PR...\n◇  PR #42 created\n│\n●\n│  Release PR created: https://example.invalid/pull/42\n\n 10 pass\n 0 fail\n 68 expect() calls\nRan 10 tests across 1 file. [16.82s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/sisyphus/tests/commands/roll-publish-refusal.test.ts packages/sisyphus/tests/services/release-report.test.ts --timeout 30000",
+              "durationMs": 7972,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "refusal",
+              "ok": true,
+              "outputSha256": "79a2719a74e0f3fd68097f82b7ab79cd9d38def712b663ea3255447635624b76",
+              "outputTail": "│\n●\n│  Release PR created: https://example.invalid/pull/42\n│\n●  Release PR: chore(release): @fixture/foo@1.0.1\n│\n●  Packages: @fixture/foo\n│\n◒  Applying release changes...\n◇  Release branch ready\n│\n◒  Creating PR...\n◇  PR #42 created\n│\n●\n│  Release PR created: https://example.invalid/pull/42\n│\n●  Release PR: chore(release): @fixture/foo@1.0.1\n│\n●  Packages: @fixture/foo\n│\n◒  Applying release changes...\n◇  Release branch ready\n│\n◒  Creating PR...\n◇  PR #42 created\n│\n●\n│  Release PR created: https://example.invalid/pull/42\n│\n●  Release PR: chore(release): @fixture/foo@1.0.1\n│\n●  Packages: @fixture/foo\n│\n◒  Applying release changes...\n◇  Release branch ready\n│\n◒  Creating PR...\n◇  PR #42 created\n│\n●\n│  Release PR created: https://example.invalid/pull/42\n│\n●  Release PR: chore(release): @fixture/foo@1.0.1\n│\n●  Packages: @fixture/foo\n│\n◒  Applying release changes...\n◇  Release branch ready\n│\n◒  Creating PR...\n◇  PR #42 created\n│\n●\n│  Release PR created: https://example.invalid/pull/42\n\n 20 pass\n 0 fail\n 57 expect() calls\nRan 20 tests across 2 files. [7.96s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/sisyphus/tests/commands/roll-pr.test.ts packages/sisyphus/tests/services/ReleaseSource.test.ts packages/sisyphus/tests/services/StoneManager.test.ts --timeout 30000",
+              "durationMs": 14918,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "unchanged",
+              "ok": true,
+              "outputSha256": "8941d3d8550d2513557e810af3b03a2d7998a003d7bbb96d8475fcf2a5a41dd0",
+              "outputTail": "●\n│  Release PR created: https://example.invalid/pull/42\n│\n●  Release PR: chore(release): @fixture/foo@1.0.1\n│\n●  Packages: @fixture/foo\n│\n◒  Applying release changes...\n◇  Release branch ready\n│\n◒  Creating PR...\n◇  PR #42 created\n│\n●\n│  Release PR created: https://example.invalid/pull/42\n│\n●  Release PR: chore(release): @fixture/foo@1.0.1\n│\n●  Packages: @fixture/foo\n│\n◒  Applying release changes...\n◇  Release branch ready\n│\n◒  Creating PR...\n◇  PR #42 created\n│\n●\n│  Release PR created: https://example.invalid/pull/42\n│\n●  Release PR: chore(release): @fixture/foo@1.0.1\n│\n●  Packages: @fixture/foo\n│\n◒  Applying release changes...\n◇  Release branch ready\n│\n◒  Creating PR...\n◇  PR #42 created\n│\n●\n│  Release PR created: https://example.invalid/pull/42\n│\n●  Release PR: chore(release): @fixture/foo@1.0.1\n│\n●  Packages: @fixture/foo\n│\n◒  Applying release changes...\n▲  Release preparation failed\n│\n●  Release PR: chore(release): @fixture/foo@1.0.1\n│\n●  Packages: @fixture/foo\n│\n◒  Applying release changes...\n▲  Release preparation failed\n\n 53 pass\n 0 fail\n 200 expect() calls\nRan 53 tests across 3 files. [14.90s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test tools/scripts/workflows.test.ts packages/sisyphus/tests/ci/release-template.test.ts --timeout 30000",
+              "durationMs": 12005,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "workflows",
+              "ok": true,
+              "outputSha256": "cf53ff53beeff34bff18ce322acf2326e1bea7c9f1496e5b44f321c02e21c688",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n\n 100 pass\n 0 fail\n 455 expect() calls\nRan 100 tests across 2 files. [11.99s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test tools/scripts/repository-guide.test.ts --timeout 30000",
+              "durationMs": 31,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "guides",
+              "ok": true,
+              "outputSha256": "d3f876432b67bf73afd11361707b04742cc631ce5102d7c8e7b40eacd1684b66",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n\n 14 pass\n 0 fail\n 44 expect() calls\nRan 14 tests across 1 file. [14.00ms]",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "checks",
+          "ok": true,
+          "summary": "5 of 5 checks passed"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun check",
+              "durationMs": 298,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[0]",
+              "ok": true,
+              "outputSha256": "db1711ca13f5753fe63d14b1d8427222d061a336a2c945d41d361f3313b3be5e",
+              "outputTail": "note: tsconfig.json has no files of its own. Checked the projects it references, like tsc -b.\n✓ No type errors in 1,547 files across 7 projects [583.21ms]",
+              "timedOut": false
+            },
+            {
+              "command": "bun biome check packages/sisyphus tools",
+              "durationMs": 456,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[1]",
+              "ok": true,
+              "outputSha256": "958d29e1ca12c4af3262be02806b88c715f48b184cdbdb69945ff2ea3f28e09b",
+              "outputTail": "Checked 206 files in 328ms. No fixes applied.",
+              "timedOut": false
+            },
+            {
+              "command": "bun run lint:size",
+              "durationMs": 165,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[2]",
+              "ok": true,
+              "outputSha256": "d9cb1e521ca4d04fb7d95d256dc48b1ab2464ff31a4b260be201865f24cbbbdd",
+              "outputTail": "$ bun tools/scripts/check-file-size.ts\nChecked 1299 tracked TypeScript files; none exceeds 1000 lines.",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "invariants",
+          "ok": true,
+          "summary": "3 of 3 invariants passed"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "21 changed files inside the scope"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "locked",
+          "ok": true,
+          "summary": "18 locked files unchanged"
+        }
+      ],
+      "stage": "implement",
+      "testHashes": {
+        "packages/sisyphus/tests/commands/roll-pr-stale.test.ts": "6f21fdf98f43ef278faa84189feaede9ad3eb53884004dd6334b5bd74c6dc70f",
+        "packages/sisyphus/tests/commands/roll-publish-refusal.test.ts": "0fad08562d47bd5092cd1381b9f9f2d0269f1345b965f84fa95eb529e10f5b22",
+        "packages/sisyphus/tests/helpers/stale-release.ts": "5144451ca73b321c5057773c11a82cdfeec697924bf6f49533532afe9748e01b",
+        "packages/sisyphus/tests/services/release-report.test.ts": "29eed35ca5d91fb7c0140d59a3bbec5e7271b4c1d6ae818b7d06815c144e3cd4",
+        "tools/scripts/repository-guide.test.ts": "e965046a54570338b63369d2c1db4d6a4f1beebfccc195c6ea09dd5e6e080de5",
+        "tools/scripts/workflows.test.ts": "76026371fc2f97994a74c54182fc381f80712eef38c274f2aa66bba0e6a6548b"
+      },
+      "treeHash": "d50063afd5184aa8aa8c036798176c71575db771"
+    },
+    {
+      "at": "2026-12-22T08:56:41.680Z",
+      "gates": [
+        {
+          "checks": [
+            {
+              "command": "claude -p {prompt} --tools Read,Grep,Glob --permission-mode dontAsk --strict-mcp-config --model opus",
+              "durationMs": 62747,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "review:claude",
+              "ok": true,
+              "outputSha256": "57c680070da9062e0b941fab0bf42f043562acec1b5d4cdec8021011e31150e7",
+              "outputTail": "{\"verdict\":\"pass\",\"findings\":[{\"severity\":\"minor\",\"file\":\".ari/designs/carry-an-unpublishable-release-into-the-next-release.md\",\"line\":null,\"summary\":\"The risk entry 'The frozen contract trails the review (open question for a person)' is out of date. It says AC-2 still names `git log --first-parent -m -1` and a detached checkout of R, that AC-4 reads the stones at R, and that AC-8 says 'none of its tags'. The contract in this same change already has all three amended to match the code, so the entry describes a decision that is no longer open and should be removed or marked resolved.\"},{\"severity\":\"info\",\"file\":\"packages/sisyphus/src/commands/roll-pr-carry.ts\",\"line\":51,\"summary\":\"The carry warning always says the release was merged 'after <base> moved past its cut', even when the reason is `ReleasePlanChanged` or `ReleaseVersionMismatch`, where the base may not have moved (for example an edited planHash). The tag in parentheses is correct and the wording follows the design, so this only affects the clarity of the message.\"}]}",
+              "timedOut": false
+            }
+          ],
+          "details": [
+            "minor .ari/designs/carry-an-unpublishable-release-into-the-next-release.md: The risk entry 'The frozen contract trails the review (open question for a person)' is out of date. It says AC-2 still names `git log --first-parent -m -1` and a detached checkout of R, that AC-4 reads the stones at R, and that AC-8 says 'none of its tags'. The contract in this same change already has all three amended to match the code, so the entry describes a decision that is no longer open and should be removed or marked resolved.",
+            "info packages/sisyphus/src/commands/roll-pr-carry.ts:51: The carry warning always says the release was merged 'after <base> moved past its cut', even when the reason is `ReleasePlanChanged` or `ReleaseVersionMismatch`, where the base may not have moved (for example an edited planHash). The tag in parentheses is correct and the wording follows the design, so this only affects the clarity of the message."
+          ],
+          "gate": "review",
+          "ok": true,
+          "summary": "the review agent claude passed the change"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun test packages/sisyphus/tests/commands/roll-pr-stale.test.ts --timeout 30000",
+              "durationMs": 37949,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "stale",
+              "ok": true,
+              "outputSha256": "0ee9f01944ce3039a15757ce5ddc105609eb442f4d3ad7fd9550d213dcc8daf2",
+              "outputTail": "│\n●\n│  Release PR created: https://example.invalid/pull/42\n│\n●  Release PR: chore(release): @fixture/foo@1.0.2\n│\n●  Packages: @fixture/foo\n│\n◒  Applying release changes...\n◇  Release branch ready\n│\n◒  Creating PR...\n◇  PR #42 created\n│\n●\n│  Release PR created: https://example.invalid/pull/42\n│\n●  Release PR: chore(release): @fixture/foo@1.0.1\n│\n●  Packages: @fixture/foo\n│\n◒  Applying release changes...\n◇  Release branch ready\n│\n◒  Creating PR...\n◇  PR #42 created\n│\n●\n│  Release PR created: https://example.invalid/pull/42\n│\n●  Release PR: chore(release): @fixture/foo@1.0.1\n│\n●  Packages: @fixture/foo\n│\n◒  Applying release changes...\n◇  Release branch ready\n│\n◒  Creating PR...\n◇  PR #42 created\n│\n●\n│  Release PR created: https://example.invalid/pull/42\n│\n●  Release PR: chore(release): @fixture/foo@1.0.1\n│\n●  Packages: @fixture/foo\n│\n◒  Applying release changes...\n◇  Release branch ready\n│\n◒  Creating PR...\n◇  PR #42 created\n│\n●\n│  Release PR created: https://example.invalid/pull/42\n\n 27 pass\n 0 fail\n 157 expect() calls\nRan 27 tests across 1 file. [37.94s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/sisyphus/tests/commands/roll-publish-refusal.test.ts packages/sisyphus/tests/services/release-report.test.ts --timeout 30000",
+              "durationMs": 5246,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "refusal",
+              "ok": true,
+              "outputSha256": "0cb66c0db4e8befe13f788cf90a2edac4f2114876223f67ed6233d7d555a7914",
+              "outputTail": "│\n●\n│  Release PR created: https://example.invalid/pull/42\n│\n●  Release PR: chore(release): @fixture/foo@1.0.1\n│\n●  Packages: @fixture/foo\n│\n◒  Applying release changes...\n◇  Release branch ready\n│\n◒  Creating PR...\n◇  PR #42 created\n│\n●\n│  Release PR created: https://example.invalid/pull/42\n│\n●  Release PR: chore(release): @fixture/foo@1.0.1\n│\n●  Packages: @fixture/foo\n│\n◒  Applying release changes...\n◇  Release branch ready\n│\n◒  Creating PR...\n◇  PR #42 created\n│\n●\n│  Release PR created: https://example.invalid/pull/42\n│\n●  Release PR: chore(release): @fixture/foo@1.0.1\n│\n●  Packages: @fixture/foo\n│\n◒  Applying release changes...\n◇  Release branch ready\n│\n◒  Creating PR...\n◇  PR #42 created\n│\n●\n│  Release PR created: https://example.invalid/pull/42\n│\n●  Release PR: chore(release): @fixture/foo@1.0.1\n│\n●  Packages: @fixture/foo\n│\n◒  Applying release changes...\n◇  Release branch ready\n│\n◒  Creating PR...\n◇  PR #42 created\n│\n●\n│  Release PR created: https://example.invalid/pull/42\n\n 20 pass\n 0 fail\n 57 expect() calls\nRan 20 tests across 2 files. [5.23s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/sisyphus/tests/commands/roll-pr.test.ts packages/sisyphus/tests/services/ReleaseSource.test.ts packages/sisyphus/tests/services/StoneManager.test.ts --timeout 30000",
+              "durationMs": 12809,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "unchanged",
+              "ok": true,
+              "outputSha256": "e6688e9ec465f58275a88209fce2927a5e11f55f14f9a4067fffef91a35e62a4",
+              "outputTail": "●\n│  Release PR created: https://example.invalid/pull/42\n│\n●  Release PR: chore(release): @fixture/foo@1.0.1\n│\n●  Packages: @fixture/foo\n│\n◒  Applying release changes...\n◇  Release branch ready\n│\n◒  Creating PR...\n◇  PR #42 created\n│\n●\n│  Release PR created: https://example.invalid/pull/42\n│\n●  Release PR: chore(release): @fixture/foo@1.0.1\n│\n●  Packages: @fixture/foo\n│\n◒  Applying release changes...\n◇  Release branch ready\n│\n◒  Creating PR...\n◇  PR #42 created\n│\n●\n│  Release PR created: https://example.invalid/pull/42\n│\n●  Release PR: chore(release): @fixture/foo@1.0.1\n│\n●  Packages: @fixture/foo\n│\n◒  Applying release changes...\n◇  Release branch ready\n│\n◒  Creating PR...\n◇  PR #42 created\n│\n●\n│  Release PR created: https://example.invalid/pull/42\n│\n●  Release PR: chore(release): @fixture/foo@1.0.1\n│\n●  Packages: @fixture/foo\n│\n◒  Applying release changes...\n▲  Release preparation failed\n│\n●  Release PR: chore(release): @fixture/foo@1.0.1\n│\n●  Packages: @fixture/foo\n│\n◒  Applying release changes...\n▲  Release preparation failed\n\n 53 pass\n 0 fail\n 200 expect() calls\nRan 53 tests across 3 files. [12.80s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test tools/scripts/workflows.test.ts packages/sisyphus/tests/ci/release-template.test.ts --timeout 30000",
+              "durationMs": 11097,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "workflows",
+              "ok": true,
+              "outputSha256": "cc8e6eeb6a2e887c5ff85f9b22ce9d64eb303826730b662673aeb42487d65e65",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n\n 100 pass\n 0 fail\n 453 expect() calls\nRan 100 tests across 2 files. [11.09s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test tools/scripts/repository-guide.test.ts --timeout 30000",
+              "durationMs": 21,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "guides",
+              "ok": true,
+              "outputSha256": "3998b23dfbc869e9dcdf2653e538a3030033c0ea38298760ff0d855786175111",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n\n 14 pass\n 0 fail\n 44 expect() calls\nRan 14 tests across 1 file. [11.00ms]",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "checks",
+          "ok": true,
+          "summary": "5 of 5 checks passed"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun check",
+              "durationMs": 134,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[0]",
+              "ok": true,
+              "outputSha256": "976dcbb90117afcdd6e61203f0a7cb73ac68aebdca8c2c23088be7159f3bb64d",
+              "outputTail": "note: tsconfig.json has no files of its own. Checked the projects it references, like tsc -b.\n✓ No type errors in 1,547 files across 7 projects [242.19ms]",
+              "timedOut": false
+            },
+            {
+              "command": "bun biome check packages/sisyphus tools",
+              "durationMs": 221,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[1]",
+              "ok": true,
+              "outputSha256": "0cdf9c564e2a9191461c73c85894e0da1a184e0ddb4ea65c77c3a414db96a040",
+              "outputTail": "Checked 206 files in 154ms. No fixes applied.",
+              "timedOut": false
+            },
+            {
+              "command": "bun run lint:size",
+              "durationMs": 112,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[2]",
+              "ok": true,
+              "outputSha256": "d9cb1e521ca4d04fb7d95d256dc48b1ab2464ff31a4b260be201865f24cbbbdd",
+              "outputTail": "$ bun tools/scripts/check-file-size.ts\nChecked 1299 tracked TypeScript files; none exceeds 1000 lines.",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "invariants",
+          "ok": true,
+          "summary": "3 of 3 invariants passed"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "21 changed files inside the scope"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "locked",
+          "ok": true,
+          "summary": "18 locked files unchanged"
+        }
+      ],
+      "stage": "review",
+      "testHashes": {
+        "packages/sisyphus/tests/commands/roll-pr-stale.test.ts": "a282f71931d4527566322a2e282d70893384e56a898e4028c6f5e5bbfdb65de3",
+        "packages/sisyphus/tests/commands/roll-publish-refusal.test.ts": "0fad08562d47bd5092cd1381b9f9f2d0269f1345b965f84fa95eb529e10f5b22",
+        "packages/sisyphus/tests/helpers/stale-release.ts": "85e91279ba64a7ad0f50c868e4eb8f0fdc21b2e56c63120e6e189c8cc7b1d365",
+        "packages/sisyphus/tests/services/release-report.test.ts": "29eed35ca5d91fb7c0140d59a3bbec5e7271b4c1d6ae818b7d06815c144e3cd4",
+        "tools/scripts/repository-guide.test.ts": "e965046a54570338b63369d2c1db4d6a4f1beebfccc195c6ea09dd5e6e080de5",
+        "tools/scripts/workflows.test.ts": "5636f9da8c0455906586b7bd7ac5887468ae6aeff1c628917827fee31b13258a"
+      },
+      "treeHash": "47a4e0a28ee5e6e87888915a9e78a9fbe2a3c0f4"
+    }
+  ],
+  "gatesHash": "8df452e3eacb7c84eaedfe04a1f297cb4f01dfcbb823373de3783173e1972122",
+  "history": [
+    {
+      "at": "2026-12-21T14:25:01.750Z",
+      "by": null,
+      "detail": null,
+      "stage": null,
+      "type": "created"
+    },
+    {
+      "at": "2026-12-21T14:31:54.640Z",
+      "by": null,
+      "detail": null,
+      "stage": null,
+      "type": "ready"
+    },
+    {
+      "at": "2026-12-21T14:31:54.727Z",
+      "by": null,
+      "detail": "95a0f7d941e6163ed002eab1f8ee6acfc7c1e2a1",
+      "stage": null,
+      "type": "started"
+    },
+    {
+      "at": "2026-12-21T14:41:42.056Z",
+      "by": null,
+      "detail": null,
+      "stage": "design",
+      "type": "advanced"
+    },
+    {
+      "at": "2026-12-21T22:35:48.155Z",
+      "by": null,
+      "detail": null,
+      "stage": "implement",
+      "type": "advanced"
+    },
+    {
+      "at": "2026-12-22T08:48:54.299Z",
+      "by": null,
+      "detail": "Review fixed confirmed bugs: R is the oldest adder judged in a temporary worktree, stones are read from the base tip, the carry applies unless every tag is on origin, and pull merges follow the merge-subject rule (contract 35af60dcddc67184f3c188e51fc644ec1b55c37ca885077c702da1f6ad518182, gates 8df452e3eacb7c84eaedfe04a1f297cb4f01dfcbb823373de3783173e1972122, locks f9a3cd06bafacb1f52f82f110603fbe697f58e51ff48f26638eab9a621fd1e7b, tests e1d5bd8b78014a06f154ab806da21ddec99415c01d545656265a9cbd00a1c40a)",
+      "stage": null,
+      "type": "amended"
+    },
+    {
+      "at": "2026-12-22T08:51:52.171Z",
+      "by": null,
+      "detail": "attempt 1 of 3: review",
+      "stage": "review",
+      "type": "failed"
+    },
+    {
+      "at": "2026-12-22T08:56:41.680Z",
+      "by": null,
+      "detail": null,
+      "stage": "review",
+      "type": "done"
+    }
+  ],
+  "id": "carry-an-unpublishable-release-into-the-next-release",
+  "journalStats": {
+    "check": 12,
+    "compact": 1,
+    "context": 2,
+    "done": 4,
+    "edit": 19,
+    "failedAttempts": 1,
+    "foldedDigest": 74945409962601,
+    "session": 1,
+    "shell": 195,
+    "stop": 1,
+    "tool": 9
+  },
+  "knowledgeUsed": [
+    "commits-and-pull-requests-carry-no",
+    "no-source-or-test-file-may",
+    "run-notify-de-duplicates-task-events",
+    "when-a-piece-of-work-is"
+  ],
+  "lastFailure": null,
+  "lockHashes": {
+    ".github/workflows/ci.yml": "b0ea7d36d4dbbd39e4072701951216a3074e77c85affa4c9f98ede5519d5c02e",
+    "packages/sisyphus/src/ci/templates/github/sis-create-stone.yml": "bea1b2dfad8a9aaa4f8dadd08d9ebf59341e32195a1b472067a6ca890137186e",
+    "packages/sisyphus/src/ci/templates/github/sis-release.yml": "70aa785d666a24e060e347b30f5c104e00a194563296742478f48b94f29024d6",
+    "packages/sisyphus/src/ci/templates/gitlab/sis-create-stone.yml": "610164dff5d87d8ff941487782814c518ecd8c1eb5f588d5716907b48d8cbc86",
+    "packages/sisyphus/src/ci/templates/gitlab/sis-release.yml": "f682564203f676abc560654c1eeca2bc61698102e32baa80377980401e0417f6",
+    "packages/sisyphus/src/providers/GitHubProvider.ts": "31fd02c133f10b36b0946f731f42f12af41100fe6191ff72d555f78ba435a493",
+    "packages/sisyphus/src/providers/GitLabProvider.ts": "4b3d50334a0de8d45bfca50a63851fc7f35af7e384f0ad2301761d1c395c5895",
+    "packages/sisyphus/src/providers/GitProvider.ts": "cab617b0142b272318173e8e35231ba72089fa70ceb8e3d489f4cc693870fec3",
+    "packages/sisyphus/src/providers/index.ts": "c967a8b4cb11400c6d297394a5fe1a72e0add7ef3074b3ae4adfc7d8a86fa55a",
+    "packages/sisyphus/src/services/ReleaseSource.ts": "9448875af710190443983c93527bdef4baa9aa49a226860e945f23cf6ca65c78",
+    "packages/sisyphus/tests/ci/create-stone-template.test.ts": "1a8128d75d2856880a0373757072adc3dd52fc99886e2a47001c5cd2ae57a6a0",
+    "packages/sisyphus/tests/ci/github-enterprise-auth.test.ts": "37cee4f156cf1c905e9059e497acfb7ebada5c9d08b0c2eb1ea8fd07999a674a",
+    "packages/sisyphus/tests/ci/gitlab-templates.test.ts": "9ce6f621a7be40000e7836f28341bfec19f4a5358a3c8bbb795de312e1072233",
+    "packages/sisyphus/tests/ci/release-template.test.ts": "c2c6e75fbecfc787d7429ea81afff0c9a1c2750097bd2468d048e125c36e9c86",
+    "packages/sisyphus/tests/commands/roll-pr.test.ts": "0ab3fc991ba630a3c301480b0cc587c53cfe0ece487902fdacf500da49f8fe13",
+    "packages/sisyphus/tests/commands/roll.test.ts": "4c17923957c38da9fe87e674cc75136e4844e02421a91980f563ad1787fcc503",
+    "packages/sisyphus/tests/services/ReleaseSource.test.ts": "be51f7a9717de9d5e2f5a96bb1f03dc6f3df4e8cfedb305b950445bc717e99d9",
+    "packages/sisyphus/tests/services/StoneManager.test.ts": "77150865b33b11a5e7c511450ea3d3cc334e00f9c114237a20015749850424fa"
+  },
+  "notes": [
+    {
+      "at": "2026-12-21T22:30:21.018Z",
+      "promoted": false,
+      "text": "Sisyphus stale-release fixtures live in packages/sisyphus/tests/helpers/stale-release.ts (recordingProvider, prepareStaleRelease, prepareSoundRelease, squashMergeRelease); the fixture's default branch is main, and a publish-only fixture that edits package.json must re-record matching source and plan hashes, or it hits ReleaseSourceChanged before ReleaseVersionMismatch."
+    }
+  ],
+  "question": null,
+  "stage": 2,
+  "stageTestHashes": {
+    "packages/sisyphus/tests/commands/roll-pr-stale.test.ts": "a282f71931d4527566322a2e282d70893384e56a898e4028c6f5e5bbfdb65de3",
+    "packages/sisyphus/tests/commands/roll-publish-refusal.test.ts": "0fad08562d47bd5092cd1381b9f9f2d0269f1345b965f84fa95eb529e10f5b22",
+    "packages/sisyphus/tests/helpers/stale-release.ts": "85e91279ba64a7ad0f50c868e4eb8f0fdc21b2e56c63120e6e189c8cc7b1d365",
+    "packages/sisyphus/tests/services/release-report.test.ts": "29eed35ca5d91fb7c0140d59a3bbec5e7271b4c1d6ae818b7d06815c144e3cd4",
+    "tools/scripts/repository-guide.test.ts": "e965046a54570338b63369d2c1db4d6a4f1beebfccc195c6ea09dd5e6e080de5",
+    "tools/scripts/workflows.test.ts": "5636f9da8c0455906586b7bd7ac5887468ae6aeff1c628917827fee31b13258a"
+  },
+  "status": "done"
+}

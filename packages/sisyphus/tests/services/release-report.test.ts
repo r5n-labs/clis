@@ -158,13 +158,22 @@ describe("buildReleaseReport", () => {
       status: "failed",
     });
 
-    expect(report.error).toEqual({ hint: "try again", message: "boom" });
+    expect(report.error).toEqual({ _tag: "Exit", hint: "try again", message: "boom" });
   });
 
-  test("attaches only the message of a plain error", () => {
+  test("attaches only the tag and message of a plain error", () => {
     const report = buildReleaseReport({ ...baseInput, error: new Error("boom"), ledger: null, status: "failed" });
 
-    expect(report.error).toEqual({ message: "boom" });
+    expect(report.error).toEqual({ _tag: "Error", message: "boom" });
+  });
+
+  test("tags a failure as core's failure document does", () => {
+    const typed = new Exit("stale", "roll again", 1, { tag: "ReleaseSourceChanged" });
+    const failure = (error: unknown) => buildReleaseReport({ ...baseInput, error, ledger: null, status: "failed" });
+
+    expect(failure(typed).error).toEqual({ _tag: "ReleaseSourceChanged", hint: "roll again", message: "stale" });
+    expect(failure(new TypeError("bad")).error).toMatchObject({ _tag: "TypeError" });
+    expect(failure("bare").error).toMatchObject({ _tag: "Error", message: "bare" });
   });
 
   test("reports no per-package tags before tagging completed", () => {

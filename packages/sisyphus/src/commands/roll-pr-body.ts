@@ -1,3 +1,4 @@
+import { CLI_BIN } from "../constants";
 import type { Package, Stone } from "../domain";
 import {
   buildReleaseDigest,
@@ -11,12 +12,26 @@ import {
 import type { ChangelogSections, ReleaseConfig } from "../types";
 
 export const RELEASE_BRANCH = "sisyphus/release";
-const RELEASE_PR_TITLE_PREFIX = "chore(release):";
+export const RELEASE_PR_TITLE_PREFIX = "chore(release):";
+const SHORT_COMMIT_LENGTH = 7;
+
+export type UnpublishedRelease = {
+  commit: string;
+  timestamp: string;
+  reason: string;
+  packages: { name: string; version: string }[];
+};
 
 export type ReleasePrContext = {
+  carried?: UnpublishedRelease;
   sections: ChangelogSections;
   release: Pick<ReleaseConfig, "createRelease" | "npm" | "tags">;
+  source: { base: string; commit: string };
 };
+
+export function shortCommit(commit: string): string {
+  return commit.slice(0, SHORT_COMMIT_LENGTH);
+}
 
 export function buildReleasePrTitle(packages: readonly Package[]): string {
   return buildTitle(RELEASE_PR_TITLE_PREFIX, packages);
@@ -39,10 +54,22 @@ export function buildReleasePrBody(
   const digest = buildReleaseDigest(stones, packages, context.sections);
   return [
     buildPlanSection(digest),
+    ...(context.carried ? [buildCarriedSection(context.carried)] : []),
     ...digest.groups.map(buildChangeSection),
-    buildOutcomeSection(context.release),
+    buildOutcomeSection(context),
     buildStonesSection(stones),
     buildFooter(),
+  ].join("\n");
+}
+
+function buildCarriedSection(carried: UnpublishedRelease): string {
+  const versions = carried.packages.map(({ name, version }) => `\`${name}@${version}\``).join(", ");
+  return [
+    "## Unpublished release carried forward",
+    "",
+    `\`${shortCommit(carried.commit)}\` merged release \`${carried.timestamp}\` (${versions}), which can never be published: publish-only refuses it with \`${carried.reason}\`.`,
+    "Those versions stay unpublished, and their changes are released here under the new versions.",
+    "",
   ].join("\n");
 }
 
@@ -70,7 +97,7 @@ function buildChangeSection(group: ReleaseChangeGroup): string {
   return [`## ${group.heading}`, "", ...lines, ""].join("\n");
 }
 
-function buildOutcomeSection(release: ReleasePrContext["release"]): string {
+function buildOutcomeSection({ release, source }: ReleasePrContext): string {
   const steps = [
     release.tags ? "Every released package is tagged at the merge commit as `name@version`." : null,
     release.npm
@@ -84,6 +111,8 @@ function buildOutcomeSection(release: ReleasePrContext["release"]): string {
     "## When this merges",
     "",
     "The merge starts the release workflow. It does not add commits to the base branch.",
+    "",
+    `Prepared from \`${source.base}\` at \`${shortCommit(source.commit)}\`. Merge it only while that is still the tip of \`${source.base}\`: a release merged after the base moved cannot be published, and the next \`${CLI_BIN} roll --pr\` carries it into a new release PR.`,
     "",
     ...body,
     "",

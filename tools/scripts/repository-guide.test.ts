@@ -48,11 +48,12 @@ describe("the root AGENTS.md", () => {
     for (const name of [".argus/config.json", "lint:size", "tools/AGENTS.md"]) expect(custom).toContain(name);
   });
 
-  test("says that the pre-push verify re-runs no command and that CI's Ariadne Verify re-runs them", () => {
+  test("says that the pre-push verify re-runs no command and that CI's required Ariadne Verify re-runs them", () => {
     const hooks = section(rootGuide, "## Git Hooks and Custom Checks");
     for (const statement of [
       "Since #195 the pre-push `ari verify` re-runs no command",
       "CI's `Ariadne Verify` job re-runs the checks, invariants, regression and command gates of a pull request's tasks with `ari verify --base`",
+      "with `ari verify --base`, and it is a required check on `develop`",
     ]) {
       expect(hooks).toContain(statement);
     }
@@ -94,11 +95,11 @@ describe("the CI and release AGENTS.md", () => {
     for (const bullet of bullets) expect(bullet).toContain("`.argus/`");
   });
 
-  test("describes the Ariadne Verify job in its CI section and says that it is not a required check yet", () => {
+  test("describes the Ariadne Verify job in its CI section and says that it is a required check on develop", () => {
     const ci = section(githubGuide, "## CI");
     for (const statement of [
       "The `Ariadne Verify` job runs `ari verify --base`",
-      "It runs only on pull requests: every change reaches `develop` and `main` through a pull request",
+      "It runs only on pull requests: every change reaches `develop` through a pull request (the repository has no `main` branch)",
       "the release commit, which carries no task",
       "is both the `--base` and the source of the verifier",
       "extracts its tree under `runner.temp`, outside the checkout",
@@ -109,11 +110,41 @@ describe("the CI and release AGENTS.md", () => {
       "to see why a check failed, run its command",
       "names each command on stderr as it starts",
       "the redacted last 60 lines of each failing command's output",
-      "`Ariadne Verify` is not a required check yet",
-      "adding the `Ariadne Verify` check to the required status checks of the rules that protect `develop` and `main`",
+      "`Ariadne Verify` is a required check on `develop`",
+      "the `develop only through checked pull requests` ruleset",
+      "CI runs on pushes to `main` and `develop`",
     ]) {
       expect(ci).toContain(statement);
     }
+    expect(ci).not.toContain("not a required check");
+    expect(ci).not.toContain("protect `develop` and `main`");
     expect(ci).not.toContain("does not print yet");
+  });
+
+  test("says that a release commit cancels the Release PR run but never a running Release run", () => {
+    const ci = section(githubGuide, "## CI");
+    for (const statement of [
+      "a newer push to `develop`, a release commit included, cancels the `Release PR` run that is still preparing the release PR",
+      "A running `Release` run is never cancelled: `roll --pr` carries forward only a release that can no longer be published",
+    ]) {
+      expect(ci).toContain(statement);
+    }
+  });
+
+  test("describes the release PR on release commits, the Release source check and the carry of an unpublishable release", () => {
+    const releases = section(githubGuide, "## Releases");
+    for (const statement of [
+      "release commits included",
+      "`ReleaseSourceChanged`",
+      "`Release source`",
+      "`planned` or `blocked`",
+      "gh workflow run release-pr.yml --ref develop",
+      "Prepared from",
+    ]) {
+      expect(releases).toContain(statement);
+    }
+    for (const retired of ["skips pushes whose head commit starts with", "the workflow opens a fresh PR"]) {
+      expect(releases).not.toContain(retired);
+    }
   });
 });
