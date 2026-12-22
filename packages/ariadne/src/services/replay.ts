@@ -1,18 +1,18 @@
 import { matchesAny } from "../domain/glob";
-import type { CheckEvidence, CheckExpectation, CheckSpec, Task } from "../domain/types";
-import { type CommandSpec, runSpecs, type StageExpectation } from "./evidence";
+import type { CheckExpectation, CheckSpec, GateKind, Task } from "../domain/types";
+import {
+  announcedProgress,
+  type CheckRun,
+  type CommandProgress,
+  type CommandSpec,
+  checkRun,
+  type Notify,
+  runSpecs,
+  type StageExpectation,
+} from "./evidence";
 import { changedFilesSince, resolveCommit } from "./repo";
 import { listKnowledge, outsideAri, readConfig, listTasks as storedTasks } from "./store";
 
-export type CheckRun = {
-  name: string;
-  command: string;
-  expect: StageExpectation;
-  ok: boolean;
-  exitCode: number | null;
-  timedOut: boolean;
-  outputTail: string;
-};
 export type ReplayedTask = { task: string; ok: boolean; checks: CheckRun[]; knowledge: string[] };
 export type ReplayReport = {
   since: string;
@@ -21,9 +21,11 @@ export type ReplayReport = {
   tasks: ReplayedTask[];
   regressed: string[];
 };
-export type ReplayOptions = { since?: string };
+export type ReplayOptions = { since?: string; notify?: Notify };
 
 export const DEFAULT_REPLAY_SINCE = "HEAD~1";
+
+const REPLAYED_GATE: GateKind = "checks";
 
 const UNRECORDED_EXPECTATIONS: Readonly<Record<CheckExpectation, StageExpectation>> = {
   fail: "fail",
@@ -43,7 +45,8 @@ export async function replay(root: string, options: ReplayOptions = {}): Promise
   const entries = listKnowledge(root);
   const replayed: ReplayedTask[] = [];
   for (const task of affected) {
-    const checks = await rerunChecks(root, task);
+    const progress = announcedProgress(`${task.contract.id} ${REPLAYED_GATE}`, options.notify);
+    const checks = await rerunChecks(root, task, progress);
     const knowledge = entries.filter((entry) => entry.sources.includes(task.contract.id)).map((entry) => entry.id);
     replayed.push({ checks, knowledge, ok: checks.every((check) => check.ok), task: task.contract.id });
   }
@@ -56,22 +59,10 @@ export async function replay(root: string, options: ReplayOptions = {}): Promise
   };
 }
 
-function checkRun(evidence: CheckEvidence): CheckRun {
-  return {
-    command: evidence.command,
-    exitCode: evidence.exitCode,
-    expect: evidence.expect,
-    name: evidence.name,
-    ok: evidence.ok,
-    outputTail: evidence.outputTail,
-    timedOut: evidence.timedOut,
-  };
-}
-
-async function rerunChecks(root: string, task: Task): Promise<CheckRun[]> {
+async function rerunChecks(root: string, task: Task, progress: CommandProgress): Promise<CheckRun[]> {
   const runs: CheckRun[] = [];
   for (const check of task.contract.checks) {
-    const [evidence] = await runSpecs([specOf(check)], finalExpectation(task, check), root);
+    const [evidence] = await runSpecs([specOf(check)], finalExpectation(task, check), root, progress);
     if (evidence !== undefined) runs.push(checkRun(evidence));
   }
   return runs;

@@ -6,6 +6,14 @@ import { insideRun, RUN_VARIABLE } from "../services/run-marker";
 
 const TAIL_INDENT = "      ";
 
+export const SUPERSEDE_IN_RUN_HINT =
+  "Leave the old entry active and record the correction with 'ari note --global', naming it; outside the run, link them with 'ari memory <old> --archive --superseded-by <new>'";
+
+export function warned<T extends { warnings?: string[] }>(result: T): T {
+  for (const warning of result.warnings ?? []) process.stderr.write(`${warning}\n`);
+  return result;
+}
+
 export async function projectRoot(): Promise<string> {
   return repositoryRoot(process.cwd());
 }
@@ -29,11 +37,14 @@ export function modelOption(value: string | undefined, flag: string): string | u
   throw new UsageError(modelNameProblem(flag), MODEL_NAME_HINT);
 }
 
-export function requireOutsideRun(action: string): void {
+export function requireOutsideRun(
+  action: string,
+  hint = `A person runs '${action}' outside the agent's session`,
+): void {
   if (!insideRun()) return;
   throw new Exit(
     `'${action}' refuses to run inside an unattended 'ari run' (${RUN_VARIABLE} is set)`,
-    `A person runs '${action}' outside the agent's session`,
+    hint,
     FAILURE_EXIT_CODE,
     { tag: "InsideRun" },
   );

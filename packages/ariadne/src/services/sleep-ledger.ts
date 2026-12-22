@@ -76,6 +76,10 @@ export function withWarnings<T extends { warnings?: string[] }>(result: T, warni
   return warnings.length === 0 ? result : { ...result, warnings: [...warnings] };
 }
 
+export function isNoteSupersede(entry: LedgerEntry): boolean {
+  return entry.kind === "apply" && entry.proposal === null;
+}
+
 export function changesKnowledge(entry: LedgerWorkEntry): boolean {
   return entry.archived.length > 0 || entry.created.length > 0 || entry.promoted.length > 0;
 }

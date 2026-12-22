@@ -119,4 +119,28 @@ describe("the ari install summary", () => {
 
     expect(undoable.resume).toEqual(["ari next", "ari memory --sleep --undo"]);
   });
+
+  test("offers no ari memory --sleep --undo for a note that superseded an entry, and still does for an apply", async () => {
+    expect((await ari(repo, ["install"])).exitCode).toBe(0);
+    addEntries(repo, entry({ id: "fact-a", text: "Bun installs are fast." }));
+    const note = await ari(repo, [
+      "note",
+      "--global",
+      "--supersedes",
+      "fact-a",
+      "Installs take seconds with Bun 1.4.",
+      "--json",
+    ]);
+    expect(note.exitCode, note.stderr).toBe(0);
+
+    const { report: superseded } = await installJson(["--agent", "claude,codex", "--yes"]);
+    expect(superseded.resume).toEqual(["ari next"]);
+
+    const created = (JSON.parse(note.stdout) as { entry: { id: string } }).entry.id;
+    const proposal = writeProposal(repo, { archive: [created] });
+    expect((await ari(repo, ["memory", "--sleep", "--apply", proposal])).exitCode).toBe(0);
+    const { report: applied } = await installJson(["--agent", "claude,codex", "--yes"]);
+
+    expect(applied.resume).toEqual(["ari next", "ari memory --sleep --undo"]);
+  });
 });

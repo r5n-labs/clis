@@ -13,7 +13,7 @@ export type CommandProbe = {
   clear: () => void;
 };
 export type ProbedVerify = { exitCode: number; report: VerifyReport; commands: string[]; gitCalls: string[] };
-export type ProbedText = { exitCode: number; lines: string[]; commands: string[]; gitCalls: string[] };
+export type ProbedText = { exitCode: number; lines: string[]; stderr: string; commands: string[]; gitCalls: string[] };
 
 export const NOT_RERUN = "not re-run before the push; ari verify --base <ref> re-runs it";
 export const PROBE = "probe";
@@ -117,6 +117,7 @@ export async function verifyTextProbed(
     exitCode: result.exitCode,
     gitCalls: probe.gitCalls(),
     lines: result.stdout.split(LINE_BREAK),
+    stderr: result.stderr,
   };
 }
 

@@ -1,4 +1,5 @@
 import type { AriConfig, CheckEvidence, GateKind, Pack, TaskStatus } from "../../domain/types";
+import type { CheckRun, Notify } from "../evidence";
 import type { Gates } from "../finished-gates";
 import type { CheckoutGuard } from "./checkout";
 import type { SigningSource } from "./signatures";
@@ -33,9 +34,10 @@ export type VerifyContext = {
   gates: Map<string, Promise<Gates | null>>;
   checkout: CheckoutGuard;
   signing: SigningSource;
+  notify: Notify | undefined;
 };
 
-export type GateOutcome = { current: boolean; details: string[]; attested?: string };
+export type GateOutcome = { current: boolean; details: string[]; attested?: string; failing?: CheckRun[] };
 
 export const DONE = "done";
 export const UNFINISHED: ReadonlySet<TaskStatus> = new Set(["active", "blocked"]);

@@ -26,6 +26,8 @@ import { chosenPair, type ReferencePair, type References, stageOf } from "./refe
 import {
   changedCheckout,
   configRunner,
+  failingRuns,
+  gateProgress,
   guardedRun,
   notRun,
   type PlannedGate,
@@ -247,15 +249,18 @@ async function regressionOutcome(
   changedFiles: readonly string[],
 ): Promise<GateOutcome> {
   const { checkout, root } = context;
+  const id = task.contract.id;
   if (checkout.disturbance !== null) return { current: false, details: [notRun(REGRESSION, checkout.disturbance)] };
-  const { changed, value } = await guardedRun(context, task.contract.id, REGRESSION, () =>
-    evaluateRegression({ base: base.commit, changedFiles, config, contract: task.contract, root }),
+  const progress = gateProgress(context, id, REGRESSION);
+  const { changed, value } = await guardedRun(context, id, REGRESSION, () =>
+    evaluateRegression({ base: base.commit, changedFiles, config, contract: task.contract, progress, root }),
   );
   const against = base.against === null ? [] : [base.against];
   const details = value.ok ? [] : [value.summary, ...value.details, ...against];
   return {
     current: value.ok,
     details: changed === null ? details : [...details, changedCheckout(REGRESSION, changed)],
+    failing: failingRuns(value.checks),
   };
 }
 
@@ -284,11 +289,11 @@ async function commandOutcome(
   spec: CommandSpec,
   trust: TrustContext,
 ): Promise<GateOutcome> {
-  const shared = await sharedRun(context, id, spec, "pass", configRunner(trust));
+  const shared = await sharedRun(context, { gate: COMMAND, task: id }, spec, "pass", configRunner(trust));
   if (shared === null) return { current: false, details: [notRun(COMMAND, context.checkout.disturbance)] };
   const now = { ...shared.evidence, name: COMMAND };
   const changed = shared.changed === null ? [] : [changedCheckout(COMMAND, shared.changed)];
-  return { current: now.ok, details: now.ok ? changed : [...changed, describeCheck(now)] };
+  return { current: now.ok, details: now.ok ? changed : [...changed, describeCheck(now)], failing: failingRuns([now]) };
 }
 
 function isReviewCommand(run: string): boolean {

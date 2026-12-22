@@ -2,7 +2,7 @@
 kind: "gotcha"
 scope: ["packages/ariadne/src/commands/approve*.ts"]
 sources: ["confirm-decisions-at-a-terminal-by-retyping-the"]
-status: "active"
+status: "archived"
 supersedes: []
 supersededBy: null
 created: "2026-12-17"
