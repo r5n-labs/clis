@@ -2,6 +2,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 import { Exit, type Suggestion } from "@r5n/cli-core";
+import { version } from "../../package.json";
 import { acceptCommand, answerCommand, startCommand } from "../domain/commands";
 import { compareStrings } from "../domain/compare";
 import { type InvalidTask, nextAction } from "../domain/next";
@@ -52,6 +53,7 @@ import {
   TASKS_DIRECTORY,
 } from "./store";
 import { needsTrust, trustedByEnvironment, trustStatus } from "./trust/status";
+import { availableText, updateNotice } from "./update/notice";
 
 type Row = Suggestion | null;
 type Locations = { state: string; mainCheckout: string; common: string };
@@ -76,13 +78,18 @@ export function suggestions(cwd: string, environment: NodeJS.ProcessEnv = proces
   const legacy = [...(root === null ? [] : [legacyRow(root, "project")]), legacyRow(homedir(), "user")];
   const project = root === null || environment[COMMON_VARIABLE] ? [] : projectRows(root, environment);
   const seen = new Set<string>();
-  return [...legacy, ...project]
+  return [...legacy, ...project, attempt(() => updateRow(environment))]
     .filter((row): row is Suggestion => {
       if (row === null || seen.has(row.command)) return false;
       seen.add(row.command);
       return true;
     })
     .slice(0, MAX_SUGGESTIONS);
+}
+
+function updateRow(environment: NodeJS.ProcessEnv): Row {
+  const notice = updateNotice(version, environment);
+  return notice === null ? null : suggestion(notice.command, availableText(notice));
 }
 
 function legacyRow(base: string, scope: LegacyFindings["scope"]): Row {

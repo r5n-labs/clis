@@ -62,6 +62,15 @@ ari task add-profile-inheritance --start
 
 `ari task --new` also writes the design template to `.ari/designs/add-profile-inheritance.md`. The agent fills its sections, guided by the stage instruction that `ari next` and the session-start hook print, and `ari check` lists every section that is still empty and every criterion that differs from the contract's. `ari memory --snapshot --reason "design ready"` saves the plan, and then a person reads the design and runs `ari approve add-profile-inheritance`. `ari done` moves on to the implement and review stages.
 
+### Staying up to date
+
+ari tells you when a newer release is out, and it never updates itself:
+
+- **Checking.** At most once a day, a session start in a repository with `.ari/` starts a background check of the npm registry. The check asks only for `@r5n/ariadne`'s dist-tags and sends no credentials. The session start never waits for it.
+- **Where the notice appears.** While a newer release is cached, the agent's session context, bare `ari` and `ari doctor` say so and name `ari update --apply`.
+- **Updating.** `ari update` checks now and prints what it found. In a terminal, `ari update --apply` updates through the package manager that installed ari (bun, npm, pnpm or yarn), and `ari update --dry-run` shows that command without running it. When ari's user-scope hooks are installed, the new ari then runs its user-scope install, which shows its changes and asks before it writes.
+- **Turning it off.** `ari update --notify off` turns the check and the notices off; `ARI_UPDATE_CHECK=0`, `NO_UPDATE_NOTIFIER`, `CI` and unattended runs keep them off too. `ARI_UPDATE_CHECK=0` also stops `ari update` from asking the registry. `ARI_UPDATE_REGISTRY` or `npm_config_registry` points the check at a mirror.
+
 ## The loop
 
 | Step | Command | What happens |

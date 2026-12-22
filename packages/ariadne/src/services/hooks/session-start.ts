@@ -1,12 +1,14 @@
 import { existsSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { errorMessage } from "@r5n/cli-core";
+import { version } from "../../../package.json";
 import type { JournalEvent, NextAction } from "../../domain/types";
 import { buildContext } from "../context";
 import { autoMemoryDecisionAt } from "../doctor/auto-memory";
 import { importHint, importHintLines } from "../memory-import/status";
 import { insideRun } from "../run-marker";
 import { ARI_DIRECTORY, appendJournal } from "../store";
+import { sessionUpdateLines } from "../update/session";
 import { next } from "../workflow";
 import type { ActiveWorkspace } from "./active";
 import { sessionBrief } from "./brief";
@@ -54,7 +56,7 @@ export const MISSING_STATE = "ari's hooks are installed here but .ari/ is missin
 export async function sessionStartText(workspace: ActiveWorkspace, warnings: string[]): Promise<string> {
   const first = await attemptPart(warnings, firstPartName(workspace), () => firstPart(workspace, warnings));
   const action = await attemptPart(warnings, "the next action", async () => nextLines(await next(workspace.root)));
-  return withFixedParts(first, action, importPart(workspace, warnings));
+  return withFixedParts(first, action, [...importPart(workspace, warnings), ...sessionUpdateLines(version, warnings)]);
 }
 
 function importPart(workspace: ActiveWorkspace, warnings: string[]): string[] {
