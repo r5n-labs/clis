@@ -46,6 +46,7 @@ export type UserRow = {
   action: TargetAction;
   reason: string | null;
   hint: string | null;
+  undo: string | null;
 };
 export type UserFile = { file: string; text: string; diff: string[] };
 export type UserExecution = { rows: UserRow[]; files: UserFile[]; failed: boolean };
@@ -53,6 +54,7 @@ export type UserInstallation = { agents: UserAgent[]; skills: UserSkill[] };
 export type UserPlanOptions = { agents: readonly UserAgent[] | undefined; hooksOnly: boolean };
 
 export const USER_INSTALL_COMMAND = "ari install --scope user";
+export const USER_UNINSTALL_COMMAND = "ari uninstall --scope user";
 
 const LOCK_NAME = "install";
 const PLAN_CHECK = "user install plan";
@@ -102,13 +104,13 @@ export function executeUserInstall(
     let failed = false;
     for (const target of plan.targets) {
       if (failed || target.skip !== null) {
-        rows.push(row(target, failed ? "pending" : "skipped", failed ? null : target.skip, null));
+        rows.push(row(plan, target, failed ? "pending" : "skipped", failed ? null : target.skip, null));
         continue;
       }
       try {
-        rows.push(row(target, write(target), null, null));
+        rows.push(row(plan, target, write(target), null, null));
       } catch (error) {
-        rows.push(row(target, "failed", errorMessage(error), hintOf(error, RETRY_HINT)));
+        rows.push(row(plan, target, "failed", errorMessage(error), hintOf(error, RETRY_HINT)));
         failed = true;
       }
     }
@@ -232,9 +234,22 @@ function checkRow(target: UserRow): InstallCheck {
   }
 }
 
-function row(target: UserTarget, action: TargetAction, reason: string | null, hint: string | null): UserRow {
+function row(
+  plan: UserPlan,
+  target: UserTarget,
+  action: TargetAction,
+  reason: string | null,
+  hint: string | null,
+): UserRow {
   const { agent, file, id, kind, skill } = target;
-  return { action, agent, file, hint, id, kind, link: linkOf(file), reason, skill };
+  const undo = INSTALLED_ACTIONS.has(action) ? undoCommand(plan, target) : null;
+  return { action, agent, file, hint, id, kind, link: linkOf(file), reason, skill, undo };
+}
+
+function undoCommand(plan: UserPlan, target: UserTarget): string {
+  if (target.kind === "hooks") return `${USER_UNINSTALL_COMMAND} --agent ${target.agent ?? CLAUDE} --hooks`;
+  const readers = USER_SKILL_READERS[target.skill ?? "claude"].filter((reader) => plan.agents.includes(reader));
+  return `${USER_UNINSTALL_COMMAND} --agent ${readers.join(",")} --skills`;
 }
 
 function linkOf(file: string): string | null {

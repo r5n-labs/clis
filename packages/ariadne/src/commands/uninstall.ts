@@ -34,10 +34,14 @@ const uninstallArgs = args({
   },
   mcp: { description: "Remove the MCP server entries that ari 0.7 registered", type: "boolean" },
   scope: {
-    description: "Where ari 0.7 put its MCP server entries and skills: project or user (default: project)",
+    description:
+      "Where to remove from: project (default), or user, your home directory, which holds ari's user hooks and guidance and what ari 0.7 put there",
     type: "string",
   },
-  skills: { description: "Remove the skills that ari 0.7 installed", type: "boolean" },
+  skills: {
+    description: "Remove the skills that ari 0.7 installed, and at user scope ari's own skill",
+    type: "boolean",
+  },
   yes: { alias: "y", description: "Remove without asking", type: "boolean" },
 });
 
@@ -50,6 +54,7 @@ export const uninstall = defineCommand({
     "ari uninstall --yes",
     "ari uninstall --agent claude --yes",
     "ari uninstall --mcp --skills --scope user --yes",
+    "ari uninstall --scope user --dry-run",
   ],
   json: true,
   name: "uninstall",
@@ -144,6 +149,7 @@ function kindsOf(flags: UninstallContext["args"]): Set<UninstallKind> | undefine
     [flags.hooks, "hooks"],
     [flags.mcp, "mcp"],
     [flags.skills, "skill"],
+    [flags.skills, "user-skill"],
     [flags.gitHooks, "git"],
   ];
   const kinds = new Set(chosen.flatMap(([flag, kind]) => (flag === true ? [kind] : [])));

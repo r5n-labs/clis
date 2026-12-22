@@ -48,10 +48,7 @@ export async function userInstall(
   args: readonly string[],
   run: UserRun = {},
 ): Promise<AriResult> {
-  const env = { ...userEnv(repo, scope), ...run.env };
-  const argv = ["install", "--scope", "user", ...args];
-  if (run.terminal === true) return runInTerminal(repo, argv, env, scope.outside);
-  return ariWithoutTerminal(repo, argv, { cwd: scope.outside, env });
+  return userRun(repo, scope, ["install", "--scope", "user", ...args], run);
 }
 
 export async function userInstallJson<T>(
@@ -91,4 +88,26 @@ export function writeHomeFile(scope: UserScope, file: string, text: string): str
   mkdirSync(dirname(path), { recursive: true });
   writeFileSync(path, text);
   return path;
+}
+
+export async function userRun(
+  repo: TestRepo,
+  scope: UserScope,
+  argv: readonly string[],
+  run: UserRun = {},
+): Promise<AriResult> {
+  const env = { ...userEnv(repo, scope), ...run.env };
+  if (run.terminal === true) return runInTerminal(repo, argv, env, scope.outside);
+  return ariWithoutTerminal(repo, argv, { cwd: scope.outside, env });
+}
+
+export async function userRunJson<T>(
+  repo: TestRepo,
+  scope: UserScope,
+  argv: readonly string[],
+  run: UserRun = {},
+): Promise<{ result: AriResult; report: T }> {
+  const result = await userRun(repo, scope, [...argv, "--json"], run);
+  if (result.stdout.length === 0) throw new Error(`ari ${argv.join(" ")} printed nothing: ${result.stderr}`);
+  return { report: JSON.parse(result.stdout) as T, result };
 }

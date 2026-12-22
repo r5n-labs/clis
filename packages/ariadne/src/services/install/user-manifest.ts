@@ -1,3 +1,4 @@
+import { rmSync } from "node:fs";
 import { join } from "node:path";
 import { array, enums, number, object, string } from "banditypes";
 import { readState, writeAtomically } from "../hooks/settings-file";
@@ -52,9 +53,16 @@ export function writeUserManifest(
 ): ManifestAction {
   const action = manifestAction(current, env);
   if (action === "unchanged") return action;
-  const manifest: UserManifest = { ...current, installedAt: now.toISOString() };
-  writeAtomically(userManifestPath(env), `${JSON.stringify(manifest, null, JSON_INDENT)}\n`, PRIVATE_MODE);
+  rewriteUserManifest({ ...current, installedAt: now.toISOString() }, env);
   return action;
+}
+
+export function rewriteUserManifest(manifest: UserManifest, env: UserEnvironment = process.env): void {
+  writeAtomically(userManifestPath(env), `${JSON.stringify(manifest, null, JSON_INDENT)}\n`, PRIVATE_MODE);
+}
+
+export function removeUserManifest(env: UserEnvironment = process.env): void {
+  rmSync(userManifestPath(env), { force: true });
 }
 
 function sameManifest(previous: UserManifest, current: Omit<UserManifest, "installedAt">): boolean {

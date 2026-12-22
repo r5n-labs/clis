@@ -241,12 +241,12 @@ describe("ari uninstall without a terminal", () => {
 
   test("rejects an unknown agent and the repository-only kinds at user scope", async () => {
     const agent = await ari(repo, ["uninstall", "--agent", "vim", "--yes"]);
-    const scope = await ari(repo, ["uninstall", "--scope", "user", "--hooks", "--yes"]);
+    const scope = await ari(repo, ["uninstall", "--scope", "user", "--git-hooks", "--yes"]);
     const unknown = await ari(repo, ["uninstall", "--scope", "everywhere", "--yes"]);
 
     expect([agent.exitCode, scope.exitCode, unknown.exitCode]).toEqual([2, 2, 2]);
     expect(agent.stderr).toContain('ari uninstall has no agent "vim"');
-    expect(scope.stderr).toContain("--hooks and --git-hooks belong to a repository");
+    expect(scope.stderr).toContain("--git-hooks belongs to a repository");
   });
 
   test("says that there is nothing to remove, in a repository where ari installed nothing", async () => {

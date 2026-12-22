@@ -32,6 +32,17 @@ import { entryAt } from "../paths";
 import { stateDirectory } from "../store";
 import { fileOf, type UninstallBases } from "./plan";
 import type { UninstallAction, UninstallPlan, UninstallRow, UninstallTarget } from "./types";
+import {
+  canonicalOverlayView,
+  manifestOutcome,
+  removeUserHooks,
+  removeUserSkill,
+  surveyUser,
+  type UserOutcome,
+  type UserSurvey,
+  userManifestDisplay,
+  userTargetFile,
+} from "./user";
 
 export type UninstallMode = "preview" | "apply";
 
@@ -53,6 +64,7 @@ type Context = {
   mode: UninstallMode;
   preview: FileView;
   skills: ReadonlyMap<UninstallTarget, SkillSurvey>;
+  user: UserSurvey | null;
 };
 type HookRemoval = { adapter: HookAdapter; state: string; root: string; before: string | null; keys: string[] };
 
@@ -67,20 +79,60 @@ export async function executeUninstall(
       .filter((target) => target.kind === "skill" && target.skip === null)
       .map((target) => [target, surveySkills(bases, target)] as const),
   );
-  const context: Context = { bases, mode, preview: overlayView(), root, skills };
+  const user = plan.scope === "user" ? surveyUser() : null;
+  const preview = user === null ? overlayView() : canonicalOverlayView();
+  const context: Context = { bases, mode, preview, root, skills, user };
   const rows: UninstallRow[] = [];
+  const outcomes: { target: UninstallTarget; row: UninstallRow }[] = [];
   for (const target of plan.targets) {
-    if (target.skip !== null) {
-      rows.push(row(target, "skipped", { reason: target.skip }));
-      continue;
-    }
-    try {
-      rows.push(...(await removeTarget(context, target)));
-    } catch (error) {
-      rows.push(failedRow(target, error));
-    }
+    const done = await targetRows(context, target);
+    rows.push(...done);
+    for (const shown of done) outcomes.push({ row: shown, target });
   }
-  return mode === "apply" ? [...rows, ...forgetVanishedSkills(skills)] : rows;
+  const manifest = user === null ? [] : manifestRows(user, outcomes, mode);
+  return mode === "apply" ? [...rows, ...forgetVanishedSkills(skills), ...manifest] : [...rows, ...manifest];
+}
+
+async function targetRows(context: Context, target: UninstallTarget): Promise<UninstallRow[]> {
+  if (target.skip !== null) {
+    const skipped = row(target, "skipped", { reason: target.skip });
+    return [target.kind === "user-skill" ? { ...skipped, file: userTargetFile(target) } : skipped];
+  }
+  try {
+    return await removeTarget(context, target);
+  } catch (error) {
+    return [failedRow(target, error)];
+  }
+}
+
+function manifestRows(
+  user: UserSurvey,
+  outcomes: readonly { target: UninstallTarget; row: UninstallRow }[],
+  mode: UninstallMode,
+): UninstallRow[] {
+  const manifest = {
+    agent: null,
+    detail: null,
+    hint: null,
+    kind: "manifest" as const,
+    reason: null,
+    scope: "user" as const,
+  };
+  try {
+    const outcome = manifestOutcome(user, outcomes, mode);
+    if (outcome === null) return [];
+    return [{ ...manifest, action: outcome.action, detail: outcome.detail, file: outcome.file }];
+  } catch (error) {
+    return [
+      {
+        ...manifest,
+        action: "failed",
+        file: userManifestDisplay(),
+        hint: hintOf(error, RETRY_HINT),
+        reason: errorMessage(error),
+      },
+    ];
+  }
 }
 
 function failedRow(target: UninstallTarget, error: unknown): UninstallRow {
@@ -104,14 +156,29 @@ function forgetVanishedSkills(skills: ReadonlyMap<UninstallTarget, SkillSurvey>)
 
 async function removeTarget(context: Context, target: UninstallTarget): Promise<UninstallRow[]> {
   if (target.kind === "git") return gitRows(context, target);
+  if (target.kind === "user-skill") return [userSkillRow(context, target)];
   const agent = required(target.agent);
   const view = context.mode === "preview" ? context.preview : overlayView();
+  if (target.scope === "user" && target.kind === "hooks") {
+    return [userRow(target, removeUserHooks(agent, view, context.mode))];
+  }
   if (target.kind === "hooks") return hookRows(context, target, agent, view);
   if (target.kind === "skill") return skillRows(context, target, agent, view);
   const files = legacyMcpFiles(agent, scopeOf(context.bases, target.scope));
   const removed = combineRemoved(files.map((file) => removeManagedFile(file, view, false)));
   if (context.mode === "apply") removeLegacy(files);
   return [fileRow(target, removed, filePath(target.kind, agent, target.scope))];
+}
+
+function userSkillRow(context: Context, target: UninstallTarget): UninstallRow {
+  const view = context.mode === "preview" ? context.preview : overlayView();
+  if (context.user === null || target.skill === undefined) throw new Error("ari's user skill needs the user scope");
+  return userRow(target, removeUserSkill(target.skill, context.user, view, context.mode));
+}
+
+function userRow(target: UninstallTarget, outcome: UserOutcome): UninstallRow {
+  if ("skipped" in outcome) return { ...row(target, "skipped", { reason: outcome.skipped }), file: outcome.file };
+  return fileRow(target, outcome.removed, outcome.file);
 }
 
 function surveySkills(bases: UninstallBases, target: UninstallTarget): SkillSurvey {
@@ -255,11 +322,14 @@ async function gitRows(context: Context, target: UninstallTarget): Promise<Unins
 }
 
 function targetFile(target: UninstallTarget): string | null {
+  if (target.kind === "user-skill" || (target.scope === "user" && target.kind === "hooks")) {
+    return userTargetFile(target);
+  }
   return target.agent === null ? null : filePath(target.kind, target.agent, target.scope);
 }
 
 function filePath(kind: UninstallTarget["kind"], agent: InstallAgent, scope: InstallScope): string {
-  if (kind === "git") return "";
+  if (kind === "git" || kind === "user-skill") return "";
   const file = fileOf(kind, agent, scope);
   return kind === "hooks" ? (file ?? "") : displayPath(scope, file ?? "");
 }

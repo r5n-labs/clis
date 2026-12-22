@@ -36,7 +36,13 @@ import {
 import { userHome } from "../services/integrations/user-paths";
 import type { InstallContext } from "./install-args";
 import { checksText, warningText } from "./install-render";
-import { renderUserReport, type UserInstallReport, userPlanText, userSummaryText } from "./install-user-render";
+import {
+  renderUserReport,
+  type UserInstallReport,
+  userPlanText,
+  userSummaryText,
+  userUndoLines,
+} from "./install-user-render";
 import { requireOutsideRun } from "./shared";
 
 const NOTE_FORMAT = { format: (line: string) => line };
@@ -75,7 +81,7 @@ export async function runUserInstall(ctx: InstallContext): Promise<number> {
   const options: Options = { check, dryRun, visual };
   const version = ctx.cli.version ?? "";
   if (preview.failed || dryRun) {
-    const shown = dryRun ? preview : { ...preview, rows: preview.rows.map(notWritten) };
+    const shown = { ...preview, rows: preview.rows.map(dryRun ? planned : notWritten) };
     const manifest = plannedManifest(shown, changes, version);
     const checks = check && !preview.failed ? previewChecks(plan, preview.rows, manifest) : [];
     return finish(ctx, plan, shown, { checks, manifest }, options);
@@ -113,8 +119,12 @@ function requireAttended(visual: boolean, yes: boolean): void {
   );
 }
 
+function planned(row: UserRow): UserRow {
+  return { ...row, undo: null };
+}
+
 function notWritten(row: UserRow): UserRow {
-  return CHANGED_ACTIONS.has(row.action) ? { ...row, action: "pending" } : row;
+  return CHANGED_ACTIONS.has(row.action) ? { ...row, action: "pending", undo: null } : row;
 }
 
 function previewChecks(plan: UserPlan, rows: readonly UserRow[], manifest: Manifest): InstallCheck[] {
@@ -199,6 +209,8 @@ function closing(report: UserInstallReport): void {
     return;
   }
   note(userSummaryText(report), report.ok ? "Done" : "Done, with problems", NOTE_FORMAT);
+  const undo = userUndoLines(report);
+  if (undo.length > 0) note(undo.join("\n"), "To undo", NOTE_FORMAT);
   outro(
     report.ok ? "ari is set up for your agents" : `Fix the failed checks, then run '${USER_INSTALL_COMMAND}' again`,
   );

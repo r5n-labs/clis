@@ -1,8 +1,9 @@
 import type { InstallAgent } from "../install/types";
+import type { UserSkill } from "../install/user-skill";
 import type { InstallScope } from "../integrations/scope";
 
-export type UninstallKind = "hooks" | "mcp" | "skill" | "git";
-export type UninstallRowKind = UninstallKind | "memory";
+export type UninstallKind = "hooks" | "mcp" | "skill" | "user-skill" | "git";
+export type UninstallRowKind = UninstallKind | "memory" | "manifest";
 export type UninstallAction = "removed" | "restored" | "unchanged" | "skipped" | "failed";
 
 export type UninstallSelection = {
@@ -16,6 +17,7 @@ export type UninstallTarget = {
   kind: UninstallKind;
   scope: InstallScope;
   skip: string | null;
+  skill?: UserSkill;
 };
 
 export type UninstallPlan = { scope: InstallScope; targets: readonly UninstallTarget[] };

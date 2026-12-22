@@ -43,7 +43,13 @@ export function renderUserReport(report: UserInstallReport): string {
   const diffs = report.files.flatMap((file) => ["", `--- ${file.file}`, ...file.diff.map(escapeHidden)]);
   const finished = report.ok && !report.dryRun;
   const next = finished ? report.next.map((line) => `next: ${line}`) : [];
-  return [...targets, ...warnings, ...checks, ...diffs, ...statusLines(report), ...next].join("\n");
+  const undo = finished ? userUndoLines(report) : [];
+  const undoBlock = undo.length === 0 ? [] : ["", "To undo", ...undo.map((line) => `${INDENT}${line}`)];
+  return [...targets, ...warnings, ...checks, ...diffs, ...statusLines(report), ...next, ...undoBlock].join("\n");
+}
+
+export function userUndoLines(report: UserInstallReport): string[] {
+  return [...new Set(report.targets.flatMap((row) => (row.undo === null ? [] : [row.undo])))];
 }
 
 export function userPlanText(rows: readonly UserRow[]): string {
