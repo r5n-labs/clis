@@ -102,13 +102,17 @@ describe("roll --pr after a release that can never be published", () => {
     return clone;
   }
 
+  async function configureIdentity(repository: string): Promise<void> {
+    await Bun.$`git config user.email sisyphus@test.local`.cwd(repository).quiet();
+    await Bun.$`git config user.name "Sisyphus Test"`.cwd(repository).quiet();
+    await Bun.$`git config commit.gpgsign false`.cwd(repository).quiet();
+  }
+
   async function addLocalSubmodule(root: string): Promise<string> {
     const library = mkdtempSync(join(tmpdir(), "sisyphus-submodule-"));
     clones.push(library);
     await Bun.$`git init -q -b main`.cwd(library).quiet();
-    await Bun.$`git config user.email sisyphus@test.local`.cwd(library).quiet();
-    await Bun.$`git config user.name "Sisyphus Test"`.cwd(library).quiet();
-    await Bun.$`git config commit.gpgsign false`.cwd(library).quiet();
+    await configureIdentity(library);
     writeFileSync(join(library, "lib.txt"), "one\n");
     await Bun.$`git add lib.txt`.cwd(library).quiet();
     await Bun.$`git commit -q --no-verify -m one`.cwd(library).quiet();
@@ -141,6 +145,7 @@ describe("roll --pr after a release that can never be published", () => {
     clones.push(clone);
     await Bun.$`git clone -q --branch ${BASE_BRANCH} ${`file://${fixture.remote}`} ${clone}`.quiet();
     await Bun.$`git config core.hooksPath ${join(clone, ".git/no-hooks")}`.cwd(clone).quiet();
+    await configureIdentity(clone);
     return landCommit(clone, { [FIX_FILE]: "export const fixed = true;\n" }, "fix: repair foo");
   }
 

@@ -1,0 +1,445 @@
+{
+  "approvals": [],
+  "attempts": 0,
+  "base": "f443467a397c061dd8b95f23fbdb975777466511",
+  "contractHash": "ecaf6849d75348c82db6c92daed9dc11955eb5710d3682b1f59ac60512975559",
+  "evidence": [
+    {
+      "at": "2026-12-22T11:51:57.875Z",
+      "gates": [
+        {
+          "checks": [],
+          "details": [],
+          "gate": "artifact",
+          "ok": true,
+          "summary": ".ari/designs/give-the-stale-release-follow-up-clone-a.md has 4770 bytes, 7 required sections filled, 2 criteria traced"
+        },
+        {
+          "checks": [
+            {
+              "command": "claude -p {prompt} --tools Read,Grep,Glob --permission-mode dontAsk --strict-mcp-config --model opus",
+              "durationMs": 48257,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "review:claude",
+              "ok": true,
+              "outputSha256": "a5e12ac086a44ac363cafb266dffc1b2e384b9aa50e7a95e8e6e304e71cce2ef",
+              "outputTail": "{\"verdict\":\"pass\",\"findings\":[{\"severity\":\"minor\",\"file\":\".ari/designs/give-the-stale-release-follow-up-clone-a.md\",\"line\":5,\"summary\":\"The Problem section says the four cases fail 'before any assertion runs', and the contract's prose says the same. In fact both test bodies first run the `skipped`, `checkoutState` and `recording.created` assertions (roll-pr-stale.test.ts:402-406 and 428-430). `landFixFromAnotherClone` is only called afterwards, through `expectFollowUpPreparedFromBase`. So on Linux only the follow-up half of each case goes unasserted. The diagnosis and the chosen fix are unaffected.\"},{\"severity\":\"info\",\"file\":\".ari/designs/give-the-stale-release-follow-up-clone-a.md\",\"line\":9,\"summary\":\"The Context says ReleaseSource.test.ts and release-orchestrator-npm.test.ts 'do the same' as `addLocalSubmodule`. Those fixtures set only `user.email` and `user.name`, not `commit.gpgsign false`. The fixtures that set all three are `addLocalSubmodule`, `setupReleaseFixture`, roll.test.ts and create-stone-template.test.ts.\"},{\"severity\":\"info\",\"file\":\".ari/tasks/give-the-stale-release-follow-up-clone-a.md\",\"line\":24,\"summary\":\"The `contract` check diffs all of packages/sisyphus/src and packages/sisyphus/tests/helpers against the fixed commit e1535de6. If the branch merges develop again before it lands and develop has changed those paths, the check fails although this task changed nothing there.\"}]}",
+              "timedOut": false
+            }
+          ],
+          "details": [
+            "minor .ari/designs/give-the-stale-release-follow-up-clone-a.md:5: The Problem section says the four cases fail 'before any assertion runs', and the contract's prose says the same. In fact both test bodies first run the `skipped`, `checkoutState` and `recording.created` assertions (roll-pr-stale.test.ts:402-406 and 428-430). `landFixFromAnotherClone` is only called afterwards, through `expectFollowUpPreparedFromBase`. So on Linux only the follow-up half of each case goes unasserted. The diagnosis and the chosen fix are unaffected.",
+            "info .ari/designs/give-the-stale-release-follow-up-clone-a.md:9: The Context says ReleaseSource.test.ts and release-orchestrator-npm.test.ts 'do the same' as `addLocalSubmodule`. Those fixtures set only `user.email` and `user.name`, not `commit.gpgsign false`. The fixtures that set all three are `addLocalSubmodule`, `setupReleaseFixture`, roll.test.ts and create-stone-template.test.ts.",
+            "info .ari/tasks/give-the-stale-release-follow-up-clone-a.md:24: The `contract` check diffs all of packages/sisyphus/src and packages/sisyphus/tests/helpers against the fixed commit e1535de6. If the branch merges develop again before it lands and develop has changed those paths, the check fails although this task changed nothing there."
+          ],
+          "gate": "review",
+          "ok": true,
+          "summary": "the review agent claude passed the change"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "0 changed files inside the scope"
+        }
+      ],
+      "stage": "design",
+      "testHashes": {
+        "packages/sisyphus/tests/commands/roll-pr-stale.test.ts": "a282f71931d4527566322a2e282d70893384e56a898e4028c6f5e5bbfdb65de3"
+      },
+      "treeHash": "baaa15d0b0d4c0e6f196be781abfd5327f445c64"
+    },
+    {
+      "at": "2026-12-22T11:58:11.830Z",
+      "gates": [
+        {
+          "checks": [],
+          "details": [],
+          "gate": "criteria",
+          "ok": true,
+          "summary": "2 criteria bound to existing checks"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun test packages/sisyphus/tests/commands/roll-pr-stale.test.ts --timeout 30000",
+              "durationMs": 91735,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "stale",
+              "ok": true,
+              "outputSha256": "01654ccf24de5d60cf7b1861a3db77dc5490b85ce4108e46fd9f3b460deb94b7",
+              "outputTail": "│\n●\n│  Release PR created: https://example.invalid/pull/42\n│\n●  Release PR: chore(release): @fixture/foo@1.0.2\n│\n●  Packages: @fixture/foo\n│\n◒  Applying release changes...\n◇  Release branch ready\n│\n◒  Creating PR...\n◇  PR #42 created\n│\n●\n│  Release PR created: https://example.invalid/pull/42\n│\n●  Release PR: chore(release): @fixture/foo@1.0.1\n│\n●  Packages: @fixture/foo\n│\n◒  Applying release changes...\n◇  Release branch ready\n│\n◒  Creating PR...\n◇  PR #42 created\n│\n●\n│  Release PR created: https://example.invalid/pull/42\n│\n●  Release PR: chore(release): @fixture/foo@1.0.1\n│\n●  Packages: @fixture/foo\n│\n◒  Applying release changes...\n◇  Release branch ready\n│\n◒  Creating PR...\n◇  PR #42 created\n│\n●\n│  Release PR created: https://example.invalid/pull/42\n│\n●  Release PR: chore(release): @fixture/foo@1.0.1\n│\n●  Packages: @fixture/foo\n│\n◒  Applying release changes...\n◇  Release branch ready\n│\n◒  Creating PR...\n◇  PR #42 created\n│\n●\n│  Release PR created: https://example.invalid/pull/42\n\n 27 pass\n 0 fail\n 157 expect() calls\nRan 27 tests across 1 file. [91.72s]",
+              "timedOut": false
+            },
+            {
+              "command": "git diff --quiet e1535de6 -- packages/sisyphus/src packages/sisyphus/tests/helpers .ari/tasks/carry-an-unpublishable-release-into-the-next-release.md",
+              "durationMs": 35,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "contract",
+              "ok": true,
+              "outputSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "outputTail": "",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "checks",
+          "ok": true,
+          "summary": "2 of 2 checks passed"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun check",
+              "durationMs": 507,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[0]",
+              "ok": true,
+              "outputSha256": "834023e78e6fd474e2ea109ca225caed5e01df10cea81f63ecce64c53bd68d3c",
+              "outputTail": "note: tsconfig.json has no files of its own. Checked the projects it references, like tsc -b.\n✓ No type errors in 1,552 files across 7 projects [884.47ms]",
+              "timedOut": false
+            },
+            {
+              "command": "bun biome check packages/sisyphus",
+              "durationMs": 751,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[1]",
+              "ok": true,
+              "outputSha256": "df8c679c75396f8535306c1608f111ac6f42969147455590c096ae8b7ad474cf",
+              "outputTail": "Checked 174 files in 567ms. No fixes applied.",
+              "timedOut": false
+            },
+            {
+              "command": "bun run lint:size",
+              "durationMs": 260,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[2]",
+              "ok": true,
+              "outputSha256": "c4596a1d8e5b4623315380472630e192da8949854b652fb0b7d066035975af25",
+              "outputTail": "$ bun tools/scripts/check-file-size.ts\nChecked 1309 tracked TypeScript files; none exceeds 1000 lines.",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "invariants",
+          "ok": true,
+          "summary": "3 of 3 invariants passed"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "1 changed file inside the scope"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "locked",
+          "ok": true,
+          "summary": "109 locked files unchanged"
+        }
+      ],
+      "stage": "implement",
+      "testHashes": {
+        "packages/sisyphus/tests/commands/roll-pr-stale.test.ts": "c79d1d18e7ee63fe13de6c76bc6113c6ce27fd1e7286d3e9df526a57a5a7394e"
+      },
+      "treeHash": "11aa49f349d98b48f963cc6d8b7a633b3a2c212e"
+    },
+    {
+      "at": "2026-12-22T11:59:40.279Z",
+      "gates": [
+        {
+          "checks": [
+            {
+              "command": "claude -p {prompt} --tools Read,Grep,Glob --permission-mode dontAsk --strict-mcp-config --model opus",
+              "durationMs": 23690,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "review:claude",
+              "ok": true,
+              "outputSha256": "950f25b67d5e3e7c251c8dfb949c7ba8434d4e76532b3175b0bee8e1f8313ded",
+              "outputTail": "{\"verdict\":\"pass\",\"findings\":[{\"severity\":\"info\",\"file\":\"packages/sisyphus/tests/commands/roll-pr-stale.test.ts\",\"line\":148,\"summary\":\"Reviewed by reading only: this review had no way to run commands, so the `stale` and `contract` checks, the invariants and the `oven/bun:1.4.5` before/after run were not re-executed. By reading, `configureIdentity(clone)` sets user.email, user.name and commit.gpgsign false before `landCommit` commits, `addLocalSubmodule` uses the same helper with unchanged values, and the diff changes no test case, assertion, production file or shared helper. The Linux result still rests on the author's reported container run and the required Ariadne Verify job.\"}]}",
+              "timedOut": false
+            }
+          ],
+          "details": [
+            "info packages/sisyphus/tests/commands/roll-pr-stale.test.ts:148: Reviewed by reading only: this review had no way to run commands, so the `stale` and `contract` checks, the invariants and the `oven/bun:1.4.5` before/after run were not re-executed. By reading, `configureIdentity(clone)` sets user.email, user.name and commit.gpgsign false before `landCommit` commits, `addLocalSubmodule` uses the same helper with unchanged values, and the diff changes no test case, assertion, production file or shared helper. The Linux result still rests on the author's reported container run and the required Ariadne Verify job."
+          ],
+          "gate": "review",
+          "ok": true,
+          "summary": "the review agent claude passed the change"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun test packages/sisyphus/tests/commands/roll-pr-stale.test.ts --timeout 30000",
+              "durationMs": 55758,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "stale",
+              "ok": true,
+              "outputSha256": "d52d928764ba1148b9784c3e925ffa0f8b050cdff3fb4274dfaf33f8005ebd06",
+              "outputTail": "│\n●\n│  Release PR created: https://example.invalid/pull/42\n│\n●  Release PR: chore(release): @fixture/foo@1.0.2\n│\n●  Packages: @fixture/foo\n│\n◒  Applying release changes...\n◇  Release branch ready\n│\n◒  Creating PR...\n◇  PR #42 created\n│\n●\n│  Release PR created: https://example.invalid/pull/42\n│\n●  Release PR: chore(release): @fixture/foo@1.0.1\n│\n●  Packages: @fixture/foo\n│\n◒  Applying release changes...\n◇  Release branch ready\n│\n◒  Creating PR...\n◇  PR #42 created\n│\n●\n│  Release PR created: https://example.invalid/pull/42\n│\n●  Release PR: chore(release): @fixture/foo@1.0.1\n│\n●  Packages: @fixture/foo\n│\n◒  Applying release changes...\n◇  Release branch ready\n│\n◒  Creating PR...\n◇  PR #42 created\n│\n●\n│  Release PR created: https://example.invalid/pull/42\n│\n●  Release PR: chore(release): @fixture/foo@1.0.1\n│\n●  Packages: @fixture/foo\n│\n◒  Applying release changes...\n◇  Release branch ready\n│\n◒  Creating PR...\n◇  PR #42 created\n│\n●\n│  Release PR created: https://example.invalid/pull/42\n\n 27 pass\n 0 fail\n 157 expect() calls\nRan 27 tests across 1 file. [55.73s]",
+              "timedOut": false
+            },
+            {
+              "command": "git diff --quiet e1535de6 -- packages/sisyphus/src packages/sisyphus/tests/helpers .ari/tasks/carry-an-unpublishable-release-into-the-next-release.md",
+              "durationMs": 15,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "contract",
+              "ok": true,
+              "outputSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "outputTail": "",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "checks",
+          "ok": true,
+          "summary": "2 of 2 checks passed"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun check",
+              "durationMs": 171,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[0]",
+              "ok": true,
+              "outputSha256": "b34715176a8f4d478148b11ca1998c87d1ebfb52a76ae75da6860b38c708f0ca",
+              "outputTail": "note: tsconfig.json has no files of its own. Checked the projects it references, like tsc -b.\n✓ No type errors in 1,552 files across 7 projects [343.88ms]",
+              "timedOut": false
+            },
+            {
+              "command": "bun biome check packages/sisyphus",
+              "durationMs": 336,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[1]",
+              "ok": true,
+              "outputSha256": "4bcb5640718b20b3d3764484b04b217fb35f97a598f7d998e5fbd6ee8631d0da",
+              "outputTail": "Checked 174 files in 245ms. No fixes applied.",
+              "timedOut": false
+            },
+            {
+              "command": "bun run lint:size",
+              "durationMs": 140,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[2]",
+              "ok": true,
+              "outputSha256": "c4596a1d8e5b4623315380472630e192da8949854b652fb0b7d066035975af25",
+              "outputTail": "$ bun tools/scripts/check-file-size.ts\nChecked 1309 tracked TypeScript files; none exceeds 1000 lines.",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "invariants",
+          "ok": true,
+          "summary": "3 of 3 invariants passed"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "1 changed file inside the scope"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "locked",
+          "ok": true,
+          "summary": "109 locked files unchanged"
+        }
+      ],
+      "stage": "review",
+      "testHashes": {
+        "packages/sisyphus/tests/commands/roll-pr-stale.test.ts": "c79d1d18e7ee63fe13de6c76bc6113c6ce27fd1e7286d3e9df526a57a5a7394e"
+      },
+      "treeHash": "11aa49f349d98b48f963cc6d8b7a633b3a2c212e"
+    }
+  ],
+  "gatesHash": "8df452e3eacb7c84eaedfe04a1f297cb4f01dfcbb823373de3783173e1972122",
+  "history": [
+    {
+      "at": "2026-12-22T11:47:41.620Z",
+      "by": null,
+      "detail": null,
+      "stage": null,
+      "type": "created"
+    },
+    {
+      "at": "2026-12-22T11:48:21.843Z",
+      "by": null,
+      "detail": null,
+      "stage": null,
+      "type": "ready"
+    },
+    {
+      "at": "2026-12-22T11:48:25.286Z",
+      "by": null,
+      "detail": "f443467a397c061dd8b95f23fbdb975777466511",
+      "stage": null,
+      "type": "started"
+    },
+    {
+      "at": "2026-12-22T11:51:57.875Z",
+      "by": null,
+      "detail": null,
+      "stage": "design",
+      "type": "advanced"
+    },
+    {
+      "at": "2026-12-22T11:58:11.830Z",
+      "by": null,
+      "detail": null,
+      "stage": "implement",
+      "type": "advanced"
+    },
+    {
+      "at": "2026-12-22T11:59:40.279Z",
+      "by": null,
+      "detail": null,
+      "stage": "review",
+      "type": "done"
+    }
+  ],
+  "id": "give-the-stale-release-follow-up-clone-a",
+  "journalStats": {
+    "check": 3,
+    "done": 3,
+    "failedAttempts": 0,
+    "foldedDigest": 44613820342119
+  },
+  "knowledgeUsed": [],
+  "lastFailure": null,
+  "lockHashes": {
+    "packages/sisyphus/src/ci/CiGenerator.ts": "25d385bc4cbe02e34ba370bec8335143eb2d9357f06ba68a2a0f20aa15fcb3cf",
+    "packages/sisyphus/src/ci/templates/github/sis-create-stone.yml": "bea1b2dfad8a9aaa4f8dadd08d9ebf59341e32195a1b472067a6ca890137186e",
+    "packages/sisyphus/src/ci/templates/github/sis-release.yml": "70aa785d666a24e060e347b30f5c104e00a194563296742478f48b94f29024d6",
+    "packages/sisyphus/src/ci/templates/gitlab/sis-create-stone.yml": "610164dff5d87d8ff941487782814c518ecd8c1eb5f588d5716907b48d8cbc86",
+    "packages/sisyphus/src/ci/templates/gitlab/sis-release.yml": "f682564203f676abc560654c1eeca2bc61698102e32baa80377980401e0417f6",
+    "packages/sisyphus/src/cli.ts": "f0f03a0a0e03385c8db9af47ccb2ce02bbd20be9cd96c67cde69cac3ea2ed02e",
+    "packages/sisyphus/src/commands/check.ts": "62262d1d7914cd4a06718916a7d7ce3de62dc46b417960797cef6d6fdfa815d4",
+    "packages/sisyphus/src/commands/config.ts": "67dae373349040fff321c235475cce599bd26ae106a77962a305b728828dfbde",
+    "packages/sisyphus/src/commands/index.ts": "71078fb9be4754fb70dc1cfe8239806b23f159d49f50ffab5d19fb86ff671c5c",
+    "packages/sisyphus/src/commands/init-ci.ts": "fcee337d98cde20164476e0d2b2aaaa5ef43abe34a2b0ee12cddca28fe6a1f00",
+    "packages/sisyphus/src/commands/init.ts": "395919e1f5cb4963f3b1a8553c1ac99586e863960ac215cb44a8f1dc17e3602d",
+    "packages/sisyphus/src/commands/retired.ts": "27bb34481b48767c95e674778be5c51afcaeef2c004c74b162ad10fd997f868c",
+    "packages/sisyphus/src/commands/roll-output.ts": "7e41dcc449ffc216146a09b8454cae7199a94e9c2a41ce3bc1a790ff91b0a0a6",
+    "packages/sisyphus/src/commands/roll-pr-body.ts": "83345df945b81b7800298998e9f304337875524f766268d2fbbf1a71a7c8e1bb",
+    "packages/sisyphus/src/commands/roll-pr-carry.ts": "8d2652bffde80e3cd24da157ff76468895ffff38361a1d0cb666bf8c7282eedc",
+    "packages/sisyphus/src/commands/roll-pr.ts": "6b646cee42bdc122156dc43363bba6edd0af8a8bbbc45e18993d40fa6370236f",
+    "packages/sisyphus/src/commands/roll-publish.ts": "148db102e277f729f4a2a186a720eabd5745df8fbd72ebefd5be84f1bfe41426",
+    "packages/sisyphus/src/commands/roll-release.ts": "848281372ffb20deab94a13828c54b7e7313353d4319f3ed01cb6c621e4064a1",
+    "packages/sisyphus/src/commands/roll.ts": "74407bc9da857bde0415858321e5114f18547d2db0165c313a0ebb12f7496b2c",
+    "packages/sisyphus/src/commands/stone/actions.ts": "ebbfd9e81515fdcc20ec6bcbcd7a07efcc7ea56f06beb1d7bf989eb28beb2078",
+    "packages/sisyphus/src/commands/stone/index.ts": "059ebff21477e061613c5eecae329249e00c7eee22aaba5a9820c9ef168a4b5f",
+    "packages/sisyphus/src/commands/stone/mode.ts": "c1d9634304aabc16e25dd58d3a333f16f7df84bfeedeb3b3c8c441015bf70c50",
+    "packages/sisyphus/src/commands/stone/picker.ts": "833546ee4c6d8d66a76770cef82ec4e6d45f0081ccb745db9ad6ce96792e488d",
+    "packages/sisyphus/src/commands/stone/render.ts": "6c243e297cab8e7577ace188840bb8858fcdfbe588a2a3de2f2d31753f855c13",
+    "packages/sisyphus/src/commands/suggest.ts": "5e77f8e131c58e4d3e0e8f8a2a70955ad1c54e534b239677b83b9d5a384e7acc",
+    "packages/sisyphus/src/commands/version-from-pr.ts": "87da24511360a4e57dc01d4fc09f7a01f93b9d051efb27d8476f686602626072",
+    "packages/sisyphus/src/commands/version-input.ts": "6716b90810f6d601086f8c2de44f2b4f4b49fdc8f3e62015d768e7f9ae559cfa",
+    "packages/sisyphus/src/commands/version.ts": "4faa4e2046357ed9d63dc903c80df25775cd81aae0f675d4a714cdbd7c53483d",
+    "packages/sisyphus/src/constants.ts": "4a068eb8c6687c2512ddb037f19aef4b9e604b98b6f5a0f5934ad24f8bdc477e",
+    "packages/sisyphus/src/define-command.ts": "661cc7fab44328424a1ca0cf7d3201f8d74a7c9c8cfdb5cd82b642ef976889e6",
+    "packages/sisyphus/src/domain/BumpType.ts": "acb0b62e8357fb02953fc22826e331a063ca05d134f0f7a7bb1c5abd10db35e8",
+    "packages/sisyphus/src/domain/Commit.ts": "3bee4ee00b5e42a3eecce5f3035218f8485e019cd5112bb0a5964f2ec39d1bd4",
+    "packages/sisyphus/src/domain/Package.ts": "29f6be51db9be6cf72e586d8879578456338e88d3429a1a3bfff0a60582b0a47",
+    "packages/sisyphus/src/domain/Stone.ts": "56459b7c55601a9c2f38e7a9962b2da51dc75b157dfa7715725e2d2b878edddc",
+    "packages/sisyphus/src/domain/helpers.ts": "87999de7fbc016e6cd2e2b0cafa29779b6c0a5f992634402e981b0282face15a",
+    "packages/sisyphus/src/domain/index.ts": "e80aa0ca2d8e3848a0979c769c36d3861dc6ac20ef2fe479015af58848a6c30f",
+    "packages/sisyphus/src/domain/prerelease-tag.ts": "710575b166cd7d0c6f88c197dd93ccb832e81f8e727d1f1c2b6bf6c972df6745",
+    "packages/sisyphus/src/domain/semver.ts": "c49f12ca446e8ff3516fc8377cb233a17a58c8df17876b9f20a17ee24fcacb4c",
+    "packages/sisyphus/src/providers/GitHubProvider.ts": "31fd02c133f10b36b0946f731f42f12af41100fe6191ff72d555f78ba435a493",
+    "packages/sisyphus/src/providers/GitLabProvider.ts": "4b3d50334a0de8d45bfca50a63851fc7f35af7e384f0ad2301761d1c395c5895",
+    "packages/sisyphus/src/providers/GitProvider.ts": "cab617b0142b272318173e8e35231ba72089fa70ceb8e3d489f4cc693870fec3",
+    "packages/sisyphus/src/providers/index.ts": "c967a8b4cb11400c6d297394a5fe1a72e0add7ef3074b3ae4adfc7d8a86fa55a",
+    "packages/sisyphus/src/services/ChangelogGenerator.ts": "3617f004c440a5fedc504f981a9ad9565a38271b925dadfe1d7fa7e30ae581d3",
+    "packages/sisyphus/src/services/CommitAnalyzer.ts": "1bfe4d276fefad13371ec0499899c00b566e37b6495e8b597be50e01e4e17c6f",
+    "packages/sisyphus/src/services/GitRemoteParser.ts": "af78948c7304137bad40fa7c5fed4b37ceb473af59bf768ddb51770403ef352d",
+    "packages/sisyphus/src/services/PackageUpdater.ts": "7a1604a885a3f0fd3bba0099e81729e219dad9cce0f024b70f1f1680fd6cdb3f",
+    "packages/sisyphus/src/services/PublishManifest.ts": "aa1bd86235f5b11f64d123a1e0b1aa4d0603ad2211c19911c49f70986c326174",
+    "packages/sisyphus/src/services/PullRequestAnalyzer.ts": "0ae3396d0e6f4645b67fe5648ebeab03f8dfc6bdad65f6ca9d0eeaed19908ce4",
+    "packages/sisyphus/src/services/ReleaseOrchestrator.ts": "42297fb477b1361706682c413ebeb56f58af0d9a4aba7450398b619ea067f548",
+    "packages/sisyphus/src/services/ReleaseSource.ts": "9448875af710190443983c93527bdef4baa9aa49a226860e945f23cf6ca65c78",
+    "packages/sisyphus/src/services/StoneManager.ts": "375e17b004d66beb1d09a5cc834500f814f0e119417b80be6d3eab4cbbc22c0d",
+    "packages/sisyphus/src/services/VersionCalculator.ts": "205af6437020518eb2683b5e30dfdfa7cb02180eefcd1b5bf12ec799998d11a1",
+    "packages/sisyphus/src/services/WorkspaceScanner.ts": "4479ee5938befb604e87b8d3b29a91f1236b726d1a0232c072d64ddd98025b0e",
+    "packages/sisyphus/src/services/dependency-graph.ts": "9c2506bf7294d9dcf74d5b938f2d4a0c52a78e2bc7d7ec0e715ac26a509bd4fb",
+    "packages/sisyphus/src/services/index.ts": "aee9479f3995c1c22b972915495a0615fc296d94de989e5605d7d09ff47d09b1",
+    "packages/sisyphus/src/services/prepared-release.ts": "c7a1519cec46d22500262d9b6a03a62f66acd444870eebd6eac8f1ab4a06aa22",
+    "packages/sisyphus/src/services/release-ledger/index.ts": "d03f576cdbdae7721929c086787a5ceed9166f31230b2506f9276101fc440785",
+    "packages/sisyphus/src/services/release-ledger/ledger.ts": "c9cd83aa57240280a1f72a1144885ac4e7758331a238d8399df6b172076093da",
+    "packages/sisyphus/src/services/release-ledger/storage.ts": "b6b9f04ffb68a6931451ead1b0e5ce061f5e4944b758c2dd19a81654a1d0abe0",
+    "packages/sisyphus/src/services/release-ledger/types.ts": "efc51d0a8839a16aacd9fb453b90aa01de5eaf634a14b278e4a42e5c2d0dd2d0",
+    "packages/sisyphus/src/services/release-ledger/validate.ts": "64a61d56525a2d5ec79deaee8a8031c4584769079bd04c03551abe0cda89e08f",
+    "packages/sisyphus/src/services/release-ledger/write-lock.ts": "675aeb5faa17aa381818df1cc46f34fbb722a07787bb2c7893f2b018def29865",
+    "packages/sisyphus/src/services/release-plan.ts": "f8a9aff4350dfae2cde0aef0a70c1bb1e3e7333beb629968f21e685960350b1d",
+    "packages/sisyphus/src/services/release-report.ts": "1a348da24d54b1d583a8fd3e5f12ab1ea8605213f69e20fa7102617dfd45ed8a",
+    "packages/sisyphus/src/services/release-summary.ts": "2918c7f87470522d670d47d3f4e04e231117b14ff223f7bdb25a3c1161c1e78d",
+    "packages/sisyphus/src/services/release/abort.ts": "6569099c5e0c11e1e2b32b1d14f7d08543c04526c8acde7d756f58315b735aea",
+    "packages/sisyphus/src/services/release/build-output-matcher.ts": "3f550ed38024f4fcc6f774f6ac6d62db99a570fd590698302cf76bbb32a7c4a0",
+    "packages/sisyphus/src/services/release/build-outputs.ts": "513038f9e40e8b4841e85d642dca0184257a4ace0e378a2a87aabe56d76b5741",
+    "packages/sisyphus/src/services/release/commit-meta.ts": "5737c1654614919bc4ca2c108af4138fd861ffbb4f180684ddef1602881d95c9",
+    "packages/sisyphus/src/services/release/commit-tree.ts": "d257750a5908278eefce2528ed3e30ec1a0274a961a2bcd1b5313dd3b5ca34a4",
+    "packages/sisyphus/src/services/release/git-state.ts": "7ad5d7d375ce6d64f2b14ce5286a5c1d0e0465bb38f4e4b3248f16664fb4d062",
+    "packages/sisyphus/src/services/release/ledger-plan.ts": "ead8c949a51156de2b60f02fe495d89e26e1b4b884a8a161d5a7703a055ca990",
+    "packages/sisyphus/src/services/release/local-release.ts": "554e76b669aa2edb167dfc17f06f79226d667cf31b7bf1488d384a8c8459ca85",
+    "packages/sisyphus/src/services/release/npm-artifacts.ts": "747dce4df8750d52d2b85694181470f9c1380b79a74bc6e5738b0cc57eb2be92",
+    "packages/sisyphus/src/services/release/npm-pack.ts": "fa78ab300b688ba9d945f3f745b7c645ca6c296f300b3989fb78a3d47acfc1a0",
+    "packages/sisyphus/src/services/release/npm-publish.ts": "ea15a2c06d716ad661105e36db0eda296f951f53b11aa333455133ba80fcf3ec",
+    "packages/sisyphus/src/services/release/npm-reconcile.ts": "460077afb92446db235720f33f44d933e04ea5df5ec6fef908f2255a3a3b0392",
+    "packages/sisyphus/src/services/release/npm-registry.ts": "520205487176ed7edbdb9e0d9bb01cd2327f782422cddaa96fb2490222df1f1e",
+    "packages/sisyphus/src/services/release/npm-visibility.ts": "df7f4ea1e89dbc332d68e3173c1e9cbf0701807ef8840a6b0960bbd2ebdc92f7",
+    "packages/sisyphus/src/services/release/preflight.ts": "85bd110708daa24c4699e256d56f3d0d69c280a0c2999548429c5297a747da56",
+    "packages/sisyphus/src/services/release/provider-release.ts": "3aaa291632ed06501af734ec11ee3fbcd293fd5a282ddf1bd24ba9997d805806",
+    "packages/sisyphus/src/services/release/push-reconcile.ts": "2e30813ef017f10b532e57e62dc6a648f2545090fa4704359301c1ab10dc22c0",
+    "packages/sisyphus/src/services/release/release-notes.ts": "cca0e0e5ecbf140cc4b2c2dadf6158b2ace46ed43bd28f30458b975e2d68f532",
+    "packages/sisyphus/src/services/release/release-push.ts": "377fd4c76e06afbb7ab2b232b5a3f29c363f4b29767815a0ab1b83556256fc6f",
+    "packages/sisyphus/src/services/release/remote-git.ts": "ebcd431fb7b6f176f344713ab7b7e8d873b8e9859406d1fae21602445dcc18fd",
+    "packages/sisyphus/src/services/release/remote-url.ts": "f1e58c5a7493eb5e559a21c7b9238c5555f6b39e60af8aae0f2242a831dbc4f2",
+    "packages/sisyphus/src/services/release/resume.ts": "9aeb2fb72b4eb5cf8f98d0226864aa4bf5dbacc86897a8a77ce3c711910947d3",
+    "packages/sisyphus/src/services/release/rollback.ts": "3557b6a468f83111dc86626b1e3bcc78d632f029b864da61cfa67aac92a33c61",
+    "packages/sisyphus/src/services/release/run-lock.ts": "ae102003902a1c0f84458448c83f9261adc932cbff70e77b098598ea55759487",
+    "packages/sisyphus/src/services/release/run.ts": "29fbeb7b01a218414d42738f66708120a76380336eddd0cf89aba1efdcd139e5",
+    "packages/sisyphus/src/services/release/session.ts": "fe40c6d39ab45c639fa9e67911b0575e4131b955e322039fa027f01384500458",
+    "packages/sisyphus/src/services/repository-state.ts": "ada41ca9bd0c440fb9a3a9af2060e2e7594c5500b97548612220c90304d8970e",
+    "packages/sisyphus/src/types.ts": "49f032281c3131a4ed10647c71c058df581aa9ff26ab8894972401d956d0bdaa",
+    "packages/sisyphus/src/utils.ts": "68da0cdc93338531a5c57509650e8b8192bee21fbb622620342f383f73d1bf25",
+    "packages/sisyphus/tests/helpers/cli.ts": "a3ed0682cb0fcb1f2888f11b24e720021ce7bebbe5db3301cd235368a56ac4d2",
+    "packages/sisyphus/tests/helpers/command-shim.ts": "097eac0a5a3258fd81d501f96d8a0c8bd03c2cca81aaced6e6ef628879724493",
+    "packages/sisyphus/tests/helpers/context.ts": "06dd7854f8936f9594e3fec1e3412f97caa7c9a86724219cd695b660b1d8d8a5",
+    "packages/sisyphus/tests/helpers/github-remote.ts": "9515bcc2ed33204efbccf6a1b4a37ca6a065820f64ce7f70c3721bbe88ba161f",
+    "packages/sisyphus/tests/helpers/npm-registry.ts": "55a4cbca95c1bea33ed924e4b4a844aa2d652c49391de91ac80534e83460c341",
+    "packages/sisyphus/tests/helpers/pull-request.ts": "dcd92a4f6899f2ff56dc3b69439cc400454529ec54f754e1b769108040a7ec15",
+    "packages/sisyphus/tests/helpers/recording-ssh.ts": "c00c7bdd427b75bf2e9d1051fa545e87bf4ff250829ca9eb3688d54f49b311e8",
+    "packages/sisyphus/tests/helpers/release-interloper.ts": "4df75263af7cd2d56a7f536d2d88a5944b6b7bbd85e5662b0f53e0e8bb8fb4c6",
+    "packages/sisyphus/tests/helpers/release-ledger-completion.ts": "cad47a886b2d9de5b65b3b09bcb435891fcbfc7fd2244f4a35ad8252f0697988",
+    "packages/sisyphus/tests/helpers/release-orchestrator.ts": "460cfe5312253a6524b6cb5f01f4f14497bef90981d00576c662fc193d38601d",
+    "packages/sisyphus/tests/helpers/release-race.ts": "c8e31531fb906e91bfa868b44ba9754c635e4d3ecee9c6e439b5a67237213503",
+    "packages/sisyphus/tests/helpers/release-run-lock-holder.ts": "da3b3d24ff32942cdfbccc70de0c681f127417b08e71fc00ecc9c5fcba7c2ee3",
+    "packages/sisyphus/tests/helpers/roll.ts": "f35eede1efb59f06387098ecdc9a866465d51aef489e12b2d00837e196a8bef8",
+    "packages/sisyphus/tests/helpers/stale-release.ts": "85e91279ba64a7ad0f50c868e4eb8f0fdc21b2e56c63120e6e189c8cc7b1d365",
+    "packages/sisyphus/tests/helpers/workspace.ts": "67c984f6e1b8af4e010f15bc8e93f337780377b41bd9c4cd883360c588ddb4de"
+  },
+  "notes": [],
+  "question": null,
+  "stage": 2,
+  "stageTestHashes": {
+    "packages/sisyphus/tests/commands/roll-pr-stale.test.ts": "c79d1d18e7ee63fe13de6c76bc6113c6ce27fd1e7286d3e9df526a57a5a7394e"
+  },
+  "status": "done"
+}
