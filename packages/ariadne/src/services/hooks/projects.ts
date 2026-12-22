@@ -42,6 +42,7 @@ export function projectFinder(): ProjectFinder {
     });
 
   const governingDirectory = async (directory: string): Promise<Project[]> => {
+    if (!ancestors(directory).some(holdsAri)) return [];
     const governing: Project[] = [];
     let inner: Repository | null = null;
     for (const candidate of ancestors(directory).filter((path) => existsSync(join(path, GIT_DIRECTORY)))) {
@@ -105,6 +106,10 @@ function remembered<T>(known: Map<string, Promise<T>>, key: string, open: () => 
 function ancestors(directory: string): string[] {
   const parent = dirname(directory);
   return parent === directory ? [directory] : [directory, ...ancestors(parent)];
+}
+
+function holdsAri(directory: string): boolean {
+  return existsSync(join(directory, GIT_DIRECTORY)) && existsSync(join(directory, ARI_DIRECTORY));
 }
 
 function existingDirectory(path: string): string {
