@@ -94,7 +94,7 @@ export function ariInstalledAt(cwd: string, adapter: HookAdapter): boolean {
   return ariStateAbove(canonicalPath(cwd)) || hooksWithoutState(cwd, adapter);
 }
 
-function ariStateAbove(path: string): boolean {
+export function ariStateAbove(path: string): boolean {
   const directory = isDirectory(path) ? path : dirname(path);
   if (existsSync(join(directory, GIT_ENTRY)) && existsSync(join(directory, ARI_DIRECTORY))) return true;
   const parent = dirname(directory);
@@ -159,7 +159,7 @@ function journal(workspace: ActiveWorkspace, task: string, event: Omit<JournalEv
   appendJournal(workspace.state, { ...event, at: new Date().toISOString(), task });
 }
 
-function repositoryRootOf(path: string): string | null {
+export function repositoryRootOf(path: string): string | null {
   const directory = isDirectory(path) ? path : dirname(path);
   if (existsSync(join(directory, GIT_ENTRY))) return directory;
   const parent = dirname(directory);

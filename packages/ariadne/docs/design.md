@@ -691,6 +691,21 @@ A session often starts where no task is active: a fresh clone, a finished task, 
 
 It is bounded on purpose. `context.briefBytes` (default 2000) caps it, whole lines are kept in a fixed priority (tasks, then the snapshot line, then the rules by id) and what does not fit is counted in a closing line instead of being cut in the middle. The brief is advice for the first minute: `ari next`, `ari context` and `ari memory --snapshots <id>` give the detail, and the gates decide as always. It does a bounded amount of work, too: it reads the task records and knowledge entries once and at most the newest 40 snapshot entries, so it ends far inside the 20 seconds that a hook has. It adds no way to write anything, and it fails open like the other events that do not decide: an unreadable part is left out with a warning on stderr. `hooks.brief` turns it off, and the session start then holds only the fixed parts.
 
+### User-scope hooks
+
+A project install registers ari's hooks in one repository. A user-scope copy is registered once in an agent's home, so every repository that holds `.ari/` gets the session start without its own install. It registers the session-start event only: the stop gate, the edit guard and the shell policy stay with project installs, where the repository chose them. `docs/agents-user-scope.md` records where each agent keeps its user hooks and how it runs them, and these rules follow from it.
+
+- **The command.** It is frozen, so a Codex user who reviewed it once in `/hooks` is not asked again: `command -v ari >/dev/null 2>&1 || exit 0; ARI_HOOK_SCOPE=user exec ari hook <agent> session-start`. Codex, which runs hook commands through the person's login shell, gets the same text inside `sh -c '…'`. The guard lets an agent whose `PATH` lacks ari start silently. An older ari ignores `ARI_HOOK_SCOPE` and answers like a project hook, so a downgrade can repeat the context but never blocks a session.
+- **Repositories without `.ari/`.** The governing lookup checks the ancestors on disk for `.git` and `.ari` before it starts git, so a user copy in an ordinary repository starts no git process, writes no file and answers with the agent's plain allow answer.
+- **Stepping aside.** No agent merges a user handler into a different project handler, so where the repository root registers ari's project hooks for the host, the user copy prints the plain allow answer and does nothing else. A repository that registers Claude Code's hooks counts for Cursor and Copilot too, because both read the repository's `.claude/settings.json`. The copy steps aside only where the host loads those project hooks:
+  - Claude Code, Cursor and Copilot always do.
+  - Codex does where `$CODEX_HOME/config.toml` marks the working directory or the repository root `trust_level = "trusted"`. A missing file or another level means it does not.
+  - Gemini follows `GEMINI_CLI_TRUST_WORKSPACE` and `GEMINI_RESTRICTED_MODE` first, then `security.folderTrust.enabled: false` in its user settings, then the longest matching rule of `trustedFolders.json` (`TRUST_FOLDER`, `TRUST_PARENT` or `DO_NOT_TRUST`).
+
+  Where ari cannot tell (an unreadable `config.toml` or settings file, or no matching folder rule), it steps aside: a missing context is easier to notice than a doubled one.
+- **Cursor.** Cursor also runs Claude Code's user copy, from `~/.cursor/` and with its own payload. A payload that carries `workspace_roots` or `cursor_version` makes Cursor the host: ari takes the project from the workspace root and answers in Cursor's format.
+- **Liveness.** In a repository that ari governs, the user copy records the host and the time in `~/.ari/seen.json`, at most once an hour and also when it steps aside, so a later check can tell an agent that never ran the user hooks. The write takes no lock and a failed write is ignored: the file is a hint, never part of the answer.
+
 ### Review agents
 
 A review agent judges a change without being able to change it. `ari review` and the `review` gate with `config.review.agent`:

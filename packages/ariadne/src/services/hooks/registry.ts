@@ -1,4 +1,5 @@
 import { Exit, errorMessage, FAILURE_EXIT_CODE, UsageError } from "@r5n/cli-core";
+import type { UserEnvironment } from "../integrations/user-paths";
 import { HOOK_ADAPTERS, renderDecision } from "./adapters";
 import { implementedEvents } from "./install";
 import { evaluateHook } from "./policy";
@@ -12,11 +13,13 @@ import {
   isHookEvent,
   PERMISSION_EVENTS,
 } from "./types";
+import { markSeen, stepsAside, userHost, userScope } from "./user-scope";
 
 export type HookResponse = { stdout: string; expired: boolean; warning: string | null };
 
 const GIT_AGENT = "git";
 const ALLOW: HookDecision = { kind: "allow" };
+const SESSION_START: HookEvent = "session-start";
 const PLUGIN_ONLY_AGENTS: Readonly<Record<string, string>> = { amp: "Amp", opencode: "OpenCode" };
 
 export function hookAdapter(name: string): HookAdapter {
@@ -39,14 +42,19 @@ export function hookAdapter(name: string): HookAdapter {
   throw new UsageError(`Unknown agent "${name}"`, `Choose one of: ${names}`);
 }
 
-export async function respondToHook(agent: string, event: string, stdin: string, cwd: string): Promise<HookResponse> {
+export async function respondToHook(
+  agent: string,
+  event: string,
+  stdin: string,
+  cwd: string,
+  env: UserEnvironment = process.env,
+): Promise<HookResponse> {
   const adapter = hookAdapter(agent);
   const hookEvent = requireEvent(adapter, event);
   try {
-    const { decision, expired, warning } = await evaluateHook(
-      adapter.parse(hookEvent, parsePayload(stdin), cwd),
-      adapter,
-    );
+    const payload = parsePayload(stdin);
+    if (hookEvent === "session-start" && userScope(env)) return await userSessionStart(adapter, payload, cwd, env);
+    const { decision, expired, warning } = await evaluateHook(adapter.parse(hookEvent, payload, cwd), adapter);
     return { expired, stdout: renderDecision(adapter, hookEvent, decision), warning };
   } catch (error) {
     if (!PERMISSION_EVENTS.has(hookEvent)) {
@@ -56,6 +64,22 @@ export async function respondToHook(agent: string, event: string, stdin: string,
     const reason = `ari could not check this ${hookEvent} event: ${errorMessage(error)}`;
     return { expired: false, stdout: renderDecision(adapter, hookEvent, { kind: "deny", reason }), warning: reason };
   }
+}
+
+async function userSessionStart(
+  adapter: HookAdapter,
+  payload: HookPayload,
+  cwd: string,
+  env: UserEnvironment,
+): Promise<HookResponse> {
+  const host = userHost(adapter, payload);
+  const input = host.parse(SESSION_START, payload, cwd);
+  markSeen(host, input.cwd, env);
+  if (stepsAside(host, input.cwd, env)) {
+    return { expired: false, stdout: renderDecision(host, SESSION_START, ALLOW), warning: null };
+  }
+  const { decision, expired, warning } = await evaluateHook(input, host);
+  return { expired, stdout: renderDecision(host, SESSION_START, decision), warning };
 }
 
 function requireEvent(adapter: HookAdapter, event: string): HookEvent {
