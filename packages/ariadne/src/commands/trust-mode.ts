@@ -1,7 +1,9 @@
+import { existsSync } from "node:fs";
+import { join } from "node:path";
 import { canPrompt } from "@r5n/cli-core";
-import { readConfig } from "../services/store";
+import { ARI_DIRECTORY, readConfig } from "../services/store";
 import { askToTrust, commandLines } from "../services/trust/guard";
-import { removeTrustRecord, trustKey } from "../services/trust/record";
+import { trustKey } from "../services/trust/record";
 import {
   grantTrust,
   needsTrust,
@@ -9,18 +11,30 @@ import {
   type TrustStatus,
   trustedByEnvironment,
   trustStatus,
+  withdrawTrust,
 } from "../services/trust/status";
+import { trustSubject } from "../services/trust/subject";
 
 type TrustAction = "none" | "trusted";
 export type TrustReport = TrustStatus & { action: TrustAction; environment: boolean };
-export type RevokeReport = { action: "revoked" | "none"; environment: boolean; root: string };
+export type RevokeReport = {
+  action: "revoked" | "none";
+  environment: boolean;
+  root: string;
+  repository: string | null;
+};
 export type ShownTrust = { report: TrustReport; render: (report: TrustReport) => string; failed: boolean };
 
 const DIGEST_CHARACTERS = 12;
 
 export function revokeTrust(root: string): RevokeReport {
-  const revoked = removeTrustRecord(root);
-  return { action: revoked ? "revoked" : "none", environment: trustedByEnvironment(), root: trustKey(root) };
+  const { removed, repository } = withdrawTrust(root, currentHash(root));
+  return {
+    action: removed ? "revoked" : "none",
+    environment: trustedByEnvironment(),
+    repository,
+    root: trustKey(root),
+  };
 }
 
 export async function showOrGrantTrust(root: string, options: { json: boolean; yes: boolean }): Promise<ShownTrust> {
@@ -38,10 +52,20 @@ export function renderRevoke(report: RevokeReport): string {
     report.action === "revoked"
       ? `Revoked the trust record of ${report.root}`
       : `${report.root} had no trust record on this machine`;
+  const repository = report.repository === null ? [] : [`Repository: ${report.repository}`];
   const environment = report.environment
     ? [`${TRUST_ENVIRONMENT_VARIABLE}=1 is still set, so ari runs the configured commands without a record`]
     : [];
-  return [done, ...environment].join("\n");
+  return [done, ...repository, ...environment].join("\n");
+}
+
+function currentHash(root: string): string | null {
+  if (!existsSync(join(root, ARI_DIRECTORY))) return null;
+  try {
+    return trustSubject(root, readConfig(root)).sha256;
+  } catch {
+    return null;
+  }
 }
 
 async function askInTerminal(json: boolean, status: TrustStatus): Promise<boolean> {

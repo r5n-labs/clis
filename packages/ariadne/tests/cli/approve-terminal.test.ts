@@ -37,12 +37,16 @@ function listed(directory: string): string[] {
   return existsSync(directory) ? readdirSync(directory, { recursive: true }).map(String).sort() : [];
 }
 
+function trustFiles(): string[] {
+  return listed(join(repo.parent, "home", ".ari", "trust")).filter((name) => name.endsWith(".json"));
+}
+
 function state(id: string | null): Record<string, unknown> {
   return {
     knowledge: listed(join(repo.root, ".ari", "knowledge")),
     record: id === null ? null : repo.read(`.ari/tasks/${id}.json`),
     snapshots: listed(join(repo.root, ".git", "ari", "snapshots")),
-    trust: listed(join(repo.parent, "home", ".ari", "trust")),
+    trust: trustFiles(),
   };
 }
 
@@ -79,7 +83,7 @@ async function changedContract(fields = featureContract()): Promise<string> {
 async function trustedCommands(): Promise<void> {
   repo.write(".ari/config.json", COMMANDS);
   await expectOk(repo, ["approve", "--config", "--yes"]);
-  expect(listed(join(repo.parent, "home", ".ari", "trust"))).toHaveLength(1);
+  expect(trustFiles()).toHaveLength(2);
 }
 
 async function implementStage(): Promise<string> {
@@ -217,7 +221,7 @@ describe("ari approve without a terminal", () => {
     expect(shown.exitCode).toBe(1);
     expect(shown.stdout).toContain("agents.builder.command: true {prompt}");
     expect(shown.stderr).not.toContain("to confirm");
-    expect(listed(join(repo.parent, "home", ".ari", "trust"))).toEqual([]);
+    expect(trustFiles()).toEqual([]);
 
     const granted = await ariWithoutTerminal(repo, ["approve", "--config", "--yes", "--json"], { env: UNTRUSTED });
     expect(granted.exitCode).toBe(0);
@@ -307,7 +311,7 @@ describe("ari approve on a terminal", () => {
     );
     expect(revoked.exitCode).toBe(0);
     expect(revoked.transcript).toContain(`Revoked the trust record of ${repo.root}`);
-    expect(listed(join(repo.parent, "home", ".ari", "trust"))).toEqual([]);
+    expect(trustFiles()).toEqual([]);
   });
 });
 
@@ -355,7 +359,12 @@ describe("the summary and the confirmation", () => {
 
     expect(result.exitCode).toBe(0);
     expect(result.stderr).toBe(`Forget the trust record of ${repo.root}.\n${REVOKE_PROMPT}`);
-    expect(JSON.parse(result.stdout)).toEqual({ action: "revoked", environment: true, root: repo.root });
+    expect(JSON.parse(result.stdout)).toEqual({
+      action: "revoked",
+      environment: true,
+      repository: join(repo.root, ".git"),
+      root: repo.root,
+    });
   });
 
   test.each([
