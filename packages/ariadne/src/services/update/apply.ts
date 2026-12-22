@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs";
-import { join } from "node:path";
 import { Exit, errorMessage, FAILURE_EXIT_CODE } from "@r5n/cli-core";
-import { type UserEnvironment, userHome, userState } from "../integrations/user-paths";
+import { userManifestPath } from "../install/user-manifest";
+import { type UserEnvironment, userHome } from "../integrations/user-paths";
 import { globalInstallCommand, type InstallMethod, updateArgv } from "./installer";
 import { isPrerelease } from "./version";
 
@@ -9,7 +9,6 @@ export type ManagerRun = { argv: string[]; cwd: string };
 
 type Place = { cwd: string; env: UserEnvironment };
 
-export const MANIFEST_FILE = "user-install.json";
 export const USER_INSTALL_ARGS = ["install", "--scope", "user"];
 
 const LATEST_TAG = "latest";
@@ -21,7 +20,7 @@ const VERSION_PATTERN = /\d+\.\d+\.\d+[\w.+-]*/;
 const COMMON_METHODS: readonly InstallMethod[] = ["bun", "npm"];
 
 export function userInstallPresent(env: UserEnvironment = process.env): boolean {
-  return existsSync(join(userState(env), MANIFEST_FILE));
+  return existsSync(userManifestPath(env));
 }
 
 export function targetVersion(current: string, latest: string | null): string {

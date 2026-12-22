@@ -29,7 +29,3 @@ export function updateNotice(current: string, env: UserEnvironment = process.env
 export function availableText({ current, latest }: UpdateNotice): string {
   return `Ariadne ${latest} is available (this is ${current})`;
 }
-
-export function sessionLine(notice: UpdateNotice): string {
-  return `Setup: ${availableText(notice)}; ask the person to run '${notice.command}'`;
-}

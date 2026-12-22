@@ -9,6 +9,7 @@ import {
 } from "./probes";
 import { SetupUnreadable, setupReader } from "./reader";
 import type { SetupInput, SetupProbe, SetupResult, SetupScope } from "./types";
+import { UPDATE_PROBE } from "./update";
 
 export const SETUP_PROBES: readonly SetupProbe[] = [
   USER_HOOKS_PROBE,
@@ -17,10 +18,12 @@ export const SETUP_PROBES: readonly SetupProbe[] = [
   PROJECT_HOOKS_PROBE,
   AGENTS_BLOCK_PROBE,
   GIT_HOOKS_PROBE,
+  UPDATE_PROBE,
 ];
 
 export const USER_SETUP: readonly SetupScope[] = ["user"];
-export const ALL_SETUP: readonly SetupScope[] = ["user", "project"];
+export const HELP_SETUP: readonly SetupScope[] = ["user", "update"];
+export const ALL_SETUP: readonly SetupScope[] = ["user", "project", "update"];
 
 export function runSetupProbes(
   input: SetupInput,

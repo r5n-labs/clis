@@ -1,7 +1,6 @@
 import { existsSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { errorMessage } from "@r5n/cli-core";
-import { version } from "../../../package.json";
 import type { JournalEvent, NextAction } from "../../domain/types";
 import { buildContext } from "../context";
 import { autoMemoryDecisionAt } from "../doctor/auto-memory";
@@ -11,7 +10,7 @@ import { ALL_SETUP, runSetupProbes } from "../setup-check/check";
 import { setupLine, setupNotice } from "../setup-check/text";
 import type { SetupFinding } from "../setup-check/types";
 import { ARI_DIRECTORY, appendJournal } from "../store";
-import { sessionUpdateLines } from "../update/session";
+import { startUpdateRefresh } from "../update/session";
 import { next } from "../workflow";
 import type { ActiveWorkspace } from "./active";
 import { sessionBrief } from "./brief";
@@ -65,10 +64,10 @@ export async function sessionStart(
 ): Promise<SessionStart> {
   const first = await attemptPart(warnings, firstPartName(workspace), () => firstPart(workspace, warnings));
   const action = await attemptPart(warnings, "the next action", async () => nextLines(await next(workspace.root)));
+  startUpdateRefresh(warnings);
   const setup = setupPart(workspace, adapter, warnings);
   const line = setupLine(setup);
-  const imports = [...importPart(workspace, warnings), ...sessionUpdateLines(version, warnings)];
-  const text = withFixedParts(first, action, imports, line === null ? [] : [line]);
+  const text = withFixedParts(first, action, importPart(workspace, warnings), line === null ? [] : [line]);
   return { notice: setupNotice(setup, workspace.root), text };
 }
 

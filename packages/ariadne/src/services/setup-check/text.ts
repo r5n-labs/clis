@@ -16,5 +16,5 @@ export function setupNotice(findings: readonly SetupFinding[], root: string): Se
   if (first === undefined) return null;
   const more = findings.length > 1 ? ` (${findings.length - 1} more: run '${DOCTOR}')` : "";
   const text = `ari: ${first.problem}. Run '${first.command}'${more}.`;
-  return { key: first.scope === "user" ? text : `${root}\n${text}`, text };
+  return { key: first.scope === "project" ? `${root}\n${text}` : text, text };
 }

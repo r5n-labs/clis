@@ -2,7 +2,6 @@ import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 import { Exit, type Suggestion } from "@r5n/cli-core";
-import { version } from "../../package.json";
 import { acceptCommand, answerCommand, startCommand } from "../domain/commands";
 import { compareStrings } from "../domain/compare";
 import { type InvalidTask, nextAction } from "../domain/next";
@@ -33,7 +32,8 @@ import { IMPORT_COMMAND, importHint } from "./memory-import/status";
 import { SUGGEST_MAX_BYTES, SUGGEST_MAX_FILE_BYTES, SUGGEST_MAX_REASON, SUGGEST_MAX_TASKS } from "./read-caps";
 import { REPORT_DIRECTORY, RUN_DIRECTORY } from "./run-queue/paths";
 import { newestReportFile, parseReportText, tasksWaitingForPeople } from "./run-queue/report";
-import { runSetupProbes, USER_SETUP } from "./setup-check/check";
+import { HELP_SETUP, runSetupProbes } from "./setup-check/check";
+import type { SetupFinding, SetupScope } from "./setup-check/types";
 import {
   ACTIVE_FILE,
   ARI_DIRECTORY,
@@ -54,7 +54,6 @@ import {
   TASKS_DIRECTORY,
 } from "./store";
 import { needsTrust, trustedByEnvironment, trustStatus } from "./trust/status";
-import { availableText, updateNotice } from "./update/notice";
 
 type Row = Suggestion | null;
 type Locations = { state: string; mainCheckout: string; common: string };
@@ -78,20 +77,15 @@ export function suggestions(cwd: string, environment: NodeJS.ProcessEnv = proces
   const root = LOCATION_VARIABLES.some((name) => environment[name]) ? null : repositoryRoot(cwd);
   const legacy = [...(root === null ? [] : [legacyRow(root, "project")]), legacyRow(homedir(), "user")];
   const project = root === null || environment[COMMON_VARIABLE] ? [] : projectRows(root, environment);
-  const user = attempt(() => userRow(environment));
+  const setup = attempt(() => runSetupProbes({ agent: null, env: environment, workspace: null }, HELP_SETUP).findings);
   const seen = new Set<string>();
-  return [...legacy, user, ...project, attempt(() => updateRow(environment))]
+  return [...legacy, setupRow(setup, "user"), ...project, setupRow(setup, "update")]
     .filter((row): row is Suggestion => {
       if (row === null || seen.has(row.command)) return false;
       seen.add(row.command);
       return true;
     })
     .slice(0, MAX_SUGGESTIONS);
-}
-
-function updateRow(environment: NodeJS.ProcessEnv): Row {
-  const notice = updateNotice(version, environment);
-  return notice === null ? null : suggestion(notice.command, availableText(notice));
 }
 
 function legacyRow(base: string, scope: LegacyFindings["scope"]): Row {
@@ -102,8 +96,8 @@ function legacyRow(base: string, scope: LegacyFindings["scope"]): Row {
   });
 }
 
-function userRow(environment: NodeJS.ProcessEnv): Row {
-  const [first] = runSetupProbes({ agent: null, env: environment, workspace: null }, USER_SETUP).findings;
+function setupRow(findings: readonly SetupFinding[] | null, scope: SetupScope): Row {
+  const first = findings?.find((finding) => finding.scope === scope);
   return first === undefined ? null : suggestion(first.command, first.problem);
 }
 
