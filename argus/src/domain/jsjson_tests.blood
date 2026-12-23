@@ -1,0 +1,44 @@
+namespace argus
+
+test "state: numbers are spelled as JSON.stringify spells them after JSON.parse" {
+    let cases: [(str, str)] = [
+        ("0.1", "0.1"), ("-2.5", "-2.5"), ("1e21", "1e+21"), ("5e-7", "5e-7"), ("1.0", "1"), ("-0", "0"),
+        ("1e2", "100"), ("123456789012345680000", "123456789012345680000"), ("0.000001", "0.000001"),
+        ("1e-7", "1e-7"), ("9007199254740993", "9007199254740992"),
+        ("1.7976931348623157e308", "1.7976931348623157e+308"), ("5e-324", "5e-324"), ("123.456e5", "12345600"),
+        ("-0.0001234", "-0.0001234"), ("100", "100"), ("0", "0"), ("42", "42"),
+    ]
+    for c in cases {
+        assert js_number_text(c.0) == c.1
+    }
+}
+
+test "state: a parsed document keeps JavaScript's member order, last duplicate value and string escapes" {
+    let text = r#"{"b":1,"2":"two","a":{"z":[],"y":{}},"10":true,"b":3,"1":null,"s":"q\"\\\b\f\n\r\t\u0001 é 🦊"}"#
+    let v = parse_js(text)?
+    assert compact_json(v) == r#"{"1":null,"2":"two","10":true,"b":3,"a":{"z":[],"y":{}},"s":"q\"\\\b\f\n\r\t\u0001 é 🦊"}"#
+    let pretty = pretty_json(v)
+    let expected = """
+        {
+          "1": null,
+          "2": "two",
+          "10": true,
+          "b": 3,
+          "a": {
+            "z": [],
+            "y": {}
+          },
+          "s": "q\\"\\\\\\b\\f\\n\\r\\t\\u0001 é 🦊"
+        }
+
+        """
+    assert pretty == expected
+}
+
+test "state: keys compare by UTF-16 code units" {
+    assert utf16_cmp("a", "b") is .Less
+    assert utf16_cmp("ab", "a") is .Greater
+    assert utf16_cmp("\u{FF5E}", "🦊") is .Greater
+    assert utf16_cmp("Z", "a") is .Less
+    assert utf16_cmp("10", "2") is .Less
+}

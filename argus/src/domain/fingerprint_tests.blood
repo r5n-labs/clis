@@ -1,0 +1,61 @@
+namespace argus
+
+priv fn repeated(piece: str, times: u64) -> str {
+    let out = ""
+    for _ in 0..times { out.push(piece) }
+    out
+}
+
+test "state: fingerprints keep the digests that name persisted cache entries" {
+    let mixed = parse_js(r#"{"z":[1,-2.5,true,null,"žółć 🦊","quote \" backslash \\ tab\t control\u0001"],"a":{"nested":{"b":1,"a":"x"},"empty":{},"list":[]},"text":"line\nline"}"#)?
+    assert fingerprint(mixed) == "69ba39e926096d3072464590bf9f3189b77231de677576be553b66a79fbb903d"
+
+    let inner = std.json.object()
+    inner.push("k", text_json(repeated("🦊", 3)))
+    let third = std.buf.new<std.json.Value>()
+    third.push(text_json(repeated("é", 40000)))
+    third.push(text_json(repeated("ż", 40000)))
+    third.push(inner.finish())
+    let large = std.json.object()
+    large.push("first", text_json(repeated("a", 65535)))
+    large.push("second", text_json(repeated("🦊", 10)))
+    large.push("third", .List { items: move third })
+    assert fingerprint(large.finish()) == "44973726aa099d7cf83b3dddd6ea54649aebad4edd36ba3bcf106d731514541b"
+}
+
+test "state: a context identity yields the same input hash and context ID as separate fingerprints" {
+    let related = std.json.object()
+    related.push("path", text_json("src/b.ts"))
+    related.push("source", text_json(repeated("y", 70000)))
+    let related_list = std.buf.new<std.json.Value>()
+    related_list.push(related.finish())
+    let notes = std.buf.new<std.json.Value>()
+    notes.push(text_json("note"))
+    let source = repeated("x", 70000)
+    source.push(" ż 🦊")
+    let context = std.json.object()
+    context.push("language", text_json("TypeScript"))
+    context.push("path", text_json("src/a.ts"))
+    context.push("source", text_json(source))
+    context.push("related", .List { items: move related_list })
+    context.push("notes", .List { items: move notes })
+    let value = context.finish()
+    let identity = context_identity("/work/project", "methods:src/a.ts:a", value)
+    assert identity.context_id == "e423193b7480ecbca25a445a3a84138ede890680b064b3b85f564be1bb80bc1b"
+    assert identity.input_hash == "ad0e941247c53ada4d6a02ba1765007b2be47930cf861b991c894b9d156c6e94"
+    assert fingerprint(value) == identity.context_id
+}
+
+test "state: fingerprints hash large values in bounded chunks" {
+    let parts = std.buf.new<std.json.Value>()
+    for _ in 0..40 { parts.push(text_json(repeated("x", 10000))) }
+    let o = std.json.object()
+    o.push("parts", .List { items: move parts })
+    let (_, d) = fingerprint_digest(o.finish())
+    assert d.chunks > 1
+    assert d.longest <= 65536 + 10000 + 16
+}
+
+test "state: checksum is the SHA-256 of the bytes" {
+    assert checksum(std.bytes.of_str("abc")) == "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+}

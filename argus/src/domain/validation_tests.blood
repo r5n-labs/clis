@@ -1,0 +1,137 @@
+namespace argus
+
+priv fn config_failure(text: str) -> (str, str) {
+    let doc = parse_js(text) catch { std.json.Bad { .. } => return ("not JSON", "") }
+    let _ = parse_config(doc) catch { e => return (e.message, e.hint) }
+    ("OK", "")
+}
+
+priv fn model_refusal(name: str) -> Invalid {
+    let _ = resolve_model(name) catch { e => return e }
+    invalid("resolved")
+}
+
+priv fn preset_refusal(names: [str]) -> Invalid {
+    let _ = preset_questions(names) catch { e => return e }
+    invalid("found")
+}
+
+test "config: documents fail with the TypeScript messages, in the TypeScript order" {
+    let cases: [(str, str, str)] = [
+        (r#"[]"#, r#"config must be an object"#, r#""#),
+        (r#"{"version":1,"root":".","questions":{"methods":[{"id":"a","type":"choice","instructions":"Ask","criteria":{"a":"One","b":"Two"}}]},"unexpected":true}"#, r#"Unknown config field: unexpected"#, r#""#),
+        (r#"{"version":1,"root":".","questions":{"methods":[{"id":"a","type":"choice","instructions":"Ask","criteria":{"a":"One","b":"Two"}}]},"model":null}"#, r#"config.model cannot be null"#, r#""#),
+        (r#"{"version":1,"root":"."}"#, r#"questions must be an object"#, r#""#),
+        (r#"{"version":1,"root":".","questions":{"other":[]}}"#, r#"Unknown questions field: other"#, r#""#),
+        (r#"{"version":1,"root":".","questions":{"methods":[{"id":"a","type":"choice","instructions":"Ask","criteria":{"a":"One","b":"Two"}}]},"$schema":" "}"#, r#"Expected a non-empty string"#, r#""#),
+        (r#"{"version":2,"root":".","questions":{"methods":[{"id":"a","type":"choice","instructions":"Ask","criteria":{"a":"One","b":"Two"}}]}}"#, r#"Expected config version 1"#, r#""#),
+        (r#"{"version":1,"questions":{}}"#, r#"root: Expected a non-empty string"#, r#""#),
+        (r#"{"version":1,"root":"　","questions":{"methods":[{"id":"a","type":"choice","instructions":"Ask","criteria":{"a":"One","b":"Two"}}]}}"#, r#"root: Expected a non-empty string"#, r#""#),
+        (r#"{"version":1,"root":".","questions":{"methods":[{"id":"a","type":"choice","instructions":"Ask","criteria":{"a":"One","b":"Two"}}]},"model":"@cf/meta/llama"}"#, r#"model: Unsupported Cloudflare review model: @cf/meta/llama"#, r#"Choose clef or clef-flash"#),
+        (r#"{"version":1,"root":".","questions":{"methods":[{"id":"a","type":"choice","instructions":"Ask","criteria":{"a":"One","b":"Two"}}]},"include":"x"}"#, r#"include: Expected an array of strings"#, r#""#),
+        (r#"{"version":1,"root":".","questions":{"methods":[{"id":"a","type":"choice","instructions":"Ask","criteria":{"a":"One","b":"Two"}}]},"include":["","a"]}"#, r#"include: Expected a non-empty string"#, r#""#),
+        (r#"{"version":1,"root":".","questions":{"methods":[{"id":"a","type":"choice","instructions":"Ask","criteria":{"a":"One","b":"Two"}}]},"maxQuestions":0}"#, r#"maxQuestions: Expected a positive integer"#, r#""#),
+        (r#"{"version":1,"root":".","questions":{"methods":[{"id":"a","type":"choice","instructions":"Ask","criteria":{"a":"One","b":"Two"}}]},"maxRequestBytes":1.5}"#, r#"maxRequestBytes: Expected a positive integer"#, r#""#),
+        (r#"{"version":1,"root":".","questions":{"methods":[{"id":"a","type":"choice","instructions":"Ask","criteria":{"a":"One","b":"Two"}}]},"keepRunReports":1001}"#, r#"keepRunReports must be an integer between 1 and 1000"#, r#""#),
+        (r#"{"version":1,"root":".","questions":{"methods":[{"id":"a","type":"choice","instructions":"Ask","criteria":{"a":"One","b":"Two"}}]},"keepRequestPayloads":"true"}"#, r#"keepRequestPayloads: Expected true or false"#, r#""#),
+        (r#"{"version":1,"root":".","questions":{"methods":{}}}"#, r#"questions.methods must be an array"#, r#""#),
+        (r#"{"version":1,"root":".","questions":{"methods":[1]}}"#, r#"questions.methods[0]: question must be an object"#, r#""#),
+        (r#"{"version":1,"root":".","questions":{"tests":[{"id":"a","type":"choice","instructions":"Ask","criteria":{"a":"One","b":"Two"},"extra":1}]}}"#, r#"questions.tests[0]: Unknown question field: extra"#, r#""#),
+        (r#"{"version":1,"root":".","questions":{"tests":[{"id":"a","type":"choice","instructions":"Ask","criteria":{"a":"One","b":"Two"},"flag":null}]}}"#, r#"questions.tests[0]: question.flag cannot be null"#, r#""#),
+        (r#"{"version":1,"root":".","questions":{"methods":[{"id":5,"type":"choice","instructions":"Ask","criteria":{"a":"One","b":"Two"}}]}}"#, r#"questions.methods[0]: id: Expected a non-empty string"#, r#""#),
+        (r#"{"version":1,"root":".","questions":{"methods":[{"id":"a","type":"scale","instructions":"Ask","criteria":{"a":"One","b":"Two"}}]}}"#, r#"questions.methods[0]: Question type must be choice"#, r#""#),
+        (r#"{"version":1,"root":".","questions":{"methods":[{"id":"a","type":"choice","instructions":"","criteria":{"a":"One","b":"Two"}}]}}"#, r#"questions.methods[0]: instructions: Expected a non-empty string"#, r#""#),
+        (r#"{"version":1,"root":".","questions":{"methods":[{"id":"a","type":"choice","instructions":"Ask","criteria":[]}]}}"#, r#"questions.methods[0]: criteria: criteria must be an object"#, r#""#),
+        (r#"{"version":1,"root":".","questions":{"methods":[{"id":"a","type":"choice","instructions":"Ask","criteria":{"a":"One","b":" "}}]}}"#, r#"questions.methods[0]: criteria: Expected a non-empty string"#, r#""#),
+        (r#"{"version":1,"root":".","questions":{"methods":[{"id":"a","type":"choice","instructions":"Ask","criteria":{"a":"One","b":"Two"},"context":"unknown"}]}}"#, r#"questions.methods[0]: context: Unknown context mode: unknown"#, r#""#),
+        (r#"{"version":1,"root":".","questions":{"methods":[{"id":"a","type":"choice","instructions":"Ask","criteria":{"a":"One","b":"Two"},"context":5}]}}"#, r#"questions.methods[0]: context: Unknown context mode: 5"#, r#""#),
+        (r#"{"version":1,"root":".","questions":{"methods":[{"id":"a","type":"choice","instructions":"Ask","criteria":{"a":"One","b":"Two"},"context":["a",1]}]}}"#, r#"questions.methods[0]: context: Unknown context mode: a,1"#, r#""#),
+        (r#"{"version":1,"root":".","questions":{"methods":[{"id":"a","type":"choice","instructions":"Ask","criteria":{"a":"One","b":"Two"},"contextFiles":[1]}]}}"#, r#"questions.methods[0]: contextFiles: Expected a non-empty string"#, r#""#),
+        (r#"{"version":1,"root":".","questions":{"methods":[{"id":"a","type":"choice","instructions":"Ask","criteria":{"a":"One","b":"Two"},"hasComments":1}]}}"#, r#"questions.methods[0]: hasComments: Expected true or false"#, r#""#),
+        (r#"{"version":1,"root":".","questions":{"methods":[{"id":"a","type":"choice","instructions":"Ask","criteria":{"a":"One","b":"Two"},"flag":["c"]}]}}"#, r#"questions.methods[0]: Unknown flagged choice c in a"#, r#""#),
+        (r#"{"version":1,"root":".","questions":{"methods":[{"id":"a","type":"choice","instructions":"Ask","criteria":{"a":"One","b":"Two"},"minConfidence":2}]}}"#, r#"questions.methods[0]: minConfidence: Expected a probability between 0 and 1"#, r#""#),
+        (r#"{"version":1,"root":".","questions":{"methods":[{"id":"a","type":"choice","instructions":"Ask","criteria":{"a":"One","b":"Two"},"minConcernProbability":-1}]}}"#, r#"questions.methods[0]: minConcernProbability: Expected a probability between 0 and 1"#, r#""#),
+        (r#"{"version":1,"root":".","questions":{"methods":[{"id":"a","type":"choice","instructions":"Ask","criteria":{"a":"One","b":"Two"},"reviewQueues":[]}]}}"#, r#"questions.methods[0]: reviewQueues: review queues must be an object"#, r#""#),
+        (r#"{"version":1,"root":".","questions":{"methods":[{"id":"a","type":"choice","instructions":"Ask","criteria":{"a":"One","b":"Two"},"reviewQueues":{"a":"inbox"}}]}}"#, r#"questions.methods[0]: reviewQueues: Unknown review queue: inbox"#, r#"Choose findings, context, documentation"#),
+        (r#"{"version":1,"root":".","questions":{"methods":[{"id":"a","type":"choice","instructions":"Ask","criteria":{"a":"One","b":"Two"},"reviewQueues":{"c":"context"}}]}}"#, r#"questions.methods[0]: Unknown review queue choice c in a"#, r#""#),
+        (r#"{"version":1,"root":".","questions":{"methods":[{"id":"a","type":"choice","instructions":"Ask","criteria":{"a":"One"}}]}}"#, r#"questions.methods[0]: Question a needs at least two choices"#, r#""#),
+        (r#"{"version":1,"root":".","questions":{"methods":[{"id":"a","type":"choice","instructions":"Ask","criteria":{"a":"One","b":"Two"}},{"id":"a","type":"choice","instructions":"Ask","criteria":{"a":"One","b":"Two"}}]}}"#, r#"Duplicate question ID in methods"#, r#""#),
+        (r#"{"version":1,"root":".","questions":{"files":[{"id":"a","type":"choice","instructions":"Ask","criteria":{"a":"One","b":"Two"}},{"id":"b","type":1,"instructions":"Ask","criteria":{"a":"One","b":"Two"}}]}}"#, r#"questions.files[1]: Question type must be choice"#, r#""#),
+        (r#"{"version":1,"root":".","questions":{"methods":[{"id":"a","type":"choice","instructions":"Ask","criteria":{"c0":"x","c1":"x","c2":"x","c3":"x","c4":"x","c5":"x","c6":"x","c7":"x","c8":"x","c9":"x","c10":"x","c11":"x","c12":"x","c13":"x","c14":"x","c15":"x","c16":"x","c17":"x","c18":"x","c19":"x","c20":"x","c21":"x","c22":"x","c23":"x","c24":"x","c25":"x","c26":"x","c27":"x","c28":"x","c29":"x","c30":"x","c31":"x","c32":"x","c33":"x","c34":"x","c35":"x","c36":"x","c37":"x","c38":"x","c39":"x","c40":"x","c41":"x","c42":"x","c43":"x","c44":"x","c45":"x","c46":"x","c47":"x","c48":"x","c49":"x","c50":"x","c51":"x","c52":"x","c53":"x","c54":"x","c55":"x","c56":"x","c57":"x","c58":"x","c59":"x","c60":"x","c61":"x","c62":"x","c63":"x","c64":"x","c65":"x","c66":"x","c67":"x","c68":"x","c69":"x","c70":"x","c71":"x","c72":"x","c73":"x","c74":"x","c75":"x","c76":"x","c77":"x","c78":"x","c79":"x","c80":"x","c81":"x","c82":"x","c83":"x","c84":"x","c85":"x","c86":"x","c87":"x","c88":"x","c89":"x","c90":"x","c91":"x","c92":"x","c93":"x","c94":"x","c95":"x","c96":"x","c97":"x","c98":"x","c99":"x","c100":"x","c101":"x","c102":"x","c103":"x","c104":"x","c105":"x","c106":"x","c107":"x","c108":"x","c109":"x","c110":"x","c111":"x","c112":"x","c113":"x","c114":"x","c115":"x","c116":"x","c117":"x","c118":"x","c119":"x","c120":"x","c121":"x","c122":"x","c123":"x","c124":"x","c125":"x","c126":"x","c127":"x","c128":"x","c129":"x","c130":"x","c131":"x","c132":"x","c133":"x","c134":"x","c135":"x","c136":"x","c137":"x","c138":"x","c139":"x","c140":"x","c141":"x","c142":"x","c143":"x","c144":"x","c145":"x","c146":"x","c147":"x","c148":"x","c149":"x","c150":"x","c151":"x","c152":"x","c153":"x","c154":"x","c155":"x","c156":"x","c157":"x","c158":"x","c159":"x","c160":"x","c161":"x","c162":"x","c163":"x","c164":"x","c165":"x","c166":"x","c167":"x","c168":"x","c169":"x","c170":"x","c171":"x","c172":"x","c173":"x","c174":"x","c175":"x","c176":"x","c177":"x","c178":"x","c179":"x","c180":"x","c181":"x","c182":"x","c183":"x","c184":"x","c185":"x","c186":"x","c187":"x","c188":"x","c189":"x","c190":"x","c191":"x","c192":"x","c193":"x","c194":"x","c195":"x","c196":"x","c197":"x","c198":"x","c199":"x","c200":"x","c201":"x","c202":"x","c203":"x","c204":"x","c205":"x","c206":"x","c207":"x","c208":"x","c209":"x","c210":"x","c211":"x","c212":"x","c213":"x","c214":"x","c215":"x","c216":"x","c217":"x","c218":"x","c219":"x","c220":"x","c221":"x","c222":"x","c223":"x","c224":"x","c225":"x","c226":"x","c227":"x","c228":"x","c229":"x","c230":"x","c231":"x","c232":"x","c233":"x","c234":"x","c235":"x","c236":"x","c237":"x","c238":"x","c239":"x","c240":"x","c241":"x","c242":"x","c243":"x","c244":"x","c245":"x","c246":"x","c247":"x","c248":"x","c249":"x","c250":"x","c251":"x","c252":"x","c253":"x","c254":"x","c255":"x"}}]},"model":"clef"}"#, r#"Question a exceeds @cf/cloudflare/clef's limit of 255 choices"#, r#""#),
+    ]
+    for c in cases {
+        let (message, hint) = config_failure(c.0)
+        assert message == c.1
+        assert hint == c.2
+    }
+}
+
+test "config: run report retention and request payload retention are validated with safe defaults" {
+    let base = r#"{"version":1,"root":".","questions":{}"#
+    let c = parse_config(parse_js("$base}")?)?
+    assert c.keep_run_reports == 20 && !c.keep_request_payloads
+    let wide = parse_config(parse_js("$base,\"keepRunReports\":1000,\"keepRequestPayloads\":true}")?)?
+    assert wide.keep_run_reports == 1000 && wide.keep_request_payloads
+    assert parse_config(parse_js("$base,\"keepRunReports\":1}")?)?.keep_run_reports == 1
+    for bad in ["0", "-1", "1001", "2.5", "\"5\"", "true"] {
+        assert config_failure("$base,\"keepRunReports\":$bad}").0 == "keepRunReports must be an integer between 1 and 1000"
+    }
+    assert config_failure("$base,\"keepRequestPayloads\":\"true\"}").0 == "keepRequestPayloads: Expected true or false"
+}
+
+test "config: omitted settings and question fields take the TypeScript defaults" {
+    let c = parse_config(parse_js(r#"{"version":1,"root":".","questions":{"tests":[{"id":"a","type":"choice","instructions":"Ask","criteria":{"b":"Two","a":"One"}}]}}"#)?)?
+    assert c.model == "jev-1.13.0"
+    assert same_texts(c.include, DEFAULT_INCLUDE) && same_texts(c.exclude, DEFAULT_EXCLUDE)
+    assert c.max_questions == 32 && c.max_request_bytes == 100000
+    assert c.questions.len() == 7
+    let q = c.questions[3][0].clone()
+    assert q.context == "class" && same_texts(q.include, ["**"]) && q.context_files.is_empty()
+    assert !q.has_comments && q.flag.is_empty() && q.min_confidence == 0.0
+    assert q.min_concern_probability.is_none() && q.review_queues.is_none()
+    assert q.criteria[0].0 == "b"
+}
+
+test "config: criteria keep JavaScript's member order, array-index keys first" {
+    let c = parse_config(parse_js(r#"{"version":1,"root":".","questions":{"methods":[{"id":"a","type":"choice","instructions":"Ask","criteria":{"z":"Z","2":"Two","1":"One"}}]}}"#)?)?
+    let names: Vec<str> = []
+    for pair in c.questions[0][0].criteria { names.push(pair.0.clone()) }
+    assert same_texts(names, ["1", "2", "z"])
+}
+
+test "config: review models resolve to their providers, identities and limits" {
+    let clef = resolve_model("clef")?
+    assert clef.id == "@cf/cloudflare/clef" && clef.provider == .Cloudflare && clef.request_model == "clef"
+    assert clef.max_questions == .Some(64) && clef.max_choices == .Some(255) && clef.max_request_bytes == .Some(13631488)
+    assert clef.url_variable == "CLEF_API_URL" && clef.key_variable == "CLEF_API_KEY" && clef.endpoint_name == "Clef endpoint"
+    let flash = resolve_model("@cf/cloudflare/clef-flash")?
+    assert flash.id == "@cf/cloudflare/clef-flash" && flash.url_variable == "CLEF_FLASH_API_URL" && flash.endpoint_name == "Clef Flash endpoint"
+    let jev = resolve_model("jev-next")?
+    assert jev.id == "jev-next" && jev.provider == .TypeSafe && jev.max_choices.is_none()
+    assert jev.url_variable == "TYPESAFE_API_URL" && jev.key_variable == "TYPESAFE_API_KEY"
+    assert jev.default_url == .Some("https://api.typesafe.ai/v1/systemone")
+    let refused = model_refusal("@cf/meta/llama")
+    assert refused.message == "Unsupported Cloudflare review model: @cf/meta/llama" && refused.hint == "Choose clef or clef-flash"
+    let c = parse_config(parse_js(r#"{"version":1,"root":".","model":"jev-next","questions":{}}"#)?)?
+    assert c.model == "jev-next"
+}
+
+test "config: presets give the TypeScript default configurations" {
+    assert checksum(std.bytes.of_str(compact_json(config_json(default_config("proj", "naming")?)))) == "30cb67b559471bec84391a1a72a6d64c2cc6c82797de83aad0afde80586c83f1"
+    assert checksum(std.bytes.of_str(compact_json(config_json(default_config("proj", "all")?)))) == "86fb2cc03bb1e8b56c4c48e1793ee1ec7cb442be538e82bae55f7e102d1f3ceb"
+    assert preset_questions(["all"])?.len() == 8
+    let replaced = preset_refusal(["comments"])
+    assert replaced.message == "Unknown preset: comments"
+    assert replaced.hint == "The broad comments and tests presets were replaced by comment-contradictions, contract-explanations, test-meaningfulness and test-promises"
+    let unknown = preset_refusal(["naming", "nope"])
+    assert unknown.message == "Unknown preset: nope"
+    assert unknown.hint == "Choose naming, architecture, translations, changes, comment-contradictions, contract-explanations, test-meaningfulness, test-promises or all"
+}
+
+test "config: unmodified version-1 bundled questions are upgraded, keeping a customised flag" {
+    let doc = r#"{"version":1,"root":".","questions":{"methods":[{"id":"naming-accuracy","type":"choice","context":"class","instructions":"Evaluate how well the named GDScript method matches its actual implementation. Judge semantic accuracy, not personal naming style. Leading underscores, British spelling and conventional Godot lifecycle callbacks are valid. Allow test framework hooks and intentional base-contract stubs. A test name should describe what its assertions exercise. Do not assume comments prove behaviour or guess what unresolved external methods do.","criteria":{"matches":"The name accurately conveys the primary behaviour or return value in its class context. It need not list every implementation detail or guard.","too_vague":"The name is compatible with the behaviour but fails to communicate its specific purpose, even with its class context. No concrete contradiction is present.","misleading":"The implementation materially contradicts the behaviour, return value, or side-effect expectations conveyed by the name.","insufficient_context":"The supplied source does not establish enough of the behaviour or naming contract to judge, for example an unresolved external implementation or ambiguous override contract."},"flag":["misleading","too_vague"]}],"files":[{"id":"naming-accuracy","type":"choice","context":"class","instructions":"Evaluate how well the named GDScript method matches its actual implementation. Judge semantic accuracy, not personal naming style. Leading underscores, British spelling and conventional Godot lifecycle callbacks are valid. Allow test framework hooks and intentional base-contract stubs. A test name should describe what its assertions exercise. Do not assume comments prove behaviour or guess what unresolved external methods do.","criteria":{"matches":"The name accurately conveys the primary behaviour or return value in its class context. It need not list every implementation detail or guard.","too_vague":"The name is compatible with the behaviour but fails to communicate its specific purpose, even with its class context. No concrete contradiction is present.","misleading":"The implementation materially contradicts the behaviour, return value, or side-effect expectations conveyed by the name.","insufficient_context":"The supplied source does not establish enough of the behaviour or naming contract to judge, for example an unresolved external implementation or ambiguous override contract."},"flag":["misleading"]}],"classes":[{"id":"comment-accuracy","type":"choice","context":"class","hasComments":true,"instructions":"Do the target method's comments accurately describe its actual behaviour? Judge factual claims, including guards and side effects; ignore writing style and missing comments.","criteria":{"accurate":"The factual claims agree with the implementation.","contradicted":"At least one factual claim conflicts with the code.","insufficient_context":"The supplied implementation does not establish whether the claims hold."},"flag":["contradicted"]}]}}"#
+    let c = parse_config(parse_js(doc)?)?
+    assert checksum(std.bytes.of_str(compact_json(config_json(c)))) == "82f8ac590e23497e6369c8349aff0cef6e898fab24cb3ad4a8ec28c4f5f261b6"
+    assert same_texts(c.questions[2][0].flag, ["misleading"])
+    assert same_texts(c.questions[0][0].flag, ["misleading", "too_vague", "needs_explanation"])
+}

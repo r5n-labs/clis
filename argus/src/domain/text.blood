@@ -1,0 +1,51 @@
+namespace argus
+
+priv const NBSP: u32 = 0xA0
+priv const OGHAM_SPACE: u32 = 0x1680
+priv const EN_QUAD: u32 = 0x2000
+priv const HAIR_SPACE: u32 = 0x200A
+priv const LINE_SEPARATOR: u32 = 0x2028
+priv const PARAGRAPH_SEPARATOR: u32 = 0x2029
+priv const NARROW_NBSP: u32 = 0x202F
+priv const MEDIUM_MATH_SPACE: u32 = 0x205F
+priv const IDEOGRAPHIC_SPACE: u32 = 0x3000
+priv const BYTE_ORDER_MARK: u32 = 0xFEFF
+priv const TAB: u32 = 9
+priv const CARRIAGE_RETURN: u32 = 13
+priv const SPACE: u32 = 32
+
+/// Whether `c` is white space to JavaScript's `trim` and `\s`.
+priv fn is_js_space(c: u32) -> bool {
+    if c >= TAB && c <= CARRIAGE_RETURN { return true }
+    if c == SPACE || c == NBSP || c == OGHAM_SPACE { return true }
+    if c >= EN_QUAD && c <= HAIR_SPACE { return true }
+    c == LINE_SEPARATOR || c == PARAGRAPH_SEPARATOR || c == NARROW_NBSP || c == MEDIUM_MATH_SPACE || c == IDEOGRAPHIC_SPACE || c == BYTE_ORDER_MARK
+}
+
+/// Whether `s` holds nothing but JavaScript white space, so `s.trim()` is empty.
+priv fn is_js_blank(s: str) -> bool {
+    loop (at: u64 = 0) {
+        if at >= s.len() { break true }
+        let (c, width) = char_at(s, at)
+        if !is_js_space(c) { break false }
+        continue(at + width)
+    }
+}
+
+/// `items` joined by `separator`.
+priv fn joined(items: [str], separator: str) -> str {
+    let out = ""
+    for i in 0..items.len() {
+        if i > 0 { out.push(separator) }
+        out.push(items[i])
+    }
+    out
+}
+
+/// Whether `items` holds `item`.
+priv fn has_text(items: [str], item: str) -> bool {
+    for candidate in items {
+        if candidate == item { return true }
+    }
+    false
+}
