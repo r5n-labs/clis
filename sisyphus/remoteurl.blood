@@ -1,0 +1,184 @@
+namespace sisyphus
+
+priv const URL_HEX_DIGITS: str = "0123456789ABCDEF"
+priv const HIGH_NIBBLE_SHIFT: u8 = 4
+priv const LOW_NIBBLE_MASK: u8 = 15
+priv const ASCII_LIMIT: u8 = 128
+priv const DELETE_BYTE: u8 = 127
+priv const FULLWIDTH_FIRST: u32 = 65281
+priv const FULLWIDTH_LAST: u32 = 65374
+priv const FULLWIDTH_OFFSET: u32 = 65248
+priv const IDEOGRAPHIC_FULL_STOP: u32 = 12290
+priv const FULLWIDTH_FULL_STOP: u32 = 65294
+priv const HALFWIDTH_FULL_STOP: u32 = 65377
+priv const FULL_STOP: u32 = 46
+priv const CREDENTIALS_MESSAGE: str = "Push URL contains embedded credentials"
+priv const CREDENTIALS_HINT: str = "Configure git authentication outside the remote URL"
+
+priv fn is_special_url_scheme(scheme: str) -> bool {
+    match scheme {
+        "http" | "https" | "ws" | "wss" | "ftp" | "file" => true,
+        _ => false,
+    }
+}
+
+/// Whether `pathToFileURL` writes byte `b` of a path as `%XX`.
+priv fn is_file_url_escaped(b: u8) -> bool {
+    b <= ' ' || b == DELETE_BYTE || b >= ASCII_LIMIT || b == '"' || b == '#' || b == '%' || b == '<' || b == '>' || b == '?' || b == '[' || b == '\\' || b == ']' || b == '^' || b == '`' || b == '{' || b == '|' || b == '}' || b == '~'
+}
+
+/// The `href` of `pathToFileURL(path)` for the absolute, normalised POSIX `path`.
+priv fn file_url_of_path(path: str) -> str {
+    let out = "file://"
+    let from: u64 = 0
+    for i in 0..path.len() {
+        let b = path.byte(i)
+        if !is_file_url_escaped(b) { continue }
+        if from < i { out.push(path[from..i]) }
+        let high = (b >> HIGH_NIBBLE_SHIFT).to_u64()
+        let low = (b & LOW_NIBBLE_MASK).to_u64()
+        out.push("%${URL_HEX_DIGITS[high..high + 1]}${URL_HEX_DIGITS[low..low + 1]}")
+        from = i + 1
+    }
+    if from < path.len() { out.push(path[from..]) }
+    out
+}
+
+/// `path` resolved against `base` as `path.resolve` does on POSIX, without a trailing slash.
+priv fn resolve_posix(base: str, path: str) -> str {
+    let joined: str = if path.starts_with("/") { path.clone() } else { "$base/$path" }
+    let segments: Vec<str> = []
+    for part in joined.split("/") {
+        if part.is_empty() || part == "." { continue }
+        if part == ".." {
+            if !segments.is_empty() { segments.truncate(segments.len() - 1) }
+            continue
+        }
+        segments.push(part.clone())
+    }
+    "/${join(segments, "/")}"
+}
+
+/// `host` mapped as UTS #46 maps fullwidth forms, ideographic full stops and case.
+priv fn map_idna_host(host: str) -> str {
+    let out = ""
+    for code: u32 in host.chars() {
+        let mapped: u32 = if code >= FULLWIDTH_FIRST && code <= FULLWIDTH_LAST {
+            code - FULLWIDTH_OFFSET
+        } else if code == IDEOGRAPHIC_FULL_STOP || code == FULLWIDTH_FULL_STOP || code == HALFWIDTH_FULL_STOP {
+            FULL_STOP
+        } else {
+            code
+        }
+        std.text.push_char(mut out, std.text.Char(mapped))
+    }
+    std.text.lower(out)
+}
+
+priv fn has_non_ascii(text: str) -> bool {
+    for i in 0..text.len() {
+        if text.byte(i) >= ASCII_LIMIT { return true }
+    }
+    false
+}
+
+/// `raw` with the non-ASCII host of a special-scheme URL mapped by `map_idna_host`, which
+/// `std.url` leaves to its callers; anything else unchanged.
+priv fn with_mapped_host(raw: str) -> str {
+    if !has_non_ascii(raw) { return raw.clone() }
+    let colon: u64 = raw.find(":") ?? std.u64.MAX
+    if colon == std.u64.MAX { return raw.clone() }
+    let scheme = js_trim(raw[..colon]).lower()
+    if !is_special_url_scheme(scheme) || scheme == "file" { return raw.clone() }
+    let start = loop (i: u64 = colon + 1) {
+        if i >= raw.len() || (raw.byte(i) != '/' && raw.byte(i) != '\\') { break i }
+        continue(i + 1)
+    }
+    let end = loop (i: u64 = start) {
+        if i >= raw.len() { break i }
+        let b = raw.byte(i)
+        if b == '/' || b == '\\' || b == '?' || b == '#' { break i }
+        continue(i + 1)
+    }
+    let authority: str = raw[start..end].clone()
+    let at: u64 = authority.rfind("@") ?? std.u64.MAX
+    let host_start: u64 = if at == std.u64.MAX { 0 } else { at + 1 }
+    let tail: str = authority[host_start..].clone()
+    let host_end: u64 = if tail.starts_with("[") { tail.len() } else { tail.rfind(":") ?? tail.len() }
+    let host: str = tail[..host_end].clone()
+    if !has_non_ascii(host) { return raw.clone() }
+    "${raw[..start + host_start]}${map_idna_host(host)}${raw[start + host_start + host_end..]}"
+}
+
+/// The `href` of `url` without its query and fragment.
+priv fn href_without_search(url: std.url.Url) -> str {
+    let query: u64 = if url.query is .Some(q) { q.len() + 1 } else { 0 }
+    let fragment: u64 = if url.fragment is .Some(f) { f.len() + 1 } else { 0 }
+    url.text[..url.text.len() - query - fragment].clone()
+}
+
+priv fn is_regex_space(b: u8) -> bool {
+    b == ' ' || b == '\t' || b == '\n' || b == '\r' || b == 11 || b == 12
+}
+
+priv fn scp_host_rest(text: str) -> Option<(str, str)> {
+    let colon = loop (i: u64 = 0) {
+        if i >= text.len() { break std.u64.MAX }
+        let b = text.byte(i)
+        if b == ':' { break i }
+        if b == '/' || is_regex_space(b) { break std.u64.MAX }
+        continue(i + 1)
+    }
+    if colon == std.u64.MAX || colon == 0 || colon + 1 >= text.len() { return .None }
+    let rest: str = text[colon + 1..].clone()
+    for i in 0..rest.len() {
+        if rest.byte(i) == '\n' || rest.byte(i) == '\r' { return .None }
+    }
+    .Some((text[..colon].clone(), rest))
+}
+
+/// The user, host and path of the scp-like `raw`, matched as
+/// `/^(?:([^@/\s]+)@)?([^:/\s]+):(.+)$/` matches it.
+priv fn scp_parts(raw: str) -> Option<(str, str, str)> {
+    let at: u64 = raw.find("@") ?? std.u64.MAX
+    if at != std.u64.MAX && at > 0 {
+        let user: str = raw[..at].clone()
+        let user_ok = loop (i: u64 = 0) {
+            if i >= user.len() { break true }
+            if user.byte(i) == '/' || is_regex_space(user.byte(i)) { break false }
+            continue(i + 1)
+        }
+        if user_ok {
+            let tail: str = raw[at + 1..].clone()
+            let after = scp_host_rest(tail)
+            if after is .Some(found) { return .Some((user, found.0.clone(), found.1.clone())) }
+        }
+    }
+    let found = scp_host_rest(raw)?
+    .Some(("", found.0, found.1))
+}
+
+/// The URL a push destination is recorded under, as `canonicalizeRemoteUrl` computes it: a URL
+/// without query and fragment, an scp-like remote as an `ssh://` URL, or a local path as a
+/// `file:` URL against `root`. A URL with embedded credentials is refused.
+priv fn canonical_remote_url(raw: str, root: str) -> str fails { Fault } {
+    let parsed = try std.url.parse(with_mapped_host(raw))
+    if parsed is .Ok(url) {
+        let ssh = url.scheme == "ssh" || url.scheme == "git+ssh"
+        let colon = url.userinfo.find(":") ?? url.userinfo.len()
+        let has_password = colon + 1 < url.userinfo.len()
+        if has_password || (colon > 0 && !ssh) {
+            fail Fault { tag: EXIT_TAG, message: CREDENTIALS_MESSAGE, hint: CREDENTIALS_HINT }
+        }
+        return href_without_search(url)
+    }
+    if scp_parts(raw) is .Some(scp) {
+        let user: str = if scp.0.is_empty() { "" } else { "${scp.0}@" }
+        let path = loop (i: u64 = 0) {
+            if i >= scp.2.len() || scp.2.byte(i) != '/' { break scp.2[i..].clone() }
+            continue(i + 1)
+        }
+        return "ssh://$user${scp.1.lower()}/$path"
+    }
+    file_url_of_path(resolve_posix(root, raw))
+}

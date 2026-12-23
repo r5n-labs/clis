@@ -106,3 +106,43 @@ priv fn run_remote_git(root: str, args: [str], interactive: bool, context: str) 
     let cause: str = if detail.is_empty() { "git exited with ${r.code}" } else { detail }
     fail Fault { tag: GIT_TAG, message: "$context: $cause", causes: [cause] }
 }
+
+/// The command that runs `git <args>` in `root` with the remote overrides added.
+priv fn remote_git_command(root: str, args: [str], interactive: bool) -> std.sys.Command needs { std.sys.Process, std.sys.Fs, std.sys.Env, Child } {
+    let overrides = remote_git_overrides(root, interactive)
+    if overrides.is_empty() { return child_command("git", args, root) }
+    let words: Vec<str> = overrides
+    words.push("git")
+    for a in args {
+        words.push(a.clone())
+    }
+    child_command("env", words, root)
+}
+
+/// Runs `git <args>` like `run_remote_git`, recording the running process as the release push
+/// for the run lock and clearing the record once it has finished, whatever happened.
+priv fn run_observed_remote_git(root: str, args: [str], interactive: bool, context: str, own: OwnProcess) needs { std.sys.Process, std.sys.Fs, std.sys.Env, Child } fails { Fault } {
+    let cmd = remote_git_command(root, args, interactive)
+    let child = std.sys.spawn_stdin(cmd) catch {
+        std.sys.IoError { kind, .. } => {
+            let cleared = try clear_release_push(root)
+            if cleared is .Err(f) { fail f }
+            fail Fault { tag: GIT_TAG, message: "$context: ${kind.message()}", causes: [kind.message()] }
+        },
+    }
+    child.close_stdin()
+    let recorded = try record_release_push(root, child.pid().to_u64(), own)
+    let closed = try std.sys.PipeChild.close(move child)
+    let cleared = try clear_release_push(root)
+    if cleared is .Err(f) { fail f }
+    if recorded is .Err(f) { fail f }
+    let .Ok(out) = closed else {
+        if closed is .Err(e) { fail Fault { tag: GIT_TAG, message: "$context: ${e.kind.message()}", causes: [e.kind.message()] } }
+        fail Fault { tag: GIT_TAG, message: context.clone() }
+    }
+    let code = exit_code(out.status)
+    if code == 0 { return }
+    let stderr = js_trim(out.stderr)
+    let detail: str = if stderr.is_empty() { "Failed with exit code $code" } else { stderr }
+    fail Fault { tag: "Error", message: "$context: $detail", causes: [detail] }
+}

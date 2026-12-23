@@ -11,11 +11,12 @@ pub struct CreatedCommit {
     pub reference: Option<str> = .None
 }
 
-/// A failure of a step, worded as `runInContext` words it: `<context>: <git's stderr>`.
+/// A failure of a step, worded as `runInContext` words it: `<context>: <git's stderr>`, or
+/// `<context>: Failed with exit code <n>` when git printed nothing on stderr.
 priv fn in_context(context: str, r: GitResult) -> Fault {
-    let detail = js_trim(r.stderr)
-    let message: str = if detail.is_empty() { context.clone() } else { "$context: $detail" }
-    Fault { tag: "Error", message, hint: "", causes: [detail] }
+    let stderr = js_trim(r.stderr)
+    let detail: str = if stderr.is_empty() { "Failed with exit code ${r.code}" } else { stderr }
+    Fault { tag: "Error", message: "$context: $detail", hint: "", causes: [detail] }
 }
 
 priv fn git_in_context(cwd: str, args: [str], context: str) -> str needs { std.sys.Fs, std.sys.Process, Child } fails { Fault } {

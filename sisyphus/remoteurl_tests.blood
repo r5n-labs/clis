@@ -1,0 +1,115 @@
+namespace sisyphus
+
+priv const URL_ROOT: str = "/work/root dir"
+priv const SELF_HOSTED_URL: str = "git@ghe.example.com:acme/app.git"
+priv const SELF_HOSTED_API: str = "https://ghe.example.com/api/v3"
+
+/// Remote URLs and the canonical URL `canonicalizeRemoteUrl` records for each against `URL_ROOT`.
+priv fn canonical_url_cases() -> Vec<(str, str)> {
+    [
+        ("https://GitHub.com/Owner/Repo.git", "https://github.com/Owner/Repo.git"),
+        ("https://github.com:443/o/r.git?x=1#f", "https://github.com/o/r.git"),
+        ("https://host/a/./b/../c?q", "https://host/a/c"),
+        ("https://host", "https://host/"),
+        ("http://host:80/r", "http://host/r"),
+        ("https://host:0080/r", "https://host:80/r"),
+        (" https://host/r ", "https://host/r"),
+        ("HTTPS://host/a b/%7e/ü", "https://host/a%20b/%7e/%C3%BC"),
+        ("https://0x7f.1/r", "https://127.0.0.1/r"),
+        ("https://[0:0::1]:8080/r", "https://[::1]:8080/r"),
+        ("https://BÜCHER.example/r", "https://xn--bcher-kva.example/r"),
+        ("https://bücher.example/r", "https://xn--bcher-kva.example/r"),
+        ("https://ＧｉｔＨｕｂ.com/r", "https://github.com/r"),
+        ("https://github。com/r", "https://github.com/r"),
+        ("ssh://git@GitHub.com/o/r.git", "ssh://git@GitHub.com/o/r.git"),
+        ("git+ssh://git@github.com:22/o/r", "git+ssh://git@github.com:22/o/r"),
+        ("ssh://hö/r", "ssh://h%C3%B6/r"),
+        ("git://Example.com/x", "git://Example.com/x"),
+        ("file:///tmp/a/../b/r.git", "file:///tmp/b/r.git"),
+        ("file://localhost/srv/r.git", "file:///srv/r.git"),
+        ("custom:opaque", "custom:opaque"),
+        ("host:/abs", "host:/abs"),
+        ("github.com:owner/repo", "github.com:owner/repo"),
+        ("git@GitHub.com:Owner/Repo.git", "ssh://git@github.com/Owner/Repo.git"),
+        ("git@host://x", "ssh://git@host/x"),
+        ("/srv/git/repo.git", "file:///srv/git/repo.git"),
+        ("../other repo/r.git/", "file:///work/other%20repo/r.git"),
+        ("repos/[x]#1?%~^|.git", "file:///work/root%20dir/repos/%5Bx%5D%231%3F%25%7E%5E%7C.git"),
+    ]
+}
+
+/// Remote URLs refused for their embedded credentials.
+priv fn credential_url_cases() -> Vec<str> {
+    ["https://user@host/r", "https://u:p@host/r", "ssh://u:p@host/r", "git+ssh://:p@host/r"]
+}
+
+/// What `canonical_remote_url` gives for `raw`: the URL, or `ERR:` and the failure.
+priv fn canonical_outcome(raw: str) -> str {
+    let r = try canonical_remote_url(raw, URL_ROOT)
+    if r is .Ok(url) { return url.clone() }
+    "ERR:${fault_of(move r).message}"
+}
+
+test "push: computes the canonical URL of a push remote as URL.href, the scp pattern and pathToFileURL do" {
+    for c in canonical_url_cases() {
+        let got = canonical_outcome(c.0)
+        if got != c.1 { fail fault("Mismatch", "${c.0}: expected ${c.1}, got $got", "") }
+    }
+    assert canonical_outcome("ssh://git@host/r") == "ssh://git@host/r"
+    for raw in credential_url_cases() {
+        let r = try canonical_remote_url(raw, URL_ROOT)
+        let f = fault_of(move r)
+        assert f.tag == EXIT_TAG && f.message == "Push URL contains embedded credentials" && f.hint == "Configure git authentication outside the remote URL"
+    }
+}
+
+@timeout(ms: 300000)
+test "push: matches the TypeScript canonical URL for every case" {
+    provide { std.sys.Host } {
+        provide { Child.Fixed(git_test_env()) } {
+            let t = std.r#test.TempDir.with_prefix("sis-url")?
+            defer std.r#test.TempDir.close_quiet(move t)
+            let repo = checkout_root()?
+            let raws: Vec<str> = []
+            for c in canonical_url_cases() {
+                raws.push(quote(c.0))
+            }
+            for raw in credential_url_cases() {
+                raws.push(quote(raw))
+            }
+            let module = quote("$repo/packages/sisyphus/src/services/release/remote-url.ts")
+            let script = "const { resolveRemoteDestination } = await import($module);\nconst out = [];\nfor (const raw of [${join(raws, ", ")}]) {\n  try { out.push((await resolveRemoteDestination(raw, async () => ${quote(URL_ROOT)})).canonicalUrl); }\n  catch (error) { out.push(`ERR:$${error.message}`); }\n}\nconsole.log(out.join(\"\\n\"));\n"
+            let printed = bun_eval(t.path(), script)?
+            let expected = printed.split("\n")
+            let index: u64 = 0
+            for c in canonical_url_cases() {
+                let got = canonical_outcome(c.0)
+                if got != expected[index] { fail fault("Mismatch", "${c.0}: TypeScript ${expected[index]}, Blood $got", "") }
+                index = index + 1
+            }
+            for raw in credential_url_cases() {
+                let got = canonical_outcome(raw)
+                if got != expected[index] { fail fault("Mismatch", "$raw: TypeScript ${expected[index]}, Blood $got", "") }
+                index = index + 1
+            }
+        }
+    }
+}
+
+test "push: records the provider of a push destination and falls back to the recorded repository" {
+    provide { std.sys.Host } {
+        let settings = ProviderConfig { kind: "github", api_url: .Some(SELF_HOSTED_API) }
+        let d = resolve_remote_destination(SELF_HOSTED_URL, "/repository", .Some(settings.clone()))?
+        assert d.canonical_url == "ssh://git@ghe.example.com/acme/app.git" && d.provider == .Some("github") && d.owner == "acme" && d.repo == "app"
+        let .Some(info) = destination_provider(d, .Some(settings)) else { fail fault("Missing", "Expected a provider", "") }
+        assert info.provider == "github" && info.owner == "acme" && info.repo == "app" && info.host == .Some("ghe.example.com") && info.api_url == .Some(SELF_HOSTED_API)
+        let unknown = resolve_remote_destination(SELF_HOSTED_URL, "/repository", .None)?
+        assert unknown.canonical_url == "ssh://git@ghe.example.com/acme/app.git" && unknown.provider.is_none()
+        assert destination_provider(unknown, .None).is_none()
+        let moved = RemoteDestination { canonical_url: "ssh://git@github.com/other/repo.git", provider: .Some("github"), owner: "acme", repo: "app" }
+        let .Some(fallback) = destination_provider(moved, .None) else { fail fault("Missing", "Expected the recorded provider", "") }
+        assert fallback.provider == "github" && fallback.owner == "acme" && fallback.repo == "app" && fallback.host.is_none()
+        let github = resolve_remote_destination("https://github.com/fixture/repo.git", "/repository", .None)?
+        assert github.provider == .Some("github") && github.owner == "fixture" && github.repo == "repo"
+    }
+}

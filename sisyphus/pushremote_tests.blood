@@ -1,0 +1,158 @@
+namespace sisyphus
+
+/// The push remote `resolve_push_target` picks in `root`, or `ERR:` and the failure.
+priv fn push_target_outcome(root: str) -> str needs { std.sys.Fs, std.sys.Process, Child } {
+    let r = try resolve_push_target(root)
+    if r is .Ok(t) { return "${t.branch} -> ${t.remote}" }
+    let f = fault_of(move r)
+    "ERR:${f.message} | ${f.hint}"
+}
+
+@timeout(ms: 300000)
+test "push: resolves the push remote from pushRemote, pushDefault, the tracking remote or a lone origin" {
+    provide { std.sys.Host } {
+        provide { Child.Fixed(git_test_env()) } {
+            let t = std.r#test.TempDir.with_prefix("sis-push-remote")?
+            defer std.r#test.TempDir.close_quiet(move t)
+            let f = release_push_fixture(t.path(), true)?
+            let other = bare_remote("${f.dir}/other.git")?
+            let third = bare_remote("${f.dir}/third.git")?
+            assert push_target_outcome(f.root) == "main -> origin"
+            let _ = tgit(f.root, ["remote", "add", "other", other])?
+            assert push_target_outcome(f.root) == "ERR:No push remote is configured for branch main | Configure a branch push remote or remote.pushDefault"
+            let none = try resolve_push_remote(f.root, .None)
+            assert fault_of(move none).hint == "Configure remote.pushDefault"
+            let _ = tgit(f.root, ["config", "branch.main.remote", "other"])?
+            assert push_target_outcome(f.root) == "main -> other"
+            let _ = tgit(f.root, ["remote", "add", "third", third])?
+            let _ = tgit(f.root, ["config", "remote.pushDefault", "third"])?
+            assert push_target_outcome(f.root) == "main -> third"
+            let _ = tgit(f.root, ["config", "branch.main.pushRemote", "origin"])?
+            assert push_target_outcome(f.root) == "main -> origin"
+            let _ = tgit(f.root, ["config", "branch.main.pushRemote", "missing"])?
+            assert push_target_outcome(f.root).starts_with("ERR:Invalid push remote missing: ")
+            let _ = tgit(f.root, ["config", "branch.main.pushRemote", ""])?
+            assert push_target_outcome(f.root) == "ERR:Git config branch.main.pushRemote is empty | "
+            let _ = tgit(f.root, ["config", "--unset", "branch.main.pushRemote"])?
+            assert resolve_push_remote(f.root, .None)? == "third"
+            let _ = tgit(f.root, ["checkout", "-q", "--detach"])?
+            assert current_branch_name(f.root)?.is_none()
+            assert push_target_outcome(f.root) == "ERR:Cannot push a release from detached HEAD | Check out the branch that should receive the release"
+        }
+    }
+}
+
+@timeout(ms: 300000)
+test "push: refuses several push URLs, a remote that no longer matches its destination and moved release refs" {
+    provide { std.sys.Host } {
+        provide { Child.Fixed(git_test_env()) } {
+            let t = std.r#test.TempDir.with_prefix("sis-push-url")?
+            defer std.r#test.TempDir.close_quiet(move t)
+            let f = release_push_fixture(t.path(), true)?
+            let own = own_process()?
+            let l = push_ledger(f, own, true)?
+            let op = ledger_push(l)?
+            assert validated_push_url(f.root, op)? == f.remote
+            assert op.destination.canonical_url == "file://${std.sys.Fs.resolve(f.remote)?}" || op.destination.canonical_url == "file://${f.remote}"
+            validate_push_sources(f.root, op.refs)?
+            let other = bare_remote("${f.dir}/other.git")?
+            let _ = tgit(f.root, ["remote", "set-url", "--push", "origin", other])?
+            let changed = try validated_push_url(f.root, op)
+            let cf = fault_of(move changed)
+            assert cf.message == "Push remote origin no longer matches the recorded release destination" && cf.hint == "Restore the original remote before resuming the release"
+            let _ = tgit(f.root, ["remote", "set-url", "--add", "--push", "origin", f.remote])?
+            let several = try single_push_url(f.root, "origin")
+            let sf = fault_of(move several)
+            assert sf.message == "Push remote origin must have exactly one push URL, found 2" && sf.hint == "Remove additional push URLs before starting or resuming a release"
+            let _ = tgit(f.root, ["tag", "-f", PUSH_TAG, f.base.clone()])?
+            let moved = try validate_push_sources(f.root, op.refs)
+            let mf = fault_of(move moved)
+            assert mf.message == "Release ref $PUSH_TAG_REF points to ${f.base}, expected ${f.release}" && mf.hint == "Do not move release refs before the release completes"
+        }
+    }
+}
+
+@timeout(ms: 300000)
+test "push: pushes the branch and tags atomically with the push process recorded while git runs" {
+    provide { std.sys.Host } {
+        provide { Child.Fixed(git_test_env()) } {
+            let t = std.r#test.TempDir.with_prefix("sis-push-atomic")?
+            defer std.r#test.TempDir.close_quiet(move t)
+            let f = release_push_fixture(t.path(), true)?
+            let own = own_process()?
+            let l = push_ledger(f, own, true)?
+            let op = ledger_push(l)?
+            let record = push_record_path(f.root)?
+            let env = wrapped_git_env(f.dir, record)?
+            put("${f.dir}/expect-record", "")?
+            provide { Child.Fixed(env) } {
+                perform_atomic_push(f.root, op, false, own)?
+            }
+            assert remote_ref(f.remote, MAIN_REF) == f.release && remote_ref(f.remote, PUSH_TAG_REF) == f.release
+            assert push_count(f.dir) == 1
+            let seen = doc_of(file_text("${f.dir}/seen.json"))
+            assert js_string_of(field(seen, "hostname")) == own.hostname
+            assert !std.sys.Fs.exists(record)?
+            verify_remote_refs(f.root, op, op.refs, false)?
+        }
+    }
+}
+
+@timeout(ms: 300000)
+test "push: a rejected push is recorded as not applied and keeps the release abortable" {
+    provide { std.sys.Host } {
+        provide { Child.Fixed(git_test_env()) } {
+            let t = std.r#test.TempDir.with_prefix("sis-push-rejected")?
+            defer std.r#test.TempDir.close_quiet(move t)
+            let f = release_push_fixture(t.path(), true)?
+            let own = own_process()?
+            let l = push_ledger(f, own, true)?
+            let op = ledger_push(l)?
+            mark_push_state(mut l, .Started)?
+            install_hook(f.root, "pre-push", "exit 1")?
+            let pushed = try perform_atomic_push(f.root, op, false, own)
+            let failure = fault_of(move pushed)
+            assert failure.message.starts_with("Failed to atomically push release refs: ")
+            assert !std.sys.Fs.exists(push_record_path(f.root)?)?
+            let explained = explain_failed_push(mut l, op, f.root, false, failure) catch {
+                LedgerConflict { message } => fail fault("Conflict", message, ""),
+                _ => ?,
+            }
+            assert explained.tag == PUSH_NOT_APPLIED
+            assert explained.message == "Remote origin rejected the release push; no release ref reached origin"
+            assert explained.hint.starts_with("No release ref reached the remote. Run sis roll --abort")
+            assert explained.causes == [failure.message]
+            assert ledger_push(l)?.op.state is .Pending
+            assert ledger_push(active_ledger(f.root, own, false)?)?.op.state is .Pending
+            assert remote_ref(f.remote, MAIN_REF) == f.base
+            let unverified = try verify_remote_refs(f.root, op, op.refs, false)
+            let vf = fault_of(move unverified)
+            assert vf.message == "Cannot safely resume remote push: refs/heads/main is not at ${f.release}" && vf.hint == "The previous push may not have completed; inspect the remote refs manually"
+            assert read_remote_refs(f.root, op, op.refs, false)? == [(MAIN_REF, f.base.clone())]
+        }
+    }
+}
+
+@timeout(ms: 300000)
+test "push: reports both causes when the remote cannot be inspected after a failed push" {
+    provide { std.sys.Host } {
+        provide { Child.Fixed(git_test_env()) } {
+            let t = std.r#test.TempDir.with_prefix("sis-push-inspect")?
+            defer std.r#test.TempDir.close_quiet(move t)
+            let f = release_push_fixture(t.path(), true)?
+            let own = own_process()?
+            let l = push_ledger(f, own, true)?
+            let op = ledger_push(l)?
+            mark_push_state(mut l, .Started)?
+            let _ = tgit(f.root, ["remote", "set-url", "origin", "${f.dir}/elsewhere.git"])?
+            let failure = Fault { tag: "Error", message: "Failed to atomically push release refs: boom" }
+            let explained = explain_failed_push(mut l, op, f.root, false, failure) catch {
+                LedgerConflict { message } => fail fault("Conflict", message, ""),
+                _ => ?,
+            }
+            assert explained.tag == "AggregateError" && explained.message == "The release push failed and the remote refs could not be inspected afterwards"
+            assert explained.causes == ["Failed to atomically push release refs: boom", "Push remote origin no longer matches the recorded release destination"]
+            assert ledger_push(l)?.op.state is .Started
+        }
+    }
+}

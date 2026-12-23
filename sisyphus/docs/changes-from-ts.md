@@ -99,3 +99,10 @@ The Blood sisyphus keeps the features, `_tag`s, messages and JSON documents of t
 | Registry visibility probes of one round run one after another instead of concurrently. | Each probe keeps its own deadline-bound budget (at least five seconds), so a round of several unresponsive probes can overrun the timeout by that minimum per package; the TypeScript `Promise.all` overlapped them. |
 | `NPM_CONFIG_REGISTRY` and `npm_config_registry` are read from the environment child processes get. | It is the environment npm itself sees, and tests substitute it without changing the process environment. |
 | A failed `npm pack` or `npm view` subprocess names the command, its exit code and directory, with npm's stderr as a cause. | TypeScript passed Bun's generic `ShellError`; the context follows the repository rule for subprocess failures. |
+
+## Release commit, tags and push
+
+| Difference | Reason |
+| --- | --- |
+| The canonical push URL of a special-scheme remote with a non-ASCII host is computed after mapping fullwidth forms and ideographic full stops to ASCII and lowercasing the host; hosts that need other UTS #46 mappings (compatibility characters, decomposed sequences) get a canonical URL that differs from the one TypeScript records. | `std.url` performs no UTS #46 mapping or NFC normalisation and leaves them to callers. The difference fails closed: a release recorded by TypeScript is refused on resume as having a changed push remote, never pushed elsewhere. |
+| The release commit, its tags and the push take explicit inputs (the repository root, the commit plan, the ledger handle and a `LocalReleaseState`) instead of a shared session object. | Blood passes state explicitly; a ledger handle given as `mut` keeps a not-applied mark also when the step then fails, as the shared TypeScript ledger object does. |

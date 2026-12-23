@@ -1,0 +1,174 @@
+namespace sisyphus
+
+/// What a release run has changed locally so far, as `session.local` records it: whether the
+/// commit was made, the commit itself, the tags with the commit each names, and why rolling the
+/// run back is no longer safe.
+pub struct LocalReleaseState {
+    pub commit_created: bool = false
+    pub created_commit: Option<CreatedCommit> = .None
+    pub created_tags: Vec<str> = []
+    pub tag_targets: Vec<(str, str)> = []
+    pub rollback_blocked: Option<str> = .None
+}
+
+/// The release commit to make: the owned paths it commits, its message and author settings.
+pub struct ReleaseCommitPlan {
+    pub root: str
+    pub paths: Vec<str>
+    pub message: str
+    pub commit: CommitConfig
+}
+
+/// The tag of a release of `name` at `version`.
+priv fn release_tag(name: str, version: str) -> str {
+    "$name@$version"
+}
+
+priv fn is_email_byte(b: u8) -> bool {
+    b != '<' && b != '>' && b != '@' && !is_regex_space(b)
+}
+
+/// Whether `text` matches `/^[^\s<>@]+@[^\s<>@]+\.[^\s<>@]+$/`.
+priv fn is_commit_email(text: str) -> bool {
+    let at: u64 = text.find("@") ?? std.u64.MAX
+    if at == std.u64.MAX || at == 0 { return false }
+    let local: str = text[..at].clone()
+    let domain: str = text[at + 1..].clone()
+    for i in 0..local.len() {
+        if !is_email_byte(local.byte(i)) { return false }
+    }
+    if domain.len() < 3 { return false }
+    for i in 0..domain.len() {
+        if !is_email_byte(domain.byte(i)) { return false }
+    }
+    for i in 1..domain.len() - 1 {
+        if domain.byte(i) == '.' { return true }
+    }
+    false
+}
+
+/// The `--author` arguments for the configured release author; none when neither name nor email
+/// is set, and refused when only one is or the email is malformed.
+priv fn commit_author_args(c: CommitConfig) -> Vec<str> fails { Fault } {
+    let author = js_trim(c.author)
+    let email = js_trim(c.email.clone() ?? "")
+    if author.is_empty() && email.is_empty() { return [] }
+    if author.is_empty() || !is_commit_email(email) {
+        fail Fault { tag: EXIT_TAG, message: "Invalid release commit author", hint: "Set valid commit.author and commit.email" }
+    }
+    ["--author", "$author <$email>"]
+}
+
+/// The committer environment of the release commit: the configured author as committer.
+priv fn committer_overrides(c: CommitConfig) -> Vec<str> {
+    if c.author.is_empty() { return [] }
+    let vars: Vec<str> = ["GIT_COMMITTER_NAME=${c.author}"]
+    if c.email is .Some(e) {
+        if !e.is_empty() { vars.push("GIT_COMMITTER_EMAIL=$e") }
+    }
+    vars
+}
+
+/// The release commit message: the configured subject template, then the release digest.
+priv fn local_release_message(commit: CommitConfig, changelog: ChangelogConfig, merged_message: str, stones: [Stone], released: [Released]) -> str {
+    let subject = expand_subject_template(commit.message, merged_message, released)
+    "$subject\n\n${release_commit_body(release_digest(stones, released, changelog.sections))}"
+}
+
+priv fn aggregate(message: str, causes: [Fault]) -> Fault {
+    let texts: Vec<str> = []
+    for c in causes {
+        texts.push(c.message.clone())
+    }
+    Fault { tag: "AggregateError", message: message.clone(), causes: texts }
+}
+
+/// The failure to raise after the release commit failed with `failure`: the owned paths are
+/// unstaged again, unless a hook changed them after staging (`staged` is their fingerprint then),
+/// which blocks rolling the run back.
+priv fn restore_index_after_failed_commit(mut local: LocalReleaseState, root: str, paths: [str], staged: Option<str>, failure: Fault) -> Fault needs { std.sys.Fs, std.sys.Process, Child } {
+    if staged is .Some(fingerprint) {
+        let current = try owned_fingerprint(root, paths)
+        if current is .Err(e) {
+            local.rollback_blocked = .Some("release files could not be verified after commit failure")
+            return aggregate("Commit failed and release files could not be verified", [failure.clone(), e.clone()])
+        }
+        let .Ok(now) = current else { return failure.clone() }
+        if now != fingerprint {
+            local.rollback_blocked = .Some("release-owned files changed while commit hooks ran")
+            return aggregate("Commit failed after a hook changed release-owned files", [failure.clone()])
+        }
+    }
+    let unstaged = try unstage_owned_paths(root, paths)
+    if unstaged is .Err(e) { return aggregate("Commit and index cleanup failed", [failure.clone(), e.clone()]) }
+    failure.clone()
+}
+
+/// The expected release tree recorded in `ledger`, when there is one; a ledger conflict is
+/// reported as the ledger fault.
+priv fn record_expected_tree(mut ledger: Option<Ledger>, tree: str) needs { std.sys.Fs, std.sys.Process, std.sys.Random, std.sys.Clock, Child } fails { Fault } {
+    let .Some(handle) = ledger.clone() else { return }
+    let l = handle
+    try { set_expected_release_tree(mut l, tree)? } catch {
+        Fault { tag, message, hint, code, causes } => fail Fault { tag, message, hint, code, causes },
+        LedgerConflict { message } => fail conflict_fault(LedgerConflict { message }),
+    }
+    ledger = .Some(l)
+}
+
+/// Makes the release commit of `plan`: stages the owned paths, refuses a base that moved, records
+/// the expected release tree before committing, commits only the owned paths, and checks the new
+/// commit's parent and tree. A failed commit restores the index through
+/// `restore_index_after_failed_commit`.
+priv fn create_release_commit(plan: ReleaseCommitPlan, mut local: LocalReleaseState, mut ledger: Option<Ledger>) needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Random, std.sys.Clock, Child } fails { Fault } {
+    let root = plan.root.clone()
+    let pathspecs = literal_pathspecs(plan.paths)
+    let author = commit_author_args(plan.commit)?
+    let base: str = if ledger is .Some(l) { l.value.base_commit.clone() } else { head_commit(root)? }
+    let reference = head_reference(root)?
+    let tree: str = ""
+    let staged: Option<str> = .None
+    let attempt = try {
+        let add: Vec<str> = ["add", "-A", "--"]
+        let args: Vec<str> = ["commit", "--only"]
+        for a in author {
+            args.push(a.clone())
+        }
+        args.push("-m")
+        args.push(plan.message.clone())
+        args.push("--")
+        for p in pathspecs {
+            add.push(p.clone())
+            args.push(p.clone())
+        }
+        let _ = git_in_context(root, add, "Failed to stage release files")?
+        if head_commit(root)? != base {
+            fail Fault { tag: EXIT_TAG, message: "Release base commit changed before commit creation", hint: "Restart the release from the intended branch" }
+        }
+        tree = write_expected_release_tree(root, base, plan.paths)?
+        record_expected_tree(mut ledger, tree)?
+        staged = .Some(owned_fingerprint(root, plan.paths)?)
+        let _ = git_env_in_context(root, committer_overrides(plan.commit), args, "Failed to create commit")?
+        local.commit_created = true
+    }
+    if attempt is .Err(failure) { fail restore_index_after_failed_commit(mut local, root, plan.paths, staged, failure) }
+    let oid = head_commit(root)?
+    local.created_commit = .Some(CreatedCommit { base: base.clone(), oid: oid.clone(), reference })
+    if ledger is .Some(l) {
+        validate_release_commit_candidate(root, l.value, oid)?
+        return
+    }
+    validate_commit_parent(root, oid, base, .None)?
+    validate_commit_tree(root, oid, tree, .None)?
+}
+
+/// Creates the lightweight release `tags` at `HEAD`, recording each with its target as soon as it
+/// exists; tag signing is switched off for these tags.
+priv fn create_release_tags(root: str, tags: [str], mut local: LocalReleaseState) needs { std.sys.Fs, std.sys.Process, Child } fails { Fault } {
+    let target = head_commit(root)?
+    for t in tags {
+        let _ = git_in_context(root, ["-c", "tag.gpgSign=false", "tag", "--", t.clone()], "Failed to create tag $t")?
+        local.created_tags.push(t.clone())
+        local.tag_targets.push((t.clone(), target.clone()))
+    }
+}

@@ -1,0 +1,144 @@
+namespace sisyphus
+
+/// The outcome of reconciling the fixture's started push: `completed`, `not-applied`, or `ERR:`
+/// with the failure's tag and message.
+priv fn reconcile_outcome(mut l: Ledger, f: PushFixture, own: OwnProcess) -> str needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Random, std.sys.Clock, Child } fails { Fault } {
+    let op = ledger_push(l)?
+    let r = try {
+        reconcile_release_push(mut l, op, f.root, false, own) catch {
+            LedgerConflict { message } => fail fault("Conflict", message, ""),
+            _ => ?,
+        }
+    }
+    match r {
+        .Ok(.Completed) => "completed",
+        .Ok(.NotApplied) => "not-applied",
+        .Err(e) => "ERR:${e.tag}:${e.message}",
+    }
+}
+
+/// A started push of the fixture's refs, with the counting `git` wrapper installed as `env`.
+priv fn started_push(f: PushFixture, own: OwnProcess, tags: bool) -> Ledger needs { std.sys.Fs, std.sys.Process, std.sys.Random, std.sys.Clock, Child } fails { Fault } {
+    let l = push_ledger(f, own, tags)?
+    mark_push_state(mut l, .Started)?
+    l
+}
+
+@timeout(ms: 300000)
+test "push: pushes the rest of a partly landed push while the remote branch is at an ancestor or missing" {
+    provide { std.sys.Host } {
+        provide { Child.Fixed(git_test_env()) } {
+            let t = std.r#test.TempDir.with_prefix("sis-reconcile-retry")?
+            defer std.r#test.TempDir.close_quiet(move t)
+            for publish_base in [true, false] {
+                let f = release_push_fixture(std.path.join(t.path(), if publish_base { "ancestor" } else { "missing" }), publish_base)?
+                let own = own_process()?
+                let l = started_push(f, own, true)?
+                let _ = tgit(f.root, ["push", "-q", "origin", PUSH_TAG_REF])?
+                let env = wrapped_git_env(f.dir, push_record_path(f.root)?)?
+                let outcome: str = provide { Child.Fixed(env) } { reconcile_outcome(mut l, f, own)? }
+                assert outcome == "completed"
+                assert push_count(f.dir) == 1
+                assert remote_ref(f.remote, MAIN_REF) == f.release && remote_ref(f.remote, PUSH_TAG_REF) == f.release
+                assert ledger_push(l)?.op.state is .Completed
+                assert ledger_push(active_ledger(f.root, own, false)?)?.op.state is .Completed
+            }
+        }
+    }
+}
+
+@timeout(ms: 300000)
+test "push: completes without pushing again when every planned ref already landed" {
+    provide { std.sys.Host } {
+        provide { Child.Fixed(git_test_env()) } {
+            let t = std.r#test.TempDir.with_prefix("sis-reconcile-landed")?
+            defer std.r#test.TempDir.close_quiet(move t)
+            let f = release_push_fixture(t.path(), true)?
+            let own = own_process()?
+            let l = started_push(f, own, true)?
+            let _ = tgit(f.root, ["push", "-q", "origin", MAIN_REF, PUSH_TAG_REF])?
+            let env = wrapped_git_env(f.dir, push_record_path(f.root)?)?
+            let outcome: str = provide { Child.Fixed(env) } { reconcile_outcome(mut l, f, own)? }
+            assert outcome == "completed" && push_count(f.dir) == 0
+            assert ledger_push(l)?.op.state is .Completed
+        }
+    }
+}
+
+@timeout(ms: 300000)
+test "push: recognises a push that landed after another clone advanced the remote branch" {
+    provide { std.sys.Host } {
+        provide { Child.Fixed(git_test_env()) } {
+            let t = std.r#test.TempDir.with_prefix("sis-reconcile-descendant")?
+            defer std.r#test.TempDir.close_quiet(move t)
+            let f = release_push_fixture(t.path(), true)?
+            let own = own_process()?
+            let l = started_push(f, own, false)?
+            let _ = tgit(f.root, ["push", "-q", "origin", MAIN_REF])?
+            push_from_other_clone(f, "${f.dir}/other", "after the release", .None)?
+            let advanced = remote_ref(f.remote, MAIN_REF)
+            assert advanced != f.release && !has_commit(f.root, advanced)?
+            let env = wrapped_git_env(f.dir, push_record_path(f.root)?)?
+            let outcome: str = provide { Child.Fixed(env) } { reconcile_outcome(mut l, f, own)? }
+            assert outcome == "completed" && push_count(f.dir) == 0
+            assert has_commit(f.root, advanced)?
+            assert remote_ref(f.remote, MAIN_REF) == advanced
+        }
+    }
+}
+
+@timeout(ms: 300000)
+test "push: records a push to a divergent remote branch as not applied and keeps the ledger" {
+    provide { std.sys.Host } {
+        provide { Child.Fixed(git_test_env()) } {
+            let t = std.r#test.TempDir.with_prefix("sis-reconcile-diverged")?
+            defer std.r#test.TempDir.close_quiet(move t)
+            let f = release_push_fixture(t.path(), true)?
+            let own = own_process()?
+            let l = started_push(f, own, true)?
+            push_from_other_clone(f, "${f.dir}/other", "diverging", .None)?
+            let outcome = reconcile_outcome(mut l, f, own)?
+            assert outcome == "ERR:$PUSH_NOT_APPLIED:Remote refs diverged from the release: refs/heads/main; no release ref reached origin"
+            assert ledger_push(l)?.op.state is .Pending
+            let reloaded = active_ledger(f.root, own, false)?
+            assert ledger_push(reloaded)?.op.state is .Pending && reloaded.value.updated_at == l.value.updated_at
+            assert remote_ref(f.remote, PUSH_TAG_REF) == "missing"
+        }
+    }
+}
+
+@timeout(ms: 300000)
+test "push: refuses a push that partly landed when another ref diverged" {
+    provide { std.sys.Host } {
+        provide { Child.Fixed(git_test_env()) } {
+            let t = std.r#test.TempDir.with_prefix("sis-reconcile-partial")?
+            defer std.r#test.TempDir.close_quiet(move t)
+            let f = release_push_fixture(t.path(), true)?
+            let own = own_process()?
+            let l = started_push(f, own, true)?
+            let _ = tgit(f.root, ["push", "-q", "origin", PUSH_TAG_REF])?
+            push_from_other_clone(f, "${f.dir}/other", "diverging", .None)?
+            let outcome = reconcile_outcome(mut l, f, own)?
+            assert outcome == "ERR:$EXIT_TAG:Cannot safely resume remote push: refs/heads/main is not at ${f.release}"
+            assert ledger_push(l)?.op.state is .Started
+        }
+    }
+}
+
+@timeout(ms: 300000)
+test "push: records a started push that never reached the remote as not applied without pushing" {
+    provide { std.sys.Host } {
+        provide { Child.Fixed(git_test_env()) } {
+            let t = std.r#test.TempDir.with_prefix("sis-reconcile-none")?
+            defer std.r#test.TempDir.close_quiet(move t)
+            let f = release_push_fixture(t.path(), true)?
+            let own = own_process()?
+            let l = started_push(f, own, true)?
+            let env = wrapped_git_env(f.dir, push_record_path(f.root)?)?
+            let outcome: str = provide { Child.Fixed(env) } { reconcile_outcome(mut l, f, own)? }
+            assert outcome == "not-applied" && push_count(f.dir) == 0
+            assert ledger_push(l)?.op.state is .Pending
+            assert ledger_push(active_ledger(f.root, own, false)?)?.op.state is .Pending
+        }
+    }
+}
