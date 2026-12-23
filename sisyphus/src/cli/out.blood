@@ -6,6 +6,8 @@ pub struct Outcome {
     pub doc: std.json.Value
     pub text: str
     pub raw: bool = false
+    /// The exit code, `0` unless the command reports a result that is not a success.
+    pub code: u8 = 0
 }
 
 /// `v` as two-space indented JSON with a final newline.
@@ -64,9 +66,10 @@ priv fn fault_json(f: Fault) -> std.json.Value {
     doc.finish()
 }
 
-/// Writes `f` for people on stderr and, in JSON mode, its document on stdout; returns its code.
+/// Writes `f` for people on stderr and, in JSON mode, its document on stdout unless the command
+/// already wrote one; returns its code.
 priv fn report_fault(f: Fault, json: bool) -> u8 needs { std.sys.Stdio } {
-    if json { let _ = write_stdout(pretty(fault_json(f))) }
+    if json && !f.reported { let _ = write_stdout(pretty(fault_json(f))) }
     write_stderr("error: ${sanitise(f.message, true)}")
     if !f.hint.is_empty() { write_stderr("hint: ${sanitise(f.hint, true)}") }
     for cause in f.causes {
@@ -77,9 +80,8 @@ priv fn report_fault(f: Fault, json: bool) -> u8 needs { std.sys.Stdio } {
 
 /// Writes what a command produced in the mode asked for and returns the exit code.
 priv fn report_outcome(o: Outcome, json: bool) -> u8 needs { std.sys.Stdio } {
-    if json { return write_stdout(pretty(o.doc)) }
-    if o.raw { return write_stdout(o.text) }
-    write_stdout("${o.text}\n")
+    let written = if json { write_stdout(pretty(o.doc)) } else if o.raw { write_stdout(o.text) } else { write_stdout("${o.text}\n") }
+    if written != 0 { written } else { o.code }
 }
 
 priv const ESCAPE_BYTE: u8 = 27

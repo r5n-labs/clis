@@ -22,6 +22,9 @@ priv fn retired_match(words: [str]) -> Option<Retired> {
 /// Runs Sisyphus on `args` (without the program name) and returns the exit code.
 pub fn exec(args: Vec<str>) -> u8 needs { std.sys.Fs, std.sys.FsSys, std.sys.Process, std.sys.Env, std.sys.Random, std.sys.Stdio, std.sys.Clock } {
     let w = scan_words(args)
+    let before: Vec<str> = if w.command.is_empty() { args.clone() } else { args[..args.len() - w.rest.len() - 1].to_vec() }
+    if repeated_option(before, global_spellings(["help", "interactive", "version", "json"]), true) is .Some(flag) { return report_fault(repeated_fault(flag), w.json) }
+    if repeated_option(args, global_spellings(["help", "json"]), true) is .Some(flag) { return report_fault(repeated_fault(flag), w.json) }
     if !w.stray.is_empty() {
         return report_fault(unknown_option(w.stray, ["help", "interactive", "version", "json"], "Place command options after the command name"), w.json)
     }
@@ -39,6 +42,7 @@ pub fn exec(args: Vec<str>) -> u8 needs { std.sys.Fs, std.sys.FsSys, std.sys.Pro
         if retired_match(w.leading) is .Some(r) { return report_fault(retired_fault(r), w.json) }
         let .Some(meta) = meta_of(w.command) else { return report_fault(unknown_command(w.command), w.json) }
         if w.help { return print_command_help(meta, w.json) }
+        if repeated_option(w.rest, command_spellings(w.command), false) is .Some(flag) { return report_fault(repeated_fault(flag), w.json) }
     }
     let s = cli_spec()
     let m: cli.Matches = try { cli.matches(s, args)? } catch {
@@ -52,7 +56,7 @@ pub fn exec(args: Vec<str>) -> u8 needs { std.sys.Fs, std.sys.FsSys, std.sys.Pro
         return report_fault(unknown_option(flag, offered_options(w.command), "Run \"$CLI_BIN ${w.command} --help\" for usage."), w.json)
     }
     let log: Vec<str> = []
-    let r = provide { Child.Live } { try dispatch(parsed.cmd, mut log) }
+    let r = provide { Child.Live } { try dispatch(parsed.cmd, w.rest, parsed.json, mut log) }
     for line in log {
         if parsed.json { write_stderr(line) } else { let _ = write_stdout("$line\n") }
     }
@@ -102,12 +106,12 @@ priv fn working_dir() -> str needs { std.sys.FsSys } fails { Fault } {
     }
 }
 
-priv fn dispatch(cmd: Cmd, mut log: Vec<str>) -> Outcome needs { std.sys.Fs, std.sys.FsSys, std.sys.Process, std.sys.Env, std.sys.Random, std.sys.Clock, Child } fails { Fault } {
+priv fn dispatch(cmd: Cmd, tokens: [str], json: bool, mut log: Vec<str>) -> Outcome needs { std.sys.Fs, std.sys.FsSys, std.sys.Process, std.sys.Env, std.sys.Random, std.sys.Clock, std.sys.Stdio, Child } fails { Fault } {
     match cmd {
         .Check {} => run_check(working_dir()?)?,
         .Stone { ids, delete, merge, message, verbose } => run_stone(working_dir()?, StoneArgs { ids: ids.clone(), delete, merge, message: message.clone(), verbose }, mut log)?,
         .Init { .. } => fail not_ported("init"),
-        .Roll { .. } => fail not_ported("roll"),
+        .Roll { abort, pr, publish_only, resume, yes, .. } => run_roll(working_dir()?, RollArgs { abort, pr, publish_only, resume, yes, flags: roll_flags(tokens) }, json, mut log)?,
         .Version { message_arg, description_arg, all, bump, dry_run, filter, from_commits, from_pr, major, message, minor, packages, patch, tag, url, yes } => {
             let va = VersionArgs { message_arg: message_arg.clone(), description_arg: description_arg.clone(), all, bump: bump.clone(), dry_run, filter: filter.clone(), from_commits, from_pr, major: major.clone(), message: message.clone(), minor: minor.clone(), packages: packages.clone(), patch: patch.clone(), tag: tag.clone(), url: url.clone(), yes }
             run_version(working_dir()?, va, mut log)?
@@ -209,5 +213,17 @@ priv fn parse_fault(s: cli.Spec, err: cli.ParseError) -> Fault {
         .Conflict { first, second, .. } => usage_error("${arg_flag(s, first)} conflicts with ${arg_flag(s, second)}", usage_hint),
         .MissingDependency { arg, required, .. } => usage_error("${arg_flag(s, arg)} needs ${arg_flag(s, required)}", usage_hint),
         .Custom { .. } => usage_error("Invalid command line", usage_hint),
+    }
+}
+
+/// The release flags of `sis roll` as the command line gives them, `.None` for each left out.
+priv fn roll_flags(tokens: [str]) -> RollFlags {
+    RollFlags {
+        changelog: given_flag(tokens, ["changelog"], "c"),
+        create_release: given_flag(tokens, ["create-release", "createRelease"], "r"),
+        dry_run: given_flag(tokens, ["dry-run", "dryRun"], "d"),
+        npm: given_flag(tokens, ["npm"], "n"),
+        push: given_flag(tokens, ["push"], "p"),
+        tags: given_flag(tokens, ["tags"], "t"),
     }
 }

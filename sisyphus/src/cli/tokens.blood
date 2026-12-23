@@ -234,3 +234,113 @@ priv fn offered_options(name: str) -> Vec<str> {
     out.push("json")
     out
 }
+
+/// Whether the boolean option `names` (its long spellings) or `short` was given among `tokens`
+/// before `--`, and as what: `--name` and a cluster with `short` give `true`, `--no-name` gives
+/// `false`, and the last one counts, as mri reads them.
+priv fn given_flag(tokens: [str], names: [str], short: str) -> Option<bool> {
+    let given: Option<bool> = .None
+    for t in tokens {
+        if t == "--" { break }
+        if t.starts_with("--") {
+            let name = t[2..].clone()
+            if contains_str(names, name) { given = .Some(true) }
+            if name.starts_with("no-") && contains_str(names, name[3..].clone()) { given = .Some(false) }
+            continue
+        }
+        if !short.is_empty() && is_short_cluster(t) && contains_str(chars_of(cluster_letters(t)), short) { given = .Some(true) }
+    }
+    given
+}
+
+/// One spelling of an option and the key it names, with the flag cli-core names it by.
+pub struct OptionSpelling {
+    pub spelling: str
+    pub key: str
+    pub flag: str
+}
+
+/// Whether cli-core's parser skips `token` as malformed: `---`, `-no-`, `-_`, or a short
+/// cluster with `_` before any `=`.
+priv fn is_malformed_flag(token: str) -> bool {
+    if token.starts_with("---") || token.starts_with("-no-") || token.starts_with("-_") { return true }
+    if token.len() < 2 || token.byte(0) != '-' || token.byte(1) == '-' || token.byte(1) == '=' { return false }
+    let end: u64 = token.find("=") ?? token.len()
+    token[1..end].contains("_")
+}
+
+priv fn spellings_of(key: str, kebab: str, short: str) -> Vec<OptionSpelling> {
+    let flag = "--$kebab"
+    let out: Vec<OptionSpelling> = [OptionSpelling { spelling: key.clone(), key: key.clone(), flag: flag.clone() }]
+    if kebab != key { out.push(OptionSpelling { spelling: kebab.clone(), key: key.clone(), flag: flag.clone() }) }
+    if !short.is_empty() { out.push(OptionSpelling { spelling: short.clone(), key: key.clone(), flag: flag.clone() }) }
+    out
+}
+
+/// The spellings of the global options `names` (`help`, `interactive`, `version`, `json`).
+priv fn global_spellings(names: [str]) -> Vec<OptionSpelling> {
+    let out: Vec<OptionSpelling> = []
+    for n in names {
+        for s in spellings_of(n, n, n[0..1].clone()) {
+            out.push(s.clone())
+        }
+    }
+    out
+}
+
+/// The spellings of the options of command `name` and the global `help` and `json`.
+priv fn command_spellings(name: str) -> Vec<OptionSpelling> {
+    let s = cli_spec()
+    let out: Vec<OptionSpelling> = []
+    for d in arg_docs(s, command_id(s, name)) {
+        if d.flag.is_empty() { continue }
+        let short: str = if d.alias.is_empty() { "" } else { d.alias[1..].clone() }
+        for sp in spellings_of(d.name, d.flag[2..].clone(), short) {
+            out.push(sp.clone())
+        }
+    }
+    for sp in global_spellings(["help", "json"]) {
+        out.push(sp.clone())
+    }
+    out
+}
+
+/// The flag of the first option given twice among `tokens` before `--`, in any of its spellings
+/// (`--x`, `--no-x`, a short letter, the kebab or camel name), as cli-core's `validateOccurrences`
+/// finds it; `known_only` skips spellings `spellings` does not hold.
+priv fn repeated_option(tokens: [str], spellings: [OptionSpelling], known_only: bool) -> Option<str> {
+    let seen: Vec<str> = []
+    for t in tokens {
+        if t == "--" { break }
+        if !t.starts_with("-") || is_malformed_flag(t) { continue }
+        let dashes: u64 = 0
+        while dashes < t.len() && t.byte(dashes) == '-' {
+            dashes += 1
+        }
+        let body = t[dashes..].clone()
+        let name: str = body[..(body.find("=") ?? body.len())].clone()
+        let names: Vec<str> = if body.starts_with("no-") { [body[3..].clone()] } else if dashes == 2 { [name] } else { chars_of(name) }
+        for n in names {
+            let at: Option<u64> = spellings.find_index(|o| o.spelling == n)
+            if known_only && at.is_none() { continue }
+            let key: str = match at {
+                .Some(i) => spellings[i].key.clone(),
+                .None => n.clone(),
+            }
+            if !seen.contains(key) {
+                seen.push(key)
+                continue
+            }
+            return .Some(match at {
+                .Some(i) => spellings[i].flag.clone(),
+                .None => if chars_of(key).len() == 1 { "-$key" } else { "--$key" },
+            })
+        }
+    }
+    .None
+}
+
+/// The usage error for the option `flag` given twice.
+priv fn repeated_fault(flag: str) -> Fault {
+    usage_error("$flag can only be provided once", "")
+}

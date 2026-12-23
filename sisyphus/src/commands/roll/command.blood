@@ -1,0 +1,344 @@
+namespace sisyphus
+
+priv const CONSENT_HINT: str = "Pass --yes to consent to the release, or use --dry-run to preview it"
+priv const BLOCKED_EXIT_CODE: u8 = 1
+priv const ABORT_HINT: str = "Abort discards the incomplete release recorded in the recovery ledger"
+priv const RESUME_HINT: str = "Resume uses the operation settings recorded in the active release ledger"
+priv const PUBLISH_ONLY_HINT: str = "Publish-only supports --create-release, --dry-run, --npm, --tags, and --yes"
+
+/// The options of `sis roll` as given.
+@derive(Copy)
+pub struct RollArgs {
+    pub abort: bool = false
+    pub flags: RollFlags = RollFlags {}
+    pub pr: bool = false
+    pub publish_only: bool = false
+    pub resume: bool = false
+    pub yes: bool = false
+}
+
+/// What one roll run carries from step to step: the report so far, the visibility timeout and
+/// whether it writes JSON, which keeps the progress lines off stdout.
+pub struct RollRun {
+    pub report: RollReport = RollReport {}
+    pub visibility_timeout: u64 = 0
+    pub json: bool = false
+}
+
+priv fn roll_info(mut run: RollRun, line: str) needs { std.sys.Stdio } {
+    if !run.json { let _ = write_stdout("$line\n") }
+}
+
+priv fn roll_warning(mut run: RollRun, message: str) needs { std.sys.Stdio } {
+    run.report.warnings.push(message.clone())
+    roll_info(mut run, message)
+}
+
+priv fn set_flag_names(entries: [(bool, str)]) -> Vec<str> {
+    let names: Vec<str> = []
+    for e in entries {
+        if e.0 { names.push(e.1.clone()) }
+    }
+    names
+}
+
+/// Refuses the flags `--abort`, `--resume` and `--publish-only` cannot take, as `validateModeFlags`.
+priv fn validate_mode_flags(a: RollArgs) fails { Fault } {
+    let f = a.flags
+    if a.abort || a.resume {
+        let mode: str = if a.abort { "abort" } else { "resume" }
+        let incompatible = set_flag_names([
+            (f.changelog.is_some(), "--changelog"),
+            (f.create_release.is_some(), "--create-release"),
+            (f.dry_run.is_some(), "--dry-run"),
+            (f.npm.is_some(), "--npm"),
+            (a.publish_only, "--publish-only"),
+            (f.push.is_some(), "--push"),
+            (a.abort && a.resume, "--resume"),
+            (f.tags.is_some(), "--tags"),
+        ])
+        if incompatible.is_empty() { return }
+        fail usage_error("--$mode cannot be combined with ${join(incompatible, ", ")}", if a.abort { ABORT_HINT } else { RESUME_HINT })
+    }
+    if !a.publish_only { return }
+    let incompatible = set_flag_names([(f.changelog.is_some(), "--changelog"), (f.push.is_some(), "--push")])
+    if incompatible.is_empty() { return }
+    fail usage_error("--publish-only cannot be combined with ${join(incompatible, ", ")}", PUBLISH_ONLY_HINT)
+}
+
+/// Consent to change the release: `--yes`, since this build has no confirmation prompt.
+priv fn require_consent(a: RollArgs, json: bool) fails { Fault } {
+    if a.yes { return }
+    let subject: str = if json { "--json" } else { "A non-interactive release" }
+    fail usage_error("$subject requires --yes", CONSENT_HINT)
+}
+
+/// The report of `run` with `status`, written as the command's one result.
+priv fn roll_outcome(run: RollRun, status: ReportStatus, extra: ReportExtra, config: Config, flags: RollFlags, code: u8) -> Outcome {
+    roll_outcome_with(run, status, extra, flags.tags ?? config.release.tags, code)
+}
+
+/// The report of `run` with `status`, predicting tags from the plan when `tags_default` holds.
+priv fn roll_outcome_with(run: RollRun, status: ReportStatus, extra: ReportExtra, tags_default: bool, code: u8) -> Outcome {
+    Outcome { doc: release_report_json(run.report, status, extra, tags_default), text: "", raw: true, code }
+}
+
+/// `sis roll` in the project at `cwd`, writing its progress lines to `log`. In JSON mode a failure
+/// writes the failed report as the one document, as the TypeScript command does, and the failure
+/// goes to stderr only.
+priv fn run_roll(cwd: str, a: RollArgs, json: bool, mut log: Vec<str>) -> Outcome needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Random, std.sys.Clock, std.sys.Stdio, Child } fails { Fault } {
+    if a.pr { return run_roll_pr(cwd, a, mut log)? }
+    let run = RollRun { json }
+    let config_seen: Option<Config> = .None
+    let attempt = try roll_modes(cwd, a, mut run, mut config_seen)
+    let failure: Fault = match attempt {
+        .Ok(o) => return o.clone(),
+        .Err(e) => e.clone(),
+    }
+    if !json { fail failure }
+    if run.report.ledger.is_none() {
+        let own: Option<OwnProcess> = try own_process()
+        if own is .Some(o) {
+            let active: Option<Option<Ledger>> = try load_active_ledger(cwd, o, false)
+            if active is .Some(.Some(l)) { run.report.ledger = .Some(l.value.clone()) }
+        }
+    }
+    let tags_default: bool = match config_seen {
+        .Some(c) => a.flags.tags ?? c.release.tags,
+        .None => a.flags.tags ?? false,
+    }
+    let doc = release_report_json(run.report, .Failed, ReportExtra { error: .Some(failure.clone()) }, tags_default)
+    let _ = write_stdout(pretty(doc))
+    let reported = failure.clone()
+    reported.reported = true
+    fail reported
+}
+
+priv fn roll_modes(cwd: str, a: RollArgs, mut run: RollRun, mut config_seen: Option<Config>) -> Outcome needs { std.sys.Stdio, std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Random, std.sys.Clock, Child } fails { Fault } {
+    validate_mode_flags(a)?
+    let own = own_process()?
+    if a.abort {
+        run.report.mode = .Abort
+        return roll_abort(cwd, a, own, mut run)?
+    }
+    let config = load_config(cwd)?
+    config_seen = .Some(config.clone())
+    run.visibility_timeout = resolve_npm_visibility_timeout(config.release.npm_visibility_timeout)?
+    if a.resume {
+        run.report.mode = .Resume
+        return roll_resume(cwd, a, config, own, mut run)?
+    }
+    let dry_run: bool = a.flags.dry_run ?? false
+    if a.publish_only { run.report.mode = .PublishOnly }
+    if dry_run { return roll_locked(cwd, a, config, own, mut run)? }
+    let lock = begin_release_run(cwd, own)?
+    let r = try roll_locked(cwd, a, config, own, mut run)
+    if end_release_run(lock) is .Some(w) { roll_info(mut run, w) }
+    r?
+}
+
+priv fn roll_locked(cwd: str, a: RollArgs, config: Config, own: OwnProcess, mut run: RollRun) -> Outcome needs { std.sys.Stdio, std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Random, std.sys.Clock, Child } fails { Fault } {
+    if a.publish_only { return roll_publish_only(cwd, a, config, own, mut run)? }
+    roll_new_release(cwd, a, config, own, mut run)?
+}
+
+priv fn roll_abort(cwd: str, a: RollArgs, own: OwnProcess, mut run: RollRun) -> Outcome needs { std.sys.Stdio, std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Random, std.sys.Clock, Child } fails { Fault } {
+    let outcome = abort_active_release(cwd, false, own)?
+    run.report = RollReport { mode: .Abort, ledger: .Some(outcome.ledger.clone()), warnings: run.report.warnings.clone() }
+    for w in outcome.warnings {
+        roll_warning(mut run, w)
+    }
+    let parts: Vec<str> = []
+    if outcome.commit_discarded { parts.push("the release commit") }
+    if !outcome.deleted_tags.is_empty() { parts.push("tags ${join(outcome.deleted_tags, ", ")}") }
+    let id = outcome.ledger.id.clone()
+    roll_info(mut run, if parts.is_empty() { "Release $id abandoned" } else { "Release $id abandoned; discarded ${join(parts, " and ")}" })
+    let extra = ReportExtra { abort: .Some(ReportAbort { commit_discarded: outcome.commit_discarded, deleted_tags: outcome.deleted_tags.clone() }) }
+    roll_outcome_with(run, .Aborted, extra, a.flags.tags ?? false, 0)
+}
+
+priv fn roll_resume(cwd: str, a: RollArgs, config: Config, own: OwnProcess, mut run: RollRun) -> Outcome needs { std.sys.Stdio, std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Random, std.sys.Clock, Child } fails { Fault } {
+    let result = resume_release(config, cwd, false, own)?
+    let npm_tag: str = match result.ledger {
+        .Some(d) => d.options.npm_tag.clone(),
+        .None => DEFAULT_NPM_TAG.clone(),
+    }
+    let tags: bool = match result.ledger {
+        .Some(d) => d.options.tags,
+        .None => false,
+    }
+    run.report = RollReport { mode: .Resume, ledger: result.ledger.clone(), npm_tag, packages: planned_from_bumped(result.packages), stones: report_stone_ids(result.stones), tags_enabled: .Some(tags), warnings: run.report.warnings.clone() }
+    for w in result.warnings {
+        roll_warning(mut run, w)
+    }
+    verify_roll_visibility(cwd, mut run)
+    roll_info(mut run, "Release resumed")
+    roll_info(mut run, "Released ${result.packages.len()} package(s)\nRun $CLI_BIN check to verify")
+    roll_outcome(run, .Completed, ReportExtra {}, config, a.flags, 0)
+}
+
+/// Checks that the published packages of the ledger are visible on their registries, recording a
+/// warning for each that is not, as `verifyNpmVisibility`.
+priv fn verify_roll_visibility(cwd: str, mut run: RollRun) needs { std.sys.Stdio, std.sys.Fs, std.sys.Process, std.sys.Clock, Child } {
+    let .Some(data) = run.report.ledger else { return }
+    if !data.options.npm || run.visibility_timeout == 0 { return }
+    let checked = try await_npm_visibility(cwd, data, run.visibility_timeout)
+    match checked {
+        .Ok(report) => {
+            run.report.visibility = report.results.clone()
+            roll_info(mut run, "Npm registry visibility checked")
+            for w in describe_npm_visibility(report.results, run.visibility_timeout) {
+                roll_warning(mut run, w)
+            }
+        },
+        .Err(f) => {
+            roll_info(mut run, "Npm registry visibility check failed")
+            roll_warning(mut run, "Could not check npm registry visibility: ${f.message}")
+        },
+    }
+}
+
+/// The npm tag a report names: the release tag of `packages` when npm publishes, with a warning
+/// instead of a failure when it cannot be resolved.
+priv fn report_npm_tag(mut run: RollRun, config: Config, packages: [Bumped], npm: bool) -> str needs { std.sys.Stdio } fails { Fault } {
+    if !npm { return DEFAULT_NPM_TAG.clone() }
+    let resolved = try resolve_release_npm_tag(packages, config.tag)
+    match resolved {
+        .Ok(tag) => tag,
+        .Err(f) => {
+            roll_warning(mut run, "Npm publication would fail: ${f.message}")
+            get_npm_tag(config.tag)?
+        },
+    }
+}
+
+priv fn release_options(o: RollOptions) -> ReleaseOptions {
+    ReleaseOptions { changelog: o.changelog, create_release: o.create_release, dry_run: o.dry_run, npm: o.npm, push: o.push, tags: o.tags }
+}
+
+/// The dry-run result: planned, or blocked with exit code 1 when a check would stop the release.
+priv fn report_dry_run(mut run: RollRun, blockers: [PreflightIssue], changelogs: Option<Vec<ReportChangelog>>, config: Config, flags: RollFlags) -> Outcome needs { std.sys.Stdio } {
+    if blockers.is_empty() {
+        roll_info(mut run, "Dry run complete - no changes made")
+        return roll_outcome(run, .Planned, ReportExtra { changelogs: changelogs.clone() }, config, flags, 0)
+    }
+    let lines: Vec<str> = []
+    for issue in blockers {
+        lines.push(if issue.hint.is_empty() { "  ${issue.message}" } else { "  ${issue.message}\n    ${issue.hint}" })
+    }
+    roll_info(mut run, "Dry run blocked - the release would stop before changing anything:\n${join(lines, "\n")}")
+    roll_outcome(run, .Blocked, ReportExtra { changelogs: changelogs.clone(), blockers: .Some(blockers.to_vec()) }, config, flags, BLOCKED_EXIT_CODE)
+}
+
+priv fn roll_new_release(cwd: str, a: RollArgs, config: Config, own: OwnProcess, mut run: RollRun) -> Outcome needs { std.sys.Stdio, std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Random, std.sys.Clock, Child } fails { Fault } {
+    assert_no_active_release(cwd, own)?
+    let options = resolve_roll_options(a.flags, config)?
+    let plan = plan_new_release(cwd, config, mut run.report.warnings)?
+    for w in run.report.warnings {
+        roll_info(mut run, w)
+    }
+    let mode: ReportMode = if options.dry_run { .DryRun } else { .Release }
+    let stones = report_stone_ids(plan.stones)
+    if plan.ignored_only {
+        run.report = RollReport { mode, stones, tags_enabled: .Some(options.tags), warnings: run.report.warnings.clone() }
+        let changelogs: Option<Vec<ReportChangelog>> = if options.dry_run { .Some([]) } else { .None }
+        return roll_outcome(run, .Planned, ReportExtra { changelogs }, config, a.flags, 0)
+    }
+    run.report = RollReport { mode, packages: planned_from_bumped(plan.packages), stones, tags_enabled: .Some(options.tags), warnings: run.report.warnings.clone() }
+    run.report.npm_tag = report_npm_tag(mut run, config, plan.packages, options.npm)?
+    roll_info(mut run, preview_text(plan, options))
+    if options.dry_run {
+        let entries: Vec<ReportChangelog> = []
+        if options.changelog {
+            for e in plan_changelogs(config, plan.stones, plan.packages, detect_remote_info(cwd, config.provider)) {
+                entries.push(ReportChangelog { file: e.file.clone(), entry: e.entry.clone() })
+            }
+        }
+        for e in entries {
+            roll_info(mut run, "${e.file}\n${e.entry}")
+        }
+        let s = new_release_session(config, release_options(options), cwd, false, own)
+        let blockers = inspect_preflight(mut s, plan.packages, plan.stones, PreflightScope {})
+        return report_dry_run(mut run, blockers, .Some(entries), config, a.flags)
+    }
+    require_consent(a, run.json)?
+    execute_new_release(cwd, config, options, own, plan, mut run)?
+    roll_outcome(run, .Completed, ReportExtra {}, config, a.flags, 0)
+}
+
+/// The packages of a prepared release as release units, each at its prepared version.
+priv fn prepared_bumped(packages: [Released]) -> Vec<Bumped> {
+    let out: Vec<Bumped> = []
+    for r in packages {
+        let version: str = r.new_version.clone() ?? r.pkg.version.clone()
+        out.push(Bumped { pkg: r.pkg.clone(), bump: r.bump ?? .Patch, new_version: version })
+    }
+    out
+}
+
+priv fn roll_publish_only(cwd: str, a: RollArgs, config: Config, own: OwnProcess, mut run: RollRun) -> Outcome needs { std.sys.Stdio, std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Random, std.sys.Clock, Child } fails { Fault } {
+    assert_no_active_release(cwd, own)?
+    let prepared = load_prepared_release(cwd, config)?
+    let manifests: Vec<Package> = []
+    for r in prepared.packages {
+        manifests.push(r.pkg.clone())
+    }
+    let order = order_for_release(manifests)
+    if !order.cycle.is_empty() {
+        roll_warning(mut run, "Dependency cycle between ${join(order.cycle, ", ")}; publish order may not satisfy every pin")
+    }
+    let units = prepared_bumped(prepared.packages)
+    let ordered: Vec<Bumped> = []
+    for name in order.ordered {
+        let at: Option<u64> = units.find_index(|b| b.pkg.name == name)
+        if at is .Some(i) { ordered.push(units[i].clone()) }
+    }
+    roll_info(mut run, "Publish-only mode")
+    roll_info(mut run, "Timestamp: ${prepared.current.timestamp}")
+    roll_info(mut run, "Stones: ${join(prepared.current.stone_ids, ", ")}")
+    roll_info(mut run, "")
+    roll_info(mut run, "Packages to publish:")
+    for b in ordered {
+        roll_info(mut run, "  ${b.pkg.name}@${b.new_version}")
+    }
+    roll_info(mut run, "")
+    let release = config.release
+    let options = RollOptions {
+        changelog: false,
+        create_release: a.flags.create_release ?? release.create_release,
+        dry_run: a.flags.dry_run ?? false,
+        npm: a.flags.npm ?? release.npm,
+        push: false,
+        tags: a.flags.tags ?? release.tags,
+    }
+    roll_info(mut run, "Operations: npm=${options.npm} tags=${options.tags} createRelease=${options.create_release}")
+    run.report = RollReport { mode: .PublishOnly, packages: planned_from_bumped(ordered), stones: report_stone_ids(prepared.stones), tags_enabled: .Some(options.tags), warnings: run.report.warnings.clone() }
+    run.report.npm_tag = report_npm_tag(mut run, config, ordered, options.npm)?
+    if options.create_release && !options.tags {
+        fail fault(EXIT_TAG, "Provider releases require pushed git tags", "Enable --tags so the provider cannot create an implicit tag")
+    }
+    if !options.npm && !options.tags && !options.create_release {
+        fail fault(EXIT_TAG, "Nothing to publish: npm, tags, and provider release are all disabled", "Enable --npm, --tags, or --create-release")
+    }
+    let s = new_release_session(config, release_options(options), cwd, false, own)
+    if options.dry_run {
+        roll_info(mut run, "[dry-run] Would publish packages")
+        let blockers = inspect_preflight(mut s, ordered, prepared.stones, PreflightScope { publish_only: true })
+        return report_dry_run(mut run, blockers, .None, config, a.flags)
+    }
+    require_consent(a, run.json)?
+    execute_publish(mut s, ordered, prepared.stones, options, mut run)?
+    roll_outcome(run, .Completed, ReportExtra {}, config, a.flags, 0)
+}
+
+/// `roll --pr` with the provider of the project at `cwd`, after the flags it cannot take.
+priv fn run_roll_pr(cwd: str, a: RollArgs, mut log: Vec<str>) -> Outcome needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Random, std.sys.Clock, Child } fails { Fault } {
+    let f = a.flags
+    let flags = ReleasePrFlags { abort: a.abort, resume: a.resume, publish_only: a.publish_only, changelog: f.changelog, create_release: f.create_release, npm: f.npm, push: f.push, tags: f.tags, yes: a.yes }
+    reject_release_pr_flags(flags)?
+    let config = load_config(cwd)?
+    let provider = create_git_provider(cwd, .None, config.provider)?
+    let dry_run: bool = f.dry_run ?? false
+    let result = provide { Forge.Live(provider) } { run_release_pr(cwd, flags, dry_run, false, mut log)? }
+    Outcome { doc: release_pr_json(result), text: "", raw: true }
+}

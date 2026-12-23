@@ -15,8 +15,9 @@ pub struct CreatedCommit {
 /// `<context>: Failed with exit code <n>` when git printed nothing on stderr.
 priv fn in_context(context: str, r: GitResult) -> Fault {
     let stderr = js_trim(r.stderr)
-    let detail: str = if stderr.is_empty() { "Failed with exit code ${r.code}" } else { stderr }
-    Fault { tag: "Error", message: "$context: $detail", hint: "", causes: [detail] }
+    let exit = "Failed with exit code ${r.code}"
+    let detail: str = if stderr.is_empty() { exit.clone() } else { stderr }
+    Fault { tag: "Error", message: "$context: $detail", hint: "", causes: [exit] }
 }
 
 priv fn git_in_context(cwd: str, args: [str], context: str) -> str needs { std.sys.Fs, std.sys.Process, Child } fails { Fault } {

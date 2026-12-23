@@ -52,6 +52,8 @@ Sources live under `src/`, in the folders of the repository's Blood layout stand
 | `services/remote/git.blood` | git commands that reach origin: prompts turned off through `env` overrides (`remote-git.ts`) |
 | `services/provider/forge.blood` | the `Forge` service (pull requests and labels of the git host), its `Missing` default and the `Recorded` test layer |
 | `commands/roll/pr.blood` | `roll --pr`: the release branch, release data, commit and push, the pull request, recovery and the result document |
+| `commands/roll/command.blood`, `commands/roll/release.blood` | `sis roll`: mode flags and consent, abort, resume, publish-only and a new release under the run lock, the step sequence with rollback and the incomplete-release error (`roll.ts`, `roll-release.ts`, `roll-publish.ts`, `ReleaseOrchestrator.ts`) |
+| `commands/roll/report.blood` | the roll report document: status, packages, operations, tags, blockers and errors (`release-report.ts`, `roll-output.ts`) |
 | `services/release/carry.blood` | finding a merged release that can never be published, judging it in a temporary worktree, and carrying its stones (`roll-pr-carry.ts`) |
 | `services/ledger/data.blood`, `services/ledger/store.blood`, `services/ledger/handle.blood` | the release ledger document (`LedgerData`, validation with the TypeScript messages, the TypeScript file layout); its storage under the git directory (paths, path-kind and containment checks, artifact integrity, the locked compare-and-swap write, `LedgerConflict`); and the `Ledger` handle (create, load, changes, claim, complete, remove) |
 | `services/npm/manifest.blood` | the publish manifest with `catalog:` and `workspace:` specifiers resolved (`tools/scripts/publish-manifest.ts`) |

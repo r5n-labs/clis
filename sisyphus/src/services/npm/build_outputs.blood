@@ -108,8 +108,9 @@ priv fn js_exit_code(status: std.sys.Exit) -> str {
 }
 
 /// Runs the build `argv` in `cwd`; a failure carries `context`, the command, its exit code and
-/// directory, and the last 50 lines of its stderr then stdout.
-priv fn run_build_command(argv: [str], cwd: str, context: str) needs { std.sys.Process, std.sys.Fs, Child } fails { Fault } {
+/// directory (`shown`, as TypeScript names it: relative to the repository for a package), and the
+/// last 50 lines of its stderr then stdout.
+priv fn run_build_command(argv: [str], cwd: str, shown: str, context: str) needs { std.sys.Process, std.sys.Fs, Child } fails { Fault } {
     if argv.is_empty() { fail fault(ERROR_TAG, "$context: the build command is empty", "") }
     let program = argv[0].clone()
     let cmd = child_command(program, argv[1..], cwd)
@@ -125,7 +126,7 @@ priv fn run_build_command(argv: [str], cwd: str, context: str) needs { std.sys.P
         if !text.is_empty() { parts.push(text.clone()) }
     }
     let output = tail_lines(join(parts, "\n"), BUILD_OUTPUT_TAIL_LINES)
-    let summary = "${join(argv, " ")} exited with code ${js_exit_code(out.status)} in $cwd"
+    let summary = "${join(argv, " ")} exited with code ${js_exit_code(out.status)} in $shown"
     let tail: str = if output.is_empty() { "" } else { "\n$output" }
     fail fault(ERROR_TAG, "$context: $summary$tail", "")
 }

@@ -263,7 +263,7 @@ priv fn gitlab_json(p: GitProvider, method: str, path: str, body: Option<str>) -
 
 /// A request failure of `operation`, as `requestFailed` words it.
 priv fn gitlab_failed(p: GitProvider, operation: str, f: Fault) -> Fault {
-    request_failed(p, operation, f.message)
+    request_failed(p, operation, f.message, f.message)
 }
 
 priv fn gitlab_default_branch(p: GitProvider) -> str needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Random, Child } fails { Fault } {

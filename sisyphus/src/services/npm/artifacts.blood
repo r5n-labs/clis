@@ -169,7 +169,7 @@ priv fn prepare_npm_artifact(mut s: ReleaseSession, b: Bumped, artifact_path: st
     validate_ignored_build_inputs(mut s)?
     let build = session_build_config(mut s)?
     validate_existing_pack_inputs(name, root, package_rel, build.matcher)?
-    if !build.command.is_empty() { run_build_command(build.command, package_dir, "Failed to build $name")? }
+    if !build.command.is_empty() { run_build_command(build.command, package_dir, package_rel, "Failed to build $name")? }
     assert_source_unchanged(mut s, source_commit, "Package build changed repository source files for $name", "This package was not packed and nothing was published; restore the build changes before retrying")?
     let manifest_path = std.path.join(root, b.pkg.file)
     let built_text: str = try { std.sys.Fs.read_text(manifest_path)? } catch {
@@ -240,7 +240,7 @@ priv fn prepare_build_outputs(mut s: ReleaseSession) needs { std.sys.Fs, std.sys
     let _ = clean_build_outputs(root, "", build.matcher)?
     let index: u64 = 0
     for argv in build.root {
-        run_build_command(argv, root, "Failed to run release root build command $index")?
+        run_build_command(argv, root, root, "Failed to run release root build command $index")?
         index = index + 1
     }
     if !build.root.is_empty() {

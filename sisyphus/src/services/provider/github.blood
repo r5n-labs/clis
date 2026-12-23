@@ -52,8 +52,9 @@ priv fn gh_call(p: GitProvider, operation: str, args: [str]) -> str needs { std.
     let r = gh_run(p, args)
     if r.ok { return r.stdout }
     let detail = js_trim(r.stderr)
-    let shown = if detail.is_empty() { "Failed with exit code ${r.code}" } else { detail }
-    fail request_failed(p, operation, shown)
+    let exit = "Failed with exit code ${r.code}"
+    let shown = if detail.is_empty() { exit.clone() } else { detail }
+    fail request_failed(p, operation, shown, exit)
 }
 
 /// Refuses a missing `gh` and one not signed in to the host of `p`.
@@ -145,7 +146,7 @@ priv fn gh_get_pr(p: GitProvider, number: u64) -> ProviderPr needs { std.sys.Fs,
     let r = gh_run(p, gh_args(["api", "${gh_api_path(p)}/pulls/$number"], p, []))
     if !r.ok {
         let failed = missing.clone()
-        failed.causes.push(js_trim(r.stderr))
+        failed.causes.push("Failed with exit code ${r.code}")
         fail failed
     }
     let .Some(doc) = parse_json(r.stdout) else { fail missing }

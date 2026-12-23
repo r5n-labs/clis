@@ -48,6 +48,7 @@ test "cli: command lines are routed and refused as cli-core routes them" {
             }
             assert text_error(sis(root, ["chek"])?) == "2 error: Unknown command: chek\nhint: Did you mean \"check\"? Run \"sis --help\" for usage."
             assert sis(root, ["-é", "check"])?.code == 2
+            assert sis(root, ["check", "-é", "-é"])?.code == 2
         }
     }
 }

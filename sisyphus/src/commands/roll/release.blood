@@ -1,0 +1,231 @@
+namespace sisyphus
+
+/// What a release changes locally before its commit, kept to put back when it fails: the config
+/// file, the pending stones and the text of each stone file.
+pub struct LocalSnapshot {
+    pub root: str
+    pub config: Config
+    pub config_text: Option<str> = .None
+    pub stones: Vec<Stone> = []
+    pub stone_texts: Vec<(str, str)> = []
+}
+
+priv fn read_optional_text(path: str) -> Option<str> needs { std.sys.Fs } fails { Fault } {
+    let exists = std.sys.Fs.exists(path) ?? false
+    if !exists { return .None }
+    let text = std.sys.Fs.read_text(path) catch {
+        std.sys.IoError { kind, .. } => fail fault(EXIT_TAG, "Failed to read $path: ${kind.message()}", ""),
+        std.Malformed { .. } => fail fault(EXIT_TAG, "Failed to read $path: it is not UTF-8 text", ""),
+    }
+    .Some(text)
+}
+
+priv fn snapshot_local_state(root: str, config: Config, stones: [Stone]) -> LocalSnapshot needs { std.sys.Fs } fails { Fault } {
+    let texts: Vec<(str, str)> = []
+    for s in stones {
+        let path = stone_file(root, config, s.id)?
+        if read_optional_text(path)? is .Some(text) { texts.push((path, text)) }
+    }
+    LocalSnapshot { root: root.clone(), config: config.clone(), config_text: read_optional_text(config_path(root))?, stones: stones.to_vec(), stone_texts: texts }
+}
+
+priv fn write_text_file(path: str, text: str) needs { std.sys.Fs } fails { Fault } {
+    std.sys.Fs.write_atomic(path, std.bytes.of_str(text)) catch {
+        std.sys.IoError { kind, .. } => fail fault(EXIT_TAG, "Failed to write $path: ${kind.message()}", ""),
+    }
+}
+
+/// Puts back what `snap` kept, as `writeLocalState`: the stones, their files and the config file.
+priv fn restore_local_state(snap: LocalSnapshot) needs { std.sys.Fs } fails { Fault } {
+    for s in snap.stones {
+        save_stone(snap.root, snap.config, s)?
+    }
+    for entry in snap.stone_texts {
+        write_text_file(entry.0, entry.1)?
+    }
+    let path = config_path(snap.root)
+    match snap.config_text {
+        .Some(text) => write_text_file(path, text)?,
+        .None => std.sys.Fs.remove(path) catch {
+            std.sys.IoError { kind, .. } => if !(kind is .NotFound) { fail fault(EXIT_TAG, "Failed to remove $path: ${kind.message()}", "") },
+        },
+    }
+}
+
+/// A failure and the failure of its clean-up, as TypeScript's `AggregateError` reports them.
+priv fn aggregate_fault(message: str, first: Fault, second: Fault) -> Fault {
+    let causes: Vec<str> = [first.message.clone()]
+    for c in first.causes {
+        causes.push(c.clone())
+    }
+    causes.push(second.message.clone())
+    for c in second.causes {
+        causes.push(c.clone())
+    }
+    Fault { tag: AGGREGATE_TAG, message: message.clone(), causes }
+}
+
+priv fn current_commit(root: str) -> str needs { std.sys.Fs, std.sys.Process, Child } fails { Fault } {
+    js_trim(git_in_context(root, ["rev-parse", "HEAD"], "Failed to read the current commit")?)
+}
+
+priv fn session_ledger(s: ReleaseSession) -> Option<LedgerData> {
+    if s.has_ledger { .Some(s.ledger.value.clone()) } else { .None }
+}
+
+/// The local and external steps of a new release, after its preflight, as `executeRelease` runs
+/// them; `can_restore` turns true once the ledger exists, so a failure before it leaves nothing
+/// to put back.
+priv fn new_release_steps(mut s: ReleaseSession, plan: NewReleasePlan, options: RollOptions, pre_head: str, mut can_restore: bool, mut run: RollRun) needs { std.sys.Stdio, std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Random, std.sys.Clock, Child } fails { Fault, LedgerConflict } {
+    initialize_external_release(mut s, plan.packages, plan.stones, false)?
+    can_restore = true
+    run.report.ledger = session_ledger(s)
+    let root = session_root(mut s)?
+    update_package_versions(mut s, plan.packages)?
+    roll_info(mut run, "Package versions updated")
+    if options.changelog {
+        generate_release_changelogs(mut s, plan.stones, plan.packages)?
+        roll_info(mut run, "Changelogs generated")
+    }
+    for stone in plan.stones {
+        delete_stone(root, s.config, stone.id)?
+    }
+    save_config(root, [ConfigChange { path: ["lastStone"], value: .Some(jstr_map([("commit", pre_head.clone()), ("date", iso_now())])) }])?
+    create_session_commit(mut s, plan.merged, plan.packages, plan.stones)?
+    run.report.release_commit = .Some(current_commit(root)?)
+    roll_info(mut run, "Release commit created")
+    if options.tags {
+        create_session_tags(mut s, plan.packages)?
+        roll_info(mut run, "Git tags created")
+    }
+    finalize_external_release(mut s, plan.packages)?
+    if options.npm {
+        prepare_npm_artifacts(mut s, plan.packages)?
+        roll_info(mut run, "NPM packages prepared")
+    }
+    mark_external_release_ready(mut s)?
+    if options.push {
+        push_release(mut s)?
+        roll_info(mut run, "Pushed to remote")
+    }
+    if options.npm {
+        publish_to_npm(mut s, plan.packages)?
+        roll_info(mut run, "Published to NPM")
+    }
+    if options.create_release {
+        create_provider_releases(mut s, plan.stones, plan.packages)?
+        roll_info(mut run, "Release created")
+    }
+    complete_release(mut s)?
+}
+
+/// Runs a new release; on a failure before anything irreversible it rolls the commit, tags and
+/// files back, restores the stones and config and removes the ledger.
+priv fn execute_new_release(cwd: str, config: Config, options: RollOptions, own: OwnProcess, plan: NewReleasePlan, mut run: RollRun) needs { std.sys.Stdio, std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Random, std.sys.Clock, Child } fails { Fault } {
+    let s = new_release_session(config, release_options(options), cwd, false, own)
+    let snapshot = snapshot_local_state(cwd, config, plan.stones)?
+    let pre_head = current_commit(cwd)?
+    run_preflight(mut s, plan.packages, plan.stones, PreflightScope {})?
+    let can_restore = false
+    let attempt = try {
+        new_release_steps(mut s, plan, options, pre_head, mut can_restore, mut run) catch {
+            LedgerConflict { message } => fail conflict_fault(LedgerConflict { message }),
+            _ => ?,
+        }
+    }
+    let .Err(f) = attempt else {
+        if s.has_ledger { run.report.ledger = session_ledger(s) }
+        verify_roll_visibility(cwd, mut run)
+        roll_info(mut run, "Release complete")
+        roll_info(mut run, "Released ${plan.packages.len()} package(s)\nRun $CLI_BIN check to verify")
+        return
+    }
+    if s.has_ledger { run.report.ledger = session_ledger(s) }
+    if has_crossed_irreversible_boundary(s) {
+        roll_info(mut run, "Release incomplete, local state preserved")
+        fail incomplete_release_error(s, f)
+    }
+    if !can_restore { fail f }
+    roll_info(mut run, "Release failed, rolling back...")
+    let rolled = try {
+        rollback_release(mut s, false) catch {
+            LedgerConflict { message } => fail conflict_fault(LedgerConflict { message }),
+            _ => ?,
+        }
+    }
+    if rolled is .Err(e) { fail aggregate_fault("Release failed and rollback could not be completed; local release state was preserved", f, e) }
+    let restored = try restore_local_state(snapshot)
+    if restored is .Err(e) { fail aggregate_fault("Release failed and local metadata could not be restored; local release state was preserved", f, e) }
+    let removed = try {
+        remove_release_ledger(mut s) catch {
+            LedgerConflict { message } => fail conflict_fault(LedgerConflict { message }),
+            _ => ?,
+        }
+    }
+    if removed is .Err(e) { fail aggregate_fault("Release failed and the recovery ledger could not be removed; remove it before the next roll", f, e) }
+    run.report.ledger = .None
+    run.report.release_commit = .None
+    fail f
+}
+
+priv fn publish_steps(mut s: ReleaseSession, packages: [Bumped], stones: [Stone], options: RollOptions, mut run: RollRun) needs { std.sys.Stdio, std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Random, std.sys.Clock, Child } fails { Fault, LedgerConflict } {
+    initialize_external_release(mut s, packages, stones, true)?
+    run.report.ledger = session_ledger(s)
+    if options.tags {
+        create_session_tags(mut s, packages)?
+        roll_info(mut run, "Git tags created")
+    }
+    finalize_external_release(mut s, packages)?
+    if options.npm {
+        prepare_npm_artifacts(mut s, packages)?
+        roll_info(mut run, "NPM packages prepared")
+    }
+    mark_external_release_ready(mut s)?
+    if options.tags {
+        push_release(mut s)?
+        roll_info(mut run, "Git tags pushed")
+    }
+    if options.npm {
+        publish_to_npm(mut s, packages)?
+        roll_info(mut run, "Published to NPM")
+    }
+    if options.create_release {
+        create_provider_releases(mut s, stones, packages)?
+        roll_info(mut run, "Release created")
+    }
+    complete_release(mut s)?
+}
+
+/// Publishes a prepared release, as `executePublish`: a failure before anything irreversible
+/// removes the tags and ledger it made.
+priv fn execute_publish(mut s: ReleaseSession, packages: [Bumped], stones: [Stone], options: RollOptions, mut run: RollRun) needs { std.sys.Stdio, std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Random, std.sys.Clock, Child } fails { Fault } {
+    run_preflight(mut s, packages, stones, PreflightScope { publish_only: true })?
+    let attempt = try {
+        publish_steps(mut s, packages, stones, options, mut run) catch {
+            LedgerConflict { message } => fail conflict_fault(LedgerConflict { message }),
+            _ => ?,
+        }
+    }
+    let .Err(f) = attempt else {
+        if s.has_ledger { run.report.ledger = session_ledger(s) }
+        verify_roll_visibility(s.cwd, mut run)
+        roll_info(mut run, "Publish complete")
+        roll_info(mut run, "Published ${packages.len()} package(s)\nRun $CLI_BIN check to verify")
+        return
+    }
+    if s.has_ledger { run.report.ledger = session_ledger(s) }
+    if has_crossed_irreversible_boundary(s) {
+        roll_info(mut run, "Publish incomplete, local state preserved")
+        fail incomplete_release_error(s, f)
+    }
+    roll_info(mut run, "Publish failed")
+    let rolled = try {
+        rollback_release(mut s, true) catch {
+            LedgerConflict { message } => fail conflict_fault(LedgerConflict { message }),
+            _ => ?,
+        }
+    }
+    if rolled is .Err(e) { fail aggregate_fault("Publish failed and rollback could not be completed; local release state was preserved", f, e) }
+    run.report.ledger = .None
+    fail f
+}

@@ -84,12 +84,13 @@ priv fn provider_slug(p: GitProvider) -> str {
 }
 
 /// A request failure of `p` while doing `operation`, tagged `ProviderRequestFailed`: on the
-/// repository as `gh` names it, or `owner/repo` on GitLab.
-priv fn request_failed(p: GitProvider, operation: str, detail: str) -> Fault {
+/// repository as `gh` names it, or `owner/repo` on GitLab, with `cause` the message of the
+/// failure underneath as TypeScript chains it.
+priv fn request_failed(p: GitProvider, operation: str, detail: str, cause: str) -> Fault {
     let gitlab = p.info.provider == "gitlab"
     let on: str = if gitlab { provider_slug(p) } else { gh_repository(p) }
     let hint: str = if gitlab { "Check GitLab access and retry" } else { "Check gh access and retry" }
-    Fault { tag: PROVIDER_REQUEST_FAILED, message: "Failed to $operation on $on: $detail", hint, causes: [detail.clone()] }
+    Fault { tag: PROVIDER_REQUEST_FAILED, message: "Failed to $operation on $on: $detail", hint, causes: [cause.clone()] }
 }
 
 /// The default branch of the repository, `main` when the provider reports none.
