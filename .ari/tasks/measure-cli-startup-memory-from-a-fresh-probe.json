@@ -1,0 +1,342 @@
+{
+  "approvals": [],
+  "attempts": 0,
+  "base": "d99c983db35d7a9728a538d570dce1e8725b0df4",
+  "contractHash": "bd3642f5f751d10666114c35cee0befec1f8c85ec8ae217526d732b81c486405",
+  "evidence": [
+    {
+      "at": "2026-12-23T10:25:16.683Z",
+      "gates": [
+        {
+          "checks": [],
+          "details": [],
+          "gate": "artifact",
+          "ok": true,
+          "summary": ".ari/designs/measure-cli-startup-memory-from-a-fresh-probe.md has 4204 bytes, 7 required sections filled, 3 criteria traced"
+        },
+        {
+          "checks": [
+            {
+              "command": "claude -p {prompt} --tools Read,Grep,Glob --permission-mode dontAsk --strict-mcp-config --model opus",
+              "durationMs": 28539,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "review:claude",
+              "ok": true,
+              "outputSha256": "c4dc2e2c02663b1f97311dbe543d51cb37089358b506389e7afad25b5dbbd355",
+              "outputTail": "{\"verdict\":\"pass\",\"findings\":[{\"severity\":\"minor\",\"file\":\".ari/designs/measure-cli-startup-memory-from-a-fresh-probe.md\",\"line\":32,\"summary\":\"The design does not say that the 256 MB buffer in the AC-1 test must be resident. A zero-filled allocation such as Buffer.alloc or new Uint8Array may stay lazily mapped and not raise the test process's peak RSS, so the test could pass on Linux even with the old builder. Fill the buffer with a non-zero value, keep it referenced until the build ends, and confirm that the test fails on Linux against the previous implementation.\"},{\"severity\":\"minor\",\"file\":\".ari/designs/measure-cli-startup-memory-from-a-fresh-probe.md\",\"line\":28,\"summary\":\"The design covers a failing CLI run, reported as data, but not a failure of the probe itself: a non-zero exit, a crash, or empty or malformed JSON. The implementation should check the probe's exit code before parsing and raise an error with the operation, the CLI path and the probe's stderr, so that a probe fault is not reported as a bare JSON or validation error.\"},{\"severity\":\"info\",\"file\":\".ari/tasks/measure-cli-startup-memory-from-a-fresh-probe.md\",\"line\":28,\"summary\":\"The guide check only greps for the word \\\"probe\\\", so it does not prove the \\\"and why\\\" half of AC-3. The implementation review should confirm that tools/AGENTS.md explains the Linux ru_maxrss inheritance.\"}]}",
+              "timedOut": false
+            }
+          ],
+          "details": [
+            "minor .ari/designs/measure-cli-startup-memory-from-a-fresh-probe.md:32: The design does not say that the 256 MB buffer in the AC-1 test must be resident. A zero-filled allocation such as Buffer.alloc or new Uint8Array may stay lazily mapped and not raise the test process's peak RSS, so the test could pass on Linux even with the old builder. Fill the buffer with a non-zero value, keep it referenced until the build ends, and confirm that the test fails on Linux against the previous implementation.",
+            "minor .ari/designs/measure-cli-startup-memory-from-a-fresh-probe.md:28: The design covers a failing CLI run, reported as data, but not a failure of the probe itself: a non-zero exit, a crash, or empty or malformed JSON. The implementation should check the probe's exit code before parsing and raise an error with the operation, the CLI path and the probe's stderr, so that a probe fault is not reported as a bare JSON or validation error.",
+            "info .ari/tasks/measure-cli-startup-memory-from-a-fresh-probe.md:28: The guide check only greps for the word \"probe\", so it does not prove the \"and why\" half of AC-3. The implementation review should confirm that tools/AGENTS.md explains the Linux ru_maxrss inheritance."
+          ],
+          "gate": "review",
+          "ok": true,
+          "summary": "the review agent claude passed the change"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "0 changed files inside the scope"
+        }
+      ],
+      "stage": "design",
+      "testHashes": {
+        "tools/builder/index.test.ts": "332b0121851fcaaa9572361122788824a428792f30730e9d9aa63ba968b62621"
+      },
+      "treeHash": "07071a3250de233ffa402b483d97db2a00ba00e9"
+    },
+    {
+      "at": "2026-12-23T10:29:44.400Z",
+      "gates": [
+        {
+          "checks": [],
+          "details": [],
+          "gate": "criteria",
+          "ok": true,
+          "summary": "3 criteria bound to existing checks"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun test tools/builder --timeout 60000",
+              "durationMs": 12879,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "builder",
+              "ok": true,
+              "outputSha256": "e808153df97d88857974cc6030e2493397d12ac26341a1c79ceff0b6bfe68f24",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n✓ No type errors in 91 files [77.79ms]\n\ntools/builder/index.test.ts:\n✅ builder-fixture build successful (0.02 KB, 1 file)\n✓ No type errors in 92 files [63.46ms]\n✅ builder-fixture build successful (0.04 KB, 1 file)\n✓ No type errors in 91 files [75.75ms]\n<error file=\"broken.ts\" line=\"1\" column=\"14\" code=\"TS2322\">\nType 'string' is not assignable to type 'number'.\n<source>\n1 | export const count: number = \"one\";\n                 ^^^^^\n</source>\n</error>\nFound 1 error in 1 file, checked 92 files [77.40ms]\n✓ No type errors in 91 files [128.58ms]\n✅ builder-fixture build successful (0.12 KB, 1 file)\n✓ No type errors in 91 files [84.01ms]\n✅ builder-fixture build successful (0.12 KB, 1 file)\n✓ No type errors in 92 files [103.16ms]\n✅ builder-fixture build successful (0.10 KB, 1 file)\n✓ No type errors in 91 files [70.84ms]\n✅ builder-fixture build successful (0.10 KB, 1 file)\n   ⏱️  builder-fixture --version: 22.0 ms, 19.4 MB peak RSS (best of 5)\n✓ No type errors in 91 files [199.30ms]\n✅ builder-fixture build successful (0.10 KB, 1 file)\n   ⏱️  builder-fixture --version: 22.0 ms, 19.4 MB peak RSS (best of 5)\n✓ No type errors in 91 files [119.36ms]\n✅ builder-fixture build successful (0.22 KB, 1 file)\n   ⏱️  builder-fixture --version: 21.6 ms, 22.5 MB peak RSS (best of 10)\n✓ No type errors in 91 files [62.57ms]\n✅ builder-fixture build successful (0.10 KB, 1 file)\n   ⏱️  builder-fixture --version: 19.6 ms, 19.4 MB peak RSS (best of 25)\n✓ No type errors in 91 files [70.95ms]\n✅ builder-fixture build successful (0.10 KB, 1 file)\n   ⏱️  builder-fixture --version: 19.8 ms, 19.5 MB peak RSS (best of 5)\n✓ No type errors in 91 files [70.25ms]\n✅ builder-fixture build successful (0.12 KB, 1 file)\n\n 14 pass\n 0 fail\n 17 expect() calls\nRan 14 tests across 1 file. [12.85s]",
+              "timedOut": false
+            },
+            {
+              "command": "grep -q \"probe\" tools/AGENTS.md",
+              "durationMs": 15,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "guide",
+              "ok": true,
+              "outputSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "outputTail": "",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "checks",
+          "ok": true,
+          "summary": "2 of 2 checks passed"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun check",
+              "durationMs": 355,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[0]",
+              "ok": true,
+              "outputSha256": "ec73e6c158190121c5354606e5e0eed026dcbc3dd16e55a70f80b2fdc6d7e898",
+              "outputTail": "note: tsconfig.json has no files of its own. Checked the projects it references, like tsc -b.\n✓ No type errors in 1,619 files across 7 projects [606.36ms]",
+              "timedOut": false
+            },
+            {
+              "command": "bun biome check tools",
+              "durationMs": 625,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[1]",
+              "ok": true,
+              "outputSha256": "ad6e7688feb224905b9aa981d69f68514bd85b148f631481576d4905bca5308c",
+              "outputTail": "Checked 33 files in 458ms. No fixes applied.",
+              "timedOut": false
+            },
+            {
+              "command": "bun run lint:size",
+              "durationMs": 434,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[2]",
+              "ok": true,
+              "outputSha256": "4829f55a388382765622b8a45b961bec07b5614dbded222abfdf1bdeb6c661e9",
+              "outputTail": "$ bun tools/scripts/check-file-size.ts\nChecked 1370 tracked TypeScript files; none exceeds 1000 lines.",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "invariants",
+          "ok": true,
+          "summary": "3 of 3 invariants passed"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "4 changed files inside the scope"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "locked",
+          "ok": true,
+          "summary": "5 locked files unchanged"
+        }
+      ],
+      "stage": "implement",
+      "testHashes": {
+        "tools/builder/index.test.ts": "7540b248882f556c32c7d486adfd24152e44aac1be3ac7f22c5eb1d0aed5e8ff"
+      },
+      "treeHash": "4925aab1d4ec2c87bb0e2e7ceb4086ef59cf0382"
+    },
+    {
+      "at": "2026-12-23T10:31:35.958Z",
+      "gates": [
+        {
+          "checks": [
+            {
+              "command": "claude -p {prompt} --tools Read,Grep,Glob --permission-mode dontAsk --strict-mcp-config --model opus",
+              "durationMs": 27754,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "review:claude",
+              "ok": true,
+              "outputSha256": "27b656d9d9fddcdcf531d3691d7bd3f3b5af060d1234c324e4a772a02a52b089",
+              "outputTail": "{\"verdict\":\"pass\",\"findings\":[{\"severity\":\"minor\",\"file\":\"tools/builder/index.ts\",\"line\":26,\"summary\":\"The failure schema requires a numeric exitCode, but from my knowledge of Bun (not run here) Bun.spawnSync reports exitCode null when a signal kills the child, for example SIGSEGV or an OOM SIGKILL. The probe would then print {\\\"failure\\\":{\\\"exitCode\\\":null,...}}, validation would reject it, and the build would fail with 'the startup probe ... printed an unreadable report' instead of the previous '--version exited with null' plus stderr. The build still fails and the raw report, including stderr, is in the message, so only the diagnosis is misleading. Accept a nullable exitCode, and ideally report signalCode too.\"},{\"severity\":\"info\",\"file\":\"tools/builder/index.ts\",\"line\":21,\"summary\":\"StartupSample duplicates the ProbeSample type exported by startup-probe.ts. Importing ProbeSample would keep one definition of the sample's shape.\"}]}",
+              "timedOut": false
+            }
+          ],
+          "details": [
+            "minor tools/builder/index.ts:26: The failure schema requires a numeric exitCode, but from my knowledge of Bun (not run here) Bun.spawnSync reports exitCode null when a signal kills the child, for example SIGSEGV or an OOM SIGKILL. The probe would then print {\"failure\":{\"exitCode\":null,...}}, validation would reject it, and the build would fail with 'the startup probe ... printed an unreadable report' instead of the previous '--version exited with null' plus stderr. The build still fails and the raw report, including stderr, is in the message, so only the diagnosis is misleading. Accept a nullable exitCode, and ideally report signalCode too.",
+            "info tools/builder/index.ts:21: StartupSample duplicates the ProbeSample type exported by startup-probe.ts. Importing ProbeSample would keep one definition of the sample's shape."
+          ],
+          "gate": "review",
+          "ok": true,
+          "summary": "the review agent claude passed the change"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun test tools/builder --timeout 60000",
+              "durationMs": 13672,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "builder",
+              "ok": true,
+              "outputSha256": "3aaf2d4d761a0b3c5d74a40e07d946ff8d55e9d02bd58d103b0b1e9296a98f85",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n✓ No type errors in 91 files [66.33ms]\n\ntools/builder/index.test.ts:\n✅ builder-fixture build successful (0.02 KB, 1 file)\n✓ No type errors in 92 files [65.67ms]\n✅ builder-fixture build successful (0.04 KB, 1 file)\n✓ No type errors in 91 files [65.52ms]\n<error file=\"broken.ts\" line=\"1\" column=\"14\" code=\"TS2322\">\nType 'string' is not assignable to type 'number'.\n<source>\n1 | export const count: number = \"one\";\n                 ^^^^^\n</source>\n</error>\nFound 1 error in 1 file, checked 92 files [60.97ms]\n✓ No type errors in 91 files [59.00ms]\n✅ builder-fixture build successful (0.12 KB, 1 file)\n✓ No type errors in 91 files [61.31ms]\n✅ builder-fixture build successful (0.12 KB, 1 file)\n✓ No type errors in 92 files [56.33ms]\n✅ builder-fixture build successful (0.10 KB, 1 file)\n✓ No type errors in 91 files [68.88ms]\n✅ builder-fixture build successful (0.10 KB, 1 file)\n   ⏱️  builder-fixture --version: 19.7 ms, 19.4 MB peak RSS (best of 5)\n✓ No type errors in 91 files [62.86ms]\n✅ builder-fixture build successful (0.10 KB, 1 file)\n   ⏱️  builder-fixture --version: 21.3 ms, 19.4 MB peak RSS (best of 5)\n✓ No type errors in 91 files [69.73ms]\n✅ builder-fixture build successful (0.22 KB, 1 file)\n   ⏱️  builder-fixture --version: 20.0 ms, 22.5 MB peak RSS (best of 10)\n✓ No type errors in 91 files [69.08ms]\n✅ builder-fixture build successful (0.10 KB, 1 file)\n   ⏱️  builder-fixture --version: 17.8 ms, 19.4 MB peak RSS (best of 25)\n✓ No type errors in 91 files [122.45ms]\n✅ builder-fixture build successful (0.10 KB, 1 file)\n   ⏱️  builder-fixture --version: 22.8 ms, 19.4 MB peak RSS (best of 5)\n✓ No type errors in 91 files [101.35ms]\n✅ builder-fixture build successful (0.12 KB, 1 file)\n\n 14 pass\n 0 fail\n 17 expect() calls\nRan 14 tests across 1 file. [13.64s]",
+              "timedOut": false
+            },
+            {
+              "command": "grep -q \"probe\" tools/AGENTS.md",
+              "durationMs": 19,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "guide",
+              "ok": true,
+              "outputSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "outputTail": "",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "checks",
+          "ok": true,
+          "summary": "2 of 2 checks passed"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun check",
+              "durationMs": 1292,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[0]",
+              "ok": true,
+              "outputSha256": "ddb4d1417036ec4cf95c58de07c5b1af16ba0db93825ac73e7a1893cda6990fa",
+              "outputTail": "note: tsconfig.json has no files of its own. Checked the projects it references, like tsc -b.\n✓ No type errors in 1,619 files across 7 projects [3.46s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun biome check tools",
+              "durationMs": 1276,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[1]",
+              "ok": true,
+              "outputSha256": "91f743ae49719af0d8692e671b9dc5e9d8346ed2909f2e562fccc26d922e57ff",
+              "outputTail": "Checked 33 files in 972ms. No fixes applied.",
+              "timedOut": false
+            },
+            {
+              "command": "bun run lint:size",
+              "durationMs": 690,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[2]",
+              "ok": true,
+              "outputSha256": "4829f55a388382765622b8a45b961bec07b5614dbded222abfdf1bdeb6c661e9",
+              "outputTail": "$ bun tools/scripts/check-file-size.ts\nChecked 1370 tracked TypeScript files; none exceeds 1000 lines.",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "invariants",
+          "ok": true,
+          "summary": "3 of 3 invariants passed"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "4 changed files inside the scope"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "locked",
+          "ok": true,
+          "summary": "5 locked files unchanged"
+        }
+      ],
+      "stage": "review",
+      "testHashes": {
+        "tools/builder/index.test.ts": "7540b248882f556c32c7d486adfd24152e44aac1be3ac7f22c5eb1d0aed5e8ff"
+      },
+      "treeHash": "4925aab1d4ec2c87bb0e2e7ceb4086ef59cf0382"
+    }
+  ],
+  "gatesHash": "8df452e3eacb7c84eaedfe04a1f297cb4f01dfcbb823373de3783173e1972122",
+  "history": [
+    {
+      "at": "2026-12-23T10:21:47.971Z",
+      "by": null,
+      "detail": null,
+      "stage": null,
+      "type": "created"
+    },
+    {
+      "at": "2026-12-23T10:23:54.267Z",
+      "by": null,
+      "detail": null,
+      "stage": null,
+      "type": "ready"
+    },
+    {
+      "at": "2026-12-23T10:23:54.817Z",
+      "by": null,
+      "detail": "d99c983db35d7a9728a538d570dce1e8725b0df4",
+      "stage": null,
+      "type": "started"
+    },
+    {
+      "at": "2026-12-23T10:25:16.683Z",
+      "by": null,
+      "detail": null,
+      "stage": "design",
+      "type": "advanced"
+    },
+    {
+      "at": "2026-12-23T10:29:44.400Z",
+      "by": null,
+      "detail": null,
+      "stage": "implement",
+      "type": "advanced"
+    },
+    {
+      "at": "2026-12-23T10:31:35.958Z",
+      "by": null,
+      "detail": null,
+      "stage": "review",
+      "type": "done"
+    }
+  ],
+  "id": "measure-cli-startup-memory-from-a-fresh-probe",
+  "journalStats": {
+    "check": 3,
+    "done": 3,
+    "failedAttempts": 0,
+    "foldedDigest": 141660693016798
+  },
+  "knowledgeUsed": [],
+  "lastFailure": null,
+  "lockHashes": {
+    "packages/argus/build.ts": "fb03236fb290544e96c708768aa167c9df27a5b1535df96d80b8fa92c86db474",
+    "packages/ariadne/build.ts": "36c5c18dfba6e67560fecae09c4292b9dec6c45f0cc4b080b0950a96dffaa21a",
+    "packages/atlas/build.ts": "db8ba2e3213b06ce05966e85bd34b05a1eba3ada743b78952ad7f39d558f9a25",
+    "packages/hydra/build.ts": "ee5d6fbccd6f66a4cfd3baff3a1574ed3978dbc311f7ab56b4c033b4267b8971",
+    "packages/sisyphus/build.ts": "f9383be409e11d70a53b61838ed1b25bc76b2a7e3e738cce16dca0eae0cc80c7"
+  },
+  "notes": [],
+  "question": null,
+  "stage": 2,
+  "stageTestHashes": {
+    "tools/builder/index.test.ts": "7540b248882f556c32c7d486adfd24152e44aac1be3ac7f22c5eb1d0aed5e8ff"
+  },
+  "status": "done"
+}

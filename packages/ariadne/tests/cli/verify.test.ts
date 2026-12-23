@@ -123,7 +123,7 @@ describe("ari verify against a tampered done task", () => {
     [
       "widens the scope of the contract after the task is done",
       (task) => repo.write(`.ari/tasks/${task}.md`, contractText({ ...fields("basic"), scope: ["**"] })),
-      "the contract changed after the start or the last accepted change froze it; a done contract must not change",
+      "the contract changed after the start or the last accepted change froze it; a done contract changes only when a person accepts a change of its checks, invariants or criteria with 'ari approve <id> --contract --reason <text>'",
     ],
   ])("fails a record that %s", async (_name, tamper, problem) => {
     tamper(id);
@@ -167,7 +167,7 @@ const DAMAGES: Record<string, { apply: (id: string) => void; problem: string }> 
   },
   "a rewritten contract": {
     apply: (id) => repo.write(`.ari/tasks/${id}.md`, contractText({ ...fields("basic"), scope: ["**"] })),
-    problem: "a done contract must not change",
+    problem: "a done contract changes only when a person accepts a change",
   },
   "an unreadable contract": {
     apply: (id) => repo.write(`.ari/tasks/${id}.md`, "no front matter"),

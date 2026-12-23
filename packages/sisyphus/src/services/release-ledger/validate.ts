@@ -43,8 +43,11 @@ export function hasExternalProgress(data: ReleaseLedgerData): boolean {
 }
 
 export function serializePackages(inputs: readonly ReleaseLedgerPackageInput[]): ReleaseLedgerPackage[] {
-  return inputs.map(({ file, isPrivate, name, newVersion, version }, index) =>
-    parsePackage({ file, isPrivate, name, newVersion, oldVersion: version }, `create.packages[${index}]`),
+  return inputs.map(({ file, isPrivate, name, newVersion, releasedBy, version }, index) =>
+    parsePackage(
+      { file, isPrivate, name, newVersion, oldVersion: version, ...(releasedBy === undefined ? {} : { releasedBy }) },
+      `create.packages[${index}]`,
+    ),
   );
 }
 
@@ -179,7 +182,7 @@ function parsePackages(value: unknown, repositoryRoot: string): ReleaseLedgerPac
   const names = new Set<string>();
   const files = new Set<string>();
 
-  return value.map((entry, index) => {
+  const packages = value.map((entry, index) => {
     const path = `packages[${index}]`;
     const pkg = parsePackage(entry, path);
     if (isAbsolute(pkg.file)) invalid(`${path}.file`, "must be repository-relative");
@@ -194,20 +197,41 @@ function parsePackages(value: unknown, repositoryRoot: string): ReleaseLedgerPac
     files.add(fileIdentity);
     return pkg;
   });
+  validateReleasedBy(packages);
+  return packages;
+}
+
+function validateReleasedBy(packages: readonly ReleaseLedgerPackage[]): void {
+  const byName = new Map(packages.map((pkg) => [pkg.name, pkg]));
+  for (const [index, pkg] of packages.entries()) {
+    if (pkg.releasedBy === undefined) continue;
+    const path = `packages[${index}].releasedBy`;
+    if (pkg.releasedBy === pkg.name) invalid(path, "must name another package");
+    const launcher = byName.get(pkg.releasedBy);
+    if (!launcher) invalid(path, `names unknown package ${pkg.releasedBy}`);
+    if (launcher.releasedBy !== undefined) {
+      invalid(path, `names ${launcher.name}, which is released by ${launcher.releasedBy}`);
+    }
+    if (launcher.oldVersion !== pkg.oldVersion || launcher.newVersion !== pkg.newVersion) {
+      invalid(path, `names ${launcher.name}, which is at other versions`);
+    }
+  }
 }
 
 function parsePackage(value: unknown, path: string): ReleaseLedgerPackage {
   const object = expectObject(value, path);
-  expectKeys(object, ["name", "file", "oldVersion", "newVersion", "isPrivate"], [], path);
+  expectKeys(object, ["name", "file", "oldVersion", "newVersion", "isPrivate"], ["releasedBy"], path);
   const file = expectNonEmptyString(object.file, `${path}.file`);
   if (file.includes("\0")) invalid(`${path}.file`, "must not contain a null byte");
-  return {
+  const pkg: ReleaseLedgerPackage = {
     file,
     isPrivate: expectBoolean(object.isPrivate, `${path}.isPrivate`),
     name: expectNonEmptyString(object.name, `${path}.name`),
     newVersion: expectNonEmptyString(object.newVersion, `${path}.newVersion`),
     oldVersion: expectNonEmptyString(object.oldVersion, `${path}.oldVersion`),
   };
+  if (object.releasedBy !== undefined) pkg.releasedBy = expectNonEmptyString(object.releasedBy, `${path}.releasedBy`);
+  return pkg;
 }
 
 function parseStones(value: unknown): StoneJson[] {
@@ -345,8 +369,15 @@ function parseOperations(
   const providerObject = expectObject(object.providerReleases, "operations.providerReleases");
   const providerReleases = createStringRecord<ReleaseLedgerProviderReleaseOperation>();
   for (const [packageName, rawOperation] of Object.entries(providerObject)) {
-    if (!packageMap.has(packageName)) {
+    const releasedPackage = packageMap.get(packageName);
+    if (!releasedPackage) {
       invalid(`operations.providerReleases.${packageName}`, "references an unknown package");
+    }
+    if (releasedPackage.releasedBy !== undefined) {
+      invalid(
+        `operations.providerReleases.${packageName}`,
+        `${packageName} is released by ${releasedPackage.releasedBy}`,
+      );
     }
     if (!options.createRelease) invalid(`operations.providerReleases.${packageName}`, "createRelease is disabled");
     const path = `operations.providerReleases.${packageName}`;
@@ -493,7 +524,7 @@ export function assertCompletionReady(data: ReleaseLedgerData): void {
   }
 
   if (data.options.createRelease) {
-    for (const pkg of data.packages) {
+    for (const pkg of data.packages.filter((candidate) => candidate.releasedBy === undefined)) {
       const operation = data.operations.providerReleases[pkg.name];
       if (!operation) {
         throw new ReleaseLedgerError(

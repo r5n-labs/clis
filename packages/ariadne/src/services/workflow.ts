@@ -3,6 +3,7 @@ import { canPrompt, Exit, errorMessage, FAILURE_EXIT_CODE } from "@r5n/cli-core"
 import { acceptCommand, answerCommand, blockCommand, startCommand } from "../domain/commands";
 import { compareStrings } from "../domain/compare";
 import {
+  amendableProblems,
   contractProblems,
   contractTemplate,
   hashContract,
@@ -62,6 +63,7 @@ import { type Clock, systemClock } from "./clock";
 import { requireSignedDecisions } from "./decisions/local-check";
 import { type DecisionSigner, sealDecision, signedDecision } from "./decisions/recording";
 import { type ScaffoldedDesign, scaffoldDesigns } from "./design-scaffold";
+import { FOLLOW_UP, requireDoneChange } from "./done-amendment";
 import { currentStage, evaluateStage, reviewedState, scopedTestHashes } from "./gates";
 import { journalBatches } from "./journal";
 import { createEntry, dateOf } from "./knowledge";
@@ -384,21 +386,26 @@ export async function amendTask(root: string, id: string, reason: string, option
   const { contractText, task } = readTask(root, id, workspace.config);
   const { contract, record } = task;
   const started = isOccupying(record.status);
+  const done = record.status === "done";
   const exemptAt = record.base ?? undefined;
   await requireCommittable(root, [{ text: reason, where: "The reason" }], exemptAt);
   if (options.onto !== undefined && !started) {
+    const without = `Run '${acceptCommand(id)}' without --onto`;
     throw new Exit(
       `Task "${id}" is ${record.status}; only an active or blocked task has a base to move`,
-      `Run '${acceptCommand(id)}' without --onto`,
+      done ? `${without}, or ${FOLLOW_UP}` : without,
     );
   }
-  const lockHashes = await fileHashes(root, contract.lock);
-  const reviewed = record.status !== "draft" && record.status !== "done";
+  if (done) await requireDoneChange(root, workspace.config, task, contractText);
+  const lockHashes = done ? { ...record.lockHashes } : await fileHashes(root, contract.lock);
+  const reviewed = record.status !== "draft" && !done;
   const copies = await contractCopies(root, contractText, exemptAt);
+  const checked = done ? amendableProblems(contract, workspace.packs) : [];
   const problems = reviewed
     ? [...contractProblems(contract, workspace.packs), ...cycleProblems(workspace, contract), ...copies]
-    : copies;
-  requireNoProblems(id, problems, `Fix ${contractFile(id)}, then run '${acceptCommand(id)}' again`);
+    : [...checked, ...copies];
+  const fix = `Fix ${contractFile(id)}, then run '${acceptCommand(id)}' again`;
+  requireNoProblems(id, problems, done ? `${fix}, or ${FOLLOW_UP}` : fix);
   if (started) requireStageContinuity(task, packOf(workspace, contract));
   const stage = reviewed ? currentStage(task, packOf(workspace, contract)).name : null;
   if (started) requireLockCoverage(contract, lockHashes);
@@ -410,7 +417,7 @@ export async function amendTask(root: string, id: string, reason: string, option
   const amendment = {
     base,
     contractHash: hashContract(contractText),
-    gatesHash: currentGatesHash(workspace, contract),
+    gatesHash: done ? record.gatesHash : currentGatesHash(workspace, contract),
     lockHashes,
     reason,
     stage,

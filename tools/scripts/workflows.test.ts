@@ -106,6 +106,8 @@ const bloodJob = ciWorkflow.jobs[BLOOD_JOB];
 const bloodSteps = bloodJob?.steps ?? [];
 const RELEASE_PR_STEP = "Create or update the release PR";
 const RELEASE_SOURCE_JOB = "release-source";
+const RELEASE_CONDITION = "startsWith(github.event.head_commit.message, 'chore(release):')";
+const NPM_STEP = "Install npm 11";
 const RELEASE_SOURCE_STEP = "Check the release source";
 const RELEASE_SOURCE_COMMAND = "bun sis roll --publish-only --dry-run --tags --no-npm --json";
 const RELEASE_SOURCE_ERROR = "::error title=Release source::";
@@ -306,7 +308,8 @@ async function preparedPullRequest(options: PullRequestOptions = {}): Promise<Pr
 describe("repository release workflow", () => {
   test("publishes only a release commit that lands on develop, and cannot be started by hand", () => {
     expect(releaseWorkflow.on).toEqual({ push: { branches: ["develop"] } });
-    expect(releaseWorkflow.jobs.release?.if).toBe("startsWith(github.event.head_commit.message, 'chore(release):')");
+    expect(releaseSourceJob?.if).toBe(RELEASE_CONDITION);
+    expect(releaseWorkflow.jobs.release?.if).toContain(`&& ${RELEASE_CONDITION} &&`);
   });
 
   test("runs in the release environment, which is where the publishing rules are attached", () => {
@@ -394,7 +397,7 @@ describe("repository release source check", () => {
     expect(Number.isInteger(timeout) && Number(timeout) > 0).toBe(true);
     expect(releaseSourceJob).not.toHaveProperty("environment");
     expect(releaseSourceJob?.permissions).toEqual({ contents: "read" });
-    expect(releaseSourceJob?.if).toBe(releaseWorkflow.jobs.release?.if);
+    expect(releaseSourceJob?.if).toBe(RELEASE_CONDITION);
     expect(checkout?.uses).toBe(releaseCheckout?.uses);
     expect(checkout?.with?.ref).toBe(expression("github.sha"));
     expect(String(checkout?.with?.["fetch-depth"])).toBe("0");
@@ -588,15 +591,19 @@ describe("repository CI workflow", () => {
       expect(ciWorkflow.permissions).toEqual({ contents: "read" });
     });
 
-    test("runs on ubuntu-latest within a time limit, and neither builds nor installs npm", () => {
+    test("runs on ubuntu-latest within a time limit, builds nothing and installs npm 11 as Linux Tests does", () => {
       expect(ariVerify?.["runs-on"]).toBe("ubuntu-latest");
       const timeout = ariVerify?.["timeout-minutes"];
       expect(Number.isInteger(timeout) && Number(timeout) > 0).toBe(true);
       const scripts = ariVerifySteps.map((step) => step.run ?? "").join("\n");
       expect(ariVerifySteps.length).toBeGreaterThan(0);
       expect(scripts).not.toMatch(/\bbuild\b|tools\/builder/);
-      expect(scripts).not.toMatch(/\bnpm\b/);
-      expect(findStep(ariVerifySteps, "Install npm 11")).toBeUndefined();
+      const npm = findStep(ariVerifySteps, NPM_STEP);
+      expect(npm).toEqual(findStep(ciWorkflow.jobs["linux-test"]?.steps ?? [], NPM_STEP));
+      expect(stepIndex(NPM_STEP)).toBeGreaterThan(stepIndex("Setup workspace"));
+      expect(stepIndex(NPM_STEP)).toBeLessThan(stepIndex(VERIFY_STEP));
+      const others = ariVerifySteps.filter((step) => step !== npm).map((step) => step.run ?? "");
+      expect(others.join("\n")).not.toMatch(/\bnpm\b/);
     });
 
     test("checks out the head with full history and no stored credentials, at the commit the other jobs pin", () => {
@@ -656,7 +663,7 @@ describe("repository CI workflow", () => {
         const run = (step.run ?? "").replaceAll(`$RUNNER_TEMP/${VERIFIER_DIRECTORY}/packages/ariadne/`, "<base>/");
         expect(run, step.name).not.toMatch(/packages\/ariadne\/(src|dist)\//);
         expect(run, step.name).not.toMatch(/(^|[\s;&|(])(bun\s+(--bun\s+)?)?ari(\s|$)/m);
-        expect(run, step.name).not.toContain("node_modules/.bin");
+        if (step.name !== NPM_STEP) expect(run, step.name).not.toContain("node_modules/.bin");
       }
     });
 

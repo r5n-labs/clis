@@ -68,6 +68,17 @@ export type UpdateInternalPolicy = "always" | "outOfRange";
 
 export type DependentsConfig = { kinds: DependencyKind[]; updateInternal: UpdateInternalPolicy };
 
+export type ReleaseUnitVersionFile = { path: string; pattern: string };
+
+export type ReleaseUnitPrebuiltConfig = { command: string[]; tarballs: string; outputs?: string[] };
+
+export type ReleaseUnitConfig = {
+  root: string;
+  members: string[];
+  versionFiles: ReleaseUnitVersionFile[];
+  prebuilt: ReleaseUnitPrebuiltConfig;
+};
+
 export type ProviderType = "github" | "gitlab";
 
 export type ProviderConfig = { type: ProviderType; host?: string; apiUrl?: string };
@@ -91,6 +102,7 @@ export type SisyphusConfig = {
   stones: string[];
   stonesPath?: string;
   tag: string;
+  units?: Record<string, ReleaseUnitConfig>;
 };
 
 export type DeepPartial<T> = {

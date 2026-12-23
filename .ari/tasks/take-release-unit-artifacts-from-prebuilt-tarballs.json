@@ -1,0 +1,369 @@
+{
+  "approvals": [],
+  "attempts": 0,
+  "base": "21836a322fc037b6b1329fa32a5d530d2ae1f676",
+  "contractHash": "f925534c6db9f0fee7260c38e251e76ee1d6041bd22923f9a966427ca7243df7",
+  "evidence": [
+    {
+      "at": "2026-12-23T09:56:45.443Z",
+      "gates": [
+        {
+          "checks": [],
+          "details": [],
+          "gate": "artifact",
+          "ok": true,
+          "summary": ".ari/designs/take-release-unit-artifacts-from-prebuilt-tarballs.md has 6119 bytes, 7 required sections filled, 5 criteria traced"
+        },
+        {
+          "checks": [
+            {
+              "command": "claude -p {prompt} --tools Read,Grep,Glob --permission-mode dontAsk --strict-mcp-config --model opus",
+              "durationMs": 76938,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "review:claude",
+              "ok": true,
+              "outputSha256": "81a5b0c91a8fe011b43ddc4c78a676632353c5313a8aa152f8f9302c99ebfcae",
+              "outputTail": "{\"verdict\":\"pass\",\"findings\":[{\"severity\":\"minor\",\"file\":\".ari/designs/take-release-unit-artifacts-from-prebuilt-tarballs.md\",\"line\":27,\"summary\":\"prepareUnitArtifacts removes the unit's outputs before it runs the command, but nothing refuses a SIS_PREBUILT_DIR that lies inside those outputs. With outputs such as atlas/.build/** and binaries downloaded to atlas/.build/prebuilt, the preflight passes because the ignored files count as declared outputs. The cleanup then deletes the binaries, and the pack command fails after the release commit exists. requirePrebuiltDirectory should refuse a directory that is under, or contains, the unit's outputs, or the design should list this as a risk.\"},{\"severity\":\"minor\",\"file\":\".ari/designs/take-release-unit-artifacts-from-prebuilt-tarballs.md\",\"line\":28,\"summary\":\"The order of intake in a mixed release is not specified. AC-3 says the intake refuses before anything is recorded, but the existing loop records each ordinary artifact as soon as it is packed (npm-artifacts.ts:59-64). An ordinary package or another unit that comes earlier in the release order would therefore be in the ledger when a unit's intake refuses. Nothing would be published. Either validate every unit before the first setArtifact, or state that the guarantee covers only the refusing unit's own members.\"},{\"severity\":\"minor\",\"file\":\".ari/designs/take-release-unit-artifacts-from-prebuilt-tarballs.md\",\"line\":27,\"summary\":\"The steps listed for prepareUnitArtifacts leave out the ignored-build-input check that ordinary packages get through validateIgnoredBuildInputs (npm-artifacts.ts:116 and 197). The preflight covers a new release and publish-only, but resume.ts runs no preflight. A resume that still needs unit artifacts could run the pack command with stale ignored files outside the declared outputs, which weakens the stated goal of keeping every guarantee of a package that sisyphus packs itself. Call the same check after the unit's outputs are removed.\"},{\"severity\":\"minor\",\"file\":\".ari/designs/take-release-unit-artifacts-from-prebuilt-tarballs.md\",\"line\":27,\"summary\":\"The packed publishConfig is not validated before the member is recorded. In the existing loop, resolveNpmAccess on the packed manifest runs only after setArtifact (npm-artifacts.ts:63-66). A unit tarball with an invalid publishConfig.access would be recorded and then fail again on every resume, because a recorded artifact is never retaken. Ordinary packages validate access before packing (npm-artifacts.ts:132). Run resolveNpmAccess on each matched tarball during the intake.\"},{\"severity\":\"info\",\"file\":\".ari/designs/take-release-unit-artifacts-from-prebuilt-tarballs.md\",\"line\":41,\"summary\":\"unit-artifacts.ts needs validatePublishCommitBinding and assertSourceUnchanged, which are private to npm-artifacts.ts (lines 84 and 95), while npm-artifacts.ts will import unit-artifacts.ts. Exporting them in place would create an import cycle. The design should name a shared module for these helpers; packages/sisyphus/src/** is already in scope.\"}]}",
+              "timedOut": false
+            }
+          ],
+          "details": [
+            "minor .ari/designs/take-release-unit-artifacts-from-prebuilt-tarballs.md:27: prepareUnitArtifacts removes the unit's outputs before it runs the command, but nothing refuses a SIS_PREBUILT_DIR that lies inside those outputs. With outputs such as atlas/.build/** and binaries downloaded to atlas/.build/prebuilt, the preflight passes because the ignored files count as declared outputs. The cleanup then deletes the binaries, and the pack command fails after the release commit exists. requirePrebuiltDirectory should refuse a directory that is under, or contains, the unit's outputs, or the design should list this as a risk.",
+            "minor .ari/designs/take-release-unit-artifacts-from-prebuilt-tarballs.md:28: The order of intake in a mixed release is not specified. AC-3 says the intake refuses before anything is recorded, but the existing loop records each ordinary artifact as soon as it is packed (npm-artifacts.ts:59-64). An ordinary package or another unit that comes earlier in the release order would therefore be in the ledger when a unit's intake refuses. Nothing would be published. Either validate every unit before the first setArtifact, or state that the guarantee covers only the refusing unit's own members.",
+            "minor .ari/designs/take-release-unit-artifacts-from-prebuilt-tarballs.md:27: The steps listed for prepareUnitArtifacts leave out the ignored-build-input check that ordinary packages get through validateIgnoredBuildInputs (npm-artifacts.ts:116 and 197). The preflight covers a new release and publish-only, but resume.ts runs no preflight. A resume that still needs unit artifacts could run the pack command with stale ignored files outside the declared outputs, which weakens the stated goal of keeping every guarantee of a package that sisyphus packs itself. Call the same check after the unit's outputs are removed.",
+            "minor .ari/designs/take-release-unit-artifacts-from-prebuilt-tarballs.md:27: The packed publishConfig is not validated before the member is recorded. In the existing loop, resolveNpmAccess on the packed manifest runs only after setArtifact (npm-artifacts.ts:63-66). A unit tarball with an invalid publishConfig.access would be recorded and then fail again on every resume, because a recorded artifact is never retaken. Ordinary packages validate access before packing (npm-artifacts.ts:132). Run resolveNpmAccess on each matched tarball during the intake.",
+            "info .ari/designs/take-release-unit-artifacts-from-prebuilt-tarballs.md:41: unit-artifacts.ts needs validatePublishCommitBinding and assertSourceUnchanged, which are private to npm-artifacts.ts (lines 84 and 95), while npm-artifacts.ts will import unit-artifacts.ts. Exporting them in place would create an import cycle. The design should name a shared module for these helpers; packages/sisyphus/src/** is already in scope."
+          ],
+          "gate": "review",
+          "ok": true,
+          "summary": "the review agent claude passed the change"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "0 changed files inside the scope"
+        }
+      ],
+      "stage": "design",
+      "testHashes": {},
+      "treeHash": "85da230db7aa79602fd2be0af0fdaed9accb07b9"
+    },
+    {
+      "at": "2026-12-23T10:43:16.171Z",
+      "gates": [
+        {
+          "checks": [],
+          "details": [],
+          "gate": "criteria",
+          "ok": true,
+          "summary": "5 criteria bound to existing checks"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun test packages/sisyphus/tests/commands/roll-release-unit-prebuilt.test.ts --timeout 60000",
+              "durationMs": 63567,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "unit-prebuilt",
+              "ok": true,
+              "outputSha256": "86d017f8140d67e82f2ddc2816f3b277b46a15f5a8771a3584f8e276f6034ae7",
+              "outputTail": "│\n◇  Release: pending; Fix atlas\n│\n│  Packages:\n│    @fixture/atlas@0.9.0 => 0.9.1 🐛\n│    @fixture/foo@1.0.0 => 1.0.1 🐛\n│\n│  Changelog: no\n│  Git tags: no\n│  NPM publish: yes\n│  Push to remote: no\n│  Create release: no\n│\n◒  Updating package versions...\n◇  Package versions updated\n│\n◒  Creating release commit...\n◇  Release commit created\n│\n◒  Preparing NPM packages...\n◇  NPM packages prepared\n│\n◒  Publishing to NPM...\n◇  Published to NPM\n│\n◇  Release complete ────────╮\n│                           │\n│  Released 2 package(s)    │\n│  Run sis check to verify  │\n│                           │\n├───────────────────────────╯\n│\n◇  Release: pending; Fix atlas\n│\n│  Packages:\n│    @fixture/atlas@0.9.0 => 0.9.1 🐛\n│    @fixture/foo@1.0.0 => 1.0.1 🐛\n│\n│  Changelog: no\n│  Git tags: no\n│  NPM publish: yes\n│  Push to remote: no\n│  Create release: no\n│\n◒  Updating package versions...\n◇  Package versions updated\n│\n◒  Creating release commit...\n◇  Release commit created\n│\n◒  Preparing NPM packages...\n◇  NPM packages prepared\n│\n◒  Publishing to NPM...\n◇  Release incomplete, local state preserved\n\n 11 pass\n 0 fail\n 57 expect() calls\nRan 11 tests across 1 file. [63.54s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/sisyphus/tests/services/release-orchestrator-npm.test.ts packages/sisyphus/tests/services/build-outputs.test.ts packages/sisyphus/tests/services/release-registry-precheck.test.ts packages/sisyphus/tests/commands/roll-npm-visibility.test.ts packages/sisyphus/tests/commands/roll-release-unit-tags.test.ts packages/sisyphus/tests/services/release-ledger-unit.test.ts --timeout 60000",
+              "durationMs": 168444,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "unchanged",
+              "ok": true,
+              "outputSha256": "d6b8cc5a39e6fb2119c020cbe758235b03ea372b630e73cae485632c3c7b9ce7",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n│\n◇  Release: pending\n│\n│  Packages:\n│    @fixture/foo@1.0.0 => 1.0.1 🐛\n│\n│  Changelog: no\n│  Git tags: no\n│  NPM publish: yes\n│  Push to remote: no\n│  Create release: no\n│\n◒  Updating package versions...\n◇  Package versions updated\n│\n◒  Creating release commit...\n◇  Release commit created\n│\n◒  Preparing NPM packages...\n◇  NPM packages prepared\n│\n◒  Publishing to NPM...\n◇  Release incomplete, local state preserved\n\n 70 pass\n 0 fail\n 245 expect() calls\nRan 70 tests across 6 files. [168.42s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/sisyphus/tests/ci packages/sisyphus/tests/commands packages/sisyphus/tests/domain packages/sisyphus/tests/utils.test.ts packages/sisyphus/tests/services/[!R]*.test.ts packages/sisyphus/tests/services/ReleaseSource.test.ts --timeout 60000",
+              "durationMs": 894266,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "sisyphus",
+              "ok": true,
+              "outputSha256": "72dba8facdc4e6852d8b81e2a7c4540272e22c6a7f7932ca4e1e11f087fae06c",
+              "outputTail": "●\n│  Release PR created: https://example.invalid/pull/42\n│\n●  Release PR: chore(release): @fixture/foo@1.0.2\n│\n●  Packages: @fixture/foo\n│\n◒  Applying release changes...\n◇  Release branch ready\n│\n◒  Creating PR...\n◇  PR #42 created\n│\n●\n│  Release PR created: https://example.invalid/pull/42\n│\n●  Release PR: chore(release): @fixture/foo@1.0.1\n│\n●  Packages: @fixture/foo\n│\n◒  Applying release changes...\n◇  Release branch ready\n│\n◒  Creating PR...\n◇  PR #42 created\n│\n●\n│  Release PR created: https://example.invalid/pull/42\n│\n●  Release PR: chore(release): @fixture/foo@1.0.1\n│\n●  Packages: @fixture/foo\n│\n◒  Applying release changes...\n◇  Release branch ready\n│\n◒  Creating PR...\n◇  PR #42 created\n│\n●\n│  Release PR created: https://example.invalid/pull/42\n│\n●  Release PR: chore(release): @fixture/foo@1.0.1\n│\n●  Packages: @fixture/foo\n│\n◒  Applying release changes...\n◇  Release branch ready\n│\n◒  Creating PR...\n◇  PR #42 created\n│\n●\n│  Release PR created: https://example.invalid/pull/42\n\n 1106 pass\n 1 skip\n 0 fail\n 3257 expect() calls\nRan 1107 tests across 71 files. [894.24s]",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "checks",
+          "ok": true,
+          "summary": "3 of 3 checks passed"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun check",
+              "durationMs": 285,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[0]",
+              "ok": true,
+              "outputSha256": "49b5839a40711c46d7140dd2437e130a1d8697c56a7b62e39ce48f6f544d4cfe",
+              "outputTail": "note: tsconfig.json has no files of its own. Checked the projects it references, like tsc -b.\n✓ No type errors in 1,566 files across 7 projects [470.09ms]",
+              "timedOut": false
+            },
+            {
+              "command": "bun biome check packages/sisyphus",
+              "durationMs": 601,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[1]",
+              "ok": true,
+              "outputSha256": "4509bb7215b782fbbdfc53509981074ae77c5c2ada0f65e1840d98fba7060843",
+              "outputTail": "Checked 186 files in 399ms. No fixes applied.",
+              "timedOut": false
+            },
+            {
+              "command": "bun run lint:size",
+              "durationMs": 186,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[2]",
+              "ok": true,
+              "outputSha256": "b2e4883c48f9b63acbe051309ccfd3d4427c66bf45e1b44cf838df0858015d0c",
+              "outputTail": "$ bun tools/scripts/check-file-size.ts\nChecked 1320 tracked TypeScript files; none exceeds 1000 lines.",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "invariants",
+          "ok": true,
+          "summary": "3 of 3 invariants passed"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "8 changed files inside the scope"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "locked",
+          "ok": true,
+          "summary": "6 locked files unchanged"
+        }
+      ],
+      "stage": "implement",
+      "testHashes": {
+        "packages/sisyphus/tests/commands/roll-release-unit-prebuilt.test.ts": "3819dc52f077122005d4115bded05520f94dd0c9bbb7726f5b0c77bb176070af"
+      },
+      "treeHash": "e9eef0e7875e80b81da393f6bf77b3fa3a3dbf85"
+    },
+    {
+      "at": "2026-12-23T11:00:00.557Z",
+      "gates": [
+        {
+          "checks": [
+            {
+              "command": "claude -p {prompt} --tools Read,Grep,Glob --permission-mode dontAsk --strict-mcp-config --model opus",
+              "durationMs": 81425,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "review:claude",
+              "ok": true,
+              "outputSha256": "f19610762f3e006d220c3fc5e70fbf00fc7817079eb9a677368547ff38722c09",
+              "outputTail": "{\"verdict\":\"pass\",\"findings\":[{\"severity\":\"minor\",\"file\":\"packages/sisyphus/src/services/release/unit-artifacts.ts\",\"line\":57,\"summary\":\"Nothing checks that SIS_PREBUILT_DIR lies outside the unit's declared outputs. If it points inside them (for example atlas/.build/binaries with outputs atlas/.build/**), the preflight passes because the directory exists and its ignored files count as outputs. cleanBuildOutputs, or prepareBuildOutputs in a mixed release, then deletes the downloaded binaries just before the prebuilt command needs them. An in-repository ignored directory passes the ignored-input check only when it is under declared outputs, so this mistake is easy to make. Refuse the overlap in the preflight.\"},{\"severity\":\"minor\",\"file\":\"packages/sisyphus/src/services/release/unit-artifacts.ts\",\"line\":88,\"summary\":\"A corrupt .tgz, or one without package/package.json, fails with the raw gunzip, tar or JSON.parse error. The message names neither the release unit nor the tarball file, although the repository guide asks for errors that carry operation and input. Wrap the read in runInContext with the unit id and file name.\"},{\"severity\":\"minor\",\"file\":\"packages/sisyphus/src/services/release/unit-artifacts.ts\",\"line\":104,\"summary\":\"The mismatch hint says \\\"nothing was recorded or published\\\", and the changed-source hint on line 71 says the same. prepareNpmArtifacts handles packages one at a time, so in a release with ordinary packages or a second unit earlier in the order, those artifacts are already in the ledger when this unit is refused. Nothing is published and none of this unit's tarballs are recorded, so only the wording is wrong. Limit it to this unit.\"},{\"severity\":\"minor\",\"file\":\"packages/sisyphus/src/services/release/build-outputs.ts\",\"line\":69,\"summary\":\"Unit outputs now share this check, but the hint for a tracked output still says only to narrow release.build.outputs. When the match comes from units.<id>.prebuilt.outputs or the default tarballs glob, that points the user at the wrong setting.\"},{\"severity\":\"info\",\"file\":\"packages/sisyphus/tests/commands/roll-release-unit-prebuilt.test.ts\",\"line\":null,\"summary\":\"The new suite only releases a unit beside a private package. It does not cover a mixed release where a public ordinary package triggers release.build.root while the unit still uses its prebuilt command, and it does not cover a relative SIS_PREBUILT_DIR being passed as an absolute path. Both look correct from reading the code.\"},{\"severity\":\"info\",\"file\":\"packages/sisyphus/tests/commands/roll-release-unit-prebuilt.test.ts\",\"line\":null,\"summary\":\"The refusal tests assert `(await ReleaseLedger.loadActive(root))?.data.artifacts ?? {}` equals {}, which also passes when no ledger is left after the failure. In that case the assertion does not prove that nothing was recorded before the refusal. The code does match every tarball before the first setArtifact call.\"}]}",
+              "timedOut": false
+            }
+          ],
+          "details": [
+            "minor packages/sisyphus/src/services/release/unit-artifacts.ts:57: Nothing checks that SIS_PREBUILT_DIR lies outside the unit's declared outputs. If it points inside them (for example atlas/.build/binaries with outputs atlas/.build/**), the preflight passes because the directory exists and its ignored files count as outputs. cleanBuildOutputs, or prepareBuildOutputs in a mixed release, then deletes the downloaded binaries just before the prebuilt command needs them. An in-repository ignored directory passes the ignored-input check only when it is under declared outputs, so this mistake is easy to make. Refuse the overlap in the preflight.",
+            "minor packages/sisyphus/src/services/release/unit-artifacts.ts:88: A corrupt .tgz, or one without package/package.json, fails with the raw gunzip, tar or JSON.parse error. The message names neither the release unit nor the tarball file, although the repository guide asks for errors that carry operation and input. Wrap the read in runInContext with the unit id and file name.",
+            "minor packages/sisyphus/src/services/release/unit-artifacts.ts:104: The mismatch hint says \"nothing was recorded or published\", and the changed-source hint on line 71 says the same. prepareNpmArtifacts handles packages one at a time, so in a release with ordinary packages or a second unit earlier in the order, those artifacts are already in the ledger when this unit is refused. Nothing is published and none of this unit's tarballs are recorded, so only the wording is wrong. Limit it to this unit.",
+            "minor packages/sisyphus/src/services/release/build-outputs.ts:69: Unit outputs now share this check, but the hint for a tracked output still says only to narrow release.build.outputs. When the match comes from units.<id>.prebuilt.outputs or the default tarballs glob, that points the user at the wrong setting.",
+            "info packages/sisyphus/tests/commands/roll-release-unit-prebuilt.test.ts: The new suite only releases a unit beside a private package. It does not cover a mixed release where a public ordinary package triggers release.build.root while the unit still uses its prebuilt command, and it does not cover a relative SIS_PREBUILT_DIR being passed as an absolute path. Both look correct from reading the code.",
+            "info packages/sisyphus/tests/commands/roll-release-unit-prebuilt.test.ts: The refusal tests assert `(await ReleaseLedger.loadActive(root))?.data.artifacts ?? {}` equals {}, which also passes when no ledger is left after the failure. In that case the assertion does not prove that nothing was recorded before the refusal. The code does match every tarball before the first setArtifact call."
+          ],
+          "gate": "review",
+          "ok": true,
+          "summary": "the review agent claude passed the change"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun test packages/sisyphus/tests/commands/roll-release-unit-prebuilt.test.ts --timeout 60000",
+              "durationMs": 74230,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "unit-prebuilt",
+              "ok": true,
+              "outputSha256": "e2be017883bfae1d7a71727ff9c77eebf1d9df6be65622292b4a6a373bd7215a",
+              "outputTail": "│\n◇  Release: pending; Fix atlas\n│\n│  Packages:\n│    @fixture/atlas@0.9.0 => 0.9.1 🐛\n│    @fixture/foo@1.0.0 => 1.0.1 🐛\n│\n│  Changelog: no\n│  Git tags: no\n│  NPM publish: yes\n│  Push to remote: no\n│  Create release: no\n│\n◒  Updating package versions...\n◇  Package versions updated\n│\n◒  Creating release commit...\n◇  Release commit created\n│\n◒  Preparing NPM packages...\n◇  NPM packages prepared\n│\n◒  Publishing to NPM...\n◇  Published to NPM\n│\n◇  Release complete ────────╮\n│                           │\n│  Released 2 package(s)    │\n│  Run sis check to verify  │\n│                           │\n├───────────────────────────╯\n│\n◇  Release: pending; Fix atlas\n│\n│  Packages:\n│    @fixture/atlas@0.9.0 => 0.9.1 🐛\n│    @fixture/foo@1.0.0 => 1.0.1 🐛\n│\n│  Changelog: no\n│  Git tags: no\n│  NPM publish: yes\n│  Push to remote: no\n│  Create release: no\n│\n◒  Updating package versions...\n◇  Package versions updated\n│\n◒  Creating release commit...\n◇  Release commit created\n│\n◒  Preparing NPM packages...\n◇  NPM packages prepared\n│\n◒  Publishing to NPM...\n◇  Release incomplete, local state preserved\n\n 11 pass\n 0 fail\n 57 expect() calls\nRan 11 tests across 1 file. [74.20s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/sisyphus/tests/services/release-orchestrator-npm.test.ts packages/sisyphus/tests/services/build-outputs.test.ts packages/sisyphus/tests/services/release-registry-precheck.test.ts packages/sisyphus/tests/commands/roll-npm-visibility.test.ts packages/sisyphus/tests/commands/roll-release-unit-tags.test.ts packages/sisyphus/tests/services/release-ledger-unit.test.ts --timeout 60000",
+              "durationMs": 199209,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "unchanged",
+              "ok": true,
+              "outputSha256": "75266eb89a145237422ae4b6a6b2930a69de143297266dd53d6170417b69898b",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n│\n◇  Release: pending\n│\n│  Packages:\n│    @fixture/foo@1.0.0 => 1.0.1 🐛\n│\n│  Changelog: no\n│  Git tags: no\n│  NPM publish: yes\n│  Push to remote: no\n│  Create release: no\n│\n◒  Updating package versions...\n◇  Package versions updated\n│\n◒  Creating release commit...\n◇  Release commit created\n│\n◒  Preparing NPM packages...\n◇  NPM packages prepared\n│\n◒  Publishing to NPM...\n◇  Release incomplete, local state preserved\n\n 70 pass\n 0 fail\n 245 expect() calls\nRan 70 tests across 6 files. [199.18s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/sisyphus/tests/ci packages/sisyphus/tests/commands packages/sisyphus/tests/domain packages/sisyphus/tests/utils.test.ts packages/sisyphus/tests/services/[!R]*.test.ts packages/sisyphus/tests/services/ReleaseSource.test.ts --timeout 60000",
+              "durationMs": 644393,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "sisyphus",
+              "ok": true,
+              "outputSha256": "39443325cc23192a5be905836d4149de01cb796210f0cfd032f1d7b427235dcf",
+              "outputTail": "●\n│  Release PR created: https://example.invalid/pull/42\n│\n●  Release PR: chore(release): @fixture/foo@1.0.2\n│\n●  Packages: @fixture/foo\n│\n◒  Applying release changes...\n◇  Release branch ready\n│\n◒  Creating PR...\n◇  PR #42 created\n│\n●\n│  Release PR created: https://example.invalid/pull/42\n│\n●  Release PR: chore(release): @fixture/foo@1.0.1\n│\n●  Packages: @fixture/foo\n│\n◒  Applying release changes...\n◇  Release branch ready\n│\n◒  Creating PR...\n◇  PR #42 created\n│\n●\n│  Release PR created: https://example.invalid/pull/42\n│\n●  Release PR: chore(release): @fixture/foo@1.0.1\n│\n●  Packages: @fixture/foo\n│\n◒  Applying release changes...\n◇  Release branch ready\n│\n◒  Creating PR...\n◇  PR #42 created\n│\n●\n│  Release PR created: https://example.invalid/pull/42\n│\n●  Release PR: chore(release): @fixture/foo@1.0.1\n│\n●  Packages: @fixture/foo\n│\n◒  Applying release changes...\n◇  Release branch ready\n│\n◒  Creating PR...\n◇  PR #42 created\n│\n●\n│  Release PR created: https://example.invalid/pull/42\n\n 1106 pass\n 1 skip\n 0 fail\n 3257 expect() calls\nRan 1107 tests across 71 files. [644.34s]",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "checks",
+          "ok": true,
+          "summary": "3 of 3 checks passed"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun check",
+              "durationMs": 272,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[0]",
+              "ok": true,
+              "outputSha256": "c4237265dfc8034b35a6ba36d4a98ad20f0a62b5c2dadc42524cda50c7e4e226",
+              "outputTail": "note: tsconfig.json has no files of its own. Checked the projects it references, like tsc -b.\n✓ No type errors in 1,566 files across 7 projects [570.71ms]",
+              "timedOut": false
+            },
+            {
+              "command": "bun biome check packages/sisyphus",
+              "durationMs": 482,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[1]",
+              "ok": true,
+              "outputSha256": "780895ccf4e979790a758fbc1a0fc8e18db23cf93a75e78c8c5944dd64138335",
+              "outputTail": "Checked 186 files in 305ms. No fixes applied.",
+              "timedOut": false
+            },
+            {
+              "command": "bun run lint:size",
+              "durationMs": 338,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[2]",
+              "ok": true,
+              "outputSha256": "b2e4883c48f9b63acbe051309ccfd3d4427c66bf45e1b44cf838df0858015d0c",
+              "outputTail": "$ bun tools/scripts/check-file-size.ts\nChecked 1320 tracked TypeScript files; none exceeds 1000 lines.",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "invariants",
+          "ok": true,
+          "summary": "3 of 3 invariants passed"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "8 changed files inside the scope"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "locked",
+          "ok": true,
+          "summary": "6 locked files unchanged"
+        }
+      ],
+      "stage": "review",
+      "testHashes": {
+        "packages/sisyphus/tests/commands/roll-release-unit-prebuilt.test.ts": "3819dc52f077122005d4115bded05520f94dd0c9bbb7726f5b0c77bb176070af"
+      },
+      "treeHash": "e9eef0e7875e80b81da393f6bf77b3fa3a3dbf85"
+    }
+  ],
+  "gatesHash": "8df452e3eacb7c84eaedfe04a1f297cb4f01dfcbb823373de3783173e1972122",
+  "history": [
+    {
+      "at": "2026-12-23T09:54:56.241Z",
+      "by": null,
+      "detail": null,
+      "stage": null,
+      "type": "created"
+    },
+    {
+      "at": "2026-12-23T09:55:24.120Z",
+      "by": null,
+      "detail": null,
+      "stage": null,
+      "type": "ready"
+    },
+    {
+      "at": "2026-12-23T09:55:24.257Z",
+      "by": null,
+      "detail": "21836a322fc037b6b1329fa32a5d530d2ae1f676",
+      "stage": null,
+      "type": "started"
+    },
+    {
+      "at": "2026-12-23T09:56:45.443Z",
+      "by": null,
+      "detail": null,
+      "stage": "design",
+      "type": "advanced"
+    },
+    {
+      "at": "2026-12-23T10:43:16.171Z",
+      "by": null,
+      "detail": null,
+      "stage": "implement",
+      "type": "advanced"
+    },
+    {
+      "at": "2026-12-23T11:00:00.557Z",
+      "by": null,
+      "detail": null,
+      "stage": "review",
+      "type": "done"
+    }
+  ],
+  "id": "take-release-unit-artifacts-from-prebuilt-tarballs",
+  "journalStats": {
+    "check": 1,
+    "done": 3,
+    "failedAttempts": 0,
+    "foldedDigest": 169739010685571
+  },
+  "knowledgeUsed": [],
+  "lastFailure": null,
+  "lockHashes": {
+    "packages/sisyphus/tests/commands/roll-npm-visibility.test.ts": "2e32a07c5e051f3b3a7bb77f7ef6b406dccc4a53e9a267066074c65a7abf1a53",
+    "packages/sisyphus/tests/commands/roll-release-unit-tags.test.ts": "e060fe59015c4910cc45253455d61cbadd211a2f27dc374b60ca8759c0f14f73",
+    "packages/sisyphus/tests/services/build-outputs.test.ts": "8bb69b50ade81c75f14bc661807178901cacc1a1a2c85bd1d15343a7ad1411d0",
+    "packages/sisyphus/tests/services/release-ledger-unit.test.ts": "99b933846d354a325716532a91fcceebce8668e6070ea6117c9097e54eabc7d0",
+    "packages/sisyphus/tests/services/release-orchestrator-npm.test.ts": "a9bb6fdd6ae40abf72f8a4886ba9bd7d01d2497ac5f54e9de5bf5630cb7fca7a",
+    "packages/sisyphus/tests/services/release-registry-precheck.test.ts": "fa2eea9c2d60ce505817a632317dfaeef3c7c367fd6cadb27d5089b7a1d8951b"
+  },
+  "notes": [],
+  "question": null,
+  "stage": 2,
+  "stageTestHashes": {
+    "packages/sisyphus/tests/commands/roll-release-unit-prebuilt.test.ts": "3819dc52f077122005d4115bded05520f94dd0c9bbb7726f5b0c77bb176070af"
+  },
+  "status": "done"
+}

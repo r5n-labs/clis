@@ -1,5 +1,24 @@
 # @r5n/sisyphus
 
+## 🐛 0.16.3 (2026-12-23)
+
+### 🪨 Build
+
+- [`de6cc9b`](https://github.com/r5n-labs/clis/commit/de6cc9b) build(sisyphus): raise the bundle size budget for release units (#214)
+  <details>
+  <summary>Details</summary>
+
+  The release-unit work in #213 brings the sisyphus bundle to 319.07 KB,
+  over the 315 KB budget that #205 set, so its build fails on size alone.
+  Raise the budget to 335 KB, which fits that change with room for the next
+  small one while keeping growth visible. The startup and RSS budgets stay
+  as they are.
+  </details>
+
+### Dependency updates
+- `@r5n/cli-core` 0.8.1 → 0.8.2
+- `@r5n/tools` 0.7.0 → 0.8.0
+
 ## 🐛 0.16.2 (2026-12-23)
 
 ### 🪨 Bug fixes

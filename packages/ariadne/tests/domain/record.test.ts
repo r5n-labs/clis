@@ -160,13 +160,6 @@ describe("lifecycle", () => {
       "record a failed attempt for",
       "A person answers it with 'ari approve task --answer <text>'",
     ],
-    [
-      "amend",
-      "done",
-      (record) => amend(record, amendment(), AT),
-      "amend",
-      "Done tasks are final; create a follow-up with 'ari task --new \"<title>\"'",
-    ],
     ["block", "ready", (record) => block(record, "Why?", AT), "block", "Run 'ari task task --start'"],
     [
       "resolve",
@@ -303,9 +296,11 @@ describe("amend", () => {
     const error = exitFrom(() => amend(withStatus("ready"), amendment({ base: "b".repeat(40) }), AT));
 
     expect(error.message).toBe('Cannot move the base of task "task": it is ready, not active or blocked');
+    const done = exitFrom(() => amend(withStatus("done"), amendment({ base: "b".repeat(40) }), AT));
+    expect(done.message).toBe('Cannot move the base of task "task": it is done, not active or blocked');
   });
 
-  test.each<TaskStatus>(["draft", "ready", "blocked"])("is allowed for a %s task", (status) => {
+  test.each<TaskStatus>(["draft", "ready", "blocked", "done"])("is allowed for a %s task", (status) => {
     expect(amend(withStatus(status), amendment(), AT).status).toBe(status);
   });
 
