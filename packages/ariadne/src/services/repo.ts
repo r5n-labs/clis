@@ -358,6 +358,25 @@ function spawnGit(argv: string[], cwd: string, options: GitOptions) {
   }
 }
 
+export async function checkoutHash(cwd: string, path: string, blob: string): Promise<string> {
+  if (!blob.startsWith(SYMLINK_BLOB_PREFIX)) {
+    return sha256Hex(await gitBytes(cwd, ["cat-file", "--filters", `--path=${path}`, blob]));
+  }
+  const target = await gitBytes(cwd, ["cat-file", "blob", blob.slice(SYMLINK_BLOB_PREFIX.length)]);
+  return `${SYMLINK_HASH_PREFIX}${sha256Hex(target)}`;
+}
+
+async function gitBytes(cwd: string, args: readonly string[]): Promise<Uint8Array> {
+  const child = spawnGit([...GIT, ...args], cwd, {});
+  const [bytes, stderr, exitCode] = await Promise.all([
+    new Response(child.stdout).bytes(),
+    new Response(child.stderr).text(),
+    child.exited,
+  ]);
+  if (exitCode === SUCCESS) return bytes;
+  throw new Error(`git ${args.join(" ")} failed in ${cwd} with exit code ${exitCode}: ${stderr.trim() || "no output"}`);
+}
+
 export async function readBlobs(cwd: string, objects: readonly string[]): Promise<string[]> {
   if (objects.length === 0) return [];
   const argv = [...GIT, "cat-file", "--batch"];
