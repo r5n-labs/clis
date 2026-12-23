@@ -28,6 +28,7 @@ import {
   getRepositoryRoot,
   type ReleaseSession,
 } from "./session";
+import { requirePrebuiltDirectory } from "./unit-artifacts";
 
 const LISTED_CHANGES_LIMIT = 20;
 
@@ -94,6 +95,7 @@ function listChecks(
     options.npm && (() => assertNpmPublishable(session, packages, stones, scope)),
     options.npm && (() => assertDeclaredOutputsUntracked(session, packages)),
     options.npm && (() => assertNoIgnoredBuildInputs(session, packages)),
+    options.npm && (() => assertPrebuiltDirectories(packages)),
   ];
   return checks.filter((check): check is PreflightCheck => check !== false);
 }
@@ -182,6 +184,13 @@ async function assertNoIgnoredBuildInputs(session: ReleaseSession, packages: Pac
   const matcher = await getPackedBuildMatcher(session, packages);
   if (!matcher) return;
   await validateRepositoryIgnoredInputs(await getRepositoryRoot(session), "", matcher);
+}
+
+async function assertPrebuiltDirectories(packages: Package[]): Promise<void> {
+  for (const pkg of packages) {
+    if (!pkg.unit) continue;
+    if ((await getPublishablePackages(pkg.releaseMembers())).length > 0) await requirePrebuiltDirectory(pkg.unit);
+  }
 }
 
 async function getPackedBuildMatcher(

@@ -90,8 +90,13 @@ export async function cleanBuildOutputs(root: string, prefix: string, matcher: B
   return removed;
 }
 
-export async function runBuildCommand(argv: readonly string[], cwd: string, context: string): Promise<void> {
-  const subprocess = spawnBuildCommand(argv, cwd, context);
+export async function runBuildCommand(
+  argv: readonly string[],
+  cwd: string,
+  context: string,
+  env?: Record<string, string | undefined>,
+): Promise<void> {
+  const subprocess = spawnBuildCommand(argv, cwd, context, env);
 
   let exitCode: number;
   let stderr: string;
@@ -118,9 +123,14 @@ function tailLines(text: string, count: number): string {
   return text.split("\n").slice(-count).join("\n");
 }
 
-function spawnBuildCommand(argv: readonly string[], cwd: string, context: string) {
+function spawnBuildCommand(
+  argv: readonly string[],
+  cwd: string,
+  context: string,
+  env: Record<string, string | undefined> | undefined,
+) {
   try {
-    return Bun.spawn([...argv], { cwd, stderr: "pipe", stdout: "pipe" });
+    return Bun.spawn([...argv], { cwd, env, stderr: "pipe", stdout: "pipe" });
   } catch (error) {
     throw new Error(`${context}: ${error instanceof Error ? error.message : String(error)}`);
   }

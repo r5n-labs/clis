@@ -3,13 +3,14 @@ import { join, resolve } from "node:path";
 import { type ConfigManager, Exit } from "@r5n/cli-core";
 import type { CatalogMap, WorkspaceVersionMap } from "@r5n/tools/scripts/publish-manifest";
 import { DEFAULT_CONFIG_DIR, DEFAULT_CONFIG_FILE } from "../../constants";
-import type { Package, Stone } from "../../domain";
+import { type Package, prebuiltOutputs, type Stone } from "../../domain";
 import type { GitProvider } from "../../providers";
 import type { SisyphusConfig } from "../../types";
 import { type ChangelogGenerator, createChangelogGenerator } from "../ChangelogGenerator";
 import { PackageUpdater } from "../PackageUpdater";
 import type { ReleaseLedger } from "../release-ledger";
 import { StoneManager } from "../StoneManager";
+import { createBuildOutputMatcher } from "./build-output-matcher";
 import { type ResolvedBuildConfig, resolveBuildConfig } from "./build-outputs";
 import { getChangelogFiles } from "./commit-meta";
 import { normalizeOwnedPath } from "./git-state";
@@ -146,7 +147,16 @@ export function hasCrossedIrreversibleBoundary(session: ReleaseSession): boolean
 }
 
 export function getBuildConfig(session: ReleaseSession): ResolvedBuildConfig {
-  session.npm.buildConfig ??= resolveBuildConfig(session.config.get("release")?.build);
+  if (!session.npm.buildConfig) {
+    const build = resolveBuildConfig(session.config.get("release")?.build);
+    const unitOutputs = Object.values(session.config.get("units") ?? {}).flatMap((unit) =>
+      prebuiltOutputs(unit.prebuilt),
+    );
+    session.npm.buildConfig =
+      unitOutputs.length === 0
+        ? build
+        : { ...build, matcher: createBuildOutputMatcher([...build.outputs, ...unitOutputs]) };
+  }
   return session.npm.buildConfig;
 }
 
