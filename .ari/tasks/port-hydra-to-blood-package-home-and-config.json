@@ -83,6 +83,13 @@
       "detail": null,
       "stage": "design",
       "type": "advanced"
+    },
+    {
+      "at": "2026-12-23T23:14:32.591Z",
+      "by": null,
+      "detail": "The slice is implemented and its 55 tests pass against a stand-in clikit, with the review findings on its lock helper fixed (read-only lock files, ConfigError for lock I/O failures, the poll interval after a re-lock, a fresh modification time, spawned-holder tests). It cannot pass its checks in this worktree: hydra/package.blood depends on ../clikit as docs/blood-layout.md requires, and neither clikit/ nor workspace.blood exists on any branch (the clikit task on feat/blood-layout is still in design). Land clikit and workspace.blood on feat/blood-layout, then unblock: merge it here, add hydra to members, adapt to the real clikit names and run ari check and ari done.",
+      "stage": null,
+      "type": "blocked"
     }
   ],
   "id": "port-hydra-to-blood-package-home-and-config",
@@ -320,8 +327,8 @@
     "packages/hydra/tsconfig.json": "84a301cf784be8022b4dda4be23508acaf24764b4c9710b5159acae2c665b3ef"
   },
   "notes": [],
-  "question": null,
+  "question": "The slice is implemented and its 55 tests pass against a stand-in clikit, with the review findings on its lock helper fixed (read-only lock files, ConfigError for lock I/O failures, the poll interval after a re-lock, a fresh modification time, spawned-holder tests). It cannot pass its checks in this worktree: hydra/package.blood depends on ../clikit as docs/blood-layout.md requires, and neither clikit/ nor workspace.blood exists on any branch (the clikit task on feat/blood-layout is still in design). Land clikit and workspace.blood on feat/blood-layout, then unblock: merge it here, add hydra to members, adapt to the real clikit names and run ari check and ari done.",
   "stage": 1,
   "stageTestHashes": {},
-  "status": "active"
+  "status": "blocked"
 }
