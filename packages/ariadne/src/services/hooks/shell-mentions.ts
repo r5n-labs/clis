@@ -90,8 +90,8 @@ export async function mentionOf(
 
 export function mentionReason({ kind, path, task }: Mention, writer: string): string {
   return kind === "state"
-    ? `the command names ${path}, which only ari writes, and ari does not resolve what its '${writer}' writes; read ari's state with 'ari task <id> --json', 'ari next --json', 'ari context', cat or jq, change a design or a contract with your editor tool, or ask a person to run the command`
-    : `the command names ${path}, which task "${task}" locks, and ari does not resolve what its '${writer}' writes; run it with literal paths so that ari can check it, or ask a person to run it`;
+    ? `the command names ${path}, which only ari writes, and ari does not resolve what its '${writer}' writes; read ari's state with 'ari task <id> --json', 'ari next --json', 'ari context', cat or jq, and change a design or a contract with your editor tool`
+    : `the command names ${path}, which task "${task}" locks, and ari does not resolve what its '${writer}' writes; run it with literal paths so that ari can check it`;
 }
 
 function countList(placed: readonly Placed[], roots: readonly string[], depth: number): Counted[] {

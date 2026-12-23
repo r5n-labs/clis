@@ -16,7 +16,6 @@ export type HookInput = { event: HookEvent; cwd: string; paths: string[]; comman
 export type HookDecision =
   | { kind: "allow" }
   | { kind: "deny"; reason: string }
-  | { kind: "ask"; reason: string }
   | { kind: "block"; reason: string }
   | { kind: "context"; text: string };
 
@@ -31,7 +30,6 @@ type HookLayout = "grouped" | "flat";
 export type HookPayload = Record<string, unknown>;
 
 type HookAnswers = {
-  ask?(reason: string): object;
   block(reason: string): object;
   deny(reason: string): object;
   context(text: string): object | string;

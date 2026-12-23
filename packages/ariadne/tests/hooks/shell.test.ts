@@ -10,7 +10,7 @@ import { createRepo, seededRepo, type TestRepo } from "../helpers/git-repo";
 const CLAUDE = hookAdapter("claude");
 
 type Kind = HookDecision["kind"];
-type Rule = { rule: string; deny?: string[]; ask?: string[]; allow?: string[] };
+type Rule = { rule: string; deny?: string[]; unresolved?: string[]; allow?: string[] };
 
 const TASK = "add-the-feature";
 const RECORD = `.ari/tasks/${TASK}.json`;
@@ -122,7 +122,7 @@ const RULES: Rule[] = [
       "cat > src/run.sh <<'EOF'\nrm docs/guide.md > docs/log\nEOF",
       'echo x > "$TARGET"',
     ],
-    ask: ['echo "$(date)" > src/locked.ts', `echo "$x" >> ${RECORD}`],
+    unresolved: ['echo "$(date)" > src/locked.ts', `echo "$x" >> ${RECORD}`],
     deny: [
       "echo x > src/locked.ts",
       "echo x >> docs/guide.md",
@@ -146,7 +146,7 @@ const RULES: Rule[] = [
       "cat < docs/guide.md > /dev/stderr",
       "tee /dev/fd/3 3>&1 < docs/guide.md",
     ],
-    ask: [
+    unresolved: [
       `tee /dev/stdin < ${RECORD}`,
       "echo x < src/locked.ts > /dev/stdin",
       "echo x 3< src/locked.ts > /dev/fd/3",
@@ -170,7 +170,7 @@ const RULES: Rule[] = [
       "echo x | tee -a src/app.ts",
       "rm .git/index.lock docs/missing.md",
     ],
-    ask: [
+    unresolved: [
       'rm "$x" src/locked.ts',
       "rm `cat list` src/locked.ts",
       "rm -rf .ari/*",
@@ -206,7 +206,7 @@ const RULES: Rule[] = [
       "sed -i .bak 's/a/b/' src/app.ts",
       "perl -pi -e 's/a/b/' src/app.ts",
     ],
-    ask: ["perl -e 'unlink shift' src/locked.ts", "sed -i s/a/$b/ src/locked.ts"],
+    unresolved: ["perl -e 'unlink shift' src/locked.ts", "sed -i s/a/$b/ src/locked.ts"],
     deny: [
       "sed -i 's/a/b/' docs/guide.md",
       "sed -Ei.bak -e 's/a/b/' docs/guide.md",
@@ -225,7 +225,7 @@ const RULES: Rule[] = [
       "git commit -m 'remove rm from src/locked.ts'",
       "git commit -m \"$(cat <<'EOF'\nfix: do not touch .ari/config.json\nEOF\n)\"",
     ],
-    ask: ["git checkout HEAD~1 src/locked.ts"],
+    unresolved: ["git checkout HEAD~1 src/locked.ts"],
     deny: [
       "git checkout HEAD~1 -- docs/guide.md",
       "git checkout -- .",
@@ -243,7 +243,7 @@ const RULES: Rule[] = [
       "cd src || exit 1; rm app.ts",
       'cd "$x" && rm guide.md',
     ],
-    ask: ["(cd src && rm locked.ts) && cat src/locked.ts"],
+    unresolved: ["(cd src && rm locked.ts) && cat src/locked.ts"],
     deny: ["cd src && rm locked.ts", "cd docs\necho x > new.md", "cd / && cd $ROOT/docs && rm guide.md"],
     rule: "directory changes",
   },
@@ -261,7 +261,7 @@ const RULES: Rule[] = [
       "gh pr create --title x --body 'Please do not touch .ari/tasks'",
       "pushd src && echo x > notes.txt",
     ],
-    ask: [
+    unresolved: [
       "bash -c 'rm -rf .ari'",
       "sh -lc 'echo x > src/locked.ts'",
       'python3 -c \'open("src/locked.ts", "w")\'',
@@ -284,7 +284,7 @@ const RULES: Rule[] = [
 
 const CASES = RULES.flatMap(({ rule, ...kinds }) =>
   Object.entries(kinds).flatMap(([kind, commands]) =>
-    commands.map((command) => [rule, kind as Kind, command] as const),
+    commands.map((command) => [rule, kind === "unresolved" ? "deny" : (kind as Kind), command] as const),
   ),
 );
 
@@ -327,7 +327,7 @@ describe("before-shell with an active task", () => {
     expect(await shell(`rm ${repo.root}/docs/guide.md`, repo.parent)).toBe("deny");
     expect(await shell(`cd ${repo.root} && ari approve ${TASK}`, repo.parent)).toBe("deny");
     expect(await shell("echo x > guide.md", join(repo.root, "docs"))).toBe("deny");
-    expect(await shell("bash -c 'rm locked.ts'", join(repo.root, "src"))).toBe("ask");
+    expect(await shell("bash -c 'rm locked.ts'", join(repo.root, "src"))).toBe("deny");
     expect(await shell("git -C repo commit -n -m x", repo.parent)).toBe("deny");
     expect(await shell(`bash -c '(cd ${repo.root} && ari approve ${TASK})'`, repo.parent)).toBe("deny");
     expect(await shell("git commit -n", repo.parent)).toBe("allow");
