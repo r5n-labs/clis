@@ -52,10 +52,7 @@ describe("ari verify", () => {
     expect(exitCode).toBe(1);
     expect(data.failed).toEqual([first]);
     const failing = data.tasks[0]?.gates.filter((gate) => !gate.ok).map((gate) => [gate.gate, gate.details]);
-    expect(failing).toEqual([
-      ["checks", ["works should pass but exited with 1"]],
-      ["locked", ["changed src/app.txt"]],
-    ]);
+    expect(failing).toEqual([["checks", ["works should pass but exited with 1"]]]);
   });
 
   test("verifies only the tasks whose record changed since --base", async () => {

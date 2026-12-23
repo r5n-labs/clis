@@ -61,6 +61,19 @@ export async function finishedTask(
   return { finish: await repo.commitAll(`finish ${id}`), id };
 }
 
+export async function finishedAround(
+  repo: TestRepo,
+  fields: ContractFields,
+  between: (id: string) => Promise<void>,
+  files: Record<string, string> = { [DONE_FILE]: "done\n" },
+): Promise<FinishedTask> {
+  const id = await startedTask(repo, fields);
+  for (const [path, text] of Object.entries(files)) repo.write(path, text);
+  await expectOk(repo, ["done"]);
+  await between(id);
+  return { finish: await repo.commitAll(`finish ${id}`), id };
+}
+
 export async function verifyIn(repo: TestRepo, argv: readonly string[], cwd?: string): Promise<Verified> {
   const result = await ari(repo, ["verify", ...argv, "--json"], { cwd });
   if (result.stdout.length === 0) throw new Error(`ari verify ${argv.join(" ")} printed nothing: ${result.stderr}`);

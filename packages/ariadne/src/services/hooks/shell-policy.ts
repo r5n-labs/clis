@@ -1,5 +1,4 @@
 import { resolve } from "node:path";
-import { insideRun } from "../run-marker";
 import { commandLines, homeShellProblem } from "./home-guard";
 import type { ProjectFinder } from "./projects";
 import { mentionOf, mentionReason } from "./shell-mentions";
@@ -90,7 +89,7 @@ export async function shellDecision(projects: ProjectFinder, command: string, cw
   const guarded = home.filter(({ fault, workspace }) => fault !== null || workspace?.task != null);
   const found = await mentionOf(projects, commands, { cwd, directory, guarded, writer: writer ?? null });
   if (found === null) return { kind: "allow" };
-  return { kind: insideRun() ? "deny" : "ask", reason: mentionReason(found.mention, found.writer) };
+  return { kind: "deny", reason: mentionReason(found.mention, found.writer) };
 }
 
 function forbiddenReason(commands: readonly ShellCommand[]): string | null {

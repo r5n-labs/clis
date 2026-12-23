@@ -28,13 +28,14 @@ type WorkflowJob = {
   environment?: string;
   if?: string;
   name?: string;
+  needs?: string | string[];
   permissions?: Record<string, string>;
   "runs-on"?: string;
   steps: WorkflowStep[];
   "timeout-minutes"?: number;
 };
 type Workflow = {
-  concurrency: { group: string };
+  concurrency: { group: string; "cancel-in-progress"?: boolean };
   env: { BUN_VERSION: string };
   jobs: Record<string, WorkflowJob>;
   on: Record<string, unknown>;
@@ -89,6 +90,26 @@ const ACTIONS_USED_BEFORE_ARI_VERIFY = [
   "actions/download-artifact",
   "actions/upload-artifact",
 ];
+const RELEASE_PR_STEP = "Create or update the release PR";
+const RELEASE_SOURCE_JOB = "release-source";
+const RELEASE_SOURCE_STEP = "Check the release source";
+const RELEASE_SOURCE_COMMAND = "bun sis roll --publish-only --dry-run --tags --no-npm --json";
+const RELEASE_SOURCE_ERROR = "::error title=Release source::";
+const UNPUBLISHABLE_WARNING = "::warning title=Unpublishable release::";
+const CARRIED_COMMIT = "1234567890abcdef1234567890abcdef12345678";
+const STALE_SOURCE_ERROR = {
+  _tag: "ReleaseSourceChanged",
+  hint: "The base branch moved after the release PR was cut",
+  message: "Current checkout does not match the prepared release source",
+};
+const RELEASE_PR_REPORT = {
+  packages: [{ name: "@scope/a", newVersion: "1.2.4", version: "1.2.3" }],
+  pr: { number: 7, url: "https://example.invalid/pull/7" },
+  status: "created",
+  stones: ["0001-abcdef12"],
+};
+const releaseSourceJob = releaseWorkflow.jobs[RELEASE_SOURCE_JOB];
+const releaseSourceSteps = releaseSourceJob?.steps ?? [];
 const expression = (body: string) => `\${{ ${body} }}`;
 const stepIndex = (name: string) => ariVerifySteps.findIndex((step) => step.name === name);
 let fixture: string;
@@ -110,6 +131,40 @@ async function runShell(script: string, extraEnv: Record<string, string> = {}) {
     cwd: fixture,
     env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, ...extraEnv },
   });
+}
+
+async function runWithReportingBun(script: string, report: string, exitCode: number) {
+  const calls = join(fixture, "bun-calls");
+  const runnerTemp = join(fixture, "runner-temp");
+  const summary = join(fixture, "step-summary.md");
+  mkdirSync(runnerTemp, { recursive: true });
+  writeFileSync(calls, "");
+  writeFileSync(summary, "");
+  writeFileSync(
+    join(bin, "bun"),
+    [
+      "#!/bin/sh",
+      'printf "%s\\n" "$*" >> "$BUN_CALLS"',
+      'printf "%s\\n" "$BUN_REPORT"',
+      'exit "$BUN_EXIT_CODE"',
+      "",
+    ].join("\n"),
+  );
+  chmodSync(join(bin, "bun"), EXECUTABLE_MODE);
+  const result = await runShell(script, {
+    BUN_CALLS: calls,
+    BUN_EXIT_CODE: String(exitCode),
+    BUN_REPORT: report,
+    GITHUB_STEP_SUMMARY: summary,
+    RUNNER_TEMP: runnerTemp,
+  });
+  return { ...result, calls: readFileSync(calls, "utf8"), summary: readFileSync(summary, "utf8") };
+}
+
+function stepScript(steps: WorkflowStep[], name: string): string {
+  const run = findStep(steps, name)?.run;
+  if (run === undefined) throw new Error(`Missing step '${name}'`);
+  return run;
 }
 
 function resolveExpressions(text: string, values: Record<string, string>): string {
@@ -261,10 +316,46 @@ describe("repository release workflow", () => {
 describe("repository release PR workflow", () => {
   const steps = releasePrWorkflow.jobs["release-pr"]?.steps ?? [];
 
-  test("runs on pushes to develop and skips its own release commits, not commits that mention one", () => {
-    expect(releasePrWorkflow.jobs["release-pr"]?.if).toBe(
-      "!startsWith(github.event.head_commit.message, 'chore(release):')",
-    );
+  test("prepares the release PR on every push to develop, release commits included, and on demand", () => {
+    expect(releasePrWorkflow.on).toEqual({ push: { branches: ["develop"] }, workflow_dispatch: null });
+    expect(releasePrWorkflow.jobs["release-pr"]).toBeDefined();
+    expect(releasePrWorkflow.jobs["release-pr"]).not.toHaveProperty("if");
+    expect(releasePrWorkflow.concurrency).toEqual({
+      "cancel-in-progress": true,
+      group: `sisyphus-release-pr-${expression("github.ref_name")}`,
+    });
+    expect(releasePrWorkflow.permissions).toEqual({ contents: "write", "pull-requests": "write" });
+  });
+
+  test("warns in the log and the job summary when the release PR carries an unpublishable release", async () => {
+    const run = stepScript(steps, RELEASE_PR_STEP);
+    const carried = {
+      ...RELEASE_PR_REPORT,
+      carried: {
+        commit: CARRIED_COMMIT,
+        packages: [
+          { name: "@scope/a", version: "1.2.3" },
+          { name: "b", version: "0.4.0" },
+        ],
+        reason: "ReleaseSourceChanged",
+        timestamp: "2026-12-21T01-52-33-279Z",
+      },
+    };
+    const line = `${CARRIED_COMMIT.slice(0, 7)} merged @scope/a@1.2.3, b@0.4.0 after develop moved past its cut; this release PR carries its stones`;
+
+    const warned = await runWithReportingBun(run, JSON.stringify(carried), 0);
+
+    expect(warned.exitCode, warned.stderr).toBe(0);
+    expect(warned.calls).toBe("sis roll --pr --json\n");
+    expect(warned.stdout.split("\n")).toContain(`${UNPUBLISHABLE_WARNING}${line}`);
+    expect(warned.summary.split("\n")).toContain(line);
+
+    const quiet = await runWithReportingBun(run, JSON.stringify(RELEASE_PR_REPORT), 0);
+
+    expect(quiet.exitCode, quiet.stderr).toBe(0);
+    expect(quiet.stdout).not.toContain("::warning");
+    expect(quiet.summary).toContain("## Release PR: created");
+    expect(quiet.summary).not.toContain("carries its stones");
   });
 
   test("checks out the full history that the commit analysis needs", () => {
@@ -275,6 +366,69 @@ describe("repository release PR workflow", () => {
   test("serialises updates so that concurrent pushes do not race to force-push the release branch", () => {
     expect(releasePrWorkflow.concurrency.group).toContain("github.ref_name");
     expect(findStep(steps, "Create or update the release PR")?.run).toContain("bun sis roll --pr --json");
+  });
+});
+
+describe("repository release source check", () => {
+  test("checks the pushed release commit in a job without the release environment, before the publishing job", () => {
+    const releaseCheckout = releaseSteps.find((step) => step.uses?.startsWith("actions/checkout@"));
+    const checkout = releaseSourceSteps.find((step) => step.uses?.startsWith("actions/checkout@"));
+    const timeout = releaseSourceJob?.["timeout-minutes"];
+
+    expect(releaseSourceJob?.name).toBe("Release source");
+    expect(releaseSourceJob?.["runs-on"]).toBe("ubuntu-latest");
+    expect(Number.isInteger(timeout) && Number(timeout) > 0).toBe(true);
+    expect(releaseSourceJob).not.toHaveProperty("environment");
+    expect(releaseSourceJob?.permissions).toEqual({ contents: "read" });
+    expect(releaseSourceJob?.if).toBe(releaseWorkflow.jobs.release?.if);
+    expect(checkout?.uses).toBe(releaseCheckout?.uses);
+    expect(checkout?.with?.ref).toBe(expression("github.sha"));
+    expect(String(checkout?.with?.["fetch-depth"])).toBe("0");
+    expect(String(checkout?.with?.["persist-credentials"])).toBe("false");
+    expect(findStep(releaseSourceSteps, "Checkout submodules")).toEqual(findStep(releaseSteps, "Checkout submodules"));
+    expect(releaseSourceSteps.some((step) => step.uses === SETUP_ACTION)).toBe(true);
+    expect(stepScript(releaseSourceSteps, RELEASE_SOURCE_STEP)).toContain(RELEASE_SOURCE_COMMAND);
+    expect(stepScript(releaseSourceSteps, RELEASE_SOURCE_STEP)).not.toContain(EXPRESSION_OPENING);
+    expect([releaseWorkflow.jobs.release?.needs ?? []].flat()).toContain(RELEASE_SOURCE_JOB);
+  });
+
+  test.each([
+    { blockers: undefined, exitCode: 0, status: "planned" },
+    { blockers: [{ message: "Release tag already exists" }], exitCode: 1, status: "blocked" },
+  ])("passes a source that publish-only would accept ($status)", async ({ blockers, exitCode, status }) => {
+    const result = await runWithReportingBun(
+      stepScript(releaseSourceSteps, RELEASE_SOURCE_STEP),
+      JSON.stringify({ blockers, mode: "publish-only", status }),
+      exitCode,
+    );
+
+    expect(result.exitCode, result.stderr).toBe(0);
+    expect(result.calls).toBe(`${RELEASE_SOURCE_COMMAND.replace(/^bun /, "")}\n`);
+    expect(result.stdout).not.toContain(RELEASE_SOURCE_ERROR);
+  });
+
+  test.each([
+    {
+      error: `${STALE_SOURCE_ERROR._tag} - ${STALE_SOURCE_ERROR.message} - ${STALE_SOURCE_ERROR.hint}`,
+      name: "a failed release report",
+      report: JSON.stringify({ error: STALE_SOURCE_ERROR, mode: "publish-only", status: "failed" }),
+    },
+    {
+      error: `${STALE_SOURCE_ERROR._tag} - ${STALE_SOURCE_ERROR.message} - ${STALE_SOURCE_ERROR.hint}`,
+      name: "core's failure document",
+      report: JSON.stringify({ error: { ...STALE_SOURCE_ERROR, causes: [], exitCode: 1 } }),
+    },
+    {
+      error: "The publish-only check exited with 1 and wrote no typed error; see the report above",
+      name: "output that is not JSON",
+      report: "Segmentation fault",
+    },
+  ])("fails with an error annotation on $name", async ({ error, report }) => {
+    const result = await runWithReportingBun(stepScript(releaseSourceSteps, RELEASE_SOURCE_STEP), report, 1);
+
+    expect(result.exitCode).not.toBe(0);
+    const annotations = result.stdout.split("\n").filter((line) => line.startsWith(RELEASE_SOURCE_ERROR));
+    expect(annotations).toEqual([`${RELEASE_SOURCE_ERROR}${error}`]);
   });
 });
 

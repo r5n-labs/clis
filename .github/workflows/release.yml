@@ -17,10 +17,54 @@ permissions:
   id-token: write
 
 jobs:
+  release-source:
+    name: Release source
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    if: startsWith(github.event.head_commit.message, 'chore(release):')
+    permissions:
+      contents: read
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+          ref: ${{ github.sha }}
+
+      - name: Checkout submodules
+        env:
+          GIT_CONFIG_COUNT: "1"
+          GIT_CONFIG_KEY_0: "url.https://github.com/.insteadOf"
+          GIT_CONFIG_VALUE_0: "git@github.com:"
+        run: git submodule update --init --recursive
+
+      - uses: ./tools/github/setup
+        with:
+          bun-version: ${{ env.BUN_VERSION }}
+
+      - name: Check the release source
+        run: |
+          REPORT="$RUNNER_TEMP/release-source.json"
+          STATUS=0
+          bun sis roll --publish-only --dry-run --tags --no-npm --json > "$REPORT" || STATUS=$?
+          cat "$REPORT"
+
+          RESULT=$(jq -r '.status // empty' "$REPORT" 2>/dev/null || true)
+          if [ "$RESULT" = "planned" ] || [ "$RESULT" = "blocked" ]; then
+            echo "The release source is $RESULT (exit $STATUS)"
+            exit 0
+          fi
+
+          ERROR=$(jq -r '.error | select(type == "object") | [._tag, .message, .hint] | map(select(type == "string" and . != "")) | join(" - ") | gsub("%"; "%25") | gsub("\r"; "%0D") | gsub("\n"; "%0A")' "$REPORT" 2>/dev/null || true)
+          echo "::error title=Release source::${ERROR:-The publish-only check exited with $STATUS and wrote no typed error; see the report above}"
+          exit 1
+
   release:
     name: Release
     runs-on: macos-latest
     environment: release
+    needs: release-source
     if: startsWith(github.event.head_commit.message, 'chore(release):')
     outputs:
       published: ${{ steps.roll.outputs.published }}
