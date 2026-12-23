@@ -1,7 +1,7 @@
 import type { Task } from "../../domain/types";
 import { changedFilesSince, runGit, unpushedBoundary } from "../repo";
 import { readActive, stateDirectory } from "../store";
-import { statusAt } from "../task-history";
+import { isAncestor, statusAt, type TaskCommits } from "../task-history";
 import { DONE, type VerifyWindow } from "./context";
 import { changedTaskIds, currentStatus, emptyWindow, idsOf, rangeCommits, TASK_FILES } from "./selection";
 
@@ -23,6 +23,16 @@ async function newestOf(root: string, boundary: readonly string[]): Promise<stri
   const listed = await runGit(root, ["merge-base", "--independent", ...boundary]);
   const newest = new Set(listed.stdout.split(LINE_BREAK).filter((line) => line.length > 0));
   return boundary.filter((commit) => newest.has(commit));
+}
+
+export async function isPushedSquash(
+  root: string,
+  window: VerifyWindow,
+  commits: TaskCommits | null,
+): Promise<boolean> {
+  if (window.mode !== "local" || commits === null || commits.started !== commits.finished) return false;
+  for (const pushed of window.policy) if (await isAncestor(root, commits.finished, pushed)) return true;
+  return false;
 }
 
 export async function localIds(

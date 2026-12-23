@@ -190,22 +190,31 @@ const DECISIONS: HookCase[] = [
   {
     agent: "claude",
     event: "before-shell",
-    expect: denial('"permissionDecision":"ask"'),
-    name: "Claude Code asks the user about a command ari does not resolve",
+    expect: denial('"permissionDecision":"deny"'),
+    name: "Claude Code refuses a command ari does not resolve instead of asking the user",
     payload: (root) => ({ cwd: root, tool_input: { command: "bash -c 'rm -rf .ari'" }, tool_name: "Bash" }),
   },
   {
     agent: "codex",
     event: "before-shell",
     expect: denial('"permissionDecision":"deny"'),
-    name: "Codex refuses a command ari does not resolve, because it does not support asking",
+    name: "Codex refuses a command ari does not resolve",
     payload: (root) => ({ cwd: root, tool_input: { command: "bash -c 'rm -rf .ari'" }, tool_name: "Bash" }),
   },
   {
     agent: "claude",
     event: "before-edit",
-    expect: denial('"permissionDecision":"ask"'),
-    name: "Claude Code asks about an edit payload without a path",
+    expect: {
+      json: {
+        hookSpecificOutput: {
+          hookEventName: "PreToolUse",
+          permissionDecision: "deny",
+          permissionDecisionReason:
+            "ari found no file path in the hook payload; retry the edit with your editor tool and a literal file path",
+        },
+      },
+    },
+    name: "Claude Code refuses an edit payload without a path instead of asking the user",
     payload: (root) => ({ cwd: root, tool_input: {}, tool_name: "Edit" }),
   },
   {

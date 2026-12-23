@@ -15,7 +15,14 @@ import { canonicalPath, faultOf, inside, type Project, type ProjectFinder, proje
 import { ariInstalledAt, faultText, hooksWithoutState, missingStateText, sessionStartText } from "./session-start";
 import { readState, writeAtomically } from "./settings-file";
 import { shellDecision } from "./shell-policy";
-import { type HookAdapter, type HookDecision, type HookInput, type HookOutcome, PERMISSION_EVENTS } from "./types";
+import {
+  type HookAdapter,
+  type HookDecision,
+  type HookEvent,
+  type HookInput,
+  type HookOutcome,
+  PERMISSION_EVENTS,
+} from "./types";
 import { editProblem } from "./write-policy";
 
 type StopMarker = { task: string; tree: string };
@@ -27,14 +34,11 @@ const JOURNAL_COMMAND_LIMIT = 500;
 const DECISION_LIMIT_MILLISECONDS = 20_000;
 const ALLOW: HookDecision = { kind: "allow" };
 const SESSION_PARTS_LEFT_OUT = "ari left the context and the next action out of the session start";
-const UNDECIDED: HookOutcome = {
-  decision: {
-    kind: "ask",
-    reason: "ari could not check this in time; write a simpler command, or ask a person to run it",
-  },
-  expired: true,
-  warning: "ari hook ran out of time",
-};
+const LATE_WARNING = "ari hook ran out of time";
+const LATE_REASON = "ari could not check this in time";
+const NO_PATH_REASON =
+  "ari found no file path in the hook payload; retry the edit with your editor tool and a literal file path";
+const NO_COMMAND_REASON = "ari found no command in the hook payload; retry the command";
 const SLEEP_AT_STOP: HookSleepFailure = {
   hint: "Run 'ari memory --sleep' to see the failure, or set knowledge.sleepOnStop to false",
   when: "at stop",
@@ -47,7 +51,7 @@ const stopMarkerSchema = object({ task: string(), tree: string() });
 
 export async function evaluateHook(input: HookInput, adapter: HookAdapter): Promise<HookOutcome> {
   const projects = projectFinder();
-  if (PERMISSION_EVENTS.has(input.event)) return inTime(permissionDecision(projects, input));
+  if (PERMISSION_EVENTS.has(input.event)) return inTime(input, permissionDecision(projects, input));
   if (input.event === "session-start") return sessionStart(projects, input, adapter);
   const project = await projects.at(input.cwd);
   if (project === null) return decided(ALLOW);
@@ -95,14 +99,19 @@ function context(text: string): HookDecision {
   return { kind: "context", text };
 }
 
-async function inTime(decision: Promise<HookDecision>): Promise<HookOutcome> {
+async function inTime({ event }: HookInput, decision: Promise<HookDecision>): Promise<HookOutcome> {
   const limit = Promise.withResolvers<HookOutcome>();
-  const timer = setTimeout(limit.resolve, DECISION_LIMIT_MILLISECONDS, UNDECIDED);
+  const timer = setTimeout(limit.resolve, DECISION_LIMIT_MILLISECONDS, undecided(event));
   try {
     return await Promise.race([limit.promise, decision.then(decided)]);
   } finally {
     clearTimeout(timer);
   }
+}
+
+function undecided(event: HookEvent): HookOutcome {
+  const reason = `${LATE_REASON}; retry the ${event === "before-edit" ? "edit" : "command"}`;
+  return { decision: { kind: "deny", reason }, expired: true, warning: LATE_WARNING };
 }
 
 function decided(decision: HookDecision): HookOutcome {
@@ -115,7 +124,7 @@ async function permissionDecision(projects: ProjectFinder, input: HookInput): Pr
   if (event === "before-shell" && command !== null) return shellDecision(projects, command, cwd);
   if (event === "before-edit" && paths.length > 0) return editDecision(projects, input);
   if (home === null) return ALLOW;
-  return { kind: "ask", reason: `ari found no ${event === "before-edit" ? "path" : "command"} in the hook payload` };
+  return { kind: "deny", reason: event === "before-edit" ? NO_PATH_REASON : NO_COMMAND_REASON };
 }
 
 async function editDecision(projects: ProjectFinder, input: HookInput): Promise<HookDecision> {

@@ -17,13 +17,19 @@ const UNATTENDED_SCOPE_RULE =
   "- Work only on the active task, inside its scope. Under .ari/, edit only the task's design, and its contract only when the stage asks for it.";
 const STATE_RULE =
   "- Read ari's state with 'ari task <id> --json', 'ari next --json', 'ari context', cat or jq, and change files with your editor tool: the shell hook stops a command that can write and names ari's own files under .ari/.";
-const STATE_REASON = `the command names .ari/tasks/${TASK}.json, which only ari writes, and ari does not resolve what its 'python3' writes; read ari's state with 'ari task <id> --json', 'ari next --json', 'ari context', cat or jq, change a design or a contract with your editor tool, or ask a person to run the command`;
-const LOCKED_REASON = `the command names src/locked.ts, which task "${TASK}" locks, and ari does not resolve what its 'bash' writes; run it with literal paths so that ari can check it, or ask a person to run it`;
+const STATE_REASON = `the command names .ari/tasks/${TASK}.json, which only ari writes, and ari does not resolve what its 'python3' writes; read ari's state with 'ari task <id> --json', 'ari next --json', 'ari context', cat or jq, and change a design or a contract with your editor tool`;
+const LOCKED_REASON = `the command names src/locked.ts, which task "${TASK}" locks, and ari does not resolve what its 'bash' writes; run it with literal paths so that ari can check it`;
 const FIVE_RULES = "five fixed rules";
-const DESIGN_RUN_DENY = "Inside an unattended run (`ARI_RUN` set) rule 3 denies with the same reason instead of asking";
-const REFERENCE_RUN_DENY = "deny instead inside an unattended run";
-const RUN_CLAUSE =
-  "the `before-shell` hook denies, with the same reason, a command for which it would otherwise ask, because nobody is there to answer";
+const NEVER_ASK = "never ask a person";
+const DESIGN_RULE_THREE = "Rule 3 denies with this reason, inside an unattended run too";
+const RETIRED_ASK_PHRASES = [
+  "would otherwise ask",
+  "instead of asking",
+  "deny instead inside an unattended run",
+  "deny or ask",
+  "ask when ari has no answer",
+];
+const GUIDES = ["docs/design.md", "docs/reference.md", "README.md", "AGENTS.md"];
 const FED_REASON =
   "the command names .ari/tasks/x.json, which only ari writes, and ari does not resolve what its 'python3' writes;";
 const AGENTS_TRACKING = "rule 3 follows only literal `cd`, `pushd` and `popd`";
@@ -106,14 +112,15 @@ describe("the documentation", () => {
     expect(read("README.md")).toContain(FIVE_RULES);
   });
 
-  test("says that rule 3 denies inside an unattended run", () => {
-    expect(read("docs/design.md")).toContain(DESIGN_RUN_DENY);
-    expect(read("docs/reference.md")).toContain(REFERENCE_RUN_DENY);
+  test("says that rule 3 denies, inside an unattended run too", () => {
+    expect(read("docs/design.md")).toContain(DESIGN_RULE_THREE);
   });
 
-  test("names the deny among what ARI_RUN changes, in the design and the reference", () => {
-    expect(read("docs/design.md")).toContain(RUN_CLAUSE);
-    expect(read("docs/reference.md")).toContain(RUN_CLAUSE);
+  test.each(GUIDES)("%s says that the hooks never ask a person and keeps no ask wording", (guide) => {
+    const text = read(guide);
+
+    expect(text).toContain(NEVER_ASK);
+    for (const phrase of RETIRED_ASK_PHRASES) expect(text).not.toContain(phrase);
   });
 
   test("names the bounded tracking of rule 3 in the package guide", () => {

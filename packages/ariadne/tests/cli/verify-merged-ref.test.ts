@@ -5,6 +5,7 @@ import {
   DONE_FILE,
   docsTask,
   entryOf,
+  finishedAround,
   finishedTask,
   LOCKED_FILE,
   rewriteRecord,
@@ -46,6 +47,16 @@ async function mergeMainResolving(resolve: () => Promise<void>): Promise<void> {
   await repo.git("merge", "--quiet", "--no-ff", "--no-commit", "main");
   await resolve();
   await repo.git("commit", "--quiet", "--no-edit");
+}
+
+function lockingTask() {
+  return sourceTask({ lock: [LOCKED_FILE], scope: ["src/**", "config/**"] });
+}
+
+async function commitLocked(text: string, message: string): Promise<void> {
+  repo.write(LOCKED_FILE, text);
+  await repo.git("add", LOCKED_FILE);
+  await repo.git("commit", "--quiet", "--message", message);
 }
 
 function lockedGate(report: Awaited<ReturnType<typeof verifyIn>>["report"], id: string) {
@@ -97,9 +108,8 @@ describe("ari verify --base on a branch that merged <ref>", () => {
 
   test("does not count a change to a locked file that the branch took from <ref> by a merge", async () => {
     await onFeature();
-    const { id } = await finishedTask(repo, sourceTask({ lock: [LOCKED_FILE] }));
     await moveMain({ [LOCKED_FILE]: UPSTREAM_LOCK });
-    await mergeMain();
+    const { id } = await finishedAround(repo, lockingTask(), mergeMain);
 
     const { exitCode, report } = await verifyIn(repo, ["--base", "main"]);
 
@@ -109,11 +119,11 @@ describe("ari verify --base on a branch that merged <ref>", () => {
 
   test("counts a locked file that a commit of the branch changed, also when <ref> holds the same content", async () => {
     await onFeature();
-    const { id } = await finishedTask(repo, sourceTask({ lock: [LOCKED_FILE] }));
-    repo.write(LOCKED_FILE, UPSTREAM_LOCK);
-    await repo.commitAll("change the locked file on the branch");
     await moveMain({ [LOCKED_FILE]: UPSTREAM_LOCK });
-    await mergeMain();
+    const { id } = await finishedAround(repo, lockingTask(), async () => {
+      await commitLocked(UPSTREAM_LOCK, "change the locked file on the branch");
+      await mergeMain();
+    });
 
     const { exitCode, report } = await verifyIn(repo, ["--base", "main"]);
 
@@ -123,12 +133,11 @@ describe("ari verify --base on a branch that merged <ref>", () => {
 
   test("does not count a locked file that <ref> deleted and the branch's merge took", async () => {
     await onFeature();
-    const { id } = await finishedTask(repo, sourceTask({ lock: [LOCKED_FILE] }));
     await repo.git("checkout", "--quiet", "main");
     await repo.git("rm", "--quiet", LOCKED_FILE);
     await repo.commitAll("drop the configuration upstream");
     await repo.git("checkout", "--quiet", "feature");
-    await mergeMain();
+    const { id } = await finishedAround(repo, lockingTask(), mergeMain);
 
     const { exitCode, report } = await verifyIn(repo, ["--base", "main"]);
 
@@ -140,11 +149,12 @@ describe("ari verify --base on a branch that merged <ref>", () => {
     await onFeature();
     repo.write(BRANCH_TEST, "a failing test that the task must make pass\n");
     await repo.commitAll("a person writes the test");
-    const { id } = await finishedTask(repo, sourceTask({ lock: [BRANCH_TEST] }));
     await moveMain();
-    await mergeMainResolving(async () => {
-      await repo.git("rm", "--quiet", BRANCH_TEST);
-    });
+    const { id } = await finishedAround(repo, sourceTask({ lock: [BRANCH_TEST] }), () =>
+      mergeMainResolving(async () => {
+        await repo.git("rm", "--quiet", BRANCH_TEST);
+      }),
+    );
 
     const { exitCode, report } = await verifyIn(repo, ["--base", "main"]);
 
@@ -156,12 +166,13 @@ describe("ari verify --base on a branch that merged <ref>", () => {
     await onFeature();
     repo.write(LOCKED_FILE, UPSTREAM_LOCK);
     await repo.commitAll("strengthen the locked file on the branch");
-    const { id } = await finishedTask(repo, sourceTask({ lock: [LOCKED_FILE] }));
     await moveMain();
-    await mergeMainResolving(async () => {
-      repo.write(LOCKED_FILE, SEED[LOCKED_FILE]);
-      await repo.git("add", LOCKED_FILE);
-    });
+    const { id } = await finishedAround(repo, lockingTask(), () =>
+      mergeMainResolving(async () => {
+        repo.write(LOCKED_FILE, SEED[LOCKED_FILE]);
+        await repo.git("add", LOCKED_FILE);
+      }),
+    );
 
     const { exitCode, report } = await verifyIn(repo, ["--base", "main"]);
 
@@ -171,16 +182,14 @@ describe("ari verify --base on a branch that merged <ref>", () => {
 
   test("counts a locked file that <ref> changed when the merge resolves it differently from the automatic merge", async () => {
     await onFeature();
-    const { id } = await finishedTask(repo, sourceTask({ lock: [LOCKED_FILE] }));
     await moveMain({ [LOCKED_FILE]: UPSTREAM_LOCK });
-    await mergeMainResolving(async () => {
-      repo.write(LOCKED_FILE, TAMPERED);
-      await repo.git("add", LOCKED_FILE);
-    });
-    await repo.git("checkout", "--quiet", "main");
-    repo.write(LOCKED_FILE, TAMPERED);
-    await repo.commitAll("upstream takes the same text later");
-    await repo.git("checkout", "--quiet", "feature");
+    const { id } = await finishedAround(repo, lockingTask(), () =>
+      mergeMainResolving(async () => {
+        repo.write(LOCKED_FILE, TAMPERED);
+        await repo.git("add", LOCKED_FILE);
+      }),
+    );
+    await moveMain({ [LOCKED_FILE]: TAMPERED });
 
     const { exitCode, report } = await verifyIn(repo, ["--base", "main"]);
 
@@ -190,11 +199,11 @@ describe("ari verify --base on a branch that merged <ref>", () => {
 
   test("counts a locked file that the branch changed after merging <ref>", async () => {
     await onFeature();
-    const { id } = await finishedTask(repo, sourceTask({ lock: [LOCKED_FILE] }));
     await moveMain({ [LOCKED_FILE]: UPSTREAM_LOCK });
-    await mergeMain();
-    repo.write(LOCKED_FILE, TAMPERED);
-    await repo.commitAll("weaken the locked file");
+    const { id } = await finishedAround(repo, lockingTask(), async () => {
+      await mergeMain();
+      await commitLocked(TAMPERED, "weaken the locked file");
+    });
 
     const { exitCode, report } = await verifyIn(repo, ["--base", "main"]);
 
