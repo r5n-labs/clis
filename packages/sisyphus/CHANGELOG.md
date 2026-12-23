@@ -1,5 +1,71 @@
 # @r5n/sisyphus
 
+## 🐛 0.16.2 (2026-12-23)
+
+### 🪨 Bug fixes
+
+- [`52cf1ad`](https://github.com/r5n-labs/clis/commit/52cf1ad) fix(sisyphus): carry an unpublishable release into the next release PR (#204)
+  <details>
+  <summary>Details</summary>
+
+  * chore: add the ari contract for carrying an unpublishable release forward
+  
+  A release PR merged after develop moved left 0.12.1 stranded: publish-only
+  refused it only after the approval gate and 24 minutes of tests, and the next
+  release PR run skipped the release commit. The contract fixes the scope, the
+  locked files, the criteria and the checks for carrying such a release into
+  the next release PR and for failing a stale release commit before a reviewer
+  is asked, so the design stage starts from a frozen plan.
+  
+  * fix(sisyphus): carry an unpublishable release into the next release PR
+  
+  When a release PR merges after develop has moved past its cut, publish-only
+  refuses the merge commit, and the next roll --pr skipped because the only
+  commit since lastStone was the release commit. The release was stranded and
+  its changes never reached npm.
+  
+  roll --pr now judges develop's currentRelease at the commit that merged it,
+  in a temporary worktree, and when publish-only can never accept it carries
+  its archived stones into the next release PR, which bumps again from the
+  unpublished versions. The PR body names the commit it was prepared from and
+  any carried release. release.yml gains a read-only Release source job that
+  runs the publish-only dry run before the release environment asks for
+  approval, so a stale release fails fast with its typed tag. release-pr.yml
+  now runs on release commits too.
+  
+  * test(sisyphus): give the follow-up release's clone a git identity
+  
+  Four guard cases of roll-pr-stale.test.ts land a follow-up fix from a fresh
+  clone of the fixture's origin, which had no user.email or user.name. macOS
+  derives an identity from the account's full name, but the ubuntu-latest
+  runner account has none, so the commit failed with 'Author identity unknown'
+  and Linux Tests and Ariadne Verify reported those cases as failed. The clone
+  now gets the same test identity as the submodule fixture, through one helper.
+  </details>
+- [`636e411`](https://github.com/r5n-labs/clis/commit/636e411) fix: close the races and crash windows found by TLA+ model checking (#200)
+  <details>
+  <summary>Details</summary>
+
+  Model checking the CLIs with TLA+ found 17 races and crash windows across core, sisyphus, hydra, atlas, argus and ariadne. Each fix carries a regression test that fails on the previous behaviour.
+  </details>
+
+### 🪨 Build
+
+- [`38d1392`](https://github.com/r5n-labs/clis/commit/38d1392) build: raise the ariadne and sisyphus size budgets (#205)
+  <details>
+  <summary>Details</summary>
+
+  #202 and #203 each built within ariadne's 800 KB budget, but together they
+  bring the bundle to 800.67 KB, so the Build job on develop fails. The
+  stale-release fix in sisyphus adds about 7 KB to a 299.40 KB bundle with a
+  300 KB budget. Raise ariadne to 820 KB and sisyphus to 315 KB, which leaves
+  room for these changes while keeping growth visible.
+  </details>
+
+### Dependency updates
+- `@r5n/cli-core` 0.8.0 → 0.8.1
+- `@r5n/tools` 0.6.0 → 0.7.0
+
 ## 🐛 0.16.1 (2026-12-10)
 
 ### 🪨 Bug fixes
