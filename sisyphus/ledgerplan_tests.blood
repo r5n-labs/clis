@@ -1,0 +1,188 @@
+namespace sisyphus
+
+/// `step` with a ledger conflict reported as a fault, as `<message> | <hint>` or `ok`.
+priv fn plan_outcome(r: Result<(), Fault>) -> str {
+    step_outcome(r)
+}
+
+priv fn finalize_step(mut s: ReleaseSession, packages: [Bumped]) needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Random, std.sys.Clock, Child } fails { Fault } {
+    finalize_external_release(mut s, packages) catch {
+        LedgerConflict { message } => fail no_conflict(LedgerConflict { message }),
+        _ => ?,
+    }
+}
+
+priv fn recover_step(mut s: ReleaseSession) needs { std.sys.Fs, std.sys.Process, std.sys.Random, std.sys.Clock, Child } fails { Fault } {
+    recover_release_commit(mut s) catch {
+        LedgerConflict { message } => fail no_conflict(LedgerConflict { message }),
+        _ => ?,
+    }
+}
+
+priv fn initialize_step(mut s: ReleaseSession, publish_only: bool) needs { std.sys.Fs, std.sys.Process, std.sys.Random, std.sys.Clock, Child } fails { Fault } {
+    initialize_external_release(mut s, release_packages(), release_stones(), publish_only) catch {
+        LedgerConflict { message } => fail no_conflict(LedgerConflict { message }),
+        _ => ?,
+    }
+}
+
+/// Writes the release's version bump and commits it, recording the expected tree first when
+/// `record` is set; the release commit.
+priv fn bump_and_commit(mut s: ReleaseSession, record: bool) -> str needs { std.sys.Fs, std.sys.Process, std.sys.Random, std.sys.Clock, Child } fails { Fault, std.sys.IoError } {
+    let root = session_root(mut s)?
+    for b in release_packages() {
+        let path = std.path.join(root, b.pkg.file)
+        put(path, file_text(path).replace("\"version\": \"1.0.0\"", "\"version\": \"1.0.1\""))?
+    }
+    let _ = tgit(root, ["add", "-A"])?
+    let tree = tgit(root, ["write-tree"])?
+    if record {
+        set_expected_release_tree(mut s.ledger, tree) catch {
+            LedgerConflict { message } => fail no_conflict(LedgerConflict { message }),
+            _ => ?,
+        }
+    }
+    let _ = tgit(root, ["commit", "-q", "--no-verify", "-m", "chore(release): publish"])?
+    tgit(root, ["rev-parse", "HEAD"])?
+}
+
+@timeout(ms: 300000)
+test "publish: binds the ledger to the release commit, creating tags and pinning registries" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("sis-plan-finalize")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let env = npm_publish_env(t.path(), UNUSED_REGISTRY)?
+        provide { Child.Fixed(env) } {
+            let root = publish_workspace(t.path())?
+            let own = own_process()?
+            let s = publish_session(root, ReleaseOptions { changelog: false, npm: true }, BuildConfig {}, own)
+            initialize_step(mut s, false)?
+            let release = bump_and_commit(mut s, true)?
+            put(std.path.join(root, "stray.txt"), "x\n")?
+            assert plan_outcome(try finalize_step(mut s, release_packages())) == "Repository source files changed after the release commit | Commit or stash all source changes before preparing npm artifacts"
+            assert s.ledger.value.release_commit.is_none()
+            let _ = std.sys.Fs.remove(std.path.join(root, "stray.txt"))?
+            assert plan_outcome(try finalize_step(mut s, release_packages())) == "ok"
+            let data = active_ledger(root, own, false)?.value
+            assert data.release_commit == .Some(release.clone())
+            assert data.tags_ready
+            assert tgit(root, ["rev-parse", "refs/tags/$PUBLIC_PKG@1.0.1"])? == release
+            assert tgit(root, ["rev-parse", "refs/tags/$PRIVATE_PKG@1.0.1"])? == release
+            assert data.npm_registries == [(PUBLIC_PKG, UNUSED_REGISTRY)]
+            assert data.push.is_none()
+            assert plan_outcome(try finalize_step(mut s, release_packages())) == "ok"
+        }
+    }
+}
+
+@timeout(ms: 300000)
+test "publish: refuses a release tag that moved before the release completed" {
+    provide { std.sys.Host } {
+        provide { Child.Fixed(git_test_env()) } {
+            let t = std.r#test.TempDir.with_prefix("sis-plan-tags")?
+            defer std.r#test.TempDir.close_quiet(move t)
+            let root = publish_workspace(t.path())?
+            let own = own_process()?
+            let base = tgit(root, ["rev-parse", "HEAD"])?
+            let s = publish_session(root, ReleaseOptions { changelog: false, push: true }, BuildConfig {}, own)
+            let _ = bare_remote(std.path.join(t.path(), "remote.git"))?
+            let _ = tgit(root, ["remote", "add", "origin", std.path.join(t.path(), "remote.git")])?
+            let _ = tgit(root, ["push", "-q", "-u", "origin", "main"])?
+            initialize_step(mut s, false)?
+            let release = bump_and_commit(mut s, true)?
+            let _ = tgit(root, ["tag", "$PUBLIC_PKG@1.0.1", base.clone()])?
+            assert plan_outcome(try finalize_step(mut s, release_packages())) == "Release tag $PUBLIC_PKG@1.0.1 points to $base, expected $release | Do not move release tags before the release completes"
+            assert !s.ledger.value.tags_ready
+            let _ = tgit(root, ["tag", "-d", "$PUBLIC_PKG@1.0.1"])?
+            assert plan_outcome(try finalize_step(mut s, release_packages())) == "ok"
+            let .Some(push) = s.ledger.value.push.clone() else { fail fault("Missing", "Expected a configured push", "") }
+            assert push.remote == "origin"
+            let destinations: Vec<str> = []
+            for r in push.refs {
+                assert r.oid == release
+                destinations.push(r.destination.clone())
+            }
+            assert destinations == ["refs/heads/main", "refs/tags/$PRIVATE_PKG@1.0.1", "refs/tags/$PUBLIC_PKG@1.0.1"]
+        }
+    }
+}
+
+@timeout(ms: 300000)
+test "publish: pushes only the tags of a publish-only release, also from a detached HEAD" {
+    provide { std.sys.Host } {
+        provide { Child.Fixed(git_test_env()) } {
+            let t = std.r#test.TempDir.with_prefix("sis-plan-publish-only")?
+            defer std.r#test.TempDir.close_quiet(move t)
+            let root = publish_workspace(t.path())?
+            let own = own_process()?
+            let _ = bare_remote(std.path.join(t.path(), "remote.git"))?
+            let _ = tgit(root, ["remote", "add", "origin", std.path.join(t.path(), "remote.git")])?
+            let _ = tgit(root, ["config", "remote.pushDefault", "origin"])?
+            let _ = tgit(root, ["checkout", "-q", "--detach"])?
+            let head = tgit(root, ["rev-parse", "HEAD"])?
+            let s = publish_session(root, ReleaseOptions { changelog: false }, BuildConfig {}, own)
+            initialize_step(mut s, true)?
+            assert s.ledger.value.options.publish_only
+            assert plan_outcome(try finalize_step(mut s, release_packages())) == "ok"
+            let data = active_ledger(root, own, false)?.value
+            assert data.release_commit == .Some(head.clone())
+            assert data.expected_release_tree == .Some(tgit(root, ["rev-parse", "HEAD^{tree}"])?)
+            let .Some(push) = data.push.clone() else { fail fault("Missing", "Expected a configured push", "") }
+            let destinations: Vec<str> = []
+            for r in push.refs {
+                destinations.push(r.destination.clone())
+            }
+            assert destinations == ["refs/tags/$PRIVATE_PKG@1.0.1", "refs/tags/$PUBLIC_PKG@1.0.1"]
+            let provider = publish_session(root, ReleaseOptions { create_release: true }, BuildConfig {}, own)
+            assert plan_outcome(try validate_provider_destination(provider, push.destination)) == "Push destination is not a supported git provider repository | Provider releases require GitHub, GitLab, or Bitbucket"
+            assert plan_outcome(try validate_provider_destination(provider, RemoteDestination { canonical_url: "https://github.com/acme/tools.git", provider: .Some("github"), owner: "acme", repo: "tools" })) == "ok"
+            assert plan_outcome(try validate_provider_destination(s, push.destination)) == "ok"
+        }
+    }
+}
+
+@timeout(ms: 300000)
+test "publish: recovers a release commit made but not recorded, refusing what it cannot prove" {
+    provide { std.sys.Host } {
+        provide { Child.Fixed(git_test_env()) } {
+            let t = std.r#test.TempDir.with_prefix("sis-plan-recover")?
+            defer std.r#test.TempDir.close_quiet(move t)
+            let root = publish_workspace(t.path())?
+            let own = own_process()?
+            let s = publish_session(root, ReleaseOptions { changelog: false, npm: true, tags: false }, BuildConfig {}, own)
+            initialize_step(mut s, false)?
+            let data = s.ledger.value.clone()
+            let active = ledger_active_path(s.ledger)
+            let base = data.base_commit.clone()
+            assert plan_outcome(try recover_step(mut s)) == "Release ${data.id} stopped before its expected release tree was recorded | No external operation was attempted; inspect the local changes and release ledger manually; delete $active to abort the release"
+            let _ = tgit(root, ["add", "-A"])?
+            set_expected_release_tree(mut s.ledger, tgit(root, ["write-tree"])?) catch {
+                LedgerConflict { message } => fail no_conflict(LedgerConflict { message }),
+                _ => ?,
+            }
+            assert plan_outcome(try recover_step(mut s)) == "Release ${data.id} stopped before its release commit was created | No external operation was attempted; restore the release-owned files from $base and delete $active to abort the release"
+            let other = publish_session(root, ReleaseOptions { changelog: false, npm: true, tags: false }, BuildConfig {}, own)
+            other.ledger = load_active_ledger(root, own, false)? ?? fail fault("Missing", "Expected an active ledger", "")
+            other.has_ledger = true
+            let tree_before = other.ledger.value.expected_release_tree.clone()
+            for b in release_packages() {
+                let path = std.path.join(root, b.pkg.file)
+                put(path, file_text(path).replace("\"version\": \"1.0.0\"", "\"version\": \"1.0.1\""))?
+            }
+            let _ = tgit(root, ["commit", "-q", "--no-verify", "-am", "chore(release): publish"])?
+            let tree = tgit(root, ["rev-parse", "HEAD^{tree}"])?
+            assert tree_before != .Some(tree.clone())
+            let r = try recover_step(mut other)
+            assert step_outcome(r).starts_with("Release commit tree for release ${data.id} is $tree")
+            let _ = tgit(root, ["reset", "-q", "--soft", "HEAD~1"])?
+            let _ = tgit(root, ["reset", "-q"])?
+            let _ = tgit(root, ["checkout", "-q", "--", "."])?
+            let fresh = publish_session(root, ReleaseOptions { changelog: false, npm: true, tags: false }, BuildConfig {}, own)
+            let _ = std.sys.Fs.remove_tree(std.path.join(root, ".git/sisyphus"))?
+            initialize_step(mut fresh, false)?
+            let release = bump_and_commit(mut fresh, true)?
+            assert plan_outcome(try recover_step(mut fresh)) == "ok"
+            assert active_ledger(root, own, false)?.value.release_commit == .Some(release)
+        }
+    }
+}

@@ -1,0 +1,127 @@
+namespace sisyphus
+
+/// `release_owned_paths` as `ok: <paths>` or the failure message.
+priv fn owned_outcome(mut s: ReleaseSession, packages: [Bumped], stones: [Stone]) -> str needs { std.sys.Fs, std.sys.Process, Child } {
+    let r = try release_owned_paths(mut s, packages, stones)
+    match r {
+        .Ok(paths) => "ok: ${join(paths, ",")}",
+        .Err(f) => f.message.clone(),
+    }
+}
+
+@timeout(ms: 300000)
+test "publish: collects the release-owned paths sorted, de-duplicated and pinned" {
+    provide { std.sys.Host } {
+        provide { Child.Fixed(git_test_env()) } {
+            let t = std.r#test.TempDir.with_prefix("sis-session-owned")?
+            defer std.r#test.TempDir.close_quiet(move t)
+            let root = publish_workspace(t.path())?
+            let own = own_process()?
+            let s = publish_session(root, ReleaseOptions {}, BuildConfig {}, own)
+            let twice = release_packages()
+            twice.push(release_bump(PUBLIC_PKG, PUBLIC_DIR, false))
+            assert owned_outcome(mut s, twice, release_stones()) == "ok: .sisyphus/config.json,.sisyphus/stones/0001-release.json,packages/private/CHANGELOG.md,packages/private/package.json,packages/public/CHANGELOG.md,packages/public/package.json"
+            assert owned_outcome(mut s, release_packages(), release_stones()) == "ok: .sisyphus/config.json,.sisyphus/stones/0001-release.json,packages/private/CHANGELOG.md,packages/private/package.json,packages/public/CHANGELOG.md,packages/public/package.json"
+            assert owned_outcome(mut s, [release_bump(PUBLIC_PKG, PUBLIC_DIR, false)], release_stones()) == "Release paths changed"
+            let plain = publish_session(root, ReleaseOptions { changelog: false }, BuildConfig {}, own)
+            plain.config.stones_path = .Some("release/stones")
+            plain.config.changelog.root = true
+            assert owned_outcome(mut plain, release_packages(), release_stones()) == "ok: .sisyphus/config.json,packages/private/package.json,packages/public/package.json,release/stones/0001-release.json"
+        }
+    }
+}
+
+@timeout(ms: 300000)
+test "publish: refuses a release started outside the repository root" {
+    provide { std.sys.Host } {
+        provide { Child.Fixed(git_test_env()) } {
+            let t = std.r#test.TempDir.with_prefix("sis-session-root")?
+            defer std.r#test.TempDir.close_quiet(move t)
+            let root = publish_workspace(t.path())?
+            let own = own_process()?
+            let at_root = publish_session(root, ReleaseOptions {}, BuildConfig {}, own)
+            assert step_outcome(try assert_running_from_repository_root(mut at_root)) == "ok"
+            let nested = publish_session(std.path.join(root, PUBLIC_DIR), ReleaseOptions {}, BuildConfig {}, own)
+            let r = try assert_running_from_repository_root(mut nested)
+            let .Err(f) = r else { fail fault("Expected", "a refusal", "") }
+            assert f.tag == "NotRepositoryRoot"
+            assert f.message == "Releases must run from the Git repository root ($root)"
+            assert nested.root == .Some(root.clone())
+        }
+    }
+}
+
+@timeout(ms: 300000)
+test "publish: names the irreversible operation of an incomplete release" {
+    provide { std.sys.Host } {
+        provide { Child.Fixed(git_test_env()) } {
+            let t = std.r#test.TempDir.with_prefix("sis-session-boundary")?
+            defer std.r#test.TempDir.close_quiet(move t)
+            let root = publish_workspace(t.path())?
+            let own = own_process()?
+            let s = publish_session(root, npm_options(), BuildConfig {}, own)
+            assert step_outcome(try require_ledger(s, "publish @fixture/public")) == "Cannot publish @fixture/public without an active release ledger | "
+            assert !has_crossed_irreversible_boundary(s)
+            initialize_external_release(mut s, release_packages(), release_stones(), false) catch {
+                LedgerConflict { message } => fail no_conflict(LedgerConflict { message }),
+                _ => ?,
+            }
+            assert step_outcome(try require_ledger(s, "publish @fixture/public")) == "ok"
+            assert !has_crossed_irreversible_boundary(s)
+            let failure = Fault { tag: "Error", message: "registry down" }
+            let resumed = s.ledger.value.clone()
+            resumed.npm = [(PUBLIC_PKG, Operation { state: .Started })]
+            s.ledger.value = resumed
+            assert has_crossed_irreversible_boundary(s)
+            let fallback = incomplete_release_error(s, failure)
+            assert fallback.message == "Release incomplete after an external release operation began"
+            assert fallback.hint == "Local state preserved; run sis roll --resume to reconcile and continue."
+            assert fallback.causes == ["registry down"]
+            let nested = Fault { tag: "AggregateError", message: "The release push failed and the remote refs could not be inspected afterwards", causes: ["push refused", "inspection failed"] }
+            assert incomplete_release_error(s, nested).causes == ["The release push failed and the remote refs could not be inspected afterwards", "push refused", "inspection failed"]
+            cross_irreversible_boundary(mut s, "npm publication")
+            cross_irreversible_boundary(mut s, "remote push")
+            assert incomplete_release_error(s, failure).message == "Release incomplete after npm publication began"
+            let not_applied = Fault { tag: PUSH_NOT_APPLIED, message: "push refused", hint: "retry" }
+            let passed = incomplete_release_error(s, not_applied)
+            assert passed.tag == PUSH_NOT_APPLIED && passed.message == "push refused" && passed.hint == "retry"
+            assert package_set_key(release_packages()) == "$PUBLIC_PKG\u{0}$PUBLIC_DIR/package.json\u{0}$PRIVATE_PKG\u{0}$PRIVATE_DIR/package.json"
+        }
+    }
+}
+
+@timeout(ms: 300000)
+test "publish: creates a ledger only for a release that needs one" {
+    provide { std.sys.Host } {
+        provide { Child.Fixed(git_test_env()) } {
+            let t = std.r#test.TempDir.with_prefix("sis-session-ledger")?
+            defer std.r#test.TempDir.close_quiet(move t)
+            let root = publish_workspace(t.path())?
+            let own = own_process()?
+            let cases: Vec<(ReleaseOptions, bool, bool)> = [
+                (ReleaseOptions { npm: true, dry_run: true }, false, false),
+                (ReleaseOptions {}, false, false),
+                (ReleaseOptions { tags: false }, true, false),
+                (ReleaseOptions {}, true, true),
+            ]
+            for c in cases {
+                let s = publish_session(root, c.0, BuildConfig {}, own)
+                initialize_external_release(mut s, release_packages(), release_stones(), c.1) catch {
+                    LedgerConflict { message } => fail no_conflict(LedgerConflict { message }),
+                    _ => ?,
+                }
+                assert s.has_ledger == c.2
+                assert load_active_ledger(root, own, false)?.is_some() == c.2
+                if s.has_ledger { let _ = std.sys.Fs.remove_tree(std.path.join(root, ".git/sisyphus"))? }
+            }
+            let tagged = publish_session(root, npm_options(), BuildConfig {}, own)
+            tagged.config.tag = "next"
+            initialize_external_release(mut tagged, release_packages(), release_stones(), false) catch {
+                LedgerConflict { message } => fail no_conflict(LedgerConflict { message }),
+                _ => ?,
+            }
+            assert tagged.ledger.value.options.npm_tag == "next"
+            assert tagged.ledger.value.options.npm && !tagged.ledger.value.options.publish_only
+        }
+    }
+}

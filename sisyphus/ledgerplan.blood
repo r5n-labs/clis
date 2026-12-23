@@ -1,0 +1,147 @@
+namespace sisyphus
+
+/// Whether a release with `options` needs a durable ledger: it publishes, pushes, creates provider
+/// releases or pushes the tags of a publish-only release.
+priv fn needs_release_ledger(options: ReleaseOptions, publish_only: bool) -> bool {
+    options.npm || options.push || options.create_release || (publish_only && options.tags)
+}
+
+priv fn ledger_packages(packages: [Bumped]) -> Vec<LedgerPackage> {
+    let out: Vec<LedgerPackage> = []
+    for b in packages {
+        out.push(LedgerPackage { name: b.pkg.name.clone(), file: b.pkg.file.clone(), old_version: b.pkg.version.clone(), new_version: b.new_version.clone(), is_private: b.pkg.private })
+    }
+    out
+}
+
+/// Creates the ledger of a release that needs one, never on a dry run.
+priv fn initialize_external_release(mut s: ReleaseSession, packages: [Bumped], stones: [Stone], publish_only: bool) needs { std.sys.Fs, std.sys.Process, std.sys.Random, std.sys.Clock, Child } fails { Fault, LedgerConflict } {
+    if s.options.dry_run || !needs_release_ledger(s.options, publish_only) { return }
+    let npm_tag: str = if s.options.npm { resolve_release_npm_tag(packages, s.config.tag)? } else { DEFAULT_NPM_TAG }
+    let o = s.options
+    let options = LedgerOptions { changelog: o.changelog, create_release: o.create_release, npm: o.npm, npm_tag, publish_only, push: o.push, tags: o.tags }
+    let kept: Vec<Stone> = []
+    for stone in stones {
+        kept.push(stone.clone())
+    }
+    s.ledger = create_ledger(LedgerInput { options, packages: ledger_packages(packages), stones: kept }, s.cwd, s.own)?
+    s.has_ledger = true
+}
+
+/// Records the expected tree of a publish-only release, which is its base commit's tree; any
+/// other release must already have one.
+priv fn ensure_expected_release_tree(mut s: ReleaseSession, candidate: str) needs { std.sys.Fs, std.sys.Process, std.sys.Random, std.sys.Clock, Child } fails { Fault, LedgerConflict } {
+    let data = s.ledger.value.clone()
+    if data.expected_release_tree.is_some() { return }
+    if !s.has_ledger || !data.options.publish_only || candidate != data.base_commit {
+        fail Fault { tag: EXIT_TAG, message: "Release ${data.id} has no recorded expected release tree", hint: "No external operation was attempted; inspect the release state manually" }
+    }
+    let root = session_root(mut s)?
+    set_expected_release_tree(mut s.ledger, release_commit_tree(root, data.base_commit)?)?
+}
+
+/// Binds the ledger to the release commit at `HEAD` and completes its plan.
+priv fn finalize_external_release(mut s: ReleaseSession, packages: [Bumped]) needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Random, std.sys.Clock, Child } fails { Fault, LedgerConflict } {
+    if !s.has_ledger { return }
+    let root = session_root(mut s)?
+    if s.options.npm || s.ledger.value.options.publish_only { validate_publish_sources(root)? }
+    let release = head_commit(root)?
+    ensure_expected_release_tree(mut s, release)?
+    validate_release_commit_candidate(root, s.ledger.value, release)?
+    set_release_commit(mut s.ledger, release)?
+    ensure_ledger_plan(mut s, packages)?
+}
+
+/// Records the release commit of a run that stopped after making it but before recording it.
+priv fn recover_release_commit(mut s: ReleaseSession) needs { std.sys.Fs, std.sys.Process, std.sys.Random, std.sys.Clock, Child } fails { Fault, LedgerConflict } {
+    if !s.has_ledger || s.ledger.value.release_commit.is_some() { return }
+    let root = session_root(mut s)?
+    let head = head_commit(root)?
+    let data = s.ledger.value.clone()
+    let active = ledger_active_path(s.ledger)
+    if data.expected_release_tree.is_none() && !data.options.publish_only {
+        fail Fault {
+            tag: EXIT_TAG,
+            message: "Release ${data.id} stopped before its expected release tree was recorded",
+            hint: "No external operation was attempted; inspect the local changes and release ledger manually; delete $active to abort the release",
+        }
+    }
+    if !data.options.publish_only && head == data.base_commit {
+        fail Fault {
+            tag: EXIT_TAG,
+            message: "Release ${data.id} stopped before its release commit was created",
+            hint: "No external operation was attempted; restore the release-owned files from ${data.base_commit} and delete $active to abort the release",
+        }
+    }
+    ensure_expected_release_tree(mut s, head)?
+    validate_release_commit_candidate(root, s.ledger.value, head)?
+    set_release_commit(mut s.ledger, head)?
+}
+
+/// Refuses a push destination that is no hosted repository when the release creates provider
+/// releases.
+priv fn validate_provider_destination(s: ReleaseSession, destination: RemoteDestination) needs { std.sys.Env } fails { Fault } {
+    if !s.options.create_release || destination_provider(destination, .None).is_some() { return }
+    fail Fault { tag: EXIT_TAG, message: "Push destination is not a supported git provider repository", hint: "Provider releases require GitHub, GitLab, or Bitbucket" }
+}
+
+/// Creates each missing release tag at the release commit, refuses a tag that moved, and marks the
+/// tags ready.
+priv fn reconcile_release_tags(mut s: ReleaseSession) needs { std.sys.Fs, std.sys.Process, std.sys.Random, std.sys.Clock, Child } fails { Fault, LedgerConflict } {
+    let data = s.ledger.value.clone()
+    if !s.has_ledger || !data.options.tags { return }
+    let .Some(commit) = data.release_commit.clone() else { fail Fault { tag: "Error", message: "Cannot reconcile release tags without a release commit" } }
+    let root = session_root(mut s)?
+    for tag in data.release_tags {
+        let .Some(oid) = resolve_ref(root, "refs/tags/$tag")? else {
+            let _ = git_in_context(root, ["-c", "tag.gpgSign=false", "tag", "--", tag.clone(), commit.clone()], "Failed to create tag $tag")?
+            continue
+        }
+        if oid != commit {
+            fail Fault { tag: EXIT_TAG, message: "Release tag $tag points to $oid, expected $commit", hint: "Do not move release tags before the release completes" }
+        }
+    }
+    if !data.tags_ready { mark_tags_ready(mut s.ledger)? }
+}
+
+/// Records the push of the release: the branch and the tags, or only the tags of a publish-only
+/// release, to the remote they push to.
+priv fn configure_ledger_push(mut s: ReleaseSession) needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Random, std.sys.Clock, Child } fails { Fault, LedgerConflict } {
+    let data = s.ledger.value.clone()
+    let .Some(commit) = data.release_commit.clone() else { fail Fault { tag: "Error", message: "Cannot configure release push without a recorded release commit" } }
+    let root = session_root(mut s)?
+    let settings = s.config.provider.clone()
+    let refs: Vec<PushRef> = []
+    let remote: str = if data.options.publish_only {
+        resolve_push_remote(root, current_branch_name(root)?)?
+    } else {
+        let target = resolve_push_target(root)?
+        let branch_ref = "refs/heads/${target.branch}"
+        refs.push(PushRef { destination: branch_ref.clone(), oid: commit.clone(), source: branch_ref })
+        target.remote.clone()
+    }
+    for tag in data.release_tags {
+        refs.push(PushRef { destination: "refs/tags/$tag", oid: commit.clone(), source: "refs/tags/$tag" })
+    }
+    let destination = resolve_remote_destination(single_push_url(root, remote)?, root, settings)?
+    validate_provider_destination(s, destination)?
+    validate_push_sources(root, refs)?
+    configure_push(mut s.ledger, remote, destination, refs)?
+}
+
+/// Completes the durable plan of the release: tags reconciled, npm registries recorded and the
+/// push configured.
+priv fn ensure_ledger_plan(mut s: ReleaseSession, packages: [Bumped]) needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Random, std.sys.Clock, Child } fails { Fault, LedgerConflict } {
+    if !s.has_ledger { return }
+    reconcile_release_tags(mut s)?
+    let root = session_root(mut s)?
+    if s.ledger.value.options.npm {
+        for b in packages {
+            if npm_operation(s.ledger, b.pkg.name).is_none() { continue }
+            if s.ledger.value.npm_registries.find_index(|r| r.0 == b.pkg.name).is_some() { continue }
+            set_npm_registry(mut s.ledger, b.pkg.name, resolve_npm_registry(root, b.pkg)?)?
+        }
+    }
+    let options = s.ledger.value.options.clone()
+    if s.ledger.value.push.is_none() && (options.push || (options.publish_only && options.tags)) { configure_ledger_push(mut s)? }
+}

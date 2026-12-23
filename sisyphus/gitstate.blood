@@ -204,3 +204,15 @@ priv fn update_rollback_refs(root: str, created: Option<CreatedCommit>, tags: [s
         fail Fault { tag: "Error", message: "$context: ${e.kind.message()}", hint: "", causes: [e.kind.message()] }
     }
 }
+
+/// The status of every source file of the release checkout, once the checkout is validated.
+priv fn publish_source_status(root: str) -> str needs { std.sys.Fs, std.sys.Process, Child } fails { Fault } {
+    validate_release_checkout(root)?
+    git_in_context(root, ["status", "--porcelain=v1", "-z", "--untracked-files=all", "--ignore-submodules=none"], "Failed to inspect release source files")?
+}
+
+/// Refuses publishing while any source file differs from the release commit.
+priv fn validate_publish_sources(root: str) needs { std.sys.Fs, std.sys.Process, Child } fails { Fault } {
+    if publish_source_status(root)?.is_empty() { return }
+    fail Fault { tag: EXIT_TAG, message: "Repository source files changed after the release commit", hint: "Commit or stash all source changes before preparing npm artifacts" }
+}

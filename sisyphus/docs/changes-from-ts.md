@@ -106,3 +106,11 @@ The Blood sisyphus keeps the features, `_tag`s, messages and JSON documents of t
 | --- | --- |
 | The canonical push URL of a special-scheme remote with a non-ASCII host is computed after mapping fullwidth forms and ideographic full stops to ASCII and lowercasing the host; hosts that need other UTS #46 mappings (compatibility characters, decomposed sequences) get a canonical URL that differs from the one TypeScript records. | `std.url` performs no UTS #46 mapping or NFC normalisation and leaves them to callers. The difference fails closed: a release recorded by TypeScript is refused on resume as having a changed push remote, never pushed elsewhere. |
 | The release commit, its tags and the push take explicit inputs (the repository root, the commit plan, the ledger handle and a `LocalReleaseState`) instead of a shared session object. | Blood passes state explicitly; a ledger handle given as `mut` keeps a not-applied mark also when the step then fails, as the shared TypeScript ledger object does. |
+
+## Release session and npm publishing
+
+| Difference | Reason |
+| --- | --- |
+| The release session holds its ledger handle with a `has_ledger` flag instead of an optional ledger, and every step writes the ledger through that handle in place. | Blood has no `mut` pattern bindings, so a handle inside an `Option` could only be updated through a copy assigned back; writing in place keeps the session's handle at the last persisted state also when a later step fails, which the rollback's compare-and-swap relies on. |
+| The session steps report a ledger conflict as `LedgerConflict` for the roll command to turn into the ledger fault, and the preparation and publication of npm artifacts clean up on either failure. | Blood's `try` wraps one failure type, so cleanup that must run on every failure catches each type explicitly. |
+| The preflight check of the push destination does not yet create the provider client, and the ledger plan does not yet configure provider releases. | Both need the provider layer, which the providers slice ports; it adds them to these steps. |
