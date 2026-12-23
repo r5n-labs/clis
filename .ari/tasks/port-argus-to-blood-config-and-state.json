@@ -83,6 +83,13 @@
       "detail": null,
       "stage": "design",
       "type": "advanced"
+    },
+    {
+      "at": "2026-12-23T22:58:16.760Z",
+      "by": null,
+      "detail": "The slice is implemented and its tests pass against a stand-in clikit (33 of 33), but clikit/ and workspace.blood have not landed on origin/feat/blood-layout after three hours (still e0e4a66a), and argus/package.blood depends on ../clikit as docs/blood-layout.md requires, so the checks cannot pass in this worktree. Land clikit and workspace.blood on feat/blood-layout, then unblock: the port merges it, adds argus to members, adapts to the real clikit.Sys and Fault, and runs ari check and ari done.",
+      "stage": null,
+      "type": "blocked"
     }
   ],
   "id": "port-argus-to-blood-config-and-state",
@@ -460,8 +467,8 @@
     "packages/core/tsconfig.json": "c8c28747b5daadc47173c786392f878a3379c3d6036ee333309018a24eee83e3"
   },
   "notes": [],
-  "question": null,
+  "question": "The slice is implemented and its tests pass against a stand-in clikit (33 of 33), but clikit/ and workspace.blood have not landed on origin/feat/blood-layout after three hours (still e0e4a66a), and argus/package.blood depends on ../clikit as docs/blood-layout.md requires, so the checks cannot pass in this worktree. Land clikit and workspace.blood on feat/blood-layout, then unblock: the port merges it, adds argus to members, adapts to the real clikit.Sys and Fault, and runs ari check and ari done.",
   "stage": 1,
   "stageTestHashes": {},
-  "status": "active"
+  "status": "blocked"
 }
