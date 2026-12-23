@@ -7,15 +7,15 @@ import { type TaskChanges, taskChanges } from "../task-changes";
 import { parentOf } from "../task-history";
 import type { TaskHistory } from "./authority";
 import { DONE, type GateOutcome, type VerifyContext } from "./context";
+import { isPushedSquash } from "./local";
 import { contractAt, recordAt, shortCommit } from "./record-history";
 import { artifactsAt } from "./reference";
 import { idsOf } from "./selection";
 
 export type ScopeBasis = { otherFinishes: readonly string[]; artifacts: readonly string[] };
+export type Companions = { scopes: string[]; artifacts: string[]; tasks: number };
 
-type Companions = { scopes: string[]; artifacts: string[]; tasks: number };
-
-const NO_COMPANIONS: Companions = { artifacts: [], scopes: [], tasks: 0 };
+export const NO_COMPANIONS: Companions = { artifacts: [], scopes: [], tasks: 0 };
 
 export async function windowChanges(
   context: VerifyContext,
@@ -24,6 +24,8 @@ export async function windowChanges(
   otherFinishes: readonly string[],
 ): Promise<TaskChanges> {
   const { root, window } = context;
+  const { commits } = history;
+  const target = commits !== null && (await isPushedSquash(root, window, commits)) ? commits.finished : window.target;
   return taskChanges({
     commits: history.commits,
     head: window.head,
@@ -31,7 +33,7 @@ export async function windowChanges(
     record: task.record,
     root,
     started: history.started?.commit ?? null,
-    target: window.target,
+    target,
     workingTree: window.mode === "local",
   });
 }
@@ -55,7 +57,7 @@ export async function scopeOutcome(
   return { attested, current: outside.length === 0, details };
 }
 
-async function companionScopes(context: VerifyContext, history: TaskHistory, id: string): Promise<Companions> {
+export async function companionScopes(context: VerifyContext, history: TaskHistory, id: string): Promise<Companions> {
   const { commits } = history;
   if (commits === null || commits.started !== commits.finished) return NO_COMPANIONS;
   const { root } = context;

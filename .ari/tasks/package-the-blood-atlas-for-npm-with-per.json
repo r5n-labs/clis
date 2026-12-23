@@ -1,0 +1,456 @@
+{
+  "approvals": [],
+  "attempts": 0,
+  "base": "6ac95905b49b5f818775ac4214c24516dd04f0a2",
+  "contractHash": "d6975d229e6eddff446f9914d3bf7e896b0aa7a444b11f9afb6ff7f0ee5b4ec0",
+  "evidence": [
+    {
+      "at": "2026-12-23T00:27:58.574Z",
+      "gates": [
+        {
+          "checks": [],
+          "details": [],
+          "gate": "artifact",
+          "ok": true,
+          "summary": ".ari/designs/package-the-blood-atlas-for-npm-with-per.md has 16220 bytes, 7 required sections filled, 4 criteria traced"
+        },
+        {
+          "checks": [
+            {
+              "command": "claude -p {prompt} --tools Read,Grep,Glob --permission-mode dontAsk --strict-mcp-config --model opus",
+              "durationMs": 64446,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "review:claude",
+              "ok": true,
+              "outputSha256": "14361e8a731077643339a02b22404555e5bbba6167e7f0a38208f8bda86617c1",
+              "outputTail": "{\"verdict\":\"pass\",\"findings\":[{\"severity\":\"minor\",\"file\":\".ari/designs/package-the-blood-atlas-for-npm-with-per.md\",\"line\":48,\"summary\":\"The design reads `npm pack --json` with `node -e` but does not say which document shape it expects. This repository supports npm 11 and 12: npm 11 emits an array and npm 12 a package-keyed object (tools/scripts/npm-pack-output.ts, pinned by npm-pack-output.test.ts). A parser written for one shape would break the `pack` check under the other. pack.sh should accept both.\"},{\"severity\":\"minor\",\"file\":\".ari/designs/package-the-blood-atlas-for-npm-with-per.md\",\"line\":50,\"summary\":\"The launcher-test.sh plan does not isolate HOME or the working directory. `atlas run` loads `~/.atlas/config.json` and the nearest project config, so a developer's default profiles, missing secrets or profile-set PATH could change or fail the test. atlas/AGENTS.md says tests must never read the real home directory. Set HOME to a directory inside the temporary tree, run from there, and leave ATLAS_* variables unset.\"},{\"severity\":\"minor\",\"file\":\".ari/designs/package-the-blood-atlas-for-npm-with-per.md\",\"line\":60,\"summary\":\"The release.md outline requires native glibc runners but names no minimum glibc version and no macOS deployment target. A binary linked on a new Linux runner can require newer GLIBC symbol versions and fail on older distributions, even though the `libc: glibc` selector installs it there. The doc should name the oldest runner image or glibc to build on, and say how the macOS 15 minimum is ensured and checked.\"},{\"severity\":\"minor\",\"file\":\"atlas/AGENTS.md\",\"line\":20,\"summary\":\"This line says Biome does not read `atlas/`. That becomes false once `atlas/npm/**/package.json` exists, because biome.json includes `**/*.json` and AC-1 relies on it. The design only plans to name the scripts in atlas/AGENTS.md; it should also correct this statement.\"},{\"severity\":\"info\",\"file\":\".ari/designs/package-the-blood-atlas-for-npm-with-per.md\",\"line\":46,\"summary\":\"atlas/README.md is copied unchanged into the main package, but it links to `../LICENSE` and `AGENTS.md`. Those relative links do not point at the intended files from the published package, and the planned `repository` field has no `directory`. Consider absolute links or setting `repository.directory`.\"}]}",
+              "timedOut": false
+            }
+          ],
+          "details": [
+            "minor .ari/designs/package-the-blood-atlas-for-npm-with-per.md:48: The design reads `npm pack --json` with `node -e` but does not say which document shape it expects. This repository supports npm 11 and 12: npm 11 emits an array and npm 12 a package-keyed object (tools/scripts/npm-pack-output.ts, pinned by npm-pack-output.test.ts). A parser written for one shape would break the `pack` check under the other. pack.sh should accept both.",
+            "minor .ari/designs/package-the-blood-atlas-for-npm-with-per.md:50: The launcher-test.sh plan does not isolate HOME or the working directory. `atlas run` loads `~/.atlas/config.json` and the nearest project config, so a developer's default profiles, missing secrets or profile-set PATH could change or fail the test. atlas/AGENTS.md says tests must never read the real home directory. Set HOME to a directory inside the temporary tree, run from there, and leave ATLAS_* variables unset.",
+            "minor .ari/designs/package-the-blood-atlas-for-npm-with-per.md:60: The release.md outline requires native glibc runners but names no minimum glibc version and no macOS deployment target. A binary linked on a new Linux runner can require newer GLIBC symbol versions and fail on older distributions, even though the `libc: glibc` selector installs it there. The doc should name the oldest runner image or glibc to build on, and say how the macOS 15 minimum is ensured and checked.",
+            "minor atlas/AGENTS.md:20: This line says Biome does not read `atlas/`. That becomes false once `atlas/npm/**/package.json` exists, because biome.json includes `**/*.json` and AC-1 relies on it. The design only plans to name the scripts in atlas/AGENTS.md; it should also correct this statement.",
+            "info .ari/designs/package-the-blood-atlas-for-npm-with-per.md:46: atlas/README.md is copied unchanged into the main package, but it links to `../LICENSE` and `AGENTS.md`. Those relative links do not point at the intended files from the published package, and the planned `repository` field has no `directory`. Consider absolute links or setting `repository.directory`."
+          ],
+          "gate": "review",
+          "ok": true,
+          "summary": "the review agent claude passed the change"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "0 changed files inside the scope"
+        }
+      ],
+      "stage": "design",
+      "testHashes": {},
+      "treeHash": "0f19ebdfac492d518bfd066d3e8922a1b1c175c6"
+    },
+    {
+      "at": "2026-12-23T07:36:56.444Z",
+      "gates": [
+        {
+          "checks": [],
+          "details": [],
+          "gate": "criteria",
+          "ok": true,
+          "summary": "4 criteria bound to existing checks"
+        },
+        {
+          "checks": [
+            {
+              "command": "sh atlas/scripts/pack.sh --dry-run",
+              "durationMs": 14721,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "pack",
+              "ok": true,
+              "outputSha256": "78d9e877fd322f3ca0795bb0f4a843eafd491bea358e88a386cfe8ca9bec0087",
+              "outputTail": "ok: built atlas.main -> ~/Projects/R5N/oss/clis/.claude/worktrees/atlas-blood/atlas/.build/npm/binaries/atlas-darwin-arm64\nwarning: no binary for linux-x64; skipping @r5n/atlas-linux-x64\nwarning: no binary for linux-arm64; skipping @r5n/atlas-linux-arm64\n@r5n/atlas@0.9.0 (10761 bytes packed, 28842 unpacked)\n  0644     11333 LICENSE\n  0644     15809 README.md\n  0755      1041 bin/atlas\n  0644       659 package.json\n@r5n/atlas-darwin-arm64@0.9.0 (444334 bytes packed, 797789 unpacked)\n  0644     11333 LICENSE\n  0644       184 README.md\n  0755    785839 bin/atlas\n  0644       433 package.json\ndry run: nothing was packed or published",
+              "timedOut": false
+            },
+            {
+              "command": "sh atlas/scripts/launcher-test.sh",
+              "durationMs": 3943,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "launcher",
+              "ok": true,
+              "outputSha256": "b330cd94bcf49539dcdd4c402dda99947e86344a1755dc2ae5f9b756743de12e",
+              "outputTail": "ok: built atlas.main -> .build/atlas\nlauncher-test: ok",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "checks",
+          "ok": true,
+          "summary": "2 of 2 checks passed"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun check",
+              "durationMs": 283,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[0]",
+              "ok": true,
+              "outputSha256": "1c794550c5e9e3778b97ced9821394e6d976ae27d57764e967afba45e465a79f",
+              "outputTail": "note: tsconfig.json has no files of its own. Checked the projects it references, like tsc -b.\n✓ No type errors in 1,552 files across 7 projects [585.53ms]",
+              "timedOut": false
+            },
+            {
+              "command": "bun biome check",
+              "durationMs": 1256,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[1]",
+              "ok": true,
+              "outputSha256": "69f6a2bbd35c6f04c89cb46e63ea988405bda61002fb624f2381b1f2ce86aba8",
+              "outputTail": "Checked 1402 files in 1088ms. No fixes applied.",
+              "timedOut": false
+            },
+            {
+              "command": "bun run lint:size",
+              "durationMs": 209,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[2]",
+              "ok": true,
+              "outputSha256": "c4596a1d8e5b4623315380472630e192da8949854b652fb0b7d066035975af25",
+              "outputTail": "$ bun tools/scripts/check-file-size.ts\nChecked 1309 tracked TypeScript files; none exceeds 1000 lines.",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "invariants",
+          "ok": true,
+          "summary": "3 of 3 invariants passed"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "14 changed files inside the scope"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "locked",
+          "ok": true,
+          "summary": "81 locked files unchanged"
+        }
+      ],
+      "stage": "implement",
+      "testHashes": {},
+      "treeHash": "aef1844807889bec0184efcad4f5308a1f5e4839"
+    },
+    {
+      "at": "2026-12-23T07:43:24.999Z",
+      "gates": [
+        {
+          "checks": [
+            {
+              "command": "claude -p {prompt} --tools Read,Grep,Glob --permission-mode dontAsk --strict-mcp-config --model opus",
+              "durationMs": 46124,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "review:claude",
+              "ok": true,
+              "outputSha256": "c22dbfc1ee593e3ffddb8e1b3cfe3b625532f20ff58305eb0d938920599f6f9d",
+              "outputTail": "{\"verdict\":\"pass\",\"findings\":[{\"severity\":\"minor\",\"file\":\"atlas/README.md\",\"line\":16,\"summary\":\"The README says the launcher passes the environment on unchanged apart from PWD, SHLVL and _. That does not hold where /bin/sh is dash (Debian, Ubuntu): from my knowledge of dash, not run here, it imports only variables whose names are valid shell identifiers. Inherited variables such as `foo.bar` or `my-var` are therefore dropped before `exec` and never reach Atlas or the command started by `atlas run`. The contract requires an sh launcher, so this is a limitation to document rather than a contract failure. launcher-test.sh compares environments using valid names only, so it would not reveal this on Linux.\"},{\"severity\":\"info\",\"file\":\"atlas/scripts/launcher-test.sh\",\"line\":25,\"summary\":\"`trap 'rm -rf \\\"$scratch\\\"' EXIT INT TERM` removes the scratch directory on INT or TERM but does not exit, so an interrupted test run can continue against deleted fixtures and report misleading failures. Exiting from the INT and TERM traps would avoid this.\"}]}",
+              "timedOut": false
+            }
+          ],
+          "details": [
+            "minor atlas/README.md:16: The README says the launcher passes the environment on unchanged apart from PWD, SHLVL and _. That does not hold where /bin/sh is dash (Debian, Ubuntu): from my knowledge of dash, not run here, it imports only variables whose names are valid shell identifiers. Inherited variables such as `foo.bar` or `my-var` are therefore dropped before `exec` and never reach Atlas or the command started by `atlas run`. The contract requires an sh launcher, so this is a limitation to document rather than a contract failure. launcher-test.sh compares environments using valid names only, so it would not reveal this on Linux.",
+            "info atlas/scripts/launcher-test.sh:25: `trap 'rm -rf \"$scratch\"' EXIT INT TERM` removes the scratch directory on INT or TERM but does not exit, so an interrupted test run can continue against deleted fixtures and report misleading failures. Exiting from the INT and TERM traps would avoid this."
+          ],
+          "gate": "review",
+          "ok": true,
+          "summary": "the review agent claude passed the change"
+        },
+        {
+          "checks": [
+            {
+              "command": "sh atlas/scripts/pack.sh --dry-run",
+              "durationMs": 16202,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "pack",
+              "ok": true,
+              "outputSha256": "bac34d7bca7595423fbdc3d2144f5b371f88b98a87d0350231fb753aa0d04431",
+              "outputTail": "ok: built atlas.main -> ~/Projects/R5N/oss/clis/.claude/worktrees/atlas-blood/atlas/.build/npm/binaries/atlas-darwin-arm64\nwarning: no binary for linux-x64; skipping @r5n/atlas-linux-x64\nwarning: no binary for linux-arm64; skipping @r5n/atlas-linux-arm64\n@r5n/atlas@0.9.0 (10880 bytes packed, 29151 unpacked)\n  0644     11333 LICENSE\n  0644     15954 README.md\n  0755      1205 bin/atlas\n  0644       659 package.json\n@r5n/atlas-darwin-arm64@0.9.0 (444334 bytes packed, 797789 unpacked)\n  0644     11333 LICENSE\n  0644       184 README.md\n  0755    785839 bin/atlas\n  0644       433 package.json\ndry run: nothing was packed or published",
+              "timedOut": false
+            },
+            {
+              "command": "sh atlas/scripts/launcher-test.sh",
+              "durationMs": 6316,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "launcher",
+              "ok": true,
+              "outputSha256": "b330cd94bcf49539dcdd4c402dda99947e86344a1755dc2ae5f9b756743de12e",
+              "outputTail": "ok: built atlas.main -> .build/atlas\nlauncher-test: ok",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "checks",
+          "ok": true,
+          "summary": "2 of 2 checks passed"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun check",
+              "durationMs": 1644,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[0]",
+              "ok": true,
+              "outputSha256": "ae4733e7e0a3eafa7599e1c3b0a00d67ce3dcfd31120b31ee3de54d04a94ad56",
+              "outputTail": "note: tsconfig.json has no files of its own. Checked the projects it references, like tsc -b.\n✓ No type errors in 1,552 files across 7 projects [4.28s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun biome check",
+              "durationMs": 3487,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[1]",
+              "ok": true,
+              "outputSha256": "e2f069bdc46afb5ba22660dddb7040aaf827b9a111ca1c440b42668364abf536",
+              "outputTail": "Checked 1402 files in 3s. No fixes applied.",
+              "timedOut": false
+            },
+            {
+              "command": "bun run lint:size",
+              "durationMs": 639,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[2]",
+              "ok": true,
+              "outputSha256": "c4596a1d8e5b4623315380472630e192da8949854b652fb0b7d066035975af25",
+              "outputTail": "$ bun tools/scripts/check-file-size.ts\nChecked 1309 tracked TypeScript files; none exceeds 1000 lines.",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "invariants",
+          "ok": true,
+          "summary": "3 of 3 invariants passed"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "14 changed files inside the scope"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "locked",
+          "ok": true,
+          "summary": "81 locked files unchanged"
+        }
+      ],
+      "stage": "review",
+      "testHashes": {},
+      "treeHash": "b43310675b701acb10486f5a854bd0e960aecb06"
+    }
+  ],
+  "gatesHash": "8df452e3eacb7c84eaedfe04a1f297cb4f01dfcbb823373de3783173e1972122",
+  "history": [
+    {
+      "at": "2026-12-22T23:01:49.532Z",
+      "by": null,
+      "detail": null,
+      "stage": null,
+      "type": "created"
+    },
+    {
+      "at": "2026-12-22T23:03:31.755Z",
+      "by": null,
+      "detail": null,
+      "stage": null,
+      "type": "ready"
+    },
+    {
+      "at": "2026-12-23T00:21:45.874Z",
+      "by": null,
+      "detail": "6ac95905b49b5f818775ac4214c24516dd04f0a2",
+      "stage": null,
+      "type": "started"
+    },
+    {
+      "at": "2026-12-23T00:27:58.574Z",
+      "by": null,
+      "detail": null,
+      "stage": "design",
+      "type": "advanced"
+    },
+    {
+      "at": "2026-12-23T07:36:56.444Z",
+      "by": null,
+      "detail": null,
+      "stage": "implement",
+      "type": "advanced"
+    },
+    {
+      "at": "2026-12-23T07:43:24.999Z",
+      "by": null,
+      "detail": null,
+      "stage": "review",
+      "type": "done"
+    }
+  ],
+  "id": "package-the-blood-atlas-for-npm-with-per",
+  "journalStats": {
+    "check": 4,
+    "context": 1,
+    "done": 3,
+    "edit": 6,
+    "failedAttempts": 0,
+    "foldedDigest": 143523971288641,
+    "session": 1,
+    "shell": 36
+  },
+  "knowledgeUsed": [
+    "a-commit-outside-a-task-s",
+    "a-contract-scope-glob-such-as",
+    "a-submodule-repository-that-git-keeps",
+    "a-test-that-fails-once-on",
+    "a-test-that-sigkills-an-ari",
+    "an-interrupt-regression-test-for-ari",
+    "ari-cannot-tell-who-sent-a",
+    "ari-covers-the-run-loop-task",
+    "ari-s-agent-hooks-refuse-an",
+    "ari-task-new-derives-the-id",
+    "ari-verify-base-and-all-report-2",
+    "ari-verify-base-full-commit-sha",
+    "before-merging-a-release-pr-check",
+    "bun-does-not-order-the-exit",
+    "bun-resolves-a-relative-preload-in",
+    "commits-and-pull-requests-carry-no",
+    "docs-cannot-backtick-the-ari-verify",
+    "never-check-out-an-older-commit",
+    "no-source-or-test-file-may",
+    "plain-ari-verify-local-mode-the",
+    "publish-a-release-that-is-waiting",
+    "run-notify-de-duplicates-task-events",
+    "run-the-whole-ariadne-suite-with",
+    "sisyphus-releases-a-package-for-any",
+    "sisyphus-treats-a-commit-with-a",
+    "spend-agents-last-run-bun-check",
+    "tests-cli-privacy-local-copies-test",
+    "the-claude-review-agent-sometimes-prints",
+    "the-configured-design-stage-review-agent",
+    "the-interminal-helper-in-tests-helpers",
+    "the-queue-agent-s-leader-file",
+    "the-sisyphus-release-pr-is-opened",
+    "the-test-preload-sets-protocol-file",
+    "to-kill-an-ari-run-between",
+    "to-pin-which-commands-ari-verify",
+    "to-prove-a-race-with-the",
+    "when-a-piece-of-work-is",
+    "with-run-notify-set-ari-run",
+    "workflow-step-scripts-in-github-workflows"
+  ],
+  "lastFailure": null,
+  "lockHashes": {
+    ".github/AGENTS.md": "f1a02ef40ba8b0886ad6b2b62af23b38acd637215e4f572b2a17a7bcadeec6fe",
+    ".github/dependabot.yml": "dfe8edc2889462ba10c88df937aa72725f88058873be0e3ca19b9f6a0b65f101",
+    ".github/workflows/ci.yml": "b0ea7d36d4dbbd39e4072701951216a3074e77c85affa4c9f98ede5519d5c02e",
+    ".github/workflows/release-pr.yml": "c295a63f504f82aa95caa51eb5c24656b5e8ba1aba664ac72c23b0d0062ffd44",
+    ".github/workflows/release.yml": "06f869b55a8b282f71c0a87f3e298568ba884441063be2a579f0d271c7a151a5",
+    "packages/atlas/CHANGELOG.md": "674ba24a20c029765f927449a570922657ecc28f111e6b0ba2c5f8fbc8fb1b31",
+    "packages/atlas/LICENSE": "4c358f05b9668d957be14bc6ddc169cbe260b508abc55e5e79e52df2016ebb45",
+    "packages/atlas/README.md": "d247fa4a62f2f7c05431a18bc07b8d20d4cab9ee0fd9bd37610c1b2e4b116563",
+    "packages/atlas/assets/logo.svg": "1d7937ef55eb879d73ecaeca81cede98e03d78cacc90e90ad49a79eff6a3294a",
+    "packages/atlas/build.ts": "db8ba2e3213b06ce05966e85bd34b05a1eba3ada743b78952ad7f39d558f9a25",
+    "packages/atlas/docs/development.md": "0070f08a2c8864442a2fdfa01d1ab611d6379728918f6d05024f25e54c6fa0d0",
+    "packages/atlas/docs/reference.md": "41e93c297a0899159011890aaf5d166c5db417d96c66bf5d694d4e1024f44c14",
+    "packages/atlas/package.json": "ff482d9f066e26bb06784571b8e15b39faa58d9af67898eae63dd28a982855ce",
+    "packages/atlas/src/cli.ts": "69ac93e4975ea569269084bfce23904ad470d752a497fc2520a091389f24571f",
+    "packages/atlas/src/commands/export.test.ts": "0c7ca9f834b7be27f90ef6ed725e68dda7bb3b7388edd927d74a706945e84060",
+    "packages/atlas/src/commands/export.ts": "f4447074f8e58d46f1b2f5c33d29068986cd637419fb6452d3dc91088a372cd9",
+    "packages/atlas/src/commands/index.ts": "0833ba4286d9735e9c098ea303924ebb182d17bb20d644370182c075562af42e",
+    "packages/atlas/src/commands/init.test.ts": "2c2e6c0248f2359fbb93d5ae7659935af98953010f3c3a9af26ba3c902154972",
+    "packages/atlas/src/commands/init.ts": "32e96270b947c16b68ec5c89ea91f52172e3e43016a0508c4ec429e6ef78a67b",
+    "packages/atlas/src/commands/profiles.test.ts": "c4f2e921b76d5d27eeb0ea31992236633b0dc2b31e7ae6291b82ffbc88341d7f",
+    "packages/atlas/src/commands/profiles.ts": "b8dc79b8e8801e4d833778d203da0f323966069bb1755d47b70cd9a7341677f6",
+    "packages/atlas/src/commands/run.test.ts": "a981d41d9a80b6dc5717a06b8b6052c34e6ad84663ea97f04f0d4a35c2fe6d7c",
+    "packages/atlas/src/commands/run.ts": "655c970ad9d2784d970c445b6d6024d3a9620a3c4c29b4afc547a8e787663635",
+    "packages/atlas/src/commands/surface.test.ts": "45a1498e863be7ef8908960d3827388445a279c3138a14f3d10f2ebcd3db2d3a",
+    "packages/atlas/src/commands/validation.test.ts": "ca05037a8f21c25360e32124e31a2bcbd7bc4a54346c188ac584e7f5a303fcd8",
+    "packages/atlas/src/constants.ts": "1d26710171adbb8ee1862acc6318a20535070611322ff89e64d3efe7ad5c5b18",
+    "packages/atlas/src/create-cli.ts": "0419e4d5f4d8196930c5b2b387331eb23c5a259fc0c071632df43fd07ac25b9f",
+    "packages/atlas/src/define-command.ts": "9cd43ade4b8e2a810cc83df8d9d44f140f9af56087a4e21dcf71db0dbf127408",
+    "packages/atlas/src/services/config-discovery.test.ts": "96675628bc358c6e2f6aca2c653e7e1da002859eee3e74b1f5f38240e8f5dc53",
+    "packages/atlas/src/services/config-discovery.ts": "e37c935042d8f0baf696052cfb99e6a8a28df6fa8607156eeb69de209891f71a",
+    "packages/atlas/src/services/config-validation.test.ts": "108b18800e831c17eef682af2422874844da44afa61cf0c877655010825810a1",
+    "packages/atlas/src/services/config.test.ts": "8ceeb11e166fa27096425c790361ba1dd764df6c599d4468f05873a05d01c26b",
+    "packages/atlas/src/services/config.ts": "77bd0a3a740144dc4a4dda837a4659e86be0ffd126833d50bc4d36069e40c3dc",
+    "packages/atlas/src/services/dotenv.test.ts": "5ac814136d1f4a418518802a2c428bd18f6e3d29776806f27c912a4bd87083cd",
+    "packages/atlas/src/services/dotenv.ts": "edee85ef65e7111baabbbcf41c50bb3213367789657336c2a3d13842852d9119",
+    "packages/atlas/src/services/file-output.test.ts": "b9b2f02c5046415aa5f82707b9a92ae5e9857e4bda104b66abf6ce09d7648699",
+    "packages/atlas/src/services/file-output.ts": "f9387087a4881106a3cd24c68daba9da20c640aebff18626819a8cbe7239f930",
+    "packages/atlas/src/services/profile-report.ts": "4df99ce1ade6b7f7a71987bc6b62e44767130a3675d3082b1e85c1609e4dd494",
+    "packages/atlas/src/services/suggestions.test.ts": "8dea4d5aceb037894ecbc793cfff5c05e0b89f31e978ad6d9b714e6b32c0c0f3",
+    "packages/atlas/src/services/suggestions.ts": "5a61d1bb924e6fe59d5750bd497f79f1f1f2a7dacaededba42c9c204ca67aa1b",
+    "packages/atlas/src/testing/helpers.ts": "8738c48b514532d66d1f7cc7118dc159bcd8cdfbbd9b63de563047db08631e33",
+    "packages/atlas/src/types.ts": "8a18f5490f14aa76280e0793a31d2b78039653891b818683fb56d0b455b856e6",
+    "packages/atlas/src/utils.ts": "d4879bdb6f067dc4b8cd96bd9f66df0d0451cd34d1a913c5c4f39d47e1cc4e36",
+    "packages/atlas/tsconfig.json": "471caef46105e3e3a588f443110b9f84fff4df47b416f3ea06fa20310b59e48a",
+    "tools/.gitignore": "f86897494e9320755dd4cb926c9e27958e41a61fea102903d8d72ea04ff49629",
+    "tools/AGENTS.md": "71e3dd05a5b963884186a17456151fe174adc418433de4546d897bb2e560ca23",
+    "tools/CHANGELOG.md": "8e22212a0f8d60d3eb3128bdbe84db1c1c2dc1220bf5652819e0c4d20a887d80",
+    "tools/README.md": "3541308caccf0cd45835f79696398ba7cd0c8cbdebcc90e0327c3979a431a008",
+    "tools/biome.json": "f8b6585b9e15cd13785c0962d243da1f21a8a250167ac5f0d6e715bbfba98599",
+    "tools/builder/index.test.ts": "332b0121851fcaaa9572361122788824a428792f30730e9d9aa63ba968b62621",
+    "tools/builder/index.ts": "513593e50d72108a912dca0470b446f2d259ed089db885ea08d5429362cd8067",
+    "tools/github/setup/action.yml": "5e1c5fa2328453fd1226c30a68d064888c0e74ef2438632245e577a06da6da55",
+    "tools/package.json": "d642a4b7cd81544e38135bc2a519c5daa20c5adea373ed6467852a6ce0bde655",
+    "tools/scripts/argus-config.test.ts": "0b33ebe78762ab6d9ae68f2b73b18d540e56a6a816deb6a5af7b0b3f5ffb82cb",
+    "tools/scripts/biome-rules.test.ts": "098002b6aaf03b9f2bf6775b62a669c194c5e3aa2bd4919e17c43f7763f2c563",
+    "tools/scripts/check-file-size.test.ts": "26fe698fe92ec02df953f928bc1115bd9ee40d46727635226e6069d41f805c03",
+    "tools/scripts/check-file-size.ts": "925febf1ae0fbcf235ab7165320f7c9141f03608e175951ef8f09634e2fc7254",
+    "tools/scripts/npm-access.test.ts": "1945b451014d76c0303a1dbe31d4b37b8a1ad19e560b695f2ba95416f6351438",
+    "tools/scripts/npm-access.ts": "7a69c241695874516181e66402d160665cece544ceef81877620a52ed764a90c",
+    "tools/scripts/npm-pack-artifact.ts": "713479925da6eacaf3716c13dd1d3603310b92e8e41ae0e65314101f29ddf83c",
+    "tools/scripts/npm-pack-output.test.ts": "599bd259da660a43d17b34a746e1d66f40418b3bcd700c480c6a2b2e34f94b67",
+    "tools/scripts/npm-pack-output.ts": "745d594388e114239b6c285f29179b8ce7598f5a92482092a0864391bed9fd01",
+    "tools/scripts/npm-tag.ts": "26aa03dad72a87e51ddfd0aa40bee5d7a8c67054641b77893b0180e93ed09a4e",
+    "tools/scripts/package-artifact.test.ts": "d55d0b5e516a14f527aebe0692176dd7a1a685e5ffda7a41473c72cd96d74976",
+    "tools/scripts/package-artifact.ts": "d8532c40297d4733fe9a8d49f4fdc45bee34dde8a9787e98cae1a8c8d20a2be9",
+    "tools/scripts/package-manifests.test.ts": "c7335de57825b7d10a74d9f6cf6c9026311dd8c35cb7e650cd6c1e7f56fc7cf5",
+    "tools/scripts/path-escape.test.ts": "f171a5bc7566ec9aca82a590641f2424707032db8eab4a77104264c95ad6a993",
+    "tools/scripts/path-escape.ts": "231dc00603ac13da69332369c8cc82abaabeef2ea2e87c8708d809a4a5c58324",
+    "tools/scripts/prepare-publish.ts": "4725756cbbf58c5437b7ca4d8b0c95e8bf34e59ee5bd3d7aba1e347671430b5e",
+    "tools/scripts/publish-artifact.test.ts": "b15fe09b5e5539eea03db47e48755617b3e6162d47a8eef11f189027355f1528",
+    "tools/scripts/publish-manifest.test.ts": "b8b5aebcaea17ffbfad31f4263c3ba00b5d9c6b8e62a0ef108d2b2e8b725dd8b",
+    "tools/scripts/publish-manifest.ts": "3515a59a81cd61090f02f665410a562bbbb90f13aff21f56357900871f1c38a9",
+    "tools/scripts/publish-package.test.ts": "872d4a39dee2c1ab91398bc17ea5c888856bc9b9e7a1a9dd917f08b5351d32fb",
+    "tools/scripts/publish-package.ts": "5f669ba550b53a5376f94600179bf88fd45a31021ae14ea9d1f1bf9bec9aca9c",
+    "tools/scripts/repository-guide.test.ts": "bde04db36ecd07838c676551e4cea8ad25e1ab0ce6c00fdbc9ae53bc40cac425",
+    "tools/scripts/test-guard.test.ts": "d552f257247c36b28d6c9184121e090e3ade06638239dc8ef6aa162ac535d841",
+    "tools/scripts/test-support.ts": "d8ca264d270f06de7f47e615d25e248f418e4306d2ace1f6a0f4563566aa8d0c",
+    "tools/scripts/workflows.test.ts": "5636f9da8c0455906586b7bd7ac5887468ae6aeff1c628917827fee31b13258a",
+    "tools/tsconfig.json": "b9e8630ba361e5d51a53befa177ad86317bbf719711f8e6f75e3faf2556651a9",
+    "tools/typescript/base.json": "a461f07c33e000b8dc4a0ddf9f58e7b1095b96908ae388aeb492f10a309c7c77",
+    "tools/typescript/typings.d.ts": "08c39ae3250fe968859bbc2d7c9bc9c3147ff213909ed506bd569e75d9dd0c94"
+  },
+  "notes": [],
+  "question": null,
+  "stage": 2,
+  "stageTestHashes": {},
+  "status": "done"
+}

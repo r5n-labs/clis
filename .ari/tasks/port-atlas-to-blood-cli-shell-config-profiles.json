@@ -1,0 +1,635 @@
+{
+  "approvals": [],
+  "attempts": 0,
+  "base": "52cf1ad6cd26489238e553d66348c399c38a771d",
+  "contractHash": "6c8052620b0feff8c91a7bca470ec1337ce7d01c13c67080663fbc0e7f518550",
+  "evidence": [
+    {
+      "at": "2026-12-22T23:10:50.239Z",
+      "gates": [
+        {
+          "checks": [],
+          "details": [],
+          "gate": "artifact",
+          "ok": true,
+          "summary": ".ari/designs/port-atlas-to-blood-cli-shell-config-profiles.md has 17210 bytes, 7 required sections filled, 11 criteria traced"
+        },
+        {
+          "checks": [
+            {
+              "command": "claude -p {prompt} --tools Read,Grep,Glob --permission-mode dontAsk --strict-mcp-config --model opus",
+              "durationMs": 84485,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "review:claude",
+              "ok": true,
+              "outputSha256": "7813d9635666f0d1fa16a502db9f8660bbf26c2b63c6e49e651e26dfd02c91aa",
+              "outputTail": "{\"verdict\":\"pass\",\"findings\":[{\"severity\":\"minor\",\"file\":\".ari/designs/port-atlas-to-blood-cli-shell-config-profiles.md\",\"line\":34,\"summary\":\"The pre-scan always skips the token after a value option that has no inline value. For `atlas export --out --json` it therefore skips `--json` and stays in text mode. AC-2 defines JSON mode as a `--json` or `-j` before any `--`, and lists a missing value as a UsageError. In the TypeScript CLI an option-like token is never taken as a value (packages/core/src/util/mri-utils.ts:307), so this case is a missing value. The design does not say whether std.cli accepts a dash-led token as a value; I could not read the std sources to check. If std.cli refuses it, the failure would be rendered as text instead of the JSON document. Skip the next token only when it is `-` or does not start with `-`, or confirm std.cli's rule, and pin `--out --json` and `-o -j` with a `cli:` test.\"},{\"severity\":\"minor\",\"file\":\".ari/designs/port-atlas-to-blood-cli-shell-config-profiles.md\",\"line\":33,\"summary\":\"`UnknownFlag` is cut only at `=`. If std.cli reports the whole token for an unknown short option with an attached value, such as `-xsecret-value`, the message would echo the argument's contents, which AC-2 forbids. The planned leak test covers only `--bogus=secret-value`. For a single-dash token, name only the offending letter, and add that case to the test.\"},{\"severity\":\"minor\",\"file\":\".ari/designs/port-atlas-to-blood-cli-shell-config-profiles.md\",\"line\":35,\"summary\":\"The Context section notes that `std.json.Value` keeps duplicate object members, but the Config decision does not say how validation and merging collapse them. Iterating the members directly could list a profile twice, make it shadow itself, or print duplicate keys in `atlas profiles <name>`. `JSON.parse` keeps only the last member. State that every object (profiles, vars, secrets and closed objects) is reduced to its last member before validation, and add a `config:` test.\"},{\"severity\":\"minor\",\"file\":\".ari/designs/port-atlas-to-blood-cli-shell-config-profiles.md\",\"line\":35,\"summary\":\"The design does not say what happens when HOME is unset or empty. The TypeScript code falls back to `os.homedir()` (packages/atlas/src/utils.ts:22). Without a defined rule, an empty HOME could resolve the global config, `init --global` and `~` paths against the working directory or `/`. Define a fallback or a typed failure, and list it among the deliberate changes if it differs.\"},{\"severity\":\"info\",\"file\":\".ari/designs/port-atlas-to-blood-cli-shell-config-profiles.md\",\"line\":38,\"summary\":\"The Private files decision does not mention creating the parent directory, although `make_dir_all` appears in Context. The TypeScript code creates it before checking the target, and `atlas init` depends on that to create `.atlas`. Keep that step, and map its failures to `AtlasWriteFailed` naming the requested path.\"}]}",
+              "timedOut": false
+            }
+          ],
+          "details": [
+            "minor .ari/designs/port-atlas-to-blood-cli-shell-config-profiles.md:34: The pre-scan always skips the token after a value option that has no inline value. For `atlas export --out --json` it therefore skips `--json` and stays in text mode. AC-2 defines JSON mode as a `--json` or `-j` before any `--`, and lists a missing value as a UsageError. In the TypeScript CLI an option-like token is never taken as a value (packages/core/src/util/mri-utils.ts:307), so this case is a missing value. The design does not say whether std.cli accepts a dash-led token as a value; I could not read the std sources to check. If std.cli refuses it, the failure would be rendered as text instead of the JSON document. Skip the next token only when it is `-` or does not start with `-`, or confirm std.cli's rule, and pin `--out --json` and `-o -j` with a `cli:` test.",
+            "minor .ari/designs/port-atlas-to-blood-cli-shell-config-profiles.md:33: `UnknownFlag` is cut only at `=`. If std.cli reports the whole token for an unknown short option with an attached value, such as `-xsecret-value`, the message would echo the argument's contents, which AC-2 forbids. The planned leak test covers only `--bogus=secret-value`. For a single-dash token, name only the offending letter, and add that case to the test.",
+            "minor .ari/designs/port-atlas-to-blood-cli-shell-config-profiles.md:35: The Context section notes that `std.json.Value` keeps duplicate object members, but the Config decision does not say how validation and merging collapse them. Iterating the members directly could list a profile twice, make it shadow itself, or print duplicate keys in `atlas profiles <name>`. `JSON.parse` keeps only the last member. State that every object (profiles, vars, secrets and closed objects) is reduced to its last member before validation, and add a `config:` test.",
+            "minor .ari/designs/port-atlas-to-blood-cli-shell-config-profiles.md:35: The design does not say what happens when HOME is unset or empty. The TypeScript code falls back to `os.homedir()` (packages/atlas/src/utils.ts:22). Without a defined rule, an empty HOME could resolve the global config, `init --global` and `~` paths against the working directory or `/`. Define a fallback or a typed failure, and list it among the deliberate changes if it differs.",
+            "info .ari/designs/port-atlas-to-blood-cli-shell-config-profiles.md:38: The Private files decision does not mention creating the parent directory, although `make_dir_all` appears in Context. The TypeScript code creates it before checking the target, and `atlas init` depends on that to create `.atlas`. Keep that step, and map its failures to `AtlasWriteFailed` naming the requested path."
+          ],
+          "gate": "review",
+          "ok": true,
+          "summary": "the review agent claude passed the change"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "0 changed files inside the scope"
+        }
+      ],
+      "stage": "design",
+      "testHashes": {},
+      "treeHash": "a5672dda6ac44b8947d6e39cc3b1baf58ebf275e"
+    },
+    {
+      "at": "2026-12-22T23:35:33.969Z",
+      "gates": [
+        {
+          "checks": [],
+          "details": [],
+          "gate": "criteria",
+          "ok": true,
+          "summary": "11 criteria bound to existing checks"
+        },
+        {
+          "checks": [
+            {
+              "command": "cd atlas && ~/.blood/bin/blood check && ~/.blood/bin/blood lint",
+              "durationMs": 39,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "blood",
+              "ok": true,
+              "outputSha256": "cf5f7af56b1518784fd558f2590a5116bb10ba155c477f5245eb4365abc6b95b",
+              "outputTail": "ok: check\nok: 0 lint findings",
+              "timedOut": false
+            },
+            {
+              "command": "sh atlas/scripts/test.sh",
+              "durationMs": 482,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "all",
+              "ok": true,
+              "outputSha256": "2aa04c92ee8b6b2d47c28361fb3a38017b7c097e3e1ef528eed3ab4ff203f8df",
+              "outputTail": "ok: built atlas.main -> .build/atlas\nok listed=0 picked=87 executed=59 passed=87 failed=0 skipped=0 refused=0 cached=28",
+              "timedOut": false
+            },
+            {
+              "command": "sh atlas/scripts/test.sh -k cli:",
+              "durationMs": 499,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "cli",
+              "ok": true,
+              "outputSha256": "0ca1830561a5be10aac84381a6a368c60b7bef688c74812350467252bc530326",
+              "outputTail": "ok: built atlas.main -> .build/atlas\nok listed=0 picked=27 executed=25 passed=27 failed=0 skipped=0 refused=0 cached=2",
+              "timedOut": false
+            },
+            {
+              "command": "sh atlas/scripts/test.sh -k dotenv:",
+              "durationMs": 46,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "dotenv",
+              "ok": true,
+              "outputSha256": "4de9732a39b7480c54b20992a03cdc820de5fbcef58a1c293b87961086d27ce9",
+              "outputTail": "ok: built atlas.main -> .build/atlas\nok listed=0 picked=23 executed=0 passed=23 failed=0 skipped=0 refused=0 cached=23",
+              "timedOut": false
+            },
+            {
+              "command": "sh atlas/scripts/test.sh -k config:",
+              "durationMs": 385,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "config",
+              "ok": true,
+              "outputSha256": "6d8b17b92ec6664997e9b75b477f1a2050310776f82a0cad8936c701233e4757",
+              "outputTail": "ok: built atlas.main -> .build/atlas\nok listed=0 picked=18 executed=15 passed=18 failed=0 skipped=0 refused=0 cached=3",
+              "timedOut": false
+            },
+            {
+              "command": "sh atlas/scripts/test.sh -k init:",
+              "durationMs": 2809,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "init",
+              "ok": true,
+              "outputSha256": "cef3cf0399c23863e5cfc4f53330682e930b60ebe79312dee4beab770ac82011",
+              "outputTail": "ok: built atlas.main -> .build/atlas\nok listed=0 picked=5 executed=5 passed=5 failed=0 skipped=0 refused=0",
+              "timedOut": false
+            },
+            {
+              "command": "sh atlas/scripts/test.sh -k profiles:",
+              "durationMs": 2390,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "profiles",
+              "ok": true,
+              "outputSha256": "447808fac3ae8a2577d7070aa5d87836af5718625b964b758f45279e5da33d4c",
+              "outputTail": "ok: built atlas.main -> .build/atlas\nok listed=0 picked=6 executed=6 passed=6 failed=0 skipped=0 refused=0",
+              "timedOut": false
+            },
+            {
+              "command": "sh atlas/scripts/test.sh -k export:",
+              "durationMs": 3170,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "export",
+              "ok": true,
+              "outputSha256": "0ab6ff0eee4b9cc417e8e51812d4549fc4d66fac648fd2c77407b321224726be",
+              "outputTail": "ok: built atlas.main -> .build/atlas\nok listed=0 picked=8 executed=8 passed=8 failed=0 skipped=0 refused=0",
+              "timedOut": false
+            },
+            {
+              "command": "bun test tools/scripts/repository-guide.test.ts --timeout 30000",
+              "durationMs": 42,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "guides",
+              "ok": true,
+              "outputSha256": "de61adea965e0153ae0857404c95dc7a876e23db1706622f3a258da1dee4919d",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n\n 14 pass\n 0 fail\n 47 expect() calls\nRan 14 tests across 1 file. [20.00ms]",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "checks",
+          "ok": true,
+          "summary": "9 of 9 checks passed"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun check",
+              "durationMs": 413,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[0]",
+              "ok": true,
+              "outputSha256": "d50eee3ca66135a9c08b4168afab043c42ec92b0aaefbc05d882f946a7357ac6",
+              "outputTail": "note: tsconfig.json has no files of its own. Checked the projects it references, like tsc -b.\n✓ No type errors in 1,552 files across 7 projects [888.98ms]",
+              "timedOut": false
+            },
+            {
+              "command": "bun biome check",
+              "durationMs": 2082,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[1]",
+              "ok": true,
+              "outputSha256": "37be78a0a408eaaa1d867e1393d99a9fb3e1a3ff000d7d705974675f2102073c",
+              "outputTail": "Checked 1398 files in 1925ms. No fixes applied.",
+              "timedOut": false
+            },
+            {
+              "command": "bun run lint:size",
+              "durationMs": 506,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[2]",
+              "ok": true,
+              "outputSha256": "c4596a1d8e5b4623315380472630e192da8949854b652fb0b7d066035975af25",
+              "outputTail": "$ bun tools/scripts/check-file-size.ts\nChecked 1309 tracked TypeScript files; none exceeds 1000 lines.",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "invariants",
+          "ok": true,
+          "summary": "3 of 3 invariants passed"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "32 changed files inside the scope"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "locked",
+          "ok": true,
+          "summary": "124 locked files unchanged"
+        }
+      ],
+      "stage": "implement",
+      "testHashes": {},
+      "treeHash": "89ee50783243b79b82bf4cdeeea3f8fcce1c96b2"
+    },
+    {
+      "at": "2026-12-22T23:48:45.518Z",
+      "gates": [
+        {
+          "checks": [
+            {
+              "command": "claude -p {prompt} --tools Read,Grep,Glob --permission-mode dontAsk --strict-mcp-config --model opus",
+              "durationMs": 95850,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "review:claude",
+              "ok": true,
+              "outputSha256": "fe0b99f217ff05d618d00324a714429f37f81fc1579700fb8b0e55d6d71a5f61",
+              "outputTail": "{\"verdict\":\"pass\",\"findings\":[{\"severity\":\"minor\",\"file\":\"atlas/resolve.blood\",\"line\":181,\"summary\":\"Env and secret files count as missing only when the read fails with NotFound. The TypeScript code uses existsSync, which is also false when a parent component is a regular file (ENOTDIR) or an unsearchable directory (EACCES). If those errors map to other IoKinds, an optional file secret at such a path fails with AtlasReadFailed instead of being skipped. A required one gets AtlasReadFailed instead of AtlasMissingSecret or AtlasEnvFileMissing. No test covers this, and the README does not list it as a deliberate change. I could not read std's error mapping, so this comes from reading the source, not from running it.\"},{\"severity\":\"minor\",\"file\":\"atlas/resolve.blood\",\"line\":99,\"summary\":\"`atlas profiles <operand>` and `--profile <name>` echo the typed name in `Unknown Atlas profile: $name`, and cli_tests.blood asserts this. It matches the TypeScript message and is useful, but it conflicts with a literal reading of AC-2 (a message never contains an argument's contents). It also makes atlas/AGENTS.md wrong where it says messages never include an operand the user typed. The guide should state the exception for profile names and output paths.\"},{\"severity\":\"minor\",\"file\":\"atlas/private_file.blood\",\"line\":24,\"summary\":\"write_private discards the temporary path after any failure, including when the exclusive create itself failed because the file already exists. Together with the constant fallback id `tmp` used when Uuid.v4 fails (line 47), a second concurrent export could delete the first one's temporary file. This needs the random source to fail, so it is very unlikely. It would be safer to discard only a file this process created, and to fail rather than use a fixed name.\"},{\"severity\":\"info\",\"file\":\"atlas/paths.blood\",\"line\":5,\"summary\":\"Absolute paths are folded lexically, whereas resolvePath in packages/atlas/src/utils.ts returns an absolute path unchanged. An absolute envFiles, secret or --out path that contains `<symlink>/..` can therefore name a different file than in 0.8. The README's list of changes does not mention this.\"},{\"severity\":\"info\",\"file\":\"atlas/suggest.blood\",\"line\":59,\"summary\":\"Help suggestions name `atlas run ...`, which this build rejects as an unknown command until the follow-up task lands. AC-10 requires these suggestions and the design records the gap, so the two tasks should be released together.\"}]}",
+              "timedOut": false
+            }
+          ],
+          "details": [
+            "minor atlas/resolve.blood:181: Env and secret files count as missing only when the read fails with NotFound. The TypeScript code uses existsSync, which is also false when a parent component is a regular file (ENOTDIR) or an unsearchable directory (EACCES). If those errors map to other IoKinds, an optional file secret at such a path fails with AtlasReadFailed instead of being skipped. A required one gets AtlasReadFailed instead of AtlasMissingSecret or AtlasEnvFileMissing. No test covers this, and the README does not list it as a deliberate change. I could not read std's error mapping, so this comes from reading the source, not from running it.",
+            "minor atlas/resolve.blood:99: `atlas profiles <operand>` and `--profile <name>` echo the typed name in `Unknown Atlas profile: $name`, and cli_tests.blood asserts this. It matches the TypeScript message and is useful, but it conflicts with a literal reading of AC-2 (a message never contains an argument's contents). It also makes atlas/AGENTS.md wrong where it says messages never include an operand the user typed. The guide should state the exception for profile names and output paths.",
+            "minor atlas/private_file.blood:24: write_private discards the temporary path after any failure, including when the exclusive create itself failed because the file already exists. Together with the constant fallback id `tmp` used when Uuid.v4 fails (line 47), a second concurrent export could delete the first one's temporary file. This needs the random source to fail, so it is very unlikely. It would be safer to discard only a file this process created, and to fail rather than use a fixed name.",
+            "info atlas/paths.blood:5: Absolute paths are folded lexically, whereas resolvePath in packages/atlas/src/utils.ts returns an absolute path unchanged. An absolute envFiles, secret or --out path that contains `<symlink>/..` can therefore name a different file than in 0.8. The README's list of changes does not mention this.",
+            "info atlas/suggest.blood:59: Help suggestions name `atlas run ...`, which this build rejects as an unknown command until the follow-up task lands. AC-10 requires these suggestions and the design records the gap, so the two tasks should be released together."
+          ],
+          "gate": "review",
+          "ok": true,
+          "summary": "the review agent claude passed the change"
+        },
+        {
+          "checks": [
+            {
+              "command": "cd atlas && ~/.blood/bin/blood check && ~/.blood/bin/blood lint",
+              "durationMs": 34,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "blood",
+              "ok": true,
+              "outputSha256": "cf5f7af56b1518784fd558f2590a5116bb10ba155c477f5245eb4365abc6b95b",
+              "outputTail": "ok: check\nok: 0 lint findings",
+              "timedOut": false
+            },
+            {
+              "command": "sh atlas/scripts/test.sh",
+              "durationMs": 475,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "all",
+              "ok": true,
+              "outputSha256": "1db22f841699c9edec01224be9475d77c453a4042c71538c6d2dd78478d5446f",
+              "outputTail": "ok: built atlas.main -> .build/atlas\nok listed=0 picked=89 executed=60 passed=89 failed=0 skipped=0 refused=0 cached=29",
+              "timedOut": false
+            },
+            {
+              "command": "sh atlas/scripts/test.sh -k cli:",
+              "durationMs": 316,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "cli",
+              "ok": true,
+              "outputSha256": "1019e9155cf919f0af3ea74f6c78f792b8e7e393f4f297db4a193393a4e3f398",
+              "outputTail": "ok: built atlas.main -> .build/atlas\nok listed=0 picked=28 executed=26 passed=28 failed=0 skipped=0 refused=0 cached=2",
+              "timedOut": false
+            },
+            {
+              "command": "sh atlas/scripts/test.sh -k dotenv:",
+              "durationMs": 45,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "dotenv",
+              "ok": true,
+              "outputSha256": "616c2f0dcac467de199e2e99af43bae906458669b68b6308ca525ce83c214d54",
+              "outputTail": "ok: built atlas.main -> .build/atlas\nok listed=0 picked=24 executed=0 passed=24 failed=0 skipped=0 refused=0 cached=24",
+              "timedOut": false
+            },
+            {
+              "command": "sh atlas/scripts/test.sh -k config:",
+              "durationMs": 285,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "config",
+              "ok": true,
+              "outputSha256": "6d8b17b92ec6664997e9b75b477f1a2050310776f82a0cad8936c701233e4757",
+              "outputTail": "ok: built atlas.main -> .build/atlas\nok listed=0 picked=18 executed=15 passed=18 failed=0 skipped=0 refused=0 cached=3",
+              "timedOut": false
+            },
+            {
+              "command": "sh atlas/scripts/test.sh -k init:",
+              "durationMs": 1583,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "init",
+              "ok": true,
+              "outputSha256": "cef3cf0399c23863e5cfc4f53330682e930b60ebe79312dee4beab770ac82011",
+              "outputTail": "ok: built atlas.main -> .build/atlas\nok listed=0 picked=5 executed=5 passed=5 failed=0 skipped=0 refused=0",
+              "timedOut": false
+            },
+            {
+              "command": "sh atlas/scripts/test.sh -k profiles:",
+              "durationMs": 1200,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "profiles",
+              "ok": true,
+              "outputSha256": "447808fac3ae8a2577d7070aa5d87836af5718625b964b758f45279e5da33d4c",
+              "outputTail": "ok: built atlas.main -> .build/atlas\nok listed=0 picked=6 executed=6 passed=6 failed=0 skipped=0 refused=0",
+              "timedOut": false
+            },
+            {
+              "command": "sh atlas/scripts/test.sh -k export:",
+              "durationMs": 1876,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "export",
+              "ok": true,
+              "outputSha256": "0ab6ff0eee4b9cc417e8e51812d4549fc4d66fac648fd2c77407b321224726be",
+              "outputTail": "ok: built atlas.main -> .build/atlas\nok listed=0 picked=8 executed=8 passed=8 failed=0 skipped=0 refused=0",
+              "timedOut": false
+            },
+            {
+              "command": "bun test tools/scripts/repository-guide.test.ts --timeout 30000",
+              "durationMs": 39,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "guides",
+              "ok": true,
+              "outputSha256": "de61adea965e0153ae0857404c95dc7a876e23db1706622f3a258da1dee4919d",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n\n 14 pass\n 0 fail\n 47 expect() calls\nRan 14 tests across 1 file. [20.00ms]",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "checks",
+          "ok": true,
+          "summary": "9 of 9 checks passed"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun check",
+              "durationMs": 356,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[0]",
+              "ok": true,
+              "outputSha256": "67b50f74b592b833c1dda8f144b54f2cbeeb191b37b2788e1b19288c05fbb714",
+              "outputTail": "note: tsconfig.json has no files of its own. Checked the projects it references, like tsc -b.\n✓ No type errors in 1,552 files across 7 projects [880.59ms]",
+              "timedOut": false
+            },
+            {
+              "command": "bun biome check",
+              "durationMs": 1647,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[1]",
+              "ok": true,
+              "outputSha256": "2f88f5679686c29d777a6a639c5cbb5966b08371abe77bcdace9e01727e74c93",
+              "outputTail": "Checked 1398 files in 1406ms. No fixes applied.",
+              "timedOut": false
+            },
+            {
+              "command": "bun run lint:size",
+              "durationMs": 212,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[2]",
+              "ok": true,
+              "outputSha256": "c4596a1d8e5b4623315380472630e192da8949854b652fb0b7d066035975af25",
+              "outputTail": "$ bun tools/scripts/check-file-size.ts\nChecked 1309 tracked TypeScript files; none exceeds 1000 lines.",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "invariants",
+          "ok": true,
+          "summary": "3 of 3 invariants passed"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "32 changed files inside the scope"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "locked",
+          "ok": true,
+          "summary": "124 locked files unchanged"
+        }
+      ],
+      "stage": "review",
+      "testHashes": {},
+      "treeHash": "2b3e2dd11170d9c4a41d5596f831b6621f363a5a"
+    }
+  ],
+  "gatesHash": "8df452e3eacb7c84eaedfe04a1f297cb4f01dfcbb823373de3783173e1972122",
+  "history": [
+    {
+      "at": "2026-12-22T23:00:07.127Z",
+      "by": null,
+      "detail": null,
+      "stage": null,
+      "type": "created"
+    },
+    {
+      "at": "2026-12-22T23:03:44.954Z",
+      "by": null,
+      "detail": null,
+      "stage": null,
+      "type": "ready"
+    },
+    {
+      "at": "2026-12-22T23:03:52.210Z",
+      "by": null,
+      "detail": "52cf1ad6cd26489238e553d66348c399c38a771d",
+      "stage": null,
+      "type": "started"
+    },
+    {
+      "at": "2026-12-22T23:10:50.239Z",
+      "by": null,
+      "detail": null,
+      "stage": "design",
+      "type": "advanced"
+    },
+    {
+      "at": "2026-12-22T23:35:33.969Z",
+      "by": null,
+      "detail": null,
+      "stage": "implement",
+      "type": "advanced"
+    },
+    {
+      "at": "2026-12-22T23:48:45.518Z",
+      "by": null,
+      "detail": null,
+      "stage": "review",
+      "type": "done"
+    }
+  ],
+  "id": "port-atlas-to-blood-cli-shell-config-profiles",
+  "journalStats": {
+    "check": 5,
+    "compact": 1,
+    "context": 2,
+    "done": 3,
+    "edit": 23,
+    "failedAttempts": 0,
+    "foldedDigest": 258457078754012,
+    "session": 2,
+    "shell": 158
+  },
+  "knowledgeUsed": [
+    "a-contract-scope-glob-such-as",
+    "a-new-ari-install-target-kind",
+    "a-submodule-repository-that-git-keeps",
+    "ari-covers-the-run-loop-task",
+    "ari-verify-base-and-all-report-2",
+    "before-merging-a-release-pr-check",
+    "bun-resolves-a-relative-preload-in",
+    "commits-and-pull-requests-carry-no",
+    "docs-cannot-backtick-the-ari-verify",
+    "git-worktree-remove-refuses-a-locked",
+    "no-source-or-test-file-may",
+    "run-notify-de-duplicates-task-events",
+    "spend-agents-last-run-bun-check",
+    "the-command-drift-test-reads-every",
+    "the-test-preload-sets-protocol-file",
+    "when-a-piece-of-work-is",
+    "workflow-step-scripts-in-github-workflows"
+  ],
+  "lastFailure": null,
+  "lockHashes": {
+    "packages/atlas/CHANGELOG.md": "674ba24a20c029765f927449a570922657ecc28f111e6b0ba2c5f8fbc8fb1b31",
+    "packages/atlas/LICENSE": "4c358f05b9668d957be14bc6ddc169cbe260b508abc55e5e79e52df2016ebb45",
+    "packages/atlas/README.md": "d247fa4a62f2f7c05431a18bc07b8d20d4cab9ee0fd9bd37610c1b2e4b116563",
+    "packages/atlas/assets/logo.svg": "1d7937ef55eb879d73ecaeca81cede98e03d78cacc90e90ad49a79eff6a3294a",
+    "packages/atlas/build.ts": "db8ba2e3213b06ce05966e85bd34b05a1eba3ada743b78952ad7f39d558f9a25",
+    "packages/atlas/docs/development.md": "0070f08a2c8864442a2fdfa01d1ab611d6379728918f6d05024f25e54c6fa0d0",
+    "packages/atlas/docs/reference.md": "41e93c297a0899159011890aaf5d166c5db417d96c66bf5d694d4e1024f44c14",
+    "packages/atlas/package.json": "ff482d9f066e26bb06784571b8e15b39faa58d9af67898eae63dd28a982855ce",
+    "packages/atlas/src/cli.ts": "69ac93e4975ea569269084bfce23904ad470d752a497fc2520a091389f24571f",
+    "packages/atlas/src/commands/export.test.ts": "0c7ca9f834b7be27f90ef6ed725e68dda7bb3b7388edd927d74a706945e84060",
+    "packages/atlas/src/commands/export.ts": "f4447074f8e58d46f1b2f5c33d29068986cd637419fb6452d3dc91088a372cd9",
+    "packages/atlas/src/commands/index.ts": "0833ba4286d9735e9c098ea303924ebb182d17bb20d644370182c075562af42e",
+    "packages/atlas/src/commands/init.test.ts": "2c2e6c0248f2359fbb93d5ae7659935af98953010f3c3a9af26ba3c902154972",
+    "packages/atlas/src/commands/init.ts": "32e96270b947c16b68ec5c89ea91f52172e3e43016a0508c4ec429e6ef78a67b",
+    "packages/atlas/src/commands/profiles.test.ts": "c4f2e921b76d5d27eeb0ea31992236633b0dc2b31e7ae6291b82ffbc88341d7f",
+    "packages/atlas/src/commands/profiles.ts": "b8dc79b8e8801e4d833778d203da0f323966069bb1755d47b70cd9a7341677f6",
+    "packages/atlas/src/commands/run.test.ts": "a981d41d9a80b6dc5717a06b8b6052c34e6ad84663ea97f04f0d4a35c2fe6d7c",
+    "packages/atlas/src/commands/run.ts": "655c970ad9d2784d970c445b6d6024d3a9620a3c4c29b4afc547a8e787663635",
+    "packages/atlas/src/commands/surface.test.ts": "45a1498e863be7ef8908960d3827388445a279c3138a14f3d10f2ebcd3db2d3a",
+    "packages/atlas/src/commands/validation.test.ts": "ca05037a8f21c25360e32124e31a2bcbd7bc4a54346c188ac584e7f5a303fcd8",
+    "packages/atlas/src/constants.ts": "1d26710171adbb8ee1862acc6318a20535070611322ff89e64d3efe7ad5c5b18",
+    "packages/atlas/src/create-cli.ts": "0419e4d5f4d8196930c5b2b387331eb23c5a259fc0c071632df43fd07ac25b9f",
+    "packages/atlas/src/define-command.ts": "9cd43ade4b8e2a810cc83df8d9d44f140f9af56087a4e21dcf71db0dbf127408",
+    "packages/atlas/src/services/config-discovery.test.ts": "96675628bc358c6e2f6aca2c653e7e1da002859eee3e74b1f5f38240e8f5dc53",
+    "packages/atlas/src/services/config-discovery.ts": "e37c935042d8f0baf696052cfb99e6a8a28df6fa8607156eeb69de209891f71a",
+    "packages/atlas/src/services/config-validation.test.ts": "108b18800e831c17eef682af2422874844da44afa61cf0c877655010825810a1",
+    "packages/atlas/src/services/config.test.ts": "8ceeb11e166fa27096425c790361ba1dd764df6c599d4468f05873a05d01c26b",
+    "packages/atlas/src/services/config.ts": "77bd0a3a740144dc4a4dda837a4659e86be0ffd126833d50bc4d36069e40c3dc",
+    "packages/atlas/src/services/dotenv.test.ts": "5ac814136d1f4a418518802a2c428bd18f6e3d29776806f27c912a4bd87083cd",
+    "packages/atlas/src/services/dotenv.ts": "edee85ef65e7111baabbbcf41c50bb3213367789657336c2a3d13842852d9119",
+    "packages/atlas/src/services/file-output.test.ts": "b9b2f02c5046415aa5f82707b9a92ae5e9857e4bda104b66abf6ce09d7648699",
+    "packages/atlas/src/services/file-output.ts": "f9387087a4881106a3cd24c68daba9da20c640aebff18626819a8cbe7239f930",
+    "packages/atlas/src/services/profile-report.ts": "4df99ce1ade6b7f7a71987bc6b62e44767130a3675d3082b1e85c1609e4dd494",
+    "packages/atlas/src/services/suggestions.test.ts": "8dea4d5aceb037894ecbc793cfff5c05e0b89f31e978ad6d9b714e6b32c0c0f3",
+    "packages/atlas/src/services/suggestions.ts": "5a61d1bb924e6fe59d5750bd497f79f1f1f2a7dacaededba42c9c204ca67aa1b",
+    "packages/atlas/src/testing/helpers.ts": "8738c48b514532d66d1f7cc7118dc159bcd8cdfbbd9b63de563047db08631e33",
+    "packages/atlas/src/types.ts": "8a18f5490f14aa76280e0793a31d2b78039653891b818683fb56d0b455b856e6",
+    "packages/atlas/src/utils.ts": "d4879bdb6f067dc4b8cd96bd9f66df0d0451cd34d1a913c5c4f39d47e1cc4e36",
+    "packages/atlas/tsconfig.json": "471caef46105e3e3a588f443110b9f84fff4df47b416f3ea06fa20310b59e48a",
+    "packages/core/CHANGELOG.md": "0055b7efa8c42eb0a6e0bcf32282df2525c424837ab6375109251ac18c78a6b3",
+    "packages/core/LICENSE": "4c358f05b9668d957be14bc6ddc169cbe260b508abc55e5e79e52df2016ebb45",
+    "packages/core/README.md": "e5bb868363e0693f2874f066757041bb8a4d401a5916f5c667d7f530e7839162",
+    "packages/core/index.ts": "f2bb18840c6d604a14b9e4cd5e6767318145b0a8d6e1e4b18f9fb3d8c795ac31",
+    "packages/core/package.json": "e4f6290a06433ad43874c465cd4b8e86efb1d660e2015acb0362c3f4d90b4273",
+    "packages/core/src/cancel.ts": "5858a6c400f27476a3bc9cb406691471ab2d321e9b65fdea558e6731f4d9df77",
+    "packages/core/src/cli/command-path.ts": "0c3e8ba8e0929a57e0e55ab9b76db9f04cd3612cd2fa5225282dba27d5b2be03",
+    "packages/core/src/cli/define-cli.ts": "160ceefa1651ba86930b15cef22007919521ae83d74ec127bed4a3792f7ec4b3",
+    "packages/core/src/cli/describe.ts": "16993ad6391b22dbe70b3597e5b5436d03551ae3d7176e90c7cabb1a2ee40f75",
+    "packages/core/src/cli/failure.ts": "330c10cccad62c6d81fbfb5bbf4bb539acdb8718844e6af6e494e6950f461122",
+    "packages/core/src/cli/global-args.ts": "4d77b104953385ee42cbdd49d511e9308c964bba1af371e8dd3fc94540fb1165",
+    "packages/core/src/cli/help.ts": "1dafdd41b750ea60c8ccd75f316826e70e6fb982ecaa2782826a87789b723b98",
+    "packages/core/src/cli/index.ts": "e21b8a9288b82cd1760346807aada2a197ad7740ea9a655ab2d0a181ad42f1b0",
+    "packages/core/src/cli/invoke.ts": "6124289adcb25b3a1f39470a2ff6f34a7ad50d9c0d19880c504bcaa19d8fdb7a",
+    "packages/core/src/cli/menu.ts": "4b7461b2571b71aef5888bd47791cdca226b174d85ed46b668a1ecac899ed1c6",
+    "packages/core/src/cli/process-lifecycle.ts": "7fed15bccea1c2ebf5879beed2bacb0afda52f25837a43fd7c715e6aec0a79b6",
+    "packages/core/src/cli/request.ts": "319b439ad4c07d4be8ae1dcfda1db91457505bd4c28358fc7ef9fbfc9d481cca",
+    "packages/core/src/cli/retired.ts": "493cd3714e03d25c91daad0488b82d6e31782447b8d136893839cb42ff51dd4d",
+    "packages/core/src/cli/route.ts": "7dbaeee21805815a48032b1ae76f37769a45b317b4d34b054ed2278a6bfe286f",
+    "packages/core/src/cli/suggest.ts": "20f4aa9299ededdf0c3e0d18e11f27ec032a36fe08b823764d090c246d312297",
+    "packages/core/src/cli/types.ts": "de3b176a46586782e1cee1138ac6afe8b3f80f7665406f6137efd566906e2154",
+    "packages/core/src/command/args.ts": "5f4307ed2d84c0af1036af146f182692e43f31230bc17c184675917d50f4cde6",
+    "packages/core/src/command/define.ts": "8007e535c78407809a65dbe82502db9cb0a8560bf171300c19d0e39b3e966469",
+    "packages/core/src/command/index.ts": "998031b15f86e6bc2bdda5380941e021c5b1a1289de60a4f882d40be5f0e61e8",
+    "packages/core/src/command/positionals.ts": "a2e42b8489c3a2c8b1f30bc93f560fb0c5e46db4ce7b37c0b36d491bae742178",
+    "packages/core/src/command/types.ts": "ffee67874189993815d6d9c06e3b3f53cac184cec377a24623aff88fc39e947d",
+    "packages/core/src/config-manager.ts": "cc74eda01eeecdf75e287aa8e374d359876018e15c78cf24378ddca1e816394c",
+    "packages/core/src/end-of-input.ts": "3b1fd75ab8cad67930d8056fddcc41449d84da0673909ffd7f69d20dd012cc48",
+    "packages/core/src/exit.ts": "cc04fe2150dc35226d74dca674e6fd3bf2d06ddbeda7264246f23c228c359a7e",
+    "packages/core/src/json-mode.ts": "1e5a01e4242f470c2bb49f11dc78e792bc399e37d224ca90d70371858129f6c7",
+    "packages/core/src/prompts.ts": "15daacdc7842fe5be264476f9018403a0e53465d8cdce621d03549572b61df5c",
+    "packages/core/src/runtime.ts": "6d824a91a81cf87ec0da16624abd8ebc99b4f95dc4253429488e086e1890c427",
+    "packages/core/src/spinner.ts": "dcfe1c4f9ac721ebce0996820029cfac98e9cb7232c5ad67f01a2551074f738f",
+    "packages/core/src/util/atomic-write.ts": "2bc10392c9977ad94bc7b843a9c423bbd5790ccaadb4722f3fc249660390b40e",
+    "packages/core/src/util/color.ts": "0c07a3c5b66a571e7e91e973f541b05aec8360b406e76b1b1eeedceb7773e2fd",
+    "packages/core/src/util/did-you-mean.ts": "3022834e0eebcf4b116bb49ef55d8413a664c30fb3b7c6d632d5aae7c1ac40fd",
+    "packages/core/src/util/error-causes.ts": "ee89943d7921982bd0eceb2db865682784e897b5b60ef9397b2d3c2c92da7e2a",
+    "packages/core/src/util/errors.ts": "fe4f50c007d59a7f76f00496a25d7a5b4254e22e881cd7b7510a3d4d940be97f",
+    "packages/core/src/util/file-lock.ts": "425282de5e39cd6924da68485e52fe648765aa108953a7f0f88a29fffb933d45",
+    "packages/core/src/util/follow-links.ts": "478a460ae02ec79b6780856393d8e0bf6afbb709a1991f48cb09fa42a5b51786",
+    "packages/core/src/util/index.ts": "7e2da0979aa24c691d031e9c5da10398d8b97b6c264e3062d7f5f2440aacc212",
+    "packages/core/src/util/json-format.ts": "9a1e5d8b88a7e0d7d64a1899387bc42b754a5304f1f470cfd8f157bf644d628a",
+    "packages/core/src/util/misc.ts": "329f8340110d8da335eb945003270ab9785a3b407dc913a49221e6e6aae1dee0",
+    "packages/core/src/util/mri-utils.ts": "49706270842828d815fb933931e7818a4cd3138997c87f2705014f1d56e5a320",
+    "packages/core/src/util/read-text.ts": "25c7b1f8a84d70e55db1b496bcdbd3aaaf35fa58a3f6d7e678ebaa195029c4c7",
+    "packages/core/src/util/sanitise.ts": "79dd0793c352116096f8a10791fdff04327a4e921ef264a63830c61d144d99e2",
+    "packages/core/testing/git.ts": "3afae1ca0dd4a50190e51c2d557e0c4bbf81e7b05af11d444d4b2db1306203ee",
+    "packages/core/testing/index.ts": "b0d8b2dcfb566c807919daf7f25a26721060044ccf0d2cfd594753753907e85c",
+    "packages/core/testing/process.ts": "c7bd7f6cc00f5a479322552304af6c0567226a301a2b05c6ef42af1b5258285c",
+    "packages/core/testing/temp.ts": "57a9909e665d41c3d4813070ab3f5ee9bb084ccc05b52c71382ef0fa94e082c1",
+    "packages/core/testing/wait.ts": "c60f86b657d87001db5a10515fea2186dcb387b2ae7832c932a2a5cd2a993939",
+    "packages/core/tests/cli.test.ts": "7935e1f9ad844cc900370472a7e21652ca23cfbf2b585d8e8bf7b80000542794",
+    "packages/core/tests/config-manager.test.ts": "48dbcc330cd307245e39d1dcc59f5d559ae3ecd95fb85b77a858500e305a315e",
+    "packages/core/tests/define.test.ts": "269e4733ee9af8a8be7a515267505b24c86116c0fe26b8c30fe2e8bedfe4ead5",
+    "packages/core/tests/did-you-mean.test.ts": "89c69a18b69ac11bfa29aae4458af74b874295d29d78533d4681fb4d48e0d12d",
+    "packages/core/tests/end-of-input.test.ts": "e1cf836e33371dd0aff36ffdf9ef3a2ff11bd220ede142538778c3c99b806d58",
+    "packages/core/tests/exit-after-failure.test.ts": "baa7c97b19ad676a6687acfbd512ed10e0a0b31315e60bf34b916437f57aa758",
+    "packages/core/tests/failure.test.ts": "017bd70baacebb7b0b808288b093e0fde07a52b21aa6cdc3f12aaf3c88e8909f",
+    "packages/core/tests/fixtures/config-writer.ts": "e4f02dd89ea64b8e3a5ec10a4f9e14236c00cb302a204e56b46ba4b95df5766f",
+    "packages/core/tests/fixtures/demo-cli.ts": "95e27229d256f07beda40e41fc016a9b54a37a29892a7baea42f6e2a8a7801b0",
+    "packages/core/tests/fixtures/failure-then-late-throw.ts": "5d95604b9935588930573ea0bc6caa9ee31c98e1a720d482649f47ecc10b6f08",
+    "packages/core/tests/fixtures/guided-cli.ts": "dfd72564129a4dcdbe79ce6ca3695f0e6787015d6a65d017a464d7822a37c6e1",
+    "packages/core/tests/fixtures/guided-commands.ts": "c480d77e332660dead25b9343dc2006177653e15232dc6f7f1d8db9279cdb57d",
+    "packages/core/tests/fixtures/lock-holder.ts": "a69838bb9a83dfdeaa0abc69832addb1b5dc95b0916091073f0f172954d95985",
+    "packages/core/tests/fixtures/startup-failure.ts": "a8f74fcc797e28876e88473d427cf8fce737380c4a1052d76427cfb1578995f1",
+    "packages/core/tests/fixtures/tiers-cli.ts": "db23cd84f7a6ad711d1c4fdcac8e73fa8fceb8e81c8462dab599fa306e071300",
+    "packages/core/tests/fixtures/unfinished.ts": "6c656e8c009eec52df3c89708755d94a78ff997102c7de8a7381ee2511e1f32d",
+    "packages/core/tests/help.test.ts": "b7972cd673ceb9f5e27f0140ec29eb517c0c3fa993ead3ec1bd757eb6649df56",
+    "packages/core/tests/helpers/demo.ts": "540fed031eeae0c8ef7da6fac43a8d296d082245aed0b48e00d5912861eef384",
+    "packages/core/tests/interactive.test.ts": "6acadac84f63bac33ae19afe35125bfb4ee43271c7e5deb3e552342b8aee8dcc",
+    "packages/core/tests/process.test.ts": "ee0741bbb9ecfdc196a5165409732e615c08d1cf26d1c3ca52bb13e08a1f89b4",
+    "packages/core/tests/request.test.ts": "c9d423d6bc113db3d003c01bdeb6bfcab4e6ff76443f1943c7f4bf2c82bf9243",
+    "packages/core/tests/retired.test.ts": "4f8ac5574cf9eed7e53951ff9cce2560c1d953a90f2d3367371eb1863ec46d52",
+    "packages/core/tests/spinner.test.ts": "9bfe982e97bf9f02ca9dff00213a44cbf045381b06d733d52f8dfd0a785786fc",
+    "packages/core/tests/suggest-isolation.test.ts": "615b5cd80826f6059b9d6d1e2555bd3e4eee50481d281af49a730bcbb5373f99",
+    "packages/core/tests/suggest.test.ts": "563af2805221126099b2f575eb5e6e41890ce989bf6b49a3db3875bda97b5307",
+    "packages/core/tests/util/atomic-write.test.ts": "fe539c1bffab65aa8f229e7a621bc423e95a3d0cb66e9a92e40672b2170f0b49",
+    "packages/core/tests/util/color.test.ts": "79026badcdf690c92c9c485341d138162c3ffb2ce4593bcf286bf1cb65a1d135",
+    "packages/core/tests/util/deepMerge.test.ts": "8f74a9212de4e5c9c5fe022a79ef38583ecd1426ccb91aa73dcfdb859db305ba",
+    "packages/core/tests/util/errors.test.ts": "21bd8c324449d05dc011875d30ede6e7f0d1fbcbb09890b621245724b29648c5",
+    "packages/core/tests/util/file-lock.test.ts": "3b824accbb670c49bb6335e72a979464b7949fd9499f33137221f26adb224f79",
+    "packages/core/tests/util/json-format.test.ts": "458d915b21e73d717f1cbf3963df93de4b58bcbc4bcf83e8bf0224e4512acd43",
+    "packages/core/tests/util/mri-utils.test.ts": "05e30be9e3a8991aa5a44d70d61a08ff4566005bc29eced86921707fd43fdaf9",
+    "packages/core/tests/util/read-text.test.ts": "137bf0265f21e510afd16a2fb9f10897554d0abffcdb54cba643c86fdc202a91",
+    "packages/core/tsconfig.json": "c8c28747b5daadc47173c786392f878a3379c3d6036ee333309018a24eee83e3"
+  },
+  "notes": [],
+  "question": null,
+  "stage": 2,
+  "stageTestHashes": {},
+  "status": "done"
+}

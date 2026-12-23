@@ -1,0 +1,21 @@
+{
+  "commits": [
+    {
+      "body": "#202 and #203 each built within ariadne's 800 KB budget, but together they\nbring the bundle to 800.67 KB, so the Build job on develop fails. The\nstale-release fix in sisyphus adds about 7 KB to a 299.40 KB bundle with a\n300 KB budget. Raise ariadne to 820 KB and sisyphus to 315 KB, which leaves\nroom for these changes while keeping growth visible.",
+      "hash": "38d1392",
+      "message": "raise the ariadne and sisyphus size budgets (#205)",
+      "packages": [
+        "@r5n/ariadne",
+        "@r5n/sisyphus"
+      ],
+      "subject": "build: raise the ariadne and sisyphus size budgets (#205)",
+      "type": "build"
+    }
+  ],
+  "id": "0004-4611f502",
+  "message": "Build",
+  "patch": [
+    "@r5n/ariadne",
+    "@r5n/sisyphus"
+  ]
+}

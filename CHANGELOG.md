@@ -1,5 +1,332 @@
 # Changelog
 
+## 2026-12-23 - @r5n/argus@0.7.1, @r5n/ariadne@0.13.0, @r5n/atlas@0.8.2, @r5n/cli-core@0.8.1, @r5n/hydra@2.1.1, @r5n/sisyphus@0.16.2, @r5n/tools@0.7.0
+
+**Packages**
+- 🐛 `@r5n/argus` 0.7.0 → 0.7.1
+- ✨ `@r5n/ariadne` 0.12.1 → 0.13.0
+- 🐛 `@r5n/atlas` 0.8.1 → 0.8.2
+- 🐛 `@r5n/cli-core` 0.8.0 → 0.8.1
+- 🐛 `@r5n/hydra` 2.1.0 → 2.1.1
+- 🐛 `@r5n/sisyphus` 0.16.1 → 0.16.2
+- ✨ `@r5n/tools` 0.6.0 → 0.7.0
+
+### 🪨 Tests
+**Packages:** `@r5n/ariadne`
+
+<details>
+<summary>Commits (1)</summary>
+
+- [`d384514`](https://github.com/r5n-labs/clis/commit/d384514) test(ariadne): wait for the lease before killing a run (#196)
+  <details>
+  <summary>Details</summary>
+
+  The macOS test job of the 0.12.0 release pull request (#194) failed
+  once in run-worktree-cleanup.test.ts: "stops the proven group before
+  the task starts afresh" found the first agent's leader still alive
+  after the next run.
+  
+  killedRun() sent SIGKILL to ari run --all as soon as the agent wrote
+  its first marker. ari records the agent's group in the lease only after
+  the spawn: runTrustedProcess computes the pid, process group and start
+  token, which on macOS runs ps synchronously, and only then calls
+  onSpawn, which writes the lease. A kill inside that window leaves a
+  lease without an agent, so recovery cannot prove the group and by
+  design leaves it running while the task starts afresh. A slow ps
+  stand-in on the spawned ari's PATH makes the test fail on every run of
+  the base code, and pass once the kill waits for the record.
+  
+  Every test that kills a run, a worker or a person's run with SIGKILL
+  while its agent runs, and then relies on the recorded group, now waits
+  through one shared helper until the lease records the group's pid,
+  process group and start token. An agent that kills its own run, or
+  breaks its lease, waits in its script the same way. When the record
+  never appears, the helper names the lease and the group and stops the
+  processes it was given, so a failed wait leaves nothing running. No
+  assertion, timeout or poll budget is loosened, and no product code
+  changes.
+  
+  The design and the reference now say that a run killed between starting
+  an agent and recording its group leaves a group that no lease names,
+  which recovery neither stops nor reports. Closing that window in the
+  product is left as a follow-up.
+  </details>
+
+</details>
+
+### 🪨 Features
+**Packages:** `@r5n/ariadne` · `@r5n/tools`
+
+<details>
+<summary>Commits (2)</summary>
+
+- [`4d22554`](https://github.com/r5n-labs/clis/commit/4d22554) feat(ariadne): supersede a knowledge entry in the note that corrects it (#203)
+  <details>
+  <summary>Details</summary>
+
+  An agent that learns that a committed knowledge entry was wrong could
+  only add a second entry. The stale one stayed active and kept steering
+  later sessions beside its correction. Only the sleep pass linked entries
+  with supersedes and supersededBy, through a merge that needs a proposal
+  file.
+  
+  ari note --global --supersedes <id> [--force] now writes the correction
+  and archives <id> in one command. The new entry carries supersedes:
+  [<id>] and the old one supersededBy: <new>, exactly as a sleep merge
+  writes them. The new entry inherits the old entry's kind and scope
+  unless --kind or --scope is given, so a constraint never quietly turns
+  into a fact. Its sources are the active task only, so an imported
+  entry's provenance is not carried into the agent's own correction.
+  Constraints and decisions need --force, as with --archive and --apply.
+  The budget counts the replacement net of the old entry.
+  
+  The note reads the old entry again under the sleep and knowledge ids
+  locks and writes a sleep ledger entry before it changes a file, so
+  ari memory --sleep --undo <ledger> reverses both files. The entry is an
+  apply without a proposal, so nothing new is stored and older 0.12
+  binaries that share the clone still read the ledger and the entries.
+  Because the ledger keeps only the new entry's hash, a bare
+  --sleep --undo, its dry run and the install resume now skip such an
+  entry; only the ledger id that the note prints undoes it.
+  
+  ari memory <old> --archive [--force] --superseded-by <new> links an
+  existing active successor one way and writes no ledger entry;
+  --unarchive reverses it. Both new forms refuse with InsideRun inside
+  ari run, as the sleep pass stays off task branches. The local tier gets
+  no supersede.
+  
+  The README, the reference, the design and the package guide describe
+  the new forms, and the command drift test pins them.
+  
+  Also in this pull request:
+  - chore(ari): mark the stale Bun preload gotcha superseded: the stale Bun preload gotcha is archived as superseded by the entry that corrects it.
+  - chore(ari): archive knowledge entries that no recent task used: ari's end-of-task sleep pass archived 20 fact, pattern and gotcha entries that no recent task used.
+  </details>
+- [`f732ca1`](https://github.com/r5n-labs/clis/commit/f732ca1) feat(ariadne): show failing command output and progress in ari verify (#202)
+  <details>
+  <summary>Details</summary>
+
+  CI's Ariadne Verify job runs ari verify --base. When a re-run check
+  failed, its log said only that the check exited with 1, so a maintainer
+  could not tell a real failure from a flake. A job killed by its timeout
+  left no verify output at all, because verify prints its report once, at
+  the end. Explaining a real Linux-only failure needed another job's log.
+  
+  Under --base and --all, each failing checks, invariants, regression or
+  command gate now carries failing: one entry per re-run that missed its
+  expectation, with the command's last 60 lines (at most 8 KiB) of
+  output. The tail is redacted like a recorded tail, without the local
+  tier, and each line is redacted again as a log viewer shows it, without
+  its colour codes. A first line that the 8 KiB limit cut is replaced by a
+  marker, so no part of a cut secret is printed. The regression gate keeps
+  the setup, @base and HEAD runs that it discarded before.
+  
+  The text report prints each tail after the gate's details, behind a
+  gutter, with hidden characters escaped and the legacy workflow-command
+  bracket broken, so a command's output cannot act as an Actions workflow
+  command. A run that an earlier task already showed is named, not
+  printed again. A passing gate's JSON is unchanged.
+  
+  One progress hook, threaded through runSpecs and runConfigSpecs as an
+  optional argument, writes a stderr line before each command that verify
+  or replay starts and after each one that missed its expectation, in
+  text and JSON mode alike. A hung command now leaves its name in the log.
+  ari check, ari done and ari run pass no hook, and plain ari verify
+  starts no command, so their output is unchanged.
+  
+  ari verify --replay renders its tails with the same gutter and escaping
+  and writes the same progress lines; its JSON stays raw. The reference,
+  design notes, README, SECURITY.md and the CI guide describe the new
+  output and its limits.
+  
+  Finishing the task ran ari's sleep pass, which archived 20 facts,
+  patterns and gotchas that none of the last 25 done tasks used.
+  </details>
+
+</details>
+
+### 🪨 Bug fixes
+**Packages:** `@r5n/ariadne` · `@r5n/sisyphus` · `@r5n/tools` · `@r5n/argus` · `@r5n/atlas` · `@r5n/cli-core` · `@r5n/hydra`
+
+<details>
+<summary>Commits (4)</summary>
+
+- [`91ccbb4`](https://github.com/r5n-labs/clis/commit/91ccbb4) fix(ariadne): deny with a reason instead of asking a person in agent hooks (#208)
+  <details>
+  <summary>Details</summary>
+
+  The before-edit and before-shell hooks could answer ask, which Claude
+  Code turns into a permission prompt for whoever sits at the keyboard.
+  On a loaded machine the owner got one every few seconds. A person
+  should never have to answer an agent's tool call: ari now allows it or
+  denies it with a reason the agent can act on.
+  
+  Four places answered ask, and each now denies:
+  
+  - A decision not ready within the 20-second limit, the most frequent
+    source under heavy load, denies with "ari could not check this in
+    time; retry the command" (or "retry the edit"). It never allows, so
+    the guard does not weaken.
+  - A payload without a path or a command inside an ari project denies
+    with a reason to retry with the editor tool and a literal path, or to
+    retry the command.
+  - Rule 3 of the shell hook, an unresolved write that names ari's state
+    or a locked file, denies everywhere, not only inside an unattended
+    run. Its reasons drop the "ask a person" clause and point to literal
+    paths, the editor tool and reading state with ari task --json.
+  - The ask kind is removed from HookDecision and the adapters, so no
+    adapter can render a permission prompt again.
+  
+  The timeout is also less likely. A permission hook in one repository
+  started git three times: the describing rev-parse, then two more from
+  openActiveWorkspace after it. The describing call now also asks for
+  --git-path ari and passes the state and common directories on, so the
+  hook starts git once (twice in a linked worktree nested in its main
+  checkout, down from four). Other callers of openActiveWorkspace are
+  unchanged.
+  
+  The people-only denials keep their reasons, because those actions do
+  belong to a person.
+  </details>
+- [`6f72253`](https://github.com/r5n-labs/clis/commit/6f72253) fix(ariadne): judge a done task's locks in its own window and keep merged base work out of the local verify (#207)
+  <details>
+  <summary>Details</summary>
+
+  A done task's locked gate compared its locked files with HEAD, or the
+  working tree in the pre-push verify, so once a task that locked a glob
+  was done, every later task of the branch that changed a file under it
+  failed the done task. A done contract cannot be amended, so such a
+  branch could never be pushed. A lock promises that the task itself left
+  those files unchanged; later changes are judged by the later tasks' own
+  scope, locks and coverage. The gate now ends at the task's finishing
+  commit in every mode, compares blobs with blobs or working-tree bytes
+  with the finishing commit as it checks out, compares from the merge
+  base when the commit that stands in for the base is not under the
+  finish, and does not count a locked path that a squash companion's
+  scope holds. Under --base the exception for paths taken from <ref>
+  compares with the <ref> content that the window merged.
+  
+  The pre-push verify of a branch that merged a pushed base branch put
+  its fork at the merge base of the boundary commits, so a task that the
+  base branch squash-finished was judged from that old fork and blamed
+  for every other base commit in between. A done task whose start and
+  finish are one commit that a pushed boundary commit holds is now judged
+  over that commit, as --base judges a finish that <ref> holds.
+  </details>
+- [`52cf1ad`](https://github.com/r5n-labs/clis/commit/52cf1ad) fix(sisyphus): carry an unpublishable release into the next release PR (#204)
+  <details>
+  <summary>Details</summary>
+
+  * chore: add the ari contract for carrying an unpublishable release forward
+  
+  A release PR merged after develop moved left 0.12.1 stranded: publish-only
+  refused it only after the approval gate and 24 minutes of tests, and the next
+  release PR run skipped the release commit. The contract fixes the scope, the
+  locked files, the criteria and the checks for carrying such a release into
+  the next release PR and for failing a stale release commit before a reviewer
+  is asked, so the design stage starts from a frozen plan.
+  
+  * fix(sisyphus): carry an unpublishable release into the next release PR
+  
+  When a release PR merges after develop has moved past its cut, publish-only
+  refuses the merge commit, and the next roll --pr skipped because the only
+  commit since lastStone was the release commit. The release was stranded and
+  its changes never reached npm.
+  
+  roll --pr now judges develop's currentRelease at the commit that merged it,
+  in a temporary worktree, and when publish-only can never accept it carries
+  its archived stones into the next release PR, which bumps again from the
+  unpublished versions. The PR body names the commit it was prepared from and
+  any carried release. release.yml gains a read-only Release source job that
+  runs the publish-only dry run before the release environment asks for
+  approval, so a stale release fails fast with its typed tag. release-pr.yml
+  now runs on release commits too.
+  
+  * test(sisyphus): give the follow-up release's clone a git identity
+  
+  Four guard cases of roll-pr-stale.test.ts land a follow-up fix from a fresh
+  clone of the fixture's origin, which had no user.email or user.name. macOS
+  derives an identity from the account's full name, but the ubuntu-latest
+  runner account has none, so the commit failed with 'Author identity unknown'
+  and Linux Tests and Ariadne Verify reported those cases as failed. The clone
+  now gets the same test identity as the submodule fixture, through one helper.
+  </details>
+- [`636e411`](https://github.com/r5n-labs/clis/commit/636e411) fix: close the races and crash windows found by TLA+ model checking (#200)
+  <details>
+  <summary>Details</summary>
+
+  Model checking the CLIs with TLA+ found 17 races and crash windows across core, sisyphus, hydra, atlas, argus and ariadne. Each fix carries a regression test that fails on the previous behaviour.
+  </details>
+
+</details>
+
+### 🪨 Build
+**Packages:** `@r5n/ariadne` · `@r5n/sisyphus`
+
+<details>
+<summary>Commits (1)</summary>
+
+- [`38d1392`](https://github.com/r5n-labs/clis/commit/38d1392) build: raise the ariadne and sisyphus size budgets (#205)
+  <details>
+  <summary>Details</summary>
+
+  #202 and #203 each built within ariadne's 800 KB budget, but together they
+  bring the bundle to 800.67 KB, so the Build job on develop fails. The
+  stale-release fix in sisyphus adds about 7 KB to a 299.40 KB bundle with a
+  300 KB budget. Raise ariadne to 820 KB and sisyphus to 315 KB, which leaves
+  room for these changes while keeping growth visible.
+  </details>
+
+</details>
+
+### 🪨 CI
+**Packages:** `@r5n/tools`
+
+<details>
+<summary>Commits (1)</summary>
+
+- [`ba68e5f`](https://github.com/r5n-labs/clis/commit/ba68e5f) ci: run ari verify against the base of every pull request (#198)
+  <details>
+  <summary>Details</summary>
+
+  * chore: add the ari contract for an ari verify job in CI
+  
+  Since the pre-push ari verify stopped re-running commands, CI's ari
+  verify --base is the boundary that re-runs a task's checks, invariants
+  and command gates, but this repository's CI never runs it. The contract
+  covers a pull-request-only Ariadne Verify job that runs ari from the
+  base commit's source outside the checkout, its tests and the two
+  guides, with checks that the new job can itself re-run on a runner.
+  
+  * ci: run ari verify against the base of every pull request
+  
+  Since #195 the pre-push ari verify re-runs no command: it still checks
+  what git can prove, but it leaves every contract check, invariant,
+  regression gate and command gate to CI's ari verify --base. This
+  repository's CI never ran it, so nothing compared a pull request's ari
+  records and contracts with git or re-ran the commands its tasks froze.
+  
+  Add an Ariadne Verify job that runs only on pull requests, on
+  ubuntu-latest with a 45-minute limit. It checks out the head with full
+  history, fetches the pull request's base commit anonymously from the
+  base repository, extracts that commit's tree under the runner's temporary
+  directory, outside the checkout, and installs its dependencies there with
+  a frozen lockfile and up to three attempts. It then starts the base
+  tree's ari with verify --base and the base SHA from the checkout, so a
+  change to ari never judges itself. The Bun flags --no-env-file and
+  --config=/dev/null keep the checkout's .env and bunfig.toml out of the
+  verifier's own process. ARI_TRUST_CONFIG=1 is set on that step only;
+  the job already runs the pull request's own install and tests, has only
+  contents: read and uses no secret.
+  
+  The job builds nothing, installs no npm and adds no action. It is not a
+  required check yet. The workflow tests pin its structure and run its
+  fetch, extract, install and verify scripts in git fixtures, and the two
+  guides describe it.
+  </details>
+
+</details>
+
 ## 2026-12-21 - @r5n/ariadne@0.12.1
 
 **Packages**

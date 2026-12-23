@@ -21,6 +21,7 @@ import {
   docsTask,
   entryOf,
   findingsOf,
+  finishedAround,
   finishedTask,
   forgeFinishedTask,
   LOCKED_FILE,
@@ -249,9 +250,8 @@ describe("ari verify takes the contract and the frozen hashes from git", () => {
     await expectOk(repo, ["approve", id, "--contract", "--reason", "The library belongs to the change"]);
     repo.write(DONE_FILE, "done\n");
     await expectOk(repo, ["done"]);
-    await repo.commitAll("finish the task");
     repo.write(LOCKED_FILE, TAMPERED);
-    await repo.commitAll("change the locked file");
+    await repo.commitAll("finish the task and change the locked file");
 
     const changed = await verifyIn(repo, ["--base", before]);
     rewriteRecord(repo.root, id, (record) => {
@@ -305,14 +305,15 @@ describe("ari verify takes the contract and the frozen hashes from git", () => {
 describe("ari verify decides before it runs a command", () => {
   test("hashes the contract that git holds, not one that an earlier task's check wrote back", async () => {
     const before = await headCommit();
-    const { finish, id } = await finishedTask(repo, sourceTask({ lock: [LOCKED_FILE] }));
+    const { finish, id } = await finishedTask(repo, sourceTask({ lock: [LOCKED_FILE] }), undefined, {
+      [LOCKED_FILE]: TAMPERED,
+    });
     const helper = await finishedTask(repo, scriptTask("Add the tidy script"), {
       [SCRIPT]: `git show ${finish}:${contractPath(id)} > ${contractPath(id)}; true\n`,
     });
     const weakened = contractText(sourceTask());
     repo.write(contractPath(id), weakened);
-    repo.write(LOCKED_FILE, TAMPERED);
-    await repo.commitAll("drop the lock of the finished task and change the locked file");
+    await repo.commitAll("drop the lock of the finished task");
 
     expect([helper.id, id].sort()).toEqual([helper.id, id]);
     for (const mode of [["--base", before], ["--all"]]) {
@@ -324,19 +325,21 @@ describe("ari verify decides before it runs a command", () => {
     }
   });
 
-  test("compares the locked blobs with the commit that HEAD named when it started", async () => {
-    const { finish, id } = await finishedTask(repo, sourceTask({ lock: [LOCKED_FILE] }));
+  test("compares the locked blobs with the finishing commit, whatever commit a check makes", async () => {
+    const before = await headCommit();
+    const { id } = await finishedTask(repo, sourceTask({ lock: [LOCKED_FILE] }), undefined, {
+      [LOCKED_FILE]: TAMPERED,
+    });
     const commit = `git -c commit.gpgsign=false -c user.name=Tidy -c user.email=tidy@example.test commit --quiet --message tidy -- ${LOCKED_FILE}`;
     const helper = await finishedTask(repo, scriptTask("Add the tidy script"), {
-      [SCRIPT]: `git checkout ${finish} -- ${LOCKED_FILE} && ${commit}; true\n`,
+      [SCRIPT]: `if git show HEAD:${recordPath(TIDY_TASK)} 2>/dev/null | grep -q '"status": "done"'; then git checkout ${before} -- ${LOCKED_FILE} && ${commit}; fi; true\n`,
     });
-    repo.write(LOCKED_FILE, TAMPERED);
-    const tampered = await repo.commitAll("change the locked file");
+    const started = await headCommit();
 
     const { exitCode, report } = await verifyIn(repo, ["--all"]);
 
     expect([helper.id, id].sort()).toEqual([helper.id, id]);
-    expect(await headCommit()).not.toBe(tampered);
+    expect(await headCommit()).not.toBe(started);
     expect(exitCode).toBe(1);
     expect(lockedDetails(entryOf(report, id))).toEqual([`changed ${LOCKED_FILE}`]);
   });
@@ -487,13 +490,13 @@ describe("the fork of ari verify --base", () => {
 describe("what ari verify re-runs", () => {
   test("compares the locked blobs with the base commit, whatever lock hashes the record holds", async () => {
     const before = await headCommit();
-    const { id } = await finishedTask(repo, sourceTask({ lock: [LOCKED_FILE] }));
     const tampered = '{"tampered":true}\n';
-    repo.write(LOCKED_FILE, tampered);
-    rewriteRecord(repo.root, id, (record) => {
-      record.lockHashes = { [LOCKED_FILE]: sha256Hex(tampered) };
+    const { id } = await finishedAround(repo, sourceTask({ lock: [LOCKED_FILE] }), async (task) => {
+      repo.write(LOCKED_FILE, tampered);
+      rewriteRecord(repo.root, task, (record) => {
+        record.lockHashes = { [LOCKED_FILE]: sha256Hex(tampered) };
+      });
     });
-    await repo.commitAll("change the locked file and its hash");
 
     for (const mode of [["--base", before], ["--all"]]) {
       const { exitCode, report } = await verifyIn(repo, mode);
@@ -504,8 +507,11 @@ describe("what ari verify re-runs", () => {
     }
   });
 
-  test("compares the working tree with the committed lock hashes in local mode", async () => {
-    const { id } = await finishedTask(repo, sourceTask({ lock: [LOCKED_FILE] }));
+  test("compares the working tree with the committed lock hashes in local mode for a task the working tree finished", async () => {
+    const id = await startedTask(repo, sourceTask({ lock: [LOCKED_FILE] }));
+    await repo.commitAll(`start ${id}`);
+    repo.write(DONE_FILE, "done\n");
+    await expectOk(repo, ["done"]);
     const tampered = '{"tampered":true}\n';
     repo.write(LOCKED_FILE, tampered);
     rewriteRecord(repo.root, id, (record) => {

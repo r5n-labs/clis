@@ -39,23 +39,36 @@ function failures(report: Awaited<ReturnType<typeof verifyIn>>["report"]): Recor
 }
 
 describe("ari verify in a clone that lacks the base of a task", () => {
-  test("keeps a rebased task with a lock list and fails only a real change to the locked file", async () => {
+  async function rebasedTask(strays: Record<string, string> = {}): Promise<{ id: string; clone: string }> {
     await repo.git("checkout", "--quiet", "-b", "feature");
-    const { id } = await finishedTask(repo, sourceTask({ lock: [LOCKED_FILE] }));
+    const { id } = await finishedTask(repo, sourceTask({ lock: [LOCKED_FILE] }), undefined, strays);
     await moveMain();
     await repo.git("checkout", "--quiet", "feature");
     await repo.git("rebase", "--quiet", "main");
     await repo.git("checkout", "--quiet", "main");
     await repo.git("merge", "--quiet", "--ff-only", "feature");
-    const clone = await cloneOf(repo, "single", "--single-branch", "--branch", "main");
+    return { clone: await cloneOf(repo, "single", "--single-branch", "--branch", "main"), id };
+  }
+
+  test("keeps a rebased task with a lock list, also after a later commit changes the locked file", async () => {
+    const { clone, id } = await rebasedTask();
 
     const kept = await verifyIn(repo, ["--all"], clone);
     writeFileSync(join(clone, LOCKED_FILE), '{"changed":true}\n');
     await commitAllIn(repo, clone, "change the locked file");
-    const changed = await verifyIn(repo, ["--all"], clone);
+    const later = await verifyIn(repo, ["--all"], clone);
 
     expect([kept.exitCode, failures(kept.report)]).toEqual([0, { [id]: [] }]);
-    expect([changed.exitCode, failures(changed.report)]).toEqual([1, { [id]: [`changed ${LOCKED_FILE}`] }]);
+    expect([later.exitCode, failures(later.report)]).toEqual([0, { [id]: [] }]);
+  });
+
+  test("fails a rebased task whose own commit changed the locked file", async () => {
+    const { clone, id } = await rebasedTask({ [LOCKED_FILE]: '{"changed":true}\n' });
+
+    const { exitCode, report } = await verifyIn(repo, ["--all"], clone);
+
+    expect(exitCode).toBe(1);
+    expect(failures(report)[id]).toContain(`changed ${LOCKED_FILE}`);
   });
 });
 

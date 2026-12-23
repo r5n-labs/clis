@@ -1,0 +1,20 @@
+{
+  "commits": [
+    {
+      "body": "The macOS test job of the 0.12.0 release pull request (#194) failed\nonce in run-worktree-cleanup.test.ts: \"stops the proven group before\nthe task starts afresh\" found the first agent's leader still alive\nafter the next run.\n\nkilledRun() sent SIGKILL to ari run --all as soon as the agent wrote\nits first marker. ari records the agent's group in the lease only after\nthe spawn: runTrustedProcess computes the pid, process group and start\ntoken, which on macOS runs ps synchronously, and only then calls\nonSpawn, which writes the lease. A kill inside that window leaves a\nlease without an agent, so recovery cannot prove the group and by\ndesign leaves it running while the task starts afresh. A slow ps\nstand-in on the spawned ari's PATH makes the test fail on every run of\nthe base code, and pass once the kill waits for the record.\n\nEvery test that kills a run, a worker or a person's run with SIGKILL\nwhile its agent runs, and then relies on the recorded group, now waits\nthrough one shared helper until the lease records the group's pid,\nprocess group and start token. An agent that kills its own run, or\nbreaks its lease, waits in its script the same way. When the record\nnever appears, the helper names the lease and the group and stops the\nprocesses it was given, so a failed wait leaves nothing running. No\nassertion, timeout or poll budget is loosened, and no product code\nchanges.\n\nThe design and the reference now say that a run killed between starting\nan agent and recording its group leaves a group that no lease names,\nwhich recovery neither stops nor reports. Closing that window in the\nproduct is left as a follow-up.",
+      "hash": "d384514",
+      "message": "wait for the lease before killing a run (#196)",
+      "packages": [
+        "@r5n/ariadne"
+      ],
+      "scope": "ariadne",
+      "subject": "test(ariadne): wait for the lease before killing a run (#196)",
+      "type": "test"
+    }
+  ],
+  "id": "0001-c530859f",
+  "message": "Tests",
+  "patch": [
+    "@r5n/ariadne"
+  ]
+}

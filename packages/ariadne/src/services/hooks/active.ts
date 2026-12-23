@@ -25,9 +25,11 @@ export type ActiveWorkspace = {
   drift: string | null;
 };
 
-export async function openActiveWorkspace(root: string): Promise<ActiveWorkspace> {
+export type GitLocation = { state: string; common: string };
+
+export async function openActiveWorkspace(root: string, located?: GitLocation): Promise<ActiveWorkspace> {
   const config = readConfig(root);
-  const [state, common] = await Promise.all([stateDirectory(root), commonDirectory(root)]);
+  const { common, state } = located ?? (await gitLocation(root));
   const local = localDirectoryIn(common);
   const idle = { config, drift: null, local, mainCheckout: mainCheckoutOf(common, root), root, state, task: null };
   const id = readActive(state)?.task ?? null;
@@ -47,6 +49,11 @@ function holds({ status }: TaskRecord): boolean {
 
 function missingContract(id: string): Exit {
   return new Exit(`the contract of the active task "${id}" is missing`, `Restore ${contractFile(id)}`);
+}
+
+async function gitLocation(root: string): Promise<GitLocation> {
+  const [state, common] = await Promise.all([stateDirectory(root), commonDirectory(root)]);
+  return { common, state };
 }
 
 export function contractDrift({ contract, record }: Task, contractText: string): string | null {

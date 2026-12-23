@@ -14,6 +14,7 @@ const RUN_VARIABLE = "ARI_RUN";
 const RUN_ID = "20261216T120000000Z";
 const STATE_ADVICE = "read ari's state with 'ari task <id> --json', 'ari next --json', 'ari context', cat or jq";
 const EDITOR_ADVICE = "change a design or a contract with your editor tool";
+const ASK_A_PERSON = "ask a person";
 const DOLLAR = "$";
 
 type From = "root" | "src" | "scratch" | "idle";
@@ -346,35 +347,37 @@ describe("before-shell allows what names no protected path of an active project"
   });
 });
 
-describe("before-shell asks when an unresolved write meets ari's state", () => {
+describe("before-shell denies when an unresolved write meets ari's state", () => {
   test.each(named(STATE))("%s names %s (from %s)", async (command, path, from) => {
     const decision = await decide(command, from);
 
-    expect(decision.kind).toBe("ask");
+    expect(decision.kind).toBe("deny");
     expect(reasonOf(decision)).toContain(`the command names ${filled(path)}, which only ari writes`);
     expect(reasonOf(decision)).toContain(STATE_ADVICE);
     expect(reasonOf(decision)).toContain(EDITOR_ADVICE);
+    expect(reasonOf(decision)).not.toContain(ASK_A_PERSON);
   });
 
-  test.each(named(STATE))("%s is denied for the same reason inside a run", async (command, _path, from) => {
-    const asked = await decide(command, from);
+  test.each(named(STATE))("%s gets the same deny inside a run", async (command, _path, from) => {
+    const outside = await decide(command, from);
 
-    expect(await decideInRun(command, from)).toEqual({ kind: "deny", reason: reasonOf(asked) });
+    expect(await decideInRun(command, from)).toEqual(outside);
   });
 });
 
-describe("before-shell asks when an unresolved write meets a locked file", () => {
+describe("before-shell denies when an unresolved write meets a locked file", () => {
   test.each(LOCKED)("%s names %s", async (command, path) => {
     const decision = await decide(command);
 
-    expect(decision.kind).toBe("ask");
+    expect(decision.kind).toBe("deny");
     expect(reasonOf(decision)).toContain(`the command names ${path}, which task "${TASK}" locks`);
+    expect(reasonOf(decision)).not.toContain(ASK_A_PERSON);
   });
 
-  test.each(LOCKED)("%s is denied for the same reason inside a run", async (command) => {
-    const asked = await decide(command);
+  test.each(LOCKED)("%s gets the same deny inside a run", async (command) => {
+    const outside = await decide(command);
 
-    expect(await decideInRun(command)).toEqual({ kind: "deny", reason: reasonOf(asked) });
+    expect(await decideInRun(command)).toEqual(outside);
   });
 });
 
