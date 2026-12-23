@@ -1,6 +1,6 @@
 {
   "approvals": [],
-  "attempts": 1,
+  "attempts": 0,
   "base": "35dfae36a72cbe0a4ee9d25fc50392196962892c",
   "contractHash": "2bb6fbde0ea70d22bd48b0bc853d9d1a2bbb2517aa9e5b04a2ce8319d70e14ce",
   "evidence": [],
@@ -38,6 +38,20 @@
       "at": "2026-12-23T11:16:17.048Z",
       "by": null,
       "detail": "The frozen contract's 'build' check (bun run build) cannot pass in CI's Ariadne Verify, which re-runs every check on ubuntu-latest: the builder's startup RSS budgets fail on Linux (reproduced in oven/bun:1.4.5: @r5n/ariadne 84.5 MB over 48 MB, @r5n/argus 86.9 MB over 64 MB), and the design review failed the task for it. The macOS Build job already covers the build. May an agent remove only the 'build' check from this task's contract, for you to accept as a contract change? The implementation, tests, workflow and guides are otherwise complete and pass locally.",
+      "stage": null,
+      "type": "blocked"
+    },
+    {
+      "at": "2026-12-23T19:15:05.814Z",
+      "by": null,
+      "detail": "Keep the contract unchanged. The Linux build failure is the RSS over-measurement that PR #210 fixes, together with a Linux memory budget; PR #214 raises the sisyphus size budget. Wait for both to land on develop, merge develop, then continue the stages.",
+      "stage": null,
+      "type": "resolved"
+    },
+    {
+      "at": "2026-12-23T23:05:56.473Z",
+      "by": null,
+      "detail": "#213 squash-merged this task's code while it was blocked, so its frozen base 35dfae36 (the branch's merge commit) is not in develop's history, and the scope gate counts every later develop change (139 of 153 files outside the scope on branch fix/finish-release-unit-binaries, which starts at origin/develop 93625fdf). Only a person can move a base, and the contract text stays as it is. In ~/Projects/R5N/oss/clis/.claude/worktrees/ari-deps, please run: ari approve build-release-unit-binaries-in-the-release-workflow --contract --reason 'Move the base onto develop after #213 squash-merged the task' --onto origin/develop, then answer this block. While there, please also run git checkout -- bun.lock: an agent's bun install rewrote its workspace versions, and the agent hooks rightly refuse a write outside the scope.",
       "stage": null,
       "type": "blocked"
     }
@@ -101,9 +115,14 @@
       "at": "2026-12-23T11:19:24.941Z",
       "promoted": false,
       "text": "Second item for the person answering the block: bun run build on macOS now fails because the sisyphus bundle is 319.07 KB against MAX_CLI_SIZE_KB 315 in packages/sisyphus/build.ts (tasks 1 to 4 added the release unit modules; none of their contracts checked the build). The required Build job fails until the budget rises, as #205 did for 300 to 315. Proposed: add packages/sisyphus/build.ts to this task's scope and raise MAX_CLI_SIZE_KB to 325, in the same accepted contract change that drops the build check."
+    },
+    {
+      "at": "2026-12-23T19:15:05.814Z",
+      "promoted": true,
+      "text": "Keep the contract unchanged. The Linux build failure is the RSS over-measurement that PR #210 fixes, together with a Linux memory budget; PR #214 raises the sisyphus size budget. Wait for both to land on develop, merge develop, then continue the stages."
     }
   ],
-  "question": "The frozen contract's 'build' check (bun run build) cannot pass in CI's Ariadne Verify, which re-runs every check on ubuntu-latest: the builder's startup RSS budgets fail on Linux (reproduced in oven/bun:1.4.5: @r5n/ariadne 84.5 MB over 48 MB, @r5n/argus 86.9 MB over 64 MB), and the design review failed the task for it. The macOS Build job already covers the build. May an agent remove only the 'build' check from this task's contract, for you to accept as a contract change? The implementation, tests, workflow and guides are otherwise complete and pass locally.",
+  "question": "#213 squash-merged this task's code while it was blocked, so its frozen base 35dfae36 (the branch's merge commit) is not in develop's history, and the scope gate counts every later develop change (139 of 153 files outside the scope on branch fix/finish-release-unit-binaries, which starts at origin/develop 93625fdf). Only a person can move a base, and the contract text stays as it is. In ~/Projects/R5N/oss/clis/.claude/worktrees/ari-deps, please run: ari approve build-release-unit-binaries-in-the-release-workflow --contract --reason 'Move the base onto develop after #213 squash-merged the task' --onto origin/develop, then answer this block. While there, please also run git checkout -- bun.lock: an agent's bun install rewrote its workspace versions, and the agent hooks rightly refuse a write outside the scope.",
   "stage": 0,
   "stageTestHashes": {
     "tools/scripts/repository-guide.test.ts": "bde04db36ecd07838c676551e4cea8ad25e1ab0ce6c00fdbc9ae53bc40cac425",
