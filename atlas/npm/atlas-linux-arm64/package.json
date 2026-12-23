@@ -1,0 +1,13 @@
+{
+  "author": "@ice-chillios",
+  "cpu": ["arm64"],
+  "description": "The Linux arm64 (glibc) binary of Atlas, installed by @r5n/atlas",
+  "files": ["bin/atlas"],
+  "license": "Apache-2.0",
+  "libc": ["glibc"],
+  "name": "@r5n/atlas-linux-arm64",
+  "os": ["linux"],
+  "publishConfig": { "access": "public", "registry": "https://registry.npmjs.org/" },
+  "repository": { "type": "git", "url": "git+https://github.com/r5n-labs/clis.git" },
+  "version": "0.9.0"
+}

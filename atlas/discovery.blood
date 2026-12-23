@@ -1,0 +1,156 @@
+namespace atlas
+
+pub const ATLAS_DIR: str = ".atlas"
+pub const CONFIG_FILE: str = "config.json"
+pub const TRUSTED_DIRS_ENV: str = "ATLAS_TRUSTED_DIRS"
+pub const TRUST_ALL: str = "*"
+pub const UNTRUSTED_TAG: str = "AtlasUntrustedConfig"
+const ROOT_UID: u32 = 0
+const WORLD_WRITABLE: u16 = 0o002
+
+/// The configs that apply to a working directory.
+pub struct Discovered {
+    pub cwd: str
+    pub home: str
+    pub global_path: Option<str> = .None
+    pub project_path: Option<str> = .None
+    pub project_root: Option<str> = .None
+}
+
+/// `dir/.atlas/config.json`.
+pub fn config_path_in(dir: str) -> str {
+    std.path.join(std.path.join(dir, ATLAS_DIR), CONFIG_FILE)
+}
+
+/// Whether something stands at `path` once symbolic links are followed.
+pub fn exists_followed(path: str) -> bool needs { std.sys.Fs } {
+    let target: str = try { std.sys.Fs.resolve(path)? } catch {
+        std.sys.IoError { .. } => return false,
+    }
+    std.sys.Fs.exists(target) ?? false
+}
+
+/// The user's home directory, from `HOME`.
+pub fn home_dir() -> str needs { std.sys.Env } fails { Fault } {
+    let .Some(home) = std.sys.Env.var("HOME") else { fail fault("AtlasNoHome", "Cannot find the home directory: HOME is not set", "Set HOME to your home directory") }
+    if home.is_empty() { fail fault("AtlasNoHome", "Cannot find the home directory: HOME is empty", "Set HOME to your home directory") }
+    home
+}
+
+/// The global config and the nearest trusted project config for `cwd`.
+pub fn discover(cwd: str, home: str) -> Discovered needs { std.sys.Fs, std.sys.Env, Sys } fails { Fault } {
+    let global_candidate = config_path_in(home)
+    let found = Discovered { cwd: cwd.clone(), home: home.clone() }
+    if exists_followed(global_candidate) { found.global_path = .Some(global_candidate) }
+    if nearest_project_config(cwd, home) is .Some(path) {
+        let root = parent_dir(parent_dir(path))
+        check_trusted(root, path)?
+        found.project_path = .Some(path)
+        found.project_root = .Some(root)
+    }
+    found
+}
+
+/// The nearest `.atlas/config.json` from `cwd` upward that is not the home directory's own.
+pub fn nearest_project_config(cwd: str, home: str) -> Option<str> needs { std.sys.Fs } {
+    let home_identity = canonical(home)
+    loop (current: str = cwd.clone()) {
+        let candidate = config_path_in(current)
+        if exists_followed(candidate) {
+            let is_home = current == home || canonical(current) == home_identity
+            if !is_home { break .Some(candidate) }
+        }
+        if current == "/" { break .None }
+        continue(parent_dir(current))
+    }
+}
+
+priv fn trusted_owners() -> Vec<u32> needs { std.sys.Env, Sys } {
+    let uid = Sys.euid()
+    let owners: Vec<u32> = [uid, ROOT_UID]
+    if uid == ROOT_UID {
+        if std.sys.Env.var("SUDO_UID") is .Some(raw) {
+            if is_digits(raw) {
+                if (try std.num.parse_u64(raw)).ok() is .Some(n) {
+                    if n <= std.u32.MAX.to_u64() { owners.push(n.to_u32()) }
+                }
+            }
+        }
+    }
+    owners
+}
+
+priv fn is_digits(s: str) -> bool {
+    if s.is_empty() { return false }
+    for i in 0..s.len() {
+        let b = s.byte(i)
+        if b < '0' || b > '9' { return false }
+    }
+    true
+}
+
+/// The directories `ATLAS_TRUSTED_DIRS` names, trimmed, empty entries dropped.
+pub fn trusted_dirs() -> Vec<str> needs { std.sys.Env } {
+    let raw: str = std.sys.Env.var(TRUSTED_DIRS_ENV) ?? ""
+    let out: Vec<str> = []
+    for entry in raw.split(":") {
+        let trimmed = js_trim(entry)
+        if !trimmed.is_empty() { out.push(trimmed) }
+    }
+    out
+}
+
+priv fn is_trusted_dir(root: str) -> bool needs { std.sys.Fs, std.sys.Env, Sys } {
+    let dirs = trusted_dirs()
+    if contains_str(dirs, TRUST_ALL) { return true }
+    if dirs.is_empty() { return false }
+    let identity = canonical(root)
+    let base: str = Sys.cwd() ?? "/"
+    let home: str = std.sys.Env.var("HOME") ?? ""
+    for entry in dirs {
+        if canonical(expand_path(entry, base, home)) == identity { return true }
+    }
+    false
+}
+
+priv fn untrusted(config: str, root: str, reason: str) -> Fault {
+    fault(UNTRUSTED_TAG, "Refusing to use Atlas config $config: $reason", "Remove it if you did not create it, or trust it with $TRUSTED_DIRS_ENV=$root")
+}
+
+priv fn inspect_failed(config: str, path: str, e: std.sys.IoError) -> Fault {
+    io_fault(UNTRUSTED_TAG, "Failed to inspect Atlas config $config", "Check that $path is readable", e)
+}
+
+priv fn owner_of(path: str, follow: bool, config: str) -> u32 needs { std.sys.Fs, Sys } fails { Fault } {
+    try {
+        let target = if follow { std.sys.Fs.resolve(path)? } else { path.clone() }
+        Sys.owner(target)?
+    } catch {
+        std.sys.IoError { kind, path: at } => fail inspect_failed(config, path, std.sys.IoError { kind, path: at }),
+    }
+}
+
+priv fn mode_of(path: str, config: str) -> u16 needs { std.sys.Fs } fails { Fault } {
+    try {
+        std.sys.Fs.stat_follow_os(std.path.OsPath.from_str(path))?.mode
+    } catch {
+        std.sys.IoError { kind, path: at } => fail inspect_failed(config, path, std.sys.IoError { kind, path: at }),
+    }
+}
+
+/// Refuses the project config `config` under `root` when another user could have written it.
+pub fn check_trusted(root: str, config: str) needs { std.sys.Fs, std.sys.Env, Sys } fails { Fault } {
+    if is_trusted_dir(root) { return }
+    let owners = trusted_owners()
+    let atlas_dir = std.path.join(root, ATLAS_DIR)
+    let link_owner = owner_of(atlas_dir, false, config)?
+    let dir_owner = owner_of(atlas_dir, true, config)?
+    let config_owner = owner_of(config, true, config)?
+    let dir_mode = mode_of(atlas_dir, config)?
+    let config_mode = mode_of(config, config)?
+    if !owners.contains(link_owner) { fail untrusted(config, root, "$atlas_dir is owned by uid $link_owner") }
+    if !owners.contains(dir_owner) { fail untrusted(config, root, "$atlas_dir is owned by uid $dir_owner") }
+    if !owners.contains(config_owner) { fail untrusted(config, root, "$config is owned by uid $config_owner") }
+    if dir_mode & WORLD_WRITABLE != 0 { fail untrusted(config, root, "$atlas_dir is writable by every user") }
+    if config_mode & WORLD_WRITABLE != 0 { fail untrusted(config, root, "$config is writable by every user") }
+}
