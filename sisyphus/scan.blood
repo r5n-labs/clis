@@ -1,0 +1,173 @@
+namespace sisyphus
+
+pub const PACKAGE_JSON: str = "package.json"
+pub const WORKSPACE_PREFIX: str = "workspace:"
+pub const DEFAULT_VERSION: str = "0.0.0"
+
+/// A `workspace:` dependency of a package: the package it names, the manifest section that
+/// declares it and its specifier.
+pub struct WorkspaceDep {
+    pub name: str
+    pub kind: str
+    pub specifier: str
+}
+
+/// A package of the workspace as its `package.json` describes it.
+pub struct Package {
+    pub name: str
+    pub version: str
+    /// The `package.json` path relative to the root, with `/` separators.
+    pub file: str
+    pub private: bool = false
+    pub deps: Vec<WorkspaceDep> = []
+}
+
+/// The directory of `pkg` relative to the root: `.` for the root package.
+priv fn package_dir(pkg: Package) -> str {
+    dir_of(pkg.file)
+}
+
+/// The directory part of the slash-separated `path`, `.` when it has none, like `posix.dirname`.
+priv fn dir_of(path: str) -> str {
+    let at: u64 = path.rfind("/") ?? std.u64.MAX
+    if at == std.u64.MAX { return "." }
+    let dir: str = path[..at].clone()
+    dir
+}
+
+/// What a scan found: every package, and the names a command may select.
+pub struct Workspace {
+    pub packages: Vec<Package>
+    pub names: Vec<str>
+}
+
+/// The package called `name`.
+priv fn find_package(w: Workspace, name: str) -> Option<Package> {
+    for p in w.packages {
+        if p.name == name { return .Some(p.clone()) }
+    }
+    .None
+}
+
+/// The package that `doc`, the `package.json` at `file`, describes.
+priv fn package_from_json(doc: std.json.Value, file: str) -> Package fails { Fault } {
+    let .Some(name_value) = field(doc, "name") else { fail fault("InvalidPackage", "$file has no name", "Give the package a \"name\"") }
+    let .Some(name) = name_value.as_str() else { fail fault("InvalidPackage", "$file has no name", "Give the package a \"name\"") }
+    let raw_version = str_field(doc, "version")
+    let version: str = if raw_version.is_empty() { DEFAULT_VERSION.clone() } else { raw_version }
+    let private: bool = (field(doc, "private") ?? std.json.Value.Null).as_bool() ?? false
+    let deps: Vec<WorkspaceDep> = []
+    for kind in DEPENDENCY_KINDS {
+        let section: std.json.Value = field(doc, kind) ?? std.json.Value.Null
+        for pair in members(section) {
+            let .Some(spec) = pair.1.as_str() else { continue }
+            if !spec.starts_with(WORKSPACE_PREFIX) { continue }
+            deps.push(WorkspaceDep { name: pair.0.clone(), kind: kind.clone(), specifier: spec })
+        }
+    }
+    Package { name, version, file: file.clone(), private, deps }
+}
+
+priv fn read_json(root: str, file: str) -> std.json.Value needs { std.sys.Fs } fails { Fault } {
+    let path = std.path.join(root, file)
+    let text: str = std.sys.Fs.read_text(path) catch {
+        std.sys.IoError { .. } => fail fault("PackageUnreadable", "Could not read $file", "Ensure you're in a project root directory."),
+        std.Malformed { .. } => fail fault("PackageUnreadable", "Could not read $file", "Ensure you're in a project root directory."),
+    }
+    let doc: std.json.Value = std.json.Value.parse(text) catch {
+        std.json.Bad { .. } => fail fault("PackageUnreadable", "Could not read $file", "Ensure you're in a project root directory."),
+    }
+    doc
+}
+
+/// The workspace patterns of the root `package.json`: `workspaces`, or its `packages`.
+priv fn workspace_patterns(root: str) -> Vec<str> needs { std.sys.Fs } fails { Fault } {
+    let doc = read_json(root, PACKAGE_JSON)?
+    let .Some(ws) = field(doc, "workspaces") else { return [] }
+    if ws is .List { .. } { return strs_of(ws) }
+    strs_field(ws, "packages")
+}
+
+/// `pattern` without `./` prefixes, `.` segments and empty segments, as Bun reads a path: `./a/`
+/// is `a`, and `.` is the empty pattern of the root.
+priv fn clean_pattern(pattern: str) -> str {
+    let parts: Vec<str> = []
+    for seg in pattern.split("/") {
+        if seg.is_empty() || seg == "." { continue }
+        parts.push(seg.clone())
+    }
+    join(parts, "/")
+}
+
+/// The `package.json` pattern of the workspace pattern `pattern`.
+priv fn manifest_pattern(pattern: str) -> str {
+    let clean = clean_pattern(pattern)
+    if clean.is_empty() { PACKAGE_JSON.clone() } else { "$clean/$PACKAGE_JSON" }
+}
+
+/// The `package.json` files the patterns name, sorted by path: `<pattern>/package.json` for each
+/// pattern, minus every file whose directory or path a `!pattern` matches.
+priv fn workspace_files(root: str, patterns: [str]) -> Vec<str> needs { std.sys.Fs } fails { Fault } {
+    let exclusions: Vec<str> = []
+    for p in patterns {
+        if p.starts_with("!") {
+            let rest: str = p[1..].clone()
+            let clean = clean_pattern(rest)
+            exclusions.push(if clean.is_empty() { "." } else { clean })
+        }
+    }
+    let files: Vec<str> = []
+    for p in patterns {
+        if p.starts_with("!") { continue }
+        for file in glob_files(root, manifest_pattern(p))? {
+            let dir = dir_of(file)
+            let excluded = loop (i: u64 = 0) {
+                if i >= exclusions.len() { break false }
+                if glob_match(exclusions[i], dir, true) || glob_match(exclusions[i], file, true) { break true }
+                continue(i + 1)
+            }
+            if !excluded && !files.contains(file) { files.push(file.clone()) }
+        }
+    }
+    files.sort()
+    files
+}
+
+priv fn filter_names(move names: Vec<str>, filter: str) -> Vec<str> {
+    if filter.is_empty() { return names }
+    let out: Vec<str> = []
+    for n in names {
+        if n.contains(filter) { out.push(n.clone()) }
+    }
+    out
+}
+
+/// The workspace at `root`: in single mode only the root package, otherwise every package the
+/// root `workspaces` name. `filter` narrows the selectable names by substring; every package
+/// stays in `packages`.
+priv fn scan_workspace(root: str, filter: str, single: bool) -> Workspace needs { std.sys.Fs } fails { Fault } {
+    if single {
+        let pkg = package_from_json(read_json(root, PACKAGE_JSON)?, PACKAGE_JSON)?
+        let names = filter_names([pkg.name.clone()], filter)
+        return Workspace { packages: [pkg], names }
+    }
+    let patterns = workspace_patterns(root)?
+    if patterns.is_empty() {
+        fail fault("NoWorkspaces", "No workspaces found in package.json.", "Use --single flag or set `single: true` in config for single-package mode.")
+    }
+    let packages: Vec<Package> = []
+    for file in workspace_files(root, patterns)? {
+        let pkg = package_from_json(read_json(root, file)?, file)?
+        for existing in packages {
+            if existing.name == pkg.name {
+                fail fault("DuplicatePackage", "Duplicate workspace package ${pkg.name}: ${existing.file} and $file", "Give every workspace package its own name")
+            }
+        }
+        packages.push(pkg)
+    }
+    let names: Vec<str> = []
+    for p in packages {
+        names.push(p.name.clone())
+    }
+    Workspace { packages, names: filter_names(move names, filter) }
+}

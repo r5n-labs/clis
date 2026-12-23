@@ -1,0 +1,6 @@
+namespace sisyphus
+
+/// The executable. The command line arrives with the CLI slice; until then it prints its version.
+pub fn main() -> u8 needs { std.sys.Stdio } {
+    write_stdout("sisyphus $VERSION\n")
+}

@@ -1,0 +1,76 @@
+namespace sisyphus
+
+const NBSP: u32 = 0xA0
+const OGHAM_SPACE: u32 = 0x1680
+const EN_QUAD: u32 = 0x2000
+const HAIR_SPACE: u32 = 0x200A
+const LINE_SEPARATOR: u32 = 0x2028
+const PARAGRAPH_SEPARATOR: u32 = 0x2029
+const NARROW_NBSP: u32 = 0x202F
+const MEDIUM_MATH_SPACE: u32 = 0x205F
+const IDEOGRAPHIC_SPACE: u32 = 0x3000
+const BYTE_ORDER_MARK: u32 = 0xFEFF
+const TAB: u32 = 9
+const CARRIAGE_RETURN: u32 = 13
+const SPACE: u32 = 32
+
+/// Whether `c` is white space to JavaScript's `trim` and `\s`.
+priv fn is_js_space(c: u32) -> bool {
+    if c >= TAB && c <= CARRIAGE_RETURN { return true }
+    if c == SPACE || c == NBSP || c == OGHAM_SPACE { return true }
+    if c >= EN_QUAD && c <= HAIR_SPACE { return true }
+    c == LINE_SEPARATOR || c == PARAGRAPH_SEPARATOR || c == NARROW_NBSP || c == MEDIUM_MATH_SPACE || c == IDEOGRAPHIC_SPACE || c == BYTE_ORDER_MARK
+}
+
+priv fn char_at(s: str, at: u64) -> (u32, u64) {
+    let d = std.text.decode_char_bounded(s, at, s.len())
+    let width: u64 = if d.len == 0 { 1 } else { d.len }
+    let code: u32 = d.c
+    (code, width)
+}
+
+/// The byte offset of the first character of `s` at or after `from` that is not white space.
+priv fn skip_js_space(s: str, from: u64) -> u64 {
+    loop (at: u64 = from) {
+        if at >= s.len() { break at }
+        let (c, width) = char_at(s, at)
+        if !is_js_space(c) { break at }
+        continue(at + width)
+    }
+}
+
+/// The byte offset just past the last character of `s` that is not white space.
+priv fn js_content_end(s: str) -> u64 {
+    loop (at: u64 = 0, end: u64 = 0) {
+        if at >= s.len() { break end }
+        let (c, width) = char_at(s, at)
+        let next_end: u64 = if is_js_space(c) { end } else { at + width }
+        continue(at + width, next_end)
+    }
+}
+
+/// `s` without leading and trailing white space, as JavaScript's `trim` gives it.
+priv fn js_trim(s: str) -> str {
+    let start = skip_js_space(s, 0)
+    let end = js_content_end(s)
+    if start >= end { return "" }
+    s[start..end].clone()
+}
+
+/// `items` joined with `sep`.
+priv fn join(items: [str], sep: str) -> str {
+    let out = ""
+    for i in 0..items.len() {
+        if i > 0 { out.push(sep) }
+        out.push(items[i])
+    }
+    out
+}
+
+/// Whether `items` holds `item`.
+priv fn contains_str(items: [str], item: str) -> bool {
+    for x in items {
+        if x == item { return true }
+    }
+    false
+}

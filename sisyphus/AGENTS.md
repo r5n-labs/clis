@@ -1,0 +1,52 @@
+# Sisyphus (Blood) - Agent Guidelines
+
+Sisyphus rewritten in Blood: one package, namespace `sisyphus`, built to one native executable. The root [AGENTS.md](../AGENTS.md) still applies; this guide covers what differs from the TypeScript packages. The TypeScript sisyphus in `packages/sisyphus` keeps releasing the repository until this one is proven: never change it from a Blood task. Every deliberate difference from it is listed in [docs/changes-from-ts.md](docs/changes-from-ts.md).
+
+## Toolchain
+
+| Task | Command |
+|------|---------|
+| Type check | `~/.blood/bin/blood check` |
+| Lint (must report no findings) | `~/.blood/bin/blood lint` |
+| Build the binary | `~/.blood/bin/blood build -o .build/sisyphus` |
+| Run every test | `sh scripts/test.sh` |
+| Run one area | `sh scripts/test.sh -k config:` |
+| Syntax and std reference | `blood guide`, `blood guide std`, `blood guide list` |
+
+- `package.blood` pins `toolchain: "0.0.19"`. Install exactly that release, and move the pin and this guide together.
+- `ffi: Ffi {}` wires std's own extern services. Sisyphus declares no C symbols of its own.
+- `scripts/test.sh` builds `.build/sisyphus` and runs `blood test` with `SIS_BIN` naming it, passing its arguments on; set `BLOOD` to use another compiler path. Always run tests through the script. `blood test` exits 2 when `-k` matches nothing.
+- `.blood/` (compiler cache) and `.build/` are ignored. `tsconfig`, `bun check` and Biome do not read this directory.
+
+## Layout
+
+| File | Holds |
+|------|-------|
+| `main.blood`, `version.blood` | the entry point and the name and version |
+| `fault.blood`, `out.blood` | `Fault` (`tag`, `message`, `hint`, `code`, `causes`) and how failures and results are written in text and JSON mode |
+| `jsonx.blood`, `text.blood` | `std.json.Value` helpers (members, `with_path`, `deep_merge`) and JavaScript white space |
+| `config.blood` | `.sisyphus/config.json`: the default document, validation into `Config`, loading and the locked, key-order-preserving save |
+| `glob.blood`, `scan.blood` | Bun-style globs and the workspace scan (`Package`, `Workspace`) |
+| `*_tests.blood` | tests; `harness_tests.blood` holds the shared helpers |
+
+Keep every file under 1000 lines. A file may not be called `package.blood` or `workspace.blood`: Blood reads those names as manifests. Functions are `priv` unless another package needs them; sibling files in the namespace still see them (a `priv` companion such as `fn Type.method` is visible only in its own file, so shared helpers are free functions).
+
+## Failures and output
+
+Commands fail with a `Fault` carrying a specific `_tag`; only the entry point turns it into output and an exit code. Keep the TypeScript `_tag`s, messages and hints wherever a workflow or a test of `packages/sisyphus` pins them, and list any change in `docs/changes-from-ts.md`. Messages never include a secret.
+
+## Tests
+
+- Name every test with its area prefix, because the ari checks select areas with `-k`: `config:`, `workspace:`.
+- Test in process with substituted services: `std.sys.MemFs` for files (paths under `/work/repo`), `std.sys.Env.Fixed`, `std.sys.Clock.Fixed`. Use `std.r#test.TempDir` with `provide { std.sys.Host }` for anything that needs real files, locks, Git or npm.
+- Git and npm run as real subprocesses in temporary directories; tests never touch the network, real npm registries or the user's configuration.
+- Port the spec from `packages/sisyphus/tests`: each Blood test names the behaviour the TypeScript test pinned. Pin every bug fix with a test that fails without it.
+
+## Blood notes
+
+- Slices of a `str` are views: `.clone()` one that is kept, returned or stored, and bind a slice to `let x: str = s[a..].clone()` before passing it on when the checker reports `view_escapes`.
+- `str.trim()` trims ASCII only; use `js_trim` where the TypeScript code used `trim()`. Lower-case with `s.lower()`.
+- Closures cannot be stored in locals; `catch` arms destructure the error. A closure passed to `std.sys.Fs.with_lock` cannot propagate the caller's own failure: return `try f()` from it and propagate the `Result` afterwards.
+- `std.cli.Spec` is public: `--help --json` can be generated from the spec (help, value names, defaults and short and long forms are readable). Matching on its private `ArgForm` enum is the fragile part. A plain `str` positional is required; `std.os.args_bytes`, `cli.matches_bytes` and `cli.RawOperand` give lossless argv; `-V` is reserved only when a version is set, and a program can declare its own.
+- A child process that inherits the environment (`env = .None` on `std.sys.Command`) gets non-UTF-8 values rewritten to U+FFFD. Pass `std.sys.Env.snapshot()` explicitly when the exact bytes matter.
+- Network calls go through `gh`, `glab` or `curl` as subprocesses, never Blood's TLS, which is unaudited.

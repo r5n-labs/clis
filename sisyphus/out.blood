@@ -1,0 +1,83 @@
+namespace sisyphus
+
+/// What a command produced: the JSON document of JSON mode, and the text of text mode. A `raw`
+/// text is written exactly, without a final newline added.
+pub struct Outcome {
+    pub doc: std.json.Value
+    pub text: str
+    pub raw: bool = false
+}
+
+/// `v` as two-space indented JSON with a final newline.
+priv fn pretty(v: std.json.Value) -> str {
+    "${std.json.encode_pretty(v)}\n"
+}
+
+/// Exit code for output that could not be written.
+pub const STDOUT_FAILED: u8 = 1
+
+/// Writes `text` to stdout and returns the exit code that leaves: 0 when it was written or the
+/// reader went away, otherwise `STDOUT_FAILED` after saying why on stderr.
+priv fn write_stdout(text: str) -> u8 needs { std.sys.Stdio } {
+    try { std.sys.Stdio.write_out(text)? } catch {
+        std.sys.IoError { kind, .. } => {
+            if kind is .BrokenPipe { return 0 }
+            write_stderr("error: Failed to write to stdout: ${kind.message()}")
+            return STDOUT_FAILED
+        },
+    }
+    0
+}
+
+/// `text` and a newline to stderr.
+priv fn write_stderr(text: str) needs { std.sys.Stdio } {
+    std.sys.Stdio.eprintln(text)
+}
+
+/// `value` as a JSON string, or `null` when it is `.None`.
+priv fn opt_json(value: Option<str>) -> std.json.Value {
+    match value {
+        .Some(v) => .Str { value: v.clone() },
+        .None => .Null,
+    }
+}
+
+/// `value` as a JSON string.
+priv fn str_json(value: str) -> std.json.Value {
+    .Str { value: value.clone() }
+}
+
+/// The JSON failure document of `f`.
+priv fn fault_json(f: Fault) -> std.json.Value {
+    let causes = std.buf.new<std.json.Value>()
+    for cause in f.causes {
+        causes.push(str_json(cause))
+    }
+    let e = std.json.object()
+    e.push("_tag", str_json(f.tag))
+    e.push("message", str_json(f.message))
+    e.push("hint", if f.hint.is_empty() { std.json.Value.Null } else { str_json(f.hint) })
+    e.push("exitCode", std.json.Value.from_u64(f.code.to_u64()))
+    e.push("causes", .List { items: move causes })
+    let doc = std.json.object()
+    doc.push("error", e.finish())
+    doc.finish()
+}
+
+/// Writes `f` for people on stderr and, in JSON mode, its document on stdout; returns its code.
+priv fn report_fault(f: Fault, json: bool) -> u8 needs { std.sys.Stdio } {
+    if json { let _ = write_stdout(pretty(fault_json(f))) }
+    write_stderr("error: ${f.message}")
+    if !f.hint.is_empty() { write_stderr("hint: ${f.hint}") }
+    for cause in f.causes {
+        write_stderr("caused by: $cause")
+    }
+    f.code
+}
+
+/// Writes what a command produced in the mode asked for and returns the exit code.
+priv fn report_outcome(o: Outcome, json: bool) -> u8 needs { std.sys.Stdio } {
+    if json { return write_stdout(pretty(o.doc)) }
+    if o.raw { return write_stdout(o.text) }
+    write_stdout("${o.text}\n")
+}

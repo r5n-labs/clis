@@ -1,0 +1,723 @@
+namespace sisyphus
+
+pub const SCHEMA_URL: str = "https://raw.githubusercontent.com/r5n-labs/clis/refs/heads/develop/packages/sisyphus/schema.json"
+pub const DEFAULT_CONFIG_DIR: str = ".sisyphus"
+pub const CONFIG_FILE: str = "config.json"
+pub const DEFAULT_NPM_TAG: str = "latest"
+pub const INVALID_CONFIG_TAG: str = "InvalidConfig"
+pub const CONFIG_ERROR_TAG: str = "ConfigError"
+pub const CONFIG_HINT: str = "Fix the file so it matches the schema.json shipped with @r5n/sisyphus, then run the command again"
+
+/// The dependency sections of a `package.json`, in the order Sisyphus reads them.
+pub const DEPENDENCY_KINDS: [str; 4] = ["dependencies", "devDependencies", "optionalDependencies", "peerDependencies"]
+
+pub struct ChangelogConfig {
+    pub append: bool = false
+    pub filename: str = "CHANGELOG.md"
+    pub generate: bool = true
+    pub package_header: str = "{emoji} {version} ({date})"
+    pub root: bool = false
+    pub root_header: str = "{date} - {packages}"
+    pub sections: Vec<(str, str)> = []
+}
+
+pub struct CommitConfig {
+    pub author: str = ""
+    pub email: Option<str> = .None
+    pub message: str = ""
+}
+
+pub struct CommitsSkip {
+    pub authors: Vec<str> = []
+    pub message_patterns: Vec<str> = []
+}
+
+pub struct PrSkip {
+    pub authors: Vec<str> = []
+    pub labels: Vec<str> = []
+    pub title_patterns: Vec<str> = []
+}
+
+pub struct PrConfig {
+    pub label_mapping: Vec<(str, str)> = []
+    pub skip: PrSkip = PrSkip {}
+}
+
+pub struct DependentsConfig {
+    pub kinds: Vec<str> = []
+    /// `always` or `outOfRange`.
+    pub update_internal: str = "always"
+}
+
+pub struct ProviderConfig {
+    /// `github` or `gitlab`.
+    pub kind: str
+    pub host: Option<str> = .None
+    pub api_url: Option<str> = .None
+}
+
+pub struct BuildConfig {
+    pub command: Vec<str> = []
+    pub outputs: Vec<str> = []
+    pub root: Vec<Vec<str>> = []
+}
+
+pub struct ReleaseConfig {
+    pub build: BuildConfig = BuildConfig {}
+    pub create_release: bool = false
+    pub npm: bool = false
+    /// Seconds to wait for published versions to appear on the registry; `0` skips the check.
+    pub npm_visibility_timeout: f64 = 0.0
+    pub push: bool = false
+    pub tags: bool = false
+}
+
+pub struct PackageRelease {
+    pub old_version: str
+    pub new_version: str
+}
+
+pub struct CurrentRelease {
+    pub packages: Vec<(str, PackageRelease)> = []
+    pub plan_hash: str = ""
+    pub source_hash: str = ""
+    pub stone_ids: Vec<str> = []
+    pub timestamp: str = ""
+}
+
+pub struct LastStone {
+    pub commit: str = ""
+    pub date: str = ""
+}
+
+/// The settings of `.sisyphus/config.json` merged over the defaults and validated.
+pub struct Config {
+    pub schema: str = SCHEMA_URL
+    pub changelog: ChangelogConfig = ChangelogConfig {}
+    pub commit: CommitConfig = CommitConfig {}
+    pub commits_skip: CommitsSkip = CommitsSkip {}
+    pub current_release: Option<CurrentRelease> = .None
+    pub dependents: DependentsConfig = DependentsConfig {}
+    pub sisyphus_dir: str = DEFAULT_CONFIG_DIR
+    pub ignore: Vec<str> = []
+    pub last_stone: LastStone = LastStone {}
+    pub pr: PrConfig = PrConfig {}
+    pub provider: Option<ProviderConfig> = .None
+    pub release: ReleaseConfig = ReleaseConfig {}
+    pub single: bool = false
+    pub stones_path: Option<str> = .None
+    pub tag: str = DEFAULT_NPM_TAG
+}
+
+/// The default settings as the JSON document the TypeScript sisyphus merges a file over.
+priv fn default_doc() -> std.json.Value {
+    let sections = jstr_map([
+        ("breaking", "Breaking changes"),
+        ("build", "Build"),
+        ("chore", "Chores"),
+        ("ci", "CI"),
+        ("dependencies", "Dependency updates"),
+        ("docs", "Documentation"),
+        ("feat", "Features"),
+        ("fix", "Bug fixes"),
+        ("other", "Other changes"),
+        ("perf", "Performance"),
+        ("refactor", "Refactoring"),
+        ("style", "Styling"),
+        ("test", "Tests"),
+    ])
+    let changelog = std.json.object()
+    changelog.push("append", jbool(false))
+    changelog.push("filename", jstr("CHANGELOG.md"))
+    changelog.push("generate", jbool(true))
+    changelog.push("packageHeader", jstr("{emoji} {version} ({date})"))
+    changelog.push("root", jbool(false))
+    changelog.push("rootHeader", jstr("{date} - {packages}"))
+    changelog.push("sections", sections)
+    let commit = jstr_map([("author", "r5n-bot"), ("email", "r5n-bot@users.noreply.github.com"), ("message", "chore(release): {versions}")])
+    let commits_skip = std.json.object()
+    commits_skip.push("authors", jstrs(["r5n-bot[bot]"]))
+    commits_skip.push("messagePatterns", jstrs(["^chore\\(release\\):", "^chore: add stone"]))
+    let commits = std.json.object()
+    commits.push("skip", commits_skip.finish())
+    let dependents = std.json.object()
+    dependents.push("kinds", jstrs(DEPENDENCY_KINDS))
+    dependents.push("updateInternal", jstr("always"))
+    let label_mapping = jstr_map([
+        ("breaking", "major"),
+        ("breaking-change", "major"),
+        ("bug", "patch"),
+        ("chore", "patch"),
+        ("docs", "patch"),
+        ("enhancement", "minor"),
+        ("feature", "minor"),
+        ("fix", "patch"),
+    ])
+    let pr_skip = std.json.object()
+    pr_skip.push("authors", jstrs(["r5n-bot[bot]"]))
+    pr_skip.push("labels", jstrs(["sisyphus-release", "skip-stone"]))
+    pr_skip.push("titlePatterns", jstrs(["^chore\\(release\\):"]))
+    let pr = std.json.object()
+    pr.push("labelMapping", label_mapping)
+    pr.push("skip", pr_skip.finish())
+    let build = std.json.object()
+    build.push("command", jstrs(["bun", "run", "build"]))
+    build.push("outputs", jstrs([]))
+    build.push("root", jlist([]))
+    let release = std.json.object()
+    release.push("build", build.finish())
+    release.push("createRelease", jbool(false))
+    release.push("npm", jbool(false))
+    release.push("npmVisibilityTimeout", std.json.Value.from_u64(0))
+    release.push("push", jbool(false))
+    release.push("tags", jbool(false))
+    let doc = std.json.object()
+    doc.push("$$schema", jstr(SCHEMA_URL))
+    doc.push("changelog", changelog.finish())
+    doc.push("commit", commit)
+    doc.push("commits", commits.finish())
+    doc.push("dependents", dependents.finish())
+    doc.push("ignore", jstrs([]))
+    doc.push("lastStone", jstr_map([("commit", ""), ("date", "")]))
+    doc.push("pr", pr.finish())
+    doc.push("release", release.finish())
+    doc.push("single", jbool(false))
+    doc.push("sisyphusDir", jstr(DEFAULT_CONFIG_DIR))
+    doc.push("tag", jstr(DEFAULT_NPM_TAG))
+    doc.finish()
+}
+
+/// The path of the config file under the project `root`.
+priv fn config_path(root: str) -> str {
+    std.path.join(std.path.join(root, DEFAULT_CONFIG_DIR), CONFIG_FILE)
+}
+
+priv fn invalid(path: str, expected: str) -> Fault {
+    Fault { tag: INVALID_CONFIG_TAG, message: "$path must be $expected", hint: CONFIG_HINT }
+}
+
+priv fn read_failure(path: str, cause: str) -> Fault {
+    Fault { tag: CONFIG_ERROR_TAG, message: "Cannot read config at $path: $cause", hint: "Repair the file and try again", causes: [cause.clone()] }
+}
+
+/// The file's own document, `.None` when there is no file; malformed JSON and anything but an
+/// object fail with `ConfigError`.
+priv fn read_file_doc(root: str) -> Option<std.json.Value> needs { std.sys.Fs } fails { Fault } {
+    let path = config_path(root)
+    let text: str = try { std.sys.Fs.read_text(path)? } catch {
+        std.sys.IoError { kind, .. } => {
+            if kind is .NotFound { return .None }
+            fail read_failure(path, kind.message())
+        },
+        std.Malformed { .. } => fail read_failure(path, "the file is not UTF-8"),
+    }
+    let doc: std.json.Value = try { std.json.Value.parse(text)? } catch {
+        std.json.Bad { .. } => fail read_failure(path, "the file is not valid JSON"),
+    }
+    if !is_object(doc) { fail read_failure(path, "Config must be an object") }
+    .Some(doc)
+}
+
+/// The settings for the project at `root`: the file merged over the defaults and validated, or
+/// the defaults when there is no file. Like cli-core, any failure of the file is a `ConfigError`
+/// `Cannot read config at <path>: <reason>` whose cause is the reason.
+priv fn load_config(root: str) -> Config needs { std.sys.Fs } fails { Fault } {
+    let merged: std.json.Value = match read_file_doc(root)? {
+        .Some(doc) => deep_merge(default_doc(), doc),
+        .None => return parse_config(default_doc())?,
+    }
+    try { parse_config(merged)? } catch {
+        Fault { message, .. } => fail read_failure(config_path(root), message),
+    }
+}
+
+/// Whether the project at `root` has a config file.
+priv fn config_exists(root: str) -> bool needs { std.sys.Fs } {
+    std.sys.Fs.exists(config_path(root)) ?? false
+}
+
+/// Fails with `NotInitialised` unless the project at `root` has a config file.
+priv fn require_initialised(root: str) needs { std.sys.Fs } fails { Fault } {
+    if config_exists(root) { return }
+    fail Fault { tag: "NotInitialised", message: "No Sisyphus config found at ${config_path(root)}", hint: "Run 'sis init' in the project root first" }
+}
+
+/// One setting to save: the key path and its new value, or `.None` to remove the key.
+pub struct ConfigChange {
+    pub path: Vec<str>
+    pub value: Option<std.json.Value>
+}
+
+/// `doc` with `change` applied.
+priv fn apply_change(doc: std.json.Value, change: ConfigChange) -> std.json.Value {
+    match change.value {
+        .Some(v) => with_path(doc, change.path, v),
+        .None => {
+            if change.path.is_empty() { return doc.clone() }
+            if change.path.len() == 1 { return without_key(doc, change.path[0]) }
+            let parent_path = change.path[..change.path.len() - 1]
+            let .Some(parent) = value_at(doc, parent_path) else { return doc.clone() }
+            with_path(doc, parent_path, without_key(parent, change.path[change.path.len() - 1]))
+        },
+    }
+}
+
+/// The value at the key path `path` of `doc`.
+priv fn value_at(doc: std.json.Value, path: [str]) -> Option<std.json.Value> {
+    if path.is_empty() { return .Some(doc.clone()) }
+    let .Some(inner) = field(doc, path[0]) else { return .None }
+    value_at(inner, path[1..])
+}
+
+/// Saves `changes` to the config file of `root` under an exclusive lock on `<path>.lock`, which
+/// is removed again before the lock is released. An existing file keeps its key order and every
+/// key not changed; a new file holds `$$schema` and only the settings that differ from the
+/// defaults, key by key. A symlinked config is written at the end of its links, as cli-core does.
+/// Fails with `ConfigError` when the existing file cannot be read or the new one cannot be written.
+priv fn save_config(root: str, changes: [ConfigChange]) needs { std.sys.Fs } fails { Fault } {
+    let path = config_path(root)
+    let dir: str = std.path.parent(path) ?? "."
+    let lock_path = "$path.lock"
+    let fd: std.os.Fd = try {
+        std.sys.Fs.make_dir_all(dir)?
+        acquire_lock(lock_path)?
+    } catch {
+        std.sys.IoError { kind, .. } => fail save_failure(path, kind.message()),
+    }
+    let result = try save_locked(root, changes)
+    let removed = try std.sys.Fs.remove(lock_path)
+    std.sys.Fs.close_quiet(move fd)
+    result?
+    if removed is .Err(std.sys.IoError { kind, .. }) && !(kind is .NotFound) {
+        fail save_failure(lock_path, kind.message())
+    }
+}
+
+/// An open descriptor of `path` holding an exclusive `flock`, taken only once the name still
+/// refers to the file that was locked: a holder removes the lock file before releasing it, so a
+/// waiter that wakes up on the removed file opens the name again.
+priv fn acquire_lock(path: str) -> std.os.Fd needs { std.sys.Fs } fails { std.sys.IoError } {
+    loop {
+        let fd: std.os.Fd = std.sys.Fs.open(path, .ReadWriteCreateNoFollow)?
+        let same: Result<bool, std.sys.IoError> = try {
+            std.sys.Fs.lock(fd, .Exclusive)?
+            let held = std.sys.Fs.stat_fd(fd)?
+            let named = try std.sys.Fs.stat(path)
+            match named {
+                .Ok(now) => now.inode == held.inode && now.dev == held.dev,
+                .Err(_) => false,
+            }
+        }
+        match same {
+            .Ok(true) => return fd,
+            .Ok(false) => std.sys.Fs.close_quiet(move fd),
+            .Err(e) => {
+                std.sys.Fs.close_quiet(move fd)
+                fail e.clone()
+            },
+        }
+    }
+}
+
+/// `path` with every symbolic link at its end followed, relative targets against the link's
+/// directory; the first name that is not a link, existing or not.
+priv fn follow_links(path: str) -> str needs { std.sys.Fs } {
+    loop (current: str = path.clone(), hops: u64 = 0) {
+        if hops >= MAX_LINK_HOPS { break current }
+        let st = try std.sys.Fs.lstat(current)
+        let is_link = match st {
+            .Ok(s) => s.kind is .Symlink,
+            .Err(_) => false,
+        }
+        if !is_link { break current }
+        let target: str = std.sys.Fs.read_link(current) ?? ""
+        if target.is_empty() { break current }
+        let next: str = if target.starts_with("/") { target } else { std.path.join(std.path.parent(current) ?? ".", target) }
+        continue(next, hops + 1)
+    }
+}
+
+const MAX_LINK_HOPS: u64 = 40
+
+/// The members of `value` that differ from `default`, key by key for objects; `.None` when
+/// nothing differs.
+priv fn diff_from(default: std.json.Value, value: std.json.Value) -> Option<std.json.Value> {
+    if !is_object(default) || !is_object(value) {
+        return if default == value { .None } else { .Some(value.clone()) }
+    }
+    let out: Vec<(str, std.json.Value)> = []
+    for pair in members(value) {
+        let base: std.json.Value = field(default, pair.0) ?? std.json.Value.Null
+        let changed: Option<std.json.Value> = if base is .Null { .Some(pair.1.clone()) } else { diff_from(base, pair.1) }
+        if changed is .Some(v) { out.push((pair.0.clone(), v)) }
+    }
+    if out.is_empty() { .None } else { .Some(from_members(out)) }
+}
+
+priv fn save_locked(root: str, changes: [ConfigChange]) needs { std.sys.Fs } fails { Fault } {
+    let path = config_path(root)
+    let existing = read_file_doc(root)?
+    let doc: std.json.Value = match existing {
+        .Some(d) => {
+            let edited = d.clone()
+            for change in changes {
+                edited = apply_change(edited, change)
+            }
+            edited
+        },
+        .None => {
+            let full = default_doc()
+            for change in changes {
+                full = apply_change(full, change)
+            }
+            let fresh = std.json.object().finish()
+            fresh = with_key(fresh, "$$schema", field(full, "$$schema") ?? jstr(SCHEMA_URL))
+            let diff: std.json.Value = diff_from(default_doc(), full) ?? jempty()
+            for pair in members(diff) {
+                if pair.0 != "$$schema" { fresh = with_key(fresh, pair.0, pair.1) }
+            }
+            fresh
+        },
+    }
+    write_config_doc(follow_links(path), doc)?
+}
+
+priv fn save_failure(path: str, cause: str) -> Fault {
+    Fault {
+        tag: CONFIG_ERROR_TAG,
+        message: "Cannot save config at $path: $cause",
+        hint: "Check that ${std.path.parent(path) ?? "."} is writable and that no other process is saving the file",
+        causes: [cause.clone()],
+    }
+}
+
+/// Writes `doc` at `path` through a temporary file renamed into place, creating its directory.
+priv fn write_config_doc(path: str, doc: std.json.Value) needs { std.sys.Fs } fails { Fault } {
+    try {
+        std.sys.Fs.make_dir_all(std.path.parent(path) ?? ".")?
+        std.sys.Fs.write_atomic(path, std.bytes.of_str(json_text(doc)))?
+    } catch {
+        std.sys.IoError { kind, .. } => fail save_failure(path, kind.message()),
+    }
+}
+
+// Validation, in the order of the TypeScript schema so the first broken key is the same one.
+
+priv fn object_at(v: std.json.Value, path: str) -> std.json.Value fails { Fault } {
+    if !is_object(v) { fail invalid(path, "an object") }
+    v.clone()
+}
+
+priv fn need(v: std.json.Value, key: str) -> std.json.Value {
+    field(v, key) ?? std.json.Value.Null
+}
+
+priv fn text_at(v: std.json.Value, key: str, path: str) -> str fails { Fault } {
+    let .Str { value } = need(v, key) else { fail invalid(path, "a string") }
+    value.clone()
+}
+
+priv fn optional_text_at(v: std.json.Value, key: str, path: str) -> Option<str> fails { Fault } {
+    let .Some(found) = field(v, key) else { return .None }
+    let .Str { value } = found else { fail invalid(path, "a string") }
+    .Some(value.clone())
+}
+
+priv fn flag_at(v: std.json.Value, key: str, path: str) -> bool fails { Fault } {
+    let .Bool { value } = need(v, key) else { fail invalid(path, "a boolean") }
+    value
+}
+
+priv fn texts_of(v: std.json.Value, path: str, expected: str) -> Vec<str> fails { Fault } {
+    let .List { items } = v else { fail invalid(path, expected) }
+    let out: Vec<str> = []
+    for i in 0..items.len() {
+        let .Str { value } = items[i] else { fail invalid(path, expected) }
+        out.push(value.clone())
+    }
+    out
+}
+
+priv fn texts_at(v: std.json.Value, key: str, path: str) -> Vec<str> fails { Fault } {
+    texts_of(need(v, key), path, "an array of strings")?
+}
+
+priv fn text_map_at(v: std.json.Value, key: str, path: str, expected: str, allowed: [str]) -> Vec<(str, str)> fails { Fault } {
+    let found = need(v, key)
+    if !is_object(found) { fail invalid(path, expected) }
+    let out: Vec<(str, str)> = []
+    for pair in members(found) {
+        let .Str { value } = pair.1 else { fail invalid(path, expected) }
+        if !allowed.is_empty() && !contains_str(allowed, value) { fail invalid(path, expected) }
+        out.push((pair.0.clone(), value.clone()))
+    }
+    out
+}
+
+const BUMP_NAMES: [str; 3] = ["major", "minor", "patch"]
+const NO_LIMIT: [str; 0] = []
+
+priv fn parse_changelog(v: std.json.Value) -> ChangelogConfig fails { Fault } {
+    let c = object_at(need(v, "changelog"), "changelog")?
+    ChangelogConfig {
+        append: flag_at(c, "append", "changelog.append")?,
+        filename: text_at(c, "filename", "changelog.filename")?,
+        generate: flag_at(c, "generate", "changelog.generate")?,
+        package_header: text_at(c, "packageHeader", "changelog.packageHeader")?,
+        root: flag_at(c, "root", "changelog.root")?,
+        root_header: text_at(c, "rootHeader", "changelog.rootHeader")?,
+        sections: text_map_at(c, "sections", "changelog.sections", "an object of strings", NO_LIMIT)?,
+    }
+}
+
+priv fn parse_current_release(v: std.json.Value) -> Option<CurrentRelease> fails { Fault } {
+    let .Some(found) = field(v, "currentRelease") else { return .None }
+    let c = object_at(found, "currentRelease")?
+    let packages_doc = need(c, "packages")
+    if !is_object(packages_doc) { fail invalid("currentRelease.packages", "an object") }
+    let packages: Vec<(str, PackageRelease)> = []
+    for pair in members(packages_doc) {
+        let p = object_at(pair.1, "currentRelease.packages.*")?
+        let new_version = text_at(p, "newVersion", "currentRelease.packages.*.newVersion")?
+        let old_version = text_at(p, "oldVersion", "currentRelease.packages.*.oldVersion")?
+        packages.push((pair.0.clone(), PackageRelease { old_version, new_version }))
+    }
+    .Some(CurrentRelease {
+        packages,
+        plan_hash: text_at(c, "planHash", "currentRelease.planHash")?,
+        source_hash: text_at(c, "sourceHash", "currentRelease.sourceHash")?,
+        stone_ids: texts_at(c, "stoneIds", "currentRelease.stoneIds")?,
+        timestamp: text_at(c, "timestamp", "currentRelease.timestamp")?,
+    })
+}
+
+priv fn parse_dependents(v: std.json.Value) -> DependentsConfig fails { Fault } {
+    let d = object_at(need(v, "dependents"), "dependents")?
+    let kinds = texts_of(need(d, "kinds"), "dependents.kinds", "an array of dependency sections")?
+    for kind in kinds {
+        if !contains_str(DEPENDENCY_KINDS, kind) { fail invalid("dependents.kinds", "an array of dependency sections") }
+    }
+    let .Str { value } = need(d, "updateInternal") else { fail invalid("dependents.updateInternal", "\"always\" or \"outOfRange\"") }
+    if value != "always" && value != "outOfRange" { fail invalid("dependents.updateInternal", "\"always\" or \"outOfRange\"") }
+    DependentsConfig { kinds, update_internal: value.clone() }
+}
+
+priv fn parse_pr(v: std.json.Value) -> PrConfig fails { Fault } {
+    let p = object_at(need(v, "pr"), "pr")?
+    let label_mapping = text_map_at(p, "labelMapping", "pr.labelMapping", "an object of \"major\", \"minor\" or \"patch\"", BUMP_NAMES)?
+    let s = object_at(need(p, "skip"), "pr.skip")?
+    PrConfig {
+        label_mapping,
+        skip: PrSkip {
+            authors: texts_at(s, "authors", "pr.skip.authors")?,
+            labels: texts_at(s, "labels", "pr.skip.labels")?,
+            title_patterns: texts_at(s, "titlePatterns", "pr.skip.titlePatterns")?,
+        },
+    }
+}
+
+priv fn parse_release(v: std.json.Value) -> ReleaseConfig fails { Fault } {
+    let r = object_at(need(v, "release"), "release")?
+    let b = object_at(need(r, "build"), "release.build")?
+    let command = texts_at(b, "command", "release.build.command")?
+    let outputs = texts_at(b, "outputs", "release.build.outputs")?
+    let .List { items } = need(b, "root") else { fail invalid("release.build.root", "an array of string arrays") }
+    let root: Vec<Vec<str>> = []
+    for i in 0..items.len() {
+        root.push(texts_of(items[i], "release.build.root", "an array of string arrays")?)
+    }
+    let create_release = flag_at(r, "createRelease", "release.createRelease")?
+    let npm = flag_at(r, "npm", "release.npm")?
+    let .Number { .. } = need(r, "npmVisibilityTimeout") else { fail invalid("release.npmVisibilityTimeout", "a number") }
+    let timeout: f64 = need(r, "npmVisibilityTimeout").as_f64() ?? 0.0
+    ReleaseConfig {
+        build: BuildConfig { command, outputs, root },
+        create_release,
+        npm,
+        npm_visibility_timeout: timeout,
+        push: flag_at(r, "push", "release.push")?,
+        tags: flag_at(r, "tags", "release.tags")?,
+    }
+}
+
+/// The settings `merged` holds, or the first key, in the TypeScript schema's order, that breaks
+/// the schema (`InvalidConfig`).
+priv fn parse_config(merged: std.json.Value) -> Config fails { Fault } {
+    let v = object_at(merged, "config")?
+    let schema = text_at(v, "$$schema", "$$schema")?
+    let changelog = parse_changelog(v)?
+    let c = object_at(need(v, "commit"), "commit")?
+    let commit = CommitConfig {
+        author: text_at(c, "author", "commit.author")?,
+        email: optional_text_at(c, "email", "commit.email")?,
+        message: text_at(c, "message", "commit.message")?,
+    }
+    let commits = object_at(need(v, "commits"), "commits")?
+    let skip = object_at(need(commits, "skip"), "commits.skip")?
+    let commits_skip = CommitsSkip {
+        authors: texts_at(skip, "authors", "commits.skip.authors")?,
+        message_patterns: texts_at(skip, "messagePatterns", "commits.skip.messagePatterns")?,
+    }
+    let current_release = parse_current_release(v)?
+    let dependents = parse_dependents(v)?
+    let ignore = texts_at(v, "ignore", "ignore")?
+    let ls = object_at(need(v, "lastStone"), "lastStone")?
+    let last_stone = LastStone { commit: text_at(ls, "commit", "lastStone.commit")?, date: text_at(ls, "date", "lastStone.date")? }
+    let pr = parse_pr(v)?
+    let provider = parse_provider(v)?
+    let release = parse_release(v)?
+    Config {
+        schema,
+        changelog,
+        commit,
+        commits_skip,
+        current_release,
+        dependents,
+        ignore,
+        last_stone,
+        pr,
+        provider,
+        release,
+        single: flag_at(v, "single", "single")?,
+        sisyphus_dir: text_at(v, "sisyphusDir", "sisyphusDir")?,
+        stones_path: optional_text_at(v, "stonesPath", "stonesPath")?,
+        tag: text_at(v, "tag", "tag")?,
+    }
+}
+
+// The provider setting.
+
+const HOST_EXPECTED: str = "a host name such as git.example.com, optionally with a port"
+const API_URL_EXPECTED: str = "an http(s) URL without credentials, query or fragment"
+const MAX_PORT_DIGITS: u64 = 5
+
+priv fn is_lower_alnum(b: u8) -> bool {
+    (b >= 'a' && b <= 'z') || (b >= '0' && b <= '9')
+}
+
+priv fn is_digit(b: u8) -> bool {
+    b >= '0' && b <= '9'
+}
+
+/// Whether `host` matches `^[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?(?::\d{1,5})?$`.
+priv fn is_host_name(host: str) -> bool {
+    let colon: u64 = host.find(":") ?? host.len()
+    let name: view str = host[..colon]
+    if name.is_empty() || !is_lower_alnum(name.byte(0)) || !is_lower_alnum(name.byte(name.len() - 1)) { return false }
+    for i in 0..name.len() {
+        let b = name.byte(i)
+        if !is_lower_alnum(b) && b != '.' && b != '-' { return false }
+    }
+    if colon == host.len() { return true }
+    let port: view str = host[colon + 1..]
+    if port.is_empty() || port.len() > MAX_PORT_DIGITS { return false }
+    for i in 0..port.len() {
+        if !is_digit(port.byte(i)) { return false }
+    }
+    true
+}
+
+/// `raw` as a normalised host name: trimmed and lower-cased.
+priv fn normalise_host(raw: str) -> Option<str> {
+    let host = js_trim(raw).lower()
+    if is_host_name(host) { .Some(host) } else { .None }
+}
+
+/// Whether `host` is a host `URL.parse` accepts in an http(s) URL: a bracketed IPv6 address or
+/// a name without the characters URLs forbid in a host, optionally with a port up to 65535.
+priv fn is_url_host(host: str) -> bool {
+    if host.starts_with("[") {
+        let close: u64 = host.find("]") ?? 0
+        if close < 2 { return false }
+        let tail: str = host[close + 1..].clone()
+        return tail.is_empty() || (tail.starts_with(":") && is_port(tail[1..]))
+    }
+    let colon: u64 = host.find(":") ?? host.len()
+    let name: str = host[..colon].clone()
+    if name.is_empty() { return false }
+    for i in 0..name.len() {
+        let b = name.byte(i)
+        if b <= ' ' || b == '#' || b == '%' || b == '/' || b == '<' || b == '>' || b == '?' || b == '@' || b == '[' || b == '\\' || b == ']' || b == '^' || b == '|' { return false }
+    }
+    colon == host.len() || is_port(host[colon + 1..])
+}
+
+priv fn is_port(text: str) -> bool {
+    if text.is_empty() { return true }
+    if text.len() > MAX_PORT_DIGITS { return false }
+    for i in 0..text.len() {
+        if !is_digit(text.byte(i)) { return false }
+    }
+    (std.num.parse_u64(text) ?? MAX_PORT + 1) <= MAX_PORT
+}
+
+const MAX_PORT: u64 = 65535
+
+/// `raw` as an http(s) API base: lower-case scheme and host, no default port and no trailing
+/// slash; `.None` for another scheme, credentials, a query, a fragment or no host.
+priv fn normalise_api_url(raw: str) -> Option<str> {
+    let trimmed = js_trim(raw)
+    let lower = trimmed.lower()
+    let scheme: str = if lower.starts_with("https://") { "https" } else if lower.starts_with("http://") { "http" } else { return .None }
+    let rest: str = trimmed[scheme.len() + 3..].clone()
+    if rest.contains("?") || rest.contains("#") { return .None }
+    let slash: u64 = rest.find("/") ?? rest.len()
+    let authority = rest[..slash].lower()
+    if authority.is_empty() || authority.contains("@") { return .None }
+    let default_port = if scheme == "https" { ":443" } else { ":80" }
+    let bare: str = if authority.ends_with(":") { authority[..authority.len() - 1].clone() } else { authority.clone() }
+    let host: str = if bare.ends_with(default_port) { bare[..bare.len() - default_port.len()].clone() } else { bare.clone() }
+    if !is_url_host(host) { return .None }
+    let path: str = rest[slash..].clone()
+    let out = "$scheme://$host$path"
+    loop {
+        if !out.ends_with("/") { break }
+        out = out[..out.len() - 1].clone()
+    }
+    .Some(out)
+}
+
+priv fn parse_provider(v: std.json.Value) -> Option<ProviderConfig> fails { Fault } {
+    let .Some(found) = field(v, "provider") else { return .None }
+    let p = object_at(found, "provider")?
+    let api_url: Option<str> = match field(p, "apiUrl") {
+        .Some(raw) => {
+            let .Str { value } = raw else { fail invalid("provider.apiUrl", API_URL_EXPECTED) }
+            let .Some(url) = normalise_api_url(value) else { fail invalid("provider.apiUrl", API_URL_EXPECTED) }
+            .Some(url)
+        },
+        .None => .None,
+    }
+    let host: Option<str> = match field(p, "host") {
+        .Some(raw) => {
+            let .Str { value } = raw else { fail invalid("provider.host", HOST_EXPECTED) }
+            let .Some(h) = normalise_host(value) else { fail invalid("provider.host", HOST_EXPECTED) }
+            .Some(h)
+        },
+        .None => .None,
+    }
+    let kind = str_field(p, "type")
+    if kind != "github" && kind != "gitlab" { fail invalid("provider.type", "\"github\" or \"gitlab\"") }
+    if kind == "github" && api_url.is_some() {
+        fail Fault { tag: INVALID_CONFIG_TAG, message: "provider.apiUrl is only used with GitLab", hint: "Remove it; gh derives the GitHub API from provider.host" }
+    }
+    .Some(ProviderConfig { kind, host, api_url })
+}
+
+/// The directory of stones: `stonesPath`, else `<sisyphusDir>/stones`, relative to the root.
+priv fn stones_dir(config: Config) -> str {
+    match config.stones_path {
+        .Some(p) => if p.is_empty() { std.path.join(sisyphus_dir(config), "stones") } else { p.clone() },
+        .None => std.path.join(sisyphus_dir(config), "stones"),
+    }
+}
+
+/// The Sisyphus directory relative to the root.
+priv fn sisyphus_dir(config: Config) -> str {
+    if config.sisyphus_dir.is_empty() { DEFAULT_CONFIG_DIR.clone() } else { config.sisyphus_dir.clone() }
+}
+
+/// The directory of archived stones relative to the root.
+priv fn released_dir(config: Config) -> str {
+    std.path.join(sisyphus_dir(config), "released")
+}

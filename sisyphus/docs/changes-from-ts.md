@@ -1,0 +1,24 @@
+# Changes from the TypeScript sisyphus
+
+The Blood sisyphus keeps the features, `_tag`s, messages and JSON documents of the TypeScript one (`packages/sisyphus`) unless a row below says otherwise. Each row gives the difference and why it was made.
+
+## Configuration
+
+| Difference | Reason |
+| --- | --- |
+| A new project's `.sisyphus/config.json` holds only `$schema` and the settings that differ from the defaults, instead of every default (about 90 lines). | Both versions merge the file over the same defaults, so the short file means the same thing, and a person reads only what their project changed. |
+| The keys `plugins`, `scripts`, `stones` and `changelog.template` are accepted and ignored: they are neither validated nor written. | Nothing in the TypeScript sisyphus reads them; validating unused keys only produced errors for settings with no effect. |
+| Saving changes only the keys a command sets, keeps the file's key order and keys Sisyphus does not know, and writes two-space JSON through a temporary file renamed into place. Unlike cli-core's `updateJson`, a file indented another way is rewritten with two spaces. | Re-encoding the document is simpler and deterministic; the order and every key a person wrote are kept, which is what readers of a diff care about. |
+| A save does not keep a custom file mode (the new file gets the default mode). It serialises with an exclusive `flock` on `<path>.lock` instead of cli-core's lock file with a pid; the lock file is removed before the lock is released, and a waiter that wakes up on a removed lock file takes the lock again, so no lock file stays in the work tree. A symlinked config is written at the end of its links, also when that file does not exist yet, as cli-core does. | `std.sys.Fs.write_atomic` replaces the file; the config holds no secret, so its mode carries no meaning. `flock` is released by the kernel when a process dies, so no stale-lock recovery is needed. |
+| `provider.apiUrl` is normalised by Sisyphus itself rather than by the WHATWG `URL` parser: scheme and host lower-cased, an empty or default port and trailing slashes removed; another scheme, credentials, a query, a fragment, an empty host, a character `URL` forbids in a host or a port above 65535 refused; bracketed IPv6 hosts accepted. | Blood has no `URL` parser; the check accepts the hosts `URL.parse` accepts in http(s) URLs and covers every case the TypeScript tests and docs name. Percent-encoding, IDNA and `..` segments are kept as written instead of being normalised, and a bare trailing `?` or `#` is refused where `URL.parse` accepts it; surrounding white space is trimmed first. |
+
+## Workspace scan
+
+| Difference | Reason |
+| --- | --- |
+| Packages are listed in path order, whatever the order of the `workspaces` patterns and of the directory listing. | Bun's glob scan returns files in file-system order, so the TypeScript order could differ between machines; a fixed order makes `check`, plans and release commits reproducible. |
+| The scan descends only into directories that can still match a pattern (`packages/*/package.json` never walks below `packages/<name>`), and never into `node_modules`, dot directories or symbolic links to directories; a pattern whose fixed part names `node_modules` matches nothing. | A faster scan on large repositories with build outputs. Like Bun's scan, which follows no links and whose matches under `node_modules` the TypeScript scanner dropped, so the same packages are found. A symbolic link to a `package.json` file is read like the file. |
+| A workspace directory that exists but cannot be listed fails with `_tag` `WorkspaceUnreadable` naming it; a missing one is skipped. | A package must never drop out of a release silently because its directory is unreadable. |
+| A workspace `package.json` without a `name` fails with `_tag` `InvalidPackage` naming the file. | The TypeScript scanner kept such a package under the name `undefined`. |
+| The scan's failures carry their own `_tag`s and hints: `NoWorkspaces`, `PackageUnreadable` (`Could not read <file>`, also for a malformed member or single-mode `package.json`, where the TypeScript scanner surfaced the raw JSON parse error), `DuplicatePackage` (with a hint to rename one) and `InvalidPackage`. The TypeScript scanner threw untagged errors with the same messages. | A workflow can tell the failures apart by `_tag`; the messages are unchanged. |
+| Workspace patterns are read like paths: `./` prefixes, `.` segments and empty segments are dropped, so `packages/*/`, `./tools` and `.` name `packages/<name>`, `tools` and the root. | The same reading as Bun's glob, written down so that no pattern silently matches nothing. |

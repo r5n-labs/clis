@@ -1,0 +1,158 @@
+namespace sisyphus
+
+/// `value` as a JSON string.
+priv fn jstr(value: str) -> std.json.Value {
+    .Str { value: value.clone() }
+}
+
+/// `value` as a JSON boolean.
+priv fn jbool(value: bool) -> std.json.Value {
+    .Bool { value }
+}
+
+/// `items` as a JSON array of strings.
+priv fn jstrs(items: [str]) -> std.json.Value {
+    let out = std.buf.new<std.json.Value>()
+    for item in items {
+        out.push(jstr(item))
+    }
+    .List { items: move out }
+}
+
+/// `items` as a JSON array.
+priv fn jlist(move items: Vec<std.json.Value>) -> std.json.Value {
+    let out = std.buf.new<std.json.Value>()
+    for item in move items {
+        out.push(move item)
+    }
+    .List { items: move out }
+}
+
+/// `pairs` as a JSON object of strings, in order.
+priv fn jstr_map(pairs: [(str, str)]) -> std.json.Value {
+    let o = std.json.object()
+    for pair in pairs {
+        o.push(pair.0, jstr(pair.1))
+    }
+    o.finish()
+}
+
+/// An empty JSON object.
+priv fn jempty() -> std.json.Value {
+    std.json.object().finish()
+}
+
+/// Whether `v` is a JSON object.
+priv fn is_object(v: std.json.Value) -> bool {
+    v is .Object { .. }
+}
+
+/// The members of the object `v` in their order, a repeated key keeping its first position and
+/// its last value as `JSON.parse` does; empty when `v` is not an object.
+priv fn members(v: std.json.Value) -> Vec<(str, std.json.Value)> {
+    let out: Vec<(str, std.json.Value)> = []
+    let .Object { keys, values } = v else { return out }
+    for i in 0..keys.len() {
+        let key = keys[i].clone()
+        let value = values[i].clone()
+        let index = out.find_index { m => m.0 == key }
+        if index is .Some(at) {
+            std.mem.replace(mut out[at], (key, value))
+        } else {
+            out.push((key, value))
+        }
+    }
+    out
+}
+
+/// The object holding `pairs` in order.
+priv fn from_members(pairs: Vec<(str, std.json.Value)>) -> std.json.Value {
+    let o = std.json.object()
+    for pair in pairs {
+        o.push(pair.0, pair.1)
+    }
+    o.finish()
+}
+
+/// The value at `key` of the object `v`.
+priv fn field(v: std.json.Value, key: str) -> Option<std.json.Value> {
+    let .Some(found) = v.get_view(key) else { return .None }
+    .Some(found.to_owned())
+}
+
+/// The string at `key` of `v`, or `""`.
+priv fn str_field(v: std.json.Value, key: str) -> str {
+    let .Some(found) = v.get_view(key) else { return "" }
+    found.as_str() ?? ""
+}
+
+/// The strings of the array at `key` of `v`; items that are not strings are skipped.
+priv fn strs_field(v: std.json.Value, key: str) -> Vec<str> {
+    let .Some(list) = v.get_view(key) else { return [] }
+    strs_of(list)
+}
+
+/// The strings of the array `v`; items that are not strings are skipped.
+priv fn strs_of(v: std.json.Value) -> Vec<str> {
+    let out: Vec<str> = []
+    let .List { items } = v else { return out }
+    for i in 0..items.len() {
+        if items[i].as_str() is .Some(s) { out.push(s) }
+    }
+    out
+}
+
+/// `v` with `key` set to `value`: an existing key keeps its position, a new one goes last. A
+/// value that is not an object becomes one.
+priv fn with_key(v: std.json.Value, key: str, value: std.json.Value) -> std.json.Value {
+    let pairs = members(v)
+    let index = pairs.find_index { m => m.0 == key }
+    if index is .Some(at) {
+        std.mem.replace(mut pairs[at], (key.clone(), value.clone()))
+    } else {
+        pairs.push((key.clone(), value.clone()))
+    }
+    from_members(pairs)
+}
+
+/// `v` without `key`.
+priv fn without_key(v: std.json.Value, key: str) -> std.json.Value {
+    let pairs = members(v)
+    pairs.retain { m => m.0 != key }
+    from_members(pairs)
+}
+
+/// `v` with the value at the key path `path` set to `value`, creating objects on the way.
+priv fn with_path(v: std.json.Value, path: [str], value: std.json.Value) -> std.json.Value {
+    if path.is_empty() { return value.clone() }
+    if path.len() == 1 { return with_key(v, path[0], value) }
+    let inner: std.json.Value = field(v, path[0]) ?? jempty()
+    with_key(v, path[0], with_path(inner, path[1..], value))
+}
+
+/// `over` merged into `base` the way cli-core's `deepMerge` does: objects merge key by key, with
+/// the keys of `base` first and new keys after them; anything else in `over` replaces.
+priv fn deep_merge(base: std.json.Value, over: std.json.Value) -> std.json.Value {
+    if !is_object(base) || !is_object(over) { return over.clone() }
+    let pairs = members(base)
+    for pair in members(over) {
+        let index = pairs.find_index { m => m.0 == pair.0 }
+        if index is .Some(at) {
+            let merged = deep_merge(pairs[at].1, pair.1)
+            std.mem.replace(mut pairs[at], (pair.0.clone(), merged))
+        } else {
+            pairs.push(pair.clone())
+        }
+    }
+    from_members(pairs)
+}
+
+/// `v` as two-space indented JSON with a final newline, the layout of `JSON.stringify(v, null, 2)`.
+priv fn json_text(v: std.json.Value) -> str {
+    "${std.json.encode_pretty(v)}\n"
+}
+
+/// `text` as a JSON string literal.
+priv fn quote(text: str) -> str {
+    std.json.encode(jstr(text))
+}

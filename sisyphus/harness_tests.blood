@@ -1,0 +1,27 @@
+namespace sisyphus
+
+priv const MEM_ROOT: str = "/work/repo"
+
+/// Writes `text` at `path` in the active file system, making its directory first.
+priv fn put(path: str, text: str) needs { std.sys.Fs } fails { std.sys.IoError } {
+    std.sys.Fs.make_dir_all(std.path.parent(path) ?? "/")?
+    std.sys.Fs.write(path, std.bytes.of_str(text))?
+}
+
+/// The text at `path` in the active file system, or `""`.
+priv fn file_text(path: str) -> str needs { std.sys.Fs } {
+    std.sys.Fs.read_text(path) ?? ""
+}
+
+/// The failure of `r`, or an empty fault when it succeeded.
+priv fn fault_of<T>(move r: Result<T, Fault>) -> Fault {
+    match move r {
+        .Ok(_) => Fault { tag: "", message: "" },
+        .Err(f) => f,
+    }
+}
+
+/// The JSON document `text` holds, or `null`.
+priv fn doc_of(text: str) -> std.json.Value {
+    std.json.Value.parse(text) ?? std.json.Value.Null
+}

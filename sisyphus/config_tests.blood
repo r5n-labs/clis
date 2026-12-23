@@ -1,0 +1,279 @@
+namespace sisyphus
+
+priv const MEM_CONFIG: str = "/work/repo/.sisyphus/config.json"
+
+/// The failure `parse_config` gives for the defaults with `over` merged on top, or an empty
+/// fault when they are valid.
+priv fn parse_problem(over: str) -> Fault {
+    let merged = deep_merge(default_doc(), doc_of(over))
+    fault_of(try parse_config(merged))
+}
+
+/// The provider `over` gives, parsed on top of the defaults.
+priv fn provider_of(over: str) -> Option<ProviderConfig> {
+    let merged = deep_merge(default_doc(), doc_of(over))
+    match (try parse_config(merged)) {
+        .Ok(c) => c.provider,
+        .Err(_) => .None,
+    }
+}
+
+test "config: a missing file gives the TypeScript defaults" {
+    provide { std.sys.MemFs } {
+        let c = load_config(MEM_ROOT)?
+        assert c.tag == "latest"
+        assert !c.single
+        assert c.commit.author == "r5n-bot"
+        assert c.commit.email == .Some("r5n-bot@users.noreply.github.com")
+        assert c.commit.message == "chore(release): {versions}"
+        assert c.changelog.generate && !c.changelog.append && !c.changelog.root
+        assert c.changelog.filename == "CHANGELOG.md"
+        assert c.changelog.package_header == "{emoji} {version} ({date})"
+        assert c.changelog.sections.len() == 13
+        assert c.changelog.sections[0] == ("breaking", "Breaking changes")
+        assert c.pr.label_mapping.len() == 8
+        assert c.pr.skip.labels == ["sisyphus-release", "skip-stone"]
+        assert c.commits_skip.message_patterns == ["^chore\\(release\\):", "^chore: add stone"]
+        assert c.dependents.kinds == ["dependencies", "devDependencies", "optionalDependencies", "peerDependencies"]
+        assert c.dependents.update_internal == "always"
+        assert c.release.build.command == ["bun", "run", "build"]
+        assert !c.release.npm && !c.release.tags && !c.release.push && !c.release.create_release
+        assert c.release.npm_visibility_timeout == 0.0
+        assert c.provider.is_none() && c.current_release.is_none()
+        assert stones_dir(c) == ".sisyphus/stones"
+        assert released_dir(c) == ".sisyphus/released"
+    }
+}
+
+test "config: a file merges over the defaults like deepMerge" {
+    provide { std.sys.MemFs } {
+        put(MEM_CONFIG, "{\"pr\":{\"labelMapping\":{\"custom\":\"minor\",\"bug\":\"minor\"}},\"commits\":{\"skip\":{\"authors\":[\"bot\"]}},\"release\":{\"npmVisibilityTimeout\":30},\"stonesPath\":\"changes\"}")?
+        let c = load_config(MEM_ROOT)?
+        assert c.pr.label_mapping.len() == 9
+        assert c.pr.label_mapping.contains(("bug", "minor"))
+        assert c.pr.label_mapping.contains(("custom", "minor"))
+        assert c.pr.label_mapping.contains(("feature", "minor"))
+        assert c.commits_skip.authors == ["bot"]
+        assert c.commits_skip.message_patterns.len() == 2
+        assert c.release.npm_visibility_timeout == 30.0
+        assert c.release.build.command == ["bun", "run", "build"]
+        assert stones_dir(c) == "changes"
+    }
+}
+
+test "config: a wrongly typed key fails with InvalidConfig and the TypeScript wording" {
+    let cases: Vec<(str, str)> = [
+        ("{\"tag\":1}", "tag must be a string"),
+        ("{\"single\":\"yes\"}", "single must be a boolean"),
+        ("{\"changelog\":{\"append\":\"yes\"}}", "changelog.append must be a boolean"),
+        ("{\"changelog\":{\"sections\":{\"feat\":1}}}", "changelog.sections must be an object of strings"),
+        ("{\"changelog\":[]}", "changelog must be an object"),
+        ("{\"commit\":{\"email\":null}}", "commit.email must be a string"),
+        ("{\"commits\":{\"skip\":{\"authors\":\"bot\"}}}", "commits.skip.authors must be an array of strings"),
+        ("{\"dependents\":{\"kinds\":[\"scripts\"]}}", "dependents.kinds must be an array of dependency sections"),
+        ("{\"dependents\":{\"updateInternal\":\"never\"}}", "dependents.updateInternal must be \"always\" or \"outOfRange\""),
+        ("{\"ignore\":[1]}", "ignore must be an array of strings"),
+        ("{\"lastStone\":{\"commit\":5}}", "lastStone.commit must be a string"),
+        ("{\"pr\":{\"labelMapping\":{\"x\":\"huge\"}}}", "pr.labelMapping must be an object of \"major\", \"minor\" or \"patch\""),
+        ("{\"release\":{\"npmVisibilityTimeout\":\"5\"}}", "release.npmVisibilityTimeout must be a number"),
+        ("{\"release\":{\"build\":{\"root\":[[\"a\"],\"b\"]}}}", "release.build.root must be an array of string arrays"),
+        ("{\"release\":{\"build\":{\"command\":\"bun\"}}}", "release.build.command must be an array of strings"),
+        ("{\"currentRelease\":{\"packages\":{\"a\":{}}}}", "currentRelease.packages.*.newVersion must be a string"),
+        ("{\"currentRelease\":{\"packages\":[]}}", "currentRelease.packages must be an object"),
+        ("{\"stonesPath\":3}", "stonesPath must be a string"),
+    ]
+    for case in cases {
+        let f = parse_problem(case.0)
+        assert f.tag == "InvalidConfig"
+        assert f.message == case.1
+        assert f.hint == CONFIG_HINT
+    }
+}
+
+test "config: reading a broken file reports ConfigError with the reason as its cause" {
+    provide { std.sys.MemFs } {
+        put(MEM_CONFIG, "{\"tag\":1}")?
+        let f = fault_of(try load_config(MEM_ROOT))
+        assert f.tag == "ConfigError"
+        assert f.message == "Cannot read config at $MEM_CONFIG: tag must be a string"
+        assert f.hint == "Repair the file and try again"
+        assert f.causes == ["tag must be a string"]
+        put(MEM_CONFIG, "{\"provider\":{\"type\":\"github\",\"apiUrl\":\"https://api.example.com\"}}")?
+        let g = fault_of(try load_config(MEM_ROOT))
+        assert g.tag == "ConfigError"
+        assert g.causes == ["provider.apiUrl is only used with GitLab"]
+        put(MEM_CONFIG, "{\"tag\": ")?
+        let h = fault_of(try load_config(MEM_ROOT))
+        assert h.tag == "ConfigError"
+        assert h.message.starts_with("Cannot read config at $MEM_CONFIG: ")
+        put(MEM_CONFIG, "[]")?
+        let i = fault_of(try load_config(MEM_ROOT))
+        assert i.message == "Cannot read config at $MEM_CONFIG: Config must be an object"
+    }
+}
+
+test "config: the unused keys plugins, scripts, stones and changelog.template are accepted" {
+    let f = parse_problem("{\"plugins\":\"x\",\"scripts\":1,\"stones\":{},\"changelog\":{\"template\":5}}")
+    assert f.tag == ""
+}
+
+test "config: provider is optional and normalises the host and the API URL" {
+    assert provider_of("{}").is_none()
+    let p = provider_of("{\"provider\":{\"apiUrl\":\"https://Git.Example.com/api/v4/\",\"host\":\" Git.Example.com:8443 \",\"type\":\"gitlab\"}}")
+    let .Some(found) = p else { assert false; return }
+    assert found.kind == "gitlab"
+    assert found.host == .Some("git.example.com:8443")
+    assert found.api_url == .Some("https://git.example.com/api/v4")
+    let q = provider_of("{\"provider\":{\"apiUrl\":\"HTTPS://git.example.com:443//\",\"type\":\"gitlab\"}}")
+    assert (q ?? ProviderConfig { kind: "" }).api_url == .Some("https://git.example.com")
+}
+
+test "config: provider refusals" {
+    let cases: Vec<(str, str)> = [
+        ("{\"type\":\"bitbucket\"}", "provider.type must be \"github\" or \"gitlab\""),
+        ("{\"host\":\"https://git.example.com\",\"type\":\"github\"}", "provider.host must be a host name such as git.example.com, optionally with a port"),
+        ("{\"host\":\"git.example.com/path\",\"type\":\"gitlab\"}", "provider.host must be a host name such as git.example.com, optionally with a port"),
+        ("{\"host\":\"git.example.com:123456\",\"type\":\"gitlab\"}", "provider.host must be a host name such as git.example.com, optionally with a port"),
+        ("{\"apiUrl\":\"ftp://git.example.com/api\",\"type\":\"gitlab\"}", "provider.apiUrl must be an http(s) URL without credentials, query or fragment"),
+        ("{\"apiUrl\":\"https://user:secret@git.example.com/api\",\"type\":\"gitlab\"}", "provider.apiUrl must be an http(s) URL without credentials, query or fragment"),
+        ("{\"apiUrl\":\"https://git.example.com/api?x=1\",\"type\":\"gitlab\"}", "provider.apiUrl must be an http(s) URL without credentials, query or fragment"),
+        ("{\"apiUrl\":\"https://api.example.com\",\"type\":\"github\"}", "provider.apiUrl is only used with GitLab"),
+        ("\"github\"", "provider must be an object"),
+    ]
+    for case in cases {
+        let f = parse_problem("{\"provider\":${case.0}}")
+        assert f.message == case.1
+        assert f.tag == "InvalidConfig"
+    }
+}
+
+test "config: saving keeps the file's key order and keys it does not know" {
+    provide { std.sys.MemFs } {
+        put(MEM_CONFIG, "{\"tag\":\"next\",\"custom\":{\"keep\":true},\"lastStone\":{\"date\":\"d0\",\"commit\":\"c0\"}}")?
+        save_config(MEM_ROOT, [
+            ConfigChange { path: ["lastStone", "commit"], value: .Some(jstr("abc")) },
+            ConfigChange { path: ["release", "npm"], value: .Some(jbool(true)) },
+        ])?
+        let expected = "{\n  \"tag\": \"next\",\n  \"custom\": {\n    \"keep\": true\n  },\n  \"lastStone\": {\n    \"date\": \"d0\",\n    \"commit\": \"abc\"\n  },\n  \"release\": {\n    \"npm\": true\n  }\n}\n"
+        assert file_text(MEM_CONFIG) == expected
+        let c = load_config(MEM_ROOT)?
+        assert c.tag == "next" && c.release.npm && c.last_stone.commit == "abc"
+        save_config(MEM_ROOT, [ConfigChange { path: ["custom"], value: .None }])?
+        assert !file_text(MEM_CONFIG).contains("custom")
+    }
+}
+
+test "config: a new config holds only the schema and the settings that differ from the defaults" {
+    provide { std.sys.MemFs } {
+        assert !config_exists(MEM_ROOT)
+        save_config(MEM_ROOT, [
+            ConfigChange { path: ["tag"], value: .Some(jstr("latest")) },
+            ConfigChange { path: ["single"], value: .Some(jbool(true)) },
+            ConfigChange { path: ["lastStone"], value: .Some(jstr_map([("commit", "abc"), ("date", "2026-01-01")])) },
+        ])?
+        let doc = doc_of(file_text(MEM_CONFIG))
+        let keys = members(doc)
+        assert keys.len() == 3
+        assert keys[0].0 == "$$schema" && keys[1].0 == "lastStone" && keys[2].0 == "single"
+        assert file_text(MEM_CONFIG).ends_with("}\n")
+        let c = load_config(MEM_ROOT)?
+        assert c.single && c.tag == "latest" && c.last_stone.commit == "abc"
+        assert c.changelog.sections.len() == 13
+    }
+}
+
+test "config: require_initialised fails with NotInitialised until a config exists" {
+    provide { std.sys.MemFs } {
+        let f = fault_of(try require_initialised(MEM_ROOT))
+        assert f.tag == "NotInitialised"
+        assert f.message == "No Sisyphus config found at $MEM_CONFIG"
+        assert f.hint == "Run 'sis init' in the project root first"
+        put(MEM_CONFIG, "{}")?
+        assert fault_of(try require_initialised(MEM_ROOT)).tag == ""
+    }
+}
+
+test "config: saving on disk creates the directory, replaces the file atomically and leaves no lock file" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("sis-config")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let root = t.path()
+        save_config(root, [ConfigChange { path: ["tag"], value: .Some(jstr("beta")) }])?
+        assert load_config(root)?.tag == "beta"
+        save_config(root, [ConfigChange { path: ["single"], value: .Some(jbool(true)) }])?
+        let c = load_config(root)?
+        assert c.tag == "beta" && c.single
+        let leftovers: Vec<str> = []
+        for e in std.sys.Fs.list(std.path.join(root, ".sisyphus"))? {
+            leftovers.push(e.name.clone())
+        }
+        assert leftovers == ["config.json"]
+    }
+}
+
+test "config: a symlinked config is saved at its target, also when the target does not exist yet" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("sis-config-link")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let root = t.path()
+        std.sys.Fs.make_dir_all(std.path.join(root, ".sisyphus"))?
+        std.sys.Fs.make_dir_all(std.path.join(root, "shared"))?
+        std.sys.Fs.symlink("../shared/sis.json", config_path(root))?
+        save_config(root, [ConfigChange { path: ["tag"], value: .Some(jstr("next")) }])?
+        assert std.sys.Fs.lstat(config_path(root))?.kind is .Symlink
+        assert file_text(std.path.join(root, "shared/sis.json")).contains("\"next\"")
+        save_config(root, [ConfigChange { path: ["single"], value: .Some(jbool(true)) }])?
+        assert std.sys.Fs.lstat(config_path(root))?.kind is .Symlink
+        let c = load_config(root)?
+        assert c.tag == "next" && c.single
+    }
+}
+
+test "config: a new config compares objects key by key with the defaults" {
+    provide { std.sys.MemFs } {
+        let release = std.json.object()
+        release.push("npm", jbool(true))
+        release.push("tags", jbool(false))
+        release.push("push", jbool(false))
+        save_config(MEM_ROOT, [ConfigChange { path: ["release"], value: .Some(release.finish()) }])?
+        let doc = doc_of(file_text(MEM_CONFIG))
+        assert members(doc).len() == 2
+        let saved: std.json.Value = field(doc, "release") ?? std.json.Value.Null
+        assert members(saved).len() == 1
+        assert str_field(doc, "$$schema") == SCHEMA_URL
+        let c = load_config(MEM_ROOT)?
+        assert c.release.npm && c.release.build.command == ["bun", "run", "build"]
+    }
+}
+
+test "config: the API URL accepts every host URL.parse accepts in http(s) URLs" {
+    assert normalise_api_url("http://[::1]:8080/api/v4/") == .Some("http://[::1]:8080/api/v4")
+    assert normalise_api_url("http://My_GitLab/api/v4") == .Some("http://my_gitlab/api/v4")
+    assert normalise_api_url("https://gitlab.example.com./api") == .Some("https://gitlab.example.com./api")
+    assert normalise_api_url("https://gitlab.example.com:70000/api").is_none()
+    assert normalise_api_url("https://gitlab.example.com:8443") == .Some("https://gitlab.example.com:8443")
+    assert normalise_api_url("http://gitlab.example.com:80/") == .Some("http://gitlab.example.com")
+    assert normalise_api_url("https:///api").is_none()
+}
+
+test "config: a new config keeps a $$schema the command sets, and the API URL is trimmed first" {
+    provide { std.sys.MemFs } {
+        save_config(MEM_ROOT, [ConfigChange { path: ["$$schema"], value: .Some(jstr("./schema.json")) }])?
+        assert str_field(doc_of(file_text(MEM_CONFIG)), "$$schema") == "./schema.json"
+    }
+    assert normalise_api_url("  https://git.example.com/api/ ") == .Some("https://git.example.com/api")
+}
+
+test "config: a config path that cannot be read fails instead of giving the defaults" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("sis-config-denied")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let root = t.path()
+        put(config_path(root), "{}")?
+        chmod("000", std.path.join(root, ".sisyphus"))?
+        let f = fault_of(try load_config(root))
+        chmod("755", std.path.join(root, ".sisyphus"))?
+        assert f.tag == "ConfigError"
+        assert f.message.starts_with("Cannot read config at ")
+    }
+}
