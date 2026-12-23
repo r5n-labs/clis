@@ -160,6 +160,8 @@ priv fn rendered_value(text: str, e: JsonEntry, version: str) -> str {
 /// `text` with the top-level `version` set to `version`, every other byte kept as
 /// `@r5n/cli-core`'s `updateJson` keeps it.
 priv fn set_version(text: str, version: str) -> str {
+    let parsed = try std.json.Value.parse(text)
+    if parsed is .Ok(doc) && doc.get_view(VERSION_KEY) is .Some(current) && current.as_str() == .Some(version.clone()) { return text.clone() }
     let layout = json_layout(text)
     let entries = layout.entries
     let space: str = if layout.start + 1 < text.len() && is_js_space(char_at(text, layout.start + 1).0) { " " } else { "" }

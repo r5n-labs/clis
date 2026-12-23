@@ -4,12 +4,16 @@ priv fn manifest_pkg(file: str, version: str) -> Bumped {
     Bumped { pkg: Package { name: "fixture", version: "", file: file.clone() }, bump: .Patch, new_version: version.clone() }
 }
 
-/// Writes `content` as a manifest, sets `version` through the writer and returns the file.
-priv fn update_manifest(content: str, version: str) -> str needs { std.sys.Fs } fails { Fault, std.sys.IoError } {
-    put("$MEM_ROOT/package.json", content)?
+/// Writes `content` as a real manifest file, sets `version` through the writer and returns the
+/// file's new text.
+priv fn update_manifest(content: str, version: str) -> str needs { std.sys.Fs, std.sys.Env } fails { Fault, std.sys.IoError } {
+    let t = std.r#test.TempDir.with_prefix("sis-writer")?
+    defer std.r#test.TempDir.close_quiet(move t)
+    let root = t.path()
+    put("$root/package.json", content)?
     let originals: Vec<ManifestOriginal> = []
-    write_versions(MEM_ROOT, [manifest_pkg("package.json", version)], mut originals)?
-    file_text("$MEM_ROOT/package.json")
+    write_versions(root, [manifest_pkg("package.json", version)], mut originals)?
+    file_text("$root/package.json")
 }
 
 priv fn replaced(text: str, from: str, to: str) -> str {
@@ -17,14 +21,14 @@ priv fn replaced(text: str, from: str, to: str) -> str {
 }
 
 test "writer: surrounding formatting is kept exactly" {
-    provide { std.sys.MemFs } {
+    provide { std.sys.Host } {
         let content = "{\n  \"bin\": { \"hydra\": \"dist/cli.js\" },\n  \"files\": [\"dist\", \"LICENSE\"],\n  \"name\": \"@r5n/hydra\",\n  \"version\": \"0.8.0\"\n}\n"
         assert update_manifest(content, "0.9.0")? == replaced(content, "\"0.8.0\"", "\"0.9.0\"")
     }
 }
 
 test "writer: tabs, compact one-line manifests and CRLF stay intact" {
-    provide { std.sys.MemFs } {
+    provide { std.sys.Host } {
         assert update_manifest("{\"name\":\"x\",\"version\":\"1.0.0\"}", "1.0.1")? == "{\"name\":\"x\",\"version\":\"1.0.1\"}"
         assert update_manifest("{\n\t\"name\": \"x\",\n\t\"version\": \"1.0.0\"\n}\n", "2.0.0")? == "{\n\t\"name\": \"x\",\n\t\"version\": \"2.0.0\"\n}\n"
         assert update_manifest("{\r\n  \"name\": \"x\",\r\n  \"version\": \"1.0.0\"\r\n}\r\n", "1.1.0")? == "{\r\n  \"name\": \"x\",\r\n  \"version\": \"1.1.0\"\r\n}\r\n"
@@ -32,7 +36,7 @@ test "writer: tabs, compact one-line manifests and CRLF stay intact" {
 }
 
 test "writer: nested, array and dependency version strings are left alone" {
-    provide { std.sys.MemFs } {
+    provide { std.sys.Host } {
         let nested = "{\n  \"engines\": {\n    \"version\": \"9.9.9\"\n  },\n  \"version\": \"1.0.0\"\n}\n"
         assert update_manifest(nested, "1.0.1")? == replaced(nested, "\"1.0.0\"", "\"1.0.1\"")
         let array = "{\n  \"keywords\": [\n    \"version\"\n  ],\n  \"version\": \"1.0.0\"\n}\n"
@@ -45,7 +49,7 @@ test "writer: nested, array and dependency version strings are left alone" {
 }
 
 test "writer: a missing version is inserted with the manifest's separator and colon" {
-    provide { std.sys.MemFs } {
+    provide { std.sys.Host } {
         assert update_manifest("{\n  \"name\": \"x\"\n}\n", "1.0.0")? == "{\n  \"name\": \"x\",\n  \"version\": \"1.0.0\"\n}\n"
         assert update_manifest("{\"name\":\"x\"}", "1.0.0")? == "{\"name\":\"x\",\"version\":\"1.0.0\"}"
         assert update_manifest("{ \"name\": \"x\", \"private\": true }", "1.0.0")? == "{ \"name\": \"x\", \"private\": true, \"version\": \"1.0.0\" }"
@@ -59,7 +63,7 @@ test "writer: a missing version is inserted with the manifest's separator and co
 }
 
 test "writer: every supported shape stays valid JSON with the new version" {
-    provide { std.sys.MemFs } {
+    provide { std.sys.Host } {
         for shape in ["{\"version\":\"1.0.0\",\"name\":\"a\"}", "{\n  \"version\": \"1.0.0\"\n}\n", "{\n  \"a\": { \"b\": [1, 2] },\n  \"version\": \"1.0.0\"\n}\n", "{\"version\":1}"] {
             let text = update_manifest(shape, "3.4.5")?
             let doc = std.json.Value.parse(text) catch {
@@ -88,6 +92,11 @@ test "writer: duplicate versions collapse to the effective one and rollback rest
             rollback_versions(originals)?
             assert file_text("$root/package.json") == c.0
         }
+        let current = "{\"version\":\"0.0.1\",\"version\":\"1.0.1\"}"
+        put("$root/package.json", current)?
+        let kept: Vec<ManifestOriginal> = []
+        write_versions(root, [manifest_pkg("package.json", "1.0.1")], mut kept)?
+        assert file_text("$root/package.json") == current
     }
 }
 

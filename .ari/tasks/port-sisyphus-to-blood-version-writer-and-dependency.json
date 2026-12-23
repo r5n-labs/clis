@@ -171,6 +171,143 @@
       "stage": "implement",
       "testHashes": {},
       "treeHash": "d33de4bfe95b417f0431c10f6ebdf19433635ad2"
+    },
+    {
+      "at": "2026-12-23T10:17:00.759Z",
+      "gates": [
+        {
+          "checks": [
+            {
+              "command": "claude -p {prompt} --tools Read,Grep,Glob --permission-mode dontAsk --strict-mcp-config --model opus",
+              "durationMs": 66115,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "review:claude",
+              "ok": true,
+              "outputSha256": "3da4f70c6ab88c92535031c3b6484c5c9083a1096fa575a504d1f5c1d948429a",
+              "outputTail": "{\"verdict\":\"pass\",\"findings\":[{\"severity\":\"info\",\"file\":\"sisyphus/writer.blood\",\"line\":191,\"summary\":\"For an empty root object that spans lines, `updateJson` passes the detected indent to `JSON.stringify`, which cuts a string indent to 10 characters. `set_version` inserts the full `json_indent(text)`. The bytes therefore differ when the first indented line starts with more than 10 tabs or spaces, for example an empty manifest whose closing brace is indented 12 spaces. The case is very unlikely in practice, but it contradicts the 'byte for byte' claim in docs/changes-from-ts.md. Cap the indent at 10 characters or document the difference.\"},{\"severity\":\"info\",\"file\":null,\"line\":null,\"summary\":\"This verdict comes from reading the Blood code and tests against the TypeScript sources and tests. The `blood`, `graph`, `writer` and `all` checks and the invariants were not run in this review, because only read and search tools were available.\"}]}",
+              "timedOut": false
+            }
+          ],
+          "details": [
+            "info sisyphus/writer.blood:191: For an empty root object that spans lines, `updateJson` passes the detected indent to `JSON.stringify`, which cuts a string indent to 10 characters. `set_version` inserts the full `json_indent(text)`. The bytes therefore differ when the first indented line starts with more than 10 tabs or spaces, for example an empty manifest whose closing brace is indented 12 spaces. The case is very unlikely in practice, but it contradicts the 'byte for byte' claim in docs/changes-from-ts.md. Cap the indent at 10 characters or document the difference.",
+            "info: This verdict comes from reading the Blood code and tests against the TypeScript sources and tests. The `blood`, `graph`, `writer` and `all` checks and the invariants were not run in this review, because only read and search tools were available."
+          ],
+          "gate": "review",
+          "ok": true,
+          "summary": "the review agent claude passed the change"
+        },
+        {
+          "checks": [
+            {
+              "command": "cd sisyphus && ~/.blood/bin/blood check && ~/.blood/bin/blood lint *.blood",
+              "durationMs": 1198,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "blood",
+              "ok": true,
+              "outputSha256": "42f28ae80f29c5a70816de34f4e884c892348b7ed7eb147f1f2f7e1a5d0afe77",
+              "outputTail": "ok: check\nsisyphus.update_manifest: advice lint[unused_needs] (sisyphus.update_manifest): `needs { std.sys.Clock }` is never used: no service op, call, closure or layer in `sisyphus.update_manifest` reaches it | fix: drop `std.sys.Clock` from the `needs` row so callers stop providing it, or allow `unused_needs` in blood-lint.json\nsisyphus.update_manifest: advice lint[unused_needs] (sisyphus.update_manifest): `needs { std.sys.Process }` is never used: no service op, call, closure or layer in `sisyphus.update_manifest` reaches it | fix: drop `std.sys.Process` from the `needs` row so callers stop providing it, or allow `unused_needs` in blood-lint.json\nsisyphus.update_manifest: advice lint[unused_needs] (sisyphus.update_manifest): `needs { std.sys.Random }` is never used: no service op, call, closure or layer in `sisyphus.update_manifest` reaches it | fix: drop `std.sys.Random` from the `needs` row so callers stop providing it, or allow `unused_needs` in blood-lint.json\nsisyphus.update_manifest: advice lint[unused_fails] (sisyphus.update_manifest): `fails { std.os.Errno }` is never raised: nothing in `sisyphus.update_manifest` fails with or propagates it | fix: drop `std.os.Errno` from the `fails` row, or allow `unused_fails` in blood-lint.json",
+              "timedOut": false
+            },
+            {
+              "command": "sh sisyphus/scripts/test.sh -k graph:",
+              "durationMs": 2383,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "graph",
+              "ok": true,
+              "outputSha256": "bf668c330b96b7337cc24c8a2fc273deb145348dba3e0592baed91c01c6bfd6f",
+              "outputTail": "ok: built sisyphus.main -> .build/sisyphus\nok listed=0 picked=20 executed=0 passed=20 failed=0 skipped=0 refused=0 cached=20",
+              "timedOut": false
+            },
+            {
+              "command": "sh sisyphus/scripts/test.sh -k writer:",
+              "durationMs": 1499,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "writer",
+              "ok": true,
+              "outputSha256": "581c4347ab2ff973f1b25caf23d5a3479cc043208042caaf9be00872dfac9829",
+              "outputTail": "ok: built sisyphus.main -> .build/sisyphus\nok listed=0 picked=8 executed=8 passed=8 failed=0 skipped=0 refused=0",
+              "timedOut": false
+            },
+            {
+              "command": "sh sisyphus/scripts/test.sh",
+              "durationMs": 3755,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "all",
+              "ok": true,
+              "outputSha256": "602793583a5cbcb8e3a61e7cf3e0f29c9820ec6153b1e8c2293ff8da37017f0d",
+              "outputTail": "ok: built sisyphus.main -> .build/sisyphus\nok listed=0 picked=135 executed=69 passed=135 failed=0 skipped=0 refused=0 cached=66",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "checks",
+          "ok": true,
+          "summary": "4 of 4 checks passed"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun check",
+              "durationMs": 401,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[0]",
+              "ok": true,
+              "outputSha256": "54f22c4c8eaaf8cc3bdde6c08f6c26db6291ca7d9d5177f965b3ab4fe960240f",
+              "outputTail": "note: tsconfig.json has no files of its own. Checked the projects it references, like tsc -b.\n✓ No type errors in 1,555 files across 7 projects [870.53ms]",
+              "timedOut": false
+            },
+            {
+              "command": "bun biome check",
+              "durationMs": 2100,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[1]",
+              "ok": true,
+              "outputSha256": "0f6f049f8279ac6b42cbf0ee89169f9681d64507c3d124031e4b74048676de90",
+              "outputTail": "Checked 1410 files in 1879ms. No fixes applied.",
+              "timedOut": false
+            },
+            {
+              "command": "bun run lint:size",
+              "durationMs": 242,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[2]",
+              "ok": true,
+              "outputSha256": "b257d92c4e199095fdb34f1361537c033a7756994d618b009595f47fce26083a",
+              "outputTail": "$ bun tools/scripts/check-file-size.ts\nChecked 1312 tracked TypeScript files; none exceeds 1000 lines.",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "invariants",
+          "ok": true,
+          "summary": "3 of 3 invariants passed"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "8 changed files inside the scope"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "locked",
+          "ok": true,
+          "summary": "272 locked files unchanged"
+        }
+      ],
+      "stage": "review",
+      "testHashes": {},
+      "treeHash": "2beb8f7c5c1c3d1e021bda408a3fcfb6ef77d0ff"
     }
   ],
   "gatesHash": "8df452e3eacb7c84eaedfe04a1f297cb4f01dfcbb823373de3783173e1972122",
@@ -216,147 +353,24 @@
       "detail": "attempt 1 of 5: review",
       "stage": "review",
       "type": "failed"
+    },
+    {
+      "at": "2026-12-23T10:17:00.759Z",
+      "by": null,
+      "detail": null,
+      "stage": "review",
+      "type": "done"
     }
   ],
   "id": "port-sisyphus-to-blood-version-writer-and-dependency",
-  "journalStats": null,
-  "knowledgeUsed": [],
-  "lastFailure": {
-    "at": "2026-12-23T10:14:57.290Z",
-    "gates": [
-      {
-        "checks": [
-          {
-            "command": "claude -p {prompt} --tools Read,Grep,Glob --permission-mode dontAsk --strict-mcp-config --model opus",
-            "durationMs": 77419,
-            "exitCode": 0,
-            "expect": "pass",
-            "name": "review:claude",
-            "ok": false,
-            "outputSha256": "cb1f500e5865df3e2580c6ce77efab7c20ea9460d966784c4cdf2478318dd571",
-            "outputTail": "{\"verdict\":\"fail\",\"findings\":[{\"severity\":\"major\",\"file\":\"sisyphus/writer_tests.blood\",\"line\":8,\"summary\":\"AC-4 requires `tests/services/PackageUpdater.test.ts` to be \\\"ported against real files\\\", and the design says the port uses `std.r#test.TempDir`. Only the duplicate-version case does. Every other ported case runs in `std.sys.MemFs` through `update_manifest`: surrounding formatting, tabs and compact manifests, nested version, version in an array, dependency named version, escaped neighbours, missing version and valid JSON shapes. The TypeScript tests write and read real files for all of them. Run `update_manifest` in a `TempDir` under `std.sys.Host` so these cases exercise the real file system as the criterion states.\"},{\"severity\":\"minor\",\"file\":\"sisyphus/writer.blood\",\"line\":174,\"summary\":\"`set_version` differs from `updateJson` when the manifest has duplicate keys and its effective version already equals the new one. `updateJson`'s `render` returns the original text when `JSON.stringify(node.value) === JSON.stringify(updated)`, so `{\\\"version\\\":\\\"0.0.1\\\",\\\"version\\\":\\\"1.0.1\\\"}` set to 1.0.1 stays byte-identical. The Blood version takes the rebuild path and collapses the duplicates. Normal bumps always move to a later version, so a roll should not reach this. However, `docs/changes-from-ts.md` claims duplicate keys follow `updateJson` \\\"byte for byte\\\" and does not list the difference. Return the text unchanged when the effective version already matches, or document it.\"}]}",
-            "timedOut": false
-          }
-        ],
-        "details": [
-          "major sisyphus/writer_tests.blood:8: AC-4 requires `tests/services/PackageUpdater.test.ts` to be \"ported against real files\", and the design says the port uses `std.r#test.TempDir`. Only the duplicate-version case does. Every other ported case runs in `std.sys.MemFs` through `update_manifest`: surrounding formatting, tabs and compact manifests, nested version, version in an array, dependency named version, escaped neighbours, missing version and valid JSON shapes. The TypeScript tests write and read real files for all of them. Run `update_manifest` in a `TempDir` under `std.sys.Host` so these cases exercise the real file system as the criterion states.",
-          "minor sisyphus/writer.blood:174: `set_version` differs from `updateJson` when the manifest has duplicate keys and its effective version already equals the new one. `updateJson`'s `render` returns the original text when `JSON.stringify(node.value) === JSON.stringify(updated)`, so `{\"version\":\"0.0.1\",\"version\":\"1.0.1\"}` set to 1.0.1 stays byte-identical. The Blood version takes the rebuild path and collapses the duplicates. Normal bumps always move to a later version, so a roll should not reach this. However, `docs/changes-from-ts.md` claims duplicate keys follow `updateJson` \"byte for byte\" and does not list the difference. Return the text unchanged when the effective version already matches, or document it."
-        ],
-        "gate": "review",
-        "ok": false,
-        "summary": "the review agent claude failed the change"
-      },
-      {
-        "checks": [
-          {
-            "command": "cd sisyphus && ~/.blood/bin/blood check && ~/.blood/bin/blood lint *.blood",
-            "durationMs": 230,
-            "exitCode": 0,
-            "expect": "pass",
-            "name": "blood",
-            "ok": true,
-            "outputSha256": "cf5f7af56b1518784fd558f2590a5116bb10ba155c477f5245eb4365abc6b95b",
-            "outputTail": "ok: check\nok: 0 lint findings",
-            "timedOut": false
-          },
-          {
-            "command": "sh sisyphus/scripts/test.sh -k graph:",
-            "durationMs": 126,
-            "exitCode": 0,
-            "expect": "pass",
-            "name": "graph",
-            "ok": true,
-            "outputSha256": "bf668c330b96b7337cc24c8a2fc273deb145348dba3e0592baed91c01c6bfd6f",
-            "outputTail": "ok: built sisyphus.main -> .build/sisyphus\nok listed=0 picked=20 executed=0 passed=20 failed=0 skipped=0 refused=0 cached=20",
-            "timedOut": false
-          },
-          {
-            "command": "sh sisyphus/scripts/test.sh -k writer:",
-            "durationMs": 815,
-            "exitCode": 0,
-            "expect": "pass",
-            "name": "writer",
-            "ok": true,
-            "outputSha256": "581c4347ab2ff973f1b25caf23d5a3479cc043208042caaf9be00872dfac9829",
-            "outputTail": "ok: built sisyphus.main -> .build/sisyphus\nok listed=0 picked=8 executed=8 passed=8 failed=0 skipped=0 refused=0",
-            "timedOut": false
-          },
-          {
-            "command": "sh sisyphus/scripts/test.sh",
-            "durationMs": 3135,
-            "exitCode": 0,
-            "expect": "pass",
-            "name": "all",
-            "ok": true,
-            "outputSha256": "602793583a5cbcb8e3a61e7cf3e0f29c9820ec6153b1e8c2293ff8da37017f0d",
-            "outputTail": "ok: built sisyphus.main -> .build/sisyphus\nok listed=0 picked=135 executed=69 passed=135 failed=0 skipped=0 refused=0 cached=66",
-            "timedOut": false
-          }
-        ],
-        "details": [],
-        "gate": "checks",
-        "ok": true,
-        "summary": "4 of 4 checks passed"
-      },
-      {
-        "checks": [
-          {
-            "command": "bun check",
-            "durationMs": 486,
-            "exitCode": 0,
-            "expect": "pass",
-            "name": "invariants[0]",
-            "ok": true,
-            "outputSha256": "2ae3c8dc5eacf979103c138f858674e0cc2e03614eb700c2e85a254875a1ee90",
-            "outputTail": "note: tsconfig.json has no files of its own. Checked the projects it references, like tsc -b.\n✓ No type errors in 1,555 files across 7 projects [924.29ms]",
-            "timedOut": false
-          },
-          {
-            "command": "bun biome check",
-            "durationMs": 2502,
-            "exitCode": 0,
-            "expect": "pass",
-            "name": "invariants[1]",
-            "ok": true,
-            "outputSha256": "5bbb369bc9945e98516375c8e3754471507daa49ad12c9c4f13af9c5ac52ebe4",
-            "outputTail": "Checked 1410 files in 2s. No fixes applied.",
-            "timedOut": false
-          },
-          {
-            "command": "bun run lint:size",
-            "durationMs": 302,
-            "exitCode": 0,
-            "expect": "pass",
-            "name": "invariants[2]",
-            "ok": true,
-            "outputSha256": "b257d92c4e199095fdb34f1361537c033a7756994d618b009595f47fce26083a",
-            "outputTail": "$ bun tools/scripts/check-file-size.ts\nChecked 1312 tracked TypeScript files; none exceeds 1000 lines.",
-            "timedOut": false
-          }
-        ],
-        "details": [],
-        "gate": "invariants",
-        "ok": true,
-        "summary": "3 of 3 invariants passed"
-      },
-      {
-        "checks": [],
-        "details": [],
-        "gate": "scope",
-        "ok": true,
-        "summary": "8 changed files inside the scope"
-      },
-      {
-        "checks": [],
-        "details": [],
-        "gate": "locked",
-        "ok": true,
-        "summary": "272 locked files unchanged"
-      }
-    ],
-    "stage": "review",
-    "treeHash": "d33de4bfe95b417f0431c10f6ebdf19433635ad2"
+  "journalStats": {
+    "check": 3,
+    "done": 4,
+    "failedAttempts": 1,
+    "foldedDigest": 101107807720348
   },
+  "knowledgeUsed": [],
+  "lastFailure": null,
   "lockHashes": {
     "packages/core/CHANGELOG.md": "6c631ed61e35555d47aa003593473ae89341dfb8a1be05ec9b9d860f12cbf14c",
     "packages/core/LICENSE": "4c358f05b9668d957be14bc6ddc169cbe260b508abc55e5e79e52df2016ebb45",
@@ -635,5 +649,5 @@
   "question": null,
   "stage": 2,
   "stageTestHashes": {},
-  "status": "active"
+  "status": "done"
 }
