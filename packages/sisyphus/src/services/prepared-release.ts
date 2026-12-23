@@ -78,7 +78,10 @@ export async function loadPreparedRelease(config: ConfigManager<SisyphusConfig>)
     throw refusal(RELEASE_NOT_PREPARED_TAG, "No packages in currentRelease", "The release config appears to be empty");
   }
 
-  const { packages: workspace } = await WorkspaceScanner.scan({ single: config.get("single") });
+  const { packages: workspace } = await WorkspaceScanner.scan({
+    single: config.get("single"),
+    units: config.get("units"),
+  });
   const packages = packageEntries.map(([name, release]) => preparedPackage(workspace, name, release));
   validateArchivedPackagePlan(config, stones, currentRelease.packages, packages);
 

@@ -201,7 +201,10 @@ async function prepareBuildOutputs(session: ReleaseSession): Promise<void> {
 async function getPublishContext(session: ReleaseSession): Promise<PublishContext> {
   if (!session.npm.publishContext) {
     const rootManifest = (await Bun.file("package.json").json()) as RootManifest;
-    const { packages } = await WorkspaceScanner.scan({ single: session.config.get("single") });
+    const { packages } = await WorkspaceScanner.scan({
+      single: session.config.get("single"),
+      units: session.config.get("units"),
+    });
     session.npm.publishContext = {
       catalogs: extractCatalogs(rootManifest),
       workspaceVersions: workspaceVersionsFromPackages(packages.values()),
