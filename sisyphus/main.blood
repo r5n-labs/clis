@@ -1,6 +1,6 @@
 namespace sisyphus
 
-/// The executable: Sisyphus on the machine's own file system, environment, clock and terminal.
-pub fn main() -> u8 needs { std.sys.Fs, std.sys.FsSys, std.sys.Env, std.sys.Stdio, std.sys.Clock } {
+/// The executable: Sisyphus on the machine's own file system, processes, environment, randomness, clock and terminal.
+pub fn main() -> u8 needs { std.sys.Fs, std.sys.FsSys, std.sys.Process, std.sys.Env, std.sys.Random, std.sys.Stdio, std.sys.Clock } {
     exec(std.os.args())
 }

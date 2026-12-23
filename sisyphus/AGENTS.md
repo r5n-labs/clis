@@ -29,6 +29,7 @@ Sisyphus rewritten in Blood: one package, namespace `sisyphus`, built to one nat
 | `cliargs.blood`, `clidoc.blood`, `clihelp.blood` | the derived command line, the metadata table and `--help --json` generated from the `std.cli` spec, and the text help pages |
 | `repostate.blood`, `suggest.blood` | the repository state and the help suggestions (`repository-state.ts`, `suggest.ts`) |
 | `checkcmd.blood`, `stonemode.blood`, `stonecmd.blood` | `sis check` and `sis stone` (`check.ts`, `stone/*.ts`) |
+| `versioninput.blood`, `versioncmd.blood`, `versionpr.blood` | `sis version`: its flag checks, manual and commit stones, and `--from-pr` with the pull request analysis (`version*.ts`, `PullRequestAnalyzer.ts`) |
 | `fault.blood`, `out.blood`, `vtstrip.blood` | `Fault` (`tag`, `message`, `hint`, `code`, `causes`) and how failures and results are written in text and JSON mode; `strip_vt` is Node's `stripVTControlCharacters` for the JSON failure fields |
 | `jsonx.blood`, `text.blood` | `std.json.Value` helpers (members, `with_path`, `deep_merge`) and JavaScript white space |
 | `config.blood` | `.sisyphus/config.json`: the default document, validation into `Config`, loading and the locked, key-order-preserving save |

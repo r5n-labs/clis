@@ -99,7 +99,7 @@ test "cli: refused command lines exit 2 with the cli-core wording and one JSON d
             assert members(stdout_doc(doc_run)).len() == 1
             assert doc_run.stderr.starts_with("error: --message can only be provided once")
             assert text_error(sis(root, ["roll", "--dryRun", "--no-push"])?) == "1 error: sis roll is not available in this build yet\nhint: Use the TypeScript @r5n/sisyphus for this command until the Blood port provides it"
-            assert text_error(sis(root, ["version", "--fromCommits", "--dry-run"])?).starts_with("1 error: sis version is not available")
+            assert text_error(sis(root, ["version", "--fromCommits", "--dry-run"])?).starts_with("1 error: No release baseline recorded")
             assert text_error(sis(root, ["init", "--no-changelog", "--commitAuthor", "x"])?).starts_with("1 error: sis init is not available")
         }
     }

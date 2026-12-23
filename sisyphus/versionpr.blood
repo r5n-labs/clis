@@ -1,0 +1,356 @@
+namespace sisyphus
+
+priv const PR_BUMP_HINT: str = "Add a label from pr.labelMapping to the pull request or pass --bump major|minor|patch"
+priv const DESCRIPTION_PREVIEW_LENGTH: u64 = 100
+priv const MERGE_PARENT_COUNT: u64 = 2
+priv const IDENTITY_FORMAT: str = "--format=%an%x00%ae%x00%aI%x00%s"
+
+/// What reading a pull or merge request gave: the request, its commits touching packages, the
+/// packages it changes in the order found, and the bump its labels or title suggest.
+pub struct PrAnalysis {
+    pub pr: ProviderPr
+    pub commits: Vec<StoneCommit> = []
+    pub packages: Vec<str> = []
+    pub suggested: Option<Bump> = .None
+}
+
+/// Why `sis version --from-pr` made no stone.
+pub struct PrSkipReason {
+    pub code: str
+    pub message: str
+}
+
+/// `sis version --from-pr`, as `runFromPr` does it.
+priv fn run_from_pr(cwd: str, a: VersionArgs, mut log: Vec<str>) -> Outcome needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Random, std.sys.Clock, Child } fails { Fault } {
+    let bump_flag = parse_manual_bump(a.bump)?
+    let message_flag = normalise_non_empty(a.message, "--message")?
+    let requested: Option<Vec<str>> = if a.packages is .Some(_) { .Some(parse_package_list(a.packages, "--packages")?) } else { .None }
+    let config = load_config(cwd)?
+    let analysis = analyse_pr(cwd, config, a.url)?
+    let pr = analysis.pr
+    log_pr_summary(pr, mut log)
+    if pr_skip_reason(config, pr, mut log) is .Some(reason) { return skipped_pr(pr, reason, mut log) }
+    if analysis.packages.is_empty() && pr.merged && requested is .None {
+        return skipped_pr(pr, PrSkipReason { code: "no-affected-packages", message: "no workspace packages affected (only root files or files outside packages changed)" }, mut log)
+    }
+    if analysis.packages.is_empty() { fail fault(EXIT_TAG, "No packages affected by this PR", "The PR only modifies root files or files outside packages") }
+    let bump = pr_bump(config, bump_flag, analysis.suggested, pr.labels, mut log)?
+    let selected = pr_packages(requested, analysis.packages, mut log)?
+    if requested is .Some(_) {
+        let ignored: Vec<str> = []
+        for n in selected {
+            if is_ignored_package(n, config.ignore) { ignored.push(n.clone()) }
+        }
+        if !ignored.is_empty() { fail fault(EXIT_TAG, "Packages are excluded by config.ignore: ${join(ignored, ", ")}", "Remove them from ignore before releasing them") }
+    }
+    let kept: Vec<str> = []
+    for n in selected {
+        if !is_ignored_package(n, config.ignore) { kept.push(n.clone()) }
+    }
+    if kept.is_empty() { return skipped_pr(pr, PrSkipReason { code: "ignored-only", message: "every affected package is excluded by config.ignore" }, mut log) }
+    let w = scan_workspace(cwd, "", config.single)?
+    let default_message = "${pr.title} ([#${pr.number}](${pr.url}))"
+    let data = Stone { id: "", message: message_flag ?? default_message, description: if pr.body.is_empty() { .None } else { .Some(pr.body.clone()) }, commits: commits_for(analysis.commits, kept) }
+    data = with_packages(data, bump, kept.clone())
+    let seeds: Vec<(str, Bump)> = []
+    for n in kept { seeds.push((n.clone(), bump)) }
+    let opts = DependentsOptions { ignore: config.ignore.clone(), kinds: config.dependents.kinds.clone(), update_internal: config.dependents.update_internal.clone() }
+    data.dependency = collect_dependents(seeds, w.packages, opts)?
+    log_pr_stone(data, a.dry_run, mut log)
+    let keys: Vec<str> = ["commits", "description", "message", bump_name(bump), "dependency"]
+    if a.dry_run { return pr_outcome(pr, "dry-run", .None, .Some(stone_data_json(data, keys)), "") }
+    let s = add_stone(cwd, config, data)?
+    log.push("Stone ${s.id} created")
+    log.push("Run $CLI_BIN roll to release packages")
+    log.push("or create another stone with $CLI_BIN version")
+    let shown = s.clone()
+    shown.id = ""
+    pr_outcome(pr, "created", .None, .Some(stone_data_json(shown, keys)), s.id)
+}
+
+priv fn skipped_pr(pr: ProviderPr, reason: PrSkipReason, mut log: Vec<str>) -> Outcome {
+    log.push("Skipping: ${reason.message}")
+    pr_outcome(pr, "skipped", .Some(reason.clone()), .None, "")
+}
+
+/// The `sis version --from-pr` result, keys in the order `runFromPr` writes them.
+priv fn pr_outcome(pr: ProviderPr, status: str, reason: Option<PrSkipReason>, stone: Option<std.json.Value>, stone_id: str) -> Outcome {
+    let info = std.json.object()
+    info.push("number", std.json.Value.from_u64(pr.number))
+    info.push("title", jstr(pr.title))
+    info.push("url", jstr(pr.url))
+    let o = std.json.object()
+    o.push("pr", info.finish())
+    if reason is .Some(r) {
+        let ro = std.json.object()
+        ro.push("code", jstr(r.code))
+        ro.push("message", jstr(r.message))
+        o.push("reason", ro.finish())
+    }
+    o.push("status", jstr(status))
+    if stone is .Some(doc) { o.push("stone", doc) }
+    if !stone_id.is_empty() { o.push("stoneId", jstr(stone_id)) }
+    Outcome { doc: o.finish(), text: "", raw: true }
+}
+
+priv fn log_pr_summary(pr: ProviderPr, mut log: Vec<str>) {
+    log.push("PR #${pr.number}: ${pr.title}")
+    log.push("Author: ${pr.author}")
+    log.push("Branch: ${pr.head_branch}")
+    if !pr.labels.is_empty() { log.push("Labels: ${join(pr.labels, ", ")}") }
+}
+
+/// The first `pr.skip` rule `pr` meets: a label, its author, then a title pattern. An invalid
+/// pattern is reported and never matches.
+priv fn pr_skip_reason(config: Config, pr: ProviderPr, mut log: Vec<str>) -> Option<PrSkipReason> {
+    let skip = config.pr.skip
+    for label in pr.labels {
+        if skip.labels.any(|s| s.lower() == label.lower()) { return .Some(PrSkipReason { code: "skip-label", message: "label \"$label\" is in skip list" }) }
+    }
+    if skip.authors.any(|s| s.lower() == pr.author.lower()) {
+        return .Some(PrSkipReason { code: "skip-author", message: "author \"${pr.author}\" is in skip list" })
+    }
+    for pattern in skip.title_patterns {
+        let compiled = try regex.compile_pcre_with(pattern, regex.PcreOptions { case_insensitive: true })
+        match compiled {
+            .Ok(m) => if m.is_match(std.bytes.of_str(pr.title)) { return .Some(PrSkipReason { code: "skip-title", message: "title matches skip pattern \"$pattern\"" }) },
+            .Err(_) => log.push("Invalid regex pattern in pr.skip.titlePatterns: \"$pattern\""),
+        }
+    }
+    .None
+}
+
+/// The bump of the stone: `--bump`, else the one the request suggests.
+priv fn pr_bump(config: Config, given: Option<Bump>, suggested: Option<Bump>, labels: [str], mut log: Vec<str>) -> Bump fails { Fault } {
+    if given is .Some(b) { return b }
+    let .Some(b) = suggested else { fail fault(EXIT_TAG, "Cannot determine the bump type of this pull request", PR_BUMP_HINT) }
+    let source = loop (i: u64 = 0) {
+        if i >= labels.len() { break "title" }
+        if config.pr.label_mapping.any(|m| m.1 == bump_name(b) && m.0.lower() == labels[i].lower()) { break "label: ${labels[i]}" }
+        continue(i + 1)
+    }
+    log.push("Detected bump: ${bump_name(b)} (from $source)")
+    b
+}
+
+/// The packages of the stone: the ones the request changes, or the requested ones when each of
+/// them is among those.
+priv fn pr_packages(requested: Option<Vec<str>>, detected: [str], mut log: Vec<str>) -> Vec<str> fails { Fault } {
+    let .Some(names) = requested else {
+        log.push("Affected packages: ${join(detected, ", ")}")
+        return detected.to_vec()
+    }
+    let invalid: Vec<str> = []
+    for n in names {
+        if !contains_str(detected, n) { invalid.push(n.clone()) }
+    }
+    if !invalid.is_empty() { fail fault(EXIT_TAG, "Packages not affected by this PR: ${join(invalid, ", ")}", "Affected packages: ${join(detected, ", ")}") }
+    names.clone()
+}
+
+/// `commits` narrowed to the packages in `selected`, without the commits left with none.
+priv fn commits_for(commits: [StoneCommit], selected: [str]) -> Vec<StoneCommit> {
+    let out: Vec<StoneCommit> = []
+    for c in commits {
+        let narrowed = c.clone()
+        narrowed.packages.retain(|n| contains_str(selected, n))
+        if !narrowed.packages.is_empty() { out.push(narrowed) }
+    }
+    out
+}
+
+priv fn log_pr_stone(s: Stone, dry_run: bool, mut log: Vec<str>) {
+    if dry_run { log.push("[dry-run]") }
+    log.push("Stone: ${s.message}")
+    if !s.major.is_empty() { log.push("  major: ${join(s.major, ", ")}") }
+    if !s.minor.is_empty() { log.push("  minor: ${join(s.minor, ", ")}") }
+    if !s.patch.is_empty() { log.push("  patch: ${join(s.patch, ", ")}") }
+    if !s.commits.is_empty() { log.push("  ${s.commits.len()} commit(s)") }
+    if s.description is .Some(d) {
+        let shown: str = if utf16_len(d) > DESCRIPTION_PREVIEW_LENGTH { "${utf16_prefix(d, DESCRIPTION_PREVIEW_LENGTH)}..." } else { d.clone() }
+        log.push("  Description: $shown")
+    }
+}
+
+/// The request `url` names, or the one of the current branch, read as `PullRequestAnalyzer`
+/// reads it.
+priv fn analyse_pr(root: str, config: Config, url: Option<str>) -> PrAnalysis needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Random, Child } fails { Fault } {
+    let p = create_git_provider(root, .None, config.provider)?
+    let pr: ProviderPr = match url {
+        .Some(u) => pr_from_url(root, config, p, u)?,
+        .None => provider_pr_from_branch(p)?,
+    }
+    let w = scan_workspace(root, "", config.single)?
+    let dirs: Vec<(str, str)> = []
+    for pkg in w.packages {
+        let dir = package_dir(pkg)
+        dirs.retain(|d| d.0 != dir)
+        dirs.push((dir, pkg.name.clone()))
+    }
+    let found: PrAnalysis = if pr.merged { analyse_merged_pr(root, p, pr, dirs, config.single)? } else { pr_commits_analysis(pr, commits_in_range(root, pr.base_branch, pr.head_branch)?, dirs, config.single) }
+    found.suggested = match labels_bump(config, pr.labels) {
+        .Some(b) => .Some(b),
+        .None => title_bump(pr.title),
+    }
+    found
+}
+
+/// The request `url` names, refusing one on another provider or repository than `origin`.
+priv fn pr_from_url(root: str, config: Config, p: GitProvider, url: str) -> ProviderPr needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Random, Child } fails { Fault } {
+    let remote = detect_remote_info(root, config.provider)
+    let .Some(target) = parse_pr_url(url, remote) else { fail fault(EXIT_TAG, "Invalid PR URL", "Expected a PR/MR URL from GitHub, GitLab, or Bitbucket") }
+    if target.provider != p.info.provider {
+        fail fault(EXIT_TAG, "PR URL is from ${target.provider}, but repository is on ${p.info.provider}", "Make sure the PR URL matches the repository provider")
+    }
+    let matches: bool = match remote {
+        .Some(r) => target.host == remote_host(r) && r.owner.lower() == target.owner.lower() && r.repo.lower() == target.repo.lower(),
+        .None => false,
+    }
+    if !matches { fail fault(EXIT_TAG, "PR URL does not match this repository", "Use a PR/MR URL from the repository configured as origin") }
+    provider_get_pr(p, target.number)?
+}
+
+/// The packages `files` touch: each package whose directory holds one, and the root package only
+/// when `include_root`.
+priv fn pr_touched(files: [str], dirs: [(str, str)], include_root: bool) -> Vec<str> {
+    let out: Vec<str> = []
+    for f in files {
+        for d in dirs {
+            let hit = if d.0 == "." { include_root } else { f.starts_with("${d.0}/") }
+            if hit { push_unique(mut out, d.1) }
+        }
+    }
+    out
+}
+
+priv fn pr_commits_analysis(pr: ProviderPr, commits: [GitCommit], dirs: [(str, str)], single: bool) -> PrAnalysis {
+    let out = PrAnalysis { pr: pr.clone() }
+    for c in commits {
+        let touched = pr_touched(c.files, dirs, single)
+        if touched.is_empty() { continue }
+        for n in touched { push_unique(mut out.packages, n) }
+        out.commits.push(commit_info(c, move touched))
+    }
+    out
+}
+
+/// A merged request: the commits of a merge commit, or of a squash or rebase when they can be
+/// found, else its changed files and one commit standing for the squash.
+priv fn analyse_merged_pr(root: str, p: GitProvider, pr: ProviderPr, dirs: [(str, str)], single: bool) -> PrAnalysis needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Random, Child } fails { Fault } {
+    let sha = pr.merge_commit_sha ?? ""
+    if !sha.is_empty() && parent_count(root, sha) == MERGE_PARENT_COUNT {
+        return pr_commits_analysis(pr, commits_from_merge(root, sha)?, dirs, single)
+    }
+    let hashes = provider_pr_commits(p, pr.number)?
+    if !sha.is_empty() {
+        let landed: Option<Vec<str>> = if hashes.contains(sha) { .Some(hashes.clone()) } else { rebased_commits(root, sha, hashes) }
+        if landed is .Some(list) {
+            let commits: Vec<GitCommit> = []
+            let complete = for h in list {
+                let .Some(c) = commit_from_hash(root, h) else { break false }
+                commits.push(c)
+            } else { true }
+            if complete { return pr_commits_analysis(pr, commits, dirs, single) }
+        }
+    }
+    let files = provider_pr_files(p, pr.number)?
+    if files.is_empty() { fail fault(EXIT_TAG, "Could not determine changed files for PR #${pr.number}", "Check provider access and retry the analysis") }
+    let touched = pr_touched(files, dirs, single)
+    let out = PrAnalysis { pr: pr.clone(), packages: touched.clone() }
+    if sha.is_empty() { return out }
+    let body: Option<str> = if pr.body.is_empty() { .None } else { .Some(pr.body.clone()) }
+    out.commits.push(stone_commit(short_hash(sha), pr.title, move body, title_type(pr.title), .None, pr.title, move touched))
+    out
+}
+
+priv fn parent_count(root: str, sha: str) -> u64 needs { std.sys.Fs, std.sys.Process, Child } {
+    let r = try git_out(root, ["rev-parse", "$sha^@"])
+    let .Ok(out) = r else { return 1 }
+    let n: u64 = 0
+    for line in js_trim(out).split("\n") {
+        if !line.is_empty() { n = n + 1 }
+    }
+    n
+}
+
+/// The commits a rebase merge of `originals` put on the first-parent line ending at `sha`, when
+/// they carry the same authors, dates and subjects.
+priv fn rebased_commits(root: str, sha: str, originals: [str]) -> Option<Vec<str>> needs { std.sys.Fs, std.sys.Process, Child } {
+    if originals.is_empty() { return .None }
+    let walk = try git_out(root, ["rev-list", "--first-parent", "--no-merges", "--max-count=${originals.len()}", sha.clone()])
+    let listed: Vec<str> = []
+    if walk is .Ok(out) {
+        for line in out.split("\n") {
+            if !line.is_empty() { listed.push(line.clone()) }
+        }
+    }
+    let rebased: Vec<str> = []
+    for i in 0..listed.len() {
+        rebased.push(listed[listed.len() - 1 - i].clone())
+    }
+    if rebased.len() != originals.len() { return .None }
+    let ours = identities(root, rebased)?
+    let theirs = identities(root, originals)?
+    if ours == theirs { .Some(rebased) } else { .None }
+}
+
+priv fn identities(root: str, hashes: [str]) -> Option<str> needs { std.sys.Fs, std.sys.Process, Child } {
+    let args: Vec<str> = ["show", "--no-patch", "--no-walk=unsorted", IDENTITY_FORMAT]
+    for h in hashes { args.push(h.clone()) }
+    let r = try git_out(root, args)
+    match r {
+        .Ok(out) => .Some(out),
+        .Err(_) => .None,
+    }
+}
+
+/// The highest bump `pr.labelMapping` gives the labels.
+priv fn labels_bump(config: Config, labels: [str]) -> Option<Bump> {
+    let found: Option<Bump> = .None
+    for label in labels {
+        for m in config.pr.label_mapping {
+            if m.0.lower() != label.lower() { continue }
+            let .Some(b) = bump_of(m.1) else { continue }
+            found = match found {
+                .Some(prior) => .Some(higher_bump(prior, b)),
+                .None => .Some(b),
+            }
+        }
+    }
+    found
+}
+
+/// The bump a conventional title suggests: major when breaking, minor for a feature, patch for
+/// another known type, none otherwise.
+priv fn title_bump(title: str) -> Option<Bump> {
+    let c = parse_git_commit("", title, "")
+    if c.breaking { return .Some(.Major) }
+    if c.kind == OTHER_COMMIT_TYPE { return .None }
+    if c.kind == FEATURE_COMMIT_TYPE { .Some(.Minor) } else { .Some(.Patch) }
+}
+
+/// The type of a squash commit titled `title`: the leading word before an optional `(scope)`, an
+/// optional `!` and `:`, as `/^(\w+)(?:\(.*?\))?!?:/` reads it, else `other`.
+priv fn title_type(title: str) -> str {
+    let n = loop (i: u64 = 0) {
+        if i >= title.len() || !is_word_byte(title.byte(i)) { break i }
+        continue(i + 1)
+    }
+    if n == 0 { return OTHER_COMMIT_TYPE.clone() }
+    let word: str = title[..n].clone()
+    if bang_colon_at(title, n) { return word }
+    if n >= title.len() || title.byte(n) != '(' { return OTHER_COMMIT_TYPE.clone() }
+    let found = loop (j: u64 = n + 1) {
+        if j >= title.len() { break false }
+        let b = title.byte(j)
+        if b == 10 || b == 13 || title[j..].starts_with("\u{2028}") || title[j..].starts_with("\u{2029}") { break false }
+        if b == ')' && bang_colon_at(title, j + 1) { break true }
+        continue(j + 1)
+    }
+    if found { word } else { OTHER_COMMIT_TYPE.clone() }
+}
+
+priv fn bang_colon_at(text: str, at: u64) -> bool {
+    let rest: str = text[at..].clone()
+    rest.starts_with(":") || rest.starts_with("!:")
+}

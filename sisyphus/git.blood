@@ -5,7 +5,8 @@ pub const GIT_TAG: str = "GitFailed"
 /// The environment of the processes Sisyphus starts; tests substitute it.
 pub service Child default Child.Live {
     /// The child environment as `KEY=VALUE` words, or `.None` to inherit this process's own,
-    /// byte for byte.
+    /// which the runtime passes as text: a value that is not UTF-8 arrives with U+FFFD in place
+    /// of its invalid bytes.
     fn env() -> Option<Vec<str>>;
 }
 

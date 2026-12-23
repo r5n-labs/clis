@@ -20,7 +20,7 @@ priv fn retired_match(words: [str]) -> Option<Retired> {
 }
 
 /// Runs Sisyphus on `args` (without the program name) and returns the exit code.
-pub fn exec(args: Vec<str>) -> u8 needs { std.sys.Fs, std.sys.FsSys, std.sys.Env, std.sys.Stdio, std.sys.Clock } {
+pub fn exec(args: Vec<str>) -> u8 needs { std.sys.Fs, std.sys.FsSys, std.sys.Process, std.sys.Env, std.sys.Random, std.sys.Stdio, std.sys.Clock } {
     let w = scan_words(args)
     if !w.stray.is_empty() {
         return report_fault(unknown_option(w.stray, ["help", "interactive", "version", "json"], "Place command options after the command name"), w.json)
@@ -52,7 +52,7 @@ pub fn exec(args: Vec<str>) -> u8 needs { std.sys.Fs, std.sys.FsSys, std.sys.Env
         return report_fault(unknown_option(flag, offered_options(w.command), "Run \"$CLI_BIN ${w.command} --help\" for usage."), w.json)
     }
     let log: Vec<str> = []
-    let r = try dispatch(parsed.cmd, mut log)
+    let r = provide { Child.Live } { try dispatch(parsed.cmd, mut log) }
     for line in log {
         if parsed.json { write_stderr(line) } else { let _ = write_stdout("$line\n") }
     }
@@ -102,13 +102,16 @@ priv fn working_dir() -> str needs { std.sys.FsSys } fails { Fault } {
     }
 }
 
-priv fn dispatch(cmd: Cmd, mut log: Vec<str>) -> Outcome needs { std.sys.Fs, std.sys.FsSys, std.sys.Clock } fails { Fault } {
+priv fn dispatch(cmd: Cmd, mut log: Vec<str>) -> Outcome needs { std.sys.Fs, std.sys.FsSys, std.sys.Process, std.sys.Env, std.sys.Random, std.sys.Clock, Child } fails { Fault } {
     match cmd {
         .Check {} => run_check(working_dir()?)?,
         .Stone { ids, delete, merge, message, verbose } => run_stone(working_dir()?, StoneArgs { ids: ids.clone(), delete, merge, message: message.clone(), verbose }, mut log)?,
         .Init { .. } => fail not_ported("init"),
         .Roll { .. } => fail not_ported("roll"),
-        .Version { .. } => fail not_ported("version"),
+        .Version { message_arg, description_arg, all, bump, dry_run, filter, from_commits, from_pr, major, message, minor, packages, patch, tag, url, yes } => {
+            let va = VersionArgs { message_arg: message_arg.clone(), description_arg: description_arg.clone(), all, bump: bump.clone(), dry_run, filter: filter.clone(), from_commits, from_pr, major: major.clone(), message: message.clone(), minor: minor.clone(), packages: packages.clone(), patch: patch.clone(), tag: tag.clone(), url: url.clone(), yes }
+            run_version(working_dir()?, va, mut log)?
+        },
     }
 }
 

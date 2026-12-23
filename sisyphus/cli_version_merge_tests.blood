@@ -1,0 +1,135 @@
+namespace sisyphus
+
+/// A pull request by `author` as `gh api repos/acme/tools/pulls/<number>` returns it.
+priv fn rest_pr_by(number: u64, title: str, labels: [str], head: str, sha: str, author: str) -> str {
+    let names: Vec<str> = []
+    for l in labels {
+        names.push("{\"name\": ${quote(l)}}")
+    }
+    let merged = !sha.is_empty()
+    let merge: str = if merged { quote(sha) } else { "null" }
+    "{\"number\": $number, \"html_url\": \"https://github.com/acme/tools/pull/$number\", \"title\": ${quote(title)}, \"body\": \"\", \"labels\": [${join(names, ", ")}], \"user\": {\"login\": ${quote(author)}}, \"head\": {\"ref\": ${quote(head)}}, \"base\": {\"ref\": \"main\"}, \"merged\": $merged, \"merge_commit_sha\": $merge}"
+}
+
+priv fn head_of(root: str) -> str needs { std.sys.Fs, std.sys.Process, Child } fails { Fault } {
+    js_trim(tgit(root, ["rev-parse", "HEAD"])?)
+}
+
+/// Starts branch `name` from `main` with one commit of `path` and returns to `main`; its commit.
+priv fn branch_commit(root: str, name: str, path: str, message: str) -> str needs { std.sys.Fs, std.sys.Process, Child } fails { Fault, std.sys.IoError } {
+    let _ = tgit(root, ["checkout", "-q", "-b", name.clone(), "main"])?
+    commit_file(root, path, "export const v = \"$name\";\n", message)?
+    let sha = head_of(root)?
+    let _ = tgit(root, ["checkout", "-q", "main"])?
+    sha
+}
+
+/// The shas of the merge shapes of `merge_repo`: a merge commit, a fast-forward, a rebase with
+/// its originals, and a rebase whose copy differs from its original.
+priv struct MergeShas {
+    merge: str
+    landed: str
+    rebased: str
+    originals: str
+    mismatch: str
+    mismatch_original: str
+}
+
+/// A repository whose origin is `acme/tools` on GitHub, `c` ignored and `Bot` a skipped author,
+/// with requests merged in each shape and open branches for the selection cases.
+priv fn merge_repo(root: str) -> MergeShas needs { std.sys.Fs, std.sys.Process, Child } fails { Fault, std.sys.IoError } {
+    let _ = version_repo(root, "{ \"ignore\": [\"c\"], \"pr\": { \"skip\": { \"authors\": [\"Bot\"] } } }\n")?
+    let _ = tgit(root, ["remote", "add", "origin", "https://github.com/acme/tools.git"])?
+    let _ = branch_commit(root, "m", "packages/a/m.ts", "feat: add m")?
+    let _ = tgit(root, ["merge", "-q", "--no-ff", "m", "-m", "Merge pull request #21 from acme/m"])?
+    let merge = head_of(root)?
+    let landed = branch_commit(root, "l", "packages/b/l.ts", "fix: land l")?
+    let _ = tgit(root, ["merge", "-q", "--ff-only", "l"])?
+    let _ = tgit(root, ["checkout", "-q", "-b", "r", "main"])?
+    commit_file(root, "packages/a/r1.ts", "export const r1 = 1;\n", "feat: add r1")?
+    let first = head_of(root)?
+    commit_file(root, "packages/b/r2.ts", "export const r2 = 1;\n", "fix: add r2")?
+    let second = head_of(root)?
+    let _ = tgit(root, ["checkout", "-q", "main"])?
+    commit_file(root, "README.md", "moved on\n", "docs: move main on")?
+    let _ = tgit(root, ["cherry-pick", first.clone(), second.clone()])?
+    let rebased = head_of(root)?
+    let mismatch_original = branch_commit(root, "x", "packages/a/x.ts", "feat: add x")?
+    commit_file(root, "packages/a/x.ts", "export const x = 2;\n", "feat: add x again")?
+    let mismatch = head_of(root)?
+    let _ = branch_commit(root, "cb", "packages/c/cb.ts", "feat: touch c")?
+    let _ = tgit(root, ["checkout", "-q", "cb"])?
+    commit_file(root, "packages/a/cb.ts", "export const cb = 1;\n", "feat: touch a")?
+    let _ = tgit(root, ["checkout", "-q", "main"])?
+    let _ = branch_commit(root, "c-only", "packages/c/only.ts", "feat: only c")?
+    let _ = branch_commit(root, "docs-only", "README.md", "docs: only docs")?
+    MergeShas { merge, landed, rebased, originals: "$first\n$second\n", mismatch, mismatch_original: "$mismatch_original\n" }
+}
+
+@timeout(ms: 600000)
+test "cli: version --from-pr reads every merge shape and selection as TypeScript does" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("sis-cli-version-merge")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let f = provider_fakes(t.path(), "exit 1")?
+        provide { Child.Fixed(pr_cli_env(f, t.path())) } {
+            let root = "${t.path()}/repo"
+            let s = merge_repo(root)?
+            let files = "[[{\"filename\": \"packages/a/x.ts\", \"status\": \"modified\"}]]"
+            gh_answers(f, [
+                ("--version", "gh version 2.0.0\n", "", 0),
+                ("auth status", "", "", 0),
+                ("api repos/acme/tools/pulls/21", rest_pr_by(21, "feat: add m", [], "m", s.merge, "dev"), "", 0),
+                ("api repos/acme/tools/pulls/22/commits", "${s.landed}\n", "", 0),
+                ("api repos/acme/tools/pulls/22", rest_pr_by(22, "fix: land l", [], "l", s.landed, "dev"), "", 0),
+                ("api repos/acme/tools/pulls/23/commits", s.originals, "", 0),
+                ("api repos/acme/tools/pulls/23", rest_pr_by(23, "feat: rebase r", [], "r", s.rebased, "dev"), "", 0),
+                ("api repos/acme/tools/pulls/24/commits", s.mismatch_original, "", 0),
+                ("api repos/acme/tools/pulls/24/files", files, "", 0),
+                ("api repos/acme/tools/pulls/24", rest_pr_by(24, "feat(a)!: rework x", [], "x", s.mismatch, "dev"), "", 0),
+                ("api repos/acme/tools/pulls/25", rest_pr_by(25, "chore: tidy", ["bug", "Enhancement"], "r", "", "dev"), "", 0),
+                ("api repos/acme/tools/pulls/26", rest_pr_by(26, "feat: r", [], "r", "", "dev"), "", 0),
+                ("api repos/acme/tools/pulls/27", rest_pr_by(27, "feat: cb", [], "cb", "", "dev"), "", 0),
+                ("api repos/acme/tools/pulls/28", rest_pr_by(28, "feat: only c", [], "c-only", "", "dev"), "", 0),
+                ("api repos/acme/tools/pulls/29", rest_pr_by(29, "feat: by a bot", [], "r", "", "bot"), "", 0),
+                ("api repos/acme/tools/pulls/30", rest_pr_by(30, "docs: only docs", [], "docs-only", "", "dev"), "", 0),
+            ])?
+            let url = "https://github.com/acme/tools/pull"
+            let cases: Vec<Vec<str>> = [
+                ["version", "--from-pr", "--url", "$url/21", "--dry-run"],
+                ["version", "--from-pr", "--url", "$url/22", "--dry-run"],
+                ["version", "--from-pr", "--url", "$url/23", "--dry-run"],
+                ["version", "--from-pr", "--url", "$url/24", "--dry-run"],
+                ["version", "--from-pr", "--url", "$url/25", "--dry-run"],
+                ["version", "--from-pr", "--url", "$url/26", "--packages", "a", "--dry-run"],
+                ["version", "--from-pr", "--url", "$url/27", "--packages", "c"],
+                ["version", "--from-pr", "--url", "$url/27", "--dry-run"],
+                ["version", "--from-pr", "--url", "$url/28", "--dry-run"],
+                ["version", "--from-pr", "--url", "$url/29", "--dry-run"],
+                ["version", "--from-pr", "--url", "$url/30", "--dry-run"],
+            ]
+            for args in cases {
+                assert_version_json(root, args)?
+            }
+            let seen: Vec<str> = []
+            for args in cases {
+                let full = args.clone()
+                full.push("--json")
+                let doc = stdout_doc(sis(root, full)?)
+                let stone = field(doc, "stone") ?? std.json.Value.Null
+                let commits: u64 = match field(stone, "commits") {
+                    .Some(.List { items }) => items.len(),
+                    _ => 0,
+                }
+                let status = str_field(doc, "status")
+                seen.push(if status.is_empty() { str_field(field(doc, "error") ?? std.json.Value.Null, "message") } else { "$status $commits" })
+            }
+            assert join(seen, " / ") == "dry-run 1 / dry-run 1 / dry-run 2 / dry-run 1 / dry-run 2 / dry-run 1 / Packages are excluded by config.ignore: c / dry-run 1 / skipped 0 / skipped 0 / No packages affected by this PR"
+            let labelled = stdout_doc(sis(root, ["version", "--from-pr", "--url", "$url/25", "--dry-run", "--json"])?)
+            assert field(field(labelled, "stone") ?? std.json.Value.Null, "minor") is .Some(_)
+            let rework = stdout_doc(sis(root, ["version", "--from-pr", "--url", "$url/24", "--dry-run", "--json"])?)
+            assert field(field(rework, "stone") ?? std.json.Value.Null, "major") is .Some(_)
+            assert saved_stones(root)?.is_empty()
+        }
+    }
+}

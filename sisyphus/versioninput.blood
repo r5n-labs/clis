@@ -1,0 +1,139 @@
+namespace sisyphus
+
+/// `value` trimmed, failing `<label> cannot be empty` when only white space is left.
+priv fn normalise_non_empty(value: Option<str>, label: str) -> Option<str> fails { Fault } {
+    let .Some(text) = value else { return .None }
+    let trimmed = js_trim(text)
+    if trimmed.is_empty() { fail usage_error("$label cannot be empty", "") }
+    .Some(trimmed)
+}
+
+/// The comma-separated package names of `flag`, each once, in their order.
+priv fn parse_package_list(value: Option<str>, flag: str) -> Vec<str> fails { Fault } {
+    let .Some(text) = value else { return [] }
+    let out: Vec<str> = []
+    for part in text.split(",") {
+        let name = js_trim(part)
+        if name.is_empty() { fail usage_error("$flag must contain one or more non-empty package names", "") }
+        push_unique(mut out, name)
+    }
+    out
+}
+
+/// The bump `--bump` names: major, minor or patch.
+priv fn parse_manual_bump(value: Option<str>) -> Option<Bump> fails { Fault } {
+    let .Some(name) = normalise_non_empty(value, "--bump")? else { return .None }
+    match name {
+        "major" => .Some(.Major),
+        "minor" => .Some(.Minor),
+        "patch" => .Some(.Patch),
+        _ => fail usage_error("Invalid bump type \"$name\"", "Use major, minor, or patch"),
+    }
+}
+
+/// The options of `sis version`.
+pub struct VersionArgs {
+    pub message_arg: Option<str> = .None
+    pub description_arg: Option<str> = .None
+    pub all: bool = false
+    pub bump: Option<str> = .None
+    pub dry_run: bool = false
+    pub filter: Option<str> = .None
+    pub from_commits: bool = false
+    pub from_pr: bool = false
+    pub major: Option<str> = .None
+    pub message: Option<str> = .None
+    pub minor: Option<str> = .None
+    pub packages: Option<str> = .None
+    pub patch: Option<str> = .None
+    pub tag: Option<str> = .None
+    pub url: Option<str> = .None
+    pub yes: bool = false
+}
+
+/// The packages a manual stone names under each bump.
+pub struct PackageSelection {
+    pub major: Vec<str> = []
+    pub minor: Vec<str> = []
+    pub patch: Vec<str> = []
+}
+
+/// The checked input of a manual or commit stone.
+pub struct VersionInput {
+    pub bump: Option<str> = .None
+    pub description: Option<str> = .None
+    pub filter: Option<str> = .None
+    pub manual: bool = false
+    pub message: Option<str> = .None
+    pub selection: PackageSelection = PackageSelection {}
+    pub selection_given: bool = false
+    pub tag: Option<str> = .None
+}
+
+/// Refuses `--url` and `--packages` without `--from-pr`, and what `--from-pr` cannot take.
+priv fn reject_pr_flag_conflicts(a: VersionArgs) fails { Fault } {
+    if !a.from_pr {
+        let pr_only: Vec<str> = []
+        if a.url is .Some(_) { pr_only.push("--url") }
+        if a.packages is .Some(_) { pr_only.push("--packages") }
+        if pr_only.is_empty() { return }
+        fail usage_error("${join(pr_only, " and ")} requires --from-pr", "Pass --from-pr to create the stone from a PR")
+    }
+    let conflicts: Vec<str> = []
+    if a.from_commits { conflicts.push("--from-commits") }
+    if a.all { conflicts.push("--all") }
+    if a.major is .Some(_) { conflicts.push("--major") }
+    if a.minor is .Some(_) { conflicts.push("--minor") }
+    if a.patch is .Some(_) { conflicts.push("--patch") }
+    if a.filter is .Some(_) { conflicts.push("--filter") }
+    if a.tag is .Some(_) { conflicts.push("--tag") }
+    if a.message_arg is .Some(_) { conflicts.push("a positional message") }
+    if a.description_arg is .Some(_) { conflicts.push("a positional description") }
+    if conflicts.is_empty() { return }
+    fail usage_error("--from-pr cannot be combined with ${join(conflicts, ", ")}", "--from-pr takes --url, --bump, --packages, --message, --dry-run and --yes")
+}
+
+/// The input of a manual or commit stone, as `normalizeInput` checks it.
+priv fn normalise_version_input(a: VersionArgs) -> VersionInput fails { Fault } {
+    let given = a.major is .Some(_) || a.minor is .Some(_) || a.patch is .Some(_)
+    let selection = PackageSelection {
+        major: parse_package_list(a.major, "--major")?,
+        minor: parse_package_list(a.minor, "--minor")?,
+        patch: parse_package_list(a.patch, "--patch")?,
+    }
+    reject_shared_packages(selection)?
+    if a.message_arg is .Some(_) && a.message is .Some(_) { fail usage_error("Message cannot be provided both positionally and with --message", "") }
+    let source: Option<str> = if a.message_arg is .Some(_) { a.message_arg.clone() } else { a.message.clone() }
+    let bump = normalise_non_empty(a.bump, "--bump")?
+    let filter = normalise_non_empty(a.filter, "--filter")?
+    let description: Option<str> = match a.description_arg {
+        .Some(d) => if js_trim(d).is_empty() { .None } else { .Some(js_trim(d)) },
+        .None => .None,
+    }
+    let message = normalise_non_empty(source, "Message")?
+    let tag = normalise_non_empty(a.tag, "--tag")?
+    if tag is .Some(t) && !is_prerelease_tag(t) { fail usage_error("--tag must be a supported prerelease identifier", PRERELEASE_TAG_HINT) }
+    VersionInput {
+        bump: bump.clone(),
+        description,
+        filter,
+        manual: bump is .Some(_) || given || a.all,
+        message,
+        selection,
+        selection_given: given,
+        tag,
+    }
+}
+
+priv fn reject_shared_packages(s: PackageSelection) fails { Fault } {
+    let seen: Vec<(str, str)> = []
+    let groups: Vec<(str, Vec<str>)> = [("major", s.major.clone()), ("minor", s.minor.clone()), ("patch", s.patch.clone())]
+    for group in groups {
+        for name in group.1 {
+            for prior in seen {
+                if prior.0 == name { fail usage_error("Package \"$name\" cannot be assigned to both --${prior.1} and --${group.0}", "") }
+            }
+            seen.push((name.clone(), group.0.clone()))
+        }
+    }
+}

@@ -62,6 +62,9 @@ test "npm: reports a published package as visible, or as a mismatch when the reg
     }
 }
 
+/// Long enough for one npm probe on a loaded machine; an error ends the wait at once.
+priv const ERROR_PROBE_SECONDS: u64 = 120
+
 @timeout(ms: 600000)
 test "npm: reports a registry failure as an error rather than as a pending publication" {
     provide { std.sys.Host } {
@@ -71,11 +74,11 @@ test "npm: reports a registry failure as an error rather than as a pending publi
         std.sys.Fs.make_dir_all("$root/packages/foo")?
         provide { Child.Fixed(npm_test_env(std.path.join(root, "home"), UNUSED_REGISTRY)?) } {
             let (url, server) = start_fake_registry(root, "status:401", "{}")?
-            let r = try await_npm_visibility(root, visibility_ledger(url, VISIBLE_INTEGRITY, true), 1)
+            let r = try await_npm_visibility(root, visibility_ledger(url, VISIBLE_INTEGRITY, true), ERROR_PROBE_SECONDS)
             stop_fake_registry(move server)
             let report = r?
             assert visibility_states(report) == "error"
-            let warnings = describe_npm_visibility(report.results, 1)
+            let warnings = describe_npm_visibility(report.results, ERROR_PROBE_SECONDS)
             assert warnings.len() == 1 && warnings[0].starts_with("$VISIBLE_PACKAGE@$VISIBLE_VERSION could not be checked on $url: ")
             assert !warnings[0].contains("may still be processing")
         }

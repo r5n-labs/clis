@@ -1,0 +1,122 @@
+namespace sisyphus
+
+/// The CLI environment of a pull request test: the stand-in `gh` first on `PATH`.
+priv fn pr_cli_env(f: ProviderFakes, home: str) -> Vec<str> needs { std.sys.Env } {
+    let env: Vec<str> = []
+    for v in cli_env(home) {
+        env.push(if v.starts_with("PATH=") { "PATH=${f.bin}:${v[5..]}" } else { v.clone() })
+    }
+    env
+}
+
+/// A pull request as `gh api repos/acme/tools/pulls/<number>` returns it.
+priv fn rest_pr(number: u64, title: str, labels: [str], head: str, merged: bool, sha: str) -> str {
+    let names: Vec<str> = []
+    for l in labels {
+        names.push("{\"name\": ${quote(l)}}")
+    }
+    let merge: str = if sha.is_empty() { "null" } else { quote(sha) }
+    "{\"number\": $number, \"html_url\": \"https://github.com/acme/tools/pull/$number\", \"title\": ${quote(title)}, \"body\": \"Details of $number\", \"labels\": [${join(names, ", ")}], \"user\": {\"login\": \"dev\"}, \"head\": {\"ref\": ${quote(head)}}, \"base\": {\"ref\": \"main\"}, \"merged\": $merged, \"merge_commit_sha\": $merge}"
+}
+
+/// A repository whose origin is `acme/tools` on GitHub, with a `feature` branch changing `a`
+/// and a squashed change to `b` on `main`; the squash commit.
+priv fn pr_repo(root: str) -> str needs { std.sys.Fs, std.sys.Process, Child } fails { Fault, std.sys.IoError } {
+    let _ = version_repo(root, "{ \"pr\": { \"skip\": { \"labels\": [\"no-release\"], \"titlePatterns\": [\"^wip\", \"(\"] } } }\n")?
+    let _ = tgit(root, ["remote", "add", "origin", "https://github.com/acme/tools.git"])?
+    let _ = tgit(root, ["checkout", "-q", "-b", "feature"])?
+    commit_file(root, "packages/a/src.ts", "export const a = 1;\n", "feat(a): add a thing")?
+    commit_file(root, "README.md", "readme\n", "docs: explain")?
+    let _ = tgit(root, ["checkout", "-q", "main"])?
+    commit_file(root, "packages/b/src.ts", "export const b = 1;\n", "fix: squash of b (#8)")?
+    js_trim(tgit(root, ["rev-parse", "HEAD"])?)
+}
+
+priv fn pr_answers(f: ProviderFakes, squash: str) needs { std.sys.Fs } fails { std.sys.IoError } {
+    gh_answers(f, [
+        ("--version", "gh version 2.0.0\n", "", 0),
+        ("auth status", "", "", 0),
+        ("api repos/acme/tools/pulls/7", rest_pr(7, "feat: add a thing", [], "feature", false, ""), "", 0),
+        ("api repos/acme/tools/pulls/8/commits", "1111111111111111111111111111111111111111\n", "", 0),
+        ("api repos/acme/tools/pulls/8/files", "[[{\"filename\": \"packages/b/src.ts\", \"status\": \"modified\"}]]", "", 0),
+        ("api repos/acme/tools/pulls/8", rest_pr(8, "fix(b): repair b", ["Major"], "fix-b", true, squash), "", 0),
+        ("api repos/acme/tools/pulls/9", rest_pr(9, "feat: skipped", ["No-Release"], "feature", false, ""), "", 0),
+        ("api repos/acme/tools/pulls/6/commits", "", "", 0),
+        ("api repos/acme/tools/pulls/6/files", "[[{\"filename\": \"README.md\", \"status\": \"modified\"}]]", "", 0),
+        ("api repos/acme/tools/pulls/6", rest_pr(6, "docs: root only", [], "docs", true, ""), "", 0),
+        ("api repos/acme/tools/pulls/5", rest_pr(5, "WIP: not yet", [], "feature", false, ""), "", 0),
+        ("api repos/acme/tools/pulls/4", rest_pr(4, "update things", [], "feature", false, ""), "", 0),
+        ("pr view feature", "{\"number\": 7, \"url\": \"https://github.com/acme/tools/pull/7\", \"title\": \"feat: add a thing\", \"body\": \"\", \"labels\": [], \"author\": {\"login\": \"dev\"}, \"headRefName\": \"feature\", \"baseRefName\": \"main\", \"state\": \"OPEN\", \"mergeCommit\": null}", "", 0),
+    ])?
+}
+
+@timeout(ms: 600000)
+test "cli: version --from-pr reads pull requests as TypeScript does" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("sis-cli-version-pr")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let f = provider_fakes(t.path(), "exit 1")?
+        provide { Child.Fixed(pr_cli_env(f, t.path())) } {
+            let root = "${t.path()}/repo"
+            let squash = pr_repo(root)?
+            pr_answers(f, squash)?
+            let url = "https://github.com/acme/tools/pull"
+            let cases: Vec<Vec<str>> = [
+                ["version", "--from-pr", "--url", "$url/7", "--dry-run"],
+                ["version", "--from-pr", "--url", "$url/7", "--bump", "major", "--message", "custom", "--dry-run"],
+                ["version", "--from-pr", "--url", "$url/7", "--packages", "b"],
+                ["version", "--from-pr", "--url", "$url/8", "--dry-run"],
+                ["version", "--from-pr", "--url", "$url/9", "--dry-run"],
+                ["version", "--from-pr", "--url", "$url/6", "--dry-run"],
+                ["version", "--from-pr", "--url", "$url/6", "--packages", "a", "--dry-run"],
+                ["version", "--from-pr", "--url", "$url/5", "--dry-run"],
+                ["version", "--from-pr", "--url", "$url/4", "--dry-run"],
+                ["version", "--from-pr", "--url", "https://github.com/other/tools/pull/7"],
+                ["version", "--from-pr", "--url", "https://gitlab.com/acme/tools/-/merge_requests/7"],
+                ["version", "--from-pr", "--url", "not a url"],
+            ]
+            for args in cases {
+                assert_version_json(root, args)?
+            }
+            let seen: Vec<str> = []
+            for i in [0u64, 3, 4, 5, 7, 8, 9] {
+                let full = cases[i].clone()
+                full.push("--json")
+                let doc = stdout_doc(sis(root, full)?)
+                let status = str_field(doc, "status")
+                seen.push(if status.is_empty() { str_field(field(doc, "error") ?? std.json.Value.Null, "message") } else { status })
+            }
+            assert join(seen, " / ") == "dry-run / dry-run / skipped / skipped / skipped / Cannot determine the bump type of this pull request / PR URL does not match this repository"
+            let _ = tgit(root, ["checkout", "-q", "feature"])?
+            assert_version_json(root, ["version", "--from-pr", "--dry-run"])?
+            let _ = tgit(root, ["checkout", "-q", "main"])?
+            assert saved_stones(root)?.is_empty()
+        }
+    }
+}
+
+@timeout(ms: 600000)
+test "cli: version --from-pr writes the stone TypeScript writes" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("sis-cli-version-pr-write")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let f = provider_fakes(t.path(), "exit 1")?
+        provide { Child.Fixed(pr_cli_env(f, t.path())) } {
+            let ours = "${t.path()}/ours"
+            let theirs = "${t.path()}/theirs"
+            let squash = pr_repo(ours)?
+            let _ = tgit(t.path(), ["clone", "-q", ours.clone(), theirs.clone()])?
+            let _ = tgit(theirs, ["remote", "set-url", "origin", "https://github.com/acme/tools.git"])?
+            let _ = tgit(theirs, ["branch", "-q", "feature", "origin/feature"])?
+            pr_answers(f, squash)?
+            let args: Vec<str> = ["version", "--from-pr", "--url", "https://github.com/acme/tools/pull/7", "--yes", "--json"]
+            let a = sis(ours, args)?
+            let b = ts_sis(theirs, args)?
+            assert a.code == 0 && b.code == 0
+            assert without_keys(stdout_doc(a), ["stoneId"]) == without_keys(stdout_doc(b), ["stoneId"])
+            assert str_field(stdout_doc(a), "stoneId").starts_with("0001-")
+            assert saved_stones(ours)? == saved_stones(theirs)?
+            assert saved_stones(ours)?.len() == 1
+        }
+    }
+}

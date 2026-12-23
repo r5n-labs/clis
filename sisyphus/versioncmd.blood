@@ -1,0 +1,173 @@
+namespace sisyphus
+
+priv const NO_BASELINE_HINT: str = "Run 'sis init' to record HEAD as the baseline once the repository has a commit (or complete one release) before using --from-commits"
+
+/// `sis version`: a stone from flags, from the conventional commits since the last release, or from
+/// a pull or merge request. Nothing here prompts; a missing answer is a failure naming its flag.
+priv fn run_version(cwd: str, a: VersionArgs, mut log: Vec<str>) -> Outcome needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Random, std.sys.Clock, Child } fails { Fault } {
+    reject_pr_flag_conflicts(a)?
+    if a.from_pr { return run_from_pr(cwd, a, mut log)? }
+    let input = normalise_version_input(a)?
+    if a.from_commits && (input.manual || input.message is .Some(_)) {
+        fail usage_error("--from-commits cannot be combined with --bump, --all, --major, --minor, --patch, or a message", "")
+    }
+    if !a.from_commits { check_manual_selection(a, input)? }
+    let config = load_config(cwd)?
+    let stones: Vec<(Stone, Vec<str>)> = if a.from_commits { version_from_commits(cwd, config, a, input, mut log)? } else { version_direct(cwd, config, a, input, mut log)? }
+    let items: Vec<std.json.Value> = []
+    for s in stones {
+        items.push(stone_data_json(s.0, s.1))
+    }
+    let o = std.json.object()
+    o.push("dryRun", .Bool(a.dry_run))
+    o.push("stones", jlist(items))
+    Outcome { doc: o.finish(), text: "", raw: true }
+}
+
+/// Refuses `--all` without `--bump`, `--bump` with a package list, and an unknown bump.
+priv fn check_manual_selection(a: VersionArgs, input: VersionInput) fails { Fault } {
+    if a.all && input.bump is .None { fail usage_error("--all requires a valid --bump", "Use --bump major, --bump minor, or --bump patch") }
+    if input.bump is .Some(_) && input.selection_given { fail usage_error("--bump cannot be combined with --major, --minor, or --patch", "") }
+    let _ = parse_manual_bump(input.bump)?
+}
+
+/// The packages `sis version` can select: the scanned workspace, and the names it matches that
+/// `ignore` does not exclude.
+priv fn selectable_packages(cwd: str, config: Config, filter: Option<str>) -> Workspace needs { std.sys.Fs } fails { Fault } {
+    let w = scan_workspace(cwd, filter ?? "", config.single)?
+    let names: Vec<str> = []
+    for n in w.names {
+        if !is_ignored_package(n, config.ignore) { names.push(n.clone()) }
+    }
+    if names.is_empty() { fail fault(EXIT_TAG, "No packages found matching the criteria", "") }
+    Workspace { packages: w.packages.clone(), names }
+}
+
+priv fn version_direct(cwd: str, config: Config, a: VersionArgs, input: VersionInput, mut log: Vec<str>) -> Vec<(Stone, Vec<str>)> needs { std.sys.Fs, std.sys.Random, std.sys.Clock } fails { Fault } {
+    let .Some(message) = input.message else { fail fault(EXIT_TAG, "Message is required", "Pass --message \"...\" or a positional message") }
+    let w = selectable_packages(cwd, config, input.filter)?
+    let selection = resolve_selection(a, input, w.names)?
+    check_selected_packages(selection, w, config.ignore, input.filter)?
+    let seeds: Vec<(str, Bump)> = []
+    for name in selection.major { seeds.push((name.clone(), .Major)) }
+    for name in selection.minor { seeds.push((name.clone(), .Minor)) }
+    for name in selection.patch { seeds.push((name.clone(), .Patch)) }
+    let opts = DependentsOptions { ignore: config.ignore.clone(), kinds: config.dependents.kinds.clone(), tag: input.tag.clone(), update_internal: config.dependents.update_internal.clone() }
+    let data = Stone { id: "", message: message.clone(), tag: input.tag.clone(), description: input.description.clone(), major: selection.major.clone(), minor: selection.minor.clone(), patch: selection.patch.clone() }
+    data.dependency = collect_dependents(seeds, w.packages, opts)?
+    let keys: Vec<str> = ["dependency", "description", "major", "message", "minor", "patch", "tag"]
+    log_stone_preview(config, data, w.packages, a.dry_run, mut log)
+    if a.dry_run { return [(data, keys)] }
+    let s = add_stone(cwd, config, data)?
+    log.push("Stone ${s.id} created")
+    log.push("Run $CLI_BIN roll to release packages")
+    log.push("or create another stone with $CLI_BIN version")
+    [(s, keys)]
+}
+
+/// The packages `--bump` selects, or the `--major`, `--minor` and `--patch` lists.
+priv fn resolve_selection(a: VersionArgs, input: VersionInput, names: [str]) -> PackageSelection fails { Fault } {
+    let .Some(bump) = parse_manual_bump(input.bump)? else {
+        let s = input.selection
+        if s.major.is_empty() && s.minor.is_empty() && s.patch.is_empty() {
+            fail usage_error("At least one of --major (-M), --minor (-m), or --patch (-p) is required", "Or use --bump <type> with --all to select every package")
+        }
+        return s.clone()
+    }
+    if !a.all && !a.yes { fail usage_error("--bump selects every (filtered) package", "Confirm the selection with --all or --yes") }
+    let all: Vec<str> = names.to_vec()
+    match bump {
+        .Major => PackageSelection { major: all },
+        .Minor => PackageSelection { minor: all },
+        _ => PackageSelection { patch: all },
+    }
+}
+
+/// Refuses unknown packages, packages `ignore` excludes and packages outside `--filter`.
+priv fn check_selected_packages(s: PackageSelection, w: Workspace, ignore: [str], filter: Option<str>) fails { Fault } {
+    let chosen: Vec<str> = []
+    for group in [s.major.clone(), s.minor.clone(), s.patch.clone()] {
+        for n in group { chosen.push(n.clone()) }
+    }
+    let unknown: Vec<str> = []
+    let ignored: Vec<str> = []
+    let outside: Vec<str> = []
+    for n in chosen {
+        if find_package(w, n) is .None { unknown.push(n.clone()) }
+        if is_ignored_package(n, ignore) { ignored.push(n.clone()) }
+        if !w.names.contains(n) { outside.push(n.clone()) }
+    }
+    if !unknown.is_empty() { fail fault(EXIT_TAG, "Unknown packages: ${join(unknown, ", ")}", "") }
+    if !ignored.is_empty() { fail fault(EXIT_TAG, "Packages are excluded by config.ignore: ${join(ignored, ", ")}", "Remove them from ignore before releasing them") }
+    if outside.is_empty() { return }
+    fail fault(EXIT_TAG, "Packages do not match --filter \"${filter ?? "undefined"}\": ${join(outside, ", ")}", "")
+}
+
+priv fn version_from_commits(cwd: str, config: Config, a: VersionArgs, input: VersionInput, mut log: Vec<str>) -> Vec<(Stone, Vec<str>)> needs { std.sys.Fs, std.sys.Process, std.sys.Random, std.sys.Clock, Child } fails { Fault } {
+    if config.last_stone.commit.is_empty() { fail fault(EXIT_TAG, "No release baseline recorded", NO_BASELINE_HINT) }
+    let groups = analyze_commits(cwd, config, input.filter ?? "", config.single)?
+    if groups.is_empty() {
+        log.push("No conventional commits found since last release")
+        return []
+    }
+    let w = selectable_packages(cwd, config, input.filter)?
+    log.push("Found ${groups.len()} commit group(s) to process")
+    let opts = DependentsOptions { ignore: config.ignore.clone(), kinds: config.dependents.kinds.clone(), tag: input.tag.clone(), update_internal: config.dependents.update_internal.clone() }
+    let out: Vec<(Stone, Vec<str>)> = []
+    for group in groups {
+        let data = group_stone(group, w.packages, opts)?
+        let keys: Vec<str> = [bump_name(group.bump), "commits", "dependency", "message", "tag"]
+        if a.dry_run {
+            log_stone_preview(config, data, w.packages, true, mut log)
+            out.push((data, keys))
+            continue
+        }
+        let s = add_stone(cwd, config, data)?
+        log.push("Created stone: ${s.id}")
+        out.push((s, keys))
+    }
+    if !a.dry_run {
+        log.push("Created ${out.len()} stone(s) from commits.")
+        log.push("Run $CLI_BIN check to see what will be released.")
+    }
+    out
+}
+
+/// The preview `sis version` logs before it writes a stone: its message, tag and the version each
+/// package moves to, or only their names when the versions cannot be computed.
+priv fn log_stone_preview(config: Config, s: Stone, packages: [Package], dry_run: bool, mut log: Vec<str>) needs { std.sys.Clock } {
+    if dry_run { log.push("[dry-run]") }
+    log.push("Stone: ${s.message}")
+    if s.tag is .Some(t) { log.push("Tag: $t") }
+    let r = try apply_stone(s, packages, config.dependents.kinds)
+    match r {
+        .Ok(bumped) => for b in bumped { log.push("  ${bumped_label(b)}") },
+        .Err(_) => for name in all_packages(s) {
+            if packages.any(|p| p.name == name) { log.push("  $name") }
+        },
+    }
+}
+
+/// The stone fields `keys` names, in that order, then its id when it has one: the order the
+/// TypeScript object literals give the `sis version` result.
+priv fn stone_data_json(s: Stone, keys: [str]) -> std.json.Value {
+    let o = std.json.object()
+    for k in keys {
+        match k {
+            "commits" => if !s.commits.is_empty() {
+                let items: Vec<std.json.Value> = []
+                for c in s.commits { items.push(commit_json(c)) }
+                o.push("commits", jlist(items))
+            },
+            "description" => if s.description is .Some(d) { o.push("description", jstr(d)) },
+            "message" => o.push("message", jstr(s.message)),
+            "tag" => if s.tag is .Some(t) { o.push("tag", jstr(t)) },
+            _ => match bump_of(k) {
+                .Some(b) => if !packages_of(s, b).is_empty() { o.push(k, jstrs(packages_of(s, b))) },
+                .None => {},
+            },
+        }
+    }
+    if !s.id.is_empty() { o.push("id", jstr(s.id)) }
+    o.finish()
+}
