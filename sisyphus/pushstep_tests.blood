@@ -9,7 +9,7 @@ priv fn push_step(mut s: ReleaseSession) needs { std.sys.Fs, std.sys.Process, st
 }
 
 /// A finalised release in `dir/repo` that pushes `main` and its tags to the bare `dir/remote.git`.
-priv fn push_release(dir: str, own: OwnProcess) -> ReleaseSession needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Random, std.sys.Clock, Child } fails { Fault, std.sys.IoError } {
+priv fn pushing_release(dir: str, own: OwnProcess) -> ReleaseSession needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Random, std.sys.Clock, Child } fails { Fault, std.sys.IoError } {
     let root = publish_workspace(dir)?
     let remote = bare_remote(std.path.join(dir, "remote.git"))?
     let _ = tgit(root, ["config", "core.hooksPath", "$root/.git/no-hooks"])?
@@ -38,7 +38,7 @@ test "publish: pushes the release refs once and crosses the boundary" {
             let t = std.r#test.TempDir.with_prefix("sis-push-step")?
             defer std.r#test.TempDir.close_quiet(move t)
             let own = own_process()?
-            let s = push_release(t.path(), own)?
+            let s = pushing_release(t.path(), own)?
             let root = session_root(mut s)?
             let remote = std.path.join(t.path(), "remote.git")
             let release = tgit(root, ["rev-parse", "HEAD"])?
@@ -65,7 +65,7 @@ test "publish: completes a started push whose refs landed, without pushing again
             let t = std.r#test.TempDir.with_prefix("sis-push-landed")?
             defer std.r#test.TempDir.close_quiet(move t)
             let own = own_process()?
-            let s = push_release(t.path(), own)?
+            let s = pushing_release(t.path(), own)?
             let root = session_root(mut s)?
             try {
                 set_phase(mut s.ledger, .External)?
@@ -93,7 +93,7 @@ test "publish: reports a refused push as not applied, through the incomplete-rel
             let t = std.r#test.TempDir.with_prefix("sis-push-refused")?
             defer std.r#test.TempDir.close_quiet(move t)
             let own = own_process()?
-            let s = push_release(t.path(), own)?
+            let s = pushing_release(t.path(), own)?
             let root = session_root(mut s)?
             let remote = std.path.join(t.path(), "remote.git")
             let base = tgit(remote, ["rev-parse", "refs/heads/main"])?

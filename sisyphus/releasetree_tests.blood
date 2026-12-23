@@ -5,9 +5,10 @@ priv fn committed_release(root: str, own: OwnProcess) -> Ledger needs { std.sys.
     let l = new_ledger(ledger_input(false, false, false), root, own)?
     write_release_changes(root)?
     let local = LocalReleaseState {}
-    let ledger: Option<Ledger> = .Some(l)
-    create_release_commit(commit_plan(root, CommitConfig {}), mut local, mut ledger)?
-    let .Some(recorded) = ledger else { fail fault("Missing", "Expected the ledger", "") }
+    let ledger = l
+            let has_ledger = true
+    create_release_commit(commit_plan(root, CommitConfig {}), mut local, mut ledger, has_ledger)?
+    let recorded = ledger
     let handle = recorded
     let _ = tgit(root, ["stash", "-q"])?
     set_release_commit(mut handle, tgit(root, ["rev-parse", "HEAD"])?) catch {

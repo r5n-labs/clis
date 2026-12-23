@@ -114,3 +114,12 @@ The Blood sisyphus keeps the features, `_tag`s, messages and JSON documents of t
 | The release session holds its ledger handle with a `has_ledger` flag instead of an optional ledger, and every step writes the ledger through that handle in place. | Blood has no `mut` pattern bindings, so a handle inside an `Option` could only be updated through a copy assigned back; writing in place keeps the session's handle at the last persisted state also when a later step fails, which the rollback's compare-and-swap relies on. |
 | The session steps report a ledger conflict as `LedgerConflict` for the roll command to turn into the ledger fault, and the preparation and publication of npm artifacts clean up on either failure. | Blood's `try` wraps one failure type, so cleanup that must run on every failure catches each type explicitly. |
 | The preflight check of the push destination does not yet create the provider client, and the ledger plan does not yet configure provider releases. | Both need the provider layer, which the providers slice ports; it adds them to these steps. |
+
+## Resume, abort and rollback
+
+| Difference | Reason |
+| --- | --- |
+| The release commit takes the run's ledger handle in place with a `has_ledger` flag instead of an optional ledger. | The commit records the expected tree in the ledger; writing through the session's handle keeps it current for the rollback's compare-and-swap, also when the commit then fails. |
+| A resumed release stops before provider releases; a ledger that plans them is not completed until the providers slice adds the step. | Provider releases need the provider layer, which the providers slice ports. |
+| Resume and abort return the warning that the run lock could not be given back in their result (`warnings`) instead of logging it inside the service. | Services in the Blood port write nothing to stderr; the CLI prints the warning, as TypeScript's `releaseOrWarn` does, and a failed run carries it among its causes. |
+| Resume tells a reconcile refusal from an unexpected failure by its `_tag`: `Error`, `AggregateError`, `TypeError`, `SyntaxError`, `ReleaseLedgerError`, `GitFailed` and `ProviderRequestFailed` are wrapped as an incomplete release after the boundary, every other tag is reported as it is. | Blood failures carry a tag rather than a class, so the `instanceof Exit` test of TypeScript becomes a fixed list of the tags of its plain errors. |

@@ -52,6 +52,8 @@ pub struct ReleaseSession {
     pub has_ledger: bool = false
     pub ledger: Ledger
     pub local: LocalReleaseState = LocalReleaseState {}
+    pub manifest_originals: Vec<ManifestOriginal> = []
+    pub changelog_originals: Vec<ChangelogOriginal> = []
     pub owned_paths: Option<Vec<str>> = .None
     pub npm: NpmReleaseState = NpmReleaseState {}
     pub irreversible: Option<str> = .None

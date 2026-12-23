@@ -64,9 +64,10 @@ test "push: commits only the release-owned paths with the configured author and 
             let l = new_ledger(ledger_input(false, false, false), root, own)?
             write_release_changes(root)?
             let local = LocalReleaseState {}
-            let ledger: Option<Ledger> = .Some(l)
+            let ledger = l
+            let has_ledger = true
             let config = CommitConfig { author: "Release Bot", email: .Some("bot@example.com"), message: "unused" }
-            create_release_commit(commit_plan(root, config), mut local, mut ledger)?
+            create_release_commit(commit_plan(root, config), mut local, mut ledger, has_ledger)?
             let oid = tgit(root, ["rev-parse", "HEAD"])?
             assert local.commit_created
             let .Some(created) = local.created_commit.clone() else { fail fault("Missing", "Expected the created commit", "") }
@@ -75,7 +76,7 @@ test "push: commits only the release-owned paths with the configured author and 
             assert tgit(root, ["log", "-1", "--format=%an|%ae|%cn|%ce|%s"])? == "Release Bot|bot@example.com|Release Bot|bot@example.com|chore(release): ship"
             assert tgit(root, ["status", "--porcelain"])? == "M $ODD_MATCH\n M notes.txt"
             let tree = tgit(root, ["rev-parse", "HEAD^{tree}"])?
-            let .Some(recorded) = ledger else { fail fault("Missing", "Expected the ledger", "") }
+            let recorded = ledger
             assert recorded.value.expected_release_tree == .Some(tree.clone())
             assert active_ledger(root, own, false)?.value.expected_release_tree == .Some(tree)
         }
@@ -93,14 +94,15 @@ test "push: refuses an invalid author and a moved base without leaving release p
             let l = new_ledger(ledger_input(false, false, false), root, own)?
             write_release_changes(root)?
             let local = LocalReleaseState {}
-            let ledger: Option<Ledger> = .Some(l)
-            let invalid = try create_release_commit(commit_plan(root, CommitConfig { author: "Bot", email: .Some("bad") }), mut local, mut ledger)
+            let ledger = l
+            let has_ledger = true
+            let invalid = try create_release_commit(commit_plan(root, CommitConfig { author: "Bot", email: .Some("bad") }), mut local, mut ledger, has_ledger)
             assert fault_of(move invalid).message == "Invalid release commit author"
             assert staged_paths(root)? == ""
             put("$root/other.txt", "moves HEAD\n")?
             let _ = tgit(root, ["add", "other.txt"])?
             let _ = tgit(root, ["commit", "-q", "-m", "moved"])?
-            let moved = try create_release_commit(commit_plan(root, CommitConfig {}), mut local, mut ledger)
+            let moved = try create_release_commit(commit_plan(root, CommitConfig {}), mut local, mut ledger, has_ledger)
             let f = fault_of(move moved)
             assert f.message == "Release base commit changed before commit creation" && f.hint == "Restart the release from the intended branch"
             assert staged_paths(root)? == "" && !local.commit_created && local.rollback_blocked.is_none()
@@ -120,8 +122,9 @@ test "push: unstages only release-owned paths when a commit hook fails silently"
             let _ = tgit(root, ["add", "notes.txt"])?
             install_hook(root, "pre-commit", "exit 1")?
             let local = LocalReleaseState {}
-            let ledger: Option<Ledger> = .None
-            let r = try create_release_commit(commit_plan(root, CommitConfig {}), mut local, mut ledger)
+            let ledger = no_ledger(own_process()?)
+            let has_ledger = false
+            let r = try create_release_commit(commit_plan(root, CommitConfig {}), mut local, mut ledger, has_ledger)
             let f = fault_of(move r)
             assert f.message == "Failed to create commit: Failed with exit code 1"
             assert staged_paths(root)? == "notes.txt"
@@ -140,8 +143,9 @@ test "push: blocks rollback when a commit hook changes a release-owned file" {
             write_release_changes(root)?
             install_hook(root, "pre-commit", "echo hook >> '$root/$LEDGER_PKG_FILE'\necho 'hook says no' >&2\nexit 1")?
             let local = LocalReleaseState {}
-            let ledger: Option<Ledger> = .None
-            let r = try create_release_commit(commit_plan(root, CommitConfig {}), mut local, mut ledger)
+            let ledger = no_ledger(own_process()?)
+            let has_ledger = false
+            let r = try create_release_commit(commit_plan(root, CommitConfig {}), mut local, mut ledger, has_ledger)
             let f = fault_of(move r)
             assert f.tag == "AggregateError" && f.message == "Commit failed after a hook changed release-owned files"
             assert f.causes == ["Failed to create commit: hook says no"]
@@ -161,8 +165,9 @@ test "push: commits without a ledger and creates lightweight tags even when tag 
             let base = tgit(root, ["rev-parse", "HEAD"])?
             write_release_changes(root)?
             let local = LocalReleaseState {}
-            let ledger: Option<Ledger> = .None
-            create_release_commit(commit_plan(root, CommitConfig {}), mut local, mut ledger)?
+            let ledger = no_ledger(own_process()?)
+            let has_ledger = false
+            create_release_commit(commit_plan(root, CommitConfig {}), mut local, mut ledger, has_ledger)?
             assert tgit(root, ["log", "-1", "--format=%an|%P"])? == "Fixture|$base"
             let _ = tgit(root, ["config", "tag.gpgSign", "true"])?
             let _ = tgit(root, ["config", "tag.forceSignAnnotated", "true"])?
