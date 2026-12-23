@@ -1,0 +1,64 @@
+{
+  "commits": [
+    {
+      "body": "The before-edit and before-shell hooks could answer ask, which Claude\nCode turns into a permission prompt for whoever sits at the keyboard.\nOn a loaded machine the owner got one every few seconds. A person\nshould never have to answer an agent's tool call: ari now allows it or\ndenies it with a reason the agent can act on.\n\nFour places answered ask, and each now denies:\n\n- A decision not ready within the 20-second limit, the most frequent\n  source under heavy load, denies with \"ari could not check this in\n  time; retry the command\" (or \"retry the edit\"). It never allows, so\n  the guard does not weaken.\n- A payload without a path or a command inside an ari project denies\n  with a reason to retry with the editor tool and a literal path, or to\n  retry the command.\n- Rule 3 of the shell hook, an unresolved write that names ari's state\n  or a locked file, denies everywhere, not only inside an unattended\n  run. Its reasons drop the \"ask a person\" clause and point to literal\n  paths, the editor tool and reading state with ari task --json.\n- The ask kind is removed from HookDecision and the adapters, so no\n  adapter can render a permission prompt again.\n\nThe timeout is also less likely. A permission hook in one repository\nstarted git three times: the describing rev-parse, then two more from\nopenActiveWorkspace after it. The describing call now also asks for\n--git-path ari and passes the state and common directories on, so the\nhook starts git once (twice in a linked worktree nested in its main\ncheckout, down from four). Other callers of openActiveWorkspace are\nunchanged.\n\nThe people-only denials keep their reasons, because those actions do\nbelong to a person.",
+      "hash": "91ccbb4",
+      "message": "deny with a reason instead of asking a person in agent hooks (#208)",
+      "packages": [
+        "@r5n/ariadne"
+      ],
+      "scope": "ariadne",
+      "subject": "fix(ariadne): deny with a reason instead of asking a person in agent hooks (#208)",
+      "type": "fix"
+    },
+    {
+      "body": "A done task's locked gate compared its locked files with HEAD, or the\nworking tree in the pre-push verify, so once a task that locked a glob\nwas done, every later task of the branch that changed a file under it\nfailed the done task. A done contract cannot be amended, so such a\nbranch could never be pushed. A lock promises that the task itself left\nthose files unchanged; later changes are judged by the later tasks' own\nscope, locks and coverage. The gate now ends at the task's finishing\ncommit in every mode, compares blobs with blobs or working-tree bytes\nwith the finishing commit as it checks out, compares from the merge\nbase when the commit that stands in for the base is not under the\nfinish, and does not count a locked path that a squash companion's\nscope holds. Under --base the exception for paths taken from <ref>\ncompares with the <ref> content that the window merged.\n\nThe pre-push verify of a branch that merged a pushed base branch put\nits fork at the merge base of the boundary commits, so a task that the\nbase branch squash-finished was judged from that old fork and blamed\nfor every other base commit in between. A done task whose start and\nfinish are one commit that a pushed boundary commit holds is now judged\nover that commit, as --base judges a finish that <ref> holds.",
+      "hash": "6f72253",
+      "message": "judge a done task's locks in its own window and keep merged base work out of the local verify (#207)",
+      "packages": [
+        "@r5n/ariadne"
+      ],
+      "scope": "ariadne",
+      "subject": "fix(ariadne): judge a done task's locks in its own window and keep merged base work out of the local verify (#207)",
+      "type": "fix"
+    },
+    {
+      "body": "* chore: add the ari contract for carrying an unpublishable release forward\n\nA release PR merged after develop moved left 0.12.1 stranded: publish-only\nrefused it only after the approval gate and 24 minutes of tests, and the next\nrelease PR run skipped the release commit. The contract fixes the scope, the\nlocked files, the criteria and the checks for carrying such a release into\nthe next release PR and for failing a stale release commit before a reviewer\nis asked, so the design stage starts from a frozen plan.\n\n* fix(sisyphus): carry an unpublishable release into the next release PR\n\nWhen a release PR merges after develop has moved past its cut, publish-only\nrefuses the merge commit, and the next roll --pr skipped because the only\ncommit since lastStone was the release commit. The release was stranded and\nits changes never reached npm.\n\nroll --pr now judges develop's currentRelease at the commit that merged it,\nin a temporary worktree, and when publish-only can never accept it carries\nits archived stones into the next release PR, which bumps again from the\nunpublished versions. The PR body names the commit it was prepared from and\nany carried release. release.yml gains a read-only Release source job that\nruns the publish-only dry run before the release environment asks for\napproval, so a stale release fails fast with its typed tag. release-pr.yml\nnow runs on release commits too.\n\n* test(sisyphus): give the follow-up release's clone a git identity\n\nFour guard cases of roll-pr-stale.test.ts land a follow-up fix from a fresh\nclone of the fixture's origin, which had no user.email or user.name. macOS\nderives an identity from the account's full name, but the ubuntu-latest\nrunner account has none, so the commit failed with 'Author identity unknown'\nand Linux Tests and Ariadne Verify reported those cases as failed. The clone\nnow gets the same test identity as the submodule fixture, through one helper.",
+      "hash": "52cf1ad",
+      "message": "carry an unpublishable release into the next release PR (#204)",
+      "packages": [
+        "@r5n/sisyphus",
+        "@r5n/tools"
+      ],
+      "scope": "sisyphus",
+      "subject": "fix(sisyphus): carry an unpublishable release into the next release PR (#204)",
+      "type": "fix"
+    },
+    {
+      "body": "Model checking the CLIs with TLA+ found 17 races and crash windows across core, sisyphus, hydra, atlas, argus and ariadne. Each fix carries a regression test that fails on the previous behaviour.",
+      "hash": "636e411",
+      "message": "close the races and crash windows found by TLA+ model checking (#200)",
+      "packages": [
+        "@r5n/argus",
+        "@r5n/ariadne",
+        "@r5n/atlas",
+        "@r5n/cli-core",
+        "@r5n/hydra",
+        "@r5n/sisyphus"
+      ],
+      "subject": "fix: close the races and crash windows found by TLA+ model checking (#200)",
+      "type": "fix"
+    }
+  ],
+  "id": "0003-97fd152a",
+  "message": "Bug fixes",
+  "patch": [
+    "@r5n/ariadne",
+    "@r5n/sisyphus",
+    "@r5n/tools",
+    "@r5n/argus",
+    "@r5n/atlas",
+    "@r5n/cli-core",
+    "@r5n/hydra"
+  ]
+}

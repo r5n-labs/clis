@@ -1,5 +1,133 @@
 # @r5n/tools
 
+## ✨ 0.7.0 (2026-12-23)
+
+### 🪨 Features
+
+- [`f732ca1`](https://github.com/r5n-labs/clis/commit/f732ca1) feat(ariadne): show failing command output and progress in ari verify (#202)
+  <details>
+  <summary>Details</summary>
+
+  CI's Ariadne Verify job runs ari verify --base. When a re-run check
+  failed, its log said only that the check exited with 1, so a maintainer
+  could not tell a real failure from a flake. A job killed by its timeout
+  left no verify output at all, because verify prints its report once, at
+  the end. Explaining a real Linux-only failure needed another job's log.
+  
+  Under --base and --all, each failing checks, invariants, regression or
+  command gate now carries failing: one entry per re-run that missed its
+  expectation, with the command's last 60 lines (at most 8 KiB) of
+  output. The tail is redacted like a recorded tail, without the local
+  tier, and each line is redacted again as a log viewer shows it, without
+  its colour codes. A first line that the 8 KiB limit cut is replaced by a
+  marker, so no part of a cut secret is printed. The regression gate keeps
+  the setup, @base and HEAD runs that it discarded before.
+  
+  The text report prints each tail after the gate's details, behind a
+  gutter, with hidden characters escaped and the legacy workflow-command
+  bracket broken, so a command's output cannot act as an Actions workflow
+  command. A run that an earlier task already showed is named, not
+  printed again. A passing gate's JSON is unchanged.
+  
+  One progress hook, threaded through runSpecs and runConfigSpecs as an
+  optional argument, writes a stderr line before each command that verify
+  or replay starts and after each one that missed its expectation, in
+  text and JSON mode alike. A hung command now leaves its name in the log.
+  ari check, ari done and ari run pass no hook, and plain ari verify
+  starts no command, so their output is unchanged.
+  
+  ari verify --replay renders its tails with the same gutter and escaping
+  and writes the same progress lines; its JSON stays raw. The reference,
+  design notes, README, SECURITY.md and the CI guide describe the new
+  output and its limits.
+  
+  Finishing the task ran ari's sleep pass, which archived 20 facts,
+  patterns and gotchas that none of the last 25 done tasks used.
+  </details>
+
+### 🪨 Bug fixes
+
+- [`52cf1ad`](https://github.com/r5n-labs/clis/commit/52cf1ad) fix(sisyphus): carry an unpublishable release into the next release PR (#204)
+  <details>
+  <summary>Details</summary>
+
+  * chore: add the ari contract for carrying an unpublishable release forward
+  
+  A release PR merged after develop moved left 0.12.1 stranded: publish-only
+  refused it only after the approval gate and 24 minutes of tests, and the next
+  release PR run skipped the release commit. The contract fixes the scope, the
+  locked files, the criteria and the checks for carrying such a release into
+  the next release PR and for failing a stale release commit before a reviewer
+  is asked, so the design stage starts from a frozen plan.
+  
+  * fix(sisyphus): carry an unpublishable release into the next release PR
+  
+  When a release PR merges after develop has moved past its cut, publish-only
+  refuses the merge commit, and the next roll --pr skipped because the only
+  commit since lastStone was the release commit. The release was stranded and
+  its changes never reached npm.
+  
+  roll --pr now judges develop's currentRelease at the commit that merged it,
+  in a temporary worktree, and when publish-only can never accept it carries
+  its archived stones into the next release PR, which bumps again from the
+  unpublished versions. The PR body names the commit it was prepared from and
+  any carried release. release.yml gains a read-only Release source job that
+  runs the publish-only dry run before the release environment asks for
+  approval, so a stale release fails fast with its typed tag. release-pr.yml
+  now runs on release commits too.
+  
+  * test(sisyphus): give the follow-up release's clone a git identity
+  
+  Four guard cases of roll-pr-stale.test.ts land a follow-up fix from a fresh
+  clone of the fixture's origin, which had no user.email or user.name. macOS
+  derives an identity from the account's full name, but the ubuntu-latest
+  runner account has none, so the commit failed with 'Author identity unknown'
+  and Linux Tests and Ariadne Verify reported those cases as failed. The clone
+  now gets the same test identity as the submodule fixture, through one helper.
+  </details>
+
+### 🪨 CI
+
+- [`ba68e5f`](https://github.com/r5n-labs/clis/commit/ba68e5f) ci: run ari verify against the base of every pull request (#198)
+  <details>
+  <summary>Details</summary>
+
+  * chore: add the ari contract for an ari verify job in CI
+  
+  Since the pre-push ari verify stopped re-running commands, CI's ari
+  verify --base is the boundary that re-runs a task's checks, invariants
+  and command gates, but this repository's CI never runs it. The contract
+  covers a pull-request-only Ariadne Verify job that runs ari from the
+  base commit's source outside the checkout, its tests and the two
+  guides, with checks that the new job can itself re-run on a runner.
+  
+  * ci: run ari verify against the base of every pull request
+  
+  Since #195 the pre-push ari verify re-runs no command: it still checks
+  what git can prove, but it leaves every contract check, invariant,
+  regression gate and command gate to CI's ari verify --base. This
+  repository's CI never ran it, so nothing compared a pull request's ari
+  records and contracts with git or re-ran the commands its tasks froze.
+  
+  Add an Ariadne Verify job that runs only on pull requests, on
+  ubuntu-latest with a 45-minute limit. It checks out the head with full
+  history, fetches the pull request's base commit anonymously from the
+  base repository, extracts that commit's tree under the runner's temporary
+  directory, outside the checkout, and installs its dependencies there with
+  a frozen lockfile and up to three attempts. It then starts the base
+  tree's ari with verify --base and the base SHA from the checkout, so a
+  change to ari never judges itself. The Bun flags --no-env-file and
+  --config=/dev/null keep the checkout's .env and bunfig.toml out of the
+  verifier's own process. ARI_TRUST_CONFIG=1 is set on that step only;
+  the job already runs the pull request's own install and tests, has only
+  contents: read and uses no secret.
+  
+  The job builds nothing, installs no npm and adds no action. It is not a
+  required check yet. The workflow tests pin its structure and run its
+  fetch, extract, install and verify scripts in git fixtures, and the two
+  guides describe it.
+  </details>
+
 ## ✨ 0.6.0 (2026-12-10)
 
 ### 🪨 Features

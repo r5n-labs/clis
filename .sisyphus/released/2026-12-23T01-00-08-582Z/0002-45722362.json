@@ -1,0 +1,40 @@
+{
+  "commits": [
+    {
+      "body": "An agent that learns that a committed knowledge entry was wrong could\nonly add a second entry. The stale one stayed active and kept steering\nlater sessions beside its correction. Only the sleep pass linked entries\nwith supersedes and supersededBy, through a merge that needs a proposal\nfile.\n\nari note --global --supersedes <id> [--force] now writes the correction\nand archives <id> in one command. The new entry carries supersedes:\n[<id>] and the old one supersededBy: <new>, exactly as a sleep merge\nwrites them. The new entry inherits the old entry's kind and scope\nunless --kind or --scope is given, so a constraint never quietly turns\ninto a fact. Its sources are the active task only, so an imported\nentry's provenance is not carried into the agent's own correction.\nConstraints and decisions need --force, as with --archive and --apply.\nThe budget counts the replacement net of the old entry.\n\nThe note reads the old entry again under the sleep and knowledge ids\nlocks and writes a sleep ledger entry before it changes a file, so\nari memory --sleep --undo <ledger> reverses both files. The entry is an\napply without a proposal, so nothing new is stored and older 0.12\nbinaries that share the clone still read the ledger and the entries.\nBecause the ledger keeps only the new entry's hash, a bare\n--sleep --undo, its dry run and the install resume now skip such an\nentry; only the ledger id that the note prints undoes it.\n\nari memory <old> --archive [--force] --superseded-by <new> links an\nexisting active successor one way and writes no ledger entry;\n--unarchive reverses it. Both new forms refuse with InsideRun inside\nari run, as the sleep pass stays off task branches. The local tier gets\nno supersede.\n\nThe README, the reference, the design and the package guide describe\nthe new forms, and the command drift test pins them.\n\nAlso in this pull request:\n- chore(ari): mark the stale Bun preload gotcha superseded: the stale Bun preload gotcha is archived as superseded by the entry that corrects it.\n- chore(ari): archive knowledge entries that no recent task used: ari's end-of-task sleep pass archived 20 fact, pattern and gotcha entries that no recent task used.",
+      "hash": "4d22554",
+      "message": "supersede a knowledge entry in the note that corrects it (#203)",
+      "packages": [
+        "@r5n/ariadne"
+      ],
+      "scope": "ariadne",
+      "subject": "feat(ariadne): supersede a knowledge entry in the note that corrects it (#203)",
+      "type": "feat"
+    },
+    {
+      "body": "CI's Ariadne Verify job runs ari verify --base. When a re-run check\nfailed, its log said only that the check exited with 1, so a maintainer\ncould not tell a real failure from a flake. A job killed by its timeout\nleft no verify output at all, because verify prints its report once, at\nthe end. Explaining a real Linux-only failure needed another job's log.\n\nUnder --base and --all, each failing checks, invariants, regression or\ncommand gate now carries failing: one entry per re-run that missed its\nexpectation, with the command's last 60 lines (at most 8 KiB) of\noutput. The tail is redacted like a recorded tail, without the local\ntier, and each line is redacted again as a log viewer shows it, without\nits colour codes. A first line that the 8 KiB limit cut is replaced by a\nmarker, so no part of a cut secret is printed. The regression gate keeps\nthe setup, @base and HEAD runs that it discarded before.\n\nThe text report prints each tail after the gate's details, behind a\ngutter, with hidden characters escaped and the legacy workflow-command\nbracket broken, so a command's output cannot act as an Actions workflow\ncommand. A run that an earlier task already showed is named, not\nprinted again. A passing gate's JSON is unchanged.\n\nOne progress hook, threaded through runSpecs and runConfigSpecs as an\noptional argument, writes a stderr line before each command that verify\nor replay starts and after each one that missed its expectation, in\ntext and JSON mode alike. A hung command now leaves its name in the log.\nari check, ari done and ari run pass no hook, and plain ari verify\nstarts no command, so their output is unchanged.\n\nari verify --replay renders its tails with the same gutter and escaping\nand writes the same progress lines; its JSON stays raw. The reference,\ndesign notes, README, SECURITY.md and the CI guide describe the new\noutput and its limits.\n\nFinishing the task ran ari's sleep pass, which archived 20 facts,\npatterns and gotchas that none of the last 25 done tasks used.",
+      "hash": "f732ca1",
+      "message": "show failing command output and progress in ari verify (#202)",
+      "packages": [
+        "@r5n/ariadne",
+        "@r5n/tools"
+      ],
+      "scope": "ariadne",
+      "subject": "feat(ariadne): show failing command output and progress in ari verify (#202)",
+      "type": "feat"
+    }
+  ],
+  "dependency": [
+    "@r5n/argus",
+    "@r5n/atlas",
+    "@r5n/cli-core",
+    "@r5n/hydra",
+    "@r5n/sisyphus"
+  ],
+  "id": "0002-45722362",
+  "message": "Features",
+  "minor": [
+    "@r5n/ariadne",
+    "@r5n/tools"
+  ]
+}
