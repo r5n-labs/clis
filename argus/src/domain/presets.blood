@@ -152,3 +152,17 @@ priv fn with_review_queues(question: Question) -> Question fails { Invalid } {
     }
     question.clone()
 }
+
+/// Whether two questions are equal as `isDeepStrictEqual` compares the TypeScript objects:
+/// criteria and review queues in any member order, lists item for item.
+priv fn same_question(a: Question, b: Question) -> bool {
+    if a.id != b.id || a.instructions != b.instructions || a.context != b.context || a.has_comments != b.has_comments { return false }
+    if a.min_confidence != b.min_confidence || a.min_concern_probability != b.min_concern_probability { return false }
+    if !same_criteria(a.criteria, b.criteria) || !same_texts(a.context_files, b.context_files) { return false }
+    if !same_texts(a.include, b.include) || !same_texts(a.flag, b.flag) { return false }
+    match (a.review_queues, b.review_queues) {
+        (.Some(x), .Some(y)) => same_criteria(x, y),
+        (.None, .None) => true,
+        _ => false,
+    }
+}

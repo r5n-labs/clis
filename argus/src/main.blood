@@ -1,0 +1,6 @@
+namespace argus
+
+/// The executable: Argus on the machine's own file system, environment and terminal.
+pub fn main() -> u8 needs { std.sys.Env, std.sys.Stdio } {
+    exec(std.os.args())
+}

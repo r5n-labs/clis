@@ -1,0 +1,22 @@
+namespace argus
+
+test "state: run reports are named from the ISO time and pruned to the newest keepRunReports" {
+    provide { std.sys.Host, clikit.Sys.Live } {
+        let t = std.r#test.TempDir.with_prefix("argus-reports")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let state = t.path()
+        let at = std.time.Timestamp { ns: 1767323045678000000 }
+        assert run_report_path(state, at) == std.path.join(state, "reports/2026-01-02T03-04-05.678Z.json")
+        let dir = std.path.join(state, "reports")
+        for name in ["2025-01-01T00-00-00.000Z.json", "2025-01-02T00-00-00.000Z.json", "2025-01-03T00-00-00.000Z.json", "notes.json"] {
+            put(std.path.join(dir, name), "{}")?
+        }
+        let saved = save_run_report(run_report_path(state, at), parse_js(r#"{"ok":true}"#)?, 2)?
+        assert same_texts(saved.pruned, [std.path.join(dir, "2025-01-01T00-00-00.000Z.json"), std.path.join(dir, "2025-01-02T00-00-00.000Z.json")])
+        assert saved.failures.is_empty()
+        assert std.sys.Fs.read_text(saved.path)? == r#"{"ok":true}"#
+        assert std.sys.Fs.exists(std.path.join(dir, "2025-01-03T00-00-00.000Z.json"))?
+        assert std.sys.Fs.exists(std.path.join(dir, "notes.json"))?
+        assert is_run_report_name("2026-01-02T03-04-05.678Z.json") && !is_run_report_name("2026-01-02T03:04:05.678Z.json")
+    }
+}

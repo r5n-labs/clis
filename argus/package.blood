@@ -3,6 +3,6 @@ Package {
     version: "0.8.0"
     entry: "argus.main"
     src: "src"
-    toolchain: "0.0.19"
     ffi: Ffi {}
+    deps: [Dep { name: "clikit", source: .Path { path: "../clikit" } }]
 }

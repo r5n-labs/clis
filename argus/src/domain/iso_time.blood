@@ -1,0 +1,22 @@
+namespace argus
+
+priv const NANOS_PER_MILLI: u64 = 1000000
+
+/// `n` in decimal, padded with zeros to `width` digits.
+priv fn padded(n: u64, width: u64) -> str {
+    let digits = ""
+    digits.push_u64(n)
+    let out = ""
+    for _ in digits.len()..width { out.push("0") }
+    out.push(digits)
+    out
+}
+
+/// `t` as JavaScript's `Date.prototype.toISOString` writes it: `2026-01-02T03:04:05.678Z`.
+priv fn iso_time(t: std.time.Timestamp) -> str {
+    let u = std.time.utc(t)
+    let d = u.date
+    let h = u.time
+    let ms: u64 = h.nano.to_u64() / NANOS_PER_MILLI
+    "${padded(d.year.to_u64(), 4)}-${padded(d.month.to_u64(), 2)}-${padded(d.day.to_u64(), 2)}T${padded(h.hour.to_u64(), 2)}:${padded(h.minute.to_u64(), 2)}:${padded(h.second.to_u64(), 2)}.${padded(ms, 3)}Z"
+}
