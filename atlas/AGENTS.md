@@ -17,7 +17,7 @@ Atlas written in Blood: one package, namespace `atlas`, built to one native exec
 - `ffi: Ffi {}` wires std's own extern services (`std.sys.FsSys` and friends). Atlas declares no C symbols of its own.
 - `scripts/test.sh` builds `.build/atlas` and runs `blood test` with `ATLAS_BIN` naming it, passing its arguments on; set `BLOOD` to use another compiler path. Command tests spawn that binary, so always run tests through the script.
 - `.blood/` (compiler cache) and `.build/` are ignored. `blood test` exits 2 when `-k` matches nothing.
-- Biome, `tsconfig` and `bun check` do not read this directory. The ari checks for atlas tasks run `blood check`, `blood lint` and the script.
+- `tsconfig` and `bun check` do not read this directory; Biome reads only the package.json files under `npm/`. The ari checks for atlas tasks run `blood check`, `blood lint` and the script.
 
 ## Layout
 
@@ -35,6 +35,7 @@ Atlas written in Blood: one package, namespace `atlas`, built to one native exec
 | `init.blood`, `profiles.blood`, `export.blood`, `suggest.blood` | one file per command, plus help suggestions |
 | `run.blood` | `atlas run`: environment, `PATH` lookup, terminal probe, the signal-forwarding loop and the `atlas.Groups` service |
 | `*_tests.blood` | tests; `harness_tests.blood` holds the shared helpers and `run_harness_tests.blood` the signal ones |
+| `npm/`, `scripts/`, `docs/release.md` | npm packages and launcher, build, test and pack scripts, the release notes for CI |
 
 Keep every file under 1000 lines. Commands return an `Outcome` or fail with a `Fault` carrying a specific `_tag`; only `exec` turns them into output and an exit code, and `main` returns that code. Messages and hints never include a configured value, a secret, or an operand the user typed, with two deliberate exceptions in `atlas run`: its start failures name the program (the command's first word, as typed), and an unknown option before the command is named when it is spelled like an option (`--watch`), never with a value.
 
@@ -45,6 +46,19 @@ Keep every file under 1000 lines. Commands return an `Outcome` or fail with a `F
 - In-process tests provide `std.sys.MemFs`, `std.sys.Env.Fixed(env_with(home, pairs))`, `std.sys.Random.Fixed`, `std.sys.Stdio.Capture` (inside `run_in`) and `Sys.Fixed(cwd, uid, owners)`, which reports `owners[path]` or `uid` for every other path. To make one operation fail, wrap `std.sys.Fs` in a test layer, as `RefuseRemove` in `export_tests.blood` does.
 - Binary tests make a `std.r#test.TempDir`, give it a `home` directory and pass the environment explicitly: `spawn_atlas` replaces it with `HOME`, `PATH=/usr/bin:/bin` and the pairs given. Never read the real home directory, network or user config.
 - Pin every bug fix with a test that fails without it.
+
+## Packaging
+
+`npm/` holds the four npm packages: `npm/atlas` (`@r5n/atlas`, whose `bin/atlas` is a POSIX `sh` launcher that `exec`s the platform binary) and `npm/atlas-<platform>` for `darwin-arm64`, `linux-x64` and `linux-arm64`. Their versions must equal `version` in `package.blood`; change all five together. [docs/release.md](docs/release.md) covers what the release and CI wiring needs.
+
+| Script | Does |
+| --- | --- |
+| `sh scripts/build-release.sh <out>` | builds the release binary for the host with the pinned Blood (`--release --opt z --lto full`) |
+| `sh scripts/launcher-test.sh` | tests the launcher in npm, Bun and pnpm-like layouts with linked bins, and its platform errors |
+| `sh scripts/pack.sh --dry-run` | stages the packages under `.build/npm/` from a host build and lists what `npm pack` would ship |
+| `sh scripts/pack.sh --binaries <dir> [--dry-run]` | the same from `atlas-<platform>` binaries; without `--dry-run` writes tarballs to `.build/npm/tarballs/` and needs all three |
+
+Nothing here publishes. Keep the launcher POSIX `sh`, and never put a process between the caller and the binary: `atlas run`'s signal handling relies on Atlas having the launcher's PID.
 
 ## Signal and terminal tests
 

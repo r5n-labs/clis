@@ -6,6 +6,15 @@ Combine named profiles for a team, application, environment or machine. Atlas re
 
 This directory holds Atlas written in Blood: one native executable with no runtime. It replaces the TypeScript 0.8 line in `packages/atlas`, which stays until the Blood build is released. The changes from 0.8 are listed under [Changes from 0.8](#changes-from-08).
 
+## Install
+
+```sh
+bun add -g @r5n/atlas
+npm install -g @r5n/atlas
+```
+
+Atlas runs on macOS 15 or later on Apple silicon, and on Linux x64 and arm64 with glibc. The package `@r5n/atlas` holds a small `sh` launcher and installs one of `@r5n/atlas-darwin-arm64`, `@r5n/atlas-linux-x64` or `@r5n/atlas-linux-arm64` as an optional dependency; the launcher replaces itself with that platform's binary, so no Node or Bun process stays between you and Atlas. The launcher passes the environment on unchanged, apart from what `/bin/sh` itself maintains for any program it starts (`PWD`, `SHLVL` and `_`). If Atlas reports that its platform package is not installed, reinstall without `--no-optional` or `--omit=optional`. Windows, musl-based Linux such as Alpine, Intel Macs and Yarn Plug'n'Play are not supported.
+
 ## Quick start
 
 ```sh
