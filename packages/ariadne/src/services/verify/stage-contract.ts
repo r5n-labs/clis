@@ -68,7 +68,7 @@ function holderOf(history: TaskHistory, record: TaskRecord, change: AcceptedChan
   return holder?.commit ?? null;
 }
 
-async function storedContract(
+export async function storedContract(
   context: VerifyContext,
   id: string,
   tip: string,

@@ -1,6 +1,8 @@
+import { compareStrings } from "./compare";
 import { joinFrontMatter, normaliseLineEndings, splitFrontMatter, yamlList, yamlString } from "./front-matter";
 import { shownGlob, writtenFileGlobProblem } from "./glob";
 import { sha256Hex } from "./hash";
+import { stableLine } from "./json";
 import { labelProblems, PRIORITIES, type Priority } from "./priority";
 import type { AriConfig, CheckExpectation, CheckSelection, CheckSpec, Contract, Criterion, Gate, Pack } from "./types";
 import {
@@ -44,6 +46,7 @@ const CONTRACT_KEYS = [
   "invariants",
   "budget",
 ];
+const DONE_AMENDABLE: ReadonlySet<string> = new Set(["checks", "invariants", "criteria"]);
 const TEMPLATE_CRITERION_ID = "AC-1";
 const TEMPLATE_BODY = "Describe the change, its constraints and how a reviewer can verify it.";
 
@@ -96,6 +99,25 @@ export function contractProblems(contract: Contract, packs: readonly Pack[]): st
     ...checkProblems(contract),
     ...invariantProblems(contract),
   ];
+}
+
+export function amendableProblems(contract: Contract, packs: readonly Pack[]): string[] {
+  const pack = packs.find((candidate) => candidate.name === contract.pack);
+  const criteria = [...criteriaRequirementProblems(contract), ...criteriaProblems(contract)];
+  return [
+    ...packProblems(contract, pack, packs, criteria.length > 0),
+    ...criteria,
+    ...checkProblems(contract),
+    ...invariantProblems(contract),
+  ];
+}
+
+export function doneChangeFields(before: Contract, after: Contract): string[] {
+  const then: Record<string, unknown> = before;
+  const now: Record<string, unknown> = after;
+  return [...new Set([...Object.keys(then), ...Object.keys(now)])]
+    .filter((field) => !DONE_AMENDABLE.has(field) && stableLine(then[field]) !== stableLine(now[field]))
+    .sort(compareStrings);
 }
 
 export function selectChecks(contract: Contract, select: CheckSelection): CheckSpec[] {

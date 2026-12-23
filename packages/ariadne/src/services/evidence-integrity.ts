@@ -1,4 +1,5 @@
 import { selectChecks } from "../domain/contract";
+import { changesAfterDone } from "../domain/record";
 import type {
   CheckEvidence,
   CheckSpec,
@@ -24,22 +25,74 @@ const CHECK_KINDS: readonly CheckKind[] = ["checks", "invariants"];
 export function evidenceProblems(task: Task, { exact, pack }: GateReference): string[] {
   if (pack === null) return [`the pack "${task.contract.pack}" is not a built-in or project pack`];
   const done = task.record.status === "done";
+  const accepted = isAcceptedAfterDone(task);
   const frozen = done ? gatesHashProblems(task) : [];
   const failing = task.record.evidence.flatMap(failingGateProblems);
-  if (!exact) return [...frozen, ...coverageProblems(task, pack), ...failing];
-  const commands = done ? finalCommandProblems(task, pack) : [];
+  if (!exact) return [...frozen, ...coverageProblems(task, pack, accepted), ...failing];
+  const commands = done && !accepted ? finalCommandProblems(task, pack) : [];
   return [...frozen, ...structureProblems(task, pack), ...failing, ...commands];
 }
 
-export function reproducibleGates(task: Task, { exact }: GateReference): GateResult[] {
+export function reproducibleGates(task: Task, { exact }: GateReference, selecting: Pack | null): GateResult[] {
   const listed = exact
     ? (task.record.evidence.at(-1)?.gates ?? [])
     : REPRODUCIBLE.flatMap((kind) => lastGate(task, kind));
   const kinds = new Set(listed.map((gate) => gate.gate));
   const earlier = CHECK_KINDS.filter((kind) => !kinds.has(kind)).flatMap((kind) => lastGate(task, kind));
-  return [...listed, ...earlier].map((gate) =>
-    isCheckKind(gate.gate) ? { ...gate, checks: checksToRerun(task, gate.gate) } : gate,
-  );
+  const accepted = isAcceptedAfterDone(task);
+  return [...listed, ...earlier].map((gate) => {
+    if (!isCheckKind(gate.gate)) return gate;
+    return {
+      ...gate,
+      checks: accepted ? acceptedChecks(task.contract, gate.gate, selecting) : checksToRerun(task, gate.gate),
+    };
+  });
+}
+
+function isAcceptedAfterDone(task: Task): boolean {
+  return changesAfterDone(task.record).length > 0;
+}
+
+function acceptedChecks(contract: Contract, kind: CheckKind, pack: Pack | null): CheckEvidence[] {
+  if (kind === "invariants") {
+    return contract.invariants.map((run, index) => acceptedCheck(`invariants[${index}]`, run, "pass"));
+  }
+  const last = (pack?.stages.length ?? 0) - 1;
+  const selections =
+    pack === null
+      ? [{ checks: selectChecks(contract, "expect:pass"), expect: "pass" as const, final: true }]
+      : pack.stages.flatMap((stage, index) =>
+          stage.gates.flatMap((gate) =>
+            gate.kind === "checks"
+              ? [{ checks: selectChecks(contract, gate.select), expect: gate.expect, final: index === last }]
+              : [],
+          ),
+        );
+  const expectations = new Map<string, { run: string; expect: "pass" | "fail" }>();
+  const kept = new Set<string>();
+  for (const { checks, expect, final } of selections) {
+    for (const check of checks) {
+      expectations.set(check.name, { expect, run: check.run });
+      if (final || expect === "pass") kept.add(check.name);
+    }
+  }
+  return [...expectations]
+    .filter(([name]) => kept.has(name))
+    .map(([name, { expect, run }]) => acceptedCheck(name, run, expect));
+}
+
+function acceptedCheck(name: string, command: string, expect: "pass" | "fail"): CheckEvidence {
+  return {
+    command,
+    durationMs: 0,
+    exitCode: null,
+    expect,
+    name,
+    ok: true,
+    outputSha256: "",
+    outputTail: "",
+    timedOut: false,
+  };
 }
 
 function lastGate(task: Task, kind: GateKind): GateResult[] {
@@ -63,12 +116,13 @@ function finalGatesOf(task: Task, kind: GateKind): GateResult[] {
   return (task.record.evidence.at(-1)?.gates ?? []).filter((gate) => gate.gate === kind);
 }
 
-function coverageProblems(task: Task, pack: Pack): string[] {
+function coverageProblems(task: Task, pack: Pack, accepted: boolean): string[] {
   const gates = pack.stages.flatMap((stage) => stage.gates);
   const kinds = REPRODUCIBLE.filter((kind) => gates.some((gate) => gate.kind === kind));
   const missing = kinds
     .filter((kind) => gatesOf(task, kind).length === 0)
     .map((kind) => `the record holds no ${kind} evidence, but pack "${pack.name}" runs that gate`);
+  if (accepted) return missing;
   const required = new Set(gates.flatMap((gate) => requiredChecks(task.contract, gate)));
   const ran = passingChecks(gatesOf(task, "checks"));
   const unproven = [...required]
