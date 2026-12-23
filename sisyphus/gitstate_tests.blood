@@ -1,0 +1,144 @@
+namespace sisyphus
+
+priv fn committed_repo(dir: str) -> str needs { std.sys.Fs, std.sys.Process, Child } fails { Fault, std.sys.IoError } {
+    let root = fixture_repo(dir)?
+    put("$root/a.txt", "a\n")?
+    let _ = tgit(root, ["add", "-A"])?
+    let _ = tgit(root, ["commit", "-q", "-m", "first"])?
+    root
+}
+
+test "gitstate: HEAD, its reference, refs and commits resolve as Git names them" {
+    provide { std.sys.Host } {
+        provide { Child.Fixed(git_test_env()) } {
+            let t = std.r#test.TempDir.with_prefix("sis-gitstate-head")?
+            defer std.r#test.TempDir.close_quiet(move t)
+            let root = committed_repo(t.path())?
+            let head = head_commit(root)?
+            assert head.len() == 40 && head == tgit(root, ["rev-parse", "HEAD"])?
+            assert head_reference(root)? == .Some("refs/heads/main")
+            assert resolve_ref(root, "main")? == .Some(head.clone()) && resolve_ref(root, "missing")?.is_none()
+            assert has_commit(root, head)? && !has_commit(root, "0000000000000000000000000000000000000000")?
+            let _ = tgit(root, ["checkout", "-q", "--detach"])?
+            assert head_reference(root)?.is_none()
+            assert literal_pathspec("a b") == ":(top,literal)a b"
+        }
+    }
+}
+
+test "gitstate: a repository without commits has no release commit" {
+    provide { std.sys.Host } {
+        provide { Child.Fixed(git_test_env()) } {
+            let t = std.r#test.TempDir.with_prefix("sis-gitstate-empty")?
+            defer std.r#test.TempDir.close_quiet(move t)
+            let root = fixture_repo(t.path())?
+            assert fault_of(try head_commit(root)).message.starts_with("Failed to resolve release commit: ")
+        }
+    }
+}
+
+test "gitstate: the owned fingerprint changes with status, staged and unstaged changes of owned paths only" {
+    provide { std.sys.Host } {
+        provide { Child.Fixed(git_test_env()) } {
+            let t = std.r#test.TempDir.with_prefix("sis-gitstate-print")?
+            defer std.r#test.TempDir.close_quiet(move t)
+            let root = committed_repo(t.path())?
+            let owned = ["a.txt", "new file.md"]
+            let clean = owned_fingerprint(root, owned)?
+            assert clean.len() == 64 && clean == owned_fingerprint(root, owned)?
+            let empty_status = std.crypto.Sha256.new()
+            for _ in 0..3 {
+                empty_status.update(std.bytes.of_str("0\u{0}"))
+            }
+            assert clean == hex_of(empty_status.finish())
+            put("$root/other.txt", "x")?
+            assert owned_fingerprint(root, owned)? == clean
+            put("$root/a.txt", "changed\n")?
+            let unstaged = owned_fingerprint(root, owned)?
+            assert unstaged != clean
+            let _ = tgit(root, ["add", "a.txt"])?
+            let staged = owned_fingerprint(root, owned)?
+            assert staged != unstaged && staged != clean
+            put("$root/new file.md", "n")?
+            assert owned_fingerprint(root, owned)? != staged
+        }
+    }
+}
+
+test "gitstate: owned paths are normalised inside the repository and refused outside it or as links" {
+    provide { std.sys.Host } {
+        provide { Child.Fixed(git_test_env()) } {
+            let t = std.r#test.TempDir.with_prefix("sis-gitstate-owned")?
+            defer std.r#test.TempDir.close_quiet(move t)
+            std.sys.Fs.make_dir_all("${t.path()}/repo")?
+            let root = committed_repo("${t.path()}/repo")?
+            assert normalize_owned_path(root, "pkg/../a.txt")? == "a.txt"
+            assert normalize_owned_path(root, "$root/pkg/CHANGELOG.md")? == "pkg/CHANGELOG.md"
+            for bad in ["..", "../x", "/etc/passwd", "."] {
+                assert fault_of(try normalize_owned_path(root, bad)).message == "Release-owned path is outside the repository: $bad"
+            }
+            std.sys.Fs.make_dir_all("$root/pkg")?
+            validate_owned_paths(["a.txt", "pkg/new.md"], root)?
+            assert fault_of(try validate_owned_paths(["missing/new.md"], root)).message == "Failed to resolve $root/missing: No such file or directory"
+            std.sys.Fs.symlink("a.txt", "$root/link.txt")?
+            assert fault_of(try validate_owned_paths(["link.txt"], root)).message == "Release-owned path is a symbolic link: link.txt"
+            std.sys.Fs.make_dir_all("${t.path()}/outside")?
+            std.sys.Fs.symlink("${t.path()}/outside", "$root/escape")?
+            assert fault_of(try validate_owned_paths(["escape/file.md"], root)).message == "Release-owned path escapes the repository: escape/file.md"
+        }
+    }
+}
+
+test "gitstate: owned paths are unstaged and uncommitted sources are listed outside exclusions" {
+    provide { std.sys.Host } {
+        provide { Child.Fixed(git_test_env()) } {
+            let t = std.r#test.TempDir.with_prefix("sis-gitstate-sources")?
+            defer std.r#test.TempDir.close_quiet(move t)
+            let root = committed_repo(t.path())?
+            put("$root/a.txt", "changed\n")?
+            let _ = tgit(root, ["add", "a.txt"])?
+            unstage_owned_paths(root, ["a.txt"])?
+            assert tgit(root, ["diff", "--cached", "--name-only"])?.is_empty()
+            put("$root/b c.txt", "b\n")?
+            put("$root/pkg/CHANGELOG.md", "c\n")?
+            let _ = tgit(root, ["mv", "a.txt", "renamed.txt"])?
+            let listed = list_uncommitted_sources(root, ["pkg/CHANGELOG.md"])?
+            assert listed == ["renamed.txt", "b c.txt"] || listed == ["b c.txt", "renamed.txt"]
+            assert status_paths("R  new\u{0}old\u{0} M x\u{0}?? y z\u{0}") == ["new", "x", "y z"]
+        }
+    }
+}
+
+test "gitstate: rollback refs move the branch back and delete the release tags in one transaction" {
+    provide { std.sys.Host } {
+        provide { Child.Fixed(git_test_env()) } {
+            let t = std.r#test.TempDir.with_prefix("sis-gitstate-rollback")?
+            defer std.r#test.TempDir.close_quiet(move t)
+            let root = committed_repo(t.path())?
+            let base = head_commit(root)?
+            put("$root/a.txt", "release\n")?
+            let _ = tgit(root, ["commit", "-q", "-am", "release"])?
+            let release = head_commit(root)?
+            let _ = tgit(root, ["tag", "v1.0.0"])?
+            let created = CreatedCommit { base: base.clone(), oid: release.clone(), reference: .Some("refs/heads/main") }
+            let missing = fault_of(try update_rollback_refs(root, .Some(created.clone()), ["v1.0.0"], []))
+            assert missing.message == "Missing rollback target for release tag v1.0.0"
+            let stale = fault_of(try update_rollback_refs(root, .Some(created.clone()), ["v1.0.0"], [("v1.0.0", base.clone())]))
+            assert stale.message.starts_with("Failed to atomically restore release refs: ") && head_commit(root)? == release
+            update_rollback_refs(root, .Some(created), ["v1.0.0"], [("v1.0.0", release.clone())])?
+            assert tgit(root, ["rev-parse", "refs/heads/main"])? == base && tgit(root, ["tag", "--list"])?.is_empty()
+            update_rollback_refs(root, .None, [], [])?
+        }
+    }
+}
+
+test "gitstate: a failed rollback reports git's own message" {
+    provide { std.sys.Host } {
+        provide { Child.Fixed(git_test_env()) } {
+            let t = std.r#test.TempDir.with_prefix("sis-gitstate-rollfail")?
+            defer std.r#test.TempDir.close_quiet(move t)
+            let created = CreatedCommit { base: "a", oid: "b", reference: .Some("refs/heads/main") }
+            assert fault_of(try update_rollback_refs(t.path(), .Some(created), [], [])).message == "Failed to atomically restore release refs: fatal: not a git repository (or any of the parent directories): .git"
+        }
+    }
+}

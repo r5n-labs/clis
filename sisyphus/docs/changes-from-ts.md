@@ -42,3 +42,16 @@ The Blood sisyphus keeps the features, `_tag`s, messages and JSON documents of t
 | A manifest that cannot be read or written, is not valid JSON or is not an object fails with `_tag` `PackageUpdateFailed` naming the file and the cause; TypeScript passed the raw Node error or `SyntaxError` on. The manifest is checked before anything is recorded or written. | The failure names the manifest and why. |
 | The version writer keeps each manifest's first original for rollback even if a run lists the file twice. | The TypeScript updater kept the last read, so a repeated file would roll back to an already-updated text. |
 | The writer ports only the top-level `version` case of `updateJson`, which is the only one Sisyphus uses; layouts, duplicate keys and insertion follow it byte for byte. | No other caller needs a general format-preserving JSON editor. |
+
+## Git state and the run lock
+
+| Difference | Reason |
+| --- | --- |
+| The run lock is taken with `begin_release_run` and given back with `end_release_run` around the work, instead of a callback (`withReleaseRunLock`). | Blood passes closures only as call arguments; the pair keeps the same order: lock, push check, work, release with a warning. |
+| The process identity of the running program is read once by the command and passed to each lock, instead of a module-level cache. | Blood has no mutable globals; the guarantee of one `ps` per run is unchanged and tested. |
+| `ps` runs as `env LC_ALL=C TZ=UTC ps -o lstart= -p <pid>`. | The child keeps the inherited environment byte for byte instead of rebuilding it as text with the two overrides. |
+| There is no Windows process identity. | The Blood build targets Linux and macOS. |
+| Lock metadata whose `pid` or `schemaVersion` is written as a fraction or with an exponent (`2.0`, `1e3`) is malformed. | Both versions write plain integers; only a hand-edited file differs. |
+| Lock, push-record and Git failures carry Blood's text for the system error (`No such file or directory`) where TypeScript showed Node's (`ENOENT: no such file or directory, open ...`). | The messages keep the operation and path; the system wording comes from the runtime. |
+| Paths in `git status` records that are not UTF-8 are read with replacement characters. | `std.sys.Command` output is text; the owned-path fingerprint still hashes Git's bytes unchanged. |
+| When a recorded push refuses the run and the run lock then cannot be given back, the warning is added to the failure's `causes`. | TypeScript logged it as a separate warning line; carried in the failure it also reaches JSON output, where a log line would not. |

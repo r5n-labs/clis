@@ -1,0 +1,111 @@
+namespace sisyphus
+
+/// The repository this checkout of Sisyphus lives in, from `SIS_BIN` (`<repo>/sisyphus/.build/sisyphus`).
+priv fn checkout_root() -> str needs { std.sys.Env } fails { Fault } {
+    let .Some(bin) = std.sys.Env.var("SIS_BIN") else { fail fault("Error", "SIS_BIN is not set: run the tests through scripts/test.sh", "") }
+    let build: str = std.path.parent(bin) ?? ""
+    let package: str = std.path.parent(build) ?? ""
+    std.path.parent(package) ?? ""
+}
+
+/// The environment `bun` runs the TypeScript lock in: the test Git isolation and a private home.
+priv fn bun_env(home: str) -> Vec<str> needs { std.sys.Env } {
+    let env: Vec<str> = ["HOME=$home"]
+    for v in git_test_env() {
+        if !v.starts_with("HOME=") { env.push(v.clone()) }
+    }
+    env
+}
+
+priv fn bun_command(cwd: str, args: [str]) -> std.sys.Command needs { Child } {
+    let cmd = std.sys.command("bun")
+    for a in args {
+        cmd.args.push(a.clone())
+    }
+    cmd.cwd = cwd.clone()
+    cmd.env = Child.env()
+    cmd
+}
+
+/// Runs `bun --eval script` in `cwd` and returns its trimmed standard output.
+priv fn bun_eval(cwd: str, script: str) -> str needs { std.sys.Process, Child } fails { Fault } {
+    let out = std.sys.Process.run_status(bun_command(cwd, ["--eval", script.clone()])) catch {
+        std.sys.IoError { kind, .. } => fail fault("Error", "Could not run bun: ${kind.message()}", "Install bun"),
+    }
+    if exit_code(out.status) != 0 { fail fault("Error", "bun failed: ${js_trim(out.stderr)}", "") }
+    js_trim(out.stdout)
+}
+
+priv fn module_path(repo: str, file: str) -> str {
+    quote("$repo/packages/sisyphus/src/services/$file")
+}
+
+test "lock: Node and Blood name this host alike" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("sis-interop-host")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        provide { Child.Fixed(bun_env(t.path())) } {
+            assert bun_eval(t.path(), "console.log(require(\"node:os\").hostname())")? == std.sys.Env.hostname()?
+        }
+    }
+}
+
+test "lock: the TypeScript run lock refuses while Blood holds it" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("sis-interop-blood")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let repo = checkout_root()?
+        std.sys.Fs.make_dir_all("${t.path()}/repo")?
+        provide { Child.Fixed(bun_env(t.path())) } {
+            let root = fixture_repo("${t.path()}/repo")?
+            let own = own_process()?
+            let lock = begin_release_run(root, own)?
+            let script = "import { withReleaseRunLock } from ${module_path(repo, "release/run-lock.ts")};\ntry { await withReleaseRunLock(async () => console.log(\"ran\"), process.cwd()); } catch (error) { console.log(`$${error._tag}|$${error.message}`); }"
+            assert bun_eval(root, script)? == "ReleaseInProgress|Another release is running in this repository"
+            assert end_release_run(lock).is_none()
+            assert bun_eval(root, script)? == "ran"
+        }
+    }
+}
+
+test "lock: Blood refuses while a live TypeScript process holds the run lock" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("sis-interop-ts")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let repo = checkout_root()?
+        std.sys.Fs.make_dir_all("${t.path()}/repo")?
+        provide { Child.Fixed(bun_env(t.path())) } {
+            let root = fixture_repo("${t.path()}/repo")?
+            let own = own_process()?
+            let holder = std.sys.spawn_stdin(bun_command(root, ["$repo/packages/sisyphus/tests/helpers/release-run-lock-holder.ts"]))?
+            let out = std.bytes.Bytes.new()
+            loop {
+                let n: u64 = holder.read_some(mut out) ?? 0
+                if n == 0 || std.text.from_utf8_lossy(out.view_of()).contains("locked") { break }
+            }
+            let refused = try_run(root, own)
+            holder.close_stdin()
+            let _ = std.sys.PipeChild.close(move holder)?
+            assert refused.starts_with("ReleaseInProgress|Another release is running in this repository|")
+            assert try_run(root, own) == "ok"
+        }
+    }
+}
+
+test "lock: Blood recovers the run lock of a TypeScript process that exited" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("sis-interop-dead")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let repo = checkout_root()?
+        std.sys.Fs.make_dir_all("${t.path()}/repo")?
+        provide { Child.Fixed(bun_env(t.path())) } {
+            let root = fixture_repo("${t.path()}/repo")?
+            let own = own_process()?
+            let lock_path = run_lock_path(root)?
+            std.sys.Fs.make_dir_all(std.path.parent(lock_path) ?? root)?
+            let script = "import { acquireFileLock } from ${module_path(repo, "release-ledger/write-lock.ts")};\nawait acquireFileLock(${quote(lock_path)}, { heldBy: \"Another release holds the release run lock\", name: \"release run lock\" });\nconsole.log(\"held\");\nprocess.exit(0);"
+            assert bun_eval(root, script)? == "held" && std.sys.Fs.exists(lock_path)?
+            assert try_run(root, own) == "ok" && !(std.sys.Fs.exists(lock_path)?)
+        }
+    }
+}

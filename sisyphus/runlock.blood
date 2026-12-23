@@ -1,0 +1,179 @@
+namespace sisyphus
+
+pub const RELEASE_IN_PROGRESS: str = "ReleaseInProgress"
+priv const RUN_LOCK_FILE: str = "release-run.lock"
+priv const PUSH_RECORD_SUFFIX: str = ".push"
+
+/// Where a repository keeps its release state: its root and the ledger directory under `.git`.
+pub struct LedgerPaths {
+    pub root: str
+    pub release_dir: str
+}
+
+/// A push of the release whose process an earlier run recorded.
+priv struct PushRecord {
+    hostname: str
+    pid: u64
+    started_at: str
+}
+
+priv fn run_lock_subject() -> LockSubject {
+    LockSubject { held_by: "Another release holds the release run lock", name: "release run lock" }
+}
+
+/// `path` made absolute against `base`, as `path.resolve(base, path)` does.
+priv fn resolve_from(base: str, path: str) -> str {
+    let joined: str = if path.starts_with("/") { path.clone() } else { std.path.join(base, path) }
+    std.path.normalize(joined)
+}
+
+priv fn read_git_path(dir: str, what: str, args: [str]) -> str needs { std.sys.Process, Child } fails { Fault } {
+    let r = git_run(dir, args)?
+    if !r.ok {
+        let reason = js_trim(r.stderr)
+        fail ledger_fault("Failed to resolve $what from $dir: ${if reason.is_empty() { "git exited unsuccessfully" } else { reason }}")
+    }
+    let out = js_trim(r.stdout)
+    if out.is_empty() { fail ledger_fault("Failed to resolve $what from $dir: empty git output") }
+    resolve_from(dir, out)
+}
+
+/// The repository root of `cwd` and its release ledger directory (`git rev-parse --git-path
+/// sisyphus/release`).
+priv fn ledger_paths(cwd: str) -> LedgerPaths needs { std.sys.Process, Child } fails { Fault } {
+    let root = read_git_path(cwd, "repository root", ["rev-parse", "--show-toplevel"])?
+    let release_dir = read_git_path(root, "release ledger git path", ["rev-parse", "--git-path", "sisyphus/release"])?
+    LedgerPaths { root, release_dir }
+}
+
+priv fn run_lock_path(cwd: str) -> str needs { std.sys.Process, Child } fails { Fault } {
+    let paths = ledger_paths(cwd)?
+    std.path.join(std.path.parent(paths.release_dir) ?? paths.release_dir, RUN_LOCK_FILE)
+}
+
+priv fn push_record_path(cwd: str) -> str needs { std.sys.Process, Child } fails { Fault } {
+    "${run_lock_path(cwd)?}$PUSH_RECORD_SUFFIX"
+}
+
+priv fn in_progress(message: str, hint: str) -> Fault {
+    Fault { tag: RELEASE_IN_PROGRESS, message: message.clone(), hint: hint.clone() }
+}
+
+/// Takes the release run lock of the repository at `cwd` and checks that no push of an earlier
+/// run may still land; the lock is given back when that check fails. Pair it with
+/// `end_release_run`, and never take it twice in one process: the holder counts as live.
+priv fn begin_release_run(cwd: str, own: OwnProcess) -> FileLock needs { std.sys.Fs, std.sys.Process, std.sys.Random, std.sys.Clock, Child } fails { Fault } {
+    let lock_path = run_lock_path(cwd)?
+    let dir: str = std.path.parent(lock_path) ?? "."
+    std.sys.Fs.make_dir_all(dir) catch {
+        std.sys.IoError { kind, .. } => fail ledger_fault("Failed to create $dir: ${kind.message()}"),
+    }
+    let lock: FileLock = acquire_file_lock(lock_path, run_lock_subject(), own) catch {
+        LockHeld { message } => fail Fault {
+            tag: RELEASE_IN_PROGRESS,
+            message: "Another release is running in this repository",
+            hint: "Wait for the other sis roll to finish, then run this command again. A lock left by a process that has exited on this host is recovered automatically; a lock from another host stays until you remove $lock_path and its sidecar files after making sure no release runs there",
+            causes: [message.clone()],
+        },
+        _ => ?,
+    }
+    let checked = try assert_no_live_push(cwd, own)
+    let .Err(f) = checked else { return lock }
+    fail refused_run(lock, f)
+}
+
+/// Gives the run lock back after `f` refused the run; a failure to release it joins `f`'s causes.
+priv fn refused_run(lock: FileLock, f: Fault) -> Fault needs { std.sys.Fs } {
+    let refused = f.clone()
+    if end_release_run(lock) is .Some(warning) { refused.causes.push(warning) }
+    refused
+}
+
+/// Gives the run lock back; a failure is returned as a warning, never as a second error.
+priv fn end_release_run(lock: FileLock) -> Option<str> needs { std.sys.Fs } {
+    let r = try release_file_lock(lock)
+    match r {
+        .Ok(_) => .None,
+        .Err(f) => .Some("Could not release the release run lock at ${lock.lock_path}: ${f.message}"),
+    }
+}
+
+priv fn parse_push_record(text: str) -> Option<PushRecord> {
+    let r = try std.json.Value.parse(text)
+    let .Ok(doc) = r else { return .None }
+    if !is_object(doc) { return .None }
+    let .Some(host) = field(doc, "hostname") else { return .None }
+    let .Some(hostname) = host.as_str() else { return .None }
+    let .Some(pid_value) = field(doc, "pid") else { return .None }
+    let pid: u64 = pid_value.as_u64() ?? 0
+    let started = str_field(doc, "processStartedAt")
+    if pid == 0 || pid > MAX_SAFE_INTEGER || !is_process_identity(started) { return .None }
+    if !(field(doc, "processStartedAt") is .Some(.Str { .. })) { return .None }
+    .Some(PushRecord { hostname: hostname.clone(), pid, started_at: started })
+}
+
+priv fn unreadable_push(path: str) -> Fault {
+    in_progress("The record of an earlier release push is unreadable", "Make sure no git push of the release is still running, then remove $path and run this command again")
+}
+
+/// Removes `path`, as `rm --force` does: only a file that is already gone is not an error.
+priv fn remove_if_present(path: str) needs { std.sys.Fs } fails { std.sys.IoError } {
+    let removed = try std.sys.Fs.remove(path)
+    if removed is .Err(e) && !(e.kind is .NotFound) { fail e }
+}
+
+/// Refuses while the push an earlier run recorded may still be running; removes the record of a
+/// push whose process has exited.
+priv fn assert_no_live_push(cwd: str, own: OwnProcess) needs { std.sys.Fs, std.sys.Process, Child } fails { Fault } {
+    let path = push_record_path(cwd)?
+    let text: str = std.sys.Fs.read_text(path) catch {
+        std.sys.IoError { kind, .. } => {
+            if kind is .NotFound { return }
+            fail Fault { tag: "Error", message: "Failed to read the release push record at $path: ${kind.message()}", hint: "" }
+        },
+        std.Malformed { .. } => fail unreadable_push(path),
+    }
+    let remove_hint = "remove $path and run this command again"
+    let .Some(record) = parse_push_record(text) else { fail unreadable_push(path) }
+    if record.hostname != own.hostname {
+        fail in_progress("A release push started on another host may still be running", "Once git push (pid ${record.pid}) on ${record.hostname} has stopped, $remove_hint")
+    }
+    match process_liveness(record.pid, record.started_at) {
+        .Dead => remove_if_present(path) catch {
+            std.sys.IoError { kind, .. } => fail Fault { tag: "Error", message: "Failed to remove the release push record at $path: ${kind.message()}", hint: "" },
+        },
+        .Alive => fail in_progress("A release push started by an earlier run is still running", "Wait for git push (pid ${record.pid}) to finish, then run this command again"),
+        .Unknown => fail in_progress("A release push started by an earlier run is still running", "Cannot tell whether git push (pid ${record.pid}) is still running; once it has stopped, $remove_hint"),
+    }
+}
+
+/// Records the running `git push` of the release, so a later run waits for it.
+priv fn record_release_push(cwd: str, pid: u64, own: OwnProcess) needs { std.sys.Fs, std.sys.Process, Child } fails { Fault } {
+    let .Some(started) = process_started_at(pid) else { return }
+    let path = push_record_path(cwd)?
+    let o = std.json.object()
+    o.push("hostname", jstr(own.hostname))
+    o.push("pid", std.json.Value.from_u64(pid))
+    o.push("processStartedAt", jstr(started))
+    let temporary = "$path.${own.pid}.tmp"
+    let written = try {
+        remove_if_present(temporary)?
+        let fd: std.os.Fd = std.sys.Fs.open_mode_os(os_path(temporary), .CreateNew, PRIVATE_FILE_MODE)?
+        let w = try std.sys.Fs.write_all(fd, std.bytes.of_str("${std.json.encode(o.finish())}\n"))
+        std.sys.Fs.close_quiet(move fd)
+        w?
+        std.sys.Fs.rename(temporary, path)?
+    }
+    if written is .Err(e) {
+        std.sys.Fs.remove(temporary) ?? ()
+        fail Fault { tag: "Error", message: "Failed to record release push process $pid at $path: ${e.kind.message()}", hint: "" }
+    }
+}
+
+/// Forgets the recorded push once it has finished.
+priv fn clear_release_push(cwd: str) needs { std.sys.Fs, std.sys.Process, Child } fails { Fault } {
+    let path = push_record_path(cwd)?
+    remove_if_present(path) catch {
+        std.sys.IoError { kind, .. } => fail Fault { tag: "Error", message: "Failed to remove the release push record at $path: ${kind.message()}", hint: "" },
+    }
+}

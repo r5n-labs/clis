@@ -1,0 +1,516 @@
+namespace sisyphus
+
+pub const LEDGER_ERROR_TAG: str = "ReleaseLedgerError"
+priv const LOCK_SCHEMA_VERSION: u64 = 2
+priv const LOCK_ACQUIRE_ATTEMPTS: u64 = 3
+priv const PROC_STAT_START_TIME_INDEX: u64 = 19
+priv const PRIVATE_FILE_MODE: u32 = 384
+priv const UUID_BYTES: u64 = 16
+priv const UUID_VERSION_BYTE: u64 = 6
+priv const UUID_VARIANT_BYTE: u64 = 8
+priv const LOCK_KEYS: [str; 6] = ["acquiredAt", "hostname", "ownerId", "pid", "processStartedAt", "schemaVersion"]
+
+/// A lock another process holds, or whose holder cannot be judged: the TypeScript `LockHeldError`.
+pub struct LockHeld {
+    pub message: str
+}
+
+/// What a lock guards, for its messages.
+pub struct LockSubject {
+    pub held_by: str
+    pub name: str
+}
+
+@derive(Copy)
+pub enum Liveness {
+    Alive,
+    Dead,
+    Unknown,
+}
+
+/// This process as lock metadata names it, read once per run.
+pub struct OwnProcess {
+    pub pid: u64
+    pub started_at: Option<str>
+    pub hostname: str
+}
+
+pub struct LockMetadata {
+    pub acquired_at: str
+    pub hostname: str
+    pub owner_id: str
+    pub pid: u64
+    pub process_started_at: str
+}
+
+/// A lock this process holds: the lock path, its owner sidecar and what both say.
+pub struct FileLock {
+    pub lock_path: str
+    pub owner_path: str
+    pub metadata: LockMetadata
+    pub subject: LockSubject
+}
+
+/// A lock whose owner is gone, with the file identities that must still hold while it is removed.
+priv struct StaleLock {
+    lock_path: str
+    owner_path: str
+    metadata: LockMetadata
+    lock_stat: std.sys.Stat
+    owner_stat: std.sys.Stat
+}
+
+priv fn ledger_fault(message: str) -> Fault {
+    Fault { tag: LEDGER_ERROR_TAG, message: message.clone(), hint: "" }
+}
+
+priv fn held(subject: LockSubject, lock_path: str, detail: str) -> LockHeld {
+    LockHeld { message: "${subject.held_by} at $lock_path: $detail" }
+}
+
+priv fn os_path(path: str) -> std.path.OsPath {
+    std.path.OsPath.from_str(path)
+}
+
+/// Field `index` of the white-space separated `text`, as `split(/\s+/)[index]` gives it.
+priv fn word_at(text: str, index: u64) -> Option<str> {
+    let words: Vec<str> = []
+    let at = skip_js_space(text, 0)
+    loop (i: u64 = at, start: u64 = at) {
+        if i >= text.len() {
+            if i > start { words.push(text[start..i].clone()) }
+            break
+        }
+        let (c, width) = char_at(text, i)
+        if is_js_space(c) {
+            words.push(text[start..i].clone())
+            let next = skip_js_space(text, i)
+            continue(next, next)
+        }
+        continue(i + width, start)
+    }
+    if index >= words.len() { return .None }
+    .Some(words[index].clone())
+}
+
+/// `text` trimmed, with each run of white space made one space.
+priv fn collapse_ws(text: str) -> str {
+    let trimmed = js_trim(text)
+    let out = ""
+    let pending = false
+    loop (i: u64 = 0) {
+        if i >= trimmed.len() { break }
+        let (c, width) = char_at(trimmed, i)
+        if is_js_space(c) {
+            pending = true
+        } else {
+            if pending { out.push(" ") }
+            pending = false
+            out.push(trimmed[i..i + width])
+        }
+        continue(i + width)
+    }
+    out
+}
+
+priv fn linux_started_at(pid: u64) -> Option<str> needs { std.sys.Fs } {
+    let boot: str = js_trim(std.sys.Fs.read_text("/proc/sys/kernel/random/boot_id") ?? "")
+    let stat: str = std.sys.Fs.read_text("/proc/$pid/stat") ?? ""
+    if boot.is_empty() || stat.is_empty() { return .None }
+    let close: u64 = stat.rfind(")") ?? std.u64.MAX
+    if close == std.u64.MAX { return .None }
+    let start = word_at(js_trim(stat[close + 1..]), PROC_STAT_START_TIME_INDEX) ?? ""
+    if start.is_empty() { return .None }
+    .Some("linux:$boot:$start")
+}
+
+priv fn ps_started_at(pid: u64) -> Option<str> needs { std.sys.Process, Child } {
+    let cmd = std.sys.command("env")
+    for a in ["LC_ALL=C", "TZ=UTC", "ps", "-o", "lstart=", "-p", "$pid"] {
+        cmd.args.push(a.clone())
+    }
+    cmd.env = Child.env()
+    let r = try std.sys.Process.run_status(cmd)
+    let .Ok(out) = r else { return .None }
+    if exit_code(out.status) != 0 { return .None }
+    let started = collapse_ws(out.stdout)
+    if started.is_empty() { .None } else { .Some("ps:$started") }
+}
+
+/// The start of process `pid` in the TypeScript identity format, or `.None` when it cannot be read.
+priv fn process_started_at(pid: u64) -> Option<str> needs { std.sys.Fs, std.sys.Process, Child } {
+    match linux_started_at(pid) {
+        .Some(id) => .Some(id),
+        .None => ps_started_at(pid),
+    }
+}
+
+/// This process's pid, start and host name, read once for every lock of a run.
+priv fn own_process() -> OwnProcess needs { std.sys.Fs, std.sys.Process, std.sys.Env, Child } fails { Fault } {
+    let pid: u64 = std.sys.Process.pid().to_u64()
+    let hostname: str = std.sys.Env.hostname() catch {
+        std.sys.IoError { kind, .. } => fail ledger_fault("Failed to read the host name: ${kind.message()}"),
+    }
+    OwnProcess { pid, started_at: process_started_at(pid), hostname }
+}
+
+/// Whether process `pid`, started at `started_at`, still runs.
+priv fn process_liveness(pid: u64, started_at: str) -> Liveness needs { std.sys.Fs, std.sys.Process, Child } {
+    let signalled = try std.sys.Process.kill(pid, 0)
+    if signalled is .Err(e) { return if e.code == std.os.ESRCH { .Dead } else { .Unknown } }
+    let .Some(now) = process_started_at(pid) else { return .Unknown }
+    let kind_now: str = now.split(":")[0].clone()
+    let kind_then: str = started_at.split(":")[0].clone()
+    if kind_now != kind_then { return .Unknown }
+    if now == started_at { .Alive } else { .Dead }
+}
+
+priv fn hex_of(bytes: [u8]) -> str {
+    let out = ""
+    for b in bytes {
+        out.push(hex_byte(b))
+    }
+    out
+}
+
+/// A random lowercase UUID version 4.
+priv fn new_owner_id() -> str needs { std.sys.Random } fails { Fault } {
+    let b: Vec<u8> = std.sys.Random.bytes(UUID_BYTES) catch {
+        std.os.Errno { .. } => fail ledger_fault("Failed to create a lock owner id: no random source"),
+    }
+    b[UUID_VERSION_BYTE] = (b[UUID_VERSION_BYTE] & 15) | 64
+    b[UUID_VARIANT_BYTE] = (b[UUID_VARIANT_BYTE] & 63) | 128
+    let h = hex_of(b)
+    "${h[0..8]}-${h[8..12]}-${h[12..16]}-${h[16..20]}-${h[20..32]}"
+}
+
+priv fn is_lower_hex(text: str) -> bool {
+    for i in 0..text.len() {
+        let c = text.byte(i)
+        if !(is_digit(c) || (c >= 'a' && c <= 'f')) { return false }
+    }
+    true
+}
+
+/// Whether `id` matches `^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$`.
+priv fn is_owner_id(id: str) -> bool {
+    let parts = id.split("-")
+    if parts.len() != 5 { return false }
+    let sizes: [u64; 5] = [8, 4, 4, 4, 12]
+    for i in 0..5 {
+        if parts[i].len() != sizes[i] || !is_lower_hex(parts[i]) { return false }
+    }
+    let variant = parts[3].byte(0)
+    parts[2].byte(0) == '4' && (variant == '8' || variant == '9' || variant == 'a' || variant == 'b')
+}
+
+/// Whether `id` matches `^(?:linux:[0-9a-f-]{36}:[0-9]+|ps:.+|windows:[0-9]+)$`, ignoring case.
+priv fn is_process_identity(id: str) -> bool {
+    let lower = id.lower()
+    if lower.starts_with("ps:") { return lower.len() > 3 && !lower.contains("\n") && !lower.contains("\r") && !lower.contains("\u{2028}") && !lower.contains("\u{2029}") }
+    if lower.starts_with("windows:") { return lower.len() > 8 && all_digits(lower[8..]) }
+    if !lower.starts_with("linux:") { return false }
+    let rest: str = lower[6..].clone()
+    if rest.len() < 38 || rest.byte(36) != ':' { return false }
+    let boot: str = rest[..36].clone()
+    for i in 0..boot.len() {
+        let c = boot.byte(i)
+        if !(is_digit(c) || (c >= 'a' && c <= 'f') || c == '-') { return false }
+    }
+    all_digits(rest[37..])
+}
+
+priv fn days_in_month(year: u64, month: u64) -> u64 {
+    if month == 2 { return if (year % 4 == 0 && year % 100 != 0) || year % 400 == 0 { 29 } else { 28 } }
+    if month == 4 || month == 6 || month == 9 || month == 11 { 30 } else { 31 }
+}
+
+priv fn number_at(text: str, from: u64, to: u64) -> Option<u64> {
+    let part: str = text[from..to].clone()
+    if !all_digits(part) { return .None }
+    .Some(std.text.parse_u64(part) ?? return .None)
+}
+
+/// Whether `text` is what `new Date(text).toISOString()` gives back unchanged:
+/// `YYYY-MM-DDTHH:MM:SS.mmmZ` naming a real instant.
+priv fn is_canonical_timestamp(text: str) -> bool {
+    if text.len() != 24 { return false }
+    let seps: [(u64, u8); 7] = [(4, '-'), (7, '-'), (10, 'T'), (13, ':'), (16, ':'), (19, '.'), (23, 'Z')]
+    for s in seps {
+        if text.byte(s.0) != s.1 { return false }
+    }
+    let .Some(year) = number_at(text, 0, 4) else { return false }
+    let .Some(month) = number_at(text, 5, 7) else { return false }
+    let .Some(day) = number_at(text, 8, 10) else { return false }
+    let .Some(hour) = number_at(text, 11, 13) else { return false }
+    let .Some(minute) = number_at(text, 14, 16) else { return false }
+    let .Some(second) = number_at(text, 17, 19) else { return false }
+    if number_at(text, 20, 23).is_none() { return false }
+    month >= 1 && month <= 12 && day >= 1 && day <= days_in_month(year, month) && hour < 24 && minute < 60 && second < 60
+}
+
+/// Now as `toISOString()` writes it.
+priv fn iso_now() -> str needs { std.sys.Clock } {
+    let t = std.time.utc(std.sys.Clock.wall())
+    let d = t.date
+    let h = t.time
+    let ms: u64 = (h.nano / 1000000).to_u64()
+    "${pad(d.year.to_u64(), 4)}-${pad(d.month.to_u64(), 2)}-${pad(d.day.to_u64(), 2)}T${pad(h.hour.to_u64(), 2)}:${pad(h.minute.to_u64(), 2)}:${pad(h.second.to_u64(), 2)}.${pad(ms, 3)}Z"
+}
+
+priv fn metadata_json(m: LockMetadata) -> str {
+    let o = std.json.object()
+    o.push("acquiredAt", jstr(m.acquired_at))
+    o.push("hostname", jstr(m.hostname))
+    o.push("ownerId", jstr(m.owner_id))
+    o.push("pid", std.json.Value.from_u64(m.pid))
+    o.push("processStartedAt", jstr(m.process_started_at))
+    o.push("schemaVersion", std.json.Value.from_u64(LOCK_SCHEMA_VERSION))
+    "${std.json.encode(o.finish())}\n"
+}
+
+/// The metadata of a lock file, or `.None` unless it has exactly the six valid fields.
+priv fn parse_metadata(text: str) -> Option<LockMetadata> {
+    let r = try std.json.Value.parse(text)
+    let .Ok(doc) = r else { return .None }
+    if !is_object(doc) { return .None }
+    let fields = members(doc)
+    if fields.len() != LOCK_KEYS.len() { return .None }
+    for f in fields {
+        if !contains_str(LOCK_KEYS, f.0) { return .None }
+    }
+    let .Some(schema) = field(doc, "schemaVersion") else { return .None }
+    if schema.as_u64() != .Some(LOCK_SCHEMA_VERSION) { return .None }
+    let owner_id = str_field(doc, "ownerId")
+    let hostname = str_field(doc, "hostname")
+    let started = str_field(doc, "processStartedAt")
+    let acquired = str_field(doc, "acquiredAt")
+    let .Some(pid_value) = field(doc, "pid") else { return .None }
+    let pid: u64 = pid_value.as_u64() ?? 0
+    if !is_owner_id(owner_id) || hostname.is_empty() || pid == 0 || pid > MAX_SAFE_INTEGER { return .None }
+    if !is_process_identity(started) || !is_canonical_timestamp(acquired) { return .None }
+    if !(field(doc, "ownerId") is .Some(.Str { .. })) || !(field(doc, "hostname") is .Some(.Str { .. })) { return .None }
+    .Some(LockMetadata { acquired_at: acquired, hostname, owner_id, pid, process_started_at: started })
+}
+
+priv fn same_metadata(a: LockMetadata, b: LockMetadata) -> bool {
+    a.acquired_at == b.acquired_at && a.hostname == b.hostname && a.owner_id == b.owner_id && a.pid == b.pid && a.process_started_at == b.process_started_at
+}
+
+priv fn same_file(a: std.sys.Stat, b: std.sys.Stat) -> bool {
+    a.dev == b.dev && a.inode == b.inode && a.inode_hi == b.inode_hi
+}
+
+priv fn sidecar_path(lock_path: str, subject: LockSubject, owner_id: str, kind: str) -> str fails { LockHeld } {
+    if !is_owner_id(owner_id) { fail held(subject, lock_path, "lock owner identity is malformed") }
+    "$lock_path.$owner_id.$kind"
+}
+
+priv fn sync_dir(path: str) needs { std.sys.Fs } fails { std.sys.IoError } {
+    std.sys.Fs.sync_dir_os(os_path(path))?
+}
+
+priv fn read_fd(fd: std.os.Fd) -> str needs { std.sys.Fs } fails { std.sys.IoError } {
+    let into = std.bytes.Bytes.new()
+    loop {
+        if std.sys.Fs.read_some(fd, mut into)? == 0 { break }
+    }
+    into.into_str_lossy()
+}
+
+priv fn write_owner(owner_path: str, subject: LockSubject, m: LockMetadata) needs { std.sys.Fs } fails { Fault } {
+    let fd: std.os.Fd = std.sys.Fs.open_mode_os(os_path(owner_path), .CreateNew, PRIVATE_FILE_MODE) catch {
+        std.sys.IoError { kind, .. } => fail ledger_fault("Failed to create ${subject.name} owner: ${kind.message()}"),
+    }
+    let written = try {
+        std.sys.Fs.write_all(fd, std.bytes.of_str(metadata_json(m)))?
+        std.sys.Fs.sync(fd, .Ordered)?
+    }
+    std.sys.Fs.close_quiet(move fd)
+    if written is .Err(e) {
+        std.sys.Fs.remove(owner_path) ?? ()
+        fail ledger_fault("Failed to create ${subject.name} owner: ${e.kind.message()}")
+    }
+    sync_dir(std.path.parent(owner_path) ?? ".") catch {
+        std.sys.IoError { kind, .. } => fail ledger_fault("Failed to create ${subject.name} owner: ${kind.message()}"),
+    }
+}
+
+/// `.None` once `lock_path` no longer names the file `seen`; otherwise refuses with `detail`.
+priv fn fail_locked(lock_path: str, subject: LockSubject, seen: std.sys.Stat, detail: str) -> Option<StaleLock> needs { std.sys.Fs } fails { Fault, LockHeld } {
+    if !same_file_at(lock_path, seen)? { return .None }
+    fail held(subject, lock_path, detail)
+}
+
+priv fn same_file_at(path: str, expected: std.sys.Stat) -> bool needs { std.sys.Fs } fails { Fault } {
+    let r = try std.sys.Fs.stat_os(os_path(path))
+    match r {
+        .Ok(now) => same_file(expected, now),
+        .Err(e) => {
+            if e.kind is .NotFound { return false }
+            fail ledger_fault("Failed to verify the lock at $path: ${e.kind.message()}")
+        },
+    }
+}
+
+priv fn read_lock_file(lock_path: str, subject: LockSubject) -> Option<(std.sys.Stat, str)> needs { std.sys.Fs } fails { Fault } {
+    let opened = try std.sys.Fs.open(lock_path, .ReadNonBlockNoFollow)
+    let fd: std.os.Fd = match move opened {
+        .Ok(fd) => fd,
+        .Err(e) => {
+            if e.kind is .NotFound { return .None }
+            fail ledger_fault("Failed to inspect ${subject.name} at $lock_path: ${e.kind.message()}")
+        },
+    }
+    let read = try {
+        let st = std.sys.Fs.stat_fd(fd)?
+        let text = read_fd(fd)?
+        (st, text)
+    }
+    std.sys.Fs.close_quiet(move fd)
+    match read {
+        .Ok(pair) => .Some(pair),
+        .Err(e) => fail ledger_fault("Failed to inspect ${subject.name} at $lock_path: ${e.kind.message()}"),
+    }
+}
+
+/// What stands at `lock_path`: `.None` when it vanished or changed (try again), a stale lock to
+/// recover, or a refusal naming why it is held.
+priv fn inspect_stale(lock_path: str, subject: LockSubject, own: OwnProcess) -> Option<StaleLock> needs { std.sys.Fs, std.sys.Process, Child } fails { Fault, LockHeld } {
+    let .Some((lock_stat, content)) = read_lock_file(lock_path, subject)? else { return .None }
+    if !(lock_stat.kind is .File) { fail held(subject, lock_path, "lock owner is unknown") }
+    let .Some(m) = parse_metadata(content) else { return fail_locked(lock_path, subject, lock_stat, "lock metadata is malformed")? }
+    let owner_path = sidecar_path(lock_path, subject, m.owner_id, "owner")?
+    let claim_path = sidecar_path(lock_path, subject, m.owner_id, "claim")?
+    let owner_found = try std.sys.Fs.stat_os(os_path(owner_path))
+    let owner_stat: std.sys.Stat = match owner_found {
+        .Ok(st) => st,
+        .Err(e) => {
+            if !(e.kind is .NotFound) { fail ledger_fault("Failed to inspect ${subject.name} owner: ${e.kind.message()}") }
+            let claim = try std.sys.Fs.stat_os(os_path(claim_path))
+            if claim is .Err(ce) {
+                if ce.kind is .NotFound { return fail_locked(lock_path, subject, lock_stat, "stale lock ownership is incomplete")? }
+                fail ledger_fault("Failed to inspect ${subject.name} claim: ${ce.kind.message()}")
+            }
+            fail held(subject, lock_path, "stale lock recovery is incomplete (claim $claim_path remains; remove both after verifying the owner process is dead)")
+        },
+    }
+    if !(owner_stat.kind is .File) { return fail_locked(lock_path, subject, lock_stat, "stale lock ownership is invalid")? }
+    let owner_text: str = std.sys.Fs.read_text(owner_path) ?? ""
+    let owner_meta = parse_metadata(owner_text)
+    let matches: bool = match owner_meta {
+        .Some(om) => same_metadata(m, om),
+        .None => false,
+    }
+    if !matches { return fail_locked(lock_path, subject, lock_stat, "stale lock ownership is invalid")? }
+    if !same_file_at(lock_path, lock_stat)? { return .None }
+    let stale = StaleLock { lock_path: lock_path.clone(), owner_path: owner_path.clone(), metadata: m.clone(), lock_stat, owner_stat }
+    if !same_file(lock_stat, owner_stat) { return .Some(stale) }
+    if m.hostname != own.hostname { fail held(subject, lock_path, "lock owner is on an unknown host ${m.hostname} (pid ${m.pid})") }
+    match process_liveness(m.pid, m.process_started_at) {
+        .Alive => fail held(subject, lock_path, "lock owner is still live (pid ${m.pid} on ${m.hostname})"),
+        .Unknown => fail held(subject, lock_path, "lock owner liveness is unknown (pid ${m.pid} on ${m.hostname})"),
+        .Dead => .Some(stale),
+    }
+}
+
+/// Removes a dead owner's lock: the owner sidecar is renamed to its claim, and the lock and claim
+/// are unlinked only while both still name the files that were inspected.
+priv fn recover_stale(stale: StaleLock, subject: LockSubject) needs { std.sys.Fs } fails { Fault, LockHeld } {
+    let claim_path = sidecar_path(stale.lock_path, subject, stale.metadata.owner_id, "claim")?
+    let dir: str = std.path.parent(stale.lock_path) ?? "."
+    if stale.owner_path != claim_path {
+        let moved = try {
+            std.sys.Fs.rename(stale.owner_path, claim_path)?
+            sync_dir(dir)?
+        }
+        if moved is .Err(e) {
+            if e.kind is .NotFound || e.kind is .Exists { return }
+            fail ledger_fault("Failed to claim stale ${subject.name}: ${e.kind.message()}")
+        }
+    }
+    let seen = try {
+        (std.sys.Fs.stat_os(os_path(stale.lock_path))?, std.sys.Fs.stat_os(os_path(claim_path))?)
+    }
+    let (current, claim) = match seen {
+        .Ok(pair) => pair,
+        .Err(e) => {
+            if e.kind is .NotFound { return }
+            fail ledger_fault("Failed to verify stale ${subject.name}: ${e.kind.message()}")
+        },
+    }
+    if !same_file(stale.lock_stat, current) || !same_file(stale.owner_stat, claim) { return }
+    let removed = try {
+        std.sys.Fs.remove(stale.lock_path)?
+        sync_dir(dir)?
+        std.sys.Fs.remove(claim_path)?
+        sync_dir(dir)?
+    }
+    if removed is .Err(e) {
+        if e.kind is .NotFound { return }
+        fail ledger_fault("Failed to recover stale ${subject.name}: ${e.kind.message()}")
+    }
+}
+
+/// Takes the lock at `lock_path` as `acquireFileLock` does: a private owner file hard-linked to
+/// the lock path, so a crash never leaves a half-written lock, and a dead owner's lock recovered.
+priv fn acquire_file_lock(lock_path: str, subject: LockSubject, own: OwnProcess) -> FileLock needs { std.sys.Fs, std.sys.Process, std.sys.Random, std.sys.Clock, Child } fails { Fault, LockHeld } {
+    let dir: str = std.path.parent(lock_path) ?? "."
+    for _ in 0..LOCK_ACQUIRE_ATTEMPTS {
+        let .Some(started) = own.started_at else { fail ledger_fault("Failed to identify the ${subject.name} owner process") }
+        let m = LockMetadata { acquired_at: iso_now(), hostname: own.hostname.clone(), owner_id: new_owner_id()?, pid: own.pid, process_started_at: started.clone() }
+        let owner_path = sidecar_path(lock_path, subject, m.owner_id, "owner")?
+        write_owner(owner_path, subject, m)?
+        let linked = try std.sys.Fs.link_os(os_path(owner_path), os_path(lock_path))
+        if linked is .Err(e) {
+            std.sys.Fs.remove(owner_path) ?? ()
+            if !(e.kind is .Exists) { fail ledger_fault("Failed to acquire ${subject.name} at $lock_path: ${e.kind.message()}") }
+            let .Some(stale) = inspect_stale(lock_path, subject, own)? else { continue }
+            recover_stale(stale, subject)?
+            continue
+        }
+        let lock = FileLock { lock_path: lock_path.clone(), owner_path: owner_path.clone(), metadata: m.clone(), subject: subject.clone() }
+        let synced = try sync_dir(dir)
+        if synced is .Err(e) {
+            let released = try release_file_lock(lock)
+            if released is .Err(re) { fail ledger_fault("Failed to durably acquire ${subject.name} at $lock_path: ${e.kind.message()}; ${re.message}") }
+            fail ledger_fault("Failed to durably acquire ${subject.name} at $lock_path: ${e.kind.message()}")
+        }
+        return lock
+    }
+    fail held(subject, lock_path, "lock changed during acquisition")
+}
+
+/// Gives the lock back, refusing when its ownership or owner changed meanwhile.
+priv fn release_file_lock(lock: FileLock) needs { std.sys.Fs } fails { Fault } {
+    let name = lock.subject.name
+    let seen = try {
+        (std.sys.Fs.stat_os(os_path(lock.lock_path))?, std.sys.Fs.stat_os(os_path(lock.owner_path))?)
+    }
+    let (lock_stat, owner_stat) = match seen {
+        .Ok(pair) => pair,
+        .Err(e) => {
+            if e.kind is .NotFound {
+                std.sys.Fs.remove(lock.owner_path) ?? ()
+                fail ledger_fault("Failed to release the $name: ownership record is missing")
+            }
+            fail ledger_fault("Failed to inspect the $name during release: ${e.kind.message()}")
+        },
+    }
+    if !same_file(lock_stat, owner_stat) {
+        std.sys.Fs.remove(lock.owner_path) ?? ()
+        fail ledger_fault("Failed to release the $name: ownership changed")
+    }
+    let current: str = std.sys.Fs.read_text(lock.lock_path) ?? ""
+    let same_owner: bool = match parse_metadata(current) {
+        .Some(m) => m.owner_id == lock.metadata.owner_id,
+        .None => false,
+    }
+    if !same_owner { fail ledger_fault("Failed to release the $name: owner identity changed") }
+    let removed = try {
+        std.sys.Fs.remove(lock.lock_path)?
+        std.sys.Fs.remove(lock.owner_path)?
+        sync_dir(std.path.parent(lock.lock_path) ?? ".")?
+    }
+    if removed is .Err(e) { fail ledger_fault("Failed to release the $name: ${e.kind.message()}") }
+}
