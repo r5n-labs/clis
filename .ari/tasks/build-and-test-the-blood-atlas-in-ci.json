@@ -50,6 +50,273 @@
         "tools/scripts/workflows.test.ts": "5636f9da8c0455906586b7bd7ac5887468ae6aeff1c628917827fee31b13258a"
       },
       "treeHash": "83fbfe9f04ab6ad9a310caf514a95b727e4585bf"
+    },
+    {
+      "at": "2026-12-23T09:12:44.705Z",
+      "gates": [
+        {
+          "checks": [],
+          "details": [],
+          "gate": "criteria",
+          "ok": true,
+          "summary": "5 criteria bound to existing checks"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun test tools/scripts/workflows.test.ts tools/scripts/blood-install.test.ts --timeout 30000",
+              "durationMs": 14500,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "workflows",
+              "ok": true,
+              "outputSha256": "0a4f1b2f67aaf9801967aa2553d6bccb85c605f5c179b516d1529e6f2486ef83",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n\n 69 pass\n 0 fail\n 273 expect() calls\nRan 69 tests across 2 files. [14.46s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test tools/scripts/repository-guide.test.ts --timeout 30000",
+              "durationMs": 84,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "guides",
+              "ok": true,
+              "outputSha256": "6a14e2defeb0ceb7c0ed02aca9437e0d3e776fa85b6fb11461f8ce8245a86a0f",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n\n 14 pass\n 0 fail\n 47 expect() calls\nRan 14 tests across 1 file. [36.00ms]",
+              "timedOut": false
+            },
+            {
+              "command": "sh atlas/scripts/build-release.sh atlas/.build/release/atlas",
+              "durationMs": 126,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "release",
+              "ok": true,
+              "outputSha256": "4fa780ed513428cec5b202764fcb9105fcf4a4fcaf737424eddb95db4351579b",
+              "outputTail": "ok: built atlas.main -> ~/Projects/R5N/oss/clis/.claude/worktrees/atlas-blood/atlas/.build/release/atlas\n~/Projects/R5N/oss/clis/.claude/worktrees/atlas-blood/atlas/.build/release/atlas: 785826 bytes (budget 1572864)",
+              "timedOut": false
+            },
+            {
+              "command": "sh atlas/scripts/test.sh",
+              "durationMs": 5816,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "suite",
+              "ok": true,
+              "outputSha256": "b5d3d1fcd7c8fc07b503d74551d931c8602740dee7661b238aae24f9d1d4f2aa",
+              "outputTail": "ok: built atlas.main -> .build/atlas\nok listed=0 picked=118 executed=86 passed=118 failed=0 skipped=0 refused=0 cached=32",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "checks",
+          "ok": true,
+          "summary": "4 of 4 checks passed"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun check",
+              "durationMs": 1582,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[0]",
+              "ok": true,
+              "outputSha256": "7ddf18ffeb89cb5102b2352eacef6f021b445f0390f36a05f3948129925eaefe",
+              "outputTail": "note: tsconfig.json has no files of its own. Checked the projects it references, like tsc -b.\n✓ No type errors in 1,555 files across 7 projects [5.21s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun biome check",
+              "durationMs": 3786,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[1]",
+              "ok": true,
+              "outputSha256": "3ca3a5f44e9d52efd62c637a0dadd2da1cbfdd17edfb3d024a74b13799617114",
+              "outputTail": "Checked 1410 files in 3s. No fixes applied.",
+              "timedOut": false
+            },
+            {
+              "command": "bun run lint:size",
+              "durationMs": 1910,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[2]",
+              "ok": true,
+              "outputSha256": "b257d92c4e199095fdb34f1361537c033a7756994d618b009595f47fce26083a",
+              "outputTail": "$ bun tools/scripts/check-file-size.ts\nChecked 1312 tracked TypeScript files; none exceeds 1000 lines.",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "invariants",
+          "ok": true,
+          "summary": "3 of 3 invariants passed"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "11 changed files inside the scope"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "locked",
+          "ok": true,
+          "summary": "1373 locked files unchanged"
+        }
+      ],
+      "stage": "implement",
+      "testHashes": {
+        "tools/scripts/blood-install.test.ts": "0e9afd010c96bd6ce354eb888a8fe5476de905e787f04326d9e51aadc49a1495",
+        "tools/scripts/workflows.test.ts": "887790f8b477deefa13990d063d3183cd952b957da52d8c5a14a228e2f027517"
+      },
+      "treeHash": "55fc0a76fec0da42317fc8f7cf7c4366f537c12e"
+    },
+    {
+      "at": "2026-12-23T09:14:16.391Z",
+      "gates": [
+        {
+          "checks": [
+            {
+              "command": "claude -p {prompt} --tools Read,Grep,Glob --permission-mode dontAsk --strict-mcp-config --model opus",
+              "durationMs": 50544,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "review:claude",
+              "ok": true,
+              "outputSha256": "ee440799a59f3a193da49ef02106bd643d6280ba7dac0e74565c1dfbe6160b6f",
+              "outputTail": "{\"verdict\":\"pass\",\"findings\":[{\"severity\":\"minor\",\"file\":\".github/AGENTS.md\",\"line\":7,\"summary\":\"The guide says that on a pull_request event GitHub runs the head commit's ci.yml. By default it runs the workflow from the pull request's merge commit (refs/pull/N/merge), while the jobs check out the head. After this lands, an open pull request whose branch predates it gets the new ci.yml with a checkout that lacks tools/github/blood. `uses: ./tools/github/blood` then fails in the Blood job and in the required Ariadne Verify job until that branch takes in develop. The design review already raised this. Correct the sentence and note the transition.\"},{\"severity\":\"minor\",\"file\":\"tools/scripts/blood-install.test.ts\",\"line\":null,\"summary\":\"The mismatch test asserts the expected digest but not the actual one, although AC-1 requires the failure to name both. install.sh does print both, so only the regression pin is missing. The successful download path (extract, record the digest, move into place, link) is also not covered by a test and is exercised only by a CI run on a cache miss.\"},{\"severity\":\"minor\",\"file\":\".github/workflows/ci.yml\",\"line\":341,\"summary\":\"The job summary hard-codes the budget 1572864, which build-release.sh already defines and prints. If the budget changes in the script, the summary will show a stale number. Take the value from build-release.sh's output instead.\"},{\"severity\":\"info\",\"file\":\"atlas/docs/release.md\",\"line\":46,\"summary\":\"The guide records the Linux arm64 release binary as 764,696 bytes from CI, while the design records 985,208 bytes for a local ubuntu:24.04 container build with Clang 18. Both are well under the budget, but the difference is unexplained. This review read files only and could not open the CI run of #209, so the recorded sizes and the green Linux and Ariadne Verify jobs should be confirmed there, as the contract asks.\"}]}",
+              "timedOut": false
+            }
+          ],
+          "details": [
+            "minor .github/AGENTS.md:7: The guide says that on a pull_request event GitHub runs the head commit's ci.yml. By default it runs the workflow from the pull request's merge commit (refs/pull/N/merge), while the jobs check out the head. After this lands, an open pull request whose branch predates it gets the new ci.yml with a checkout that lacks tools/github/blood. `uses: ./tools/github/blood` then fails in the Blood job and in the required Ariadne Verify job until that branch takes in develop. The design review already raised this. Correct the sentence and note the transition.",
+            "minor tools/scripts/blood-install.test.ts: The mismatch test asserts the expected digest but not the actual one, although AC-1 requires the failure to name both. install.sh does print both, so only the regression pin is missing. The successful download path (extract, record the digest, move into place, link) is also not covered by a test and is exercised only by a CI run on a cache miss.",
+            "minor .github/workflows/ci.yml:341: The job summary hard-codes the budget 1572864, which build-release.sh already defines and prints. If the budget changes in the script, the summary will show a stale number. Take the value from build-release.sh's output instead.",
+            "info atlas/docs/release.md:46: The guide records the Linux arm64 release binary as 764,696 bytes from CI, while the design records 985,208 bytes for a local ubuntu:24.04 container build with Clang 18. Both are well under the budget, but the difference is unexplained. This review read files only and could not open the CI run of #209, so the recorded sizes and the green Linux and Ariadne Verify jobs should be confirmed there, as the contract asks."
+          ],
+          "gate": "review",
+          "ok": true,
+          "summary": "the review agent claude passed the change"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun test tools/scripts/workflows.test.ts tools/scripts/blood-install.test.ts --timeout 30000",
+              "durationMs": 14313,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "workflows",
+              "ok": true,
+              "outputSha256": "4f178e3c622bef03aa1f0cb5c47cdd870ecab0a517354179ef889480c3889c56",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n\n 69 pass\n 0 fail\n 273 expect() calls\nRan 69 tests across 2 files. [14.27s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test tools/scripts/repository-guide.test.ts --timeout 30000",
+              "durationMs": 91,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "guides",
+              "ok": true,
+              "outputSha256": "030f97c723e47bf94a2bcf8b166fd2740f57d8423cebd06fb6a887eb45137bb1",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n\n 14 pass\n 0 fail\n 47 expect() calls\nRan 14 tests across 1 file. [23.00ms]",
+              "timedOut": false
+            },
+            {
+              "command": "sh atlas/scripts/build-release.sh atlas/.build/release/atlas",
+              "durationMs": 128,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "release",
+              "ok": true,
+              "outputSha256": "4fa780ed513428cec5b202764fcb9105fcf4a4fcaf737424eddb95db4351579b",
+              "outputTail": "ok: built atlas.main -> ~/Projects/R5N/oss/clis/.claude/worktrees/atlas-blood/atlas/.build/release/atlas\n~/Projects/R5N/oss/clis/.claude/worktrees/atlas-blood/atlas/.build/release/atlas: 785826 bytes (budget 1572864)",
+              "timedOut": false
+            },
+            {
+              "command": "sh atlas/scripts/test.sh",
+              "durationMs": 3829,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "suite",
+              "ok": true,
+              "outputSha256": "b5d3d1fcd7c8fc07b503d74551d931c8602740dee7661b238aae24f9d1d4f2aa",
+              "outputTail": "ok: built atlas.main -> .build/atlas\nok listed=0 picked=118 executed=86 passed=118 failed=0 skipped=0 refused=0 cached=32",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "checks",
+          "ok": true,
+          "summary": "4 of 4 checks passed"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun check",
+              "durationMs": 790,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[0]",
+              "ok": true,
+              "outputSha256": "7cb8fca97839bd740bffdd90d3bbd72089344909ab577d1a7eef5d9f7dae236d",
+              "outputTail": "note: tsconfig.json has no files of its own. Checked the projects it references, like tsc -b.\n✓ No type errors in 1,555 files across 7 projects [1.62s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun biome check",
+              "durationMs": 3922,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[1]",
+              "ok": true,
+              "outputSha256": "3ca3a5f44e9d52efd62c637a0dadd2da1cbfdd17edfb3d024a74b13799617114",
+              "outputTail": "Checked 1410 files in 3s. No fixes applied.",
+              "timedOut": false
+            },
+            {
+              "command": "bun run lint:size",
+              "durationMs": 704,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[2]",
+              "ok": true,
+              "outputSha256": "b257d92c4e199095fdb34f1361537c033a7756994d618b009595f47fce26083a",
+              "outputTail": "$ bun tools/scripts/check-file-size.ts\nChecked 1312 tracked TypeScript files; none exceeds 1000 lines.",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "invariants",
+          "ok": true,
+          "summary": "3 of 3 invariants passed"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "11 changed files inside the scope"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "locked",
+          "ok": true,
+          "summary": "1373 locked files unchanged"
+        }
+      ],
+      "stage": "review",
+      "testHashes": {
+        "tools/scripts/blood-install.test.ts": "0e9afd010c96bd6ce354eb888a8fe5476de905e787f04326d9e51aadc49a1495",
+        "tools/scripts/workflows.test.ts": "887790f8b477deefa13990d063d3183cd952b957da52d8c5a14a228e2f027517"
+      },
+      "treeHash": "55fc0a76fec0da42317fc8f7cf7c4366f537c12e"
     }
   ],
   "gatesHash": "8df452e3eacb7c84eaedfe04a1f297cb4f01dfcbb823373de3783173e1972122",
@@ -81,10 +348,29 @@
       "detail": null,
       "stage": "design",
       "type": "advanced"
+    },
+    {
+      "at": "2026-12-23T09:12:44.705Z",
+      "by": null,
+      "detail": null,
+      "stage": "implement",
+      "type": "advanced"
+    },
+    {
+      "at": "2026-12-23T09:14:16.391Z",
+      "by": null,
+      "detail": null,
+      "stage": "review",
+      "type": "done"
     }
   ],
   "id": "build-and-test-the-blood-atlas-in-ci",
-  "journalStats": null,
+  "journalStats": {
+    "check": 3,
+    "done": 3,
+    "failedAttempts": 0,
+    "foldedDigest": 112491457114135
+  },
   "knowledgeUsed": [],
   "lastFailure": null,
   "lockHashes": {
@@ -1464,9 +1750,10 @@
   },
   "notes": [],
   "question": null,
-  "stage": 1,
+  "stage": 2,
   "stageTestHashes": {
-    "tools/scripts/workflows.test.ts": "5636f9da8c0455906586b7bd7ac5887468ae6aeff1c628917827fee31b13258a"
+    "tools/scripts/blood-install.test.ts": "0e9afd010c96bd6ce354eb888a8fe5476de905e787f04326d9e51aadc49a1495",
+    "tools/scripts/workflows.test.ts": "887790f8b477deefa13990d063d3183cd952b957da52d8c5a14a228e2f027517"
   },
-  "status": "active"
+  "status": "done"
 }

@@ -41,9 +41,12 @@ Run the Blood suite on each runner before packing: `sh atlas/scripts/test.sh`, t
 
 | Binary | Size |
 | --- | --- |
-| macOS arm64, `build-release.sh` | 785,839 bytes |
+| macOS arm64, `build-release.sh` on `macos-15` | 785,663 bytes |
+| Linux x64, `build-release.sh` on `ubuntu-24.04` (glibc 2.39, Clang 18.1.3) | 870,912 bytes |
+| Linux arm64, `build-release.sh` on `ubuntu-24.04-arm` (glibc 2.39, Clang 18.1.3) | 764,696 bytes |
 | macOS arm64, default `blood build` | 1,166,258 bytes |
-| Linux x64, Linux arm64 | not built yet: no Linux runner was available |
+
+The release sizes come from the first `Blood` CI run (pull request #209); the default build was measured on a Mac.
 
 `build-release.sh` fails when the binary exceeds 1.5 MB (1,572,864 bytes), naming the size and the budget, so the CI job, `pack.sh` and a release job share the budget. The `Blood` CI job writes each platform's size to its job summary.
 
@@ -78,5 +81,5 @@ Sisyphus versions and tags the workspace packages under `packages/`. For `atlas/
 ## CI
 
 - The `Blood` job of `ci.yml` runs on `macos-15`, `ubuntu-24.04` and `ubuntu-24.04-arm`. After `tools/github/blood` it runs `blood check` and `blood lint` in `atlas/`, `sh atlas/scripts/test.sh`, `sh atlas/scripts/launcher-test.sh`, `sh atlas/scripts/build-release.sh` and `sh atlas/scripts/pack.sh --binaries <dir> --dry-run` on that release binary, and uploads the binary as the `atlas-<platform>` artifact, kept for seven days. A release job can build the same way and collect the three artifacts for `pack.sh --binaries`.
-- `Ariadne Verify` re-runs the gates of a pull request's tasks, and the atlas tasks' checks call `blood`, `atlas/scripts/test.sh`, `launcher-test.sh` and `pack.sh`, so it installs Blood through the same action before it verifies.
+- `Ariadne Verify` re-runs the gates of a pull request's tasks, and the atlas tasks' checks call `blood`, `atlas/scripts/test.sh`, `launcher-test.sh` and `pack.sh`, so it installs Blood through the same action before it verifies. Its `ubuntu-latest` runner had glibc 2.43 and Clang 21 at the time of #209, and the atlas checks pass there too.
 - Once `@r5n/atlas` ships from `atlas/`, remove `packages/atlas`, its entries in the root `tsconfig.json` references and the root scripts `atlas` and `atlas:dbg`, and point the repository guide at `atlas/`.
