@@ -1,0 +1,44 @@
+namespace atlas
+
+/// Owner read and write only: the mode of every file Atlas creates.
+pub const PRIVATE_MODE: u32 = 0o600
+
+/// What Atlas asks the operating system about the process and file owners; tests substitute it.
+pub service Sys default Sys.Live {
+    fn cwd() -> str fails { std.sys.IoError };
+    fn euid() -> u32;
+    fn owner(path: str) -> u32 fails { std.sys.IoError };
+    fn restrict(fd: std.os.Fd) fails { std.sys.IoError };
+}
+
+/// The machine's answers: `getcwd`, `geteuid` and `lstat`.
+pub layer Sys.Live: Sys needs { std.sys.FsSys, std.sys.Fs } {
+    fn cwd() -> str fails { std.sys.IoError } { std.sys.cwd()? }
+    fn euid() -> u32 { std.os.current_euid() ?? 0 }
+    fn owner(path: str) -> u32 fails { std.sys.IoError } {
+        let st: std.sys.CStat = std.sys.zero_stat()
+        try {
+            let _ = std.sys.FsSys.lstat(path, mut st)?
+        } catch {
+            std.os.Errno { code } => fail std.sys.io_of(code, path),
+        }
+        std.sys.stat_uid(st)
+    }
+    fn restrict(fd: std.os.Fd) fails { std.sys.IoError } {
+        if std.sys.Fs.native_fd(fd).is_none() { return }
+        try {
+            let _ = std.sys.FsSys.fchmod(fd.borrow().raw_fd(), PRIVATE_MODE)?
+        } catch {
+            std.os.Errno { code } => fail std.sys.io_of(code, ""),
+        }
+    }
+}
+
+/// Fixed answers: the working directory `dir`, the user `uid`, and `uid` as the owner of every
+/// path except those `owners` names.
+pub layer Sys.Fixed(move dir: str, uid: u32, move owners: Map<str, u32>): Sys {
+    fn cwd() -> str fails { std.sys.IoError } { dir.clone() }
+    fn euid() -> u32 { uid }
+    fn owner(path: str) -> u32 fails { std.sys.IoError } { owners.get_cloned(path) ?? uid }
+    fn restrict(_fd: std.os.Fd) fails { std.sys.IoError } {}
+}

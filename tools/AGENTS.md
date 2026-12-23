@@ -20,6 +20,7 @@ Run these from the repository root:
 - `scripts/publish-package.ts` and `package-artifact.ts`: verify committed source, prepare an immutable tarball, restore the manifest and publish that artifact. Use the package's `package:dryRun` or `package:publish` script.
 - `scripts/check-file-size.ts`: run from the repository root, it lists tracked files with `git ls-files` and fails on any `.ts` or `.tsx` file over 1000 lines, naming each one with its line count. The root `lint:size` script and the CI lint job run it. Like `publish-manifest.ts`, it must not import `@r5n/cli-core`.
 - `github/setup/action.yml`: composite action for Bun setup and frozen dependency installation.
+- `github/blood/action.yml` and `install.sh`: composite action that installs the Blood toolchain pinned by `toolchain` in `atlas/package.blood`. `install.sh` downloads the platform archive from the `anomalyco/blood` release with `curl`, checks it against the SHA-256 pinned in the script before extracting, and lays out `~/.blood` as Blood's own installer does; the action caches `~/.blood` with `actions/cache` by version and platform, reuses a restored toolchain only when its recorded digest is the pin, and on Linux checks for `script` and Clang 16 or later. Moving the toolchain means adding the new archives' digests to `install.sh` (from the release's `SHA256SUMS.txt`); `scripts/blood-install.test.ts` runs the script with a stand-in `curl`.
 - `biome.json` and `typescript/base.json`: shared formatting, lint and strict TypeScript configuration.
 
 ## Custom Checks

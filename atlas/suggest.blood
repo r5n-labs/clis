@@ -1,0 +1,135 @@
+namespace atlas
+
+/// A command the root help recommends, and why.
+pub struct Suggestion {
+    pub command: str
+    pub reason: str
+}
+
+const MAX_SUGGESTIONS: u64 = 3
+const MAX_NAMED_PROFILES: u64 = 3
+const LIST_PROFILES: str = "atlas profiles"
+
+priv fn suggestion(command: str, reason: str) -> Suggestion {
+    Suggestion { command: command.clone(), reason: reason.clone() }
+}
+
+/// Up to three commands for the state of the working directory; reads configs only.
+pub fn suggest(cwd: str) -> Vec<Suggestion> needs { std.sys.Fs, std.sys.Env, Sys } {
+    let all: Vec<Suggestion> = match (try load(cwd)) {
+        .Ok(loaded) => suggestions_for(loaded),
+        .Err(_) => [suggestion(LIST_PROFILES, "Shows why the Atlas config here cannot be used")],
+    }
+    if all.len() <= MAX_SUGGESTIONS { return all }
+    all.slice(0, MAX_SUGGESTIONS)
+}
+
+priv fn suggestions_for(loaded: Loaded) -> Vec<Suggestion> needs { std.sys.Fs } {
+    let config: Option<str> = match loaded.found.project_path {
+        .Some(p) => .Some(p.clone()),
+        .None => loaded.found.global_path.clone(),
+    }
+    let in_home = canonical(loaded.found.cwd) == canonical(loaded.found.home)
+    let init_global = suggestion("atlas init --global", "Creates ~/.atlas/config.json, shared by every project")
+    let .Some(config_path) = config else {
+        if in_home { return [init_global] }
+        return [suggestion("atlas init", "Creates .atlas/config.json in this directory"), init_global]
+    }
+    let names: Vec<str> = []
+    for entry in loaded.entries {
+        names.push(entry.name.clone())
+    }
+    names.sort()
+    if names.is_empty() { return [suggestion(LIST_PROFILES, "No profiles yet; add them to $config_path")] }
+    let defaults: Vec<str> = []
+    for name in loaded.default_profiles {
+        if !defaults.contains(name) { defaults.push(name.clone()) }
+    }
+    for name in defaults {
+        if !names.contains(name) { return [suggestion(LIST_PROFILES, "Default profile $name is not defined in any config")] }
+    }
+    let usable: Vec<Suggestion> = if defaults.is_empty() { without_defaults(names) } else { with_defaults(loaded, names, defaults) }
+    if loaded.found.project_path.is_none() && !in_home {
+        usable.push(suggestion("atlas init", "Adds project profiles in this directory"))
+    }
+    usable
+}
+
+priv fn with_defaults(loaded: Loaded, names: Vec<str>, defaults: Vec<str>) -> Vec<Suggestion> needs { std.sys.Fs } {
+    let out: Vec<Suggestion> = [suggestion("atlas run <command>", "Runs a command with the defaults: ${name_list(defaults)}")]
+    for name in names {
+        if !defaults.contains(name) {
+            out.push(suggestion(run_with(name), "Adds $name to the defaults"))
+            break
+        }
+    }
+    if loaded.export_file.is_some() {
+        let path = export_file(loaded)
+        if !exists_followed(path) { out.push(suggestion("atlas export", "Writes $path, which does not exist yet")) }
+    }
+    out
+}
+
+priv fn without_defaults(names: Vec<str>) -> Vec<Suggestion> {
+    let first: str = names.get_cloned(0) ?? ""
+    [
+        suggestion(run_with(first), "No default profiles; available: ${name_list(names)}"),
+        suggestion(LIST_PROFILES, "Lists every profile and the config it comes from"),
+    ]
+}
+
+priv fn is_plain_name(name: str) -> bool {
+    if name.is_empty() { return false }
+    for i in 0..name.len() {
+        let b = name.byte(i)
+        let alnum = (b >= 'a' && b <= 'z') || (b >= 'A' && b <= 'Z') || (b >= '0' && b <= '9')
+        let mark = b == ':' || b == '.' || b == '_' || b == '/' || b == '@' || b == '-'
+        if !alnum && !mark { return false }
+    }
+    true
+}
+
+/// `atlas run` with profile `profile`, quoted for a POSIX shell when it needs to be.
+pub fn run_with(profile: str) -> str {
+    let quoted: str = if is_plain_name(profile) { profile.clone() } else { "'${profile.replace("'", "'\\''")}'" }
+    let option: str = if profile.starts_with("-") { "--profile=$quoted" } else { "-p $quoted" }
+    "atlas run $option <command>"
+}
+
+priv fn name_list(names: Vec<str>) -> str {
+    let sorted: Vec<str> = names.clone()
+    sorted.sort()
+    let count = sorted.len()
+    let shown: str = if count > MAX_NAMED_PROFILES { join(sorted.slice(0, MAX_NAMED_PROFILES), ", ") } else { join(sorted, ", ") }
+    if count > MAX_NAMED_PROFILES { "$shown and ${count - MAX_NAMED_PROFILES} more" } else { shown }
+}
+
+/// `items` as the JSON array of `--help --json`.
+pub fn suggestions_json(items: Vec<Suggestion>) -> std.json.Value {
+    let out = std.buf.new<std.json.Value>()
+    for s in items {
+        let o = std.json.object()
+        o.push("command", str_json(s.command))
+        o.push("reason", str_json(s.reason))
+        out.push(o.finish())
+    }
+    .List { items: move out }
+}
+
+/// `items` as the `Suggested:` section of the root help, or nothing when there are none.
+pub fn suggestions_text(items: Vec<Suggestion>) -> str {
+    if items.is_empty() { return "" }
+    let width: u64 = 0
+    for s in items {
+        if s.command.len() > width { width = s.command.len() }
+    }
+    let out = "Suggested:\n"
+    for s in items {
+        out.push("  ${s.command}")
+        for _ in s.command.len()..width + 2 {
+            out.push(" ")
+        }
+        out.push("${s.reason}\n")
+    }
+    out
+}
