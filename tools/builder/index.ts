@@ -8,6 +8,7 @@ const STARTUP_ROUNDS = 5;
 const STARTUP_ROUND_PAUSE_MS = 1000;
 const STARTUP_PRECISION = 1;
 const STARTUP_PROBE = join(import.meta.dir, "startup-probe.ts");
+const LINUX_SHARED_LIBRARY_AND_PAGE_CACHE_RSS_MB = 12;
 export const MINIMUM_BUN_VERSION = "1.4.5";
 export const CLI_SHEBANG = "#!/usr/bin/env -S bun --env-file=/dev/null --no-env-file --config=/dev/null";
 
@@ -77,19 +78,28 @@ async function measureStartup(main: string, maxStartupMs = Number.POSITIVE_INFIN
   return bestOf(samples);
 }
 
+export function startupRssBudgetMb(
+  maxRssMb: number | undefined,
+  platform: NodeJS.Platform = process.platform,
+): number | undefined {
+  if (maxRssMb === undefined) return undefined;
+  return platform === "linux" ? maxRssMb + LINUX_SHARED_LIBRARY_AND_PAGE_CACHE_RSS_MB : maxRssMb;
+}
+
 async function enforceStartupBudgets(
   packageName: string,
   main: string,
   { maxRssMb, maxStartupMs }: Pick<BuilderOptions, "maxRssMb" | "maxStartupMs">,
 ): Promise<void> {
   const { rssMb, samples, startupMs } = await measureStartup(main, maxStartupMs);
+  const rssBudgetMb = startupRssBudgetMb(maxRssMb);
   const startup = startupMs.toFixed(STARTUP_PRECISION);
   const rss = rssMb.toFixed(STARTUP_PRECISION);
   console.info(`   ⏱️  ${packageName} --version: ${startup} ms, ${rss} MB peak RSS (best of ${samples})`);
 
   const failures = [
     maxStartupMs !== undefined && startupMs > maxStartupMs ? `startup ${startup} ms > ${maxStartupMs} ms` : undefined,
-    maxRssMb !== undefined && rssMb > maxRssMb ? `peak RSS ${rss} MB > ${maxRssMb} MB` : undefined,
+    rssBudgetMb !== undefined && rssMb > rssBudgetMb ? `peak RSS ${rss} MB > ${rssBudgetMb} MB` : undefined,
   ].filter((failure) => failure !== undefined);
   if (failures.length > 0) {
     throw new Error(`❌ ${packageName} exceeds startup budget: ${failures.join(", ")}`);

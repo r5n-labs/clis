@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { bunPackageBuilder, CLI_SHEBANG } from "./index";
+import { bunPackageBuilder, CLI_SHEBANG, startupRssBudgetMb } from "./index";
 
 const CLI_MAIN = "dist/cli.js";
 const CLI_ENTRYPOINT = "./cli.js";
@@ -17,6 +17,8 @@ const FAILING_EXIT_CODE = 3;
 const BYTES_PER_MB = 1024 * 1024;
 const BUILDER_BALLAST_MB = 256;
 const CLI_RSS_BUDGET_MB = 128;
+const ARIADNE_RSS_BUDGET_MB = 48;
+const ARIADNE_LINUX_RSS_BUDGET_MB = 60;
 
 let originalCwd: string;
 let fixture: string;
@@ -149,7 +151,10 @@ console.log("1.0.0");
 
   test.each([
     [{ maxStartupMs: IMPOSSIBLE_STARTUP_MS }, /exceeds startup budget: startup [\d.]+ ms > 0\.001 ms$/],
-    [{ maxRssMb: IMPOSSIBLE_RSS_MB }, /exceeds startup budget: peak RSS [\d.]+ MB > 1 MB$/],
+    [
+      { maxRssMb: IMPOSSIBLE_RSS_MB },
+      new RegExp(`exceeds startup budget: peak RSS [\\d.]+ MB > ${startupRssBudgetMb(IMPOSSIBLE_RSS_MB)} MB$`),
+    ],
   ])("fails a CLI build over its budget %j", async (budget, message) => {
     useCliFixture();
     await expect(bunPackageBuilder({ entrypoints: [CLI_ENTRYPOINT], type: "cli", ...budget })).rejects.toThrow(message);
@@ -166,5 +171,19 @@ console.log("1.0.0");
     await expect(bunPackageBuilder({ entrypoints: ["./input.ts"], maxStartupMs: GENEROUS_STARTUP_MS })).rejects.toThrow(
       'Startup budgets need type: "cli"',
     );
+  });
+});
+
+describe("startupRssBudgetMb", () => {
+  test("allows Linux its shared libraries and page cache on top of the package's memory budget", () => {
+    expect(startupRssBudgetMb(ARIADNE_RSS_BUDGET_MB, "linux")).toBe(ARIADNE_LINUX_RSS_BUDGET_MB);
+  });
+
+  test("keeps the package's memory budget on macOS", () => {
+    expect(startupRssBudgetMb(ARIADNE_RSS_BUDGET_MB, "darwin")).toBe(ARIADNE_RSS_BUDGET_MB);
+  });
+
+  test("sets no memory budget for a package without one", () => {
+    expect(startupRssBudgetMb(undefined, "linux")).toBeUndefined();
   });
 });
