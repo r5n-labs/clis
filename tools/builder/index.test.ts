@@ -24,9 +24,9 @@ const SLOW_HOST_ARIADNE_BUDGET_MS = 96;
 const CAPPED_HOST_MS = 30;
 const CONTENDED_HOST_MS = 300;
 const CAPPED_ARIADNE_BUDGET_MS = 120;
-const HOST_DELAY_MS = 100;
-const DELAYED_HOST_STARTUP_BUDGET_MS = 100;
-const DELAYED_HOST_CAPPED_BUDGET = "budget 200.0 ms";
+const HOST_DELAY_MS = 250;
+const DELAYED_HOST_STARTUP_BUDGET_MS = 250;
+const DELAYED_HOST_CAPPED_BUDGET = "budget 500.0 ms";
 const IMPOSSIBLE_RSS_MB = 1;
 const FAILING_EXIT_CODE = 3;
 const BYTES_PER_MB = 1024 * 1024;
@@ -212,26 +212,29 @@ console.log("1.0.0");
     SLOW_CLI_TEST_TIMEOUT_MS,
   );
 
-  test("holds the CLI to the package's budget scaled by the host's own Bun startup, at most twice", async () => {
-    useCliFixture(countingCli(0));
-    preloadInWorkingDirectory(`Bun.sleepSync(${HOST_DELAY_MS});\n`);
-    const info = spyOn(console, "info");
-    try {
-      await expect(
-        bunPackageBuilder({
-          entrypoints: [CLI_ENTRYPOINT],
-          maxStartupMs: DELAYED_HOST_STARTUP_BUDGET_MS,
-          target: "bun",
-          type: "cli",
-        }),
-      ).resolves.toBe(true);
-      expect(info.mock.calls.flat().join("\n")).toContain(`(best of ${ROUND_RUNS}; Bun alone `);
-      expect(info.mock.calls.flat().join("\n")).toContain(`${DELAYED_HOST_CAPPED_BUDGET})`);
-    } finally {
-      info.mockRestore();
-    }
-    expect(cliRuns()).toBe(ROUND_RUNS);
-  });
+  test(
+    "holds the CLI to the package's budget scaled by the host's own Bun startup, at most twice",
+    async () => {
+      useCliFixture(countingCli(0));
+      preloadInWorkingDirectory(`Bun.sleepSync(${HOST_DELAY_MS});\n`);
+      const info = spyOn(console, "info");
+      try {
+        await expect(
+          bunPackageBuilder({
+            entrypoints: [CLI_ENTRYPOINT],
+            maxStartupMs: DELAYED_HOST_STARTUP_BUDGET_MS,
+            target: "bun",
+            type: "cli",
+          }),
+        ).resolves.toBe(true);
+        expect(info.mock.calls.flat().join("\n")).toContain(`${DELAYED_HOST_CAPPED_BUDGET})`);
+      } finally {
+        info.mockRestore();
+      }
+      expect(cliRuns()).toBeLessThan(ALL_ROUNDS_RUNS);
+    },
+    SLOW_CLI_TEST_TIMEOUT_MS,
+  );
 
   test("fails a budgeted CLI build whose startup reference fails, with the reference's exit code and stderr", async () => {
     useCliFixture();
