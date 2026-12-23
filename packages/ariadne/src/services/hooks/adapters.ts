@@ -33,10 +33,8 @@ function block(reason: string): object {
   return { decision: "block", reason };
 }
 
-function preToolAnswer(permissionDecision: "ask" | "deny"): (reason: string) => object {
-  return (permissionDecisionReason) => ({
-    hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision, permissionDecisionReason },
-  });
+function preToolDeny(permissionDecisionReason: string): object {
+  return { hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: "deny", permissionDecisionReason } };
 }
 
 function editorParse(event: HookEvent, payload: HookPayload, fallbackCwd: string): HookInput {
@@ -95,8 +93,6 @@ function answerOf(answers: HookAdapter["answers"], event: HookEvent, decision: H
       return answers.allow?.(event) ?? "";
     case "context":
       return answers.context(decision.text);
-    case "ask":
-      return (answers.ask ?? answers.deny)(decision.reason);
     case "block":
       return answers.block(decision.reason);
     case "deny":
@@ -105,7 +101,7 @@ function answerOf(answers: HookAdapter["answers"], event: HookEvent, decision: H
 }
 
 const claudeAdapter: HookAdapter = {
-  answers: { ask: preToolAnswer("ask"), block, context: (text) => text, deny: preToolAnswer("deny") },
+  answers: { block, context: (text) => text, deny: preToolDeny },
   defaults: { [AUTO_MEMORY_KEY]: false },
   file: ".claude/settings.json",
   handler: (command, { event, timeoutSeconds }) => ({
@@ -128,12 +124,7 @@ const claudeAdapter: HookAdapter = {
 };
 
 const codexAdapter: HookAdapter = {
-  answers: {
-    allow: (event) => (event === "stop" ? {} : ""),
-    block,
-    context: (text) => text,
-    deny: preToolAnswer("deny"),
-  },
+  answers: { allow: (event) => (event === "stop" ? {} : ""), block, context: (text) => text, deny: preToolDeny },
   file: ".codex/hooks.json",
   handler: (command, { event, timeoutSeconds }) => ({
     command,

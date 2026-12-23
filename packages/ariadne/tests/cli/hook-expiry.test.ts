@@ -9,7 +9,7 @@ const EXECUTABLE_MODE = 0o755;
 const DECISION_LIMIT_MILLISECONDS = 20_000;
 const EXIT_GRACE_MILLISECONDS = 15_000;
 const TEST_TIMEOUT_MILLISECONDS = 90_000;
-const ASK_REASON = "ari could not check this in time; write a simpler command, or ask a person to run it";
+const LATE_REASON = "ari could not check this in time; retry the command";
 
 const repo = perTestRepo(() => seededRepo({ "src/app.ts": "a\n" }));
 
@@ -23,7 +23,7 @@ function stalledGit(): { directory: string; pids: string } {
 }
 
 test(
-  "a permission decision past its limit still answers ask, exits by itself with 0 and leaves no git process",
+  "a permission decision past its limit denies with a retry reason, exits by itself with 0 and leaves no git process",
   async () => {
     const { directory, pids } = stalledGit();
     const env = cliEnv(repo);
@@ -45,8 +45,8 @@ test(
     expect(JSON.parse(stdout)).toEqual({
       hookSpecificOutput: {
         hookEventName: "PreToolUse",
-        permissionDecision: "ask",
-        permissionDecisionReason: ASK_REASON,
+        permissionDecision: "deny",
+        permissionDecisionReason: LATE_REASON,
       },
     });
     expect(existsSync(pids)).toBe(true);
