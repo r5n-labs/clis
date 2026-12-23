@@ -3,6 +3,7 @@ import type { Package, Stone } from "../../domain";
 import { createGitProvider } from "../../providers";
 import { validateReleaseCheckout } from "../ReleaseSource";
 import { ReleaseLedger } from "../release-ledger";
+import { assertUnitLockstep } from "../release-unit-version";
 import type { BuildOutputMatcher } from "./build-output-matcher";
 import { assertBuildOutputsUntracked } from "./build-outputs";
 import { getCommitAuthorArg } from "./commit-meta";
@@ -86,6 +87,7 @@ function listChecks(
     () => assertRunningFromRepositoryRoot(session),
     commits && (async () => void getCommitAuthorArg(session.config.get("commit"))),
     options.npm && (async () => assertNpmConfig(session, packages)),
+    changesFiles && (() => assertUnitsInLockstep(packages)),
     changesFiles && (() => assertOwnedPathsClean(session, packages, stones)),
     options.tags && (() => assertReleaseTagsAvailable(packages)),
     pushes && (() => assertPushDestination(session, scope)),
@@ -107,6 +109,12 @@ async function assertOwnedPathsClean(session: ReleaseSession, packages: Package[
   if (result.stdout.length === 0) return;
 
   throw new Exit("Release files have uncommitted changes", `Commit or stash these files:\n${ownedPaths.join("\n")}`);
+}
+
+async function assertUnitsInLockstep(packages: Package[]): Promise<void> {
+  for (const pkg of packages) {
+    if (pkg.unit) await assertUnitLockstep(pkg.unit, pkg.version);
+  }
 }
 
 async function assertReleaseTagsAvailable(packages: Package[]): Promise<void> {

@@ -378,7 +378,7 @@ async function stageFiles(files: string[]): Promise<void> {
 
 async function updatePackages(packages: Package[]): Promise<string[]> {
   await new PackageUpdater().updateAll(packages);
-  return packages.map((p) => p.file);
+  return packages.flatMap((pkg) => pkg.releaseFiles);
 }
 
 async function generateChangelogs(

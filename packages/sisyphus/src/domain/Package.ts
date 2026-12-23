@@ -167,6 +167,11 @@ export class Package {
     return file.slice(0, Math.max(file.lastIndexOf("/"), 0)) || CURRENT_DIRECTORY;
   }
 
+  get releaseFiles(): string[] {
+    if (!this.unit) return [this.file];
+    return [...this.unit.members.map((member) => member.file), ...this.unit.versionFiles.map((file) => file.path)];
+  }
+
   get label(): string {
     if (!this.bump) return `${this.name}@${this.version}`;
     return VersionCalculator.formatLabel(this.name, this.version, this.bump, this.tag, this._newVersion);

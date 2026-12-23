@@ -4,6 +4,7 @@ import { BumpType, Package, Stone } from "../domain";
 import type { CurrentRelease, PackageRelease, SisyphusConfig } from "../types";
 import { dependentsOptions } from "./dependency-graph";
 import { getReleaseMetadataPaths, hashReleasePlan, hashReleaseSource } from "./ReleaseSource";
+import { findUnitVersionProblems, formatUnitVersionProblems } from "./release-unit-version";
 import { StoneManager } from "./StoneManager";
 import { WorkspaceScanner } from "./WorkspaceScanner";
 
@@ -83,6 +84,7 @@ export async function loadPreparedRelease(config: ConfigManager<SisyphusConfig>)
     units: config.get("units"),
   });
   const packages = packageEntries.map(([name, release]) => preparedPackage(workspace, name, release));
+  for (const pkg of packages) await assertPreparedUnit(pkg);
   validateArchivedPackagePlan(config, stones, currentRelease.packages, packages);
 
   return { currentRelease, packages, stones };
@@ -97,7 +99,7 @@ function preparedPackage(
   if (!pkg) {
     throw refusal(RELEASE_VERSION_MISMATCH_TAG, `Package ${name} from currentRelease is missing from the workspace`);
   }
-  if (pkg.version !== newVersion) {
+  if (!pkg.unit && pkg.version !== newVersion) {
     throw refusal(
       RELEASE_VERSION_MISMATCH_TAG,
       `Package ${name} is at ${pkg.version}, but currentRelease expects ${newVersion}`,
@@ -105,6 +107,17 @@ function preparedPackage(
     );
   }
   return pkg.withVersions(oldVersion, newVersion);
+}
+
+async function assertPreparedUnit(pkg: Package): Promise<void> {
+  if (!pkg.unit || !pkg.newVersion) return;
+  const problems = await findUnitVersionProblems(pkg.unit, pkg.newVersion);
+  if (problems.length === 0) return;
+  throw refusal(
+    RELEASE_VERSION_MISMATCH_TAG,
+    `Release unit ${pkg.unit.id} is not at ${pkg.newVersion}: ${formatUnitVersionProblems(problems)}`,
+    "Check out the exact release commit before publishing",
+  );
 }
 
 function validateArchivedPackagePlan(

@@ -158,7 +158,7 @@ export async function getOwnedPaths(session: ReleaseSession, packages: Package[]
   const repositoryRoot = await getRepositoryRoot(session);
   const changelogFiles = session.options.changelog ? getChangelogFiles(session.config.get("changelog"), packages) : [];
   const candidates = [
-    ...packages.map((pkg) => pkg.file),
+    ...packages.flatMap((pkg) => pkg.releaseFiles),
     ...changelogFiles,
     join(DEFAULT_CONFIG_DIR, DEFAULT_CONFIG_FILE),
     ...session.stoneManager.getFilePaths(stones),
