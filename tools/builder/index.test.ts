@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -21,6 +21,12 @@ const REFERENCE_HOST_MS = 10;
 const FAST_HOST_MS = 6;
 const SLOW_HOST_MS = 16;
 const SLOW_HOST_ARIADNE_BUDGET_MS = 96;
+const CAPPED_HOST_MS = 30;
+const CONTENDED_HOST_MS = 300;
+const CAPPED_ARIADNE_BUDGET_MS = 120;
+const HOST_DELAY_MS = 100;
+const DELAYED_HOST_STARTUP_BUDGET_MS = 100;
+const DELAYED_HOST_CAPPED_BUDGET = "budget 200.0 ms";
 const IMPOSSIBLE_RSS_MB = 1;
 const FAILING_EXIT_CODE = 3;
 const BYTES_PER_MB = 1024 * 1024;
@@ -49,6 +55,11 @@ afterEach(() => {
 function useCliFixture(source = 'console.log("1.0.0");\n') {
   writeFileSync(join(fixture, "package.json"), JSON.stringify({ main: CLI_MAIN, name: "builder-fixture" }));
   writeFileSync(join(fixture, "cli.js"), source);
+}
+
+function preloadInWorkingDirectory(source: string) {
+  writeFileSync(join(fixture, "bunfig.toml"), 'preload = ["./preload.js"]\n');
+  writeFileSync(join(fixture, "preload.js"), source);
 }
 
 function countingCli(slowRuns: number): string {
@@ -201,6 +212,43 @@ console.log("1.0.0");
     SLOW_CLI_TEST_TIMEOUT_MS,
   );
 
+  test("holds the CLI to the package's budget scaled by the host's own Bun startup, at most twice", async () => {
+    useCliFixture(countingCli(0));
+    preloadInWorkingDirectory(`Bun.sleepSync(${HOST_DELAY_MS});\n`);
+    const info = spyOn(console, "info");
+    try {
+      await expect(
+        bunPackageBuilder({
+          entrypoints: [CLI_ENTRYPOINT],
+          maxStartupMs: DELAYED_HOST_STARTUP_BUDGET_MS,
+          target: "bun",
+          type: "cli",
+        }),
+      ).resolves.toBe(true);
+      expect(info.mock.calls.flat().join("\n")).toContain(`(best of ${ROUND_RUNS}; Bun alone `);
+      expect(info.mock.calls.flat().join("\n")).toContain(`${DELAYED_HOST_CAPPED_BUDGET})`);
+    } finally {
+      info.mockRestore();
+    }
+    expect(cliRuns()).toBe(ROUND_RUNS);
+  });
+
+  test("fails a budgeted CLI build whose startup reference fails, with the reference's exit code and stderr", async () => {
+    useCliFixture();
+    preloadInWorkingDirectory(`if (Bun.main.endsWith("startup-reference.js")) {
+  console.error("broken reference");
+  process.exit(${FAILING_EXIT_CODE});
+}
+`);
+    await expect(
+      bunPackageBuilder({ entrypoints: [CLI_ENTRYPOINT], maxStartupMs: GENEROUS_STARTUP_MS, type: "cli" }),
+    ).rejects.toThrow(
+      new RegExp(
+        `Startup check failed: bun \\S+startup-reference\\.js exited with ${FAILING_EXIT_CODE}\\nbroken reference`,
+      ),
+    );
+  });
+
   test.each([
     [
       { maxStartupMs: IMPOSSIBLE_STARTUP_MS },
@@ -241,6 +289,13 @@ describe("startupTimeBudgetMs", () => {
   test("lengthens the time budget in proportion on a host that starts Bun slower", () => {
     expect(startupTimeBudgetMs(ARIADNE_STARTUP_BUDGET_MS, SLOW_HOST_MS)).toBeCloseTo(SLOW_HOST_ARIADNE_BUDGET_MS);
   });
+
+  test.each([CAPPED_HOST_MS, CONTENDED_HOST_MS])(
+    "lengthens the time budget at most twice on a host that starts Bun in %d ms",
+    (referenceMs) => {
+      expect(startupTimeBudgetMs(ARIADNE_STARTUP_BUDGET_MS, referenceMs)).toBe(CAPPED_ARIADNE_BUDGET_MS);
+    },
+  );
 
   test("sets no time budget for a package without one", () => {
     expect(startupTimeBudgetMs(undefined, SLOW_HOST_MS)).toBeUndefined();

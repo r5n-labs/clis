@@ -10,6 +10,7 @@ const STARTUP_PRECISION = 1;
 const STARTUP_PROBE = join(import.meta.dir, "startup-probe.ts");
 const LINUX_SHARED_LIBRARY_AND_PAGE_CACHE_RSS_MB = 12;
 export const REFERENCE_BUN_STARTUP_MS = 10;
+const MAX_HOST_SCALE = 2;
 export const MINIMUM_BUN_VERSION = "1.4.5";
 export const CLI_SHEBANG = "#!/usr/bin/env -S bun --env-file=/dev/null --no-env-file --config=/dev/null";
 
@@ -24,7 +25,7 @@ type StartupMeasurement = ProbeSample & { samples: number };
 
 const probeSampleSchema = object({ referenceMs: number(), rssMb: number(), startupMs: number() });
 const probeReportSchema = object({ samples: array(probeSampleSchema) }).or(
-  object({ failure: object({ exitCode: number(), stderr: string() }) }),
+  object({ failure: object({ command: string(), exitCode: number(), stderr: string() }) }),
 );
 
 function cliBanner(banner: string | undefined): string {
@@ -45,8 +46,8 @@ function sampleStartup(main: string): ProbeSample[] {
   }
   const report = probeReport(probe.stdout.toString(), main);
   if ("failure" in report) {
-    const { exitCode, stderr } = report.failure;
-    throw new Error(`Startup check failed: bun ${main} --version exited with ${exitCode}\n${stderr}`);
+    const { command, exitCode, stderr } = report.failure;
+    throw new Error(`Startup check failed: ${command} exited with ${exitCode}\n${stderr}`);
   }
   return report.samples;
 }
@@ -86,7 +87,7 @@ async function measureStartup(main: string, maxStartupMs: number | undefined): P
 
 export function startupTimeBudgetMs(maxStartupMs: number | undefined, referenceMs: number): number | undefined {
   if (maxStartupMs === undefined) return undefined;
-  return maxStartupMs * Math.max(1, referenceMs / REFERENCE_BUN_STARTUP_MS);
+  return maxStartupMs * Math.min(MAX_HOST_SCALE, Math.max(1, referenceMs / REFERENCE_BUN_STARTUP_MS));
 }
 
 export function startupRssBudgetMb(
