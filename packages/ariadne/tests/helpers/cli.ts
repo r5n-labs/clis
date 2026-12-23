@@ -73,14 +73,29 @@ export async function ariJson<T>(repo: TestRepo, args: readonly string[], option
   return JSON.parse(result.stdout) as T;
 }
 
-const CLAUDE_VARIABLES = ["CLAUDE_CONFIG_DIR", "CLAUDE_CODE_PROJECT_DIR_NAME", "CLAUDE_CODE_DISABLE_AUTO_MEMORY"];
+const STRIPPED_VARIABLES = [
+  "CLAUDE_CONFIG_DIR",
+  "CLAUDE_CODE_PROJECT_DIR_NAME",
+  "CLAUDE_CODE_DISABLE_AUTO_MEMORY",
+  "CODEX_HOME",
+  "COPILOT_HOME",
+  "GEMINI_CLI_HOME",
+  "ARI_HOOK_SCOPE",
+];
+const UPDATE_CHECK_OFF = { ARI_UPDATE_CHECK: "0" };
 
 export function cliEnv(repo: TestRepo): Record<string, string> {
   const bin = shimDirectory(repo);
   const inherited = Object.fromEntries(
-    Object.entries(repo.env).filter(([key]) => key !== RUN_VARIABLE && !CLAUDE_VARIABLES.includes(key)),
+    Object.entries(repo.env).filter(([key]) => key !== RUN_VARIABLE && !STRIPPED_VARIABLES.includes(key)),
   );
-  return { ...inherited, HOME: join(repo.parent, "home"), NO_COLOR: "1", PATH: `${bin}:${repo.env.PATH ?? ""}` };
+  return {
+    ...inherited,
+    ...UPDATE_CHECK_OFF,
+    HOME: join(repo.parent, "home"),
+    NO_COLOR: "1",
+    PATH: `${bin}:${repo.env.PATH ?? ""}`,
+  };
 }
 
 export async function startedTask(repo: TestRepo, fields: ContractFields): Promise<string> {

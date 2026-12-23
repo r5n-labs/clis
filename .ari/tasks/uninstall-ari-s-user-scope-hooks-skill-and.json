@@ -1,0 +1,404 @@
+{
+  "approvals": [],
+  "attempts": 3,
+  "base": "e3483456cce0e22ba6c6c1dd7a1ce0dde8999f6b",
+  "contractHash": "da306de94ce885cecb41807ff11b8b0a6c044815f23017e98ff85e4a9b6aa28b",
+  "evidence": [
+    {
+      "at": "2026-12-22T14:13:11.627Z",
+      "gates": [
+        {
+          "checks": [],
+          "details": [],
+          "gate": "artifact",
+          "ok": true,
+          "summary": ".ari/designs/uninstall-ari-s-user-scope-hooks-skill-and.md has 14198 bytes, 7 required sections filled, 6 criteria traced"
+        },
+        {
+          "checks": [
+            {
+              "command": "claude -p {prompt} --tools Read,Grep,Glob --permission-mode dontAsk --strict-mcp-config --model opus",
+              "durationMs": 165713,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "review:claude",
+              "ok": true,
+              "outputSha256": "9ae4748f43063ddd8e142c2ffcb99a19f1f7fa3a02074536988aef383e3e443e",
+              "outputTail": "{\"verdict\":\"pass\",\"findings\":[{\"severity\":\"minor\",\"file\":\".ari/designs/uninstall-ari-s-user-scope-hooks-skill-and.md\",\"line\":57,\"summary\":\"A SKILL.md that was already a symbolic link before the install is not given back byte for byte. installManagedFile writes through the link (writeAtomically resolves it with canonicalPath), so with a dangling link ari creates the target file. The uninstall then deletes the person's link and leaves the file that ari created, the reverse of 'a file that ari created is removed' and of how a linked settings file is treated. When the receipt still matches the text, consider removing the file through the link and keeping the link, or at least state the leftover file in the row's detail.\"},{\"severity\":\"minor\",\"file\":\".ari/designs/uninstall-ari-s-user-scope-hooks-skill-and.md\",\"line\":99,\"summary\":\"The claim that a skill written by an older ari still matches its receipt does not always hold. installManagedFile drops the receipt when it reinstalls over an edited skill (managed text that differs from receipt.installed), and later installs never recreate it. After an ari upgrade that changes USER_SKILL_TEXT, such an unedited skill matches neither the current text nor a receipt, so it is skipped with 'it changed after ari wrote it'. The same happens to a skill place that was written through the other place's SKILL.md link, because its receipt is stored under the other path.\"},{\"severity\":\"minor\",\"file\":\".ari/designs/uninstall-ari-s-user-scope-hooks-skill-and.md\",\"line\":55,\"summary\":\"'Settings files are never links to each other's place' is assumed, not enforced. If ~/.codex/hooks.json links to ~/.claude/settings.json, the preview overlay, which resolves only the directory, keeps two keys for one file. The dry run then reports the Claude Code row as entries-only while the real run restores the original, so the rows differ from what AC-4 requires. Resolving the settings file itself for hook and MCP keys, and only the directory for SKILL.md, would close this.\"},{\"severity\":\"minor\",\"file\":\".ari/designs/uninstall-ari-s-user-scope-hooks-skill-and.md\",\"line\":44,\"summary\":\"The survey defines an unreadable or unparsable state for hooks files but none for a skill place. settingsText throws when SKILL.md is a directory or cannot be read, and the survey runs before the per-target try/catch, so an unguarded read would abort the whole uninstall instead of giving one failed row. The design should say that the error is captured per place, as surveySkills does for ari 0.7's skills, and how such a place counts for the manifest.\"},{\"severity\":\"minor\",\"file\":\".ari/designs/uninstall-ari-s-user-scope-hooks-skill-and.md\",\"line\":65,\"summary\":\"The manifest rules leave cases open. readUserManifest returns null for a corrupt or newer-schema user-install.json, so it is unclear whether the file counts as found, and it could stay behind silently after the last part is removed. No failed row is described for a manifest that cannot be rewritten or deleted. If CLAUDE_CONFIG_DIR, CODEX_HOME or a similar variable differs from the install, the survey finds nothing at the current path and the manifest is removed although receipts still name installed files elsewhere.\"},{\"severity\":\"info\",\"file\":\".ari/designs/uninstall-ari-s-user-scope-hooks-skill-and.md\",\"line\":62,\"summary\":\"The design does not say what happens when the place's ari directory is itself a symbolic link. userSkillPath resolves it, so removing the empty canonical directory would leave ~/.claude/skills/ari as a dangling link. The ari 0.7 rule keeps a directory that is reached through a link; the same rule would fit here.\"}]}",
+              "timedOut": false
+            }
+          ],
+          "details": [
+            "minor .ari/designs/uninstall-ari-s-user-scope-hooks-skill-and.md:57: A SKILL.md that was already a symbolic link before the install is not given back byte for byte. installManagedFile writes through the link (writeAtomically resolves it with canonicalPath), so with a dangling link ari creates the target file. The uninstall then deletes the person's link and leaves the file that ari created, the reverse of 'a file that ari created is removed' and of how a linked settings file is treated. When the receipt still matches the text, consider removing the file through the link and keeping the link, or at least state the leftover file in the row's detail.",
+            "minor .ari/designs/uninstall-ari-s-user-scope-hooks-skill-and.md:99: The claim that a skill written by an older ari still matches its receipt does not always hold. installManagedFile drops the receipt when it reinstalls over an edited skill (managed text that differs from receipt.installed), and later installs never recreate it. After an ari upgrade that changes USER_SKILL_TEXT, such an unedited skill matches neither the current text nor a receipt, so it is skipped with 'it changed after ari wrote it'. The same happens to a skill place that was written through the other place's SKILL.md link, because its receipt is stored under the other path.",
+            "minor .ari/designs/uninstall-ari-s-user-scope-hooks-skill-and.md:55: 'Settings files are never links to each other's place' is assumed, not enforced. If ~/.codex/hooks.json links to ~/.claude/settings.json, the preview overlay, which resolves only the directory, keeps two keys for one file. The dry run then reports the Claude Code row as entries-only while the real run restores the original, so the rows differ from what AC-4 requires. Resolving the settings file itself for hook and MCP keys, and only the directory for SKILL.md, would close this.",
+            "minor .ari/designs/uninstall-ari-s-user-scope-hooks-skill-and.md:44: The survey defines an unreadable or unparsable state for hooks files but none for a skill place. settingsText throws when SKILL.md is a directory or cannot be read, and the survey runs before the per-target try/catch, so an unguarded read would abort the whole uninstall instead of giving one failed row. The design should say that the error is captured per place, as surveySkills does for ari 0.7's skills, and how such a place counts for the manifest.",
+            "minor .ari/designs/uninstall-ari-s-user-scope-hooks-skill-and.md:65: The manifest rules leave cases open. readUserManifest returns null for a corrupt or newer-schema user-install.json, so it is unclear whether the file counts as found, and it could stay behind silently after the last part is removed. No failed row is described for a manifest that cannot be rewritten or deleted. If CLAUDE_CONFIG_DIR, CODEX_HOME or a similar variable differs from the install, the survey finds nothing at the current path and the manifest is removed although receipts still name installed files elsewhere.",
+            "info .ari/designs/uninstall-ari-s-user-scope-hooks-skill-and.md:62: The design does not say what happens when the place's ari directory is itself a symbolic link. userSkillPath resolves it, so removing the empty canonical directory would leave ~/.claude/skills/ari as a dangling link. The ari 0.7 rule keeps a directory that is reached through a link; the same rule would fit here."
+          ],
+          "gate": "review",
+          "ok": true,
+          "summary": "the review agent claude passed the change"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "0 changed files inside the scope"
+        }
+      ],
+      "stage": "design",
+      "testHashes": {
+        "packages/ariadne/tests/cli/install-user.test.ts": "b169eb24ce40b9d438f81430aa7bd596573d319f6ab4b5c8376a3d06e42a2b17",
+        "packages/ariadne/tests/cli/uninstall-skills.test.ts": "7f8bfa687e9ee9e601eaa754d4ce630df8e93c9db8c6795cba08f0f7b4e717d3",
+        "packages/ariadne/tests/cli/uninstall.test.ts": "2dfb152a182f7a6e324d4898c8a065702579f5d1f7f481c9e3316f5f2f4dae23",
+        "packages/ariadne/tests/helpers/user-scope.ts": "c9a5b8ce261e2e9ed19787176963e9e8c60e07dd9ed3890524ff55b1ff200b75"
+      },
+      "treeHash": "34b07f5ed87089e2d58859558d965966158c6721"
+    },
+    {
+      "at": "2026-12-22T14:23:52.015Z",
+      "gates": [
+        {
+          "checks": [],
+          "details": [],
+          "gate": "criteria",
+          "ok": true,
+          "summary": "6 criteria bound to existing checks"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun test packages/ariadne/tests/cli/uninstall-user.test.ts packages/ariadne/tests/cli/install-user.test.ts --timeout 60000",
+              "durationMs": 6043,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "user",
+              "ok": true,
+              "outputSha256": "c9be8787b0a5e4bcd86f45b8c3c3c4025a0a3073a5fae5cef68c31bf0e837bbb",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n\n 32 pass\n 0 fail\n 174 expect() calls\nRan 32 tests across 2 files. [6.03s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/cli/command-drift.test.ts --timeout 60000",
+              "durationMs": 1369,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "drift",
+              "ok": true,
+              "outputSha256": "cca86a7e7135c7103961b78a92f92f55c10b3a595f2fa8d3852a05afd60753da",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n\n 11 pass\n 0 fail\n 50 expect() calls\nRan 11 tests across 1 file. [1353.00ms]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/cli/uninstall.test.ts packages/ariadne/tests/cli/uninstall-skills.test.ts packages/ariadne/tests/cli/legacy-integrations.test.ts packages/ariadne/tests/cli/help.test.ts --timeout 60000",
+              "durationMs": 55981,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "legacy",
+              "ok": true,
+              "outputSha256": "98471e083112df9baa9d086254b3ef5ff01272c7f63ec1ad79121db1f54ab1c4",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n\n 76 pass\n 0 fail\n 1889 expect() calls\nRan 76 tests across 4 files. [55.97s]",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "checks",
+          "ok": true,
+          "summary": "3 of 3 checks passed"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun check",
+              "durationMs": 122,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[0]",
+              "ok": true,
+              "outputSha256": "d023d965d548dbf434ffa9546363d478d043087b8099e0527431d7b0b4a76115",
+              "outputTail": "note: tsconfig.json has no files of its own. Checked the projects it references, like tsc -b.\n✓ No type errors in 1,560 files across 7 projects [235.52ms]",
+              "timedOut": false
+            },
+            {
+              "command": "bun biome check packages/ariadne",
+              "durationMs": 326,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[1]",
+              "ok": true,
+              "outputSha256": "c24f0fd7ac5ee80d3dda8a02ccc8aa89bafbf95532739421bd88e0827f7771b6",
+              "outputTail": "Checked 637 files in 260ms. No fixes applied.",
+              "timedOut": false
+            },
+            {
+              "command": "bun run lint:size",
+              "durationMs": 114,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[2]",
+              "ok": true,
+              "outputSha256": "1e92180ba27872fb6532ab760e147d373c374f31da1404b3ccf0a3b92b4fc902",
+              "outputTail": "$ bun tools/scripts/check-file-size.ts\nChecked 1315 tracked TypeScript files; none exceeds 1000 lines.",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "invariants",
+          "ok": true,
+          "summary": "3 of 3 invariants passed"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "16 changed files inside the scope"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "locked",
+          "ok": true,
+          "summary": "3 locked files unchanged"
+        }
+      ],
+      "stage": "implement",
+      "testHashes": {
+        "packages/ariadne/tests/cli/install-user.test.ts": "b169eb24ce40b9d438f81430aa7bd596573d319f6ab4b5c8376a3d06e42a2b17",
+        "packages/ariadne/tests/cli/uninstall-skills.test.ts": "7f8bfa687e9ee9e601eaa754d4ce630df8e93c9db8c6795cba08f0f7b4e717d3",
+        "packages/ariadne/tests/cli/uninstall-user.test.ts": "e0b1bfa52393bee3591cd70c8f3a9dd510e9624160b41ba9a8f285e56bb2ebf9",
+        "packages/ariadne/tests/cli/uninstall.test.ts": "eb3284aa9394de53949931409e613b54d72bdc3e52e10281574fbd095461bef7",
+        "packages/ariadne/tests/helpers/user-scope.ts": "e03b997670314994baea62da9e83bca2affcbc383290dd75f2207aae34ddf0b2"
+      },
+      "treeHash": "4d0b9c4c63ce8274715e32753fae6f454d495bbc"
+    },
+    {
+      "at": "2026-12-22T14:52:25.064Z",
+      "gates": [
+        {
+          "checks": [
+            {
+              "command": "claude -p {prompt} --tools Read,Grep,Glob --permission-mode dontAsk --strict-mcp-config --model opus",
+              "durationMs": 92600,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "review:claude",
+              "ok": true,
+              "outputSha256": "3f5ce92d8aac3c6dff3025b8df86e9791eddd60f1f4c5f05cb6d0e18dce86fee",
+              "outputTail": "{\"verdict\":\"pass\",\"findings\":[{\"severity\":\"minor\",\"file\":\"packages/ariadne/src/services/uninstall/user.ts\",\"line\":135,\"summary\":\"A SKILL.md that is a symbolic link is removed as a link whenever the text behind it holds ari's marker. The edited-text check on line 145 is never reached. If a person moved ari's skill into a dotfiles directory, linked it back and edited it, the row says 'removed' instead of 'skipped' with a reason. The text behind the link is kept byte for byte, and the design and reference document this, but AC-2's wording for a changed skill does not mention the exception.\"},{\"severity\":\"minor\",\"file\":\"packages/ariadne/src/services/uninstall/user.ts\",\"line\":92,\"summary\":\"attempt(..., true) makes a hooks target for every agent whose user settings file cannot be parsed, even when no receipt or manifest entry names it. A bare 'ari uninstall --scope user --yes' therefore reports a failed row and exits 1 because of, for example, a malformed or empty ~/.cursor/hooks.json that ari never wrote. The design says a target exists only when the file holds ari's entries or has a receipt. The new test pins the failing row for Gemini, so this looks intended, but it can make an otherwise complete uninstall report failure.\"},{\"severity\":\"minor\",\"file\":\"packages/ariadne/src/services/uninstall/user.ts\",\"line\":268,\"summary\":\"afterRemoval removes the canonical parent directory of SKILL.md. When the 'ari' skill directory is itself a symbolic link (for example ~/.claude/skills/ari linked to ~/.agents/skills/ari or to a dotfiles directory), the real directory behind the link is deleted once empty and the link is left dangling. The ari 0.7 cleanup keeps a skill directory that is reached through a link.\"},{\"severity\":\"minor\",\"file\":\"packages/ariadne/src/services/uninstall/user.ts\",\"line\":238,\"summary\":\"surveySkill calls entryAt outside any try, and executeUninstall calls surveyUser without a guard. An lstat error other than an absent path, such as a permission error on ~/.claude/skills/ari, aborts the whole user-scope uninstall, including runs limited to --mcp or --hooks, instead of giving one failed row for that skill place.\"},{\"severity\":\"info\",\"file\":\"packages/ariadne/src/services/uninstall/user.ts\",\"line\":109,\"summary\":\"When both skill places share one file and the Claude Code row is itself skipped because the text was edited, the agents row still says that 'the row of that skill removes it', which is not true in that case.\"}]}",
+              "timedOut": false
+            }
+          ],
+          "details": [
+            "minor packages/ariadne/src/services/uninstall/user.ts:135: A SKILL.md that is a symbolic link is removed as a link whenever the text behind it holds ari's marker. The edited-text check on line 145 is never reached. If a person moved ari's skill into a dotfiles directory, linked it back and edited it, the row says 'removed' instead of 'skipped' with a reason. The text behind the link is kept byte for byte, and the design and reference document this, but AC-2's wording for a changed skill does not mention the exception.",
+            "minor packages/ariadne/src/services/uninstall/user.ts:92: attempt(..., true) makes a hooks target for every agent whose user settings file cannot be parsed, even when no receipt or manifest entry names it. A bare 'ari uninstall --scope user --yes' therefore reports a failed row and exits 1 because of, for example, a malformed or empty ~/.cursor/hooks.json that ari never wrote. The design says a target exists only when the file holds ari's entries or has a receipt. The new test pins the failing row for Gemini, so this looks intended, but it can make an otherwise complete uninstall report failure.",
+            "minor packages/ariadne/src/services/uninstall/user.ts:268: afterRemoval removes the canonical parent directory of SKILL.md. When the 'ari' skill directory is itself a symbolic link (for example ~/.claude/skills/ari linked to ~/.agents/skills/ari or to a dotfiles directory), the real directory behind the link is deleted once empty and the link is left dangling. The ari 0.7 cleanup keeps a skill directory that is reached through a link.",
+            "minor packages/ariadne/src/services/uninstall/user.ts:238: surveySkill calls entryAt outside any try, and executeUninstall calls surveyUser without a guard. An lstat error other than an absent path, such as a permission error on ~/.claude/skills/ari, aborts the whole user-scope uninstall, including runs limited to --mcp or --hooks, instead of giving one failed row for that skill place.",
+            "info packages/ariadne/src/services/uninstall/user.ts:109: When both skill places share one file and the Claude Code row is itself skipped because the text was edited, the agents row still says that 'the row of that skill removes it', which is not true in that case."
+          ],
+          "gate": "review",
+          "ok": true,
+          "summary": "the review agent claude passed the change"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun test packages/ariadne/tests/cli/uninstall-user.test.ts packages/ariadne/tests/cli/install-user.test.ts --timeout 60000",
+              "durationMs": 19391,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "user",
+              "ok": true,
+              "outputSha256": "e75bebc46cba30d0e4feb5c148ce5bcf36c5ec6bddafac73f19e315f7bd291db",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n\n 33 pass\n 0 fail\n 183 expect() calls\nRan 33 tests across 2 files. [19.37s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/cli/command-drift.test.ts --timeout 60000",
+              "durationMs": 3167,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "drift",
+              "ok": true,
+              "outputSha256": "6bd97350e914484077210a3c7eb1fd0f0bac47a6a09fa0888869a91f36b8aced",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n\n 11 pass\n 0 fail\n 50 expect() calls\nRan 11 tests across 1 file. [3.13s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/cli/uninstall.test.ts packages/ariadne/tests/cli/uninstall-skills.test.ts packages/ariadne/tests/cli/legacy-integrations.test.ts packages/ariadne/tests/cli/help.test.ts --timeout 60000",
+              "durationMs": 100774,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "legacy",
+              "ok": true,
+              "outputSha256": "6df11e06e863f1de454642b77c882ec7357cd1648d0b3590d7db63c96687c8cf",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n\n 76 pass\n 0 fail\n 1889 expect() calls\nRan 76 tests across 4 files. [100.75s]",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "checks",
+          "ok": true,
+          "summary": "3 of 3 checks passed"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun check",
+              "durationMs": 329,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[0]",
+              "ok": true,
+              "outputSha256": "2277e7a0c25501a687e36e941d4008e13e5270ab550fed1c207a097969822872",
+              "outputTail": "note: tsconfig.json has no files of its own. Checked the projects it references, like tsc -b.\n✓ No type errors in 1,560 files across 7 projects [686.18ms]",
+              "timedOut": false
+            },
+            {
+              "command": "bun biome check packages/ariadne",
+              "durationMs": 785,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[1]",
+              "ok": true,
+              "outputSha256": "5fc8afa68b11ca843e529b1bb5ec9186a395ad6939ceff0c08880d79933ef052",
+              "outputTail": "Checked 637 files in 586ms. No fixes applied.",
+              "timedOut": false
+            },
+            {
+              "command": "bun run lint:size",
+              "durationMs": 197,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[2]",
+              "ok": true,
+              "outputSha256": "1e92180ba27872fb6532ab760e147d373c374f31da1404b3ccf0a3b92b4fc902",
+              "outputTail": "$ bun tools/scripts/check-file-size.ts\nChecked 1315 tracked TypeScript files; none exceeds 1000 lines.",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "invariants",
+          "ok": true,
+          "summary": "3 of 3 invariants passed"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "16 changed files inside the scope"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "locked",
+          "ok": true,
+          "summary": "3 locked files unchanged"
+        }
+      ],
+      "stage": "review",
+      "testHashes": {
+        "packages/ariadne/tests/cli/install-user.test.ts": "b169eb24ce40b9d438f81430aa7bd596573d319f6ab4b5c8376a3d06e42a2b17",
+        "packages/ariadne/tests/cli/uninstall-skills.test.ts": "7f8bfa687e9ee9e601eaa754d4ce630df8e93c9db8c6795cba08f0f7b4e717d3",
+        "packages/ariadne/tests/cli/uninstall-user.test.ts": "1c70a4f373dfc7b50f0bd303c12ec5b92743bdeb01918f25dc963b6f1d3f3fe2",
+        "packages/ariadne/tests/cli/uninstall.test.ts": "eb3284aa9394de53949931409e613b54d72bdc3e52e10281574fbd095461bef7",
+        "packages/ariadne/tests/helpers/user-scope.ts": "e03b997670314994baea62da9e83bca2affcbc383290dd75f2207aae34ddf0b2"
+      },
+      "treeHash": "e038b287e04256f61c255be1bf7fbc8fd24b8ecf"
+    }
+  ],
+  "gatesHash": "8df452e3eacb7c84eaedfe04a1f297cb4f01dfcbb823373de3783173e1972122",
+  "history": [
+    {
+      "at": "2026-12-22T13:58:46.588Z",
+      "by": null,
+      "detail": null,
+      "stage": null,
+      "type": "created"
+    },
+    {
+      "at": "2026-12-22T13:59:16.824Z",
+      "by": null,
+      "detail": null,
+      "stage": null,
+      "type": "ready"
+    },
+    {
+      "at": "2026-12-22T13:59:16.936Z",
+      "by": null,
+      "detail": "e3483456cce0e22ba6c6c1dd7a1ce0dde8999f6b",
+      "stage": null,
+      "type": "started"
+    },
+    {
+      "at": "2026-12-22T14:05:27.461Z",
+      "by": null,
+      "detail": "attempt 1 of 4: review",
+      "stage": "design",
+      "type": "failed"
+    },
+    {
+      "at": "2026-12-22T14:09:20.434Z",
+      "by": null,
+      "detail": "attempt 2 of 4: review",
+      "stage": "design",
+      "type": "failed"
+    },
+    {
+      "at": "2026-12-22T14:13:11.627Z",
+      "by": null,
+      "detail": null,
+      "stage": "design",
+      "type": "advanced"
+    },
+    {
+      "at": "2026-12-22T14:23:52.015Z",
+      "by": null,
+      "detail": null,
+      "stage": "implement",
+      "type": "advanced"
+    },
+    {
+      "at": "2026-12-22T14:28:41.220Z",
+      "by": null,
+      "detail": "attempt 3 of 4: review",
+      "stage": "review",
+      "type": "failed"
+    },
+    {
+      "at": "2026-12-22T14:52:25.064Z",
+      "by": null,
+      "detail": null,
+      "stage": "review",
+      "type": "done"
+    }
+  ],
+  "id": "uninstall-ari-s-user-scope-hooks-skill-and",
+  "journalStats": {
+    "check": 3,
+    "done": 6,
+    "failedAttempts": 3,
+    "foldedDigest": 229831791090501
+  },
+  "knowledgeUsed": [],
+  "lastFailure": null,
+  "lockHashes": {
+    "packages/ariadne/src/services/hooks/user-hooks.ts": "88b30ba8647a71112f357125ec7f684ce6bfbce17d3185c7bb24f6869db9612a",
+    "packages/ariadne/src/services/integrations/managed-file.ts": "f9934c6640a31f944c82adf396afe1cf62adccd6318812be2efbd225af995047",
+    "packages/ariadne/src/services/legacy/skills.ts": "da8ed923305629693cba313183c29c46c80f5c6328cfb7ad5c36735a2dbcf257"
+  },
+  "notes": [],
+  "question": null,
+  "stage": 2,
+  "stageTestHashes": {
+    "packages/ariadne/tests/cli/install-user.test.ts": "b169eb24ce40b9d438f81430aa7bd596573d319f6ab4b5c8376a3d06e42a2b17",
+    "packages/ariadne/tests/cli/uninstall-skills.test.ts": "7f8bfa687e9ee9e601eaa754d4ce630df8e93c9db8c6795cba08f0f7b4e717d3",
+    "packages/ariadne/tests/cli/uninstall-user.test.ts": "1c70a4f373dfc7b50f0bd303c12ec5b92743bdeb01918f25dc963b6f1d3f3fe2",
+    "packages/ariadne/tests/cli/uninstall.test.ts": "eb3284aa9394de53949931409e613b54d72bdc3e52e10281574fbd095461bef7",
+    "packages/ariadne/tests/helpers/user-scope.ts": "e03b997670314994baea62da9e83bca2affcbc383290dd75f2207aae34ddf0b2"
+  },
+  "status": "done"
+}

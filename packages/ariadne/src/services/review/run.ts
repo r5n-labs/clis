@@ -16,6 +16,7 @@ import { type Ledger, reviewRecorder } from "../run-ledger/ledger";
 import { textTail } from "../runner";
 import { contractFile } from "../store";
 import { requireTrustedConfig } from "../trust/guard";
+import { CHECK_VARIABLE } from "../update/enabled";
 import { ANSWERS_KEY } from "./argus-answers";
 import {
   type ArgusEvidenceInput,
@@ -70,6 +71,7 @@ const SNAPSHOT_IDENTITY = {
 const DIFF_OPTIONS = ["--no-color", "--no-ext-diff", "--no-textconv", "--no-renames"];
 const OUTSIDE_REVIEW = ARI_WRITES.map((glob) => `:(glob,exclude)${glob}`);
 const REVIEW_CHECK_PREFIX = "review:";
+const UPDATE_CHECK_OFF = "0";
 
 export async function agentReviewGate(target: Omit<ReviewTarget, "contractText">): Promise<GateResult> {
   const { config, root, task } = target;
@@ -246,7 +248,7 @@ async function snapshotCommit(root: string, tree: string, base: string, id: stri
 }
 
 function reviewEnvironment(agent: AgentInvocation): PathEnvironment {
-  return withAbsolutePath(agentEnvironment(agent.config));
+  return withAbsolutePath({ ...agentEnvironment(agent.config), [CHECK_VARIABLE]: UPDATE_CHECK_OFF });
 }
 
 function requireBase(task: Task): string {

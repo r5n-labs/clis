@@ -1,0 +1,462 @@
+{
+  "approvals": [],
+  "attempts": 0,
+  "base": "92903c7389166f21e5e96a2d2e5af5ad025641a1",
+  "contractHash": "44bc32514a351d5ab26df796827dff95e18630a70fe023fece8433e9e20b96c0",
+  "evidence": [
+    {
+      "at": "2026-12-22T17:50:00.246Z",
+      "gates": [
+        {
+          "checks": [],
+          "details": [],
+          "gate": "artifact",
+          "ok": true,
+          "summary": ".ari/designs/deliver-the-update-notice-through-the-setup-check.md has 8502 bytes, 7 required sections filled, 4 criteria traced"
+        },
+        {
+          "checks": [
+            {
+              "command": "claude -p {prompt} --tools Read,Grep,Glob --permission-mode dontAsk --strict-mcp-config --model opus",
+              "durationMs": 64513,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "review:claude",
+              "ok": true,
+              "outputSha256": "f7765e52bd9bdbbd2df8ec118a1f68766fdf5481847824f00db7e6aa8aeec233",
+              "outputTail": "{\"verdict\":\"pass\",\"findings\":[{\"severity\":\"minor\",\"file\":\".ari/designs/deliver-the-update-notice-through-the-setup-check.md\",\"line\":37,\"summary\":\"The design does not say where the update row goes in bare ari. Today suggest.ts puts the user row before the project rows and the update row after them, and docs/reference.md:47 documents the update row as 'Last'. Replacing both with 'one call at HELP_SETUP ... in probe order' can be read as putting both rows before the project rows. Under the three-row limit (MAX_SUGGESTIONS), a newer release would then push out project rows such as trust, hooks or the import hint. State that the update row stays after the project rows, or that the move is intended and reference.md changes with it, and pin the order in a test.\"},{\"severity\":\"minor\",\"file\":\".ari/designs/deliver-the-update-notice-through-the-setup-check.md\",\"line\":58,\"summary\":\"The risk note says bare ari still shows the update when another setup problem comes first. That is not guaranteed if the update row stays last: the three-row limit drops it whenever legacy, user and project rows already fill three places. Only ari doctor always shows it while the check is on. Correct the sentence or tie it to the chosen row position.\"},{\"severity\":\"info\",\"file\":\".ari/designs/deliver-the-update-notice-through-the-setup-check.md\",\"line\":36,\"summary\":\"Dropping sessionUpdateLines also drops the stderr warning 'ari left the update notice out (…)', which docs/reference.md:1705 documents. A probe that throws is recorded in 'unreadable', and session-start.ts setupPart discards that list. updateNotice hardly ever throws, because readCache and notifySetting catch their own errors, so the effect is small. The reference text and its second 'Setup:' sample line (1694) must still be updated with the change.\"},{\"severity\":\"info\",\"file\":\".ari/designs/deliver-the-update-notice-through-the-setup-check.md\",\"line\":14,\"summary\":\"The earlier setup-check design planned the update probe with scope 'user', reaching the session start, bare ari and doctor's 'user setup' without touching any of them. This design uses a new 'update' scope and edits suggest.ts and session-start.ts instead. The choice is sound and AC-3 needs it, but the design should name it as a deliberate deviation. The sentences in docs/design.md:710 and packages/ariadne/AGENTS.md that say the update notice joins all three surfaces by joining the list need correcting too.\"}]}",
+              "timedOut": false
+            }
+          ],
+          "details": [
+            "minor .ari/designs/deliver-the-update-notice-through-the-setup-check.md:37: The design does not say where the update row goes in bare ari. Today suggest.ts puts the user row before the project rows and the update row after them, and docs/reference.md:47 documents the update row as 'Last'. Replacing both with 'one call at HELP_SETUP ... in probe order' can be read as putting both rows before the project rows. Under the three-row limit (MAX_SUGGESTIONS), a newer release would then push out project rows such as trust, hooks or the import hint. State that the update row stays after the project rows, or that the move is intended and reference.md changes with it, and pin the order in a test.",
+            "minor .ari/designs/deliver-the-update-notice-through-the-setup-check.md:58: The risk note says bare ari still shows the update when another setup problem comes first. That is not guaranteed if the update row stays last: the three-row limit drops it whenever legacy, user and project rows already fill three places. Only ari doctor always shows it while the check is on. Correct the sentence or tie it to the chosen row position.",
+            "info .ari/designs/deliver-the-update-notice-through-the-setup-check.md:36: Dropping sessionUpdateLines also drops the stderr warning 'ari left the update notice out (…)', which docs/reference.md:1705 documents. A probe that throws is recorded in 'unreadable', and session-start.ts setupPart discards that list. updateNotice hardly ever throws, because readCache and notifySetting catch their own errors, so the effect is small. The reference text and its second 'Setup:' sample line (1694) must still be updated with the change.",
+            "info .ari/designs/deliver-the-update-notice-through-the-setup-check.md:14: The earlier setup-check design planned the update probe with scope 'user', reaching the session start, bare ari and doctor's 'user setup' without touching any of them. This design uses a new 'update' scope and edits suggest.ts and session-start.ts instead. The choice is sound and AC-3 needs it, but the design should name it as a deliberate deviation. The sentences in docs/design.md:710 and packages/ariadne/AGENTS.md that say the update notice joins all three surfaces by joining the list need correcting too."
+          ],
+          "gate": "review",
+          "ok": true,
+          "summary": "the review agent claude passed the change"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "0 changed files inside the scope"
+        }
+      ],
+      "stage": "design",
+      "testHashes": {
+        "packages/ariadne/tests/cli/agents-block.test.ts": "ca7b30ebbbb51d1fa733e2bb3882b70f54e90429b95fc70be3d1350425083dbf",
+        "packages/ariadne/tests/cli/command-drift.test.ts": "271a4a3df5ac1395367f15c6513bf2627309694778e25411946ddef05b580e2f",
+        "packages/ariadne/tests/cli/doctor-run.test.ts": "54b65925427a2f2a8079a1ed3a8a7fa8cb1ac7c07e2fa7a80e76909ab361ef9b",
+        "packages/ariadne/tests/cli/doctor.test.ts": "ddb3a8992f5d16ffe9fbcd070c3758f21b6e735959202774ede7d1ce0426960c",
+        "packages/ariadne/tests/cli/help.test.ts": "5aea14af1f599933ec6613049484853b64bb127cd0067eeaa76faa2c3dd7a2d6",
+        "packages/ariadne/tests/cli/setup-check-surface.test.ts": "607fb79f1a8edb9197f24e97aa8135b463c938b5e249df37de015311f9421316",
+        "packages/ariadne/tests/cli/source-guards.test.ts": "6a6462180a564cf7ac4529648569961e9e9185b9d5a35505117dc65554461883",
+        "packages/ariadne/tests/cli/suggestions.test.ts": "59eb8fc6247da60da15bde5ed863935a0136b5eb008536c313463390255af2a2",
+        "packages/ariadne/tests/cli/update-apply.test.ts": "5e563e06bfdfcb465ae3289e44baaa102b0507c3875c6bf03313fb3fdd359538",
+        "packages/ariadne/tests/cli/update-refresh.test.ts": "ed1eaaa420f7a14a434e33bc52f3407068446d2b356900cc1f61fc9854f9bfdc",
+        "packages/ariadne/tests/cli/update.test.ts": "38bb2787ab4b87d8c5144c75d947cfe1ce53ccbbb9f94c3de3ccde6024743f2c",
+        "packages/ariadne/tests/helpers/setup-check.ts": "6c6641d7b12650dc1cf6c1bfd5dfba81019261c5fd6f9a8ec511f3746a8692bc",
+        "packages/ariadne/tests/helpers/update.ts": "20788aef74d89a9266bfcc7a186130ae55e687996881479a339a108a47333717",
+        "packages/ariadne/tests/hooks/session-start.test.ts": "08759e1bee7164a823af278086bc9775132b1a9aa26b66c245a8bb0a4102121c",
+        "packages/ariadne/tests/hooks/setup-check.test.ts": "e74c95aaaab526d05e8f7a98a80febcc8b60e68f6dee0f58c0702aae8770e55a"
+      },
+      "treeHash": "6c452054b3fa8fec39173cf8e5dcc86b1995c5d2"
+    },
+    {
+      "at": "2026-12-22T18:47:53.727Z",
+      "gates": [
+        {
+          "checks": [],
+          "details": [],
+          "gate": "criteria",
+          "ok": true,
+          "summary": "4 criteria bound to existing checks"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun test packages/ariadne/tests/hooks/setup-check-update.test.ts --timeout 60000",
+              "durationMs": 3645,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "notice",
+              "ok": true,
+              "outputSha256": "452f5c2051dc6872b6f6134d5c82200b61bde8d08b9a44961fd5fb13888e7a32",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n\n 10 pass\n 0 fail\n 45 expect() calls\nRan 10 tests across 1 file. [3.63s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/hooks/setup-check.test.ts packages/ariadne/tests/cli/setup-check-surface.test.ts packages/ariadne/tests/hooks/session-start.test.ts --timeout 60000",
+              "durationMs": 19819,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "setup",
+              "ok": true,
+              "outputSha256": "1494f4d60d3ee5ae633c084fe8a0e8204ba9a8ce0130595f29649a25dde94573",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n\n 38 pass\n 0 fail\n 241 expect() calls\nRan 38 tests across 3 files. [19.81s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/cli/update.test.ts packages/ariadne/tests/cli/update-refresh.test.ts packages/ariadne/tests/cli/update-apply.test.ts packages/ariadne/tests/cli/source-guards.test.ts --timeout 60000",
+              "durationMs": 21301,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "update",
+              "ok": true,
+              "outputSha256": "bb95ef7fd7f38649341fe30d0176da7c0dc5d9678374932772dcb36fee2eaeed",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n\n 50 pass\n 0 fail\n 219 expect() calls\nRan 50 tests across 4 files. [21.29s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/cli/suggestions.test.ts packages/ariadne/tests/cli/doctor.test.ts packages/ariadne/tests/cli/doctor-run.test.ts --timeout 60000",
+              "durationMs": 84710,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "reports",
+              "ok": true,
+              "outputSha256": "e7453c2830bdeef540b583891eb44baa2a666c172f5afc6ed7dc805893d005e4",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n\n 73 pass\n 0 fail\n 346 expect() calls\nRan 73 tests across 3 files. [84.69s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/cli/command-drift.test.ts packages/ariadne/tests/cli/agents-block.test.ts packages/ariadne/tests/cli/help.test.ts --timeout 60000",
+              "durationMs": 42834,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "drift",
+              "ok": true,
+              "outputSha256": "2de21e0b2177207fc7f646d5e331a92a6050aa12ece65825ce2abf430cd13648",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n\n 52 pass\n 0 fail\n 1746 expect() calls\nRan 52 tests across 3 files. [42.81s]",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "checks",
+          "ok": true,
+          "summary": "5 of 5 checks passed"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun check",
+              "durationMs": 235,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[0]",
+              "ok": true,
+              "outputSha256": "868cce007b18bd114636e8f32f67abd712fbe956fe73f8d1bc12e0d5188f0029",
+              "outputTail": "note: tsconfig.json has no files of its own. Checked the projects it references, like tsc -b.\n✓ No type errors in 1,595 files across 7 projects [452.52ms]",
+              "timedOut": false
+            },
+            {
+              "command": "bun biome check packages/ariadne",
+              "durationMs": 575,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[1]",
+              "ok": true,
+              "outputSha256": "d01911ec40ffec4ec2421de6cd8e35b503f3d6ec501e37c39da56a69c7e668df",
+              "outputTail": "Checked 672 files in 429ms. No fixes applied.",
+              "timedOut": false
+            },
+            {
+              "command": "bun run lint:size",
+              "durationMs": 145,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[2]",
+              "ok": true,
+              "outputSha256": "70083fbcdf62aeb441bc36241234c130f84dfcc0f0142e97cd60011ca62e3e15",
+              "outputTail": "$ bun tools/scripts/check-file-size.ts\nChecked 1350 tracked TypeScript files; none exceeds 1000 lines.",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "invariants",
+          "ok": true,
+          "summary": "3 of 3 invariants passed"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "14 changed files inside the scope"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "locked",
+          "ok": true,
+          "summary": "0 locked files unchanged"
+        }
+      ],
+      "stage": "implement",
+      "testHashes": {
+        "packages/ariadne/tests/cli/agents-block.test.ts": "ca7b30ebbbb51d1fa733e2bb3882b70f54e90429b95fc70be3d1350425083dbf",
+        "packages/ariadne/tests/cli/command-drift.test.ts": "271a4a3df5ac1395367f15c6513bf2627309694778e25411946ddef05b580e2f",
+        "packages/ariadne/tests/cli/doctor-run.test.ts": "54b65925427a2f2a8079a1ed3a8a7fa8cb1ac7c07e2fa7a80e76909ab361ef9b",
+        "packages/ariadne/tests/cli/doctor.test.ts": "ddb3a8992f5d16ffe9fbcd070c3758f21b6e735959202774ede7d1ce0426960c",
+        "packages/ariadne/tests/cli/help.test.ts": "5aea14af1f599933ec6613049484853b64bb127cd0067eeaa76faa2c3dd7a2d6",
+        "packages/ariadne/tests/cli/setup-check-surface.test.ts": "607fb79f1a8edb9197f24e97aa8135b463c938b5e249df37de015311f9421316",
+        "packages/ariadne/tests/cli/source-guards.test.ts": "6a6462180a564cf7ac4529648569961e9e9185b9d5a35505117dc65554461883",
+        "packages/ariadne/tests/cli/suggestions.test.ts": "59eb8fc6247da60da15bde5ed863935a0136b5eb008536c313463390255af2a2",
+        "packages/ariadne/tests/cli/update-apply.test.ts": "5e563e06bfdfcb465ae3289e44baaa102b0507c3875c6bf03313fb3fdd359538",
+        "packages/ariadne/tests/cli/update-refresh.test.ts": "ed1eaaa420f7a14a434e33bc52f3407068446d2b356900cc1f61fc9854f9bfdc",
+        "packages/ariadne/tests/cli/update.test.ts": "38bb2787ab4b87d8c5144c75d947cfe1ce53ccbbb9f94c3de3ccde6024743f2c",
+        "packages/ariadne/tests/helpers/setup-check.ts": "6c6641d7b12650dc1cf6c1bfd5dfba81019261c5fd6f9a8ec511f3746a8692bc",
+        "packages/ariadne/tests/helpers/update.ts": "20788aef74d89a9266bfcc7a186130ae55e687996881479a339a108a47333717",
+        "packages/ariadne/tests/hooks/session-start.test.ts": "08759e1bee7164a823af278086bc9775132b1a9aa26b66c245a8bb0a4102121c",
+        "packages/ariadne/tests/hooks/setup-check-update.test.ts": "1dd5bde050cc7e63edbfbe7febffecbc25bbc074fd98983c26965920513546d4",
+        "packages/ariadne/tests/hooks/setup-check.test.ts": "e74c95aaaab526d05e8f7a98a80febcc8b60e68f6dee0f58c0702aae8770e55a"
+      },
+      "treeHash": "f0e513209f55c4fcd673dc5b55fcea698b763bc5"
+    },
+    {
+      "at": "2026-12-22T18:52:23.751Z",
+      "gates": [
+        {
+          "checks": [
+            {
+              "command": "claude -p {prompt} --tools Read,Grep,Glob --permission-mode dontAsk --strict-mcp-config --model opus",
+              "durationMs": 41261,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "review:claude",
+              "ok": true,
+              "outputSha256": "b90390415a60c51d7f142938248b3fed277c613dcbc6d9718b6e3acf79d94ab5",
+              "outputTail": "{\"verdict\":\"pass\",\"findings\":[{\"severity\":\"minor\",\"file\":\"packages/ariadne/docs/reference.md\",\"line\":1725,\"summary\":\"The rewritten sentence inserts \\\"and the update only in its own `ari update` check\\\" before \\\"inside and outside a repository, whenever the manifest exists or a problem is found: `ok` when everything that the manifest lists is in place, else `warn` …\\\". Those conditions belong to the `user setup` check but now read as if they describe the `ari update` check. Splitting the sentence would fix it.\"},{\"severity\":\"info\",\"file\":\"packages/ariadne/docs/reference.md\",\"line\":1709,\"summary\":\"The text still says that the setup check reads at most 16 files of at most 256 KiB each. The new update probe reads `~/.ari/update.json` and `~/.ari/cli-state.json` through their own 64 KiB readers, outside the setup reader's budget. The design chose this deliberately, but the stated bound is no longer exact.\"}]}",
+              "timedOut": false
+            }
+          ],
+          "details": [
+            "minor packages/ariadne/docs/reference.md:1725: The rewritten sentence inserts \"and the update only in its own `ari update` check\" before \"inside and outside a repository, whenever the manifest exists or a problem is found: `ok` when everything that the manifest lists is in place, else `warn` …\". Those conditions belong to the `user setup` check but now read as if they describe the `ari update` check. Splitting the sentence would fix it.",
+            "info packages/ariadne/docs/reference.md:1709: The text still says that the setup check reads at most 16 files of at most 256 KiB each. The new update probe reads `~/.ari/update.json` and `~/.ari/cli-state.json` through their own 64 KiB readers, outside the setup reader's budget. The design chose this deliberately, but the stated bound is no longer exact."
+          ],
+          "gate": "review",
+          "ok": true,
+          "summary": "the review agent claude passed the change"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun test packages/ariadne/tests/hooks/setup-check-update.test.ts --timeout 60000",
+              "durationMs": 4159,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "notice",
+              "ok": true,
+              "outputSha256": "98ca2a7693467521ceff2fb0823bfc699ea5aa30f8f2bc912be3b2e34524e292",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n\n 10 pass\n 0 fail\n 45 expect() calls\nRan 10 tests across 1 file. [4.14s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/hooks/setup-check.test.ts packages/ariadne/tests/cli/setup-check-surface.test.ts packages/ariadne/tests/hooks/session-start.test.ts --timeout 60000",
+              "durationMs": 28081,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "setup",
+              "ok": true,
+              "outputSha256": "a4eb350a5d3c88d38f1e0ffc8a3b9db6a96f81f64c5bf650f8a6dd4d28c2b9d1",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n\n 38 pass\n 0 fail\n 241 expect() calls\nRan 38 tests across 3 files. [28.07s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/cli/update.test.ts packages/ariadne/tests/cli/update-refresh.test.ts packages/ariadne/tests/cli/update-apply.test.ts packages/ariadne/tests/cli/source-guards.test.ts --timeout 60000",
+              "durationMs": 26646,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "update",
+              "ok": true,
+              "outputSha256": "913aedc9465161bad6d92f24120b15faae30f4aa60790f1b76ab49b70cb98371",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n\n 50 pass\n 0 fail\n 219 expect() calls\nRan 50 tests across 4 files. [26.63s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/cli/suggestions.test.ts packages/ariadne/tests/cli/doctor.test.ts packages/ariadne/tests/cli/doctor-run.test.ts --timeout 60000",
+              "durationMs": 116641,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "reports",
+              "ok": true,
+              "outputSha256": "372d72456265f5c32780f92a2586e3054d93707e33f8a09c927c4968e18d3f8f",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n\n 73 pass\n 0 fail\n 346 expect() calls\nRan 73 tests across 3 files. [116.62s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/cli/command-drift.test.ts packages/ariadne/tests/cli/agents-block.test.ts packages/ariadne/tests/cli/help.test.ts --timeout 60000",
+              "durationMs": 46532,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "drift",
+              "ok": true,
+              "outputSha256": "26e52d7eeb0d556eec6424888e103b8b1b03f1a40bfddc56b629c351305cb3fe",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n\n 52 pass\n 0 fail\n 1746 expect() calls\nRan 52 tests across 3 files. [46.52s]",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "checks",
+          "ok": true,
+          "summary": "5 of 5 checks passed"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun check",
+              "durationMs": 280,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[0]",
+              "ok": true,
+              "outputSha256": "79cfd724357c85d4bdcd18e3261b9325ff33637a9fbb5b59a8b7a9c5486e3cea",
+              "outputTail": "note: tsconfig.json has no files of its own. Checked the projects it references, like tsc -b.\n✓ No type errors in 1,595 files across 7 projects [557.36ms]",
+              "timedOut": false
+            },
+            {
+              "command": "bun biome check packages/ariadne",
+              "durationMs": 1039,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[1]",
+              "ok": true,
+              "outputSha256": "2259027e849a7b727bdda45613e62b2f37249be402ef3925900f4fc6b5491d27",
+              "outputTail": "Checked 672 files in 862ms. No fixes applied.",
+              "timedOut": false
+            },
+            {
+              "command": "bun run lint:size",
+              "durationMs": 258,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[2]",
+              "ok": true,
+              "outputSha256": "70083fbcdf62aeb441bc36241234c130f84dfcc0f0142e97cd60011ca62e3e15",
+              "outputTail": "$ bun tools/scripts/check-file-size.ts\nChecked 1350 tracked TypeScript files; none exceeds 1000 lines.",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "invariants",
+          "ok": true,
+          "summary": "3 of 3 invariants passed"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "14 changed files inside the scope"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "locked",
+          "ok": true,
+          "summary": "0 locked files unchanged"
+        }
+      ],
+      "stage": "review",
+      "testHashes": {
+        "packages/ariadne/tests/cli/agents-block.test.ts": "ca7b30ebbbb51d1fa733e2bb3882b70f54e90429b95fc70be3d1350425083dbf",
+        "packages/ariadne/tests/cli/command-drift.test.ts": "271a4a3df5ac1395367f15c6513bf2627309694778e25411946ddef05b580e2f",
+        "packages/ariadne/tests/cli/doctor-run.test.ts": "54b65925427a2f2a8079a1ed3a8a7fa8cb1ac7c07e2fa7a80e76909ab361ef9b",
+        "packages/ariadne/tests/cli/doctor.test.ts": "ddb3a8992f5d16ffe9fbcd070c3758f21b6e735959202774ede7d1ce0426960c",
+        "packages/ariadne/tests/cli/help.test.ts": "5aea14af1f599933ec6613049484853b64bb127cd0067eeaa76faa2c3dd7a2d6",
+        "packages/ariadne/tests/cli/setup-check-surface.test.ts": "607fb79f1a8edb9197f24e97aa8135b463c938b5e249df37de015311f9421316",
+        "packages/ariadne/tests/cli/source-guards.test.ts": "6a6462180a564cf7ac4529648569961e9e9185b9d5a35505117dc65554461883",
+        "packages/ariadne/tests/cli/suggestions.test.ts": "59eb8fc6247da60da15bde5ed863935a0136b5eb008536c313463390255af2a2",
+        "packages/ariadne/tests/cli/update-apply.test.ts": "5e563e06bfdfcb465ae3289e44baaa102b0507c3875c6bf03313fb3fdd359538",
+        "packages/ariadne/tests/cli/update-refresh.test.ts": "ed1eaaa420f7a14a434e33bc52f3407068446d2b356900cc1f61fc9854f9bfdc",
+        "packages/ariadne/tests/cli/update.test.ts": "38bb2787ab4b87d8c5144c75d947cfe1ce53ccbbb9f94c3de3ccde6024743f2c",
+        "packages/ariadne/tests/helpers/setup-check.ts": "6c6641d7b12650dc1cf6c1bfd5dfba81019261c5fd6f9a8ec511f3746a8692bc",
+        "packages/ariadne/tests/helpers/update.ts": "20788aef74d89a9266bfcc7a186130ae55e687996881479a339a108a47333717",
+        "packages/ariadne/tests/hooks/session-start.test.ts": "08759e1bee7164a823af278086bc9775132b1a9aa26b66c245a8bb0a4102121c",
+        "packages/ariadne/tests/hooks/setup-check-update.test.ts": "1dd5bde050cc7e63edbfbe7febffecbc25bbc074fd98983c26965920513546d4",
+        "packages/ariadne/tests/hooks/setup-check.test.ts": "e74c95aaaab526d05e8f7a98a80febcc8b60e68f6dee0f58c0702aae8770e55a"
+      },
+      "treeHash": "f0e513209f55c4fcd673dc5b55fcea698b763bc5"
+    }
+  ],
+  "gatesHash": "8df452e3eacb7c84eaedfe04a1f297cb4f01dfcbb823373de3783173e1972122",
+  "history": [
+    {
+      "at": "2026-12-22T17:46:59.421Z",
+      "by": null,
+      "detail": null,
+      "stage": null,
+      "type": "created"
+    },
+    {
+      "at": "2026-12-22T17:47:24.644Z",
+      "by": null,
+      "detail": null,
+      "stage": null,
+      "type": "ready"
+    },
+    {
+      "at": "2026-12-22T17:47:24.792Z",
+      "by": null,
+      "detail": "92903c7389166f21e5e96a2d2e5af5ad025641a1",
+      "stage": null,
+      "type": "started"
+    },
+    {
+      "at": "2026-12-22T17:50:00.246Z",
+      "by": null,
+      "detail": null,
+      "stage": "design",
+      "type": "advanced"
+    },
+    {
+      "at": "2026-12-22T18:47:53.727Z",
+      "by": null,
+      "detail": null,
+      "stage": "implement",
+      "type": "advanced"
+    },
+    {
+      "at": "2026-12-22T18:52:23.751Z",
+      "by": null,
+      "detail": null,
+      "stage": "review",
+      "type": "done"
+    }
+  ],
+  "id": "deliver-the-update-notice-through-the-setup-check",
+  "journalStats": {
+    "check": 2,
+    "done": 3,
+    "failedAttempts": 0,
+    "foldedDigest": 262217806151795
+  },
+  "knowledgeUsed": [],
+  "lastFailure": null,
+  "lockHashes": {},
+  "notes": [],
+  "question": null,
+  "stage": 2,
+  "stageTestHashes": {
+    "packages/ariadne/tests/cli/agents-block.test.ts": "ca7b30ebbbb51d1fa733e2bb3882b70f54e90429b95fc70be3d1350425083dbf",
+    "packages/ariadne/tests/cli/command-drift.test.ts": "271a4a3df5ac1395367f15c6513bf2627309694778e25411946ddef05b580e2f",
+    "packages/ariadne/tests/cli/doctor-run.test.ts": "54b65925427a2f2a8079a1ed3a8a7fa8cb1ac7c07e2fa7a80e76909ab361ef9b",
+    "packages/ariadne/tests/cli/doctor.test.ts": "ddb3a8992f5d16ffe9fbcd070c3758f21b6e735959202774ede7d1ce0426960c",
+    "packages/ariadne/tests/cli/help.test.ts": "5aea14af1f599933ec6613049484853b64bb127cd0067eeaa76faa2c3dd7a2d6",
+    "packages/ariadne/tests/cli/setup-check-surface.test.ts": "607fb79f1a8edb9197f24e97aa8135b463c938b5e249df37de015311f9421316",
+    "packages/ariadne/tests/cli/source-guards.test.ts": "6a6462180a564cf7ac4529648569961e9e9185b9d5a35505117dc65554461883",
+    "packages/ariadne/tests/cli/suggestions.test.ts": "59eb8fc6247da60da15bde5ed863935a0136b5eb008536c313463390255af2a2",
+    "packages/ariadne/tests/cli/update-apply.test.ts": "5e563e06bfdfcb465ae3289e44baaa102b0507c3875c6bf03313fb3fdd359538",
+    "packages/ariadne/tests/cli/update-refresh.test.ts": "ed1eaaa420f7a14a434e33bc52f3407068446d2b356900cc1f61fc9854f9bfdc",
+    "packages/ariadne/tests/cli/update.test.ts": "38bb2787ab4b87d8c5144c75d947cfe1ce53ccbbb9f94c3de3ccde6024743f2c",
+    "packages/ariadne/tests/helpers/setup-check.ts": "6c6641d7b12650dc1cf6c1bfd5dfba81019261c5fd6f9a8ec511f3746a8692bc",
+    "packages/ariadne/tests/helpers/update.ts": "20788aef74d89a9266bfcc7a186130ae55e687996881479a339a108a47333717",
+    "packages/ariadne/tests/hooks/session-start.test.ts": "08759e1bee7164a823af278086bc9775132b1a9aa26b66c245a8bb0a4102121c",
+    "packages/ariadne/tests/hooks/setup-check-update.test.ts": "1dd5bde050cc7e63edbfbe7febffecbc25bbc074fd98983c26965920513546d4",
+    "packages/ariadne/tests/hooks/setup-check.test.ts": "e74c95aaaab526d05e8f7a98a80febcc8b60e68f6dee0f58c0702aae8770e55a"
+  },
+  "status": "done"
+}

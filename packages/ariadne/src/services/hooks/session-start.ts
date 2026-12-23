@@ -6,13 +6,21 @@ import { buildContext } from "../context";
 import { autoMemoryDecisionAt } from "../doctor/auto-memory";
 import { importHint, importHintLines } from "../memory-import/status";
 import { insideRun } from "../run-marker";
-import { ARI_DIRECTORY, appendJournal } from "../store";
+import { ALL_SETUP, runSetupProbes } from "../setup-check/check";
+import { setupLine, setupNotice } from "../setup-check/text";
+import type { SetupFinding } from "../setup-check/types";
+import { appendJournal } from "../store";
+import { needsTrust, trustedByEnvironment, trustStatus } from "../trust/status";
+import { startUpdateRefresh } from "../update/session";
 import { next } from "../workflow";
 import type { ActiveWorkspace } from "./active";
 import { sessionBrief } from "./brief";
 import { agentHooksInstalled } from "./install";
-import { canonicalPath, isDirectory } from "./projects";
+import { canonicalPath, holdsProject, isDirectory } from "./projects";
+import type { HookNotice, HookScope } from "./session-outcome";
 import type { HookAdapter } from "./types";
+
+export type SessionStart = { text: string; notice: HookNotice | null };
 
 const PART_SEPARATOR = "\n\n";
 const LINE_SEPARATOR = "\n";
@@ -21,6 +29,10 @@ const GIT_ENTRY = ".git";
 const DONE_COMMAND = "ari done";
 const STATE_RULE =
   "- Read ari's state with 'ari task <id> --json', 'ari next --json', 'ari context', cat or jq, and change files with your editor tool: the shell hook stops a command that can write and names ari's own files under .ari/.";
+const USER_STATE_RULES: readonly string[] = [
+  "- Read ari's state with 'ari task <id> --json', 'ari next --json', 'ari context', cat or jq, and change ari's files only as the stage asks.",
+  "- No ari project hook guards this session: nothing stops a command or an edit, so keep to these rules yourself.",
+];
 
 export const SESSION_RULES: readonly string[] = [
   "Rules:",
@@ -49,12 +61,61 @@ export const UNATTENDED_SESSION_RULES: readonly string[] = [
   "- Never run 'ari approve', 'ari memory --restore' or 'ari uninstall'; they refuse during this run.",
 ];
 
+export const USER_SESSION_RULES: readonly string[] = withUserStateRule(SESSION_RULES);
+
+export const USER_UNATTENDED_SESSION_RULES: readonly string[] = withUserStateRule(UNATTENDED_SESSION_RULES);
+
 export const MISSING_STATE = "ari's hooks are installed here but .ari/ is missing; run 'ari doctor'.";
 
+export const UNTRUSTED_LINE =
+  "Setup: this repository's .ari/config.json names commands that no person has trusted on this machine, so ari shows only its fixed rules here; do not run those commands, and leave the decision to trust them to a person who has read the file.";
+
+export const USER_FAULT_LINE =
+  "Setup: ari cannot read this repository's Ariadne state, so it shows only its fixed rules here; ask a person to run 'ari doctor'.";
+
 export async function sessionStartText(workspace: ActiveWorkspace, warnings: string[]): Promise<string> {
+  return (await sessionStart(workspace, null, warnings)).text;
+}
+
+export async function sessionStart(
+  workspace: ActiveWorkspace,
+  adapter: HookAdapter | null,
+  warnings: string[],
+  scope: HookScope = "project",
+): Promise<SessionStart> {
+  if (scope === "user" && untrusted(workspace)) return { notice: null, text: fixedText(UNTRUSTED_LINE, scope) };
   const first = await attemptPart(warnings, firstPartName(workspace), () => firstPart(workspace, warnings));
   const action = await attemptPart(warnings, "the next action", async () => nextLines(await next(workspace.root)));
-  return withFixedParts(first, action, importPart(workspace, warnings));
+  startUpdateRefresh(warnings);
+  const setup = setupPart(workspace, adapter, warnings, scope);
+  const line = setupLine(setup);
+  const text = withFixedParts(first, action, importPart(workspace, warnings), line === null ? [] : [line], scope);
+  return { notice: setupNotice(setup, workspace.root), text };
+}
+
+function untrusted({ config, root }: ActiveWorkspace): boolean {
+  if (trustedByEnvironment()) return false;
+  try {
+    return needsTrust(trustStatus(root, config));
+  } catch {
+    return true;
+  }
+}
+
+function setupPart(
+  workspace: ActiveWorkspace,
+  adapter: HookAdapter | null,
+  warnings: string[],
+  scope: HookScope,
+): SetupFinding[] {
+  if (insideRun()) return [];
+  try {
+    const input = { agent: adapter?.name ?? null, env: process.env, userCopy: scope === "user", workspace };
+    return runSetupProbes(input, ALL_SETUP).findings;
+  } catch (error) {
+    warnings.push(`ari left the setup check out of the session start (${errorMessage(error)})`);
+    return [];
+  }
 }
 
 function importPart(workspace: ActiveWorkspace, warnings: string[]): string[] {
@@ -72,12 +133,13 @@ function importPart(workspace: ActiveWorkspace, warnings: string[]): string[] {
   }
 }
 
-export function faultText(fault: string): string {
+export function faultText(fault: string, scope: HookScope = "project"): string {
+  if (scope === "user") return fixedText(USER_FAULT_LINE, scope);
   return withFixedParts(null, `ari cannot read this repository's Ariadne state: ${fault}. Run 'ari doctor'.`);
 }
 
-export function missingStateText(): string {
-  return withFixedParts(null, MISSING_STATE);
+export function missingStateText(scope: HookScope = "project"): string {
+  return scope === "user" ? fixedText(USER_FAULT_LINE, scope) : withFixedParts(null, MISSING_STATE);
 }
 
 export function hooksWithoutState(cwd: string, adapter: HookAdapter): boolean {
@@ -94,19 +156,38 @@ export function ariInstalledAt(cwd: string, adapter: HookAdapter): boolean {
   return ariStateAbove(canonicalPath(cwd)) || hooksWithoutState(cwd, adapter);
 }
 
-function ariStateAbove(path: string): boolean {
+export function ariStateAbove(path: string): boolean {
   const directory = isDirectory(path) ? path : dirname(path);
-  if (existsSync(join(directory, GIT_ENTRY)) && existsSync(join(directory, ARI_DIRECTORY))) return true;
+  if (holdsProject(directory)) return true;
   const parent = dirname(directory);
   return parent !== directory && ariStateAbove(parent);
 }
 
-export function sessionRules(environment: NodeJS.ProcessEnv = process.env): readonly string[] {
+export function sessionRules(
+  environment: NodeJS.ProcessEnv = process.env,
+  scope: HookScope = "project",
+): readonly string[] {
+  if (scope === "user") return insideRun(environment) ? USER_UNATTENDED_SESSION_RULES : USER_SESSION_RULES;
   return insideRun(environment) ? UNATTENDED_SESSION_RULES : SESSION_RULES;
 }
 
-function withFixedParts(first: string | null, action: string | null, imports: readonly string[] = []): string {
-  const fixed = [...(action === null ? [] : [action]), ...sessionRules(), ...SESSION_MEMORY, ...imports].join(
+function withUserStateRule(rules: readonly string[]): readonly string[] {
+  return rules.flatMap((rule) => (rule === STATE_RULE ? USER_STATE_RULES : [rule]));
+}
+
+function fixedText(line: string, scope: HookScope): string {
+  return [line, ...sessionRules(process.env, scope)].join(LINE_SEPARATOR);
+}
+
+function withFixedParts(
+  first: string | null,
+  action: string | null,
+  imports: readonly string[] = [],
+  setup: readonly string[] = [],
+  scope: HookScope = "project",
+): string {
+  const rules = sessionRules(process.env, scope);
+  const fixed = [...(action === null ? [] : [action]), ...setup, ...rules, ...SESSION_MEMORY, ...imports].join(
     LINE_SEPARATOR,
   );
   return [...(first === null || first.trim().length === 0 ? [] : [first]), fixed].join(PART_SEPARATOR);
@@ -159,7 +240,7 @@ function journal(workspace: ActiveWorkspace, task: string, event: Omit<JournalEv
   appendJournal(workspace.state, { ...event, at: new Date().toISOString(), task });
 }
 
-function repositoryRootOf(path: string): string | null {
+export function repositoryRootOf(path: string): string | null {
   const directory = isDirectory(path) ? path : dirname(path);
   if (existsSync(join(directory, GIT_ENTRY))) return directory;
   const parent = dirname(directory);

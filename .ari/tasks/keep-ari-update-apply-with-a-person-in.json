@@ -1,0 +1,387 @@
+{
+  "approvals": [],
+  "attempts": 1,
+  "base": "072930cd5daa053f16ca73b11281bec3ff5f032c",
+  "contractHash": "7a261257df75ece6fa8dd1f7402f1b051e4218e5716995b9891f868be7f4eef8",
+  "evidence": [
+    {
+      "at": "2026-12-22T18:55:19.008Z",
+      "gates": [
+        {
+          "checks": [],
+          "details": [],
+          "gate": "artifact",
+          "ok": true,
+          "summary": ".ari/designs/keep-ari-update-apply-with-a-person-in.md has 5304 bytes, 7 required sections filled, 3 criteria traced"
+        },
+        {
+          "checks": [
+            {
+              "command": "claude -p {prompt} --tools Read,Grep,Glob --permission-mode dontAsk --strict-mcp-config --model opus",
+              "durationMs": 40826,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "review:claude",
+              "ok": true,
+              "outputSha256": "9c9aa653c026b986097ddab9949e63010ec03ec58fc76ae20fbb0b3b333d68ae",
+              "outputTail": "{\"verdict\":\"pass\",\"findings\":[{\"severity\":\"minor\",\"file\":\".ari/designs/keep-ari-update-apply-with-a-person-in.md\",\"line\":19,\"summary\":\"The matcher is specified as '--apply among the words'. The strict parser also accepts the literal spelling '--apply=true' (packages/core/src/util/mri-utils.ts:323), and it applies the update in the same way. An exact word comparison would let 'ari update --apply=true' through the hook. Match '--apply=' forms too, as runsAriWithFlag already does for --restore and --signing (shell-policy.ts:142), excluding '--apply=false', and pin this spelling in update-guard.test.ts.\"},{\"severity\":\"minor\",\"file\":\".ari/designs/keep-ari-update-apply-with-a-person-in.md\",\"line\":5,\"summary\":\"The problem statement gives wrapping the call in 'script' as a motivating bypass, but the chosen rule covers only the unquoted form ('script -q /dev/null ari update --apply'). The util-linux form 'script -qc \\\"ari update --apply\\\" /dev/null' keeps the command in one quoted word. commandLines does not read it, because codeOf handles only sh-like shells, eval and substitutions. The Risks section names only run-time-built commands, so it should list this literal case as not analysed.\"},{\"severity\":\"info\",\"file\":\".ari/designs/keep-ari-update-apply-with-a-person-in.md\",\"line\":19,\"summary\":\"Only the exact words '--dry-run' and '-d' count as a preview, so harmless previews such as 'ari update --apply --dry-run=true' or 'ari update --apply -dj' would be denied. This errs on the safe side and matches how the user-scope rule treats '-dy', so no change is required.\"}]}",
+              "timedOut": false
+            }
+          ],
+          "details": [
+            "minor .ari/designs/keep-ari-update-apply-with-a-person-in.md:19: The matcher is specified as '--apply among the words'. The strict parser also accepts the literal spelling '--apply=true' (packages/core/src/util/mri-utils.ts:323), and it applies the update in the same way. An exact word comparison would let 'ari update --apply=true' through the hook. Match '--apply=' forms too, as runsAriWithFlag already does for --restore and --signing (shell-policy.ts:142), excluding '--apply=false', and pin this spelling in update-guard.test.ts.",
+            "minor .ari/designs/keep-ari-update-apply-with-a-person-in.md:5: The problem statement gives wrapping the call in 'script' as a motivating bypass, but the chosen rule covers only the unquoted form ('script -q /dev/null ari update --apply'). The util-linux form 'script -qc \"ari update --apply\" /dev/null' keeps the command in one quoted word. commandLines does not read it, because codeOf handles only sh-like shells, eval and substitutions. The Risks section names only run-time-built commands, so it should list this literal case as not analysed.",
+            "info .ari/designs/keep-ari-update-apply-with-a-person-in.md:19: Only the exact words '--dry-run' and '-d' count as a preview, so harmless previews such as 'ari update --apply --dry-run=true' or 'ari update --apply -dj' would be denied. This errs on the safe side and matches how the user-scope rule treats '-dy', so no change is required."
+          ],
+          "gate": "review",
+          "ok": true,
+          "summary": "the review agent claude passed the change"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "0 changed files inside the scope"
+        }
+      ],
+      "stage": "design",
+      "testHashes": {
+        "packages/ariadne/tests/cli/agents-block.test.ts": "ca7b30ebbbb51d1fa733e2bb3882b70f54e90429b95fc70be3d1350425083dbf",
+        "packages/ariadne/tests/cli/command-drift.test.ts": "271a4a3df5ac1395367f15c6513bf2627309694778e25411946ddef05b580e2f",
+        "packages/ariadne/tests/cli/help.test.ts": "5aea14af1f599933ec6613049484853b64bb127cd0067eeaa76faa2c3dd7a2d6",
+        "packages/ariadne/tests/hooks/people-only.test.ts": "613dd13dea26c42e9f5748bc98ff091325c6900854c67300de179345d8c4fdbd",
+        "packages/ariadne/tests/hooks/session-start.test.ts": "08759e1bee7164a823af278086bc9775132b1a9aa26b66c245a8bb0a4102121c",
+        "packages/ariadne/tests/hooks/user-scope-guards.test.ts": "f804c5727bc27f19ebe1c7faf73e2daacf5019fcdbd76df09042d865d412f81d"
+      },
+      "treeHash": "4c58bd3f8e497d49cb9e31e649b6e9c002290f7b"
+    },
+    {
+      "at": "2026-12-22T18:59:47.770Z",
+      "gates": [
+        {
+          "checks": [],
+          "details": [],
+          "gate": "criteria",
+          "ok": true,
+          "summary": "3 criteria bound to existing checks"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun test packages/ariadne/tests/hooks/update-guard.test.ts --timeout 60000",
+              "durationMs": 3965,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "guard",
+              "ok": true,
+              "outputSha256": "32478da76b6b4bd7d12b4172a813494060b083c178e082a63ab311e0b5bd50b7",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n\n 50 pass\n 0 fail\n 50 expect() calls\nRan 50 tests across 1 file. [3.94s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/hooks/user-scope-guards.test.ts packages/ariadne/tests/hooks/people-only.test.ts packages/ariadne/tests/hooks/session-start.test.ts --timeout 60000",
+              "durationMs": 48398,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "pins",
+              "ok": true,
+              "outputSha256": "5dfb071e84bb962032175a50b956b084858052734ed258036364357cded21863",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n\n 295 pass\n 0 fail\n 527 expect() calls\nRan 295 tests across 3 files. [48.37s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/cli/command-drift.test.ts packages/ariadne/tests/cli/agents-block.test.ts packages/ariadne/tests/cli/help.test.ts --timeout 60000",
+              "durationMs": 38785,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "drift",
+              "ok": true,
+              "outputSha256": "e75747a024524401bc7f82a24367005f842e4d342816c4adf981de681ac38194",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n\n 52 pass\n 0 fail\n 1746 expect() calls\nRan 52 tests across 3 files. [38.77s]",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "checks",
+          "ok": true,
+          "summary": "3 of 3 checks passed"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun check",
+              "durationMs": 360,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[0]",
+              "ok": true,
+              "outputSha256": "78b09eecd0344cba7773230e7ad353ea689e0a63657633ec04768b370807f53a",
+              "outputTail": "note: tsconfig.json has no files of its own. Checked the projects it references, like tsc -b.\n✓ No type errors in 1,596 files across 7 projects [873.78ms]",
+              "timedOut": false
+            },
+            {
+              "command": "bun biome check packages/ariadne",
+              "durationMs": 886,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[1]",
+              "ok": true,
+              "outputSha256": "474c6666b96dc6557a6106ef216e7baf6ab831edcc2a2dd952acaceeb4750416",
+              "outputTail": "Checked 673 files in 748ms. No fixes applied.",
+              "timedOut": false
+            },
+            {
+              "command": "bun run lint:size",
+              "durationMs": 240,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[2]",
+              "ok": true,
+              "outputSha256": "fa4931cdba90480845f387d15a8365aa2146accc44815826c5cfb7023b3590eb",
+              "outputTail": "$ bun tools/scripts/check-file-size.ts\nChecked 1352 tracked TypeScript files; none exceeds 1000 lines.",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "invariants",
+          "ok": true,
+          "summary": "3 of 3 invariants passed"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "6 changed files inside the scope"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "locked",
+          "ok": true,
+          "summary": "0 locked files unchanged"
+        }
+      ],
+      "stage": "implement",
+      "testHashes": {
+        "packages/ariadne/tests/cli/agents-block.test.ts": "ca7b30ebbbb51d1fa733e2bb3882b70f54e90429b95fc70be3d1350425083dbf",
+        "packages/ariadne/tests/cli/command-drift.test.ts": "271a4a3df5ac1395367f15c6513bf2627309694778e25411946ddef05b580e2f",
+        "packages/ariadne/tests/cli/help.test.ts": "5aea14af1f599933ec6613049484853b64bb127cd0067eeaa76faa2c3dd7a2d6",
+        "packages/ariadne/tests/hooks/people-only.test.ts": "613dd13dea26c42e9f5748bc98ff091325c6900854c67300de179345d8c4fdbd",
+        "packages/ariadne/tests/hooks/session-start.test.ts": "08759e1bee7164a823af278086bc9775132b1a9aa26b66c245a8bb0a4102121c",
+        "packages/ariadne/tests/hooks/update-guard.test.ts": "1d5ff67fd51bf9ff29859d9e93ede2386109e039a7750ef998fa746fba26bb2c",
+        "packages/ariadne/tests/hooks/user-scope-guards.test.ts": "f804c5727bc27f19ebe1c7faf73e2daacf5019fcdbd76df09042d865d412f81d"
+      },
+      "treeHash": "c4aa1f77344e2842d06923d166f342d81d51d764"
+    },
+    {
+      "at": "2026-12-22T19:06:49.288Z",
+      "gates": [
+        {
+          "checks": [
+            {
+              "command": "claude -p {prompt} --tools Read,Grep,Glob --permission-mode dontAsk --strict-mcp-config --model opus",
+              "durationMs": 25686,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "review:claude",
+              "ok": true,
+              "outputSha256": "1a8f4ec04fc19f7a2c3040c646b8b2c91ba70a09b86f99f0d05ef10f44cb17de",
+              "outputTail": "{\"verdict\":\"pass\",\"findings\":[{\"severity\":\"minor\",\"file\":\"packages/ariadne/AGENTS.md\",\"line\":14,\"summary\":\"The edited sentence now lists three commands ('ari install --scope user', 'ari uninstall --scope user' and 'ari update --apply') but still ends with \\\"`commands/shared.ts` `requireTerminal` is the terminal check that both commands share\\\". 'both' is now ambiguous. 'ari update --apply' does not use requireTerminal: it has its own requireAttended in commands/update.ts. Name the two user-scope commands there, and mention requireAttended for the update.\"}]}",
+              "timedOut": false
+            }
+          ],
+          "details": [
+            "minor packages/ariadne/AGENTS.md:14: The edited sentence now lists three commands ('ari install --scope user', 'ari uninstall --scope user' and 'ari update --apply') but still ends with \"`commands/shared.ts` `requireTerminal` is the terminal check that both commands share\". 'both' is now ambiguous. 'ari update --apply' does not use requireTerminal: it has its own requireAttended in commands/update.ts. Name the two user-scope commands there, and mention requireAttended for the update."
+          ],
+          "gate": "review",
+          "ok": true,
+          "summary": "the review agent claude passed the change"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun test packages/ariadne/tests/hooks/update-guard.test.ts --timeout 60000",
+              "durationMs": 4280,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "guard",
+              "ok": true,
+              "outputSha256": "a5034ffa845c3aa361111ca9b6ea512d58eeb8b7332f9eb1da042b9b9c9c53fa",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n\n 58 pass\n 0 fail\n 58 expect() calls\nRan 58 tests across 1 file. [4.26s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/hooks/user-scope-guards.test.ts packages/ariadne/tests/hooks/people-only.test.ts packages/ariadne/tests/hooks/session-start.test.ts --timeout 60000",
+              "durationMs": 62244,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "pins",
+              "ok": true,
+              "outputSha256": "53f9c9947dfa19223601934aaa2a4c3a72825a2a46d07934a6f293c03e07ca82",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n\n 295 pass\n 0 fail\n 527 expect() calls\nRan 295 tests across 3 files. [62.22s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/cli/command-drift.test.ts packages/ariadne/tests/cli/agents-block.test.ts packages/ariadne/tests/cli/help.test.ts --timeout 60000",
+              "durationMs": 51887,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "drift",
+              "ok": true,
+              "outputSha256": "a6348280e4655d89cf982e2282ab7c65886c2d92f7c01517d5ea3c692c2a38f1",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n\n 52 pass\n 0 fail\n 1746 expect() calls\nRan 52 tests across 3 files. [51.86s]",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "checks",
+          "ok": true,
+          "summary": "3 of 3 checks passed"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun check",
+              "durationMs": 282,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[0]",
+              "ok": true,
+              "outputSha256": "9fa0eeb90e6882db2f35af11d6eb478e2f40da0050b604208a0e7926fb9d6dce",
+              "outputTail": "note: tsconfig.json has no files of its own. Checked the projects it references, like tsc -b.\n✓ No type errors in 1,596 files across 7 projects [494.96ms]",
+              "timedOut": false
+            },
+            {
+              "command": "bun biome check packages/ariadne",
+              "durationMs": 649,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[1]",
+              "ok": true,
+              "outputSha256": "15e34c4e9b8b018a339cc7f08273b1922491051096a74ac52ae788b61c4fcf10",
+              "outputTail": "Checked 673 files in 474ms. No fixes applied.",
+              "timedOut": false
+            },
+            {
+              "command": "bun run lint:size",
+              "durationMs": 158,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[2]",
+              "ok": true,
+              "outputSha256": "fa4931cdba90480845f387d15a8365aa2146accc44815826c5cfb7023b3590eb",
+              "outputTail": "$ bun tools/scripts/check-file-size.ts\nChecked 1352 tracked TypeScript files; none exceeds 1000 lines.",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "invariants",
+          "ok": true,
+          "summary": "3 of 3 invariants passed"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "6 changed files inside the scope"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "locked",
+          "ok": true,
+          "summary": "0 locked files unchanged"
+        }
+      ],
+      "stage": "review",
+      "testHashes": {
+        "packages/ariadne/tests/cli/agents-block.test.ts": "ca7b30ebbbb51d1fa733e2bb3882b70f54e90429b95fc70be3d1350425083dbf",
+        "packages/ariadne/tests/cli/command-drift.test.ts": "271a4a3df5ac1395367f15c6513bf2627309694778e25411946ddef05b580e2f",
+        "packages/ariadne/tests/cli/help.test.ts": "5aea14af1f599933ec6613049484853b64bb127cd0067eeaa76faa2c3dd7a2d6",
+        "packages/ariadne/tests/hooks/people-only.test.ts": "613dd13dea26c42e9f5748bc98ff091325c6900854c67300de179345d8c4fdbd",
+        "packages/ariadne/tests/hooks/session-start.test.ts": "08759e1bee7164a823af278086bc9775132b1a9aa26b66c245a8bb0a4102121c",
+        "packages/ariadne/tests/hooks/update-guard.test.ts": "6634b97f24cbc7cdc96bc136e6681b1c27019f36288ab9db7371ad967e0f76ac",
+        "packages/ariadne/tests/hooks/user-scope-guards.test.ts": "f804c5727bc27f19ebe1c7faf73e2daacf5019fcdbd76df09042d865d412f81d"
+      },
+      "treeHash": "fb6bf4ae1f8a3f7e1339dc8d39e676b98677df04"
+    }
+  ],
+  "gatesHash": "8df452e3eacb7c84eaedfe04a1f297cb4f01dfcbb823373de3783173e1972122",
+  "history": [
+    {
+      "at": "2026-12-22T18:53:08.925Z",
+      "by": null,
+      "detail": null,
+      "stage": null,
+      "type": "created"
+    },
+    {
+      "at": "2026-12-22T18:53:21.480Z",
+      "by": null,
+      "detail": null,
+      "stage": null,
+      "type": "ready"
+    },
+    {
+      "at": "2026-12-22T18:53:21.673Z",
+      "by": null,
+      "detail": "072930cd5daa053f16ca73b11281bec3ff5f032c",
+      "stage": null,
+      "type": "started"
+    },
+    {
+      "at": "2026-12-22T18:55:19.008Z",
+      "by": null,
+      "detail": null,
+      "stage": "design",
+      "type": "advanced"
+    },
+    {
+      "at": "2026-12-22T18:59:47.770Z",
+      "by": null,
+      "detail": null,
+      "stage": "implement",
+      "type": "advanced"
+    },
+    {
+      "at": "2026-12-22T19:02:13.429Z",
+      "by": null,
+      "detail": "attempt 1 of 4: review",
+      "stage": "review",
+      "type": "failed"
+    },
+    {
+      "at": "2026-12-22T19:06:49.288Z",
+      "by": null,
+      "detail": null,
+      "stage": "review",
+      "type": "done"
+    }
+  ],
+  "id": "keep-ari-update-apply-with-a-person-in",
+  "journalStats": {
+    "check": 3,
+    "done": 4,
+    "failedAttempts": 1,
+    "foldedDigest": 194585153068030
+  },
+  "knowledgeUsed": [],
+  "lastFailure": null,
+  "lockHashes": {},
+  "notes": [],
+  "question": null,
+  "stage": 2,
+  "stageTestHashes": {
+    "packages/ariadne/tests/cli/agents-block.test.ts": "ca7b30ebbbb51d1fa733e2bb3882b70f54e90429b95fc70be3d1350425083dbf",
+    "packages/ariadne/tests/cli/command-drift.test.ts": "271a4a3df5ac1395367f15c6513bf2627309694778e25411946ddef05b580e2f",
+    "packages/ariadne/tests/cli/help.test.ts": "5aea14af1f599933ec6613049484853b64bb127cd0067eeaa76faa2c3dd7a2d6",
+    "packages/ariadne/tests/hooks/people-only.test.ts": "613dd13dea26c42e9f5748bc98ff091325c6900854c67300de179345d8c4fdbd",
+    "packages/ariadne/tests/hooks/session-start.test.ts": "08759e1bee7164a823af278086bc9775132b1a9aa26b66c245a8bb0a4102121c",
+    "packages/ariadne/tests/hooks/update-guard.test.ts": "6634b97f24cbc7cdc96bc136e6681b1c27019f36288ab9db7371ad967e0f76ac",
+    "packages/ariadne/tests/hooks/user-scope-guards.test.ts": "f804c5727bc27f19ebe1c7faf73e2daacf5019fcdbd76df09042d865d412f81d"
+  },
+  "status": "done"
+}
