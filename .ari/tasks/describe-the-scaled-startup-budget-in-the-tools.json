@@ -1,0 +1,284 @@
+{
+  "approvals": [],
+  "attempts": 0,
+  "base": "25d7d73a5aa0fdc4e50a37444715659a8503e491",
+  "contractHash": "afb443b05f647d60a243304322ca8700ad9ef6026c7d0ebd10ca9a3dcc94f4e4",
+  "evidence": [
+    {
+      "at": "2026-12-23T21:55:51.161Z",
+      "gates": [
+        {
+          "checks": [],
+          "details": [],
+          "gate": "artifact",
+          "ok": true,
+          "summary": ".ari/designs/describe-the-scaled-startup-budget-in-the-tools.md has 2971 bytes, 7 required sections filled, 2 criteria traced"
+        },
+        {
+          "checks": [
+            {
+              "command": "claude -p {prompt} --tools Read,Grep,Glob --permission-mode dontAsk --strict-mcp-config --model opus",
+              "durationMs": 34317,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "review:claude",
+              "ok": true,
+              "outputSha256": "4cfb57125eef65a2dfde84c8ec7ad3d9d09ef9e6d598278dcdffad455bba2142",
+              "outputTail": "{\"verdict\":\"pass\",\"findings\":[{\"severity\":\"minor\",\"file\":\".ari/designs/describe-the-scaled-startup-budget-in-the-tools.md\",\"line\":18,\"summary\":\"The planned sentences are slightly looser than the builder on two points. First, they say the build fails when \\\"the fastest run exceeds either budget\\\", but `bestOf` in tools/builder/index.ts:64-71 takes the lowest startup time and the lowest peak RSS independently, so the memory figure need not come from the fastest run. Second, \\\"while the fastest run is over budget it pauses and measures again\\\" follows \\\"either budget\\\", yet `measureStartup` (tools/builder/index.ts:78-85) only repeats when the scaled time budget is exceeded, never for RSS alone. When writing the README, say that the fastest run is judged against the time budget and the lowest peak RSS against the memory budget, and that extra rounds happen only while startup is over its time budget.\"},{\"severity\":\"info\",\"file\":\".ari/tasks/describe-the-scaled-startup-budget-in-the-tools.md\",\"line\":20,\"summary\":\"The `readme` check does not cover all of AC-1: it does not test for the fastest run or for a budget that lengthens and never shortens. The `guides` check does not read tools/README.md, so it cannot show that the rest of the file is unchanged (AC-2). Both points need to be confirmed from the diff at the implementation review.\"}]}",
+              "timedOut": false
+            }
+          ],
+          "details": [
+            "minor .ari/designs/describe-the-scaled-startup-budget-in-the-tools.md:18: The planned sentences are slightly looser than the builder on two points. First, they say the build fails when \"the fastest run exceeds either budget\", but `bestOf` in tools/builder/index.ts:64-71 takes the lowest startup time and the lowest peak RSS independently, so the memory figure need not come from the fastest run. Second, \"while the fastest run is over budget it pauses and measures again\" follows \"either budget\", yet `measureStartup` (tools/builder/index.ts:78-85) only repeats when the scaled time budget is exceeded, never for RSS alone. When writing the README, say that the fastest run is judged against the time budget and the lowest peak RSS against the memory budget, and that extra rounds happen only while startup is over its time budget.",
+            "info .ari/tasks/describe-the-scaled-startup-budget-in-the-tools.md:20: The `readme` check does not cover all of AC-1: it does not test for the fastest run or for a budget that lengthens and never shortens. The `guides` check does not read tools/README.md, so it cannot show that the rest of the file is unchanged (AC-2). Both points need to be confirmed from the diff at the implementation review."
+          ],
+          "gate": "review",
+          "ok": true,
+          "summary": "the review agent claude passed the change"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "0 changed files inside the scope"
+        }
+      ],
+      "stage": "design",
+      "testHashes": {},
+      "treeHash": "58722ab739878a27f9f1a5391e7ca9c5e787a8bc"
+    },
+    {
+      "at": "2026-12-23T21:56:09.608Z",
+      "gates": [
+        {
+          "checks": [],
+          "details": [],
+          "gate": "criteria",
+          "ok": true,
+          "summary": "2 criteria bound to existing checks"
+        },
+        {
+          "checks": [
+            {
+              "command": "! grep -q 'five times' tools/README.md && grep -q '7 times' tools/README.md && grep -q 'Bun alone' tools/README.md && grep -q 'AGENTS.md' tools/README.md && grep -q '^## Trust model' tools/README.md",
+              "durationMs": 41,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "readme",
+              "ok": true,
+              "outputSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "outputTail": "",
+              "timedOut": false
+            },
+            {
+              "command": "bun test tools/scripts/repository-guide.test.ts --timeout 30000",
+              "durationMs": 55,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "guides",
+              "ok": true,
+              "outputSha256": "ba32312b179c9bc1e57a1eb084d12f5d819dc5da9b8b2aab278a76103dbc53fa",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n\n 14 pass\n 0 fail\n 47 expect() calls\nRan 14 tests across 1 file. [32.00ms]",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "checks",
+          "ok": true,
+          "summary": "2 of 2 checks passed"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun biome check tools",
+              "durationMs": 535,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[0]",
+              "ok": true,
+              "outputSha256": "b64c92ea89c833f761cbef3febb4fe527de6cb16fcc6367f692706ecadeb3c09",
+              "outputTail": "Checked 40 files in 357ms. No fixes applied.",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "invariants",
+          "ok": true,
+          "summary": "1 of 1 invariant passed"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "1 changed file inside the scope"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "locked",
+          "ok": true,
+          "summary": "3 locked files unchanged"
+        }
+      ],
+      "stage": "implement",
+      "testHashes": {},
+      "treeHash": "d23df651f1decb79e891c9c3d72e688c591b3d4e"
+    },
+    {
+      "at": "2026-12-23T21:57:00.699Z",
+      "gates": [
+        {
+          "checks": [
+            {
+              "command": "claude -p {prompt} --tools Read,Grep,Glob --permission-mode dontAsk --strict-mcp-config --model opus",
+              "durationMs": 14531,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "review:claude",
+              "ok": true,
+              "outputSha256": "6ee3b90a5109834f40f7494902b7c3f6b13108f31cb80315a3559cb1ef2fc56c",
+              "outputTail": "{\"verdict\":\"pass\",\"findings\":[]}",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "review",
+          "ok": true,
+          "summary": "the review agent claude passed the change"
+        },
+        {
+          "checks": [
+            {
+              "command": "! grep -q 'five times' tools/README.md && grep -q '7 times' tools/README.md && grep -q 'Bun alone' tools/README.md && grep -q 'AGENTS.md' tools/README.md && grep -q '^## Trust model' tools/README.md",
+              "durationMs": 22,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "readme",
+              "ok": true,
+              "outputSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "outputTail": "",
+              "timedOut": false
+            },
+            {
+              "command": "bun test tools/scripts/repository-guide.test.ts --timeout 30000",
+              "durationMs": 32,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "guides",
+              "ok": true,
+              "outputSha256": "6a1c46385c5c93cbb710a1aa56dc0e8ced0576b3bffb97afab0a9b1ccd97fe73",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n\n 14 pass\n 0 fail\n 47 expect() calls\nRan 14 tests across 1 file. [16.00ms]",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "checks",
+          "ok": true,
+          "summary": "2 of 2 checks passed"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun biome check tools",
+              "durationMs": 406,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[0]",
+              "ok": true,
+              "outputSha256": "7cca35a10ddd4247d0fa27dc045f3f375148073af0f4b6a02de79ef5498de567",
+              "outputTail": "Checked 40 files in 297ms. No fixes applied.",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "invariants",
+          "ok": true,
+          "summary": "1 of 1 invariant passed"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "1 changed file inside the scope"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "locked",
+          "ok": true,
+          "summary": "3 locked files unchanged"
+        }
+      ],
+      "stage": "review",
+      "testHashes": {},
+      "treeHash": "d23df651f1decb79e891c9c3d72e688c591b3d4e"
+    }
+  ],
+  "gatesHash": "8df452e3eacb7c84eaedfe04a1f297cb4f01dfcbb823373de3783173e1972122",
+  "history": [
+    {
+      "at": "2026-12-23T21:54:14.642Z",
+      "by": null,
+      "detail": null,
+      "stage": null,
+      "type": "created"
+    },
+    {
+      "at": "2026-12-23T21:54:24.330Z",
+      "by": null,
+      "detail": null,
+      "stage": null,
+      "type": "ready"
+    },
+    {
+      "at": "2026-12-23T21:54:24.579Z",
+      "by": null,
+      "detail": "25d7d73a5aa0fdc4e50a37444715659a8503e491",
+      "stage": null,
+      "type": "started"
+    },
+    {
+      "at": "2026-12-23T21:55:51.161Z",
+      "by": null,
+      "detail": null,
+      "stage": "design",
+      "type": "advanced"
+    },
+    {
+      "at": "2026-12-23T21:56:09.608Z",
+      "by": null,
+      "detail": null,
+      "stage": "implement",
+      "type": "advanced"
+    },
+    {
+      "at": "2026-12-23T21:57:00.699Z",
+      "by": null,
+      "detail": null,
+      "stage": "review",
+      "type": "done"
+    }
+  ],
+  "id": "describe-the-scaled-startup-budget-in-the-tools",
+  "journalStats": {
+    "check": 3,
+    "done": 3,
+    "failedAttempts": 0,
+    "foldedDigest": 271402422708484
+  },
+  "knowledgeUsed": [],
+  "lastFailure": null,
+  "lockHashes": {
+    "tools/AGENTS.md": "63e251804f5e48f8bc46a7b7fdb9f6f99af515adfabf6cb8f36928b609075e9d",
+    "tools/builder/index.ts": "a5318d90f7c89fe5e29e518437b8749d50f885e857e3fa49a3b8bdaa904be71a",
+    "tools/builder/startup-probe.ts": "e3d1861fafded8dfbf5e462fb67cf806309ef17b0401686d58a884a438f2c9a2"
+  },
+  "notes": [],
+  "question": null,
+  "stage": 2,
+  "stageTestHashes": {},
+  "status": "done"
+}

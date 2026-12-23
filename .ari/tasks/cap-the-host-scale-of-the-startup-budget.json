@@ -1,0 +1,453 @@
+{
+  "approvals": [],
+  "attempts": 0,
+  "base": "a94e55872bc60296bb563b109fecc695315891c8",
+  "contractHash": "bd2c9aac91d3ccbec654a84a74d89019feb28004ce9461090a82bccf4da422ab",
+  "evidence": [
+    {
+      "at": "2026-12-23T22:39:04.980Z",
+      "gates": [
+        {
+          "checks": [],
+          "details": [],
+          "gate": "artifact",
+          "ok": true,
+          "summary": ".ari/designs/cap-the-host-scale-of-the-startup-budget.md has 7597 bytes, 7 required sections filled, 5 criteria traced"
+        },
+        {
+          "checks": [
+            {
+              "command": "claude -p {prompt} --tools Read,Grep,Glob --permission-mode dontAsk --strict-mcp-config --model opus",
+              "durationMs": 46704,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "review:claude",
+              "ok": true,
+              "outputSha256": "0c998c9423ce78499a8361a32567c5c527231d88cf683883c940ff72bcdcc2f7",
+              "outputTail": "{\"verdict\":\"pass\",\"findings\":[{\"severity\":\"minor\",\"file\":\".ari/designs/cap-the-host-scale-of-the-startup-budget.md\",\"line\":34,\"summary\":\"The 10 ms constant and the CI figures quoted in tools/AGENTS.md (7.5 to 9.6 ms, 19.7 ms, 4 to 6 ms) were measured with the .ts reference. The design keeps the constant for the .js reference, which it measures as roughly 1.5 to 2.5 ms faster on one host, but does not plan to say in the guide that the evidence predates the change. State this in tools/AGENTS.md, or refresh the figures from this pull request's CI logs, so that a later recalibration does not mix the two series.\"},{\"severity\":\"info\",\"file\":\".ari/designs/cap-the-host-scale-of-the-startup-budget.md\",\"line\":28,\"summary\":\"The design says the 120 ms maximum covers the flaky 64.0 and 75.8 ms runs with margin, but 120 ms applies only when Bun alone takes 20 ms or more. Those runs predate the reference measurement, so their applied budget is unknown: they pass only if Bun alone took at least about 10.7 ms and 12.6 ms respectively. The 85.1 ms job is supported by data (Bun alone 19.7 ms, budget about 118 ms).\"},{\"severity\":\"info\",\"file\":\".ari/designs/cap-the-host-scale-of-the-startup-budget.md\",\"line\":46,\"summary\":\"The wiring test needs the fastest of the first 7 delayed runs to stay under 200 ms, which leaves about 100 ms for Bun's own startup and the preload while test files run in parallel. The design acknowledges this, and the recorded startup figures (4 to 30 ms) leave adequate margin. The first sentence's 'up to 35 runs' is misleading, because the exact-count assertion allows only the first round.\"}]}",
+              "timedOut": false
+            }
+          ],
+          "details": [
+            "minor .ari/designs/cap-the-host-scale-of-the-startup-budget.md:34: The 10 ms constant and the CI figures quoted in tools/AGENTS.md (7.5 to 9.6 ms, 19.7 ms, 4 to 6 ms) were measured with the .ts reference. The design keeps the constant for the .js reference, which it measures as roughly 1.5 to 2.5 ms faster on one host, but does not plan to say in the guide that the evidence predates the change. State this in tools/AGENTS.md, or refresh the figures from this pull request's CI logs, so that a later recalibration does not mix the two series.",
+            "info .ari/designs/cap-the-host-scale-of-the-startup-budget.md:28: The design says the 120 ms maximum covers the flaky 64.0 and 75.8 ms runs with margin, but 120 ms applies only when Bun alone takes 20 ms or more. Those runs predate the reference measurement, so their applied budget is unknown: they pass only if Bun alone took at least about 10.7 ms and 12.6 ms respectively. The 85.1 ms job is supported by data (Bun alone 19.7 ms, budget about 118 ms).",
+            "info .ari/designs/cap-the-host-scale-of-the-startup-budget.md:46: The wiring test needs the fastest of the first 7 delayed runs to stay under 200 ms, which leaves about 100 ms for Bun's own startup and the preload while test files run in parallel. The design acknowledges this, and the recorded startup figures (4 to 30 ms) leave adequate margin. The first sentence's 'up to 35 runs' is misleading, because the exact-count assertion allows only the first round."
+          ],
+          "gate": "review",
+          "ok": true,
+          "summary": "the review agent claude passed the change"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "0 changed files inside the scope"
+        }
+      ],
+      "stage": "design",
+      "testHashes": {
+        "tools/builder/index.test.ts": "8d4c9e26c70a01fc6f4ec327be955ca812766036fc1e78d340aeb988127f9b1e"
+      },
+      "treeHash": "746501f5a2b59548d9fb633729954f537f493d37"
+    },
+    {
+      "at": "2026-12-23T22:42:20.652Z",
+      "gates": [
+        {
+          "checks": [],
+          "details": [],
+          "gate": "criteria",
+          "ok": true,
+          "summary": "5 criteria bound to existing checks"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun test tools/builder --timeout 60000",
+              "durationMs": 39249,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "builder",
+              "ok": true,
+              "outputSha256": "61159a7cbc13ce0302b666afb74c13e53f66f22d02c07ad99a779d12b214fedc",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n✓ No type errors in 91 files [77.85ms]\n\ntools/builder/index.test.ts:\n✅ builder-fixture build successful (0.02 KB, 1 file)\n✓ No type errors in 92 files [73.53ms]\n✅ builder-fixture build successful (0.04 KB, 1 file)\n✓ No type errors in 91 files [97.77ms]\n<error file=\"broken.ts\" line=\"1\" column=\"14\" code=\"TS2322\">\nType 'string' is not assignable to type 'number'.\n<source>\n1 | export const count: number = \"one\";\n                 ^^^^^\n</source>\n</error>\nFound 1 error in 1 file, checked 92 files [259.25ms]\n✓ No type errors in 91 files [186.48ms]\n✅ builder-fixture build successful (0.12 KB, 1 file)\n✓ No type errors in 91 files [112.17ms]\n✅ builder-fixture build successful (0.12 KB, 1 file)\n✓ No type errors in 92 files [67.50ms]\n✅ builder-fixture build successful (0.10 KB, 1 file)\n✓ No type errors in 91 files [71.54ms]\n✅ builder-fixture build successful (0.10 KB, 1 file)\n   ⏱️  builder-fixture --version: 24.8 ms, 20.6 MB peak RSS (best of 7; Bun alone 27.6 ms, budget 120000.0 ms)\n✓ No type errors in 91 files [68.28ms]\n✅ builder-fixture build successful (0.10 KB, 1 file)\n   ⏱️  builder-fixture --version: 20.4 ms, 20.6 MB peak RSS (best of 7; Bun alone 22.3 ms)\n✓ No type errors in 91 files [54.16ms]\n✅ builder-fixture build successful (0.22 KB, 1 file)\n   ⏱️  builder-fixture --version: 24.2 ms, 23.0 MB peak RSS (best of 7; Bun alone 21.2 ms, budget 300.0 ms)\n✓ No type errors in 91 files [60.03ms]\n✅ builder-fixture build successful (0.22 KB, 1 file)\n   ⏱️  builder-fixture --version: 47.4 ms, 23.0 MB peak RSS (best of 14; Bun alone 21.4 ms, budget 300.0 ms)\n✓ No type errors in 91 files [266.81ms]\n✅ builder-fixture build successful (0.17 KB, 1 file)\n   ⏱️  builder-fixture --version: 226.6 ms, 23.7 MB peak RSS (best of 35; Bun alone 23.1 ms, budget 80.0 ms)\n✓ No type errors in 91 files [144.02ms]\n✅ builder-fixture build successful (0.22 KB, 1 file)\n   ⏱️  builder-fixture --version: 137.5 ms, 23.8 MB peak RSS (best of 7; Bun alone 133.7 ms, budget 200.0 ms)\n✓ No type errors in 91 files [174.50ms]\n✅ builder-fixture build successful (0.10 KB, 1 file)\n✓ No type errors in 91 files [145.60ms]\n✅ builder-fixture build successful (0.10 KB, 1 file)\n   ⏱️  builder-fixture --version: 24.2 ms, 20.6 MB peak RSS (best of 35; Bun alone 26.2 ms, budget 0.0 ms)\n✓ No type errors in 91 files [122.07ms]\n✅ builder-fixture build successful (0.10 KB, 1 file)\n   ⏱️  builder-fixture --version: 29.8 ms, 20.6 MB peak RSS (best of 7; Bun alone 30.7 ms)\n✓ No type errors in 91 files [130.47ms]\n✅ builder-fixture build successful (0.12 KB, 1 file)\n\n 27 pass\n 0 fail\n 36 expect() calls\nRan 27 tests across 1 file. [39.22s]",
+              "timedOut": false
+            },
+            {
+              "command": "grep -q \"const MAX_HOST_SCALE = 2;\" tools/builder/index.ts && grep -q \"export const REFERENCE_BUN_STARTUP_MS = 10;\" tools/builder/index.ts",
+              "durationMs": 22,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "cap",
+              "ok": true,
+              "outputSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "outputTail": "",
+              "timedOut": false
+            },
+            {
+              "command": "grep -q \"const MAX_STARTUP_MS = 60;\" packages/ariadne/build.ts && grep -q \"const MAX_STARTUP_MS = 60;\" packages/atlas/build.ts && grep -q \"const MAX_STARTUP_MS = 80;\" packages/hydra/build.ts && grep -q \"const MAX_STARTUP_MS = 100;\" packages/sisyphus/build.ts && grep -q \"const MAX_STARTUP_MS = 100;\" packages/argus/build.ts",
+              "durationMs": 33,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "budgets",
+              "ok": true,
+              "outputSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "outputTail": "",
+              "timedOut": false
+            },
+            {
+              "command": "test -f tools/builder/startup-reference.js && test ! -e tools/builder/startup-reference.ts && grep -q \"startup-reference.js\" tools/builder/startup-probe.ts",
+              "durationMs": 13,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "reference",
+              "ok": true,
+              "outputSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "outputTail": "",
+              "timedOut": false
+            },
+            {
+              "command": "grep -q \"MAX_HOST_SCALE\" tools/AGENTS.md && grep -q \"startup-reference.js\" tools/AGENTS.md && grep -q \"median\" tools/AGENTS.md && grep -q \"reference Bun startup\" tools/AGENTS.md && grep -q \"probe\" tools/AGENTS.md && grep -q \"shared libraries and page cache\" tools/AGENTS.md",
+              "durationMs": 42,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "guide",
+              "ok": true,
+              "outputSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "outputTail": "",
+              "timedOut": false
+            },
+            {
+              "command": "grep -q 'at most twice' tools/README.md && ! grep -q 'five times' tools/README.md && grep -q '7 times' tools/README.md && grep -q 'Bun alone' tools/README.md && grep -q 'AGENTS.md' tools/README.md && grep -q '^## Trust model' tools/README.md",
+              "durationMs": 36,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "readme",
+              "ok": true,
+              "outputSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "outputTail": "",
+              "timedOut": false
+            },
+            {
+              "command": "bun test tools/scripts/repository-guide.test.ts --timeout 30000",
+              "durationMs": 41,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "guides",
+              "ok": true,
+              "outputSha256": "de61adea965e0153ae0857404c95dc7a876e23db1706622f3a258da1dee4919d",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n\n 14 pass\n 0 fail\n 47 expect() calls\nRan 14 tests across 1 file. [20.00ms]",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "checks",
+          "ok": true,
+          "summary": "7 of 7 checks passed"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun check",
+              "durationMs": 497,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[0]",
+              "ok": true,
+              "outputSha256": "f02009813aa2756ae70d6561f33e0cc4b1d9ce2d2380fa1cd3a3ecab439f1669",
+              "outputTail": "note: tsconfig.json has no files of its own. Checked the projects it references, like tsc -b.\n✓ No type errors in 1,640 files across 7 projects [1126.55ms]",
+              "timedOut": false
+            },
+            {
+              "command": "bun biome check tools",
+              "durationMs": 679,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[1]",
+              "ok": true,
+              "outputSha256": "83c6c17b9d5a504cd9335882ddcbe2c6b52ab95677fff546bc7c3e0cb4d95d63",
+              "outputTail": "Checked 40 files in 522ms. No fixes applied.",
+              "timedOut": false
+            },
+            {
+              "command": "bun run lint:size",
+              "durationMs": 419,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[2]",
+              "ok": true,
+              "outputSha256": "0e3c49843908a4f695e961fb3062675c9445ad66a7a56258c66e94205b8d536a",
+              "outputTail": "$ bun tools/scripts/check-file-size.ts\nChecked 1392 tracked TypeScript files; none exceeds 1000 lines.",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "invariants",
+          "ok": true,
+          "summary": "3 of 3 invariants passed"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "7 changed files inside the scope"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "locked",
+          "ok": true,
+          "summary": "5 locked files unchanged"
+        }
+      ],
+      "stage": "implement",
+      "testHashes": {
+        "tools/builder/index.test.ts": "9797f45e1a79761b4af578f50e37270bb3f323cf26e07336d09a8f6da5803f7b"
+      },
+      "treeHash": "73ad14933e8833af5b17c84ba20ddcddd3bdccff"
+    },
+    {
+      "at": "2026-12-23T22:43:33.953Z",
+      "gates": [
+        {
+          "checks": [
+            {
+              "command": "claude -p {prompt} --tools Read,Grep,Glob --permission-mode dontAsk --strict-mcp-config --model opus",
+              "durationMs": 25191,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "review:claude",
+              "ok": true,
+              "outputSha256": "f88831dac395f95819667818159fc4ab2bd3727664fa2136a1a4991ba0f5c7d7",
+              "outputTail": "{\"verdict\":\"pass\",\"findings\":[{\"severity\":\"info\",\"file\":\"tools/builder/index.ts\",\"line\":117,\"summary\":\"When the cap applies, the failure message does not say so. On a host where Bun starts in 30 ms it reads '> 120.0 ms (60 ms where Bun starts in 10 ms; Bun started in 30.0 ms here)', which suggests a proportional 180 ms budget. Naming the 2x cap would explain the figure. The contract does not require it.\"},{\"severity\":\"info\",\"file\":\"tools/builder/index.test.ts\",\"line\":247,\"summary\":\"The reference-failure test matches the reference path with \\\\S+, so it would fail in a checkout whose absolute path contains a space, although the builder itself behaves correctly there.\"},{\"severity\":\"info\",\"file\":\"tools/builder/index.test.ts\",\"line\":233,\"summary\":\"The exact count of 7 runs needs at least one delayed CLI run in the first round to finish within 200 ms, which leaves about 100 ms for Bun's own startup. A very heavily loaded host could fail this test. The design records and accepts this risk, and the measured CI figures leave ample margin.\"}]}",
+              "timedOut": false
+            }
+          ],
+          "details": [
+            "info tools/builder/index.ts:117: When the cap applies, the failure message does not say so. On a host where Bun starts in 30 ms it reads '> 120.0 ms (60 ms where Bun starts in 10 ms; Bun started in 30.0 ms here)', which suggests a proportional 180 ms budget. Naming the 2x cap would explain the figure. The contract does not require it.",
+            "info tools/builder/index.test.ts:247: The reference-failure test matches the reference path with \\S+, so it would fail in a checkout whose absolute path contains a space, although the builder itself behaves correctly there.",
+            "info tools/builder/index.test.ts:233: The exact count of 7 runs needs at least one delayed CLI run in the first round to finish within 200 ms, which leaves about 100 ms for Bun's own startup. A very heavily loaded host could fail this test. The design records and accepts this risk, and the measured CI figures leave ample margin."
+          ],
+          "gate": "review",
+          "ok": true,
+          "summary": "the review agent claude passed the change"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun test tools/builder --timeout 60000",
+              "durationMs": 37343,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "builder",
+              "ok": true,
+              "outputSha256": "e35afa075154098ebe2ad272d761547380b56fdba7cfce75ece113f1a9978e66",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n✓ No type errors in 91 files [90.19ms]\n\ntools/builder/index.test.ts:\n✅ builder-fixture build successful (0.02 KB, 1 file)\n✓ No type errors in 92 files [79.73ms]\n✅ builder-fixture build successful (0.04 KB, 1 file)\n✓ No type errors in 91 files [90.13ms]\n<error file=\"broken.ts\" line=\"1\" column=\"14\" code=\"TS2322\">\nType 'string' is not assignable to type 'number'.\n<source>\n1 | export const count: number = \"one\";\n                 ^^^^^\n</source>\n</error>\nFound 1 error in 1 file, checked 92 files [82.06ms]\n✓ No type errors in 91 files [87.05ms]\n✅ builder-fixture build successful (0.12 KB, 1 file)\n✓ No type errors in 91 files [99.86ms]\n✅ builder-fixture build successful (0.12 KB, 1 file)\n✓ No type errors in 92 files [78.07ms]\n✅ builder-fixture build successful (0.10 KB, 1 file)\n✓ No type errors in 91 files [72.68ms]\n✅ builder-fixture build successful (0.10 KB, 1 file)\n   ⏱️  builder-fixture --version: 28.9 ms, 20.6 MB peak RSS (best of 7; Bun alone 28.7 ms, budget 120000.0 ms)\n✓ No type errors in 91 files [105.95ms]\n✅ builder-fixture build successful (0.10 KB, 1 file)\n   ⏱️  builder-fixture --version: 29.4 ms, 20.6 MB peak RSS (best of 7; Bun alone 29.3 ms)\n✓ No type errors in 91 files [97.35ms]\n✅ builder-fixture build successful (0.22 KB, 1 file)\n   ⏱️  builder-fixture --version: 31.8 ms, 23.6 MB peak RSS (best of 7; Bun alone 29.0 ms, budget 300.0 ms)\n✓ No type errors in 91 files [81.26ms]\n✅ builder-fixture build successful (0.22 KB, 1 file)\n   ⏱️  builder-fixture --version: 32.4 ms, 23.0 MB peak RSS (best of 14; Bun alone 29.4 ms, budget 300.0 ms)\n✓ No type errors in 91 files [83.41ms]\n✅ builder-fixture build successful (0.17 KB, 1 file)\n   ⏱️  builder-fixture --version: 229.7 ms, 23.6 MB peak RSS (best of 35; Bun alone 28.0 ms, budget 80.0 ms)\n✓ No type errors in 91 files [97.99ms]\n✅ builder-fixture build successful (0.22 KB, 1 file)\n   ⏱️  builder-fixture --version: 140.7 ms, 23.8 MB peak RSS (best of 7; Bun alone 136.0 ms, budget 200.0 ms)\n✓ No type errors in 91 files [149.21ms]\n✅ builder-fixture build successful (0.10 KB, 1 file)\n✓ No type errors in 91 files [154.16ms]\n✅ builder-fixture build successful (0.10 KB, 1 file)\n   ⏱️  builder-fixture --version: 27.8 ms, 20.6 MB peak RSS (best of 35; Bun alone 26.9 ms, budget 0.0 ms)\n✓ No type errors in 91 files [84.12ms]\n✅ builder-fixture build successful (0.10 KB, 1 file)\n   ⏱️  builder-fixture --version: 34.7 ms, 20.6 MB peak RSS (best of 7; Bun alone 35.9 ms)\n✓ No type errors in 91 files [115.63ms]\n✅ builder-fixture build successful (0.12 KB, 1 file)\n\n 27 pass\n 0 fail\n 36 expect() calls\nRan 27 tests across 1 file. [37.31s]",
+              "timedOut": false
+            },
+            {
+              "command": "grep -q \"const MAX_HOST_SCALE = 2;\" tools/builder/index.ts && grep -q \"export const REFERENCE_BUN_STARTUP_MS = 10;\" tools/builder/index.ts",
+              "durationMs": 26,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "cap",
+              "ok": true,
+              "outputSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "outputTail": "",
+              "timedOut": false
+            },
+            {
+              "command": "grep -q \"const MAX_STARTUP_MS = 60;\" packages/ariadne/build.ts && grep -q \"const MAX_STARTUP_MS = 60;\" packages/atlas/build.ts && grep -q \"const MAX_STARTUP_MS = 80;\" packages/hydra/build.ts && grep -q \"const MAX_STARTUP_MS = 100;\" packages/sisyphus/build.ts && grep -q \"const MAX_STARTUP_MS = 100;\" packages/argus/build.ts",
+              "durationMs": 48,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "budgets",
+              "ok": true,
+              "outputSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "outputTail": "",
+              "timedOut": false
+            },
+            {
+              "command": "test -f tools/builder/startup-reference.js && test ! -e tools/builder/startup-reference.ts && grep -q \"startup-reference.js\" tools/builder/startup-probe.ts",
+              "durationMs": 19,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "reference",
+              "ok": true,
+              "outputSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "outputTail": "",
+              "timedOut": false
+            },
+            {
+              "command": "grep -q \"MAX_HOST_SCALE\" tools/AGENTS.md && grep -q \"startup-reference.js\" tools/AGENTS.md && grep -q \"median\" tools/AGENTS.md && grep -q \"reference Bun startup\" tools/AGENTS.md && grep -q \"probe\" tools/AGENTS.md && grep -q \"shared libraries and page cache\" tools/AGENTS.md",
+              "durationMs": 63,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "guide",
+              "ok": true,
+              "outputSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "outputTail": "",
+              "timedOut": false
+            },
+            {
+              "command": "grep -q 'at most twice' tools/README.md && ! grep -q 'five times' tools/README.md && grep -q '7 times' tools/README.md && grep -q 'Bun alone' tools/README.md && grep -q 'AGENTS.md' tools/README.md && grep -q '^## Trust model' tools/README.md",
+              "durationMs": 55,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "readme",
+              "ok": true,
+              "outputSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "outputTail": "",
+              "timedOut": false
+            },
+            {
+              "command": "bun test tools/scripts/repository-guide.test.ts --timeout 30000",
+              "durationMs": 74,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "guides",
+              "ok": true,
+              "outputSha256": "31f2fb5f859497622e8b38dfb2666cdd696dfcdb833fb38c63131779fb163a8e",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n\n 14 pass\n 0 fail\n 47 expect() calls\nRan 14 tests across 1 file. [41.00ms]",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "checks",
+          "ok": true,
+          "summary": "7 of 7 checks passed"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun check",
+              "durationMs": 419,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[0]",
+              "ok": true,
+              "outputSha256": "9c6b14b2a6dfb1bb92fcbc69a4eaac4d19ac93ac9f1bebbae32fbfcc53b80370",
+              "outputTail": "note: tsconfig.json has no files of its own. Checked the projects it references, like tsc -b.\n✓ No type errors in 1,640 files across 7 projects [810.96ms]",
+              "timedOut": false
+            },
+            {
+              "command": "bun biome check tools",
+              "durationMs": 544,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[1]",
+              "ok": true,
+              "outputSha256": "bf6b86896c56dba2024a13be0a222c1866a88c50104bd5daef2c5d33f1da9316",
+              "outputTail": "Checked 40 files in 349ms. No fixes applied.",
+              "timedOut": false
+            },
+            {
+              "command": "bun run lint:size",
+              "durationMs": 285,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[2]",
+              "ok": true,
+              "outputSha256": "0e3c49843908a4f695e961fb3062675c9445ad66a7a56258c66e94205b8d536a",
+              "outputTail": "$ bun tools/scripts/check-file-size.ts\nChecked 1392 tracked TypeScript files; none exceeds 1000 lines.",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "invariants",
+          "ok": true,
+          "summary": "3 of 3 invariants passed"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "7 changed files inside the scope"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "locked",
+          "ok": true,
+          "summary": "5 locked files unchanged"
+        }
+      ],
+      "stage": "review",
+      "testHashes": {
+        "tools/builder/index.test.ts": "9797f45e1a79761b4af578f50e37270bb3f323cf26e07336d09a8f6da5803f7b"
+      },
+      "treeHash": "73ad14933e8833af5b17c84ba20ddcddd3bdccff"
+    }
+  ],
+  "gatesHash": "8df452e3eacb7c84eaedfe04a1f297cb4f01dfcbb823373de3783173e1972122",
+  "history": [
+    {
+      "at": "2026-12-23T22:36:05.366Z",
+      "by": null,
+      "detail": null,
+      "stage": null,
+      "type": "created"
+    },
+    {
+      "at": "2026-12-23T22:36:43.074Z",
+      "by": null,
+      "detail": null,
+      "stage": null,
+      "type": "ready"
+    },
+    {
+      "at": "2026-12-23T22:36:43.334Z",
+      "by": null,
+      "detail": "a94e55872bc60296bb563b109fecc695315891c8",
+      "stage": null,
+      "type": "started"
+    },
+    {
+      "at": "2026-12-23T22:39:04.980Z",
+      "by": null,
+      "detail": null,
+      "stage": "design",
+      "type": "advanced"
+    },
+    {
+      "at": "2026-12-23T22:42:20.652Z",
+      "by": null,
+      "detail": null,
+      "stage": "implement",
+      "type": "advanced"
+    },
+    {
+      "at": "2026-12-23T22:43:33.953Z",
+      "by": null,
+      "detail": null,
+      "stage": "review",
+      "type": "done"
+    }
+  ],
+  "id": "cap-the-host-scale-of-the-startup-budget",
+  "journalStats": {
+    "check": 2,
+    "done": 3,
+    "failedAttempts": 0,
+    "foldedDigest": 120238441521290
+  },
+  "knowledgeUsed": [],
+  "lastFailure": null,
+  "lockHashes": {
+    "packages/argus/build.ts": "fb03236fb290544e96c708768aa167c9df27a5b1535df96d80b8fa92c86db474",
+    "packages/ariadne/build.ts": "36c5c18dfba6e67560fecae09c4292b9dec6c45f0cc4b080b0950a96dffaa21a",
+    "packages/atlas/build.ts": "db8ba2e3213b06ce05966e85bd34b05a1eba3ada743b78952ad7f39d558f9a25",
+    "packages/hydra/build.ts": "ee5d6fbccd6f66a4cfd3baff3a1574ed3978dbc311f7ab56b4c033b4267b8971",
+    "packages/sisyphus/build.ts": "e34ce3158cdd3c3d9e134fa129e5482e76e333a02df31346bd4343453215ce78"
+  },
+  "notes": [],
+  "question": null,
+  "stage": 2,
+  "stageTestHashes": {
+    "tools/builder/index.test.ts": "9797f45e1a79761b4af578f50e37270bb3f323cf26e07336d09a8f6da5803f7b"
+  },
+  "status": "done"
+}
