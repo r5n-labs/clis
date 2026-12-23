@@ -9,7 +9,7 @@ const STARTUP_ROUND_PAUSE_MS = 1000;
 const STARTUP_PRECISION = 1;
 const STARTUP_PROBE = join(import.meta.dir, "startup-probe.ts");
 const LINUX_SHARED_LIBRARY_AND_PAGE_CACHE_RSS_MB = 12;
-export const REFERENCE_BUN_STARTUP_MS = 12;
+export const REFERENCE_BUN_STARTUP_MS = 10;
 export const MINIMUM_BUN_VERSION = "1.4.5";
 export const CLI_SHEBANG = "#!/usr/bin/env -S bun --env-file=/dev/null --no-env-file --config=/dev/null";
 

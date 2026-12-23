@@ -17,9 +17,9 @@ const SLOW_STARTUP_MS = 200;
 const FAST_STARTUP_BUDGET_MS = 40;
 const SLOW_CLI_TEST_TIMEOUT_MS = 90_000;
 const ARIADNE_STARTUP_BUDGET_MS = 60;
-const REFERENCE_HOST_MS = 12;
+const REFERENCE_HOST_MS = 10;
 const FAST_HOST_MS = 6;
-const SLOW_HOST_MS = 19.2;
+const SLOW_HOST_MS = 16;
 const SLOW_HOST_ARIADNE_BUDGET_MS = 96;
 const IMPOSSIBLE_RSS_MB = 1;
 const FAILING_EXIT_CODE = 3;
@@ -195,7 +195,7 @@ console.log("1.0.0");
           target: "bun",
           type: "cli",
         }),
-      ).rejects.toThrow(/exceeds startup budget: startup \d+\.\d ms > \d+\.\d ms \(40 ms where Bun starts in 12 ms; /);
+      ).rejects.toThrow(/exceeds startup budget: startup \d+\.\d ms > \d+\.\d ms \(40 ms where Bun starts in 10 ms; /);
       expect(cliRuns()).toBe(ALL_ROUNDS_RUNS);
     },
     SLOW_CLI_TEST_TIMEOUT_MS,
@@ -204,7 +204,7 @@ console.log("1.0.0");
   test.each([
     [
       { maxStartupMs: IMPOSSIBLE_STARTUP_MS },
-      /exceeds startup budget: startup [\d.]+ ms > [\d.]+ ms \(0\.001 ms where Bun starts in 12 ms; Bun started in [\d.]+ ms here\)$/,
+      /exceeds startup budget: startup [\d.]+ ms > [\d.]+ ms \(0\.001 ms where Bun starts in 10 ms; Bun started in [\d.]+ ms here\)$/,
     ],
     [
       { maxRssMb: IMPOSSIBLE_RSS_MB },
