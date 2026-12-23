@@ -2,7 +2,7 @@
   "approvals": [],
   "attempts": 0,
   "base": "a12d496dcd649856c304e1067c57088998cdc9dd",
-  "contractHash": "f22fc5a125840062513a78b9be9044cad9a74416239cc389b1b7179ec9f76d2b",
+  "contractHash": "7354205b07e2bddbae291b97032e2fd3d8aa4f4365742d327ed7369af71021a6",
   "evidence": [
     {
       "at": "2026-12-22T21:37:35.839Z",
@@ -1271,6 +1271,13 @@
       "detail": null,
       "stage": "review",
       "type": "done"
+    },
+    {
+      "at": "2026-12-23T19:32:20.698Z",
+      "by": null,
+      "detail": "#208 changed policy.ts and types.ts on develop after 636e4114; pin the state that the develop merge aeb6f8ce brought into this branch (contract 7354205b07e2bddbae291b97032e2fd3d8aa4f4365742d327ed7369af71021a6, gates 8df452e3eacb7c84eaedfe04a1f297cb4f01dfcbb823373de3783173e1972122, locks ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356, tests ca97003e1dec14cdedd5123de7615191858a2c6c05185636b735460306ec601b)",
+      "stage": null,
+      "type": "amended"
     }
   ],
   "id": "keep-the-session-start-out-of-files-that",

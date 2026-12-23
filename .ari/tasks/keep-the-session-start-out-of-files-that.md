@@ -11,7 +11,7 @@ lock: []
 depends: []
 criteria:
   - id: "AC-1"
-    text: "packages/ariadne/src/services/hooks/policy.ts and packages/ariadne/src/services/hooks/types.ts are byte for byte as they were at commit 636e4114, the state that the tasks answer-a-user-scope-session-start-step-aside, register-ari-s-session-start-at-user-scope and resolve-user-homes-in-one-place-lock-receipt locked, so 'ari verify' no longer fails their locked gate"
+    text: "packages/ariadne/src/services/hooks/policy.ts and packages/ariadne/src/services/hooks/types.ts are byte for byte as they were at commit aeb6f8ce, the state that the tasks answer-a-user-scope-session-start-step-aside, register-ari-s-session-start-at-user-scope and resolve-user-homes-in-one-place-lock-receipt locked, so 'ari verify' no longer fails their locked gate"
     checks: [locked-files]
   - id: "AC-2"
     text: "The session start keeps every behaviour of this branch: the setup line and the person's notice, the user scope's fixed answers for untrusted and unreadable repositories, its rules and the uncertain step-aside notice; the hook, setup-check, user-scope and session-start tests pass unchanged"
@@ -21,7 +21,7 @@ criteria:
     checks: [drift]
 checks:
   locked-files:
-    run: git diff --quiet 636e4114 -- packages/ariadne/src/services/hooks/policy.ts packages/ariadne/src/services/hooks/types.ts
+    run: git diff --quiet aeb6f8ce -- packages/ariadne/src/services/hooks/policy.ts packages/ariadne/src/services/hooks/types.ts
     expect: pass
     timeout: 60
   hooks:
