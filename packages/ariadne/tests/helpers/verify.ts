@@ -18,7 +18,7 @@ export const LOCKED_FILE = "config/prod.json";
 export const TAMPERED = '{"tampered":true}\n';
 export const SCRIPT = "tools/tidy.sh";
 export const CONTRACT_CHANGED =
-  "the contract changed after the start or the last accepted change froze it; a done contract must not change";
+  "the contract changed after the start or the last accepted change froze it; a done contract changes only when a person accepts a change of its checks, invariants or criteria with 'ari approve <id> --contract --reason <text>'";
 export const SEED = { "config/prod.json": "{}\n", "docs/readme.md": "# Docs\n", "src/app.txt": "v1\n" };
 
 const SHORT_COMMIT_LENGTH = 12;

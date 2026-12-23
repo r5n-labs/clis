@@ -189,7 +189,7 @@ export function committedText(gates: readonly GateResult[], redact: Redact): Gat
 }
 
 export function amend(record: TaskRecord, amendment: Amendment, at: string): TaskRecord {
-  requireStatus(record, ["draft", "ready", "active", "blocked"], "amend");
+  requireStatus(record, ["draft", "ready", "active", "blocked", "done"], "amend");
   const why = requireText(amendment.reason, "Amending a task needs a reason", "Pass --reason <text>");
   const moved = amendment.base !== null && amendment.base !== record.base;
   if (moved) requireStatus(record, ["active", "blocked"], "move the base of");
@@ -204,6 +204,13 @@ export function amend(record: TaskRecord, amendment: Amendment, at: string): Tas
     base,
     history: [...record.history, historyEvent("amended", at, { detail })],
   };
+}
+
+export function changesAfterDone(record: TaskRecord): HistoryEvent[] {
+  if (record.status !== "done") return [];
+  const finished = record.history.findLastIndex((event) => event.type === "done");
+  if (finished === NO_MARKER) return [];
+  return record.history.slice(finished + 1).filter((event) => event.type === "amended");
 }
 
 export function block(
