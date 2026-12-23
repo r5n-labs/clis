@@ -26,9 +26,10 @@ priv fn describe_io(e: std.sys.IoError) -> str {
     if e.path.is_empty() { text } else { "${e.path}: $text" }
 }
 
-/// The directory that holds `path`.
+/// The directory that holds `path`, as Node's `dirname`: the root is its own parent.
 priv fn parent_dir(path: str) -> str {
-    std.path.parent(path) ?? "."
+    let fallback = if path.starts_with("/") { "/" } else { "." }
+    std.path.parent(path) ?? fallback
 }
 
 /// Makes `dir` and every missing directory above it with mode 0700, as

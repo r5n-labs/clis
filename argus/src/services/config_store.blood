@@ -151,8 +151,8 @@ priv fn without_member(v: std.json.Value, key: str) -> std.json.Value {
     o.finish()
 }
 
-/// Parses with `parse` labelled by `source` when the value came from a file, `fromSource` in
-/// ConfigEditor.ts.
+/// `inner` as a `Fault`, its message labelled with `source` when the value came from a file,
+/// `fromSource` in ConfigEditor.ts.
 priv fn from_source(source: Option<str>, inner: Invalid) -> clikit.Fault {
     match source {
         .Some(label) => fault_of(labelled_invalid(label, inner)),

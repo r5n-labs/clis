@@ -34,3 +34,9 @@ test "state: a file that is not JSON fails with its path" {
         assert refused == "Cannot read valid JSON from $path"
     }
 }
+
+test "state: the root directory is its own parent" {
+    assert parent_dir("/") == "/"
+    assert parent_dir("/a") == "/"
+    assert parent_dir("/a/b.json") == "/a"
+}
