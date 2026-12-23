@@ -22,3 +22,14 @@ The Blood sisyphus keeps the features, `_tag`s, messages and JSON documents of t
 | A workspace `package.json` without a `name` fails with `_tag` `InvalidPackage` naming the file. | The TypeScript scanner kept such a package under the name `undefined`. |
 | The scan's failures carry their own `_tag`s and hints: `NoWorkspaces`, `PackageUnreadable` (`Could not read <file>`, also for a malformed member or single-mode `package.json`, where the TypeScript scanner surfaced the raw JSON parse error), `DuplicatePackage` (with a hint to rename one) and `InvalidPackage`. The TypeScript scanner threw untagged errors with the same messages. | A workflow can tell the failures apart by `_tag`; the messages are unchanged. |
 | Workspace patterns are read like paths: `./` prefixes, `.` segments and empty segments are dropped, so `packages/*/`, `./tools` and `.` name `packages/<name>`, `tools` and the root. | The same reading as Bun's glob, written down so that no pattern silently matches nothing. |
+
+## Versions, stones and commits
+
+| Difference | Reason |
+| --- | --- |
+| A stone file and an archived stone are written through a temporary file renamed into place instead of being written in place. | A crash or a full disk can no longer leave a half-written stone that the next run refuses to parse. |
+| A stone file or archive that cannot be listed, read or written fails with `_tag` `StoneStorage` naming the path and the cause; the TypeScript manager passed the raw Node error on. | The failure says which file and why; parse failures keep their TypeScript messages. |
+| `String(json.id)` in the stone id mismatch message is approximated: a number, boolean or `null` prints as written and an absent id as `undefined`, but an array or object id prints as JSON. | Blood has no JavaScript `String()`; only malformed files reach this message. |
+| `commits.skip.messagePatterns` are compiled by `pkg/regex`'s PCRE engine, case-insensitive. It accepts lookahead, lookbehind and backreferences as JavaScript does, but JavaScript-only syntax (for example `\cX` escapes or the `v` flag's set notation) may be refused. A refused pattern fails with the TypeScript message and the engine's reason in `causes`. | Blood has no JavaScript regular expressions; the PCRE dialect is the closest. |
+| Git runs with the environment of the `Child` service, which inherits the process environment byte for byte in production; tests give it a fixed environment. A path that is not UTF-8 in `git log` output is read with replacement characters. | Tests isolate git from the user's configuration without changing the test process's own environment; `std.sys.Command` output is UTF-8 text. |
+| A changelog that cannot be read or written fails with `_tag` `ChangelogFailed` naming it; changelogs are written through a temporary file renamed into place. | The same reason as for stones; the rollback still restores each file's first snapshot. |

@@ -1,0 +1,294 @@
+namespace sisyphus
+
+pub const PROVIDER_NOT_DETECTED: str = "ProviderNotDetected"
+
+/// A hosted repository: its provider (`github`, `gitlab` or `bitbucket`), owner path, name, web
+/// host and, for GitLab, API base.
+pub struct RemoteInfo {
+    pub provider: str
+    pub owner: str
+    pub repo: str
+    pub host: Option<str> = .None
+    pub api_url: Option<str> = .None
+}
+
+/// A pull or merge request named by its web URL.
+pub struct PrUrl {
+    pub provider: str
+    pub host: str
+    pub owner: str
+    pub repo: str
+    pub number: u64
+}
+
+/// Where a remote points: the host name, the host a browser uses and the repository path.
+pub struct RemoteLocation {
+    pub hostname: str
+    pub web_host: str
+    pub path: str
+}
+
+/// The parts of a `scheme://authority/path` URL that remotes and pull request links use.
+pub struct UrlParts {
+    pub scheme: str
+    pub hostname: str
+    pub host: str
+    pub path: str
+}
+
+priv fn public_host(provider: str) -> str {
+    match provider {
+        "github" => "github.com",
+        "gitlab" => "gitlab.com",
+        "bitbucket" => "bitbucket.org",
+        _ => "",
+    }
+}
+
+priv fn provider_of_host(hostname: str) -> Option<str> {
+    for p in ["github", "gitlab", "bitbucket"] {
+        if public_host(p) == hostname { return .Some(p.clone()) }
+    }
+    .None
+}
+
+/// The web host of `info`: its own, else its provider's public host.
+priv fn remote_host(info: RemoteInfo) -> str {
+    let host: str = info.host.clone() ?? public_host(info.provider)
+    host
+}
+
+priv fn is_web_scheme(scheme: str) -> bool {
+    scheme == "http" || scheme == "https"
+}
+
+/// `url` split as `URL.parse` reads a URL with an authority, `.None` when it has none or its port
+/// is not a number up to 65535.
+priv fn parse_url(url: str) -> Option<UrlParts> {
+    let sep: u64 = url.find("://") ?? std.u64.MAX
+    if sep == std.u64.MAX || sep == 0 { return .None }
+    let scheme = url[..sep].lower()
+    for i in 0..scheme.len() {
+        let b = scheme.byte(i)
+        if !is_letter(b) && !is_digit(b) && b != '+' && b != '-' && b != '.' { return .None }
+    }
+    if !is_letter(scheme.byte(0)) { return .None }
+    let rest: str = url[sep + 3..].clone()
+    let end = loop (i: u64 = 0) {
+        if i >= rest.len() { break i }
+        let b = rest.byte(i)
+        if b == '/' || b == '?' || b == '#' || (is_web_scheme(scheme) && b == '\\') { break i }
+        continue(i + 1)
+    }
+    let authority: str = rest[..end].clone()
+    let tail: str = rest[end..].clone()
+    let path_end = loop (i: u64 = 0) {
+        if i >= tail.len() || tail.byte(i) == '?' || tail.byte(i) == '#' { break i }
+        continue(i + 1)
+    }
+    let raw_path: str = tail[..path_end].clone()
+    let path: str = if raw_path.is_empty() && is_web_scheme(scheme) { "/" } else { raw_path }
+    let at: u64 = authority.rfind("@") ?? std.u64.MAX
+    let host_port: str = if at == std.u64.MAX { authority.clone() } else { authority[at + 1..].clone() }
+    let close: u64 = if host_port.starts_with("[") { host_port.find("]") ?? std.u64.MAX } else { 0 }
+    if close == std.u64.MAX { return .None }
+    let colon_rel: u64 = host_port[close..].find(":") ?? std.u64.MAX
+    let colon: u64 = if colon_rel == std.u64.MAX { colon_rel } else { colon_rel + close }
+    let hostname: str = if colon == std.u64.MAX { host_port.lower() } else { host_port[..colon].lower() }
+    let port: str = if colon == std.u64.MAX { "" } else { host_port[colon + 1..].clone() }
+    if hostname.is_empty() || !is_port(port) { return .None }
+    let default_port: str = if scheme == "https" { "443" } else if scheme == "http" { "80" } else { "" }
+    let keep_port = !port.is_empty() && port != default_port
+    let host: str = if keep_port { "$hostname:$port" } else { hostname.clone() }
+    .Some(UrlParts { scheme, hostname, host, path })
+}
+
+/// `url` as an scp-like `[user@]host:path` remote.
+priv fn scp_location(url: str) -> Option<RemoteLocation> {
+    let at: u64 = url.find("@") ?? std.u64.MAX
+    if at != std.u64.MAX && at > 0 {
+        let user: str = url[..at].clone()
+        let user_ok = !user.contains("/") && !has_space(user)
+        if user_ok {
+            let rest: str = url[at + 1..].clone()
+            let found = scp_host_path(rest)
+            if found.is_some() { return found }
+        }
+    }
+    scp_host_path(url)
+}
+
+priv fn has_space(text: str) -> bool {
+    let at = 0
+    loop {
+        if at >= text.len() { break false }
+        let (c, width) = char_at(text, at)
+        if is_js_space(c) { break true }
+        at = at + width
+    }
+}
+
+priv fn scp_host_path(text: str) -> Option<RemoteLocation> {
+    let colon: u64 = text.find(":") ?? std.u64.MAX
+    if colon == std.u64.MAX || colon == 0 { return .None }
+    let host: str = text[..colon].clone()
+    if host.contains("/") || has_space(host) { return .None }
+    let path: str = text[colon + 1..].clone()
+    if path.is_empty() || has_line_terminator(path) { return .None }
+    let hostname = host.lower()
+    .Some(RemoteLocation { hostname: hostname.clone(), web_host: hostname, path })
+}
+
+priv fn remote_location(url: str) -> Option<RemoteLocation> {
+    if !url.contains("://") { return scp_location(url) }
+    let parts = parse_url(url)?
+    let web: str = if is_web_scheme(parts.scheme) { parts.host.clone() } else { parts.hostname.clone() }
+    .Some(RemoteLocation { hostname: parts.hostname.clone(), web_host: web, path: parts.path.clone() })
+}
+
+/// The provider the CI server running this process hosts at `hostname`: GitLab's `CI_SERVER_HOST`
+/// or GitHub's `GITHUB_SERVER_URL`. The values are only compared, never shown.
+priv fn provider_of_ci_server(hostname: str) -> Option<str> needs { std.sys.Env } {
+    let gitlab: str = std.sys.Env.var("CI_SERVER_HOST") ?? ""
+    if !gitlab.is_empty() && gitlab.lower() == hostname { return .Some("gitlab") }
+    let server: str = std.sys.Env.var("GITHUB_SERVER_URL") ?? ""
+    if server.is_empty() { return .None }
+    let parts = parse_url(server)?
+    if parts.hostname == hostname { .Some("github") } else { .None }
+}
+
+/// The hosted repository the remote `url` names, as `parseRemoteUrl` reads it with `settings`.
+priv fn parse_remote_url(url: str, settings: Option<ProviderConfig>) -> Option<RemoteInfo> needs { std.sys.Env } {
+    let loc = remote_location(url)?
+    let provider: str = match settings {
+        .Some(s) => s.kind.clone(),
+        .None => provider_of_host(loc.hostname) ?? provider_of_ci_server(loc.hostname)?,
+    }
+    let trimmed = loc.path
+    loop {
+        if !trimmed.starts_with("/") { break }
+        trimmed = trimmed[1..].clone()
+    }
+    loop {
+        if !trimmed.ends_with("/") { break }
+        trimmed = trimmed[..trimmed.len() - 1].clone()
+    }
+    if trimmed.ends_with(".git") { trimmed = trimmed[..trimmed.len() - 4].clone() }
+    let segments: Vec<str> = []
+    for s in trimmed.split("/") {
+        if !s.is_empty() { segments.push(s.clone()) }
+    }
+    if segments.len() < 2 { return .None }
+    if provider != "gitlab" && segments.len() != 2 { return .None }
+    let repo: str = segments[segments.len() - 1].clone()
+    let _ = segments.pop() ?? ""
+    let host: str = match settings {
+        .Some(s) => s.host.clone() ?? loc.web_host.clone(),
+        .None => loc.web_host.clone(),
+    }
+    let api: Option<str> = match settings {
+        .Some(s) => s.api_url.clone(),
+        .None => .None,
+    }
+    .Some(RemoteInfo { provider, owner: join(segments, "/"), repo, host: .Some(host), api_url: api })
+}
+
+/// `info` with the configured host and API base filled in when it is the configured provider.
+priv fn with_provider_settings(info: RemoteInfo, settings: Option<ProviderConfig>) -> RemoteInfo {
+    let .Some(s) = settings else { return info.clone() }
+    if s.kind != info.provider { return info.clone() }
+    let out = info.clone()
+    if out.host.is_none() { out.host = s.host.clone() }
+    if out.api_url.is_none() { out.api_url = s.api_url.clone() }
+    out
+}
+
+/// The URL of `origin`, `.None` when there is none.
+priv fn origin_url(root: str) -> Option<str> needs { std.sys.Process, Child } {
+    let r = try git_run(root, ["remote", "get-url", "origin"])
+    match r {
+        .Ok(g) => {
+            let url = js_trim(g.stdout)
+            if g.ok && !url.is_empty() { .Some(url) } else { .None }
+        },
+        .Err(_) => .None,
+    }
+}
+
+/// The hosted repository `origin` names, with one git call.
+priv fn detect_remote_info(root: str, settings: Option<ProviderConfig>) -> Option<RemoteInfo> needs { std.sys.Process, Child, std.sys.Env } {
+    let url = origin_url(root)?
+    parse_remote_url(url, settings)
+}
+
+/// The web URL of the commit `hash` in `info`.
+priv fn commit_url(info: RemoteInfo, hash: str) -> str {
+    let path: str = match info.provider {
+        "gitlab" => "-/commit",
+        "bitbucket" => "commits",
+        _ => "commit",
+    }
+    "https://${remote_host(info)}/${info.owner}/${info.repo}/$path/$hash"
+}
+
+/// A request number `[1-9]\d*` within `MAX_SAFE_INTEGER` at the start of `text`, followed by `/`
+/// or the end.
+priv fn request_number(text: str) -> Option<u64> {
+    let end = loop (i: u64 = 0) {
+        if i >= text.len() || !is_digit(text.byte(i)) { break i }
+        continue(i + 1)
+    }
+    if end == 0 || text.byte(0) == '0' { return .None }
+    if end < text.len() && text.byte(end) != '/' { return .None }
+    safe_number(text[..end])
+}
+
+/// Owner, repository and number of a `/<owner>/<repo>/<marker>/<n>` path with single-segment owner.
+priv fn simple_request_path(path: str, marker: str) -> Option<(str, str, u64)> {
+    if !path.starts_with("/") { return .None }
+    let body: str = path[1..].clone()
+    let parts = body.split("/")
+    if parts.len() < 4 || parts[0].is_empty() || parts[1].is_empty() || parts[2] != marker { return .None }
+    let after = join(parts[3..].to_vec(), "/")
+    let n = request_number(after)?
+    .Some((parts[0].clone(), parts[1].clone(), n))
+}
+
+/// Owner path, project and number of a GitLab `/<owner…>/<repo>/-/merge_requests/<n>` path; the
+/// owner takes as much of the path as it can, as the greedy pattern does.
+priv fn gitlab_request_path(path: str) -> Option<(str, str, u64)> {
+    let marker = "/-/merge_requests/"
+    let at = path.len()
+    loop {
+        let found: u64 = path[..at].rfind(marker) ?? std.u64.MAX
+        if found == std.u64.MAX { break Option<(str, str, u64)>.None }
+        at = found
+        let n = request_number(path[found + marker.len()..])
+        let head: str = path[..found].clone()
+        let slash: u64 = head.rfind("/") ?? 0
+        let repo: str = head[slash + 1..].clone()
+        let owner: str = if slash > 1 { head[1..slash].clone() } else { "" }
+        if n is .Some(number) && head.starts_with("/") && !repo.is_empty() && !owner.is_empty() {
+            break .Some((owner, repo, number))
+        }
+        if found == 0 { break .None }
+    }
+}
+
+/// The pull or merge request the web URL `url` names, as `parsePrUrl` reads it: on a public host,
+/// or on the host of `remote`.
+priv fn parse_pr_url(url: str, remote: Option<RemoteInfo>) -> Option<PrUrl> {
+    let parts = parse_url(url)?
+    if !is_web_scheme(parts.scheme) { return .None }
+    let provider: str = match remote {
+        .Some(r) => if parts.host == remote_host(r) { r.provider.clone() } else { provider_of_host(parts.hostname)? },
+        .None => provider_of_host(parts.hostname)?,
+    }
+    let found: Option<(str, str, u64)> = match provider {
+        "github" => simple_request_path(parts.path, "pull"),
+        "gitlab" => gitlab_request_path(parts.path),
+        _ => simple_request_path(parts.path, "pull-requests"),
+    }
+    let (owner, repo, number) = found?
+    .Some(PrUrl { provider, host: parts.host.clone(), owner, repo, number })
+}

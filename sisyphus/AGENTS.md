@@ -7,7 +7,7 @@ Sisyphus rewritten in Blood: one package, namespace `sisyphus`, built to one nat
 | Task | Command |
 |------|---------|
 | Type check | `~/.blood/bin/blood check` |
-| Lint (must report no findings) | `~/.blood/bin/blood lint` |
+| Lint (must report no findings in Sisyphus's own files) | `~/.blood/bin/blood lint *.blood` |
 | Build the binary | `~/.blood/bin/blood build -o .build/sisyphus` |
 | Run every test | `sh scripts/test.sh` |
 | Run one area | `sh scripts/test.sh -k config:` |
@@ -15,6 +15,7 @@ Sisyphus rewritten in Blood: one package, namespace `sisyphus`, built to one nat
 
 - `package.blood` pins `toolchain: "0.0.19"`. Install exactly that release, and move the pin and this guide together.
 - `ffi: Ffi {}` wires std's own extern services. Sisyphus declares no C symbols of its own.
+- The one dependency is `pkg/regex` (`Dep { name: "regex", source: .Blood }`), pinned by `package.lock`; it serves only the user's `commits.skip.messagePatterns` through its PCRE engine. Plain `blood lint` also prints the package's own advice; lint `*.blood` to see Sisyphus's findings alone.
 - `scripts/test.sh` builds `.build/sisyphus` and runs `blood test` with `SIS_BIN` naming it, passing its arguments on; set `BLOOD` to use another compiler path. Always run tests through the script. `blood test` exits 2 when `-k` matches nothing.
 - `.blood/` (compiler cache) and `.build/` are ignored. `tsconfig`, `bun check` and Biome do not read this directory.
 
@@ -27,6 +28,11 @@ Sisyphus rewritten in Blood: one package, namespace `sisyphus`, built to one nat
 | `jsonx.blood`, `text.blood` | `std.json.Value` helpers (members, `with_path`, `deep_merge`) and JavaScript white space |
 | `config.blood` | `.sisyphus/config.json`: the default document, validation into `Config`, loading and the locked, key-order-preserving save |
 | `glob.blood`, `scan.blood` | Bun-style globs and the workspace scan (`Package`, `Workspace`) |
+| `semver.blood`, `bump.blood` | strict versions and precedence; bumps, prerelease channels, snapshots, labels and `apply_stone` (`Bumped`) |
+| `stone.blood`, `stones.blood` | the `Stone` record, its validation, file format and merging; stone files, archives and the commits pending stones cover |
+| `git.blood` | the `Child` service (the environment of subprocesses) and `git_run` / `git_out` |
+| `commit.blood`, `commits.blood` | conventional commits, breaking footers and notes; reading `git log` and the commit analysis (`CommitGroup`) |
+| `remote.blood`, `changelog.blood` | remote and pull request URLs and commit links; changelog entries, their files and rollback |
 | `*_tests.blood` | tests; `harness_tests.blood` holds the shared helpers |
 
 Keep every file under 1000 lines. A file may not be called `package.blood` or `workspace.blood`: Blood reads those names as manifests. Functions are `priv` unless another package needs them; sibling files in the namespace still see them (a `priv` companion such as `fn Type.method` is visible only in its own file, so shared helpers are free functions).
@@ -37,8 +43,8 @@ Commands fail with a `Fault` carrying a specific `_tag`; only the entry point tu
 
 ## Tests
 
-- Name every test with its area prefix, because the ari checks select areas with `-k`: `config:`, `workspace:`.
-- Test in process with substituted services: `std.sys.MemFs` for files (paths under `/work/repo`), `std.sys.Env.Fixed`, `std.sys.Clock.Fixed`. Use `std.r#test.TempDir` with `provide { std.sys.Host }` for anything that needs real files, locks, Git or npm.
+- Name every test with its area prefix, because the ari checks select areas with `-k`: `config:`, `workspace:`, `versions:`, `stones:`, `commits:`, `changelog:`.
+- Test in process with substituted services: `std.sys.MemFs` for files (paths under `/work/repo`), `std.sys.Env.Fixed`, `FixedWall(TEST_WALL_NS)` for the clock, `std.sys.Random.Fixed`. Use `std.r#test.TempDir` with `provide { std.sys.Host }` for anything that needs real files, locks, Git or npm, and run git under `provide { Child.Fixed(git_test_env()) }` so it sees no global or system config and no network remote; `init_repo` and `write_workspace` build fixtures. `std.sys.Host` already provides a clock and random source, so do not provide `FixedWall` or `Random.Fixed` beside it.
 - Git and npm run as real subprocesses in temporary directories; tests never touch the network, real npm registries or the user's configuration.
 - Port the spec from `packages/sisyphus/tests`: each Blood test names the behaviour the TypeScript test pinned. Pin every bug fix with a test that fails without it.
 

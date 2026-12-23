@@ -1,0 +1,60 @@
+namespace sisyphus
+
+pub const GIT_TAG: str = "GitFailed"
+
+/// The environment of the processes Sisyphus starts; tests substitute it.
+pub service Child default Child.Live {
+    /// The child environment as `KEY=VALUE` words, or `.None` to inherit this process's own,
+    /// byte for byte.
+    fn env() -> Option<Vec<str>>;
+}
+
+/// Children inherit this process's environment.
+pub layer Child.Live: Child {
+    fn env() -> Option<Vec<str>> { .None }
+}
+
+/// Children get exactly `vars`.
+pub layer Child.Fixed(move vars: Vec<str>): Child {
+    fn env() -> Option<Vec<str>> { .Some(vars.clone()) }
+}
+
+/// What a finished git command gave.
+pub struct GitResult {
+    pub ok: bool
+    pub code: i64
+    pub stdout: str
+    pub stderr: str
+}
+
+priv fn exit_code(status: std.sys.Exit) -> i64 {
+    match status {
+        .Code { code } => code.to_i64(),
+        _ => -1,
+    }
+}
+
+/// Runs `git <args>` in `cwd` and returns how it ended; fails only when git cannot be started.
+priv fn git_run(cwd: str, args: [str]) -> GitResult needs { std.sys.Process, Child } fails { Fault } {
+    let cmd = std.sys.command("git")
+    for a in args {
+        cmd.args.push(a.clone())
+    }
+    cmd.cwd = cwd.clone()
+    cmd.env = Child.env()
+    let out: std.sys.Output = try { std.sys.Process.run_status(cmd)? } catch {
+        std.sys.IoError { kind, .. } => fail Fault { tag: GIT_TAG, message: "Could not run git ${join(args, " ")}: ${kind.message()}", hint: "Install git and make sure it is on PATH", causes: [kind.message()] },
+    }
+    let code = exit_code(out.status)
+    GitResult { ok: code == 0, code, stdout: out.stdout.clone(), stderr: out.stderr.clone() }
+}
+
+/// The standard output of `git <args>` in `cwd`; a failure names the command and git's message.
+priv fn git_out(cwd: str, args: [str]) -> str needs { std.sys.Process, Child } fails { Fault } {
+    let r = git_run(cwd, args)?
+    if !r.ok {
+        let cause = js_trim(r.stderr)
+        fail Fault { tag: GIT_TAG, message: "git ${join(args, " ")} failed in $cwd: $cause", hint: "", causes: [cause] }
+    }
+    r.stdout
+}

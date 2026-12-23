@@ -1,0 +1,371 @@
+namespace sisyphus
+
+pub const STONE_ID_PAD_LENGTH: u64 = 4
+pub const SHORT_UUID_BYTES: u64 = 4
+pub const ERROR_TAG: str = "Error"
+
+/// A commit a stone records, as the TypeScript `CommitInfo`. `doc` is the commit's JSON object
+/// as read or made, which a stone writes back with `packages` replaced, so the keys and their
+/// order survive a round trip.
+pub struct StoneCommit {
+    pub hash: str
+    pub subject: str
+    pub body: Option<str> = .None
+    pub kind: str
+    pub scope: Option<str> = .None
+    pub message: str
+    pub packages: Vec<str> = []
+    pub doc: std.json.Value = std.json.Value.Null
+}
+
+/// A requested release: its message, the packages of each bump, an optional prerelease tag and
+/// description, and the commits it was made from.
+pub struct Stone {
+    pub id: str
+    pub message: str
+    pub tag: Option<str> = .None
+    pub description: Option<str> = .None
+    pub commits: Vec<StoneCommit> = []
+    pub major: Vec<str> = []
+    pub minor: Vec<str> = []
+    pub patch: Vec<str> = []
+    pub dependency: Vec<str> = []
+    pub snapshot: Vec<str> = []
+}
+
+/// What merging stones gives: the merged stone, the packages requested at different levels
+/// (resolved to the higher bump) and the conflicts that cannot be resolved.
+pub struct MergeResult {
+    pub stone: Stone
+    pub conflicts: Vec<str>
+    pub errors: Vec<str>
+}
+
+priv fn packages_of(s: Stone, b: Bump) -> Vec<str> {
+    match b {
+        .Major => s.major.clone(),
+        .Minor => s.minor.clone(),
+        .Patch => s.patch.clone(),
+        .Dependency => s.dependency.clone(),
+        .Snapshot => s.snapshot.clone(),
+    }
+}
+
+priv fn with_packages(s: Stone, b: Bump, move names: Vec<str>) -> Stone {
+    let out = s.clone()
+    match b {
+        .Major => out.major = names,
+        .Minor => out.minor = names,
+        .Patch => out.patch = names,
+        .Dependency => out.dependency = names,
+        .Snapshot => out.snapshot = names,
+    }
+    out
+}
+
+/// Every package of `s`, bump by bump in bump order.
+priv fn all_packages(s: Stone) -> Vec<str> {
+    let out: Vec<str> = []
+    for b in BUMP_ORDER {
+        for name in packages_of(s, b) {
+            out.push(name.clone())
+        }
+    }
+    out
+}
+
+priv fn is_empty_stone(s: Stone) -> bool {
+    all_packages(s).is_empty()
+}
+
+priv fn affects_package(s: Stone, name: str) -> bool {
+    all_packages(s).contains(name)
+}
+
+/// A commit record made by the analyser, in the key order `Commit.toInfo` gives.
+priv fn stone_commit(hash: str, subject: str, move body: Option<str>, kind: str, move scope: Option<str>, message: str, move packages: Vec<str>) -> StoneCommit {
+    let doc = std.json.object()
+    if body is .Some(b) { doc.push("body", jstr(b)) }
+    doc.push("hash", jstr(hash))
+    doc.push("message", jstr(message))
+    doc.push("packages", jstrs(packages))
+    if scope is .Some(s) { doc.push("scope", jstr(s)) }
+    doc.push("subject", jstr(subject))
+    doc.push("type", jstr(kind))
+    StoneCommit { hash: hash.clone(), subject: subject.clone(), body, kind: kind.clone(), scope, message: message.clone(), packages, doc: doc.finish() }
+}
+
+/// The JSON object of `c`, with its current packages.
+priv fn commit_json(c: StoneCommit) -> std.json.Value {
+    if !is_object(c.doc) {
+        return stone_commit(c.hash, c.subject, move c.body.clone(), c.kind, move c.scope.clone(), c.message, move c.packages.clone()).doc
+    }
+    with_key(c.doc, "packages", jstrs(c.packages))
+}
+
+priv fn invalid_field(id: str, name: str, expected: str) -> Fault {
+    fault(EXIT_TAG, "Invalid $name in stone $id", "Expected $expected")
+}
+
+/// Whether `message` has a character other than white space.
+priv fn is_message(message: str) -> bool {
+    !js_trim(message).is_empty()
+}
+
+priv fn validate_message(id: str, message: str) -> str fails { Fault } {
+    if !is_message(message) { fail invalid_field(id, "message", "a non-empty string") }
+    message.clone()
+}
+
+/// The strings of the array `v`, `.None` when it is not an array of strings.
+priv fn string_array(v: std.json.Value) -> Option<Vec<str>> {
+    let .List { items } = v else { return .None }
+    let out: Vec<str> = []
+    for i in 0..items.len() {
+        let .Some(s) = items[i].as_str() else { return .None }
+        out.push(s)
+    }
+    .Some(out)
+}
+
+/// The optional string `key` of `v`: absent is `.None`, a string is kept, anything else fails.
+priv fn optional_text(v: std.json.Value, key: str) -> Result<Option<str>, ()> {
+    let .Some(value) = field(v, key) else { return .Ok(.None) }
+    match value.as_str() {
+        .Some(s) => .Ok(.Some(s.clone())),
+        .None => .Err(()),
+    }
+}
+
+/// The commit record `v`, as banditypes' `objectLoose` validates it.
+priv fn parse_commit(v: std.json.Value) -> Option<StoneCommit> {
+    if !is_object(v) { return .None }
+    let .Some(hash) = (field(v, "hash") ?? std.json.Value.Null).as_str() else { return .None }
+    if hash.is_empty() { return .None }
+    let .Some(message) = (field(v, "message") ?? std.json.Value.Null).as_str() else { return .None }
+    let .Some(packages) = string_array(field(v, "packages") ?? std.json.Value.Null) else { return .None }
+    let .Some(subject) = (field(v, "subject") ?? std.json.Value.Null).as_str() else { return .None }
+    let .Some(kind) = (field(v, "type") ?? std.json.Value.Null).as_str() else { return .None }
+    let .Ok(body) = optional_text(v, "body") else { return .None }
+    let .Ok(scope) = optional_text(v, "scope") else { return .None }
+    .Some(StoneCommit { hash: hash.clone(), subject: subject.clone(), body, kind: kind.clone(), scope, message: message.clone(), packages, doc: v.clone() })
+}
+
+/// The stone `doc` describes, given the id `id`, validated in the order of `Stone.fromData`:
+/// the package lists, the commits, the description, the message, then the tag.
+priv fn stone_from_json(id: str, doc: std.json.Value) -> Stone fails { Fault } {
+    let s = Stone { id: id.clone(), message: "" }
+    for b in BUMP_ORDER {
+        let names: Vec<str> = match field(doc, bump_name(b)) {
+            .None => [],
+            .Some(v) => match string_array(v) {
+                .Some(list) => list,
+                .None => fail fault(EXIT_TAG, "Invalid ${bump_name(b)} packages in stone $id", "Each bump field must contain an array of package names"),
+            },
+        }
+        s = with_packages(s, b, move names)
+    }
+    if field(doc, "commits") is .Some(raw) {
+        let .List { items } = raw else { fail invalid_field(id, "commits", "commit records with a packages array") }
+        for i in 0..items.len() {
+            let .Some(c) = parse_commit(items[i]) else { fail invalid_field(id, "commits", "commit records with a packages array") }
+            s.commits.push(c)
+        }
+    }
+    let .Ok(description) = optional_text(doc, "description") else { fail invalid_field(id, "description", "a string") }
+    s.description = description
+    let .Some(message) = (field(doc, "message") ?? std.json.Value.Null).as_str() else { fail invalid_field(id, "message", "a non-empty string") }
+    s.message = validate_message(id, message)?
+    if field(doc, "tag") is .Some(t) {
+        let .Some(tag) = t.as_str() else { fail fault(EXIT_TAG, INVALID_PRERELEASE_TAG, PRERELEASE_TAG_HINT) }
+        require_prerelease_tag(tag)?
+        s.tag = .Some(tag.clone())
+    }
+    s
+}
+
+/// The JSON object of `s` in the key order of `Stone.toJson`, empty lists and absent fields left out.
+priv fn stone_json(s: Stone) -> std.json.Value {
+    let doc = std.json.object()
+    if !s.commits.is_empty() {
+        let items: Vec<std.json.Value> = []
+        for c in s.commits {
+            items.push(commit_json(c))
+        }
+        doc.push("commits", jlist(items))
+    }
+    if !s.dependency.is_empty() { doc.push("dependency", jstrs(s.dependency)) }
+    if s.description is .Some(d) { doc.push("description", jstr(d)) }
+    doc.push("id", jstr(s.id))
+    if !s.major.is_empty() { doc.push("major", jstrs(s.major)) }
+    doc.push("message", jstr(s.message))
+    if !s.minor.is_empty() { doc.push("minor", jstrs(s.minor)) }
+    if !s.patch.is_empty() { doc.push("patch", jstrs(s.patch)) }
+    if !s.snapshot.is_empty() { doc.push("snapshot", jstrs(s.snapshot)) }
+    if s.tag is .Some(t) { doc.push("tag", jstr(t)) }
+    doc.finish()
+}
+
+/// The text of a stone file: `JSON.stringify(stone.toJson(), null, 2)`, without a final newline.
+priv fn stone_text(s: Stone) -> str {
+    std.json.encode_pretty(stone_json(s))
+}
+
+priv fn hex_byte(b: u8) -> str {
+    let digits = "0123456789abcdef"
+    let hi: str = digits[(b >> 4).to_u64()..(b >> 4).to_u64() + 1].clone()
+    let lo: str = digits[(b & 15).to_u64()..(b & 15).to_u64() + 1].clone()
+    "$hi$lo"
+}
+
+/// A new stone id: the sequence number after `existing`, padded to four digits, and eight
+/// random hexadecimal digits.
+priv fn new_stone_id(existing: u64) -> str needs { std.sys.Random } fails { Fault } {
+    let bytes: Vec<u8> = try { std.sys.Random.bytes(SHORT_UUID_BYTES)? } catch {
+        std.os.Errno { .. } => fail fault(ERROR_TAG, "Could not read random bytes for a stone id", ""),
+    }
+    let suffix = ""
+    for b in bytes {
+        suffix = "$suffix${hex_byte(b)}"
+    }
+    "${pad(existing + 1, STONE_ID_PAD_LENGTH)}-$suffix"
+}
+
+/// The stone `data` describes under a new id after `existing` stones.
+priv fn create_stone(data: Stone, existing: u64) -> Stone needs { std.sys.Random } fails { Fault } {
+    let s = data.clone()
+    s.id = new_stone_id(existing)?
+    s.message = validate_message(s.id, s.message)?
+    if s.tag is .Some(t) { require_prerelease_tag(t)? }
+    s
+}
+
+/// Adds `item` to `list` unless it is there.
+priv fn push_unique(mut list: Vec<str>, item: str) {
+    if !list.contains(item) { list.push(item.clone()) }
+}
+
+/// The stones merged as `Stone.merge` does, under `message`.
+priv fn merge_stones(stones: [Stone], message: str) -> MergeResult needs { std.sys.Clock } fails { Fault } {
+    let names: Vec<str> = []
+    let bumps: Vec<Bump> = []
+    let conflicts: Vec<str> = []
+    let errors: Vec<str> = []
+    for s in stones {
+        for b in BUMP_ORDER {
+            for pkg in packages_of(s, b) {
+                let at: Option<u64> = names.find_index(|n| n == pkg)
+                let .Some(i) = at else {
+                    names.push(pkg.clone())
+                    bumps.push(b)
+                    continue
+                }
+                let current = bumps[i]
+                if current == b { continue }
+                if current == .Snapshot || b == .Snapshot {
+                    let other = if current == .Snapshot { b } else { current }
+                    push_unique(mut errors, "Package $pkg is requested as both a snapshot and a ${bump_name(other)} release")
+                    continue
+                }
+                push_unique(mut conflicts, pkg)
+                bumps[i] = higher_bump(b, current)
+            }
+        }
+    }
+    let ms: i64 = std.sys.Clock.wall().ns / 1000000
+    let merged = Stone { id: "merged-$ms", message: "" }
+    for b in BUMP_ORDER {
+        let list: Vec<str> = []
+        for i in 0..names.len() {
+            if bumps[i] == b { list.push(names[i].clone()) }
+        }
+        merged = with_packages(merged, b, move list)
+    }
+    let descriptions: Vec<str> = []
+    for s in stones {
+        if s.description is .Some(d) && !d.is_empty() { descriptions.push(d.clone()) }
+    }
+    if !descriptions.is_empty() { merged.description = .Some(join(descriptions, "\n\n")) }
+    merged.commits = merge_commits(stones)
+    merged.tag = resolve_merge_tag(stones, mut errors)
+    merged.message = validate_message(merged.id, message)?
+    MergeResult { stone: merged, conflicts, errors }
+}
+
+priv fn merge_commits(stones: [Stone]) -> Vec<StoneCommit> {
+    let out: Vec<StoneCommit> = []
+    for s in stones {
+        for c in s.commits {
+            let at: Option<u64> = out.find_index(|e| e.hash == c.hash)
+            match at {
+                .None => out.push(c.clone()),
+                .Some(i) => {
+                    let merged: Vec<str> = out[i].packages.clone()
+                    for p in c.packages {
+                        push_unique(mut merged, p)
+                    }
+                    out[i].packages = merged
+                },
+            }
+        }
+    }
+    out
+}
+
+/// The one prerelease tag of the non-empty stones; disagreement is added to `errors`.
+priv fn resolve_merge_tag(stones: [Stone], mut errors: Vec<str>) -> Option<str> {
+    let tags: Vec<str> = []
+    let ids: Vec<Vec<str>> = []
+    let untagged: Vec<str> = []
+    for s in stones {
+        if is_empty_stone(s) { continue }
+        match s.tag {
+            .None => untagged.push(s.id.clone()),
+            .Some(t) => {
+                if t.is_empty() {
+                    untagged.push(s.id.clone())
+                    continue
+                }
+                let at: Option<u64> = tags.find_index(|x| x == t)
+                match at {
+                    .Some(i) => ids[i].push(s.id.clone()),
+                    .None => {
+                        tags.push(t.clone())
+                        ids.push([s.id.clone()])
+                    },
+                }
+            },
+        }
+    }
+    if tags.is_empty() { return .None }
+    if tags.len() > 1 || !untagged.is_empty() {
+        let described: Vec<str> = []
+        for i in 0..tags.len() {
+            described.push("${tags[i]}: ${join(ids[i], ", ")}")
+        }
+        if !untagged.is_empty() { described.push("no tag: ${join(untagged, ", ")}") }
+        push_unique(mut errors, "Stones disagree on the prerelease tag (${join(described, "; ")})")
+    }
+    .Some(tags[0].clone())
+}
+
+/// The pending stones merged into one release, or the failure listing their conflicts.
+priv fn merge_all(stones: [Stone]) -> Stone needs { std.sys.Clock } fails { Fault } {
+    if stones.is_empty() { fail fault(ERROR_TAG, "No stones to merge", "") }
+    let messages: Vec<str> = []
+    for s in stones {
+        messages.push(s.message.clone())
+    }
+    let result = merge_stones(stones, join(messages, "; "))?
+    if !result.errors.is_empty() {
+        fail fault(EXIT_TAG, "Pending stones conflict and cannot be released together", join(result.errors, "\n"))
+    }
+    result.stone
+}
+
+/// `s` with the message `message`, which must not be blank.
+priv fn with_message(s: Stone, message: str) -> Stone fails { Fault } {
+    let out = s.clone()
+    out.message = validate_message(s.id, message)?
+    out
+}

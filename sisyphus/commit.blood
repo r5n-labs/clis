@@ -1,0 +1,226 @@
+namespace sisyphus
+
+pub const OTHER_COMMIT_TYPE: str = "other"
+pub const FEATURE_COMMIT_TYPE: str = "feat"
+pub const SHORT_HASH_LENGTH: u64 = 7
+pub const KNOWN_COMMIT_TYPES: [str; 10] = ["build", "chore", "ci", "docs", "feat", "fix", "perf", "refactor", "style", "test"]
+pub const COMMIT_TYPE_ORDER_FALLBACK: u64 = 50
+
+/// A commit as git reports it, with its conventional-commit reading.
+pub struct GitCommit {
+    pub hash: str
+    pub subject: str
+    pub author: str
+    pub body: Option<str> = .None
+    pub kind: str
+    pub scope: Option<str> = .None
+    pub breaking: bool = false
+    pub message: str
+    pub files: Vec<str> = []
+}
+
+/// The sort key of a commit group, `COMMIT_TYPE_ORDER`.
+priv fn commit_type_order(key: str) -> u64 {
+    let order: [(str, u64); 13] = [("feat!", 0), ("fix!", 1), ("feat", 10), ("fix", 11), ("perf", 12), ("refactor", 13), ("docs", 20), ("style", 21), ("test", 22), ("build", 23), ("ci", 24), ("chore", 25), ("other", 100)]
+    for e in order {
+        if e.0 == key { return e.1 }
+    }
+    COMMIT_TYPE_ORDER_FALLBACK
+}
+
+priv fn is_word_byte(b: u8) -> bool {
+    is_letter(b) || is_digit(b) || b == '_'
+}
+
+/// The parts of a conventional subject `^(\w+)(?:\(([^)]+)\))?(!)?: (.+)$`.
+pub struct Conventional {
+    pub kind: str
+    pub scope: Option<str> = .None
+    pub bang: bool = false
+    /// The text after `: `; empty only when `rest_ok` is false.
+    pub message: str = ""
+}
+
+/// Whether `s` holds a JavaScript line terminator, which `.` does not match.
+priv fn has_line_terminator(s: str) -> bool {
+    for i in 0..s.len() {
+        let b = s.byte(i)
+        if b == '\n' || b == '\r' { return true }
+    }
+    s.contains("\u{2028}") || s.contains("\u{2029}")
+}
+
+/// The head of a conventional subject up to and including `: `, and the offset after it.
+priv fn conventional_head(subject: str) -> Option<(Conventional, u64)> {
+    let i = loop (at: u64 = 0) {
+        if at >= subject.len() || !is_word_byte(subject.byte(at)) { break at }
+        continue(at + 1)
+    }
+    if i == 0 { return .None }
+    let c = Conventional { kind: subject[..i].clone() }
+    let at = i
+    if at < subject.len() && subject.byte(at) == '(' {
+        let close: u64 = subject[at + 1..].find(")") ?? std.u64.MAX
+        if close == std.u64.MAX || close == 0 { return .None }
+        c.scope = .Some(subject[at + 1..at + 1 + close].clone())
+        at = at + close + 2
+    }
+    if at < subject.len() && subject.byte(at) == '!' {
+        c.bang = true
+        at = at + 1
+    }
+    if !subject[at..].starts_with(": ") { return .None }
+    .Some((c, at + 2))
+}
+
+/// `subject` read as a conventional commit, `.None` when it is not one.
+priv fn parse_conventional(subject: str) -> Option<Conventional> {
+    let (c, after) = conventional_head(subject)?
+    let rest: str = subject[after..].clone()
+    if rest.is_empty() || has_line_terminator(rest) { return .None }
+    let out = c.clone()
+    out.message = rest
+    .Some(out)
+}
+
+/// Whether `subject` marks a breaking change with `!` before `: `.
+priv fn is_breaking_subject(subject: str) -> bool {
+    match conventional_head(subject) {
+        .Some((c, _)) => c.bang,
+        .None => false,
+    }
+}
+
+/// The offsets in `body` where a line starts, as JavaScript's multiline `^` finds them.
+priv fn line_starts(body: str) -> Vec<u64> {
+    let out: Vec<u64> = [0]
+    let at = 0
+    loop {
+        if at >= body.len() { break }
+        let (c, width) = char_at(body, at)
+        if c == 10 || c == 13 || c == 0x2028 || c == 0x2029 { out.push(at + width) }
+        at = at + width
+    }
+    out
+}
+
+/// At a line start `at`, a `BREAKING CHANGE:` or `BREAKING-CHANGE:` footer followed by blanks and
+/// a character that is not white space: the offset of that character.
+priv fn footer_text_at(body: str, at: u64) -> Option<u64> {
+    let rest: str = body[at..].clone()
+    let prefix: u64 = if rest.starts_with("BREAKING CHANGE:") || rest.starts_with("BREAKING-CHANGE:") { 16 } else { return .None }
+    let blanks = loop (i: u64 = at + prefix) {
+        if i >= body.len() || (body.byte(i) != ' ' && body.byte(i) != '\t') { break i }
+        continue(i + 1)
+    }
+    if blanks == at + prefix || blanks >= body.len() { return .None }
+    let (c, _) = char_at(body, blanks)
+    if is_js_space(c) { .None } else { .Some(blanks) }
+}
+
+/// Whether `body` has a breaking-change footer.
+priv fn has_breaking_footer(body: str) -> bool {
+    for at in line_starts(body) {
+        if at <= body.len() && footer_text_at(body, at).is_some() { return true }
+    }
+    false
+}
+
+/// Whether `subject` or `body` marks a breaking change, as `isBreakingCommit` decides.
+priv fn is_breaking_commit(subject: str, body: Option<str>) -> bool {
+    is_breaking_subject(subject) || has_breaking_footer(body ?? "")
+}
+
+/// Where a breaking note that starts at `from` ends: the first `\n[\t ]*\n` after its first
+/// character, or the end of the body.
+priv fn note_end(body: str, from: u64) -> u64 {
+    loop (e: u64 = from + 1) {
+        if e >= body.len() { break body.len() }
+        if body.byte(e) == '\n' {
+            let next = loop (i: u64 = e + 1) {
+                if i >= body.len() || (body.byte(i) != ' ' && body.byte(i) != '\t') { break i }
+                continue(i + 1)
+            }
+            if next < body.len() && body.byte(next) == '\n' { break e }
+        }
+        continue(e + 1)
+    }
+}
+
+/// `text` with every run of white space made one space, trimmed.
+priv fn collapse_space(text: str) -> str {
+    let out = ""
+    let pending = false
+    let at = 0
+    loop {
+        if at >= text.len() { break }
+        let (c, width) = char_at(text, at)
+        if is_js_space(c) {
+            pending = true
+        } else {
+            if pending && !out.is_empty() { out.push(" ") }
+            pending = false
+            out.push(text[at..at + width])
+        }
+        at = at + width
+    }
+    out
+}
+
+/// The breaking-change notes of `body`, as `breakingNotes` extracts them.
+priv fn breaking_notes(body: Option<str>) -> Vec<str> {
+    let out: Vec<str> = []
+    let text: str = body ?? ""
+    if text.is_empty() { return out }
+    let starts = line_starts(text)
+    let resume: u64 = 0
+    for at in starts {
+        if at < resume || at > text.len() { continue }
+        let .Some(from) = footer_text_at(text, at) else { continue }
+        let end = note_end(text, from)
+        let note = collapse_space(text[from..end])
+        if !note.is_empty() { out.push(note) }
+        resume = end
+    }
+    out
+}
+
+/// The commit `hash` with `subject` by `author`, read as a conventional commit; an unknown type
+/// becomes `other` with the whole subject as its message.
+priv fn parse_git_commit(hash: str, subject: str, author: str) -> GitCommit {
+    let c = parse_conventional(subject)
+    let base = GitCommit { hash: hash.clone(), subject: subject.clone(), author: author.clone(), kind: OTHER_COMMIT_TYPE.clone(), message: subject.clone() }
+    if c is .Some(conv) {
+        base.breaking = conv.bang
+        let kind = conv.kind.lower()
+        if contains_str(KNOWN_COMMIT_TYPES, kind) {
+            base.kind = kind
+            base.scope = conv.scope.clone()
+            base.message = conv.message.clone()
+        }
+    }
+    base
+}
+
+/// `c` with the body `body`, its breaking status recomputed from the subject and the new body.
+priv fn with_body(c: GitCommit, move body: Option<str>) -> GitCommit {
+    let out = c.clone()
+    let bang: bool = match parse_conventional(c.subject) {
+        .Some(conv) => conv.bang,
+        .None => false,
+    }
+    out.breaking = bang || has_breaking_footer(body ?? "")
+    out.body = body
+    out
+}
+
+priv fn short_hash(hash: str) -> str {
+    if hash.len() <= SHORT_HASH_LENGTH { return hash.clone() }
+    let short: str = hash[..SHORT_HASH_LENGTH].clone()
+    short
+}
+
+/// The stone record of `c` for `packages`, as `Commit.toInfo` makes it.
+priv fn commit_info(c: GitCommit, move packages: Vec<str>) -> StoneCommit {
+    stone_commit(short_hash(c.hash), c.subject, move c.body.clone(), c.kind, move c.scope.clone(), c.message, move packages)
+}

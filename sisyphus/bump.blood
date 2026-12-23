@@ -1,0 +1,262 @@
+namespace sisyphus
+
+pub const PRERELEASE_TAG_HINT: str = "Start with a letter and use only letters or numbers"
+pub const INVALID_PRERELEASE_TAG: str = "Invalid prerelease tag"
+pub const DEFAULT_SNAPSHOT_TAG: str = "nightly"
+pub const SNAPSHOT_PREFIX: str = "0.0.0-"
+pub const SNAPSHOT_DATE_LENGTH: u64 = 14
+pub const EXIT_TAG: str = "Exit"
+
+/// How far a release moves a package's version, highest first.
+@derive(Copy, Eq)
+pub enum Bump {
+    Major,
+    Minor,
+    Patch,
+    Dependency,
+    Snapshot,
+}
+
+pub const BUMP_ORDER: [Bump; 5] = [Bump.Major, Bump.Minor, Bump.Patch, Bump.Dependency, Bump.Snapshot]
+
+priv fn bump_name(b: Bump) -> str {
+    match b {
+        .Major => "major",
+        .Minor => "minor",
+        .Patch => "patch",
+        .Dependency => "dependency",
+        .Snapshot => "snapshot",
+    }
+}
+
+priv fn bump_emoji(b: Bump) -> str {
+    match b {
+        .Major => "🚨",
+        .Minor => "✨",
+        .Patch => "🐛",
+        .Dependency => "📦",
+        .Snapshot => "📸",
+    }
+}
+
+priv fn bump_rank(b: Bump) -> u64 {
+    match b {
+        .Major => 0,
+        .Minor => 1,
+        .Patch => 2,
+        .Dependency => 3,
+        .Snapshot => 4,
+    }
+}
+
+/// The bump called `name`.
+priv fn bump_of(name: str) -> Option<Bump> {
+    for b in BUMP_ORDER {
+        if bump_name(b) == name { return .Some(b) }
+    }
+    .None
+}
+
+/// The bump called `name`, or the `Unknown bump type` failure.
+priv fn parse_bump(name: str) -> Bump fails { Fault } {
+    let .Some(b) = bump_of(name) else {
+        fail fault(EXIT_TAG, "Unknown bump type \"$name\"", "Use major, minor, patch, dependency, or snapshot")
+    }
+    b
+}
+
+/// The higher of `a` and `b`; a tie keeps `a`.
+priv fn higher_bump(a: Bump, b: Bump) -> Bump {
+    if bump_rank(a) <= bump_rank(b) { a } else { b }
+}
+
+/// Whether `tag` is a prerelease tag: a letter, then letters or digits.
+priv fn is_prerelease_tag(tag: str) -> bool {
+    if tag.is_empty() || !is_letter(tag.byte(0)) { return false }
+    for i in 0..tag.len() {
+        let b = tag.byte(i)
+        if !is_letter(b) && !is_digit(b) { return false }
+    }
+    true
+}
+
+priv fn require_prerelease_tag(tag: str) fails { Fault } {
+    if !is_prerelease_tag(tag) { fail fault(EXIT_TAG, INVALID_PRERELEASE_TAG, PRERELEASE_TAG_HINT) }
+}
+
+/// Whether `version` is a snapshot version, `0.0.0-<tag>-<14 or more digits>`.
+priv fn is_snapshot_version(version: str) -> bool {
+    if !version.starts_with(SNAPSHOT_PREFIX) { return false }
+    let rest: str = version[SNAPSHOT_PREFIX.len()..].clone()
+    for i in 0..rest.len() {
+        let b = rest.byte(i)
+        if !is_ident_byte(b) && b != '.' { return false }
+    }
+    let dash: u64 = rest.rfind("-") ?? 0
+    let digits: str = rest[dash + 1..].clone()
+    dash > 0 && digits.len() >= SNAPSHOT_DATE_LENGTH && all_digits(digits)
+}
+
+priv fn pad(n: u64, width: u64) -> str {
+    let text = "$n"
+    loop {
+        if text.len() >= width { break }
+        text = "0$text"
+    }
+    text
+}
+
+/// The UTC time of the clock as `YYYYMMDDHHMMSS`.
+priv fn snapshot_stamp() -> str needs { std.sys.Clock } {
+    let t = std.time.utc(std.sys.Clock.wall())
+    let d = t.date
+    let h = t.time
+    "${pad(d.year.to_u64(), 4)}${pad(d.month.to_u64(), 2)}${pad(d.day.to_u64(), 2)}${pad(h.hour.to_u64(), 2)}${pad(h.minute.to_u64(), 2)}${pad(h.second.to_u64(), 2)}"
+}
+
+priv fn release_of(b: Bump) -> Release {
+    match b {
+        .Major => .Major,
+        .Minor => .Minor,
+        _ => .Patch,
+    }
+}
+
+/// The version `version` moves to under `bump`, as `VersionCalculator.bump` computes it:
+/// `tag` puts it on a prerelease channel, and `graduating` takes an untagged dependency bump out
+/// of its channel instead of continuing it.
+priv fn bump_version(version: str, bump: Bump, tag: Option<str>, graduating: bool) -> str needs { std.sys.Clock } fails { Fault } {
+    if tag is .Some(t) { require_prerelease_tag(t)? }
+    if bump == .Snapshot {
+        let name: str = tag ?? DEFAULT_SNAPSHOT_TAG.clone()
+        return "$SNAPSHOT_PREFIX$name-${snapshot_stamp()}"
+    }
+    let operation = "apply a ${bump_name(bump)} bump"
+    if is_snapshot_version(version) {
+        fail fault(EXIT_TAG, "Cannot $operation to snapshot version $version", "Restore the package version from its last real release before releasing it again")
+    }
+    let current = require_semver(version, operation)?
+    let effective = resolve_tag(current, bump, tag, graduating)?
+    let target = increment(current, release_of(bump))
+    let next: Semver = match effective {
+        .Some(t) => apply_prerelease(target, current, t, version)?,
+        .None => target,
+    }
+    let next_version = format_semver(next)
+    if compare_semver(next, current) <= 0 {
+        fail fault(EXIT_TAG, "A ${bump_name(bump)} bump would move $version to $next_version, which is not a later version", "Prerelease tags must increase in semver precedence (alpha < beta < rc)")
+    }
+    next_version
+}
+
+priv fn resolve_tag(current: Semver, bump: Bump, tag: Option<str>, graduating: bool) -> Option<str> fails { Fault } {
+    if tag is .Some(t) { return .Some(t.clone()) }
+    if graduating || bump != .Dependency { return .None }
+    let current_tag = prerelease_tag(current)
+    if current_tag.is_none() && is_prerelease(current) {
+        fail fault(EXIT_TAG, "Cannot continue the prerelease of ${format_semver(current)}", "Set the package version to a <tag>.<number> prerelease, or roll a graduating release to leave the channel")
+    }
+    current_tag
+}
+
+priv fn apply_prerelease(target: Semver, current: Semver, tag: str, version: str) -> Semver fails { Fault } {
+    require_prerelease_tag(tag)?
+    if !same_core(target, current) { return with_prerelease(target, tag, 0) }
+    let counter = prerelease_counter(current)
+    if prerelease_tag(current) == .Some(tag.clone()) && counter is .Some(n) {
+        return with_prerelease(target, tag, n + 1)
+    }
+    let first_is_tag: bool = !current.pre.is_empty() && current.pre[0] == Ident.Text(tag.clone())
+    if first_is_tag {
+        fail fault(EXIT_TAG, "Cannot continue the \"$tag\" prerelease from $version", "Set the package version to ${target.major}.${target.minor}.${target.patch}-$tag.<number> first")
+    }
+    with_prerelease(target, tag, 0)
+}
+
+/// `name@version => new_version <emoji>`, computing the new version when it is not given.
+priv fn format_label(name: str, version: str, bump: Bump, tag: Option<str>, new_version: Option<str>) -> str needs { std.sys.Clock } fails { Fault } {
+    let next: str = match new_version {
+        .Some(v) => v.clone(),
+        .None => bump_version(version, bump, tag, false)?,
+    }
+    "$name@$version => $next ${bump_emoji(bump)}"
+}
+
+/// A package with the bump a release gives it and the version it moves to.
+pub struct Bumped {
+    pub pkg: Package
+    pub bump: Bump
+    pub tag: Option<str> = .None
+    pub new_version: str
+}
+
+/// `name@version`, or the bump label of `b`.
+priv fn bumped_label(b: Bumped) -> str {
+    "${b.pkg.name}@${b.pkg.version} => ${b.new_version} ${bump_emoji(b.bump)}"
+}
+
+priv fn is_prerelease_version(version: str) -> bool {
+    match parse_semver(version) {
+        .Some(v) => is_prerelease(v),
+        .None => false,
+    }
+}
+
+priv fn package_named(packages: [Package], name: str) -> Option<Package> {
+    for p in packages {
+        if p.name == name { return .Some(p.clone()) }
+    }
+    .None
+}
+
+/// The packages that leave their prerelease channel in an untagged release of `s`: explicitly
+/// bumped prerelease packages, then, transitively through the sections in `kinds`, the
+/// prerelease packages bumped as dependents of a package that leaves.
+priv fn graduating_packages(s: Stone, packages: [Package], kinds: [str]) -> Vec<str> {
+    let out: Vec<str> = []
+    if s.tag.is_some() { return out }
+    for b in [Bump.Major, Bump.Minor, Bump.Patch] {
+        for name in packages_of(s, b) {
+            let pkg = package_named(packages, name)
+            if pkg is .Some(p) && is_prerelease_version(p.version) { push_unique(mut out, name) }
+        }
+    }
+    let candidates: Vec<Package> = []
+    for name in s.dependency {
+        let pkg = package_named(packages, name)
+        if pkg is .Some(p) && is_prerelease_version(p.version) { candidates.push(p) }
+    }
+    loop {
+        let changed = false
+        for p in candidates {
+            if out.contains(p.name) { continue }
+            let joins = false
+            for d in p.deps {
+                if contains_str(kinds, d.kind) && out.contains(d.name) { joins = true }
+            }
+            if !joins { continue }
+            out.push(p.name.clone())
+            changed = true
+        }
+        if !changed { break }
+    }
+    out
+}
+
+/// The packages `s` releases with their bumps, as `Package.applyStone` gives them: known packages
+/// only, each once at its highest requested bump, in bump order.
+priv fn apply_stone(s: Stone, packages: [Package], kinds: [str]) -> Vec<Bumped> needs { std.sys.Clock } fails { Fault } {
+    let graduating = graduating_packages(s, packages, kinds)
+    let seen: Vec<str> = []
+    let out: Vec<Bumped> = []
+    for b in BUMP_ORDER {
+        for name in packages_of(s, b) {
+            if seen.contains(name) { continue }
+            let .Some(pkg) = package_named(packages, name) else { continue }
+            seen.push(name.clone())
+            let next = bump_version(pkg.version, b, s.tag, graduating.contains(name))?
+            out.push(Bumped { pkg, bump: b, tag: s.tag.clone(), new_version: next })
+        }
+    }
+    out
+}

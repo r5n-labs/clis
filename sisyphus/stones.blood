@@ -1,0 +1,271 @@
+namespace sisyphus
+
+pub const STONE_FILE_SUFFIX: str = ".json"
+
+/// Whether `id` is a safe stone id: a letter or digit, then letters, digits, `_` or `-`, so it
+/// names a direct child of the stones directory.
+priv fn is_stone_id(id: str) -> bool {
+    if id.is_empty() || !(is_letter(id.byte(0)) || is_digit(id.byte(0))) { return false }
+    for i in 0..id.len() {
+        let b = id.byte(i)
+        if !is_letter(b) && !is_digit(b) && b != '_' && b != '-' { return false }
+    }
+    true
+}
+
+priv fn require_stone_id(id: str) fails { Fault } {
+    if !is_stone_id(id) { fail fault(ERROR_TAG, "Invalid stone ID \"$id\"", "") }
+}
+
+/// Whether `ts` has the shape of an archive timestamp, `YYYY-MM-DDTHH-MM-SS-mmmZ`.
+priv fn is_release_timestamp(ts: str) -> bool {
+    let shape = "dddd-dd-ddTdd-dd-dd-dddZ"
+    if ts.len() != shape.len() { return false }
+    for i in 0..ts.len() {
+        let want = shape.byte(i)
+        let got = ts.byte(i)
+        let ok = if want == 'd' { is_digit(got) } else { got == want }
+        if !ok { return false }
+    }
+    true
+}
+
+/// The absolute stones directory of the project at `root`.
+priv fn stones_path(root: str, config: Config) -> str {
+    std.path.join(root, stones_dir(config))
+}
+
+/// The file of the stone `id`, refusing an id that could leave the stones directory.
+priv fn stone_file(root: str, config: Config, id: str) -> str fails { Fault } {
+    require_stone_id(id)?
+    std.path.join(stones_path(root, config), "$id$STONE_FILE_SUFFIX")
+}
+
+/// The archive directory of `timestamp`, refusing anything but an archive timestamp.
+priv fn archive_path(root: str, config: Config, timestamp: str) -> str fails { Fault } {
+    if !is_release_timestamp(timestamp) { fail fault(ERROR_TAG, "Invalid released stone timestamp \"$timestamp\"", "") }
+    std.path.join(std.path.join(root, released_dir(config)), timestamp)
+}
+
+priv fn storage_fault(action: str, path: str, kind: std.sys.IoKind) -> Fault {
+    Fault { tag: "StoneStorage", message: "Could not $action $path: ${kind.message()}", hint: "Check the permissions of the Sisyphus directory", causes: [kind.message()] }
+}
+
+/// The names in `dir`, none when it does not exist.
+priv fn names_in(dir: str) -> Vec<str> needs { std.sys.Fs } fails { Fault } {
+    let entries: Vec<std.sys.DirEntry> = try { std.sys.Fs.list(dir)? } catch {
+        std.sys.IoError { kind, .. } => {
+            if kind is .NotFound { return [] }
+            fail storage_fault("list", dir, kind)
+        },
+    }
+    let out: Vec<str> = []
+    for e in entries {
+        out.push(e.name.clone())
+    }
+    out
+}
+
+priv fn json_names(names: [str]) -> Vec<str> {
+    let out: Vec<str> = []
+    for n in names {
+        if n.ends_with(STONE_FILE_SUFFIX) { out.push(n.clone()) }
+    }
+    out.sort()
+    out
+}
+
+priv fn id_of_file(file: str) -> str {
+    let id: str = file[..file.len() - STONE_FILE_SUFFIX.len()].clone()
+    id
+}
+
+/// The ids of the pending stones, sorted; a file whose name is not a safe id fails before any
+/// stone is read.
+priv fn stone_ids(root: str, config: Config) -> Vec<str> needs { std.sys.Fs } fails { Fault } {
+    let out: Vec<str> = []
+    for file in json_names(names_in(stones_path(root, config))?) {
+        let id = id_of_file(file)
+        if !is_stone_id(id) {
+            fail fault(EXIT_TAG, "Invalid stone ID \"$id\" from stone file $file in ${stones_dir(config)}", "Remove or rename the file; stone files must match <seq>-<hash>.json")
+        }
+        out.push(id)
+    }
+    out.sort()
+    out
+}
+
+/// `String(value)` for the id a stone file holds.
+priv fn js_string(value: Option<std.json.Value>) -> str {
+    match value {
+        .None => "undefined",
+        .Some(v) => match v.as_str() {
+            .Some(s) => s.clone(),
+            .None => std.json.encode(v),
+        },
+    }
+}
+
+/// The stone in the file `path`, which must hold the id `id`.
+priv fn read_stone_file(path: str, id: str) -> Stone needs { std.sys.Fs } fails { Fault } {
+    let text: str = try { std.sys.Fs.read_text(path)? } catch {
+        std.sys.IoError { kind, .. } => fail storage_fault("read", path, kind),
+        std.Malformed { .. } => fail fault(EXIT_TAG, "Failed to parse stone file $path", "Remove or fix the file"),
+    }
+    let doc: std.json.Value = try { std.json.Value.parse(text)? } catch {
+        std.json.Bad { .. } => fail fault(EXIT_TAG, "Failed to parse stone file $path", "Remove or fix the file"),
+    }
+    if !is_object(doc) { fail fault(EXIT_TAG, "Stone file $path is not a JSON object", "Remove or fix the file") }
+    let found = field(doc, "id")
+    let matches: bool = match found {
+        .Some(v) => v.as_str() == .Some(id.clone()),
+        .None => false,
+    }
+    if !matches { fail fault(EXIT_TAG, "Stone file ID mismatch: expected \"$id\", found \"${js_string(found)}\"", "Fix $path") }
+    stone_from_json(id, doc)?
+}
+
+/// The pending stone `id`, `.None` when it has no file.
+priv fn get_stone(root: str, config: Config, id: str) -> Option<Stone> needs { std.sys.Fs } fails { Fault } {
+    let path = stone_file(root, config, id)?
+    if !(std.sys.Fs.exists(path) ?? false) { return .None }
+    .Some(read_stone_file(path, id)?)
+}
+
+/// Every pending stone in id order.
+priv fn list_stones(root: str, config: Config) -> Vec<Stone> needs { std.sys.Fs } fails { Fault } {
+    let out: Vec<Stone> = []
+    for id in stone_ids(root, config)? {
+        if get_stone(root, config, id)? is .Some(s) { out.push(s) }
+    }
+    out
+}
+
+/// Writes `s` to its file in the stones directory, made when missing.
+priv fn save_stone(root: str, config: Config, s: Stone) needs { std.sys.Fs } fails { Fault } {
+    let dir = stones_path(root, config)
+    let path = stone_file(root, config, s.id)?
+    try {
+        std.sys.Fs.make_dir_all(dir)?
+        std.sys.Fs.write_atomic(path, std.bytes.of_str(stone_text(s)))?
+    } catch {
+        std.sys.IoError { kind, .. } => fail storage_fault("write", path, kind),
+    }
+}
+
+/// Removes the pending stone `id`; a stone already gone is not an error.
+priv fn delete_stone(root: str, config: Config, id: str) needs { std.sys.Fs } fails { Fault } {
+    let path = stone_file(root, config, id)?
+    try { std.sys.Fs.remove(path)? } catch {
+        std.sys.IoError { kind, .. } => {
+            if kind is .NotFound { return }
+            fail storage_fault("delete", path, kind)
+        },
+    }
+}
+
+/// Creates and saves a stone from `data` under the next id.
+priv fn add_stone(root: str, config: Config, data: Stone) -> Stone needs { std.sys.Fs, std.sys.Random } fails { Fault } {
+    let count = stone_ids(root, config)?.len()
+    let s = create_stone(data, count)?
+    save_stone(root, config, s)?
+    s
+}
+
+/// The clock's UTC time as an archive timestamp, `YYYY-MM-DDTHH-MM-SS-mmmZ`.
+priv fn release_timestamp() -> str needs { std.sys.Clock } {
+    let wall = std.sys.Clock.wall()
+    let t = std.time.utc(wall)
+    let d = t.date
+    let h = t.time
+    let ms: u64 = (h.nano / 1000000).to_u64()
+    "${pad(d.year.to_u64(), 4)}-${pad(d.month.to_u64(), 2)}-${pad(d.day.to_u64(), 2)}T${pad(h.hour.to_u64(), 2)}-${pad(h.minute.to_u64(), 2)}-${pad(h.second.to_u64(), 2)}-${pad(ms, 3)}Z"
+}
+
+/// Moves the planned `stones` into a new archive directory, writing each as planned rather than
+/// as its file holds it, and returns the archive's timestamp (`""` for no stones).
+priv fn archive_stones(root: str, config: Config, stones: [Stone]) -> str needs { std.sys.Fs, std.sys.Clock } fails { Fault } {
+    if stones.is_empty() { return "" }
+    let timestamp = release_timestamp()
+    let dir = archive_path(root, config, timestamp)?
+    try { std.sys.Fs.make_dir_all(dir)? } catch {
+        std.sys.IoError { kind, .. } => fail storage_fault("create", dir, kind),
+    }
+    for s in stones {
+        let source = stone_file(root, config, s.id)?
+        if !(std.sys.Fs.exists(source) ?? false) { continue }
+        let dest = std.path.join(dir, "${s.id}$STONE_FILE_SUFFIX")
+        try { std.sys.Fs.write_atomic(dest, std.bytes.of_str(stone_text(s)))? } catch {
+            std.sys.IoError { kind, .. } => fail storage_fault("write", dest, kind),
+        }
+        delete_stone(root, config, s.id)?
+    }
+    timestamp
+}
+
+priv fn listed(names: [str]) -> str {
+    if names.is_empty() { "no stones" } else { join(names, ", ") }
+}
+
+/// The stones archived under `timestamp`. With `expected` ids the archive must hold exactly
+/// those files and every one must read; without, an unreadable file is skipped and described in
+/// `warnings`.
+priv fn released_stones(root: str, config: Config, timestamp: str, expected: Option<Vec<str>>, mut warnings: Vec<str>) -> Vec<Stone> needs { std.sys.Fs } fails { Fault } {
+    let dir = archive_path(root, config, timestamp)?
+    if !(std.sys.Fs.exists(dir) ?? false) { return [] }
+    let files = json_names(names_in(dir)?)
+    if expected is .Some(ids) {
+        let want: Vec<str> = []
+        for id in ids {
+            require_stone_id(id)?
+            want.push("$id$STONE_FILE_SUFFIX")
+        }
+        want.sort()
+        if want != files {
+            fail fault(ERROR_TAG, "Released stone archive $timestamp does not match currentRelease: expected ${listed(want)}, found ${listed(files)}", "")
+        }
+    }
+    let out: Vec<Stone> = []
+    for file in files {
+        let read = try {
+            let id = id_of_file(file)
+            require_stone_id(id)?
+            read_stone_file(std.path.join(dir, file), id)?
+        }
+        match read {
+            .Ok(s) => out.push(s),
+            .Err(f) => {
+                if expected.is_some() { fail f }
+                warnings.push("Failed to parse stone \"$file\": ${f.message}")
+            },
+        }
+    }
+    out
+}
+
+/// For each commit hash the pending stones record, the packages they already cover.
+priv fn tracked_commit_packages(root: str, config: Config) -> Vec<(str, Vec<str>)> needs { std.sys.Fs } fails { Fault } {
+    let out: Vec<(str, Vec<str>)> = []
+    for s in list_stones(root, config)? {
+        for c in s.commits {
+            let at: Option<u64> = out.find_index(|e| e.0 == c.hash)
+            match at {
+                .Some(i) => {
+                    for p in c.packages {
+                        push_unique(mut out[i].1, p)
+                    }
+                },
+                .None => out.push((c.hash.clone(), c.packages.clone())),
+            }
+        }
+    }
+    out
+}
+
+/// The packages the pending stones cover for the commit `hash`.
+priv fn covered_packages(tracked: [(str, Vec<str>)], hash: str) -> Vec<str> {
+    for t in tracked {
+        if t.0 == hash { return t.1.clone() }
+    }
+    []
+}

@@ -25,3 +25,64 @@ priv fn fault_of<T>(move r: Result<T, Fault>) -> Fault {
 priv fn doc_of(text: str) -> std.json.Value {
     std.json.Value.parse(text) ?? std.json.Value.Null
 }
+
+/// A clock whose wall time stands still at `ns` nanoseconds after the epoch.
+priv layer FixedWall(ns: i64): std.sys.Clock {
+    fn now() -> u64 { 0 }
+    fn wall() -> std.time.Timestamp { std.time.Timestamp { ns } }
+    fn zone_offset(_t: std.time.Timestamp) -> i64 fails { std.sys.IoError } { 0 }
+    fn sleep(_d: std.time.Duration) { () }
+}
+
+/// 2026-08-05T12:34:56.789Z, the wall time of the tests that need one.
+priv const TEST_WALL_NS: i64 = 1785933296789000000
+
+/// The environment of git in tests: the real PATH, no global or system config, and only local
+/// file remotes, as the TypeScript test preload allows.
+priv fn git_test_env() -> Vec<str> needs { std.sys.Env } {
+    let path: str = std.sys.Env.var("PATH") ?? "/usr/bin:/bin"
+    ["PATH=$path", "HOME=/nonexistent", "GIT_CONFIG_GLOBAL=/dev/null", "GIT_CONFIG_NOSYSTEM=1", "GIT_CONFIG_COUNT=2", "GIT_CONFIG_KEY_0=protocol.allow", "GIT_CONFIG_VALUE_0=never", "GIT_CONFIG_KEY_1=protocol.file.allow", "GIT_CONFIG_VALUE_1=user", "LC_ALL=C"]
+}
+
+/// `git <args>` in `dir`, trimmed, failing the test when git fails.
+priv fn tgit(dir: str, args: [str]) -> str needs { std.sys.Process, Child } fails { Fault } {
+    js_trim(git_out(dir, args)?)
+}
+
+/// A fixture package: its name, version and `workspace:` dependencies by section.
+priv fn fixture_package_json(name: str, deps: [(str, str)]) -> str {
+    let sections: Vec<str> = []
+    for kind in DEPENDENCY_KINDS {
+        let entries: Vec<str> = []
+        for d in deps {
+            if d.0 == kind { entries.push("    ${quote(d.1)}: \"workspace:*\"") }
+        }
+        if !entries.is_empty() { sections.push("  ${quote(kind)}: {\n${join(entries, ",\n")}\n  }") }
+    }
+    let head: str = if sections.is_empty() { "" } else { "${join(sections, ",\n")},\n" }
+    "{\n$head  \"name\": ${quote(name)},\n  \"private\": true,\n  \"version\": \"1.0.0\"\n}\n"
+}
+
+/// The last segment of a package name, its fixture directory under `packages/`.
+priv fn fixture_dir_name(name: str) -> str {
+    let at: u64 = name.rfind("/") ?? std.u64.MAX
+    if at == std.u64.MAX { return name.clone() }
+    let tail: str = name[at + 1..].clone()
+    tail
+}
+
+/// A workspace at `root` with `packages/*` members, as `createWorkspaceFixture` writes it.
+priv fn write_workspace(root: str, packages: [(str, Vec<(str, str)>)]) needs { std.sys.Fs } fails { std.sys.IoError } {
+    put("$root/package.json", "{\n  \"name\": \"fixture-root\",\n  \"private\": true,\n  \"version\": \"0.0.0\",\n  \"workspaces\": [\n    \"packages/*\"\n  ]\n}\n")?
+    for p in packages {
+        put("$root/packages/${fixture_dir_name(p.0)}/package.json", fixture_package_json(p.0, p.1))?
+    }
+}
+
+/// A repository at `root` on `main` with the fixture identity and no signing.
+priv fn init_repo(root: str) needs { std.sys.Process, Child } fails { Fault } {
+    let _ = tgit(root, ["init", "-q", "-b", "main"])?
+    let _ = tgit(root, ["config", "user.name", "Fixture"])?
+    let _ = tgit(root, ["config", "user.email", "fixture@example.invalid"])?
+    let _ = tgit(root, ["config", "commit.gpgsign", "false"])?
+}

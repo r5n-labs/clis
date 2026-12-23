@@ -1,0 +1,308 @@
+namespace sisyphus
+
+/// The analysis fixture: `@fixture/foo`, and `@fixture/bar` depending on it when `linked`, both
+/// committed; returns the base commit. A later `fix:` commit touches both packages.
+priv fn analysis_fixture(root: str, linked: bool) -> str needs { std.sys.Fs, std.sys.Process, Child } fails { Fault } {
+    let bar_deps: Vec<(str, str)> = if linked { [("dependencies", "@fixture/foo")] } else { [] }
+    try {
+        write_workspace(root, [("@fixture/foo", []), ("@fixture/bar", bar_deps)])?
+        put("$root/packages/foo/src/index.ts", "export const foo = 1;\n")?
+        put("$root/packages/bar/src/index.ts", "export const bar = 1;\n")?
+    } catch {
+        std.sys.IoError { kind, .. } => fail fault("Fixture", kind.message(), ""),
+    }
+    init_repo(root)?
+    let _ = tgit(root, ["add", "package.json", "packages"])?
+    let _ = tgit(root, ["commit", "-q", "-m", "chore: initialize fixture"])?
+    let base = tgit(root, ["rev-parse", "HEAD"])?
+    change_both(root, "2", "fix: update both packages")?
+    base
+}
+
+priv fn change_both(root: str, n: str, message: str) needs { std.sys.Fs, std.sys.Process, Child } fails { Fault } {
+    try {
+        put("$root/packages/foo/src/index.ts", "export const foo = $n;\n")?
+        put("$root/packages/bar/src/index.ts", "export const bar = $n;\n")?
+    } catch {
+        std.sys.IoError { kind, .. } => fail fault("Fixture", kind.message(), ""),
+    }
+    let _ = tgit(root, ["add", "packages"])?
+    let _ = tgit(root, ["commit", "-q", "-m", message.clone()])?
+}
+
+priv fn change_foo(root: str, n: str) needs { std.sys.Fs } fails { Fault } {
+    try { put("$root/packages/foo/src/index.ts", "export const foo = $n;\n")? } catch {
+        std.sys.IoError { kind, .. } => fail fault("Fixture", kind.message(), ""),
+    }
+}
+
+priv fn config_since(root: str, base: str) -> Config needs { std.sys.Fs } fails { Fault } {
+    let c = load_config(root)?
+    c.last_stone.commit = base.clone()
+    c
+}
+
+priv fn group_summary(groups: [CommitGroup]) -> Vec<str> {
+    let out: Vec<str> = []
+    for g in groups {
+        out.push("${bump_name(g.bump)} ${join(g.packages, ",")}")
+    }
+    out
+}
+
+test "commits: a filtered analysis attributes the commit to the filtered packages only" {
+    provide { std.sys.Host } {
+        let env = git_test_env()
+        provide { Child.Fixed(env) } {
+            let t = std.r#test.TempDir.with_prefix("sis-analyze")?
+            defer std.r#test.TempDir.close_quiet(move t)
+            let root = t.path()
+            let base = analysis_fixture(root, true)?
+            let c = config_since(root, base)?
+            let groups = analyze_commits(root, c, "foo", false)?
+            assert group_summary(groups) == ["patch @fixture/foo"]
+            assert groups[0].commits[0].packages == ["@fixture/foo"]
+            assert groups[0].message == section_message(c, parse_git_commit("x", "fix: x", "a"))
+            let all = analyze_commits(root, c, "", false)?
+            assert group_summary(all) == ["patch @fixture/bar,@fixture/foo"]
+        }
+    }
+}
+
+test "commits: release commits are skipped by the customised template and their package-list body" {
+    provide { std.sys.Host } {
+        let env = git_test_env()
+        provide { Child.Fixed(env) } {
+            let t = std.r#test.TempDir.with_prefix("sis-release-skip")?
+            defer std.r#test.TempDir.close_quiet(move t)
+            let root = t.path()
+            let _ = analysis_fixture(root, true)?
+            let c = config_since(root, tgit(root, ["rev-parse", "HEAD"])?)?
+            c.commit.message = "{message}"
+            change_both(root, "3", "feat: ship it\n\n- @fixture/foo@1.1.0\n- @fixture/bar@1.1.0")?
+            assert analyze_commits(root, c, "", false)?.is_empty()
+            let head = tgit(root, ["rev-parse", "HEAD"])?
+            c.last_stone.commit = head
+            c.commit.message = "ship {versions}"
+            change_foo(root, "4")?
+            let _ = tgit(root, ["commit", "-q", "-am", "ship @fixture/foo@1.1.0, @fixture/bar@1.1.0\n\n- @fixture/foo@1.1.0\n- @fixture/bar@1.1.0\n\nFeatures\n- add retries [foo]"])?
+            assert analyze_commits(root, c, "", false)?.is_empty()
+            change_foo(root, "5")?
+            let _ = tgit(root, ["commit", "-q", "-am", "ship tweak\n\nFeatures\n- add retries"])?
+            assert analyze_commits(root, c, "", false)?.len() == 1
+        }
+    }
+}
+
+test "commits: a placeholder-only template still analyses ordinary commits" {
+    provide { std.sys.Host } {
+        let env = git_test_env()
+        provide { Child.Fixed(env) } {
+            let t = std.r#test.TempDir.with_prefix("sis-template")?
+            defer std.r#test.TempDir.close_quiet(move t)
+            let root = t.path()
+            let base = analysis_fixture(root, true)?
+            let c = config_since(root, base)?
+            c.commit.message = "{message}"
+            let groups = analyze_commits(root, c, "", false)?
+            assert groups.len() == 1 && groups[0].message == "Bug fixes"
+        }
+    }
+}
+
+test "commits: skip rules drop commits by author and by case-insensitive patterns with lookahead" {
+    provide { std.sys.Host } {
+        let env = git_test_env()
+        provide { Child.Fixed(env) } {
+            let t = std.r#test.TempDir.with_prefix("sis-skip")?
+            defer std.r#test.TempDir.close_quiet(move t)
+            let root = t.path()
+            let base = analysis_fixture(root, true)?
+            let c = config_since(root, base)?
+            c.commits_skip.authors = ["Fixture"]
+            assert analyze_commits(root, c, "", false)?.is_empty()
+            c.commits_skip.authors = []
+            c.commits_skip.message_patterns = ["^FIX(?!\\(deps\\))"]
+            assert analyze_commits(root, c, "", false)?.is_empty()
+            c.commits_skip.message_patterns = ["^fix(?=\\(deps\\))"]
+            assert analyze_commits(root, c, "", false)?.len() == 1
+        }
+    }
+}
+
+test "commits: an invalid skip pattern fails once, even before a baseline is set" {
+    provide { std.sys.Host } {
+        let env = git_test_env()
+        provide { Child.Fixed(env) } {
+            let t = std.r#test.TempDir.with_prefix("sis-pattern")?
+            defer std.r#test.TempDir.close_quiet(move t)
+            let root = t.path()
+            let base = analysis_fixture(root, true)?
+            let c = config_since(root, base)?
+            c.commits_skip.message_patterns = ["(unclosed"]
+            let f = fault_of(try analyze_commits(root, c, "", false))
+            assert f.message == "Invalid regex pattern in commits.skip.messagePatterns: \"(unclosed\"" && f.causes.len() == 1
+            c.last_stone.commit = ""
+            assert fault_of(try analyze_commits(root, c, "", false)).message == f.message
+        }
+    }
+}
+
+test "commits: baselines are verified, an empty range stays empty and no baseline means no groups" {
+    provide { std.sys.Host } {
+        let env = git_test_env()
+        provide { Child.Fixed(env) } {
+            let t = std.r#test.TempDir.with_prefix("sis-baseline")?
+            defer std.r#test.TempDir.close_quiet(move t)
+            let root = t.path()
+            let base = analysis_fixture(root, true)?
+            let missing = fault_of(try analyze_commits(root, config_since(root, "missing-baseline")?, "", false))
+            assert missing.message == "Failed to read commits since missing-baseline" && missing.hint == BASELINE_HINT
+            assert fault_of(try commits_since(root, .Some("--output=/tmp/x"))).message == "Failed to read commits since --output=/tmp/x"
+            assert commits_since(root, .Some(tgit(root, ["rev-parse", "HEAD"])?))?.is_empty()
+            assert fault_of(try commits_since(root, .Some(""))).message == "Failed to read commits since "
+            assert analyze_commits(root, config_since(root, "")?, "", false)?.is_empty()
+            assert commits_since(root, .None)?.len() == 2
+            assert commits_since(root, .Some(base))?.len() == 1
+        }
+    }
+}
+
+test "commits: unusual file names are attributed to their package" {
+    provide { std.sys.Host } {
+        let env = git_test_env()
+        provide { Child.Fixed(env) } {
+            let t = std.r#test.TempDir.with_prefix("sis-unusual")?
+            defer std.r#test.TempDir.close_quiet(move t)
+            let root = t.path()
+            let _ = analysis_fixture(root, true)?
+            for name in ["żółw.ts", "line\nbreak.ts", "tab\tname.ts"] {
+                let c = config_since(root, tgit(root, ["rev-parse", "HEAD"])?)?
+                let file = "packages/foo/src/$name"
+                put("$root/$file", "export const added = true;\n")?
+                let _ = tgit(root, ["add", "--", file.clone()])?
+                let _ = tgit(root, ["commit", "-q", "-m", "feat: add unusual path"])?
+                let groups = analyze_commits(root, c, "", false)?
+                assert group_summary(groups) == ["minor @fixture/foo"] && groups[0].commits[0].packages == ["@fixture/foo"]
+            }
+        }
+    }
+}
+
+test "commits: ranges and single commits keep framing, bodies and exact paths" {
+    provide { std.sys.Host } {
+        let env = git_test_env()
+        provide { Child.Fixed(env) } {
+            let t = std.r#test.TempDir.with_prefix("sis-framing")?
+            defer std.r#test.TempDir.close_quiet(move t)
+            let root = t.path()
+            let _ = analysis_fixture(root, true)?
+            let baseline = tgit(root, ["rev-parse", "HEAD"])?
+            let subject = "fix: preserve \u{1f} separators"
+            let body = "Details\u{1f}with separators\n\nAnother paragraph"
+            let files = ["\nleading", "packages/foo/src/\u{1f}", "packages/foo/src/żółw.ts", "trailing \t"]
+            let _ = tgit(root, ["commit", "-q", "--allow-empty", "-m", "chore: empty before"])?
+            for f in files {
+                put("$root/$f", "changed\n")?
+            }
+            let _ = tgit(root, ["add", "--", files[0].clone(), files[1].clone(), files[2].clone(), files[3].clone()])?
+            let _ = tgit(root, ["commit", "-q", "-m", subject.clone(), "-m", body.clone()])?
+            let hash = tgit(root, ["rev-parse", "HEAD"])?
+            let _ = tgit(root, ["commit", "-q", "--allow-empty", "-m", "chore: empty after"])?
+            let commits = commits_since(root, .Some(baseline))?
+            assert commits.len() == 3
+            assert commits[0].subject == "chore: empty after" && commits[0].files.is_empty()
+            assert commits[1].subject == subject && commits[1].files == files && commits[1].body == .Some(body.clone()) && commits[1].author == "Fixture"
+            assert commits[2].subject == "chore: empty before" && commits[2].files.is_empty()
+            let one = commit_from_hash(root, hash) ?? GitCommit { hash: "", subject: "", author: "", kind: "", message: "" }
+            assert one.hash == hash && one.files == files && one.body == .Some(body)
+            let initial = tgit(root, ["rev-list", "--max-parents=0", "HEAD"])?
+            let first = commit_from_hash(root, initial) ?? GitCommit { hash: "", subject: "", author: "", kind: "", message: "" }
+            assert first.files == ["package.json", "packages/bar/package.json", "packages/bar/src/index.ts", "packages/foo/package.json", "packages/foo/src/index.ts"]
+            assert commit_from_hash(root, "0000000000000000000000000000000000000000").is_none()
+        }
+    }
+}
+
+test "commits: subjects and bodies decide the bump" {
+    provide { std.sys.Host } {
+        let env = git_test_env()
+        provide { Child.Fixed(env) } {
+            let t = std.r#test.TempDir.with_prefix("sis-classify")?
+            defer std.r#test.TempDir.close_quiet(move t)
+            let root = t.path()
+            let _ = analysis_fixture(root, true)?
+            let cases: [(str, str, str, str); 6] = [
+                ("fix: update API", "Details\n\nBREAKING CHANGE: remove the old API", "major", "fix"),
+                ("fix: update API", "Refs: #123\nBREAKING-CHANGE: remove the old API", "major", "fix"),
+                ("FeAt(Api): add endpoint", "", "minor", "feat"),
+                ("FEAT!: replace API", "", "major", "feat"),
+                ("custom!: replace API", "", "major", "other"),
+                ("custom: retain fallback", "", "patch", "other"),
+            ]
+            for i in 0..cases.len() {
+                let k = cases[i]
+                let c = config_since(root, tgit(root, ["rev-parse", "HEAD"])?)?
+                change_foo(root, "${i + 10}")?
+                let _ = tgit(root, ["add", "packages/foo"])?
+                let args: Vec<str> = ["commit", "-q", "-m", k.0.clone()]
+                if !k.1.is_empty() {
+                    args.push("-m")
+                    args.push(k.1.clone())
+                }
+                let _ = tgit(root, args)?
+                let groups = analyze_commits(root, c, "", false)?
+                assert group_summary(groups) == ["${k.2} @fixture/foo"]
+                let rec = groups[0].commits[0]
+                assert rec.subject == k.0 && rec.kind == k.3
+                assert rec.body == (if k.1.is_empty() { Option<str>.None } else { .Some(k.1.clone()) })
+                if k.3 == "other" { assert rec.message == k.0 }
+            }
+        }
+    }
+}
+
+test "commits: pending stones consume a commit only for the packages they cover" {
+    provide { std.sys.Host } {
+        let env = git_test_env()
+        provide { Child.Fixed(env), std.sys.Random.Fixed } {
+            let t = std.r#test.TempDir.with_prefix("sis-dedup")?
+            defer std.r#test.TempDir.close_quiet(move t)
+            let root = t.path()
+            let base = analysis_fixture(root, false)?
+            let c = config_since(root, base)?
+            let filtered = analyze_commits(root, c, "foo", false)?
+            assert group_summary(filtered) == ["patch @fixture/foo"]
+            let _ = add_stone(root, c, Stone { id: "", message: filtered[0].message.clone(), patch: filtered[0].packages.clone(), commits: filtered[0].commits.clone() })?
+            let rest = analyze_commits(root, c, "", false)?
+            assert group_summary(rest) == ["patch @fixture/bar"] && rest[0].commits[0].packages == ["@fixture/bar"]
+            let _ = add_stone(root, c, Stone { id: "", message: rest[0].message.clone(), patch: rest[0].packages.clone(), commits: rest[0].commits.clone() })?
+            assert analyze_commits(root, c, "", false)?.is_empty()
+            assert analyze_commits(root, c, "foo", false)?.is_empty()
+        }
+    }
+}
+
+test "commits: branch ranges and merges are read from git" {
+    provide { std.sys.Host } {
+        let env = git_test_env()
+        provide { Child.Fixed(env) } {
+            let t = std.r#test.TempDir.with_prefix("sis-ranges")?
+            defer std.r#test.TempDir.close_quiet(move t)
+            let root = t.path()
+            let _ = analysis_fixture(root, true)?
+            let _ = tgit(root, ["checkout", "-q", "-b", "topic"])?
+            change_foo(root, "7")?
+            let _ = tgit(root, ["commit", "-q", "-am", "feat: on topic"])?
+            let _ = tgit(root, ["checkout", "-q", "main"])?
+            let between = commits_in_range(root, "main", "topic")?
+            assert between.len() == 1 && between[0].subject == "feat: on topic"
+            assert fault_of(try commits_in_range(root, "main", "nope")).message == "Commits between main and nope are not available locally"
+            let _ = tgit(root, ["merge", "-q", "--no-ff", "-m", "merge topic", "topic"])?
+            let merge = tgit(root, ["rev-parse", "HEAD"])?
+            let merged = commits_from_merge(root, merge)?
+            assert merged.len() == 1 && merged[0].subject == "feat: on topic"
+            assert commits_from_merge(root, tgit(root, ["rev-parse", "HEAD^1"])?)?.is_empty()
+        }
+    }
+}

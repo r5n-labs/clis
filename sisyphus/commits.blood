@@ -1,0 +1,303 @@
+namespace sisyphus
+
+pub const LOG_FORMAT: str = "--format=%x00%H%x00%s%x00%an%x00%b"
+pub const LOG_FIELD_COUNT: u64 = 4
+pub const TEMPLATE_PLACEHOLDERS: [str; 3] = ["{message}", "{packages}", "{versions}"]
+pub const BASELINE_HINT: str = "Fetch the missing commit or correct the configured baseline before creating stones"
+
+/// Commits that touch packages and ask for the same kind of release, as one stone would hold them.
+pub struct CommitGroup {
+    pub message: str
+    pub bump: Bump
+    pub packages: Vec<str> = []
+    pub commits: Vec<StoneCommit> = []
+}
+
+priv fn segment_at(segments: [str], i: u64) -> str {
+    if i < segments.len() { segments[i].clone() } else { "" }
+}
+
+/// The commits in `stdout` of `git log -z` with `LOG_FORMAT` and `--name-only`, split exactly as
+/// `Commit.readCommits` splits them.
+priv fn parse_log(stdout: str) -> Vec<GitCommit> {
+    let segments = stdout.split("\u{0}")
+    let out: Vec<GitCommit> = []
+    let cursor: u64 = 0
+    loop {
+        if cursor >= segments.len() { break }
+        cursor = cursor + 1
+        let hash = segment_at(segments, cursor)
+        let subject = segment_at(segments, cursor + 1)
+        let author = segment_at(segments, cursor + 2)
+        let body = segment_at(segments, cursor + 3)
+        cursor = cursor + LOG_FIELD_COUNT
+        let files: Vec<str> = []
+        loop {
+            if cursor >= segments.len() || segments[cursor].is_empty() { break }
+            let file: str = segments[cursor].clone()
+            cursor = cursor + 1
+            let kept: str = if files.is_empty() && file.starts_with("\n") { file[1..].clone() } else { file }
+            files.push(kept)
+        }
+        if hash.is_empty() || subject.is_empty() || author.is_empty() { continue }
+        let trimmed = js_trim(body)
+        let c = parse_git_commit(hash, subject, author)
+        c.files = files
+        out.push(with_body(c, move if trimmed.is_empty() { Option<str>.None } else { .Some(trimmed) }))
+    }
+    out
+}
+
+/// The commits `git log <args>` lists, with their files.
+priv fn read_commits(root: str, args: [str]) -> Vec<GitCommit> needs { std.sys.Process, Child } fails { Fault } {
+    let all: Vec<str> = ["log"]
+    for a in args {
+        all.push(a.clone())
+    }
+    for a in ["-z", LOG_FORMAT, "--name-only", "--root"] {
+        all.push(a.clone())
+    }
+    parse_log(git_out(root, all)?)
+}
+
+priv fn range_commits(root: str, range: str) -> Vec<GitCommit> needs { std.sys.Process, Child } fails { Fault } {
+    read_commits(root, [range.clone(), "--no-merges"])?
+}
+
+/// The commits since `baseline` (or the whole history up to HEAD for `.None`), newest first. A
+/// baseline that does not name a commit fails instead of reading the whole history.
+priv fn commits_since(root: str, baseline: Option<str>) -> Vec<GitCommit> needs { std.sys.Process, Child } fails { Fault } {
+    let .Some(base) = baseline else { return range_commits(root, "HEAD")? }
+    let read = try {
+        let resolved = js_trim(git_out(root, ["rev-parse", "--verify", "--end-of-options", "$base^{commit}"])?)
+        range_commits(root, "$resolved..HEAD")?
+    }
+    match read {
+        .Ok(list) => list,
+        .Err(f) => fail Fault { tag: EXIT_TAG, message: "Failed to read commits since $base", hint: BASELINE_HINT, causes: [f.message.clone()] },
+    }
+}
+
+/// The commits between the branches `base` and `head`, from their `origin` copies when present.
+priv fn commits_in_range(root: str, base: str, head: str) -> Vec<GitCommit> needs { std.sys.Process, Child } fails { Fault } {
+    for range in ["origin/$base..origin/$head", "$base..$head"] {
+        let read = try range_commits(root, range)
+        if read is .Ok(list) { return list }
+    }
+    fail fault(EXIT_TAG, "Commits between $base and $head are not available locally", "Run: git fetch origin $base $head")
+}
+
+/// The commit `hash` with its files, `.None` when git cannot read it.
+priv fn commit_from_hash(root: str, hash: str) -> Option<GitCommit> needs { std.sys.Process, Child } {
+    let read = try read_commits(root, ["-1", hash.clone()])
+    match read {
+        .Ok(list) => if list.is_empty() { .None } else { .Some(list[0].clone()) },
+        .Err(_) => .None,
+    }
+}
+
+/// The commits the merge commit `sha` brought in; none when it is not a merge.
+priv fn commits_from_merge(root: str, sha: str) -> Vec<GitCommit> needs { std.sys.Process, Child } fails { Fault } {
+    let r = git_run(root, ["rev-parse", "--verify", "--quiet", "$sha^2"])?
+    let tip = if r.ok { js_trim(r.stdout) } else { "" }
+    if tip.is_empty() { return [] }
+    let read = try range_commits(root, "$sha^1..$tip")
+    match read {
+        .Ok(list) => list,
+        .Err(f) => fail Fault { tag: EXIT_TAG, message: "Failed to read the commits merged by $sha", hint: "Run: git fetch --unshallow", causes: [f.message.clone()] },
+    }
+}
+
+/// The literal parts of a release-commit template around its placeholders.
+priv fn template_literals(template: str) -> Vec<str> {
+    let out: Vec<str> = []
+    let current = ""
+    let at: u64 = 0
+    loop {
+        if at >= template.len() { break }
+        let rest: str = template[at..].clone()
+        let hit: Option<str> = .None
+        for p in TEMPLATE_PLACEHOLDERS {
+            if rest.starts_with(p) { hit = .Some(p.clone()) }
+        }
+        match hit {
+            .Some(p) => {
+                out.push(current.clone())
+                current = ""
+                at = at + p.len()
+            },
+            .None => {
+                current.push(rest[..1])
+                at = at + 1
+            },
+        }
+    }
+    out.push(current)
+    out
+}
+
+/// Whether `text` has one or more characters and no line terminator, as `.+` matches it.
+priv fn fills_placeholder(text: str) -> bool {
+    !text.is_empty() && !has_line_terminator(text)
+}
+
+/// Whether `subject[from..]` matches the literals `lits[k..]`, each after a placeholder.
+priv fn literals_match(subject: str, from: u64, lits: [str], k: u64) -> bool {
+    let lit: str = lits[k].clone()
+    if k == lits.len() - 1 {
+        if subject.len() < from + lit.len() + 1 { return false }
+        let start = subject.len() - lit.len()
+        return subject[start..] == lit && fills_placeholder(subject[from..start])
+    }
+    loop (q: u64 = from + 1) {
+        if q + lit.len() > subject.len() { break false }
+        if subject[q..].starts_with(lit) && fills_placeholder(subject[from..q]) && literals_match(subject, q + lit.len(), lits, k + 1) { break true }
+        continue(q + 1)
+    }
+}
+
+/// Whether `subject` fits the release-commit template, as `^lit0.+lit1…litN$` does.
+priv fn matches_release_subject(template: str, subject: str) -> bool {
+    let lits = template_literals(template)
+    if lits.len() == 1 { return subject == lits[0] }
+    if !subject.starts_with(lits[0]) { return false }
+    literals_match(subject, lits[0].len(), lits, 1)
+}
+
+/// Whether `line` is `- <non-blank>@<non-blank>`.
+priv fn is_package_line(line: str) -> bool {
+    if !line.starts_with("- ") { return false }
+    let token: str = line[2..].clone()
+    let at = 0
+    loop {
+        if at >= token.len() { break }
+        let (c, width) = char_at(token, at)
+        if is_js_space(c) { return false }
+        at = at + width
+    }
+    let inner: str = if token.len() > 2 { token[1..token.len() - 1].clone() } else { "" }
+    inner.contains("@")
+}
+
+/// Whether `body` is the body of a release commit: package lines, then optionally a blank line
+/// and anything, as `RELEASE_COMMIT_BODY` matches it.
+priv fn is_release_body(body: str) -> bool {
+    let lines = body.split("\n")
+    if !is_package_line(lines[0]) { return false }
+    for i in 1..lines.len() {
+        if is_package_line(lines[i]) { continue }
+        return lines[i].is_empty() && i + 1 < lines.len()
+    }
+    true
+}
+
+/// The skip rules of one analysis run, compiled once.
+pub struct SkipRules {
+    pub authors: Vec<str>
+    pub patterns: Vec<regex.PcreMatcher>
+    pub template: str
+}
+
+/// The skip rules of `config`; an invalid message pattern fails once, naming it.
+priv fn skip_rules(config: Config) -> SkipRules fails { Fault } {
+    let patterns: Vec<regex.PcreMatcher> = []
+    for p in config.commits_skip.message_patterns {
+        let m: regex.PcreMatcher = try { regex.compile_pcre_with(p, regex.PcreOptions { case_insensitive: true })? } catch {
+            regex.Refused { why, .. } => fail Fault { tag: EXIT_TAG, message: "Invalid regex pattern in commits.skip.messagePatterns: \"$p\"", hint: "", causes: [why.clone()] },
+        }
+        patterns.push(m)
+    }
+    SkipRules { authors: config.commits_skip.authors.clone(), patterns, template: config.commit.message.clone() }
+}
+
+priv fn should_skip(c: GitCommit, rules: SkipRules) -> bool {
+    if rules.authors.contains(c.author) { return true }
+    for m in rules.patterns {
+        if m.is_match(std.bytes.of_str(c.subject)) { return true }
+    }
+    matches_release_subject(rules.template, c.subject) && is_release_body(c.body ?? "")
+}
+
+/// Whether `name` is ignored by one of `patterns`, exactly or as a glob.
+priv fn is_ignored_package(name: str, patterns: [str]) -> bool {
+    for p in patterns {
+        if p == name || glob_match(p, name, false) { return true }
+    }
+    false
+}
+
+/// The packages `files` touch: each package whose directory holds one of them, and the root
+/// package for any file.
+priv fn affected_packages(files: [str], dirs: [(str, str)]) -> Vec<str> {
+    let out: Vec<str> = []
+    for f in files {
+        for d in dirs {
+            if d.0 == "." || f.starts_with("${d.0}/") { push_unique(mut out, d.1) }
+        }
+    }
+    out
+}
+
+priv fn section_message(config: Config, c: GitCommit) -> str {
+    let key: str = if c.breaking { "breaking" } else { c.kind.clone() }
+    for s in config.changelog.sections {
+        if s.0 == key { return s.1.clone() }
+    }
+    "${c.kind} updates"
+}
+
+/// The commits since the last release grouped by type, as `CommitAnalyzer.analyze` groups them:
+/// skipped commits and the packages pending stones already cover left out, only the filtered,
+/// non-ignored packages considered.
+priv fn analyze_commits(root: str, config: Config, filter: str, single: bool) -> Vec<CommitGroup> needs { std.sys.Fs, std.sys.Process, Child } fails { Fault } {
+    let rules = skip_rules(config)?
+    if config.last_stone.commit.is_empty() { return [] }
+    let commits = commits_since(root, .Some(config.last_stone.commit.clone()))?
+    let kept: Vec<GitCommit> = []
+    for c in commits {
+        if !should_skip(c, rules) { kept.push(c.clone()) }
+    }
+    if kept.is_empty() { return [] }
+    let tracked = tracked_commit_packages(root, config)?
+    let w = scan_workspace(root, filter, single)?
+    let dirs: Vec<(str, str)> = []
+    for p in w.packages {
+        if w.names.contains(p.name) && !is_ignored_package(p.name, config.ignore) { dirs.push((package_dir(p), p.name.clone())) }
+    }
+    let keys: Vec<str> = []
+    let groups: Vec<CommitGroup> = []
+    for c in kept {
+        let affected = affected_packages(c.files, dirs)
+        let covered = covered_packages(tracked, short_hash(c.hash))
+        affected.retain(|n| !covered.contains(n))
+        if affected.is_empty() { continue }
+        let release: Bump = if c.kind == FEATURE_COMMIT_TYPE { .Minor } else { .Patch }
+        let bump: Bump = if c.breaking { .Major } else { release }
+        let key = "${c.kind}${if c.breaking { "!" } else { "" }}"
+        let at: Option<u64> = keys.find_index(|k| k == key)
+        let i: u64 = match at {
+            .Some(i) => i,
+            .None => {
+                keys.push(key.clone())
+                groups.push(CommitGroup { message: section_message(config, c), bump })
+                groups.len() - 1
+            },
+        }
+        groups[i].commits.push(commit_info(c, move affected.clone()))
+        for n in affected {
+            push_unique(mut groups[i].packages, n)
+        }
+    }
+    let out: Vec<CommitGroup> = []
+    let ranks: Vec<u64> = []
+    for i in 0..keys.len() {
+        let rank = commit_type_order(keys[i])
+        let at = loop (j: u64 = 0) {
+            if j >= ranks.len() || ranks[j] > rank { break j }
+            continue(j + 1)
+        }
+        ranks.insert(at, rank) ?? ()
+        out.insert(at, groups[i].clone()) ?? ()
+    }
+    out
+}

@@ -1,0 +1,374 @@
+namespace sisyphus
+
+pub const BULLET_POINT: str = "🪨"
+pub const ROOT_TITLE: str = "Changelog"
+pub const NO_BUMP_EMOJI: str = "📦"
+
+/// A changelog entry planned for `file` (relative to the root), with the title a new file gets.
+pub struct ChangelogEntry {
+    pub file: str
+    pub entry: str
+    pub title: str
+}
+
+/// What a changelog file held before this run changed it, `.None` when it did not exist.
+pub struct ChangelogOriginal {
+    pub file: str
+    pub text: Option<str>
+}
+
+priv fn section_named(config: Config, key: str) -> Option<str> {
+    for s in config.changelog.sections {
+        if s.0 == key { return .Some(s.1.clone()) }
+    }
+    .None
+}
+
+priv fn is_section_name(config: Config, message: str) -> bool {
+    for s in config.changelog.sections {
+        if s.1 == message { return true }
+    }
+    false
+}
+
+/// Today's UTC date of the clock, `YYYY-MM-DD`.
+priv fn changelog_date() -> str needs { std.sys.Clock } {
+    let d = std.time.utc(std.sys.Clock.wall()).date
+    "${pad(d.year.to_u64(), 4)}-${pad(d.month.to_u64(), 2)}-${pad(d.day.to_u64(), 2)}"
+}
+
+/// `text` with its first `token` replaced by `value`, as `String.replace` with a string does.
+priv fn replace_first(text: str, token: str, value: str) -> str {
+    let at: u64 = text.find(token) ?? std.u64.MAX
+    if at == std.u64.MAX { return text.clone() }
+    "${text[..at]}$value${text[at + token.len()..]}"
+}
+
+priv fn is_line_end(text: str, at: u64) -> bool {
+    if at >= text.len() { return true }
+    let (c, _) = char_at(text, at)
+    c == 10 || c == 13 || c == 0x2028 || c == 0x2029
+}
+
+/// `text` with every markdown heading line `#{1,6}\s+(.+)` made bold, as
+/// `/^#{1,6}\s+(.+)$/gm` replaces it.
+priv fn bold_headings(text: str) -> str {
+    let out = ""
+    let copied: u64 = 0
+    let starts = line_starts(text)
+    for p in starts {
+        if p < copied || p >= text.len() { continue }
+        let hashes = loop (i: u64 = p) {
+            if i >= text.len() || text.byte(i) != '#' { break i - p }
+            continue(i + 1)
+        }
+        if hashes == 0 || hashes > 6 { continue }
+        let q = p + hashes
+        let r = skip_js_space(text, q)
+        if r == q { continue }
+        let s: u64 = if r < text.len() { r } else {
+            loop (i: u64 = r - 1) {
+                if i <= q { break std.u64.MAX }
+                if !is_line_end(text, i) { break i }
+                continue(i - 1)
+            }
+        }
+        if s == std.u64.MAX { continue }
+        let e = loop (i: u64 = s) {
+            if is_line_end(text, i) { break i }
+            let (_, width) = char_at(text, i)
+            continue(i + width)
+        }
+        if e <= s { continue }
+        out.push(text[copied..p])
+        out.push("**${text[s..e]}**")
+        copied = e
+    }
+    out.push(text[copied..])
+    out
+}
+
+priv fn indent_lines(text: str, prefix: str) -> str {
+    let lines: Vec<str> = []
+    for l in text.split("\n") {
+        lines.push("$prefix$l")
+    }
+    join(lines, "\n")
+}
+
+priv fn format_description(description: str) -> str {
+    "<details>\n<summary>Description</summary>\n\n${indent_lines(bold_headings(description), "  ")}\n</details>"
+}
+
+priv fn format_commit_line(c: StoneCommit, link: Option<RemoteInfo>) -> str {
+    let shown: str = match link {
+        .Some(info) => "[`${c.hash}`](${commit_url(info, c.hash)})",
+        .None => "`${c.hash}`",
+    }
+    let line = "- $shown ${c.subject}"
+    match c.body {
+        .Some(body) => if body.is_empty() { line } else { "$line\n  <details>\n  <summary>Details</summary>\n\n${indent_lines(body, "  ")}\n  </details>" },
+        .None => line,
+    }
+}
+
+/// The commit lines of `commits`, grouped under `####` headings by type in type order when
+/// `by_type`.
+priv fn format_commits(config: Config, commits: [StoneCommit], by_type: bool, link: Option<RemoteInfo>) -> str {
+    if !by_type {
+        let lines: Vec<str> = []
+        for c in commits {
+            lines.push(format_commit_line(c, link))
+        }
+        return join(lines, "\n")
+    }
+    let kinds: Vec<str> = []
+    for c in commits {
+        push_unique(mut kinds, c.kind)
+    }
+    let ordered: Vec<str> = []
+    let ranks: Vec<u64> = []
+    for k in kinds {
+        let rank = commit_type_order(k)
+        let at = loop (j: u64 = 0) {
+            if j >= ranks.len() || ranks[j] > rank { break j }
+            continue(j + 1)
+        }
+        ranks.insert(at, rank) ?? ()
+        ordered.insert(at, k.clone()) ?? ()
+    }
+    let parts: Vec<str> = []
+    for k in ordered {
+        let title: str = section_named(config, k) ?? "$k changes"
+        parts.push("#### $title")
+        let lines: Vec<str> = []
+        for c in commits {
+            if c.kind == k { lines.push(format_commit_line(c, link)) }
+        }
+        parts.push(join(lines, "\n"))
+    }
+    join(parts, "\n\n")
+}
+
+priv fn has_direct_changes(s: Stone, name: str) -> bool {
+    s.major.contains(name) || s.minor.contains(name) || s.patch.contains(name)
+}
+
+/// The description and commits of `s`, the commits limited to `only` when given.
+priv fn format_stone_content(config: Config, s: Stone, only: Option<str>, link: Option<RemoteInfo>) -> str {
+    let parts: Vec<str> = []
+    if s.description is .Some(d) && !d.is_empty() { parts.push(format_description(d)) }
+    let commits: Vec<StoneCommit> = []
+    for c in s.commits {
+        let keep: bool = match only {
+            .Some(name) => c.packages.contains(name),
+            .None => true,
+        }
+        if keep { commits.push(c.clone()) }
+    }
+    if !commits.is_empty() { parts.push(format_commits(config, commits, !is_section_name(config, s.message), link)) }
+    join(parts, "\n\n")
+}
+
+priv fn bumped_emoji(b: Bumped) -> str {
+    bump_emoji(b.bump)
+}
+
+/// The released workspace dependencies of `pkg` through the configured sections, in the order the
+/// manifest lists them.
+priv fn bumped_dependencies(config: Config, pkg: Bumped, released: [Bumped]) -> Vec<Bumped> {
+    let names: Vec<str> = []
+    for d in pkg.pkg.deps {
+        if config.dependents.kinds.contains(d.kind) { push_unique(mut names, d.name) }
+    }
+    let out: Vec<Bumped> = []
+    for n in names {
+        for r in released {
+            if r.pkg.name == n { out.push(r.clone()) }
+        }
+    }
+    out
+}
+
+/// The changelog entry of one released package.
+priv fn format_package_entry(config: Config, stones: [Stone], pkg: Bumped, deps: [Bumped], date: str, link: Option<RemoteInfo>) -> str {
+    let header = replace_first(replace_first(replace_first(config.changelog.package_header, "{emoji}", bumped_emoji(pkg)), "{version}", pkg.new_version), "{date}", date)
+    let lines: Vec<str> = ["## $header"]
+    for s in stones {
+        if !has_direct_changes(s, pkg.pkg.name) { continue }
+        lines.push("")
+        lines.push("### $BULLET_POINT ${s.message}")
+        lines.push("")
+        lines.push(format_stone_content(config, s, .Some(pkg.pkg.name.clone()), link))
+    }
+    if !deps.is_empty() {
+        lines.push("")
+        lines.push("### ${section_named(config, "dependencies") ?? ""}")
+        for d in deps {
+            lines.push("- `${d.pkg.name}` ${d.pkg.version} → ${d.new_version}")
+        }
+    }
+    join(lines, "\n")
+}
+
+/// The root changelog entry of a release.
+priv fn format_root_entry(config: Config, stones: [Stone], packages: [Bumped], date: str, link: Option<RemoteInfo>) -> str {
+    let listed: Vec<str> = []
+    for p in packages {
+        listed.push("${p.pkg.name}@${p.new_version}")
+    }
+    let header = replace_first(replace_first(config.changelog.root_header, "{date}", date), "{packages}", join(listed, ", "))
+    let lines: Vec<str> = ["## $header", "", "**Packages**"]
+    for p in packages {
+        lines.push("- ${bumped_emoji(p)} `${p.pkg.name}` ${p.pkg.version} → ${p.new_version}")
+    }
+    for s in stones {
+        lines.push("")
+        lines.push("### $BULLET_POINT ${s.message}")
+        let direct: Vec<str> = []
+        for name in s.major {
+            direct.push("`$name`")
+        }
+        for name in s.minor {
+            direct.push("`$name`")
+        }
+        for name in s.patch {
+            direct.push("`$name`")
+        }
+        lines.push(if direct.is_empty() { "" } else { "**Packages:** ${join(direct, " · ")}" })
+        lines.push("")
+        let parts: Vec<str> = []
+        if s.description is .Some(d) && !d.is_empty() { parts.push(format_description(d)) }
+        if !s.commits.is_empty() {
+            let content = format_commits(config, s.commits, !is_section_name(config, s.message), link)
+            parts.push("<details>\n<summary>Commits (${s.commits.len()})</summary>\n\n$content\n\n</details>")
+        }
+        lines.push(join(parts, "\n\n"))
+    }
+    join(lines, "\n")
+}
+
+/// The changelog entries a release of `packages` from `stones` writes: one per package, beside its
+/// `package.json`, and with `changelog.root` one at the root.
+priv fn plan_changelogs(config: Config, stones: [Stone], packages: [Bumped], link: Option<RemoteInfo>) -> Vec<ChangelogEntry> needs { std.sys.Clock } {
+    let date = changelog_date()
+    let out: Vec<ChangelogEntry> = []
+    for p in packages {
+        let deps = bumped_dependencies(config, p, packages)
+        let dir = dir_of(p.pkg.file)
+        let file: str = if dir == "." { config.changelog.filename.clone() } else { "$dir/${config.changelog.filename}" }
+        out.push(ChangelogEntry { file, entry: format_package_entry(config, stones, p, deps, date, link), title: p.pkg.name.clone() })
+    }
+    if config.changelog.root {
+        out.push(ChangelogEntry { file: config.changelog.filename.clone(), entry: format_root_entry(config, stones, packages, date, link), title: ROOT_TITLE.clone() })
+    }
+    out
+}
+
+priv fn first_line(text: str) -> str {
+    let nl: u64 = text.find("\n") ?? text.len()
+    let line: str = text[..nl].clone()
+    if line.ends_with("\r") { line[..line.len() - 1].clone() } else { line }
+}
+
+/// Whether `line` is a title (`# ` and white space) rather than a release heading such as
+/// `## 1.2.3` or `# v1.2.3`.
+priv fn is_title_line(line: str) -> bool {
+    if !line.starts_with("#") || line.len() < 2 { return false }
+    let (c, _) = char_at(line, 1)
+    if !is_js_space(c) { return false }
+    !is_release_heading(line)
+}
+
+/// Whether `line` matches `^#{1,6}\s+\[?v?\d+\.\d+\.\d+`.
+priv fn is_release_heading(line: str) -> bool {
+    let hashes = loop (i: u64 = 0) {
+        if i >= line.len() || line.byte(i) != '#' { break i }
+        continue(i + 1)
+    }
+    if hashes == 0 || hashes > 6 { return false }
+    let at = skip_js_space(line, hashes)
+    if at == hashes { return false }
+    let rest: str = line[at..].clone()
+    if rest.starts_with("[") { rest = rest[1..].clone() }
+    if rest.starts_with("v") { rest = rest[1..].clone() }
+    let parts = rest.split(".")
+    if parts.len() < 3 { return false }
+    let last = parts[2]
+    all_digits(parts[0]) && all_digits(parts[1]) && !last.is_empty() && is_digit(last.byte(0))
+}
+
+/// The entries of an existing changelog without its title line and the blank lines after it.
+priv fn changelog_rest(text: str) -> str {
+    if !is_title_line(first_line(text)) { return js_trim(text) }
+    let lines = text.split("\n")
+    let start = loop (i: u64 = 1) {
+        if i >= lines.len() || !js_trim(lines[i]).is_empty() { break i }
+        continue(i + 1)
+    }
+    let rest: Vec<str> = []
+    for i in start..lines.len() {
+        rest.push(lines[i].clone())
+    }
+    js_trim(join(rest, "\n"))
+}
+
+/// The text of a changelog after adding `entry` to `existing`, newest first unless `append`.
+priv fn changelog_text(existing: str, entry: str, title: str, append: bool) -> str {
+    let heading: str = if !existing.is_empty() && is_title_line(first_line(existing)) { first_line(existing) } else { "# $title" }
+    let rest: str = if existing.is_empty() { "" } else { changelog_rest(existing) }
+    let parts: Vec<str> = [heading]
+    let ordered: [str; 2] = if append { [rest, entry.clone()] } else { [entry.clone(), rest] }
+    for p in ordered {
+        if !p.is_empty() { parts.push(p.clone()) }
+    }
+    "${join(parts, "\n\n")}\n"
+}
+
+priv fn changelog_fault(action: str, path: str, kind: std.sys.IoKind) -> Fault {
+    Fault { tag: "ChangelogFailed", message: "Could not $action $path: ${kind.message()}", hint: "Check that the changelog files are writable", causes: [kind.message()] }
+}
+
+/// Writes `entries` into their changelogs under `root`, recording in `originals` what each file
+/// held before its first change, so a failed release can put every file back.
+priv fn write_changelogs(root: str, config: Config, entries: [ChangelogEntry], mut originals: Vec<ChangelogOriginal>) needs { std.sys.Fs } fails { Fault } {
+    for e in entries {
+        let path = std.path.join(root, e.file)
+        let existing: Option<str> = try { .Some(std.sys.Fs.read_text(path)?) } catch {
+            std.sys.IoError { kind, .. } => {
+                if !(kind is .NotFound) { fail changelog_fault("read", path, kind) }
+                Option<str>.None
+            },
+            std.Malformed { .. } => fail fault("ChangelogFailed", "Could not read $path: it is not UTF-8 text", "Fix or remove the file"),
+        }
+        let recorded = originals.find_index(|o| o.file == path)
+        if recorded.is_none() { originals.push(ChangelogOriginal { file: path.clone(), text: existing.clone() }) }
+        let text = changelog_text(existing ?? "", e.entry, e.title, config.changelog.append)
+        try {
+            std.sys.Fs.make_dir_all(std.path.parent(path) ?? root)?
+            std.sys.Fs.write_atomic(path, std.bytes.of_str(text))?
+        } catch {
+            std.sys.IoError { kind, .. } => fail changelog_fault("write", path, kind),
+        }
+    }
+}
+
+/// Puts every changelog in `originals` back as it was, removing the files this run created.
+priv fn rollback_changelogs(originals: [ChangelogOriginal]) needs { std.sys.Fs } fails { Fault } {
+    for o in originals {
+        match o.text {
+            .Some(text) => try { std.sys.Fs.write_atomic(o.file, std.bytes.of_str(text))? } catch {
+                std.sys.IoError { kind, .. } => fail changelog_fault("restore", o.file, kind),
+            },
+            .None => try { std.sys.Fs.remove(o.file)? } catch {
+                std.sys.IoError { kind, .. } => if !(kind is .NotFound) { fail changelog_fault("remove", o.file, kind) },
+            },
+        }
+    }
+}
+
+/// Plans and writes the changelogs of a release, reading `origin` once for commit links.
+priv fn generate_changelogs(root: str, config: Config, stones: [Stone], packages: [Bumped], mut originals: Vec<ChangelogOriginal>) needs { std.sys.Fs, std.sys.Clock, std.sys.Process, std.sys.Env, Child } fails { Fault } {
+    let link = detect_remote_info(root, config.provider)
+    write_changelogs(root, config, plan_changelogs(config, stones, packages, link), mut originals)?
+}
