@@ -72,11 +72,11 @@ priv fn write_atomically(path: str, bytes: [u8], mode: Option<u32>) needs { std.
 }
 
 /// Writes `v` to `path` as `writeJson` in EvaluationStore.ts does: its directories made with mode
-/// 0700, the file written atomically with mode 0600, as two-space JSON with a newline or as
-/// compact JSON. `v` is in JavaScript's shape.
+/// 0700, the file written atomically with mode 0600, as two-space JSON or compact JSON, each
+/// with a final newline. `v` is in JavaScript's shape.
 priv fn write_json(path: str, v: std.json.Value, compact: bool) needs { std.sys.Fs, std.sys.Random, std.sys.Process, std.sys.Stdio, clikit.Sys } fails { std.sys.IoError } {
     make_state_dirs(parent_dir(path))?
-    let text = if compact { compact_json(v) } else { pretty_json(v) }
+    let text = if compact { "${compact_json(v)}\n" } else { pretty_json(v) }
     write_atomically(path, std.bytes.of_str(text), .Some(PRIVATE_MODE))?
 }
 

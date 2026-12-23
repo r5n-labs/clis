@@ -6,7 +6,7 @@ test "state: numbers are spelled as JSON.stringify spells them after JSON.parse"
         ("1e2", "100"), ("123456789012345680000", "123456789012345680000"), ("0.000001", "0.000001"),
         ("1e-7", "1e-7"), ("9007199254740993", "9007199254740992"),
         ("1.7976931348623157e308", "1.7976931348623157e+308"), ("5e-324", "5e-324"), ("123.456e5", "12345600"),
-        ("-0.0001234", "-0.0001234"), ("100", "100"), ("0", "0"), ("42", "42"),
+        ("-0.0001234", "-0.0001234"), ("100", "100"), ("0", "0"), ("42", "42"), ("1e400", "Infinity"), ("-1e400", "-Infinity"),
     ]
     for c in cases {
         assert js_number_text(c.0) == c.1
@@ -41,4 +41,10 @@ test "state: keys compare by UTF-16 code units" {
     assert utf16_cmp("\u{FF5E}", "🦊") is .Greater
     assert utf16_cmp("Z", "a") is .Less
     assert utf16_cmp("10", "2") is .Less
+}
+
+test "state: numbers too large for a double are written as null, as JSON.stringify writes Infinity" {
+    let v = parse_js(r#"[1e400,-1e400,{"a":1e400}]"#)?
+    assert compact_json(v) == r#"[null,null,{"a":null}]"#
+    assert pretty_json(v) == "[\n  null,\n  null,\n  {\n    \"a\": null\n  }\n]\n"
 }

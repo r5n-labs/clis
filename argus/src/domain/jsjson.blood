@@ -8,6 +8,9 @@ priv const MAX_PLAIN_DIGITS: u64 = 15
 priv const MAX_FIXED_EXPONENT: i64 = 21
 priv const MIN_FIXED_EXPONENT: i64 = -6
 priv const PRETTY_INDENT: str = "  "
+priv const INFINITY: str = "Infinity"
+priv const NEGATIVE_INFINITY: str = "-Infinity"
+priv const NOT_A_NUMBER: str = "NaN"
 
 /// The escape `JSON.stringify` writes for the ASCII byte `b`, or `""` when it writes `b` as it is.
 priv fn json_escape(b: u8) -> str {
@@ -96,9 +99,12 @@ priv fn decimal_parts(text: str) -> (str, i64) {
     (digits[lead..end].clone(), int_len - lead.to_i64() + exponent)
 }
 
-/// `x` as JavaScript's `Number.prototype.toString` writes it, which `JSON.stringify` uses.
+/// `x` as JavaScript's `Number.prototype.toString` writes it, which `JSON.stringify` uses for a
+/// finite number.
 priv fn js_number(x: f64) -> str {
     if x == 0.0 { return "0" }
+    if x != x { return NOT_A_NUMBER }
+    if !x.is_finite() { return if x > 0.0 { INFINITY } else { NEGATIVE_INFINITY } }
     let shortest = "$x"
     let (digits, n) = decimal_parts(shortest)
     let out: str = if x < 0.0 { "-" } else { "" }
@@ -137,6 +143,12 @@ priv fn js_number_text(text: str) -> str {
     if is_plain_integer(text) { return if text == "-0" { "0" } else { text.clone() } }
     let x: f64 = std.num.parse_f64(text) ?? 0.0
     js_number(x)
+}
+
+/// The number spelled `text` by `js_number` as `JSON.stringify` writes it: `null` when it is not
+/// finite.
+priv fn json_number(text: str) -> str {
+    if text == INFINITY || text == NEGATIVE_INFINITY || text == NOT_A_NUMBER { "null" } else { text.clone() }
 }
 
 /// The value of `key` when JavaScript treats it as an array index (`0` to `2^32 - 2` written
@@ -251,7 +263,7 @@ priv fn push_compact(mut out: str, v: std.json.Value) {
     match v {
         .Null => out.push("null"),
         .Bool(b) => out.push(if b { "true" } else { "false" }),
-        .Number(n) => out.push(n.text),
+        .Number(n) => out.push(json_number(n.text)),
         .Str(s) => push_js_string(mut out, s),
         .List { items } => {
             out.push("[")

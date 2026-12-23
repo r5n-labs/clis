@@ -1,6 +1,7 @@
 namespace argus
 
 priv const FLUSH_LENGTH: u64 = 65536
+priv const CONTEXT_VERSION: u64 = 1
 priv const LOWER_HEX: str = "0123456789abcdef"
 
 /// SHA-256 states fed by the canonical encoder through a buffer flushed at `FLUSH_LENGTH`
@@ -58,7 +59,7 @@ priv fn digest_canonical(mut d: Digest, v: std.json.Value) {
     match v {
         .Null => digest_push(mut d, "null"),
         .Bool(b) => digest_push(mut d, if b { "true" } else { "false" }),
-        .Number(n) => digest_push(mut d, js_number_text(n.text)),
+        .Number(n) => digest_push(mut d, json_number(js_number_text(n.text))),
         .Str(s) => digest_push(mut d, js_string(s)),
         .List { items } => {
             digest_push(mut d, "[")
@@ -110,4 +111,19 @@ priv fn context_identity(root: str, target_id: str, context: std.json.Value) -> 
     digest_flush(mut d)
     d.second.update(std.bytes.of_str(",\"root\":${js_string(root)},\"target\":${js_string(target_id)}}"))
     ContextIdentity { context_id: hex_of(d.first.finish()), input_hash: hex_of(d.second.finish()) }
+}
+
+/// The cache key of the answers to `q` from `model` at `endpoint`, `questionFingerprint` in
+/// fingerprints.ts: the canonical model id, and the endpoint only when one is set and not empty.
+priv fn question_fingerprint(q: Question, model: str, endpoint: Option<str>) -> str fails { Invalid } {
+    let o = std.json.object()
+    o.push("version", count_json(CONTEXT_VERSION))
+    o.push("model", text_json(resolve_model(model)?.id))
+    let url = endpoint ?? ""
+    if !url.is_empty() { o.push("endpoint", text_json(url)) }
+    o.push("type", text_json("choice"))
+    o.push("instructions", text_json(q.instructions))
+    o.push("criteria", pairs_json(q.criteria))
+    o.push("context", text_json(q.context))
+    fingerprint(o.finish())
 }

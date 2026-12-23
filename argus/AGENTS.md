@@ -21,7 +21,7 @@ Argus written in Blood: one package, namespace `argus`, built to one native exec
 | `src/main.blood`, `src/cli/` | the entry point, the version and the command line |
 | `src/domain/` | pure rules: JavaScript-compatible JSON (`jsjson`), fingerprints, models, configuration and its validation, presets (`preset_texts` is generated from `packages/argus/src/presets/*.json`), answers and evaluations, ISO times |
 | `src/services/` | files and processes: the configuration store and editor, atomic state files, the evaluation cache and its journals, the `run.lock` protocol, run reports |
-| `src/testing/` | shared test helpers (`harness_tests.blood`) |
+| `src/harness_tests.blood` | shared test helpers; it moves into `src/testing/` once a second harness file joins it |
 | `docs/changes-from-ts.md` | every difference from the TypeScript Argus, and the Blood gaps the port meets |
 
 Keep every file under 1000 lines, aiming for about 600. Services fail with `clikit.Fault`, tagged `Exit` unless a specific `_tag` is needed; pure rules fail with `Invalid`.

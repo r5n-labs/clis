@@ -59,3 +59,51 @@ test "state: fingerprints hash large values in bounded chunks" {
 test "state: checksum is the SHA-256 of the bytes" {
     assert checksum(std.bytes.of_str("abc")) == "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
 }
+
+/// The question `LEGACY_QUESTION` of packages/argus/tests/services/custom-endpoint.test.ts.
+priv fn legacy_question() -> Question {
+    Question {
+        id: "naming",
+        instructions: "Does the name describe what the code does?",
+        criteria: [("misleading", "The name suggests different behaviour"), ("clear", "The name describes the behaviour")],
+        context: "target",
+        include: ["**"],
+        flag: ["misleading"],
+        min_confidence: 0.5,
+    }
+}
+
+test "state: question fingerprints keep the digests of the TypeScript cache keys" {
+    let q = legacy_question()
+    let cases: [(str, Option<str>, str)] = [
+        ("clef", .None, "fe25cb008c4f8c2cc3668f0aaee4a80a4fc9c270360f392a9e9fb63684772a78"),
+        ("@cf/cloudflare/clef", .None, "fe25cb008c4f8c2cc3668f0aaee4a80a4fc9c270360f392a9e9fb63684772a78"),
+        ("clef", .Some(""), "fe25cb008c4f8c2cc3668f0aaee4a80a4fc9c270360f392a9e9fb63684772a78"),
+        ("clef-flash", .None, "6aafe6a0ef7fac14f89f067dcac4bb751912dcb99038621082bfe76008c6cdfb"),
+        ("clef", .Some("http://127.0.0.1:8080/v1"), "9eee624ba4b7405bd6c574e4131f740b9c471c4a761729eeba9693b1b902b0ea"),
+        ("jev-1.13.0", .None, "646906322e8e5d9cd2e2c2add283dde4c7749b4c264a2648be3dec93a209f7a0"),
+        ("jev-1.13.0", .Some("http://127.0.0.1:8080/v1"), "cd8c006862f889dfd504b70fea03803b38ef954fd4dbe1fe2afad372da5939c8"),
+    ]
+    for c in cases {
+        assert question_fingerprint(q, c.0, c.1)? == c.2
+    }
+    let refused = try question_fingerprint(q, "@cf/meta/llama", .None)
+    assert refused.is_err()
+}
+
+test "state: an upgraded bundled question gets the fingerprint of its current text" {
+    let pairs: [(str, str, str)] = [
+        (PRESET_NAMING_V1, "6c5b316eb686dc37e7835dce1967829520bcf09d26eabc08038d3da6730f68b4", "d7b1616117d70677b9e4e75e672455837bb456eaf7247e997eabab8fdc67f77f"),
+        (PRESET_ARCHITECTURE_V1, "16632a50dfa7ce513c815e8487a2a3696fa1e9c66551d60c8db176cf46dafa41", "9502528b6f588a7ea7674d72fee5f99aff5b8829e92e3a86727dd1fce1c43c2a"),
+    ]
+    for pair in pairs {
+        let previous = bundled_question(pair.0)?
+        assert question_fingerprint(previous, "jev-1.13.0", .None)? == pair.1
+        assert question_fingerprint(upgrade_bundled_question(previous)?, "jev-1.13.0", .None)? == pair.2
+    }
+}
+
+test "state: fingerprints spell numbers too large for a double as null" {
+    assert fingerprint(parse_js(r#"[1e400,-1e400,{"a":1e400}]"#)?) == "cfe7b84b7ef3c7bd1cc227f789f9f8c75889af2a1806b95cba72366e53284f45"
+    assert fingerprint(parse_js(r#"[null,null,{"a":null}]"#)?) == "cfe7b84b7ef3c7bd1cc227f789f9f8c75889af2a1806b95cba72366e53284f45"
+}

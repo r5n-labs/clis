@@ -14,7 +14,7 @@ test "state: run reports are named from the ISO time and pruned to the newest ke
         let saved = save_run_report(run_report_path(state, at), parse_js(r#"{"ok":true}"#)?, 2)?
         assert same_texts(saved.pruned, [std.path.join(dir, "2025-01-01T00-00-00.000Z.json"), std.path.join(dir, "2025-01-02T00-00-00.000Z.json")])
         assert saved.failures.is_empty()
-        assert std.sys.Fs.read_text(saved.path)? == r#"{"ok":true}"#
+        assert std.sys.Fs.read_text(saved.path)? == "{\"ok\":true}\n"
         assert std.sys.Fs.exists(std.path.join(dir, "2025-01-03T00-00-00.000Z.json"))?
         assert std.sys.Fs.exists(std.path.join(dir, "notes.json"))?
         assert is_run_report_name("2026-01-02T03-04-05.678Z.json") && !is_run_report_name("2026-01-02T03:04:05.678Z.json")

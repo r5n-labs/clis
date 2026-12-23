@@ -13,7 +13,7 @@ test "state: state files are written atomically as pretty or compact JSON with p
         assert mode_bits(std.path.join(t.path(), "cache/one/two"))? == 0o700
         let compact = std.path.join(t.path(), "cache/compact.json")
         write_json(compact, v, true)?
-        assert std.sys.Fs.read_text(compact)? == r#"{"b":[1,{}],"a":"ż"}"#
+        assert std.sys.Fs.read_text(compact)? == "{\"b\":[1,{}],\"a\":\"ż\"}\n"
         let names: Vec<str> = []
         for entry in std.sys.Fs.list(std.path.join(t.path(), "cache"))? { names.push(entry.name.clone()) }
         assert same_texts(names, ["compact.json", "one"])
