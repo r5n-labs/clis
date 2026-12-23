@@ -5,9 +5,9 @@ priv const PR_PACKAGE_FILE: str = "packages/foo/package.json"
 priv const PR_STONE_FILE: str = ".sisyphus/stones/0001-testtest.json"
 priv const PR_CONFIG: str = "{\n  \"commit\": {\n    \"author\": \"Sisyphus Test\",\n    \"email\": \"sisyphus@test.local\"\n  }\n}\n"
 
-/// A release fixture as `setupReleaseFixture` builds it, pushed to a bare origin, with the
-/// `feature` branch checked out; returns the repository root.
-priv fn pr_fixture(dir: str) -> str needs { std.sys.Fs, std.sys.Process, Child } fails { Fault, std.sys.IoError } {
+/// A release fixture as `setupReleaseFixture` builds it, pushed to a bare origin `remote.git`
+/// beside it, on `main`; returns the repository root.
+priv fn release_fixture(dir: str) -> str needs { std.sys.Fs, std.sys.Process, Child } fails { Fault, std.sys.IoError } {
     let root = "$dir/repo"
     let remote = "$dir/remote.git"
     put("$root/package.json", "{\n  \"name\": \"release-fixture\",\n  \"private\": true,\n  \"workspaces\": [\n    \"packages/*\"\n  ]\n}\n")?
@@ -23,6 +23,12 @@ priv fn pr_fixture(dir: str) -> str needs { std.sys.Fs, std.sys.Process, Child }
     let _ = tgit(remote, ["init", "-q", "--bare"])?
     let _ = tgit(root, ["remote", "add", "origin", remote])?
     let _ = tgit(root, ["push", "-q", "-u", "origin", "main"])?
+    root
+}
+
+/// The release fixture with the `feature` branch checked out.
+priv fn pr_fixture(dir: str) -> str needs { std.sys.Fs, std.sys.Process, Child } fails { Fault, std.sys.IoError } {
+    let root = release_fixture(dir)?
     let _ = tgit(root, ["checkout", "-qb", "feature"])?
     root
 }

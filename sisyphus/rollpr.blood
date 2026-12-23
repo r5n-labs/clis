@@ -39,8 +39,8 @@ pub struct ReleaseCheckout {
     pub untracked: Vec<str> = []
 }
 
-/// The stones and packages of a release PR, and the stones it generates (from commits) and must
-/// save before committing.
+/// The stones and packages of a release PR, and the stones it must save as pending files before
+/// archiving: the kept stones of a carried release, then the stones generated from commits.
 pub struct ReleaseData {
     pub stones: Vec<Stone> = []
     pub packages: Vec<Bumped> = []
@@ -133,11 +133,33 @@ priv fn generate_stones_from_commits(dir: str, config: Config, existing: u64, dr
     stones
 }
 
-/// The pending stones and the stones generated from commits, with the packages they release in
-/// publish order, as `collectReleaseData` gathers them.
-priv fn collect_release_data(dir: str, config: Config, dry_run: bool, mut log: Vec<str>) -> ReleaseData needs { std.sys.Fs, std.sys.Process, std.sys.Clock, std.sys.Random, Child } fails { Fault } {
+/// The carried stones whose id is not pending; the others keep their pending files.
+priv fn without_pending(carried: [Stone], pending: [Stone], mut log: Vec<str>) -> Vec<Stone> {
+    let ids: std.Set<str> = std.Set.new()
+    for p in pending {
+        ids.insert(p.id.clone())
+    }
+    let kept: Vec<Stone> = []
+    let duplicates: Vec<str> = []
+    for s in carried {
+        if ids.contains_str(s.id) { duplicates.push(s.id.clone()) } else { kept.push(s.clone()) }
+    }
+    if !duplicates.is_empty() { log.push("Carried stones already pending: ${join(duplicates, ", ")}; keeping the pending files") }
+    kept
+}
+
+/// The pending stones, the stones of a carried release and the stones generated from commits,
+/// with the packages they release in publish order, as `collectReleaseData` gathers them.
+priv fn collect_release_data(dir: str, config: Config, carried: Option<CarriedRelease>, dry_run: bool, mut log: Vec<str>) -> ReleaseData needs { std.sys.Fs, std.sys.Process, std.sys.Clock, std.sys.Random, Child } fails { Fault } {
     let pending = list_stones(dir, config)?
-    let generated = generate_stones_from_commits(dir, config, pending.len(), dry_run, mut log)?
+    let carried_stones: Vec<Stone> = match carried {
+        .Some(c) => without_pending(c.stones, pending, mut log),
+        .None => [],
+    }
+    let generated: Vec<Stone> = carried_stones.clone()
+    for s in generate_stones_from_commits(dir, config, pending.len() + carried_stones.len(), dry_run, mut log)? {
+        generated.push(s.clone())
+    }
     let collected: Vec<Stone> = pending.clone()
     for s in generated {
         collected.push(s.clone())
@@ -148,7 +170,11 @@ priv fn collect_release_data(dir: str, config: Config, dry_run: bool, mut log: V
     let packages = scan_workspace(dir, "", config.single)?.packages
     let merged = merge_all(stripped.stones)?
     if explain_empty_release(merged, packages, config.ignore) is .UnknownPackages(names) {
-        fail fault(EXIT_TAG, "Pending stones reference unknown packages: ${join(names, ", ")}", STALE_STONES_HINT)
+        let hint: str = match carried {
+            .Some(c) => "$STALE_STONES_HINT, or remove currentRelease from ${relative_from(dir, config_path(dir))} on the base branch to drop the unpublished release ${c.release.timestamp}",
+            .None => STALE_STONES_HINT.clone(),
+        }
+        fail fault(EXIT_TAG, "Pending stones reference unknown packages: ${join(names, ", ")}", hint)
     }
     let applied = apply_stone(merged, packages, config.dependents.kinds)?
     let manifests: Vec<Package> = []
@@ -283,13 +309,18 @@ priv fn create_or_update_pr(base_branch: str, title: str, body: str, mut log: Ve
 priv fn prepare_release(checkout: ReleaseCheckout, dry_run: bool, mut log: Vec<str>) -> ReleasePrResult needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Clock, std.sys.Random, Child, Forge } fails { Fault } {
     let dir = checkout.dir
     let config = load_config(dir)?
-    let data = collect_release_data(dir, config, dry_run, mut log)?
+    let carried = find_unpublishable_release(config, checkout, mut log)?
+    let data = collect_release_data(dir, config, carried, dry_run, mut log)?
     if data.stones.is_empty() {
         log.push("No pending stones found, skipping release PR")
         return ReleasePrResult { status: STATUS_SKIPPED.clone() }
     }
     let released = released_all(data.packages)
-    let context = ReleasePrContext { sections: config.changelog.sections.clone(), release: config.release.clone(), source_base: checkout.base_branch.clone(), source_commit: checkout.cut_commit.clone() }
+    let described: Option<UnpublishedRelease> = match carried {
+        .Some(c) => .Some(c.release.clone()),
+        .None => .None,
+    }
+    let context = ReleasePrContext { carried: described.clone(), sections: config.changelog.sections.clone(), release: config.release.clone(), source_base: checkout.base_branch.clone(), source_commit: checkout.cut_commit.clone() }
     let title = release_pr_title(released)
     let body = release_pr_body(released, data.stones, context)
     let names: Vec<str> = []
@@ -302,7 +333,7 @@ priv fn prepare_release(checkout: ReleaseCheckout, dry_run: bool, mut log: Vec<s
     }
     log.push("Release PR: $title")
     log.push("Packages: ${join(names, ", ")}")
-    let summary = ReleasePrResult { status: STATUS_DRY_RUN.clone(), title: title.clone(), packages: released.clone(), stones: ids }
+    let summary = ReleasePrResult { status: STATUS_DRY_RUN.clone(), title: title.clone(), packages: released.clone(), stones: ids, carried: described }
     if dry_run {
         log.push("[dry-run] Would create/update release PR")
         log.push("PR Body preview:")

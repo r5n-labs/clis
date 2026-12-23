@@ -1,0 +1,288 @@
+namespace sisyphus
+
+priv const LOCAL_SETTINGS: str = "private local settings\n"
+priv const SUBMODULE_PATH: str = "vendor/lib"
+priv const UNRECORDED_TIMESTAMP: str = "2026-01-01T00-00-00-000Z"
+
+/// Everything a run must leave as it was: branch, `HEAD`, origin's refs, status and worktrees.
+priv fn checkout_state(root: str, remote: str) -> str needs { std.sys.Fs, std.sys.Process, Child } fails { Fault } {
+    let branch = tgit(root, ["branch", "--show-current"])?
+    let head = tgit(root, ["rev-parse", "HEAD"])?
+    let origin = tgit(remote, ["for-each-ref", "--format=%(refname) %(objectname)"])?
+    let status = tgit(root, ["status", "--porcelain", "--untracked-files=all"])?
+    "$branch\n$head\n$origin\n$status\n${worktree_count(root)?}"
+}
+
+/// Sets a commit identity in `repo`.
+priv fn configure_identity(repo: str) needs { std.sys.Fs, std.sys.Process, Child } fails { Fault } {
+    let _ = tgit(repo, ["config", "user.email", "sisyphus@test.local"])?
+    let _ = tgit(repo, ["config", "user.name", "Sisyphus Test"])?
+    let _ = tgit(repo, ["config", "commit.gpgsign", "false"])?
+}
+
+/// A clone of `main` from the bare `remote` at `path`, with `options` passed to `git clone`.
+priv fn clone_origin(remote: str, path: str, options: [str]) -> str needs { std.sys.Fs, std.sys.Process, Child } fails { Fault } {
+    let args: Vec<str> = ["clone", "-q"]
+    for o in options {
+        args.push(o.clone())
+    }
+    for a in ["--branch", "main", "file://$remote", path.clone()] {
+        args.push(a.clone())
+    }
+    let _ = tgit(std.path.parent(path) ?? "/", args)?
+    let _ = tgit(path, ["config", "core.hooksPath", "$path/.git/no-hooks"])?
+    path.clone()
+}
+
+/// Lands a fix of the package on `main` from another clone; returns its commit.
+priv fn land_fix_from_another_clone(dir: str) -> str needs { std.sys.Fs, std.sys.Process, Child } fails { Fault, std.sys.IoError } {
+    let clone = clone_origin("$dir/remote.git", "$dir/other", [])?
+    configure_identity(clone)?
+    land_commit(clone, [(FIX_FILE, "export const fixed = true;\n")], "fix: repair foo")?
+}
+
+/// After a sound release, the next release PR is prepared from the base with no carry.
+priv fn expect_follow_up_prepared_from_base(root: str, dir: str, dry_run: bool) needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Clock, std.sys.Random, Child } fails { Fault, std.sys.IoError } {
+    let fix = land_fix_from_another_clone(dir)?
+    let calls = "$dir/calls"
+    put("$calls.body", "")?
+    let run = run_pr(root, calls, dry_run, .None, true)
+    let log = run.log.clone()
+    let result = result_of(run)
+    assert result.carried.is_none()
+    assert result.status == (if dry_run { "dry-run" } else { "created" })
+    assert result.stones.len() == 1 && result.stones[0].starts_with("0001-")
+    let body: str = if dry_run { join(log, "\n") } else { file_text("$calls.body") }
+    assert body.contains("Prepared from `main` at `${short_commit(fix)}`") && !body.contains(CARRIED_SECTION)
+    assert !logged(log, CARRY_WARNING)
+    assert tgit(root, ["branch", "--show-current"])? == "feature"
+    assert worktree_count(root)? == 1
+}
+
+/// The test environment with local submodule clones allowed, as `allowLocalSubmodules` sets it.
+priv fn submodule_env() -> Vec<str> needs { std.sys.Env } {
+    let env: Vec<str> = []
+    for w in git_test_env() {
+        env.push(if w == "GIT_CONFIG_VALUE_1=user" { "GIT_CONFIG_VALUE_1=always" } else { w.clone() })
+    }
+    env
+}
+
+/// Adds a local library as the submodule `vendor/lib` and lands it; returns the library.
+priv fn add_local_submodule(root: str, dir: str) -> str needs { std.sys.Fs, std.sys.Process, Child } fails { Fault, std.sys.IoError } {
+    let library = "$dir/library"
+    put("$library/lib.txt", "one\n")?
+    let _ = tgit(library, ["init", "-q", "-b", "main"])?
+    configure_identity(library)?
+    let _ = tgit(library, ["add", "lib.txt"])?
+    let _ = tgit(library, ["commit", "-q", "--no-verify", "-m", "one"])?
+    let _ = tgit(root, ["submodule", "add", "-q", library.clone(), SUBMODULE_PATH])?
+    let _ = land_commit(root, [], "chore: vendor a library")?
+    library
+}
+
+/// Commits a second library version and pulls it into the submodule of `root`.
+priv fn advance_submodule(root: str, library: str) needs { std.sys.Fs, std.sys.Process, Child } fails { Fault, std.sys.IoError } {
+    put("$library/lib.txt", "two\n")?
+    let _ = tgit(library, ["commit", "-q", "--no-verify", "-am", "two"])?
+    let _ = tgit("$root/$SUBMODULE_PATH", ["pull", "-q", "origin", "main"])?
+}
+
+priv fn ignored_local_file_case(dir: str, dry_run: bool) needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Clock, std.sys.Random, Child } fails { Fault, std.sys.IoError } {
+    let root = release_fixture(dir)?
+    let calls = "$dir/calls"
+    let _ = land_commit(root, [("local.cfg", "template\n")], "chore: track a local config template")?
+    let stale = prepare_stale_release(root, calls)?
+    let _ = tgit(root, ["rm", "-q", "--cached", "local.cfg"])?
+    let _ = land_commit(root, [(".gitignore", "local.cfg\n")], "chore: stop tracking the local config")?
+    put("$root/local.cfg", LOCAL_SETTINGS)?
+    let result = roll(root, calls, dry_run)?
+    let carried = carried_of(result)
+    assert carried.commit == stale.commit && carried.reason == "ReleaseSourceChanged"
+    assert file_text("$root/local.cfg") == LOCAL_SETTINGS
+    assert tgit(root, ["branch", "--show-current"])? == "main"
+    assert worktree_count(root)? == 1
+}
+
+test "carry: judges the merging commit in its own worktree and keeps an ignored local file that it tracks" {
+    provide { std.sys.Host } {
+        provide { Child.Fixed(git_test_env()) } {
+            let t = std.r#test.TempDir.with_prefix("sis-carry-more")?
+            defer std.r#test.TempDir.close_quiet(move t)
+            ignored_local_file_case("${t.path()}/real", false)?
+            ignored_local_file_case("${t.path()}/preview", true)?
+        }
+    }
+}
+
+test "carry: never carries a sound release because of local files that a later ignore rule hides" {
+    provide { std.sys.Host } {
+        provide { Child.Fixed(git_test_env()) } {
+            let t = std.r#test.TempDir.with_prefix("sis-carry-more")?
+            defer std.r#test.TempDir.close_quiet(move t)
+            let root = release_fixture(t.path())?
+            let calls = "${t.path()}/calls"
+            let _ = prepare_sound_release(root, calls)?
+            let _ = land_commit(root, [(".gitignore", "scratch/\n")], "chore: ignore scratch notes")?
+            let fix = land_commit(root, [(FIX_FILE, "export const fixed = true;\n")], "fix: repair foo")?
+            put("$root/scratch/notes.txt", "local notes\n")?
+            put("$calls.body", "")?
+            let result = roll(root, calls, false)?
+            assert result.carried.is_none() && result.status == "created"
+            assert result.stones.len() == 1 && result.stones[0].starts_with("0001-")
+            assert file_text("$calls.body").contains("Prepared from `main` at `${short_commit(fix)}`")
+            assert worktree_count(root)? == 1
+        }
+    }
+}
+
+priv fn branch_ignore_case(dir: str, dry_run: bool) needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Clock, std.sys.Random, Child } fails { Fault, std.sys.IoError } {
+    let root = release_fixture(dir)?
+    let calls = "$dir/calls"
+    let _ = prepare_sound_release(root, calls)?
+    let _ = tgit(root, ["checkout", "-qb", "feature"])?
+    put("$root/.gitignore", "scratch/\n")?
+    let _ = tgit(root, ["add", "-A"])?
+    let _ = tgit(root, ["commit", "-q", "--no-verify", "-m", "chore: ignore my scratch notes"])?
+    put("$root/scratch/notes.txt", "local notes\n")?
+    let before = checkout_state(root, "$dir/remote.git")?
+    let run = run_pr(root, calls, dry_run, .None, true)
+    assert !logged(run.log, CARRY_WARNING)
+    assert result_of(run).status == "skipped"
+    assert checkout_state(root, "$dir/remote.git")? == before
+    assert created_count(calls) == 1
+    expect_follow_up_prepared_from_base(root, dir, dry_run)?
+    assert file_text("$root/scratch/notes.txt") == "local notes\n"
+}
+
+test "carry: never carries a sound release at the base tip because of local files that only the current branch ignores" {
+    provide { std.sys.Host } {
+        provide { Child.Fixed(git_test_env()) } {
+            let t = std.r#test.TempDir.with_prefix("sis-carry-more")?
+            defer std.r#test.TempDir.close_quiet(move t)
+            branch_ignore_case("${t.path()}/real", false)?
+            branch_ignore_case("${t.path()}/preview", true)?
+        }
+    }
+}
+
+priv fn branch_submodule_case(dir: str, dry_run: bool) needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Clock, std.sys.Random, Child } fails { Fault, std.sys.IoError } {
+    let root = release_fixture(dir)?
+    let calls = "$dir/calls"
+    let library = add_local_submodule(root, dir)?
+    let _ = prepare_sound_release(root, calls)?
+    put("$library/lib.txt", "two\n")?
+    let _ = tgit(library, ["commit", "-q", "--no-verify", "-am", "two"])?
+    let _ = tgit(root, ["checkout", "-qb", "feature"])?
+    let _ = tgit("$root/$SUBMODULE_PATH", ["pull", "-q", "origin", "main"])?
+    let _ = tgit(root, ["add", "-A"])?
+    let _ = tgit(root, ["commit", "-q", "--no-verify", "-m", "chore: try a newer library"])?
+    let before = checkout_state(root, "$dir/remote.git")?
+    let status = tgit(root, ["status", "--porcelain", "--untracked-files=all"])?
+    assert roll(root, calls, dry_run)?.status == "skipped"
+    assert checkout_state(root, "$dir/remote.git")? == before
+    assert created_count(calls) == 1
+    expect_follow_up_prepared_from_base(root, dir, true)?
+    assert tgit(root, ["status", "--porcelain", "--untracked-files=all"])? == status
+}
+
+@timeout(ms: 900000)
+test "carry: neither fails nor carries a sound release at the base tip because of the current branch's submodule commit" {
+    provide { std.sys.Host } {
+        provide { Child.Fixed(submodule_env()) } {
+            let t = std.r#test.TempDir.with_prefix("sis-carry-more")?
+            defer std.r#test.TempDir.close_quiet(move t)
+            branch_submodule_case("${t.path()}/real", false)?
+            branch_submodule_case("${t.path()}/preview", true)?
+        }
+    }
+}
+
+@timeout(ms: 600000)
+test "carry: checks out the submodules of the merging commit in its worktree" {
+    provide { std.sys.Host } {
+        provide { Child.Fixed(submodule_env()) } {
+            let t = std.r#test.TempDir.with_prefix("sis-carry-more")?
+            defer std.r#test.TempDir.close_quiet(move t)
+            let root = release_fixture(t.path())?
+            let calls = "${t.path()}/calls"
+            let library = add_local_submodule(root, t.path())?
+            let _ = prepare_sound_release(root, calls)?
+            advance_submodule(root, library)?
+            let _ = land_commit(root, [], "chore: update the vendored library")?
+            let fix = land_commit(root, [(FIX_FILE, "export const fixed = true;\n")], "fix: repair foo")?
+            put("$calls.body", "")?
+            let result = roll(root, calls, false)?
+            assert result.carried.is_none() && result.status == "created"
+            assert result.packages[0].pkg.version == "1.0.1" && result.packages[0].new_version == .Some("1.0.2")
+            assert file_text("$calls.body").contains("Prepared from `main` at `${short_commit(fix)}`")
+            assert worktree_count(root)? == 1
+        }
+    }
+}
+
+test "carry: carries a release whose plan was edited before it was merged with ReleasePlanChanged" {
+    provide { std.sys.Host } {
+        provide { Child.Fixed(git_test_env()) } {
+            let t = std.r#test.TempDir.with_prefix("sis-carry-more")?
+            defer std.r#test.TempDir.close_quiet(move t)
+            let root = release_fixture(t.path())?
+            let calls = "${t.path()}/calls"
+            let _ = roll(root, calls, false)?
+            let timestamp = prepared_timestamp(root, RELEASE_BRANCH)?
+            squash_release(root)?
+            save_config(root, [ConfigChange { path: ["currentRelease", "planHash"], value: .Some(jstr("0000000000000000000000000000000000000000000000000000000000000000")) }])?
+            let commit = land_commit(root, [], CARRY_TITLE)?
+            let result = roll(root, calls, false)?
+            let carried = carried_of(result)
+            assert carried.commit == commit && carried.reason == "ReleasePlanChanged" && carried.timestamp == timestamp
+            assert result.status == "created" && result.stones == ["0001-testtest"]
+        }
+    }
+}
+
+test "carry: leaves a release whose tags are all on origin to the release workflow, and carries it once they are gone" {
+    provide { std.sys.Host } {
+        provide { Child.Fixed(git_test_env()) } {
+            let t = std.r#test.TempDir.with_prefix("sis-carry-more")?
+            defer std.r#test.TempDir.close_quiet(move t)
+            let root = release_fixture(t.path())?
+            let calls = "${t.path()}/calls"
+            save_config(root, [ConfigChange { path: ["release", "tags"], value: .Some(jbool(true)) }])?
+            let _ = land_commit(root, [], "chore: tag releases")?
+            let stale = prepare_stale_release(root, calls)?
+            let _ = tgit(root, ["tag", "@fixture/foo@1.0.1", stale.commit.clone()])?
+            let _ = tgit(root, ["push", "-q", "origin", "refs/tags/@fixture/foo@1.0.1"])?
+            assert roll(root, calls, false)?.status == "skipped"
+            let _ = tgit(root, ["push", "-q", "origin", ":refs/tags/@fixture/foo@1.0.1"])?
+            let result = roll(root, calls, false)?
+            assert carried_of(result).commit == stale.commit && result.status == "created"
+        }
+    }
+}
+
+test "carry: previews the carry without pushing, creating the release branch or moving the checkout" {
+    provide { std.sys.Host } {
+        provide { Child.Fixed(git_test_env()) } {
+            let t = std.r#test.TempDir.with_prefix("sis-carry-more")?
+            defer std.r#test.TempDir.close_quiet(move t)
+            let root = release_fixture(t.path())?
+            let remote = "${t.path()}/remote.git"
+            let calls = "${t.path()}/calls"
+            let stale = prepare_stale_release(root, calls)?
+            let _ = land_commit(root, [("unrelated.txt", "changed again\n")], "ci: change the unrelated file again")?
+            let clone = clone_origin(remote, "${t.path()}/clone", [])?
+            let _ = tgit(clone, ["checkout", "-qb", "feature"])?
+            let before = checkout_state(clone, remote)?
+            let branches = tgit(clone, ["show-ref", "--heads"])?
+            let result = roll(clone, calls, true)?
+            let carried = carried_of(result)
+            assert carried.commit == stale.commit && carried.reason == "ReleaseSourceChanged"
+            assert result.status == "dry-run" && result.stones == ["0001-testtest"]
+            assert checkout_state(clone, remote)? == before
+            assert !branches.contains(RELEASE_BRANCH)
+            assert tgit(clone, ["show-ref", "--heads"])? == branches
+            assert created_count(calls) == 1
+        }
+    }
+}

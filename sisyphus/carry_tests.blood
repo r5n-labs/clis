@@ -1,0 +1,327 @@
+namespace sisyphus
+
+priv const CARRIED_SECTION: str = "## Unpublished release carried forward"
+priv const CARRY_WARNING: str = "carrying its stones into this release"
+priv const FIX_FILE: str = "packages/foo/index.ts"
+priv const CARRY_TITLE: str = "chore(release): @fixture/foo@1.0.1"
+
+/// The outcome of a test step that rolls a release PR: the merging commit and the timestamp.
+pub struct LandedRelease {
+    pub commit: str
+    pub timestamp: str
+}
+
+/// Writes `files` under `root`, commits everything and pushes it to `main`; returns the commit.
+priv fn land_commit(root: str, files: [(str, str)], message: str) -> str needs { std.sys.Fs, std.sys.Process, Child } fails { Fault, std.sys.IoError } {
+    for f in files {
+        put("$root/${f.0}", f.1)?
+    }
+    let _ = tgit(root, ["add", "-A"])?
+    let _ = tgit(root, ["commit", "-q", "--no-verify", "-m", message.clone()])?
+    let _ = tgit(root, ["push", "-q", "origin", "HEAD:main"])?
+    tgit(root, ["rev-parse", "HEAD"])?
+}
+
+/// The `currentRelease.timestamp` of the config at `rev`.
+priv fn prepared_timestamp(root: str, rev: str) -> str needs { std.sys.Fs, std.sys.Process, Child } fails { Fault } {
+    str_field(field(config_at(root, rev)?, "currentRelease") ?? std.json.Value.Null, "timestamp")
+}
+
+/// Rolls a release PR in `root` and fails the test when the run fails.
+priv fn roll(root: str, calls: str, dry_run: bool) -> ReleasePrResult needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Clock, std.sys.Random, Child } fails { Fault } {
+    let run = run_pr(root, calls, dry_run, .None, true)
+    run.result?
+}
+
+/// Squash-merges the release branch into the checked-out base without committing.
+priv fn squash_release(root: str) needs { std.sys.Fs, std.sys.Process, Child } fails { Fault } {
+    let _ = tgit(root, ["merge", "-q", "--squash", RELEASE_BRANCH])?
+}
+
+/// Squash-merges the release branch under `title` and lands it on `main`.
+priv fn squash_merge_release(root: str, title: str) -> str needs { std.sys.Fs, std.sys.Process, Child } fails { Fault, std.sys.IoError } {
+    squash_release(root)?
+    land_commit(root, [], title)?
+}
+
+/// A release PR merged after `main` moved past its cut, as `prepareStaleRelease` makes it.
+priv fn prepare_stale_release(root: str, calls: str) -> LandedRelease needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Clock, std.sys.Random, Child } fails { Fault, std.sys.IoError } {
+    let _ = roll(root, calls, false)?
+    let timestamp = prepared_timestamp(root, RELEASE_BRANCH)?
+    let _ = land_commit(root, [("unrelated.txt", "changed after the cut\n")], "ci: change an unrelated file")?
+    LandedRelease { commit: squash_merge_release(root, CARRY_TITLE)?, timestamp }
+}
+
+/// A release PR merged while `main` was still at its cut.
+priv fn prepare_sound_release(root: str, calls: str) -> LandedRelease needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Clock, std.sys.Random, Child } fails { Fault, std.sys.IoError } {
+    let _ = roll(root, calls, false)?
+    let timestamp = prepared_timestamp(root, RELEASE_BRANCH)?
+    LandedRelease { commit: squash_merge_release(root, CARRY_TITLE)?, timestamp }
+}
+
+/// The number of worktrees of the repository at `root`.
+priv fn worktree_count(root: str) -> u64 needs { std.sys.Fs, std.sys.Process, Child } fails { Fault } {
+    let n: u64 = 0
+    for line in tgit(root, ["worktree", "list", "--porcelain"])?.split("\n") {
+        if line.starts_with("worktree ") { n = n + 1 }
+    }
+    n
+}
+
+/// How many pull requests the recording host created.
+priv fn created_count(calls: str) -> u64 needs { std.sys.Fs } {
+    let n: u64 = 0
+    for c in calls_in(calls) {
+        if c.starts_with("create ") { n = n + 1 }
+    }
+    n
+}
+
+/// The carry warning of a release merged as `commit`.
+priv fn carry_warning(commit: str, reason: str) -> str {
+    "${short_commit(commit)} merged @fixture/foo@1.0.1 after main moved past its cut, so it can never be published ($reason); $CARRY_WARNING"
+}
+
+/// The warning for a merge that took the sound release `timestamp` in from `other`.
+priv fn pull_merge_text(merge: str, other: str, timestamp: str) -> str {
+    let short = short_commit(merge)
+    "$short took release $timestamp in from another line, whose commit ${short_commit(other)} could publish it, so $short is taken for a pull merge after a sound release and the release is not carried; if publish-only refuses it at $short, copy the stones in .sisyphus/released/$timestamp to .sisyphus/stones and remove currentRelease from .sisyphus/config.json on main, so that the next release PR carries them"
+}
+
+/// Whether any logged line contains `text`.
+priv fn logged(log: [str], text: str) -> bool {
+    log.find_index(|l| l.contains(text)).is_some()
+}
+
+/// The carried release of `r`, or an empty one.
+priv fn carried_of(r: ReleasePrResult) -> UnpublishedRelease {
+    match r.carried {
+        .Some(c) => c.clone(),
+        .None => UnpublishedRelease { commit: "", timestamp: "", reason: "" },
+    }
+}
+
+test "carry: carries the stones of a release merged after the base moved into a new release PR" {
+    provide { std.sys.Host } {
+        provide { Child.Fixed(git_test_env()) } {
+            let t = std.r#test.TempDir.with_prefix("sis-carry")?
+            defer std.r#test.TempDir.close_quiet(move t)
+            let root = release_fixture(t.path())?
+            let calls = "${t.path()}/calls"
+            let stale = prepare_stale_release(root, calls)?
+            let old_archive = tgit(root, ["rev-parse", "HEAD:.sisyphus/released/${stale.timestamp}"])?
+            put("$calls.body", "")?
+            let run = run_pr(root, calls, false, .None, true)
+            assert run.log.contains(carry_warning(stale.commit, "ReleaseSourceChanged"))
+            let result = result_of(run)
+            assert result.status == "created" && result.stones == ["0001-testtest"]
+            let carried = carried_of(result)
+            assert carried.commit == stale.commit && carried.reason == "ReleaseSourceChanged" && carried.timestamp == stale.timestamp
+            assert carried.packages == [("@fixture/foo", "1.0.1")]
+            assert result.packages.len() == 1 && result.packages[0].pkg.version == "1.0.1" && result.packages[0].new_version == .Some("1.0.2")
+            let carried_timestamp = prepared_timestamp(root, RELEASE_BRANCH)?
+            assert carried_timestamp != stale.timestamp
+            let current: std.json.Value = field(config_at(root, RELEASE_BRANCH)?, "currentRelease") ?? std.json.Value.Null
+            assert strs_field(current, "stoneIds") == ["0001-testtest"]
+            let release: std.json.Value = field(field(current, "packages") ?? std.json.Value.Null, "@fixture/foo") ?? std.json.Value.Null
+            assert str_field(release, "newVersion") == "1.0.2" && str_field(release, "oldVersion") == "1.0.1"
+            let files = tree_files(root, RELEASE_BRANCH)?
+            assert files.contains(".sisyphus/released/$carried_timestamp/0001-testtest.json")
+            assert files.find_index(|f| f.starts_with(".sisyphus/stones/")).is_none()
+            assert tgit(root, ["rev-parse", "$RELEASE_BRANCH:.sisyphus/released/${stale.timestamp}"])? == old_archive
+            let body = file_text("$calls.body")
+            assert body.contains("Prepared from `main` at `${short_commit(stale.commit)}`")
+            assert body.contains(CARRIED_SECTION) && body.contains("`${short_commit(stale.commit)}`") && body.contains("`@fixture/foo@1.0.1`")
+            let _ = squash_merge_release(root, "chore(release): @fixture/foo@1.0.2")?
+            assert roll(root, calls, false)?.status == "skipped"
+        }
+    }
+}
+
+test "carry: plans the carried stones and a later package commit together and restores the checkout" {
+    provide { std.sys.Host } {
+        provide { Child.Fixed(git_test_env()) } {
+            let t = std.r#test.TempDir.with_prefix("sis-carry")?
+            defer std.r#test.TempDir.close_quiet(move t)
+            let root = release_fixture(t.path())?
+            let calls = "${t.path()}/calls"
+            let stale = prepare_stale_release(root, calls)?
+            let fix = land_commit(root, [(FIX_FILE, "export const fixed = true;\n")], "fix: repair foo")?
+            let _ = tgit(root, ["checkout", "-qb", "feature"])?
+            put("$calls.body", "")?
+            let result = roll(root, calls, false)?
+            let carried = carried_of(result)
+            assert carried.commit == stale.commit && carried.reason == "ReleaseSourceChanged"
+            assert result.status == "created" && result.packages[0].new_version == .Some("1.0.2")
+            assert result.stones.len() == 2 && result.stones[0] == "0001-testtest" && result.stones[1].starts_with("0002-")
+            assert file_text("$calls.body").contains("Prepared from `main` at `${short_commit(fix)}`")
+            assert tgit(root, ["branch", "--show-current"])? == "feature"
+            assert tgit(root, ["status", "--porcelain", "--untracked-files=all"])? == ""
+            assert worktree_count(root)? == 1
+        }
+    }
+}
+
+test "carry: never carries a sound release, at the tip or after later commits" {
+    provide { std.sys.Host } {
+        provide { Child.Fixed(git_test_env()) } {
+            let t = std.r#test.TempDir.with_prefix("sis-carry")?
+            defer std.r#test.TempDir.close_quiet(move t)
+            let root = release_fixture(t.path())?
+            let remote = "${t.path()}/remote.git"
+            let calls = "${t.path()}/calls"
+            let _ = prepare_sound_release(root, calls)?
+            let pushed = tgit(remote, ["rev-parse", RELEASE_BRANCH])?
+            assert roll(root, calls, false)?.status == "skipped"
+            assert tgit(remote, ["rev-parse", RELEASE_BRANCH])? == pushed
+            let _ = land_commit(root, [("unrelated.txt", "after the release\n")], "ci: change an unrelated file")?
+            assert roll(root, calls, false)?.status == "skipped"
+            assert tgit(remote, ["rev-parse", RELEASE_BRANCH])? == pushed
+            let fix = land_commit(root, [(FIX_FILE, "export const fixed = true;\n")], "fix: repair foo")?
+            put("$calls.body", "")?
+            let run = run_pr(root, calls, false, .None, true)
+            assert !logged(run.log, CARRY_WARNING)
+            let result = result_of(run)
+            assert result.carried.is_none() && result.status == "created"
+            assert result.packages[0].pkg.version == "1.0.1" && result.packages[0].new_version == .Some("1.0.2")
+            assert result.stones.len() == 1 && result.stones[0].starts_with("0001-")
+            let body = file_text("$calls.body")
+            assert body.contains("Prepared from `main` at `${short_commit(fix)}`") && !body.contains(CARRIED_SECTION)
+        }
+    }
+}
+
+test "carry: never carries a sound release that a pull merge took in from another line" {
+    provide { std.sys.Host } {
+        provide { Child.Fixed(git_test_env()) } {
+            let t = std.r#test.TempDir.with_prefix("sis-carry")?
+            defer std.r#test.TempDir.close_quiet(move t)
+            let root = release_fixture(t.path())?
+            let calls = "${t.path()}/calls"
+            let sound = prepare_sound_release(root, calls)?
+            let _ = tgit(root, ["checkout", "-qb", "local", "${sound.commit}^1"])?
+            put("$root/unrelated.txt", "local work made before pulling\n")?
+            let _ = tgit(root, ["commit", "-q", "--no-verify", "-am", "ci: change an unrelated file locally"])?
+            let _ = tgit(root, ["merge", "-q", "--no-ff", "-m", "Merge branch 'main' of origin", "main"])?
+            let merge = tgit(root, ["rev-parse", "HEAD"])?
+            let _ = tgit(root, ["push", "-q", "origin", "HEAD:main"])?
+            let _ = tgit(root, ["checkout", "-q", "main"])?
+            let _ = tgit(root, ["merge", "-q", "--ff-only", "local"])?
+            let run = run_pr(root, calls, false, .None, true)
+            assert run.log.contains(pull_merge_text(merge, sound.commit, sound.timestamp))
+            assert result_of(run).status == "skipped"
+        }
+    }
+}
+
+/// Rolls a release PR, moves `main` on and merges the release branch under `subject`.
+priv fn merge_stale_release_branch(root: str, calls: str, subject: str) -> LandedRelease needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Clock, std.sys.Random, Child } fails { Fault, std.sys.IoError } {
+    let _ = roll(root, calls, false)?
+    let timestamp = prepared_timestamp(root, RELEASE_BRANCH)?
+    let _ = land_commit(root, [("unrelated.txt", "changed after the cut\n")], "ci: change an unrelated file")?
+    let _ = tgit(root, ["merge", "-q", "--no-ff", "-m", subject.clone(), RELEASE_BRANCH])?
+    let _ = tgit(root, ["push", "-q", "origin", "HEAD:main"])?
+    LandedRelease { commit: tgit(root, ["rev-parse", "HEAD"])?, timestamp }
+}
+
+priv fn merge_subject_case(dir: str, subject: str) needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Clock, std.sys.Random, Child } fails { Fault, std.sys.IoError } {
+    let root = release_fixture(dir)?
+    let calls = "$dir/calls"
+    let merged = merge_stale_release_branch(root, calls, subject)?
+    let result = roll(root, calls, false)?
+    let carried = carried_of(result)
+    assert carried.commit == merged.commit && carried.reason == "ReleaseSourceChanged" && carried.timestamp == merged.timestamp
+    assert result.status == "created" && result.stones.contains("0001-testtest")
+}
+
+test "carry: carries a stale release merged through a merge commit that names the release branch or the release" {
+    provide { std.sys.Host } {
+        provide { Child.Fixed(git_test_env()) } {
+            let t = std.r#test.TempDir.with_prefix("sis-carry")?
+            defer std.r#test.TempDir.close_quiet(move t)
+            merge_subject_case("${t.path()}/a", "Merge branch 'sisyphus/release' into 'main'")?
+            merge_subject_case("${t.path()}/b", "Merge pull request #42 from owner/sisyphus/release")?
+            merge_subject_case("${t.path()}/c", "$CARRY_TITLE (#42)")?
+        }
+    }
+}
+
+test "carry: warns how to carry by hand a stale release branch merged under a subject that names neither it nor the release" {
+    provide { std.sys.Host } {
+        provide { Child.Fixed(git_test_env()) } {
+            let t = std.r#test.TempDir.with_prefix("sis-carry")?
+            defer std.r#test.TempDir.close_quiet(move t)
+            let root = release_fixture(t.path())?
+            let calls = "${t.path()}/calls"
+            let merged = merge_stale_release_branch(root, calls, "Land the release (#42)")?
+            let parents = tgit(root, ["rev-list", "--parents", "-n", "1", merged.commit.clone()])?.split(" ")
+            let prepared = parents[2].clone()
+            let run = run_pr(root, calls, false, .None, true)
+            assert run.log.contains(pull_merge_text(merged.commit, prepared, merged.timestamp))
+            assert result_of(run).status == "skipped"
+            let archive = "$root/.sisyphus/released/${merged.timestamp}"
+            for name in names_of(archive) {
+                put("$root/.sisyphus/stones/$name", file_text("$archive/$name"))?
+            }
+            save_config(root, [ConfigChange { path: ["currentRelease"], value: .None }])?
+            let _ = land_commit(root, [], "chore: carry the stranded release by hand")?
+            let result = roll(root, calls, false)?
+            assert result.carried.is_none() && result.status == "created" && result.stones == ["0001-testtest"]
+            assert result.packages[0].pkg.version == "1.0.1" && result.packages[0].new_version == .Some("1.0.2")
+        }
+    }
+}
+
+/// Removes one archived stone of release `timestamp` and restores it in a later commit.
+priv fn lose_and_restore_archived_stone(root: str, timestamp: str) needs { std.sys.Fs, std.sys.Process, Child } fails { Fault, std.sys.IoError } {
+    let archive = ".sisyphus/released/$timestamp"
+    let stone = tgit(root, ["ls-tree", "--name-only", "HEAD:$archive"])?.split("\n")[0].clone()
+    let path = "$archive/$stone"
+    let content = file_text("$root/$path")
+    let _ = tgit(root, ["rm", "-q", path.clone()])?
+    let _ = land_commit(root, [], "chore: lose an archived stone")?
+    let _ = land_commit(root, [(path, content)], "chore: restore the archived stone")?
+}
+
+test "carry: judges and names the commit that first added the archive, not a later commit that restored a file of it" {
+    provide { std.sys.Host } {
+        provide { Child.Fixed(git_test_env()) } {
+            let t = std.r#test.TempDir.with_prefix("sis-carry")?
+            defer std.r#test.TempDir.close_quiet(move t)
+            let root = release_fixture(t.path())?
+            let calls = "${t.path()}/calls"
+            let sound = prepare_sound_release(root, calls)?
+            let _ = land_commit(root, [("unrelated.txt", "after the release\n")], "ci: change an unrelated file")?
+            lose_and_restore_archived_stone(root, sound.timestamp)?
+            assert roll(root, calls, false)?.status == "skipped"
+            let _ = land_commit(root, [(FIX_FILE, "export const fixed = true;\n")], "fix: repair foo")?
+            let stale = prepare_stale_release(root, calls)?
+            lose_and_restore_archived_stone(root, stale.timestamp)?
+            let result = roll(root, calls, false)?
+            let carried = carried_of(result)
+            assert carried.commit == stale.commit && carried.reason == "ReleaseSourceChanged" && carried.timestamp == stale.timestamp
+            assert result.status == "created"
+        }
+    }
+}
+
+test "carry: the TypeScript version loads the release PR that carries a release" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("sis-carry-interop")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let repo = checkout_root()?
+        let root = provide { Child.Fixed(git_test_env()) } {
+            let r = release_fixture(t.path())?
+            let calls = "${t.path()}/calls"
+            let _ = prepare_stale_release(r, calls)?
+            assert carried_of(roll(r, calls, false)?).reason == "ReleaseSourceChanged"
+            let _ = tgit(r, ["checkout", "-q", RELEASE_BRANCH])?
+            r
+        }
+        provide { Child.Fixed(bun_env(t.path())) } {
+            let src = "$repo/packages/sisyphus/src"
+            let script = "import { loadPreparedRelease } from ${quote("$src/services/prepared-release.ts")};\nimport { createSisyphusConfig } from ${quote("$src/commands/config.ts")};\nconst p = await loadPreparedRelease(createSisyphusConfig(\".sisyphus/config.json\"));\nconsole.log(p.packages.map((pkg) => `$${pkg.name}@$${pkg.version}->$${pkg.newVersion}`).join(\",\"), p.stones.map((s) => s.id).join(\",\"));"
+            assert bun_eval(root, script)? == "@fixture/foo@1.0.1->1.0.2 0001-testtest"
+        }
+    }
+}

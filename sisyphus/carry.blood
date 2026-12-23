@@ -1,0 +1,279 @@
+namespace sisyphus
+
+priv const COMMIT_NOT_FOUND_TAG: str = "ReleaseCommitNotFound"
+priv const UNREADABLE_TAG: str = "UnpublishedReleaseUnreadable"
+priv const TAG_REF_PREFIX: str = "refs/tags/"
+priv const MISSING_REVISION_EXIT_CODE: i64 = 1
+priv const GITLINK_PREFIX: str = "160000 "
+priv const WORKTREE_PREFIX: str = "sisyphus-release-"
+priv const PARENT_DIRECTORY_PREFIX: str = "../"
+priv const WORKTREE_MODE: u32 = 448
+priv const WORKTREE_NAME_BYTES: u64 = 6
+priv const WORKTREE_ATTEMPTS: u64 = 16
+
+/// A merged release that can never be published, with its archived stones.
+pub struct CarriedRelease {
+    pub release: UnpublishedRelease
+    pub stones: Vec<Stone> = []
+}
+
+/// The files of the unpublished release, as paths from the working directory: its archive, the
+/// config file, the working directory from the repository root and the pending stones directory.
+pub struct ReleaseFiles {
+    pub archive: str
+    pub config: str
+    pub location: str
+    pub pending: str
+}
+
+/// What judging the release needs: where the run works, the checkout, the release and its files.
+pub struct CarryContext {
+    pub dir: str
+    pub checkout: ReleaseCheckout
+    pub current: CurrentRelease
+    pub files: ReleaseFiles
+}
+
+/// `path` relative to `from`, `""` for the same directory as Node's `relative` gives it.
+priv fn relative_from(from: str, path: str) -> str {
+    let r = std.path.relative(from, path)
+    if r == "." { "" } else { r }
+}
+
+/// Where the files of release `timestamp` are, from the working directory `dir`.
+priv fn locate_release_files(dir: str, config: Config, timestamp: str, checkout: ReleaseCheckout) -> ReleaseFiles needs { std.sys.Fs } fails { Fault } {
+    let real_dir: str = std.sys.Fs.resolve(dir) ?? dir.clone()
+    let real_root: str = std.sys.Fs.resolve(checkout.root) ?? checkout.root.clone()
+    ReleaseFiles {
+        archive: relative_from(dir, archive_path(dir, config, timestamp)?),
+        config: relative_from(real_dir, physical_path(config_path(dir))?),
+        location: relative_from(real_root, real_dir),
+        pending: relative_from(dir, stones_path(dir, config)),
+    }
+}
+
+/// Whether every tag of the release is on origin.
+priv fn are_tags_on_origin(packages: [(str, str)], timestamp: str, checkout: ReleaseCheckout) -> bool needs { std.sys.Fs, std.sys.Process, std.sys.Env, Child } fails { Fault } {
+    if packages.is_empty() { return false }
+    let refs: Vec<str> = []
+    for p in packages {
+        refs.push("$TAG_REF_PREFIX${p.0}@${p.1}")
+    }
+    let args: Vec<str> = ["ls-remote", "--refs", "origin"]
+    for r in refs {
+        args.push(r.clone())
+    }
+    let out = run_remote_git(checkout.dir, args, checkout.interactive, "Failed to list the release tags of $timestamp on origin")?
+    let listed: std.Set<str> = std.Set.new()
+    for line in out.split("\n") {
+        let parts = line.split("\t")
+        if parts.len() > 1 { listed.insert(js_trim(parts[1])) }
+    }
+    for r in refs {
+        if !listed.contains_str(r) { return false }
+    }
+    true
+}
+
+/// Whether `revision` names an object; fails on any other git error.
+priv fn revision_exists(dir: str, revision: str) -> bool needs { std.sys.Fs, std.sys.Process, Child } fails { Fault } {
+    let r = git_run(dir, ["rev-parse", "--verify", "--quiet", revision.clone()])?
+    if r.code == 0 { return true }
+    if r.code == MISSING_REVISION_EXIT_CODE { return false }
+    let stderr = js_trim(r.stderr)
+    let detail: str = if stderr.is_empty() { "git exited with ${r.code}" } else { stderr }
+    fail fault("Error", "Failed to read $revision: $detail", "")
+}
+
+/// The first-parent commit from `start` that added the release archive, as `findAddingCommit` finds it.
+priv fn find_adding_commit(start: str, ctx: CarryContext) -> str needs { std.sys.Fs, std.sys.Process, Child } fails { Fault } {
+    let out = git_in_context(ctx.dir, ["--literal-pathspecs", "log", "--first-parent", "-m", "--reverse", "--format=%H", "--diff-filter=A", start.clone(), "--", ctx.files.archive.clone()], "Failed to find the commit that merged release ${ctx.current.timestamp}")?
+    let commit: str = ""
+    for line in out.split("\n") {
+        if !line.is_empty() {
+            commit = line.clone()
+            break
+        }
+    }
+    if !commit.is_empty() && revision_exists(ctx.dir, "$commit^1")? { return commit }
+    let base = ctx.checkout.base_branch
+    fail Fault {
+        tag: COMMIT_NOT_FOUND_TAG,
+        message: "Cannot find the commit that merged release ${ctx.current.timestamp}",
+        hint: "Fetch the full history of $base (git fetch --unshallow origin $base), or remove currentRelease from ${ctx.files.config} on $base to drop that release",
+    }
+}
+
+/// Whether `subject` is the merge of a release branch or of a release pull request.
+priv fn is_release_branch_merge(subject: str) -> bool {
+    subject.contains(RELEASE_BRANCH) || subject.starts_with(RELEASE_PR_TITLE_PREFIX)
+}
+
+/// Whether `commit` holds the release archive.
+priv fn holds_archive(commit: str, ctx: CarryContext) -> bool needs { std.sys.Fs, std.sys.Process, Child } fails { Fault } {
+    let archive = ctx.files.archive
+    let path: str = if archive.starts_with(PARENT_DIRECTORY_PREFIX) { archive.clone() } else { "./$archive" }
+    revision_exists(ctx.dir, "$commit:$path")?
+}
+
+/// The commits that added the archive on the lines `commit` merged in, as `findMergedFrom` walks them.
+priv fn find_merged_from(commit: str, ctx: CarryContext) -> Vec<str> needs { std.sys.Fs, std.sys.Process, Child } fails { Fault } {
+    let parents = js_trim(git_in_context(ctx.dir, ["rev-list", "--parents", "-n", "1", commit.clone()], "Failed to read the parents of $commit")?)
+    let words = parents.split(" ")
+    if words.len() < 3 { return [] }
+    let subject = js_trim(git_in_context(ctx.dir, ["log", "-1", "--format=%s", commit.clone()], "Failed to read the subject of $commit")?)
+    if is_release_branch_merge(subject) { return [] }
+    let found: Vec<str> = []
+    for i in 2..words.len() {
+        let parent = words[i].clone()
+        if !holds_archive(parent, ctx)? { continue }
+        let adder = find_adding_commit(parent, ctx)?
+        push_unique(mut found, adder)
+        for other in find_merged_from(adder, ctx)? {
+            push_unique(mut found, other)
+        }
+    }
+    let out: Vec<str> = []
+    for f in found {
+        if f != commit { out.push(f.clone()) }
+    }
+    out
+}
+
+/// A fresh private directory under the system temporary directory, resolved through links.
+priv fn make_worktree_dir() -> str needs { std.sys.Fs, std.sys.Env, std.sys.Random } fails { Fault } {
+    let base: str = std.sys.Fs.resolve(std.sys.temp_dir()) ?? std.sys.temp_dir()
+    loop (attempt: u64 = 0) {
+        if attempt >= WORKTREE_ATTEMPTS { fail fault("Error", "Could not create a temporary directory under $base", "") }
+        let bytes: Vec<u8> = try { std.sys.Random.bytes(WORKTREE_NAME_BYTES)? } catch {
+            std.os.Errno { .. } => fail fault("Error", "Could not read random bytes for a temporary directory", ""),
+        }
+        let name = WORKTREE_PREFIX.clone()
+        for b in bytes {
+            name = "$name${hex_byte(b)}"
+        }
+        let path = std.path.join(base, name)
+        let made = try std.sys.Fs.create_dir_mode(path, WORKTREE_MODE)
+        match made {
+            .Ok(_) => break path,
+            .Err(e) => {
+                if !(e.kind is .Exists) { fail fault("Error", "Could not create $path: ${e.kind.message()}", "") }
+                continue(attempt + 1)
+            },
+        }
+    }
+}
+
+/// The detached worktree of `commit` in a fresh temporary directory.
+priv fn add_release_worktree(commit: str, ctx: CarryContext) -> str needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Random, Child } fails { Fault } {
+    let directory = make_worktree_dir()?
+    let added = try git_in_context(ctx.dir, ["worktree", "add", "-q", "--detach", directory.clone(), commit.clone()], "Failed to check out ${short_commit(commit)}, which merged release ${ctx.current.timestamp}, into $directory")
+    if added is .Err(f) {
+        std.sys.Fs.remove_tree(directory) catch {
+            std.sys.IoError { kind, .. } => fail fault("Error", "Failed to remove $directory: ${kind.message()}", ""),
+        }
+        fail f
+    }
+    directory
+}
+
+/// Initialises the submodules of the worktree at `directory` when `commit` has any.
+priv fn check_out_submodules(directory: str, commit: str, ctx: CarryContext) needs { std.sys.Fs, std.sys.Process, std.sys.Env, Child } fails { Fault } {
+    let index = git_in_context(directory, ["ls-files", "--stage", "-z"], "Failed to list the files of ${short_commit(commit)}")?
+    let has_gitlink = index.split("\u{0}").find_index(|r| r.starts_with(GITLINK_PREFIX)).is_some()
+    if !has_gitlink { return }
+    let _ = run_remote_git(directory, ["submodule", "update", "--init", "--recursive"], ctx.checkout.interactive, "Failed to check out the submodules of ${short_commit(commit)}, which merged release ${ctx.current.timestamp}")?
+}
+
+/// The failure of a release that can never be published and whose archive cannot be read.
+priv fn unreadable_release(ctx: CarryContext, cause: str) -> Fault {
+    let base = ctx.checkout.base_branch
+    Fault {
+        tag: UNREADABLE_TAG,
+        message: "Release ${ctx.current.timestamp} can never be published and its archived stones cannot be read",
+        hint: "Restore ${ctx.files.archive} on $base so that it holds exactly the stones ${join(ctx.current.stone_ids, ", ")}, or remove currentRelease from ${ctx.files.config} on $base to drop that release, then run $CLI_BIN roll --pr again",
+        causes: [cause.clone()],
+    }
+}
+
+/// Why the release cannot be published from the checkout at `location` (the tag of its stale
+/// refusal), or `.None` when it can.
+priv fn judge(location: str, ctx: CarryContext) -> Option<str> needs { std.sys.Fs, std.sys.Process, std.sys.Clock, Child } fails { Fault } {
+    let attempt = try {
+        let config = load_config(location)?
+        load_prepared_release(location, config)?
+    }
+    match attempt {
+        .Ok(_) => .None,
+        .Err(f) => {
+            if is_stale_release(f) { return .Some(f.tag.clone()) }
+            if f.tag == RELEASE_NOT_PREPARED_TAG { fail unreadable_release(ctx, f.message) }
+            fail f
+        },
+    }
+}
+
+/// Judges the release at `commit` in a temporary worktree, removed again afterwards.
+priv fn judge_at(commit: str, ctx: CarryContext) -> Option<str> needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Clock, std.sys.Random, Child } fails { Fault } {
+    let directory = add_release_worktree(commit, ctx)?
+    let verdict = try {
+        check_out_submodules(directory, commit, ctx)?
+        let location: str = if ctx.files.location.is_empty() { directory.clone() } else { std.path.join(directory, ctx.files.location) }
+        judge(location, ctx)?
+    }
+    let removed = try git_in_context(ctx.dir, ["worktree", "remove", "--force", directory.clone()], "Failed to remove the worktree $directory of ${short_commit(commit)}")
+    let result = verdict?
+    removed?
+    result
+}
+
+/// The warning for a merge that took a sound release in from another line.
+priv fn pull_merge_warning(commit: str, other: str, ctx: CarryContext) -> str {
+    let merge = short_commit(commit)
+    "$merge took release ${ctx.current.timestamp} in from another line, whose commit ${short_commit(other)} could publish it, so $merge is taken for a pull merge after a sound release and the release is not carried; if publish-only refuses it at $merge, copy the stones in ${ctx.files.archive} to ${ctx.files.pending} and remove currentRelease from ${ctx.files.config} on ${ctx.checkout.base_branch}, so that the next release PR carries them"
+}
+
+/// Whether a commit merged in from another line can publish the release.
+priv fn is_publishable_elsewhere(commit: str, ctx: CarryContext, mut log: Vec<str>) -> bool needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Clock, std.sys.Random, Child } fails { Fault } {
+    for other in find_merged_from(commit, ctx)? {
+        if judge_at(other, ctx)?.is_some() { continue }
+        log.push(pull_merge_warning(commit, other, ctx))
+        return true
+    }
+    false
+}
+
+/// The archived stones of the release, exactly as `currentRelease` lists them.
+priv fn read_archived_stones(config: Config, ctx: CarryContext) -> Vec<Stone> needs { std.sys.Fs } fails { Fault } {
+    let warnings: Vec<str> = []
+    let read = try released_stones(ctx.dir, config, ctx.current.timestamp, .Some(ctx.current.stone_ids.clone()), mut warnings)
+    let stones: Vec<Stone> = match read {
+        .Ok(s) => s,
+        .Err(f) => fail unreadable_release(ctx, f.message),
+    }
+    if stones.is_empty() { fail unreadable_release(ctx, "The archive ${ctx.files.archive} holds no stones") }
+    stones
+}
+
+/// The release recorded in the base's config when it was merged after the base moved past its cut
+/// and so can never be published, as `findUnpublishableRelease` finds it.
+priv fn find_unpublishable_release(config: Config, checkout: ReleaseCheckout, mut log: Vec<str>) -> Option<CarriedRelease> needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Clock, std.sys.Random, Child } fails { Fault } {
+    let .Some(current) = config.current_release else { return .None }
+    let packages: Vec<(str, str)> = []
+    for p in current.packages {
+        packages.push((p.0.clone(), p.1.new_version.clone()))
+    }
+    if config.release.tags && are_tags_on_origin(packages, current.timestamp, checkout)? { return .None }
+    let files = locate_release_files(checkout.dir, config, current.timestamp, checkout)?
+    let ctx = CarryContext { dir: checkout.dir.clone(), checkout: checkout.clone(), current: current.clone(), files }
+    let commit = find_adding_commit(checkout.cut_commit, ctx)?
+    let .Some(reason) = judge_at(commit, ctx)? else { return .None }
+    if is_publishable_elsewhere(commit, ctx, mut log)? { return .None }
+    let stones = read_archived_stones(config, ctx)?
+    let names: Vec<str> = []
+    for p in packages {
+        names.push("${p.0}@${p.1}")
+    }
+    log.push("${short_commit(commit)} merged ${join(names, ", ")} after ${checkout.base_branch} moved past its cut, so it can never be published ($reason); carrying its stones into this release")
+    .Some(CarriedRelease { release: UnpublishedRelease { commit, timestamp: current.timestamp.clone(), reason, packages }, stones })
+}
