@@ -1,0 +1,35 @@
+namespace atlas
+
+/// `path` made absolute against `base` with `.` and `..` folded, as Node's `path.resolve` does.
+pub fn absolute(path: str, base: str) -> str {
+    if path.starts_with("/") { return std.path.normalize(path) }
+    std.path.normalize(std.path.join(base, path))
+}
+
+/// `path` with a leading `~` or `~/` read as `home`, made absolute against `base`.
+pub fn expand_path(path: str, base: str, home: str) -> str {
+    if path == "~" { return home.clone() }
+    if path.starts_with("~/") { return absolute(path[2..].clone(), home) }
+    absolute(path, base)
+}
+
+/// The directory that holds `path`.
+pub fn parent_dir(path: str) -> str {
+    std.path.parent(path) ?? "/"
+}
+
+/// `path` with symbolic links resolved, or `path` itself when it cannot be resolved.
+pub fn canonical(path: str) -> str needs { std.sys.Fs } {
+    std.sys.Fs.resolve(path) ?? path.clone()
+}
+
+/// Whether a directory stands at `path`, following symbolic links.
+pub fn is_directory(path: str) -> bool needs { std.sys.Fs } {
+    let resolved: str = try { std.sys.Fs.resolve(path)? } catch {
+        std.sys.IoError { .. } => return false,
+    }
+    let st: std.sys.Stat = try { std.sys.Fs.stat(resolved)? } catch {
+        std.sys.IoError { .. } => return false,
+    }
+    st.kind is .Dir
+}
