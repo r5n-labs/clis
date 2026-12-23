@@ -1,0 +1,74 @@
+namespace sisyphus
+
+priv const UNIT_TREE_SUFFIX: str = "/**"
+
+/// A file of a release unit that holds its version, and the pattern whose one capture is it.
+pub struct UnitVersionFile {
+    pub path: str
+    pub pattern: str
+}
+
+/// How a release unit's npm tarballs are built: the command, the directory it fills and the
+/// outputs it declares.
+pub struct UnitPrebuilt {
+    pub command: Vec<str> = []
+    pub tarballs: str = ""
+    pub outputs: Option<Vec<str>> = .None
+}
+
+/// A release unit as `units.<id>` configures it.
+pub struct UnitConfig {
+    pub root: str
+    pub members: Vec<str> = []
+    pub version_files: Vec<UnitVersionFile> = []
+    pub prebuilt: UnitPrebuilt = UnitPrebuilt {}
+}
+
+/// A member package of a release unit, read from its manifest.
+pub struct UnitMember {
+    pub name: str
+    pub file: str
+    pub private: bool = false
+}
+
+/// A release unit found in the repository: its members in configured order, the launcher last.
+pub struct ReleaseUnit {
+    pub id: str
+    pub root: str
+    pub members: Vec<UnitMember> = []
+    pub version_files: Vec<UnitVersionFile> = []
+    pub prebuilt: UnitPrebuilt = UnitPrebuilt {}
+}
+
+/// The outputs the prebuilt command declares, or everything under its tarball directory.
+priv fn prebuilt_outputs(p: UnitPrebuilt) -> Vec<str> {
+    match p.outputs {
+        .Some(list) => list.clone(),
+        .None => ["${p.tarballs}$UNIT_TREE_SUFFIX"],
+    }
+}
+
+/// The packages a release of `packages` tags and publishes: each package, or for a release unit
+/// one entry per member in configured order, the launcher last, as `releaseMembers` expands them.
+priv fn release_members(packages: [Bumped]) -> Vec<Bumped> {
+    let out: Vec<Bumped> = []
+    for b in packages {
+        let .Some(unit) = b.pkg.unit else {
+            out.push(b.clone())
+            continue
+        }
+        for m in unit.members {
+            out.push(Bumped { pkg: Package { name: m.name.clone(), version: b.pkg.version.clone(), file: m.file.clone(), private: m.private }, bump: b.bump, tag: b.tag.clone(), new_version: b.new_version.clone() })
+        }
+    }
+    out
+}
+
+/// The release units among `packages`.
+priv fn release_units(packages: [Bumped]) -> Vec<ReleaseUnit> {
+    let out: Vec<ReleaseUnit> = []
+    for b in packages {
+        if b.pkg.unit is .Some(u) { out.push(u.clone()) }
+    }
+    out
+}

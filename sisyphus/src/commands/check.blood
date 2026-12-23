@@ -46,7 +46,7 @@ priv fn predictions_of(bumped: [Bumped]) -> Vec<CheckPrediction> {
 /// The report of the project at `cwd`, as `check.ts` builds it.
 priv fn build_check_report(cwd: str) -> CheckReport needs { std.sys.Fs, std.sys.Clock } fails { Fault } {
     let config = load_config(cwd)?
-    let scan = scan_workspace(cwd, "", config.single)?
+    let scan = scan_workspace(cwd, "", config.single, config.units)?
     let (root_name, root_version): (str, str) = if config.single && !scan.packages.is_empty() { (scan.packages[0].name.clone(), scan.packages[0].version.clone()) } else { root_manifest(cwd)? }
     let stones = list_stones(cwd, config)?
     let packages: Vec<(str, str)> = []

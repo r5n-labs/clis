@@ -121,7 +121,7 @@ priv fn release_dependents(config: Config) -> DependentsOptions {
 priv fn generate_stones_from_commits(dir: str, config: Config, existing: u64, dry_run: bool, mut log: Vec<str>) -> Vec<Stone> needs { std.sys.Fs, std.sys.Process, std.sys.Clock, std.sys.Random, Child } fails { Fault } {
     let groups = analyze_commits(dir, config, "", config.single)?
     if groups.is_empty() { return [] }
-    let packages = scan_workspace(dir, "", config.single)?.packages
+    let packages = scan_workspace(dir, "", config.single, config.units)?.packages
     let opts = release_dependents(config)
     let label: str = if dry_run { "[dry-run] Would generate stone:" } else { "Generated stone:" }
     let stones: Vec<Stone> = []
@@ -167,7 +167,7 @@ priv fn collect_release_data(dir: str, config: Config, carried: Option<CarriedRe
     if collected.is_empty() { return ReleaseData {} }
     let stripped = strip_ignored_from_stones(collected, config.ignore)
     if !stripped.skipped.is_empty() { log.push(excluded_warning(stripped.skipped)) }
-    let packages = scan_workspace(dir, "", config.single)?.packages
+    let packages = scan_workspace(dir, "", config.single, config.units)?.packages
     let merged = merge_all(stripped.stones)?
     if explain_empty_release(merged, packages, config.ignore) is .UnknownPackages(names) {
         let hint: str = match carried {
@@ -256,7 +256,7 @@ priv fn has_staged_changes(dir: str) -> bool needs { std.sys.Fs, std.sys.Process
 priv fn changelog_files(changelog: ChangelogConfig, packages: [Bumped]) -> Vec<str> {
     let files: Vec<str> = []
     for b in packages {
-        let dir: str = std.path.parent(b.pkg.file) ?? ""
+        let dir = package_dir(b.pkg)
         files.push(if dir.is_empty() || dir == "." { changelog.filename.clone() } else { std.path.join(dir, changelog.filename) })
     }
     if changelog.root { files.push(changelog.filename.clone()) }
@@ -271,7 +271,9 @@ priv fn commit_and_push(config: Config, data: ReleaseData, checkout: ReleaseChec
     write_versions(dir, data.packages, mut manifests)?
     let source_files: Vec<str> = []
     for b in data.packages {
-        source_files.push(b.pkg.file.clone())
+        for f in release_files(b.pkg) {
+            source_files.push(f.clone())
+        }
     }
     if config.changelog.generate {
         let changelogs: Vec<ChangelogOriginal> = []

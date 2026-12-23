@@ -1,0 +1,144 @@
+namespace sisyphus
+
+priv const MANIFEST_SUFFIX: str = "/package.json"
+priv const SINGLE_CAPTURE_GROUP: i64 = 1
+priv const NO_CAPTURE_GROUPS: i64 = -1
+priv const PATTERN_EXPECTED: str = "a regular expression with exactly one capture group"
+
+/// Whether `id` matches `^[a-z0-9]+(?:-[a-z0-9]+)*$`.
+priv fn is_unit_id(id: str) -> bool {
+    if id.is_empty() || id.starts_with("-") || id.ends_with("-") || id.contains("--") { return false }
+    for i in 0..id.len() {
+        let b = id.byte(i)
+        if !is_lower_alnum(b) && b != '-' { return false }
+    }
+    true
+}
+
+/// Whether `path` is repository-relative: no leading `/`, no `\`, and no empty, `.` or `..`
+/// segment.
+priv fn is_repository_path(path: str) -> bool {
+    if path.starts_with("/") || path.contains("\\") { return false }
+    for segment in path.split("/") {
+        if segment.is_empty() || segment == "." || segment == ".." { return false }
+    }
+    true
+}
+
+/// Whether `path` is repository-relative and, when `root` is not empty, under `<root>/`.
+priv fn is_unit_path(path: str, root: str) -> bool {
+    is_repository_path(path) && (root.is_empty() || path.starts_with("$root/"))
+}
+
+/// The number of capture groups of `pattern` in multi-line mode, as `countCaptureGroups` counts
+/// them: the captures of `<pattern>|` matched on the empty text, or -1 when it does not compile.
+priv fn count_capture_groups(pattern: str) -> i64 {
+    let compiled = try regex.compile_pcre_with("$pattern|", regex.PcreOptions { multi_line: true })
+    let .Ok(m) = compiled else { return NO_CAPTURE_GROUPS }
+    let .Some(spans) = m.captures_at(std.bytes.of_str(""), 0) else { return NO_CAPTURE_GROUPS }
+    spans.len().to_i64() - 1
+}
+
+/// The string `v`, when it is one.
+priv fn text_of(v: std.json.Value) -> Option<str> {
+    let .Str { value } = v else { return .None }
+    .Some(value.clone())
+}
+
+/// The strings of the array `v`, when every item is one.
+priv fn strings_of(v: std.json.Value) -> Option<Vec<str>> {
+    let .List { items } = v else { return .None }
+    let out: Vec<str> = []
+    for i in 0..items.len() {
+        let .Some(text) = text_of(items[i]) else { return .None }
+        out.push(text)
+    }
+    .Some(out)
+}
+
+/// Whether every path of `paths` is under `root`.
+priv fn all_unit_paths(paths: [str], root: str) -> bool {
+    for p in paths {
+        if !is_unit_path(p, root) { return false }
+    }
+    true
+}
+
+/// `v` when banditypes' `objectLoose` accepts it: an object, or an array, whose fields then read
+/// as absent.
+priv fn loose_object(v: std.json.Value, path: str) -> std.json.Value fails { Fault } {
+    if v is .List { .. } { return jempty() }
+    object_at(v, path)?
+}
+
+priv fn parse_version_file(path: str, root: str, raw: std.json.Value) -> UnitVersionFile fails { Fault } {
+    let entry = loose_object(raw, path)?
+    let file: str = text_of(need(entry, "path")) ?? ""
+    if !is_unit_path(file, root) { fail invalid("$path.path", "a file under $root") }
+    let .Some(pattern) = text_of(need(entry, "pattern")) else { fail invalid("$path.pattern", PATTERN_EXPECTED) }
+    if count_capture_groups(pattern) != SINGLE_CAPTURE_GROUP { fail invalid("$path.pattern", PATTERN_EXPECTED) }
+    UnitVersionFile { path: file, pattern }
+}
+
+priv fn parse_prebuilt(path: str, root: str, raw: std.json.Value) -> UnitPrebuilt fails { Fault } {
+    let entry = loose_object(raw, path)?
+    let command: Vec<str> = strings_of(need(entry, "command")) ?? []
+    if command.is_empty() || command.contains("") { fail invalid("$path.command", "a non-empty array of non-empty strings") }
+    let tarballs: str = text_of(need(entry, "tarballs")) ?? ""
+    if !is_unit_path(tarballs, root) { fail invalid("$path.tarballs", "a directory under $root") }
+    let .Some(raw_outputs) = field(entry, "outputs") else { return UnitPrebuilt { command, tarballs } }
+    let outputs: Vec<str> = strings_of(raw_outputs) ?? [""]
+    if !all_unit_paths(outputs, root) { fail invalid("$path.outputs", "an array of globs under $root") }
+    UnitPrebuilt { command, tarballs, outputs: .Some(outputs) }
+}
+
+/// Whether every path of `paths` names a `package.json`.
+priv fn all_manifests(paths: [str]) -> bool {
+    for p in paths {
+        if !p.ends_with(MANIFEST_SUFFIX) { return false }
+    }
+    true
+}
+
+/// Whether `list` is non-empty and has no repeated entry.
+priv fn distinct_non_empty(list: [str]) -> bool {
+    if list.is_empty() { return false }
+    for i in 0..list.len() {
+        for j in 0..i {
+            if list[i] == list[j] { return false }
+        }
+    }
+    true
+}
+
+priv fn parse_unit(id: str, raw: std.json.Value) -> UnitConfig fails { Fault } {
+    let path = "units.$id"
+    if !is_unit_id(id) {
+        fail Fault { tag: INVALID_CONFIG_TAG, message: "$path must be named with lowercase letters, digits and inner hyphens", hint: CONFIG_HINT }
+    }
+    let unit = loose_object(raw, path)?
+    let root: str = text_of(need(unit, "root")) ?? ""
+    if !is_repository_path(root) { fail invalid("$path.root", "a repository-relative directory such as atlas") }
+    let members: Vec<str> = strings_of(need(unit, "members")) ?? []
+    if !distinct_non_empty(members) || !all_unit_paths(members, root) || !all_manifests(members) {
+        fail invalid("$path.members", "a non-empty array of distinct package.json paths under $root, the launcher last")
+    }
+    let .List { items } = need(unit, "versionFiles") else { fail invalid("$path.versionFiles", "an array of { path, pattern } objects") }
+    let version_files: Vec<UnitVersionFile> = []
+    for i in 0..items.len() {
+        version_files.push(parse_version_file("$path.versionFiles[$i]", root, items[i])?)
+    }
+    let prebuilt = parse_prebuilt("$path.prebuilt", root, need(unit, "prebuilt"))?
+    UnitConfig { root, members, version_files, prebuilt }
+}
+
+/// The release units of the config document `v`, in file order; none when `units` is absent.
+priv fn parse_units(v: std.json.Value) -> Vec<(str, UnitConfig)> fails { Fault } {
+    let .Some(raw) = field(v, "units") else { return [] }
+    if !is_object(raw) { fail invalid("units", "an object of release units") }
+    let out: Vec<(str, UnitConfig)> = []
+    for pair in members(raw) {
+        out.push((pair.0.clone(), parse_unit(pair.0, pair.1)?))
+    }
+    out
+}

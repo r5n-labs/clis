@@ -51,10 +51,13 @@ priv fn load_prepared_release(root: str, config: Config) -> PreparedRelease need
     if current.packages.is_empty() {
         fail refusal(RELEASE_NOT_PREPARED_TAG, "No packages in currentRelease", "The release config appears to be empty")
     }
-    let workspace = scan_workspace(root, "", config.single)?
+    let workspace = scan_workspace(root, "", config.single, config.units)?
     let packages: Vec<Released> = []
     for entry in current.packages {
         packages.push(prepared_package(workspace, entry.0, entry.1)?)
+    }
+    for p in packages {
+        assert_prepared_unit(root, p)?
     }
     validate_archived_plan(config, stones, current.packages, packages)?
     PreparedRelease { current: current.clone(), stones, packages }
@@ -64,7 +67,7 @@ priv fn prepared_package(workspace: Workspace, name: str, release: PackageReleas
     let .Some(pkg) = find_package(workspace, name) else {
         fail refusal(RELEASE_VERSION_MISMATCH_TAG, "Package $name from currentRelease is missing from the workspace", "")
     }
-    if pkg.version != release.new_version {
+    if pkg.unit.is_none() && pkg.version != release.new_version {
         fail refusal(RELEASE_VERSION_MISMATCH_TAG, "Package $name is at ${pkg.version}, but currentRelease expects ${release.new_version}", "Check out the exact release commit before publishing")
     }
     let at_old = pkg.clone()
@@ -119,4 +122,13 @@ priv fn validate_archived_plan(config: Config, stones: [Stone], releases: [(str,
             fail refusal(RELEASE_PLAN_CHANGED_TAG, "Archived stones do not produce ${b.pkg.name}@$shown", RECREATE_HINT)
         }
     }
+}
+
+/// Refuses a prepared release unit whose files are not all at its prepared version.
+priv fn assert_prepared_unit(root: str, p: Released) needs { std.sys.Fs } fails { Fault } {
+    let .Some(unit) = p.pkg.unit else { return }
+    let .Some(version) = p.new_version else { return }
+    let problems = find_unit_version_problems(root, unit, version)?
+    if problems.is_empty() { return }
+    fail refusal(RELEASE_VERSION_MISMATCH_TAG, "Release unit ${unit.id} is not at $version: ${join(problems, "; ")}", "Check out the exact release commit before publishing")
 }

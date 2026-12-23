@@ -34,7 +34,7 @@ priv fn check_manual_selection(a: VersionArgs, input: VersionInput) fails { Faul
 /// The packages `sis version` can select: the scanned workspace, and the names it matches that
 /// `ignore` does not exclude.
 priv fn selectable_packages(cwd: str, config: Config, filter: Option<str>) -> Workspace needs { std.sys.Fs } fails { Fault } {
-    let w = scan_workspace(cwd, filter ?? "", config.single)?
+    let w = scan_workspace(cwd, filter ?? "", config.single, config.units)?
     let names: Vec<str> = []
     for n in w.names {
         if !is_ignored_package(n, config.ignore) { names.push(n.clone()) }

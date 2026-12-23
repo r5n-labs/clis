@@ -48,7 +48,7 @@ priv fn run_from_pr(cwd: str, a: VersionArgs, mut log: Vec<str>) -> Outcome need
         if !is_ignored_package(n, config.ignore) { kept.push(n.clone()) }
     }
     if kept.is_empty() { return skipped_pr(pr, PrSkipReason { code: "ignored-only", message: "every affected package is excluded by config.ignore" }, mut log) }
-    let w = scan_workspace(cwd, "", config.single)?
+    let w = scan_workspace(cwd, "", config.single, config.units)?
     let default_message = "${pr.title} ([#${pr.number}](${pr.url}))"
     let data = Stone { id: "", message: message_flag ?? default_message, description: if pr.body.is_empty() { .None } else { .Some(pr.body.clone()) }, commits: commits_for(analysis.commits, kept) }
     data = with_packages(data, bump, kept.clone())
@@ -180,7 +180,7 @@ priv fn analyse_pr(root: str, config: Config, url: Option<str>) -> PrAnalysis ne
         .Some(u) => pr_from_url(root, config, p, u)?,
         .None => provider_pr_from_branch(p)?,
     }
-    let w = scan_workspace(root, "", config.single)?
+    let w = scan_workspace(root, "", config.single, config.units)?
     let dirs: Vec<(str, str)> = []
     for pkg in w.packages {
         let dir = package_dir(pkg)

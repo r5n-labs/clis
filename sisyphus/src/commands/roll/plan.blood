@@ -65,7 +65,7 @@ priv fn excluded_warning(names: [str]) -> str {
 priv fn plan_new_release(root: str, config: Config, mut warnings: Vec<str>) -> NewReleasePlan needs { std.sys.Fs, std.sys.Clock } fails { Fault } {
     let stones = list_stones(root, config)?
     if stones.is_empty() { fail fault(EXIT_TAG, "No pending stones found", "Create a stone with $CLI_BIN version first") }
-    let packages = scan_workspace(root, "", config.single)?.packages
+    let packages = scan_workspace(root, "", config.single, config.units)?.packages
     let stripped = strip_ignored_from_stones(stones, config.ignore)
     if !stripped.skipped.is_empty() { warnings.push(excluded_warning(stripped.skipped)) }
     let merged = merge_all(stripped.stones)?

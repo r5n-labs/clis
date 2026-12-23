@@ -214,6 +214,37 @@ priv fn set_version(text: str, version: str) -> str {
     "$before{$leading${join(values, separator)}$trailing}$after"
 }
 
+/// Whether the JSON text `current` is the string `value`.
+priv fn is_json_string(current: str, value: str) -> bool {
+    let r = try std.json.Value.parse(current)
+    match r {
+        .Ok(v) => v.as_str() == .Some(value.clone()),
+        .Err(_) => false,
+    }
+}
+
+/// `text` with every existing `<kind>.<name>` entry of the top-level objects `kinds` set to the
+/// string `version` for each name of `names`, every other byte kept, as `updateJson` renders a
+/// manifest whose only changes are those values.
+priv fn set_member_pins(text: str, kinds: [str], names: [str], version: str) -> str {
+    let out = ""
+    let cursor: u64 = 0
+    for e in json_layout(text).entries {
+        if !contains_str(kinds, e.key) || text.byte(e.value_start) != '{' { continue }
+        let section: str = text[e.value_start..e.value_end].clone()
+        for inner in json_layout(section).entries {
+            if !contains_str(names, inner.key) { continue }
+            let current: str = section[inner.value_start..inner.value_end].clone()
+            if is_json_string(current, version) { continue }
+            out.push(text[cursor..e.value_start + inner.value_start])
+            out.push(quote(version))
+            cursor = e.value_start + inner.value_end
+        }
+    }
+    out.push(text[cursor..])
+    out
+}
+
 priv fn writer_fault(action: str, file: str, cause: str) -> Fault {
     Fault { tag: WRITER_TAG, message: "Could not $action $file: $cause", hint: "Check the package manifest and run the release again", causes: [cause.clone()] }
 }
@@ -223,6 +254,10 @@ priv fn writer_fault(action: str, file: str, cause: str) -> Fault {
 priv fn write_versions(root: str, packages: [Bumped], mut originals: Vec<ManifestOriginal>) needs { std.sys.Fs } fails { Fault } {
     for b in packages {
         require_semver(b.new_version, "write the new version of ${b.pkg.name}")?
+        if b.pkg.unit is .Some(unit) {
+            write_unit_version(root, unit, b.pkg.version, b.new_version, mut originals)?
+            continue
+        }
         let path = std.path.join(root, b.pkg.file)
         let text: str = std.sys.Fs.read_text(path) catch {
             std.sys.IoError { kind, .. } => fail writer_fault("read", b.pkg.file, kind.message()),

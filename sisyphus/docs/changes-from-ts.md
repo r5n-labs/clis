@@ -41,7 +41,7 @@ The Blood sisyphus keeps the features, `_tag`s, messages and JSON documents of t
 | Package names are sorted by bytes (code points) rather than by JavaScript's UTF-16 code units. | The two orders differ only between astral characters and U+E000 to U+FFFF, which npm package names cannot contain; the orders of dependents and releases are unchanged. |
 | A manifest that cannot be read or written, is not valid JSON or is not an object fails with `_tag` `PackageUpdateFailed` naming the file and the cause; TypeScript passed the raw Node error or `SyntaxError` on. The manifest is checked before anything is recorded or written. | The failure names the manifest and why. |
 | The version writer keeps each manifest's first original for rollback even if a run lists the file twice. | The TypeScript updater kept the last read, so a repeated file would roll back to an already-updated text. |
-| The writer ports only the top-level `version` case of `updateJson`, which is the only one Sisyphus uses; layouts, duplicate keys and insertion follow it byte for byte. | No other caller needs a general format-preserving JSON editor. |
+| The writer ports the two cases of `updateJson` that Sisyphus uses: the top-level `version` (layouts, duplicate keys and insertion follow it byte for byte) and, for release units, the existing pins between members one level down, whose values alone are rewritten. | No other caller needs a general format-preserving JSON editor. |
 
 ## Git state and the run lock
 
@@ -152,6 +152,15 @@ The Blood sisyphus keeps the features, `_tag`s, messages and JSON documents of t
 | An unknown option is named in the message only when it is spelled like an option (`--` and letters, digits and dashes, or `-` and one letter); anything else reads `Unknown option`. | A mistyped value passed as an option is not echoed. |
 | `sis init` is declared with every option, so help and `--help --json` are complete, but fails with `Exit` `sis init is not available in this build yet` until its port lands. | The command arrives in the next task of the port. |
 | This build reports version `0.1.0`, so help suggests reinstalling workflows that pin a published `@r5n/sisyphus`. | The version joins the published line when the Blood build is packaged. |
+
+## Release units
+
+| Difference | Reason |
+| --- | --- |
+| The version file patterns of `units.<id>.versionFiles` run on the PCRE engine of the Blood `regex` package in multi-line mode, where TypeScript used a JavaScript `RegExp` with the `m` flag; the capture count check compiles `<pattern>\|` the same way. The common syntax (anchors, `\s`, classes, groups, quantifiers) behaves the same; JavaScript-only syntax may be refused or match differently. | Blood has no JavaScript regular expression engine. |
+| Units are read in the order of the config file. JavaScript lists object keys that look like integers (`"1"`, `"20"`) first, so TypeScript reorders such unit ids. | Blood's JSON objects keep the file order; ids are names such as `atlas`. |
+| The cause of an unreadable member manifest is Node's error text (`ENOENT: no such file or directory, open '<file>'`) for a file that cannot be read and `<file> is not valid JSON` for one that does not parse; the message and hint are the TypeScript ones. | Bun's JSON parser words its errors its own way. |
+| Until the next task of the port expands a unit into its members for tags, npm, the ledger and provider releases, a release of a unit with tags, npm, push or provider releases on is refused by a preflight check after the lockstep checks (`Releasing release unit <id> with tags, npm, push or provider releases is not available in this build yet`, hint: use the TypeScript CLI). `roll --dry-run` and `--publish-only --dry-run` report it as a blocker, so they are `blocked` where TypeScript reports `planned`, and publish-only of a unit is always refused. A unit released with all four off matches TypeScript. | The Blood build must never tag only the launcher, record a ledger without the members, or publish a launcher whose platform packages were not published. |
 
 ## The roll command
 

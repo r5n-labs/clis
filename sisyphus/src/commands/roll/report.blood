@@ -75,7 +75,7 @@ priv fn report_status_name(s: ReportStatus) -> str {
 
 priv fn planned_from_bumped(packages: [Bumped]) -> Vec<PlannedPackage> {
     let out: Vec<PlannedPackage> = []
-    for b in packages {
+    for b in release_members(packages) {
         out.push(PlannedPackage { name: b.pkg.name.clone(), old_version: b.pkg.version.clone(), new_version: b.new_version.clone(), private: b.pkg.private })
     }
     out

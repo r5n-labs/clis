@@ -113,6 +113,19 @@ priv fn has_crossed_irreversible_boundary(s: ReleaseSession) -> bool {
 priv fn session_build_config(mut s: ReleaseSession) -> ResolvedBuildConfig fails { Fault } {
     if s.npm.build is .Some(b) { return b.clone() }
     let resolved = resolve_build_config(s.config.release.build)?
+    let unit_outputs: Vec<str> = []
+    for u in s.config.units {
+        for o in prebuilt_outputs(u.1.prebuilt) {
+            unit_outputs.push(o.clone())
+        }
+    }
+    if !unit_outputs.is_empty() {
+        let globs: Vec<str> = resolved.outputs.clone()
+        for o in unit_outputs {
+            globs.push(o.clone())
+        }
+        resolved.matcher = build_output_matcher(globs)
+    }
     s.npm.build = .Some(resolved.clone())
     resolved
 }
@@ -133,7 +146,9 @@ priv fn release_owned_paths(mut s: ReleaseSession, packages: [Bumped], stones: [
     let root = session_root(mut s)?
     let candidates: Vec<str> = []
     for b in packages {
-        candidates.push(b.pkg.file.clone())
+        for f in release_files(b.pkg) {
+            candidates.push(f.clone())
+        }
     }
     if s.options.changelog {
         for f in changelog_files(s.config.changelog, packages) {

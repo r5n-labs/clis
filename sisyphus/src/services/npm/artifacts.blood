@@ -261,7 +261,7 @@ priv fn publish_context(mut s: ReleaseSession) -> PublishContext needs { std.sys
     }
     let parsed = try std.json.Value.parse(text)
     let .Ok(manifest) = parsed else { fail fault(ERROR_TAG, "Failed to parse $path: not valid JSON", "") }
-    let workspace = scan_workspace(root, "", s.config.single)?
+    let workspace = scan_workspace(root, "", s.config.single, s.config.units)?
     let context = PublishContext { catalogs: extract_catalogs(manifest), workspace_versions: workspace_versions_from_packages(workspace.packages) }
     s.npm.context = .Some(context.clone())
     context

@@ -255,7 +255,7 @@ priv fn plan_changelogs(config: Config, stones: [Stone], packages: [Bumped], lin
     let out: Vec<ChangelogEntry> = []
     for p in packages {
         let deps = bumped_dependencies(config, p, packages)
-        let dir = dir_of(p.pkg.file)
+        let dir = package_dir(p.pkg)
         let file: str = if dir == "." { config.changelog.filename.clone() } else { "$dir/${config.changelog.filename}" }
         out.push(ChangelogEntry { file, entry: format_package_entry(config, stones, p, deps, date, link), title: p.pkg.name.clone() })
     }

@@ -107,6 +107,8 @@ pub struct Config {
     pub single: bool = false
     pub stones_path: Option<str> = .None
     pub tag: str = DEFAULT_NPM_TAG
+    /// The release units, in file order.
+    pub units: Vec<(str, UnitConfig)> = []
 }
 
 /// The default settings as the JSON document the TypeScript sisyphus merges a file over.
@@ -582,6 +584,7 @@ priv fn parse_config(merged: std.json.Value) -> Config fails { Fault } {
         sisyphus_dir: text_at(v, "sisyphusDir", "sisyphusDir")?,
         stones_path: optional_text_at(v, "stonesPath", "stonesPath")?,
         tag: text_at(v, "tag", "tag")?,
+        units: parse_units(v)?,
     }
 }
 

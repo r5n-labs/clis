@@ -259,7 +259,7 @@ priv fn analyze_commits(root: str, config: Config, filter: str, single: bool) ->
     }
     if kept.is_empty() { return [] }
     let tracked = tracked_commit_packages(root, config)?
-    let w = scan_workspace(root, filter, single)?
+    let w = scan_workspace(root, filter, single, config.units)?
     let dirs: Vec<(str, str)> = []
     for p in w.packages {
         if w.names.contains(p.name) && !is_ignored_package(p.name, config.ignore) { dirs.push((package_dir(p), p.name.clone())) }
