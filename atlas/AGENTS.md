@@ -13,7 +13,7 @@ Atlas written in Blood: one package, namespace `atlas`, built to one native exec
 | Run one area | `sh scripts/test.sh -k export:` |
 | Syntax and std reference | `blood guide`, `blood guide std`, `blood guide list` |
 
-- `package.blood` pins `toolchain: "0.0.19"`. Install exactly that release, and move the pin and this guide together.
+- `package.blood` pins `toolchain: "0.0.19"`. Install exactly that release, and move the pin, this guide and the archive digests in `tools/github/blood/install.sh` together: CI's `Blood` job (macOS arm64, Linux x64, Linux arm64) and `Ariadne Verify` install Blood through that action.
 - `ffi: Ffi {}` wires std's own extern services (`std.sys.FsSys` and friends). Atlas declares no C symbols of its own.
 - `scripts/test.sh` builds `.build/atlas` and runs `blood test` with `ATLAS_BIN` naming it, passing its arguments on; set `BLOOD` to use another compiler path. Command tests spawn that binary, so always run tests through the script.
 - `.blood/` (compiler cache) and `.build/` are ignored. `blood test` exits 2 when `-k` matches nothing.
@@ -53,7 +53,7 @@ Keep every file under 1000 lines. Commands return an `Outcome` or fail with a `F
 
 | Script | Does |
 | --- | --- |
-| `sh scripts/build-release.sh <out>` | builds the release binary for the host with the pinned Blood (`--release --opt z --lto full`) |
+| `sh scripts/build-release.sh <out>` | builds the release binary for the host with the pinned Blood (`--release --opt z --lto full`) and fails above the 1.5 MB budget (1,572,864 bytes) |
 | `sh scripts/launcher-test.sh` | tests the launcher in npm, Bun and pnpm-like layouts with linked bins, and its platform errors |
 | `sh scripts/pack.sh --dry-run` | stages the packages under `.build/npm/` from a host build and lists what `npm pack` would ship |
 | `sh scripts/pack.sh --binaries <dir> [--dry-run]` | the same from `atlas-<platform>` binaries; without `--dry-run` writes tarballs to `.build/npm/tarballs/` and needs all three |
@@ -67,6 +67,7 @@ Nothing here publishes. Keep the launcher POSIX `sh`, and never put a process be
 - The child is `RECORDER`, a POSIX `sh` script that traps one signal, appends its name to a log, and reports `pid ppid tty helper` in a ready file it renames into place. Tests wait for that file, never for a fixed time; only `quiet_period()` sleeps, to show that a signal was not delivered. Mode `once` exits 42 half a second after the first trap, so a second delivery in that window is logged twice.
 - Without a terminal, `start_detached` spawns Atlas with `detached: true` (a new session, so no controlling terminal) and stdio on `/dev/null` and a log file; Atlas's PID is the spawned PID and, as a session leader, also its process group. Signal the PID with `send_pid` (`std.sys.Process.kill`) and the group with `send_group` (`std.sys.ProcSys.send_signal(-pgid)`, because `Process.kill` refuses groups).
 - With a terminal, `under_script` runs Atlas under the system `script` (`script -q /dev/null ...` on macOS, `script -q -e -c '...' /dev/null` with util-linux), itself spawned detached. Atlas leads the pseudo-terminal's foreground group, so its PID, the recorder's `ppid`, is also the group to send a Ctrl-C to.
+- The host's PID 1 must reap orphans: two tests wait for a subprocess that Atlas's command left behind to go away, and an unreaped orphan stays a zombie that `alive` still finds. GitHub's runners and a desktop are fine; run a container with `docker run --init`.
 - Every test kills what it started before asserting: `observe` and the tests that drive Atlas by hand SIGKILL Atlas's or `script`'s group and every PID the ready file named (`kill_all`), so a failing assertion leaves nothing running.
 - `reset_interrupts()` sets the test process's `SIGINT` and `SIGQUIT` to the default action before spawning, because a process started with them ignored passes that on and the recorder could not trap them. Tests that call it provide `std.sys.ProcSys` beside `std.sys.Host`.
 - `run_watched` is also tested in process with `std.sys.Signals.Test`: open the watcher, `inject` a signal, then call it; `open_count()` shows that it closed the watcher. `NoGroups` and `FailingGroups(errno)` stand in for `atlas.Groups`.

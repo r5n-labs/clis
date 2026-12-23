@@ -6,6 +6,7 @@ if [ $# -ne 1 ]; then
   exit 2
 fi
 
+budget=1572864
 here=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 blood=${BLOOD:-"$HOME/.blood/bin/blood"}
 pinned=$(sed -n 's/^ *toolchain: *"\(.*\)" *$/\1/p' "$here/package.blood")
@@ -23,3 +24,9 @@ esac
 mkdir -p "$(dirname -- "$out")"
 cd "$here"
 "$blood" build --release --opt z --lto full -o "$out"
+size=$(wc -c < "$out" | tr -d ' ')
+if [ "$size" -gt "$budget" ]; then
+  echo "error: $out is $size bytes, over the $budget-byte budget" >&2
+  exit 1
+fi
+echo "$out: $size bytes (budget $budget)"

@@ -1,6 +1,6 @@
 # Releasing the Blood atlas
 
-This is what the release and CI wiring has to do before `@r5n/atlas` ships from `atlas/` instead of `packages/atlas`. Nothing here is wired yet: `release.yml`, `ci.yml` and sisyphus still release the TypeScript 0.8 line.
+This is what the release wiring has to do before `@r5n/atlas` ships from `atlas/` instead of `packages/atlas`. CI builds and tests the Blood atlas on every platform (the `Blood` job of `ci.yml`, see [CI](#ci)), but nothing releases it yet: `release.yml` and sisyphus still release the TypeScript 0.8 line from `packages/atlas`. `packages/atlas` stays in the repository until atlas 0.9.0 ships from `atlas/`, and is removed after that.
 
 ## Packages
 
@@ -33,9 +33,9 @@ sh atlas/scripts/build-release.sh "$RUNNER_TEMP/atlas-<platform>"
 | `linux-x64` | Linux x64 with glibc | Blood 0.0.19, Clang 16 or later |
 | `linux-arm64` | Linux arm64 with glibc | Blood 0.0.19, Clang 16 or later |
 
-Cross-building does not work with Blood 0.0.19: `blood build --target x86_64-unknown-linux-gnu` or `aarch64-unknown-linux-gnu` on macOS compiles, then fails to link because it hands GNU linker options (`--hash-style=gnu`, `--gc-sections`, `-dynamic-linker`) to Apple's `ld`. Each platform needs its own runner. Install Blood from its release for the runner's platform, check `blood --version` reports `0.0.19`, and cache `~/.blood` by that version.
+Cross-building does not work with Blood 0.0.19: `blood build --target x86_64-unknown-linux-gnu` or `aarch64-unknown-linux-gnu` on macOS compiles, then fails to link because it hands GNU linker options (`--hash-style=gnu`, `--gc-sections`, `-dynamic-linker`) to Apple's `ld`. Each platform needs its own runner. The composite action `tools/github/blood` installs Blood there: it downloads the release archive for the runner's platform, checks it against the SHA-256 pinned in `tools/github/blood/install.sh` before extracting it, checks that `blood --version` reports the `toolchain` of `atlas/package.blood`, caches `~/.blood` by version and platform, and on Linux makes sure `script` and Clang 16 or later are there. A release job uses the same action.
 
-Run the Blood suite on each runner before packing: `sh atlas/scripts/test.sh`, then `sh atlas/scripts/launcher-test.sh`. The signal and terminal tests need the system `script` command (util-linux on Linux) and `sh`.
+Run the Blood suite on each runner before packing: `sh atlas/scripts/test.sh`, then `sh atlas/scripts/launcher-test.sh`. The signal and terminal tests need the system `script` command (util-linux on Linux), `sh`, and a PID 1 that reaps orphaned processes. GitHub's runners have one; in a container, start it with `docker run --init`, or the two `run:signal` tests that wait for an orphaned subprocess to go away fail, because the orphan stays a zombie that `kill(pid, 0)` still finds.
 
 ### Size budget
 
@@ -45,7 +45,7 @@ Run the Blood suite on each runner before packing: `sh atlas/scripts/test.sh`, t
 | macOS arm64, default `blood build` | 1,166,258 bytes |
 | Linux x64, Linux arm64 | not built yet: no Linux runner was available |
 
-Fail the release when any binary exceeds 1.5 MB (1,572,864 bytes), and record the Linux sizes here when the first release builds them.
+`build-release.sh` fails when the binary exceeds 1.5 MB (1,572,864 bytes), naming the size and the budget, so the CI job, `pack.sh` and a release job share the budget. The `Blood` CI job writes each platform's size to its job summary.
 
 ## Packing
 
@@ -77,6 +77,6 @@ Sisyphus versions and tags the workspace packages under `packages/`. For `atlas/
 
 ## CI
 
-- `Ariadne Verify` re-runs the gates of a pull request's tasks. The atlas tasks' checks call `atlas/scripts/test.sh`, `launcher-test.sh` and `pack.sh`, so that job needs Blood 0.0.19 (and `script`) installed before it can verify them.
-- Add a Blood job to `ci.yml` that runs `sh atlas/scripts/test.sh`, `sh atlas/scripts/launcher-test.sh` and `blood lint` (from `atlas/`) on macOS arm64 and Linux x64, and `pack.sh --dry-run` on one of them.
+- The `Blood` job of `ci.yml` runs on `macos-15`, `ubuntu-24.04` and `ubuntu-24.04-arm`. After `tools/github/blood` it runs `blood check` and `blood lint` in `atlas/`, `sh atlas/scripts/test.sh`, `sh atlas/scripts/launcher-test.sh`, `sh atlas/scripts/build-release.sh` and `sh atlas/scripts/pack.sh --binaries <dir> --dry-run` on that release binary, and uploads the binary as the `atlas-<platform>` artifact, kept for seven days. A release job can build the same way and collect the three artifacts for `pack.sh --binaries`.
+- `Ariadne Verify` re-runs the gates of a pull request's tasks, and the atlas tasks' checks call `blood`, `atlas/scripts/test.sh`, `launcher-test.sh` and `pack.sh`, so it installs Blood through the same action before it verifies.
 - Once `@r5n/atlas` ships from `atlas/`, remove `packages/atlas`, its entries in the root `tsconfig.json` references and the root scripts `atlas` and `atlas:dbg`, and point the repository guide at `atlas/`.
