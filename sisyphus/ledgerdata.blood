@@ -1,0 +1,913 @@
+namespace sisyphus
+
+priv const LEDGER_SCHEMA_VERSION: u64 = 1
+priv const OID_SHORT_LEN: u64 = 40
+priv const OID_LONG_LEN: u64 = 64
+priv const SRI_PREFIX: str = "sha512-"
+priv const SRI_BODY_LEN: u64 = 86
+priv const SRI_SUFFIX: str = "=="
+priv const NS_PER_MS: i64 = 1000000
+priv const MS_PER_SECOND: i64 = 1000
+priv const SECONDS_PER_MINUTE: i64 = 60
+priv const MINUTES_PER_HOUR: i64 = 60
+priv const HOURS_PER_DAY: i64 = 24
+priv const DAYS_PER_ERA: i64 = 146097
+priv const YEARS_PER_ERA: i64 = 400
+priv const EPOCH_DAY_OFFSET: i64 = 719468
+priv const ROOT_KEYS: [str; 13] = ["schemaVersion", "id", "baseCommit", "createdAt", "updatedAt", "phase", "options", "packages", "releaseTags", "tagsReady", "stones", "artifacts", "operations"]
+priv const ROOT_OPTIONAL_KEYS: [str; 2] = ["expectedReleaseTree", "releaseCommit"]
+priv const OPTION_KEYS: [str; 8] = ["changelog", "createRelease", "dryRun", "npm", "npmTag", "publishOnly", "push", "tags"]
+priv const PACKAGE_KEYS: [str; 5] = ["name", "file", "oldVersion", "newVersion", "isPrivate"]
+priv const STONE_OPTIONAL_KEYS: [str; 8] = ["tag", "description", "commits", "major", "minor", "patch", "dependency", "snapshot"]
+priv const STONE_BUMP_KEYS: [str; 5] = ["major", "minor", "patch", "dependency", "snapshot"]
+priv const COMMIT_KEYS: [str; 5] = ["hash", "subject", "type", "message", "packages"]
+priv const COMMIT_OPTIONAL_KEYS: [str; 2] = ["body", "scope"]
+priv const TIMESTAMP_KEYS: [str; 2] = ["startedAt", "completedAt"]
+priv const PHASE_NAMES: [str; 4] = ["planned", "local-ready", "external", "completed"]
+priv const STATE_NAMES: [str; 3] = ["pending", "started", "completed"]
+priv const PROVIDERS: [str; 3] = ["github", "gitlab", "bitbucket"]
+priv const REF_FORBIDDEN: str = "~^:?*[\\"
+
+/// How far a release got, in order: `planned`, `local-ready`, `external`, `completed`.
+@derive(Copy)
+pub enum Phase {
+    Planned,
+    LocalReady,
+    External,
+    Completed,
+}
+
+@derive(Copy)
+pub enum OpState {
+    Pending,
+    Started,
+    Completed,
+}
+
+/// An external operation and when it started and completed (empty while it has not).
+pub struct Operation {
+    pub state: OpState
+    pub started_at: str = ""
+    pub completed_at: str = ""
+}
+
+/// The release options a ledger records; `dryRun` is always `false` in a durable ledger.
+pub struct LedgerOptions {
+    pub changelog: bool
+    pub create_release: bool
+    pub npm: bool
+    pub npm_tag: str
+    pub publish_only: bool
+    pub push: bool
+    pub tags: bool
+}
+
+pub struct LedgerPackage {
+    pub name: str
+    pub file: str
+    pub old_version: str
+    pub new_version: str
+    pub is_private: bool
+}
+
+pub struct PushRef {
+    pub source: str
+    pub destination: str
+    pub oid: str
+}
+
+/// Where a push goes: its canonical URL and, together or not at all, provider, owner and repo.
+pub struct RemoteDestination {
+    pub canonical_url: str
+    pub provider: Option<str> = .None
+    pub owner: str = ""
+    pub repo: str = ""
+}
+
+pub struct PushOperation {
+    pub destination: RemoteDestination
+    pub remote: str
+    pub refs: Vec<PushRef>
+    pub op: Operation
+}
+
+pub struct ProviderRelease {
+    pub tag: str
+    pub title: str
+    pub notes: str
+}
+
+pub struct ProviderReleaseOperation {
+    pub release: ProviderRelease
+    pub op: Operation
+}
+
+/// A durable package artifact: its path relative to the release directory and its sha512 SRI.
+pub struct Artifact {
+    pub path: str
+    pub integrity: str
+}
+
+/// A validated release ledger, as `ReleaseLedgerData` holds it.
+pub struct LedgerData {
+    pub id: str
+    pub base_commit: str
+    pub created_at: str
+    pub updated_at: str
+    pub phase: Phase
+    pub options: LedgerOptions
+    pub packages: Vec<LedgerPackage>
+    pub release_tags: Vec<str>
+    pub tags_ready: bool
+    pub stones: Vec<std.json.Value>
+    pub expected_release_tree: Option<str> = .None
+    pub release_commit: Option<str> = .None
+    pub artifacts: Vec<(str, Artifact)> = []
+    pub npm: Vec<(str, Operation)> = []
+    pub npm_registries: Vec<(str, str)> = []
+    pub push: Option<PushOperation> = .None
+    pub provider_releases: Vec<(str, ProviderReleaseOperation)> = []
+}
+
+priv fn invalid_at(path: str, detail: str) -> Fault {
+    ledger_fault("Invalid release ledger at $path: $detail")
+}
+
+priv fn phase_index(p: Phase) -> u64 {
+    match p {
+        .Planned => 0,
+        .LocalReady => 1,
+        .External => 2,
+        .Completed => 3,
+    }
+}
+
+priv fn phase_name(p: Phase) -> str {
+    PHASE_NAMES[phase_index(p)].clone()
+}
+
+priv fn phase_at(index: u64) -> Phase {
+    match index {
+        0 => .Planned,
+        1 => .LocalReady,
+        2 => .External,
+        _ => .Completed,
+    }
+}
+
+priv fn state_name(s: OpState) -> str {
+    match s {
+        .Pending => "pending",
+        .Started => "started",
+        .Completed => "completed",
+    }
+}
+
+priv fn state_at(index: u64) -> OpState {
+    match index {
+        0 => .Pending,
+        1 => .Started,
+        _ => .Completed,
+    }
+}
+
+/// The members of an object in the order `Object.keys` lists them: array indices first by value,
+/// then the rest in their order.
+priv fn js_members(v: std.json.Value) -> Vec<(str, std.json.Value)> {
+    let indexed: Vec<(str, std.json.Value)> = []
+    let named: Vec<(str, std.json.Value)> = []
+    for m in members(v) {
+        if array_index(m.0).is_some() { indexed.push(m.clone()) } else { named.push(m.clone()) }
+    }
+    indexed.sort_by(|a, b| js_key_cmp(a.0, b.0))
+    for m in named {
+        indexed.push(m.clone())
+    }
+    indexed
+}
+
+priv fn member(object: [(str, std.json.Value)], key: str) -> Option<std.json.Value> {
+    let .Some(i) = object.find_index(|m| m.0 == key) else { return .None }
+    .Some(object[i].1.clone())
+}
+
+priv fn has_member(object: [(str, std.json.Value)], key: str) -> bool {
+    object.find_index(|m| m.0 == key).is_some()
+}
+
+/// `value` as `String(value)` writes it, `undefined` when it is absent.
+priv fn js_string_of(value: Option<std.json.Value>) -> str {
+    let .Some(v) = value else { return "undefined" }
+    match v {
+        .Null => "null",
+        .Bool(b) => if b { "true" } else { "false" },
+        .Number(n) => n.text.clone(),
+        .Str(s) => s.clone(),
+        .List { items } => {
+            let parts: Vec<str> = []
+            for i in 0..items.len() {
+                parts.push(if items[i] is .Null { "" } else { js_string_of(.Some(items[i].clone())) })
+            }
+            join(parts, ",")
+        },
+        .Object { .. } => "[object Object]",
+    }
+}
+
+priv fn expect_object(value: Option<std.json.Value>, path: str) -> Vec<(str, std.json.Value)> fails { Fault } {
+    let .Some(v) = value else { fail invalid_at(path, "must be an object") }
+    if !is_object(v) { fail invalid_at(path, "must be an object") }
+    js_members(v)
+}
+
+priv fn expect_keys(object: [(str, std.json.Value)], required: [str], optional: [str], path: str) fails { Fault } {
+    for key in required {
+        if !has_member(object, key) { fail invalid_at(path, "missing required key $key") }
+    }
+    for m in object {
+        if !contains_str(required, m.0) && !contains_str(optional, m.0) { fail invalid_at(path, "unknown key ${m.0}") }
+    }
+}
+
+priv fn expect_string(value: Option<std.json.Value>, path: str) -> str fails { Fault } {
+    let .Some(v) = value else { fail invalid_at(path, "must be a string") }
+    match v {
+        .Str(s) => s.clone(),
+        _ => fail invalid_at(path, "must be a string"),
+    }
+}
+
+priv fn expect_non_empty(value: Option<std.json.Value>, path: str) -> str fails { Fault } {
+    let s = expect_string(value, path)?
+    if js_trim(s).is_empty() { fail invalid_at(path, "must be nonempty") }
+    s
+}
+
+priv fn expect_boolean(value: Option<std.json.Value>, path: str) -> bool fails { Fault } {
+    let .Some(v) = value else { fail invalid_at(path, "must be a boolean") }
+    match v {
+        .Bool(b) => b,
+        _ => fail invalid_at(path, "must be a boolean"),
+    }
+}
+
+priv fn is_alnum(b: u8) -> bool {
+    (b >= '0' && b <= '9') || (b >= 'A' && b <= 'Z') || (b >= 'a' && b <= 'z')
+}
+
+priv fn is_hex(b: u8) -> bool {
+    (b >= '0' && b <= '9') || (b >= 'A' && b <= 'F') || (b >= 'a' && b <= 'f')
+}
+
+/// Whether `id` matches `/^[0-9A-Za-z][0-9A-Za-z_-]*$/`.
+priv fn is_release_id(id: str) -> bool {
+    if id.is_empty() || !is_alnum(id.byte(0)) { return false }
+    for i in 1..id.len() {
+        let b = id.byte(i)
+        if !is_alnum(b) && b != '_' && b != '-' { return false }
+    }
+    true
+}
+
+priv fn validate_release_id(value: Option<std.json.Value>, path: str) -> str fails { Fault } {
+    let id = expect_non_empty(value, path)?
+    if !is_release_id(id) { fail invalid_at(path, "invalid release ID $id") }
+    id
+}
+
+/// Whether `oid` is a full 40- or 64-character git object id.
+priv fn is_full_oid(oid: str) -> bool {
+    if oid.len() != OID_SHORT_LEN && oid.len() != OID_LONG_LEN { return false }
+    for i in 0..oid.len() {
+        if !is_hex(oid.byte(i)) { return false }
+    }
+    true
+}
+
+priv fn expect_git_oid(value: Option<std.json.Value>, path: str) -> str fails { Fault } {
+    let oid = expect_non_empty(value, path)?
+    if !is_full_oid(oid) { fail invalid_at(path, "must be a full 40- or 64-character git object ID") }
+    oid
+}
+
+priv fn expect_timestamp(value: Option<std.json.Value>, path: str) -> str fails { Fault } {
+    let t = expect_non_empty(value, path)?
+    if !is_canonical_timestamp(t) { fail invalid_at(path, "must be a canonical ISO timestamp") }
+    t
+}
+
+/// Whether `text` is a sha512 SRI value (`sha512-` and 86 base64 characters then `==`).
+priv fn is_sri(text: str) -> bool {
+    if text.len() != SRI_PREFIX.len() + SRI_BODY_LEN + SRI_SUFFIX.len() { return false }
+    if !text.starts_with(SRI_PREFIX) || !text.ends_with(SRI_SUFFIX) { return false }
+    for i in SRI_PREFIX.len()..SRI_PREFIX.len() + SRI_BODY_LEN {
+        let b = text.byte(i)
+        if !is_alnum(b) && b != '+' && b != '/' { return false }
+    }
+    true
+}
+
+/// Whether `name` is a git remote name (`/^[0-9A-Za-z][0-9A-Za-z._/-]*$/`, no `..` or `//`).
+priv fn is_remote_name(name: str) -> bool {
+    if name.is_empty() || !is_alnum(name.byte(0)) || name.contains("..") || name.contains("//") { return false }
+    for i in 1..name.len() {
+        let b = name.byte(i)
+        if !is_alnum(b) && b != '.' && b != '_' && b != '/' && b != '-' { return false }
+    }
+    true
+}
+
+/// Whether `r` names an exact full ref: `refs/`, no `..` or `//`, no white space or `~^:?*[\`.
+priv fn is_exact_ref(r: str) -> bool {
+    if !r.starts_with("refs/") || r.contains("..") || r.contains("//") { return false }
+    let at: u64 = 0
+    loop {
+        if at >= r.len() { break }
+        let (c, width) = char_at(r, at)
+        if is_js_space(c) { return false }
+        if c < 128 && REF_FORBIDDEN.contains(r[at..at + width]) { return false }
+        at = at + width
+    }
+    true
+}
+
+priv fn parse_exact_ref(value: Option<std.json.Value>, path: str) -> str fails { Fault } {
+    let r = expect_non_empty(value, path)?
+    if !is_exact_ref(r) { fail invalid_at(path, "must be an exact full git ref") }
+    r
+}
+
+priv fn parse_index(value: Option<std.json.Value>, names: [str], path: str, label: str) -> u64 fails { Fault } {
+    let text: Option<str> = match value {
+        .Some(.Str(s)) => .Some(s.clone()),
+        _ => .None,
+    }
+    if text is .Some(s) {
+        if names.find_index(|n| n == s) is .Some(i) { return i }
+    }
+    fail invalid_at(path, "unknown $label ${js_string_of(value)}")
+}
+
+priv fn parse_non_empty_strings(value: Option<std.json.Value>, path: str) -> Vec<str> fails { Fault } {
+    let .Some(.List { items }) = value else { fail invalid_at(path, "must be an array") }
+    let out: Vec<str> = []
+    for i in 0..items.len() {
+        out.push(expect_non_empty(.Some(items[i].clone()), "$path[$i]")?)
+    }
+    out
+}
+
+priv fn list_items(value: Option<std.json.Value>) -> Option<Vec<std.json.Value>> {
+    let .Some(.List { items }) = value else { return .None }
+    let out: Vec<std.json.Value> = []
+    for i in 0..items.len() {
+        out.push(items[i].clone())
+    }
+    .Some(out)
+}
+
+// ---- timestamps
+
+priv fn civil_days(year: i64, month: i64, day: i64) -> i64 {
+    let y: i64 = if month <= 2 { year - 1 } else { year }
+    let era: i64 = (if y >= 0 { y } else { y - (YEARS_PER_ERA - 1) }) / YEARS_PER_ERA
+    let yoe: i64 = y - era * YEARS_PER_ERA
+    let mp: i64 = if month > 2 { month - 3 } else { month + 9 }
+    let doy: i64 = (153 * mp + 2) / 5 + day - 1
+    let doe: i64 = yoe * 365 + yoe / 4 - yoe / 100 + doy
+    era * DAYS_PER_ERA + doe - EPOCH_DAY_OFFSET
+}
+
+priv fn digits_at(text: str, from: u64, to: u64) -> i64 {
+    (std.text.parse_u64(text[from..to]) ?? 0).to_i64()
+}
+
+/// The milliseconds since the epoch of a canonical ISO timestamp, as `Date.parse` gives them.
+priv fn iso_ms(text: str) -> i64 {
+    let days = civil_days(digits_at(text, 0, 4), digits_at(text, 5, 7), digits_at(text, 8, 10))
+    let seconds = ((days * HOURS_PER_DAY + digits_at(text, 11, 13)) * MINUTES_PER_HOUR + digits_at(text, 14, 16)) * SECONDS_PER_MINUTE + digits_at(text, 17, 19)
+    seconds * MS_PER_SECOND + digits_at(text, 20, 23)
+}
+
+/// `ms` since the epoch as `toISOString()` writes it.
+priv fn ms_iso(ms: i64) -> str {
+    let t = std.time.utc(std.time.Timestamp { ns: ms * NS_PER_MS })
+    let d = t.date
+    let h = t.time
+    let milli: u64 = (h.nano / 1000000).to_u64()
+    "${pad(d.year.to_u64(), 4)}-${pad(d.month.to_u64(), 2)}-${pad(d.day.to_u64(), 2)}T${pad(h.hour.to_u64(), 2)}:${pad(h.minute.to_u64(), 2)}:${pad(h.second.to_u64(), 2)}.${pad(milli, 3)}Z"
+}
+
+/// The later of now and one millisecond after `previous`, as `nextTimestamp` gives it.
+priv fn next_timestamp(previous: str) -> str needs { std.sys.Clock } {
+    let now: i64 = std.sys.Clock.wall().ns / NS_PER_MS
+    let after: i64 = iso_ms(previous) + 1
+    ms_iso(if now > after { now } else { after })
+}
+
+// ---- parsing
+
+priv fn parse_options(value: Option<std.json.Value>, path: str) -> LedgerOptions fails { Fault } {
+    let o = expect_object(value, path)?
+    expect_keys(o, OPTION_KEYS, [], path)?
+    let changelog = expect_boolean(member(o, "changelog"), "$path.changelog")?
+    let create_release = expect_boolean(member(o, "createRelease"), "$path.createRelease")?
+    if !(member(o, "dryRun") is .Some(.Bool(false))) { fail invalid_at("options.dryRun", "durable ledgers require dryRun to be false") }
+    let npm = expect_boolean(member(o, "npm"), "$path.npm")?
+    let npm_tag = expect_non_empty(member(o, "npmTag"), "$path.npmTag")?
+    let publish_only = expect_boolean(member(o, "publishOnly"), "$path.publishOnly")?
+    let push = expect_boolean(member(o, "push"), "$path.push")?
+    let tags = expect_boolean(member(o, "tags"), "$path.tags")?
+    LedgerOptions { changelog, create_release, npm, npm_tag, publish_only, push, tags }
+}
+
+priv fn parse_package(value: Option<std.json.Value>, path: str) -> LedgerPackage fails { Fault } {
+    let o = expect_object(value, path)?
+    expect_keys(o, PACKAGE_KEYS, [], path)?
+    let file = expect_non_empty(member(o, "file"), "$path.file")?
+    if file.contains("\u{0}") { fail invalid_at("$path.file", "must not contain a null byte") }
+    let is_private = expect_boolean(member(o, "isPrivate"), "$path.isPrivate")?
+    let name = expect_non_empty(member(o, "name"), "$path.name")?
+    let new_version = expect_non_empty(member(o, "newVersion"), "$path.newVersion")?
+    let old_version = expect_non_empty(member(o, "oldVersion"), "$path.oldVersion")?
+    LedgerPackage { name, file, old_version, new_version, is_private }
+}
+
+priv fn parse_packages(value: Option<std.json.Value>, root: str) -> Vec<LedgerPackage> fails { Fault } {
+    let .Some(items) = list_items(value) else { fail invalid_at("packages", "must be a nonempty array") }
+    if items.is_empty() { fail invalid_at("packages", "must be a nonempty array") }
+    let names: std.Set<str> = std.Set.new()
+    let files: std.Set<str> = std.Set.new()
+    let out: Vec<LedgerPackage> = []
+    for i in 0..items.len() {
+        let path = "packages[$i]"
+        let pkg = parse_package(.Some(items[i].clone()), path)?
+        if pkg.file.starts_with("/") { fail invalid_at("$path.file", "must be repository-relative") }
+        if names.contains_str(pkg.name) { fail invalid_at(path, "duplicate package name ${pkg.name}") }
+        let identity = resolve_from(root, pkg.file)
+        let relative = std.path.relative(std.path.normalize(root), identity)
+        if relative.is_empty() || relative == "." || is_escaping_path(relative) { fail invalid_at("$path.file", "must resolve inside the repository") }
+        if files.contains_str(identity) { fail invalid_at(path, "duplicate package file ${pkg.file}") }
+        names.insert(pkg.name.clone())
+        files.insert(identity)
+        out.push(pkg)
+    }
+    out
+}
+
+priv fn expected_release_tags(packages: [LedgerPackage], options: LedgerOptions) -> Vec<str> {
+    if !options.tags { return [] }
+    let tags: Vec<str> = []
+    for p in packages {
+        tags.push("${p.name}@${p.new_version}")
+    }
+    utf16_sorted(tags)
+}
+
+priv fn parse_release_tags(value: Option<std.json.Value>, packages: [LedgerPackage], options: LedgerOptions) -> Vec<str> fails { Fault } {
+    let .Some(items) = list_items(value) else { fail invalid_at("releaseTags", "must be an array") }
+    let tags: Vec<str> = []
+    let seen: std.Set<str> = std.Set.new()
+    let duplicate = false
+    for i in 0..items.len() {
+        let tag = expect_non_empty(.Some(items[i].clone()), "releaseTags[$i]")?
+        let _ = parse_exact_ref(.Some(jstr("refs/tags/$tag")), "releaseTags[$i]")?
+        if seen.contains_str(tag) { duplicate = true }
+        seen.insert(tag.clone())
+        tags.push(tag)
+    }
+    if duplicate { fail invalid_at("releaseTags", "must not contain duplicates") }
+    if utf16_sorted(tags) != expected_release_tags(packages, options) { fail invalid_at("releaseTags", "must exactly match the release package versions when tags are enabled") }
+    tags
+}
+
+priv fn parse_commits(value: Option<std.json.Value>, path: str) -> std.json.Value fails { Fault } {
+    let .Some(items) = list_items(value) else { fail invalid_at(path, "must be an array") }
+    let out: Vec<std.json.Value> = []
+    for i in 0..items.len() {
+        let at = "$path[$i]"
+        let o = expect_object(.Some(items[i].clone()), at)?
+        expect_keys(o, COMMIT_KEYS, COMMIT_OPTIONAL_KEYS, at)?
+        let c = std.json.object()
+        c.push("hash", jstr(expect_non_empty(member(o, "hash"), "$at.hash")?))
+        c.push("message", jstr(expect_non_empty(member(o, "message"), "$at.message")?))
+        c.push("packages", jstrs(parse_non_empty_strings(member(o, "packages"), "$at.packages")?))
+        c.push("subject", jstr(expect_non_empty(member(o, "subject"), "$at.subject")?))
+        c.push("type", jstr(expect_non_empty(member(o, "type"), "$at.type")?))
+        if has_member(o, "body") { c.push("body", jstr(expect_string(member(o, "body"), "$at.body")?)) }
+        if has_member(o, "scope") { c.push("scope", jstr(expect_non_empty(member(o, "scope"), "$at.scope")?)) }
+        out.push(c.finish())
+    }
+    jlist(out)
+}
+
+/// A stone as `parseStone` keeps it, its keys in that order.
+priv fn parse_ledger_stone(value: Option<std.json.Value>, path: str) -> std.json.Value fails { Fault } {
+    let o = expect_object(value, path)?
+    expect_keys(o, ["id", "message"], STONE_OPTIONAL_KEYS, path)?
+    let s = std.json.object()
+    s.push("id", jstr(expect_non_empty(member(o, "id"), "$path.id")?))
+    s.push("message", jstr(expect_non_empty(member(o, "message"), "$path.message")?))
+    if has_member(o, "tag") { s.push("tag", jstr(expect_non_empty(member(o, "tag"), "$path.tag")?)) }
+    if has_member(o, "description") { s.push("description", jstr(expect_string(member(o, "description"), "$path.description")?)) }
+    if has_member(o, "commits") { s.push("commits", parse_commits(member(o, "commits"), "$path.commits")?) }
+    for key in STONE_BUMP_KEYS {
+        if has_member(o, key) { s.push(key, jstrs(parse_non_empty_strings(member(o, key), "$path.$key")?)) }
+    }
+    s.finish()
+}
+
+priv fn parse_stones(value: Option<std.json.Value>) -> Vec<std.json.Value> fails { Fault } {
+    let .Some(items) = list_items(value) else { fail invalid_at("stones", "must be an array") }
+    let ids: std.Set<str> = std.Set.new()
+    let out: Vec<std.json.Value> = []
+    for i in 0..items.len() {
+        let stone = parse_ledger_stone(.Some(items[i].clone()), "stones[$i]")?
+        let id = str_field(stone, "id")
+        if ids.contains_str(id) { fail invalid_at("stones[$i].id", "duplicate stone ID $id") }
+        ids.insert(id)
+        out.push(stone)
+    }
+    out
+}
+
+/// The path of a package's artifact relative to the release directory.
+priv fn artifact_relative_path(id: str, name: str) -> str {
+    "artifacts/$id/${hex_digest(std.crypto.sha256(std.bytes.of_str(name).view_of()))}.tgz"
+}
+
+priv fn ledger_package(packages: [LedgerPackage], name: str) -> Option<LedgerPackage> {
+    let .Some(i) = packages.find_index(|p| p.name == name) else { return .None }
+    .Some(packages[i].clone())
+}
+
+priv fn parse_artifacts(value: Option<std.json.Value>, packages: [LedgerPackage], id: str) -> Vec<(str, Artifact)> fails { Fault } {
+    let o = expect_object(value, "artifacts")?
+    let out: Vec<(str, Artifact)> = []
+    for m in o {
+        let name = m.0
+        let path = "artifacts.$name"
+        let .Some(pkg) = ledger_package(packages, name) else { fail invalid_at(path, "references an unknown package") }
+        if pkg.is_private { fail invalid_at(path, "private packages cannot have artifacts") }
+        let a = expect_object(.Some(m.1.clone()), path)?
+        expect_keys(a, ["path", "integrity"], [], path)?
+        let artifact_path = expect_non_empty(member(a, "path"), "$path.path")?
+        if artifact_path.starts_with("/") { fail invalid_at("$path.path", "must be relative to the release directory") }
+        let expected = artifact_relative_path(id, name)
+        if artifact_path != expected { fail invalid_at("$path.path", "must be $expected") }
+        let integrity = expect_non_empty(member(a, "integrity"), "$path.integrity")?
+        if !is_sri(integrity) { fail invalid_at("$path.integrity", "must be a sha512 SRI value") }
+        out.push((name.clone(), Artifact { path: artifact_path, integrity }))
+    }
+    out
+}
+
+priv fn parse_operation(o: [(str, std.json.Value)], path: str, metadata: [str]) -> Operation fails { Fault } {
+    let required: Vec<str> = ["state"]
+    for k in metadata {
+        required.push(k.clone())
+    }
+    expect_keys(o, required, TIMESTAMP_KEYS, path)?
+    let state = state_at(parse_index(member(o, "state"), STATE_NAMES, "$path.state", "operation state")?)
+    if state is .Pending {
+        if has_member(o, "startedAt") || has_member(o, "completedAt") { fail invalid_at(path, "pending operations cannot have timestamps") }
+        return Operation { state }
+    }
+    let started_at = expect_timestamp(member(o, "startedAt"), "$path.startedAt")?
+    if state is .Started {
+        if has_member(o, "completedAt") { fail invalid_at(path, "started operations cannot have completedAt") }
+        return Operation { state, started_at }
+    }
+    let completed_at = expect_timestamp(member(o, "completedAt"), "$path.completedAt")?
+    if completed_at < started_at { fail invalid_at(path, "completedAt must not precede startedAt") }
+    Operation { state, started_at, completed_at }
+}
+
+priv fn validate_window(op: Operation, created_at: str, updated_at: str, path: str) fails { Fault } {
+    if op.state is .Pending { return }
+    if op.started_at < created_at || op.started_at > updated_at { fail invalid_at("$path.startedAt", "must be between createdAt and updatedAt") }
+    if op.state is .Completed {
+        if op.completed_at < op.started_at || op.completed_at > updated_at { fail invalid_at("$path.completedAt", "must be between startedAt and updatedAt") }
+    }
+}
+
+/// A credential-free `http` or `https` URL as `URL.href` normalises it, or `.None`.
+priv fn credential_free_http_url(value: str) -> Option<str> {
+    let r = try std.url.parse(value)
+    let .Ok(url) = r else { return .None }
+    if url.scheme != "http" && url.scheme != "https" { return .None }
+    if !url.userinfo.is_empty() { return .None }
+    if url.query is .Some(q) && !q.is_empty() { return .None }
+    if url.fragment is .Some(f) && !f.is_empty() { return .None }
+    .Some(url.text.clone())
+}
+
+/// `value` checked and normalised as a registry URL, as `normalizeRegistryUrl` does.
+priv fn normalize_registry_url(value: Option<std.json.Value>, path: str) -> str fails { Fault } {
+    let registry = expect_non_empty(value, path)?
+    let parsed = try std.url.parse(registry)
+    if parsed is .Err(_) { fail invalid_at(path, "must be an absolute HTTP or HTTPS URL") }
+    let .Some(href) = credential_free_http_url(registry) else { fail invalid_at(path, "must be a credential-free HTTP or HTTPS URL") }
+    href
+}
+
+priv fn parse_destination(value: Option<std.json.Value>, path: str) -> RemoteDestination fails { Fault } {
+    let o = expect_object(value, path)?
+    expect_keys(o, ["canonicalUrl"], ["owner", "provider", "repo"], path)?
+    let canonical_url = expect_non_empty(member(o, "canonicalUrl"), "$path.canonicalUrl")?
+    let r = try std.url.parse(canonical_url)
+    let .Ok(url) = r else { fail invalid_at("$path.canonicalUrl", "must be an absolute credential-free URL") }
+    let ssh = url.scheme == "ssh" || url.scheme == "git+ssh"
+    let colon = url.userinfo.find(":") ?? url.userinfo.len()
+    let username: str = url.userinfo[0..colon].clone()
+    let password: str = if colon < url.userinfo.len() { url.userinfo[colon + 1..].clone() } else { "" }
+    let search = url.query ?? ""
+    let hash = url.fragment ?? ""
+    if !password.is_empty() || (!username.is_empty() && !ssh) || !search.is_empty() || !hash.is_empty() {
+        fail invalid_at("$path.canonicalUrl", "must not contain credentials, query parameters, or fragments")
+    }
+    let present: u64 = (if has_member(o, "provider") { 1 } else { 0 }) + (if has_member(o, "owner") { 1 } else { 0 }) + (if has_member(o, "repo") { 1 } else { 0 })
+    if present == 0 { return RemoteDestination { canonical_url } }
+    if present != 3 { fail invalid_at(path, "provider, owner, and repo must be set together") }
+    let provider = expect_non_empty(member(o, "provider"), "$path.provider")?
+    if !contains_str(PROVIDERS, provider) { fail invalid_at("$path.provider", "must be github, gitlab, or bitbucket") }
+    let owner = expect_non_empty(member(o, "owner"), "$path.owner")?
+    let repo = expect_non_empty(member(o, "repo"), "$path.repo")?
+    RemoteDestination { canonical_url, provider: .Some(provider), owner, repo }
+}
+
+/// The destination, remote and refs of a push as `parsePushConfiguration` checks them.
+priv fn parse_push_configuration(o: [(str, std.json.Value)], path: str) -> (RemoteDestination, str, Vec<PushRef>) fails { Fault } {
+    let destination = parse_destination(member(o, "destination"), "$path.destination")?
+    let remote = expect_non_empty(member(o, "remote"), "$path.remote")?
+    if !is_remote_name(remote) { fail invalid_at("$path.remote", "must be a git remote name, not a URL or credential-bearing value") }
+    let .Some(items) = list_items(member(o, "refs")) else { fail invalid_at("$path.refs", "must be a nonempty array") }
+    if items.is_empty() { fail invalid_at("$path.refs", "must be a nonempty array") }
+    let sources: std.Set<str> = std.Set.new()
+    let destinations: std.Set<str> = std.Set.new()
+    let refs: Vec<PushRef> = []
+    for i in 0..items.len() {
+        let at = "$path.refs[$i]"
+        let r = expect_object(.Some(items[i].clone()), at)?
+        expect_keys(r, ["source", "destination", "oid"], [], at)?
+        let source = parse_exact_ref(member(r, "source"), "$at.source")?
+        let dest = parse_exact_ref(member(r, "destination"), "$at.destination")?
+        let oid = expect_non_empty(member(r, "oid"), "$at.oid")?
+        if !is_full_oid(oid) { fail invalid_at("$at.oid", "must be a full 40- or 64-character git object ID") }
+        if sources.contains_str(source) { fail invalid_at("$at.source", "duplicate source ref $source") }
+        if destinations.contains_str(dest) { fail invalid_at("$at.destination", "duplicate destination ref $dest") }
+        sources.insert(source.clone())
+        destinations.insert(dest.clone())
+        refs.push(PushRef { source, destination: dest, oid })
+    }
+    (destination, remote, refs)
+}
+
+/// The tag, title and notes of a provider release as `parseProviderRelease` checks them.
+priv fn parse_provider_release(o: [(str, std.json.Value)], path: str) -> ProviderRelease fails { Fault } {
+    let notes = expect_string(member(o, "notes"), "$path.notes")?
+    let tag = expect_non_empty(member(o, "tag"), "$path.tag")?
+    let title = expect_non_empty(member(o, "title"), "$path.title")?
+    ProviderRelease { tag, title, notes }
+}
+
+priv fn parse_operations(value: Option<std.json.Value>, data: LedgerData) -> LedgerData fails { Fault } {
+    let o = expect_object(value, "operations")?
+    expect_keys(o, ["npm", "npmRegistries", "providerReleases"], ["push"], "operations")?
+    let out = data.clone()
+    for m in expect_object(member(o, "npm"), "operations.npm")? {
+        let path = "operations.npm.${m.0}"
+        let .Some(pkg) = ledger_package(data.packages, m.0) else { fail invalid_at(path, "references an unknown package") }
+        if pkg.is_private { fail invalid_at(path, "private packages cannot have npm operations") }
+        if !data.options.npm { fail invalid_at(path, "npm is disabled") }
+        let op = parse_operation(expect_object(.Some(m.1.clone()), path)?, path, [])?
+        validate_window(op, data.created_at, data.updated_at, path)?
+        out.npm.push((m.0.clone(), op))
+    }
+    if data.options.npm {
+        for p in data.packages {
+            if !p.is_private && out.npm.find_index(|e| e.0 == p.name).is_none() { fail invalid_at("operations.npm", "missing public package ${p.name}") }
+        }
+    }
+    for m in expect_object(member(o, "npmRegistries"), "operations.npmRegistries")? {
+        let path = "operations.npmRegistries.${m.0}"
+        if out.npm.find_index(|e| e.0 == m.0).is_none() { fail invalid_at(path, "references an unknown npm operation") }
+        out.npm_registries.push((m.0.clone(), normalize_registry_url(.Some(m.1.clone()), path)?))
+    }
+    if has_member(o, "push") {
+        if !data.options.push && !data.options.tags { fail invalid_at("operations.push", "push and tags are disabled") }
+        let p = expect_object(member(o, "push"), "operations.push")?
+        expect_keys(p, ["destination", "remote", "refs", "state"], TIMESTAMP_KEYS, "operations.push")?
+        let (destination, remote, refs) = parse_push_configuration(p, "operations.push")?
+        let op = parse_operation(p, "operations.push", ["destination", "remote", "refs"])?
+        validate_window(op, data.created_at, data.updated_at, "operations.push")?
+        out.push = .Some(PushOperation { destination, remote, refs, op })
+    }
+    for m in expect_object(member(o, "providerReleases"), "operations.providerReleases")? {
+        let path = "operations.providerReleases.${m.0}"
+        if ledger_package(data.packages, m.0).is_none() { fail invalid_at(path, "references an unknown package") }
+        if !data.options.create_release { fail invalid_at(path, "createRelease is disabled") }
+        let r = expect_object(.Some(m.1.clone()), path)?
+        expect_keys(r, ["tag", "title", "notes", "state"], TIMESTAMP_KEYS, path)?
+        let release = parse_provider_release(r, path)?
+        let op = parse_operation(r, path, ["tag", "title", "notes"])?
+        validate_window(op, data.created_at, data.updated_at, path)?
+        out.provider_releases.push((m.0.clone(), ProviderReleaseOperation { release, op }))
+    }
+    out
+}
+
+/// The ledger document `value` validated as `parseLedgerData` validates it; `root` is the
+/// repository root package files must resolve inside.
+priv fn parse_ledger_data(value: std.json.Value, root: str) -> LedgerData fails { Fault } {
+    let o = expect_object(.Some(value.clone()), "root")?
+    expect_keys(o, ROOT_KEYS, ROOT_OPTIONAL_KEYS, "root")?
+    let schema = member(o, "schemaVersion")
+    let schema_ok = match schema {
+        .Some(.Number(n)) => n.text == "1",
+        _ => false,
+    }
+    if !schema_ok { fail invalid_at("schemaVersion", "unsupported schema version ${js_string_of(schema)}") }
+    let id = validate_release_id(member(o, "id"), "id")?
+    let base_commit = expect_git_oid(member(o, "baseCommit"), "baseCommit")?
+    let created_at = expect_timestamp(member(o, "createdAt"), "createdAt")?
+    let updated_at = expect_timestamp(member(o, "updatedAt"), "updatedAt")?
+    if updated_at < created_at { fail invalid_at("updatedAt", "must not precede createdAt") }
+    let phase = phase_at(parse_index(member(o, "phase"), PHASE_NAMES, "phase", "release phase")?)
+    let options = parse_options(member(o, "options"), "options")?
+    let packages = parse_packages(member(o, "packages"), root)?
+    let release_tags = parse_release_tags(member(o, "releaseTags"), packages, options)?
+    let tags_ready = expect_boolean(member(o, "tagsReady"), "tagsReady")?
+    if !options.tags && !tags_ready { fail invalid_at("tagsReady", "must be true when tags are disabled") }
+    let stones = parse_stones(member(o, "stones"))?
+    let expected_release_tree: Option<str> = if has_member(o, "expectedReleaseTree") { .Some(expect_git_oid(member(o, "expectedReleaseTree"), "expectedReleaseTree")?) } else { .None }
+    let release_commit: Option<str> = if has_member(o, "releaseCommit") { .Some(expect_git_oid(member(o, "releaseCommit"), "releaseCommit")?) } else { .None }
+    let artifacts = parse_artifacts(member(o, "artifacts"), packages, id)?
+    let base = LedgerData { id, base_commit, created_at, updated_at, phase, options, packages, release_tags, tags_ready, stones, expected_release_tree, release_commit, artifacts }
+    let data = parse_operations(member(o, "operations"), base)?
+    if data.options.tags && data.tags_ready && data.release_commit.is_none() { fail invalid_at("tagsReady", "cannot be true before releaseCommit is recorded") }
+    if data.phase is .Completed { assert_completion_ready(data)? }
+    data
+}
+
+// ---- rules
+
+priv fn completion_fault(id: str, detail: str) -> Fault {
+    ledger_fault("Cannot complete release $id: $detail")
+}
+
+/// Refuses a ledger that cannot be completed yet, as `assertCompletionReady` does.
+priv fn assert_completion_ready(data: LedgerData) fails { Fault } {
+    if !data.tags_ready { fail completion_fault(data.id, "local release tags are not ready") }
+    for e in data.npm {
+        let name = e.0
+        if !(e.1.state is .Completed) { fail completion_fault(data.id, "npm operation for $name is ${state_name(e.1.state)}") }
+        if data.artifacts.find_index(|a| a.0 == name).is_none() { fail completion_fault(data.id, "npm artifact for $name is missing") }
+        if data.npm_registries.find_index(|r| r.0 == name).is_none() { fail completion_fault(data.id, "npm registry for $name is missing") }
+    }
+    if (data.options.push || (data.options.publish_only && data.options.tags)) && data.push.is_none() { fail completion_fault(data.id, "push operation is not configured") }
+    if data.push is .Some(p) && !(p.op.state is .Completed) { fail completion_fault(data.id, "push operation is ${state_name(p.op.state)}") }
+    if data.options.create_release {
+        for pkg in data.packages {
+            let .Some(i) = data.provider_releases.find_index(|r| r.0 == pkg.name) else { fail completion_fault(data.id, "provider release for ${pkg.name} is not configured") }
+            let state = data.provider_releases[i].1.op.state
+            if !(state is .Completed) { fail completion_fault(data.id, "provider release for ${pkg.name} is ${state_name(state)}") }
+        }
+    }
+}
+
+/// `op` moved to `state` at `timestamp`, as `transitionOperation` allows it.
+priv fn transition(op: Operation, state: OpState, timestamp: str) -> Operation fails { Fault } {
+    if state_name(op.state) == state_name(state) { return op.clone() }
+    if op.state is .Pending && state is .Started { return Operation { state, started_at: timestamp.clone() } }
+    if op.state is .Started && state is .Completed { return Operation { state, started_at: op.started_at.clone(), completed_at: timestamp.clone() } }
+    fail ledger_fault("Invalid release operation transition from ${state_name(op.state)} to ${state_name(state)}")
+}
+
+/// Whether any npm, push or provider release operation has left `pending`.
+priv fn has_external_progress(data: LedgerData) -> bool {
+    if data.npm.find_index(|e| !(e.1.state is .Pending)).is_some() { return true }
+    if data.push is .Some(p) && !(p.op.state is .Pending) { return true }
+    data.provider_releases.find_index(|e| !(e.1.op.state is .Pending)).is_some()
+}
+
+// ---- writing
+
+priv fn op_members(op: Operation) -> Vec<(str, std.json.Value)> {
+    match op.state {
+        .Pending => [("state", jstr("pending"))],
+        .Started => [("startedAt", jstr(op.started_at)), ("state", jstr("started"))],
+        .Completed => [("completedAt", jstr(op.completed_at)), ("startedAt", jstr(op.started_at)), ("state", jstr("completed"))],
+    }
+}
+
+priv fn with_op(pairs: Vec<(str, std.json.Value)>, op: Operation) -> std.json.Value {
+    let all = pairs.clone()
+    for m in op_members(op) {
+        all.push(m.clone())
+    }
+    from_members(all)
+}
+
+priv fn record(pairs: Vec<(str, std.json.Value)>) -> std.json.Value {
+    from_members(js_members(from_members(pairs)))
+}
+
+priv fn options_json(o: LedgerOptions) -> std.json.Value {
+    from_members([("changelog", jbool(o.changelog)), ("createRelease", jbool(o.create_release)), ("dryRun", jbool(false)), ("npm", jbool(o.npm)), ("npmTag", jstr(o.npm_tag)), ("publishOnly", jbool(o.publish_only)), ("push", jbool(o.push)), ("tags", jbool(o.tags))])
+}
+
+priv fn package_json(p: LedgerPackage) -> std.json.Value {
+    from_members([("file", jstr(p.file)), ("isPrivate", jbool(p.is_private)), ("name", jstr(p.name)), ("newVersion", jstr(p.new_version)), ("oldVersion", jstr(p.old_version))])
+}
+
+priv fn destination_json(d: RemoteDestination) -> std.json.Value {
+    let .Some(provider) = d.provider else { return from_members([("canonicalUrl", jstr(d.canonical_url))]) }
+    from_members([("canonicalUrl", jstr(d.canonical_url)), ("owner", jstr(d.owner)), ("provider", jstr(provider)), ("repo", jstr(d.repo))])
+}
+
+priv fn refs_json(refs: [PushRef]) -> std.json.Value {
+    let items: Vec<std.json.Value> = []
+    for r in refs {
+        items.push(from_members([("destination", jstr(r.destination)), ("oid", jstr(r.oid)), ("source", jstr(r.source))]))
+    }
+    jlist(items)
+}
+
+/// The ledger document in the key order `parseLedgerData` builds it.
+priv fn ledger_doc(data: LedgerData) -> std.json.Value {
+    let artifacts: Vec<(str, std.json.Value)> = []
+    for a in data.artifacts {
+        artifacts.push((a.0.clone(), from_members([("integrity", jstr(a.1.integrity)), ("path", jstr(a.1.path))])))
+    }
+    let npm: Vec<(str, std.json.Value)> = []
+    for e in data.npm {
+        npm.push((e.0.clone(), with_op([], e.1)))
+    }
+    let registries: Vec<(str, std.json.Value)> = []
+    for r in data.npm_registries {
+        registries.push((r.0.clone(), jstr(r.1)))
+    }
+    let providers: Vec<(str, std.json.Value)> = []
+    for e in data.provider_releases {
+        providers.push((e.0.clone(), with_op([("notes", jstr(e.1.release.notes)), ("tag", jstr(e.1.release.tag)), ("title", jstr(e.1.release.title))], e.1.op)))
+    }
+    let operations: Vec<(str, std.json.Value)> = [("npm", record(npm)), ("npmRegistries", record(registries)), ("providerReleases", record(providers))]
+    if data.push is .Some(p) {
+        operations.push(("push", with_op([("destination", destination_json(p.destination)), ("refs", refs_json(p.refs)), ("remote", jstr(p.remote))], p.op)))
+    }
+    let packages: Vec<std.json.Value> = []
+    for p in data.packages {
+        packages.push(package_json(p))
+    }
+    let stones: Vec<std.json.Value> = data.stones.clone()
+    let root: Vec<(str, std.json.Value)> = [
+        ("artifacts", record(artifacts)),
+        ("baseCommit", jstr(data.base_commit)),
+        ("createdAt", jstr(data.created_at)),
+        ("id", jstr(data.id)),
+        ("operations", from_members(operations)),
+        ("options", options_json(data.options)),
+        ("packages", jlist(packages)),
+        ("phase", jstr(phase_name(data.phase))),
+        ("releaseTags", jstrs(data.release_tags)),
+        ("schemaVersion", std.json.Value.from_u64(LEDGER_SCHEMA_VERSION)),
+        ("stones", jlist(stones)),
+        ("tagsReady", jbool(data.tags_ready)),
+        ("updatedAt", jstr(data.updated_at)),
+    ]
+    if data.expected_release_tree is .Some(t) { root.push(("expectedReleaseTree", jstr(t))) }
+    if data.release_commit is .Some(c) { root.push(("releaseCommit", jstr(c))) }
+    from_members(root)
+}
+
+/// `v` as `JSON.stringify(v, null, 2)` writes it at the given indentation.
+priv fn js_pretty(v: std.json.Value, indent: str) -> str {
+    match v {
+        .List { items } => {
+            if items.len() == 0 { return "[]" }
+            let inner = "$indent  "
+            let parts: Vec<str> = []
+            for i in 0..items.len() {
+                parts.push(js_pretty(items[i], inner))
+            }
+            "[\n$inner${join(parts, ",\n$inner")}\n$indent]"
+        },
+        .Object { .. } => {
+            let entries = members(v)
+            if entries.is_empty() { return "{}" }
+            let inner = "$indent  "
+            let parts: Vec<str> = []
+            for e in entries {
+                parts.push("${js_json_string(e.0)}: ${js_pretty(e.1, inner)}")
+            }
+            "{\n$inner${join(parts, ",\n$inner")}\n$indent}"
+        },
+        _ => canonical_json(v),
+    }
+}
+
+/// The ledger file text: `JSON.stringify(data, null, 2)` and a final newline.
+priv fn ledger_text(data: LedgerData) -> str {
+    "${js_pretty(ledger_doc(data), "")}\n"
+}

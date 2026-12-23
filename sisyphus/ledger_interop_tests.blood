@@ -1,0 +1,141 @@
+namespace sisyphus
+
+/// The `import` line of the TypeScript ledger module of the checkout `repo`.
+priv fn ts_ledger_import(repo: str, names: str, file: str) -> str {
+    "import { $names } from ${quote("$repo/packages/sisyphus/src/services/release-ledger/$file")};\n"
+}
+
+@timeout(ms: 300000)
+test "ledger: the TypeScript ledger loads a ledger the Blood code wrote with the same data" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("sis-ledger-interop")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let repo = checkout_root()?
+        let (root, text) = provide { Child.Fixed(git_test_env()) } {
+            let r = ledger_repo("${t.path()}/repo")?
+            let own = own_process()?
+            let l = full_ledger(r, own)?
+            let moved: Option<()> = try {
+                mark_npm(mut l, LEDGER_PKG, .Started)?
+                set_expected_release_tree(mut l, TREE_B)?
+                set_release_commit(mut l, OID_A)?
+                set_phase(mut l, .External)?
+            }
+            assert moved.is_some()
+            (r, file_text(ledger_active_path(l)))
+        }
+        provide { Child.Fixed(bun_env(t.path())) } {
+            let script = "${ts_ledger_import(repo, "ReleaseLedger", "index.ts")}const l = await ReleaseLedger.loadActive(process.cwd());\nprocess.stdout.write(JSON.stringify(l.data, null, 2));"
+            assert bun_eval(root, script)? == js_trim(text)
+        }
+    }
+}
+
+@timeout(ms: 300000)
+test "ledger: the Blood code loads and changes a ledger the TypeScript code wrote, and TypeScript loads the result" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("sis-ledger-interop")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let repo = checkout_root()?
+        let root = provide { Child.Fixed(git_test_env()) } { ledger_repo("${t.path()}/repo")? }
+        put("$root/public.tgz", "artifact")?
+        let input = "{ options: { changelog: true, createRelease: true, dryRun: false, npm: true, npmTag: \"latest\", publishOnly: false, push: true, tags: true }, packages: [{ file: ${quote(LEDGER_PKG_FILE)}, isPrivate: false, name: ${quote(LEDGER_PKG)}, newVersion: \"1.0.1\", version: \"1.0.0\" }], stones: [{ id: \"0001-release\", message: \"ship it\", patch: [${quote(LEDGER_PKG)}] }] }"
+        let create = "${ts_ledger_import(repo, "ReleaseLedger", "index.ts")}const l = await ReleaseLedger.create($input, process.cwd());\nawait l.setArtifact(${quote(LEDGER_PKG)}, ${quote("$root/public.tgz")});\nawait l.setNpmRegistry(${quote(LEDGER_PKG)}, \"https://Registry.NPMJS.org:443\");\nawait l.configurePush(\"origin\", { canonicalUrl: ${quote(ORIGIN_URL)}, owner: \"fixture\", provider: \"github\", repo: \"repo\" }, [{ destination: \"refs/heads/main\", oid: ${quote(OID_A)}, source: \"refs/heads/main\" }]);\nawait l.configureProviderRelease(${quote(LEDGER_PKG)}, { notes: \"Notes\", tag: \"v1\", title: \"Release\" });\nawait l.markNpm(${quote(LEDGER_PKG)}, \"started\");\nconsole.log(l.id);"
+        let id = provide { Child.Fixed(bun_env(t.path())) } { bun_eval(root, create)? }
+        provide { Child.Fixed(git_test_env()) } {
+            let own = own_process()?
+            let l = active_ledger(root, own, true)?
+            assert l.value.id == id && l.hashes == 1
+            assert ledger_text(l.value) == file_text(ledger_active_path(l))
+            assert l.value.npm_registries[0].1 == NPM_REGISTRY
+            let moved: Option<()> = try {
+                mark_npm(mut l, LEDGER_PKG, .Completed)?
+                mark_push(mut l, .Started)?
+                set_expected_release_tree(mut l, TREE_B)?
+                set_release_commit(mut l, OID_A)?
+                set_phase(mut l, .External)?
+            }
+            assert moved.is_some()
+        }
+        provide { Child.Fixed(bun_env(t.path())) } {
+            let check = "${ts_ledger_import(repo, "ReleaseLedger", "index.ts")}import { readFileSync } from \"node:fs\";\nconst l = await ReleaseLedger.loadActive(process.cwd());\nconst d = l.data;\nconst same = JSON.stringify(d, null, 2) + \"\\n\" === readFileSync(l.activePath, \"utf-8\");\nconsole.log([l.phase, d.operations.npm[${quote(LEDGER_PKG)}].state, d.operations.push.state, d.releaseCommit, same].join(\"|\"));"
+            assert bun_eval(root, check)? == "external|completed|started|$OID_A|true"
+        }
+    }
+}
+
+/// What normalising `registry` gives: the URL or the failure message.
+priv fn registry_outcome(registry: str) -> str {
+    let r = try normalize_registry_url(.Some(jstr(registry)), "r")
+    match r {
+        .Ok(url) => url,
+        .Err(f) => f.message.clone(),
+    }
+}
+
+/// What checking a push to `url` gives: `ok` or the failure message.
+priv fn destination_outcome(url: str) -> str {
+    let doc = from_members([("destination", from_members([("canonicalUrl", jstr(url))])), ("refs", refs_json([PushRef { destination: "refs/heads/main", oid: OID_A, source: "refs/heads/main" }])), ("remote", jstr("origin"))])
+    let r = try parse_push_configuration(js_members(doc), "p")
+    match r {
+        .Ok(_) => "ok",
+        .Err(f) => f.message.clone(),
+    }
+}
+
+@timeout(ms: 300000)
+test "ledger: registries and push destinations are normalised and refused as the TypeScript ledger does" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("sis-ledger-interop")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let repo = checkout_root()?
+        let registries: [str; 8] = ["https://Registry.NPMJS.org:443/", "https://registry.example", "https://r.example/a b/%7e?", "http://bücher.example/x", "https://r.example/#", "https://user@r.example/", "registry.example", "http://r.example:8080/npm/../x/"]
+        let destinations: [str; 8] = ["https://github.com/o/r.git", "ssh://git@github.com/o/r.git", "git+ssh://git@host.example/o/r", "https://user@github.com/o/r", "https://github.com/o/r?x=1", "https://github.com/o/r#f", "ssh://git:pw@host.example/r", "not a url"]
+        let expected: Vec<str> = []
+        for r in registries {
+            expected.push(registry_outcome(r))
+        }
+        for d in destinations {
+            expected.push(destination_outcome(d))
+        }
+        let quoted_registries: Vec<str> = []
+        for r in registries {
+            quoted_registries.push(quote(r))
+        }
+        let quoted_destinations: Vec<str> = []
+        for d in destinations {
+            quoted_destinations.push(quote(d))
+        }
+        let script = "${ts_ledger_import(repo, "normalizeRegistryUrl, parsePushConfiguration", "validate.ts")}const out = [];\nconst attempt = (f) => { try { return f(); } catch (error) { return error.message; } };\nfor (const r of [${join(quoted_registries, ", ")}]) out.push(attempt(() => normalizeRegistryUrl(r, \"r\")));\nfor (const d of [${join(quoted_destinations, ", ")}]) out.push(attempt(() => { parsePushConfiguration({ destination: { canonicalUrl: d }, refs: [{ destination: \"refs/heads/main\", oid: ${quote(OID_A)}, source: \"refs/heads/main\" }], remote: \"origin\" }, \"p\"); return \"ok\"; }));\nconsole.log(out.join(\"\\n\"));"
+        provide { Child.Fixed(bun_env(t.path())) } {
+            assert bun_eval(t.path(), script)? == join(expected, "\n")
+        }
+    }
+}
+
+@timeout(ms: 300000)
+test "ledger: the Blood code refuses to write while a live TypeScript process holds the ledger write lock" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("sis-ledger-interop")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let repo = checkout_root()?
+        provide { Child.Fixed(bun_env(t.path())) } {
+            let root = ledger_repo("${t.path()}/repo")?
+            let own = own_process()?
+            let release_dir = ledger_paths(root)?.release_dir
+            std.sys.Fs.make_dir_all(release_dir)?
+            let script = "${ts_ledger_import(repo, "acquireFileLock", "write-lock.ts")}await acquireFileLock(${quote("$release_dir/.write.lock")}, { heldBy: \"Release ledger is locked by another process\", name: \"release ledger lock\" });\nconsole.log(\"held\");\nfor await (const _ of process.stdin) {}\n"
+            let holder = std.sys.spawn_stdin(bun_command(root, ["--eval", script]))?
+            let out = std.bytes.Bytes.new()
+            loop {
+                let n: u64 = holder.read_some(mut out) ?? 0
+                if n == 0 || std.text.from_utf8_lossy(out.view_of()).contains("held") { break }
+            }
+            let refused = create_outcome(ledger_input(false, false, false), root, own)
+            holder.close_stdin()
+            let _ = std.sys.PipeChild.close(move holder)?
+            assert refused.starts_with("conflict: Release ledger is locked by another process at $release_dir/.write.lock: lock owner is still live")
+            assert !(std.sys.Fs.exists(std.path.join(release_dir, "active.json"))?)
+        }
+    }
+}

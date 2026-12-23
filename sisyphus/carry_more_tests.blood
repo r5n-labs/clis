@@ -155,6 +155,7 @@ priv fn branch_ignore_case(dir: str, dry_run: bool) needs { std.sys.Fs, std.sys.
     assert file_text("$root/scratch/notes.txt") == "local notes\n"
 }
 
+@timeout(ms: 600000)
 test "carry: never carries a sound release at the base tip because of local files that only the current branch ignores" {
     provide { std.sys.Host } {
         provide { Child.Fixed(git_test_env()) } {

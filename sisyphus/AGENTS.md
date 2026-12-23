@@ -45,6 +45,7 @@ Sisyphus rewritten in Blood: one package, namespace `sisyphus`, built to one nat
 | `forge.blood` | the `Forge` service (pull requests and labels of the git host), its `Missing` default and the `Recorded` test layer |
 | `rollpr.blood` | `roll --pr`: the release branch, release data, commit and push, the pull request, recovery and the result document |
 | `carry.blood` | finding a merged release that can never be published, judging it in a temporary worktree, and carrying its stones (`roll-pr-carry.ts`) |
+| `ledgerdata.blood`, `ledgerstore.blood`, `ledger.blood` | the release ledger document (`LedgerData`, validation with the TypeScript messages, the TypeScript file layout); its storage under the git directory (paths, path-kind and containment checks, artifact integrity, the locked compare-and-swap write, `LedgerConflict`); and the `Ledger` handle (create, load, changes, claim, complete, remove) |
 | `*_tests.blood` | tests; `harness_tests.blood` holds the shared helpers |
 
 Keep every file under 1000 lines. A file may not be called `package.blood` or `workspace.blood`: Blood reads those names as manifests. Functions are `priv` unless another package needs them; sibling files in the namespace still see them (a `priv` companion such as `fn Type.method` is visible only in its own file, so shared helpers are free functions).
@@ -55,7 +56,7 @@ Commands fail with a `Fault` carrying a specific `_tag`; only the entry point tu
 
 ## Tests
 
-- Name every test with its area prefix, because the ari checks select areas with `-k`: `config:`, `workspace:`, `versions:`, `stones:`, `commits:`, `changelog:`, `graph:`, `writer:`, `lock:`, `gitstate:`, `source:`, `prepared:`, `summary:`, `rollplan:`, `remotegit:`, `rollpr:`, `carry:`.
+- Name every test with its area prefix, because the ari checks select areas with `-k`: `config:`, `workspace:`, `versions:`, `stones:`, `commits:`, `changelog:`, `graph:`, `writer:`, `lock:`, `gitstate:`, `source:`, `prepared:`, `summary:`, `rollplan:`, `remotegit:`, `rollpr:`, `carry:`, `ledger:`.
 - Test in process with substituted services: `std.sys.MemFs` for files (paths under `/work/repo`), `std.sys.Env.Fixed`, `FixedWall(TEST_WALL_NS)` for the clock, `std.sys.Random.Fixed`. Use `std.r#test.TempDir` with `provide { std.sys.Host }` for anything that needs real files, locks, Git or npm, and run git under `provide { Child.Fixed(git_test_env()) }` so it sees no global or system config and no network remote; `init_repo` and `write_workspace` build fixtures. `std.sys.Host` already provides a clock and random source, so do not provide `FixedWall` or `Random.Fixed` beside it.
 - Git and npm run as real subprocesses in temporary directories; tests never touch the network, real npm registries or the user's configuration.
 - Port the spec from `packages/sisyphus/tests`: each Blood test names the behaviour the TypeScript test pinned. Pin every bug fix with a test that fails without it.

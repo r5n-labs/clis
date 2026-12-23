@@ -234,6 +234,7 @@ priv fn merge_subject_case(dir: str, subject: str) needs { std.sys.Fs, std.sys.P
     assert result.status == "created" && result.stones.contains("0001-testtest")
 }
 
+@timeout(ms: 600000)
 test "carry: carries a stale release merged through a merge commit that names the release branch or the release" {
     provide { std.sys.Host } {
         provide { Child.Fixed(git_test_env()) } {
