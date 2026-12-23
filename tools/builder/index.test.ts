@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { bunPackageBuilder, CLI_SHEBANG, startupRssBudgetMb } from "./index";
+import { bunPackageBuilder, CLI_SHEBANG, startupRssBudgetMb, startupTimeBudgetMs } from "./index";
 
 const CLI_MAIN = "dist/cli.js";
 const CLI_ENTRYPOINT = "./cli.js";
@@ -10,8 +10,17 @@ const GENEROUS_STARTUP_MS = 60_000;
 const GENEROUS_RSS_MB = 4096;
 const IMPOSSIBLE_STARTUP_MS = 0.001;
 const BUSY_STARTUP_MS = 900;
-const BUSY_RUNS = 5;
-const IDLE_STARTUP_BUDGET_MS = 600;
+const ROUND_RUNS = 7;
+const ALL_ROUNDS_RUNS = 35;
+const IDLE_STARTUP_BUDGET_MS = 150;
+const SLOW_STARTUP_MS = 200;
+const FAST_STARTUP_BUDGET_MS = 40;
+const SLOW_CLI_TEST_TIMEOUT_MS = 90_000;
+const ARIADNE_STARTUP_BUDGET_MS = 60;
+const REFERENCE_HOST_MS = 12;
+const FAST_HOST_MS = 6;
+const SLOW_HOST_MS = 19.2;
+const SLOW_HOST_ARIADNE_BUDGET_MS = 96;
 const IMPOSSIBLE_RSS_MB = 1;
 const FAILING_EXIT_CODE = 3;
 const BYTES_PER_MB = 1024 * 1024;
@@ -40,6 +49,18 @@ afterEach(() => {
 function useCliFixture(source = 'console.log("1.0.0");\n') {
   writeFileSync(join(fixture, "package.json"), JSON.stringify({ main: CLI_MAIN, name: "builder-fixture" }));
   writeFileSync(join(fixture, "cli.js"), source);
+}
+
+function countingCli(slowRuns: number): string {
+  return `import { appendFileSync, readFileSync } from "node:fs";
+appendFileSync("runs", "x");
+if (readFileSync("runs", "utf8").length <= ${slowRuns}) await Bun.sleep(${BUSY_STARTUP_MS});
+console.log("1.0.0");
+`;
+}
+
+function cliRuns(): number {
+  return readFileSync(join(fixture, "runs"), "utf8").length;
 }
 
 async function runDirectly(executable: string, cwd: string) {
@@ -133,12 +154,8 @@ describe("bunPackageBuilder", () => {
     expect(ballast.at(-1)).toBe(1);
   });
 
-  test("measures again when the first startups run on a busy machine", async () => {
-    useCliFixture(`import { appendFileSync, readFileSync } from "node:fs";
-appendFileSync("runs", "x");
-if (readFileSync("runs", "utf8").length <= ${BUSY_RUNS}) await Bun.sleep(${BUSY_STARTUP_MS});
-console.log("1.0.0");
-`);
+  test("judges the fastest run, so a slow first run neither fails the build nor measures another round", async () => {
+    useCliFixture(countingCli(1));
     await expect(
       bunPackageBuilder({
         entrypoints: [CLI_ENTRYPOINT],
@@ -147,10 +164,48 @@ console.log("1.0.0");
         type: "cli",
       }),
     ).resolves.toBe(true);
+    expect(cliRuns()).toBe(ROUND_RUNS);
   });
 
+  test("measures again when a whole round of startups runs on a busy machine", async () => {
+    useCliFixture(countingCli(ROUND_RUNS));
+    await expect(
+      bunPackageBuilder({
+        entrypoints: [CLI_ENTRYPOINT],
+        maxStartupMs: IDLE_STARTUP_BUDGET_MS,
+        target: "bun",
+        type: "cli",
+      }),
+    ).resolves.toBe(true);
+    expect(cliRuns()).toBe(2 * ROUND_RUNS);
+  });
+
+  test(
+    "fails a CLI that starts slowly on every run after measuring every round",
+    async () => {
+      useCliFixture(`import { appendFileSync } from "node:fs";
+appendFileSync("runs", "x");
+await Bun.sleep(${SLOW_STARTUP_MS});
+console.log("1.0.0");
+`);
+      await expect(
+        bunPackageBuilder({
+          entrypoints: [CLI_ENTRYPOINT],
+          maxStartupMs: FAST_STARTUP_BUDGET_MS,
+          target: "bun",
+          type: "cli",
+        }),
+      ).rejects.toThrow(/exceeds startup budget: startup \d+\.\d ms > \d+\.\d ms \(40 ms where Bun starts in 12 ms; /);
+      expect(cliRuns()).toBe(ALL_ROUNDS_RUNS);
+    },
+    SLOW_CLI_TEST_TIMEOUT_MS,
+  );
+
   test.each([
-    [{ maxStartupMs: IMPOSSIBLE_STARTUP_MS }, /exceeds startup budget: startup [\d.]+ ms > 0\.001 ms$/],
+    [
+      { maxStartupMs: IMPOSSIBLE_STARTUP_MS },
+      /exceeds startup budget: startup [\d.]+ ms > [\d.]+ ms \(0\.001 ms where Bun starts in 12 ms; Bun started in [\d.]+ ms here\)$/,
+    ],
     [
       { maxRssMb: IMPOSSIBLE_RSS_MB },
       new RegExp(`exceeds startup budget: peak RSS [\\d.]+ MB > ${startupRssBudgetMb(IMPOSSIBLE_RSS_MB)} MB$`),
@@ -171,6 +226,24 @@ console.log("1.0.0");
     await expect(bunPackageBuilder({ entrypoints: ["./input.ts"], maxStartupMs: GENEROUS_STARTUP_MS })).rejects.toThrow(
       'Startup budgets need type: "cli"',
     );
+  });
+});
+
+describe("startupTimeBudgetMs", () => {
+  test("keeps the package's time budget on a host that starts Bun as fast as the reference runner", () => {
+    expect(startupTimeBudgetMs(ARIADNE_STARTUP_BUDGET_MS, REFERENCE_HOST_MS)).toBe(ARIADNE_STARTUP_BUDGET_MS);
+  });
+
+  test("never shortens the time budget on a host that starts Bun faster", () => {
+    expect(startupTimeBudgetMs(ARIADNE_STARTUP_BUDGET_MS, FAST_HOST_MS)).toBe(ARIADNE_STARTUP_BUDGET_MS);
+  });
+
+  test("lengthens the time budget in proportion on a host that starts Bun slower", () => {
+    expect(startupTimeBudgetMs(ARIADNE_STARTUP_BUDGET_MS, SLOW_HOST_MS)).toBeCloseTo(SLOW_HOST_ARIADNE_BUDGET_MS);
+  });
+
+  test("sets no time budget for a package without one", () => {
+    expect(startupTimeBudgetMs(undefined, SLOW_HOST_MS)).toBeUndefined();
   });
 });
 

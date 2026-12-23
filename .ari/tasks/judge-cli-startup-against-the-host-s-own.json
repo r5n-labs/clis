@@ -1,0 +1,105 @@
+{
+  "approvals": [],
+  "attempts": 0,
+  "base": "93625fdf196429dff0102ef948ad04d319215222",
+  "contractHash": "b2271696cef73040b79ed61c044040c235764a728c6d5e9dd93f7608634a08ea",
+  "evidence": [
+    {
+      "at": "2026-12-23T21:24:19.966Z",
+      "gates": [
+        {
+          "checks": [],
+          "details": [],
+          "gate": "artifact",
+          "ok": true,
+          "summary": ".ari/designs/judge-cli-startup-against-the-host-s-own.md has 7939 bytes, 7 required sections filled, 4 criteria traced"
+        },
+        {
+          "checks": [
+            {
+              "command": "claude -p {prompt} --tools Read,Grep,Glob --permission-mode dontAsk --strict-mcp-config --model opus",
+              "durationMs": 39355,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "review:claude",
+              "ok": true,
+              "outputSha256": "edf54a39a2e9076c1e2f8f97496a5a3a37e7e71742f4e70faac0ef1229be6808",
+              "outputTail": "{\"verdict\":\"pass\",\"findings\":[{\"severity\":\"minor\",\"file\":\"tools/README.md\",\"line\":5,\"summary\":\"The README says the builder runs the CLI with `--version` \\\"five times\\\" and fails when the best run exceeds the budget. With 7 runs per round and a budget scaled by the reference Bun startup, both statements become wrong. The file is outside the task's scope (tools/builder/**, tools/AGENTS.md) and the design does not mention it. Widen the scope to update that sentence, or record a follow-up.\"},{\"severity\":\"minor\",\"file\":\".ari/designs/judge-cli-startup-against-the-host-s-own.md\",\"line\":29,\"summary\":\"REFERENCE_BUN_STARTUP_MS = 12 is an expectation, not a measurement, and the fix depends on it. If it is above the fast runner's real figure, slow jobs get too little extra budget and still fail at random. If it is below, every job gets a looser budget. The design plans to set it from the pull request's CI logs before review, so the implementation review should check that this happened and that tools/AGENTS.md cites the measured figures.\"},{\"severity\":\"info\",\"file\":\".ari/designs/judge-cli-startup-against-the-host-s-own.md\",\"line\":46,\"summary\":\"The reference constant describes CI's macOS runner only, but the scaling applies on every platform. If Bun normally starts slower than the constant on Linux, builds there always get a longer budget. The contract allows this, but the risks section and tools/AGENTS.md should say so, with the Linux reference figure from the CI logs.\"},{\"severity\":\"info\",\"file\":\".ari/designs/judge-cli-startup-against-the-host-s-own.md\",\"line\":31,\"summary\":\"The log format always shows an applied time budget, but `startupTimeBudgetMs` returns undefined for a package that sets only maxRssMb, a case the builder supports and tests. The implementation should leave the budget out of the log line in that case rather than print \\\"undefined\\\" or throw on formatting.\"}]}",
+              "timedOut": false
+            }
+          ],
+          "details": [
+            "minor tools/README.md:5: The README says the builder runs the CLI with `--version` \"five times\" and fails when the best run exceeds the budget. With 7 runs per round and a budget scaled by the reference Bun startup, both statements become wrong. The file is outside the task's scope (tools/builder/**, tools/AGENTS.md) and the design does not mention it. Widen the scope to update that sentence, or record a follow-up.",
+            "minor .ari/designs/judge-cli-startup-against-the-host-s-own.md:29: REFERENCE_BUN_STARTUP_MS = 12 is an expectation, not a measurement, and the fix depends on it. If it is above the fast runner's real figure, slow jobs get too little extra budget and still fail at random. If it is below, every job gets a looser budget. The design plans to set it from the pull request's CI logs before review, so the implementation review should check that this happened and that tools/AGENTS.md cites the measured figures.",
+            "info .ari/designs/judge-cli-startup-against-the-host-s-own.md:46: The reference constant describes CI's macOS runner only, but the scaling applies on every platform. If Bun normally starts slower than the constant on Linux, builds there always get a longer budget. The contract allows this, but the risks section and tools/AGENTS.md should say so, with the Linux reference figure from the CI logs.",
+            "info .ari/designs/judge-cli-startup-against-the-host-s-own.md:31: The log format always shows an applied time budget, but `startupTimeBudgetMs` returns undefined for a package that sets only maxRssMb, a case the builder supports and tests. The implementation should leave the budget out of the log line in that case rather than print \"undefined\" or throw on formatting."
+          ],
+          "gate": "review",
+          "ok": true,
+          "summary": "the review agent claude passed the change"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "0 changed files inside the scope"
+        }
+      ],
+      "stage": "design",
+      "testHashes": {
+        "tools/builder/index.test.ts": "927c981a99107b351fe6221fd1c4fd381567cb865c48b27666e39b1bde1cf849"
+      },
+      "treeHash": "4361cc9dffd338dc8aed90d1d372be4201f1c11d"
+    }
+  ],
+  "gatesHash": "8df452e3eacb7c84eaedfe04a1f297cb4f01dfcbb823373de3783173e1972122",
+  "history": [
+    {
+      "at": "2026-12-23T21:18:07.139Z",
+      "by": null,
+      "detail": null,
+      "stage": null,
+      "type": "created"
+    },
+    {
+      "at": "2026-12-23T21:22:00.324Z",
+      "by": null,
+      "detail": null,
+      "stage": null,
+      "type": "ready"
+    },
+    {
+      "at": "2026-12-23T21:22:05.809Z",
+      "by": null,
+      "detail": "93625fdf196429dff0102ef948ad04d319215222",
+      "stage": null,
+      "type": "started"
+    },
+    {
+      "at": "2026-12-23T21:24:19.966Z",
+      "by": null,
+      "detail": null,
+      "stage": "design",
+      "type": "advanced"
+    }
+  ],
+  "id": "judge-cli-startup-against-the-host-s-own",
+  "journalStats": null,
+  "knowledgeUsed": [],
+  "lastFailure": null,
+  "lockHashes": {
+    "packages/argus/build.ts": "fb03236fb290544e96c708768aa167c9df27a5b1535df96d80b8fa92c86db474",
+    "packages/ariadne/build.ts": "36c5c18dfba6e67560fecae09c4292b9dec6c45f0cc4b080b0950a96dffaa21a",
+    "packages/atlas/build.ts": "db8ba2e3213b06ce05966e85bd34b05a1eba3ada743b78952ad7f39d558f9a25",
+    "packages/hydra/build.ts": "ee5d6fbccd6f66a4cfd3baff3a1574ed3978dbc311f7ab56b4c033b4267b8971",
+    "packages/sisyphus/build.ts": "e34ce3158cdd3c3d9e134fa129e5482e76e333a02df31346bd4343453215ce78"
+  },
+  "notes": [],
+  "question": null,
+  "stage": 1,
+  "stageTestHashes": {
+    "tools/builder/index.test.ts": "927c981a99107b351fe6221fd1c4fd381567cb865c48b27666e39b1bde1cf849"
+  },
+  "status": "active"
+}
