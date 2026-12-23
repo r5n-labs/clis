@@ -7,7 +7,7 @@ Sisyphus rewritten in Blood: one package, namespace `sisyphus`, built to one nat
 | Task | Command |
 |------|---------|
 | Type check | `~/.blood/bin/blood check` |
-| Lint (must report no findings in Sisyphus's own files) | `~/.blood/bin/blood lint *.blood` |
+| Lint (must report no findings in Sisyphus's own files) | `~/.blood/bin/blood lint $(find src -name '*.blood')` |
 | Build the binary | `~/.blood/bin/blood build -o .build/sisyphus` |
 | Run every test | `sh scripts/test.sh` |
 | Run one area | `sh scripts/test.sh -k config:` |
@@ -15,58 +15,60 @@ Sisyphus rewritten in Blood: one package, namespace `sisyphus`, built to one nat
 
 - `package.blood` pins `toolchain: "0.0.20"`. Install exactly that release, and move the pin and this guide together; after moving it, `blood pkg update --offline` moves the `regex` lock to the matching tag.
 - `ffi: Ffi {}` wires std's own extern services. Sisyphus declares no C symbols of its own.
-- The one dependency is `pkg/regex` (`Dep { name: "regex", source: .Blood }`), pinned by `package.lock`; it serves only the user's `commits.skip.messagePatterns` through its PCRE engine. Plain `blood lint` also prints the package's own advice; lint `*.blood` to see Sisyphus's findings alone.
+- The one dependency is `pkg/regex` (`Dep { name: "regex", source: .Blood }`), pinned by `package.lock`; it serves only the user's `commits.skip.messagePatterns` through its PCRE engine. Plain `blood lint` also prints the package's own advice; lint the files under `src/` to see Sisyphus's findings alone. `blood lint *.blood` in this directory now names only `package.blood` and reports nothing, which is why the checks of the tasks before the move still pass; new checks lint `src/`.
 - `scripts/test.sh` builds `.build/sisyphus` and runs `blood test` with `SIS_BIN` naming it, passing its arguments on; set `BLOOD` to use another compiler path. It sets `BLOOD_TEST_TIMEOUT_MS` to five minutes unless it is set already, because the git and bun subprocesses of a test can wait far longer than the 30-second default on a loaded machine; tests with their own `@timeout` keep it. Always run tests through the script. `blood test` exits 2 when `-k` matches nothing.
 - `.blood/` (compiler cache) and `.build/` are ignored. `tsconfig`, `bun check` and Biome do not read this directory.
 
 ## Layout
 
+Sources live under `src/`, in the folders of the repository's Blood layout standard (`docs/blood-layout.md`): `cli/` (the command line, help, routing, failures and output), `commands/` (one file or folder per command), `domain/` (pure logic), `services/` (git, npm, providers, the ledger and the release steps, each in its folder), `platform/` (the process lock) and `testing/` (shared harnesses). Every `foo_tests.blood` sits beside `foo.blood`; one package and one namespace, `sisyphus`, so files call each other's `priv` functions across folders. Paths below are relative to `src/`. The standard's shared `clikit` package and the root `workspace.blood` do not exist yet, so the toolchain pin stays in `package.blood`; `cli/fault.blood`, `cli/out.blood`, `cli/vt_strip.blood` and `testing/cli_harness_tests.blood` are what moves into `clikit` once it lands.
+
 | File | Holds |
 |------|-------|
 | `main.blood`, `version.blood` | the entry point and the name and version |
-| `shell.blood` | `exec`: retired paths, help and version, the `help` command, parsing, dispatch and failure output (`cli-core`'s route) |
-| `clitokens.blood` | the pre-scan of global flags, the command word and leading words (`parseGlobalArgs`, `leadingWords`), and `Did you mean` matches (`closeMatches`) |
-| `cliargs.blood`, `clidoc.blood`, `clihelp.blood` | the derived command line, the metadata table and `--help --json` generated from the `std.cli` spec, and the text help pages |
-| `repostate.blood`, `suggest.blood` | the repository state and the help suggestions (`repository-state.ts`, `suggest.ts`) |
-| `checkcmd.blood`, `stonemode.blood`, `stonecmd.blood` | `sis check` and `sis stone` (`check.ts`, `stone/*.ts`) |
-| `versioninput.blood`, `versioncmd.blood`, `versionpr.blood` | `sis version`: its flag checks, manual and commit stones, and `--from-pr` with the pull request analysis (`version*.ts`, `PullRequestAnalyzer.ts`) |
-| `fault.blood`, `out.blood`, `vtstrip.blood` | `Fault` (`tag`, `message`, `hint`, `code`, `causes`) and how failures and results are written in text and JSON mode; `strip_vt` is Node's `stripVTControlCharacters` for the JSON failure fields |
-| `jsonx.blood`, `text.blood` | `std.json.Value` helpers (members, `with_path`, `deep_merge`) and JavaScript white space |
-| `config.blood` | `.sisyphus/config.json`: the default document, validation into `Config`, loading and the locked, key-order-preserving save |
-| `glob.blood`, `scan.blood` | Bun-style globs and the workspace scan (`Package`, `Workspace`) |
-| `semver.blood`, `bump.blood` | strict versions and precedence; bumps, prerelease channels, snapshots, labels and `apply_stone` (`Bumped`) |
-| `stone.blood`, `stones.blood` | the `Stone` record, its validation, file format and merging; stone files, archives and the commits pending stones cover |
-| `git.blood` | the `Child` service (the environment of subprocesses), `child_command` (programs found on the child `PATH`), `command_run`, `git_run` and `git_out` |
-| `commit.blood`, `commits.blood` | conventional commits, breaking footers and notes; reading `git log` and the commit analysis (`CommitGroup`) |
-| `remote.blood`, `changelog.blood` | remote and pull request URLs and commit links; changelog entries, their files and rollback |
-| `graph.blood`, `plan.blood` | dependents (`collect_dependents`), range rules, publish order with cycle breaking and ignore rules; stripping ignored packages, explaining an empty release, predicting versions and stone data from commit groups |
-| `writer.blood` | the format-preserving version writer for `package.json` and its rollback |
-| `proclock.blood`, `runlock.blood` | process identities and liveness, the file lock with stale-owner recovery (the TypeScript protocol and files); the release run lock (`begin_release_run`/`end_release_run`) and the push record |
-| `gitstate.blood` | Git state of a release: `HEAD`, refs, owned-path fingerprint and checks, uncommitted sources, rollback refs |
-| `source.blood`, `planhash.blood` | the release source hash and checkout validation (`ReleaseSource.ts`); the canonical plan hash (`hashReleasePlan`) |
-| `prepared.blood` | loading a prepared release (`currentRelease`) with its stale-release refusals |
-| `summary.blood`, `prbody.blood` | the release digest, version lists and commit body (`Released`); the release PR title, body and commit message |
-| `rollplan.blood` | roll options from flags over config, the plan of a new release and its preview |
-| `remotegit.blood` | git commands that reach origin: prompts turned off through `env` overrides (`remote-git.ts`) |
-| `forge.blood` | the `Forge` service (pull requests and labels of the git host), its `Missing` default and the `Recorded` test layer |
-| `rollpr.blood` | `roll --pr`: the release branch, release data, commit and push, the pull request, recovery and the result document |
-| `carry.blood` | finding a merged release that can never be published, judging it in a temporary worktree, and carrying its stones (`roll-pr-carry.ts`) |
-| `ledgerdata.blood`, `ledgerstore.blood`, `ledger.blood` | the release ledger document (`LedgerData`, validation with the TypeScript messages, the TypeScript file layout); its storage under the git directory (paths, path-kind and containment checks, artifact integrity, the locked compare-and-swap write, `LedgerConflict`); and the `Ledger` handle (create, load, changes, claim, complete, remove) |
-| `publishmanifest.blood` | the publish manifest with `catalog:` and `workspace:` specifiers resolved (`tools/scripts/publish-manifest.ts`) |
-| `npmregistry.blood` | npm dist-tags, the registry of a package, published metadata and publishable packages (`npm-registry.ts`) |
-| `npmpack.blood`, `buildoutputs.blood` | the files `npm pack` ships, staging, tracked and ignored inputs, packed artifacts and their manifest; `release.build` and its declared outputs |
-| `npmvisibility.blood` | the post-publish registry visibility check (`npm-visibility.ts`) |
-| `localrelease.blood`, `releasetree.blood` | the release commit with its expected tree, the lightweight tags and the resume checks of a recorded commit (`local-release.ts`, `commit-meta.ts`, `commit-tree.ts`) |
-| `remoteurl.blood`, `pushremote.blood` | the canonical push URL through `std.url.parse`, the push remote and destination, the atomic push and the remote refs (`remote-url.ts`) |
-| `pushreconcile.blood` | the reconciliation of a started push after a crash (`push-reconcile.ts`) |
-| `releasesession.blood`, `ledgerplan.blood` | the state of one release run and the durable plan it records in the ledger (`session.ts`, `ledger-plan.ts`) |
-| `preflight.blood` | the checks before a release changes anything (`preflight.ts`) |
-| `npmartifacts.blood`, `npmpublish.blood` | npm artifact preparation, at-most-once publication with its registry reconciliation, and the push step (`npm-artifacts.ts`, `npm-publish.ts`, `npm-reconcile.ts`, `release-push.ts`) |
-| `localflow.blood` | the local steps of a release run through its session: versions, changelogs, the release commit, tags, `local-ready` and the push (`ReleaseOrchestrator.ts`) |
-| `provider.blood`, `github.blood`, `gitlab.blood` | the git provider: detection, creation, pull requests, labels and releases through `gh`, or through `curl` with the GitLab token on its standard input; `Forge.Live` (`providers/*.ts`) |
-| `providerrelease.blood` | provider release notes, the plan in the ledger and at-most-once creation with reconciliation (`release-notes.ts`, `provider-release.ts`) |
-| `rollback.blood`, `resume.blood`, `abort.blood` | rolling a local release back, resuming an incomplete release and aborting one that reached nothing external, under the release run lock (`rollback.ts`, `resume.ts`, `abort.ts`) |
-| `*_tests.blood` | tests; `harness_tests.blood` holds the shared helpers, `npm_harness_tests.blood` the isolated npm environment, the stand-in `npm` and the fake registry served by `bun`, `push_harness_tests.blood` the bare remotes, the push ledger and the `git` wrapper that observes pushes, `publish_harness_tests.blood` the publishing workspace, the session helpers and the registry that accepts `npm publish` with a placeholder credential in the fixture's own npm user config, `cli_harness_tests.blood` runs the built executable and the TypeScript CLI of the same checkout side by side, `provider_harness_tests.blood` the stand-in `gh`, `glab` and `curl`, the fake GitLab API served by `bun` and an ssh stand-in that routes `git@<host>:acme/tools.git` to a local bare remote |
+| `cli/shell.blood` | `exec`: retired paths, help and version, the `help` command, parsing, dispatch and failure output (`cli-core`'s route) |
+| `cli/tokens.blood` | the pre-scan of global flags, the command word and leading words (`parseGlobalArgs`, `leadingWords`), and `Did you mean` matches (`closeMatches`) |
+| `cli/spec.blood`, `cli/doc.blood`, `cli/help.blood` | the derived command line, the metadata table and `--help --json` generated from the `std.cli` spec, and the text help pages |
+| `cli/repo_state.blood`, `cli/suggest.blood` | the repository state and the help suggestions (`repository-state.ts`, `suggest.ts`) |
+| `commands/check.blood`, `commands/stone_mode.blood`, `commands/stone.blood` | `sis check` and `sis stone` (`check.ts`, `stone/*.ts`) |
+| `commands/version/input.blood`, `commands/version/command.blood`, `commands/version/pull_request.blood` | `sis version`: its flag checks, manual and commit stones, and `--from-pr` with the pull request analysis (`version*.ts`, `PullRequestAnalyzer.ts`) |
+| `cli/fault.blood`, `cli/out.blood`, `cli/vt_strip.blood` | `Fault` (`tag`, `message`, `hint`, `code`, `causes`) and how failures and results are written in text and JSON mode; `strip_vt` is Node's `stripVTControlCharacters` for the JSON failure fields |
+| `domain/json.blood`, `domain/text.blood` | `std.json.Value` helpers (members, `with_path`, `deep_merge`) and JavaScript white space |
+| `services/config.blood` | `.sisyphus/config.json`: the default document, validation into `Config`, loading and the locked, key-order-preserving save |
+| `services/glob.blood`, `services/scan.blood` | Bun-style globs and the workspace scan (`Package`, `Workspace`) |
+| `domain/semver.blood`, `domain/bump.blood` | strict versions and precedence; bumps, prerelease channels, snapshots, labels and `apply_stone` (`Bumped`) |
+| `domain/stone.blood`, `services/stones.blood` | the `Stone` record, its validation, file format and merging; stone files, archives and the commits pending stones cover |
+| `services/git/git.blood` | the `Child` service (the environment of subprocesses), `child_command` (programs found on the child `PATH`), `command_run`, `git_run` and `git_out` |
+| `domain/commit.blood`, `services/commits.blood` | conventional commits, breaking footers and notes; reading `git log` and the commit analysis (`CommitGroup`) |
+| `services/remote/host.blood`, `services/changelog.blood` | remote and pull request URLs and commit links; changelog entries, their files and rollback |
+| `domain/graph.blood`, `domain/plan.blood` | dependents (`collect_dependents`), range rules, publish order with cycle breaking and ignore rules; stripping ignored packages, explaining an empty release, predicting versions and stone data from commit groups |
+| `services/writer.blood` | the format-preserving version writer for `package.json` and its rollback |
+| `platform/process_lock.blood`, `services/release/run_lock.blood` | process identities and liveness, the file lock with stale-owner recovery (the TypeScript protocol and files); the release run lock (`begin_release_run`/`end_release_run`) and the push record |
+| `services/git/state.blood` | Git state of a release: `HEAD`, refs, owned-path fingerprint and checks, uncommitted sources, rollback refs |
+| `services/git/source.blood`, `domain/plan_hash.blood` | the release source hash and checkout validation (`ReleaseSource.ts`); the canonical plan hash (`hashReleasePlan`) |
+| `services/release/prepared.blood` | loading a prepared release (`currentRelease`) with its stale-release refusals |
+| `domain/summary.blood`, `commands/roll/pr_body.blood` | the release digest, version lists and commit body (`Released`); the release PR title, body and commit message |
+| `commands/roll/plan.blood` | roll options from flags over config, the plan of a new release and its preview |
+| `services/remote/git.blood` | git commands that reach origin: prompts turned off through `env` overrides (`remote-git.ts`) |
+| `services/provider/forge.blood` | the `Forge` service (pull requests and labels of the git host), its `Missing` default and the `Recorded` test layer |
+| `commands/roll/pr.blood` | `roll --pr`: the release branch, release data, commit and push, the pull request, recovery and the result document |
+| `services/release/carry.blood` | finding a merged release that can never be published, judging it in a temporary worktree, and carrying its stones (`roll-pr-carry.ts`) |
+| `services/ledger/data.blood`, `services/ledger/store.blood`, `services/ledger/handle.blood` | the release ledger document (`LedgerData`, validation with the TypeScript messages, the TypeScript file layout); its storage under the git directory (paths, path-kind and containment checks, artifact integrity, the locked compare-and-swap write, `LedgerConflict`); and the `Ledger` handle (create, load, changes, claim, complete, remove) |
+| `services/npm/manifest.blood` | the publish manifest with `catalog:` and `workspace:` specifiers resolved (`tools/scripts/publish-manifest.ts`) |
+| `services/npm/registry.blood` | npm dist-tags, the registry of a package, published metadata and publishable packages (`npm-registry.ts`) |
+| `services/npm/pack.blood`, `services/npm/build_outputs.blood` | the files `npm pack` ships, staging, tracked and ignored inputs, packed artifacts and their manifest; `release.build` and its declared outputs |
+| `services/npm/visibility.blood` | the post-publish registry visibility check (`npm-visibility.ts`) |
+| `services/release/local.blood`, `services/git/release_tree.blood` | the release commit with its expected tree, the lightweight tags and the resume checks of a recorded commit (`local-release.ts`, `commit-meta.ts`, `commit-tree.ts`) |
+| `services/remote/url.blood`, `services/remote/push.blood` | the canonical push URL through `std.url.parse`, the push remote and destination, the atomic push and the remote refs (`remote-url.ts`) |
+| `services/remote/push_reconcile.blood` | the reconciliation of a started push after a crash (`push-reconcile.ts`) |
+| `services/release/session.blood`, `services/ledger/plan.blood` | the state of one release run and the durable plan it records in the ledger (`session.ts`, `ledger-plan.ts`) |
+| `services/release/preflight.blood` | the checks before a release changes anything (`preflight.ts`) |
+| `services/npm/artifacts.blood`, `services/npm/publish.blood` | npm artifact preparation, at-most-once publication with its registry reconciliation, and the push step (`npm-artifacts.ts`, `npm-publish.ts`, `npm-reconcile.ts`, `release-push.ts`) |
+| `services/release/local_flow.blood` | the local steps of a release run through its session: versions, changelogs, the release commit, tags, `local-ready` and the push (`ReleaseOrchestrator.ts`) |
+| `services/provider/client.blood`, `services/provider/github.blood`, `services/provider/gitlab.blood` | the git provider: detection, creation, pull requests, labels and releases through `gh`, or through `curl` with the GitLab token on its standard input; `Forge.Live` (`providers/*.ts`) |
+| `services/provider/release.blood` | provider release notes, the plan in the ledger and at-most-once creation with reconciliation (`release-notes.ts`, `provider-release.ts`) |
+| `services/release/rollback.blood`, `services/release/resume.blood`, `services/release/abort.blood` | rolling a local release back, resuming an incomplete release and aborting one that reached nothing external, under the release run lock (`rollback.ts`, `resume.ts`, `abort.ts`) |
+| `*_tests.blood` | tests; `testing/harness_tests.blood` holds the shared helpers, `testing/npm_harness_tests.blood` the isolated npm environment, the stand-in `npm` and the fake registry served by `bun`, `testing/push_harness_tests.blood` the bare remotes, the push ledger and the `git` wrapper that observes pushes, `testing/publish_harness_tests.blood` the publishing workspace, the session helpers and the registry that accepts `npm publish` with a placeholder credential in the fixture's own npm user config, `testing/cli_harness_tests.blood` runs the built executable and the TypeScript CLI of the same checkout side by side, `testing/provider_harness_tests.blood` the stand-in `gh`, `glab` and `curl`, the fake GitLab API served by `bun` and an ssh stand-in that routes `git@<host>:acme/tools.git` to a local bare remote |
 
 Keep every file under 1000 lines. A file may not be called `package.blood` or `workspace.blood`: Blood reads those names as manifests. Functions are `priv` unless another package needs them; sibling files in the namespace still see them (a `priv` companion such as `fn Type.method` is visible only in its own file, so shared helpers are free functions).
 
@@ -87,9 +89,9 @@ Commands fail with a `Fault` carrying a specific `_tag`; only the entry point tu
 - `str.trim()` trims ASCII only; use `js_trim` where the TypeScript code used `trim()`. Lower-case with `s.lower()`.
 - Closures cannot be stored in locals; `catch` arms destructure the error. A closure passed to `std.sys.Fs.with_lock` cannot propagate the caller's own failure: return `try f()` from it and propagate the `Result` afterwards.
 - `std.cli.Spec` is public: `--help --json` can be generated from the spec (help, value names, defaults and short and long forms are readable). Matching on its private `ArgForm` enum is the fragile part. A plain `str` positional is required; `std.os.args_bytes`, `cli.matches_bytes` and `cli.RawOperand` give lossless argv; `-V` is reserved only when a version is set, and a program can declare its own.
-- `std.os.args()` holds the arguments without the program name. A flag of the root struct is accepted after the subcommand too, so `shell.blood` refuses a decoded `--version` or `--interactive` there itself, as cli-core treats them as root-only; `clitokens.blood` reads the global flags before parsing, as cli-core does, so help, version and the JSON mode of a refused line never depend on std.cli. The `cli:` route and help tests compare documents with the TypeScript CLI, so a std.cli change in help or parsing shows up there.
+- `std.os.args()` holds the arguments without the program name. A flag of the root struct is accepted after the subcommand too, so `cli/shell.blood` refuses a decoded `--version` or `--interactive` there itself, as cli-core treats them as root-only; `cli/tokens.blood` reads the global flags before parsing, as cli-core does, so help, version and the JSON mode of a refused line never depend on std.cli. The `cli:` route and help tests compare documents with the TypeScript CLI, so a std.cli change in help or parsing shows up there.
 - A child process that inherits the environment (`env = .None` on `std.sys.Command`) gets non-UTF-8 values rewritten to U+FFFD. Pass `std.sys.Env.snapshot()` explicitly when the exact bytes matter.
-- The file lock in `proclock.blood` is the TypeScript lock (same files, sidecars, metadata and process identities), so either version refuses while the other holds it. Change it only together with the TypeScript `release-ledger/write-lock.ts`. The `lock:` interoperability tests run that module with `bun` and find it through `SIS_BIN`, which `scripts/test.sh` sets.
+- The file lock in `platform/process_lock.blood` is the TypeScript lock (same files, sidecars, metadata and process identities), so either version refuses while the other holds it. Change it only together with the TypeScript `release-ledger/write-lock.ts`. The `lock:` interoperability tests run that module with `bun` and find it through `SIS_BIN`, which `scripts/test.sh` sets.
 - Start every subprocess with `child_command`: Blood resolves a bare program name through the parent's `PATH`, so a test shim on the `Child` `PATH` is found only through it.
 - `str.push_byte` traps on a byte past 127; copy non-ASCII text by slices (`out.push(s[from..i])`), as `js_json_string` does.
 - Provider calls go through the `Forge` service: tests provide `Forge.Recorded(log, base, existing)` and read the calls from `log` (`<log>.title` and `<log>.body` hold the text sent); never call a real host.
