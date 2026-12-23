@@ -1,0 +1,293 @@
+namespace sisyphus
+
+priv const PR_PACKAGE: str = "@fixture/foo"
+priv const PR_PACKAGE_FILE: str = "packages/foo/package.json"
+priv const PR_STONE_FILE: str = ".sisyphus/stones/0001-testtest.json"
+priv const PR_CONFIG: str = "{\n  \"commit\": {\n    \"author\": \"Sisyphus Test\",\n    \"email\": \"sisyphus@test.local\"\n  }\n}\n"
+
+/// A release fixture as `setupReleaseFixture` builds it, pushed to a bare origin, with the
+/// `feature` branch checked out; returns the repository root.
+priv fn pr_fixture(dir: str) -> str needs { std.sys.Fs, std.sys.Process, Child } fails { Fault, std.sys.IoError } {
+    let root = "$dir/repo"
+    let remote = "$dir/remote.git"
+    put("$root/package.json", "{\n  \"name\": \"release-fixture\",\n  \"private\": true,\n  \"workspaces\": [\n    \"packages/*\"\n  ]\n}\n")?
+    put("$root/$PR_PACKAGE_FILE", "{\n  \"name\": \"$PR_PACKAGE\",\n  \"private\": true,\n  \"version\": \"1.0.0\"\n}\n")?
+    put("$root/.sisyphus/config.json", PR_CONFIG)?
+    put("$root/$PR_STONE_FILE", "{\"id\":\"0001-testtest\",\"message\":\"pending\",\"patch\":[\"$PR_PACKAGE\"]}\n")?
+    put("$root/unrelated.txt", "original\n")?
+    init_repo(root)?
+    let _ = tgit(root, ["config", "core.hooksPath", "$root/.git/no-hooks"])?
+    let _ = tgit(root, ["add", "-A"])?
+    let _ = tgit(root, ["commit", "-q", "--no-verify", "-m", "init"])?
+    std.sys.Fs.make_dir_all(remote)?
+    let _ = tgit(remote, ["init", "-q", "--bare"])?
+    let _ = tgit(root, ["remote", "add", "origin", remote])?
+    let _ = tgit(root, ["push", "-q", "-u", "origin", "main"])?
+    let _ = tgit(root, ["checkout", "-qb", "feature"])?
+    root
+}
+
+/// Commits everything and pushes it to `main` on origin, as the TypeScript `pushFixture` does.
+priv fn push_fixture(root: str) needs { std.sys.Fs, std.sys.Process, Child } fails { Fault } {
+    let _ = tgit(root, ["add", "-A"])?
+    let _ = tgit(root, ["commit", "-q", "--no-verify", "-m", "configure fixture"])?
+    let _ = tgit(root, ["push", "-q", "origin", "HEAD:main"])?
+}
+
+/// The outcome of one `roll --pr` run and the lines it logged.
+pub struct PrRun {
+    pub result: Result<ReleasePrResult, Fault>
+    pub log: Vec<str> = []
+}
+
+/// Runs `roll --pr` in `root` against a recording git host whose call log is `calls`.
+priv fn run_pr(root: str, calls: str, dry_run: bool, existing: Option<PullRequest>, interactive: bool) -> PrRun needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Clock, std.sys.Random, Child } {
+    let log: Vec<str> = []
+    let result = provide { Forge.Recorded(calls.clone(), "main", existing.clone()) } {
+        try run_release_pr(root, ReleasePrFlags {}, dry_run, interactive, mut log)
+    }
+    PrRun { result, log }
+}
+
+/// The calls the recording git host received.
+priv fn calls_in(path: str) -> Vec<str> needs { std.sys.Fs } {
+    let out: Vec<str> = []
+    for line in file_text(path).split("\n") {
+        if !line.is_empty() { out.push(line.clone()) }
+    }
+    out
+}
+
+/// The files of `rev`.
+priv fn tree_files(root: str, rev: str) -> Vec<str> needs { std.sys.Fs, std.sys.Process, Child } fails { Fault } {
+    let out: Vec<str> = []
+    for line in tgit(root, ["ls-tree", "-r", "--name-only", rev.clone()])?.split("\n") {
+        out.push(line.clone())
+    }
+    out
+}
+
+/// The config of `rev` as a document.
+priv fn config_at(root: str, rev: str) -> std.json.Value needs { std.sys.Fs, std.sys.Process, Child } fails { Fault } {
+    doc_of(tgit(root, ["show", "$rev:.sisyphus/config.json"])?)
+}
+
+priv fn result_of(run: PrRun) -> ReleasePrResult {
+    match run.result {
+        .Ok(r) => r.clone(),
+        .Err(f) => ReleasePrResult { status: "failed: ${f.message}" },
+    }
+}
+
+test "rollpr: keeps uncommitted work on its branch without silently stashing it" {
+    provide { std.sys.Host } {
+        provide { Child.Fixed(git_test_env()) } {
+            let t = std.r#test.TempDir.with_prefix("sis-pr-dirty")?
+            defer std.r#test.TempDir.close_quiet(move t)
+            let root = pr_fixture(t.path())?
+            put("$root/unrelated.txt", "uncommitted edits\n")?
+            put("$root/untracked.txt", "untracked work\n")?
+            let _ = tgit(root, ["add", "unrelated.txt"])?
+            let status = tgit(root, ["status", "--porcelain"])?
+            let run = run_pr(root, "${t.path()}/calls", true, .None, true)
+            let f = fault_of(move run.result)
+            assert f.message == "Working tree must be clean before preparing a release PR"
+            assert f.hint == "Commit or stash your changes before running sis roll --pr"
+            assert tgit(root, ["branch", "--show-current"])? == "feature"
+            assert tgit(root, ["status", "--porcelain"])? == status
+            assert tgit(root, ["stash", "list"])? == ""
+            assert file_text("$root/untracked.txt") == "untracked work\n"
+        }
+    }
+}
+
+/// The preview case of `roll-pr.test.ts`: refs, checkout and origin stay as they were.
+priv fn preview_case(dir: str, detached: bool, existing: bool, fails: bool) needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Clock, std.sys.Random, Child } fails { Fault, std.sys.IoError } {
+    let root = pr_fixture(dir)?
+    if fails {
+        put("$root/$PR_STONE_FILE", "{\"id\":\"0001-testtest\",\"message\":\"stale\",\"patch\":[\"missing\"]}")?
+        push_fixture(root)?
+    }
+    if existing {
+        let _ = tgit(root, ["checkout", "-qb", RELEASE_BRANCH])?
+        let _ = tgit(root, ["commit", "--allow-empty", "-qm", "local release work"])?
+        let _ = tgit(root, ["checkout", "-q", "feature"])?
+    }
+    if detached { let _ = tgit(root, ["checkout", "-q", "--detach"])? }
+    let head = tgit(root, ["rev-parse", "HEAD"])?
+    let refs = tgit(root, ["show-ref", "--heads"])?
+    let remote_refs = tgit(root, ["ls-remote", "--heads", "origin"])?
+    let calls = "$dir/calls"
+    let run = run_pr(root, calls, true, .None, true)
+    let message = fault_of(move run.result).message
+    assert message == (if fails { "Pending stones reference unknown packages: missing" } else { "" })
+    assert tgit(root, ["show-ref", "--heads"])? == refs
+    assert tgit(root, ["rev-parse", "HEAD"])? == head
+    assert tgit(root, ["branch", "--show-current"])? == (if detached { "" } else { "feature" })
+    assert tgit(root, ["status", "--porcelain"])? == ""
+    assert tgit(root, ["ls-remote", "--heads", "origin"])? == remote_refs
+    assert calls_in(calls).is_empty()
+}
+
+test "rollpr: a preview keeps the refs and the checkout of a branch with a local release branch" {
+    provide { std.sys.Host } {
+        provide { Child.Fixed(git_test_env()) } {
+            let t = std.r#test.TempDir.with_prefix("sis-pr-preview")?
+            defer std.r#test.TempDir.close_quiet(move t)
+            preview_case(t.path(), false, true, false)?
+        }
+    }
+}
+
+test "rollpr: a failing preview keeps the refs and the detached checkout" {
+    provide { std.sys.Host } {
+        provide { Child.Fixed(git_test_env()) } {
+            let t = std.r#test.TempDir.with_prefix("sis-pr-preview")?
+            defer std.r#test.TempDir.close_quiet(move t)
+            preview_case(t.path(), true, true, true)?
+        }
+    }
+}
+
+test "rollpr: a preview from a detached checkout keeps it" {
+    provide { std.sys.Host } {
+        provide { Child.Fixed(git_test_env()) } {
+            let t = std.r#test.TempDir.with_prefix("sis-pr-preview")?
+            defer std.r#test.TempDir.close_quiet(move t)
+            preview_case(t.path(), true, false, false)?
+        }
+    }
+}
+
+/// The history case of `roll-pr.test.ts` for the changelog `filename` and `at_root`.
+priv fn history_case(dir: str, filename: str, at_root: bool) needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Clock, std.sys.Random, Child } fails { Fault, std.sys.IoError } {
+    let root = pr_fixture(dir)?
+    put("$root/.sisyphus/config.json", "{\"changelog\":{\"filename\":${quote(filename)},\"root\":$at_root}}\n")?
+    push_fixture(root)?
+    let calls = "$dir/calls"
+    let result = result_of(run_pr(root, calls, false, .None, true))
+    assert result.status == "created"
+    let history = "packages/foo/$filename"
+    let files = tree_files(root, RELEASE_BRANCH)?
+    assert files.contains(history)
+    assert files.contains(filename) == at_root
+    assert tgit(root, ["show", "$RELEASE_BRANCH:$history"])?.contains("1.0.1")
+    assert str_field(doc_of(tgit(root, ["show", "$RELEASE_BRANCH:$PR_PACKAGE_FILE"])?), "version") == "1.0.1"
+    let prepared = config_at(root, RELEASE_BRANCH)?
+    let current: std.json.Value = field(prepared, "currentRelease") ?? std.json.Value.Null
+    let release: std.json.Value = field(field(current, "packages") ?? std.json.Value.Null, PR_PACKAGE) ?? std.json.Value.Null
+    assert str_field(release, "newVersion") == "1.0.1" && str_field(release, "oldVersion") == "1.0.0"
+    assert strs_field(current, "stoneIds") == ["0001-testtest"]
+    assert !files.contains(PR_STONE_FILE)
+    assert files.contains(".sisyphus/released/${str_field(current, "timestamp")}/0001-testtest.json")
+    assert tgit(root, ["rev-parse", "origin/$RELEASE_BRANCH"])? == tgit(root, ["rev-parse", RELEASE_BRANCH])?
+    assert calls_in(calls) == ["find", "label sisyphus-release", "create main sisyphus/release sisyphus-release"]
+    assert tgit(root, ["branch", "--show-current"])? == "feature"
+    assert tgit(root, ["status", "--porcelain"])? == ""
+}
+
+test "rollpr: prepares and pushes the release with a package changelog" {
+    provide { std.sys.Host } {
+        provide { Child.Fixed(git_test_env()) } {
+            let t = std.r#test.TempDir.with_prefix("sis-pr-history")?
+            defer std.r#test.TempDir.close_quiet(move t)
+            history_case(t.path(), "CHANGELOG.md", false)?
+        }
+    }
+}
+
+test "rollpr: prepares and pushes the release with a root history file whose name needs a literal pathspec" {
+    provide { std.sys.Host } {
+        provide { Child.Fixed(git_test_env()) } {
+            let t = std.r#test.TempDir.with_prefix("sis-pr-history")?
+            defer std.r#test.TempDir.close_quiet(move t)
+            history_case(t.path(), "HISTORY[release].md", true)?
+        }
+    }
+}
+
+test "rollpr: prints the release PR document and records currentRelease with its five keys" {
+    provide { std.sys.Host } {
+        provide { Child.Fixed(git_test_env()) } {
+            let t = std.r#test.TempDir.with_prefix("sis-pr-document")?
+            defer std.r#test.TempDir.close_quiet(move t)
+            let root = pr_fixture(t.path())?
+            let result = result_of(run_pr(root, "${t.path()}/calls", false, .None, true))
+            assert std.json.encode(release_pr_json(result)) == "{\"packages\":[{\"name\":\"@fixture/foo\",\"newVersion\":\"1.0.1\",\"version\":\"1.0.0\"}],\"stones\":[\"0001-testtest\"],\"title\":\"chore(release): @fixture/foo@1.0.1\",\"pr\":{\"number\":42,\"url\":\"https://example.invalid/pull/42\"},\"status\":\"created\"}"
+            let current: std.json.Value = field(config_at(root, RELEASE_BRANCH)?, "currentRelease") ?? std.json.Value.Null
+            let keys: Vec<str> = []
+            for m in members(current) {
+                keys.push(m.0.clone())
+            }
+            assert keys == ["packages", "sourceHash", "stoneIds", "timestamp", "planHash"]
+        }
+    }
+}
+
+test "rollpr: commits the release under the pull request title and describes the plan and changes in the body" {
+    provide { std.sys.Host } {
+        provide { Child.Fixed(git_test_env()) } {
+            let t = std.r#test.TempDir.with_prefix("sis-pr-commit")?
+            defer std.r#test.TempDir.close_quiet(move t)
+            let root = pr_fixture(t.path())?
+            let calls = "${t.path()}/calls"
+            let _ = result_of(run_pr(root, calls, false, .None, true))
+            let title = "chore(release): $PR_PACKAGE@1.0.1"
+            assert file_text("$calls.title") == "$title\n"
+            assert tgit(root, ["log", "-1", "--format=%s", RELEASE_BRANCH])? == title
+            assert tgit(root, ["log", "-1", "--format=%b", RELEASE_BRANCH])? == "- $PR_PACKAGE@1.0.1\n\nOther changes\n- pending [foo]"
+            let body = file_text("$calls.body")
+            assert body.contains("## Release plan")
+            assert body.contains("| `$PR_PACKAGE` (private) | 1.0.0 → 1.0.1 | patch | 1 change |")
+            assert body.contains("## Other changes\n\n- pending [foo]")
+            assert body.contains("Stones (1)")
+        }
+    }
+}
+
+test "rollpr: builds the release from the base branch config and records the cut commit as the baseline" {
+    provide { std.sys.Host } {
+        provide { Child.Fixed(git_test_env()) } {
+            let t = std.r#test.TempDir.with_prefix("sis-pr-base")?
+            defer std.r#test.TempDir.close_quiet(move t)
+            let root = pr_fixture(t.path())?
+            put("$root/.sisyphus/config.json", "{\"changelog\":{\"filename\":\"HISTORY.md\"}}\n")?
+            push_fixture(root)?
+            let cut = tgit(root, ["rev-parse", "origin/main"])?
+            put("$root/.sisyphus/config.json", "{\"changelog\":{\"filename\":\"CHANGES.md\"}}\n")?
+            let _ = tgit(root, ["commit", "-qam", "rename history on the feature branch"])?
+            let _ = result_of(run_pr(root, "${t.path()}/calls", false, .None, true))
+            let files = tree_files(root, RELEASE_BRANCH)?
+            assert files.contains("packages/foo/HISTORY.md")
+            assert !files.contains("packages/foo/CHANGES.md")
+            let prepared = config_at(root, RELEASE_BRANCH)?
+            assert str_field(field(prepared, "changelog") ?? std.json.Value.Null, "filename") == "HISTORY.md"
+            assert str_field(field(prepared, "lastStone") ?? std.json.Value.Null, "commit") == cut
+            assert str_field(field(doc_of(file_text("$root/.sisyphus/config.json")), "changelog") ?? std.json.Value.Null, "filename") == "CHANGES.md"
+        }
+    }
+}
+
+test "rollpr: commits the config and stone moves when sisyphusDir and stonesPath are relocated" {
+    provide { std.sys.Host } {
+        provide { Child.Fixed(git_test_env()) } {
+            let t = std.r#test.TempDir.with_prefix("sis-pr-relocated")?
+            defer std.r#test.TempDir.close_quiet(move t)
+            let root = pr_fixture(t.path())?
+            put("$root/.sisyphus/config.json", "{\"sisyphusDir\":\"release-meta\",\"stonesPath\":\"release/stones\"}\n")?
+            put("$root/release/stones/0001-testtest.json", file_text("$root/$PR_STONE_FILE"))?
+            std.sys.Fs.remove("$root/$PR_STONE_FILE")?
+            push_fixture(root)?
+            let _ = result_of(run_pr(root, "${t.path()}/calls", false, .None, true))
+            let files = tree_files(root, RELEASE_BRANCH)?
+            let current: std.json.Value = field(config_at(root, RELEASE_BRANCH)?, "currentRelease") ?? std.json.Value.Null
+            assert strs_field(current, "stoneIds") == ["0001-testtest"]
+            assert !files.contains("release/stones/0001-testtest.json")
+            assert files.contains("release-meta/released/${str_field(current, "timestamp")}/0001-testtest.json")
+            assert tgit(root, ["status", "--porcelain"])? == ""
+            let _ = tgit(root, ["checkout", "-q", RELEASE_BRANCH])?
+            let config = load_config(root)?
+            assert hash_release_source(root, metadata_paths(root, config))? == str_field(current, "sourceHash")
+        }
+    }
+}

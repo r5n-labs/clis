@@ -1,0 +1,91 @@
+namespace sisyphus
+
+pub const PROVIDER_NOT_DETECTED_TAG: str = "ProviderNotDetected"
+priv const RECORDED_PR_NUMBER: u64 = 42
+priv const RECORDED_PR_URL: str = "https://example.invalid/pull/42"
+
+/// A pull request the git host reports: its number and web address.
+pub struct PullRequest {
+    pub number: u64
+    pub url: str
+}
+
+/// A pull request to open: base and head branches, title, body and labels.
+pub struct PrRequest {
+    pub base: str
+    pub head: str
+    pub title: str
+    pub body: str
+    pub labels: Vec<str> = []
+}
+
+/// The git host's pull requests and labels, as the release PR flow uses them; tests substitute it.
+pub service Forge default Forge.Missing {
+    /// The repository's default branch.
+    fn default_branch() -> str fails { Fault };
+    /// The open pull request from `head` that carries `label`, if any.
+    fn find_pr(head: str, label: str) -> Option<PullRequest> fails { Fault };
+    /// Sets the title and body of pull request `number`.
+    fn update_pr(number: u64, title: str, body: str) fails { Fault };
+    /// Creates the label `name` unless it exists.
+    fn ensure_label(name: str, color: str, description: str) fails { Fault };
+    /// Opens a pull request.
+    fn create_pr(request: PrRequest) -> PullRequest fails { Fault };
+}
+
+priv fn missing_provider() -> Fault {
+    Fault {
+        tag: PROVIDER_NOT_DETECTED_TAG,
+        message: "This build of Sisyphus cannot reach GitHub or GitLab yet",
+        hint: "Run the TypeScript version (bun packages/sisyphus) for release pull requests",
+    }
+}
+
+/// No git host: every call fails `ProviderNotDetected`.
+pub layer Forge.Missing: Forge {
+    fn default_branch() -> str fails { Fault } { fail missing_provider() }
+    fn find_pr(_head: str, _label: str) -> Option<PullRequest> fails { Fault } { fail missing_provider() }
+    fn update_pr(_number: u64, _title: str, _body: str) fails { Fault } { fail missing_provider() }
+    fn ensure_label(_name: str, _color: str, _description: str) fails { Fault } { fail missing_provider() }
+    fn create_pr(_request: PrRequest) -> PullRequest fails { Fault } { fail missing_provider() }
+}
+
+/// Appends `line` to the call log at `path`.
+priv fn record_call(path: str, line: str) needs { std.sys.Fs } fails { Fault } {
+    let exists = std.sys.Fs.exists(path) ?? false
+    let before: str = if !exists { "" } else {
+        std.sys.Fs.read_text(path) catch {
+            std.sys.IoError { kind, .. } => fail Fault { tag: EXIT_TAG, message: "Failed to read the call log $path", causes: [kind.message()] },
+            std.Malformed { .. } => fail fault(EXIT_TAG, "The call log $path is not UTF-8", ""),
+        }
+    }
+    try { std.sys.Fs.write(path, std.bytes.of_str("$before$line\n"))? } catch {
+        std.sys.IoError { kind, .. } => fail Fault { tag: EXIT_TAG, message: "Failed to write the call log $path", causes: [kind.message()] },
+    }
+}
+
+/// A git host for tests: it records each call as one line in the file `log` (`find`, `label`,
+/// `create`, `update`, and the title and body of a created or updated pull request in
+/// `<log>.title` and `<log>.body`), reports `base` as the default branch and `existing` as the open
+/// release pull request, and creates pull request #42.
+pub layer Forge.Recorded(move log: str, move base: str, move existing: Option<PullRequest>): Forge needs { std.sys.Fs } {
+    fn default_branch() -> str fails { Fault } { base.clone() }
+    fn find_pr(_head: str, _label: str) -> Option<PullRequest> fails { Fault } {
+        record_call(log, "find")?
+        existing.clone()
+    }
+    fn update_pr(number: u64, title: str, body: str) fails { Fault } {
+        record_call(log, "update $number")?
+        record_call("$log.title", title)?
+        record_call("$log.body", body)?
+    }
+    fn ensure_label(name: str, _color: str, _description: str) fails { Fault } {
+        record_call(log, "label $name")?
+    }
+    fn create_pr(request: PrRequest) -> PullRequest fails { Fault } {
+        record_call(log, "create ${request.base} ${request.head} ${join(request.labels, ",")}")?
+        record_call("$log.title", request.title)?
+        record_call("$log.body", request.body)?
+        PullRequest { number: RECORDED_PR_NUMBER, url: RECORDED_PR_URL }
+    }
+}

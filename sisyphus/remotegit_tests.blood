@@ -1,0 +1,121 @@
+namespace sisyphus
+
+priv const BATCH_SSH: str = "ssh -o BatchMode=yes"
+
+/// The isolated test environment with `extra` words added.
+priv fn remote_env(extra: [str]) -> Vec<str> needs { std.sys.Env } {
+    let env = git_test_env()
+    for w in extra {
+        env.push(w.clone())
+    }
+    env
+}
+
+/// The overrides a run that cannot prompt adds in `root` under the test environment plus `extra`.
+priv fn overrides_with(root: str, extra: [str]) -> Vec<str> needs { std.sys.Process, std.sys.Fs, std.sys.Env } {
+    provide { Child.Fixed(remote_env(extra)) } { remote_git_overrides(root, false) }
+}
+
+/// The `GIT_SSH_COMMAND` a run that cannot prompt sets, or `.None`.
+priv fn batch_ssh_of(root: str, extra: [str]) -> Option<str> needs { std.sys.Process, std.sys.Fs, std.sys.Env } {
+    for w in overrides_with(root, extra) {
+        if w.starts_with("GIT_SSH_COMMAND=") { return .Some(w["GIT_SSH_COMMAND=".len()..].clone()) }
+    }
+    .None
+}
+
+/// A fresh repository in `dir`.
+priv fn remote_repo(dir: str) -> str needs { std.sys.Process, std.sys.Fs, std.sys.Env } fails { Fault } {
+    provide { Child.Fixed(git_test_env()) } { tgit(dir, ["init", "-q"])? }
+    dir.clone()
+}
+
+priv fn set_config(root: str, key: str, value: str) needs { std.sys.Process, std.sys.Fs, std.sys.Env } fails { Fault } {
+    let _ = provide { Child.Fixed(git_test_env()) } { tgit(root, ["config", key.clone(), value.clone()])? }
+}
+
+test "remotegit: a run that cannot prompt disables terminal, credential-manager and SSH prompts" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("sis-remote-git")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let root = remote_repo(t.path())?
+        assert overrides_with(root, ["LANG=C"]) == ["GCM_INTERACTIVE=never", "GIT_TERMINAL_PROMPT=0", "GIT_SSH_COMMAND=$BATCH_SSH"]
+    }
+}
+
+test "remotegit: an interactive run keeps the inherited environment unchanged" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("sis-remote-git")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let root = remote_repo(t.path())?
+        let overrides = provide { Child.Fixed(remote_env(["GIT_SSH_COMMAND=ssh -i key"])) } { remote_git_overrides(root, true) }
+        assert overrides.is_empty()
+        let marker = "${t.path()}/env.txt"
+        let shim_dir = "${t.path()}/bin"
+        std.sys.Fs.make_dir_all(shim_dir)?
+        put("$shim_dir/git", "#!/bin/sh\nenv > '$marker'\n")?
+        chmod("755", "$shim_dir/git")?
+        let env: Vec<str> = ["PATH=$shim_dir:${std.sys.Env.var("PATH") ?? ""}"]
+        for w in remote_env(["GIT_SSH_COMMAND=ssh -i key"]) {
+            if !w.starts_with("PATH=") { env.push(w.clone()) }
+        }
+        let _ = provide { Child.Fixed(env) } { run_remote_git(root, ["fetch", "origin"], true, "Failed to fetch")? }
+        let seen = file_text(marker)
+        assert seen.contains("GIT_SSH_COMMAND=ssh -i key\n")
+        assert !seen.contains("GIT_TERMINAL_PROMPT") && !seen.contains("GCM_INTERACTIVE")
+    }
+}
+
+test "remotegit: keeps the user's SSH command and adds batch mode to it" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("sis-remote-git")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let root = remote_repo(t.path())?
+        assert batch_ssh_of(root, ["GIT_SSH_COMMAND=ssh -i key"]) == .Some("ssh -i key -o BatchMode=yes")
+        set_config(root, "core.sshCommand", "/usr/bin/ssh -F /dev/null")?
+        assert batch_ssh_of(root, []) == .Some("/usr/bin/ssh -F /dev/null -o BatchMode=yes")
+        assert batch_ssh_of(root, ["GIT_SSH_COMMAND=  ssh -i other  "]) == .Some("ssh -i other -o BatchMode=yes")
+    }
+}
+
+test "remotegit: leaves SSH programs that may not accept OpenSSH options untouched" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("sis-remote-git")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let root = remote_repo(t.path())?
+        assert batch_ssh_of(root, ["GIT_SSH=/usr/bin/plink"]) == .None
+        set_config(root, "core.sshCommand", "/opt/bin/ssh-wrapper")?
+        assert batch_ssh_of(root, []) == .None
+        set_config(root, "core.sshCommand", "ssh")?
+        set_config(root, "ssh.variant", "simple")?
+        assert batch_ssh_of(root, []) == .None
+        assert overrides_with(root, []) == ["GCM_INTERACTIVE=never", "GIT_TERMINAL_PROMPT=0"]
+    }
+}
+
+test "remotegit: GIT_SSH_VARIANT overrides ssh.variant both ways" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("sis-remote-git")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let root = remote_repo(t.path())?
+        set_config(root, "core.sshCommand", "/opt/bin/wrapper")?
+        set_config(root, "ssh.variant", "simple")?
+        assert batch_ssh_of(root, ["GIT_SSH_VARIANT= SSH "]) == .Some("/opt/bin/wrapper -o BatchMode=yes")
+        set_config(root, "ssh.variant", "ssh")?
+        assert batch_ssh_of(root, []) == .Some("/opt/bin/wrapper -o BatchMode=yes")
+        assert batch_ssh_of(root, ["GIT_SSH_VARIANT=plink"]) == .None
+        set_config(root, "core.sshCommand", "/usr/bin/SSH.EXE")?
+        assert batch_ssh_of(root, ["GIT_SSH_VARIANT=auto"]) == .Some("/usr/bin/SSH.EXE -o BatchMode=yes")
+    }
+}
+
+test "remotegit: treats any CI value except empty, 0 and false as continuous integration" {
+    assert is_ci(.Some("true"))
+    assert is_ci(.Some("1"))
+    assert is_ci(.Some(" yes "))
+    assert !is_ci(.Some("false"))
+    assert !is_ci(.Some(" FALSE "))
+    assert !is_ci(.Some("0"))
+    assert !is_ci(.Some(""))
+    assert !is_ci(.None)
+}

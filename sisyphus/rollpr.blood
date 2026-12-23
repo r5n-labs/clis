@@ -1,0 +1,449 @@
+namespace sisyphus
+
+priv const RELEASE_LABEL: str = "sisyphus-release"
+priv const RELEASE_LABEL_DESCRIPTION: str = "Sisyphus release PR"
+priv const RELEASE_LABEL_COLOR: str = "6f42c1"
+priv const STAGED_CHANGES_EXIT_CODE: i64 = 1
+priv const STALE_STONES_HINT: str = "Remove or update the stale stones before creating a release PR"
+pub const RESTORE_FAILED_TAG: str = "ReleaseBranchRestoreFailed"
+priv const RECOVERY_FAILED_TAG: str = "AggregateError"
+priv const STATUS_SKIPPED: str = "skipped"
+priv const STATUS_DRY_RUN: str = "dry-run"
+priv const STATUS_CREATED: str = "created"
+priv const STATUS_UPDATED: str = "updated"
+
+/// The `sis roll` options that `--pr` refuses, as given: `.None` for a flag left out.
+@derive(Copy)
+pub struct ReleasePrFlags {
+    pub abort: bool = false
+    pub resume: bool = false
+    pub publish_only: bool = false
+    pub changelog: Option<bool> = .None
+    pub create_release: Option<bool> = .None
+    pub npm: Option<bool> = .None
+    pub push: Option<bool> = .None
+    pub tags: Option<bool> = .None
+    pub yes: bool = false
+}
+
+/// Where a release PR run started and what it cut: the ref to return to, the base branch, the
+/// commit the release branch was cut from, whether git may prompt, the directory the run works in,
+/// the repository root and the files that were untracked before the run.
+pub struct ReleaseCheckout {
+    pub original_ref: str
+    pub base_branch: str
+    pub cut_commit: str
+    pub interactive: bool
+    pub dir: str
+    pub root: str
+    pub untracked: Vec<str> = []
+}
+
+/// The stones and packages of a release PR, and the stones it generates (from commits) and must
+/// save before committing.
+pub struct ReleaseData {
+    pub stones: Vec<Stone> = []
+    pub packages: Vec<Bumped> = []
+    pub generated: Vec<Stone> = []
+}
+
+/// What `roll --pr` did: `skipped`, `dry-run`, `created` or `updated`, with the title, packages,
+/// stones and pull request of the release.
+pub struct ReleasePrResult {
+    pub status: str
+    pub title: str = ""
+    pub packages: Vec<Released> = []
+    pub stones: Vec<str> = []
+    pub pr: Option<PullRequest> = .None
+    pub carried: Option<UnpublishedRelease> = .None
+}
+
+/// Refuses every roll option `--pr` cannot take, as `rejectReleasePrFlags` does.
+priv fn reject_release_pr_flags(f: ReleasePrFlags) fails { Fault } {
+    let conflicts: Vec<str> = []
+    if f.abort { conflicts.push("--abort") }
+    if f.resume { conflicts.push("--resume") }
+    if f.publish_only { conflicts.push("--publish-only") }
+    if f.changelog is .Some(_) { conflicts.push("--changelog") }
+    if f.create_release is .Some(_) { conflicts.push("--create-release") }
+    if f.npm is .Some(_) { conflicts.push("--npm") }
+    if f.push is .Some(_) { conflicts.push("--push") }
+    if f.tags is .Some(_) { conflicts.push("--tags") }
+    if f.yes { conflicts.push("--yes") }
+    if conflicts.is_empty() { return }
+    fail usage_error("--pr cannot be combined with ${join(conflicts, ", ")}", "--pr takes only --dry-run; the release settings come from .sisyphus/config.json")
+}
+
+/// The trimmed output of `git <args>` in `dir`; a failure reads `<context>: <git's message>`.
+priv fn read_git(dir: str, args: [str], context: str) -> str needs { std.sys.Fs, std.sys.Process, Child } fails { Fault } {
+    js_trim(git_in_context(dir, args, context)?)
+}
+
+/// The untracked files git does not ignore in the repository at `root`.
+priv fn list_untracked_files(root: str) -> Vec<str> needs { std.sys.Fs, std.sys.Process, Child } fails { Fault } {
+    let out = git_in_context(root, ["ls-files", "--others", "--exclude-standard", "-z"], "Failed to list untracked files in $root")?
+    let files: Vec<str> = []
+    for f in out.split("\u{0}") {
+        if !f.is_empty() { files.push(f.clone()) }
+    }
+    files
+}
+
+/// Refuses a dirty tree, then checks out the release branch (a detached base in a preview) from
+/// the freshly fetched default branch, as `checkoutReleaseBranch` does.
+priv fn checkout_release_branch(dir: str, dry_run: bool, interactive: bool) -> ReleaseCheckout needs { std.sys.Fs, std.sys.Process, std.sys.Env, Child, Forge } fails { Fault } {
+    let status = read_git(dir, ["status", "--porcelain=v1", "--untracked-files=all"], "Failed to read the status")?
+    if !status.is_empty() {
+        fail fault(EXIT_TAG, "Working tree must be clean before preparing a release PR", "Commit or stash your changes before running $CLI_BIN roll --pr")
+    }
+    let branch = read_git(dir, ["branch", "--show-current"], "Failed to read the current branch")?
+    let original_ref: str = if branch.is_empty() { read_git(dir, ["rev-parse", "HEAD"], "Failed to read HEAD")? } else { branch }
+    let base_branch = Forge.default_branch()?
+    let base = "origin/$base_branch"
+    let _ = run_remote_git(dir, ["fetch", "origin", base_branch.clone()], interactive, "Failed to fetch $base")?
+    if dry_run {
+        let _ = git_in_context(dir, ["checkout", "--detach", base.clone()], "Failed to check out $base")?
+    } else {
+        let _ = git_in_context(dir, ["checkout", "--no-track", "-B", RELEASE_BRANCH, base.clone()], "Failed to check out $RELEASE_BRANCH from $base")?
+    }
+    let cut_commit = read_git(dir, ["rev-parse", "HEAD"], "Failed to read the commit of $base")?
+    let root = read_git(dir, ["rev-parse", "--show-toplevel"], "Failed to find the repository root")?
+    let untracked = list_untracked_files(root)?
+    ReleaseCheckout { original_ref, base_branch, cut_commit, interactive, dir: dir.clone(), root, untracked }
+}
+
+/// The dependents options of `config`, as `dependentsOptions` makes them without a tag.
+priv fn release_dependents(config: Config) -> DependentsOptions {
+    DependentsOptions { ignore: config.ignore.clone(), kinds: config.dependents.kinds.clone(), update_internal: config.dependents.update_internal.clone() }
+}
+
+/// A stone for each group of commits since the last release, numbered after `existing` stones.
+priv fn generate_stones_from_commits(dir: str, config: Config, existing: u64, dry_run: bool, mut log: Vec<str>) -> Vec<Stone> needs { std.sys.Fs, std.sys.Process, std.sys.Clock, std.sys.Random, Child } fails { Fault } {
+    let groups = analyze_commits(dir, config, "", config.single)?
+    if groups.is_empty() { return [] }
+    let packages = scan_workspace(dir, "", config.single)?.packages
+    let opts = release_dependents(config)
+    let label: str = if dry_run { "[dry-run] Would generate stone:" } else { "Generated stone:" }
+    let stones: Vec<Stone> = []
+    for i in 0..groups.len() {
+        let group = groups[i].clone()
+        stones.push(create_stone(group_stone(group, packages, opts)?, existing + i)?)
+        log.push("$label ${group.message}")
+    }
+    stones
+}
+
+/// The pending stones and the stones generated from commits, with the packages they release in
+/// publish order, as `collectReleaseData` gathers them.
+priv fn collect_release_data(dir: str, config: Config, dry_run: bool, mut log: Vec<str>) -> ReleaseData needs { std.sys.Fs, std.sys.Process, std.sys.Clock, std.sys.Random, Child } fails { Fault } {
+    let pending = list_stones(dir, config)?
+    let generated = generate_stones_from_commits(dir, config, pending.len(), dry_run, mut log)?
+    let collected: Vec<Stone> = pending.clone()
+    for s in generated {
+        collected.push(s.clone())
+    }
+    if collected.is_empty() { return ReleaseData {} }
+    let stripped = strip_ignored_from_stones(collected, config.ignore)
+    if !stripped.skipped.is_empty() { log.push(excluded_warning(stripped.skipped)) }
+    let packages = scan_workspace(dir, "", config.single)?.packages
+    let merged = merge_all(stripped.stones)?
+    if explain_empty_release(merged, packages, config.ignore) is .UnknownPackages(names) {
+        fail fault(EXIT_TAG, "Pending stones reference unknown packages: ${join(names, ", ")}", STALE_STONES_HINT)
+    }
+    let applied = apply_stone(merged, packages, config.dependents.kinds)?
+    let manifests: Vec<Package> = []
+    for b in applied {
+        manifests.push(b.pkg.clone())
+    }
+    let order = order_for_release(manifests)
+    if !order.cycle.is_empty() {
+        log.push("Dependency cycle between ${join(order.cycle, ", ")}; publish order may not satisfy every pin")
+    }
+    let ordered: Vec<Bumped> = []
+    for name in order.ordered {
+        let at: Option<u64> = applied.find_index(|b| b.pkg.name == name)
+        if at is .Some(i) { ordered.push(applied[i].clone()) }
+    }
+    if ordered.is_empty() {
+        log.push("Pending stones reference no releasable packages")
+        return ReleaseData {}
+    }
+    ReleaseData { stones: stripped.stones, packages: ordered, generated }
+}
+
+/// `currentRelease` as `recordCurrentRelease` writes it.
+priv fn current_release_doc(c: CurrentRelease) -> std.json.Value {
+    let packages = std.json.object()
+    for p in c.packages {
+        let release = std.json.object()
+        release.push("newVersion", jstr(p.1.new_version))
+        release.push("oldVersion", jstr(p.1.old_version))
+        packages.push(p.0, release.finish())
+    }
+    let doc = std.json.object()
+    doc.push("packages", packages.finish())
+    doc.push("sourceHash", jstr(c.source_hash))
+    doc.push("stoneIds", jstrs(c.stone_ids))
+    doc.push("timestamp", jstr(c.timestamp))
+    doc.push("planHash", jstr(c.plan_hash))
+    doc.finish()
+}
+
+/// Records the prepared release in the config of `dir`: the package versions, the source and plan
+/// hashes, the stone ids and the archive timestamp, and the cut commit as the last stone baseline.
+priv fn record_current_release(dir: str, config: Config, stones: [Stone], packages: [Bumped], timestamp: str, cut_commit: str) needs { std.sys.Fs, std.sys.Process, std.sys.Clock, Child } fails { Fault } {
+    let versions: Vec<(str, PackageRelease)> = []
+    for b in packages {
+        versions.push((b.pkg.name.clone(), PackageRelease { old_version: b.pkg.version.clone(), new_version: b.new_version.clone() }))
+    }
+    let ids: Vec<str> = []
+    for s in stones {
+        ids.push(s.id.clone())
+    }
+    let source_hash = hash_release_source(dir, metadata_paths(dir, config))?
+    let current = CurrentRelease { packages: versions, source_hash, stone_ids: ids, timestamp: timestamp.clone() }
+    current.plan_hash = hash_release_plan(current, stones)
+    let last = jstr_map([("commit", cut_commit.clone()), ("date", iso_now())])
+    save_config(dir, [ConfigChange { path: ["currentRelease"], value: .Some(current_release_doc(current)) }, ConfigChange { path: ["lastStone"], value: .Some(last) }])?
+}
+
+/// Stages `files` (paths from `dir`) exactly as named.
+priv fn stage_files(dir: str, files: [str]) needs { std.sys.Fs, std.sys.Process, Child } fails { Fault } {
+    let args: Vec<str> = ["--literal-pathspecs", "add", "--"]
+    for f in files {
+        args.push(f.clone())
+    }
+    let _ = git_in_context(dir, args, "Failed to stage ${join(files, ", ")}")?
+}
+
+/// Whether the index of `dir` differs from `HEAD`.
+priv fn has_staged_changes(dir: str) -> bool needs { std.sys.Fs, std.sys.Process, Child } fails { Fault } {
+    let r = git_run(dir, ["diff", "--cached", "--quiet"])?
+    if r.code == 0 { return false }
+    if r.code == STAGED_CHANGES_EXIT_CODE { return true }
+    let stderr = js_trim(r.stderr)
+    let detail: str = if stderr.is_empty() { "git exited with ${r.code}" } else { stderr }
+    fail fault("Error", "Failed to check the staged release changes on $RELEASE_BRANCH: $detail", "")
+}
+
+/// The changelog files a release of `packages` writes, as `getChangelogFiles` lists them.
+priv fn changelog_files(changelog: ChangelogConfig, packages: [Bumped]) -> Vec<str> {
+    let files: Vec<str> = []
+    for b in packages {
+        let dir: str = std.path.parent(b.pkg.file) ?? ""
+        files.push(if dir.is_empty() || dir == "." { changelog.filename.clone() } else { std.path.join(dir, changelog.filename) })
+    }
+    if changelog.root { files.push(changelog.filename.clone()) }
+    files
+}
+
+/// Applies the release on the release branch, records it, commits it under `message` and pushes
+/// the branch, as `commitAndPushChanges` does.
+priv fn commit_and_push(config: Config, data: ReleaseData, checkout: ReleaseCheckout, message: str) needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Clock, Child } fails { Fault } {
+    let dir = checkout.dir
+    let manifests: Vec<ManifestOriginal> = []
+    write_versions(dir, data.packages, mut manifests)?
+    let source_files: Vec<str> = []
+    for b in data.packages {
+        source_files.push(b.pkg.file.clone())
+    }
+    if config.changelog.generate {
+        let changelogs: Vec<ChangelogOriginal> = []
+        generate_changelogs(dir, config, data.stones, data.packages, mut changelogs)?
+        for f in changelog_files(config.changelog, data.packages) {
+            source_files.push(f.clone())
+        }
+    }
+    let timestamp = archive_stones(dir, config, data.stones)?
+    stage_files(dir, source_files)?
+    record_current_release(dir, config, data.stones, data.packages, timestamp, checkout.cut_commit)?
+    stage_files(dir, metadata_paths(dir, config))?
+    if has_staged_changes(dir)? {
+        let _ = git_in_context(dir, ["commit", "-m", message.clone()], "Failed to commit the release changes on $RELEASE_BRANCH")?
+    }
+    let _ = run_remote_git(dir, ["push", "origin", RELEASE_BRANCH, "--force"], checkout.interactive, "Failed to push $RELEASE_BRANCH to origin")?
+}
+
+/// Updates the open release pull request, or labels and creates one, as `createOrUpdatePr` does.
+priv fn create_or_update_pr(base_branch: str, title: str, body: str, mut log: Vec<str>) -> (PullRequest, str) needs { Forge } fails { Fault } {
+    let existing = Forge.find_pr(RELEASE_BRANCH, RELEASE_LABEL)?
+    if existing is .Some(pr) {
+        Forge.update_pr(pr.number, title, body)?
+        log.push("Release PR updated: ${pr.url}")
+        return (pr, STATUS_UPDATED.clone())
+    }
+    Forge.ensure_label(RELEASE_LABEL, RELEASE_LABEL_COLOR, RELEASE_LABEL_DESCRIPTION)?
+    let created = Forge.create_pr(PrRequest { base: base_branch.clone(), head: RELEASE_BRANCH.clone(), title: title.clone(), body: body.clone(), labels: [RELEASE_LABEL.clone()] })?
+    log.push("Release PR created: ${created.url}")
+    (created, STATUS_CREATED.clone())
+}
+
+/// Plans the release on the checked-out base and, unless previewing, applies, pushes and opens it,
+/// as `prepareRelease` does.
+priv fn prepare_release(checkout: ReleaseCheckout, dry_run: bool, mut log: Vec<str>) -> ReleasePrResult needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Clock, std.sys.Random, Child, Forge } fails { Fault } {
+    let dir = checkout.dir
+    let config = load_config(dir)?
+    let data = collect_release_data(dir, config, dry_run, mut log)?
+    if data.stones.is_empty() {
+        log.push("No pending stones found, skipping release PR")
+        return ReleasePrResult { status: STATUS_SKIPPED.clone() }
+    }
+    let released = released_all(data.packages)
+    let context = ReleasePrContext { sections: config.changelog.sections.clone(), release: config.release.clone(), source_base: checkout.base_branch.clone(), source_commit: checkout.cut_commit.clone() }
+    let title = release_pr_title(released)
+    let body = release_pr_body(released, data.stones, context)
+    let names: Vec<str> = []
+    for r in released {
+        names.push(r.pkg.name.clone())
+    }
+    let ids: Vec<str> = []
+    for s in data.stones {
+        ids.push(s.id.clone())
+    }
+    log.push("Release PR: $title")
+    log.push("Packages: ${join(names, ", ")}")
+    let summary = ReleasePrResult { status: STATUS_DRY_RUN.clone(), title: title.clone(), packages: released.clone(), stones: ids }
+    if dry_run {
+        log.push("[dry-run] Would create/update release PR")
+        log.push("PR Body preview:")
+        log.push(body)
+        return summary
+    }
+    for s in data.generated {
+        save_stone(dir, config, s)?
+    }
+    commit_and_push(config, data, checkout, release_commit_message(released, data.stones, context))?
+    let (pr, status) = create_or_update_pr(checkout.base_branch, title, body, mut log)?
+    summary.pr = .Some(pr)
+    summary.status = status
+    summary
+}
+
+/// Removes the file `file` the run created under `root`, then each parent directory it emptied.
+priv fn remove_created_file(root: str, file: str) needs { std.sys.Fs } fails { Fault } {
+    let path = std.path.join(root, file)
+    let removed = try std.sys.Fs.remove(path)
+    if removed is .Err(e) && !(e.kind is .NotFound) { fail fault("Error", "Failed to remove $path: ${e.kind.message()}", "") }
+    loop (dir: str = std.path.parent(file) ?? "") {
+        if dir.is_empty() || dir == "." { break }
+        let at = std.path.join(root, dir)
+        let entries: Vec<std.sys.DirEntry> = std.sys.Fs.list(at) catch {
+            std.sys.IoError { .. } => break,
+        }
+        if !entries.is_empty() { break }
+        try { std.sys.Fs.remove(at)? } catch {
+            std.sys.IoError { kind, .. } => fail fault("Error", "Failed to remove $at: ${kind.message()}", ""),
+        }
+        continue(std.path.parent(dir) ?? "")
+    }
+}
+
+/// Resets the release branch the run checked out and removes the untracked files it created.
+priv fn discard_release_branch_changes(checkout: ReleaseCheckout) needs { std.sys.Fs, std.sys.Process, Child } fails { Fault } {
+    let branch = read_git(checkout.dir, ["branch", "--show-current"], "Failed to read the current branch")?
+    if branch != RELEASE_BRANCH { return }
+    let _ = git_in_context(checkout.dir, ["reset", "--hard", "--quiet", "HEAD"], "Failed to discard changes on $RELEASE_BRANCH")?
+    let before: std.Set<str> = std.Set.new()
+    for f in checkout.untracked {
+        before.insert(f.clone())
+    }
+    for f in list_untracked_files(checkout.root)? {
+        if !before.contains_str(f) { remove_created_file(checkout.root, f)? }
+    }
+}
+
+/// Checks out `original_ref` again; a failure names the branch the checkout is still on.
+priv fn restore_branch(dir: str, original_ref: str) needs { std.sys.Fs, std.sys.Process, Child } fails { Fault } {
+    let r = git_run(dir, ["checkout", original_ref.clone()])?
+    if r.ok { return }
+    let current: str = match (try git_run(dir, ["branch", "--show-current"])) {
+        .Ok(c) => if c.ok { js_trim(c.stdout) } else { "" },
+        .Err(_) => "",
+    }
+    let place: str = if current.is_empty() { "a detached HEAD" } else { current }
+    let detail = js_trim(r.stderr)
+    let cause: str = if detail.is_empty() { "git exited with ${r.code}" } else { detail }
+    fail Fault {
+        tag: RESTORE_FAILED_TAG,
+        message: "Failed to restore $original_ref; the checkout is still on $place",
+        hint: "Run 'git checkout $original_ref' once the conflict is resolved",
+        causes: [cause],
+    }
+}
+
+/// Undoes a failed preparation: the release branch reset and cleaned (unless previewing) and the
+/// original ref restored.
+priv fn recover_from_failure(checkout: ReleaseCheckout, dry_run: bool) needs { std.sys.Fs, std.sys.Process, Child } fails { Fault } {
+    if !dry_run { discard_release_branch_changes(checkout)? }
+    restore_branch(checkout.dir, checkout.original_ref)?
+}
+
+/// `sis roll --pr` in `dir`: cuts the release branch from the default branch, prepares the release
+/// there, pushes it and creates or updates the release pull request (in a preview, only plans it),
+/// then restores the checkout. Every line the TypeScript version prints joins `log`.
+priv fn run_release_pr(dir: str, flags: ReleasePrFlags, dry_run: bool, interactive: bool, mut log: Vec<str>) -> ReleasePrResult needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Clock, std.sys.Random, Child, Forge } fails { Fault } {
+    reject_release_pr_flags(flags)?
+    let checkout = checkout_release_branch(dir, dry_run, interactive)?
+    let attempt = try prepare_release(checkout, dry_run, mut log)
+    let result: ReleasePrResult = match attempt {
+        .Ok(r) => r,
+        .Err(failure) => {
+            let recovery = try recover_from_failure(checkout, dry_run)
+            if recovery is .Err(r) {
+                fail Fault {
+                    tag: RECOVERY_FAILED_TAG,
+                    message: "Release PR preparation failed and the original checkout could not be restored",
+                    causes: [failure.message.clone(), r.message.clone()],
+                }
+            }
+            fail failure
+        },
+    }
+    restore_branch(dir, checkout.original_ref)?
+    result
+}
+
+/// The JSON number `n`.
+priv fn jnum(n: u64) -> std.json.Value {
+    .Number { value: std.json.Number { text: "$n" } }
+}
+
+/// The document `roll --pr` prints, with the keys in the TypeScript order.
+priv fn release_pr_json(r: ReleasePrResult) -> std.json.Value {
+    let doc = std.json.object()
+    if r.status == STATUS_SKIPPED {
+        doc.push("status", jstr(r.status))
+        return doc.finish()
+    }
+    if r.carried is .Some(c) {
+        let carried = std.json.object()
+        carried.push("commit", jstr(c.commit))
+        let packages: Vec<std.json.Value> = []
+        for p in c.packages {
+            packages.push(jstr_map([("name", p.0.clone()), ("version", p.1.clone())]))
+        }
+        carried.push("packages", jlist(packages))
+        carried.push("reason", jstr(c.reason))
+        carried.push("timestamp", jstr(c.timestamp))
+        doc.push("carried", carried.finish())
+    }
+    let packages: Vec<std.json.Value> = []
+    for p in r.packages {
+        let entry = std.json.object()
+        entry.push("name", jstr(p.pkg.name))
+        if p.new_version is .Some(v) { entry.push("newVersion", jstr(v)) }
+        entry.push("version", jstr(p.pkg.version))
+        packages.push(entry.finish())
+    }
+    doc.push("packages", jlist(packages))
+    doc.push("stones", jstrs(r.stones))
+    doc.push("title", jstr(r.title))
+    if r.pr is .Some(pr) {
+        let p = std.json.object()
+        p.push("number", jnum(pr.number))
+        p.push("url", jstr(pr.url))
+        doc.push("pr", p.finish())
+    }
+    doc.push("status", jstr(r.status))
+    doc.finish()
+}

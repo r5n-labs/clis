@@ -1,0 +1,108 @@
+namespace sisyphus
+
+priv const SSH_BATCH_MODE_OPTION: str = "-o BatchMode=yes"
+priv const DEFAULT_SSH_COMMAND: str = "ssh"
+priv const OPENSSH_VARIANT: str = "ssh"
+priv const AUTO_SSH_VARIANT: str = "auto"
+priv const SSH_COMMAND_KEY: str = "core.sshcommand"
+priv const SSH_VARIANT_KEY: str = "ssh.variant"
+priv const SSH_CONFIG_PATTERN: str = "^(core\\.sshcommand|ssh\\.variant)$"
+priv const WINDOWS_EXECUTABLE_SUFFIX: str = ".exe"
+
+/// Whether a `CI` value marks continuous integration: anything but unset, empty, `0` or `false`.
+priv fn is_ci(value: Option<str>) -> bool {
+    let .Some(raw) = value else { return false }
+    let v = js_trim(raw).lower()
+    !(v.is_empty() || v == "0" || v == "false")
+}
+
+/// The value of `name` in the environment children start with: the `Child` one, or this
+/// process's own when children inherit it.
+priv fn child_var(name: str) -> Option<str> needs { std.sys.Env, Child } {
+    let .Some(words) = Child.env() else { return std.sys.Env.var(name) }
+    let prefix = "$name="
+    for w in words {
+        if w.starts_with(prefix) { return .Some(w[prefix.len()..].clone()) }
+    }
+    .None
+}
+
+/// The SSH command and variant configured for the repository at `root`, as
+/// `git config --get-regexp` reports them.
+priv fn ssh_config(root: str) -> (Option<str>, Option<str>) needs { std.sys.Process, std.sys.Fs, Child } {
+    let r = try git_run(root, ["config", "--get-regexp", SSH_CONFIG_PATTERN])
+    let .Ok(result) = r else { return (.None, .None) }
+    if !result.ok { return (.None, .None) }
+    let command: Option<str> = .None
+    let variant: Option<str> = .None
+    for line in result.stdout.split("\n") {
+        let .Ok(sep) = try line.find(" ") else { continue }
+        let key = line[0..sep].lower()
+        let value = js_trim(line[sep + 1..])
+        if value.is_empty() { continue }
+        if key == SSH_COMMAND_KEY { command = .Some(value.clone()) }
+        if key == SSH_VARIANT_KEY { variant = .Some(value.lower()) }
+    }
+    (command, variant)
+}
+
+/// Whether `command` takes OpenSSH options under the `ssh.variant` `variant`.
+priv fn accepts_openssh_options(command: str, variant: str) -> bool {
+    if variant == OPENSSH_VARIANT { return true }
+    if variant != AUTO_SSH_VARIANT { return false }
+    let program = first_word(command)
+    let name = base_name(program).lower()
+    let bare = if name.ends_with(WINDOWS_EXECUTABLE_SUFFIX) { name[0..name.len() - WINDOWS_EXECUTABLE_SUFFIX.len()].clone() } else { name }
+    bare == OPENSSH_VARIANT
+}
+
+/// The first whitespace-separated word of `text`.
+priv fn first_word(text: str) -> str {
+    let t = js_trim(text)
+    for i in 0..t.len() {
+        let b = t.byte(i)
+        if b == 32 || b == 9 || b == 10 || b == 13 { return t[0..i].clone() }
+    }
+    t
+}
+
+/// The SSH command that keeps SSH from prompting, or `.None` when the configured program may not
+/// accept OpenSSH options, as `resolveBatchSshCommand` decides.
+priv fn batch_ssh_command(root: str) -> Option<str> needs { std.sys.Process, std.sys.Fs, std.sys.Env, Child } {
+    let (config_command, config_variant) = ssh_config(root)
+    let from_env = js_trim(child_var("GIT_SSH_COMMAND") ?? "")
+    let configured: Option<str> = if !from_env.is_empty() { .Some(from_env) } else { config_command }
+    if configured is .None && child_var("GIT_SSH") is .Some(_) { return .None }
+    let command = configured ?? DEFAULT_SSH_COMMAND
+    let env_variant = js_trim(child_var("GIT_SSH_VARIANT") ?? "").lower()
+    let variant: str = if !env_variant.is_empty() { env_variant } else { config_variant ?? AUTO_SSH_VARIANT }
+    if accepts_openssh_options(command, variant) { .Some("$command $SSH_BATCH_MODE_OPTION") } else { .None }
+}
+
+/// The `KEY=VALUE` words a git command that reaches origin from `root` adds to its environment:
+/// none when the run may prompt, else the ones that turn terminal, credential-manager and SSH
+/// prompts off.
+priv fn remote_git_overrides(root: str, interactive: bool) -> Vec<str> needs { std.sys.Process, std.sys.Fs, std.sys.Env, Child } {
+    if interactive { return [] }
+    let out: Vec<str> = ["GCM_INTERACTIVE=never", "GIT_TERMINAL_PROMPT=0"]
+    if batch_ssh_command(root) is .Some(command) { out.push("GIT_SSH_COMMAND=$command") }
+    out
+}
+
+/// Runs `git <args>` in `root` against origin through `env`, so the inherited environment reaches
+/// git byte for byte with only the overrides added; a failure starts with `context`.
+priv fn run_remote_git(root: str, args: [str], interactive: bool, context: str) -> str needs { std.sys.Process, std.sys.Fs, std.sys.Env, Child } fails { Fault } {
+    let overrides = remote_git_overrides(root, interactive)
+    let r: GitResult = if overrides.is_empty() { git_run(root, args)? } else {
+        let words: Vec<str> = overrides
+        words.push("git")
+        for a in args {
+            words.push(a.clone())
+        }
+        command_run("env", words, root)?
+    }
+    if r.ok { return r.stdout }
+    let detail = js_trim(r.stderr)
+    let cause: str = if detail.is_empty() { "git exited with ${r.code}" } else { detail }
+    fail Fault { tag: GIT_TAG, message: "$context: $cause", causes: [cause] }
+}

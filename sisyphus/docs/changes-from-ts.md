@@ -66,3 +66,13 @@ The Blood sisyphus keeps the features, `_tag`s, messages and JSON documents of t
 | A symbolic link target that is not UTF-8 is hashed and compared with replacement characters. | `std.sys.Fs.read_link` returns text; Git and npm package files do not use such targets. |
 | A Git failure while hashing or validating the release source fails with `_tag` `GitFailed` naming the command and Git's message. | TypeScript let Bun's raw `ShellError` through. |
 | The roll preview is plain text; the command shell adds colour when it writes to a terminal. | The preview is built and tested apart from the terminal. |
+
+## Release pull request
+
+| Difference | Reason |
+| --- | --- |
+| Pull request calls go through the `Forge` service. Until the providers slice adds the GitHub and GitLab layer, the default layer fails `ProviderNotDetected`. | Tests substitute the git host without a provider binary, and the flow is ported before the providers. |
+| The flow returns the lines it would print (warnings, generated stones, the title and packages, and in a preview the PR body) in a log the command writes to stderr, keeping the lines written before a failure. | The flow stays independent of the terminal; JSON mode keeps stdout for the result document. |
+| A git command that reaches origin without prompts runs as `env GCM_INTERACTIVE=never GIT_TERMINAL_PROMPT=0 [GIT_SSH_COMMAND=…] git …`. | The inherited environment reaches git byte for byte; Blood's `Command.env` takes text only. |
+| A checkout that cannot be restored carries git's message in `causes`, and a failure whose recovery also fails reports both messages as `causes` under `_tag` `AggregateError`. | TypeScript's causes held Bun's generic `ShellError` text. |
+| Until the carry task lands, a `currentRelease` on the base that was never published is replaced by the new release instead of being carried into it. | Carrying is its own slice; no command reaches this flow before the CLI slice wires it, after that slice. |
