@@ -1,9 +1,13 @@
+import { join } from "node:path";
+import { array, number, object, string } from "banditypes";
+import type { ProbeReport } from "./startup-probe";
+
 const BYTES_PER_KB = 1024;
-const BYTES_PER_MB = BYTES_PER_KB * BYTES_PER_KB;
 const STARTUP_SAMPLES = 5;
 const STARTUP_ROUNDS = 5;
 const STARTUP_ROUND_PAUSE_MS = 1000;
 const STARTUP_PRECISION = 1;
+const STARTUP_PROBE = join(import.meta.dir, "startup-probe.ts");
 export const MINIMUM_BUN_VERSION = "1.4.5";
 export const CLI_SHEBANG = "#!/usr/bin/env -S bun --env-file=/dev/null --no-env-file --config=/dev/null";
 
@@ -17,6 +21,11 @@ interface BuilderOptions {
 type StartupSample = { rssMb: number; startupMs: number };
 type StartupMeasurement = StartupSample & { samples: number };
 
+const probeSampleSchema = object({ rssMb: number(), startupMs: number() });
+const probeReportSchema = object({ samples: array(probeSampleSchema) }).or(
+  object({ failure: object({ exitCode: number(), stderr: string() }) }),
+);
+
 function cliBanner(banner: string | undefined): string {
   if (!banner) return CLI_SHEBANG;
   const [firstLine = "", ...rest] = banner.split("\n");
@@ -24,17 +33,31 @@ function cliBanner(banner: string | undefined): string {
 }
 
 function sampleStartup(main: string): StartupSample[] {
-  return Array.from({ length: STARTUP_SAMPLES }, () => {
-    const started = performance.now();
-    const result = Bun.spawnSync([process.execPath, main, "--version"], { stderr: "pipe", stdout: "pipe" });
-    const startupMs = performance.now() - started;
-    if (!result.success) {
-      throw new Error(
-        `Startup check failed: bun ${main} --version exited with ${result.exitCode}\n${result.stderr.toString()}`,
-      );
-    }
-    return { rssMb: result.resourceUsage.maxRSS / BYTES_PER_MB, startupMs };
+  const probe = Bun.spawnSync([process.execPath, STARTUP_PROBE, main, String(STARTUP_SAMPLES)], {
+    stderr: "pipe",
+    stdout: "pipe",
   });
+  if (!probe.success) {
+    throw new Error(
+      `Startup check failed: the startup probe for ${main} exited with ${probe.exitCode}\n${probe.stderr.toString()}`,
+    );
+  }
+  const report = probeReport(probe.stdout.toString(), main);
+  if ("failure" in report) {
+    const { exitCode, stderr } = report.failure;
+    throw new Error(`Startup check failed: bun ${main} --version exited with ${exitCode}\n${stderr}`);
+  }
+  return report.samples;
+}
+
+function probeReport(output: string, main: string): ProbeReport {
+  try {
+    return probeReportSchema(JSON.parse(output));
+  } catch (cause) {
+    throw new Error(`Startup check failed: the startup probe for ${main} printed an unreadable report: ${output}`, {
+      cause,
+    });
+  }
 }
 
 function bestOf(samples: StartupSample[]): StartupMeasurement {

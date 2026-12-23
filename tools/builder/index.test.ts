@@ -14,6 +14,9 @@ const BUSY_RUNS = 5;
 const IDLE_STARTUP_BUDGET_MS = 600;
 const IMPOSSIBLE_RSS_MB = 1;
 const FAILING_EXIT_CODE = 3;
+const BYTES_PER_MB = 1024 * 1024;
+const BUILDER_BALLAST_MB = 256;
+const CLI_RSS_BUDGET_MB = 128;
 
 let originalCwd: string;
 let fixture: string;
@@ -117,6 +120,15 @@ describe("bunPackageBuilder", () => {
         type: "cli",
       }),
     ).resolves.toBe(true);
+  });
+
+  test("measures the CLI's own peak memory, not that of the process that builds it", async () => {
+    useCliFixture();
+    const ballast = Buffer.alloc(BUILDER_BALLAST_MB * BYTES_PER_MB, 1);
+    await expect(
+      bunPackageBuilder({ entrypoints: [CLI_ENTRYPOINT], maxRssMb: CLI_RSS_BUDGET_MB, type: "cli" }),
+    ).resolves.toBe(true);
+    expect(ballast.at(-1)).toBe(1);
   });
 
   test("measures again when the first startups run on a busy machine", async () => {
