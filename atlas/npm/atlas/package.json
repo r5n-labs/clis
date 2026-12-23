@@ -1,0 +1,18 @@
+{
+  "author": "@ice-chillios",
+  "bin": { "atlas": "bin/atlas" },
+  "description": "Atlas CLI - Profile-based env composition for apps and environments",
+  "files": ["bin"],
+  "keywords": ["cli", "dotenv", "env", "config", "profiles"],
+  "license": "Apache-2.0",
+  "name": "@r5n/atlas",
+  "optionalDependencies": {
+    "@r5n/atlas-darwin-arm64": "0.9.0",
+    "@r5n/atlas-linux-arm64": "0.9.0",
+    "@r5n/atlas-linux-x64": "0.9.0"
+  },
+  "os": ["darwin", "linux"],
+  "publishConfig": { "access": "public", "registry": "https://registry.npmjs.org/" },
+  "repository": { "type": "git", "url": "git+https://github.com/r5n-labs/clis.git" },
+  "version": "0.9.0"
+}

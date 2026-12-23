@@ -1,0 +1,104 @@
+namespace atlas
+
+priv fn profiles_fixture() needs { std.sys.Fs } fails { std.sys.IoError } {
+    put(GLOBAL_CONFIG, "{\"profiles\":{\"shared\":{\"description\":\"from home\"},\"tools\":{}}}")?
+    put(PROJECT_CONFIG, "{\"defaults\":{\"profiles\":[\"web\"]},\"profiles\":{\"web\":{\"description\":\"Web app\",\"extends\":[\"shared\"],\"vars\":{\"PORT\":\"3000\"},\"secrets\":{\"TOKEN\":{\"env\":\"WEB_TOKEN\",\"optional\":true}}},\"shared\":{}}}")?
+}
+
+test "profiles: lists every profile sorted with its source" {
+    provide { std.sys.MemFs } {
+        profiles_fixture()?
+        let ran = run_mem(MEM_WORK, ["profiles", "--json"])
+        assert ran.code == 0
+        let doc = doc_of(ran.out)
+        assert str_at(doc, "globalPath") == GLOBAL_CONFIG
+        assert str_at(doc, "projectPath") == PROJECT_CONFIG
+        let .Some(defaults) = doc.get_view("defaults") else { assert false; return }
+        assert strings_at(defaults, "profiles") == ["web"]
+        assert str_at(defaults, "exportFile") == "/work/app/.env"
+        let .Some(list) = doc.get_view("profiles") else { assert false; return }
+        assert list.len() == 3
+        let .Some(shared) = list.at_view(0) else { assert false; return }
+        assert str_at(shared, "name") == "shared"
+        assert str_at(shared, "layer") == "project"
+        assert str_at(shared, "shadows") == GLOBAL_CONFIG
+        assert (shared.get_view("description") ?? std.json.Value.Bool { value: true }).is_null()
+        let .Some(tools) = list.at_view(1) else { assert false; return }
+        assert str_at(tools, "name") == "tools" && str_at(tools, "layer") == "global"
+        assert (tools.get_view("shadows") ?? std.json.Value.Bool { value: true }).is_null()
+        let .Some(web) = list.at_view(2) else { assert false; return }
+        assert str_at(web, "description") == "Web app"
+    }
+}
+
+test "profiles: the list text names each profile, the configs and the defaults" {
+    provide { std.sys.MemFs } {
+        profiles_fixture()?
+        let ran = run_mem(MEM_WORK, ["profiles"])
+        assert ran.code == 0
+        assert ran.out == "shared (project)\ntools (global)\nweb - Web app (project)\n\nGlobal config: $GLOBAL_CONFIG\nProject config: $PROJECT_CONFIG\nDefault profiles: web\nExport file: /work/app/.env\n"
+    }
+}
+
+test "profiles: an empty list says so" {
+    provide { std.sys.MemFs } {
+        let ran = run_mem(MEM_WORK, ["profiles"])
+        assert ran.out.starts_with("No Atlas profiles configured\n\nGlobal config: none\nProject config: none\nDefault profiles: none\n")
+        let doc = doc_of(run_mem(MEM_WORK, ["profiles", "-j"]).out)
+        assert (doc.get_view("globalPath") ?? std.json.Value.Bool { value: true }).is_null()
+        assert (doc.get_view("projectPath") ?? std.json.Value.Bool { value: true }).is_null()
+    }
+}
+
+test "profiles: shows one profile as configured with its source" {
+    provide { std.sys.MemFs } {
+        profiles_fixture()?
+        let ran = run_mem(MEM_WORK, ["profiles", "web", "--json"])
+        assert ran.code == 0
+        let doc = doc_of(ran.out)
+        assert str_at(doc, "name") == "web"
+        assert str_at(doc, "layer") == "project"
+        assert str_at(doc, "path") == PROJECT_CONFIG
+        assert doc.get_view("description").is_none()
+        let .Some(profile) = doc.get_view("profile") else { assert false; return }
+        assert str_at(profile, "description") == "Web app"
+        assert strings_at(profile, "extends") == ["shared"]
+        let .Some(vars) = profile.get_view("vars") else { assert false; return }
+        assert str_at(vars, "PORT") == "3000"
+        let .Some(secrets) = profile.get_view("secrets") else { assert false; return }
+        let .Some(token) = secrets.get_view("TOKEN") else { assert false; return }
+        assert str_at(token, "env") == "WEB_TOKEN"
+        assert (token.get_view("optional") ?? std.json.Value.Null).as_bool() == .Some(true)
+        let text = run_mem(MEM_WORK, ["profiles", "shared"])
+        assert text.out.starts_with("shared (project: $PROJECT_CONFIG, overrides $GLOBAL_CONFIG)\n{}")
+    }
+}
+
+test "profiles: an unknown profile fails with AtlasUnknownProfile" {
+    provide { std.sys.MemFs } {
+        profiles_fixture()?
+        let ran = run_mem(MEM_WORK, ["profiles", "nope", "--json"])
+        assert ran.code == 1
+        assert error_field(ran.out, "_tag") == "AtlasUnknownProfile"
+    }
+}
+
+test "profiles: --cwd reports the configs of that directory and refuses a non-directory first" {
+    provide { std.sys.MemFs } {
+        profiles_fixture()?
+        put("/other/.atlas/config.json", "{\"profiles\":{\"elsewhere\":{}}}")?
+        put("/work/app/file.txt", "x")?
+        let other = run_mem(MEM_WORK, ["profiles", "--cwd", "/other", "--json"])
+        assert other.code == 0
+        assert str_at(doc_of(other.out), "projectPath") == "/other/.atlas/config.json"
+        let relative = run_mem("/", ["profiles", "--cwd", "work/app", "-j"])
+        assert str_at(doc_of(relative.out), "projectPath") == PROJECT_CONFIG
+        put("/broken/.atlas/config.json", "{")?
+        let refused = run_mem(MEM_WORK, ["profiles", "--cwd", "file.txt", "--json"])
+        assert refused.code == 2
+        assert error_field(refused.out, "message") == "--cwd is not a directory"
+        let missing = run_mem("/broken", ["profiles", "--cwd", "missing"])
+        assert missing.code == 2
+        assert !missing.err.contains("Invalid JSON")
+    }
+}
