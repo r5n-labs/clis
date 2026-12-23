@@ -33,3 +33,12 @@ The Blood sisyphus keeps the features, `_tag`s, messages and JSON documents of t
 | `commits.skip.messagePatterns` are compiled by `pkg/regex`'s PCRE engine, case-insensitive. It accepts lookahead, lookbehind and backreferences as JavaScript does, but JavaScript-only syntax (for example `\cX` escapes or the `v` flag's set notation) may be refused. A refused pattern fails with the TypeScript message and the engine's reason in `causes`. | Blood has no JavaScript regular expressions; the PCRE dialect is the closest. |
 | Git runs with the environment of the `Child` service, which inherits the process environment byte for byte in production; tests give it a fixed environment. A path that is not UTF-8 in `git log` output is read with replacement characters. | Tests isolate git from the user's configuration without changing the test process's own environment; `std.sys.Command` output is UTF-8 text. |
 | A changelog that cannot be read or written fails with `_tag` `ChangelogFailed` naming it; changelogs are written through a temporary file renamed into place. | The same reason as for stones; the rollback still restores each file's first snapshot. |
+
+## Dependency graph and version writer
+
+| Difference | Reason |
+| --- | --- |
+| Package names are sorted by bytes (code points) rather than by JavaScript's UTF-16 code units. | The two orders differ only between astral characters and U+E000 to U+FFFF, which npm package names cannot contain; the orders of dependents and releases are unchanged. |
+| A manifest that cannot be read or written, is not valid JSON or is not an object fails with `_tag` `PackageUpdateFailed` naming the file and the cause; TypeScript passed the raw Node error or `SyntaxError` on. The manifest is checked before anything is recorded or written. | The failure names the manifest and why. |
+| The version writer keeps each manifest's first original for rollback even if a run lists the file twice. | The TypeScript updater kept the last read, so a repeated file would roll back to an already-updated text. |
+| The writer ports only the top-level `version` case of `updateJson`, which is the only one Sisyphus uses; layouts, duplicate keys and insertion follow it byte for byte. | No other caller needs a general format-preserving JSON editor. |

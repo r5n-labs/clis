@@ -1,0 +1,231 @@
+namespace sisyphus
+
+priv fn all_kinds() -> Vec<str> {
+    ["dependencies", "devDependencies", "optionalDependencies", "peerDependencies"]
+}
+
+priv fn published_kinds() -> Vec<str> {
+    ["dependencies", "optionalDependencies", "peerDependencies"]
+}
+
+/// A package as the TypeScript fixtures build it, with `(section, name, specifier)` dependencies.
+priv fn gpkg(name: str, version: str, deps: [(str, str, str)]) -> Package {
+    let dir: u64 = name.rfind("/") ?? std.u64.MAX
+    let short: str = if dir == std.u64.MAX { name.clone() } else { name[dir + 1..].clone() }
+    let list: Vec<WorkspaceDep> = []
+    for d in deps {
+        if d.2.starts_with(WORKSPACE_PREFIX) { list.push(WorkspaceDep { name: d.1.clone(), kind: d.0.clone(), specifier: d.2.clone() }) }
+    }
+    Package { name: name.clone(), version: version.clone(), file: "packages/$short/package.json", deps: list }
+}
+
+priv fn chain(spec: str) -> Vec<Package> {
+    [
+        gpkg("@app/a", "1.0.0", []),
+        gpkg("@app/b", "1.0.0", [("dependencies", "@app/a", spec.clone())]),
+        gpkg("@app/c", "1.0.0", [("dependencies", "@app/b", spec.clone())]),
+    ]
+}
+
+priv fn dependents_of(seeds: [(str, Bump)], packages: [Package], opts: DependentsOptions) -> Vec<str> {
+    provide { FixedWall(TEST_WALL_NS) } {
+        let r = try collect_dependents(seeds, packages, opts)
+        match r {
+            .Ok(v) => v,
+            .Err(f) => ["error: ${f.message}"],
+        }
+    }
+}
+
+priv fn kinds_opts(move kinds: Vec<str>) -> DependentsOptions {
+    DependentsOptions { kinds }
+}
+
+test "graph: dependents propagate through the whole chain and leave out seeded packages" {
+    assert dependents_of([("@app/a", Bump.Patch)], chain("workspace:*"), kinds_opts(all_kinds())) == ["@app/b", "@app/c"]
+    assert dependents_of([("@app/a", Bump.Patch), ("@app/b", Bump.Minor)], chain("workspace:*"), kinds_opts(all_kinds())) == ["@app/c"]
+}
+
+test "graph: a diamond dependent is reported once and a cycle terminates" {
+    let diamond = [
+        gpkg("@app/a", "1.0.0", []),
+        gpkg("@app/b", "1.0.0", [("dependencies", "@app/a", "workspace:*")]),
+        gpkg("@app/c", "1.0.0", [("dependencies", "@app/a", "workspace:*")]),
+        gpkg("@app/d", "1.0.0", [("dependencies", "@app/b", "workspace:*"), ("dependencies", "@app/c", "workspace:*")]),
+    ]
+    assert dependents_of([("@app/a", Bump.Patch)], diamond, kinds_opts(all_kinds())) == ["@app/b", "@app/c", "@app/d"]
+    let cycle = [
+        gpkg("@app/a", "1.0.0", [("dependencies", "@app/b", "workspace:*")]),
+        gpkg("@app/b", "1.0.0", [("dependencies", "@app/a", "workspace:*")]),
+    ]
+    assert dependents_of([("@app/a", Bump.Major)], cycle, kinds_opts(all_kinds())) == ["@app/b"]
+}
+
+test "graph: only the release-bearing sections carry a release" {
+    let packages = [
+        gpkg("@app/a", "1.0.0", []),
+        gpkg("@app/peer", "1.0.0", [("peerDependencies", "@app/a", "workspace:*")]),
+        gpkg("@app/optional", "1.0.0", [("optionalDependencies", "@app/a", "workspace:*")]),
+    ]
+    assert dependents_of([("@app/a", Bump.Patch)], packages, kinds_opts(published_kinds())) == ["@app/optional", "@app/peer"]
+    let dev = [gpkg("@app/a", "1.0.0", []), gpkg("@app/b", "1.0.0", [("devDependencies", "@app/a", "workspace:*")])]
+    assert dependents_of([("@app/a", Bump.Patch)], dev, kinds_opts(published_kinds())).is_empty()
+    assert dependents_of([("@app/a", Bump.Patch)], dev, kinds_opts(all_kinds())) == ["@app/b"]
+}
+
+test "graph: ignored packages are never traversed or seeded and non-workspace ranges never propagate" {
+    let opts = DependentsOptions { ignore: ["@app/b"], kinds: all_kinds() }
+    assert dependents_of([("@app/a", Bump.Patch)], chain("workspace:*"), opts).is_empty()
+    assert dependents_of([("@app/b", Bump.Patch)], chain("workspace:*"), opts).is_empty()
+    let plain = [gpkg("@app/a", "1.0.0", []), gpkg("@app/b", "1.0.0", [("dependencies", "@app/a", "^1.0.0")])]
+    assert dependents_of([("@app/a", Bump.Patch)], plain, kinds_opts(all_kinds())).is_empty()
+}
+
+test "graph: outOfRange keeps in-range caret dependents out while always is the default" {
+    let packages = [gpkg("@app/a", "1.2.3", []), gpkg("@app/b", "1.0.0", [("dependencies", "@app/a", "workspace:^")])]
+    let opts = DependentsOptions { kinds: all_kinds(), update_internal: OUT_OF_RANGE }
+    assert dependents_of([("@app/a", Bump.Patch)], packages, opts).is_empty()
+    assert dependents_of([("@app/a", Bump.Major)], packages, opts) == ["@app/b"]
+    assert dependents_of([("@app/a", Bump.Patch)], packages, kinds_opts(all_kinds())) == ["@app/b"]
+}
+
+test "graph: outOfRange follows workspace aliases through non-canonical prereleases that graduate" {
+    for spec in ["workspace:*", "workspace:^", "workspace:~"] {
+        let packages = [
+            gpkg("@app/a", "1.0.0-rc.1", []),
+            gpkg("@app/b", "1.0.0-alpha", [("dependencies", "@app/a", spec.clone())]),
+            gpkg("@app/c", "1.0.0", [("dependencies", "@app/b", spec.clone())]),
+            gpkg("@app/literal", "1.0.0", [("dependencies", "@app/b", "workspace:^1.0.0")]),
+        ]
+        let opts = DependentsOptions { kinds: published_kinds(), update_internal: OUT_OF_RANGE }
+        let dependency = dependents_of([("@app/a", Bump.Patch)], packages, opts)
+        assert dependency == ["@app/b", "@app/c"]
+        provide { FixedWall(TEST_WALL_NS) } {
+            let s = Stone { id: "0001-testtest", message: "Graduate the channel", dependency, patch: ["@app/a"] }
+            let versions: Vec<str> = []
+            for b in apply_stone(s, packages, published_kinds())? {
+                versions.push("${b.pkg.name} ${b.new_version}")
+            }
+            assert versions == ["@app/a 1.0.0", "@app/b 1.0.0", "@app/c 1.0.1"]
+        }
+    }
+}
+
+test "graph: an invalid manifest version fails propagation under outOfRange" {
+    let packages = [gpkg("@app/a", "nope", []), gpkg("@app/b", "1.0.0", [("dependencies", "@app/a", "workspace:^")])]
+    let got = dependents_of([("@app/a", Bump.Patch)], packages, DependentsOptions { kinds: all_kinds(), update_internal: OUT_OF_RANGE })
+    assert got.len() == 1 && got[0].contains("\"nope\" is not a valid version")
+}
+
+test "graph: isRangeInvalidated follows exact, caret, tilde, 0.x, prerelease and literal rules" {
+    let cases: [(str, str, str, bool); 17] = [
+        ("workspace:*", "1.2.3", "1.2.4", true),
+        ("workspace:*", "1.2.3", "1.2.3", false),
+        ("workspace:^", "1.2.3", "1.2.4", false),
+        ("workspace:^", "1.2.3", "1.3.0", false),
+        ("workspace:^", "1.2.3", "2.0.0", true),
+        ("workspace:^", "0.1.2", "0.1.3", false),
+        ("workspace:^", "0.1.2", "0.2.0", true),
+        ("workspace:^", "0.0.3", "0.0.4", true),
+        ("workspace:^", "0.0.0", "0.1.0", true),
+        ("workspace:^", "0.0.3", "0.1.3", true),
+        ("workspace:~", "1.2.3", "1.2.4", false),
+        ("workspace:~", "1.2.3", "1.3.0", true),
+        ("workspace:^", "1.2.3", "1.3.0-beta.0", true),
+        ("workspace:^", "1.2.3-beta.0", "1.2.3", true),
+        ("workspace:>=1.0.0 <3", "1.2.3", "2.0.0", false),
+        ("workspace:^", "bad", "1.0.0", true),
+        ("workspace:~", "1.0.0", "bad", true),
+    ]
+    for c in cases {
+        assert is_range_invalidated(c.0, c.1, c.2) == c.3
+    }
+}
+
+priv fn order_of(packages: [Package]) -> (Vec<str>, Vec<str>) {
+    let o = order_for_release(packages)
+    (o.ordered, o.cycle)
+}
+
+priv fn position(names: [str], name: str) -> u64 {
+    names.find_index(|n| n == name) ?? std.u64.MAX
+}
+
+test "graph: release order puts dependencies first, ignoring development back-edges and outsiders" {
+    let dev = [
+        gpkg("@app/a", "1.0.0", [("dependencies", "@app/b", "workspace:*")]),
+        gpkg("@app/b", "1.0.0", [("devDependencies", "@app/a", "workspace:*")]),
+    ]
+    assert order_of(dev) == (["@app/b", "@app/a"], [])
+    let c = chain("workspace:*")
+    assert order_of([c[2].clone(), c[0].clone(), c[1].clone()]) == (["@app/a", "@app/b", "@app/c"], [])
+    assert order_of([gpkg("@app/z", "1.0.0", []), gpkg("@app/a", "1.0.0", [])]) == (["@app/a", "@app/z"], [])
+    assert order_of([c[2].clone()]) == (["@app/c"], [])
+}
+
+test "graph: cycles are broken by forcing one package and each package is emitted once" {
+    let pair = [
+        gpkg("@app/a", "1.0.0", [("dependencies", "@app/b", "workspace:*")]),
+        gpkg("@app/b", "1.0.0", [("dependencies", "@app/a", "workspace:*")]),
+    ]
+    assert order_of(pair) == (["@app/a", "@app/b"], ["@app/a"])
+    let partial = [
+        gpkg("@app/a", "1.0.0", [("dependencies", "@app/z", "workspace:*")]),
+        gpkg("@app/z", "1.0.0", [("dependencies", "@app/y", "workspace:*")]),
+        gpkg("@app/y", "1.0.0", [("dependencies", "@app/z", "workspace:*")]),
+    ]
+    assert order_of(partial) == (["@app/z", "@app/a", "@app/y"], ["@app/z"])
+}
+
+test "graph: upstream cycles break before bridge packages and downstream cycles" {
+    let packages = [
+        gpkg("@app/a", "1.0.0", [("dependencies", "@app/b", "workspace:*")]),
+        gpkg("@app/b", "1.0.0", [("dependencies", "@app/a", "workspace:*")]),
+        gpkg("@app/c", "1.0.0", [("dependencies", "@app/a", "workspace:*")]),
+        gpkg("@app/d", "1.0.0", [("dependencies", "@app/c", "workspace:*"), ("dependencies", "@app/e", "workspace:*")]),
+        gpkg("@app/e", "1.0.0", [("dependencies", "@app/c", "workspace:*"), ("dependencies", "@app/f", "workspace:*")]),
+        gpkg("@app/f", "1.0.0", [("dependencies", "@app/c", "workspace:*"), ("dependencies", "@app/d", "workspace:*")]),
+    ]
+    let (order, cycle) = order_of(packages)
+    assert !cycle.contains("@app/c")
+    assert position(order, "@app/a") < position(order, "@app/c")
+    for dependent in ["@app/d", "@app/e", "@app/f"] {
+        assert position(order, "@app/c") < position(order, dependent)
+    }
+}
+
+test "graph: an acyclic package behind a cycle is never forced" {
+    let packages = [
+        gpkg("@app/a", "1.0.0", [("dependencies", "@app/b", "workspace:*")]),
+        gpkg("@app/b", "1.0.0", [("dependencies", "@app/a", "workspace:*")]),
+        gpkg("@app/c", "1.0.0", [("dependencies", "@app/a", "workspace:*")]),
+        gpkg("@app/d", "1.0.0", [("dependencies", "@app/c", "workspace:*")]),
+        gpkg("@app/e", "1.0.0", [("dependencies", "@app/c", "workspace:*")]),
+        gpkg("@app/f", "1.0.0", [("dependencies", "@app/c", "workspace:*")]),
+    ]
+    let (order, cycle) = order_of(packages)
+    assert cycle.len() == 1 && (cycle[0] == "@app/a" || cycle[0] == "@app/b")
+    assert order[0] == "@app/a" || order[0] == "@app/b"
+    assert position(order, "@app/c") > position(order, "@app/a")
+    for dependent in ["@app/d", "@app/e", "@app/f"] {
+        assert position(order, dependent) > position(order, "@app/c")
+    }
+}
+
+test "graph: ignore patterns match exact names and scoped globs" {
+    assert is_ignored_package("@app/a", ["@app/a"]) && !is_ignored_package("@app/a", ["@app/b"])
+    assert is_ignored_package("@internal/playground", ["@internal/*"]) && !is_ignored_package("@app/a", ["@internal/*"])
+    assert !is_ignored_package("@app/a", [])
+}
+
+test "graph: excludeIgnored splits a release set and excludeIgnoredFromStone strips every bump list" {
+    let (kept, skipped) = exclude_ignored(chain("workspace:*"), ["@app/b"])
+    assert kept.len() == 2 && kept[0].name == "@app/a" && kept[1].name == "@app/c" && skipped == ["@app/b"]
+    assert exclude_ignored(chain("workspace:*"), []).0.len() == 3
+    let s = Stone { id: "0001-testtest", message: "release", dependency: ["@internal/playground"], major: ["@app/a"], patch: ["@internal/tools"] }
+    let (stripped, removed) = exclude_ignored_from_stone(s, ["@internal/*"])
+    assert stripped.major == ["@app/a"] && stripped.patch.is_empty() && stripped.dependency.is_empty()
+    assert removed == ["@internal/playground", "@internal/tools"]
+    let plain = Stone { id: "0001-testtest", message: "release", major: ["@app/a"] }
+    assert stone_text(exclude_ignored_from_stone(plain, []).0) == stone_text(plain)
+}

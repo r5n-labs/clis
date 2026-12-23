@@ -1,0 +1,247 @@
+namespace sisyphus
+
+priv const DEFAULT_JSON_INDENT: str = "  "
+priv const VERSION_KEY: str = "version"
+priv const WRITER_TAG: str = "PackageUpdateFailed"
+
+/// What a manifest held before this run wrote a new version into it.
+pub struct ManifestOriginal {
+    pub file: str
+    pub text: str
+}
+
+/// A token of the manifest: `{`, `}`, `[`, `]`, `,`, `:`, a string (`"`) or a bare literal (`v`).
+@derive(Copy)
+priv struct JsonToken {
+    start: u64
+    end: u64
+    kind: u8
+}
+
+/// A top-level member of the manifest: where its key starts, the decoded key, and its value.
+priv struct JsonEntry {
+    start: u64
+    key: str
+    value_start: u64
+    value_end: u64
+}
+
+priv struct JsonLayout {
+    start: u64 = 0
+    end: u64 = 0
+    entries: Vec<JsonEntry> = []
+}
+
+priv fn is_json_punct(c: u8) -> bool {
+    c == '{' || c == '}' || c == '[' || c == ']' || c == ',' || c == ':'
+}
+
+priv fn next_token(text: str, from: u64) -> Option<JsonToken> {
+    let at = skip_js_space(text, from)
+    if at >= text.len() { return .None }
+    let c = text.byte(at)
+    if is_json_punct(c) { return .Some(JsonToken { start: at, end: at + 1, kind: c }) }
+    if c == '"' {
+        let end = loop (i: u64 = at + 1) {
+            if i >= text.len() { break i }
+            let b = text.byte(i)
+            if b == '\\' { continue(i + 2) }
+            if b == '"' { break i + 1 }
+            continue(i + 1)
+        }
+        return .Some(JsonToken { start: at, end, kind: '"' })
+    }
+    let end = loop (i: u64 = at) {
+        if i >= text.len() { break i }
+        let (ch, width) = char_at(text, i)
+        if is_js_space(ch) || is_json_punct(text.byte(i)) { break i }
+        continue(i + width)
+    }
+    .Some(JsonToken { start: at, end, kind: 'v' })
+}
+
+/// The end of the value whose first token is `first`, nested objects and arrays included.
+priv fn value_end(text: str, first: JsonToken) -> u64 {
+    if first.kind != '{' && first.kind != '[' { return first.end }
+    loop (state: (u64, u64) = (first.end, 1)) {
+        let .Some(t) = next_token(text, state.0) else { break text.len() }
+        let depth: u64 = if t.kind == '{' || t.kind == '[' { state.1 + 1 } else if t.kind == '}' || t.kind == ']' { state.1 - 1 } else { state.1 }
+        if depth == 0 { break t.end }
+        continue((t.end, depth))
+    }
+}
+
+priv fn decode_key(text: str, t: JsonToken) -> str {
+    let token: str = text[t.start..t.end].clone()
+    let r = try std.json.Value.parse(token)
+    match r {
+        .Ok(v) => (v.as_str() ?? token).clone(),
+        .Err(_) => token,
+    }
+}
+
+/// The top-level members of a manifest already known to be a JSON object.
+priv fn json_layout(text: str) -> JsonLayout {
+    let layout = JsonLayout {}
+    let .Some(open) = next_token(text, 0) else { return layout }
+    layout.start = open.start
+    let cursor = open.end
+    loop {
+        let .Some(t) = next_token(text, cursor) else { break }
+        if t.kind == '}' {
+            layout.end = t.end
+            break
+        }
+        if t.kind == ',' {
+            cursor = t.end
+            continue
+        }
+        let key = decode_key(text, t)
+        let .Some(colon) = next_token(text, t.end) else { break }
+        let .Some(value) = next_token(text, colon.end) else { break }
+        let end = value_end(text, value)
+        layout.entries.push(JsonEntry { start: t.start, key, value_start: value.start, value_end: end })
+        cursor = end
+    }
+    layout
+}
+
+/// The indentation `updateJson` uses for new multi-line values: the first line's leading tabs or
+/// spaces before other text.
+priv fn json_indent(text: str) -> str {
+    for p in line_starts(text) {
+        let end = loop (i: u64 = p) {
+            if i >= text.len() || (text.byte(i) != ' ' && text.byte(i) != '\t') { break i }
+            continue(i + 1)
+        }
+        if end == p || end >= text.len() { continue }
+        let (c, _) = char_at(text, end)
+        if !is_js_space(c) { return text[p..end].clone() }
+    }
+    DEFAULT_JSON_INDENT.clone()
+}
+
+priv fn line_prefix(text: str, at: u64) -> str {
+    let start = loop (i: u64 = at) {
+        if i == 0 || text.byte(i - 1) == '\n' { break i }
+        continue(i - 1)
+    }
+    let end = loop (i: u64 = start) {
+        if i >= at || (text.byte(i) != ' ' && text.byte(i) != '\t') { break i }
+        continue(i + 1)
+    }
+    text[start..end].clone()
+}
+
+/// Whether the entry's colon is followed by white space, as `/:\s+$/` finds it.
+priv fn has_space_after_colon(text: str, e: JsonEntry) -> bool {
+    let between: str = text[e.start..e.value_start].clone()
+    let colon: u64 = between.rfind(":") ?? between.len()
+    colon + 1 < between.len() && js_trim(between[colon + 1..]).is_empty()
+}
+
+priv fn colon_of(text: str, e: JsonEntry) -> str {
+    let between: str = text[e.start..e.value_start].clone()
+    let colon: u64 = between.rfind(":") ?? between.len()
+    if colon >= between.len() { ": " } else { between[colon..].clone() }
+}
+
+priv fn rendered_value(text: str, e: JsonEntry, version: str) -> str {
+    if e.key != VERSION_KEY { return text[e.value_start..e.value_end].clone() }
+    let current: str = text[e.value_start..e.value_end].clone()
+    let r = try std.json.Value.parse(current)
+    let same: bool = match r {
+        .Ok(v) => v.as_str() == .Some(version.clone()),
+        .Err(_) => false,
+    }
+    if same { current } else { quote(version) }
+}
+
+/// `text` with the top-level `version` set to `version`, every other byte kept as
+/// `@r5n/cli-core`'s `updateJson` keeps it.
+priv fn set_version(text: str, version: str) -> str {
+    let layout = json_layout(text)
+    let entries = layout.entries
+    let space: str = if layout.start + 1 < text.len() && is_js_space(char_at(text, layout.start + 1).0) { " " } else { "" }
+    if space.is_empty() {
+        for e in entries {
+            if has_space_after_colon(text, e) { space = " " }
+        }
+    }
+    let keys: Vec<str> = []
+    for e in entries {
+        push_unique(mut keys, e.key)
+    }
+    let has_version = keys.contains(VERSION_KEY)
+    let before: str = text[..layout.start].clone()
+    let after: str = text[layout.end..].clone()
+    if has_version && keys.len() == entries.len() {
+        let out = ""
+        let cursor = layout.start
+        for e in entries {
+            out.push(text[cursor..e.value_start])
+            out.push(rendered_value(text, e, version))
+            cursor = e.value_end
+        }
+        out.push(text[cursor..])
+        return "$before$out"
+    }
+    if entries.is_empty() {
+        let original: str = text[layout.start..layout.end].clone()
+        if !original.contains("\n") { return "$before{$space${quote(VERSION_KEY)}:$space${quote(version)}$space}$after" }
+        let newline: str = if text.contains("\r\n") { "\r\n" } else { "\n" }
+        let prefix = line_prefix(text, layout.start)
+        return "$before{$newline$prefix${json_indent(text)}${quote(VERSION_KEY)}: ${quote(version)}$newline$prefix}$after"
+    }
+    let first = entries[0]
+    let last = entries[entries.len() - 1]
+    let leading: str = text[layout.start + 1..first.start].clone()
+    let trailing: str = text[last.value_end..layout.end - 1].clone()
+    let separator: str = if entries.len() > 1 { text[first.value_end..entries[1].start].clone() } else if leading.contains("\n") { ",$leading" } else { ",$space" }
+    let values: Vec<str> = []
+    for k in keys {
+        let at = loop (i: u64 = entries.len()) {
+            if i == 0 { break 0 }
+            if entries[i - 1].key == k { break i - 1 }
+            continue(i - 1)
+        }
+        let e = entries[at]
+        values.push("${text[e.start..e.value_start]}${rendered_value(text, e, version)}")
+    }
+    if !has_version { values.push("${quote(VERSION_KEY)}${colon_of(text, first)}${quote(version)}") }
+    "$before{$leading${join(values, separator)}$trailing}$after"
+}
+
+priv fn writer_fault(action: str, file: str, cause: str) -> Fault {
+    Fault { tag: WRITER_TAG, message: "Could not $action $file: $cause", hint: "Check the package manifest and run the release again", causes: [cause.clone()] }
+}
+
+/// Writes the new version of each package into its manifest under `root`, recording the
+/// original bytes of each file the first time so `rollback_versions` can restore them.
+priv fn write_versions(root: str, packages: [Bumped], mut originals: Vec<ManifestOriginal>) needs { std.sys.Fs } fails { Fault } {
+    for b in packages {
+        require_semver(b.new_version, "write the new version of ${b.pkg.name}")?
+        let path = std.path.join(root, b.pkg.file)
+        let text: str = std.sys.Fs.read_text(path) catch {
+            std.sys.IoError { kind, .. } => fail writer_fault("read", b.pkg.file, kind.message()),
+            std.Malformed { .. } => fail writer_fault("read", b.pkg.file, "it is not UTF-8 text"),
+        }
+        let doc: std.json.Value = std.json.Value.parse(text) catch {
+            std.json.Bad { .. } => fail writer_fault("update", b.pkg.file, "it is not valid JSON"),
+        }
+        if !is_object(doc) { fail writer_fault("update", b.pkg.file, "it is not a JSON object") }
+        if originals.find_index(|o| o.file == path).is_none() { originals.push(ManifestOriginal { file: path.clone(), text: text.clone() }) }
+        std.sys.Fs.write(path, std.bytes.of_str(set_version(text, b.new_version))) catch {
+            std.sys.IoError { kind, .. } => fail writer_fault("write", b.pkg.file, kind.message()),
+        }
+    }
+}
+
+/// Puts every manifest in `originals` back as it was.
+priv fn rollback_versions(originals: [ManifestOriginal]) needs { std.sys.Fs } fails { Fault } {
+    for o in originals {
+        std.sys.Fs.write(o.file, std.bytes.of_str(o.text)) catch {
+            std.sys.IoError { kind, .. } => fail writer_fault("restore", o.file, kind.message()),
+        }
+    }
+}
