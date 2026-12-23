@@ -1,0 +1,136 @@
+namespace sisyphus
+
+pub const RELEASE_BRANCH: str = "sisyphus/release"
+pub const RELEASE_PR_TITLE_PREFIX: str = "chore(release):"
+priv const SHORT_COMMIT_LENGTH: u64 = 7
+
+/// A merged release that can never be published, carried into the next release pull request.
+pub struct UnpublishedRelease {
+    pub commit: str
+    pub timestamp: str
+    pub reason: str
+    /// `(name, version)` of each package it released.
+    pub packages: Vec<(str, str)> = []
+}
+
+/// What the release pull request text needs besides the packages and stones.
+pub struct ReleasePrContext {
+    pub carried: Option<UnpublishedRelease> = .None
+    pub sections: Vec<(str, str)> = []
+    pub release: ReleaseConfig = ReleaseConfig {}
+    pub source_base: str
+    pub source_commit: str
+}
+
+priv fn short_commit(commit: str) -> str {
+    if commit.len() <= SHORT_COMMIT_LENGTH { return commit.clone() }
+    let short: str = commit[..SHORT_COMMIT_LENGTH].clone()
+    short
+}
+
+priv fn release_pr_title(packages: [Released]) -> str {
+    build_release_pr_title(RELEASE_PR_TITLE_PREFIX, packages)
+}
+
+/// The release commit's message: the pull request title, a blank line and the commit body.
+priv fn release_commit_message(packages: [Released], stones: [Stone], context: ReleasePrContext) -> str {
+    let digest = release_digest(stones, packages, context.sections)
+    "${release_pr_title(packages)}\n\n${release_commit_body(digest)}"
+}
+
+/// The body of the release pull request.
+priv fn release_pr_body(packages: [Released], stones: [Stone], context: ReleasePrContext) -> str {
+    let digest = release_digest(stones, packages, context.sections)
+    let parts: Vec<str> = [plan_section(digest)]
+    if context.carried is .Some(c) { parts.push(carried_section(c)) }
+    for g in digest.groups {
+        parts.push(change_section(g))
+    }
+    parts.push(outcome_section(context))
+    parts.push(stones_section(stones))
+    parts.push(pr_footer())
+    join(parts, "\n")
+}
+
+priv fn carried_section(carried: UnpublishedRelease) -> str {
+    let versions: Vec<str> = []
+    for p in carried.packages {
+        versions.push("`${p.0}@${p.1}`")
+    }
+    join([
+        "## Unpublished release carried forward",
+        "",
+        "`${short_commit(carried.commit)}` merged release `${carried.timestamp}` (${join(versions, ", ")}), which can never be published: publish-only refuses it with `${carried.reason}`.",
+        "Those versions stay unpublished, and their changes are released here under the new versions.",
+        "",
+    ], "\n")
+}
+
+priv fn plan_section(digest: ReleaseDigest) -> str {
+    let lines: Vec<str> = ["## Release plan", "", "| Package | Version | Bump | Why |", "| --- | --- | --- | --- |"]
+    for p in digest.packages {
+        lines.push(package_row(p))
+    }
+    lines.push("")
+    join(lines, "\n")
+}
+
+priv fn package_row(p: ReleasePackage) -> str {
+    let name: str = if p.private { "`${p.name}` (private)" } else { "`${p.name}`" }
+    let bump: str = match p.bump {
+        .Some(b) => bump_name(b),
+        .None => "none",
+    }
+    "| $name | ${p.from} → ${p.to} | $bump | ${p.reason} |"
+}
+
+priv fn change_section(g: ReleaseChangeGroup) -> str {
+    let lines: Vec<str> = ["## ${g.heading}", ""]
+    for c in g.changes {
+        let hash: str = c.hash.clone() ?? ""
+        let suffix: str = if hash.is_empty() { "" } else { " — `$hash`" }
+        lines.push("- ${format_change_line(c)}$suffix")
+        for n in c.notes {
+            lines.push("  - $n")
+        }
+    }
+    lines.push("")
+    join(lines, "\n")
+}
+
+priv fn outcome_section(context: ReleasePrContext) -> str {
+    let steps: Vec<str> = []
+    if context.release.tags { steps.push("- Every released package is tagged at the merge commit as `name@version`.") }
+    if context.release.npm { steps.push("- Public packages are built, packed and published to npm in dependency order; private packages are tagged but never published.") }
+    if context.release.create_release { steps.push("- A release is created on the provider for each package.") }
+    if steps.is_empty() { steps.push("- The release workflow runs for the versions above.") }
+    let base = context.source_base
+    let lines: Vec<str> = [
+        "## When this merges",
+        "",
+        "The merge starts the release workflow. It does not add commits to the base branch.",
+        "",
+        "Prepared from `$base` at `${short_commit(context.source_commit)}`. Merge it only while that is still the tip of `$base`: a release merged after the base moved cannot be published, and the next `$CLI_BIN roll --pr` carries it into a new release PR.",
+        "",
+    ]
+    for s in steps {
+        lines.push(s.clone())
+    }
+    lines.push("")
+    join(lines, "\n")
+}
+
+priv fn stones_section(stones: [Stone]) -> str {
+    let lines: Vec<str> = ["<details>", "<summary>Stones (${stones.len()})</summary>", ""]
+    for s in stones {
+        lines.push("- `${s.id}`: ${s.message}")
+    }
+    lines.push("")
+    lines.push("</details>")
+    lines.push("")
+    join(lines, "\n")
+}
+
+priv fn pr_footer() -> str {
+    join(["---", "*This PR was automatically created by [Sisyphus](https://github.com/r5n-labs/clis).*", "*Merging this PR will trigger the release workflow.*"], "\n")
+}

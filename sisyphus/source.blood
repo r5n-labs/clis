@@ -1,0 +1,433 @@
+namespace sisyphus
+
+priv const REGULAR_MODE: str = "100644"
+priv const EXECUTABLE_MODE: str = "100755"
+priv const SYMLINK_MODE: str = "120000"
+priv const GITLINK_MODE: str = "160000"
+priv const EXECUTE_BITS: u16 = 73
+priv const MODE_DIGITS: u64 = 6
+priv const SHA1_HEX: u64 = 40
+priv const SHA256_HEX: u64 = 64
+priv const OUTSIDE_HINT: str = "Keep sisyphusDir, stonesPath and the Sisyphus config inside the repository"
+priv const UNPARSABLE_ENTRY: str = "Unable to parse Git index entry while hashing release source"
+
+/// An entry of the Git index (`stage` `0` once merged).
+priv struct IndexEntry {
+    mode: str
+    object_id: str
+    stage: str
+    path: str
+}
+
+/// A path of the release source: tracked with its index mode and object, or untracked.
+priv struct SourceEntry {
+    tracked: bool
+    mode: str = ""
+    object_id: str = ""
+    path: str
+}
+
+priv fn exit_fault(message: str) -> Fault {
+    fault(EXIT_TAG, message, "")
+}
+
+/// `path` against `root` as Node's `resolve(root, path)` places it: an absolute path stays.
+priv fn under_root(root: str, path: str) -> str {
+    if path.starts_with("/") { std.path.normalize(path) } else { std.path.normalize(std.path.join(root, path)) }
+}
+
+/// The paths a release writes besides the source: the Sisyphus directory, the stones directory
+/// and the config file, as `getReleaseMetadataPaths` lists them.
+priv fn metadata_paths(root: str, config: Config) -> Vec<str> {
+    [under_root(root, sisyphus_dir(config)), under_root(root, stones_dir(config)), config_path(root)]
+}
+
+priv fn is_object_id(id: str) -> bool {
+    if id.len() != SHA1_HEX && id.len() != SHA256_HEX { return false }
+    for i in 0..id.len() {
+        let b = id.byte(i)
+        if !((b >= 48 && b <= 57) || (b >= 97 && b <= 102)) { return false }
+    }
+    true
+}
+
+priv fn is_mode(mode: str) -> bool {
+    if mode.len() != MODE_DIGITS { return false }
+    for i in 0..mode.len() {
+        let b = mode.byte(i)
+        if b < 48 || b > 55 { return false }
+    }
+    true
+}
+
+/// The NUL-terminated records of Git output, refusing output that is not UTF-8.
+priv fn null_records(bytes: Vec<u8>) -> Vec<str> fails { Fault } {
+    let text = std.text.from_utf8(bytes) catch {
+        std.Malformed { .. } => fail exit_fault("Release source contains paths that are not valid UTF-8"),
+    }
+    let out: Vec<str> = []
+    for r in text.split("\u{0}") {
+        if !r.is_empty() { out.push(r.clone()) }
+    }
+    out
+}
+
+priv fn parse_index_entry(record: str) -> IndexEntry fails { Fault } {
+    let tab: u64 = record.find("\t") ?? std.u64.MAX
+    if tab == std.u64.MAX { fail exit_fault(UNPARSABLE_ENTRY) }
+    let head_text: str = record[..tab].clone()
+    let head: Vec<str> = head_text.split(" ")
+    let path: str = record[tab + 1..].clone()
+    if head.len() != 3 || path.is_empty() { fail exit_fault(UNPARSABLE_ENTRY) }
+    let e = IndexEntry { mode: head[0].clone(), object_id: head[1].clone(), stage: head[2].clone(), path }
+    if !is_mode(e.mode) || !is_object_id(e.object_id) || e.stage.is_empty() { fail exit_fault(UNPARSABLE_ENTRY) }
+    e
+}
+
+priv fn is_metadata_path(path: str, metadata: [str]) -> bool {
+    for m in metadata {
+        if path == m || path.starts_with("$m/") { return true }
+    }
+    false
+}
+
+priv fn is_regular_mode(mode: str) -> bool {
+    mode == REGULAR_MODE || mode == EXECUTABLE_MODE
+}
+
+priv fn is_supported_mode(mode: str) -> bool {
+    is_regular_mode(mode) || mode == SYMLINK_MODE || mode == GITLINK_MODE
+}
+
+/// The repository root as Git names it from `dir`.
+priv fn repository_root(dir: str) -> str needs { std.sys.Process, std.sys.Fs, Child } fails { Fault } {
+    std.path.normalize(js_trim(git_out(dir, ["rev-parse", "--show-toplevel"])?))
+}
+
+priv fn base_name(path: str) -> str {
+    let at: u64 = path.rfind("/") ?? std.u64.MAX
+    if at == std.u64.MAX { return path.clone() }
+    let name: str = path[at + 1..].clone()
+    name
+}
+
+/// `path` with its directory resolved through symbolic links, as far up as the directories exist.
+priv fn physical_path(path: str) -> str needs { std.sys.Fs } fails { Fault } {
+    let parent: str = std.path.parent(path) ?? path
+    if parent == path || parent.is_empty() { return path.clone() }
+    let resolved = try std.sys.Fs.resolve(parent)
+    let real: str = match resolved {
+        .Ok(p) => p,
+        .Err(e) => {
+            if !(e.kind is .NotFound) { fail exit_fault("Failed to resolve $parent: ${e.kind.message()}") }
+            physical_path(parent)?
+        },
+    }
+    std.path.join(real, base_name(path))
+}
+
+/// `path` relative to the repository root with `/` separators, refusing one outside it.
+priv fn metadata_git_path(root: str, path: str) -> str needs { std.sys.Fs } fails { Fault } {
+    let relative = std.path.relative(root, physical_path(under_root(root, path))?)
+    if relative.is_empty() || relative == "." || is_escaping_path(relative) {
+        fail fault(EXIT_TAG, "Release metadata path is outside the repository: $path", OUTSIDE_HINT)
+    }
+    relative
+}
+
+priv fn lstat_if_exists(path: str) -> Option<std.sys.Stat> needs { std.sys.Fs } fails { Fault } {
+    let r = try std.sys.Fs.lstat(path)
+    match r {
+        .Ok(st) => .Some(st),
+        .Err(e) => {
+            if e.kind is .NotFound { return .None }
+            fail exit_fault("Failed to inspect $path: ${e.kind.message()}")
+        },
+    }
+}
+
+/// The absolute path of the repository path `path`, refusing one that escapes the repository or
+/// whose existing parents are not plain directories.
+priv fn source_path(root: str, path: str) -> str needs { std.sys.Fs } fails { Fault } {
+    let parts: Vec<str> = path.split("/")
+    for p in parts {
+        if p.is_empty() || p == "." || p == ".." { fail exit_fault("Release source path escapes the repository: $path") }
+    }
+    let absolute = std.path.join(root, path)
+    if is_escaping_path(std.path.relative(root, absolute)) { fail exit_fault("Release source path escapes the repository: $path") }
+    let parent = root.clone()
+    for i in 0..parts.len() - 1 {
+        parent = std.path.join(parent, parts[i])
+        let .Some(st) = lstat_if_exists(parent)? else { break }
+        if !(st.kind is .Dir) { fail exit_fault("Release source path has an unsafe parent: $path") }
+    }
+    absolute
+}
+
+priv fn hex_digest(digest: [u8; 32]) -> str {
+    let out = ""
+    for b in digest {
+        out.push(hex_byte(b))
+    }
+    out
+}
+
+priv fn mode_of(st: std.sys.Stat) -> str {
+    if (st.mode & EXECUTE_BITS) != 0 { EXECUTABLE_MODE.clone() } else { REGULAR_MODE.clone() }
+}
+
+/// The hex SHA-256 of the open regular file `fd` and its Git mode, or `.None` for anything else.
+priv fn hash_open_file(fd: std.os.Fd) -> Option<(str, str)> needs { std.sys.Fs } fails { std.sys.IoError } {
+    let st = std.sys.Fs.stat_fd(fd)?
+    if !(st.kind is .File) { return .None }
+    let h = std.crypto.Sha256.new()
+    let chunk = std.bytes.Bytes.new()
+    loop {
+        chunk.clear()
+        if std.sys.Fs.read_some(fd, mut chunk)? == 0 { break }
+        h.update(chunk.view_of())
+    }
+    .Some((hex_digest(h.finish()), mode_of(st)))
+}
+
+/// The hex SHA-256 of a regular file read without following a link, then its Git mode.
+priv fn regular_file_hash(path: str, shown: str) -> (str, str) needs { std.sys.Fs } fails { Fault } {
+    let opened = try std.sys.Fs.open(path, .ReadNonBlockNoFollow)
+    let fd: std.os.Fd = match opened {
+        .Ok(fd) => fd,
+        .Err(e) => {
+            let now = lstat_if_exists(path)?
+            if now is .Some(st) && st.kind is .Symlink { fail exit_fault("Release source path is not a regular file: $shown") }
+            fail exit_fault("Failed to read $shown: ${e.kind.message()}")
+        },
+    }
+    let hashed = try hash_open_file(fd)
+    std.sys.Fs.close_quiet(move fd)
+    match hashed {
+        .Ok(found) => {
+            let .Some(v) = found else { fail exit_fault("Release source path is not a regular file: $shown") }
+            v
+        },
+        .Err(e) => fail exit_fault("Failed to read $shown: ${e.kind.message()}"),
+    }
+}
+
+/// The tracked and untracked paths of the release source outside the metadata, sorted by path.
+priv fn list_source_entries(root: str, metadata: [str]) -> Vec<SourceEntry> needs { std.sys.Process, std.sys.Fs, Child } fails { Fault } {
+    let index = null_records(git_bytes(root, ["ls-files", "--stage", "-z", "--cached"])?)?
+    let untracked = null_records(git_bytes(root, ["ls-files", "-z", "--others", "--exclude-standard"])?)?
+    let entries: Vec<SourceEntry> = []
+    let paths: std.Set<str> = std.Set.new()
+    for record in index {
+        let e = parse_index_entry(record)?
+        if is_metadata_path(e.path, metadata) { continue }
+        if e.stage != "0" { fail exit_fault("Release source has an unresolved index entry: ${e.path}") }
+        if paths.contains_str(e.path) { fail exit_fault("Release source has duplicate index entries: ${e.path}") }
+        paths.insert(e.path.clone())
+        entries.push(SourceEntry { tracked: true, mode: e.mode.clone(), object_id: e.object_id.clone(), path: e.path.clone() })
+    }
+    for path in untracked {
+        if is_metadata_path(path, metadata) { continue }
+        if paths.contains_str(path) { fail exit_fault("Release source path is both tracked and untracked: $path") }
+        paths.insert(path.clone())
+        entries.push(SourceEntry { tracked: false, path: path.clone() })
+    }
+    entries.sort_by(|a, b| utf16_cmp(a.path, b.path))
+    entries
+}
+
+/// The SHA-256 of everything a release is built from: every tracked and untracked path outside
+/// the release metadata with its content, link target or submodule commit, as hex. `dir` is
+/// where Git is asked for the repository root.
+priv fn hash_release_source(dir: str, metadata: [str]) -> str needs { std.sys.Process, std.sys.Fs, Child } fails { Fault } {
+    let root = repository_root(dir)?
+    let git_paths: Vec<str> = []
+    for m in metadata {
+        git_paths.push(metadata_git_path(root, m)?)
+    }
+    let h = std.crypto.Sha256.new()
+    for e in list_source_entries(root, git_paths)? {
+        if e.tracked && !is_supported_mode(e.mode) { fail exit_fault("Release source has unsupported Git mode ${e.mode}: ${e.path}") }
+        let absolute = source_path(root, e.path)?
+        let status = lstat_if_exists(absolute)?
+        h.update(std.bytes.of_str("${e.path}\u{0}${if e.tracked { "tracked" } else { "untracked" }}\u{0}").view_of())
+        match status {
+            .None => {
+                if e.tracked && e.mode == GITLINK_MODE { fail exit_fault("Release source gitlink is not initialized: ${e.path}") }
+                h.update(std.bytes.of_str("deleted").view_of())
+            },
+            .Some(st) => {
+                if !e.tracked || is_regular_mode(e.mode) {
+                    if !(st.kind is .File) { fail exit_fault("Release source path is not a regular file: ${e.path}") }
+                    let (digest, mode) = regular_file_hash(absolute, e.path)?
+                    h.update(std.bytes.of_str("$digest$mode").view_of())
+                } else if e.mode == SYMLINK_MODE {
+                    if !(st.kind is .Symlink) { fail exit_fault("Release source path does not match Git mode $SYMLINK_MODE: ${e.path}") }
+                    h.update(std.bytes.of_str("${link_hash(absolute, e.path)?}$SYMLINK_MODE").view_of())
+                } else {
+                    if !(st.kind is .Dir) { fail exit_fault("Release source path does not match Git mode $GITLINK_MODE: ${e.path}") }
+                    let oid = gitlink_object_id(root, absolute, e)?
+                    validate_repository_checkout(absolute)?
+                    h.update(std.bytes.of_str("$oid$GITLINK_MODE").view_of())
+                }
+            },
+        }
+        h.update(std.bytes.of_str("\u{0}").view_of())
+    }
+    hex_digest(h.finish())
+}
+
+priv fn link_target(path: str, shown: str) -> str needs { std.sys.Fs } fails { Fault } {
+    std.sys.Fs.read_link(path) catch {
+        std.sys.IoError { kind, .. } => fail exit_fault("Failed to read the link $shown: ${kind.message()}"),
+    }
+}
+
+priv fn link_hash(path: str, shown: str) -> str needs { std.sys.Fs } fails { Fault } {
+    hex_digest(std.crypto.sha256(std.bytes.of_str(link_target(path, shown)?).view_of()))
+}
+
+/// The commit of the checked-out submodule at `absolute`, refusing one that is not the
+/// repository's initialised submodule, is dirty or is not at the recorded commit.
+priv fn gitlink_object_id(root: str, absolute: str, entry: SourceEntry) -> str needs { std.sys.Process, std.sys.Fs, Child } fails { Fault } {
+    let path = entry.path
+    let recorded = entry.object_id
+    let not_initialised = exit_fault("Release source gitlink is not initialized: $path")
+    let top = std.path.normalize(js_trim(git_out(absolute, ["rev-parse", "--show-toplevel"])?))
+    let super_out = js_trim(git_out(absolute, ["rev-parse", "--show-superproject-working-tree"])?)
+    let git_dir = std.path.normalize(js_trim(git_out(absolute, ["rev-parse", "--absolute-git-dir"])?))
+    let modules_out = js_trim(git_out(root, ["rev-parse", "--git-path", "modules"])?)
+    let modules: str = if modules_out.starts_with("/") { std.path.normalize(modules_out) } else { std.path.normalize(std.path.join(root, modules_out)) }
+    let module_relative = std.path.relative(modules, git_dir)
+    let superproject: str = if super_out.is_empty() { "" } else { std.path.normalize(super_out) }
+    if top != absolute || superproject != root || module_relative.is_empty() || module_relative == "." || is_escaping_path(module_relative) {
+        fail not_initialised
+    }
+    let status = git_bytes(absolute, ["status", "--porcelain=v1", "-z", "--untracked-files=all", "--ignore-submodules=none"])?
+    if !status.is_empty() {
+        fail fault(EXIT_TAG, "Release source gitlink is dirty: $path", "Commit or discard submodule changes before releasing")
+    }
+    let head = js_trim(git_out(absolute, ["rev-parse", "--verify", "HEAD"])?)
+    if !is_object_id(head) { fail exit_fault("Release source gitlink has an invalid object ID: $path") }
+    if head != recorded {
+        fail fault(EXIT_TAG, "Release source gitlink does not match the recorded commit: $path", "Check out the submodule commit recorded by the repository before releasing")
+    }
+    recorded.clone()
+}
+
+/// Refuses a checkout whose working tree differs from its Git index, as `validateReleaseCheckout`
+/// does, starting from the repository that holds `dir`.
+priv fn validate_release_checkout(dir: str) needs { std.sys.Process, std.sys.Fs, Child } fails { Fault } {
+    validate_repository_checkout(repository_root(dir)?)?
+}
+
+/// `path` quoted for `git hash-object --stdin-paths`.
+priv fn quote_stdin_path(path: str) -> str {
+    let out = "\""
+    let from: u64 = 0
+    for i in 0..path.len() {
+        let escape: str = match path.byte(i) {
+            34 => "\\\"",
+            92 => "\\\\",
+            10 => "\\n",
+            13 => "\\r",
+            9 => "\\t",
+            _ => "",
+        }
+        if escape.is_empty() { continue }
+        out.push(path[from..i])
+        out.push(escape)
+        from = i + 1
+    }
+    out.push(path[from..])
+    out.push("\"")
+    out
+}
+
+/// The Git object ids of the working-tree files `paths`, from one `git hash-object` call.
+priv fn hash_working_tree_files(root: str, paths: [str]) -> Vec<str> needs { std.sys.Process, std.sys.Fs, Child } fails { Fault } {
+    if paths.is_empty() { return [] }
+    let quoted: Vec<str> = []
+    for p in paths {
+        quoted.push(quote_stdin_path(p))
+    }
+    let cmd = child_command("git", ["hash-object", "--stdin-paths"], root)
+    let failed = "Unable to hash release source files in $root"
+    let command = "git hash-object --stdin-paths"
+    let child = std.sys.spawn_stdin(cmd) catch {
+        std.sys.IoError { kind, .. } => fail Fault { tag: GIT_TAG, message: "Could not run $command: ${kind.message()}", hint: "Install git and make sure it is on PATH", causes: [kind.message()] },
+    }
+    let wrote = try child.write_all(std.bytes.of_str("${join(quoted, "\n")}\n"))
+    child.close_stdin()
+    let out: std.sys.Output = std.sys.PipeChild.close(move child) catch {
+        std.sys.IoError { kind, .. } => fail Fault { tag: GIT_TAG, message: "$command failed in $root: ${kind.message()}", causes: [kind.message()] },
+    }
+    if exit_code(out.status) != 0 {
+        let detail = js_trim(out.stderr)
+        fail Fault { tag: GIT_TAG, message: "$command failed in $root: $detail", causes: [detail] }
+    }
+    if wrote is .Err(e) {
+        fail Fault { tag: GIT_TAG, message: "$command failed in $root: ${e.kind.message()}", causes: [e.kind.message()] }
+    }
+    let ids: Vec<str> = []
+    for line in out.stdout.split("\n") {
+        if !line.is_empty() { ids.push(line.clone()) }
+    }
+    if ids.len() != paths.len() { fail exit_fault(failed) }
+    ids
+}
+
+priv fn index_flags(root: str) -> std.Map<str, str> needs { std.sys.Process, std.sys.Fs, Child } fails { Fault } {
+    let flags: std.Map<str, str> = std.Map.new()
+    for record in null_records(git_bytes(root, ["ls-files", "-v", "-z", "--cached"])?)? {
+        if record.len() < 3 || record.byte(1) != 32 { fail exit_fault("Unable to parse Git index flags while validating release source") }
+        let flag: str = record[..1].clone()
+        let path: str = record[2..].clone()
+        flags.insert(path, flag)
+    }
+    flags
+}
+
+priv fn validate_repository_checkout(root: str) needs { std.sys.Process, std.sys.Fs, Child } fails { Fault } {
+    let index = null_records(git_bytes(root, ["ls-files", "--stage", "-z", "--cached"])?)?
+    let flags = index_flags(root)?
+    let paths: std.Set<str> = std.Set.new()
+    let regular: Vec<(IndexEntry, str)> = []
+    for record in index {
+        let e = parse_index_entry(record)?
+        if e.stage != "0" { fail exit_fault("Release source has an unresolved index entry: ${e.path}") }
+        if paths.contains_str(e.path) { fail exit_fault("Release source has duplicate index entries: ${e.path}") }
+        paths.insert(e.path.clone())
+        let flag: str = flags.get_cloned_str(e.path) ?? ""
+        if flag != "H" { fail exit_fault("Release source index flags hide working tree changes: ${e.path}") }
+        let absolute = source_path(root, e.path)?
+        let .Some(st) = lstat_if_exists(absolute)? else { fail exit_fault("Release source path is missing: ${e.path}") }
+        if is_regular_mode(e.mode) {
+            if !(st.kind is .File) { fail exit_fault("Release source path is not a regular file: ${e.path}") }
+            regular.push((e.clone(), mode_of(st)))
+            continue
+        }
+        if e.mode == SYMLINK_MODE {
+            if !(st.kind is .Symlink) { fail exit_fault("Release source path does not match Git mode $SYMLINK_MODE: ${e.path}") }
+            let expected = git_bytes(root, ["cat-file", "blob", e.object_id])?
+            if std.text.from_utf8_lossy(expected.view_of()) != link_target(absolute, e.path)? {
+                fail exit_fault("Release source symlink differs from the Git index: ${e.path}")
+            }
+            continue
+        }
+        if e.mode != GITLINK_MODE { fail exit_fault("Release source has unsupported Git mode ${e.mode}: ${e.path}") }
+        if !(st.kind is .Dir) { fail exit_fault("Release source gitlink is not initialized: ${e.path}") }
+        let _ = gitlink_object_id(root, absolute, SourceEntry { tracked: true, mode: e.mode.clone(), object_id: e.object_id.clone(), path: e.path.clone() })?
+        validate_repository_checkout(absolute)?
+    }
+    let files: Vec<str> = []
+    for r in regular {
+        files.push(r.0.path.clone())
+    }
+    let ids = hash_working_tree_files(root, files)?
+    for i in 0..regular.len() {
+        if ids[i] != regular[i].0.object_id || regular[i].1 != regular[i].0.mode {
+            fail exit_fault("Release source path differs from the Git index: ${regular[i].0.path}")
+        }
+    }
+}

@@ -124,12 +124,8 @@ priv fn linux_started_at(pid: u64) -> Option<str> needs { std.sys.Fs } {
     .Some("linux:$boot:$start")
 }
 
-priv fn ps_started_at(pid: u64) -> Option<str> needs { std.sys.Process, Child } {
-    let cmd = std.sys.command("env")
-    for a in ["LC_ALL=C", "TZ=UTC", "ps", "-o", "lstart=", "-p", "$pid"] {
-        cmd.args.push(a.clone())
-    }
-    cmd.env = Child.env()
+priv fn ps_started_at(pid: u64) -> Option<str> needs { std.sys.Fs, std.sys.Process, Child } {
+    let cmd = child_command("env", ["LC_ALL=C", "TZ=UTC", "ps", "-o", "lstart=", "-p", "$pid"], "")
     let r = try std.sys.Process.run_status(cmd)
     let .Ok(out) = r else { return .None }
     if exit_code(out.status) != 0 { return .None }

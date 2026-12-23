@@ -55,3 +55,14 @@ The Blood sisyphus keeps the features, `_tag`s, messages and JSON documents of t
 | Lock, push-record and Git failures carry Blood's text for the system error (`No such file or directory`) where TypeScript showed Node's (`ENOENT: no such file or directory, open ...`). | The messages keep the operation and path; the system wording comes from the runtime. |
 | Paths in `git status` records that are not UTF-8 are read with replacement characters. | `std.sys.Command` output is text; the owned-path fingerprint still hashes Git's bytes unchanged. |
 | When a recorded push refuses the run and the run lock then cannot be given back, the warning is added to the failure's `causes`. | TypeScript logged it as a separate warning line; carried in the failure it also reaches JSON output, where a log line would not. |
+
+## Release source, prepared release and release summary
+
+| Difference | Reason |
+| --- | --- |
+| Every subprocess is looked up on the `PATH` of the environment it is given, as Bun's shell does; the Blood runtime alone would look it up on Sisyphus's own `PATH`. | A child started with its own environment runs the program that environment names; tests rely on it for command shims. |
+| The release source hash, checkout validation and prepared release take the directory to work from instead of reading `process.cwd()`. | Blood has no working-directory global to change; Git still names the repository root. |
+| A breaking note cut at 240 UTF-16 code units is cut before a character that would not fit, never inside one. | TypeScript's `slice` can split a character above U+FFFF and leave half of it in the note. |
+| A symbolic link target that is not UTF-8 is hashed and compared with replacement characters. | `std.sys.Fs.read_link` returns text; Git and npm package files do not use such targets. |
+| A Git failure while hashing or validating the release source fails with `_tag` `GitFailed` naming the command and Git's message. | TypeScript let Bun's raw `ShellError` through. |
+| The roll preview is plain text; the command shell adds colour when it writes to a terminal. | The preview is built and tested apart from the terminal. |

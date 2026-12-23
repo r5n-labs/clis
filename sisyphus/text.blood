@@ -74,3 +74,66 @@ priv fn contains_str(items: [str], item: str) -> bool {
     }
     false
 }
+
+const ASTRAL_START: u32 = 0x10000
+const HIGH_SURROGATE: u32 = 0xD800
+const SURROGATE_SHIFT: u32 = 10
+
+/// The UTF-16 code unit `c` begins with, as JavaScript stores it.
+priv fn first_code_unit(c: u32) -> u32 {
+    if c < ASTRAL_START { c } else { HIGH_SURROGATE + ((c - ASTRAL_START) >> SURROGATE_SHIFT) }
+}
+
+/// `a` against `b` by UTF-16 code units, as JavaScript's `<` and default `sort` compare strings.
+priv fn utf16_cmp(a: str, b: str) -> std.Ordering {
+    loop (i: u64 = 0, j: u64 = 0) {
+        if i >= a.len() || j >= b.len() {
+            break if i >= a.len() && j >= b.len() { std.Ordering.Equal } else if i >= a.len() { std.Ordering.Less } else { std.Ordering.Greater }
+        }
+        let (x, wx) = char_at(a, i)
+        let (y, wy) = char_at(b, j)
+        if x != y {
+            let ux = first_code_unit(x)
+            let uy = first_code_unit(y)
+            let less: bool = if ux != uy { ux < uy } else { x < y }
+            break if less { std.Ordering.Less } else { std.Ordering.Greater }
+        }
+        continue(i + wx, j + wy)
+    }
+}
+
+/// Whether `a` sorts before `b` by UTF-16 code units.
+priv fn utf16_before(a: str, b: str) -> bool {
+    utf16_cmp(a, b) is .Less
+}
+
+/// `items` sorted by UTF-16 code units, keeping equal strings in their order.
+priv fn utf16_sorted(items: [str]) -> Vec<str> {
+    let out: Vec<str> = []
+    for item in items {
+        out.push(item.clone())
+    }
+    out.sort_by(|a, b| utf16_cmp(a, b))
+    out
+}
+
+/// How many UTF-16 code units `s` takes, as JavaScript's `length` counts them.
+priv fn utf16_len(s: str) -> u64 {
+    loop (at: u64 = 0, units: u64 = 0) {
+        if at >= s.len() { break units }
+        let (c, width) = char_at(s, at)
+        continue(at + width, units + (if c >= ASTRAL_START { 2 } else { 1 }))
+    }
+}
+
+/// The longest prefix of `s` of at most `units` UTF-16 code units that ends between characters.
+priv fn utf16_prefix(s: str, units: u64) -> str {
+    let end = loop (at: u64 = 0, used: u64 = 0) {
+        if at >= s.len() { break at }
+        let (c, width) = char_at(s, at)
+        let next = used + (if c >= ASTRAL_START { 2 } else { 1 })
+        if next > units { break at }
+        continue(at + width, next)
+    }
+    s[..end].clone()
+}

@@ -49,7 +49,7 @@ priv fn parse_log(stdout: str) -> Vec<GitCommit> {
 }
 
 /// The commits `git log <args>` lists, with their files.
-priv fn read_commits(root: str, args: [str]) -> Vec<GitCommit> needs { std.sys.Process, Child } fails { Fault } {
+priv fn read_commits(root: str, args: [str]) -> Vec<GitCommit> needs { std.sys.Fs, std.sys.Process, Child } fails { Fault } {
     let all: Vec<str> = ["log"]
     for a in args {
         all.push(a.clone())
@@ -60,13 +60,13 @@ priv fn read_commits(root: str, args: [str]) -> Vec<GitCommit> needs { std.sys.P
     parse_log(git_out(root, all)?)
 }
 
-priv fn range_commits(root: str, range: str) -> Vec<GitCommit> needs { std.sys.Process, Child } fails { Fault } {
+priv fn range_commits(root: str, range: str) -> Vec<GitCommit> needs { std.sys.Fs, std.sys.Process, Child } fails { Fault } {
     read_commits(root, [range.clone(), "--no-merges"])?
 }
 
 /// The commits since `baseline` (or the whole history up to HEAD for `.None`), newest first. A
 /// baseline that does not name a commit fails instead of reading the whole history.
-priv fn commits_since(root: str, baseline: Option<str>) -> Vec<GitCommit> needs { std.sys.Process, Child } fails { Fault } {
+priv fn commits_since(root: str, baseline: Option<str>) -> Vec<GitCommit> needs { std.sys.Fs, std.sys.Process, Child } fails { Fault } {
     let .Some(base) = baseline else { return range_commits(root, "HEAD")? }
     let read = try {
         let resolved = js_trim(git_out(root, ["rev-parse", "--verify", "--end-of-options", "$base^{commit}"])?)
@@ -79,7 +79,7 @@ priv fn commits_since(root: str, baseline: Option<str>) -> Vec<GitCommit> needs 
 }
 
 /// The commits between the branches `base` and `head`, from their `origin` copies when present.
-priv fn commits_in_range(root: str, base: str, head: str) -> Vec<GitCommit> needs { std.sys.Process, Child } fails { Fault } {
+priv fn commits_in_range(root: str, base: str, head: str) -> Vec<GitCommit> needs { std.sys.Fs, std.sys.Process, Child } fails { Fault } {
     for range in ["origin/$base..origin/$head", "$base..$head"] {
         let read = try range_commits(root, range)
         if read is .Ok(list) { return list }
@@ -88,7 +88,7 @@ priv fn commits_in_range(root: str, base: str, head: str) -> Vec<GitCommit> need
 }
 
 /// The commit `hash` with its files, `.None` when git cannot read it.
-priv fn commit_from_hash(root: str, hash: str) -> Option<GitCommit> needs { std.sys.Process, Child } {
+priv fn commit_from_hash(root: str, hash: str) -> Option<GitCommit> needs { std.sys.Fs, std.sys.Process, Child } {
     let read = try read_commits(root, ["-1", hash.clone()])
     match read {
         .Ok(list) => if list.is_empty() { .None } else { .Some(list[0].clone()) },
@@ -97,7 +97,7 @@ priv fn commit_from_hash(root: str, hash: str) -> Option<GitCommit> needs { std.
 }
 
 /// The commits the merge commit `sha` brought in; none when it is not a merge.
-priv fn commits_from_merge(root: str, sha: str) -> Vec<GitCommit> needs { std.sys.Process, Child } fails { Fault } {
+priv fn commits_from_merge(root: str, sha: str) -> Vec<GitCommit> needs { std.sys.Fs, std.sys.Process, Child } fails { Fault } {
     let r = git_run(root, ["rev-parse", "--verify", "--quiet", "$sha^2"])?
     let tip = if r.ok { js_trim(r.stdout) } else { "" }
     if tip.is_empty() { return [] }

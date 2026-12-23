@@ -45,7 +45,7 @@ priv fn git_test_env() -> Vec<str> needs { std.sys.Env } {
 }
 
 /// `git <args>` in `dir`, trimmed, failing the test when git fails.
-priv fn tgit(dir: str, args: [str]) -> str needs { std.sys.Process, Child } fails { Fault } {
+priv fn tgit(dir: str, args: [str]) -> str needs { std.sys.Fs, std.sys.Process, Child } fails { Fault } {
     js_trim(git_out(dir, args)?)
 }
 
@@ -80,7 +80,7 @@ priv fn write_workspace(root: str, packages: [(str, Vec<(str, str)>)]) needs { s
 }
 
 /// A repository at `root` on `main` with the fixture identity and no signing.
-priv fn init_repo(root: str) needs { std.sys.Process, Child } fails { Fault } {
+priv fn init_repo(root: str) needs { std.sys.Fs, std.sys.Process, Child } fails { Fault } {
     let _ = tgit(root, ["init", "-q", "-b", "main"])?
     let _ = tgit(root, ["config", "user.name", "Fixture"])?
     let _ = tgit(root, ["config", "user.email", "fixture@example.invalid"])?

@@ -19,6 +19,38 @@ pub layer Child.Fixed(move vars: Vec<str>): Child {
     fn env() -> Option<Vec<str>> { .Some(vars.clone()) }
 }
 
+/// The `PATH` children see: the one in the `Child` environment, or `.None` when they inherit ours.
+priv fn child_path() -> Option<str> needs { Child } {
+    let .Some(vars) = Child.env() else { return .None }
+    for v in vars {
+        if v.starts_with("PATH=") { return .Some(v[5..].clone()) }
+    }
+    .Some("")
+}
+
+/// Where `program` is found on the children's `PATH`, as a shell given that environment finds
+/// it; the bare name when it is not found there or children inherit this process's `PATH`.
+priv fn program_path(program: str) -> str needs { std.sys.Fs, Child } {
+    let .Some(path) = child_path() else { return program.clone() }
+    let r = try std.sys.EnvMap.from([("PATH", path)])
+    let .Ok(vars) = r else { return program.clone() }
+    let found: Option<str> = provide { std.sys.Env.Fixed(vars) } {
+        std.sys.which_for(std.path.PathFlavor.Posix, program, std.sys.WhichMode.BinaryOnly)
+    }
+    found ?? program.clone()
+}
+
+/// The command `program <args>` in `cwd`, found and run with the `Child` environment.
+priv fn child_command(program: str, args: [str], cwd: str) -> std.sys.Command needs { std.sys.Fs, Child } {
+    let cmd = std.sys.command(program_path(program))
+    for a in args {
+        cmd.args.push(a.clone())
+    }
+    if !cwd.is_empty() { cmd.cwd = cwd.clone() }
+    cmd.env = Child.env()
+    cmd
+}
+
 /// What a finished git command gave.
 pub struct GitResult {
     pub ok: bool
@@ -35,13 +67,8 @@ priv fn exit_code(status: std.sys.Exit) -> i64 {
 }
 
 /// Runs `git <args>` in `cwd` and returns how it ended; fails only when git cannot be started.
-priv fn git_run(cwd: str, args: [str]) -> GitResult needs { std.sys.Process, Child } fails { Fault } {
-    let cmd = std.sys.command("git")
-    for a in args {
-        cmd.args.push(a.clone())
-    }
-    cmd.cwd = cwd.clone()
-    cmd.env = Child.env()
+priv fn git_run(cwd: str, args: [str]) -> GitResult needs { std.sys.Process, std.sys.Fs, Child } fails { Fault } {
+    let cmd = child_command("git", args, cwd)
     let out: std.sys.Output = try { std.sys.Process.run_status(cmd)? } catch {
         std.sys.IoError { kind, .. } => fail Fault { tag: GIT_TAG, message: "Could not run git ${join(args, " ")}: ${kind.message()}", hint: "Install git and make sure it is on PATH", causes: [kind.message()] },
     }
@@ -50,7 +77,7 @@ priv fn git_run(cwd: str, args: [str]) -> GitResult needs { std.sys.Process, Chi
 }
 
 /// The standard output of `git <args>` in `cwd`; a failure names the command and git's message.
-priv fn git_out(cwd: str, args: [str]) -> str needs { std.sys.Process, Child } fails { Fault } {
+priv fn git_out(cwd: str, args: [str]) -> str needs { std.sys.Process, std.sys.Fs, Child } fails { Fault } {
     let r = git_run(cwd, args)?
     if !r.ok {
         let cause = js_trim(r.stderr)

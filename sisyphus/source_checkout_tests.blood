@@ -1,0 +1,176 @@
+namespace sisyphus
+
+priv const CHECKOUT_FILES: u64 = 25
+priv const LARGE_CHECKOUT_FILES: u64 = 3000
+
+/// A committed repository like `release-checkout.test.ts` builds, and a `git` on the child
+/// `PATH` that logs each call to `<dir>/git-calls` before running the real one.
+priv fn checkout_fixture(dir: str) -> Vec<str> needs { std.sys.Fs, std.sys.Process, std.sys.Env, Child } fails { Fault, std.sys.IoError } {
+    let files: Vec<(str, str)> = [("\"quoted\".txt", "quoted\n"), ("line\nbreak\\tab\t.txt", "escaped\n"), ("crlf.txt", "one\r\ntwo\r\n"), (".gitattributes", "crlf.txt text eol=crlf\n")]
+    for i in 0..CHECKOUT_FILES {
+        files.push(("src/file-$i.ts", "export const value = $i;\n"))
+    }
+    let _ = source_repo(dir, files, true)?
+    let real: str = std.sys.which_for(std.path.PathFlavor.Posix, "git", std.sys.WhichMode.BinaryOnly) ?? "/usr/bin/git"
+    put("$dir/git-calls", "")?
+    put("$dir/bin/git", "#!/bin/sh\nprintf '%s\\n' \"$$*\" >> '$dir/git-calls'\nexec '$real' \"$$@\"\n")?
+    chmod("755", "$dir/bin/git")?
+    let path: str = std.sys.Env.var("PATH") ?? "/usr/bin:/bin"
+    let env: Vec<str> = ["PATH=$dir/bin:$path"]
+    for v in git_test_env() {
+        if !v.starts_with("PATH=") { env.push(v.clone()) }
+    }
+    env
+}
+
+priv fn validation(root: str) -> str needs { std.sys.Process, std.sys.Fs, Child } {
+    let r = try validate_release_checkout(root)
+    match r {
+        .Ok(_) => "valid",
+        .Err(f) => f.message.clone(),
+    }
+}
+
+priv fn hash_calls(dir: str) -> Vec<str> needs { std.sys.Fs } {
+    let out: Vec<str> = []
+    for line in file_text("$dir/git-calls").split("\n") {
+        if line.starts_with("hash-object") { out.push(line.clone()) }
+    }
+    out
+}
+
+test "source: a checkout is validated with one hash-object call and refuses modified tracked files" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("sis-checkout")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = t.path()
+        let env = provide { Child.Fixed(git_test_env()) } { checkout_fixture(dir)? }
+        let root = "$dir/repo"
+        provide { Child.Fixed(env) } {
+            assert validation(root) == "valid"
+            assert hash_calls(dir) == ["hash-object --stdin-paths"]
+            put("$root/src/file-7.ts", "export const value = 'changed';\n")?
+            assert validation(root) == "Release source path differs from the Git index: src/file-7.ts"
+            let _ = tgit(root, ["checkout", "--", "src/file-7.ts"])?
+            put("$root/\"quoted\".txt", "changed\n")?
+            assert validation(root) == "Release source path differs from the Git index: \"quoted\".txt"
+            let _ = tgit(root, ["checkout", "--", "\"quoted\".txt"])?
+            put("$root/line\nbreak\\tab\t.txt", "changed\n")?
+            assert validation(root) == "Release source path differs from the Git index: line\nbreak\\tab\t.txt"
+            let _ = tgit(root, ["checkout", "--", "line\nbreak\\tab\t.txt"])?
+            assert validation(root) == "valid"
+        }
+    }
+}
+
+@timeout(ms: 600000)
+test "source: a checkout of thousands of files is hashed through one hash-object pipe" {
+    provide { std.sys.Host } {
+        provide { Child.Fixed(git_test_env()) } {
+            let t = std.r#test.TempDir.with_prefix("sis-checkout-large")?
+            defer std.r#test.TempDir.close_quiet(move t)
+            let files: Vec<(str, str)> = []
+            for i in 0..LARGE_CHECKOUT_FILES {
+                files.push(("many/directory-with-a-long-name-$i/file-with-a-long-name-$i.txt", "$i\n"))
+            }
+            let root = source_repo(t.path(), files, true)?
+            assert validation(root) == "valid"
+            put("$root/many/directory-with-a-long-name-2999/file-with-a-long-name-2999.txt", "changed\n")?
+            assert validation(root) == "Release source path differs from the Git index: many/directory-with-a-long-name-2999/file-with-a-long-name-2999.txt"
+        }
+    }
+}
+
+test "source: checkout validation refuses hidden, missing, conflicted, relinked and re-moded entries" {
+    provide { std.sys.Host } {
+        provide { Child.Fixed(git_test_env()) } {
+            let t = std.r#test.TempDir.with_prefix("sis-checkout-refusals")?
+            defer std.r#test.TempDir.close_quiet(move t)
+            let root = source_repo(t.path(), [("a.ts", "a\n"), ("b.ts", "b\n")], true)?
+            std.sys.Fs.symlink("a.ts", "$root/current")?
+            let _ = tgit(root, ["add", "current"])?
+            let _ = tgit(root, ["commit", "-q", "-m", "link"])?
+            assert validation(root) == "valid"
+            let _ = tgit(root, ["update-index", "--assume-unchanged", "a.ts"])?
+            put("$root/a.ts", "hidden\n")?
+            assert validation(root) == "Release source index flags hide working tree changes: a.ts"
+            let _ = tgit(root, ["update-index", "--no-assume-unchanged", "a.ts"])?
+            let _ = tgit(root, ["checkout", "--", "a.ts"])?
+            std.sys.Fs.remove("$root/b.ts")?
+            assert validation(root) == "Release source path is missing: b.ts"
+            let _ = tgit(root, ["checkout", "--", "b.ts"])?
+            std.sys.Fs.remove("$root/current")?
+            std.sys.Fs.symlink("b.ts", "$root/current")?
+            assert validation(root) == "Release source symlink differs from the Git index: current"
+            std.sys.Fs.remove("$root/current")?
+            put("$root/current", "a.ts")?
+            assert validation(root) == "Release source path does not match Git mode 120000: current"
+            std.sys.Fs.remove("$root/current")?
+            std.sys.Fs.symlink("a.ts", "$root/current")?
+            chmod("755", "$root/b.ts")?
+            assert validation(root) == "Release source path differs from the Git index: b.ts"
+            chmod("644", "$root/b.ts")?
+            assert validation(root) == "valid"
+            let _ = tgit(root, ["checkout", "-q", "-b", "other"])?
+            put("$root/a.ts", "other\n")?
+            let _ = tgit(root, ["commit", "-q", "-am", "other"])?
+            let _ = tgit(root, ["checkout", "-q", "main"])?
+            put("$root/a.ts", "main\n")?
+            let _ = tgit(root, ["commit", "-q", "-am", "main"])?
+            let _ = git_run(root, ["merge", "-q", "other"])?
+            assert validation(root) == "Release source has an unresolved index entry: a.ts"
+            assert fault_of(try hash_release_source(root, sis_meta())).message == "Release source has an unresolved index entry: a.ts"
+        }
+    }
+}
+
+priv fn source_interop_files() -> Vec<(str, str)> {
+    [("src/deleted.ts", "gone soon\n"), ("src/a.ts", "a\n"), ("src/\u{1F600}.txt", "emoji\n"), ("src/\u{FF21}.txt", "fullwidth\n"), ("src/z.ts", "z\n"), ("\"quoted\".txt", "q\n"), ("tab\tname.txt", "t\n"), ("deep/nested/dir/file.md", "deep\n"), (".sisyphus/config.json", "{}\n"), (".sisyphus/stones/0001-a.json", "{}\n")]
+}
+
+test "source: the release source hash equals the TypeScript hash of the same repository" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("sis-source-interop")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let repo = checkout_root()?
+        provide { Child.Fixed(bun_env(t.path())) } {
+            let dep = source_repo("${t.path()}/dep", [("source.txt", "clean\n")], true)?
+            let root = source_repo(t.path(), source_interop_files(), true)?
+            let _ = tgit(root, ["-c", "protocol.file.allow=always", "submodule", "add", "-q", dep, "vendor/dependency"])?
+            std.sys.Fs.remove("$root/src/deleted.ts")?
+            std.sys.Fs.symlink("src/a.ts", "$root/link")?
+            assert fault_of(try hash_release_source(root, sis_meta())).message == "Release source path is not a regular file: link"
+            let _ = tgit(root, ["add", "link"])?
+            chmod("755", "$root/src/z.ts")?
+            put("$root/untracked.txt", "u\n")?
+            put("$root/src/\u{FF22}.txt", "untracked fullwidth\n")?
+            let script = "import { hashReleaseSource } from ${quote("$repo/packages/sisyphus/src/services/ReleaseSource.ts")};\nconsole.log(await hashReleaseSource(\".sisyphus\", \".sisyphus/stones\", \".sisyphus/config.json\"));"
+            let expected = bun_eval(root, script)?
+            let ours = hash_release_source(root, metadata_paths(root, default_config()))?
+            assert ours == expected
+            assert utf16_before("src/\u{1F600}.txt", "src/\u{FF21}.txt") && !name_before("src/\u{1F600}.txt", "src/\u{FF21}.txt")
+        }
+    }
+}
+
+test "source: the plan hash equals the TypeScript hash for stones with commits, tags and non-ASCII text" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("sis-plan-interop")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let repo = checkout_root()?
+        let stones_text = "[{\"id\":\"0002-b\",\"message\":\"Zażółć \\\"gęślą\\\" jaźń\\u0001\",\"description\":\"line\\nnext \u{1F600}\",\"tag\":\"beta\",\"minor\":[\"@app/\u{FF21}\"],\"dependency\":[\"@app/x\"],\"commits\":[{\"hash\":\"aaaaaaa\",\"subject\":\"feat(core)!: ünïcode\",\"body\":\"BREAKING CHANGE: tab\\there\",\"type\":\"feat\",\"scope\":\"core\",\"message\":\"ünïcode\",\"packages\":[\"@app/\u{FF21}\"]}]},{\"id\":\"0001-a\",\"message\":\"fix\",\"patch\":[\"@app/\u{1F600}\"]}]"
+        put("${t.path()}/stones.json", stones_text)?
+        let plan = CurrentRelease { packages: [("@app/\u{FF21}", PackageRelease { new_version: "1.1.0-beta.0", old_version: "1.0.0" }), ("@app/\u{1F600}", PackageRelease { new_version: "2.0.1", old_version: "2.0.0" }), ("10", PackageRelease { new_version: "1.0.1", old_version: "1.0.0" }), ("9", PackageRelease { new_version: "1.0.1", old_version: "1.0.0" })], source_hash: "b", stone_ids: ["0002-b", "0001-a"], timestamp: "2026-07-21T12-34-56-789Z" }
+        let doc = doc_of(stones_text)
+        let stones: Vec<Stone> = []
+        if doc is .List { items } {
+            for i in 0..items.len() {
+                stones.push(stone_from_json(str_field(items[i], "id"), items[i])?)
+            }
+        }
+        let script = "import { Stone } from ${quote("$repo/packages/sisyphus/src/domain")};\nimport { hashReleasePlan } from ${quote("$repo/packages/sisyphus/src/services/ReleaseSource.ts")};\nconst stones = JSON.parse(await Bun.file(${quote("${t.path()}/stones.json")}).text()).map((s) => Stone.fromJson(s).toJson());\nconsole.log(hashReleasePlan({ packages: { \"@app/\u{FF21}\": { newVersion: \"1.1.0-beta.0\", oldVersion: \"1.0.0\" }, \"@app/\u{1F600}\": { newVersion: \"2.0.1\", oldVersion: \"2.0.0\" }, \"10\": { newVersion: \"1.0.1\", oldVersion: \"1.0.0\" }, \"9\": { newVersion: \"1.0.1\", oldVersion: \"1.0.0\" } }, sourceHash: \"b\", stoneIds: [\"0002-b\", \"0001-a\"], timestamp: \"2026-07-21T12-34-56-789Z\" }, stones));"
+        provide { Child.Fixed(bun_env(t.path())) } {
+            assert hash_release_plan(plan, stones) == bun_eval(t.path(), script)?
+        }
+    }
+}

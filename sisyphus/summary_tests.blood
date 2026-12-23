@@ -1,0 +1,199 @@
+namespace sisyphus
+
+priv fn rel(name: str, version: str, next: str, bump: Option<Bump>, private: bool) -> Released {
+    Released { pkg: Package { name: name.clone(), version: version.clone(), file: "packages/$name/package.json", private }, bump, new_version: .Some(next.clone()) }
+}
+
+priv fn info(hash: str, kind: str, message: str, scope: Option<str>, body: Option<str>, packages: [str]) -> StoneCommit {
+    let scoped: str = match scope {
+        .Some(s) => "$kind($s)",
+        .None => kind.clone(),
+    }
+    let names: Vec<str> = []
+    for p in packages {
+        names.push(p.clone())
+    }
+    stone_commit(hash, "$scoped: $message", move body.clone(), kind, move scope.clone(), message, move names)
+}
+
+priv fn sections() -> Vec<(str, str)> {
+    default_config().changelog.sections
+}
+
+priv fn digest_fixture() -> (Released, Released, Vec<Stone>) {
+    let core = rel("@app/core", "1.0.0", "2.0.0", .Some(Bump.Major), false)
+    let cli = rel("@app/cli", "1.0.0", "1.0.1", .Some(Bump.Patch), false)
+    cli.pkg.deps = [WorkspaceDep { name: "@app/core", kind: "dependencies", specifier: "^1.0.0" }]
+    let breaking = info("aaaaaaa", "feat", "move the config", .Some("core"), .Some("BREAKING CHANGE: the config file moved\nto a new folder.\n\nMore context."), ["@app/core", "@app/missing"])
+    breaking = stone_commit("aaaaaaa", "feat(core)!: move the config", move breaking.body.clone(), "feat", move .Some("core"), "move the config", move ["@app/core", "@app/missing"])
+    let feature = info("bbbbbbb", "feat", "add retries", .None, .None, ["@app/core", "@app/cli"])
+    let fix = info("ccccccc", "fix", "close the socket", .Some("core"), .None, ["@app/core"])
+    let stones: Vec<Stone> = [
+        Stone { id: "0001-aaaaaaaa", message: "Breaking changes", commits: [breaking, feature.clone()], major: ["@app/core"] },
+        Stone { id: "0002-bbbbbbbb", message: "Bug fixes", commits: [feature, fix], patch: ["@app/core"] },
+        Stone { id: "0003-cccccccc", message: "Tidy the readme", patch: ["@app/cli"] },
+    ]
+    (core, cli, stones)
+}
+
+test "summary: the version list puts public packages first, keeps release order in a tier and counts the rest" {
+    let packages = [
+        rel("@app/tools", "0.3.0", "0.4.0", .Some(Bump.Patch), true),
+        rel("@app/cli", "1.0.0", "1.0.1", .Some(Bump.Patch), false),
+        rel("@app/core", "1.0.0", "2.0.0", .Some(Bump.Major), false),
+        rel("@app/web", "1.0.0", "1.1.0", .Some(Bump.Minor), false),
+        rel("@app/docs", "1.0.0", "1.0.1", .Some(Bump.Patch), false),
+    ]
+    assert format_version_list(packages, SUBJECT_MAX_PACKAGES) == "@app/core@2.0.0, @app/web@1.1.0, @app/cli@1.0.1 +2 more"
+    let two = [rel("@app/a", "1.0.0", "1.1.0", .None, false), rel("@app/b", "1.0.0", "1.1.0", .None, false)]
+    assert format_version_list(two, 2) == "@app/a@1.1.0, @app/b@1.1.0"
+}
+
+test "summary: subject templates expand their placeholders and keep dollar sequences literal" {
+    let packages = [rel("@app/core", "1.0.0", "1.1.0", .None, false), rel("@app/cli", "2.0.0", "2.0.1", .None, false)]
+    assert expand_subject_template("chore(release): {message}", "Features; Bug fixes", packages) == "chore(release): Features; Bug fixes"
+    assert expand_subject_template("release {packages}", "x", packages) == "release @app/core, @app/cli"
+    assert expand_subject_template("chore(release): {versions}", "x", packages) == "chore(release): @app/core@1.1.0, @app/cli@2.0.1"
+    assert expand_subject_template("{message}", "fix $$& handling", packages) == "fix $$& handling"
+}
+
+test "summary: release PR titles cap the list at three entries" {
+    let two = [rel("@app/core", "1.0.0", "1.1.0", .None, false), rel("@app/cli", "2.0.0", "2.0.1", .None, false)]
+    assert build_release_pr_title("chore(release):", two) == "chore(release): @app/core@1.1.0, @app/cli@2.0.1"
+    let five: Vec<Released> = []
+    for n in ["a", "b", "c", "d", "e"] {
+        five.push(rel("@app/$n", "1.0.0", "1.0.1", .None, false))
+    }
+    assert build_release_pr_title("chore(release):", five) == "chore(release): @app/a@1.0.1, @app/b@1.0.1, @app/c@1.0.1 +2 more"
+    assert release_pr_title(two) == "chore(release): @app/core@1.1.0, @app/cli@2.0.1"
+}
+
+test "summary: groups put breaking changes first and merge a repeated commit once" {
+    let (core, cli, stones) = digest_fixture()
+    let d = release_digest(stones, [core, cli], sections())
+    let headings: Vec<str> = []
+    for g in d.groups {
+        headings.push(g.heading.clone())
+    }
+    assert headings == ["Breaking changes", "Features", "Bug fixes", "Other changes"]
+    assert d.groups[1].changes.len() == 1 && d.groups[1].changes[0].packages == ["@app/core", "@app/cli"]
+    assert d.groups[0].changes[0].notes == ["the config file moved to a new folder."]
+    assert d.groups[0].changes[0].packages == ["@app/core"]
+}
+
+test "summary: each package says why it is released" {
+    let (core, cli, stones) = digest_fixture()
+    let d = release_digest(stones, [core.clone(), cli.clone()], sections())
+    assert d.packages[0].name == "@app/core" && d.packages[0].reason == "3 changes, 1 breaking"
+    assert d.packages[1].name == "@app/cli" && d.packages[1].reason == "2 changes"
+    let fix = info("ccccccc", "fix", "close the socket", .Some("core"), .None, ["@app/core"])
+    let only_core = [Stone { id: "0001-aaaaaaaa", message: "Bug fixes", commits: [fix], patch: ["@app/core"] }]
+    let other = release_digest(only_core, [core.clone(), cli], sections())
+    assert other.packages[1].reason == "updated @app/core"
+    let stray = [Stone { id: "0001-aaaaaaaa", message: "Unrelated", patch: ["@app/other"] }]
+    assert release_digest(stray, [core], sections()).groups.is_empty()
+}
+
+test "summary: the commit body lists the packages and then the changes under their headings" {
+    let core = rel("@app/core", "1.0.0", "1.1.0", .Some(Bump.Minor), false)
+    let feature = info("bbbbbbb", "feat", "add retries", .None, .None, ["@app/core"])
+    let stones = [Stone { id: "0001-aaaaaaaa", message: "Features", commits: [feature], minor: ["@app/core"] }]
+    assert release_commit_body(release_digest(stones, [core], sections())) == "- @app/core@1.1.0\n\nFeatures\n- add retries [core]"
+    let bare = rel("@app/core", "1.0.0", "1.0.1", .None, false)
+    assert release_commit_body(release_digest([], [bare], sections())) == "- @app/core@1.0.1"
+}
+
+test "summary: change lines prefer the scope and shorten up to three package names" {
+    assert format_change_line(ReleaseChange { scope: .Some("core"), message: "m", packages: ["@a/x"] }) == "core: m"
+    assert format_change_line(ReleaseChange { scope: .Some(""), message: "m", packages: [] }) == "m"
+    assert format_change_line(ReleaseChange { message: "m", packages: ["@a/w", "x", "@b/y", "@c/z"] }) == "m [w, x, y +1]"
+    assert format_change_line(ReleaseChange { message: "m", packages: ["@/odd"] }) == "m [@/odd]"
+}
+
+test "summary: long breaking notes are cut at 240 UTF-16 code units as JavaScript cuts them" {
+    let ascii = ""
+    for _ in 0..300 {
+        ascii.push("a")
+    }
+    let cut = truncate_note(ascii)
+    assert utf16_len(cut) == 240 && cut.ends_with("…")
+    let wide = ""
+    for _ in 0..130 {
+        wide.push("ż😀")
+    }
+    let w = truncate_note(wide)
+    assert utf16_len(w) <= 240 && w.ends_with("…") && w.starts_with("ż😀ż😀")
+    assert truncate_note("short") == "short"
+    let spaced = ""
+    for _ in 0..238 {
+        spaced.push("a")
+    }
+    spaced.push("   tail")
+    assert truncate_note(spaced) == "${spaced[..238]}…"
+}
+
+priv fn pr_fixture_json() -> str {
+    "{\"stones\":[{\"id\":\"0001-aaaaaaaa\",\"message\":\"Breaking changes\",\"major\":[\"@app/core\"],\"commits\":[{\"hash\":\"aaaaaaa\",\"subject\":\"feat(core)!: move the config\",\"body\":\"BREAKING CHANGE: the config file moved\\nto a new folder.\",\"type\":\"feat\",\"scope\":\"core\",\"message\":\"move the config\",\"packages\":[\"@app/core\"]},{\"hash\":\"bbbbbbb\",\"subject\":\"feat: add retries ✨\",\"type\":\"feat\",\"message\":\"add retries ✨\",\"packages\":[\"@app/core\",\"@app/cli\",\"@app/web\",\"@app/docs\"]}]},{\"id\":\"0002-bbbbbbbb\",\"message\":\"Bug fixes\",\"patch\":[\"@app/core\"],\"commits\":[{\"hash\":\"ccccccc\",\"subject\":\"fix(core): close the socket\",\"type\":\"fix\",\"scope\":\"core\",\"message\":\"close the socket\",\"packages\":[\"@app/core\"]},{\"hash\":\"ddddddd\",\"subject\":\"perf: faster\",\"type\":\"perf\",\"message\":\"faster\",\"packages\":[\"@app/web\"]}]},{\"id\":\"0003-cccccccc\",\"message\":\"Tidy the readme\",\"patch\":[\"@app/cli\"]}],\"packages\":[{\"name\":\"@app/core\",\"version\":\"1.0.0\",\"newVersion\":\"2.0.0\",\"bump\":\"major\",\"isPrivate\":false,\"deps\":[]},{\"name\":\"@app/cli\",\"version\":\"1.0.0\",\"newVersion\":\"1.0.1\",\"bump\":\"patch\",\"isPrivate\":false,\"deps\":[{\"kind\":\"dependencies\",\"name\":\"@app/core\",\"specifier\":\"workspace:^\"}]},{\"name\":\"@app/tools\",\"version\":\"0.1.0\",\"newVersion\":\"0.1.1\",\"bump\":\"dependency\",\"isPrivate\":true,\"deps\":[{\"kind\":\"devDependencies\",\"name\":\"@app/cli\",\"specifier\":\"workspace:*\"}]},{\"name\":\"@app/web\",\"version\":\"3.0.0\",\"newVersion\":\"3.0.1\",\"bump\":\"patch\",\"isPrivate\":false,\"deps\":[]},{\"name\":\"@app/docs\",\"version\":\"0.0.1\",\"newVersion\":\"0.0.2\",\"isPrivate\":false,\"deps\":[]}],\"carried\":{\"commit\":\"0123456789abcdef0123456789abcdef01234567\",\"timestamp\":\"2026-07-21T12-34-56-789Z\",\"reason\":\"ReleaseSourceChanged\",\"packages\":[{\"name\":\"@app/core\",\"version\":\"1.0.0\"}]},\"release\":{\"tags\":true,\"npm\":true,\"createRelease\":false},\"source\":{\"base\":\"main\",\"commit\":\"fedcba9876543210fedcba9876543210fedcba98\"}}"
+}
+
+priv fn released_from_json(doc: std.json.Value) -> Vec<Released> fails { Fault } {
+    let out: Vec<Released> = []
+    let .Some(list) = field(doc, "packages") else { return out }
+    let .List { items } = list else { return out }
+    for i in 0..items.len() {
+        let p = items[i]
+        let name = str_field(p, "name")
+        let deps: Vec<WorkspaceDep> = []
+        if field(p, "deps") is .Some(.List { items: ds }) {
+            for j in 0..ds.len() {
+                deps.push(WorkspaceDep { name: str_field(ds[j], "name"), kind: str_field(ds[j], "kind"), specifier: str_field(ds[j], "specifier") })
+            }
+        }
+        let bump_text = str_field(p, "bump")
+        let bump: Option<Bump> = if bump_text.is_empty() { .None } else { .Some(parse_bump(bump_text)?) }
+        let private: bool = field(p, "isPrivate") is .Some(.Bool(true))
+        out.push(Released { pkg: Package { name: name.clone(), version: str_field(p, "version"), file: "packages/$name/package.json", private, deps }, bump, new_version: .Some(str_field(p, "newVersion")) })
+    }
+    out
+}
+
+priv fn stones_from_json(doc: std.json.Value) -> Vec<Stone> fails { Fault } {
+    let out: Vec<Stone> = []
+    let .Some(list) = field(doc, "stones") else { return out }
+    let .List { items } = list else { return out }
+    for i in 0..items.len() {
+        out.push(stone_from_json(str_field(items[i], "id"), items[i])?)
+    }
+    out
+}
+
+test "summary: the release PR body and commit message match the TypeScript text byte for byte" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("sis-summary-interop")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let repo = checkout_root()?
+        let input = "${t.path()}/input.json"
+        put(input, pr_fixture_json())?
+        let doc = doc_of(pr_fixture_json())
+        let packages = released_from_json(doc)?
+        let stones = stones_from_json(doc)?
+        let context = ReleasePrContext {
+            carried: .Some(UnpublishedRelease { commit: "0123456789abcdef0123456789abcdef01234567", timestamp: "2026-07-21T12-34-56-789Z", reason: "ReleaseSourceChanged", packages: [("@app/core", "1.0.0")] }),
+            sections: sections(),
+            release: ReleaseConfig { tags: true, npm: true },
+            source_base: "main",
+            source_commit: "fedcba9876543210fedcba9876543210fedcba98",
+        }
+        let src = "$repo/packages/sisyphus/src"
+        let script = "import { Package, Stone } from ${quote("$src/domain")};\nimport { buildReleaseCommitMessage, buildReleasePrBody } from ${quote("$src/commands/roll-pr-body.ts")};\nimport { SISYPHUS_DEFAULT_CONFIG } from ${quote("$src/constants.ts")};\nconst input = JSON.parse(await Bun.file(${quote(input)}).text());\nconst stones = input.stones.map((s) => Stone.fromJson(s));\nconst packages = input.packages.map((p) => new Package({ bump: p.bump, file: `packages/$${p.name}/package.json`, isPrivate: p.isPrivate, name: p.name, newVersion: p.newVersion, version: p.version, workspaceDependencies: p.deps }));\nconst context = { carried: input.carried, release: input.release, sections: SISYPHUS_DEFAULT_CONFIG.changelog.sections, source: input.source };\nconsole.log(JSON.stringify({ body: buildReleasePrBody(packages, stones, context), message: buildReleaseCommitMessage(packages, stones, context) }));"
+        provide { Child.Fixed(bun_env(t.path())) } {
+            let expected = doc_of(bun_eval(t.path(), script)?)
+            let body = release_pr_body(packages, stones, context)
+            let message = release_commit_message(packages, stones, context)
+            assert body == str_field(expected, "body")
+            assert message == str_field(expected, "message")
+            assert body.contains("| `@app/tools` (private) | 0.1.0 → 0.1.1 | dependency | updated @app/cli |")
+            assert body.contains("| `@app/docs` | 0.0.1 → 0.0.2 | none |")
+        }
+    }
+}

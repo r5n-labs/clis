@@ -15,7 +15,7 @@ priv fn try_run(root: str, own: OwnProcess) -> str needs { std.sys.Fs, std.sys.P
     }
 }
 
-priv fn fixture_repo(dir: str) -> str needs { std.sys.Process, Child } fails { Fault } {
+priv fn fixture_repo(dir: str) -> str needs { std.sys.Fs, std.sys.Process, Child } fails { Fault } {
     init_repo(dir)?
     tgit(dir, ["rev-parse", "--show-toplevel"])?
 }

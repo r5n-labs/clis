@@ -1,0 +1,196 @@
+namespace sisyphus
+
+priv const PREPARED_AT: str = "2026-07-21T12-34-56-789Z"
+priv const PREPARED_STONE: str = "{\"id\":\"0001-aaaaaaaa\",\"message\":\"fix\",\"patch\":[\"@app/core\"]}"
+
+priv fn manifest(name: str, version: str) -> str {
+    "{\"name\":${quote(name)},\"version\":${quote(version)}}\n"
+}
+
+priv fn current_json(c: CurrentRelease) -> std.json.Value {
+    let packages = std.json.object()
+    for p in c.packages {
+        let r = std.json.object()
+        r.push("newVersion", jstr(p.1.new_version))
+        r.push("oldVersion", jstr(p.1.old_version))
+        packages.push(p.0, r.finish())
+    }
+    let o = std.json.object()
+    o.push("packages", packages.finish())
+    o.push("planHash", jstr(c.plan_hash))
+    o.push("sourceHash", jstr(c.source_hash))
+    o.push("stoneIds", jstrs(c.stone_ids))
+    o.push("timestamp", jstr(c.timestamp))
+    o.finish()
+}
+
+priv fn write_current(root: str, c: CurrentRelease) needs { std.sys.Fs } fails { std.sys.IoError } {
+    let doc = std.json.object()
+    doc.push("currentRelease", current_json(c))
+    put("$root/.sisyphus/config.json", std.json.encode_pretty(doc.finish()))?
+}
+
+/// A repository whose `currentRelease` records `releases` (`(name, old, new)`) from the archived
+/// stone `stone`, with `@app/core` and `@app/cli` at `versions` in the workspace.
+priv fn prepared_repo(dir: str, versions: [(str, str)], releases: [(str, str, str)], stone: str) -> str needs { std.sys.Fs, std.sys.Process, Child } fails { Fault, std.sys.IoError } {
+    let root = "$dir/repo"
+    put("$root/package.json", "{\"name\":\"fixture\",\"private\":true,\"workspaces\":[\"packages/*\"]}\n")?
+    for v in versions {
+        put("$root/packages/${fixture_dir_name(v.0)}/package.json", manifest(v.0, v.1))?
+    }
+    put("$root/.sisyphus/released/$PREPARED_AT/0001-aaaaaaaa.json", stone)?
+    put("$root/.sisyphus/config.json", "{}\n")?
+    init_repo(root)?
+    let _ = tgit(root, ["add", "-A"])?
+    let _ = tgit(root, ["commit", "-q", "-m", "release"])?
+    let config = load_config(root)?
+    let current = CurrentRelease { source_hash: hash_release_source(root, metadata_paths(root, config))?, stone_ids: ["0001-aaaaaaaa"], timestamp: PREPARED_AT }
+    for r in releases {
+        current.packages.push((r.0.clone(), PackageRelease { old_version: r.1.clone(), new_version: r.2.clone() }))
+    }
+    let warnings: Vec<str> = []
+    let stones = released_stones(root, config, PREPARED_AT, .None, mut warnings)?
+    current.plan_hash = hash_release_plan(current, stones)
+    write_current(root, current)?
+    root
+}
+
+priv fn load_at(root: str) -> Result<PreparedRelease, Fault> needs { std.sys.Process, std.sys.Fs, std.sys.Clock, Child } {
+    try {
+        let config = load_config(root)?
+        load_prepared_release(root, config)?
+    }
+}
+
+priv fn core_only() -> Vec<(str, str, str)> {
+    [("@app/core", "1.0.0", "1.0.1")]
+}
+
+test "prepared: a prepared release loads with its stones and packages at the prepared versions" {
+    provide { std.sys.Host } {
+        provide { Child.Fixed(git_test_env()) } {
+            let t = std.r#test.TempDir.with_prefix("sis-prepared")?
+            defer std.r#test.TempDir.close_quiet(move t)
+            let root = prepared_repo(t.path(), [("@app/core", "1.0.1")], core_only(), PREPARED_STONE)?
+            let p = load_at(root)?
+            assert p.stones.len() == 1 && p.stones[0].id == "0001-aaaaaaaa"
+            assert p.packages.len() == 1 && p.packages[0].pkg.name == "@app/core" && p.packages[0].pkg.version == "1.0.0"
+            assert p.packages[0].new_version == .Some("1.0.1") && p.packages[0].bump.is_none()
+            assert p.current.timestamp == PREPARED_AT
+        }
+    }
+}
+
+test "prepared: a missing or empty currentRelease is not prepared" {
+    provide { std.sys.Host } {
+        provide { Child.Fixed(git_test_env()) } {
+            let t = std.r#test.TempDir.with_prefix("sis-prepared-none")?
+            defer std.r#test.TempDir.close_quiet(move t)
+            let root = prepared_repo(t.path(), [("@app/core", "1.0.1")], [], PREPARED_STONE)?
+            let empty = fault_of(load_at(root))
+            assert empty.tag == "ReleaseNotPrepared" && empty.message == "No packages in currentRelease" && empty.hint == "The release config appears to be empty"
+            put("$root/.sisyphus/config.json", "{}\n")?
+            let none = fault_of(load_at(root))
+            assert none.tag == "ReleaseNotPrepared" && none.message == "No currentRelease found in config" && none.hint == "Run `sis roll --pr` first to prepare a release"
+            assert !is_stale_release(none)
+        }
+    }
+}
+
+test "prepared: a checkout whose source moved is refused as stale" {
+    provide { std.sys.Host } {
+        provide { Child.Fixed(git_test_env()) } {
+            let t = std.r#test.TempDir.with_prefix("sis-prepared-source")?
+            defer std.r#test.TempDir.close_quiet(move t)
+            let root = prepared_repo(t.path(), [("@app/core", "1.0.1")], core_only(), PREPARED_STONE)?
+            put("$root/later.ts", "moved on\n")?
+            let f = fault_of(load_at(root))
+            assert f.tag == "ReleaseSourceChanged" && f.message == "Current checkout does not match the prepared release source"
+            assert f.hint == "The base branch moved after the release PR was cut, so this release can never be published; the next `sis roll --pr` on the base branch carries its stones into a new release PR"
+            assert is_stale_release(f)
+        }
+    }
+}
+
+test "prepared: archived stones that are missing, unexpected or tampered refuse the plan" {
+    provide { std.sys.Host } {
+        provide { Child.Fixed(git_test_env()) } {
+            let t = std.r#test.TempDir.with_prefix("sis-prepared-plan")?
+            defer std.r#test.TempDir.close_quiet(move t)
+            let root = prepared_repo(t.path(), [("@app/core", "1.0.1")], core_only(), PREPARED_STONE)?
+            let archive = "$root/.sisyphus/released/$PREPARED_AT"
+            put("$archive/0001-aaaaaaaa.json", "{\"id\":\"0001-aaaaaaaa\",\"message\":\"tampered\",\"patch\":[\"@app/core\"]}")?
+            let tampered = fault_of(load_at(root))
+            assert tampered.tag == "ReleasePlanChanged" && tampered.message == "Prepared release plan has changed" && tampered.hint == "Recreate the release PR before publishing"
+            put("$archive/0002-bbbbbbbb.json", PREPARED_STONE)?
+            let extra = fault_of(load_at(root))
+            assert extra.tag == "ReleasePlanChanged" && extra.message == "Released stone archive $PREPARED_AT does not match currentRelease: expected 0001-aaaaaaaa.json, found 0001-aaaaaaaa.json, 0002-bbbbbbbb.json"
+            std.sys.Fs.remove_tree(archive)?
+            let gone = fault_of(load_at(root))
+            assert gone.tag == "ReleasePlanChanged" && gone.message == "No archived stones found for currentRelease"
+        }
+    }
+}
+
+test "prepared: workspace versions must be the prepared ones" {
+    provide { std.sys.Host } {
+        provide { Child.Fixed(git_test_env()) } {
+            let t = std.r#test.TempDir.with_prefix("sis-prepared-versions")?
+            defer std.r#test.TempDir.close_quiet(move t)
+            let behind = prepared_repo("${t.path()}/a", [("@app/core", "1.0.0")], core_only(), PREPARED_STONE)?
+            let f = fault_of(load_at(behind))
+            assert f.tag == "ReleaseVersionMismatch" && f.message == "Package @app/core is at 1.0.0, but currentRelease expects 1.0.1" && f.hint == "Check out the exact release commit before publishing"
+            let gone = prepared_repo("${t.path()}/b", [("@app/core", "1.0.1")], [("@app/gone", "1.0.0", "1.0.1")], PREPARED_STONE)?
+            let g = fault_of(load_at(gone))
+            assert g.tag == "ReleaseVersionMismatch" && g.message == "Package @app/gone from currentRelease is missing from the workspace" && g.hint.is_empty()
+            assert is_stale_release(g)
+        }
+    }
+}
+
+test "prepared: archived stones must name and produce the prepared packages" {
+    provide { std.sys.Host } {
+        provide { Child.Fixed(git_test_env()) } {
+            let t = std.r#test.TempDir.with_prefix("sis-prepared-archive")?
+            defer std.r#test.TempDir.close_quiet(move t)
+            let more = prepared_repo("${t.path()}/a", [("@app/core", "1.0.1"), ("@app/cli", "2.0.1")], [("@app/core", "1.0.0", "1.0.1"), ("@app/cli", "2.0.0", "2.0.1")], PREPARED_STONE)?
+            let m = fault_of(load_at(more))
+            assert m.tag == "ReleasePlanChanged" && m.message == "Archived stones do not match currentRelease packages"
+            let other = prepared_repo("${t.path()}/b", [("@app/core", "1.0.2")], [("@app/core", "1.0.0", "1.0.2")], PREPARED_STONE)?
+            let o = fault_of(load_at(other))
+            assert o.tag == "ReleasePlanChanged" && o.message == "Archived stones do not produce @app/core@1.0.2" && o.hint == "Recreate the release PR before publishing"
+        }
+    }
+}
+
+test "prepared: snapshot versions are checked without their date stamp, and another channel is refused" {
+    provide { std.sys.Host } {
+        provide { Child.Fixed(git_test_env()) } {
+            let t = std.r#test.TempDir.with_prefix("sis-prepared-snapshot")?
+            defer std.r#test.TempDir.close_quiet(move t)
+            let snapshot_stone = "{\"id\":\"0001-aaaaaaaa\",\"message\":\"nightly\",\"snapshot\":[\"@app/core\"]}"
+            let earlier = "0.0.0-nightly-20250101000000"
+            let stamped = prepared_repo("${t.path()}/a", [("@app/core", earlier.clone())], [("@app/core", "1.0.0", earlier.clone())], snapshot_stone)?
+            let p = load_at(stamped)?
+            assert p.packages[0].new_version == .Some(earlier)
+            let other = "0.0.0-canary-20250101000000"
+            let channel = prepared_repo("${t.path()}/b", [("@app/core", other.clone())], [("@app/core", "1.0.0", other.clone())], snapshot_stone)?
+            let f = fault_of(load_at(channel))
+            assert f.tag == "ReleasePlanChanged" && f.message == "Archived stones do not produce @app/core@$other"
+        }
+    }
+}
+
+test "prepared: the TypeScript version loads a release Blood prepared" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("sis-prepared-interop")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let repo = checkout_root()?
+        provide { Child.Fixed(bun_env(t.path())) } {
+            let root = prepared_repo(t.path(), [("@app/core", "1.0.1")], core_only(), PREPARED_STONE)?
+            let src = "$repo/packages/sisyphus/src"
+            let script = "import { loadPreparedRelease } from ${quote("$src/services/prepared-release.ts")};\nimport { createSisyphusConfig } from ${quote("$src/commands/config.ts")};\nconst p = await loadPreparedRelease(createSisyphusConfig(\".sisyphus/config.json\"));\nconsole.log(p.packages.map((pkg) => `$${pkg.name}@$${pkg.version}->$${pkg.newVersion}`).join(\",\"), p.stones.map((s) => s.id).join(\",\"));"
+            assert bun_eval(root, script)? == "@app/core@1.0.0->1.0.1 0001-aaaaaaaa"
+        }
+    }
+}

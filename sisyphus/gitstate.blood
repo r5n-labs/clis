@@ -18,7 +18,7 @@ priv fn in_context(context: str, r: GitResult) -> Fault {
     Fault { tag: "Error", message, hint: "", causes: [detail] }
 }
 
-priv fn git_in_context(cwd: str, args: [str], context: str) -> str needs { std.sys.Process, Child } fails { Fault } {
+priv fn git_in_context(cwd: str, args: [str], context: str) -> str needs { std.sys.Fs, std.sys.Process, Child } fails { Fault } {
     let r = git_run(cwd, args)?
     if !r.ok { fail in_context(context, r) }
     r.stdout
@@ -30,14 +30,14 @@ priv fn literal_pathspec(path: str) -> str {
 }
 
 /// The commit `HEAD` names.
-priv fn head_commit(root: str) -> str needs { std.sys.Process, Child } fails { Fault } {
+priv fn head_commit(root: str) -> str needs { std.sys.Fs, std.sys.Process, Child } fails { Fault } {
     let commit = js_trim(git_in_context(root, ["rev-parse", "HEAD"], "Failed to resolve release commit")?)
     if commit.is_empty() { fail fault("Error", "Release commit is empty", "") }
     commit
 }
 
 /// The branch `HEAD` is on (`refs/heads/...`), or `.None` when it is detached.
-priv fn head_reference(root: str) -> Option<str> needs { std.sys.Process, Child } fails { Fault } {
+priv fn head_reference(root: str) -> Option<str> needs { std.sys.Fs, std.sys.Process, Child } fails { Fault } {
     let r = git_run(root, ["symbolic-ref", "-q", "HEAD"])?
     if r.code == 1 { return .None }
     if !r.ok { fail fault(EXIT_TAG, "Failed to resolve the current Git reference", "") }
@@ -46,7 +46,7 @@ priv fn head_reference(root: str) -> Option<str> needs { std.sys.Process, Child 
 }
 
 /// The object `reference` names, or `.None` when it names nothing.
-priv fn resolve_ref(root: str, reference: str) -> Option<str> needs { std.sys.Process, Child } fails { Fault } {
+priv fn resolve_ref(root: str, reference: str) -> Option<str> needs { std.sys.Fs, std.sys.Process, Child } fails { Fault } {
     let r = git_run(root, ["rev-parse", "--verify", reference.clone()])?
     if !r.ok { return .None }
     let oid = js_trim(r.stdout)
@@ -54,17 +54,12 @@ priv fn resolve_ref(root: str, reference: str) -> Option<str> needs { std.sys.Pr
 }
 
 /// Whether the repository holds the commit `oid`.
-priv fn has_commit(root: str, oid: str) -> bool needs { std.sys.Process, Child } fails { Fault } {
+priv fn has_commit(root: str, oid: str) -> bool needs { std.sys.Fs, std.sys.Process, Child } fails { Fault } {
     git_run(root, ["cat-file", "-e", "$oid^{commit}"])?.ok
 }
 
-priv fn git_bytes(root: str, args: [str]) -> Vec<u8> needs { std.sys.Process, Child } fails { Fault } {
-    let cmd = std.sys.command("git")
-    for a in args {
-        cmd.args.push(a.clone())
-    }
-    cmd.cwd = root.clone()
-    cmd.env = Child.env()
+priv fn git_bytes(root: str, args: [str]) -> Vec<u8> needs { std.sys.Fs, std.sys.Process, Child } fails { Fault } {
+    let cmd = child_command("git", args, root)
     let out = std.sys.run_bytes(cmd, GIT_OUTPUT_LIMIT) catch {
         std.sys.IoError { kind, .. } => fail Fault { tag: GIT_TAG, message: "Could not run git ${join(args, " ")}: ${kind.message()}", hint: "Install git and make sure it is on PATH", causes: [kind.message()] },
     }
@@ -76,7 +71,7 @@ priv fn git_bytes(root: str, args: [str]) -> Vec<u8> needs { std.sys.Process, Ch
 }
 
 /// A digest of everything uncommitted in `paths`: their status, staged and unstaged changes.
-priv fn owned_fingerprint(root: str, paths: [str]) -> str needs { std.sys.Process, Child } fails { Fault } {
+priv fn owned_fingerprint(root: str, paths: [str]) -> str needs { std.sys.Fs, std.sys.Process, Child } fails { Fault } {
     let specs: Vec<str> = []
     for p in paths {
         specs.push(literal_pathspec(p))
@@ -139,7 +134,7 @@ priv fn validate_owned_paths(paths: [str], root: str) needs { std.sys.Fs } fails
 }
 
 /// Takes the owned paths out of the index again.
-priv fn unstage_owned_paths(root: str, paths: [str]) needs { std.sys.Process, Child } fails { Fault } {
+priv fn unstage_owned_paths(root: str, paths: [str]) needs { std.sys.Fs, std.sys.Process, Child } fails { Fault } {
     let args: Vec<str> = ["reset", "--quiet", "HEAD", "--"]
     for p in paths {
         args.push(literal_pathspec(p))
@@ -168,7 +163,7 @@ priv fn status_paths(output: str) -> Vec<str> {
 }
 
 /// The paths with uncommitted changes anywhere in the repository except `excluded`.
-priv fn list_uncommitted_sources(root: str, excluded: [str]) -> Vec<str> needs { std.sys.Process, Child } fails { Fault } {
+priv fn list_uncommitted_sources(root: str, excluded: [str]) -> Vec<str> needs { std.sys.Fs, std.sys.Process, Child } fails { Fault } {
     let args: Vec<str> = ["status", "--porcelain=v1", "-z", "--untracked-files=all", "--ignore-submodules=none", "--", ":/"]
     for p in excluded {
         args.push(":(exclude,top,literal)$p")
@@ -178,7 +173,7 @@ priv fn list_uncommitted_sources(root: str, excluded: [str]) -> Vec<str> needs {
 
 /// Puts the release references back in one transaction: the branch (or `HEAD`) to the commit
 /// before the release, and each created tag deleted while it still names its target.
-priv fn update_rollback_refs(root: str, created: Option<CreatedCommit>, tags: [str], targets: [(str, str)]) needs { std.sys.Process, Child } fails { Fault } {
+priv fn update_rollback_refs(root: str, created: Option<CreatedCommit>, tags: [str], targets: [(str, str)]) needs { std.sys.Fs, std.sys.Process, Child } fails { Fault } {
     let commands: Vec<str> = []
     if created is .Some(c) { commands.push("update ${c.reference ?? "HEAD"} ${c.base} ${c.oid}") }
     for tag in tags {
@@ -188,12 +183,7 @@ priv fn update_rollback_refs(root: str, created: Option<CreatedCommit>, tags: [s
     }
     if commands.is_empty() { return }
     let input = "start\n${join(commands, "\n")}\nprepare\ncommit\n"
-    let cmd = std.sys.command("git")
-    for a in ["update-ref", "--stdin"] {
-        cmd.args.push(a.clone())
-    }
-    cmd.cwd = root.clone()
-    cmd.env = Child.env()
+    let cmd = child_command("git", ["update-ref", "--stdin"], root)
     let context = "Failed to atomically restore release refs"
     let child = std.sys.spawn_stdin(cmd) catch {
         std.sys.IoError { kind, .. } => fail Fault { tag: "Error", message: "$context: ${kind.message()}", hint: "", causes: [kind.message()] },

@@ -1,0 +1,188 @@
+namespace sisyphus
+
+priv fn sis_meta() -> Vec<str> {
+    [".sisyphus"]
+}
+
+/// A repository at `<dir>/repo` with `files` written and added, committed when `commit` is set.
+priv fn source_repo(dir: str, files: [(str, str)], commit: bool) -> str needs { std.sys.Fs, std.sys.Process, Child } fails { Fault, std.sys.IoError } {
+    let root = "$dir/repo"
+    std.sys.Fs.make_dir_all("$root/.sisyphus")?
+    for f in files {
+        put("$root/${f.0}", f.1)?
+    }
+    init_repo(root)?
+    let _ = tgit(root, ["add", "-A"])?
+    if commit { let _ = tgit(root, ["commit", "-q", "-m", "init"])? }
+    root
+}
+
+priv fn is_hex64(text: str) -> bool {
+    text.len() == 64 && is_object_id(text)
+}
+
+test "source: the hash follows the source and its executable bit and ignores Sisyphus metadata" {
+    provide { std.sys.Host } {
+        provide { Child.Fixed(git_test_env()) } {
+            let t = std.r#test.TempDir.with_prefix("sis-source-basic")?
+            defer std.r#test.TempDir.close_quiet(move t)
+            let root = source_repo(t.path(), [("source.ts", "export const value = 1;\n"), (".sisyphus/config.json", "{\"stones\":[]}\n")], false)?
+            let initial = hash_release_source(root, sis_meta())?
+            assert is_hex64(initial)
+            put("$root/.sisyphus/config.json", "{\"stones\":[\"pending\"]}\n")?
+            assert hash_release_source(root, sis_meta())? == initial
+            put("$root/source.ts", "export const value = 2;\n")?
+            assert hash_release_source(root, sis_meta())? != initial
+            put("$root/source.ts", "export const value = 1;\n")?
+            assert hash_release_source(root, sis_meta())? == initial
+            chmod("755", "$root/source.ts")?
+            assert hash_release_source(root, sis_meta())? != initial
+        }
+    }
+}
+
+test "source: a relocated Sisyphus directory, stones directory and config stay out of the hash" {
+    provide { std.sys.Host } {
+        provide { Child.Fixed(git_test_env()) } {
+            let t = std.r#test.TempDir.with_prefix("sis-source-relocated")?
+            defer std.r#test.TempDir.close_quiet(move t)
+            let root = source_repo(t.path(), [("source.ts", "export const value = 1;\n"), ("release/stones/0001-pending.json", "{\"id\":\"0001-pending\"}\n"), ("release-meta/released/.keep", "")], false)?
+            let config = default_config()
+            config.sisyphus_dir = "release-meta"
+            config.stones_path = .Some("release/stones")
+            let meta = metadata_paths(root, config)
+            assert meta == ["$root/release-meta", "$root/release/stones", "$root/.sisyphus/config.json"]
+            let initial = hash_release_source(root, meta)?
+            std.sys.Fs.remove("$root/release/stones/0001-pending.json")?
+            put("$root/release-meta/released/0001-pending.json", "{\"id\":\"0001-pending\"}\n")?
+            put("$root/.sisyphus/config.json", "{\"lastStone\":{\"commit\":\"abc\"}}\n")?
+            assert hash_release_source(root, meta)? == initial
+            put("$root/source.ts", "export const value = 2;\n")?
+            assert hash_release_source(root, meta)? != initial
+        }
+    }
+}
+
+test "source: absolute metadata paths stay absolute, excluded inside the repository and refused outside" {
+    provide { std.sys.Host } {
+        provide { Child.Fixed(git_test_env()) } {
+            let t = std.r#test.TempDir.with_prefix("sis-source-absolute")?
+            defer std.r#test.TempDir.close_quiet(move t)
+            let root = source_repo(t.path(), [("source.ts", "1\n"), ("meta/stones/0001-a.json", "{}\n")], false)?
+            let config = default_config()
+            config.stones_path = .Some("$root/meta/stones")
+            let meta = metadata_paths(root, config)
+            assert meta[1] == "$root/meta/stones"
+            let initial = hash_release_source(root, meta)?
+            put("$root/meta/stones/0002-b.json", "{}\n")?
+            assert hash_release_source(root, meta)? == initial
+            config.stones_path = .Some("${t.path()}/elsewhere")
+            let outside = fault_of(try hash_release_source(root, metadata_paths(root, config)))
+            assert outside.message == "Release metadata path is outside the repository: ${t.path()}/elsewhere"
+        }
+    }
+}
+
+test "source: release metadata outside the repository is refused" {
+    provide { std.sys.Host } {
+        provide { Child.Fixed(git_test_env()) } {
+            let t = std.r#test.TempDir.with_prefix("sis-source-outside")?
+            defer std.r#test.TempDir.close_quiet(move t)
+            let root = source_repo(t.path(), [], false)?
+            let f = fault_of(try hash_release_source(root, [".sisyphus", "../stones"]))
+            assert f.message == "Release metadata path is outside the repository: ../stones"
+            assert f.hint == "Keep sisyphusDir, stonesPath and the Sisyphus config inside the repository" && f.tag == "Exit"
+            assert fault_of(try hash_release_source(root, ["."])).message == "Release metadata path is outside the repository: ."
+        }
+    }
+}
+
+test "source: a new file hashes as tracked once staged, matching the committed state" {
+    provide { std.sys.Host } {
+        provide { Child.Fixed(git_test_env()) } {
+            let t = std.r#test.TempDir.with_prefix("sis-source-staged")?
+            defer std.r#test.TempDir.close_quiet(move t)
+            let root = source_repo(t.path(), [("source.ts", "export const value = 1;\n")], true)?
+            put("$root/CHANGELOG.md", "# Changelog\n")?
+            let untracked = hash_release_source(root, sis_meta())?
+            let _ = tgit(root, ["add", "CHANGELOG.md"])?
+            let staged = hash_release_source(root, sis_meta())?
+            let _ = tgit(root, ["commit", "-q", "-m", "release"])?
+            assert staged != untracked && hash_release_source(root, sis_meta())? == staged
+        }
+    }
+}
+
+test "source: tracked links are hashed by their target without following them" {
+    provide { std.sys.Host } {
+        provide { Child.Fixed(git_test_env()) } {
+            let t = std.r#test.TempDir.with_prefix("sis-source-link")?
+            defer std.r#test.TempDir.close_quiet(move t)
+            let root = source_repo(t.path(), [], false)?
+            std.sys.Fs.symlink("missing-first-target", "$root/current")?
+            let _ = tgit(root, ["add", "current"])?
+            let initial = hash_release_source(root, sis_meta())?
+            std.sys.Fs.remove("$root/current")?
+            std.sys.Fs.symlink("missing-second-target", "$root/current")?
+            assert hash_release_source(root, sis_meta())? != initial
+            std.sys.Fs.remove("$root/current")?
+            put("$root/current", "now a file")?
+            assert fault_of(try hash_release_source(root, sis_meta())).message == "Release source path does not match Git mode 120000: current"
+        }
+    }
+}
+
+test "source: clean submodules are hashed and dirty, moved or uninitialised ones refused" {
+    provide { std.sys.Host } {
+        provide { Child.Fixed(git_test_env()) } {
+            let t = std.r#test.TempDir.with_prefix("sis-source-gitlink")?
+            defer std.r#test.TempDir.close_quiet(move t)
+            let dir = t.path()
+            let dep = source_repo("$dir/dep", [("source.txt", "clean\n")], true)?
+            let root = source_repo(dir, [], false)?
+            let _ = tgit(root, ["-c", "protocol.file.allow=always", "submodule", "add", "-q", dep.clone(), "vendor/dependency"])?
+            let recorded = tgit(root, ["rev-parse", ":vendor/dependency"])?
+            assert is_hex64(hash_release_source(root, sis_meta())?)
+            let sub = "$root/vendor/dependency"
+            put("$sub/source.txt", "dirty\n")?
+            let dirty = fault_of(try hash_release_source(root, sis_meta()))
+            assert dirty.message == "Release source gitlink is dirty: vendor/dependency" && dirty.hint == "Commit or discard submodule changes before releasing"
+            let _ = tgit(sub, ["-c", "user.name=T", "-c", "user.email=t@example.invalid", "commit", "-q", "-am", "next"])?
+            assert fault_of(try hash_release_source(root, sis_meta())).message == "Release source gitlink does not match the recorded commit: vendor/dependency"
+            let _ = tgit(dir, ["-c", "protocol.file.allow=always", "clone", "-q", dep, "$dir/clone"])?
+            std.sys.Fs.remove_tree(sub)?
+            assert fault_of(try hash_release_source(root, sis_meta())).message == "Release source gitlink is not initialized: vendor/dependency"
+            put("$sub/injected.txt", "not a submodule\n")?
+            assert fault_of(try hash_release_source(root, sis_meta())).message == "Release source gitlink is not initialized: vendor/dependency"
+            std.sys.Fs.remove_tree(sub)?
+            std.sys.Fs.rename("$dir/clone", sub)?
+            let _ = tgit(sub, ["checkout", "-q", recorded])?
+            assert fault_of(try hash_release_source(root, sis_meta())).message == "Release source gitlink is not initialized: vendor/dependency"
+        }
+    }
+}
+
+priv fn frozen_plan() -> CurrentRelease {
+    CurrentRelease { packages: [("@fixture/pkg", PackageRelease { new_version: "1.0.1", old_version: "1.0.0" })], source_hash: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", stone_ids: ["0001-release"], timestamp: "2026-07-21T12-34-56-789Z" }
+}
+
+test "source: the plan hash keeps the frozen TypeScript format and binds packages and stone contents" {
+    let plan = frozen_plan()
+    let stones = [Stone { id: "0001-release", message: "fix: release", patch: ["@fixture/pkg"] }]
+    let hash = hash_release_plan(plan, stones)
+    assert hash == "ff1c21694538f5c8773465432105b6e478cf0ef1ed019f5a0c67b2052d478cbd"
+    let no_packages = plan.clone()
+    no_packages.packages = []
+    assert hash_release_plan(no_packages, stones) != hash
+    let tampered = [Stone { id: "0001-release", message: "tampered", patch: ["@fixture/pkg"] }]
+    assert hash_release_plan(plan, tampered) != hash
+    let with_hash = plan.clone()
+    with_hash.plan_hash = "ignored"
+    assert hash_release_plan(with_hash, stones) == hash
+}
+
+test "source: canonical JSON sorts keys by UTF-16 code units and escapes as JSON.stringify does" {
+    let doc = doc_of("{\"b\":1,\"a\":[true,null,\"x\"],\"\u{FF21}\":0,\"\u{1F600}\":0,\"b\":2,\"10\":0,\"9\":0,\"01\":0,\"4294967295\":0}")
+    assert canonical_json(doc) == "{\"9\":0,\"10\":0,\"01\":0,\"4294967295\":0,\"a\":[true,null,\"x\"],\"b\":2,\"\u{1F600}\":0,\"\u{FF21}\":0}"
+    assert js_json_string("q\"b\\\u{1}\u{8}\u{c}\n\r\t/é\u{7f}") == "\"q\\\"b\\\\\\u0001\\b\\f\\n\\r\\t/é\u{7f}\""
+}

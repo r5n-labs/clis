@@ -30,13 +30,17 @@ Sisyphus rewritten in Blood: one package, namespace `sisyphus`, built to one nat
 | `glob.blood`, `scan.blood` | Bun-style globs and the workspace scan (`Package`, `Workspace`) |
 | `semver.blood`, `bump.blood` | strict versions and precedence; bumps, prerelease channels, snapshots, labels and `apply_stone` (`Bumped`) |
 | `stone.blood`, `stones.blood` | the `Stone` record, its validation, file format and merging; stone files, archives and the commits pending stones cover |
-| `git.blood` | the `Child` service (the environment of subprocesses) and `git_run` / `git_out` |
+| `git.blood` | the `Child` service (the environment of subprocesses), `child_command` (programs found on the child `PATH`) and `git_run` / `git_out` |
 | `commit.blood`, `commits.blood` | conventional commits, breaking footers and notes; reading `git log` and the commit analysis (`CommitGroup`) |
 | `remote.blood`, `changelog.blood` | remote and pull request URLs and commit links; changelog entries, their files and rollback |
 | `graph.blood`, `plan.blood` | dependents (`collect_dependents`), range rules, publish order with cycle breaking and ignore rules; stripping ignored packages, explaining an empty release, predicting versions and stone data from commit groups |
 | `writer.blood` | the format-preserving version writer for `package.json` and its rollback |
 | `proclock.blood`, `runlock.blood` | process identities and liveness, the file lock with stale-owner recovery (the TypeScript protocol and files); the release run lock (`begin_release_run`/`end_release_run`) and the push record |
 | `gitstate.blood` | Git state of a release: `HEAD`, refs, owned-path fingerprint and checks, uncommitted sources, rollback refs |
+| `source.blood`, `planhash.blood` | the release source hash and checkout validation (`ReleaseSource.ts`); the canonical plan hash (`hashReleasePlan`) |
+| `prepared.blood` | loading a prepared release (`currentRelease`) with its stale-release refusals |
+| `summary.blood`, `prbody.blood` | the release digest, version lists and commit body (`Released`); the release PR title, body and commit message |
+| `rollplan.blood` | roll options from flags over config, the plan of a new release and its preview |
 | `*_tests.blood` | tests; `harness_tests.blood` holds the shared helpers |
 
 Keep every file under 1000 lines. A file may not be called `package.blood` or `workspace.blood`: Blood reads those names as manifests. Functions are `priv` unless another package needs them; sibling files in the namespace still see them (a `priv` companion such as `fn Type.method` is visible only in its own file, so shared helpers are free functions).
@@ -47,7 +51,7 @@ Commands fail with a `Fault` carrying a specific `_tag`; only the entry point tu
 
 ## Tests
 
-- Name every test with its area prefix, because the ari checks select areas with `-k`: `config:`, `workspace:`, `versions:`, `stones:`, `commits:`, `changelog:`, `graph:`, `writer:`, `lock:`, `gitstate:`.
+- Name every test with its area prefix, because the ari checks select areas with `-k`: `config:`, `workspace:`, `versions:`, `stones:`, `commits:`, `changelog:`, `graph:`, `writer:`, `lock:`, `gitstate:`, `source:`, `prepared:`, `summary:`, `rollplan:`.
 - Test in process with substituted services: `std.sys.MemFs` for files (paths under `/work/repo`), `std.sys.Env.Fixed`, `FixedWall(TEST_WALL_NS)` for the clock, `std.sys.Random.Fixed`. Use `std.r#test.TempDir` with `provide { std.sys.Host }` for anything that needs real files, locks, Git or npm, and run git under `provide { Child.Fixed(git_test_env()) }` so it sees no global or system config and no network remote; `init_repo` and `write_workspace` build fixtures. `std.sys.Host` already provides a clock and random source, so do not provide `FixedWall` or `Random.Fixed` beside it.
 - Git and npm run as real subprocesses in temporary directories; tests never touch the network, real npm registries or the user's configuration.
 - Port the spec from `packages/sisyphus/tests`: each Blood test names the behaviour the TypeScript test pinned. Pin every bug fix with a test that fails without it.
@@ -60,5 +64,8 @@ Commands fail with a `Fault` carrying a specific `_tag`; only the entry point tu
 - `std.cli.Spec` is public: `--help --json` can be generated from the spec (help, value names, defaults and short and long forms are readable). Matching on its private `ArgForm` enum is the fragile part. A plain `str` positional is required; `std.os.args_bytes`, `cli.matches_bytes` and `cli.RawOperand` give lossless argv; `-V` is reserved only when a version is set, and a program can declare its own.
 - A child process that inherits the environment (`env = .None` on `std.sys.Command`) gets non-UTF-8 values rewritten to U+FFFD. Pass `std.sys.Env.snapshot()` explicitly when the exact bytes matter.
 - The file lock in `proclock.blood` is the TypeScript lock (same files, sidecars, metadata and process identities), so either version refuses while the other holds it. Change it only together with the TypeScript `release-ledger/write-lock.ts`. The `lock:` interoperability tests run that module with `bun` and find it through `SIS_BIN`, which `scripts/test.sh` sets.
+- Start every subprocess with `child_command`: Blood resolves a bare program name through the parent's `PATH`, so a test shim on the `Child` `PATH` is found only through it.
+- `str.push_byte` traps on a byte past 127; copy non-ASCII text by slices (`out.push(s[from..i])`), as `js_json_string` does.
+- The release source and plan hashes must equal the TypeScript ones byte for byte, so either version publishes a release the other prepared; the `source:` and `summary:` tests compare them through `bun`. Sort what JavaScript sorts with `<` or `sort()` by `utf16_before`.
 - Read `OwnProcess` once per run with `own_process()` and pass it to every lock. Never take the run lock twice in one process: the holder's own pid counts as a live owner.
 - Network calls go through `gh`, `glab` or `curl` as subprocesses, never Blood's TLS, which is unaudited.

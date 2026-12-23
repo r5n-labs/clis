@@ -1,0 +1,111 @@
+namespace sisyphus
+
+priv fn plan_config(extra: str) -> Config needs { std.sys.Fs } fails { Fault, std.sys.IoError } {
+    put("$MEM_ROOT/.sisyphus/config.json", "{\"dependents\":{\"kinds\":[\"dependencies\"]}$extra}\n")?
+    load_config(MEM_ROOT)?
+}
+
+priv fn put_stone(id: str, body: str) needs { std.sys.Fs } fails { std.sys.IoError } {
+    put("$MEM_ROOT/.sisyphus/stones/$id.json", "{\"id\":${quote(id)},$body}")?
+}
+
+priv fn planned_names(plan: NewReleasePlan) -> Vec<str> {
+    let out: Vec<str> = []
+    for b in plan.packages {
+        out.push("${b.pkg.name}@${b.new_version}")
+    }
+    out
+}
+
+test "rollplan: flags override the config and a provider release needs tags and push" {
+    provide { std.sys.MemFs } {
+        let config = plan_config(",\"release\":{\"tags\":true,\"push\":true,\"npm\":true},\"changelog\":{\"generate\":false}")?
+        let o = resolve_roll_options(RollFlags {}, config)?
+        assert o.tags && o.push && o.npm && !o.changelog && !o.create_release && !o.dry_run
+        let flipped = resolve_roll_options(RollFlags { npm: .Some(false), changelog: .Some(true), dry_run: .Some(true) }, config)?
+        assert !flipped.npm && flipped.changelog && flipped.dry_run
+        assert resolve_roll_options(RollFlags { create_release: .Some(true) }, config)?.create_release
+        let usage = fault_of(try resolve_roll_options(RollFlags { create_release: .Some(true), tags: .Some(false) }, config))
+        assert usage.tag == "UsageError" && usage.code == 2 && usage.message == "Provider releases require both git tags and a remote push"
+        assert usage.hint == "Enable --tags and --push so the provider cannot create an implicit tag"
+        let bare = plan_config("")?
+        let from_config = fault_of(try resolve_roll_options(RollFlags { create_release: .Some(true), tags: .Some(false) }, bare))
+        assert from_config.tag == "Exit" && from_config.code == 1
+        let both = fault_of(try resolve_roll_options(RollFlags { create_release: .Some(true), tags: .Some(false), push: .Some(false) }, bare))
+        assert both.tag == "UsageError"
+        let configured = plan_config(",\"release\":{\"createRelease\":true,\"tags\":true}")?
+        let c = fault_of(try resolve_roll_options(RollFlags { push: .Some(false) }, configured))
+        assert c.tag == "Exit" && c.message == "Provider releases require both git tags and a remote push"
+    }
+}
+
+test "rollplan: a release without pending stones or with unknown packages is refused" {
+    provide { std.sys.MemFs, FixedWall(TEST_WALL_NS) } {
+        write_workspace(MEM_ROOT, [("@app/core", [])])?
+        let config = plan_config("")?
+        let w: Vec<str> = []
+        let none = fault_of(try plan_new_release(MEM_ROOT, config, mut w))
+        assert none.tag == "Exit" && none.message == "No pending stones found" && none.hint == "Create a stone with sis version first"
+        put_stone("0001-aaaaaaaa", "\"message\":\"fix\",\"patch\":[\"@app/core\",\"@app/gone\"]")?
+        let unknown = fault_of(try plan_new_release(MEM_ROOT, config, mut w))
+        assert unknown.message == "Pending stones reference unknown packages: @app/gone"
+        assert unknown.hint == "Remove the stale stones or restore the packages before rolling"
+        assert w.is_empty()
+        let ignoring = plan_config(",\"ignore\":[\"@app/internal\"]")?
+        put_stone("0002-bbbbbbbb", "\"message\":\"fix\",\"patch\":[\"@app/internal\"]")?
+        let kept = fault_of(try plan_new_release(MEM_ROOT, ignoring, mut w))
+        assert kept.message == "Pending stones reference unknown packages: @app/gone"
+        assert w == ["Excluded by config.ignore: @app/internal"]
+    }
+}
+
+test "rollplan: packages come in publish order with their dependents and ignored packages excluded" {
+    provide { std.sys.MemFs, FixedWall(TEST_WALL_NS) } {
+        write_workspace(MEM_ROOT, [("@app/core", []), ("@app/cli", [("dependencies", "@app/core")]), ("@app/internal", [("dependencies", "@app/core")])])?
+        let config = plan_config(",\"ignore\":[\"@app/internal\"]")?
+        put_stone("0001-aaaaaaaa", "\"message\":\"Features\",\"minor\":[\"@app/core\"],\"patch\":[\"@app/internal\"],\"dependency\":[\"@app/cli\"]")?
+        let w: Vec<str> = []
+        let plan = plan_new_release(MEM_ROOT, config, mut w)?
+        assert planned_names(plan) == ["@app/core@1.1.0", "@app/cli@1.0.1"]
+        assert w == ["Excluded by config.ignore: @app/internal"]
+        assert !plan.ignored_only && plan.stones.len() == 1 && plan.merged.message == "Features"
+    }
+}
+
+test "rollplan: a dependency cycle is warned about and still released" {
+    provide { std.sys.MemFs, FixedWall(TEST_WALL_NS) } {
+        write_workspace(MEM_ROOT, [("@app/a", [("dependencies", "@app/b")]), ("@app/b", [("dependencies", "@app/a")])])?
+        let config = plan_config("")?
+        put_stone("0001-aaaaaaaa", "\"message\":\"fix\",\"patch\":[\"@app/a\",\"@app/b\"]")?
+        let w: Vec<str> = []
+        let plan = plan_new_release(MEM_ROOT, config, mut w)?
+        assert plan.packages.len() == 2 && plan.packages[0].pkg.name == "@app/a"
+        assert w == ["Dependency cycle between @app/a; publish order may not satisfy every pin"]
+    }
+}
+
+test "rollplan: stones that name only ignored packages plan an empty release" {
+    provide { std.sys.MemFs, FixedWall(TEST_WALL_NS) } {
+        write_workspace(MEM_ROOT, [("@app/core", []), ("@app/internal", [])])?
+        let config = plan_config(",\"ignore\":[\"@app/internal\"]")?
+        put_stone("0001-aaaaaaaa", "\"message\":\"fix\",\"patch\":[\"@app/internal\"]")?
+        let w: Vec<str> = []
+        let plan = plan_new_release(MEM_ROOT, config, mut w)?
+        assert plan.ignored_only && plan.packages.is_empty()
+        assert w == ["Excluded by config.ignore: @app/internal", "Pending stones reference only ignored packages"]
+    }
+}
+
+test "rollplan: the preview names the release, its packages and every switch" {
+    provide { std.sys.MemFs, FixedWall(TEST_WALL_NS) } {
+        write_workspace(MEM_ROOT, [("@app/core", [])])?
+        let config = plan_config("")?
+        put_stone("0001-aaaaaaaa", "\"message\":\"Bug fixes\",\"tag\":\"beta\",\"patch\":[\"@app/core\"]")?
+        let w: Vec<str> = []
+        let plan = plan_new_release(MEM_ROOT, config, mut w)?
+        let options = RollOptions { changelog: true, create_release: false, dry_run: true, npm: false, push: true, tags: true }
+        assert preview_text(plan, options) == "[dry-run]\nRelease: Bug fixes\nTag: beta\n\nPackages:\n  @app/core@1.0.0 => 1.0.1-beta.0 🐛\n\nChangelog: yes\nGit tags: yes\nNPM publish: no\nPush to remote: yes\nCreate release: no"
+        options.dry_run = false
+        assert preview_text(plan, options).starts_with("Release: Bug fixes\n")
+    }
+}

@@ -204,7 +204,7 @@ priv fn with_provider_settings(info: RemoteInfo, settings: Option<ProviderConfig
 }
 
 /// The URL of `origin`, `.None` when there is none.
-priv fn origin_url(root: str) -> Option<str> needs { std.sys.Process, Child } {
+priv fn origin_url(root: str) -> Option<str> needs { std.sys.Fs, std.sys.Process, Child } {
     let r = try git_run(root, ["remote", "get-url", "origin"])
     match r {
         .Ok(g) => {
@@ -216,7 +216,7 @@ priv fn origin_url(root: str) -> Option<str> needs { std.sys.Process, Child } {
 }
 
 /// The hosted repository `origin` names, with one git call.
-priv fn detect_remote_info(root: str, settings: Option<ProviderConfig>) -> Option<RemoteInfo> needs { std.sys.Process, Child, std.sys.Env } {
+priv fn detect_remote_info(root: str, settings: Option<ProviderConfig>) -> Option<RemoteInfo> needs { std.sys.Fs, std.sys.Process, Child, std.sys.Env } {
     let url = origin_url(root)?
     parse_remote_url(url, settings)
 }

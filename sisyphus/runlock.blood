@@ -27,7 +27,7 @@ priv fn resolve_from(base: str, path: str) -> str {
     std.path.normalize(joined)
 }
 
-priv fn read_git_path(dir: str, what: str, args: [str]) -> str needs { std.sys.Process, Child } fails { Fault } {
+priv fn read_git_path(dir: str, what: str, args: [str]) -> str needs { std.sys.Fs, std.sys.Process, Child } fails { Fault } {
     let r = git_run(dir, args)?
     if !r.ok {
         let reason = js_trim(r.stderr)
@@ -40,18 +40,18 @@ priv fn read_git_path(dir: str, what: str, args: [str]) -> str needs { std.sys.P
 
 /// The repository root of `cwd` and its release ledger directory (`git rev-parse --git-path
 /// sisyphus/release`).
-priv fn ledger_paths(cwd: str) -> LedgerPaths needs { std.sys.Process, Child } fails { Fault } {
+priv fn ledger_paths(cwd: str) -> LedgerPaths needs { std.sys.Fs, std.sys.Process, Child } fails { Fault } {
     let root = read_git_path(cwd, "repository root", ["rev-parse", "--show-toplevel"])?
     let release_dir = read_git_path(root, "release ledger git path", ["rev-parse", "--git-path", "sisyphus/release"])?
     LedgerPaths { root, release_dir }
 }
 
-priv fn run_lock_path(cwd: str) -> str needs { std.sys.Process, Child } fails { Fault } {
+priv fn run_lock_path(cwd: str) -> str needs { std.sys.Fs, std.sys.Process, Child } fails { Fault } {
     let paths = ledger_paths(cwd)?
     std.path.join(std.path.parent(paths.release_dir) ?? paths.release_dir, RUN_LOCK_FILE)
 }
 
-priv fn push_record_path(cwd: str) -> str needs { std.sys.Process, Child } fails { Fault } {
+priv fn push_record_path(cwd: str) -> str needs { std.sys.Fs, std.sys.Process, Child } fails { Fault } {
     "${run_lock_path(cwd)?}$PUSH_RECORD_SUFFIX"
 }
 
