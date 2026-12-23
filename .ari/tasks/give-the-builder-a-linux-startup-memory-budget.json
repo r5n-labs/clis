@@ -1,0 +1,408 @@
+{
+  "approvals": [],
+  "attempts": 0,
+  "base": "aeb6f8ce6cb72464907c8aed215408030ffc08ec",
+  "contractHash": "df6e162e57b16d631479e71e47c4fb4c2e5e373a379c63de88ded2fcc36c9a32",
+  "evidence": [
+    {
+      "at": "2026-12-23T11:41:31.478Z",
+      "gates": [
+        {
+          "checks": [],
+          "details": [],
+          "gate": "artifact",
+          "ok": true,
+          "summary": ".ari/designs/give-the-builder-a-linux-startup-memory-budget.md has 4352 bytes, 7 required sections filled, 3 criteria traced"
+        },
+        {
+          "checks": [
+            {
+              "command": "claude -p {prompt} --tools Read,Grep,Glob --permission-mode dontAsk --strict-mcp-config --model opus",
+              "durationMs": 37711,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "review:claude",
+              "ok": true,
+              "outputSha256": "01c81ac06a5fdc270649852eed661fafa9ede79d62e5e6923b192e48ac669125",
+              "outputTail": "{\"verdict\":\"pass\",\"findings\":[{\"severity\":\"info\",\"file\":\".ari/designs/give-the-builder-a-linux-startup-memory-budget.md\",\"line\":31,\"summary\":\"The impossible-budget test will take its expected figure from startupRssBudgetMb, the same function the builder uses, so on its own it cannot catch a wrong allowance. Keep the AC-1 regression test on literal values (48 -> 60 on linux, 48 -> 48 on darwin), so that the two tests together pin both the figure and its use in the failure message.\"},{\"severity\":\"info\",\"file\":\".ari/designs/give-the-builder-a-linux-startup-memory-budget.md\",\"line\":19,\"summary\":\"On Linux the failure message will name a budget (60 MB) that appears in no build.ts, where MAX_RSS_MB is 48. The contract only asks for the applied budget to be named, but mentioning the Linux allowance in the message, or relying on the planned tools/AGENTS.md text, would help a reader of the CI log trace the figure.\"}]}",
+              "timedOut": false
+            }
+          ],
+          "details": [
+            "info .ari/designs/give-the-builder-a-linux-startup-memory-budget.md:31: The impossible-budget test will take its expected figure from startupRssBudgetMb, the same function the builder uses, so on its own it cannot catch a wrong allowance. Keep the AC-1 regression test on literal values (48 -> 60 on linux, 48 -> 48 on darwin), so that the two tests together pin both the figure and its use in the failure message.",
+            "info .ari/designs/give-the-builder-a-linux-startup-memory-budget.md:19: On Linux the failure message will name a budget (60 MB) that appears in no build.ts, where MAX_RSS_MB is 48. The contract only asks for the applied budget to be named, but mentioning the Linux allowance in the message, or relying on the planned tools/AGENTS.md text, would help a reader of the CI log trace the figure."
+          ],
+          "gate": "review",
+          "ok": true,
+          "summary": "the review agent claude passed the change"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "0 changed files inside the scope"
+        }
+      ],
+      "stage": "design",
+      "testHashes": {
+        "tools/builder/index.test.ts": "7540b248882f556c32c7d486adfd24152e44aac1be3ac7f22c5eb1d0aed5e8ff"
+      },
+      "treeHash": "9bde6e315be4dbd322df9f62a2a39bf507d86ed2"
+    },
+    {
+      "at": "2026-12-23T11:43:57.230Z",
+      "gates": [
+        {
+          "checks": [],
+          "details": [],
+          "gate": "criteria",
+          "ok": true,
+          "summary": "3 criteria bound to existing checks"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun test tools/builder --timeout 60000",
+              "durationMs": 17248,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "builder",
+              "ok": true,
+              "outputSha256": "79480fe92662710845be55a5cc9046f43641af1a093cf78aee9f313934c9a485",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n✓ No type errors in 91 files [193.97ms]\n\ntools/builder/index.test.ts:\n✅ builder-fixture build successful (0.02 KB, 1 file)\n✓ No type errors in 92 files [151.05ms]\n✅ builder-fixture build successful (0.04 KB, 1 file)\n✓ No type errors in 91 files [271.28ms]\n<error file=\"broken.ts\" line=\"1\" column=\"14\" code=\"TS2322\">\nType 'string' is not assignable to type 'number'.\n<source>\n1 | export const count: number = \"one\";\n                 ^^^^^\n</source>\n</error>\nFound 1 error in 1 file, checked 92 files [404.26ms]\n✓ No type errors in 91 files [484.34ms]\n✅ builder-fixture build successful (0.12 KB, 1 file)\n✓ No type errors in 91 files [154.14ms]\n✅ builder-fixture build successful (0.12 KB, 1 file)\n✓ No type errors in 92 files [64.21ms]\n✅ builder-fixture build successful (0.10 KB, 1 file)\n✓ No type errors in 91 files [93.26ms]\n✅ builder-fixture build successful (0.10 KB, 1 file)\n   ⏱️  builder-fixture --version: 29.2 ms, 19.5 MB peak RSS (best of 5)\n✓ No type errors in 91 files [246.41ms]\n✅ builder-fixture build successful (0.10 KB, 1 file)\n   ⏱️  builder-fixture --version: 31.6 ms, 19.5 MB peak RSS (best of 5)\n✓ No type errors in 91 files [217.87ms]\n✅ builder-fixture build successful (0.22 KB, 1 file)\n   ⏱️  builder-fixture --version: 24.8 ms, 22.5 MB peak RSS (best of 10)\n✓ No type errors in 91 files [95.18ms]\n✅ builder-fixture build successful (0.10 KB, 1 file)\n   ⏱️  builder-fixture --version: 22.5 ms, 19.5 MB peak RSS (best of 25)\n✓ No type errors in 91 files [264.71ms]\n✅ builder-fixture build successful (0.10 KB, 1 file)\n   ⏱️  builder-fixture --version: 30.1 ms, 19.5 MB peak RSS (best of 5)\n✓ No type errors in 91 files [240.38ms]\n✅ builder-fixture build successful (0.12 KB, 1 file)\n\n 17 pass\n 0 fail\n 20 expect() calls\nRan 17 tests across 1 file. [17.19s]",
+              "timedOut": false
+            },
+            {
+              "command": "grep -q \"const LINUX_SHARED_LIBRARY_AND_PAGE_CACHE_RSS_MB = 12;\" tools/builder/index.ts",
+              "durationMs": 14,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "allowance",
+              "ok": true,
+              "outputSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "outputTail": "",
+              "timedOut": false
+            },
+            {
+              "command": "grep -q \"const MAX_RSS_MB = 48;\" packages/ariadne/build.ts && grep -q \"const MAX_STARTUP_MS = 60;\" packages/ariadne/build.ts",
+              "durationMs": 22,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "budgets",
+              "ok": true,
+              "outputSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "outputTail": "",
+              "timedOut": false
+            },
+            {
+              "command": "grep -q \"shared libraries and page cache\" tools/AGENTS.md",
+              "durationMs": 13,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "guide",
+              "ok": true,
+              "outputSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "outputTail": "",
+              "timedOut": false
+            },
+            {
+              "command": "bun test tools/scripts/repository-guide.test.ts --timeout 30000",
+              "durationMs": 44,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "guides",
+              "ok": true,
+              "outputSha256": "b92ad9a1151dd324afee9d34702ebf5f3b546b10170a211ed4f691ea09504972",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n\n 14 pass\n 0 fail\n 47 expect() calls\nRan 14 tests across 1 file. [21.00ms]",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "checks",
+          "ok": true,
+          "summary": "5 of 5 checks passed"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun check",
+              "durationMs": 358,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[0]",
+              "ok": true,
+              "outputSha256": "1e0f5bb4d69602f6ae8959a112d5f3cd8132a6cfe8a21c727b3b1ff77fdeae5a",
+              "outputTail": "note: tsconfig.json has no files of its own. Checked the projects it references, like tsc -b.\n✓ No type errors in 1,620 files across 7 projects [763.96ms]",
+              "timedOut": false
+            },
+            {
+              "command": "bun biome check tools",
+              "durationMs": 1075,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[1]",
+              "ok": true,
+              "outputSha256": "3d26f16947f8377564100ad3e60d2b0dc3022217d8de82323bb3ac0e564bcbc4",
+              "outputTail": "Checked 34 files in 831ms. No fixes applied.",
+              "timedOut": false
+            },
+            {
+              "command": "bun run lint:size",
+              "durationMs": 506,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[2]",
+              "ok": true,
+              "outputSha256": "642a5a7a6e6cc96cb9082b5fa0163f56cbdee16007f7e54859bb4c2c65b92443",
+              "outputTail": "$ bun tools/scripts/check-file-size.ts\nChecked 1372 tracked TypeScript files; none exceeds 1000 lines.",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "invariants",
+          "ok": true,
+          "summary": "3 of 3 invariants passed"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "3 changed files inside the scope"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "locked",
+          "ok": true,
+          "summary": "5 locked files unchanged"
+        }
+      ],
+      "stage": "implement",
+      "testHashes": {
+        "tools/builder/index.test.ts": "927c981a99107b351fe6221fd1c4fd381567cb865c48b27666e39b1bde1cf849"
+      },
+      "treeHash": "ecf0c9414507389a8e4245012c17b0b81ee83ebf"
+    },
+    {
+      "at": "2026-12-23T11:44:49.276Z",
+      "gates": [
+        {
+          "checks": [
+            {
+              "command": "claude -p {prompt} --tools Read,Grep,Glob --permission-mode dontAsk --strict-mcp-config --model opus",
+              "durationMs": 26229,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "review:claude",
+              "ok": true,
+              "outputSha256": "5183ec90ed20d3aa57fa34efa19634185344cd3035055a2b4ba0eb134deea44d",
+              "outputTail": "{\"verdict\":\"pass\",\"findings\":[{\"severity\":\"info\",\"file\":\"tools/README.md\",\"line\":5,\"summary\":\"The README still says that a build fails when the best run exceeds `maxRssMb`, without mentioning the 12 MB Linux allowance. The file is outside this task's scope and AC-3 asks only for tools/AGENTS.md, so this is a possible follow-up, not a defect in the change.\"}]}",
+              "timedOut": false
+            }
+          ],
+          "details": [
+            "info tools/README.md:5: The README still says that a build fails when the best run exceeds `maxRssMb`, without mentioning the 12 MB Linux allowance. The file is outside this task's scope and AC-3 asks only for tools/AGENTS.md, so this is a possible follow-up, not a defect in the change."
+          ],
+          "gate": "review",
+          "ok": true,
+          "summary": "the review agent claude passed the change"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun test tools/builder --timeout 60000",
+              "durationMs": 13412,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "builder",
+              "ok": true,
+              "outputSha256": "fd4d51b4b124533d15f22a7991402b1eda2da779f785120a527a20facbe41812",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n✓ No type errors in 91 files [76.28ms]\n\ntools/builder/index.test.ts:\n✅ builder-fixture build successful (0.02 KB, 1 file)\n✓ No type errors in 92 files [78.64ms]\n✅ builder-fixture build successful (0.04 KB, 1 file)\n✓ No type errors in 91 files [114.62ms]\n<error file=\"broken.ts\" line=\"1\" column=\"14\" code=\"TS2322\">\nType 'string' is not assignable to type 'number'.\n<source>\n1 | export const count: number = \"one\";\n                 ^^^^^\n</source>\n</error>\nFound 1 error in 1 file, checked 92 files [84.23ms]\n✓ No type errors in 91 files [82.68ms]\n✅ builder-fixture build successful (0.12 KB, 1 file)\n✓ No type errors in 91 files [106.07ms]\n✅ builder-fixture build successful (0.12 KB, 1 file)\n✓ No type errors in 92 files [116.93ms]\n✅ builder-fixture build successful (0.10 KB, 1 file)\n✓ No type errors in 91 files [98.24ms]\n✅ builder-fixture build successful (0.10 KB, 1 file)\n   ⏱️  builder-fixture --version: 23.2 ms, 19.5 MB peak RSS (best of 5)\n✓ No type errors in 91 files [75.42ms]\n✅ builder-fixture build successful (0.10 KB, 1 file)\n   ⏱️  builder-fixture --version: 22.5 ms, 19.5 MB peak RSS (best of 5)\n✓ No type errors in 91 files [77.47ms]\n✅ builder-fixture build successful (0.22 KB, 1 file)\n   ⏱️  builder-fixture --version: 22.5 ms, 22.5 MB peak RSS (best of 10)\n✓ No type errors in 91 files [64.56ms]\n✅ builder-fixture build successful (0.10 KB, 1 file)\n   ⏱️  builder-fixture --version: 20.6 ms, 19.4 MB peak RSS (best of 25)\n✓ No type errors in 91 files [96.67ms]\n✅ builder-fixture build successful (0.10 KB, 1 file)\n   ⏱️  builder-fixture --version: 20.2 ms, 19.5 MB peak RSS (best of 5)\n✓ No type errors in 91 files [70.64ms]\n✅ builder-fixture build successful (0.12 KB, 1 file)\n\n 17 pass\n 0 fail\n 20 expect() calls\nRan 17 tests across 1 file. [13.36s]",
+              "timedOut": false
+            },
+            {
+              "command": "grep -q \"const LINUX_SHARED_LIBRARY_AND_PAGE_CACHE_RSS_MB = 12;\" tools/builder/index.ts",
+              "durationMs": 23,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "allowance",
+              "ok": true,
+              "outputSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "outputTail": "",
+              "timedOut": false
+            },
+            {
+              "command": "grep -q \"const MAX_RSS_MB = 48;\" packages/ariadne/build.ts && grep -q \"const MAX_STARTUP_MS = 60;\" packages/ariadne/build.ts",
+              "durationMs": 36,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "budgets",
+              "ok": true,
+              "outputSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "outputTail": "",
+              "timedOut": false
+            },
+            {
+              "command": "grep -q \"shared libraries and page cache\" tools/AGENTS.md",
+              "durationMs": 13,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "guide",
+              "ok": true,
+              "outputSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "outputTail": "",
+              "timedOut": false
+            },
+            {
+              "command": "bun test tools/scripts/repository-guide.test.ts --timeout 30000",
+              "durationMs": 43,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "guides",
+              "ok": true,
+              "outputSha256": "cef198dbcd4bb8b0d6c46320c451d45b65f5ec791bb824b298d2d22bf9a2f527",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n\n 14 pass\n 0 fail\n 47 expect() calls\nRan 14 tests across 1 file. [22.00ms]",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "checks",
+          "ok": true,
+          "summary": "5 of 5 checks passed"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun check",
+              "durationMs": 355,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[0]",
+              "ok": true,
+              "outputSha256": "743c61e507acfea38467ec111a9edee4feb99e59d308bfe13bb5dfd14caec78e",
+              "outputTail": "note: tsconfig.json has no files of its own. Checked the projects it references, like tsc -b.\n✓ No type errors in 1,620 files across 7 projects [837.79ms]",
+              "timedOut": false
+            },
+            {
+              "command": "bun biome check tools",
+              "durationMs": 1056,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[1]",
+              "ok": true,
+              "outputSha256": "97a2a4dd24bb66413d6c1563fbcaf6173964826bf1f54f84408bd0a042a8a9b0",
+              "outputTail": "Checked 34 files in 738ms. No fixes applied.",
+              "timedOut": false
+            },
+            {
+              "command": "bun run lint:size",
+              "durationMs": 351,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[2]",
+              "ok": true,
+              "outputSha256": "642a5a7a6e6cc96cb9082b5fa0163f56cbdee16007f7e54859bb4c2c65b92443",
+              "outputTail": "$ bun tools/scripts/check-file-size.ts\nChecked 1372 tracked TypeScript files; none exceeds 1000 lines.",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "invariants",
+          "ok": true,
+          "summary": "3 of 3 invariants passed"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "3 changed files inside the scope"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "locked",
+          "ok": true,
+          "summary": "5 locked files unchanged"
+        }
+      ],
+      "stage": "review",
+      "testHashes": {
+        "tools/builder/index.test.ts": "927c981a99107b351fe6221fd1c4fd381567cb865c48b27666e39b1bde1cf849"
+      },
+      "treeHash": "ecf0c9414507389a8e4245012c17b0b81ee83ebf"
+    }
+  ],
+  "gatesHash": "8df452e3eacb7c84eaedfe04a1f297cb4f01dfcbb823373de3783173e1972122",
+  "history": [
+    {
+      "at": "2026-12-23T11:39:16.815Z",
+      "by": null,
+      "detail": null,
+      "stage": null,
+      "type": "created"
+    },
+    {
+      "at": "2026-12-23T11:39:37.766Z",
+      "by": null,
+      "detail": null,
+      "stage": null,
+      "type": "ready"
+    },
+    {
+      "at": "2026-12-23T11:39:42.147Z",
+      "by": null,
+      "detail": "aeb6f8ce6cb72464907c8aed215408030ffc08ec",
+      "stage": null,
+      "type": "started"
+    },
+    {
+      "at": "2026-12-23T11:41:31.478Z",
+      "by": null,
+      "detail": null,
+      "stage": "design",
+      "type": "advanced"
+    },
+    {
+      "at": "2026-12-23T11:43:57.230Z",
+      "by": null,
+      "detail": null,
+      "stage": "implement",
+      "type": "advanced"
+    },
+    {
+      "at": "2026-12-23T11:44:49.276Z",
+      "by": null,
+      "detail": null,
+      "stage": "review",
+      "type": "done"
+    }
+  ],
+  "id": "give-the-builder-a-linux-startup-memory-budget",
+  "journalStats": {
+    "check": 2,
+    "done": 3,
+    "edit": 1,
+    "failedAttempts": 0,
+    "foldedDigest": 150812696763805,
+    "shell": 9
+  },
+  "knowledgeUsed": [],
+  "lastFailure": null,
+  "lockHashes": {
+    "packages/argus/build.ts": "fb03236fb290544e96c708768aa167c9df27a5b1535df96d80b8fa92c86db474",
+    "packages/ariadne/build.ts": "36c5c18dfba6e67560fecae09c4292b9dec6c45f0cc4b080b0950a96dffaa21a",
+    "packages/atlas/build.ts": "db8ba2e3213b06ce05966e85bd34b05a1eba3ada743b78952ad7f39d558f9a25",
+    "packages/hydra/build.ts": "ee5d6fbccd6f66a4cfd3baff3a1574ed3978dbc311f7ab56b4c033b4267b8971",
+    "packages/sisyphus/build.ts": "f9383be409e11d70a53b61838ed1b25bc76b2a7e3e738cce16dca0eae0cc80c7"
+  },
+  "notes": [],
+  "question": null,
+  "stage": 2,
+  "stageTestHashes": {
+    "tools/builder/index.test.ts": "927c981a99107b351fe6221fd1c4fd381567cb865c48b27666e39b1bde1cf849"
+  },
+  "status": "done"
+}
