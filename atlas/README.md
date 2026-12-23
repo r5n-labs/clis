@@ -2,7 +2,7 @@
 
 **Build an environment from the pieces you need.**
 
-Combine named profiles for a team, application, environment or machine. Atlas resolves their dotenv files, literal values and secret references, then exports a dotenv file or prints it to stdout.
+Combine named profiles for a team, application, environment or machine. Atlas resolves their dotenv files, literal values and secret references, then runs a command with that environment or exports a dotenv file.
 
 This directory holds Atlas written in Blood: one native executable with no runtime. It replaces the TypeScript 0.8 line in `packages/atlas`, which stays until the Blood build is released. The changes from 0.8 are listed under [Changes from 0.8](#changes-from-08).
 
@@ -24,9 +24,10 @@ Define profiles in the generated `.atlas/config.json`:
 }
 ```
 
-Export the resolved environment:
+Run a command or export the resolved environment:
 
 ```sh
+atlas run --profile env:dev -- bun --version
 atlas export --profile env:dev
 atlas export --profile env:dev --out -
 ```
@@ -40,12 +41,13 @@ Run `atlas` with no arguments at any point: help reads the configs it would use 
 | Create a project or global config | `atlas init [--global]` |
 | List profiles, configs and defaults | `atlas profiles [--cwd <dir>]` |
 | Show one profile and its source | `atlas profiles <profile> [--cwd <dir>]` |
+| Run a command with the profiles applied | `atlas run [-p a,b] [--cwd <dir>] [--] <command...>` |
 | Export a dotenv file | `atlas export [-p a,b] [--cwd <dir>] [-o <path>] [-f]` |
 | Print the dotenv body | `atlas export -p env:dev --out -` |
 | Describe the CLI as JSON | `atlas --help --json`, `atlas <command> --help --json` |
 | Print the version | `atlas -V`, `atlas --version [--json]` |
 
-Options are parsed strictly. An unknown or repeated value option, an extra operand, a blank `--cwd`, `--out` or `--profile`, or a `--cwd` that is not a directory is a usage error with exit code 2. `--cwd` and `--out` expand a leading `~`. Usage errors never repeat an operand or value that was given, and name an option only when Atlas defines it, so a mistyped secret on the command line does not reach a log.
+Options are parsed strictly. An unknown or repeated value option, an extra operand, a blank `--cwd`, `--out` or `--profile`, or a `--cwd` that is not a directory is a usage error with exit code 2. `--cwd` and `--out` expand a leading `~`. Usage errors never repeat an operand or value that was given, and name an option only when Atlas defines it (or, before `atlas run`'s command, when it is spelled like an option, such as `--watch`), so a mistyped secret on the command line does not reach a log.
 
 `atlas profiles list` and `atlas profiles show` were merged into `atlas profiles`; both fail with exit code 2, `_tag` `RetiredCommand` and a hint naming the replacement. Option values do not count, so `atlas profiles --cwd list` uses a directory called `list`.
 
@@ -62,6 +64,19 @@ Lists every profile sorted by name with the config it came from, the configs fou
 Writes the resolved environment as a dotenv file with sorted keys. The default path is `defaults.exportFile` relative to the project root, or to the working directory without a project; a relative `--out` resolves against the working directory. The file is written to a temporary sibling created with mode `0600`, synced, and then linked into place, so an existing file is never touched and of two concurrent exports exactly one succeeds. `--force` renames over the target instead, replacing a link rather than its target. When the temporary file cannot be removed, a warning names it.
 
 `--out -` (also `--out=-` and `-o -`) prints only the body to stdout, accepts and ignores `--force`, and is a usage error with `--json`. To write a file named `-`, pass `--out ./-`. Without a profile to apply the export fails with `AtlasNothingToExport` and writes nothing. A value that would not read back the same, such as one holding both a newline and a double quote, fails with `DotenvUnrepresentableValue`, naming only its key.
+
+### `run`
+
+Put Atlas options before the command. Atlas stops reading options at the command's first word and passes it and every word after it to the command unchanged, `--`, `-h` and `--json` included, so `atlas run aws s3 ls --profile prod` gives `--profile prod` to `aws`. A leading `--`, as in `atlas run -p dev -- bun dev`, is optional and needed only when the command itself starts with `-`. `--json` before the command is a usage error, because the command owns stdout.
+
+The command gets Atlas's own environment with the resolved profile values on top and runs in `--cwd` when one is given. A command name without `/` is found on Atlas's `PATH`; when a profile sets `PATH`, Atlas looks it up on that `PATH` instead, resolving relative entries against the command's directory, and then the command sees the full path it found as its `$0`. Variables whose name or value is not UTF-8 cannot be passed on by Blood's standard library; Atlas warns with their number when there are any.
+
+`run` exits with the command's exit code, or 128 plus the number of the signal that ended it, 127 (`AtlasCommandNotFound`) when the command was not found and 126 (`AtlasCommandNotExecutable`) when it is not executable. Other start failures exit 1 with `AtlasSpawnFailed`. An error names the program, never one of its arguments.
+
+Atlas forwards `SIGTERM`, `SIGHUP`, `SIGUSR1` and `SIGUSR2` to the command and waits for it. How it treats `SIGINT` and `SIGQUIT` depends on whether it has a terminal: one on stdin, stdout or stderr, or a controlling terminal behind redirected streams, as in `atlas run -- job </dev/null >job.log 2>&1` typed at a shell.
+
+- **With a terminal** the command stays in Atlas's process group, so job control, Ctrl-C and Ctrl-\ reach it from the terminal. Atlas forwards neither `SIGINT` nor `SIGQUIT` and is not ended by them, so a Ctrl-C reaches the command once. Send the other four to Atlas's PID (`kill -TERM <pid>`) to deliver them once; sent to the whole group they reach the command directly and again through Atlas.
+- **Without a terminal**, as under CI runners, supervisors, cron and containers, the command starts in its own session and process group, and Atlas forwards `SIGINT` and `SIGQUIT` too. Each signal reaches the command exactly once whether it was sent to Atlas's PID or to its group, as by `docker stop`, `timeout` or `kill -TERM -<pgid>`, and a reload signal such as `kill -HUP <pid>` reaches only the command. When a signal Atlas forwarded ends the command, Atlas sends that signal to whatever remains of the command's process group, so a command that does not pass signals on, such as `sh -c 'build; test'`, leaves nothing running. The command has no controlling terminal, so it cannot open `/dev/tty`. A signal Atlas cannot catch, such as `SIGKILL`, ends Atlas alone and leaves the command running; send `SIGTERM` first.
 
 ## Configuration
 
@@ -131,12 +146,20 @@ Atlas reads no `.env` file of its own: the binary starts with exactly the enviro
 | `DotenvUnrepresentableValue` | 1 | A value cannot round-trip through a dotenv file |
 | `AtlasNoHome` | 1 | `HOME` is not set |
 | `AtlasNoWorkingDirectory` | 1 | The working directory cannot be read |
+| `AtlasCommandNotFound` | 127 | `run` did not find the command |
+| `AtlasCommandNotExecutable` | 126 | `run` found the command but cannot execute it |
+| `AtlasSpawnFailed` | 1 | `run` could not start the command, or lost track of it |
+| `AtlasSignalFailed` | 1 | `run` could not watch signals, or could not signal what the command left behind |
 
 | Exit code | Meaning |
 | --- | --- |
 | 0 | Success |
 | 1 | Failure |
 | 2 | Usage error or retired command |
+| 126, 127 | `atlas run` could not execute the command, or did not find it |
+| other | `atlas run` returns the command's exit code, or 128 plus the signal that ended it |
+
+`run` writes no JSON: the command owns stdout, and `atlas run --help --json` reports `json` as `false`.
 
 ### Suggestions
 
@@ -151,7 +174,10 @@ Atlas reads no `.env` file of its own: the binary starts with exactly the enviro
 - A repeated boolean flag, such as `-f -f`, is accepted.
 - Text output has no colour.
 - `HOME` must be set; 0.8 fell back to the password database.
-- Atlas no longer needs Bun.
+- Atlas no longer needs Bun, and no Bun flags are needed to keep `.env` files out: the binary reads none.
+- `atlas run` checks for signals every 10 ms while the command runs instead of reacting at once.
+- With a profile that sets `PATH`, `atlas run` finds the command on that `PATH` and the command sees the full path as `$0`.
+- Environment variables that are not UTF-8 do not reach `atlas run`'s command.
 
 ## Development
 

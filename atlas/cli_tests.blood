@@ -273,7 +273,9 @@ priv layer FailingStdout(kind: std.sys.IoKind): std.sys.Stdio needs { std.sys.St
 priv fn exec_failing_stdout(kind: std.sys.IoKind, args: Vec<str>) -> u8 needs { std.sys.Fs, std.sys.Stdio } {
     provide { std.sys.Env.Fixed(env_with(MEM_HOME, [])), std.sys.Random.Fixed, Sys.Fixed(MEM_WORK.clone(), TEST_UID, Map.new()) } {
         std.sys.Fs.make_dir_all(MEM_WORK) ?? ()
-        provide { FailingStdout(kind) } { exec(args) }
+        provide { std.sys.Process.Test, std.sys.Signals.Test, NoGroups } {
+            provide { FailingStdout(kind) } { exec(args) }
+        }
     }
 }
 
@@ -290,5 +292,22 @@ test "cli: a stdout that cannot be written fails, and a closed reader does not" 
         assert stderr_now().starts_with("error: Failed to write to stdout")
         assert exec_failing_stdout(.Denied, ["profiles"]) == 1
         assert exec_failing_stdout(.Denied, ["--help"]) == 1
+    }
+}
+
+test "cli: the help text and --help --json list the same exit codes" {
+    provide { std.sys.MemFs } {
+        let text = in_memory(["--help"]).out
+        let doc = doc_of(in_memory(["--help", "--json"]).out)
+        let .Some(codes) = doc.get_view("exitCodes") else { assert false; return }
+        assert codes.len() == exit_codes().len()
+        for pair in exit_codes() {
+            assert str_at(codes, pair.0) == pair.1
+            assert text.contains(pair.0) && text.contains(pair.1)
+        }
+        assert str_at(codes, "127") == "run: the command was not found"
+        let run_doc = doc_of(in_memory(["run", "--help", "--json"]).out)
+        assert str_at(run_doc, "name") == "run"
+        assert (run_doc.get_view("json") ?? std.json.Value.Null).as_bool() == .Some(false)
     }
 }

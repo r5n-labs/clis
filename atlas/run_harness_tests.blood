@@ -1,0 +1,281 @@
+namespace atlas
+
+/// The exit code of a recorder that saw its signal and then waited out the grace period.
+priv const RECORDED_EXIT: u8 = 42
+/// The exit code of a recorder in `quick` mode, which exits as soon as its signal arrives.
+priv const QUICK_EXIT: u8 = 7
+priv const TERMINATED: u8 = 143
+priv const READY_TIMEOUT_MS: u64 = 10000
+priv const EXIT_TIMEOUT_NS: u64 = 10000000000
+priv const POLL_MS: i64 = 20
+priv const SETTLE_MS: i64 = 500
+priv const SIGINT_NUMBER: i32 = 2
+priv const SIGQUIT_NUMBER: i32 = 3
+priv const SIGKILL_NUMBER: i32 = 9
+priv const SIG_DFL: u64 = 0
+
+/// A POSIX `sh` script that records one signal. Arguments: the log file, the ready file, the
+/// signal's name and a mode. It traps the signal, appending its name to the log, and reports
+/// `pid ppid tty helper` through the ready file, renamed into place so it is never read half
+/// written (`tty` is 1 when it can open `/dev/tty`). Mode `once` exits 42 half a second after
+/// the first trap, so a second delivery in that window is logged twice; `stay` never exits on
+/// the signal; `helper` also starts a `sleep 30` and stays; `quick` exits 7 at once.
+priv const RECORDER: str = """
+    log=$$1; ready=$$2; sig=$$3; mode=$$4; got=; helper=0
+    if [ "$$mode" = quick ]; then trap 'exit 7' "$$sig"; else trap 'echo "$$sig" >> "$$log"; got=1' "$$sig"; fi
+    if (exec 3</dev/tty) 2>/dev/null; then tty=1; else tty=0; fi
+    if [ "$$mode" = helper ]; then sleep 30 & helper=$$!; fi
+    echo "$$$$ $$PPID $$tty $$helper" > "$$ready.tmp"
+    mv "$$ready.tmp" "$$ready"
+    n=0; g=0
+    while [ "$$n" -lt 300 ]; do
+      sleep 0.1 & wait $$!
+      if [ -n "$$got" ] && [ "$$mode" = once ]; then g=$$((g + 1)); if [ "$$g" -ge 5 ]; then exit 42; fi; fi
+      n=$$((n + 1))
+    done
+    exit 3
+    """
+
+/// A wrapper that does not pass signals on: the shell runs the command and then `:`.
+priv const NON_FORWARDING: str = "\"$$0\" \"$$@\"; :"
+/// A wrapper that passes `SIGTERM` on to the command it started and exits with its status.
+priv const FORWARDING: str = "\"$$0\" \"$$@\" & pid=$$!; trap 'kill -TERM $$pid' TERM; wait $$pid; wait $$pid"
+/// Runs the command with stdin, stdout and stderr away from the terminal.
+priv const REDIRECTED: str = "exec \"$$0\" \"$$@\" </dev/null >/dev/null 2>&1"
+
+/// What the recorder reported in its ready file.
+@derive(Copy)
+priv struct Report {
+    pid: u32 = 0
+    ppid: u32 = 0
+    tty: bool = false
+    helper: u32 = 0
+}
+
+/// One signal test's files.
+priv struct Files {
+    log: str
+    ready: str
+    out: str
+    home: str
+    work: str
+}
+
+priv fn files_in(t: std.r#test.TempDir) -> Files needs { std.sys.Fs } fails { std.sys.IoError } {
+    let home = t.join("home")?
+    let work = t.join("work")?
+    std.sys.Fs.make_dir_all(home)?
+    std.sys.Fs.make_dir_all(work)?
+    Files { log: t.join("signals.log")?, ready: t.join("ready")?, out: t.join("atlas.out")?, home, work }
+}
+
+/// Puts the test process's `SIGINT` and `SIGQUIT` back to their default action, so the processes
+/// it starts can trap them even when the test runner was started with them ignored.
+priv fn reset_interrupts() needs { std.sys.ProcSys } {
+    let _ = std.sys.ProcSys.signal(SIGINT_NUMBER, SIG_DFL)
+    let _ = std.sys.ProcSys.signal(SIGQUIT_NUMBER, SIG_DFL)
+}
+
+/// The recorder's `sh` words, after `wrapper`.
+priv fn recorder_words(f: Files, wrapper: [str], sig: std.sys.Signal, mode: str) -> Vec<str> {
+    let words: Vec<str> = []
+    for w in wrapper {
+        words.push(w.clone())
+    }
+    for w in ["sh", "-c", RECORDER, "recorder"] {
+        words.push(w.clone())
+    }
+    words.push(f.log.clone())
+    words.push(f.ready.clone())
+    words.push(short_name(sig))
+    words.push(mode.clone())
+    words
+}
+
+/// `atlas run -- <words>`.
+priv fn atlas_words(words: [str]) -> Vec<str> needs { std.sys.Env } {
+    let all: Vec<str> = [atlas_bin(), "run", "--"]
+    for w in words {
+        all.push(w.clone())
+    }
+    all
+}
+
+/// `argv` started in its own session with no terminal, stdin from `/dev/null` and its output in
+/// `f.out`, in `f.work` with `HOME` at `f.home` and a plain `PATH`.
+priv fn start_detached(f: Files, argv: [str]) -> std.sys.IoChild needs { std.sys.Process } fails { std.sys.IoError } {
+    let cmd = std.sys.command(argv[0])
+    for i in 1..argv.len() {
+        cmd.args.push(argv[i].clone())
+    }
+    cmd.cwd = f.work.clone()
+    cmd.env = .Some(["HOME=${f.home}", "PATH=/usr/bin:/bin"])
+    cmd.stdout = .File { path: f.out.clone() }
+    cmd.stderr = .File { path: f.out.clone() }
+    let options = std.sys.SpawnOptions {
+        stdin: .Null,
+        stdout: .File { path: f.out.clone() },
+        stderr: .File { path: f.out.clone() },
+        own_group: true,
+        reset_sigpipe: true,
+        detached: true,
+    }
+    std.sys.spawn_io(cmd, options)?
+}
+
+/// The name `trap` and the log use for `sig`, such as `TERM`.
+priv fn short_name(sig: std.sys.Signal) -> str {
+    let full = signal_name(sig)
+    full[3..].clone()
+}
+
+priv fn number_at(words: Vec<str>, i: u64) -> u32 {
+    let .Some(word) = words.get_cloned(i) else { return 0 }
+    let n: u32 = 0
+    for at in 0..word.len() {
+        let b = word.byte(at)
+        if b < '0' || b > '9' { return 0 }
+        n = n * 10 + (b - '0').to_u32()
+    }
+    n
+}
+
+/// The recorder's report once its ready file exists, or `None` after the ready timeout.
+priv fn wait_ready(f: Files) -> Option<Report> needs { std.sys.Fs, std.sys.Clock } {
+    loop (waited: u64 = 0) {
+        if waited > READY_TIMEOUT_MS { break .None }
+        if std.sys.Fs.exists(f.ready) ?? false {
+            let text: str = std.sys.Fs.read_text(f.ready) ?? ""
+            let words: Vec<str> = []
+            for w in js_trim(text).split(" ") {
+                words.push(w.clone())
+            }
+            break .Some(Report { pid: number_at(words, 0), ppid: number_at(words, 1), tty: words.get_cloned(2) == .Some("1"), helper: number_at(words, 3) })
+        }
+        std.time.sleep(std.time.millis(POLL_MS))
+        continue(waited + POLL_MS.to_u64())
+    }
+}
+
+/// Waits out the moment a wrongly delivered signal would take to show, because the absence of a
+/// delivery cannot be awaited as an event.
+priv fn quiet_period() needs { std.sys.Clock } {
+    std.time.sleep(std.time.millis(SETTLE_MS))
+}
+
+/// Whether process `pid` still exists.
+priv fn alive(pid: u32) -> bool needs { std.sys.Process } {
+    if pid == 0 { return false }
+    (try std.sys.Process.kill(pid.to_u64(), 0)).is_ok()
+}
+
+/// Waits up to the ready timeout for process `pid` to be gone.
+priv fn gone_soon(pid: u32) -> bool needs { std.sys.Process, std.sys.Clock } {
+    loop (waited: u64 = 0) {
+        if !alive(pid) { break true }
+        if waited > READY_TIMEOUT_MS { break false }
+        std.time.sleep(std.time.millis(POLL_MS))
+        continue(waited + POLL_MS.to_u64())
+    }
+}
+
+/// Sends `sig` to process `pid`.
+priv fn send_pid(pid: u32, sig: std.sys.Signal) needs { std.sys.Process } {
+    std.sys.Process.kill(pid.to_u64(), sig.number()) ?? ()
+}
+
+/// Sends `sig` to every process in group `pgid`.
+priv fn send_group(pgid: u32, sig: std.sys.Signal) needs { std.sys.ProcSys } {
+    let _ = try { std.sys.ProcSys.send_signal(0 - pgid.to_i32(), sig.number())? }
+}
+
+/// SIGKILLs `pid` and its group, ignoring a process that is already gone.
+priv fn kill_all(pid: u32) needs { std.sys.ProcSys } {
+    if pid == 0 { return }
+    let _ = try { std.sys.ProcSys.send_signal(0 - pid.to_i32(), SIGKILL_NUMBER)? }
+    let _ = try { std.sys.ProcSys.send_signal(pid.to_i32(), SIGKILL_NUMBER)? }
+}
+
+/// Waits for `child` and answers its exit code, or `None` when it outlived the exit timeout and
+/// was killed.
+priv fn exit_of(move child: std.sys.IoChild) -> Option<u8> needs { std.sys.Process } {
+    let waited: Option<std.sys.Exit> = child.wait_within(EXIT_TIMEOUT_NS) ?? .None
+    let .Some(exit) = waited else {
+        std.sys.IoChild.abort(move child)
+        return .None
+    }
+    let _ = try { std.sys.IoChild.close_exit(move child)? }
+    .Some(exit_code(exit))
+}
+
+/// The signal log, empty when nothing was recorded.
+priv fn log_of(f: Files) -> str needs { std.sys.Fs } {
+    std.sys.Fs.read_text(f.log) ?? ""
+}
+
+/// Who a test signals: Atlas's PID or its whole process group.
+@derive(Copy)
+priv enum Target {
+    Pid,
+    Group,
+}
+
+/// What one signal test saw: Atlas's exit code, the recorder's log once the recorder had ended
+/// by itself (`gone`), and its report.
+priv struct Seen {
+    exit: Option<u8> = .None
+    log: str = ""
+    report: Report = Report {}
+    ready: bool = false
+    gone: bool = false
+}
+
+/// Starts `argv` detached, waits for the recorder, sends `sig` to `leader` (or the recorder's
+/// parent when `leader` is 0) as `target` says, and waits for `argv` to exit; kills everything it
+/// started before it returns.
+priv fn observe(f: Files, argv: [str], sig: std.sys.Signal, target: Target, leader: u32) -> Seen needs { std.sys.Process, std.sys.ProcSys, std.sys.Fs, std.sys.Clock } fails { std.sys.IoError } {
+    let child = start_detached(f, argv)?
+    let started = child.pid()
+    let .Some(report) = wait_ready(f) else {
+        kill_all(started)
+        let _ = exit_of(move child)
+        return Seen {}
+    }
+    let atlas: u32 = if leader == 0 { report.ppid } else { leader }
+    match target {
+        .Pid => send_pid(atlas, sig),
+        .Group => send_group(atlas, sig),
+    }
+    let exit = exit_of(move child)
+    let gone = gone_soon(report.pid)
+    let log = log_of(f)
+    kill_all(started)
+    kill_all(report.pid)
+    kill_all(report.helper)
+    Seen { exit, log, report, ready: true, gone }
+}
+
+/// The system `script` command running `argv` on a new pseudo-terminal: BSD's form on macOS,
+/// util-linux's elsewhere.
+priv fn under_script(argv: [str]) -> Vec<str> needs { std.sys.Process } fails { std.sys.IoError } {
+    let uname = std.sys.command("uname")
+    uname.args.push("-s")
+    let os = std.sys.Process.run_status(uname)?
+    if os.stdout.starts_with("Darwin") {
+        let words: Vec<str> = ["script", "-q", "/dev/null"]
+        for w in argv {
+            words.push(w.clone())
+        }
+        return words
+    }
+    let line = "exec"
+    for w in argv {
+        line.push(" ${shell_quote(w)}")
+    }
+    ["script", "-q", "-e", "-c", line, "/dev/null"]
+}
+
+/// `word` quoted for a POSIX shell.
+priv fn shell_quote(word: str) -> str {
+    "'${word.replace("'", "'\\''")}'"
+}

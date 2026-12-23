@@ -1,7 +1,7 @@
 namespace atlas
 
 /// Runs Atlas on the command-line words `args` and returns the exit code.
-pub fn exec(args: Vec<str>) -> u8 needs { std.sys.Fs, std.sys.Env, std.sys.Random, std.sys.Stdio, Sys } {
+pub fn exec(args: Vec<str>) -> u8 needs { std.sys.Fs, std.sys.Env, std.sys.Random, std.sys.Stdio, std.sys.Process, std.sys.Signals, Sys, Groups } {
     let found = scan(args)
     if args.is_empty() { return root_help(found.json, cli.HelpLevel.Short) }
     if retired_match(found) is .Some((path, replacement)) {
@@ -15,10 +15,9 @@ pub fn exec(args: Vec<str>) -> u8 needs { std.sys.Fs, std.sys.Env, std.sys.Rando
         cli.Usage { kind, message, usage, .. } => return on_stop(kind, message, usage, found.json),
     }
     let json = parsed.global.json
-    let outcome: Outcome = try { dispatch(parsed.cmd, json)? } catch {
-        Fault { tag, message, hint, code, causes } => return report_fault(Fault { tag, message, hint, code, causes }, json),
+    try { dispatch(parsed.cmd, json)? } catch {
+        Fault { tag, message, hint, code, causes } => report_fault(Fault { tag, message, hint, code, causes }, json),
     }
-    report_outcome(outcome, json)
 }
 
 priv fn command_usage(name: str) -> str {
@@ -27,11 +26,12 @@ priv fn command_usage(name: str) -> str {
     cli.usage(s, id)
 }
 
-priv fn dispatch(cmd: Cmd, json: bool) -> Outcome needs { std.sys.Fs, std.sys.Env, std.sys.Random, std.sys.Stdio, Sys } fails { Fault } {
+priv fn dispatch(cmd: Cmd, json: bool) -> u8 needs { std.sys.Fs, std.sys.Env, std.sys.Random, std.sys.Stdio, std.sys.Process, std.sys.Signals, Sys, Groups } fails { Fault } {
     match cmd {
-        .Init { global } => run_init(global)?,
-        .Profiles { cwd, profile } => run_profiles(cwd, profile, command_usage("profiles"))?,
-        .Export { cwd, force, out, profile } => run_export(ExportArgs { cwd: cwd.clone(), force, out: out.clone(), profile: profile.clone(), json }, command_usage("export"))?,
+        .Init { global } => report_outcome(run_init(global)?, json),
+        .Profiles { cwd, profile } => report_outcome(run_profiles(cwd, profile, command_usage("profiles"))?, json),
+        .Export { cwd, force, out, profile } => report_outcome(run_export(ExportArgs { cwd: cwd.clone(), force, out: out.clone(), profile: profile.clone(), json }, command_usage("export"))?, json),
+        .Run { cwd, profile, command } => run_command(RunArgs { cwd: cwd.clone(), profile: profile.clone(), command: command.clone(), json }, command_usage(RUN_COMMAND))?,
     }
 }
 
@@ -131,9 +131,9 @@ pub fn cli_json(suggestions: Vec<Suggestion>) -> std.json.Value {
         retired.push(r.finish())
     }
     let codes = std.json.object()
-    codes.push("0", str_json("success"))
-    codes.push("1", str_json("failure"))
-    codes.push("2", str_json("usage error"))
+    for pair in exit_codes() {
+        codes.push(pair.0, str_json(pair.1))
+    }
     let doc = std.json.object()
     doc.push("name", str_json(NAME))
     doc.push("version", str_json(VERSION))

@@ -23,7 +23,7 @@ Atlas written in Blood: one package, namespace `atlas`, built to one native exec
 
 | File | Holds |
 |------|-------|
-| `main.blood` | `atlas.main`: provides `Sys.Live` and calls `exec` |
+| `main.blood` | `atlas.main`: provides `Sys.Live` and `Groups.Live` and calls `exec` |
 | `app.blood` | argument handling, dispatch, help and `--help --json` documents |
 | `cli.blood` | the derived `std.cli` command line, the hand-written option table, the pre-scan for `--json` and retired paths, usage error messages |
 | `out.blood`, `fault.blood` | `Outcome`, `Fault` and how both are printed in text and JSON mode |
@@ -33,17 +33,29 @@ Atlas written in Blood: one package, namespace `atlas`, built to one native exec
 | `config.blood`, `discovery.blood`, `resolve.blood` | schema, discovery and trust check, merging and resolution |
 | `private_file.blood` | the 0600 temporary-file-then-link writer used by `init` and `export` |
 | `init.blood`, `profiles.blood`, `export.blood`, `suggest.blood` | one file per command, plus help suggestions |
-| `*_tests.blood` | tests; `harness_tests.blood` holds the shared helpers |
+| `run.blood` | `atlas run`: environment, `PATH` lookup, terminal probe, the signal-forwarding loop and the `atlas.Groups` service |
+| `*_tests.blood` | tests; `harness_tests.blood` holds the shared helpers and `run_harness_tests.blood` the signal ones |
 
-Keep every file under 1000 lines. Commands return an `Outcome` or fail with a `Fault` carrying a specific `_tag`; only `exec` turns them into output and an exit code, and `main` returns that code. Messages and hints never include a configured value, a secret, or an operand the user typed.
+Keep every file under 1000 lines. Commands return an `Outcome` or fail with a `Fault` carrying a specific `_tag`; only `exec` turns them into output and an exit code, and `main` returns that code. Messages and hints never include a configured value, a secret, or an operand the user typed, with two deliberate exceptions in `atlas run`: its start failures name the program (the command's first word, as typed), and an unknown option before the command is named when it is spelled like an option (`--watch`), never with a value.
 
 ## Tests
 
-- Name every test with its area prefix, because the ari checks select areas with `-k`: `cli:`, `dotenv:`, `config:`, `init:`, `profiles:`, `export:` (and `run:` for `atlas run`).
+- Name every test with its area prefix, because the ari checks select areas with `-k`: `cli:`, `dotenv:`, `config:`, `init:`, `profiles:`, `export:`, and `run:cli`, `run:signal` and `run:terminal` for `atlas run`.
 - Test in process through `exec` with substituted services, or spawn `.build/atlas` through `spawn_atlas`. Prefer the binary for anything that touches real file modes, owners or concurrency.
 - In-process tests provide `std.sys.MemFs`, `std.sys.Env.Fixed(env_with(home, pairs))`, `std.sys.Random.Fixed`, `std.sys.Stdio.Capture` (inside `run_in`) and `Sys.Fixed(cwd, uid, owners)`, which reports `owners[path]` or `uid` for every other path. To make one operation fail, wrap `std.sys.Fs` in a test layer, as `RefuseRemove` in `export_tests.blood` does.
 - Binary tests make a `std.r#test.TempDir`, give it a `home` directory and pass the environment explicitly: `spawn_atlas` replaces it with `HOME`, `PATH=/usr/bin:/bin` and the pairs given. Never read the real home directory, network or user config.
 - Pin every bug fix with a test that fails without it.
+
+## Signal and terminal tests
+
+`run_signal_tests.blood` (`run:signal`) and `run_terminal_tests.blood` (`run:terminal`) spawn the real binary with real `sh` children; the helpers live in `run_harness_tests.blood`.
+
+- The child is `RECORDER`, a POSIX `sh` script that traps one signal, appends its name to a log, and reports `pid ppid tty helper` in a ready file it renames into place. Tests wait for that file, never for a fixed time; only `quiet_period()` sleeps, to show that a signal was not delivered. Mode `once` exits 42 half a second after the first trap, so a second delivery in that window is logged twice.
+- Without a terminal, `start_detached` spawns Atlas with `detached: true` (a new session, so no controlling terminal) and stdio on `/dev/null` and a log file; Atlas's PID is the spawned PID and, as a session leader, also its process group. Signal the PID with `send_pid` (`std.sys.Process.kill`) and the group with `send_group` (`std.sys.ProcSys.send_signal(-pgid)`, because `Process.kill` refuses groups).
+- With a terminal, `under_script` runs Atlas under the system `script` (`script -q /dev/null ...` on macOS, `script -q -e -c '...' /dev/null` with util-linux), itself spawned detached. Atlas leads the pseudo-terminal's foreground group, so its PID, the recorder's `ppid`, is also the group to send a Ctrl-C to.
+- Every test kills what it started before asserting: `observe` and the tests that drive Atlas by hand SIGKILL Atlas's or `script`'s group and every PID the ready file named (`kill_all`), so a failing assertion leaves nothing running.
+- `reset_interrupts()` sets the test process's `SIGINT` and `SIGQUIT` to the default action before spawning, because a process started with them ignored passes that on and the recorder could not trap them. Tests that call it provide `std.sys.ProcSys` beside `std.sys.Host`.
+- `run_watched` is also tested in process with `std.sys.Signals.Test`: open the watcher, `inject` a signal, then call it; `open_count()` shows that it closed the watcher. `NoGroups` and `FailingGroups(errno)` stand in for `atlas.Groups`.
 
 ## Blood notes
 

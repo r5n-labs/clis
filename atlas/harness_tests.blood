@@ -27,11 +27,20 @@ priv fn run_in(args: [str]) -> Ran needs { std.sys.Fs, std.sys.Env, std.sys.Rand
     for a in args {
         words.push(a.clone())
     }
-    provide { std.sys.Stdio.Capture } {
+    provide { std.sys.Stdio.Capture, std.sys.Process.Test, std.sys.Signals.Test, NoGroups } {
         let code = exec(words)
         let out: str = std.sys.Stdio.Capture.stdout_text() ?? "<not UTF-8>"
         let err: str = std.sys.Stdio.Capture.stderr_text() ?? "<not UTF-8>"
         Ran { code, out, err }
+    }
+}
+
+/// `Groups` for tests that start no command: every group is already gone.
+priv layer NoGroups: Groups {
+    fn signal(pgid: u32, sig: i32) fails { std.os.Errno } {
+        let _ = pgid
+        let _ = sig
+        fail std.os.Errno { code: std.os.ESRCH }
     }
 }
 

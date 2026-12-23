@@ -35,6 +35,15 @@ pub enum Cmd {
         @cli.Command(short: "p", value_name: "NAMES", help: "Comma-separated profiles to apply")
         profile: Option<str>,
     },
+    @cli.Command(help: "Run a command with resolved Atlas env; Atlas options go before the command")
+    Run {
+        @cli.Command(value_name: "DIR", help: "Working directory override")
+        cwd: Option<str>,
+        @cli.Command(short: "p", value_name: "NAMES", help: "Comma-separated profiles to apply")
+        profile: Option<str>,
+        @cli.Command(positional: true, trailing_var_arg: true, allow_hyphen_values: true, value_name: "COMMAND", help: "Command and its arguments, passed on unchanged")
+        command: Vec<str>,
+    },
 }
 
 /// Profile-based env composition for apps and environments
@@ -46,11 +55,33 @@ pub struct Cli {
 
 /// The parser's description of the command line.
 pub fn spec() -> cli.Spec {
-    cli.with_after_help(cli.with_version(cli.describe<Cli>(NAME), VERSION), EXIT_CODES)
+    cli.with_after_help(cli.with_version(cli.describe<Cli>(NAME), VERSION), exit_codes_text())
 }
 
-/// The exit codes, as the root help lists them.
-pub const EXIT_CODES: str = "Exit codes:\n  0  success\n  1  failure\n  2  usage error"
+/// Atlas's exit codes and what each means, for help and `--help --json`.
+pub fn exit_codes() -> Vec<(str, str)> {
+    [
+        ("0", "success"),
+        ("1", "failure"),
+        ("2", "usage error"),
+        ("126", "run: the command is not executable"),
+        ("127", "run: the command was not found"),
+        ("other", "run: the command's own exit code, or 128 plus the signal that ended it"),
+    ]
+}
+
+/// The exit codes as the root help lists them.
+pub fn exit_codes_text() -> str {
+    let width: u64 = 0
+    for pair in exit_codes() {
+        if pair.0.len() > width { width = pair.0.len() }
+    }
+    let text = "Exit codes:"
+    for pair in exit_codes() {
+        text.push("\n  ${pair.0}${" ".repeat(width - pair.0.len())}  ${pair.1}")
+    }
+    text
+}
 
 /// One option as `--help --json` describes it.
 pub struct OptionDoc {
@@ -101,6 +132,13 @@ pub fn command_docs() -> Vec<CommandDoc> {
                 profile_doc(),
             ],
         },
+        CommandDoc {
+            name: "run",
+            description: "Run a command with resolved Atlas env; Atlas options go before the command",
+            json: false,
+            options: [cwd_doc(), profile_doc()],
+            positionals: [("COMMAND", "Command and its arguments, passed on unchanged")],
+        },
     ]
 }
 
@@ -108,6 +146,9 @@ pub fn command_docs() -> Vec<CommandDoc> {
 pub fn retired_paths() -> Vec<(str, str)> {
     [("profiles list", "atlas profiles"), ("profiles show", "atlas profiles <profile>")]
 }
+
+/// The command whose operands, from the first on, belong to the program it starts.
+pub const RUN_COMMAND: str = "run"
 
 /// What a look at the raw words finds before parsing: JSON mode, the operands before any `--`.
 pub struct Scan {
@@ -162,6 +203,7 @@ pub fn scan(args: [str]) -> Scan {
             continue(if skip_next { i + 2 } else { i + 1 })
         }
         found.operands.push(word)
+        if command == RUN_COMMAND { break }
         continue(i + 1)
     }
     found
@@ -184,6 +226,24 @@ pub fn usage_line(s: cli.Spec, cmd: cli.CmdId) -> str {
 
 /// The options of the root command line, which every command accepts.
 const GLOBAL_FLAGS: [str; 7] = ["--json", "-j", "--help", "-h", "--help-all", "--version", "-V"]
+
+/// Whether `name` is spelled like an option rather than like a value: `--` and lowercase letters,
+/// digits and dashes starting with a letter, or `-` and one letter.
+priv fn is_option_shaped(name: str) -> bool {
+    if name.len() == 2 && name.byte(0) == '-' {
+        let b = name.byte(1)
+        return (b >= 'a' && b <= 'z') || (b >= 'A' && b <= 'Z')
+    }
+    if name.len() < 3 || !name.starts_with("--") { return false }
+    let first = name.byte(2)
+    if first < 'a' || first > 'z' { return false }
+    for i in 3..name.len() {
+        let b = name.byte(i)
+        let ok = (b >= 'a' && b <= 'z') || (b >= '0' && b <= '9') || b == '-'
+        if !ok { return false }
+    }
+    true
+}
 
 /// `flag` when Atlas itself defines an option of that name, so naming it repeats nothing the user
 /// typed that could be a value.
@@ -218,7 +278,7 @@ pub fn parse_fault(s: cli.Spec, err: cli.ParseError) -> Fault {
     let message: str = match err {
         .UnknownFlag { flag, .. } => match shown_flag(flag) {
             .Some(name) => "Unknown option $name for $command",
-            .None => "Unknown option",
+            .None => if command == RUN_COMMAND && is_option_shaped(flag_name(flag)) { "Unknown option ${flag_name(flag)} for run" } else { "Unknown option" },
         },
         .UnknownSubcommand { .. } => "Unknown command",
         .UnexpectedArgument { .. } => "$command takes no more operands",
