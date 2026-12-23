@@ -1,6 +1,6 @@
 namespace sisyphus
 
-/// The executable. The command line arrives with the CLI slice; until then it prints its version.
-pub fn main() -> u8 needs { std.sys.Stdio } {
-    write_stdout("sisyphus $VERSION\n")
+/// The executable: Sisyphus on the machine's own file system, environment, clock and terminal.
+pub fn main() -> u8 needs { std.sys.Fs, std.sys.FsSys, std.sys.Env, std.sys.Stdio, std.sys.Clock } {
+    exec(std.os.args())
 }

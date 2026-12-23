@@ -2,7 +2,7 @@ Package {
     name: "sisyphus"
     version: "0.1.0"
     entry: "sisyphus.main"
-    toolchain: "0.0.19"
+    toolchain: "0.0.20"
     ffi: Ffi {}
     deps: [Dep { name: "regex", source: .Blood }]
 }

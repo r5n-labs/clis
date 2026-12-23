@@ -1,0 +1,82 @@
+namespace sisyphus
+
+/// The built executable under test, from `SIS_BIN`.
+priv fn sis_bin() -> str needs { std.sys.Env } fails { Fault } {
+    let .Some(bin) = std.sys.Env.var("SIS_BIN") else { fail fault("Error", "SIS_BIN is not set: run the tests through scripts/test.sh", "") }
+    bin
+}
+
+/// The environment of the executable and of the TypeScript CLI in CLI tests: the test Git
+/// isolation, a private home and no colour.
+priv fn cli_env(home: str) -> Vec<str> needs { std.sys.Env } {
+    let env = bun_env(home)
+    env.push("NO_COLOR=1")
+    env
+}
+
+/// Runs the built executable with `args` in `cwd` under the `Child` environment.
+priv fn sis(cwd: str, args: [str]) -> GitResult needs { std.sys.Fs, std.sys.Process, std.sys.Env, Child } fails { Fault } {
+    command_run(sis_bin()?, args, cwd)?
+}
+
+/// Runs the TypeScript CLI of this checkout with `args` in `cwd` under the `Child` environment.
+priv fn ts_sis(cwd: str, args: [str]) -> GitResult needs { std.sys.Fs, std.sys.Process, std.sys.Env, Child } fails { Fault } {
+    let full: Vec<str> = ["--no-env-file", "--config=/dev/null", "${checkout_root()?}/packages/sisyphus/src/cli.ts"]
+    for a in args {
+        full.push(a.clone())
+    }
+    command_run("bun", full, cwd)?
+}
+
+/// `code | stdout | stderr` of a run, for assertions that name all three.
+priv fn run_line(r: GitResult) -> str {
+    "${r.code} | ${r.stdout} | ${r.stderr}"
+}
+
+/// The JSON document a run wrote to stdout, `null` when stdout holds anything else.
+priv fn stdout_doc(r: GitResult) -> std.json.Value {
+    doc_of(r.stdout)
+}
+
+/// The `error` object of a JSON-mode failure: `_tag`, `message`, `hint` (or `-`) and `exitCode`.
+priv fn error_line(r: GitResult) -> str {
+    let doc = stdout_doc(r)
+    let e: std.json.Value = field(doc, "error") ?? std.json.Value.Null
+    let hint: str = match field(e, "hint") {
+        .Some(h) => h.as_str() ?? "-",
+        .None => "-",
+    }
+    let code: u64 = (field(e, "exitCode") ?? std.json.Value.Null).as_u64() ?? 0
+    "${r.code} ${str_field(e, "_tag")}: ${str_field(e, "message")} | $hint | $code"
+}
+
+/// The text failure of a run: its exit code and the `error:` and `hint:` lines of stderr.
+priv fn text_error(r: GitResult) -> str {
+    "${r.code} ${js_trim(r.stderr)}"
+}
+
+/// `v` encoded with the keys of `drop` removed from the top object, for comparing documents.
+priv fn without_keys(v: std.json.Value, drop: [str]) -> str {
+    let kept: Vec<(str, std.json.Value)> = []
+    for m in members(v) {
+        if !contains_str(drop, m.0) { kept.push(m.clone()) }
+    }
+    std.json.encode(from_members(kept))
+}
+
+/// A repository at `root` with workspace packages `a` and `b` (b depends on a), a Sisyphus
+/// config holding `config`, and one commit.
+priv fn cli_repo(root: str, config: str) needs { std.sys.Fs, std.sys.Process, Child } fails { Fault, std.sys.IoError } {
+    std.sys.Fs.make_dir_all(root)?
+    init_repo(root)?
+    write_workspace(root, [("a", []), ("b", [("dependencies", "a")])])?
+    if !config.is_empty() { put("$root/.sisyphus/config.json", config)? }
+    let _ = tgit(root, ["add", "-A"])?
+    let _ = tgit(root, ["commit", "-q", "-m", "init"])?
+}
+
+/// Writes a pending stone `id` with `message` and the packages of each bump into `root`.
+priv fn put_cli_stone(root: str, id: str, message: str, minor: [str], patch: [str], snapshot: [str]) needs { std.sys.Fs } fails { Fault } {
+    let config = load_config(root)?
+    save_stone(root, config, Stone { id: id.clone(), message: message.clone(), minor: minor.to_vec(), patch: patch.to_vec(), snapshot: snapshot.to_vec() })?
+}

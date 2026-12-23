@@ -1,0 +1,111 @@
+namespace sisyphus
+
+/// `v` with every list of objects sorted by their `name`, so documents that list packages in
+/// another order compare equal: TypeScript lists them in file-system order, this build in path order.
+priv fn by_name(v: std.json.Value) -> std.json.Value {
+    match v {
+        .List { items } => {
+            let sorted: Vec<std.json.Value> = []
+            for i in 0..items.len() {
+                sorted.push(by_name(items[i]))
+            }
+            sorted.sort_by(|a, b| str_field(a, "name").cmp(str_field(b, "name")))
+            let out = std.buf.new<std.json.Value>()
+            for item in sorted {
+                out.push(item.clone())
+            }
+            .List { items: move out }
+        },
+        .Object { .. } => {
+            let pairs: Vec<(str, std.json.Value)> = []
+            for m in members(v) {
+                pairs.push((m.0.clone(), by_name(m.1)))
+            }
+            from_members(pairs)
+        },
+        _ => v.clone(),
+    }
+}
+
+/// The lines of `text`, sorted.
+priv fn sorted_lines(text: str) -> Vec<str> {
+    let lines: Vec<str> = []
+    for l in text.split("\n") {
+        lines.push(l.clone())
+    }
+    lines.sort()
+    lines
+}
+
+/// Asserts that `sis check` and `sis check --json` in `root` print what the TypeScript CLI prints,
+/// up to the order of the packages.
+priv fn assert_check_matches(root: str) needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Stdio, Child } fails { Fault } {
+    let theirs = ts_sis(root, ["check", "--json"])?
+    let ours = sis(root, ["check", "--json"])?
+    assert ours.code == theirs.code
+    assert std.json.encode(by_name(stdout_doc(ours))) == std.json.encode(by_name(stdout_doc(theirs)))
+    let theirs_text = ts_sis(root, ["check"])?
+    let ours_text = sis(root, ["check"])?
+    if ours_text.code != 0 || sorted_lines(ours_text.stdout) != sorted_lines(theirs_text.stdout) {
+        std.sys.Stdio.eprintln("TypeScript (${theirs_text.code}):\n${theirs_text.stdout}${theirs_text.stderr}\nBlood (${ours_text.code}):\n${ours_text.stdout}${ours_text.stderr}")
+    }
+    assert ours_text.code == 0 && sorted_lines(ours_text.stdout) == sorted_lines(theirs_text.stdout)
+}
+
+@timeout(ms: 600000)
+test "cli: check reports packages, stones and the combined release as TypeScript does" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("sis-cli-check")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        provide { Child.Fixed(cli_env(t.path())) } {
+            let root = "${t.path()}/repo"
+            cli_repo(root, "{}\n")?
+            assert_check_matches(root)?
+            put_cli_stone(root, "0001-aaaaaaaa", "feat: a", ["a"], [], [])?
+            put_cli_stone(root, "0002-bbbbbbbb", "fix: b", [], ["b"], [])?
+            assert_check_matches(root)?
+            let doc = stdout_doc(sis(root, ["check", "--json"])?)
+            assert (field(field(doc, "release") ?? std.json.Value.Null, "releasable") ?? std.json.Value.Null).as_bool() == .Some(true)
+            put_cli_stone(root, "0003-cccccccc", "fix: unknown", [], ["zz"], [])?
+            assert_check_matches(root)?
+            let invalid = stdout_doc(sis(root, ["check", "--json"])?)
+            assert std.json.encode(invalid).contains("\"invalid\":\"Pending stones reference unknown packages: zz\"")
+            std.sys.Fs.remove("$root/.sisyphus/stones/0003-cccccccc.json")?
+            put_cli_stone(root, "0003-cccccccc", "chore: snap", [], [], ["a"])?
+            assert_check_matches(root)?
+            assert std.json.encode(stdout_doc(sis(root, ["check", "--json"])?)).contains("Pending stones conflict and cannot be released together")
+        }
+    }
+}
+
+@timeout(ms: 600000)
+test "cli: check drops ignored packages and reads an unnamed root leniently" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("sis-cli-check-ignore")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        provide { Child.Fixed(cli_env(t.path())) } {
+            let root = "${t.path()}/repo"
+            cli_repo(root, "{\n  \"ignore\": [\"b\"]\n}\n")?
+            put_cli_stone(root, "0001-aaaaaaaa", "fix: b", [], ["b"], [])?
+            assert_check_matches(root)?
+            assert sis(root, ["check"])?.stdout.contains("Combined release:\n  No releasable packages")
+            put("$root/package.json", "{\n  \"private\": true,\n  \"workspaces\": [\"packages/*\"]\n}\n")?
+            assert_check_matches(root)?
+            let doc = stdout_doc(sis(root, ["check", "--json"])?)
+            assert std.json.encode(field(doc, "root") ?? std.json.Value.Null) == "{\"name\":\"\",\"version\":\"0.0.0\"}"
+        }
+    }
+}
+
+@timeout(ms: 600000)
+test "cli: check fails like TypeScript outside a project" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("sis-cli-check-none")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        provide { Child.Fixed(cli_env(t.path())) } {
+            let theirs = ts_sis(t.path(), ["check", "--json"])?
+            let ours = sis(t.path(), ["check", "--json"])?
+            assert ours.code == 1 && ours.stdout == theirs.stdout.replace("\"_tag\": \"Exit\"", "\"_tag\": \"PackageUnreadable\"")
+        }
+    }
+}

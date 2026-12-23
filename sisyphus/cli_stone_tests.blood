@@ -1,0 +1,110 @@
+namespace sisyphus
+
+/// Asserts that `sis <args> --json` in `root` gives what the TypeScript CLI gives.
+priv fn assert_same_json(root: str, args: [str]) needs { std.sys.Fs, std.sys.Process, std.sys.Env, Child } fails { Fault } {
+    let full = args.to_vec()
+    full.push("--json")
+    let theirs = ts_sis(root, full)?
+    let ours = sis(root, full)?
+    assert ours.code == theirs.code && ours.stdout == theirs.stdout
+}
+
+@timeout(ms: 600000)
+test "cli: stone lists and shows pending stones as TypeScript does" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("sis-cli-stone-show")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        provide { Child.Fixed(cli_env(t.path())) } {
+            let root = "${t.path()}/repo"
+            cli_repo(root, "{}\n")?
+            assert_same_json(root, ["stone"])?
+            assert sis(root, ["stone"])?.stdout == ts_sis(root, ["stone"])?.stdout
+            put_cli_stone(root, "0001-aaaaaaaa", "feat: a", ["a"], ["b"], [])?
+            let config = load_config(root)?
+            let described = get_stone(root, config, "0001-aaaaaaaa")?
+            let .Some(s) = described else { fail fault("Error", "stone missing", "") }
+            s.description = .Some("first line\nsecond line")
+            s.tag = .Some("beta")
+            save_stone(root, config, s)?
+            put_cli_stone(root, "0002-bbbbbbbb", "fix: b", [], ["b"], [])?
+            let shown: Vec<Vec<str>> = [["stone"], ["stone", "--verbose"], ["stone", "0001-aaaaaaaa"]]
+            for args in shown {
+                assert_same_json(root, args)?
+                assert sis(root, args)?.stdout == ts_sis(root, args)?.stdout
+            }
+        }
+    }
+}
+
+@timeout(ms: 600000)
+test "cli: stone refuses what TypeScript refuses outside a terminal" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("sis-cli-stone-refuse")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        provide { Child.Fixed(cli_env(t.path())) } {
+            let root = "${t.path()}/repo"
+            cli_repo(root, "")?
+            assert_same_json(root, ["stone"])?
+            put("$root/.sisyphus/config.json", "{}\n")?
+            put_cli_stone(root, "0001-aaaaaaaa", "feat: a", ["a"], [], [])?
+            put_cli_stone(root, "0002-bbbbbbbb", "fix: b", [], ["b"], [])?
+            let refusals: Vec<Vec<str>> = [
+                ["stone", "x", "x"],
+                ["stone", "--verbose", "--delete"],
+                ["stone", "0001-aaaaaaaa", "--verbose"],
+                ["stone", "0001-aaaaaaaa", "-m", "  "],
+                ["stone", "0001-aaaaaaaa", "0002-bbbbbbbb"],
+                ["stone", "0001-aaaaaaaa", "--merge", "-m", "feat: m"],
+                ["stone", "0001-aaaaaaaa", "0002-bbbbbbbb", "--merge"],
+                ["stone", "--merge"],
+                ["stone", "--delete"],
+                ["stone", "--delete", "-m", "x"],
+                ["stone", "--message", "x"],
+                ["stone", "0001-aaaaaaaa", "0002-bbbbbbbb", "--delete", "-m", "x"],
+                ["stone", "0009-zzzzzzzz"],
+                ["stone", "0009-zzzzzzzz", "0008-yyyyyyyy", "--delete"],
+                ["stone", "../escape", "-m", "x"],
+            ]
+            for args in refusals {
+                assert_same_json(root, args)?
+            }
+            assert std.sys.Fs.exists("$root/.sisyphus/stones/0001-aaaaaaaa.json")?
+            assert std.sys.Fs.exists("$root/.sisyphus/stones/0002-bbbbbbbb.json")?
+        }
+    }
+}
+
+@timeout(ms: 600000)
+test "cli: stone edits, merges and deletes, with progress on stdout in text mode and stderr in JSON mode" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("sis-cli-stone-write")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        provide { Child.Fixed(cli_env(t.path())) } {
+            let root = "${t.path()}/repo"
+            cli_repo(root, "{}\n")?
+            put_cli_stone(root, "0001-aaaaaaaa", "feat: a", ["a"], [], [])?
+            put_cli_stone(root, "0002-bbbbbbbb", "fix: b", [], ["a", "b"], [])?
+            put_cli_stone(root, "0003-cccccccc", "fix: c", [], ["b"], [])?
+            let config = load_config(root)?
+            assert run_line(sis(root, ["stone", "0003-cccccccc", "-m", "  fix: clearer  "])?) == "0 | Updated the message of stone '0003-cccccccc'\n | "
+            let edited = sis(root, ["stone", "0003-cccccccc", "--message", "fix: again", "--json"])?
+            assert edited.stdout == "{\n  \"id\": \"0003-cccccccc\",\n  \"message\": \"fix: again\"\n}\n"
+            assert edited.stderr == "Updated the message of stone '0003-cccccccc'\n"
+            assert (get_stone(root, config, "0003-cccccccc")? ?? Stone { id: "", message: "" }).message == "fix: again"
+            let merged = sis(root, ["stone", "0001-aaaaaaaa", "0002-bbbbbbbb", "--merge", "-m", "feat: both", "--delete", "--json"])?
+            assert merged.code == 0
+            let doc = stdout_doc(merged)
+            let id = str_field(doc, "id")
+            assert id.starts_with("merged-")
+            assert std.json.encode(doc) == "{\"conflicts\":[\"a\"],\"deleted\":true,\"id\":\"$id\",\"mergedFrom\":[\"0001-aaaaaaaa\",\"0002-bbbbbbbb\"]}"
+            assert merged.stderr.starts_with("Created merged stone: $id\nResolved 1 package conflict(s) using highest bump type:\n  - a\n")
+            assert !std.sys.Fs.exists("$root/.sisyphus/stones/0001-aaaaaaaa.json")?
+            let .Some(m) = get_stone(root, config, id)? else { fail fault("Error", "merged stone missing", "") }
+            assert m.message == "feat: both" && m.minor == ["a"] && m.patch == ["b"]
+            let deleted = sis(root, ["stone", id.clone(), "0003-cccccccc", "--delete", "--json"])?
+            assert std.json.encode(stdout_doc(deleted)) == "{\"deleted\":true,\"ids\":[\"$id\",\"0003-cccccccc\"]}"
+            assert list_stones(root, config)?.is_empty()
+            assert error_line(sis(root, ["stone", "0003-cccccccc", "--delete", "--json"])?) == "1 StoneNotFound: Stone not found: 0003-cccccccc | Run 'sis stone' to list the pending stones | 1"
+        }
+    }
+}

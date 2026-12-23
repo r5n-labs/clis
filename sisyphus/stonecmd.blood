@@ -1,0 +1,140 @@
+namespace sisyphus
+
+priv const STONE_SEPARATOR_LENGTH: u64 = 40
+pub const STONE_NOT_FOUND_TAG: str = "StoneNotFound"
+
+/// `sis stone` in the project at `cwd`, writing its progress lines to `log`.
+priv fn run_stone(cwd: str, a: StoneArgs, mut log: Vec<str>) -> Outcome needs { std.sys.Fs, std.sys.Clock } fails { Fault } {
+    let mode = resolve_stone_mode(a)?
+    require_initialised(cwd)?
+    let config = load_config(cwd)?
+    match mode {
+        .List { verbose } => {
+            let stones = list_stones(cwd, config)?
+            let docs = std.buf.new<std.json.Value>()
+            for s in stones {
+                docs.push(stone_doc(cwd, config, s)?)
+            }
+            Outcome { doc: .List { items: move docs }, text: stones_text(stones, verbose) }
+        },
+        .Show { id } => {
+            let found = find_stones(cwd, config, [id.clone()])?
+            let path = stone_file(cwd, config, found[0].id)?
+            Outcome { doc: stone_doc(cwd, config, found[0])?, text: stone_text_page(found[0], path) }
+        },
+        .Edit { id, message } => {
+            let found = find_stones(cwd, config, [id.clone()])?
+            save_stone(cwd, config, with_message(found[0], message)?)?
+            log.push("Updated the message of stone '$id'")
+            let o = std.json.object()
+            o.push("id", str_json(id))
+            o.push("message", str_json(message))
+            Outcome { doc: o.finish(), text: "" , raw: true }
+        },
+        .Merge { ids, message, delete } => merge_stone_files(cwd, config, ids, message, delete, mut log)?,
+        .Delete { ids } => {
+            let found = find_stones(cwd, config, ids)?
+            for s in found {
+                delete_stone(cwd, config, s.id)?
+            }
+            let quoted: Vec<str> = []
+            for id in ids {
+                quoted.push("'$id'")
+            }
+            log.push("Deleted ${join(quoted, ", ")}")
+            let o = std.json.object()
+            o.push("deleted", .Bool { value: true })
+            o.push("ids", jstrs(ids))
+            Outcome { doc: o.finish(), text: "", raw: true }
+        },
+    }
+}
+
+/// The stones `ids` names, failing `StoneNotFound` with every id that names none.
+priv fn find_stones(cwd: str, config: Config, ids: [str]) -> Vec<Stone> needs { std.sys.Fs } fails { Fault } {
+    let found: Vec<Stone> = []
+    let missing: Vec<str> = []
+    for id in ids {
+        let s: Option<Stone> = if is_stone_id(id) { get_stone(cwd, config, id)? } else { .None }
+        match s {
+            .Some(stone) => found.push(stone),
+            .None => missing.push(id.clone()),
+        }
+    }
+    if missing.is_empty() { return found }
+    let noun: str = if missing.len() > 1 { "Stones" } else { "Stone" }
+    fail Fault { tag: STONE_NOT_FOUND_TAG, message: "$noun not found: ${join(missing, ", ")}", hint: "Run '$CLI_BIN stone' to list the pending stones" }
+}
+
+priv fn merge_stone_files(cwd: str, config: Config, ids: [str], message: str, delete: bool, mut log: Vec<str>) -> Outcome needs { std.sys.Fs, std.sys.Clock } fails { Fault } {
+    let stones = find_stones(cwd, config, ids)?
+    let merged = merge_stones(stones, message)?
+    if !merged.errors.is_empty() { fail fault(EXIT_TAG, "Selected stones cannot be merged", join(merged.errors, "\n")) }
+    save_stone(cwd, config, merged.stone)?
+    if delete {
+        for s in stones {
+            delete_stone(cwd, config, s.id)?
+        }
+    }
+    log.push("Created merged stone: ${merged.stone.id}")
+    if !merged.conflicts.is_empty() {
+        log.push("Resolved ${merged.conflicts.len()} package conflict(s) using highest bump type:")
+        for c in merged.conflicts {
+            log.push("  - $c")
+        }
+    }
+    let o = std.json.object()
+    o.push("conflicts", jstrs(merged.conflicts))
+    o.push("deleted", .Bool { value: delete })
+    o.push("id", str_json(merged.stone.id))
+    o.push("mergedFrom", jstrs(ids))
+    Outcome { doc: o.finish(), text: "", raw: true }
+}
+
+/// The JSON of `s` with its file `path` first, as `{ path, ...stone.toJson() }`.
+priv fn stone_doc(cwd: str, config: Config, s: Stone) -> std.json.Value fails { Fault } {
+    let pairs: Vec<(str, std.json.Value)> = [("path", str_json(stone_file(cwd, config, s.id)?))]
+    for m in members(stone_json(s)) {
+        pairs.push(m.clone())
+    }
+    from_members(pairs)
+}
+
+/// The list of pending stones, with descriptions when `verbose`.
+priv fn stones_text(stones: [Stone], verbose: bool) -> str {
+    if stones.is_empty() { return "No pending stones found" }
+    let plural: str = if stones.len() > 1 { "s" } else { "" }
+    let blocks: Vec<str> = []
+    for s in stones {
+        let lines: Vec<str> = ["- ${s.id}", "  Message: ${s.message}"]
+        if s.tag is .Some(t) && !t.is_empty() { lines.push("  Tag: $t") }
+        if !s.major.is_empty() { lines.push("  Major: ${join(s.major, ", ")}") }
+        if !s.minor.is_empty() { lines.push("  Minor: ${join(s.minor, ", ")}") }
+        if !s.patch.is_empty() { lines.push("  Patch: ${join(s.patch, ", ")}") }
+        if verbose && s.description is .Some(d) && !d.is_empty() {
+            lines.push("  Description:")
+            for line in d.split("\n") {
+                lines.push("    $line")
+            }
+        }
+        blocks.push(join(lines, "\n"))
+    }
+    "Found ${stones.len()} pending stone$plural\n\n${join(blocks, "\n\n")}"
+}
+
+/// One stone with its file `path`.
+priv fn stone_text_page(s: Stone, path: str) -> str {
+    let dashes = ""
+    for _ in 0..STONE_SEPARATOR_LENGTH {
+        dashes.push("-")
+    }
+    let lines: Vec<str> = ["Stone: ${s.id}", "Path: $path", dashes, "", "Message: ${s.message}"]
+    if s.tag is .Some(t) && !t.is_empty() { lines.push("Tag: $t") }
+    if s.description is .Some(d) && !d.is_empty() { lines.push("Description: $d") }
+    lines.push("")
+    for b in BUMP_ORDER {
+        let names = packages_of(s, b)
+        if !names.is_empty() { lines.push("${bump_name(b)}: ${join(names, ", ")}") }
+    }
+    join(lines, "\n")
+}

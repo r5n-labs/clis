@@ -1,0 +1,129 @@
+namespace sisyphus
+
+/// The commands of Sisyphus, with the options and positionals of the TypeScript commands. A flag that the
+/// TypeScript version leaves unset when absent is negatable, and the shell reads whether it was given.
+@derive(cli.Command)
+pub enum Cmd {
+    @cli.Command(help: "Show workspace packages, pending stones and the combined release")
+    Check {},
+    @cli.Command(help: "Initialise or edit the Sisyphus config, or install CI workflows with --ci")
+    Init {
+        @cli.Command(negatable: true, help: "Generate changelog for releases")
+        changelog: bool,
+        @cli.Command(value_name: "value", help: "Install CI workflows instead of editing the config: all, create-stone, release")
+        ci: Option<str>,
+        @cli.Command(value_name: "value", alias: "commitAuthor", help: "Commit author name")
+        commit_author: Option<str>,
+        @cli.Command(value_name: "value", alias: "commitEmail", help: "Commit author email")
+        commit_email: Option<str>,
+        @cli.Command(value_name: "value", alias: "commitMessage", help: "Commit message template")
+        commit_message: Option<str>,
+        @cli.Command(negatable: true, alias: "createRelease", help: "Create a release on git provider")
+        create_release: bool,
+        @cli.Command(help: "Reset an existing config to the defaults (requires --force)")
+        default: bool,
+        @cli.Command(short: "d", alias: "dryRun", help: "With --ci, preview the workflows without writing")
+        dry_run: bool,
+        @cli.Command(short: "f", help: "Merge the given values into an existing config")
+        force: bool,
+        @cli.Command(negatable: true, help: "Publish to NPM on release")
+        npm: bool,
+        @cli.Command(negatable: true, help: "Push commits and tags to remote on release")
+        push: bool,
+        @cli.Command(negatable: true, alias: "rootChangelog", help: "Generate combined changelog for monorepo")
+        root_changelog: bool,
+        @cli.Command(short: "s", negatable: true, help: "Setup for single package (not monorepo)")
+        single: bool,
+        @cli.Command(short: "t", value_name: "value", help: "Default release tag")
+        tag: Option<str>,
+        @cli.Command(negatable: true, help: "Create git tags on release")
+        tags: bool,
+        @cli.Command(short: "y", help: "With --ci, overwrite existing workflows")
+        yes: bool,
+    },
+    @cli.Command(help: "Release the pending stones, or prepare the release pull request with --pr")
+    Roll {
+        @cli.Command(help: "Discard the incomplete release commit and tags if nothing external has started")
+        abort: bool,
+        @cli.Command(short: "c", negatable: true, help: "Generate changelogs")
+        changelog: bool,
+        @cli.Command(short: "r", negatable: true, alias: "createRelease", help: "Create a release on git provider")
+        create_release: bool,
+        @cli.Command(short: "d", negatable: true, alias: "dryRun", help: "Check the release and show the changelog entries without making changes")
+        dry_run: bool,
+        @cli.Command(short: "n", negatable: true, help: "Publish to NPM")
+        npm: bool,
+        @cli.Command(help: "Prepare or update the release pull request instead of releasing")
+        pr: bool,
+        @cli.Command(alias: "publishOnly", help: "Publish from currentRelease (no file changes)")
+        publish_only: bool,
+        @cli.Command(short: "p", negatable: true, help: "Push commits and tags to remote")
+        push: bool,
+        @cli.Command(help: "Resume an incomplete release")
+        resume: bool,
+        @cli.Command(short: "t", negatable: true, help: "Create git tags")
+        tags: bool,
+        @cli.Command(short: "y", help: "Consent to the release without a confirmation prompt")
+        yes: bool,
+    },
+    @cli.Command(help: "List, show, edit, merge or delete pending stones")
+    Stone {
+        @cli.Command(positional: true, value_name: "IDS", help: "Stone IDs")
+        ids: Vec<str>,
+        @cli.Command(help: "Delete the given stones (with --merge: the originals)")
+        delete: bool,
+        @cli.Command(help: "Merge the given stones into one")
+        merge: bool,
+        @cli.Command(short: "m", value_name: "value", help: "New message for the given stone or the merged stone")
+        message: Option<str>,
+        @cli.Command(help: "List the pending stones with their descriptions")
+        verbose: bool,
+    },
+    @cli.Command(help: "Create a new version stone")
+    Version {
+        @cli.Command(positional: true, value_name: "MESSAGE", help: "Stone message (commit message)")
+        message_arg: Option<str>,
+        @cli.Command(positional: true, value_name: "DESCRIPTION", help: "Stone description (optional details)")
+        description_arg: Option<str>,
+        @cli.Command(short: "a", help: "Select all (filtered) packages without prompting")
+        all: bool,
+        @cli.Command(short: "b", value_name: "value", help: "Bump type applied to all selected packages (major|minor|patch)")
+        bump: Option<str>,
+        @cli.Command(short: "d", alias: "dryRun", help: "Preview without writing files")
+        dry_run: bool,
+        @cli.Command(short: "f", value_name: "value", help: "Filter packages by name")
+        filter: Option<str>,
+        @cli.Command(alias: "fromCommits", help: "Generate stones from conventional commits")
+        from_commits: bool,
+        @cli.Command(alias: "fromPr", help: "Create the stone from a pull or merge request")
+        from_pr: bool,
+        @cli.Command(short: "M", value_name: "value", help: "Packages for major bump (comma-separated)")
+        major: Option<str>,
+        @cli.Command(value_name: "value", help: "Stone message (skips the message prompt)")
+        message: Option<str>,
+        @cli.Command(short: "m", value_name: "value", help: "Packages for minor bump (comma-separated)")
+        minor: Option<str>,
+        @cli.Command(value_name: "value", help: "With --from-pr, keep only these affected packages (comma-separated)")
+        packages: Option<str>,
+        @cli.Command(short: "p", value_name: "value", help: "Packages for patch bump (comma-separated)")
+        patch: Option<str>,
+        @cli.Command(short: "t", value_name: "value", help: "Prerelease tag (e.g. beta, alpha)")
+        tag: Option<str>,
+        @cli.Command(value_name: "value", help: "With --from-pr, the pull or merge request URL")
+        url: Option<str>,
+        @cli.Command(short: "y", help: "Skip confirmation prompts")
+        yes: bool,
+    },
+}
+
+/// The command line of Sisyphus: the global flags, accepted before or after the command, and the command.
+@derive(cli.Command)
+pub struct Cli {
+    @cli.Command(short: "i", help: "Open interactive mode")
+    pub interactive: bool,
+    @cli.Command(short: "v", help: "Show version")
+    pub version: bool,
+    @cli.Command(short: "j", help: "Write one JSON document to stdout")
+    pub json: bool,
+    pub cmd: Cmd,
+}

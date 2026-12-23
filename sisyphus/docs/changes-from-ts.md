@@ -65,7 +65,7 @@ The Blood sisyphus keeps the features, `_tag`s, messages and JSON documents of t
 | A breaking note cut at 240 UTF-16 code units is cut before a character that would not fit, never inside one. | TypeScript's `slice` can split a character above U+FFFF and leave half of it in the note. |
 | A symbolic link target that is not UTF-8 is hashed and compared with replacement characters. | `std.sys.Fs.read_link` returns text; Git and npm package files do not use such targets. |
 | A Git failure while hashing or validating the release source fails with `_tag` `GitFailed` naming the command and Git's message. | TypeScript let Bun's raw `ShellError` through. |
-| The roll preview is plain text; the command shell adds colour when it writes to a terminal. | The preview is built and tested apart from the terminal. |
+| The roll preview is plain text, and so is everything the command shell writes. | The preview is built and tested apart from the terminal; see the command line section. |
 
 ## Release pull request
 
@@ -138,3 +138,16 @@ The Blood sisyphus keeps the features, `_tag`s, messages and JSON documents of t
 | When `gh` fails with empty stderr, the message ends `Failed with exit code <n>` instead of `ShellError: Failed with exit code <n>`. | Blood has no shell error object to interpolate; the exit code is what it carried. |
 | A program missing from the `PATH` of an explicit child environment now fails to start instead of being looked up on Sisyphus's own `PATH`. | Only tests set an explicit child environment; they can now show that a missing `gh` or `curl` is refused. |
 | The provider release of a resumed run reads its stones back from the release ledger, which records the stones the run passed. | Resume has no other source of the stones, and the ledger holds exactly the ones the run planned. |
+
+## Command line
+
+| Difference | Reason |
+| --- | --- |
+| The command line is parsed by `std.cli` from derived types, and `--help --json` is generated from its spec plus one table of what the spec cannot hold (tier, `json`, `prompts`, examples and the TypeScript names of the `version` positionals). The documents, help pages, usage errors, retired paths and `help` command match cli-core's; the tests compare them with the TypeScript CLI of the same checkout. | One description drives parsing and help, so they cannot drift apart. |
+| Text output has no colour, and failures are written as `error:`, `hint:` and `caused by:` lines instead of cli-core's framed symbols; control characters in them and in suggestions are escaped as cli-core's `sanitise` does. Progress lines of `sis stone` (edit, merge, delete) are plain sentences, on stdout in text mode and on stderr in JSON mode. | Plain lines read the same in a terminal, a log and a pipe, and need no terminal detection. |
+| The interactive menu (`-i`, `--interactive`) is not available: it fails with `Exit` `Interactive mode is not available in this build`. Combined with a command it fails as in TypeScript. | Blood has no prompt library yet; every command has flags for what the menu asks. |
+| `sis stone` never opens its picker or asks for a message: it behaves everywhere as the TypeScript command does outside a terminal (it lists without ids, and `--merge`, `--delete` or `--message` without ids, or `--merge` without `--message`, are usage errors). Its help page omits the line `Omit positional arguments to run interactively.`, and so does `sis version`'s. | The same reason; the refusals already name the flags to pass. |
+| `--flag=true`, `--flag=false` and `--no-<flag>` are refused (`<flag> takes no value`) for a flag that defaults to false; `--no-<flag>` stays for the options that TypeScript leaves unset when absent (`init` and `roll` release toggles). camelCase spellings such as `--dryRun` are accepted as aliases, as mri accepts them. | `std.cli` reads a boolean flag as present or absent; the negatable flags are the ones whose absence means something. |
+| An unknown option is named in the message only when it is spelled like an option (`--` and letters, digits and dashes, or `-` and one letter); anything else reads `Unknown option`. | A mistyped value passed as an option is not echoed. |
+| `sis init`, `sis roll` and `sis version` are declared with every option, so help and `--help --json` are complete, but fail with `Exit` `sis <command> is not available in this build yet` until their port lands. | The commands arrive in the next tasks of the port. |
+| This build reports version `0.1.0`, so help suggests reinstalling workflows that pin a published `@r5n/sisyphus`. | The version joins the published line when the Blood build is packaged. |

@@ -1,0 +1,254 @@
+namespace sisyphus
+
+priv const STATE_WALK_LIMIT: u64 = 32
+priv const WORKFLOW_FILE_LIMIT: u64 = 50
+priv const WORKFLOW_PREFIX_BYTES: u64 = 65536
+priv const ACTIVE_LEDGER_PATH: str = "sisyphus/release/active.json"
+priv const WORKFLOWS_DIR: str = ".github/workflows"
+priv const GITHUB_CREATE_STONE_WORKFLOW: str = ".github/workflows/sis-create-stone.yml"
+priv const GITHUB_RELEASE_WORKFLOW: str = ".github/workflows/sis-release.yml"
+priv const GITLAB_SISYPHUS_FILE: str = ".gitlab-ci-sisyphus.yml"
+priv const SISYPHUS_PIN_PREFIX: str = "@r5n/sisyphus@"
+
+/// Where the Git repository of the working directory is: named by `GIT_DIR` or `GIT_WORK_TREE`
+/// (`environment`), not found (`none`), or found at `root` with its Git directory when readable.
+pub struct GitLocation {
+    pub kind: str
+    pub root: str = ""
+    pub git_dir: Option<str> = .None
+}
+
+/// The state of the CI workflows: `missing`, `installed`, or `outdated` with the version they pin and
+/// the `--ci` selection that reinstalls them.
+pub struct CiState {
+    pub kind: str
+    pub pinned: str = ""
+    pub selection: str = ""
+}
+
+/// What help suggestions read about the working directory, as `repository-state.ts` gathers it.
+/// `stones` is `.None` when the count is unknown, and `baseline` and `ci` when the config is not
+/// readable or the state cannot be read.
+pub struct RepoState {
+    pub config: str
+    pub config_path: str
+    pub git: GitLocation
+    pub ledger: Option<str> = .None
+    pub configured_root: Option<str> = .None
+    pub setup: str = ""
+    pub stones: Option<u64> = .None
+    pub baseline: Option<str> = .None
+    pub ci: Option<CiState> = .None
+}
+
+/// The repository state of `cwd`, reading local files only.
+priv fn read_repo_state(cwd: str) -> RepoState needs { std.sys.Fs, std.sys.Env } {
+    let git = find_git(cwd)
+    let ledger: Option<str> = match git.git_dir {
+        .Some(dir) => {
+            let path = std.path.join(dir, ACTIVE_LEDGER_PATH)
+            if state_exists(path) { .Some(path) } else { .None }
+        },
+        .None => .None,
+    }
+    let path = config_path(cwd)
+    if !config_exists(cwd) {
+        let stop: Option<str> = if git.kind == "found" { .Some(git.root.clone()) } else { .None }
+        return RepoState { config: "missing", config_path: path, git, ledger, configured_root: find_configured_root(cwd, stop), setup: read_setup(cwd) }
+    }
+    let loaded: Option<Config> = try load_config(cwd)
+    let .Some(config) = loaded else { return RepoState { config: "unreadable", config_path: path, git, ledger } }
+    RepoState {
+        config: "readable",
+        config_path: path,
+        git,
+        ledger,
+        stones: count_stone_files(stones_path(cwd, config)),
+        baseline: .Some(config.last_stone.commit.clone()),
+        ci: read_ci_state(cwd),
+    }
+}
+
+/// Whether `path` exists; an unreadable path counts as absent, as `existsSync` does.
+priv fn state_exists(path: str) -> bool needs { std.sys.Fs } {
+    std.sys.Fs.exists(path) ?? false
+}
+
+priv fn is_dir(path: str) -> bool needs { std.sys.Fs } {
+    let st = try std.sys.Fs.stat(path)
+    match st {
+        .Ok(s) => s.kind is .Dir,
+        .Err(_) => false,
+    }
+}
+
+/// The parent of `dir`, `.None` at the file system root.
+priv fn parent_dir(dir: str) -> Option<str> {
+    let parent: str = std.path.parent(dir) ?? dir
+    if parent == dir || parent.is_empty() { .None } else { .Some(parent) }
+}
+
+priv fn find_git(cwd: str) -> GitLocation needs { std.sys.Fs, std.sys.Env } {
+    if std.sys.Env.var("GIT_DIR") is .Some(_) || std.sys.Env.var("GIT_WORK_TREE") is .Some(_) { return GitLocation { kind: "environment" } }
+    let dir = cwd.clone()
+    for _ in 0..STATE_WALK_LIMIT {
+        let entry = std.path.join(dir, ".git")
+        if state_exists(entry) { return GitLocation { kind: "found", root: dir.clone(), git_dir: resolve_git_dir(entry, dir) } }
+        let .Some(parent) = parent_dir(dir) else { break }
+        dir = parent
+    }
+    GitLocation { kind: "none" }
+}
+
+/// The Git directory `entry` names: itself when it is a directory, or the directory a `gitdir:`
+/// line of the file names, relative to `dir`.
+priv fn resolve_git_dir(entry: str, dir: str) -> Option<str> needs { std.sys.Fs } {
+    if is_dir(entry) { return .Some(entry.clone()) }
+    let text: Option<str> = try std.sys.Fs.read_text(entry)
+    let .Some(content) = text else { return .None }
+    for line in content.split("\n") {
+        if !line.starts_with("gitdir:") { continue }
+        let target = js_trim(line["gitdir:".len()..])
+        if target.is_empty() { continue }
+        let path: str = if target.starts_with("/") { target.clone() } else { std.path.normalize(std.path.join(dir, target)) }
+        return if is_dir(path) { .Some(path) } else { .None }
+    }
+    .None
+}
+
+/// The path from `cwd` up to the nearest ancestor below `stop` that holds a Sisyphus config.
+priv fn find_configured_root(cwd: str, stop: Option<str>) -> Option<str> needs { std.sys.Fs } {
+    let dir = cwd.clone()
+    let up = ".."
+    for _ in 0..STATE_WALK_LIMIT {
+        if stop is .Some(s) && s == dir { return .None }
+        let .Some(parent) = parent_dir(dir) else { return .None }
+        dir = parent
+        if state_exists(config_path(dir)) { return .Some(up.clone()) }
+        up = "$up/.."
+    }
+    .None
+}
+
+/// `monorepo` when the `package.json` of `cwd` has `workspaces`, `single` when it has not, and
+/// `unknown` when it cannot be read as an object.
+priv fn read_setup(cwd: str) -> str needs { std.sys.Fs } {
+    let text: Option<str> = try std.sys.Fs.read_text(std.path.join(cwd, "package.json"))
+    let .Some(content) = text else { return "unknown" }
+    let doc: Option<std.json.Value> = try std.json.Value.parse(content)
+    let .Some(manifest) = doc else { return "unknown" }
+    if !is_object(manifest) { return "unknown" }
+    if manifest.get_view("workspaces") is .Some(_) { "monorepo" } else { "single" }
+}
+
+/// The number of stones in `dir`: 0 when it does not exist, `.None` when it cannot be listed or
+/// holds a `.json` file that is not named like a stone.
+priv fn count_stone_files(dir: str) -> Option<u64> needs { std.sys.Fs } {
+    if !state_exists(dir) { return .Some(0) }
+    let listed: Option<Vec<std.sys.DirEntry>> = try std.sys.Fs.list(dir)
+    let .Some(entries) = listed else { return .None }
+    let count: u64 = 0
+    for e in entries {
+        if !e.name.ends_with(".json") { continue }
+        if !is_stone_id(e.name[..e.name.len() - ".json".len()]) { return .None }
+        count += 1
+    }
+    .Some(count)
+}
+
+/// The first 64 KiB of the file at `path`, decoded leniently, or `.None` when it cannot be read.
+priv fn read_prefix(path: str) -> Option<str> needs { std.sys.Fs } {
+    let r: Option<str> = try read_prefix_or_fail(path)
+    r
+}
+
+priv fn read_prefix_or_fail(path: str) -> str needs { std.sys.Fs } fails { std.sys.IoError } {
+    let fd = std.sys.Fs.open(path, std.sys.OpenHow.Read)?
+    let buf = std.bytes.Bytes.with_capacity(WORKFLOW_PREFIX_BYTES)
+    let read = try std.sys.Fs.read_at(fd, 0, WORKFLOW_PREFIX_BYTES, mut buf)
+    std.sys.Fs.close(move fd)?
+    let _ = read?
+    std.text.from_utf8_lossy(buf.view_of())
+}
+
+/// The version the first `@r5n/sisyphus@<version>` pin of `content` names, when it differs from
+/// `version`.
+priv fn other_pin(content: str, version: str) -> Option<str> {
+    let rest = content.clone()
+    loop {
+        let at: u64 = rest.find(SISYPHUS_PIN_PREFIX) ?? std.u64.MAX
+        if at == std.u64.MAX { break .None }
+        rest = rest[at + SISYPHUS_PIN_PREFIX.len()..].clone()
+        let end: u64 = 0
+        while end < rest.len() && is_pin_byte(rest.byte(end)) {
+            end += 1
+        }
+        if end == 0 { continue }
+        if rest[..end] == version { break .None }
+        break .Some(rest[..end].clone())
+    }
+}
+
+priv fn is_pin_byte(b: u8) -> bool {
+    std.text.is_ascii_alnum(b) || b == '.' || b == '+' || b == '-'
+}
+
+/// Whether the GitLab `content` has the job of the workflow `kind` at the start of a line.
+priv fn has_gitlab_job(content: str, kind: str) -> bool {
+    let key: str = if kind == "create-stone" { "handle-merge:" } else { "release:" }
+    for line in content.split("\n") {
+        if line.starts_with(key) { return true }
+    }
+    false
+}
+
+priv fn read_ci_state(cwd: str) -> Option<CiState> needs { std.sys.Fs } {
+    let generated: Vec<(str, str)> = []
+    for rel in [GITHUB_CREATE_STONE_WORKFLOW, GITHUB_RELEASE_WORKFLOW, GITLAB_SISYPHUS_FILE] {
+        let path = std.path.join(cwd, rel)
+        if !state_exists(path) { continue }
+        let .Some(content) = read_prefix(path) else { return .None }
+        generated.push((rel.clone(), content))
+    }
+    if generated.is_empty() {
+        return match mentions_sisyphus(cwd) {
+            .Some(true) => .Some(CiState { kind: "installed" }),
+            .Some(false) => .Some(CiState { kind: "missing" }),
+            .None => .None,
+        }
+    }
+    let pinned: Option<str> = .None
+    for g in generated {
+        if pinned is .None { pinned = other_pin(g.1, VERSION) }
+    }
+    let .Some(pin) = pinned else { return .Some(CiState { kind: "installed" }) }
+    let gitlab: str = ""
+    for g in generated {
+        if g.0 == GITLAB_SISYPHUS_FILE { gitlab = g.1.clone() }
+    }
+    let create_stone = state_exists(std.path.join(cwd, GITHUB_CREATE_STONE_WORKFLOW)) || has_gitlab_job(gitlab, "create-stone")
+    let release = state_exists(std.path.join(cwd, GITHUB_RELEASE_WORKFLOW)) || has_gitlab_job(gitlab, "release")
+    if create_stone && release { return .Some(CiState { kind: "outdated", pinned: pin, selection: "all" }) }
+    if create_stone { return .Some(CiState { kind: "outdated", pinned: pin, selection: "create-stone" }) }
+    if release { .Some(CiState { kind: "outdated", pinned: pin, selection: "release" }) } else { .None }
+}
+
+/// Whether one of the first 50 workflow files names Sisyphus, `.None` when one cannot be read.
+priv fn mentions_sisyphus(cwd: str) -> Option<bool> needs { std.sys.Fs } {
+    let dir = std.path.join(cwd, WORKFLOWS_DIR)
+    if !state_exists(dir) { return .Some(false) }
+    let listed: Option<Vec<std.sys.DirEntry>> = try std.sys.Fs.list(dir)
+    let .Some(entries) = listed else { return .None }
+    let names: Vec<str> = []
+    for e in entries {
+        if e.name.ends_with(".yml") || e.name.ends_with(".yaml") { names.push(e.name.clone()) }
+    }
+    names.sort()
+    let found = false
+    for i in 0..names.len() {
+        if i >= WORKFLOW_FILE_LIMIT { break }
+        let .Some(content) = read_prefix(std.path.join(dir, names[i])) else { return .None }
+        if content.contains("@r5n/sisyphus") || content.contains("sis ") { found = true }
+    }
+    .Some(found)
+}

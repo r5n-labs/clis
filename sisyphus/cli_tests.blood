@@ -1,0 +1,125 @@
+namespace sisyphus
+
+priv const STONE_A: str = "0001-aaaaaaaa"
+priv const STONE_B: str = "0002-bbbbbbbb"
+
+@timeout(ms: 300000)
+test "cli: global flags work before or after the command and version and interactive stay at the root" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("sis-cli-globals")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        provide { Child.Fixed(cli_env(t.path())) } {
+            let root = "${t.path()}/repo"
+            cli_repo(root, "{}\n")?
+            put_cli_stone(root, STONE_A, "feat: a", ["a"], [], [])?
+            let before = sis(root, ["--json", "check"])?
+            assert before.code == 0 && field(stdout_doc(before), "root") is .Some(_)
+            assert sis(root, ["check", "-j"])?.stdout == before.stdout
+            assert sis(root, ["-j", "check"])?.stdout == before.stdout
+            assert run_line(sis(root, ["-v"])?) == "0 | SISYPHUS $VERSION\n | "
+            assert std.json.encode(stdout_doc(sis(root, ["--version", "--json"])?)) == "{\"name\":\"SISYPHUS\",\"bin\":\"sis\",\"version\":\"$VERSION\"}"
+            assert std.json.encode(stdout_doc(sis(root, ["-vj"])?)) == "{\"name\":\"SISYPHUS\",\"bin\":\"sis\",\"version\":\"$VERSION\"}"
+            assert text_error(sis(root, ["-v", "check"])?) == "2 error: --version cannot be combined with a command\nhint: Run \"sis --version\" on its own."
+            assert error_line(sis(root, ["-i", "check", "--json"])?) == "2 UsageError: --interactive cannot be combined with a command | Run \"sis --interactive\" on its own. | 2"
+            assert text_error(sis(root, ["check", "-v"])?) == "2 error: Unknown option: -v\nhint: Run \"sis check --help\" for usage."
+            assert text_error(sis(root, ["check", "--interactive"])?) == "2 error: Unknown option: --interactive\nhint: Run \"sis check --help\" for usage."
+            assert text_error(sis(root, ["-i"])?) == "1 error: Interactive mode is not available in this build\nhint: Run \"sis --help\" for the commands"
+            let refused = sis(root, ["-v", "stone", STONE_A, "--delete", "--json"])?
+            assert error_line(refused) == "2 UsageError: --version cannot be combined with a command | Run \"sis --version\" on its own. | 2"
+            assert std.sys.Fs.exists("$root/.sisyphus/stones/$STONE_A.json")?
+            assert sis(root, ["stone", STONE_A, "--delete", "-v"])?.code == 2
+            assert std.sys.Fs.exists("$root/.sisyphus/stones/$STONE_A.json")?
+            let page_args: Vec<Vec<str>> = [["-h", "-v"], ["-v", "-h"], ["--help"], []]
+            for args in page_args {
+                let r = sis(root, args)?
+                assert r.code == 0 && r.stdout.starts_with("SISYPHUS v$VERSION\n$CLI_DESCRIPTION\n")
+            }
+            assert str_field(stdout_doc(sis(root, ["--json"])?), "name") == "SISYPHUS"
+            let stone_help = sis(root, ["stone", "--help"])?
+            assert stone_help.stdout.starts_with("sis stone\n")
+            assert sis(root, ["--help", "stone"])?.stdout == stone_help.stdout
+            assert sis(root, ["help", "stone"])?.stdout == stone_help.stdout
+            assert sis(root, ["stone", "-h", STONE_A, "--delete"])?.stdout == stone_help.stdout
+            assert std.sys.Fs.exists("$root/.sisyphus/stones/$STONE_A.json")?
+            assert str_field(stdout_doc(sis(root, ["help", "check", "--json"])?), "path") == "sis check"
+            assert run_line(sis(root, ["help"])?).starts_with("0 | SISYPHUS v")
+            assert error_line(sis(root, ["help", "bogus", "--json"])?) == "2 UsageError: Unknown command: bogus | Run \"sis --help\" for usage. | 2"
+        }
+    }
+}
+
+@timeout(ms: 300000)
+test "cli: retired paths fail with RetiredCommand, also through help, but an option value is no command word" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("sis-cli-retired")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        provide { Child.Fixed(cli_env(t.path())) } {
+            let root = "${t.path()}/repo"
+            cli_repo(root, "{}\n")?
+            for r in retired_paths() {
+                let args: Vec<str> = []
+                for w in r.path.split(" ") {
+                    args.push(w.clone())
+                }
+                args.push("--json")
+                let hint: str = if r.hint.is_empty() { "Run \"${r.replacement}\" instead." } else { r.hint.clone() }
+                assert error_line(sis(root, args)?) == "2 RetiredCommand: \"sis ${r.path}\" was removed | $hint | 2"
+            }
+            let help_forms: Vec<Vec<str>> = [["help", "stone", "list"], ["--help", "stone", "list"], ["stone", "list", "--help"], ["actions", "release-pr", "--bogus"]]
+            for args in help_forms {
+                assert sis(root, args)?.stderr.starts_with("error: \"sis ")
+                assert sis(root, args)?.code == 2
+            }
+            assert text_error(sis(root, ["actions", "release-pr"])?) == "2 error: \"sis actions release-pr\" was removed\nhint: Run \"sis roll --pr\" instead."
+            assert error_line(sis(root, ["stone", "-m", "merge", STONE_A, "--json"])?) == "1 StoneNotFound: Stone not found: $STONE_A | Run 'sis stone' to list the pending stones | 1"
+        }
+    }
+}
+
+@timeout(ms: 300000)
+test "cli: refused command lines exit 2 with the cli-core wording and one JSON document" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("sis-cli-usage")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        provide { Child.Fixed(cli_env(t.path())) } {
+            let root = "${t.path()}/repo"
+            cli_repo(root, "{}\n")?
+            assert text_error(sis(root, ["chek"])?) == "2 error: Unknown command: chek\nhint: Did you mean \"check\"? Run \"sis --help\" for usage."
+            assert text_error(sis(root, ["--bogus", "check"])?) == "2 error: Unknown option: --bogus\nhint: Place command options after the command name"
+            assert text_error(sis(root, ["check", "--jsn"])?) == "2 error: Unknown option: --jsn\nhint: Did you mean \"--json\"? Run \"sis check --help\" for usage."
+            assert text_error(sis(root, ["stone", "--dryRun"])?) == "2 error: Unknown option: --dryRun\nhint: Run \"sis stone --help\" for usage."
+            assert text_error(sis(root, ["check", "foo"])?) == "2 error: Unexpected argument: foo\nhint: Run \"sis check --help\" for usage."
+            assert text_error(sis(root, ["stone", "--message"])?) == "2 error: --message needs a value\nhint: Use --message=<value>"
+            assert text_error(sis(root, ["stone", STONE_A, "-m", "x", "-m", "y"])?) == "2 error: --message can only be provided once"
+            assert text_error(sis(root, ["stone", "--delete=yes"])?) == "2 error: --delete takes no value\nhint: Pass --delete without a value"
+            let doc_run = sis(root, ["stone", STONE_A, "-m", "x", "--message", "y", "--json"])?
+            assert doc_run.code == 2 && error_line(doc_run) == "2 UsageError: --message can only be provided once | - | 2"
+            let e: std.json.Value = field(stdout_doc(doc_run), "error") ?? std.json.Value.Null
+            assert field(e, "hint") is .None
+            assert members(stdout_doc(doc_run)).len() == 1
+            assert doc_run.stderr.starts_with("error: --message can only be provided once")
+            assert text_error(sis(root, ["roll", "--dryRun", "--no-push"])?) == "1 error: sis roll is not available in this build yet\nhint: Use the TypeScript @r5n/sisyphus for this command until the Blood port provides it"
+            assert text_error(sis(root, ["version", "--fromCommits", "--dry-run"])?).starts_with("1 error: sis version is not available")
+            assert text_error(sis(root, ["init", "--no-changelog", "--commitAuthor", "x"])?).starts_with("1 error: sis init is not available")
+        }
+    }
+}
+
+@timeout(ms: 300000)
+test "cli: failure text escapes control characters that came from the command line or the repository" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("sis-cli-sanitise")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        provide { Child.Fixed(cli_env(t.path())) } {
+            let root = "${t.path()}/repo"
+            cli_repo(root, "{}\n")?
+            let r = sis(root, ["stone", "bad\u{1b}[31mred\u{7}id"])?
+            assert text_error(r) == "1 error: Stone not found: badred\\u0007id\nhint: Run 'sis stone' to list the pending stones"
+            let j = sis(root, ["stone", "bad\u{1b}[31mred\u{7}id", "--json"])?
+            assert str_field(field(stdout_doc(j), "error") ?? std.json.Value.Null, "message") == "Stone not found: badid"
+            assert j.stdout == ts_sis(root, ["stone", "bad\u{1b}[31mred\u{7}id", "--json"])?.stdout
+            assert sanitise("a\tb\nc\u{7f}\u{85}", true) == "a\tb\nc\\u007f\\u0085"
+            assert sanitise("a\tb\nc", false) == "a\\u0009b\\u000ac"
+        }
+    }
+}

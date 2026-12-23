@@ -1,0 +1,125 @@
+namespace sisyphus
+
+priv const BELL_BYTE: u8 = 7
+priv const BACKSLASH_BYTE: u8 = 92
+priv const C1_CSI_BYTE: u8 = 155
+priv const C1_ST_BYTE: u8 = 156
+priv const MAX_CSI_DIGITS: u64 = 4
+
+/// Whether `b` is one of the characters `[[\]()#;?]` that may follow the introducer.
+priv fn is_vt_lead(b: u8) -> bool {
+    b == '[' || b == ']' || b == '(' || b == ')' || b == '#' || b == ';' || b == '?'
+}
+
+/// Whether `b` belongs to `[-a-zA-Z\d\/#&.:=?%@~_]`, a parameter character of a string sequence.
+priv fn is_vt_param(b: u8) -> bool {
+    std.text.is_ascii_alnum(b) || b == '-' || b == '/' || b == '#' || b == '&' || b == '.' || b == ':' || b == '=' || b == '?' || b == '%' || b == '@' || b == '~' || b == '_'
+}
+
+/// Whether `b` belongs to `[\dA-PR-TZcf-nq-uy=><~]`, the final character of a control sequence.
+priv fn is_vt_final(b: u8) -> bool {
+    std.text.is_ascii_digit(b) || (b >= 'A' && b <= 'P') || (b >= 'R' && b <= 'T') || b == 'Z' || b == 'c' || (b >= 'f' && b <= 'n') || (b >= 'q' && b <= 'u') || b == 'y' || b == '=' || b == '>' || b == '<' || b == '~'
+}
+
+/// The length of the introducer at `at` (ESC, or the C1 CSI as UTF-8), or 0.
+priv fn vt_intro(text: str, at: u64) -> u64 {
+    if text.byte(at) == ESCAPE_BYTE { return 1 }
+    if text.byte(at) == C1_LEAD_BYTE && at + 1 < text.len() && text.byte(at + 1) == C1_CSI_BYTE { 2 } else { 0 }
+}
+
+/// The length of a string terminator (BEL, `ESC \` or the C1 ST) at `at`, or 0.
+priv fn vt_terminator(text: str, at: u64) -> u64 {
+    if at >= text.len() { return 0 }
+    let b = text.byte(at)
+    if b == BELL_BYTE { return 1 }
+    if at + 1 >= text.len() { return 0 }
+    if b == ESCAPE_BYTE && text.byte(at + 1) == BACKSLASH_BYTE { return 2 }
+    if b == C1_LEAD_BYTE && text.byte(at + 1) == C1_ST_BYTE { 2 } else { 0 }
+}
+
+/// The end of a string sequence body and terminator from `at`, as the first branch of Node's
+/// `ansiPattern` matches it.
+priv fn vt_string_end(text: str, at: u64) -> Option<u64> {
+    let p = at
+    while p < text.len() && text.byte(p) == ';' && p + 1 < text.len() && is_vt_param(text.byte(p + 1)) {
+        p += 1
+        while p < text.len() && is_vt_param(text.byte(p)) { p += 1 }
+    }
+    let t = vt_terminator(text, p)
+    if t > 0 { return .Some(p + t) }
+    if at >= text.len() || !std.text.is_ascii_alnum(text.byte(at)) { return .None }
+    let q = at
+    while q < text.len() && std.text.is_ascii_alnum(text.byte(q)) { q += 1 }
+    while q < text.len() && text.byte(q) == ';' {
+        q += 1
+        while q < text.len() && is_vt_param(text.byte(q)) { q += 1 }
+    }
+    let u = vt_terminator(text, q)
+    if u > 0 { .Some(q + u) } else { .None }
+}
+
+/// The end of a control sequence from `at`, as the second branch of Node's `ansiPattern`
+/// matches it: up to four digits, `;`-separated groups of up to four, then a final character.
+priv fn vt_control_end(text: str, at: u64) -> Option<u64> {
+    let q = at
+    let digits = 0
+    while q < text.len() && digits < MAX_CSI_DIGITS && std.text.is_ascii_digit(text.byte(q)) {
+        q += 1
+        digits += 1
+    }
+    if digits > 0 {
+        while q < text.len() && text.byte(q) == ';' {
+            q += 1
+            let n = 0
+            while q < text.len() && n < MAX_CSI_DIGITS && std.text.is_ascii_digit(text.byte(q)) {
+                q += 1
+                n += 1
+            }
+        }
+    }
+    if q < text.len() && is_vt_final(text.byte(q)) { return .Some(q + 1) }
+    let back = loop (r: u64 = q) {
+        if r <= at { break .None }
+        if std.text.is_ascii_digit(text.byte(r - 1)) { break .Some(r) }
+        continue(r - 1)
+    }
+    back
+}
+
+/// The length of the terminal control sequence at `at`, as Node's `stripVTControlCharacters`
+/// finds it, or 0.
+priv fn vt_length(text: str, at: u64) -> u64 {
+    let intro = vt_intro(text, at)
+    if intro == 0 { return 0 }
+    let lead_end = loop (p: u64 = at + intro) {
+        if p >= text.len() || !is_vt_lead(text.byte(p)) { break p }
+        continue(p + 1)
+    }
+    let found = loop (p: u64 = lead_end) {
+        if vt_string_end(text, p) is .Some(e) { break e }
+        if vt_control_end(text, p) is .Some(e) { break e }
+        if p == at + intro { break at }
+        continue(p - 1)
+    }
+    found - at
+}
+
+/// `text` without terminal control sequences, as Node's `stripVTControlCharacters` leaves the
+/// fields of a JSON failure document.
+priv fn strip_vt(text: str) -> str {
+    let out = ""
+    let at: u64 = 0
+    let from: u64 = 0
+    while at < text.len() {
+        let n = vt_length(text, at)
+        if n == 0 {
+            at += 1
+            continue
+        }
+        out.push(text[from..at])
+        at += n
+        from = at
+    }
+    out.push(text[from..])
+    out
+}

@@ -1,0 +1,236 @@
+namespace sisyphus
+
+priv const MIN_EDIT_LIMIT: u64 = 2
+priv const CHARACTERS_PER_EDIT: u64 = 3
+priv const MAX_MATCHES: u64 = 3
+
+/// What the words of a command line say before parsing, read as cli-core's `parseGlobalArgs`
+/// and `leadingWords` read them: the global flags, the command word, the words after it, the
+/// leading command words for retired paths, and the first option before the command that is no
+/// global flag.
+pub struct WordScan {
+    pub json: bool = false
+    pub help: bool = false
+    pub version: bool = false
+    pub interactive: bool = false
+    pub command: str = ""
+    pub rest: Vec<str> = []
+    pub leading: Vec<str> = []
+    /// The first option before the command that is not `--help`, `--json`, `--version`,
+    /// `--interactive` or a cluster of `h`, `j`, `v` and `i`, spelled as cli-core names it.
+    pub stray: str = ""
+    /// Whether `--` ended the options before any command word.
+    pub ended: bool = false
+}
+
+/// Whether `token` is a cluster of short options (`-abc`, `-m=value`).
+priv fn is_short_cluster(token: str) -> bool {
+    token.len() > 1 && token.byte(0) == '-' && token.byte(1) != '-'
+}
+
+/// The letters of the short cluster `token`, before any `=`.
+priv fn cluster_letters(token: str) -> str {
+    let at: u64 = token.find("=") ?? token.len()
+    token[1..at].clone()
+}
+
+/// The characters of `text`, each as its own string.
+priv fn chars_of(text: str) -> Vec<str> {
+    let out: Vec<str> = []
+    let at = 0
+    while at < text.len() {
+        let (_, width) = char_at(text, at)
+        out.push(text[at..at + width].clone())
+        at = at + width
+    }
+    out
+}
+
+/// Whether `token` is `--help`, `--json`, their `--no-` forms or a cluster of `h` and `j`, which
+/// cli-core's `leadingWords` steps over.
+priv fn is_group_level_flag(token: str) -> bool {
+    let name = flag_name(token)
+    if name == "--help" || name == "--json" || token == "--no-help" || token == "--no-json" { return true }
+    if !is_short_cluster(token) { return false }
+    for c in chars_of(cluster_letters(token)) {
+        if c != "h" && c != "j" { return false }
+    }
+    true
+}
+
+/// Reads `args` (without the program name) up to the first `--`.
+priv fn scan_words(args: [str]) -> WordScan {
+    let w = WordScan {}
+    let at = loop (i: u64 = 0) {
+        if i >= args.len() { break i }
+        let word = args[i].clone()
+        if word == "--" {
+            w.ended = true
+            break args.len()
+        }
+        if word.starts_with("--") {
+            match flag_name(word) {
+                "--help" => w.help = true,
+                "--json" => w.json = true,
+                "--version" => w.version = true,
+                "--interactive" => w.interactive = true,
+                _ => if w.stray.is_empty() { w.stray = flag_name(word) },
+            }
+            continue(i + 1)
+        }
+        if is_short_cluster(word) {
+            for c in chars_of(cluster_letters(word)) {
+                match c {
+                    "h" => w.help = true,
+                    "j" => w.json = true,
+                    "v" => w.version = true,
+                    "i" => w.interactive = true,
+                    _ => if w.stray.is_empty() { w.stray = "-$c" },
+                }
+            }
+            continue(i + 1)
+        }
+        w.command = word
+        break i + 1
+    }
+    if w.command.is_empty() { return w }
+    w.leading.push(w.command.clone())
+    let words_open = true
+    let options_open = true
+    for i in at..args.len() {
+        let token = args[i].clone()
+        w.rest.push(token.clone())
+        if token == "--" { options_open = false }
+        if !options_open { continue }
+        if token.starts_with("--") {
+            if flag_name(token) == "--help" { w.help = true }
+            if flag_name(token) == "--json" { w.json = true }
+        } else if is_short_cluster(token) {
+            let letters = cluster_letters(token)
+            if letters.contains("h") { w.help = true }
+            if letters.contains("j") { w.json = true }
+        } else {
+            if words_open { w.leading.push(token) }
+            continue
+        }
+        if !is_group_level_flag(token) { words_open = false }
+    }
+    w
+}
+
+/// The first option of `tokens` before `--` that is not one of the long `names`, or, in a short
+/// cluster, a letter that is not one of `letters`.
+priv fn first_stray(tokens: [str], names: [str], letters: [str]) -> str {
+    for token in tokens {
+        if token == "--" { return "" }
+        if token.starts_with("--") {
+            let name = flag_name(token)
+            if !contains_str(names, name[2..]) { return name }
+            continue
+        }
+        if !is_short_cluster(token) { continue }
+        for c in chars_of(cluster_letters(token)) {
+            if !contains_str(letters, c) { return "-$c" }
+        }
+    }
+    ""
+}
+
+/// The spelling of the first `--version`, `--interactive` or short `v`/`i` in `tokens` before
+/// `--`, for the root-only flag std.cli also accepted after the command.
+priv fn late_root_flag(tokens: [str], version: bool) -> str {
+    let long: str = if version { "--version" } else { "--interactive" }
+    let short: str = if version { "v" } else { "i" }
+    for token in tokens {
+        if token == "--" { break }
+        if flag_name(token) == long { return long.clone() }
+        if is_short_cluster(token) && chars_of(cluster_letters(token)).contains(short) { return "-$short" }
+    }
+    "-$short"
+}
+
+/// The Levenshtein distance between `a` and `b`, counted in characters.
+priv fn edit_distance(a: str, b: str) -> u64 {
+    let x = chars_of(a)
+    let y = chars_of(b)
+    let row: Vec<u64> = []
+    for j in 0..y.len() + 1 { row.push(j) }
+    for i in 0..x.len() {
+        let next: Vec<u64> = [i + 1]
+        for j in 0..y.len() {
+            let cost: u64 = if x[i] == y[j] { 0 } else { 1 }
+            let best = std.num.min(std.num.min(row[j + 1] + 1, next[j] + 1), row[j] + cost)
+            next.push(best)
+        }
+        row = next
+    }
+    row[y.len()]
+}
+
+/// The candidates close to `word`, as cli-core's `closeMatches` picks them: those it starts, then
+/// those within `max(2, len / 3)` edits, fewest edits first, at most three.
+priv fn close_matches(word: str, candidates: [str]) -> Vec<str> {
+    if word.is_empty() { return [] }
+    let limit = std.num.max(MIN_EDIT_LIMIT, chars_of(word).len() / CHARACTERS_PER_EDIT)
+    let ranked: Vec<(u64, u64, u64, str)> = []
+    for i in 0..candidates.len() {
+        let c = candidates[i].clone()
+        let prefix = c.starts_with(word)
+        let edits = edit_distance(word, c)
+        if !prefix && edits > limit { continue }
+        ranked.push((if prefix { 0 } else { 1 }, edits, i, c))
+    }
+    ranked.sort_by(|a, b| if a.0 != b.0 { a.0.cmp(b.0) } else if a.1 != b.1 { a.1.cmp(b.1) } else { a.2.cmp(b.2) })
+    let out: Vec<str> = []
+    for r in ranked {
+        if out.len() < MAX_MATCHES { out.push(r.3.clone()) }
+    }
+    out
+}
+
+/// `Did you mean "a", "b" or "c"? ` for `matches`, or nothing, as cli-core's `didYouMean` writes it.
+priv fn did_you_mean_text(matches: [str]) -> str {
+    if matches.is_empty() { return "" }
+    let quoted: Vec<str> = []
+    for m in matches { quoted.push("\"$m\"") }
+    let last = quoted[quoted.len() - 1].clone()
+    if quoted.len() == 1 { return "Did you mean $last? " }
+    "Did you mean ${join(quoted[..quoted.len() - 1], ", ")} or $last? "
+}
+
+/// The `Unknown option` failure for the option `flag`, with the close `--` matches among `offered`
+/// before `hint`, as cli-core's `validateKnownArgs` words it.
+priv fn unknown_option(flag: str, offered: [str], hint: str) -> Fault {
+    let long = flag.starts_with("--") && flag.len() > 2 && flag.byte(2) != '-'
+    let matches: Vec<str> = []
+    if long {
+        for m in close_matches(flag[2..], offered) { matches.push("--$m") }
+    }
+    let message: str = if is_option_name(flag) { "Unknown option: $flag" } else { "Unknown option" }
+    usage_error(message, "${did_you_mean_text(matches)}$hint")
+}
+
+/// The command names in the order cli-core offers them as matches: visible tiers, then internal.
+priv fn command_candidates() -> Vec<str> {
+    let out: Vec<str> = []
+    for m in command_meta() {
+        if m.tier != "internal" { out.push(m.name.clone()) }
+    }
+    for m in command_meta() {
+        if m.tier == "internal" { out.push(m.name.clone()) }
+    }
+    out
+}
+
+/// The long option names `name` offers for matches: its options in declaration order, then
+/// `help` and `json`.
+priv fn offered_options(name: str) -> Vec<str> {
+    let s = cli_spec()
+    let out: Vec<str> = []
+    for d in arg_docs(s, command_id(s, name)) {
+        if !d.flag.is_empty() { out.push(d.flag[2..].clone()) }
+    }
+    out.push("help")
+    out.push("json")
+    out
+}

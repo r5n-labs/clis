@@ -1,0 +1,93 @@
+namespace sisyphus
+
+@timeout(ms: 600000)
+test "cli: command lines are routed and refused as cli-core routes them" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("sis-cli-route")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        provide { Child.Fixed(cli_env(t.path())) } {
+            let root = "${t.path()}/repo"
+            cli_repo(root, "{}\n")?
+            let cases: Vec<Vec<str>> = [
+                ["roll", "-yj", "--bogus"],
+                ["version", "-yj", "--bogus"],
+                ["roll", "-yhj"],
+                ["roll", "-yv", "--json"],
+                ["roll", "-yi", "-j"],
+                ["check", "--version", "--json"],
+                ["help", "--bogus", "--json"],
+                ["help", "stone", "-m", "--json"],
+                ["--bogus", "--help", "--json"],
+                ["-v", "help", "--json"],
+                ["-i", "check", "--help", "--json"],
+                ["-iv", "check", "-j"],
+                ["chek", "--help", "--json"],
+                ["help", "chek", "--json"],
+                ["chek", "-v", "--json"],
+                ["stne", "-j"],
+                ["help", "stne", "-j"],
+                ["--jsn", "check", "-j"],
+                ["-x", "-j"],
+                ["-jx"],
+                ["check", "--jsn", "-j"],
+                ["stone", "--mesage", "x", "-j"],
+                ["version", "--from-pt", "-j"],
+                ["help", "stone", "--all", "--json"],
+                ["help", "-j", "check"],
+                ["-hj", "stone"],
+                ["stone", "-mh", "-j"],
+                ["help", "stone", "list", "-j"],
+                ["stone", "-j", "list"],
+                ["stone", "--json", "--verbose", "list"],
+            ]
+            for args in cases {
+                let ours = sis(root, args)?
+                let theirs = ts_sis(root, args)?
+                if ours.code != theirs.code || ours.stdout != theirs.stdout { std.sys.Stdio.eprintln("${join(args, " ")}\nTypeScript: ${run_line(theirs)}\n     Blood: ${run_line(ours)}") }
+                assert ours.code == theirs.code && ours.stdout == theirs.stdout
+            }
+            assert text_error(sis(root, ["chek"])?) == "2 error: Unknown command: chek\nhint: Did you mean \"check\"? Run \"sis --help\" for usage."
+            assert sis(root, ["-é", "check"])?.code == 2
+        }
+    }
+}
+
+@timeout(ms: 300000)
+test "cli: JSON failures drop terminal control sequences as stripVTControlCharacters does" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("sis-cli-strip-vt")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let samples: Vec<str> = [
+            "plain",
+            "a\u{1b}[31mred\u{1b}[0m",
+            "bad\u{1b}[31mred\u{7}id",
+            "\u{1b}]8;;https://example.invalid\u{7}link\u{1b}]8;;\u{7}",
+            "\u{1b}]0;title\u{1b}\\rest",
+            "x\u{9b}2Ky",
+            "\u{1b}[12345m",
+            "\u{1b}[1;2;3x9",
+            "\u{1b}[;m",
+            "\u{1b}[?25l\u{1b}[2J",
+            "\u{1b}(B\u{1b}#8",
+            "\u{1b}",
+            "\u{1b}[",
+            "tail\u{1b}[1;",
+            "\u{1b}[a;b\u{9c}c",
+        ]
+        let quoted: Vec<str> = []
+        let expected: Vec<std.json.Value> = []
+        for s in samples {
+            quoted.push(quote(s))
+            expected.push(jstr(strip_vt(s)))
+        }
+        let script = "const { stripVTControlCharacters } = require(\"node:util\");\nprocess.stdout.write(JSON.stringify([${join(quoted, ", ")}].map(stripVTControlCharacters)));"
+        provide { Child.Fixed(bun_env(t.path())) } {
+            let .List { items } = doc_of(bun_eval(t.path(), script)?) else { fail fault("Error", "bun printed no list", "") }
+            assert items.len() == samples.len()
+            for i in 0..samples.len() {
+                if items[i] != expected[i] { std.sys.Stdio.eprintln("sample $i\nNode: ${std.json.encode(items[i])}\nBlood: ${std.json.encode(expected[i])}") }
+                assert items[i] == expected[i]
+            }
+        }
+    }
+}

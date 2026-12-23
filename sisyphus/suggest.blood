@@ -1,0 +1,62 @@
+namespace sisyphus
+
+priv const MAX_SUGGESTIONS: u64 = 3
+
+priv fn suggestion(command: str, reason: str) -> Suggestion {
+    Suggestion { command: command.clone(), reason: reason.clone() }
+}
+
+/// At most three next commands for the working directory `cwd`, in the order of `suggest.ts`.
+priv fn suggest_next(cwd: str) -> Vec<Suggestion> needs { std.sys.Fs, std.sys.Env } {
+    let rows = state_suggestions(read_repo_state(cwd))
+    let out: Vec<Suggestion> = []
+    for row in rows {
+        if out.len() < MAX_SUGGESTIONS { out.push(row.clone()) }
+    }
+    out
+}
+
+/// Every suggestion `state` calls for, before the limit.
+priv fn state_suggestions(state: RepoState) -> Vec<Suggestion> {
+    let bin = CLI_BIN
+    let out: Vec<Suggestion> = []
+    if state.config == "unreadable" {
+        out.push(suggestion("$bin check", "The config at ${state.config_path} does not parse or match the schema; check names the problem"))
+    }
+    if state.ledger is .Some(ledger) {
+        out.push(suggestion("$bin roll --resume", "An interrupted release is recorded in $ledger"))
+        out.push(suggestion("$bin roll --abort", "Discards the interrupted release while nothing external has happened"))
+    }
+    if state.git.kind == "none" { out.push(suggestion("git init", "Sisyphus releases from Git commits")) }
+    if state.configured_root is .Some(root) {
+        out.push(suggestion("cd $root", "Sisyphus reads .sisyphus/config.json from the current directory"))
+    }
+    if state.config == "missing" && state.configured_root is .None {
+        out.push(suggestion(if state.setup == "single" { "$bin init --single" } else { "$bin init" }, "Versioning is not set up here"))
+    }
+    if state.stones is .Some(n) && n > 0 {
+        let reason: str = if n == 1 { "1 pending stone: preview the versions it produces" } else { "$n pending stones: preview the versions they produce" }
+        out.push(suggestion("$bin check", reason))
+        out.push(suggestion("$bin roll --dry-run", "Check the release before rolling"))
+    }
+    let no_stones = state.stones is .Some(0)
+    if no_stones && state.baseline is .Some(b) && b.is_empty() && state.git.kind != "none" {
+        out.push(suggestion("$bin init", "Records HEAD as the release baseline that version --from-commits needs, once the repository has a commit"))
+    }
+    if no_stones && state.baseline is .Some(b) && !b.is_empty() {
+        out.push(suggestion("$bin version", "Record a change as a stone"))
+        out.push(suggestion("$bin version --from-commits --dry-run", "Preview stones from conventional commits since the baseline"))
+    }
+    match state.ci {
+        .Some(ci) => {
+            if ci.kind == "missing" {
+                out.push(suggestion("$bin init --ci all --dry-run", "Preview workflows that create stones and release through a pull request"))
+            }
+            if ci.kind == "outdated" {
+                out.push(suggestion("$bin init --ci ${ci.selection} --yes", "The workflows pin @r5n/sisyphus@${ci.pinned}; this is $VERSION"))
+            }
+        },
+        .None => {},
+    }
+    out
+}

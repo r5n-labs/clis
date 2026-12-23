@@ -13,10 +13,10 @@ Sisyphus rewritten in Blood: one package, namespace `sisyphus`, built to one nat
 | Run one area | `sh scripts/test.sh -k config:` |
 | Syntax and std reference | `blood guide`, `blood guide std`, `blood guide list` |
 
-- `package.blood` pins `toolchain: "0.0.19"`. Install exactly that release, and move the pin and this guide together.
+- `package.blood` pins `toolchain: "0.0.20"`. Install exactly that release, and move the pin and this guide together; after moving it, `blood pkg update --offline` moves the `regex` lock to the matching tag.
 - `ffi: Ffi {}` wires std's own extern services. Sisyphus declares no C symbols of its own.
 - The one dependency is `pkg/regex` (`Dep { name: "regex", source: .Blood }`), pinned by `package.lock`; it serves only the user's `commits.skip.messagePatterns` through its PCRE engine. Plain `blood lint` also prints the package's own advice; lint `*.blood` to see Sisyphus's findings alone.
-- `scripts/test.sh` builds `.build/sisyphus` and runs `blood test` with `SIS_BIN` naming it, passing its arguments on; set `BLOOD` to use another compiler path. Always run tests through the script. `blood test` exits 2 when `-k` matches nothing.
+- `scripts/test.sh` builds `.build/sisyphus` and runs `blood test` with `SIS_BIN` naming it, passing its arguments on; set `BLOOD` to use another compiler path. It sets `BLOOD_TEST_TIMEOUT_MS` to five minutes unless it is set already, because the git and bun subprocesses of a test can wait far longer than the 30-second default on a loaded machine; tests with their own `@timeout` keep it. Always run tests through the script. `blood test` exits 2 when `-k` matches nothing.
 - `.blood/` (compiler cache) and `.build/` are ignored. `tsconfig`, `bun check` and Biome do not read this directory.
 
 ## Layout
@@ -24,7 +24,12 @@ Sisyphus rewritten in Blood: one package, namespace `sisyphus`, built to one nat
 | File | Holds |
 |------|-------|
 | `main.blood`, `version.blood` | the entry point and the name and version |
-| `fault.blood`, `out.blood` | `Fault` (`tag`, `message`, `hint`, `code`, `causes`) and how failures and results are written in text and JSON mode |
+| `shell.blood` | `exec`: retired paths, help and version, the `help` command, parsing, dispatch and failure output (`cli-core`'s route) |
+| `clitokens.blood` | the pre-scan of global flags, the command word and leading words (`parseGlobalArgs`, `leadingWords`), and `Did you mean` matches (`closeMatches`) |
+| `cliargs.blood`, `clidoc.blood`, `clihelp.blood` | the derived command line, the metadata table and `--help --json` generated from the `std.cli` spec, and the text help pages |
+| `repostate.blood`, `suggest.blood` | the repository state and the help suggestions (`repository-state.ts`, `suggest.ts`) |
+| `checkcmd.blood`, `stonemode.blood`, `stonecmd.blood` | `sis check` and `sis stone` (`check.ts`, `stone/*.ts`) |
+| `fault.blood`, `out.blood`, `vtstrip.blood` | `Fault` (`tag`, `message`, `hint`, `code`, `causes`) and how failures and results are written in text and JSON mode; `strip_vt` is Node's `stripVTControlCharacters` for the JSON failure fields |
 | `jsonx.blood`, `text.blood` | `std.json.Value` helpers (members, `with_path`, `deep_merge`) and JavaScript white space |
 | `config.blood` | `.sisyphus/config.json`: the default document, validation into `Config`, loading and the locked, key-order-preserving save |
 | `glob.blood`, `scan.blood` | Bun-style globs and the workspace scan (`Package`, `Workspace`) |
@@ -60,7 +65,7 @@ Sisyphus rewritten in Blood: one package, namespace `sisyphus`, built to one nat
 | `provider.blood`, `github.blood`, `gitlab.blood` | the git provider: detection, creation, pull requests, labels and releases through `gh`, or through `curl` with the GitLab token on its standard input; `Forge.Live` (`providers/*.ts`) |
 | `providerrelease.blood` | provider release notes, the plan in the ledger and at-most-once creation with reconciliation (`release-notes.ts`, `provider-release.ts`) |
 | `rollback.blood`, `resume.blood`, `abort.blood` | rolling a local release back, resuming an incomplete release and aborting one that reached nothing external, under the release run lock (`rollback.ts`, `resume.ts`, `abort.ts`) |
-| `*_tests.blood` | tests; `harness_tests.blood` holds the shared helpers, `npm_harness_tests.blood` the isolated npm environment, the stand-in `npm` and the fake registry served by `bun`, `push_harness_tests.blood` the bare remotes, the push ledger and the `git` wrapper that observes pushes, `publish_harness_tests.blood` the publishing workspace, the session helpers and the registry that accepts `npm publish` with a placeholder credential in the fixture's own npm user config, `provider_harness_tests.blood` the stand-in `gh`, `glab` and `curl`, the fake GitLab API served by `bun` and an ssh stand-in that routes `git@<host>:acme/tools.git` to a local bare remote |
+| `*_tests.blood` | tests; `harness_tests.blood` holds the shared helpers, `npm_harness_tests.blood` the isolated npm environment, the stand-in `npm` and the fake registry served by `bun`, `push_harness_tests.blood` the bare remotes, the push ledger and the `git` wrapper that observes pushes, `publish_harness_tests.blood` the publishing workspace, the session helpers and the registry that accepts `npm publish` with a placeholder credential in the fixture's own npm user config, `cli_harness_tests.blood` runs the built executable and the TypeScript CLI of the same checkout side by side, `provider_harness_tests.blood` the stand-in `gh`, `glab` and `curl`, the fake GitLab API served by `bun` and an ssh stand-in that routes `git@<host>:acme/tools.git` to a local bare remote |
 
 Keep every file under 1000 lines. A file may not be called `package.blood` or `workspace.blood`: Blood reads those names as manifests. Functions are `priv` unless another package needs them; sibling files in the namespace still see them (a `priv` companion such as `fn Type.method` is visible only in its own file, so shared helpers are free functions).
 
@@ -70,7 +75,7 @@ Commands fail with a `Fault` carrying a specific `_tag`; only the entry point tu
 
 ## Tests
 
-- Name every test with its area prefix, because the ari checks select areas with `-k`: `config:`, `workspace:`, `versions:`, `stones:`, `commits:`, `changelog:`, `graph:`, `writer:`, `lock:`, `gitstate:`, `source:`, `prepared:`, `summary:`, `rollplan:`, `remotegit:`, `rollpr:`, `carry:`, `ledger:`, `npm:`, `push:`, `publish:`, `resume:`, `provider:`.
+- Name every test with its area prefix, because the ari checks select areas with `-k`: `config:`, `workspace:`, `versions:`, `stones:`, `commits:`, `changelog:`, `graph:`, `writer:`, `lock:`, `gitstate:`, `source:`, `prepared:`, `summary:`, `rollplan:`, `remotegit:`, `rollpr:`, `carry:`, `ledger:`, `npm:`, `push:`, `publish:`, `resume:`, `provider:`, `cli:`.
 - Test in process with substituted services: `std.sys.MemFs` for files (paths under `/work/repo`), `std.sys.Env.Fixed`, `FixedWall(TEST_WALL_NS)` for the clock, `std.sys.Random.Fixed`. Use `std.r#test.TempDir` with `provide { std.sys.Host }` for anything that needs real files, locks, Git or npm, and run git under `provide { Child.Fixed(git_test_env()) }` so it sees no global or system config and no network remote; `init_repo` and `write_workspace` build fixtures. `std.sys.Host` already provides a clock and random source, so do not provide `FixedWall` or `Random.Fixed` beside it.
 - Git and npm run as real subprocesses in temporary directories; tests never touch the network, real npm registries or the user's configuration.
 - Port the spec from `packages/sisyphus/tests`: each Blood test names the behaviour the TypeScript test pinned. Pin every bug fix with a test that fails without it.
@@ -81,6 +86,7 @@ Commands fail with a `Fault` carrying a specific `_tag`; only the entry point tu
 - `str.trim()` trims ASCII only; use `js_trim` where the TypeScript code used `trim()`. Lower-case with `s.lower()`.
 - Closures cannot be stored in locals; `catch` arms destructure the error. A closure passed to `std.sys.Fs.with_lock` cannot propagate the caller's own failure: return `try f()` from it and propagate the `Result` afterwards.
 - `std.cli.Spec` is public: `--help --json` can be generated from the spec (help, value names, defaults and short and long forms are readable). Matching on its private `ArgForm` enum is the fragile part. A plain `str` positional is required; `std.os.args_bytes`, `cli.matches_bytes` and `cli.RawOperand` give lossless argv; `-V` is reserved only when a version is set, and a program can declare its own.
+- `std.os.args()` holds the arguments without the program name. A flag of the root struct is accepted after the subcommand too, so `shell.blood` refuses a decoded `--version` or `--interactive` there itself, as cli-core treats them as root-only; `clitokens.blood` reads the global flags before parsing, as cli-core does, so help, version and the JSON mode of a refused line never depend on std.cli. The `cli:` route and help tests compare documents with the TypeScript CLI, so a std.cli change in help or parsing shows up there.
 - A child process that inherits the environment (`env = .None` on `std.sys.Command`) gets non-UTF-8 values rewritten to U+FFFD. Pass `std.sys.Env.snapshot()` explicitly when the exact bytes matter.
 - The file lock in `proclock.blood` is the TypeScript lock (same files, sidecars, metadata and process identities), so either version refuses while the other holds it. Change it only together with the TypeScript `release-ledger/write-lock.ts`. The `lock:` interoperability tests run that module with `bun` and find it through `SIS_BIN`, which `scripts/test.sh` sets.
 - Start every subprocess with `child_command`: Blood resolves a bare program name through the parent's `PATH`, so a test shim on the `Child` `PATH` is found only through it.

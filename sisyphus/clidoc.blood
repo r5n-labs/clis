@@ -1,0 +1,328 @@
+namespace sisyphus
+
+/// The name help and `--version` print.
+pub const CLI_TITLE: str = "SISYPHUS"
+/// The one-line description of Sisyphus.
+pub const CLI_DESCRIPTION: str = "Monorepo versioning and releases from reviewable stones"
+
+/// What a command's `--help --json` says that the parser spec cannot hold: its tier (`primary` or
+/// `advanced`), whether it writes a JSON result and asks questions, its examples, and the TypeScript
+/// name and description of each positional, keyed by its field.
+pub struct CommandMeta {
+    pub name: str
+    pub tier: str
+    pub json: bool
+    pub prompts: bool
+    pub examples: Vec<str>
+    pub positionals: Vec<(str, str)> = []
+}
+
+/// The metadata of every command, in the order help lists them.
+priv fn command_meta() -> Vec<CommandMeta> {
+    [
+        CommandMeta { name: "check", tier: "primary", json: true, prompts: false, examples: ["sis check", "sis check --json"] },
+        CommandMeta {
+            name: "init",
+            tier: "advanced",
+            json: true,
+            prompts: true,
+            examples: ["sis init", "sis init --npm --tags --push", "sis init --npm --force", "sis init --default --force", "sis init --ci all --dry-run", "sis init --ci all --yes"],
+        },
+        CommandMeta {
+            name: "roll",
+            tier: "primary",
+            json: true,
+            prompts: false,
+            examples: ["sis roll --dry-run", "sis roll --npm --tags --push --yes", "sis roll --json --yes", "sis roll --resume --json", "sis roll --pr --dry-run", "sis roll --pr --json"],
+        },
+        CommandMeta {
+            name: "stone",
+            tier: "primary",
+            json: true,
+            prompts: true,
+            examples: [
+                "sis stone",
+                "sis stone --verbose",
+                "sis stone 0001-abcdefgh",
+                "sis stone 0001-abcdefgh -m \"fix: clearer message\"",
+                "sis stone 0001-aaaaaaaa 0002-bbbbbbbb --merge -m \"feat: combined\" --delete",
+                "sis stone 0001-aaaaaaaa 0002-bbbbbbbb --delete",
+            ],
+            positionals: [("ids", "ids")],
+        },
+        CommandMeta {
+            name: "version",
+            tier: "primary",
+            json: true,
+            prompts: true,
+            examples: [
+                "sis version",
+                "sis version --bump minor --all --message \"feat: update everything\" --yes",
+                "sis version --minor @org/core --patch @org/utils --message \"feat: update core\" --yes --json",
+                "sis version --from-commits --dry-run",
+                "sis version --from-pr --url https://github.com/org/repo/pull/123 --yes --json",
+            ],
+            positionals: [("message_arg", "message"), ("description_arg", "description")],
+        },
+    ]
+}
+
+/// The metadata of the command `name`.
+priv fn meta_of(name: str) -> Option<CommandMeta> {
+    for m in command_meta() {
+        if m.name == name { return .Some(m.clone()) }
+    }
+    .None
+}
+
+/// A path that was removed or merged into another command, with what replaces it.
+pub struct Retired {
+    pub path: str
+    pub replacement: str
+    pub hint: str = ""
+}
+
+/// The removed command paths of `retired.ts`.
+priv fn retired_paths() -> Vec<Retired> {
+    [
+        Retired { path: "stone list", replacement: "sis stone" },
+        Retired { path: "stone show", replacement: "sis stone <id>" },
+        Retired { path: "stone edit", replacement: "sis stone <id> --message <text>" },
+        Retired { path: "stone merge", replacement: "sis stone <id> <id> --merge --message <text>" },
+        Retired { path: "stone delete", replacement: "sis stone <id> --delete" },
+        Retired { path: "pr", replacement: "sis version --from-pr --url <url>" },
+        Retired { path: "actions release-pr", replacement: "sis roll --pr" },
+        Retired { path: "actions init", replacement: "sis init --ci all" },
+        Retired { path: "actions", replacement: "sis init --ci all" },
+        Retired {
+            path: "migrate",
+            replacement: "sis version",
+            hint: "Install @r5n/sisyphus@0.15 once to import changesets: bun add --global @r5n/sisyphus@0.15 && sis migrate",
+        },
+    ]
+}
+
+/// The exit codes and what each means.
+priv fn exit_codes() -> Vec<(str, str)> {
+    [("0", "success"), ("1", "failure"), ("2", "usage error")]
+}
+
+/// One global option: its field, long and short spelling, and description.
+pub struct GlobalDoc {
+    pub name: str
+    pub flag: str
+    pub alias: str
+    pub description: str
+}
+
+/// The global options in the order help lists them, `--help` first.
+priv fn global_docs() -> Vec<GlobalDoc> {
+    let s = cli_spec()
+    let out: Vec<GlobalDoc> = [GlobalDoc { name: "help", flag: "--help", alias: "-h", description: "Show help" }]
+    for name in ["interactive", "version", "json"] {
+        for a in arg_docs(s, cli.ROOT_CMD) {
+            if a.field == name { out.push(GlobalDoc { name: a.name.clone(), flag: a.flag.clone(), alias: a.alias.clone(), description: a.help.clone() }) }
+        }
+    }
+    out
+}
+
+/// An argument of a command as help shows it, read from the parser spec.
+pub struct ArgDoc {
+    pub field: str
+    pub name: str
+    pub flag: str
+    pub alias: str
+    pub string: bool
+    pub positional: bool
+    pub negatable: bool
+    pub required: bool
+    pub variadic: bool
+    pub help: str
+}
+
+/// The `snake_case` field `field` as the TypeScript option name, `camelCase`.
+priv fn camel_name(field: str) -> str {
+    let parts = field.split("_")
+    let out = parts[0].clone()
+    for i in 1..parts.len() {
+        if parts[i].is_empty() { continue }
+        let head: str = parts[i][..1].clone()
+        let tail: str = parts[i][1..].clone()
+        out.push(std.text.ascii_upper_str(head))
+        out.push(tail)
+    }
+    out
+}
+
+/// The arguments of `cmd` in `s`, in declaration order. This is the one place that reads the
+/// spec's private argument form.
+priv fn arg_docs(s: cli.Spec, cmd: cli.CmdId) -> Vec<ArgDoc> {
+    let out: Vec<ArgDoc> = []
+    for a in s.args {
+        if a.cmd != cmd.id.to_u64() { continue }
+        let field = a.field.clone()
+        let doc = ArgDoc {
+            field: field.clone(),
+            name: camel_name(field),
+            flag: "",
+            alias: "",
+            string: !(a.kind is cli.Kind.Flag || a.kind is cli.Kind.Toggle),
+            positional: false,
+            negatable: false,
+            required: a.kind is cli.Kind.One,
+            variadic: a.kind is cli.Kind.Many,
+            help: a.help.clone(),
+        }
+        match a.form {
+            .Positional => { doc.positional = true },
+            .Option { short, long, .. } => {
+                doc.flag = "--$long"
+                doc.alias = match short { .Some(c) => "-$c", .None => "" }
+            },
+            .Flag { short, long, negatable, .. } => {
+                doc.flag = "--$long"
+                doc.alias = match short { .Some(c) => "-$c", .None => "" }
+                doc.negatable = negatable
+            },
+        }
+        out.push(doc)
+    }
+    out
+}
+
+/// The parser spec of the Sisyphus command line.
+priv fn cli_spec() -> cli.Spec {
+    cli.describe<Cli>(CLI_BIN)
+}
+
+/// The id of the command `name`.
+priv fn command_id(s: cli.Spec, name: str) -> cli.CmdId {
+    s.find_child(cli.ROOT_CMD, name) ?? cli.ROOT_CMD
+}
+
+/// The description of the command `name` from the spec.
+priv fn command_help(s: cli.Spec, name: str) -> str {
+    s.cmds[command_id(s, name).id.to_u64()].help.clone()
+}
+
+priv fn global_json(g: GlobalDoc) -> std.json.Value {
+    let o = std.json.object()
+    o.push("name", str_json(g.name))
+    o.push("flag", str_json(g.flag))
+    o.push("alias", str_json(g.alias))
+    o.push("type", str_json("boolean"))
+    o.push("description", str_json(g.description))
+    o.finish()
+}
+
+/// The positional `a` of a command as `--help --json` lists it.
+priv fn positional_json(a: ArgDoc, meta: CommandMeta) -> std.json.Value {
+    let name: str = a.name.clone()
+    for p in meta.positionals {
+        if p.0 == a.field { name = p.1.clone() }
+    }
+    let o = std.json.object()
+    o.push("name", str_json(name))
+    o.push("required", .Bool { value: a.required })
+    o.push("variadic", .Bool { value: a.variadic })
+    o.push("description", str_json(a.help))
+    o.finish()
+}
+
+/// The option `a` of a command as `--help --json` lists it.
+priv fn option_json(a: ArgDoc) -> std.json.Value {
+    let o = std.json.object()
+    o.push("name", str_json(a.name))
+    o.push("flag", str_json(a.flag))
+    if !a.alias.is_empty() { o.push("alias", str_json(a.alias)) }
+    o.push("type", str_json(if a.string { "string" } else { "boolean" }))
+    if !a.string && !a.negatable { o.push("default", .Bool { value: false }) }
+    o.push("description", str_json(a.help))
+    o.finish()
+}
+
+/// The command `name` as `<command> --help --json` describes it.
+priv fn command_doc_json(s: cli.Spec, meta: CommandMeta) -> std.json.Value {
+    let positionals = std.buf.new<std.json.Value>()
+    let options = std.buf.new<std.json.Value>()
+    for a in arg_docs(s, command_id(s, meta.name)) {
+        if a.positional { positionals.push(positional_json(a, meta)) } else { options.push(option_json(a)) }
+    }
+    let examples = std.buf.new<std.json.Value>()
+    for e in meta.examples {
+        examples.push(str_json(e))
+    }
+    let o = std.json.object()
+    o.push("name", str_json(meta.name))
+    o.push("path", str_json("$CLI_BIN ${meta.name}"))
+    o.push("description", str_json(command_help(s, meta.name)))
+    o.push("tier", str_json(meta.tier))
+    o.push("json", .Bool { value: meta.json })
+    o.push("prompts", .Bool { value: meta.prompts })
+    o.push("passthrough", .Bool { value: false })
+    o.push("positionals", .List { items: move positionals })
+    o.push("options", .List { items: move options })
+    o.push("examples", .List { items: move examples })
+    o.push("commands", .List { items: std.buf.new<std.json.Value>() })
+    o.finish()
+}
+
+/// A suggested next command and why.
+pub struct Suggestion {
+    pub command: str
+    pub reason: str
+}
+
+/// The whole command line as `--help --json` describes it, with `suggestions` for this directory.
+priv fn root_doc_json(suggestions: [Suggestion]) -> std.json.Value {
+    let s = cli_spec()
+    let rows = std.buf.new<std.json.Value>()
+    for row in suggestions {
+        let r = std.json.object()
+        r.push("command", str_json(sanitise(row.command, false)))
+        r.push("reason", str_json(sanitise(row.reason, false)))
+        rows.push(r.finish())
+    }
+    let codes = std.json.object()
+    for pair in exit_codes() {
+        codes.push(pair.0, str_json(pair.1))
+    }
+    let globals = std.buf.new<std.json.Value>()
+    for g in global_docs() {
+        globals.push(global_json(g))
+    }
+    let commands = std.buf.new<std.json.Value>()
+    for meta in command_meta() {
+        commands.push(command_doc_json(s, meta))
+    }
+    let retired = std.buf.new<std.json.Value>()
+    for r in retired_paths() {
+        let o = std.json.object()
+        o.push("path", str_json("$CLI_BIN ${r.path}"))
+        o.push("replacement", str_json(r.replacement))
+        if !r.hint.is_empty() { o.push("hint", str_json(r.hint)) }
+        retired.push(o.finish())
+    }
+    let o = std.json.object()
+    o.push("name", str_json(CLI_TITLE))
+    o.push("bin", str_json(CLI_BIN))
+    o.push("version", str_json(VERSION))
+    o.push("description", str_json(CLI_DESCRIPTION))
+    o.push("suggestions", .List { items: move rows })
+    o.push("exitCodes", codes.finish())
+    o.push("options", .List { items: move globals })
+    o.push("commands", .List { items: move commands })
+    o.push("retired", .List { items: move retired })
+    o.finish()
+}
+
+/// The long option `arg` of `s` names, as `--name`; a positional gives its field.
+priv fn arg_flag(s: cli.Spec, arg: cli.ArgId) -> str {
+    let a = s.args[arg.id.to_u64()]
+    match a.form {
+        .Option { long, .. } => "--$long",
+        .Flag { long, .. } => "--$long",
+        .Positional => a.field.clone(),
+    }
+}

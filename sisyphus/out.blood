@@ -51,12 +51,12 @@ priv fn str_json(value: str) -> std.json.Value {
 priv fn fault_json(f: Fault) -> std.json.Value {
     let causes = std.buf.new<std.json.Value>()
     for cause in f.causes {
-        causes.push(str_json(cause))
+        causes.push(str_json(strip_vt(cause)))
     }
     let e = std.json.object()
     e.push("_tag", str_json(f.tag))
-    e.push("message", str_json(f.message))
-    e.push("hint", if f.hint.is_empty() { std.json.Value.Null } else { str_json(f.hint) })
+    e.push("message", str_json(strip_vt(f.message)))
+    if !f.hint.is_empty() { e.push("hint", str_json(strip_vt(f.hint))) }
     e.push("exitCode", std.json.Value.from_u64(f.code.to_u64()))
     e.push("causes", .List { items: move causes })
     let doc = std.json.object()
@@ -67,10 +67,10 @@ priv fn fault_json(f: Fault) -> std.json.Value {
 /// Writes `f` for people on stderr and, in JSON mode, its document on stdout; returns its code.
 priv fn report_fault(f: Fault, json: bool) -> u8 needs { std.sys.Stdio } {
     if json { let _ = write_stdout(pretty(fault_json(f))) }
-    write_stderr("error: ${f.message}")
-    if !f.hint.is_empty() { write_stderr("hint: ${f.hint}") }
+    write_stderr("error: ${sanitise(f.message, true)}")
+    if !f.hint.is_empty() { write_stderr("hint: ${sanitise(f.hint, true)}") }
     for cause in f.causes {
-        write_stderr("caused by: $cause")
+        write_stderr("caused by: ${sanitise(cause, true)}")
     }
     f.code
 }
@@ -80,4 +80,70 @@ priv fn report_outcome(o: Outcome, json: bool) -> u8 needs { std.sys.Stdio } {
     if json { return write_stdout(pretty(o.doc)) }
     if o.raw { return write_stdout(o.text) }
     write_stdout("${o.text}\n")
+}
+
+priv const ESCAPE_BYTE: u8 = 27
+priv const C1_LEAD_BYTE: u8 = 194
+priv const C1_LAST_BYTE: u8 = 159
+priv const C1_FIRST_BYTE: u8 = 128
+
+/// The length of the SGR colour sequence (`ESC [ digits ; m`) at `at` of `text`, or 0.
+priv fn sgr_length(text: str, at: u64) -> u64 {
+    if text.byte(at) != ESCAPE_BYTE || at + 1 >= text.len() || text.byte(at + 1) != '[' { return 0 }
+    let end = at + 2
+    while end < text.len() && (std.text.is_ascii_digit(text.byte(end)) || text.byte(end) == ';') {
+        end += 1
+    }
+    if end < text.len() && text.byte(end) == 'm' { end + 1 - at } else { 0 }
+}
+
+/// `text` without SGR colour sequences, as cli-core's `sanitise` removes them.
+priv fn strip_sgr(text: str) -> str {
+    let out = ""
+    let at: u64 = 0
+    let from: u64 = 0
+    while at < text.len() {
+        let n = sgr_length(text, at)
+        if n == 0 {
+            at += 1
+            continue
+        }
+        out.push(text[from..at])
+        at += n
+        from = at
+    }
+    out.push(text[from..])
+    out
+}
+
+/// `text` for a terminal, as cli-core's `sanitise` (`multiline`) or `sanitiseLine` writes it: SGR
+/// colour sequences removed, and every other C0 control (but tab and line feed when `multiline`),
+/// DEL and every C1 control written as `\uXXXX`.
+priv fn sanitise(text: str, multiline: bool) -> str {
+    let plain = strip_sgr(text)
+    let out = ""
+    let from: u64 = 0
+    let at: u64 = 0
+    while at < plain.len() {
+        let b = plain.byte(at)
+        let c1 = b == C1_LEAD_BYTE && at + 1 < plain.len() && plain.byte(at + 1) >= C1_FIRST_BYTE && plain.byte(at + 1) <= C1_LAST_BYTE
+        let kept = multiline && (b == '\t' || b == '\n')
+        let control = (b < ' ' && !kept) || b == DELETE_BYTE || c1
+        if !control {
+            at += 1
+            continue
+        }
+        out.push(plain[from..at])
+        let code: u64 = if c1 { plain.byte(at + 1).to_u64() } else { b.to_u64() }
+        out.push("\\u00${hex_pair(code)}")
+        at += if c1 { 2 } else { 1 }
+        from = at
+    }
+    out.push(plain[from..])
+    out
+}
+
+priv fn hex_pair(code: u64) -> str {
+    let digits = "0123456789abcdef"
+    "${digits[code / 16..code / 16 + 1]}${digits[code % 16..code % 16 + 1]}"
 }
