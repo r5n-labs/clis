@@ -47,7 +47,7 @@ Use `sis -i` for the interactive menu and `sis <command> --help` for options. Ev
 | Guide | Covers |
 | --- | --- |
 | [Command reference](https://github.com/r5n-labs/clis/blob/develop/packages/sisyphus/docs/commands.md) | Versioning, releases, stones, pull requests, CI workflows and migrating from 0.15 |
-| [Configuration and release model](https://github.com/r5n-labs/clis/blob/develop/packages/sisyphus/docs/configuration.md) | Config fields, stone format, dependency propagation, prereleases and builds |
+| [Configuration and release model](https://github.com/r5n-labs/clis/blob/develop/packages/sisyphus/docs/configuration.md) | Config fields, stone format, dependency propagation, prereleases, builds and [Release units](https://github.com/r5n-labs/clis/blob/develop/packages/sisyphus/docs/configuration.md#release-units) of native platform packages |
 | [GitHub Actions](https://github.com/r5n-labs/clis/blob/develop/packages/sisyphus/docs/github-actions.md) | Push-based releases, trusted publishing and generated workflows |
 
 Configuration has an [editor schema](https://github.com/r5n-labs/clis/blob/develop/packages/sisyphus/schema.json).

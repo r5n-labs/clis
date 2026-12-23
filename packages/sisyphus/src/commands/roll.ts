@@ -112,7 +112,10 @@ async function executeNewRelease(state: RollState): Promise<number | undefined> 
     throw new Exit("No pending stones found", `Create a stone with ${color.green(`${CLI_BIN} version`)} first`);
   }
 
-  const { packages } = await WorkspaceScanner.scan({ single: ctx.config.get("single") });
+  const { packages } = await WorkspaceScanner.scan({
+    single: ctx.config.get("single"),
+    units: ctx.config.get("units"),
+  });
 
   const ignore = ctx.config.get("ignore");
   const { skipped, stones: plannedStones } = stripIgnoredFromStones(stones, ignore);

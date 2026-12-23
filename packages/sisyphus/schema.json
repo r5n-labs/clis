@@ -36,6 +36,71 @@
         }
       }
     },
+    "units": {
+      "type": "object",
+      "description": "Release units: groups of npm manifests outside the workspaces that release as one package in lockstep, such as a native CLI's launcher and its per-platform packages. Each unit is one stone, one changelog at <root>/CHANGELOG.md and one node in the dependents graph, named after its launcher.",
+      "propertyNames": { "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$" },
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["root", "members", "versionFiles", "prebuilt"],
+        "properties": {
+          "root": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Repository-relative directory of the unit. Every commit that touches a file under it releases the unit."
+          },
+          "members": {
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": { "type": "string", "pattern": "/package\\.json$" },
+            "description": "Repository-relative package.json paths under root, in publish order with the launcher last. The launcher's name is the unit's package name in stones, tags and currentRelease."
+          },
+          "versionFiles": {
+            "type": "array",
+            "description": "Other files under root that hold the unit version, rewritten on every release.",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["path", "pattern"],
+              "properties": {
+                "path": { "type": "string", "minLength": 1 },
+                "pattern": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "Regular expression (multiline flag) with exactly one capture group that holds the version; it must match the file exactly once."
+                }
+              }
+            }
+          },
+          "prebuilt": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["command", "tarballs"],
+            "description": "How the release takes the unit's npm tarballs instead of running the build and npm pack.",
+            "properties": {
+              "command": {
+                "type": "array",
+                "minItems": 1,
+                "items": { "type": "string", "minLength": 1 },
+                "description": "Command run once from the repository root with SIS_PREBUILT_DIR set; it writes one tarball per member into tarballs."
+              },
+              "tarballs": {
+                "type": "string",
+                "minLength": 1,
+                "description": "Directory under root that holds the packed tarballs."
+              },
+              "outputs": {
+                "type": "array",
+                "items": { "type": "string", "minLength": 1 },
+                "description": "Globs under root of the ignored files that the command writes. Defaults to <tarballs>/**."
+              }
+            }
+          }
+        }
+      }
+    },
     "plugins": { "type": "array", "items": { "type": "string" }, "uniqueItems": true },
     "stones": {
       "type": "array",

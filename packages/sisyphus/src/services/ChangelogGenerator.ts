@@ -1,5 +1,5 @@
 import { rm, writeFile } from "node:fs/promises";
-import { dirname, join } from "node:path";
+import { join } from "node:path";
 import { type ConfigManager, readTextIfPresent } from "@r5n/cli-core";
 import { BULLET_POINT, COMMIT_TYPE_ORDER, COMMIT_TYPE_ORDER_FALLBACK } from "../constants";
 import type { CommitInfo, Package, Stone } from "../domain";
@@ -59,7 +59,7 @@ export class ChangelogGenerator {
         pkg,
         this.getBumpedDependencies(pkg, packageMap),
       ),
-      file: join(dirname(pkg.file), this.config.filename),
+      file: join(pkg.directory, this.config.filename),
       title: pkg.name,
     }));
 

@@ -4,13 +4,12 @@ import { dirname, join } from "node:path";
 import { Exit } from "@r5n/cli-core";
 import { resolveNpmAccess } from "@r5n/tools/scripts/npm-access";
 import { extractCatalogs, type RootManifest } from "@r5n/tools/scripts/publish-manifest";
-import type { Package } from "../../domain";
+import { type Package, releaseMembers } from "../../domain";
 import { renderPublishManifest, workspaceVersionsFromPackages } from "../PublishManifest";
 import type { ReleaseLedger } from "../release-ledger";
 import { WorkspaceScanner } from "../WorkspaceScanner";
 import { assertBuildOutputsUntracked, cleanBuildOutputs, runBuildCommand } from "./build-outputs";
-import { validateReleaseCommitCandidate } from "./commit-tree";
-import { getHeadCommit, getPublishSourceStatus, validatePublishSources } from "./git-state";
+import { getHeadCommit, validatePublishSources } from "./git-state";
 import {
   packNpmArtifact,
   readPackedManifest,
@@ -21,6 +20,7 @@ import {
 } from "./npm-pack";
 import { assertVersionNotPublishedElsewhere } from "./npm-reconcile";
 import { getPublishablePackages } from "./npm-registry";
+import { assertSourceUnchanged, validatePublishCommitBinding } from "./publish-source";
 import { runInContext } from "./run";
 import {
   getBuildConfig,
@@ -31,6 +31,7 @@ import {
   type ReleaseSession,
   requireLedger,
 } from "./session";
+import { prepareUnitArtifacts } from "./unit-artifacts";
 
 const ARTIFACT_INDEX_WIDTH = 4;
 
@@ -42,13 +43,17 @@ export async function prepareNpmArtifacts(session: ReleaseSession, packages: Pac
 
   const ledger = requireLedger(session, "prepare npm artifacts");
   session.npm.prepared = null;
-  const publishablePackages = await getPublishablePackages(packages);
+  const publishablePackages = await getPublishablePackages(releaseMembers(packages));
   if (publishablePackages.length === 0) {
     session.npm.prepared = { key, packages: [] };
     return;
   }
 
-  if (publishablePackages.some((pkg) => !ledger.data.artifacts[pkg.name])) {
+  const unitOf = new Map(
+    packages.flatMap((pkg) => (pkg.unit ? pkg.unit.members.map((member) => [member.name, pkg] as const) : [])),
+  );
+  const needsArtifact = (pkg: Package) => !ledger.data.artifacts[pkg.name];
+  if (publishablePackages.some((pkg) => needsArtifact(pkg) && !unitOf.has(pkg.name))) {
     await prepareBuildOutputs(session);
   }
 
@@ -57,7 +62,12 @@ export async function prepareNpmArtifacts(session: ReleaseSession, packages: Pac
 
   try {
     for (const [index, pkg] of publishablePackages.entries()) {
-      if (!ledger.data.artifacts[pkg.name]) {
+      const unitPackage = unitOf.get(pkg.name);
+      if (unitPackage && needsArtifact(pkg)) {
+        const members = publishablePackages.filter((member) => unitOf.get(member.name) === unitPackage);
+        await prepareUnitArtifacts(session, unitPackage, members.filter(needsArtifact));
+      }
+      if (needsArtifact(pkg)) {
         const artifactPath = join(tempDir, `${String(index).padStart(ARTIFACT_INDEX_WIDTH, "0")}.tgz`);
         await runInContext(() => prepareNpmArtifact(session, pkg, artifactPath), `Failed to prepare ${pkg.name}`);
         await ledger.setArtifact(pkg.name, artifactPath);
@@ -79,30 +89,6 @@ async function assertRegistryAcceptsVersion(ledger: ReleaseLedger, pkg: Package)
   const integrity = ledger.data.artifacts[pkg.name]?.integrity;
   if (!registry || !integrity) return;
   await assertVersionNotPublishedElsewhere(pkg, registry, integrity);
-}
-
-async function validatePublishCommitBinding(session: ReleaseSession, commit: string): Promise<void> {
-  const data = requireLedger(session, "bind npm artifacts to a release commit").data;
-  if (!data.releaseCommit || !data.expectedReleaseTree || commit !== data.releaseCommit) {
-    throw new Exit(
-      `Publish source does not match the recorded release commit for ${data.id}`,
-      data.releaseCommit ? `Check out ${data.releaseCommit} before publishing` : "Resume the release before publishing",
-    );
-  }
-  await validateReleaseCommitCandidate(data, commit);
-}
-
-async function assertSourceUnchanged(
-  session: ReleaseSession,
-  sourceCommit: string,
-  message: string,
-  hint: string,
-): Promise<void> {
-  const currentCommit = await getHeadCommit();
-  await validatePublishCommitBinding(session, currentCommit);
-  const status = await getPublishSourceStatus(await getRepositoryRoot(session));
-  if (currentCommit === sourceCommit && status.length === 0) return;
-  throw new Exit(message, hint);
 }
 
 async function prepareNpmArtifact(session: ReleaseSession, pkg: Package, artifactPath: string): Promise<void> {
@@ -201,7 +187,10 @@ async function prepareBuildOutputs(session: ReleaseSession): Promise<void> {
 async function getPublishContext(session: ReleaseSession): Promise<PublishContext> {
   if (!session.npm.publishContext) {
     const rootManifest = (await Bun.file("package.json").json()) as RootManifest;
-    const { packages } = await WorkspaceScanner.scan({ single: session.config.get("single") });
+    const { packages } = await WorkspaceScanner.scan({
+      single: session.config.get("single"),
+      units: session.config.get("units"),
+    });
     session.npm.publishContext = {
       catalogs: extractCatalogs(rootManifest),
       workspaceVersions: workspaceVersionsFromPackages(packages.values()),

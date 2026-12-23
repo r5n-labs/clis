@@ -86,7 +86,10 @@ export async function runFromPr(ctx: FromPrContext): Promise<void> {
     return skip({ code: "ignored-only", message: "every affected package is excluded by config.ignore" });
   }
 
-  const { packages: allPackages } = await WorkspaceScanner.scan({ single: ctx.config.get("single") });
+  const { packages: allPackages } = await WorkspaceScanner.scan({
+    single: ctx.config.get("single"),
+    units: ctx.config.get("units"),
+  });
   const stoneData = buildStoneData({
     allPackages,
     bump,

@@ -201,7 +201,11 @@ function validateManualSelectionInput(ctx: VersionContext, input: NormalizedVers
 }
 
 async function scanPackages(ctx: VersionContext, filter: string | undefined) {
-  const scan = await WorkspaceScanner.scan({ filter, single: ctx.config.get("single") });
+  const scan = await WorkspaceScanner.scan({
+    filter,
+    single: ctx.config.get("single"),
+    units: ctx.config.get("units"),
+  });
   const ignore = ctx.config.get("ignore");
   const packageNames = scan.packageNames.filter((name) => !isIgnoredPackage(name, ignore));
 

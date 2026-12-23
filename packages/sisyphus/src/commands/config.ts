@@ -11,9 +11,21 @@ import {
   objectLoose,
   record,
   string,
+  unknown,
 } from "banditypes";
-import { DEFAULT_CONFIG_DIR, DEFAULT_CONFIG_FILE, SISYPHUS_DEFAULT_CONFIG } from "../constants";
-import type { ProviderConfig, SisyphusConfig } from "../types";
+import {
+  DEFAULT_CONFIG_DIR,
+  DEFAULT_CONFIG_FILE,
+  SISYPHUS_DEFAULT_CONFIG,
+  VERSION_FILE_PATTERN_FLAGS,
+} from "../constants";
+import type {
+  ProviderConfig,
+  ReleaseUnitConfig,
+  ReleaseUnitPrebuiltConfig,
+  ReleaseUnitVersionFile,
+  SisyphusConfig,
+} from "../types";
 
 const CONFIG_HINT = "Fix the file so it matches the schema.json shipped with @r5n/sisyphus, then run the command again";
 const INVALID_CONFIG_TAG = "InvalidConfig";
@@ -67,6 +79,102 @@ const providerSchema = section<ProviderConfig>("provider", {
     { tag: INVALID_CONFIG_TAG },
   );
 });
+
+const UNIT_ID_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+const PATH_SEPARATOR = "/";
+const WINDOWS_SEPARATOR = "\\";
+const MANIFEST_SUFFIX = "/package.json";
+const FORBIDDEN_SEGMENTS: ReadonlySet<string> = new Set(["", ".", ".."]);
+const SINGLE_CAPTURE_GROUP = 1;
+const NO_CAPTURE_GROUPS = -1;
+
+type RawUnit = { members: unknown; prebuilt: unknown; root: unknown; versionFiles: unknown };
+type RawVersionFile = { path: unknown; pattern: unknown };
+type RawPrebuilt = { command: unknown; outputs: unknown; tarballs: unknown };
+
+function isRepositoryPath(path: string): boolean {
+  if (path.startsWith(PATH_SEPARATOR) || path.includes(WINDOWS_SEPARATOR)) return false;
+  return path.split(PATH_SEPARATOR).every((segment) => !FORBIDDEN_SEGMENTS.has(segment));
+}
+
+const repositoryPath = (root?: string) =>
+  string().map((raw) =>
+    isRepositoryPath(raw) && (root === undefined || raw.startsWith(`${root}${PATH_SEPARATOR}`)) ? raw : fail(),
+  );
+
+function countCaptureGroups(pattern: string): number {
+  try {
+    return (new RegExp(`${pattern}|`, VERSION_FILE_PATTERN_FLAGS).exec("")?.length ?? 0) - 1;
+  } catch {
+    return NO_CAPTURE_GROUPS;
+  }
+}
+
+const nonEmptyText = string().map((raw) => (raw.length > 0 ? raw : fail()));
+
+function parseVersionFile(path: string, root: string, raw: unknown): ReleaseUnitVersionFile {
+  const entry = section<RawVersionFile>(path, { path: unknown(), pattern: unknown() })(raw);
+  return {
+    path: field(`${path}.path`, `a file under ${root}`, repositoryPath(root))(entry.path),
+    pattern: field(
+      `${path}.pattern`,
+      "a regular expression with exactly one capture group",
+      string().map((pattern) => (countCaptureGroups(pattern) === SINGLE_CAPTURE_GROUP ? pattern : fail())),
+    )(entry.pattern),
+  };
+}
+
+function parsePrebuilt(path: string, root: string, raw: unknown): ReleaseUnitPrebuiltConfig {
+  const entry = section<RawPrebuilt>(path, { command: unknown(), outputs: unknown(), tarballs: unknown() })(raw);
+  const command = field(
+    `${path}.command`,
+    "a non-empty array of non-empty strings",
+    array(nonEmptyText).map((argv) => (argv.length > 0 ? argv : fail())),
+  )(entry.command);
+  const tarballs = field(`${path}.tarballs`, `a directory under ${root}`, repositoryPath(root))(entry.tarballs);
+  if (entry.outputs === undefined) return { command, tarballs };
+  const outputs = field(
+    `${path}.outputs`,
+    `an array of globs under ${root}`,
+    array(repositoryPath(root)),
+  )(entry.outputs);
+  return { command, outputs, tarballs };
+}
+
+function parseUnit(id: string, raw: unknown): ReleaseUnitConfig {
+  const path = `units.${id}`;
+  if (!UNIT_ID_PATTERN.test(id)) {
+    throw new Exit(`${path} must be named with lowercase letters, digits and inner hyphens`, CONFIG_HINT, 1, {
+      tag: INVALID_CONFIG_TAG,
+    });
+  }
+  const unit = section<RawUnit>(path, {
+    members: unknown(),
+    prebuilt: unknown(),
+    root: unknown(),
+    versionFiles: unknown(),
+  })(raw);
+  const root = field(`${path}.root`, "a repository-relative directory such as atlas", repositoryPath())(unit.root);
+  const members = field(
+    `${path}.members`,
+    `a non-empty array of distinct package.json paths under ${root}, the launcher last`,
+    array(repositoryPath(root).map((member) => (member.endsWith(MANIFEST_SUFFIX) ? member : fail()))).map((list) =>
+      list.length > 0 && new Set(list).size === list.length ? list : fail(),
+    ),
+  )(unit.members);
+  const versionFiles = field(
+    `${path}.versionFiles`,
+    "an array of { path, pattern } objects",
+    array(unknown()),
+  )(unit.versionFiles).map((entry, index) => parseVersionFile(`${path}.versionFiles[${index}]`, root, entry));
+  return { members, prebuilt: parsePrebuilt(`${path}.prebuilt`, root, unit.prebuilt), root, versionFiles };
+}
+
+const unitsSchema = field(
+  "units",
+  "an object of release units",
+  unknown().map((units) => (Array.isArray(units) ? fail() : record(unknown())(units))),
+).map((units) => Object.fromEntries(Object.entries(units).map(([id, unit]) => [id, parseUnit(id, unit)])));
 
 const packageRelease = section("currentRelease.packages.*", {
   newVersion: text("currentRelease.packages.*.newVersion"),
@@ -150,6 +258,7 @@ const configSchema = section("config", {
   stones: texts("stones"),
   stonesPath: optionalText("stonesPath"),
   tag: text("tag"),
+  units: maybe(unitsSchema),
 });
 
 const SISYPHUS_CONFIG_PATH = `${DEFAULT_CONFIG_DIR}/${DEFAULT_CONFIG_FILE}`;
