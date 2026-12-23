@@ -1,0 +1,75 @@
+namespace hydra
+
+/// The job hooks `text` selects, or the failure.
+priv fn hooks_of(text: str) -> Result<JobHooks, clikit.Fault> {
+    try resolve_job_hooks(parse_json(text))
+}
+
+/// The message of the failure `text` gives, or `""`.
+priv fn hooks_problem(text: str) -> str {
+    match hooks_of(text) {
+        .Ok(_) => "",
+        .Err(f) => f.message,
+    }
+}
+
+test "config: job hooks default to the DNS wait on and workspace cleanup off" {
+    let h = resolve_job_hooks(.None)?
+    assert h.dns.enabled
+    assert h.dns.hosts == ["github.com", "api.github.com", "objects.githubusercontent.com", "pipelines.actions.githubusercontent.com"]
+    assert h.dns.timeout_seconds == 120
+    assert !h.workspace_cleanup.enabled
+    assert h.workspace_cleanup.keep_tool_cache
+    let empty = hooks_of("{}")?
+    assert empty.dns.hosts.len() == 4
+}
+
+test "config: a new profile gets workspace cleanup on" {
+    let h = new_profile_job_hooks()
+    assert h.workspace_cleanup.enabled
+    assert h.workspace_cleanup.keep_tool_cache
+    assert h.dns.enabled
+    let text = std.json.encode(job_hooks_json(h))
+    assert text.contains("\"workspaceCleanup\":{\"enabled\":true,\"keepToolCache\":true}")
+}
+
+test "config: job hook settings override the defaults one by one" {
+    let h = hooks_of("{\"dns\":{\"hosts\":[\"ghe.example.com\"],\"timeoutSeconds\":30},\"workspaceCleanup\":{\"keepToolCache\":false}}")?
+    assert h.dns.enabled
+    assert h.dns.hosts == ["ghe.example.com"]
+    assert h.dns.timeout_seconds == 30
+    assert !h.workspace_cleanup.enabled
+    assert !h.workspace_cleanup.keep_tool_cache
+}
+
+test "config: job hook settings fail with the TypeScript messages and hint" {
+    let .Err(f) = hooks_of("[]") else { assert false; return }
+    assert f.message == "Invalid jobHooks: expected an object"
+    assert f.hint == "Fix the profile's jobHooks in config.json in the Hydra home; see the Hydra reference for the allowed values"
+    assert hooks_problem("{\"dns\":{\"retries\":3}}") == "Unknown jobHooks.dns setting: retries"
+    assert hooks_problem("{\"sleep\":{}}") == "Unknown jobHooks setting: sleep"
+    assert hooks_problem("{\"workspaceCleanup\":1}") == "Invalid jobHooks.workspaceCleanup: expected an object"
+    assert hooks_problem("{\"dns\":{\"enabled\":\"yes\"}}") == "Invalid jobHooks.dns.enabled: expected a boolean"
+    assert hooks_problem("{\"dns\":{\"timeoutSeconds\":0}}") == "Invalid jobHooks.dns.timeoutSeconds: expected a positive whole number of seconds"
+    assert hooks_problem("{\"workspaceCleanup\":{\"keepToolCache\":null}}") == "Invalid jobHooks.workspaceCleanup.keepToolCache: expected a boolean"
+    let hosts = "Invalid jobHooks.dns.hosts: expected a non-empty list of hostnames"
+    assert hooks_problem("{\"dns\":{\"hosts\":[]}}") == hosts
+    assert hooks_problem("{\"dns\":{\"hosts\":[\"-bad.example\"]}}") == hosts
+    assert hooks_problem("{\"dns\":{\"hosts\":[\"bad.example.\"]}}") == hosts
+    assert hooks_problem("{\"dns\":{\"hosts\":[\"a b\"]}}") == hosts
+    assert hooks_problem("{\"dns\":{\"hosts\":\"github.com\"}}") == hosts
+}
+
+test "config: hostnames are at most 253 letters, digits, dots and dashes" {
+    assert is_hostname("a")
+    assert is_hostname("x-1.example.com")
+    assert !is_hostname("")
+    assert !is_hostname("a_b")
+    let long = ""
+    for _ in 0..253 {
+        long.push("a")
+    }
+    assert is_hostname(long)
+    long.push("a")
+    assert !is_hostname(long)
+}

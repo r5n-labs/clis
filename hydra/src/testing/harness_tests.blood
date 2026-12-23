@@ -1,0 +1,76 @@
+namespace hydra
+
+/// Writes `text` at `path`, making its directory first.
+priv fn put(path: str, text: str) needs { std.sys.Fs } fails { std.sys.IoError } {
+    std.sys.Fs.make_dir_all(parent_of(path))?
+    std.sys.Fs.write(path, std.bytes.of_str(text))?
+}
+
+/// The text at `path`, or `"<missing>"`.
+priv fn text_at(path: str) -> str needs { std.sys.Fs } {
+    std.sys.Fs.read_text(path) ?? "<missing>"
+}
+
+/// The permission bits of the file at `path`, or `0`.
+priv fn mode_at(path: str) -> u32 needs { std.sys.Fs } {
+    match (try std.sys.Fs.stat(path)) {
+        .Ok(st) => st.mode.to_u32() & 0o777,
+        .Err(_) => 0,
+    }
+}
+
+/// Runs `/bin/chmod mode path`.
+priv fn chmod(mode: str, path: str) needs { std.sys.Process } fails { std.sys.IoError } {
+    let cmd = std.sys.command("/bin/chmod")
+    cmd.args.push(mode.clone())
+    cmd.args.push(path.clone())
+    let _ = std.sys.Process.run_status(cmd)?
+}
+
+/// An exclusive lock on `path` held through its own descriptor, as another process would hold
+/// it; `flock` locks of two descriptors exclude each other also within one process.
+priv fn hold(path: str) -> std.os.Fd needs { std.sys.Fs } fails { std.sys.IoError } {
+    let fd = std.sys.Fs.open(path, .ReadWriteCreateNoFollow)?
+    match (try std.sys.Fs.lock(fd, .Exclusive)) {
+        .Ok(_) => fd,
+        .Err(e) => {
+            std.sys.Fs.close_quiet(move fd)
+            fail e.clone()
+        },
+    }
+}
+
+/// The failure of `r`, or an empty fault when it succeeded.
+priv fn fault_of<T>(r: Result<T, clikit.Fault>) -> clikit.Fault {
+    match r {
+        .Ok(_) => clikit.Fault { tag: "", message: "" },
+        .Err(f) => f.clone(),
+    }
+}
+
+/// How long a test waits for a helper process to reach the step it reports.
+priv const HELPER_WAIT_NS: u64 = 10_000_000_000
+priv const HELPER_POLL_MS: i64 = 20
+
+/// Starts `perl -e script args...` in the background, as another process, with its standard
+/// streams closed, and returns at once.
+priv fn spawn_perl(script: str, args: [str]) needs { std.sys.Process } fails { std.sys.IoError } {
+    let cmd = std.sys.command("/bin/sh")
+    cmd.args.push("-c")
+    cmd.args.push(r#"perl -e "$0" "$@" </dev/null >/dev/null 2>&1 &"#)
+    cmd.args.push(script.clone())
+    for a in args {
+        cmd.args.push(a.clone())
+    }
+    let _ = std.sys.Process.run_status(cmd)?
+}
+
+/// Whether a file appears at `path` within 10 seconds on the clock.
+priv fn appears(path: str) -> bool needs { std.sys.Fs, std.sys.Clock } {
+    let deadline = std.sys.Clock.now() + HELPER_WAIT_NS
+    loop {
+        if std.sys.Fs.exists(path) ?? false { return true }
+        if std.sys.Clock.now() >= deadline { return false }
+        std.sys.Clock.sleep(std.time.millis(HELPER_POLL_MS))
+    }
+}

@@ -1,0 +1,121 @@
+namespace hydra
+
+priv const SAMPLE_PROFILE: str = "{\"url\":\"https://github.com/o/r\",\"name\":\"web\",\"directory\":\"runners\",\"os\":\"osx\",\"provider\":\"github\",\"custom\":1}"
+
+test "config: a missing config.json is the empty configuration" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("hydra-config")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let c = load_config(std.path.join(t.path(), "state"))?
+        assert c.profiles.is_empty()
+        assert c.path.ends_with("/state/config.json")
+    }
+}
+
+test "config: a save into a missing file writes profiles and the key as two-space JSON" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("hydra-config")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let home = std.path.join(t.path(), "state")
+        set_config_key(home, "defaultProfile", jstr("web"))?
+        assert text_at(std.path.join(home, "config.json")) == "{\n  \"profiles\": {},\n  \"defaultProfile\": \"web\"\n}\n"
+    }
+}
+
+test "config: a save replaces one key and keeps the others, their order and unknown keys" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("hydra-config")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let home = t.path()
+        let path = std.path.join(home, "config.json")
+        put(path, "{\"z\":1,\"runners\":[],\"a\":{\"x\":true}}")?
+        set_config_key(home, "runners", jstrs(["r"]))?
+        set_config_key(home, "credentials", std.json.object().finish())?
+        let doc = parse_json(text_at(path)) ?? .Null
+        assert member_keys(doc) == ["z", "runners", "a", "profiles", "credentials"]
+        assert member(doc, "runners") == .Some(jstrs(["r"]))
+        assert std.json.encode(member(doc, "a") ?? .Null) == "{\"x\":true}"
+    }
+}
+
+test "config: a save keeps the file's mode and writes through its symbolic links" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("hydra-config")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let root = t.path()
+        let real = std.path.join(root, "real/config.json")
+        put(real, "{\"profiles\":{}}")?
+        chmod("600", real)?
+        let home = std.path.join(root, "state")
+        std.sys.Fs.make_dir_all(home)?
+        let link = std.path.join(home, "config.json")
+        std.sys.Fs.symlink(real, link)?
+        set_config_key(home, "defaultProfile", jstr("x"))?
+        assert (std.sys.Fs.stat(link)?).kind is .Symlink
+        assert text_at(real).contains("\"defaultProfile\": \"x\"")
+        assert mode_at(real) == 0o600
+        let dangling_home = std.path.join(root, "other")
+        std.sys.Fs.make_dir_all(dangling_home)?
+        let later = std.path.join(root, "later/config.json")
+        std.sys.Fs.make_dir_all(std.path.join(root, "later"))?
+        std.sys.Fs.symlink(later, std.path.join(dangling_home, "config.json"))?
+        set_config_key(dangling_home, "defaultProfile", jstr("y"))?
+        assert (std.sys.Fs.stat(std.path.join(dangling_home, "config.json"))?).kind is .Symlink
+        assert text_at(later).contains("\"defaultProfile\": \"y\"")
+    }
+}
+
+test "config: a save refuses to overwrite a file it cannot read" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("hydra-config")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let home = t.path()
+        let path = std.path.join(home, "config.json")
+        for broken in ["{broken", "[1]"] {
+            put(path, broken)?
+            let f = fault_of(try set_config_key(home, "runners", jstrs([])))
+            assert f.tag == "ConfigError"
+            assert f.message == "Cannot overwrite unreadable config at $path"
+            assert f.hint == "Repair the file and try again"
+            assert text_at(path) == broken
+        }
+    }
+}
+
+test "config: a save waits at most 10 seconds for the save lock" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("hydra-config")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let home = std.sys.Fs.resolve(t.path())?
+        let path = std.path.join(home, "config.json")
+        put(path, "{}")?
+        let fd = hold("$path.lock")?
+        provide { std.sys.Clock.Test } {
+            let f = fault_of(try set_config_key(home, "runners", jstrs([])))
+            assert f.tag == "ConfigError"
+            assert f.message == "Cannot save config at $path: timed out waiting for $path.lock, which another process holds"
+            assert f.hint == "Check that $home is writable and that no other process is saving the file"
+            assert std.sys.Clock.Test.reading() >= LOCK_TIMEOUT_NS
+        }
+        std.sys.Fs.close_quiet(move fd)
+        assert text_at(path) == "{}"
+        set_config_key(home, "runners", jstrs([]))?
+        assert std.sys.Fs.exists("$path.lock")?
+    }
+}
+
+test "config: saved profiles carry absolute directories and their unknown keys" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("hydra-config")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let home = std.path.join(t.path(), ".hydra")
+        put(std.path.join(home, "config.json"), "{\"profiles\":{\"web\":$SAMPLE_PROFILE}}")?
+        let c = load_config(home)?
+        set_config_key(home, "profiles", profiles_json(c.profiles))?
+        let again = load_config(home)?
+        let raw = again.profiles[0].raw
+        assert member(raw, "directory") == .Some(jstr(std.path.join(t.path(), "runners")))
+        assert member(raw, "custom").is_some()
+        assert member_keys(raw) == ["url", "name", "directory", "os", "provider", "custom"]
+    }
+}

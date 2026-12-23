@@ -1,0 +1,94 @@
+namespace hydra
+
+/// How long a command waits for a lock another process holds.
+pub const LOCK_TIMEOUT_NS: u64 = 10_000_000_000
+priv const LOCK_POLL_MS: i64 = 50
+
+/// An exclusive `flock` held on a lock file that stays in place; the kernel releases it when
+/// its holder exits, so a lock file never outlives the process that held it as a lock.
+pub linear struct HeldLock {
+    fd: std.os.Fd
+}
+
+/// Takes the exclusive lock on `path`, retrying every 50 ms until `timeout_ns` has passed on the
+/// clock; `.None` when another process still holds it then. The file is opened read-only when it
+/// exists, because `flock` needs no write access, and created only when it is missing. Once the
+/// lock is held, the name must still refer to the locked file: a file deleted or replaced while
+/// this process waited is opened and locked again, so two holders never lock different files of
+/// one name. A held lock file's modification time is set to now, so the TypeScript Hydra, which
+/// judges a lock file by its age, does not take it for abandoned.
+priv fn acquire_lock(path: str, timeout_ns: u64) -> Option<HeldLock> needs { std.sys.Fs, std.sys.Clock } fails { std.sys.IoError } {
+    let deadline = std.sys.Clock.now() + timeout_ns
+    loop {
+        let fd: std.os.Fd = open_lock_file(path)?
+        let waited = try wait_for_lock(fd, deadline)
+        match waited {
+            .Ok(true) => {
+                if same_file(path, fd) {
+                    mark_fresh(fd)
+                    return .Some(HeldLock { fd })
+                }
+                std.sys.Fs.close_quiet(move fd)
+            },
+            .Ok(false) => {
+                std.sys.Fs.close_quiet(move fd)
+                return .None
+            },
+            .Err(e) => {
+                std.sys.Fs.close_quiet(move fd)
+                fail e.clone()
+            },
+        }
+        if std.sys.Clock.now() >= deadline { return .None }
+        std.sys.Clock.sleep(std.time.millis(LOCK_POLL_MS))
+    }
+}
+
+/// The lock file at `path` opened read-only, or created when it is missing.
+priv fn open_lock_file(path: str) -> std.os.Fd needs { std.sys.Fs } fails { std.sys.IoError } {
+    try { std.sys.Fs.open(path, .ReadNonBlockNoFollow)? } catch {
+        std.sys.IoError { kind, path: p } => {
+            if !(kind is .NotFound) { fail std.sys.IoError { kind, path: p.clone() } }
+            std.sys.Fs.open(path, .ReadWriteCreateNoFollow)?
+        },
+    }
+}
+
+/// Retries a non-blocking exclusive lock of `fd` every 50 ms; `false` once `deadline` has passed
+/// on the clock with another holder still in place.
+priv fn wait_for_lock(fd: std.os.Fd, deadline: u64) -> bool needs { std.sys.Fs, std.sys.Clock } fails { std.sys.IoError } {
+    loop {
+        let taken = try std.sys.Fs.lock(fd, .ExclusiveNonBlocking)
+        match taken {
+            .Ok(_) => return true,
+            .Err(e) => {
+                if !(e.kind is .WouldBlock) { fail e.clone() }
+            },
+        }
+        if std.sys.Clock.now() >= deadline { return false }
+        std.sys.Clock.sleep(std.time.millis(LOCK_POLL_MS))
+    }
+}
+
+/// Sets the modification time of the file open at `fd` to now. A file this user may not touch
+/// keeps its time: the lock is held all the same.
+priv fn mark_fresh(fd: std.os.Fd) needs { std.sys.Fs } {
+    let touched = try std.sys.Fs.set_times_fd(fd, .Now, .Now)
+    if touched.is_err() { return }
+}
+
+/// Releases `lock` by closing its descriptor, which drops the `flock`; the lock file stays.
+priv fn release_lock(move lock: HeldLock) needs { std.sys.Fs } {
+    let HeldLock { fd } = move lock
+    std.sys.Fs.close_quiet(move fd)
+}
+
+/// Whether `path` still names the file open at `fd`.
+priv fn same_file(path: str, fd: std.os.Fd) -> bool needs { std.sys.Fs } {
+    let held = try std.sys.Fs.stat_fd(fd)
+    let named = try std.sys.Fs.stat(path)
+    match (held, named) {
+        (.Ok(a), .Ok(b)) => a.inode == b.inode && a.dev == b.dev,
+        _ => false,
+    }
+}

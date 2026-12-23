@@ -1,0 +1,232 @@
+namespace hydra
+
+/// A value of `config.json` that breaks a rule, with the TypeScript wording of the problem.
+pub struct Invalid {
+    pub detail: str
+}
+
+/// What a field of `config.json` must hold.
+@derive(Copy)
+pub enum Check {
+    /// A string.
+    Text,
+    /// A string that is not only white space.
+    NonEmpty,
+    /// A non-empty string without `/`, `\` or NUL that is not `.` or `..`.
+    Segment,
+    /// A boolean.
+    Flag,
+    /// A number.
+    Number,
+    /// A safe integer of at least 1.
+    Positive,
+    /// A safe integer of at least 0.
+    Whole,
+    /// A string starting with `/`.
+    Absolute,
+    /// `osx` or `linux`.
+    Os,
+    /// `github`.
+    Provider,
+    /// `running` or `stopped`.
+    Desired,
+    /// A list of `logs`, `work` and `shared`.
+    Targets,
+    /// `app` or `gh`.
+    Mode,
+}
+
+/// The largest integer a JavaScript number holds exactly, `Number.MAX_SAFE_INTEGER`.
+pub const MAX_SAFE_INTEGER: u64 = 9007199254740991
+
+/// The largest number of UTF-16 code units below which surrogate pairs need no special case.
+priv const BMP_LIMIT: u32 = 0xFFFF
+
+/// The fields of the object `v`, or `<label> must be an object`.
+priv fn as_fields(v: std.json.Value, label: str) -> Vec<(str, std.json.Value)> fails { Invalid } {
+    if !is_object(v) { fail Invalid { detail: "$label must be an object" } }
+    members(v)
+}
+
+/// The value of `key` in `fields`, or `.None` when it is absent.
+priv fn field_of(fields: [(str, std.json.Value)], key: str) -> Option<std.json.Value> {
+    for f in fields {
+        if f.0 == key { return .Some(f.1.clone()) }
+    }
+    .None
+}
+
+/// Fails `<label>.<key> is not a setting of <kind>` for the first key of `fields` not in `allowed`.
+priv fn only_keys(fields: [(str, std.json.Value)], allowed: [str], label: str, kind: str) fails { Invalid } {
+    for f in fields {
+        if !contains_str(allowed, f.0) { fail Invalid { detail: "$label.${f.0} is not a setting of $kind" } }
+    }
+}
+
+/// Fails `<label> is missing; expected <expected>` when `value` is absent, and
+/// `<label> must be <expected>` when it breaks `check`.
+priv fn required(value: Option<std.json.Value>, check: Check, label: str, expected: str) fails { Invalid } {
+    let .Some(v) = value else { fail Invalid { detail: "$label is missing; expected $expected" } }
+    if !accepts(check, v) { fail Invalid { detail: "$label must be $expected" } }
+}
+
+/// Fails `<label> must be <expected>` when `value` is present and breaks `check`.
+priv fn optional(value: Option<std.json.Value>, check: Check, label: str, expected: str) fails { Invalid } {
+    let .Some(v) = value else { return }
+    if !accepts(check, v) { fail Invalid { detail: "$label must be $expected" } }
+}
+
+/// Whether `v` passes `check`.
+priv fn accepts(check: Check, v: std.json.Value) -> bool {
+    match check {
+        .Text => v is .Str { .. },
+        .NonEmpty => (v.as_str() ?? "") != "" && !is_blank(v.as_str() ?? ""),
+        .Segment => is_segment(v.as_str() ?? "") && v is .Str { .. },
+        .Flag => v is .Bool { .. },
+        .Number => v is .Number { .. },
+        .Positive => safe_integer_at_least(v, 1),
+        .Whole => safe_integer_at_least(v, 0),
+        .Absolute => (v.as_str() ?? "").starts_with("/"),
+        .Os => one_of(v, ["osx", "linux"]),
+        .Provider => one_of(v, ["github"]),
+        .Desired => one_of(v, ["running", "stopped"]),
+        .Mode => one_of(v, ["app", "gh"]),
+        .Targets => all_of(v, ["logs", "work", "shared"]),
+    }
+}
+
+/// Whether `v` is a string equal to one of `choices`.
+priv fn one_of(v: std.json.Value, choices: [str]) -> bool {
+    let .Some(s) = v.as_str() else { return false }
+    contains_str(choices, s)
+}
+
+/// Whether `v` is a list whose every item is one of `choices`.
+priv fn all_of(v: std.json.Value, choices: [str]) -> bool {
+    if !(v is .List { .. }) { return false }
+    for item in items_of(v) {
+        if !one_of(item, choices) { return false }
+    }
+    true
+}
+
+/// Whether `s` is a non-blank path segment, as `pathSegment` in config/load.ts accepts it.
+priv fn is_segment(s: str) -> bool {
+    if s.is_empty() || is_blank(s) || s == "." || s == ".." { return false }
+    !(s.contains("/") || s.contains("\\") || s.contains("\u{0}"))
+}
+
+/// Whether `v` is a number holding a safe integer of at least `minimum`, as
+/// `Number.isSafeInteger` judges it: `2.0` and `1e3` count, `1.5` and `2e16` do not.
+priv fn safe_integer_at_least(v: std.json.Value, minimum: u64) -> bool {
+    let .Some(n) = safe_integer(v) else { return false }
+    n >= minimum
+}
+
+/// The non-negative safe integer `v` holds, or `.None`.
+priv fn safe_integer(v: std.json.Value) -> Option<u64> {
+    let .Number { value } = v else { return .None }
+    let f: f64 = try { std.num.parse_f64(value.text)? } catch {
+        std.Malformed { .. } => return .None,
+    }
+    if f < 0.0 || f > MAX_SAFE_INTEGER.to_f64() { return .None }
+    let n = f.to_u64()
+    if n.to_f64() != f { return .None }
+    .Some(n)
+}
+
+/// Whether `s` holds only the white space JavaScript's `String.prototype.trim` removes.
+priv fn is_blank(s: str) -> bool {
+    for c in s.chars() {
+        if !is_js_space(c) { return false }
+    }
+    true
+}
+
+/// `s` without the leading and trailing white space JavaScript's `trim` removes.
+priv fn js_trim(s: str) -> str {
+    let start: u64 = 0
+    let end: u64 = s.len()
+    loop (i: u64 = 0) {
+        if i >= s.len() { break }
+        let d = std.text.decode_char(s, i)
+        if !is_js_space(d.c) {
+            start = i
+            break
+        }
+        start = i + d.len
+        continue(i + d.len)
+    }
+    if start >= s.len() { return "" }
+    loop (j: u64 = start) {
+        if j >= s.len() { break }
+        let d = std.text.decode_char(s, j)
+        if !is_js_space(d.c) { end = j + d.len }
+        continue(j + d.len)
+    }
+    s[start..end].clone()
+}
+
+/// Whether `c` is white space or a line terminator for JavaScript.
+priv fn is_js_space(c: u32) -> bool {
+    match c {
+        0x09 | 0x0A | 0x0B | 0x0C | 0x0D | 0x20 | 0xA0 | 0x1680 | 0x2028 | 0x2029 | 0x202F | 0x205F | 0x3000 | 0xFEFF => true,
+        x if x >= 0x2000 && x <= 0x200A => true,
+        _ => false,
+    }
+}
+
+/// Whether `s` holds a control or format character (`\p{Cc}` or `\p{Cf}`).
+priv fn has_control(s: str) -> bool {
+    for c in s.chars() {
+        if is_control_or_format(c) { return true }
+    }
+    false
+}
+
+/// Whether `c` is in Unicode's `Cc` or `Cf` general category.
+priv fn is_control_or_format(c: u32) -> bool {
+    if c <= 0x1F || (c >= 0x7F && c <= 0x9F) { return true }
+    match c {
+        0xAD | 0x61C | 0x6DD | 0x70F | 0x8E2 | 0x180E | 0xFEFF | 0x110BD | 0x110CD | 0xE0001 => true,
+        x if x >= 0x600 && x <= 0x605 => true,
+        x if x >= 0x890 && x <= 0x891 => true,
+        x if x >= 0x200B && x <= 0x200F => true,
+        x if x >= 0x202A && x <= 0x202E => true,
+        x if x >= 0x2060 && x <= 0x2064 => true,
+        x if x >= 0x2066 && x <= 0x206F => true,
+        x if x >= 0xFFF9 && x <= 0xFFFB => true,
+        x if x >= 0x13430 && x <= 0x1343F => true,
+        x if x >= 0x1BCA0 && x <= 0x1BCA3 => true,
+        x if x >= 0x1D173 && x <= 0x1D17A => true,
+        x if x >= 0xE0020 && x <= 0xE007F => true,
+        _ => false,
+    }
+}
+
+/// The length of `s` in UTF-16 code units, JavaScript's `length`.
+priv fn utf16_len(s: str) -> u64 {
+    let n: u64 = 0
+    for c in s.chars() {
+        n += if c > BMP_LIMIT { 2 } else { 1 }
+    }
+    n
+}
+
+/// Whether `s` is one or more ASCII digits.
+priv fn is_digits(s: str) -> bool {
+    if s.is_empty() { return false }
+    for i in 0..s.len() {
+        let b = s.byte(i)
+        if b < '0' || b > '9' { return false }
+    }
+    true
+}
+
+/// Whether `items` holds `s`.
+priv fn contains_str(items: [str], s: str) -> bool {
+    for item in items {
+        if item == s { return true }
+    }
+    false
+}

@@ -1,0 +1,10 @@
+namespace hydra
+
+/// Runs Hydra on the command-line words `args` and returns the exit code. Until the command
+/// shell is ported it answers only `--version` and refuses every other request.
+pub fn exec(args: Vec<str>) -> u8 needs { std.sys.Stdio } {
+    if args.len() == 1 && (args[0] == "--version" || args[0] == "-V") {
+        return clikit.write_stdout("$NAME $VERSION\n")
+    }
+    clikit.report_fault(clikit.usage_error("This Hydra build has no commands yet", "Use the released Hydra (packages/hydra)"), false)
+}

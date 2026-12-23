@@ -1,0 +1,6 @@
+namespace hydra
+
+/// The executable: Hydra on the machine's own environment and terminal.
+pub fn main() -> u8 needs { std.sys.Env, std.sys.Stdio } {
+    exec(std.os.args())
+}

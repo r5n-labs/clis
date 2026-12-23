@@ -1,0 +1,231 @@
+namespace hydra
+
+/// A record `id` of `profile` in the directory `/srv/runners/<id>`.
+priv fn sample_record(profile: str, id: str) -> RunnerRecord {
+    RunnerRecord {
+        id: id.clone(),
+        profile: profile.clone(),
+        directory: "/srv/runners/$id",
+        name: .Some("host-$id"),
+        url: .Some("https://github.com/o/r"),
+        created_at: .Some("2026-01-01T00:00:00.000Z"),
+        agent_id: .None,
+        desired: .None,
+        raw: jempty(),
+    }
+}
+
+/// The `profile/id` pairs of the records the config of `home` holds.
+priv fn record_keys(home: str) -> Vec<str> needs { std.sys.Fs } {
+    let out: Vec<str> = []
+    let c = load_config(home) ?? empty_config(home)
+    for r in c.runners {
+        out.push("${r.profile}/${r.id}")
+    }
+    out
+}
+
+test "config: records of two commands are both kept, and one id replaces its old record" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("hydra-records")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let home = t.path()
+        record_runner(home, sample_record("web", "web-1"))?
+        record_runner(home, sample_record("web", "web-2"))?
+        record_runner(home, sample_record("ci", "web-1"))?
+        let replaced = sample_record("web", "web-1")
+        replaced.agent_id = .Some(77)
+        record_runner(home, replaced)?
+        assert record_keys(home) == ["web/web-2", "ci/web-1", "web/web-1"]
+        let c = load_config(home)?
+        assert c.runners[2].agent_id == .Some(77)
+        assert member_keys(c.runners[2].raw) == ["id", "profile", "directory", "name", "url", "createdAt", "agentId"]
+    }
+}
+
+test "config: a records update reads config.json again inside the lock" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("hydra-records")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let home = t.path()
+        put(std.path.join(home, "config.json"), "{\"profiles\":{},\"runners\":[{\"id\":\"other\",\"profile\":\"web\",\"directory\":\"/srv/runners/other\",\"keep\":true}]}")?
+        record_runner(home, sample_record("web", "web-1"))?
+        assert record_keys(home) == ["web/other", "web/web-1"]
+        let c = load_config(home)?
+        assert member(c.runners[0].raw, "keep") == .Some(jbool(true))
+    }
+}
+
+test "config: desired state changes only the named records of the profile" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("hydra-records")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let home = t.path()
+        for pair in [("web", "a"), ("web", "b"), ("ci", "a")] {
+            record_runner(home, sample_record(pair.0, pair.1))?
+        }
+        set_desired_state(home, "web", ["a"], .Stopped)?
+        let c = load_config(home)?
+        assert c.runners[0].desired == .Some(.Stopped)
+        assert c.runners[1].desired.is_none()
+        assert c.runners[2].desired.is_none()
+        set_desired_state(home, "web", ["a"], .Running)?
+        assert (load_config(home)?).runners[0].desired == .Some(.Running)
+        let before = text_at(std.path.join(home, "config.json"))
+        set_desired_state(home, "web", [], .Stopped)?
+        assert text_at(std.path.join(home, "config.json")) == before
+    }
+}
+
+test "config: dropping records removes only the named records of the profile" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("hydra-records")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let home = t.path()
+        for pair in [("web", "a"), ("web", "b"), ("ci", "a")] {
+            record_runner(home, sample_record(pair.0, pair.1))?
+        }
+        drop_runner_records(home, "web", ["a", "missing"])?
+        assert record_keys(home) == ["web/b", "ci/a"]
+    }
+}
+
+test "config: a records update over a config that fails to read writes nothing" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("hydra-records")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let home = t.path()
+        let path = std.path.join(home, "config.json")
+        let broken = "{\"runners\":{}}"
+        put(path, broken)?
+        let f = fault_of(try record_runner(home, sample_record("web", "a")))
+        assert f.tag == "ConfigError"
+        assert f.message == "Cannot read config at $path: runners must be a list"
+        assert text_at(path) == broken
+    }
+}
+
+test "config: a records update fails ConfigLocked after 10 seconds behind another holder" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("hydra-records")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let home = t.path()
+        let lock = records_lock_path(home)
+        let fd = hold(lock)?
+        provide { std.sys.Clock.Test } {
+            let f = fault_of(try record_runner(home, sample_record("web", "a")))
+            assert f.tag == "ConfigLocked"
+            assert f.message == "Another Hydra command holds the config lock $lock"
+            assert f.hint == "Retry once it finishes"
+            assert std.sys.Clock.Test.reading() >= LOCK_TIMEOUT_NS
+        }
+        std.sys.Fs.close_quiet(move fd)
+        assert !std.sys.Fs.exists(std.path.join(home, "config.json"))?
+    }
+}
+
+test "config: a lock file left behind by a process that exited never blocks" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("hydra-records")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let home = t.path()
+        let lock = records_lock_path(home)
+        put(lock, "{\"owner\":\"a command that died\"}")?
+        provide { std.sys.Clock.Test } {
+            record_runner(home, sample_record("web", "a"))?
+            assert std.sys.Clock.Test.reading() < LOCK_TIMEOUT_NS
+        }
+        assert record_keys(home) == ["web/a"]
+        assert std.sys.Fs.exists(lock)?
+    }
+}
+
+/// Another process that holds `runner-records.lock` for half a second, writes a record of its
+/// own into `config.json` meanwhile, marks that it is done and then releases the lock.
+priv const RECORDING_HOLDER: str = r#"use Fcntl qw(:flock); my ($lock, $config, $ready, $released) = @ARGV; open(my $l, '<', $lock) or die; flock($l, LOCK_EX) or die; open(my $r, '>', $ready) or die; close($r); select(undef, undef, undef, 0.5); open(my $c, '>', $config) or die; print $c '{"profiles":{},"runners":[{"id":"other","profile":"web","directory":"/srv/runners/other"}]}'; close($c); open(my $d, '>', $released) or die; close($d); close($l);"#
+
+/// Another process that holds `runner-records.lock`, then replaces the file with a new one that
+/// it also locks, releases the old one, and holds the new one for half a second more.
+priv const REPLACING_HOLDER: str = r#"use Fcntl qw(:flock); my ($lock, $ready, $released) = @ARGV; open(my $x, '<', $lock) or die; flock($x, LOCK_EX) or die; open(my $r, '>', $ready) or die; close($r); select(undef, undef, undef, 0.3); open(my $t, '>', "$lock.new") or die; close($t); rename("$lock.new", $lock) or die; open(my $y, '<', $lock) or die; flock($y, LOCK_EX) or die; close($x); select(undef, undef, undef, 0.5); open(my $d, '>', $released) or die; close($d); close($y);"#
+
+test "config: a records update waits for another process's lock and keeps the record it wrote" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("hydra-records")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let home = t.path()
+        let lock = records_lock_path(home)
+        let ready = std.path.join(home, "ready")
+        let released = std.path.join(home, "released")
+        put(lock, "")?
+        spawn_perl(RECORDING_HOLDER, [lock.clone(), std.path.join(home, "config.json"), ready.clone(), released.clone()])?
+        assert appears(ready)
+        record_runner(home, sample_record("web", "web-1"))?
+        assert std.sys.Fs.exists(released)?
+        assert record_keys(home) == ["web/other", "web/web-1"]
+    }
+}
+
+test "config: a lock file replaced while a records update waits is locked again" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("hydra-records")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let home = t.path()
+        let lock = records_lock_path(home)
+        let ready = std.path.join(home, "ready")
+        let released = std.path.join(home, "released")
+        put(lock, "")?
+        spawn_perl(REPLACING_HOLDER, [lock.clone(), ready.clone(), released.clone()])?
+        assert appears(ready)
+        record_runner(home, sample_record("web", "web-1"))?
+        assert std.sys.Fs.exists(released)?
+        assert record_keys(home) == ["web/web-1"]
+    }
+}
+
+test "config: a lock file this user cannot write still serialises a records update" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("hydra-records")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let home = t.path()
+        let lock = records_lock_path(home)
+        put(lock, "")?
+        chmod("0444", lock)?
+        record_runner(home, sample_record("web", "a"))?
+        assert record_keys(home) == ["web/a"]
+        assert mode_at(lock) == 0o444
+    }
+}
+
+test "config: a records update marks its lock file as fresh" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("hydra-records")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let home = t.path()
+        let lock = records_lock_path(home)
+        put(lock, "")?
+        let epoch = std.time.Timestamp { ns: 0 }
+        std.sys.Fs.set_times(lock, .At { value: epoch }, .At { value: epoch })?
+        assert (std.sys.Fs.stat(lock)?).modified == epoch
+        record_runner(home, sample_record("web", "a"))?
+        assert (std.sys.Fs.stat(lock)?).modified.ns > 0
+    }
+}
+
+test "config: a lock file that cannot be opened fails ConfigError, not ConfigLocked" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("hydra-records")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let missing = std.path.join(t.path(), "missing")
+        let f = fault_of(try record_runner(missing, sample_record("web", "a")))
+        assert f.tag == "ConfigError"
+        assert f.message.starts_with("Cannot take the config lock ${records_lock_path(missing)}: ")
+        let home = t.path()
+        let lock = records_lock_path(home)
+        put(std.path.join(home, "elsewhere"), "")?
+        std.sys.Fs.symlink(std.path.join(home, "elsewhere"), lock)?
+        let linked = fault_of(try record_runner(home, sample_record("web", "a")))
+        assert linked.tag == "ConfigError"
+        assert linked.message.starts_with("Cannot take the config lock $lock: ")
+        assert !std.sys.Fs.exists(std.path.join(home, "config.json"))?
+    }
+}

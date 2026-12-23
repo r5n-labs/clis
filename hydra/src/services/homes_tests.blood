@@ -1,0 +1,59 @@
+namespace hydra
+
+test "home: other homes come from the working directory, its ancestors and the default home" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("hydra-homes")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let root = std.sys.Fs.resolve(t.path())?
+        let workspace = std.path.join(root, "workspace")
+        let project = std.path.join(workspace, "project")
+        let user = std.path.join(root, "user")
+        put(std.path.join(workspace, ".hydra/config.json"), "{\"profiles\":{\"a\":{},\"b\":{}},\"runners\":[{\"id\":\"r1\",\"name\":\"host-r1\"},{\"id\":2},\"x\"]}")?
+        put(std.path.join(project, ".hydra/config.json"), "{broken")?
+        put(std.path.join(user, ".hydra/config.json"), "[]")?
+        let in_use = std.path.join(root, "state")
+        let found = find_other_homes(in_use, project, user)
+        assert found.len() == 3
+        assert found[0].path == std.path.join(project, ".hydra")
+        assert found[0].counts.is_none()
+        assert found[1].path == std.path.join(workspace, ".hydra")
+        assert found[1].counts == .Some(HomeCounts { profiles: 2, runners: 3 })
+        assert found[2].path == std.path.join(user, ".hydra")
+        assert found[2].counts == .Some(HomeCounts { profiles: 0, runners: 0 })
+        assert recorded_runner_names(std.path.join(workspace, ".hydra")) == .Some(["r1", "host-r1"])
+        assert recorded_runner_names(std.path.join(project, ".hydra")).is_none()
+    }
+}
+
+test "home: the home in use and a second name of a found home are left out" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("hydra-homes")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let root = std.sys.Fs.resolve(t.path())?
+        let project = std.path.join(root, "project")
+        put(std.path.join(project, ".hydra/config.json"), "{}")?
+        let user = std.path.join(root, "user")
+        std.sys.Fs.make_dir_all(user)?
+        std.sys.Fs.symlink(std.path.join(project, ".hydra"), std.path.join(user, ".hydra"))?
+        let found = find_other_homes(std.path.join(root, "elsewhere"), project, user)
+        assert found.len() == 1
+        assert found[0].path == std.path.join(project, ".hydra")
+        let none = find_other_homes(std.path.join(user, ".hydra"), project, user)
+        assert none.is_empty()
+    }
+}
+
+test "home: the working directory's .hydra counts only with a regular config.json" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("hydra-homes")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let root = std.sys.Fs.resolve(t.path())?
+        assert working_directory_home("/elsewhere", root).is_none()
+        std.sys.Fs.make_dir_all(std.path.join(root, ".hydra/config.json"))?
+        assert working_directory_home("/elsewhere", root).is_none()
+        let other = std.path.join(root, "w")
+        put(std.path.join(other, ".hydra/config.json"), "{}")?
+        assert working_directory_home("/elsewhere", other) == .Some(std.path.join(other, ".hydra"))
+        assert working_directory_home(std.path.join(other, ".hydra"), other).is_none()
+    }
+}
