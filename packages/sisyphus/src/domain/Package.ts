@@ -44,6 +44,10 @@ export type PackageOptions = {
   unit?: ReleaseUnit;
 };
 
+export function releaseMembers(packages: readonly Package[]): Package[] {
+  return packages.flatMap((pkg) => pkg.releaseMembers());
+}
+
 function collectWorkspaceDependencies(json: PackageJson): WorkspaceDependency[] {
   const dependencies: WorkspaceDependency[] = [];
 
@@ -170,6 +174,22 @@ export class Package {
   get releaseFiles(): string[] {
     if (!this.unit) return [this.file];
     return [...this.unit.members.map((member) => member.file), ...this.unit.versionFiles.map((file) => file.path)];
+  }
+
+  releaseMembers(): Package[] {
+    if (!this.unit) return [this];
+    return this.unit.members.map(
+      (member) =>
+        new Package({
+          bump: this.bump,
+          file: member.file,
+          isPrivate: member.isPrivate,
+          name: member.name,
+          newVersion: this.newVersion,
+          tag: this.tag,
+          version: this.version,
+        }),
+    );
   }
 
   get label(): string {

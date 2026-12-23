@@ -35,6 +35,7 @@ export type ReleaseLedgerPackage = {
   oldVersion: string;
   newVersion: string;
   isPrivate: boolean;
+  releasedBy?: string;
 };
 
 export type ReleaseLedgerPackageInput = {
@@ -43,6 +44,7 @@ export type ReleaseLedgerPackageInput = {
   version?: string;
   newVersion?: string;
   isPrivate: boolean;
+  releasedBy?: string;
 };
 
 export type ReleaseLedgerStoneInput = StoneJson | { toJson(): StoneJson };

@@ -5,6 +5,8 @@ export type {
   LedgerWriteLock,
   LockSubject,
   ReleaseLedgerData,
+  ReleaseLedgerPackage,
+  ReleaseLedgerPackageInput,
   ReleaseLedgerProviderReleaseOperation,
   ReleaseLedgerPushOperation,
   ReleaseLedgerRemoteDestination,

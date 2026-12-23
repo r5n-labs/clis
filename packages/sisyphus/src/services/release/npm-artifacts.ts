@@ -4,7 +4,7 @@ import { dirname, join } from "node:path";
 import { Exit } from "@r5n/cli-core";
 import { resolveNpmAccess } from "@r5n/tools/scripts/npm-access";
 import { extractCatalogs, type RootManifest } from "@r5n/tools/scripts/publish-manifest";
-import type { Package } from "../../domain";
+import { type Package, releaseMembers } from "../../domain";
 import { renderPublishManifest, workspaceVersionsFromPackages } from "../PublishManifest";
 import type { ReleaseLedger } from "../release-ledger";
 import { WorkspaceScanner } from "../WorkspaceScanner";
@@ -42,7 +42,7 @@ export async function prepareNpmArtifacts(session: ReleaseSession, packages: Pac
 
   const ledger = requireLedger(session, "prepare npm artifacts");
   session.npm.prepared = null;
-  const publishablePackages = await getPublishablePackages(packages);
+  const publishablePackages = await getPublishablePackages(releaseMembers(packages));
   if (publishablePackages.length === 0) {
     session.npm.prepared = { key, packages: [] };
     return;

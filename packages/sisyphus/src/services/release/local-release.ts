@@ -1,5 +1,5 @@
 import { Exit } from "@r5n/cli-core";
-import type { Package, Stone } from "../../domain";
+import { type Package, releaseMembers, type Stone } from "../../domain";
 import { formatCommitMessage, getCommitAuthorArg, getCommitterEnv } from "./commit-meta";
 import {
   validateCommitParent,
@@ -103,7 +103,7 @@ export async function createReleaseTags(session: ReleaseSession, packages: Packa
   if (session.options.dryRun) return;
 
   const target = await getHeadCommit();
-  for (const pkg of packages) {
+  for (const pkg of releaseMembers(packages)) {
     const tagName = formatReleaseTag(pkg);
     await runInContext(
       () => Bun.$`git -c tag.gpgSign=false tag -- ${tagName}`.quiet(),

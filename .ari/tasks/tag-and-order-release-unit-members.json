@@ -1,0 +1,373 @@
+{
+  "approvals": [],
+  "attempts": 0,
+  "base": "8edf1f49b90435749041790bab2e89e65b658f62",
+  "contractHash": "1a74f4e0c923c923dd413c560b8be66c1608cea1a7b6b9656a88dc55cf002696",
+  "evidence": [
+    {
+      "at": "2026-12-23T09:36:36.310Z",
+      "gates": [
+        {
+          "checks": [],
+          "details": [],
+          "gate": "artifact",
+          "ok": true,
+          "summary": ".ari/designs/tag-and-order-release-unit-members.md has 6050 bytes, 7 required sections filled, 5 criteria traced"
+        },
+        {
+          "checks": [
+            {
+              "command": "claude -p {prompt} --tools Read,Grep,Glob --permission-mode dontAsk --strict-mcp-config --model opus",
+              "durationMs": 83752,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "review:claude",
+              "ok": true,
+              "outputSha256": "00806c86f2a2f1b022beba68c75973768b33b02f4079bb6096e13b2d8e77e169",
+              "outputTail": "{\"verdict\":\"pass\",\"findings\":[{\"severity\":\"minor\",\"file\":\".ari/designs/tag-and-order-release-unit-members.md\",\"line\":29,\"summary\":\"In preflight the design expands members only in assertReleaseTagsAvailable. assertNpmPublishable and getPackedBuildMatcher (packages/sisyphus/src/services/release/preflight.ts:153-193) would still see only the launcher. An invalid publishConfig.registry or an unresolvable registry on a platform member would therefore pass `roll --dry-run` and preflight, then fail in ensureLedgerPlan after the release commit and tags exist. That is rolled back, but packages/sisyphus/AGENTS.md says preflight runs every read-only check, including registry, before the first file changes. Use the member expansion for the npm preflight checks too.\"},{\"severity\":\"minor\",\"file\":\".ari/designs/tag-and-order-release-unit-members.md\",\"line\":27,\"summary\":\"The design does not say that resolveReleaseNpmTag receives the expanded packages, in initializeExternalRelease, assertNpmConfig and resolveReportNpmTag. That function skips private packages, and members have their own isPrivate. A unit with a private launcher and public members at a prerelease version would therefore record the configured dist-tag (normally `latest`) and publish the prerelease members under it. The needsArtifact check in resume.ts:74 has the same launcher-only blind spot. Pass the expanded members in all of these places.\"},{\"severity\":\"minor\",\"file\":\".ari/designs/tag-and-order-release-unit-members.md\",\"line\":30,\"summary\":\"Resume recognises a unit only by a launcher with covered members, but the config accepts a unit with a single member (packages/sisyphus/src/commands/config.ts:158-164). Such a unit is recorded without any releasedBy, so resume rebuilds it as an ordinary package and never makes the AC-4 comparison with the workspace. Tags, npm operations and the provider release come out the same in this task, but the lost unit will matter once the prebuilt intake depends on it. Also look up uncovered ledger packages among the configured units, or state this limit in the design.\"},{\"severity\":\"info\",\"file\":\".ari/designs/tag-and-order-release-unit-members.md\",\"line\":30,\"summary\":\"WorkspaceScanner.scan throws its own Exit when a configured member manifest is missing or unreadable, or when a member collides with a workspace package. If units was edited that way, resume still stops before any external operation, but with the scanner's message instead of the refusal and hint that AC-4 specifies. Decide whether to translate that failure into the AC-4 refusal with the scanner error as its cause.\"}]}",
+              "timedOut": false
+            }
+          ],
+          "details": [
+            "minor .ari/designs/tag-and-order-release-unit-members.md:29: In preflight the design expands members only in assertReleaseTagsAvailable. assertNpmPublishable and getPackedBuildMatcher (packages/sisyphus/src/services/release/preflight.ts:153-193) would still see only the launcher. An invalid publishConfig.registry or an unresolvable registry on a platform member would therefore pass `roll --dry-run` and preflight, then fail in ensureLedgerPlan after the release commit and tags exist. That is rolled back, but packages/sisyphus/AGENTS.md says preflight runs every read-only check, including registry, before the first file changes. Use the member expansion for the npm preflight checks too.",
+            "minor .ari/designs/tag-and-order-release-unit-members.md:27: The design does not say that resolveReleaseNpmTag receives the expanded packages, in initializeExternalRelease, assertNpmConfig and resolveReportNpmTag. That function skips private packages, and members have their own isPrivate. A unit with a private launcher and public members at a prerelease version would therefore record the configured dist-tag (normally `latest`) and publish the prerelease members under it. The needsArtifact check in resume.ts:74 has the same launcher-only blind spot. Pass the expanded members in all of these places.",
+            "minor .ari/designs/tag-and-order-release-unit-members.md:30: Resume recognises a unit only by a launcher with covered members, but the config accepts a unit with a single member (packages/sisyphus/src/commands/config.ts:158-164). Such a unit is recorded without any releasedBy, so resume rebuilds it as an ordinary package and never makes the AC-4 comparison with the workspace. Tags, npm operations and the provider release come out the same in this task, but the lost unit will matter once the prebuilt intake depends on it. Also look up uncovered ledger packages among the configured units, or state this limit in the design.",
+            "info .ari/designs/tag-and-order-release-unit-members.md:30: WorkspaceScanner.scan throws its own Exit when a configured member manifest is missing or unreadable, or when a member collides with a workspace package. If units was edited that way, resume still stops before any external operation, but with the scanner's message instead of the refusal and hint that AC-4 specifies. Decide whether to translate that failure into the AC-4 refusal with the scanner error as its cause."
+          ],
+          "gate": "review",
+          "ok": true,
+          "summary": "the review agent claude passed the change"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "0 changed files inside the scope"
+        }
+      ],
+      "stage": "design",
+      "testHashes": {},
+      "treeHash": "a5ad2e1b7c2d1ffdf0311bcd3098836e0e236cf9"
+    },
+    {
+      "at": "2026-12-23T09:48:09.177Z",
+      "gates": [
+        {
+          "checks": [],
+          "details": [],
+          "gate": "criteria",
+          "ok": true,
+          "summary": "5 criteria bound to existing checks"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun test packages/sisyphus/tests/services/release-ledger-unit.test.ts --timeout 60000",
+              "durationMs": 5090,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "ledger-unit",
+              "ok": true,
+              "outputSha256": "35a7ea0d61f9740b45ec513b60ad48dc9c6ab0a246b3ed84198ade0a38bba5c4",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n\n 9 pass\n 0 fail\n 15 expect() calls\nRan 9 tests across 1 file. [5.06s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/sisyphus/tests/commands/roll-release-unit-tags.test.ts --timeout 60000",
+              "durationMs": 17739,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "unit-tags",
+              "ok": true,
+              "outputSha256": "2853020fbc94a1f3b59c1dd647e86752ad1c95952beb310a3a1d51e25f2a078a",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n\n 6 pass\n 0 fail\n 30 expect() calls\nRan 6 tests across 1 file. [17.51s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/sisyphus/tests/services/release-ledger-integrity.test.ts packages/sisyphus/tests/services/release-report.test.ts packages/sisyphus/tests/services/release-orchestrator-flow.test.ts packages/sisyphus/tests/services/release-orchestrator-resume.test.ts packages/sisyphus/tests/services/release-orchestrator-resume-provider.test.ts packages/sisyphus/tests/commands/roll-preflight.test.ts packages/sisyphus/tests/commands/roll-push-rejected.test.ts packages/sisyphus/tests/services/release-unit-version.test.ts packages/sisyphus/tests/commands/roll-release-unit-lockstep.test.ts --timeout 60000",
+              "durationMs": 153127,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "unchanged",
+              "ok": true,
+              "outputSha256": "4dfd413b327ae581899aacfb4e519a1b4e96794641ee7c4343126f6ad7abeca7",
+              "outputTail": "◒  Pushing to remote...\n◇  Release incomplete, local state preserved\n│\n◇  Release: pending; Fix atlas\n│\n│  Packages:\n│    @fixture/atlas@0.9.0 => 0.9.1 🐛\n│    @fixture/foo@1.0.0 => 1.0.1 🐛\n│\n│  Changelog: yes\n│  Git tags: no\n│  NPM publish: no\n│  Push to remote: no\n│  Create release: no\n│\n◒  Updating package versions...\n◇  Package versions updated\n│\n◒  Generating changelogs...\n◇  Changelogs generated\n│\n◒  Creating release commit...\n◇  Release commit created\n│\n◇  Release complete ────────╮\n│                           │\n│  Released 2 package(s)    │\n│  Run sis check to verify  │\n│                           │\n├───────────────────────────╯\n│\n◇  Release: pending; Fix atlas\n│\n│  Packages:\n│    @fixture/atlas@0.9.0 => 0.9.1 🐛\n│    @fixture/foo@1.0.0 => 1.0.1 🐛\n│\n│  Changelog: yes\n│  Git tags: no\n│  NPM publish: no\n│  Push to remote: no\n│  Create release: no\n│\n●  Release PR: chore(release): @fixture/atlas@0.9.1, @fixture/foo@1.0.1\n│\n●  Packages: @fixture/atlas, @fixture/foo\n│\n◒  Applying release changes...\n◇  Release branch ready\n│\n◒  Creating PR...\n◇  PR #7 created\n│\n●\n│  Release PR created: https://example.invalid/pull/7\n\n 105 pass\n 0 fail\n 376 expect() calls\nRan 105 tests across 9 files. [153.09s]",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "checks",
+          "ok": true,
+          "summary": "3 of 3 checks passed"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun check",
+              "durationMs": 393,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[0]",
+              "ok": true,
+              "outputSha256": "78434c4ab2166a602770818c280599d7536f3b48c7a946e843ff4c8afe0d4e08",
+              "outputTail": "note: tsconfig.json has no files of its own. Checked the projects it references, like tsc -b.\n✓ No type errors in 1,563 files across 7 projects [733.28ms]",
+              "timedOut": false
+            },
+            {
+              "command": "bun biome check packages/sisyphus",
+              "durationMs": 771,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[1]",
+              "ok": true,
+              "outputSha256": "8f5ef8b0f50ad7a68cc90c35352a101d25261737dd36f73df30107d7e0c51ffa",
+              "outputTail": "Checked 183 files in 545ms. No fixes applied.",
+              "timedOut": false
+            },
+            {
+              "command": "bun run lint:size",
+              "durationMs": 260,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[2]",
+              "ok": true,
+              "outputSha256": "9269207e5fcc16e75bfa7c7e9cadf69a91cbe53ab8a6c0415a573e56d7477022",
+              "outputTail": "$ bun tools/scripts/check-file-size.ts\nChecked 1317 tracked TypeScript files; none exceeds 1000 lines.",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "invariants",
+          "ok": true,
+          "summary": "3 of 3 invariants passed"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "14 changed files inside the scope"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "locked",
+          "ok": true,
+          "summary": "10 locked files unchanged"
+        }
+      ],
+      "stage": "implement",
+      "testHashes": {
+        "packages/sisyphus/tests/commands/roll-release-unit-tags.test.ts": "e060fe59015c4910cc45253455d61cbadd211a2f27dc374b60ca8759c0f14f73",
+        "packages/sisyphus/tests/services/release-ledger-unit.test.ts": "99b933846d354a325716532a91fcceebce8668e6070ea6117c9097e54eabc7d0"
+      },
+      "treeHash": "93383a7f3d6a1b5e699e521d905ff5725f6a061b"
+    },
+    {
+      "at": "2026-12-23T09:52:49.915Z",
+      "gates": [
+        {
+          "checks": [
+            {
+              "command": "claude -p {prompt} --tools Read,Grep,Glob --permission-mode dontAsk --strict-mcp-config --model opus",
+              "durationMs": 115340,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "review:claude",
+              "ok": true,
+              "outputSha256": "7df20d6ae420052c1f2160623fc951d1117a5f870f0c31bea119a0af40d448ca",
+              "outputTail": "{\"verdict\":\"pass\",\"findings\":[{\"severity\":\"minor\",\"file\":\"packages/sisyphus/src/services/release/ledger-plan.ts\",\"line\":39,\"summary\":\"resolveReleaseNpmTag still receives the logical packages, not releaseMembers(packages), and it skips private packages. The scanner allows a unit with a private launcher and public members. A prerelease of such a unit would contribute no channel, so its public members would be published under the configured dist-tag (usually latest) instead of the prerelease tag. preflight.ts:149 passes the same logical packages. Passing the expanded members in both places closes the gap.\"},{\"severity\":\"minor\",\"file\":\"packages/sisyphus/tests/commands/roll-release-unit-tags.test.ts\",\"line\":99,\"summary\":\"AC-3 requires the dry-run report to list each member's `private` value, but the test maps packages to name, newVersion and oldVersion only, and every fixture member is public. The implementation reports the value correctly through releaseMembers, but a regression that copied the launcher's isPrivate to every member would go unnoticed here.\"},{\"severity\":\"info\",\"file\":\"packages/sisyphus/src/services/release/unit-regroup.ts\",\"line\":2,\"summary\":\"This is the only module under services/ that imports from commands/ (createSisyphusConfig), which inverts the usual dependency direction. Re-reading the config after the release commit is checked out is correct; the config factory would sit better in a module that both layers can import.\"},{\"severity\":\"info\",\"file\":\"packages/sisyphus/src/services/release/unit-regroup.ts\",\"line\":24,\"summary\":\"A unit whose only member is its launcher leaves no releasedBy in the ledger. If that unit is removed from the config before a resume, the package is treated as an ordinary one and the AC-4 refusal is not raised. The impact is negligible because the released names, files and tags are the same.\"}]}",
+              "timedOut": false
+            }
+          ],
+          "details": [
+            "minor packages/sisyphus/src/services/release/ledger-plan.ts:39: resolveReleaseNpmTag still receives the logical packages, not releaseMembers(packages), and it skips private packages. The scanner allows a unit with a private launcher and public members. A prerelease of such a unit would contribute no channel, so its public members would be published under the configured dist-tag (usually latest) instead of the prerelease tag. preflight.ts:149 passes the same logical packages. Passing the expanded members in both places closes the gap.",
+            "minor packages/sisyphus/tests/commands/roll-release-unit-tags.test.ts:99: AC-3 requires the dry-run report to list each member's `private` value, but the test maps packages to name, newVersion and oldVersion only, and every fixture member is public. The implementation reports the value correctly through releaseMembers, but a regression that copied the launcher's isPrivate to every member would go unnoticed here.",
+            "info packages/sisyphus/src/services/release/unit-regroup.ts:2: This is the only module under services/ that imports from commands/ (createSisyphusConfig), which inverts the usual dependency direction. Re-reading the config after the release commit is checked out is correct; the config factory would sit better in a module that both layers can import.",
+            "info packages/sisyphus/src/services/release/unit-regroup.ts:24: A unit whose only member is its launcher leaves no releasedBy in the ledger. If that unit is removed from the config before a resume, the package is treated as an ordinary one and the AC-4 refusal is not raised. The impact is negligible because the released names, files and tags are the same."
+          ],
+          "gate": "review",
+          "ok": true,
+          "summary": "the review agent claude passed the change"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun test packages/sisyphus/tests/services/release-ledger-unit.test.ts --timeout 60000",
+              "durationMs": 6983,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "ledger-unit",
+              "ok": true,
+              "outputSha256": "f0e075642beb716112a1cb2c951f3d85798cbc17b6724befa53e3ac1aef6729e",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n\n 9 pass\n 0 fail\n 15 expect() calls\nRan 9 tests across 1 file. [6.93s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/sisyphus/tests/commands/roll-release-unit-tags.test.ts --timeout 60000",
+              "durationMs": 17776,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "unit-tags",
+              "ok": true,
+              "outputSha256": "8a10a0af791a3cc2dfe7ffc4cbe0cbe5e59837b2deb901992edb20d0cacd5e6c",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n\n 6 pass\n 0 fail\n 30 expect() calls\nRan 6 tests across 1 file. [17.73s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/sisyphus/tests/services/release-ledger-integrity.test.ts packages/sisyphus/tests/services/release-report.test.ts packages/sisyphus/tests/services/release-orchestrator-flow.test.ts packages/sisyphus/tests/services/release-orchestrator-resume.test.ts packages/sisyphus/tests/services/release-orchestrator-resume-provider.test.ts packages/sisyphus/tests/commands/roll-preflight.test.ts packages/sisyphus/tests/commands/roll-push-rejected.test.ts packages/sisyphus/tests/services/release-unit-version.test.ts packages/sisyphus/tests/commands/roll-release-unit-lockstep.test.ts --timeout 60000",
+              "durationMs": 132905,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "unchanged",
+              "ok": true,
+              "outputSha256": "d71e742e98e45e9d7efd97229760db132d5b5e089c36a129247479d45556bb5c",
+              "outputTail": "◒  Pushing to remote...\n◇  Release incomplete, local state preserved\n│\n◇  Release: pending; Fix atlas\n│\n│  Packages:\n│    @fixture/atlas@0.9.0 => 0.9.1 🐛\n│    @fixture/foo@1.0.0 => 1.0.1 🐛\n│\n│  Changelog: yes\n│  Git tags: no\n│  NPM publish: no\n│  Push to remote: no\n│  Create release: no\n│\n◒  Updating package versions...\n◇  Package versions updated\n│\n◒  Generating changelogs...\n◇  Changelogs generated\n│\n◒  Creating release commit...\n◇  Release commit created\n│\n◇  Release complete ────────╮\n│                           │\n│  Released 2 package(s)    │\n│  Run sis check to verify  │\n│                           │\n├───────────────────────────╯\n│\n◇  Release: pending; Fix atlas\n│\n│  Packages:\n│    @fixture/atlas@0.9.0 => 0.9.1 🐛\n│    @fixture/foo@1.0.0 => 1.0.1 🐛\n│\n│  Changelog: yes\n│  Git tags: no\n│  NPM publish: no\n│  Push to remote: no\n│  Create release: no\n│\n●  Release PR: chore(release): @fixture/atlas@0.9.1, @fixture/foo@1.0.1\n│\n●  Packages: @fixture/atlas, @fixture/foo\n│\n◒  Applying release changes...\n◇  Release branch ready\n│\n◒  Creating PR...\n◇  PR #7 created\n│\n●\n│  Release PR created: https://example.invalid/pull/7\n\n 105 pass\n 0 fail\n 376 expect() calls\nRan 105 tests across 9 files. [132.88s]",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "checks",
+          "ok": true,
+          "summary": "3 of 3 checks passed"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun check",
+              "durationMs": 297,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[0]",
+              "ok": true,
+              "outputSha256": "29fe633acd2367162294f022634017f9848d7ba8b4ee88ab0eb6354b52fe5e76",
+              "outputTail": "note: tsconfig.json has no files of its own. Checked the projects it references, like tsc -b.\n✓ No type errors in 1,563 files across 7 projects [628.43ms]",
+              "timedOut": false
+            },
+            {
+              "command": "bun biome check packages/sisyphus",
+              "durationMs": 742,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[1]",
+              "ok": true,
+              "outputSha256": "edad158e65b57bb12ccb36c3baf8c65189984a043b0c3f51e2827ccf178f944b",
+              "outputTail": "Checked 183 files in 474ms. No fixes applied.",
+              "timedOut": false
+            },
+            {
+              "command": "bun run lint:size",
+              "durationMs": 234,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[2]",
+              "ok": true,
+              "outputSha256": "9269207e5fcc16e75bfa7c7e9cadf69a91cbe53ab8a6c0415a573e56d7477022",
+              "outputTail": "$ bun tools/scripts/check-file-size.ts\nChecked 1317 tracked TypeScript files; none exceeds 1000 lines.",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "invariants",
+          "ok": true,
+          "summary": "3 of 3 invariants passed"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "14 changed files inside the scope"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "locked",
+          "ok": true,
+          "summary": "10 locked files unchanged"
+        }
+      ],
+      "stage": "review",
+      "testHashes": {
+        "packages/sisyphus/tests/commands/roll-release-unit-tags.test.ts": "e060fe59015c4910cc45253455d61cbadd211a2f27dc374b60ca8759c0f14f73",
+        "packages/sisyphus/tests/services/release-ledger-unit.test.ts": "99b933846d354a325716532a91fcceebce8668e6070ea6117c9097e54eabc7d0"
+      },
+      "treeHash": "93383a7f3d6a1b5e699e521d905ff5725f6a061b"
+    }
+  ],
+  "gatesHash": "8df452e3eacb7c84eaedfe04a1f297cb4f01dfcbb823373de3783173e1972122",
+  "history": [
+    {
+      "at": "2026-12-23T09:34:12.199Z",
+      "by": null,
+      "detail": null,
+      "stage": null,
+      "type": "created"
+    },
+    {
+      "at": "2026-12-23T09:35:03.933Z",
+      "by": null,
+      "detail": null,
+      "stage": null,
+      "type": "ready"
+    },
+    {
+      "at": "2026-12-23T09:35:04.502Z",
+      "by": null,
+      "detail": "8edf1f49b90435749041790bab2e89e65b658f62",
+      "stage": null,
+      "type": "started"
+    },
+    {
+      "at": "2026-12-23T09:36:36.310Z",
+      "by": null,
+      "detail": null,
+      "stage": "design",
+      "type": "advanced"
+    },
+    {
+      "at": "2026-12-23T09:48:09.177Z",
+      "by": null,
+      "detail": null,
+      "stage": "implement",
+      "type": "advanced"
+    },
+    {
+      "at": "2026-12-23T09:52:49.915Z",
+      "by": null,
+      "detail": null,
+      "stage": "review",
+      "type": "done"
+    }
+  ],
+  "id": "tag-and-order-release-unit-members",
+  "journalStats": {
+    "check": 1,
+    "done": 3,
+    "failedAttempts": 0,
+    "foldedDigest": 208546678289126
+  },
+  "knowledgeUsed": [],
+  "lastFailure": null,
+  "lockHashes": {
+    "packages/sisyphus/tests/commands/roll-preflight.test.ts": "afb17a8e6182126b16b7d1b19c39298c3951ee844084e334d881b6801bd5a905",
+    "packages/sisyphus/tests/commands/roll-push-rejected.test.ts": "49a9b2ea7d3b8edbdfe5f6ea50335c95c96737b3b9d4939e9bcb2b9d96b03513",
+    "packages/sisyphus/tests/commands/roll-release-unit-lockstep.test.ts": "435e97cdcd1b87e3fc994be5495ee69b52e271a76e83b09c01d8147b06531c73",
+    "packages/sisyphus/tests/services/ReleaseLedger.test.ts": "2326452813181d434b90ada30461cd8254a0890ce7d007650820736820fd209a",
+    "packages/sisyphus/tests/services/release-ledger-integrity.test.ts": "888e44005dfc34e206f4f59b5a58860aa193b484b0540da9320358fe5e0e5805",
+    "packages/sisyphus/tests/services/release-orchestrator-flow.test.ts": "b62310f6927fa7d0a988c2c432dae75c90fd643e48e87e3fc1888a67c6725a5e",
+    "packages/sisyphus/tests/services/release-orchestrator-resume-provider.test.ts": "d794c567aaf9122d35e9ffc6df1bc2c5924fe14c460be735db50aa1ce06a7e9c",
+    "packages/sisyphus/tests/services/release-orchestrator-resume.test.ts": "8629a5a061b8c3739ef0f82970585fe6bed31b71e479087390f945bca0a31ce4",
+    "packages/sisyphus/tests/services/release-report.test.ts": "29eed35ca5d91fb7c0140d59a3bbec5e7271b4c1d6ae818b7d06815c144e3cd4",
+    "packages/sisyphus/tests/services/release-unit-version.test.ts": "f29601273a1f406498badd6468d239c6acede323e03b675312049c6c6c36b6e2"
+  },
+  "notes": [],
+  "question": null,
+  "stage": 2,
+  "stageTestHashes": {
+    "packages/sisyphus/tests/commands/roll-release-unit-tags.test.ts": "e060fe59015c4910cc45253455d61cbadd211a2f27dc374b60ca8759c0f14f73",
+    "packages/sisyphus/tests/services/release-ledger-unit.test.ts": "99b933846d354a325716532a91fcceebce8668e6070ea6117c9097e54eabc7d0"
+  },
+  "status": "done"
+}
