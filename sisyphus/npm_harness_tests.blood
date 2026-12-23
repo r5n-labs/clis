@@ -1,0 +1,126 @@
+namespace sisyphus
+
+/// A registry served by `bun` on `127.0.0.1`: it answers with the packuments in a JSON file, with
+/// a fixed status (`status:<n>`), or never (`hang`), until its standard input closes.
+priv const FAKE_REGISTRY_SCRIPT: str = "const [mode, file] = process.argv.slice(2);
+const docs = file ? JSON.parse(await Bun.file(file).text()) : {};
+const server = Bun.serve({
+  hostname: \"127.0.0.1\",
+  port: 0,
+  fetch(request, self) {
+    if (mode === \"hang\") { self.timeout(request, 0); return new Promise(() => undefined); }
+    if (mode.startsWith(\"status:\")) return Response.json({ error: \"refused\" }, { status: Number(mode.slice(7)) });
+    const name = decodeURIComponent(new URL(request.url).pathname.slice(1));
+    const doc = docs[name];
+    return doc ? Response.json(doc) : Response.json({ error: \"not found\" }, { status: 404 });
+  },
+});
+console.log(server.url.href);
+for await (const _ of process.stdin) {}
+server.stop(true);
+"
+
+/// The directory of the real `node` (and `npm`) binaries, so tests do not depend on version
+/// manager shims that read the user's home.
+priv fn node_bin_dir() -> str needs { std.sys.Process } fails { Fault } {
+    let cmd = std.sys.command("node")
+    cmd.args.push("-p")
+    cmd.args.push("process.execPath")
+    let out = std.sys.Process.run_status(cmd) catch {
+        std.sys.IoError { kind, .. } => fail fault("Error", "Could not run node: ${kind.message()}", "Install node and npm"),
+    }
+    std.path.parent(js_trim(out.stdout)) ?? ""
+}
+
+/// The environment npm runs in under test: the Git isolation, the real node directory first on
+/// `PATH`, a private home, user config and cache, and `registry` as the only registry.
+priv fn npm_test_env(home: str, registry: str) -> Vec<str> needs { std.sys.Process, std.sys.Env } fails { Fault } {
+    let bin = node_bin_dir()?
+    let env: Vec<str> = []
+    for v in git_test_env() {
+        if v.starts_with("PATH=") {
+            env.push("PATH=$bin:${v[5..]}")
+        } else if !v.starts_with("HOME=") {
+            env.push(v.clone())
+        }
+    }
+    for v in ["HOME=$home", "NPM_CONFIG_USERCONFIG=$home/.npmrc", "NPM_CONFIG_CACHE=$home/.npm-cache", "NPM_CONFIG_UPDATE_NOTIFIER=false", "NPM_CONFIG_FETCH_RETRIES=0", "NPM_CONFIG_AUDIT=false", "NPM_CONFIG_FUND=false", "NPM_CONFIG_REGISTRY=$registry"] {
+        env.push(v.clone())
+    }
+    env
+}
+
+/// A registry address nothing listens on, for tests that must not reach any registry.
+priv const UNUSED_REGISTRY: str = "http://127.0.0.1:9/"
+
+/// Starts the fake registry in `dir` in `mode`, serving the packuments of `docs` (a JSON object
+/// keyed by package name); its URL and the child to stop.
+priv fn start_fake_registry(dir: str, mode: str, docs: str) -> (str, std.sys.PipeChild) needs { std.sys.Process, std.sys.Fs, Child } fails { Fault, std.sys.IoError } {
+    let script = std.path.join(dir, "fake-registry.ts")
+    let file = std.path.join(dir, "packuments.json")
+    put(script, FAKE_REGISTRY_SCRIPT)?
+    put(file, docs)?
+    let child = std.sys.spawn_stdin(bun_command(dir, [script, mode.clone(), file]))?
+    let out = std.bytes.Bytes.new()
+    loop {
+        let n: u64 = child.read_some(mut out) ?? 0
+        if n == 0 || std.text.from_utf8_lossy(out.view_of()).contains("\n") { break }
+    }
+    let url = js_trim(std.text.from_utf8_lossy(out.view_of()))
+    if !url.starts_with("http://127.0.0.1:") {
+        std.sys.PipeChild.abort(move child)
+        fail fault("Error", "The fake registry did not start: $url", "")
+    }
+    (url, child)
+}
+
+/// Stops a fake registry.
+priv fn stop_fake_registry(move child: std.sys.PipeChild) needs { std.sys.Process } {
+    std.sys.PipeChild.abort(move child)
+}
+
+/// A packument with one version of `name` and its integrity.
+priv fn packument(name: str, version: str, integrity: str) -> str {
+    let dist = "{\"integrity\": ${quote(integrity)}, \"shasum\": \"0000000000000000000000000000000000000000\", \"tarball\": \"http://127.0.0.1:9/x.tgz\"}"
+    "{\"name\": ${quote(name)}, \"dist-tags\": {\"latest\": ${quote(version)}}, \"versions\": {${quote(version)}: {\"name\": ${quote(name)}, \"version\": ${quote(version)}, \"dist\": $dist}}}"
+}
+
+/// A package directory `rel` under `root` with the manifest `manifest`.
+priv fn npm_package(root: str, rel: str, manifest: str) -> str needs { std.sys.Fs } fails { std.sys.IoError } {
+    let dir = std.path.join(root, rel)
+    put(std.path.join(dir, "package.json"), manifest)?
+    dir
+}
+
+/// A workspace package named `name` at `rel/package.json`.
+priv fn npm_pkg(name: str, rel: str) -> Package {
+    Package { name: name.clone(), version: "1.0.0", file: if rel == "." { "package.json" } else { "$rel/package.json" } }
+}
+
+/// What a failing call gave: `<_tag>|<message>|<hint>`.
+priv fn fault_text(f: Fault) -> str {
+    "${f.tag}|${f.message}|${f.hint}"
+}
+
+/// The environment for a stand-in `npm` that prints the file `output`: the Git isolation with
+/// the stand-in first on `PATH`.
+priv fn npm_shim_env(dir: str, output: str) -> Vec<str> needs { std.sys.Process, std.sys.Fs, std.sys.Env, Child } fails { Fault, std.sys.IoError } {
+    let bin = std.path.join(dir, "shim-bin")
+    put(std.path.join(bin, "npm"), "#!/bin/sh\ncat ${quote(output)}\n")?
+    let _ = command_run("chmod", ["755", std.path.join(bin, "npm")], dir)?
+    let env: Vec<str> = []
+    for v in git_test_env() {
+        env.push(if v.starts_with("PATH=") { "PATH=$bin:${v[5..]}" } else { v.clone() })
+    }
+    env
+}
+
+/// The names in the system temporary directory that start with `prefix`.
+priv fn temp_entries(prefix: str) -> Vec<str> needs { std.sys.Fs, std.sys.Env } {
+    let base: str = std.sys.Fs.resolve(std.sys.temp_dir()) ?? std.sys.temp_dir()
+    let out: Vec<str> = []
+    for e in entries_in(base) {
+        if e.starts_with(prefix) { out.push(e.clone()) }
+    }
+    out
+}

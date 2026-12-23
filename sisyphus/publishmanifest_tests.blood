@@ -1,0 +1,118 @@
+namespace sisyphus
+
+priv const MANIFEST_ROOT: str = "{\"catalog\": {\"a\": \"0.1.0\", \"b\": \"2.0.0\"}, \"workspaces\": {\"packages\": [\"packages/*\"], \"catalog\": {\"a\": \"1.0.0\", \"zod\": \"^3.0.0\"}, \"catalogs\": {\"named\": {\"react\": \"19.0.0\"}}}, \"catalogs\": {\"named\": {\"react\": \"18.0.0\", \"vue\": \"3\"}, \"other\": {\"x\": \"1\"}}}"
+priv const MANIFEST_VERSIONS_TS: str = "{\"@fixture/core\": {\"version\": \"1.2.3\", \"isPrivate\": false}, \"@fixture/priv\": {\"version\": \"1.0.0\", \"isPrivate\": true}, \"@fixture/nover\": {\"version\": null, \"isPrivate\": false}}"
+priv const TAB_MANIFEST: str = "{\n\t\"name\": \"@fixture/app\",\n\t\"version\": \"1.0.0\",\n\t\"bin\": {\"app\": \"./bin.js\"},\n\t\"dependencies\": {\"zod\": \"catalog:\", \"react\": \"catalog:named\", \"@fixture/core\": \"workspace:*\", \"plain\": \"^1.0.0\"},\n\t\"devDependencies\": {\"@fixture/priv\": \"workspace:*\"},\n\t\"peerDependencies\": {\"@fixture/core\": \"workspace:^\"},\n\t\"optionalDependencies\": {\"@fixture/core\": \"workspace:~\", \"b\": \"catalog:default\"},\n\t\"files\": [\"dist\", \"bin.js\"],\n\t\"meta\": {\"b\": 1, \"10\": true, \"2\": null, \"a\": [], \"o\": {}}\n}\n"
+
+priv fn manifest_versions() -> Vec<WorkspaceVersion> {
+    [
+        WorkspaceVersion { name: "@fixture/core", version: .Some("1.2.3"), private: false },
+        WorkspaceVersion { name: "@fixture/priv", version: .Some("1.0.0"), private: true },
+        WorkspaceVersion { name: "@fixture/nover", version: .None, private: false },
+    ]
+}
+
+/// A manifest named `@fixture/err` with the dependency section `deps`.
+priv fn failing_manifest(deps: str) -> str {
+    "{\n  \"name\": \"@fixture/err\",\n  \"dependencies\": $deps\n}\n"
+}
+
+/// The manifests every implementation must render alike, refusals included.
+priv fn manifest_cases() -> Vec<str> {
+    [
+        TAB_MANIFEST,
+        "{\n    \"name\": \"@fixture/four\",\n    \"dependencies\": {\n        \"@fixture/core\": \"workspace:>=1.0.0 <2\"\n    }\n}\n",
+        "{\"name\":\"@fixture/compact\",\"dependencies\":null,\"peerDependencies\":{},\"optionalDependencies\":\"\"}",
+        "{\n            \"name\": \"@fixture/wide\",\n            \"dependencies\": {\"x\": \"catalog:other\"}\n}\n",
+        "{\r\n  \"name\": \"@fixture/crlf\",\r\n  \"devDependencies\": {\"a\": \"catalog:\"}\r\n}\r\n",
+        failing_manifest("{\"vue\": \"catalog:named\"}"),
+        failing_manifest("{\"x\": \"catalog:nope\"}"),
+        failing_manifest("{\"a\": \"catalog:\", \"zz\": \"catalog:\"}"),
+        failing_manifest("{\"@fixture/ghost\": \"workspace:*\"}"),
+        failing_manifest("{\"@fixture/priv\": \"workspace:*\"}"),
+        failing_manifest("{\"@fixture/nover\": \"workspace:^\"}"),
+        failing_manifest("{\"@fixture/core\": \"workspace:\"}"),
+        failing_manifest("{\"@fixture/nover\": \"workspace:1.x\"}"),
+    ]
+}
+
+/// What rendering `text` gives: the manifest or `error: <message>|<hint>`.
+priv fn render_outcome(text: str) -> str {
+    let catalogs = extract_catalogs(doc_of(MANIFEST_ROOT))
+    let r = try render_publish_manifest(text, catalogs, manifest_versions())
+    match r {
+        .Ok(rendered) => rendered,
+        .Err(f) => "error: ${f.message}|${f.hint}",
+    }
+}
+
+test "npm: renders a publish manifest with catalog and workspace specifiers resolved and devDependencies dropped" {
+    let rendered = render_outcome(TAB_MANIFEST)
+    let expected = "{\n\t\"name\": \"@fixture/app\",\n\t\"version\": \"1.0.0\",\n\t\"bin\": {\n\t\t\"app\": \"./bin.js\"\n\t},\n\t\"dependencies\": {\n\t\t\"zod\": \"^3.0.0\",\n\t\t\"react\": \"19.0.0\",\n\t\t\"@fixture/core\": \"1.2.3\",\n\t\t\"plain\": \"^1.0.0\"\n\t},\n\t\"peerDependencies\": {\n\t\t\"@fixture/core\": \"^1.2.3\"\n\t},\n\t\"optionalDependencies\": {\n\t\t\"@fixture/core\": \"~1.2.3\",\n\t\t\"b\": \"2.0.0\"\n\t},\n\t\"files\": [\n\t\t\"dist\",\n\t\t\"bin.js\"\n\t],\n\t\"meta\": {\n\t\t\"2\": null,\n\t\t\"10\": true,\n\t\t\"b\": 1,\n\t\t\"a\": [],\n\t\t\"o\": {}\n\t}\n}\n"
+    assert rendered == expected
+}
+
+test "npm: keeps the original indentation, an explicit workspace range and empty or null sections" {
+    let cases = manifest_cases()
+    assert render_outcome(cases[1]) == "{\n    \"name\": \"@fixture/four\",\n    \"dependencies\": {\n        \"@fixture/core\": \">=1.0.0 <2\"\n    }\n}\n"
+    assert render_outcome(cases[2]) == "{\n  \"name\": \"@fixture/compact\",\n  \"dependencies\": null,\n  \"peerDependencies\": {},\n  \"optionalDependencies\": \"\"\n}\n"
+    assert render_outcome(cases[3]).starts_with("{\n          \"name\": \"@fixture/wide\",\n          \"dependencies\": {\n                    \"x\": \"1\"")
+    assert render_outcome(cases[4]) == "{\n  \"name\": \"@fixture/crlf\"\n}\n"
+}
+
+test "npm: refuses unresolvable catalog and workspace specifiers with the TypeScript messages" {
+    let cases = manifest_cases()
+    let catalog_hint = "Add the entry to the root package.json catalog before publishing"
+    assert render_outcome(cases[5]) == "error: Catalog \"named\" has no entry for \"vue\" (required by @fixture/err)|$catalog_hint"
+    assert render_outcome(cases[6]) == "error: Catalog \"nope\" has no entry for \"x\" (required by @fixture/err)|$catalog_hint"
+    assert render_outcome(cases[8]) == "error: Workspace package \"@fixture/ghost\" (required by @fixture/err) was not found in the workspace|Check the dependency name against your workspaces globs"
+    assert render_outcome(cases[9]) == "error: \"@fixture/err\" depends on private workspace package \"@fixture/priv\", which is not published to the registry|Move \"@fixture/priv\" to devDependencies (bundled CLIs do not need it at runtime) or publish it first"
+    assert render_outcome(cases[10]) == "error: Workspace package \"@fixture/nover\" (required by @fixture/err) has no version in its package.json|Add a version field before publishing"
+    assert render_outcome(cases[11]) == "error: Invalid workspace specifier \"workspace:\" for \"@fixture/core\" (required by @fixture/err)|Use workspace:*, workspace:^, workspace:~, or workspace:<range>"
+    let r = try render_publish_manifest(cases[5], extract_catalogs(doc_of(MANIFEST_ROOT)), manifest_versions())
+    assert fault_of(move r).tag == EXIT_TAG
+}
+
+test "npm: refuses a manifest that is not JSON and specifiers or sections JavaScript cannot read" {
+    let catalogs = extract_catalogs(doc_of(MANIFEST_ROOT))
+    let not_json = try render_publish_manifest("{\"name\": ", catalogs, manifest_versions())
+    assert fault_of(move not_json).tag == "SyntaxError"
+    let number = try render_publish_manifest(failing_manifest("{\"x\": 1}"), catalogs, manifest_versions())
+    assert fault_text(fault_of(move number)) == "TypeError|Invalid dependencies specifier for \"x\" in @fixture/err: expected a string|Write each dependency version as a string specifier"
+    let list = try render_publish_manifest(failing_manifest("[\"x\"]"), catalogs, manifest_versions())
+    assert fault_of(move list).message == "Invalid dependencies in @fixture/err: expected an object of dependency specifiers"
+}
+
+test "npm: maps workspace packages to their versions and privacy, an empty version read as none" {
+    let packages: Vec<Package> = [Package { name: "@a/one", version: "1.0.0", file: "a/package.json" }, Package { name: "@a/two", version: "", file: "b/package.json", private: true }]
+    let versions = workspace_versions_from_packages(packages)
+    assert versions.len() == 2 && versions[0].version == .Some("1.0.0") && !versions[0].private
+    assert versions[1].version.is_none() && versions[1].private
+}
+
+@timeout(ms: 300000)
+test "npm: renders every publish manifest exactly as the TypeScript renderer does" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("sis-npm-manifest")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let repo = checkout_root()?
+        let cases = manifest_cases()
+        let quoted: Vec<str> = []
+        let expected: Vec<std.json.Value> = []
+        for c in cases {
+            quoted.push(quote(c))
+            expected.push(jstr(render_outcome(c)))
+        }
+        let module = quote("$repo/tools/scripts/publish-manifest.ts")
+        let script = "import { extractCatalogs, renderPublishManifest } from $module;\nconst root = JSON.parse(${quote(MANIFEST_ROOT)});\nconst versions = JSON.parse(${quote(MANIFEST_VERSIONS_TS)});\nconst out = [${join(quoted, ", ")}].map((text) => { try { return renderPublishManifest(text, extractCatalogs(root), versions); } catch (error) { return `error: $${error.message}|$${error.hint}`; } });\nprocess.stdout.write(JSON.stringify(out));"
+        provide { Child.Fixed(bun_env(t.path())) } {
+            let got = doc_of(bun_eval(t.path(), script)?)
+            let .List { items } = got else { fail fault("Error", "bun printed no list", "") }
+            assert items.len() == cases.len()
+            for i in 0..cases.len() {
+                if items[i] != expected[i] { std.sys.Stdio.eprintln("case $i\nTypeScript: ${canonical_json(items[i])}\n     Blood: ${canonical_json(expected[i])}") }
+                assert items[i] == expected[i]
+            }
+        }
+    }
+}

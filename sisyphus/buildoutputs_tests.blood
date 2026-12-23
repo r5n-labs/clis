@@ -1,0 +1,102 @@
+namespace sisyphus
+
+/// What resolving `config` gives: `ok` or `<message>|<hint>`.
+priv fn build_config_outcome(command: [str], outputs: [str], root: Vec<Vec<str>>) -> str {
+    let config = BuildConfig { command: command.to_vec(), outputs: outputs.to_vec(), root: root.clone() }
+    let r = try resolve_build_config(config)
+    match r {
+        .Ok(_) => "ok",
+        .Err(f) => "${f.message}|${f.hint}",
+    }
+}
+
+/// What running the build `argv` in `cwd` gives: `ok` or the failure message.
+priv fn build_outcome(argv: [str], cwd: str) -> str needs { std.sys.Process, std.sys.Fs, Child } {
+    let r = try run_build_command(argv, cwd, "Failed to build @fixture/foo")
+    match r {
+        .Ok(_) => "ok",
+        .Err(f) => f.message.clone(),
+    }
+}
+
+test "npm: matches declared build outputs as Bun globs" {
+    let package_glob = build_output_matcher(["packages/*/dist/**"])
+    assert is_build_output(package_glob, "packages/foo/dist/index.js") && is_build_output(package_glob, "packages/foo/dist/types/index.d.ts")
+    assert !is_build_output(package_glob, "packages/foo/distant.js") && !is_build_output(package_glob, "packages/dist.js")
+    assert is_build_output(package_glob, "packages/a/dist/.x/y.js") && is_build_output(package_glob, "packages/.a/dist/y.js")
+    assert is_build_output(build_output_matcher(["dist/"]), "dist/index.js")
+    assert is_build_output(build_output_matcher(["**/dist/**"]), "packages/foo/vendor/dep/dist/x.js")
+    let bare = build_output_matcher(["packages/*/dist"])
+    assert is_build_output(bare, "packages/foo/dist/x.js") && is_build_output(bare, "packages/foo/dist/types/x.d.ts") && !is_build_output(bare, "packages/foo/distant.js")
+    let exact = build_output_matcher(["root-build-count.txt"])
+    assert is_build_output(exact, "root-build-count.txt") && !is_build_output(exact, "root-build-count.txt.bak")
+    assert build_output_matcher([]).globs.is_empty() && !is_build_output(build_output_matcher([]), "anything")
+    assert is_build_output(build_output_matcher(["sub/{a,b}/out/**"]), "sub/b/out/q") && is_build_output(build_output_matcher(["a/[bc]/x"]), "a/c/x")
+}
+
+test "npm: validates release.build with the TypeScript messages" {
+    assert build_config_outcome(["bun", "run", "build"], ["packages/*/dist/**"], []) == "ok"
+    assert build_config_outcome([], [], []) == "ok"
+    let hint = "Build output globs must be relative to the repository root, e.g. packages/*/dist/**"
+    for pattern in ["/abs/**", "../up/**", "./rel/**", "a/../b/**", ".."] {
+        assert build_config_outcome([], [pattern.clone()], [["bun", "x"]]) == "Invalid release.build.outputs entry: $pattern|$hint"
+    }
+    assert build_config_outcome([], [""], [["bun", "x"]]) == "Invalid release.build.outputs entry: (empty)|$hint"
+    assert build_config_outcome([], [], [[]]) == "Invalid release.build.root[0]|Each root build command must be a non-empty array of arguments, e.g. [\"bun\", \"run\", \"build:dts\"]"
+    assert build_config_outcome([], [], [["bun"], ["x", ""]]) == "Invalid release.build.root[1]|Every build command argument must be a non-empty string"
+    assert build_config_outcome(["bun", ""], [], []) == "Invalid release.build.command|Every build command argument must be a non-empty string"
+    assert build_config_outcome([], ["dist/**"], []) == "release.build.outputs is declared but no build command runs|Set release.build.command or release.build.root, or remove the declared outputs"
+}
+
+test "npm: reports a failed build with its context, command, exit code, directory and last lines" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("sis-npm-build")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = t.path()
+        provide { Child.Fixed(git_test_env()) } {
+            assert build_outcome(["sisyphus-missing-executable-fixture"], dir) == "Failed to build @fixture/foo: Executable not found in $$PATH: \"sisyphus-missing-executable-fixture\""
+            assert build_outcome(["sh", "-c", "exit 0"], dir) == "ok"
+            let script = "echo 'src/index.ts(1,7): error TS2322'; exit 2"
+            assert build_outcome(["sh", "-c", script.clone()], dir) == "Failed to build @fixture/foo: sh -c $script exited with code 2 in $dir\nsrc/index.ts(1,7): error TS2322"
+            assert build_outcome(["sh", "-c", "echo out; echo err >&2; exit 3"], dir).ends_with("exited with code 3 in $dir\nerr\nout")
+            let long = build_outcome(["sh", "-c", "i=0; while [ $$i -lt 500 ]; do echo \"line $$i\" >&2; i=$$((i+1)); done; exit 1"], dir)
+            assert long.contains("line 499") && long.contains("\nline 450\n") && !long.contains("line 449\n")
+        }
+    }
+}
+
+test "npm: refuses tracked build outputs and cleans ignored ones, nested repositories included" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("sis-npm-outputs")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let root = t.path()
+        provide { Child.Fixed(git_test_env()) } {
+            put("$root/.gitignore", "dist/\nnode_modules/\n*.log\n")?
+            put("$root/packages/a/package.json", "{\"name\": \"a\"}")?
+            put("$root/packages/a/dist/x.js", "built")?
+            put("$root/packages/a/dist/y.js", "built")?
+            put("$root/node_modules/dep/dist/z.js", "dependency")?
+            put("$root/debug.log", "log")?
+            std.sys.Fs.make_dir_all("$root/sub")?
+            init_repo("$root/sub")?
+            put("$root/sub/.gitignore", "out/\n")?
+            put("$root/sub/keep.txt", "keep")?
+            put("$root/sub/out/gen.js", "generated")?
+            let _ = tgit("$root/sub", ["add", "-A"])?
+            let _ = tgit("$root/sub", ["commit", "-q", "--no-verify", "-m", "sub"])?
+            init_repo(root)?
+            let _ = tgit(root, ["add", "-A"])?
+            let _ = tgit(root, ["commit", "-q", "--no-verify", "-m", "init"])?
+            let matcher = build_output_matcher(["packages/*/dist/**", "sub/out/**"])
+            assert_build_outputs_untracked(root, matcher)?
+            assert clean_build_outputs(root, "", matcher)? == 3
+            assert !(std.sys.Fs.exists("$root/packages/a/dist/x.js")?) && !(std.sys.Fs.exists("$root/sub/out/gen.js")?)
+            assert std.sys.Fs.exists("$root/node_modules/dep/dist/z.js")? && std.sys.Fs.exists("$root/debug.log")?
+            assert clean_build_outputs(root, "", build_output_matcher([]))? == 0
+            put("$root/packages/a/dist/x.js", "built")?
+            let _ = tgit(root, ["add", "-f", "packages/a/dist/x.js"])?
+            let tracked = try assert_build_outputs_untracked(root, matcher)
+            assert fault_text(fault_of(move tracked)) == "Exit|Declared build output packages/a/dist/x.js is tracked by Git|Add it to .gitignore, or narrow release.build.outputs so it excludes committed files"
+        }
+    }
+}

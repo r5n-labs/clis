@@ -88,3 +88,14 @@ The Blood sisyphus keeps the features, `_tag`s, messages and JSON documents of t
 | System error text in ledger messages is written the way Node writes it (`ENOENT: no such file or directory, lstat '<path>'`, likewise `EACCES`, `EEXIST`, `ENOTDIR`, `EISDIR`, `ENOTEMPTY`, `EINVAL`), with `<errno name>: <message>` for other codes. | Messages that embed a system error, such as `Invalid package manifest for <name> at <file>: ENOENT…`, stay the same; the mapping is Sisyphus's own because Blood reports error kinds, not Node's text. |
 | The text after `Failed to parse active release ledger at <path>: ` (and the other JSON read failures) is `not valid JSON` instead of the JavaScript `SyntaxError` message. | Blood's JSON parser reports a position, not JavaScript's wording. |
 | A temporary ledger or artifact file that cannot be removed after a failure gives `_tag` `AggregateError` with the cleanup message and both failures as `causes`. | TypeScript throws an `AggregateError` there; Blood faults carry causes instead of nested errors. |
+
+## npm artifacts and the registry
+
+| Difference | Reason |
+| --- | --- |
+| A publish manifest whose dependency section is not an object, or whose specifier is not a string, fails with `_tag` `TypeError` naming the section, the dependency and the package. | TypeScript fails there only by accident (`version.startsWith is not a function`) or, for a string section, renders an object of its characters; a clear refusal names what to fix. |
+| A publish manifest that is not JSON fails with `_tag` `SyntaxError` and `Package manifest is not valid JSON`; a package manifest read for its registry or privacy fails with `Failed to parse <name>: not valid JSON`; an `npm pack --json` output that is not JSON reads as a missing file list or artifact identity. | Blood's JSON parser reports a position, not JavaScript's wording; the messages keep the TypeScript prefixes. |
+| Numbers in a rendered publish manifest are written as the manifest wrote them. | `JSON.stringify(JSON.parse(text))` rewrites numbers such as `1.0` to `1`; Blood keeps a JSON number's text, and package manifests rarely hold numbers. |
+| Registry visibility probes of one round run one after another instead of concurrently. | Each probe keeps its own deadline-bound budget (at least five seconds), so a round of several unresponsive probes can overrun the timeout by that minimum per package; the TypeScript `Promise.all` overlapped them. |
+| `NPM_CONFIG_REGISTRY` and `npm_config_registry` are read from the environment child processes get. | It is the environment npm itself sees, and tests substitute it without changing the process environment. |
+| A failed `npm pack` or `npm view` subprocess names the command, its exit code and directory, with npm's stderr as a cause. | TypeScript passed Bun's generic `ShellError`; the context follows the repository rule for subprocess failures. |

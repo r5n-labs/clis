@@ -1,0 +1,267 @@
+namespace sisyphus
+
+priv const STAGE_MANIFEST: str = "{\n  \"name\": \"@fixture/stage\",\n  \"version\": \"1.0.0\",\n  \"files\": [\"dist\", \"bin.js\"]\n}\n"
+
+/// A package `packages/stage` under `root` with a `dist` file and an executable `bin.js`.
+priv fn stage_fixture(root: str) -> str needs { std.sys.Process, std.sys.Fs, Child } fails { Fault, std.sys.IoError } {
+    let dir = npm_package(root, "packages/stage", STAGE_MANIFEST)?
+    put("$dir/dist/a.js", "export const a = 1;\n")?
+    put("$dir/bin.js", "#!/usr/bin/env node\n")?
+    put("$dir/notes.txt", "not shipped")?
+    let _ = command_run("chmod", ["755", "$dir/bin.js"], dir)?
+    dir
+}
+
+@timeout(ms: 600000)
+test "npm: stages exactly the files npm pack would ship, modes kept, with the publish manifest" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("sis-npm-stage")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let root = t.path()
+        provide { Child.Fixed(npm_test_env(std.path.join(root, "home"), UNUSED_REGISTRY)?) } {
+            let dir = stage_fixture(root)?
+            let listed = utf16_sorted(list_pack_file_paths("@fixture/stage", dir)?)
+            assert listed == ["bin.js", "dist/a.js", "package.json"]
+            let stage = stage_package_for_pack("@fixture/stage", dir, "{\"name\": \"@fixture/stage\"}\n")?
+            let name: str = std.path.file_name(stage) ?? ""
+            assert name.starts_with("sisyphus-package-stage-")
+            assert (std.sys.Fs.stat(stage)?.mode & 511u16) == 448u16
+            assert file_text("$stage/package.json") == "{\"name\": \"@fixture/stage\"}\n"
+            assert file_text("$stage/dist/a.js") == "export const a = 1;\n"
+            assert (std.sys.Fs.stat("$stage/bin.js")?.mode & 73u16) == 73u16
+            assert !(std.sys.Fs.exists("$stage/notes.txt")?)
+            std.sys.Fs.remove_tree(stage)?
+        }
+    }
+}
+
+test "npm: copies a symbolic link into the stage as the same link" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("sis-npm-link")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let root = t.path()
+        put("$root/target.js", "x")?
+        std.sys.Fs.symlink("target.js", "$root/link.js")?
+        copy_verbatim("$root/link.js", "$root/copy.js")?
+        assert std.sys.Fs.read_link("$root/copy.js")? == "target.js"
+        let again = try copy_verbatim("$root/target.js", "$root/copy.js")
+        assert fault_of(move again).message.starts_with("EEXIST: file already exists, copyfile")
+    }
+}
+
+/// What listing the pack files gives under a stand-in npm that prints `output`.
+priv fn listing_outcome(dir: str, output: str) -> str needs { std.sys.Process, std.sys.Fs, std.sys.Env, Child } {
+    put("$dir/npm-output.json", output) catch { std.sys.IoError { kind, .. } => return "could not write the output: ${kind.message()}" }
+    let env: Vec<str> = npm_shim_env(dir, "$dir/npm-output.json") ?? []
+    provide { Child.Fixed(env) } {
+        let r = try list_pack_file_paths("@fixture/odd", dir)
+        match r {
+            .Ok(paths) => join(paths, ","),
+            .Err(f) => "${f.tag}|${f.message}",
+        }
+    }
+}
+
+test "npm: reads the npm pack file list of npm 11 and npm 12 and refuses odd or escaping entries" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("sis-npm-list")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = t.path()
+        provide { Child.Fixed(git_test_env()) } {
+        assert listing_outcome(dir, "[{\"files\": [{\"path\": \"a.js\"}, {\"path\": \"lib/./b.js\"}]}]") == "a.js,lib/./b.js"
+        assert listing_outcome(dir, "{\"@fixture/odd\": {\"files\": [{\"path\": \"a.js\"}]}}") == "a.js"
+        assert listing_outcome(dir, "[{\"files\": [{\"path\": \"../outside.js\"}]}]") == "Exit|Package @fixture/odd includes a file outside its directory: ../outside.js"
+        assert listing_outcome(dir, "[{\"files\": [{\"path\": \"a/../../x\"}]}]") == "Exit|Package @fixture/odd includes a file outside its directory: a/../../x"
+        assert listing_outcome(dir, "[{\"files\": [{\"path\": \"/etc/passwd\"}]}]") == "Exit|Package @fixture/odd includes a file outside its directory: /etc/passwd"
+        assert listing_outcome(dir, "[{\"files\": [\"a.js\"]}]") == "Error|npm pack returned an invalid file entry for @fixture/odd"
+        assert listing_outcome(dir, "[{\"files\": [{\"path\": \"\"}]}]") == "Error|npm pack returned an invalid file path for @fixture/odd"
+        assert listing_outcome(dir, "[{\"files\": [{\"path\": 3}]}]") == "Error|npm pack returned an invalid file path for @fixture/odd"
+        assert listing_outcome(dir, "[{}]") == "Error|npm pack did not return a file list for @fixture/odd"
+        assert listing_outcome(dir, "not json") == "Error|npm pack did not return a file list for @fixture/odd"
+        }
+    }
+}
+
+test "npm: removes the stage when a listed file cannot be copied" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("sis-npm-stage-fail")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = t.path()
+        put("$dir/present.js", "x")?
+        put("$dir/npm-output.json", "[{\"files\": [{\"path\": \"present.js\"}, {\"path\": \"missing.js\"}]}]")?
+        let before = temp_entries("sisyphus-package-stage-")
+        let env = provide { Child.Fixed(git_test_env()) } { npm_shim_env(dir, "$dir/npm-output.json")? }
+        provide { Child.Fixed(env) } {
+            let r = try stage_package_for_pack("@fixture/odd", dir, "{}")
+            assert fault_of(move r).message == "ENOENT: no such file or directory, lstat '$dir/missing.js'"
+        }
+        for e in temp_entries("sisyphus-package-stage-") {
+            assert before.contains(e)
+        }
+    }
+}
+
+test "npm: refuses untracked or ignored pre-build files unless they are declared outputs" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("sis-npm-inputs")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let root = t.path()
+        provide { Child.Fixed(npm_test_env(std.path.join(root, ".home"), UNUSED_REGISTRY)?) } {
+            put("$root/.gitignore", "dist/\n.home/\n")?
+            let dir = stage_fixture(root)?
+            init_repo(root)?
+            let _ = tgit(root, ["add", "-A"])?
+            let _ = tgit(root, ["commit", "-q", "--no-verify", "-m", "init"])?
+            let r = try validate_existing_pack_inputs("@fixture/stage", root, "packages/stage", build_output_matcher([]))
+            assert fault_text(fault_of(move r)) == "Exit|Package @fixture/stage includes an untracked or ignored pre-build file: dist/a.js|"
+            validate_existing_pack_inputs("@fixture/stage", root, "packages/stage", build_output_matcher(["packages/*/dist/**"]))?
+            let _ = dir
+        }
+    }
+}
+
+test "npm: refuses ignored build inputs outside node_modules, naming at most twenty, nested repositories included" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("sis-npm-ignored")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let root = t.path()
+        provide { Child.Fixed(git_test_env()) } {
+            put("$root/.gitignore", ".cache/\nnode_modules/\ndist/\n")?
+            put("$root/src.ts", "x")?
+            put("$root/node_modules/dep/index.js", "x")?
+            put("$root/dist/out.js", "x")?
+            std.sys.Fs.make_dir_all("$root/sub")?
+            init_repo("$root/sub")?
+            put("$root/sub/.gitignore", "*.tmp\n")?
+            put("$root/sub/a.txt", "a")?
+            let _ = tgit("$root/sub", ["add", "-A"])?
+            let _ = tgit("$root/sub", ["commit", "-q", "--no-verify", "-m", "sub"])?
+            init_repo(root)?
+            let _ = tgit(root, ["add", "-A"])?
+            let _ = tgit(root, ["commit", "-q", "--no-verify", "-m", "init"])?
+            let outputs = build_output_matcher(["dist/**"])
+            validate_repository_ignored_inputs(root, "", outputs)?
+            put("$root/sub/stale.tmp", "x")?
+            let nested = try validate_repository_ignored_inputs(root, "", outputs)
+            assert fault_text(fault_of(move nested)) == "Exit|Repository contains 1 ignored build input(s) outside node_modules|Remove ignored source and stale build outputs before preparing npm artifacts (preview with git clean -ndX):\nsub/stale.tmp"
+            for i in 0..25 {
+                put("$root/.cache/f${if i < 10 { "0" } else { "" }}$i", "x")?
+            }
+            let many = try validate_repository_ignored_inputs(root, "", outputs)
+            let f = fault_of(move many)
+            assert f.message == "Repository contains 25 ignored build input(s) outside node_modules"
+            assert f.hint.contains("\n.cache/f19\n...and 5 more") && !f.hint.contains(".cache/f20")
+            assert list_ignored_inputs(root, "p/")?.contains("p/dist/out.js")
+            let tracked = collect_tracked_paths(root, "")?
+            assert tracked.contains("sub") && tracked.contains("sub/a.txt") && tracked.contains("sub/.gitignore") && tracked.contains("src.ts")
+        }
+    }
+}
+
+test "npm: refuses an unresolved index entry and an index it cannot parse" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("sis-npm-conflict")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let root = t.path()
+        provide { Child.Fixed(git_test_env()) } {
+            put("$root/f.txt", "base\n")?
+            init_repo(root)?
+            let _ = tgit(root, ["add", "-A"])?
+            let _ = tgit(root, ["commit", "-q", "--no-verify", "-m", "base"])?
+            let _ = tgit(root, ["checkout", "-q", "-b", "side"])?
+            put("$root/f.txt", "side\n")?
+            let _ = tgit(root, ["commit", "-q", "--no-verify", "-am", "side"])?
+            let _ = tgit(root, ["checkout", "-q", "main"])?
+            put("$root/f.txt", "main\n")?
+            let _ = tgit(root, ["commit", "-q", "--no-verify", "-am", "main"])?
+            let merged = git_run(root, ["merge", "-q", "side"])?
+            assert !merged.ok
+            let r = try collect_tracked_paths(root, "")
+            assert fault_text(fault_of(move r)) == "Exit|Repository has an unresolved index entry: f.txt|"
+        }
+    }
+    let bad = try parse_index_records("100644 abc\tpath\u{0}")
+    assert fault_of(move bad).message == "Unable to parse Git index while collecting tracked package inputs"
+    let gitlinks = parse_nested_gitlink_paths("100644 abc 0\ta.txt\u{0}160000 def 0\tsub\u{0}160000 def 0\t./\u{0}")?
+    assert gitlinks == ["sub"]
+}
+
+@timeout(ms: 600000)
+test "npm: packs an artifact with npm and reads its manifest back" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("sis-npm-pack")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let root = t.path()
+        provide { Child.Fixed(npm_test_env(std.path.join(root, "home"), UNUSED_REGISTRY)?) } {
+            let dir = stage_fixture(root)?
+            std.sys.Fs.make_dir_all("$root/out")?
+            let identity = pack_npm_artifact(dir, "$root/out/artifact.tgz")?
+            assert identity.name == "@fixture/stage" && identity.version == "1.0.0"
+            assert std.sys.Fs.exists("$root/out/artifact.tgz")? && !(std.sys.Fs.exists("$root/out/fixture-stage-1.0.0.tgz")?)
+            let packed = read_packed_manifest("$root/out/artifact.tgz")?
+            assert same_json_document(packed, STAGE_MANIFEST)?
+            assert !same_json_document(packed, "{\"name\": \"@fixture/stage\"}")?
+        }
+    }
+}
+
+/// A tar header block for `name` with the size field `size`.
+priv fn tar_header(name: str, size: str) -> Vec<u8> {
+    let block: Vec<u8> = []
+    for _ in 0..512 {
+        block.push(0u8)
+    }
+    for i in 0..name.len() {
+        std.mem.replace(mut block[i], name.byte(i))
+    }
+    for i in 0..size.len() {
+        std.mem.replace(mut block[124 + i], size.byte(i))
+    }
+    block
+}
+
+/// What reading the packed manifest of the gzip of `archive` gives.
+priv fn packed_outcome(path: str, archive: Vec<u8>) -> str needs { std.sys.Fs } {
+    std.sys.Fs.write(path, std.compress.gzip.compress_level(archive, 6u8)) catch { std.sys.IoError { kind, .. } => return "could not write: ${kind.message()}" }
+    let r = try read_packed_manifest(path)
+    match r {
+        .Ok(text) => text,
+        .Err(f) => f.message.clone(),
+    }
+}
+
+test "npm: refuses packed artifacts with invalid, truncated or missing entries" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("sis-npm-tar")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let path = "${t.path()}/a.tgz"
+        assert packed_outcome(path, tar_header("package/package.json", "00000001000")) == "Truncated tar entry for package/package.json"
+        assert packed_outcome(path, tar_header("package/x.js", "zz")) == "Invalid tar entry size for package/x.js"
+        let empty: Vec<u8> = []
+        for _ in 0..1024 {
+            empty.push(0u8)
+        }
+        assert packed_outcome(path, empty) == "Packed artifact does not contain package/package.json"
+        let archive = tar_header("package/README", "00000000003")
+        for b in [97u8, 98u8, 99u8] {
+            archive.push(b)
+        }
+        for _ in 0..509 {
+            archive.push(0u8)
+        }
+        for b in tar_header("package/package.json", "00000000002") {
+            archive.push(b)
+        }
+        archive.push(123u8)
+        archive.push(125u8)
+        for _ in 0..510 {
+            archive.push(0u8)
+        }
+        assert packed_outcome(path, archive) == "{}"
+        put(path, "not gzip")?
+        let r = try read_packed_manifest(path)
+        assert fault_of(move r).message == "Failed to decompress packed artifact $path"
+        assert same_json_document("{\"a\": {\"x\": 1, \"y\": [1, {\"b\": 2, \"a\": 1}]}}", "{\"a\": {\"y\": [1, {\"a\": 1, \"b\": 2}], \"x\": 1}}")?
+        assert !same_json_document("{\"a\": [1, 2]}", "{\"a\": [2, 1]}")?
+    }
+}

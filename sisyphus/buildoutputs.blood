@@ -1,0 +1,131 @@
+namespace sisyphus
+
+priv const RECURSIVE_SUFFIX: str = "**"
+priv const RELATIVE_PREFIX: str = "./"
+priv const BUILD_OUTPUT_TAIL_LINES: u64 = 50
+
+/// The declared build outputs as globs: each pattern, and for a pattern that does not end in
+/// `**` also everything beneath it. Empty when nothing is declared.
+pub struct BuildOutputMatcher {
+    pub globs: Vec<str> = []
+}
+
+/// The `release.build` settings checked and ready to run.
+pub struct ResolvedBuildConfig {
+    pub command: Vec<str>
+    pub matcher: BuildOutputMatcher
+    pub outputs: Vec<str>
+    pub root: Vec<Vec<str>>
+}
+
+/// The matcher for the declared output `patterns`, as `createBuildOutputMatcher` builds it.
+priv fn build_output_matcher(patterns: [str]) -> BuildOutputMatcher {
+    let globs: Vec<str> = []
+    for p in patterns {
+        let normalized: str = if p.ends_with("/") { "$p$RECURSIVE_SUFFIX" } else { p.clone() }
+        globs.push(normalized.clone())
+        if !normalized.ends_with(RECURSIVE_SUFFIX) { globs.push("$normalized/$RECURSIVE_SUFFIX") }
+    }
+    BuildOutputMatcher { globs }
+}
+
+/// Whether the repository-relative `path` is a declared build output.
+priv fn is_build_output(m: BuildOutputMatcher, path: str) -> bool {
+    m.globs.find_index(|g| glob_match(g, path, true)).is_some()
+}
+
+priv fn assert_argv(argv: [str], field_name: str) fails { Fault } {
+    for a in argv {
+        if a.is_empty() { fail fault(EXIT_TAG, "Invalid $field_name", "Every build command argument must be a non-empty string") }
+    }
+}
+
+/// `release.build` checked as `resolveBuildConfig` checks it.
+priv fn resolve_build_config(config: BuildConfig) -> ResolvedBuildConfig fails { Fault } {
+    assert_argv(config.command, "release.build.command")?
+    for i in 0..config.root.len() {
+        assert_argv(config.root[i], "release.build.root[$i]")?
+        if config.root[i].is_empty() {
+            fail fault(EXIT_TAG, "Invalid release.build.root[$i]", "Each root build command must be a non-empty array of arguments, e.g. [\"bun\", \"run\", \"build:dts\"]")
+        }
+    }
+    for pattern in config.outputs {
+        let escapes = is_escaping_path(pattern) || pattern.split("/").contains("..")
+        if pattern.is_empty() || pattern.starts_with(RELATIVE_PREFIX) || escapes {
+            let shown: str = if pattern.is_empty() { "(empty)" } else { pattern.clone() }
+            fail fault(EXIT_TAG, "Invalid release.build.outputs entry: $shown", "Build output globs must be relative to the repository root, e.g. packages/*/dist/**")
+        }
+    }
+    if !config.outputs.is_empty() && config.command.is_empty() && config.root.is_empty() {
+        fail fault(EXIT_TAG, "release.build.outputs is declared but no build command runs", "Set release.build.command or release.build.root, or remove the declared outputs")
+    }
+    ResolvedBuildConfig { command: config.command.clone(), matcher: build_output_matcher(config.outputs), outputs: config.outputs.clone(), root: config.root.clone() }
+}
+
+/// Refuses a declared build output that git tracks.
+priv fn assert_build_outputs_untracked(repository_root: str, m: BuildOutputMatcher) needs { std.sys.Process, std.sys.Fs, Child } fails { Fault } {
+    if m.globs.is_empty() { return }
+    for path in collect_tracked_paths(repository_root, "")? {
+        if !is_build_output(m, path) { continue }
+        fail fault(EXIT_TAG, "Declared build output $path is tracked by Git", "Add it to .gitignore, or narrow release.build.outputs so it excludes committed files")
+    }
+}
+
+/// Removes the ignored files of `root` and its nested repositories that are declared outputs;
+/// how many it removed.
+priv fn clean_build_outputs(root: str, prefix: str, m: BuildOutputMatcher) -> u64 needs { std.sys.Process, std.sys.Fs, Child } fails { Fault } {
+    if m.globs.is_empty() { return 0 }
+    let removed: u64 = 0
+    for path in list_ignored_inputs(root, prefix)? {
+        if !is_build_output(m, path) { continue }
+        let relative: str = path[prefix.len()..].clone()
+        let target = std.path.join(root, relative)
+        let r = try std.sys.Fs.remove(target)
+        if r is .Err(e) {
+            if !(e.kind is .NotFound) { fail fault(ERROR_TAG, node_error(e.kind, "rm", target), "") }
+        }
+        removed = removed + 1
+    }
+    for nested in parse_nested_gitlink_paths(git_index(root)?)? {
+        removed = removed + clean_build_outputs(std.path.join(root, nested), "$prefix$nested/", m)?
+    }
+    removed
+}
+
+/// The last `count` lines of `text`.
+priv fn tail_lines(text: str, count: u64) -> str {
+    let lines = text.split("\n")
+    let from: u64 = if lines.len() > count { lines.len() - count } else { 0 }
+    join(lines[from..], "\n")
+}
+
+/// The exit code of `status` as JavaScript reports it, `null` for a signal.
+priv fn js_exit_code(status: std.sys.Exit) -> str {
+    match status {
+        .Code { code } => "$code",
+        _ => "null",
+    }
+}
+
+/// Runs the build `argv` in `cwd`; a failure carries `context`, the command, its exit code and
+/// directory, and the last 50 lines of its stderr then stdout.
+priv fn run_build_command(argv: [str], cwd: str, context: str) needs { std.sys.Process, std.sys.Fs, Child } fails { Fault } {
+    if argv.is_empty() { fail fault(ERROR_TAG, "$context: the build command is empty", "") }
+    let program = argv[0].clone()
+    let cmd = child_command(program, argv[1..], cwd)
+    let out: std.sys.Output = try { std.sys.Process.run_status(cmd)? } catch {
+        std.sys.IoError { kind, .. } => {
+            let detail: str = if kind is .NotFound { "Executable not found in $$PATH: \"$program\"" } else { kind.message() }
+            fail fault(ERROR_TAG, "$context: $detail", "")
+        },
+    }
+    if exit_code(out.status) == 0 { return }
+    let parts: Vec<str> = []
+    for text in [js_trim(out.stderr), js_trim(out.stdout)] {
+        if !text.is_empty() { parts.push(text.clone()) }
+    }
+    let output = tail_lines(join(parts, "\n"), BUILD_OUTPUT_TAIL_LINES)
+    let summary = "${join(argv, " ")} exited with code ${js_exit_code(out.status)} in $cwd"
+    let tail: str = if output.is_empty() { "" } else { "\n$output" }
+    fail fault(ERROR_TAG, "$context: $summary$tail", "")
+}

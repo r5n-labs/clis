@@ -141,14 +141,14 @@ priv fn find_merged_from(commit: str, ctx: CarryContext) -> Vec<str> needs { std
 }
 
 /// A fresh private directory under the system temporary directory, resolved through links.
-priv fn make_worktree_dir() -> str needs { std.sys.Fs, std.sys.Env, std.sys.Random } fails { Fault } {
+priv fn make_private_temp_dir(prefix: str) -> str needs { std.sys.Fs, std.sys.Env, std.sys.Random } fails { Fault } {
     let base: str = std.sys.Fs.resolve(std.sys.temp_dir()) ?? std.sys.temp_dir()
     loop (attempt: u64 = 0) {
         if attempt >= WORKTREE_ATTEMPTS { fail fault("Error", "Could not create a temporary directory under $base", "") }
         let bytes: Vec<u8> = try { std.sys.Random.bytes(WORKTREE_NAME_BYTES)? } catch {
             std.os.Errno { .. } => fail fault("Error", "Could not read random bytes for a temporary directory", ""),
         }
-        let name = WORKTREE_PREFIX.clone()
+        let name = prefix.clone()
         for b in bytes {
             name = "$name${hex_byte(b)}"
         }
@@ -166,7 +166,7 @@ priv fn make_worktree_dir() -> str needs { std.sys.Fs, std.sys.Env, std.sys.Rand
 
 /// The detached worktree of `commit` in a fresh temporary directory.
 priv fn add_release_worktree(commit: str, ctx: CarryContext) -> str needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Random, Child } fails { Fault } {
-    let directory = make_worktree_dir()?
+    let directory = make_private_temp_dir(WORKTREE_PREFIX)?
     let added = try git_in_context(ctx.dir, ["worktree", "add", "-q", "--detach", directory.clone(), commit.clone()], "Failed to check out ${short_commit(commit)}, which merged release ${ctx.current.timestamp}, into $directory")
     if added is .Err(f) {
         std.sys.Fs.remove_tree(directory) catch {
