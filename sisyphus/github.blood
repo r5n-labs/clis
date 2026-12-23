@@ -1,0 +1,321 @@
+namespace sisyphus
+
+priv const GITHUB_FILE_LIMIT: u64 = 3000
+priv const GH_NOT_STARTED: i64 = 127
+priv const HTTP_OK: u64 = 200
+priv const HTTP_NOT_FOUND: u64 = 404
+priv const GH_PR_FIELDS: str = "number,url,title,body,labels,author,headRefName,baseRefName,mergeCommit,state"
+priv const GH_VIEW_FIELDS: str = "number,title,body,labels,author,headRefName,baseRefName,url,mergeCommit,state"
+
+/// `x` encoded as JavaScript's `encodeURIComponent` encodes it.
+priv fn uri_component(x: str) -> str {
+    let out = ""
+    std.url.encode_component(mut out, x)
+    out.replace("%21", "!").replace("%27", "'").replace("%28", "(").replace("%29", ")").replace("%2A", "*")
+}
+
+/// The REST path of the repository of `p`.
+priv fn gh_api_path(p: GitProvider) -> str {
+    "repos/${uri_component(p.info.owner)}/${uri_component(p.info.repo)}"
+}
+
+/// Whether `p` is on github.com rather than a GitHub Enterprise host.
+priv fn gh_is_public(p: GitProvider) -> bool {
+    remote_host(p.info) == "github.com"
+}
+
+/// The repository as `gh --repo` names it: `owner/repo`, with the host first off github.com.
+priv fn gh_repository(p: GitProvider) -> str {
+    if gh_is_public(p) { provider_slug(p) } else { "${remote_host(p.info)}/${provider_slug(p)}" }
+}
+
+/// `--hostname <host>` off github.com.
+priv fn gh_host_args(p: GitProvider) -> Vec<str> {
+    if gh_is_public(p) { [] } else { ["--hostname", remote_host(p.info)] }
+}
+
+/// `gh <args>` in the repository of `p`. A gh that cannot be started gives a failed result whose
+/// stderr says why, without the arguments, which may carry a pull request body or release notes.
+priv fn gh_run(p: GitProvider, args: [str]) -> GitResult needs { std.sys.Fs, std.sys.Process, Child } {
+    let r = try command_run("gh", args, p.root)
+    match r {
+        .Ok(out) => out,
+        .Err(f) => {
+            let reason: str = if f.causes.is_empty() { f.message.clone() } else { f.causes[0].clone() }
+            GitResult { ok: false, code: GH_NOT_STARTED, stdout: "", stderr: "gh could not be started: $reason" }
+        },
+    }
+}
+
+/// The output of `gh <args>`; a failure names `operation`, the repository and gh's message.
+priv fn gh_call(p: GitProvider, operation: str, args: [str]) -> str needs { std.sys.Fs, std.sys.Process, Child } fails { Fault } {
+    let r = gh_run(p, args)
+    if r.ok { return r.stdout }
+    let detail = js_trim(r.stderr)
+    let shown = if detail.is_empty() { "Failed with exit code ${r.code}" } else { detail }
+    fail request_failed(p, operation, shown)
+}
+
+/// Refuses a missing `gh` and one not signed in to the host of `p`.
+priv fn ensure_gh_available(p: GitProvider) needs { std.sys.Fs, std.sys.Process, Child } fails { Fault } {
+    let host = remote_host(p.info)
+    let found = try command_run("gh", ["--version"], p.root)
+    if found is .Err(_) {
+        fail Fault { tag: EXIT_TAG, message: "GitHub CLI (gh) is not installed", hint: "Install from https://cli.github.com and run: gh auth login --hostname $host" }
+    }
+    let status = command_run("env", ["GH_HOST=$host", "gh", "auth", "status", "--hostname", host.clone()], p.root)?
+    if status.ok { return }
+    fail Fault { tag: EXIT_TAG, message: "GitHub CLI (gh) is not authenticated for $host", hint: "Run: gh auth login --hostname $host" }
+}
+
+/// `head`, then `--hostname <host>` off github.com, then `tail`, as `gh api` takes them.
+priv fn gh_args(head: [str], p: GitProvider, tail: [str]) -> Vec<str> {
+    let out: Vec<str> = []
+    for a in head {
+        out.push(a.clone())
+    }
+    for a in gh_host_args(p) {
+        out.push(a.clone())
+    }
+    for a in tail {
+        out.push(a.clone())
+    }
+    out
+}
+
+priv fn gh_default_branch(p: GitProvider) -> str needs { std.sys.Fs, std.sys.Process, Child } fails { Fault } {
+    let out = gh_call(p, "read the default branch", gh_args(["api", gh_api_path(p)], p, ["--jq", ".default_branch"]))?
+    let branch = js_trim(out)
+    if branch.is_empty() { DEFAULT_BRANCH } else { branch }
+}
+
+/// The JSON of `text`, or a `SyntaxError` naming what was read.
+priv fn gh_json(text: str, what: str) -> std.json.Value fails { Fault } {
+    let .Some(doc) = parse_json(text) else { fail Fault { tag: "SyntaxError", message: "Unexpected $what output: not valid JSON" } }
+    doc
+}
+
+priv fn gh_find_pr(p: GitProvider, head: str, label: str) -> Option<ProviderPr> needs { std.sys.Fs, std.sys.Process, Child } fails { Fault } {
+    let args: Vec<str> = ["pr", "list", "--repo", gh_repository(p), "--json", GH_PR_FIELDS, "--limit", "1"]
+    if !head.is_empty() {
+        args.push("--head")
+        args.push(head.clone())
+    }
+    if !label.is_empty() {
+        args.push("--label")
+        args.push(label.clone())
+    }
+    let doc = gh_json(gh_call(p, "list pull requests", args)?, "gh pr list")?
+    let .List { items } = doc else { return .None }
+    if items.len() == 0 { return .None }
+    .Some(gh_cli_pr(items[0]))
+}
+
+priv fn gh_create_pr(p: GitProvider, request: PrRequest) -> ProviderPr needs { std.sys.Fs, std.sys.Process, Child } fails { Fault } {
+    let path = gh_api_path(p)
+    let fields = ["--method", "POST", "-f", "head=${request.head}", "-f", "base=${request.base}", "-f", "title=${request.title}", "-f", "body=${request.body}"]
+    let created = gh_json(gh_call(p, "create a pull request", gh_args(["api", "$path/pulls"], p, fields))?, "gh api")?
+    let number = number_field(created, "number")
+    if !request.labels.is_empty() {
+        let labels: Vec<str> = ["--method", "POST"]
+        for l in request.labels {
+            labels.push("-f")
+            labels.push("labels[]=$l")
+        }
+        let _ = gh_call(p, "label pull request #$number", gh_args(["api", "$path/issues/$number/labels"], p, labels))?
+    }
+    gh_get_pr(p, number)?
+}
+
+priv fn gh_update_pr(p: GitProvider, number: u64, title: str, body: str) needs { std.sys.Fs, std.sys.Process, Child } fails { Fault } {
+    let args: Vec<str> = ["pr", "edit", "$number", "--repo", gh_repository(p)]
+    if !title.is_empty() {
+        args.push("--title")
+        args.push(title.clone())
+    }
+    if !body.is_empty() {
+        args.push("--body")
+        args.push(body.clone())
+    }
+    let _ = gh_call(p, "update pull request #$number", args)?
+}
+
+priv fn gh_get_pr(p: GitProvider, number: u64) -> ProviderPr needs { std.sys.Fs, std.sys.Process, Child } fails { Fault } {
+    let missing = Fault { tag: PROVIDER_REQUEST_FAILED, message: "Failed to fetch PR #$number", hint: "Make sure the PR exists and you have access" }
+    let r = gh_run(p, gh_args(["api", "${gh_api_path(p)}/pulls/$number"], p, []))
+    if !r.ok {
+        let failed = missing.clone()
+        failed.causes.push(js_trim(r.stderr))
+        fail failed
+    }
+    let .Some(doc) = parse_json(r.stdout) else { fail missing }
+    gh_rest_pr(doc)
+}
+
+priv fn gh_pr_from_branch(p: GitProvider) -> ProviderPr needs { std.sys.Fs, std.sys.Process, Child } fails { Fault } {
+    let none = Fault { tag: PROVIDER_REQUEST_FAILED, message: "No PR found for current branch", hint: "Make sure you have an open PR or provide a URL with --url" }
+    let branch = try git_out(p.root, ["rev-parse", "--abbrev-ref", "HEAD"])
+    let .Ok(name) = branch else { fail none }
+    let r = gh_run(p, ["pr", "view", js_trim(name), "--repo", gh_repository(p), "--json", GH_VIEW_FIELDS])
+    if !r.ok { fail none }
+    let .Some(doc) = parse_json(r.stdout) else { fail none }
+    gh_cli_pr(doc)
+}
+
+priv fn gh_pr_commits(p: GitProvider, number: u64) -> Vec<str> needs { std.sys.Fs, std.sys.Process, Child } fails { Fault } {
+    let out = gh_call(p, "fetch PR #$number commits", gh_args(["api", "${gh_api_path(p)}/pulls/$number/commits"], p, ["--paginate", "--jq", ".[].sha"]))?
+    let hashes: Vec<str> = []
+    for line in js_trim(out).split("\n") {
+        if !line.is_empty() { hashes.push(line.clone()) }
+    }
+    hashes
+}
+
+/// One changed file of a GitHub pull request.
+priv struct GhFile {
+    filename: str
+    previous: Option<str>
+    status: str
+}
+
+/// The files of the paginated `--slurp` response `text`, `.None` when it does not have the
+/// shape GitHub documents.
+priv fn gh_file_pages(text: str) -> Option<Vec<GhFile>> {
+    let doc = parse_json(text)?
+    let .List { items: pages } = doc else { return .None }
+    let files: Vec<GhFile> = []
+    for i in 0..pages.len() {
+        let .List { items } = pages[i] else { return .None }
+        for j in 0..items.len() {
+            let f = items[j]
+            if !is_object(f) { return .None }
+            let filename = opt_str(f, "filename") ?? ""
+            if filename.is_empty() { return .None }
+            let .Some(.Str(status)) = field(f, "status") else { return .None }
+            let previous: Option<str> = match field(f, "previous_filename") {
+                .None => .None,
+                .Some(.Str(s)) => if s.is_empty() { return .None } else { .Some(s.clone()) },
+                .Some(_) => return .None,
+            }
+            if status == "renamed" && previous.is_none() { return .None }
+            files.push(GhFile { filename, previous, status: status.clone() })
+        }
+    }
+    .Some(files)
+}
+
+priv fn gh_pr_files(p: GitProvider, number: u64) -> Vec<str> needs { std.sys.Fs, std.sys.Process, Child } fails { Fault } {
+    let out = gh_call(p, "fetch PR #$number files", gh_args(["api", "${gh_api_path(p)}/pulls/$number/files"], p, ["--paginate", "--slurp"]))?
+    let .Some(files) = gh_file_pages(out) else {
+        fail Fault { tag: PROVIDER_REQUEST_FAILED, message: "Failed to fetch PR #$number files on ${gh_repository(p)}: unexpected gh api response", hint: "Check GitHub access and retry the analysis" }
+    }
+    if files.len() >= GITHUB_FILE_LIMIT {
+        fail Fault { tag: EXIT_TAG, message: "PR #$number reaches the GitHub file limit", hint: "The complete changed file list cannot be established; create the stone from a complete local checkout" }
+    }
+    let paths: Vec<str> = []
+    for f in files {
+        if f.status == "renamed" && f.previous is .Some(before) { paths.push(before.clone()) }
+        paths.push(f.filename.clone())
+    }
+    unique_strs(paths)
+}
+
+/// Creates the label `name`; a failure is ignored, as `ensureLabelExists` does, because the label
+/// only decorates the pull request.
+priv fn gh_ensure_label(p: GitProvider, name: str, color: str, description: str) needs { std.sys.Fs, std.sys.Process, Child } {
+    let args: Vec<str> = ["label", "create", name.clone(), "--repo", gh_repository(p), "--description", description.clone()]
+    if !color.is_empty() {
+        args.push("--color")
+        args.push(color.clone())
+    }
+    args.push("--force")
+    let _ = gh_run(p, args)
+}
+
+/// A failed read of the GitHub release of `tag`, worded as `GitHubProvider.getRelease` words it.
+priv fn release_read_error(p: GitProvider, tag: str, reason: str) -> Fault {
+    Fault { tag: ERROR_TAG, message: "Failed to fetch GitHub release \"$tag\" from ${provider_slug(p)}: $reason" }
+}
+
+/// The HTTP status of the first `HTTP/<version> <status>` line of `headers`.
+priv fn http_status(headers: str) -> Option<u64> {
+    for line in headers.split("\n") {
+        if !line.starts_with("HTTP/") { continue }
+        let words = line.split(" ").filter(|w| !w.is_empty())
+        if words.len() < 2 || words[0].contains("\t") { continue }
+        let code = words[1].clone()
+        if code.len() != 3 { continue }
+        return parse_number(code)
+    }
+    .None
+}
+
+priv fn gh_get_release(p: GitProvider, tag: str) -> Option<GitRelease> needs { std.sys.Fs, std.sys.Process, Child } fails { Fault } {
+    let endpoint = "${gh_api_path(p)}/releases/tags/${uri_component(tag)}"
+    let r = gh_run(p, gh_args(["api", endpoint], p, ["--include"]))
+    let output = r.stdout.replace("\r\n", "\n")
+    let split: Option<u64> = find_at(output, "\n\n")
+    let headers: str = if split is .Some(at) { output[..at].clone() } else { output.clone() }
+    let body: str = if split is .Some(at) { output[at + 2..].clone() } else { "" }
+    let status = http_status(headers)
+    if !r.ok {
+        if status == .Some(HTTP_NOT_FOUND) { return .None }
+        let reason = if status is .Some(code) { "GitHub API returned HTTP $code" } else { "gh api failed with exit code ${r.code}; check authentication and network connectivity" }
+        fail release_read_error(p, tag, reason)
+    }
+    if status != .Some(HTTP_OK) {
+        let reason = if status is .Some(code) { "GitHub API returned HTTP $code" } else { "missing HTTP status" }
+        fail release_read_error(p, tag, reason)
+    }
+    let .Some(doc) = parse_json(body) else { fail release_read_error(p, tag, "response was not valid JSON") }
+    let shaped = is_object(doc) && field(doc, "tag_name") is .Some(.Str(_)) && field(doc, "draft") is .Some(.Bool(_)) && nullable_str(doc, "name") && nullable_str(doc, "body")
+    if !shaped { fail release_read_error(p, tag, "response did not contain tag_name, name, and body") }
+    .Some(GitRelease { draft: bool_field(doc, "draft"), tag: str_field(doc, "tag_name"), title: opt_str(doc, "name") ?? "", notes: opt_str(doc, "body") ?? "" })
+}
+
+/// Whether `key` of `v` holds a string or `null`.
+priv fn nullable_str(v: std.json.Value, key: str) -> bool {
+    match field(v, key) {
+        .Some(.Str(_)) => true,
+        .Some(.Null) => true,
+        _ => false,
+    }
+}
+
+priv fn gh_create_release(p: GitProvider, request: ReleaseRequest) needs { std.sys.Fs, std.sys.Process, Child } fails { Fault } {
+    let args: Vec<str> = ["release", "create", request.tag.clone(), "--repo", gh_repository(p), "--title", request.title.clone(), "--notes", request.notes.clone(), "--verify-tag"]
+    if request.prerelease { args.push("--prerelease") }
+    let _ = gh_call(p, "create release ${request.tag}", args)?
+}
+
+/// A pull request from the REST API.
+priv fn gh_rest_pr(v: std.json.Value) -> ProviderPr {
+    ProviderPr {
+        author: nested_str(v, "user", "login") ?? UNKNOWN_AUTHOR,
+        base_branch: nested_str(v, "base", "ref") ?? DEFAULT_BRANCH,
+        body: opt_str(v, "body") ?? "",
+        head_branch: nested_str(v, "head", "ref") ?? "",
+        labels: label_names(field(v, "labels")),
+        merge_commit_sha: opt_str(v, "merge_commit_sha"),
+        merged: bool_field(v, "merged"),
+        number: number_field(v, "number"),
+        title: str_field(v, "title"),
+        url: str_field(v, "html_url"),
+    }
+}
+
+/// A pull request from `gh pr list` or `gh pr view`.
+priv fn gh_cli_pr(v: std.json.Value) -> ProviderPr {
+    ProviderPr {
+        author: nested_str(v, "author", "login") ?? UNKNOWN_AUTHOR,
+        base_branch: opt_str(v, "baseRefName") ?? DEFAULT_BRANCH,
+        body: opt_str(v, "body") ?? "",
+        head_branch: opt_str(v, "headRefName") ?? "",
+        labels: label_names(field(v, "labels")),
+        merge_commit_sha: nested_str(v, "mergeCommit", "oid"),
+        merged: str_field(v, "state") == "MERGED",
+        number: number_field(v, "number"),
+        title: str_field(v, "title"),
+        url: str_field(v, "url"),
+    }
+}

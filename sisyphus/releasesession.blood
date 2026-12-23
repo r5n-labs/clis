@@ -41,7 +41,8 @@ pub struct NpmReleaseState {
 
 /// The state of one release run, passed to every step: the configuration and options, where the
 /// run started, this process, the repository root once resolved, the ledger, what changed locally,
-/// the owned paths once collected, the npm state and the first irreversible operation.
+/// the owned paths once collected, the npm state, the first irreversible operation, and the
+/// provider client and commit links once resolved.
 pub struct ReleaseSession {
     pub config: Config
     pub options: ReleaseOptions
@@ -57,6 +58,9 @@ pub struct ReleaseSession {
     pub owned_paths: Option<Vec<str>> = .None
     pub npm: NpmReleaseState = NpmReleaseState {}
     pub irreversible: Option<str> = .None
+    pub provider: Option<GitProvider> = .None
+    pub commit_link: Option<RemoteInfo> = .None
+    pub commit_links_ready: bool = false
 }
 
 /// The ledger handle of a session that has no ledger: inactive, so every write is refused.

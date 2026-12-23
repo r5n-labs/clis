@@ -128,8 +128,11 @@ priv fn assert_release_tags_available(mut s: ReleaseSession, packages: [Bumped])
 priv fn assert_push_destination(mut s: ReleaseSession, scope: PreflightScope) needs { std.sys.Fs, std.sys.Process, std.sys.Env, Child } fails { Fault } {
     let root = session_root(mut s)?
     let remote = if scope.publish_only { resolve_push_remote(root, current_branch_name(root)?)? } else { resolve_push_target(root)?.remote }
-    let destination = resolve_remote_destination(single_push_url(root, remote)?, root, s.config.provider)?
+    let settings = s.config.provider.clone()
+    let destination = resolve_remote_destination(single_push_url(root, remote)?, root, settings)?
     validate_provider_destination(s, destination)?
+    if !s.options.create_release || s.provider.is_some() { return }
+    s.provider = .Some(create_git_provider(root, destination_provider(destination, settings), settings)?)
 }
 
 /// The packages of a release as the workspace scan names them.

@@ -9,6 +9,8 @@ pub service Child default Child.Live {
     fn env() -> Option<Vec<str>>;
 }
 
+priv const MISSING_PATH_DIR: str = "/nonexistent"
+
 /// Children inherit this process's environment.
 pub layer Child.Live: Child {
     fn env() -> Option<Vec<str>> { .None }
@@ -29,15 +31,19 @@ priv fn child_path() -> Option<str> needs { Child } {
 }
 
 /// Where `program` is found on the children's `PATH`, as a shell given that environment finds
-/// it; the bare name when it is not found there or children inherit this process's `PATH`.
+/// it; the bare name when children inherit this process's `PATH`. A program missing from the
+/// children's `PATH` resolves to a path under its first entry that does not exist, so it fails
+/// to start as it would in a shell instead of being found on this process's `PATH`.
 priv fn program_path(program: str) -> str needs { std.sys.Fs, Child } {
     let .Some(path) = child_path() else { return program.clone() }
-    let r = try std.sys.EnvMap.from([("PATH", path)])
+    let r = try std.sys.EnvMap.from([("PATH", path.clone())])
     let .Ok(vars) = r else { return program.clone() }
     let found: Option<str> = provide { std.sys.Env.Fixed(vars) } {
         std.sys.which_for(std.path.PathFlavor.Posix, program, std.sys.WhichMode.BinaryOnly)
     }
-    found ?? program.clone()
+    if found is .Some(at) { return at }
+    let first: str = path.split(":")[0].clone()
+    std.path.join(if first.is_empty() { MISSING_PATH_DIR } else { first }, program)
 }
 
 /// The command `program <args>` in `cwd`, found and run with the `Child` environment.

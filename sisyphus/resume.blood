@@ -1,7 +1,5 @@
 namespace sisyphus
 
-priv const PROVIDER_REQUEST_FAILED: str = "ProviderRequestFailed"
-
 /// What a resumed release covered: the ledger it settled, its packages and its stones.
 pub struct ResumeResult {
     pub ledger: Option<LedgerData> = .None
@@ -123,5 +121,6 @@ priv fn resume_external_operations(mut s: ReleaseSession, packages: [Bumped]) ne
     }
     if s.ledger.value.push.is_some() { push_release_refs(mut s)? }
     if s.options.npm { publish_to_npm(mut s, packages)? }
+    if s.options.create_release { create_provider_releases(mut s, ledger_stones(s.ledger.value)?, packages)? }
     complete_release(mut s)?
 }

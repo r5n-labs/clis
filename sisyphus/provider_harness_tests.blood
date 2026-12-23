@@ -1,0 +1,237 @@
+namespace sisyphus
+
+/// A stand-in `gh`: it logs each call as a JSON line (its arguments and `GH_HOST`) and answers
+/// from a JSON table of `{ prefix, stdout, stderr, code }` rows, re-read on every call, taking the
+/// first row whose `prefix` starts the space-joined arguments; an unmatched call fails.
+priv const FAKE_GH_SCRIPT: str = "import { appendFileSync, readFileSync, writeSync } from \"node:fs\";
+const [table, log, ...args] = process.argv.slice(2);
+appendFileSync(log, JSON.stringify({ args, host: process.env.GH_HOST ?? \"\" }) + \"\\n\");
+const rows = JSON.parse(readFileSync(table, \"utf8\"));
+const line = args.join(\" \");
+const row = rows.find((r) => line.startsWith(r.prefix));
+if (!row) {
+  process.stderr.write(\"unexpected gh call: \" + line + \"\\n\");
+  process.exit(1);
+}
+if (row.stdout) writeSync(1, row.stdout);
+if (row.stderr) writeSync(2, row.stderr);
+process.exit(row.code ?? 0);
+"
+
+/// A GitLab API served by `bun` on `127.0.0.1`: it logs each request as a JSON line (method,
+/// path with query, the auth header, content type and body) and answers from a JSON object of
+/// routes keyed `<METHOD> <path>`, re-read on every request; an unknown route is a 404. It runs
+/// until its standard input closes.
+priv const FAKE_GITLAB_SCRIPT: str = "import { appendFileSync, readFileSync } from \"node:fs\";
+const [routesFile, log] = process.argv.slice(2);
+const server = Bun.serve({
+  hostname: \"127.0.0.1\",
+  port: 0,
+  async fetch(request) {
+    const url = new URL(request.url);
+    const path = url.pathname + url.search;
+    const body = await request.text();
+    const auth = [\"private-token\", \"job-token\", \"authorization\"].filter((h) => request.headers.has(h)).map((h) => h + \"=\" + request.headers.get(h)).join(\",\");
+    appendFileSync(log, JSON.stringify({ method: request.method, path, auth, type: request.headers.get(\"content-type\") ?? \"\", body }) + \"\\n\");
+    const routes = JSON.parse(readFileSync(routesFile, \"utf8\"));
+    const route = routes[request.method + \" \" + path];
+    if (!route) return new Response(JSON.stringify({ message: \"404 Not Found\" }), { status: 404, statusText: \"Not Found\" });
+    const headers = { \"content-type\": \"application/json\" };
+    if (route.location) headers.location = route.location.replace(\"{origin}\", url.origin);
+    return new Response(route.body ?? \"\", { status: route.status ?? 200, statusText: route.reason ?? \"OK\", headers });
+  },
+});
+console.log(server.url.href);
+for await (const _ of process.stdin) {}
+server.stop(true);
+"
+
+priv const FIXTURE_GITLAB_TOKEN: str = "fixture-gitlab-placeholder"
+
+/// The stand-ins of a provider test: the directory on the front of `PATH`, the `gh` table and
+/// call log, and the log of curl's arguments.
+priv struct ProviderFakes {
+    dir: str
+    bin: str
+    table: str
+    gh_log: str
+    curl_log: str
+}
+
+/// Stand-in `gh` and `glab` and a logging `curl` in `dir/bin`; `glab` runs `glab_body`.
+priv fn provider_fakes(dir: str, glab_body: str) -> ProviderFakes needs { std.sys.Fs, std.sys.Process, std.sys.Env } fails { std.sys.IoError } {
+    let bin = std.path.join(dir, "bin")
+    let script = std.path.join(dir, "fake-gh.ts")
+    let table = std.path.join(dir, "gh-table.json")
+    let gh_log = std.path.join(dir, "gh.log")
+    let curl_log = std.path.join(dir, "curl.log")
+    let real: str = std.sys.Env.var("PATH") ?? "/usr/bin:/bin"
+    put(script, FAKE_GH_SCRIPT)?
+    put(table, "[]")?
+    put(gh_log, "")?
+    put(curl_log, "")?
+    put_script(std.path.join(bin, "gh"), "#!/bin/sh\nPATH='$real' exec bun '$script' '$table' '$gh_log' \"$@\"\n")?
+    put_script(std.path.join(bin, "glab"), "#!/bin/sh\n$glab_body\n")?
+    put_script(std.path.join(bin, "curl"), "#!/bin/sh\nprintf '%s\\n' \"$*\" >> '$curl_log'\nPATH='$real' exec curl \"$@\"\n")?
+    ProviderFakes { dir: dir.clone(), bin, table, gh_log, curl_log }
+}
+
+/// The child environment of a provider test: the stand-ins first on `PATH`, Git isolated.
+priv fn provider_env(f: ProviderFakes) -> Vec<str> needs { std.sys.Env } {
+    let env: Vec<str> = []
+    for v in git_test_env() {
+        env.push(if v.starts_with("PATH=") { "PATH=${f.bin}:${v[5..]}" } else { v.clone() })
+    }
+    env
+}
+
+/// Sets the `gh` answers: `(prefix, stdout, stderr, exit code)` rows.
+priv fn gh_answers(f: ProviderFakes, rows: [(str, str, str, u64)]) needs { std.sys.Fs } fails { std.sys.IoError } {
+    let items: Vec<str> = []
+    for r in rows {
+        items.push("{\"prefix\": ${quote(r.0)}, \"stdout\": ${quote(r.1)}, \"stderr\": ${quote(r.2)}, \"code\": ${r.3}}")
+    }
+    put(f.table, "[${join(items, ", ")}]")?
+}
+
+/// The `gh` calls so far, each as its space-joined arguments, and clears the log.
+priv fn gh_calls(f: ProviderFakes) -> Vec<str> needs { std.sys.Fs } {
+    let out: Vec<str> = []
+    for line in file_text(f.gh_log).split("\n") {
+        if line.is_empty() { continue }
+        let .Some(doc) = parse_json(line) else { continue }
+        out.push(join(strs_field(doc, "args"), " "))
+    }
+    let _ = try put(f.gh_log, "")
+    out
+}
+
+/// The `GH_HOST` each logged `gh` call saw.
+priv fn gh_hosts(f: ProviderFakes) -> Vec<str> needs { std.sys.Fs } {
+    let out: Vec<str> = []
+    for line in file_text(f.gh_log).split("\n") {
+        if line.is_empty() { continue }
+        let .Some(doc) = parse_json(line) else { continue }
+        out.push(str_field(doc, "host"))
+    }
+    out
+}
+
+/// A running fake GitLab: its API URL and the files of its routes and request log.
+priv struct FakeGitLab {
+    api: str
+    routes: str
+    log: str
+}
+
+/// Starts the fake GitLab in `dir` with `routes` (a JSON object).
+priv fn start_fake_gitlab(dir: str, routes: str) -> (FakeGitLab, std.sys.PipeChild) needs { std.sys.Process, std.sys.Fs, Child } fails { Fault, std.sys.IoError } {
+    let script = std.path.join(dir, "fake-gitlab.ts")
+    let file = std.path.join(dir, "gitlab-routes.json")
+    let log = std.path.join(dir, "gitlab.log")
+    put(script, FAKE_GITLAB_SCRIPT)?
+    put(file, routes)?
+    put(log, "")?
+    let child = std.sys.spawn_stdin(bun_command(dir, [script, file.clone(), log.clone()]))?
+    let out = std.bytes.Bytes.new()
+    loop {
+        let n: u64 = child.read_some(mut out) ?? 0
+        if n == 0 || std.text.from_utf8_lossy(out.view_of()).contains("\n") { break }
+    }
+    let url = js_trim(std.text.from_utf8_lossy(out.view_of()))
+    if !url.starts_with("http://127.0.0.1:") {
+        std.sys.PipeChild.abort(move child)
+        fail fault("Error", "The fake GitLab did not start: $url", "")
+    }
+    (FakeGitLab { api: "${url}api/v4", routes: file, log }, child)
+}
+
+/// A route answering `status` with `body`, for `gitlab_routes`.
+priv fn route(key: str, status: u64, reason: str, body: str) -> str {
+    "${quote(key)}: {\"status\": $status, \"reason\": ${quote(reason)}, \"body\": ${quote(body)}}"
+}
+
+/// A route answering `status` with a redirect to `location`; `{origin}` in it stands for the
+/// server's own origin.
+priv fn redirect_route(key: str, status: u64, location: str) -> str {
+    "${quote(key)}: {\"status\": $status, \"reason\": \"Found\", \"location\": ${quote(location)}}"
+}
+
+/// Sets the routes of `g`.
+priv fn gitlab_routes(g: FakeGitLab, routes: [str]) needs { std.sys.Fs } fails { std.sys.IoError } {
+    put(g.routes, "{${join(routes, ", ")}}")?
+}
+
+/// The requests `g` received, each as `<method> <path> <auth> <body>`, and clears the log.
+priv fn gitlab_requests(g: FakeGitLab) -> Vec<str> needs { std.sys.Fs } {
+    let out: Vec<str> = []
+    for line in file_text(g.log).split("\n") {
+        if line.is_empty() { continue }
+        let .Some(doc) = parse_json(line) else { continue }
+        out.push(js_trim("${str_field(doc, "method")} ${str_field(doc, "path")} ${str_field(doc, "auth")} ${str_field(doc, "body")}"))
+    }
+    let _ = try put(g.log, "")
+    out
+}
+
+/// A repository in `dir/repo` whose `origin` is `url`; its root.
+priv fn provider_repo(dir: str, url: str) -> str needs { std.sys.Fs, std.sys.Process, Child } fails { Fault, std.sys.IoError } {
+    let root = std.path.join(dir, "repo")
+    put(std.path.join(root, "README.md"), "fixture\n")?
+    init_repo(root)?
+    let _ = tgit(root, ["add", "-A"])?
+    let _ = tgit(root, ["commit", "-q", "-m", "init"])?
+    if !url.is_empty() { let _ = tgit(root, ["remote", "add", "origin", url.clone()])? }
+    tgit(root, ["rev-parse", "--show-toplevel"])?
+}
+
+/// A GitHub provider for `owner/repo` on `host` in `root`, without the availability check.
+priv fn github_at(root: str, host: str) -> GitProvider {
+    GitProvider { info: RemoteInfo { provider: "github", owner: "acme", repo: "tools", host: .Some(host.clone()) }, root: root.clone() }
+}
+
+/// What a provider call gave: `ok`, or `<tag>: <message> | <hint>`.
+priv fn provider_outcome(r: Result<(), Fault>) -> str {
+    match r {
+        .Ok(_) => "ok",
+        .Err(f) => "${f.tag}: ${f.message} | ${f.hint}",
+    }
+}
+
+/// A release workspace in `dir/repo` whose origin is `git@<host>:acme/tools.git`, routed by an
+/// ssh stand-in to the bare `dir/remote.git`, with `main` pushed; its root.
+priv fn ssh_routed_workspace(dir: str, host: str) -> str needs { std.sys.Fs, std.sys.Process, Child } fails { Fault, std.sys.IoError } {
+    let root = publish_workspace(dir)?
+    let _ = bare_remote(std.path.join(dir, "remote.git"))?
+    let _ = tgit(root, ["config", "core.hooksPath", "$root/.git/no-hooks"])?
+    let _ = tgit(root, ["config", "protocol.ssh.allow", "always"])?
+    let _ = tgit(root, ["remote", "add", "origin", "git@$host:acme/tools.git"])?
+    let _ = tgit(root, ["push", "-q", "-u", "origin", "main"])?
+    root
+}
+
+/// The child environment of `provider_env` with git's ssh routed to `dir/remote.git`.
+priv fn ssh_routed_env(f: ProviderFakes) -> Vec<str> needs { std.sys.Fs, std.sys.Process, std.sys.Env } fails { std.sys.IoError } {
+    let ssh = std.path.join(f.dir, "fake-ssh")
+    let remote = std.path.join(f.dir, "remote.git")
+    put_script(ssh, "#!/bin/sh\nfor last; do :; done\ncase \"$$last\" in\n  \"git-upload-pack 'acme/tools.git'\") exec git upload-pack '$remote' ;;\n  \"git-receive-pack 'acme/tools.git'\") exec git receive-pack '$remote' ;;\nesac\necho \"unexpected ssh invocation: $*\" >&2\nexit 1\n")?
+    let env = provider_env(f)
+    env.push("GIT_SSH_COMMAND=$ssh")
+    env.push("GIT_SSH_VARIANT=ssh")
+    env
+}
+
+/// `env` with `PATH` replaced by a directory that offers only `git` and `env`: no `gh`, `glab` or
+/// `curl`, wherever the machine installs them.
+priv fn git_only_env(f: ProviderFakes, env: [str]) -> Vec<str> needs { std.sys.Fs, std.sys.Process, std.sys.Env } fails { std.sys.IoError } {
+    let bin = std.path.join(f.dir, "nocurl-bin")
+    let real: str = std.sys.Env.var("PATH") ?? "/usr/bin:/bin"
+    for tool in ["git", "env"] {
+        put_script(std.path.join(bin, tool), "#!/bin/sh\nPATH='$real' exec $tool \"$@\"\n")?
+    }
+    let out: Vec<str> = []
+    for v in env {
+        out.push(if v.starts_with("PATH=") { "PATH=$bin" } else { v.clone() })
+    }
+    out
+}

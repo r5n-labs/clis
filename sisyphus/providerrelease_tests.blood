@@ -1,0 +1,278 @@
+namespace sisyphus
+
+/// The `gh` answers of an installed, authenticated gh.
+priv fn gh_ready() -> Vec<(str, str, str, u64)> {
+    [("--version", "gh version 2.0.0\n", "", 0), ("auth status", "", "", 0)]
+}
+
+/// `create_provider_releases` for the fixture release, with a conflict failing the test.
+priv fn release_step(mut s: ReleaseSession) needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Random, std.sys.Clock, Child } fails { Fault } {
+    create_provider_releases(mut s, release_stones(), release_packages()) catch {
+        LedgerConflict { message } => fail no_conflict(LedgerConflict { message }),
+        _ => ?,
+    }
+}
+
+/// The provider release the fixture release records for `b`.
+priv fn fixture_release(b: Bumped) -> ProviderRelease {
+    provider_release_of(release_stones(), b, .Some(RemoteInfo { provider: "github", owner: "acme", repo: "tools" }))
+}
+
+/// The `gh release create` call of the fixture release of `b`.
+priv fn release_call(b: Bumped) -> str {
+    let r = fixture_release(b)
+    "release create ${r.tag} --repo acme/tools --title ${r.title} --notes ${r.notes} --verify-tag"
+}
+
+/// The REST answer of `gh api` for the provider release `r`, with `notes` as its body.
+priv fn gh_release_answer(r: ProviderRelease, notes: str) -> str {
+    "HTTP/2.0 200 OK\r\n\r\n{\"tag_name\": ${quote(r.tag)}, \"name\": ${quote(r.title)}, \"body\": ${quote(notes)}, \"draft\": false}"
+}
+
+/// A release in `dir` creating provider releases on GitHub through the ssh-routed origin,
+/// committed with its plan recorded; the session.
+priv fn provider_release_session(dir: str, own: OwnProcess, f: ProviderFakes) -> ReleaseSession needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Random, std.sys.Clock, Child } fails { Fault, std.sys.IoError } {
+    let root = ssh_routed_workspace(dir, "github.com")?
+    gh_answers(f, gh_ready())?
+    let s = publish_session(root, ReleaseOptions { changelog: false, push: true, create_release: true }, BuildConfig {}, own)
+    initialize_step(mut s, false)?
+    commit_release(mut s, release_packages())?
+    s
+}
+
+test "provider: writes release notes as getProviderRelease does" {
+    let link = RemoteInfo { provider: "gitlab", owner: "acme", repo: "tools", host: .Some("gitlab.example.com") }
+    let b = release_bump(PUBLIC_PKG, PUBLIC_DIR, false)
+    let stone = Stone {
+        id: "0001-a",
+        message: "ship it",
+        description: .Some("Longer text"),
+        patch: [PUBLIC_PKG],
+        commits: [StoneCommit { hash: "abc1234", subject: "fix: a", kind: "fix", message: "a", packages: [PUBLIC_PKG] }, StoneCommit { hash: "def5678", subject: "fix: b", kind: "fix", message: "b", packages: [PRIVATE_PKG] }],
+    }
+    let other = Stone { id: "0002-b", message: "elsewhere", patch: [PRIVATE_PKG] }
+    let release = provider_release_of([stone.clone(), other.clone()], b, .Some(link))
+    assert release.tag == "$PUBLIC_PKG@1.0.1" && release.title == "$PUBLIC_PKG v1.0.1"
+    assert release.notes == "`$PUBLIC_PKG` 1.0.0 → 1.0.1\n\n<details>\n<summary>Stones (1)</summary>\n\n### ship it\n\nLonger text\n\n<details>\n<summary>Commits (1)</summary>\n\n- [`abc1234`](https://gitlab.example.com/acme/tools/-/commit/abc1234) fix: a\n\n</details>\n\n</details>"
+    assert provider_release_of([stone], b, .None).notes.contains("- `abc1234` fix: a")
+    assert provider_release_of([other], b, .None).notes == "`$PUBLIC_PKG` 1.0.0 → 1.0.1"
+}
+
+@timeout(ms: 600000)
+test "provider: plans provider releases with the client, creates each once after the tags are pushed" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("sis-provider-release")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let f = provider_fakes(t.path(), "exit 1")?
+        provide { Child.Fixed(ssh_routed_env(f)?) } {
+            let own = own_process()?
+            let s = provider_release_session(t.path(), own, f)?
+            assert gh_calls(f) == ["--version", "auth status --hostname github.com"]
+            let planned = s.ledger.value.provider_releases.clone()
+            assert planned.len() == 2 && planned[0].0 == PUBLIC_PKG && planned[0].1.op.state is .Pending
+            let expected = fixture_release(release_packages()[0])
+            let recorded = planned[0].1.release.clone()
+            assert recorded.tag == expected.tag && recorded.title == expected.title && recorded.notes == expected.notes
+            assert !has_crossed_irreversible_boundary(s)
+            let early = try release_step(mut s)
+            let .Err(refused) = early else { fail fault("Expected", "unpushed tags refused", "") }
+            let head = tgit(session_root(mut s)?, ["rev-parse", "HEAD"])?
+            assert refused.message.starts_with("Cannot safely resume remote push: refs/tags/@fixture/") && refused.message.ends_with("@1.0.1 is not at $head")
+            assert gh_calls(f).is_empty()
+            push_step(mut s)?
+            gh_answers(f, [("release create", "", "", 0)])?
+            release_step(mut s)?
+            assert gh_calls(f) == [release_call(release_packages()[0]), release_call(release_packages()[1])]
+            assert s.irreversible == .Some("remote push")
+            assert s.ledger.value.provider_releases[1].1.op.state is .Completed
+            release_step(mut s)?
+            assert gh_calls(f).is_empty()
+        }
+    }
+}
+
+@timeout(ms: 600000)
+test "provider: resume completes a started release the provider confirms and refuses one it does not" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("sis-provider-release-resume")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let f = provider_fakes(t.path(), "exit 1")?
+        provide { Child.Fixed(ssh_routed_env(f)?) } {
+            let own = own_process()?
+            let s = provider_release_session(t.path(), own, f)?
+            let root = session_root(mut s)?
+            push_step(mut s)?
+            mark_provider_release(mut s.ledger, PUBLIC_PKG, .Started) catch {
+                LedgerConflict { message } => fail no_conflict(LedgerConflict { message }),
+                _ => ?,
+            }
+            let _ = gh_calls(f)
+            let public = fixture_release(release_packages()[0])
+            let view = "api repos/acme/tools/releases/tags/$RELEASE_TAG_PATH"
+            gh_answers(f, [gh_ready()[0].clone(), gh_ready()[1].clone(), (view.clone(), gh_release_answer(public, "edited"), "", 0)])?
+            assert resume_outcome(root, own) == "Cannot safely resume provider release $PUBLIC_PKG@1.0.1: existing release does not match | Do not overwrite the existing release; compare its title and notes with the release ledger"
+            assert gh_calls(f) == ["--version", "auth status --hostname github.com", "$view --include"]
+            gh_answers(f, [gh_ready()[0].clone(), gh_ready()[1].clone(), (view.clone(), "HTTP/2.0 404 Not Found\r\n\r\n{}", "", 1)])?
+            assert resume_outcome(root, own) == "Cannot safely resume provider release $PUBLIC_PKG@1.0.1 | The provider does not confirm the previous creation; inspect the release manually"
+            let _ = gh_calls(f)
+            gh_answers(f, [gh_ready()[0].clone(), gh_ready()[1].clone(), (view.clone(), gh_release_answer(public, public.notes), "", 0), ("release create", "", "", 0)])?
+            let .Ok(result) = resume_run(root, own) else { fail fault("Expected", "a resumed release", resume_outcome(root, own)) }
+            assert result.ledger.is_some()
+            assert gh_calls(f) == ["--version", "auth status --hostname github.com", "$view --include", release_call(release_packages()[1])]
+            assert load_active_ledger(root, own, false)?.is_none()
+        }
+    }
+}
+
+@timeout(ms: 600000)
+test "provider: resume reports a failed GitHub release as incomplete and a failed lookup in context" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("sis-provider-release-502")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let f = provider_fakes(t.path(), "exit 1")?
+        provide { Child.Fixed(ssh_routed_env(f)?) } {
+            let own = own_process()?
+            let s = provider_release_session(t.path(), own, f)?
+            let root = session_root(mut s)?
+            push_step(mut s)?
+            gh_answers(f, [gh_ready()[0].clone(), gh_ready()[1].clone(), ("release create", "", "HTTP 502: Bad Gateway", 1)])?
+            let failed = resume_run(root, own)
+            let .Err(failure) = failed else { fail fault("Expected", "a failed release", "") }
+            assert failure.message == "Release incomplete after git provider release creation for $PUBLIC_PKG@1.0.1 began"
+            assert failure.hint == "Local state preserved; run sis roll --resume to reconcile and continue."
+            assert failure.causes[0].contains("HTTP 502: Bad Gateway")
+            let .Some(active) = load_active_ledger(root, own, false)? else { fail fault("Expected", "the active ledger", "") }
+            assert active.value.provider_releases[0].1.op.state is .Started
+            let view = "api repos/acme/tools/releases/tags/$RELEASE_TAG_PATH"
+            gh_answers(f, [gh_ready()[0].clone(), gh_ready()[1].clone(), (view.clone(), "", "connect failed", 1)])?
+            let looked = resume_run(root, own)
+            let .Err(lookup) = looked else { fail fault("Expected", "a failed lookup", "") }
+            assert lookup.message == "Release incomplete after an external release operation began"
+            assert lookup.causes[0] == "Failed to inspect release for $PUBLIC_PKG@1.0.1: Failed to fetch GitHub release \"$PUBLIC_PKG@1.0.1\" from acme/tools: gh api failed with exit code 1; check authentication and network connectivity"
+        }
+    }
+}
+
+@timeout(ms: 600000)
+test "provider: resume refuses an unauthenticated gh before it pushes" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("sis-provider-release-auth")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let f = provider_fakes(t.path(), "exit 1")?
+        provide { Child.Fixed(ssh_routed_env(f)?) } {
+            let own = own_process()?
+            let s = provider_release_session(t.path(), own, f)?
+            let root = session_root(mut s)?
+            let base = s.ledger.value.base_commit.clone()
+            gh_answers(f, [gh_ready()[0].clone(), ("auth status", "", "not logged in", 1)])?
+            assert resume_outcome(root, own) == "GitHub CLI (gh) is not authenticated for github.com | Run: gh auth login --hostname github.com"
+            assert tgit(std.path.join(t.path(), "remote.git"), ["rev-parse", "refs/heads/main"])? == base
+            assert push_state(root, own)? == "pending"
+        }
+    }
+}
+
+@timeout(ms: 600000)
+test "provider: resume checks the remote tags before releasing, not the advanced branch" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("sis-provider-release-tags")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let f = provider_fakes(t.path(), "exit 1")?
+        provide { Child.Fixed(ssh_routed_env(f)?) } {
+            let own = own_process()?
+            let s = provider_release_session(t.path(), own, f)?
+            let root = session_root(mut s)?
+            let remote = std.path.join(t.path(), "remote.git")
+            let release = tgit(root, ["rev-parse", "HEAD"])?
+            push_step(mut s)?
+            let advanced = tgit(remote, ["-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid", "commit-tree", "$release^{tree}", "-p", release.clone(), "-m", "advance"])?
+            let _ = tgit(remote, ["update-ref", "refs/heads/main", advanced.clone()])?
+            let _ = tgit(remote, ["update-ref", "refs/tags/$PUBLIC_PKG@1.0.1", advanced.clone()])?
+            let _ = gh_calls(f)
+            assert resume_outcome(root, own) == "Cannot safely resume remote push: refs/tags/$PUBLIC_PKG@1.0.1 is not at $release | The previous push may not have completed; inspect the remote refs manually"
+            let _ = tgit(remote, ["update-ref", "-d", "refs/tags/$PUBLIC_PKG@1.0.1"])?
+            assert resume_outcome(root, own) == "Cannot safely resume remote push: refs/tags/$PUBLIC_PKG@1.0.1 is not at $release | The previous push may not have completed; inspect the remote refs manually"
+            for call in gh_calls(f) {
+                assert !call.starts_with("release")
+            }
+            let _ = tgit(remote, ["update-ref", "refs/tags/$PUBLIC_PKG@1.0.1", release.clone()])?
+            gh_answers(f, [gh_ready()[0].clone(), gh_ready()[1].clone(), ("release create", "", "", 0)])?
+            let .Ok(_) = resume_run(root, own) else { fail fault("Expected", "a resumed release", resume_outcome(root, own)) }
+            let calls = gh_calls(f)
+            assert calls[calls.len() - 2] == release_call(release_packages()[0]) && calls[calls.len() - 1] == release_call(release_packages()[1])
+            assert tgit(remote, ["rev-parse", "refs/heads/main"])? == advanced
+        }
+    }
+}
+
+@timeout(ms: 600000)
+test "provider: a failed GitLab release on resume reports an incomplete release" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("sis-provider-release-gitlab")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let f = provider_fakes(t.path(), "exit 1")?
+        provide { Child.Fixed(ssh_routed_env(f)?) } {
+            let own = own_process()?
+            let (g, server) = start_fake_gitlab(t.path(), "{}")?
+            defer stop_fake_registry(move server)
+            let vars = std.sys.EnvMap.from([("GITLAB_TOKEN", FIXTURE_GITLAB_TOKEN), ("CI_API_V4_URL", g.api.clone())])?
+            provide { std.sys.Env.Fixed(vars) } {
+                let root = ssh_routed_workspace(t.path(), "gitlab.com")?
+                let s = publish_session(root, ReleaseOptions { changelog: false, push: true, create_release: true }, BuildConfig {}, own)
+                initialize_step(mut s, false)?
+                commit_release(mut s, release_packages())?
+                let remote = std.path.join(t.path(), "remote.git")
+                let base = s.ledger.value.base_commit.clone()
+                provide { Child.Fixed(git_only_env(f, ssh_routed_env(f)?)?) } {
+                    assert resume_outcome(root, own) == "curl is not installed | Install curl: Sisyphus reaches the GitLab API through it (for example: apk add curl)"
+                }
+                assert tgit(remote, ["rev-parse", "refs/heads/main"])? == base && push_state(root, own)? == "pending"
+                assert gitlab_requests(g).is_empty()
+                gitlab_routes(g, [route("POST $GL_PROJECT/releases", 403, "Forbidden", "{\"message\":\"403 Forbidden\"}")])?
+                let refused = resume_run(root, own)
+                let .Err(failure) = refused else { fail fault("Expected", "a failed release", "") }
+                assert failure.tag == EXIT_TAG && failure.message == "Release incomplete after remote push began"
+                assert failure.causes[0] == "Failed to create release for $PUBLIC_PKG@1.0.1: GitLab API error: 403 Forbidden — {\"message\":\"403 Forbidden\"}"
+                assert gitlab_requests(g) == ["POST $GL_PROJECT/releases private-token=$FIXTURE_GITLAB_TOKEN ${quote_release_body(root)}"]
+                assert !file_text(f.curl_log).contains(FIXTURE_GITLAB_TOKEN)
+                for c in failure.causes {
+                    assert !c.contains(FIXTURE_GITLAB_TOKEN)
+                }
+            }
+        }
+    }
+}
+
+/// The JSON body of the GitLab release of the public fixture package.
+priv fn quote_release_body(root: str) -> str {
+    let r = provider_release_of(release_stones(), release_packages()[0], .Some(RemoteInfo { provider: "gitlab", owner: "acme", repo: "tools" }))
+    let _ = root
+    "{\"description\":${quote(r.notes)},\"name\":${quote(r.title)},\"tag_name\":${quote(r.tag)}}"
+}
+
+@timeout(ms: 600000)
+test "provider: preflight creates the client of the push destination only for provider releases" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("sis-provider-preflight")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let f = provider_fakes(t.path(), "exit 1")?
+        provide { Child.Fixed(ssh_routed_env(f)?) } {
+            let own = own_process()?
+            let root = ssh_routed_workspace(t.path(), "github.com")?
+            let plain = publish_session(root, ReleaseOptions { changelog: false, push: true }, BuildConfig {}, own)
+            assert_push_destination(mut plain, PreflightScope {})?
+            assert plain.provider.is_none() && gh_calls(f).is_empty()
+            let s = publish_session(root, ReleaseOptions { changelog: false, push: true, create_release: true }, BuildConfig {}, own)
+            gh_answers(f, [gh_ready()[0].clone(), ("auth status", "", "", 1)])?
+            let refused = try assert_push_destination(mut s, PreflightScope {})
+            assert provider_outcome(refused) == "Exit: GitHub CLI (gh) is not authenticated for github.com | Run: gh auth login --hostname github.com"
+            gh_answers(f, gh_ready())?
+            assert_push_destination(mut s, PreflightScope {})?
+            let .Some(p) = s.provider.clone() else { fail fault("Expected", "the provider client", "") }
+            assert p.info.owner == "acme" && p.info.repo == "tools"
+            let _ = gh_calls(f)
+            assert_push_destination(mut s, PreflightScope {})?
+            assert gh_calls(f).is_empty()
+        }
+    }
+}

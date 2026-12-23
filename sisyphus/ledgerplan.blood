@@ -129,8 +129,8 @@ priv fn configure_ledger_push(mut s: ReleaseSession) needs { std.sys.Fs, std.sys
     configure_push(mut s.ledger, remote, destination, refs)?
 }
 
-/// Completes the durable plan of the release: tags reconciled, npm registries recorded and the
-/// push configured.
+/// Completes the durable plan of the release: tags reconciled, npm registries recorded, the push
+/// configured and the provider releases recorded with the provider client created.
 priv fn ensure_ledger_plan(mut s: ReleaseSession, packages: [Bumped]) needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Random, std.sys.Clock, Child } fails { Fault, LedgerConflict } {
     if !s.has_ledger { return }
     reconcile_release_tags(mut s)?
@@ -144,4 +144,5 @@ priv fn ensure_ledger_plan(mut s: ReleaseSession, packages: [Bumped]) needs { st
     }
     let options = s.ledger.value.options.clone()
     if s.ledger.value.push.is_none() && (options.push || (options.publish_only && options.tags)) { configure_ledger_push(mut s)? }
+    if options.create_release { configure_provider_releases(mut s, packages)? }
 }

@@ -36,8 +36,8 @@ pub service Forge default Forge.Missing {
 priv fn missing_provider() -> Fault {
     Fault {
         tag: PROVIDER_NOT_DETECTED_TAG,
-        message: "This build of Sisyphus cannot reach GitHub or GitLab yet",
-        hint: "Run the TypeScript version (bun packages/sisyphus) for release pull requests",
+        message: "No git provider is available for release pull requests",
+        hint: "Run the command in a repository whose origin is on GitHub or GitLab, or set \"provider\" in .sisyphus/config.json",
     }
 }
 
