@@ -5,6 +5,7 @@ export const ENTER = "\r";
 export const DOWN = "\u001b[B";
 export const ESCAPE = "\u001b";
 export const CTRL_D = "\u0004";
+export const CTRL_C = "\u0003";
 
 export type PtyStep = ({ prompt: string } | { shown: string }) & { keys: readonly string[]; act?: () => void };
 export type PtyRun = { exitCode: number; transcript: string };
