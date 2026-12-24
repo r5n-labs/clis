@@ -1,0 +1,40 @@
+namespace clikit
+
+test "clikit: scan finds --json and -j anywhere before --" {
+    assert scan(toy_info(), ["make", "--json"]).json
+    assert scan(toy_info(), ["-j", "make"]).json
+    assert scan(toy_info(), ["make", "-fj"]).json
+    assert !scan(toy_info(), ["make", "--", "--json"]).json
+    assert !scan(toy_info(), ["make"]).json
+}
+
+test "clikit: scan skips the values of value options, long and short" {
+    let long = scan(toy_info(), ["make", "--out", "--json", "x"])
+    assert !long.json
+    assert long.operands == ["make", "x"]
+    let short = scan(toy_info(), ["make", "-o", "-j"])
+    assert !short.json
+    let joined = scan(toy_info(), ["make", "-ojson"])
+    assert !joined.json
+    let cluster = scan(toy_info(), ["make", "-fo", "list"])
+    assert cluster.operands == ["make"]
+}
+
+test "clikit: scan stops at the passthrough command's first operand" {
+    let found = scan(toy_info(), ["exec", "-p", "a", "env", "--json", "more"])
+    assert found.operands == ["exec", "env"]
+    assert !found.json
+    let plain = Info { passthrough: "", ..toy_info() }
+    assert scan(plain, ["exec", "env", "more"]).operands == ["exec", "env", "more"]
+}
+
+test "clikit: retired paths match the first two operands only" {
+    let info = toy_info()
+    assert retired_match(info, scan(info, ["make", "old", "--json"])) == .Some(("make old", "toy make"))
+    assert retired_match(info, scan(info, ["make", "--out", "old"])).is_none()
+    assert retired_match(info, scan(info, ["make"])).is_none()
+    let f = retired_fault(info, "make old", "toy make")
+    assert f.tag == "RetiredCommand" && f.code == USAGE_CODE
+    assert f.message == "\"toy make old\" was removed"
+    assert f.hint == "Run \"toy make\" instead."
+}

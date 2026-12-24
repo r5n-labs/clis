@@ -1,0 +1,26 @@
+namespace clikit
+
+test "clikit: usage_error is a UsageError with exit code 2" {
+    let f = usage_error("bad", "try this")
+    assert f.tag == "UsageError" && f.tag == USAGE_TAG
+    assert f.message == "bad" && f.hint == "try this"
+    assert f.code == 2 && f.code == USAGE_CODE
+    assert f.causes.is_empty()
+}
+
+test "clikit: fault is an exit 1 failure with no cause" {
+    let f = fault("ThingFailed", "It failed", "")
+    assert f.tag == "ThingFailed" && f.message == "It failed" && f.hint == ""
+    assert f.code == 1
+    assert f.causes.is_empty()
+}
+
+test "clikit: io_fault records the file system error and its path as the cause" {
+    let e = std.sys.IoError { kind: .NotFound, path: "/x/y" }
+    let f = io_fault("ReadFailed", "Failed to read", "Check it", e)
+    assert f.code == 1
+    assert f.causes == [describe_io(e)]
+    assert describe_io(e).starts_with("/x/y: ")
+    let bare = std.sys.IoError { kind: .NotFound, path: "" }
+    assert describe_io(bare) == bare.kind.message()
+}

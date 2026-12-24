@@ -225,8 +225,8 @@ describe("the release job", () => {
 });
 
 describe("the Blood action's inputs", () => {
-  test("reads the toolchain from the package file it is given, and skips the cache when asked", async () => {
-    expect(bloodAction.inputs.package?.default).toBe("atlas/package.blood");
+  test("reads the toolchain from the Blood file it is given, or from the workspace above a package that pins none, and skips the cache when asked", async () => {
+    expect(bloodAction.inputs.package?.default).toBe("workspace.blood");
     expect(bloodAction.inputs.cache?.default).toBe("true");
     const cache = bloodAction.runs.steps.find((candidate) => candidate.uses?.startsWith("actions/cache@"));
     expect(cache?.if).toBe("inputs.cache == 'true'");
@@ -246,5 +246,17 @@ describe("the Blood action's inputs", () => {
     });
     expect(missing.exitCode).toBe(1);
     expect(missing.stdout).toContain("::error::output pins no toolchain");
+
+    write("workspace.blood", 'Workspace {\n    members: ["member"]\n    toolchain: "6.5.4"\n}\n');
+    write("member/package.blood", 'Package {\n    name: "member"\n}\n');
+    for (const file of ["workspace.blood", "member/package.blood"]) {
+      write("output", "");
+      const pinned = await runProcess(["bash", "-e", "-c", pin?.run ?? "exit 9"], {
+        cwd: fixture,
+        env: { ...env, BLOOD_PACKAGE: file },
+      });
+      expect(pinned.exitCode, pinned.stderr).toBe(0);
+      expect(readFileSync(join(fixture, "output"), "utf8")).toBe("version=6.5.4\n");
+    }
   });
 });

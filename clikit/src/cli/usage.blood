@@ -1,0 +1,92 @@
+namespace clikit
+
+/// The options of the root command line, which every command accepts.
+priv const GLOBAL_FLAGS: [str; 7] = ["--json", "-j", "--help", "-h", "--help-all", "--version", "-V"]
+
+/// Whether `name` is spelled like an option rather than like a value: `--` and lowercase letters,
+/// digits and dashes starting with a letter, or `-` and one letter.
+priv fn is_option_shaped(name: str) -> bool {
+    if name.len() == 2 && name.byte(0) == '-' {
+        let b = name.byte(1)
+        return (b >= 'a' && b <= 'z') || (b >= 'A' && b <= 'Z')
+    }
+    if name.len() < 3 || !name.starts_with("--") { return false }
+    let first = name.byte(2)
+    if first < 'a' || first > 'z' { return false }
+    for i in 3..name.len() {
+        let b = name.byte(i)
+        let ok = (b >= 'a' && b <= 'z') || (b >= '0' && b <= '9') || b == '-'
+        if !ok { return false }
+    }
+    true
+}
+
+priv fn is_global_flag(name: str) -> bool {
+    for flag in GLOBAL_FLAGS {
+        if flag == name { return true }
+    }
+    false
+}
+
+/// `flag` when the CLI itself defines an option of that name, so naming it repeats nothing the
+/// user typed that could be a value.
+priv fn shown_flag(info: Info, flag: str) -> Option<str> {
+    let name = flag_name(flag)
+    if is_global_flag(name) { return .Some(name) }
+    for doc in info.commands {
+        for o in doc.options {
+            if o.flag == name || o.short == name { return .Some(name) }
+        }
+    }
+    .None
+}
+
+priv fn flag_name(flag: str) -> str {
+    match (try flag.find("=")) {
+        .Ok(at) => flag[..at].clone(),
+        .Err(_) => flag.clone(),
+    }
+}
+
+priv fn long_of(s: cli.Spec, arg: cli.ArgId) -> str {
+    let field: str = s.field(arg).to_owned()
+    "--${field.replace("_", "-")}"
+}
+
+priv fn unknown_flag(info: Info, command: str, flag: str) -> str {
+    match shown_flag(info, flag) {
+        .Some(name) => "Unknown option $name for $command",
+        .None => if is_passthrough(info, command) && is_option_shaped(flag_name(flag)) { "Unknown option ${flag_name(flag)} for $command" } else { "Unknown option" },
+    }
+}
+
+/// A refused command line as a `UsageError`, worded from what the parser found and never
+/// quoting an operand or a value.
+pub fn parse_fault(info: Info, s: cli.Spec, err: cli.ParseError) -> Fault {
+    let hint = cli.usage(s, err.cmd())
+    let command: str = s.command_name(err.cmd()).to_owned()
+    let message: str = match err {
+        .UnknownFlag { flag, .. } => unknown_flag(info, command, flag),
+        .UnknownSubcommand { .. } => "Unknown command",
+        .UnexpectedArgument { .. } => "$command takes no more operands",
+        .UnexpectedValue { flag, .. } => match shown_flag(info, flag) {
+            .Some(name) => "$name takes no value",
+            .None => "An option takes no value",
+        },
+        .MissingValue { arg, flag, .. } => match arg {
+            .Some(id) => "${long_of(s, id)} needs a value",
+            .None => match shown_flag(info, flag) {
+                .Some(name) => "$name needs a value",
+                .None => "An option needs a value",
+            },
+        },
+        .InvalidValue { arg, .. } => "${long_of(s, arg)} has an invalid value",
+        .Duplicate { arg, .. } => "${long_of(s, arg)} was given more than once",
+        .MissingRequired { .. } => "$command is missing a required argument",
+        .MissingSubcommand { .. } => "Missing command",
+        .Conflict { first, second, .. } => "${long_of(s, first)} conflicts with ${long_of(s, second)}",
+        .MissingDependency { arg, required, .. } => "${long_of(s, arg)} needs ${long_of(s, required)}",
+        .Custom { .. } => "Invalid command line",
+    }
+    usage_error(message, hint)
+}

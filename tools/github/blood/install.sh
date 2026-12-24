@@ -2,7 +2,7 @@
 set -eu
 
 repository=anomalyco/blood
-version=${BLOOD_VERSION:?set BLOOD_VERSION to the toolchain in atlas/package.blood}
+version=${BLOOD_VERSION:?set BLOOD_VERSION to the toolchain in workspace.blood}
 root=$HOME/.blood
 
 fail() {

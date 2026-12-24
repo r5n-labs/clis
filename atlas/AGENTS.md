@@ -6,16 +6,17 @@ Atlas written in Blood: one package, namespace `atlas`, built to one native exec
 
 | Task | Command |
 |------|---------|
-| Type check | `~/.blood/bin/blood check` |
-| Lint (must report no findings) | `~/.blood/bin/blood lint` |
+| Type check every Blood member | `~/.blood/bin/blood check` |
+| Lint every member (must report no findings) | `~/.blood/bin/blood lint` |
 | Build the binary | `~/.blood/bin/blood build -o .build/atlas` |
 | Run every test | `sh scripts/test.sh` |
 | Run one area | `sh scripts/test.sh -k export:` |
 | Syntax and std reference | `blood guide`, `blood guide std`, `blood guide list` |
 
-- `package.blood` pins `toolchain: "0.0.19"`. Install exactly that release, and move the pin, this guide and the archive digests in `tools/github/blood/install.sh` together: CI's `Blood` job (macOS arm64, Linux x64, Linux arm64) and `Ariadne Verify` install Blood through that action.
+- Atlas is a member of the repository's Blood workspace, beside the shared `clikit` library ([docs/blood-layout.md](../docs/blood-layout.md)). Blood finds the root `workspace.blood` from any member directory, so `blood check` and `blood lint` here cover every member.
+- The root `workspace.blood` pins `toolchain: "0.0.19"`; Blood refuses the field in a member's `package.blood`. Install exactly that release, and move the pin, this guide and the archive digests in `tools/github/blood/install.sh` together: CI's `Blood` job (macOS arm64, Linux x64, Linux arm64) and `Ariadne Verify` install Blood through that action.
 - `ffi: Ffi {}` wires std's own extern services (`std.sys.FsSys` and friends). Atlas declares no C symbols of its own.
-- `scripts/test.sh` builds `.build/atlas` and runs `blood test` with `ATLAS_BIN` naming it, passing its arguments on; set `BLOOD` to use another compiler path. Command tests spawn that binary, so always run tests through the script.
+- `scripts/test.sh` builds `.build/atlas` and runs `blood test` with `ATLAS_BIN` naming it, passing its arguments on; set `BLOOD` to use another compiler path. Command tests spawn that binary, so always run tests through the script. A bare `blood test` covers the whole workspace, so the script runs clikit's tests too.
 - `.blood/` (compiler cache) and `.build/` are ignored. `blood test` exits 2 when `-k` matches nothing.
 - `tsconfig` and `bun check` do not read this directory; Biome reads only the package.json files under `npm/`. The ari checks for atlas tasks run `blood check`, `blood lint` and the script.
 
