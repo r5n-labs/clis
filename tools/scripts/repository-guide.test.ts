@@ -121,6 +121,25 @@ describe("the CI and release AGENTS.md", () => {
     expect(ci).not.toContain("does not print yet");
   });
 
+  test("lets a contract check the build, which measures each CLI from a fresh process on Linux", () => {
+    const ci = section(githubGuide, "## CI");
+    expect(ci).toContain("a contract may check `bun run build`");
+    expect(ci).not.toContain("no contract may check");
+    expect(ci).not.toContain("counts the build process on Linux");
+  });
+
+  test("says that latest names the placeholder until the first release, and that npm needs a terminal", () => {
+    const releases = section(githubGuide, "## Releases");
+    for (const statement of [
+      "The registry points `latest` at the first version of a new name whatever `--tag` says",
+      "`latest` names the deprecated `0.0.0` until the first release moves it",
+      "only when its stdin and stdout are terminals",
+    ]) {
+      expect(releases).toContain(statement);
+    }
+    for (const guide of [githubGuide, toolsGuide]) expect(guide).not.toContain("stays free");
+  });
+
   test("says that a release commit cancels the Release PR run but never a running Release run", () => {
     const ci = section(githubGuide, "## CI");
     for (const statement of [
