@@ -41,6 +41,7 @@ export const STONE_ID_PAD_LENGTH = 4;
 export const SHORT_UUID_LENGTH = 8;
 
 export const DEFAULT_CONFIG_FILE = "config.json";
+export const VERSION_FILE_PATTERN_FLAGS = "m";
 const DEFAULT_CHANGELOG_FILE = "CHANGELOG.md";
 
 export const SISYPHUS_DEFAULT_CONFIG: SisyphusConfig = {

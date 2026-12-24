@@ -1,0 +1,302 @@
+{
+  "approvals": [],
+  "attempts": 0,
+  "base": "c40d48420ed36181fb46e9244308b5d3764287c7",
+  "contractHash": "6770b50ad20e4baad9e04b8da27758123ae0e4d81e55781814ea0ae9e80db559",
+  "evidence": [
+    {
+      "at": "2026-12-22T21:10:47.463Z",
+      "gates": [
+        {
+          "checks": [],
+          "details": [],
+          "gate": "artifact",
+          "ok": true,
+          "summary": ".ari/designs/raise-the-ariadne-bundle-size-budget-for-the.md has 2304 bytes, 7 required sections filled, 2 criteria traced"
+        },
+        {
+          "checks": [
+            {
+              "command": "claude -p {prompt} --tools Read,Grep,Glob --permission-mode dontAsk --strict-mcp-config --model opus",
+              "durationMs": 23488,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "review:claude",
+              "ok": true,
+              "outputSha256": "1c0496633360e16ed60925bb056a780a36aa61865354286da4a75b9c09b42aef",
+              "outputTail": "{\"verdict\":\"pass\",\"findings\":[{\"severity\":\"info\",\"file\":\".ari/tasks/raise-the-ariadne-bundle-size-budget-for-the.md\",\"line\":10,\"summary\":\"The wording is slightly loose: the smallest multiple of ten above 857.56 KB is 860, not 880. 880 is the smallest only when about 20 KB of headroom is also required (it leaves 22.44 KB, while 870 leaves 12.44 KB). The criterion names 880 explicitly and the budgets check greps for it, so the target is unambiguous and nothing needs to change.\"},{\"severity\":\"info\",\"file\":\"packages/ariadne/build.ts\",\"line\":3,\"summary\":\"MAX_SIZE_KB is still 820, as expected at the design stage. The design matches the code: the builder enforces the size, startup and memory budgets, MAX_STARTUP_MS is 60 and MAX_RSS_MB is 48, and no other TypeScript, Markdown, YAML or JSON file under packages, tools, docs or .github contains the value 820. The planned one-constant change therefore fits the scope. I read the files only and did not run the build, so the 857.56 KB bundle size and the startup and memory results are not confirmed here; the build check must confirm them at implementation.\"}]}",
+              "timedOut": false
+            }
+          ],
+          "details": [
+            "info .ari/tasks/raise-the-ariadne-bundle-size-budget-for-the.md:10: The wording is slightly loose: the smallest multiple of ten above 857.56 KB is 860, not 880. 880 is the smallest only when about 20 KB of headroom is also required (it leaves 22.44 KB, while 870 leaves 12.44 KB). The criterion names 880 explicitly and the budgets check greps for it, so the target is unambiguous and nothing needs to change.",
+            "info packages/ariadne/build.ts:3: MAX_SIZE_KB is still 820, as expected at the design stage. The design matches the code: the builder enforces the size, startup and memory budgets, MAX_STARTUP_MS is 60 and MAX_RSS_MB is 48, and no other TypeScript, Markdown, YAML or JSON file under packages, tools, docs or .github contains the value 820. The planned one-constant change therefore fits the scope. I read the files only and did not run the build, so the 857.56 KB bundle size and the startup and memory results are not confirmed here; the build check must confirm them at implementation."
+          ],
+          "gate": "review",
+          "ok": true,
+          "summary": "the review agent claude passed the change"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "0 changed files inside the scope"
+        }
+      ],
+      "stage": "design",
+      "testHashes": {},
+      "treeHash": "ea25a565ff4c276cd7f7683c3ebb0b04fb79ad24"
+    },
+    {
+      "at": "2026-12-22T21:11:09.807Z",
+      "gates": [
+        {
+          "checks": [],
+          "details": [],
+          "gate": "criteria",
+          "ok": true,
+          "summary": "2 criteria bound to existing checks"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun --filter @r5n/ariadne build",
+              "durationMs": 3582,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "build",
+              "ok": true,
+              "outputSha256": "69f50a4d30a32889dbd4bc95788af1f653b4e36f5a8d48b8583ae44d16fde3de",
+              "outputTail": "@r5n/ariadne build: ✓ No type errors in 728 files [197.84ms]\n@r5n/ariadne build: ✅ @r5n/ariadne build successful (857.56 KB, 1 file)\n@r5n/ariadne build:    ⏱️  @r5n/ariadne --version: 58.2 ms, 35.9 MB peak RSS (best of 15)\n@r5n/ariadne build: Exited with code 0",
+              "timedOut": false
+            },
+            {
+              "command": "grep -q \"const MAX_STARTUP_MS = 60;\" packages/ariadne/build.ts && grep -q \"const MAX_RSS_MB = 48;\" packages/ariadne/build.ts && grep -q \"const MAX_SIZE_KB = 880;\" packages/ariadne/build.ts",
+              "durationMs": 38,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "budgets",
+              "ok": true,
+              "outputSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "outputTail": "",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "checks",
+          "ok": true,
+          "summary": "2 of 2 checks passed"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun check",
+              "durationMs": 583,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[0]",
+              "ok": true,
+              "outputSha256": "d1881d6f63c15817448f0b8024a6e9c5c8544fee72a9763d22e95582faf1e0de",
+              "outputTail": "note: tsconfig.json has no files of its own. Checked the projects it references, like tsc -b.\n✓ No type errors in 1,605 files across 7 projects [1054.80ms]",
+              "timedOut": false
+            },
+            {
+              "command": "bun biome check packages/ariadne",
+              "durationMs": 1488,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[1]",
+              "ok": true,
+              "outputSha256": "bb57b567f35e546052f0632b777090a87ef8863a25b14b4e4cd41e04775c53a3",
+              "outputTail": "Checked 682 files in 1320ms. No fixes applied.",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "invariants",
+          "ok": true,
+          "summary": "2 of 2 invariants passed"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "1 changed file inside the scope"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "locked",
+          "ok": true,
+          "summary": "0 locked files unchanged"
+        }
+      ],
+      "stage": "implement",
+      "testHashes": {},
+      "treeHash": "d6706e7309d1ead57ef5a9424805c62b6e8e3efc"
+    },
+    {
+      "at": "2026-12-22T21:11:34.622Z",
+      "gates": [
+        {
+          "checks": [
+            {
+              "command": "claude -p {prompt} --tools Read,Grep,Glob --permission-mode dontAsk --strict-mcp-config --model opus",
+              "durationMs": 15449,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "review:claude",
+              "ok": true,
+              "outputSha256": "6ee3b90a5109834f40f7494902b7c3f6b13108f31cb80315a3559cb1ef2fc56c",
+              "outputTail": "{\"verdict\":\"pass\",\"findings\":[]}",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "review",
+          "ok": true,
+          "summary": "the review agent claude passed the change"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun --filter @r5n/ariadne build",
+              "durationMs": 709,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "build",
+              "ok": true,
+              "outputSha256": "8910c427e74019e8b4b45c0e0dd9d102a7175b89e75382fbcdbc90247ef48e5c",
+              "outputTail": "@r5n/ariadne build: ✓ No type errors in 728 files [144.30ms]\n@r5n/ariadne build: ✅ @r5n/ariadne build successful (857.56 KB, 1 file)\n@r5n/ariadne build:    ⏱️  @r5n/ariadne --version: 58.2 ms, 36.5 MB peak RSS (best of 5)\n@r5n/ariadne build: Exited with code 0",
+              "timedOut": false
+            },
+            {
+              "command": "grep -q \"const MAX_STARTUP_MS = 60;\" packages/ariadne/build.ts && grep -q \"const MAX_RSS_MB = 48;\" packages/ariadne/build.ts && grep -q \"const MAX_SIZE_KB = 880;\" packages/ariadne/build.ts",
+              "durationMs": 26,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "budgets",
+              "ok": true,
+              "outputSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "outputTail": "",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "checks",
+          "ok": true,
+          "summary": "2 of 2 checks passed"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun check",
+              "durationMs": 455,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[0]",
+              "ok": true,
+              "outputSha256": "c783e29b0bd07f7fbc66d34a47d6a5509939abb3665fec9d1070871584205e44",
+              "outputTail": "note: tsconfig.json has no files of its own. Checked the projects it references, like tsc -b.\n✓ No type errors in 1,605 files across 7 projects [1033.64ms]",
+              "timedOut": false
+            },
+            {
+              "command": "bun biome check packages/ariadne",
+              "durationMs": 1508,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[1]",
+              "ok": true,
+              "outputSha256": "e02d60ff295e62e17728b2cd946b225eb1be3874886f9e4fbfbf4da6af20d40d",
+              "outputTail": "Checked 682 files in 1249ms. No fixes applied.",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "invariants",
+          "ok": true,
+          "summary": "2 of 2 invariants passed"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "1 changed file inside the scope"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "locked",
+          "ok": true,
+          "summary": "0 locked files unchanged"
+        }
+      ],
+      "stage": "review",
+      "testHashes": {},
+      "treeHash": "d6706e7309d1ead57ef5a9424805c62b6e8e3efc"
+    }
+  ],
+  "gatesHash": "8df452e3eacb7c84eaedfe04a1f297cb4f01dfcbb823373de3783173e1972122",
+  "history": [
+    {
+      "at": "2026-12-22T21:09:04.577Z",
+      "by": null,
+      "detail": null,
+      "stage": null,
+      "type": "created"
+    },
+    {
+      "at": "2026-12-22T21:09:13.754Z",
+      "by": null,
+      "detail": null,
+      "stage": null,
+      "type": "ready"
+    },
+    {
+      "at": "2026-12-22T21:09:26.557Z",
+      "by": null,
+      "detail": "c40d48420ed36181fb46e9244308b5d3764287c7",
+      "stage": null,
+      "type": "started"
+    },
+    {
+      "at": "2026-12-22T21:10:47.463Z",
+      "by": null,
+      "detail": null,
+      "stage": "design",
+      "type": "advanced"
+    },
+    {
+      "at": "2026-12-22T21:11:09.807Z",
+      "by": null,
+      "detail": null,
+      "stage": "implement",
+      "type": "advanced"
+    },
+    {
+      "at": "2026-12-22T21:11:34.622Z",
+      "by": null,
+      "detail": null,
+      "stage": "review",
+      "type": "done"
+    }
+  ],
+  "id": "raise-the-ariadne-bundle-size-budget-for-the",
+  "journalStats": {
+    "check": 2,
+    "done": 3,
+    "failedAttempts": 0,
+    "foldedDigest": 9405141281552
+  },
+  "knowledgeUsed": [],
+  "lastFailure": null,
+  "lockHashes": {},
+  "notes": [],
+  "question": null,
+  "stage": 2,
+  "stageTestHashes": {},
+  "status": "done"
+}

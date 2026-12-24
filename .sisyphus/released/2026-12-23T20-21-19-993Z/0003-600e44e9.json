@@ -1,0 +1,20 @@
+{
+  "commits": [
+    {
+      "body": "The release-unit work in #213 brings the sisyphus bundle to 319.07 KB,\nover the 315 KB budget that #205 set, so its build fails on size alone.\nRaise the budget to 335 KB, which fits that change with room for the next\nsmall one while keeping growth visible. The startup and RSS budgets stay\nas they are.",
+      "hash": "de6cc9b",
+      "message": "raise the bundle size budget for release units (#214)",
+      "packages": [
+        "@r5n/sisyphus"
+      ],
+      "scope": "sisyphus",
+      "subject": "build(sisyphus): raise the bundle size budget for release units (#214)",
+      "type": "build"
+    }
+  ],
+  "id": "0003-600e44e9",
+  "message": "Build",
+  "patch": [
+    "@r5n/sisyphus"
+  ]
+}

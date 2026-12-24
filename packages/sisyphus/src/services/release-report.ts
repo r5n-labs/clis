@@ -1,5 +1,5 @@
 import { Exit, errorMessage } from "@r5n/cli-core";
-import type { Package, Stone } from "../domain";
+import { type Package, releaseMembers, type Stone } from "../domain";
 import type { NpmVisibility } from "./release/npm-visibility";
 import type { ReleaseLedgerData } from "./release-ledger";
 
@@ -134,7 +134,7 @@ function formatReleaseTag(name: string, version: string): string {
 }
 
 function fromPlan(packages: readonly Package[]): ReleaseReportPackage[] {
-  return packages.map((pkg) => ({
+  return releaseMembers(packages).map((pkg) => ({
     integrity: null,
     name: pkg.name,
     newVersion: pkg.newVersion ?? pkg.version,
@@ -149,7 +149,9 @@ function fromPlan(packages: readonly Package[]): ReleaseReportPackage[] {
 
 function predictTags(packages: readonly Package[], tagsEnabled: boolean): string[] {
   if (!tagsEnabled) return [];
-  return packages.map((pkg) => formatReleaseTag(pkg.name, pkg.newVersion ?? pkg.version)).sort();
+  return releaseMembers(packages)
+    .map((pkg) => formatReleaseTag(pkg.name, pkg.newVersion ?? pkg.version))
+    .sort();
 }
 
 function withoutDeletedTags(tags: string[], abort: ReleaseReportAbort | undefined): string[] {

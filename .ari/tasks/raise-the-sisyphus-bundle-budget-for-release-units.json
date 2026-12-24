@@ -1,0 +1,307 @@
+{
+  "approvals": [],
+  "attempts": 0,
+  "base": "e78b843492c9a7f4ee558c16611afbee97b9d034",
+  "contractHash": "6778e84927253a865853c2f549c0c6b1e3e2f9340f0cec0f07a81f48038e5388",
+  "evidence": [
+    {
+      "at": "2026-12-23T11:55:48.571Z",
+      "gates": [
+        {
+          "checks": [],
+          "details": [],
+          "gate": "artifact",
+          "ok": true,
+          "summary": ".ari/designs/raise-the-sisyphus-bundle-budget-for-release-units.md has 2929 bytes, 7 required sections filled, 2 criteria traced"
+        },
+        {
+          "checks": [
+            {
+              "command": "claude -p {prompt} --tools Read,Grep,Glob --permission-mode dontAsk --strict-mcp-config --model opus",
+              "durationMs": 49613,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "review:claude",
+              "ok": true,
+              "outputSha256": "743ca82536de11f730a7f9a580ff0791171e88d7cd06670c5aa11e999c60546b",
+              "outputTail": "{\"verdict\":\"pass\",\"findings\":[{\"severity\":\"minor\",\"file\":\".ari/designs/raise-the-sisyphus-bundle-budget-for-release-units.md\",\"line\":11,\"summary\":\"The design says the only other mention of 315 KB is the #205 entry in packages/sisyphus/CHANGELOG.md. The same entry is also in the root CHANGELOG.md:276, packages/ariadne/CHANGELOG.md:207 and an archived stone under .sisyphus/released/. All of these are history, so the conclusion that no other file pins the live budget still holds, but the wording is inaccurate.\"},{\"severity\":\"info\",\"file\":\".ari/designs/raise-the-sisyphus-bundle-budget-for-release-units.md\",\"line\":12,\"summary\":\"The design covers the checks and invariants of done tasks but not their locks. The done task build-and-test-the-blood-atlas-in-ci locks packages/** and records a hash of packages/sisyphus/build.ts. This does not block the change, because since #207 verify judges a done task's locks only up to its finishing commit.\"},{\"severity\":\"info\",\"file\":\".ari/tasks/raise-the-sisyphus-bundle-budget-for-release-units.md\",\"line\":31,\"summary\":\"The contract says the build prints the bundle size against the budget. On success, tools/builder/index.ts:141 prints only the size; the budget appears only in the error when it is exceeded. The budget check's grep covers the value, so verification is unaffected.\"}]}",
+              "timedOut": false
+            }
+          ],
+          "details": [
+            "minor .ari/designs/raise-the-sisyphus-bundle-budget-for-release-units.md:11: The design says the only other mention of 315 KB is the #205 entry in packages/sisyphus/CHANGELOG.md. The same entry is also in the root CHANGELOG.md:276, packages/ariadne/CHANGELOG.md:207 and an archived stone under .sisyphus/released/. All of these are history, so the conclusion that no other file pins the live budget still holds, but the wording is inaccurate.",
+            "info .ari/designs/raise-the-sisyphus-bundle-budget-for-release-units.md:12: The design covers the checks and invariants of done tasks but not their locks. The done task build-and-test-the-blood-atlas-in-ci locks packages/** and records a hash of packages/sisyphus/build.ts. This does not block the change, because since #207 verify judges a done task's locks only up to its finishing commit.",
+            "info .ari/tasks/raise-the-sisyphus-bundle-budget-for-release-units.md:31: The contract says the build prints the bundle size against the budget. On success, tools/builder/index.ts:141 prints only the size; the budget appears only in the error when it is exceeded. The budget check's grep covers the value, so verification is unaffected."
+          ],
+          "gate": "review",
+          "ok": true,
+          "summary": "the review agent claude passed the change"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "0 changed files inside the scope"
+        }
+      ],
+      "stage": "design",
+      "testHashes": {},
+      "treeHash": "220ac9a7442616dcea064a66fc4c706b79ba9c49"
+    },
+    {
+      "at": "2026-12-23T11:56:02.693Z",
+      "gates": [
+        {
+          "checks": [],
+          "details": [],
+          "gate": "criteria",
+          "ok": true,
+          "summary": "2 criteria bound to existing checks"
+        },
+        {
+          "checks": [
+            {
+              "command": "grep -q '^const MAX_CLI_SIZE_KB = 335;$' packages/sisyphus/build.ts && grep -q '^const MAX_STARTUP_MS = 100;$' packages/sisyphus/build.ts && grep -q '^const MAX_RSS_MB = 52;$' packages/sisyphus/build.ts",
+              "durationMs": 31,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "budget",
+              "ok": true,
+              "outputSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "outputTail": "",
+              "timedOut": false
+            },
+            {
+              "command": "bun --filter @r5n/sisyphus build",
+              "durationMs": 922,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "build",
+              "ok": true,
+              "outputSha256": "22296ce89b6adae32b31dc2648420ba7f40e158005b6a0b0dc39f9329cdfabfd",
+              "outputTail": "@r5n/sisyphus build: ✓ No type errors in 225 files [99.52ms]\n@r5n/sisyphus build: ✅ @r5n/sisyphus build successful (306.73 KB, 1 file)\n@r5n/sisyphus build:    ⏱️  @r5n/sisyphus --version: 54.2 ms, 30.3 MB peak RSS (best of 5)\n@r5n/sisyphus build: Exited with code 0",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "checks",
+          "ok": true,
+          "summary": "2 of 2 checks passed"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun check",
+              "durationMs": 768,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[0]",
+              "ok": true,
+              "outputSha256": "ea122846271de0d836b8ef01cf5df92893b9f4300bb821f0921596737644f27f",
+              "outputTail": "note: tsconfig.json has no files of its own. Checked the projects it references, like tsc -b.\n✓ No type errors in 1,555 files across 7 projects [1.89s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun biome check",
+              "durationMs": 2148,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[1]",
+              "ok": true,
+              "outputSha256": "52ca4863446d9a7dd35057d0409426a7acec357aeb9413fe7398ccf1e99f2e15",
+              "outputTail": "Checked 1410 files in 1832ms. No fixes applied.",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "invariants",
+          "ok": true,
+          "summary": "2 of 2 invariants passed"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "1 changed file inside the scope"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "locked",
+          "ok": true,
+          "summary": "0 locked files unchanged"
+        }
+      ],
+      "stage": "implement",
+      "testHashes": {},
+      "treeHash": "4abad67822814c68e48b7d8efb525536f9c41ffd"
+    },
+    {
+      "at": "2026-12-23T11:57:04.223Z",
+      "gates": [
+        {
+          "checks": [
+            {
+              "command": "claude -p {prompt} --tools Read,Grep,Glob --permission-mode dontAsk --strict-mcp-config --model opus",
+              "durationMs": 22378,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "review:claude",
+              "ok": true,
+              "outputSha256": "304031f6c965d7fac3f7745d895a2e399211d7ff312232f346f8ce738c23226d",
+              "outputTail": "{\"verdict\":\"pass\",\"findings\":[{\"severity\":\"minor\",\"file\":\".ari/designs/raise-the-sisyphus-bundle-budget-for-release-units.md\",\"line\":11,\"summary\":\"The design says the only other mention of the 315 KB budget is the #205 entry in packages/sisyphus/CHANGELOG.md. The same entry also appears in CHANGELOG.md:276, packages/ariadne/CHANGELOG.md:207 and an archived stone under .sisyphus/released/. All of these are history, so the conclusion that no other file pins the live budget still holds; only the wording is inaccurate.\"},{\"severity\":\"info\",\"file\":\".ari/tasks/raise-the-sisyphus-bundle-budget-for-release-units.md\",\"line\":31,\"summary\":\"The contract says the build prints the bundle size against the budget, but on success tools/builder/index.ts:141 prints only the size; the budget appears only in the error when it is exceeded. The budget check greps the constants directly, so verification is unaffected.\"},{\"severity\":\"info\",\"file\":\"packages/sisyphus/build.ts\",\"line\":4,\"summary\":\"The recorded build evidence shows the current bundle at 306.73 KB, so until #213 merges the new cap leaves about 28 KB of headroom rather than the 16 KB the design cites. This is temporary and follows from the value the contract requires.\"}]}",
+              "timedOut": false
+            }
+          ],
+          "details": [
+            "minor .ari/designs/raise-the-sisyphus-bundle-budget-for-release-units.md:11: The design says the only other mention of the 315 KB budget is the #205 entry in packages/sisyphus/CHANGELOG.md. The same entry also appears in CHANGELOG.md:276, packages/ariadne/CHANGELOG.md:207 and an archived stone under .sisyphus/released/. All of these are history, so the conclusion that no other file pins the live budget still holds; only the wording is inaccurate.",
+            "info .ari/tasks/raise-the-sisyphus-bundle-budget-for-release-units.md:31: The contract says the build prints the bundle size against the budget, but on success tools/builder/index.ts:141 prints only the size; the budget appears only in the error when it is exceeded. The budget check greps the constants directly, so verification is unaffected.",
+            "info packages/sisyphus/build.ts:4: The recorded build evidence shows the current bundle at 306.73 KB, so until #213 merges the new cap leaves about 28 KB of headroom rather than the 16 KB the design cites. This is temporary and follows from the value the contract requires."
+          ],
+          "gate": "review",
+          "ok": true,
+          "summary": "the review agent claude passed the change"
+        },
+        {
+          "checks": [
+            {
+              "command": "grep -q '^const MAX_CLI_SIZE_KB = 335;$' packages/sisyphus/build.ts && grep -q '^const MAX_STARTUP_MS = 100;$' packages/sisyphus/build.ts && grep -q '^const MAX_RSS_MB = 52;$' packages/sisyphus/build.ts",
+              "durationMs": 33,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "budget",
+              "ok": true,
+              "outputSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "outputTail": "",
+              "timedOut": false
+            },
+            {
+              "command": "bun --filter @r5n/sisyphus build",
+              "durationMs": 1016,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "build",
+              "ok": true,
+              "outputSha256": "dbced1f2c0383d3236859c9632962fcfb7584a9d8b9eb86e70bc0668bf72f3c4",
+              "outputTail": "@r5n/sisyphus build: ✓ No type errors in 225 files [235.62ms]\n@r5n/sisyphus build: ✅ @r5n/sisyphus build successful (306.73 KB, 1 file)\n@r5n/sisyphus build:    ⏱️  @r5n/sisyphus --version: 74.5 ms, 31.2 MB peak RSS (best of 5)\n@r5n/sisyphus build: Exited with code 0",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "checks",
+          "ok": true,
+          "summary": "2 of 2 checks passed"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun check",
+              "durationMs": 882,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[0]",
+              "ok": true,
+              "outputSha256": "c0a3496ebebe7f844e4d1bf41158b070f051e1f248457f48a20868932c5e02dd",
+              "outputTail": "note: tsconfig.json has no files of its own. Checked the projects it references, like tsc -b.\n✓ No type errors in 1,555 files across 7 projects [3.32s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun biome check",
+              "durationMs": 3255,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[1]",
+              "ok": true,
+              "outputSha256": "5bbb369bc9945e98516375c8e3754471507daa49ad12c9c4f13af9c5ac52ebe4",
+              "outputTail": "Checked 1410 files in 2s. No fixes applied.",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "invariants",
+          "ok": true,
+          "summary": "2 of 2 invariants passed"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "1 changed file inside the scope"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "locked",
+          "ok": true,
+          "summary": "0 locked files unchanged"
+        }
+      ],
+      "stage": "review",
+      "testHashes": {},
+      "treeHash": "4abad67822814c68e48b7d8efb525536f9c41ffd"
+    }
+  ],
+  "gatesHash": "8df452e3eacb7c84eaedfe04a1f297cb4f01dfcbb823373de3783173e1972122",
+  "history": [
+    {
+      "at": "2026-12-23T11:53:14.064Z",
+      "by": null,
+      "detail": null,
+      "stage": null,
+      "type": "created"
+    },
+    {
+      "at": "2026-12-23T11:53:38.369Z",
+      "by": null,
+      "detail": null,
+      "stage": null,
+      "type": "ready"
+    },
+    {
+      "at": "2026-12-23T11:53:38.800Z",
+      "by": null,
+      "detail": "e78b843492c9a7f4ee558c16611afbee97b9d034",
+      "stage": null,
+      "type": "started"
+    },
+    {
+      "at": "2026-12-23T11:55:48.571Z",
+      "by": null,
+      "detail": null,
+      "stage": "design",
+      "type": "advanced"
+    },
+    {
+      "at": "2026-12-23T11:56:02.693Z",
+      "by": null,
+      "detail": null,
+      "stage": "implement",
+      "type": "advanced"
+    },
+    {
+      "at": "2026-12-23T11:57:04.223Z",
+      "by": null,
+      "detail": null,
+      "stage": "review",
+      "type": "done"
+    }
+  ],
+  "id": "raise-the-sisyphus-bundle-budget-for-release-units",
+  "journalStats": {
+    "check": 3,
+    "done": 3,
+    "failedAttempts": 0,
+    "foldedDigest": 226290729829734
+  },
+  "knowledgeUsed": [],
+  "lastFailure": null,
+  "lockHashes": {},
+  "notes": [],
+  "question": null,
+  "stage": 2,
+  "stageTestHashes": {},
+  "status": "done"
+}

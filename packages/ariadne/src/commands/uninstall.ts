@@ -19,10 +19,11 @@ import { executeUninstall } from "../services/uninstall/execute";
 import { keptByUninstall } from "../services/uninstall/kept";
 import { planUninstall, requireScopeFits, uninstallBases } from "../services/uninstall/plan";
 import type { UninstallKind, UninstallRow, UninstallSelection } from "../services/uninstall/types";
-import { projectRoot, requireOutsideRun } from "./shared";
+import { projectRoot, requireOutsideRun, requireTerminal } from "./shared";
 import { countsText, keptText, planText, renderUninstall, type UninstallReport } from "./uninstall-render";
 
 const NOTE_FORMAT = { format: (line: string) => line };
+const USER_UNINSTALL_COMMAND = "ari uninstall --scope user";
 
 const uninstallArgs = args({
   agent: { description: `Only these agents, comma-separated: ${INSTALL_AGENT_NAMES.join(", ")}`, type: "string" },
@@ -34,10 +35,14 @@ const uninstallArgs = args({
   },
   mcp: { description: "Remove the MCP server entries that ari 0.7 registered", type: "boolean" },
   scope: {
-    description: "Where ari 0.7 put its MCP server entries and skills: project or user (default: project)",
+    description:
+      "Where to remove from: project (default), or user, your home directory, which holds ari's user hooks and guidance and what ari 0.7 put there",
     type: "string",
   },
-  skills: { description: "Remove the skills that ari 0.7 installed", type: "boolean" },
+  skills: {
+    description: "Remove the skills that ari 0.7 installed, and at user scope ari's own skill",
+    type: "boolean",
+  },
   yes: { alias: "y", description: "Remove without asking", type: "boolean" },
 });
 
@@ -50,6 +55,7 @@ export const uninstall = defineCommand({
     "ari uninstall --yes",
     "ari uninstall --agent claude --yes",
     "ari uninstall --mcp --skills --scope user --yes",
+    "ari uninstall --scope user --dry-run",
   ],
   json: true,
   name: "uninstall",
@@ -65,6 +71,7 @@ async function runUninstall(ctx: UninstallContext): Promise<number> {
   const selection = selectionOf(ctx.args);
   const dryRun = ctx.args.dryRun === true;
   const yes = ctx.args.yes === true;
+  if (selection.scope === "user" && !dryRun) requireTerminal(USER_UNINSTALL_COMMAND, "remove", "removing");
   if (!ctx.interactive && !yes && !dryRun) throw cannotAsk();
   const visual = ctx.interactive;
   const root = selection.scope === "project" ? await projectRoot() : null;
@@ -144,6 +151,7 @@ function kindsOf(flags: UninstallContext["args"]): Set<UninstallKind> | undefine
     [flags.hooks, "hooks"],
     [flags.mcp, "mcp"],
     [flags.skills, "skill"],
+    [flags.skills, "user-skill"],
     [flags.gitHooks, "git"],
   ];
   const kinds = new Set(chosen.flatMap(([flag, kind]) => (flag === true ? [kind] : [])));

@@ -1,0 +1,339 @@
+{
+  "approvals": [],
+  "attempts": 0,
+  "base": "240ed7410e00be0df43e2ebc4a86e827693641dc",
+  "contractHash": "120802bc944812e2afb55163ebd5a369cd09e1f0961f5b8fc129cf4b0dae7f2e",
+  "evidence": [
+    {
+      "at": "2026-12-22T00:13:39.252Z",
+      "gates": [
+        {
+          "checks": [],
+          "details": [],
+          "gate": "artifact",
+          "ok": true,
+          "summary": ".ari/designs/register-ari-s-session-start-at-user-scope.md has 10107 bytes, 7 required sections filled, 5 criteria traced"
+        },
+        {
+          "checks": [
+            {
+              "command": "claude -p {prompt} --tools Read,Grep,Glob --permission-mode dontAsk --strict-mcp-config --model opus",
+              "durationMs": 56723,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "review:claude",
+              "ok": true,
+              "outputSha256": "b876018a3f1e723ae858e407d0c778ef543f18ecbd0722c9e0ec265c6fe5f0e2",
+              "outputTail": "{\"verdict\":\"pass\",\"findings\":[{\"severity\":\"minor\",\"file\":\"packages/ariadne/src/services/integrations/file-view.ts\",\"line\":14,\"summary\":\"The design keeps the last path component so that writes to a symlinked user settings file go through the link. It does not say how deletion works. diskView.remove calls rmSync(realpathSync(path)), so when ari deletes an edited ~/.copilot/hooks/ari.json that is a link (for example into a dotfiles repository), it removes the link's target and leaves a dangling link. The design or its tests should say whether deletion follows the link or removes the link itself.\"},{\"severity\":\"info\",\"file\":\".ari/designs/register-ari-s-session-start-at-user-scope.md\",\"line\":null,\"summary\":\"Only Copilot's remove returns null when no hook remains. If ari created ~/.cursor/hooks.json and the person edited it later, removal falls back to stripping the entries. withRegistrations then leaves a stub that holds only \\\"version\\\": 1 in the person's home. This matches how project files behave, but the design should mention it so the later uninstall task does not treat it as a leftover.\"},{\"severity\":\"info\",\"file\":\"packages/ariadne/src/services/hooks/install.ts\",\"line\":177,\"summary\":\"mergeEvent replaces an entry in place only when the command text matches command(event) exactly. A later template bump that keeps the ARI_HOOK_SCOPE marker is still recognised as ari's and removed, but the new entry is appended at the end of the event's list instead of taking the old one's place. That is harmless, but it changes the file's order, and Codex will ask for a /hooks review anyway.\"}]}",
+              "timedOut": false
+            }
+          ],
+          "details": [
+            "minor packages/ariadne/src/services/integrations/file-view.ts:14: The design keeps the last path component so that writes to a symlinked user settings file go through the link. It does not say how deletion works. diskView.remove calls rmSync(realpathSync(path)), so when ari deletes an edited ~/.copilot/hooks/ari.json that is a link (for example into a dotfiles repository), it removes the link's target and leaves a dangling link. The design or its tests should say whether deletion follows the link or removes the link itself.",
+            "info .ari/designs/register-ari-s-session-start-at-user-scope.md: Only Copilot's remove returns null when no hook remains. If ari created ~/.cursor/hooks.json and the person edited it later, removal falls back to stripping the entries. withRegistrations then leaves a stub that holds only \"version\": 1 in the person's home. This matches how project files behave, but the design should mention it so the later uninstall task does not treat it as a leftover.",
+            "info packages/ariadne/src/services/hooks/install.ts:177: mergeEvent replaces an entry in place only when the command text matches command(event) exactly. A later template bump that keeps the ARI_HOOK_SCOPE marker is still recognised as ari's and removed, but the new entry is appended at the end of the event's list instead of taking the old one's place. That is harmless, but it changes the file's order, and Codex will ask for a /hooks review anyway."
+          ],
+          "gate": "review",
+          "ok": true,
+          "summary": "the review agent claude passed the change"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "0 changed files inside the scope"
+        }
+      ],
+      "stage": "design",
+      "testHashes": {},
+      "treeHash": "ba227fbe6973653507e99074b65c0c4148f82de4"
+    },
+    {
+      "at": "2026-12-22T00:18:42.864Z",
+      "gates": [
+        {
+          "checks": [],
+          "details": [],
+          "gate": "criteria",
+          "ok": true,
+          "summary": "5 criteria bound to existing checks"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun test packages/ariadne/tests/hooks/user-hooks.test.ts --timeout 30000",
+              "durationMs": 75,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "user",
+              "ok": true,
+              "outputSha256": "fa5abceace09e6085d29ff2e4205a9fd69eafc4b28986e6b5c30c7c917961ffd",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n\n 44 pass\n 0 fail\n 158 expect() calls\nRan 44 tests across 1 file. [61.00ms]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/cli/install.test.ts packages/ariadne/tests/cli/uninstall.test.ts packages/ariadne/tests/cli/hooks.test.ts packages/ariadne/tests/cli/legacy-integrations.test.ts packages/ariadne/tests/services/install-apply.test.ts --timeout 30000",
+              "durationMs": 94813,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "project",
+              "ok": true,
+              "outputSha256": "b9c0a374f6753e24c8d093761695e5cd2a057df3027a8a528c66f3c6763d0f50",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n\n 109 pass\n 0 fail\n 469 expect() calls\nRan 109 tests across 5 files. [94.80s]",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "checks",
+          "ok": true,
+          "summary": "2 of 2 checks passed"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun check",
+              "durationMs": 225,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[0]",
+              "ok": true,
+              "outputSha256": "3665b62f53c4e1b931b4ceb53863ac42461234494f3b414db3788e88740acdbb",
+              "outputTail": "note: tsconfig.json has no files of its own. Checked the projects it references, like tsc -b.\n✓ No type errors in 1,548 files across 7 projects [421.03ms]",
+              "timedOut": false
+            },
+            {
+              "command": "bun biome check packages/ariadne",
+              "durationMs": 578,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[1]",
+              "ok": true,
+              "outputSha256": "756903249560247377ed5a57f21a2e0474c6ae672ac94cdd21e90625a3aa796f",
+              "outputTail": "Checked 625 files in 473ms. No fixes applied.",
+              "timedOut": false
+            },
+            {
+              "command": "bun run lint:size",
+              "durationMs": 148,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[2]",
+              "ok": true,
+              "outputSha256": "ae02205c53ede4a4aa89a26e896e5191338b10cb8813681a2f22e68bae3b39c3",
+              "outputTail": "$ bun tools/scripts/check-file-size.ts\nChecked 1303 tracked TypeScript files; none exceeds 1000 lines.",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "invariants",
+          "ok": true,
+          "summary": "3 of 3 invariants passed"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "3 changed files inside the scope"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "locked",
+          "ok": true,
+          "summary": "3 locked files unchanged"
+        }
+      ],
+      "stage": "implement",
+      "testHashes": {
+        "packages/ariadne/tests/hooks/user-hooks.test.ts": "ab1836fa6c9cdab660a9b33fadbffb32baf796aee2f0e1a3cc2b10fd54decdc7"
+      },
+      "treeHash": "f61cccd49ad37a10908b6d1af0809acdca7c8b40"
+    },
+    {
+      "at": "2026-12-22T00:20:55.117Z",
+      "gates": [
+        {
+          "checks": [
+            {
+              "command": "claude -p {prompt} --tools Read,Grep,Glob --permission-mode dontAsk --strict-mcp-config --model opus",
+              "durationMs": 37350,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "review:claude",
+              "ok": true,
+              "outputSha256": "e90de73320e6d8e378f3698f854fa96c73a2ca8029d34b8b7272a7d6350778ed",
+              "outputTail": "{\"verdict\":\"pass\",\"findings\":[{\"severity\":\"minor\",\"file\":\"packages/ariadne/tests/hooks/user-hooks.test.ts\",\"line\":205,\"summary\":\"AC-3 says removing the project entries must leave the user entries. The test never checks this: it never runs the project removal (agentHooksFile(...).remove or uninstallAgentHooks) on a file that holds both scopes. It only checks that agentHooksText renders that file again unchanged, which is a different property. Reading the code, the behaviour is correct, because projectSet only owns values that start with 'ari hook <agent> ' and every user value starts with 'command -v' or 'sh -c'. Still, the test should pin it, for example by checking that the project removal of `both` gives exactly userHooksText(agent, null).\"},{\"severity\":\"info\",\"file\":\"packages/ariadne/src/services/hooks/user-hooks.ts\",\"line\":113,\"summary\":\"userHooksText and userHooksInText build the hook set from the file location under process.env. That location only appears in malformed-file error messages, so the rendered output does not depend on the environment, but an error can name a path other than the one the caller works on. Taking an env parameter, or a neutral label, would make those messages more accurate.\"},{\"severity\":\"info\",\"file\":\"packages/ariadne/src/services/hooks/install.ts\",\"line\":52,\"summary\":\"Behaviour is unchanged by inspection. projectSet gives the same command, handler, owns prefix, file and layout that the old adapter-based helpers used. The project remove path, withoutHookSet followed by withoutRecordedKeys, matches the old withRegistrations(..., []) path. The user and project matchers are disjoint, as the contract requires.\"}]}",
+              "timedOut": false
+            }
+          ],
+          "details": [
+            "minor packages/ariadne/tests/hooks/user-hooks.test.ts:205: AC-3 says removing the project entries must leave the user entries. The test never checks this: it never runs the project removal (agentHooksFile(...).remove or uninstallAgentHooks) on a file that holds both scopes. It only checks that agentHooksText renders that file again unchanged, which is a different property. Reading the code, the behaviour is correct, because projectSet only owns values that start with 'ari hook <agent> ' and every user value starts with 'command -v' or 'sh -c'. Still, the test should pin it, for example by checking that the project removal of `both` gives exactly userHooksText(agent, null).",
+            "info packages/ariadne/src/services/hooks/user-hooks.ts:113: userHooksText and userHooksInText build the hook set from the file location under process.env. That location only appears in malformed-file error messages, so the rendered output does not depend on the environment, but an error can name a path other than the one the caller works on. Taking an env parameter, or a neutral label, would make those messages more accurate.",
+            "info packages/ariadne/src/services/hooks/install.ts:52: Behaviour is unchanged by inspection. projectSet gives the same command, handler, owns prefix, file and layout that the old adapter-based helpers used. The project remove path, withoutHookSet followed by withoutRecordedKeys, matches the old withRegistrations(..., []) path. The user and project matchers are disjoint, as the contract requires."
+          ],
+          "gate": "review",
+          "ok": true,
+          "summary": "the review agent claude passed the change"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun test packages/ariadne/tests/hooks/user-hooks.test.ts --timeout 30000",
+              "durationMs": 76,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "user",
+              "ok": true,
+              "outputSha256": "12678f5975c4f26ebc2ecec66e8bdce77f9dc3264d68f5459f1bb513ec7e8401",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n\n 44 pass\n 0 fail\n 158 expect() calls\nRan 44 tests across 1 file. [63.00ms]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/cli/install.test.ts packages/ariadne/tests/cli/uninstall.test.ts packages/ariadne/tests/cli/hooks.test.ts packages/ariadne/tests/cli/legacy-integrations.test.ts packages/ariadne/tests/services/install-apply.test.ts --timeout 30000",
+              "durationMs": 92167,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "project",
+              "ok": true,
+              "outputSha256": "a6b183d06fbe4d2e1a102dbd48f5c182956d557bb8fdc5d010318ebd9e39939c",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n\n 109 pass\n 0 fail\n 469 expect() calls\nRan 109 tests across 5 files. [92.15s]",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "checks",
+          "ok": true,
+          "summary": "2 of 2 checks passed"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun check",
+              "durationMs": 139,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[0]",
+              "ok": true,
+              "outputSha256": "957a883a786c6feffc8994ffde03cfdb3aed6ef16a61d2919bcc72c223526eba",
+              "outputTail": "note: tsconfig.json has no files of its own. Checked the projects it references, like tsc -b.\n✓ No type errors in 1,548 files across 7 projects [268.09ms]",
+              "timedOut": false
+            },
+            {
+              "command": "bun biome check packages/ariadne",
+              "durationMs": 333,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[1]",
+              "ok": true,
+              "outputSha256": "7c7dc790b83f562533a124d49acfde1e5dd2b2a078b5384fe5cb4d6f16f3ea6e",
+              "outputTail": "Checked 625 files in 257ms. No fixes applied.",
+              "timedOut": false
+            },
+            {
+              "command": "bun run lint:size",
+              "durationMs": 122,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[2]",
+              "ok": true,
+              "outputSha256": "ae02205c53ede4a4aa89a26e896e5191338b10cb8813681a2f22e68bae3b39c3",
+              "outputTail": "$ bun tools/scripts/check-file-size.ts\nChecked 1303 tracked TypeScript files; none exceeds 1000 lines.",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "invariants",
+          "ok": true,
+          "summary": "3 of 3 invariants passed"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "3 changed files inside the scope"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "locked",
+          "ok": true,
+          "summary": "3 locked files unchanged"
+        }
+      ],
+      "stage": "review",
+      "testHashes": {
+        "packages/ariadne/tests/hooks/user-hooks.test.ts": "ab1836fa6c9cdab660a9b33fadbffb32baf796aee2f0e1a3cc2b10fd54decdc7"
+      },
+      "treeHash": "f61cccd49ad37a10908b6d1af0809acdca7c8b40"
+    }
+  ],
+  "gatesHash": "8df452e3eacb7c84eaedfe04a1f297cb4f01dfcbb823373de3783173e1972122",
+  "history": [
+    {
+      "at": "2026-12-22T00:10:16.322Z",
+      "by": null,
+      "detail": null,
+      "stage": null,
+      "type": "created"
+    },
+    {
+      "at": "2026-12-22T00:10:50.451Z",
+      "by": null,
+      "detail": null,
+      "stage": null,
+      "type": "ready"
+    },
+    {
+      "at": "2026-12-22T00:10:50.536Z",
+      "by": null,
+      "detail": "240ed7410e00be0df43e2ebc4a86e827693641dc",
+      "stage": null,
+      "type": "started"
+    },
+    {
+      "at": "2026-12-22T00:13:39.252Z",
+      "by": null,
+      "detail": null,
+      "stage": "design",
+      "type": "advanced"
+    },
+    {
+      "at": "2026-12-22T00:18:42.864Z",
+      "by": null,
+      "detail": null,
+      "stage": "implement",
+      "type": "advanced"
+    },
+    {
+      "at": "2026-12-22T00:20:55.117Z",
+      "by": null,
+      "detail": null,
+      "stage": "review",
+      "type": "done"
+    }
+  ],
+  "id": "register-ari-s-session-start-at-user-scope",
+  "journalStats": {
+    "check": 2,
+    "done": 3,
+    "failedAttempts": 0,
+    "foldedDigest": 171743857326807
+  },
+  "knowledgeUsed": [],
+  "lastFailure": null,
+  "lockHashes": {
+    "packages/ariadne/src/services/hooks/adapters.ts": "c7a4c7d3476f94fc6502040d4f84cb736cbcfc58ad291c329636b70a08642c76",
+    "packages/ariadne/src/services/hooks/types.ts": "bb38ab746ce14289c2c309688a288ac6d8aec50bfd0e4bb0eb7fde0495a57cfb",
+    "packages/ariadne/tests/fixtures/ari-0.7/hooks.ts": "f425f593224508362064466c9f8df0ba1312bdd0573152bd7bdbc9f9f09002c2"
+  },
+  "notes": [],
+  "question": null,
+  "stage": 2,
+  "stageTestHashes": {
+    "packages/ariadne/tests/hooks/user-hooks.test.ts": "ab1836fa6c9cdab660a9b33fadbffb32baf796aee2f0e1a3cc2b10fd54decdc7"
+  },
+  "status": "done"
+}

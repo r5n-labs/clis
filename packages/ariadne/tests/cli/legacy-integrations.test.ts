@@ -13,6 +13,7 @@ import {
 } from "../helpers/ari-0.7";
 import { type AriResult, ari } from "../helpers/cli";
 import { createRepo, perTestRepo } from "../helpers/git-repo";
+import { ariAtHome } from "../helpers/user-scope";
 
 type Check = { name: string; status: string; detail: string; hint: string | null };
 type Doctor = { checks: Check[] };
@@ -67,7 +68,7 @@ function receipts(scope: LegacyScope): (string | null)[] {
 
 async function uninstall(scope: LegacyScope): Promise<AriResult> {
   const where = scope === "user" ? ["--scope", "user"] : [];
-  return ari(repo, ["uninstall", "--mcp", "--skills", ...where, "--yes"]);
+  return ariAtHome(repo, ["uninstall", "--mcp", "--skills", ...where, "--yes"]);
 }
 
 function expectRestored(scope: LegacyScope, before: Readonly<Record<string, string>>): void {

@@ -1,0 +1,367 @@
+{
+  "approvals": [],
+  "attempts": 0,
+  "base": "aa1ae9de73952591fa3cc1635e0ec184ce58e9de",
+  "contractHash": "501f2f63625d72685c39500293272625b255d9220573a1fbc03b4717758fc901",
+  "evidence": [
+    {
+      "at": "2026-12-22T00:25:24.119Z",
+      "gates": [
+        {
+          "checks": [],
+          "details": [],
+          "gate": "artifact",
+          "ok": true,
+          "summary": ".ari/designs/answer-a-user-scope-session-start-step-aside.md has 10226 bytes, 7 required sections filled, 6 criteria traced"
+        },
+        {
+          "checks": [
+            {
+              "command": "claude -p {prompt} --tools Read,Grep,Glob --permission-mode dontAsk --strict-mcp-config --model opus",
+              "durationMs": 61085,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "review:claude",
+              "ok": true,
+              "outputSha256": "29a67fc1487e57f64d5c86e86225486a36a26cdfddffd66d908ec532a212aa1e",
+              "outputTail": "{\"verdict\":\"pass\",\"findings\":[{\"severity\":\"minor\",\"file\":\".ari/designs/answer-a-user-scope-session-start-step-aside.md\",\"line\":60,\"summary\":\"The design does not say which cwd `stepsAside` and `markSeen` receive. Cursor runs user hooks from `~/.cursor/` with no payload `cwd` (docs/agents-user-scope.md:71). Both functions must therefore take the `input.cwd` that the host adapter parses from `workspace_roots`, not the process cwd that `respondToHook` gets. With the process cwd, a real Cursor session never finds the root, so the copy never steps aside and `seen.json` is never written. A test that runs the subprocess inside the repository would not catch this. The design should name the parsed `input.cwd`, and the Cursor-payload test should run with the subprocess cwd outside the repository.\"},{\"severity\":\"minor\",\"file\":\".ari/designs/answer-a-user-scope-session-start-step-aside.md\",\"line\":51,\"summary\":\"For Codex the design gives \\\"no\\\" for a missing `config.toml` and \\\"unknown\\\" for one that fails to parse. It does not cover a file that exists but cannot be read (permissions, or a directory at that path). AC-2 requires an unreadable `config.toml` to step aside. The design should say that any read error other than ENOENT gives \\\"unknown\\\".\"},{\"severity\":\"minor\",\"file\":\".ari/designs/answer-a-user-scope-session-start-step-aside.md\",\"line\":64,\"summary\":\"The design puts the new user-scope branch in `respondToHook` but does not say whether it sits inside the existing try/catch. A throw from parsing, `userHost` or a trust read must still give the allow answer with a warning on session start, as other non-permission events do now. The design should state that the branch runs inside that guard.\"},{\"severity\":\"info\",\"file\":\".ari/designs/answer-a-user-scope-session-start-step-aside.md\",\"line\":9,\"summary\":\"In Cursor, both the Cursor user copy (`~/.cursor/hooks.json`, user-hooks.ts:78) and the imported Claude user copy run. In a repository without ari's project hooks, each gives Cursor's `additional_context`, so Cursor still gets a double answer. AC-1 accepts this, but the Risks section should record it so that the setup-check or doctor task can pick it up.\"},{\"severity\":\"info\",\"file\":\".ari/designs/answer-a-user-scope-session-start-step-aside.md\",\"line\":56,\"summary\":\"The Gemini trust read covers only the user settings. A system settings file (for example via `GEMINI_CLI_SYSTEM_SETTINGS_PATH`) can also set `security.folderTrust.enabled`. Missing it there only means an undecided result where a definite one was possible, so the impact is small; the design could list it as a known gap.\"}]}",
+              "timedOut": false
+            }
+          ],
+          "details": [
+            "minor .ari/designs/answer-a-user-scope-session-start-step-aside.md:60: The design does not say which cwd `stepsAside` and `markSeen` receive. Cursor runs user hooks from `~/.cursor/` with no payload `cwd` (docs/agents-user-scope.md:71). Both functions must therefore take the `input.cwd` that the host adapter parses from `workspace_roots`, not the process cwd that `respondToHook` gets. With the process cwd, a real Cursor session never finds the root, so the copy never steps aside and `seen.json` is never written. A test that runs the subprocess inside the repository would not catch this. The design should name the parsed `input.cwd`, and the Cursor-payload test should run with the subprocess cwd outside the repository.",
+            "minor .ari/designs/answer-a-user-scope-session-start-step-aside.md:51: For Codex the design gives \"no\" for a missing `config.toml` and \"unknown\" for one that fails to parse. It does not cover a file that exists but cannot be read (permissions, or a directory at that path). AC-2 requires an unreadable `config.toml` to step aside. The design should say that any read error other than ENOENT gives \"unknown\".",
+            "minor .ari/designs/answer-a-user-scope-session-start-step-aside.md:64: The design puts the new user-scope branch in `respondToHook` but does not say whether it sits inside the existing try/catch. A throw from parsing, `userHost` or a trust read must still give the allow answer with a warning on session start, as other non-permission events do now. The design should state that the branch runs inside that guard.",
+            "info .ari/designs/answer-a-user-scope-session-start-step-aside.md:9: In Cursor, both the Cursor user copy (`~/.cursor/hooks.json`, user-hooks.ts:78) and the imported Claude user copy run. In a repository without ari's project hooks, each gives Cursor's `additional_context`, so Cursor still gets a double answer. AC-1 accepts this, but the Risks section should record it so that the setup-check or doctor task can pick it up.",
+            "info .ari/designs/answer-a-user-scope-session-start-step-aside.md:56: The Gemini trust read covers only the user settings. A system settings file (for example via `GEMINI_CLI_SYSTEM_SETTINGS_PATH`) can also set `security.folderTrust.enabled`. Missing it there only means an undecided result where a definite one was possible, so the impact is small; the design could list it as a known gap."
+          ],
+          "gate": "review",
+          "ok": true,
+          "summary": "the review agent claude passed the change"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "0 changed files inside the scope"
+        }
+      ],
+      "stage": "design",
+      "testHashes": {},
+      "treeHash": "26547eb67300cce042a4a71d3a625139c0744f04"
+    },
+    {
+      "at": "2026-12-22T08:53:59.504Z",
+      "gates": [
+        {
+          "checks": [],
+          "details": [],
+          "gate": "criteria",
+          "ok": true,
+          "summary": "6 criteria bound to existing checks"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun test packages/ariadne/tests/hooks/user-scope.test.ts --timeout 30000",
+              "durationMs": 12505,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "user",
+              "ok": true,
+              "outputSha256": "d48c044eb9b4a178f1ff6fd5fc1d10da77fff58bfcc373035bcd0bacc8df89e4",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n\n 23 pass\n 0 fail\n 65 expect() calls\nRan 23 tests across 1 file. [12.49s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/hooks/session-start.test.ts packages/ariadne/tests/cli/hooks.test.ts packages/ariadne/tests/hooks/projects.test.ts packages/ariadne/tests/hooks/projects-git-free.test.ts --timeout 30000",
+              "durationMs": 101576,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "hooks",
+              "ok": true,
+              "outputSha256": "0b18a7f12205d88540f92239dc66107cd6cc147c63a213e2d12ee9a5f4fd6d78",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n\n 106 pass\n 0 fail\n 375 expect() calls\nRan 106 tests across 4 files. [101.56s]",
+              "timedOut": false
+            },
+            {
+              "command": "grep -q \"^### User-scope hooks\" packages/ariadne/docs/design.md && bun test packages/ariadne/tests/cli/command-drift.test.ts --timeout 30000",
+              "durationMs": 1118,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "docs",
+              "ok": true,
+              "outputSha256": "49d4f203a8681b5065615a33f81a1d42b7c2a338083b472c770025c73deaabbe",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n\n 11 pass\n 0 fail\n 50 expect() calls\nRan 11 tests across 1 file. [1103.00ms]",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "checks",
+          "ok": true,
+          "summary": "3 of 3 checks passed"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun check",
+              "durationMs": 126,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[0]",
+              "ok": true,
+              "outputSha256": "8fc7dc8124165693e27b08e6ffec06b7cd628b7523a0ad41cbdb7de9f857e358",
+              "outputTail": "note: tsconfig.json has no files of its own. Checked the projects it references, like tsc -b.\n✓ No type errors in 1,550 files across 7 projects [239.18ms]",
+              "timedOut": false
+            },
+            {
+              "command": "bun biome check packages/ariadne",
+              "durationMs": 322,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[1]",
+              "ok": true,
+              "outputSha256": "8ad1fca3ba36ee85c68fc25a3b7942dd42cad84a747162c2b4f960422206de67",
+              "outputTail": "Checked 627 files in 254ms. No fixes applied.",
+              "timedOut": false
+            },
+            {
+              "command": "bun run lint:size",
+              "durationMs": 116,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[2]",
+              "ok": true,
+              "outputSha256": "43645e13322ade4c9400d7189210fb064618ba3994b271f226e5eeed3aca2ebf",
+              "outputTail": "$ bun tools/scripts/check-file-size.ts\nChecked 1305 tracked TypeScript files; none exceeds 1000 lines.",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "invariants",
+          "ok": true,
+          "summary": "3 of 3 invariants passed"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "5 changed files inside the scope"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "locked",
+          "ok": true,
+          "summary": "7 locked files unchanged"
+        }
+      ],
+      "stage": "implement",
+      "testHashes": {
+        "packages/ariadne/tests/hooks/user-scope.test.ts": "b1cdbef889f2fdf49d48cd3fd8581eec9d15adca33856643a009b175357737f9"
+      },
+      "treeHash": "4129d558f36de3e0689564f8f494037917a231f1"
+    },
+    {
+      "at": "2026-12-22T08:56:48.615Z",
+      "gates": [
+        {
+          "checks": [
+            {
+              "command": "claude -p {prompt} --tools Read,Grep,Glob --permission-mode dontAsk --strict-mcp-config --model opus",
+              "durationMs": 32590,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "review:claude",
+              "ok": true,
+              "outputSha256": "e07fcaeddddc00475b9dd8324b8d9e941d7d8955981fa2d50a1ed36a7536519e",
+              "outputTail": "{\"verdict\":\"pass\",\"findings\":[{\"severity\":\"minor\",\"file\":\"packages/ariadne/tests/hooks/user-scope.test.ts\",\"line\":130,\"summary\":\"Both payloads in the Cursor test carry workspace_roots, so the cursor_version branch of userHost is never exercised on its own. Removing \\\"cursor_version\\\" from CURSOR_FIELDS would leave every test green, although AC-1 names either field as sufficient. Add a payload with cursor_version and cwd but no workspace_roots.\"},{\"severity\":\"minor\",\"file\":\"packages/ariadne/src/services/hooks/user-scope.ts\",\"line\":49,\"summary\":\"The Codex trust lookup tries the root only in its canonical spelling, because root comes from repositoryRootOf(canonicalPath(cwd)). The design says the root is tried 'canonical, then as given'. If config.toml trusts the repository through a symlinked path and the session starts in a subdirectory, the entry is missed and the context is given twice. This is the safe direction (a repeat, never silence).\"},{\"severity\":\"info\",\"file\":\"packages/ariadne/src/services/hooks/user-scope.ts\",\"line\":58,\"summary\":\"A seen.json time in the future (after a clock correction, for example) makes now - last negative, so it counts as younger than an hour and is not refreshed until the clock passes it. The marker is only a hint, so the effect is limited to a misleading liveness time.\"}]}",
+              "timedOut": false
+            }
+          ],
+          "details": [
+            "minor packages/ariadne/tests/hooks/user-scope.test.ts:130: Both payloads in the Cursor test carry workspace_roots, so the cursor_version branch of userHost is never exercised on its own. Removing \"cursor_version\" from CURSOR_FIELDS would leave every test green, although AC-1 names either field as sufficient. Add a payload with cursor_version and cwd but no workspace_roots.",
+            "minor packages/ariadne/src/services/hooks/user-scope.ts:49: The Codex trust lookup tries the root only in its canonical spelling, because root comes from repositoryRootOf(canonicalPath(cwd)). The design says the root is tried 'canonical, then as given'. If config.toml trusts the repository through a symlinked path and the session starts in a subdirectory, the entry is missed and the context is given twice. This is the safe direction (a repeat, never silence).",
+            "info packages/ariadne/src/services/hooks/user-scope.ts:58: A seen.json time in the future (after a clock correction, for example) makes now - last negative, so it counts as younger than an hour and is not refreshed until the clock passes it. The marker is only a hint, so the effect is limited to a misleading liveness time."
+          ],
+          "gate": "review",
+          "ok": true,
+          "summary": "the review agent claude passed the change"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun test packages/ariadne/tests/hooks/user-scope.test.ts --timeout 30000",
+              "durationMs": 10511,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "user",
+              "ok": true,
+              "outputSha256": "cdaedc30612df7c0b3121c3cee7af845cee86f0004795d188ea6b3e4d74aa467",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n\n 24 pass\n 0 fail\n 68 expect() calls\nRan 24 tests across 1 file. [10.50s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/hooks/session-start.test.ts packages/ariadne/tests/cli/hooks.test.ts packages/ariadne/tests/hooks/projects.test.ts packages/ariadne/tests/hooks/projects-git-free.test.ts --timeout 30000",
+              "durationMs": 83523,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "hooks",
+              "ok": true,
+              "outputSha256": "0058ba24b62812144b3ca70f057324bd6e79048189f80e0bfda642ad9809ae02",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n\n 106 pass\n 0 fail\n 375 expect() calls\nRan 106 tests across 4 files. [83.51s]",
+              "timedOut": false
+            },
+            {
+              "command": "grep -q \"^### User-scope hooks\" packages/ariadne/docs/design.md && bun test packages/ariadne/tests/cli/command-drift.test.ts --timeout 30000",
+              "durationMs": 1070,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "docs",
+              "ok": true,
+              "outputSha256": "25b5dc3b8e88cec92016670458dc7d17c942c3880d2a14afea1fc61a1ab6cc2f",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n\n 11 pass\n 0 fail\n 50 expect() calls\nRan 11 tests across 1 file. [1054.00ms]",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "checks",
+          "ok": true,
+          "summary": "3 of 3 checks passed"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun check",
+              "durationMs": 121,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[0]",
+              "ok": true,
+              "outputSha256": "9e7ac258da6a9ad26b8b7607e48db8d2381a4263f57dd0ab3085fe196bbd8cb8",
+              "outputTail": "note: tsconfig.json has no files of its own. Checked the projects it references, like tsc -b.\n✓ No type errors in 1,550 files across 7 projects [224.51ms]",
+              "timedOut": false
+            },
+            {
+              "command": "bun biome check packages/ariadne",
+              "durationMs": 298,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[1]",
+              "ok": true,
+              "outputSha256": "dc016bac706bbb3466ea0735cb3e8d9b2525b227414fb233cd62f501a12797d6",
+              "outputTail": "Checked 627 files in 227ms. No fixes applied.",
+              "timedOut": false
+            },
+            {
+              "command": "bun run lint:size",
+              "durationMs": 109,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[2]",
+              "ok": true,
+              "outputSha256": "43645e13322ade4c9400d7189210fb064618ba3994b271f226e5eeed3aca2ebf",
+              "outputTail": "$ bun tools/scripts/check-file-size.ts\nChecked 1305 tracked TypeScript files; none exceeds 1000 lines.",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "invariants",
+          "ok": true,
+          "summary": "3 of 3 invariants passed"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "5 changed files inside the scope"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "locked",
+          "ok": true,
+          "summary": "7 locked files unchanged"
+        }
+      ],
+      "stage": "review",
+      "testHashes": {
+        "packages/ariadne/tests/hooks/user-scope.test.ts": "3d555b66754a5441f7fc71cb5bf53ca0b25c82eff664ae659e736ad6d300d184"
+      },
+      "treeHash": "ff7681cfff6d21255ce767200a82cbb1494aa1c5"
+    }
+  ],
+  "gatesHash": "8df452e3eacb7c84eaedfe04a1f297cb4f01dfcbb823373de3783173e1972122",
+  "history": [
+    {
+      "at": "2026-12-22T00:21:47.527Z",
+      "by": null,
+      "detail": null,
+      "stage": null,
+      "type": "created"
+    },
+    {
+      "at": "2026-12-22T00:22:29.422Z",
+      "by": null,
+      "detail": null,
+      "stage": null,
+      "type": "ready"
+    },
+    {
+      "at": "2026-12-22T00:22:29.550Z",
+      "by": null,
+      "detail": "aa1ae9de73952591fa3cc1635e0ec184ce58e9de",
+      "stage": null,
+      "type": "started"
+    },
+    {
+      "at": "2026-12-22T00:25:24.119Z",
+      "by": null,
+      "detail": null,
+      "stage": "design",
+      "type": "advanced"
+    },
+    {
+      "at": "2026-12-22T08:53:59.504Z",
+      "by": null,
+      "detail": null,
+      "stage": "implement",
+      "type": "advanced"
+    },
+    {
+      "at": "2026-12-22T08:56:48.615Z",
+      "by": null,
+      "detail": null,
+      "stage": "review",
+      "type": "done"
+    }
+  ],
+  "id": "answer-a-user-scope-session-start-step-aside",
+  "journalStats": {
+    "check": 2,
+    "done": 3,
+    "failedAttempts": 0,
+    "foldedDigest": 158401910735461
+  },
+  "knowledgeUsed": [],
+  "lastFailure": null,
+  "lockHashes": {
+    "packages/ariadne/src/services/hooks/adapters.ts": "c7a4c7d3476f94fc6502040d4f84cb736cbcfc58ad291c329636b70a08642c76",
+    "packages/ariadne/src/services/hooks/policy.ts": "2072b082e5949bff25cdd248147eff5b838b060ce9c3ded6a197aedf2bbd5563",
+    "packages/ariadne/src/services/hooks/types.ts": "bb38ab746ce14289c2c309688a288ac6d8aec50bfd0e4bb0eb7fde0495a57cfb",
+    "packages/ariadne/src/services/hooks/user-hooks.ts": "88b30ba8647a71112f357125ec7f684ce6bfbce17d3185c7bb24f6869db9612a",
+    "packages/ariadne/src/services/trust/record.ts": "c1277e374aadc4f5fbb2fdfb3a75f36c16884b8be9eaddeffcc5765f2d465502",
+    "packages/ariadne/tests/cli/hooks.test.ts": "8408f7bef63e2aa5eb8e6a5a185e33effb209f252a4b662c55c7c9570b1ef441",
+    "packages/ariadne/tests/hooks/session-start.test.ts": "08759e1bee7164a823af278086bc9775132b1a9aa26b66c245a8bb0a4102121c"
+  },
+  "notes": [],
+  "question": null,
+  "stage": 2,
+  "stageTestHashes": {
+    "packages/ariadne/tests/hooks/user-scope.test.ts": "3d555b66754a5441f7fc71cb5bf53ca0b25c82eff664ae659e736ad6d300d184"
+  },
+  "status": "done"
+}

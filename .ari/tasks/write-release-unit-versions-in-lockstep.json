@@ -1,0 +1,374 @@
+{
+  "approvals": [],
+  "attempts": 1,
+  "base": "fe7d987d0d392b41caff47e760cbceb840b5a473",
+  "contractHash": "7f6e1d87e8e08949e962063cd83dc397e4132c106b40c41a62701f028c19b506",
+  "evidence": [
+    {
+      "at": "2026-12-23T09:13:23.576Z",
+      "gates": [
+        {
+          "checks": [],
+          "details": [],
+          "gate": "artifact",
+          "ok": true,
+          "summary": ".ari/designs/write-release-unit-versions-in-lockstep.md has 7388 bytes, 7 required sections filled, 5 criteria traced"
+        },
+        {
+          "checks": [
+            {
+              "command": "claude -p {prompt} --tools Read,Grep,Glob --permission-mode dontAsk --strict-mcp-config --model opus",
+              "durationMs": 67302,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "review:claude",
+              "ok": true,
+              "outputSha256": "d05793d2a0f252d17f2bd7a374a2ddbdaa473ed35a18d26031536cd39eb5ce28",
+              "outputTail": "{\"verdict\":\"pass\",\"findings\":[{\"severity\":\"minor\",\"file\":\".ari/designs/write-release-unit-versions-in-lockstep.md\",\"line\":35,\"summary\":\"The design does not say how `writeUnitVersion` handles two `versionFiles` entries that name the same path with different patterns. `parseUnit` in `commands/config.ts` does not reject this. If each entry's new content is computed from the original text and then written, the last write discards the earlier replacement and the file is left half bumped, which breaks AC-1. Collect the edits per file, or apply them cumulatively, and cover this in `release-unit-version.test.ts`.\"},{\"severity\":\"minor\",\"file\":\".ari/designs/write-release-unit-versions-in-lockstep.md\",\"line\":38,\"summary\":\"`preparedPackage` in `prepared-release.ts` (lines 100-106) already refuses when the launcher's version differs from `newVersion`, with the message `Package <name> is at ...`. AC-4 requires `Release unit <id> is not at <version>: ...` with every disagreeing location when any member disagrees, including the launcher. The design does not state the order: for unit packages, the unit check must run before the generic check or replace it.\"},{\"severity\":\"minor\",\"file\":\".ari/designs/write-release-unit-versions-in-lockstep.md\",\"line\":36,\"summary\":\"`PackageUpdater.updatePackage` delegates per package inside the `updateAll` loop. With several packages, those ahead of a mismatched unit are written before the lockstep assertion throws, although AC-2 says the refusal writes no file. The roll preflight covers `sis roll`, and `roll --pr` recovers with a hard reset, so the practical impact is small. Asserting every unit at the start of `updateAll`, before the first write, would meet the criterion directly.\"},{\"severity\":\"info\",\"file\":\".ari/designs/write-release-unit-versions-in-lockstep.md\",\"line\":37,\"summary\":\"The design does not say where the lockstep check sits in `listChecks`. AC-3 expects an uncommitted change to a version file to block the roll with `Release files have uncommitted changes`. `runPreflight` stops at the first failure, so the lockstep check should come after `assertOwnedPathsClean`; otherwise an uncommitted version edit is reported as `ReleaseUnitVersionMismatch`.\"}]}",
+              "timedOut": false
+            }
+          ],
+          "details": [
+            "minor .ari/designs/write-release-unit-versions-in-lockstep.md:35: The design does not say how `writeUnitVersion` handles two `versionFiles` entries that name the same path with different patterns. `parseUnit` in `commands/config.ts` does not reject this. If each entry's new content is computed from the original text and then written, the last write discards the earlier replacement and the file is left half bumped, which breaks AC-1. Collect the edits per file, or apply them cumulatively, and cover this in `release-unit-version.test.ts`.",
+            "minor .ari/designs/write-release-unit-versions-in-lockstep.md:38: `preparedPackage` in `prepared-release.ts` (lines 100-106) already refuses when the launcher's version differs from `newVersion`, with the message `Package <name> is at ...`. AC-4 requires `Release unit <id> is not at <version>: ...` with every disagreeing location when any member disagrees, including the launcher. The design does not state the order: for unit packages, the unit check must run before the generic check or replace it.",
+            "minor .ari/designs/write-release-unit-versions-in-lockstep.md:36: `PackageUpdater.updatePackage` delegates per package inside the `updateAll` loop. With several packages, those ahead of a mismatched unit are written before the lockstep assertion throws, although AC-2 says the refusal writes no file. The roll preflight covers `sis roll`, and `roll --pr` recovers with a hard reset, so the practical impact is small. Asserting every unit at the start of `updateAll`, before the first write, would meet the criterion directly.",
+            "info .ari/designs/write-release-unit-versions-in-lockstep.md:37: The design does not say where the lockstep check sits in `listChecks`. AC-3 expects an uncommitted change to a version file to block the roll with `Release files have uncommitted changes`. `runPreflight` stops at the first failure, so the lockstep check should come after `assertOwnedPathsClean`; otherwise an uncommitted version edit is reported as `ReleaseUnitVersionMismatch`."
+          ],
+          "gate": "review",
+          "ok": true,
+          "summary": "the review agent claude passed the change"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "0 changed files inside the scope"
+        }
+      ],
+      "stage": "design",
+      "testHashes": {},
+      "treeHash": "d4984413eb75d51dd000e98da43c9c69af36fe01"
+    },
+    {
+      "at": "2026-12-23T09:20:12.127Z",
+      "gates": [
+        {
+          "checks": [],
+          "details": [],
+          "gate": "criteria",
+          "ok": true,
+          "summary": "5 criteria bound to existing checks"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun test packages/sisyphus/tests/services/release-unit-version.test.ts --timeout 60000",
+              "durationMs": 194,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "unit-version",
+              "ok": true,
+              "outputSha256": "ecffe89eeffe350c9fac315b4e76ea178024a32e54548329a8ab55f1bde06f11",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n\n 8 pass\n 0 fail\n 21 expect() calls\nRan 8 tests across 1 file. [166.00ms]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/sisyphus/tests/commands/roll-release-unit-lockstep.test.ts --timeout 60000",
+              "durationMs": 11099,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "unit-roll",
+              "ok": true,
+              "outputSha256": "5a9b54b3741334c611c75e1e718c399bfb01449fa3a3df737a9847245f872906",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n│\n◇  Release: pending; Fix atlas\n│\n│  Packages:\n│    @fixture/atlas@0.9.0 => 0.9.1 🐛\n│    @fixture/foo@1.0.0 => 1.0.1 🐛\n│\n│  Changelog: yes\n│  Git tags: no\n│  NPM publish: no\n│  Push to remote: no\n│  Create release: no\n│\n◒  Updating package versions...\n◇  Package versions updated\n│\n◒  Generating changelogs...\n◇  Changelogs generated\n│\n◒  Creating release commit...\n◇  Release commit created\n│\n◇  Release complete ────────╮\n│                           │\n│  Released 2 package(s)    │\n│  Run sis check to verify  │\n│                           │\n├───────────────────────────╯\n│\n◇  Release: pending; Fix atlas\n│\n│  Packages:\n│    @fixture/atlas@0.9.0 => 0.9.1 🐛\n│    @fixture/foo@1.0.0 => 1.0.1 🐛\n│\n│  Changelog: yes\n│  Git tags: no\n│  NPM publish: no\n│  Push to remote: no\n│  Create release: no\n│\n●  Release PR: chore(release): @fixture/atlas@0.9.1, @fixture/foo@1.0.1\n│\n●  Packages: @fixture/atlas, @fixture/foo\n│\n◒  Applying release changes...\n◇  Release branch ready\n│\n◒  Creating PR...\n◇  PR #7 created\n│\n●\n│  Release PR created: https://example.invalid/pull/7\n\n 6 pass\n 0 fail\n 31 expect() calls\nRan 6 tests across 1 file. [11.06s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/sisyphus/tests/services/PackageUpdater.test.ts packages/sisyphus/tests/commands/roll-preflight.test.ts packages/sisyphus/tests/commands/roll-publish-refusal.test.ts packages/sisyphus/tests/commands/roll-pr.test.ts packages/sisyphus/tests/services/release-unit-discovery.test.ts packages/sisyphus/tests/services/release-orchestrator-flow.test.ts --timeout 60000",
+              "durationMs": 116024,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "unchanged",
+              "ok": true,
+              "outputSha256": "f69dae9c9a43588becdb764abbcf604c694bce257f4b35ec45bc8dc2256986f9",
+              "outputTail": "●\n│  Release PR created: https://example.invalid/pull/42\n│\n●  Release PR: chore(release): @fixture/foo@1.0.1\n│\n●  Packages: @fixture/foo\n│\n◒  Applying release changes...\n◇  Release branch ready\n│\n◒  Creating PR...\n◇  PR #42 created\n│\n●\n│  Release PR created: https://example.invalid/pull/42\n│\n●  Release PR: chore(release): @fixture/foo@1.0.1\n│\n●  Packages: @fixture/foo\n│\n◒  Applying release changes...\n◇  Release branch ready\n│\n◒  Creating PR...\n◇  PR #42 created\n│\n●\n│  Release PR created: https://example.invalid/pull/42\n│\n●  Release PR: chore(release): @fixture/foo@1.0.1\n│\n●  Packages: @fixture/foo\n│\n◒  Applying release changes...\n◇  Release branch ready\n│\n◒  Creating PR...\n◇  PR #42 created\n│\n●\n│  Release PR created: https://example.invalid/pull/42\n│\n●  Release PR: chore(release): @fixture/foo@1.0.1\n│\n●  Packages: @fixture/foo\n│\n◒  Applying release changes...\n▲  Release preparation failed\n│\n●  Release PR: chore(release): @fixture/foo@1.0.1\n│\n●  Packages: @fixture/foo\n│\n◒  Applying release changes...\n▲  Release preparation failed\n\n 99 pass\n 0 fail\n 384 expect() calls\nRan 99 tests across 6 files. [115.95s]",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "checks",
+          "ok": true,
+          "summary": "3 of 3 checks passed"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun check",
+              "durationMs": 526,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[0]",
+              "ok": true,
+              "outputSha256": "16398b43b3a018aef6b66e906775cc5b178b8ab21facf839b173e4a58a36eded",
+              "outputTail": "note: tsconfig.json has no files of its own. Checked the projects it references, like tsc -b.\n✓ No type errors in 1,560 files across 7 projects [1102.16ms]",
+              "timedOut": false
+            },
+            {
+              "command": "bun biome check packages/sisyphus",
+              "durationMs": 2101,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[1]",
+              "ok": true,
+              "outputSha256": "8d35e97e863903d0c549c346e1755c9e23d985af9b7153649db9e9ed7fe7d450",
+              "outputTail": "Checked 180 files in 1751ms. No fixes applied.",
+              "timedOut": false
+            },
+            {
+              "command": "bun run lint:size",
+              "durationMs": 841,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[2]",
+              "ok": true,
+              "outputSha256": "66b30f0e7e149b17af9ab703cc6f137ea890e697ca37fa4a621f5d0b36808a70",
+              "outputTail": "$ bun tools/scripts/check-file-size.ts\nChecked 1314 tracked TypeScript files; none exceeds 1000 lines.",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "invariants",
+          "ok": true,
+          "summary": "3 of 3 invariants passed"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "9 changed files inside the scope"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "locked",
+          "ok": true,
+          "summary": "5 locked files unchanged"
+        }
+      ],
+      "stage": "implement",
+      "testHashes": {
+        "packages/sisyphus/tests/commands/roll-release-unit-lockstep.test.ts": "e3a4d3b8992d1457c474bf6a0995348c7db9394c546ef296b3ebf4351eefdf14",
+        "packages/sisyphus/tests/services/release-unit-version.test.ts": "85ac5b49a92acf8f7d340ceb546861b7e54144fa391b7186d473c8a052526c3d"
+      },
+      "treeHash": "cef248d99f2a8e3c9b395c9e0ebb8f61a41a9430"
+    },
+    {
+      "at": "2026-12-23T09:32:17.397Z",
+      "gates": [
+        {
+          "checks": [
+            {
+              "command": "claude -p {prompt} --tools Read,Grep,Glob --permission-mode dontAsk --strict-mcp-config --model opus",
+              "durationMs": 63880,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "review:claude",
+              "ok": true,
+              "outputSha256": "a91700e2feb2e244ddc7775f5554d70a9c15d7c9bdaf531680e40ccca232bbfe",
+              "outputTail": "{\"verdict\":\"pass\",\"findings\":[{\"severity\":\"minor\",\"file\":\"packages/sisyphus/src/services/release/preflight.ts\",\"line\":90,\"summary\":\"The lockstep check runs before the owned-path dirt check. If the uncommitted edit to a version file or member manifest changes the version itself, `sis roll` fails with `ReleaseUnitVersionMismatch` instead of the `Release files have uncommitted changes` refusal named in AC-3. The roll is still blocked before any file changes, and the dry run lists both problems. The test only covers a dirty edit that leaves the version alone. Running the dirt check first would satisfy AC-3 in every case.\"},{\"severity\":\"minor\",\"file\":\"packages/sisyphus/src/services/PackageUpdater.ts\",\"line\":36,\"summary\":\"The unit writer records an original only when none exists yet, but the ordinary package path calls `originals.set` unconditionally. If a unit's `versionFiles` entry points at the manifest of a workspace package released in the same roll, and the unit is written first, the stored original is replaced by the already bumped content. `rollback` then does not restore that file byte for byte. The configuration is unusual but no validation rejects it; guarding the call with `!this.originals.has(pkg.file)` fixes it.\"},{\"severity\":\"info\",\"file\":\"packages/sisyphus/src/services/release-unit-version.ts\",\"line\":121,\"summary\":\"Version files are read and written as UTF-8 text, and the rollback originals are kept as decoded strings. A version file containing bytes that are not valid UTF-8 would have them replaced on write and on rollback. Text formats such as `package.blood` are unaffected.\"}]}",
+              "timedOut": false
+            }
+          ],
+          "details": [
+            "minor packages/sisyphus/src/services/release/preflight.ts:90: The lockstep check runs before the owned-path dirt check. If the uncommitted edit to a version file or member manifest changes the version itself, `sis roll` fails with `ReleaseUnitVersionMismatch` instead of the `Release files have uncommitted changes` refusal named in AC-3. The roll is still blocked before any file changes, and the dry run lists both problems. The test only covers a dirty edit that leaves the version alone. Running the dirt check first would satisfy AC-3 in every case.",
+            "minor packages/sisyphus/src/services/PackageUpdater.ts:36: The unit writer records an original only when none exists yet, but the ordinary package path calls `originals.set` unconditionally. If a unit's `versionFiles` entry points at the manifest of a workspace package released in the same roll, and the unit is written first, the stored original is replaced by the already bumped content. `rollback` then does not restore that file byte for byte. The configuration is unusual but no validation rejects it; guarding the call with `!this.originals.has(pkg.file)` fixes it.",
+            "info packages/sisyphus/src/services/release-unit-version.ts:121: Version files are read and written as UTF-8 text, and the rollback originals are kept as decoded strings. A version file containing bytes that are not valid UTF-8 would have them replaced on write and on rollback. Text formats such as `package.blood` are unaffected."
+          ],
+          "gate": "review",
+          "ok": true,
+          "summary": "the review agent claude passed the change"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun test packages/sisyphus/tests/services/release-unit-version.test.ts --timeout 60000",
+              "durationMs": 113,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "unit-version",
+              "ok": true,
+              "outputSha256": "a47d8eee5914707c76c1e8a04acc4e04e278da3cac60a0bcab5107c88f5df693",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n\n 9 pass\n 0 fail\n 25 expect() calls\nRan 9 tests across 1 file. [88.00ms]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/sisyphus/tests/commands/roll-release-unit-lockstep.test.ts --timeout 60000",
+              "durationMs": 14848,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "unit-roll",
+              "ok": true,
+              "outputSha256": "86723fba7130874056447e7b59a741822540adfdd01a219037e44885b410ea75",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n│\n◇  Release: pending; Fix atlas\n│\n│  Packages:\n│    @fixture/atlas@0.9.0 => 0.9.1 🐛\n│    @fixture/foo@1.0.0 => 1.0.1 🐛\n│\n│  Changelog: yes\n│  Git tags: no\n│  NPM publish: no\n│  Push to remote: no\n│  Create release: no\n│\n◒  Updating package versions...\n◇  Package versions updated\n│\n◒  Generating changelogs...\n◇  Changelogs generated\n│\n◒  Creating release commit...\n◇  Release commit created\n│\n◇  Release complete ────────╮\n│                           │\n│  Released 2 package(s)    │\n│  Run sis check to verify  │\n│                           │\n├───────────────────────────╯\n│\n◇  Release: pending; Fix atlas\n│\n│  Packages:\n│    @fixture/atlas@0.9.0 => 0.9.1 🐛\n│    @fixture/foo@1.0.0 => 1.0.1 🐛\n│\n│  Changelog: yes\n│  Git tags: no\n│  NPM publish: no\n│  Push to remote: no\n│  Create release: no\n│\n●  Release PR: chore(release): @fixture/atlas@0.9.1, @fixture/foo@1.0.1\n│\n●  Packages: @fixture/atlas, @fixture/foo\n│\n◒  Applying release changes...\n◇  Release branch ready\n│\n◒  Creating PR...\n◇  PR #7 created\n│\n●\n│  Release PR created: https://example.invalid/pull/7\n\n 9 pass\n 0 fail\n 52 expect() calls\nRan 9 tests across 1 file. [14.83s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/sisyphus/tests/services/PackageUpdater.test.ts packages/sisyphus/tests/commands/roll-preflight.test.ts packages/sisyphus/tests/commands/roll-publish-refusal.test.ts packages/sisyphus/tests/commands/roll-pr.test.ts packages/sisyphus/tests/services/release-unit-discovery.test.ts packages/sisyphus/tests/services/release-orchestrator-flow.test.ts --timeout 60000",
+              "durationMs": 107466,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "unchanged",
+              "ok": true,
+              "outputSha256": "23c9d2cb11358fe64cbe346cf69b641e79395da3a04bbf8357ff1ea42c1d217b",
+              "outputTail": "●\n│  Release PR created: https://example.invalid/pull/42\n│\n●  Release PR: chore(release): @fixture/foo@1.0.1\n│\n●  Packages: @fixture/foo\n│\n◒  Applying release changes...\n◇  Release branch ready\n│\n◒  Creating PR...\n◇  PR #42 created\n│\n●\n│  Release PR created: https://example.invalid/pull/42\n│\n●  Release PR: chore(release): @fixture/foo@1.0.1\n│\n●  Packages: @fixture/foo\n│\n◒  Applying release changes...\n◇  Release branch ready\n│\n◒  Creating PR...\n◇  PR #42 created\n│\n●\n│  Release PR created: https://example.invalid/pull/42\n│\n●  Release PR: chore(release): @fixture/foo@1.0.1\n│\n●  Packages: @fixture/foo\n│\n◒  Applying release changes...\n◇  Release branch ready\n│\n◒  Creating PR...\n◇  PR #42 created\n│\n●\n│  Release PR created: https://example.invalid/pull/42\n│\n●  Release PR: chore(release): @fixture/foo@1.0.1\n│\n●  Packages: @fixture/foo\n│\n◒  Applying release changes...\n▲  Release preparation failed\n│\n●  Release PR: chore(release): @fixture/foo@1.0.1\n│\n●  Packages: @fixture/foo\n│\n◒  Applying release changes...\n▲  Release preparation failed\n\n 99 pass\n 0 fail\n 384 expect() calls\nRan 99 tests across 6 files. [107.44s]",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "checks",
+          "ok": true,
+          "summary": "3 of 3 checks passed"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun check",
+              "durationMs": 297,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[0]",
+              "ok": true,
+              "outputSha256": "bf0eaf412000d47c8be06c8ba745ae50cd792442c28b466af72a9ad5c924aac7",
+              "outputTail": "note: tsconfig.json has no files of its own. Checked the projects it references, like tsc -b.\n✓ No type errors in 1,560 files across 7 projects [512.07ms]",
+              "timedOut": false
+            },
+            {
+              "command": "bun biome check packages/sisyphus",
+              "durationMs": 741,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[1]",
+              "ok": true,
+              "outputSha256": "3dbad6b8812cc2626f233dcea0aa106d249cbe9f78f93109a9a54d627406b978",
+              "outputTail": "Checked 180 files in 433ms. No fixes applied.",
+              "timedOut": false
+            },
+            {
+              "command": "bun run lint:size",
+              "durationMs": 245,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[2]",
+              "ok": true,
+              "outputSha256": "66b30f0e7e149b17af9ab703cc6f137ea890e697ca37fa4a621f5d0b36808a70",
+              "outputTail": "$ bun tools/scripts/check-file-size.ts\nChecked 1314 tracked TypeScript files; none exceeds 1000 lines.",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "invariants",
+          "ok": true,
+          "summary": "3 of 3 invariants passed"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "9 changed files inside the scope"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "locked",
+          "ok": true,
+          "summary": "5 locked files unchanged"
+        }
+      ],
+      "stage": "review",
+      "testHashes": {
+        "packages/sisyphus/tests/commands/roll-release-unit-lockstep.test.ts": "435e97cdcd1b87e3fc994be5495ee69b52e271a76e83b09c01d8147b06531c73",
+        "packages/sisyphus/tests/services/release-unit-version.test.ts": "f29601273a1f406498badd6468d239c6acede323e03b675312049c6c6c36b6e2"
+      },
+      "treeHash": "2907fe8c96eec31f4d7800677e7da359c5a49d4d"
+    }
+  ],
+  "gatesHash": "8df452e3eacb7c84eaedfe04a1f297cb4f01dfcbb823373de3783173e1972122",
+  "history": [
+    {
+      "at": "2026-12-23T09:10:19.870Z",
+      "by": null,
+      "detail": null,
+      "stage": null,
+      "type": "created"
+    },
+    {
+      "at": "2026-12-23T09:12:02.642Z",
+      "by": null,
+      "detail": null,
+      "stage": null,
+      "type": "ready"
+    },
+    {
+      "at": "2026-12-23T09:12:03.513Z",
+      "by": null,
+      "detail": "fe7d987d0d392b41caff47e760cbceb840b5a473",
+      "stage": null,
+      "type": "started"
+    },
+    {
+      "at": "2026-12-23T09:13:23.576Z",
+      "by": null,
+      "detail": null,
+      "stage": "design",
+      "type": "advanced"
+    },
+    {
+      "at": "2026-12-23T09:20:12.127Z",
+      "by": null,
+      "detail": null,
+      "stage": "implement",
+      "type": "advanced"
+    },
+    {
+      "at": "2026-12-23T09:23:29.431Z",
+      "by": null,
+      "detail": "attempt 1 of 4: review",
+      "stage": "review",
+      "type": "failed"
+    },
+    {
+      "at": "2026-12-23T09:32:17.397Z",
+      "by": null,
+      "detail": null,
+      "stage": "review",
+      "type": "done"
+    }
+  ],
+  "id": "write-release-unit-versions-in-lockstep",
+  "journalStats": {
+    "check": 2,
+    "done": 4,
+    "failedAttempts": 1,
+    "foldedDigest": 163271374107751
+  },
+  "knowledgeUsed": [],
+  "lastFailure": null,
+  "lockHashes": {
+    "packages/sisyphus/tests/commands/roll-pr.test.ts": "0ab3fc991ba630a3c301480b0cc587c53cfe0ece487902fdacf500da49f8fe13",
+    "packages/sisyphus/tests/commands/roll-preflight.test.ts": "afb17a8e6182126b16b7d1b19c39298c3951ee844084e334d881b6801bd5a905",
+    "packages/sisyphus/tests/commands/roll-publish-refusal.test.ts": "0fad08562d47bd5092cd1381b9f9f2d0269f1345b965f84fa95eb529e10f5b22",
+    "packages/sisyphus/tests/services/PackageUpdater.test.ts": "a6aae5141fca98710a670e292f0213f22910a4f63d00604814224c13eb695065",
+    "packages/sisyphus/tests/services/release-unit-discovery.test.ts": "8df39e559dfecd33892f7cf9b8eefc7fedef0d9971686938a3d3e95104c64173"
+  },
+  "notes": [],
+  "question": null,
+  "stage": 2,
+  "stageTestHashes": {
+    "packages/sisyphus/tests/commands/roll-release-unit-lockstep.test.ts": "435e97cdcd1b87e3fc994be5495ee69b52e271a76e83b09c01d8147b06531c73",
+    "packages/sisyphus/tests/services/release-unit-version.test.ts": "f29601273a1f406498badd6468d239c6acede323e03b675312049c6c6c36b6e2"
+  },
+  "status": "done"
+}

@@ -40,7 +40,7 @@ export class PullRequestAnalyzer {
     const pr = url ? await this.fetchFromUrl(provider, url) : await provider.getPrFromCurrentBranch();
 
     const isSinglePackage = this.config.get("single");
-    const { packages } = await WorkspaceScanner.scan({ single: isSinglePackage });
+    const { packages } = await WorkspaceScanner.scan({ single: isSinglePackage, units: this.config.get("units") });
     const packagePaths = buildPackagePathMap(packages);
 
     const ctx: AnalysisContext = { isSinglePackage, packagePaths, provider };

@@ -85,6 +85,7 @@ describe("what ari writes now", () => {
       "resume",
       "root",
       "routing",
+      "scope",
       "targets",
       "upToDate",
       "warnings",
@@ -107,7 +108,6 @@ describe("what ari writes now", () => {
   test.each([
     ["install --mcp", ["install", "--mcp", "--yes"]],
     ["install --skills", ["install", "--skills", "--yes"]],
-    ["install --scope user", ["install", "--scope", "user", "--yes"]],
     ["install --init", ["install", "--init"]],
   ])("ari %s is an unknown option", async (_name, argv) => {
     const result = await ari(repo, argv, { env: { PATH: installationPath(repo) } });

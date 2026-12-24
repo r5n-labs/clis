@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { Exit } from "@r5n/cli-core";
 import { parseConfig } from "../domain/config";
 import { availablePacks } from "../domain/packs";
+import { changesAfterDone } from "../domain/record";
 import type { AriConfig, GateKind, GateResult, Task, TaskRecord } from "../domain/types";
 import { designArtifacts } from "./ari-paths";
 import type { CheckRun, Notify } from "./evidence";
@@ -258,7 +259,7 @@ async function planTask(
   if (evidence === undefined && done) {
     return { attested: [], gates: [], problems: [NO_EVIDENCE], stage: null, start, summary };
   }
-  const continuity = await continuityProblems(context, history, record, contractText);
+  const continuity = await continuityProblems(context, history, record, { parsed: contract, text: contractText });
   const stage = evidence?.stage ?? null;
   if (isNotesOnly(context.window, history, record, contractText)) {
     return { attested: [], gates: [], problems: continuity, stage, start, summary };
@@ -278,7 +279,8 @@ async function planTask(
     otherFinishes: finishes,
   };
   const gates: PlannedGate[] = [];
-  for (const gate of primary === undefined ? [] : reproducibleGates(reproduced, primary)) {
+  const selecting = chosenPair(references)?.pack ?? primary?.pack ?? null;
+  for (const gate of primary === undefined ? [] : reproducibleGates(reproduced, primary, selecting)) {
     const planned = await plannedGate(context, history, reproduced, gate, basis, judgedStage(record, gate.gate));
     if (planned !== null) gates.push(planned);
   }
@@ -301,13 +303,21 @@ async function planTask(
       : [{ gate: recorded.gate, reason: attested, stage: judgedStage(record, recorded.gate) }],
   );
   return {
-    attested: [...recomputed.attested, ...judged, ...unfinished.attested],
+    attested: [...acceptedChange(record), ...recomputed.attested, ...judged, ...unfinished.attested],
     gates: [...gates, ...recomputed.gates],
     problems: [...continuity, ...found, ...againstFrozen, ...unfinished.problems, ...recomputed.problems],
     stage,
     start,
     summary,
   };
+}
+
+function acceptedChange(record: TaskRecord): AttestedGate[] {
+  const accepted = changesAfterDone(record).at(-1);
+  const stage = record.evidence.at(-1)?.stage;
+  if (accepted === undefined || stage === undefined) return [];
+  const reason = `a person accepted a change of the contract at ${accepted.at}, after the task finished; its checks and invariants are judged against the accepted contract, not the commands of the stage evidence`;
+  return [{ gate: "checks", reason, stage }];
 }
 
 function judgedStage(record: TaskRecord, kind: GateKind): string {

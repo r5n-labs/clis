@@ -1,8 +1,9 @@
 import { existsSync, readlinkSync, realpathSync, statSync } from "node:fs";
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { Exit } from "@r5n/cli-core";
+import { type UserEnvironment, userHome } from "../integrations/user-paths";
 import { FATAL, runGit, SUCCESS } from "../repo";
-import { ARI_DIRECTORY, STATE_DIRECTORY } from "../store";
+import { ARI_DIRECTORY, CONFIG_PATH, STATE_DIRECTORY } from "../store";
 import { type ActiveWorkspace, type GitLocation, openActiveWorkspace } from "./active";
 
 export type Project = {
@@ -49,6 +50,7 @@ export function projectFinder(): ProjectFinder {
     });
 
   const governingDirectory = async (directory: string): Promise<Project[]> => {
+    if (!ancestors(directory).some((path) => holdsProject(path))) return [];
     const governing: Project[] = [];
     let inner: Repository | null = null;
     for (const candidate of ancestors(directory).filter((path) => existsSync(join(path, GIT_DIRECTORY)))) {
@@ -56,7 +58,7 @@ export function projectFinder(): ProjectFinder {
       if (repository === null) continue;
       if (inner !== null && (await isSeparate(inner, repository))) break;
       inner = repository;
-      if (existsSync(join(candidate, ARI_DIRECTORY))) governing.push(await projectOf(repository));
+      if (holdsProject(candidate)) governing.push(await projectOf(repository));
     }
     return governing;
   };
@@ -112,6 +114,11 @@ function remembered<T>(known: Map<string, Promise<T>>, key: string, open: () => 
 function ancestors(directory: string): string[] {
   const parent = dirname(directory);
   return parent === directory ? [directory] : [directory, ...ancestors(parent)];
+}
+
+export function holdsProject(directory: string, env: UserEnvironment = process.env): boolean {
+  if (!existsSync(join(directory, GIT_DIRECTORY)) || !existsSync(join(directory, ARI_DIRECTORY))) return false;
+  return existsSync(join(directory, CONFIG_PATH)) || directory !== canonicalPath(userHome(env));
 }
 
 function existingDirectory(path: string): string {

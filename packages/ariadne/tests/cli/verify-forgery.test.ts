@@ -5,6 +5,7 @@ import { parseConfig } from "../../src/domain/config";
 import { hashContract } from "../../src/domain/contract";
 import { sha256Hex } from "../../src/domain/hash";
 import { gatesHash, parsePack } from "../../src/domain/packs";
+import { frozenDigest } from "../../src/domain/record";
 import type { TaskVerification } from "../../src/services/verify";
 import { expectOk, startedTask } from "../helpers/cli";
 import { perTestRepo, seededRepo } from "../helpers/git-repo";
@@ -159,25 +160,29 @@ describe("ari verify takes the contract and the frozen hashes from git", () => {
     }
   });
 
-  test("ignores an accepted change that the record gained after the finish", async () => {
+  test("fails a change that the record gained after the finish when it widens the scope", async () => {
     const before = await headCommit();
-    const { finish, id } = await finishedTask(repo, sourceTask());
+    const { id } = await finishedTask(repo, sourceTask());
     const widened = contractText(sourceTask({ scope: ["**"] }));
     repo.write(contractPath(id), widened);
     rewriteRecord(repo.root, id, (record) => {
-      const digest = sha256Hex("{}");
+      const digest = frozenDigest(record.lockHashes);
       const detail = `Widen it (contract ${hashContract(widened)}, gates ${record.gatesHash}, locks ${digest}, tests ${digest})`;
       record.contractHash = hashContract(widened);
       record.history.push({ at: "2026-12-01T00:00:00.000Z", by: null, detail, stage: null, type: "amended" });
     });
     await repo.commitAll("accept a change after the finish");
 
-    const { exitCode, report } = await verifyIn(repo, ["--base", before]);
-    const { problems } = entryOf(report, id);
+    for (const mode of [["--base", before], ["--all"]]) {
+      const { exitCode, report } = await verifyIn(repo, mode);
 
-    expect(exitCode).toBe(1);
-    expect(problems).toContain(CONTRACT_CHANGED);
-    expect(problems).toContain(`the record changed contractHash after ${short(finish)} without an accepted change`);
+      expect([exitCode, entryOf(report, id).problems], mode.join(" ")).toEqual([
+        1,
+        [
+          "the change accepted at 2026-12-01T00:00:00.000Z, after the task finished, also changes scope of its contract; a done task's accepted change alters only its checks, invariants and criteria",
+        ],
+      ]);
+    }
   });
 
   test("fails a start commit whose contract neither the record nor an accepted change froze", async () => {
