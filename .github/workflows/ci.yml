@@ -403,8 +403,17 @@ jobs:
         with:
           bun-version: ${{ env.BUN_VERSION }}
 
+      - name: Install Blood for sisyphus
+        uses: ./tools/github/blood
+        with:
+          package: sisyphus/package.blood
+
       - name: Install Blood
         uses: ./tools/github/blood
+
+      - name: Fetch the Blood dependencies of sisyphus
+        working-directory: sisyphus
+        run: ~/.blood/bin/blood pkg fetch
 
       - name: Install npm 11
         env:

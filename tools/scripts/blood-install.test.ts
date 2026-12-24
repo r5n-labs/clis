@@ -95,6 +95,14 @@ async function install(version: string, archive: string) {
 describe("tools/github/blood/install.sh", () => {
   if (PINNED_VERSION === undefined) throw new Error("atlas/package.blood pins no toolchain");
 
+  test("pins the archives of every Blood package's toolchain", () => {
+    for (const file of ["atlas/package.blood", "sisyphus/package.blood"]) {
+      const version = PINNED_TOOLCHAIN.exec(readFileSync(join(REPOSITORY_ROOT, file), "utf8"))?.[1];
+      expect(version, file).toBeDefined();
+      expect(pinnedDigest(version as string), file).toMatch(SHA256_HEX);
+    }
+  });
+
   test("refuses an archive whose SHA-256 is not the committed pin, and extracts nothing", async () => {
     const result = await install(PINNED_VERSION, await fakeArchive(PINNED_VERSION));
 

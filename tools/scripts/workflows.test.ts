@@ -87,6 +87,7 @@ const WORKFLOW_EXPRESSION = /\$\{\{\s*(.+?)\s*\}\}/g;
 const EXPRESSION_OPENING = "$" + "{{";
 const GIT_IDENTITY = ["-c", "user.name=Test", "-c", "user.email=test@example.com", "-c", "commit.gpgsign=false"];
 const BLOOD_ACTION = "./tools/github/blood";
+const BLOOD_FETCH_STEP = "Fetch the Blood dependencies of sisyphus";
 const CI_ACTIONS = [
   BLOOD_ACTION,
   SETUP_ACTION,
@@ -625,10 +626,14 @@ describe("repository CI workflow", () => {
       expect([...new Set(workflowUses)].sort()).toEqual(CI_ACTIONS);
     });
 
-    test("installs Blood after the workspace and before the base commit, for the atlas tasks' checks", () => {
-      const install = ariVerifySteps.findIndex((step) => step.uses === BLOOD_ACTION);
-      expect(install).toBeGreaterThan(stepIndex("Setup workspace"));
-      expect(install).toBeLessThan(stepIndex(FETCH_STEP));
+    test("installs the Blood of sisyphus, then of atlas as the default, and fetches before the base commit", () => {
+      const installs = ariVerifySteps.filter((step) => step.uses === BLOOD_ACTION);
+      expect(installs.map((step) => step.with?.package)).toEqual(["sisyphus/package.blood", undefined]);
+      expect(ariVerifySteps.indexOf(installs[0] as WorkflowStep)).toBeGreaterThan(stepIndex("Setup workspace"));
+      const fetch = findStep(ariVerifySteps, BLOOD_FETCH_STEP);
+      expect(fetch).toMatchObject({ run: "~/.blood/bin/blood pkg fetch", "working-directory": "sisyphus" });
+      expect(stepIndex(BLOOD_FETCH_STEP)).toBeGreaterThan(ariVerifySteps.indexOf(installs[1] as WorkflowStep));
+      expect(stepIndex(BLOOD_FETCH_STEP)).toBeLessThan(stepIndex(FETCH_STEP));
     });
 
     test("hands the base commit to its scripts only through env, as the verifier's source and as --base", () => {

@@ -6,6 +6,7 @@ Sisyphus rewritten in Blood: one package, namespace `sisyphus`, built to one nat
 
 | Task | Command |
 |------|---------|
+| Fetch the dependencies, once per checkout | `~/.blood/bin/blood pkg fetch` |
 | Type check | `~/.blood/bin/blood check` |
 | Lint (must report no findings in Sisyphus's own files) | `~/.blood/bin/blood lint $(find src -type f -name '*.blood')` |
 | Build the binary | `~/.blood/bin/blood build -o .build/sisyphus` |
@@ -13,7 +14,7 @@ Sisyphus rewritten in Blood: one package, namespace `sisyphus`, built to one nat
 | Run one area | `sh scripts/test.sh -k config:` |
 | Syntax and std reference | `blood guide`, `blood guide std`, `blood guide list` |
 
-- `package.blood` pins `toolchain: "0.0.20"`. Install exactly that release, and move the pin and this guide together; after moving it, `blood pkg update --offline` moves the `regex` lock to the matching tag.
+- `package.blood` pins `toolchain: "0.0.20"`. Install exactly that release, and move the pin, this guide and the archive digests in `tools/github/blood/install.sh` together; after moving it, `blood pkg update --offline` moves the `regex` lock to the matching tag.
 - `ffi: Ffi {}` wires std's own extern services. Sisyphus declares no C symbols of its own.
 - The one dependency is `pkg/regex` (`Dep { name: "regex", source: .Blood }`), pinned by `package.lock`; its PCRE engine serves the user's `commits.skip.messagePatterns` and the version patterns of `units.<id>.versionFiles`. Plain `blood lint` also prints the package's own advice; lint the files under `src/` to see Sisyphus's findings alone. `blood lint *.blood` in this directory now names only `package.blood` and reports nothing, which is why the checks of the tasks before the move still pass; new checks lint `src/`.
 - `scripts/test.sh` builds `.build/sisyphus` and runs `blood test` with `SIS_BIN` naming it, passing its arguments on; set `BLOOD` to use another compiler path. It sets `BLOOD_TEST_TIMEOUT_MS` to five minutes unless it is set already, because the git and bun subprocesses of a test can wait far longer than the 30-second default on a loaded machine; tests with their own `@timeout` keep it. Always run tests through the script. `blood test` exits 2 when `-k` matches nothing.
