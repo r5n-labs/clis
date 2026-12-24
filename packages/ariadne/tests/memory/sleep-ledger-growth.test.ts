@@ -240,7 +240,7 @@ describe("the retention of the sleep ledger", () => {
     expect(ledgerIds(repo)).toHaveLength(SLEEP_LEDGER_KEEP + 1);
   });
 
-  test("ari done prints a deletion that the sleep pass after the task could not make", async () => {
+  test("ari done leaves the ledger and its retention alone, because it runs no sleep pass", async () => {
     const stuck = await stuckOldestOf(SLEEP_LEDGER_KEEP + 1);
     addEntries(
       repo,
@@ -249,13 +249,14 @@ describe("the retention of the sleep ledger", () => {
     );
     const id = await activeTask(repo, basicTask("Ship it"));
     repo.write("src/done.txt", "done\n");
+    const before = ledgerIds(repo);
 
     const text = ari(repo, "done");
     expect(text.exitCode).toBe(0);
-    expect(text.stderr).toContain(DELETE_WARNING);
-    expect(text.stderr).toContain(`${oldId(0)}.json`);
+    expect(text.stderr).not.toContain(DELETE_WARNING);
     expect(existsSync(stuck)).toBe(true);
-    expect(statuses(repo)).toContainEqual(["build-b", "archived", "build-a"]);
+    expect(ledgerIds(repo)).toEqual(before);
+    expect(statuses(repo)).toContainEqual(["build-b", "active", null]);
     expect(JSON.parse(repo.read(`.ari/tasks/${id}.json`)).status).toBe("done");
   });
 

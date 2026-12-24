@@ -93,21 +93,27 @@ describe("basic pack", () => {
     expect(failing((JSON.parse(done.stdout) as DoneResult).gates)).toEqual(["scope"]);
   });
 
-  test("finishing a task runs the sleep pass, which archives a duplicate knowledge entry", async () => {
+  test("finishing a task leaves a duplicate knowledge entry to the sleep pass, which archives it", async () => {
     await expectOk(repo, ["install"]);
     writeEntry("fixture-needs-git", "2026-11-01", "The fixture needs a real git repository.");
     writeEntry("fixture-needs-git-2", "2026-11-02", "the fixture needs a real  git repository.");
     await startedTask(repo, featureContract());
     repo.write("src/feature.txt", "ready\n");
+    const status = (): string =>
+      parseEntry("fixture-needs-git-2", repo.read(".ari/knowledge/fixture-needs-git-2.md")).status;
 
-    const finished = await ariJson<{ sleep: { archived: unknown[] } | null }>(repo, ["done"]);
+    const finished = await ariJson<{ outcome: string; sleep?: unknown }>(repo, ["done"]);
 
-    expect(finished.sleep?.archived).toEqual([
+    expect(finished.outcome).toBe("done");
+    expect(finished.sleep).toBeUndefined();
+    expect(status()).toBe("active");
+
+    const pass = await ariJson<{ archived: unknown[] }>(repo, ["memory", "--sleep"]);
+
+    expect(pass.archived).toEqual([
       { id: "fixture-needs-git-2", reason: "duplicate", supersededBy: "fixture-needs-git" },
     ]);
-    expect(parseEntry("fixture-needs-git-2", repo.read(".ari/knowledge/fixture-needs-git-2.md")).status).toBe(
-      "archived",
-    );
+    expect(status()).toBe("archived");
   });
 });
 

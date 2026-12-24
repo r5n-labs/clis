@@ -35,10 +35,10 @@ export type CheckDocument = {
   stage: string;
   task: string;
 };
-export type DoneDocument = Pick<
-  FinishedStage,
-  "attempts" | "budget" | "gates" | "next" | "outcome" | "sleep" | "stage"
-> & { task: string; snapshot?: string };
+export type DoneDocument = Pick<FinishedStage, "attempts" | "budget" | "gates" | "next" | "outcome" | "stage"> & {
+  task: string;
+  snapshot?: string;
+};
 export type NoteDocument =
   | { target: "task"; task: string; index: number; at: string; text: string }
   | { target: "knowledge"; entry: KnowledgeEntry; superseded?: SupersededLink[]; ledger?: string; warnings?: string[] }
@@ -149,7 +149,6 @@ export async function doneDocument(root: string): Promise<Reported<DoneDocument>
     gates: finished.gates,
     next: finished.next,
     outcome: finished.outcome,
-    sleep: finished.sleep,
     stage: finished.stage,
     task: finished.task.contract.id,
     ...(finished.snapshot === null ? {} : { snapshot: finished.snapshot }),

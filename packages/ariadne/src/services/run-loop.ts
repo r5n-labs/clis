@@ -1,4 +1,4 @@
-import { Exit, errorMessage } from "@r5n/cli-core";
+import { Exit } from "@r5n/cli-core";
 import { answerCommand, startCommand } from "../domain/commands";
 import {
   holdsWaitingResult,
@@ -18,7 +18,6 @@ import { type Ledger, recordSettled, runLedger } from "./run-ledger/ledger";
 import { pruneRunFiles } from "./run-ledger/retention";
 import { turnsFileExists } from "./run-ledger/turns";
 import type { SettledOutcome } from "./run-ledger/turns-schema";
-import { insideRun } from "./run-marker";
 import type { PromptLead, StageAttempt } from "./run-prompt";
 import { runPaths } from "./run-queue/paths";
 import {
@@ -32,7 +31,6 @@ import {
   settleOrFrozen,
   type TurnHooks,
 } from "./run-turn";
-import { type SleepReport, sleep } from "./sleep";
 import { snapshotAutomatically } from "./snapshots/save";
 import { listProjectPacks, RECORD_GLOB, readConfig } from "./store";
 import { requireTrustedConfig } from "./trust/guard";
@@ -60,7 +58,6 @@ export type RunOptions = {
   resume?: RunResume;
   unattended?: boolean;
 };
-export type FinishOptions = CompletionOptions & { sleep?: boolean };
 export type RunOutcome = "done" | "blocked" | "waiting" | "unavailable";
 export type WaitsFor = "approval" | "contract";
 export type RunReport = {
@@ -72,15 +69,10 @@ export type RunReport = {
   settles: StageSettle[];
   turns: AgentTurn[];
 };
-export type FinishedStage = StageCompletion & {
-  sleep: SleepReport | null;
-  snapshot: string | null;
-  warnings: string[];
-};
+export type FinishedStage = StageCompletion & { snapshot: string | null; warnings: string[] };
 
 type RunEnding = Pick<RunReport, "outcome" | "reason" | "waitsFor">;
 type RunnableTask = { id: string; claim: boolean };
-type SleepAfterDone = { report: SleepReport | null; warning: string | null };
 type Pending = { lead: PromptLead; resettle: string | null };
 type Progress = { ending: RunEnding | null; pending: Pending };
 type Release = () => void;
@@ -104,7 +96,6 @@ type SettleRecord = {
 };
 
 const MS_PER_SECOND = 1000;
-const NO_SLEEP = { report: null, warning: null };
 const NO_SNAPSHOT = { id: null, warning: null };
 const FRESH: Pending = { lead: { kind: "none" }, resettle: null };
 const INTERRUPTED: Pending = { lead: { kind: "interrupted" }, resettle: null };
@@ -115,31 +106,13 @@ const RESUMED: Record<Exclude<RunResume, "recorded">, Pending> = {
 };
 const NOTHING_TO_RELEASE: Release = () => undefined;
 
-export async function finishStage(root: string, options: FinishOptions = {}): Promise<FinishedStage> {
+export async function finishStage(root: string, options: CompletionOptions = {}): Promise<FinishedStage> {
   const completion = await completeStage(root, options);
   const id = completion.task.contract.id;
-  const sleeps = completion.outcome === "done" && options.sleep !== false && !insideRun();
-  const consolidated = sleeps ? await sleepAfterDone(root, id) : NO_SLEEP;
   const saved =
     completion.outcome === "advanced" ? await snapshotAutomatically(root, id, "stage", options) : NO_SNAPSHOT;
-  const warnings = [
-    ...completion.warnings,
-    consolidated.warning,
-    ...(consolidated.report?.warnings ?? []),
-    saved.warning,
-  ].filter((warning) => warning !== null);
-  return { ...completion, sleep: consolidated.report, snapshot: saved.id, warnings };
-}
-
-async function sleepAfterDone(root: string, id: string): Promise<SleepAfterDone> {
-  try {
-    return { report: await sleep(root), warning: null };
-  } catch (error) {
-    return {
-      report: null,
-      warning: `ari could not run the sleep pass after task "${id}" was done (${errorMessage(error)}); Run 'ari memory --sleep' to see the failure`,
-    };
-  }
+  const warnings = [...completion.warnings, saved.warning].filter((warning) => warning !== null);
+  return { ...completion, snapshot: saved.id, warnings };
 }
 
 export async function runAgent(root: string, options: RunOptions): Promise<RunReport> {
@@ -167,10 +140,9 @@ async function driveTask(root: string, options: RunOptions): Promise<RunReport> 
   const runId = options.runId ?? nextTimestampId(clock(), (taken) => turnsFileExists(paths, taken));
   if (options.unattended !== true) pruneRunFiles(paths, runId);
   const id = runnable.claim ? (await startTask(root, runnable.id, { clock })).task.contract.id : runnable.id;
-  const sleeps = options.unattended !== true;
   const ledger = runLedger(paths, runId, id, clock);
   const settle: Settler = async (completion) =>
-    attemptOf(await finishedTurn(root, { ...completion, clock, ledger, sleep: sleeps, task: id }));
+    attemptOf(await finishedTurn(root, { ...completion, clock, ledger, task: id }));
   const session: Session = { clock, config, faults: 0, id, ledger, root, settle };
   const turns: AgentTurn[] = [];
   const settles: StageSettle[] = [];
@@ -357,7 +329,7 @@ function attemptOf(finished: FinishedStage): StageAttempt & { recorded: boolean 
   return { attempts, budget, gates, outcome, question: task.record.question, recorded, stage };
 }
 
-async function finishedTurn(root: string, options: FinishOptions): Promise<FinishedStage> {
+async function finishedTurn(root: string, options: CompletionOptions): Promise<FinishedStage> {
   const finished = await finishStage(root, options);
   for (const warning of finished.warnings) process.stderr.write(`${warning}\n`);
   return finished;

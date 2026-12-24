@@ -25,8 +25,7 @@ import {
   proposalProblems,
   readProposalFile,
 } from "./sleep-proposal";
-import { type RehearsalProblem, rehearsalMessage, rehearse } from "./sleep-rehearsal";
-import { doneTasks } from "./sleep-usage";
+import { type RehearsalProblem, rehearsalMessage, rehearsalWindow, rehearse } from "./sleep-rehearsal";
 import {
   knowledgeIds,
   listKnowledge,
@@ -126,7 +125,7 @@ function check(root: string, file: string, config: AriConfig, force: boolean, ti
   }
   const window = config.knowledge.rehearsalTasks;
   const lost = force ? [] : rehearse(proposal, entries, tasks, window);
-  if (lost.length > 0) throw rehearsalFailure(lost, Math.min(window, doneTasks(tasks).length));
+  if (lost.length > 0) throw rehearsalFailure(lost, rehearsalWindow(tasks, window).length);
   return { entries, proposal, sha256 };
 }
 
