@@ -7,6 +7,7 @@ import type { AriConfig, Stage, TaskRecord } from "../domain/types";
 import { escapeHidden } from "../domain/visible-text";
 import type { DecisionSigner } from "../services/decisions/recording";
 import { currentStage, reviewedState, scopedTestHashes } from "../services/gates";
+import { onInterrupt } from "../services/interrupts";
 import { fileHashes, mergeBase, resolveCommit } from "../services/repo";
 import { listProjectPacks, readConfig, readTask, type StoredTask } from "../services/store";
 
@@ -23,6 +24,7 @@ type Confirmation = { question: string; kept: string; lines: readonly string[] }
 const FURTHER_LINE = "\n    ";
 const YES_KEYS: ReadonlySet<string> = new Set(["y", "Y"]);
 const ANSWER_CHOICES = "[y/N] ";
+const TYPE_AHEAD_MS = 100;
 const PRINTABLE_KEY = /^\P{C}$/u;
 const NOTHING_RECORDED = "nothing was recorded";
 const TRUST_KEPT = "the trust record was kept";
@@ -150,9 +152,7 @@ function question(decision: PendingDecision, { stage }: DecisionTask): string {
 }
 
 async function confirmYes({ kept, lines, question: asked }: Confirmation): Promise<void> {
-  const pressed = readKey();
-  process.stderr.write(`${[...lines, asked].map(visibleLine).join("\n")} ${ANSWER_CHOICES}`);
-  const key = await pressed;
+  const key = await askForKey(`${[...lines, asked].map(visibleLine).join("\n")} ${ANSWER_CHOICES}`);
   process.stderr.write(`${key !== null && PRINTABLE_KEY.test(key) ? key : ""}\n`);
   if (key !== null && YES_KEYS.has(key)) return;
   const message = `Not confirmed, so ${kept}`;
@@ -164,17 +164,42 @@ function visibleLine(line: string): string {
   return escapeHidden(line).replaceAll("\n", FURTHER_LINE);
 }
 
-function readKey(): Promise<string | null> {
+async function askForKey(prompt: string): Promise<string | null> {
   const input = process.stdin;
   const raw = input.isTTY === true && typeof input.setRawMode === "function";
-  if (raw) input.setRawMode(true);
-  return new Promise((settle) => {
+  const restore = (): void => {
+    if (raw) input.setRawMode(false);
+  };
+  const settled = onInterrupt(restore);
+  try {
+    if (raw) {
+      input.setRawMode(true);
+      await discardTypeAhead(input);
+    }
+    const pressed = readKey(input);
+    process.stderr.write(prompt);
+    return await pressed;
+  } finally {
+    restore();
+    input.pause();
+    settled();
+  }
+}
+
+async function discardTypeAhead(input: NodeJS.ReadStream): Promise<void> {
+  const discard = (): void => undefined;
+  input.on("data", discard);
+  await Bun.sleep(TYPE_AHEAD_MS);
+  input.off("data", discard);
+}
+
+async function readKey(input: NodeJS.ReadStream): Promise<string | null> {
+  if (input.readableEnded) return null;
+  return await new Promise((settle) => {
     const finish = (key: string | null): void => {
       input.off("data", pressed);
       input.off("end", ended);
       input.off("error", ended);
-      if (raw) input.setRawMode(false);
-      input.pause();
       settle(key);
     };
     const pressed = (chunk: Buffer | string): void => finish(String(chunk));

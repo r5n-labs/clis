@@ -254,6 +254,39 @@ describe("ari approve on a terminal", () => {
     expect(state(id)).toEqual(before);
   });
 
+  test("ignores a y that was pressed before the question was shown", async () => {
+    const id = await designStage();
+    const before = state(id);
+
+    const run = await inPty(
+      repo,
+      ["approve", id],
+      [
+        { keys: ["y"], shown: "" },
+        { keys: ["n"], shown: CHOICES },
+      ],
+    );
+
+    expect(run.exitCode).toBe(0);
+    expect(run.transcript).toContain(`${CHOICES}n`);
+    expect(run.transcript).toContain(NOTHING_RECORDED);
+    expect(state(id)).toEqual(before);
+  });
+
+  test.each([
+    ["SIGHUP", 129],
+    ["SIGINT", 130],
+    ["SIGTERM", 143],
+  ] as const)("restores the terminal mode and records nothing when %s ends the wait", async (signal, exitCode) => {
+    const id = await designStage();
+    const before = state(id);
+
+    const run = await inPty(repo, ["approve", id], [{ keys: [], shown: CHOICES, signal }]);
+
+    expect(run).toMatchObject({ exitCode, modeKept: true });
+    expect(state(id)).toEqual(before);
+  });
+
   test("answers a question shown with its hidden characters escaped, and accepts a contract with its base move", async () => {
     const blocked = await blockedTask(HIDDEN_QUESTION);
 

@@ -1,6 +1,6 @@
 {
   "approvals": [],
-  "attempts": 0,
+  "attempts": 1,
   "base": "93625fdf196429dff0102ef948ad04d319215222",
   "contractHash": "4cc118b11d371c29bf142dfad917f28118ac53bdb05186c0b1c2a9584aca6be3",
   "evidence": [
@@ -123,6 +123,20 @@
       "detail": null,
       "stage": "design",
       "type": "advanced"
+    },
+    {
+      "at": "2026-12-24T01:09:58.652Z",
+      "by": null,
+      "detail": "attempt 1 of 4: checks",
+      "stage": "implement",
+      "type": "failed"
+    },
+    {
+      "at": "2026-12-24T02:59:06.834Z",
+      "by": null,
+      "detail": "The implement gates pass except the 'unchanged' check (the whole ariadne suite with --parallel). In five runs it failed only on timeouts at the 30 s default, mostly in tests/cli/run-people.test.ts 'goes on past a waiting design...', which takes 22 s alone on both develop and this branch, and in other slow run and verify tests while the shared machine was loaded. The confirm and docs checks and all invariants pass, and CI Linux Tests pass on PR #222. Should I keep re-running until the suite passes locally, or will you accept the contract with that check run without --parallel or with a longer per-test timeout?",
+      "stage": null,
+      "type": "blocked"
     }
   ],
   "id": "confirm-person-decisions-with-y-n-instead-of",
@@ -168,10 +182,121 @@
     "verify-forgery-test-ts-pins-the",
     "when-a-piece-of-work-is"
   ],
-  "lastFailure": null,
+  "lastFailure": {
+    "at": "2026-12-24T01:09:58.652Z",
+    "gates": [
+      {
+        "checks": [],
+        "details": [],
+        "gate": "criteria",
+        "ok": true,
+        "summary": "5 criteria bound to existing checks"
+      },
+      {
+        "checks": [
+          {
+            "command": "bun test packages/ariadne/tests/cli/approve-terminal.test.ts packages/ariadne/tests/cli/approve-done.test.ts --timeout 60000",
+            "durationMs": 109935,
+            "exitCode": 0,
+            "expect": "pass",
+            "name": "confirm",
+            "ok": true,
+            "outputSha256": "82c1986a20bfd5aebfc935df7ee624437d8879fd797a377e41123739dd6be213",
+            "outputTail": "bun test v1.5.0 (9749a871a)\n\n 72 pass\n 0 fail\n 330 expect() calls\nRan 72 tests across 2 files. [109.92s]",
+            "timedOut": false
+          },
+          {
+            "command": "bun test --parallel packages/ariadne/tests --timeout 60000",
+            "durationMs": 780074,
+            "exitCode": 1,
+            "expect": "pass",
+            "name": "unchanged",
+            "ok": false,
+            "outputSha256": "74f9ccafdc017891f5b608f49e32056974a9ff3dd006557f3bd3b972c2057bb2",
+            "outputTail": "bun test v1.5.0 (9749a871a) 16x PARALLEL\n\npackages/ariadne/tests/cli/run-integration.test.ts:\nkilled 1 dangling process\n(fail) integrating a task onto a branch that moved > integrates a task whose combined-tree check failed once the branch brings the fix, without a new task commit [30332.03ms]\n  ^ this test timed out after 30000ms.\nkilled 1 dangling process\n(fail) integrating a task onto a branch that moved > ends the run when the branch moves under a swap, refuses until branch.json goes, then verifies the rebased task [30398.32ms]\n  ^ this test timed out after 30000ms.\n\npackages/ariadne/tests/cli/run-people.test.ts:\nkilled 1 dangling process\n(fail) ari run --all with tasks that wait for people > goes on past a waiting design, a blocked task and a dependant, names each person action and resumes after the approval [30338.83ms]\n  ^ this test timed out after 30000ms.\n\n 4235 pass\n 3 fail\n 124772 expect() calls\nRan 4238 tests across 273 files. [780.06s]",
+            "timedOut": false
+          },
+          {
+            "command": "! rg -n -i 'type the task id|types the task id|typed task id|typed id|typed word|types revoke|ApproveNotConfirmed' packages/ariadne/README.md packages/ariadne/docs/reference.md packages/ariadne/docs/design.md packages/ariadne/AGENTS.md SECURITY.md AGENTS.md packages/ariadne/src",
+            "durationMs": 53,
+            "exitCode": 0,
+            "expect": "pass",
+            "name": "docs",
+            "ok": true,
+            "outputSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "outputTail": "",
+            "timedOut": false
+          }
+        ],
+        "details": [
+          "unchanged should pass but exited with 1"
+        ],
+        "gate": "checks",
+        "ok": false,
+        "summary": "2 of 3 checks passed"
+      },
+      {
+        "checks": [
+          {
+            "command": "bun check",
+            "durationMs": 358,
+            "exitCode": 0,
+            "expect": "pass",
+            "name": "invariants[0]",
+            "ok": true,
+            "outputSha256": "ca98defcbce7367cdeaaa76ed0e6c49ef489e9921946715c04ffb74c43cb6cb9",
+            "outputTail": "note: tsconfig.json has no files of its own. Checked the projects it references, like tsc -b.\n✓ No type errors in 1,640 files across 7 projects [652.73ms]",
+            "timedOut": false
+          },
+          {
+            "command": "bun biome check packages/ariadne",
+            "durationMs": 1265,
+            "exitCode": 0,
+            "expect": "pass",
+            "name": "invariants[1]",
+            "ok": true,
+            "outputSha256": "47377465ceff770e1807acaafe8a8d2cb2fcd8c084b8305a1443bd16eb10eaee",
+            "outputTail": "Checked 688 files in 1038ms. No fixes applied.",
+            "timedOut": false
+          },
+          {
+            "command": "bun run lint:size",
+            "durationMs": 414,
+            "exitCode": 0,
+            "expect": "pass",
+            "name": "invariants[2]",
+            "ok": true,
+            "outputSha256": "0e3c49843908a4f695e961fb3062675c9445ad66a7a56258c66e94205b8d536a",
+            "outputTail": "$ bun tools/scripts/check-file-size.ts\nChecked 1392 tracked TypeScript files; none exceeds 1000 lines.",
+            "timedOut": false
+          }
+        ],
+        "details": [],
+        "gate": "invariants",
+        "ok": true,
+        "summary": "3 of 3 invariants passed"
+      },
+      {
+        "checks": [],
+        "details": [],
+        "gate": "scope",
+        "ok": true,
+        "summary": "13 changed files inside the scope"
+      },
+      {
+        "checks": [],
+        "details": [],
+        "gate": "locked",
+        "ok": true,
+        "summary": "0 locked files unchanged"
+      }
+    ],
+    "stage": "implement",
+    "treeHash": "a1258643886ed83b923f0f6bdb436570d5b136f9"
+  },
   "lockHashes": {},
   "notes": [],
-  "question": null,
+  "question": "The implement gates pass except the 'unchanged' check (the whole ariadne suite with --parallel). In five runs it failed only on timeouts at the 30 s default, mostly in tests/cli/run-people.test.ts 'goes on past a waiting design...', which takes 22 s alone on both develop and this branch, and in other slow run and verify tests while the shared machine was loaded. The confirm and docs checks and all invariants pass, and CI Linux Tests pass on PR #222. Should I keep re-running until the suite passes locally, or will you accept the contract with that check run without --parallel or with a longer per-test timeout?",
   "stage": 1,
   "stageTestHashes": {
     "packages/ariadne/tests/cli/approve-done.test.ts": "8e2f4ff03c960fe653274da4a65e16756bed1836acecf28a1417a5686f4244aa",
@@ -216,5 +341,5 @@
     "packages/ariadne/tests/helpers/verify.ts": "d6543c79c4614d0ff9e200073ab374d84734875b78a26e9f8ac4b23621b01c1d",
     "packages/ariadne/tests/helpers/workers.ts": "463dc9062aaab3e696d105bdad9d6a31127845e6e23a22860f9be029158c0fc1"
   },
-  "status": "active"
+  "status": "blocked"
 }

@@ -7,8 +7,12 @@ export const ESCAPE = "\u001b";
 export const CTRL_D = "\u0004";
 export const CTRL_C = "\u0003";
 
-export type PtyStep = ({ prompt: string } | { shown: string }) & { keys: readonly string[]; act?: () => void };
-export type PtyRun = { exitCode: number; transcript: string };
+export type PtyStep = ({ prompt: string } | { shown: string }) & {
+  keys: readonly string[];
+  act?: () => void;
+  signal?: NodeJS.Signals;
+};
+export type PtyRun = { exitCode: number; modeKept: boolean; transcript: string };
 
 const COLUMNS = 80;
 const ROWS = 24;
@@ -34,6 +38,7 @@ export async function inPty(
     },
     rows: ROWS,
   });
+  const mode = terminal.localFlags;
   const child = Bun.spawn([process.execPath, CLI_ENTRY, ...argv], {
     cwd: repo.root,
     env: { ...cliEnv(repo), TERM: "xterm-256color", ...env },
@@ -53,10 +58,12 @@ export async function inPty(
         terminal.write(key);
         await Bun.sleep(KEY_DELAY_MS);
       }
+      if (step.signal !== undefined) child.kill(step.signal);
     }
     const timeout = setTimeout(() => child.kill(), EXIT_TIMEOUT_MS);
     try {
-      return { exitCode: await child.exited, transcript: Bun.stripANSI(transcript) };
+      const exitCode = await child.exited;
+      return { exitCode, modeKept: terminal.localFlags === mode, transcript: Bun.stripANSI(transcript) };
     } finally {
       clearTimeout(timeout);
     }
