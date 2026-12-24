@@ -99,6 +99,13 @@
       "detail": null,
       "stage": "design",
       "type": "advanced"
+    },
+    {
+      "at": "2026-12-24T09:48:55.693Z",
+      "by": null,
+      "detail": "One check in this contract is wrong and only a person can correct it. The check \"retired\" searches all of tools/ for packages/atlas, and line 26 of tools/CHANGELOG.md, released history from #209, names it. AC-1 already exempts changelog history, so the check should exclude that file as it excludes atlas/CHANGELOG.md. The contract file is unchanged. Please add ':!tools/CHANGELOG.md' after ':!atlas/CHANGELOG.md' in the retired check and accept the contract. Every other check and invariant passes, and the corrected command passes on a copy.",
+      "stage": null,
+      "type": "blocked"
     }
   ],
   "id": "ship-atlas-as-a-release-unit-of-native",
@@ -107,7 +114,7 @@
   "lastFailure": null,
   "lockHashes": {},
   "notes": [],
-  "question": null,
+  "question": "One check in this contract is wrong and only a person can correct it. The check \"retired\" searches all of tools/ for packages/atlas, and line 26 of tools/CHANGELOG.md, released history from #209, names it. AC-1 already exempts changelog history, so the check should exclude that file as it excludes atlas/CHANGELOG.md. The contract file is unchanged. Please add ':!tools/CHANGELOG.md' after ':!atlas/CHANGELOG.md' in the retired check and accept the contract. Every other check and invariant passes, and the corrected command passes on a copy.",
   "stage": 1,
   "stageTestHashes": {
     "packages/atlas/src/commands/export.test.ts": "0c7ca9f834b7be27f90ef6ed725e68dda7bb3b7388edd927d74a706945e84060",
@@ -126,5 +133,5 @@
     "tools/scripts/repository-guide.test.ts": "c3ae5871febd8b929b5d1d5badb528b219f16881c45fc3ee9040ccf1957fe2d2",
     "tools/scripts/workflows.test.ts": "5a15f60bc2e1ff64d1891ca1ba5062696dec9b4e8144d35ef5df675a158c152e"
   },
-  "status": "active"
+  "status": "blocked"
 }
