@@ -75,6 +75,13 @@ pnpm_like() {
   ln -s "../.pnpm/@r5n+atlas@$version/node_modules/@r5n/atlas" "$1/node_modules/@r5n/atlas"
 }
 
+hoisted() {
+  package "$1/packages/web/node_modules/@r5n/atlas"
+  platform_package "$1/node_modules/@r5n/atlas-$platform"
+  mkdir -p "$1/packages/web/node_modules/.bin"
+  ln -s ../@r5n/atlas/bin/atlas "$1/packages/web/node_modules/.bin/atlas"
+}
+
 check_runs() {
   label=$1
   shift
@@ -110,22 +117,27 @@ check_runs "bun layout through a link" "$scratch/bun/bin/atlas"
 pnpm_like "$scratch/pnpm"
 check_runs "linked package directory run by sh" sh "$scratch/pnpm/node_modules/@r5n/atlas/bin/atlas"
 
+hoisted "$scratch/workspace"
+check_runs "platform package hoisted to the workspace root" "$scratch/workspace/packages/web/node_modules/.bin/atlas"
+
 shell_vars='^(PWD|OLDPWD|SHLVL|_)='
 environment_of() {
-  env -i HOME="$HOME" PATH="$PATH" self=1 target=2 root=3 os=4 machine=5 platform=6 binary=7 loader=8 SHLVL=3 \
+  env -i HOME="$HOME" PATH="$PATH" self=1 target=2 root=3 os=4 machine=5 platform=6 binary=7 loader=8 directory=9 SHLVL=3 \
     "$1" run -- /usr/bin/env | grep -Ev "$shell_vars" | sort
 }
 direct=$(environment_of "$binary")
 for link in "$scratch/npm/bin/atlas" "$scratch/bun/bin/atlas"; do
   expect_eq "environment through $link" "$(environment_of "$link")" "$direct"
 done
-expect_eq "variables named like the launcher's" "$(printf '%s\n' "$direct" | grep -Ec '^(self=1|target=2|root=3|os=4|machine=5|platform=6|binary=7|loader=8)$')" 8
+expect_eq "variables named like the launcher's" "$(printf '%s\n' "$direct" | grep -Ec '^(self=1|target=2|root=3|os=4|machine=5|platform=6|binary=7|loader=8|directory=9)$')" 9
 
 out=$(cd "$scratch/bun/install/global/node_modules/@r5n/atlas/bin" && sh atlas --version) || fail "bare script name exited $?"
 expect_eq "bare script name" "$out" "atlas $version"
 
 fake_uname() {
   mkdir -p "$scratch/uname-$1-$2"
+  printf '#!/bin/sh\necho %s\n' "${3:-0}" > "$scratch/uname-$1-$2/sysctl"
+  chmod 755 "$scratch/uname-$1-$2/sysctl"
   printf '#!/bin/sh\ncase "$1" in\n  -s) echo %s ;;\n  -m) echo %s ;;\n  *) exit 1 ;;\nesac\n' "$1" "$2" > "$scratch/uname-$1-$2/uname"
   chmod 755 "$scratch/uname-$1-$2/uname"
   echo "$scratch/uname-$1-$2"
@@ -165,6 +177,11 @@ for pair in "Darwin arm64 darwin-arm64 /" "Linux x86_64 linux-x64 /lib64/ld-linu
   fi
   expect_failure "$1 $2 maps to $3" "$message" env PATH="$shims:$PATH" "$scratch/npm-bare/bin/atlas"
 done
+
+shims=$(fake_uname Darwin x86_64 1)
+expect_failure "a shell translated by Rosetta maps to darwin-arm64" \
+  "atlas: the package @r5n/atlas-darwin-arm64 for Darwin x86_64 is not installed; reinstall @r5n/atlas without --no-optional or --omit=optional" \
+  env PATH="$shims:$PATH" "$scratch/npm-bare/bin/atlas"
 
 bun_global "$scratch/bun-bare" without "$platform"
 chmod 755 "$scratch/bun-bare/install/global/node_modules/@r5n/atlas/bin/atlas"

@@ -25,6 +25,10 @@ locate() (
   machine=$(uname -m)
   case "$os $machine" in
     "Darwin arm64") platform=darwin-arm64 loader= ;;
+    "Darwin x86_64")
+      if [ "$(sysctl -n sysctl.proc_translated 2>/dev/null)" != 1 ]; then unsupported "$os $machine"; fi
+      platform=darwin-arm64 loader=
+      ;;
     "Linux x86_64") platform=linux-x64 loader=/lib64/ld-linux-x86-64.so.2 ;;
     "Linux aarch64" | "Linux arm64") platform=linux-arm64 loader=/lib/ld-linux-aarch64.so.1 ;;
     *) unsupported "$os $machine" ;;
@@ -33,11 +37,15 @@ locate() (
     unsupported "$os $machine without the glibc loader $loader"
   fi
 
-  for binary in "$root/node_modules/@r5n/atlas-$platform/bin/atlas" "$root/../atlas-$platform/bin/atlas"; do
+  directory=$root
+  while :; do
+    binary=$directory/node_modules/@r5n/atlas-$platform/bin/atlas
     if [ -f "$binary" ] && [ -x "$binary" ]; then
       printf '%s' "$binary"
       exit 0
     fi
+    if [ -z "$directory" ]; then break; fi
+    directory=${directory%/*}
   done
 
   echo "atlas: the package @r5n/atlas-$platform for $os $machine is not installed; reinstall @r5n/atlas without --no-optional or --omit=optional" >&2

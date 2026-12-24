@@ -25,7 +25,7 @@ npm install -g @r5n/atlas
 
 There is no binary for Windows, Intel Macs or musl-based Linux such as Alpine, and Yarn Plug'n'Play is not supported. npm refuses to install the package on Windows; on the other systems, and in a Windows shell such as Git Bash, `atlas` exits 1 and names the supported platforms.
 
-The package `@r5n/atlas` holds a small `sh` launcher and installs one of `@r5n/atlas-darwin-arm64`, `@r5n/atlas-linux-x64` or `@r5n/atlas-linux-arm64` as an optional dependency; the launcher replaces itself with that platform's binary, so no Node or Bun process stays between you and Atlas. The launcher passes the environment on unchanged, apart from what `/bin/sh` itself maintains for any program it starts (`PWD`, `SHLVL` and `_`). If Atlas reports that its platform package is not installed, reinstall without `--no-optional` or `--omit=optional`.
+The package `@r5n/atlas` holds a small `sh` launcher and installs one of `@r5n/atlas-darwin-arm64`, `@r5n/atlas-linux-x64` or `@r5n/atlas-linux-arm64` as an optional dependency; the launcher replaces itself with that platform's binary, so no Node or Bun process stays between you and Atlas. The launcher passes the environment on unchanged, apart from what `/bin/sh` itself does for any program it starts: it maintains `PWD`, `SHLVL` and `_`, and some shells, such as the `dash` of Debian and Ubuntu, drop every variable whose name is not a shell identifier (`spring.datasource.url`, `INPUT_MY-INPUT`). If Atlas reports that its platform package is not installed, reinstall without `--no-optional` or `--omit=optional`.
 
 ## Quick start
 
@@ -201,7 +201,7 @@ Atlas reads no `.env` file of its own: the binary starts with exactly the enviro
 - Atlas no longer needs Bun, and no Bun flags are needed to keep `.env` files out: the binary reads none.
 - `atlas run` checks for signals every 10 ms while the command runs instead of reacting at once.
 - With a profile that sets `PATH`, `atlas run` finds the command on that `PATH` and the command sees the full path as `$0`.
-- Environment variables that are not UTF-8 do not reach `atlas run`'s command.
+- Environment variables that are not UTF-8 do not reach `atlas run`'s command. Where `/bin/sh` is `dash`, as on Debian and Ubuntu, neither do variables whose names contain characters such as `.`, `-` or `/`.
 
 ## Development
 
