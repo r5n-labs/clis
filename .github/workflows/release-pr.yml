@@ -13,14 +13,17 @@ env:
   BUN_VERSION: "1.4.5"
 
 permissions:
-  actions: write
-  contents: write
-  pull-requests: write
+  contents: read
 
 jobs:
   release-pr:
     name: Release PR
     runs-on: macos-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    outputs:
+      status: ${{ steps.release-pr.outputs.status }}
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -62,8 +65,17 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
+  dispatch-ci:
+    name: Dispatch CI
+    needs: release-pr
+    if: needs.release-pr.outputs.status == 'created' || needs.release-pr.outputs.status == 'updated'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+      contents: read
+
+    steps:
       - name: Run CI on the release PR's head commit
-        if: steps.release-pr.outputs.status == 'created' || steps.release-pr.outputs.status == 'updated'
         run: gh workflow run ci.yml --repo "$GITHUB_REPOSITORY" --ref "$RELEASE_BRANCH"
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

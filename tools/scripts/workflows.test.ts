@@ -30,6 +30,7 @@ type WorkflowJob = {
   if?: string;
   name?: string;
   needs?: string | string[];
+  outputs?: Record<string, string>;
   permissions?: Record<string, string>;
   "runs-on"?: string;
   steps: WorkflowStep[];
@@ -118,7 +119,7 @@ const bloodSteps = bloodJob?.steps ?? [];
 const RELEASE_PR_STEP = "Create or update the release PR";
 const DISPATCH_STEP = "Run CI on the release PR's head commit";
 const DISPATCH_CONDITION =
-  "steps.release-pr.outputs.status == 'created' || steps.release-pr.outputs.status == 'updated'";
+  "needs.release-pr.outputs.status == 'created' || needs.release-pr.outputs.status == 'updated'";
 const SISYPHUS_RELEASE_BRANCH =
   /^export const RELEASE_BRANCH = "([^"]+)";$/m.exec(
     readFileSync(join(REPOSITORY_ROOT, "packages/sisyphus/src/commands/roll-pr-body.ts"), "utf8"),
@@ -388,6 +389,7 @@ describe("repository release workflow", () => {
 
 describe("repository release PR workflow", () => {
   const steps = releasePrWorkflow.jobs["release-pr"]?.steps ?? [];
+  const dispatchJob = releasePrWorkflow.jobs["dispatch-ci"];
 
   test("prepares the release PR on every push to develop, release commits included, and on demand", () => {
     expect(releasePrWorkflow.on).toEqual({ push: { branches: ["develop"] }, workflow_dispatch: null });
@@ -397,11 +399,16 @@ describe("repository release PR workflow", () => {
       "cancel-in-progress": true,
       group: `sisyphus-release-pr-${expression("github.ref_name")}`,
     });
-    expect(releasePrWorkflow.permissions).toEqual({ actions: "write", contents: "write", "pull-requests": "write" });
+    expect(releasePrWorkflow.permissions).toEqual({ contents: "read" });
+    expect(releasePrWorkflow.jobs["release-pr"]?.permissions).toEqual({ contents: "write", "pull-requests": "write" });
+    expect(dispatchJob?.permissions).toEqual({ actions: "write", contents: "read" });
   });
 
-  test("hands the roll's status to the following steps as the step's output", async () => {
+  test("hands the roll's status to the dispatch job as the step's and the job's output", async () => {
     expect(findStep(steps, RELEASE_PR_STEP)?.id).toBe("release-pr");
+    expect(releasePrWorkflow.jobs["release-pr"]?.outputs).toEqual({
+      status: expression("steps.release-pr.outputs.status"),
+    });
     for (const status of ["created", "updated", "skipped"]) {
       const result = await runWithReportingBun(stepScript(steps, RELEASE_PR_STEP), JSON.stringify({ status }), 0);
       expect(result.exitCode, result.stderr).toBe(0);
@@ -409,10 +416,12 @@ describe("repository release PR workflow", () => {
     }
   });
 
-  test("dispatches CI on the release branch after it pushed the branch, so the required checks run on its head", async () => {
-    expect(steps.map((step) => step.name).slice(-2)).toEqual([RELEASE_PR_STEP, DISPATCH_STEP]);
-    const dispatch = findStep(steps, DISPATCH_STEP);
-    expect(dispatch?.if).toBe(DISPATCH_CONDITION);
+  test("dispatches CI on the release branch from a job of its own that runs no checkout or install", async () => {
+    expect(steps.at(-1)?.name).toBe(RELEASE_PR_STEP);
+    expect(dispatchJob?.needs).toBe("release-pr");
+    expect(dispatchJob?.if).toBe(DISPATCH_CONDITION);
+    expect(dispatchJob?.steps.map((step) => step.uses ?? step.name)).toEqual([DISPATCH_STEP]);
+    const dispatch = findStep(dispatchJob?.steps ?? [], DISPATCH_STEP);
     expect(SISYPHUS_RELEASE_BRANCH).toBe("sisyphus/release");
     expect(dispatch?.env?.GH_TOKEN).toBe(expression("secrets.GITHUB_TOKEN"));
     expect(dispatch?.env?.RELEASE_BRANCH).toBe(SISYPHUS_RELEASE_BRANCH);
@@ -420,7 +429,7 @@ describe("repository release PR workflow", () => {
     writeFileSync(calls, "");
     writeFileSync(join(bin, "gh"), '#!/bin/sh\nprintf "%s|%s\\n" "$GH_TOKEN" "$*" >> "$GH_CALLS"\n');
     chmodSync(join(bin, "gh"), EXECUTABLE_MODE);
-    const result = await runShell(stepScript(steps, DISPATCH_STEP), {
+    const result = await runShell(stepScript(dispatchJob?.steps ?? [], DISPATCH_STEP), {
       ...dispatch?.env,
       GH_CALLS: calls,
       GH_TOKEN: "workflow-token",
@@ -466,11 +475,6 @@ describe("repository release PR workflow", () => {
   test("checks out the full history that the commit analysis needs", () => {
     const checkout = steps.find((step) => step.uses?.startsWith("actions/checkout@"));
     expect(String(checkout?.with?.["fetch-depth"])).toBe("0");
-  });
-
-  test("serialises updates so that concurrent pushes do not race to force-push the release branch", () => {
-    expect(releasePrWorkflow.concurrency.group).toContain("github.ref_name");
-    expect(findStep(steps, "Create or update the release PR")?.run).toContain("bun sis roll --pr --json");
   });
 });
 
@@ -672,6 +676,11 @@ describe("repository CI workflow", () => {
 
   test("starts on pushes, on pull requests and on dispatch, which is how the release PR gets its checks", () => {
     expect(ciWorkflow.on).toEqual(CI_TRIGGERS);
+  });
+
+  test("keys its concurrency by event, so a dispatched run cancels only a superseded dispatch of its ref", () => {
+    const group = `ci-${expression("github.event_name")}-${expression("github.event.pull_request.number || github.ref")}`;
+    expect(ciWorkflow.concurrency).toEqual({ "cancel-in-progress": true, group });
   });
 
   test.each(REQUIRED_CHECKS)("runs the required check %s on pull requests and on dispatched runs", (check) => {

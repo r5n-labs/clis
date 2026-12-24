@@ -115,6 +115,7 @@ describe("the CI and release AGENTS.md", () => {
       "`Ariadne Verify` is a required check on `develop`",
       "the `develop only through checked pull requests` ruleset",
       "CI runs on pushes to `main` and `develop`",
+      "so a dispatched run on `develop` never cancels that branch's push run",
     ]) {
       expect(ci).toContain(statement);
     }
@@ -147,6 +148,10 @@ describe("the CI and release AGENTS.md", () => {
       "except `workflow_dispatch` and `repository_dispatch`",
       'runs `gh workflow run ci.yml --repo "$GITHUB_REPOSITORY" --ref "$RELEASE_BRANCH"`',
       "which needs `actions: write`",
+      "Only `dispatch-ci` holds `actions: write`, and it runs no checkout or install",
+      "its concurrency group is `ci-workflow_dispatch-refs/heads/sisyphus/release`",
+      "a dispatch never cancels a push run",
+      "before `dispatch-ci` ran leaves the release PR's head commit without checks",
       "attach to the release PR's head commit",
       "never with an admin bypass",
     ]) {
