@@ -5,9 +5,9 @@ priv const GLOBAL_CONFIG: str = "/home/ada/.atlas/config.json"
 priv const EMPTY_CONFIG: str = "{\"profiles\":{}}"
 
 /// The failure `load` gives for `cwd`, or an empty fault when it succeeds.
-priv fn load_fault(cwd: str) -> Fault needs { std.sys.Fs, std.sys.Env, Sys } {
+priv fn load_fault(cwd: str) -> clikit.Fault needs { std.sys.Fs, std.sys.Env, clikit.Sys } {
     match (try load(cwd)) {
-        .Ok(_) => Fault { tag: "", message: "" },
+        .Ok(_) => clikit.Fault { tag: "", message: "" },
         .Err(f) => f,
     }
 }
@@ -22,7 +22,7 @@ priv fn schema_problem(text: str) -> str {
 }
 
 /// The variables profiles `extra` resolve to in the configs of `cwd`, or the failure.
-priv fn resolved_in(cwd: str, extra: [str]) -> Result<Resolved, Fault> needs { std.sys.Fs, std.sys.Env, Sys } {
+priv fn resolved_in(cwd: str, extra: [str]) -> Result<Resolved, clikit.Fault> needs { std.sys.Fs, std.sys.Env, clikit.Sys } {
     try {
         let loaded = load(cwd)?
         resolve_env(loaded, extra)?
@@ -34,7 +34,7 @@ priv fn var_of(r: Resolved, key: str) -> str {
 }
 
 test "config: finds the global config and the nearest project config" {
-    provide { std.sys.MemFs, std.sys.Env.Fixed(env_with(MEM_HOME, [])), Sys.Fixed(MEM_WORK.clone(), TEST_UID, Map.new()) } {
+    provide { std.sys.MemFs, std.sys.Env.Fixed(clikit.env_with(MEM_HOME, [])), clikit.Sys.Fixed(MEM_WORK.clone(), TEST_UID, Map.new()) } {
         put(GLOBAL_CONFIG, EMPTY_CONFIG)?
         put(PROJECT_CONFIG, EMPTY_CONFIG)?
         std.sys.Fs.make_dir_all("/work/app/src/deep")?
@@ -48,7 +48,7 @@ test "config: finds the global config and the nearest project config" {
 }
 
 test "config: skips the home directory's own config, also through a symbolic link" {
-    provide { std.sys.MemFs, std.sys.Env.Fixed(env_with("/links/ada", [])), Sys.Fixed(MEM_WORK.clone(), TEST_UID, Map.new()) } {
+    provide { std.sys.MemFs, std.sys.Env.Fixed(clikit.env_with("/links/ada", [])), clikit.Sys.Fixed(MEM_WORK.clone(), TEST_UID, Map.new()) } {
         put(GLOBAL_CONFIG, EMPTY_CONFIG)?
         std.sys.Fs.make_dir_all("/home/ada/notes")?
         std.sys.Fs.make_dir_all("/links")?
@@ -64,7 +64,7 @@ test "config: skips the home directory's own config, also through a symbolic lin
 test "config: refuses a project config another user owns" {
     let owners: Map<str, u32> = Map.new()
     owners.insert(PROJECT_CONFIG.clone(), OTHER_UID)
-    provide { std.sys.MemFs, std.sys.Env.Fixed(env_with(MEM_HOME, [])), Sys.Fixed(MEM_WORK.clone(), TEST_UID, move owners) } {
+    provide { std.sys.MemFs, std.sys.Env.Fixed(clikit.env_with(MEM_HOME, [])), clikit.Sys.Fixed(MEM_WORK.clone(), TEST_UID, move owners) } {
         put(PROJECT_CONFIG, EMPTY_CONFIG)?
         let f = load_fault(MEM_WORK)
         assert f.tag == "AtlasUntrustedConfig"
@@ -76,7 +76,7 @@ test "config: refuses a project config another user owns" {
 test "config: refuses an .atlas link or its target owned by another user" {
     let link_owners: Map<str, u32> = Map.new()
     link_owners.insert("/work/app/.atlas", OTHER_UID)
-    provide { std.sys.MemFs, std.sys.Env.Fixed(env_with(MEM_HOME, [])), Sys.Fixed(MEM_WORK.clone(), TEST_UID, move link_owners) } {
+    provide { std.sys.MemFs, std.sys.Env.Fixed(clikit.env_with(MEM_HOME, [])), clikit.Sys.Fixed(MEM_WORK.clone(), TEST_UID, move link_owners) } {
         put("/shared/atlas/config.json", EMPTY_CONFIG)?
         std.sys.Fs.make_dir_all(MEM_WORK)?
         std.sys.Fs.symlink("/shared/atlas", "/work/app/.atlas")?
@@ -84,7 +84,7 @@ test "config: refuses an .atlas link or its target owned by another user" {
     }
     let target_owners: Map<str, u32> = Map.new()
     target_owners.insert("/shared/atlas", OTHER_UID)
-    provide { std.sys.MemFs, std.sys.Env.Fixed(env_with(MEM_HOME, [])), Sys.Fixed(MEM_WORK.clone(), TEST_UID, move target_owners) } {
+    provide { std.sys.MemFs, std.sys.Env.Fixed(clikit.env_with(MEM_HOME, [])), clikit.Sys.Fixed(MEM_WORK.clone(), TEST_UID, move target_owners) } {
         put("/shared/atlas/config.json", EMPTY_CONFIG)?
         std.sys.Fs.make_dir_all(MEM_WORK)?
         std.sys.Fs.symlink("/shared/atlas", "/work/app/.atlas")?
@@ -97,19 +97,19 @@ test "config: refuses an .atlas link or its target owned by another user" {
 test "config: trusts root, and SUDO_UID when running as root" {
     let root_owned: Map<str, u32> = Map.new()
     root_owned.insert(PROJECT_CONFIG.clone(), 0)
-    provide { std.sys.MemFs, std.sys.Env.Fixed(env_with(MEM_HOME, [])), Sys.Fixed(MEM_WORK.clone(), TEST_UID, move root_owned) } {
+    provide { std.sys.MemFs, std.sys.Env.Fixed(clikit.env_with(MEM_HOME, [])), clikit.Sys.Fixed(MEM_WORK.clone(), TEST_UID, move root_owned) } {
         put(PROJECT_CONFIG, EMPTY_CONFIG)?
         assert load_fault(MEM_WORK).tag == ""
     }
     let sudo_owned: Map<str, u32> = Map.new()
     sudo_owned.insert(PROJECT_CONFIG.clone(), OTHER_UID)
-    provide { std.sys.MemFs, std.sys.Env.Fixed(env_with(MEM_HOME, [("SUDO_UID", "1234")])), Sys.Fixed(MEM_WORK.clone(), 0, move sudo_owned) } {
+    provide { std.sys.MemFs, std.sys.Env.Fixed(clikit.env_with(MEM_HOME, [("SUDO_UID", "1234")])), clikit.Sys.Fixed(MEM_WORK.clone(), 0, move sudo_owned) } {
         put(PROJECT_CONFIG, EMPTY_CONFIG)?
         assert load_fault(MEM_WORK).tag == ""
     }
     let not_sudo: Map<str, u32> = Map.new()
     not_sudo.insert(PROJECT_CONFIG.clone(), OTHER_UID)
-    provide { std.sys.MemFs, std.sys.Env.Fixed(env_with(MEM_HOME, [("SUDO_UID", "12x4")])), Sys.Fixed(MEM_WORK.clone(), 0, move not_sudo) } {
+    provide { std.sys.MemFs, std.sys.Env.Fixed(clikit.env_with(MEM_HOME, [("SUDO_UID", "12x4")])), clikit.Sys.Fixed(MEM_WORK.clone(), 0, move not_sudo) } {
         put(PROJECT_CONFIG, EMPTY_CONFIG)?
         assert load_fault(MEM_WORK).tag == "AtlasUntrustedConfig"
     }
@@ -128,8 +128,8 @@ test "config: ATLAS_TRUSTED_DIRS trusts the roots it names, or every root with *
         let owners: Map<str, u32> = Map.new()
         owners.insert(PROJECT_CONFIG.clone(), OTHER_UID)
         let trusted: str = case.0.clone()
-        let env = env_with(MEM_HOME, [("ATLAS_TRUSTED_DIRS", trusted)])
-        provide { std.sys.MemFs, std.sys.Env.Fixed(move env), Sys.Fixed(MEM_WORK.clone(), TEST_UID, move owners) } {
+        let env = clikit.env_with(MEM_HOME, [("ATLAS_TRUSTED_DIRS", trusted)])
+        provide { std.sys.MemFs, std.sys.Env.Fixed(move env), clikit.Sys.Fixed(MEM_WORK.clone(), TEST_UID, move owners) } {
             put(PROJECT_CONFIG, EMPTY_CONFIG)?
             std.sys.Fs.make_dir_all(MEM_HOME)?
             assert (load_fault(MEM_WORK).tag == "") == case.1
@@ -140,7 +140,7 @@ test "config: ATLAS_TRUSTED_DIRS trusts the roots it names, or every root with *
 test "config: never checks the global config's owner" {
     let owners: Map<str, u32> = Map.new()
     owners.insert(GLOBAL_CONFIG.clone(), OTHER_UID)
-    provide { std.sys.MemFs, std.sys.Env.Fixed(env_with(MEM_HOME, [])), Sys.Fixed(MEM_WORK.clone(), TEST_UID, move owners) } {
+    provide { std.sys.MemFs, std.sys.Env.Fixed(clikit.env_with(MEM_HOME, [])), clikit.Sys.Fixed(MEM_WORK.clone(), TEST_UID, move owners) } {
         put(GLOBAL_CONFIG, EMPTY_CONFIG)?
         std.sys.Fs.make_dir_all(MEM_WORK)?
         let loaded = load(MEM_WORK)?
@@ -165,7 +165,7 @@ test "config: refuses a world-writable .atlas or config and accepts group-writab
         put(config, EMPTY_CONFIG)?
         let home = std.path.join(root, "home")
         std.sys.Fs.make_dir_all(home)?
-        provide { std.sys.Env.Fixed(env_with(home, [])), Sys.Fixed(root.clone(), TEST_UID, Map.new()) } {
+        provide { std.sys.Env.Fixed(clikit.env_with(home, [])), clikit.Sys.Fixed(root.clone(), TEST_UID, Map.new()) } {
             chmod("775", dir)?
             chmod("664", config)?
             assert load_fault(root).tag == ""
@@ -215,7 +215,7 @@ test "config: takes former prototype keys as ordinary profile names" {
 }
 
 test "config: reports invalid JSON and schema faults with the config path" {
-    provide { std.sys.MemFs, std.sys.Env.Fixed(env_with(MEM_HOME, [])), Sys.Fixed(MEM_WORK.clone(), TEST_UID, Map.new()) } {
+    provide { std.sys.MemFs, std.sys.Env.Fixed(clikit.env_with(MEM_HOME, [])), clikit.Sys.Fixed(MEM_WORK.clone(), TEST_UID, Map.new()) } {
         put(PROJECT_CONFIG, "{\"profiles\": ")?
         let bad_json = load_fault(MEM_WORK)
         assert bad_json.tag == "AtlasInvalidConfig"
@@ -228,7 +228,7 @@ test "config: reports invalid JSON and schema faults with the config path" {
 }
 
 test "config: project profiles override global ones and defaults are appended global first" {
-    provide { std.sys.MemFs, std.sys.Env.Fixed(env_with(MEM_HOME, [])), Sys.Fixed(MEM_WORK.clone(), TEST_UID, Map.new()) } {
+    provide { std.sys.MemFs, std.sys.Env.Fixed(clikit.env_with(MEM_HOME, [])), clikit.Sys.Fixed(MEM_WORK.clone(), TEST_UID, Map.new()) } {
         put(GLOBAL_CONFIG, "{\"defaults\":{\"profiles\":[\"g\"],\"exportFile\":\"global.env\"},\"profiles\":{\"g\":{},\"shared\":{\"description\":\"global\"}}}")?
         put(PROJECT_CONFIG, "{\"defaults\":{\"profiles\":[\"p\"],\"exportFile\":\"out/.env\"},\"profiles\":{\"p\":{},\"shared\":{\"description\":\"project\"}}}")?
         let loaded = load(MEM_WORK)?
@@ -244,7 +244,7 @@ test "config: project profiles override global ones and defaults are appended gl
 }
 
 test "config: applies defaults then named profiles, each once, after what it extends" {
-    provide { std.sys.MemFs, std.sys.Env.Fixed(env_with(MEM_HOME, [("SRC_TOKEN", "")])), Sys.Fixed(MEM_WORK.clone(), TEST_UID, Map.new()) } {
+    provide { std.sys.MemFs, std.sys.Env.Fixed(clikit.env_with(MEM_HOME, [("SRC_TOKEN", "")])), clikit.Sys.Fixed(MEM_WORK.clone(), TEST_UID, Map.new()) } {
         put(PROJECT_CONFIG, """
             {"defaults": {"profiles": ["base"]},
              "profiles": {
@@ -267,7 +267,7 @@ test "config: applies defaults then named profiles, each once, after what it ext
 }
 
 test "config: reports an inheritance cycle with the edge to remove" {
-    provide { std.sys.MemFs, std.sys.Env.Fixed(env_with(MEM_HOME, [])), Sys.Fixed(MEM_WORK.clone(), TEST_UID, Map.new()) } {
+    provide { std.sys.MemFs, std.sys.Env.Fixed(clikit.env_with(MEM_HOME, [])), clikit.Sys.Fixed(MEM_WORK.clone(), TEST_UID, Map.new()) } {
         put(PROJECT_CONFIG, "{\"profiles\":{\"a\":{\"extends\":[\"b\"]},\"b\":{\"extends\":[\"a\"]}}}")?
         let .Err(f) = resolved_in(MEM_WORK, ["a"]) else { assert false; return }
         assert f.tag == "AtlasProfileCycle"
@@ -279,7 +279,7 @@ test "config: reports an inheritance cycle with the edge to remove" {
 }
 
 test "config: resolves env files and secret files against the config that defines the profile" {
-    provide { std.sys.MemFs, std.sys.Env.Fixed(env_with(MEM_HOME, [])), Sys.Fixed(MEM_WORK.clone(), TEST_UID, Map.new()) } {
+    provide { std.sys.MemFs, std.sys.Env.Fixed(clikit.env_with(MEM_HOME, [])), clikit.Sys.Fixed(MEM_WORK.clone(), TEST_UID, Map.new()) } {
         put(GLOBAL_CONFIG, "{\"profiles\":{\"g\":{\"envFiles\":[\"g.env\", \"~/abs.env\"],\"secrets\":{\"S\":{\"file\":\"secret.txt\"}}}}}")?
         put("/home/ada/g.env", "G=home\n")?
         put("/home/ada/abs.env", "H=tilde\n")?
@@ -293,7 +293,7 @@ test "config: resolves env files and secret files against the config that define
 }
 
 test "config: trims file secrets with JavaScript white space unless trim is false" {
-    provide { std.sys.MemFs, std.sys.Env.Fixed(env_with(MEM_HOME, [])), Sys.Fixed(MEM_WORK.clone(), TEST_UID, Map.new()) } {
+    provide { std.sys.MemFs, std.sys.Env.Fixed(clikit.env_with(MEM_HOME, [])), clikit.Sys.Fixed(MEM_WORK.clone(), TEST_UID, Map.new()) } {
         put(PROJECT_CONFIG, "{\"profiles\":{\"s\":{\"secrets\":{\"T\":{\"file\":\"t.txt\"},\"K\":{\"file\":\"k.txt\",\"trim\":false}}}}}")?
         put("/work/app/t.txt", "\u{feff}\u{a0}value\n")?
         put("/work/app/k.txt", "\u{feff} kept \n")?
@@ -304,7 +304,7 @@ test "config: trims file secrets with JavaScript white space unless trim is fals
 }
 
 test "config: fails on missing sources without printing values" {
-    provide { std.sys.MemFs, std.sys.Env.Fixed(env_with(MEM_HOME, [])), Sys.Fixed(MEM_WORK.clone(), TEST_UID, Map.new()) } {
+    provide { std.sys.MemFs, std.sys.Env.Fixed(clikit.env_with(MEM_HOME, [])), clikit.Sys.Fixed(MEM_WORK.clone(), TEST_UID, Map.new()) } {
         let profiles: Vec<str> = [
             r#""env": {"secrets": {"TOKEN": {"env": "MISSING_TOKEN"}}}"#,
             r#""file": {"secrets": {"KEY": {"file": "key.txt"}}}"#,

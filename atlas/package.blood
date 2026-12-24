@@ -2,5 +2,7 @@ Package {
     name: "atlas"
     version: "0.9.0"
     entry: "atlas.main"
+    src: "src"
     ffi: Ffi {}
+    deps: [Dep { name: "clikit", source: .Path { path: "../clikit" }, allow_ffi: true }]
 }

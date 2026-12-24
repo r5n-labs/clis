@@ -33,7 +33,7 @@ test "export: writes the default export file of the project root with mode 0600"
         assert ran.code == 0
         assert ran.out == "Wrote $path using base\n"
         assert std.sys.Fs.read_text(path)? == BASE_BODY
-        assert mode_bits(path)? == 0o600
+        assert clikit.mode_bits(path)? == 0o600
         assert leftovers(std.path.join(root, "out"))? == 0
     }
 }
@@ -63,7 +63,7 @@ test "export: replaces with --force at mode 0600, and of two concurrent exports 
         assert forced.code == 0
         assert std.sys.Fs.read_text(target)? == "TARGET=1\n"
         assert std.sys.Fs.stat(link)?.kind is .File
-        assert mode_bits(link)? == 0o600
+        assert clikit.mode_bits(link)? == 0o600
         let first = std.sys.spawn_io(race_command(root, home), std.sys.SpawnOptions.piped())?
         let second = match (try std.sys.spawn_io(race_command(root, home), std.sys.SpawnOptions.piped())) {
             .Ok(child) => child,
@@ -90,7 +90,7 @@ priv fn race_command(root: str, home: str) -> std.sys.Command needs { std.sys.En
     cmd
 }
 
-priv fn run_export_mem(args: [str]) -> Ran needs { std.sys.Fs } {
+priv fn run_export_mem(args: [str]) -> clikit.Ran needs { std.sys.Fs } {
     run_mem(MEM_WORK, args)
 }
 
@@ -100,10 +100,10 @@ test "export: resolves --out against the working directory and expands ~" {
         std.sys.Fs.make_dir_all("/work/app/sub")?
         let relative = run_mem("/work/app/sub", ["export", "-o", "here.env", "--json"])
         assert relative.code == 0
-        let doc = doc_of(relative.out)
-        assert str_at(doc, "path") == "/work/app/sub/here.env"
-        assert strings_at(doc, "profiles") == ["base"]
-        assert strings_at(doc, "keys") == ["A", "B"]
+        let doc = clikit.doc_of(relative.out)
+        assert clikit.str_at(doc, "path") == "/work/app/sub/here.env"
+        assert clikit.strings_at(doc, "profiles") == ["base"]
+        assert clikit.strings_at(doc, "keys") == ["A", "B"]
         assert !relative.out.contains("two words")
         let with_cwd = run_mem("/", ["export", "--cwd", "/work/app/sub", "--out", "cwd.env"])
         assert with_cwd.code == 0
@@ -130,7 +130,7 @@ test "export: --out - writes only the body to stdout" {
         assert !(std.sys.Fs.exists("/work/app/out/.env.local")?)
         let json = run_export_mem(["export", "--out", "-", "--json"])
         assert json.code == 2
-        assert error_field(json.out, "message") == "--out - cannot be combined with --json"
+        assert clikit.error_field(json.out, "message") == "--out - cannot be combined with --json"
     }
 }
 
@@ -140,13 +140,13 @@ test "export: refuses a directory at the output path and reports write failures"
         std.sys.Fs.make_dir_all("/work/app/dir.env")?
         let dir = run_export_mem(["export", "--out", "dir.env", "--json"])
         assert dir.code == 1
-        assert error_field(dir.out, "_tag") == "AtlasOutputNotFile"
-        assert error_field(dir.out, "message") == "Output path is not a regular file: /work/app/dir.env"
+        assert clikit.error_field(dir.out, "_tag") == "AtlasOutputNotFile"
+        assert clikit.error_field(dir.out, "message") == "Output path is not a regular file: /work/app/dir.env"
         put("/work/app/file.txt", "x")?
         let blocked = run_export_mem(["export", "--out", "file.txt/x.env", "--json"])
         assert blocked.code == 1
-        assert error_field(blocked.out, "_tag") == "AtlasWriteFailed"
-        assert error_field(blocked.out, "hint") == "Check that /work/app/file.txt is a writable directory"
+        assert clikit.error_field(blocked.out, "_tag") == "AtlasWriteFailed"
+        assert clikit.error_field(blocked.out, "hint") == "Check that /work/app/file.txt is a writable directory"
     }
 }
 
@@ -168,11 +168,11 @@ test "export: with nothing to apply it says where to start" {
     provide { std.sys.MemFs } {
         let none = run_export_mem(["export", "--json"])
         assert none.code == 1
-        assert error_field(none.out, "_tag") == "AtlasNothingToExport"
-        assert error_field(none.out, "hint") == "Run 'atlas init' to create a config"
+        assert clikit.error_field(none.out, "_tag") == "AtlasNothingToExport"
+        assert clikit.error_field(none.out, "hint") == "Run 'atlas init' to create a config"
         put(PROJECT_CONFIG, EMPTY_CONFIG)?
         let empty = run_export_mem(["export", "--json"])
-        assert error_field(empty.out, "hint") == "Pass --profile <name>, or set defaults.profiles in $PROJECT_CONFIG"
+        assert clikit.error_field(empty.out, "hint") == "Pass --profile <name>, or set defaults.profiles in $PROJECT_CONFIG"
         assert !(std.sys.Fs.exists("/work/app/.env")?)
     }
 }
@@ -182,8 +182,8 @@ test "export: refuses a value it cannot write, naming only the key" {
         put(PROJECT_CONFIG, EXPORT_CONFIG)?
         let ran = run_export_mem(["export", "-p", "bad", "--json"])
         assert ran.code == 1
-        assert error_field(ran.out, "_tag") == "DotenvUnrepresentableValue"
-        assert error_field(ran.out, "message") == "Unrepresentable dotenv value for key Q"
+        assert clikit.error_field(ran.out, "_tag") == "DotenvUnrepresentableValue"
+        assert clikit.error_field(ran.out, "message") == "Unrepresentable dotenv value for key Q"
         assert !ran.out.contains("quoted") && !ran.err.contains("quoted")
         assert !(std.sys.Fs.exists("/work/app/out/.env.local")?)
     }

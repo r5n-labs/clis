@@ -209,7 +209,7 @@ priv layer FailingGroups(code: i32): Groups {
     }
 }
 
-priv fn leftover_fault(code: i32) -> Option<Fault> {
+priv fn leftover_fault(code: i32) -> Option<clikit.Fault> {
     provide { FailingGroups(code) } {
         match (try signal_leftovers(4242, 15)) {
             .Ok(_) => .None,

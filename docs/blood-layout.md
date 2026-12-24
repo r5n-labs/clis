@@ -29,7 +29,9 @@ clikit/                    shared library: the CLI shell every Blood CLI uses
     testing/               this CLI's harnesses
 ```
 
-Every `foo_tests.blood` sits beside `foo.blood`. A folder that would hold one file stays flat in its parent until a second file joins it, except `testing/`, which holds a package's shared harness from its first file (`clikit/src/testing/harness_tests.blood`), so test-only helpers always live in one known place.
+Every `foo_tests.blood` sits beside `foo.blood`. Two kinds of test file have no source file of their own name: the tests of a whole folder take the folder's name (`cli/cli_tests.blood` drives atlas's command line from end to end), and one area of a large source file gets a file named for the area (`commands/run/signal_tests.blood` and `commands/run/terminal_tests.blood` test `run.blood`).
+
+The folders named above exist from their first file: atlas's `services/` and `platform/` hold one each, and `clikit/src/testing/` holds one harness, so a reader always finds a kind of code in the same place. Any other folder that would hold one file stays flat in its parent until a second file joins it.
 
 `domain/` holds what a CLI knows about its own data. It may read files, variables and file owners through `std.sys.Fs`, `std.sys.Env` and `clikit.Sys`, as atlas's config discovery does, but it never writes a file, prints or starts a process; that belongs to `services/`, `platform/` and the commands.
 

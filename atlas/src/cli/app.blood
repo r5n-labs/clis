@@ -1,0 +1,76 @@
+namespace atlas
+
+/// Runs Atlas on the command-line words `args` and returns the exit code.
+pub fn exec(args: Vec<str>) -> u8 needs { std.sys.Fs, std.sys.Env, std.sys.Random, std.sys.Stdio, std.sys.Process, std.sys.Signals, clikit.Sys, Groups } {
+    let found = clikit.scan(info(), args)
+    if args.is_empty() { return root_help(found.json, cli.HelpLevel.Short) }
+    if clikit.retired_match(info(), found) is .Some((path, replacement)) {
+        return clikit.report_fault(clikit.retired_fault(info(), path, replacement), found.json)
+    }
+    let m: cli.Matches = try { cli.matches(spec(), args)? } catch {
+        cli.Usage { kind, message, usage, .. } => return on_stop(kind, message, usage, found.json),
+    }
+    let parsed: Cli = try { cli.Command.decode<Cli>(m, cli.ROOT_CMD)? } catch {
+        cli.Usage { kind, message, usage, .. } => return on_stop(kind, message, usage, found.json),
+    }
+    let json = parsed.global.json
+    try { dispatch(parsed.cmd, json)? } catch {
+        clikit.Fault { tag, message, hint, code, causes } => clikit.report_fault(clikit.Fault { tag, message, hint, code, causes }, json),
+    }
+}
+
+priv fn command_usage(name: str) -> str {
+    let s = spec()
+    let id: cli.CmdId = s.find_child(cli.ROOT_CMD, name) ?? cli.ROOT_CMD
+    cli.usage(s, id)
+}
+
+priv fn dispatch(cmd: Cmd, json: bool) -> u8 needs { std.sys.Fs, std.sys.Env, std.sys.Random, std.sys.Stdio, std.sys.Process, std.sys.Signals, clikit.Sys, Groups } fails { clikit.Fault } {
+    match cmd {
+        .Init { global } => clikit.report_outcome(run_init(global)?, json),
+        .Profiles { cwd, profile } => clikit.report_outcome(run_profiles(cwd, profile, command_usage("profiles"))?, json),
+        .Export { cwd, force, out, profile } => clikit.report_outcome(run_export(ExportArgs { cwd: cwd.clone(), force, out: out.clone(), profile: profile.clone(), json }, command_usage("export"))?, json),
+        .Run { cwd, profile, command } => run_command(RunArgs { cwd: cwd.clone(), profile: profile.clone(), command: command.clone(), json }, command_usage(RUN_COMMAND))?,
+    }
+}
+
+priv fn on_stop(kind: cli.UsageKind, message: str, usage: str, json: bool) -> u8 needs { std.sys.Fs, std.sys.Env, std.sys.Stdio, clikit.Sys } {
+    match kind {
+        .Help { level } => help_for(usage, message, json, level),
+        .Version => clikit.report_version(info(), json),
+        .Completion { .. } => clikit.write_stdout(message),
+        .Error { err } => {
+            if err is .MissingSubcommand { .. } { return root_help(json, cli.HelpLevel.Short) }
+            clikit.report_fault(clikit.parse_fault(info(), spec(), err), json)
+        },
+    }
+}
+
+priv fn help_for(usage: str, page: str, json: bool, level: cli.HelpLevel) -> u8 needs { std.sys.Fs, std.sys.Env, std.sys.Stdio, clikit.Sys } {
+    let s = spec()
+    if usage == cli.usage(s, cli.ROOT_CMD) { return root_help(json, level) }
+    for doc in command_docs() {
+        let id: cli.CmdId = s.find_child(cli.ROOT_CMD, doc.name) ?? cli.ROOT_CMD
+        if usage == cli.usage(s, id) {
+            return if json { clikit.write_stdout(clikit.pretty(clikit.command_json(doc, usage))) } else { clikit.write_stdout(page) }
+        }
+    }
+    clikit.write_stdout(page)
+}
+
+priv fn root_help(json: bool, level: cli.HelpLevel) -> u8 needs { std.sys.Fs, std.sys.Env, std.sys.Stdio, clikit.Sys } {
+    let cwd: str = clikit.Sys.cwd() ?? "/"
+    let suggestions = suggest(cwd)
+    if json { return clikit.write_stdout(clikit.pretty(cli_json(suggestions))) }
+    let page = cli.help(spec(), cli.ROOT_CMD, level)
+    let extra = suggestions_text(suggestions)
+    if extra.is_empty() { return clikit.write_stdout(page) }
+    let split: u64 = page.find("\n\n") ?? 0
+    if split == 0 { return clikit.write_stdout("$extra\n$page") }
+    clikit.write_stdout("${page[..split + 2]}$extra\n${page[split + 2..]}")
+}
+
+/// The whole command line as `--help --json` describes it.
+pub fn cli_json(suggestions: Vec<Suggestion>) -> std.json.Value {
+    clikit.cli_json(info(), spec(), suggestions_json(suggestions))
+}

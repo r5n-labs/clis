@@ -11,22 +11,22 @@ pub struct ExportArgs {
     pub json: bool = false
 }
 
-priv fn nothing_to_export(loaded: Loaded) -> Fault {
+priv fn nothing_to_export(loaded: Loaded) -> clikit.Fault {
     let config: Option<str> = match loaded.found.project_path {
         .Some(p) => .Some(p.clone()),
         .None => loaded.found.global_path.clone(),
     }
     match config {
-        .None => fault("AtlasNothingToExport", "Nothing to export: no Atlas config found", "Run 'atlas init' to create a config"),
-        .Some(path) => fault("AtlasNothingToExport", "Nothing to export: no Atlas profile applies", "Pass --profile <name>, or set defaults.profiles in $path"),
+        .None => clikit.fault("AtlasNothingToExport", "Nothing to export: no Atlas config found", "Run 'atlas init' to create a config"),
+        .Some(path) => clikit.fault("AtlasNothingToExport", "Nothing to export: no Atlas profile applies", "Pass --profile <name>, or set defaults.profiles in $path"),
     }
 }
 
 /// `atlas export`.
-pub fn run_export(a: ExportArgs, usage: str) -> Outcome needs { std.sys.Fs, std.sys.Env, std.sys.Random, std.sys.Stdio, Sys } fails { Fault } {
+pub fn run_export(a: ExportArgs, usage: str) -> clikit.Outcome needs { std.sys.Fs, std.sys.Env, std.sys.Random, std.sys.Stdio, clikit.Sys } fails { clikit.Fault } {
     let to_stdout = a.out is .Some(o) && o == STDOUT_TARGET
     if to_stdout && a.json {
-        fail usage_error("--out - cannot be combined with --json", "Use --out - for the dotenv body, or --json for a summary of the written file")
+        fail clikit.usage_error("--out - cannot be combined with --json", "Use --out - for the dotenv body, or --json for a summary of the written file")
     }
     check_path_option(a.out, "out", usage)?
     let dir = working_dir(a.cwd, usage)?
@@ -35,9 +35,9 @@ pub fn run_export(a: ExportArgs, usage: str) -> Outcome needs { std.sys.Fs, std.
     let resolved = resolve_env(loaded, names)?
     if resolved.profiles.is_empty() { fail nothing_to_export(loaded) }
     let body: str = try { serialize_dotenv(resolved.env)? } catch {
-        Unrepresentable { key } => fail fault("DotenvUnrepresentableValue", "Unrepresentable dotenv value for key $key", "Change the value of $key, or pass it with 'atlas run', which needs no dotenv file"),
+        Unrepresentable { key } => fail clikit.fault("DotenvUnrepresentableValue", "Unrepresentable dotenv value for key $key", "Change the value of $key, or pass it with 'atlas run', which needs no dotenv file"),
     }
-    if to_stdout { return Outcome { doc: .Null, text: body, raw: true } }
+    if to_stdout { return clikit.Outcome { doc: .Null, text: body, raw: true } }
     let path: str = match a.out {
         .Some(o) => expand_path(o, loaded.found.cwd, loaded.found.home),
         .None => export_file(loaded),
@@ -49,8 +49,8 @@ pub fn run_export(a: ExportArgs, usage: str) -> Outcome needs { std.sys.Fs, std.
     }
     keys.sort()
     let doc = std.json.object()
-    doc.push("path", str_json(path))
+    doc.push("path", clikit.str_json(path))
     doc.push("profiles", strings_json(resolved.profiles))
     doc.push("keys", strings_json(keys))
-    Outcome { doc: doc.finish(), text: "Wrote $path using ${join(resolved.profiles, ", ")}" }
+    clikit.Outcome { doc: doc.finish(), text: "Wrote $path using ${join(resolved.profiles, ", ")}" }
 }

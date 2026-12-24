@@ -31,14 +31,14 @@ pub fn exists_followed(path: str) -> bool needs { std.sys.Fs } {
 }
 
 /// The user's home directory, from `HOME`.
-pub fn home_dir() -> str needs { std.sys.Env } fails { Fault } {
-    let .Some(home) = std.sys.Env.var("HOME") else { fail fault("AtlasNoHome", "Cannot find the home directory: HOME is not set", "Set HOME to your home directory") }
-    if home.is_empty() { fail fault("AtlasNoHome", "Cannot find the home directory: HOME is empty", "Set HOME to your home directory") }
+pub fn home_dir() -> str needs { std.sys.Env } fails { clikit.Fault } {
+    let .Some(home) = std.sys.Env.var("HOME") else { fail clikit.fault("AtlasNoHome", "Cannot find the home directory: HOME is not set", "Set HOME to your home directory") }
+    if home.is_empty() { fail clikit.fault("AtlasNoHome", "Cannot find the home directory: HOME is empty", "Set HOME to your home directory") }
     home
 }
 
 /// The global config and the nearest trusted project config for `cwd`.
-pub fn discover(cwd: str, home: str) -> Discovered needs { std.sys.Fs, std.sys.Env, Sys } fails { Fault } {
+pub fn discover(cwd: str, home: str) -> Discovered needs { std.sys.Fs, std.sys.Env, clikit.Sys } fails { clikit.Fault } {
     let global_candidate = config_path_in(home)
     let found = Discovered { cwd: cwd.clone(), home: home.clone() }
     if exists_followed(global_candidate) { found.global_path = .Some(global_candidate) }
@@ -65,8 +65,8 @@ pub fn nearest_project_config(cwd: str, home: str) -> Option<str> needs { std.sy
     }
 }
 
-priv fn trusted_owners() -> Vec<u32> needs { std.sys.Env, Sys } {
-    let uid = Sys.euid()
+priv fn trusted_owners() -> Vec<u32> needs { std.sys.Env, clikit.Sys } {
+    let uid = clikit.Sys.euid()
     let owners: Vec<u32> = [uid, ROOT_UID]
     if uid == ROOT_UID {
         if std.sys.Env.var("SUDO_UID") is .Some(raw) {
@@ -100,12 +100,12 @@ pub fn trusted_dirs() -> Vec<str> needs { std.sys.Env } {
     out
 }
 
-priv fn is_trusted_dir(root: str) -> bool needs { std.sys.Fs, std.sys.Env, Sys } {
+priv fn is_trusted_dir(root: str) -> bool needs { std.sys.Fs, std.sys.Env, clikit.Sys } {
     let dirs = trusted_dirs()
     if contains_str(dirs, TRUST_ALL) { return true }
     if dirs.is_empty() { return false }
     let identity = canonical(root)
-    let base: str = Sys.cwd() ?? "/"
+    let base: str = clikit.Sys.cwd() ?? "/"
     let home: str = std.sys.Env.var("HOME") ?? ""
     for entry in dirs {
         if canonical(expand_path(entry, base, home)) == identity { return true }
@@ -113,24 +113,24 @@ priv fn is_trusted_dir(root: str) -> bool needs { std.sys.Fs, std.sys.Env, Sys }
     false
 }
 
-priv fn untrusted(config: str, root: str, reason: str) -> Fault {
-    fault(UNTRUSTED_TAG, "Refusing to use Atlas config $config: $reason", "Remove it if you did not create it, or trust it with $TRUSTED_DIRS_ENV=$root")
+priv fn untrusted(config: str, root: str, reason: str) -> clikit.Fault {
+    clikit.fault(UNTRUSTED_TAG, "Refusing to use Atlas config $config: $reason", "Remove it if you did not create it, or trust it with $TRUSTED_DIRS_ENV=$root")
 }
 
-priv fn inspect_failed(config: str, path: str, e: std.sys.IoError) -> Fault {
-    io_fault(UNTRUSTED_TAG, "Failed to inspect Atlas config $config", "Check that $path is readable", e)
+priv fn inspect_failed(config: str, path: str, e: std.sys.IoError) -> clikit.Fault {
+    clikit.io_fault(UNTRUSTED_TAG, "Failed to inspect Atlas config $config", "Check that $path is readable", e)
 }
 
-priv fn owner_of(path: str, follow: bool, config: str) -> u32 needs { std.sys.Fs, Sys } fails { Fault } {
+priv fn owner_of(path: str, follow: bool, config: str) -> u32 needs { std.sys.Fs, clikit.Sys } fails { clikit.Fault } {
     try {
         let target = if follow { std.sys.Fs.resolve(path)? } else { path.clone() }
-        Sys.owner(target)?
+        clikit.Sys.owner(target)?
     } catch {
         std.sys.IoError { kind, path: at } => fail inspect_failed(config, path, std.sys.IoError { kind, path: at }),
     }
 }
 
-priv fn mode_of(path: str, config: str) -> u16 needs { std.sys.Fs } fails { Fault } {
+priv fn mode_of(path: str, config: str) -> u16 needs { std.sys.Fs } fails { clikit.Fault } {
     try {
         std.sys.Fs.stat_follow_os(std.path.OsPath.from_str(path))?.mode
     } catch {
@@ -139,7 +139,7 @@ priv fn mode_of(path: str, config: str) -> u16 needs { std.sys.Fs } fails { Faul
 }
 
 /// Refuses the project config `config` under `root` when another user could have written it.
-pub fn check_trusted(root: str, config: str) needs { std.sys.Fs, std.sys.Env, Sys } fails { Fault } {
+pub fn check_trusted(root: str, config: str) needs { std.sys.Fs, std.sys.Env, clikit.Sys } fails { clikit.Fault } {
     if is_trusted_dir(root) { return }
     let owners = trusted_owners()
     let atlas_dir = std.path.join(root, ATLAS_DIR)

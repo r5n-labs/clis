@@ -15,20 +15,6 @@ const STANDARD_FDS: [i32; 3] = [0, 1, 2]
 const EXECUTE_BITS: u16 = 0o111
 const PATH_VAR: str = "PATH"
 
-/// The process groups a command leaves behind, signalled as a whole.
-pub service Groups default Groups.Live {
-    /// Sends `sig` to every process in group `pgid`.
-    fn signal(pgid: u32, sig: i32) fails { std.os.Errno };
-}
-
-/// Groups on the machine: `kill(-pgid, sig)`.
-pub layer Groups.Live: Groups needs { std.sys.ProcSys } {
-    fn signal(pgid: u32, sig: i32) fails { std.os.Errno } {
-        let target: i32 = 0 - pgid.to_i32()
-        let _ = std.sys.ProcSys.send_signal(target, sig)?
-    }
-}
-
 /// What `atlas run` was given.
 pub struct RunArgs {
     pub cwd: Option<str>
@@ -113,8 +99,8 @@ pub fn unpassable_vars() -> u64 needs { std.sys.Env } {
     if all > text { all - text } else { 0 }
 }
 
-priv fn not_found(program: str) -> Fault {
-    Fault {
+priv fn not_found(program: str) -> clikit.Fault {
+    clikit.Fault {
         tag: "AtlasCommandNotFound",
         message: "Command not found: $program",
         hint: "Check that it is installed and on PATH",
@@ -122,8 +108,8 @@ priv fn not_found(program: str) -> Fault {
     }
 }
 
-priv fn not_executable(program: str) -> Fault {
-    Fault {
+priv fn not_executable(program: str) -> clikit.Fault {
+    clikit.Fault {
         tag: "AtlasCommandNotExecutable",
         message: "Command is not executable: $program",
         hint: "Check the executable permissions",
@@ -132,17 +118,17 @@ priv fn not_executable(program: str) -> Fault {
 }
 
 /// Why `program` could not be started, from the error the spawn gave.
-pub fn spawn_fault(program: str, e: std.sys.IoError) -> Fault {
+pub fn spawn_fault(program: str, e: std.sys.IoError) -> clikit.Fault {
     if e.kind is .NotFound { return not_found(program) }
     if e.kind is .Denied { return not_executable(program) }
-    let f = fault(SPAWN_FAILED_TAG, "Failed to start command: $program", "Check the command, its arguments and the resolved environment")
+    let f = clikit.fault(SPAWN_FAILED_TAG, "Failed to start command: $program", "Check the command, its arguments and the resolved environment")
     f.causes.push(e.kind.message())
     f
 }
 
 /// The program to start: `program` itself, or, when the profiles set `PATH`, the file it names on
 /// that `PATH`, with empty and relative entries taken from the command's directory `dir`.
-pub fn locate(program: str, resolved: Map<str, str>, dir: str) -> str needs { std.sys.Fs } fails { Fault } {
+pub fn locate(program: str, resolved: Map<str, str>, dir: str) -> str needs { std.sys.Fs } fails { clikit.Fault } {
     if program.contains("/") { return program.clone() }
     let .Some(search) = resolved.get_cloned(PATH_VAR) else { return program.clone() }
     let denied = false
@@ -181,13 +167,13 @@ priv fn drop_pending(w: std.sys.SignalWatcher) needs { std.sys.Signals } {
 /// Closes `w`, putting Atlas's own signal dispositions back, and says so on stderr when it cannot.
 priv fn close_watcher(move w: std.sys.SignalWatcher) needs { std.sys.Signals, std.sys.Stdio } {
     try { std.sys.Signals.close(move w)? } catch {
-        std.sys.IoError { kind, .. } => write_stderr("warning: Could not restore signal handling (${kind.message()})"),
+        std.sys.IoError { kind, .. } => clikit.write_stderr("warning: Could not restore signal handling (${kind.message()})"),
     }
 }
 
 /// Sends `number`, a signal Atlas forwarded and that ended the command, to what is left of the
 /// command's group `pid`; a group that is already gone is not an error.
-pub fn signal_leftovers(pid: u32, number: u8) needs { Groups } fails { Fault } {
+pub fn signal_leftovers(pid: u32, number: u8) needs { Groups } fails { clikit.Fault } {
     let sig: i32 = number.to_i32()
     try { Groups.signal(pid, sig)? } catch {
         std.os.Errno { code } => {
@@ -196,7 +182,7 @@ pub fn signal_leftovers(pid: u32, number: u8) needs { Groups } fails { Fault } {
                 .Some(s) => signal_name(s),
                 .None => "signal $number",
             }
-            let f = fault(SIGNAL_FAILED_TAG, "Failed to send $name to the process group $pid the command left behind", "Stop the remaining processes of the command by hand")
+            let f = clikit.fault(SIGNAL_FAILED_TAG, "Failed to send $name to the process group $pid the command left behind", "Stop the remaining processes of the command by hand")
             f.causes.push("errno $code")
             fail f
         },
@@ -214,7 +200,7 @@ priv fn was_forwarded(forwarded: Vec<std.sys.Signal>, number: u8) -> bool {
 /// command's exit code. Messages name the command `name`, the word that was typed. Without a `terminal` the command gets its own session and group, and a
 /// forwarded signal that ends it is sent on to what it left behind. `w` stays open until then
 /// and is closed before this returns.
-pub fn run_watched(move w: std.sys.SignalWatcher, cmd: std.sys.Command, name: str, terminal: bool) -> u8 needs { std.sys.Process, std.sys.Signals, std.sys.Stdio, Groups } fails { Fault } {
+pub fn run_watched(move w: std.sys.SignalWatcher, cmd: std.sys.Command, name: str, terminal: bool) -> u8 needs { std.sys.Process, std.sys.Signals, std.sys.Stdio, Groups } fails { clikit.Fault } {
     let options = std.sys.SpawnOptions {
         stdin: .Inherit,
         stdout: .Inherit,
@@ -243,7 +229,7 @@ pub fn run_watched(move w: std.sys.SignalWatcher, cmd: std.sys.Command, name: st
     let .Some(seen) = waited else {
         std.sys.IoChild.abort(move child)
         close_watcher(move w)
-        fail fault(SPAWN_FAILED_TAG, "Lost track of command $name", "Check whether it is still running and stop it by hand")
+        fail clikit.fault(SPAWN_FAILED_TAG, "Lost track of command $name", "Check whether it is still running and stop it by hand")
     }
     let exit: std.sys.Exit = try { std.sys.IoChild.close_exit(move child)? } catch {
         std.sys.IoError { .. } => seen,
@@ -265,9 +251,9 @@ pub fn run_watched(move w: std.sys.SignalWatcher, cmd: std.sys.Command, name: st
 
 /// `atlas run`: the command in `a.command` with the resolved profiles on top of Atlas's own
 /// environment; returns the command's exit code.
-pub fn run_command(a: RunArgs, usage: str) -> u8 needs { std.sys.Fs, std.sys.Env, std.sys.Stdio, std.sys.Process, std.sys.Signals, Sys, Groups } fails { Fault } {
-    if a.json { fail usage_error("--json cannot be used with run, because the command owns stdout", usage) }
-    if a.command.is_empty() { fail usage_error("run needs a command", usage) }
+pub fn run_command(a: RunArgs, usage: str) -> u8 needs { std.sys.Fs, std.sys.Env, std.sys.Stdio, std.sys.Process, std.sys.Signals, clikit.Sys, Groups } fails { clikit.Fault } {
+    if a.json { fail clikit.usage_error("--json cannot be used with run, because the command owns stdout", usage) }
+    if a.command.is_empty() { fail clikit.usage_error("run needs a command", usage) }
     let dir = working_dir(a.cwd, usage)?
     let names = profile_names(a.profile, usage)?
     let loaded = load(dir)?
@@ -283,11 +269,11 @@ pub fn run_command(a: RunArgs, usage: str) -> u8 needs { std.sys.Fs, std.sys.Env
     cmd.stderr = .Inherit
     let skipped = unpassable_vars()
     if skipped > 0 {
-        write_stderr("warning: $skipped environment variables are not UTF-8 and do not reach the command")
+        clikit.write_stderr("warning: $skipped environment variables are not UTF-8 and do not reach the command")
     }
     let terminal = has_terminal()
     let w = try { std.sys.Signals.open(watched_signals())? } catch {
-        std.sys.IoError { kind, path } => fail io_fault(SIGNAL_FAILED_TAG, "Failed to watch signals for the command", "Run the command without Atlas, or report this", std.sys.IoError { kind, path }),
+        std.sys.IoError { kind, path } => fail clikit.io_fault(SIGNAL_FAILED_TAG, "Failed to watch signals for the command", "Run the command without Atlas, or report this", std.sys.IoError { kind, path }),
     }
     run_watched(move w, cmd, a.command[0], terminal)?
 }

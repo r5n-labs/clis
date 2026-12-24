@@ -10,7 +10,7 @@ pub struct WriteOptions {
 /// Writes `body` to `path` with mode 0600 through a temporary sibling, so the file never holds
 /// a part of `body` and is never readable by others. Without `force` an existing file or link is
 /// kept and the write fails; with it the file is replaced.
-pub fn write_private(path: str, body: str, opts: WriteOptions) needs { std.sys.Fs, std.sys.Random, std.sys.Stdio, Sys } fails { Fault } {
+pub fn write_private(path: str, body: str, opts: WriteOptions) needs { std.sys.Fs, std.sys.Random, std.sys.Stdio, clikit.Sys } fails { clikit.Fault } {
     let dir = parent_dir(path)
     try {
         std.sys.Fs.make_dir_all(dir)?
@@ -19,17 +19,17 @@ pub fn write_private(path: str, body: str, opts: WriteOptions) needs { std.sys.F
     }
     check_target(path, dir)?
     let temp = temp_path(path, dir)
-    let outcome: Result<(), Fault> = try write_through(path, temp, body, opts, dir)
+    let outcome: Result<(), clikit.Fault> = try write_through(path, temp, body, opts, dir)
     let moved = outcome.is_ok() && opts.force
     if !moved { discard(temp) }
     if outcome is .Err(f) { fail f }
 }
 
-priv fn failed_write(path: str, dir: str, e: std.sys.IoError) -> Fault {
-    io_fault("AtlasWriteFailed", "Failed to write $path", "Check that $dir is a writable directory", e)
+priv fn failed_write(path: str, dir: str, e: std.sys.IoError) -> clikit.Fault {
+    clikit.io_fault("AtlasWriteFailed", "Failed to write $path", "Check that $dir is a writable directory", e)
 }
 
-priv fn check_target(path: str, dir: str) needs { std.sys.Fs } fails { Fault } {
+priv fn check_target(path: str, dir: str) needs { std.sys.Fs } fails { clikit.Fault } {
     let st: std.sys.Stat = try { std.sys.Fs.stat(path)? } catch {
         std.sys.IoError { kind, path: at } => {
             if kind is .NotFound { return }
@@ -37,7 +37,7 @@ priv fn check_target(path: str, dir: str) needs { std.sys.Fs } fails { Fault } {
         },
     }
     if st.kind is .File | .Symlink { return }
-    fail fault("AtlasOutputNotFile", "Output path is not a regular file: $path", "Choose a path that is a regular file or does not exist yet")
+    fail clikit.fault("AtlasOutputNotFile", "Output path is not a regular file: $path", "Choose a path that is a regular file or does not exist yet")
 }
 
 priv fn temp_path(path: str, dir: str) -> str needs { std.sys.Random } {
@@ -49,11 +49,11 @@ priv fn temp_path(path: str, dir: str) -> str needs { std.sys.Random } {
     std.path.join(dir, ".$name.$id.tmp")
 }
 
-priv fn write_through(path: str, temp: str, body: str, opts: WriteOptions, dir: str) needs { std.sys.Fs, Sys } fails { Fault } {
+priv fn write_through(path: str, temp: str, body: str, opts: WriteOptions, dir: str) needs { std.sys.Fs, clikit.Sys } fails { clikit.Fault } {
     try {
-        let fd = std.sys.Fs.open_mode_os(std.path.OsPath.from_str(temp), .CreateNew, PRIVATE_MODE)?
+        let fd = std.sys.Fs.open_mode_os(std.path.OsPath.from_str(temp), .CreateNew, clikit.PRIVATE_MODE)?
         let written: Option<std.sys.IoError> = try {
-            Sys.restrict(fd)?
+            clikit.Sys.restrict(fd)?
             std.sys.Fs.write_all(fd, std.bytes.of_str(body))?
             std.sys.Fs.sync(fd, .Ordered)?
             .None
@@ -73,7 +73,7 @@ priv fn write_through(path: str, temp: str, body: str, opts: WriteOptions, dir: 
         std.sys.Fs.link_os(std.path.OsPath.from_str(temp), std.path.OsPath.from_str(path))?
     } catch {
         std.sys.IoError { kind, path: at } => {
-            if kind is .Exists { fail fault("AtlasOutputExists", "${opts.label} already exists: $path", opts.exists_hint) }
+            if kind is .Exists { fail clikit.fault("AtlasOutputExists", "${opts.label} already exists: $path", opts.exists_hint) }
             fail failed_write(path, dir, std.sys.IoError { kind, path: at })
         },
     }
@@ -85,7 +85,7 @@ priv fn discard(temp: str) needs { std.sys.Fs, std.sys.Stdio } {
     } catch {
         std.sys.IoError { kind, path: at } => {
             if kind is .NotFound { return }
-            let reason = describe_io(std.sys.IoError { kind, path: at })
+            let reason = clikit.describe_io(std.sys.IoError { kind, path: at })
             std.sys.Stdio.eprintln("warning: Could not remove temporary file $temp ($reason); delete it once nothing holds it open")
         },
     }

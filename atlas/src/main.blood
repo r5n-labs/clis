@@ -2,7 +2,7 @@ namespace atlas
 
 /// The executable: Atlas on the machine's own file system, environment and terminal.
 pub fn main() -> u8 needs { std.sys.Fs, std.sys.FsSys, std.sys.Env, std.sys.Random, std.sys.Stdio, std.sys.Process, std.sys.ProcSys, std.sys.Signals } {
-    provide { Sys.Live, Groups.Live } {
+    provide { clikit.Sys.Live, Groups.Live } {
         exec(std.os.args())
     }
 }

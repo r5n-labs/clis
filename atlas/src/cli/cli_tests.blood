@@ -1,7 +1,7 @@
 namespace atlas
 
-priv fn in_memory(args: [str]) -> Ran needs { std.sys.Fs } {
-    provide { std.sys.Env.Fixed(env_with(MEM_HOME, [])), std.sys.Random.Fixed, Sys.Fixed(MEM_WORK.clone(), TEST_UID, Map.new()) } {
+priv fn in_memory(args: [str]) -> clikit.Ran needs { std.sys.Fs } {
+    provide { std.sys.Env.Fixed(clikit.env_with(MEM_HOME, [])), std.sys.Random.Fixed, clikit.Sys.Fixed(MEM_WORK.clone(), TEST_UID, Map.new()) } {
         std.sys.Fs.make_dir_all(MEM_WORK) ?? ()
         std.sys.Fs.make_dir_all(MEM_HOME) ?? ()
         run_in(args)
@@ -38,8 +38,8 @@ test "cli: -V and --version print the version" {
         assert in_memory(["--version"]).out == "atlas $VERSION\n"
         let ran = in_memory(["--version", "--json"])
         assert ran.code == 0
-        let doc = doc_of(ran.out)
-        assert str_at(doc, "name") == "atlas" && str_at(doc, "version") == VERSION
+        let doc = clikit.doc_of(ran.out)
+        assert clikit.str_at(doc, "name") == "atlas" && clikit.str_at(doc, "version") == VERSION
     }
 }
 
@@ -58,12 +58,12 @@ test "cli: an unknown command or option exits 2 with a UsageError" {
         assert ran.err.contains("error: Unknown command\n")
         let opt = in_memory(["init", "--watch", "--json"])
         assert opt.code == 2
-        assert error_field(opt.out, "_tag") == "UsageError"
-        assert error_field(opt.out, "message") == "Unknown option"
+        assert clikit.error_field(opt.out, "_tag") == "UsageError"
+        assert clikit.error_field(opt.out, "message") == "Unknown option"
         let elsewhere = in_memory(["init", "--out", "x", "--json"])
         assert elsewhere.code == 2
-        assert error_field(elsewhere.out, "message") == "Unknown option --out for init"
-        assert error_field(opt.out, "hint").contains("Usage: atlas init")
+        assert clikit.error_field(elsewhere.out, "message") == "Unknown option --out for init"
+        assert clikit.error_field(opt.out, "hint").contains("Usage: atlas init")
     }
 }
 
@@ -71,10 +71,10 @@ test "cli: a value option given twice or without a value exits 2" {
     provide { std.sys.MemFs } {
         let twice = in_memory(["export", "-p", "a", "--profile", "b", "--json"])
         assert twice.code == 2
-        assert error_field(twice.out, "message") == "--profile was given more than once"
+        assert clikit.error_field(twice.out, "message") == "--profile was given more than once"
         let missing = in_memory(["export", "--json", "--out"])
         assert missing.code == 2
-        assert error_field(missing.out, "message") == "--out needs a value"
+        assert clikit.error_field(missing.out, "message") == "--out needs a value"
     }
 }
 
@@ -95,8 +95,8 @@ test "cli: retired profile paths exit 2 naming their replacement" {
     provide { std.sys.MemFs } {
         let list = in_memory(["profiles", "list", "--json"])
         assert list.code == 2
-        assert error_field(list.out, "_tag") == "RetiredCommand"
-        assert error_field(list.out, "hint") == "Run \"atlas profiles\" instead."
+        assert clikit.error_field(list.out, "_tag") == "RetiredCommand"
+        assert clikit.error_field(list.out, "hint") == "Run \"atlas profiles\" instead."
         let show = in_memory(["profiles", "show", "web"])
         assert show.code == 2
         assert show.err.contains("atlas profiles <profile>")
@@ -107,8 +107,8 @@ test "cli: an option value named list is not a retired path" {
     provide { std.sys.MemFs } {
         let ran = in_memory(["profiles", "--cwd", "list", "--json"])
         assert ran.code == 2
-        assert error_field(ran.out, "_tag") == "UsageError"
-        assert error_field(ran.out, "message") == "--cwd is not a directory"
+        assert clikit.error_field(ran.out, "_tag") == "UsageError"
+        assert clikit.error_field(ran.out, "message") == "--cwd is not a directory"
     }
 }
 
@@ -144,16 +144,16 @@ test "cli: a JSON flag inside a short cluster turns on JSON mode for usage error
     provide { std.sys.MemFs } {
         let ran = in_memory(["export", "-fj", "--unknown"])
         assert ran.code == 2
-        assert error_field(ran.out, "_tag") == "UsageError"
+        assert clikit.error_field(ran.out, "_tag") == "UsageError"
         let valued = in_memory(["export", "-oj", "--unknown"])
         assert valued.code == 2
         assert valued.out == ""
         let undefined = in_memory(["init", "--cwd", "--json"])
         assert undefined.code == 2
-        assert error_field(undefined.out, "message") == "Unknown option --cwd for init"
+        assert clikit.error_field(undefined.out, "message") == "Unknown option --cwd for init"
         let short = in_memory(["profiles", "-p", "--json"])
         assert short.code == 2
-        assert error_field(short.out, "_tag") == "UsageError"
+        assert clikit.error_field(short.out, "_tag") == "UsageError"
     }
 }
 
@@ -171,11 +171,11 @@ test "cli: a failure in JSON mode is one error document on stdout" {
     provide { std.sys.MemFs } {
         let ran = in_memory(["profiles", "missing", "-j"])
         assert ran.code == 1
-        let doc = doc_of(ran.out)
+        let doc = clikit.doc_of(ran.out)
         let .Some(e) = doc.get_view("error") else { assert false; return }
-        assert str_at(e, "_tag") == "AtlasUnknownProfile"
-        assert str_at(e, "message") == "Unknown Atlas profile: missing"
-        assert str_at(e, "hint") == "Run 'atlas profiles'"
+        assert clikit.str_at(e, "_tag") == "AtlasUnknownProfile"
+        assert clikit.str_at(e, "message") == "Unknown Atlas profile: missing"
+        assert clikit.str_at(e, "hint") == "Run 'atlas profiles'"
         assert (e.get_view("exitCode") ?? std.json.Value.Null).as_u64() == .Some(1)
         assert (e.get_view("causes") ?? std.json.Value.Null).is_array()
     }
@@ -185,13 +185,13 @@ test "cli: --help --json describes every command, the suggestions and the retire
     provide { std.sys.MemFs } {
         let ran = in_memory(["--help", "--json"])
         assert ran.code == 0
-        let doc = doc_of(ran.out)
-        assert str_at(doc, "name") == "atlas" && str_at(doc, "version") == VERSION
+        let doc = clikit.doc_of(ran.out)
+        assert clikit.str_at(doc, "name") == "atlas" && clikit.str_at(doc, "version") == VERSION
         let .Some(commands) = doc.get_view("commands") else { assert false; return }
         assert commands.len() == command_docs().len()
         let .Some(export_doc) = commands.at_view(2) else { assert false; return }
-        assert str_at(export_doc, "name") == "export"
-        assert str_at(export_doc, "usage").contains("atlas export")
+        assert clikit.str_at(export_doc, "name") == "export"
+        assert clikit.str_at(export_doc, "usage").contains("atlas export")
         let .Some(options) = export_doc.get_view("options") else { assert false; return }
         assert options.len() == 4
         assert (doc.get_view("suggestions") ?? std.json.Value.Null).len() == 2
@@ -203,8 +203,8 @@ test "cli: <command> --help --json describes that command alone" {
     provide { std.sys.MemFs } {
         let ran = in_memory(["profiles", "--help", "--json"])
         assert ran.code == 0
-        let doc = doc_of(ran.out)
-        assert str_at(doc, "name") == "profiles"
+        let doc = clikit.doc_of(ran.out)
+        assert clikit.str_at(doc, "name") == "profiles"
         assert doc.get_view("suggestions").is_none()
         let .Some(positionals) = doc.get_view("positionals") else { assert false; return }
         assert positionals.len() == 1
@@ -228,15 +228,15 @@ test "cli: the described options are the options the parser accepts" {
 }
 
 test "cli: the scan reads short clusters and skips option values" {
-    assert scan(["export", "-fj"]).json
-    assert !scan(["export", "-oj"]).json
-    assert !scan(["export", "--", "--json"]).json
-    assert scan(["profiles", "--cwd", "list"]).operands == ["profiles"]
-    assert scan(["export", "-p", "list", "x"]).operands == ["export", "x"]
-    assert scan(["init", "--cwd", "--json"]).json
-    assert scan(["profiles", "-pj"]).json
-    assert scan(["profiles", "-p", "list"]).operands == ["profiles", "list"]
-    assert scan(["--out", "--json"]).json
+    assert clikit.scan(info(), ["export", "-fj"]).json
+    assert !clikit.scan(info(), ["export", "-oj"]).json
+    assert !clikit.scan(info(), ["export", "--", "--json"]).json
+    assert clikit.scan(info(), ["profiles", "--cwd", "list"]).operands == ["profiles"]
+    assert clikit.scan(info(), ["export", "-p", "list", "x"]).operands == ["export", "x"]
+    assert clikit.scan(info(), ["init", "--cwd", "--json"]).json
+    assert clikit.scan(info(), ["profiles", "-pj"]).json
+    assert clikit.scan(info(), ["profiles", "-p", "list"]).operands == ["profiles", "list"]
+    assert clikit.scan(info(), ["--out", "--json"]).json
 }
 
 test "cli: the built binary answers help, version and failures on the right streams" {
@@ -254,7 +254,7 @@ test "cli: the built binary answers help, version and failures on the right stre
         assert version.out == "atlas $VERSION\n"
         let bad = spawn_atlas(work, home, ["export", "--json", "--nope"], [])?
         assert bad.code == 2
-        assert error_field(bad.out, "_tag") == "UsageError"
+        assert clikit.error_field(bad.out, "_tag") == "UsageError"
         let text = spawn_atlas(work, home, ["profiles", "nope"], [])?
         assert text.code == 1
         assert text.out == ""
@@ -271,7 +271,7 @@ priv layer FailingStdout(kind: std.sys.IoKind): std.sys.Stdio needs { std.sys.St
 }
 
 priv fn exec_failing_stdout(kind: std.sys.IoKind, args: Vec<str>) -> u8 needs { std.sys.Fs, std.sys.Stdio } {
-    provide { std.sys.Env.Fixed(env_with(MEM_HOME, [])), std.sys.Random.Fixed, Sys.Fixed(MEM_WORK.clone(), TEST_UID, Map.new()) } {
+    provide { std.sys.Env.Fixed(clikit.env_with(MEM_HOME, [])), std.sys.Random.Fixed, clikit.Sys.Fixed(MEM_WORK.clone(), TEST_UID, Map.new()) } {
         std.sys.Fs.make_dir_all(MEM_WORK) ?? ()
         provide { std.sys.Process.Test, std.sys.Signals.Test, NoGroups } {
             provide { FailingStdout(kind) } { exec(args) }
@@ -298,16 +298,16 @@ test "cli: a stdout that cannot be written fails, and a closed reader does not" 
 test "cli: the help text and --help --json list the same exit codes" {
     provide { std.sys.MemFs } {
         let text = in_memory(["--help"]).out
-        let doc = doc_of(in_memory(["--help", "--json"]).out)
+        let doc = clikit.doc_of(in_memory(["--help", "--json"]).out)
         let .Some(codes) = doc.get_view("exitCodes") else { assert false; return }
         assert codes.len() == exit_codes().len()
         for pair in exit_codes() {
-            assert str_at(codes, pair.0) == pair.1
+            assert clikit.str_at(codes, pair.0) == pair.1
             assert text.contains(pair.0) && text.contains(pair.1)
         }
-        assert str_at(codes, "127") == "run: the command was not found"
-        let run_doc = doc_of(in_memory(["run", "--help", "--json"]).out)
-        assert str_at(run_doc, "name") == "run"
+        assert clikit.str_at(codes, "127") == "run: the command was not found"
+        let run_doc = clikit.doc_of(in_memory(["run", "--help", "--json"]).out)
+        assert clikit.str_at(run_doc, "name") == "run"
         assert (run_doc.get_view("json") ?? std.json.Value.Null).as_bool() == .Some(false)
     }
 }

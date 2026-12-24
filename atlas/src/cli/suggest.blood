@@ -15,7 +15,7 @@ priv fn suggestion(command: str, reason: str) -> Suggestion {
 }
 
 /// Up to three commands for the state of the working directory; reads configs only.
-pub fn suggest(cwd: str) -> Vec<Suggestion> needs { std.sys.Fs, std.sys.Env, Sys } {
+pub fn suggest(cwd: str) -> Vec<Suggestion> needs { std.sys.Fs, std.sys.Env, clikit.Sys } {
     let all: Vec<Suggestion> = match (try load(cwd)) {
         .Ok(loaded) => suggestions_for(loaded),
         .Err(_) => [suggestion(LIST_PROFILES, "Shows why the Atlas config here cannot be used")],
@@ -109,8 +109,8 @@ pub fn suggestions_json(items: Vec<Suggestion>) -> std.json.Value {
     let out = std.buf.new<std.json.Value>()
     for s in items {
         let o = std.json.object()
-        o.push("command", str_json(s.command))
-        o.push("reason", str_json(s.reason))
+        o.push("command", clikit.str_json(s.command))
+        o.push("reason", clikit.str_json(s.reason))
         out.push(o.finish())
     }
     .List { items: move out }

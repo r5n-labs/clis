@@ -74,7 +74,7 @@ sh atlas/scripts/pack.sh --binaries "$DIR"
 Sisyphus treats the unit as one package named `@r5n/atlas`, with the changelog `atlas/CHANGELOG.md`. Every commit that touches a file under `atlas/` counts towards its next version. `sis roll` writes the version into these places and refuses to start when they do not agree:
 
 - `version` in the four `atlas/npm/*/package.json` files, and the three `optionalDependencies` of the launcher package;
-- the files under `versionFiles`: `version` in `atlas/package.blood`, and `VERSION` in `atlas/cli.blood`, which `atlas --version` prints.
+- the files under `versionFiles`: `version` in `atlas/package.blood`, and `VERSION` in `atlas/src/cli/spec.blood`, which `atlas --version` prints.
 
 `tools/scripts/repository-units.test.ts` fails when another file under `atlas/`, Markdown aside, holds the version, or when a declared file has moved. `pack.sh` checks the result once more by running the binary.
 
@@ -92,6 +92,6 @@ A new platform package needs its name on npm and a trusted publisher on npmjs.co
 
 ## CI
 
-- The `Blood` job of `ci.yml` runs on `macos-15`, `ubuntu-24.04` and `ubuntu-24.04-arm`. After `tools/github/blood` it runs `blood check` and `blood lint` in `atlas/`, `sh atlas/scripts/test.sh`, `sh atlas/scripts/launcher-test.sh`, `sh atlas/scripts/build-release.sh` and `sh atlas/scripts/pack.sh --binaries <dir> --dry-run` on that release binary, and uploads the binary as the `atlas-<platform>` artifact, kept for seven days.
+- The `Blood` job of `ci.yml` runs on `macos-15`, `ubuntu-24.04` and `ubuntu-24.04-arm`. After `tools/github/blood` it runs `blood check` and `blood lint` at the repository root, `sh clikit/scripts/test.sh`, `sh atlas/scripts/test.sh`, `sh atlas/scripts/launcher-test.sh`, `sh atlas/scripts/build-release.sh` and `sh atlas/scripts/pack.sh --binaries <dir> --dry-run` on that release binary, and uploads the binary as the `atlas-<platform>` artifact, kept for seven days.
 - On both Linux runners the job also runs the launcher in an Alpine container, which must refuse with the supported platforms. On `ubuntu-24.04` it runs the release binary under `qemu-x86_64 -cpu qemu64`, a CPU without AVX, after showing that a binary built for Blood's default CPU fails there.
 - `Ariadne Verify` re-runs the gates of a pull request's tasks, and the atlas tasks' checks call `blood`, `atlas/scripts/test.sh`, `launcher-test.sh` and `pack.sh`, so it installs Blood through the same action before it verifies. Its `ubuntu-latest` runner had glibc 2.43 and Clang 21 at the time of #209, and the atlas checks pass there too.

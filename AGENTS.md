@@ -29,7 +29,7 @@ Keep this file under 150 lines. Detail that only one package needs belongs in th
 | Type check every workspace | `bun check` |
 | Run all tests (parallel worker processes) | `bun run test` |
 | Run some tests, or tests by name | `bun test packages/sisyphus/tests --timeout 30000`, `bun test -t "pattern"` |
-| Test the Blood CLIs and `clikit` | `sh clikit/scripts/test.sh`; `sh atlas/scripts/test.sh` (builds `atlas/.build/atlas`, then `blood test`; `-k export:` for one area) |
+| Test the Blood CLIs and `clikit` | `sh clikit/scripts/test.sh`; `sh atlas/scripts/test.sh` (builds `atlas/.build/atlas`, then `blood test atlas`; `-k export:` for one area) |
 | Lint workflows | `actionlint` |
 | Clean and reinstall | `bun clean` |
 | Run or debug a CLI from source | `bun sis <command>`, `bun sis:dbg <command>` (also `hydra`, `argus`, `ari`) |
@@ -62,7 +62,7 @@ tools/       @r5n/tools     private: bunPackageBuilder, publish scripts, shared 
 
 - Every CLI under `packages/` has the scripts `dev`, `build`, `package:prepare`, `package:dryRun` and `package:publish`. The last three run `tools/scripts/*` inside the package or through `bun --filter <name> <script>`.
 - Type checking needs no package script: `bun check` uses the package's `tsconfig.json`, and at the root every project in the root `references`, so add a new workspace there. Never name a script `check`; it shadows Bun's built-in.
-- Tests live in `packages/<name>/tests/`, except atlas (`atlas/*_tests.blood`) and tools (beside the scripts). The `.gitmodules` entry is historical and inert.
+- Tests live in `packages/<name>/tests/`, except atlas (`atlas/src/**/*_tests.blood`) and tools (beside the scripts). The `.gitmodules` entry is historical and inert.
 
 ## Versions and Pins
 

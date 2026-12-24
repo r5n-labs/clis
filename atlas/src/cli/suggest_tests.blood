@@ -9,7 +9,7 @@ priv fn commands_of(items: Vec<Suggestion>) -> Vec<str> {
 }
 
 priv fn suggest_in(cwd: str) -> Vec<Suggestion> needs { std.sys.Fs } {
-    provide { std.sys.Env.Fixed(env_with(MEM_HOME, [])), Sys.Fixed(cwd.clone(), TEST_UID, Map.new()) } {
+    provide { std.sys.Env.Fixed(clikit.env_with(MEM_HOME, [])), clikit.Sys.Fixed(cwd.clone(), TEST_UID, Map.new()) } {
         std.sys.Fs.make_dir_all(cwd) ?? ()
         std.sys.Fs.make_dir_all(MEM_HOME) ?? ()
         suggest(cwd)

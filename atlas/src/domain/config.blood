@@ -195,16 +195,16 @@ priv fn parse_secret(path: str, v: std.json.Value) -> SecretRef fails { ConfigPr
 }
 
 /// The config file at `path`, read and checked against the schema.
-pub fn read_config(path: str) -> Config needs { std.sys.Fs } fails { Fault } {
+pub fn read_config(path: str) -> Config needs { std.sys.Fs } fails { clikit.Fault } {
     let bytes = try { std.sys.Fs.read(path)? } catch {
-        std.sys.IoError { kind, path: at } => fail io_fault("AtlasReadFailed", "Failed to read Atlas config $path", "Check that the path is a readable file", std.sys.IoError { kind, path: at }),
+        std.sys.IoError { kind, path: at } => fail clikit.io_fault("AtlasReadFailed", "Failed to read Atlas config $path", "Check that the path is a readable file", std.sys.IoError { kind, path: at }),
     }
     let text = std.text.from_utf8_lossy(bytes)
     let value = try { std.json.Value.parse(text)? } catch {
         std.json.Bad { at: offset, field, expected, found } => {
             let bad = std.json.Bad { at: offset, field, expected, found }
             let at = bad.location(bytes)
-            fail Fault {
+            fail clikit.Fault {
                 tag: "AtlasInvalidConfig",
                 message: "Invalid JSON in Atlas config $path",
                 hint: "Fix the JSON syntax in the config file",
@@ -213,7 +213,7 @@ pub fn read_config(path: str) -> Config needs { std.sys.Fs } fails { Fault } {
         },
     }
     try { parse_config(value)? } catch {
-        ConfigProblem { reason } => fail fault("AtlasInvalidConfig", "Invalid Atlas config at $path: $reason", "Fix the reported field in the config file"),
+        ConfigProblem { reason } => fail clikit.fault("AtlasInvalidConfig", "Invalid Atlas config at $path: $reason", "Fix the reported field in the config file"),
     }
 }
 

@@ -16,7 +16,7 @@ priv fn project_in(t: std.r#test.TempDir, config: str) -> Project needs { std.sy
     Project { root, home }
 }
 
-priv fn atlas_run(p: Project, args: [str], pairs: [(str, str)]) -> Ran needs { std.sys.Process, std.sys.Env } fails { std.sys.IoError } {
+priv fn atlas_run(p: Project, args: [str], pairs: [(str, str)]) -> clikit.Ran needs { std.sys.Process, std.sys.Env } fails { std.sys.IoError } {
     let words: Vec<str> = ["run"]
     for a in args {
         words.push(a.clone())
@@ -96,11 +96,11 @@ test "run:cli refuses bad command lines with exit 2 and starts nothing" {
         let watch = atlas_run(p, ["--watch", "sh"], [])?
         assert watch.err.contains("error: Unknown option --watch for run")
         let json = atlas_run(p, ["--json", "sh"], [])?
-        assert error_field(json.out, "_tag") == "UsageError"
-        assert error_field(json.out, "message") == "--json cannot be used with run, because the command owns stdout"
+        assert clikit.error_field(json.out, "_tag") == "UsageError"
+        assert clikit.error_field(json.out, "message") == "--json cannot be used with run, because the command owns stdout"
         let before = spawn_atlas(p.root, p.home, ["--json", "run", "sh"], [])?
         assert before.code == 2
-        assert error_field(before.out, "_tag") == "UsageError"
+        assert clikit.error_field(before.out, "_tag") == "UsageError"
         let missing = atlas_run(p, [], [])?
         assert missing.code == 2
         assert missing.err.contains("error: run needs a command")

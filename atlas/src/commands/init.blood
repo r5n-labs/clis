@@ -12,11 +12,11 @@ pub const DEFAULT_CONFIG: str = """
     """
 
 /// `atlas init [--global]`.
-pub fn run_init(global: bool) -> Outcome needs { std.sys.Fs, std.sys.Env, std.sys.Random, std.sys.Stdio, Sys } fails { Fault } {
+pub fn run_init(global: bool) -> clikit.Outcome needs { std.sys.Fs, std.sys.Env, std.sys.Random, std.sys.Stdio, clikit.Sys } fails { clikit.Fault } {
     let home = home_dir()?
     let root: str = if global { home.clone() } else {
-        try { Sys.cwd()? } catch {
-            std.sys.IoError { kind, path } => fail io_fault("AtlasNoWorkingDirectory", "Cannot read the working directory", "Run Atlas from a directory that still exists", std.sys.IoError { kind, path }),
+        try { clikit.Sys.cwd()? } catch {
+            std.sys.IoError { kind, path } => fail clikit.io_fault("AtlasNoWorkingDirectory", "Cannot read the working directory", "Run Atlas from a directory that still exists", std.sys.IoError { kind, path }),
         }
     }
     let path = config_path_in(root)
@@ -25,9 +25,9 @@ pub fn run_init(global: bool) -> Outcome needs { std.sys.Fs, std.sys.Env, std.sy
     let opts = WriteOptions { exists_hint: "Delete $path and run '$rerun' again to start from an empty config", label: "Atlas config" }
     write_private(path, "$DEFAULT_CONFIG\n", opts)?
     if hidden is .Some(ancestor) {
-        write_stderr("warning: Profiles in $ancestor are now hidden from $root down")
+        clikit.write_stderr("warning: Profiles in $ancestor are now hidden from $root down")
     }
     let doc = std.json.object()
-    doc.push("path", str_json(path))
-    Outcome { doc: doc.finish(), text: "Created $path" }
+    doc.push("path", clikit.str_json(path))
+    clikit.Outcome { doc: doc.finish(), text: "Created $path" }
 }
