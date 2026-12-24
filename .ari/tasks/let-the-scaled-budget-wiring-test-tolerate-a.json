@@ -1,0 +1,339 @@
+{
+  "approvals": [],
+  "attempts": 0,
+  "base": "62635cc13ea0b18cfcc52614df30f13b0a0e71e7",
+  "contractHash": "d7ee40ac39524d09e73edc3870fa9f107810f3cc5ed4af2b8a787697f9c4748e",
+  "evidence": [
+    {
+      "at": "2026-12-23T23:22:20.528Z",
+      "gates": [
+        {
+          "checks": [],
+          "details": [],
+          "gate": "artifact",
+          "ok": true,
+          "summary": ".ari/designs/let-the-scaled-budget-wiring-test-tolerate-a.md has 3635 bytes, 7 required sections filled, 2 criteria traced"
+        },
+        {
+          "checks": [
+            {
+              "command": "claude -p {prompt} --tools Read,Grep,Glob --permission-mode dontAsk --strict-mcp-config --model opus",
+              "durationMs": 18890,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "review:claude",
+              "ok": true,
+              "outputSha256": "48ce6650c659a99130ba5372a5cefd259b194079e4fdb31b1e399bf4d0d13b0e",
+              "outputTail": "{\"verdict\":\"pass\",\"findings\":[{\"severity\":\"minor\",\"file\":\".ari/designs/let-the-scaled-budget-wiring-test-tolerate-a.md\",\"line\":28,\"summary\":\"The risk section misreads the CI figure. 194.2 ms (about 94 ms above the delay) was the best of 28 runs, not CI's worst run, and the best run of each of the first three rounds was more than 100 ms above the delay. The 250 ms margin is therefore about 2.5 times the best observed overhead, not the worst. The choice still holds because the builder judges the fastest run, but the text should say so.\"},{\"severity\":\"minor\",\"file\":\".ari/designs/let-the-scaled-budget-wiring-test-tolerate-a.md\",\"line\":28,\"summary\":\"The design says the test needs one CLI run under the capped budget 'over up to 35 runs'. Because the assertion is cliRuns() < 35, that run must come within the first four rounds (28 runs). A build that first passes in round five makes 35 runs and still fails the test. This matches AC-1 and is needed to detect the round-loop mutation, but the remaining flake window should be stated correctly.\"},{\"severity\":\"info\",\"file\":\"tools/builder/index.test.ts\",\"line\":228,\"summary\":\"Dropping the whole '(best of 7; Bun alone ' assertion also removes the only check that the build log prints the reference figure. The implementation could keep a round-independent '; Bun alone ' assertion next to 'budget 500.0 ms'. The contract does not require it.\"}]}",
+              "timedOut": false
+            }
+          ],
+          "details": [
+            "minor .ari/designs/let-the-scaled-budget-wiring-test-tolerate-a.md:28: The risk section misreads the CI figure. 194.2 ms (about 94 ms above the delay) was the best of 28 runs, not CI's worst run, and the best run of each of the first three rounds was more than 100 ms above the delay. The 250 ms margin is therefore about 2.5 times the best observed overhead, not the worst. The choice still holds because the builder judges the fastest run, but the text should say so.",
+            "minor .ari/designs/let-the-scaled-budget-wiring-test-tolerate-a.md:28: The design says the test needs one CLI run under the capped budget 'over up to 35 runs'. Because the assertion is cliRuns() < 35, that run must come within the first four rounds (28 runs). A build that first passes in round five makes 35 runs and still fails the test. This matches AC-1 and is needed to detect the round-loop mutation, but the remaining flake window should be stated correctly.",
+            "info tools/builder/index.test.ts:228: Dropping the whole '(best of 7; Bun alone ' assertion also removes the only check that the build log prints the reference figure. The implementation could keep a round-independent '; Bun alone ' assertion next to 'budget 500.0 ms'. The contract does not require it."
+          ],
+          "gate": "review",
+          "ok": true,
+          "summary": "the review agent claude passed the change"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "0 changed files inside the scope"
+        }
+      ],
+      "stage": "design",
+      "testHashes": {
+        "tools/builder/index.test.ts": "9797f45e1a79761b4af578f50e37270bb3f323cf26e07336d09a8f6da5803f7b"
+      },
+      "treeHash": "aee36f4f65f2757780fb68a745c999b555634db0"
+    },
+    {
+      "at": "2026-12-23T23:24:10.322Z",
+      "gates": [
+        {
+          "checks": [],
+          "details": [],
+          "gate": "criteria",
+          "ok": true,
+          "summary": "2 criteria bound to existing checks"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun test tools/builder --timeout 60000",
+              "durationMs": 37892,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "builder",
+              "ok": true,
+              "outputSha256": "c29e165fc63716ffcfdc6086a2bef9edba09ea0eec96c1742e5017553d7916cd",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n✓ No type errors in 91 files [70.39ms]\n\ntools/builder/index.test.ts:\n✅ builder-fixture build successful (0.02 KB, 1 file)\n✓ No type errors in 92 files [79.55ms]\n✅ builder-fixture build successful (0.04 KB, 1 file)\n✓ No type errors in 91 files [75.74ms]\n<error file=\"broken.ts\" line=\"1\" column=\"14\" code=\"TS2322\">\nType 'string' is not assignable to type 'number'.\n<source>\n1 | export const count: number = \"one\";\n                 ^^^^^\n</source>\n</error>\nFound 1 error in 1 file, checked 92 files [75.82ms]\n✓ No type errors in 91 files [75.60ms]\n✅ builder-fixture build successful (0.12 KB, 1 file)\n✓ No type errors in 91 files [79.62ms]\n✅ builder-fixture build successful (0.12 KB, 1 file)\n✓ No type errors in 92 files [77.62ms]\n✅ builder-fixture build successful (0.10 KB, 1 file)\n✓ No type errors in 91 files [76.58ms]\n✅ builder-fixture build successful (0.10 KB, 1 file)\n   ⏱️  builder-fixture --version: 26.1 ms, 20.6 MB peak RSS (best of 7; Bun alone 27.6 ms, budget 120000.0 ms)\n✓ No type errors in 91 files [91.17ms]\n✅ builder-fixture build successful (0.10 KB, 1 file)\n   ⏱️  builder-fixture --version: 27.5 ms, 20.6 MB peak RSS (best of 7; Bun alone 27.6 ms)\n✓ No type errors in 91 files [75.62ms]\n✅ builder-fixture build successful (0.22 KB, 1 file)\n   ⏱️  builder-fixture --version: 28.1 ms, 23.5 MB peak RSS (best of 7; Bun alone 28.3 ms, budget 300.0 ms)\n✓ No type errors in 91 files [79.53ms]\n✅ builder-fixture build successful (0.22 KB, 1 file)\n   ⏱️  builder-fixture --version: 33.7 ms, 23.6 MB peak RSS (best of 14; Bun alone 28.4 ms, budget 300.0 ms)\n✓ No type errors in 91 files [91.85ms]\n✅ builder-fixture build successful (0.17 KB, 1 file)\n   ⏱️  builder-fixture --version: 229.0 ms, 23.6 MB peak RSS (best of 35; Bun alone 26.0 ms, budget 80.0 ms)\n✓ No type errors in 91 files [75.88ms]\n✅ builder-fixture build successful (0.22 KB, 1 file)\n   ⏱️  builder-fixture --version: 281.6 ms, 23.8 MB peak RSS (best of 7; Bun alone 280.7 ms, budget 500.0 ms)\n✓ No type errors in 91 files [83.56ms]\n✅ builder-fixture build successful (0.10 KB, 1 file)\n✓ No type errors in 91 files [72.42ms]\n✅ builder-fixture build successful (0.10 KB, 1 file)\n   ⏱️  builder-fixture --version: 23.6 ms, 20.6 MB peak RSS (best of 35; Bun alone 24.8 ms, budget 0.0 ms)\n✓ No type errors in 91 files [78.61ms]\n✅ builder-fixture build successful (0.10 KB, 1 file)\n   ⏱️  builder-fixture --version: 25.9 ms, 20.6 MB peak RSS (best of 7; Bun alone 23.6 ms)\n✓ No type errors in 91 files [81.18ms]\n✅ builder-fixture build successful (0.12 KB, 1 file)\n\n 27 pass\n 0 fail\n 35 expect() calls\nRan 27 tests across 1 file. [37.87s]",
+              "timedOut": false
+            },
+            {
+              "command": "grep -q \"const HOST_DELAY_MS = 250;\" tools/builder/index.test.ts && grep -q 'budget 500.0 ms' tools/builder/index.test.ts && grep -q \"toBeLessThan(ALL_ROUNDS_RUNS)\" tools/builder/index.test.ts",
+              "durationMs": 28,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "delay",
+              "ok": true,
+              "outputSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "outputTail": "",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "checks",
+          "ok": true,
+          "summary": "2 of 2 checks passed"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun check",
+              "durationMs": 248,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[0]",
+              "ok": true,
+              "outputSha256": "0697da6ae70df3d750911bb25774ae468a4dbfbcb847d78d30f95bfbab1092b5",
+              "outputTail": "note: tsconfig.json has no files of its own. Checked the projects it references, like tsc -b.\n✓ No type errors in 1,640 files across 7 projects [487.50ms]",
+              "timedOut": false
+            },
+            {
+              "command": "bun biome check tools",
+              "durationMs": 501,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[1]",
+              "ok": true,
+              "outputSha256": "041714644977db094d59906124a8135ba74c6d329174598f0cc670392125d083",
+              "outputTail": "Checked 40 files in 343ms. No fixes applied.",
+              "timedOut": false
+            },
+            {
+              "command": "bun run lint:size",
+              "durationMs": 216,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[2]",
+              "ok": true,
+              "outputSha256": "0e3c49843908a4f695e961fb3062675c9445ad66a7a56258c66e94205b8d536a",
+              "outputTail": "$ bun tools/scripts/check-file-size.ts\nChecked 1392 tracked TypeScript files; none exceeds 1000 lines.",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "invariants",
+          "ok": true,
+          "summary": "3 of 3 invariants passed"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "1 changed file inside the scope"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "locked",
+          "ok": true,
+          "summary": "3 locked files unchanged"
+        }
+      ],
+      "stage": "implement",
+      "testHashes": {
+        "tools/builder/index.test.ts": "f9ad9e34934d03820d68d8275ca71281feda40a1baf877ea73f62d71632609e5"
+      },
+      "treeHash": "6bda0a9b18acf9abba26e7413adb0a17331e50b7"
+    },
+    {
+      "at": "2026-12-23T23:25:04.588Z",
+      "gates": [
+        {
+          "checks": [
+            {
+              "command": "claude -p {prompt} --tools Read,Grep,Glob --permission-mode dontAsk --strict-mcp-config --model opus",
+              "durationMs": 11753,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "review:claude",
+              "ok": true,
+              "outputSha256": "8b9258ee6ad3ff8e7250e4de6c266b702c9965d037273de775d0caf32ef16a24",
+              "outputTail": "{\"verdict\":\"pass\",\"findings\":[{\"severity\":\"info\",\"file\":\"tools/builder/index.test.ts\",\"line\":230,\"summary\":\"The log assertion no longer checks the 'Bun alone <reference> ms' part of the success log line, so no test now pins that the reference figure is printed there. The contract only requires 'budget 500.0 ms', and the failure-message tests still pin the reference figure, so this does not block the change.\"}]}",
+              "timedOut": false
+            }
+          ],
+          "details": [
+            "info tools/builder/index.test.ts:230: The log assertion no longer checks the 'Bun alone <reference> ms' part of the success log line, so no test now pins that the reference figure is printed there. The contract only requires 'budget 500.0 ms', and the failure-message tests still pin the reference figure, so this does not block the change."
+          ],
+          "gate": "review",
+          "ok": true,
+          "summary": "the review agent claude passed the change"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun test tools/builder --timeout 60000",
+              "durationMs": 36958,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "builder",
+              "ok": true,
+              "outputSha256": "78c659721647bb80b64ff47d26a5b71c7cfd8f6af8767a6eaf44a4cee0dbed28",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n✓ No type errors in 91 files [67.38ms]\n\ntools/builder/index.test.ts:\n✅ builder-fixture build successful (0.02 KB, 1 file)\n✓ No type errors in 92 files [70.85ms]\n✅ builder-fixture build successful (0.04 KB, 1 file)\n✓ No type errors in 91 files [63.84ms]\n<error file=\"broken.ts\" line=\"1\" column=\"14\" code=\"TS2322\">\nType 'string' is not assignable to type 'number'.\n<source>\n1 | export const count: number = \"one\";\n                 ^^^^^\n</source>\n</error>\nFound 1 error in 1 file, checked 92 files [103.18ms]\n✓ No type errors in 91 files [63.83ms]\n✅ builder-fixture build successful (0.12 KB, 1 file)\n✓ No type errors in 91 files [66.24ms]\n✅ builder-fixture build successful (0.12 KB, 1 file)\n✓ No type errors in 92 files [71.25ms]\n✅ builder-fixture build successful (0.10 KB, 1 file)\n✓ No type errors in 91 files [95.60ms]\n✅ builder-fixture build successful (0.10 KB, 1 file)\n   ⏱️  builder-fixture --version: 24.1 ms, 20.6 MB peak RSS (best of 7; Bun alone 25.1 ms, budget 120000.0 ms)\n✓ No type errors in 91 files [64.47ms]\n✅ builder-fixture build successful (0.10 KB, 1 file)\n   ⏱️  builder-fixture --version: 23.7 ms, 20.6 MB peak RSS (best of 7; Bun alone 28.2 ms)\n✓ No type errors in 91 files [99.91ms]\n✅ builder-fixture build successful (0.22 KB, 1 file)\n   ⏱️  builder-fixture --version: 25.6 ms, 23.6 MB peak RSS (best of 7; Bun alone 25.6 ms, budget 300.0 ms)\n✓ No type errors in 91 files [61.34ms]\n✅ builder-fixture build successful (0.22 KB, 1 file)\n   ⏱️  builder-fixture --version: 25.7 ms, 23.1 MB peak RSS (best of 14; Bun alone 25.1 ms, budget 300.0 ms)\n✓ No type errors in 91 files [73.62ms]\n✅ builder-fixture build successful (0.17 KB, 1 file)\n   ⏱️  builder-fixture --version: 225.6 ms, 23.7 MB peak RSS (best of 35; Bun alone 24.3 ms, budget 80.0 ms)\n✓ No type errors in 91 files [92.97ms]\n✅ builder-fixture build successful (0.22 KB, 1 file)\n   ⏱️  builder-fixture --version: 279.4 ms, 24.3 MB peak RSS (best of 7; Bun alone 278.3 ms, budget 500.0 ms)\n✓ No type errors in 91 files [74.13ms]\n✅ builder-fixture build successful (0.10 KB, 1 file)\n✓ No type errors in 91 files [59.12ms]\n✅ builder-fixture build successful (0.10 KB, 1 file)\n   ⏱️  builder-fixture --version: 23.2 ms, 20.6 MB peak RSS (best of 35; Bun alone 23.8 ms, budget 0.0 ms)\n✓ No type errors in 91 files [68.64ms]\n✅ builder-fixture build successful (0.10 KB, 1 file)\n   ⏱️  builder-fixture --version: 23.2 ms, 20.6 MB peak RSS (best of 7; Bun alone 25.6 ms)\n✓ No type errors in 91 files [67.61ms]\n✅ builder-fixture build successful (0.12 KB, 1 file)\n\n 27 pass\n 0 fail\n 35 expect() calls\nRan 27 tests across 1 file. [36.93s]",
+              "timedOut": false
+            },
+            {
+              "command": "grep -q \"const HOST_DELAY_MS = 250;\" tools/builder/index.test.ts && grep -q 'budget 500.0 ms' tools/builder/index.test.ts && grep -q \"toBeLessThan(ALL_ROUNDS_RUNS)\" tools/builder/index.test.ts",
+              "durationMs": 27,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "delay",
+              "ok": true,
+              "outputSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "outputTail": "",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "checks",
+          "ok": true,
+          "summary": "2 of 2 checks passed"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun check",
+              "durationMs": 373,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[0]",
+              "ok": true,
+              "outputSha256": "24f4cee0403272ae3176952e636e96cacd489acfd6a38311fa3b799e7a298410",
+              "outputTail": "note: tsconfig.json has no files of its own. Checked the projects it references, like tsc -b.\n✓ No type errors in 1,640 files across 7 projects [732.32ms]",
+              "timedOut": false
+            },
+            {
+              "command": "bun biome check tools",
+              "durationMs": 644,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[1]",
+              "ok": true,
+              "outputSha256": "3cfa2c118debd0cd30f6d9d967fa09fdb480d00fa93bfd9491292ee6018c4d95",
+              "outputTail": "Checked 40 files in 485ms. No fixes applied.",
+              "timedOut": false
+            },
+            {
+              "command": "bun run lint:size",
+              "durationMs": 326,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[2]",
+              "ok": true,
+              "outputSha256": "0e3c49843908a4f695e961fb3062675c9445ad66a7a56258c66e94205b8d536a",
+              "outputTail": "$ bun tools/scripts/check-file-size.ts\nChecked 1392 tracked TypeScript files; none exceeds 1000 lines.",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "invariants",
+          "ok": true,
+          "summary": "3 of 3 invariants passed"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "1 changed file inside the scope"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "locked",
+          "ok": true,
+          "summary": "3 locked files unchanged"
+        }
+      ],
+      "stage": "review",
+      "testHashes": {
+        "tools/builder/index.test.ts": "f9ad9e34934d03820d68d8275ca71281feda40a1baf877ea73f62d71632609e5"
+      },
+      "treeHash": "6bda0a9b18acf9abba26e7413adb0a17331e50b7"
+    }
+  ],
+  "gatesHash": "8df452e3eacb7c84eaedfe04a1f297cb4f01dfcbb823373de3783173e1972122",
+  "history": [
+    {
+      "at": "2026-12-23T23:20:53.630Z",
+      "by": null,
+      "detail": null,
+      "stage": null,
+      "type": "created"
+    },
+    {
+      "at": "2026-12-23T23:21:08.771Z",
+      "by": null,
+      "detail": null,
+      "stage": null,
+      "type": "ready"
+    },
+    {
+      "at": "2026-12-23T23:21:09.174Z",
+      "by": null,
+      "detail": "62635cc13ea0b18cfcc52614df30f13b0a0e71e7",
+      "stage": null,
+      "type": "started"
+    },
+    {
+      "at": "2026-12-23T23:22:20.528Z",
+      "by": null,
+      "detail": null,
+      "stage": "design",
+      "type": "advanced"
+    },
+    {
+      "at": "2026-12-23T23:24:10.322Z",
+      "by": null,
+      "detail": null,
+      "stage": "implement",
+      "type": "advanced"
+    },
+    {
+      "at": "2026-12-23T23:25:04.588Z",
+      "by": null,
+      "detail": null,
+      "stage": "review",
+      "type": "done"
+    }
+  ],
+  "id": "let-the-scaled-budget-wiring-test-tolerate-a",
+  "journalStats": {
+    "check": 2,
+    "done": 3,
+    "failedAttempts": 0,
+    "foldedDigest": 29773929914533
+  },
+  "knowledgeUsed": [],
+  "lastFailure": null,
+  "lockHashes": {
+    "tools/builder/index.ts": "2d54e0138513c9a1c7784f141e326be14188838d94c502ad1c01b6353f76778f",
+    "tools/builder/startup-probe.ts": "7463e30cdfb60504b96354dab91ebb54e7052f3ac877c32aa4bdea67e7fefe46",
+    "tools/builder/startup-reference.js": "579b61682d4eef98d7058cd995715518313eba7766e284f28785d33b90b9ce62"
+  },
+  "notes": [],
+  "question": null,
+  "stage": 2,
+  "stageTestHashes": {
+    "tools/builder/index.test.ts": "f9ad9e34934d03820d68d8275ca71281feda40a1baf877ea73f62d71632609e5"
+  },
+  "status": "done"
+}

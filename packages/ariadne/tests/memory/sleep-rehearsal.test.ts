@@ -9,6 +9,7 @@ import {
   addEntries,
   ari,
   configure,
+  doneReadingTask,
   doneTask,
   entry,
   ledgerEntry,
@@ -104,7 +105,7 @@ describe("the rehearsal before an apply", () => {
 
   test("looks back only knowledge.rehearsalTasks done tasks, and not at all when that is 0", async () => {
     await doneTask(repo, "Use the fact", "src/one.txt", ["used-fact"]);
-    await doneTask(repo, "Use nothing", "src/two.txt", [], () => NEXT_DAY);
+    await doneReadingTask(repo, "Use nothing", "src/two.txt", () => NEXT_DAY);
     const file = writeProposal(repo, { archive: ["used-fact"] });
 
     configure(repo, { rehearsalTasks: 2 });
@@ -113,6 +114,26 @@ describe("the rehearsal before an apply", () => {
     configure(repo, { rehearsalTasks: 1 });
     await applyProposal(repo.root, file, { clock });
     expect(statuses(repo).find(([id]) => id === "used-fact")?.[1]).toBe("archived");
+  });
+
+  test("counts only done tasks that built a context pack, so unmeasured tasks never push a use out of the window", async () => {
+    await doneTask(repo, "Use the fact", "src/one.txt", ["used-fact"]);
+    await doneTask(repo, "Read nothing", "src/two.txt", [], () => NEXT_DAY);
+    await doneTask(repo, "Read nothing again", "src/three.txt", [], () => NEXT_DAY);
+    configure(repo, { rehearsalTasks: 1 });
+    const file = writeProposal(repo, { archive: ["used-fact"] });
+    const before = memoryTree(repo);
+
+    const failure = await refused(() => applyProposal(repo.root, file, { clock }));
+
+    expect(failure.message).toBe(
+      [
+        "The sleep proposal fails the rehearsal against the last 1 done task(s):",
+        '  - "used-fact" would no longer be active or replaced by an active entry, but task "use-the-fact" used it',
+      ].join("\n"),
+    );
+    expect(memoryTree(repo)).toEqual(before);
+    expect(ledgerIds(repo)).toEqual([]);
   });
 
   test("is overridden by --force, which the ledger records", async () => {

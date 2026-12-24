@@ -10,7 +10,7 @@ import {
   writeActive,
 } from "../../src/services/store";
 import { POINTER_NOT_RESTORED, startTask } from "../../src/services/workflow";
-import { ari, CLI_ENTRY, cliEnv } from "../helpers/cli";
+import { ari, CLI_ENTRY, cliEnv, exitCodeOf } from "../helpers/cli";
 import { createRepo, perTestRepo } from "../helpers/git-repo";
 import { AT, type ContractFields, clock, readyContract } from "../helpers/tasks";
 
@@ -102,7 +102,7 @@ function runWithFailingStore(
     cwd: repo.root,
     env: cliEnv(repo),
   });
-  return { exitCode: run.exitCode, stderr: run.stderr.toString(), stdout: run.stdout.toString() };
+  return { exitCode: exitCodeOf(run), stderr: run.stderr.toString(), stdout: run.stdout.toString() };
 }
 
 describe("the active pointer", () => {

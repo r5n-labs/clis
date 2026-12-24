@@ -12,6 +12,10 @@ export function doneTasks(tasks: readonly Task[]): Task[] {
     );
 }
 
+export function builtContextPack(task: Task): boolean {
+  return task.record.knowledgeUsed.length > 0 || (task.record.journalStats?.context ?? 0) > 0;
+}
+
 export function creditedUses(task: Task, entries: ReadonlyMap<string, KnowledgeEntry>): string[] {
   return [...new Set(task.record.knowledgeUsed.map((id) => successor(id, entries)))];
 }

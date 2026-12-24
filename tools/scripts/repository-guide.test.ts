@@ -99,7 +99,9 @@ describe("the CI and release AGENTS.md", () => {
     const ci = section(githubGuide, "## CI");
     for (const statement of [
       "The `Ariadne Verify` job runs `ari verify --base`",
-      "It runs only on pull requests: every change reaches `develop` through a pull request (the repository has no `main` branch)",
+      "It runs on pull requests and on dispatched runs (`workflow_dispatch`), never on pushes: every change reaches `develop` through a pull request (the repository has no `main` branch)",
+      "on a dispatched run the default branch's tip, read anonymously with `git ls-remote`",
+      "takes no base from whoever dispatched it",
       "the release commit, which carries no task",
       "is both the `--base` and the source of the verifier",
       "extracts its tree under `runner.temp`, outside the checkout",
@@ -113,12 +115,14 @@ describe("the CI and release AGENTS.md", () => {
       "`Ariadne Verify` is a required check on `develop`",
       "the `develop only through checked pull requests` ruleset",
       "CI runs on pushes to `main` and `develop`",
+      "so a dispatched run on `develop` never cancels that branch's push run",
     ]) {
       expect(ci).toContain(statement);
     }
     expect(ci).not.toContain("not a required check");
     expect(ci).not.toContain("protect `develop` and `main`");
     expect(ci).not.toContain("does not print yet");
+    expect(ci).not.toContain("It runs only on pull requests");
   });
 
   test("lets a contract check the build, which measures each CLI from a fresh process on Linux", () => {
@@ -159,6 +163,16 @@ describe("the CI and release AGENTS.md", () => {
       "`planned` or `blocked`",
       "gh workflow run release-pr.yml --ref develop",
       "Prepared from",
+      "the release PR's pushes start no workflow",
+      "except `workflow_dispatch` and `repository_dispatch`",
+      'runs `gh workflow run ci.yml --repo "$GITHUB_REPOSITORY" --ref "$RELEASE_BRANCH"`',
+      "which needs `actions: write`",
+      "Only `dispatch-ci` holds `actions: write`, and it runs no checkout or install",
+      "its concurrency group is `ci-workflow_dispatch-refs/heads/sisyphus/release`",
+      "a dispatch never cancels a push run",
+      "before `dispatch-ci` ran leaves the release PR's head commit without checks",
+      "attach to the release PR's head commit",
+      "never with an admin bypass",
     ]) {
       expect(releases).toContain(statement);
     }

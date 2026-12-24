@@ -26,6 +26,12 @@ const TERMINAL_COLUMNS = 100;
 const TERMINAL_ROWS = 60;
 
 export type DemoResult = { exitCode: number; stdout: string; stderr: string };
+type ChildExit = { exitCode: number | null; signalCode?: NodeJS.Signals | number };
+
+function exitCodeOf({ exitCode, signalCode }: ChildExit): number {
+  if (exitCode !== null) return exitCode;
+  throw new Error(`The child process was ended by ${signalCode ?? "an unknown signal"}`);
+}
 
 export function demo(argv: readonly string[], env: Record<string, string> = {}): DemoResult {
   return runScript(DEMO_CLI, argv, env);
@@ -35,8 +41,8 @@ export function demoWithStdoutFile(argv: readonly string[]): DemoResult {
   const directory = mkdtempSync(join(tmpdir(), "r5n-core-stdout-"));
   const path = join(directory, "stdout.txt");
   try {
-    const { exitCode, stderr } = spawnScript(DEMO_CLI, argv, {}, Bun.file(path));
-    return { exitCode, stderr: stderr.toString(), stdout: readFileSync(path, "utf8") };
+    const child = spawnScript(DEMO_CLI, argv, {}, Bun.file(path));
+    return { exitCode: exitCodeOf(child), stderr: child.stderr.toString(), stdout: readFileSync(path, "utf8") };
   } finally {
     rmSync(directory, { force: true, recursive: true });
   }
@@ -65,8 +71,8 @@ export function demoIntoReader(
 }
 
 export function demoWithStdin(argv: readonly string[], stdin: string): DemoResult {
-  const { exitCode, stderr, stdout } = spawnScript(DEMO_CLI, argv, {}, "pipe", Buffer.from(stdin));
-  return { exitCode, stderr: stderr.toString(), stdout: stdout.toString() };
+  const child = spawnScript(DEMO_CLI, argv, {}, "pipe", Buffer.from(stdin));
+  return { exitCode: exitCodeOf(child), stderr: child.stderr.toString(), stdout: child.stdout.toString() };
 }
 
 export function runScript(
@@ -75,8 +81,8 @@ export function runScript(
   env: Record<string, string> = {},
   cwd?: string,
 ): DemoResult {
-  const { exitCode, stderr, stdout } = spawnScript(script, argv, env, "pipe", "ignore", cwd);
-  return { exitCode, stderr: stderr.toString(), stdout: stdout.toString() };
+  const child = spawnScript(script, argv, env, "pipe", "ignore", cwd);
+  return { exitCode: exitCodeOf(child), stderr: child.stderr.toString(), stdout: child.stdout.toString() };
 }
 
 export function guided(argv: readonly string[], env: Record<string, string> = {}, cwd?: string): DemoResult {

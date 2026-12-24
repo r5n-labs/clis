@@ -7,6 +7,7 @@ import { type ContractFields, contractText } from "./tasks";
 
 export type AriResult = { exitCode: number; stdout: string; stderr: string };
 export type AriOptions = { stdin?: string; cwd?: string; env?: Record<string, string> };
+export type ChildExit = { exitCode: number | null; signalCode?: NodeJS.Signals | number };
 
 const EXECUTABLE_MODE = 0o755;
 const RUN_VARIABLE = "ARI_RUN";
@@ -14,6 +15,11 @@ const VALUE_OPTIONS: ReadonlySet<string> = new Set(["--answer", "--reason", "--o
 
 export const CLI_ENTRY = join(import.meta.dir, "..", "..", "src", "cli.ts");
 export const TERMINAL_ENTRY = join(import.meta.dir, "terminal-entry.ts");
+
+export function exitCodeOf({ exitCode, signalCode }: ChildExit): number {
+  if (exitCode !== null) return exitCode;
+  throw new Error(`The child process was ended by ${signalCode ?? "an unknown signal"}`);
+}
 
 export async function ari(repo: TestRepo, args: readonly string[], options: AriOptions = {}): Promise<AriResult> {
   const typed = typedConfirmation(args);
