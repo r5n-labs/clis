@@ -86,7 +86,7 @@ function undoneText(undone: UndoReport | UndoPreview): string {
 export function renderDue(result: DueResult): string {
   const { due, sleep } = result;
   if (sleep === null) {
-    return `Sleep is not due: no journals of done tasks, ${due.activeBytes} of ${due.maxBytes} bytes of active knowledge, no candidates`;
+    return `Sleep is not due: no journals of done tasks, ${due.activeBytes} of ${due.maxBytes} bytes of active knowledge, no stale entries, no candidates`;
   }
   return [`Sleep is due: ${due.reasons.join(", ")}`, renderReport(sleep)].join("\n");
 }

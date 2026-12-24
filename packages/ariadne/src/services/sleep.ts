@@ -86,7 +86,8 @@ export async function readSleepFacts(root: string, options: FactsOptions = {}): 
   const config = readConfig(root);
   const state = await stateDirectory(root);
   const { tasks } = storedTasks(root, config);
-  const active = activeEntries(knowledgeEntries(root));
+  const entries = knowledgeEntries(root);
+  const active = activeEntries(entries);
   const candidates =
     options.candidates === false
       ? { clusters: [], decisions: [], notes: [] }
@@ -101,7 +102,12 @@ export async function readSleepFacts(root: string, options: FactsOptions = {}): 
       .sort(compareStrings),
     maxBytes: config.knowledge.maxBytes,
     notes: candidates.notes.length,
+    stale: staleEntries(new Map(entries), consolidateJournals(state, tasks).tasks, config),
   };
+}
+
+function staleEntries(entries: Map<string, KnowledgeEntry>, tasks: readonly Task[], config: AriConfig): number {
+  return deduplicate(entries).length + decay(entries, tasks, config).length;
 }
 
 export async function sleepWhenPending(root: string): Promise<SleepReport | null> {

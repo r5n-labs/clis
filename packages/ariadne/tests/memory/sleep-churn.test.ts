@@ -183,8 +183,8 @@ describe("the docs", () => {
     const compaction = {
       agents: "the `pre-compact` hook when it has work of its own",
       design: "from the pre-compaction hook when it has work of its own",
-      readme: "before an agent compacts its context when a done task's journal or the byte budget needs it",
-      reference: "from the `pre-compact` hook when a done task has a journal or the knowledge is over budget",
+      readme: "before an agent compacts its context when a done task's journal, the byte budget or an exact duplicate",
+      reference: "from the `pre-compact` hook when a done task has a journal, the knowledge is over budget or an entry",
     };
     for (const [name, page] of Object.entries(pages)) {
       const told = [

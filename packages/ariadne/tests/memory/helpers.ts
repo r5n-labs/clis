@@ -101,11 +101,16 @@ export async function doneTask(
   return id;
 }
 
-export async function doneReadingTask(repo: TestRepo, title: string, file: string): Promise<string> {
+export async function doneReadingTask(
+  repo: TestRepo,
+  title: string,
+  file: string,
+  at: () => string = clock,
+): Promise<string> {
   const id = await activeTask(repo, basicTask(title, { checks: { works: { run: `test -f ${file}` } } }));
   await recordContextIds(repo, id, []);
   repo.write(file, "done\n");
-  await finishActive(repo);
+  await finishActive(repo, at);
   return id;
 }
 

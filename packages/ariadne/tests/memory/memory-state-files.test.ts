@@ -119,7 +119,7 @@ describe.skipIf(WITHOUT_MODES)("the modes of ari's memory state", () => {
 
 describe("the sleep pass from the hooks", () => {
   test("pre-compact runs it only when it is due, and still saves its snapshot", async () => {
-    configure(repo, { decayAfterTasks: 1 });
+    configure(repo, { decayAfterTasks: 2 });
     addEntries(repo, entry({ created: "2026-01-01", id: "stale-fact", text: "Old trivia nobody reads." }));
     await doneReadingTask(repo, "Ship it", "src/done.txt");
     await startSdlc(repo);
@@ -134,10 +134,8 @@ describe("the sleep pass from the hooks", () => {
     expect(readEntry(repo, id)).toMatchObject({ task: TASK, trigger: "pre-compact" });
 
     const manual = await ari(repo, ["memory", "--sleep", "--json"]);
-    expect(JSON.parse(manual.stdout)).toMatchObject({
-      archived: [{ id: "stale-fact", reason: "decay", supersededBy: null }],
-    });
-    expect(ledgerIds(repo)).toHaveLength(1);
+    expect(JSON.parse(manual.stdout)).toMatchObject({ archived: [], ledger: null, pruned: [] });
+    expect(ledgerIds(repo)).toEqual([]);
   });
 
   test("neither the stop nor the pre-compact hook runs it while ari run drives the agent", async () => {
