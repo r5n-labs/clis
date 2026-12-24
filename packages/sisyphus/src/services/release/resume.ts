@@ -1,5 +1,5 @@
 import { type ConfigManager, Exit } from "@r5n/cli-core";
-import { Package, Stone } from "../../domain";
+import { type Package, releaseMembers, Stone } from "../../domain";
 import { PROVIDER_REQUEST_FAILED } from "../../providers";
 import type { SisyphusConfig } from "../../types";
 import { ReleaseLedger, type ReleaseLedgerData } from "../release-ledger";
@@ -21,6 +21,7 @@ import {
   type ReleaseSession,
   requireLedger,
 } from "./session";
+import { ledgerPackage, regroupReleaseUnits } from "./unit-regroup";
 
 export type ResumeResult = { ledger: ReleaseLedgerData | null; packages: Package[]; stones: Stone[] };
 
@@ -47,16 +48,7 @@ async function resumeLockedRelease(
   const data = ledger.data;
   const session = createReleaseSession(config, data.options, runtime);
   session.ledger = ledger;
-  const packages = data.packages.map(
-    (pkg) =>
-      new Package({
-        file: pkg.file,
-        isPrivate: pkg.isPrivate,
-        name: pkg.name,
-        newVersion: pkg.newVersion,
-        version: pkg.oldVersion,
-      }),
-  );
+  let packages = data.packages.map((pkg) => ledgerPackage(pkg));
   const stones = data.stones.map((stone) => Stone.fromJson(stone));
   session.local.createdTags = [...data.releaseTags];
 
@@ -69,9 +61,10 @@ async function resumeLockedRelease(
     await recoverReleaseCommit(session, data);
     await checkoutReleaseCommitFromBase(ledger.data);
     await validateReleaseCommit(ledger.data);
+    packages = await regroupReleaseUnits(session, ledger.data);
     await ensureLedgerPlan(session, packages, stones);
     if (data.options.npm) {
-      const needsArtifact = packages.some(
+      const needsArtifact = releaseMembers(packages).some(
         (pkg) => ledger.data.operations.npm[pkg.name] && !ledger.data.artifacts[pkg.name],
       );
       if (needsArtifact) await validatePublishSources(await getRepositoryRoot(session));

@@ -1,5 +1,12 @@
 name: Setup Blood
-description: Install the Blood toolchain pinned in atlas/package.blood, checked against its committed SHA-256
+description: Install the Blood toolchain pinned in a Blood package file, checked against its committed SHA-256
+inputs:
+  package:
+    description: The package.blood file whose toolchain to install
+    default: atlas/package.blood
+  cache:
+    description: Restore and save ~/.blood with actions/cache; pass false to install from the release archive
+    default: "true"
 outputs:
   version:
     description: The installed Blood version
@@ -11,12 +18,15 @@ runs:
     - name: Read the pinned Blood version
       id: pin
       shell: bash
+      env:
+        BLOOD_PACKAGE: ${{ inputs.package }}
       run: |
-        version="$(sed -n 's/^ *toolchain: *"\(.*\)" *$/\1/p' atlas/package.blood)"
-        [ -n "$version" ] || { echo "::error::atlas/package.blood pins no toolchain"; exit 1; }
+        version="$(sed -n 's/^ *toolchain: *"\(.*\)" *$/\1/p' "$BLOOD_PACKAGE")"
+        [ -n "$version" ] || { echo "::error::$BLOOD_PACKAGE pins no toolchain"; exit 1; }
         echo "version=$version" >> "$GITHUB_OUTPUT"
 
     - name: Restore the Blood toolchain
+      if: inputs.cache == 'true'
       uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: ~/.blood

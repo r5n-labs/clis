@@ -1,0 +1,113 @@
+{
+  "approvals": [],
+  "attempts": 1,
+  "base": "35dfae36a72cbe0a4ee9d25fc50392196962892c",
+  "contractHash": "2bb6fbde0ea70d22bd48b0bc853d9d1a2bbb2517aa9e5b04a2ce8319d70e14ce",
+  "evidence": [],
+  "gatesHash": "8df452e3eacb7c84eaedfe04a1f297cb4f01dfcbb823373de3783173e1972122",
+  "history": [
+    {
+      "at": "2026-12-23T11:03:35.245Z",
+      "by": null,
+      "detail": null,
+      "stage": null,
+      "type": "created"
+    },
+    {
+      "at": "2026-12-23T11:05:02.833Z",
+      "by": null,
+      "detail": null,
+      "stage": null,
+      "type": "ready"
+    },
+    {
+      "at": "2026-12-23T11:05:02.980Z",
+      "by": null,
+      "detail": "35dfae36a72cbe0a4ee9d25fc50392196962892c",
+      "stage": null,
+      "type": "started"
+    },
+    {
+      "at": "2026-12-23T11:07:42.055Z",
+      "by": null,
+      "detail": "attempt 1 of 4: review",
+      "stage": "design",
+      "type": "failed"
+    },
+    {
+      "at": "2026-12-23T11:16:17.048Z",
+      "by": null,
+      "detail": "The frozen contract's 'build' check (bun run build) cannot pass in CI's Ariadne Verify, which re-runs every check on ubuntu-latest: the builder's startup RSS budgets fail on Linux (reproduced in oven/bun:1.4.5: @r5n/ariadne 84.5 MB over 48 MB, @r5n/argus 86.9 MB over 64 MB), and the design review failed the task for it. The macOS Build job already covers the build. May an agent remove only the 'build' check from this task's contract, for you to accept as a contract change? The implementation, tests, workflow and guides are otherwise complete and pass locally.",
+      "stage": null,
+      "type": "blocked"
+    }
+  ],
+  "id": "build-release-unit-binaries-in-the-release-workflow",
+  "journalStats": null,
+  "knowledgeUsed": [],
+  "lastFailure": {
+    "at": "2026-12-23T11:07:42.055Z",
+    "gates": [
+      {
+        "checks": [],
+        "details": [],
+        "gate": "artifact",
+        "ok": true,
+        "summary": ".ari/designs/build-release-unit-binaries-in-the-release-workflow.md has 5661 bytes, 7 required sections filled, 6 criteria traced"
+      },
+      {
+        "checks": [
+          {
+            "command": "claude -p {prompt} --tools Read,Grep,Glob --permission-mode dontAsk --strict-mcp-config --model opus",
+            "durationMs": 154618,
+            "exitCode": 0,
+            "expect": "pass",
+            "name": "review:claude",
+            "ok": false,
+            "outputSha256": "d21f02810ee29ce78894f1b75cdfb0640e153a57536c9ab8665fa24c223e8a3e",
+            "outputTail": "{\"verdict\":\"fail\",\"findings\":[{\"severity\":\"major\",\"file\":\".ari/tasks/build-release-unit-binaries-in-the-release-workflow.md\",\"line\":62,\"summary\":\"The contract's `build` check (`bun run build`) will be re-run on Linux by the required `Ariadne Verify` job, where this repository says CLI builds fail. The autonomous pack gates on `checks, select: all`, and `ari verify --base` re-runs every recorded check of the pull request's tasks on `ubuntu-latest`. The builder enforces 48-64 MB peak-RSS budgets (`tools/builder/index.ts:69`, `packages/*/build.ts`). `.github/AGENTS.md` and `.ari/designs/run-ari-verify-against-the-base-in-ci.md` both say not to build on Linux, because that budget counts the build process there, and that this job builds nothing. The design adds npm 11 to the job but never mentions this, so the pull request would be blocked by its own check. Remove `build` from the contract (the macOS `Build` job already covers it), or design a way for it to pass on Linux and update the guide.\"},{\"severity\":\"minor\",\"file\":\".ari/designs/build-release-unit-binaries-in-the-release-workflow.md\",\"line\":28,\"summary\":\"The design does not reassess the 45-minute limit of `Ariadne Verify`. The job runs each distinct command of the range one after another. Its own design estimated up to about 31 minutes for the two tasks of #192. This pull request carries five tasks, including a non-parallel run of nearly the whole sisyphus suite (check timeout 3600 s), the workflow and Blood install tests, and a full build. Estimate the run time and raise `timeout-minutes` if needed; `ci.yml` is in scope.\"},{\"severity\":\"minor\",\"file\":\".ari/designs/build-release-unit-binaries-in-the-release-workflow.md\",\"line\":28,\"summary\":\"The design says only the test that pins the absence of npm changes, but other pinned assertions break too. `tools/scripts/workflows.test.ts:659` forbids `node_modules/.bin` in every `Ariadne Verify` step, and the `Install npm 11` step of `Linux Tests` writes `$NPM_DIR/node_modules/.bin` to `GITHUB_PATH`. Lines 309 and 397 pin the `release` job's `if` to the bare release condition and require `release-source` to have the same one. State how these are narrowed, for example by exempting only the npm step, so that the guard against running ari from the checkout is not weakened.\"},{\"severity\":\"minor\",\"file\":\".ari/designs/build-release-unit-binaries-in-the-release-workflow.md\",\"line\":25,\"summary\":\"The published binaries will be built with a toolchain restored from `actions/cache`, and the design does not list this as a risk. `tools/github/blood/install.sh` reuses a restored `~/.blood` when the `.archive-sha256` file inside that same cache matches the pin, so a poisoned cache entry written by any job on `develop` would pass. The sidecar proves only the commit and the transfer digest, not the compiler. The repository already keeps the release ledger out of caches for this reason. Skip the cache or verify a fresh archive in the release path, or record the accepted risk.\"},{\"severity\":\"minor\",\"file\":\".ari/designs/build-release-unit-binaries-in-the-release-workflow.md\",\"line\":29,\"summary\":\"The bootstrap script has no recovery path when `npm publish` succeeds but `npm deprecate` fails, for example on a second-factor or registry error. A second run exits 1 with `<name> already exists on the registry`, so the placeholder stays undeprecated and the trusted-publisher settings are never printed. On a deprecate failure, print the exact `npm deprecate` command and the settings before exiting non-zero, and test that case.\"},{\"severity\":\"minor\",\"file\":\".ari/designs/build-release-unit-binaries-in-the-release-workflow.md\",\"line\":48,\"summary\":\"The recovery note covers only **Re-run failed jobs**. With **Re-run all jobs**, the `binaries` jobs upload `<unit>-<platform>` again in the same run, and `actions/upload-artifact` fails by default when an artifact of that name already exists. The existing `Save release state` step sets `overwrite: true`. Set it for the binary artifacts as well, or document that only failed jobs may be re-run.\"},{\"severity\":\"info\",\"file\":\"atlas/docs/release.md\",\"line\":67,\"summary\":\"This guide is outside the scope and will be incomplete after the change. It says each new package name needs its trusted publisher configured before its first publish, without the placeholder publish that npm needs first, and it describes the release build matrix as future work. Add the file to the scope or name it as a follow-up in the design.\"}]}",
+            "timedOut": false
+          }
+        ],
+        "details": [
+          "major .ari/tasks/build-release-unit-binaries-in-the-release-workflow.md:62: The contract's `build` check (`bun run build`) will be re-run on Linux by the required `Ariadne Verify` job, where this repository says CLI builds fail. The autonomous pack gates on `checks, select: all`, and `ari verify --base` re-runs every recorded check of the pull request's tasks on `ubuntu-latest`. The builder enforces 48-64 MB peak-RSS budgets (`tools/builder/index.ts:69`, `packages/*/build.ts`). `.github/AGENTS.md` and `.ari/designs/run-ari-verify-against-the-base-in-ci.md` both say not to build on Linux, because that budget counts the build process there, and that this job builds nothing. The design adds npm 11 to the job but never mentions this, so the pull request would be blocked by its own check. Remove `build` from the contract (the macOS `Build` job already covers it), or design a way for it to pass on Linux and update the guide.",
+          "minor .ari/designs/build-release-unit-binaries-in-the-release-workflow.md:28: The design does not reassess the 45-minute limit of `Ariadne Verify`. The job runs each distinct command of the range one after another. Its own design estimated up to about 31 minutes for the two tasks of #192. This pull request carries five tasks, including a non-parallel run of nearly the whole sisyphus suite (check timeout 3600 s), the workflow and Blood install tests, and a full build. Estimate the run time and raise `timeout-minutes` if needed; `ci.yml` is in scope.",
+          "minor .ari/designs/build-release-unit-binaries-in-the-release-workflow.md:28: The design says only the test that pins the absence of npm changes, but other pinned assertions break too. `tools/scripts/workflows.test.ts:659` forbids `node_modules/.bin` in every `Ariadne Verify` step, and the `Install npm 11` step of `Linux Tests` writes `$NPM_DIR/node_modules/.bin` to `GITHUB_PATH`. Lines 309 and 397 pin the `release` job's `if` to the bare release condition and require `release-source` to have the same one. State how these are narrowed, for example by exempting only the npm step, so that the guard against running ari from the checkout is not weakened.",
+          "minor .ari/designs/build-release-unit-binaries-in-the-release-workflow.md:25: The published binaries will be built with a toolchain restored from `actions/cache`, and the design does not list this as a risk. `tools/github/blood/install.sh` reuses a restored `~/.blood` when the `.archive-sha256` file inside that same cache matches the pin, so a poisoned cache entry written by any job on `develop` would pass. The sidecar proves only the commit and the transfer digest, not the compiler. The repository already keeps the release ledger out of caches for this reason. Skip the cache or verify a fresh archive in the release path, or record the accepted risk.",
+          "minor .ari/designs/build-release-unit-binaries-in-the-release-workflow.md:29: The bootstrap script has no recovery path when `npm publish` succeeds but `npm deprecate` fails, for example on a second-factor or registry error. A second run exits 1 with `<name> already exists on the registry`, so the placeholder stays undeprecated and the trusted-publisher settings are never printed. On a deprecate failure, print the exact `npm deprecate` command and the settings before exiting non-zero, and test that case.",
+          "minor .ari/designs/build-release-unit-binaries-in-the-release-workflow.md:48: The recovery note covers only **Re-run failed jobs**. With **Re-run all jobs**, the `binaries` jobs upload `<unit>-<platform>` again in the same run, and `actions/upload-artifact` fails by default when an artifact of that name already exists. The existing `Save release state` step sets `overwrite: true`. Set it for the binary artifacts as well, or document that only failed jobs may be re-run.",
+          "info atlas/docs/release.md:67: This guide is outside the scope and will be incomplete after the change. It says each new package name needs its trusted publisher configured before its first publish, without the placeholder publish that npm needs first, and it describes the release build matrix as future work. Add the file to the scope or name it as a follow-up in the design."
+        ],
+        "gate": "review",
+        "ok": false,
+        "summary": "the review agent claude failed the change"
+      },
+      {
+        "checks": [],
+        "details": [],
+        "gate": "scope",
+        "ok": true,
+        "summary": "0 changed files inside the scope"
+      }
+    ],
+    "stage": "design",
+    "treeHash": "efb2c190a32fc9348b577e4980c883f384ebe068"
+  },
+  "lockHashes": {
+    "tools/scripts/blood-install.test.ts": "0e9afd010c96bd6ce354eb888a8fe5476de905e787f04326d9e51aadc49a1495"
+  },
+  "notes": [
+    {
+      "at": "2026-12-23T11:19:24.941Z",
+      "promoted": false,
+      "text": "Second item for the person answering the block: bun run build on macOS now fails because the sisyphus bundle is 319.07 KB against MAX_CLI_SIZE_KB 315 in packages/sisyphus/build.ts (tasks 1 to 4 added the release unit modules; none of their contracts checked the build). The required Build job fails until the budget rises, as #205 did for 300 to 315. Proposed: add packages/sisyphus/build.ts to this task's scope and raise MAX_CLI_SIZE_KB to 325, in the same accepted contract change that drops the build check."
+    }
+  ],
+  "question": "The frozen contract's 'build' check (bun run build) cannot pass in CI's Ariadne Verify, which re-runs every check on ubuntu-latest: the builder's startup RSS budgets fail on Linux (reproduced in oven/bun:1.4.5: @r5n/ariadne 84.5 MB over 48 MB, @r5n/argus 86.9 MB over 64 MB), and the design review failed the task for it. The macOS Build job already covers the build. May an agent remove only the 'build' check from this task's contract, for you to accept as a contract change? The implementation, tests, workflow and guides are otherwise complete and pass locally.",
+  "stage": 0,
+  "stageTestHashes": {
+    "tools/scripts/repository-guide.test.ts": "bde04db36ecd07838c676551e4cea8ad25e1ab0ce6c00fdbc9ae53bc40cac425",
+    "tools/scripts/workflows.test.ts": "887790f8b477deefa13990d063d3183cd952b957da52d8c5a14a228e2f027517"
+  },
+  "status": "blocked"
+}

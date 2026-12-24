@@ -12,14 +12,14 @@ import { CLAUDE_USER_MCP_REMOVAL, legacyMcpFile, legacyMcpTarget } from "../lega
 import { legacySkillFiles, legacySkillTarget } from "../legacy/skills";
 import { stateDirectory } from "../store";
 import type { UninstallKind, UninstallPlan, UninstallSelection, UninstallTarget } from "./types";
+import { userHookTargets, userSkillTargets } from "./user";
 
 export type UninstallBases = Partial<Record<InstallScope, ScopeBase>>;
 
-type AgentKind = Exclude<UninstallKind, "git">;
+type AgentKind = Exclude<UninstallKind, "git" | "user-skill">;
 
 const PROJECT_KINDS: readonly UninstallKind[] = ["git", "skill", "mcp", "hooks"];
-const USER_KINDS: readonly UninstallKind[] = ["skill", "mcp"];
-const REPOSITORY_ONLY: ReadonlySet<UninstallKind> = new Set(["hooks", "git"]);
+const USER_KINDS: readonly UninstallKind[] = ["user-skill", "hooks", "skill", "mcp"];
 const REMOVAL_ORDER: readonly InstallAgent[] = [...INSTALL_AGENT_NAMES].reverse();
 const NOT_HERE = "ari does not write this";
 const USER_MCP_REMOVAL: Partial<Record<InstallAgent, string>> = {
@@ -33,11 +33,10 @@ export async function uninstallBases(root: string | null, scope: InstallScope): 
 }
 
 export function requireScopeFits(selection: UninstallSelection): void {
-  if (selection.scope !== "user" || selection.kinds === undefined) return;
-  if (![...selection.kinds].some((kind) => REPOSITORY_ONLY.has(kind))) return;
+  if (selection.scope !== "user" || selection.kinds?.has("git") !== true) return;
   throw new UsageError(
-    "--hooks and --git-hooks belong to a repository, so they cannot go with --scope user",
-    "Use --mcp or --skills with --scope user, or drop --scope",
+    "--git-hooks belongs to a repository, so it cannot go with --scope user",
+    "Use --hooks, --mcp or --skills with --scope user, or drop --scope",
   );
 }
 
@@ -50,9 +49,22 @@ export async function planUninstall(
   const order = scope === "user" ? USER_KINDS : PROJECT_KINDS;
   const targets: UninstallTarget[] = [];
   for (const kind of order.filter((candidate) => selection.kinds?.has(candidate) ?? true)) {
-    targets.push(...(kind === "git" ? await gitTargets(root, selection) : agentTargets(kind, root, selection, bases)));
+    targets.push(...(await kindTargets(kind, root, selection, bases)));
   }
-  return { scope, targets };
+  const clearsState = scope === "user" && (selection.kinds === undefined || selection.kinds.has("hooks"));
+  return { clearsState, scope, targets };
+}
+
+async function kindTargets(
+  kind: UninstallKind,
+  root: string | null,
+  selection: UninstallSelection,
+  bases: UninstallBases,
+): Promise<UninstallTarget[]> {
+  if (kind === "git") return gitTargets(root, selection);
+  if (kind === "user-skill") return selection.scope === "user" ? userSkillTargets(selection) : [];
+  if (kind === "hooks" && selection.scope === "user") return userHookTargets(selection);
+  return agentTargets(kind, root, selection, bases);
 }
 
 function agentTargets(

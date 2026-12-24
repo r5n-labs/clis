@@ -5,6 +5,7 @@ import { agentHooksInstalled } from "../hooks/install";
 import { hookAdapter } from "../hooks/registry";
 import { settingsText } from "../hooks/settings-file";
 import { CONFIG_PATH, readConfig } from "../store";
+import { globalInstallCommand } from "../update/installer";
 import { installCommand } from "./commands";
 import { INSTALLED_ACTIONS } from "./planner";
 import { SIGNING_NAME, signingDescription, signingProblem } from "./signing";
@@ -12,7 +13,6 @@ import type { InstallCheck, TargetReport } from "./types";
 
 const AGENT_KINDS: ReadonlySet<string> = new Set(["hooks", "git"]);
 const GIT_HOOKS = ".git/hooks";
-const INSTALL_HINT = "Install ari globally (bun add -g @r5n/ariadne), then run 'ari install' again";
 
 export async function selfCheck(root: string, rows: readonly TargetReport[]): Promise<InstallCheck[]> {
   const installed = rows.filter((row) => INSTALLED_ACTIONS.has(row.action) && row.kind !== "memory");
@@ -23,8 +23,12 @@ export async function selfCheck(root: string, rows: readonly TargetReport[]): Pr
 
 export function checkAriOnPath(ari: string | null): InstallCheck {
   return ari === null
-    ? failed("ari on PATH", "ari is not on PATH, so agents cannot start it", INSTALL_HINT)
+    ? failed("ari on PATH", "ari is not on PATH, so agents cannot start it", installHint())
     : passed("ari on PATH", ari);
+}
+
+function installHint(): string {
+  return `Install ari globally (${globalInstallCommand()}), then run 'ari install' again`;
 }
 
 function uniqueFiles(rows: readonly TargetReport[]): TargetReport[] {

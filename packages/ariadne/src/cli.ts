@@ -14,6 +14,7 @@ import {
   scope,
   task,
   uninstall,
+  update,
 } from "./commands";
 import { memoryCommands } from "./commands/memory";
 import { RETIRED_COMMANDS } from "./retired";
@@ -35,6 +36,7 @@ const cli = defineCli({
     install,
     uninstall,
     doctor,
+    update,
     verify,
     run,
     review,

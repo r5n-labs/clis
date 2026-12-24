@@ -13,13 +13,14 @@ export type PlannedGitHook = GitHookFile & { target: string; script: string };
 
 type GitHook = { name: string; command: string };
 
-const MANAGED_MARKER = "# ari:managed";
+export const MANAGED_MARKER = "# ari:managed";
 const EXECUTABLE_MODE = 0o755;
 const OWNER_EXECUTE = 0o100;
 const GIT_HOOKS: readonly GitHook[] = [
   { command: "ari scope --staged", name: "pre-commit" },
   { command: "ari verify", name: "pre-push" },
 ];
+export const GIT_HOOK_NAMES: readonly string[] = GIT_HOOKS.map(({ name }) => name);
 const LEFTHOOK_FILES = ["", "."].flatMap((prefix) =>
   ["yml", "yaml", "json", "toml"].map((extension) => `${prefix}lefthook.${extension}`),
 );
@@ -66,6 +67,15 @@ export async function planGitHooks(root: string): Promise<PlannedGitHook[]> {
     const action = current ? "unchanged" : exists ? "updated" : "created";
     return { action, hook: hook.name, path: relative(root, path), script, target: path };
   });
+}
+
+export function gitHookScript(name: string): string | null {
+  const hook = GIT_HOOKS.find((candidate) => candidate.name === name);
+  return hook === undefined ? null : hookScript(hook);
+}
+
+export function hookManagerFile(root: string): boolean {
+  return LEFTHOOK_FILES.some((file) => existsSync(join(root, file))) || existsSync(join(root, HUSKY_DIRECTORY));
 }
 
 export async function gitHooksDirectory(root: string): Promise<string> {

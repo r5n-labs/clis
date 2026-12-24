@@ -31,7 +31,7 @@ import type {
   TargetStatus,
 } from "./types";
 
-const AGENT_BINARIES: Readonly<Record<InstallAgent, readonly string[]>> = {
+export const AGENT_BINARIES: Readonly<Record<InstallAgent, readonly string[]>> = {
   claude: ["claude"],
   codex: ["codex"],
   copilot: ["copilot"],

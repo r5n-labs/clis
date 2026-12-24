@@ -1,5 +1,129 @@
 # @r5n/tools
 
+## ✨ 0.8.0 (2026-12-23)
+
+### 🪨 Features
+
+- [`e78b843`](https://github.com/r5n-labs/clis/commit/e78b843) feat(atlas): rewrite atlas in Blood as a native binary with per-platform npm packages (#209)
+  <details>
+  <summary>Details</summary>
+
+  * feat(atlas): port init, profiles and export to Blood
+  
+  Atlas is the first R5N CLI to move to Blood, so the new atlas/ project
+  at the repository root sets the pattern for the others: one native
+  binary with no runtime, std.cli for parsing, typed Fault values with a
+  specific _tag for every expected failure, and tests that substitute
+  std services (MemFs, Env.Fixed, Stdio.Capture) or spawn the built
+  binary in temporary directories.
+  
+  This step ports the configuration model (discovery, the ownership trust
+  check, the closed schema, layer merging and resolution), the dotenv
+  parser and serialiser, init, profiles, export with its private
+  link-or-rename writer, help suggestions and the JSON contract. Usage
+  errors no longer repeat what the user typed, and stdout failures other
+  than a closed reader now exit 1. atlas run follows in its own task;
+  packages/atlas stays until the Blood build is released.
+  
+  * feat(atlas): port run with signal forwarding to Blood
+  
+  atlas run is the command whose signal behaviour the TLA+ work pinned
+  down, so the Blood port keeps it: TERM, HUP, USR1 and USR2 are always
+  forwarded once; with a terminal the command stays in Atlas's process
+  group and Ctrl-C and Ctrl-\ are left to the terminal; without one the
+  command gets its own session and group, INT and QUIT are forwarded
+  too, and a forwarded signal that ends the command is sent on to what
+  it left behind.
+  
+  The loop polls a std.sys.Signals watcher and waits for the child in
+  10 ms slices, opening the watcher before the spawn so an early signal
+  is delivered once the child exists, and closing it only after the
+  leftover group has been signalled. The group signal goes through a
+  small atlas.Groups service over ProcSys, because Process.kill refuses
+  process groups. When a profile sets PATH, Atlas looks the command up
+  on that PATH itself. Tests spawn the real binary with sh recorders,
+  detached or under the system script command.
+  
+  * build(atlas): package the Blood atlas for npm with per-platform binaries
+  
+  The Blood atlas is one native executable per platform, so @r5n/atlas
+  follows esbuild: a main package whose optional dependencies are
+  @r5n/atlas-darwin-arm64, -linux-x64 and -linux-arm64, each carrying
+  only its binary, and npm and Bun install the one the machine can run.
+  
+  The main package's bin is a POSIX sh launcher that resolves its own
+  links, finds the platform package nested or as a sibling, and execs the
+  binary, resolving it in a subshell so the caller's environment reaches
+  Atlas unchanged. A JavaScript shim would stay between the caller and Atlas and
+  break the once-only signal delivery of atlas run; a postinstall would
+  not run under bun add -g.
+  
+  build-release.sh builds with the pinned toolchain, pack.sh stages and
+  checks the four packages and only ever runs npm pack, and
+  launcher-test.sh exercises npm, Bun and pnpm-like layouts. The release
+  and CI wiring this still needs is written down in atlas/docs/release.md.
+  
+  * ci(atlas): build and test the Blood atlas on macOS and Linux
+  
+  The Blood port had only been built and tested on a Mac, and the
+  Ariadne Verify job could not re-run the atlas tasks' checks because its
+  runner had no Blood.
+  
+  A composite action, tools/github/blood, installs the toolchain that
+  atlas/package.blood pins from the anomalyco/blood release, checks the
+  archive against a SHA-256 committed in its install script before
+  extracting it, and caches ~/.blood by version and platform. A Blood
+  job runs the checks, the suite, the launcher test, the release build
+  and a pack dry run natively on macos-15, ubuntu-24.04 and
+  ubuntu-24.04-arm, and Ariadne Verify installs Blood the same way.
+  build-release.sh now enforces the 1.5 MB size budget itself, so CI,
+  pack.sh and a release job share it.
+  
+  * docs(atlas): record the binary sizes from the first Blood CI run
+  
+  The Linux binaries had never been built, so the size table had no
+  Linux rows. The first Blood job built all three platforms: 785,663
+  bytes on macOS arm64, 870,912 on Linux x64 and 764,696 on Linux arm64,
+  well under the 1.5 MB budget. This also records the finished task.
+  </details>
+
+### 🪨 Bug fixes
+
+- [`b979246`](https://github.com/r5n-labs/clis/commit/b979246) fix(tools): measure startup memory from a fresh probe and give Linux its shared pages (#215)
+  <details>
+  <summary>Details</summary>
+
+  * fix(tools): measure CLI startup memory from a fresh probe process
+  
+  On Linux a child's ru_maxrss includes the peak memory of the process
+  that spawned it, because the child shares its parent's address space
+  until it execs. The builder spawned '<cli> --version' itself after it
+  had type-checked and bundled, so CI's Linux 'Ariadne Verify' job read
+  93.6 MB for ariadne and failed the 48 MB budget, while the bundle uses
+  about 47 MB when a small process starts it.
+  
+  The builder now starts builder/startup-probe.ts, which runs the CLI and
+  reports each run's time and peak RSS as JSON, on every platform. The
+  budgets and error messages are unchanged; a new test holds 256 MB in the
+  test process and fails against the old builder on Linux.
+  
+  * fix(tools): allow Linux its shared pages in the startup memory budget
+  
+  With the probe measuring the CLI's own memory, CI's Linux x64 Ariadne
+  Verify job measures ariadne at 51.8 MB peak RSS against its 48 MB budget,
+  while the same bundle uses 31 to 34 MB on macOS and the released 0.13.0
+  measures the same on Linux arm64. Linux's ru_maxrss counts the shared
+  libraries and page cache that the CLI maps, so the gap is the platform,
+  not the CLI.
+  
+  The builder now adds a fixed 12 MB allowance to every package's memory
+  budget on Linux only, so ariadne's 48 MB becomes 60 MB there and stays
+  48 MB elsewhere, and the failure message names the budget it applied.
+  An allowance rather than a flat 60 MB keeps a deliberately impossible
+  budget failing in Linux Tests and leaves argus's 64 MB budget intact.
+  No package's build.ts changes.
+  </details>
+
 ## ✨ 0.7.0 (2026-12-23)
 
 ### 🪨 Features
