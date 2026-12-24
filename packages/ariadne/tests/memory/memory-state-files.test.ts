@@ -5,7 +5,16 @@ import { ari } from "../helpers/cli";
 import { perTestRepo, seededRepo } from "../helpers/git-repo";
 import { AT } from "../helpers/tasks";
 import { DESIGN, designText, isRoot, readEntry, save, snapshotIds, startSdlc, TASK } from "../snapshots/helpers";
-import { addEntries, configure, doneTask, entry, ledgerIds, recordContextIds, statuses } from "./helpers";
+import {
+  addEntries,
+  configure,
+  doneReadingTask,
+  doneTask,
+  entry,
+  ledgerIds,
+  recordContextIds,
+  statuses,
+} from "./helpers";
 
 const MODE_BITS = 0o777;
 const PRIVATE_FILE = 0o600;
@@ -112,7 +121,7 @@ describe("the sleep pass from the hooks", () => {
   test("pre-compact runs it only when it is due, and still saves its snapshot", async () => {
     configure(repo, { decayAfterTasks: 1 });
     addEntries(repo, entry({ created: "2026-01-01", id: "stale-fact", text: "Old trivia nobody reads." }));
-    await doneTask(repo, "Ship it", "src/done.txt");
+    await doneReadingTask(repo, "Ship it", "src/done.txt");
     await startSdlc(repo);
     repo.write(DESIGN, designText("v1"));
 

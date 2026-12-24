@@ -101,6 +101,14 @@ export async function doneTask(
   return id;
 }
 
+export async function doneReadingTask(repo: TestRepo, title: string, file: string): Promise<string> {
+  const id = await activeTask(repo, basicTask(title, { checks: { works: { run: `test -f ${file}` } } }));
+  await recordContextIds(repo, id, []);
+  repo.write(file, "done\n");
+  await finishActive(repo);
+  return id;
+}
+
 export async function rejected(run: () => Promise<unknown>): Promise<string> {
   try {
     await run();

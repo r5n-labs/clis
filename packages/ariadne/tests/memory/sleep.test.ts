@@ -15,6 +15,7 @@ import {
   ariJson,
   basicTask,
   configure,
+  doneReadingTask,
   doneTask,
   entry,
   finishActive,
@@ -94,7 +95,7 @@ describe("sleep: deterministic pass", () => {
     await doneTask(repo, "First task", "src/one.txt", ["used-fact"]);
     expect((await sleep(repo.root)).archived).toEqual([]);
 
-    await doneTask(repo, "Second task", "src/two.txt");
+    await doneReadingTask(repo, "Second task", "src/two.txt");
     const report = await sleep(repo.root);
 
     expect(report.archived).toEqual([{ id: "stale-fact", reason: "decay", supersededBy: null }]);
@@ -257,20 +258,19 @@ describe("a journal that outlived its fold", () => {
   });
 });
 
-describe("the sleep pass after the last stage", () => {
-  test("only warns when it fails, so ari done still reports the task done", async () => {
+describe("the last stage and the sleep pass", () => {
+  test("ari done runs no pass, so knowledge the pass cannot read neither warns nor stops it", async () => {
     const id = await activeTask(repo, basicTask("Finish despite memory"));
     repo.write("src/done.txt", "done\n");
     repo.write(".ari/knowledge/broken-entry.md", "<<<<<<< ours\n");
 
-    const done = ariJson<{ outcome: string; sleep: unknown; task: string }>(repo, "done");
+    const done = ariJson<{ outcome: string; sleep?: unknown; task: string }>(repo, "done");
 
     expect(done.exitCode).toBe(0);
-    expect(done.data).toMatchObject({ outcome: "done", sleep: null, task: id });
-    expect(done.stderr).toContain(
-      `ari could not run the sleep pass after task "${id}" was done (Invalid knowledge entry`,
-    );
-    expect(done.stderr).toContain("Run 'ari memory --sleep' to see the failure");
+    expect(done.data).toMatchObject({ outcome: "done", task: id });
+    expect(Object.keys(done.data)).not.toContain("sleep");
+    expect(done.stderr).not.toContain("sleep pass");
+    expect(repo.read(".ari/knowledge/broken-entry.md")).toBe("<<<<<<< ours\n");
     expect(JSON.parse(repo.read(`.ari/tasks/${id}.json`))).toMatchObject({ status: "done" });
   });
 });

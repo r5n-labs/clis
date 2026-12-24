@@ -18,7 +18,7 @@ import {
 import { type SleepFacts, sleepDue } from "./sleep-due";
 import { carryOutLogged, pruneLedger, withSleepLock, withWarnings, writeLedger } from "./sleep-ledger";
 import type { ArchiveReason, PrunedJournal } from "./sleep-ledger-types";
-import { creditedUses, doneTasks } from "./sleep-usage";
+import { builtContextPack, creditedUses, doneTasks } from "./sleep-usage";
 import {
   contextIds,
   listKnowledge,
@@ -209,7 +209,7 @@ function isExactDuplicate(original: KnowledgeEntry, entry: KnowledgeEntry): bool
 }
 
 function decay(entries: Map<string, KnowledgeEntry>, tasks: readonly Task[], config: AriConfig): ArchivedEntry[] {
-  const window = doneTasks(tasks).slice(0, config.knowledge.decayAfterTasks);
+  const window = doneTasks(tasks).filter(builtContextPack).slice(0, config.knowledge.decayAfterTasks);
   if (window.length < config.knowledge.decayAfterTasks) return [];
   const used = new Set(window.flatMap((task) => creditedUses(task, entries)));
   const oldest = window.map((task) => dateOf(task.record.history[0]?.at ?? "")).sort(compareStrings)[0] ?? "";
