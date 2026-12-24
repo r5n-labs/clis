@@ -508,14 +508,31 @@ The command for every decision that only a person makes. Agent hooks refuse it i
 
 1. Unless stdin and stdout are both terminals, they fail with exit 1 and the tag `ApproveNeedsTerminal` (`'ari approve' records a person's decision and needs a terminal: stdin and stdout must both be terminals`) before they read the task or change anything. Only `InsideRun` and the usage errors come first, so an agent that runs `env -u ARI_RUN ari approve <id>` in a script meets this refusal.
 2. The task modes read the task and refuse a decision that its status rules out, with the message of that rule, such as `Cannot approve task "<id>": it is ready, not active`.
-3. They write to stderr what is about to be decided, then one question that names the decision and the task and ends in `[y/N] `:
-   - `ari approve <id>`: `Approve stage <stage> of "<id>" as <git user.name>.`, then `Approve stage <stage> of "<id>"? [y/N] `;
-   - `--answer`: `Answer the question of "<id>": <question>` and `with: <answer>`, then `Record this answer to "<id>"? [y/N] `;
-   - `--contract`: `Accept the changed contract of "<id>": <reason>`, and with `--onto <ref>` the line `and move its base to the merge base of HEAD and <ref>`, then `Accept the changed contract of "<id>"? [y/N] `;
-   - `--config --revoke`: `Forget the trust record of <root>.`, then `Forget the trust record of <root>? [y/N] `;
-   - when [signing](#signed-decisions) is required, every task mode adds `Sign it with <program> and the key <key type> SHA256:<fingerprint> as <principal>.` before the question.
+3. They write to stderr what is about to be decided, then one question that ends in `[y/N] `:
 
-   Control, format and line or paragraph separator characters appear as `\uXXXX` escapes, and the further lines of a multi-line text are indented by four spaces.
+   ```
+   Accept a changed contract
+     Ship atlas as a release unit
+     ship-atlas-as-a-release-unit
+
+     Reason  Exclude the released changelog history from the check
+     Base    moves to the merge base of HEAD and origin/main
+
+     Accept this contract? [y/N]
+   ```
+
+   A heading names the decision, and the task's title and id follow it. Then come the rows:
+
+   | Mode | Heading | Rows | Question |
+   |------|---------|------|----------|
+   | `<id>` | `Approve the <stage> stage` | `Approver` (git `user.name`) | `Approve this stage?` |
+   | `--answer` | `Answer a blocked task` | `Question`, `Answer` | `Record this answer?` |
+   | `--contract` | `Accept a changed contract` | `Reason`, with `--onto <ref>` also `Base` | `Accept this contract?` |
+   | `--config --revoke` | `Forget a trust record` (without a task) | `Repository` | `Forget this trust record?` |
+
+   When [signing](#signed-decisions) is required, every task mode adds the row `Signature`: `Sign it with <program> and the key <key type> SHA256:<fingerprint> as <principal>.`
+
+   Text wraps at words to the width of the terminal, at most 100 columns, and a word longer than the line is cut. Every line of a row's text starts to the right of the labels, so no text from a task can pass for the question. Control, format and line or paragraph separator characters appear as `\uXXXX` escapes.
 4. They read one key press: on a terminal stdin is in raw mode while the question waits, so the key needs no Enter and Ctrl-C arrives as a key, and the mode is restored before anything else happens, also when a signal ends ari. Keys pressed before the question appears are discarded, so an early or doubled `y` cannot answer it. They echo a printable key and record the decision only when it is `y` or `Y`. Any other key (`n`, Enter, Escape, Ctrl-C, Ctrl-D), more than one character in one read (a pasted `yes`) and the end of input end the command with exit 0 and `Cancel`, write `Not confirmed, so nothing was recorded` (`so the trust record was kept` for a revoke) to stderr, and in JSON mode print `{ "error": { "_tag": "Cancel", "message": "Not confirmed, so nothing was recorded", "exitCode": 0, "causes": [] } }`.
 5. The task modes read the record again: when its status, its stage or its question changed while the prompt waited (an `ari done` that advanced the stage, say), they fail with exit 1 and the tag `ApproveTaskChanged` (`Task "<id>" changed while the confirmation waited (it is now at another stage), so nothing was recorded`). The same refusal names what the decision would hold when it changed in that time: the contract text in every mode (`its contract changed`); for an approval the stage's artifacts and the working tree outside `.ari/tasks/` and `.ari/knowledge/` (`an artifact of its stage changed`, `the working tree changed`); for an accepted contract its gates, its locked files, the test files in its scope and, with `--onto`, the merge base it moves to (`its gates changed`, `a locked file changed`, `a test file in its scope changed`, `the commit its base would move to changed`). The summary shows none of these files, so review them before running the command: the decision holds them as they were when it started.
 
