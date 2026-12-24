@@ -70,15 +70,18 @@ describe("the test timeout in the guides", () => {
     expect(testing).not.toContain("to any multi-file `bun test`");
   });
 
-  test("the tools guide names the lookup, the 5000 ms exception and the test to run when Bun moves", () => {
+  test("the tools guide names the lookup, its fallback, the 5000 ms exception and the test to run when Bun moves", () => {
     const bullet = toolsGuide.split("\n").find((line) => line.startsWith("- `scripts/test-timeout.test.ts`"));
     for (const statement of [
-      "`/proc/self/cmdline`, or `/bin/ps` on macOS",
+      "`/proc/self/cmdline`, or `_NSGetArgv` through `bun:ffi` on macOS",
+      "a macOS sandbox, which refuses to start the setuid `ps`, does not hide the flag",
+      "If the lookup fails, the run keeps 30 s whatever `--timeout` says and prints a warning with the reason",
       "an explicit `--timeout 5000` counts as no flag",
       "Run this test when you move Bun",
     ]) {
       expect(bullet).toContain(statement);
     }
+    expect(bullet).not.toContain("/bin/ps");
   });
 });
 

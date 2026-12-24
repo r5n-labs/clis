@@ -1,0 +1,367 @@
+{
+  "approvals": [],
+  "attempts": 0,
+  "base": "8d89e401a5adfbb5892e8bee3a404e9d847948e2",
+  "contractHash": "03475f2fad765e2baada216cfc4acbfb2864d91371f1b9a00f012e13c728a071",
+  "evidence": [
+    {
+      "at": "2026-12-24T10:44:40.655Z",
+      "gates": [
+        {
+          "checks": [],
+          "details": [],
+          "gate": "artifact",
+          "ok": true,
+          "summary": ".ari/designs/read-the-test-timeout-in-process-so-a.md has 8010 bytes, 7 required sections filled, 5 criteria traced"
+        },
+        {
+          "checks": [
+            {
+              "command": "claude -p {prompt} --tools Read,Grep,Glob --permission-mode dontAsk --strict-mcp-config --model opus",
+              "durationMs": 58434,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "review:claude",
+              "ok": true,
+              "outputSha256": "7e1d20704ad5a24f34165988744dc04afeec9293dc9cf5dc1fff629dc15418f4",
+              "outputTail": "{\"verdict\":\"pass\",\"findings\":[{\"severity\":\"info\",\"file\":\".ari/designs/read-the-test-timeout-in-process-so-a.md\",\"line\":41,\"summary\":\"The design relies on the thrown error to name the library or file it tried. AC-2 requires the warning to name the source, and the text of a bun:ffi dlopen failure belongs to Bun and can change between releases. The design also says that the missing-libSystem half runs only in CI. The preload should print its own path constant next to the error message, so that the warning and its test do not depend on Bun's wording.\"},{\"severity\":\"info\",\"file\":\".ari/designs/read-the-test-timeout-in-process-so-a.md\",\"line\":45,\"summary\":\"The probe that decides whether the sandbox cases run must treat a missing /usr/bin/sandbox-exec as 'skip'. Bun.spawn, which runProcess in tools/scripts/test-support.ts uses, throws when the executable does not exist. An unguarded probe at module level would therefore fail the whole test file on Linux, including the six existing cases and the fallback case. node:child_process spawnSync, which reports the error in its result, avoids this.\"}]}",
+              "timedOut": false
+            }
+          ],
+          "details": [
+            "info .ari/designs/read-the-test-timeout-in-process-so-a.md:41: The design relies on the thrown error to name the library or file it tried. AC-2 requires the warning to name the source, and the text of a bun:ffi dlopen failure belongs to Bun and can change between releases. The design also says that the missing-libSystem half runs only in CI. The preload should print its own path constant next to the error message, so that the warning and its test do not depend on Bun's wording.",
+            "info .ari/designs/read-the-test-timeout-in-process-so-a.md:45: The probe that decides whether the sandbox cases run must treat a missing /usr/bin/sandbox-exec as 'skip'. Bun.spawn, which runProcess in tools/scripts/test-support.ts uses, throws when the executable does not exist. An unguarded probe at module level would therefore fail the whole test file on Linux, including the six existing cases and the fallback case. node:child_process spawnSync, which reports the error in its result, avoids this."
+          ],
+          "gate": "review",
+          "ok": true,
+          "summary": "the review agent claude passed the change"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "0 changed files inside the scope"
+        }
+      ],
+      "stage": "design",
+      "testHashes": {
+        "test-setup.ts": "bf30734554cf3d40196d53bd838513dc4154250f87c4c4d804f8c182be6f72d3",
+        "tools/scripts/repository-guide.test.ts": "10561db571c585f7ae9722fc9f9ce6c6f00e66396a2c67993bc087f03756464d",
+        "tools/scripts/test-timeout.test.ts": "cc4134607ae79b93e11bb0d96894401570d5a6980e7518bcad4a44ef99f0e2b1"
+      },
+      "treeHash": "99f352ca4746150135e295fb39f4edb74a177ebd"
+    },
+    {
+      "at": "2026-12-24T10:49:39.385Z",
+      "gates": [
+        {
+          "checks": [],
+          "details": [],
+          "gate": "criteria",
+          "ok": true,
+          "summary": "5 criteria bound to existing checks"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun test tools/scripts/test-timeout.test.ts --timeout 120000",
+              "durationMs": 37982,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "timeout",
+              "ok": true,
+              "outputSha256": "fb7cad985430ff10e2f2c4d298003c790f7ff05d2a3f230249b3664d621f8f63",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n\n 9 pass\n 0 fail\n 22 expect() calls\nRan 9 tests across 1 file. [37.95s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test tools/scripts/repository-guide.test.ts --timeout 30000",
+              "durationMs": 105,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "guides",
+              "ok": true,
+              "outputSha256": "5e142ec6ee7e43b488c0397417157ad2de4f6e05318f88422d230438bc56fbe8",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n\n 16 pass\n 0 fail\n 70 expect() calls\nRan 16 tests across 1 file. [66.00ms]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test tools/scripts/test-guard.test.ts tools/scripts/workflows.test.ts --timeout 120000",
+              "durationMs": 15820,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "preload",
+              "ok": true,
+              "outputSha256": "1511192837b49812e97a5eb1374f74a151ac9009e1567ebbfb6f9d8785a5087b",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n\n 84 pass\n 0 fail\n 323 expect() calls\nRan 84 tests across 2 files. [15.80s]",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "checks",
+          "ok": true,
+          "summary": "3 of 3 checks passed"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun check",
+              "durationMs": 353,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[0]",
+              "ok": true,
+              "outputSha256": "748a679dd6b7754ef11c575510eecf5fba593cbb9457280b1ec8e468978ce224",
+              "outputTail": "note: tsconfig.json has no files of its own. Checked the projects it references, like tsc -b.\n✓ No type errors in 1,652 files across 7 projects [699.37ms]",
+              "timedOut": false
+            },
+            {
+              "command": "bun biome check",
+              "durationMs": 1201,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[1]",
+              "ok": true,
+              "outputSha256": "f6d253d50fbfbf901ee2fe532afc9927d63cef59098a14c4eb43b59698c71e3a",
+              "outputTail": "Checked 1501 files in 997ms. No fixes applied.",
+              "timedOut": false
+            },
+            {
+              "command": "bun run lint:size",
+              "durationMs": 543,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[2]",
+              "ok": true,
+              "outputSha256": "3139121e5d16f8c3c423b5e053221e1d56c984975d353dc4d58b38234dcfbebb",
+              "outputTail": "$ bun tools/scripts/check-file-size.ts\nChecked 1399 tracked TypeScript files; none exceeds 1000 lines.",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "invariants",
+          "ok": true,
+          "summary": "3 of 3 invariants passed"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "4 changed files inside the scope"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "locked",
+          "ok": true,
+          "summary": "1 locked file unchanged"
+        }
+      ],
+      "stage": "implement",
+      "testHashes": {
+        "test-setup.ts": "c7defd00c1180109c2d0398f9e6631a88ad704474af931377c30d8aa682f7d7c",
+        "tools/scripts/repository-guide.test.ts": "5ddbc06548fe11df333f9b3d711d4903632111cf61ed2550899b85cc3f47bbcb",
+        "tools/scripts/test-timeout.test.ts": "ddb972e99f5af209cbb2a8064e5646a227e4fea5c8aa66439e8c7aa6ffd6edd2"
+      },
+      "treeHash": "d2427017a7db50661348b13db6cee0d79873e8ba"
+    },
+    {
+      "at": "2026-12-24T10:51:57.438Z",
+      "gates": [
+        {
+          "checks": [
+            {
+              "command": "claude -p {prompt} --tools Read,Grep,Glob --permission-mode dontAsk --strict-mcp-config --model opus",
+              "durationMs": 73462,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "review:claude",
+              "ok": true,
+              "outputSha256": "60cf96793751ec04db63a3cf47ed5df26bdad2c85fc8e8c0960e35d7fb3987d0",
+              "outputTail": "{\"verdict\":\"pass\",\"findings\":[{\"severity\":\"info\",\"file\":\"test-setup.ts\",\"line\":42,\"summary\":\"The warning names the source it tried only because the caught error's message contains it: the ENOENT text on Linux and Bun's dlopen failure text on macOS. If a Bun release rewords the dlopen error, the macOS warning would lose the source that AC-2 asks for. The fallback test would catch this only on Linux CI, because on a Mac that test takes the /proc path. Printing the path constant next to the reason would remove the dependency. The design review suggested the same.\"},{\"severity\":\"info\",\"file\":\"test-setup.ts\",\"line\":22,\"summary\":\"No tsconfig project includes test-setup.ts: the root tsconfig has no files of its own, tools/tsconfig.json includes only builder and scripts, and no file imports the preload. The `bun check` invariant therefore does not type-check the new bun:ffi pointer code, including the `as Pointer` cast. This gap existed before the change, and the runtime tests exercise the path on macOS, so it does not block.\"}]}",
+              "timedOut": false
+            }
+          ],
+          "details": [
+            "info test-setup.ts:42: The warning names the source it tried only because the caught error's message contains it: the ENOENT text on Linux and Bun's dlopen failure text on macOS. If a Bun release rewords the dlopen error, the macOS warning would lose the source that AC-2 asks for. The fallback test would catch this only on Linux CI, because on a Mac that test takes the /proc path. Printing the path constant next to the reason would remove the dependency. The design review suggested the same.",
+            "info test-setup.ts:22: No tsconfig project includes test-setup.ts: the root tsconfig has no files of its own, tools/tsconfig.json includes only builder and scripts, and no file imports the preload. The `bun check` invariant therefore does not type-check the new bun:ffi pointer code, including the `as Pointer` cast. This gap existed before the change, and the runtime tests exercise the path on macOS, so it does not block."
+          ],
+          "gate": "review",
+          "ok": true,
+          "summary": "the review agent claude passed the change"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun test tools/scripts/test-timeout.test.ts --timeout 120000",
+              "durationMs": 37304,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "timeout",
+              "ok": true,
+              "outputSha256": "b5d9f0e2a63da7a75992eb914d871e9a4d24b4ece01f88bf33b653c0ec80172c",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n\n 9 pass\n 0 fail\n 22 expect() calls\nRan 9 tests across 1 file. [37.28s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test tools/scripts/repository-guide.test.ts --timeout 30000",
+              "durationMs": 35,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "guides",
+              "ok": true,
+              "outputSha256": "9d571a45a314352a60fca9e7c01f9586fcf06463c3e363468a7a2ea4a8e54cb5",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n\n 16 pass\n 0 fail\n 70 expect() calls\nRan 16 tests across 1 file. [19.00ms]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test tools/scripts/test-guard.test.ts tools/scripts/workflows.test.ts --timeout 120000",
+              "durationMs": 19476,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "preload",
+              "ok": true,
+              "outputSha256": "1dd29ed4fec17bfd8890f72eb87a36ba5506beee1df16d83b2f5530100e1bca7",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n\n 84 pass\n 0 fail\n 323 expect() calls\nRan 84 tests across 2 files. [19.46s]",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "checks",
+          "ok": true,
+          "summary": "3 of 3 checks passed"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun check",
+              "durationMs": 460,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[0]",
+              "ok": true,
+              "outputSha256": "321c6baa043ce743b43de6aa1e8316f36b189d44142e13a5430d79db74cfb1f8",
+              "outputTail": "note: tsconfig.json has no files of its own. Checked the projects it references, like tsc -b.\n✓ No type errors in 1,652 files across 7 projects [552.18ms]",
+              "timedOut": false
+            },
+            {
+              "command": "bun biome check",
+              "durationMs": 2301,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[1]",
+              "ok": true,
+              "outputSha256": "2f61fbe1d33c5ce10b72f269ed7422097f72f638a5d0a2286a5414cc27b6469a",
+              "outputTail": "Checked 1501 files in 1552ms. No fixes applied.",
+              "timedOut": false
+            },
+            {
+              "command": "bun run lint:size",
+              "durationMs": 205,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[2]",
+              "ok": true,
+              "outputSha256": "3139121e5d16f8c3c423b5e053221e1d56c984975d353dc4d58b38234dcfbebb",
+              "outputTail": "$ bun tools/scripts/check-file-size.ts\nChecked 1399 tracked TypeScript files; none exceeds 1000 lines.",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "invariants",
+          "ok": true,
+          "summary": "3 of 3 invariants passed"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "4 changed files inside the scope"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "locked",
+          "ok": true,
+          "summary": "1 locked file unchanged"
+        }
+      ],
+      "stage": "review",
+      "testHashes": {
+        "test-setup.ts": "c7defd00c1180109c2d0398f9e6631a88ad704474af931377c30d8aa682f7d7c",
+        "tools/scripts/repository-guide.test.ts": "5ddbc06548fe11df333f9b3d711d4903632111cf61ed2550899b85cc3f47bbcb",
+        "tools/scripts/test-timeout.test.ts": "ddb972e99f5af209cbb2a8064e5646a227e4fea5c8aa66439e8c7aa6ffd6edd2"
+      },
+      "treeHash": "d2427017a7db50661348b13db6cee0d79873e8ba"
+    }
+  ],
+  "gatesHash": "8df452e3eacb7c84eaedfe04a1f297cb4f01dfcbb823373de3783173e1972122",
+  "history": [
+    {
+      "at": "2026-12-24T10:42:11.971Z",
+      "by": null,
+      "detail": null,
+      "stage": null,
+      "type": "created"
+    },
+    {
+      "at": "2026-12-24T10:42:48.289Z",
+      "by": null,
+      "detail": null,
+      "stage": null,
+      "type": "ready"
+    },
+    {
+      "at": "2026-12-24T10:42:48.500Z",
+      "by": null,
+      "detail": "8d89e401a5adfbb5892e8bee3a404e9d847948e2",
+      "stage": null,
+      "type": "started"
+    },
+    {
+      "at": "2026-12-24T10:44:40.655Z",
+      "by": null,
+      "detail": null,
+      "stage": "design",
+      "type": "advanced"
+    },
+    {
+      "at": "2026-12-24T10:49:39.385Z",
+      "by": null,
+      "detail": null,
+      "stage": "implement",
+      "type": "advanced"
+    },
+    {
+      "at": "2026-12-24T10:51:57.438Z",
+      "by": null,
+      "detail": null,
+      "stage": "review",
+      "type": "done"
+    }
+  ],
+  "id": "read-the-test-timeout-in-process-so-a",
+  "journalStats": {
+    "check": 2,
+    "done": 3,
+    "failedAttempts": 0,
+    "foldedDigest": 214041345570870
+  },
+  "knowledgeUsed": [],
+  "lastFailure": null,
+  "lockHashes": {
+    "tools/scripts/test-guard.test.ts": "d552f257247c36b28d6c9184121e090e3ade06638239dc8ef6aa162ac535d841"
+  },
+  "notes": [],
+  "question": null,
+  "stage": 2,
+  "stageTestHashes": {
+    "test-setup.ts": "c7defd00c1180109c2d0398f9e6631a88ad704474af931377c30d8aa682f7d7c",
+    "tools/scripts/repository-guide.test.ts": "5ddbc06548fe11df333f9b3d711d4903632111cf61ed2550899b85cc3f47bbcb",
+    "tools/scripts/test-timeout.test.ts": "ddb972e99f5af209cbb2a8064e5646a227e4fea5c8aa66439e8c7aa6ffd6edd2"
+  },
+  "status": "done"
+}
