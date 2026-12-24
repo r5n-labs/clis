@@ -1,0 +1,83 @@
+{
+  "commits": [
+    {
+      "body": "ConfigManager resolved the save path with realpathSync before it took the\nlock. On Linux, Bun opens the file and then looks up the open file's name,\nso the call throws ENOENT when another process replaces the file by rename\nin between, although the path exists the whole time. A process that saved a\nconfig at the same moment as another one could fail with a ConfigError and\nlose its change; in a loop of eight concurrent writers about 3% of the\nrounds did.\n\nResolve the path with followLinks alone, which walks it with lstat and\nreadlink and never opens the file. The concurrent-writers test now shows\nthe stderr of a writer that fails.",
+      "hash": "e8121c6",
+      "message": "save configs on Linux while another process replaces the file (#232)",
+      "packages": [
+        "@r5n/cli-core"
+      ],
+      "scope": "core",
+      "subject": "fix(core): save configs on Linux while another process replaces the file (#232)",
+      "type": "fix"
+    },
+    {
+      "body": "* fix(ariadne): judge a pushed squash that left a task unfinished\n\nThe pre-push hook refused to push a branch that merged develop after\n#213 landed as a squash that started five tasks and finished four.\nPlain ari verify counted only the done tasks of a squash as companions,\nso the blocked task's files fell outside the union of their scopes and\nevery finished task failed its scope gate. The blocked task itself was\nselected because local mode's fork is the merge base of the pushed\nboundary commits, so every record the merge brought in counted as\nchanged, and its window blamed it for the companions' and the branch's\nown work.\n\nA squash's companions are now every task that it starts, done or not,\nand the attested text says how many it started and finished when they\ndiffer. Plain ari verify leaves out an unfinished task, other than the\nactive one, whose record and contract a merged boundary commit holds as\nHEAD does, that the branch's own pushed commit holds as HEAD or the fork\ndoes, and that no boundary commit holds done, as --base leaves it out\nonce its ref holds that version. A task's own out-of-scope work, the\nbranch's own pushed tasks and a reopened task whose done version is a\nboundary commit still fail.\n\n* fix(ariadne): lend an unfinished task's scope only to a pushed squash\n\nReview of this branch found that companionScopes counted a task that a\ncommit starts and leaves unfinished in every mode, so CI's ari verify\n--base and --all passed a finished task's out-of-scope paths and locked\npath changes as soon as any task started in the same commit had a scope\nthat covered them. Before this branch such a companion had to be done.\n\ncompanionScopes now counts an unfinished companion only when\nisPushedSquash holds: a squash that a pushed boundary commit holds under\nthe pre-push hook, the case this branch set out to fix, whose pull\nrequest CI already judged. Every other commit counts only the tasks it\nfinishes, as before. Regression tests pin --base, --all and an unpushed\nplain ari verify over one commit that finishes a docs task and starts an\nactive source task with a wider scope; each passed wrongly before.",
+      "hash": "a19a1d2",
+      "message": "judge a pushed squash that left a task unfinished (#229)",
+      "packages": [
+        "@r5n/ariadne"
+      ],
+      "scope": "ariadne",
+      "subject": "fix(ariadne): judge a pushed squash that left a task unfinished (#229)",
+      "type": "fix"
+    },
+    {
+      "body": "* fix(tools): let an explicit bun test --timeout win over the preload's default\n\nThe preload called setDefaultTimeout(30_000), which outranks --timeout in\nBun. Under --parallel Bun runs the preload in every worker for every file,\nso a command that asked for 60 or 180 s still stopped each test after 30 s;\nin one process the first file had the same problem. Slow ari run and verify\nsuites therefore timed out whenever the machine was loaded.\n\nBun shows a preload the flag in neither process.argv nor the environment,\nand bun:test cannot read the current limit, so test-setup.ts reads the\nprocess's own command line and sets its 30 s only when the run has no\n--timeout. Bun starts each worker with --timeout=5000 when nobody gave one,\nso that value counts as no flag.\n\nThe new test starts real bun test runs over a fixture, and its three\nexplicit-timeout cases fail on the previous preload. The root guide claimed\nthat the default reaches the first file only, which holds only without\n--parallel.\n\n* fix(tools): read the test timeout in-process so a sandbox cannot hide it\n\nOn macOS test-setup.ts asked /bin/ps for the run's command line. ps is\nsetuid root and a sandboxed process may not start a setuid program, so\ntests started inside a macOS sandbox, as coding agents do, still replaced\nan explicit --timeout with 30 s.\n\nThe preload now reads its own arguments through _NSGetArgc and _NSGetArgv\nwith bun:ffi, which starts no other program. Linux keeps\n/proc/self/cmdline.\n\nTwo new cases run the fixture inside sandbox-exec and fail on the previous\npreload. A third makes the command line unreadable and pins the fallback,\nwhich had no test: the run keeps 30 s and prints a warning with the\nreason.\n\n* docs(tools): place the test-timeout entry away from develop's edits\n\nDevelop rewrote the guide entries on both sides of this one in #226, so\ngit reported a conflict although neither side changed the other's text.\nThe entry now follows the file-size check, with its wording unchanged.",
+      "hash": "6296a85",
+      "message": "let an explicit bun test --timeout win over the preload's default (#228)",
+      "packages": [
+        "@r5n/tools"
+      ],
+      "scope": "tools",
+      "subject": "fix(tools): let an explicit bun test --timeout win over the preload's default (#228)",
+      "type": "fix"
+    },
+    {
+      "body": "* chore(ari): resume building release unit binaries after #213 squash-merged them\n\nA person answered the block of build-release-unit-binaries-in-the-release-workflow:\nkeep the contract and continue once #214 and #215 are on develop. The design\nrecords that answer, the review findings it now addresses, and why the frozen\nbase, the merge commit of the squashed branch, has to move onto develop before\nthe scope gate can pass.\n\n* chore(ari): move the release unit binaries task onto develop\n\n#213 squash-merged the task's code while it was blocked, so a person moved\nits frozen base to 93625fdf and answered the block. The record and the\ndecision that the answer promoted belong with the work that resumes it.\n\n* fix(tools): run the placeholder's npm publish on the caller's terminal\n\nnpm waits for the second factor only when its stdin and stdout are\nterminals. The bootstrap script captured both, so npm 12 failed with EOTP\ninstead of waiting for the browser. Publish and deprecate now inherit the\nterminal; only npm view, whose E404 the script reads, stays captured. A\nfailure names the npm command and its exit code and points at npm's own\noutput, which is already on the screen.\n\n* fix(tools): report every bad release unit sidecar on a line of its own\n\nA sidecar that is not JSON ended verify without an ::error annotation, and\na null one crashed it, so one bad artifact hid the state of the others.\nEach sidecar problem is now a line of its binary, and line breaks in a\nsidecar's values are escaped so that they cannot start a second line.\n\n* docs: correct the build check and latest dist-tag claims in the guides\n\nSince #215 the builder measures each CLI from a fresh process and widens\nthe memory budget on Linux, so a contract may check bun run build. The\nregistry points latest at the first version of a new name whatever --tag\nsays, as the published Atlas placeholders show, so latest does not stay\nfree for the first release.\n\n* chore(ari): finish building release unit binaries in the release workflow\n\nThe implement and review stages passed, so the record carries their\nevidence for Ariadne Verify.\n\n* fix(tools): survive Ctrl-C and repair an undeprecated npm placeholder\n\nnpm waits for the second factor without a time limit, so Ctrl-C is the\nonly way out of a confirmation that never arrives. The terminal sends the\nsignal to the script as well, which died with npm: the recovery text of\nan interrupted deprecation never printed, and an interrupted publish left\nits temporary directory behind.\n\nThe script now lets Ctrl-C end npm alone and reports the interruption. A\nrun for a name whose 0.0.0 is the placeholder without a deprecation\ndeprecates it instead of refusing the name, which is the state of the\nfive reserved atlas names on the registry.\n\n* ci(release): keep the release unit binaries for 30 days\n\nA release can wait 30 days for its approval, and \"Re-run failed jobs\"\nworks for 30 days but rebuilds no binary that was built. The binaries\nexpired after 7 days, so a later approval or recovery could never\npublish. They now live as long as the release state.\n\n* docs: describe the placeholder repair and the binaries' retention\n\nThe guide said that latest names a deprecated 0.0.0, which holds only\nonce the deprecation went through, and did not say what Ctrl-C or a\nsecond run does.\n\n* chore(ari): record the placeholder repair and retire two spent notes\n\nTwo active entries were instructions to the finished release binaries\ntask. One credited the Linux memory fix to #210 instead of #215 and\nasked the reader to wait for work that has merged.",
+      "hash": "dee2f54",
+      "message": "let npm wait for the second factor and report every bad release sidecar (#226)",
+      "packages": [
+        "@r5n/tools"
+      ],
+      "scope": "tools",
+      "subject": "fix(tools): let npm wait for the second factor and report every bad release sidecar (#226)",
+      "type": "fix"
+    },
+    {
+      "body": "* fix(tools): time CLI startup only after every package has built\n\nbun run build builds the five CLIs at once, and each builder timed its\nCLI's --version as soon as its own bundle was written, so the last\npackages were timed while the others still type-checked and bundled on\nthe same runner. In one Build job atlas, hydra and sisyphus timed 33 to\n36 ms and ariadne, a second later, 55.5 ms against 41 ms in a quieter\njob, which made ariadne's budget fail at random.\n\nThe root build now runs tools/builder/build-all.ts. It runs the parallel\nbuild with R5N_DEFERRED_STARTUP_DIR set, the builders queue their\nstartup checks there, and the queued CLIs are timed one at a time once\nthe whole build has exited, with the same probe, rounds, host scaling\nand messages; every failure is reported. A package built on its own\nstill times itself straight after its build.\n\n* build(ariadne): raise the startup budget to 75 ms\n\nari --version measured 49.5 to 55.5 ms on CI's macOS runners against\n60 ms. Profiling shows the cost is inherent to a single-file bundle of\nits size: of the 253 M instructions above Bun alone, 47 % parse code\nthat --version never runs and 29 % instantiate it, and lazy imports\ninside one file recover only about 6 % of wall time. ari stays one\nexecutable file until it moves to Blood, so give it a 75 ms budget,\n35 % over the worst recorded reading.\n\nThe tools guide's host-scaling examples follow the new figure, and a\ntest reads every package's budget constants and checks the guide's\nexamples against startupTimeBudgetMs, so they cannot drift again.",
+      "hash": "bfbb117",
+      "message": "time CLI startup after every build and give ariadne a 75 ms budget (#224)",
+      "packages": [
+        "@r5n/ariadne",
+        "@r5n/tools"
+      ],
+      "scope": "tools",
+      "subject": "fix(tools): time CLI startup after every build and give ariadne a 75 ms budget (#224)",
+      "type": "fix"
+    },
+    {
+      "body": "* fix(tools): judge CLI startup against the host's own Bun startup\n\nCI's macOS runner fails ariadne's 60 ms startup budget at random: in the\nfailing jobs the fastest of 25 runs is still 64 to 76 ms, and every other\nCLI is slower by the same factor, so the whole runner is slower for the\njob and no statistic over its samples recovers a fast host's figure.\n\nThe probe now times a reference program that only starts Bun before each\nof 7 CLI runs per round, and the builder scales a package's time budget\nby how much slower than the reference runner the host starts Bun, never\nbelow the package's own budget. The budgets, the fresh-probe memory\nmeasurement and the Linux memory allowance are unchanged.\n\n* fix(tools): set the reference Bun startup from CI's measured figures\n\nThe pull request's first CI run measured Bun alone at 7.5 to 9.6 ms on a\nfast macOS job, with ariadne at 46.0 ms. A 12 ms reference left a band of\nmoderately slow hosts unscaled where ariadne already exceeds 60 ms, so the\nreference is 10 ms, the top of the fast job's range. Linux runners start\nBun in 4 to 6 ms and stay unscaled.\n\n* docs(tools): describe the scaled startup budget in the README\n\nThe README still said the builder runs a CLI five times and judges the\nbest run against a fixed budget. It now describes 7 runs per round, the\nrun of Bun alone before each, and a time budget that grows on a slower\nhost and never shrinks, and leaves the figures to AGENTS.md.\n\n* fix(tools): cap the host scale of the startup budget at twice\n\nThe host scale multiplied the whole budget without an upper limit, so\ncontention noise in the reference or a Bun release that starts slower\nwidened the budget without bound, and a real regression would pass on\nexactly the slow jobs. The scale is now capped at 2, so ariadne gets at\nmost 120 ms on any host, which still covers the 85.1 ms slowest CI job.\n\nA failing reference run threw inside the probe, so the build reported\nthe probe's exit code and a stack trace; the probe now reports it like a\nfailing --version run, with the reference's own exit code and stderr.\nThe reference is plain JavaScript, so its timing pays no transpile that\na bundled CLI does not pay.\n\nNew builder tests slow every Bun start through a working-directory\nbunfig preload to pin that the scaled, capped budget is the one the\nbuilder judges and rounds against, and pin the failing reference.\n\n* test(tools): let the scaled-budget wiring test tolerate a busy round\n\nIn the parallel macOS Test job the fixture CLI, delayed by 100 ms with\nevery other Bun start, stayed over the 200 ms capped budget for three\nrounds and passed only in the fourth, so the assertion of exactly one\nround failed although the build passed. The margin under the capped\nbudget was the delay itself, which the loaded runner used up.\n\nThe delay and the package budget are now 250 ms, so the CLI has 250 ms\nof margin under the capped 500 ms, and the test asserts fewer runs than\nall five rounds: judging or rounding against the unscaled budget still\nfails it.",
+      "hash": "bc412ee",
+      "message": "judge CLI startup against the host's own Bun startup (#220)",
+      "packages": [
+        "@r5n/tools"
+      ],
+      "scope": "tools",
+      "subject": "fix(tools): judge CLI startup against the host's own Bun startup (#220)",
+      "type": "fix"
+    }
+  ],
+  "dependency": [
+    "@r5n/argus",
+    "@r5n/hydra",
+    "@r5n/sisyphus"
+  ],
+  "id": "0003-646a71b8",
+  "message": "Bug fixes",
+  "patch": [
+    "@r5n/cli-core",
+    "@r5n/ariadne",
+    "@r5n/tools"
+  ]
+}

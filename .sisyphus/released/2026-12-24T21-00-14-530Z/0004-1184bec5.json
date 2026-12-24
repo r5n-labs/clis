@@ -1,0 +1,20 @@
+{
+  "commits": [
+    {
+      "body": "The agent of the takeover test copied the lease with cp, and the test read\nthe copy as soon as the file existed. cp creates its target empty and\nfills it afterwards, so under load the test read an empty file and failed\nwith \"JSON Parse error: Unexpected EOF\". The agent now copies to another\nname and renames, so the file that the test waits for is always complete.",
+      "hash": "a198a4f",
+      "message": "publish the copied lease by rename in the takeover test (#231)",
+      "packages": [
+        "@r5n/ariadne"
+      ],
+      "scope": "ariadne",
+      "subject": "test(ariadne): publish the copied lease by rename in the takeover test (#231)",
+      "type": "test"
+    }
+  ],
+  "id": "0004-1184bec5",
+  "message": "Tests",
+  "patch": [
+    "@r5n/ariadne"
+  ]
+}

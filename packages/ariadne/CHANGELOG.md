@@ -1,5 +1,279 @@
 # @r5n/ariadne
 
+## ✨ 0.15.0 (2026-12-24)
+
+### 🪨 Breaking changes
+
+- [`1d9acd9`](https://github.com/r5n-labs/clis/commit/1d9acd9) fix(ariadne)!: keep the sleep pass out of ari done and decay only on measured use (#223)
+  <details>
+  <summary>Details</summary>
+
+  'ari done' and the stages that an attended 'ari run' settles no longer
+  run the sleep pass, so recording a task never rewrites committed
+  knowledge. The pass runs from 'ari memory --sleep', the pre-compact hook
+  and the stop hook with knowledge.sleepOnStop. Decay counts only done
+  tasks that built a context pack, and so does the --apply rehearsal.
+  
+  The due signal gains the reason 'stale', the entries that the pass's
+  deduplication and decay would archive, so the hooks, 'ari doctor',
+  --if-due and the install resume still act on duplicates and decay.
+  
+  BREAKING CHANGE: the 'ari done --json' result no longer has a 'sleep'
+  key; run 'ari memory --sleep --json' for the pass report.
+  </details>
+
+### 🪨 Features
+
+- [`3b4b8b7`](https://github.com/r5n-labs/clis/commit/3b4b8b7) feat(ariadne): confirm person decisions with y/N instead of a typed task id (#222)
+  <details>
+  <summary>Details</summary>
+
+  * feat(ariadne): confirm person decisions with y/N instead of a typed task id
+  
+  Every person decision of ari approve (a stage approval, --answer,
+  --contract and --config --revoke) made the person type the task id, or
+  revoke, back before it recorded anything. Task ids are long slugs, so
+  the owner retyped one for every stage of every task.
+  
+  The typed id guarded nothing that the other steps leave open: an agent
+  without a terminal is stopped by ApproveNeedsTerminal before the
+  question, one inside a run by InsideRun, one with ari's hooks by the
+  shell hook, and one that fakes a terminal reads the id from its own
+  command line and types it as easily as y.
+  
+  The question is now one line that names the decision and the task and
+  ends in [y/N]. ari reads one key press, in raw mode on a real terminal,
+  and records only for y or Y; any other key, a pasted text and the end
+  of input cancel with exit 0 and record nothing. The terminal rule, the
+  re-read after the question, signing, the hooks and the absence of any
+  skip stay as they were, and --json still keeps the question on stderr.
+  The docs and SECURITY.md describe the question and why the id went.
+  
+  * fix(ariadne): discard keys pressed before the approve question appears
+  
+  Review of this branch found that ari approve started to read keys before
+  it wrote its question, so a y that was already in the terminal's buffer
+  recorded the decision unread: a key pressed while ari started, or the
+  second tap of a double press when two decisions follow each other. On a
+  real terminal ari now turns raw mode on, drops what is queued and only
+  then shows the question and listens.
+  
+  A signal that ended ari while the question waited also left the terminal
+  in raw mode, without echo or Ctrl-C. The restore is now registered with
+  onInterrupt, so SIGHUP, SIGINT and SIGTERM give the mode back.
+  
+  The knowledge note on the test helpers described the typed confirmation;
+  a new one replaces it.
+  </details>
+
+### 🪨 Bug fixes
+
+- [`a19a1d2`](https://github.com/r5n-labs/clis/commit/a19a1d2) fix(ariadne): judge a pushed squash that left a task unfinished (#229)
+  <details>
+  <summary>Details</summary>
+
+  * fix(ariadne): judge a pushed squash that left a task unfinished
+  
+  The pre-push hook refused to push a branch that merged develop after
+  #213 landed as a squash that started five tasks and finished four.
+  Plain ari verify counted only the done tasks of a squash as companions,
+  so the blocked task's files fell outside the union of their scopes and
+  every finished task failed its scope gate. The blocked task itself was
+  selected because local mode's fork is the merge base of the pushed
+  boundary commits, so every record the merge brought in counted as
+  changed, and its window blamed it for the companions' and the branch's
+  own work.
+  
+  A squash's companions are now every task that it starts, done or not,
+  and the attested text says how many it started and finished when they
+  differ. Plain ari verify leaves out an unfinished task, other than the
+  active one, whose record and contract a merged boundary commit holds as
+  HEAD does, that the branch's own pushed commit holds as HEAD or the fork
+  does, and that no boundary commit holds done, as --base leaves it out
+  once its ref holds that version. A task's own out-of-scope work, the
+  branch's own pushed tasks and a reopened task whose done version is a
+  boundary commit still fail.
+  
+  * fix(ariadne): lend an unfinished task's scope only to a pushed squash
+  
+  Review of this branch found that companionScopes counted a task that a
+  commit starts and leaves unfinished in every mode, so CI's ari verify
+  --base and --all passed a finished task's out-of-scope paths and locked
+  path changes as soon as any task started in the same commit had a scope
+  that covered them. Before this branch such a companion had to be done.
+  
+  companionScopes now counts an unfinished companion only when
+  isPushedSquash holds: a squash that a pushed boundary commit holds under
+  the pre-push hook, the case this branch set out to fix, whose pull
+  request CI already judged. Every other commit counts only the tasks it
+  finishes, as before. Regression tests pin --base, --all and an unpushed
+  plain ari verify over one commit that finishes a docs task and starts an
+  active source task with a wider scope; each passed wrongly before.
+  </details>
+- [`bfbb117`](https://github.com/r5n-labs/clis/commit/bfbb117) fix(tools): time CLI startup after every build and give ariadne a 75 ms budget (#224)
+  <details>
+  <summary>Details</summary>
+
+  * fix(tools): time CLI startup only after every package has built
+  
+  bun run build builds the five CLIs at once, and each builder timed its
+  CLI's --version as soon as its own bundle was written, so the last
+  packages were timed while the others still type-checked and bundled on
+  the same runner. In one Build job atlas, hydra and sisyphus timed 33 to
+  36 ms and ariadne, a second later, 55.5 ms against 41 ms in a quieter
+  job, which made ariadne's budget fail at random.
+  
+  The root build now runs tools/builder/build-all.ts. It runs the parallel
+  build with R5N_DEFERRED_STARTUP_DIR set, the builders queue their
+  startup checks there, and the queued CLIs are timed one at a time once
+  the whole build has exited, with the same probe, rounds, host scaling
+  and messages; every failure is reported. A package built on its own
+  still times itself straight after its build.
+  
+  * build(ariadne): raise the startup budget to 75 ms
+  
+  ari --version measured 49.5 to 55.5 ms on CI's macOS runners against
+  60 ms. Profiling shows the cost is inherent to a single-file bundle of
+  its size: of the 253 M instructions above Bun alone, 47 % parse code
+  that --version never runs and 29 % instantiate it, and lazy imports
+  inside one file recover only about 6 % of wall time. ari stays one
+  executable file until it moves to Blood, so give it a 75 ms budget,
+  35 % over the worst recorded reading.
+  
+  The tools guide's host-scaling examples follow the new figure, and a
+  test reads every package's budget constants and checks the guide's
+  examples against startupTimeBudgetMs, so they cannot drift again.
+  </details>
+
+### 🪨 Tests
+
+- [`a198a4f`](https://github.com/r5n-labs/clis/commit/a198a4f) test(ariadne): publish the copied lease by rename in the takeover test (#231)
+  <details>
+  <summary>Details</summary>
+
+  The agent of the takeover test copied the lease with cp, and the test read
+  the copy as soon as the file existed. cp creates its target empty and
+  fills it afterwards, so under load the test read an empty file and failed
+  with "JSON Parse error: Unexpected EOF". The agent now copies to another
+  name and renames, so the file that the test waits for is always complete.
+  </details>
+
+### 🪨 Chores
+
+- [`3ba552c`](https://github.com/r5n-labs/clis/commit/3ba552c) chore(deps): bump the dependencies group across 1 directory with 7 updates (#206)
+  <details>
+  <summary>Details</summary>
+
+  * chore(deps): bump the dependencies group across 1 directory with 7 updates
+  
+  Bumps the dependencies group with 7 updates in the / directory:
+  
+  | Package | From | To |
+  | --- | --- | --- |
+  | [@biomejs/biome](https://github.com/biomejs/biome/tree/HEAD/packages/@biomejs/biome) | `2.6.10` | `2.6.11` |
+  | [@types/bun](https://github.com/DefinitelyTyped/DefinitelyTyped/tree/HEAD/types/bun) | `1.4.5` | `1.5.0` |
+  | [@types/react](https://github.com/DefinitelyTyped/DefinitelyTyped/tree/HEAD/types/react) | `19.3.3` | `19.3.4` |
+  | [gettext-parser](https://github.com/smhg/gettext-parser) | `10.0.1` | `10.0.4` |
+  | [lefthook](https://github.com/evilmartians/lefthook) | `2.3.2` | `2.3.3` |
+  | [typescript](https://github.com/microsoft/TypeScript) | `7.0.2` | `7.1.2` |
+  | [web-tree-sitter](https://github.com/tree-sitter/tree-sitter/tree/HEAD/lib/binding_web) | `0.27.2` | `0.27.3` |
+  
+  
+  
+  Updates `@biomejs/biome` from 2.6.10 to 2.6.11
+  - [Release notes](https://github.com/biomejs/biome/releases)
+  - [Changelog](https://github.com/biomejs/biome/blob/main/CHANGELOG_v1.md)
+  - [Commits](https://github.com/biomejs/biome/commits/@biomejs/biome@2.6.11/packages/@biomejs/biome)
+  
+  Updates `@types/bun` from 1.4.5 to 1.5.0
+  - [Release notes](https://github.com/DefinitelyTyped/DefinitelyTyped/releases)
+  - [Commits](https://github.com/DefinitelyTyped/DefinitelyTyped/commits/HEAD/types/bun)
+  
+  Updates `@types/react` from 19.3.3 to 19.3.4
+  - [Release notes](https://github.com/DefinitelyTyped/DefinitelyTyped/releases)
+  - [Commits](https://github.com/DefinitelyTyped/DefinitelyTyped/commits/HEAD/types/react)
+  
+  Updates `gettext-parser` from 10.0.1 to 10.0.4
+  - [Release notes](https://github.com/smhg/gettext-parser/releases)
+  - [Changelog](https://github.com/smhg/gettext-parser/blob/main/CHANGELOG.md)
+  - [Commits](https://github.com/smhg/gettext-parser/compare/v10.0.1...v10.0.4)
+  
+  Updates `lefthook` from 2.3.2 to 2.3.3
+  - [Release notes](https://github.com/evilmartians/lefthook/releases)
+  - [Changelog](https://github.com/evilmartians/lefthook/blob/master/CHANGELOG.md)
+  - [Commits](https://github.com/evilmartians/lefthook/compare/v2.3.2...v2.3.3)
+  
+  Updates `typescript` from 7.0.2 to 7.1.2
+  - [Release notes](https://github.com/microsoft/TypeScript/releases)
+  - [Commits](https://github.com/microsoft/TypeScript/compare/v7.0.2...v7.1.2)
+  
+  Updates `web-tree-sitter` from 0.27.2 to 0.27.3
+  - [Release notes](https://github.com/tree-sitter/tree-sitter/releases)
+  - [Commits](https://github.com/tree-sitter/tree-sitter/commits/v0.27.3/lib/binding_web)
+  
+  ---
+  updated-dependencies:
+  - dependency-name: "@biomejs/biome"
+    dependency-version: 2.6.11
+    dependency-type: direct:production
+    update-type: version-update:semver-patch
+    dependency-group: dependencies
+  - dependency-name: "@types/bun"
+    dependency-version: 1.5.0
+    dependency-type: direct:production
+    update-type: version-update:semver-minor
+    dependency-group: dependencies
+  - dependency-name: "@types/react"
+    dependency-version: 19.3.4
+    dependency-type: direct:production
+    update-type: version-update:semver-patch
+    dependency-group: dependencies
+  - dependency-name: gettext-parser
+    dependency-version: 10.0.4
+    dependency-type: direct:production
+    update-type: version-update:semver-patch
+    dependency-group: dependencies
+  - dependency-name: lefthook
+    dependency-version: 2.3.3
+    dependency-type: direct:production
+    update-type: version-update:semver-patch
+    dependency-group: dependencies
+  - dependency-name: typescript
+    dependency-version: 7.1.2
+    dependency-type: direct:production
+    update-type: version-update:semver-minor
+    dependency-group: dependencies
+  - dependency-name: web-tree-sitter
+    dependency-version: 0.27.3
+    dependency-type: direct:production
+    update-type: version-update:semver-patch
+    dependency-group: dependencies
+  ...
+  
+  Signed-off-by: dependabot[bot] <support@github.com>
+  
+  * fix(deps): adopt the Biome, TypeScript and Bun types bump
+  
+  Dependabot's bump to Biome 2.6.11, TypeScript 7.1.2 and @types/bun 1.5.0
+  failed Lint, Type Check and Build. Biome now prints short unions on one
+  line, so six files are reformatted. @types/bun 1.5.0 types a spawnSync
+  exit code as number | null, null when a signal ended the child, so the
+  startup probe now reports which signal ended a --version run instead of
+  an exit code of null, and the test helpers throw on a signal-ended child
+  so their callers keep a numeric exit code.
+  
+  ---------
+  
+  Signed-off-by: dependabot[bot] <support@github.com>
+  Co-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>
+  Co-authored-by: Ice <chillios@duck.com>
+  Co-authored-by: Ice <17621507+ice-chillios@users.noreply.github.com>
+  </details>
+
+### Dependency updates
+- `@r5n/cli-core` 0.8.2 → 0.8.3
+- `@r5n/tools` 0.8.0 → 0.9.0
+
 ## ✨ 0.14.0 (2026-12-23)
 
 ### 🪨 Features
