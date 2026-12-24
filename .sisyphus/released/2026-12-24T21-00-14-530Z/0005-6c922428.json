@@ -1,0 +1,26 @@
+{
+  "commits": [
+    {
+      "body": "* ci: run the required checks on the release PR's head commit\n\nrelease-pr.yml pushes sisyphus/release and opens the release PR with\nGITHUB_TOKEN, whose events start no workflow except workflow_dispatch and\nrepository_dispatch; its pull_request runs of ci.yml wait as\naction_required. The release PR therefore showed no checks, stayed\nblocked by the develop ruleset and was merged with an admin bypass.\n\nAfter roll --pr reports created or updated, release-pr.yml now dispatches\nci.yml on sisyphus/release (actions: write), so every required check runs\non the branch's head commit under its usual name. ci.yml accepts\nworkflow_dispatch, and Release Check and Ariadne Verify run on it too.\nAriadne Verify resolves its base in a step of its own: the pull request's\nbase on pull_request, and the default branch's tip, read anonymously\nwith git ls-remote, on a dispatched run, so a dispatch verifies what a\npull request to develop would and takes no base from its caller. A\nrelease commit carries no task, so its verify reports nothing to verify.\n\n* ci: dispatch the release PR's CI from a job of its own\n\nThe dispatch gave the whole release-pr job actions: write, although that\njob runs bun install with dependency lifecycle scripts and keeps the\nworkflow token in .git/config for the push. A dispatch-ci job that needs\nrelease-pr now reads the roll's status from the job's output and alone\nholds actions: write; it runs no checkout or install, and release-pr\nkeeps only contents: write and pull-requests: write.\n\nci.yml's concurrency group now includes the event, so a dispatched run\non develop or main no longer cancels that branch's push run, while a\nnewer dispatch on sisyphus/release still cancels the superseded one. A\ntest pins the whole block, and the guide names the group and the\nrecovery when a cancelled or failed Release PR run pushed the release\nbranch but never dispatched its CI.",
+      "hash": "14f97e4",
+      "message": "run the required checks on the release PR's head commit (#221)",
+      "packages": [
+        "@r5n/tools"
+      ],
+      "subject": "ci: run the required checks on the release PR's head commit (#221)",
+      "type": "ci"
+    }
+  ],
+  "dependency": [
+    "@r5n/argus",
+    "@r5n/ariadne",
+    "@r5n/cli-core",
+    "@r5n/hydra",
+    "@r5n/sisyphus"
+  ],
+  "id": "0005-6c922428",
+  "message": "CI",
+  "patch": [
+    "@r5n/tools"
+  ]
+}
