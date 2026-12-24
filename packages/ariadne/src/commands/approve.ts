@@ -105,7 +105,7 @@ export const approve = defineCommand({
         ctx.output.result(result, ({ knowledgeId }) =>
           recordedText("Answer recorded; the task is active again", [
             knowledgeId === null
-              ? "The answer to the run's own question is a task note"
+              ? "Not a decision: the answer to the run's own question is a task note"
               : `Saved as the decision ${knowledgeId}`,
           ]),
         );
