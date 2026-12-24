@@ -89,19 +89,38 @@ function sha256(path: string): string {
   return createHash("sha256").update(readFileSync(path)).digest("hex");
 }
 
-function collectBinary(artifacts: string, binaries: string, name: string, commit: string): string | undefined {
+function readSidecar(path: string): Sidecar {
+  const sidecar = readJson(path);
+  if (typeof sidecar === "object" && sidecar !== null && !Array.isArray(sidecar)) return sidecar;
+  throw new ReleaseUnitsError(`${path} is not a JSON object with sha and sha256`);
+}
+
+function checkBinary(artifacts: string, name: string, commit: string): string {
   const binary = join(artifacts, name, name);
   const sidecarPath = join(artifacts, name, `${name}.json`);
   if (!existsSync(binary) || !existsSync(sidecarPath)) {
-    return `${name}: the run has no artifact ${name} holding ${name} and ${name}.json`;
+    throw new ReleaseUnitsError(`the run has no artifact ${name} holding ${name} and ${name}.json`);
   }
-  const sidecar = readJson(sidecarPath) as Sidecar;
-  if (sidecar.sha !== commit) return `${name}: built from ${String(sidecar.sha)}, not the release commit ${commit}`;
+  const sidecar = readSidecar(sidecarPath);
+  if (sidecar.sha !== commit) {
+    throw new ReleaseUnitsError(`built from ${String(sidecar.sha)}, not the release commit ${commit}`);
+  }
   const digest = sha256(binary);
-  if (sidecar.sha256 !== digest) return `${name}: SHA-256 ${digest} is not the sidecar's ${String(sidecar.sha256)}`;
-  copyFileSync(binary, join(binaries, name));
-  chmodSync(join(binaries, name), EXECUTABLE_MODE);
-  return undefined;
+  if (sidecar.sha256 !== digest) {
+    throw new ReleaseUnitsError(`SHA-256 ${digest} is not the sidecar's ${String(sidecar.sha256)}`);
+  }
+  return binary;
+}
+
+function collectBinary(artifacts: string, binaries: string, name: string, commit: string): string | undefined {
+  try {
+    copyFileSync(checkBinary(artifacts, name, commit), join(binaries, name));
+    chmodSync(join(binaries, name), EXECUTABLE_MODE);
+    return undefined;
+  } catch (error) {
+    if (!(error instanceof ReleaseUnitsError)) throw error;
+    return `${name}: ${error.message}`;
+  }
 }
 
 export function collectBinaries(
@@ -114,6 +133,10 @@ export function collectBinaries(
   return plans.flatMap(({ platforms, unit }) =>
     platforms.flatMap((platform) => collectBinary(artifacts, binaries, `${unit}-${platform}`, commit) ?? []),
   );
+}
+
+function annotationText(problem: string): string {
+  return problem.replaceAll("%", "%25").replaceAll("\r", "%0D").replaceAll("\n", "%0A");
 }
 
 function writeOutputs(outputs: Record<string, string>): void {
@@ -141,7 +164,7 @@ function run(argv: readonly string[], repositoryRoot: string): number {
     return USAGE_EXIT_CODE;
   }
   const problems = collectBinaries(planReleaseUnits(repositoryRoot), artifacts, binaries, commit);
-  for (const problem of problems) console.log(`::error title=Release unit binaries::${problem}`);
+  for (const problem of problems) console.log(`::error title=Release unit binaries::${annotationText(problem)}`);
   return problems.length === 0 ? 0 : FAILURE_EXIT_CODE;
 }
 

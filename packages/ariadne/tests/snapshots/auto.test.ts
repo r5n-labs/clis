@@ -21,7 +21,7 @@ type Approved = { by: string; id: string; stage: string | null; snapshot?: strin
 type Done = Record<string, unknown> & { outcome: string; snapshot?: string };
 
 const APPROVE_KEYS = ["by", "id", "stage"];
-const DONE_KEYS = ["attempts", "budget", "gates", "next", "outcome", "sleep", "stage", "task"];
+const DONE_KEYS = ["attempts", "budget", "gates", "next", "outcome", "stage", "task"];
 
 let repo: TestRepo;
 

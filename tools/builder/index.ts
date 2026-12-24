@@ -1,6 +1,7 @@
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { array, number, object, string } from "banditypes";
-import type { ProbeReport, ProbeSample } from "./startup-probe";
+import { describeExit, type ProbeReport, type ProbeSample } from "./startup-probe";
+import { deferredStartupDirectory, queueStartupCheck } from "./startup-queue";
 
 const BYTES_PER_KB = 1024;
 const STARTUP_SAMPLES = 7;
@@ -25,7 +26,7 @@ type StartupMeasurement = ProbeSample & { samples: number };
 
 const probeSampleSchema = object({ referenceMs: number(), rssMb: number(), startupMs: number() });
 const probeReportSchema = object({ samples: array(probeSampleSchema) }).or(
-  object({ failure: object({ command: string(), exitCode: number(), stderr: string() }) }),
+  object({ failure: object({ command: string(), exit: string(), stderr: string() }) }),
 );
 
 function cliBanner(banner: string | undefined): string {
@@ -34,20 +35,21 @@ function cliBanner(banner: string | undefined): string {
   return firstLine.startsWith("#!") ? [CLI_SHEBANG, ...rest].join("\n") : `${CLI_SHEBANG}\n${banner}`;
 }
 
-function sampleStartup(main: string): ProbeSample[] {
+function sampleStartup(main: string, cwd: string | undefined): ProbeSample[] {
   const probe = Bun.spawnSync([process.execPath, STARTUP_PROBE, main, String(STARTUP_SAMPLES)], {
+    cwd,
     stderr: "pipe",
     stdout: "pipe",
   });
   if (!probe.success) {
     throw new Error(
-      `Startup check failed: the startup probe for ${main} exited with ${probe.exitCode}\n${probe.stderr.toString()}`,
+      `Startup check failed: the startup probe for ${main} ${describeExit(probe)}\n${probe.stderr.toString()}`,
     );
   }
   const report = probeReport(probe.stdout.toString(), main);
   if ("failure" in report) {
-    const { command, exitCode, stderr } = report.failure;
-    throw new Error(`Startup check failed: ${command} exited with ${exitCode}\n${stderr}`);
+    const { command, exit, stderr } = report.failure;
+    throw new Error(`Startup check failed: ${command} ${exit}\n${stderr}`);
   }
   return report.samples;
 }
@@ -76,11 +78,15 @@ function overTimeBudget({ referenceMs, startupMs }: StartupMeasurement, maxStart
   return budgetMs !== undefined && startupMs > budgetMs;
 }
 
-async function measureStartup(main: string, maxStartupMs: number | undefined): Promise<StartupMeasurement> {
-  const samples = sampleStartup(main);
+async function measureStartup(
+  main: string,
+  maxStartupMs: number | undefined,
+  cwd: string | undefined,
+): Promise<StartupMeasurement> {
+  const samples = sampleStartup(main, cwd);
   for (let round = 1; round < STARTUP_ROUNDS && overTimeBudget(bestOf(samples), maxStartupMs); round++) {
     await Bun.sleep(STARTUP_ROUND_PAUSE_MS);
-    samples.push(...sampleStartup(main));
+    samples.push(...sampleStartup(main, cwd));
   }
   return bestOf(samples);
 }
@@ -98,12 +104,13 @@ export function startupRssBudgetMb(
   return platform === "linux" ? maxRssMb + LINUX_SHARED_LIBRARY_AND_PAGE_CACHE_RSS_MB : maxRssMb;
 }
 
-async function enforceStartupBudgets(
+export async function enforceStartupBudgets(
   packageName: string,
   main: string,
   { maxRssMb, maxStartupMs }: Pick<BuilderOptions, "maxRssMb" | "maxStartupMs">,
+  cwd?: string,
 ): Promise<void> {
-  const { referenceMs, rssMb, samples, startupMs } = await measureStartup(main, maxStartupMs);
+  const { referenceMs, rssMb, samples, startupMs } = await measureStartup(main, maxStartupMs, cwd);
   const timeBudgetMs = startupTimeBudgetMs(maxStartupMs, referenceMs);
   const rssBudgetMb = startupRssBudgetMb(maxRssMb);
   const startup = startupMs.toFixed(STARTUP_PRECISION);
@@ -200,7 +207,14 @@ export async function bunPackageBuilder({
   }
 
   if (hasStartupBudget) {
-    await enforceStartupBudgets(packageName, pkgJson.main, { maxRssMb, maxStartupMs });
+    const queue = deferredStartupDirectory();
+    if (queue === undefined) {
+      await enforceStartupBudgets(packageName, pkgJson.main, { maxRssMb, maxStartupMs });
+    } else {
+      const directory = process.cwd();
+      queueStartupCheck(queue, { directory, main: resolve(pkgJson.main), maxRssMb, maxStartupMs, packageName });
+      console.info(`   ⏱️  ${packageName} --version: timed once every package has built`);
+    }
   }
 
   return true;

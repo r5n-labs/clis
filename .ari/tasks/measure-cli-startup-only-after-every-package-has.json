@@ -1,0 +1,341 @@
+{
+  "approvals": [],
+  "attempts": 0,
+  "base": "1d9acd9efc67682e463bde58edb44395ba8a2862",
+  "contractHash": "311219b1955b431d8d8863ed71cedc1326fe1f6aba0ee272879da305acacbb89",
+  "evidence": [
+    {
+      "at": "2026-12-24T07:58:20.847Z",
+      "gates": [
+        {
+          "checks": [],
+          "details": [],
+          "gate": "artifact",
+          "ok": true,
+          "summary": ".ari/designs/measure-cli-startup-only-after-every-package-has.md has 7342 bytes, 7 required sections filled, 4 criteria traced"
+        },
+        {
+          "checks": [
+            {
+              "command": "claude -p {prompt} --tools Read,Grep,Glob --permission-mode dontAsk --strict-mcp-config --model opus",
+              "durationMs": 116632,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "review:claude",
+              "ok": true,
+              "outputSha256": "c282bd89fa44b43426220a9205f00b45448958fbb70b174ef0e449e35c685e6f",
+              "outputTail": "{\"verdict\":\"pass\",\"findings\":[{\"severity\":\"minor\",\"file\":\".ari/designs/measure-cli-startup-only-after-every-package-has.md\",\"line\":19,\"summary\":\"The request path `<queue>/<package>.json` ignores that all five CLI package names are scoped (`@r5n/ariadne` and so on), so the slash puts each file in an `@r5n/` subdirectory. A plain write fails without that directory, and a non-recursive read of the queue would find no requests and time nothing. Encode the name or use a flat file name, sort on the `name` field in the request, and give at least one fixture a scoped name.\"},{\"severity\":\"minor\",\"file\":\".ari/designs/measure-cli-startup-only-after-every-package-has.md\",\"line\":19,\"summary\":\"AC-3 needs each failure printed with its package name, but only the over-budget error in `enforceStartupBudgets` contains it. The `Startup check failed: ...` errors from a crashing `--version`, reference run or probe do not name the package. `build-all.ts` should add the name from the request when it reports those errors, and still time the remaining CLIs.\"},{\"severity\":\"minor\",\"file\":\".ari/designs/measure-cli-startup-only-after-every-package-has.md\",\"line\":19,\"summary\":\"The design does not cover a build command ended by a signal, where Bun reports `exitCode` as null. Passing null on as the exit code could make a killed build look successful, so map it to a non-zero code. Also set the exit code after the `finally` block, because calling `process.exit` inside the `try` would skip removing the queue directory.\"},{\"severity\":\"minor\",\"file\":\".ari/designs/measure-cli-startup-only-after-every-package-has.md\",\"line\":28,\"summary\":\"The planned AC-1 tests prove that timing starts after the build command exits, but no test is named for the other two parts of the criterion: one CLI at a time, and package-name order. Have the fixture CLIs append start and end records to a shared file and assert the sequence.\"},{\"severity\":\"minor\",\"file\":\".ari/designs/measure-cli-startup-only-after-every-package-has.md\",\"line\":31,\"summary\":\"The contract verifies AC-4 through the `build-all` check, but the design plans no assertion on the guides in `build-all.test.ts`. Without one, the check passes even if `tools/AGENTS.md` never describes the deferred timing or the root quick reference loses a build command.\"},{\"severity\":\"info\",\"file\":\".ari/designs/measure-cli-startup-only-after-every-package-has.md\",\"line\":11,\"summary\":\"The claim that the root script change also affects the release build in `.sisyphus/config.json` is wrong. `release.build.command` runs in each package's directory (`packages/sisyphus/src/services/release/npm-artifacts.ts:106`) and `root` is empty, so `sis roll` runs each package's own `build` script, which keeps timing itself. This is harmless, but the statement should be corrected.\"},{\"severity\":\"info\",\"file\":\".ari/designs/measure-cli-startup-only-after-every-package-has.md\",\"line\":18,\"summary\":\"The rejection of option A says the next build may already be starting while a package is timed. The timing runs inside the package's own build script, so a sequential run would not start the next build until it finished. The other two reasons, a slower build and the owner's request to time after every package has built, still support option B.\"}]}",
+              "timedOut": false
+            }
+          ],
+          "details": [
+            "minor .ari/designs/measure-cli-startup-only-after-every-package-has.md:19: The request path `<queue>/<package>.json` ignores that all five CLI package names are scoped (`@r5n/ariadne` and so on), so the slash puts each file in an `@r5n/` subdirectory. A plain write fails without that directory, and a non-recursive read of the queue would find no requests and time nothing. Encode the name or use a flat file name, sort on the `name` field in the request, and give at least one fixture a scoped name.",
+            "minor .ari/designs/measure-cli-startup-only-after-every-package-has.md:19: AC-3 needs each failure printed with its package name, but only the over-budget error in `enforceStartupBudgets` contains it. The `Startup check failed: ...` errors from a crashing `--version`, reference run or probe do not name the package. `build-all.ts` should add the name from the request when it reports those errors, and still time the remaining CLIs.",
+            "minor .ari/designs/measure-cli-startup-only-after-every-package-has.md:19: The design does not cover a build command ended by a signal, where Bun reports `exitCode` as null. Passing null on as the exit code could make a killed build look successful, so map it to a non-zero code. Also set the exit code after the `finally` block, because calling `process.exit` inside the `try` would skip removing the queue directory.",
+            "minor .ari/designs/measure-cli-startup-only-after-every-package-has.md:28: The planned AC-1 tests prove that timing starts after the build command exits, but no test is named for the other two parts of the criterion: one CLI at a time, and package-name order. Have the fixture CLIs append start and end records to a shared file and assert the sequence.",
+            "minor .ari/designs/measure-cli-startup-only-after-every-package-has.md:31: The contract verifies AC-4 through the `build-all` check, but the design plans no assertion on the guides in `build-all.test.ts`. Without one, the check passes even if `tools/AGENTS.md` never describes the deferred timing or the root quick reference loses a build command.",
+            "info .ari/designs/measure-cli-startup-only-after-every-package-has.md:11: The claim that the root script change also affects the release build in `.sisyphus/config.json` is wrong. `release.build.command` runs in each package's directory (`packages/sisyphus/src/services/release/npm-artifacts.ts:106`) and `root` is empty, so `sis roll` runs each package's own `build` script, which keeps timing itself. This is harmless, but the statement should be corrected.",
+            "info .ari/designs/measure-cli-startup-only-after-every-package-has.md:18: The rejection of option A says the next build may already be starting while a package is timed. The timing runs inside the package's own build script, so a sequential run would not start the next build until it finished. The other two reasons, a slower build and the owner's request to time after every package has built, still support option B."
+          ],
+          "gate": "review",
+          "ok": true,
+          "summary": "the review agent claude passed the change"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "0 changed files inside the scope"
+        }
+      ],
+      "stage": "design",
+      "testHashes": {},
+      "treeHash": "9eed3f0127d6364c57d9d47b8a24744d776d9b8e"
+    },
+    {
+      "at": "2026-12-24T08:02:54.383Z",
+      "gates": [
+        {
+          "checks": [],
+          "details": [],
+          "gate": "criteria",
+          "ok": true,
+          "summary": "4 criteria bound to existing checks"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun test tools/builder/build-all.test.ts --timeout 120000",
+              "durationMs": 29439,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "build-all",
+              "ok": true,
+              "outputSha256": "7375aab79c683eefbe38ba3f08d851a5a4a87b4988d10862d10bc7a43c91a2d8",
+              "outputTail": "bun test v1.5.0 (9749a871a)\nearly-cli build: ✓ No type errors in 91 files [116.81ms]\nearly-cli build: ✅ early-cli build successful (0.34 KB, 1 file)\nearly-cli build:    ⏱️  early-cli --version: timed once every package has built\nearly-cli build: Exited with code 0\nlate-cli build: ✓ No type errors in 91 files [389.99ms]\nlate-cli build: ✅ late-cli build successful (0.15 KB, 1 file)\nlate-cli build:    ⏱️  late-cli --version: timed once every package has built\nlate-cli build: Exited with code 0\n\ntools/builder/build-all.test.ts:\nMeasuring the startup of 2 CLIs now that every package has built\n   ⏱️  early-cli --version: 36.9 ms, 23.5 MB peak RSS (best of 7; Bun alone 35.5 ms, budget 120000.0 ms)\n   ⏱️  late-cli --version: 34.5 ms, 23.4 MB peak RSS (best of 7; Bun alone 34.3 ms, budget 120000.0 ms)\n✓ No type errors in 91 files [169.80ms]\n✅ first-cli build successful (0.33 KB, 1 file)\n   ⏱️  first-cli --version: timed once every package has built\n✓ No type errors in 91 files [100.61ms]\n✅ second-cli build successful (0.33 KB, 1 file)\n   ⏱️  second-cli --version: timed once every package has built\nMeasuring the startup of 2 CLIs now that every package has built\n   ⏱️  first-cli --version: 32.0 ms, 22.9 MB peak RSS (best of 7; Bun alone 30.9 ms, budget 120000.0 ms)\n   ⏱️  second-cli --version: 34.8 ms, 23.5 MB peak RSS (best of 7; Bun alone 33.5 ms, budget 120000.0 ms)\n✓ No type errors in 91 files [151.26ms]\n✅ broken-cli build successful (0.33 KB, 1 file)\n   ⏱️  broken-cli --version: timed once every package has built\n✓ No type errors in 91 files [117.55ms]\n✅ first-slow-cli build successful (0.33 KB, 1 file)\n   ⏱️  first-slow-cli --version: timed once every package has built\n✓ No type errors in 91 files [171.48ms]\n✅ second-slow-cli build successful (0.33 KB, 1 file)\n   ⏱️  second-slow-cli --version: timed once every package has built\nMeasuring the startup of 2 CLIs now that every package has built\n   ⏱️  first-slow-cli --version: 33.3 ms, 22.9 MB peak RSS (best of 35; Bun alone 33.2 ms, budget 0.0 ms)\n   ⏱️  second-slow-cli --version: 35.7 ms, 22.9 MB peak RSS (best of 35; Bun alone 32.0 ms, budget 0.0 ms)\n❌ first-slow-cli exceeds startup budget: startup 33.3 ms > 0.0 ms (0.001 ms where Bun starts in 10 ms; Bun started in 33.2 ms here)\n❌ second-slow-cli exceeds startup budget: startup 35.7 ms > 0.0 ms (0.001 ms where Bun starts in 10 ms; Bun started in 32.0 ms here)\n✓ No type errors in 91 files [208.95ms]\n✅ tidy-cli build successful (0.33 KB, 1 file)\n   ⏱️  tidy-cli --version: timed once every package has built\nMeasuring the startup of 1 CLIs now that every package has built\n   ⏱️  tidy-cli --version: 38.6 ms, 22.9 MB peak RSS (best of 7; Bun alone 39.2 ms, budget 120000.0 ms)\n✓ No type errors in 91 files [1035.41ms]\n✅ tidy-cli build successful (0.33 KB, 1 file)\n   ⏱️  tidy-cli --version: timed once every package has built\n\n 9 pass\n 0 fail\n 22 expect() calls\nRan 9 tests across 1 file. [29.41s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test tools/builder/index.test.ts --timeout 120000",
+              "durationMs": 54356,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "builder",
+              "ok": true,
+              "outputSha256": "55641f75005b1893bade4a34728fba6a2f98441e3e70c35afca38d0d6fdd8ad7",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n✓ No type errors in 91 files [188.44ms]\n\ntools/builder/index.test.ts:\n✅ builder-fixture build successful (0.02 KB, 1 file)\n✓ No type errors in 92 files [396.18ms]\n✅ builder-fixture build successful (0.04 KB, 1 file)\n✓ No type errors in 91 files [694.73ms]\n<error file=\"broken.ts\" line=\"1\" column=\"14\" code=\"TS2322\">\nType 'string' is not assignable to type 'number'.\n<source>\n1 | export const count: number = \"one\";\n                 ^^^^^\n</source>\n</error>\nFound 1 error in 1 file, checked 92 files [529.62ms]\n✓ No type errors in 91 files [421.46ms]\n✅ builder-fixture build successful (0.12 KB, 1 file)\n✓ No type errors in 91 files [1088.07ms]\n✅ builder-fixture build successful (0.12 KB, 1 file)\n✓ No type errors in 92 files [103.68ms]\n✅ builder-fixture build successful (0.10 KB, 1 file)\n✓ No type errors in 91 files [214.18ms]\n✅ builder-fixture build successful (0.10 KB, 1 file)\n   ⏱️  builder-fixture --version: 33.5 ms, 20.7 MB peak RSS (best of 7; Bun alone 34.7 ms, budget 120000.0 ms)\n✓ No type errors in 91 files [178.64ms]\n✅ builder-fixture build successful (0.10 KB, 1 file)\n   ⏱️  builder-fixture --version: 34.7 ms, 20.7 MB peak RSS (best of 7; Bun alone 39.0 ms)\n✓ No type errors in 91 files [149.98ms]\n✅ builder-fixture build successful (0.22 KB, 1 file)\n   ⏱️  builder-fixture --version: 44.1 ms, 23.2 MB peak RSS (best of 7; Bun alone 37.7 ms, budget 300.0 ms)\n✓ No type errors in 91 files [107.48ms]\n✅ builder-fixture build successful (0.22 KB, 1 file)\n   ⏱️  builder-fixture --version: 37.3 ms, 23.2 MB peak RSS (best of 14; Bun alone 33.2 ms, budget 300.0 ms)\n✓ No type errors in 91 files [176.81ms]\n✅ builder-fixture build successful (0.17 KB, 1 file)\n   ⏱️  builder-fixture --version: 237.0 ms, 23.8 MB peak RSS (best of 35; Bun alone 33.6 ms, budget 80.0 ms)\n✓ No type errors in 91 files [110.94ms]\n✅ builder-fixture build successful (0.22 KB, 1 file)\n   ⏱️  builder-fixture --version: 296.1 ms, 23.9 MB peak RSS (best of 7; Bun alone 302.2 ms, budget 500.0 ms)\n✓ No type errors in 91 files [401.02ms]\n✅ builder-fixture build successful (0.10 KB, 1 file)\n✓ No type errors in 91 files [237.93ms]\n✅ builder-fixture build successful (0.10 KB, 1 file)\n   ⏱️  builder-fixture --version: 31.3 ms, 20.7 MB peak RSS (best of 35; Bun alone 34.0 ms, budget 0.0 ms)\n✓ No type errors in 91 files [112.19ms]\n✅ builder-fixture build successful (0.10 KB, 1 file)\n   ⏱️  builder-fixture --version: 31.5 ms, 20.7 MB peak RSS (best of 7; Bun alone 38.5 ms)\n✓ No type errors in 91 files [204.27ms]\n✅ builder-fixture build successful (0.12 KB, 1 file)\n✓ No type errors in 91 files [376.21ms]\n✅ builder-fixture build successful (0.11 KB, 1 file)\n\n 28 pass\n 0 fail\n 36 expect() calls\nRan 28 tests across 1 file. [54.32s]",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "checks",
+          "ok": true,
+          "summary": "2 of 2 checks passed"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun check",
+              "durationMs": 725,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[0]",
+              "ok": true,
+              "outputSha256": "bef3d25e108feb81a6d472f3c0cb0aad10432c95e7295086456b360a4a6429ac",
+              "outputTail": "note: tsconfig.json has no files of its own. Checked the projects it references, like tsc -b.\n✓ No type errors in 1,650 files across 7 projects [2.02s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun biome check",
+              "durationMs": 4100,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[1]",
+              "ok": true,
+              "outputSha256": "a8826faf356c4f40051b8fe751798dab4996e1e2216e17001e3632d1b9542a87",
+              "outputTail": "Checked 1499 files in 3s. No fixes applied.",
+              "timedOut": false
+            },
+            {
+              "command": "bun run lint:size",
+              "durationMs": 1076,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[2]",
+              "ok": true,
+              "outputSha256": "a4a720c381eca557a648d40313814a987c48ac7731d3015a6972602b844f30db",
+              "outputTail": "$ bun tools/scripts/check-file-size.ts\nChecked 1394 tracked TypeScript files; none exceeds 1000 lines.",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "invariants",
+          "ok": true,
+          "summary": "3 of 3 invariants passed"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "7 changed files inside the scope"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "locked",
+          "ok": true,
+          "summary": "1 locked file unchanged"
+        }
+      ],
+      "stage": "implement",
+      "testHashes": {
+        "tools/builder/build-all.test.ts": "e71f50e5f5eb3f61daaae292cf8cced18e3d67489bcf7aa35c07f6b75a283af6"
+      },
+      "treeHash": "a4aaa99e9b8d475bbac3f025def0a2d4a6fe2595"
+    },
+    {
+      "at": "2026-12-24T08:06:32.743Z",
+      "gates": [
+        {
+          "checks": [
+            {
+              "command": "claude -p {prompt} --tools Read,Grep,Glob --permission-mode dontAsk --strict-mcp-config --model opus",
+              "durationMs": 114390,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "review:claude",
+              "ok": true,
+              "outputSha256": "d77087909eedd5ac796e2ddf1242665e6c1e9cc0a9dd1ba7724a4b9ba889278c",
+              "outputTail": "{\"verdict\":\"pass\",\"findings\":[{\"severity\":\"minor\",\"file\":\"tools/builder/startup-queue.ts\",\"line\":40,\"summary\":\"The queue is sorted by sanitised file name including the `.json` suffix, not by `packageName`. A name that extends another with `-` sorts first (`foo-bar.json` before `foo.json`), which is not package-name order as AC-1 states. The current five packages are unaffected. Sorting the parsed requests by `packageName` would meet the criterion exactly.\"},{\"severity\":\"minor\",\"file\":\"tools/builder/build-all.test.ts\",\"line\":null,\"summary\":\"No test pins the package-name order or the one-at-a-time timing from AC-1. The fixtures assert only run counts and that both failure messages appear, so a reordered or concurrent loop in `checkQueuedStartups` would still pass. The code itself is sequential and sorted.\"},{\"severity\":\"minor\",\"file\":\"tools/builder/build-all.ts\",\"line\":25,\"summary\":\"The queue directory is removed only in a `finally` block. If SIGINT or SIGTERM ends `build-all.ts` (Ctrl-C, a cancelled CI job), the block does not run and an `r5n-startup-*` directory stays in the temp directory. Every exit path the contract names (failed build, missed budget, success) does clean up.\"},{\"severity\":\"info\",\"file\":\"tools/builder/build-all.test.ts\",\"line\":null,\"summary\":\"\\\"leaves no queue directory behind\\\" compares listings of the shared temp directory by prefix, so an unrelated `bun run build` running at the same time on the machine could make it fail. It also does not cover the missed-budget path, although the same `finally` handles it.\"}]}",
+              "timedOut": false
+            }
+          ],
+          "details": [
+            "minor tools/builder/startup-queue.ts:40: The queue is sorted by sanitised file name including the `.json` suffix, not by `packageName`. A name that extends another with `-` sorts first (`foo-bar.json` before `foo.json`), which is not package-name order as AC-1 states. The current five packages are unaffected. Sorting the parsed requests by `packageName` would meet the criterion exactly.",
+            "minor tools/builder/build-all.test.ts: No test pins the package-name order or the one-at-a-time timing from AC-1. The fixtures assert only run counts and that both failure messages appear, so a reordered or concurrent loop in `checkQueuedStartups` would still pass. The code itself is sequential and sorted.",
+            "minor tools/builder/build-all.ts:25: The queue directory is removed only in a `finally` block. If SIGINT or SIGTERM ends `build-all.ts` (Ctrl-C, a cancelled CI job), the block does not run and an `r5n-startup-*` directory stays in the temp directory. Every exit path the contract names (failed build, missed budget, success) does clean up.",
+            "info tools/builder/build-all.test.ts: \"leaves no queue directory behind\" compares listings of the shared temp directory by prefix, so an unrelated `bun run build` running at the same time on the machine could make it fail. It also does not cover the missed-budget path, although the same `finally` handles it."
+          ],
+          "gate": "review",
+          "ok": true,
+          "summary": "the review agent claude passed the change"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun test tools/builder/build-all.test.ts --timeout 120000",
+              "durationMs": 27201,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "build-all",
+              "ok": true,
+              "outputSha256": "289271320a2faadfc390cb5fa50e6eb88b8e3efdac75f506333c8dfcd9e43c24",
+              "outputTail": "bun test v1.5.0 (9749a871a)\nearly-cli build: ✓ No type errors in 91 files [544.88ms]\nearly-cli build: ✅ early-cli build successful (0.34 KB, 1 file)\nearly-cli build:    ⏱️  early-cli --version: timed once every package has built\nearly-cli build: Exited with code 0\nlate-cli build: ✓ No type errors in 91 files [101.28ms]\nlate-cli build: ✅ late-cli build successful (0.15 KB, 1 file)\nlate-cli build:    ⏱️  late-cli --version: timed once every package has built\nlate-cli build: Exited with code 0\n\ntools/builder/build-all.test.ts:\nMeasuring the startup of 2 CLIs now that every package has built\n   ⏱️  early-cli --version: 33.8 ms, 22.9 MB peak RSS (best of 7; Bun alone 33.7 ms, budget 120000.0 ms)\n   ⏱️  late-cli --version: 40.2 ms, 23.4 MB peak RSS (best of 7; Bun alone 40.1 ms, budget 120000.0 ms)\n✓ No type errors in 91 files [241.10ms]\n✅ first-cli build successful (0.33 KB, 1 file)\n   ⏱️  first-cli --version: timed once every package has built\n✓ No type errors in 91 files [112.25ms]\n✅ second-cli build successful (0.33 KB, 1 file)\n   ⏱️  second-cli --version: timed once every package has built\nMeasuring the startup of 2 CLIs now that every package has built\n   ⏱️  first-cli --version: 33.5 ms, 23.5 MB peak RSS (best of 7; Bun alone 31.9 ms, budget 120000.0 ms)\n   ⏱️  second-cli --version: 34.9 ms, 23.5 MB peak RSS (best of 7; Bun alone 32.7 ms, budget 120000.0 ms)\n✓ No type errors in 91 files [96.88ms]\n✅ broken-cli build successful (0.33 KB, 1 file)\n   ⏱️  broken-cli --version: timed once every package has built\n✓ No type errors in 91 files [195.15ms]\n✅ first-slow-cli build successful (0.33 KB, 1 file)\n   ⏱️  first-slow-cli --version: timed once every package has built\n✓ No type errors in 91 files [141.46ms]\n✅ second-slow-cli build successful (0.33 KB, 1 file)\n   ⏱️  second-slow-cli --version: timed once every package has built\nMeasuring the startup of 2 CLIs now that every package has built\n   ⏱️  first-slow-cli --version: 34.1 ms, 22.9 MB peak RSS (best of 35; Bun alone 32.4 ms, budget 0.0 ms)\n   ⏱️  second-slow-cli --version: 32.3 ms, 22.9 MB peak RSS (best of 35; Bun alone 29.8 ms, budget 0.0 ms)\n❌ first-slow-cli exceeds startup budget: startup 34.1 ms > 0.0 ms (0.001 ms where Bun starts in 10 ms; Bun started in 32.4 ms here)\n❌ second-slow-cli exceeds startup budget: startup 32.3 ms > 0.0 ms (0.001 ms where Bun starts in 10 ms; Bun started in 29.8 ms here)\n✓ No type errors in 91 files [273.12ms]\n✅ tidy-cli build successful (0.33 KB, 1 file)\n   ⏱️  tidy-cli --version: timed once every package has built\nMeasuring the startup of 1 CLIs now that every package has built\n   ⏱️  tidy-cli --version: 37.5 ms, 23.0 MB peak RSS (best of 7; Bun alone 32.8 ms, budget 120000.0 ms)\n✓ No type errors in 91 files [255.37ms]\n✅ tidy-cli build successful (0.33 KB, 1 file)\n   ⏱️  tidy-cli --version: timed once every package has built\n\n 9 pass\n 0 fail\n 22 expect() calls\nRan 9 tests across 1 file. [27.17s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test tools/builder/index.test.ts --timeout 120000",
+              "durationMs": 54406,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "builder",
+              "ok": true,
+              "outputSha256": "b90de10c6f11c6e4481ea7f34941c2dd505d2e6563ecd91f5d70d0243927b4c1",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n✓ No type errors in 91 files [120.55ms]\n\ntools/builder/index.test.ts:\n✅ builder-fixture build successful (0.02 KB, 1 file)\n✓ No type errors in 92 files [175.74ms]\n✅ builder-fixture build successful (0.04 KB, 1 file)\n✓ No type errors in 91 files [99.25ms]\n<error file=\"broken.ts\" line=\"1\" column=\"14\" code=\"TS2322\">\nType 'string' is not assignable to type 'number'.\n<source>\n1 | export const count: number = \"one\";\n                 ^^^^^\n</source>\n</error>\nFound 1 error in 1 file, checked 92 files [153.14ms]\n✓ No type errors in 91 files [116.86ms]\n✅ builder-fixture build successful (0.12 KB, 1 file)\n✓ No type errors in 91 files [88.12ms]\n✅ builder-fixture build successful (0.12 KB, 1 file)\n✓ No type errors in 92 files [519.51ms]\n✅ builder-fixture build successful (0.10 KB, 1 file)\n✓ No type errors in 91 files [362.61ms]\n✅ builder-fixture build successful (0.10 KB, 1 file)\n   ⏱️  builder-fixture --version: 35.4 ms, 20.7 MB peak RSS (best of 7; Bun alone 34.5 ms, budget 120000.0 ms)\n✓ No type errors in 91 files [137.53ms]\n✅ builder-fixture build successful (0.10 KB, 1 file)\n   ⏱️  builder-fixture --version: 31.1 ms, 20.7 MB peak RSS (best of 7; Bun alone 41.1 ms)\n✓ No type errors in 91 files [300.75ms]\n✅ builder-fixture build successful (0.22 KB, 1 file)\n   ⏱️  builder-fixture --version: 39.4 ms, 23.2 MB peak RSS (best of 7; Bun alone 40.4 ms, budget 300.0 ms)\n✓ No type errors in 91 files [358.90ms]\n✅ builder-fixture build successful (0.22 KB, 1 file)\n   ⏱️  builder-fixture --version: 35.9 ms, 23.2 MB peak RSS (best of 14; Bun alone 32.4 ms, budget 300.0 ms)\n✓ No type errors in 91 files [276.08ms]\n✅ builder-fixture build successful (0.17 KB, 1 file)\n   ⏱️  builder-fixture --version: 237.9 ms, 23.8 MB peak RSS (best of 35; Bun alone 35.1 ms, budget 80.0 ms)\n✓ No type errors in 91 files [311.75ms]\n✅ builder-fixture build successful (0.22 KB, 1 file)\n   ⏱️  builder-fixture --version: 304.6 ms, 23.9 MB peak RSS (best of 7; Bun alone 293.2 ms, budget 500.0 ms)\n✓ No type errors in 91 files [774.06ms]\n✅ builder-fixture build successful (0.10 KB, 1 file)\n✓ No type errors in 91 files [698.55ms]\n✅ builder-fixture build successful (0.10 KB, 1 file)\n   ⏱️  builder-fixture --version: 31.1 ms, 20.7 MB peak RSS (best of 35; Bun alone 40.7 ms, budget 0.0 ms)\n✓ No type errors in 91 files [146.44ms]\n✅ builder-fixture build successful (0.10 KB, 1 file)\n   ⏱️  builder-fixture --version: 37.9 ms, 20.7 MB peak RSS (best of 7; Bun alone 40.3 ms)\n✓ No type errors in 91 files [102.97ms]\n✅ builder-fixture build successful (0.12 KB, 1 file)\n✓ No type errors in 91 files [334.58ms]\n✅ builder-fixture build successful (0.11 KB, 1 file)\n\n 28 pass\n 0 fail\n 36 expect() calls\nRan 28 tests across 1 file. [54.37s]",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "checks",
+          "ok": true,
+          "summary": "2 of 2 checks passed"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun check",
+              "durationMs": 747,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[0]",
+              "ok": true,
+              "outputSha256": "7c6d67ba2a7dae232306cfdc023facf86170f1e0155354daa0f7c600954f5f51",
+              "outputTail": "note: tsconfig.json has no files of its own. Checked the projects it references, like tsc -b.\n✓ No type errors in 1,650 files across 7 projects [1.64s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun biome check",
+              "durationMs": 4976,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[1]",
+              "ok": true,
+              "outputSha256": "5fb71422d9597556687350618a6ad02f7e1e2cd62c2f01d79db292e460995fd4",
+              "outputTail": "Checked 1499 files in 4s. No fixes applied.",
+              "timedOut": false
+            },
+            {
+              "command": "bun run lint:size",
+              "durationMs": 965,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[2]",
+              "ok": true,
+              "outputSha256": "a4a720c381eca557a648d40313814a987c48ac7731d3015a6972602b844f30db",
+              "outputTail": "$ bun tools/scripts/check-file-size.ts\nChecked 1394 tracked TypeScript files; none exceeds 1000 lines.",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "invariants",
+          "ok": true,
+          "summary": "3 of 3 invariants passed"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "7 changed files inside the scope"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "locked",
+          "ok": true,
+          "summary": "1 locked file unchanged"
+        }
+      ],
+      "stage": "review",
+      "testHashes": {
+        "tools/builder/build-all.test.ts": "e71f50e5f5eb3f61daaae292cf8cced18e3d67489bcf7aa35c07f6b75a283af6"
+      },
+      "treeHash": "a4aaa99e9b8d475bbac3f025def0a2d4a6fe2595"
+    }
+  ],
+  "gatesHash": "8df452e3eacb7c84eaedfe04a1f297cb4f01dfcbb823373de3783173e1972122",
+  "history": [
+    {
+      "at": "2026-12-24T07:55:11.347Z",
+      "by": null,
+      "detail": null,
+      "stage": null,
+      "type": "created"
+    },
+    {
+      "at": "2026-12-24T07:55:29.285Z",
+      "by": null,
+      "detail": null,
+      "stage": null,
+      "type": "ready"
+    },
+    {
+      "at": "2026-12-24T07:55:29.648Z",
+      "by": null,
+      "detail": "1d9acd9efc67682e463bde58edb44395ba8a2862",
+      "stage": null,
+      "type": "started"
+    },
+    {
+      "at": "2026-12-24T07:58:20.847Z",
+      "by": null,
+      "detail": null,
+      "stage": "design",
+      "type": "advanced"
+    },
+    {
+      "at": "2026-12-24T08:02:54.383Z",
+      "by": null,
+      "detail": null,
+      "stage": "implement",
+      "type": "advanced"
+    },
+    {
+      "at": "2026-12-24T08:06:32.743Z",
+      "by": null,
+      "detail": null,
+      "stage": "review",
+      "type": "done"
+    }
+  ],
+  "id": "measure-cli-startup-only-after-every-package-has",
+  "journalStats": {
+    "done": 3,
+    "failedAttempts": 0,
+    "foldedDigest": 118378154584029
+  },
+  "knowledgeUsed": [],
+  "lastFailure": null,
+  "lockHashes": {
+    "tools/builder/index.test.ts": "6b68a5d420c128cf6077bee618296a896566f8193d04a1327eb193273ef0b104"
+  },
+  "notes": [],
+  "question": null,
+  "stage": 2,
+  "stageTestHashes": {
+    "tools/builder/build-all.test.ts": "e71f50e5f5eb3f61daaae292cf8cced18e3d67489bcf7aa35c07f6b75a283af6"
+  },
+  "status": "done"
+}

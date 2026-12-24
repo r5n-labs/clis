@@ -36,7 +36,7 @@ Atlas written in Blood: one package, namespace `atlas`, built to one native exec
 | `init.blood`, `profiles.blood`, `export.blood`, `suggest.blood` | one file per command, plus help suggestions |
 | `run.blood` | `atlas run`: environment, `PATH` lookup, terminal probe, the signal-forwarding loop and the `atlas.Groups` service |
 | `*_tests.blood` | tests; `harness_tests.blood` holds the shared helpers and `run_harness_tests.blood` the signal ones |
-| `npm/`, `scripts/`, `docs/release.md` | npm packages and launcher, build, test and pack scripts, the release notes for CI |
+| `npm/`, `scripts/`, `docs/release.md` | npm packages and launcher, build, test and pack scripts, how a release works |
 
 Keep every file under 1000 lines. Commands return an `Outcome` or fail with a `Fault` carrying a specific `_tag`; only `exec` turns them into output and an exit code, and `main` returns that code. Messages and hints never include a configured value, a secret, or an operand the user typed, with two deliberate exceptions in `atlas run`: its start failures name the program (the command's first word, as typed), and an unknown option before the command is named when it is spelled like an option (`--watch`), never with a value.
 
@@ -50,12 +50,17 @@ Keep every file under 1000 lines. Commands return an `Outcome` or fail with a `F
 
 ## Packaging
 
-`npm/` holds the four npm packages: `npm/atlas` (`@r5n/atlas`, whose `bin/atlas` is a POSIX `sh` launcher that `exec`s the platform binary) and `npm/atlas-<platform>` for `darwin-arm64`, `linux-x64` and `linux-arm64`. Their versions must equal `version` in `package.blood`; change all five together. [docs/release.md](docs/release.md) covers what the release and CI wiring needs.
+`npm/` holds the four npm packages: `npm/atlas` (`@r5n/atlas`, whose `bin/atlas` is a POSIX `sh` launcher that `exec`s the platform binary) and `npm/atlas-<platform>` for `darwin-arm64`, `linux-x64` and `linux-arm64`. They are the members of the `atlas` release unit in `.sisyphus/config.json`, and [docs/release.md](docs/release.md) covers how it is built and published.
+
+- Never edit a version by hand. `sis roll` writes it into the four manifests, the launcher's `optionalDependencies`, and every file in the unit's `versionFiles`: `version` in `package.blood` and `VERSION` in `cli.blood`, which `atlas --version` prints. It refuses a unit whose files disagree.
+- When one of those files moves, or another file starts to record the version, update `versionFiles` in the same change; `tools/scripts/repository-units.test.ts` fails until you do.
+- `CHANGELOG.md` here is sisyphus's changelog for `@r5n/atlas`; the entries up to the 0.8 line describe the TypeScript package that this one replaced.
+- Every commit that touches a file in this directory releases the unit, with the bump that the commit's type gives.
 
 | Script | Does |
 | --- | --- |
-| `sh scripts/build-release.sh <out>` | builds the release binary for the host with the pinned Blood (`--release --opt z --lto full`) and fails above the 1.5 MB budget (1,572,864 bytes) |
-| `sh scripts/launcher-test.sh` | tests the launcher in npm, Bun and pnpm-like layouts with linked bins, and its platform errors |
+| `sh scripts/build-release.sh <out>` | builds the release binary for the host with the pinned Blood (`--release --opt z --lto full`; on Linux x64 with `BLOOD_CPU=generic`, for every x86-64 CPU) and fails above the 1.5 MB budget (1,572,864 bytes) |
+| `sh scripts/launcher-test.sh` | tests the launcher in npm, Bun and pnpm-like layouts with linked bins, and its errors for unsupported systems and a missing glibc loader or package |
 | `sh scripts/pack.sh --dry-run` | stages the packages under `.build/npm/` from a host build and lists what `npm pack` would ship |
 | `sh scripts/pack.sh --binaries <dir> [--dry-run]` | the same from `atlas-<platform>` binaries; without `--dry-run` writes tarballs to `.build/npm/tarballs/` and needs all three |
 

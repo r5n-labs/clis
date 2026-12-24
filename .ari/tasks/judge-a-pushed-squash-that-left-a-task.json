@@ -1,0 +1,394 @@
+{
+  "approvals": [],
+  "attempts": 2,
+  "base": "1d9acd9efc67682e463bde58edb44395ba8a2862",
+  "contractHash": "758912436f82e42a3e4056bd3e271c5a524366b154342d2a901353edd39ccf8e",
+  "evidence": [
+    {
+      "at": "2026-12-24T08:10:53.105Z",
+      "gates": [
+        {
+          "checks": [],
+          "details": [],
+          "gate": "artifact",
+          "ok": true,
+          "summary": ".ari/designs/judge-a-pushed-squash-that-left-a-task.md has 11530 bytes, 7 required sections filled, 5 criteria traced"
+        },
+        {
+          "checks": [
+            {
+              "command": "claude -p {prompt} --tools Read,Grep,Glob --permission-mode dontAsk --strict-mcp-config --model opus",
+              "durationMs": 140383,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "review:claude",
+              "ok": true,
+              "outputSha256": "cb4a364d6f7650218279ea4309e69a998faf59e508f0a2e07a1bf66538ef33c7",
+              "outputTail": "{\"verdict\":\"pass\",\"findings\":[{\"severity\":\"minor\",\"file\":\".ari/designs/judge-a-pushed-squash-that-left-a-task.md\",\"line\":58,\"summary\":\"The risk section says the rule \\\"never drops a task that the branch pushed or changed since the fork\\\", but the chosen conditions do allow it. If the branch's own pushed commit and another policy commit hold the same unfinished record and contract (the branch pushed a blocked task, main took it unchanged as a squash, and the branch then merges main), HEAD equals both, so the task is left out in any worktree where it is not active. This matches AC-2 and what --base <ref> selects, so the behaviour is acceptable. The implementation and docs should not repeat the 'never' claim, and should state this case.\"},{\"severity\":\"minor\",\"file\":\".ari/designs/judge-a-pushed-squash-that-left-a-task.md\",\"line\":34,\"summary\":\"The parenthesis describes a task that the branch pushed or changed as one whose own pushed version \\\"differs from both HEAD's and the fork's\\\". For a task the branch pushed and left unchanged, that version equals HEAD's. It stays selected only because no other policy commit holds it. The rule under Options is correct, so implement from that one and describe both reasons in the docs.\"},{\"severity\":\"minor\",\"file\":\".ari/designs/judge-a-pushed-squash-that-left-a-task.md\",\"line\":60,\"summary\":\"The design calls a blocked companion's wider scope the same trust that done companions already get. docs/design.md line 635 justifies that trust by saying the companion \\\"is verified from its own contract in that commit\\\". An unfinished companion is not verified under --all, which selects only done tasks, nor in plain ari verify when it is left out. The implement stage should correct that sentence as well as the attested wording.\"},{\"severity\":\"info\",\"file\":\".ari/designs/judge-a-pushed-squash-that-left-a-task.md\",\"line\":52,\"summary\":\"The design says the tests of AC-2 and AC-3 are written in the implement stage, but the three AC-3 cases are already in verify-squash-unfinished.test.ts. Only the three extra AC-2 selection cases are missing: a task older than the fork that the base branch moved on, the branch's own pushed unfinished task, and a task done on one boundary commit and active on the other. The implement stage must add them.\"}]}",
+              "timedOut": false
+            }
+          ],
+          "details": [
+            "minor .ari/designs/judge-a-pushed-squash-that-left-a-task.md:58: The risk section says the rule \"never drops a task that the branch pushed or changed since the fork\", but the chosen conditions do allow it. If the branch's own pushed commit and another policy commit hold the same unfinished record and contract (the branch pushed a blocked task, main took it unchanged as a squash, and the branch then merges main), HEAD equals both, so the task is left out in any worktree where it is not active. This matches AC-2 and what --base <ref> selects, so the behaviour is acceptable. The implementation and docs should not repeat the 'never' claim, and should state this case.",
+            "minor .ari/designs/judge-a-pushed-squash-that-left-a-task.md:34: The parenthesis describes a task that the branch pushed or changed as one whose own pushed version \"differs from both HEAD's and the fork's\". For a task the branch pushed and left unchanged, that version equals HEAD's. It stays selected only because no other policy commit holds it. The rule under Options is correct, so implement from that one and describe both reasons in the docs.",
+            "minor .ari/designs/judge-a-pushed-squash-that-left-a-task.md:60: The design calls a blocked companion's wider scope the same trust that done companions already get. docs/design.md line 635 justifies that trust by saying the companion \"is verified from its own contract in that commit\". An unfinished companion is not verified under --all, which selects only done tasks, nor in plain ari verify when it is left out. The implement stage should correct that sentence as well as the attested wording.",
+            "info .ari/designs/judge-a-pushed-squash-that-left-a-task.md:52: The design says the tests of AC-2 and AC-3 are written in the implement stage, but the three AC-3 cases are already in verify-squash-unfinished.test.ts. Only the three extra AC-2 selection cases are missing: a task older than the fork that the base branch moved on, the branch's own pushed unfinished task, and a task done on one boundary commit and active on the other. The implement stage must add them."
+          ],
+          "gate": "review",
+          "ok": true,
+          "summary": "the review agent claude passed the change"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "1 changed file inside the scope"
+        }
+      ],
+      "stage": "design",
+      "testHashes": {
+        "packages/ariadne/tests/cli/verify-squash-unfinished.test.ts": "bf5465d135998e833f6b25f78128b58319073751537f9c2d39aea06d96f54791"
+      },
+      "treeHash": "2a0652a8c663377c6eae7ecee8d02c44f71aa180"
+    },
+    {
+      "at": "2026-12-24T10:15:31.145Z",
+      "gates": [
+        {
+          "checks": [],
+          "details": [],
+          "gate": "criteria",
+          "ok": true,
+          "summary": "5 criteria bound to existing checks"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun test packages/ariadne/tests/cli/verify-squash-unfinished.test.ts --timeout 30000",
+              "durationMs": 16082,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "squash-unfinished",
+              "ok": true,
+              "outputSha256": "a530bd7f8929e3f00a8c77fe6e94211c104694e7a0e8d97c4277c15630fabba4",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n\n 8 pass\n 0 fail\n 29 expect() calls\nRan 8 tests across 1 file. [16.07s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/cli/verify-finished-window.test.ts packages/ariadne/tests/cli/verify-unpushed.test.ts packages/ariadne/tests/cli/verify-pushed-merges.test.ts packages/ariadne/tests/cli/verify-coverage.test.ts packages/ariadne/tests/cli/verify-push.test.ts packages/ariadne/tests/cli/verify-push-findings.test.ts packages/ariadne/tests/cli/verify-push-docs.test.ts --timeout 30000",
+              "durationMs": 158081,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "verify-local",
+              "ok": true,
+              "outputSha256": "79bcc4828e18d484230c72ed998a40bfd65e23343b5b837455c7a2d8fb87eeb8",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n\n 69 pass\n 0 fail\n 379 expect() calls\nRan 69 tests across 7 files. [158.07s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/cli/verify.test.ts packages/ariadne/tests/cli/verify-shapes.test.ts packages/ariadne/tests/cli/verify-recompute.test.ts packages/ariadne/tests/cli/verify-unfinished.test.ts packages/ariadne/tests/cli/verify-forgery.test.ts packages/ariadne/tests/cli/verify-deleted.test.ts packages/ariadne/tests/cli/verify-merged-ref.test.ts packages/ariadne/tests/cli/scope-ari-paths.test.ts packages/ariadne/tests/memory/verify.test.ts --timeout 30000",
+              "durationMs": 246852,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "verify-unchanged",
+              "ok": true,
+              "outputSha256": "1008814c91b4ac064c4ceca127b256ff2e3b1418b82464dc07a8a66b9475e456",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n\n 126 pass\n 0 fail\n 492 expect() calls\nRan 126 tests across 9 files. [246.84s]",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "checks",
+          "ok": true,
+          "summary": "3 of 3 checks passed"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun check",
+              "durationMs": 225,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[0]",
+              "ok": true,
+              "outputSha256": "ccefd0e876876c332802d3625b7396713dc3238952c3cbf77a14dce94766e123",
+              "outputTail": "note: tsconfig.json has no files of its own. Checked the projects it references, like tsc -b.\n✓ No type errors in 1,643 files across 7 projects [401.41ms]",
+              "timedOut": false
+            },
+            {
+              "command": "bun biome check packages/ariadne",
+              "durationMs": 551,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[1]",
+              "ok": true,
+              "outputSha256": "fa67de6e4ff2464bd9c434cf31ad5c9160f3b09952830cc130a466ec02973ff4",
+              "outputTail": "Checked 691 files in 419ms. No fixes applied.",
+              "timedOut": false
+            },
+            {
+              "command": "bun run lint:size",
+              "durationMs": 126,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[2]",
+              "ok": true,
+              "outputSha256": "a4a720c381eca557a648d40313814a987c48ac7731d3015a6972602b844f30db",
+              "outputTail": "$ bun tools/scripts/check-file-size.ts\nChecked 1394 tracked TypeScript files; none exceeds 1000 lines.",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "invariants",
+          "ok": true,
+          "summary": "3 of 3 invariants passed"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "7 changed files inside the scope"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "locked",
+          "ok": true,
+          "summary": "19 locked files unchanged"
+        }
+      ],
+      "stage": "implement",
+      "testHashes": {
+        "packages/ariadne/tests/cli/verify-squash-unfinished.test.ts": "1fd8657ac92a45d987cba9ba3c43bdf944be42117b2a2841f33acb2aef5c3264"
+      },
+      "treeHash": "3071a5a1bd44ca31e9a1043daeea58be7a30c5a8"
+    },
+    {
+      "at": "2026-12-24T10:23:36.922Z",
+      "gates": [
+        {
+          "checks": [
+            {
+              "command": "claude -p {prompt} --tools Read,Grep,Glob --permission-mode dontAsk --strict-mcp-config --model opus",
+              "durationMs": 78362,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "review:claude",
+              "ok": true,
+              "outputSha256": "452b6d9bc43c65882b73fe2be206f906080f0682e5640284448e414f2bdd9427",
+              "outputTail": "{\"verdict\":\"pass\",\"findings\":[{\"severity\":\"minor\",\"file\":\"packages/ariadne/docs/design.md\",\"line\":562,\"summary\":\"The docs say that a task the branch pushed since the fork always stays selected (reference.md:817 and the task design say the same), but broughtInUnchanged (local.ts:79) does not guarantee that. If a branch pushes a blocked task, the base branch squash-merges it with an identical record, and the branch then merges the base back, the squash matches HEAD and sameFiles(owned, held) is true. The task is then left out unless it is the active one. This matches AC-2 and what --base selects, so only the prose is wrong: it should except a task whose version a different newest boundary commit also holds. No test covers this case.\"},{\"severity\":\"info\",\"file\":\"packages/ariadne/docs/design.md\",\"line\":562,\"summary\":\"The new sentences were inserted before 'That covers the first push of a branch without an upstream, ...'. 'That' used to refer to the unpushed-commit range rule, but now follows the sentence about the merged side's own pull request, so it reads as if it refers to that. Move the new text after that sentence, or name the range rule explicitly.\"},{\"severity\":\"info\",\"file\":null,\"line\":null,\"summary\":\"This review read the code, tests and docs and traced the fixtures by hand. It could not run commands, so the contract's checks and invariants (bun test, bun check, biome, lint:size) were not executed here.\"}]}",
+              "timedOut": false
+            }
+          ],
+          "details": [
+            "minor packages/ariadne/docs/design.md:562: The docs say that a task the branch pushed since the fork always stays selected (reference.md:817 and the task design say the same), but broughtInUnchanged (local.ts:79) does not guarantee that. If a branch pushes a blocked task, the base branch squash-merges it with an identical record, and the branch then merges the base back, the squash matches HEAD and sameFiles(owned, held) is true. The task is then left out unless it is the active one. This matches AC-2 and what --base selects, so only the prose is wrong: it should except a task whose version a different newest boundary commit also holds. No test covers this case.",
+            "info packages/ariadne/docs/design.md:562: The new sentences were inserted before 'That covers the first push of a branch without an upstream, ...'. 'That' used to refer to the unpushed-commit range rule, but now follows the sentence about the merged side's own pull request, so it reads as if it refers to that. Move the new text after that sentence, or name the range rule explicitly.",
+            "info: This review read the code, tests and docs and traced the fixtures by hand. It could not run commands, so the contract's checks and invariants (bun test, bun check, biome, lint:size) were not executed here."
+          ],
+          "gate": "review",
+          "ok": true,
+          "summary": "the review agent claude passed the change"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun test packages/ariadne/tests/cli/verify-squash-unfinished.test.ts --timeout 30000",
+              "durationMs": 17116,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "squash-unfinished",
+              "ok": true,
+              "outputSha256": "8aae3390d16d8c751bb6441119647ed6c10334282f1fb3a3dbfd07f57d875d13",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n\n 8 pass\n 0 fail\n 29 expect() calls\nRan 8 tests across 1 file. [17.10s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/cli/verify-finished-window.test.ts packages/ariadne/tests/cli/verify-unpushed.test.ts packages/ariadne/tests/cli/verify-pushed-merges.test.ts packages/ariadne/tests/cli/verify-coverage.test.ts packages/ariadne/tests/cli/verify-push.test.ts packages/ariadne/tests/cli/verify-push-findings.test.ts packages/ariadne/tests/cli/verify-push-docs.test.ts --timeout 30000",
+              "durationMs": 140443,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "verify-local",
+              "ok": true,
+              "outputSha256": "2d80aebe649c0eb39e483bfe32b9fd78b6cf828b0dbe877ad4347e9366da3f9a",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n\n 69 pass\n 0 fail\n 379 expect() calls\nRan 69 tests across 7 files. [140.43s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/cli/verify.test.ts packages/ariadne/tests/cli/verify-shapes.test.ts packages/ariadne/tests/cli/verify-recompute.test.ts packages/ariadne/tests/cli/verify-unfinished.test.ts packages/ariadne/tests/cli/verify-forgery.test.ts packages/ariadne/tests/cli/verify-deleted.test.ts packages/ariadne/tests/cli/verify-merged-ref.test.ts packages/ariadne/tests/cli/scope-ari-paths.test.ts packages/ariadne/tests/memory/verify.test.ts --timeout 30000",
+              "durationMs": 243046,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "verify-unchanged",
+              "ok": true,
+              "outputSha256": "0eae0f47683d79fb3289b12ff9d026fcf8868443a13499542757477b123086b7",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n\n 126 pass\n 0 fail\n 492 expect() calls\nRan 126 tests across 9 files. [243.03s]",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "checks",
+          "ok": true,
+          "summary": "3 of 3 checks passed"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun check",
+              "durationMs": 135,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[0]",
+              "ok": true,
+              "outputSha256": "4b013c6c55d7431c4b2c9a806ed579d18b11fcbe0dab32011e4bc32a8418ee70",
+              "outputTail": "note: tsconfig.json has no files of its own. Checked the projects it references, like tsc -b.\n✓ No type errors in 1,643 files across 7 projects [240.96ms]",
+              "timedOut": false
+            },
+            {
+              "command": "bun biome check packages/ariadne",
+              "durationMs": 306,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[1]",
+              "ok": true,
+              "outputSha256": "1ee44353250a1d51cc72ff1470d2f9900c18fd62155585ea3f6b43b8d6be4674",
+              "outputTail": "Checked 691 files in 240ms. No fixes applied.",
+              "timedOut": false
+            },
+            {
+              "command": "bun run lint:size",
+              "durationMs": 105,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[2]",
+              "ok": true,
+              "outputSha256": "a4a720c381eca557a648d40313814a987c48ac7731d3015a6972602b844f30db",
+              "outputTail": "$ bun tools/scripts/check-file-size.ts\nChecked 1394 tracked TypeScript files; none exceeds 1000 lines.",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "invariants",
+          "ok": true,
+          "summary": "3 of 3 invariants passed"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "7 changed files inside the scope"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "locked",
+          "ok": true,
+          "summary": "19 locked files unchanged"
+        }
+      ],
+      "stage": "review",
+      "testHashes": {
+        "packages/ariadne/tests/cli/verify-squash-unfinished.test.ts": "1fd8657ac92a45d987cba9ba3c43bdf944be42117b2a2841f33acb2aef5c3264"
+      },
+      "treeHash": "3071a5a1bd44ca31e9a1043daeea58be7a30c5a8"
+    }
+  ],
+  "gatesHash": "8df452e3eacb7c84eaedfe04a1f297cb4f01dfcbb823373de3783173e1972122",
+  "history": [
+    {
+      "at": "2026-12-24T07:54:54.166Z",
+      "by": null,
+      "detail": null,
+      "stage": null,
+      "type": "created"
+    },
+    {
+      "at": "2026-12-24T07:58:18.487Z",
+      "by": null,
+      "detail": null,
+      "stage": null,
+      "type": "ready"
+    },
+    {
+      "at": "2026-12-24T07:58:27.427Z",
+      "by": null,
+      "detail": "1d9acd9efc67682e463bde58edb44395ba8a2862",
+      "stage": null,
+      "type": "started"
+    },
+    {
+      "at": "2026-12-24T08:04:02.824Z",
+      "by": null,
+      "detail": "attempt 1 of 4: review",
+      "stage": "design",
+      "type": "failed"
+    },
+    {
+      "at": "2026-12-24T08:07:37.348Z",
+      "by": null,
+      "detail": "attempt 2 of 4: review",
+      "stage": "design",
+      "type": "failed"
+    },
+    {
+      "at": "2026-12-24T08:10:53.105Z",
+      "by": null,
+      "detail": null,
+      "stage": "design",
+      "type": "advanced"
+    },
+    {
+      "at": "2026-12-24T10:15:31.145Z",
+      "by": null,
+      "detail": null,
+      "stage": "implement",
+      "type": "advanced"
+    },
+    {
+      "at": "2026-12-24T10:23:36.922Z",
+      "by": null,
+      "detail": null,
+      "stage": "review",
+      "type": "done"
+    }
+  ],
+  "id": "judge-a-pushed-squash-that-left-a-task",
+  "journalStats": {
+    "check": 3,
+    "done": 5,
+    "failedAttempts": 2,
+    "foldedDigest": 251652262436058
+  },
+  "knowledgeUsed": [],
+  "lastFailure": null,
+  "lockHashes": {
+    "packages/ariadne/tests/cli/scope-ari-paths.test.ts": "7fdf4ae39ca3dac9f8c3a0f8add767b2ccbfb03aaf20b208c3ac661801f386e1",
+    "packages/ariadne/tests/cli/verify-coverage.test.ts": "4bd61119d2251f436f531709a9a2b05aabb63cbd7d0288bd89de4a0207143457",
+    "packages/ariadne/tests/cli/verify-deleted.test.ts": "02692c1964ee0bad6f6a9d8da4ba0e20e70793b03c70e6478a16ebfeac2116fc",
+    "packages/ariadne/tests/cli/verify-finished-window.test.ts": "d3c55eb40e4dceff83bf4f3e57e97f4c8546022872c2a6eb63f0a9c49da96bce",
+    "packages/ariadne/tests/cli/verify-forgery.test.ts": "73ee38f38ee2dd904658c7e653bc3cc47cabc5ae8c29c5c41b91617bdf7af9f0",
+    "packages/ariadne/tests/cli/verify-merged-ref.test.ts": "d4d42bdfd988803d3ccc75efc4375ba92e96f05983a2c6a7dcfe82cf7febaad6",
+    "packages/ariadne/tests/cli/verify-push-docs.test.ts": "d9089b2bcd5002180bf520e523c4c7b40a2793d2556ad50158dfaf2dbf831366",
+    "packages/ariadne/tests/cli/verify-push-findings.test.ts": "6e251c30a345c5abc79f73d5f5c8fbfa36ae1c739cdfe21c975e865b9d445019",
+    "packages/ariadne/tests/cli/verify-push.test.ts": "6e078b6c2d134853a783c13504f9d163248456c2e4ea99a5f7b10dd763f5c8d3",
+    "packages/ariadne/tests/cli/verify-pushed-merges.test.ts": "c9c8c84569ea06173164cb18e95e02dbc794d8eafcbb4cd9467ceebd3c8b78fb",
+    "packages/ariadne/tests/cli/verify-recompute.test.ts": "31ad29a7e70c037c7c97e318480845b1903a7d058f43ab4f6855d5b01eff6554",
+    "packages/ariadne/tests/cli/verify-shapes.test.ts": "cb2fa60ce9c69e8e46f9457e8bf1bfced4ce9c0749805720621eeefb76d4146b",
+    "packages/ariadne/tests/cli/verify-unfinished.test.ts": "ae407027efeff4d1dc29a8ada7821a38c552b797f6c99b464a84df7445ec9b0b",
+    "packages/ariadne/tests/cli/verify-unpushed.test.ts": "981738a0d618fb6d1196f502e1db4304770171c1203f4bd635f56f846e492334",
+    "packages/ariadne/tests/cli/verify.test.ts": "06eee1dbfaed228557975a0d64a60e393a1b2f4c5b41c349cd39bc00dc747e6b",
+    "packages/ariadne/tests/helpers/cli.ts": "ae34c58f53cdc5f21f20d9ef1c1b5a73c54871298ba9bda68b8cb8d7b8ca6694",
+    "packages/ariadne/tests/helpers/git-repo.ts": "953ee7bdc01b6931d05d8ceff408b47b478c6cc7023d3edfbbd992f2ef922594",
+    "packages/ariadne/tests/helpers/verify.ts": "d6543c79c4614d0ff9e200073ab374d84734875b78a26e9f8ac4b23621b01c1d",
+    "packages/ariadne/tests/memory/verify.test.ts": "88365c0d5050b88f7569e1e25b2e49b35557468af887df399fd0c8ac1f2ad5d1"
+  },
+  "notes": [],
+  "question": null,
+  "stage": 2,
+  "stageTestHashes": {
+    "packages/ariadne/tests/cli/verify-squash-unfinished.test.ts": "1fd8657ac92a45d987cba9ba3c43bdf944be42117b2a2841f33acb2aef5c3264"
+  },
+  "status": "done"
+}

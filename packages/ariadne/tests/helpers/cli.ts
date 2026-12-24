@@ -1,27 +1,31 @@
 import { chmodSync, existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { runProcess } from "@r5n/cli-core/testing";
-import { REVOKE_WORD } from "../../src/commands/approve-confirm";
 import type { TestRepo } from "./git-repo";
 import { type ContractFields, contractText } from "./tasks";
 
 export type AriResult = { exitCode: number; stdout: string; stderr: string };
 export type AriOptions = { stdin?: string; cwd?: string; env?: Record<string, string> };
+export type ChildExit = { exitCode: number | null; signalCode?: NodeJS.Signals | number };
 
 const EXECUTABLE_MODE = 0o755;
 const RUN_VARIABLE = "ARI_RUN";
-const VALUE_OPTIONS: ReadonlySet<string> = new Set(["--answer", "--reason", "--onto"]);
+const YES = "y";
 
 export const CLI_ENTRY = join(import.meta.dir, "..", "..", "src", "cli.ts");
 export const TERMINAL_ENTRY = join(import.meta.dir, "terminal-entry.ts");
 
+export function exitCodeOf({ exitCode, signalCode }: ChildExit): number {
+  if (exitCode !== null) return exitCode;
+  throw new Error(`The child process was ended by ${signalCode ?? "an unknown signal"}`);
+}
+
 export async function ari(repo: TestRepo, args: readonly string[], options: AriOptions = {}): Promise<AriResult> {
-  const typed = typedConfirmation(args);
-  if (typed === null) return ariWithoutTerminal(repo, args, options);
+  if (!confirms(args)) return ariWithoutTerminal(repo, args, options);
   return runProcess([process.execPath, TERMINAL_ENTRY, ...args], {
     cwd: options.cwd ?? repo.root,
     env: { ...cliEnv(repo), ...options.env },
-    stdin: options.stdin ?? typed,
+    stdin: options.stdin ?? YES,
   });
 }
 
@@ -37,19 +41,10 @@ export async function ariWithoutTerminal(
   });
 }
 
-function typedConfirmation(args: readonly string[]): string | null {
-  if (args[0] !== "approve") return null;
-  const revoke = args.includes("--revoke");
+function confirms(args: readonly string[]): boolean {
+  if (args[0] !== "approve") return false;
   const yes = args.includes("--yes") || args.includes("-y");
-  if (args.includes("--config") && (!revoke || yes)) return null;
-  return `${revoke ? REVOKE_WORD : (firstPositional(args.slice(1)) ?? "")}\n`;
-}
-
-function firstPositional(args: readonly string[]): string | undefined {
-  const [word, ...rest] = args;
-  if (word === undefined) return undefined;
-  if (VALUE_OPTIONS.has(word)) return firstPositional(rest.slice(1));
-  return word.startsWith("-") ? firstPositional(rest) : word;
+  return !args.includes("--config") || (args.includes("--revoke") && !yes);
 }
 
 export function spawnAri(

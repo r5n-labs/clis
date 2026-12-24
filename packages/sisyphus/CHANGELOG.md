@@ -1,5 +1,215 @@
 # @r5n/sisyphus
 
+## ✨ 0.17.0 (2026-12-24)
+
+### 🪨 Features
+
+- [`93625fd`](https://github.com/r5n-labs/clis/commit/93625fd) feat(sisyphus): release native binaries as lockstep units with prebuilt platform packages (#213)
+  <details>
+  <summary>Details</summary>
+
+  * feat(sisyphus): discover release units from the config
+  
+  Native CLIs ship through npm as a launcher package with one package per
+  platform, and their manifests live outside the workspaces. A release unit
+  names those manifests under one root so sisyphus can treat them as one
+  package: one stone, one changelog at the root, every commit under the root
+  and one node in the dependents graph. The unit is named after its launcher,
+  the last member, and its members never enter the package map.
+  
+  This adds the validated units config, the domain type, discovery in the
+  workspace scanner and the routing of commits and changelogs through the
+  unit root. No release step changes yet.
+  
+  * feat(sisyphus): write release unit versions in lockstep
+  
+  A release unit keeps its version in every member manifest, in the exact
+  pins between members and in files such as package.blood. Writing only
+  the launcher would publish a launcher that pins platform versions that
+  never reach the registry.
+  
+  The version writer now moves every one of those locations together,
+  after checking that they all agreed on the old version, and records
+  each original for rollback. Member manifests and version files become
+  release-owned files, so the release commit, roll --pr and the dirt
+  checks cover them. A roll refuses a unit that is out of lockstep before
+  it changes anything, and publish-only refuses one whose files disagree
+  with currentRelease through ReleaseVersionMismatch.
+  
+  * feat(sisyphus): tag and order release unit members
+  
+  A release unit ships every member to npm, so each member needs its own
+  npm operation, artifact, registry and tag, and the launcher must come
+  after the platform packages it pins. The provider release describes the
+  product and stays one release for the launcher.
+  
+  The release now expands a unit into its members at the release
+  boundary: the ledger, tags, pushes, npm operations and reports see the
+  members in configured order with the launcher last, while changelogs,
+  commit messages, stones and provider releases keep the unit. Ledger
+  entries that the launcher's provider release covers carry an optional
+  releasedBy, so completion still requires a provider release for every
+  other package; ledgers without it parse as before. Resume regroups the
+  members into their unit and refuses when the configured unit no longer
+  matches what the ledger recorded.
+  
+  * feat(sisyphus): take release unit artifacts from prebuilt tarballs
+  
+  A release unit's platform packages carry native binaries that only
+  their own runners can build, so the release job cannot build and pack
+  them like a workspace package. It still has to guarantee that what it
+  publishes is each member at the release version, made from the release
+  commit, recorded before anything is published, and published with the
+  launcher last.
+  
+  An npm release of a unit now skips the per-package build and npm pack:
+  it removes the unit's declared outputs, runs the unit's prebuilt
+  command once with SIS_PREBUILT_DIR, refuses when the command changed
+  tracked source, and records the one tarball per member whose packed
+  name, version and member pins match the release. The members publish
+  in their configured order, so a failed platform package leaves the
+  launcher unpublished until roll --resume finishes the rest. The unit's
+  outputs join the declared build outputs, and the preflight, dry run
+  and publish-only stop early when SIS_PREBUILT_DIR names no directory.
+  
+  * ci: build release unit binaries in the release workflow
+  
+  Sisyphus can publish a release unit from prebuilt tarballs, but nothing
+  built the binaries, and Atlas's need the pinned Blood toolchain on each
+  native runner while the publish must stay in release.yml, where npm
+  trusted publishing is bound.
+  
+  A Release plan job reads the released units from currentRelease, a
+  binaries matrix tests and builds each platform binary on its own runner
+  with a freshly downloaded, digest-checked Blood (never a cached one,
+  which another job could have written), and uploads it with a sidecar
+  naming the commit and digest. The release job checks every sidecar
+  against the release commit, exports SIS_PREBUILT_DIR and publishes as
+  before.
+  
+  npm-bootstrap-placeholder.ts gives a person the one step trusted
+  publishing cannot do: it reserves a new package name with a deprecated
+  0.0.0 under the bootstrap dist-tag and prints the publisher settings.
+  Ariadne Verify installs npm 11, because the release unit tests that the
+  contracts check pack and publish with it.
+  </details>
+
+### 🪨 Chores
+
+- [`3ba552c`](https://github.com/r5n-labs/clis/commit/3ba552c) chore(deps): bump the dependencies group across 1 directory with 7 updates (#206)
+  <details>
+  <summary>Details</summary>
+
+  * chore(deps): bump the dependencies group across 1 directory with 7 updates
+  
+  Bumps the dependencies group with 7 updates in the / directory:
+  
+  | Package | From | To |
+  | --- | --- | --- |
+  | [@biomejs/biome](https://github.com/biomejs/biome/tree/HEAD/packages/@biomejs/biome) | `2.6.10` | `2.6.11` |
+  | [@types/bun](https://github.com/DefinitelyTyped/DefinitelyTyped/tree/HEAD/types/bun) | `1.4.5` | `1.5.0` |
+  | [@types/react](https://github.com/DefinitelyTyped/DefinitelyTyped/tree/HEAD/types/react) | `19.3.3` | `19.3.4` |
+  | [gettext-parser](https://github.com/smhg/gettext-parser) | `10.0.1` | `10.0.4` |
+  | [lefthook](https://github.com/evilmartians/lefthook) | `2.3.2` | `2.3.3` |
+  | [typescript](https://github.com/microsoft/TypeScript) | `7.0.2` | `7.1.2` |
+  | [web-tree-sitter](https://github.com/tree-sitter/tree-sitter/tree/HEAD/lib/binding_web) | `0.27.2` | `0.27.3` |
+  
+  
+  
+  Updates `@biomejs/biome` from 2.6.10 to 2.6.11
+  - [Release notes](https://github.com/biomejs/biome/releases)
+  - [Changelog](https://github.com/biomejs/biome/blob/main/CHANGELOG_v1.md)
+  - [Commits](https://github.com/biomejs/biome/commits/@biomejs/biome@2.6.11/packages/@biomejs/biome)
+  
+  Updates `@types/bun` from 1.4.5 to 1.5.0
+  - [Release notes](https://github.com/DefinitelyTyped/DefinitelyTyped/releases)
+  - [Commits](https://github.com/DefinitelyTyped/DefinitelyTyped/commits/HEAD/types/bun)
+  
+  Updates `@types/react` from 19.3.3 to 19.3.4
+  - [Release notes](https://github.com/DefinitelyTyped/DefinitelyTyped/releases)
+  - [Commits](https://github.com/DefinitelyTyped/DefinitelyTyped/commits/HEAD/types/react)
+  
+  Updates `gettext-parser` from 10.0.1 to 10.0.4
+  - [Release notes](https://github.com/smhg/gettext-parser/releases)
+  - [Changelog](https://github.com/smhg/gettext-parser/blob/main/CHANGELOG.md)
+  - [Commits](https://github.com/smhg/gettext-parser/compare/v10.0.1...v10.0.4)
+  
+  Updates `lefthook` from 2.3.2 to 2.3.3
+  - [Release notes](https://github.com/evilmartians/lefthook/releases)
+  - [Changelog](https://github.com/evilmartians/lefthook/blob/master/CHANGELOG.md)
+  - [Commits](https://github.com/evilmartians/lefthook/compare/v2.3.2...v2.3.3)
+  
+  Updates `typescript` from 7.0.2 to 7.1.2
+  - [Release notes](https://github.com/microsoft/TypeScript/releases)
+  - [Commits](https://github.com/microsoft/TypeScript/compare/v7.0.2...v7.1.2)
+  
+  Updates `web-tree-sitter` from 0.27.2 to 0.27.3
+  - [Release notes](https://github.com/tree-sitter/tree-sitter/releases)
+  - [Commits](https://github.com/tree-sitter/tree-sitter/commits/v0.27.3/lib/binding_web)
+  
+  ---
+  updated-dependencies:
+  - dependency-name: "@biomejs/biome"
+    dependency-version: 2.6.11
+    dependency-type: direct:production
+    update-type: version-update:semver-patch
+    dependency-group: dependencies
+  - dependency-name: "@types/bun"
+    dependency-version: 1.5.0
+    dependency-type: direct:production
+    update-type: version-update:semver-minor
+    dependency-group: dependencies
+  - dependency-name: "@types/react"
+    dependency-version: 19.3.4
+    dependency-type: direct:production
+    update-type: version-update:semver-patch
+    dependency-group: dependencies
+  - dependency-name: gettext-parser
+    dependency-version: 10.0.4
+    dependency-type: direct:production
+    update-type: version-update:semver-patch
+    dependency-group: dependencies
+  - dependency-name: lefthook
+    dependency-version: 2.3.3
+    dependency-type: direct:production
+    update-type: version-update:semver-patch
+    dependency-group: dependencies
+  - dependency-name: typescript
+    dependency-version: 7.1.2
+    dependency-type: direct:production
+    update-type: version-update:semver-minor
+    dependency-group: dependencies
+  - dependency-name: web-tree-sitter
+    dependency-version: 0.27.3
+    dependency-type: direct:production
+    update-type: version-update:semver-patch
+    dependency-group: dependencies
+  ...
+  
+  Signed-off-by: dependabot[bot] <support@github.com>
+  
+  * fix(deps): adopt the Biome, TypeScript and Bun types bump
+  
+  Dependabot's bump to Biome 2.6.11, TypeScript 7.1.2 and @types/bun 1.5.0
+  failed Lint, Type Check and Build. Biome now prints short unions on one
+  line, so six files are reformatted. @types/bun 1.5.0 types a spawnSync
+  exit code as number | null, null when a signal ended the child, so the
+  startup probe now reports which signal ended a --version run instead of
+  an exit code of null, and the test helpers throw on a signal-ended child
+  so their callers keep a numeric exit code.
+  
+  ---------
+  
+  Signed-off-by: dependabot[bot] <support@github.com>
+  Co-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>
+  Co-authored-by: Ice <chillios@duck.com>
+  Co-authored-by: Ice <17621507+ice-chillios@users.noreply.github.com>
+  </details>
+
+### Dependency updates
+- `@r5n/cli-core` 0.8.2 → 0.8.3
+- `@r5n/tools` 0.8.0 → 0.9.0
+
 ## 🐛 0.16.3 (2026-12-23)
 
 ### 🪨 Build

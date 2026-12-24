@@ -1,5 +1,4 @@
-import { createInterface } from "node:readline";
-import { Exit, FAILURE_EXIT_CODE } from "@r5n/cli-core";
+import { Cancel, Exit, FAILURE_EXIT_CODE } from "@r5n/cli-core";
 import { hashContract } from "../domain/contract";
 import { stableStringify } from "../domain/json";
 import { availablePacks, gatesHash, resolvePack } from "../domain/packs";
@@ -8,6 +7,7 @@ import type { AriConfig, Stage, TaskRecord } from "../domain/types";
 import { escapeHidden } from "../domain/visible-text";
 import type { DecisionSigner } from "../services/decisions/recording";
 import { currentStage, reviewedState, scopedTestHashes } from "../services/gates";
+import { onInterrupt } from "../services/interrupts";
 import { fileHashes, mergeBase, resolveCommit } from "../services/repo";
 import { listProjectPacks, readConfig, readTask, type StoredTask } from "../services/store";
 
@@ -19,12 +19,13 @@ export type PendingDecision =
 type DecisionTask = StoredTask & { config: AriConfig; stage: Stage | null };
 type FrozenPart = "contract" | "gates" | "locks" | "tests" | "base" | "artifacts" | "tree";
 type FrozenState = Partial<Record<FrozenPart, string | null>>;
-type Confirmation = { expected: string; word: string; kept: string; lines: readonly string[] };
-
-export const TASK_ID_WORD = "the task id";
-export const REVOKE_WORD = "revoke";
+type Confirmation = { question: string; kept: string; lines: readonly string[] };
 
 const FURTHER_LINE = "\n    ";
+const YES_KEYS: ReadonlySet<string> = new Set(["y", "Y"]);
+const ANSWER_CHOICES = "[y/N] ";
+const TYPE_AHEAD_MS = 100;
+const PRINTABLE_KEY = /^\P{C}$/u;
 const NOTHING_RECORDED = "nothing was recorded";
 const TRUST_KEPT = "the trust record was kept";
 const UNFROZEN: FrozenHashes = { contractHash: "", gatesHash: null, lockHashes: {}, stageTestHashes: {} };
@@ -39,11 +40,11 @@ const FROZEN_CHANGES: Record<FrozenPart, string> = {
   tree: "the working tree changed",
 };
 
-export function requireDecisionTerminal(form: string, word: string): void {
+export function requireDecisionTerminal(form: string): void {
   if (process.stdin.isTTY === true && process.stdout.isTTY === true) return;
   throw new Exit(
     "'ari approve' records a person's decision and needs a terminal: stdin and stdout must both be terminals",
-    `A person runs '${form}' in a terminal and types ${word} when asked`,
+    `A person runs '${form}' in a terminal and answers y when asked`,
     FAILURE_EXIT_CODE,
     { tag: "ApproveNeedsTerminal" },
   );
@@ -59,7 +60,7 @@ export async function confirmTaskDecision(
   const signer = await prepareSigner();
   const frozen = await frozenState(root, decision, before);
   const lines = [...summary(decision, before), ...(signer === null ? [] : [signer.summary])];
-  await confirmTyped({ expected: decision.id, kept: NOTHING_RECORDED, lines, word: TASK_ID_WORD });
+  await confirmYes({ kept: NOTHING_RECORDED, lines, question: question(decision, before) });
   const after = readDecisionTask(root, decision);
   requireUnchanged(decision.id, basisChange(before.task.record, after.task.record));
   requireUnchanged(decision.id, frozenChange(frozen, await frozenState(root, decision, after)));
@@ -68,7 +69,7 @@ export async function confirmTaskDecision(
 
 export async function confirmRevoke(root: string): Promise<void> {
   const lines = [`Forget the trust record of ${root}.`];
-  await confirmTyped({ expected: REVOKE_WORD, kept: TRUST_KEPT, lines, word: REVOKE_WORD });
+  await confirmYes({ kept: TRUST_KEPT, lines, question: `Forget the trust record of ${root}?` });
 }
 
 function readDecisionTask(root: string, decision: PendingDecision): DecisionTask {
@@ -139,39 +140,74 @@ function summary(decision: PendingDecision, { stage, task }: DecisionTask): stri
   }
 }
 
-async function confirmTyped({ expected, kept, lines, word }: Confirmation): Promise<void> {
-  process.stderr.write([...lines.map(visibleLine), `Type ${word} to confirm: `].join("\n"));
-  const typed = await readLine();
-  if (typed === expected) return;
-  if (typed === null) process.stderr.write("\n");
-  const reason =
-    typed === null ? `The input ended before "${expected}" was typed` : `The typed text is not "${expected}"`;
-  throw new Exit(`${reason}, so ${kept}`, `Run the command again and type ${expected} exactly`, FAILURE_EXIT_CODE, {
-    tag: "ApproveNotConfirmed",
-  });
+function question(decision: PendingDecision, { stage }: DecisionTask): string {
+  switch (decision.kind) {
+    case "stage":
+      return `Approve stage ${stage?.name ?? ""} of "${decision.id}"?`;
+    case "answer":
+      return `Record this answer to "${decision.id}"?`;
+    case "contract":
+      return `Accept the changed contract of "${decision.id}"?`;
+  }
+}
+
+async function confirmYes({ kept, lines, question: asked }: Confirmation): Promise<void> {
+  const key = await askForKey(`${[...lines, asked].map(visibleLine).join("\n")} ${ANSWER_CHOICES}`);
+  process.stderr.write(`${key !== null && PRINTABLE_KEY.test(key) ? key : ""}\n`);
+  if (key !== null && YES_KEYS.has(key)) return;
+  const message = `Not confirmed, so ${kept}`;
+  process.stderr.write(`${message}\n`);
+  throw new Cancel(message);
 }
 
 function visibleLine(line: string): string {
   return escapeHidden(line).replaceAll("\n", FURTHER_LINE);
 }
 
-function readLine(): Promise<string | null> {
+async function askForKey(prompt: string): Promise<string | null> {
   const input = process.stdin;
-  const reader = createInterface({ input, terminal: false });
-  return new Promise((settle) => {
-    let settled = false;
-    const finish = (line: string | null): void => {
-      if (settled) return;
-      settled = true;
+  const raw = input.isTTY === true && typeof input.setRawMode === "function";
+  const restore = (): void => {
+    if (raw) input.setRawMode(false);
+  };
+  const settled = onInterrupt(restore);
+  try {
+    if (raw) {
+      input.setRawMode(true);
+      await discardTypeAhead(input);
+    }
+    const pressed = readKey(input);
+    process.stderr.write(prompt);
+    return await pressed;
+  } finally {
+    restore();
+    input.pause();
+    settled();
+  }
+}
+
+async function discardTypeAhead(input: NodeJS.ReadStream): Promise<void> {
+  const discard = (): void => undefined;
+  input.on("data", discard);
+  await Bun.sleep(TYPE_AHEAD_MS);
+  input.off("data", discard);
+}
+
+async function readKey(input: NodeJS.ReadStream): Promise<string | null> {
+  if (input.readableEnded) return null;
+  return await new Promise((settle) => {
+    const finish = (key: string | null): void => {
+      input.off("data", pressed);
+      input.off("end", ended);
       input.off("error", ended);
-      reader.close();
-      input.pause();
-      settle(line);
+      settle(key);
     };
+    const pressed = (chunk: Buffer | string): void => finish(String(chunk));
     const ended = (): void => finish(null);
-    reader.once("line", finish);
-    reader.once("close", ended);
+    input.on("data", pressed);
+    input.once("end", ended);
     input.once("error", ended);
+    input.resume();
   });
 }
 

@@ -16,12 +16,11 @@ type DoneResult = {
   budget: number;
   gates: GateResult[];
   next: unknown;
-  sleep: unknown;
 };
 type History = { type: string; stage: string | null }[];
 type LastFailure = { stage: string; treeHash: string; at: string } | null;
 
-const DONE_KEYS = ["attempts", "budget", "gates", "next", "outcome", "sleep", "stage", "task"];
+const DONE_KEYS = ["attempts", "budget", "gates", "next", "outcome", "stage", "task"];
 
 const repo = perTestRepo(() => seededRepo({ "README.md": "# fixture\n" }));
 

@@ -56,16 +56,7 @@ export type MemoryRequest =
   | { kind: "import"; request: ImportRequest };
 
 type Mode =
-  | "search"
-  | "archive"
-  | "unarchive"
-  | "snapshot"
-  | "snapshots"
-  | "restore"
-  | "sleep"
-  | "import"
-  | "notes"
-  | "browse";
+  "search" | "archive" | "unarchive" | "snapshot" | "snapshots" | "restore" | "sleep" | "import" | "notes" | "browse";
 
 const MODES: readonly Mode[] = [
   "search",

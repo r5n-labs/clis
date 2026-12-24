@@ -119,7 +119,7 @@ export class ConfigManager<T extends object> {
   }
 
   private savePath(): string {
-    const target = this.exists() ? fs.realpathSync(this.configPath) : followLinks(this.configPath);
+    const target = followLinks(this.configPath);
     fs.mkdirSync(path.dirname(target), { recursive: true });
     return target;
   }

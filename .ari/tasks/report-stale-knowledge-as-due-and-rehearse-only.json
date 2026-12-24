@@ -1,0 +1,471 @@
+{
+  "approvals": [],
+  "attempts": 0,
+  "base": "57b393596135a2789a0e90c5bd6bafc1870d8459",
+  "contractHash": "3bfbeb0ae807e4e4567f979d9002dd1c6ab39346cc718aecc094333c0fec3bf4",
+  "evidence": [
+    {
+      "at": "2026-12-24T05:27:39.662Z",
+      "gates": [
+        {
+          "checks": [],
+          "details": [],
+          "gate": "artifact",
+          "ok": true,
+          "summary": ".ari/designs/report-stale-knowledge-as-due-and-rehearse-only.md has 9137 bytes, 7 required sections filled, 5 criteria traced"
+        },
+        {
+          "checks": [
+            {
+              "command": "claude -p {prompt} --tools Read,Grep,Glob --permission-mode dontAsk --strict-mcp-config --model opus",
+              "durationMs": 117125,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "review:claude",
+              "ok": true,
+              "outputSha256": "2ce1523a948a903fd3b5dcfdd1cb1a35153eac33aabe17657c210afa8ad769a4",
+              "outputTail": "{\"verdict\":\"pass\",\"findings\":[{\"severity\":\"minor\",\"file\":\".ari/designs/report-stale-knowledge-as-due-and-rehearse-only.md\",\"line\":41,\"summary\":\"AC-3 says the rehearsal looks back over \\\"the same tasks that decay counts\\\", but the two use different records. Decay filters with builtContextPack after consolidateJournals has folded this worktree's journals. rehearsalWindow(tasks, window) would get the unfolded records that check() in sleep-apply.ts:116 reads through storedTasks. A done task whose only context evidence is a leftover journal is therefore counted by decay and dropped from the rehearsal window, and the entries it used stay unprotected. This is rare, because ari done folds its own journal. Either fold the journals before the rehearsal (sleep.ts and sleep-apply.ts are both in scope) or state the exception in the docs.\"},{\"severity\":\"minor\",\"file\":\".ari/designs/report-stale-knowledge-as-due-and-rehearse-only.md\",\"line\":42,\"summary\":\"The docs plan names only the Sleep section of the design and the README's memory paragraph. Two other passages also say the pre-compact pass runs only for a journal or the budget: packages/ariadne/docs/design.md:457 (the snapshot trigger table) and packages/ariadne/README.md:246 (the agent hooks paragraph). Both would contradict the new behaviour and AC-4 if left as they are. The files are in scope, so add these passages to the list and consider pinning them in sleep-churn.test.ts.\"},{\"severity\":\"minor\",\"file\":\".ari/designs/report-stale-knowledge-as-due-and-rehearse-only.md\",\"line\":61,\"summary\":\"The risks do not mention undo. After `ari memory --sleep --undo` gives back a duplicate or decayed entry, `stale` is above zero again, so the next pre-compact hook, which has no setting to turn it off, archives it again. That is the undo loop the previous task removed from ari done, now moved to compaction, and it can put knowledge changes into an active task's working tree. The contract asks for the hooks to archive these entries, so this does not block. The design and the Undo docs should say that an undone entry is archived again unless it is changed or used.\"},{\"severity\":\"info\",\"file\":\".ari/designs/report-stale-knowledge-as-due-and-rehearse-only.md\",\"line\":40,\"summary\":\"The design uses `1 entry waits ...` for a single entry, while AC-2 gives only the form `<n> entries wait to be archived as exact duplicates or by decay`. The singular reads better and keeps the meaning, but a test should cover both forms so the difference from the contract's literal text is deliberate.\"}]}",
+              "timedOut": false
+            }
+          ],
+          "details": [
+            "minor .ari/designs/report-stale-knowledge-as-due-and-rehearse-only.md:41: AC-3 says the rehearsal looks back over \"the same tasks that decay counts\", but the two use different records. Decay filters with builtContextPack after consolidateJournals has folded this worktree's journals. rehearsalWindow(tasks, window) would get the unfolded records that check() in sleep-apply.ts:116 reads through storedTasks. A done task whose only context evidence is a leftover journal is therefore counted by decay and dropped from the rehearsal window, and the entries it used stay unprotected. This is rare, because ari done folds its own journal. Either fold the journals before the rehearsal (sleep.ts and sleep-apply.ts are both in scope) or state the exception in the docs.",
+            "minor .ari/designs/report-stale-knowledge-as-due-and-rehearse-only.md:42: The docs plan names only the Sleep section of the design and the README's memory paragraph. Two other passages also say the pre-compact pass runs only for a journal or the budget: packages/ariadne/docs/design.md:457 (the snapshot trigger table) and packages/ariadne/README.md:246 (the agent hooks paragraph). Both would contradict the new behaviour and AC-4 if left as they are. The files are in scope, so add these passages to the list and consider pinning them in sleep-churn.test.ts.",
+            "minor .ari/designs/report-stale-knowledge-as-due-and-rehearse-only.md:61: The risks do not mention undo. After `ari memory --sleep --undo` gives back a duplicate or decayed entry, `stale` is above zero again, so the next pre-compact hook, which has no setting to turn it off, archives it again. That is the undo loop the previous task removed from ari done, now moved to compaction, and it can put knowledge changes into an active task's working tree. The contract asks for the hooks to archive these entries, so this does not block. The design and the Undo docs should say that an undone entry is archived again unless it is changed or used.",
+            "info .ari/designs/report-stale-knowledge-as-due-and-rehearse-only.md:40: The design uses `1 entry waits ...` for a single entry, while AC-2 gives only the form `<n> entries wait to be archived as exact duplicates or by decay`. The singular reads better and keeps the meaning, but a test should cover both forms so the difference from the contract's literal text is deliberate."
+          ],
+          "gate": "review",
+          "ok": true,
+          "summary": "the review agent claude passed the change"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "0 changed files inside the scope"
+        }
+      ],
+      "stage": "design",
+      "testHashes": {
+        "packages/ariadne/tests/memory/helpers.ts": "0119e20abbe798c4e94fa3cd70919ec2db30df510150e6c16f0ef873330eda9f",
+        "packages/ariadne/tests/memory/memory-state-files.test.ts": "a4498e4c4751a721b6014371ca70e369d6d79899e30e5a782ddc1fd4823c55ae",
+        "packages/ariadne/tests/memory/sleep-churn.test.ts": "988caaaa10ebe72d8b58b5beeb9536d07978cda138ee51d230afbd362390d164",
+        "packages/ariadne/tests/memory/sleep-due.test.ts": "3982a301c3bddbfb2b608c0ac3ba13ec7d0502b0c5f602a83e2cd37b8caf4388",
+        "packages/ariadne/tests/memory/sleep-rehearsal.test.ts": "82e464c76f9d647d9fd42ed7ffdfadf4597ae0471cb8034c5ee3ce7ca2ba5f2a"
+      },
+      "treeHash": "9251011438a211cf95ce5f191692e08c08b555c8"
+    },
+    {
+      "at": "2026-12-24T05:38:46.428Z",
+      "gates": [
+        {
+          "checks": [],
+          "details": [],
+          "gate": "criteria",
+          "ok": true,
+          "summary": "5 criteria bound to existing checks"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun test packages/ariadne/tests/memory/sleep-stale-due.test.ts --timeout 60000",
+              "durationMs": 17178,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "stale",
+              "ok": true,
+              "outputSha256": "30a36a94e85a73bd212c7ac2de05cb2d3a26ce9f38db7f88c8cbc6e2a6748328",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n\n 5 pass\n 0 fail\n 23 expect() calls\nRan 5 tests across 1 file. [17.16s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/memory/sleep-due.test.ts packages/ariadne/tests/memory/memory-state-files.test.ts --timeout 60000",
+              "durationMs": 11679,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "due",
+              "ok": true,
+              "outputSha256": "024c2bb9fc2e1662a2c1e519ddd2d269a61553cf628a5c589efaf86d9cb6759e",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n\n 17 pass\n 0 fail\n 52 expect() calls\nRan 17 tests across 2 files. [11.66s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/memory/sleep-rehearsal.test.ts --timeout 60000",
+              "durationMs": 15415,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "rehearsal",
+              "ok": true,
+              "outputSha256": "202207cbe7cc4f4a5ca2303cffb36ce026b76c341e0b3bc80e2fc25116f2304f",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n\n 8 pass\n 0 fail\n 21 expect() calls\nRan 8 tests across 1 file. [15.39s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/memory/sleep-churn.test.ts --timeout 60000",
+              "durationMs": 10330,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "churn",
+              "ok": true,
+              "outputSha256": "7c72dc62293cbee108d1aadd34b9fdbf4d575a6cf65f172ed4ed351354ae900b",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n\n 5 pass\n 0 fail\n 51 expect() calls\nRan 5 tests across 1 file. [10.31s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/hooks/sleep-on-stop.test.ts packages/ariadne/tests/hooks/memory-events.test.ts packages/ariadne/tests/memory/sleep.test.ts packages/ariadne/tests/memory/sleep-dedup.test.ts packages/ariadne/tests/memory/sleep-undo.test.ts packages/ariadne/tests/memory/sleep-dry-run.test.ts packages/ariadne/tests/memory/knowledge-budget.test.ts packages/ariadne/tests/cli/doctor.test.ts packages/ariadne/tests/cli/command-drift.test.ts --timeout 60000",
+              "durationMs": 208036,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "unchanged",
+              "ok": true,
+              "outputSha256": "a58361546e28106a693c0b954f3236b453feaef2d8e00e11dee02438d4c54aa0",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n\n 123 pass\n 0 fail\n 552 expect() calls\nRan 123 tests across 9 files. [208.02s]",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "checks",
+          "ok": true,
+          "summary": "5 of 5 checks passed"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun check",
+              "durationMs": 413,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[0]",
+              "ok": true,
+              "outputSha256": "821ac3665016d05c424d12bbf15f971492fbd231ecef64ebb1a061ef7dcd353f",
+              "outputTail": "note: tsconfig.json has no files of its own. Checked the projects it references, like tsc -b.\n✓ No type errors in 1,642 files across 7 projects [961.76ms]",
+              "timedOut": false
+            },
+            {
+              "command": "bun biome check packages/ariadne",
+              "durationMs": 788,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[1]",
+              "ok": true,
+              "outputSha256": "34d8bd3cec932ef405b5a0a49c845023e93917ca37ad2c1ea15fbc72f07b987b",
+              "outputTail": "Checked 690 files in 626ms. No fixes applied.",
+              "timedOut": false
+            },
+            {
+              "command": "bun run lint:size",
+              "durationMs": 211,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[2]",
+              "ok": true,
+              "outputSha256": "5d4313e12376cec25dab24c5692fc292689657d13c92e7baa824cb1e3c9382ce",
+              "outputTail": "$ bun tools/scripts/check-file-size.ts\nChecked 1393 tracked TypeScript files; none exceeds 1000 lines.",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "invariants",
+          "ok": true,
+          "summary": "3 of 3 invariants passed"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "16 changed files inside the scope"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "locked",
+          "ok": true,
+          "summary": "9 locked files unchanged"
+        }
+      ],
+      "stage": "implement",
+      "testHashes": {
+        "packages/ariadne/tests/memory/helpers.ts": "9309c13426dac7e5d982f963893a48442ba7bb76ae72e250a5944ed90322cb78",
+        "packages/ariadne/tests/memory/memory-state-files.test.ts": "e88e6079ee5c1b49b9a7978e09baaf049300edf440a45c9d1289624841844cde",
+        "packages/ariadne/tests/memory/sleep-churn.test.ts": "baa9bd6fe4810b7cf7e7275d5ce1f42dcba70aa8adf6c22ef08ccf46dd009fe0",
+        "packages/ariadne/tests/memory/sleep-due.test.ts": "060210c1496792165cd704d5da55f44f42a228c710c445aa04ce50e991752709",
+        "packages/ariadne/tests/memory/sleep-rehearsal.test.ts": "30bd22732c49f556978c6e9c3252a91f31611f4a558a67db7188bef05b391201",
+        "packages/ariadne/tests/memory/sleep-stale-due.test.ts": "c0c9356d8ceb2fe68659e187a52a7e23cb425af3f1ff59b42d6c4f4273176ff2"
+      },
+      "treeHash": "a6bf2cb9fbc0ba7bee741eb0bc01f48aced44c3b"
+    },
+    {
+      "at": "2026-12-24T06:02:17.423Z",
+      "gates": [
+        {
+          "checks": [
+            {
+              "command": "claude -p {prompt} --tools Read,Grep,Glob --permission-mode dontAsk --strict-mcp-config --model opus",
+              "durationMs": 87857,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "review:claude",
+              "ok": true,
+              "outputSha256": "c8b488342a2b8613fd7571eb692e95421574fadaa1d9282f837cec83096a4aa5",
+              "outputTail": "{\"verdict\":\"pass\",\"findings\":[{\"severity\":\"minor\",\"file\":\"packages/ariadne/README.md\",\"line\":246,\"summary\":\"The agent hooks paragraph still gives the old, complete-looking rule for the pre-compaction pass: \\\"when the pass has work (a done task has a journal or the knowledge is over budget)\\\". This change makes that untrue, because a waiting exact duplicate or decayed entry now also triggers the pass. It also contradicts the updated paragraph at line 163, which is why AC-4 still counts as met. Add the stale-entry reason here too.\"},{\"severity\":\"minor\",\"file\":\"packages/ariadne/docs/design.md\",\"line\":457,\"summary\":\"The `pre-compact` row of the snapshot trigger table still says the sleep pass \\\"runs only when it has work of its own, a done task with a journal or knowledge over budget\\\". That contradicts the updated Sleep section (lines 324, 399 and 401), which adds entries waiting to be archived as exact duplicates or by decay. Add the third reason, or drop the list and link to the Sleep section.\"},{\"severity\":\"info\",\"file\":\"packages/ariadne/tests/memory/sleep-stale-due.test.ts\",\"line\":104,\"summary\":\"The quiet case for tasks without a context pack drives only the `pre-compact` hook and does not set `sleepOnStop`. The check that a second hook writes no ledger entry also covers only `pre-compact`. The `stop` hook is therefore not pinned for either half of AC-2. Both hooks go through the same `sleepFromHook` and `sleepWhenPending`, so the risk is low.\"},{\"severity\":\"info\",\"file\":\"packages/ariadne/src/services/sleep.ts\",\"line\":105,\"summary\":\"An entry restored with `ari memory --sleep --undo` or `ari memory <id> --unarchive` comes back with its old `created` date. If it is still an exact duplicate or decayed, it counts as `stale` at once, and the next `pre-compact` hook (or `stop` hook with `sleepOnStop`) outside a run archives it again. This follows from the contract, but the undo documentation could mention it.\"}]}",
+              "timedOut": false
+            }
+          ],
+          "details": [
+            "minor packages/ariadne/README.md:246: The agent hooks paragraph still gives the old, complete-looking rule for the pre-compaction pass: \"when the pass has work (a done task has a journal or the knowledge is over budget)\". This change makes that untrue, because a waiting exact duplicate or decayed entry now also triggers the pass. It also contradicts the updated paragraph at line 163, which is why AC-4 still counts as met. Add the stale-entry reason here too.",
+            "minor packages/ariadne/docs/design.md:457: The `pre-compact` row of the snapshot trigger table still says the sleep pass \"runs only when it has work of its own, a done task with a journal or knowledge over budget\". That contradicts the updated Sleep section (lines 324, 399 and 401), which adds entries waiting to be archived as exact duplicates or by decay. Add the third reason, or drop the list and link to the Sleep section.",
+            "info packages/ariadne/tests/memory/sleep-stale-due.test.ts:104: The quiet case for tasks without a context pack drives only the `pre-compact` hook and does not set `sleepOnStop`. The check that a second hook writes no ledger entry also covers only `pre-compact`. The `stop` hook is therefore not pinned for either half of AC-2. Both hooks go through the same `sleepFromHook` and `sleepWhenPending`, so the risk is low.",
+            "info packages/ariadne/src/services/sleep.ts:105: An entry restored with `ari memory --sleep --undo` or `ari memory <id> --unarchive` comes back with its old `created` date. If it is still an exact duplicate or decayed, it counts as `stale` at once, and the next `pre-compact` hook (or `stop` hook with `sleepOnStop`) outside a run archives it again. This follows from the contract, but the undo documentation could mention it."
+          ],
+          "gate": "review",
+          "ok": true,
+          "summary": "the review agent claude passed the change"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun test packages/ariadne/tests/memory/sleep-stale-due.test.ts --timeout 60000",
+              "durationMs": 38545,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "stale",
+              "ok": true,
+              "outputSha256": "e7a1a32212dfe7ae11805d5aa6967f80615c6783a7a771e83b06f2da3e472860",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n\n 5 pass\n 0 fail\n 23 expect() calls\nRan 5 tests across 1 file. [38.50s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/memory/sleep-due.test.ts packages/ariadne/tests/memory/memory-state-files.test.ts --timeout 60000",
+              "durationMs": 33460,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "due",
+              "ok": true,
+              "outputSha256": "435d070fc924dbce90ce797086c0925b27ff1e2df64ada2a4d96e86ea52fb607",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n\n 17 pass\n 0 fail\n 52 expect() calls\nRan 17 tests across 2 files. [33.43s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/memory/sleep-rehearsal.test.ts --timeout 60000",
+              "durationMs": 17530,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "rehearsal",
+              "ok": true,
+              "outputSha256": "f6070307afd59270c5141b80258f80edcbefff1b17cc3517905d513e070bb8c8",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n\n 8 pass\n 0 fail\n 21 expect() calls\nRan 8 tests across 1 file. [17.50s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/memory/sleep-churn.test.ts --timeout 60000",
+              "durationMs": 16335,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "churn",
+              "ok": true,
+              "outputSha256": "58e6a1414ffc045bee510dacb9c9d6ea3f7b2b862b5f80a0138fa38c90b645fc",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n\n 5 pass\n 0 fail\n 51 expect() calls\nRan 5 tests across 1 file. [16.30s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/hooks/sleep-on-stop.test.ts packages/ariadne/tests/hooks/memory-events.test.ts packages/ariadne/tests/memory/sleep.test.ts packages/ariadne/tests/memory/sleep-dedup.test.ts packages/ariadne/tests/memory/sleep-undo.test.ts packages/ariadne/tests/memory/sleep-dry-run.test.ts packages/ariadne/tests/memory/knowledge-budget.test.ts packages/ariadne/tests/cli/doctor.test.ts packages/ariadne/tests/cli/command-drift.test.ts --timeout 60000",
+              "durationMs": 362050,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "unchanged",
+              "ok": true,
+              "outputSha256": "78d03fb27b7923114369d04b7935d700b45df475967e0d5213d33c14bdca7a34",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n\n 123 pass\n 0 fail\n 552 expect() calls\nRan 123 tests across 9 files. [362.01s]",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "checks",
+          "ok": true,
+          "summary": "5 of 5 checks passed"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun check",
+              "durationMs": 892,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[0]",
+              "ok": true,
+              "outputSha256": "82e972717524decd717b260207e2da02817fb9cf8b438b1485a1f3992b345212",
+              "outputTail": "note: tsconfig.json has no files of its own. Checked the projects it references, like tsc -b.\n✓ No type errors in 1,642 files across 7 projects [2.43s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun biome check packages/ariadne",
+              "durationMs": 3031,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[1]",
+              "ok": true,
+              "outputSha256": "5e56dcb901ca3bed6f2128375ca10246e28237d79825b6a09f1ac1a35928d4dd",
+              "outputTail": "Checked 690 files in 2s. No fixes applied.",
+              "timedOut": false
+            },
+            {
+              "command": "bun run lint:size",
+              "durationMs": 846,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[2]",
+              "ok": true,
+              "outputSha256": "5d4313e12376cec25dab24c5692fc292689657d13c92e7baa824cb1e3c9382ce",
+              "outputTail": "$ bun tools/scripts/check-file-size.ts\nChecked 1393 tracked TypeScript files; none exceeds 1000 lines.",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "invariants",
+          "ok": true,
+          "summary": "3 of 3 invariants passed"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "16 changed files inside the scope"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "locked",
+          "ok": true,
+          "summary": "9 locked files unchanged"
+        }
+      ],
+      "stage": "review",
+      "testHashes": {
+        "packages/ariadne/tests/memory/helpers.ts": "9309c13426dac7e5d982f963893a48442ba7bb76ae72e250a5944ed90322cb78",
+        "packages/ariadne/tests/memory/memory-state-files.test.ts": "e88e6079ee5c1b49b9a7978e09baaf049300edf440a45c9d1289624841844cde",
+        "packages/ariadne/tests/memory/sleep-churn.test.ts": "baa9bd6fe4810b7cf7e7275d5ce1f42dcba70aa8adf6c22ef08ccf46dd009fe0",
+        "packages/ariadne/tests/memory/sleep-due.test.ts": "060210c1496792165cd704d5da55f44f42a228c710c445aa04ce50e991752709",
+        "packages/ariadne/tests/memory/sleep-rehearsal.test.ts": "30bd22732c49f556978c6e9c3252a91f31611f4a558a67db7188bef05b391201",
+        "packages/ariadne/tests/memory/sleep-stale-due.test.ts": "c0c9356d8ceb2fe68659e187a52a7e23cb425af3f1ff59b42d6c4f4273176ff2"
+      },
+      "treeHash": "a6bf2cb9fbc0ba7bee741eb0bc01f48aced44c3b"
+    }
+  ],
+  "gatesHash": "8df452e3eacb7c84eaedfe04a1f297cb4f01dfcbb823373de3783173e1972122",
+  "history": [
+    {
+      "at": "2026-12-24T05:22:31.056Z",
+      "by": null,
+      "detail": null,
+      "stage": null,
+      "type": "created"
+    },
+    {
+      "at": "2026-12-24T05:23:01.308Z",
+      "by": null,
+      "detail": null,
+      "stage": null,
+      "type": "ready"
+    },
+    {
+      "at": "2026-12-24T05:23:01.464Z",
+      "by": null,
+      "detail": "57b393596135a2789a0e90c5bd6bafc1870d8459",
+      "stage": null,
+      "type": "started"
+    },
+    {
+      "at": "2026-12-24T05:27:39.662Z",
+      "by": null,
+      "detail": null,
+      "stage": "design",
+      "type": "advanced"
+    },
+    {
+      "at": "2026-12-24T05:38:46.428Z",
+      "by": null,
+      "detail": null,
+      "stage": "implement",
+      "type": "advanced"
+    },
+    {
+      "at": "2026-12-24T06:02:17.423Z",
+      "by": null,
+      "detail": null,
+      "stage": "review",
+      "type": "done"
+    }
+  ],
+  "id": "report-stale-knowledge-as-due-and-rehearse-only",
+  "journalStats": {
+    "check": 3,
+    "context": 1,
+    "done": 3,
+    "failedAttempts": 0,
+    "foldedDigest": 163533638525353
+  },
+  "knowledgeUsed": [
+    "a-markdown-list-item-s-content",
+    "a-new-ari-install-target-kind",
+    "a-submodule-repository-that-git-keeps",
+    "a-test-that-sigkills-an-ari",
+    "agreed-install-paths-test-ts-changes",
+    "an-embedded-repository-without-a-commit",
+    "an-interrupt-regression-test-for-ari",
+    "ari-cannot-tell-who-sent-a",
+    "ari-covers-the-run-loop-task",
+    "ari-freezes-contracthash-at-ari-task",
+    "ari-s-agent-hooks-refuse-an",
+    "ari-task-new-derives-the-id",
+    "ari-verify-base-and-all-report-2",
+    "ari-verify-base-full-commit-sha",
+    "before-merging-a-release-pr-check",
+    "bun-does-not-order-the-exit",
+    "commits-and-pull-requests-carry-no",
+    "docs-cannot-backtick-the-ari-verify",
+    "git-worktree-remove-refuses-a-locked",
+    "no-source-or-test-file-may",
+    "only-ari-s-state-and-configuration",
+    "plain-ari-verify-local-mode-the",
+    "run-notify-de-duplicates-task-events",
+    "run-the-whole-ariadne-suite-with",
+    "sisyphus-releases-a-package-for-any",
+    "spend-agents-last-run-bun-check",
+    "tests-reach-the-typed-confirmation-of",
+    "the-agent-shell-hook-refuses-every",
+    "the-claude-review-agent-sometimes-prints",
+    "the-command-drift-test-reads-every",
+    "the-queue-agent-s-leader-file",
+    "the-test-preload-sets-protocol-file",
+    "to-pin-which-commands-ari-verify",
+    "when-a-piece-of-work-is",
+    "with-run-notify-set-ari-run"
+  ],
+  "lastFailure": null,
+  "lockHashes": {
+    "packages/ariadne/tests/cli/command-drift.test.ts": "271a4a3df5ac1395367f15c6513bf2627309694778e25411946ddef05b580e2f",
+    "packages/ariadne/tests/cli/doctor.test.ts": "ddb3a8992f5d16ffe9fbcd070c3758f21b6e735959202774ede7d1ce0426960c",
+    "packages/ariadne/tests/hooks/memory-events.test.ts": "631b47b3a794294e298e025127ca5636f9dc94ed878f778a4d89f62390582676",
+    "packages/ariadne/tests/hooks/sleep-on-stop.test.ts": "1e4622fbcdaa08f1bab51c984f4fc1527a04bffd0c69360481a0e56a278e7008",
+    "packages/ariadne/tests/memory/knowledge-budget.test.ts": "aa92ca313ada8760d3591242d3d8b05794932f067e4fce52f6afeb0f8b87c04a",
+    "packages/ariadne/tests/memory/sleep-dedup.test.ts": "e4490c5e521d2d64a0a255d9b6457d103e78f018ac0a7341cddc06259f7eff48",
+    "packages/ariadne/tests/memory/sleep-dry-run.test.ts": "3727f11f4a7854e8358dc24814eb89aace1379bf652384b8ef471dfa51c585f3",
+    "packages/ariadne/tests/memory/sleep-undo.test.ts": "4d47c9b488b0ee1346fe214d098f927142619a17445224d70b3cd0ea7c452a15",
+    "packages/ariadne/tests/memory/sleep.test.ts": "5559917d55d95a899f25e7faac1fa7f6883eaff8e0532ff587028a5a77c49d2e"
+  },
+  "notes": [],
+  "question": null,
+  "stage": 2,
+  "stageTestHashes": {
+    "packages/ariadne/tests/memory/helpers.ts": "9309c13426dac7e5d982f963893a48442ba7bb76ae72e250a5944ed90322cb78",
+    "packages/ariadne/tests/memory/memory-state-files.test.ts": "e88e6079ee5c1b49b9a7978e09baaf049300edf440a45c9d1289624841844cde",
+    "packages/ariadne/tests/memory/sleep-churn.test.ts": "baa9bd6fe4810b7cf7e7275d5ce1f42dcba70aa8adf6c22ef08ccf46dd009fe0",
+    "packages/ariadne/tests/memory/sleep-due.test.ts": "060210c1496792165cd704d5da55f44f42a228c710c445aa04ce50e991752709",
+    "packages/ariadne/tests/memory/sleep-rehearsal.test.ts": "30bd22732c49f556978c6e9c3252a91f31611f4a558a67db7188bef05b391201",
+    "packages/ariadne/tests/memory/sleep-stale-due.test.ts": "c0c9356d8ceb2fe68659e187a52a7e23cb425af3f1ff59b42d6c4f4273176ff2"
+  },
+  "status": "done"
+}

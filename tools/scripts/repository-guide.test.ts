@@ -60,6 +60,31 @@ describe("the root AGENTS.md", () => {
   });
 });
 
+describe("the test timeout in the guides", () => {
+  test("the root guide lets an explicit --timeout win and limits the first-file remark to runs without --parallel", () => {
+    const testing = section(rootGuide, "## Testing");
+    expect(testing).toContain("An explicit `--timeout` wins over `test-setup.ts`'s 30 s default");
+    expect(testing).toContain(
+      "to a multi-file `bun test` without `--parallel`: there Bun applies that default to the first file only",
+    );
+    expect(testing).not.toContain("to any multi-file `bun test`");
+  });
+
+  test("the tools guide names the lookup, its fallback, the 5000 ms exception and the test to run when Bun moves", () => {
+    const bullet = toolsGuide.split("\n").find((line) => line.startsWith("- `scripts/test-timeout.test.ts`"));
+    for (const statement of [
+      "`/proc/self/cmdline`, or `_NSGetArgv` through `bun:ffi` on macOS",
+      "a macOS sandbox, which refuses to start the setuid `ps`, does not hide the flag",
+      "If the lookup fails, the run keeps 30 s whatever `--timeout` says and prints a warning with the reason",
+      "an explicit `--timeout 5000` counts as no flag",
+      "Run this test when you move Bun",
+    ]) {
+      expect(bullet).toContain(statement);
+    }
+    expect(bullet).not.toContain("/bin/ps");
+  });
+});
+
 describe("the tools AGENTS.md", () => {
   test("lists the file-size check in its Commands table", () => {
     expect(tableCells(section(toolsGuide, "## Commands"))).toContain(FILE_SIZE_CELL);
@@ -99,7 +124,9 @@ describe("the CI and release AGENTS.md", () => {
     const ci = section(githubGuide, "## CI");
     for (const statement of [
       "The `Ariadne Verify` job runs `ari verify --base`",
-      "It runs only on pull requests: every change reaches `develop` through a pull request (the repository has no `main` branch)",
+      "It runs on pull requests and on dispatched runs (`workflow_dispatch`), never on pushes: every change reaches `develop` through a pull request (the repository has no `main` branch)",
+      "on a dispatched run the default branch's tip, read anonymously with `git ls-remote`",
+      "takes no base from whoever dispatched it",
       "the release commit, which carries no task",
       "is both the `--base` and the source of the verifier",
       "extracts its tree under `runner.temp`, outside the checkout",
@@ -113,12 +140,48 @@ describe("the CI and release AGENTS.md", () => {
       "`Ariadne Verify` is a required check on `develop`",
       "the `develop only through checked pull requests` ruleset",
       "CI runs on pushes to `main` and `develop`",
+      "so a dispatched run on `develop` never cancels that branch's push run",
     ]) {
       expect(ci).toContain(statement);
     }
     expect(ci).not.toContain("not a required check");
     expect(ci).not.toContain("protect `develop` and `main`");
     expect(ci).not.toContain("does not print yet");
+    expect(ci).not.toContain("It runs only on pull requests");
+  });
+
+  test("lets a contract check the build, which measures each CLI from a fresh process on Linux", () => {
+    const ci = section(githubGuide, "## CI");
+    expect(ci).toContain("a contract may check `bun run build`");
+    expect(ci).not.toContain("no contract may check");
+    expect(ci).not.toContain("counts the build process on Linux");
+  });
+
+  test("says that latest names the placeholder until the first release, and how an interrupted reservation is repaired", () => {
+    const releases = section(githubGuide, "## Releases");
+    for (const statement of [
+      "The registry points `latest` at the first version of a new name whatever `--tag` says",
+      "`latest` names the `0.0.0` placeholder until the first release moves it",
+      "installing the name before then warns only once the placeholder is deprecated",
+      "Ctrl-C ends npm, not the script",
+      "Running the script again for a name whose placeholder is published but not deprecated publishes nothing, deprecates it",
+      "only when its stdin and stdout are terminals",
+    ]) {
+      expect(releases).toContain(statement);
+    }
+    expect(toolsGuide).toContain("For a name whose `0.0.0` is the placeholder without a deprecation");
+    for (const guide of [githubGuide, toolsGuide]) {
+      expect(guide).not.toContain("stays free");
+      expect(guide).not.toContain("names the deprecated `0.0.0`");
+    }
+  });
+
+  test("says that the release keeps its unit binaries as long as the run can wait or be re-run, and why", () => {
+    const releases = section(githubGuide, "## Releases");
+    expect(releases).toContain("their artifacts are kept for 30 days, like `sisyphus-release-state`");
+    expect(releases).toContain(
+      "GitHub lets a job wait that long for its approval and a run be re-run that long after its first attempt",
+    );
   });
 
   test("says that a release commit cancels the Release PR run but never a running Release run", () => {
@@ -140,6 +203,16 @@ describe("the CI and release AGENTS.md", () => {
       "`planned` or `blocked`",
       "gh workflow run release-pr.yml --ref develop",
       "Prepared from",
+      "the release PR's pushes start no workflow",
+      "except `workflow_dispatch` and `repository_dispatch`",
+      'runs `gh workflow run ci.yml --repo "$GITHUB_REPOSITORY" --ref "$RELEASE_BRANCH"`',
+      "which needs `actions: write`",
+      "Only `dispatch-ci` holds `actions: write`, and it runs no checkout or install",
+      "its concurrency group is `ci-workflow_dispatch-refs/heads/sisyphus/release`",
+      "a dispatch never cancels a push run",
+      "before `dispatch-ci` ran leaves the release PR's head commit without checks",
+      "attach to the release PR's head commit",
+      "never with an admin bypass",
     ]) {
       expect(releases).toContain(statement);
     }

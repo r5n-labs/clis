@@ -12,6 +12,7 @@ const OTHER_COMMIT = "fedcba9876543210fedcba9876543210fedcba98";
 const BUDGET = 1_572_864;
 const PERMISSION_BITS = 0o777;
 const EXECUTABLE_MODE = 0o755;
+const ERROR_PREFIX = "::error title=Release unit binaries::";
 const PLATFORMS = ["darwin-arm64", "linux-x64", "linux-arm64"];
 const ATLAS_MEMBERS = [...PLATFORMS.map((platform) => `atlas/npm/atlas-${platform}`), "atlas/npm/atlas"];
 
@@ -67,7 +68,15 @@ function writeArtifact(platform: string, sidecar: Partial<{ sha: string; sha256:
   const content = `binary for ${platform}`;
   write(`artifacts/${name}/${name}`, content);
   const sha256 = createHash("sha256").update(content).digest("hex");
-  write(`artifacts/${name}/${name}.json`, JSON.stringify({ sha: COMMIT, sha256, ...sidecar }));
+  writeSidecar(platform, JSON.stringify({ sha: COMMIT, sha256, ...sidecar }));
+}
+
+function writeSidecar(platform: string, content: string): void {
+  write(`artifacts/atlas-${platform}/atlas-${platform}.json`, content);
+}
+
+function errorLines(stdout: string): string[] {
+  return stdout.split("\n").filter(Boolean);
 }
 
 function verify(commit = COMMIT) {
@@ -134,11 +143,34 @@ describe("release-units.ts verify", () => {
     const result = await verify();
 
     expect(result.exitCode).toBe(1);
-    const errors = result.stdout.split("\n").filter((line) => line.startsWith("::error title=Release unit binaries::"));
+    const errors = errorLines(result.stdout);
     expect(errors).toHaveLength(PLATFORMS.length);
+    for (const line of errors) expect(line).toStartWith(`${ERROR_PREFIX}atlas-`);
     expect(result.stdout).toContain(`atlas-darwin-arm64: built from ${OTHER_COMMIT}, not the release commit ${COMMIT}`);
     expect(result.stdout).toContain("atlas-linux-x64: SHA-256 ");
     expect(result.stdout).toContain("atlas-linux-arm64: the run has no artifact atlas-linux-arm64");
+  });
+
+  test.each([
+    ["is not JSON", '{"sha":'],
+    ["is empty", ""],
+    ["is null", "null"],
+    ["is an array", "[]"],
+    ["is a string", '"sidecar"'],
+    ["names a commit of two lines", JSON.stringify({ sha: "first\nsecond", sha256: "0" })],
+  ])("prints one error line per binary when a sidecar %s", async (_, content) => {
+    writeConfig({ "@r5n/atlas": "0.9.1" });
+    for (const platform of PLATFORMS) writeArtifact(platform);
+    writeSidecar("darwin-arm64", content);
+    writeArtifact("linux-arm64", { sha: OTHER_COMMIT });
+    const result = await verify();
+
+    expect(result.exitCode, result.stderr).toBe(1);
+    const errors = errorLines(result.stdout);
+    expect(errors).toHaveLength(2);
+    expect(errors[0]).toStartWith(`${ERROR_PREFIX}atlas-darwin-arm64: `);
+    expect(errors[1]).toStartWith(`${ERROR_PREFIX}atlas-linux-arm64: built from ${OTHER_COMMIT}`);
+    expect(result.stderr).toBe("");
   });
 
   test("reports usage for a missing argument", async () => {

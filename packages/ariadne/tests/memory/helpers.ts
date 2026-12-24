@@ -10,7 +10,7 @@ import {
   writeKnowledgeEntry,
 } from "../../src/services/store";
 import { addNote, completeStage, startTask } from "../../src/services/workflow";
-import { type AriResult, CLI_ENTRY, cliEnv } from "../helpers/cli";
+import { type AriResult, CLI_ENTRY, cliEnv, exitCodeOf } from "../helpers/cli";
 import { exitFrom } from "../helpers/errors";
 import type { TestRepo } from "../helpers/git-repo";
 import { AT, type ContractFields, clock, readyContract } from "../helpers/tasks";
@@ -21,7 +21,7 @@ export function ari(repo: TestRepo, ...argv: string[]): AriResult {
     env: cliEnv(repo),
     stdin: "ignore",
   });
-  return { exitCode: child.exitCode, stderr: child.stderr.toString(), stdout: child.stdout.toString() };
+  return { exitCode: exitCodeOf(child), stderr: child.stderr.toString(), stdout: child.stdout.toString() };
 }
 
 export function ariJson<T>(repo: TestRepo, ...argv: string[]): { exitCode: number; data: T; stderr: string } {
@@ -96,6 +96,19 @@ export async function doneTask(
 ): Promise<string> {
   const id = await activeTask(repo, basicTask(title, { checks: { works: { run: `test -f ${file}` } } }));
   if (used.length > 0) await recordContextIds(repo, id, used);
+  repo.write(file, "done\n");
+  await finishActive(repo, at);
+  return id;
+}
+
+export async function doneReadingTask(
+  repo: TestRepo,
+  title: string,
+  file: string,
+  at: () => string = clock,
+): Promise<string> {
+  const id = await activeTask(repo, basicTask(title, { checks: { works: { run: `test -f ${file}` } } }));
+  await recordContextIds(repo, id, []);
   repo.write(file, "done\n");
   await finishActive(repo, at);
   return id;

@@ -22,6 +22,9 @@ case $out in
   *) out=$(pwd)/$out ;;
 esac
 mkdir -p "$(dirname -- "$out")"
+if [ "$(uname -s) $(uname -m)" = "Linux x86_64" ]; then
+  export BLOOD_CPU=generic
+fi
 cd "$here"
 "$blood" build --release --opt z --lto full -o "$out"
 size=$(wc -c < "$out" | tr -d ' ')

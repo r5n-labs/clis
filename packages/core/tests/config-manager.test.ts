@@ -25,6 +25,8 @@ const CONCURRENT_WRITERS = 8;
 const KEYS_PER_WRITER = 5;
 const LONG_AGO = new Date(0);
 const CONFIG_WRITER = `${import.meta.dir}/fixtures/config-writer.ts`;
+const CONFIG_REPLACER = `${import.meta.dir}/fixtures/config-replacer.ts`;
+const SAVES_DURING_REPLACEMENT = 500;
 
 function fixture() {
   const root = tempDirectory();
@@ -285,11 +287,32 @@ describe("ConfigManager", () => {
       Bun.spawn([process.execPath, CONFIG_WRITER, path, `w${writer}`, String(KEYS_PER_WRITER)], { stderr: "pipe" }),
     );
 
-    const exitCodes = await Promise.all(writers.map((writer) => writer.exited));
+    const results = await Promise.all(
+      writers.map(async (writer) => ({
+        stderr: await new Response(writer.stderr).text(),
+        exitCode: await writer.exited,
+      })),
+    );
 
-    expect(exitCodes).toEqual(writers.map(() => 0));
+    expect(results).toEqual(writers.map(() => ({ exitCode: 0, stderr: "" })));
     expect(Object.keys(JSON.parse(readFileSync(path, "utf8")))).toHaveLength(CONCURRENT_WRITERS * KEYS_PER_WRITER);
     expect(readdirSync(root)).toEqual(["config.json"]);
+  });
+
+  test("saves while another process keeps replacing the file", async () => {
+    const { path } = fixture();
+    writeFileSync(path, '{"value":"before"}');
+    const config = new ConfigManager(path, { value: "default" });
+    const replacer = Bun.spawn([process.execPath, CONFIG_REPLACER, path], { stdout: "pipe" });
+
+    try {
+      await replacer.stdout.getReader().read();
+      for (let save = 0; save < SAVES_DURING_REPLACEMENT; save += 1) config.set("value", `after ${save}`);
+      expect(replacer.exitCode).toBeNull();
+    } finally {
+      replacer.kill();
+      await replacer.exited;
+    }
   });
 
   test.each([

@@ -128,14 +128,14 @@ describe("the memory fields of the lifecycle commands", () => {
     expect(advanced.snapshot).toBeDefined();
   });
 
-  test("ari done names the sleep pass when it finishes a task", async () => {
+  test("ari done finishes a task without a sleep pass, so its result has no sleep key", async () => {
     const id = await activeTask(repo, basicTask("Small fix", { checks: { works: { run: "test -f src/fix.txt" } } }));
     repo.write("src/fix.txt", "fixed\n");
 
     const finished = await ariJson<{ outcome: string; sleep?: unknown; task: string }>(repo, ["done"]);
 
     expect(finished).toMatchObject({ outcome: "done", task: id });
-    expect(finished.sleep).toBeDefined();
+    expect(Object.keys(finished)).not.toContain("sleep");
   });
 
   test("ari approve --answer names the decision entry it records", async () => {

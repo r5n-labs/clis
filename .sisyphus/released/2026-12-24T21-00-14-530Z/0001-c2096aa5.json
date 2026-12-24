@@ -1,0 +1,20 @@
+{
+  "commits": [
+    {
+      "body": "'ari done' and the stages that an attended 'ari run' settles no longer\nrun the sleep pass, so recording a task never rewrites committed\nknowledge. The pass runs from 'ari memory --sleep', the pre-compact hook\nand the stop hook with knowledge.sleepOnStop. Decay counts only done\ntasks that built a context pack, and so does the --apply rehearsal.\n\nThe due signal gains the reason 'stale', the entries that the pass's\ndeduplication and decay would archive, so the hooks, 'ari doctor',\n--if-due and the install resume still act on duplicates and decay.\n\nBREAKING CHANGE: the 'ari done --json' result no longer has a 'sleep'\nkey; run 'ari memory --sleep --json' for the pass report.",
+      "hash": "1d9acd9",
+      "message": "keep the sleep pass out of ari done and decay only on measured use (#223)",
+      "packages": [
+        "@r5n/ariadne"
+      ],
+      "scope": "ariadne",
+      "subject": "fix(ariadne)!: keep the sleep pass out of ari done and decay only on measured use (#223)",
+      "type": "fix"
+    }
+  ],
+  "id": "0001-c2096aa5",
+  "message": "Breaking changes",
+  "minor": [
+    "@r5n/ariadne"
+  ]
+}

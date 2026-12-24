@@ -1,0 +1,163 @@
+{
+  "approvals": [],
+  "attempts": 0,
+  "base": "fbbb122631a765f28d08978535095c8ee30ce6cd",
+  "contractHash": "7a1ec364e10d1e72f2e6f96a4e3d2ec543037de0ab83e77122d5111cd969a6cf",
+  "evidence": [
+    {
+      "at": "2026-12-24T20:26:49.868Z",
+      "gates": [
+        {
+          "checks": [],
+          "details": [],
+          "gate": "criteria",
+          "ok": true,
+          "summary": "4 criteria bound to existing checks"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun test packages/core/tests/config-manager.test.ts --timeout 60000",
+              "durationMs": 956,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "config",
+              "ok": true,
+              "outputSha256": "d69b70466cbbdca3f8830f7fd18ed5f592d38a86e61166e1b45849d677d2f622",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n│\n▲  Config file corrupted at /private/var/folders/2r/wwv5746n76d079xwrrh8nvfm0000gn/T/core-config-TMlg7E/config.json. Using defaults.\n│\n▲  Config file corrupted at /private/var/folders/2r/wwv5746n76d079xwrrh8nvfm0000gn/T/core-config-7VKtOx/config.json. Using defaults.\n│\n▲  Config file corrupted at /private/var/folders/2r/wwv5746n76d079xwrrh8nvfm0000gn/T/core-config-g9fmE6/config.json. Using defaults.\n│\n▲  Config file corrupted at /private/var/folders/2r/wwv5746n76d079xwrrh8nvfm0000gn/T/core-config-Enwtuo/config.json. Using defaults.\n│\n▲  Config file corrupted at /private/var/folders/2r/wwv5746n76d079xwrrh8nvfm0000gn/T/core-config-gXBZDV/config.json. Using defaults.\n\n 37 pass\n 0 fail\n 117 expect() calls\nRan 37 tests across 1 file. [940.00ms]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/core/tests --timeout 60000",
+              "durationMs": 48329,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "core",
+              "ok": true,
+              "outputSha256": "d707bf822098b2bcb433ed66b5412438d8685bedaf52702402d9aa5a7a1defac",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n│\n▲  Config file corrupted at /private/var/folders/2r/wwv5746n76d079xwrrh8nvfm0000gn/T/core-config-DOnoI5/config.json. Using defaults.\n│\n▲  Config file corrupted at /private/var/folders/2r/wwv5746n76d079xwrrh8nvfm0000gn/T/core-config-rQ755m/config.json. Using defaults.\n│\n▲  Config file corrupted at /private/var/folders/2r/wwv5746n76d079xwrrh8nvfm0000gn/T/core-config-p16NE9/config.json. Using defaults.\n│\n▲  Config file corrupted at /private/var/folders/2r/wwv5746n76d079xwrrh8nvfm0000gn/T/core-config-twPRio/config.json. Using defaults.\n│\n▲  Config file corrupted at /private/var/folders/2r/wwv5746n76d079xwrrh8nvfm0000gn/T/core-config-OykfZN/config.json. Using defaults.\n\n 589 pass\n 0 fail\n 1377 expect() calls\nRan 589 tests across 23 files. [48.31s]",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "checks",
+          "ok": true,
+          "summary": "2 of 2 checks passed"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun check",
+              "durationMs": 429,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[0]",
+              "ok": true,
+              "outputSha256": "e7dda379d29331ddbb9ed7154ca8843721b9d34e5fd0e28c235c4516c3bfab2d",
+              "outputTail": "note: tsconfig.json has no files of its own. Checked the projects it references, like tsc -b.\n✓ No type errors in 1,575 files across 6 projects [943.36ms]",
+              "timedOut": false
+            },
+            {
+              "command": "bun biome check",
+              "durationMs": 2121,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[1]",
+              "ok": true,
+              "outputSha256": "e506ebb0953c5b331e93ffe0bddb64a9ee7a9bfbba52a7673c99d912c04c68ca",
+              "outputTail": "Checked 1472 files in 1521ms. No fixes applied.",
+              "timedOut": false
+            },
+            {
+              "command": "bun run lint:size",
+              "durationMs": 358,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[2]",
+              "ok": true,
+              "outputSha256": "4829f55a388382765622b8a45b961bec07b5614dbded222abfdf1bdeb6c661e9",
+              "outputTail": "$ bun tools/scripts/check-file-size.ts\nChecked 1370 tracked TypeScript files; none exceeds 1000 lines.",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "invariants",
+          "ok": true,
+          "summary": "3 of 3 invariants passed"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "3 changed files inside the scope"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "locked",
+          "ok": true,
+          "summary": "2 locked files unchanged"
+        }
+      ],
+      "stage": "implement",
+      "testHashes": {
+        "packages/core/tests/config-manager.test.ts": "28f203b23e85aac36ffe5aa472d0a07807e164e82f0a101c8dc6001ec743c8cc",
+        "packages/core/tests/fixtures/config-replacer.ts": "59ad712479898efb6ddf749b7e2bb7759ac160f146c4a2a480e7e16cb6b9294c"
+      },
+      "treeHash": "f23fae9706feed3b10b0ee67661eafa312cfad77"
+    }
+  ],
+  "gatesHash": "bccc826a58c1f285945f56c5fde19a0c37d564ad948a69e30145b61dbbf58918",
+  "history": [
+    {
+      "at": "2026-12-24T20:25:14.176Z",
+      "by": null,
+      "detail": null,
+      "stage": null,
+      "type": "created"
+    },
+    {
+      "at": "2026-12-24T20:25:25.519Z",
+      "by": null,
+      "detail": null,
+      "stage": null,
+      "type": "ready"
+    },
+    {
+      "at": "2026-12-24T20:25:41.906Z",
+      "by": null,
+      "detail": "fbbb122631a765f28d08978535095c8ee30ce6cd",
+      "stage": null,
+      "type": "started"
+    },
+    {
+      "at": "2026-12-24T20:26:49.868Z",
+      "by": null,
+      "detail": null,
+      "stage": "implement",
+      "type": "done"
+    }
+  ],
+  "id": "save-configs-on-linux-while-another-process-replaces",
+  "journalStats": {
+    "done": 1,
+    "failedAttempts": 0,
+    "foldedDigest": 264024902418455,
+    "shell": 1
+  },
+  "knowledgeUsed": [],
+  "lastFailure": null,
+  "lockHashes": {
+    "packages/core/src/util/file-lock.ts": "425282de5e39cd6924da68485e52fe648765aa108953a7f0f88a29fffb933d45",
+    "packages/core/src/util/follow-links.ts": "478a460ae02ec79b6780856393d8e0bf6afbb709a1991f48cb09fa42a5b51786"
+  },
+  "notes": [],
+  "question": null,
+  "stage": 0,
+  "stageTestHashes": {
+    "packages/core/tests/config-manager.test.ts": "28f203b23e85aac36ffe5aa472d0a07807e164e82f0a101c8dc6001ec743c8cc",
+    "packages/core/tests/fixtures/config-replacer.ts": "59ad712479898efb6ddf749b7e2bb7759ac160f146c4a2a480e7e16cb6b9294c"
+  },
+  "status": "done"
+}

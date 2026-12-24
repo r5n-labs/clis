@@ -2,11 +2,11 @@ import { describe, expect, test } from "bun:test";
 import { existsSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { runProcess } from "@r5n/cli-core/testing";
-import { approvalAtPrompt, REVOKE_PROMPT, TASK_PROMPT } from "../helpers/approve-prompt";
+import { approvalAtPrompt, CHOICES } from "../helpers/approve-prompt";
 import { type AriResult, ari, ariWithoutTerminal, CLI_ENTRY, cliEnv, expectOk } from "../helpers/cli";
 import { perTestRepo, seededRepo } from "../helpers/git-repo";
 import { RLO } from "../helpers/memory-browser";
-import { CTRL_D, ENTER, inPty } from "../helpers/pty";
+import { CTRL_C, CTRL_D, ENTER, ESCAPE, inPty } from "../helpers/pty";
 import { featureContract, featureDesign, featureTask } from "../helpers/run";
 import { runWithTerminal } from "../helpers/terminal";
 
@@ -23,7 +23,7 @@ const ESCAPED_QUESTION = "Which colour \\u001b[31mred\\u001b[0m?\\u202e\n    Say
 const REASON = "Widen the scope to the docs";
 const NOT_A_TERMINAL = "'ari approve' records a person's decision and needs a terminal";
 const MISSING_PACK = "missing-pack";
-const CONTROL_ECHO = "^D";
+const NOTHING_RECORDED = "Not confirmed, so nothing was recorded";
 const WIDE_SCOPE = 'scope: ["**"]';
 const OTHER_TEST_GLOBS = JSON.stringify({ testGlobs: ["**/*.check.ts"] });
 
@@ -48,10 +48,6 @@ function state(id: string | null): Record<string, unknown> {
 
 function failure(result: AriResult): ErrorDocument["error"] {
   return (JSON.parse(result.stdout) as ErrorDocument).error;
-}
-
-function typedOn(promptLine: string): string {
-  return promptLine.slice(TASK_PROMPT.length).replaceAll(CONTROL_ECHO, "").replaceAll("\b", "").replaceAll("\r", "");
 }
 
 function widenScope(id: string): void {
@@ -146,11 +142,9 @@ describe("ari approve without a terminal", () => {
   test.each(MODES)("refuses %s with ApproveNeedsTerminal and changes nothing", async (_name, prepare) => {
     const { argv, id } = await prepare();
     const before = state(id);
-    const typed = `${id ?? "revoke"}\n`;
-
     const piped = await ariWithoutTerminal(repo, [...argv, "--json"], {
       env: { ARI_TRUST_CONFIG: "1", CI: "true" },
-      stdin: typed,
+      stdin: "y",
     });
     const inputOnly = await runWithTerminal(repo, [...argv, "--json"], { stdin: true, stdout: false });
     const outputOnly = await runWithTerminal(repo, [...argv, "--json"], { stdin: false, stdout: true });
@@ -159,9 +153,9 @@ describe("ari approve without a terminal", () => {
       expect(result.exitCode).toBe(1);
       expect(failure(result)).toMatchObject({ _tag: "ApproveNeedsTerminal", exitCode: 1 });
       expect(failure(result).message).toContain(NOT_A_TERMINAL);
-      expect(result.stderr).not.toContain("to confirm");
+      expect(result.stderr).not.toContain(CHOICES);
     }
-    expect(failure(piped).hint).toContain(id === null ? "types revoke when asked" : "types the task id when asked");
+    expect(failure(piped).hint).toContain("in a terminal and answers y when asked");
     expect(state(id)).toEqual(before);
   });
 
@@ -172,7 +166,7 @@ describe("ari approve without a terminal", () => {
 
     const direct = await runProcess([process.execPath, CLI_ENTRY, "approve", id, "--json"], { cwd: repo.root, env });
     const script = `env -u ARI_RUN "${process.execPath}" "${CLI_ENTRY}" approve ${id} --json`;
-    const unset = await runProcess(["sh", "-c", script], { cwd: repo.root, env, stdin: `${id}\n` });
+    const unset = await runProcess(["sh", "-c", script], { cwd: repo.root, env, stdin: "y" });
 
     expect(failure(direct)._tag).toBe("InsideRun");
     expect(unset.exitCode).toBe(1);
@@ -216,58 +210,92 @@ describe("ari approve without a terminal", () => {
     const shown = await ariWithoutTerminal(repo, ["approve", "--config"], { env: UNTRUSTED });
     expect(shown.exitCode).toBe(1);
     expect(shown.stdout).toContain("agents.builder.command: true {prompt}");
-    expect(shown.stderr).not.toContain("to confirm");
+    expect(shown.stderr).not.toContain(CHOICES);
     expect(listed(join(repo.parent, "home", ".ari", "trust"))).toEqual([]);
 
     const granted = await ariWithoutTerminal(repo, ["approve", "--config", "--yes", "--json"], { env: UNTRUSTED });
     expect(granted.exitCode).toBe(0);
     expect(JSON.parse(granted.stdout)).toMatchObject({ action: "trusted", state: "trusted" });
-    expect(granted.stderr).not.toContain("to confirm");
+    expect(granted.stderr).not.toContain(CHOICES);
   });
 });
 
 describe("ari approve on a terminal", () => {
-  test("approves the stage that it names once the person types the task id", async () => {
+  test.each([["y"], ["Y"]])("approves the stage that it names after one key press of %s", async (key) => {
     const id = await designStage();
 
-    const run = await inPty(repo, ["approve", id], [{ keys: [id, ENTER], shown: TASK_PROMPT }]);
+    const run = await inPty(repo, ["approve", id], [{ keys: [key], shown: CHOICES }]);
 
     expect(run.exitCode).toBe(0);
     expect(run.transcript).toContain(`Approve stage design of "${id}" as Ari Tester.`);
+    expect(run.transcript).toContain(`Approve stage design of "${id}"? ${CHOICES}${key}`);
     expect(run.transcript).toContain(`Approved stage design of "${id}" as Ari Tester`);
     expect(taskRecord(id).approvals).toEqual([expect.objectContaining({ by: "Ari Tester", stage: "design" })]);
   });
 
   test.each([
-    ["another id", ["some-other-task", ENTER], "The typed text is not"],
-    ["an empty line", [ENTER], "The typed text is not"],
-    ["the end of input", [CTRL_D], "The input ended before"],
-  ])("records nothing for %s", async (_name, keys, message) => {
+    ["n", ["n"]],
+    ["N", ["N"]],
+    ["Enter", [ENTER]],
+    ["Escape", [ESCAPE]],
+    ["Ctrl-C", [CTRL_C]],
+    ["Ctrl-D", [CTRL_D]],
+    ["another key", ["x"]],
+    ["the task id", ["approve-the-thing", ENTER]],
+  ])("records nothing and exits 0 for %s", async (_name, keys) => {
     const id = await designStage();
     const before = state(id);
 
-    const run = await inPty(repo, ["approve", id], [{ keys, shown: TASK_PROMPT }]);
+    const run = await inPty(repo, ["approve", id], [{ keys, shown: CHOICES }]);
 
-    expect(run.exitCode).toBe(1);
-    expect(run.transcript).toContain(`${message} "${id}"`);
-    expect(run.transcript).toContain("so nothing was recorded");
+    expect(run.exitCode).toBe(0);
+    expect(run.transcript).toContain(NOTHING_RECORDED);
+    expect(run.transcript).not.toContain("Approved stage");
     expect(state(id)).toEqual(before);
-    const promptLine = run.transcript.split("\n").find((line) => line.startsWith(TASK_PROMPT)) ?? "";
-    expect(typedOn(promptLine)).toBe(keys.filter((key) => key !== ENTER && key !== CTRL_D).join(""));
+  });
+
+  test("ignores a y that was pressed before the question was shown", async () => {
+    const id = await designStage();
+    const before = state(id);
+
+    const run = await inPty(
+      repo,
+      ["approve", id],
+      [
+        { keys: ["y"], shown: "" },
+        { keys: ["n"], shown: CHOICES },
+      ],
+    );
+
+    expect(run.exitCode).toBe(0);
+    expect(run.transcript).toContain(`${CHOICES}n`);
+    expect(run.transcript).toContain(NOTHING_RECORDED);
+    expect(state(id)).toEqual(before);
+  });
+
+  test.each([
+    ["SIGHUP", 129],
+    ["SIGINT", 130],
+    ["SIGTERM", 143],
+  ] as const)("restores the terminal mode and records nothing when %s ends the wait", async (signal, exitCode) => {
+    const id = await designStage();
+    const before = state(id);
+
+    const run = await inPty(repo, ["approve", id], [{ keys: [], shown: CHOICES, signal }]);
+
+    expect(run).toMatchObject({ exitCode, modeKept: true });
+    expect(state(id)).toEqual(before);
   });
 
   test("answers a question shown with its hidden characters escaped, and accepts a contract with its base move", async () => {
     const blocked = await blockedTask(HIDDEN_QUESTION);
 
-    const answered = await inPty(
-      repo,
-      ["approve", blocked, "--answer", "Red"],
-      [{ keys: [blocked, ENTER], shown: TASK_PROMPT }],
-    );
+    const answered = await inPty(repo, ["approve", blocked, "--answer", "Red"], [{ keys: ["y"], shown: CHOICES }]);
 
     expect(answered.exitCode).toBe(0);
     expect(answered.transcript).toContain("Which colour \\u001b[31mred\\u001b[0m?\\u202e");
     expect(answered.transcript).toContain("with: Red");
+    expect(answered.transcript).toContain(`Record this answer to "${blocked}"? ${CHOICES}`);
     expect(taskRecord(blocked).status).toBe("active");
 
     repo.write(
@@ -277,34 +305,27 @@ describe("ari approve on a terminal", () => {
     const accepted = await inPty(
       repo,
       ["approve", blocked, "--contract", "--reason", REASON, "--onto", "main"],
-      [{ keys: [blocked, ENTER], shown: TASK_PROMPT }],
+      [{ keys: ["Y"], shown: CHOICES }],
     );
 
     expect(accepted.exitCode).toBe(0);
     expect(accepted.transcript).toContain(`Accept the changed contract of "${blocked}": ${REASON}`);
     expect(accepted.transcript).toContain("and move its base to the merge base of HEAD and main");
+    expect(accepted.transcript).toContain(`Accept the changed contract of "${blocked}"? ${CHOICES}`);
     expect(accepted.transcript).toContain(`Accepted the changed contract of "${blocked}"`);
   });
 
-  test("forgets the trust record only when the person types revoke", async () => {
+  test("forgets the trust record only when the person answers y", async () => {
     await trustedCommands();
     const before = state(null);
 
-    const kept = await inPty(
-      repo,
-      ["approve", "--config", "--revoke"],
-      [{ keys: ["yes", ENTER], shown: REVOKE_PROMPT }],
-    );
-    expect(kept.exitCode).toBe(1);
-    expect(kept.transcript).toContain(`Forget the trust record of ${repo.root}.`);
-    expect(kept.transcript).toContain("so the trust record was kept");
+    const kept = await inPty(repo, ["approve", "--config", "--revoke"], [{ keys: ["n"], shown: CHOICES }]);
+    expect(kept.exitCode).toBe(0);
+    expect(kept.transcript).toContain(`Forget the trust record of ${repo.root}? ${CHOICES}`);
+    expect(kept.transcript).toContain("Not confirmed, so the trust record was kept");
     expect(state(null)).toEqual(before);
 
-    const revoked = await inPty(
-      repo,
-      ["approve", "--config", "--revoke"],
-      [{ keys: ["revoke", ENTER], shown: REVOKE_PROMPT }],
-    );
+    const revoked = await inPty(repo, ["approve", "--config", "--revoke"], [{ keys: ["y"], shown: CHOICES }]);
     expect(revoked.exitCode).toBe(0);
     expect(revoked.transcript).toContain(`Revoked the trust record of ${repo.root}`);
     expect(listed(join(repo.parent, "home", ".ari", "trust"))).toEqual([]);
@@ -312,24 +333,26 @@ describe("ari approve on a terminal", () => {
 });
 
 describe("the summary and the confirmation", () => {
-  test("a stage approval with --json keeps the prompt on stderr and only the document on stdout", async () => {
+  test("a stage approval with --json keeps the question on stderr and only the document on stdout", async () => {
     const id = await designStage();
 
-    const result = await ari(repo, ["approve", id, "--json"], { stdin: `${id}\n` });
+    const result = await ari(repo, ["approve", id, "--json"], { stdin: "y" });
 
     expect(result.exitCode).toBe(0);
-    expect(result.stderr).toBe(`Approve stage design of "${id}" as Ari Tester.\n${TASK_PROMPT}`);
+    expect(result.stderr).toBe(
+      `Approve stage design of "${id}" as Ari Tester.\nApprove stage design of "${id}"? ${CHOICES}y\n`,
+    );
     expect(JSON.parse(result.stdout)).toMatchObject({ by: "Ari Tester", id, stage: "design" });
   });
 
   test("an answer shows the question with hidden characters escaped and the answer", async () => {
     const id = await blockedTask(HIDDEN_QUESTION);
 
-    const result = await ari(repo, ["approve", id, "--answer", "Red\u001b[2J", "--json"], { stdin: `${id}\n` });
+    const result = await ari(repo, ["approve", id, "--answer", "Red\u001b[2J", "--json"], { stdin: "Y" });
 
     expect(result.exitCode).toBe(0);
     expect(result.stderr).toBe(
-      `Answer the question of "${id}": ${ESCAPED_QUESTION}\nwith: Red\\u001b[2J\n${TASK_PROMPT}`,
+      `Answer the question of "${id}": ${ESCAPED_QUESTION}\nwith: Red\\u001b[2J\nRecord this answer to "${id}"? ${CHOICES}Y\n`,
     );
     expect(JSON.parse(result.stdout)).toMatchObject({ id, status: "active" });
   });
@@ -338,12 +361,12 @@ describe("the summary and the confirmation", () => {
     const id = await changedContract();
 
     const result = await ari(repo, ["approve", id, "--contract", "--reason", REASON, "--onto", "main", "--json"], {
-      stdin: `${id}\n`,
+      stdin: "y",
     });
 
     expect(result.exitCode).toBe(0);
     expect(result.stderr).toBe(
-      `Accept the changed contract of "${id}": ${REASON}\nand move its base to the merge base of HEAD and main\n${TASK_PROMPT}`,
+      `Accept the changed contract of "${id}": ${REASON}\nand move its base to the merge base of HEAD and main\nAccept the changed contract of "${id}"? ${CHOICES}y\n`,
     );
     expect(JSON.parse(result.stdout)).toMatchObject({ id, reason: REASON, status: "active" });
   });
@@ -351,32 +374,34 @@ describe("the summary and the confirmation", () => {
   test("a revoke names the root and keeps the document on stdout", async () => {
     await trustedCommands();
 
-    const result = await ari(repo, ["approve", "--config", "--revoke", "--json"], { stdin: "revoke\n" });
+    const result = await ari(repo, ["approve", "--config", "--revoke", "--json"], { stdin: "y" });
 
     expect(result.exitCode).toBe(0);
-    expect(result.stderr).toBe(`Forget the trust record of ${repo.root}.\n${REVOKE_PROMPT}`);
+    expect(result.stderr).toBe(
+      `Forget the trust record of ${repo.root}.\nForget the trust record of ${repo.root}? ${CHOICES}y\n`,
+    );
     expect(JSON.parse(result.stdout)).toEqual({ action: "revoked", environment: true, root: repo.root });
   });
 
   test.each([
-    ["another id", (_id: string) => "other\n", (id: string) => `The typed text is not "${id}"`],
-    ["the id with a trailing space", (id: string) => `${id} \n`, (id: string) => `The typed text is not "${id}"`],
-    ["an empty line", (_id: string) => "\n", (id: string) => `The typed text is not "${id}"`],
-    ["the end of input", (_id: string) => "", (id: string) => `The input ended before "${id}" was typed`],
-  ])("fails with ApproveNotConfirmed for %s", async (_name, typed, reason) => {
+    ["n", "n", "n"],
+    ["N", "N", "N"],
+    ["an empty line", "\n", ""],
+    ["the end of input", "", ""],
+    ["a pasted yes", "yes", ""],
+    ["y with Enter in one read", "y\n", ""],
+    ["the task id", "approve-the-thing\n", ""],
+  ])("cancels with exit 0 for %s and records nothing", async (_name, typed, echoed) => {
     const id = await designStage();
     const before = state(id);
 
-    const result = await ari(repo, ["approve", id, "--json"], { stdin: typed(id) });
+    const result = await ari(repo, ["approve", id, "--json"], { stdin: typed });
 
-    expect(result.exitCode).toBe(1);
-    expect(failure(result)).toEqual({
-      _tag: "ApproveNotConfirmed",
-      causes: [],
-      exitCode: 1,
-      hint: `Run the command again and type ${id} exactly`,
-      message: `${reason(id)}, so nothing was recorded`,
-    });
+    expect(result.exitCode).toBe(0);
+    expect(failure(result)).toMatchObject({ _tag: "Cancel", causes: [], exitCode: 0, message: NOTHING_RECORDED });
+    expect(result.stderr).toBe(
+      `Approve stage design of "${id}" as Ari Tester.\nApprove stage design of "${id}"? ${CHOICES}${echoed}\n${NOTHING_RECORDED}\n`,
+    );
     expect(state(id)).toEqual(before);
   });
 
@@ -384,11 +409,13 @@ describe("the summary and the confirmation", () => {
     await trustedCommands();
     const before = state(null);
 
-    const result = await ari(repo, ["approve", "--config", "--revoke", "--json"], { stdin: "Revoke\n" });
+    const result = await ari(repo, ["approve", "--config", "--revoke", "--json"], { stdin: "revoke\n" });
 
+    expect(result.exitCode).toBe(0);
     expect(failure(result)).toMatchObject({
-      _tag: "ApproveNotConfirmed",
-      message: 'The typed text is not "revoke", so the trust record was kept',
+      _tag: "Cancel",
+      exitCode: 0,
+      message: "Not confirmed, so the trust record was kept",
     });
     expect(state(null)).toEqual(before);
   });
@@ -402,7 +429,7 @@ describe("the summary and the confirmation", () => {
 
     expect(failure(approval).message).toBe(`Cannot approve task "${ready}": it is ready, not active`);
     expect(failure(answer).message).toBe(`Cannot resolve task "${active}": it is active, not blocked`);
-    expect(`${approval.stderr}${answer.stderr}`).not.toContain("to confirm");
+    expect(`${approval.stderr}${answer.stderr}`).not.toContain(CHOICES);
   });
 
   test("an answer to a blocked task whose contract names an unknown pack is still recorded", async () => {
@@ -423,11 +450,13 @@ describe("changes while the prompt waits", () => {
   test("a stage that ari done advanced meanwhile is not approved", async () => {
     const id = await implementStage();
     const waiting = await approvalAtPrompt(repo, ["approve", id, "--json"]);
-    expect(waiting.shown).toBe(`Approve stage implement of "${id}" as Ari Tester.\n${TASK_PROMPT}`);
+    expect(waiting.shown).toBe(
+      `Approve stage implement of "${id}" as Ari Tester.\nApprove stage implement of "${id}"? ${CHOICES}`,
+    );
 
     await expectOk(repo, ["done"]);
     expect(taskRecord(id).stage).toBe(2);
-    const result = await waiting.type(`${id}\n`);
+    const result = await waiting.type("y");
 
     expect(result.exitCode).toBe(1);
     expect(failure(result)).toMatchObject({
@@ -446,7 +475,7 @@ describe("changes while the prompt waits", () => {
     await expectOk(repo, ["approve", id, "--answer", "Another answer"]);
     await expectOk(repo, ["task", id, "--block", "Second question?"]);
     const knowledge = listed(join(repo.root, ".ari", "knowledge"));
-    const result = await waiting.type(`${id}\n`);
+    const result = await waiting.type("y");
 
     expect(result.exitCode).toBe(1);
     expect(failure(result)).toMatchObject({
@@ -464,7 +493,7 @@ describe("changes while the prompt waits", () => {
     const waiting = await approvalAtPrompt(repo, [...argv, "--json"]);
 
     await change(id);
-    const result = await waiting.type(`${id}\n`);
+    const result = await waiting.type("y");
 
     expect(result.exitCode).toBe(1);
     expect(failure(result)).toMatchObject({
@@ -483,7 +512,9 @@ describe("what the command reads before the prompt", () => {
     const result = await ari(repo, ["approve", id, "--json"]);
 
     expect(result.exitCode).toBe(0);
-    expect(result.stderr).toBe(`Approve stage design of "${id}" as Ari Tester.\n${TASK_PROMPT}`);
+    expect(result.stderr).toBe(
+      `Approve stage design of "${id}" as Ari Tester.\nApprove stage design of "${id}"? ${CHOICES}y\n`,
+    );
     expect(taskRecord(id).approvals).toEqual([expect.objectContaining({ by: "Ari Tester", stage: "design" })]);
   });
 });

@@ -16,6 +16,7 @@ import { runProcess } from "./test-support";
 
 type WorkflowStep = {
   env?: Record<string, string>;
+  id?: string;
   if?: string;
   name?: string;
   run?: string;
@@ -29,6 +30,7 @@ type WorkflowJob = {
   if?: string;
   name?: string;
   needs?: string | string[];
+  outputs?: Record<string, string>;
   permissions?: Record<string, string>;
   "runs-on"?: string;
   steps: WorkflowStep[];
@@ -46,12 +48,14 @@ type SetupAction = { runs: { steps: WorkflowStep[] } };
 type StepContext = { cwd: string; env: Record<string, string>; expressions: Record<string, string> };
 type PreparedPullRequest = { base: string; checkout: string; context: StepContext; verifierDirectory: string };
 type PullRequestOptions = { baseFiles?: Record<string, string>; steps?: string[] };
+type BaseOptions = { branch?: string; event: string; pullRequestBase?: string };
 
 const EXECUTABLE_MODE = 0o755;
 const REPOSITORY_ROOT = join(import.meta.dir, "../..");
 const TEST_SETUP = join(REPOSITORY_ROOT, "test-setup.ts");
-const SMOKE_TESTED_CLIS = ["hydra", "sisyphus", "atlas", "argus", "ariadne"];
+const SMOKE_TESTED_CLIS = ["hydra", "sisyphus", "argus", "ariadne"];
 const FILE_SIZE_COMMAND = "bun run lint:size";
+const readText = (path: string) => readFileSync(path, "utf8");
 const readYaml = (path: string) => Bun.YAML.parse(readFileSync(join(REPOSITORY_ROOT, path), "utf8"));
 const releaseWorkflow = readYaml(".github/workflows/release.yml") as Workflow;
 const releasePrWorkflow = readYaml(".github/workflows/release-pr.yml") as Workflow;
@@ -67,12 +71,20 @@ const ariVerify = ciWorkflow.jobs[ARI_VERIFY_JOB];
 const ariVerifySteps = ariVerify?.steps ?? [];
 const pinnedCheckout =
   ciWorkflow.jobs.lint?.steps.find((step) => step.uses?.startsWith("actions/checkout@"))?.uses ?? "";
+const RESOLVE_STEP = "Resolve the base commit";
 const FETCH_STEP = "Fetch the base commit";
 const EXTRACT_STEP = "Extract the base commit's source";
 const INSTALL_STEP = "Install the base commit's dependencies";
 const VERIFY_STEP = "Verify the pull request's ari tasks";
-const BASE_SHA_EXPRESSION = "github.event.pull_request.base.sha";
-const PULL_REQUEST_CONDITION = "github.event_name == 'pull_request'";
+const PULL_REQUEST_BASE_EXPRESSION = "github.event.pull_request.base.sha";
+const BASE_SHA_EXPRESSION = "steps.base.outputs.sha";
+const PULL_REQUEST_OR_DISPATCH_CONDITION =
+  "github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch'";
+const REQUIRED_CHECKS = ["Build", "Lint", "Type Check", "Test", "Integration Tests", "Release Check", "Ariadne Verify"];
+const DEFAULT_BRANCH = "develop";
+const CI_TRIGGERS = { pull_request: null, push: { branches: ["main", "develop"] }, workflow_dispatch: null };
+const TWO_LINE_BASE = `${"a".repeat(40)}\n${"b".repeat(40)}`;
+const BASE_ERROR = "::error title=Ariadne Verify::no base commit";
 const SETUP_ACTION = "./tools/github/setup";
 const BASE_REPOSITORY = "owner/project";
 const VERIFIER_DIRECTORY = "ari-base";
@@ -96,8 +108,6 @@ const CI_ACTIONS = [
 ];
 const BLOOD_JOB = "blood";
 const BLOOD_RUNNERS = ["macos-15", "ubuntu-24.04", "ubuntu-24.04-arm"];
-const BLOOD_CHECK = "blood check";
-const BLOOD_LINT = "blood lint";
 const BLOOD_COMMANDS = [
   "sh clikit/scripts/test.sh",
   "sh atlas/scripts/test.sh",
@@ -108,6 +118,13 @@ const BLOOD_COMMANDS = [
 const bloodJob = ciWorkflow.jobs[BLOOD_JOB];
 const bloodSteps = bloodJob?.steps ?? [];
 const RELEASE_PR_STEP = "Create or update the release PR";
+const DISPATCH_STEP = "Run CI on the release PR's head commit";
+const DISPATCH_CONDITION =
+  "needs.release-pr.outputs.status == 'created' || needs.release-pr.outputs.status == 'updated'";
+const SISYPHUS_RELEASE_BRANCH =
+  /^export const RELEASE_BRANCH = "([^"]+)";$/m.exec(
+    readFileSync(join(REPOSITORY_ROOT, "packages/sisyphus/src/commands/roll-pr-body.ts"), "utf8"),
+  )?.[1] ?? "";
 const RELEASE_SOURCE_JOB = "release-source";
 const RELEASE_CONDITION = "startsWith(github.event.head_commit.message, 'chore(release):')";
 const NPM_STEP = "Install npm 11";
@@ -156,9 +173,11 @@ async function runWithReportingBun(script: string, report: string, exitCode: num
   const calls = join(fixture, "bun-calls");
   const runnerTemp = join(fixture, "runner-temp");
   const summary = join(fixture, "step-summary.md");
+  const output = join(fixture, "step-output");
   mkdirSync(runnerTemp, { recursive: true });
   writeFileSync(calls, "");
   writeFileSync(summary, "");
+  writeFileSync(output, "");
   writeFileSync(
     join(bin, "bun"),
     [
@@ -174,10 +193,11 @@ async function runWithReportingBun(script: string, report: string, exitCode: num
     BUN_CALLS: calls,
     BUN_EXIT_CODE: String(exitCode),
     BUN_REPORT: report,
+    GITHUB_OUTPUT: output,
     GITHUB_STEP_SUMMARY: summary,
     RUNNER_TEMP: runnerTemp,
   });
-  return { ...result, calls: readFileSync(calls, "utf8"), summary: readFileSync(summary, "utf8") };
+  return { ...result, calls: readText(calls), output: readText(output), summary: readText(summary) };
 }
 
 function stepScript(steps: WorkflowStep[], name: string): string {
@@ -233,6 +253,41 @@ async function commitFiles(repository: string, files: Record<string, string>, me
   await git(repository, "add", "--force", "--", ...Object.keys(files));
   await git(repository, "commit", "-q", "-m", message);
   return await git(repository, "rev-parse", "HEAD");
+}
+
+function localGitHub(): Record<string, string> {
+  const globalConfig = join(fixture, "gitconfig");
+  writeFileSync(globalConfig, "");
+  const inherited = Number(process.env.GIT_CONFIG_COUNT ?? 0);
+  return {
+    GIT_CONFIG_COUNT: String(inherited + 1),
+    GIT_CONFIG_GLOBAL: globalConfig,
+    [`GIT_CONFIG_KEY_${inherited}`]: `url.${join(fixture, "github")}/.insteadOf`,
+    GIT_CONFIG_NOSYSTEM: "1",
+    [`GIT_CONFIG_VALUE_${inherited}`]: "https://github.com/",
+  };
+}
+
+async function resolveBase(options: BaseOptions) {
+  const upstream = await newRepository(join(fixture, "github", `${BASE_REPOSITORY}.git`));
+  const first = await commitFiles(upstream, { "README.md": "first\n" }, "first");
+  await git(upstream, "branch", "-q", `decoy/refs/heads/${DEFAULT_BRANCH}`);
+  await git(upstream, "switch", "-q", "-c", DEFAULT_BRANCH);
+  const defaultBranchTip = await commitFiles(upstream, { "README.md": "tip\n" }, "tip");
+  const pullRequestBase = options.pullRequestBase ?? first;
+  const output = join(fixture, "resolved-base");
+  writeFileSync(output, "");
+  const result = await runStep(RESOLVE_STEP, {
+    cwd: fixture,
+    env: { ...localGitHub(), GITHUB_OUTPUT: output },
+    expressions: {
+      [PULL_REQUEST_BASE_EXPRESSION]: pullRequestBase,
+      "github.event.repository.default_branch": options.branch ?? DEFAULT_BRANCH,
+      "github.event_name": options.event,
+      "github.repository": BASE_REPOSITORY,
+    },
+  });
+  return { defaultBranchTip, output: readFileSync(output, "utf8"), pullRequestBase, result };
 }
 
 async function hasCommit(repository: string, commit: string): Promise<boolean> {
@@ -335,6 +390,7 @@ describe("repository release workflow", () => {
 
 describe("repository release PR workflow", () => {
   const steps = releasePrWorkflow.jobs["release-pr"]?.steps ?? [];
+  const dispatchJob = releasePrWorkflow.jobs["dispatch-ci"];
 
   test("prepares the release PR on every push to develop, release commits included, and on demand", () => {
     expect(releasePrWorkflow.on).toEqual({ push: { branches: ["develop"] }, workflow_dispatch: null });
@@ -344,7 +400,46 @@ describe("repository release PR workflow", () => {
       "cancel-in-progress": true,
       group: `sisyphus-release-pr-${expression("github.ref_name")}`,
     });
-    expect(releasePrWorkflow.permissions).toEqual({ contents: "write", "pull-requests": "write" });
+    expect(releasePrWorkflow.permissions).toEqual({ contents: "read" });
+    expect(releasePrWorkflow.jobs["release-pr"]?.permissions).toEqual({ contents: "write", "pull-requests": "write" });
+    expect(dispatchJob?.permissions).toEqual({ actions: "write", contents: "read" });
+  });
+
+  test("hands the roll's status to the dispatch job as the step's and the job's output", async () => {
+    expect(findStep(steps, RELEASE_PR_STEP)?.id).toBe("release-pr");
+    expect(releasePrWorkflow.jobs["release-pr"]?.outputs).toEqual({
+      status: expression("steps.release-pr.outputs.status"),
+    });
+    for (const status of ["created", "updated", "skipped"]) {
+      const result = await runWithReportingBun(stepScript(steps, RELEASE_PR_STEP), JSON.stringify({ status }), 0);
+      expect(result.exitCode, result.stderr).toBe(0);
+      expect(result.output).toBe(`status=${status}\n`);
+    }
+  });
+
+  test("dispatches CI on the release branch from a job of its own that runs no checkout or install", async () => {
+    expect(steps.at(-1)?.name).toBe(RELEASE_PR_STEP);
+    expect(dispatchJob?.needs).toBe("release-pr");
+    expect(dispatchJob?.if).toBe(DISPATCH_CONDITION);
+    expect(dispatchJob?.steps.map((step) => step.uses ?? step.name)).toEqual([DISPATCH_STEP]);
+    const dispatch = findStep(dispatchJob?.steps ?? [], DISPATCH_STEP);
+    expect(SISYPHUS_RELEASE_BRANCH).toBe("sisyphus/release");
+    expect(dispatch?.env?.GH_TOKEN).toBe(expression("secrets.GITHUB_TOKEN"));
+    expect(dispatch?.env?.RELEASE_BRANCH).toBe(SISYPHUS_RELEASE_BRANCH);
+    const calls = join(fixture, "gh-calls");
+    writeFileSync(calls, "");
+    writeFileSync(join(bin, "gh"), '#!/bin/sh\nprintf "%s|%s\\n" "$GH_TOKEN" "$*" >> "$GH_CALLS"\n');
+    chmodSync(join(bin, "gh"), EXECUTABLE_MODE);
+    const result = await runShell(stepScript(dispatchJob?.steps ?? [], DISPATCH_STEP), {
+      ...dispatch?.env,
+      GH_CALLS: calls,
+      GH_TOKEN: "workflow-token",
+      GITHUB_REPOSITORY: BASE_REPOSITORY,
+    });
+    expect(result.exitCode, result.stderr).toBe(0);
+    expect(readFileSync(calls, "utf8")).toBe(
+      `workflow-token|workflow run ci.yml --repo ${BASE_REPOSITORY} --ref ${SISYPHUS_RELEASE_BRANCH}\n`,
+    );
   });
 
   test("warns in the log and the job summary when the release PR carries an unpublishable release", async () => {
@@ -381,11 +476,6 @@ describe("repository release PR workflow", () => {
   test("checks out the full history that the commit analysis needs", () => {
     const checkout = steps.find((step) => step.uses?.startsWith("actions/checkout@"));
     expect(String(checkout?.with?.["fetch-depth"])).toBe("0");
-  });
-
-  test("serialises updates so that concurrent pushes do not race to force-push the release branch", () => {
-    expect(releasePrWorkflow.concurrency.group).toContain("github.ref_name");
-    expect(findStep(steps, "Create or update the release PR")?.run).toContain("bun sis roll --pr --json");
   });
 });
 
@@ -585,13 +675,62 @@ describe("repository CI workflow", () => {
     expect((await runShell(step.run)).exitCode).toBe(exitCode);
   });
 
+  test("starts on pushes, on pull requests and on dispatch, which is how the release PR gets its checks", () => {
+    expect(ciWorkflow.on).toEqual(CI_TRIGGERS);
+  });
+
+  test("keys its concurrency by event, so a dispatched run cancels only a superseded dispatch of its ref", () => {
+    const group = `ci-${expression("github.event_name")}-${expression("github.event.pull_request.number || github.ref")}`;
+    expect(ciWorkflow.concurrency).toEqual({ "cancel-in-progress": true, group });
+  });
+
+  test.each(REQUIRED_CHECKS)("runs the required check %s on pull requests and on dispatched runs", (check) => {
+    const jobs = Object.values(ciWorkflow.jobs).filter((job) => job.name === check);
+    expect(jobs).toHaveLength(1);
+    expect([undefined, PULL_REQUEST_OR_DISPATCH_CONDITION]).toContain(jobs[0]?.if);
+  });
+
   describe("Ariadne Verify", () => {
-    test("runs only on pull requests, under the release check's condition, and leaves the triggers alone", () => {
+    test("runs on pull requests and dispatched runs, under the release check's condition", () => {
       expect(ariVerify?.name).toBe("Ariadne Verify");
-      expect(ariVerify?.if).toBe(PULL_REQUEST_CONDITION);
-      expect(ciWorkflow.jobs["release-check"]?.if).toBe(PULL_REQUEST_CONDITION);
-      expect(ciWorkflow.on).toEqual({ pull_request: null, push: { branches: ["main", "develop"] } });
+      expect(ariVerify?.if).toBe(PULL_REQUEST_OR_DISPATCH_CONDITION);
+      expect(ciWorkflow.jobs["release-check"]?.if).toBe(PULL_REQUEST_OR_DISPATCH_CONDITION);
       expect(ciWorkflow.permissions).toEqual({ contents: "read" });
+    });
+
+    test("resolves the base in the step just before it fetches the base commit", () => {
+      const resolve = findStep(ariVerifySteps, RESOLVE_STEP);
+      expect(resolve?.id).toBe("base");
+      expect(stepIndex(RESOLVE_STEP)).toBe(stepIndex(FETCH_STEP) - 1);
+      expect(resolve?.env).toEqual({
+        BASE_REPOSITORY: expression("github.repository"),
+        DEFAULT_BRANCH: expression("github.event.repository.default_branch"),
+        EVENT_NAME: expression("github.event_name"),
+        PULL_REQUEST_BASE_SHA: expression(PULL_REQUEST_BASE_EXPRESSION),
+      });
+      expect(JSON.stringify(resolve ?? null)).not.toMatch(/token|secret|credential|inputs\./i);
+    });
+
+    test.each([
+      { base: "pull request", event: "pull_request" },
+      { base: "default branch", event: "workflow_dispatch" },
+    ])("takes the $base's commit as the base on $event", async ({ event }) => {
+      const resolved = await resolveBase({ event });
+      expect(resolved.result.exitCode, resolved.result.stderr).toBe(0);
+      const expected = event === "pull_request" ? resolved.pullRequestBase : resolved.defaultBranchTip;
+      expect(resolved.output).toBe(`sha=${expected}\n`);
+    });
+
+    test.each([
+      { case: "a push", options: { event: "push" } },
+      { case: "a missing default branch", options: { branch: "trunk", event: "workflow_dispatch" } },
+      { case: "a pull request base that is no commit id", options: { event: "pull_request", pullRequestBase: "" } },
+      { case: "a two-line pull request base", options: { event: "pull_request", pullRequestBase: TWO_LINE_BASE } },
+    ])("fails with an annotation and no output on $case", async ({ options }) => {
+      const resolved = await resolveBase(options);
+      expect(resolved.result.exitCode).toBe(1);
+      expect(resolved.result.stdout).toContain(BASE_ERROR);
+      expect(resolved.output).toBe("");
     });
 
     test("runs on ubuntu-latest within a time limit, builds nothing and installs npm 11 as Linux Tests does", () => {
@@ -643,6 +782,9 @@ describe("repository CI workflow", () => {
         expression(BASE_SHA_EXPRESSION),
       ]);
       expect(places).toEqual(expected);
+      const prBase = scalarLeaves(ciWorkflow).filter(([, text]) => text.includes(PULL_REQUEST_BASE_EXPRESSION));
+      const resolvePath = `jobs.${ARI_VERIFY_JOB}.steps.${stepIndex(RESOLVE_STEP)}.env.PULL_REQUEST_BASE_SHA`;
+      expect(prBase.map(([path]) => path)).toEqual([resolvePath]);
       expect(findStep(ariVerifySteps, EXTRACT_STEP)?.run).toContain('"$BASE_SHA"');
       expect(findStep(ariVerifySteps, VERIFY_STEP)?.run?.trim()).toEndWith('verify --base "$BASE_SHA"');
     });
@@ -693,18 +835,9 @@ describe("repository CI workflow", () => {
       const checkout = join(fixture, "checkout");
       await git(fixture, "clone", "-q", fork, checkout);
       expect(await hasCommit(checkout, base)).toBe(false);
-      const globalConfig = join(fixture, "gitconfig");
-      writeFileSync(globalConfig, "");
-      const inherited = Number(process.env.GIT_CONFIG_COUNT ?? 0);
       const result = await runStep(FETCH_STEP, {
         cwd: checkout,
-        env: {
-          GIT_CONFIG_COUNT: String(inherited + 1),
-          GIT_CONFIG_GLOBAL: globalConfig,
-          [`GIT_CONFIG_KEY_${inherited}`]: `url.${join(fixture, "github")}/.insteadOf`,
-          GIT_CONFIG_NOSYSTEM: "1",
-          [`GIT_CONFIG_VALUE_${inherited}`]: "https://github.com/",
-        },
+        env: localGitHub(),
         expressions: { [BASE_SHA_EXPRESSION]: base, "github.repository": BASE_REPOSITORY },
       });
       expect(result.exitCode, result.stderr).toBe(0);
@@ -783,11 +916,11 @@ describe("repository Blood job", () => {
 
   test("installs Blood, checks every member at the root, then tests clikit and atlas, builds the release binary and dry-runs the npm packages in order", () => {
     const install = bloodSteps.findIndex((step) => step.uses === BLOOD_ACTION);
-    const check = bloodSteps.findIndex((step) => step.run?.includes(BLOOD_CHECK));
+    const check = bloodSteps.findIndex((step) => step.run?.includes("blood check"));
     expect(install).toBeGreaterThan(0);
     expect(check).toBeGreaterThan(install);
-    expect(bloodSteps[check]?.["working-directory"]).toBeUndefined();
-    expect(bloodSteps[check]?.run?.split("\n").filter(Boolean)).toEqual([BLOOD_CHECK, BLOOD_LINT]);
+    expect(bloodSteps[check]).not.toHaveProperty("working-directory");
+    expect(bloodSteps[check]?.run?.split("\n").filter(Boolean)).toEqual(["blood check", "blood lint"]);
     const positions = BLOOD_COMMANDS.map((command) => bloodSteps.findIndex((step) => step.run?.includes(command)));
     expect(positions.every((position) => position > check)).toBe(true);
     expect(positions).toEqual([...positions].sort((a, b) => a - b));

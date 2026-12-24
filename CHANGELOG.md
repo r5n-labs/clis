@@ -1,5 +1,715 @@
 # Changelog
 
+## 2026-12-24 - @r5n/argus@0.7.3, @r5n/ariadne@0.15.0, @r5n/atlas@0.9.0, @r5n/cli-core@0.8.3, @r5n/hydra@2.1.3, @r5n/sisyphus@0.17.0, @r5n/tools@0.9.0
+
+**Packages**
+- 📦 `@r5n/argus` 0.7.2 → 0.7.3
+- ✨ `@r5n/ariadne` 0.14.0 → 0.15.0
+- ✨ `@r5n/atlas` 0.8.3 → 0.9.0
+- 🐛 `@r5n/cli-core` 0.8.2 → 0.8.3
+- 🐛 `@r5n/hydra` 2.1.2 → 2.1.3
+- ✨ `@r5n/sisyphus` 0.16.3 → 0.17.0
+- ✨ `@r5n/tools` 0.8.0 → 0.9.0
+
+### 🪨 Breaking changes
+**Packages:** `@r5n/ariadne`
+
+<details>
+<summary>Commits (1)</summary>
+
+- [`1d9acd9`](https://github.com/r5n-labs/clis/commit/1d9acd9) fix(ariadne)!: keep the sleep pass out of ari done and decay only on measured use (#223)
+  <details>
+  <summary>Details</summary>
+
+  'ari done' and the stages that an attended 'ari run' settles no longer
+  run the sleep pass, so recording a task never rewrites committed
+  knowledge. The pass runs from 'ari memory --sleep', the pre-compact hook
+  and the stop hook with knowledge.sleepOnStop. Decay counts only done
+  tasks that built a context pack, and so does the --apply rehearsal.
+  
+  The due signal gains the reason 'stale', the entries that the pass's
+  deduplication and decay would archive, so the hooks, 'ari doctor',
+  --if-due and the install resume still act on duplicates and decay.
+  
+  BREAKING CHANGE: the 'ari done --json' result no longer has a 'sleep'
+  key; run 'ari memory --sleep --json' for the pass report.
+  </details>
+
+</details>
+
+### 🪨 Features
+**Packages:** `@r5n/atlas` · `@r5n/tools` · `@r5n/ariadne` · `@r5n/sisyphus`
+
+<details>
+<summary>Commits (3)</summary>
+
+- [`fbbb122`](https://github.com/r5n-labs/clis/commit/fbbb122) feat(atlas): release atlas as native binaries (#227)
+  <details>
+  <summary>Details</summary>
+
+  * feat(atlas): release atlas as native binaries
+  
+  @r5n/atlas on npm is still the TypeScript 0.8 line, although atlas has
+  been rewritten in Blood and sisyphus can release a launcher and its
+  platform packages as one unit. Declare that unit, so that the next
+  release takes @r5n/atlas from 0.8.x to 0.9.0 and publishes binaries for
+  macOS arm64, Linux x64 and Linux arm64.
+  
+  Retire packages/atlas, because a unit member may not share its name with
+  a workspace package. Its changelog and logo move to atlas/.
+  
+  The unit stands at 0.8.3, the released version, because sisyphus derives
+  the next version from it. VERSION in cli.blood is declared beside
+  package.blood: a release that missed it would fail its own tests on the
+  release commit. A test over the repository's config finds any file that
+  records the version without being declared.
+  
+  Make the launcher name the supported platforms on Linux without the
+  glibc loader, such as Alpine, where it blamed a missing package that a
+  reinstall cannot add. Build the linux-x64 binary with BLOOD_CPU=generic,
+  because Blood's default needs AVX2 and dies on older CPUs. CI checks
+  both on Linux.
+  
+  Behaviour change: Windows, Intel Macs and musl-based Linux have no
+  native binary and stay on 0.8, and the interactive menu is gone.
+  
+  * chore(ari): block the atlas release unit task on its contract
+  
+  The retired check also reads tools/CHANGELOG.md, whose released history
+  names packages/atlas. Only a person can correct a started contract.
+  
+  * fix(ci): pull the Alpine image before judging the launcher's message
+  
+  The step captures stderr, where docker run also reports the progress of
+  a first pull, so the launcher's correct message was not recognised. The
+  stand-in docker of its test now reports a pull in the same way.
+  
+  * docs(atlas): state the glibc that the arm64 binary needs
+  
+  The arm64 binary needs GLIBC_ABI_DT_RELR as the x64 one does, so glibc
+  2.36 and not 2.34. Record the size of the x64 binary built for the
+  generic CPU as well.
+  
+  * fix(atlas): find a hoisted platform package and run under Rosetta
+  
+  The launcher looked for its platform package only in its own node_modules
+  and beside itself. When a workspace holds two versions of @r5n/atlas, npm,
+  Yarn 1 and Bun's hoisted linker nest the launcher but hoist the platform
+  package to the root, so atlas exited 1 and advised a reinstall that could
+  not help. It now walks up the directories, as Node resolves a package.
+  
+  A shell that Rosetta translates reports x86_64 on Apple silicon, so the
+  launcher refused a Mac that its binary supports. It now asks
+  sysctl.proc_translated before it calls the platform unsupported.
+  
+  The README also says that dash, the /bin/sh of Debian and Ubuntu, drops
+  variables whose names are not shell identifiers.
+  </details>
+- [`3b4b8b7`](https://github.com/r5n-labs/clis/commit/3b4b8b7) feat(ariadne): confirm person decisions with y/N instead of a typed task id (#222)
+  <details>
+  <summary>Details</summary>
+
+  * feat(ariadne): confirm person decisions with y/N instead of a typed task id
+  
+  Every person decision of ari approve (a stage approval, --answer,
+  --contract and --config --revoke) made the person type the task id, or
+  revoke, back before it recorded anything. Task ids are long slugs, so
+  the owner retyped one for every stage of every task.
+  
+  The typed id guarded nothing that the other steps leave open: an agent
+  without a terminal is stopped by ApproveNeedsTerminal before the
+  question, one inside a run by InsideRun, one with ari's hooks by the
+  shell hook, and one that fakes a terminal reads the id from its own
+  command line and types it as easily as y.
+  
+  The question is now one line that names the decision and the task and
+  ends in [y/N]. ari reads one key press, in raw mode on a real terminal,
+  and records only for y or Y; any other key, a pasted text and the end
+  of input cancel with exit 0 and record nothing. The terminal rule, the
+  re-read after the question, signing, the hooks and the absence of any
+  skip stay as they were, and --json still keeps the question on stderr.
+  The docs and SECURITY.md describe the question and why the id went.
+  
+  * fix(ariadne): discard keys pressed before the approve question appears
+  
+  Review of this branch found that ari approve started to read keys before
+  it wrote its question, so a y that was already in the terminal's buffer
+  recorded the decision unread: a key pressed while ari started, or the
+  second tap of a double press when two decisions follow each other. On a
+  real terminal ari now turns raw mode on, drops what is queued and only
+  then shows the question and listens.
+  
+  A signal that ended ari while the question waited also left the terminal
+  in raw mode, without echo or Ctrl-C. The restore is now registered with
+  onInterrupt, so SIGHUP, SIGINT and SIGTERM give the mode back.
+  
+  The knowledge note on the test helpers described the typed confirmation;
+  a new one replaces it.
+  </details>
+- [`93625fd`](https://github.com/r5n-labs/clis/commit/93625fd) feat(sisyphus): release native binaries as lockstep units with prebuilt platform packages (#213)
+  <details>
+  <summary>Details</summary>
+
+  * feat(sisyphus): discover release units from the config
+  
+  Native CLIs ship through npm as a launcher package with one package per
+  platform, and their manifests live outside the workspaces. A release unit
+  names those manifests under one root so sisyphus can treat them as one
+  package: one stone, one changelog at the root, every commit under the root
+  and one node in the dependents graph. The unit is named after its launcher,
+  the last member, and its members never enter the package map.
+  
+  This adds the validated units config, the domain type, discovery in the
+  workspace scanner and the routing of commits and changelogs through the
+  unit root. No release step changes yet.
+  
+  * feat(sisyphus): write release unit versions in lockstep
+  
+  A release unit keeps its version in every member manifest, in the exact
+  pins between members and in files such as package.blood. Writing only
+  the launcher would publish a launcher that pins platform versions that
+  never reach the registry.
+  
+  The version writer now moves every one of those locations together,
+  after checking that they all agreed on the old version, and records
+  each original for rollback. Member manifests and version files become
+  release-owned files, so the release commit, roll --pr and the dirt
+  checks cover them. A roll refuses a unit that is out of lockstep before
+  it changes anything, and publish-only refuses one whose files disagree
+  with currentRelease through ReleaseVersionMismatch.
+  
+  * feat(sisyphus): tag and order release unit members
+  
+  A release unit ships every member to npm, so each member needs its own
+  npm operation, artifact, registry and tag, and the launcher must come
+  after the platform packages it pins. The provider release describes the
+  product and stays one release for the launcher.
+  
+  The release now expands a unit into its members at the release
+  boundary: the ledger, tags, pushes, npm operations and reports see the
+  members in configured order with the launcher last, while changelogs,
+  commit messages, stones and provider releases keep the unit. Ledger
+  entries that the launcher's provider release covers carry an optional
+  releasedBy, so completion still requires a provider release for every
+  other package; ledgers without it parse as before. Resume regroups the
+  members into their unit and refuses when the configured unit no longer
+  matches what the ledger recorded.
+  
+  * feat(sisyphus): take release unit artifacts from prebuilt tarballs
+  
+  A release unit's platform packages carry native binaries that only
+  their own runners can build, so the release job cannot build and pack
+  them like a workspace package. It still has to guarantee that what it
+  publishes is each member at the release version, made from the release
+  commit, recorded before anything is published, and published with the
+  launcher last.
+  
+  An npm release of a unit now skips the per-package build and npm pack:
+  it removes the unit's declared outputs, runs the unit's prebuilt
+  command once with SIS_PREBUILT_DIR, refuses when the command changed
+  tracked source, and records the one tarball per member whose packed
+  name, version and member pins match the release. The members publish
+  in their configured order, so a failed platform package leaves the
+  launcher unpublished until roll --resume finishes the rest. The unit's
+  outputs join the declared build outputs, and the preflight, dry run
+  and publish-only stop early when SIS_PREBUILT_DIR names no directory.
+  
+  * ci: build release unit binaries in the release workflow
+  
+  Sisyphus can publish a release unit from prebuilt tarballs, but nothing
+  built the binaries, and Atlas's need the pinned Blood toolchain on each
+  native runner while the publish must stay in release.yml, where npm
+  trusted publishing is bound.
+  
+  A Release plan job reads the released units from currentRelease, a
+  binaries matrix tests and builds each platform binary on its own runner
+  with a freshly downloaded, digest-checked Blood (never a cached one,
+  which another job could have written), and uploads it with a sidecar
+  naming the commit and digest. The release job checks every sidecar
+  against the release commit, exports SIS_PREBUILT_DIR and publishes as
+  before.
+  
+  npm-bootstrap-placeholder.ts gives a person the one step trusted
+  publishing cannot do: it reserves a new package name with a deprecated
+  0.0.0 under the bootstrap dist-tag and prints the publisher settings.
+  Ariadne Verify installs npm 11, because the release unit tests that the
+  contracts check pack and publish with it.
+  </details>
+
+</details>
+
+### 🪨 Bug fixes
+**Packages:** `@r5n/cli-core` · `@r5n/ariadne` · `@r5n/tools`
+
+<details>
+<summary>Commits (6)</summary>
+
+- [`e8121c6`](https://github.com/r5n-labs/clis/commit/e8121c6) fix(core): save configs on Linux while another process replaces the file (#232)
+  <details>
+  <summary>Details</summary>
+
+  ConfigManager resolved the save path with realpathSync before it took the
+  lock. On Linux, Bun opens the file and then looks up the open file's name,
+  so the call throws ENOENT when another process replaces the file by rename
+  in between, although the path exists the whole time. A process that saved a
+  config at the same moment as another one could fail with a ConfigError and
+  lose its change; in a loop of eight concurrent writers about 3% of the
+  rounds did.
+  
+  Resolve the path with followLinks alone, which walks it with lstat and
+  readlink and never opens the file. The concurrent-writers test now shows
+  the stderr of a writer that fails.
+  </details>
+- [`a19a1d2`](https://github.com/r5n-labs/clis/commit/a19a1d2) fix(ariadne): judge a pushed squash that left a task unfinished (#229)
+  <details>
+  <summary>Details</summary>
+
+  * fix(ariadne): judge a pushed squash that left a task unfinished
+  
+  The pre-push hook refused to push a branch that merged develop after
+  #213 landed as a squash that started five tasks and finished four.
+  Plain ari verify counted only the done tasks of a squash as companions,
+  so the blocked task's files fell outside the union of their scopes and
+  every finished task failed its scope gate. The blocked task itself was
+  selected because local mode's fork is the merge base of the pushed
+  boundary commits, so every record the merge brought in counted as
+  changed, and its window blamed it for the companions' and the branch's
+  own work.
+  
+  A squash's companions are now every task that it starts, done or not,
+  and the attested text says how many it started and finished when they
+  differ. Plain ari verify leaves out an unfinished task, other than the
+  active one, whose record and contract a merged boundary commit holds as
+  HEAD does, that the branch's own pushed commit holds as HEAD or the fork
+  does, and that no boundary commit holds done, as --base leaves it out
+  once its ref holds that version. A task's own out-of-scope work, the
+  branch's own pushed tasks and a reopened task whose done version is a
+  boundary commit still fail.
+  
+  * fix(ariadne): lend an unfinished task's scope only to a pushed squash
+  
+  Review of this branch found that companionScopes counted a task that a
+  commit starts and leaves unfinished in every mode, so CI's ari verify
+  --base and --all passed a finished task's out-of-scope paths and locked
+  path changes as soon as any task started in the same commit had a scope
+  that covered them. Before this branch such a companion had to be done.
+  
+  companionScopes now counts an unfinished companion only when
+  isPushedSquash holds: a squash that a pushed boundary commit holds under
+  the pre-push hook, the case this branch set out to fix, whose pull
+  request CI already judged. Every other commit counts only the tasks it
+  finishes, as before. Regression tests pin --base, --all and an unpushed
+  plain ari verify over one commit that finishes a docs task and starts an
+  active source task with a wider scope; each passed wrongly before.
+  </details>
+- [`6296a85`](https://github.com/r5n-labs/clis/commit/6296a85) fix(tools): let an explicit bun test --timeout win over the preload's default (#228)
+  <details>
+  <summary>Details</summary>
+
+  * fix(tools): let an explicit bun test --timeout win over the preload's default
+  
+  The preload called setDefaultTimeout(30_000), which outranks --timeout in
+  Bun. Under --parallel Bun runs the preload in every worker for every file,
+  so a command that asked for 60 or 180 s still stopped each test after 30 s;
+  in one process the first file had the same problem. Slow ari run and verify
+  suites therefore timed out whenever the machine was loaded.
+  
+  Bun shows a preload the flag in neither process.argv nor the environment,
+  and bun:test cannot read the current limit, so test-setup.ts reads the
+  process's own command line and sets its 30 s only when the run has no
+  --timeout. Bun starts each worker with --timeout=5000 when nobody gave one,
+  so that value counts as no flag.
+  
+  The new test starts real bun test runs over a fixture, and its three
+  explicit-timeout cases fail on the previous preload. The root guide claimed
+  that the default reaches the first file only, which holds only without
+  --parallel.
+  
+  * fix(tools): read the test timeout in-process so a sandbox cannot hide it
+  
+  On macOS test-setup.ts asked /bin/ps for the run's command line. ps is
+  setuid root and a sandboxed process may not start a setuid program, so
+  tests started inside a macOS sandbox, as coding agents do, still replaced
+  an explicit --timeout with 30 s.
+  
+  The preload now reads its own arguments through _NSGetArgc and _NSGetArgv
+  with bun:ffi, which starts no other program. Linux keeps
+  /proc/self/cmdline.
+  
+  Two new cases run the fixture inside sandbox-exec and fail on the previous
+  preload. A third makes the command line unreadable and pins the fallback,
+  which had no test: the run keeps 30 s and prints a warning with the
+  reason.
+  
+  * docs(tools): place the test-timeout entry away from develop's edits
+  
+  Develop rewrote the guide entries on both sides of this one in #226, so
+  git reported a conflict although neither side changed the other's text.
+  The entry now follows the file-size check, with its wording unchanged.
+  </details>
+- [`dee2f54`](https://github.com/r5n-labs/clis/commit/dee2f54) fix(tools): let npm wait for the second factor and report every bad release sidecar (#226)
+  <details>
+  <summary>Details</summary>
+
+  * chore(ari): resume building release unit binaries after #213 squash-merged them
+  
+  A person answered the block of build-release-unit-binaries-in-the-release-workflow:
+  keep the contract and continue once #214 and #215 are on develop. The design
+  records that answer, the review findings it now addresses, and why the frozen
+  base, the merge commit of the squashed branch, has to move onto develop before
+  the scope gate can pass.
+  
+  * chore(ari): move the release unit binaries task onto develop
+  
+  #213 squash-merged the task's code while it was blocked, so a person moved
+  its frozen base to 93625fdf and answered the block. The record and the
+  decision that the answer promoted belong with the work that resumes it.
+  
+  * fix(tools): run the placeholder's npm publish on the caller's terminal
+  
+  npm waits for the second factor only when its stdin and stdout are
+  terminals. The bootstrap script captured both, so npm 12 failed with EOTP
+  instead of waiting for the browser. Publish and deprecate now inherit the
+  terminal; only npm view, whose E404 the script reads, stays captured. A
+  failure names the npm command and its exit code and points at npm's own
+  output, which is already on the screen.
+  
+  * fix(tools): report every bad release unit sidecar on a line of its own
+  
+  A sidecar that is not JSON ended verify without an ::error annotation, and
+  a null one crashed it, so one bad artifact hid the state of the others.
+  Each sidecar problem is now a line of its binary, and line breaks in a
+  sidecar's values are escaped so that they cannot start a second line.
+  
+  * docs: correct the build check and latest dist-tag claims in the guides
+  
+  Since #215 the builder measures each CLI from a fresh process and widens
+  the memory budget on Linux, so a contract may check bun run build. The
+  registry points latest at the first version of a new name whatever --tag
+  says, as the published Atlas placeholders show, so latest does not stay
+  free for the first release.
+  
+  * chore(ari): finish building release unit binaries in the release workflow
+  
+  The implement and review stages passed, so the record carries their
+  evidence for Ariadne Verify.
+  
+  * fix(tools): survive Ctrl-C and repair an undeprecated npm placeholder
+  
+  npm waits for the second factor without a time limit, so Ctrl-C is the
+  only way out of a confirmation that never arrives. The terminal sends the
+  signal to the script as well, which died with npm: the recovery text of
+  an interrupted deprecation never printed, and an interrupted publish left
+  its temporary directory behind.
+  
+  The script now lets Ctrl-C end npm alone and reports the interruption. A
+  run for a name whose 0.0.0 is the placeholder without a deprecation
+  deprecates it instead of refusing the name, which is the state of the
+  five reserved atlas names on the registry.
+  
+  * ci(release): keep the release unit binaries for 30 days
+  
+  A release can wait 30 days for its approval, and "Re-run failed jobs"
+  works for 30 days but rebuilds no binary that was built. The binaries
+  expired after 7 days, so a later approval or recovery could never
+  publish. They now live as long as the release state.
+  
+  * docs: describe the placeholder repair and the binaries' retention
+  
+  The guide said that latest names a deprecated 0.0.0, which holds only
+  once the deprecation went through, and did not say what Ctrl-C or a
+  second run does.
+  
+  * chore(ari): record the placeholder repair and retire two spent notes
+  
+  Two active entries were instructions to the finished release binaries
+  task. One credited the Linux memory fix to #210 instead of #215 and
+  asked the reader to wait for work that has merged.
+  </details>
+- [`bfbb117`](https://github.com/r5n-labs/clis/commit/bfbb117) fix(tools): time CLI startup after every build and give ariadne a 75 ms budget (#224)
+  <details>
+  <summary>Details</summary>
+
+  * fix(tools): time CLI startup only after every package has built
+  
+  bun run build builds the five CLIs at once, and each builder timed its
+  CLI's --version as soon as its own bundle was written, so the last
+  packages were timed while the others still type-checked and bundled on
+  the same runner. In one Build job atlas, hydra and sisyphus timed 33 to
+  36 ms and ariadne, a second later, 55.5 ms against 41 ms in a quieter
+  job, which made ariadne's budget fail at random.
+  
+  The root build now runs tools/builder/build-all.ts. It runs the parallel
+  build with R5N_DEFERRED_STARTUP_DIR set, the builders queue their
+  startup checks there, and the queued CLIs are timed one at a time once
+  the whole build has exited, with the same probe, rounds, host scaling
+  and messages; every failure is reported. A package built on its own
+  still times itself straight after its build.
+  
+  * build(ariadne): raise the startup budget to 75 ms
+  
+  ari --version measured 49.5 to 55.5 ms on CI's macOS runners against
+  60 ms. Profiling shows the cost is inherent to a single-file bundle of
+  its size: of the 253 M instructions above Bun alone, 47 % parse code
+  that --version never runs and 29 % instantiate it, and lazy imports
+  inside one file recover only about 6 % of wall time. ari stays one
+  executable file until it moves to Blood, so give it a 75 ms budget,
+  35 % over the worst recorded reading.
+  
+  The tools guide's host-scaling examples follow the new figure, and a
+  test reads every package's budget constants and checks the guide's
+  examples against startupTimeBudgetMs, so they cannot drift again.
+  </details>
+- [`bc412ee`](https://github.com/r5n-labs/clis/commit/bc412ee) fix(tools): judge CLI startup against the host's own Bun startup (#220)
+  <details>
+  <summary>Details</summary>
+
+  * fix(tools): judge CLI startup against the host's own Bun startup
+  
+  CI's macOS runner fails ariadne's 60 ms startup budget at random: in the
+  failing jobs the fastest of 25 runs is still 64 to 76 ms, and every other
+  CLI is slower by the same factor, so the whole runner is slower for the
+  job and no statistic over its samples recovers a fast host's figure.
+  
+  The probe now times a reference program that only starts Bun before each
+  of 7 CLI runs per round, and the builder scales a package's time budget
+  by how much slower than the reference runner the host starts Bun, never
+  below the package's own budget. The budgets, the fresh-probe memory
+  measurement and the Linux memory allowance are unchanged.
+  
+  * fix(tools): set the reference Bun startup from CI's measured figures
+  
+  The pull request's first CI run measured Bun alone at 7.5 to 9.6 ms on a
+  fast macOS job, with ariadne at 46.0 ms. A 12 ms reference left a band of
+  moderately slow hosts unscaled where ariadne already exceeds 60 ms, so the
+  reference is 10 ms, the top of the fast job's range. Linux runners start
+  Bun in 4 to 6 ms and stay unscaled.
+  
+  * docs(tools): describe the scaled startup budget in the README
+  
+  The README still said the builder runs a CLI five times and judges the
+  best run against a fixed budget. It now describes 7 runs per round, the
+  run of Bun alone before each, and a time budget that grows on a slower
+  host and never shrinks, and leaves the figures to AGENTS.md.
+  
+  * fix(tools): cap the host scale of the startup budget at twice
+  
+  The host scale multiplied the whole budget without an upper limit, so
+  contention noise in the reference or a Bun release that starts slower
+  widened the budget without bound, and a real regression would pass on
+  exactly the slow jobs. The scale is now capped at 2, so ariadne gets at
+  most 120 ms on any host, which still covers the 85.1 ms slowest CI job.
+  
+  A failing reference run threw inside the probe, so the build reported
+  the probe's exit code and a stack trace; the probe now reports it like a
+  failing --version run, with the reference's own exit code and stderr.
+  The reference is plain JavaScript, so its timing pays no transpile that
+  a bundled CLI does not pay.
+  
+  New builder tests slow every Bun start through a working-directory
+  bunfig preload to pin that the scaled, capped budget is the one the
+  builder judges and rounds against, and pin the failing reference.
+  
+  * test(tools): let the scaled-budget wiring test tolerate a busy round
+  
+  In the parallel macOS Test job the fixture CLI, delayed by 100 ms with
+  every other Bun start, stayed over the 200 ms capped budget for three
+  rounds and passed only in the fourth, so the assertion of exactly one
+  round failed although the build passed. The margin under the capped
+  budget was the delay itself, which the loaded runner used up.
+  
+  The delay and the package budget are now 250 ms, so the CLI has 250 ms
+  of margin under the capped 500 ms, and the test asserts fewer runs than
+  all five rounds: judging or rounding against the unscaled budget still
+  fails it.
+  </details>
+
+</details>
+
+### 🪨 Tests
+**Packages:** `@r5n/ariadne`
+
+<details>
+<summary>Commits (1)</summary>
+
+- [`a198a4f`](https://github.com/r5n-labs/clis/commit/a198a4f) test(ariadne): publish the copied lease by rename in the takeover test (#231)
+  <details>
+  <summary>Details</summary>
+
+  The agent of the takeover test copied the lease with cp, and the test read
+  the copy as soon as the file existed. cp creates its target empty and
+  fills it afterwards, so under load the test read an empty file and failed
+  with "JSON Parse error: Unexpected EOF". The agent now copies to another
+  name and renames, so the file that the test waits for is always complete.
+  </details>
+
+</details>
+
+### 🪨 CI
+**Packages:** `@r5n/tools`
+
+<details>
+<summary>Commits (1)</summary>
+
+- [`14f97e4`](https://github.com/r5n-labs/clis/commit/14f97e4) ci: run the required checks on the release PR's head commit (#221)
+  <details>
+  <summary>Details</summary>
+
+  * ci: run the required checks on the release PR's head commit
+  
+  release-pr.yml pushes sisyphus/release and opens the release PR with
+  GITHUB_TOKEN, whose events start no workflow except workflow_dispatch and
+  repository_dispatch; its pull_request runs of ci.yml wait as
+  action_required. The release PR therefore showed no checks, stayed
+  blocked by the develop ruleset and was merged with an admin bypass.
+  
+  After roll --pr reports created or updated, release-pr.yml now dispatches
+  ci.yml on sisyphus/release (actions: write), so every required check runs
+  on the branch's head commit under its usual name. ci.yml accepts
+  workflow_dispatch, and Release Check and Ariadne Verify run on it too.
+  Ariadne Verify resolves its base in a step of its own: the pull request's
+  base on pull_request, and the default branch's tip, read anonymously
+  with git ls-remote, on a dispatched run, so a dispatch verifies what a
+  pull request to develop would and takes no base from its caller. A
+  release commit carries no task, so its verify reports nothing to verify.
+  
+  * ci: dispatch the release PR's CI from a job of its own
+  
+  The dispatch gave the whole release-pr job actions: write, although that
+  job runs bun install with dependency lifecycle scripts and keeps the
+  workflow token in .git/config for the push. A dispatch-ci job that needs
+  release-pr now reads the roll's status from the job's output and alone
+  holds actions: write; it runs no checkout or install, and release-pr
+  keeps only contents: write and pull-requests: write.
+  
+  ci.yml's concurrency group now includes the event, so a dispatched run
+  on develop or main no longer cancels that branch's push run, while a
+  newer dispatch on sisyphus/release still cancels the superseded one. A
+  test pins the whole block, and the guide names the group and the
+  recovery when a cancelled or failed Release PR run pushed the release
+  branch but never dispatched its CI.
+  </details>
+
+</details>
+
+### 🪨 Chores
+**Packages:** `@r5n/ariadne` · `@r5n/cli-core` · `@r5n/hydra` · `@r5n/sisyphus` · `@r5n/tools`
+
+<details>
+<summary>Commits (1)</summary>
+
+- [`3ba552c`](https://github.com/r5n-labs/clis/commit/3ba552c) chore(deps): bump the dependencies group across 1 directory with 7 updates (#206)
+  <details>
+  <summary>Details</summary>
+
+  * chore(deps): bump the dependencies group across 1 directory with 7 updates
+  
+  Bumps the dependencies group with 7 updates in the / directory:
+  
+  | Package | From | To |
+  | --- | --- | --- |
+  | [@biomejs/biome](https://github.com/biomejs/biome/tree/HEAD/packages/@biomejs/biome) | `2.6.10` | `2.6.11` |
+  | [@types/bun](https://github.com/DefinitelyTyped/DefinitelyTyped/tree/HEAD/types/bun) | `1.4.5` | `1.5.0` |
+  | [@types/react](https://github.com/DefinitelyTyped/DefinitelyTyped/tree/HEAD/types/react) | `19.3.3` | `19.3.4` |
+  | [gettext-parser](https://github.com/smhg/gettext-parser) | `10.0.1` | `10.0.4` |
+  | [lefthook](https://github.com/evilmartians/lefthook) | `2.3.2` | `2.3.3` |
+  | [typescript](https://github.com/microsoft/TypeScript) | `7.0.2` | `7.1.2` |
+  | [web-tree-sitter](https://github.com/tree-sitter/tree-sitter/tree/HEAD/lib/binding_web) | `0.27.2` | `0.27.3` |
+  
+  
+  
+  Updates `@biomejs/biome` from 2.6.10 to 2.6.11
+  - [Release notes](https://github.com/biomejs/biome/releases)
+  - [Changelog](https://github.com/biomejs/biome/blob/main/CHANGELOG_v1.md)
+  - [Commits](https://github.com/biomejs/biome/commits/@biomejs/biome@2.6.11/packages/@biomejs/biome)
+  
+  Updates `@types/bun` from 1.4.5 to 1.5.0
+  - [Release notes](https://github.com/DefinitelyTyped/DefinitelyTyped/releases)
+  - [Commits](https://github.com/DefinitelyTyped/DefinitelyTyped/commits/HEAD/types/bun)
+  
+  Updates `@types/react` from 19.3.3 to 19.3.4
+  - [Release notes](https://github.com/DefinitelyTyped/DefinitelyTyped/releases)
+  - [Commits](https://github.com/DefinitelyTyped/DefinitelyTyped/commits/HEAD/types/react)
+  
+  Updates `gettext-parser` from 10.0.1 to 10.0.4
+  - [Release notes](https://github.com/smhg/gettext-parser/releases)
+  - [Changelog](https://github.com/smhg/gettext-parser/blob/main/CHANGELOG.md)
+  - [Commits](https://github.com/smhg/gettext-parser/compare/v10.0.1...v10.0.4)
+  
+  Updates `lefthook` from 2.3.2 to 2.3.3
+  - [Release notes](https://github.com/evilmartians/lefthook/releases)
+  - [Changelog](https://github.com/evilmartians/lefthook/blob/master/CHANGELOG.md)
+  - [Commits](https://github.com/evilmartians/lefthook/compare/v2.3.2...v2.3.3)
+  
+  Updates `typescript` from 7.0.2 to 7.1.2
+  - [Release notes](https://github.com/microsoft/TypeScript/releases)
+  - [Commits](https://github.com/microsoft/TypeScript/compare/v7.0.2...v7.1.2)
+  
+  Updates `web-tree-sitter` from 0.27.2 to 0.27.3
+  - [Release notes](https://github.com/tree-sitter/tree-sitter/releases)
+  - [Commits](https://github.com/tree-sitter/tree-sitter/commits/v0.27.3/lib/binding_web)
+  
+  ---
+  updated-dependencies:
+  - dependency-name: "@biomejs/biome"
+    dependency-version: 2.6.11
+    dependency-type: direct:production
+    update-type: version-update:semver-patch
+    dependency-group: dependencies
+  - dependency-name: "@types/bun"
+    dependency-version: 1.5.0
+    dependency-type: direct:production
+    update-type: version-update:semver-minor
+    dependency-group: dependencies
+  - dependency-name: "@types/react"
+    dependency-version: 19.3.4
+    dependency-type: direct:production
+    update-type: version-update:semver-patch
+    dependency-group: dependencies
+  - dependency-name: gettext-parser
+    dependency-version: 10.0.4
+    dependency-type: direct:production
+    update-type: version-update:semver-patch
+    dependency-group: dependencies
+  - dependency-name: lefthook
+    dependency-version: 2.3.3
+    dependency-type: direct:production
+    update-type: version-update:semver-patch
+    dependency-group: dependencies
+  - dependency-name: typescript
+    dependency-version: 7.1.2
+    dependency-type: direct:production
+    update-type: version-update:semver-minor
+    dependency-group: dependencies
+  - dependency-name: web-tree-sitter
+    dependency-version: 0.27.3
+    dependency-type: direct:production
+    update-type: version-update:semver-patch
+    dependency-group: dependencies
+  ...
+  
+  Signed-off-by: dependabot[bot] <support@github.com>
+  
+  * fix(deps): adopt the Biome, TypeScript and Bun types bump
+  
+  Dependabot's bump to Biome 2.6.11, TypeScript 7.1.2 and @types/bun 1.5.0
+  failed Lint, Type Check and Build. Biome now prints short unions on one
+  line, so six files are reformatted. @types/bun 1.5.0 types a spawnSync
+  exit code as number | null, null when a signal ended the child, so the
+  startup probe now reports which signal ended a --version run instead of
+  an exit code of null, and the test helpers throw on a signal-ended child
+  so their callers keep a numeric exit code.
+  
+  ---------
+  
+  Signed-off-by: dependabot[bot] <support@github.com>
+  Co-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>
+  Co-authored-by: Ice <chillios@duck.com>
+  Co-authored-by: Ice <17621507+ice-chillios@users.noreply.github.com>
+  </details>
+
+</details>
+
 ## 2026-12-23 - @r5n/argus@0.7.2, @r5n/ariadne@0.14.0, @r5n/atlas@0.8.3, @r5n/cli-core@0.8.2, @r5n/hydra@2.1.2, @r5n/sisyphus@0.16.3, @r5n/tools@0.8.0
 
 **Packages**

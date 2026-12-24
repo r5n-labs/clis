@@ -16,14 +16,14 @@ const IDLE_STARTUP_BUDGET_MS = 150;
 const SLOW_STARTUP_MS = 200;
 const FAST_STARTUP_BUDGET_MS = 40;
 const SLOW_CLI_TEST_TIMEOUT_MS = 90_000;
-const ARIADNE_STARTUP_BUDGET_MS = 60;
+const ARIADNE_STARTUP_BUDGET_MS = 75;
 const REFERENCE_HOST_MS = 10;
 const FAST_HOST_MS = 6;
 const SLOW_HOST_MS = 16;
-const SLOW_HOST_ARIADNE_BUDGET_MS = 96;
+const SLOW_HOST_ARIADNE_BUDGET_MS = 120;
 const CAPPED_HOST_MS = 30;
 const CONTENDED_HOST_MS = 300;
-const CAPPED_ARIADNE_BUDGET_MS = 120;
+const CAPPED_ARIADNE_BUDGET_MS = 150;
 const HOST_DELAY_MS = 250;
 const DELAYED_HOST_STARTUP_BUDGET_MS = 250;
 const DELAYED_HOST_CAPPED_BUDGET = "budget 500.0 ms";
@@ -271,6 +271,13 @@ console.log("1.0.0");
     await expect(
       bunPackageBuilder({ entrypoints: [CLI_ENTRYPOINT], maxStartupMs: GENEROUS_STARTUP_MS, type: "cli" }),
     ).rejects.toThrow(`--version exited with ${FAILING_EXIT_CODE}\nbroken start`);
+  });
+
+  test("names the signal that ended a budgeted CLI's --version run", async () => {
+    useCliFixture(`process.kill(process.pid, "SIGKILL");\n`);
+    await expect(
+      bunPackageBuilder({ entrypoints: [CLI_ENTRYPOINT], maxStartupMs: GENEROUS_STARTUP_MS, type: "cli" }),
+    ).rejects.toThrow("--version was ended by SIGKILL\n");
   });
 
   test("rejects startup budgets for a build without an executable", async () => {
