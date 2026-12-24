@@ -1,0 +1,20 @@
+{
+  "commits": [
+    {
+      "body": "* fix(ariadne): keep the pre-push verify off tasks that a merged base branch finished\n\nA branch that merged develop could not be pushed once develop held a squash\nthat finished a task of an earlier squash. Plain ari verify gave that task\na window over everything develop gained between the two squashes, and failed\nthe other task of the finishing squash for the first task's paths.\n\nLeave out a done task whose start and finish are different commits of the\nmerged side when the merge brought it in unchanged, as verify already does\nfor an unfinished one, and count the scope of every task that a pushed\nsquash finishes, wherever that task started. ari verify --base and --all\njudge both tasks as before.\n\n* chore(ari): close the pre-push hook task",
+      "hash": "84b5751",
+      "message": "keep the pre-push verify off tasks that a merged base branch finished (#235)",
+      "packages": [
+        "@r5n/ariadne"
+      ],
+      "scope": "ariadne",
+      "subject": "fix(ariadne): keep the pre-push verify off tasks that a merged base branch finished (#235)",
+      "type": "fix"
+    }
+  ],
+  "id": "0002-85c7df21",
+  "message": "Bug fixes",
+  "patch": [
+    "@r5n/ariadne"
+  ]
+}

@@ -1,0 +1,20 @@
+{
+  "commits": [
+    {
+      "body": "* feat(ariadne): lay out the decision screen so it reads at a glance\n\n`ari approve` printed its summary, the whole question of a blocked task\nand the prompt as one block in one colour. The task id appeared up to\nfour times, and the terminal cut long lines in the middle of a word, so\na person could not see what they were deciding.\n\nShow a heading that names the decision, the task's title and id once,\none labelled row per fact, and a short question. Text wraps at words\nwithin the terminal's width and stays to the right of the labels, so\ntext from a task cannot pass for the question. The result is one line\nwith a tick and its details below.\n\nHow the command confirms and its JSON documents are unchanged.\n\n* fix(ariadne): say why an answer to the run is not a decision\n\nKeep the wording that run-resume.test.ts pins for the answer to a question\nthat the run itself asked.",
+      "hash": "4708893",
+      "message": "lay out the decision screen so it reads at a glance (#233)",
+      "packages": [
+        "@r5n/ariadne"
+      ],
+      "scope": "ariadne",
+      "subject": "feat(ariadne): lay out the decision screen so it reads at a glance (#233)",
+      "type": "feat"
+    }
+  ],
+  "id": "0001-dc0049a5",
+  "message": "Features",
+  "minor": [
+    "@r5n/ariadne"
+  ]
+}
