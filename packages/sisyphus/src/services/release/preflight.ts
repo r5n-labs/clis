@@ -1,8 +1,9 @@
 import { Exit } from "@r5n/cli-core";
-import type { Package, Stone } from "../../domain";
+import { type Package, releaseMembers, type Stone } from "../../domain";
 import { createGitProvider } from "../../providers";
 import { validateReleaseCheckout } from "../ReleaseSource";
 import { ReleaseLedger } from "../release-ledger";
+import { assertUnitLockstep } from "../release-unit-version";
 import type { BuildOutputMatcher } from "./build-output-matcher";
 import { assertBuildOutputsUntracked } from "./build-outputs";
 import { getCommitAuthorArg } from "./commit-meta";
@@ -27,6 +28,7 @@ import {
   getRepositoryRoot,
   type ReleaseSession,
 } from "./session";
+import { requirePrebuiltDirectory } from "./unit-artifacts";
 
 const LISTED_CHANGES_LIMIT = 20;
 
@@ -86,12 +88,14 @@ function listChecks(
     () => assertRunningFromRepositoryRoot(session),
     commits && (async () => void getCommitAuthorArg(session.config.get("commit"))),
     options.npm && (async () => assertNpmConfig(session, packages)),
+    changesFiles && (() => assertUnitsInLockstep(packages)),
     changesFiles && (() => assertOwnedPathsClean(session, packages, stones)),
     options.tags && (() => assertReleaseTagsAvailable(packages)),
     pushes && (() => assertPushDestination(session, scope)),
     options.npm && (() => assertNpmPublishable(session, packages, stones, scope)),
     options.npm && (() => assertDeclaredOutputsUntracked(session, packages)),
     options.npm && (() => assertNoIgnoredBuildInputs(session, packages)),
+    options.npm && (() => assertPrebuiltDirectories(packages)),
   ];
   return checks.filter((check): check is PreflightCheck => check !== false);
 }
@@ -109,9 +113,15 @@ async function assertOwnedPathsClean(session: ReleaseSession, packages: Package[
   throw new Exit("Release files have uncommitted changes", `Commit or stash these files:\n${ownedPaths.join("\n")}`);
 }
 
+async function assertUnitsInLockstep(packages: Package[]): Promise<void> {
+  for (const pkg of packages) {
+    if (pkg.unit) await assertUnitLockstep(pkg.unit, pkg.version);
+  }
+}
+
 async function assertReleaseTagsAvailable(packages: Package[]): Promise<void> {
   const existing: string[] = [];
-  for (const pkg of packages) {
+  for (const pkg of releaseMembers(packages)) {
     const tag = formatReleaseTag(pkg);
     if (await resolveRef(`refs/tags/${tag}`)) existing.push(tag);
   }
@@ -148,7 +158,7 @@ async function assertNpmPublishable(
   stones: Stone[],
   scope: PreflightScope,
 ): Promise<void> {
-  for (const pkg of await getPublishablePackages(packages)) await resolveNpmRegistry(pkg);
+  for (const pkg of await getPublishablePackages(releaseMembers(packages))) await resolveNpmRegistry(pkg);
 
   const repositoryRoot = await getRepositoryRoot(session);
   const releaseFiles = scope.publishOnly ? [] : await getOwnedPaths(session, packages, stones);
@@ -176,11 +186,18 @@ async function assertNoIgnoredBuildInputs(session: ReleaseSession, packages: Pac
   await validateRepositoryIgnoredInputs(await getRepositoryRoot(session), "", matcher);
 }
 
+async function assertPrebuiltDirectories(packages: Package[]): Promise<void> {
+  for (const pkg of packages) {
+    if (!pkg.unit) continue;
+    if ((await getPublishablePackages(pkg.releaseMembers())).length > 0) await requirePrebuiltDirectory(pkg.unit);
+  }
+}
+
 async function getPackedBuildMatcher(
   session: ReleaseSession,
   packages: Package[],
 ): Promise<BuildOutputMatcher | undefined> {
-  const publishable = await getPublishablePackages(packages);
+  const publishable = await getPublishablePackages(releaseMembers(packages));
   return publishable.length === 0 ? undefined : getBuildConfig(session).matcher;
 }
 

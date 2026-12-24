@@ -18,7 +18,7 @@ export const LOCKED_FILE = "config/prod.json";
 export const TAMPERED = '{"tampered":true}\n';
 export const SCRIPT = "tools/tidy.sh";
 export const CONTRACT_CHANGED =
-  "the contract changed after the start or the last accepted change froze it; a done contract must not change";
+  "the contract changed after the start or the last accepted change froze it; a done contract changes only when a person accepts a change of its checks, invariants or criteria with 'ari approve <id> --contract --reason <text>'";
 export const SEED = { "config/prod.json": "{}\n", "docs/readme.md": "# Docs\n", "src/app.txt": "v1\n" };
 
 const SHORT_COMMIT_LENGTH = 12;
@@ -58,6 +58,19 @@ export async function finishedTask(
   for (const [path, text] of Object.entries(files)) repo.write(path, text);
   await expectOk(repo, ["done"]);
   for (const [path, text] of Object.entries(strays)) repo.write(path, text);
+  return { finish: await repo.commitAll(`finish ${id}`), id };
+}
+
+export async function finishedAround(
+  repo: TestRepo,
+  fields: ContractFields,
+  between: (id: string) => Promise<void>,
+  files: Record<string, string> = { [DONE_FILE]: "done\n" },
+): Promise<FinishedTask> {
+  const id = await startedTask(repo, fields);
+  for (const [path, text] of Object.entries(files)) repo.write(path, text);
+  await expectOk(repo, ["done"]);
+  await between(id);
   return { finish: await repo.commitAll(`finish ${id}`), id };
 }
 

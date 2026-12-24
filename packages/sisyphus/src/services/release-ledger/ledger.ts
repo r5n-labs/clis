@@ -388,7 +388,12 @@ export class ReleaseLedger {
 
   async configureProviderRelease(packageName: string, release: ReleaseLedgerProviderRelease): Promise<void> {
     this.assertActive("configure provider release");
-    this.getPackage(packageName);
+    const pkg = this.getPackage(packageName);
+    if (pkg.releasedBy !== undefined) {
+      throw new ReleaseLedgerError(
+        `Invalid release ledger at operations.providerReleases.${packageName}: ${packageName} is released by ${pkg.releasedBy}`,
+      );
+    }
     if (!this.value.options.createRelease) {
       throw new ReleaseLedgerError("Cannot configure a provider release when createRelease is disabled");
     }

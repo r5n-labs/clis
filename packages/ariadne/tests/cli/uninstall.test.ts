@@ -7,6 +7,7 @@ import { type AriResult, ari } from "../helpers/cli";
 import { createRepo, type TestRepo } from "../helpers/git-repo";
 import { installationPath, prepareInstallation, SETUP } from "../helpers/installation";
 import { inTerminal } from "../helpers/terminal";
+import { ariAtHome } from "../helpers/user-scope";
 
 type Row = {
   agent: string | null;
@@ -56,7 +57,7 @@ async function install(args: readonly string[]): Promise<void> {
 }
 
 async function uninstallJson(args: readonly string[], cwd?: string): Promise<{ result: AriResult; report: Report }> {
-  const result = await ari(repo, ["uninstall", ...args, "--json"], { cwd });
+  const result = await ariAtHome(repo, ["uninstall", ...args, "--json"], { cwd });
   if (result.stdout.length === 0) throw new Error(`ari uninstall printed nothing: ${result.stderr}`);
   return { report: JSON.parse(result.stdout) as Report, result };
 }
@@ -241,12 +242,12 @@ describe("ari uninstall without a terminal", () => {
 
   test("rejects an unknown agent and the repository-only kinds at user scope", async () => {
     const agent = await ari(repo, ["uninstall", "--agent", "vim", "--yes"]);
-    const scope = await ari(repo, ["uninstall", "--scope", "user", "--hooks", "--yes"]);
+    const scope = await ari(repo, ["uninstall", "--scope", "user", "--git-hooks", "--yes"]);
     const unknown = await ari(repo, ["uninstall", "--scope", "everywhere", "--yes"]);
 
     expect([agent.exitCode, scope.exitCode, unknown.exitCode]).toEqual([2, 2, 2]);
     expect(agent.stderr).toContain('ari uninstall has no agent "vim"');
-    expect(scope.stderr).toContain("--hooks and --git-hooks belong to a repository");
+    expect(scope.stderr).toContain("--git-hooks belongs to a repository");
   });
 
   test("says that there is nothing to remove, in a repository where ari installed nothing", async () => {

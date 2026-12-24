@@ -1,9 +1,16 @@
+import { join } from "node:path";
+import { array, number, object, string } from "banditypes";
+import type { ProbeReport, ProbeSample } from "./startup-probe";
+
 const BYTES_PER_KB = 1024;
-const BYTES_PER_MB = BYTES_PER_KB * BYTES_PER_KB;
-const STARTUP_SAMPLES = 5;
+const STARTUP_SAMPLES = 7;
 const STARTUP_ROUNDS = 5;
 const STARTUP_ROUND_PAUSE_MS = 1000;
 const STARTUP_PRECISION = 1;
+const STARTUP_PROBE = join(import.meta.dir, "startup-probe.ts");
+const LINUX_SHARED_LIBRARY_AND_PAGE_CACHE_RSS_MB = 12;
+export const REFERENCE_BUN_STARTUP_MS = 10;
+const MAX_HOST_SCALE = 2;
 export const MINIMUM_BUN_VERSION = "1.4.5";
 export const CLI_SHEBANG = "#!/usr/bin/env -S bun --env-file=/dev/null --no-env-file --config=/dev/null";
 
@@ -14,8 +21,12 @@ interface BuilderOptions {
   maxStartupMs?: number;
 }
 
-type StartupSample = { rssMb: number; startupMs: number };
-type StartupMeasurement = StartupSample & { samples: number };
+type StartupMeasurement = ProbeSample & { samples: number };
+
+const probeSampleSchema = object({ referenceMs: number(), rssMb: number(), startupMs: number() });
+const probeReportSchema = object({ samples: array(probeSampleSchema) }).or(
+  object({ failure: object({ command: string(), exitCode: number(), stderr: string() }) }),
+);
 
 function cliBanner(banner: string | undefined): string {
   if (!banner) return CLI_SHEBANG;
@@ -23,35 +34,68 @@ function cliBanner(banner: string | undefined): string {
   return firstLine.startsWith("#!") ? [CLI_SHEBANG, ...rest].join("\n") : `${CLI_SHEBANG}\n${banner}`;
 }
 
-function sampleStartup(main: string): StartupSample[] {
-  return Array.from({ length: STARTUP_SAMPLES }, () => {
-    const started = performance.now();
-    const result = Bun.spawnSync([process.execPath, main, "--version"], { stderr: "pipe", stdout: "pipe" });
-    const startupMs = performance.now() - started;
-    if (!result.success) {
-      throw new Error(
-        `Startup check failed: bun ${main} --version exited with ${result.exitCode}\n${result.stderr.toString()}`,
-      );
-    }
-    return { rssMb: result.resourceUsage.maxRSS / BYTES_PER_MB, startupMs };
+function sampleStartup(main: string): ProbeSample[] {
+  const probe = Bun.spawnSync([process.execPath, STARTUP_PROBE, main, String(STARTUP_SAMPLES)], {
+    stderr: "pipe",
+    stdout: "pipe",
   });
+  if (!probe.success) {
+    throw new Error(
+      `Startup check failed: the startup probe for ${main} exited with ${probe.exitCode}\n${probe.stderr.toString()}`,
+    );
+  }
+  const report = probeReport(probe.stdout.toString(), main);
+  if ("failure" in report) {
+    const { command, exitCode, stderr } = report.failure;
+    throw new Error(`Startup check failed: ${command} exited with ${exitCode}\n${stderr}`);
+  }
+  return report.samples;
 }
 
-function bestOf(samples: StartupSample[]): StartupMeasurement {
+function probeReport(output: string, main: string): ProbeReport {
+  try {
+    return probeReportSchema(JSON.parse(output));
+  } catch (cause) {
+    throw new Error(`Startup check failed: the startup probe for ${main} printed an unreadable report: ${output}`, {
+      cause,
+    });
+  }
+}
+
+function bestOf(samples: ProbeSample[]): StartupMeasurement {
   return {
+    referenceMs: Math.min(...samples.map((sample) => sample.referenceMs)),
     rssMb: Math.min(...samples.map((sample) => sample.rssMb)),
     samples: samples.length,
     startupMs: Math.min(...samples.map((sample) => sample.startupMs)),
   };
 }
 
-async function measureStartup(main: string, maxStartupMs = Number.POSITIVE_INFINITY): Promise<StartupMeasurement> {
+function overTimeBudget({ referenceMs, startupMs }: StartupMeasurement, maxStartupMs: number | undefined): boolean {
+  const budgetMs = startupTimeBudgetMs(maxStartupMs, referenceMs);
+  return budgetMs !== undefined && startupMs > budgetMs;
+}
+
+async function measureStartup(main: string, maxStartupMs: number | undefined): Promise<StartupMeasurement> {
   const samples = sampleStartup(main);
-  for (let round = 1; round < STARTUP_ROUNDS && bestOf(samples).startupMs > maxStartupMs; round++) {
+  for (let round = 1; round < STARTUP_ROUNDS && overTimeBudget(bestOf(samples), maxStartupMs); round++) {
     await Bun.sleep(STARTUP_ROUND_PAUSE_MS);
     samples.push(...sampleStartup(main));
   }
   return bestOf(samples);
+}
+
+export function startupTimeBudgetMs(maxStartupMs: number | undefined, referenceMs: number): number | undefined {
+  if (maxStartupMs === undefined) return undefined;
+  return maxStartupMs * Math.min(MAX_HOST_SCALE, Math.max(1, referenceMs / REFERENCE_BUN_STARTUP_MS));
+}
+
+export function startupRssBudgetMb(
+  maxRssMb: number | undefined,
+  platform: NodeJS.Platform = process.platform,
+): number | undefined {
+  if (maxRssMb === undefined) return undefined;
+  return platform === "linux" ? maxRssMb + LINUX_SHARED_LIBRARY_AND_PAGE_CACHE_RSS_MB : maxRssMb;
 }
 
 async function enforceStartupBudgets(
@@ -59,14 +103,23 @@ async function enforceStartupBudgets(
   main: string,
   { maxRssMb, maxStartupMs }: Pick<BuilderOptions, "maxRssMb" | "maxStartupMs">,
 ): Promise<void> {
-  const { rssMb, samples, startupMs } = await measureStartup(main, maxStartupMs);
+  const { referenceMs, rssMb, samples, startupMs } = await measureStartup(main, maxStartupMs);
+  const timeBudgetMs = startupTimeBudgetMs(maxStartupMs, referenceMs);
+  const rssBudgetMb = startupRssBudgetMb(maxRssMb);
   const startup = startupMs.toFixed(STARTUP_PRECISION);
+  const reference = referenceMs.toFixed(STARTUP_PRECISION);
   const rss = rssMb.toFixed(STARTUP_PRECISION);
-  console.info(`   ⏱️  ${packageName} --version: ${startup} ms, ${rss} MB peak RSS (best of ${samples})`);
+  const budget = timeBudgetMs === undefined ? "" : `, budget ${timeBudgetMs.toFixed(STARTUP_PRECISION)} ms`;
+  console.info(
+    `   ⏱️  ${packageName} --version: ${startup} ms, ${rss} MB peak RSS (best of ${samples}; Bun alone ${reference} ms${budget})`,
+  );
 
+  const hostBudget = `${maxStartupMs} ms where Bun starts in ${REFERENCE_BUN_STARTUP_MS} ms; Bun started in ${reference} ms here`;
   const failures = [
-    maxStartupMs !== undefined && startupMs > maxStartupMs ? `startup ${startup} ms > ${maxStartupMs} ms` : undefined,
-    maxRssMb !== undefined && rssMb > maxRssMb ? `peak RSS ${rss} MB > ${maxRssMb} MB` : undefined,
+    timeBudgetMs !== undefined && startupMs > timeBudgetMs
+      ? `startup ${startup} ms > ${timeBudgetMs.toFixed(STARTUP_PRECISION)} ms (${hostBudget})`
+      : undefined,
+    rssBudgetMb !== undefined && rssMb > rssBudgetMb ? `peak RSS ${rss} MB > ${rssBudgetMb} MB` : undefined,
   ].filter((failure) => failure !== undefined);
   if (failures.length > 0) {
     throw new Error(`❌ ${packageName} exceeds startup budget: ${failures.join(", ")}`);

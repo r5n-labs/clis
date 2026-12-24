@@ -1,9 +1,10 @@
 import { existsSync, readlinkSync, realpathSync, statSync } from "node:fs";
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { Exit } from "@r5n/cli-core";
+import { type UserEnvironment, userHome } from "../integrations/user-paths";
 import { FATAL, runGit, SUCCESS } from "../repo";
-import { ARI_DIRECTORY } from "../store";
-import { type ActiveWorkspace, openActiveWorkspace } from "./active";
+import { ARI_DIRECTORY, CONFIG_PATH, STATE_DIRECTORY } from "../store";
+import { type ActiveWorkspace, type GitLocation, openActiveWorkspace } from "./active";
 
 export type Project = {
   root: string;
@@ -17,13 +18,20 @@ export type ProjectFinder = {
   opened(): Project[];
 };
 
-type Repository = { root: string; gitDirectories: string[]; fault: string | null };
+type Repository = { root: string; gitDirectories: string[]; fault: string | null; located: GitLocation | null };
 
 const GIT_DIRECTORY = ".git";
 const PARENT = "..";
 const NOT_IGNORED = 1;
 const LINK_LIMIT = 40;
-const DESCRIBE = ["rev-parse", "--show-toplevel", "--absolute-git-dir", "--git-common-dir"];
+const DESCRIBE = [
+  "rev-parse",
+  "--show-toplevel",
+  "--absolute-git-dir",
+  "--git-common-dir",
+  "--git-path",
+  STATE_DIRECTORY,
+];
 
 export function projectFinder(): ProjectFinder {
   const repositories = new Map<string, Promise<Repository | null>>();
@@ -42,6 +50,7 @@ export function projectFinder(): ProjectFinder {
     });
 
   const governingDirectory = async (directory: string): Promise<Project[]> => {
+    if (!ancestors(directory).some((path) => holdsProject(path))) return [];
     const governing: Project[] = [];
     let inner: Repository | null = null;
     for (const candidate of ancestors(directory).filter((path) => existsSync(join(path, GIT_DIRECTORY)))) {
@@ -49,7 +58,7 @@ export function projectFinder(): ProjectFinder {
       if (repository === null) continue;
       if (inner !== null && (await isSeparate(inner, repository))) break;
       inner = repository;
-      if (existsSync(join(candidate, ARI_DIRECTORY))) governing.push(await projectOf(repository));
+      if (holdsProject(candidate)) governing.push(await projectOf(repository));
     }
     return governing;
   };
@@ -107,6 +116,11 @@ function ancestors(directory: string): string[] {
   return parent === directory ? [directory] : [directory, ...ancestors(parent)];
 }
 
+export function holdsProject(directory: string, env: UserEnvironment = process.env): boolean {
+  if (!existsSync(join(directory, GIT_DIRECTORY)) || !existsSync(join(directory, ARI_DIRECTORY))) return false;
+  return existsSync(join(directory, CONFIG_PATH)) || directory !== canonicalPath(userHome(env));
+}
+
 function existingDirectory(path: string): string {
   return isDirectory(path) || dirname(path) === path ? path : existingDirectory(dirname(path));
 }
@@ -117,13 +131,16 @@ async function describeRepository(directory: string): Promise<Repository | null>
     return {
       fault: `git cannot read the repository at ${directory}`,
       gitDirectories: [join(directory, GIT_DIRECTORY)],
+      located: null,
       root: directory,
     };
   }
-  const [topLevel = "", gitDirectory = "", commonDirectory = ""] = result.stdout.split("\n");
+  const [topLevel = "", gitDirectory = "", commonDirectory = "", stateDirectory = ""] = result.stdout.split("\n");
   if (canonicalPath(topLevel) !== directory) return null;
-  const gitDirectories = [gitDirectory, resolve(directory, commonDirectory)].map((path) => canonicalPath(path));
-  return { fault: null, gitDirectories: [...new Set(gitDirectories)], root: directory };
+  const common = resolve(directory, commonDirectory);
+  const gitDirectories = [gitDirectory, common].map((path) => canonicalPath(path));
+  const located = { common, state: resolve(directory, stateDirectory) };
+  return { fault: null, gitDirectories: [...new Set(gitDirectories)], located, root: directory };
 }
 
 async function isSeparate(inner: Repository, outer: Repository): Promise<boolean> {
@@ -135,10 +152,10 @@ async function isSeparate(inner: Repository, outer: Repository): Promise<boolean
   return ignored.exitCode === SUCCESS;
 }
 
-async function openProject({ fault, gitDirectories, root }: Repository): Promise<Project> {
+async function openProject({ fault, gitDirectories, located, root }: Repository): Promise<Project> {
   if (fault !== null) return { fault, gitDirectories, root, workspace: null };
   try {
-    return { fault: null, gitDirectories, root, workspace: await openActiveWorkspace(root) };
+    return { fault: null, gitDirectories, root, workspace: await openActiveWorkspace(root, located ?? undefined) };
   } catch (error) {
     if (!(error instanceof Exit)) throw error;
     return { fault: faultOf(error), gitDirectories, root, workspace: null };

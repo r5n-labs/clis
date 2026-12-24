@@ -1,7 +1,5 @@
 import {
-  args,
   Cancel,
-  type CommandContext,
   cancel,
   color,
   confirm,
@@ -14,19 +12,21 @@ import {
   spinner,
   UsageError,
 } from "@r5n/cli-core";
-import { type AriadneState, defineCommand } from "../define-command";
+import { defineCommand } from "../define-command";
 import { signingSetup } from "../services/decisions/git-signing";
 import { flagAnswers, hasChoices, type InstallFlags, unattendedAnswers } from "../services/install/answers";
 import { type ExecutionEvents, executePlan } from "../services/install/apply";
-import { CHANGED_ACTIONS, INSTALL_AGENT_NAMES, planInstall } from "../services/install/planner";
+import { CHANGED_ACTIONS, planInstall } from "../services/install/planner";
 import { integrationReport } from "../services/install/report";
 import { resumeCommands } from "../services/install/resume";
 import { selfCheck } from "../services/install/self-check";
 import { SIGNING_COMMAND } from "../services/install/signing";
 import { detectInstallState } from "../services/install/state";
 import type { InstallAnswers, InstallCheck, InstallPlan, InstallState, TargetReport } from "../services/install/types";
+import { requireScope } from "../services/integrations/scope";
 import { pendingImport } from "../services/memory-import/candidates";
 import { carryTrust } from "../services/trust/carry";
+import { type InstallContext, installArgs } from "./install-args";
 import { planDrift } from "./install-check";
 import { promptAnswers } from "./install-prompts";
 import {
@@ -43,41 +43,11 @@ import {
   undoLines,
   warningText,
 } from "./install-render";
+import { runUserInstall } from "./install-user";
 import { projectRoot, requireOutsideRun } from "./shared";
 
 const NOTE_FORMAT = { format: (line: string) => line };
 const RUN_SETUP_COMMAND = "ari install --run-setup";
-
-const installArgs = args({
-  agent: { description: `Agents to set up, comma-separated: ${INSTALL_AGENT_NAMES.join(", ")}`, type: "string" },
-  check: {
-    description: "Write nothing and exit 1 unless the plan is up to date and every check passes (for CI)",
-    type: "boolean",
-  },
-  dryRun: { alias: "d", description: "Show the plan and write nothing", type: "boolean" },
-  gitHooks: { description: "Install the pre-commit and pre-push git hooks", type: "boolean" },
-  hooks: { description: "Install each agent's hooks", type: "boolean" },
-  pack: { description: "Default methodology pack for new tasks, written to .ari/config.json", type: "string" },
-  reviewAgent: { description: "Agent for the review gate and 'ari review' (with --task-agent)", type: "string" },
-  reviewModel: { description: "Model for the review agent (default: the agent CLI's own)", type: "string" },
-  runSetup: {
-    description:
-      "One command that prepares each run worktree, split into argv without a shell and written to run.setup in .ari/config.json; a person then trusts it",
-    type: "string",
-  },
-  signing: {
-    description:
-      "Require signed decisions: set decisions.signing to required and list your SSH signing key in .ari/allowed_signers",
-    type: "boolean",
-  },
-  taskAgent: { description: "Agent that 'ari run' gives tasks to (with --review-agent)", type: "string" },
-  taskModel: { description: "Model for the task agent (default: the agent CLI's own)", type: "string" },
-  yes: {
-    alias: "y",
-    description: "Accept the recommended defaults: found agents, every supported target, no questions",
-    type: "boolean",
-  },
-});
 
 export const install = defineCommand({
   args: installArgs,
@@ -93,6 +63,7 @@ export const install = defineCommand({
     "ari install --signing",
     'ari install --run-setup "bun install"',
     "ari install --dry-run --json",
+    "ari install --scope user --dry-run",
     "ari install --agent claude,codex --hooks --task-agent claude --review-agent codex --review-model gpt-5.5",
   ],
   json: true,
@@ -102,9 +73,8 @@ export const install = defineCommand({
   run: async (ctx) => runInstall(ctx),
 });
 
-type InstallContext = CommandContext<AriadneState, typeof installArgs>;
-
 async function runInstall(ctx: InstallContext): Promise<number> {
+  if (requireScope(ctx.args.scope) === "user") return runUserInstall(ctx);
   if (ctx.args.runSetup !== undefined) requireOutsideRun(RUN_SETUP_COMMAND);
   if (ctx.args.signing === true) requireOutsideRun(SIGNING_COMMAND);
   const root = await projectRoot();
@@ -234,6 +204,7 @@ async function finish(
     resume: options.dryRun || failed ? [] : await resumeCommands(state.root),
     root: state.root,
     routing: outcome.plan.routing,
+    scope: "project",
     targets: outcome.rows,
     upToDate: options.upToDate,
     warnings: outcome.plan.warnings.map(({ code, fix, message }) => ({ code, fix, message })),

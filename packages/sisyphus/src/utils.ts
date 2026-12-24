@@ -3,11 +3,7 @@ import type { Package } from "./domain/Package";
 export function buildPackagePathMap(packages: Map<string, Package>): Map<string, string> {
   const pathMap = new Map<string, string>();
 
-  for (const [name, pkg] of packages) {
-    const normalized = pkg.file.replace(/\\/g, "/");
-    const dir = normalized.substring(0, normalized.lastIndexOf("/")) || ".";
-    pathMap.set(dir, name);
-  }
+  for (const [name, pkg] of packages) pathMap.set(pkg.directory, name);
 
   return pathMap;
 }

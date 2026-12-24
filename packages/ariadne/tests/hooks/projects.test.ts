@@ -78,7 +78,7 @@ describe("a contract ari cannot read", () => {
     expect(await edit("src/app.ts")).toBe("deny");
     expect(await edit(CONTRACT)).toBe("allow");
     expect(await shell("echo x > src/app.ts")).toBe("deny");
-    expect(await shell("bash -c 'rm -rf .ari'")).toBe("ask");
+    expect(await shell("bash -c 'rm -rf .ari'")).toBe("deny");
     expect(await shell("git status")).toBe("allow");
   });
 });
@@ -138,13 +138,17 @@ describe("the contract of the active task", () => {
 });
 
 describe("a decision that takes too long", () => {
-  test("asks instead of letting the agent's hook timeout pass the command", async () => {
+  test("denies with a retry reason instead of letting the agent's hook timeout pass the command", async () => {
     const input = { command: "rm src/app.ts", cwd: repo.root, event: "before-shell" as const, paths: [], tool: null };
     jest.useFakeTimers();
     try {
       const outcome = evaluateHook(input, CLAUDE);
       jest.advanceTimersByTime(AGENT_HOOK_TIMEOUT_MILLISECONDS - 1);
-      expect(await outcome).toMatchObject({ decision: { kind: "ask" }, expired: true });
+      expect(await outcome).toEqual({
+        decision: { kind: "deny", reason: "ari could not check this in time; retry the command" },
+        expired: true,
+        warning: "ari hook ran out of time",
+      });
     } finally {
       jest.useRealTimers();
     }

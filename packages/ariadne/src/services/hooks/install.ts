@@ -32,6 +32,14 @@ export type InstalledHooks = {
 };
 export type HookFilePlan = { next: string; hooks: InstallAction; settings: KeyChange[]; added: JsonObject };
 export type RemovedHooks = { hooks: Removed; keys: InstallAction };
+export type HookSet = {
+  file: string;
+  layout: HookAdapter["layout"];
+  registrations: readonly HookRegistration[];
+  command(event: HookEvent): string;
+  owns(value: string): boolean;
+  entry(registration: HookRegistration): JsonObject;
+};
 
 const HOOK_COMMAND = "ari hook";
 const FLAT_FORMAT_VERSION = 1;
@@ -39,6 +47,36 @@ const RECEIPTS_STORE = "hooks.json";
 
 function hookCommand(agent: string, event: string): string {
   return `${HOOK_COMMAND} ${agent} ${event}`;
+}
+
+function projectSet(adapter: HookAdapter): HookSet {
+  const prefix = hookCommand(adapter.name, "");
+  return {
+    command: (event) => hookCommand(adapter.name, event),
+    entry: (registration) => adapter.handler(hookCommand(adapter.name, registration.event), registration),
+    file: adapter.file,
+    layout: adapter.layout,
+    owns: (value) => value.startsWith(prefix),
+    registrations: adapter.registrations,
+  };
+}
+
+export function hookSetText(set: HookSet, before: string | null): string {
+  const settings = before === null ? {} : parseJsonObject(set.file, before);
+  return jsonObjectText(before, withRegistrations(settings, set, set.registrations));
+}
+
+export function hookSetInText(set: HookSet, text: string | null): boolean {
+  if (text === null) return false;
+  const { hooks } = parseJsonObject(set.file, text);
+  if (!isJsonObject(hooks)) return false;
+  return Object.values(hooks)
+    .flat()
+    .some((entry) => entryCommands(entry, set).length > 0);
+}
+
+export function withoutHookSet(set: HookSet, text: string): JsonObject {
+  return withRegistrations(parseJsonObject(set.file, text), set, []);
 }
 
 export function agentHooksFile(root: string, adapter: HookAdapter, state: string): ManagedFile {
@@ -49,10 +87,8 @@ export function agentHooksFile(root: string, adapter: HookAdapter, state: string
     install: (text) => planHookFile(adapter, text).next,
     managed: (text) => managedHooks(adapter, text),
     receipts: { directory: state, store: RECEIPTS_STORE },
-    remove: (text) => {
-      const settings = withRegistrations(parseJsonObject(file, text), adapter, []);
-      return jsonObjectText(text, withoutRecordedKeys(settings, recordedKeys(state, file)));
-    },
+    remove: (text) =>
+      jsonObjectText(text, withoutRecordedKeys(withoutHookSet(projectSet(adapter), text), recordedKeys(state, file))),
   };
 }
 
@@ -81,8 +117,7 @@ export function planHookFile(adapter: HookAdapter, before: string | null): HookF
 }
 
 export function agentHooksText(adapter: HookAdapter, before: string | null): string {
-  const settings = before === null ? {} : parseJsonObject(adapter.file, before);
-  return jsonObjectText(before, withRegistrations(settings, adapter, adapter.registrations));
+  return hookSetText(projectSet(adapter), before);
 }
 
 export function uninstallAgentHooks(root: string, adapter: HookAdapter, state: string): UninstalledHooks {
@@ -133,78 +168,68 @@ export function implementedEvents(adapter: HookAdapter): HookEvent[] {
 }
 
 function managedHooks(adapter: HookAdapter, text: string | null): boolean {
-  if (text === null) return false;
-  const { hooks } = parseJsonObject(adapter.file, text);
-  if (!isJsonObject(hooks)) return false;
-  return Object.values(hooks)
-    .flat()
-    .some((entry) => entryCommands(entry, adapter).length > 0);
+  return hookSetInText(projectSet(adapter), text);
 }
 
 function withRegistrations(
   { hooks: existing = {}, ...settings }: JsonObject,
-  adapter: HookAdapter,
+  set: HookSet,
   registrations: readonly HookRegistration[],
 ): JsonObject {
-  if (!isJsonObject(existing)) throw malformed(adapter, '"hooks" value that is not an object');
+  if (!isJsonObject(existing)) throw malformed(set, '"hooks" value that is not an object');
   const events = new Set([...Object.keys(existing), ...registrations.map(({ agentEvent }) => agentEvent)]);
   const merged = [...events].flatMap((event) => {
     const entries = existing[event] ?? [];
-    if (!Array.isArray(entries)) throw malformed(adapter, `hooks.${event} that is not a list`);
+    if (!Array.isArray(entries)) throw malformed(set, `hooks.${event} that is not a list`);
     const next = mergeEvent(
       entries,
-      adapter,
+      set,
       registrations.filter(({ agentEvent }) => agentEvent === event),
     );
     return next.length === 0 && entries.length > 0 ? [] : [[event, next] as const];
   });
-  const version = adapter.layout === "flat" ? { version: settings.version ?? FLAT_FORMAT_VERSION } : {};
+  const version = set.layout === "flat" ? { version: settings.version ?? FLAT_FORMAT_VERSION } : {};
   return { ...settings, ...version, ...(merged.length === 0 ? {} : { hooks: Object.fromEntries(merged) }) };
 }
 
-function malformed({ file }: HookAdapter, problem: string): Exit {
+function malformed({ file }: HookSet, problem: string): Exit {
   return new Exit(`${file} has a ${problem}`, `Fix ${file}`);
 }
 
-function mergeEvent(
-  entries: readonly unknown[],
-  adapter: HookAdapter,
-  registrations: readonly HookRegistration[],
-): unknown[] {
+function mergeEvent(entries: readonly unknown[], set: HookSet, registrations: readonly HookRegistration[]): unknown[] {
   const pending = new Set(registrations);
   const merged = entries.flatMap((entry) => {
-    const commands = entryCommands(entry, adapter);
-    const replaced = [...pending].filter(({ event }) => commands.includes(hookCommand(adapter.name, event)));
+    const commands = entryCommands(entry, set);
+    const replaced = [...pending].filter(({ event }) => commands.includes(set.command(event)));
     for (const registration of replaced) pending.delete(registration);
-    return [...withoutManaged(entry, adapter), ...replaced.map((registration) => managedEntry(adapter, registration))];
+    return [...withoutManaged(entry, set), ...replaced.map((registration) => managedEntry(set, registration))];
   });
-  return [...merged, ...[...pending].map((registration) => managedEntry(adapter, registration))];
+  return [...merged, ...[...pending].map((registration) => managedEntry(set, registration))];
 }
 
-function managedEntry(adapter: HookAdapter, entry: HookRegistration): JsonObject {
-  const handler = adapter.handler(hookCommand(adapter.name, entry.event), entry);
-  if (adapter.layout === "flat") return handler;
+function managedEntry(set: HookSet, entry: HookRegistration): JsonObject {
+  const handler = set.entry(entry);
+  if (set.layout === "flat") return handler;
   return entry.matcher === null ? { hooks: [handler] } : { hooks: [handler], matcher: entry.matcher };
 }
 
-function withoutManaged(entry: unknown, adapter: HookAdapter): unknown[] {
-  const handlers = handlersOf(entry, adapter);
-  const kept = handlers.filter((handler) => managedCommands(handler, adapter).length === 0);
+function withoutManaged(entry: unknown, set: HookSet): unknown[] {
+  const handlers = handlersOf(entry, set);
+  const kept = handlers.filter((handler) => managedCommands(handler, set).length === 0);
   if (kept.length === handlers.length) return [entry];
   return kept.length > 0 && isJsonObject(entry) ? [{ ...entry, hooks: kept }] : [];
 }
 
-function entryCommands(entry: unknown, adapter: HookAdapter): string[] {
-  return handlersOf(entry, adapter).flatMap((handler) => managedCommands(handler, adapter));
+function entryCommands(entry: unknown, set: HookSet): string[] {
+  return handlersOf(entry, set).flatMap((handler) => managedCommands(handler, set));
 }
 
-function handlersOf(entry: unknown, { layout }: HookAdapter): unknown[] {
+function handlersOf(entry: unknown, { layout }: HookSet): unknown[] {
   if (layout === "flat") return [entry];
   return isJsonObject(entry) && Array.isArray(entry.hooks) ? entry.hooks : [];
 }
 
-function managedCommands(handler: unknown, { name }: HookAdapter): string[] {
+function managedCommands(handler: unknown, set: HookSet): string[] {
   const values = isJsonObject(handler) ? Object.values(handler) : [];
-  const prefix = hookCommand(name, "");
-  return values.filter((value): value is string => typeof value === "string" && value.startsWith(prefix));
+  return values.filter((value): value is string => typeof value === "string" && set.owns(value));
 }

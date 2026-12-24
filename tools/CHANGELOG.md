@@ -1,5 +1,257 @@
 # @r5n/tools
 
+## ✨ 0.8.0 (2026-12-23)
+
+### 🪨 Features
+
+- [`e78b843`](https://github.com/r5n-labs/clis/commit/e78b843) feat(atlas): rewrite atlas in Blood as a native binary with per-platform npm packages (#209)
+  <details>
+  <summary>Details</summary>
+
+  * feat(atlas): port init, profiles and export to Blood
+  
+  Atlas is the first R5N CLI to move to Blood, so the new atlas/ project
+  at the repository root sets the pattern for the others: one native
+  binary with no runtime, std.cli for parsing, typed Fault values with a
+  specific _tag for every expected failure, and tests that substitute
+  std services (MemFs, Env.Fixed, Stdio.Capture) or spawn the built
+  binary in temporary directories.
+  
+  This step ports the configuration model (discovery, the ownership trust
+  check, the closed schema, layer merging and resolution), the dotenv
+  parser and serialiser, init, profiles, export with its private
+  link-or-rename writer, help suggestions and the JSON contract. Usage
+  errors no longer repeat what the user typed, and stdout failures other
+  than a closed reader now exit 1. atlas run follows in its own task;
+  packages/atlas stays until the Blood build is released.
+  
+  * feat(atlas): port run with signal forwarding to Blood
+  
+  atlas run is the command whose signal behaviour the TLA+ work pinned
+  down, so the Blood port keeps it: TERM, HUP, USR1 and USR2 are always
+  forwarded once; with a terminal the command stays in Atlas's process
+  group and Ctrl-C and Ctrl-\ are left to the terminal; without one the
+  command gets its own session and group, INT and QUIT are forwarded
+  too, and a forwarded signal that ends the command is sent on to what
+  it left behind.
+  
+  The loop polls a std.sys.Signals watcher and waits for the child in
+  10 ms slices, opening the watcher before the spawn so an early signal
+  is delivered once the child exists, and closing it only after the
+  leftover group has been signalled. The group signal goes through a
+  small atlas.Groups service over ProcSys, because Process.kill refuses
+  process groups. When a profile sets PATH, Atlas looks the command up
+  on that PATH itself. Tests spawn the real binary with sh recorders,
+  detached or under the system script command.
+  
+  * build(atlas): package the Blood atlas for npm with per-platform binaries
+  
+  The Blood atlas is one native executable per platform, so @r5n/atlas
+  follows esbuild: a main package whose optional dependencies are
+  @r5n/atlas-darwin-arm64, -linux-x64 and -linux-arm64, each carrying
+  only its binary, and npm and Bun install the one the machine can run.
+  
+  The main package's bin is a POSIX sh launcher that resolves its own
+  links, finds the platform package nested or as a sibling, and execs the
+  binary, resolving it in a subshell so the caller's environment reaches
+  Atlas unchanged. A JavaScript shim would stay between the caller and Atlas and
+  break the once-only signal delivery of atlas run; a postinstall would
+  not run under bun add -g.
+  
+  build-release.sh builds with the pinned toolchain, pack.sh stages and
+  checks the four packages and only ever runs npm pack, and
+  launcher-test.sh exercises npm, Bun and pnpm-like layouts. The release
+  and CI wiring this still needs is written down in atlas/docs/release.md.
+  
+  * ci(atlas): build and test the Blood atlas on macOS and Linux
+  
+  The Blood port had only been built and tested on a Mac, and the
+  Ariadne Verify job could not re-run the atlas tasks' checks because its
+  runner had no Blood.
+  
+  A composite action, tools/github/blood, installs the toolchain that
+  atlas/package.blood pins from the anomalyco/blood release, checks the
+  archive against a SHA-256 committed in its install script before
+  extracting it, and caches ~/.blood by version and platform. A Blood
+  job runs the checks, the suite, the launcher test, the release build
+  and a pack dry run natively on macos-15, ubuntu-24.04 and
+  ubuntu-24.04-arm, and Ariadne Verify installs Blood the same way.
+  build-release.sh now enforces the 1.5 MB size budget itself, so CI,
+  pack.sh and a release job share it.
+  
+  * docs(atlas): record the binary sizes from the first Blood CI run
+  
+  The Linux binaries had never been built, so the size table had no
+  Linux rows. The first Blood job built all three platforms: 785,663
+  bytes on macOS arm64, 870,912 on Linux x64 and 764,696 on Linux arm64,
+  well under the 1.5 MB budget. This also records the finished task.
+  </details>
+
+### 🪨 Bug fixes
+
+- [`b979246`](https://github.com/r5n-labs/clis/commit/b979246) fix(tools): measure startup memory from a fresh probe and give Linux its shared pages (#215)
+  <details>
+  <summary>Details</summary>
+
+  * fix(tools): measure CLI startup memory from a fresh probe process
+  
+  On Linux a child's ru_maxrss includes the peak memory of the process
+  that spawned it, because the child shares its parent's address space
+  until it execs. The builder spawned '<cli> --version' itself after it
+  had type-checked and bundled, so CI's Linux 'Ariadne Verify' job read
+  93.6 MB for ariadne and failed the 48 MB budget, while the bundle uses
+  about 47 MB when a small process starts it.
+  
+  The builder now starts builder/startup-probe.ts, which runs the CLI and
+  reports each run's time and peak RSS as JSON, on every platform. The
+  budgets and error messages are unchanged; a new test holds 256 MB in the
+  test process and fails against the old builder on Linux.
+  
+  * fix(tools): allow Linux its shared pages in the startup memory budget
+  
+  With the probe measuring the CLI's own memory, CI's Linux x64 Ariadne
+  Verify job measures ariadne at 51.8 MB peak RSS against its 48 MB budget,
+  while the same bundle uses 31 to 34 MB on macOS and the released 0.13.0
+  measures the same on Linux arm64. Linux's ru_maxrss counts the shared
+  libraries and page cache that the CLI maps, so the gap is the platform,
+  not the CLI.
+  
+  The builder now adds a fixed 12 MB allowance to every package's memory
+  budget on Linux only, so ariadne's 48 MB becomes 60 MB there and stays
+  48 MB elsewhere, and the failure message names the budget it applied.
+  An allowance rather than a flat 60 MB keeps a deliberately impossible
+  budget failing in Linux Tests and leaves argus's 64 MB budget intact.
+  No package's build.ts changes.
+  </details>
+
+## ✨ 0.7.0 (2026-12-23)
+
+### 🪨 Features
+
+- [`f732ca1`](https://github.com/r5n-labs/clis/commit/f732ca1) feat(ariadne): show failing command output and progress in ari verify (#202)
+  <details>
+  <summary>Details</summary>
+
+  CI's Ariadne Verify job runs ari verify --base. When a re-run check
+  failed, its log said only that the check exited with 1, so a maintainer
+  could not tell a real failure from a flake. A job killed by its timeout
+  left no verify output at all, because verify prints its report once, at
+  the end. Explaining a real Linux-only failure needed another job's log.
+  
+  Under --base and --all, each failing checks, invariants, regression or
+  command gate now carries failing: one entry per re-run that missed its
+  expectation, with the command's last 60 lines (at most 8 KiB) of
+  output. The tail is redacted like a recorded tail, without the local
+  tier, and each line is redacted again as a log viewer shows it, without
+  its colour codes. A first line that the 8 KiB limit cut is replaced by a
+  marker, so no part of a cut secret is printed. The regression gate keeps
+  the setup, @base and HEAD runs that it discarded before.
+  
+  The text report prints each tail after the gate's details, behind a
+  gutter, with hidden characters escaped and the legacy workflow-command
+  bracket broken, so a command's output cannot act as an Actions workflow
+  command. A run that an earlier task already showed is named, not
+  printed again. A passing gate's JSON is unchanged.
+  
+  One progress hook, threaded through runSpecs and runConfigSpecs as an
+  optional argument, writes a stderr line before each command that verify
+  or replay starts and after each one that missed its expectation, in
+  text and JSON mode alike. A hung command now leaves its name in the log.
+  ari check, ari done and ari run pass no hook, and plain ari verify
+  starts no command, so their output is unchanged.
+  
+  ari verify --replay renders its tails with the same gutter and escaping
+  and writes the same progress lines; its JSON stays raw. The reference,
+  design notes, README, SECURITY.md and the CI guide describe the new
+  output and its limits.
+  
+  Finishing the task ran ari's sleep pass, which archived 20 facts,
+  patterns and gotchas that none of the last 25 done tasks used.
+  </details>
+
+### 🪨 Bug fixes
+
+- [`52cf1ad`](https://github.com/r5n-labs/clis/commit/52cf1ad) fix(sisyphus): carry an unpublishable release into the next release PR (#204)
+  <details>
+  <summary>Details</summary>
+
+  * chore: add the ari contract for carrying an unpublishable release forward
+  
+  A release PR merged after develop moved left 0.12.1 stranded: publish-only
+  refused it only after the approval gate and 24 minutes of tests, and the next
+  release PR run skipped the release commit. The contract fixes the scope, the
+  locked files, the criteria and the checks for carrying such a release into
+  the next release PR and for failing a stale release commit before a reviewer
+  is asked, so the design stage starts from a frozen plan.
+  
+  * fix(sisyphus): carry an unpublishable release into the next release PR
+  
+  When a release PR merges after develop has moved past its cut, publish-only
+  refuses the merge commit, and the next roll --pr skipped because the only
+  commit since lastStone was the release commit. The release was stranded and
+  its changes never reached npm.
+  
+  roll --pr now judges develop's currentRelease at the commit that merged it,
+  in a temporary worktree, and when publish-only can never accept it carries
+  its archived stones into the next release PR, which bumps again from the
+  unpublished versions. The PR body names the commit it was prepared from and
+  any carried release. release.yml gains a read-only Release source job that
+  runs the publish-only dry run before the release environment asks for
+  approval, so a stale release fails fast with its typed tag. release-pr.yml
+  now runs on release commits too.
+  
+  * test(sisyphus): give the follow-up release's clone a git identity
+  
+  Four guard cases of roll-pr-stale.test.ts land a follow-up fix from a fresh
+  clone of the fixture's origin, which had no user.email or user.name. macOS
+  derives an identity from the account's full name, but the ubuntu-latest
+  runner account has none, so the commit failed with 'Author identity unknown'
+  and Linux Tests and Ariadne Verify reported those cases as failed. The clone
+  now gets the same test identity as the submodule fixture, through one helper.
+  </details>
+
+### 🪨 CI
+
+- [`ba68e5f`](https://github.com/r5n-labs/clis/commit/ba68e5f) ci: run ari verify against the base of every pull request (#198)
+  <details>
+  <summary>Details</summary>
+
+  * chore: add the ari contract for an ari verify job in CI
+  
+  Since the pre-push ari verify stopped re-running commands, CI's ari
+  verify --base is the boundary that re-runs a task's checks, invariants
+  and command gates, but this repository's CI never runs it. The contract
+  covers a pull-request-only Ariadne Verify job that runs ari from the
+  base commit's source outside the checkout, its tests and the two
+  guides, with checks that the new job can itself re-run on a runner.
+  
+  * ci: run ari verify against the base of every pull request
+  
+  Since #195 the pre-push ari verify re-runs no command: it still checks
+  what git can prove, but it leaves every contract check, invariant,
+  regression gate and command gate to CI's ari verify --base. This
+  repository's CI never ran it, so nothing compared a pull request's ari
+  records and contracts with git or re-ran the commands its tasks froze.
+  
+  Add an Ariadne Verify job that runs only on pull requests, on
+  ubuntu-latest with a 45-minute limit. It checks out the head with full
+  history, fetches the pull request's base commit anonymously from the
+  base repository, extracts that commit's tree under the runner's temporary
+  directory, outside the checkout, and installs its dependencies there with
+  a frozen lockfile and up to three attempts. It then starts the base
+  tree's ari with verify --base and the base SHA from the checkout, so a
+  change to ari never judges itself. The Bun flags --no-env-file and
+  --config=/dev/null keep the checkout's .env and bunfig.toml out of the
+  verifier's own process. ARI_TRUST_CONFIG=1 is set on that step only;
+  the job already runs the pull request's own install and tests, has only
+  contents: read and uses no secret.
+  
+  The job builds nothing, installs no npm and adds no action. It is not a
+  required check yet. The workflow tests pin its structure and run its
+  fetch, extract, install and verify scripts in git fixtures, and the two
+  guides describe it.
+  </details>
+
 ## ✨ 0.6.0 (2026-12-10)
 
 ### 🪨 Features

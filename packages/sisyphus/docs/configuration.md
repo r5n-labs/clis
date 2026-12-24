@@ -59,6 +59,7 @@
 - `dependents` — which manifest sections pull a dependent into a release (`kinds`) and whether dependents are always released or only when their published range no longer admits the new version (`updateInternal`)
 - `ignore` — package names or globs that are never released; they are skipped when selecting packages, never pulled in as dependents, and never traversed through
 - `provider` — the git hosting provider of `origin`; see [Self-hosted providers](#self-hosted-providers)
+- `units` — release units that publish one product as several lockstep packages; see [Release units](#release-units)
 - `sisyphusDir` / `stonesPath` — relocate the config directory or stone storage
 - `lastStone`, `stones`, `currentRelease` — managed by the CLI; don't edit by hand
 
@@ -146,3 +147,37 @@ Omitting `--tag` leaves the channel and lands on the accumulated stable target. 
 ```
 
 `root` runs once at the repository root before the first package is packed — for declarations or bundles generated centrally. `command: []` disables the per-package build. `outputs` declares the gitignored paths the build writes: they are removed before the build and exempted from the guards that otherwise reject untracked and ignored files, while everything else stays rejected. A declared output that Git tracks is refused before any build runs. Commands are executed directly, never through a shell.
+
+## Release units
+
+A release unit ships one product as several npm packages that move in lockstep, the way esbuild does: a launcher package that lists one package per platform as exact-version `optionalDependencies`, and the platform packages, which hold native binaries that only their own platform builds. Declare it under `units`:
+
+```json
+{
+  "units": {
+    "atlas": {
+      "root": "atlas",
+      "members": [
+        "atlas/npm/atlas-darwin-arm64/package.json",
+        "atlas/npm/atlas-linux-x64/package.json",
+        "atlas/npm/atlas-linux-arm64/package.json",
+        "atlas/npm/atlas/package.json"
+      ],
+      "versionFiles": [{ "path": "atlas/package.blood", "pattern": "^\\s*version:\\s*\"([^\"]+)\"" }],
+      "prebuilt": {
+        "command": ["sh", "-c", "sh atlas/scripts/pack.sh --binaries \"$SIS_PREBUILT_DIR\""],
+        "tarballs": "atlas/.build/npm/tarballs",
+        "outputs": ["atlas/.build/**"]
+      }
+    }
+  }
+}
+```
+
+- The key is the unit's id: lowercase letters and digits, with single inner hyphens. `root` is a repository-relative directory, and every other path of the unit lies under it.
+- `members` lists the member manifests, the launcher last. Members need not be workspaces, but none may also be a workspace package or a member of another unit.
+- The unit is one package in every plan, named after its launcher: one stone, one changelog at `<root>/CHANGELOG.md`, and every commit that touches a file under `root` belongs to it. Its members stay out of the dependents graph.
+- The version lives in every member's `version`, in every exact pin of one member by another, in any dependency section, and in each `versionFiles` entry, whose `pattern` is a regular expression (compiled with the `m` flag) whose first capture group holds the version and which matches its file exactly once. `roll` and `roll --pr` refuse a unit that is not in lockstep at its current version (`ReleaseUnitVersionMismatch`), then write the new version into every one of those places and commit them all. Publish-only refuses a unit whose files are not at the version of `currentRelease` (`ReleaseVersionMismatch`).
+- A release tags every member (`<member>@<version>`) and publishes the members in the listed order, the launcher last, and makes one provider release, for the launcher. The ledger records each publish, so a publish that fails stops the release before the launcher, and `roll --resume` publishes the rest.
+- `prebuilt` replaces the build and `npm pack` for the unit. An npm release removes the unit's `outputs` (by default `<tarballs>/**`), then runs `command` once at the repository root, without a shell, with `SIS_PREBUILT_DIR` set to the absolute path of the directory that the same environment variable names. It refuses when the command changed tracked files, then takes for each public member the one `.tgz` in `tarballs` whose packed `package.json` has the member's name and the release version and pins every other member at that version (`ReleaseUnitTarballMismatch` otherwise), and records the tarballs in the ledger before anything is published. `outputs` count as declared build outputs. Without `SIS_PREBUILT_DIR` naming a directory, an npm release of the unit stops in the preflight (`PrebuiltDirectoryMissing`); so do `--dry-run` and publish-only.
+- In this repository, the `Release` workflow builds the binaries a release needs on native runners and passes them in through `SIS_PREBUILT_DIR`; see [`.github/AGENTS.md`](https://github.com/r5n-labs/clis/blob/develop/.github/AGENTS.md#releases).

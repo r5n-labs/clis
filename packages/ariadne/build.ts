@@ -1,6 +1,6 @@
 import { bunPackageBuilder } from "@r5n/tools/builder";
 
-const MAX_SIZE_KB = 820;
+const MAX_SIZE_KB = 880;
 const MAX_STARTUP_MS = 60;
 const MAX_RSS_MB = 48;
 

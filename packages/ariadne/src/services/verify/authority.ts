@@ -3,10 +3,20 @@ import { compareStrings } from "../../domain/compare";
 import { hashContract } from "../../domain/contract";
 import { stableStringify } from "../../domain/json";
 import { type AmendedValues, amendedValues, frozenDigest } from "../../domain/record";
-import type { TaskRecord } from "../../domain/types";
+import type { Contract, TaskRecord } from "../../domain/types";
 import type { TaskCommits } from "../task-history";
 import { type BaseRange, type ProvenBase, provenBase } from "./base";
 import { DONE, inRange, type VerifyContext, type VerifyWindow } from "./context";
+import {
+  ACCEPTED_AFTER_FINISH,
+  changesAfterFinish,
+  type FinishedChange,
+  finishedChangeProblems,
+  finishedContractProblems,
+  finishIndex,
+  keepsSignatures,
+  NO_FINISHED_CHANGES,
+} from "./finished-change";
 import {
   contractAt,
   type RecordVersion,
@@ -34,16 +44,20 @@ export type TaskHistory = {
   started: RecordVersion | null;
   finish: RecordVersion | null;
   settled: Authority | null;
+  finished: FinishedChange[];
   commits: TaskCommits | null;
   frozen: Frozen;
+  preFinish: Frozen;
+  settledFrozen: Frozen;
   base: ProvenBase;
 };
 
 type FrozenField = "base" | "contractHash" | "gatesHash" | "lockHashes";
 
 export const CONTRACT_CHANGED =
-  "the contract changed after the start or the last accepted change froze it; a done contract must not change";
+  "the contract changed after the start or the last accepted change froze it; a done contract changes only when a person accepts a change of its checks, invariants or criteria with 'ari approve <id> --contract --reason <text>'";
 const NO_FROZEN_CONTRACT = "the record has no frozen contract hash";
+const NO_FINISH = -1;
 const MUTABLE_FIELDS: ReadonlySet<string> = new Set(["notes", "journalStats", "knowledgeUsed"]);
 const FROZEN_FIELDS: readonly FrozenField[] = ["base", "contractHash", "gatesHash", "lockHashes"];
 
@@ -58,9 +72,15 @@ export async function taskHistory(root: string, window: VerifyWindow, record: Ta
   const commits =
     done && finish !== null && started !== null ? { finished: finish.commit, started: started.commit } : null;
   const settled = done ? settledRecord(window, forkRecord, record, finish) : null;
-  const source = done && settled !== null ? settled.record : record;
-  const amendments = amendmentsOf(authority, source);
-  const frozen = frozenValues(record, authority, amendments);
+  const source = done && settled !== null ? untilFinish(settled.record) : record;
+  const after =
+    done && settled !== null && authority !== null ? changesAfterFinish(settled.record, record) : NO_FINISHED_CHANGES;
+  const finished = after.changes;
+  const before = amendmentsOf(authority, source);
+  const amendments = [...before, ...finished.map((change) => change.values)];
+  const preFinish = frozenValues(record, authority, before, before.length > 0);
+  const frozen = withFinished(preFinish, finished);
+  const settledFrozen = withFinished(preFinish, finished.slice(0, after.held));
   const written = authority !== null && (authority.commit !== window.fork || amendments.some(movesBase));
   const base = await provenBase({
     amended: frozen.amended,
@@ -71,7 +91,36 @@ export async function taskHistory(root: string, window: VerifyWindow, record: Ta
     started,
     written,
   });
-  return { authority, base, commits, finish, forkRecord, frozen, settled, started, versions };
+  return {
+    authority,
+    base,
+    commits,
+    finish,
+    finished,
+    forkRecord,
+    frozen,
+    preFinish,
+    settled,
+    settledFrozen,
+    started,
+    versions,
+  };
+}
+
+function untilFinish(record: TaskRecord): TaskRecord {
+  const finished = finishIndex(record);
+  return finished === NO_FINISH ? record : { ...record, history: record.history.slice(0, finished + 1) };
+}
+
+function withFinished(frozen: Frozen, changes: readonly FinishedChange[]): Frozen {
+  const newest = changes.at(-1);
+  if (newest === undefined) return frozen;
+  const accepted = changes.map((change) => change.values.contractHash);
+  return {
+    ...frozen,
+    acceptedContracts: [...frozen.acceptedContracts, ...accepted],
+    contractHash: newest.values.contractHash,
+  };
 }
 
 function baseRange(window: VerifyWindow): BaseRange | null {
@@ -87,10 +136,17 @@ export async function continuityProblems(
   context: VerifyContext,
   history: TaskHistory,
   record: TaskRecord,
-  contractText: string,
+  contract: { text: string; parsed: Contract },
 ): Promise<string[]> {
   const authority = history.authority === null ? [] : await authorityProblems(context, history, record);
-  return [...authority, ...contractProblems(history, record, contractText), ...settledProblems(history, record)];
+  const unchanged = hashContract(contract.text) === history.frozen.contractHash;
+  const finished = unchanged ? await finishedContractProblems(context, history, contract.parsed) : [];
+  return [
+    ...authority,
+    ...contractProblems(history, record, contract.text),
+    ...settledProblems(history, record),
+    ...finished,
+  ];
 }
 
 export function isNotesOnly(
@@ -136,14 +192,19 @@ function amendmentsOf(authority: Authority | null, source: TaskRecord): AmendedV
   return source.history.slice(authority.record.history.length).flatMap((event) => amendedValues(event) ?? []);
 }
 
-function frozenValues(record: TaskRecord, authority: Authority | null, amendments: readonly AmendedValues[]): Frozen {
+function frozenValues(
+  record: TaskRecord,
+  authority: Authority | null,
+  amendments: readonly AmendedValues[],
+  amended: boolean,
+): Frozen {
   const reference = authority?.record ?? record;
   const newest = amendments.at(-1);
   const moved = amendments.findLast((amendment) => amendment.base !== null)?.base?.to;
   const gates = amendments.flatMap(({ gatesHash }) => (gatesHash === undefined ? [] : [{ gatesHash }])).at(-1);
   return {
     acceptedContracts: amendments.map((amendment) => amendment.contractHash),
-    amended: newest !== undefined,
+    amended,
     base: moved ?? reference.base,
     contractHash: newest?.contractHash ?? reference.contractHash,
     gatesHash: gates === undefined ? reference.gatesHash : gates.gatesHash,
@@ -206,13 +267,27 @@ function contractProblems(history: TaskHistory, record: TaskRecord, contractText
 }
 
 function settledProblems(history: TaskHistory, record: TaskRecord): string[] {
-  const { settled } = history;
+  const { finished, preFinish, settled, settledFrozen } = history;
   if (record.status !== DONE || settled === null) return [];
-  const changed = changedFields(record, settled.record);
-  if (changed.length === 0) return [];
-  return [
-    `the record changed after the task finished in ${shortCommit(settled.commit)}: ${changed.join(", ")}; a done record changes only in notes, journalStats and knowledgeUsed`,
-  ];
+  const beyond = record.history.length > settled.record.history.length;
+  const accepted = beyond && finished.length > 0 && keepsSignatures(settled.record, record);
+  const newest = finished.at(-1)?.values.contractHash;
+  const exempt = (field: string): boolean =>
+    accepted && ACCEPTED_AFTER_FINISH.has(field) && (field !== "contractHash" || record.contractHash === newest);
+  const changed = changedFields(record, settled.record).filter((field) => !exempt(field));
+  const fields =
+    changed.length === 0
+      ? []
+      : [
+          `the record changed after the task finished in ${shortCommit(settled.commit)}: ${changed.join(", ")}; a done record changes only in notes, journalStats and knowledgeUsed`,
+        ];
+  const finishedWith = accepted
+    ? FROZEN_FIELDS.filter((field) => frozenFieldChanged(field, settled.record, settledFrozen)).map(
+        (field) =>
+          `the record that finished in ${shortCommit(settled.commit)} holds a ${field} that its start and accepted changes did not freeze`,
+      )
+    : [];
+  return [...fields, ...finishedWith, ...finishedChangeProblems(preFinish, finished)];
 }
 
 function changedFields(record: TaskRecord, reference: TaskRecord): string[] {

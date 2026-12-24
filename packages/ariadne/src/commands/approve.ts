@@ -49,7 +49,8 @@ export const approve = defineCommand({
     },
     contract: {
       default: false,
-      description: "Accept a changed contract: re-freeze its hashes and withdraw the stage's approvals",
+      description:
+        "Accept a changed contract: re-freeze its hashes and withdraw the stage's approvals (a done task: its checks, invariants and criteria only)",
       type: "boolean",
     },
     onto: { description: "With --contract: move the base to the merge base of HEAD and this ref", type: "string" },
@@ -118,7 +119,11 @@ export const approve = defineCommand({
         const signer = await confirmTaskDecision(root, decision, () => decisionSigner(root, target));
         const amended = await amendTask(root, target, reason, { onto: flags.onto, signer });
         const result = { base: amended.record.base, id: amended.contract.id, reason, status: amended.record.status };
-        ctx.output.result(result, ({ id: accepted }) => `Accepted the changed contract of "${accepted}"`);
+        ctx.output.result(result, ({ id: accepted, status }) =>
+          status === "done"
+            ? `Accepted the changed contract of "${accepted}"; it stays done, and 'ari verify --base <ref>' re-runs its accepted checks and invariants`
+            : `Accepted the changed contract of "${accepted}"`,
+        );
         return undefined;
       }
       case "stage":

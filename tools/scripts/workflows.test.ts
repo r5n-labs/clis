@@ -32,6 +32,7 @@ type WorkflowJob = {
   permissions?: Record<string, string>;
   "runs-on"?: string;
   steps: WorkflowStep[];
+  strategy?: { "fail-fast"?: boolean; matrix?: Record<string, unknown> };
   "timeout-minutes"?: number;
 };
 type Workflow = {
@@ -60,6 +61,7 @@ const findStep = (steps: WorkflowStep[], name: string) => steps.find((step) => s
 const setupAction = Bun.YAML.parse(
   readFileSync(join(REPOSITORY_ROOT, "tools/github/setup/action.yml"), "utf8"),
 ) as SetupAction;
+const bloodAction = readYaml("tools/github/blood/action.yml") as SetupAction;
 const ARI_VERIFY_JOB = "ari-verify";
 const ariVerify = ciWorkflow.jobs[ARI_VERIFY_JOB];
 const ariVerifySteps = ariVerify?.steps ?? [];
@@ -84,14 +86,28 @@ const STEP_SHELLS: Record<string, string[]> = { bash: ["bash", "--noprofile", "-
 const WORKFLOW_EXPRESSION = /\$\{\{\s*(.+?)\s*\}\}/g;
 const EXPRESSION_OPENING = "$" + "{{";
 const GIT_IDENTITY = ["-c", "user.name=Test", "-c", "user.email=test@example.com", "-c", "commit.gpgsign=false"];
-const ACTIONS_USED_BEFORE_ARI_VERIFY = [
+const BLOOD_ACTION = "./tools/github/blood";
+const CI_ACTIONS = [
+  BLOOD_ACTION,
   SETUP_ACTION,
   "actions/checkout",
   "actions/download-artifact",
   "actions/upload-artifact",
 ];
+const BLOOD_JOB = "blood";
+const BLOOD_RUNNERS = ["macos-15", "ubuntu-24.04", "ubuntu-24.04-arm"];
+const BLOOD_COMMANDS = [
+  "sh atlas/scripts/test.sh",
+  "sh atlas/scripts/launcher-test.sh",
+  "sh atlas/scripts/build-release.sh",
+  "sh atlas/scripts/pack.sh --binaries",
+];
+const bloodJob = ciWorkflow.jobs[BLOOD_JOB];
+const bloodSteps = bloodJob?.steps ?? [];
 const RELEASE_PR_STEP = "Create or update the release PR";
 const RELEASE_SOURCE_JOB = "release-source";
+const RELEASE_CONDITION = "startsWith(github.event.head_commit.message, 'chore(release):')";
+const NPM_STEP = "Install npm 11";
 const RELEASE_SOURCE_STEP = "Check the release source";
 const RELEASE_SOURCE_COMMAND = "bun sis roll --publish-only --dry-run --tags --no-npm --json";
 const RELEASE_SOURCE_ERROR = "::error title=Release source::";
@@ -292,7 +308,8 @@ async function preparedPullRequest(options: PullRequestOptions = {}): Promise<Pr
 describe("repository release workflow", () => {
   test("publishes only a release commit that lands on develop, and cannot be started by hand", () => {
     expect(releaseWorkflow.on).toEqual({ push: { branches: ["develop"] } });
-    expect(releaseWorkflow.jobs.release?.if).toBe("startsWith(github.event.head_commit.message, 'chore(release):')");
+    expect(releaseSourceJob?.if).toBe(RELEASE_CONDITION);
+    expect(releaseWorkflow.jobs.release?.if).toContain(`&& ${RELEASE_CONDITION} &&`);
   });
 
   test("runs in the release environment, which is where the publishing rules are attached", () => {
@@ -380,7 +397,7 @@ describe("repository release source check", () => {
     expect(Number.isInteger(timeout) && Number(timeout) > 0).toBe(true);
     expect(releaseSourceJob).not.toHaveProperty("environment");
     expect(releaseSourceJob?.permissions).toEqual({ contents: "read" });
-    expect(releaseSourceJob?.if).toBe(releaseWorkflow.jobs.release?.if);
+    expect(releaseSourceJob?.if).toBe(RELEASE_CONDITION);
     expect(checkout?.uses).toBe(releaseCheckout?.uses);
     expect(checkout?.with?.ref).toBe(expression("github.sha"));
     expect(String(checkout?.with?.["fetch-depth"])).toBe("0");
@@ -574,15 +591,19 @@ describe("repository CI workflow", () => {
       expect(ciWorkflow.permissions).toEqual({ contents: "read" });
     });
 
-    test("runs on ubuntu-latest within a time limit, and neither builds nor installs npm", () => {
+    test("runs on ubuntu-latest within a time limit, builds nothing and installs npm 11 as Linux Tests does", () => {
       expect(ariVerify?.["runs-on"]).toBe("ubuntu-latest");
       const timeout = ariVerify?.["timeout-minutes"];
       expect(Number.isInteger(timeout) && Number(timeout) > 0).toBe(true);
       const scripts = ariVerifySteps.map((step) => step.run ?? "").join("\n");
       expect(ariVerifySteps.length).toBeGreaterThan(0);
       expect(scripts).not.toMatch(/\bbuild\b|tools\/builder/);
-      expect(scripts).not.toMatch(/\bnpm\b/);
-      expect(findStep(ariVerifySteps, "Install npm 11")).toBeUndefined();
+      const npm = findStep(ariVerifySteps, NPM_STEP);
+      expect(npm).toEqual(findStep(ciWorkflow.jobs["linux-test"]?.steps ?? [], NPM_STEP));
+      expect(stepIndex(NPM_STEP)).toBeGreaterThan(stepIndex("Setup workspace"));
+      expect(stepIndex(NPM_STEP)).toBeLessThan(stepIndex(VERIFY_STEP));
+      const others = ariVerifySteps.filter((step) => step !== npm).map((step) => step.run ?? "");
+      expect(others.join("\n")).not.toMatch(/\bnpm\b/);
     });
 
     test("checks out the head with full history and no stored credentials, at the commit the other jobs pin", () => {
@@ -595,13 +616,19 @@ describe("repository CI workflow", () => {
       expect(setup?.with?.["bun-version"]).toBe(expression("env.BUN_VERSION"));
     });
 
-    test("uses only the actions that CI already used", () => {
+    test("uses only the checkout, the repository's own setup actions and the actions CI already used", () => {
       const jobUses = new Set(ariVerifySteps.flatMap((step) => (step.uses ? [step.uses] : [])));
-      expect([...jobUses].sort()).toEqual([SETUP_ACTION, pinnedCheckout].sort());
+      expect([...jobUses].sort()).toEqual([BLOOD_ACTION, SETUP_ACTION, pinnedCheckout].sort());
       const workflowUses = Object.values(ciWorkflow.jobs)
         .flatMap((job) => job.steps)
         .flatMap((step) => (step.uses ? [step.uses.split("@")[0]] : []));
-      expect([...new Set(workflowUses)].sort()).toEqual(ACTIONS_USED_BEFORE_ARI_VERIFY);
+      expect([...new Set(workflowUses)].sort()).toEqual(CI_ACTIONS);
+    });
+
+    test("installs Blood after the workspace and before the base commit, for the atlas tasks' checks", () => {
+      const install = ariVerifySteps.findIndex((step) => step.uses === BLOOD_ACTION);
+      expect(install).toBeGreaterThan(stepIndex("Setup workspace"));
+      expect(install).toBeLessThan(stepIndex(FETCH_STEP));
     });
 
     test("hands the base commit to its scripts only through env, as the verifier's source and as --base", () => {
@@ -636,7 +663,7 @@ describe("repository CI workflow", () => {
         const run = (step.run ?? "").replaceAll(`$RUNNER_TEMP/${VERIFIER_DIRECTORY}/packages/ariadne/`, "<base>/");
         expect(run, step.name).not.toMatch(/packages\/ariadne\/(src|dist)\//);
         expect(run, step.name).not.toMatch(/(^|[\s;&|(])(bun\s+(--bun\s+)?)?ari(\s|$)/m);
-        expect(run, step.name).not.toContain("node_modules/.bin");
+        if (step.name !== NPM_STEP) expect(run, step.name).not.toContain("node_modules/.bin");
       }
     });
 
@@ -740,6 +767,47 @@ describe("repository CI workflow", () => {
       expect(result.exitCode).toBe(exitCode);
       expect(verifierReport(result.stdout)).toMatchObject({ source: "base" });
     });
+  });
+});
+
+describe("repository Blood job", () => {
+  test("runs on macOS arm64, Linux x64 and Linux arm64, each to the end, within a time limit", () => {
+    expect(bloodJob?.name).toBe(`Blood (${expression("matrix.os")})`);
+    expect(bloodJob?.["runs-on"]).toBe(expression("matrix.os"));
+    expect(bloodJob?.strategy).toEqual({ "fail-fast": false, matrix: { os: BLOOD_RUNNERS } });
+    expect(Number.isInteger(bloodJob?.["timeout-minutes"])).toBe(true);
+  });
+
+  test("installs Blood, then checks, tests, builds the release binary and dry-runs the npm packages in order", () => {
+    const install = bloodSteps.findIndex((step) => step.uses === BLOOD_ACTION);
+    const check = bloodSteps.findIndex((step) => step["working-directory"] === "atlas");
+    expect(install).toBeGreaterThan(0);
+    expect(check).toBeGreaterThan(install);
+    expect(bloodSteps[check]?.run?.split("\n").filter(Boolean)).toEqual(["blood check", "blood lint"]);
+    const positions = BLOOD_COMMANDS.map((command) => bloodSteps.findIndex((step) => step.run?.includes(command)));
+    expect(positions.every((position) => position > check)).toBe(true);
+    expect(positions).toEqual([...positions].sort((a, b) => a - b));
+    expect(bloodSteps.at(-1)?.uses?.startsWith("actions/upload-artifact@")).toBe(true);
+  });
+});
+
+describe("Blood installation in the blood action", () => {
+  const cache = bloodAction.runs.steps.find((step) => step.uses?.startsWith("actions/cache@"));
+  const install = findStep(bloodAction.runs.steps, "Install Blood");
+
+  test("caches ~/.blood under the pinned version and the runner's platform with the GitHub-owned cache action", () => {
+    const uses = bloodAction.runs.steps.flatMap((step) => (step.uses ? [step.uses.split("@")[0]] : []));
+    expect(uses).toEqual(["actions/cache"]);
+    expect(cache?.with?.path).toBe("~/.blood");
+    for (const part of ["steps.pin.outputs.version", "runner.os", "runner.arch"]) {
+      expect(cache?.with?.key).toContain(expression(part));
+    }
+  });
+
+  test("runs the committed install script with the pinned version passed through env", () => {
+    expect(install?.env?.BLOOD_VERSION).toBe(expression("steps.pin.outputs.version"));
+    expect(install?.run).toBe('sh "$GITHUB_ACTION_PATH/install.sh"');
+    for (const step of bloodAction.runs.steps) expect(step.run ?? "", step.name).not.toContain(EXPRESSION_OPENING);
   });
 });
 

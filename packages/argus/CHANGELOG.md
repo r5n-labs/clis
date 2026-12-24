@@ -1,5 +1,26 @@
 # @r5n/argus
 
+## 📦 0.7.2 (2026-12-23)
+
+### Dependency updates
+- `@r5n/cli-core` 0.8.1 → 0.8.2
+- `@r5n/tools` 0.7.0 → 0.8.0
+
+## 🐛 0.7.1 (2026-12-23)
+
+### 🪨 Bug fixes
+
+- [`636e411`](https://github.com/r5n-labs/clis/commit/636e411) fix: close the races and crash windows found by TLA+ model checking (#200)
+  <details>
+  <summary>Details</summary>
+
+  Model checking the CLIs with TLA+ found 17 races and crash windows across core, sisyphus, hydra, atlas, argus and ariadne. Each fix carries a regression test that fails on the previous behaviour.
+  </details>
+
+### Dependency updates
+- `@r5n/cli-core` 0.8.0 → 0.8.1
+- `@r5n/tools` 0.6.0 → 0.7.0
+
 ## ✨ 0.7.0 (2026-12-10)
 
 ### 🪨 feat(argus): send Clef models to a self-hosted System One endpoint

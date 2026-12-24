@@ -1,0 +1,107 @@
+namespace atlas
+
+/// `atlas run` around a recorder of `sig` in `mode`, on a pseudo-terminal made by `script`, with
+/// Atlas's own stdio redirected away from it when `redirected`.
+priv fn terminal_argv(f: Files, sig: std.sys.Signal, mode: str, redirected: bool) -> Vec<str> needs { std.sys.Process, std.sys.Env } fails { std.sys.IoError } {
+    let atlas = atlas_words(recorder_words(f, [], sig, mode))
+    if !redirected { return under_script(atlas)? }
+    let wrapped: Vec<str> = ["sh", "-c", REDIRECTED]
+    for w in atlas {
+        wrapped.push(w.clone())
+    }
+    under_script(wrapped)?
+}
+
+/// Sends `sig` as `target` says to Atlas running under `script` (the recorder's parent, which
+/// leads the terminal's foreground group), and reports what the recorder saw.
+priv fn terminal_case(t: std.r#test.TempDir, sig: std.sys.Signal, mode: str, target: Target, redirected: bool) -> Seen needs { std.sys.Process, std.sys.ProcSys, std.sys.Fs, std.sys.Env, std.sys.Clock } fails { std.sys.IoError } {
+    reset_interrupts()
+    let f = files_in(t)?
+    let argv = terminal_argv(f, sig, mode, redirected)?
+    observe(f, argv, sig, target, 0)?
+}
+
+test "run:terminal leaves a Ctrl-C or Ctrl-\\ to the terminal, which gives it to the command once" {
+    provide { std.sys.Host, std.sys.ProcSys } {
+        let signals: Vec<std.sys.Signal> = [.Int, .Quit]
+        for sig in signals {
+            let t = std.r#test.TempDir.with_prefix("atlas-terminal")?
+            defer std.r#test.TempDir.close_quiet(move t)
+            let seen = terminal_case(t, sig, "once", .Group, false)?
+            assert seen.ready
+            assert seen.report.tty
+            assert seen.exit == .Some(RECORDED_EXIT)
+            assert seen.log == "${short_name(sig)}\n"
+        }
+    }
+}
+
+test "run:terminal keeps the command on the controlling terminal when Atlas's stdio is redirected" {
+    provide { std.sys.Host, std.sys.ProcSys } {
+        let t = std.r#test.TempDir.with_prefix("atlas-terminal")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let seen = terminal_case(t, .Int, "once", .Group, true)?
+        assert seen.ready
+        assert seen.report.tty
+        assert seen.exit == .Some(RECORDED_EXIT)
+        assert seen.log == "INT\n"
+    }
+}
+
+test "run:terminal forwards TERM, HUP, USR1 and USR2 sent to Atlas's PID once" {
+    provide { std.sys.Host, std.sys.ProcSys } {
+        let signals: Vec<std.sys.Signal> = [.Term, .Hup, .Usr1, .Usr2]
+        for sig in signals {
+            let t = std.r#test.TempDir.with_prefix("atlas-terminal")?
+            defer std.r#test.TempDir.close_quiet(move t)
+            let seen = terminal_case(t, sig, "once", .Pid, false)?
+            assert seen.ready
+            assert seen.exit == .Some(RECORDED_EXIT)
+            assert seen.log == "${short_name(sig)}\n"
+        }
+    }
+}
+
+test "run:terminal keeps Atlas's exit code when a Ctrl-C ends the command at once" {
+    provide { std.sys.Host, std.sys.ProcSys } {
+        let t = std.r#test.TempDir.with_prefix("atlas-terminal")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let seen = terminal_case(t, .Int, "quick", .Group, false)?
+        assert seen.ready
+        assert seen.exit == .Some(QUICK_EXIT)
+    }
+}
+
+test "run:terminal neither forwards nor dies of an INT or QUIT sent to Atlas's PID alone" {
+    provide { std.sys.Host, std.sys.ProcSys } {
+        let signals: Vec<std.sys.Signal> = [.Int, .Quit]
+        for sig in signals {
+            reset_interrupts()
+            let t = std.r#test.TempDir.with_prefix("atlas-terminal")?
+            defer std.r#test.TempDir.close_quiet(move t)
+            let f = files_in(t)?
+            let child = start_detached(f, terminal_argv(f, sig, "once", false)?)?
+            let session = child.pid()
+            let .Some(report) = wait_ready(f) else {
+                kill_all(session)
+                let _ = exit_of(move child)
+                assert false
+                return
+            }
+            let atlas = report.ppid
+            send_pid(atlas, sig)
+            quiet_period()
+            let quiet = log_of(f)
+            let both_alive = alive(atlas) && alive(report.pid)
+            send_group(atlas, sig)
+            let exit = exit_of(move child)
+            kill_all(session)
+            kill_all(atlas)
+            kill_all(report.pid)
+            assert quiet == ""
+            assert both_alive
+            assert exit == .Some(RECORDED_EXIT)
+            assert log_of(f) == "${short_name(sig)}\n"
+        }
+    }
+}

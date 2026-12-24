@@ -295,6 +295,62 @@ jobs:
             done
           done
 
+  blood:
+    name: Blood (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          repository: ${{ github.event.pull_request.head.repo.full_name || github.repository }}
+
+      - name: Install Blood
+        uses: ./tools/github/blood
+
+      - name: Check and lint
+        working-directory: atlas
+        run: |
+          blood check
+          blood lint
+
+      - name: Run the Blood tests
+        run: sh atlas/scripts/test.sh
+
+      - name: Test the npm launcher
+        run: sh atlas/scripts/launcher-test.sh
+
+      - name: Build the release binary
+        id: release
+        run: |
+          case "$RUNNER_OS $RUNNER_ARCH" in
+            "macOS ARM64") platform=darwin-arm64 ;;
+            "Linux X64") platform=linux-x64 ;;
+            "Linux ARM64") platform=linux-arm64 ;;
+            *) echo "::error::no atlas platform for $RUNNER_OS $RUNNER_ARCH"; exit 1 ;;
+          esac
+          binary="$RUNNER_TEMP/atlas-release/atlas-$platform"
+          sh atlas/scripts/build-release.sh "$binary"
+          size="$(wc -c < "$binary" | tr -d ' ')"
+          echo "platform=$platform" >> "$GITHUB_OUTPUT"
+          printf '| Binary | Bytes | Budget |\n| --- | --- | --- |\n| atlas-%s | %s | 1572864 |\n' "$platform" "$size" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Dry-run the npm packages
+        run: sh atlas/scripts/pack.sh --binaries "$RUNNER_TEMP/atlas-release" --dry-run
+
+      - name: Upload the release binary
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          if-no-files-found: error
+          name: atlas-${{ steps.release.outputs.platform }}
+          path: ${{ runner.temp }}/atlas-release/atlas-${{ steps.release.outputs.platform }}
+          retention-days: 7
+
   release-check:
     name: Release Check
     if: github.event_name == 'pull_request'
@@ -326,7 +382,7 @@ jobs:
     name: Ariadne Verify
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -346,6 +402,17 @@ jobs:
         uses: ./tools/github/setup
         with:
           bun-version: ${{ env.BUN_VERSION }}
+
+      - name: Install Blood
+        uses: ./tools/github/blood
+
+      - name: Install npm 11
+        env:
+          NPM_VERSION: "11.21.3"
+        run: |
+          NPM_DIR="$RUNNER_TEMP/npm11"
+          npm install --prefix "$NPM_DIR" --no-fund --no-audit "npm@$NPM_VERSION" >/dev/null
+          echo "$NPM_DIR/node_modules/.bin" >> "$GITHUB_PATH"
 
       - name: Fetch the base commit
         env:

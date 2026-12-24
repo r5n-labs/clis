@@ -1,0 +1,388 @@
+{
+  "approvals": [],
+  "attempts": 0,
+  "base": "7a8884d1306a1934ffaf96dba16f801033f38047",
+  "contractHash": "027f1386cdfdbc0e80b90b279770ff9d18eb92ca0fb4aea176df6d85aeafc129",
+  "evidence": [
+    {
+      "at": "2026-12-22T19:11:26.534Z",
+      "gates": [
+        {
+          "checks": [],
+          "details": [],
+          "gate": "artifact",
+          "ok": true,
+          "summary": ".ari/designs/clear-the-user-state-in-ari-when-the.md has 6183 bytes, 7 required sections filled, 4 criteria traced"
+        },
+        {
+          "checks": [
+            {
+              "command": "claude -p {prompt} --tools Read,Grep,Glob --permission-mode dontAsk --strict-mcp-config --model opus",
+              "durationMs": 49767,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "review:claude",
+              "ok": true,
+              "outputSha256": "62ae35266fce8bb37373fe17e4e8412ebb7f5fbc3fbd7f0e713d40cb69b241b5",
+              "outputTail": "{\"verdict\":\"pass\",\"findings\":[{\"severity\":\"minor\",\"file\":\".ari/designs/clear-the-user-state-in-ari-when-the.md\",\"line\":27,\"summary\":\"The design says only that a cli-state.json that cannot be parsed counts as holding no key. It does not cover one that exists but cannot be read (EACCES, or a directory in its place). If the implementation catches both the same way, the uninstall leaves the notify switch behind, removes the manifest and never retries, which goes against the intent of AC-3. Treat only invalid JSON as no key, and let read errors fail the manifest row.\"},{\"severity\":\"info\",\"file\":\".ari/designs/clear-the-user-state-in-ari-when-the.md\",\"line\":27,\"summary\":\"cli-state.json is deleted after ConfigManager.delete has released cli-state.json.lock. A concurrent 'ari update --notify off' between the two steps could be lost. Read the file again just before removing it, and remove it only if it is still an empty object.\"},{\"severity\":\"info\",\"file\":\".ari/designs/clear-the-user-state-in-ari-when-the.md\",\"line\":42,\"summary\":\"The Scope section lists only docs/reference.md and docs/design.md. packages/ariadne/AGENTS.md is also in the contract's scope, and its uninstall/ paragraph describes user.ts as removing only the hooks, the skill and the manifest. Update it to mention user-state.ts and the cleared state files.\"}]}",
+              "timedOut": false
+            }
+          ],
+          "details": [
+            "minor .ari/designs/clear-the-user-state-in-ari-when-the.md:27: The design says only that a cli-state.json that cannot be parsed counts as holding no key. It does not cover one that exists but cannot be read (EACCES, or a directory in its place). If the implementation catches both the same way, the uninstall leaves the notify switch behind, removes the manifest and never retries, which goes against the intent of AC-3. Treat only invalid JSON as no key, and let read errors fail the manifest row.",
+            "info .ari/designs/clear-the-user-state-in-ari-when-the.md:27: cli-state.json is deleted after ConfigManager.delete has released cli-state.json.lock. A concurrent 'ari update --notify off' between the two steps could be lost. Read the file again just before removing it, and remove it only if it is still an empty object.",
+            "info .ari/designs/clear-the-user-state-in-ari-when-the.md:42: The Scope section lists only docs/reference.md and docs/design.md. packages/ariadne/AGENTS.md is also in the contract's scope, and its uninstall/ paragraph describes user.ts as removing only the hooks, the skill and the manifest. Update it to mention user-state.ts and the cleared state files."
+          ],
+          "gate": "review",
+          "ok": true,
+          "summary": "the review agent claude passed the change"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "0 changed files inside the scope"
+        }
+      ],
+      "stage": "design",
+      "testHashes": {
+        "packages/ariadne/tests/cli/agents-block.test.ts": "ca7b30ebbbb51d1fa733e2bb3882b70f54e90429b95fc70be3d1350425083dbf",
+        "packages/ariadne/tests/cli/command-drift.test.ts": "271a4a3df5ac1395367f15c6513bf2627309694778e25411946ddef05b580e2f",
+        "packages/ariadne/tests/cli/help.test.ts": "5aea14af1f599933ec6613049484853b64bb127cd0067eeaa76faa2c3dd7a2d6",
+        "packages/ariadne/tests/cli/install-user.test.ts": "b169eb24ce40b9d438f81430aa7bd596573d319f6ab4b5c8376a3d06e42a2b17",
+        "packages/ariadne/tests/cli/uninstall-user.test.ts": "77485ef612de54c2f716c1172fa56d462a87dfc5056cbe1569821bf0a77080eb",
+        "packages/ariadne/tests/cli/uninstall.test.ts": "729db4528e0bb3d697fa549c974ae42f89531016ed410a346c2908de21a44315",
+        "packages/ariadne/tests/helpers/user-scope.ts": "008e11bf5732bb0e9748c71b6a3b89cf66d04ea823f4d07c41c134269a61bd1c"
+      },
+      "treeHash": "ff4cc65f4c32f1eb4731a9d96d9745a738dd5b5d"
+    },
+    {
+      "at": "2026-12-22T19:15:55.890Z",
+      "gates": [
+        {
+          "checks": [],
+          "details": [],
+          "gate": "criteria",
+          "ok": true,
+          "summary": "4 criteria bound to existing checks"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun test packages/ariadne/tests/cli/uninstall-user-state.test.ts --timeout 60000",
+              "durationMs": 1767,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "state",
+              "ok": true,
+              "outputSha256": "683f947bc255079a41adf68b902544da502f93212bf0bbbbdbfb7bace4237264",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n\n 5 pass\n 0 fail\n 30 expect() calls\nRan 5 tests across 1 file. [1.75s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/cli/uninstall-user.test.ts packages/ariadne/tests/cli/uninstall.test.ts packages/ariadne/tests/cli/install-user.test.ts --timeout 60000",
+              "durationMs": 35694,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "pins",
+              "ok": true,
+              "outputSha256": "b3456bb15d4a8e492d40c1974492d7a86b7800a9fb4b2116bc8d540799953512",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n\n 53 pass\n 0 fail\n 290 expect() calls\nRan 53 tests across 3 files. [35.68s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/cli/command-drift.test.ts packages/ariadne/tests/cli/agents-block.test.ts packages/ariadne/tests/cli/help.test.ts --timeout 60000",
+              "durationMs": 48587,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "drift",
+              "ok": true,
+              "outputSha256": "a6475da0ec7bc5a3b2d332eb9f9f0c604e686980acc3a3f6f75cbe4d936fa1ad",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n\n 52 pass\n 0 fail\n 1746 expect() calls\nRan 52 tests across 3 files. [48.56s]",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "checks",
+          "ok": true,
+          "summary": "3 of 3 checks passed"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun check",
+              "durationMs": 396,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[0]",
+              "ok": true,
+              "outputSha256": "c5e09f9b6fed92932db228c2b1b4104c3879cd3defaf6a3fd08c3921a3ee447b",
+              "outputTail": "note: tsconfig.json has no files of its own. Checked the projects it references, like tsc -b.\n✓ No type errors in 1,598 files across 7 projects [666.42ms]",
+              "timedOut": false
+            },
+            {
+              "command": "bun biome check packages/ariadne",
+              "durationMs": 1207,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[1]",
+              "ok": true,
+              "outputSha256": "0ea3acc0a2aaa576696cf9321b6191af6f4f810d0bc04ace923de8c6693d96f2",
+              "outputTail": "Checked 675 files in 1015ms. No fixes applied.",
+              "timedOut": false
+            },
+            {
+              "command": "bun run lint:size",
+              "durationMs": 556,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[2]",
+              "ok": true,
+              "outputSha256": "309684f7d1be1e4711595724585153e81ebf6c54097b9ff4577a5fa71c438d57",
+              "outputTail": "$ bun tools/scripts/check-file-size.ts\nChecked 1353 tracked TypeScript files; none exceeds 1000 lines.",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "invariants",
+          "ok": true,
+          "summary": "3 of 3 invariants passed"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "8 changed files inside the scope"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "locked",
+          "ok": true,
+          "summary": "0 locked files unchanged"
+        }
+      ],
+      "stage": "implement",
+      "testHashes": {
+        "packages/ariadne/tests/cli/agents-block.test.ts": "ca7b30ebbbb51d1fa733e2bb3882b70f54e90429b95fc70be3d1350425083dbf",
+        "packages/ariadne/tests/cli/command-drift.test.ts": "271a4a3df5ac1395367f15c6513bf2627309694778e25411946ddef05b580e2f",
+        "packages/ariadne/tests/cli/help.test.ts": "5aea14af1f599933ec6613049484853b64bb127cd0067eeaa76faa2c3dd7a2d6",
+        "packages/ariadne/tests/cli/install-user.test.ts": "b169eb24ce40b9d438f81430aa7bd596573d319f6ab4b5c8376a3d06e42a2b17",
+        "packages/ariadne/tests/cli/uninstall-user-state.test.ts": "3442689efbd38db968edcd57c755195f74d922f70c345d801626dc86944449a7",
+        "packages/ariadne/tests/cli/uninstall-user.test.ts": "77485ef612de54c2f716c1172fa56d462a87dfc5056cbe1569821bf0a77080eb",
+        "packages/ariadne/tests/cli/uninstall.test.ts": "729db4528e0bb3d697fa549c974ae42f89531016ed410a346c2908de21a44315",
+        "packages/ariadne/tests/helpers/user-scope.ts": "008e11bf5732bb0e9748c71b6a3b89cf66d04ea823f4d07c41c134269a61bd1c"
+      },
+      "treeHash": "be191886be4c181efeefca93d5602b519fd03c63"
+    },
+    {
+      "at": "2026-12-22T19:18:12.054Z",
+      "gates": [
+        {
+          "checks": [
+            {
+              "command": "claude -p {prompt} --tools Read,Grep,Glob --permission-mode dontAsk --strict-mcp-config --model opus",
+              "durationMs": 54972,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "review:claude",
+              "ok": true,
+              "outputSha256": "f510a17089ef59ac1481e575acec05d38d40612d93e7c62e1e622abc29136052",
+              "outputTail": "{\"verdict\":\"pass\",\"findings\":[{\"severity\":\"minor\",\"file\":\"packages/ariadne/tests/cli/uninstall-user-state.test.ts\",\"line\":122,\"summary\":\"The test title says the failed state file 'is retried', but the test never removes the obstacle and runs the uninstall again. The retry in AC-3 is therefore not pinned. From reading the code it works: the second run has no hook or skill targets, the manifest still exists, and manifestOutcome clears the rest and removes it. The test also does not assert that the failed row's reason is non-null.\"},{\"severity\":\"minor\",\"file\":\"packages/ariadne/src/services/uninstall/user-state.ts\",\"line\":46,\"summary\":\"notifyStateOf uses a non-strict ConfigManager, so a read error on cli-state.json (EACCES, or a directory in its place) is only logged as 'Config file corrupted' and counts as having no updates key. The manifest then goes with a 'removed' row while the unreadable file stays, and no later run retries it. The design accepts this for a file that cannot be parsed, but a file that cannot be read is closer to the failure case of AC-3. The catch branch is also unreachable, because getAll() throws only in strict mode or with a failing parse option.\"},{\"severity\":\"info\",\"file\":\"packages/ariadne/src/services/uninstall/user-state.ts\",\"line\":38,\"summary\":\"When a later file cannot be removed, the earlier ones (for example update.json and update.lock) are already gone, but the failed manifest row has a null detail and does not say so. The retry's detail then names only what was left.\"},{\"severity\":\"info\",\"file\":\"packages/ariadne/src/services/uninstall/user-state.ts\",\"line\":43,\"summary\":\"The check for remaining keys uses the in-memory state loaded before the delete, and the rmSync runs after ConfigManager has released its lock. A key that another process writes to cli-state.json in that window would be lost. The practical risk is negligible, because AriadneState holds only the updates key.\"},{\"severity\":\"info\",\"file\":\"packages/ariadne/docs/reference.md\",\"line\":289,\"summary\":\"The text says the manifest row is 'restored' while a user target remains, but there is no manifest row when the remaining agents and skills already match the manifest (manifestOutcome returns null). The contract names this case as 'restored or absent'.\"}]}",
+              "timedOut": false
+            }
+          ],
+          "details": [
+            "minor packages/ariadne/tests/cli/uninstall-user-state.test.ts:122: The test title says the failed state file 'is retried', but the test never removes the obstacle and runs the uninstall again. The retry in AC-3 is therefore not pinned. From reading the code it works: the second run has no hook or skill targets, the manifest still exists, and manifestOutcome clears the rest and removes it. The test also does not assert that the failed row's reason is non-null.",
+            "minor packages/ariadne/src/services/uninstall/user-state.ts:46: notifyStateOf uses a non-strict ConfigManager, so a read error on cli-state.json (EACCES, or a directory in its place) is only logged as 'Config file corrupted' and counts as having no updates key. The manifest then goes with a 'removed' row while the unreadable file stays, and no later run retries it. The design accepts this for a file that cannot be parsed, but a file that cannot be read is closer to the failure case of AC-3. The catch branch is also unreachable, because getAll() throws only in strict mode or with a failing parse option.",
+            "info packages/ariadne/src/services/uninstall/user-state.ts:38: When a later file cannot be removed, the earlier ones (for example update.json and update.lock) are already gone, but the failed manifest row has a null detail and does not say so. The retry's detail then names only what was left.",
+            "info packages/ariadne/src/services/uninstall/user-state.ts:43: The check for remaining keys uses the in-memory state loaded before the delete, and the rmSync runs after ConfigManager has released its lock. A key that another process writes to cli-state.json in that window would be lost. The practical risk is negligible, because AriadneState holds only the updates key.",
+            "info packages/ariadne/docs/reference.md:289: The text says the manifest row is 'restored' while a user target remains, but there is no manifest row when the remaining agents and skills already match the manifest (manifestOutcome returns null). The contract names this case as 'restored or absent'."
+          ],
+          "gate": "review",
+          "ok": true,
+          "summary": "the review agent claude passed the change"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun test packages/ariadne/tests/cli/uninstall-user-state.test.ts --timeout 60000",
+              "durationMs": 2043,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "state",
+              "ok": true,
+              "outputSha256": "4a60d145088be558894dd0a69a9a95dfb03b92de0ad0f28a7c19a7a0f1869728",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n\n 5 pass\n 0 fail\n 30 expect() calls\nRan 5 tests across 1 file. [2.02s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/cli/uninstall-user.test.ts packages/ariadne/tests/cli/uninstall.test.ts packages/ariadne/tests/cli/install-user.test.ts --timeout 60000",
+              "durationMs": 35505,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "pins",
+              "ok": true,
+              "outputSha256": "545392927fae601a634a58009ca5d8f225f0c0d580265e677de32aecaf9956f2",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n\n 53 pass\n 0 fail\n 290 expect() calls\nRan 53 tests across 3 files. [35.48s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/cli/command-drift.test.ts packages/ariadne/tests/cli/agents-block.test.ts packages/ariadne/tests/cli/help.test.ts --timeout 60000",
+              "durationMs": 38741,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "drift",
+              "ok": true,
+              "outputSha256": "5ef01c25c7bf86e819de41eed7a98425d9e3840d533d0eb613c168b8e589e3df",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n\n 52 pass\n 0 fail\n 1746 expect() calls\nRan 52 tests across 3 files. [38.71s]",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "checks",
+          "ok": true,
+          "summary": "3 of 3 checks passed"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun check",
+              "durationMs": 277,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[0]",
+              "ok": true,
+              "outputSha256": "1165471732e6046f178573736fba28debeada1d867ae6ddb47c70d648b0b616c",
+              "outputTail": "note: tsconfig.json has no files of its own. Checked the projects it references, like tsc -b.\n✓ No type errors in 1,598 files across 7 projects [581.66ms]",
+              "timedOut": false
+            },
+            {
+              "command": "bun biome check packages/ariadne",
+              "durationMs": 819,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[1]",
+              "ok": true,
+              "outputSha256": "bd01c28494926743e608cc53af162c7cc21f03fc46a9b12ca59c8e5993ff1144",
+              "outputTail": "Checked 675 files in 658ms. No fixes applied.",
+              "timedOut": false
+            },
+            {
+              "command": "bun run lint:size",
+              "durationMs": 242,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[2]",
+              "ok": true,
+              "outputSha256": "309684f7d1be1e4711595724585153e81ebf6c54097b9ff4577a5fa71c438d57",
+              "outputTail": "$ bun tools/scripts/check-file-size.ts\nChecked 1353 tracked TypeScript files; none exceeds 1000 lines.",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "invariants",
+          "ok": true,
+          "summary": "3 of 3 invariants passed"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "8 changed files inside the scope"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "locked",
+          "ok": true,
+          "summary": "0 locked files unchanged"
+        }
+      ],
+      "stage": "review",
+      "testHashes": {
+        "packages/ariadne/tests/cli/agents-block.test.ts": "ca7b30ebbbb51d1fa733e2bb3882b70f54e90429b95fc70be3d1350425083dbf",
+        "packages/ariadne/tests/cli/command-drift.test.ts": "271a4a3df5ac1395367f15c6513bf2627309694778e25411946ddef05b580e2f",
+        "packages/ariadne/tests/cli/help.test.ts": "5aea14af1f599933ec6613049484853b64bb127cd0067eeaa76faa2c3dd7a2d6",
+        "packages/ariadne/tests/cli/install-user.test.ts": "b169eb24ce40b9d438f81430aa7bd596573d319f6ab4b5c8376a3d06e42a2b17",
+        "packages/ariadne/tests/cli/uninstall-user-state.test.ts": "3442689efbd38db968edcd57c755195f74d922f70c345d801626dc86944449a7",
+        "packages/ariadne/tests/cli/uninstall-user.test.ts": "77485ef612de54c2f716c1172fa56d462a87dfc5056cbe1569821bf0a77080eb",
+        "packages/ariadne/tests/cli/uninstall.test.ts": "729db4528e0bb3d697fa549c974ae42f89531016ed410a346c2908de21a44315",
+        "packages/ariadne/tests/helpers/user-scope.ts": "008e11bf5732bb0e9748c71b6a3b89cf66d04ea823f4d07c41c134269a61bd1c"
+      },
+      "treeHash": "be191886be4c181efeefca93d5602b519fd03c63"
+    }
+  ],
+  "gatesHash": "8df452e3eacb7c84eaedfe04a1f297cb4f01dfcbb823373de3783173e1972122",
+  "history": [
+    {
+      "at": "2026-12-22T19:08:57.661Z",
+      "by": null,
+      "detail": null,
+      "stage": null,
+      "type": "created"
+    },
+    {
+      "at": "2026-12-22T19:09:18.907Z",
+      "by": null,
+      "detail": null,
+      "stage": null,
+      "type": "ready"
+    },
+    {
+      "at": "2026-12-22T19:09:19.111Z",
+      "by": null,
+      "detail": "7a8884d1306a1934ffaf96dba16f801033f38047",
+      "stage": null,
+      "type": "started"
+    },
+    {
+      "at": "2026-12-22T19:11:26.534Z",
+      "by": null,
+      "detail": null,
+      "stage": "design",
+      "type": "advanced"
+    },
+    {
+      "at": "2026-12-22T19:15:55.890Z",
+      "by": null,
+      "detail": null,
+      "stage": "implement",
+      "type": "advanced"
+    },
+    {
+      "at": "2026-12-22T19:18:12.054Z",
+      "by": null,
+      "detail": null,
+      "stage": "review",
+      "type": "done"
+    }
+  ],
+  "id": "clear-the-user-state-in-ari-when-the",
+  "journalStats": {
+    "check": 2,
+    "done": 3,
+    "failedAttempts": 0,
+    "foldedDigest": 264348467777565
+  },
+  "knowledgeUsed": [],
+  "lastFailure": null,
+  "lockHashes": {},
+  "notes": [],
+  "question": null,
+  "stage": 2,
+  "stageTestHashes": {
+    "packages/ariadne/tests/cli/agents-block.test.ts": "ca7b30ebbbb51d1fa733e2bb3882b70f54e90429b95fc70be3d1350425083dbf",
+    "packages/ariadne/tests/cli/command-drift.test.ts": "271a4a3df5ac1395367f15c6513bf2627309694778e25411946ddef05b580e2f",
+    "packages/ariadne/tests/cli/help.test.ts": "5aea14af1f599933ec6613049484853b64bb127cd0067eeaa76faa2c3dd7a2d6",
+    "packages/ariadne/tests/cli/install-user.test.ts": "b169eb24ce40b9d438f81430aa7bd596573d319f6ab4b5c8376a3d06e42a2b17",
+    "packages/ariadne/tests/cli/uninstall-user-state.test.ts": "3442689efbd38db968edcd57c755195f74d922f70c345d801626dc86944449a7",
+    "packages/ariadne/tests/cli/uninstall-user.test.ts": "77485ef612de54c2f716c1172fa56d462a87dfc5056cbe1569821bf0a77080eb",
+    "packages/ariadne/tests/cli/uninstall.test.ts": "729db4528e0bb3d697fa549c974ae42f89531016ed410a346c2908de21a44315",
+    "packages/ariadne/tests/helpers/user-scope.ts": "008e11bf5732bb0e9748c71b6a3b89cf66d04ea823f4d07c41c134269a61bd1c"
+  },
+  "status": "done"
+}

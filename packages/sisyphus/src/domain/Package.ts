@@ -2,12 +2,16 @@ import { DEFAULT_VERSION } from "../constants";
 import { VersionCalculator } from "../services/VersionCalculator";
 import type { DependencyKind } from "../types";
 import { BUMP_ORDER, BumpType } from "./BumpType";
+import type { ReleaseUnit } from "./ReleaseUnit";
 import type { Stone } from "./Stone";
 import { isPrerelease, parseSemver, type Semver } from "./semver";
 
 const EMPTY_SEMVER: Semver = { build: [], major: 0, minor: 0, patch: 0, prerelease: [] };
 
 export const WORKSPACE_PREFIX = "workspace:";
+
+const CURRENT_DIRECTORY = ".";
+const BACKSLASHES = /\\/g;
 
 export const DEPENDENCY_KINDS: readonly DependencyKind[] = [
   "dependencies",
@@ -37,7 +41,12 @@ export type PackageOptions = {
   tag?: string;
   newVersion?: string;
   isPrivate?: boolean;
+  unit?: ReleaseUnit;
 };
+
+export function releaseMembers(packages: readonly Package[]): Package[] {
+  return packages.flatMap((pkg) => pkg.releaseMembers());
+}
 
 function collectWorkspaceDependencies(json: PackageJson): WorkspaceDependency[] {
   const dependencies: WorkspaceDependency[] = [];
@@ -60,6 +69,7 @@ export class Package {
   readonly bump?: BumpType;
   readonly tag?: string;
   readonly isPrivate: boolean;
+  readonly unit?: ReleaseUnit;
   private readonly _newVersion?: string;
 
   constructor(options: PackageOptions) {
@@ -70,6 +80,7 @@ export class Package {
     this.bump = options.bump;
     this.tag = options.tag;
     this.isPrivate = options.isPrivate ?? false;
+    this.unit = options.unit;
     this._newVersion = options.newVersion;
   }
 
@@ -154,6 +165,33 @@ export class Package {
     return VersionCalculator.bump(this.version, this.bump, this.tag);
   }
 
+  get directory(): string {
+    if (this.unit) return this.unit.root;
+    const file = this.file.replace(BACKSLASHES, "/");
+    return file.slice(0, Math.max(file.lastIndexOf("/"), 0)) || CURRENT_DIRECTORY;
+  }
+
+  get releaseFiles(): string[] {
+    if (!this.unit) return [this.file];
+    return [...this.unit.members.map((member) => member.file), ...this.unit.versionFiles.map((file) => file.path)];
+  }
+
+  releaseMembers(): Package[] {
+    if (!this.unit) return [this];
+    return this.unit.members.map(
+      (member) =>
+        new Package({
+          bump: this.bump,
+          file: member.file,
+          isPrivate: member.isPrivate,
+          name: member.name,
+          newVersion: this.newVersion,
+          tag: this.tag,
+          version: this.version,
+        }),
+    );
+  }
+
   get label(): string {
     if (!this.bump) return `${this.name}@${this.version}`;
     return VersionCalculator.formatLabel(this.name, this.version, this.bump, this.tag, this._newVersion);
@@ -180,6 +218,7 @@ export class Package {
       name: this.name,
       newVersion: this._newVersion,
       tag: this.tag,
+      unit: this.unit,
       version: this.version,
       workspaceDependencies: this.workspaceDependencies,
     };

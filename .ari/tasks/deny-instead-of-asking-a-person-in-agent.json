@@ -1,0 +1,433 @@
+{
+  "approvals": [],
+  "attempts": 0,
+  "base": "52cf1ad6cd26489238e553d66348c399c38a771d",
+  "contractHash": "21b5b3e6785b2cea03c8f901026a7e7ceb195b128dc466100740a312018cae41",
+  "evidence": [
+    {
+      "at": "2026-12-22T23:55:12.465Z",
+      "gates": [
+        {
+          "checks": [],
+          "details": [],
+          "gate": "artifact",
+          "ok": true,
+          "summary": ".ari/designs/deny-instead-of-asking-a-person-in-agent.md has 8397 bytes, 7 required sections filled, 6 criteria traced"
+        },
+        {
+          "checks": [
+            {
+              "command": "claude -p {prompt} --tools Read,Grep,Glob --permission-mode dontAsk --strict-mcp-config --model opus",
+              "durationMs": 68400,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "review:claude",
+              "ok": true,
+              "outputSha256": "cf4cd8ada0fff93fa64aa8a79ab64be3c9b4b0616f5eea30a24b8524f8703869",
+              "outputTail": "{\"verdict\":\"pass\",\"findings\":[{\"severity\":\"minor\",\"file\":\".ari/designs/deny-instead-of-asking-a-person-in-agent.md\",\"line\":52,\"summary\":\"AC-6 bans the phrase 'instead of asking' from all four documentation files, but two passages unrelated to agent hooks also use it: packages/ariadne/README.md:258 ('instead of asking the reviewer again') and packages/ariadne/docs/reference.md:1554 (verify attests a gate 'instead of asking'). Neither the design nor the contract's list of paragraphs to change mentions them. The absence test will fail until both are reworded without changing their meaning. Both files are in scope, so this does not block the design.\"},{\"severity\":\"info\",\"file\":\"packages/ariadne/docs/design.md\",\"line\":827,\"summary\":\"Some stale wording is not caught by the five banned phrases. Line 827 says a counted command inside a guarded project's .ari 'asks whatever it names', and line 829 ends with 'Agents without an ask decision deny instead'. README.md:235 says the shell hook 'asks before a command that can write in a way it does not resolve'. The implementation must rewrite these too to meet AC-6's statement that the hooks never ask a person, because the pinned tests would not detect them.\"},{\"severity\":\"info\",\"file\":\"packages/ariadne/src/services/hooks/projects.ts\",\"line\":26,\"summary\":\"Reading the code supports the plan to save git processes. describeRepository runs in the same directory that openProject passes on as root, and stateDirectory and commonDirectory resolve the same rev-parse outputs against that root. A single repository with an active task therefore starts git three times today, and one call can supply all the values. The only other caller of openActiveWorkspace is services/hooks/scope.ts, which the optional parameter leaves unchanged.\"}]}",
+              "timedOut": false
+            }
+          ],
+          "details": [
+            "minor .ari/designs/deny-instead-of-asking-a-person-in-agent.md:52: AC-6 bans the phrase 'instead of asking' from all four documentation files, but two passages unrelated to agent hooks also use it: packages/ariadne/README.md:258 ('instead of asking the reviewer again') and packages/ariadne/docs/reference.md:1554 (verify attests a gate 'instead of asking'). Neither the design nor the contract's list of paragraphs to change mentions them. The absence test will fail until both are reworded without changing their meaning. Both files are in scope, so this does not block the design.",
+            "info packages/ariadne/docs/design.md:827: Some stale wording is not caught by the five banned phrases. Line 827 says a counted command inside a guarded project's .ari 'asks whatever it names', and line 829 ends with 'Agents without an ask decision deny instead'. README.md:235 says the shell hook 'asks before a command that can write in a way it does not resolve'. The implementation must rewrite these too to meet AC-6's statement that the hooks never ask a person, because the pinned tests would not detect them.",
+            "info packages/ariadne/src/services/hooks/projects.ts:26: Reading the code supports the plan to save git processes. describeRepository runs in the same directory that openProject passes on as root, and stateDirectory and commonDirectory resolve the same rev-parse outputs against that root. A single repository with an active task therefore starts git three times today, and one call can supply all the values. The only other caller of openActiveWorkspace is services/hooks/scope.ts, which the optional parameter leaves unchanged."
+          ],
+          "gate": "review",
+          "ok": true,
+          "summary": "the review agent claude passed the change"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "0 changed files inside the scope"
+        }
+      ],
+      "stage": "design",
+      "testHashes": {
+        "packages/ariadne/tests/cli/hook-expiry.test.ts": "791bb43651c6652b34596fbd1bcffe6d87cd431d7d89d24c8fca9e553ca45481",
+        "packages/ariadne/tests/cli/hooks.test.ts": "8408f7bef63e2aa5eb8e6a5a185e33effb209f252a4b662c55c7c9570b1ef441",
+        "packages/ariadne/tests/hooks/projects.test.ts": "cfbd38b5bb9507b2a7e9e895d8954b54292cc845365d86a5035b8ac41f347382",
+        "packages/ariadne/tests/hooks/shell-mentions-text.test.ts": "1dbc0623bf6aee6577dedefe2ce17b72ca84b615eaddce6e6cdf6212c8dcfd47",
+        "packages/ariadne/tests/hooks/shell-mentions.test.ts": "6f44f389004704c18260f9c4543aea581701cbf4b65789f73bd2907a643a5ad9",
+        "packages/ariadne/tests/hooks/shell.test.ts": "44fff3dc5670abf02a5b61c59d1e11a04ebf9927bbe144a33b68b9b2adeff4d2"
+      },
+      "treeHash": "b23195c07397103c98f1173f66408005096c881e"
+    },
+    {
+      "at": "2026-12-23T00:22:43.435Z",
+      "gates": [
+        {
+          "checks": [],
+          "details": [],
+          "gate": "criteria",
+          "ok": true,
+          "summary": "6 criteria bound to existing checks"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun test packages/ariadne/tests/hooks/never-ask.test.ts packages/ariadne/tests/hooks/shell.test.ts packages/ariadne/tests/hooks/projects.test.ts packages/ariadne/tests/hooks/shell-mentions.test.ts packages/ariadne/tests/hooks/shell-mentions-text.test.ts --timeout 60000",
+              "durationMs": 78682,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "hooks",
+              "ok": true,
+              "outputSha256": "ead6301c1da5bd1820f46761e89dbe20fd204c5238d61b822a8997703f62ee13",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n\n 514 pass\n 0 fail\n 1041 expect() calls\nRan 514 tests across 5 files. [78.65s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/cli/hook-expiry.test.ts --timeout 90000",
+              "durationMs": 21124,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "expiry",
+              "ok": true,
+              "outputSha256": "d5188868fa1c80a76d21ecfb58b2ba037da64213485214d01fe78375898568ab",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n\n 1 pass\n 0 fail\n 6 expect() calls\nRan 1 test across 1 file. [21.08s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/cli/hooks.test.ts --timeout 60000",
+              "durationMs": 86105,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "cli",
+              "ok": true,
+              "outputSha256": "816608e1de57a18c3c11b7d0966930f51ee7aeddd7b902293a792a7c99d4b6e2",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n\n 66 pass\n 0 fail\n 178 expect() calls\nRan 66 tests across 1 file. [86.06s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/hooks/people-only.test.ts --timeout 60000",
+              "durationMs": 9542,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "people",
+              "ok": true,
+              "outputSha256": "c1aec4bfdfcba65488900ac28964fe127f2443ab39e2792709cdb1cbf0f4bf43",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n\n 110 pass\n 0 fail\n 119 expect() calls\nRan 110 tests across 1 file. [9.52s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/cli/command-drift.test.ts --timeout 60000",
+              "durationMs": 2191,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "drift",
+              "ok": true,
+              "outputSha256": "3881c4b013d0dddf8217afdee00a10f1bc98db235586a88bd611aba639d0fce2",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n\n 11 pass\n 0 fail\n 50 expect() calls\nRan 11 tests across 1 file. [2.09s]",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "checks",
+          "ok": true,
+          "summary": "5 of 5 checks passed"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun check",
+              "durationMs": 478,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[0]",
+              "ok": true,
+              "outputSha256": "f07c63fb5ef2d4db57e2bc7265ac5266d2033fca84d370ca9d30d1133fcd3b54",
+              "outputTail": "note: tsconfig.json has no files of its own. Checked the projects it references, like tsc -b.\n✓ No type errors in 1,553 files across 7 projects [661.52ms]",
+              "timedOut": false
+            },
+            {
+              "command": "bun biome check packages/ariadne",
+              "durationMs": 1695,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[1]",
+              "ok": true,
+              "outputSha256": "d41ca6bf91ae408adfad6a2153512fb00a82b3bd028d34f8a0750d05594e3af2",
+              "outputTail": "Checked 625 files in 1439ms. No fixes applied.",
+              "timedOut": false
+            },
+            {
+              "command": "bun run lint:size",
+              "durationMs": 244,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[2]",
+              "ok": true,
+              "outputSha256": "c4596a1d8e5b4623315380472630e192da8949854b652fb0b7d066035975af25",
+              "outputTail": "$ bun tools/scripts/check-file-size.ts\nChecked 1309 tracked TypeScript files; none exceeds 1000 lines.",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "invariants",
+          "ok": true,
+          "summary": "3 of 3 invariants passed"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "18 changed files inside the scope"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "locked",
+          "ok": true,
+          "summary": "3 locked files unchanged"
+        }
+      ],
+      "stage": "implement",
+      "testHashes": {
+        "packages/ariadne/tests/cli/hook-expiry.test.ts": "721bb2c3164dbe85276d49a875e7482564ffe0cdd94a278b96c0eb93d7abb793",
+        "packages/ariadne/tests/cli/hooks.test.ts": "4df15e0b4799613b9040ba9d75c13b92388855ce08c72a2a632da23ce0607ca1",
+        "packages/ariadne/tests/hooks/never-ask.test.ts": "19b52777eb0a285553228888aca7e58891f5655e94754fa1ae08fafa76d480ff",
+        "packages/ariadne/tests/hooks/projects.test.ts": "70b37761cd4f42dc52b5c7bc64d604d610cfcabf8ed57f99705e6472fb4daccd",
+        "packages/ariadne/tests/hooks/shell-mentions-text.test.ts": "d48584ae9d62cd62973dccb587239dcf7cc5d5631098355c933c05df9d37ed7e",
+        "packages/ariadne/tests/hooks/shell-mentions.test.ts": "9ca7516d8998f7e0fc755746278ee394820cbacde1c0c8bb7dd15d24674db6e5",
+        "packages/ariadne/tests/hooks/shell.test.ts": "4c8a30ab74bf41af01e93670454230fe0a79e47f519be3ebdf22cbb0e6891ac9"
+      },
+      "treeHash": "7f402edb415209002ec8e6826593645fe42f9695"
+    },
+    {
+      "at": "2026-12-23T00:26:33.426Z",
+      "gates": [
+        {
+          "checks": [
+            {
+              "command": "claude -p {prompt} --tools Read,Grep,Glob --permission-mode dontAsk --strict-mcp-config --model opus",
+              "durationMs": 43790,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "review:claude",
+              "ok": true,
+              "outputSha256": "7fcbe39255e42d6c292bdc183013b0efaea68e106167b362105f6cc19e0469aa",
+              "outputTail": "{\"verdict\":\"pass\",\"findings\":[{\"severity\":\"minor\",\"file\":\"packages/ariadne/docs/design.md\",\"line\":827,\"summary\":\"The 'Places and names' bullet of rule 3 still says that a counted command running inside a guarded project's `.ari` \\\"asks whatever it names, globs included\\\". Rule 3 now always denies, so this sentence contradicts the rewritten rule 3 and 'The answer' bullet, which say the hooks never ask a person. The phrase is not one of the five that the test forbids, so no check catches it. Change it to 'is denied whatever it names'.\"},{\"severity\":\"info\",\"file\":\"packages/ariadne/README.md\",\"line\":235,\"summary\":\"The new sentences about the hooks never asking and the 20-second limit sit between the shell hook's description and 'It [does not resolve shell code]…', so 'It' no longer clearly refers to the shell hook. Write 'The shell hook does not resolve shell code' instead.\"}]}",
+              "timedOut": false
+            }
+          ],
+          "details": [
+            "minor packages/ariadne/docs/design.md:827: The 'Places and names' bullet of rule 3 still says that a counted command running inside a guarded project's `.ari` \"asks whatever it names, globs included\". Rule 3 now always denies, so this sentence contradicts the rewritten rule 3 and 'The answer' bullet, which say the hooks never ask a person. The phrase is not one of the five that the test forbids, so no check catches it. Change it to 'is denied whatever it names'.",
+            "info packages/ariadne/README.md:235: The new sentences about the hooks never asking and the 20-second limit sit between the shell hook's description and 'It [does not resolve shell code]…', so 'It' no longer clearly refers to the shell hook. Write 'The shell hook does not resolve shell code' instead."
+          ],
+          "gate": "review",
+          "ok": true,
+          "summary": "the review agent claude passed the change"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun test packages/ariadne/tests/hooks/never-ask.test.ts packages/ariadne/tests/hooks/shell.test.ts packages/ariadne/tests/hooks/projects.test.ts packages/ariadne/tests/hooks/shell-mentions.test.ts packages/ariadne/tests/hooks/shell-mentions-text.test.ts --timeout 60000",
+              "durationMs": 56789,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "hooks",
+              "ok": true,
+              "outputSha256": "69a252f10e22eba082a93671403fb52751332d6a9461a1c6504a9857295537f7",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n\n 514 pass\n 0 fail\n 1041 expect() calls\nRan 514 tests across 5 files. [56.76s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/cli/hook-expiry.test.ts --timeout 90000",
+              "durationMs": 20496,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "expiry",
+              "ok": true,
+              "outputSha256": "35fe5d7c03f83237e1641f725339ebe22015155c095bff6db7289e685b21838e",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n\n 1 pass\n 0 fail\n 6 expect() calls\nRan 1 test across 1 file. [20.47s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/cli/hooks.test.ts --timeout 60000",
+              "durationMs": 86826,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "cli",
+              "ok": true,
+              "outputSha256": "173c79e58bb62d2414fb0ead3199182d1e0e6ac39efbf7cdb9b06f4c85a788a8",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n\n 66 pass\n 0 fail\n 178 expect() calls\nRan 66 tests across 1 file. [86.79s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/hooks/people-only.test.ts --timeout 60000",
+              "durationMs": 6029,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "people",
+              "ok": true,
+              "outputSha256": "8dfd05a9e71ab424ae443620b3802bf34eabfeebe501f848b3babc36a787c205",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n\n 110 pass\n 0 fail\n 119 expect() calls\nRan 110 tests across 1 file. [6.01s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/cli/command-drift.test.ts --timeout 60000",
+              "durationMs": 1635,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "drift",
+              "ok": true,
+              "outputSha256": "d2a433b44eb8d5d06f1adca1930c5de41487a6c5154b7253a122b3c0549c3ee9",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n\n 11 pass\n 0 fail\n 50 expect() calls\nRan 11 tests across 1 file. [1.62s]",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "checks",
+          "ok": true,
+          "summary": "5 of 5 checks passed"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun check",
+              "durationMs": 350,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[0]",
+              "ok": true,
+              "outputSha256": "6f3d32b950147ed8cd7d76e14f4839d788ff47cd7c802d610d6aca1bb408d84a",
+              "outputTail": "note: tsconfig.json has no files of its own. Checked the projects it references, like tsc -b.\n✓ No type errors in 1,553 files across 7 projects [737.68ms]",
+              "timedOut": false
+            },
+            {
+              "command": "bun biome check packages/ariadne",
+              "durationMs": 944,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[1]",
+              "ok": true,
+              "outputSha256": "99afc555985bf3cfa1d6709fabe67d9670595b9b3879d40db42522dc6a3edcd0",
+              "outputTail": "Checked 625 files in 611ms. No fixes applied.",
+              "timedOut": false
+            },
+            {
+              "command": "bun run lint:size",
+              "durationMs": 166,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[2]",
+              "ok": true,
+              "outputSha256": "c4596a1d8e5b4623315380472630e192da8949854b652fb0b7d066035975af25",
+              "outputTail": "$ bun tools/scripts/check-file-size.ts\nChecked 1309 tracked TypeScript files; none exceeds 1000 lines.",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "invariants",
+          "ok": true,
+          "summary": "3 of 3 invariants passed"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "18 changed files inside the scope"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "locked",
+          "ok": true,
+          "summary": "3 locked files unchanged"
+        }
+      ],
+      "stage": "review",
+      "testHashes": {
+        "packages/ariadne/tests/cli/hook-expiry.test.ts": "721bb2c3164dbe85276d49a875e7482564ffe0cdd94a278b96c0eb93d7abb793",
+        "packages/ariadne/tests/cli/hooks.test.ts": "4df15e0b4799613b9040ba9d75c13b92388855ce08c72a2a632da23ce0607ca1",
+        "packages/ariadne/tests/hooks/never-ask.test.ts": "19b52777eb0a285553228888aca7e58891f5655e94754fa1ae08fafa76d480ff",
+        "packages/ariadne/tests/hooks/projects.test.ts": "70b37761cd4f42dc52b5c7bc64d604d610cfcabf8ed57f99705e6472fb4daccd",
+        "packages/ariadne/tests/hooks/shell-mentions-text.test.ts": "d48584ae9d62cd62973dccb587239dcf7cc5d5631098355c933c05df9d37ed7e",
+        "packages/ariadne/tests/hooks/shell-mentions.test.ts": "9ca7516d8998f7e0fc755746278ee394820cbacde1c0c8bb7dd15d24674db6e5",
+        "packages/ariadne/tests/hooks/shell.test.ts": "4c8a30ab74bf41af01e93670454230fe0a79e47f519be3ebdf22cbb0e6891ac9"
+      },
+      "treeHash": "7f402edb415209002ec8e6826593645fe42f9695"
+    }
+  ],
+  "gatesHash": "8df452e3eacb7c84eaedfe04a1f297cb4f01dfcbb823373de3783173e1972122",
+  "history": [
+    {
+      "at": "2026-12-22T23:51:28.418Z",
+      "by": null,
+      "detail": null,
+      "stage": null,
+      "type": "created"
+    },
+    {
+      "at": "2026-12-22T23:52:18.373Z",
+      "by": null,
+      "detail": null,
+      "stage": null,
+      "type": "ready"
+    },
+    {
+      "at": "2026-12-22T23:52:18.489Z",
+      "by": null,
+      "detail": "52cf1ad6cd26489238e553d66348c399c38a771d",
+      "stage": null,
+      "type": "started"
+    },
+    {
+      "at": "2026-12-22T23:55:12.465Z",
+      "by": null,
+      "detail": null,
+      "stage": "design",
+      "type": "advanced"
+    },
+    {
+      "at": "2026-12-23T00:22:43.435Z",
+      "by": null,
+      "detail": null,
+      "stage": "implement",
+      "type": "advanced"
+    },
+    {
+      "at": "2026-12-23T00:26:33.426Z",
+      "by": null,
+      "detail": null,
+      "stage": "review",
+      "type": "done"
+    }
+  ],
+  "id": "deny-instead-of-asking-a-person-in-agent",
+  "journalStats": {
+    "check": 2,
+    "done": 3,
+    "edit": 19,
+    "failedAttempts": 0,
+    "foldedDigest": 211947828556701,
+    "shell": 47,
+    "stop": 1,
+    "tool": 1
+  },
+  "knowledgeUsed": [],
+  "lastFailure": null,
+  "lockHashes": {
+    "packages/ariadne/src/services/hooks/registry.ts": "b6c7fb00c2112cc2b4fd7586d26acc317ac2d4078978920434d79597213d3005",
+    "packages/ariadne/src/services/hooks/write-policy.ts": "807f81dceac03bad695c6cf5a4b59b4784396fd74ce5d298c304aa2f0adc889a",
+    "packages/ariadne/tests/hooks/people-only.test.ts": "613dd13dea26c42e9f5748bc98ff091325c6900854c67300de179345d8c4fdbd"
+  },
+  "notes": [],
+  "question": null,
+  "stage": 2,
+  "stageTestHashes": {
+    "packages/ariadne/tests/cli/hook-expiry.test.ts": "721bb2c3164dbe85276d49a875e7482564ffe0cdd94a278b96c0eb93d7abb793",
+    "packages/ariadne/tests/cli/hooks.test.ts": "4df15e0b4799613b9040ba9d75c13b92388855ce08c72a2a632da23ce0607ca1",
+    "packages/ariadne/tests/hooks/never-ask.test.ts": "19b52777eb0a285553228888aca7e58891f5655e94754fa1ae08fafa76d480ff",
+    "packages/ariadne/tests/hooks/projects.test.ts": "70b37761cd4f42dc52b5c7bc64d604d610cfcabf8ed57f99705e6472fb4daccd",
+    "packages/ariadne/tests/hooks/shell-mentions-text.test.ts": "d48584ae9d62cd62973dccb587239dcf7cc5d5631098355c933c05df9d37ed7e",
+    "packages/ariadne/tests/hooks/shell-mentions.test.ts": "9ca7516d8998f7e0fc755746278ee394820cbacde1c0c8bb7dd15d24674db6e5",
+    "packages/ariadne/tests/hooks/shell.test.ts": "4c8a30ab74bf41af01e93670454230fe0a79e47f519be3ebdf22cbb0e6891ac9"
+  },
+  "status": "done"
+}
