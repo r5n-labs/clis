@@ -100,7 +100,11 @@ describe("the Blood CI job on Linux", () => {
     async ({ exitCode, launcher, message }) => {
       expect(alpine?.if).toBe("runner.os == 'Linux'");
       expect(alpine?.env?.ALPINE_IMAGE).toMatch(PINNED_ALPINE);
-      shim("docker", `echo '${message}' >&2\nexit ${launcher}`);
+      const pulled = join(fixture, "pulled");
+      shim(
+        "docker",
+        `if [ "$1" = pull ]; then touch '${pulled}'; exit; fi\n[ -e '${pulled}' ] || echo "Unable to find image locally" >&2\necho '${message}' >&2\nexit ${launcher}`,
+      );
       const result = await runProcess(["bash", "-e", "-c", alpine?.run ?? ""], {
         env: { ...process.env, ...alpine?.env, PATH: shimmedPath() },
       });

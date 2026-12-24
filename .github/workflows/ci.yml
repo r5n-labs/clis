@@ -322,6 +322,7 @@ jobs:
         env:
           ALPINE_IMAGE: alpine:3.22@sha256:49340b346798875b5592e5d420241f2f9cfba5f47e62ebb1446a1b34734e898f
         run: |
+          docker pull --quiet "$ALPINE_IMAGE"
           status=0
           message="$(docker run --rm --network none --volume "$PWD/atlas/npm/atlas:/atlas:ro" "$ALPINE_IMAGE" /atlas/bin/atlas --version 2>&1)" || status=$?
           echo "exit $status: $message"
