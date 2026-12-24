@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { chmodSync, existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { unwrapped } from "../helpers/approve-prompt";
 import type { AriResult } from "../helpers/cli";
 import { expectOk } from "../helpers/cli";
 import { perTestRepo, seededRepo } from "../helpers/git-repo";
@@ -115,8 +116,10 @@ describe("ari approve with decisions.signing required", () => {
       const record = recordOf(repo, id);
       const entries = signaturesOf(record);
       const signers = repo.read(SIGNERS_PATH);
-      expect(approved.stderr).toContain(`and the key ssh-ed25519 ${key.fingerprint} as ${SIGNER}.`);
-      expect(approved.stderr).toMatch(/Sign it with \/\S*ssh-keygen and the key/);
+      expect(unwrapped(approved.stderr)).toContain(
+        unwrapped(`and the key ssh-ed25519 ${key.fingerprint} as ${SIGNER}.`),
+      );
+      expect(unwrapped(approved.stderr)).toMatch(/SignatureSignitwith\/\S*ssh-keygenandthekey/);
       expect(entries.map((entry) => entry.kind)).toEqual(["stage", "answer", "contract"]);
       for (const entry of entries) {
         const payload = payloadOf(entry);
@@ -176,7 +179,7 @@ describe("ari approve with decisions.signing required", () => {
         "gpg.ssh.program is set in the local git config; set it only in your global or system git config",
       ),
     );
-    expect(approved.stderr).toContain(`Sign it with ${wrapper} and the key`);
+    expect(unwrapped(approved.stderr)).toContain(unwrapped(`Sign it with ${wrapper} and the key`));
     expect(readFileSync(log, "utf8")).toContain("-Y sign -n ari-decision -f");
     expect(signaturesOf(recordOf(repo, id))).toHaveLength(1);
   });

@@ -4,12 +4,12 @@ import { stableStringify } from "../domain/json";
 import { availablePacks, gatesHash, resolvePack } from "../domain/packs";
 import { amend, approve, type FrozenHashes, resolve } from "../domain/record";
 import type { AriConfig, Stage, TaskRecord } from "../domain/types";
-import { escapeHidden } from "../domain/visible-text";
 import type { DecisionSigner } from "../services/decisions/recording";
 import { currentStage, reviewedState, scopedTestHashes } from "../services/gates";
 import { onInterrupt } from "../services/interrupts";
 import { fileHashes, mergeBase, resolveCommit } from "../services/repo";
 import { listProjectPacks, readConfig, readTask, type StoredTask } from "../services/store";
+import { type DecisionScreen, type ScreenRow, screenText } from "./approve-screen";
 
 export type PendingDecision =
   | { kind: "stage"; id: string; by: string }
@@ -19,11 +19,9 @@ export type PendingDecision =
 type DecisionTask = StoredTask & { config: AriConfig; stage: Stage | null };
 type FrozenPart = "contract" | "gates" | "locks" | "tests" | "base" | "artifacts" | "tree";
 type FrozenState = Partial<Record<FrozenPart, string | null>>;
-type Confirmation = { question: string; kept: string; lines: readonly string[] };
+type Confirmation = { screen: DecisionScreen; kept: string };
 
-const FURTHER_LINE = "\n    ";
 const YES_KEYS: ReadonlySet<string> = new Set(["y", "Y"]);
-const ANSWER_CHOICES = "[y/N] ";
 const TYPE_AHEAD_MS = 100;
 const PRINTABLE_KEY = /^\P{C}$/u;
 const NOTHING_RECORDED = "nothing was recorded";
@@ -59,8 +57,8 @@ export async function confirmTaskDecision(
   requireAcceptable(decision, before);
   const signer = await prepareSigner();
   const frozen = await frozenState(root, decision, before);
-  const lines = [...summary(decision, before), ...(signer === null ? [] : [signer.summary])];
-  await confirmYes({ kept: NOTHING_RECORDED, lines, question: question(decision, before) });
+  const signature = signer === null ? [] : [{ label: "Signature", text: signer.summary }];
+  await confirmYes({ kept: NOTHING_RECORDED, screen: decisionScreen(decision, before, signature) });
   const after = readDecisionTask(root, decision);
   requireUnchanged(decision.id, basisChange(before.task.record, after.task.record));
   requireUnchanged(decision.id, frozenChange(frozen, await frozenState(root, decision, after)));
@@ -68,8 +66,13 @@ export async function confirmTaskDecision(
 }
 
 export async function confirmRevoke(root: string): Promise<void> {
-  const lines = [`Forget the trust record of ${root}.`];
-  await confirmYes({ kept: TRUST_KEPT, lines, question: `Forget the trust record of ${root}?` });
+  const screen: DecisionScreen = {
+    heading: "Forget a trust record",
+    question: "Forget this trust record?",
+    rows: [{ label: "Repository", text: root }],
+    task: null,
+  };
+  await confirmYes({ kept: TRUST_KEPT, screen });
 }
 
 function readDecisionTask(root: string, decision: PendingDecision): DecisionTask {
@@ -126,42 +129,54 @@ async function amendedState(root: string, onto: string | undefined, read: Decisi
   };
 }
 
-function summary(decision: PendingDecision, { stage, task }: DecisionTask): string[] {
+function decisionScreen(
+  decision: PendingDecision,
+  { stage, task }: DecisionTask,
+  signature: readonly ScreenRow[],
+): DecisionScreen {
+  const subject = { id: decision.id, title: task.contract.title };
   switch (decision.kind) {
     case "stage":
-      return [`Approve stage ${stage?.name ?? ""} of "${decision.id}" as ${decision.by}.`];
+      return {
+        heading: `Approve the ${stage?.name ?? ""} stage`,
+        question: "Approve this stage?",
+        rows: [{ label: "Approver", text: decision.by }, ...signature],
+        task: subject,
+      };
     case "answer":
-      return [`Answer the question of "${decision.id}": ${task.record.question ?? ""}`, `with: ${decision.answer}`];
+      return {
+        heading: "Answer a blocked task",
+        question: "Record this answer?",
+        rows: [
+          { label: "Question", text: task.record.question ?? "" },
+          { label: "Answer", text: decision.answer },
+          ...signature,
+        ],
+        task: subject,
+      };
     case "contract":
-      return [
-        `Accept the changed contract of "${decision.id}": ${decision.reason}`,
-        ...(decision.onto === undefined ? [] : [`and move its base to the merge base of HEAD and ${decision.onto}`]),
-      ];
+      return {
+        heading: "Accept a changed contract",
+        question: "Accept this contract?",
+        rows: [
+          { label: "Reason", text: decision.reason },
+          ...(decision.onto === undefined
+            ? []
+            : [{ label: "Base", text: `moves to the merge base of HEAD and ${decision.onto}` }]),
+          ...signature,
+        ],
+        task: subject,
+      };
   }
 }
 
-function question(decision: PendingDecision, { stage }: DecisionTask): string {
-  switch (decision.kind) {
-    case "stage":
-      return `Approve stage ${stage?.name ?? ""} of "${decision.id}"?`;
-    case "answer":
-      return `Record this answer to "${decision.id}"?`;
-    case "contract":
-      return `Accept the changed contract of "${decision.id}"?`;
-  }
-}
-
-async function confirmYes({ kept, lines, question: asked }: Confirmation): Promise<void> {
-  const key = await askForKey(`${[...lines, asked].map(visibleLine).join("\n")} ${ANSWER_CHOICES}`);
+async function confirmYes({ kept, screen }: Confirmation): Promise<void> {
+  const key = await askForKey(screenText(screen));
   process.stderr.write(`${key !== null && PRINTABLE_KEY.test(key) ? key : ""}\n`);
   if (key !== null && YES_KEYS.has(key)) return;
   const message = `Not confirmed, so ${kept}`;
   process.stderr.write(`${message}\n`);
   throw new Cancel(message);
-}
-
-function visibleLine(line: string): string {
-  return escapeHidden(line).replaceAll("\n", FURTHER_LINE);
 }
 
 async function askForKey(prompt: string): Promise<string | null> {
