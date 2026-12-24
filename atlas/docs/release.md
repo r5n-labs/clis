@@ -31,7 +31,7 @@ sh atlas/scripts/build-release.sh "$RUNNER_TEMP/atlas-<platform>"
 
 On Linux x64 the script sets `BLOOD_CPU=generic`, which Blood documents for building for older CPUs, because Blood's default there is x86-64-v3 and a binary with AVX2 dies with an illegal instruction on a CPU without it. The other platforms keep Blood's default: on Linux arm64 that is Armv8.2 with dot product.
 
-A Linux binary needs at least the glibc whose symbol versions it links against. `objdump -p <binary>` lists them: `GLIBC_2.34` on both architectures, and on x64 also `GLIBC_ABI_DT_RELR`, which glibc has provided since 2.36. The [README](../README.md#install) states both limits, so check them again after moving the toolchain or a runner image.
+A Linux binary needs at least the glibc whose symbol versions it links against. `objdump -p <binary>` lists them: on both architectures the highest are `GLIBC_2.34` and `GLIBC_ABI_DT_RELR`, which glibc has provided since 2.36. The [README](../README.md#install) states both limits, so check them again after moving the toolchain or a runner image.
 
 ### Runners
 
@@ -50,11 +50,11 @@ Run the Blood suite on each runner before packing: `sh atlas/scripts/test.sh`, t
 | Binary | Size |
 | --- | --- |
 | macOS arm64, `build-release.sh` on `macos-15` | 785,663 bytes |
-| Linux x64, `build-release.sh` on `ubuntu-24.04` (glibc 2.39, Clang 18.1.3) | 870,912 bytes |
+| Linux x64, `build-release.sh` on `ubuntu-24.04` (glibc 2.39, Clang 18.1.3) | 903,616 bytes |
 | Linux arm64, `build-release.sh` on `ubuntu-24.04-arm` (glibc 2.39, Clang 18.1.3) | 764,696 bytes |
 | macOS arm64, default `blood build` | 1,166,258 bytes |
 
-The release sizes come from the first `Blood` CI run (pull request #209); the default build was measured on a Mac.
+The release sizes come from the `Blood` CI job of pull request #227, the first with `BLOOD_CPU=generic` on x64; the default build was measured on a Mac.
 
 `build-release.sh` fails when the binary exceeds 1.5 MB (1,572,864 bytes), naming the size and the budget, so the CI job, `pack.sh` and a release job share the budget. The `Blood` CI job writes each platform's size to its job summary.
 

@@ -21,7 +21,7 @@ npm install -g @r5n/atlas
 | --- | --- |
 | macOS arm64 (Apple silicon) | macOS 15 or later |
 | Linux x64 | glibc 2.36 or later (Debian 12, Ubuntu 24.04); any x86-64 CPU |
-| Linux arm64 | glibc 2.34 or later (Debian 12, Ubuntu 22.04); an Armv8.2 CPU with the dot product instructions, such as AWS Graviton2 or Raspberry Pi 5 |
+| Linux arm64 | glibc 2.36 or later (Debian 12, Ubuntu 24.04); an Armv8.2 CPU with the dot product instructions, such as AWS Graviton2 or Raspberry Pi 5 |
 
 There is no binary for Windows, Intel Macs or musl-based Linux such as Alpine, and Yarn Plug'n'Play is not supported. npm refuses to install the package on Windows; on the other systems, and in a Windows shell such as Git Bash, `atlas` exits 1 and names the supported platforms.
 
