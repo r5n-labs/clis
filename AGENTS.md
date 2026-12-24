@@ -21,7 +21,7 @@ Keep this file under 150 lines. Detail that only one package needs belongs in th
 
 | Task | Command |
 |------|---------|
-| Build all CLIs | `bun run build` |
+| Build all CLIs (startup timed after every package has built) | `bun run build` |
 | Build one package | `bun --filter @r5n/sisyphus build` |
 | Lint and format (writes), or read-only | `bun lint`, `bun biome check` |
 | Check file sizes | `bun run lint:size` |
