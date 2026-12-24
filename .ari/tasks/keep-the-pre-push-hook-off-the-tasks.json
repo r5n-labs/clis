@@ -1,0 +1,427 @@
+{
+  "approvals": [],
+  "attempts": 0,
+  "base": "8b6fef06b892c97eb2c4398cce8fff4b474e8cea",
+  "contractHash": "b5b6c3b676bd126c7388ca8d77cf514a6964be5d66c38106d9747807ad971369",
+  "evidence": [
+    {
+      "at": "2026-12-24T22:53:10.403Z",
+      "gates": [
+        {
+          "checks": [],
+          "details": [],
+          "gate": "artifact",
+          "ok": true,
+          "summary": ".ari/designs/keep-the-pre-push-hook-off-the-tasks.md has 7053 bytes, 7 required sections filled, 2 criteria traced"
+        },
+        {
+          "checks": [
+            {
+              "command": "claude -p {prompt} --tools Read,Grep,Glob --permission-mode dontAsk --strict-mcp-config --model opus",
+              "durationMs": 124704,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "review:claude",
+              "ok": true,
+              "outputSha256": "1edeb925b0628e9bcc2b4f9547d4a58cf9186f88ee7187ea00959be026665e60",
+              "outputTail": "{\"verdict\":\"pass\",\"findings\":[{\"severity\":\"minor\",\"file\":\"packages/ariadne/src/services/verify/scope.ts\",\"line\":76,\"summary\":\"A task that started before the pushed squash counts as a companion only when the squash finishes it. If S1 starts a task and leaves it blocked, S2 changes more of its files, still leaves it blocked, and also starts and finishes a docs task, the docs task stays selected in plain ari verify and fails with 'outside the scope' for the blocked task's paths. This is outside AC-1, but it is the same kind of hook failure. The design does not list it under its risks; record it there or count such tasks too.\"},{\"severity\":\"minor\",\"file\":\"packages/ariadne/docs/design.md\",\"line\":562,\"summary\":\"The new sentences break the paragraph's logic. 'The push does not change such a task, and --base <ref> leaves it out too' now follows the sentence about a one-squash done task that stays selected, so 'such a task' points at the wrong case. The later statement that a task 'that a boundary commit holds done' stays selected now contradicts the new rule, which leaves out a done task spanning two commits that the boundary commit holds done. Limit that statement to tasks that are unfinished at HEAD.\"},{\"severity\":\"minor\",\"file\":\"packages/ariadne/docs/reference.md\",\"line\":817,\"summary\":\"Same problem as in design.md: '--base <ref> leaves it out too' now directly follows the clause saying that a one-squash done task stays selected, and 'one that a boundary commit holds done ... stay selected' contradicts the new exclusion of done tasks that span two commits.\"},{\"severity\":\"info\",\"file\":\"packages/ariadne/docs/design.md\",\"line\":596,\"summary\":\"The locked-files paragraph still says that 'starts <n> tasks and finishes <m>' appears only when some of the tasks the squash starts are unfinished. squashTasks now also prints it when a companion started before the squash. The scope bullet was updated for this, but this paragraph and the attested list near line 636 were not.\"},{\"severity\":\"info\",\"file\":\"packages/ariadne/src/services/verify/local.ts\",\"line\":90,\"summary\":\"finishedLater is true for any done task whose start and finish are different commits, not only for tasks spanning two squashes. After merging a base branch that uses merge commits, or another pushed branch with an open pull request, the hook therefore also skips ordinary done tasks it used to judge. The design's reason that CI judged each squash before it merged does not cover the open pull request case. The documented rule allows this and --base and --all are unchanged, so it does not block.\"},{\"severity\":\"info\",\"file\":\"packages/ariadne/tests/cli/verify-squash-merged-finish.test.ts\",\"line\":42,\"summary\":\"The fixture forks deps before S1, as AC-1 describes. The incident in the contract had S1 before the local fork, so the branch's own pushed commit and the fork both hold the blocked record. From reading the code, the 'owned equals fork' comparison handles that case, but no test pins it for a done task.\"}]}",
+              "timedOut": false
+            }
+          ],
+          "details": [
+            "minor packages/ariadne/src/services/verify/scope.ts:76: A task that started before the pushed squash counts as a companion only when the squash finishes it. If S1 starts a task and leaves it blocked, S2 changes more of its files, still leaves it blocked, and also starts and finishes a docs task, the docs task stays selected in plain ari verify and fails with 'outside the scope' for the blocked task's paths. This is outside AC-1, but it is the same kind of hook failure. The design does not list it under its risks; record it there or count such tasks too.",
+            "minor packages/ariadne/docs/design.md:562: The new sentences break the paragraph's logic. 'The push does not change such a task, and --base <ref> leaves it out too' now follows the sentence about a one-squash done task that stays selected, so 'such a task' points at the wrong case. The later statement that a task 'that a boundary commit holds done' stays selected now contradicts the new rule, which leaves out a done task spanning two commits that the boundary commit holds done. Limit that statement to tasks that are unfinished at HEAD.",
+            "minor packages/ariadne/docs/reference.md:817: Same problem as in design.md: '--base <ref> leaves it out too' now directly follows the clause saying that a one-squash done task stays selected, and 'one that a boundary commit holds done ... stay selected' contradicts the new exclusion of done tasks that span two commits.",
+            "info packages/ariadne/docs/design.md:596: The locked-files paragraph still says that 'starts <n> tasks and finishes <m>' appears only when some of the tasks the squash starts are unfinished. squashTasks now also prints it when a companion started before the squash. The scope bullet was updated for this, but this paragraph and the attested list near line 636 were not.",
+            "info packages/ariadne/src/services/verify/local.ts:90: finishedLater is true for any done task whose start and finish are different commits, not only for tasks spanning two squashes. After merging a base branch that uses merge commits, or another pushed branch with an open pull request, the hook therefore also skips ordinary done tasks it used to judge. The design's reason that CI judged each squash before it merged does not cover the open pull request case. The documented rule allows this and --base and --all are unchanged, so it does not block.",
+            "info packages/ariadne/tests/cli/verify-squash-merged-finish.test.ts:42: The fixture forks deps before S1, as AC-1 describes. The incident in the contract had S1 before the local fork, so the branch's own pushed commit and the fork both hold the blocked record. From reading the code, the 'owned equals fork' comparison handles that case, but no test pins it for a done task."
+          ],
+          "gate": "review",
+          "ok": true,
+          "summary": "the review agent claude passed the change"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "6 changed files inside the scope"
+        }
+      ],
+      "stage": "design",
+      "testHashes": {
+        "packages/ariadne/tests/cli/verify-squash-merged-finish.test.ts": "0f6a8079d33202d13d7ab1aad62358d54246c8c95bb67ec00116b38b81b4a33d"
+      },
+      "treeHash": "e929a8747556ed5f623cf5718b9b1db836be9a3a"
+    },
+    {
+      "at": "2026-12-24T23:04:29.901Z",
+      "gates": [
+        {
+          "checks": [],
+          "details": [],
+          "gate": "criteria",
+          "ok": true,
+          "summary": "2 criteria bound to existing checks"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun test packages/ariadne/tests/cli/verify-squash-merged-finish.test.ts --timeout 30000",
+              "durationMs": 116857,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "merged-finish",
+              "ok": true,
+              "outputSha256": "06d4df342f994e87954e89c37bc75f89852160fab1d95bf9b4ded727cbe529ef",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n\n 7 pass\n 0 fail\n 21 expect() calls\nRan 7 tests across 1 file. [116.78s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/cli/verify-squash-unfinished.test.ts packages/ariadne/tests/cli/verify-finished-window.test.ts packages/ariadne/tests/cli/verify-pushed-merges.test.ts packages/ariadne/tests/cli/verify-unpushed.test.ts packages/ariadne/tests/cli/verify-shapes.test.ts packages/ariadne/tests/cli/verify-recompute.test.ts --timeout 30000",
+              "durationMs": 554418,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "verify-locked",
+              "ok": true,
+              "outputSha256": "c18419c743ea54d8aada9e0d5ab0b1f84768c5f41c3dcb0456d5908445e3be46",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n\n 52 pass\n 0 fail\n 196 expect() calls\nRan 52 tests across 6 files. [554.23s]",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "checks",
+          "ok": true,
+          "summary": "2 of 2 checks passed"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun check",
+              "durationMs": 837,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[0]",
+              "ok": true,
+              "outputSha256": "603276025b21a935eb9bf9327829e3e700b8b97b2c42aa374d4f427abb37a43d",
+              "outputTail": "note: tsconfig.json has no files of its own. Checked the projects it references, like tsc -b.\n✓ No type errors in 1,576 files across 6 projects [1.79s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun biome check packages/ariadne",
+              "durationMs": 2725,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[1]",
+              "ok": true,
+              "outputSha256": "87ed6ef7da9f66d1ee267e38ba652267159da22b360253843152e19cb1df6dfd",
+              "outputTail": "Checked 692 files in 2s. No fixes applied.",
+              "timedOut": false
+            },
+            {
+              "command": "bun run lint:size",
+              "durationMs": 800,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[2]",
+              "ok": true,
+              "outputSha256": "642a5a7a6e6cc96cb9082b5fa0163f56cbdee16007f7e54859bb4c2c65b92443",
+              "outputTail": "$ bun tools/scripts/check-file-size.ts\nChecked 1372 tracked TypeScript files; none exceeds 1000 lines.",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "invariants",
+          "ok": true,
+          "summary": "3 of 3 invariants passed"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "6 changed files inside the scope"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "locked",
+          "ok": true,
+          "summary": "9 locked files unchanged"
+        }
+      ],
+      "stage": "implement",
+      "testHashes": {
+        "packages/ariadne/tests/cli/verify-squash-merged-finish.test.ts": "0f6a8079d33202d13d7ab1aad62358d54246c8c95bb67ec00116b38b81b4a33d"
+      },
+      "treeHash": "e929a8747556ed5f623cf5718b9b1db836be9a3a"
+    },
+    {
+      "at": "2026-12-24T23:15:18.855Z",
+      "gates": [
+        {
+          "checks": [
+            {
+              "command": "claude -p {prompt} --tools Read,Grep,Glob --permission-mode dontAsk --strict-mcp-config --model opus",
+              "durationMs": 110194,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "review:claude",
+              "ok": true,
+              "outputSha256": "0d6445e500be16023f9c908b8f969bbcb05de1452b5455742672259191afcab2",
+              "outputTail": "{\"verdict\":\"pass\",\"findings\":[{\"severity\":\"minor\",\"file\":\"packages/ariadne/src/services/verify/local.ts\",\"line\":78,\"summary\":\"A done task that is left out also drops out of `histories` in verify.ts, so its finishing commit is no longer in `otherFinishes`. `nearest()` in task-changes.ts uses those commits to narrow the scope window of a task whose recorded base is unreachable. Edge case, from reading the code and not run: a pushed branch merges main, whose newest squash finishes only a spanning task, and then finishes its own task after the base commit was rewritten. That task's window can now start at the merge base and take in main's files, where it previously could start at the squash. It needs an unreachable base and no other selected task finishing in that squash, so it does not affect the acceptance criteria.\"},{\"severity\":\"minor\",\"file\":\"packages/ariadne/docs/design.md\",\"line\":562,\"summary\":\"The inserted sentences leave the paragraph contradicting itself. It now leaves out a done task that spans two commits of the merged side, but still says that a task 'that a boundary commit holds done' stays selected, which now holds only for a task that is unfinished at HEAD. 'The push does not change such a task' now follows the sentence about tasks that stay selected, so 'such a task' points at the wrong one. docs/reference.md:817 has the same problem, and packages/ariadne/AGENTS.md says 'on the same terms' right after the condition that no newest boundary commit holds the task done.\"},{\"severity\":\"info\",\"file\":\"packages/ariadne/docs/design.md\",\"line\":596,\"summary\":\"The locked-files paragraph (line 596) and the attested list (line 636) still explain the 'starts <n> tasks and finishes <m>' text only by unfinished tasks. locks.ts now also prints it when a companion started before the squash, as the updated scope bullet and reference.md:839 already say.\"},{\"severity\":\"info\",\"file\":\"packages/ariadne/src/services/verify/local.ts\",\"line\":84,\"summary\":\"`finishedLater` applies to any newest pushed boundary commit other than the branch's own, not only to a base branch. A done task from another pushed feature branch that was merged without a squash, with its start and finish in different commits, is therefore also left out of the hook. This matches the design's 'merged side' wording, but the stated reason that CI judged each squash before it merged may not hold there. `--base` still judges such a task until `<ref>` holds it.\"}]}",
+              "timedOut": false
+            }
+          ],
+          "details": [
+            "minor packages/ariadne/src/services/verify/local.ts:78: A done task that is left out also drops out of `histories` in verify.ts, so its finishing commit is no longer in `otherFinishes`. `nearest()` in task-changes.ts uses those commits to narrow the scope window of a task whose recorded base is unreachable. Edge case, from reading the code and not run: a pushed branch merges main, whose newest squash finishes only a spanning task, and then finishes its own task after the base commit was rewritten. That task's window can now start at the merge base and take in main's files, where it previously could start at the squash. It needs an unreachable base and no other selected task finishing in that squash, so it does not affect the acceptance criteria.",
+            "minor packages/ariadne/docs/design.md:562: The inserted sentences leave the paragraph contradicting itself. It now leaves out a done task that spans two commits of the merged side, but still says that a task 'that a boundary commit holds done' stays selected, which now holds only for a task that is unfinished at HEAD. 'The push does not change such a task' now follows the sentence about tasks that stay selected, so 'such a task' points at the wrong one. docs/reference.md:817 has the same problem, and packages/ariadne/AGENTS.md says 'on the same terms' right after the condition that no newest boundary commit holds the task done.",
+            "info packages/ariadne/docs/design.md:596: The locked-files paragraph (line 596) and the attested list (line 636) still explain the 'starts <n> tasks and finishes <m>' text only by unfinished tasks. locks.ts now also prints it when a companion started before the squash, as the updated scope bullet and reference.md:839 already say.",
+            "info packages/ariadne/src/services/verify/local.ts:84: `finishedLater` applies to any newest pushed boundary commit other than the branch's own, not only to a base branch. A done task from another pushed feature branch that was merged without a squash, with its start and finish in different commits, is therefore also left out of the hook. This matches the design's 'merged side' wording, but the stated reason that CI judged each squash before it merged may not hold there. `--base` still judges such a task until `<ref>` holds it."
+          ],
+          "gate": "review",
+          "ok": true,
+          "summary": "the review agent claude passed the change"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun test packages/ariadne/tests/cli/verify-squash-merged-finish.test.ts --timeout 30000",
+              "durationMs": 114578,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "merged-finish",
+              "ok": true,
+              "outputSha256": "a15413e57afba7a639db92b393199421c45092a06629b61daf5d046ed75aedaf",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n\n 7 pass\n 0 fail\n 21 expect() calls\nRan 7 tests across 1 file. [114.55s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/cli/verify-squash-unfinished.test.ts packages/ariadne/tests/cli/verify-finished-window.test.ts packages/ariadne/tests/cli/verify-pushed-merges.test.ts packages/ariadne/tests/cli/verify-unpushed.test.ts packages/ariadne/tests/cli/verify-shapes.test.ts packages/ariadne/tests/cli/verify-recompute.test.ts --timeout 30000",
+              "durationMs": 412903,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "verify-locked",
+              "ok": true,
+              "outputSha256": "43e04b0e6c0f1dc79d05110d2d7355e6b74d42c451f741b012036ee7d069c149",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n\n 52 pass\n 0 fail\n 196 expect() calls\nRan 52 tests across 6 files. [412.88s]",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "checks",
+          "ok": true,
+          "summary": "2 of 2 checks passed"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun check",
+              "durationMs": 833,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[0]",
+              "ok": true,
+              "outputSha256": "d7a47f1eb912057e83ad13d74edfa4941aca5f794f0d0789f2f1cfeb14d7ff4a",
+              "outputTail": "note: tsconfig.json has no files of its own. Checked the projects it references, like tsc -b.\n✓ No type errors in 1,576 files across 6 projects [1.72s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun biome check packages/ariadne",
+              "durationMs": 1534,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[1]",
+              "ok": true,
+              "outputSha256": "87ffe76fc5e64809d7eba083129e0d1b8b183539bfdef557c5ba15721d2397f3",
+              "outputTail": "Checked 692 files in 1289ms. No fixes applied.",
+              "timedOut": false
+            },
+            {
+              "command": "bun run lint:size",
+              "durationMs": 267,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[2]",
+              "ok": true,
+              "outputSha256": "642a5a7a6e6cc96cb9082b5fa0163f56cbdee16007f7e54859bb4c2c65b92443",
+              "outputTail": "$ bun tools/scripts/check-file-size.ts\nChecked 1372 tracked TypeScript files; none exceeds 1000 lines.",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "invariants",
+          "ok": true,
+          "summary": "3 of 3 invariants passed"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "6 changed files inside the scope"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "locked",
+          "ok": true,
+          "summary": "9 locked files unchanged"
+        }
+      ],
+      "stage": "review",
+      "testHashes": {
+        "packages/ariadne/tests/cli/verify-squash-merged-finish.test.ts": "0f6a8079d33202d13d7ab1aad62358d54246c8c95bb67ec00116b38b81b4a33d"
+      },
+      "treeHash": "e929a8747556ed5f623cf5718b9b1db836be9a3a"
+    }
+  ],
+  "gatesHash": "8df452e3eacb7c84eaedfe04a1f297cb4f01dfcbb823373de3783173e1972122",
+  "history": [
+    {
+      "at": "2026-12-24T12:19:34.277Z",
+      "by": null,
+      "detail": null,
+      "stage": null,
+      "type": "created"
+    },
+    {
+      "at": "2026-12-24T12:19:56.459Z",
+      "by": null,
+      "detail": null,
+      "stage": null,
+      "type": "ready"
+    },
+    {
+      "at": "2026-12-24T12:19:56.775Z",
+      "by": null,
+      "detail": "469aa6a71a9e4bbc0aca85ba7e0eed63395aa296",
+      "stage": null,
+      "type": "started"
+    },
+    {
+      "at": "2026-12-24T12:19:58.640Z",
+      "by": null,
+      "detail": "PR #229 is fixed locally (commit 49a6524a, task lend-an-unfinished-task-s-scope-only-to done) and merged with origin/develop (469aa6a7), but the pre-push hook refuses the push: the installed ari 0.13.0, and this branch's source too, fail two tasks that develop alone finished in squash dee2f544 (#226), as this task's contract explains. CI's --base is not affected. A fix in source cannot unblock this push, because the hook runs the installed ari. Which do you want? (a) you push the branch yourself; (b) I undo the unpushed develop merge (git reset --keep HEAD^), push 49a6524a alone and let the PR's CI run on GitHub's merge ref; (c) something else. Separately, should I implement this task (the hook fix) as a follow-up PR?",
+      "stage": null,
+      "type": "blocked"
+    },
+    {
+      "at": "2026-12-24T22:30:47.274Z",
+      "by": null,
+      "detail": "Move the base to the released develop; the contract text is unchanged (contract b5b6c3b676bd126c7388ca8d77cf514a6964be5d66c38106d9747807ad971369, gates 8df452e3eacb7c84eaedfe04a1f297cb4f01dfcbb823373de3783173e1972122, locks 604abd8104b017f19be74211f7d0030fc7b5df7616540b0e55faa77bf4de3f6d, tests b427b23675b6d41660c2d45a65d722c14c9d7c49eac53c8c53bce26687401900, base 469aa6a71a9e4bbc0aca85ba7e0eed63395aa296 -> 8b6fef06b892c97eb2c4398cce8fff4b474e8cea)",
+      "stage": null,
+      "type": "amended"
+    },
+    {
+      "at": "2026-12-24T22:30:48.075Z",
+      "by": null,
+      "detail": "Yes, implement it as a follow-up pull request on the current develop. The contract stays as it is.",
+      "stage": null,
+      "type": "resolved"
+    },
+    {
+      "at": "2026-12-24T22:53:10.403Z",
+      "by": null,
+      "detail": null,
+      "stage": "design",
+      "type": "advanced"
+    },
+    {
+      "at": "2026-12-24T23:04:29.901Z",
+      "by": null,
+      "detail": null,
+      "stage": "implement",
+      "type": "advanced"
+    },
+    {
+      "at": "2026-12-24T23:15:18.855Z",
+      "by": null,
+      "detail": null,
+      "stage": "review",
+      "type": "done"
+    }
+  ],
+  "id": "keep-the-pre-push-hook-off-the-tasks",
+  "journalStats": {
+    "check": 1,
+    "context": 2,
+    "done": 3,
+    "edit": 1,
+    "failedAttempts": 0,
+    "foldedDigest": 43590725251100,
+    "session": 2,
+    "shell": 14
+  },
+  "knowledgeUsed": [
+    "a-commit-outside-a-task-s",
+    "a-contract-scope-glob-such-as",
+    "a-merged-release-commit-whose-publish",
+    "a-submodule-repository-that-git-keeps",
+    "agreed-install-paths-test-ts-changes",
+    "an-ari-note-or-commit-message",
+    "an-embedded-repository-without-a-commit",
+    "an-interrupt-regression-test-for-ari",
+    "ari-cannot-tell-who-sent-a",
+    "ari-check-json-does-not-refuse",
+    "ari-covers-the-run-loop-task",
+    "ari-freezes-contracthash-at-ari-task",
+    "ari-s-agent-hooks-refuse-an",
+    "ari-verify-base-and-all-report-2",
+    "ari-verify-base-full-commit-sha",
+    "before-merging-a-release-pr-check",
+    "commits-and-pull-requests-carry-no",
+    "docs-cannot-backtick-the-ari-verify",
+    "mutation-checks-of-git-or-release",
+    "never-check-out-an-older-commit",
+    "no-source-or-test-file-may",
+    "only-ari-s-state-and-configuration",
+    "plain-ari-verify-local-mode-the",
+    "publish-a-release-that-is-waiting",
+    "run-notify-de-duplicates-task-events",
+    "run-the-whole-ariadne-suite-with",
+    "sisyphus-releases-a-package-for-any",
+    "sisyphus-treats-a-commit-with-a",
+    "spend-agents-last-run-bun-check",
+    "tests-cli-privacy-local-copies-test",
+    "the-agent-shell-hook-refuses-every",
+    "the-claude-review-agent-sometimes-prints",
+    "the-command-drift-test-reads-every",
+    "the-decision-services-approvestage-resolvetask-amendtask",
+    "the-interminal-helper-in-tests-helpers",
+    "the-sisyphus-release-pr-is-opened",
+    "to-pin-which-commands-ari-verify",
+    "to-prove-a-race-with-the",
+    "verify-forgery-test-ts-pins-the",
+    "when-a-piece-of-work-is",
+    "with-run-notify-set-ari-run",
+    "workflow-step-scripts-in-github-workflows",
+    "write-printable-non-ascii-characters-such",
+    "yes-implement-it-as-a-follow"
+  ],
+  "lastFailure": null,
+  "lockHashes": {
+    "packages/ariadne/tests/cli/verify-finished-window.test.ts": "d3c55eb40e4dceff83bf4f3e57e97f4c8546022872c2a6eb63f0a9c49da96bce",
+    "packages/ariadne/tests/cli/verify-pushed-merges.test.ts": "c9c8c84569ea06173164cb18e95e02dbc794d8eafcbb4cd9467ceebd3c8b78fb",
+    "packages/ariadne/tests/cli/verify-recompute.test.ts": "31ad29a7e70c037c7c97e318480845b1903a7d058f43ab4f6855d5b01eff6554",
+    "packages/ariadne/tests/cli/verify-shapes.test.ts": "cb2fa60ce9c69e8e46f9457e8bf1bfced4ce9c0749805720621eeefb76d4146b",
+    "packages/ariadne/tests/cli/verify-squash-unfinished.test.ts": "8d2f13dd67290d905e2185b7b12eaa434101fa6cf4176356ae2ba2a3013989fc",
+    "packages/ariadne/tests/cli/verify-unpushed.test.ts": "981738a0d618fb6d1196f502e1db4304770171c1203f4bd635f56f846e492334",
+    "packages/ariadne/tests/helpers/cli.ts": "3d251e6e2c961cd737e97d18bea00b3a71145c28fcabe83fb82a70680eb8159d",
+    "packages/ariadne/tests/helpers/git-repo.ts": "953ee7bdc01b6931d05d8ceff408b47b478c6cc7023d3edfbbd992f2ef922594",
+    "packages/ariadne/tests/helpers/verify.ts": "d6543c79c4614d0ff9e200073ab374d84734875b78a26e9f8ac4b23621b01c1d"
+  },
+  "notes": [
+    {
+      "at": "2026-12-24T22:30:48.075Z",
+      "promoted": true,
+      "text": "Yes, implement it as a follow-up pull request on the current develop. The contract stays as it is."
+    }
+  ],
+  "question": null,
+  "stage": 2,
+  "stageTestHashes": {
+    "packages/ariadne/tests/cli/verify-squash-merged-finish.test.ts": "0f6a8079d33202d13d7ab1aad62358d54246c8c95bb67ec00116b38b81b4a33d"
+  },
+  "status": "done"
+}
