@@ -65,10 +65,11 @@ export async function companionScopes(context: VerifyContext, history: TaskHisto
   const args = ["diff-tree", "-r", "--no-commit-id", "--name-only", "--no-renames", "-z", "--root", squash];
   const others = idsOf(splitNul((await runGit(root, args)).stdout), RECORD_GLOB).filter((other) => other !== id);
   const parent = await parentOf(root, squash);
+  const counts = (await isPushedSquash(root, context.window, commits)) ? isOccupying : isDone;
   const companions: Companions = { artifacts: [], finished: 0, scopes: [], tasks: 0 };
   for (const other of others) {
     const status = (await recordAt(root, squash, other))?.status;
-    if (!isOccupying(status)) continue;
+    if (!counts(status)) continue;
     const before = parent === null ? null : await recordAt(root, parent, other);
     if (before !== null && before.base !== null) continue;
     const contract = (await contractAt(root, squash, other, context.config))?.contract ?? null;
@@ -79,6 +80,10 @@ export async function companionScopes(context: VerifyContext, history: TaskHisto
     companions.artifacts.push(...(await artifactsAt(context, squash, contract.pack, other)));
   }
   return companions;
+}
+
+function isDone(status: unknown): boolean {
+  return status === DONE;
 }
 
 export function squashTasks({ finished, tasks }: Companions): string {

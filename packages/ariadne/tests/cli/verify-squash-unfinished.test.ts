@@ -25,6 +25,7 @@ const PACKAGE_ROOT = join(import.meta.dir, "..", "..");
 const APP = "src/app.txt";
 const SOURCE_LOCK = "src/**";
 const OUTSIDE = "notes/stray.txt";
+const EXTRA = "src/extra.txt";
 const DOCS_DONE = { "docs/done.md": "done\n" };
 const FIXTURE_TIMEOUT_MS = 120_000;
 const NOTE_AT = "2026-12-01T00:00:00.000Z";
@@ -73,6 +74,59 @@ async function mergeSquashThatLeftATaskBlocked({ strays = {} }: Fixture = {}): P
   await repo.gitIn(tree, "merge", "--quiet", "--no-edit", "origin/main");
   return { blocked, done, squash, tree };
 }
+
+async function singleCommitBranch(): Promise<{ done: string; active: string; commit: string }> {
+  await repo.git("checkout", "--quiet", "-b", "work");
+  const done = (await finishedTask(repo, docsTask({ lock: [SOURCE_LOCK] }), DOCS_DONE)).id;
+  const active = await startedTask(repo, sourceTask({ scope: [SOURCE_LOCK, "docs/**"] }));
+  repo.write(APP, "v2\n");
+  repo.write(EXTRA, "extra\n");
+  await repo.commitAll(`change the source under ${active}`);
+  await repo.git("checkout", "--quiet", "main");
+  await repo.git("checkout", "--quiet", "-b", "pr");
+  await repo.git("merge", "--quiet", "--squash", "work");
+  return { active, commit: await repo.commitAll("squash the work"), done };
+}
+
+function expectOwnLocksCounted(report: Verified["report"], done: string): void {
+  expect(gateOf(report, done, "scope")).toMatchObject({
+    details: [`outside the scope: ${APP}`, `outside the scope: ${EXTRA}`],
+    ok: false,
+  });
+  expect(gateOf(report, done, "locked")).toMatchObject({ details: [`changed ${APP}`, `added ${EXTRA}`], ok: false });
+  expect(report.failed).toContain(done);
+}
+
+describe("a commit that starts and finishes a task and starts another that is unfinished", () => {
+  for (const argv of [["--base", "main"], ["--all"]]) {
+    test(
+      `does not lend the unfinished task's scope to the finished one under ${argv.join(" ")}`,
+      async () => {
+        const { done } = await singleCommitBranch();
+
+        const { exitCode, report } = await verifyIn(repo, argv);
+
+        expectOwnLocksCounted(report, done);
+        expect(exitCode).toBe(1);
+      },
+      FIXTURE_TIMEOUT_MS,
+    );
+  }
+
+  test(
+    "does not lend the unfinished task's scope to the finished one before the push",
+    async () => {
+      await withOrigin(repo);
+      const { done } = await singleCommitBranch();
+
+      const { exitCode, report } = await verifyIn(repo, []);
+
+      expectOwnLocksCounted(report, done);
+      expect(exitCode).toBe(1);
+    },
+    FIXTURE_TIMEOUT_MS,
+  );
+});
 
 describe("plain ari verify after a branch merged a pushed squash that left a task unfinished", () => {
   test(
@@ -249,6 +303,7 @@ describe("plain ari verify after a branch merged a pushed squash that left a tas
       expect(text).toContain("starts <n> tasks and finishes <m>");
       expect(text).toContain("brought in unchanged");
     }
+    for (const text of [design, reference, agents]) expect(text).toContain("only for a pushed squash");
     expect(agents).toContain("broughtInUnchanged");
   });
 });
