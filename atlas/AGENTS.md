@@ -13,7 +13,7 @@ Atlas written in Blood: one package, namespace `atlas`, built to one native exec
 | Run one area | `sh scripts/test.sh -k export:` |
 | Syntax and std reference | `blood guide`, `blood guide std`, `blood guide list` |
 
-- `package.blood` pins `toolchain: "0.0.19"`. Install exactly that release, and move the pin, this guide and the archive digests in `tools/github/blood/install.sh` together: CI's `Blood` job (macOS arm64, Linux x64, Linux arm64) and `Ariadne Verify` install Blood through that action.
+- `package.blood` pins `toolchain: "0.0.22"`. Install exactly that release, and move the pin, this guide and the archive digests in `tools/github/blood/install.sh` together: CI's `Blood` job (macOS arm64, Linux x64, Linux arm64) and `Ariadne Verify` install Blood through that action.
 - `ffi: Ffi {}` wires std's own extern services (`std.sys.FsSys` and friends). Atlas declares no C symbols of its own.
 - `scripts/test.sh` builds `.build/atlas` and runs `blood test` with `ATLAS_BIN` naming it, passing its arguments on; set `BLOOD` to use another compiler path. Command tests spawn that binary, so always run tests through the script.
 - `.blood/` (compiler cache) and `.build/` are ignored. `blood test` exits 2 when `-k` matches nothing.

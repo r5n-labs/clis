@@ -1,0 +1,208 @@
+{
+  "approvals": [],
+  "attempts": 0,
+  "base": "8b6fef06b892c97eb2c4398cce8fff4b474e8cea",
+  "contractHash": "90dee099320d5154efcf122b92df571f28ae4909abf0d75d167b5f7aec748e2b",
+  "evidence": [
+    {
+      "at": "2026-12-24T22:47:14.079Z",
+      "gates": [
+        {
+          "checks": [],
+          "details": [],
+          "gate": "criteria",
+          "ok": true,
+          "summary": "2 criteria bound to existing checks"
+        },
+        {
+          "checks": [
+            {
+              "command": "grep -q 'toolchain: \"0.0.22\"' atlas/package.blood && [ \"$(grep -c '\"0.0.22 ' tools/github/blood/install.sh)\" = 3 ] && ! grep -n '0[.]0[.]19' AGENTS.md atlas/AGENTS.md atlas/docs/release.md atlas/package.blood tools/github/blood/install.sh",
+              "durationMs": 18,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "pins",
+              "ok": true,
+              "outputSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "outputTail": "",
+              "timedOut": false
+            },
+            {
+              "command": "bun test tools/scripts/blood-install.test.ts --timeout 60000",
+              "durationMs": 584,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "install",
+              "ok": true,
+              "outputSha256": "e72f77918d118de0e2fb7259cbf7709418f635143d7919d100ad7a7dc876b484",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n\n 4 pass\n 0 fail\n 21 expect() calls\nRan 4 tests across 1 file. [569.00ms]",
+              "timedOut": false
+            },
+            {
+              "command": "cd atlas && blood check && blood lint",
+              "durationMs": 4626,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "source",
+              "ok": true,
+              "outputSha256": "cf5f7af56b1518784fd558f2590a5116bb10ba155c477f5245eb4365abc6b95b",
+              "outputTail": "ok: check\nok: 0 lint findings",
+              "timedOut": false
+            },
+            {
+              "command": "sh atlas/scripts/test.sh",
+              "durationMs": 17490,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "suite",
+              "ok": true,
+              "outputSha256": "db5f9e0faf29c1cc4065e80e1511ba2df5ec188d5780ad49fadc060fb9822ef0",
+              "outputTail": "ok: built atlas.main -> .build/atlas\nok listed=0 picked=118 executed=118 passed=118 failed=0 skipped=0 refused=0",
+              "timedOut": false
+            },
+            {
+              "command": "sh atlas/scripts/launcher-test.sh",
+              "durationMs": 3507,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "launcher",
+              "ok": true,
+              "outputSha256": "b330cd94bcf49539dcdd4c402dda99947e86344a1755dc2ae5f9b756743de12e",
+              "outputTail": "ok: built atlas.main -> .build/atlas\nlauncher-test: ok",
+              "timedOut": false
+            },
+            {
+              "command": "sh atlas/scripts/build-release.sh atlas/.build/release/atlas",
+              "durationMs": 6307,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "binary",
+              "ok": true,
+              "outputSha256": "45c52ec02443b9fedeabd1c2c8491e2c336c94af6668e9f0f28926f48da62c92",
+              "outputTail": "ok: built atlas.main -> ~/Projects/R5N/oss/clis/.claude/worktrees/config-save-linux/atlas/.build/release/atlas\n~/Projects/R5N/oss/clis/.claude/worktrees/config-save-linux/atlas/.build/release/atlas: 819442 bytes (budget 1572864)",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "checks",
+          "ok": true,
+          "summary": "6 of 6 checks passed"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun check",
+              "durationMs": 258,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[0]",
+              "ok": true,
+              "outputSha256": "bfa9a2bbd4f3fe952252c4259a3220fdfd51f5400c9c21aa832558a39cbe4e14",
+              "outputTail": "note: tsconfig.json has no files of its own. Checked the projects it references, like tsc -b.\n✓ No type errors in 1,575 files across 6 projects [398.05ms]",
+              "timedOut": false
+            },
+            {
+              "command": "bun biome check",
+              "durationMs": 976,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[1]",
+              "ok": true,
+              "outputSha256": "c282b06750b91f9f926c163070bcc5776de8fbafc4d47a42a553eb6d65e336d7",
+              "outputTail": "Checked 1477 files in 798ms. No fixes applied.",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "invariants",
+          "ok": true,
+          "summary": "2 of 2 invariants passed"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "5 changed files inside the scope"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "locked",
+          "ok": true,
+          "summary": "20 locked files unchanged"
+        }
+      ],
+      "stage": "implement",
+      "testHashes": {},
+      "treeHash": "fbc87e84de881e3a12d90abbdaa685a2a973d50c"
+    }
+  ],
+  "gatesHash": "bccc826a58c1f285945f56c5fde19a0c37d564ad948a69e30145b61dbbf58918",
+  "history": [
+    {
+      "at": "2026-12-24T22:45:43.483Z",
+      "by": null,
+      "detail": null,
+      "stage": null,
+      "type": "created"
+    },
+    {
+      "at": "2026-12-24T22:46:01.801Z",
+      "by": null,
+      "detail": null,
+      "stage": null,
+      "type": "ready"
+    },
+    {
+      "at": "2026-12-24T22:46:02.022Z",
+      "by": null,
+      "detail": "8b6fef06b892c97eb2c4398cce8fff4b474e8cea",
+      "stage": null,
+      "type": "started"
+    },
+    {
+      "at": "2026-12-24T22:47:14.079Z",
+      "by": null,
+      "detail": null,
+      "stage": "implement",
+      "type": "done"
+    }
+  ],
+  "id": "build-atlas-with-blood-0-0-22",
+  "journalStats": {
+    "done": 1,
+    "failedAttempts": 0,
+    "foldedDigest": 44098548278638,
+    "shell": 2
+  },
+  "knowledgeUsed": [],
+  "lastFailure": null,
+  "lockHashes": {
+    ".github/workflows/ci.yml": "8f6e50532d8fdedf211e3989bf117f87ce829a96b390414b114c121c668dd45a",
+    ".github/workflows/release-pr.yml": "69e5d3c1511c4b71612b86f9e636799e778c15537f74b1954949eea8f165e4f6",
+    ".github/workflows/release.yml": "9da4e436e126c51a575f3db1655caa4e0a39430d2ce531349d72344d051bdcc9",
+    "atlas/cli_tests.blood": "b0c86b13df55a40ddc4561322400d7b7a9ebcc0092994c6f81d5256b086f9759",
+    "atlas/config_tests.blood": "1831b13eb12c30139211bda632a09f8377a22d8be183dd79a586727d28c45bbf",
+    "atlas/dotenv_tests.blood": "56f5165fea147b3cd80de1fac5d8eba0dd7103e53117ad5a728748539351a41a",
+    "atlas/export_tests.blood": "bb1c7d77016886d5caf01290c225123ca1edaa05947d14f6967e26722a9cf068",
+    "atlas/harness_tests.blood": "ac1fcbc0e368c1fbe51bf14494e1d483644709981201627371207d840c6b146e",
+    "atlas/init_tests.blood": "1499da720a9779514b009b35ff2b7314be0547063eee12581bc741d9ea3dcaa1",
+    "atlas/profiles_tests.blood": "0a7e6aa261a9307603e93774ece49645a656e7b595f6c5e508e0beb3e414437e",
+    "atlas/run_harness_tests.blood": "5643bb960552414b1c96ac7f0f9ddddc43ee43db8b0fd0f37ce43d68eda595e9",
+    "atlas/run_signal_tests.blood": "3cd77b37aa0d5d19f911e8ef54dd30ac7bfa65297e6d548bf603f5b238664962",
+    "atlas/run_terminal_tests.blood": "f72179962d9e2e7ab41c74cbf1475aa3308a3542c7a8666c65b4368e188a1ca2",
+    "atlas/run_tests.blood": "154f71f231868d5e0a60df109757bc15387f9da9d7f8838a339d35bf72eec96c",
+    "atlas/scripts/build-release.sh": "ee90a5a79ba9c8bf3b48b0fe81d92c7eca28bd421afb1dd67a0f354571e90a2b",
+    "atlas/scripts/launcher-test.sh": "c9ba929a0b355f1f438265771b77c12c495bf9e95d58425477217cb41745fd90",
+    "atlas/scripts/pack.sh": "81d8024a82e18e60ae05991d9077acde16eda9fd3a59cb35260c6c0efd3c760d",
+    "atlas/scripts/test.sh": "6ff4beb0d90f19002996b5eb4e3945505e5720ae423f9b12f96a9b1b5303e883",
+    "atlas/suggest_tests.blood": "e05f9bf43702aed0f4c1eb9b75b7a66c16948ab3db5c726671ce042be71a96fa",
+    "tools/scripts/blood-install.test.ts": "0e9afd010c96bd6ce354eb888a8fe5476de905e787f04326d9e51aadc49a1495"
+  },
+  "notes": [],
+  "question": null,
+  "stage": 0,
+  "stageTestHashes": {},
+  "status": "done"
+}
