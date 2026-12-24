@@ -170,7 +170,7 @@ describe("ari run in a leased task worktree", () => {
         [
           "started",
           'case "$1" in',
-          `  *"was interrupted before ari checked it"*) cp ${LEASE} "${file("lease-at-start.json")}"; await_file "${file("second-release")}" && write_own ;;`,
+          `  *"was interrupted before ari checked it"*) cp ${LEASE} "${file("lease-copy.json")}" && mv "${file("lease-copy.json")}" "${file("lease-at-start.json")}"; await_file "${file("second-release")}" && write_own ;;`,
           `  *) await_file "${file("release")}" ;;`,
           "esac",
           "ended",
