@@ -11,7 +11,7 @@
   "packageManager": "bun@^1.4.5",
   "private": true,
   "scripts": {
-    "build": "bun --filter '*' build",
+    "build": "bun tools/builder/build-all.ts",
     "clean": "bun --filter '*' clean; rm -rf node_modules; bun install",
     "deps": "bun update -r -i --latest",
     "lint": "bun biome check --write --unsafe",
