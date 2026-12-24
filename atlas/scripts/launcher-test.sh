@@ -5,6 +5,7 @@ here=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 blood=${BLOOD:-"$HOME/.blood/bin/blood"}
 launcher=$here/npm/atlas/bin/atlas
 version=$(sed -n 's/^ *version: *"\(.*\)" *$/\1/p' "$here/package.blood")
+supported="Atlas runs on macOS arm64, Linux x64 (glibc) and Linux arm64 (glibc)"
 
 cd "$here"
 mkdir -p .build
@@ -111,14 +112,14 @@ check_runs "linked package directory run by sh" sh "$scratch/pnpm/node_modules/@
 
 shell_vars='^(PWD|OLDPWD|SHLVL|_)='
 environment_of() {
-  env -i HOME="$HOME" PATH="$PATH" self=1 target=2 root=3 os=4 machine=5 platform=6 binary=7 SHLVL=3 \
+  env -i HOME="$HOME" PATH="$PATH" self=1 target=2 root=3 os=4 machine=5 platform=6 binary=7 loader=8 SHLVL=3 \
     "$1" run -- /usr/bin/env | grep -Ev "$shell_vars" | sort
 }
 direct=$(environment_of "$binary")
 for link in "$scratch/npm/bin/atlas" "$scratch/bun/bin/atlas"; do
   expect_eq "environment through $link" "$(environment_of "$link")" "$direct"
 done
-expect_eq "variables named like the launcher's" "$(printf '%s\n' "$direct" | grep -Ec '^(self=1|target=2|root=3|os=4|machine=5|platform=6|binary=7)$')" 7
+expect_eq "variables named like the launcher's" "$(printf '%s\n' "$direct" | grep -Ec '^(self=1|target=2|root=3|os=4|machine=5|platform=6|binary=7|loader=8)$')" 8
 
 out=$(cd "$scratch/bun/install/global/node_modules/@r5n/atlas/bin" && sh atlas --version) || fail "bare script name exited $?"
 expect_eq "bare script name" "$out" "atlas $version"
@@ -140,11 +141,11 @@ expect_failure() {
   expect_eq "$label message" "$err" "$message"
 }
 
-for pair in "FreeBSD amd64" "Darwin x86_64" "Linux armv7l"; do
+for pair in "FreeBSD amd64" "Darwin x86_64" "Linux armv7l" "MINGW64_NT-10.0-26100 x86_64"; do
   set -- $pair
   shims=$(fake_uname "$1" "$2")
   expect_failure "unsupported $1 $2" \
-    "atlas: unsupported platform $1 $2; Atlas runs on macOS arm64, Linux x64 and Linux arm64" \
+    "atlas: unsupported platform $1 $2; $supported" \
     env PATH="$shims:$PATH" "$scratch/npm/bin/atlas"
 done
 
@@ -153,12 +154,16 @@ expect_failure "missing platform package" \
   "atlas: the package @r5n/atlas-$platform for $(uname -s) $(uname -m) is not installed; reinstall @r5n/atlas without --no-optional or --omit=optional" \
   "$scratch/npm-bare/bin/atlas"
 
-for pair in "Darwin arm64 darwin-arm64" "Linux x86_64 linux-x64" "Linux aarch64 linux-arm64" "Linux arm64 linux-arm64"; do
+for pair in "Darwin arm64 darwin-arm64 /" "Linux x86_64 linux-x64 /lib64/ld-linux-x86-64.so.2" \
+  "Linux aarch64 linux-arm64 /lib/ld-linux-aarch64.so.1" "Linux arm64 linux-arm64 /lib/ld-linux-aarch64.so.1"; do
   set -- $pair
   shims=$(fake_uname "$1" "$2")
-  expect_failure "$1 $2 maps to $3" \
-    "atlas: the package @r5n/atlas-$3 for $1 $2 is not installed; reinstall @r5n/atlas without --no-optional or --omit=optional" \
-    env PATH="$shims:$PATH" "$scratch/npm-bare/bin/atlas"
+  if [ -e "$4" ]; then
+    message="atlas: the package @r5n/atlas-$3 for $1 $2 is not installed; reinstall @r5n/atlas without --no-optional or --omit=optional"
+  else
+    message="atlas: unsupported platform $1 $2 without the glibc loader $4; $supported"
+  fi
+  expect_failure "$1 $2 maps to $3" "$message" env PATH="$shims:$PATH" "$scratch/npm-bare/bin/atlas"
 done
 
 bun_global "$scratch/bun-bare" without "$platform"

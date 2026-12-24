@@ -1,0 +1,130 @@
+{
+  "approvals": [],
+  "attempts": 0,
+  "base": "bfbb1175d552f55fa980ac4c54a9a438ab209929",
+  "contractHash": "85afef9184872c8f18a3de7964fcd4095a48ef10d3b1d2c210b131ce4325c03c",
+  "evidence": [
+    {
+      "at": "2026-12-24T09:39:28.892Z",
+      "gates": [
+        {
+          "checks": [],
+          "details": [],
+          "gate": "artifact",
+          "ok": true,
+          "summary": ".ari/designs/ship-atlas-as-a-release-unit-of-native.md has 9839 bytes, 7 required sections filled, 6 criteria traced"
+        },
+        {
+          "checks": [
+            {
+              "command": "claude -p {prompt} --tools Read,Grep,Glob --permission-mode dontAsk --strict-mcp-config --model opus",
+              "durationMs": 163875,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "review:claude",
+              "ok": true,
+              "outputSha256": "5188ff4fc15e5e00e2705fe801942519984ab58260b9473d5abcc9f4c4fd6398",
+              "outputTail": "{\"verdict\":\"pass\",\"findings\":[{\"severity\":\"minor\",\"file\":\".ari/designs/ship-atlas-as-a-release-unit-of-native.md\",\"line\":63,\"summary\":\"The design restates AC-4 as 'wherever no binary can run', but the loader test does not cover that. Line 76 says the x64 binary needs glibc 2.36, so on Ubuntu 22.04 and RHEL 9 the loader file exists, the launcher execs the binary, and the user gets a raw dynamic-linker version error. The contract's AC-4 only asks for the missing-loader case, so this does not break it. Narrow the wording, and have the README name these distributions as unsupported on x64, because 0.8.3 users there lose atlas when they upgrade.\"},{\"severity\":\"minor\",\"file\":\".ari/designs/ship-atlas-as-a-release-unit-of-native.md\",\"line\":51,\"summary\":\"The loader check runs before the package lookup, which breaks existing expectations in atlas/scripts/launcher-test.sh:156-162. Those cases fake 'Linux x86_64', 'Linux aarch64' and 'Linux arm64' on any host and expect the 'package ... is not installed' message. On macOS, and for the other architecture on Linux, they will now get the missing-loader message. The design does not say how the test will tell the two outcomes apart or keep covering the platform mapping. The `launcher` check must pass both locally on macOS and in Ariadne Verify on Linux.\"},{\"severity\":\"minor\",\"file\":\".ari/designs/ship-atlas-as-a-release-unit-of-native.md\",\"line\":71,\"summary\":\"The risks omit a precondition for the first unit release: the three platform names (@r5n/atlas-darwin-arm64, -linux-x64, -linux-arm64) must already exist on npm with trusted publishers configured. .github/AGENTS.md says trusted publishing cannot create a package, and the design of build-release-unit-binaries-in-the-release-workflow lists this as a manual step before the first atlas release. If it was missed, the release fails at the publish step after the tags are pushed. State that it is done, or list it as a step before merging the release PR. I could not check the registry from here.\"},{\"severity\":\"minor\",\"file\":\".ari/designs/ship-atlas-as-a-release-unit-of-native.md\",\"line\":50,\"summary\":\"The planned config test finds only files that contain the version in quotes. AC-2 asks for a failure whenever a file under the unit's root records the version undeclared, so an unquoted copy, such as `version=0.9.0` in a shell script, would pass unnoticed. Match the bare version with boundaries in non-Markdown tracked files, or state the limit explicitly.\"},{\"severity\":\"info\",\"file\":\"atlas/docs/release.md\",\"line\":70,\"summary\":\"This guide leaves open whether 0.9.0 goes to `latest` straight away or first to `next`. With `tag: latest` in .sisyphus/config.json, the design settles on `latest` without saying so, in a release that drops Windows, Intel macOS, musl and older-glibc x64 systems. Record that choice when the guide is rewritten.\"},{\"severity\":\"info\",\"file\":\"atlas/README.md\",\"line\":193,\"summary\":\"pack.sh:179 ships this README as the npm README of @r5n/atlas, so this release publishes it for the first time. Its relative links `AGENTS.md` (line 193) and `../LICENSE` (line 197) will not resolve to the intended files on npmjs.com. Use absolute URLs for them, and for the moved logo, as the 0.8 README did for its logo and docs.\"},{\"severity\":\"info\",\"file\":\"packages/argus/docs/models.md\",\"line\":83,\"summary\":\"The design says one link in this file breaks, but there are two links to `../../atlas/README.md`, on lines 37 and 83. The separate `docs(argus)` change should fix both.\"}]}",
+              "timedOut": false
+            }
+          ],
+          "details": [
+            "minor .ari/designs/ship-atlas-as-a-release-unit-of-native.md:63: The design restates AC-4 as 'wherever no binary can run', but the loader test does not cover that. Line 76 says the x64 binary needs glibc 2.36, so on Ubuntu 22.04 and RHEL 9 the loader file exists, the launcher execs the binary, and the user gets a raw dynamic-linker version error. The contract's AC-4 only asks for the missing-loader case, so this does not break it. Narrow the wording, and have the README name these distributions as unsupported on x64, because 0.8.3 users there lose atlas when they upgrade.",
+            "minor .ari/designs/ship-atlas-as-a-release-unit-of-native.md:51: The loader check runs before the package lookup, which breaks existing expectations in atlas/scripts/launcher-test.sh:156-162. Those cases fake 'Linux x86_64', 'Linux aarch64' and 'Linux arm64' on any host and expect the 'package ... is not installed' message. On macOS, and for the other architecture on Linux, they will now get the missing-loader message. The design does not say how the test will tell the two outcomes apart or keep covering the platform mapping. The `launcher` check must pass both locally on macOS and in Ariadne Verify on Linux.",
+            "minor .ari/designs/ship-atlas-as-a-release-unit-of-native.md:71: The risks omit a precondition for the first unit release: the three platform names (@r5n/atlas-darwin-arm64, -linux-x64, -linux-arm64) must already exist on npm with trusted publishers configured. .github/AGENTS.md says trusted publishing cannot create a package, and the design of build-release-unit-binaries-in-the-release-workflow lists this as a manual step before the first atlas release. If it was missed, the release fails at the publish step after the tags are pushed. State that it is done, or list it as a step before merging the release PR. I could not check the registry from here.",
+            "minor .ari/designs/ship-atlas-as-a-release-unit-of-native.md:50: The planned config test finds only files that contain the version in quotes. AC-2 asks for a failure whenever a file under the unit's root records the version undeclared, so an unquoted copy, such as `version=0.9.0` in a shell script, would pass unnoticed. Match the bare version with boundaries in non-Markdown tracked files, or state the limit explicitly.",
+            "info atlas/docs/release.md:70: This guide leaves open whether 0.9.0 goes to `latest` straight away or first to `next`. With `tag: latest` in .sisyphus/config.json, the design settles on `latest` without saying so, in a release that drops Windows, Intel macOS, musl and older-glibc x64 systems. Record that choice when the guide is rewritten.",
+            "info atlas/README.md:193: pack.sh:179 ships this README as the npm README of @r5n/atlas, so this release publishes it for the first time. Its relative links `AGENTS.md` (line 193) and `../LICENSE` (line 197) will not resolve to the intended files on npmjs.com. Use absolute URLs for them, and for the moved logo, as the 0.8 README did for its logo and docs.",
+            "info packages/argus/docs/models.md:83: The design says one link in this file breaks, but there are two links to `../../atlas/README.md`, on lines 37 and 83. The separate `docs(argus)` change should fix both."
+          ],
+          "gate": "review",
+          "ok": true,
+          "summary": "the review agent claude passed the change"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "0 changed files inside the scope"
+        }
+      ],
+      "stage": "design",
+      "testHashes": {
+        "packages/atlas/src/commands/export.test.ts": "0c7ca9f834b7be27f90ef6ed725e68dda7bb3b7388edd927d74a706945e84060",
+        "packages/atlas/src/commands/init.test.ts": "2c2e6c0248f2359fbb93d5ae7659935af98953010f3c3a9af26ba3c902154972",
+        "packages/atlas/src/commands/profiles.test.ts": "c4f2e921b76d5d27eeb0ea31992236633b0dc2b31e7ae6291b82ffbc88341d7f",
+        "packages/atlas/src/commands/run.test.ts": "a981d41d9a80b6dc5717a06b8b6052c34e6ad84663ea97f04f0d4a35c2fe6d7c",
+        "packages/atlas/src/commands/surface.test.ts": "45a1498e863be7ef8908960d3827388445a279c3138a14f3d10f2ebcd3db2d3a",
+        "packages/atlas/src/commands/validation.test.ts": "ca05037a8f21c25360e32124e31a2bcbd7bc4a54346c188ac584e7f5a303fcd8",
+        "packages/atlas/src/services/config-discovery.test.ts": "96675628bc358c6e2f6aca2c653e7e1da002859eee3e74b1f5f38240e8f5dc53",
+        "packages/atlas/src/services/config-validation.test.ts": "108b18800e831c17eef682af2422874844da44afa61cf0c877655010825810a1",
+        "packages/atlas/src/services/config.test.ts": "8ceeb11e166fa27096425c790361ba1dd764df6c599d4468f05873a05d01c26b",
+        "packages/atlas/src/services/dotenv.test.ts": "5ac814136d1f4a418518802a2c428bd18f6e3d29776806f27c912a4bd87083cd",
+        "packages/atlas/src/services/file-output.test.ts": "b9b2f02c5046415aa5f82707b9a92ae5e9857e4bda104b66abf6ce09d7648699",
+        "packages/atlas/src/services/suggestions.test.ts": "8dea4d5aceb037894ecbc793cfff5c05e0b89f31e978ad6d9b714e6b32c0c0f3",
+        "tools/builder/package-budgets.test.ts": "ae95681418b5bf312d805bc3f316a44b01765f74ae832ae245d8c91ed739ec32",
+        "tools/scripts/repository-guide.test.ts": "c3ae5871febd8b929b5d1d5badb528b219f16881c45fc3ee9040ccf1957fe2d2",
+        "tools/scripts/workflows.test.ts": "5a15f60bc2e1ff64d1891ca1ba5062696dec9b4e8144d35ef5df675a158c152e"
+      },
+      "treeHash": "70a07026ac957ee0db1b1272eb802101bf9964d5"
+    }
+  ],
+  "gatesHash": "8df452e3eacb7c84eaedfe04a1f297cb4f01dfcbb823373de3783173e1972122",
+  "history": [
+    {
+      "at": "2026-12-24T09:30:33.073Z",
+      "by": null,
+      "detail": null,
+      "stage": null,
+      "type": "created"
+    },
+    {
+      "at": "2026-12-24T09:33:03.350Z",
+      "by": null,
+      "detail": null,
+      "stage": null,
+      "type": "ready"
+    },
+    {
+      "at": "2026-12-24T09:36:26.999Z",
+      "by": null,
+      "detail": "bfbb1175d552f55fa980ac4c54a9a438ab209929",
+      "stage": null,
+      "type": "started"
+    },
+    {
+      "at": "2026-12-24T09:39:28.892Z",
+      "by": null,
+      "detail": null,
+      "stage": "design",
+      "type": "advanced"
+    }
+  ],
+  "id": "ship-atlas-as-a-release-unit-of-native",
+  "journalStats": null,
+  "knowledgeUsed": [],
+  "lastFailure": null,
+  "lockHashes": {},
+  "notes": [],
+  "question": null,
+  "stage": 1,
+  "stageTestHashes": {
+    "packages/atlas/src/commands/export.test.ts": "0c7ca9f834b7be27f90ef6ed725e68dda7bb3b7388edd927d74a706945e84060",
+    "packages/atlas/src/commands/init.test.ts": "2c2e6c0248f2359fbb93d5ae7659935af98953010f3c3a9af26ba3c902154972",
+    "packages/atlas/src/commands/profiles.test.ts": "c4f2e921b76d5d27eeb0ea31992236633b0dc2b31e7ae6291b82ffbc88341d7f",
+    "packages/atlas/src/commands/run.test.ts": "a981d41d9a80b6dc5717a06b8b6052c34e6ad84663ea97f04f0d4a35c2fe6d7c",
+    "packages/atlas/src/commands/surface.test.ts": "45a1498e863be7ef8908960d3827388445a279c3138a14f3d10f2ebcd3db2d3a",
+    "packages/atlas/src/commands/validation.test.ts": "ca05037a8f21c25360e32124e31a2bcbd7bc4a54346c188ac584e7f5a303fcd8",
+    "packages/atlas/src/services/config-discovery.test.ts": "96675628bc358c6e2f6aca2c653e7e1da002859eee3e74b1f5f38240e8f5dc53",
+    "packages/atlas/src/services/config-validation.test.ts": "108b18800e831c17eef682af2422874844da44afa61cf0c877655010825810a1",
+    "packages/atlas/src/services/config.test.ts": "8ceeb11e166fa27096425c790361ba1dd764df6c599d4468f05873a05d01c26b",
+    "packages/atlas/src/services/dotenv.test.ts": "5ac814136d1f4a418518802a2c428bd18f6e3d29776806f27c912a4bd87083cd",
+    "packages/atlas/src/services/file-output.test.ts": "b9b2f02c5046415aa5f82707b9a92ae5e9857e4bda104b66abf6ce09d7648699",
+    "packages/atlas/src/services/suggestions.test.ts": "8dea4d5aceb037894ecbc793cfff5c05e0b89f31e978ad6d9b714e6b32c0c0f3",
+    "tools/builder/package-budgets.test.ts": "ae95681418b5bf312d805bc3f316a44b01765f74ae832ae245d8c91ed739ec32",
+    "tools/scripts/repository-guide.test.ts": "c3ae5871febd8b929b5d1d5badb528b219f16881c45fc3ee9040ccf1957fe2d2",
+    "tools/scripts/workflows.test.ts": "5a15f60bc2e1ff64d1891ca1ba5062696dec9b4e8144d35ef5df675a158c152e"
+  },
+  "status": "active"
+}

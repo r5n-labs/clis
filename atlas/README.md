@@ -1,10 +1,14 @@
+<p align="center">
+  <img src="https://raw.githubusercontent.com/r5n-labs/clis/develop/atlas/assets/logo.svg" width="128" alt="Atlas logo — a globe held aloft">
+</p>
+
 # Atlas
 
 **Build an environment from the pieces you need.**
 
 Combine named profiles for a team, application, environment or machine. Atlas resolves their dotenv files, literal values and secret references, then runs a command with that environment or exports a dotenv file.
 
-This directory holds Atlas written in Blood: one native executable with no runtime. It replaces the TypeScript 0.8 line in `packages/atlas`, which stays until the Blood build is released. The changes from 0.8 are listed under [Changes from 0.8](#changes-from-08).
+Atlas is one native executable, written in Blood, and needs no runtime such as Bun or Node. Coming from 0.8, which was written in TypeScript, read [Changes from 0.8](#changes-from-08) first.
 
 ## Install
 
@@ -13,7 +17,15 @@ bun add -g @r5n/atlas
 npm install -g @r5n/atlas
 ```
 
-Atlas runs on macOS 15 or later on Apple silicon, and on Linux x64 and arm64 with glibc. The package `@r5n/atlas` holds a small `sh` launcher and installs one of `@r5n/atlas-darwin-arm64`, `@r5n/atlas-linux-x64` or `@r5n/atlas-linux-arm64` as an optional dependency; the launcher replaces itself with that platform's binary, so no Node or Bun process stays between you and Atlas. The launcher passes the environment on unchanged, apart from what `/bin/sh` itself maintains for any program it starts (`PWD`, `SHLVL` and `_`). If Atlas reports that its platform package is not installed, reinstall without `--no-optional` or `--omit=optional`. Windows, musl-based Linux such as Alpine, Intel Macs and Yarn Plug'n'Play are not supported.
+| Platform | Needs |
+| --- | --- |
+| macOS arm64 (Apple silicon) | macOS 15 or later |
+| Linux x64 | glibc 2.36 or later (Debian 12, Ubuntu 24.04); any x86-64 CPU |
+| Linux arm64 | glibc 2.34 or later (Debian 12, Ubuntu 22.04); an Armv8.2 CPU with the dot product instructions, such as AWS Graviton2 or Raspberry Pi 5 |
+
+There is no binary for Windows, Intel Macs or musl-based Linux such as Alpine, and Yarn Plug'n'Play is not supported. npm refuses to install the package on Windows; on the other systems, and in a Windows shell such as Git Bash, `atlas` exits 1 and names the supported platforms.
+
+The package `@r5n/atlas` holds a small `sh` launcher and installs one of `@r5n/atlas-darwin-arm64`, `@r5n/atlas-linux-x64` or `@r5n/atlas-linux-arm64` as an optional dependency; the launcher replaces itself with that platform's binary, so no Node or Bun process stays between you and Atlas. The launcher passes the environment on unchanged, apart from what `/bin/sh` itself maintains for any program it starts (`PWD`, `SHLVL` and `_`). If Atlas reports that its platform package is not installed, reinstall without `--no-optional` or `--omit=optional`.
 
 ## Quick start
 
@@ -176,6 +188,9 @@ Atlas reads no `.env` file of its own: the binary starts with exactly the enviro
 
 ## Changes from 0.8
 
+- Atlas is a native binary for the [platforms above](#install). 0.8 needed Bun instead, so on Windows, Intel Macs and Alpine only that line is left (`@r5n/atlas@0.8`), and it gets no further releases.
+- The interactive menu is gone: `-i` and `--interactive` are unknown options.
+- `--version` prints `atlas <version>`, not `ATLAS <version>`, and `--version --json` has no `bin` key.
 - `-V` prints the version; `-v` is no longer accepted.
 - Help and usage text come from Blood's `std.cli`, and `--help-all` lists every option. `atlas help <command>` is gone: use `atlas <command> --help`.
 - Every expected failure carries a specific `_tag`; nothing uses the generic `Exit` any more.
@@ -190,8 +205,8 @@ Atlas reads no `.env` file of its own: the binary starts with exactly the enviro
 
 ## Development
 
-See [AGENTS.md](AGENTS.md) for the toolchain, tests and layout.
+See [AGENTS.md](https://github.com/r5n-labs/clis/blob/develop/atlas/AGENTS.md) for the toolchain, tests and layout, and [docs/release.md](https://github.com/r5n-labs/clis/blob/develop/atlas/docs/release.md) for how a release builds and publishes the binaries.
 
 ## Licence
 
-[Apache 2.0](../LICENSE).
+[Apache 2.0](https://github.com/r5n-labs/clis/blob/develop/LICENSE).

@@ -1,6 +1,6 @@
 # R5N CLI Monorepo - Agent Guidelines
 
-Bun + TypeScript monorepo of zero-dependency, single-file CLIs built on one private framework.
+Monorepo of zero-dependency, single-file CLIs: Bun + TypeScript on one private framework, and atlas in Blood.
 
 This file holds what every change needs. **Before changing a directory listed here, read its own guide:**
 
@@ -10,7 +10,7 @@ This file holds what every change needs. **Before changing a directory listed he
 | [`packages/hydra`](packages/hydra/AGENTS.md) | runner lifecycle, supervisor and release tests |
 | [`packages/argus`](packages/argus/AGENTS.md) | review state, performance tests, grammars |
 | [`packages/ariadne`](packages/ariadne/AGENTS.md) | contracts, gates, memory |
-| [`atlas`](atlas/AGENTS.md) | the Blood port of atlas: toolchain, tests, layout |
+| [`atlas`](atlas/AGENTS.md) | atlas, written in Blood: toolchain, tests, layout, packaging |
 | [`packages/core`](packages/core/README.md) | the cli-core v1 contract |
 | [`tools`](tools/AGENTS.md) | builder, publish scripts, shared config |
 | [`.github`](.github/AGENTS.md) | CI, releases, npm publishing |
@@ -29,10 +29,10 @@ Keep this file under 150 lines. Detail that only one package needs belongs in th
 | Type check every workspace | `bun check` |
 | Run all tests (parallel worker processes) | `bun run test` |
 | Run some tests, or tests by name | `bun test packages/sisyphus/tests --timeout 30000`, `bun test -t "pattern"` |
-| Test the Blood atlas (`atlas/`) | `sh atlas/scripts/test.sh` (builds `atlas/.build/atlas`, then `blood test`; `-k export:` for one area) |
+| Test atlas (`atlas/`, Blood) | `sh atlas/scripts/test.sh` (builds `atlas/.build/atlas`, then `blood test`; `-k export:` for one area) |
 | Lint workflows | `actionlint` |
 | Clean and reinstall | `bun clean` |
-| Run or debug a CLI from source | `bun sis <command>`, `bun sis:dbg <command>` (also `hydra`, `atlas`, `argus`, `ari`) |
+| Run or debug a CLI from source | `bun sis <command>`, `bun sis:dbg <command>` (also `hydra`, `argus`, `ari`) |
 | Describe a CLI for tools | `bun sis --help --json` (`<command> --help --json` for one command) |
 
 ## Core Mandates
@@ -41,7 +41,7 @@ Keep this file under 150 lines. Detail that only one package needs belongs in th
 - **Formatting:** Biome owns formatting and import order. `bun lint` rewrites files (`--write --unsafe`); CI runs the read-only `bun biome check`.
 - **Validation:** `banditypes` (imported from `banditypes`), never Zod. New runtime validation must use it too.
 - **Dependencies:** external dependencies are declared once, at exact versions, in the root `package.json` `workspaces.catalog` and referenced as `catalog:`; internal packages stay `workspace:*`.
-- **Architecture:** each CLI bundles `@r5n/cli-core` and `@r5n/tools` at build time and ships one executable file with no runtime dependencies.
+- **Architecture:** each CLI under `packages/` bundles `@r5n/cli-core` and `@r5n/tools` at build time and ships one executable file with no runtime dependencies.
 - **Comments:** none unless explicitly requested; code must be self-documenting.
 - **File size:** files over ~1000 lines are unacceptable; split along module seams.
 - **Commits:** conventional commits, British English, imperative subject, body explains why. Never add AI attribution or co-author trailers.
@@ -54,16 +54,15 @@ packages/
   core/      @r5n/cli-core  private framework v1: defineCli, defineCommand, strict args, JSON output contract, prompts, ConfigManager, Exit
   sisyphus/  @r5n/sisyphus  published: monorepo versioning and releases via "stones" (bins: sis, sisyphus)
   hydra/     @r5n/hydra     published: self-hosted GitHub Actions runner fleet manager
-  atlas/     @r5n/atlas     published: profile-based env composition (init, profiles, run, export)
   argus/     @r5n/argus     published: incremental syntax-aware reviews with decision models
   ariadne/   @r5n/ariadne   published: task contracts, CLI-evaluated gates and tiered memory for coding agents (bins: ari, ariadne)
-atlas/       Blood port of atlas, one native binary; replaces packages/atlas once released (see atlas/AGENTS.md)
+atlas/       @r5n/atlas     published: profile-based env composition, one native Blood binary per platform (see atlas/AGENTS.md)
 tools/       @r5n/tools     private: bunPackageBuilder, publish scripts, shared tsconfig/biome, CI composite actions (Bun setup, Blood install)
 ```
 
-- Every CLI package has the scripts `dev`, `build`, `package:prepare`, `package:dryRun` and `package:publish`. The last three run `tools/scripts/*` inside the package or through `bun --filter <name> <script>`.
+- Every CLI under `packages/` has the scripts `dev`, `build`, `package:prepare`, `package:dryRun` and `package:publish`. The last three run `tools/scripts/*` inside the package or through `bun --filter <name> <script>`.
 - Type checking needs no package script: `bun check` uses the package's `tsconfig.json`, and at the root every project in the root `references`, so add a new workspace there. Never name a script `check`; it shadows Bun's built-in.
-- Tests live in `packages/<name>/tests/`, except atlas (`src/**/*.test.ts`, and `atlas/*_tests.blood` for the Blood port) and tools (beside the scripts). The `.gitmodules` entry is historical and inert.
+- Tests live in `packages/<name>/tests/`, except atlas (`atlas/*_tests.blood`) and tools (beside the scripts). The `.gitmodules` entry is historical and inert.
 
 ## Versions and Pins
 
@@ -90,7 +89,7 @@ tools/       @r5n/tools     private: bunPackageBuilder, publish scripts, shared 
 
 ## Commands and Errors
 
-`packages/core/README.md` is the contract. Each CLI exports one factory from `src/define-command.ts` (`createCommandFactory<Config>()`) and builds its CLI with `defineCli({ ..., commands })` in `src/cli.ts`.
+`packages/core/README.md` is the contract of the TypeScript CLIs. Each exports one factory from `src/define-command.ts` (`createCommandFactory<Config>()`) and builds its CLI with `defineCli({ ..., commands })` in `src/cli.ts`.
 
 ```typescript
 export const check = defineCommand({
@@ -109,7 +108,7 @@ throw new Exit("Stone not found", hint, 1, { tag: "StoneNotFound", cause: error 
 throw new UsageError("--from and --to conflict", "Pass one of them");                 // exit 2
 ```
 
-- `--help/-h`, `--interactive/-i`, `--version/-v` and `--json/-j` are global. Parsing is strict; `strict: false` and `passthrough: true` (`atlas run`) are the exceptions.
+- `--help/-h`, `--interactive/-i`, `--version/-v` and `--json/-j` are global. Parsing is strict; `strict: false` and `passthrough: true` are the exceptions.
 - A command with `json: true` emits exactly one `ctx.output.result(data, render?)`. In JSON mode stdout carries only that document, so logs, prompts and subprocess output go to stderr. Failures write `{ "error": { "_tag", "message", "hint", "exitCode", "causes" } }`.
 - Commands return a number or throw: `Exit` (1), `UsageError` (2), `Cancel` (0). They never call `process.exit` or set `process.exitCode`; `cli.main()` is the only exit point, and startup code uses `renderFailure`. The entry module calls `void cli.main()` and never awaits it: awaiting keeps a command alive that can no longer finish.
 - Give each command a `tier`: `primary` (default), `advanced`, or `internal` for machine-called commands, which help and the menu hide while `--help --json` still lists them. `defineCli({ suggest })` takes a hook for global help that reads local files only (no network, subprocess or prompt) and returns at most three `{ command, reason }` entries; `retired` lists removed or merged paths (`{ path, replacement, hint? }`), which fail with exit 2 and `_tag` `RetiredCommand`. No aliases, no argv forwarding.

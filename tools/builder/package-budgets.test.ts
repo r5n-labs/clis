@@ -17,7 +17,6 @@ const SIZE_CONSTANT = /^const MAX_(?:SIZE|BUNDLE|CLI_SIZE)_KB = (\d+);$/m;
 const EXPECTED: Readonly<Record<string, Budgets>> = {
   argus: { maxRssMb: 64, maxSizeKb: 2000, maxStartupMs: 100 },
   ariadne: { maxRssMb: 48, maxSizeKb: 880, maxStartupMs: 75 },
-  atlas: { maxRssMb: 48, maxSizeKb: 100, maxStartupMs: 60 },
   hydra: { maxRssMb: 50, maxSizeKb: 212, maxStartupMs: 80 },
   sisyphus: { maxRssMb: 52, maxSizeKb: 335, maxStartupMs: 100 },
 };
