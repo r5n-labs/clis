@@ -50,8 +50,8 @@ export function trustedPublisherSettings(name: string): string {
   ].join("\n");
 }
 
-async function npm(args: readonly string[], cwd?: string): Promise<NpmResult> {
-  const child = Bun.spawn(["npm", ...args], { cwd, stderr: "pipe", stdin: "inherit", stdout: "pipe" });
+async function captureNpm(args: readonly string[]): Promise<NpmResult> {
+  const child = Bun.spawn(["npm", ...args], { stderr: "pipe", stdin: "ignore", stdout: "pipe" });
   const [exitCode, stdout, stderr] = await Promise.all([
     child.exited,
     new Response(child.stdout).text(),
@@ -60,8 +60,16 @@ async function npm(args: readonly string[], cwd?: string): Promise<NpmResult> {
   return { exitCode, output: `${stdout}${stderr}`.trim() };
 }
 
+async function runNpmOnTerminal(args: readonly string[], cwd?: string): Promise<number> {
+  return Bun.spawn(["npm", ...args], { cwd, stderr: "inherit", stdin: "inherit", stdout: "inherit" }).exited;
+}
+
+function npmFailure(command: string, exitCode: number): string {
+  return `npm ${command} exited with code ${exitCode}; its own output above says why`;
+}
+
 async function assertUnpublished(name: string): Promise<void> {
-  const view = await npm(["view", name, "name", "--json"]);
+  const view = await captureNpm(["view", name, "name", "--json"]);
   if (view.exitCode === 0) {
     throw new BootstrapError(`${name} already exists on the registry; configure its trusted publisher instead`);
   }
@@ -76,9 +84,9 @@ async function publishPlaceholder(name: string, dryRun: boolean): Promise<void> 
     writeFileSync(join(directory, "package.json"), `${JSON.stringify(placeholderManifest(name), null, 2)}\n`);
     writeFileSync(join(directory, "README.md"), `# ${name}\n\n${deprecationMessage(name)}.\n`);
     const args = ["publish", "--tag", BOOTSTRAP_TAG, "--access", "public", "--ignore-scripts"];
-    const published = await npm(dryRun ? [...args, DRY_RUN_FLAG] : args, directory);
-    if (published.exitCode !== 0) {
-      throw new BootstrapError(`Publishing ${name}@${PLACEHOLDER_VERSION} failed: ${published.output}`);
+    const exitCode = await runNpmOnTerminal(dryRun ? [...args, DRY_RUN_FLAG] : args, directory);
+    if (exitCode !== 0) {
+      throw new BootstrapError(`Publishing ${name}@${PLACEHOLDER_VERSION} failed: ${npmFailure("publish", exitCode)}`);
     }
   } finally {
     rmSync(directory, { force: true, recursive: true });
@@ -87,11 +95,11 @@ async function publishPlaceholder(name: string, dryRun: boolean): Promise<void> 
 
 async function deprecatePlaceholder(name: string): Promise<void> {
   const args = ["deprecate", `${name}@${PLACEHOLDER_VERSION}`, deprecationMessage(name)];
-  const deprecated = await npm(args);
-  if (deprecated.exitCode === 0) return;
+  const exitCode = await runNpmOnTerminal(args);
+  if (exitCode === 0) return;
   throw new BootstrapError(
     [
-      `Deprecating ${name}@${PLACEHOLDER_VERSION} failed: ${deprecated.output}`,
+      `Deprecating ${name}@${PLACEHOLDER_VERSION} failed: ${npmFailure("deprecate", exitCode)}`,
       `The placeholder is published; deprecate it with: npm ${args.slice(0, -1).join(" ")} "${deprecationMessage(name)}"`,
       trustedPublisherSettings(name),
     ].join("\n"),

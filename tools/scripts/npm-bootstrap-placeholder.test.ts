@@ -7,9 +7,12 @@ import { runProcess } from "./test-support";
 
 const SCRIPT = join(import.meta.dir, "npm-bootstrap-placeholder.ts");
 const NAME = "@r5n/atlas-darwin-arm64";
+const UNAUTHORIZED_STATUS = 401;
 const NOT_FOUND_STATUS = 404;
 const SERVER_ERROR_STATUS = 500;
 const FORBIDDEN_STATUS = 403;
+const ONE_TIME_PASSWORD = "123456";
+const PASSWORD_PATH = "/one-time-password";
 const MESSAGE = `Placeholder for trusted publishing; install a released version of ${NAME}`;
 
 type Packument = {
@@ -17,7 +20,13 @@ type Packument = {
   name: string;
   versions: Record<string, Record<string, unknown>>;
 };
-type RegistryOptions = { existing?: boolean; failDeprecate?: boolean; failView?: boolean };
+type RegistryOptions = {
+  existing?: boolean;
+  failDeprecate?: boolean;
+  failPublish?: boolean;
+  failView?: boolean;
+  secondFactor?: boolean;
+};
 type Registry = { env: Record<string, string | undefined>; puts: Packument[] };
 
 let fixture: string;
@@ -41,6 +50,7 @@ function startRegistry(options: RegistryOptions = {}): Registry {
     port: 0,
     async fetch(request) {
       if (request.method === "GET") {
+        if (new URL(request.url).pathname === PASSWORD_PATH) return Response.json({ token: ONE_TIME_PASSWORD });
         if (options.failView) return Response.json({ error: "unavailable" }, { status: SERVER_ERROR_STATUS });
         return stored
           ? Response.json({ ...stored, _rev: `${puts.length}-fixture` })
@@ -48,7 +58,15 @@ function startRegistry(options: RegistryOptions = {}): Registry {
       }
       if (request.method !== "PUT") return Response.json({ error: "unsupported" }, { status: NOT_FOUND_STATUS });
       const body = (await request.json()) as Packument;
-      if (stored && options.failDeprecate) return Response.json({ error: "forbidden" }, { status: FORBIDDEN_STATUS });
+      if (options.secondFactor && request.headers.get("npm-otp") !== ONE_TIME_PASSWORD) {
+        return Response.json(
+          { authUrl: new URL("/login", request.url), doneUrl: new URL(PASSWORD_PATH, request.url) },
+          { headers: { "www-authenticate": "OTP" }, status: UNAUTHORIZED_STATUS },
+        );
+      }
+      if (stored ? options.failDeprecate : options.failPublish) {
+        return Response.json({ error: "forbidden" }, { status: FORBIDDEN_STATUS });
+      }
       puts.push(body);
       stored = {
         "dist-tags": { ...stored?.["dist-tags"], ...body["dist-tags"] },
@@ -65,6 +83,7 @@ function startRegistry(options: RegistryOptions = {}): Registry {
   writeFileSync(globalConfig, "");
   const env: Record<string, string | undefined> = {
     ...process.env,
+    NPM_CONFIG_BROWSER: "false",
     NPM_CONFIG_FETCH_RETRIES: "0",
     NPM_CONFIG_GLOBALCONFIG: globalConfig,
     NPM_CONFIG_PROVENANCE: "false",
@@ -78,6 +97,23 @@ function startRegistry(options: RegistryOptions = {}): Registry {
 
 function bootstrap(args: readonly string[], registry: Registry) {
   return runProcess(["bun", SCRIPT, ...args], { cwd: fixture, env: registry.env });
+}
+
+async function bootstrapOnTerminal(args: readonly string[], registry: Registry) {
+  const decoder = new TextDecoder();
+  let screen = "";
+  const child = Bun.spawn(["bun", SCRIPT, ...args], {
+    cwd: fixture,
+    env: registry.env,
+    terminal: {
+      data: (_, data) => {
+        screen += decoder.decode(data, { stream: true });
+      },
+    },
+  });
+  const exitCode = await child.exited;
+  child.terminal?.close();
+  return { exitCode, screen };
 }
 
 describe("npm-bootstrap-placeholder.ts", () => {
@@ -105,6 +141,36 @@ describe("npm-bootstrap-placeholder.ts", () => {
     ]) {
       expect(result.stdout).toContain(line);
     }
+  });
+
+  test("shows npm's own output while it publishes", async () => {
+    const result = await bootstrap([NAME], startRegistry());
+
+    expect(result.exitCode, result.stderr).toBe(0);
+    expect(result.stdout.split("\n")).toContain(`+ ${NAME}@0.0.0`);
+  });
+
+  test("lets npm wait for the second factor on the terminal, for the publish and the deprecation", async () => {
+    const registry = startRegistry({ secondFactor: true });
+    const result = await bootstrapOnTerminal([NAME], registry);
+
+    expect(result.exitCode, result.screen).toBe(0);
+    expect(result.screen).toContain("Authenticate your account at");
+    expect(registry.puts).toHaveLength(2);
+    expect(registry.puts[1]?.versions["0.0.0"]?.deprecated).toBe(MESSAGE);
+  });
+
+  test("names the failed publish and leaves npm's own error on stderr", async () => {
+    const registry = startRegistry({ failPublish: true });
+    const result = await bootstrap([NAME], registry);
+
+    expect(result.exitCode).toBe(1);
+    expect(registry.puts).toEqual([]);
+    expect(result.stderr).toContain("E403");
+    expect(result.stderr).toContain(
+      `Publishing ${NAME}@0.0.0 failed: npm publish exited with code 1; its own output above says why`,
+    );
+    expect(result.stdout).not.toContain("Workflow filename");
   });
 
   test("publishes nothing with --dry-run and still prints the settings", async () => {
@@ -140,7 +206,8 @@ describe("npm-bootstrap-placeholder.ts", () => {
 
     expect(result.exitCode).toBe(1);
     expect(registry.puts).toHaveLength(1);
-    expect(result.stderr).toContain(`Deprecating ${NAME}@0.0.0 failed`);
+    expect(result.stderr).toContain("E403");
+    expect(result.stderr).toContain(`Deprecating ${NAME}@0.0.0 failed: npm deprecate exited with code 1`);
     expect(result.stderr).toContain(`npm deprecate ${NAME}@0.0.0 "${MESSAGE}"`);
     expect(result.stderr).toContain("Workflow filename: release.yml");
   });
