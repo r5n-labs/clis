@@ -125,6 +125,40 @@ describe("the CI and release AGENTS.md", () => {
     expect(ci).not.toContain("It runs only on pull requests");
   });
 
+  test("lets a contract check the build, which measures each CLI from a fresh process on Linux", () => {
+    const ci = section(githubGuide, "## CI");
+    expect(ci).toContain("a contract may check `bun run build`");
+    expect(ci).not.toContain("no contract may check");
+    expect(ci).not.toContain("counts the build process on Linux");
+  });
+
+  test("says that latest names the placeholder until the first release, and how an interrupted reservation is repaired", () => {
+    const releases = section(githubGuide, "## Releases");
+    for (const statement of [
+      "The registry points `latest` at the first version of a new name whatever `--tag` says",
+      "`latest` names the `0.0.0` placeholder until the first release moves it",
+      "installing the name before then warns only once the placeholder is deprecated",
+      "Ctrl-C ends npm, not the script",
+      "Running the script again for a name whose placeholder is published but not deprecated publishes nothing, deprecates it",
+      "only when its stdin and stdout are terminals",
+    ]) {
+      expect(releases).toContain(statement);
+    }
+    expect(toolsGuide).toContain("For a name whose `0.0.0` is the placeholder without a deprecation");
+    for (const guide of [githubGuide, toolsGuide]) {
+      expect(guide).not.toContain("stays free");
+      expect(guide).not.toContain("names the deprecated `0.0.0`");
+    }
+  });
+
+  test("says that the release keeps its unit binaries as long as the run can wait or be re-run, and why", () => {
+    const releases = section(githubGuide, "## Releases");
+    expect(releases).toContain("their artifacts are kept for 30 days, like `sisyphus-release-state`");
+    expect(releases).toContain(
+      "GitHub lets a job wait that long for its approval and a run be re-run that long after its first attempt",
+    );
+  });
+
   test("says that a release commit cancels the Release PR run but never a running Release run", () => {
     const ci = section(githubGuide, "## CI");
     for (const statement of [

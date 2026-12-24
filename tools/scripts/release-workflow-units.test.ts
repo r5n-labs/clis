@@ -39,6 +39,7 @@ const RELEASED = "needs.plan.outputs.released == 'true'";
 const BUILD_STEP = "Build the release binary";
 const COMMIT = "0123456789abcdef0123456789abcdef01234567";
 const BUDGET = 64;
+const LONGEST_RUN_DAYS = 30;
 const EXECUTABLE_MODE = 0o755;
 const PLATFORMS = ["darwin-arm64", "linux-x64", "linux-arm64"];
 const plan = jobs.plan;
@@ -185,6 +186,13 @@ describe("the binaries job", () => {
 });
 
 describe("the release job", () => {
+  test("can use the binaries for as long as the release state, through a 30-day approval wait or re-run", () => {
+    const binariesRetention = step(binarySteps, "Upload the release binary")?.with?.["retention-days"];
+    const stateRetention = step(releaseSteps, "Save release state")?.with?.["retention-days"];
+    expect(Number(binariesRetention)).toBeGreaterThanOrEqual(LONGEST_RUN_DAYS);
+    expect(binariesRetention).toBe(stateRetention);
+  });
+
   test("waits for the plan and the binaries, and runs when every binary was built or none was needed", () => {
     expect(release?.needs).toEqual(["release-source", "plan", "binaries"]);
     expect(release?.if).toBe(
