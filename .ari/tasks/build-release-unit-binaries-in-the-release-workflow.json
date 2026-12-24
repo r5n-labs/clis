@@ -3,7 +3,352 @@
   "attempts": 0,
   "base": "93625fdf196429dff0102ef948ad04d319215222",
   "contractHash": "2bb6fbde0ea70d22bd48b0bc853d9d1a2bbb2517aa9e5b04a2ce8319d70e14ce",
-  "evidence": [],
+  "evidence": [
+    {
+      "at": "2026-12-24T09:28:12.078Z",
+      "gates": [
+        {
+          "checks": [],
+          "details": [],
+          "gate": "artifact",
+          "ok": true,
+          "summary": ".ari/designs/build-release-unit-binaries-in-the-release-workflow.md has 10511 bytes, 7 required sections filled, 6 criteria traced"
+        },
+        {
+          "checks": [
+            {
+              "command": "claude -p {prompt} --tools Read,Grep,Glob --permission-mode dontAsk --strict-mcp-config --model opus",
+              "durationMs": 102367,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "review:claude",
+              "ok": true,
+              "outputSha256": "4542347b3878df9c24194d3b79525b3a9db80d64ee78f6503fca7223d00c3745",
+              "outputTail": "{\"verdict\":\"pass\",\"findings\":[{\"severity\":\"minor\",\"file\":\".ari/designs/build-release-unit-binaries-in-the-release-workflow.md\",\"line\":52,\"summary\":\"The design relies on `bun run build` passing in `Ariadne Verify` since #215, but only ariadne has a Linux figure measured with the fresh probe (51.8 MB against 60 MB). `.ari/designs/give-the-builder-a-linux-startup-memory-budget.md` says the other packages' Linux headroom is unmeasured. This check builds all five CLIs, and the last argus figure (86.9 MB, from the old measurement) is over its new 76 MB limit. The startup-time budgets (60 to 100 ms) also apply on the shared runner. Run `bun run build` in the `oven/bun:1.4.5` image during implement and record the figures, so that the required CI job is not the first place a failure appears.\"},{\"severity\":\"info\",\"file\":\".github/AGENTS.md\",\"line\":7,\"summary\":\"The design corrects only the `Ariadne Verify` sentence. The `Linux Launchers` sentence in the same paragraph gives the same reason for not building there (\\\"because the builder's memory budget counts the build process on Linux\\\"), which is also outdated since #215. Correct both in implement, or name the second as a follow-up, so that the guide does not contradict itself.\"},{\"severity\":\"info\",\"file\":\".ari/designs/build-release-unit-binaries-in-the-release-workflow.md\",\"line\":28,\"summary\":\"The reason for the 90-minute `Ariadne Verify` limit is out of date. It says the pull request carries five tasks, including task 4's sisyphus suite, but #213 has merged that work and the base has moved, so this branch finishes one task. That task's checks now include a full Linux build. The limit is still safe; only the explanation needs updating.\"},{\"severity\":\"info\",\"file\":\".ari/designs/build-release-unit-binaries-in-the-release-workflow.md\",\"line\":56,\"summary\":\"The design says the guides list the steps for the first Atlas release, including retiring the `packages/atlas` workspace package. The in-scope guides only state the rule that a unit member may not also be a workspace package. `atlas/docs/release.md` (lines 3 and 85) gives the opposite order: keep `packages/atlas` until 0.9.0 has shipped from `atlas/`, then remove it. Add this ordering conflict to the `atlas/docs/release.md` follow-up on line 54.\"}]}",
+              "timedOut": false
+            }
+          ],
+          "details": [
+            "minor .ari/designs/build-release-unit-binaries-in-the-release-workflow.md:52: The design relies on `bun run build` passing in `Ariadne Verify` since #215, but only ariadne has a Linux figure measured with the fresh probe (51.8 MB against 60 MB). `.ari/designs/give-the-builder-a-linux-startup-memory-budget.md` says the other packages' Linux headroom is unmeasured. This check builds all five CLIs, and the last argus figure (86.9 MB, from the old measurement) is over its new 76 MB limit. The startup-time budgets (60 to 100 ms) also apply on the shared runner. Run `bun run build` in the `oven/bun:1.4.5` image during implement and record the figures, so that the required CI job is not the first place a failure appears.",
+            "info .github/AGENTS.md:7: The design corrects only the `Ariadne Verify` sentence. The `Linux Launchers` sentence in the same paragraph gives the same reason for not building there (\"because the builder's memory budget counts the build process on Linux\"), which is also outdated since #215. Correct both in implement, or name the second as a follow-up, so that the guide does not contradict itself.",
+            "info .ari/designs/build-release-unit-binaries-in-the-release-workflow.md:28: The reason for the 90-minute `Ariadne Verify` limit is out of date. It says the pull request carries five tasks, including task 4's sisyphus suite, but #213 has merged that work and the base has moved, so this branch finishes one task. That task's checks now include a full Linux build. The limit is still safe; only the explanation needs updating.",
+            "info .ari/designs/build-release-unit-binaries-in-the-release-workflow.md:56: The design says the guides list the steps for the first Atlas release, including retiring the `packages/atlas` workspace package. The in-scope guides only state the rule that a unit member may not also be a workspace package. `atlas/docs/release.md` (lines 3 and 85) gives the opposite order: keep `packages/atlas` until 0.9.0 has shipped from `atlas/`, then remove it. Add this ordering conflict to the `atlas/docs/release.md` follow-up on line 54."
+          ],
+          "gate": "review",
+          "ok": true,
+          "summary": "the review agent claude passed the change"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "0 changed files inside the scope"
+        }
+      ],
+      "stage": "design",
+      "testHashes": {
+        "tools/scripts/npm-bootstrap-placeholder.test.ts": "e3f3abefac25a071054231a3a4a04e1cb869e9cc1ad9094e320404e60394d20e",
+        "tools/scripts/release-units.test.ts": "e4c0eea7f6d8376a581b46a7c047309d37cf0815e27e3e8a8f5ea7e76eeeca85",
+        "tools/scripts/release-workflow-units.test.ts": "7a85ba886eaed3f76efdd2c6cef3aee723451b6bfc9b8d87915bbd94d2fc6394",
+        "tools/scripts/repository-guide.test.ts": "bde04db36ecd07838c676551e4cea8ad25e1ab0ce6c00fdbc9ae53bc40cac425",
+        "tools/scripts/workflows.test.ts": "ee839b1aea4b4a2c1b876e2dab1454533b57289a967b65dc5cf566c17a80e625"
+      },
+      "treeHash": "101cbdb724b8a85ef5423dc2178e1b933419b90a"
+    },
+    {
+      "at": "2026-12-24T09:34:07.940Z",
+      "gates": [
+        {
+          "checks": [],
+          "details": [],
+          "gate": "criteria",
+          "ok": true,
+          "summary": "6 criteria bound to existing checks"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun test tools/scripts/release-units.test.ts --timeout 60000",
+              "durationMs": 903,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "release-units",
+              "ok": true,
+              "outputSha256": "b7b1ab5d89304363a42b401fb2efd64275068ad5239f0cac83de620931a00eef",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n\n 13 pass\n 0 fail\n 57 expect() calls\nRan 13 tests across 1 file. [874.00ms]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test tools/scripts/release-workflow-units.test.ts tools/scripts/workflows.test.ts tools/scripts/blood-install.test.ts --timeout 60000",
+              "durationMs": 15171,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "workflows",
+              "ok": true,
+              "outputSha256": "279e95db66ebd626c180a4a485d1b5d6bfcb44e282e72a9482a5e01599350e97",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n\n 77 pass\n 0 fail\n 347 expect() calls\nRan 77 tests across 3 files. [15.14s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test tools/scripts/npm-bootstrap-placeholder.test.ts --timeout 60000",
+              "durationMs": 27266,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "bootstrap",
+              "ok": true,
+              "outputSha256": "5305589427d8c011abe51d07ae5e4476f34cf4996b6781852dc58bdeb76f396e",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n\n 9 pass\n 0 fail\n 46 expect() calls\nRan 9 tests across 1 file. [27.21s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test tools/scripts/repository-guide.test.ts --timeout 60000 && grep -q \"^## Release units\" packages/sisyphus/docs/configuration.md && grep -q \"SIS_PREBUILT_DIR\" .github/AGENTS.md && grep -q \"npm-bootstrap-placeholder.ts\" .github/AGENTS.md && grep -q \"release-units.ts\" tools/AGENTS.md && grep -q \"unit-artifacts\" packages/sisyphus/AGENTS.md && grep -q \"Release units\" packages/sisyphus/README.md",
+              "durationMs": 108,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "guides",
+              "ok": true,
+              "outputSha256": "cf2816634cabf57f772abd5c7eb942677e3bf7526d20f8a381212ca434743527",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n\n 16 pass\n 0 fail\n 55 expect() calls\nRan 16 tests across 1 file. [30.00ms]",
+              "timedOut": false
+            },
+            {
+              "command": "bun run build",
+              "durationMs": 4351,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "build",
+              "ok": true,
+              "outputSha256": "9710774d0024c511d5e599986b96042fd4b6538a49a1fc957623605ca0181a02",
+              "outputTail": "$ bun --filter '*' build\n@r5n/atlas build: ✓ No type errors in 79 files [95.60ms]\n@r5n/hydra build: ✓ No type errors in 182 files [121.68ms]\n@r5n/sisyphus build: ✓ No type errors in 238 files [143.90ms]\n@r5n/atlas build: ✅ @r5n/atlas build successful (82.95 KB, 1 file)\n@r5n/hydra build: ✅ @r5n/hydra build successful (207.58 KB, 1 file)\n@r5n/sisyphus build: ✅ @r5n/sisyphus build successful (319.07 KB, 1 file)\n@r5n/ariadne build: ✓ No type errors in 735 files [278.81ms]\n@r5n/ariadne build: ✅ @r5n/ariadne build successful (866.76 KB, 1 file)\n@r5n/hydra build:    ⏱️  @r5n/hydra --version: 48.8 ms, 30.4 MB peak RSS (best of 5)\n@r5n/hydra build: Exited with code 0\n@r5n/atlas build:    ⏱️  @r5n/atlas --version: 43.4 ms, 28.9 MB peak RSS (best of 5)\n@r5n/atlas build: Exited with code 0\n@r5n/sisyphus build:    ⏱️  @r5n/sisyphus --version: 43.9 ms, 31.0 MB peak RSS (best of 5)\n@r5n/sisyphus build: Exited with code 0\n@r5n/argus build: ✓ No type errors in 292 files [74.25ms]\n@r5n/argus build: ✅ @r5n/argus build successful (1649.40 KB, 1 file)\n@r5n/argus build:    ⏱️  @r5n/argus --version: 47.6 ms, 37.2 MB peak RSS (best of 5)\n@r5n/argus build: Exited with code 0\n@r5n/ariadne build:    ⏱️  @r5n/ariadne --version: 56.6 ms, 36.0 MB peak RSS (best of 15)\n@r5n/ariadne build: Exited with code 0",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "checks",
+          "ok": true,
+          "summary": "5 of 5 checks passed"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun check",
+              "durationMs": 708,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[0]",
+              "ok": true,
+              "outputSha256": "06d6dfa2d0106bb678f1cb432b2ce797371f5ffb2b0146bbb79a5cf7c3b2a50e",
+              "outputTail": "note: tsconfig.json has no files of its own. Checked the projects it references, like tsc -b.\n✓ No type errors in 1,640 files across 7 projects [1.52s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun biome check",
+              "durationMs": 4033,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[1]",
+              "ok": true,
+              "outputSha256": "d9880bbaa55fe2b8b68b63829f3d184ec4345c307a6e9454455cbfdf18475518",
+              "outputTail": "Checked 1493 files in 3s. No fixes applied.",
+              "timedOut": false
+            },
+            {
+              "command": "bun run lint:size",
+              "durationMs": 775,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[2]",
+              "ok": true,
+              "outputSha256": "0e3c49843908a4f695e961fb3062675c9445ad66a7a56258c66e94205b8d536a",
+              "outputTail": "$ bun tools/scripts/check-file-size.ts\nChecked 1392 tracked TypeScript files; none exceeds 1000 lines.",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "invariants",
+          "ok": true,
+          "summary": "3 of 3 invariants passed"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "7 changed files inside the scope"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "locked",
+          "ok": true,
+          "summary": "1 locked file unchanged"
+        }
+      ],
+      "stage": "implement",
+      "testHashes": {
+        "tools/scripts/npm-bootstrap-placeholder.test.ts": "276320edac816ced7e52c4ba6c19b056c81f6b3aea85d4ddae7767558488bc15",
+        "tools/scripts/release-units.test.ts": "1dcb7f51d96ffa709e0bfac4e461223bf538e5457941c2182351cde1eabd9957",
+        "tools/scripts/release-workflow-units.test.ts": "7a85ba886eaed3f76efdd2c6cef3aee723451b6bfc9b8d87915bbd94d2fc6394",
+        "tools/scripts/repository-guide.test.ts": "b52679ec399042df7e746f5eda0965532b31efc3ea8cf6d3654f4abfbf4d4be8",
+        "tools/scripts/workflows.test.ts": "ee839b1aea4b4a2c1b876e2dab1454533b57289a967b65dc5cf566c17a80e625"
+      },
+      "treeHash": "696c65547965af5a59ad90256c899597e018e6fc"
+    },
+    {
+      "at": "2026-12-24T09:36:53.120Z",
+      "gates": [
+        {
+          "checks": [
+            {
+              "command": "claude -p {prompt} --tools Read,Grep,Glob --permission-mode dontAsk --strict-mcp-config --model opus",
+              "durationMs": 71780,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "review:claude",
+              "ok": true,
+              "outputSha256": "2eb4bf9dd1e74f4809c3ae3c7bb7f4400e2470432cc3f3a2998aa7fcf26674f0",
+              "outputTail": "{\"verdict\":\"pass\",\"findings\":[{\"severity\":\"info\",\"file\":\"tools/scripts/release-units.ts\",\"line\":108,\"summary\":\"`checkBinary` only tests the binary with `existsSync`. If `<unit>-<platform>/<unit>-<platform>` is a directory or unreadable, `readFileSync` in `sha256` throws a raw filesystem error. `collectBinary` and `main` both rethrow it, so `verify` exits non-zero with a stack trace, prints no `::error` line for that binary and skips the remaining ones. The workflow's own upload always writes a regular file and the step still fails closed, so this does not affect a real release. Turning read and copy errors into a `ReleaseUnitsError` would make the one-line-per-binary rule hold for every case.\"}]}",
+              "timedOut": false
+            }
+          ],
+          "details": [
+            "info tools/scripts/release-units.ts:108: `checkBinary` only tests the binary with `existsSync`. If `<unit>-<platform>/<unit>-<platform>` is a directory or unreadable, `readFileSync` in `sha256` throws a raw filesystem error. `collectBinary` and `main` both rethrow it, so `verify` exits non-zero with a stack trace, prints no `::error` line for that binary and skips the remaining ones. The workflow's own upload always writes a regular file and the step still fails closed, so this does not affect a real release. Turning read and copy errors into a `ReleaseUnitsError` would make the one-line-per-binary rule hold for every case."
+          ],
+          "gate": "review",
+          "ok": true,
+          "summary": "the review agent claude passed the change"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun test tools/scripts/release-units.test.ts --timeout 60000",
+              "durationMs": 813,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "release-units",
+              "ok": true,
+              "outputSha256": "4a8cd5491bb0d3cdf4969c56fc843e39dc1c083d882aa22f8a6175233a1c6c71",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n\n 13 pass\n 0 fail\n 57 expect() calls\nRan 13 tests across 1 file. [791.00ms]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test tools/scripts/release-workflow-units.test.ts tools/scripts/workflows.test.ts tools/scripts/blood-install.test.ts --timeout 60000",
+              "durationMs": 16497,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "workflows",
+              "ok": true,
+              "outputSha256": "3e4c45f68c84840e3b6d7a34122c0d4c29c2240db8660398c291394ca3c43e64",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n\n 77 pass\n 0 fail\n 347 expect() calls\nRan 77 tests across 3 files. [16.46s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test tools/scripts/npm-bootstrap-placeholder.test.ts --timeout 60000",
+              "durationMs": 41611,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "bootstrap",
+              "ok": true,
+              "outputSha256": "5ad3af4e05dce0413f556134963d791fef7cb802538de1b55405aeb8638c8dd6",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n\n 9 pass\n 0 fail\n 46 expect() calls\nRan 9 tests across 1 file. [41.59s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test tools/scripts/repository-guide.test.ts --timeout 60000 && grep -q \"^## Release units\" packages/sisyphus/docs/configuration.md && grep -q \"SIS_PREBUILT_DIR\" .github/AGENTS.md && grep -q \"npm-bootstrap-placeholder.ts\" .github/AGENTS.md && grep -q \"release-units.ts\" tools/AGENTS.md && grep -q \"unit-artifacts\" packages/sisyphus/AGENTS.md && grep -q \"Release units\" packages/sisyphus/README.md",
+              "durationMs": 82,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "guides",
+              "ok": true,
+              "outputSha256": "5fd09de5c8806a873b26b4b848a666833f567d2efc873e8613619e97279afd71",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n\n 16 pass\n 0 fail\n 55 expect() calls\nRan 16 tests across 1 file. [19.00ms]",
+              "timedOut": false
+            },
+            {
+              "command": "bun run build",
+              "durationMs": 4566,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "build",
+              "ok": true,
+              "outputSha256": "97ac1df9dd3f2ebc93fb43e6dfc32b451c071580134f67d502fb094804383c09",
+              "outputTail": "$ bun --filter '*' build\n@r5n/hydra build: ✓ No type errors in 182 files [97.72ms]\n@r5n/atlas build: ✓ No type errors in 79 files [144.40ms]\n@r5n/sisyphus build: ✓ No type errors in 238 files [103.72ms]\n@r5n/atlas build: ✅ @r5n/atlas build successful (82.95 KB, 1 file)\n@r5n/hydra build: ✅ @r5n/hydra build successful (207.58 KB, 1 file)\n@r5n/sisyphus build: ✅ @r5n/sisyphus build successful (319.07 KB, 1 file)\n@r5n/atlas build:    ⏱️  @r5n/atlas --version: 32.3 ms, 28.9 MB peak RSS (best of 5)\n@r5n/atlas build: Exited with code 0\n@r5n/ariadne build: ✓ No type errors in 735 files [443.39ms]\n@r5n/ariadne build: ✅ @r5n/ariadne build successful (866.76 KB, 1 file)\n@r5n/hydra build:    ⏱️  @r5n/hydra --version: 36.4 ms, 32.1 MB peak RSS (best of 5)\n@r5n/hydra build: Exited with code 0\n@r5n/sisyphus build:    ⏱️  @r5n/sisyphus --version: 38.7 ms, 30.4 MB peak RSS (best of 5)\n@r5n/sisyphus build: Exited with code 0\n@r5n/argus build: ✓ No type errors in 292 files [106.06ms]\n@r5n/argus build: ✅ @r5n/argus build successful (1649.40 KB, 1 file)\n@r5n/argus build:    ⏱️  @r5n/argus --version: 42.7 ms, 37.3 MB peak RSS (best of 5)\n@r5n/argus build: Exited with code 0\n@r5n/ariadne build:    ⏱️  @r5n/ariadne --version: 57.8 ms, 38.5 MB peak RSS (best of 15)\n@r5n/ariadne build: Exited with code 0",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "checks",
+          "ok": true,
+          "summary": "5 of 5 checks passed"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun check",
+              "durationMs": 855,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[0]",
+              "ok": true,
+              "outputSha256": "51fde7b806368f99bc78ebe7f93f2c4f3816ec12ae690c5bad20df53be236147",
+              "outputTail": "note: tsconfig.json has no files of its own. Checked the projects it references, like tsc -b.\n✓ No type errors in 1,640 files across 7 projects [2.19s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun biome check",
+              "durationMs": 4145,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[1]",
+              "ok": true,
+              "outputSha256": "d9880bbaa55fe2b8b68b63829f3d184ec4345c307a6e9454455cbfdf18475518",
+              "outputTail": "Checked 1493 files in 3s. No fixes applied.",
+              "timedOut": false
+            },
+            {
+              "command": "bun run lint:size",
+              "durationMs": 478,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[2]",
+              "ok": true,
+              "outputSha256": "0e3c49843908a4f695e961fb3062675c9445ad66a7a56258c66e94205b8d536a",
+              "outputTail": "$ bun tools/scripts/check-file-size.ts\nChecked 1392 tracked TypeScript files; none exceeds 1000 lines.",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "invariants",
+          "ok": true,
+          "summary": "3 of 3 invariants passed"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "7 changed files inside the scope"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "locked",
+          "ok": true,
+          "summary": "1 locked file unchanged"
+        }
+      ],
+      "stage": "review",
+      "testHashes": {
+        "tools/scripts/npm-bootstrap-placeholder.test.ts": "276320edac816ced7e52c4ba6c19b056c81f6b3aea85d4ddae7767558488bc15",
+        "tools/scripts/release-units.test.ts": "1dcb7f51d96ffa709e0bfac4e461223bf538e5457941c2182351cde1eabd9957",
+        "tools/scripts/release-workflow-units.test.ts": "7a85ba886eaed3f76efdd2c6cef3aee723451b6bfc9b8d87915bbd94d2fc6394",
+        "tools/scripts/repository-guide.test.ts": "b52679ec399042df7e746f5eda0965532b31efc3ea8cf6d3654f4abfbf4d4be8",
+        "tools/scripts/workflows.test.ts": "ee839b1aea4b4a2c1b876e2dab1454533b57289a967b65dc5cf566c17a80e625"
+      },
+      "treeHash": "696c65547965af5a59ad90256c899597e018e6fc"
+    }
+  ],
   "gatesHash": "8df452e3eacb7c84eaedfe04a1f297cb4f01dfcbb823373de3783173e1972122",
   "history": [
     {
@@ -82,59 +427,51 @@
       "detail": "Move the base onto develop after #213 squash-merged the task (contract 2bb6fbde0ea70d22bd48b0bc853d9d1a2bbb2517aa9e5b04a2ce8319d70e14ce, gates 8df452e3eacb7c84eaedfe04a1f297cb4f01dfcbb823373de3783173e1972122, locks 5ace6916e60a77786d7079b0d5f7ad016799974000e2872c10932cb1da11c422, tests ca6cd8bf10929dc07a41a76ea8994309e1362daee55f5030604d495c5eeeab1e)",
       "stage": null,
       "type": "amended"
+    },
+    {
+      "at": "2026-12-24T09:28:12.078Z",
+      "by": null,
+      "detail": null,
+      "stage": "design",
+      "type": "advanced"
+    },
+    {
+      "at": "2026-12-24T09:34:07.940Z",
+      "by": null,
+      "detail": null,
+      "stage": "implement",
+      "type": "advanced"
+    },
+    {
+      "at": "2026-12-24T09:36:53.120Z",
+      "by": null,
+      "detail": null,
+      "stage": "review",
+      "type": "done"
     }
   ],
   "id": "build-release-unit-binaries-in-the-release-workflow",
-  "journalStats": null,
-  "knowledgeUsed": [],
-  "lastFailure": {
-    "at": "2026-12-23T11:07:42.055Z",
-    "gates": [
-      {
-        "checks": [],
-        "details": [],
-        "gate": "artifact",
-        "ok": true,
-        "summary": ".ari/designs/build-release-unit-binaries-in-the-release-workflow.md has 5661 bytes, 7 required sections filled, 6 criteria traced"
-      },
-      {
-        "checks": [
-          {
-            "command": "claude -p {prompt} --tools Read,Grep,Glob --permission-mode dontAsk --strict-mcp-config --model opus",
-            "durationMs": 154618,
-            "exitCode": 0,
-            "expect": "pass",
-            "name": "review:claude",
-            "ok": false,
-            "outputSha256": "d21f02810ee29ce78894f1b75cdfb0640e153a57536c9ab8665fa24c223e8a3e",
-            "outputTail": "{\"verdict\":\"fail\",\"findings\":[{\"severity\":\"major\",\"file\":\".ari/tasks/build-release-unit-binaries-in-the-release-workflow.md\",\"line\":62,\"summary\":\"The contract's `build` check (`bun run build`) will be re-run on Linux by the required `Ariadne Verify` job, where this repository says CLI builds fail. The autonomous pack gates on `checks, select: all`, and `ari verify --base` re-runs every recorded check of the pull request's tasks on `ubuntu-latest`. The builder enforces 48-64 MB peak-RSS budgets (`tools/builder/index.ts:69`, `packages/*/build.ts`). `.github/AGENTS.md` and `.ari/designs/run-ari-verify-against-the-base-in-ci.md` both say not to build on Linux, because that budget counts the build process there, and that this job builds nothing. The design adds npm 11 to the job but never mentions this, so the pull request would be blocked by its own check. Remove `build` from the contract (the macOS `Build` job already covers it), or design a way for it to pass on Linux and update the guide.\"},{\"severity\":\"minor\",\"file\":\".ari/designs/build-release-unit-binaries-in-the-release-workflow.md\",\"line\":28,\"summary\":\"The design does not reassess the 45-minute limit of `Ariadne Verify`. The job runs each distinct command of the range one after another. Its own design estimated up to about 31 minutes for the two tasks of #192. This pull request carries five tasks, including a non-parallel run of nearly the whole sisyphus suite (check timeout 3600 s), the workflow and Blood install tests, and a full build. Estimate the run time and raise `timeout-minutes` if needed; `ci.yml` is in scope.\"},{\"severity\":\"minor\",\"file\":\".ari/designs/build-release-unit-binaries-in-the-release-workflow.md\",\"line\":28,\"summary\":\"The design says only the test that pins the absence of npm changes, but other pinned assertions break too. `tools/scripts/workflows.test.ts:659` forbids `node_modules/.bin` in every `Ariadne Verify` step, and the `Install npm 11` step of `Linux Tests` writes `$NPM_DIR/node_modules/.bin` to `GITHUB_PATH`. Lines 309 and 397 pin the `release` job's `if` to the bare release condition and require `release-source` to have the same one. State how these are narrowed, for example by exempting only the npm step, so that the guard against running ari from the checkout is not weakened.\"},{\"severity\":\"minor\",\"file\":\".ari/designs/build-release-unit-binaries-in-the-release-workflow.md\",\"line\":25,\"summary\":\"The published binaries will be built with a toolchain restored from `actions/cache`, and the design does not list this as a risk. `tools/github/blood/install.sh` reuses a restored `~/.blood` when the `.archive-sha256` file inside that same cache matches the pin, so a poisoned cache entry written by any job on `develop` would pass. The sidecar proves only the commit and the transfer digest, not the compiler. The repository already keeps the release ledger out of caches for this reason. Skip the cache or verify a fresh archive in the release path, or record the accepted risk.\"},{\"severity\":\"minor\",\"file\":\".ari/designs/build-release-unit-binaries-in-the-release-workflow.md\",\"line\":29,\"summary\":\"The bootstrap script has no recovery path when `npm publish` succeeds but `npm deprecate` fails, for example on a second-factor or registry error. A second run exits 1 with `<name> already exists on the registry`, so the placeholder stays undeprecated and the trusted-publisher settings are never printed. On a deprecate failure, print the exact `npm deprecate` command and the settings before exiting non-zero, and test that case.\"},{\"severity\":\"minor\",\"file\":\".ari/designs/build-release-unit-binaries-in-the-release-workflow.md\",\"line\":48,\"summary\":\"The recovery note covers only **Re-run failed jobs**. With **Re-run all jobs**, the `binaries` jobs upload `<unit>-<platform>` again in the same run, and `actions/upload-artifact` fails by default when an artifact of that name already exists. The existing `Save release state` step sets `overwrite: true`. Set it for the binary artifacts as well, or document that only failed jobs may be re-run.\"},{\"severity\":\"info\",\"file\":\"atlas/docs/release.md\",\"line\":67,\"summary\":\"This guide is outside the scope and will be incomplete after the change. It says each new package name needs its trusted publisher configured before its first publish, without the placeholder publish that npm needs first, and it describes the release build matrix as future work. Add the file to the scope or name it as a follow-up in the design.\"}]}",
-            "timedOut": false
-          }
-        ],
-        "details": [
-          "major .ari/tasks/build-release-unit-binaries-in-the-release-workflow.md:62: The contract's `build` check (`bun run build`) will be re-run on Linux by the required `Ariadne Verify` job, where this repository says CLI builds fail. The autonomous pack gates on `checks, select: all`, and `ari verify --base` re-runs every recorded check of the pull request's tasks on `ubuntu-latest`. The builder enforces 48-64 MB peak-RSS budgets (`tools/builder/index.ts:69`, `packages/*/build.ts`). `.github/AGENTS.md` and `.ari/designs/run-ari-verify-against-the-base-in-ci.md` both say not to build on Linux, because that budget counts the build process there, and that this job builds nothing. The design adds npm 11 to the job but never mentions this, so the pull request would be blocked by its own check. Remove `build` from the contract (the macOS `Build` job already covers it), or design a way for it to pass on Linux and update the guide.",
-          "minor .ari/designs/build-release-unit-binaries-in-the-release-workflow.md:28: The design does not reassess the 45-minute limit of `Ariadne Verify`. The job runs each distinct command of the range one after another. Its own design estimated up to about 31 minutes for the two tasks of #192. This pull request carries five tasks, including a non-parallel run of nearly the whole sisyphus suite (check timeout 3600 s), the workflow and Blood install tests, and a full build. Estimate the run time and raise `timeout-minutes` if needed; `ci.yml` is in scope.",
-          "minor .ari/designs/build-release-unit-binaries-in-the-release-workflow.md:28: The design says only the test that pins the absence of npm changes, but other pinned assertions break too. `tools/scripts/workflows.test.ts:659` forbids `node_modules/.bin` in every `Ariadne Verify` step, and the `Install npm 11` step of `Linux Tests` writes `$NPM_DIR/node_modules/.bin` to `GITHUB_PATH`. Lines 309 and 397 pin the `release` job's `if` to the bare release condition and require `release-source` to have the same one. State how these are narrowed, for example by exempting only the npm step, so that the guard against running ari from the checkout is not weakened.",
-          "minor .ari/designs/build-release-unit-binaries-in-the-release-workflow.md:25: The published binaries will be built with a toolchain restored from `actions/cache`, and the design does not list this as a risk. `tools/github/blood/install.sh` reuses a restored `~/.blood` when the `.archive-sha256` file inside that same cache matches the pin, so a poisoned cache entry written by any job on `develop` would pass. The sidecar proves only the commit and the transfer digest, not the compiler. The repository already keeps the release ledger out of caches for this reason. Skip the cache or verify a fresh archive in the release path, or record the accepted risk.",
-          "minor .ari/designs/build-release-unit-binaries-in-the-release-workflow.md:29: The bootstrap script has no recovery path when `npm publish` succeeds but `npm deprecate` fails, for example on a second-factor or registry error. A second run exits 1 with `<name> already exists on the registry`, so the placeholder stays undeprecated and the trusted-publisher settings are never printed. On a deprecate failure, print the exact `npm deprecate` command and the settings before exiting non-zero, and test that case.",
-          "minor .ari/designs/build-release-unit-binaries-in-the-release-workflow.md:48: The recovery note covers only **Re-run failed jobs**. With **Re-run all jobs**, the `binaries` jobs upload `<unit>-<platform>` again in the same run, and `actions/upload-artifact` fails by default when an artifact of that name already exists. The existing `Save release state` step sets `overwrite: true`. Set it for the binary artifacts as well, or document that only failed jobs may be re-run.",
-          "info atlas/docs/release.md:67: This guide is outside the scope and will be incomplete after the change. It says each new package name needs its trusted publisher configured before its first publish, without the placeholder publish that npm needs first, and it describes the release build matrix as future work. Add the file to the scope or name it as a follow-up in the design."
-        ],
-        "gate": "review",
-        "ok": false,
-        "summary": "the review agent claude failed the change"
-      },
-      {
-        "checks": [],
-        "details": [],
-        "gate": "scope",
-        "ok": true,
-        "summary": "0 changed files inside the scope"
-      }
-    ],
-    "stage": "design",
-    "treeHash": "efb2c190a32fc9348b577e4980c883f384ebe068"
+  "journalStats": {
+    "check": 5,
+    "context": 2,
+    "done": 4,
+    "failedAttempts": 1,
+    "foldedDigest": 280999516993384,
+    "session": 1,
+    "shell": 7,
+    "tool": 1
   },
+  "knowledgeUsed": [
+    "a-submodule-repository-that-git-keeps",
+    "ari-covers-the-run-loop-task",
+    "commits-and-pull-requests-carry-no",
+    "keep-the-contract-unchanged-the-linux",
+    "no-source-or-test-file-may",
+    "run-notify-de-duplicates-task-events",
+    "when-a-piece-of-work-is",
+    "workflow-step-scripts-in-github-workflows"
+  ],
+  "lastFailure": null,
   "lockHashes": {
     "tools/scripts/blood-install.test.ts": "0e9afd010c96bd6ce354eb888a8fe5476de905e787f04326d9e51aadc49a1495"
   },
@@ -156,13 +493,13 @@
     }
   ],
   "question": null,
-  "stage": 0,
+  "stage": 2,
   "stageTestHashes": {
-    "tools/scripts/npm-bootstrap-placeholder.test.ts": "e3f3abefac25a071054231a3a4a04e1cb869e9cc1ad9094e320404e60394d20e",
-    "tools/scripts/release-units.test.ts": "e4c0eea7f6d8376a581b46a7c047309d37cf0815e27e3e8a8f5ea7e76eeeca85",
+    "tools/scripts/npm-bootstrap-placeholder.test.ts": "276320edac816ced7e52c4ba6c19b056c81f6b3aea85d4ddae7767558488bc15",
+    "tools/scripts/release-units.test.ts": "1dcb7f51d96ffa709e0bfac4e461223bf538e5457941c2182351cde1eabd9957",
     "tools/scripts/release-workflow-units.test.ts": "7a85ba886eaed3f76efdd2c6cef3aee723451b6bfc9b8d87915bbd94d2fc6394",
-    "tools/scripts/repository-guide.test.ts": "bde04db36ecd07838c676551e4cea8ad25e1ab0ce6c00fdbc9ae53bc40cac425",
+    "tools/scripts/repository-guide.test.ts": "b52679ec399042df7e746f5eda0965532b31efc3ea8cf6d3654f4abfbf4d4be8",
     "tools/scripts/workflows.test.ts": "ee839b1aea4b4a2c1b876e2dab1454533b57289a967b65dc5cf566c17a80e625"
   },
-  "status": "active"
+  "status": "done"
 }
