@@ -10,7 +10,7 @@ import {
   writeKnowledgeEntry,
 } from "../../src/services/store";
 import { addNote, completeStage, startTask } from "../../src/services/workflow";
-import { type AriResult, CLI_ENTRY, cliEnv } from "../helpers/cli";
+import { type AriResult, CLI_ENTRY, cliEnv, exitCodeOf } from "../helpers/cli";
 import { exitFrom } from "../helpers/errors";
 import type { TestRepo } from "../helpers/git-repo";
 import { AT, type ContractFields, clock, readyContract } from "../helpers/tasks";
@@ -21,7 +21,7 @@ export function ari(repo: TestRepo, ...argv: string[]): AriResult {
     env: cliEnv(repo),
     stdin: "ignore",
   });
-  return { exitCode: child.exitCode, stderr: child.stderr.toString(), stdout: child.stdout.toString() };
+  return { exitCode: exitCodeOf(child), stderr: child.stderr.toString(), stdout: child.stdout.toString() };
 }
 
 export function ariJson<T>(repo: TestRepo, ...argv: string[]): { exitCode: number; data: T; stderr: string } {

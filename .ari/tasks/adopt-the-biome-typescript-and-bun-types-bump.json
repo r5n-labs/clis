@@ -1,0 +1,528 @@
+{
+  "approvals": [],
+  "attempts": 2,
+  "base": "b97c8ac1484ea3acb45c9e8aac7f95a9259c2108",
+  "contractHash": "deca56da30d3d109d19fea6a59dc8a78593e96f88786cdbf0f02d9922fa36f00",
+  "evidence": [
+    {
+      "at": "2026-12-23T19:46:38.488Z",
+      "gates": [
+        {
+          "checks": [],
+          "details": [],
+          "gate": "artifact",
+          "ok": true,
+          "summary": ".ari/designs/adopt-the-biome-typescript-and-bun-types-bump.md has 7908 bytes, 7 required sections filled, 4 criteria traced"
+        },
+        {
+          "checks": [
+            {
+              "command": "claude -p {prompt} --tools Read,Grep,Glob --permission-mode dontAsk --strict-mcp-config --model opus",
+              "durationMs": 133672,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "review:claude",
+              "ok": true,
+              "outputSha256": "b1f6db2a0469340bd09d667ce93fdf529b9e4a9eaa6a43e66b94ef397ac02867",
+              "outputTail": "{\"verdict\":\"pass\",\"findings\":[{\"severity\":\"minor\",\"file\":\".ari/designs/adopt-the-biome-typescript-and-bun-types-bump.md\",\"line\":29,\"summary\":\"AC-2 requires the helpers to throw an error that names the signal, but the design leaves that branch untested. The `types` and `helpers` checks only exercise a normal exit, so a wrong or missing signal name would still pass. The stated reason, that a test needs a new file outside the scope, is not strictly true: `packages/ariadne/tests/services/active-pointer.test.ts` and `packages/ariadne/tests/cli/run-worktree-submodules.test.ts` are test files in scope and could hold a small `exitCodeOf` case with a self-killed child.\"},{\"severity\":\"minor\",\"file\":\".ari/tasks/name-the-signal-in-runprocesssync-and-share-exitcodeof.md\",\"line\":9,\"summary\":\"The design defers three things to this follow-up task: the shared `exitCodeOf`, naming the signal in `runProcessSync` instead of returning -1, and the test with a signal-ended child. The follow-up is still an unfilled template: AC-1 has empty text and no checks, the body is the placeholder, and every section of its design is a TODO. Apart from its title and scope, the deferred work is recorded only in this task's design. Write the criteria into the draft so the deferral is not lost.\"},{\"severity\":\"info\",\"file\":\".ari/designs/adopt-the-biome-typescript-and-bun-types-bump.md\",\"line\":35,\"summary\":\"The design narrows AC-2 to the helpers in the task's scope and excludes `runProcessSync` in `packages/core/testing/process.ts`, which also reads a `Bun.spawnSync` exit code and maps null to -1. This fits the contract, whose body names the four helpers that stop type-checking and whose scope leaves out `packages/core/testing/**`. The design states the limit openly.\"}]}",
+              "timedOut": false
+            }
+          ],
+          "details": [
+            "minor .ari/designs/adopt-the-biome-typescript-and-bun-types-bump.md:29: AC-2 requires the helpers to throw an error that names the signal, but the design leaves that branch untested. The `types` and `helpers` checks only exercise a normal exit, so a wrong or missing signal name would still pass. The stated reason, that a test needs a new file outside the scope, is not strictly true: `packages/ariadne/tests/services/active-pointer.test.ts` and `packages/ariadne/tests/cli/run-worktree-submodules.test.ts` are test files in scope and could hold a small `exitCodeOf` case with a self-killed child.",
+            "minor .ari/tasks/name-the-signal-in-runprocesssync-and-share-exitcodeof.md:9: The design defers three things to this follow-up task: the shared `exitCodeOf`, naming the signal in `runProcessSync` instead of returning -1, and the test with a signal-ended child. The follow-up is still an unfilled template: AC-1 has empty text and no checks, the body is the placeholder, and every section of its design is a TODO. Apart from its title and scope, the deferred work is recorded only in this task's design. Write the criteria into the draft so the deferral is not lost.",
+            "info .ari/designs/adopt-the-biome-typescript-and-bun-types-bump.md:35: The design narrows AC-2 to the helpers in the task's scope and excludes `runProcessSync` in `packages/core/testing/process.ts`, which also reads a `Bun.spawnSync` exit code and maps null to -1. This fits the contract, whose body names the four helpers that stop type-checking and whose scope leaves out `packages/core/testing/**`. The design states the limit openly."
+          ],
+          "gate": "review",
+          "ok": true,
+          "summary": "the review agent claude passed the change"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "1 changed file inside the scope"
+        }
+      ],
+      "stage": "design",
+      "testHashes": {
+        "packages/ariadne/tests/cli/run-worktree-submodules.test.ts": "0b5f90b91041ac24b08bc6a209f31b2280b5b62c36d92e330e755e4e17974917",
+        "packages/ariadne/tests/helpers/cli.ts": "25b532b2bd42dcb0dd7f217d2fc296da121bb124eeb87bf91fe0cf9be8d6b28f",
+        "packages/ariadne/tests/memory/helpers.ts": "0e6b8738a314e451dfd3e1e020af5737cfca31f453f0412bcd1a5ce8b4197b51",
+        "packages/ariadne/tests/services/active-pointer.test.ts": "6e3736b94f121f102212a3035aa9ad1138293fa0cef72496f7a1160a5fbb824e",
+        "packages/core/tests/helpers/demo.ts": "540fed031eeae0c8ef7da6fac43a8d296d082245aed0b48e00d5912861eef384",
+        "tools/builder/index.test.ts": "927c981a99107b351fe6221fd1c4fd381567cb865c48b27666e39b1bde1cf849"
+      },
+      "treeHash": "728240d0364f891f821b89a79e283a8d403634bc"
+    },
+    {
+      "at": "2026-12-23T21:50:32.988Z",
+      "gates": [
+        {
+          "checks": [],
+          "details": [],
+          "gate": "criteria",
+          "ok": true,
+          "summary": "4 criteria bound to existing checks"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun check",
+              "durationMs": 341,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "types",
+              "ok": true,
+              "outputSha256": "cdaa38e954e032769d72089fef11f63b5021c971c45a8c5019b68cb4e5724ea3",
+              "outputTail": "note: tsconfig.json has no files of its own. Checked the projects it references, like tsc -b.\n✓ No type errors in 1,561 files across 7 projects [1007.04ms]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test tools/builder --timeout 60000",
+              "durationMs": 13694,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "builder",
+              "ok": true,
+              "outputSha256": "0df6a681e5d6d5593c93384c63b119dcc9732da8f8ba90a6454c8000b2467d5a",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n✓ No type errors in 91 files [76.77ms]\n\ntools/builder/index.test.ts:\n✅ builder-fixture build successful (0.02 KB, 1 file)\n✓ No type errors in 92 files [86.29ms]\n✅ builder-fixture build successful (0.04 KB, 1 file)\n✓ No type errors in 91 files [68.20ms]\n<error file=\"broken.ts\" line=\"1\" column=\"14\" code=\"TS2322\">\nType 'string' is not assignable to type 'number'.\n<source>\n1 | export const count: number = \"one\";\n                 ^^^^^\n</source>\n</error>\nFound 1 error in 1 file, checked 92 files [78.47ms]\n✓ No type errors in 91 files [76.04ms]\n✅ builder-fixture build successful (0.12 KB, 1 file)\n✓ No type errors in 91 files [71.01ms]\n✅ builder-fixture build successful (0.12 KB, 1 file)\n✓ No type errors in 92 files [72.79ms]\n✅ builder-fixture build successful (0.10 KB, 1 file)\n✓ No type errors in 91 files [73.41ms]\n✅ builder-fixture build successful (0.10 KB, 1 file)\n   ⏱️  builder-fixture --version: 24.4 ms, 20.6 MB peak RSS (best of 5)\n✓ No type errors in 91 files [77.82ms]\n✅ builder-fixture build successful (0.10 KB, 1 file)\n   ⏱️  builder-fixture --version: 28.8 ms, 20.5 MB peak RSS (best of 5)\n✓ No type errors in 91 files [82.62ms]\n✅ builder-fixture build successful (0.22 KB, 1 file)\n   ⏱️  builder-fixture --version: 24.6 ms, 23.6 MB peak RSS (best of 10)\n✓ No type errors in 91 files [55.50ms]\n✅ builder-fixture build successful (0.10 KB, 1 file)\n   ⏱️  builder-fixture --version: 22.3 ms, 20.5 MB peak RSS (best of 25)\n✓ No type errors in 91 files [79.17ms]\n✅ builder-fixture build successful (0.10 KB, 1 file)\n   ⏱️  builder-fixture --version: 24.0 ms, 20.5 MB peak RSS (best of 5)\n✓ No type errors in 91 files [61.29ms]\n✅ builder-fixture build successful (0.12 KB, 1 file)\n✓ No type errors in 91 files [48.93ms]\n✅ builder-fixture build successful (0.11 KB, 1 file)\n\n 18 pass\n 0 fail\n 21 expect() calls\nRan 18 tests across 1 file. [13.67s]",
+              "timedOut": false
+            },
+            {
+              "command": "grep -q \"was ended by\" tools/builder/startup-probe.ts && grep -q \"was ended by SIG\" tools/builder/index.test.ts",
+              "durationMs": 12,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "signalled",
+              "ok": true,
+              "outputSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "outputTail": "",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/core/tests packages/ariadne/tests/memory packages/ariadne/tests/services/active-pointer.test.ts packages/ariadne/tests/cli/run-worktree-submodules.test.ts --timeout 60000",
+              "durationMs": 469842,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "helpers",
+              "ok": true,
+              "outputSha256": "93bb2f4e91641b96236cc6041a727b587093ccfb8867e3db589bd834e2fe9774",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n│\n▲  Config file corrupted at /private/var/folders/2r/wwv5746n76d079xwrrh8nvfm0000gn/T/core-config-emLhTx/config.json. Using defaults.\n│\n▲  Config file corrupted at /private/var/folders/2r/wwv5746n76d079xwrrh8nvfm0000gn/T/core-config-MC54lK/config.json. Using defaults.\n│\n▲  Config file corrupted at /private/var/folders/2r/wwv5746n76d079xwrrh8nvfm0000gn/T/core-config-ZcmlVK/config.json. Using defaults.\n│\n▲  Config file corrupted at /private/var/folders/2r/wwv5746n76d079xwrrh8nvfm0000gn/T/core-config-8cTCQw/config.json. Using defaults.\n│\n▲  Config file corrupted at /private/var/folders/2r/wwv5746n76d079xwrrh8nvfm0000gn/T/core-config-gMor3a/config.json. Using defaults.\n\n 793 pass\n 0 fail\n 2896 expect() calls\nRan 793 tests across 47 files. [469.82s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun biome check",
+              "durationMs": 1487,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "lint",
+              "ok": true,
+              "outputSha256": "2695e35bd2195b92f12d2bb452aedd83e30c2ab3f9a4165b05de421f9070c06f",
+              "outputTail": "Checked 1411 files in 1209ms. No fixes applied.",
+              "timedOut": false
+            },
+            {
+              "command": "bun install --frozen-lockfile",
+              "durationMs": 31,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "lockfile",
+              "ok": true,
+              "outputSha256": "9752a5e29293f945f111b2c1eadc2c0886edf262f1567665d7cac5e1f222f783",
+              "outputTail": "bun install v1.5.0 (9749a871a)\nResolving dependencies\nResolved, downloaded and extracted [1]\nwarn: patches/<redacted email> no longer applies (gettext-parser is now 10.0.4)\n\nChecked 45 installs across 82 packages (no changes) [11.00ms]",
+              "timedOut": false
+            },
+            {
+              "command": "bun run build",
+              "durationMs": 2122,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "build",
+              "ok": true,
+              "outputSha256": "4b2829d1ab81c37fae814abeba37edfa3446897ae142f4fff019b33cb5554062",
+              "outputTail": "$ bun --filter '*' build\n@r5n/atlas build: ✓ No type errors in 79 files [78.36ms]\n@r5n/atlas build: ✅ @r5n/atlas build successful (82.95 KB, 1 file)\n@r5n/sisyphus build: ✓ No type errors in 226 files [107.12ms]\n@r5n/hydra build: ✓ No type errors in 182 files [173.78ms]\n@r5n/ariadne build: ✓ No type errors in 673 files [196.21ms]\n@r5n/sisyphus build: ✅ @r5n/sisyphus build successful (306.73 KB, 1 file)\n@r5n/hydra build: ✅ @r5n/hydra build successful (207.58 KB, 1 file)\n@r5n/ariadne build: ✅ @r5n/ariadne build successful (803.08 KB, 1 file)\n@r5n/atlas build:    ⏱️  @r5n/atlas --version: 36.0 ms, 29.0 MB peak RSS (best of 5)\n@r5n/atlas build: Exited with code 0\n@r5n/argus build: ✓ No type errors in 292 files [115.31ms]\n@r5n/argus build: ✅ @r5n/argus build successful (1651.04 KB, 1 file)\n@r5n/sisyphus build:    ⏱️  @r5n/sisyphus --version: 41.0 ms, 30.6 MB peak RSS (best of 5)\n@r5n/hydra build:    ⏱️  @r5n/hydra --version: 41.4 ms, 30.0 MB peak RSS (best of 5)\n@r5n/hydra build: Exited with code 0\n@r5n/sisyphus build: Exited with code 0\n@r5n/argus build:    ⏱️  @r5n/argus --version: 43.3 ms, 37.4 MB peak RSS (best of 5)\n@r5n/argus build: Exited with code 0\n@r5n/ariadne build:    ⏱️  @r5n/ariadne --version: 58.8 ms, 36.0 MB peak RSS (best of 10)\n@r5n/ariadne build: Exited with code 0",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "checks",
+          "ok": true,
+          "summary": "7 of 7 checks passed"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun check",
+              "durationMs": 409,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[0]",
+              "ok": true,
+              "outputSha256": "79c8514b2855385c180929a5984be88170fd695c9f3e6bf540f4bc10b0793254",
+              "outputTail": "note: tsconfig.json has no files of its own. Checked the projects it references, like tsc -b.\n✓ No type errors in 1,561 files across 7 projects [995.32ms]",
+              "timedOut": false
+            },
+            {
+              "command": "bun biome check",
+              "durationMs": 1302,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[1]",
+              "ok": true,
+              "outputSha256": "490cc3f8179206810982586d51aaa4d522ce04122f1f3015c0e70fb5528878a5",
+              "outputTail": "Checked 1411 files in 1164ms. No fixes applied.",
+              "timedOut": false
+            },
+            {
+              "command": "bun run lint:size",
+              "durationMs": 189,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[2]",
+              "ok": true,
+              "outputSha256": "ca7fe035ef31c52b5c2942cdacb0f9956065caed6c38947f3a8499f88613e2c7",
+              "outputTail": "$ bun tools/scripts/check-file-size.ts\nChecked 1313 tracked TypeScript files; none exceeds 1000 lines.",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "invariants",
+          "ok": true,
+          "summary": "3 of 3 invariants passed"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "15 changed files inside the scope"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "locked",
+          "ok": true,
+          "summary": "5 locked files unchanged"
+        }
+      ],
+      "stage": "implement",
+      "testHashes": {
+        "packages/ariadne/tests/cli/run-worktree-submodules.test.ts": "4ed28c828d10358ca7c913ebcc8c53905b305931c2cd5338a38f33d8ea4fb3bb",
+        "packages/ariadne/tests/helpers/cli.ts": "885d23e0d7b1b6492b5380fe35872ac5412be26084bf02fc3365504d34d4c700",
+        "packages/ariadne/tests/memory/helpers.ts": "4faef2a820528f450966e37de4261b56feddd711aaf1a3a6c681cc0b4f8eda95",
+        "packages/ariadne/tests/services/active-pointer.test.ts": "06bf1ed5380047db40a8b691079b9ef7335c62ccb301d2593edef63de5f163cb",
+        "packages/core/tests/helpers/demo.ts": "db7c4f3c6fc2864336241fa91623babfa82c16b66b9ec4e18f49055eb6094e8e",
+        "tools/builder/index.test.ts": "0014b97cb2c9f7d05cc94273fa3f07397b23776f5903b82fa3604d1a363d2343"
+      },
+      "treeHash": "e29bd271b61ffc243d967fb98a2b70de4f80d9e3"
+    },
+    {
+      "at": "2026-12-24T00:55:27.082Z",
+      "gates": [
+        {
+          "checks": [
+            {
+              "command": "claude -p {prompt} --tools Read,Grep,Glob --permission-mode dontAsk --strict-mcp-config --model opus",
+              "durationMs": 49712,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "review:claude",
+              "ok": true,
+              "outputSha256": "0260c62674e5fdfe12cf4475a6b7739ae1fafcc667fb47867678db01137cd23a",
+              "outputTail": "{\"verdict\":\"pass\",\"findings\":[{\"severity\":\"minor\",\"file\":\"packages/ariadne/tests/helpers/cli.ts\",\"line\":19,\"summary\":\"AC-2 requires `exitCodeOf` to throw an error that names the signal, but no test covers that branch here or in the copy in packages/core/tests/helpers/demo.ts. The `types` and `helpers` checks only show that a normal exit still returns its code. By reading, the branch is correct, and the design defers its test to the follow-up task.\"},{\"severity\":\"minor\",\"file\":\"packages/core/tests/helpers/demo.ts\",\"line\":31,\"summary\":\"`exitCodeOf` and `ChildExit` duplicate the versions in packages/ariadne/tests/helpers/cli.ts. The shared location, `packages/core/testing/**`, is outside this task's scope, and the design defers the merge to the follow-up task.\"},{\"severity\":\"minor\",\"file\":\".ari/tasks/name-the-signal-in-runprocesssync-and-share-exitcodeof.md\",\"line\":9,\"summary\":\"The follow-up task that holds the deferred work is committed as an unfilled template: AC-1 has empty text and no checks, the body is the placeholder, and every section of its design is a TODO. Apart from the title and scope, the deferred work is described only in this task's design.\"},{\"severity\":\"info\",\"file\":\"packages/ariadne/build.ts\",\"line\":null,\"summary\":\"The last recorded `build` check failed because @r5n/ariadne started in 73.2 ms against its 60 ms budget. The same tree hash had passed earlier at 58.8 ms. The change does not look like the cause: its edits to ariadne's source only reformat types, which are erased from the bundle, and every CLI started more slowly in the failing run, which suggests a busy machine. The margin is thin, so AC-4 still needs a passing `build` run on an idle machine.\"},{\"severity\":\"info\",\"file\":\"packages/core/testing/process.ts\",\"line\":36,\"summary\":\"`runProcessSync` also reads a `Bun.spawnSync` exit code and still maps a signal-ended child to -1. Read literally, AC-2 could include it, but the contract body refers to the four test helpers that stop type-checking, and the scope excludes this file. The design states this limit openly.\"}]}",
+              "timedOut": false
+            }
+          ],
+          "details": [
+            "minor packages/ariadne/tests/helpers/cli.ts:19: AC-2 requires `exitCodeOf` to throw an error that names the signal, but no test covers that branch here or in the copy in packages/core/tests/helpers/demo.ts. The `types` and `helpers` checks only show that a normal exit still returns its code. By reading, the branch is correct, and the design defers its test to the follow-up task.",
+            "minor packages/core/tests/helpers/demo.ts:31: `exitCodeOf` and `ChildExit` duplicate the versions in packages/ariadne/tests/helpers/cli.ts. The shared location, `packages/core/testing/**`, is outside this task's scope, and the design defers the merge to the follow-up task.",
+            "minor .ari/tasks/name-the-signal-in-runprocesssync-and-share-exitcodeof.md:9: The follow-up task that holds the deferred work is committed as an unfilled template: AC-1 has empty text and no checks, the body is the placeholder, and every section of its design is a TODO. Apart from the title and scope, the deferred work is described only in this task's design.",
+            "info packages/ariadne/build.ts: The last recorded `build` check failed because @r5n/ariadne started in 73.2 ms against its 60 ms budget. The same tree hash had passed earlier at 58.8 ms. The change does not look like the cause: its edits to ariadne's source only reformat types, which are erased from the bundle, and every CLI started more slowly in the failing run, which suggests a busy machine. The margin is thin, so AC-4 still needs a passing `build` run on an idle machine.",
+            "info packages/core/testing/process.ts:36: `runProcessSync` also reads a `Bun.spawnSync` exit code and still maps a signal-ended child to -1. Read literally, AC-2 could include it, but the contract body refers to the four test helpers that stop type-checking, and the scope excludes this file. The design states this limit openly."
+          ],
+          "gate": "review",
+          "ok": true,
+          "summary": "the review agent claude passed the change"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun check",
+              "durationMs": 566,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "types",
+              "ok": true,
+              "outputSha256": "cffe1343867ed5e31fc0785cbb33b6005650a69eabf825513f70ca62fb8cc96a",
+              "outputTail": "note: tsconfig.json has no files of its own. Checked the projects it references, like tsc -b.\n✓ No type errors in 1,561 files across 7 projects [1202.39ms]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test tools/builder --timeout 60000",
+              "durationMs": 16076,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "builder",
+              "ok": true,
+              "outputSha256": "45c5a6444ad8060a95ab2901cdf8618113b7938cd9c6c8f1149b4d1d9fccf014",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n✓ No type errors in 91 files [62.07ms]\n\ntools/builder/index.test.ts:\n✅ builder-fixture build successful (0.02 KB, 1 file)\n✓ No type errors in 92 files [61.91ms]\n✅ builder-fixture build successful (0.04 KB, 1 file)\n✓ No type errors in 91 files [103.76ms]\n<error file=\"broken.ts\" line=\"1\" column=\"14\" code=\"TS2322\">\nType 'string' is not assignable to type 'number'.\n<source>\n1 | export const count: number = \"one\";\n                 ^^^^^\n</source>\n</error>\nFound 1 error in 1 file, checked 92 files [60.54ms]\n✓ No type errors in 91 files [96.63ms]\n✅ builder-fixture build successful (0.12 KB, 1 file)\n✓ No type errors in 91 files [109.83ms]\n✅ builder-fixture build successful (0.12 KB, 1 file)\n✓ No type errors in 92 files [75.47ms]\n✅ builder-fixture build successful (0.10 KB, 1 file)\n✓ No type errors in 91 files [101.42ms]\n✅ builder-fixture build successful (0.10 KB, 1 file)\n   ⏱️  builder-fixture --version: 33.8 ms, 20.7 MB peak RSS (best of 5)\n✓ No type errors in 91 files [68.78ms]\n✅ builder-fixture build successful (0.10 KB, 1 file)\n   ⏱️  builder-fixture --version: 31.0 ms, 20.7 MB peak RSS (best of 5)\n✓ No type errors in 91 files [103.63ms]\n✅ builder-fixture build successful (0.22 KB, 1 file)\n   ⏱️  builder-fixture --version: 27.6 ms, 23.2 MB peak RSS (best of 10)\n✓ No type errors in 91 files [97.39ms]\n✅ builder-fixture build successful (0.10 KB, 1 file)\n   ⏱️  builder-fixture --version: 26.5 ms, 20.7 MB peak RSS (best of 25)\n✓ No type errors in 91 files [80.69ms]\n✅ builder-fixture build successful (0.10 KB, 1 file)\n   ⏱️  builder-fixture --version: 28.2 ms, 20.7 MB peak RSS (best of 5)\n✓ No type errors in 91 files [66.91ms]\n✅ builder-fixture build successful (0.12 KB, 1 file)\n✓ No type errors in 91 files [63.31ms]\n✅ builder-fixture build successful (0.11 KB, 1 file)\n\n 18 pass\n 0 fail\n 21 expect() calls\nRan 18 tests across 1 file. [16.05s]",
+              "timedOut": false
+            },
+            {
+              "command": "grep -q \"was ended by\" tools/builder/startup-probe.ts && grep -q \"was ended by SIG\" tools/builder/index.test.ts",
+              "durationMs": 32,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "signalled",
+              "ok": true,
+              "outputSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "outputTail": "",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/core/tests packages/ariadne/tests/memory packages/ariadne/tests/services/active-pointer.test.ts packages/ariadne/tests/cli/run-worktree-submodules.test.ts --timeout 60000",
+              "durationMs": 463150,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "helpers",
+              "ok": true,
+              "outputSha256": "baeeca5b1970fc045a3debb1dfdc698b348c471d695af017a3741b357ee58e16",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n│\n▲  Config file corrupted at /private/var/folders/2r/wwv5746n76d079xwrrh8nvfm0000gn/T/core-config-bKaARK/config.json. Using defaults.\n│\n▲  Config file corrupted at /private/var/folders/2r/wwv5746n76d079xwrrh8nvfm0000gn/T/core-config-djhVIQ/config.json. Using defaults.\n│\n▲  Config file corrupted at /private/var/folders/2r/wwv5746n76d079xwrrh8nvfm0000gn/T/core-config-XnyQD3/config.json. Using defaults.\n│\n▲  Config file corrupted at /private/var/folders/2r/wwv5746n76d079xwrrh8nvfm0000gn/T/core-config-FHeBDx/config.json. Using defaults.\n│\n▲  Config file corrupted at /private/var/folders/2r/wwv5746n76d079xwrrh8nvfm0000gn/T/core-config-Hhv6NP/config.json. Using defaults.\n\n 793 pass\n 0 fail\n 2896 expect() calls\nRan 793 tests across 47 files. [463.13s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun biome check",
+              "durationMs": 860,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "lint",
+              "ok": true,
+              "outputSha256": "44030532b045543c0fec17ca6ca99b7577aeb60cdf2b8dda7a78ab1217ee2445",
+              "outputTail": "Checked 1411 files in 719ms. No fixes applied.",
+              "timedOut": false
+            },
+            {
+              "command": "bun install --frozen-lockfile",
+              "durationMs": 22,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "lockfile",
+              "ok": true,
+              "outputSha256": "00df31c220e339d7416dbe103054ec41f3c2bd19c48c6900aedef5d48c1b4b55",
+              "outputTail": "bun install v1.5.0 (9749a871a)\nResolving dependencies\nResolved, downloaded and extracted [1]\nwarn: patches/<redacted email> no longer applies (gettext-parser is now 10.0.4)\n\nChecked 45 installs across 82 packages (no changes) [7.00ms]",
+              "timedOut": false
+            },
+            {
+              "command": "bun run build",
+              "durationMs": 597,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "build",
+              "ok": true,
+              "outputSha256": "4c56811de7c659623a1a2440916fd5c38d55481cc86990dd7bfea8a80a99dfbf",
+              "outputTail": "$ bun --filter '*' build\n@r5n/atlas build: ✓ No type errors in 79 files [72.18ms]\n@r5n/hydra build: ✓ No type errors in 182 files [112.47ms]\n@r5n/sisyphus build: ✓ No type errors in 226 files [109.40ms]\n@r5n/atlas build: ✅ @r5n/atlas build successful (82.95 KB, 1 file)\n@r5n/ariadne build: ✓ No type errors in 673 files [154.89ms]\n@r5n/sisyphus build: ✅ @r5n/sisyphus build successful (306.73 KB, 1 file)\n@r5n/hydra build: ✅ @r5n/hydra build successful (207.58 KB, 1 file)\n@r5n/ariadne build: ✅ @r5n/ariadne build successful (803.08 KB, 1 file)\n@r5n/argus build: ✓ No type errors in 292 files [67.93ms]\n@r5n/argus build: ✅ @r5n/argus build successful (1651.04 KB, 1 file)\n@r5n/atlas build:    ⏱️  @r5n/atlas --version: 27.8 ms, 29.0 MB peak RSS (best of 5)\n@r5n/atlas build: Exited with code 0\n@r5n/hydra build:    ⏱️  @r5n/hydra --version: 30.4 ms, 30.3 MB peak RSS (best of 5)\n@r5n/sisyphus build:    ⏱️  @r5n/sisyphus --version: 33.0 ms, 32.4 MB peak RSS (best of 5)\n@r5n/hydra build: Exited with code 0\n@r5n/sisyphus build: Exited with code 0\n@r5n/ariadne build:    ⏱️  @r5n/ariadne --version: 46.0 ms, 38.3 MB peak RSS (best of 5)\n@r5n/ariadne build: Exited with code 0\n@r5n/argus build:    ⏱️  @r5n/argus --version: 35.2 ms, 37.3 MB peak RSS (best of 5)\n@r5n/argus build: Exited with code 0",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "checks",
+          "ok": true,
+          "summary": "7 of 7 checks passed"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun check",
+              "durationMs": 295,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[0]",
+              "ok": true,
+              "outputSha256": "2b179744d9afa39deef82269e77bbc34dd6853885ba2d06831483c8fb127df9a",
+              "outputTail": "note: tsconfig.json has no files of its own. Checked the projects it references, like tsc -b.\n✓ No type errors in 1,561 files across 7 projects [537.48ms]",
+              "timedOut": false
+            },
+            {
+              "command": "bun biome check",
+              "durationMs": 725,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[1]",
+              "ok": true,
+              "outputSha256": "cf660175098243476ec3389ee358e11fc9801c43c4f3229d5e6afc7e1849fa1b",
+              "outputTail": "Checked 1411 files in 603ms. No fixes applied.",
+              "timedOut": false
+            },
+            {
+              "command": "bun run lint:size",
+              "durationMs": 135,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[2]",
+              "ok": true,
+              "outputSha256": "ca7fe035ef31c52b5c2942cdacb0f9956065caed6c38947f3a8499f88613e2c7",
+              "outputTail": "$ bun tools/scripts/check-file-size.ts\nChecked 1313 tracked TypeScript files; none exceeds 1000 lines.",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "invariants",
+          "ok": true,
+          "summary": "3 of 3 invariants passed"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "15 changed files inside the scope"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "locked",
+          "ok": true,
+          "summary": "5 locked files unchanged"
+        }
+      ],
+      "stage": "review",
+      "testHashes": {
+        "packages/ariadne/tests/cli/run-worktree-submodules.test.ts": "4ed28c828d10358ca7c913ebcc8c53905b305931c2cd5338a38f33d8ea4fb3bb",
+        "packages/ariadne/tests/helpers/cli.ts": "885d23e0d7b1b6492b5380fe35872ac5412be26084bf02fc3365504d34d4c700",
+        "packages/ariadne/tests/memory/helpers.ts": "4faef2a820528f450966e37de4261b56feddd711aaf1a3a6c681cc0b4f8eda95",
+        "packages/ariadne/tests/services/active-pointer.test.ts": "06bf1ed5380047db40a8b691079b9ef7335c62ccb301d2593edef63de5f163cb",
+        "packages/core/tests/helpers/demo.ts": "db7c4f3c6fc2864336241fa91623babfa82c16b66b9ec4e18f49055eb6094e8e",
+        "tools/builder/index.test.ts": "0014b97cb2c9f7d05cc94273fa3f07397b23776f5903b82fa3604d1a363d2343"
+      },
+      "treeHash": "e29bd271b61ffc243d967fb98a2b70de4f80d9e3"
+    }
+  ],
+  "gatesHash": "8df452e3eacb7c84eaedfe04a1f297cb4f01dfcbb823373de3783173e1972122",
+  "history": [
+    {
+      "at": "2026-12-23T17:30:58.306Z",
+      "by": null,
+      "detail": null,
+      "stage": null,
+      "type": "created"
+    },
+    {
+      "at": "2026-12-23T17:48:47.096Z",
+      "by": null,
+      "detail": null,
+      "stage": null,
+      "type": "ready"
+    },
+    {
+      "at": "2026-12-23T17:48:50.367Z",
+      "by": null,
+      "detail": "b97c8ac1484ea3acb45c9e8aac7f95a9259c2108",
+      "stage": null,
+      "type": "started"
+    },
+    {
+      "at": "2026-12-23T19:46:38.488Z",
+      "by": null,
+      "detail": null,
+      "stage": "design",
+      "type": "advanced"
+    },
+    {
+      "at": "2026-12-23T20:40:00.409Z",
+      "by": null,
+      "detail": "attempt 1 of 3: checks",
+      "stage": "implement",
+      "type": "failed"
+    },
+    {
+      "at": "2026-12-23T21:50:32.988Z",
+      "by": null,
+      "detail": null,
+      "stage": "implement",
+      "type": "advanced"
+    },
+    {
+      "at": "2026-12-23T22:21:58.553Z",
+      "by": null,
+      "detail": "attempt 2 of 3: checks",
+      "stage": "review",
+      "type": "failed"
+    },
+    {
+      "at": "2026-12-24T00:55:27.082Z",
+      "by": null,
+      "detail": null,
+      "stage": "review",
+      "type": "done"
+    }
+  ],
+  "id": "adopt-the-biome-typescript-and-bun-types-bump",
+  "journalStats": {
+    "check": 5,
+    "context": 2,
+    "done": 5,
+    "failedAttempts": 2,
+    "foldedDigest": 142318182195521
+  },
+  "knowledgeUsed": [
+    "a-contract-scope-glob-such-as",
+    "a-submodule-repository-that-git-keeps",
+    "a-test-that-fails-once-on",
+    "a-test-that-sigkills-an-ari",
+    "agent-edit-and-shell-tools-can",
+    "an-embedded-repository-without-a-commit",
+    "an-interrupt-regression-test-for-ari",
+    "ari-cannot-tell-who-sent-a",
+    "ari-check-json-does-not-refuse",
+    "ari-covers-the-run-loop-task",
+    "ari-verify-all-attests-a-signature",
+    "ari-verify-base-and-all-report-2",
+    "ari-verify-base-full-commit-sha",
+    "ariadne-s-editjson-and-cli-core",
+    "before-merging-a-release-pr-check",
+    "bun-does-not-order-the-exit",
+    "bun-resolves-a-relative-preload-in",
+    "commits-and-pull-requests-carry-no",
+    "docs-cannot-backtick-the-ari-verify",
+    "mutation-checks-of-git-or-release",
+    "no-source-or-test-file-may",
+    "only-ari-s-state-and-configuration",
+    "run-notify-de-duplicates-task-events",
+    "run-the-whole-ariadne-suite-with",
+    "sisyphus-releases-a-package-for-any",
+    "sisyphus-treats-a-commit-with-a",
+    "spend-agents-last-run-bun-check",
+    "tests-reach-the-typed-confirmation-of",
+    "the-claude-review-agent-sometimes-prints",
+    "the-configured-design-stage-review-agent",
+    "the-interminal-helper-in-tests-helpers",
+    "to-kill-an-ari-run-between",
+    "to-pin-which-commands-ari-verify",
+    "verify-forgery-test-ts-pins-the",
+    "when-a-piece-of-work-is",
+    "with-run-notify-set-ari-run",
+    "workflow-step-scripts-in-github-workflows"
+  ],
+  "lastFailure": null,
+  "lockHashes": {
+    "packages/argus/build.ts": "fb03236fb290544e96c708768aa167c9df27a5b1535df96d80b8fa92c86db474",
+    "packages/ariadne/build.ts": "a1ff1042850c1d972348b5f76aade89cc02ea603161ae06547e8aeed8b90fece",
+    "packages/atlas/build.ts": "db8ba2e3213b06ce05966e85bd34b05a1eba3ada743b78952ad7f39d558f9a25",
+    "packages/hydra/build.ts": "ee5d6fbccd6f66a4cfd3baff3a1574ed3978dbc311f7ab56b4c033b4267b8971",
+    "packages/sisyphus/build.ts": "f9383be409e11d70a53b61838ed1b25bc76b2a7e3e738cce16dca0eae0cc80c7"
+  },
+  "notes": [],
+  "question": null,
+  "stage": 2,
+  "stageTestHashes": {
+    "packages/ariadne/tests/cli/run-worktree-submodules.test.ts": "4ed28c828d10358ca7c913ebcc8c53905b305931c2cd5338a38f33d8ea4fb3bb",
+    "packages/ariadne/tests/helpers/cli.ts": "885d23e0d7b1b6492b5380fe35872ac5412be26084bf02fc3365504d34d4c700",
+    "packages/ariadne/tests/memory/helpers.ts": "4faef2a820528f450966e37de4261b56feddd711aaf1a3a6c681cc0b4f8eda95",
+    "packages/ariadne/tests/services/active-pointer.test.ts": "06bf1ed5380047db40a8b691079b9ef7335c62ccb301d2593edef63de5f163cb",
+    "packages/core/tests/helpers/demo.ts": "db7c4f3c6fc2864336241fa91623babfa82c16b66b9ec4e18f49055eb6094e8e",
+    "tools/builder/index.test.ts": "0014b97cb2c9f7d05cc94273fa3f07397b23776f5903b82fa3604d1a363d2343"
+  },
+  "status": "done"
+}

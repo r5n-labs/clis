@@ -1,6 +1,6 @@
 import { join } from "node:path";
 import { array, number, object, string } from "banditypes";
-import type { ProbeReport } from "./startup-probe";
+import { describeExit, type ProbeReport } from "./startup-probe";
 
 const BYTES_PER_KB = 1024;
 const STARTUP_SAMPLES = 5;
@@ -24,7 +24,7 @@ type StartupMeasurement = StartupSample & { samples: number };
 
 const probeSampleSchema = object({ rssMb: number(), startupMs: number() });
 const probeReportSchema = object({ samples: array(probeSampleSchema) }).or(
-  object({ failure: object({ exitCode: number(), stderr: string() }) }),
+  object({ failure: object({ exit: string(), stderr: string() }) }),
 );
 
 function cliBanner(banner: string | undefined): string {
@@ -40,13 +40,13 @@ function sampleStartup(main: string): StartupSample[] {
   });
   if (!probe.success) {
     throw new Error(
-      `Startup check failed: the startup probe for ${main} exited with ${probe.exitCode}\n${probe.stderr.toString()}`,
+      `Startup check failed: the startup probe for ${main} ${describeExit(probe)}\n${probe.stderr.toString()}`,
     );
   }
   const report = probeReport(probe.stdout.toString(), main);
   if ("failure" in report) {
-    const { exitCode, stderr } = report.failure;
-    throw new Error(`Startup check failed: bun ${main} --version exited with ${exitCode}\n${stderr}`);
+    const { exit, stderr } = report.failure;
+    throw new Error(`Startup check failed: bun ${main} --version ${exit}\n${stderr}`);
   }
   return report.samples;
 }
