@@ -1,0 +1,304 @@
+{
+  "approvals": [],
+  "attempts": 0,
+  "base": "a4dd7baa15342606f5fcafd17deb23a335ba6ad7",
+  "contractHash": "c5539b2846f96f6e13c2702888cd16eb6791fa0d2399db20114c89cf81127bb4",
+  "evidence": [
+    {
+      "at": "2026-12-24T11:29:56.203Z",
+      "gates": [
+        {
+          "checks": [],
+          "details": [],
+          "gate": "artifact",
+          "ok": true,
+          "summary": ".ari/designs/place-the-test-timeout-guide-entry-where-develop.md has 3198 bytes, 7 required sections filled, 1 criterion traced"
+        },
+        {
+          "checks": [
+            {
+              "command": "claude -p {prompt} --tools Read,Grep,Glob --permission-mode dontAsk --strict-mcp-config --model opus",
+              "durationMs": 27868,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "review:claude",
+              "ok": true,
+              "outputSha256": "8e76529ee54fe0c9291323975ae572b16bdc0e4bf7a8e6702fc68d11d5745555",
+              "outputTail": "{\"verdict\":\"pass\",\"findings\":[{\"severity\":\"minor\",\"file\":\".ari/tasks/place-the-test-timeout-guide-entry-where-develop.md\",\"line\":14,\"summary\":\"The only check for AC-1 (`guides`) already passes on the base: `repository-guide.test.ts:74` finds the entry by its prefix, so it proves neither the new position nor that no other line changed. The design says that position does not matter to the test, but not that AC-1 therefore rests on manual review. At the implement and review stages, confirm it with `git diff a4dd7baa -- tools/AGENTS.md` (one moved line) and `git merge-tree --write-tree HEAD origin/develop`.\"},{\"severity\":\"info\",\"file\":\"tools/AGENTS.md\",\"line\":26,\"summary\":\"The entry still stands between `scripts/release-units.ts` and `scripts/npm-bootstrap-placeholder.ts`, as expected at the design stage. The planned place, straight after `scripts/check-file-size.ts` (line 22), leaves the `github/setup` and `github/blood` entries between it and the lines that the design says develop rewrote, so the approach is sound. The trial merge result was not re-run in this review.\"}]}",
+              "timedOut": false
+            }
+          ],
+          "details": [
+            "minor .ari/tasks/place-the-test-timeout-guide-entry-where-develop.md:14: The only check for AC-1 (`guides`) already passes on the base: `repository-guide.test.ts:74` finds the entry by its prefix, so it proves neither the new position nor that no other line changed. The design says that position does not matter to the test, but not that AC-1 therefore rests on manual review. At the implement and review stages, confirm it with `git diff a4dd7baa -- tools/AGENTS.md` (one moved line) and `git merge-tree --write-tree HEAD origin/develop`.",
+            "info tools/AGENTS.md:26: The entry still stands between `scripts/release-units.ts` and `scripts/npm-bootstrap-placeholder.ts`, as expected at the design stage. The planned place, straight after `scripts/check-file-size.ts` (line 22), leaves the `github/setup` and `github/blood` entries between it and the lines that the design says develop rewrote, so the approach is sound. The trial merge result was not re-run in this review."
+          ],
+          "gate": "review",
+          "ok": true,
+          "summary": "the review agent claude passed the change"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "0 changed files inside the scope"
+        }
+      ],
+      "stage": "design",
+      "testHashes": {},
+      "treeHash": "35295ea2cd334b4c1aa7cd69c9d17d5aa68194ec"
+    },
+    {
+      "at": "2026-12-24T11:30:13.672Z",
+      "gates": [
+        {
+          "checks": [],
+          "details": [],
+          "gate": "criteria",
+          "ok": true,
+          "summary": "1 criterion bound to existing checks"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun test tools/scripts/repository-guide.test.ts --timeout 30000",
+              "durationMs": 91,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "guides",
+              "ok": true,
+              "outputSha256": "80be6159839f6d7a3819df4c812ac3f5c29f74bab5bb534ffe9a9a9321c83f0d",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n\n 16 pass\n 0 fail\n 70 expect() calls\nRan 16 tests across 1 file. [44.00ms]",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "checks",
+          "ok": true,
+          "summary": "1 of 1 check passed"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun check",
+              "durationMs": 961,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[0]",
+              "ok": true,
+              "outputSha256": "dfcb367b71ffa3a51b64cc7a508edfc35b4111c253aca9bcc14ba81a2ef5f85d",
+              "outputTail": "note: tsconfig.json has no files of its own. Checked the projects it references, like tsc -b.\n✓ No type errors in 1,652 files across 7 projects [1.90s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun biome check",
+              "durationMs": 5986,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[1]",
+              "ok": true,
+              "outputSha256": "5127131ddd16012edca687c256bfed6274d86da3f02af13d1befc72bac5579e0",
+              "outputTail": "Checked 1501 files in 5s. No fixes applied.",
+              "timedOut": false
+            },
+            {
+              "command": "bun run lint:size",
+              "durationMs": 855,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[2]",
+              "ok": true,
+              "outputSha256": "3139121e5d16f8c3c423b5e053221e1d56c984975d353dc4d58b38234dcfbebb",
+              "outputTail": "$ bun tools/scripts/check-file-size.ts\nChecked 1399 tracked TypeScript files; none exceeds 1000 lines.",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "invariants",
+          "ok": true,
+          "summary": "3 of 3 invariants passed"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "1 changed file inside the scope"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "locked",
+          "ok": true,
+          "summary": "2 locked files unchanged"
+        }
+      ],
+      "stage": "implement",
+      "testHashes": {},
+      "treeHash": "9fa28c4dc77099b1a5e32027f4d0a62a5fb3e435"
+    },
+    {
+      "at": "2026-12-24T11:30:46.584Z",
+      "gates": [
+        {
+          "checks": [
+            {
+              "command": "claude -p {prompt} --tools Read,Grep,Glob --permission-mode dontAsk --strict-mcp-config --model opus",
+              "durationMs": 18236,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "review:claude",
+              "ok": true,
+              "outputSha256": "6ee3b90a5109834f40f7494902b7c3f6b13108f31cb80315a3559cb1ef2fc56c",
+              "outputTail": "{\"verdict\":\"pass\",\"findings\":[]}",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "review",
+          "ok": true,
+          "summary": "the review agent claude passed the change"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun test tools/scripts/repository-guide.test.ts --timeout 30000",
+              "durationMs": 87,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "guides",
+              "ok": true,
+              "outputSha256": "fb5f306b817f7c0463c83e48c2e5eda08ad1b0eab5f5fe05b923f7ffb45ef832",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n\n 16 pass\n 0 fail\n 70 expect() calls\nRan 16 tests across 1 file. [39.00ms]",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "checks",
+          "ok": true,
+          "summary": "1 of 1 check passed"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun check",
+              "durationMs": 823,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[0]",
+              "ok": true,
+              "outputSha256": "2c4b405e8804611f841e1b53d3fee1c84375412a70e968d8360e5ee6ddb0f03d",
+              "outputTail": "note: tsconfig.json has no files of its own. Checked the projects it references, like tsc -b.\n✓ No type errors in 1,652 files across 7 projects [1455.78ms]",
+              "timedOut": false
+            },
+            {
+              "command": "bun biome check",
+              "durationMs": 3090,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[1]",
+              "ok": true,
+              "outputSha256": "4779214fe9c732f46b5ba5da7c477ef0f7d7a4c1e82acba50fc39f7124c51c14",
+              "outputTail": "Checked 1501 files in 2s. No fixes applied.",
+              "timedOut": false
+            },
+            {
+              "command": "bun run lint:size",
+              "durationMs": 428,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[2]",
+              "ok": true,
+              "outputSha256": "3139121e5d16f8c3c423b5e053221e1d56c984975d353dc4d58b38234dcfbebb",
+              "outputTail": "$ bun tools/scripts/check-file-size.ts\nChecked 1399 tracked TypeScript files; none exceeds 1000 lines.",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "invariants",
+          "ok": true,
+          "summary": "3 of 3 invariants passed"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "1 changed file inside the scope"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "locked",
+          "ok": true,
+          "summary": "2 locked files unchanged"
+        }
+      ],
+      "stage": "review",
+      "testHashes": {},
+      "treeHash": "9fa28c4dc77099b1a5e32027f4d0a62a5fb3e435"
+    }
+  ],
+  "gatesHash": "8df452e3eacb7c84eaedfe04a1f297cb4f01dfcbb823373de3783173e1972122",
+  "history": [
+    {
+      "at": "2026-12-24T11:29:02.632Z",
+      "by": null,
+      "detail": null,
+      "stage": null,
+      "type": "created"
+    },
+    {
+      "at": "2026-12-24T11:29:18.689Z",
+      "by": null,
+      "detail": null,
+      "stage": null,
+      "type": "ready"
+    },
+    {
+      "at": "2026-12-24T11:29:18.930Z",
+      "by": null,
+      "detail": "a4dd7baa15342606f5fcafd17deb23a335ba6ad7",
+      "stage": null,
+      "type": "started"
+    },
+    {
+      "at": "2026-12-24T11:29:56.203Z",
+      "by": null,
+      "detail": null,
+      "stage": "design",
+      "type": "advanced"
+    },
+    {
+      "at": "2026-12-24T11:30:13.672Z",
+      "by": null,
+      "detail": null,
+      "stage": "implement",
+      "type": "advanced"
+    },
+    {
+      "at": "2026-12-24T11:30:46.584Z",
+      "by": null,
+      "detail": null,
+      "stage": "review",
+      "type": "done"
+    }
+  ],
+  "id": "place-the-test-timeout-guide-entry-where-develop",
+  "journalStats": {
+    "done": 3,
+    "failedAttempts": 0,
+    "foldedDigest": 84567450488130
+  },
+  "knowledgeUsed": [],
+  "lastFailure": null,
+  "lockHashes": {
+    "tools/scripts/repository-guide.test.ts": "5ddbc06548fe11df333f9b3d711d4903632111cf61ed2550899b85cc3f47bbcb",
+    "tools/scripts/test-timeout.test.ts": "ddb972e99f5af209cbb2a8064e5646a227e4fea5c8aa66439e8c7aa6ffd6edd2"
+  },
+  "notes": [],
+  "question": null,
+  "stage": 2,
+  "stageTestHashes": {},
+  "status": "done"
+}

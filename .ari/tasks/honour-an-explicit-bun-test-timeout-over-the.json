@@ -1,0 +1,371 @@
+{
+  "approvals": [],
+  "attempts": 1,
+  "base": "bfbb1175d552f55fa980ac4c54a9a438ab209929",
+  "contractHash": "20ca37ecf31c6727524549582672d83ad4c136f158c0469c416f96bd224c3bc3",
+  "evidence": [
+    {
+      "at": "2026-12-24T09:45:13.304Z",
+      "gates": [
+        {
+          "checks": [],
+          "details": [],
+          "gate": "artifact",
+          "ok": true,
+          "summary": ".ari/designs/honour-an-explicit-bun-test-timeout-over-the.md has 9041 bytes, 7 required sections filled, 5 criteria traced"
+        },
+        {
+          "checks": [
+            {
+              "command": "claude -p {prompt} --tools Read,Grep,Glob --permission-mode dontAsk --strict-mcp-config --model opus",
+              "durationMs": 59355,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "review:claude",
+              "ok": true,
+              "outputSha256": "a6d4a0c026ff6e0a8ee67c53c7dd419b1ae783fab3679c314e70daf82bee4335",
+              "outputTail": "{\"verdict\":\"pass\",\"findings\":[{\"severity\":\"info\",\"file\":\".ari/designs/honour-an-explicit-bun-test-timeout-over-the.md\",\"line\":49,\"summary\":\"The one-process case without --timeout takes at least 11 s (6 s for the first file, then 5 s until the second is stopped), and each parallel 30 s case takes at least 6 s. CI and `bun run test` use `--timeout 30000`, which this change now enforces, so give each fixture run its own test. Grouping several in one test could exceed 30 s on a loaded runner, even though the contract's own check allows 120 s.\"}]}",
+              "timedOut": false
+            }
+          ],
+          "details": [
+            "info .ari/designs/honour-an-explicit-bun-test-timeout-over-the.md:49: The one-process case without --timeout takes at least 11 s (6 s for the first file, then 5 s until the second is stopped), and each parallel 30 s case takes at least 6 s. CI and `bun run test` use `--timeout 30000`, which this change now enforces, so give each fixture run its own test. Grouping several in one test could exceed 30 s on a loaded runner, even though the contract's own check allows 120 s."
+          ],
+          "gate": "review",
+          "ok": true,
+          "summary": "the review agent claude passed the change"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "0 changed files inside the scope"
+        }
+      ],
+      "stage": "design",
+      "testHashes": {
+        "test-setup.ts": "8b3dd4c2a6396f8d24be32daac40db20345395d69f7b93e74990a6152721cf2c",
+        "tools/scripts/repository-guide.test.ts": "c3ae5871febd8b929b5d1d5badb528b219f16881c45fc3ee9040ccf1957fe2d2"
+      },
+      "treeHash": "f01067d56ac620d410f67e2a0015826aec6af3b6"
+    },
+    {
+      "at": "2026-12-24T09:49:33.051Z",
+      "gates": [
+        {
+          "checks": [],
+          "details": [],
+          "gate": "criteria",
+          "ok": true,
+          "summary": "5 criteria bound to existing checks"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun test tools/scripts/test-timeout.test.ts --timeout 120000",
+              "durationMs": 28188,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "timeout",
+              "ok": true,
+              "outputSha256": "a30ab75f47d9f423bb56b0396f472aa697fbaaf060debfefd37ed224834e7c6b",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n\n 6 pass\n 0 fail\n 14 expect() calls\nRan 6 tests across 1 file. [28.16s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test tools/scripts/repository-guide.test.ts --timeout 30000",
+              "durationMs": 275,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "guides",
+              "ok": true,
+              "outputSha256": "d299f896e545ad28c04bea1504385f5bcfad7b051d11d8456122d079adb282e7",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n\n 16 pass\n 0 fail\n 67 expect() calls\nRan 16 tests across 1 file. [101.00ms]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test tools/scripts/test-guard.test.ts tools/scripts/workflows.test.ts --timeout 120000",
+              "durationMs": 19270,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "preload",
+              "ok": true,
+              "outputSha256": "38732d4e59a159168dcc785476745d5c9e9540a70898b5f770c90ab8833b3b5c",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n\n 84 pass\n 0 fail\n 323 expect() calls\nRan 84 tests across 2 files. [19.20s]",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "checks",
+          "ok": true,
+          "summary": "3 of 3 checks passed"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun check",
+              "durationMs": 509,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[0]",
+              "ok": true,
+              "outputSha256": "796b00689f7b874dfa588d512b3615d16be531544df651237771b44e46e8e247",
+              "outputTail": "note: tsconfig.json has no files of its own. Checked the projects it references, like tsc -b.\n✓ No type errors in 1,652 files across 7 projects [893.91ms]",
+              "timedOut": false
+            },
+            {
+              "command": "bun biome check",
+              "durationMs": 3152,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[1]",
+              "ok": true,
+              "outputSha256": "4779214fe9c732f46b5ba5da7c477ef0f7d7a4c1e82acba50fc39f7124c51c14",
+              "outputTail": "Checked 1501 files in 2s. No fixes applied.",
+              "timedOut": false
+            },
+            {
+              "command": "bun run lint:size",
+              "durationMs": 447,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[2]",
+              "ok": true,
+              "outputSha256": "2506a5c410fd4492577274fb8667cfd0b70005c4261bdbaa7c67a2ec316ac7ca",
+              "outputTail": "$ bun tools/scripts/check-file-size.ts\nChecked 1398 tracked TypeScript files; none exceeds 1000 lines.",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "invariants",
+          "ok": true,
+          "summary": "3 of 3 invariants passed"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "5 changed files inside the scope"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "locked",
+          "ok": true,
+          "summary": "1 locked file unchanged"
+        }
+      ],
+      "stage": "implement",
+      "testHashes": {
+        "test-setup.ts": "bf30734554cf3d40196d53bd838513dc4154250f87c4c4d804f8c182be6f72d3",
+        "tools/scripts/repository-guide.test.ts": "10561db571c585f7ae9722fc9f9ce6c6f00e66396a2c67993bc087f03756464d",
+        "tools/scripts/test-timeout.test.ts": "886390f19519704cbee78f58c074b43ea6fae11dca835b6d193f0480369fa5bc"
+      },
+      "treeHash": "177fb9bf70169ec53ddd66ca3998543a88d4b52c"
+    },
+    {
+      "at": "2026-12-24T09:56:29.312Z",
+      "gates": [
+        {
+          "checks": [
+            {
+              "command": "claude -p {prompt} --tools Read,Grep,Glob --permission-mode dontAsk --strict-mcp-config --model opus",
+              "durationMs": 52412,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "review:claude",
+              "ok": true,
+              "outputSha256": "9668ca5a67c1956cca70a8e5b8533cdb1dc853da2659463ec13bead8fabc88d9",
+              "outputTail": "{\"verdict\":\"pass\",\"findings\":[{\"severity\":\"info\",\"file\":\"test-setup.ts\",\"line\":22,\"summary\":\"The design says that an unreadable command line keeps 30 s and prints a warning, but only the /bin/ps branch does that. If /proc/self/cmdline exists and readFileSync fails, the preload throws and the test run fails. This is very unlikely for a process reading its own entry, and it is a loud failure, so it does not block the change.\"}]}",
+              "timedOut": false
+            }
+          ],
+          "details": [
+            "info test-setup.ts:22: The design says that an unreadable command line keeps 30 s and prints a warning, but only the /bin/ps branch does that. If /proc/self/cmdline exists and readFileSync fails, the preload throws and the test run fails. This is very unlikely for a process reading its own entry, and it is a loud failure, so it does not block the change."
+          ],
+          "gate": "review",
+          "ok": true,
+          "summary": "the review agent claude passed the change"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun test tools/scripts/test-timeout.test.ts --timeout 120000",
+              "durationMs": 28644,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "timeout",
+              "ok": true,
+              "outputSha256": "62371ac1c0fd74ad96dfd7be8d5ef6ac04dbc40b27d9b373aab5ad52741b8527",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n\n 6 pass\n 0 fail\n 14 expect() calls\nRan 6 tests across 1 file. [28.61s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test tools/scripts/repository-guide.test.ts --timeout 30000",
+              "durationMs": 165,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "guides",
+              "ok": true,
+              "outputSha256": "8807b5a73c9eab25b56bb0bf9625b294cd371ddf9136603688dc97a73a86c50b",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n\n 16 pass\n 0 fail\n 67 expect() calls\nRan 16 tests across 1 file. [79.00ms]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test tools/scripts/test-guard.test.ts tools/scripts/workflows.test.ts --timeout 120000",
+              "durationMs": 26357,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "preload",
+              "ok": true,
+              "outputSha256": "f7a5f931ed09e8fbb3bce63ff0b8e4aecfae8fbfe36181a17b4d0af6f17302a6",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n\n 84 pass\n 0 fail\n 323 expect() calls\nRan 84 tests across 2 files. [26.30s]",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "checks",
+          "ok": true,
+          "summary": "3 of 3 checks passed"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun check",
+              "durationMs": 1663,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[0]",
+              "ok": true,
+              "outputSha256": "d62e7cf0735d96eedebbb90c8fd36cd371d02fb4750b1ca9bfea010d4f09c0cd",
+              "outputTail": "note: tsconfig.json has no files of its own. Checked the projects it references, like tsc -b.\n✓ No type errors in 1,652 files across 7 projects [4.03s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun biome check",
+              "durationMs": 3409,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[1]",
+              "ok": true,
+              "outputSha256": "4779214fe9c732f46b5ba5da7c477ef0f7d7a4c1e82acba50fc39f7124c51c14",
+              "outputTail": "Checked 1501 files in 2s. No fixes applied.",
+              "timedOut": false
+            },
+            {
+              "command": "bun run lint:size",
+              "durationMs": 625,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[2]",
+              "ok": true,
+              "outputSha256": "2506a5c410fd4492577274fb8667cfd0b70005c4261bdbaa7c67a2ec316ac7ca",
+              "outputTail": "$ bun tools/scripts/check-file-size.ts\nChecked 1398 tracked TypeScript files; none exceeds 1000 lines.",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "invariants",
+          "ok": true,
+          "summary": "3 of 3 invariants passed"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "5 changed files inside the scope"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "locked",
+          "ok": true,
+          "summary": "1 locked file unchanged"
+        }
+      ],
+      "stage": "review",
+      "testHashes": {
+        "test-setup.ts": "bf30734554cf3d40196d53bd838513dc4154250f87c4c4d804f8c182be6f72d3",
+        "tools/scripts/repository-guide.test.ts": "10561db571c585f7ae9722fc9f9ce6c6f00e66396a2c67993bc087f03756464d",
+        "tools/scripts/test-timeout.test.ts": "cc4134607ae79b93e11bb0d96894401570d5a6980e7518bcad4a44ef99f0e2b1"
+      },
+      "treeHash": "f37e9e32c709ac649706b042a53ae9fde8e0a374"
+    }
+  ],
+  "gatesHash": "8df452e3eacb7c84eaedfe04a1f297cb4f01dfcbb823373de3783173e1972122",
+  "history": [
+    {
+      "at": "2026-12-24T09:34:17.502Z",
+      "by": null,
+      "detail": null,
+      "stage": null,
+      "type": "created"
+    },
+    {
+      "at": "2026-12-24T09:37:03.660Z",
+      "by": null,
+      "detail": null,
+      "stage": null,
+      "type": "ready"
+    },
+    {
+      "at": "2026-12-24T09:37:04.415Z",
+      "by": null,
+      "detail": "bfbb1175d552f55fa980ac4c54a9a438ab209929",
+      "stage": null,
+      "type": "started"
+    },
+    {
+      "at": "2026-12-24T09:45:13.304Z",
+      "by": null,
+      "detail": null,
+      "stage": "design",
+      "type": "advanced"
+    },
+    {
+      "at": "2026-12-24T09:49:33.051Z",
+      "by": null,
+      "detail": null,
+      "stage": "implement",
+      "type": "advanced"
+    },
+    {
+      "at": "2026-12-24T09:52:38.626Z",
+      "by": null,
+      "detail": "attempt 1 of 4: review",
+      "stage": "review",
+      "type": "failed"
+    },
+    {
+      "at": "2026-12-24T09:56:29.312Z",
+      "by": null,
+      "detail": null,
+      "stage": "review",
+      "type": "done"
+    }
+  ],
+  "id": "honour-an-explicit-bun-test-timeout-over-the",
+  "journalStats": {
+    "check": 2,
+    "done": 4,
+    "failedAttempts": 1,
+    "foldedDigest": 260280187432925
+  },
+  "knowledgeUsed": [],
+  "lastFailure": null,
+  "lockHashes": {
+    "tools/scripts/test-guard.test.ts": "d552f257247c36b28d6c9184121e090e3ade06638239dc8ef6aa162ac535d841"
+  },
+  "notes": [],
+  "question": null,
+  "stage": 2,
+  "stageTestHashes": {
+    "test-setup.ts": "bf30734554cf3d40196d53bd838513dc4154250f87c4c4d804f8c182be6f72d3",
+    "tools/scripts/repository-guide.test.ts": "10561db571c585f7ae9722fc9f9ce6c6f00e66396a2c67993bc087f03756464d",
+    "tools/scripts/test-timeout.test.ts": "cc4134607ae79b93e11bb0d96894401570d5a6980e7518bcad4a44ef99f0e2b1"
+  },
+  "status": "done"
+}
