@@ -8,7 +8,7 @@ import { commitPaths, MERGE_PARENTS, mergesOf, remergePaths, remergeSupport } fr
 import type { GateOutcome, VerifyContext } from "./context";
 import { isPushedSquash } from "./local";
 import { shortCommit } from "./record-history";
-import { type Companions, companionScopes, NO_COMPANIONS } from "./scope";
+import { type Companions, companionScopes, NO_COMPANIONS, squashTasks } from "./scope";
 
 type BlobBase = { commit: string | null; attested: string | null };
 type Blobs = Record<string, string>;
@@ -59,7 +59,7 @@ async function comparedFrom(context: VerifyContext, base: string | null, finish:
 
 function companionNote(history: TaskHistory, companions: Companions): string {
   const squash = shortCommit(history.commits?.finished ?? "");
-  return `${squash} starts and finishes ${companions.tasks + 1} tasks; locked paths that a companion's scope holds are not counted`;
+  return `${squash} ${squashTasks(companions)}; locked paths that a companion's scope holds are not counted`;
 }
 
 async function squashPair(context: VerifyContext, task: Task, finish: string, globs: readonly string[]): Promise<Pair> {
