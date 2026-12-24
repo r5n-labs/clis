@@ -1,0 +1,60 @@
+{
+  "approvals": [],
+  "attempts": 0,
+  "base": "1d9acd9efc67682e463bde58edb44395ba8a2862",
+  "contractHash": "9ec6590869fadf3129ee73890f5d6a8f25ca5f28f5f97a523b73f2798c818e23",
+  "evidence": [],
+  "gatesHash": "8df452e3eacb7c84eaedfe04a1f297cb4f01dfcbb823373de3783173e1972122",
+  "history": [
+    {
+      "at": "2026-12-24T06:59:33.834Z",
+      "by": null,
+      "detail": null,
+      "stage": null,
+      "type": "created"
+    },
+    {
+      "at": "2026-12-24T07:02:09.893Z",
+      "by": null,
+      "detail": null,
+      "stage": null,
+      "type": "ready"
+    },
+    {
+      "at": "2026-12-24T07:02:10.115Z",
+      "by": null,
+      "detail": "1d9acd9efc67682e463bde58edb44395ba8a2862",
+      "stage": null,
+      "type": "started"
+    },
+    {
+      "at": "2026-12-24T07:06:59.663Z",
+      "by": "review:claude",
+      "detail": "The reviewer asks: May ariadne's dist/ ship lazily loaded chunk files beside the one executable dist/cli.js, which changes the root guide's 'one executable file' mandate (still no runtime dependencies)? If yes, do you also accept these contract corrections: (1) AC-1 exempts the modules that the suggest hook loads on the global --help forms; (2) AC-1's 'ari next' clause is reworded, because services/workflow.ts statically imports services/gates.ts, which imports services/review/run.ts, so 'ari next' loads part of the review code unless services are restructured; (3) packages/ariadne/tests/cli/source-guards.test.ts, packages/ariadne/README.md and a place for the captured help fixture join the scope; (4) the invariant 'bun --filter @r5n/ariadne build' is removed, because .github/AGENTS.md says no contract may check a build? If no, the task is cancelled and raising the 60 ms startup budget becomes its own task.",
+      "stage": null,
+      "type": "blocked"
+    }
+  ],
+  "id": "start-ari-without-loading-every-command-s-code",
+  "journalStats": null,
+  "knowledgeUsed": [],
+  "lastFailure": null,
+  "lockHashes": {
+    "packages/ariadne/tests/cli/command-drift.test.ts": "271a4a3df5ac1395367f15c6513bf2627309694778e25411946ddef05b580e2f"
+  },
+  "notes": [
+    {
+      "at": "2026-12-24T07:07:30.163Z",
+      "promoted": false,
+      "text": "ariadne's --version cost is the size of its single-file bundle: about 0.2 M CPU instructions per minified KB to parse and instantiate code that never runs. Without splitting, Bun turns a dynamic import() into a lazy initialiser in the same file but still hoists every function and every node: built-in import to the top, so lazy-loading commands inside one file saved only about 4 % of instructions (6 % wall); a splitting build of the same lazy imports halved --version. Measure startup with hyperfine -N, which reports the instruction count, a figure that stays steady on a loaded host; wall time on this shared machine varies threefold."
+    }
+  ],
+  "question": "The reviewer asks: May ariadne's dist/ ship lazily loaded chunk files beside the one executable dist/cli.js, which changes the root guide's 'one executable file' mandate (still no runtime dependencies)? If yes, do you also accept these contract corrections: (1) AC-1 exempts the modules that the suggest hook loads on the global --help forms; (2) AC-1's 'ari next' clause is reworded, because services/workflow.ts statically imports services/gates.ts, which imports services/review/run.ts, so 'ari next' loads part of the review code unless services are restructured; (3) packages/ariadne/tests/cli/source-guards.test.ts, packages/ariadne/README.md and a place for the captured help fixture join the scope; (4) the invariant 'bun --filter @r5n/ariadne build' is removed, because .github/AGENTS.md says no contract may check a build? If no, the task is cancelled and raising the 60 ms startup budget becomes its own task.",
+  "stage": 0,
+  "stageTestHashes": {
+    "packages/ariadne/tests/cli/help.test.ts": "5aea14af1f599933ec6613049484853b64bb127cd0067eeaa76faa2c3dd7a2d6",
+    "packages/ariadne/tests/cli/suggestions.test.ts": "59eb8fc6247da60da15bde5ed863935a0136b5eb008536c313463390255af2a2",
+    "tools/builder/index.test.ts": "6b68a5d420c128cf6077bee618296a896566f8193d04a1327eb193273ef0b104"
+  },
+  "status": "blocked"
+}
