@@ -1,0 +1,449 @@
+{
+  "approvals": [],
+  "attempts": 0,
+  "base": "6aa86524f8f20669ebb30f44797820c79c9b737f",
+  "contractHash": "18247a97277559db24ab3a8495d15de81edab8c26d10f680b96e104df2a53c93",
+  "evidence": [
+    {
+      "at": "2026-12-21T22:45:55.515Z",
+      "gates": [
+        {
+          "checks": [],
+          "details": [],
+          "gate": "artifact",
+          "ok": true,
+          "summary": ".ari/designs/resolve-user-homes-in-one-place-lock-receipt.md has 7873 bytes, 7 required sections filled, 5 criteria traced"
+        },
+        {
+          "checks": [
+            {
+              "command": "claude -p {prompt} --tools Read,Grep,Glob --permission-mode dontAsk --strict-mcp-config --model opus",
+              "durationMs": 67595,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "review:claude",
+              "ok": true,
+              "outputSha256": "1697c25b8c941cdda954d9c5f829c64e5a1033ca966758b1161200032b9c44dc",
+              "outputTail": "```json\n{\"verdict\":\"pass\",\"findings\":[{\"severity\":\"minor\",\"file\":\".ari/designs/resolve-user-homes-in-one-place-lock-receipt.md\",\"line\":41,\"summary\":\"AC-1 says a relative variable is resolved to an absolute path. The Decision applies that only to CLAUDE_CONFIG_DIR, CODEX_HOME and COPILOT_HOME, and userHome returns env.HOME exactly as given. Either resolve a relative HOME and GEMINI_CLI_HOME too, or say that HOME is passed through unchanged (as trust/record.ts does) and pin that choice in user-paths.test.ts.\"},{\"severity\":\"minor\",\"file\":\".ari/designs/resolve-user-homes-in-one-place-lock-receipt.md\",\"line\":48,\"summary\":\"'A no-op write still returns early without a lock' means the store is read once outside the lock to spot the no-op, then read again inside withFileLock for the real change. The design should say this, so no one does the merge with the read taken outside the lock and brings back the lost-update race. The early return should come before the mkdir of the receipts directory, so an uninstall that forgets nothing still writes nothing.\"},{\"severity\":\"info\",\"file\":\"packages/ariadne/src/services/hooks/projects.ts\",\"line\":44,\"summary\":\"The pre-check gives the same result as the loop. governingDirectory adds a project only for a candidate whose .git and .ari both exist (line 47 filters for .git, line 52 checks .ari), and isSeparate can only stop the loop early. projectOf, and so opened(), is reached only on that same path, so gitProblem also behaves the same. The only change is that a missing or failing git no longer produces a fault where no ancestor holds .ari, so session-start returns ALLOW where it used to return a state fault. That is acceptable.\"},{\"severity\":\"info\",\"file\":\"packages/ariadne/src/services/hooks/settings-keys.ts\",\"line\":58,\"summary\":\"settings-keys.ts writeReceipts does its own unlocked read-modify-write of a receipt file. It is outside this task's scope and its contract, and it is not the user receipt store. A later user-scope task that writes key receipts under ~/.ari should put it under the same lock.\"},{\"severity\":\"info\",\"file\":null,\"line\":null,\"summary\":\"The design matches the code it relies on. Core's index exports withFileLock, it is synchronous, and that suits the synchronous writeReceipt. tests/helpers/run-queue.ts gitShim and shimmedEnv exist. With no project, the session-start and before-shell paths start git only through projectFinder: hooksWithoutState, ariStateAbove and repositoryRootOf use existsSync only, and runGit in write-policy.ts runs only for governed projects. The agent-home rules match docs/agents-user-scope.md, and the scope list covers every file that the Decision changes.\"}]}\n```",
+              "timedOut": false
+            }
+          ],
+          "details": [
+            "minor .ari/designs/resolve-user-homes-in-one-place-lock-receipt.md:41: AC-1 says a relative variable is resolved to an absolute path. The Decision applies that only to CLAUDE_CONFIG_DIR, CODEX_HOME and COPILOT_HOME, and userHome returns env.HOME exactly as given. Either resolve a relative HOME and GEMINI_CLI_HOME too, or say that HOME is passed through unchanged (as trust/record.ts does) and pin that choice in user-paths.test.ts.",
+            "minor .ari/designs/resolve-user-homes-in-one-place-lock-receipt.md:48: 'A no-op write still returns early without a lock' means the store is read once outside the lock to spot the no-op, then read again inside withFileLock for the real change. The design should say this, so no one does the merge with the read taken outside the lock and brings back the lost-update race. The early return should come before the mkdir of the receipts directory, so an uninstall that forgets nothing still writes nothing.",
+            "info packages/ariadne/src/services/hooks/projects.ts:44: The pre-check gives the same result as the loop. governingDirectory adds a project only for a candidate whose .git and .ari both exist (line 47 filters for .git, line 52 checks .ari), and isSeparate can only stop the loop early. projectOf, and so opened(), is reached only on that same path, so gitProblem also behaves the same. The only change is that a missing or failing git no longer produces a fault where no ancestor holds .ari, so session-start returns ALLOW where it used to return a state fault. That is acceptable.",
+            "info packages/ariadne/src/services/hooks/settings-keys.ts:58: settings-keys.ts writeReceipts does its own unlocked read-modify-write of a receipt file. It is outside this task's scope and its contract, and it is not the user receipt store. A later user-scope task that writes key receipts under ~/.ari should put it under the same lock.",
+            "info: The design matches the code it relies on. Core's index exports withFileLock, it is synchronous, and that suits the synchronous writeReceipt. tests/helpers/run-queue.ts gitShim and shimmedEnv exist. With no project, the session-start and before-shell paths start git only through projectFinder: hooksWithoutState, ariStateAbove and repositoryRootOf use existsSync only, and runGit in write-policy.ts runs only for governed projects. The agent-home rules match docs/agents-user-scope.md, and the scope list covers every file that the Decision changes."
+          ],
+          "gate": "review",
+          "ok": true,
+          "summary": "the review agent claude passed the change"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "0 changed files inside the scope"
+        }
+      ],
+      "stage": "design",
+      "testHashes": {
+        "packages/ariadne/tests/helpers/cli.ts": "25b532b2bd42dcb0dd7f217d2fc296da121bb124eeb87bf91fe0cf9be8d6b28f",
+        "test-setup.ts": "aaa2b7533cd2aee6462ed85cbf4d8997c79ad7c63120822134508cf3cf4dffbb"
+      },
+      "treeHash": "14d6c129892d93676393d655a761a3dcb6e60452"
+    },
+    {
+      "at": "2026-12-22T00:06:17.721Z",
+      "gates": [
+        {
+          "checks": [],
+          "details": [],
+          "gate": "criteria",
+          "ok": true,
+          "summary": "5 criteria bound to existing checks"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun test packages/ariadne/tests/services/user-paths.test.ts --timeout 30000",
+              "durationMs": 238,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "paths",
+              "ok": true,
+              "outputSha256": "c6ea44e7b1daab6f71415ff38cce13622ac1c95f7a7f62a562cc21c5b965274c",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n\n 10 pass\n 0 fail\n 40 expect() calls\nRan 10 tests across 1 file. [226.00ms]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/hooks/projects-git-free.test.ts --timeout 30000",
+              "durationMs": 1561,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "gitfree",
+              "ok": true,
+              "outputSha256": "29e49e1f7356db773fe04d86653d86a4c0492e4facaf2f8ceebc2cebc00c7153",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n\n 4 pass\n 0 fail\n 12 expect() calls\nRan 4 tests across 1 file. [1.55s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/hooks/projects.test.ts packages/ariadne/tests/cli/hooks.test.ts packages/ariadne/tests/hooks/session-start.test.ts --timeout 30000",
+              "durationMs": 81315,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "hooks",
+              "ok": true,
+              "outputSha256": "e2484c6623b5a1070f12c2e4f59ff0ee54c99dd947a6540033d185f5cbdfea5a",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n\n 102 pass\n 0 fail\n 363 expect() calls\nRan 102 tests across 3 files. [81.30s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/services/install-apply.test.ts packages/ariadne/tests/cli/install.test.ts --timeout 30000",
+              "durationMs": 8792,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "install",
+              "ok": true,
+              "outputSha256": "7292e72d5fd5919019bbaf382348b1d5c77c8edcb5dc24f13df34b14788fbf63",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n\n 18 pass\n 0 fail\n 89 expect() calls\nRan 18 tests across 2 files. [8.78s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/cli/uninstall.test.ts --timeout 30000",
+              "durationMs": 11589,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "uninstall",
+              "ok": true,
+              "outputSha256": "1e73fec4f26aee24b00e2d5b871eecfbe3ea45097e080ba5e3ca1b6c11c6ee4c",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n\n 20 pass\n 0 fail\n 107 expect() calls\nRan 20 tests across 1 file. [11.57s]",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "checks",
+          "ok": true,
+          "summary": "5 of 5 checks passed"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun check",
+              "durationMs": 125,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[0]",
+              "ok": true,
+              "outputSha256": "f8eee703eab1a897479952d287eaeffa49c2c4fce154c2cfecd3607e2e2e3ef8",
+              "outputTail": "note: tsconfig.json has no files of its own. Checked the projects it references, like tsc -b.\n✓ No type errors in 1,546 files across 7 projects [231.34ms]",
+              "timedOut": false
+            },
+            {
+              "command": "bun biome check packages/ariadne test-setup.ts",
+              "durationMs": 319,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[1]",
+              "ok": true,
+              "outputSha256": "9cc24dbc75e465f21fca7b760e2a117a30ace53560b9a1826df1f1887cf09b1d",
+              "outputTail": "Checked 624 files in 242ms. No fixes applied.",
+              "timedOut": false
+            },
+            {
+              "command": "bun run lint:size",
+              "durationMs": 123,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[2]",
+              "ok": true,
+              "outputSha256": "8f46f23e6a0a904f623bcb8165d7702eab07cc1920df5ab6fa725f5199056367",
+              "outputTail": "$ bun tools/scripts/check-file-size.ts\nChecked 1300 tracked TypeScript files; none exceeds 1000 lines.",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "invariants",
+          "ok": true,
+          "summary": "3 of 3 invariants passed"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "8 changed files inside the scope"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "locked",
+          "ok": true,
+          "summary": "4 locked files unchanged"
+        }
+      ],
+      "stage": "implement",
+      "testHashes": {
+        "packages/ariadne/tests/helpers/cli.ts": "0148e202484ca0e192355f4ebc9cc0229633b354405ac9124c3718ff35aac512",
+        "packages/ariadne/tests/hooks/projects-git-free.test.ts": "ab0e3bb44f71d01748dcbb628fc435682f8ba0b27f259288107320fe88243878",
+        "packages/ariadne/tests/services/user-paths.test.ts": "5821e725383a6adb7c34400b631e08f2b8a2c2078889094e241d42abde4042c2",
+        "test-setup.ts": "8b3dd4c2a6396f8d24be32daac40db20345395d69f7b93e74990a6152721cf2c"
+      },
+      "treeHash": "0b3e781e3652c135c69572e7b85a52037177b7ec"
+    },
+    {
+      "at": "2026-12-22T00:08:39.633Z",
+      "gates": [
+        {
+          "checks": [
+            {
+              "command": "claude -p {prompt} --tools Read,Grep,Glob --permission-mode dontAsk --strict-mcp-config --model opus",
+              "durationMs": 33991,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "review:claude",
+              "ok": true,
+              "outputSha256": "7370302112e84766e072a16d5b00175d2f3c9b418285f54961ddadf8a6952db2",
+              "outputTail": "{\"verdict\":\"pass\",\"findings\":[{\"severity\":\"minor\",\"file\":\"packages/ariadne/src/services/hooks/install-receipt.ts\",\"line\":34,\"summary\":\"The lock is taken on the store path as given, but writeAtomically writes to canonicalPath(path). If two writers reach the same store through different symbolic links, they take different <store>.lock files and can still lose each other's keys. Locking the canonical path would close this edge case. Writers that use the same path, which is the case the contract covers, are serialised correctly.\"},{\"severity\":\"info\",\"file\":\"packages/ariadne/src/services/hooks/install-receipt.ts\",\"line\":31,\"summary\":\"When the receipt is null, writeReceipt still checks whether the key exists before taking the lock, and checks again inside it. Because writeAtomically replaces the store by renaming a complete file, this early read sees either the old store or the new one, never a partial file. The worst case is a delete that counts as happening just before another writer adds the same key, so no lost update results.\"},{\"severity\":\"info\",\"file\":\"packages/ariadne/src/services/hooks/projects.ts\",\"line\":45,\"summary\":\"The holdsAri pre-check looks for .git and .ari in the same directory, exactly as the loop does, because the loop adds a project only for an ancestor that has both. When no ancestor has both, the loop would return [] whatever git reported, and isSeparate can only shorten the list. So the pre-check gives the same result and only skips the git calls.\"},{\"severity\":\"info\",\"file\":\"packages/ariadne/tests/services/user-paths.test.ts\",\"line\":100,\"summary\":\"The scopeBase test saves process.env.HOME and puts it back by assignment. If HOME had been unset, this would leave the string \\\"undefined\\\" behind. HOME is always set in practice, and every test file runs in its own process, so this is harmless.\"}]}",
+              "timedOut": false
+            }
+          ],
+          "details": [
+            "minor packages/ariadne/src/services/hooks/install-receipt.ts:34: The lock is taken on the store path as given, but writeAtomically writes to canonicalPath(path). If two writers reach the same store through different symbolic links, they take different <store>.lock files and can still lose each other's keys. Locking the canonical path would close this edge case. Writers that use the same path, which is the case the contract covers, are serialised correctly.",
+            "info packages/ariadne/src/services/hooks/install-receipt.ts:31: When the receipt is null, writeReceipt still checks whether the key exists before taking the lock, and checks again inside it. Because writeAtomically replaces the store by renaming a complete file, this early read sees either the old store or the new one, never a partial file. The worst case is a delete that counts as happening just before another writer adds the same key, so no lost update results.",
+            "info packages/ariadne/src/services/hooks/projects.ts:45: The holdsAri pre-check looks for .git and .ari in the same directory, exactly as the loop does, because the loop adds a project only for an ancestor that has both. When no ancestor has both, the loop would return [] whatever git reported, and isSeparate can only shorten the list. So the pre-check gives the same result and only skips the git calls.",
+            "info packages/ariadne/tests/services/user-paths.test.ts:100: The scopeBase test saves process.env.HOME and puts it back by assignment. If HOME had been unset, this would leave the string \"undefined\" behind. HOME is always set in practice, and every test file runs in its own process, so this is harmless."
+          ],
+          "gate": "review",
+          "ok": true,
+          "summary": "the review agent claude passed the change"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun test packages/ariadne/tests/services/user-paths.test.ts --timeout 30000",
+              "durationMs": 244,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "paths",
+              "ok": true,
+              "outputSha256": "f62af6d22a197a442776b8c55330a20928a5ca3bb9ebbf1c364dc0c95525675b",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n\n 10 pass\n 0 fail\n 40 expect() calls\nRan 10 tests across 1 file. [232.00ms]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/hooks/projects-git-free.test.ts --timeout 30000",
+              "durationMs": 1635,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "gitfree",
+              "ok": true,
+              "outputSha256": "6d6f638e405d023c53edab7c923667fa408c0b4bbfbc638720981304316aa753",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n\n 4 pass\n 0 fail\n 12 expect() calls\nRan 4 tests across 1 file. [1.62s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/hooks/projects.test.ts packages/ariadne/tests/cli/hooks.test.ts packages/ariadne/tests/hooks/session-start.test.ts --timeout 30000",
+              "durationMs": 81408,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "hooks",
+              "ok": true,
+              "outputSha256": "851edb2641b6cf4f3c53ce9bd83cf9f5e6b9738935d8208ed47b9ab4ddb15cc2",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n\n 102 pass\n 0 fail\n 363 expect() calls\nRan 102 tests across 3 files. [81.40s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/services/install-apply.test.ts packages/ariadne/tests/cli/install.test.ts --timeout 30000",
+              "durationMs": 8796,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "install",
+              "ok": true,
+              "outputSha256": "7292e72d5fd5919019bbaf382348b1d5c77c8edcb5dc24f13df34b14788fbf63",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n\n 18 pass\n 0 fail\n 89 expect() calls\nRan 18 tests across 2 files. [8.78s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/cli/uninstall.test.ts --timeout 30000",
+              "durationMs": 11700,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "uninstall",
+              "ok": true,
+              "outputSha256": "f4aaa3aaca44bd9b6dd12f67c3fef68dc9a8888f304c2eaa4b32651e1db06aec",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n\n 20 pass\n 0 fail\n 107 expect() calls\nRan 20 tests across 1 file. [11.69s]",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "checks",
+          "ok": true,
+          "summary": "5 of 5 checks passed"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun check",
+              "durationMs": 124,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[0]",
+              "ok": true,
+              "outputSha256": "77eb1abc699011778439437ab7aef076f6b6a9c272c403f2997f8be15aa38fc9",
+              "outputTail": "note: tsconfig.json has no files of its own. Checked the projects it references, like tsc -b.\n✓ No type errors in 1,546 files across 7 projects [242.35ms]",
+              "timedOut": false
+            },
+            {
+              "command": "bun biome check packages/ariadne test-setup.ts",
+              "durationMs": 306,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[1]",
+              "ok": true,
+              "outputSha256": "99ce8e9bd073ad255d9a1ecb52b371b790eef26ab3cd69ffc6bddc12b3f8844a",
+              "outputTail": "Checked 624 files in 233ms. No fixes applied.",
+              "timedOut": false
+            },
+            {
+              "command": "bun run lint:size",
+              "durationMs": 112,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[2]",
+              "ok": true,
+              "outputSha256": "8f46f23e6a0a904f623bcb8165d7702eab07cc1920df5ab6fa725f5199056367",
+              "outputTail": "$ bun tools/scripts/check-file-size.ts\nChecked 1300 tracked TypeScript files; none exceeds 1000 lines.",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "invariants",
+          "ok": true,
+          "summary": "3 of 3 invariants passed"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "8 changed files inside the scope"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "locked",
+          "ok": true,
+          "summary": "4 locked files unchanged"
+        }
+      ],
+      "stage": "review",
+      "testHashes": {
+        "packages/ariadne/tests/helpers/cli.ts": "0148e202484ca0e192355f4ebc9cc0229633b354405ac9124c3718ff35aac512",
+        "packages/ariadne/tests/hooks/projects-git-free.test.ts": "ab0e3bb44f71d01748dcbb628fc435682f8ba0b27f259288107320fe88243878",
+        "packages/ariadne/tests/services/user-paths.test.ts": "5821e725383a6adb7c34400b631e08f2b8a2c2078889094e241d42abde4042c2",
+        "test-setup.ts": "8b3dd4c2a6396f8d24be32daac40db20345395d69f7b93e74990a6152721cf2c"
+      },
+      "treeHash": "0b3e781e3652c135c69572e7b85a52037177b7ec"
+    }
+  ],
+  "gatesHash": "8df452e3eacb7c84eaedfe04a1f297cb4f01dfcbb823373de3783173e1972122",
+  "history": [
+    {
+      "at": "2026-12-21T22:43:02.820Z",
+      "by": null,
+      "detail": null,
+      "stage": null,
+      "type": "created"
+    },
+    {
+      "at": "2026-12-21T22:43:25.571Z",
+      "by": null,
+      "detail": null,
+      "stage": null,
+      "type": "ready"
+    },
+    {
+      "at": "2026-12-21T22:43:25.673Z",
+      "by": null,
+      "detail": "6aa86524f8f20669ebb30f44797820c79c9b737f",
+      "stage": null,
+      "type": "started"
+    },
+    {
+      "at": "2026-12-21T22:45:55.515Z",
+      "by": null,
+      "detail": null,
+      "stage": "design",
+      "type": "advanced"
+    },
+    {
+      "at": "2026-12-21T22:53:12.419Z",
+      "by": null,
+      "detail": "A first draft of the concurrency test (a bun -e argv mistake) wrote four stray untracked files at the root of the worktree ~/Projects/R5N/oss/clis/.claude/worktrees/ari-global: 0/user-hooks.json, 1/user-hooks.json, 2/user-hooks.json and 3/user-hooks.json. They hold only fake test receipts. The scope gate fails on them, and the shell hook refuses to let the agent remove them because they lie outside the task's scope. Please delete the four directories 0, 1, 2 and 3 at the worktree root, then unblock the task; every other gate of the implement stage already passes (criteria, 5 of 5 checks, 3 of 3 invariants, locked).",
+      "stage": null,
+      "type": "blocked"
+    },
+    {
+      "at": "2026-12-22T00:01:50.192Z",
+      "by": null,
+      "detail": "The stray receipt folders 0-3 at the worktree root are removed; continue and keep test receipts inside the fixture directory",
+      "stage": null,
+      "type": "resolved"
+    },
+    {
+      "at": "2026-12-22T00:06:17.721Z",
+      "by": null,
+      "detail": null,
+      "stage": "implement",
+      "type": "advanced"
+    },
+    {
+      "at": "2026-12-22T00:08:39.633Z",
+      "by": null,
+      "detail": null,
+      "stage": "review",
+      "type": "done"
+    }
+  ],
+  "id": "resolve-user-homes-in-one-place-lock-receipt",
+  "journalStats": {
+    "check": 4,
+    "done": 3,
+    "edit": 4,
+    "failedAttempts": 0,
+    "foldedDigest": 33163806606195,
+    "shell": 75,
+    "tool": 17
+  },
+  "knowledgeUsed": [],
+  "lastFailure": null,
+  "lockHashes": {
+    "packages/ariadne/src/services/hooks/adapters.ts": "c7a4c7d3476f94fc6502040d4f84cb736cbcfc58ad291c329636b70a08642c76",
+    "packages/ariadne/src/services/hooks/policy.ts": "2072b082e5949bff25cdd248147eff5b838b060ce9c3ded6a197aedf2bbd5563",
+    "packages/ariadne/src/services/hooks/types.ts": "bb38ab746ce14289c2c309688a288ac6d8aec50bfd0e4bb0eb7fde0495a57cfb",
+    "packages/ariadne/src/services/trust/record.ts": "c1277e374aadc4f5fbb2fdfb3a75f36c16884b8be9eaddeffcc5765f2d465502"
+  },
+  "notes": [
+    {
+      "at": "2026-12-21T22:53:06.059Z",
+      "promoted": false,
+      "text": "Under 'bun -e <script> a b' process.argv is [bun, a, b] with no script path, so argv.slice(2) drops the first argument; a test that spawns a writer script must write it to a file in its fixture and run 'bun <file> <args>', or a relative path argument lands in the repository root and the scope gate fails on files the agent hook then refuses to remove."
+    },
+    {
+      "at": "2026-12-22T00:01:50.192Z",
+      "promoted": true,
+      "text": "The stray receipt folders 0-3 at the worktree root are removed; continue and keep test receipts inside the fixture directory"
+    }
+  ],
+  "question": null,
+  "stage": 2,
+  "stageTestHashes": {
+    "packages/ariadne/tests/helpers/cli.ts": "0148e202484ca0e192355f4ebc9cc0229633b354405ac9124c3718ff35aac512",
+    "packages/ariadne/tests/hooks/projects-git-free.test.ts": "ab0e3bb44f71d01748dcbb628fc435682f8ba0b27f259288107320fe88243878",
+    "packages/ariadne/tests/services/user-paths.test.ts": "5821e725383a6adb7c34400b631e08f2b8a2c2078889094e241d42abde4042c2",
+    "test-setup.ts": "8b3dd4c2a6396f8d24be32daac40db20345395d69f7b93e74990a6152721cf2c"
+  },
+  "status": "done"
+}

@@ -1,6 +1,7 @@
 import { Exit } from "@r5n/cli-core";
 import { DEFAULT_NPM_TAG } from "../../constants";
-import type { Package, Stone } from "../../domain";
+import { type Package, releaseMembers, type Stone } from "../../domain";
+import type { ReleaseLedgerPackageInput } from "../release-ledger";
 import { ReleaseLedger, type ReleaseLedgerData, type ReleaseLedgerRemoteDestination } from "../release-ledger";
 import { getCommitTree, validateReleaseCommitCandidate } from "./commit-tree";
 import { getHeadCommit, resolveRef, validatePublishSources } from "./git-state";
@@ -38,15 +39,22 @@ export async function initializeExternalRelease(
       npmTag: session.options.npm ? resolveReleaseNpmTag(packages, session.config.get("tag")) : DEFAULT_NPM_TAG,
       publishOnly,
     },
-    packages: packages.map((pkg) => ({
-      file: pkg.file,
-      isPrivate: pkg.isPrivate,
-      name: pkg.name,
-      newVersion: pkg.newVersion,
-      version: pkg.version,
-    })),
+    packages: packages.flatMap(toLedgerPackages),
     stones,
   });
+}
+
+function toLedgerPackages(pkg: Package): ReleaseLedgerPackageInput[] {
+  return pkg
+    .releaseMembers()
+    .map((member) => ({
+      file: member.file,
+      isPrivate: member.isPrivate,
+      name: member.name,
+      newVersion: member.newVersion,
+      ...(member.name === pkg.name ? {} : { releasedBy: pkg.name }),
+      version: member.version,
+    }));
 }
 
 export async function finalizeExternalRelease(
@@ -97,7 +105,7 @@ export async function ensureLedgerPlan(session: ReleaseSession, packages: Packag
   const data = ledger.data;
   await reconcileReleaseTags(session, data);
   if (data.options.npm) {
-    for (const pkg of packages) {
+    for (const pkg of releaseMembers(packages)) {
       if (!data.operations.npm[pkg.name] || data.operations.npmRegistries[pkg.name]) continue;
       await ledger.setNpmRegistry(pkg.name, await resolveNpmRegistry(pkg));
     }

@@ -30,6 +30,7 @@ export type InstallReport = {
   upToDate: boolean;
   targets: TargetReport[];
   routing: RoutingChoice | null;
+  scope: "project";
   warnings: { code: string; message: string; fix: string }[];
   checks: InstallCheck[];
   next: string[];

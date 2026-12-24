@@ -60,12 +60,112 @@ jobs:
           echo "::error title=Release source::${ERROR:-The publish-only check exited with $STATUS and wrote no typed error; see the report above}"
           exit 1
 
+  plan:
+    name: Release plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    if: startsWith(github.event.head_commit.message, 'chore(release):')
+    permissions:
+      contents: read
+    outputs:
+      binaries: ${{ steps.plan.outputs.binaries }}
+      released: ${{ steps.plan.outputs.released }}
+      units: ${{ steps.plan.outputs.units }}
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ github.sha }}
+
+      - uses: ./tools/github/setup
+        with:
+          bun-version: ${{ env.BUN_VERSION }}
+
+      - name: Plan the release unit binaries
+        id: plan
+        run: bun tools/scripts/release-units.ts plan
+
+  binaries:
+    name: Binary (${{ matrix.unit }}-${{ matrix.platform }})
+    needs: plan
+    if: needs.plan.outputs.released == 'true'
+    strategy:
+      fail-fast: true
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.binaries) }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    permissions:
+      contents: read
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ github.sha }}
+
+      - name: Install Blood
+        uses: ./tools/github/blood
+        with:
+          cache: "false"
+          package: ${{ matrix.root }}/package.blood
+
+      - name: Run the unit tests
+        env:
+          UNIT_ROOT: ${{ matrix.root }}
+        run: sh "$UNIT_ROOT/scripts/test.sh"
+
+      - name: Test the npm launcher
+        env:
+          UNIT_ROOT: ${{ matrix.root }}
+        run: sh "$UNIT_ROOT/scripts/launcher-test.sh"
+
+      - name: Build the release binary
+        env:
+          BUDGET: ${{ matrix.budget }}
+          PLATFORM: ${{ matrix.platform }}
+          UNIT: ${{ matrix.unit }}
+          UNIT_ROOT: ${{ matrix.root }}
+        run: |
+          name="$UNIT-$PLATFORM"
+          directory="$RUNNER_TEMP/binary/$name"
+          mkdir -p "$directory"
+          sh "$UNIT_ROOT/scripts/build-release.sh" "$directory/$name"
+          size="$(wc -c < "$directory/$name" | tr -d " ")"
+          if [ "$size" -gt "$BUDGET" ]; then
+            echo "::error title=Binary size::$name is $size bytes, over its budget of $BUDGET bytes"
+            exit 1
+          fi
+          if command -v sha256sum >/dev/null; then
+            digest="$(sha256sum "$directory/$name" | cut -d " " -f 1)"
+          else
+            digest="$(shasum -a 256 "$directory/$name" | cut -d " " -f 1)"
+          fi
+          printf '{"sha":"%s","sha256":"%s"}\n' "$GITHUB_SHA" "$digest" > "$directory/$name.json"
+          printf '| Binary | Bytes | Budget | SHA-256 |\n| --- | --- | --- | --- |\n| %s | %s | %s | %s |\n' \
+            "$name" "$size" "$BUDGET" "$digest" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload the release binary
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          if-no-files-found: error
+          name: ${{ matrix.unit }}-${{ matrix.platform }}
+          overwrite: true
+          path: ${{ runner.temp }}/binary/${{ matrix.unit }}-${{ matrix.platform }}
+          retention-days: 7
+
   release:
     name: Release
     runs-on: macos-latest
     environment: release
-    needs: release-source
-    if: startsWith(github.event.head_commit.message, 'chore(release):')
+    needs: [release-source, plan, binaries]
+    if: >-
+      !cancelled()
+      && startsWith(github.event.head_commit.message, 'chore(release):')
+      && needs.release-source.result == 'success'
+      && needs.plan.result == 'success'
+      && (needs.binaries.result == 'success' || needs.binaries.result == 'skipped')
     outputs:
       published: ${{ steps.roll.outputs.published }}
       publishedPackages: ${{ steps.roll.outputs.publishedPackages }}
@@ -125,6 +225,18 @@ jobs:
 
       - name: Test before release
         run: bun run test
+
+      - name: Download the release unit binaries
+        if: needs.plan.outputs.released == 'true'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: ${{ runner.temp }}/release-artifacts
+
+      - name: Check the release unit binaries
+        if: needs.plan.outputs.released == 'true'
+        run: |
+          bun tools/scripts/release-units.ts verify "$RUNNER_TEMP/release-artifacts" "$RUNNER_TEMP/binaries" "$GITHUB_SHA"
+          echo "SIS_PREBUILT_DIR=$RUNNER_TEMP/binaries" >> "$GITHUB_ENV"
 
       - name: Publish the prepared release
         id: roll

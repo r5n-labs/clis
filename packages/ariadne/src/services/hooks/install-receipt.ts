@@ -1,5 +1,6 @@
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { withFileLock } from "@r5n/cli-core";
 import { nullable, object, record, string } from "banditypes";
 import { readState, writeAtomically } from "./settings-file";
 
@@ -27,10 +28,15 @@ export function readReceipt(state: string, file: string, store: string): Install
 }
 
 export function writeReceipt(state: string, file: string, receipt: InstallReceipt | null, store: string): void {
-  const { [file]: previous, ...others } = readReceipts(state, store);
-  if (receipt === null && previous === undefined) return;
-  const receipts = receipt === null ? others : { ...others, [file]: receipt };
-  writeAtomically(join(state, store), `${JSON.stringify(receipts)}\n`, PRIVATE_MODE);
+  if (receipt === null && readReceipts(state, store)[file] === undefined) return;
+  const path = join(state, store);
+  mkdirSync(state, { recursive: true });
+  withFileLock(path, () => {
+    const { [file]: previous, ...others } = readReceipts(state, store);
+    if (receipt === null && previous === undefined) return;
+    const receipts = receipt === null ? others : { ...others, [file]: receipt };
+    writeAtomically(path, `${JSON.stringify(receipts)}\n`, PRIVATE_MODE);
+  });
 }
 
 function readReceipts(state: string, store: string): Record<string, InstallReceipt> {

@@ -382,7 +382,7 @@ jobs:
     name: Ariadne Verify
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -405,6 +405,14 @@ jobs:
 
       - name: Install Blood
         uses: ./tools/github/blood
+
+      - name: Install npm 11
+        env:
+          NPM_VERSION: "11.21.3"
+        run: |
+          NPM_DIR="$RUNNER_TEMP/npm11"
+          npm install --prefix "$NPM_DIR" --no-fund --no-audit "npm@$NPM_VERSION" >/dev/null
+          echo "$NPM_DIR/node_modules/.bin" >> "$GITHUB_PATH"
 
       - name: Fetch the base commit
         env:

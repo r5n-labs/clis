@@ -1,0 +1,28 @@
+{
+  "commits": [
+    {
+      "body": "* fix(tools): measure CLI startup memory from a fresh probe process\n\nOn Linux a child's ru_maxrss includes the peak memory of the process\nthat spawned it, because the child shares its parent's address space\nuntil it execs. The builder spawned '<cli> --version' itself after it\nhad type-checked and bundled, so CI's Linux 'Ariadne Verify' job read\n93.6 MB for ariadne and failed the 48 MB budget, while the bundle uses\nabout 47 MB when a small process starts it.\n\nThe builder now starts builder/startup-probe.ts, which runs the CLI and\nreports each run's time and peak RSS as JSON, on every platform. The\nbudgets and error messages are unchanged; a new test holds 256 MB in the\ntest process and fails against the old builder on Linux.\n\n* fix(tools): allow Linux its shared pages in the startup memory budget\n\nWith the probe measuring the CLI's own memory, CI's Linux x64 Ariadne\nVerify job measures ariadne at 51.8 MB peak RSS against its 48 MB budget,\nwhile the same bundle uses 31 to 34 MB on macOS and the released 0.13.0\nmeasures the same on Linux arm64. Linux's ru_maxrss counts the shared\nlibraries and page cache that the CLI maps, so the gap is the platform,\nnot the CLI.\n\nThe builder now adds a fixed 12 MB allowance to every package's memory\nbudget on Linux only, so ariadne's 48 MB becomes 60 MB there and stays\n48 MB elsewhere, and the failure message names the budget it applied.\nAn allowance rather than a flat 60 MB keeps a deliberately impossible\nbudget failing in Linux Tests and leaves argus's 64 MB budget intact.\nNo package's build.ts changes.",
+      "hash": "b979246",
+      "message": "measure startup memory from a fresh probe and give Linux its shared pages (#215)",
+      "packages": [
+        "@r5n/tools"
+      ],
+      "scope": "tools",
+      "subject": "fix(tools): measure startup memory from a fresh probe and give Linux its shared pages (#215)",
+      "type": "fix"
+    }
+  ],
+  "dependency": [
+    "@r5n/argus",
+    "@r5n/ariadne",
+    "@r5n/atlas",
+    "@r5n/cli-core",
+    "@r5n/hydra",
+    "@r5n/sisyphus"
+  ],
+  "id": "0002-057eff83",
+  "message": "Bug fixes",
+  "patch": [
+    "@r5n/tools"
+  ]
+}

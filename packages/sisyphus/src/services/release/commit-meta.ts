@@ -1,4 +1,4 @@
-import { dirname, join } from "node:path";
+import { join } from "node:path";
 import { Exit } from "@r5n/cli-core";
 import type { Package, Stone } from "../../domain";
 import type { ChangelogConfig, CommitConfig } from "../../types";
@@ -41,7 +41,7 @@ export function getCommitterEnv(commit: CommitConfig): Record<string, string> {
 
 export function getChangelogFiles(changelog: ChangelogConfig, packages: Package[]): string[] {
   const { filename, root } = changelog;
-  const files = packages.map((pkg) => join(dirname(pkg.file), filename));
+  const files = packages.map((pkg) => join(pkg.directory, filename));
   if (root) files.push(filename);
   return files;
 }

@@ -232,7 +232,7 @@ async function collectReleaseData(
     log.warn(color.yellow(`Excluded by config.ignore: ${skipped.join(", ")}`));
   }
 
-  const { packages } = await WorkspaceScanner.scan({ single: config.get("single") });
+  const { packages } = await WorkspaceScanner.scan({ single: config.get("single"), units: config.get("units") });
   const mergedStone = Stone.mergeAll(stones);
   const reason = explainEmptyRelease(mergedStone, packages, ignore);
   if (reason.kind === "unknown-packages") {
@@ -277,7 +277,7 @@ async function generateStonesFromCommits(
 
   if (commitGroups.length === 0) return [];
 
-  const { packages } = await WorkspaceScanner.scan({ single: config.get("single") });
+  const { packages } = await WorkspaceScanner.scan({ single: config.get("single"), units: config.get("units") });
 
   return commitGroups.map((group, index) => {
     const stone = Stone.create(
@@ -378,7 +378,7 @@ async function stageFiles(files: string[]): Promise<void> {
 
 async function updatePackages(packages: Package[]): Promise<string[]> {
   await new PackageUpdater().updateAll(packages);
-  return packages.map((p) => p.file);
+  return packages.flatMap((pkg) => pkg.releaseFiles);
 }
 
 async function generateChangelogs(
