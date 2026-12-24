@@ -1,0 +1,168 @@
+namespace argus
+
+priv const PRESET_NAMES: [str; 8] = ["naming", "architecture", "translations", "changes", "comment-contradictions", "contract-explanations", "test-meaningfulness", "test-promises"]
+priv const PRESET_GROUPS: [str; 8] = ["methods", "classes", "translations", "changes", "methods", "methods", "tests", "tests"]
+priv const REPLACED_PRESETS: [str; 2] = ["comments", "tests"]
+priv const FOCUSED_PRESETS: str = "comment-contradictions, contract-explanations, test-meaningfulness and test-promises"
+
+/// A bundled question and the group it belongs to.
+priv struct PresetQuestion {
+    group: str
+    question: Question
+}
+
+/// The JSON text of the preset `PRESET_NAMES[i]`.
+priv fn preset_text(i: u64) -> str {
+    match i {
+        0 => PRESET_NAMING,
+        1 => PRESET_ARCHITECTURE,
+        2 => PRESET_TRANSLATIONS,
+        3 => PRESET_CHANGES,
+        4 => PRESET_COMMENT_CONTRADICTIONS,
+        5 => PRESET_CONTRACT_EXPLANATIONS,
+        6 => PRESET_TEST_MEANINGFULNESS,
+        _ => PRESET_TEST_PROMISES,
+    }
+}
+
+/// The bundled question in the JSON `text`.
+priv fn bundled_question(text: str) -> Question fails { Invalid } {
+    let v = parse_js(text) catch { _ => fail invalid("Invalid bundled question") }
+    parse_question(.Some(v))?
+}
+
+/// The index of the preset `name` in `PRESET_NAMES`.
+priv fn preset_index(name: str) -> Option<u64> {
+    for i in 0..PRESET_NAMES.len() {
+        if PRESET_NAMES[i] == name { return .Some(i) }
+    }
+    .None
+}
+
+priv fn unknown_preset(name: str) -> Invalid {
+    let hint: str = if has_text(REPLACED_PRESETS, name) {
+        "The broad comments and tests presets were replaced by $FOCUSED_PRESETS"
+    } else {
+        "Choose ${joined(PRESET_NAMES, ", ")} or all"
+    }
+    Invalid { message: "Unknown preset: $name", hint }
+}
+
+/// The questions of the presets `names`, `all` standing for every preset, `presetQuestions` in
+/// presets/index.ts.
+priv fn preset_questions(names: [str]) -> Vec<PresetQuestion> fails { Invalid } {
+    let expanded: Vec<str> = []
+    for name in names {
+        if name == "all" {
+            for preset in PRESET_NAMES { expanded.push(preset.clone()) }
+        } else {
+            expanded.push(name.clone())
+        }
+    }
+    let out: Vec<PresetQuestion> = []
+    for name in expanded {
+        let .Some(i) = preset_index(name) else { fail unknown_preset(name) }
+        out.push(PresetQuestion { group: PRESET_GROUPS[i], question: bundled_question(preset_text(i))? })
+    }
+    out
+}
+
+/// The configuration `argus init` writes for `root` with the preset `preset` (`naming` or
+/// `all`), `defaultConfig` in presets/index.ts.
+priv fn default_config(root: str, preset: str) -> Config fails { Invalid } {
+    let groups: Vec<Vec<Question>> = []
+    for _ in GROUPS { groups.push([]) }
+    for entry in preset_questions([preset.clone()])? {
+        let .Some(i) = group_index(entry.group) else { continue }
+        groups[i].push(entry.question.clone())
+    }
+    let present = std.json.object()
+    for i in 0..GROUPS.len() {
+        if groups[i].is_empty() { continue }
+        let items = std.buf.new<std.json.Value>()
+        for q in groups[i] { items.push(question_json(q)) }
+        present.push(GROUPS[i], .List { items: move items })
+    }
+    let doc = std.json.object()
+    doc.push("version", count_json(CONFIG_VERSION))
+    doc.push("root", text_json(root))
+    doc.push("questions", present.finish())
+    parse_config(doc.finish())?
+}
+
+/// Whether two criteria lists hold the same choices and descriptions, in any order, as
+/// `isDeepStrictEqual` compares two objects.
+priv fn same_criteria(a: [(str, str)], b: [(str, str)]) -> bool {
+    if a.len() != b.len() { return false }
+    for pair in a {
+        let found = b.find_index { other => other.0 == pair.0 && other.1 == pair.1 }
+        if found.is_none() { return false }
+    }
+    true
+}
+
+/// Whether two string lists are equal item for item.
+priv fn same_texts(a: [str], b: [str]) -> bool {
+    if a.len() != b.len() { return false }
+    for i in 0..a.len() {
+        if a[i] != b[i] { return false }
+    }
+    true
+}
+
+/// `question` with the current bundled text when it is an unmodified version-1 bundled
+/// question, `upgradeBundledQuestion` in presets/upgrades.ts.
+priv fn upgrade_bundled_question(question: Question) -> Question fails { Invalid } {
+    let pairs: [(str, str); 4] = [
+        (PRESET_NAMING_V1, PRESET_NAMING),
+        (PRESET_ARCHITECTURE_V1, PRESET_ARCHITECTURE),
+        (PRESET_TRANSLATIONS_V1, PRESET_TRANSLATIONS),
+        (PRESET_COMMENTS_V1, PRESET_COMMENTS),
+    ]
+    for pair in pairs {
+        let previous = bundled_question(pair.0)?
+        if question.id != previous.id || question.instructions != previous.instructions || question.context != previous.context { continue }
+        if question.has_comments != previous.has_comments || !same_criteria(question.criteria, previous.criteria) { continue }
+        let current = bundled_question(pair.1)?
+        let flag: Vec<str> = if same_texts(question.flag, previous.flag) { current.flag.clone() } else { question.flag.clone() }
+        return Question {
+            instructions: current.instructions.clone(),
+            criteria: current.criteria.clone(),
+            has_comments: current.has_comments,
+            flag,
+            ..question.clone()
+        }
+    }
+    question.clone()
+}
+
+/// `question` with the review queues of the bundled question it matches when it names none,
+/// `withReviewQueues` in presets/review-queues.ts.
+priv fn with_review_queues(question: Question) -> Question fails { Invalid } {
+    if question.review_queues.is_some() { return question.clone() }
+    let texts: Vec<str> = []
+    for i in 0..PRESET_NAMES.len() { texts.push(preset_text(i)) }
+    texts.push(PRESET_COMMENTS.clone())
+    texts.push(PRESET_TESTS.clone())
+    for text in texts {
+        let preset = bundled_question(text)?
+        if preset.id != question.id || preset.instructions != question.instructions || !same_criteria(preset.criteria, question.criteria) { continue }
+        let queues: Vec<(str, str)> = preset.review_queues ?? []
+        return Question { review_queues: .Some(queues), ..question.clone() }
+    }
+    question.clone()
+}
+
+/// Whether two questions are equal as `isDeepStrictEqual` compares the TypeScript objects:
+/// criteria and review queues in any member order, lists item for item.
+priv fn same_question(a: Question, b: Question) -> bool {
+    if a.id != b.id || a.instructions != b.instructions || a.context != b.context || a.has_comments != b.has_comments { return false }
+    if a.min_confidence != b.min_confidence || a.min_concern_probability != b.min_concern_probability { return false }
+    if !same_criteria(a.criteria, b.criteria) || !same_texts(a.context_files, b.context_files) { return false }
+    if !same_texts(a.include, b.include) || !same_texts(a.flag, b.flag) { return false }
+    match (a.review_queues, b.review_queues) {
+        (.Some(x), .Some(y)) => same_criteria(x, y),
+        (.None, .None) => true,
+        _ => false,
+    }
+}

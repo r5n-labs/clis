@@ -1,0 +1,140 @@
+namespace argus
+
+priv fn lock_refusal(mut store: EvaluationStore) -> (str, str) needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Clock, std.sys.Random, std.sys.Stdio, clikit.Sys } {
+    let taken = try lock_cache(mut store)
+    match taken {
+        .Ok(lock) => {
+            let _ = try unlock_cache(lock)
+            ("OK", "")
+        },
+        .Err(f) => (f.message.clone(), f.hint.clone()),
+    }
+}
+
+test "state: a held lock refuses a second holder and is removed only by its owner" {
+    provide { std.sys.Host, clikit.Sys.Live } {
+        let t = std.r#test.TempDir.with_prefix("argus-lock")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let store = EvaluationStore { directory: t.path() }
+        let lock = lock_cache(mut store)?
+        let path = std.path.join(t.path(), "run.lock")
+        assert mode_bits(path)? == 0o600
+        let owner = parse_js(std.sys.Fs.read_text(path)?)?
+        assert compact_json(owner).starts_with("{\"pid\":${std.sys.Process.pid()},\"host\":")
+        let (message, hint) = lock_refusal(mut store)
+        assert message == "Argus cache is locked: $path"
+        assert hint == "If a previous run was terminated, verify it is no longer running before removing run.lock"
+        put(path, owner_text(1, "elsewhere"))?
+        unlock_cache(lock)?
+        assert std.sys.Fs.exists(path)?
+    }
+}
+
+test "state: a lock left by a terminated process on this host is overwritten in place and reported" {
+    provide { std.sys.Host, clikit.Sys.Live } {
+        let t = std.r#test.TempDir.with_prefix("argus-lock")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let store = EvaluationStore { directory: t.path() }
+        let path = std.path.join(t.path(), "run.lock")
+        let stale = owner_text(DEAD_PID, std.sys.Env.hostname()?)
+        let padded_stale = stale.clone()
+        for _ in 0..200 { padded_stale.push(" ") }
+        put(path, padded_stale)?
+        provide { std.sys.Stdio.Capture } {
+            let lock = lock_cache(mut store)?
+            let err: str = std.sys.Stdio.Capture.stderr_text() ?? ""
+            assert err == "Removed stale Argus cache lock left by a terminated process: $path\n"
+            let text = std.sys.Fs.read_text(path)?
+            assert text.len() == padded_stale.len()
+            assert text.trim_end() == lock.owner
+            assert !std.sys.Fs.exists(reclaim_path(path))?
+            unlock_cache(lock)?
+        }
+        assert !std.sys.Fs.exists(path)?
+    }
+}
+
+test "state: only a dead process of this host makes a lock stale" {
+    provide { std.sys.Host, clikit.Sys.Live } {
+        let t = std.r#test.TempDir.with_prefix("argus-lock")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let store = EvaluationStore { directory: t.path() }
+        let path = std.path.join(t.path(), "run.lock")
+        let host = std.sys.Env.hostname()?
+        for owner in [owner_text(DEAD_PID, "another-host"), owner_text(std.sys.Process.pid().to_u64(), host), owner_text(1, host), "{\"pid\":-1,\"host\":${js_string(host)}}", "{\"pid\":2.5,\"host\":${js_string(host)}}", "not json"] {
+            put(path, owner)?
+            assert lock_refusal(mut store).0 == "Argus cache is locked: $path"
+            assert std.sys.Fs.read_text(path)? == owner
+        }
+    }
+}
+
+test "state: a live reclaim file blocks replacing a stale lock, and stale reclaim files are replaced up to two levels" {
+    provide { std.sys.Host, clikit.Sys.Live } {
+        let t = std.r#test.TempDir.with_prefix("argus-lock")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let store = EvaluationStore { directory: t.path() }
+        let path = std.path.join(t.path(), "run.lock")
+        let host = std.sys.Env.hostname()?
+        put(path, owner_text(DEAD_PID, host))?
+        put(reclaim_path(path), owner_text(std.sys.Process.pid().to_u64(), host))?
+        let (message, hint) = lock_refusal(mut store)
+        assert message == "Argus cache is locked: $path"
+        assert hint == "Another Argus process is replacing a stale run.lock; retry, or remove the run.lock.reclaim files if no Argus process is running"
+
+        put(reclaim_path(path), owner_text(DEAD_PID, host))?
+        provide { std.sys.Stdio.Capture } {
+            assert lock_refusal(mut store).0 == "OK"
+            let err: str = std.sys.Stdio.Capture.stderr_text() ?? ""
+            assert err == "Removed stale Argus reclaim file left by a terminated process: ${reclaim_path(path)}\nRemoved stale Argus cache lock left by a terminated process: $path\n"
+        }
+        assert !std.sys.Fs.exists(path)? && !std.sys.Fs.exists(reclaim_path(path))?
+
+        put(path, owner_text(DEAD_PID, host))?
+        put(reclaim_path(path), owner_text(DEAD_PID, host))?
+        put(reclaim_path(reclaim_path(path)), owner_text(DEAD_PID, host))?
+        assert lock_refusal(mut store).0 == "Argus cache is locked: $path"
+        assert replaceable_lock(std.path.join(t.path(), "missing.lock"), 0)
+        assert !replaceable_lock(path, 0)
+    }
+}
+
+test "state: a lock that cannot be created or replaced fails with its path" {
+    provide { std.sys.Host, clikit.Sys.Live } {
+        let t = std.r#test.TempDir.with_prefix("argus-lock")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        put(std.path.join(t.path(), "file"), "")?
+        let blocked = EvaluationStore { directory: std.path.join(t.path(), "file/cache") }
+        let (message, hint) = lock_refusal(mut blocked)
+        assert message == "Cannot create Argus cache lock: ${std.path.join(t.path(), "file/cache/run.lock")}"
+        assert hint == "Check permissions and free space in the cache directory"
+
+        let store = EvaluationStore { directory: t.path() }
+        let path = std.path.join(t.path(), "run.lock")
+        let stale = owner_text(DEAD_PID, std.sys.Env.hostname()?)
+        let fd = std.sys.Fs.open_mode_os(std.path.OsPath.from_str(path), .CreateNew, 0o400)?
+        let written = try std.sys.Fs.write_all(fd, std.bytes.of_str(stale))
+        std.sys.Fs.close(move fd)?
+        assert written.is_ok()
+        let writable = try std.sys.Fs.open(path, .ReadWrite)
+        match move writable {
+            .Ok(probe) => {
+                std.sys.Fs.close(move probe)?
+                return
+            },
+            .Err(_) => (),
+        }
+        let taken = try lock_cache(mut store)
+        let refused: clikit.Fault = match taken {
+            .Ok(lock) => {
+                unlock_cache(lock)?
+                clikit.Fault { tag: "OK", message: "" }
+            },
+            .Err(f) => f,
+        }
+        assert refused.tag == "CacheLockReplaceFailed"
+        assert refused.message == "Cannot replace the stale Argus lock file: $path"
+        assert refused.hint == "Check its permissions, or remove it once no Argus process is running"
+        assert !std.sys.Fs.exists(reclaim_path(path))?
+    }
+}
