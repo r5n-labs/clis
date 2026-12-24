@@ -273,6 +273,13 @@ console.log("1.0.0");
     ).rejects.toThrow(`--version exited with ${FAILING_EXIT_CODE}\nbroken start`);
   });
 
+  test("names the signal that ended a budgeted CLI's --version run", async () => {
+    useCliFixture(`process.kill(process.pid, "SIGKILL");\n`);
+    await expect(
+      bunPackageBuilder({ entrypoints: [CLI_ENTRYPOINT], maxStartupMs: GENEROUS_STARTUP_MS, type: "cli" }),
+    ).rejects.toThrow("--version was ended by SIGKILL\n");
+  });
+
   test("rejects startup budgets for a build without an executable", async () => {
     await expect(bunPackageBuilder({ entrypoints: ["./input.ts"], maxStartupMs: GENEROUS_STARTUP_MS })).rejects.toThrow(
       'Startup budgets need type: "cli"',

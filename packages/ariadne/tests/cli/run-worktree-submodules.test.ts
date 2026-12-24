@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
+import { exitCodeOf } from "../helpers/cli";
 import { perTestRepo, seededRepo } from "../helpers/git-repo";
 import { editConfig } from "../helpers/run";
 import {
@@ -40,7 +41,7 @@ function modulesInspection(modules: string): string {
 function runQuotedInspection(reason: string | undefined): { exitCode: number; output: string } {
   const command = (QUOTED_INSPECTION.exec(reason ?? "")?.[1] ?? "").replace("<name>", LIBRARY);
   const result = Bun.spawnSync(["sh", "-c", command], { cwd: repo.root, stderr: "pipe", stdout: "pipe" });
-  return { exitCode: result.exitCode, output: `${result.stdout.toString()}${result.stderr.toString()}` };
+  return { exitCode: exitCodeOf(result), output: `${result.stdout.toString()}${result.stderr.toString()}` };
 }
 
 async function registrations(): Promise<string> {

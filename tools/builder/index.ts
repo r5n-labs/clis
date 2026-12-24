@@ -1,6 +1,6 @@
 import { join } from "node:path";
 import { array, number, object, string } from "banditypes";
-import type { ProbeReport, ProbeSample } from "./startup-probe";
+import { describeExit, type ProbeReport, type ProbeSample } from "./startup-probe";
 
 const BYTES_PER_KB = 1024;
 const STARTUP_SAMPLES = 7;
@@ -25,7 +25,7 @@ type StartupMeasurement = ProbeSample & { samples: number };
 
 const probeSampleSchema = object({ referenceMs: number(), rssMb: number(), startupMs: number() });
 const probeReportSchema = object({ samples: array(probeSampleSchema) }).or(
-  object({ failure: object({ command: string(), exitCode: number(), stderr: string() }) }),
+  object({ failure: object({ command: string(), exit: string(), stderr: string() }) }),
 );
 
 function cliBanner(banner: string | undefined): string {
@@ -41,13 +41,13 @@ function sampleStartup(main: string): ProbeSample[] {
   });
   if (!probe.success) {
     throw new Error(
-      `Startup check failed: the startup probe for ${main} exited with ${probe.exitCode}\n${probe.stderr.toString()}`,
+      `Startup check failed: the startup probe for ${main} ${describeExit(probe)}\n${probe.stderr.toString()}`,
     );
   }
   const report = probeReport(probe.stdout.toString(), main);
   if ("failure" in report) {
-    const { command, exitCode, stderr } = report.failure;
-    throw new Error(`Startup check failed: ${command} exited with ${exitCode}\n${stderr}`);
+    const { command, exit, stderr } = report.failure;
+    throw new Error(`Startup check failed: ${command} ${exit}\n${stderr}`);
   }
   return report.samples;
 }
