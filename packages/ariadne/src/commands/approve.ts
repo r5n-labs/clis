@@ -6,13 +6,7 @@ import { snapshotAutomatically } from "../services/snapshots/save";
 import { trustKey } from "../services/trust/record";
 import { amendTask, approveStage, resolveTask } from "../services/workflow";
 import { requireHeldHere } from "../services/worktrees";
-import {
-  confirmRevoke,
-  confirmTaskDecision,
-  REVOKE_WORD,
-  requireDecisionTerminal,
-  TASK_ID_WORD,
-} from "./approve-confirm";
+import { confirmRevoke, confirmTaskDecision, requireDecisionTerminal } from "./approve-confirm";
 import { projectRoot, requireOutsideRun } from "./shared";
 import { renderRevoke, revokeTrust, showOrGrantTrust } from "./trust-mode";
 
@@ -135,7 +129,7 @@ export const approve = defineCommand({
 
 function requireTerminalFor(mode: ApproveMode, flags: ApproveFlags): void {
   if (mode === "config" && !flags.revoke) return;
-  requireDecisionTerminal(DECISION_FORMS[mode], mode === "config" ? REVOKE_WORD : TASK_ID_WORD);
+  requireDecisionTerminal(DECISION_FORMS[mode]);
 }
 
 async function approveCurrentStage(output: Output, root: string, id: string): Promise<void> {

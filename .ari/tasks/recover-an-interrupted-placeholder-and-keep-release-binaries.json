@@ -1,0 +1,415 @@
+{
+  "approvals": [],
+  "attempts": 0,
+  "base": "92e8852b74ae9d078825a1079b13fdc00fd35c63",
+  "contractHash": "48481b33ec43ab93e0e952b43af842c330f301d8c281076009575290be1a7728",
+  "evidence": [
+    {
+      "at": "2026-12-24T10:20:04.386Z",
+      "gates": [
+        {
+          "checks": [],
+          "details": [],
+          "gate": "artifact",
+          "ok": true,
+          "summary": ".ari/designs/recover-an-interrupted-placeholder-and-keep-release-binaries.md has 8245 bytes, 7 required sections filled, 4 criteria traced"
+        },
+        {
+          "checks": [
+            {
+              "command": "claude -p {prompt} --tools Read,Grep,Glob --permission-mode dontAsk --strict-mcp-config --model opus",
+              "durationMs": 118002,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "review:claude",
+              "ok": true,
+              "outputSha256": "b9aad4aec01afe63ddcd996020acf95c75593b450f91faa7c30ba53f6d8ee4b6",
+              "outputTail": "{\"verdict\":\"pass\",\"findings\":[{\"severity\":\"minor\",\"file\":\".ari/designs/recover-an-interrupted-placeholder-and-keep-release-binaries.md\",\"line\":30,\"summary\":\"The design detects an interruption only through exit code 130, which may not cover every way npm waits for the second factor. As I know npm's source (not checked or run here), with the default `browser` setting npm shows 'Press ENTER to open in the browser...' through readline while it polls. The classic one-time-password prompt also uses readline. Readline puts the terminal in raw mode, so Ctrl-C sends no SIGINT: npm fails with 'canceled' and exits 1. The script would then print the recovery text and remove its directory, but say `npm deprecate exited with code 1` instead of the 'was interrupted' that AC-1 asks for. The existing test fixture sets `NPM_CONFIG_BROWSER=false` (tools/scripts/npm-bootstrap-placeholder.test.ts:86), so the planned terminal tests would not show this. Measure Ctrl-C at the default prompt too, then either cover it (for example by running npm with `--browser=false`, or with a failure message that fits a cancelled prompt) or record the limit under Risks.\"},{\"severity\":\"minor\",\"file\":\".ari/designs/recover-an-interrupted-placeholder-and-keep-release-binaries.md\",\"line\":62,\"summary\":\"The claim that the binaries outlive the last possible re-run holds only for when a re-run starts. The re-run `release` job enters the `release` environment again and can wait for a new approval, and it downloads the binaries only after that approval, the build and the tests. A re-run started late in the 30 days and approved after day 30 still finds no artifact. 30 days is the repository's maximum, so the value is right, but the risk entry and the new `.github/AGENTS.md` sentence should state this remaining limit and not promise that the binaries always outlive the run.\"},{\"severity\":\"info\",\"file\":\".ari/designs/recover-an-interrupted-placeholder-and-keep-release-binaries.md\",\"line\":13,\"summary\":\"'Always yields an object, because the first two exist' is true for the placeholder but not for a foreign `0.0.0` without a description. There only `name` exists, so by the design's own account npm 11 prints a bare string. AC-2 requires the normal `already exists` refusal in that case, not `Cannot tell whether ...`. The parser should treat valid JSON that is not an object as 'not the placeholder', and the foreign `0.0.0` test should include a version without a description.\"},{\"severity\":\"info\",\"file\":\".ari/designs/recover-an-interrupted-placeholder-and-keep-release-binaries.md\",\"line\":34,\"summary\":\"'The name is not on the registry (`E404`)' must come from the lookup of the bare name. The design notes that a missing version also fails with `E404`, so a single read of `<name>@0.0.0` would send an existing name that has no `0.0.0` to the publish path, although AC-2 requires a refusal. Line 24 implies two reads; the Decision should say so explicitly. The existing test 'refuses a name the registry already has' (only `1.0.0` stored) covers this case and should stay.\"}]}",
+              "timedOut": false
+            }
+          ],
+          "details": [
+            "minor .ari/designs/recover-an-interrupted-placeholder-and-keep-release-binaries.md:30: The design detects an interruption only through exit code 130, which may not cover every way npm waits for the second factor. As I know npm's source (not checked or run here), with the default `browser` setting npm shows 'Press ENTER to open in the browser...' through readline while it polls. The classic one-time-password prompt also uses readline. Readline puts the terminal in raw mode, so Ctrl-C sends no SIGINT: npm fails with 'canceled' and exits 1. The script would then print the recovery text and remove its directory, but say `npm deprecate exited with code 1` instead of the 'was interrupted' that AC-1 asks for. The existing test fixture sets `NPM_CONFIG_BROWSER=false` (tools/scripts/npm-bootstrap-placeholder.test.ts:86), so the planned terminal tests would not show this. Measure Ctrl-C at the default prompt too, then either cover it (for example by running npm with `--browser=false`, or with a failure message that fits a cancelled prompt) or record the limit under Risks.",
+            "minor .ari/designs/recover-an-interrupted-placeholder-and-keep-release-binaries.md:62: The claim that the binaries outlive the last possible re-run holds only for when a re-run starts. The re-run `release` job enters the `release` environment again and can wait for a new approval, and it downloads the binaries only after that approval, the build and the tests. A re-run started late in the 30 days and approved after day 30 still finds no artifact. 30 days is the repository's maximum, so the value is right, but the risk entry and the new `.github/AGENTS.md` sentence should state this remaining limit and not promise that the binaries always outlive the run.",
+            "info .ari/designs/recover-an-interrupted-placeholder-and-keep-release-binaries.md:13: 'Always yields an object, because the first two exist' is true for the placeholder but not for a foreign `0.0.0` without a description. There only `name` exists, so by the design's own account npm 11 prints a bare string. AC-2 requires the normal `already exists` refusal in that case, not `Cannot tell whether ...`. The parser should treat valid JSON that is not an object as 'not the placeholder', and the foreign `0.0.0` test should include a version without a description.",
+            "info .ari/designs/recover-an-interrupted-placeholder-and-keep-release-binaries.md:34: 'The name is not on the registry (`E404`)' must come from the lookup of the bare name. The design notes that a missing version also fails with `E404`, so a single read of `<name>@0.0.0` would send an existing name that has no `0.0.0` to the publish path, although AC-2 requires a refusal. Line 24 implies two reads; the Decision should say so explicitly. The existing test 'refuses a name the registry already has' (only `1.0.0` stored) covers this case and should stay."
+          ],
+          "gate": "review",
+          "ok": true,
+          "summary": "the review agent claude passed the change"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "0 changed files inside the scope"
+        }
+      ],
+      "stage": "design",
+      "testHashes": {
+        "tools/scripts/npm-bootstrap-placeholder.test.ts": "276320edac816ced7e52c4ba6c19b056c81f6b3aea85d4ddae7767558488bc15",
+        "tools/scripts/release-workflow-units.test.ts": "7a85ba886eaed3f76efdd2c6cef3aee723451b6bfc9b8d87915bbd94d2fc6394",
+        "tools/scripts/repository-guide.test.ts": "0a4a1b025268631c245619ab8357b2c6e9bbcee788b0417260fc70b571d5fdbd",
+        "tools/scripts/workflows.test.ts": "5a15f60bc2e1ff64d1891ca1ba5062696dec9b4e8144d35ef5df675a158c152e"
+      },
+      "treeHash": "b86fb47fea1ee47956e9e97afe47f95ba911e157"
+    },
+    {
+      "at": "2026-12-24T10:23:34.647Z",
+      "gates": [
+        {
+          "checks": [],
+          "details": [],
+          "gate": "criteria",
+          "ok": true,
+          "summary": "4 criteria bound to existing checks"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun test tools/scripts/npm-bootstrap-placeholder.test.ts --timeout 60000",
+              "durationMs": 11225,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "bootstrap",
+              "ok": true,
+              "outputSha256": "077b3d05b0b8bf250fe7dd5ae635d9b8182adbb61393cb197c864d61ac655944",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n\n 19 pass\n 0 fail\n 90 expect() calls\nRan 19 tests across 1 file. [11.21s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test tools/scripts/release-workflow-units.test.ts tools/scripts/workflows.test.ts tools/scripts/release-units.test.ts --timeout 60000",
+              "durationMs": 9450,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "workflows",
+              "ok": true,
+              "outputSha256": "f4499e2227e9cd84334c948617274880ed4824e7a79836b452deb45879486942",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n\n 104 pass\n 0 fail\n 442 expect() calls\nRan 104 tests across 3 files. [9.44s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test tools/scripts/repository-guide.test.ts --timeout 60000",
+              "durationMs": 21,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "guides",
+              "ok": true,
+              "outputSha256": "34a77b304b568f93dec569c2e31c777a495bced162ff35209d325574ad5fb1f4",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n\n 17 pass\n 0 fail\n 77 expect() calls\nRan 17 tests across 1 file. [10.00ms]",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "checks",
+          "ok": true,
+          "summary": "3 of 3 checks passed"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun check",
+              "durationMs": 158,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[0]",
+              "ok": true,
+              "outputSha256": "8c33dfbc9d3d072a0b5fa1a2ce7ffef74b74c4d7cf4a6611cff244d042b294bc",
+              "outputTail": "note: tsconfig.json has no files of its own. Checked the projects it references, like tsc -b.\n✓ No type errors in 1,651 files across 7 projects [259.51ms]",
+              "timedOut": false
+            },
+            {
+              "command": "bun biome check",
+              "durationMs": 424,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[1]",
+              "ok": true,
+              "outputSha256": "70dd75daa418cb73c7e87e1683c57f734d678c718d6d20f4a2ed326bfcbdadd5",
+              "outputTail": "Checked 1500 files in 357ms. No fixes applied.",
+              "timedOut": false
+            },
+            {
+              "command": "bun run lint:size",
+              "durationMs": 127,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[2]",
+              "ok": true,
+              "outputSha256": "2506a5c410fd4492577274fb8667cfd0b70005c4261bdbaa7c67a2ec316ac7ca",
+              "outputTail": "$ bun tools/scripts/check-file-size.ts\nChecked 1398 tracked TypeScript files; none exceeds 1000 lines.",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "invariants",
+          "ok": true,
+          "summary": "3 of 3 invariants passed"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "7 changed files inside the scope"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "locked",
+          "ok": true,
+          "summary": "2 locked files unchanged"
+        }
+      ],
+      "stage": "implement",
+      "testHashes": {
+        "tools/scripts/npm-bootstrap-placeholder.test.ts": "b1f1ddde8fe4e71eb68d1165fa32a8073893032da7b60aab48cb1ef8aa81dbce",
+        "tools/scripts/release-workflow-units.test.ts": "e321974764fc88b6ff1373ab97eb095402f9591aeffcfa8488808979d17f9b3f",
+        "tools/scripts/repository-guide.test.ts": "72c95c891d1826c69d234b7a7cc54781ccdcc5c7860bf337da3cc83e4b1ed6c7",
+        "tools/scripts/workflows.test.ts": "5a15f60bc2e1ff64d1891ca1ba5062696dec9b4e8144d35ef5df675a158c152e"
+      },
+      "treeHash": "cac9e23d95607588f956353af827efe851b2e200"
+    },
+    {
+      "at": "2026-12-24T10:25:28.615Z",
+      "gates": [
+        {
+          "checks": [
+            {
+              "command": "claude -p {prompt} --tools Read,Grep,Glob --permission-mode dontAsk --strict-mcp-config --model opus",
+              "durationMs": 89048,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "review:claude",
+              "ok": true,
+              "outputSha256": "a7b12986753bb279839ee04346005e4b36bcfc555e2a6bfcca96220da8e7477c",
+              "outputTail": "{\"verdict\":\"pass\",\"findings\":[{\"severity\":\"minor\",\"file\":\"tools/scripts/npm-bootstrap-placeholder.ts\",\"line\":75,\"summary\":\"An interruption is recognised only by exit code 130, which probably misses npm's default prompt. From memory of npm's source (I could not read or run npm here), with the default `browser` setting npm shows 'Press ENTER to open in the browser...' through readline while it polls, and the classic one-time-password prompt also uses readline. Readline puts the terminal in raw mode, so Ctrl-C sends no SIGINT: npm fails with 'canceled' and exits 1. The script would still exit 1, print the recovery and remove its directory, but it would say 'npm deprecate exited with code 1; its own output above says why' instead of the 'was interrupted' that AC-1 and .github/AGENTS.md promise. The design review raised this, and neither the code nor the design's Risks section addresses it. Either pass `--browser=false` to both npm commands, word the failure to fit a cancelled prompt, or record the limit.\"},{\"severity\":\"minor\",\"file\":\"tools/scripts/npm-bootstrap-placeholder.test.ts\",\"line\":117,\"summary\":\"The fixture sets `NPM_CONFIG_BROWSER=false`, so both Ctrl-C tests cover only the wait without a prompt. A person running the script with npm's default settings first sees the 'Press ENTER' prompt, and no test presses Ctrl-C there. Add a terminal case with the default `browser` setting, using a stand-in browser command so that nothing opens, to show which message, exit code and cleanup that path gives.\"},{\"severity\":\"info\",\"file\":\".ari/designs/recover-an-interrupted-placeholder-and-keep-release-binaries.md\",\"line\":62,\"summary\":\"The claim that the binaries outlive the last possible re-run holds only for when a re-run starts. A re-run of `release` enters the `release` environment again and may wait for a new approval, and it downloads the binaries only after that approval, the build and the tests. A re-run started late in the 30 days and approved after the artifacts expire still finds none. According to the design, 30 days is the repository's maximum, so the value is right, but the remaining limit is not recorded.\"},{\"severity\":\"info\",\"file\":\"tools/scripts/repository-guide.test.ts\",\"line\":141,\"summary\":\"The guide test pins 'Ctrl-C ends npm, not the script' but not the next sentence, 'When the deprecation fails or is interrupted, the script prints the `npm deprecate` command and the settings'. AC-4 asks for the statement that the script still prints the recovery, so that half could be removed from the guide without failing a test.\"}]}",
+              "timedOut": false
+            }
+          ],
+          "details": [
+            "minor tools/scripts/npm-bootstrap-placeholder.ts:75: An interruption is recognised only by exit code 130, which probably misses npm's default prompt. From memory of npm's source (I could not read or run npm here), with the default `browser` setting npm shows 'Press ENTER to open in the browser...' through readline while it polls, and the classic one-time-password prompt also uses readline. Readline puts the terminal in raw mode, so Ctrl-C sends no SIGINT: npm fails with 'canceled' and exits 1. The script would still exit 1, print the recovery and remove its directory, but it would say 'npm deprecate exited with code 1; its own output above says why' instead of the 'was interrupted' that AC-1 and .github/AGENTS.md promise. The design review raised this, and neither the code nor the design's Risks section addresses it. Either pass `--browser=false` to both npm commands, word the failure to fit a cancelled prompt, or record the limit.",
+            "minor tools/scripts/npm-bootstrap-placeholder.test.ts:117: The fixture sets `NPM_CONFIG_BROWSER=false`, so both Ctrl-C tests cover only the wait without a prompt. A person running the script with npm's default settings first sees the 'Press ENTER' prompt, and no test presses Ctrl-C there. Add a terminal case with the default `browser` setting, using a stand-in browser command so that nothing opens, to show which message, exit code and cleanup that path gives.",
+            "info .ari/designs/recover-an-interrupted-placeholder-and-keep-release-binaries.md:62: The claim that the binaries outlive the last possible re-run holds only for when a re-run starts. A re-run of `release` enters the `release` environment again and may wait for a new approval, and it downloads the binaries only after that approval, the build and the tests. A re-run started late in the 30 days and approved after the artifacts expire still finds none. According to the design, 30 days is the repository's maximum, so the value is right, but the remaining limit is not recorded.",
+            "info tools/scripts/repository-guide.test.ts:141: The guide test pins 'Ctrl-C ends npm, not the script' but not the next sentence, 'When the deprecation fails or is interrupted, the script prints the `npm deprecate` command and the settings'. AC-4 asks for the statement that the script still prints the recovery, so that half could be removed from the guide without failing a test."
+          ],
+          "gate": "review",
+          "ok": true,
+          "summary": "the review agent claude passed the change"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun test tools/scripts/npm-bootstrap-placeholder.test.ts --timeout 60000",
+              "durationMs": 10159,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "bootstrap",
+              "ok": true,
+              "outputSha256": "e7b179b313a281790c5d4dc98cc377acb4d250cea9bb04470b1d01d9642e977f",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n\n 19 pass\n 0 fail\n 90 expect() calls\nRan 19 tests across 1 file. [10.15s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test tools/scripts/release-workflow-units.test.ts tools/scripts/workflows.test.ts tools/scripts/release-units.test.ts --timeout 60000",
+              "durationMs": 9790,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "workflows",
+              "ok": true,
+              "outputSha256": "01a49b3ff33efd8eed5b30bd008d4f0ff80d4cce66ea749238ac9a9967b27310",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n\n 104 pass\n 0 fail\n 442 expect() calls\nRan 104 tests across 3 files. [9.78s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test tools/scripts/repository-guide.test.ts --timeout 60000",
+              "durationMs": 22,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "guides",
+              "ok": true,
+              "outputSha256": "df61918d9c7a4f78213571214629653a45e3e419d6fe1bd3efe23284250a0c59",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n\n 17 pass\n 0 fail\n 77 expect() calls\nRan 17 tests across 1 file. [11.00ms]",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "checks",
+          "ok": true,
+          "summary": "3 of 3 checks passed"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun check",
+              "durationMs": 125,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[0]",
+              "ok": true,
+              "outputSha256": "543444eeb965e7194f70c7ada863599ddc62598f73ec0a6cb055c729e46fb18a",
+              "outputTail": "note: tsconfig.json has no files of its own. Checked the projects it references, like tsc -b.\n✓ No type errors in 1,651 files across 7 projects [235.94ms]",
+              "timedOut": false
+            },
+            {
+              "command": "bun biome check",
+              "durationMs": 397,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[1]",
+              "ok": true,
+              "outputSha256": "d873c703a003c6487654c397cfa715f3a9453786a7dd6711035278519a9b647b",
+              "outputTail": "Checked 1500 files in 330ms. No fixes applied.",
+              "timedOut": false
+            },
+            {
+              "command": "bun run lint:size",
+              "durationMs": 106,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[2]",
+              "ok": true,
+              "outputSha256": "2506a5c410fd4492577274fb8667cfd0b70005c4261bdbaa7c67a2ec316ac7ca",
+              "outputTail": "$ bun tools/scripts/check-file-size.ts\nChecked 1398 tracked TypeScript files; none exceeds 1000 lines.",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "invariants",
+          "ok": true,
+          "summary": "3 of 3 invariants passed"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "7 changed files inside the scope"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "locked",
+          "ok": true,
+          "summary": "2 locked files unchanged"
+        }
+      ],
+      "stage": "review",
+      "testHashes": {
+        "tools/scripts/npm-bootstrap-placeholder.test.ts": "b1f1ddde8fe4e71eb68d1165fa32a8073893032da7b60aab48cb1ef8aa81dbce",
+        "tools/scripts/release-workflow-units.test.ts": "e321974764fc88b6ff1373ab97eb095402f9591aeffcfa8488808979d17f9b3f",
+        "tools/scripts/repository-guide.test.ts": "72c95c891d1826c69d234b7a7cc54781ccdcc5c7860bf337da3cc83e4b1ed6c7",
+        "tools/scripts/workflows.test.ts": "5a15f60bc2e1ff64d1891ca1ba5062696dec9b4e8144d35ef5df675a158c152e"
+      },
+      "treeHash": "cac9e23d95607588f956353af827efe851b2e200"
+    }
+  ],
+  "gatesHash": "8df452e3eacb7c84eaedfe04a1f297cb4f01dfcbb823373de3783173e1972122",
+  "history": [
+    {
+      "at": "2026-12-24T10:15:12.330Z",
+      "by": null,
+      "detail": null,
+      "stage": null,
+      "type": "created"
+    },
+    {
+      "at": "2026-12-24T10:15:32.544Z",
+      "by": null,
+      "detail": null,
+      "stage": null,
+      "type": "ready"
+    },
+    {
+      "at": "2026-12-24T10:15:32.652Z",
+      "by": null,
+      "detail": "92e8852b74ae9d078825a1079b13fdc00fd35c63",
+      "stage": null,
+      "type": "started"
+    },
+    {
+      "at": "2026-12-24T10:20:04.386Z",
+      "by": null,
+      "detail": null,
+      "stage": "design",
+      "type": "advanced"
+    },
+    {
+      "at": "2026-12-24T10:23:34.647Z",
+      "by": null,
+      "detail": null,
+      "stage": "implement",
+      "type": "advanced"
+    },
+    {
+      "at": "2026-12-24T10:25:28.615Z",
+      "by": null,
+      "detail": null,
+      "stage": "review",
+      "type": "done"
+    }
+  ],
+  "id": "recover-an-interrupted-placeholder-and-keep-release-binaries",
+  "journalStats": {
+    "check": 2,
+    "context": 1,
+    "done": 3,
+    "failedAttempts": 0,
+    "foldedDigest": 29769295663531
+  },
+  "knowledgeUsed": [
+    "a-commit-outside-a-task-s",
+    "a-merged-release-commit-whose-publish",
+    "a-submodule-repository-that-git-keeps",
+    "a-test-that-fails-once-on",
+    "a-test-that-sigkills-an-ari",
+    "an-interrupt-regression-test-for-ari",
+    "ari-cannot-tell-who-sent-a",
+    "ari-check-json-does-not-refuse",
+    "ari-covers-the-run-loop-task",
+    "ari-task-new-derives-the-id",
+    "ari-verify-base-and-all-report-2",
+    "before-merging-a-release-pr-check",
+    "bun-does-not-order-the-exit",
+    "bun-resolves-a-relative-preload-in",
+    "commits-and-pull-requests-carry-no",
+    "docs-cannot-backtick-the-ari-verify",
+    "git-worktree-remove-path-deletes-only",
+    "git-worktree-remove-refuses-a-locked",
+    "keep-the-contract-unchanged-the-linux",
+    "no-source-or-test-file-may",
+    "publish-a-release-that-is-waiting",
+    "run-notify-de-duplicates-task-events",
+    "sisyphus-releases-a-package-for-any",
+    "sisyphus-treats-a-commit-with-a",
+    "spend-agents-last-run-bun-check",
+    "tests-reach-the-typed-confirmation-of",
+    "the-agent-shell-hook-refuses-every",
+    "the-base-is-now-origin-develop",
+    "the-before-shell-hook-denies-a",
+    "the-claude-review-agent-sometimes-prints",
+    "the-configured-design-stage-review-agent",
+    "the-interminal-helper-in-tests-helpers",
+    "the-queue-agent-s-leader-file",
+    "the-sisyphus-release-pr-is-opened",
+    "when-a-piece-of-work-is",
+    "with-run-notify-set-ari-run",
+    "workflow-step-scripts-in-github-workflows"
+  ],
+  "lastFailure": null,
+  "lockHashes": {
+    "tools/scripts/blood-install.test.ts": "0e9afd010c96bd6ce354eb888a8fe5476de905e787f04326d9e51aadc49a1495",
+    "tools/scripts/release-units.test.ts": "1dcb7f51d96ffa709e0bfac4e461223bf538e5457941c2182351cde1eabd9957"
+  },
+  "notes": [],
+  "question": null,
+  "stage": 2,
+  "stageTestHashes": {
+    "tools/scripts/npm-bootstrap-placeholder.test.ts": "b1f1ddde8fe4e71eb68d1165fa32a8073893032da7b60aab48cb1ef8aa81dbce",
+    "tools/scripts/release-workflow-units.test.ts": "e321974764fc88b6ff1373ab97eb095402f9591aeffcfa8488808979d17f9b3f",
+    "tools/scripts/repository-guide.test.ts": "72c95c891d1826c69d234b7a7cc54781ccdcc5c7860bf337da3cc83e4b1ed6c7",
+    "tools/scripts/workflows.test.ts": "5a15f60bc2e1ff64d1891ca1ba5062696dec9b4e8144d35ef5df675a158c152e"
+  },
+  "status": "done"
+}

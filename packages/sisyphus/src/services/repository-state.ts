@@ -21,16 +21,12 @@ const SISYPHUS_PIN = /@r5n\/sisyphus@([0-9A-Za-z.+-]+)/;
 const STONE_FILE_SUFFIX = ".json";
 
 export type GitLocation =
-  | { kind: "environment" }
-  | { kind: "none" }
-  | { kind: "found"; root: string; gitDir: string | undefined };
+  { kind: "environment" } | { kind: "none" } | { kind: "found"; root: string; gitDir: string | undefined };
 
 export type CiSelection = "all" | "create-stone" | "release";
 
 export type CiState =
-  | { kind: "missing" }
-  | { kind: "installed" }
-  | { kind: "outdated"; pinned: string; selection: CiSelection };
+  { kind: "missing" } | { kind: "installed" } | { kind: "outdated"; pinned: string; selection: CiSelection };
 
 export type ProjectSetup = "monorepo" | "single" | "unknown";
 

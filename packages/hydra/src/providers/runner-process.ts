@@ -170,8 +170,7 @@ function signalRunner(id: string, pid: number, targets: readonly number[]): void
 }
 
 type Signalled =
-  | { kind: "idle"; outcome: StopResult }
-  | { groups: number[]; kind: "signalled"; recorded?: number; tracked?: number };
+  { kind: "idle"; outcome: StopResult } | { groups: number[]; kind: "signalled"; recorded?: number; tracked?: number };
 
 async function signalRunnerGroups(id: string, directory: string): Promise<Signalled> {
   const processes = await processSnapshot();

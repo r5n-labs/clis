@@ -6,7 +6,15 @@ import { addEntries, ari, ariJson, configure, doneTask, entry, ledgerIds, record
 
 type DueDocument = { due: { due: boolean; reasons: string[] }; sleep: { pruned: unknown[] } | null };
 
-const QUIET: SleepFacts = { activeBytes: 100, clusters: 0, decisions: 0, journaled: [], maxBytes: 100, notes: 0 };
+const QUIET: SleepFacts = {
+  activeBytes: 100,
+  clusters: 0,
+  decisions: 0,
+  journaled: [],
+  maxBytes: 100,
+  notes: 0,
+  stale: 0,
+};
 
 const repo = perTestRepo(() => seededRepo({ "src/app.txt": "v1\n" }));
 
@@ -19,16 +27,22 @@ describe("sleepDue", () => {
       journaled: [],
       maxBytes: 100,
       reasons: [],
+      stale: 0,
     });
   });
 
   test.each<[string, Partial<SleepFacts>, string[]]>([
     ["a done task still has a journal", { journaled: ["ship-it"] }, ["journals"]],
     ["the active knowledge is over its budget", { activeBytes: 101 }, ["budget"]],
+    ["an entry waits to be archived as a duplicate or by decay", { stale: 1 }, ["stale"]],
     ["a merge cluster waits", { clusters: 1 }, ["candidates"]],
     ["a note waits for promotion", { notes: 2 }, ["candidates"]],
     ["two decisions overlap", { decisions: 1 }, ["candidates"]],
-    ["everything is pending", { activeBytes: 200, journaled: ["a"], notes: 1 }, ["journals", "budget", "candidates"]],
+    [
+      "everything is pending",
+      { activeBytes: 200, journaled: ["a"], notes: 1, stale: 2 },
+      ["journals", "budget", "stale", "candidates"],
+    ],
   ])("is due when %s", (_name, change, reasons) => {
     expect(sleepDue({ ...QUIET, ...change })).toMatchObject({ due: true, reasons });
   });
@@ -53,6 +67,7 @@ describe("readSleepFacts", () => {
       journaled: [task],
       maxBytes: 60,
       notes: 0,
+      stale: 0,
     });
     expect(await readSleepFacts(repo.root, { candidates: false })).toMatchObject({ clusters: 0, journaled: [task] });
   });
@@ -64,7 +79,7 @@ describe("ari memory --sleep --if-due", () => {
 
     expect(run.exitCode).toBe(0);
     expect(run.stdout).toBe(
-      "Sleep is not due: no journals of done tasks, 0 of 60000 bytes of active knowledge, no candidates\n",
+      "Sleep is not due: no journals of done tasks, 0 of 60000 bytes of active knowledge, no stale entries, no candidates\n",
     );
     expect(ledgerIds(repo)).toEqual([]);
     const document = ariJson<DueDocument>(repo, "memory", "--sleep", "--if-due");
