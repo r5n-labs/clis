@@ -71,6 +71,26 @@
   "sisyphusDir": ".sisyphus",
   "stones": [],
   "tag": "latest",
+  "units": {
+    "atlas": {
+      "root": "atlas",
+      "members": [
+        "atlas/npm/atlas-darwin-arm64/package.json",
+        "atlas/npm/atlas-linux-x64/package.json",
+        "atlas/npm/atlas-linux-arm64/package.json",
+        "atlas/npm/atlas/package.json"
+      ],
+      "versionFiles": [
+        { "path": "atlas/package.blood", "pattern": "^\\s*version:\\s*\"([^\"]+)\"" },
+        { "path": "atlas/cli.blood", "pattern": "^pub const VERSION: str = \"([^\"]+)\"$" }
+      ],
+      "prebuilt": {
+        "command": ["sh", "-c", "sh atlas/scripts/pack.sh --binaries \"$SIS_PREBUILT_DIR\""],
+        "tarballs": "atlas/.build/npm/tarballs",
+        "outputs": ["atlas/.build/**"]
+      }
+    }
+  },
   "currentRelease": {
     "packages": {
       "@r5n/ariadne": {

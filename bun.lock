@@ -48,18 +48,6 @@
         "fastest-levenshtein": "catalog:",
       },
     },
-    "packages/atlas": {
-      "name": "@r5n/atlas",
-      "version": "0.8.2",
-      "bin": {
-        "atlas": "dist/cli.js",
-      },
-      "devDependencies": {
-        "@r5n/cli-core": "workspace:*",
-        "@r5n/tools": "workspace:*",
-        "banditypes": "catalog:",
-      },
-    },
     "packages/core": {
       "name": "@r5n/cli-core",
       "version": "0.8.1",
@@ -158,8 +146,6 @@
     "@r5n/argus": ["@r5n/argus@workspace:packages/argus"],
 
     "@r5n/ariadne": ["@r5n/ariadne@workspace:packages/ariadne"],
-
-    "@r5n/atlas": ["@r5n/atlas@workspace:packages/atlas"],
 
     "@r5n/cli-core": ["@r5n/cli-core@workspace:packages/core"],
 

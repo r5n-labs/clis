@@ -1,7 +1,7 @@
 namespace atlas
 
 pub const NAME: str = "atlas"
-pub const VERSION: str = "0.9.0"
+pub const VERSION: str = "0.8.3"
 pub const DESCRIPTION: str = "Profile-based env composition for apps and environments"
 
 @derive(cli.Command, Copy)

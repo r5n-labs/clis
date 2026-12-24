@@ -53,7 +53,7 @@ type BaseOptions = { branch?: string; event: string; pullRequestBase?: string };
 const EXECUTABLE_MODE = 0o755;
 const REPOSITORY_ROOT = join(import.meta.dir, "../..");
 const TEST_SETUP = join(REPOSITORY_ROOT, "test-setup.ts");
-const SMOKE_TESTED_CLIS = ["hydra", "sisyphus", "atlas", "argus", "ariadne"];
+const SMOKE_TESTED_CLIS = ["hydra", "sisyphus", "argus", "ariadne"];
 const FILE_SIZE_COMMAND = "bun run lint:size";
 const readText = (path: string) => readFileSync(path, "utf8");
 const readYaml = (path: string) => Bun.YAML.parse(readFileSync(join(REPOSITORY_ROOT, path), "utf8"));
