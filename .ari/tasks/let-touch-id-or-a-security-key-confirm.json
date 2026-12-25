@@ -1,0 +1,563 @@
+{
+  "approvals": [],
+  "attempts": 0,
+  "base": "4650fe54f7e374b7efb8706dde7214987c9ecbca",
+  "contractHash": "27653b8bf4ba5d5f70d400eceb0b6d388491a9a43616a4285e60430bf35799db",
+  "evidence": [
+    {
+      "at": "2026-12-25T01:26:38.740Z",
+      "gates": [
+        {
+          "checks": [],
+          "details": [],
+          "gate": "artifact",
+          "ok": true,
+          "summary": ".ari/designs/let-touch-id-or-a-security-key-confirm.md has 16001 bytes, 7 required sections filled, 7 criteria traced"
+        },
+        {
+          "checks": [
+            {
+              "command": "claude -p {prompt} --tools Read,Grep,Glob --permission-mode dontAsk --strict-mcp-config --model opus",
+              "durationMs": 182878,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "review:claude",
+              "ok": true,
+              "outputSha256": "87702fdea4285cd00db7a020c445de88d27845dc20816e8b2a922f7318f815fc",
+              "outputTail": "{\"verdict\":\"pass\",\"findings\":[{\"severity\":\"minor\",\"file\":\".ari/designs/let-touch-id-or-a-security-key-confirm.md\",\"line\":32,\"summary\":\"The design says that with a key under a signing policy there is \\\"nothing to re-read after a wait\\\", but the touch itself is the wait, and the displayed-state guard runs before it. If the design, working tree, contract text, gates, locked files or --onto base change while the key blinks, sealDecision does not notice, because its apply closure reuses the hashes taken before signing. The command then exits 0 instead of failing with ApproveTaskChanged, although AC-3 says \\\"whichever method waits\\\". This is fail-safe: the signature covers only the state that was shown, and the later gates reject the stale approval or contract. Either take the frozen state again after the inner sign returns and refuse on a difference, or record this as an accepted limit under Risks.\"},{\"severity\":\"minor\",\"file\":\"packages/ariadne/tests/cli/approve-terminal.test.ts\",\"line\":193,\"summary\":\"This test starts the plain CLI_ENTRY directly through `sh -c \\\"env -u ARI_RUN … approve <id>\\\"`, not through a helper. Once approve uses the presence service, that call reaches the real Touch ID dialog on a Mac with an enrolled finger, which AC-7 forbids. The design routes only the helpers through the two test entries and pins only that routing, and it does not mention this call. Switch it to the presence entry, and make the pinning test also catch direct CLI_ENTRY spawns of recording forms.\"},{\"severity\":\"minor\",\"file\":\".ari/tasks/confirm-ari-approve-with-touch-id-or-a.md\",\"line\":1,\"summary\":\"The change adds an unrelated leftover draft task: an unfilled template with an empty criterion, no checks and the placeholder body, plus its .json record in status draft. It was created seconds before the real task and has nearly the same title. If committed, it stays in the task list as a duplicate draft. Remove both files.\"},{\"severity\":\"info\",\"file\":\".ari/designs/let-touch-id-or-a-security-key-confirm.md\",\"line\":45,\"summary\":\"`kept` is used only when the person says no at the terminal. A cancelled Touch ID dialog or a failed key touch for `--config --revoke` therefore still ends with \\\"so nothing was recorded\\\" from presence/types.ts, not \\\"the trust record was kept\\\". Passing `kept` to notConfirmed, presenceMissing and presenceUnavailable would make the revoke messages accurate for every method.\"}]}",
+              "timedOut": false
+            }
+          ],
+          "details": [
+            "minor .ari/designs/let-touch-id-or-a-security-key-confirm.md:32: The design says that with a key under a signing policy there is \"nothing to re-read after a wait\", but the touch itself is the wait, and the displayed-state guard runs before it. If the design, working tree, contract text, gates, locked files or --onto base change while the key blinks, sealDecision does not notice, because its apply closure reuses the hashes taken before signing. The command then exits 0 instead of failing with ApproveTaskChanged, although AC-3 says \"whichever method waits\". This is fail-safe: the signature covers only the state that was shown, and the later gates reject the stale approval or contract. Either take the frozen state again after the inner sign returns and refuse on a difference, or record this as an accepted limit under Risks.",
+            "minor packages/ariadne/tests/cli/approve-terminal.test.ts:193: This test starts the plain CLI_ENTRY directly through `sh -c \"env -u ARI_RUN … approve <id>\"`, not through a helper. Once approve uses the presence service, that call reaches the real Touch ID dialog on a Mac with an enrolled finger, which AC-7 forbids. The design routes only the helpers through the two test entries and pins only that routing, and it does not mention this call. Switch it to the presence entry, and make the pinning test also catch direct CLI_ENTRY spawns of recording forms.",
+            "minor .ari/tasks/confirm-ari-approve-with-touch-id-or-a.md:1: The change adds an unrelated leftover draft task: an unfilled template with an empty criterion, no checks and the placeholder body, plus its .json record in status draft. It was created seconds before the real task and has nearly the same title. If committed, it stays in the task list as a duplicate draft. Remove both files.",
+            "info .ari/designs/let-touch-id-or-a-security-key-confirm.md:45: `kept` is used only when the person says no at the terminal. A cancelled Touch ID dialog or a failed key touch for `--config --revoke` therefore still ends with \"so nothing was recorded\" from presence/types.ts, not \"the trust record was kept\". Passing `kept` to notConfirmed, presenceMissing and presenceUnavailable would make the revoke messages accurate for every method."
+          ],
+          "gate": "review",
+          "ok": true,
+          "summary": "the review agent claude passed the change"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "0 changed files inside the scope"
+        }
+      ],
+      "stage": "design",
+      "testHashes": {
+        "packages/ariadne/tests/cli/approve-done.test.ts": "05a08f076f23a6f8f505718889e26eba82bd97baa9181dee61a3ccf30611d12e",
+        "packages/ariadne/tests/cli/approve-terminal.test.ts": "98b5a78a331a250019fcfecc1cde2553dafe05e628c753b6ae539858fb198f68",
+        "packages/ariadne/tests/cli/approve.test.ts": "9b90b66fccfb6b19bd0b11aa069bed0d5db9f1a03672edd2237cca8a56b3730d",
+        "packages/ariadne/tests/cli/command-drift.test.ts": "271a4a3df5ac1395367f15c6513bf2627309694778e25411946ddef05b580e2f",
+        "packages/ariadne/tests/cli/help.test.ts": "5aea14af1f599933ec6613049484853b64bb127cd0067eeaa76faa2c3dd7a2d6",
+        "packages/ariadne/tests/cli/install.test.ts": "6a0c2a3ce834be78affdd848800dbc94772d45c103ec6fbb9a28a70ac051735d",
+        "packages/ariadne/tests/cli/presence-terminal.test.ts": "d5bf165e2da592201bd788f25b675a6fa3a330f42e7025d81d552feffdea62a6",
+        "packages/ariadne/tests/cli/run-docs.test.ts": "a58ee6e11f47c9ffc325797f4bf16b409cc966b3ed6155d9214f2da9aad01335",
+        "packages/ariadne/tests/cli/run-people.test.ts": "c1bc82429535b061e5523cc661b51ffc1ecc5dd7384475ec9832fbd5646d821a",
+        "packages/ariadne/tests/cli/run-report.test.ts": "40896544e465997692fc83156a8b32f0fceba29ca4b24d7bec3a266a58b27e5d",
+        "packages/ariadne/tests/helpers/approve-prompt.ts": "e2e3e95b2b7d2c65756ba7fb18ba6d9bffc23317b55ffdf4f361e3ff88ff4e03",
+        "packages/ariadne/tests/helpers/cli.ts": "3d251e6e2c961cd737e97d18bea00b3a71145c28fcabe83fb82a70680eb8159d",
+        "packages/ariadne/tests/helpers/presence-probe.ts": "8bb63c5752314c7b49933c440d420095dc901f68a404f26477a0fc5989f1b34c",
+        "packages/ariadne/tests/helpers/presence.ts": "9efcda04e2d06d30697108bec2420c08d8e578e4aca4ff5f2639166470b8b181",
+        "packages/ariadne/tests/helpers/pty.ts": "db65e809423abc7e78e52f666f5275913ffab416ef15c4baa071e11b384a7f58",
+        "packages/ariadne/tests/helpers/signing.ts": "644e2c3514d377635a8089486b14a4fef3e61618e53da2ffd363f5a244c95d62",
+        "packages/ariadne/tests/helpers/sk-signer.ts": "a9822e1a75ea1d030266c82efd3e41a4a671d33cb48ba8d9aae02118862b9e0e",
+        "packages/ariadne/tests/helpers/terminal-entry.ts": "791f18c16462d5e3242eb9716c622ffb900305de250e98bde8695a9ca83b8d81",
+        "packages/ariadne/tests/helpers/terminal.ts": "ba4411b66b466ebc384f892d1d20bac1adbc18ea4307954c095d0f7ec0c0ef7f",
+        "packages/ariadne/tests/services/presence-key.test.ts": "76f323d178c859ca761fa51b49250cac17f87ba63e74c798507fab0e44a449e7",
+        "packages/ariadne/tests/services/presence-touch-id.test.ts": "6d124da7775fc37f8775f9be64d18b84106ee7a21f80cf7e4adb035f66da68b1",
+        "packages/ariadne/tests/services/presence.test.ts": "a67ebe8e3c97beb5d48f69f56ad606e3f2b9004b3d4f69dd169a5cee3c80908f"
+      },
+      "treeHash": "f7c95514f65b41124c7c6d47215cf965c5b8b174"
+    },
+    {
+      "at": "2026-12-25T02:21:01.675Z",
+      "gates": [
+        {
+          "checks": [],
+          "details": [],
+          "gate": "criteria",
+          "ok": true,
+          "summary": "7 criteria bound to existing checks"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun test --parallel=4 packages/ariadne/tests/cli/approve.test.ts packages/ariadne/tests/cli/approve-done.test.ts packages/ariadne/tests/cli/approve-terminal.test.ts packages/ariadne/tests/cli/approve-touch-id.test.ts packages/ariadne/tests/cli/approve-key.test.ts packages/ariadne/tests/cli/approve-holder.test.ts --timeout 120000",
+              "durationMs": 132857,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "approve",
+              "ok": true,
+              "outputSha256": "453cd9674923dd5549fb694ba93409a001aa9eea34ab62613cbc7620b4ed8f1a",
+              "outputTail": "bun test v1.5.0 (9749a871a) 4x PARALLEL\n\n 123 pass\n 0 fail\n 520 expect() calls\nRan 123 tests across 6 files. [132.84s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test --parallel=4 packages/ariadne/tests/services/presence.test.ts packages/ariadne/tests/services/presence-key.test.ts packages/ariadne/tests/services/presence-touch-id.test.ts packages/ariadne/tests/cli/presence-terminal.test.ts --timeout 120000",
+              "durationMs": 4645,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "presence",
+              "ok": true,
+              "outputSha256": "f19dac02ba18beef09eb0a3aa65059d7b9c2d9c6ea3e2606ee1d5e8f5db766e3",
+              "outputTail": "bun test v1.5.0 (9749a871a) 4x PARALLEL\n\npackages/ariadne/tests/services/presence-key.test.ts:\nConfirm user presence for key sk-ssh-ed25519@openssh.com\nConfirm user presence for key sk-ssh-ed25519@openssh.com\nConfirm user presence for key sk-ecdsa-sha2-nistp256@openssh.com\nConfirm user presence for key sk-ssh-ed25519@openssh.com\nConfirm user presence for key sk-ssh-ed25519@openssh.com\nConfirm user presence for key sk-ssh-ed25519@openssh.com\nConfirm user presence for key sk-ssh-ed25519@openssh.com\n48 |   ) {\n49 |     process.stderr.write(`sk-signer: unexpected arguments ${argv.join(\" \")}\\n`);\n50 |     return USAGE_EXIT;\n51 |   }\n52 |   const other = process.env[SK_OTHER_KEY_VARIABLE];\n53 |   const key = skKeyFromPem(readFileSync(other === undefined || other === \"\" ? keyFile : other, \"utf8\"));\n                                ^\nENOENT: no such file or directory, open '/private/var/folders/2r/wwv5746n76d079xwrrh8nvfm0000gn/T/ari-RdVpND/sk-key-missing'\n    path: \"/private/var/folders/2r/wwv5746n76d079xwrrh8nvfm0000gn/T/ari-RdVpND/sk-key-missing\",\n syscall: \"open\",\n   errno: -2,\n    code: \"ENOENT\"\n\n      at signFromArguments (~/Projects/R5N/oss/clis/.claude/worktrees/ari-verify-fix/packages/ariadne/tests/helpers/sk-signer.ts:53:28)\n      at ~/Projects/R5N/oss/clis/.claude/worktrees/ari-verify-fix/packages/ariadne/tests/helpers/sk-signer.ts:63:42\n\nBun v1.5.0 (macOS arm64)\n\n 60 pass\n 1 skip\n 0 fail\n 104 expect() calls\nRan 61 tests across 4 files. [4.63s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/services/approve-displayed.test.ts --timeout 120000",
+              "durationMs": 22095,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "guard",
+              "ok": true,
+              "outputSha256": "3c46e7e639631f28ae69b0496498984d4a20c147c5fa060938782b970ad7b8e3",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n\n 8 pass\n 0 fail\n 28 expect() calls\nRan 8 tests across 1 file. [22.07s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test --parallel=4 packages/ariadne/tests/cli/decisions-sign.test.ts packages/ariadne/tests/cli/decisions-gate.test.ts packages/ariadne/tests/cli/decisions-replay.test.ts packages/ariadne/tests/cli/decisions-verify.test.ts packages/ariadne/tests/cli/decisions-unpushed.test.ts --timeout 120000",
+              "durationMs": 81557,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "decisions",
+              "ok": true,
+              "outputSha256": "459e596fa25e9f6b70ea5651590fc6e664947f905624385beb3939eb9f8af547",
+              "outputTail": "bun test v1.5.0 (9749a871a) 4x PARALLEL\n\n 55 pass\n 0 fail\n 204 expect() calls\nRan 55 tests across 5 files. [81.51s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test --parallel=2 packages/ariadne/tests/cli/run-people.test.ts packages/ariadne/tests/cli/run-report.test.ts --timeout 240000",
+              "durationMs": 41611,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "people",
+              "ok": true,
+              "outputSha256": "cc36c843ad5358b7dd8c6eb0dd4870b92b322e499f3ce60ad4829311ea0a2d5a",
+              "outputTail": "bun test v1.5.0 (9749a871a) 2x PARALLEL\n\n 13 pass\n 0 fail\n 109 expect() calls\nRan 13 tests across 2 files. [41.60s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test --parallel=4 packages/ariadne/tests/cli/command-drift.test.ts packages/ariadne/tests/cli/run-docs.test.ts packages/ariadne/tests/cli/help.test.ts packages/ariadne/tests/hooks/session-start.test.ts packages/ariadne/tests/cli/agents-block.test.ts --timeout 120000",
+              "durationMs": 58921,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "docs",
+              "ok": true,
+              "outputSha256": "c818530144d8e2eea45a702f1b6ec56fb65e1e9bd704596e6f363dbb8c5c3109",
+              "outputTail": "bun test v1.5.0 (9749a871a) 4x PARALLEL\n\n 79 pass\n 0 fail\n 1972 expect() calls\nRan 79 tests across 5 files. [58.90s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test --parallel --timeout 120000 packages/ariadne/tests",
+              "durationMs": 894407,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "suite",
+              "ok": true,
+              "outputSha256": "3f31b8064863ef4c4465cb814e080c16f34aa7615591565a7532b4ac83ffd48a",
+              "outputTail": "bun test v1.5.0 (9749a871a) 16x PARALLEL\n\npackages/ariadne/tests/services/presence-key.test.ts:\nConfirm user presence for key sk-ssh-ed25519@openssh.com\nConfirm user presence for key sk-ssh-ed25519@openssh.com\nConfirm user presence for key sk-ecdsa-sha2-nistp256@openssh.com\nConfirm user presence for key sk-ssh-ed25519@openssh.com\nConfirm user presence for key sk-ssh-ed25519@openssh.com\nConfirm user presence for key sk-ssh-ed25519@openssh.com\nConfirm user presence for key sk-ssh-ed25519@openssh.com\n48 |   ) {\n49 |     process.stderr.write(`sk-signer: unexpected arguments ${argv.join(\" \")}\\n`);\n50 |     return USAGE_EXIT;\n51 |   }\n52 |   const other = process.env[SK_OTHER_KEY_VARIABLE];\n53 |   const key = skKeyFromPem(readFileSync(other === undefined || other === \"\" ? keyFile : other, \"utf8\"));\n                                ^\nENOENT: no such file or directory, open '/private/var/folders/2r/wwv5746n76d079xwrrh8nvfm0000gn/T/ari-srsNUU/sk-key-missing'\n    path: \"/private/var/folders/2r/wwv5746n76d079xwrrh8nvfm0000gn/T/ari-srsNUU/sk-key-missing\",\n syscall: \"open\",\n   errno: -2,\n    code: \"ENOENT\"\n\n      at signFromArguments (~/Projects/R5N/oss/clis/.claude/worktrees/ari-verify-fix/packages/ariadne/tests/helpers/sk-signer.ts:53:28)\n      at ~/Projects/R5N/oss/clis/.claude/worktrees/ari-verify-fix/packages/ariadne/tests/helpers/sk-signer.ts:63:42\n\nBun v1.5.0 (macOS arm64)\n\n 4426 pass\n 1 skip\n 0 fail\n 126659 expect() calls\nRan 4427 tests across 289 files. [894.39s]",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "checks",
+          "ok": true,
+          "summary": "7 of 7 checks passed"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun check",
+              "durationMs": 192,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[0]",
+              "ok": true,
+              "outputSha256": "ddef7eb192c1e92ea2238535585500c96fb69028a34e2d7be7b9074dcc7f3696",
+              "outputTail": "note: tsconfig.json has no files of its own. Checked the projects it references, like tsc -b.\n✓ No type errors in 1,608 files across 6 projects [302.19ms]",
+              "timedOut": false
+            },
+            {
+              "command": "bun biome check packages/ariadne",
+              "durationMs": 599,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[1]",
+              "ok": true,
+              "outputSha256": "e606d12f7837c46b1d2d60f0dfbabac1035e57294d6265bebc19970d5b2fc778",
+              "outputTail": "Checked 724 files in 446ms. No fixes applied.",
+              "timedOut": false
+            },
+            {
+              "command": "bun run lint:size",
+              "durationMs": 131,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[2]",
+              "ok": true,
+              "outputSha256": "8c565014141a83ed62bf34de08db12d765c73ed08fd623925bad060fe84e83dc",
+              "outputTail": "$ bun tools/scripts/check-file-size.ts\nChecked 1396 tracked TypeScript files; none exceeds 1000 lines.",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "invariants",
+          "ok": true,
+          "summary": "3 of 3 invariants passed"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "34 changed files inside the scope"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "locked",
+          "ok": true,
+          "summary": "5 locked files unchanged"
+        }
+      ],
+      "stage": "implement",
+      "testHashes": {
+        "packages/ariadne/tests/cli/approve-done.test.ts": "05a08f076f23a6f8f505718889e26eba82bd97baa9181dee61a3ccf30611d12e",
+        "packages/ariadne/tests/cli/approve-holder.test.ts": "6f79fbf5963ee3951e2f9aac4b2651938a973fe0a3c4a464f27b68f3aa72c420",
+        "packages/ariadne/tests/cli/approve-key.test.ts": "405e1cbd92a0e3cdc7c2d55b6c256e1e72ce2d966388cfb70ec5433e37f8f3c8",
+        "packages/ariadne/tests/cli/approve-terminal.test.ts": "d8408774bfe9159d25f458ff389bd1e81f88578d0237d6690ec1d2a5cb432ae9",
+        "packages/ariadne/tests/cli/approve-touch-id.test.ts": "d3f6a45fe0c97c58afceb69e8448fddea7c1e2437efeb0be2d35b0c2206ab03f",
+        "packages/ariadne/tests/cli/approve.test.ts": "9b90b66fccfb6b19bd0b11aa069bed0d5db9f1a03672edd2237cca8a56b3730d",
+        "packages/ariadne/tests/cli/command-drift.test.ts": "271a4a3df5ac1395367f15c6513bf2627309694778e25411946ddef05b580e2f",
+        "packages/ariadne/tests/cli/help.test.ts": "5aea14af1f599933ec6613049484853b64bb127cd0067eeaa76faa2c3dd7a2d6",
+        "packages/ariadne/tests/cli/install.test.ts": "72092f732ab4716802ab68ca54c46be69252d757e6641d1522d043e42a6d2215",
+        "packages/ariadne/tests/cli/presence-terminal.test.ts": "313a64d22c84087bbf76a98d24f98bcfec91ef3a3996585e3c1a0c9a0b38e9f9",
+        "packages/ariadne/tests/cli/run-docs.test.ts": "a58ee6e11f47c9ffc325797f4bf16b409cc966b3ed6155d9214f2da9aad01335",
+        "packages/ariadne/tests/cli/run-people.test.ts": "a392699ed4c74e90870b2b21f239ea3c6596a951bf8ea8ef960493b914a881f2",
+        "packages/ariadne/tests/cli/run-report.test.ts": "40896544e465997692fc83156a8b32f0fceba29ca4b24d7bec3a266a58b27e5d",
+        "packages/ariadne/tests/helpers/approve-prompt.ts": "0d8a38fe31c8bf6df597c8ab53caa933092f9d38fa257ca1acbe072ff4d4de3c",
+        "packages/ariadne/tests/helpers/approve-tasks.ts": "60f15c40d5e32069af5c06c3633b4686334ddaa6ad953d4278be90e45cd274c1",
+        "packages/ariadne/tests/helpers/cli.ts": "453b85d2cf74ff4de550742c639623d64525eedcf3f94f00a2671c8dc67aefcb",
+        "packages/ariadne/tests/helpers/presence-entry.ts": "5da61a6a1bc5451558229811121dae4fcba22d70be43536fb412c425a3e9c016",
+        "packages/ariadne/tests/helpers/presence-probe.ts": "14a9c84a6dcd35464ed795b4ccf8c4b84264b38f3aed5908455e222f65f98c94",
+        "packages/ariadne/tests/helpers/presence.ts": "6d573506a42b50f3c7a9622b8c8e26ea4e863c1421e4b3c509a1a8393a86a70a",
+        "packages/ariadne/tests/helpers/pty.ts": "8453b6461f734bd1624696ace8e9fc3627afc7da30a71914078b359b7889a24e",
+        "packages/ariadne/tests/helpers/signing.ts": "644e2c3514d377635a8089486b14a4fef3e61618e53da2ffd363f5a244c95d62",
+        "packages/ariadne/tests/helpers/sk-signer.ts": "a9822e1a75ea1d030266c82efd3e41a4a671d33cb48ba8d9aae02118862b9e0e",
+        "packages/ariadne/tests/helpers/terminal-entry.ts": "94992428385b0358d4c8b3cad246ff28e7b250f7655368fb2e311fdb60855e6e",
+        "packages/ariadne/tests/helpers/terminal.ts": "e70d74904907dca68a88fb96d835171c11b7451ac10cccd728f564abb670b573",
+        "packages/ariadne/tests/services/approve-displayed.test.ts": "a9aad0ce3d1f2029cafc25469ed716ca6f930c25b8585f7609c5ebc86e3b4ce9",
+        "packages/ariadne/tests/services/presence-key.test.ts": "76f323d178c859ca761fa51b49250cac17f87ba63e74c798507fab0e44a449e7",
+        "packages/ariadne/tests/services/presence-touch-id.test.ts": "6d124da7775fc37f8775f9be64d18b84106ee7a21f80cf7e4adb035f66da68b1",
+        "packages/ariadne/tests/services/presence.test.ts": "1dfd42c37e07af319f1bd83ce5ea074dd382ebea96fbc255a2caf118784f9226"
+      },
+      "treeHash": "585be3ca55b6b11ef3fed634f6f433f4b5614526"
+    },
+    {
+      "at": "2026-12-25T02:44:57.753Z",
+      "gates": [
+        {
+          "checks": [
+            {
+              "command": "claude -p {prompt} --tools Read,Grep,Glob --permission-mode dontAsk --strict-mcp-config --model opus",
+              "durationMs": 145683,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "review:claude",
+              "ok": true,
+              "outputSha256": "ee48fe808a1bf7e467424cc6b59234842601ec31d8371338d0f535465a4eb09e",
+              "outputTail": "{\"verdict\":\"pass\",\"findings\":[{\"severity\":\"minor\",\"file\":\"packages/ariadne/src/services/approvals/displayed.ts\",\"line\":77,\"summary\":\"For a stage approval and an answer, the guard does not compare the contract hash, gates hash or base, although the signed payload names all three (payload.ts `inForceOf`). `frozen.contract` is already computed for these kinds but is never used here. The tree hash does not cover the gap, because reviewedState excludes `.ari/tasks/**`. With a security key under a signing policy there is no re-read (approve-confirm.ts:50-53). If a process rewrites the contract together with the record's contractHash between the first read and the service's own read, the key signs a decision that names a contract other than the one read when the screen was built. The comparisons that AC-5 lists are all present, so the criterion is met, but the task's goal that a key never signs a decision other than the one shown is not fully reached. Compare applied.contractHash, gatesHash and base with the shown record for the stage and answer kinds as well.\"},{\"severity\":\"minor\",\"file\":\"packages/ariadne/src/commands/approve-confirm.ts\",\"line\":50,\"summary\":\"With a security key under a signing policy, nothing is read again after the touch. If the working tree, contract text, a locked file or the --onto base changes while the key blinks, the decision is still recorded with exit 0, although AC-3 says changes are refused \\\"whichever method waits\\\". This is fail-safe: the signature covers only the hashes from before the touch, a later gate sees the stale state, and reference.md and design.md document the limit. Taking the frozen state again after the inner sign returns, before the record is written, would close it.\"},{\"severity\":\"minor\",\"file\":\".ari/tasks/confirm-ari-approve-with-touch-id-or-a.md\",\"line\":1,\"summary\":\"The change still adds a leftover draft task: an unfilled template with an empty AC-1, no checks and the placeholder body, plus its .json record in status draft. It nearly duplicates this task's title and would stay in the task list. The design review already reported it. Remove both files.\"},{\"severity\":\"info\",\"file\":\"packages/ariadne/src/services/presence/types.ts\",\"line\":39,\"summary\":\"`kept` reaches only the terminal method. A cancelled Touch ID dialog or a failed key touch for `ari approve --config --revoke` therefore says \\\"so nothing was recorded\\\" instead of \\\"the trust record was kept\\\". Passing `kept` to notConfirmed, presenceMissing and presenceUnavailable would make the revoke messages accurate for every method.\"},{\"severity\":\"info\",\"file\":\"packages/ariadne/tests/services/approve-displayed.test.ts\",\"line\":100,\"summary\":\"The guard tests cover a changed tree, approver, answer, question, contract, gates and locked file. They do not cover a changed artifact hash, scoped test hash, moved --onto base or stage name, so a regression in those comparisons of displayed.ts would go unnoticed.\"}]}",
+              "timedOut": false
+            }
+          ],
+          "details": [
+            "minor packages/ariadne/src/services/approvals/displayed.ts:77: For a stage approval and an answer, the guard does not compare the contract hash, gates hash or base, although the signed payload names all three (payload.ts `inForceOf`). `frozen.contract` is already computed for these kinds but is never used here. The tree hash does not cover the gap, because reviewedState excludes `.ari/tasks/**`. With a security key under a signing policy there is no re-read (approve-confirm.ts:50-53). If a process rewrites the contract together with the record's contractHash between the first read and the service's own read, the key signs a decision that names a contract other than the one read when the screen was built. The comparisons that AC-5 lists are all present, so the criterion is met, but the task's goal that a key never signs a decision other than the one shown is not fully reached. Compare applied.contractHash, gatesHash and base with the shown record for the stage and answer kinds as well.",
+            "minor packages/ariadne/src/commands/approve-confirm.ts:50: With a security key under a signing policy, nothing is read again after the touch. If the working tree, contract text, a locked file or the --onto base changes while the key blinks, the decision is still recorded with exit 0, although AC-3 says changes are refused \"whichever method waits\". This is fail-safe: the signature covers only the hashes from before the touch, a later gate sees the stale state, and reference.md and design.md document the limit. Taking the frozen state again after the inner sign returns, before the record is written, would close it.",
+            "minor .ari/tasks/confirm-ari-approve-with-touch-id-or-a.md:1: The change still adds a leftover draft task: an unfilled template with an empty AC-1, no checks and the placeholder body, plus its .json record in status draft. It nearly duplicates this task's title and would stay in the task list. The design review already reported it. Remove both files.",
+            "info packages/ariadne/src/services/presence/types.ts:39: `kept` reaches only the terminal method. A cancelled Touch ID dialog or a failed key touch for `ari approve --config --revoke` therefore says \"so nothing was recorded\" instead of \"the trust record was kept\". Passing `kept` to notConfirmed, presenceMissing and presenceUnavailable would make the revoke messages accurate for every method.",
+            "info packages/ariadne/tests/services/approve-displayed.test.ts:100: The guard tests cover a changed tree, approver, answer, question, contract, gates and locked file. They do not cover a changed artifact hash, scoped test hash, moved --onto base or stage name, so a regression in those comparisons of displayed.ts would go unnoticed."
+          ],
+          "gate": "review",
+          "ok": true,
+          "summary": "the review agent claude passed the change"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun test --parallel=4 packages/ariadne/tests/cli/approve.test.ts packages/ariadne/tests/cli/approve-done.test.ts packages/ariadne/tests/cli/approve-terminal.test.ts packages/ariadne/tests/cli/approve-touch-id.test.ts packages/ariadne/tests/cli/approve-key.test.ts packages/ariadne/tests/cli/approve-holder.test.ts --timeout 120000",
+              "durationMs": 94635,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "approve",
+              "ok": true,
+              "outputSha256": "c986b94e09bcdf273a5ba063c5446424d2830bc69143ac9ff42ea9216b0ec13f",
+              "outputTail": "bun test v1.5.0 (9749a871a) 4x PARALLEL\n\n 123 pass\n 0 fail\n 520 expect() calls\nRan 123 tests across 6 files. [94.61s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test --parallel=4 packages/ariadne/tests/services/presence.test.ts packages/ariadne/tests/services/presence-key.test.ts packages/ariadne/tests/services/presence-touch-id.test.ts packages/ariadne/tests/cli/presence-terminal.test.ts --timeout 120000",
+              "durationMs": 3300,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "presence",
+              "ok": true,
+              "outputSha256": "5193540f554f532bab84903dd302958d7118f5bf2a3179bdc36666aa62f9f7c5",
+              "outputTail": "bun test v1.5.0 (9749a871a) 4x PARALLEL\n\npackages/ariadne/tests/services/presence-key.test.ts:\nConfirm user presence for key sk-ssh-ed25519@openssh.com\nConfirm user presence for key sk-ssh-ed25519@openssh.com\nConfirm user presence for key sk-ecdsa-sha2-nistp256@openssh.com\nConfirm user presence for key sk-ssh-ed25519@openssh.com\nConfirm user presence for key sk-ssh-ed25519@openssh.com\nConfirm user presence for key sk-ssh-ed25519@openssh.com\nConfirm user presence for key sk-ssh-ed25519@openssh.com\n48 |   ) {\n49 |     process.stderr.write(`sk-signer: unexpected arguments ${argv.join(\" \")}\\n`);\n50 |     return USAGE_EXIT;\n51 |   }\n52 |   const other = process.env[SK_OTHER_KEY_VARIABLE];\n53 |   const key = skKeyFromPem(readFileSync(other === undefined || other === \"\" ? keyFile : other, \"utf8\"));\n                                ^\nENOENT: no such file or directory, open '/private/var/folders/2r/wwv5746n76d079xwrrh8nvfm0000gn/T/ari-Eo8KGJ/sk-key-missing'\n    path: \"/private/var/folders/2r/wwv5746n76d079xwrrh8nvfm0000gn/T/ari-Eo8KGJ/sk-key-missing\",\n syscall: \"open\",\n   errno: -2,\n    code: \"ENOENT\"\n\n      at signFromArguments (~/Projects/R5N/oss/clis/.claude/worktrees/ari-verify-fix/packages/ariadne/tests/helpers/sk-signer.ts:53:28)\n      at ~/Projects/R5N/oss/clis/.claude/worktrees/ari-verify-fix/packages/ariadne/tests/helpers/sk-signer.ts:63:42\n\nBun v1.5.0 (macOS arm64)\n\n 60 pass\n 1 skip\n 0 fail\n 104 expect() calls\nRan 61 tests across 4 files. [3.28s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/services/approve-displayed.test.ts --timeout 120000",
+              "durationMs": 11389,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "guard",
+              "ok": true,
+              "outputSha256": "91fc856164bdd4b022faa73cf9bbf6b8d9cfcc5dcd9df6f3a3e965cc60ce9f51",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n\n 8 pass\n 0 fail\n 28 expect() calls\nRan 8 tests across 1 file. [11.38s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test --parallel=4 packages/ariadne/tests/cli/decisions-sign.test.ts packages/ariadne/tests/cli/decisions-gate.test.ts packages/ariadne/tests/cli/decisions-replay.test.ts packages/ariadne/tests/cli/decisions-verify.test.ts packages/ariadne/tests/cli/decisions-unpushed.test.ts --timeout 120000",
+              "durationMs": 85009,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "decisions",
+              "ok": true,
+              "outputSha256": "ef54161e46131a8a34752003dcd21dd2f6c0345126e1a5e74091ae92ececd811",
+              "outputTail": "bun test v1.5.0 (9749a871a) 4x PARALLEL\n\n 55 pass\n 0 fail\n 204 expect() calls\nRan 55 tests across 5 files. [85.00s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test --parallel=2 packages/ariadne/tests/cli/run-people.test.ts packages/ariadne/tests/cli/run-report.test.ts --timeout 240000",
+              "durationMs": 52393,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "people",
+              "ok": true,
+              "outputSha256": "79421e3c44fa1bdd3703158b00de21b3bf3dd8465c2beefb9a9100e0d5ecdd23",
+              "outputTail": "bun test v1.5.0 (9749a871a) 2x PARALLEL\n\n 13 pass\n 0 fail\n 109 expect() calls\nRan 13 tests across 2 files. [52.38s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test --parallel=4 packages/ariadne/tests/cli/command-drift.test.ts packages/ariadne/tests/cli/run-docs.test.ts packages/ariadne/tests/cli/help.test.ts packages/ariadne/tests/hooks/session-start.test.ts packages/ariadne/tests/cli/agents-block.test.ts --timeout 120000",
+              "durationMs": 43948,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "docs",
+              "ok": true,
+              "outputSha256": "c26df5d66b9163ba56f89a3e6d65ff8b52c11f56af9f13da68e12d31553fd78a",
+              "outputTail": "bun test v1.5.0 (9749a871a) 4x PARALLEL\n\n 79 pass\n 0 fail\n 1972 expect() calls\nRan 79 tests across 5 files. [43.93s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test --parallel --timeout 120000 packages/ariadne/tests",
+              "durationMs": 934428,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "suite",
+              "ok": true,
+              "outputSha256": "c4ac519e4b045a32cece2e9501168e37c572e3c540ffe9739cabdc26109140c0",
+              "outputTail": "bun test v1.5.0 (9749a871a) 16x PARALLEL\n\npackages/ariadne/tests/services/presence-key.test.ts:\nConfirm user presence for key sk-ssh-ed25519@openssh.com\nConfirm user presence for key sk-ssh-ed25519@openssh.com\nConfirm user presence for key sk-ecdsa-sha2-nistp256@openssh.com\nConfirm user presence for key sk-ssh-ed25519@openssh.com\nConfirm user presence for key sk-ssh-ed25519@openssh.com\nConfirm user presence for key sk-ssh-ed25519@openssh.com\nConfirm user presence for key sk-ssh-ed25519@openssh.com\n48 |   ) {\n49 |     process.stderr.write(`sk-signer: unexpected arguments ${argv.join(\" \")}\\n`);\n50 |     return USAGE_EXIT;\n51 |   }\n52 |   const other = process.env[SK_OTHER_KEY_VARIABLE];\n53 |   const key = skKeyFromPem(readFileSync(other === undefined || other === \"\" ? keyFile : other, \"utf8\"));\n                                ^\nENOENT: no such file or directory, open '/private/var/folders/2r/wwv5746n76d079xwrrh8nvfm0000gn/T/ari-dEtoaJ/sk-key-missing'\n    path: \"/private/var/folders/2r/wwv5746n76d079xwrrh8nvfm0000gn/T/ari-dEtoaJ/sk-key-missing\",\n syscall: \"open\",\n   errno: -2,\n    code: \"ENOENT\"\n\n      at signFromArguments (~/Projects/R5N/oss/clis/.claude/worktrees/ari-verify-fix/packages/ariadne/tests/helpers/sk-signer.ts:53:28)\n      at ~/Projects/R5N/oss/clis/.claude/worktrees/ari-verify-fix/packages/ariadne/tests/helpers/sk-signer.ts:63:42\n\nBun v1.5.0 (macOS arm64)\n\n 4426 pass\n 1 skip\n 0 fail\n 126659 expect() calls\nRan 4427 tests across 289 files. [934.41s]",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "checks",
+          "ok": true,
+          "summary": "7 of 7 checks passed"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun check",
+              "durationMs": 336,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[0]",
+              "ok": true,
+              "outputSha256": "e32c2cd1aabde8e3484c808368731f2e1bba45a2841355f74917808b214453d1",
+              "outputTail": "note: tsconfig.json has no files of its own. Checked the projects it references, like tsc -b.\n✓ No type errors in 1,608 files across 6 projects [438.47ms]",
+              "timedOut": false
+            },
+            {
+              "command": "bun biome check packages/ariadne",
+              "durationMs": 925,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[1]",
+              "ok": true,
+              "outputSha256": "d5c8352166fbb55f591ff87452e786ee54658d1a3a0251f7d59e460737fd1851",
+              "outputTail": "Checked 724 files in 666ms. No fixes applied.",
+              "timedOut": false
+            },
+            {
+              "command": "bun run lint:size",
+              "durationMs": 174,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[2]",
+              "ok": true,
+              "outputSha256": "8c565014141a83ed62bf34de08db12d765c73ed08fd623925bad060fe84e83dc",
+              "outputTail": "$ bun tools/scripts/check-file-size.ts\nChecked 1396 tracked TypeScript files; none exceeds 1000 lines.",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "invariants",
+          "ok": true,
+          "summary": "3 of 3 invariants passed"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "34 changed files inside the scope"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "locked",
+          "ok": true,
+          "summary": "5 locked files unchanged"
+        }
+      ],
+      "stage": "review",
+      "testHashes": {
+        "packages/ariadne/tests/cli/approve-done.test.ts": "05a08f076f23a6f8f505718889e26eba82bd97baa9181dee61a3ccf30611d12e",
+        "packages/ariadne/tests/cli/approve-holder.test.ts": "6f79fbf5963ee3951e2f9aac4b2651938a973fe0a3c4a464f27b68f3aa72c420",
+        "packages/ariadne/tests/cli/approve-key.test.ts": "405e1cbd92a0e3cdc7c2d55b6c256e1e72ce2d966388cfb70ec5433e37f8f3c8",
+        "packages/ariadne/tests/cli/approve-terminal.test.ts": "d8408774bfe9159d25f458ff389bd1e81f88578d0237d6690ec1d2a5cb432ae9",
+        "packages/ariadne/tests/cli/approve-touch-id.test.ts": "d3f6a45fe0c97c58afceb69e8448fddea7c1e2437efeb0be2d35b0c2206ab03f",
+        "packages/ariadne/tests/cli/approve.test.ts": "9b90b66fccfb6b19bd0b11aa069bed0d5db9f1a03672edd2237cca8a56b3730d",
+        "packages/ariadne/tests/cli/command-drift.test.ts": "271a4a3df5ac1395367f15c6513bf2627309694778e25411946ddef05b580e2f",
+        "packages/ariadne/tests/cli/help.test.ts": "5aea14af1f599933ec6613049484853b64bb127cd0067eeaa76faa2c3dd7a2d6",
+        "packages/ariadne/tests/cli/install.test.ts": "72092f732ab4716802ab68ca54c46be69252d757e6641d1522d043e42a6d2215",
+        "packages/ariadne/tests/cli/presence-terminal.test.ts": "313a64d22c84087bbf76a98d24f98bcfec91ef3a3996585e3c1a0c9a0b38e9f9",
+        "packages/ariadne/tests/cli/run-docs.test.ts": "a58ee6e11f47c9ffc325797f4bf16b409cc966b3ed6155d9214f2da9aad01335",
+        "packages/ariadne/tests/cli/run-people.test.ts": "a392699ed4c74e90870b2b21f239ea3c6596a951bf8ea8ef960493b914a881f2",
+        "packages/ariadne/tests/cli/run-report.test.ts": "40896544e465997692fc83156a8b32f0fceba29ca4b24d7bec3a266a58b27e5d",
+        "packages/ariadne/tests/helpers/approve-prompt.ts": "0d8a38fe31c8bf6df597c8ab53caa933092f9d38fa257ca1acbe072ff4d4de3c",
+        "packages/ariadne/tests/helpers/approve-tasks.ts": "60f15c40d5e32069af5c06c3633b4686334ddaa6ad953d4278be90e45cd274c1",
+        "packages/ariadne/tests/helpers/cli.ts": "453b85d2cf74ff4de550742c639623d64525eedcf3f94f00a2671c8dc67aefcb",
+        "packages/ariadne/tests/helpers/presence-entry.ts": "5da61a6a1bc5451558229811121dae4fcba22d70be43536fb412c425a3e9c016",
+        "packages/ariadne/tests/helpers/presence-probe.ts": "14a9c84a6dcd35464ed795b4ccf8c4b84264b38f3aed5908455e222f65f98c94",
+        "packages/ariadne/tests/helpers/presence.ts": "6d573506a42b50f3c7a9622b8c8e26ea4e863c1421e4b3c509a1a8393a86a70a",
+        "packages/ariadne/tests/helpers/pty.ts": "8453b6461f734bd1624696ace8e9fc3627afc7da30a71914078b359b7889a24e",
+        "packages/ariadne/tests/helpers/signing.ts": "644e2c3514d377635a8089486b14a4fef3e61618e53da2ffd363f5a244c95d62",
+        "packages/ariadne/tests/helpers/sk-signer.ts": "a9822e1a75ea1d030266c82efd3e41a4a671d33cb48ba8d9aae02118862b9e0e",
+        "packages/ariadne/tests/helpers/terminal-entry.ts": "94992428385b0358d4c8b3cad246ff28e7b250f7655368fb2e311fdb60855e6e",
+        "packages/ariadne/tests/helpers/terminal.ts": "e70d74904907dca68a88fb96d835171c11b7451ac10cccd728f564abb670b573",
+        "packages/ariadne/tests/services/approve-displayed.test.ts": "a9aad0ce3d1f2029cafc25469ed716ca6f930c25b8585f7609c5ebc86e3b4ce9",
+        "packages/ariadne/tests/services/presence-key.test.ts": "76f323d178c859ca761fa51b49250cac17f87ba63e74c798507fab0e44a449e7",
+        "packages/ariadne/tests/services/presence-touch-id.test.ts": "6d124da7775fc37f8775f9be64d18b84106ee7a21f80cf7e4adb035f66da68b1",
+        "packages/ariadne/tests/services/presence.test.ts": "1dfd42c37e07af319f1bd83ce5ea074dd382ebea96fbc255a2caf118784f9226"
+      },
+      "treeHash": "585be3ca55b6b11ef3fed634f6f433f4b5614526"
+    }
+  ],
+  "gatesHash": "8df452e3eacb7c84eaedfe04a1f297cb4f01dfcbb823373de3783173e1972122",
+  "history": [
+    {
+      "at": "2026-12-25T01:22:41.653Z",
+      "by": null,
+      "detail": null,
+      "stage": null,
+      "type": "created"
+    },
+    {
+      "at": "2026-12-25T01:23:18.109Z",
+      "by": null,
+      "detail": null,
+      "stage": null,
+      "type": "ready"
+    },
+    {
+      "at": "2026-12-25T01:23:18.590Z",
+      "by": null,
+      "detail": "4650fe54f7e374b7efb8706dde7214987c9ecbca",
+      "stage": null,
+      "type": "started"
+    },
+    {
+      "at": "2026-12-25T01:26:38.740Z",
+      "by": null,
+      "detail": null,
+      "stage": "design",
+      "type": "advanced"
+    },
+    {
+      "at": "2026-12-25T02:21:01.675Z",
+      "by": null,
+      "detail": null,
+      "stage": "implement",
+      "type": "advanced"
+    },
+    {
+      "at": "2026-12-25T02:44:57.753Z",
+      "by": null,
+      "detail": null,
+      "stage": "review",
+      "type": "done"
+    }
+  ],
+  "id": "let-touch-id-or-a-security-key-confirm",
+  "journalStats": {
+    "done": 3,
+    "failedAttempts": 0,
+    "foldedDigest": 124953176834742
+  },
+  "knowledgeUsed": [],
+  "lastFailure": null,
+  "lockHashes": {
+    "packages/ariadne/src/services/decisions/payload.ts": "ce74bf3ef0b724742e24a90b456cc7bef3081416ccec1eabf402552415cc9c8a",
+    "packages/ariadne/src/services/decisions/recording.ts": "1a90b55e8c4e765f6b729e3637b361f742537c30d1062493d01f67995a4c2fb2",
+    "packages/ariadne/src/services/decisions/sshsig.ts": "15b7be0b942f7091fabe9cbf4f1a1bcfabd205d8a60b163a65f26fefc90d3623",
+    "packages/ariadne/src/services/hooks/shell-policy.ts": "4bc39bbfda3dd62a13371e97a44e18e2a2b5ef118dbad6fdecc2c883f928099d",
+    "packages/ariadne/src/services/workflow.ts": "be1b3aab13293378a80c1cb4c4d6a1b6a2b0db1a30daafd7a20ec53bea4fcc70"
+  },
+  "notes": [
+    {
+      "at": "2026-12-25T01:50:33.840Z",
+      "promoted": false,
+      "text": "CLI tests reach the presence confirmation of approve only through tests/helpers/presence-entry.ts (streams as they are) or tests/helpers/terminal-entry.ts (faked terminals). cliEnv gives every fixture no Touch ID; pass testPresence(\"accept\") in env to give it one. A run under a sandbox profile that denies /usr/bin/osascript does not prove that no dialog escapes, because a denied osascript reads as \"no Touch ID\", and sandbox-exec also stops the setuid /bin/ps that the run-recovery tests need. To prove it, replace touchIdProvider with one that logs every call in a throwaway clone."
+    }
+  ],
+  "question": null,
+  "stage": 2,
+  "stageTestHashes": {
+    "packages/ariadne/tests/cli/approve-done.test.ts": "05a08f076f23a6f8f505718889e26eba82bd97baa9181dee61a3ccf30611d12e",
+    "packages/ariadne/tests/cli/approve-holder.test.ts": "6f79fbf5963ee3951e2f9aac4b2651938a973fe0a3c4a464f27b68f3aa72c420",
+    "packages/ariadne/tests/cli/approve-key.test.ts": "405e1cbd92a0e3cdc7c2d55b6c256e1e72ce2d966388cfb70ec5433e37f8f3c8",
+    "packages/ariadne/tests/cli/approve-terminal.test.ts": "d8408774bfe9159d25f458ff389bd1e81f88578d0237d6690ec1d2a5cb432ae9",
+    "packages/ariadne/tests/cli/approve-touch-id.test.ts": "d3f6a45fe0c97c58afceb69e8448fddea7c1e2437efeb0be2d35b0c2206ab03f",
+    "packages/ariadne/tests/cli/approve.test.ts": "9b90b66fccfb6b19bd0b11aa069bed0d5db9f1a03672edd2237cca8a56b3730d",
+    "packages/ariadne/tests/cli/command-drift.test.ts": "271a4a3df5ac1395367f15c6513bf2627309694778e25411946ddef05b580e2f",
+    "packages/ariadne/tests/cli/help.test.ts": "5aea14af1f599933ec6613049484853b64bb127cd0067eeaa76faa2c3dd7a2d6",
+    "packages/ariadne/tests/cli/install.test.ts": "72092f732ab4716802ab68ca54c46be69252d757e6641d1522d043e42a6d2215",
+    "packages/ariadne/tests/cli/presence-terminal.test.ts": "313a64d22c84087bbf76a98d24f98bcfec91ef3a3996585e3c1a0c9a0b38e9f9",
+    "packages/ariadne/tests/cli/run-docs.test.ts": "a58ee6e11f47c9ffc325797f4bf16b409cc966b3ed6155d9214f2da9aad01335",
+    "packages/ariadne/tests/cli/run-people.test.ts": "a392699ed4c74e90870b2b21f239ea3c6596a951bf8ea8ef960493b914a881f2",
+    "packages/ariadne/tests/cli/run-report.test.ts": "40896544e465997692fc83156a8b32f0fceba29ca4b24d7bec3a266a58b27e5d",
+    "packages/ariadne/tests/helpers/approve-prompt.ts": "0d8a38fe31c8bf6df597c8ab53caa933092f9d38fa257ca1acbe072ff4d4de3c",
+    "packages/ariadne/tests/helpers/approve-tasks.ts": "60f15c40d5e32069af5c06c3633b4686334ddaa6ad953d4278be90e45cd274c1",
+    "packages/ariadne/tests/helpers/cli.ts": "453b85d2cf74ff4de550742c639623d64525eedcf3f94f00a2671c8dc67aefcb",
+    "packages/ariadne/tests/helpers/presence-entry.ts": "5da61a6a1bc5451558229811121dae4fcba22d70be43536fb412c425a3e9c016",
+    "packages/ariadne/tests/helpers/presence-probe.ts": "14a9c84a6dcd35464ed795b4ccf8c4b84264b38f3aed5908455e222f65f98c94",
+    "packages/ariadne/tests/helpers/presence.ts": "6d573506a42b50f3c7a9622b8c8e26ea4e863c1421e4b3c509a1a8393a86a70a",
+    "packages/ariadne/tests/helpers/pty.ts": "8453b6461f734bd1624696ace8e9fc3627afc7da30a71914078b359b7889a24e",
+    "packages/ariadne/tests/helpers/signing.ts": "644e2c3514d377635a8089486b14a4fef3e61618e53da2ffd363f5a244c95d62",
+    "packages/ariadne/tests/helpers/sk-signer.ts": "a9822e1a75ea1d030266c82efd3e41a4a671d33cb48ba8d9aae02118862b9e0e",
+    "packages/ariadne/tests/helpers/terminal-entry.ts": "94992428385b0358d4c8b3cad246ff28e7b250f7655368fb2e311fdb60855e6e",
+    "packages/ariadne/tests/helpers/terminal.ts": "e70d74904907dca68a88fb96d835171c11b7451ac10cccd728f564abb670b573",
+    "packages/ariadne/tests/services/approve-displayed.test.ts": "a9aad0ce3d1f2029cafc25469ed716ca6f930c25b8585f7609c5ebc86e3b4ce9",
+    "packages/ariadne/tests/services/presence-key.test.ts": "76f323d178c859ca761fa51b49250cac17f87ba63e74c798507fab0e44a449e7",
+    "packages/ariadne/tests/services/presence-touch-id.test.ts": "6d124da7775fc37f8775f9be64d18b84106ee7a21f80cf7e4adb035f66da68b1",
+    "packages/ariadne/tests/services/presence.test.ts": "1dfd42c37e07af319f1bd83ce5ea074dd382ebea96fbc255a2caf118784f9226"
+  },
+  "status": "done"
+}

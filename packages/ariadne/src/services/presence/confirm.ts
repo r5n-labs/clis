@@ -13,23 +13,21 @@ import {
 
 export const REASON_MAX_CHARS = 200;
 
-const FURTHER_LINE = "\n    ";
 const LINE_BREAKS = /\s*\n\s*/g;
 const ELLIPSIS = "…";
-const KEY_PROMPT = "Touch your security key once to confirm.";
 
 export async function confirmPresence(choice: PresenceChoice, request: PresenceRequest): Promise<PresenceResult> {
-  process.stderr.write(request.lines.map((line) => `${visibleLine(line)}\n`).join(""));
   switch (choice.method) {
     case "key":
-      process.stderr.write(`${KEY_PROMPT}\n`);
+      process.stderr.write(request.screen);
       await confirmWithKey(choice.setup, request.digest, choice.requireVerified);
       return { method: "key" };
     case "touch-id":
+      process.stderr.write(request.screen);
       requireTouch(await PRESENCE_PROVIDERS.touchId.confirm(presenceReason(request.reason)));
       return { method: "touch-id" };
     case "terminal":
-      await confirmAtTerminal();
+      await confirmAtTerminal(request.screen, request.kept);
       return { method: "terminal" };
   }
 }
@@ -48,8 +46,4 @@ function requireTouch(outcome: TouchIdOutcome): void {
     case "unavailable":
       throw presenceUnavailable("touch-id", outcome.detail);
   }
-}
-
-function visibleLine(line: string): string {
-  return escapeHidden(line).replaceAll("\n", FURTHER_LINE);
 }

@@ -41,7 +41,7 @@ export function presenceChallenge(digest: string): string {
 
 export async function confirmWithKey(setup: SigningSetup, digest: string, requireVerified: boolean): Promise<void> {
   const message = presenceChallenge(digest);
-  const signature = await signedChallenge(setup, message);
+  const signature = await touched(() => signMessage(setup, PRESENCE_NAMESPACE, message, "presence challenge"));
   const allowedSigners = `${PRESENCE_NAMESPACE} namespaces="${PRESENCE_NAMESPACE}" ${setup.publicKey}\n`;
   const check = await verifyMessage({
     allowedSigners,
@@ -71,9 +71,9 @@ export function requireSignaturePresence(signature: string, namespace: string, r
   }
 }
 
-async function signedChallenge(setup: SigningSetup, message: string): Promise<string> {
+export async function touched<T>(sign: () => Promise<T>): Promise<T> {
   try {
-    return await signMessage(setup, PRESENCE_NAMESPACE, message, "presence challenge");
+    return await sign();
   } catch (error) {
     if (error instanceof Exit && error._tag === SIGNING_FAILED) throw notConfirmed("key", error.message);
     throw error;

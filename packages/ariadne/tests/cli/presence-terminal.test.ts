@@ -1,9 +1,8 @@
 import { describe, expect, test } from "bun:test";
 import { join } from "node:path";
 import { runProcess } from "@r5n/cli-core/testing";
-import { TERMINAL_PROMPT } from "../../src/services/presence/terminal";
 import { createRepo, perTestRepo, type TestRepo } from "../helpers/git-repo";
-import { PROBE_ENTRY, PROBE_LINE, TEST_PRESENCE_VARIABLE, type TestPresence } from "../helpers/presence";
+import { PROBE_ENTRY, PROBE_KEPT, PROBE_SCREEN, TEST_PRESENCE_VARIABLE, type TestPresence } from "../helpers/presence";
 import { ENTER } from "../helpers/pty";
 import { skKey } from "../helpers/sk-signature";
 import { skSignerFixture } from "../helpers/sk-signer";
@@ -14,14 +13,9 @@ const COLUMNS = 100;
 const ROWS = 24;
 const WAIT_MS = 10_000;
 const POLL_MS = 10;
-const KEY_DELAY_MS = 40;
-const CTRL_C = "\u0003";
-const CTRL_D = "\u0004";
-const BACKSPACE = "\u007f";
-const DISCARDED = /Discarded \d+ bytes typed before the prompt/;
 const PRINTED = /\{"(?:method|error)":"[A-Za-z-]+"\}/;
 const CONFIRMED = { exitCode: 0, printed: '{"method":"terminal"}' };
-const REFUSED = { exitCode: 1, printed: '{"error":"ApproveNotConfirmed"}' };
+const REFUSED = { exitCode: 1, printed: '{"error":"Cancel"}' };
 
 const repo = perTestRepo(() => createRepo());
 
@@ -37,11 +31,7 @@ async function waitFor(read: () => string, text: string): Promise<void> {
   }
 }
 
-async function probeInTerminal(
-  target: TestRepo,
-  answer: readonly string[],
-  typedAhead: readonly string[] = [],
-): Promise<ProbeRun> {
+async function probeInTerminal(target: TestRepo, answer: string): Promise<ProbeRun> {
   let transcript = "";
   const terminal = new Bun.Terminal({
     cols: COLUMNS,
@@ -56,12 +46,8 @@ async function probeInTerminal(
     terminal,
   });
   try {
-    for (const keys of typedAhead) terminal.write(keys);
-    await waitFor(() => Bun.stripANSI(transcript), TERMINAL_PROMPT.trim());
-    for (const keys of answer) {
-      terminal.write(keys);
-      await Bun.sleep(KEY_DELAY_MS);
-    }
+    await waitFor(() => Bun.stripANSI(transcript), PROBE_SCREEN);
+    terminal.write(answer);
     const timeout = setTimeout(() => child.kill(), WAIT_MS);
     try {
       return { exitCode: await child.exited, transcript: Bun.stripANSI(transcript) };
@@ -78,62 +64,21 @@ function outcome(run: ProbeRun): { exitCode: number; printed: string | null } {
   return { exitCode: run.exitCode, printed: PRINTED.exec(run.transcript)?.[0] ?? null };
 }
 
-describe("the terminal line", () => {
-  test("shows what it confirms and accepts y", async () => {
-    const run = await probeInTerminal(repo, ["y", ENTER]);
-    expect(run.transcript).toContain(PROBE_LINE);
+describe("the terminal key", () => {
+  test("records on one y without Enter, after the screen that it was given", async () => {
+    const run = await probeInTerminal(repo, "y");
+    expect(run.transcript).toContain(`${PROBE_SCREEN}y`);
     expect(outcome(run)).toEqual(CONFIRMED);
   });
 
-  test("accepts yes in any case", async () => {
-    expect(outcome(await probeInTerminal(repo, ["Y", "E", "S", ENTER]))).toEqual(CONFIRMED);
-  });
-
-  test("accepts an answer corrected with Backspace", async () => {
-    expect(outcome(await probeInTerminal(repo, ["n", BACKSPACE, "y", ENTER]))).toEqual(CONFIRMED);
-  });
-
-  test("refuses n", async () => {
-    const run = await probeInTerminal(repo, ["n", ENTER]);
+  test.each([
+    ["n", "n"],
+    ["Enter", ENTER],
+    ["a paste that starts with y", `y${ENTER}ari next${ENTER}`],
+  ])("ends as a cancel that says what was kept for %s", async (_name, answer) => {
+    const run = await probeInTerminal(repo, answer);
     expect(outcome(run)).toEqual(REFUSED);
-    expect(run.transcript).toContain('the answer "n" is not y or yes');
-  });
-
-  test("refuses an empty line, so No is the default", async () => {
-    const run = await probeInTerminal(repo, [ENTER]);
-    expect(outcome(run)).toEqual(REFUSED);
-    expect(run.transcript).toContain("the answer was empty");
-  });
-
-  test("refuses a line that only contains --yes", async () => {
-    const run = await probeInTerminal(repo, ["--yes", ENTER]);
-    expect(outcome(run)).toEqual(REFUSED);
-    expect(run.transcript).toContain('the answer "--yes" is not y or yes');
-  });
-
-  test("refuses Ctrl-C", async () => {
-    const run = await probeInTerminal(repo, [CTRL_C]);
-    expect(outcome(run)).toEqual(REFUSED);
-    expect(run.transcript).toContain("the prompt was cancelled");
-  });
-
-  test("refuses Ctrl-D after a y", async () => {
-    const run = await probeInTerminal(repo, ["y", CTRL_D]);
-    expect(outcome(run)).toEqual(REFUSED);
-    expect(run.transcript).toContain("the prompt was cancelled");
-  });
-
-  test("discards a y typed before the prompt, so it does not answer", async () => {
-    const run = await probeInTerminal(repo, [ENTER], [`y${ENTER}`]);
-    expect(run.transcript).toMatch(DISCARDED);
-    expect(outcome(run)).toEqual(REFUSED);
-    expect(run.transcript).toContain("the answer was empty");
-  });
-
-  test("refuses a pasted y followed by a second line", async () => {
-    const run = await probeInTerminal(repo, [`y${ENTER}ari next${ENTER}`]);
-    expect(outcome(run)).toEqual(REFUSED);
-    expect(run.transcript).toContain("which looks like a paste");
+    expect(run.transcript).toContain(`Not confirmed, so ${PROBE_KEPT}`);
   });
 });
 
@@ -168,7 +113,7 @@ describe("the probe without a terminal", () => {
     await repo.git("config", "--global", "gpg.ssh.program", fixture.program);
     const result = await runProcess([process.execPath, PROBE_ENTRY], { cwd: repo.root, env: probeEnv(repo, "accept") });
     expect(result.stdout).toContain('{"method":"key"}');
-    expect(result.stderr).toContain("Touch your security key once to confirm.");
+    expect(result.stderr).toContain(PROBE_SCREEN);
     expect(result.exitCode).toBe(0);
   });
 });

@@ -7,6 +7,7 @@ import { resolvePresence } from "../../src/services/presence/method";
 import { presencePreferencePath } from "../../src/services/presence/preference";
 import { PRESENCE_PROVIDERS } from "../../src/services/presence/providers";
 import type { PresenceChoice } from "../../src/services/presence/types";
+import { CLI_ENTRY, entryOf, PRESENCE_ENTRY } from "../helpers/cli";
 import { createRepo, perTestRepo, type TestRepo } from "../helpers/git-repo";
 import {
   fakeTouchId,
@@ -20,7 +21,8 @@ import { type SkSignerFixture, skSignerFixture } from "../helpers/sk-signer";
 
 const PACKAGE = join(import.meta.dir, "..", "..");
 const SOURCE = join(PACKAGE, "src");
-const HELPERS = join(PACKAGE, "tests", "helpers");
+const TESTS = join(PACKAGE, "tests");
+const HELPERS = join(TESTS, "helpers");
 const REAL_TOUCH_ID = PRESENCE_PROVIDERS.touchId;
 const SET_AT = "2026-12-21T10:00:00.000Z";
 const HOME_VARIABLE = "HOME";
@@ -32,7 +34,7 @@ const STRAY_VARIABLES = {
   ARI_TOUCH_ID: "0",
   [TEST_PRESENCE_VARIABLE]: "unavailable",
 };
-const REQUEST = { digest: "d", lines: ["Approve stage design of t."], reason: "ari: approve 1 in t" };
+const REQUEST = { digest: "d", kept: "nothing was recorded", reason: "approve the design stage of t", screen: "" };
 
 const repo = perTestRepo(() => createRepo());
 
@@ -48,7 +50,7 @@ afterEach(() => {
 });
 
 function touchId(presence: TestPresence, reasons: string[] = []): void {
-  PRESENCE_PROVIDERS.touchId = fakeTouchId(presence, reasons);
+  PRESENCE_PROVIDERS.touchId = fakeTouchId(presence, (reason) => reasons.push(reason));
 }
 
 async function signer(target: TestRepo, scope: "--global" | "--local" = "--global"): Promise<SkSignerFixture> {
@@ -182,15 +184,34 @@ describe("what cannot change the choice", () => {
     expect(readers).toEqual(["tests/helpers/presence.ts"]);
     expect(replacers).toEqual(["tests/helpers/presence.ts"]);
   });
+
+  test("no test starts a recording approve through the plain entry, which would show a real dialog", async () => {
+    for (const argv of [
+      ["approve", "x"],
+      ["approve", "x", "--answer", "y"],
+      ["approve", "x", "--contract", "--reason", "y"],
+      ["approve", "--config", "--revoke"],
+      ["--json", "approve", "x"],
+    ]) {
+      expect([argv, entryOf(argv)]).toEqual([argv, PRESENCE_ENTRY]);
+    }
+    expect(entryOf(["next"])).toBe(CLI_ENTRY);
+    const direct: string[] = [];
+    for await (const path of new Glob("**/*.test.ts").scan(TESTS)) {
+      const text = readFileSync(join(TESTS, path), "utf8");
+      if (/\bCLI_ENTRY\b[^\n]*\bapprove\b/.test(text)) direct.push(path);
+    }
+    expect(direct).toEqual([]);
+  });
 });
 
 describe("confirming", () => {
   test("Touch ID gets one clean line of reason text", async () => {
     const reasons: string[] = [];
     touchId("accept", reasons);
-    const result = await confirmPresence({ method: "touch-id" }, { ...REQUEST, reason: "ari: approve\n 2 in x\u0007" });
+    const result = await confirmPresence({ method: "touch-id" }, { ...REQUEST, reason: "approve\n 2 in x\u0007" });
     expect(result).toEqual({ method: "touch-id" });
-    expect(reasons).toEqual(["ari: approve 2 in x\\u0007"]);
+    expect(reasons).toEqual(["approve 2 in x\\u0007"]);
   });
 
   test("a long reason is cut to the limit", () => {

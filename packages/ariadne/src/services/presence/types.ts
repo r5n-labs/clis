@@ -8,24 +8,20 @@ export type PresenceMethod = (typeof PRESENCE_METHODS)[number];
 export type StoredPresenceMethod = (typeof STORED_PRESENCE_METHODS)[number];
 export type PresenceChoice =
   { method: "key"; setup: SigningSetup; requireVerified: boolean } | { method: "touch-id" } | { method: "terminal" };
-export type PresenceRequest = { digest: string; reason: string; lines: readonly string[] };
+export type PresenceRequest = { digest: string; reason: string; screen: string; kept: string };
 export type PresenceResult = { method: PresenceMethod };
 
-const NOTHING_RECORDED = "nothing was recorded";
-const METHOD_NAMES: Record<PresenceMethod, string> = {
+export const NOTHING_RECORDED = "nothing was recorded";
+
+const METHOD_NAMES: Record<StoredPresenceMethod, string> = {
   key: "a touch of your security key",
   "touch-id": "Touch ID",
-  terminal: "a y/N line in a terminal",
 };
 const OTHER_METHODS =
   "Presence can be confirmed with a security key (an sk- key as user.signingkey in your global git config), with Touch ID on a Mac, or by a person in a terminal";
 
-export function methodName(method: PresenceMethod): string {
-  return METHOD_NAMES[method];
-}
-
-export function presenceUnavailable(method: PresenceMethod | null, cause: string): Exit {
-  const how = method === null ? "" : ` with ${methodName(method)}`;
+export function presenceUnavailable(method: StoredPresenceMethod | null, cause: string): Exit {
+  const how = method === null ? "" : ` with ${METHOD_NAMES[method]}`;
   return new Exit(`Cannot confirm presence${how}: ${cause}, so ${NOTHING_RECORDED}`, OTHER_METHODS, FAILURE_EXIT_CODE, {
     tag: "ApprovePresenceUnavailable",
   });
@@ -40,9 +36,9 @@ export function presenceMissing(cause: string): Exit {
   );
 }
 
-export function notConfirmed(method: PresenceMethod, cause: string): Exit {
+export function notConfirmed(method: StoredPresenceMethod, cause: string): Exit {
   return new Exit(
-    `Presence was not confirmed with ${methodName(method)}: ${cause}, so ${NOTHING_RECORDED}`,
+    `Presence was not confirmed with ${METHOD_NAMES[method]}: ${cause}, so ${NOTHING_RECORDED}`,
     "Run the command again and confirm when asked",
     FAILURE_EXIT_CODE,
     { tag: "ApproveNotConfirmed" },
