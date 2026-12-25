@@ -1,0 +1,137 @@
+=== service-systemd
+# uninstall
+org.r5nlabs.hydra <root>/.config/systemd/user/org.r5nlabs.hydra.service false
+systemctl --user is-active --quiet org.r5nlabs.hydra.service
+r-1 -, r-2 stopped, r-3 -, r-4 running
+# install
+["ServiceCommandFailed","Cannot enable the service: systemctl --user enable --now org.r5nlabs.hydra.service exited 1","Unit is masked"]
+systemctl --user daemon-reload
+systemctl --user enable --now org.r5nlabs.hydra.service
+.config/systemd/user/org.r5nlabs.hydra.service 644
+[Unit]
+Description=Hydra runner supervisor (org.r5nlabs.hydra)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+ExecStart=<program> "supervise" "--home" "<root>/.hydra"
+Environment="HOME=<root>"
+Environment="PATH=<path>"
+Restart=always
+RestartSec=10
+KillMode=process
+StandardOutput=append:<root>/.hydra/supervisor/supervisor.log
+StandardError=append:<root>/.hydra/supervisor/supervisor.log
+
+[Install]
+WantedBy=default.target
+
+r-1 running, r-2 stopped, r-3 -, r-4 running
+# install
+org.r5nlabs.hydra <root>/.config/systemd/user/org.r5nlabs.hydra.service []
+systemctl --user daemon-reload
+systemctl --user enable --now org.r5nlabs.hydra.service
+.config/systemd/user/org.r5nlabs.hydra.service 644
+[Unit]
+Description=Hydra runner supervisor (org.r5nlabs.hydra)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+ExecStart=<program> "supervise" "--home" "<root>/.hydra"
+Environment="HOME=<root>"
+Environment="PATH=<path>"
+Restart=always
+RestartSec=10
+KillMode=process
+StandardOutput=append:<root>/.hydra/supervisor/supervisor.log
+StandardError=append:<root>/.hydra/supervisor/supervisor.log
+
+[Install]
+WantedBy=default.target
+
+r-1 running, r-2 stopped, r-3 -, r-4 running
+# uninstall
+org.r5nlabs.hydra <root>/.config/systemd/user/org.r5nlabs.hydra.service false
+Cannot disable the service: systemctl --user disable --now org.r5nlabs.hydra.service exited 1
+Failed to connect to bus
+systemctl --user disable --now org.r5nlabs.hydra.service
+.config/systemd/user/org.r5nlabs.hydra.service 644
+[Unit]
+Description=Hydra runner supervisor (org.r5nlabs.hydra)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+ExecStart=<program> "supervise" "--home" "<root>/.hydra"
+Environment="HOME=<root>"
+Environment="PATH=<path>"
+Restart=always
+RestartSec=10
+KillMode=process
+StandardOutput=append:<root>/.hydra/supervisor/supervisor.log
+StandardError=append:<root>/.hydra/supervisor/supervisor.log
+
+[Install]
+WantedBy=default.target
+
+r-1 running, r-2 stopped, r-3 -, r-4 running
+# uninstall
+org.r5nlabs.hydra <root>/.config/systemd/user/org.r5nlabs.hydra.service true
+Removed <root>/.config/systemd/user/org.r5nlabs.hydra.service, but cannot reload systemd: systemctl --user daemon-reload exited 1
+Failed to connect to bus
+systemctl --user disable --now org.r5nlabs.hydra.service
+systemctl --user daemon-reload
+r-1 running, r-2 stopped, r-3 -, r-4 running
+# install
+["ServiceCommandFailed","Cannot reload systemd: systemctl --user daemon-reload exited 1","Failed to connect to bus"]
+systemctl --user daemon-reload
+.config/systemd/user/org.r5nlabs.hydra.service 644
+[Unit]
+Description=Hydra runner supervisor (org.r5nlabs.hydra)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+ExecStart=<program> "supervise" "--home" "<root>/.hydra"
+Environment="HOME=<root>"
+Environment="PATH=<path>"
+Restart=always
+RestartSec=10
+KillMode=process
+StandardOutput=append:<root>/.hydra/supervisor/supervisor.log
+StandardError=append:<root>/.hydra/supervisor/supervisor.log
+
+[Install]
+WantedBy=default.target
+
+r-1 running, r-2 stopped, r-3 -, r-4 running
+# install
+["ServiceCommandFailed","Cannot enable the service: systemctl --user enable --now org.r5nlabs.hydra.service exited 1","No output"]
+systemctl --user daemon-reload
+systemctl --user enable --now org.r5nlabs.hydra.service
+.config/systemd/user/org.r5nlabs.hydra.service 644
+[Unit]
+Description=Hydra runner supervisor (org.r5nlabs.hydra)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+ExecStart=<program> "supervise" "--home" "<root>/.hydra"
+Environment="HOME=<root>"
+Environment="PATH=<path>"
+Restart=always
+RestartSec=10
+KillMode=process
+StandardOutput=append:<root>/.hydra/supervisor/supervisor.log
+StandardError=append:<root>/.hydra/supervisor/supervisor.log
+
+[Install]
+WantedBy=default.target
+
+r-1 running, r-2 stopped, r-3 -, r-4 running

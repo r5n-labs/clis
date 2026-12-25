@@ -1,0 +1,79 @@
+namespace hydra
+
+pub const SERVICE_TOOL_TAG: str = "ServiceToolMissing"
+pub const SERVICE_COMMAND_TAG: str = "ServiceCommandFailed"
+priv const LAUNCHCTL: str = "launchctl"
+priv const SYSTEMCTL: str = "systemctl"
+
+/// A service of one account, as the service manager knows it.
+pub struct ServiceTarget {
+    pub kind: ServiceKind
+    pub label: str
+    pub path: str
+    pub uid: u32
+}
+
+priv fn launchd_domain(target: ServiceTarget) -> str {
+    "gui/${target.uid}/${target.label}"
+}
+
+priv fn systemd_unit(target: ServiceTarget) -> str {
+    "${target.label}.service"
+}
+
+/// Runs the service manager `tool`; it is only looked up on the `PATH` of the children.
+priv fn ask_service_manager(tool: str, args: [str]) -> Ran needs { std.sys.Fs, std.sys.Env, std.sys.Process, Child } fails { clikit.Fault } {
+    run_command(child_command(tool, args, "", .Some(child_vars()))) catch {
+        std.sys.IoError { kind, path } => fail clikit.Fault {
+            tag: SERVICE_TOOL_TAG,
+            message: "Cannot run $tool",
+            hint: "Check that $tool is installed and on PATH",
+            causes: [io_text(kind, path)],
+        },
+    }
+}
+
+priv fn is_service_loaded(target: ServiceTarget) -> bool needs { std.sys.Fs, std.sys.Env, std.sys.Process, Child } fails { clikit.Fault } {
+    let ran: Ran = match target.kind {
+        .Launchd => ask_service_manager(LAUNCHCTL, ["print", launchd_domain(target)])?,
+        .Systemd => ask_service_manager(SYSTEMCTL, ["--user", "is-active", "--quiet", systemd_unit(target)])?,
+    }
+    ran.code == 0
+}
+
+/// Loads the definition at the path of `target` and starts its program, in place of one that is
+/// loaded already.
+priv fn load_service(target: ServiceTarget) needs { std.sys.Fs, std.sys.Env, std.sys.Process, Child } fails { clikit.Fault } {
+    match target.kind {
+        .Launchd => {
+            let _ = ask_service_manager(LAUNCHCTL, ["bootout", launchd_domain(target)])?
+            must_succeed(LAUNCHCTL, ["bootstrap", "gui/${target.uid}", target.path.clone()], "Cannot load the service")?
+            must_succeed(LAUNCHCTL, ["enable", launchd_domain(target)], "Cannot enable the service")?
+        },
+        .Systemd => {
+            must_succeed(SYSTEMCTL, ["--user", "daemon-reload"], "Cannot reload systemd")?
+            must_succeed(SYSTEMCTL, ["--user", "enable", "--now", systemd_unit(target)], "Cannot enable the service")?
+        },
+    }
+}
+
+/// Ends the service and keeps it from starting again.
+priv fn unload_service(target: ServiceTarget) needs { std.sys.Fs, std.sys.Env, std.sys.Process, Child } fails { clikit.Fault } {
+    match target.kind {
+        .Launchd => if is_service_loaded(target)? { must_succeed(LAUNCHCTL, ["bootout", launchd_domain(target)], "Cannot unload the service")? },
+        .Systemd => must_succeed(SYSTEMCTL, ["--user", "disable", "--now", systemd_unit(target)], "Cannot disable the service")?,
+    }
+}
+
+/// Lets systemd notice that the definition of `target` is gone; launchd needs no such call.
+priv fn reload_after_removal(target: ServiceTarget) needs { std.sys.Fs, std.sys.Env, std.sys.Process, Child } fails { clikit.Fault } {
+    if target.kind == .Launchd { return }
+    must_succeed(SYSTEMCTL, ["--user", "daemon-reload"], "Removed ${target.path}, but cannot reload systemd")?
+}
+
+priv fn must_succeed(tool: str, args: [str], failure: str) needs { std.sys.Fs, std.sys.Env, std.sys.Process, Child } fails { clikit.Fault } {
+    let ran = ask_service_manager(tool, args)?
+    if ran.code == 0 { return }
+    let said = js_trim(ran.stderr)
+    fail clikit.fault(SERVICE_COMMAND_TAG, "$failure: $tool ${std.text.join(args.to_vec(), " ")} exited ${ran.code}", if said.is_empty() { "No output" } else { said })
+}

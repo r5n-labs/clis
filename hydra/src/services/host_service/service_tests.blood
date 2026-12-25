@@ -1,0 +1,337 @@
+namespace hydra
+
+/// A service manager that notes how it is called and answers with `<root>/service/<word>`, a code
+/// and a text, for the last word of the call that has such a file.
+priv const SERVICE_STAND_IN: str = r#"#!/bin/sh
+root='<root>'
+echo "${0##*/} $*" >> "$root/service.calls"
+code=0
+for word in "$@"; do
+  if [ -f "$root/service/${word##*/}" ]; then read -r code said < "$root/service/${word##*/}" || :; fi
+done
+if [ -n "$said" ]; then echo "$said" >&2; fi
+exit "$code"
+"#
+
+priv const SAMPLE_LABEL: str = "org.r5nlabs.hydra.0123abcd"
+
+/// Puts stand-ins for both service managers into the site `root` and returns the environment of its
+/// commands, which `guarded` has looked at.
+priv fn service_vars(root: str) -> Vec<str> needs { std.sys.Fs, std.sys.Env, std.sys.Process } fails { clikit.Fault, std.sys.IoError } {
+    for tool in [LAUNCHCTL, SYSTEMCTL] {
+        put_mode(root, "bin/$tool", "0755", SERVICE_STAND_IN.replace("<root>", root))?
+    }
+    guarded(site_vars(root))?
+}
+
+/// `vars`, unless a command with this environment could reach a service manager or a home outside
+/// the directory for temporary files.
+priv fn guarded(vars: [str]) -> Vec<str> needs { std.sys.Fs, std.sys.Env } fails { clikit.Fault } {
+    let temp = std.sys.Env.var("TMPDIR") ?? "/tmp"
+    let whole = std.sys.Fs.resolve(temp) ?? temp.clone()
+    let places: Vec<str> = [var_in(vars, "HOME") ?? "/"]
+    for directory in (var_in(vars, "PATH") ?? "/bin").split(":") {
+        places.push(directory.clone())
+    }
+    for place in places {
+        let there = std.sys.Fs.resolve(place) ?? place.clone()
+        if is_below(there, whole) || is_below(place, temp) { continue }
+        fail clikit.fault("UnsafeFixture", "$place is outside $temp", "Give service tests a temporary HOME and PATH")
+    }
+    vars.to_vec()
+}
+
+priv fn is_below(path: str, directory: str) -> bool {
+    path.starts_with(if directory.ends_with("/") { directory.clone() } else { "$directory/" })
+}
+
+test "service: no test can reach the real launchctl, systemctl or home" {
+    provide { std.sys.Host, Child.Live } {
+        let t = std.r#test.TempDir.with_prefix("hydra-guard")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let root = t.path()
+        let real_home = std.sys.Env.var("HOME") ?? "/"
+        assert (try guarded(["PATH=$root/bin", "HOME=$root"])) is .Ok(_)
+        for vars in [["PATH=$root/bin:/bin", "HOME=$root"], ["PATH=$root/bin:/usr/bin", "HOME=$root"], ["PATH=$root/bin", "HOME=$real_home"], ["PATH=$root/bin", "LANG=C"], ["LANG=C", "HOME=$root"]] {
+            assert fault_of(try guarded(vars)).tag == "UnsafeFixture"
+        }
+        for tool in [LAUNCHCTL, SYSTEMCTL] {
+            let ran = ask_service_manager(tool, ["print"])?
+            assert ran.code == 99 && ran.stderr == "a test reached $tool: print\n"
+        }
+    }
+}
+
+priv fn sample_target(kind: ServiceKind) -> ServiceTarget {
+    ServiceTarget { kind, label: SAMPLE_LABEL, path: "/u/$SAMPLE_LABEL", uid: 501 }
+}
+
+/// One call of the service control and what the service manager answers to the word of each answer.
+priv struct ServiceCase {
+    kind: ServiceKind
+    action: str
+    answers: Vec<(str, i64, str)>
+}
+
+priv fn service_cases() -> Vec<ServiceCase> {
+    let out: Vec<ServiceCase> = []
+    for kind in [ServiceKind.Launchd, ServiceKind.Systemd] {
+        for action in ["loaded", "load", "unload", "reload"] {
+            out.push(ServiceCase { kind, action: action.clone(), answers: [] })
+            for word in ["print", "bootout", "bootstrap", "enable", "is-active", "daemon-reload", "disable"] {
+                out.push(ServiceCase { kind, action: action.clone(), answers: [(word.clone(), 5, "Input/output error")] })
+            }
+            out.push(ServiceCase { kind, action: action.clone(), answers: [("bootstrap", 1, ""), ("disable", 1, "")] })
+        }
+    }
+    out
+}
+
+priv fn service_cases_json(cases: [ServiceCase]) -> str {
+    let out: Vec<std.json.Value> = []
+    for c in cases {
+        let answers: Vec<(str, std.json.Value)> = []
+        for a in c.answers {
+            answers.push((a.0.clone(), parse_json("[${a.1},${std.json.encode(jstr(a.2))}]") ?? jempty()))
+        }
+        out.push(from_members([("action", jstr(c.action)), ("answers", from_members(answers)), ("kind", jstr(service_kind_name(c.kind)))]))
+    }
+    std.json.encode(jlist(move out))
+}
+
+/// The calls of the service manager that `c` makes in the site `root`, and what comes of them.
+priv fn service_case_text(root: str, c: ServiceCase) -> str needs { std.sys.Fs, std.sys.Env, std.sys.Process, Child } fails { std.sys.IoError } {
+    std.sys.Fs.remove_tree(std.path.join(root, "service")) ?? ()
+    std.sys.Fs.create_dir(std.path.join(root, "service"))?
+    for a in c.answers {
+        put(std.path.join(root, "service/${a.0}"), "${a.1} ${a.2}\n")?
+    }
+    let done = try service_action(c.action, sample_target(c.kind))
+    let said = match done {
+        .Ok(text) => text.clone(),
+        .Err(f) => told(f, root),
+    }
+    let calls = std.path.join(root, "service.calls")
+    let made = if std.sys.Fs.exists(calls)? { text_at(calls) } else { "" }
+    std.sys.Fs.remove(calls) ?? ()
+    "# ${service_kind_name(c.kind)} ${c.action}\n$made$said"
+}
+
+priv fn service_action(action: str, target: ServiceTarget) -> str needs { std.sys.Fs, std.sys.Env, std.sys.Process, Child } fails { clikit.Fault } {
+    if action == "loaded" { return "${is_service_loaded(target)?}" }
+    match action {
+        "load" => load_service(target)?,
+        "unload" => unload_service(target)?,
+        _ => reload_after_removal(target)?,
+    }
+    "\"ok\""
+}
+
+test "service: launchctl and systemctl are called as TypeScript calls them, and fail as there" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("hydra-service")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let cases = service_cases()
+        let r = recording("service-calls")?
+        let expected = answer(mut r, "calls", t.path(), "service-calls", [service_cases_json(cases)])?
+        build_site(t.path(), "")?
+        provide { Child.Fixed(service_vars(t.path())?) } {
+            let texts: Vec<str> = []
+            for c in cases {
+                texts.push(service_case_text(t.path(), c)?)
+            }
+            assert_same("calls", expected, std.text.join(texts, "\n"))
+        }
+        close_recording(r)?
+    }
+}
+
+test "service: a service manager that is not installed fails as in TypeScript" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("hydra-service")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let r = recording("service-tool-missing")?
+        let expected = answer(mut r, "launchctl", t.path(), "service-tool-missing", [])?
+        provide { Child.Fixed(guarded(["PATH=${t.path()}/bin", "HOME=${t.path()}"])?) } {
+            let missing = fault_of(try ask_service_manager("${t.path()}/bin/launchctl", []))
+            assert_same("launchctl", expected, told(missing, t.path()))
+            assert fault_of(try load_service(sample_target(.Launchd))).tag == SERVICE_TOOL_TAG
+            assert fault_of(try load_service(sample_target(.Systemd))).tag == SERVICE_TOOL_TAG
+        }
+        close_recording(r)?
+    }
+}
+
+/// Installs and removes the service of the site `root` in `steps`: after each its result, the calls
+/// of the service manager, the definitions and what the records want.
+priv fn run_service_course(root: str, kind: ServiceKind, steps: [SiteStep]) -> str needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Clock, std.sys.Random, clikit.Sys, Child, Groups } fails { clikit.Fault, std.sys.IoError } {
+    let place = Place { home: std.path.join(root, ".hydra"), cwd: root.clone(), user_home: root.clone() }
+    let lines: Vec<str> = []
+    for s in steps {
+        if s.action != "install" && s.action != "uninstall" {
+            prepare_pass(root, s, mut place)?
+            continue
+        }
+        lines.push("# ${s.action}")
+        let plan = plan_service(kind, place, "/opt/hydra", child_vars(), clikit.Sys.euid(), "ci")?
+        if s.action == "install" {
+            match try install_service(plan, load_config(place.home)?) {
+                .Ok(adopted) => lines.push(service_line(root, plan, adopted_json(adopted))),
+                .Err(f) => lines.push(without_pid(told(f, root))),
+            }
+        } else if is_service_present(plan)? {
+            let done = uninstall_service(plan)
+            lines.push(service_line(root, plan, "${done.removed}"))
+            if done.fault is .Some(f) { lines.push(plain("${f.message}\n${f.hint}", root)) }
+        } else {
+            lines.push(service_line(root, plan, "false"))
+        }
+        lines.push("${service_calls(root)?}${service_files(root)?}${recorded_states(root)}")
+    }
+    std.text.join(lines, "\n").replace("gui/${clikit.Sys.euid()}", "gui/<uid>")
+}
+
+priv fn service_line(root: str, plan: ServicePlan, result: str) -> str needs { std.sys.Fs } {
+    plain("${plan.target.label} ${plan.target.path} $result", root)
+}
+
+priv fn adopted_json(adopted: [AdoptedRunner]) -> str {
+    let out: Vec<std.json.Value> = []
+    for a in adopted {
+        out.push(from_members([("id", jstr(a.id)), ("profile", jstr(a.profile))]))
+    }
+    std.json.encode(jlist(move out))
+}
+
+priv fn service_calls(root: str) -> str needs { std.sys.Fs } fails { std.sys.IoError } {
+    let path = std.path.join(root, "service.calls")
+    if !std.sys.Fs.exists(path)? { return "" }
+    let text = plain(text_at(path), root)
+    std.sys.Fs.remove(path)?
+    text
+}
+
+/// The definitions below the home of the site `root`, with its program and `PATH` left out.
+priv fn service_files(root: str) -> str needs { std.sys.Fs, std.sys.Env, Child } fails { std.sys.IoError } {
+    let out = ""
+    for directory in ["Library/LaunchAgents", ".config/systemd/user"] {
+        if !std.sys.Fs.exists(std.path.join(root, directory))? { continue }
+        for name in names_in(std.path.join(root, directory))? {
+            let path = std.path.join(root, "$directory/$name")
+            let mode = octal(mode_at(path))
+            let text = text_at(path).replace(child_var("PATH") ?? "", "<path>").replace("<string>/opt/hydra</string>", "<program>").replace("\"/opt/hydra\"", "<program>")
+            out.push("$directory/$name ${mode[mode.len() - 3..]}\n${plain(text, root)}\n")
+        }
+    }
+    out
+}
+
+/// What the records of the site `root` want of each runner.
+priv fn recorded_states(root: str) -> str needs { std.sys.Fs } {
+    let doc = parse_json(text_at(std.path.join(root, ".hydra/config.json"))) ?? jempty()
+    let out: Vec<str> = []
+    for r in items_of(member(doc, "runners") ?? jempty()) {
+        let desired = if member(r, "desired") is .Some(.Str(s)) { s.clone() } else { "-" }
+        let id = if member(r, "id") is .Some(.Str(s)) { s.clone() } else { "" }
+        out.push("$id $desired")
+    }
+    std.text.join(out, ", ")
+}
+
+/// Starts the runners `ids` of the site `root` as someone did who used no command of Hydra.
+priv fn start_unasked(root: str, ids: [str]) needs { std.sys.Fs, std.sys.Process, std.sys.Clock } fails { std.sys.IoError } {
+    for id in ids {
+        let directory = std.path.join(root, "runners/$id")
+        let pid = spawn_named(root, "$directory/bin/Runner.Listener run")?
+        put(std.path.join(directory, ".pid"), "$pid")?
+    }
+}
+
+/// The recording of a course, or why there is none: the runners of its site have to be ended first.
+priv fn asked_course(mut r: Recording, name: str, root: str, given: str) -> str needs { std.sys.Fs, std.sys.Env, std.sys.Process } {
+    match try answer(mut r, name, root, "service-courses", [given.clone()]) {
+        .Ok(text) => text.clone(),
+        .Err(f) => f.message.clone(),
+    }
+}
+
+/// Asserts that a course of installs and removals gives what the TypeScript commands gave.
+priv fn assert_service_course(kind: ServiceKind, platform: str, steps: [SiteStep]) needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Clock, std.sys.Random, std.sys.Stdio, clikit.Sys, Groups } fails { clikit.Fault, std.sys.IoError } {
+    let name = "service-${service_kind_name(kind)}"
+    let r = recording(name)?
+    let given = "{\"platform\":\"$platform\",\"steps\":${steps_json(steps)}}"
+    let texts: Vec<str> = []
+    for blood in [false, true] {
+        let t = std.r#test.TempDir.with_prefix("hydra-service")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let root = std.sys.Fs.resolve(t.path())?
+        build_supervised(root, [record_text("r-1", 1, ""), record_text("r-2", 2, "stopped"), record_text("r-3", 3, ""), record_text("r-4", 4, "running")], ["r-1", "r-2", "r-3"])?
+        let vars = service_vars(root)?
+        provide { Child.Fixed(vars) } {
+            start_unasked(root, ["r-1", "r-2"])?
+            let mine: Option<str> = if blood { try run_service_course(root, kind, steps) } else { .None }
+            let theirs = if blood { "" } else { asked_course(mut r, name, root, given) }
+            for id in ["r-1", "r-2"] {
+                end_group(read_pid(std.path.join(root, "runners/$id")) ?? 0, root)?
+            }
+            texts.push(if blood { mine ?? "the course failed" } else { theirs })
+        }
+    }
+    assert_same(name, texts[0], texts[1])
+    close_recording(r)?
+}
+
+priv fn answers_with(word: str, answer: str) -> SiteStep {
+    do_with("put", "service/$word", "$answer\n")
+}
+
+test "service: install and uninstall write, adopt, load, unload and remove as in TypeScript on macOS" {
+    provide { std.sys.Host, clikit.Sys.Live, Groups.Live } {
+        let steps = [
+            answers_with("print", "113 Could not find service"),
+            step("uninstall", ""),
+            answers_with("bootout", "3 No such process"),
+            step("install", ""),
+            step("take", "service"),
+            step("install", ""),
+            answers_with("bootout", "5 Input/output error"),
+            step("uninstall", ""),
+            step("take", "service"),
+            step("uninstall", ""),
+            do_with("desire", "r-1", "stopped"),
+            answers_with("bootstrap", "5 Bootstrap failed"),
+            step("install", ""),
+            step("take", "service"),
+            answers_with("print", "113 Could not find service"),
+            step("uninstall", ""),
+            do_with("put", ".hydra/supervisor/.pid", "1"),
+            step("install", ""),
+            step("hold", "r-1"),
+            step("install", ""),
+        ]
+        assert_service_course(.Launchd, "darwin", steps)?
+    }
+}
+
+test "service: install and uninstall write, adopt, load, unload and remove as in TypeScript on Linux" {
+    provide { std.sys.Host, clikit.Sys.Live, Groups.Live } {
+        let steps = [
+            answers_with("is-active", "3"),
+            step("uninstall", ""),
+            answers_with("enable", "1 Unit is masked"),
+            step("install", ""),
+            step("take", "service"),
+            step("install", ""),
+            answers_with("disable", "1 Failed to connect to bus"),
+            step("uninstall", ""),
+            step("take", "service"),
+            answers_with("daemon-reload", "1 Failed to connect to bus"),
+            step("uninstall", ""),
+            step("install", ""),
+            step("take", "service"),
+            answers_with("enable", "1"),
+            step("install", ""),
+        ]
+        assert_service_course(.Systemd, "linux", steps)?
+    }
+}
