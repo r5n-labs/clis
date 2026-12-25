@@ -25,3 +25,14 @@ The Blood Hydra keeps the features, `_tag`s, messages and JSON documents of the 
 | A failure without an answer carries the words of `gh` or `curl` (`Get "https://…": dial tcp …`) instead of those of Bun. | They come from the program that made the connection. The rest of the message, the number of attempts and the waits are unchanged. |
 | A control character inside a JSON answer arrives in caret notation (`^[`), and requests carry the user agent of `gh`. | `gh api` rewrites the first for terminals and sets the second. Hydra shows neither. |
 | `GitHubCredentialsError` for a refused `gh` login no longer repeats a token that `gh` might print. | TypeScript removed tokens from the failures of requests only. |
+
+## Runners
+
+| Difference | Reason |
+| --- | --- |
+| The archive of a runner release is unpacked only when it has the SHA-256 that GitHub lists for the file in the same answer that names the version; another one fails `RunnerDownloadFailed` with `The download of <file> does not have the SHA-256 GitHub lists for it`. A release without a listed SHA-256 is taken as TypeScript takes it. | The archive holds programs that run as the user with a registration token at hand. TypeScript relied on the connection alone; GitHub now lists the digest, so a damaged or exchanged file can be told. |
+| A failure of the file system reads `Cannot <what Hydra was doing>: <cause>` where TypeScript passed on the text of Node (`EACCES: permission denied, mkdir '…'`). Its `_tag` is `Error` as before. | Blood gives the kind of the failure and the path, not Node's text, and the words now say which step failed. |
+| `curl`, `tar`, `bash` for `config.sh` and other programs that cannot be started count as ended with exit code 127 and `<program>: <cause>`; TypeScript gave exit code 1 and `bun: command not found: <program>`. | 127 is what a shell answers, and the text no longer names Bun. |
+| `hydra remove` of a runner whose `.runner`, the file `config.sh` writes, is not JSON fails with `Cannot determine GitHub URL from runner config`, as for one without a URL, instead of the message of the JavaScript parser. | Both mean the same to the user, and nothing has been stopped or deleted at that point. |
+| A cleanup target that `config.json` names twice is cleaned and reported once. TypeScript cleaned it twice and reported the second time, when nothing was left to remove. | The report now says what was removed. |
+| `cleanup.lastRun` counts only when it is an RFC 3339 time, as Hydra writes it. Any other text means the automatic cleanup is due. | JavaScript's `Date.parse` also reads other spellings, in ways that depend on the engine. |
