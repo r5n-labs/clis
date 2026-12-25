@@ -19,8 +19,8 @@ pub fn command_json(doc: CommandDoc, usage: str) -> std.json.Value {
     let positionals = std.buf.new<std.json.Value>()
     for p in doc.positionals {
         let j = std.json.object()
-        j.push("name", str_json(p.0))
-        j.push("description", str_json(p.1))
+        j.push("name", str_json(p.name))
+        j.push("description", str_json(p.description))
         positionals.push(j.finish())
     }
     let c = std.json.object()
@@ -33,6 +33,24 @@ pub fn command_json(doc: CommandDoc, usage: str) -> std.json.Value {
     c.finish()
 }
 
+/// The retired path `r` of `info` as `--help --json` describes it, with its hint when it has one.
+pub fn retired_json(info: Info, r: Retired) -> std.json.Value {
+    let j = std.json.object()
+    j.push("path", str_json("${info.name} ${r.path}"))
+    j.push("replacement", str_json(r.replacement))
+    if !r.hint.is_empty() { j.push("hint", str_json(r.hint)) }
+    j.finish()
+}
+
+/// The exit codes of `info` as `--help --json` lists them.
+pub fn exit_codes_json(info: Info) -> std.json.Value {
+    let codes = std.json.object()
+    for pair in info.exit_codes {
+        codes.push(pair.0, str_json(pair.1))
+    }
+    codes.finish()
+}
+
 /// The whole command line of `info`, parsed by `s`, as `--help --json` describes it, with the
 /// CLI's own `suggestions` document.
 pub fn cli_json(info: Info, s: cli.Spec, suggestions: std.json.Value) -> std.json.Value {
@@ -42,25 +60,18 @@ pub fn cli_json(info: Info, s: cli.Spec, suggestions: std.json.Value) -> std.jso
         commands.push(command_json(doc, cli.usage(s, id)))
     }
     let globals = std.buf.new<std.json.Value>()
-    globals.push(option_json(OptionDoc { flag: "--json", short: "-j", description: "Write one JSON document to stdout" }))
-    globals.push(option_json(OptionDoc { flag: "--help", short: "-h", description: "Print help" }))
-    globals.push(option_json(OptionDoc { flag: "--version", short: "-V", description: "Print version" }))
-    let retired = std.buf.new<std.json.Value>()
-    for pair in info.retired {
-        let r = std.json.object()
-        r.push("path", str_json("${info.name} ${pair.0}"))
-        r.push("replacement", str_json(pair.1))
-        retired.push(r.finish())
+    for o in info.globals {
+        globals.push(option_json(o))
     }
-    let codes = std.json.object()
-    for pair in info.exit_codes {
-        codes.push(pair.0, str_json(pair.1))
+    let retired = std.buf.new<std.json.Value>()
+    for r in info.retired {
+        retired.push(retired_json(info, r))
     }
     let doc = std.json.object()
     doc.push("name", str_json(info.name))
     doc.push("version", str_json(info.version))
     doc.push("description", str_json(info.description))
-    doc.push("exitCodes", codes.finish())
+    doc.push("exitCodes", exit_codes_json(info))
     doc.push("options", .List { items: move globals })
     doc.push("commands", .List { items: move commands })
     doc.push("suggestions", suggestions)

@@ -29,6 +29,18 @@ test "clikit: the --help --json document describes the CLI and each command" {
     assert doc.get_view("suggestions") == .Some(std.json.Value.List { items: std.buf.new<std.json.Value>() })
 }
 
+test "clikit: a retired path is described with the hint it has" {
+    let plain = retired_json(toy_info(), Retired { path: "make old", replacement: "toy make" })
+    assert std.json.encode(plain) == "{\"path\":\"toy make old\",\"replacement\":\"toy make\"}"
+    let hinted = retired_json(toy_info(), Retired { path: "make old", replacement: "toy make", hint: "Install toy 1 first" })
+    assert str_at(hinted, "hint") == "Install toy 1 first"
+}
+
+test "clikit: columns pad the first column to its widest entry" {
+    assert columns([("a", "one"), ("bcd", "two")]) == ["  a    one", "  bcd  two"]
+    assert columns([]).is_empty()
+}
+
 test "clikit: the version is text or a JSON document" {
     provide { std.sys.Stdio.Capture } {
         assert report_version(toy_info(), false) == 0

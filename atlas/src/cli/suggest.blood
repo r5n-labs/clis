@@ -119,17 +119,9 @@ pub fn suggestions_json(items: Vec<Suggestion>) -> std.json.Value {
 /// `items` as the `Suggested:` section of the root help, or nothing when there are none.
 pub fn suggestions_text(items: Vec<Suggestion>) -> str {
     if items.is_empty() { return "" }
-    let width: u64 = 0
+    let rows: Vec<(str, str)> = []
     for s in items {
-        if s.command.len() > width { width = s.command.len() }
+        rows.push((s.command.clone(), s.reason.clone()))
     }
-    let out = "Suggested:\n"
-    for s in items {
-        out.push("  ${s.command}")
-        for _ in s.command.len()..width + 2 {
-            out.push(" ")
-        }
-        out.push("${s.reason}\n")
-    }
-    out
+    "Suggested:\n${join(clikit.columns(rows), "\n")}\n"
 }

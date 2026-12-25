@@ -1,34 +1,72 @@
 namespace clikit
 
-/// One option as `--help --json` describes it.
+/// One option as help describes it: its long `flag`, its `short` form when it has one, the name
+/// of the `value` it takes (empty for a flag), and whether it is `negatable`, which gives a flag
+/// a `--no-` form too.
 pub struct OptionDoc {
     pub flag: str
     pub short: str = ""
     pub value: str = ""
+    pub negatable: bool = false
     pub description: str
 }
 
-/// One command as `--help --json` describes it.
+/// One positional argument as help describes it.
+pub struct PositionalDoc {
+    pub name: str
+    pub required: bool = false
+    pub variadic: bool = false
+    pub description: str
+}
+
+/// The tier of the commands help lists first.
+pub const PRIMARY_TIER: str = "primary"
+
+/// One command as help describes it: whether it writes a JSON document (`json`) and asks
+/// questions (`prompts`), the `tier` a CLI groups it by, its options and positionals in help
+/// order, and example command lines. `command_json` leaves out `prompts`, `tier` and `examples`,
+/// which a CLI's own help can show.
 pub struct CommandDoc {
     pub name: str
     pub description: str
     pub json: bool = true
+    pub prompts: bool = false
+    pub tier: str = PRIMARY_TIER
     pub options: Vec<OptionDoc> = []
-    pub positionals: Vec<(str, str)> = []
+    pub positionals: Vec<PositionalDoc> = []
+    pub examples: Vec<str> = []
 }
 
-/// What a CLI tells the shell about itself: its `name`, `version` and `description`, every
-/// command in help order, its exit codes and what each means, its retired command paths with
-/// their replacements, and the `passthrough` command whose operands, from the first on, belong to
+/// A command path that was removed or merged into another command, with what replaces it and,
+/// when running the replacement is not the whole answer, a `hint` of its own.
+pub struct Retired {
+    pub path: str
+    pub replacement: str
+    pub hint: str = ""
+}
+
+/// What a CLI tells the shell about itself: its `name`, `version` and `description`, its global
+/// options and every command in help order, its exit codes and what each means, its retired
+/// command paths, and the `passthrough` command whose operands, from the first on, belong to
 /// the program it starts (empty when there is none).
 pub struct Info {
     pub name: str
     pub version: str
     pub description: str
+    pub globals: Vec<OptionDoc> = []
     pub commands: Vec<CommandDoc> = []
     pub exit_codes: Vec<(str, str)> = []
-    pub retired: Vec<(str, str)> = []
+    pub retired: Vec<Retired> = []
     pub passthrough: str = ""
+}
+
+/// The global options of a CLI that leaves help and the version to `std.cli`.
+pub fn standard_globals() -> Vec<OptionDoc> {
+    [
+        OptionDoc { flag: "--json", short: "-j", description: "Write one JSON document to stdout" },
+        OptionDoc { flag: "--help", short: "-h", description: "Print help" },
+        OptionDoc { flag: "--version", short: "-V", description: "Print version" },
+    ]
 }
 
 /// Whether `command` is the passthrough command of `info`.
@@ -36,15 +74,24 @@ pub fn is_passthrough(info: Info, command: str) -> bool {
     !info.passthrough.is_empty() && command == info.passthrough
 }
 
+/// `rows` as two-column lines indented by two spaces, the first column padded to its widest entry.
+pub fn columns(rows: [(str, str)]) -> Vec<str> {
+    let width: u64 = 0
+    for row in rows {
+        if row.0.len() > width { width = row.0.len() }
+    }
+    let lines: Vec<str> = []
+    for row in rows {
+        lines.push("  ${row.0}${" ".repeat(width - row.0.len())}  ${row.1}")
+    }
+    lines
+}
+
 /// The exit codes as the root help lists them.
 pub fn exit_codes_text(info: Info) -> str {
-    let width: u64 = 0
-    for pair in info.exit_codes {
-        if pair.0.len() > width { width = pair.0.len() }
-    }
     let text = "Exit codes:"
-    for pair in info.exit_codes {
-        text.push("\n  ${pair.0}${" ".repeat(width - pair.0.len())}  ${pair.1}")
+    for line in columns(info.exit_codes) {
+        text.push("\n$line")
     }
     text
 }

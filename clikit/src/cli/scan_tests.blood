@@ -28,13 +28,32 @@ test "clikit: scan stops at the passthrough command's first operand" {
     assert scan(plain, ["exec", "env", "more"]).operands == ["exec", "env", "more"]
 }
 
-test "clikit: retired paths match the first two operands only" {
+/// The path of the retired entry `args` name in `info`, or `""`.
+priv fn retired_path(info: Info, args: [str]) -> str {
+    match retired_match(info, scan(info, args).operands) {
+        .Some(r) => r.path.clone(),
+        .None => "",
+    }
+}
+
+test "clikit: retired paths match the leading operands, the longest path first" {
     let info = toy_info()
-    assert retired_match(info, scan(info, ["make", "old", "--json"])) == .Some(("make old", "toy make"))
-    assert retired_match(info, scan(info, ["make", "--out", "old"])).is_none()
-    assert retired_match(info, scan(info, ["make"])).is_none()
-    let f = retired_fault(info, "make old", "toy make")
+    assert retired_path(info, ["make", "old", "--json"]) == "make old"
+    assert retired_path(info, ["make", "old", "more"]) == "make old"
+    assert retired_path(info, ["make", "--out", "old"]) == ""
+    assert retired_path(info, ["make"]) == ""
+    assert retired_path(info, ["other", "make", "old"]) == ""
+    let nested = Info { retired: [Retired { path: "ship", replacement: "toy make" }, Retired { path: "ship all", replacement: "toy exec" }], ..toy_info() }
+    assert retired_path(nested, ["ship"]) == "ship"
+    assert retired_path(nested, ["ship", "one"]) == "ship"
+    assert retired_path(nested, ["ship", "all"]) == "ship all"
+}
+
+test "clikit: a retired path fails naming its replacement, or with its own hint" {
+    let f = retired_fault(toy_info(), Retired { path: "make old", replacement: "toy make" })
     assert f.tag == "RetiredCommand" && f.code == USAGE_CODE
     assert f.message == "\"toy make old\" was removed"
     assert f.hint == "Run \"toy make\" instead."
+    let hinted = retired_fault(toy_info(), Retired { path: "make old", replacement: "toy make", hint: "Install toy 1 first" })
+    assert hinted.message == f.message && hinted.hint == "Install toy 1 first"
 }

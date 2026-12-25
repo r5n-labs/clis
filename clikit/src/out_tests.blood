@@ -44,6 +44,28 @@ test "clikit: report_fault in JSON mode adds the document on stdout" {
     }
 }
 
+test "clikit: a failure whose document is already written gets no second one" {
+    let f = sample_fault()
+    f.reported = true
+    provide { std.sys.Stdio.Capture } {
+        assert report_fault(f, true) == 3
+        assert stdout_of() == ""
+        assert stderr_of() == "error: It failed\nhint: Fix it\ncaused by: first\ncaused by: second\n"
+    }
+}
+
+test "clikit: a result that is no success gives its own exit code once it is written" {
+    let failed = Outcome { doc: .Null, text: "1 problem", code: 4 }
+    provide { std.sys.Stdio.Capture } {
+        assert report_outcome(failed, false) == 4
+        assert report_outcome(failed, true) == 4
+        assert stdout_of() == "1 problem\nnull\n"
+    }
+    provide { std.sys.Stdio.Full } {
+        assert report_outcome(failed, false) == STDOUT_FAILED
+    }
+}
+
 test "clikit: report_outcome writes the document, the text or the raw text" {
     let o = std.json.object()
     o.push("ok", .Bool { value: true })

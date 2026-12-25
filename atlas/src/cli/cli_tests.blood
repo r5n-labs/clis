@@ -213,6 +213,7 @@ test "cli: <command> --help --json describes that command alone" {
 
 test "cli: the described options are the options the parser accepts" {
     let s = spec()
+    clikit.assert_spec_described(info(), s)
     for doc in command_docs() {
         let .Some(id) = s.find_child(cli.ROOT_CMD, doc.name) else { assert false; return }
         let page = cli.help(s, id, cli.HelpLevel.Short)
@@ -222,7 +223,7 @@ test "cli: the described options are the options the parser accepts" {
             if !o.short.is_empty() { assert page.contains("${o.short}, ${o.flag}") }
         }
         for p in doc.positionals {
-            assert page.contains(p.0) && page.contains(p.1)
+            assert page.contains(p.name) && page.contains(p.description)
         }
     }
 }

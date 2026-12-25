@@ -1,0 +1,220 @@
+namespace clikit
+
+/// Every letter a short option can have.
+priv const SHORT_LETTERS: str = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ"
+/// An operand that is no option and no command.
+priv const OPERAND: str = "operand"
+
+/// Why the parser `s` refuses `words`, or `.None` when it accepts them or prints help or a version.
+priv fn refusal(s: cli.Spec, words: Vec<str>) -> Option<cli.ParseError> {
+    let _ = try { cli.matches(s.clone(), words)? } catch {
+        cli.Usage { kind, .. } => {
+            if kind is .Error { err } { return .Some(err) }
+            return .None
+        },
+    }
+    .None
+}
+
+/// `path`, then `word`, then nothing else.
+priv fn line(path: str, word: str) -> Vec<str> {
+    if path.is_empty() { [word.clone()] } else { [path.clone(), word.clone()] }
+}
+
+/// How the options `docs` of the command `path` (empty for the root) differ from what `s` parses there.
+priv fn option_disagreements(s: cli.Spec, id: cli.CmdId, path: str, docs: [OptionDoc]) -> Vec<str> {
+    let at: str = if path.is_empty() { "the root" } else { path.clone() }
+    let out: Vec<str> = []
+    for o in docs {
+        let said = refusal(s, line(path, o.flag))
+        if said is .Some(.UnknownFlag { .. }) {
+            out.push("$at: the parser has no ${o.flag}")
+            continue
+        }
+        let takes_value = said is .Some(.MissingValue { .. })
+        if takes_value && o.value.is_empty() { out.push("$at: ${o.flag} takes a value, the table says it is a flag") }
+        if !takes_value && !o.value.is_empty() { out.push("$at: ${o.flag} is a flag, the table says it takes a value") }
+        let negated = !(refusal(s, line(path, "--no-${o.flag[2..]}")) is .Some(.UnknownFlag { .. }))
+        if negated && !o.negatable { out.push("$at: ${o.flag} can be negated, the table does not say so") }
+        if !negated && o.negatable { out.push("$at: ${o.flag} cannot be negated, the table says it can") }
+        if o.short.is_empty() { continue }
+        let known = !(refusal(s, line(path, o.short)) is .Some(.UnknownFlag { .. }))
+        if !known || s.find_option(id, o.short) != s.find_option(id, o.flag) { out.push("$at: ${o.short} is not ${o.flag}") }
+    }
+    for i in 0..SHORT_LETTERS.len() {
+        let short = "-${SHORT_LETTERS[i..i + 1]}"
+        let .Some(arg) = s.find_option(id, short) else { continue }
+        let listed: Option<u64> = docs.find_index(|o| o.short == short)
+        if listed.is_none() { out.push("$at: the table has no $short for ${option_flag(s, arg)}") }
+    }
+    out
+}
+
+/// How the positionals of `doc` differ from the `count` the parser has for that command.
+priv fn positional_disagreements(s: cli.Spec, doc: CommandDoc, count: u64) -> Vec<str> {
+    let out: Vec<str> = []
+    if count != doc.positionals.len() { out.push("${doc.name}: the parser takes $count positionals, the table lists ${doc.positionals.len()}") }
+    let variadic = false
+    let required: u64 = 0
+    for p in doc.positionals {
+        if p.variadic { variadic = true }
+        if p.required { required += 1 }
+    }
+    let missing: u64 = match refusal(s, [doc.name.clone()]) {
+        .Some(.MissingRequired { args, .. }) => args.len(),
+        _ => 0,
+    }
+    if missing != required { out.push("${doc.name}: the parser requires $missing positionals, the table $required") }
+    let words: Vec<str> = [doc.name.clone()]
+    for _ in 0..count + 1 {
+        words.push(OPERAND.clone())
+    }
+    let repeats = !(refusal(s, words) is .Some(.UnexpectedArgument { .. }))
+    if repeats && !variadic { out.push("${doc.name}: the last positional repeats, the table does not say so") }
+    if !repeats && variadic { out.push("${doc.name}: no positional repeats, the table says one does") }
+    out
+}
+
+/// Every way the tables of `info` and the parser spec `s` disagree, one line each, and nothing when
+/// they agree: a command, option, short form or positional that only one of them has, whether an
+/// option takes a value or can be negated, and whether a positional is required or repeats. It
+/// asks the parser through `std.cli`'s public API, so it sees what a user's command line meets.
+pub fn spec_disagreements(info: Info, s: cli.Spec) -> Vec<str> {
+    let out = option_disagreements(s, cli.ROOT_CMD, "", info.globals)
+    out.append_move(move undeclared_options(s, cli.ROOT_CMD, "the root", info.globals).0)
+    if s.cmds.len() != info.commands.len() + 1 { out.push("the parser has ${s.cmds.len() - 1} commands, the table ${info.commands.len()}") }
+    for doc in info.commands {
+        let .Some(id) = s.find_child(cli.ROOT_CMD, doc.name) else {
+            out.push("the parser has no command ${doc.name}")
+            continue
+        }
+        out.append_move(move option_disagreements(s, id, doc.name, doc.options))
+        let (undeclared, positionals) = undeclared_options(s, id, doc.name, doc.options)
+        out.append_move(move undeclared)
+        out.append_move(move positional_disagreements(s, doc, positionals))
+    }
+    out
+}
+
+/// Fails the running test, naming every disagreement, unless the tables of `info` describe `s`.
+pub fn assert_spec_described(info: Info, s: cli.Spec) needs { std.r#test.Asserts } {
+    let found = spec_disagreements(info, s)
+    let label = "the option tables and the parser disagree:"
+    for line in found {
+        label.push("\n  $line")
+    }
+    std.r#test.assert_eq(label, found.len(), 0)
+}
+
+/// The options of the command `id` that `docs` leaves out, and how many positionals it has.
+priv fn undeclared_options(s: cli.Spec, id: cli.CmdId, at: str, docs: [OptionDoc]) -> (Vec<str>, u64) {
+    let out: Vec<str> = []
+    let positionals: u64 = 0
+    let seen: Vec<str> = []
+    for a in s.args {
+        let .Some(arg) = s.find_arg(id, a.field) else { continue }
+        if seen.contains(a.field) { continue }
+        seen.push(a.field.clone())
+        let flag = option_flag(s, arg)
+        if s.find_option(id, flag).is_none() {
+            positionals += 1
+            continue
+        }
+        let listed: Option<u64> = docs.find_index(|o| o.flag == flag)
+        if listed.is_none() { out.push("$at: the table has no $flag") }
+    }
+    (out, positionals)
+}
+
+@derive(cli.Command)
+priv enum SpecCheckCmd {
+    Copy {
+        @cli.Command(short: "f")
+        force: bool,
+        @cli.Command(negatable: true)
+        colour: bool,
+        @cli.Command(short: "o")
+        out: Option<str>,
+        @cli.Command(positional: true)
+        source: str,
+        @cli.Command(positional: true)
+        targets: Vec<str>,
+    },
+    List {},
+}
+
+@derive(cli.Command)
+priv struct SpecCheckCli {
+    @cli.Command(short: "j")
+    json: bool,
+    cmd: SpecCheckCmd,
+}
+
+priv fn spec_check_spec() -> cli.Spec {
+    cli.with_version(cli.describe<SpecCheckCli>("check"), "1")
+}
+
+priv fn copy_doc() -> CommandDoc {
+    CommandDoc {
+        name: "copy",
+        description: "Copy a file",
+        options: [
+            OptionDoc { flag: "--force", short: "-f", description: "Overwrite" },
+            OptionDoc { flag: "--colour", negatable: true, description: "Use colour" },
+            OptionDoc { flag: "--out", short: "-o", value: "PATH", description: "Output path" },
+        ],
+        positionals: [
+            PositionalDoc { name: "source", required: true, description: "Source" },
+            PositionalDoc { name: "targets", variadic: true, description: "Targets" },
+        ],
+    }
+}
+
+/// The disagreements once `copy` is described by `doc` instead.
+priv fn copy_disagreements(doc: CommandDoc) -> Vec<str> {
+    let info = Info { name: "check", version: "1", description: "", globals: standard_globals(), commands: [doc.clone(), CommandDoc { name: "list", description: "List files" }] }
+    spec_disagreements(info, spec_check_spec())
+}
+
+/// `copy_disagreements` once the options of `copy` are `options`.
+priv fn options_disagreements(options: Vec<OptionDoc>) -> Vec<str> {
+    copy_disagreements(CommandDoc { options: options.clone(), ..copy_doc() })
+}
+
+test "clikit: tables that describe the parser have no disagreement" {
+    assert copy_disagreements(copy_doc()) == []
+    assert_spec_described(toy_info(), toy_spec())
+}
+
+test "clikit: an option that only the table or only the parser has is a disagreement" {
+    let force = OptionDoc { flag: "--force", short: "-f", description: "" }
+    let colour = OptionDoc { flag: "--colour", negatable: true, description: "" }
+    let out = OptionDoc { flag: "--out", short: "-o", value: "PATH", description: "" }
+    let extra = OptionDoc { flag: "--extra", description: "" }
+    assert options_disagreements([force.clone(), colour.clone(), out.clone(), extra]) == ["copy: the parser has no --extra"]
+    assert options_disagreements([force.clone(), out.clone()]) == ["copy: the table has no --colour"]
+    assert options_disagreements([OptionDoc { flag: "--force", description: "" }, colour.clone(), out.clone()]) == ["copy: the table has no -f for --force"]
+    assert options_disagreements([OptionDoc { flag: "--force", short: "-o", description: "" }, colour.clone(), out.clone()]) == ["copy: -o is not --force", "copy: the table has no -f for --force"]
+    assert options_disagreements([OptionDoc { flag: "--force", short: "-x", description: "" }, colour.clone(), out.clone()]) == ["copy: -x is not --force", "copy: the table has no -f for --force"]
+    assert options_disagreements([force.clone(), OptionDoc { flag: "--colour", description: "" }, out.clone()]) == ["copy: --colour can be negated, the table does not say so"]
+    assert options_disagreements([OptionDoc { flag: "--force", short: "-f", negatable: true, description: "" }, colour.clone(), out]) == ["copy: --force cannot be negated, the table says it can"]
+    assert options_disagreements([force, colour, OptionDoc { flag: "--out", short: "-o", description: "" }]) == ["copy: --out takes a value, the table says it is a flag"]
+}
+
+test "clikit: a flag the table gives a value is a disagreement" {
+    let options = copy_doc().options
+    let valued = OptionDoc { flag: "--force", short: "-f", value: "N", description: "" }
+    assert options_disagreements([valued, options[1].clone(), options[2].clone()]) == ["copy: --force is a flag, the table says it takes a value"]
+}
+
+test "clikit: positionals and commands are compared too" {
+    let source = PositionalDoc { name: "source", required: true, description: "" }
+    let targets = PositionalDoc { name: "targets", variadic: true, description: "" }
+    assert copy_disagreements(CommandDoc { positionals: [source], ..copy_doc() }) == ["copy: the parser takes 2 positionals, the table lists 1", "copy: the last positional repeats, the table does not say so"]
+    assert copy_disagreements(CommandDoc { positionals: [PositionalDoc { name: "source", description: "" }, targets], ..copy_doc() }) == ["copy: the parser requires 1 positionals, the table 0"]
+    assert copy_disagreements(CommandDoc { name: "move", ..copy_doc() }) == ["the parser has no command move"]
+    let alone = Info { name: "check", version: "1", description: "", globals: standard_globals(), commands: [copy_doc()] }
+    assert spec_disagreements(alone, spec_check_spec()) == ["the parser has 2 commands, the table 1"]
+    let mute = Info { name: "check", version: "1", description: "", commands: [copy_doc(), CommandDoc { name: "list", description: "" }] }
+    assert spec_disagreements(mute, spec_check_spec()) == ["the root: the table has no -j for --json", "the root: the table has no --json"]
+}

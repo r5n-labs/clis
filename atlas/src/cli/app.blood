@@ -4,9 +4,7 @@ namespace atlas
 pub fn exec(args: Vec<str>) -> u8 needs { std.sys.Fs, std.sys.Env, std.sys.Random, std.sys.Stdio, std.sys.Process, std.sys.Signals, clikit.Sys, Groups } {
     let found = clikit.scan(info(), args)
     if args.is_empty() { return root_help(found.json, cli.HelpLevel.Short) }
-    if clikit.retired_match(info(), found) is .Some((path, replacement)) {
-        return clikit.report_fault(clikit.retired_fault(info(), path, replacement), found.json)
-    }
+    if clikit.retired_match(info(), found.operands) is .Some(r) { return clikit.report_fault(clikit.retired_fault(info(), r), found.json) }
     let m: cli.Matches = try { cli.matches(spec(), args)? } catch {
         cli.Usage { kind, message, usage, .. } => return on_stop(kind, message, usage, found.json),
     }
@@ -14,8 +12,10 @@ pub fn exec(args: Vec<str>) -> u8 needs { std.sys.Fs, std.sys.Env, std.sys.Rando
         cli.Usage { kind, message, usage, .. } => return on_stop(kind, message, usage, found.json),
     }
     let json = parsed.global.json
-    try { dispatch(parsed.cmd, json)? } catch {
-        clikit.Fault { tag, message, hint, code, causes } => clikit.report_fault(clikit.Fault { tag, message, hint, code, causes }, json),
+    let r = try dispatch(parsed.cmd, json)
+    match r {
+        .Ok(code) => code,
+        .Err(f) => clikit.report_fault(f, json),
     }
 }
 

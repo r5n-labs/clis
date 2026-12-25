@@ -38,6 +38,7 @@ priv fn toy_info() -> Info {
         name: "toy",
         version: "1.2.3",
         description: "A toy CLI",
+        globals: standard_globals(),
         commands: [
             CommandDoc {
                 name: "make",
@@ -53,11 +54,11 @@ priv fn toy_info() -> Info {
                 description: "Run a program",
                 json: false,
                 options: [OptionDoc { flag: "--profile", short: "-p", value: "NAMES", description: "Profiles" }],
-                positionals: [("COMMAND", "Command")],
+                positionals: [PositionalDoc { name: "COMMAND", variadic: true, description: "Command" }],
             },
         ],
         exit_codes: [("0", "success"), ("2", "usage error"), ("127", "exec: not found")],
-        retired: [("make old", "toy make")],
+        retired: [Retired { path: "make old", replacement: "toy make" }],
         passthrough: "exec",
     }
 }

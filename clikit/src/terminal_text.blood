@@ -1,10 +1,76 @@
-namespace sisyphus
+namespace clikit
 
+priv const ESCAPE_BYTE: u8 = 27
+priv const C1_LEAD_BYTE: u8 = 194
+priv const C1_LAST_BYTE: u8 = 159
+priv const C1_FIRST_BYTE: u8 = 128
+priv const DELETE_BYTE: u8 = 127
 priv const BELL_BYTE: u8 = 7
 priv const BACKSLASH_BYTE: u8 = 92
 priv const C1_CSI_BYTE: u8 = 155
 priv const C1_ST_BYTE: u8 = 156
 priv const MAX_CSI_DIGITS: u64 = 4
+
+/// The length of the SGR colour sequence (`ESC [ digits ; m`) at `at` of `text`, or 0.
+priv fn sgr_length(text: str, at: u64) -> u64 {
+    if text.byte(at) != ESCAPE_BYTE || at + 1 >= text.len() || text.byte(at + 1) != '[' { return 0 }
+    let end = at + 2
+    while end < text.len() && (std.text.is_ascii_digit(text.byte(end)) || text.byte(end) == ';') {
+        end += 1
+    }
+    if end < text.len() && text.byte(end) == 'm' { end + 1 - at } else { 0 }
+}
+
+/// `text` without SGR colour sequences, as cli-core's `sanitise` removes them.
+priv fn strip_sgr(text: str) -> str {
+    let out = ""
+    let at: u64 = 0
+    let from: u64 = 0
+    while at < text.len() {
+        let n = sgr_length(text, at)
+        if n == 0 {
+            at += 1
+            continue
+        }
+        out.push(text[from..at])
+        at += n
+        from = at
+    }
+    out.push(text[from..])
+    out
+}
+
+/// `text` for a terminal, as cli-core's `sanitise` (`multiline`) or `sanitiseLine` writes it: SGR
+/// colour sequences removed, and every other C0 control (but tab and line feed when `multiline`),
+/// DEL and every C1 control written as `\uXXXX`.
+pub fn sanitise(text: str, multiline: bool) -> str {
+    let plain = strip_sgr(text)
+    let out = ""
+    let from: u64 = 0
+    let at: u64 = 0
+    while at < plain.len() {
+        let b = plain.byte(at)
+        let c1 = b == C1_LEAD_BYTE && at + 1 < plain.len() && plain.byte(at + 1) >= C1_FIRST_BYTE && plain.byte(at + 1) <= C1_LAST_BYTE
+        let kept = multiline && (b == '\t' || b == '\n')
+        let control = (b < ' ' && !kept) || b == DELETE_BYTE || c1
+        if !control {
+            at += 1
+            continue
+        }
+        out.push(plain[from..at])
+        let code: u64 = if c1 { plain.byte(at + 1).to_u64() } else { b.to_u64() }
+        out.push("\\u00${hex_pair(code)}")
+        at += if c1 { 2 } else { 1 }
+        from = at
+    }
+    out.push(plain[from..])
+    out
+}
+
+priv fn hex_pair(code: u64) -> str {
+    let digits = "0123456789abcdef"
+    "${digits[code / 16..code / 16 + 1]}${digits[code % 16..code % 16 + 1]}"
+}
 
 /// Whether `b` is one of the characters `[[\]()#;?]` that may follow the introducer.
 priv fn is_vt_lead(b: u8) -> bool {
@@ -106,7 +172,7 @@ priv fn vt_length(text: str, at: u64) -> u64 {
 
 /// `text` without terminal control sequences, as Node's `stripVTControlCharacters` leaves the
 /// fields of a JSON failure document.
-priv fn strip_vt(text: str) -> str {
+pub fn strip_vt(text: str) -> str {
     let out = ""
     let at: u64 = 0
     let from: u64 = 0
