@@ -8,7 +8,6 @@ import { HOOK_ADAPTERS } from "../hooks/adapters";
 import { agentHooksInstalled } from "../hooks/install";
 import { FATAL, gitPath, SUCCESS, splitNul } from "../repo";
 import { outsideAri, readConfig } from "../store";
-import { removeTrustRecord, writeTrustRecord } from "../trust/record";
 import { needsTrust, trustedByEnvironment, trustStatus } from "../trust/status";
 import { submoduleRefusal } from "./actions";
 import { ancestor, deleteRef, lastLines, revision, runLimited, taskGit } from "./git";
@@ -82,17 +81,10 @@ export async function carryFiles(context: WorktreeContext, worktree: string): Pr
   return null;
 }
 
-export function carryTrust(context: WorktreeContext, worktree: string): "carried" | "not-needed" | "waiting" {
-  removeTrustRecord(worktree);
-  const config = readConfig(worktree);
-  const here = trustStatus(worktree, config);
-  if (!needsTrust(here)) return "not-needed";
-  const launch = trustStatus(context.root, context.config);
-  if (launch.state === "trusted" && launch.trustedSha256 === here.sha256) {
-    writeTrustRecord(worktree, here.sha256);
-    return "carried";
-  }
-  return trustedByEnvironment() ? "not-needed" : "waiting";
+export function carryTrust(worktree: string): "carried" | "not-needed" | "waiting" {
+  const here = trustStatus(worktree, readConfig(worktree));
+  if (here.state === "trusted") return "carried";
+  return !needsTrust(here) || trustedByEnvironment() ? "not-needed" : "waiting";
 }
 
 export async function runSetup(context: WorktreeContext, worktree: string): Promise<string | null> {

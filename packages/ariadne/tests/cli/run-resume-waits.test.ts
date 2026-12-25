@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { ari } from "../helpers/cli";
 import { perTestRepo, seededRepo } from "../helpers/git-repo";
@@ -22,10 +22,16 @@ function marker(name: string): string {
   return join(repo.parent, name);
 }
 
-function trustFiles(): string[] {
-  const directory = join(repo.parent, "home", ".ari", "trust");
-  return existsSync(directory) ? readdirSync(directory) : [];
-}
+const WORKTREE_PACK = [
+  "name: extra",
+  "description: A pack that only the task worktree holds",
+  "stages:",
+  "  - name: implement",
+  "    instruction: Implement it.",
+  "    gates:",
+  "      - { kind: command, run: echo extra }",
+  "",
+].join("\n");
 
 async function blockedOnce(question: string): Promise<void> {
   const blocked = marker("blocked");
@@ -68,18 +74,16 @@ describe("recovery of a lease whose record goes on but cannot run yet", () => {
   );
 
   test(
-    "asks for ari approve --config when the answered task's worktree lost its trust, then integrates the task",
+    "asks for ari approve --config when the answered task's worktree holds commands nobody trusted, then integrates the task",
     async () => {
       await blockedOnce("Which API?");
       const worktree = worktreeOf(repo, "q");
       expect((await ari(repo, ["approve", "--config", "--yes"], { env: UNTRUSTED })).exitCode).toBe(0);
-      const launchTrust = trustFiles();
       expect(taskOf((await runAll(repo, { env: UNTRUSTED })).report, "q").outcome).toBe("blocked");
       const answered = await ari(repo, ["approve", "q", "--answer", "The new one"], { cwd: worktree, env: UNTRUSTED });
       expect(answered.exitCode).toBe(0);
-      const carried = trustFiles().filter((name) => !launchTrust.includes(name));
-      expect(carried).toHaveLength(1);
-      for (const name of carried) rmSync(join(repo.parent, "home", ".ari", "trust", name));
+      mkdirSync(join(worktree, ".ari", "packs"), { recursive: true });
+      writeFileSync(join(worktree, ".ari", "packs", "extra.yaml"), WORKTREE_PACK);
 
       const second = await runAll(repo, { env: UNTRUSTED });
 

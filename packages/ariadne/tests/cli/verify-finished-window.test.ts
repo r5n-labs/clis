@@ -12,6 +12,7 @@ import {
   finishedAround,
   finishedTask,
   LOCKED_FILE,
+  rewriteRecord,
   SEED,
   sourceTask,
   TAMPERED,
@@ -26,6 +27,7 @@ const DOCS_DONE = { "docs/done.md": "done\n" };
 const CRLF_FILE = "config/locked.txt";
 const UPSTREAM_LOCK = '{"upstream":true}\n';
 const LOCAL_AND_BASE = [[], ["--base", "main"]];
+const NOTE_AT = "2026-12-01T00:00:00.000Z";
 
 const repo = perTestRepo(() => seededRepo(SEED));
 
@@ -159,7 +161,7 @@ describe("ari verify of a done task's locks", () => {
   });
 });
 
-describe("plain ari verify after a branch merged a base branch that squash-finished tasks", () => {
+describe("plain ari verify after a branch merged a base branch that squash-finished tasks and changed their records", () => {
   type Squash = { strays?: Record<string, string>; later?: boolean; accepted?: boolean };
 
   async function mergeSquashedMain({ accepted = false, later = true, strays = {} }: Squash): Promise<string[]> {
@@ -191,6 +193,12 @@ describe("plain ari verify after a branch merged a base branch that squash-finis
     await repo.git("push", "--quiet", "origin", "main");
     await repo.git("checkout", "--quiet", "deps");
     await repo.git("merge", "--quiet", "--no-edit", "origin/main");
+    for (const id of ids) {
+      rewriteRecord(repo.root, id, (record) => {
+        record.notes.push({ at: NOTE_AT, promoted: false, text: "Noted on the branch" });
+      });
+    }
+    await repo.commitAll("note the merged tasks on the branch");
     return ids;
   }
 

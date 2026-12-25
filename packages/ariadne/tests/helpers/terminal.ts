@@ -1,6 +1,6 @@
 import { existsSync, readFileSync, rmSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { CLI_ENTRY, cliEnv, TERMINAL_ENTRY } from "./cli";
+import { cliEnv, entryOf, TERMINAL_ENTRY } from "./cli";
 import type { TestRepo } from "./git-repo";
 
 export type Shown = { kind: string; message: string; initial: unknown };
@@ -194,7 +194,7 @@ export async function runWithTerminal(
   const source = `
     ${fakes}
     process.argv = [process.execPath, "ari", ...${JSON.stringify(argv)}];
-    await import(${JSON.stringify(CLI_ENTRY)});
+    await import(${JSON.stringify(entryOf(argv))});
   `;
   const child = Bun.spawn([process.execPath, "--eval", source], {
     cwd: repo.root,

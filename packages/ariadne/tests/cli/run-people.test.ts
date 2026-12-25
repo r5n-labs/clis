@@ -1,13 +1,14 @@
 import { describe, expect, test } from "bun:test";
 import { createHash } from "node:crypto";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
-import { join, relative } from "node:path";
+import { dirname, join, relative } from "node:path";
+import type { TaskRecord } from "../../src/domain/types";
+import { unwrapped } from "../helpers/approve-prompt";
 import { ari, ariJson } from "../helpers/cli";
 import { perTestRepo, seededRepo, type TestRepo } from "../helpers/git-repo";
 import { designWriter, featureContract, PASS_VERDICT, standInReviewer } from "../helpers/run";
 import {
   basicContract,
-  type ErrorDocument,
   gitShim,
   type QueueAgent,
   queueAgent,
@@ -37,6 +38,16 @@ function digest(directory: string): Record<string, string> {
       .filter((path) => statSync(path).isFile())
       .map((path) => [relative(directory, path), createHash("sha256").update(readFileSync(path)).digest("hex")]),
   );
+}
+
+function launchFiles(): Record<string, string> {
+  const worktrees = `${relative(repo.root, dirname(worktreeOf(repo, "d")))}/`;
+  return Object.fromEntries(Object.entries(digest(repo.root)).filter(([path]) => !path.startsWith(worktrees)));
+}
+
+function approvalsOf(id: string): TaskRecord["approvals"] {
+  const path = join(worktreeOf(repo, id), ".ari", "tasks", `${id}.json`);
+  return (JSON.parse(readFileSync(path, "utf8")) as TaskRecord).approvals;
 }
 
 function checkRuns(fixture: TestRepo): number {
@@ -96,16 +107,13 @@ describe("ari run --all with tasks that wait for people", () => {
       "Merge ari/integration into your branch when you want its work; ari never pushes.",
     );
 
-    const before = { launch: digest(repo.root), worktree: digest(worktreeOf(repo, "d")) };
-    const refused = await ari(repo, ["approve", "d", "--json"]);
-    expect(refused.exitCode).toBe(1);
-    const error = (JSON.parse(refused.stdout) as ErrorDocument).error;
-    expect(error._tag).toBe("TaskHeldElsewhere");
-    expect(error.message).toContain(worktreeOf(repo, "d"));
-    expect({ launch: digest(repo.root), worktree: digest(worktreeOf(repo, "d")) }).toEqual(before);
-
-    const approved = await ari(repo, ["approve", "d"], { cwd: worktreeOf(repo, "d") });
+    const before = launchFiles();
+    expect(Object.keys(before)).toContain("README.md");
+    const approved = await ari(repo, ["approve", "d"]);
     expect(approved.exitCode).toBe(0);
+    expect(unwrapped(approved.stderr)).toContain(unwrapped(`Worktree ${worktreeOf(repo, "d")}`));
+    expect(launchFiles()).toEqual(before);
+    expect(approvalsOf("d")).toEqual([expect.objectContaining({ stage: "design" })]);
     const designPrompts = promptsFor(agent, "d").filter((prompt) => prompt.includes("Current stage: design.")).length;
     const checksBefore = checkRuns(repo);
     const shim = gitShim(repo);

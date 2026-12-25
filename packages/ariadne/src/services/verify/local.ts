@@ -1,9 +1,9 @@
-import type { Task, TaskRecord } from "../../domain/types";
+import type { Task } from "../../domain/types";
 import { changedFilesSince, runGit, unpushedBoundary } from "../repo";
 import { contractFile, readActive, recordFile, stateDirectory } from "../store";
 import { fileAt, isAncestor, parentOf, statusAt, type TaskCommits } from "../task-history";
 import { DONE, UNFINISHED, type VerifyWindow } from "./context";
-import { recordAt, recordVersions, sameIncarnation } from "./record-history";
+import { recordAt } from "./record-history";
 import { changedTaskIds, currentStatus, emptyWindow, idsOf, rangeCommits, TASK_FILES } from "./selection";
 
 const SUCCESS = 0;
@@ -70,24 +70,15 @@ async function broughtInUnchanged(
   if (record === null || (record.status !== DONE && !UNFINISHED.has(record.status))) return false;
   const held = await taskFilesOf(root, head, id);
   if (held === null || held.record === null || held.contract === null) return false;
-  let merged: string | null = null;
+  let merged = false;
   for (const pushed of policy) {
     if (record.status !== DONE && (await recordAt(root, pushed, id))?.status === DONE) return false;
-    if (pushed !== own && sameFiles(await taskFilesOf(root, pushed, id), held)) merged = pushed;
+    if (pushed !== own && sameFiles(await taskFilesOf(root, pushed, id), held)) merged = true;
   }
-  if (merged === null || (record.status === DONE && !(await finishedLater(root, merged, record)))) return false;
+  if (!merged) return false;
   if (own === null) return true;
   const owned = await taskFilesOf(root, own, id);
   return sameFiles(owned, held) || sameFiles(owned, fork === null ? null : await taskFilesOf(root, fork, id));
-}
-
-async function finishedLater(root: string, pushed: string, record: TaskRecord): Promise<boolean> {
-  const versions = (await recordVersions(root, record.id, pushed)).filter((version) =>
-    sameIncarnation(version.record, record),
-  );
-  const started = versions.find((version) => version.record.base !== null);
-  const finish = versions.find((version) => version.record.status === DONE);
-  return started !== undefined && finish !== undefined && started.commit !== finish.commit;
 }
 
 async function ownPushed(root: string, head: string): Promise<string | null> {

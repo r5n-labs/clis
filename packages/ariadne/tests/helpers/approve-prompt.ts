@@ -14,8 +14,9 @@ export async function approvalAtPrompt(
   repo: TestRepo,
   args: readonly string[],
   prompt: string = CHOICES,
+  env: Record<string, string> = {},
 ): Promise<WaitingApproval> {
-  const child = spawnInTerminal(repo, args);
+  const child = spawnInTerminal(repo, args, env);
   const stdout = new Response(child.stdout).text();
   const reader = child.stderr.getReader();
   const decoder = new TextDecoder();

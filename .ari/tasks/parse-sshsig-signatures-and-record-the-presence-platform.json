@@ -1,0 +1,344 @@
+{
+  "approvals": [],
+  "attempts": 0,
+  "base": "636e41143e527d2fdbe54a44fd6d8a64d5c83abc",
+  "contractHash": "e20ca8e2d8106d4c414f93e1ebbe29c1df10dae1d1a43e8057bf9953fd767cc0",
+  "evidence": [
+    {
+      "at": "2026-12-21T22:37:22.770Z",
+      "gates": [
+        {
+          "checks": [],
+          "details": [],
+          "gate": "artifact",
+          "ok": true,
+          "summary": ".ari/designs/parse-sshsig-signatures-and-record-the-presence-platform.md has 11207 bytes, 7 required sections filled, 5 criteria traced"
+        },
+        {
+          "checks": [
+            {
+              "command": "claude -p {prompt} --tools Read,Grep,Glob --permission-mode dontAsk --strict-mcp-config --model opus",
+              "durationMs": 31888,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "review:claude",
+              "ok": true,
+              "outputSha256": "c7d93b5d54b76de2df4d7c4319dbb930d0a9e02c498d388493c3f6079317c987",
+              "outputTail": "{\"verdict\":\"pass\",\"findings\":[{\"severity\":\"minor\",\"file\":\".ari/designs/parse-sshsig-signatures-and-record-the-presence-platform.md\",\"line\":49,\"summary\":\"The design accepts the webauthn-sk-ecdsa-sha2-nistp256@openssh.com sigtype for an sk-ecdsa key and skips its origin, client data and extensions. No acceptance criterion or planned test covers that branch: AC-1 and AC-2 exercise only the plain sk sigtypes. A webauthn blob, and that blob cut short inside the skipped fields, should each get a test, so that the extra code path is pinned to return an error value and never throw.\"},{\"severity\":\"info\",\"file\":\".ari/designs/parse-sshsig-signatures-and-record-the-presence-platform.md\",\"line\":71,\"summary\":\"AC-5 requires a command for each open fact that only a person can settle. The design lists the open facts but leaves the exact commands to the implementation. The docs section must give one runnable command for each of the six facts: a Touch ID dialog from a terminal, from the '!' prefix and from the Bash tool; USB sk signing without SSH_SK_PROVIDER; a Secure Enclave key through sc_auth and ssh-keychain.dylib; and whether '!' passes PreToolUse hooks and has a terminal.\"},{\"severity\":\"info\",\"file\":\".ari/designs/parse-sshsig-signatures-and-record-the-presence-platform.md\",\"line\":53,\"summary\":\"The design runs the real ssh-keygen only on the macOS and ubuntu-latest test jobs. In ci.yml the oven/bun container jobs run only the built CLIs, never the test suite, so the missing ssh-keygen in those images does not affect this task's checks. Linux sk verification is proved only in CI, as the design's risks section says.\"}]}",
+              "timedOut": false
+            }
+          ],
+          "details": [
+            "minor .ari/designs/parse-sshsig-signatures-and-record-the-presence-platform.md:49: The design accepts the webauthn-sk-ecdsa-sha2-nistp256@openssh.com sigtype for an sk-ecdsa key and skips its origin, client data and extensions. No acceptance criterion or planned test covers that branch: AC-1 and AC-2 exercise only the plain sk sigtypes. A webauthn blob, and that blob cut short inside the skipped fields, should each get a test, so that the extra code path is pinned to return an error value and never throw.",
+            "info .ari/designs/parse-sshsig-signatures-and-record-the-presence-platform.md:71: AC-5 requires a command for each open fact that only a person can settle. The design lists the open facts but leaves the exact commands to the implementation. The docs section must give one runnable command for each of the six facts: a Touch ID dialog from a terminal, from the '!' prefix and from the Bash tool; USB sk signing without SSH_SK_PROVIDER; a Secure Enclave key through sc_auth and ssh-keychain.dylib; and whether '!' passes PreToolUse hooks and has a terminal.",
+            "info .ari/designs/parse-sshsig-signatures-and-record-the-presence-platform.md:53: The design runs the real ssh-keygen only on the macOS and ubuntu-latest test jobs. In ci.yml the oven/bun container jobs run only the built CLIs, never the test suite, so the missing ssh-keygen in those images does not affect this task's checks. Linux sk verification is proved only in CI, as the design's risks section says."
+          ],
+          "gate": "review",
+          "ok": true,
+          "summary": "the review agent claude passed the change"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "0 changed files inside the scope"
+        }
+      ],
+      "stage": "design",
+      "testHashes": {},
+      "treeHash": "2c122492b53e4dc9d4da058f8e2eb3e3fef03f29"
+    },
+    {
+      "at": "2026-12-21T22:45:37.344Z",
+      "gates": [
+        {
+          "checks": [],
+          "details": [],
+          "gate": "criteria",
+          "ok": true,
+          "summary": "5 criteria bound to existing checks"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun test packages/ariadne/tests/services/sshsig.test.ts --timeout 30000",
+              "durationMs": 196,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "sshsig",
+              "ok": true,
+              "outputSha256": "fe6c2093b6a2b7b62ded66b62369f4d318be27140f22cf3a53160c3c64d2ae05",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n\n 19 pass\n 0 fail\n 1096 expect() calls\nRan 19 tests across 1 file. [176.00ms]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/cli/command-drift.test.ts --timeout 30000",
+              "durationMs": 2087,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "docs",
+              "ok": true,
+              "outputSha256": "54bd1b058410e7d64102aef38c4d21a02fe3a25c49202bee11ba1b91a51b621d",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n\n 11 pass\n 0 fail\n 50 expect() calls\nRan 11 tests across 1 file. [2.07s]",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "checks",
+          "ok": true,
+          "summary": "2 of 2 checks passed"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun check",
+              "durationMs": 258,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[0]",
+              "ok": true,
+              "outputSha256": "0ad3780c11d643bc44d7e92d33f486e84e0bff414ef93b88b95943149a95153d",
+              "outputTail": "note: tsconfig.json has no files of its own. Checked the projects it references, like tsc -b.\n✓ No type errors in 1,545 files across 7 projects [525.21ms]",
+              "timedOut": false
+            },
+            {
+              "command": "bun biome check packages/ariadne",
+              "durationMs": 701,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[1]",
+              "ok": true,
+              "outputSha256": "a25c8ea82b0dea57404107a9f96314a33c9ba3252ef8c37647410aedd7339504",
+              "outputTail": "Checked 622 files in 586ms. No fixes applied.",
+              "timedOut": false
+            },
+            {
+              "command": "bun run lint:size",
+              "durationMs": 188,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[2]",
+              "ok": true,
+              "outputSha256": "d9cb1e521ca4d04fb7d95d256dc48b1ab2464ff31a4b260be201865f24cbbbdd",
+              "outputTail": "$ bun tools/scripts/check-file-size.ts\nChecked 1299 tracked TypeScript files; none exceeds 1000 lines.",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "invariants",
+          "ok": true,
+          "summary": "3 of 3 invariants passed"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "4 changed files inside the scope"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "locked",
+          "ok": true,
+          "summary": "3 locked files unchanged"
+        }
+      ],
+      "stage": "implement",
+      "testHashes": {
+        "packages/ariadne/tests/helpers/sk-signature.ts": "ea82edc4735c3608c76b0b3a71e5043670c8b17be8c29c35a8b2a3dfb70d8795",
+        "packages/ariadne/tests/services/sshsig.test.ts": "0556abc92f197d73f818643cc6f4944e9dd0e365ad9dd68bac85073dbe2a7535"
+      },
+      "treeHash": "a78f78f10cf4b50cad3268f3a585060dd2166c71"
+    },
+    {
+      "at": "2026-12-21T22:47:00.884Z",
+      "gates": [
+        {
+          "checks": [
+            {
+              "command": "claude -p {prompt} --tools Read,Grep,Glob --permission-mode dontAsk --strict-mcp-config --model opus",
+              "durationMs": 76013,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "review:claude",
+              "ok": true,
+              "outputSha256": "fd68fee6668d77ba8f2ed9811f1b1aad069ed33b8281be808a5917f5d94a6040",
+              "outputTail": "```json\n{\"verdict\":\"pass\",\"findings\":[{\"severity\":\"minor\",\"file\":\"packages/ariadne/src/services/decisions/sshsig.ts\",\"line\":97,\"summary\":\"AC-2 says a signature type that does not match the public key's type must return an error. The parser only catches a mismatch where one side is an sk type and the other is not. For non-sk keys it returns sk null without comparing the types, so an ssh-ed25519 key carrying an ecdsa-sha2-nistp256 signature is accepted as evidence with sk null. This fails closed, because it gives no presence evidence, and the approved design chose it. It is still looser than the wording of AC-2.\"},{\"severity\":\"minor\",\"file\":\"packages/ariadne/tests/services/sshsig.test.ts\",\"line\":186,\"summary\":\"The truncation loop cuts only the outer blob. The signature is length-prefixed, so no cut ever reaches the inner error paths (the signature's type, the signature bytes, the flags and the counter). That meets AC-2 as written, but those four error paths are never run by a test.\"},{\"severity\":\"minor\",\"file\":\"packages/ariadne/docs/design.md\",\"line\":828,\"summary\":\"The section names the LocalAuthentication API calls and their results but does not include the actual JXA probe script. The open-facts table then refers to it only as 'the evaluatePolicy probe above' and '<probe>'. The Secure Enclave row says 'read the flags' without saying how, and no command does that yet. A person cannot rerun these probes exactly from the document alone.\"},{\"severity\":\"info\",\"file\":\"packages/ariadne/src/services/decisions/sshsig.ts\",\"line\":98,\"summary\":\"An SSHSIG made with an sk certificate (key type <redacted token>@openssh.com, which allowed_signers cert-authority lines accept) returns an error instead of evidence. This fails closed and the contract does not require certificates, but whoever wires the parser into a presence policy needs to decide it.\"},{\"severity\":\"info\",\"file\":\"packages/ariadne/tests/services/sshsig.test.ts\",\"line\":157,\"summary\":\"The tests use bare literals for signature and key sizes (Buffer.alloc(64), Buffer.alloc(32)). The repository's rule says every literal should be a named constant.\"}]}\n```",
+              "timedOut": false
+            }
+          ],
+          "details": [
+            "minor packages/ariadne/src/services/decisions/sshsig.ts:97: AC-2 says a signature type that does not match the public key's type must return an error. The parser only catches a mismatch where one side is an sk type and the other is not. For non-sk keys it returns sk null without comparing the types, so an ssh-ed25519 key carrying an ecdsa-sha2-nistp256 signature is accepted as evidence with sk null. This fails closed, because it gives no presence evidence, and the approved design chose it. It is still looser than the wording of AC-2.",
+            "minor packages/ariadne/tests/services/sshsig.test.ts:186: The truncation loop cuts only the outer blob. The signature is length-prefixed, so no cut ever reaches the inner error paths (the signature's type, the signature bytes, the flags and the counter). That meets AC-2 as written, but those four error paths are never run by a test.",
+            "minor packages/ariadne/docs/design.md:828: The section names the LocalAuthentication API calls and their results but does not include the actual JXA probe script. The open-facts table then refers to it only as 'the evaluatePolicy probe above' and '<probe>'. The Secure Enclave row says 'read the flags' without saying how, and no command does that yet. A person cannot rerun these probes exactly from the document alone.",
+            "info packages/ariadne/src/services/decisions/sshsig.ts:98: An SSHSIG made with an sk certificate (key type <redacted token>@openssh.com, which allowed_signers cert-authority lines accept) returns an error instead of evidence. This fails closed and the contract does not require certificates, but whoever wires the parser into a presence policy needs to decide it.",
+            "info packages/ariadne/tests/services/sshsig.test.ts:157: The tests use bare literals for signature and key sizes (Buffer.alloc(64), Buffer.alloc(32)). The repository's rule says every literal should be a named constant."
+          ],
+          "gate": "review",
+          "ok": true,
+          "summary": "the review agent claude passed the change"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun test packages/ariadne/tests/services/sshsig.test.ts --timeout 30000",
+              "durationMs": 169,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "sshsig",
+              "ok": true,
+              "outputSha256": "91943283d04585f82135617aed9dc390ba598e7be0d3120bbd288efbcb44479c",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n\n 19 pass\n 0 fail\n 1094 expect() calls\nRan 19 tests across 1 file. [150.00ms]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/cli/command-drift.test.ts --timeout 30000",
+              "durationMs": 1722,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "docs",
+              "ok": true,
+              "outputSha256": "759940d5ffaa6426f166a8f10347ace0ab5132a11b901b20576774df5201d2c8",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n\n 11 pass\n 0 fail\n 50 expect() calls\nRan 11 tests across 1 file. [1.70s]",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "checks",
+          "ok": true,
+          "summary": "2 of 2 checks passed"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun check",
+              "durationMs": 245,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[0]",
+              "ok": true,
+              "outputSha256": "bd0de49bf1c2935334fce33261f1cf9bfaf1e6cb33d2073abc4a74d92df94c4b",
+              "outputTail": "note: tsconfig.json has no files of its own. Checked the projects it references, like tsc -b.\n✓ No type errors in 1,545 files across 7 projects [520.60ms]",
+              "timedOut": false
+            },
+            {
+              "command": "bun biome check packages/ariadne",
+              "durationMs": 663,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[1]",
+              "ok": true,
+              "outputSha256": "9cf426e0da5a6768cbb50ab9ec747d0f7d84d9e07b27cb63801086fe24193c19",
+              "outputTail": "Checked 622 files in 528ms. No fixes applied.",
+              "timedOut": false
+            },
+            {
+              "command": "bun run lint:size",
+              "durationMs": 196,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[2]",
+              "ok": true,
+              "outputSha256": "d9cb1e521ca4d04fb7d95d256dc48b1ab2464ff31a4b260be201865f24cbbbdd",
+              "outputTail": "$ bun tools/scripts/check-file-size.ts\nChecked 1299 tracked TypeScript files; none exceeds 1000 lines.",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "invariants",
+          "ok": true,
+          "summary": "3 of 3 invariants passed"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "4 changed files inside the scope"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "locked",
+          "ok": true,
+          "summary": "3 locked files unchanged"
+        }
+      ],
+      "stage": "review",
+      "testHashes": {
+        "packages/ariadne/tests/helpers/sk-signature.ts": "ea82edc4735c3608c76b0b3a71e5043670c8b17be8c29c35a8b2a3dfb70d8795",
+        "packages/ariadne/tests/services/sshsig.test.ts": "0556abc92f197d73f818643cc6f4944e9dd0e365ad9dd68bac85073dbe2a7535"
+      },
+      "treeHash": "a78f78f10cf4b50cad3268f3a585060dd2166c71"
+    }
+  ],
+  "gatesHash": "8df452e3eacb7c84eaedfe04a1f297cb4f01dfcbb823373de3783173e1972122",
+  "history": [
+    {
+      "at": "2026-12-21T22:34:49.455Z",
+      "by": null,
+      "detail": null,
+      "stage": null,
+      "type": "created"
+    },
+    {
+      "at": "2026-12-21T22:35:22.810Z",
+      "by": null,
+      "detail": null,
+      "stage": null,
+      "type": "ready"
+    },
+    {
+      "at": "2026-12-21T22:35:22.945Z",
+      "by": null,
+      "detail": "636e41143e527d2fdbe54a44fd6d8a64d5c83abc",
+      "stage": null,
+      "type": "started"
+    },
+    {
+      "at": "2026-12-21T22:37:22.770Z",
+      "by": null,
+      "detail": null,
+      "stage": "design",
+      "type": "advanced"
+    },
+    {
+      "at": "2026-12-21T22:45:37.344Z",
+      "by": null,
+      "detail": null,
+      "stage": "implement",
+      "type": "advanced"
+    },
+    {
+      "at": "2026-12-21T22:47:00.884Z",
+      "by": null,
+      "detail": null,
+      "stage": "review",
+      "type": "done"
+    }
+  ],
+  "id": "parse-sshsig-signatures-and-record-the-presence-platform",
+  "journalStats": {
+    "check": 2,
+    "done": 3,
+    "failedAttempts": 0,
+    "foldedDigest": 99499812127713
+  },
+  "knowledgeUsed": [],
+  "lastFailure": null,
+  "lockHashes": {
+    "packages/ariadne/src/services/decisions/payload.ts": "ce74bf3ef0b724742e24a90b456cc7bef3081416ccec1eabf402552415cc9c8a",
+    "packages/ariadne/src/services/decisions/sign.ts": "68ddaabec9cd0ec24bffade3ad6e382eb7da2f4893d64ff2e3ce81247e32ea11",
+    "packages/ariadne/src/services/decisions/verify-signature.ts": "6f0ddb81eb4b97e3d496dcc22c09d3b9ce159eeaf0623a5f1d6ac1fcaae4146f"
+  },
+  "notes": [],
+  "question": null,
+  "stage": 2,
+  "stageTestHashes": {
+    "packages/ariadne/tests/helpers/sk-signature.ts": "ea82edc4735c3608c76b0b3a71e5043670c8b17be8c29c35a8b2a3dfb70d8795",
+    "packages/ariadne/tests/services/sshsig.test.ts": "0556abc92f197d73f818643cc6f4944e9dd0e365ad9dd68bac85073dbe2a7535"
+  },
+  "status": "done"
+}

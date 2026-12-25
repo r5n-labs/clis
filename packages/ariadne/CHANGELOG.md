@@ -1,5 +1,191 @@
 # @r5n/ariadne
 
+## ✨ 0.17.0 (2026-12-25)
+
+### 🪨 Features
+
+- [`e3a48a9`](https://github.com/r5n-labs/clis/commit/e3a48a9) feat(ariadne): confirm decisions with a security key or Touch ID (#238)
+  <details>
+  <summary>Details</summary>
+
+  * feat(ariadne): parse SSHSIG signatures and record the presence platform facts
+  
+  ssh-keygen -Y verify accepts an sk signature whose user-presence flag is
+  clear, and allowed_signers cannot require a touch, so ari must read the
+  flag from the signature bytes itself before it can treat a signature as
+  proof that a person touched their key. Add a pure parser of the SSHSIG
+  blob and the PROTOCOL.u2f inner signature that returns error values on
+  malformed input, so verify can never crash on a hostile record.
+  
+  Record in docs/design.md what the presence methods rely on, probed
+  without prompting anybody: the JXA LocalAuthentication path and how the
+  real ssh-keygen treats the flag, and list what only a person can settle.
+  
+  * feat(ariadne): add the presence service for confirming a person is there
+  
+  Approvals are to be confirmed by a key touch or Touch ID instead of a
+  typed task id, which an agent with a pseudo-terminal can type and a
+  pasted line can answer. Add the service that asks for that presence,
+  before any command uses it:
+  
+  - a security-key challenge in the ari-presence namespace, verified
+    against the configured key alone, whose user-presence flag ari reads
+    itself; the key and its program must come from the global or system
+    git config, so a repository cannot point ari at another key;
+  - Touch ID through the absolute /usr/bin/osascript with a constant,
+    biometrics-only script and the reason passed as an argument;
+  - a raw-mode y/N line that discards typed-ahead input and refuses
+    pastes, as the fallback speed bump.
+  
+  Selection takes the first available method, or only the one that
+  ~/.ari/confirm.json names, never falling back; no environment variable
+  or repository setting chooses one. Tests replace only the Touch ID
+  provider and drive the key method with a stand-in sk signer and the
+  real ssh-keygen, so none shows a dialog or needs a key.
+  
+  * chore(ariadne): plan keying config trust by repository and hash
+  
+  Config trust is keyed by the worktree path today, so every new git
+  worktree, including each run worktree, starts untrusted even with the
+  exact commands a person already trusted. Record the task contract and
+  its reviewed design for keying trust by the git common directory with a
+  set of trusted hashes.
+  
+  The task is blocked before implementation: its scope gained
+  tests/cli/approve-terminal.test.ts after it started, because that test
+  pins the revoke document the change extends, and only a person can
+  accept that contract change.
+  
+  * feat(ariadne): key config trust by the git common directory and hash
+  
+  Trust in the commands of .ari was one record per worktree path, so
+  every git worktree add, and every run worktree, started untrusted even
+  when it held exactly the commands a person had trusted a minute
+  earlier, and ari run patched its own worktrees by deleting and writing
+  records. The approvals inbox needs one trust decision that covers every
+  worktree of the clone.
+  
+  Key trust by the real path of the git common directory instead, with a
+  set of trusted hashes per repository in
+  ~/.ari/trust/repositories/<sha256>.json (mode 0600, atomic, under a
+  lock, closed-key validation, at most 32 hashes). Status stays
+  synchronous: the shared services/git-locations.ts reads .git, commondir
+  and a linked worktree's back-link without starting git, and a .git file
+  that git would not have written counts as no repository. A separate
+  clone stays a separate repository, and a changed hash still asks again.
+  
+  For one minor version a grant also writes the legacy per-path record,
+  and status also reads it and the main checkout's, so an older ari and
+  trust it recorded keep working. Revoke removes the current hash (every
+  hash when the configuration cannot be read) and the matching legacy
+  records of the clone's worktrees, and its document gains repository.
+  carryTrust writes and deletes nothing and reads the repository's trust,
+  and ARI_TRUST_CONFIG=1 keeps working without a record for CI.
+  
+  The docs and SECURITY.md say that trust follows the repository and the
+  hash, that a hash trusted once counts in every worktree whatever its
+  scripts, and that the record is unsigned JSON, not a boundary against
+  a local agent.
+  
+  * feat(ariadne): confirm ari approve with a security key or Touch ID
+  
+  A person could confirm a decision only with a key press at a terminal.
+  That kept out people whose tools give ari pipes, such as Claude Code's
+  `!` prefix, while an agent with a pseudo-terminal of its own could press
+  the key itself.
+  
+  `ari approve <id>`, `--answer`, `--contract` and `--config --revoke` now
+  use the strongest method that the machine offers: a touch of a security
+  key, else Touch ID, else the same key press at a terminal as before. A
+  key and Touch ID work with piped streams. Every method shows the same
+  screen, and only its last line differs. A cancelled dialog or a key that
+  does not sign fails with ApproveNotConfirmed and never falls back to a
+  weaker method, because an agent could then choose the weakest.
+  
+  When decisions must be signed, the signature of a security key is itself
+  the touch, so a decision costs one touch. Before the signing program
+  starts, ari compares the decision with the state it was shown for (the
+  stage, approver and tree, the question and answer, or the contract with
+  its gates, locked files, tests and base) and refuses a difference.
+  
+  The task forms record in the worktree that holds the task and show its
+  path, instead of refusing with TaskHeldElsewhere, so a person can approve
+  a run worktree's task from the main checkout.
+  
+  Tests replace the Touch ID provider in two test-only entries and start
+  every recording form through one of them, so no test shows a real dialog.
+  The install test expected "untrusted" after a revoke; since trust is
+  keyed by configuration hash the earlier configuration stays trusted, so
+  the state is "changed".
+  
+  * fix(ariadne): sign only over the record that the person was shown
+  
+  A signature under decisions.signing names the contract hash, the gates
+  hash and the base in force. Before signing a stage approval or an answer,
+  ari compared the stage, approver and tree, or the question and answer,
+  but not those three. A process that rewrote both the contract and its
+  record after the screen was drawn could get a person's key to sign a
+  contract that the person had not seen.
+  
+  Compare the record under every kind of decision with the one that was
+  shown, and refuse a difference before the signing program starts.
+  
+  A cancelled dialog or a key that does not sign now also says that the
+  trust record was kept when it ends a revoke.
+  
+  * build(ariadne): raise the bundle budget to 900 KB
+  
+  Presence confirmation, reading SSH signatures and repository-wide config trust add about 18 KB of code that runs, which brings the bundle to 887.5 KB, over the 880 KB budget. The startup and memory budgets stay: ari --version starts in 51.6 ms with 36.2 MB.
+  
+  * test(tools): record the 900 KB bundle budget of ariadne
+  
+  package-budgets.test.ts keeps a second record of every budget, so that one cannot move unnoticed.
+  </details>
+
+### 🪨 Bug fixes
+
+- [`54137fe`](https://github.com/r5n-labs/clis/commit/54137fe) fix(ariadne): keep the pre-push verify off every task the base branch holds (#243)
+  <details>
+  <summary>Details</summary>
+
+  * fix(ariadne): keep the pre-push verify off every task the base branch holds
+  
+  Plain ari verify still judged a done task that one squash on the base
+  branch had started and finished. A squash that changed a path outside
+  every scope therefore stopped the push of each branch that merged the
+  base branch, and nothing on such a branch could fix it. #238 is one: its
+  own pull request passed ari verify --base, and every merge of develop has
+  failed the hook since.
+  
+  Leave out each done task that the merged side holds unchanged, as the hook
+  already does for unfinished ones. The task is judged again once the branch
+  changes its record or contract, and --base and --all judge as before.
+  
+  * test(ariadne): check merged signers on a task that the branch changed
+  
+  The pre-push verify leaves out a task that the merged side holds unchanged, so the test selected nothing. It now changes the task's record on the branch first, and pins that the unchanged task is left out.
+  
+  * chore(ari): close the task that adapts the signers test
+  </details>
+
+### 🪨 Documentation
+
+- [`f61303f`](https://github.com/r5n-labs/clis/commit/f61303f) docs(ariadne): say that revoking trust asks a y/N question (#237)
+  <details>
+  <summary>Details</summary>
+
+  SECURITY.md and the README still told a person to type `revoke`, which
+  0.15.0 replaced by a y/N question: typing the word cancels and keeps the
+  trust record, so a reader of the security policy would not have revoked
+  anything. The review of the finished task found both sentences.
+  
+  Close the task that introduced the question.
+  </details>
+
+### Dependency updates
+- `@r5n/cli-core` 0.8.3 → 0.8.4
+- `@r5n/tools` 0.9.0 → 0.10.0
+
 ## ✨ 0.16.0 (2026-12-24)
 
 ### 🪨 Features

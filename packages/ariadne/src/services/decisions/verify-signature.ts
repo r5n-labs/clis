@@ -10,6 +10,15 @@ import { DECISION_NAMESPACE } from "./sign";
 
 export type SignatureQuery = { allowedSigners: string | null; entry: SignatureEntry; where: string; at?: string };
 export type SignatureCheck = { ok: boolean; reason: string };
+export type MessageQuery = {
+  allowedSigners: string;
+  principal: string;
+  namespace: string;
+  message: string;
+  signature: string;
+  signersLabel: string;
+  time: string | null;
+};
 
 const VERIFIER = "ssh-keygen";
 const DIRECTORY_PREFIX = "ari-verify-";
@@ -26,21 +35,36 @@ export async function verifySignature(query: SignatureQuery): Promise<SignatureC
   if (allowedSigners === null) return { ok: false, reason: `${ALLOWED_SIGNERS_PATH} does not exist at ${where}` };
   const time = at === undefined ? null : verifyTime(at);
   if (at !== undefined && time === null) return { ok: false, reason: `the decision's time ${at} cannot be read` };
+  const { payload: message, signature, signer: principal } = entry;
+  const signersLabel = ALLOWED_SIGNERS_PATH;
+  return verifyMessage({
+    allowedSigners,
+    message,
+    namespace: DECISION_NAMESPACE,
+    principal,
+    signature,
+    signersLabel,
+    time,
+  });
+}
+
+export async function verifyMessage(query: MessageQuery): Promise<SignatureCheck> {
+  const { allowedSigners, message, namespace, principal, signature, signersLabel, time } = query;
   const verifier = requireVerifier();
   const directory = mkdtempSync(join(tmpdir(), DIRECTORY_PREFIX));
   const remove = (): void => rmSync(directory, { force: true, recursive: true });
   const release = onInterrupt(remove);
   try {
     const signers = join(directory, SIGNERS_FILE);
-    const signature = join(directory, SIGNATURE_FILE);
+    const signatureFile = join(directory, SIGNATURE_FILE);
     writeFileSync(signers, allowedSigners);
-    writeFileSync(signature, entry.signature);
+    writeFileSync(signatureFile, signature);
     const timed = time === null ? [] : [`-Overify-time=${time}`];
-    const argv = [verifier, "-Y", "verify", "-f", signers, "-I", entry.signer, "-n", DECISION_NAMESPACE];
-    const child = Bun.spawn([...argv, "-s", signature, ...timed], {
+    const argv = [verifier, "-Y", "verify", "-f", signers, "-I", principal, "-n", namespace];
+    const child = Bun.spawn([...argv, "-s", signatureFile, ...timed], {
       env: { ...withAbsolutePath(process.env), TZ: UTC_ZONE },
       stderr: "pipe",
-      stdin: new TextEncoder().encode(entry.payload),
+      stdin: new TextEncoder().encode(message),
       stdout: "pipe",
     });
     const [stdout, stderr, exitCode] = await Promise.all([
@@ -49,7 +73,7 @@ export async function verifySignature(query: SignatureQuery): Promise<SignatureC
       child.exited,
     ]);
     if (exitCode === SUCCESS) return { ok: true, reason: "" };
-    return { ok: false, reason: reasonOf(stderr, stdout, exitCode).replaceAll(signers, ALLOWED_SIGNERS_PATH) };
+    return { ok: false, reason: reasonOf(stderr, stdout, exitCode).replaceAll(signers, signersLabel) };
   } finally {
     release();
     remove();

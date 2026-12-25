@@ -1,5 +1,6 @@
 import { color } from "@r5n/cli-core";
 import { escapeHidden } from "../domain/visible-text";
+import type { PresenceMethod } from "../services/presence/types";
 import { wrap } from "./install-render";
 
 export type ScreenRow = { label: string; text: string };
@@ -9,6 +10,7 @@ export type DecisionScreen = {
   rows: readonly ScreenRow[];
   question: string;
 };
+export type ScreenEnding = PresenceMethod | "signature";
 
 const INDENT = "  ";
 const LABEL_GAP = 2;
@@ -17,13 +19,18 @@ const MAX_COLUMNS = 100;
 const MIN_TEXT_WIDTH = 20;
 const TAB = "  ";
 const TICK = "✓";
-const ANSWER_CHOICES = "[y/N] ";
+const ENDINGS: Record<ScreenEnding, (question: string) => string> = {
+  key: () => `${color.bold("Touch your security key once to confirm.")}\n`,
+  signature: () => `${color.bold("Touch your security key once to sign the decision.")}\n`,
+  terminal: (question) => `${color.bold(question)} [y/N] `,
+  "touch-id": () => `${color.bold("Confirm with Touch ID.")}\n`,
+};
 
-export function screenText({ heading, question, rows, task }: DecisionScreen): string {
+export function screenText({ heading, question, rows, task }: DecisionScreen, ending: ScreenEnding): string {
   const width = Math.min(process.stderr.columns || DEFAULT_COLUMNS, MAX_COLUMNS) - INDENT.length;
   const subject = task === null ? [] : subjectLines(task, width);
   const lines = ["", color.bold(color.cyan(heading)), ...subject, "", ...rowLines(rows, width), ""];
-  return `${lines.join("\n")}\n${INDENT}${color.bold(question)} ${ANSWER_CHOICES}`;
+  return `${lines.join("\n")}\n${INDENT}${ENDINGS[ending](question)}`;
 }
 
 export function recordedText(done: string, details: readonly string[] = []): string {

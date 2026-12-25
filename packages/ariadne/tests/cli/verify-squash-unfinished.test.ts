@@ -75,6 +75,13 @@ async function mergeSquashThatLeftATaskBlocked({ strays = {} }: Fixture = {}): P
   return { blocked, done, squash, tree };
 }
 
+async function noteOnBranch(tree: string, id: string): Promise<void> {
+  rewriteRecord(tree, id, (record) => {
+    record.notes.push({ at: NOTE_AT, promoted: false, text: "Noted on the branch" });
+  });
+  await commitIn(tree, `note ${id} on the branch`);
+}
+
 async function singleCommitBranch(): Promise<{ done: string; active: string; commit: string }> {
   await repo.git("checkout", "--quiet", "-b", "work");
   const done = (await finishedTask(repo, docsTask({ lock: [SOURCE_LOCK] }), DOCS_DONE)).id;
@@ -130,9 +137,23 @@ describe("a commit that starts and finishes a task and starts another that is un
 
 describe("plain ari verify after a branch merged a pushed squash that left a task unfinished", () => {
   test(
-    "keeps the finished task and leaves out the unfinished one that the merge brought in unchanged",
+    "leaves out the finished and the unfinished task that the merge brought in unchanged",
+    async () => {
+      const { tree } = await mergeSquashThatLeftATaskBlocked({ strays: { [OUTSIDE]: "stray\n" } });
+
+      const { exitCode, report } = await verifyIn(repo, [], tree);
+
+      expect(report.tasks).toEqual([]);
+      expect(exitCode).toBe(0);
+    },
+    FIXTURE_TIMEOUT_MS,
+  );
+
+  test(
+    "judges the finished task by its squash once the branch changes its record",
     async () => {
       const { blocked, done, squash, tree } = await mergeSquashThatLeftATaskBlocked();
+      await noteOnBranch(tree, done);
 
       const { exitCode, report } = await verifyIn(repo, [], tree);
 
@@ -156,9 +177,10 @@ describe("plain ari verify after a branch merged a pushed squash that left a tas
   );
 
   test(
-    "fails the finished task's own path that no task of the squash holds",
+    "fails the own path of a finished task that the branch changed when no task of the squash holds it",
     async () => {
       const { done, tree } = await mergeSquashThatLeftATaskBlocked({ strays: { [OUTSIDE]: "stray\n" } });
+      await noteOnBranch(tree, done);
 
       const { exitCode, report } = await verifyIn(repo, [], tree);
 

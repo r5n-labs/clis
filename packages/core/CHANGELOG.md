@@ -1,5 +1,10 @@
 # @r5n/cli-core
 
+## 📦 0.8.4 (2026-12-25)
+
+### Dependency updates
+- `@r5n/tools` 0.9.0 → 0.10.0
+
 ## 🐛 0.8.3 (2026-12-24)
 
 ### 🪨 Bug fixes
