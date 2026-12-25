@@ -172,21 +172,6 @@ priv fn state_at(index: u64) -> OpState {
     }
 }
 
-/// The members of an object in the order `Object.keys` lists them: array indices first by value,
-/// then the rest in their order.
-priv fn js_members(v: std.json.Value) -> Vec<(str, std.json.Value)> {
-    let indexed: Vec<(str, std.json.Value)> = []
-    let named: Vec<(str, std.json.Value)> = []
-    for m in members(v) {
-        if array_index(m.0).is_some() { indexed.push(m.clone()) } else { named.push(m.clone()) }
-    }
-    indexed.sort_by(|a, b| js_key_cmp(a.0, b.0))
-    for m in named {
-        indexed.push(m.clone())
-    }
-    indexed
-}
-
 priv fn member(object: [(str, std.json.Value)], key: str) -> Option<std.json.Value> {
     let .Some(i) = object.find_index(|m| m.0 == key) else { return .None }
     .Some(object[i].1.clone())
@@ -902,33 +887,7 @@ priv fn ledger_doc(data: LedgerData) -> std.json.Value {
     from_members(root)
 }
 
-/// `v` as `JSON.stringify(v, null, 2)` writes it at the given indentation.
-priv fn js_pretty(v: std.json.Value, indent: str) -> str {
-    match v {
-        .List { items } => {
-            if items.len() == 0 { return "[]" }
-            let inner = "$indent  "
-            let parts: Vec<str> = []
-            for i in 0..items.len() {
-                parts.push(js_pretty(items[i], inner))
-            }
-            "[\n$inner${join(parts, ",\n$inner")}\n$indent]"
-        },
-        .Object { .. } => {
-            let entries = members(v)
-            if entries.is_empty() { return "{}" }
-            let inner = "$indent  "
-            let parts: Vec<str> = []
-            for e in entries {
-                parts.push("${js_json_string(e.0)}: ${js_pretty(e.1, inner)}")
-            }
-            "{\n$inner${join(parts, ",\n$inner")}\n$indent}"
-        },
-        _ => canonical_json(v),
-    }
-}
-
 /// The ledger file text: `JSON.stringify(data, null, 2)` and a final newline.
 priv fn ledger_text(data: LedgerData) -> str {
-    "${js_pretty(ledger_doc(data), "")}\n"
+    "${js_stringify(ledger_doc(data), "", "  ")}\n"
 }

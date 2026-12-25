@@ -33,6 +33,7 @@ priv fn manifest_cases() -> Vec<str> {
         failing_manifest("{\"@fixture/nover\": \"workspace:^\"}"),
         failing_manifest("{\"@fixture/core\": \"workspace:\"}"),
         failing_manifest("{\"@fixture/nover\": \"workspace:1.x\"}"),
+        "{\n  \"name\": \"@fixture/numbers\",\n  \"config\": { \"10\": 1.0, \"2\": [1e3, 1E21, -0, 1e-7], \"b\": 12345678901234567890 }\n}\n",
     ]
 }
 

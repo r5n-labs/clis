@@ -72,7 +72,7 @@ priv fn canonical_json(v: std.json.Value) -> str {
     match v {
         .Null => "null",
         .Bool(b) => if b { "true" } else { "false" },
-        .Number(n) => n.text.clone(),
+        .Number(n) => js_number(n.text),
         .Str(s) => js_json_string(s),
         .List { items } => {
             let parts: Vec<str> = []

@@ -147,6 +147,120 @@ priv fn deep_merge(base: std.json.Value, over: std.json.Value) -> std.json.Value
     from_members(pairs)
 }
 
+/// `JSON.stringify` cuts its indentation to ten characters.
+priv const MAX_JSON_INDENT: u64 = 10
+/// How many digits a safe integer has at most, so its text is JavaScript's as it stands.
+priv const SAFE_DIGITS: u64 = 15
+/// `Number.prototype.toString` leaves positional notation past these powers of ten.
+priv const MAX_POSITIONAL_POWER: i64 = 21
+priv const MIN_POSITIONAL_POWER: i64 = -6
+
+/// `count` zeros.
+priv fn zeros(count: i64) -> str {
+    let out = ""
+    for _ in 0..count {
+        out.push("0")
+    }
+    out
+}
+
+/// `value` as `JSON.stringify` writes a number: the shortest digits that read back as it, `null`
+/// when it is not finite.
+priv fn js_number_text(value: f64) -> str {
+    if value == 0.0 { return "0" }
+    if value - value != 0.0 { return "null" }
+    let shown = "${value.abs()}"
+    let mark: u64 = shown.find("e") ?? shown.len()
+    let power: i64 = if mark < shown.len() { std.text.parse_i64(shown[mark + 1..]) ?? 0 } else { 0 }
+    let mantissa: str = shown[..mark].clone()
+    let point: u64 = mantissa.find(".") ?? mantissa.len()
+    let written = mantissa.replace(".", "")
+    let from = loop (i: u64 = 0) {
+        if i + 1 >= written.len() || written.byte(i) != '0' { break i }
+        continue(i + 1)
+    }
+    let to = loop (i: u64 = written.len()) {
+        if i <= from + 1 || written.byte(i - 1) != '0' { break i }
+        continue(i - 1)
+    }
+    let digits: str = written[from..to].clone()
+    let places = point.to_i64() + power - from.to_i64()
+    let count = digits.len().to_i64()
+    let sign: str = if value < 0.0 { "-" } else { "" }
+    if places > MAX_POSITIONAL_POWER || places <= MIN_POSITIONAL_POWER {
+        let rest: str = if count > 1 { ".${digits[1..]}" } else { "" }
+        let direction: str = if places > 0 { "+" } else { "-" }
+        return "$sign${digits[..1]}${rest}e$direction${(places - 1).abs()}"
+    }
+    if places <= 0 { return "${sign}0.${zeros(-places)}$digits" }
+    if places >= count { return "$sign$digits${zeros(places - count)}" }
+    "$sign${digits[..places.to_u64()]}.${digits[places.to_u64()..]}"
+}
+
+/// The number written as `text` in a JSON document as `JSON.stringify` writes it.
+priv fn js_number(text: str) -> str {
+    let plain = text.len() <= SAFE_DIGITS && text != "-0"
+    for i in 0..text.len() {
+        let c = text.byte(i)
+        if (c < '0' || c > '9') && !(i == 0 && c == '-') { plain = false }
+    }
+    if plain { return text.clone() }
+    let value = try std.num.parse_f64(text)
+    match value {
+        .Ok(n) => js_number_text(n),
+        .Err(_) => text.clone(),
+    }
+}
+
+/// The members of an object in the order `Object.keys` lists them: array indices first by value,
+/// then the rest in their order.
+priv fn js_members(v: std.json.Value) -> Vec<(str, std.json.Value)> {
+    let indexed: Vec<(str, std.json.Value)> = []
+    let named: Vec<(str, std.json.Value)> = []
+    for m in members(v) {
+        if array_index(m.0).is_some() { indexed.push(m.clone()) } else { named.push(m.clone()) }
+    }
+    indexed.sort_by(|a, b| js_key_cmp(a.0, b.0))
+    for m in named {
+        indexed.push(m.clone())
+    }
+    indexed
+}
+
+/// `v` as `JSON.stringify(v, null, unit)` writes it, starting at the indentation `current`.
+priv fn js_stringify(v: std.json.Value, current: str, unit: str) -> str {
+    let sep: str = if unit.is_empty() { "" } else { " " }
+    match v {
+        .List { items } => {
+            if items.len() == 0 { return "[]" }
+            let inner = "$current$unit"
+            let parts: Vec<str> = []
+            for i in 0..items.len() {
+                parts.push(js_stringify(items[i], inner, unit))
+            }
+            if unit.is_empty() { return "[${join(parts, ",")}]" }
+            "[\n$inner${join(parts, ",\n$inner")}\n$current]"
+        },
+        .Object { .. } => {
+            let entries = js_members(v)
+            if entries.is_empty() { return "{}" }
+            let inner = "$current$unit"
+            let parts: Vec<str> = []
+            for e in entries {
+                parts.push("${js_json_string(e.0)}:$sep${js_stringify(e.1, inner, unit)}")
+            }
+            if unit.is_empty() { return "{${join(parts, ",")}}" }
+            "{\n$inner${join(parts, ",\n$inner")}\n$current}"
+        },
+        _ => canonical_json(v),
+    }
+}
+
+/// `v` as `JSON.stringify(v)` writes it.
+priv fn js_text(v: std.json.Value) -> str {
+    js_stringify(v, "", "")
+}
+
 /// `v` as two-space indented JSON with a final newline, the layout of `JSON.stringify(v, null, 2)`.
 priv fn json_text(v: std.json.Value) -> str {
     "${std.json.encode_pretty(v)}\n"

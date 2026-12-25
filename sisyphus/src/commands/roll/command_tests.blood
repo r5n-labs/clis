@@ -135,3 +135,49 @@ test "cli: roll releases the pending stones locally as TypeScript does" {
         }
     }
 }
+
+/// A config that sets every key of the TypeScript defaults, so neither CLI adds one, with each
+/// top-level value on one line and `release` as in `ROLL_CONFIG`.
+priv fn complete_config() -> str {
+    let doc = default_doc()
+    for key in ["plugins", "stones"] {
+        doc = with_key(doc, key, jstrs([]))
+    }
+    doc = with_path(doc, ["scripts", "post"], jempty())
+    doc = with_path(doc, ["scripts", "pre"], jempty())
+    doc = with_path(doc, ["release", "tags"], jbool(true))
+    let lines: Vec<str> = []
+    for m in members(doc) {
+        lines.push("  ${quote(m.0)}: ${inline_json(m.1, " ")}")
+    }
+    "{\n${join(lines, ",\n")}\n}\n"
+}
+
+@timeout(ms: 900000)
+test "cli: a release changes only the lastStone line of the config file, as TypeScript does" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("sis-cli-roll-config")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        provide { Child.Fixed(cli_env(t.path())) } {
+            let base = "${t.path()}/base"
+            let config = complete_config()
+            roll_repo(base, config)?
+            let head = tgit(base, ["rev-parse", "HEAD"])?
+            let saved: Vec<str> = []
+            for typescript in [false, true] {
+                let dir = "${t.path()}/typescript-$typescript"
+                let _ = tgit(t.path(), ["clone", "-q", base.clone(), dir.clone()])?
+                init_repo(dir)?
+                let args = ["roll", "--yes", "--json"]
+                let r = if typescript { ts_sis(dir, args)? } else { sis(dir, args)? }
+                assert r.code == 0
+                let date = load_config(dir)?.last_stone.date.clone()
+                assert !date.is_empty()
+                let text = file_text("$dir/.sisyphus/config.json").replace(date, "<date>")
+                assert changed_lines(config, text) == ["\"lastStone\": { \"commit\": \"\", \"date\": \"\" }, => \"lastStone\": { \"commit\": \"$head\", \"date\": \"<date>\" },"]
+                saved.push(text)
+            }
+            assert saved[0] == saved[1]
+        }
+    }
+}

@@ -154,12 +154,65 @@ test "config: saving keeps the file's key order and keys it does not know" {
             ConfigChange { path: ["lastStone", "commit"], value: .Some(jstr("abc")) },
             ConfigChange { path: ["release", "npm"], value: .Some(jbool(true)) },
         ])?
-        let expected = "{\n  \"tag\": \"next\",\n  \"custom\": {\n    \"keep\": true\n  },\n  \"lastStone\": {\n    \"date\": \"d0\",\n    \"commit\": \"abc\"\n  },\n  \"release\": {\n    \"npm\": true\n  }\n}\n"
+        let expected = "{\"tag\":\"next\",\"custom\":{\"keep\":true},\"lastStone\":{\"date\":\"d0\",\"commit\":\"abc\"},\"release\":{\"npm\":true}}"
         assert file_text(MEM_CONFIG) == expected
         let c = load_config(MEM_ROOT)?
         assert c.tag == "next" && c.release.npm && c.last_stone.commit == "abc"
         save_config(MEM_ROOT, [ConfigChange { path: ["custom"], value: .None }])?
         assert !file_text(MEM_CONFIG).contains("custom")
+    }
+}
+
+/// The lines of `before` that `after` does not have at the same place, as `<before> => <after>`.
+priv fn changed_lines(before: str, after: str) -> Vec<str> {
+    let old = before.split("\n")
+    let new = after.split("\n")
+    let out: Vec<str> = []
+    if old.len() != new.len() { out.push("${old.len()} lines => ${new.len()} lines") }
+    for i in 0..old.len() {
+        if i < new.len() && old[i] != new[i] { out.push("${js_trim(old[i])} => ${js_trim(new[i])}") }
+    }
+    out
+}
+
+test "config: a save changes only the lines whose values change, inline arrays and objects included" {
+    provide { std.sys.MemFs } {
+        let text = "{\n  \"commits\": {\n    \"skip\": { \"authors\": [\"r5n-bot[bot]\", \"bot\"], \"messagePatterns\": [\"^chore\\\\(release\\\\):\"] }\n  },\n  \"ignore\": [],\n  \"lastStone\": { \"commit\": \"before\", \"date\": \"yesterday\" },\n  \"release\": {\n    \"build\": { \"command\": [\"bun\", \"run\", \"build\"], \"outputs\": [\"packages/*/dist/**\"], \"root\": [] },\n    \"npm\": true\n  },\n  \"stones\": [\n    \"0001-first\",\n    \"0002-second\"\n  ]\n}\n"
+        put(MEM_CONFIG, text)?
+        let stone = jstr_map([("commit", "after"), ("date", "today")])
+        save_config(MEM_ROOT, [ConfigChange { path: ["lastStone"], value: .Some(stone) }])?
+        let saved = file_text(MEM_CONFIG)
+        assert changed_lines(text, saved) == ["\"lastStone\": { \"commit\": \"before\", \"date\": \"yesterday\" }, => \"lastStone\": { \"commit\": \"after\", \"date\": \"today\" },"]
+        save_config(MEM_ROOT, [ConfigChange { path: ["stones"], value: .Some(jstrs([])) }, ConfigChange { path: ["release", "npm"], value: .Some(jbool(false)) }])?
+        assert file_text(MEM_CONFIG) == saved.replace("[\n    \"0001-first\",\n    \"0002-second\"\n  ]", "[]").replace("\"npm\": true", "\"npm\": false")
+        save_config(MEM_ROOT, [ConfigChange { path: ["release", "npm"], value: .Some(jbool(false)) }])?
+        assert changed_lines(saved.replace("[\n    \"0001-first\",\n    \"0002-second\"\n  ]", "[]"), file_text(MEM_CONFIG)) == ["\"npm\": true => \"npm\": false"]
+    }
+}
+
+test "config: a save keeps white space, line endings, escapes and number spelling as cli-core does" {
+    provide { std.sys.MemFs } {
+        let texts = [
+            "{\"tag\":\"before\",\"nested\":{\"items\":[1,2]}}",
+            "{ \"tag\": \"before\", \"nested\": { \"items\": [1, 2] } }\n",
+            "{\r\n\t\"tag\": \"before\",\r\n\t\"nested\": { \"items\": [1, 2] }\r\n}\r\n",
+            "{\n    \"tag\": \"before\",\n    \"nested\": { \"items\": [1, 2] }\n}\n\n",
+            "{\"\\u0074ag\":\"before\",\"text\":\"a \\\"quote\\\", } and \\\\ slash\",\"number\":1e2}",
+        ]
+        for text in texts {
+            put(MEM_CONFIG, text)?
+            save_config(MEM_ROOT, [ConfigChange { path: ["tag"], value: .Some(jstr("after")) }])?
+            assert file_text(MEM_CONFIG) == text.replace("\"before\"", "\"after\"")
+        }
+        put(MEM_CONFIG, "{\n\t\"nested\": { \"items\": [1, 2] },\n\t\"obsolete\": true\n}\n")?
+        save_config(MEM_ROOT, [ConfigChange { path: ["obsolete"], value: .None }, ConfigChange { path: ["single"], value: .Some(jbool(false)) }])?
+        assert file_text(MEM_CONFIG) == "{\n\t\"nested\": { \"items\": [1, 2] },\n\t\"single\": false\n}\n"
+        for broken in ["{broken", "[]"] {
+            put(MEM_CONFIG, broken)?
+            let f = fault_of(try save_config(MEM_ROOT, [ConfigChange { path: ["tag"], value: .Some(jstr("after")) }]))
+            assert f.tag == "ConfigError" && f.message.starts_with("Cannot read config at $MEM_CONFIG: ") && f.hint == "Repair the file and try again"
+            assert file_text(MEM_CONFIG) == broken
+        }
     }
 }
 

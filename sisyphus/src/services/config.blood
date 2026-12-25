@@ -6,6 +6,7 @@ pub const CONFIG_FILE: str = "config.json"
 pub const DEFAULT_NPM_TAG: str = "latest"
 pub const INVALID_CONFIG_TAG: str = "InvalidConfig"
 pub const CONFIG_ERROR_TAG: str = "ConfigError"
+priv const CONFIG_NOT_JSON: str = "the file is not valid JSON"
 pub const CONFIG_HINT: str = "Fix the file so it matches the schema.json shipped with @r5n/sisyphus, then run the command again"
 
 /// The dependency sections of a `package.json`, in the order Sisyphus reads them.
@@ -202,9 +203,15 @@ priv fn read_failure(path: str, cause: str) -> Fault {
     Fault { tag: CONFIG_ERROR_TAG, message: "Cannot read config at $path: $cause", hint: "Repair the file and try again", causes: [cause.clone()] }
 }
 
-/// The file's own document, `.None` when there is no file; malformed JSON and anything but an
-/// object fail with `ConfigError`.
-priv fn read_file_doc(root: str) -> Option<std.json.Value> needs { std.sys.Fs } fails { Fault } {
+/// The config file as it is on disk: its text and the document in it.
+priv struct ConfigFile {
+    text: str
+    doc: std.json.Value
+}
+
+/// The config file, `.None` when there is no file; malformed JSON and anything but an object fail
+/// with `ConfigError`.
+priv fn read_config_file(root: str) -> Option<ConfigFile> needs { std.sys.Fs } fails { Fault } {
     let path = config_path(root)
     let text: str = try { std.sys.Fs.read_text(path)? } catch {
         std.sys.IoError { kind, .. } => {
@@ -214,18 +221,18 @@ priv fn read_file_doc(root: str) -> Option<std.json.Value> needs { std.sys.Fs } 
         std.Malformed { .. } => fail read_failure(path, "the file is not UTF-8"),
     }
     let doc: std.json.Value = try { std.json.Value.parse(text)? } catch {
-        std.json.Bad { .. } => fail read_failure(path, "the file is not valid JSON"),
+        std.json.Bad { .. } => fail read_failure(path, CONFIG_NOT_JSON),
     }
     if !is_object(doc) { fail read_failure(path, "Config must be an object") }
-    .Some(doc)
+    .Some(ConfigFile { text, doc })
 }
 
 /// The settings for the project at `root`: the file merged over the defaults and validated, or
 /// the defaults when there is no file. Like cli-core, any failure of the file is a `ConfigError`
 /// `Cannot read config at <path>: <reason>` whose cause is the reason.
 priv fn load_config(root: str) -> Config needs { std.sys.Fs } fails { Fault } {
-    let merged: std.json.Value = match read_file_doc(root)? {
-        .Some(doc) => deep_merge(default_doc(), doc),
+    let merged: std.json.Value = match read_config_file(root)? {
+        .Some(file) => deep_merge(default_doc(), file.doc),
         .None => return parse_config(default_doc())?,
     }
     try { parse_config(merged)? } catch {
@@ -272,8 +279,8 @@ priv fn value_at(doc: std.json.Value, path: [str]) -> Option<std.json.Value> {
 }
 
 /// Saves `changes` to the config file of `root` under an exclusive lock on `<path>.lock`, which
-/// is removed again before the lock is released. An existing file keeps its key order and every
-/// key not changed; a new file holds `$$schema` and only the settings that differ from the
+/// is removed again before the lock is released. An existing file keeps its layout and changes only
+/// where a value does; a new file holds `$$schema` and only the settings that differ from the
 /// defaults, key by key. A symlinked config is written at the end of its links, as cli-core does.
 /// Fails with `ConfigError` when the existing file cannot be read or the new one cannot be written.
 priv fn save_config(root: str, changes: [ConfigChange]) needs { std.sys.Fs } fails { Fault } {
@@ -358,14 +365,15 @@ priv fn diff_from(default: std.json.Value, value: std.json.Value) -> Option<std.
 
 priv fn save_locked(root: str, changes: [ConfigChange]) needs { std.sys.Fs } fails { Fault } {
     let path = config_path(root)
-    let existing = read_file_doc(root)?
-    let doc: std.json.Value = match existing {
-        .Some(d) => {
-            let edited = d.clone()
+    let text: str = match read_config_file(root)? {
+        .Some(file) => {
+            let edited = file.doc.clone()
             for change in changes {
                 edited = apply_change(edited, change)
             }
-            edited
+            update_json(file.text, edited) catch {
+                std.json.Bad { .. } => fail read_failure(path, CONFIG_NOT_JSON),
+            }
         },
         .None => {
             let full = default_doc()
@@ -378,10 +386,10 @@ priv fn save_locked(root: str, changes: [ConfigChange]) needs { std.sys.Fs } fai
             for pair in members(diff) {
                 if pair.0 != "$$schema" { fresh = with_key(fresh, pair.0, pair.1) }
             }
-            fresh
+            json_text(fresh)
         },
     }
-    write_config_doc(follow_links(path), doc)?
+    write_config_text(follow_links(path), text)?
 }
 
 priv fn save_failure(path: str, cause: str) -> Fault {
@@ -393,11 +401,11 @@ priv fn save_failure(path: str, cause: str) -> Fault {
     }
 }
 
-/// Writes `doc` at `path` through a temporary file renamed into place, creating its directory.
-priv fn write_config_doc(path: str, doc: std.json.Value) needs { std.sys.Fs } fails { Fault } {
+/// Writes `text` at `path` through a temporary file renamed into place, creating its directory.
+priv fn write_config_text(path: str, text: str) needs { std.sys.Fs } fails { Fault } {
     try {
         std.sys.Fs.make_dir_all(std.path.parent(path) ?? ".")?
-        std.sys.Fs.write_atomic(path, std.bytes.of_str(json_text(doc)))?
+        std.sys.Fs.write_atomic(path, std.bytes.of_str(text))?
     } catch {
         std.sys.IoError { kind, .. } => fail save_failure(path, kind.message()),
     }

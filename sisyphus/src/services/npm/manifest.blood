@@ -3,7 +3,6 @@ namespace sisyphus
 priv const CATALOG_PREFIX: str = "catalog:"
 priv const DEFAULT_CATALOG: str = "default"
 priv const DEFAULT_MANIFEST_INDENT: str = "  "
-priv const MAX_JSON_INDENT: u64 = 10
 priv const PUBLISHED_SECTIONS: [str; 3] = ["dependencies", "optionalDependencies", "peerDependencies"]
 priv const DEV_DEPENDENCIES: str = "devDependencies"
 priv const TYPE_ERROR_TAG: str = "TypeError"
@@ -192,35 +191,6 @@ priv fn js_ordered(v: std.json.Value) -> std.json.Value {
             from_members(out)
         },
         _ => v.clone(),
-    }
-}
-
-/// `v` as `JSON.stringify(v, null, unit)` writes it, starting at the indentation `current`.
-priv fn js_stringify(v: std.json.Value, current: str, unit: str) -> str {
-    let sep: str = if unit.is_empty() { "" } else { " " }
-    match v {
-        .List { items } => {
-            if items.len() == 0 { return "[]" }
-            let inner = "$current$unit"
-            let parts: Vec<str> = []
-            for i in 0..items.len() {
-                parts.push(js_stringify(items[i], inner, unit))
-            }
-            if unit.is_empty() { return "[${join(parts, ",")}]" }
-            "[\n$inner${join(parts, ",\n$inner")}\n$current]"
-        },
-        .Object { .. } => {
-            let entries = members(v)
-            if entries.is_empty() { return "{}" }
-            let inner = "$current$unit"
-            let parts: Vec<str> = []
-            for e in entries {
-                parts.push("${js_json_string(e.0)}:$sep${js_stringify(e.1, inner, unit)}")
-            }
-            if unit.is_empty() { return "{${join(parts, ",")}}" }
-            "{\n$inner${join(parts, ",\n$inner")}\n$current}"
-        },
-        _ => canonical_json(v),
     }
 }
 

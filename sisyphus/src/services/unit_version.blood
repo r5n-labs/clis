@@ -64,9 +64,13 @@ priv fn read_unit_file(root: str, unit: ReleaseUnit, path: str) -> str needs { s
     text
 }
 
+priv fn unit_parse_fault(unit: ReleaseUnit, path: str) -> Fault {
+    Fault { tag: EXIT_TAG, message: "Release unit ${unit.id} cannot parse $path: the file is not valid JSON", causes: ["the file is not valid JSON"] }
+}
+
 priv fn parse_unit_manifest(unit: ReleaseUnit, path: str, text: str) -> std.json.Value fails { Fault } {
     let doc: std.json.Value = std.json.Value.parse(text) catch {
-        std.json.Bad { .. } => fail Fault { tag: EXIT_TAG, message: "Release unit ${unit.id} cannot parse $path: the file is not valid JSON", causes: ["the file is not valid JSON"] },
+        std.json.Bad { .. } => fail unit_parse_fault(unit, path),
     }
     if !is_object(doc) { fail fault(EXIT_TAG, "Release unit ${unit.id} manifest $path is not a JSON object", "") }
     doc
@@ -195,7 +199,9 @@ priv fn write_unit_version(root: str, unit: ReleaseUnit, from: str, to: str, mut
     for d in docs.members {
         let current = current_text(after, d.member.file, d.text)
         let _ = parse_unit_manifest(unit, d.member.file, current)?
-        let next = set_version(set_member_pins(current, DEPENDENCY_KINDS, names, to), to)
+        let next: str = set_version(set_member_pins(current, DEPENDENCY_KINDS, names, to), to) catch {
+            std.json.Bad { .. } => fail unit_parse_fault(unit, d.member.file),
+        }
         record_text(mut before, mut after, d.member.file, d.text, next)
     }
     for d in docs.version_files {

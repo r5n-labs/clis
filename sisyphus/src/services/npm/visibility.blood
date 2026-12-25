@@ -44,12 +44,6 @@ priv fn visibility_state_name(s: VisibilityState) -> str {
     }
 }
 
-/// `value` as `JSON.stringify` writes a number.
-priv fn js_number_text(value: f64) -> str {
-    let whole = value.floor() == value && value.abs() <= MAX_SAFE_NUMBER
-    if whole { "${value.to_i64()}" } else { "$value" }
-}
-
 /// `release.npmVisibilityTimeout` as whole seconds; anything else is refused.
 priv fn resolve_npm_visibility_timeout(value: f64) -> u64 fails { Fault } {
     let whole = value.floor() == value && value.abs() <= MAX_SAFE_NUMBER

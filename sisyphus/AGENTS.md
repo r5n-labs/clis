@@ -34,8 +34,9 @@ Sources live under `src/`, in the folders of the repository's Blood layout stand
 | `commands/check.blood`, `commands/stone_mode.blood`, `commands/stone.blood` | `sis check` and `sis stone` (`check.ts`, `stone/*.ts`) |
 | `commands/version/input.blood`, `commands/version/command.blood`, `commands/version/pull_request.blood` | `sis version`: its flag checks, manual and commit stones, and `--from-pr` with the pull request analysis (`version*.ts`, `PullRequestAnalyzer.ts`) |
 | `cli/fault.blood`, `cli/out.blood`, `cli/vt_strip.blood` | `Fault` (`tag`, `message`, `hint`, `code`, `causes`) and how failures and results are written in text and JSON mode; `strip_vt` is Node's `stripVTControlCharacters` for the JSON failure fields |
-| `domain/json.blood`, `domain/text.blood` | `std.json.Value` helpers (members, `with_path`, `deep_merge`) and JavaScript white space |
-| `services/config.blood` | `.sisyphus/config.json`: the default document, validation into `Config`, loading and the locked, key-order-preserving save |
+| `domain/json.blood`, `domain/text.blood` | `std.json.Value` helpers (members, `with_path`, `deep_merge`), `JSON.stringify` (`js_text`, `js_stringify`, `js_number_text`, `js_members`) and JavaScript white space |
+| `domain/json_update.blood` | `update_json`: a JSON text changed to a new value with its layout kept (cli-core's `updateJson`), and the only JSON tokenizer; the config save, the version writer and the member pins go through it |
+| `services/config.blood` | `.sisyphus/config.json`: the default document, validation into `Config`, loading and the locked, layout-preserving save |
 | `services/glob.blood`, `services/scan.blood` | Bun-style globs and the workspace scan with its release units (`Package`, `Workspace`, `add_units`) |
 | `domain/semver.blood`, `domain/bump.blood` | strict versions and precedence; bumps, prerelease channels, snapshots, labels and `apply_stone` (`Bumped`) |
 | `domain/stone.blood`, `services/stones.blood` | the `Stone` record, its validation, file format and merging; stone files, archives and the commits pending stones cover |
@@ -43,7 +44,7 @@ Sources live under `src/`, in the folders of the repository's Blood layout stand
 | `domain/commit.blood`, `services/commits.blood` | conventional commits, breaking footers and notes; reading `git log` and the commit analysis (`CommitGroup`) |
 | `services/remote/host.blood`, `services/changelog.blood` | remote and pull request URLs and commit links; changelog entries, their files and rollback |
 | `domain/graph.blood`, `domain/plan.blood` | dependents (`collect_dependents`), range rules, publish order with cycle breaking and ignore rules; stripping ignored packages, explaining an empty release, predicting versions and stone data from commit groups |
-| `services/writer.blood` | the format-preserving version writer for `package.json` (the version and member pins) and its rollback |
+| `services/writer.blood` | writing the version and member pins into `package.json` through `update_json`, and the rollback |
 | `domain/unit.blood`, `services/config_units.blood`, `services/unit_version.blood` | release units: the unit records, `release_members`; the `units` config with the `config.ts` checks; lockstep reading, refusal and writing of member versions, pins and version files (`ReleaseUnit.ts`, `config.ts`, `release-unit-version.ts`) |
 | `platform/process_lock.blood`, `services/release/run_lock.blood` | process identities and liveness, the file lock with stale-owner recovery (the TypeScript protocol and files); the release run lock (`begin_release_run`/`end_release_run`) and the push record |
 | `services/git/state.blood` | Git state of a release: `HEAD`, refs, owned-path fingerprint and checks, uncommitted sources, rollback refs |
