@@ -1,0 +1,55 @@
+namespace hydra
+
+test "runner: a .runner file is read as the TypeScript code reads it" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("hydra-registration")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let texts = [
+            r#"{"agentId":7,"agentName":"a","gitHubUrl":"https://github.com/x/y"}"#,
+            "\u{feff}{\"agentId\":7,\"agentName\":\"a\"}",
+            r#"{"agentId":"7","agentName":3,"gitHubUrl":null}"#,
+            r#"{"agentId":7.5,"agentName":""}"#,
+            r#"{"agentId":9007199254740992}"#,
+            "[]",
+            "null",
+            "",
+            "{",
+        ]
+        let r = recording("runner-registrations")?
+        let expected = answer(mut r, "registrations", t.path(), "runner-registrations", [std.json.encode(jstrs(texts))])?
+        let mine: Vec<str> = []
+        for text in texts {
+            let found = parse_registration(text)
+            let id: std.json.Value = if found.agent_id is .Some(n) { jnum(n) } else { .Null }
+            mine.push(std.json.encode(jlist([id, jopt(found.github_url), jstr(found.name)])))
+        }
+        assert_same("registrations", expected, std.text.join(mine, "\n"))
+        close_recording(r)?
+    }
+}
+
+test "runner: every directory of a profile is listed with what it says about itself" {
+    provide { std.sys.Host, Child.Live } {
+        let t = std.r#test.TempDir.with_prefix("hydra-listing")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let root = t.path()
+        let config = parse_config("$root/.hydra", SITE_CONFIG_JSON.replace("<root>", root).replace("<settings>", ""))?
+        let profile = config.profiles[0].clone()
+        assert list_profile_runners(profile)?.is_empty()
+        plant_runner(std.path.join(root, "runners/r-1"))?
+        plant_runner(std.path.join(root, "runners/r-2"))?
+        put(std.path.join(root, "runners/r-2/.pid"), "${std.sys.Process.pid()}")?
+        put(std.path.join(root, "runners/r-3/note"), "")?
+        put(std.path.join(root, "runners/file"), "")?
+        std.sys.Fs.symlink("$root/shared/github/2.3.4/externals", std.path.join(root, "runners/r-1/externals"))?
+        let listed = list_profile_runners(profile)?
+        listed.sort_by { a, b => a.id.cmp(b.id) }
+        assert listed.len() == 3
+        assert listed[0].status == .Registered && listed[0].name == "r-1" && listed[0].agent_id == .Some(7) && listed[0].started_at.is_none()
+        assert listed[1].status == .Running && listed[1].pid == .Some(std.sys.Process.pid().to_u64()) && listed[1].started_at.is_some()
+        assert listed[2].status == .Unknown && listed[2].name == "unknown" && listed[2].directory == std.path.join(root, "runners/r-3")
+        assert runner_version(std.path.join(root, "runners/r-1")) == .Some("2.3.4")
+        assert runner_version(std.path.join(root, "runners/r-2")).is_none()
+        assert !is_runner_busy(std.path.join(root, "runners/r-2"))?
+    }
+}
