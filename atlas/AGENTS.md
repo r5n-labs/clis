@@ -14,10 +14,10 @@ Atlas written in Blood: one package, namespace `atlas`, built to one native exec
 | Syntax and std reference | `blood guide`, `blood guide std`, `blood guide list` |
 
 - Atlas is a member of the repository's Blood workspace, beside the shared `clikit` library ([docs/blood-layout.md](../docs/blood-layout.md)). Blood finds the root `workspace.blood` from any member directory, so `blood check` and `blood lint` here cover every member.
-- The root `workspace.blood` pins `toolchain: "0.0.19"`; Blood refuses the field in a member's `package.blood`. Install exactly that release, and move the pin, this guide and the archive digests in `tools/github/blood/install.sh` together: CI's `Blood` job (macOS arm64, Linux x64, Linux arm64) and `Ariadne Verify` install Blood through that action.
+- The root `workspace.blood` pins `toolchain: "0.0.23"`; Blood refuses the field in a member's `package.blood`. Install exactly that release, and move the pin, this guide and the archive digests in `tools/github/blood/install.sh` together: CI's `Blood` job (macOS arm64, Linux x64, Linux arm64) and `Ariadne Verify` install Blood through that action.
 - `ffi: Ffi {}` wires std's own extern services (`std.sys.FsSys` and friends). Atlas declares no C symbols of its own.
 - `scripts/test.sh` builds `.build/atlas` and runs `blood test` with `ATLAS_BIN` naming it, passing its arguments on; set `BLOOD` to use another compiler path. Command tests spawn that binary, so always run tests through the script. It names `atlas`, because a bare `blood test` covers the whole workspace; clikit's own tests run with `sh ../clikit/scripts/test.sh`.
-- `.blood/` (compiler cache) and `.build/` are ignored. `blood test` exits 2 when `-k` matches nothing.
+- The compiler cache is in `~/.cache/blood` (`BLOOD_CACHE_DIR` moves it); `.blood/`, where releases before 0.0.23 kept it, and `.build/` are ignored. `blood test` exits 2 when `-k` matches nothing.
 - `tsconfig` and `bun check` do not read this directory; Biome reads only the package.json files under `npm/`. The ari checks for atlas tasks run `blood check`, `blood lint` and the script.
 
 ## Layout
