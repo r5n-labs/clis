@@ -63,7 +63,7 @@ tools/       @r5n/tools     private: bunPackageBuilder, publish scripts, shared 
 
 - Every CLI under `packages/` has the scripts `dev`, `build`, `package:prepare`, `package:dryRun` and `package:publish`. The last three run `tools/scripts/*` inside the package or through `bun --filter <name> <script>`.
 - Type checking needs no package script: `bun check` uses the package's `tsconfig.json`, and at the root every project in the root `references`, so add a new workspace there. Never name a script `check`; it shadows Bun's built-in.
-- Tests live in `packages/<name>/tests/`, except the Blood members (`<member>/src/**/*_tests.blood`) and tools (beside the scripts). The `.gitmodules` entry is historical and inert.
+- Tests live in `packages/<name>/tests/`, except the Blood members (`atlas/src/**/*_tests.blood`, and the same in `clikit/` and `sisyphus/`) and tools (beside the scripts). The `.gitmodules` entry is historical and inert.
 
 ## Versions and Pins
 
