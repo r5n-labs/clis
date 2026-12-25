@@ -3,7 +3,119 @@
   "attempts": 0,
   "base": "8b44a828235099bcab14cf59db2e26022406b9a8",
   "contractHash": "4f362e9adda6879c524d95e2581a8a0398dec71da38285cd44340f353ee58601",
-  "evidence": [],
+  "evidence": [
+    {
+      "at": "2026-12-25T21:07:08.992Z",
+      "gates": [
+        {
+          "checks": [],
+          "details": [],
+          "gate": "criteria",
+          "ok": true,
+          "summary": "7 criteria bound to existing checks"
+        },
+        {
+          "checks": [
+            {
+              "command": "~/.blood/bin/blood check && ~/.blood/bin/blood lint",
+              "durationMs": 53,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "blood",
+              "ok": true,
+              "outputSha256": "cf5f7af56b1518784fd558f2590a5116bb10ba155c477f5245eb4365abc6b95b",
+              "outputTail": "ok: check\nok: 0 lint findings",
+              "timedOut": false
+            },
+            {
+              "command": "sh hydra/scripts/test.sh -k github:",
+              "durationMs": 12494,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "github",
+              "ok": true,
+              "outputSha256": "e5792919132cebe3bcd72017287fa72cac2ce03ad36134160a4d8e43d4ad5e7e",
+              "outputTail": "ok: built hydra.main -> .build/hydra\nok listed=0 picked=24 executed=19 passed=24 failed=0 skipped=0 refused=0 cached=5",
+              "timedOut": false
+            },
+            {
+              "command": "sh hydra/scripts/test.sh",
+              "durationMs": 23572,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "all",
+              "ok": true,
+              "outputSha256": "4c657db59225255858eedfb2ba383736862d7b2a2354ab41eb4ae13c7b967b73",
+              "outputTail": "ok: built hydra.main -> .build/hydra\nok listed=0 picked=142 executed=124 passed=142 failed=0 skipped=0 refused=0 cached=18",
+              "timedOut": false
+            },
+            {
+              "command": "! grep -q 'also when a GitHub App is configured' hydra/docs/changes-from-ts.md && grep -q 'curl' hydra/docs/changes-from-ts.md && grep -q 'ask_with_curl' hydra/AGENTS.md",
+              "durationMs": 11,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "guides",
+              "ok": true,
+              "outputSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "outputTail": "",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "checks",
+          "ok": true,
+          "summary": "4 of 4 checks passed"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun run lint:size",
+              "durationMs": 112,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[0]",
+              "ok": true,
+              "outputSha256": "ac94324a82824374a84cbea45c619b382b52b1394656011a4fa2385089034ba3",
+              "outputTail": "$ bun tools/scripts/check-file-size.ts\nChecked 1228 tracked TypeScript files; none exceeds 1000 lines.",
+              "timedOut": false
+            },
+            {
+              "command": "bun biome check",
+              "durationMs": 536,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[1]",
+              "ok": true,
+              "outputSha256": "44d14aff350f9ae43b668f1f4e82e995ada58565ac74c2d3c85ea986c660971b",
+              "outputTail": "Checked 1344 files in 466ms. No fixes applied.",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "invariants",
+          "ok": true,
+          "summary": "2 of 2 invariants passed"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "15 changed files inside the scope"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "locked",
+          "ok": true,
+          "summary": "231 locked files unchanged"
+        }
+      ],
+      "stage": "implement",
+      "testHashes": {},
+      "treeHash": "e28a1121a5fd10f476f97d9ebc19206cb68b5a74"
+    }
+  ],
   "gatesHash": "bccc826a58c1f285945f56c5fde19a0c37d564ad948a69e30145b61dbbf58918",
   "history": [
     {
@@ -26,10 +138,23 @@
       "detail": "8b44a828235099bcab14cf59db2e26022406b9a8",
       "stage": null,
       "type": "started"
+    },
+    {
+      "at": "2026-12-25T21:07:08.992Z",
+      "by": null,
+      "detail": null,
+      "stage": "implement",
+      "type": "done"
     }
   ],
   "id": "port-hydra-to-blood-app-mode-without-gh",
-  "journalStats": null,
+  "journalStats": {
+    "check": 1,
+    "done": 1,
+    "failedAttempts": 0,
+    "foldedDigest": 93072123631991,
+    "shell": 15
+  },
   "knowledgeUsed": [],
   "lastFailure": null,
   "lockHashes": {
@@ -269,5 +394,5 @@
   "question": null,
   "stage": 0,
   "stageTestHashes": {},
-  "status": "active"
+  "status": "done"
 }
