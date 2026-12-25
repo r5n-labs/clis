@@ -4,5 +4,5 @@ Package {
     entry: "hydra.main"
     src: "src"
     ffi: Ffi {}
-    deps: [Dep { name: "clikit", source: .Path { path: "../clikit" } }]
+    deps: [Dep { name: "clikit", source: .Path { path: "../clikit" }, allow_ffi: true }]
 }
