@@ -3,7 +3,88 @@
   "attempts": 1,
   "base": "50fd7b6d0a5c96fb76e9e7a96efb1e6dfbe51f65",
   "contractHash": "954b6d61bf72ea748accdef28400b0148d1861c14d5fce345ecdfc7332116765",
-  "evidence": [],
+  "evidence": [
+    {
+      "at": "2026-12-25T13:54:35.846Z",
+      "gates": [
+        {
+          "checks": [],
+          "details": [],
+          "gate": "criteria",
+          "ok": true,
+          "summary": "1 criterion bound to existing checks"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun test packages/ariadne/tests/cli/decisions-unpushed.test.ts --timeout 120000",
+              "durationMs": 46026,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "signers",
+              "ok": true,
+              "outputSha256": "13fc60b6d7c2e84f0aa74d0422e1fd226c42c8440db3c0abb86dccf560bb2ca3",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n\n 2 pass\n 0 fail\n 6 expect() calls\nRan 2 tests across 1 file. [45.97s]",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "checks",
+          "ok": true,
+          "summary": "1 of 1 check passed"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun check",
+              "durationMs": 1751,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[0]",
+              "ok": true,
+              "outputSha256": "8d468c5ed5b8f2670fc1327429b4ba3d435b08e232ed8fb65e2145382728ca9c",
+              "outputTail": "note: tsconfig.json has no files of its own. Checked the projects it references, like tsc -b.\n✓ No type errors in 1,608 files across 6 projects [3.69s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun biome check packages/ariadne",
+              "durationMs": 3841,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[1]",
+              "ok": true,
+              "outputSha256": "f8835d0807bd29ed52ac15b74447c025af51c815030c3f1b2314a047a4541e14",
+              "outputTail": "Checked 724 files in 3s. No fixes applied.",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "invariants",
+          "ok": true,
+          "summary": "2 of 2 invariants passed"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "1 changed file inside the scope"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "locked",
+          "ok": true,
+          "summary": "427 locked files unchanged"
+        }
+      ],
+      "stage": "implement",
+      "testHashes": {
+        "packages/ariadne/tests/cli/decisions-unpushed.test.ts": "153f6814283099c6facbb2dcbc01bcf44cbb1a349b59035339601be0b2c17068"
+      },
+      "treeHash": "51eb0490645fafdefccf8c2e131166c0745cf556"
+    }
+  ],
   "gatesHash": "bccc826a58c1f285945f56c5fde19a0c37d564ad948a69e30145b61dbbf58918",
   "history": [
     {
@@ -33,90 +114,24 @@
       "detail": "attempt 1 of 3: checks",
       "stage": "implement",
       "type": "failed"
+    },
+    {
+      "at": "2026-12-25T13:54:35.846Z",
+      "by": null,
+      "detail": null,
+      "stage": "implement",
+      "type": "done"
     }
   ],
   "id": "check-merged-signers-on-a-task-that-the",
-  "journalStats": null,
-  "knowledgeUsed": [],
-  "lastFailure": {
-    "at": "2026-12-25T13:43:35.966Z",
-    "gates": [
-      {
-        "checks": [],
-        "details": [],
-        "gate": "criteria",
-        "ok": true,
-        "summary": "1 criterion bound to existing checks"
-      },
-      {
-        "checks": [
-          {
-            "command": "bun test packages/ariadne/tests/cli/decisions-unpushed.test.ts --timeout 120000",
-            "durationMs": 11135,
-            "exitCode": null,
-            "expect": "pass",
-            "name": "signers",
-            "ok": false,
-            "outputSha256": "80389d154e9acaf75170d6d41fb13bad33d6de0cdd1271ff554bf978aaeacea6",
-            "outputTail": "bun test v1.5.0 (9749a871a)\nkilled 1 dangling process",
-            "timedOut": true
-          }
-        ],
-        "details": [
-          "signers should pass but timed out after 11135 ms"
-        ],
-        "gate": "checks",
-        "ok": false,
-        "summary": "0 of 1 check passed"
-      },
-      {
-        "checks": [
-          {
-            "command": "bun check",
-            "durationMs": 1248,
-            "exitCode": 0,
-            "expect": "pass",
-            "name": "invariants[0]",
-            "ok": true,
-            "outputSha256": "4337b47b6d2a0d257a91a7523405abd722d3582e37b9fd892efe89b6e15afea4",
-            "outputTail": "note: tsconfig.json has no files of its own. Checked the projects it references, like tsc -b.\n✓ No type errors in 1,608 files across 6 projects [2.80s]",
-            "timedOut": false
-          },
-          {
-            "command": "bun biome check packages/ariadne",
-            "durationMs": 13618,
-            "exitCode": 0,
-            "expect": "pass",
-            "name": "invariants[1]",
-            "ok": true,
-            "outputSha256": "faa286f9af07872879daceefc4bb10bb0a1db948a1fd09abbd589686f767d23a",
-            "outputTail": "Checked 724 files in 13s. No fixes applied.",
-            "timedOut": false
-          }
-        ],
-        "details": [],
-        "gate": "invariants",
-        "ok": true,
-        "summary": "2 of 2 invariants passed"
-      },
-      {
-        "checks": [],
-        "details": [],
-        "gate": "scope",
-        "ok": true,
-        "summary": "1 changed file inside the scope"
-      },
-      {
-        "checks": [],
-        "details": [],
-        "gate": "locked",
-        "ok": true,
-        "summary": "427 locked files unchanged"
-      }
-    ],
-    "stage": "implement",
-    "treeHash": "51eb0490645fafdefccf8c2e131166c0745cf556"
+  "journalStats": {
+    "done": 2,
+    "failedAttempts": 1,
+    "foldedDigest": 90288451239223,
+    "shell": 7
   },
+  "knowledgeUsed": [],
+  "lastFailure": null,
   "lockHashes": {
     "packages/ariadne/src/cli.ts": "f3fe00d10e93c097d5f75e46a6372a993ddd6c9ca1eae57c1562e2c12c6a7898",
     "packages/ariadne/src/commands/agents.ts": "8b5762db662863c967909c31ba6e6f3544a9f9eb125f54ce6f942f16763da122",
@@ -550,7 +565,7 @@
   "question": null,
   "stage": 0,
   "stageTestHashes": {
-    "packages/ariadne/tests/cli/decisions-unpushed.test.ts": "e63eb27611dad5782281e20efe223d70269a640ddd4cc97e685df75de416f417"
+    "packages/ariadne/tests/cli/decisions-unpushed.test.ts": "153f6814283099c6facbb2dcbc01bcf44cbb1a349b59035339601be0b2c17068"
   },
-  "status": "active"
+  "status": "done"
 }
