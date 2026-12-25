@@ -296,6 +296,94 @@ link runners/r-1/externals -> <root>/.hydra/shared/github/2.3.10/externals
 644 .hydra/shared/github/2.3.4/notes.txt x1 "notes"
 644 .hydra/shared/github/2.3.4/run-helper.sh.template x1 "template"
 755 .hydra/shared/github/2.3.4/run.sh x1 "#!/bin/sh\n/usr/bin/env > runner.env\necho $$ >> starts\nn=0\nwhile [ -f run.sh ] && [ $n -lt 300 ]; do sleep 0.2; n=$((n + 1)); done\n"
+=== a GitHub App without gh creates, updates and removes a runner
+# create 1: ["r-1"]
+POST /app/installations/34/access_tokens
+GET /repos/actions/runner/releases/latest
+POST /repos/example/repo/actions/runners/registration-token
+curl --fail --silent --show-error --location -o <root>/.hydra/shared/.github-2.3.4-<random>/actions-runner-linux-x64-2.3.4.tar.gz https://github.com/actions/runner/releases/download/v2.3.4/actions-runner-linux-x64-2.3.4.tar.gz
+config.sh [--url] [https://github.com/example/repo] [--name] [r-1] [--unattended] [--disableupdate] with fixture-registration-token
+[{"createdAt":"<time>","directory":"<root>/runners/r-1","id":"r-1","name":"r-1","profile":"main","provider":"github","url":"https://github.com/example/repo","agentId":7}]
+755 runners/r-1/
+644 runners/r-1/.env x1 "LANG=C.UTF-8\nACTIONS_RUNNER_HOOK_JOB_STARTED=<root>/runners/r-1/hydra-hooks/job-started.sh\n"
+644 runners/r-1/.runner x1 "﻿{\"agentId\":7,\"agentName\":\"r-1\",\"gitHubUrl\":\"https://github.com/example/repo\"}"
+755 runners/r-1/bin/
+755 runners/r-1/bin/Runner.Listener x2 "listener"
+755 runners/r-1/bin/sub/
+644 runners/r-1/bin/sub/lib.txt x2 "lib"
+755 runners/r-1/config.sh x1 1cb988f1b1a68d93
+link runners/r-1/externals -> <root>/.hydra/shared/github/2.3.4/externals
+755 runners/r-1/hydra-hooks/
+755 runners/r-1/hydra-hooks/job-started.sh x1 2448f3e1af81971e
+644 runners/r-1/run-helper.sh.template x1 "template"
+755 runners/r-1/run.sh x1 "#!/bin/sh\n/usr/bin/env > runner.env\necho $$ >> starts\nn=0\nwhile [ -f run.sh ] && [ $n -lt 300 ]; do sleep 0.2; n=$((n + 1)); done\n"
+755 .hydra/shared/github/
+700 .hydra/shared/github/2.3.4/
+644 .hydra/shared/github/2.3.4/.hidden.sh x1 "hidden"
+755 .hydra/shared/github/2.3.4/bin/
+755 .hydra/shared/github/2.3.4/bin/Runner.Listener x2 "listener"
+755 .hydra/shared/github/2.3.4/bin/sub/
+644 .hydra/shared/github/2.3.4/bin/sub/lib.txt x2 "lib"
+755 .hydra/shared/github/2.3.4/config.sh x1 1cb988f1b1a68d93
+755 .hydra/shared/github/2.3.4/externals/
+755 .hydra/shared/github/2.3.4/externals/node/
+755 .hydra/shared/github/2.3.4/externals/node/bin/
+755 .hydra/shared/github/2.3.4/externals/node/bin/node x1 "node"
+644 .hydra/shared/github/2.3.4/notes.txt x1 "notes"
+644 .hydra/shared/github/2.3.4/run-helper.sh.template x1 "template"
+755 .hydra/shared/github/2.3.4/run.sh x1 "#!/bin/sh\n/usr/bin/env > runner.env\necho $$ >> starts\nn=0\nwhile [ -f run.sh ] && [ $n -lt 300 ]; do sleep 0.2; n=$((n + 1)); done\n"
+# update r-1: "ok"
+POST /app/installations/34/access_tokens
+GET /repos/actions/runner/releases/latest
+[{"createdAt":"<time>","directory":"<root>/runners/r-1","id":"r-1","name":"r-1","profile":"main","provider":"github","url":"https://github.com/example/repo","agentId":7}]
+755 runners/r-1/
+644 runners/r-1/.env x1 "LANG=C.UTF-8\nACTIONS_RUNNER_HOOK_JOB_STARTED=<root>/runners/r-1/hydra-hooks/job-started.sh\n"
+644 runners/r-1/.runner x1 "﻿{\"agentId\":7,\"agentName\":\"r-1\",\"gitHubUrl\":\"https://github.com/example/repo\"}"
+755 runners/r-1/bin/
+755 runners/r-1/bin/Runner.Listener x2 "listener"
+755 runners/r-1/bin/sub/
+644 runners/r-1/bin/sub/lib.txt x2 "lib"
+755 runners/r-1/config.sh x1 1cb988f1b1a68d93
+link runners/r-1/externals -> <root>/.hydra/shared/github/2.3.4/externals
+755 runners/r-1/hydra-hooks/
+755 runners/r-1/hydra-hooks/job-started.sh x1 2448f3e1af81971e
+644 runners/r-1/run-helper.sh.template x1 "template"
+755 runners/r-1/run.sh x1 "#!/bin/sh\n/usr/bin/env > runner.env\necho $$ >> starts\nn=0\nwhile [ -f run.sh ] && [ $n -lt 300 ]; do sleep 0.2; n=$((n + 1)); done\n"
+755 .hydra/shared/github/
+700 .hydra/shared/github/2.3.4/
+644 .hydra/shared/github/2.3.4/.hidden.sh x1 "hidden"
+755 .hydra/shared/github/2.3.4/bin/
+755 .hydra/shared/github/2.3.4/bin/Runner.Listener x2 "listener"
+755 .hydra/shared/github/2.3.4/bin/sub/
+644 .hydra/shared/github/2.3.4/bin/sub/lib.txt x2 "lib"
+755 .hydra/shared/github/2.3.4/config.sh x1 1cb988f1b1a68d93
+755 .hydra/shared/github/2.3.4/externals/
+755 .hydra/shared/github/2.3.4/externals/node/
+755 .hydra/shared/github/2.3.4/externals/node/bin/
+755 .hydra/shared/github/2.3.4/externals/node/bin/node x1 "node"
+644 .hydra/shared/github/2.3.4/notes.txt x1 "notes"
+644 .hydra/shared/github/2.3.4/run-helper.sh.template x1 "template"
+755 .hydra/shared/github/2.3.4/run.sh x1 "#!/bin/sh\n/usr/bin/env > runner.env\necho $$ >> starts\nn=0\nwhile [ -f run.sh ] && [ $n -lt 300 ]; do sleep 0.2; n=$((n + 1)); done\n"
+# remove r-1: "ok"
+POST /app/installations/34/access_tokens
+POST /repos/example/repo/actions/runners/remove-token
+config.sh [remove] with fixture-removal-token
+[]
+755 .hydra/shared/github/
+700 .hydra/shared/github/2.3.4/
+644 .hydra/shared/github/2.3.4/.hidden.sh x1 "hidden"
+755 .hydra/shared/github/2.3.4/bin/
+755 .hydra/shared/github/2.3.4/bin/Runner.Listener x1 "listener"
+755 .hydra/shared/github/2.3.4/bin/sub/
+644 .hydra/shared/github/2.3.4/bin/sub/lib.txt x1 "lib"
+755 .hydra/shared/github/2.3.4/config.sh x1 1cb988f1b1a68d93
+755 .hydra/shared/github/2.3.4/externals/
+755 .hydra/shared/github/2.3.4/externals/node/
+755 .hydra/shared/github/2.3.4/externals/node/bin/
+755 .hydra/shared/github/2.3.4/externals/node/bin/node x1 "node"
+644 .hydra/shared/github/2.3.4/notes.txt x1 "notes"
+644 .hydra/shared/github/2.3.4/run-helper.sh.template x1 "template"
+755 .hydra/shared/github/2.3.4/run.sh x1 "#!/bin/sh\n/usr/bin/env > runner.env\necho $$ >> starts\nn=0\nwhile [ -f run.sh ] && [ $n -lt 300 ]; do sleep 0.2; n=$((n + 1)); done\n"
 === a refused registration leaves nothing and can be repeated
 # create 1: ["RunnerRegistrationFailed","Failed to register runner r-1 with https://github.com/example/repo in runner group the group","Http response code: NotFound\nauthentication with [redacted] and fixture-removal-token failed\nThe partial runner directory was removed"]
 GET /repos/actions/runner/releases/latest

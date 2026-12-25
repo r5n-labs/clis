@@ -6,6 +6,22 @@ priv const KEY_HINT: str = "credentials.privateKeyPath must name a PEM file owne
 priv const GROUP_AND_OTHERS: u32 = 0o077
 priv const PERMISSIONS: u32 = 0o777
 
+/// The programs a GitHub App needs and the gh login does not: what for, and their names.
+priv const APP_PROGRAMS: [(str, str); 2] = [("sign for the GitHub App", "openssl"), ("reach GitHub for the GitHub App", "curl")]
+
+/// Fails when `github` speaks for a GitHub App and a program that takes is missing. Commands ask
+/// before they change anything, so a host without it is left as it was.
+priv fn require_app_programs(github: GitHub) needs { std.sys.Fs, std.sys.Env, Child } fails { clikit.Fault } {
+    if github.credentials is .Gh { return }
+    for need in APP_PROGRAMS {
+        if !has_program(need.1) { fail program_fault(need.0, need.1, .NotFound) }
+    }
+}
+
+priv fn program_fault(purpose: str, program: str, kind: std.sys.IoKind) -> clikit.Fault {
+    clikit.fault(GITHUB_CREDENTIALS_TAG, "Cannot $purpose: could not run $program: ${kind.message()}", "Install $program and make sure it is on PATH")
+}
+
 /// A JWT that speaks for the GitHub App of `github` for the next eight minutes. openssl signs it with
 /// the key file, so the key never enters this process.
 priv fn app_jwt(github: GitHub) -> str needs { std.sys.Fs, std.sys.Process, std.sys.Clock, clikit.Sys, Child } fails { clikit.Fault } {
@@ -65,7 +81,7 @@ priv fn octal(mode: u32) -> str {
 
 priv fn run_openssl(args: [str], input: str) -> Ran needs { std.sys.Fs, std.sys.Process, Child } fails { clikit.Fault } {
     run_with_input(child_command("openssl", args, "", .None), input) catch {
-        std.sys.IoError { kind, .. } => fail clikit.fault(GITHUB_CREDENTIALS_TAG, "Cannot sign for the GitHub App: could not run openssl: ${kind.message()}", "Install openssl and make sure it is on PATH"),
+        std.sys.IoError { kind, .. } => fail program_fault(APP_PROGRAMS[0].0, APP_PROGRAMS[0].1, kind),
     }
 }
 

@@ -52,13 +52,20 @@ priv fn with_quiet_gh(vars: [str]) -> Vec<str> {
     out
 }
 
-/// Asks GitHub through curl, for the one request gh cannot make: gh sends its token under another
-/// scheme than the `Bearer` a JWT needs. The headers go through curl's standard input, so the JWT is
-/// never among its arguments, and `--disable` keeps a `.curlrc` from logging it.
-priv fn ask_with_curl(method: str, url: str, token: str) -> HttpAnswer needs { std.sys.Fs, std.sys.Process, Child } fails { Unanswered } {
+/// Asks GitHub through curl, for a GitHub App: its host needs no gh, and gh would send the JWT under
+/// another scheme than `Bearer`. The headers go through curl's standard input, so the token is never
+/// among its arguments, and `--disable` keeps a `.curlrc` from logging it. A redirect is an answer
+/// like any other: it is not followed.
+priv fn ask_with_curl(method: str, url: str, token: str, etag: Option<str>) -> HttpAnswer needs { std.sys.Fs, std.sys.Process, Child } fails { Unanswered } {
     let args: Vec<str> = ["--disable", "--silent", "--show-error", "--globoff", "--proto", "=http,https", "--include", "--suppress-connect-headers", "--max-time", "$REQUEST_TIMEOUT_S", "--config", "-"]
-    let lines: Vec<str> = ["url = ${curl_quote(url)}", "request = ${curl_quote(method)}", "data = \"\"", "user-agent = \"r5n-hydra\"", "header = \"Content-Type:\""]
-    for h in [API_ACCEPT.clone(), API_VERSION.clone(), "Authorization: Bearer $token"] {
+    let lines: Vec<str> = ["url = ${curl_quote(url)}", "request = ${curl_quote(method)}", "user-agent = \"r5n-hydra\""]
+    let headers: Vec<str> = [API_ACCEPT.clone(), API_VERSION.clone(), "Authorization: Bearer $token"]
+    if etag is .Some(tag) { headers.push("If-None-Match: $tag") }
+    if method == "POST" {
+        lines.push("data = \"\"")
+        headers.push("Content-Type:")
+    }
+    for h in headers {
         lines.push("header = ${curl_quote(h)}")
     }
     let ran: Ran = run_with_input(child_command("curl", args, "", .None), "${std.text.join(lines, "\n")}\n") catch {

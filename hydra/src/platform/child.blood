@@ -83,6 +83,12 @@ priv fn program_path(program: str) -> str needs { std.sys.Fs, Child } {
     found ?? std.path.join(MISSING_PATH_DIR, program)
 }
 
+/// Whether children find `program` on their `PATH`.
+priv fn has_program(program: str) -> bool needs { std.sys.Fs, std.sys.Env, Child } {
+    if Child.env().is_none() { return std.sys.which(program, .BinaryOnly).is_some() }
+    program_path(program) != std.path.join(MISSING_PATH_DIR, program)
+}
+
 /// The command `program <args>` in `cwd` with the environment `vars`, or the children's own when
 /// `.None`. An empty `cwd` is this process's.
 priv fn child_command(program: str, args: [str], cwd: str, vars: Option<Vec<str>>) -> std.sys.Command needs { std.sys.Fs, Child } {

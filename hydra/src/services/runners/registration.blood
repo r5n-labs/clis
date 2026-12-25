@@ -21,6 +21,7 @@ priv enum RunnerTokenUse {
 priv fn provision_runner(home: str, mut provider: Provider, mut github: GitHub, id: str) -> RunnerRecord needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Clock, std.sys.Random, clikit.Sys, Child } fails { clikit.Fault } {
     let created_at = iso_time(std.sys.Clock.wall())
     let hooks = resolve_job_hooks(provider.profile.job_hooks)?
+    require_app_programs(github)?
     let download = ensure_downloaded(mut provider, mut github)?
     let directory = runner_directory(provider.profile, id)?
     claim_runner_directory(directory)?
@@ -133,6 +134,7 @@ priv fn new_runner_record(profile: Profile, id: str, directory: str, created_at:
 /// repeated: until the registration is gone the files and the record stay.
 priv fn remove_runner(home: str, profile: Profile, mut github: GitHub, record: RunnerRecord) needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Clock, std.sys.Random, clikit.Sys, Child, Groups } fails { clikit.Fault } {
     assert_recorded_directory(profile, record)?
+    require_app_programs(github)?
     set_desired_state(home, profile.key, [record.id.clone()], .Stopped)?
     deregister_runner(profile, mut github, record)?
     let removed = try remove_whole(record.directory)

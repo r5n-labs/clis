@@ -14,6 +14,8 @@ const DEFAULT_ROOT = "https://api.github.com";
 const NO_ANSWER_LEFT = 599;
 const APP_JWT = /^Bearer eyJ[\w-]+\.[\w-]+\.[\w-]+$/;
 const PRIVATE_MODE = 0o600;
+const DATE_HEADER = /^Date: .*\r\n/m;
+const USER_AGENT = "r5n-hydra";
 
 type Answer = { body: string; headers: Record<string, string>; status: number };
 type Scenario = {
@@ -52,7 +54,7 @@ function publish(file: string, text: string): void {
   fs.renameSync(`${file}.new`, file);
 }
 
-function serve(answers: readonly Answer[]) {
+function serve(answers: readonly Answer[], agent: string = USER_AGENT) {
   const claims: string[] = [];
   const requests: string[] = [];
   const server = Bun.serve({
@@ -62,6 +64,7 @@ function serve(answers: readonly Answer[]) {
       const authorization = request.headers.get("authorization") ?? "";
       if (authorization.startsWith("Bearer eyJ")) claims.push(authorization.slice("Bearer ".length));
       const complete =
+        (agent === "" || (request.headers.get("user-agent") === agent && authorization.startsWith("Bearer "))) &&
         (authorization.endsWith(` ${FIXTURE_TOKEN}`) || APP_JWT.test(authorization)) &&
         request.headers.get("accept") === "application/vnd.github+json" &&
         request.headers.get("x-github-api-version") === "2022-11-28" &&
@@ -75,6 +78,15 @@ function serve(answers: readonly Answer[]) {
     port: 0,
   });
   return { claims, requests, stop: () => server.stop(true), url: `http://127.0.0.1:${server.port}` };
+}
+
+async function askWithCurl(url: string): Promise<{ code: number; stderr: string; stdout: string }> {
+  const config = `url = "${url}"\nheader = "Authorization: Bearer ${FIXTURE_TOKEN}"\n`;
+  const args = ["--disable", "--silent", "--show-error", "--include", "--config", "-"];
+  const env = { HOME: process.cwd(), PATH: process.env.PATH ?? "" };
+  const child = Bun.spawn(["curl", ...args], { env, stderr: "pipe", stdin: Buffer.from(config), stdout: "pipe" });
+  const [stdout, stderr] = await Promise.all([new Response(child.stdout).text(), new Response(child.stderr).text()]);
+  return { code: await child.exited, stderr, stdout: stdout.replace(DATE_HEADER, "") };
 }
 
 async function askWithGh(url: string): Promise<{ code: number; stderr: string; stdout: string }> {
@@ -91,7 +103,7 @@ async function askWithGh(url: string): Promise<{ code: number; stderr: string; s
   };
   const child = Bun.spawn(["gh", "api", "--include", url], { env, stderr: "pipe", stdin: "ignore", stdout: "pipe" });
   const [stdout, stderr] = await Promise.all([new Response(child.stdout).text(), new Response(child.stderr).text()]);
-  return { code: await child.exited, stderr, stdout: stdout.replace(/^Date: .*\r\n/m, "") };
+  return { code: await child.exited, stderr, stdout: stdout.replace(DATE_HEADER, "") };
 }
 
 async function runScenario(scenario: Scenario) {
@@ -147,6 +159,18 @@ async function runMinting({ answers, seconds }: Minting) {
   return JSON.stringify({ claims, requests: server.requests, results });
 }
 
+async function printedAnswers(ask: typeof askWithGh): Promise<string> {
+  const recorded: unknown[] = [];
+  for (const { answers } of input(0) as Scenario[]) {
+    const server = serve(answers);
+    const said = [];
+    for (const _ of answers) said.push(await ask(`${server.url}/`));
+    await server.stop();
+    recorded.push(JSON.parse(JSON.stringify(said).replaceAll(server.url, DEFAULT_ROOT)));
+  }
+  return recorded.map((said) => JSON.stringify(said)).join("\n");
+}
+
 const queries: Record<string, Query> = {
   ...runnerQueries,
   "config-loads": async () => {
@@ -170,17 +194,8 @@ const queries: Record<string, Query> = {
     const { resolveApiUrl } = await loadSource("github/index.ts");
     return eachCase((value: string) => resolveApiUrl({ HYDRA_GITHUB_API_URL: value }));
   },
-  "gh-answers": async () => {
-    const recorded: unknown[] = [];
-    for (const { answers } of input(0) as Scenario[]) {
-      const server = serve(answers);
-      const said = [];
-      for (const _ of answers) said.push(await askWithGh(`${server.url}/`));
-      await server.stop();
-      recorded.push(JSON.parse(JSON.stringify(said).replaceAll(server.url, DEFAULT_ROOT)));
-    }
-    return recorded.map((said) => JSON.stringify(said)).join("\n");
-  },
+  "curl-answers": () => printedAnswers(askWithCurl),
+  "gh-answers": () => printedAnswers(askWithGh),
   "github-client": async () => {
     stopTheClock();
     const outcomes: string[] = [];
@@ -189,7 +204,7 @@ const queries: Record<string, Query> = {
   },
   "github-serve": async () => {
     const [scenario] = input(0) as Scenario[];
-    const server = serve(scenario?.answers ?? []);
+    const server = serve(scenario?.answers ?? [], inputs[1]);
     publish("server.url", server.url);
     while (!fs.existsSync("server.stop")) await Bun.sleep(20);
     await server.stop();

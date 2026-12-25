@@ -63,6 +63,7 @@ priv fn remove_runner_files(directory: str) needs { std.sys.Fs } fails { clikit.
 /// hooks again. Its registration and work stay.
 priv fn update_runner(mut provider: Provider, mut github: GitHub, id: str) needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Clock, std.sys.Random, clikit.Sys, Child } fails { clikit.Fault } {
     let hooks = resolve_job_hooks(provider.profile.job_hooks)?
+    require_app_programs(github)?
     let latest = ensure_downloaded(mut provider, mut github)?
     let directory = runner_directory(provider.profile, id)?
     let problem = provisioning_problem(directory)

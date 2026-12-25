@@ -71,8 +71,37 @@ priv fn call_scenario(mut github: GitHub, s: std.json.Value, mut cache: EtagCach
     }
 }
 
-/// The requests the stand-in gh was asked for, as `scripts/reference.ts` notes them: the method, the
-/// path beneath the API root and the entity tag sent along.
+/// A connection of a GitHub App that was given `TEST_TOKEN` and keeps it.
+priv fn app_with_token() -> GitHub {
+    let token = GitHubToken { text: TEST_TOKEN.clone(), expires: .Some(std.time.Timestamp { ns: std.i64.MAX }) }
+    GitHub { credentials: .App { app_id: 12, installation_id: 34, private_key_path: "/nonexistent.pem" }, token: .Some(token) }
+}
+
+/// The requests the stand-in `program` was asked for, as `scripts/reference.ts` notes them: the
+/// method, the path beneath the API root and the entity tag sent along.
+priv fn sent_requests(root: str, program: str) -> Vec<str> needs { std.sys.Fs } {
+    if program == "curl" { curl_requests(root) } else { gh_requests(root) }
+}
+
+priv fn curl_requests(root: str) -> Vec<str> needs { std.sys.Fs } {
+    let out: Vec<str> = []
+    for n in 1..=call_count(root, "curl") {
+        let input = text_at(std.path.join(root, "curl.$n.input"))
+        let tag = config_value(input, "header = \"If-None-Match: ").replace("\\\"", "\"")
+        let etag = if tag.is_empty() { "" } else { " $tag" }
+        out.push("${config_value(input, "request = \"")} ${config_value(input, "url = \"").replace(DEFAULT_API_ROOT, "")}$etag")
+    }
+    out
+}
+
+/// What follows `start` up to the closing quote on a line of the curl config `input`, or `""`.
+priv fn config_value(input: str, start: str) -> str {
+    for line in input.split("\n") {
+        if line.starts_with(start) { return line[start.len()..line.len() - 1].clone() }
+    }
+    ""
+}
+
 priv fn gh_requests(root: str) -> Vec<str> needs { std.sys.Fs } {
     let out: Vec<str> = []
     for n in 1..=call_count(root, "gh") {
@@ -88,22 +117,23 @@ priv fn gh_requests(root: str) -> Vec<str> needs { std.sys.Fs } {
     out
 }
 
-/// Leaves the recorded prints of the real gh, one JSON list for a scenario, for the stand-in.
-priv fn leave_gh_answers(root: str, line: str) needs { std.sys.Fs } fails { std.sys.IoError } {
+/// Leaves the recorded prints of the real `program`, one JSON list for a scenario, for its stand-in.
+priv fn leave_answers(root: str, program: str, line: str) needs { std.sys.Fs } fails { std.sys.IoError } {
     let n: u64 = 0
     for said in items_of(parse_json(line) ?? .Null) {
         n += 1
         let code: u64 = safe_integer(member(said, "code") ?? .Null) ?? 1
-        answer_with(root, "gh", n, code.to_i64(), scenario_text(said, "stdout", ""), scenario_text(said, "stderr", ""))?
+        answer_with(root, program, n, code.to_i64(), scenario_text(said, "stdout", ""), scenario_text(said, "stderr", ""))?
     }
 }
 
 /// The outcome of the scenario `s` as `scripts/reference.ts` writes it, with `printed` as what the
-/// real gh printed for each of its answers.
-priv fn scenario_outcome(root: str, vars: [str], s: std.json.Value, printed: str) -> str needs { std.sys.Fs, std.sys.Env, std.sys.Process, clikit.Sys } fails { std.sys.IoError } {
-    forget_calls(root, "gh")?
-    leave_gh_answers(root, printed)?
-    let github = GitHub { credentials: .Gh }
+/// real gh or curl printed for each of its answers.
+priv fn scenario_outcome(root: str, vars: [str], connection: GitHub, s: std.json.Value, printed: str) -> str needs { std.sys.Fs, std.sys.Env, std.sys.Process, clikit.Sys } fails { std.sys.IoError } {
+    let program = if connection.credentials is .Gh { "gh" } else { "curl" }
+    let github = connection.clone()
+    forget_calls(root, program)?
+    leave_answers(root, program, printed)?
     let cache: EtagCache<std.json.Value> = new_etag_cache(if member(s, "cached").is_some() { DEFAULT_ETAG_ENTRIES } else { 0 })
     let results: Vec<std.json.Value> = []
     let waited: u64 = provide { Child.Fixed(vars.to_vec()), std.sys.Clock.Test } {
@@ -114,7 +144,7 @@ priv fn scenario_outcome(root: str, vars: [str], s: std.json.Value, printed: str
         }
         (std.sys.Clock.Test.reading() - start) / 1_000_000
     }
-    std.json.encode(from_members([("requests", jstrs(gh_requests(root))), ("results", jlist(move results)), ("waited", jnum(waited))]))
+    std.json.encode(from_members([("requests", jstrs(sent_requests(root, program))), ("results", jlist(move results)), ("waited", jnum(waited))]))
 }
 
 test "github: the client answers, fails, repeats and waits as the TypeScript one" {
@@ -128,9 +158,35 @@ test "github: the client answers, fails, repeats and waits as the TypeScript one
         let vars = stand_in_programs(t.path())?
         let mine: Vec<str> = []
         for i in 0..SCENARIOS.len {
-            mine.push(scenario_outcome(t.path(), vars, parse_json(SCENARIOS[i]) ?? .Null, printed[i])?)
+            mine.push(scenario_outcome(t.path(), vars, GitHub { credentials: .Gh }, parse_json(SCENARIOS[i]) ?? .Null, printed[i])?)
         }
         assert_same("github-client", expected, std.text.join(mine, "\n"))
+        assert call_count(t.path(), "curl") == 0
+        close_recording(r)?
+    }
+}
+
+/// What only a client that does not follow redirects gives.
+priv const REDIRECT: str = r#"{"kind":"request","operation":"Read","path":"/a","answers":[{"status":302,"headers":{"location":"<root>/b"},"body":"{\"message\":\"Moved\"}"},{"status":200,"headers":{},"body":"{\"id\":1}"}]}"#
+
+test "github: a GitHub App gets the same answers through curl, follows no redirect and never calls gh" {
+    provide { std.sys.Host, clikit.Sys.Live } {
+        let t = std.r#test.TempDir.with_prefix("hydra-client")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let r = recording("github-app-client")?
+        let scenarios = SCENARIOS.to_vec()
+        scenarios.push(REDIRECT.clone())
+        let asked = "[${std.text.join(scenarios, ",")}]"
+        let printed = answer(mut r, "what curl prints", t.path(), "curl-answers", [asked.clone()])?.split("\n")
+        let expected = answer(mut r, "what the client does", t.path(), "github-client", [asked])?
+        let vars = stand_in_programs(t.path())?
+        let mine: Vec<str> = []
+        for i in 0..scenarios.len() {
+            mine.push(scenario_outcome(t.path(), vars, app_with_token(), parse_json(scenarios[i]) ?? .Null, printed[i])?)
+        }
+        assert_same("github-app-client", expected, std.text.join(mine, "\n"))
+        assert mine[scenarios.len() - 1].contains("returned 302 (Moved)")
+        assert call_count(t.path(), "gh") == 0 && !std.sys.Fs.exists(std.path.join(t.path(), "gh.logins"))?
         close_recording(r)?
     }
 }
@@ -239,10 +295,11 @@ test "github: the pages used least recently are forgotten beyond the limit" {
 /// What GitHub is asked for by the real gh, against a server on the loopback interface.
 priv const LIVE_SCENARIO: str = r#"[{"kind":"list","operation":"List runners","path":"/list","key":"runners","cached":true,"times":2,"answers":[{"status":200,"headers":{"etag":"\"one\""},"body":"{\"runners\":[{\"id\":1}]}"},{"status":304,"headers":{},"body":""}]}]"#
 
-/// Starts a server on the loopback interface with the answers of `scenarios` and returns the
-/// environment in which the real gh and curl reach it and nothing else.
-priv fn serve_answers(r: Recording, root: str, scenarios: str) -> Vec<str> needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Clock } fails { std.sys.IoError } {
-    spawn_background(root, [r.reference.clone(), "github-serve", scenarios.clone()])?
+/// Starts a server on the loopback interface with the answers of `scenarios`, which marks a request
+/// as incomplete unless the user agent is `agent` (`""` for any), and returns the environment in
+/// which the real gh and curl reach it and nothing else.
+priv fn serve_answers(r: Recording, root: str, scenarios: str, agent: str) -> Vec<str> needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Clock } fails { std.sys.IoError } {
+    spawn_background(root, [r.reference.clone(), "github-serve", scenarios.clone(), agent.clone()])?
     let url_file = std.path.join(root, "server.url")
     assert appears(url_file)
     ["PATH=${std.sys.Env.var("PATH") ?? ""}", "HOME=$root", "GH_CONFIG_DIR=$root", "GH_TOKEN=$TEST_TOKEN", "HTTPS_PROXY=http://127.0.0.1:1", "$API_ROOT_ENV=${text_at(url_file)}"]
@@ -265,7 +322,7 @@ priv fn recorded_texts(doc: std.json.Value, key: str) -> Vec<str> {
     out
 }
 
-test "github: GitHub receives the same requests from gh as from TypeScript" {
+test "github: GitHub receives the same requests from gh and from curl as from TypeScript" {
     provide { std.sys.Host, clikit.Sys.Live } {
         let t = std.r#test.TempDir.with_prefix("hydra-client")?
         defer std.r#test.TempDir.close_quiet(move t)
@@ -276,12 +333,75 @@ test "github: GitHub receives the same requests from gh as from TypeScript" {
         let requests = recorded_texts(doc, "requests")
         assert requests == ["GET /list?per_page=100", "GET /list?per_page=100 \"one\""]
         if !is_live(r) { return }
-        let vars = serve_answers(r, t.path(), LIVE_SCENARIO)?
-        let github = GitHub { credentials: .Gh }
-        let cache: EtagCache<std.json.Value> = new_etag_cache(DEFAULT_ETAG_ENTRIES)
         let s = items_of(parse_json(LIVE_SCENARIO) ?? .Null)[0].clone()
-        let results: Vec<std.json.Value> = provide { Child.Fixed(vars) } { [call_scenario(mut github, s, mut cache), call_scenario(mut github, s, mut cache)] }
-        assert std.json.encode(jlist(move results)) == std.json.encode(member(doc, "results") ?? .Null)
-        assert served_requests(t.path())? == requests
+        let connections: Vec<(GitHub, str)> = [(GitHub { credentials: .Gh }, ""), (app_with_token(), "r5n-hydra")]
+        for c in connections {
+            let root = std.path.join(t.path(), "served${c.1}")
+            std.sys.Fs.make_dir_all(root)?
+            let vars = serve_answers(r, root, LIVE_SCENARIO, c.1)?
+            let github = c.0.clone()
+            let cache: EtagCache<std.json.Value> = new_etag_cache(DEFAULT_ETAG_ENTRIES)
+            let results: Vec<std.json.Value> = provide { Child.Fixed(vars) } { [call_scenario(mut github, s, mut cache), call_scenario(mut github, s, mut cache)] }
+            assert std.json.encode(jlist(move results)) == std.json.encode(member(doc, "results") ?? .Null)
+            assert served_requests(root)? == requests
+        }
+    }
+}
+
+test "github: without gh on PATH an App lists its runners, asks again with an entity tag and gets a registration token" {
+    provide { std.sys.Host, clikit.Sys.Live } {
+        let t = std.r#test.TempDir.with_prefix("hydra-client")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let root = t.path()
+        let vars = stand_in_programs(root)?
+        std.sys.Fs.remove(std.path.join(root, "bin/gh"))?
+        let runner = "{\"id\":<n>,\"name\":\"r-<n>\",\"status\":\"online\",\"busy\":false}"
+        let answers = [
+            "HTTP/2 201\r\n\r\n{\"token\":\"$TEST_TOKEN\",\"expires_at\":\"2200-01-01T00:00:00Z\"}",
+            "HTTP/2 200\r\netag: \"one\"\r\nlink: <https://api.github.com/repos/example/repo/actions/runners?page=2>; rel=\"next\"\r\n\r\n{\"runners\":[${runner.replace("<n>", "1")}]}",
+            "HTTP/2 200\r\netag: \"two\"\r\n\r\n{\"runners\":[${runner.replace("<n>", "2")}]}",
+            "HTTP/2 304\r\n\r\n",
+            "HTTP/2 304\r\n\r\n",
+            "HTTP/2 201\r\n\r\n{\"token\":\"$REGISTRATION_TOKEN\"}",
+        ]
+        for i in 0..answers.len() {
+            answer_with(root, "curl", i + 1, 0, answers[i], "")?
+        }
+        let github = app_connection(root)?
+        let target = parse_github_url("https://github.com/example/repo")?
+        let cache: EtagCache<GitHubRunner> = new_etag_cache(DEFAULT_ETAG_ENTRIES)
+        let listing = GitHubListing { operation: "List", path: runners_path(target), key: "runners" }
+        provide { Child.Fixed(vars) } {
+            for _ in 0..2 {
+                let listed = github_list(mut github, listing, mut cache, |entry| read_runner(entry))?
+                assert listed.len() == 2 && listed[0].name == "r-1" && listed[1].id == 2
+            }
+            assert runner_token(mut github, target, .Registration)? == REGISTRATION_TOKEN
+        }
+        assert curl_requests(root) == [
+            "POST /app/installations/34/access_tokens",
+            "GET /repos/example/repo/actions/runners?per_page=100",
+            "GET /repos/example/repo/actions/runners?page=2",
+            "GET /repos/example/repo/actions/runners?per_page=100 \"one\"",
+            "GET /repos/example/repo/actions/runners?page=2 \"two\"",
+            "POST /repos/example/repo/actions/runners/registration-token",
+        ]
+        for n in 1..=6 {
+            let args = std.text.join(call_args(root, "curl", n), " ")
+            assert args.starts_with("--disable ") && !args.contains("--location") && !args.contains(TEST_TOKEN) && !args.contains("eyJ") && !args.contains("Bearer")
+        }
+    }
+}
+
+test "github: the gh login needs neither openssl nor curl on PATH" {
+    provide { std.sys.Host, clikit.Sys.Live } {
+        let t = std.r#test.TempDir.with_prefix("hydra-client")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let vars = stand_in_programs(t.path())?
+        std.sys.Fs.remove(std.path.join(t.path(), "bin/openssl"))?
+        std.sys.Fs.remove(std.path.join(t.path(), "bin/curl"))?
+        answer_with(t.path(), "gh", 1, 0, "HTTP/2.0 200 OK\r\n\r\n{\"id\":1}", "")?
+        provide { Child.Fixed(vars.clone()) } { require_app_programs(GitHub { credentials: .Gh })? }
+        assert read_once(t.path(), vars, "GET") == "ok"
     }
 }

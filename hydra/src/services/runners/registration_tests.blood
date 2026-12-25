@@ -7,6 +7,7 @@ priv const NOT_REGISTERED: str = r#"{"defaultProfile":"main","profiles":{"main":
 priv struct Course {
     title: str
     settings: str = ""
+    app: bool = false
     steps: Vec<SiteStep>
 }
 
@@ -29,6 +30,11 @@ priv fn courses() -> Vec<Course> {
             title: "labels, a group, job hooks and a newer version",
             settings: GROUP_SETTINGS,
             steps: [step("create", "1"), writes("api/latest", r#"{"tag_name":"v2.3.10"}"#), step("update", "r-1")],
+        },
+        Course {
+            title: "a GitHub App without gh creates, updates and removes a runner",
+            app: true,
+            steps: [step("create", "1"), step("update", "r-1"), step("remove", "r-1")],
         },
         Course {
             title: "a refused registration leaves nothing and can be repeated",
@@ -111,6 +117,13 @@ priv fn courses() -> Vec<Course> {
     ]
 }
 
+priv fn build_course(root: str, c: Course) needs { std.sys.Fs, std.sys.Process } fails { std.sys.IoError } {
+    build_site(root, c.settings)?
+    if !c.app { return }
+    use_app(root)?
+    link_tool(root, "openssl")?
+}
+
 test "runner: runners are created, updated and removed with the files, calls and records of TypeScript" {
     provide { std.sys.Host, clikit.Sys.Live, Groups.Live } {
         let r = recording("provision")?
@@ -119,8 +132,8 @@ test "runner: runners are created, updated and removed with the files, calls and
             defer std.r#test.TempDir.close_quiet(move t)
             let theirs = std.path.join(t.path(), "typescript")
             let mine = std.path.join(t.path(), "blood")
-            if is_live(r) { build_site(theirs, c.settings)? }
-            build_site(mine, c.settings)?
+            if is_live(r) { build_course(theirs, c)? }
+            build_course(mine, c)?
             let expected = answer(mut r, c.title, theirs, "provision", [steps_json(c.steps)])?
             let done = provide { Child.Fixed(site_vars(mine)) } { run_site(mine, c.steps)? }
             assert_same(c.title, expected, done)
@@ -212,4 +225,42 @@ test "runner: only an id that names a direct child of the runners directory is a
         }
         assert free_ids("r", ["r-1", "r-3", "x-2"], 3) == ["r-2", "r-4", "r-5"]
     }
+}
+
+/// Asserts that `action` fails for a GitHub App whose host has no openssl or no curl, before it
+/// changes a file or asks GitHub anything.
+priv fn assert_needs_app_programs(action: SiteStep) needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Clock, std.sys.Random, clikit.Sys, Groups } fails { clikit.Fault, std.sys.IoError } {
+    for missing in [("sign for", "openssl"), ("reach GitHub for", "curl")] {
+        let t = std.r#test.TempDir.with_prefix("hydra-provision")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let root = t.path()
+        build_site(root, "")?
+        provide { Child.Fixed(site_vars(root)) } {
+            if action.action != "create" { let _ = run_site(root, [step("create", "1")])? }
+            use_app(root)?
+            if missing.1 == "curl" {
+                link_tool(root, "openssl")?
+                std.sys.Fs.remove(std.path.join(root, "bin/curl"))?
+            }
+            let before = "${text_at(std.path.join(root, ".hydra/config.json"))}\n${tree(root, ["runners", ".hydra"])?}"
+            let f = fault_of(try site_command(root, action))
+            assert f.tag == "GitHubCredentialsError"
+            assert f.message.starts_with("Cannot ${missing.0} the GitHub App: could not run ${missing.1}: ")
+            assert f.hint == "Install ${missing.1} and make sure it is on PATH"
+            assert "${text_at(std.path.join(root, ".hydra/config.json"))}\n${tree(root, ["runners", ".hydra"])?}" == before
+            assert site_calls(root)? == ""
+        }
+    }
+}
+
+test "runner: a creation for a GitHub App without openssl or curl changes nothing" {
+    provide { std.sys.Host, clikit.Sys.Live, Groups.Live } { assert_needs_app_programs(step("create", "1"))? }
+}
+
+test "runner: an update for a GitHub App without openssl or curl changes nothing" {
+    provide { std.sys.Host, clikit.Sys.Live, Groups.Live } { assert_needs_app_programs(step("update", "r-1"))? }
+}
+
+test "runner: a removal for a GitHub App without openssl or curl changes nothing" {
+    provide { std.sys.Host, clikit.Sys.Live, Groups.Live } { assert_needs_app_programs(step("remove", "r-1"))? }
 }

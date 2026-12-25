@@ -129,9 +129,9 @@ priv fn send(mut github: GitHub, request: GitHubRequest, url: str, speaker: Spea
             .Connection => github_token(mut github)?,
             .App => app_jwt(github)?,
         }
-        let sent: Result<HttpAnswer, Unanswered> = match speaker {
-            .Connection => try ask_with_gh(request.method, url, token, etag),
-            .App => try ask_with_curl(request.method, url, token),
+        let sent: Result<HttpAnswer, Unanswered> = match github.credentials {
+            .Gh => try ask_with_gh(request.method, url, token, etag),
+            .App { .. } => try ask_with_curl(request.method, url, token, etag),
         }
         let answer: HttpAnswer = match sent {
             .Ok(given) => given.clone(),

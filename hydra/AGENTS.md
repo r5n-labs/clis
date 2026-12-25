@@ -48,10 +48,12 @@ A home may be used by the TypeScript Hydra and by this one at the same time, so 
 
 ## GitHub
 
-- Every request is one `gh api --include` process, made by `github_request` or `github_list` over one `GitHub` value, which reads the API root and the token once. Make one per home and command and pass it on as `mut`.
+- Every request is one process, made by `github_request` or `github_list` over one `GitHub` value, which reads the API root and the token once. Make one per home and command and pass it on as `mut`. With the gh login it is `gh api --include` (`ask_with_gh`), with a GitHub App `curl` (`ask_with_curl`), so a host with an App needs no `gh`, and one with the gh login needs no `openssl`. Keep it so: a test runs each mode on a `PATH` without the other's programs.
+- `require_app_programs` fails when a GitHub App lacks `openssl` or `curl`. Call it before a command changes a file or asks GitHub anything.
+- For packaging: the requirements in the README must say that a GitHub App needs `openssl` and `curl` on `PATH` (tested with OpenSSL 3.5 and 4.1 and the LibreSSL 3.3 of macOS), and the gh login `gh` and, for the runner download, `curl`.
 - A request can fail with `GitHubApiError { message, status }` as well as with a `clikit.Fault`. Give the first a hint where the operation is known, or turn it into a fault with `api_fault`.
 - A token reaches a process through its environment or standard input only, never through an argument: `ps` shows arguments to every user. Text from GitHub or gh goes through `scrub` before it is part of a message.
-- gh sends its token under the scheme `token`, which GitHub refuses for a JWT, so `ask_with_curl` makes the one request that carries one.
+- `ask_with_curl` never follows a redirect and reads no `.curlrc`; its headers, the token among them, are lines on its standard input.
 
 ## Runners
 
