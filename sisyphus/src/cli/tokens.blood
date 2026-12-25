@@ -344,3 +344,75 @@ priv fn repeated_option(tokens: [str], spellings: [OptionSpelling], known_only: 
 priv fn repeated_fault(flag: str) -> Fault {
     usage_error("$flag can only be provided once", "")
 }
+
+/// The spellings of the options of command `name` that take a value.
+priv fn value_spellings(name: str) -> Vec<OptionSpelling> {
+    let s = cli_spec()
+    let out: Vec<OptionSpelling> = []
+    for d in arg_docs(s, command_id(s, name)) {
+        if d.flag.is_empty() || !d.string { continue }
+        let short: str = if d.alias.is_empty() { "" } else { d.alias[1..].clone() }
+        for sp in spellings_of(d.name, d.flag[2..].clone(), short) {
+            out.push(sp.clone())
+        }
+    }
+    out
+}
+
+/// An option word split as cli-core reads it: the names it gives (one long name, or each letter of a
+/// short cluster) and its value after `=`.
+priv struct OptionWord {
+    names: Vec<str>
+    inline: Option<str> = .None
+}
+
+/// `token` as an option word, `.None` for an operand, a negation and what cli-core skips as malformed.
+priv fn option_word(token: str) -> Option<OptionWord> {
+    if token.len() < 2 || !token.starts_with("-") || token.starts_with("--no-") || is_malformed_flag(token) { return .None }
+    let long = token.starts_with("--")
+    let body = token[(if long { 2 } else { 1 })..].clone()
+    let at: u64 = body.find("=") ?? body.len()
+    let names: Vec<str> = if long { [body[..at].clone()] } else { chars_of(body[..at].clone()) }
+    .Some(OptionWord { names, inline: if at < body.len() { .Some(body[at + 1..].clone()) } else { .None } })
+}
+
+/// The flag of the first option among `tokens` before `--` that takes a value and has none, as
+/// cli-core's `prepareFlagValues` finds it: an empty value after `=`, no word or another option after
+/// it, or a letter inside a short cluster. The parser would take the next option as the value.
+priv fn option_without_value(tokens: [str], options: [OptionSpelling]) -> Option<str> {
+    for i in 0..tokens.len() {
+        if tokens[i] == "--" { break }
+        let .Some(word) = option_word(tokens[i]) else { continue }
+        let absent = match word.inline {
+            .Some(value) => value.is_empty(),
+            .None => i + 1 >= tokens.len() || (tokens[i + 1].starts_with("-") && tokens[i + 1] != "-"),
+        }
+        for n in 0..word.names.len() {
+            let found: Option<u64> = options.find_index(|o| o.spelling == word.names[n])
+            if found is .Some(at) && (absent || n + 1 < word.names.len()) { return .Some(options[at].flag.clone()) }
+        }
+    }
+    .None
+}
+
+/// `tokens` with the value of a short option after `=` (`-m=text`, `-ft=next`) moved to its long
+/// spelling, because the parser would keep the `=` in the value.
+priv fn long_inline_values(tokens: [str], options: [OptionSpelling]) -> Vec<str> {
+    let out: Vec<str> = []
+    let ended = false
+    for t in tokens {
+        if t == "--" { ended = true }
+        let word: Option<OptionWord> = if ended || t.starts_with("--") { .None } else { option_word(t) }
+        if word is .Some(w) && w.inline is .Some(value) && !w.names.is_empty() {
+            let letters = w.names[..w.names.len() - 1]
+            let found: Option<u64> = options.find_index(|o| o.spelling == w.names[w.names.len() - 1])
+            if found is .Some(at) {
+                if !letters.is_empty() { out.push("-${join(letters, "")}") }
+                out.push("${options[at].flag}=$value")
+                continue
+            }
+        }
+        out.push(t.clone())
+    }
+    out
+}

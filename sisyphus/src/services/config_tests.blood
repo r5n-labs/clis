@@ -330,3 +330,19 @@ test "config: a config path that cannot be read fails instead of giving the defa
         assert f.message.starts_with("Cannot read config at ")
     }
 }
+
+test "config: a reset keeps the release state and drops every setting" {
+    provide { std.sys.MemFs } {
+        let baseline = ConfigChange { path: ["lastStone"], value: .Some(jstr_map([("commit", "c1"), ("date", "d1")])) }
+        put(MEM_CONFIG, "{\n\t\"tag\": \"next\",\n\t\"stones\": [\"0001-first\"],\n\t\"units\": { \"atlas\": { \"members\": [] } },\n\t\"lastStone\": { \"commit\": \"\", \"date\": \"\" }\n}\n")?
+        reset_config(MEM_ROOT, [baseline.clone()])?
+        assert file_text(MEM_CONFIG) == "{\n\t\"stones\": [\"0001-first\"],\n\t\"lastStone\": { \"commit\": \"c1\", \"date\": \"d1\" },\n\t\"$$schema\": \"$SCHEMA_URL\"\n}\n"
+        assert !std.sys.Fs.exists("$MEM_CONFIG.lock")?
+        put(MEM_CONFIG, "{ \"tag\": ")?
+        assert fault_of(try reset_config(MEM_ROOT, [])).tag == CONFIG_ERROR_TAG
+        assert file_text(MEM_CONFIG) == "{ \"tag\": "
+        std.sys.Fs.remove(MEM_CONFIG)?
+        reset_config(MEM_ROOT, [])?
+        assert file_text(MEM_CONFIG) == "{\n  \"$$schema\": \"$SCHEMA_URL\"\n}\n"
+    }
+}

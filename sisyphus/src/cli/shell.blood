@@ -33,6 +33,7 @@ pub fn exec(args: Vec<str>) -> u8 needs { std.sys.Fs, std.sys.FsSys, std.sys.Pro
         if w.version && !w.help { return print_version(w.json) }
         return root_help(w.json)
     }
+    let words = args.clone()
     if !w.command.is_empty() {
         let misplaced: str = if w.interactive { "--interactive" } else if w.version { "--version" } else { "" }
         if !misplaced.is_empty() {
@@ -43,9 +44,15 @@ pub fn exec(args: Vec<str>) -> u8 needs { std.sys.Fs, std.sys.FsSys, std.sys.Pro
         let .Some(meta) = meta_of(w.command) else { return report_fault(unknown_command(w.command), w.json) }
         if w.help { return print_command_help(meta, w.json) }
         if repeated_option(w.rest, command_spellings(w.command), false) is .Some(flag) { return report_fault(repeated_fault(flag), w.json) }
+        let options = value_spellings(w.command)
+        if option_without_value(w.rest, options) is .Some(flag) { return report_fault(missing_value(flag), w.json) }
+        words = args[..args.len() - w.rest.len()].to_vec()
+        for t in long_inline_values(w.rest, options) {
+            words.push(t.clone())
+        }
     }
     let s = cli_spec()
-    let m: cli.Matches = try { cli.matches(s, args)? } catch {
+    let m: cli.Matches = try { cli.matches(s, words)? } catch {
         cli.Usage { kind, usage, .. } => return on_usage(kind, usage, w.json),
     }
     let parsed: Cli = try { cli.Command.decode<Cli>(m, cli.ROOT_CMD)? } catch {
@@ -96,10 +103,6 @@ priv fn interactive_unavailable() -> Fault {
     fault(EXIT_TAG, "Interactive mode is not available in this build", "Run \"$CLI_BIN --help\" for the commands")
 }
 
-priv fn not_ported(name: str) -> Fault {
-    fault(EXIT_TAG, "$CLI_BIN $name is not available in this build yet", "Use the TypeScript @r5n/sisyphus for this command until the Blood port provides it")
-}
-
 priv fn working_dir() -> str needs { std.sys.FsSys } fails { Fault } {
     try { std.sys.cwd()? } catch {
         std.sys.IoError { kind, .. } => fail fault(EXIT_TAG, "Cannot read the current directory: ${kind.message()}", "Run Sisyphus from an existing directory"),
@@ -110,7 +113,27 @@ priv fn dispatch(cmd: Cmd, tokens: [str], json: bool, mut log: Vec<str>) -> Outc
     match cmd {
         .Check {} => run_check(working_dir()?)?,
         .Stone { ids, delete, merge, message, verbose } => run_stone(working_dir()?, StoneArgs { ids: ids.clone(), delete, merge, message: message.clone(), verbose }, mut log)?,
-        .Init { .. } => fail not_ported("init"),
+        .Init { changelog, ci, commit_author, commit_email, commit_message, create_release, default, dry_run, force, npm, push, root_changelog, single, tag, tags, yes } => {
+            let ia = InitArgs {
+                changelog: toggle(tokens, changelog, ["changelog"]),
+                ci: ci.clone(),
+                commit_author: commit_author.clone(),
+                commit_email: commit_email.clone(),
+                commit_message: commit_message.clone(),
+                create_release: toggle(tokens, create_release, ["create-release", "createRelease"]),
+                default,
+                dry_run,
+                force,
+                npm: toggle(tokens, npm, ["npm"]),
+                push: toggle(tokens, push, ["push"]),
+                root_changelog: toggle(tokens, root_changelog, ["root-changelog", "rootChangelog"]),
+                single: toggle(tokens, single, ["single"]),
+                tag: tag.clone(),
+                tags: toggle(tokens, tags, ["tags"]),
+                yes,
+            }
+            run_init(working_dir()?, ia, mut log)?
+        },
         .Roll { abort, pr, publish_only, resume, yes, .. } => run_roll(working_dir()?, RollArgs { abort, pr, publish_only, resume, yes, flags: roll_flags(tokens) }, json, mut log)?,
         .Version { message_arg, description_arg, all, bump, dry_run, filter, from_commits, from_pr, major, message, minor, packages, patch, tag, url, yes } => {
             let va = VersionArgs { message_arg: message_arg.clone(), description_arg: description_arg.clone(), all, bump: bump.clone(), dry_run, filter: filter.clone(), from_commits, from_pr, major: major.clone(), message: message.clone(), minor: minor.clone(), packages: packages.clone(), patch: patch.clone(), tag: tag.clone(), url: url.clone(), yes }
@@ -186,6 +209,10 @@ priv fn flag_name(flag: str) -> str {
     if at == std.u64.MAX { flag.clone() } else { flag[..at].clone() }
 }
 
+priv fn missing_value(flag: str) -> Fault {
+    usage_error("$flag needs a value", "Use $flag=<value>")
+}
+
 /// A refused command line as a `UsageError` worded like cli-core.
 priv fn parse_fault(s: cli.Spec, err: cli.ParseError) -> Fault {
     let command: str = s.command_name(err.cmd()).to_owned()
@@ -204,7 +231,7 @@ priv fn parse_fault(s: cli.Spec, err: cli.ParseError) -> Fault {
         },
         .MissingValue { arg, flag, .. } => {
             let name: str = match arg { .Some(id) => arg_flag(s, id), .None => flag_name(flag) }
-            usage_error("$name needs a value", "Use $name=<value>")
+            missing_value(name)
         },
         .InvalidValue { arg, .. } => usage_error("Invalid value for ${arg_flag(s, arg)}", usage_hint),
         .Duplicate { arg, .. } => usage_error("${arg_flag(s, arg)} can only be provided once", ""),
@@ -214,6 +241,13 @@ priv fn parse_fault(s: cli.Spec, err: cli.ParseError) -> Fault {
         .MissingDependency { arg, required, .. } => usage_error("${arg_flag(s, arg)} needs ${arg_flag(s, required)}", usage_hint),
         .Custom { .. } => usage_error("Invalid command line", usage_hint),
     }
+}
+
+/// A negatable toggle the parser read as `on`: `.Some(false)` when a word of `tokens` negates one of
+/// its `names`, and `.None` when the command line leaves it out, which the parser reads as `false` too.
+priv fn toggle(tokens: [str], on: bool, names: [str]) -> Option<bool> {
+    if on { return .Some(true) }
+    if given_flag(tokens, names, "") is .Some(false) { .Some(false) } else { .None }
 }
 
 /// The release flags of `sis roll` as the command line gives them, `.None` for each left out.

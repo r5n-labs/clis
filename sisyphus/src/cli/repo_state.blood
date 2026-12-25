@@ -5,9 +5,6 @@ priv const WORKFLOW_FILE_LIMIT: u64 = 50
 priv const WORKFLOW_PREFIX_BYTES: u64 = 65536
 priv const ACTIVE_LEDGER_PATH: str = "sisyphus/release/active.json"
 priv const WORKFLOWS_DIR: str = ".github/workflows"
-priv const GITHUB_CREATE_STONE_WORKFLOW: str = ".github/workflows/sis-create-stone.yml"
-priv const GITHUB_RELEASE_WORKFLOW: str = ".github/workflows/sis-release.yml"
-priv const GITLAB_SISYPHUS_FILE: str = ".gitlab-ci-sisyphus.yml"
 priv const SISYPHUS_PIN_PREFIX: str = "@r5n/sisyphus@"
 
 /// Where the Git repository of the working directory is: named by `GIT_DIR` or `GIT_WORK_TREE`
@@ -193,15 +190,6 @@ priv fn is_pin_byte(b: u8) -> bool {
     std.text.is_ascii_alnum(b) || b == '.' || b == '+' || b == '-'
 }
 
-/// Whether the GitLab `content` has the job of the workflow `kind` at the start of a line.
-priv fn has_gitlab_job(content: str, kind: str) -> bool {
-    let key: str = if kind == "create-stone" { "handle-merge:" } else { "release:" }
-    for line in content.split("\n") {
-        if line.starts_with(key) { return true }
-    }
-    false
-}
-
 priv fn read_ci_state(cwd: str) -> Option<CiState> needs { std.sys.Fs } {
     let generated: Vec<(str, str)> = []
     for rel in [GITHUB_CREATE_STONE_WORKFLOW, GITHUB_RELEASE_WORKFLOW, GITLAB_SISYPHUS_FILE] {
@@ -226,8 +214,8 @@ priv fn read_ci_state(cwd: str) -> Option<CiState> needs { std.sys.Fs } {
     for g in generated {
         if g.0 == GITLAB_SISYPHUS_FILE { gitlab = g.1.clone() }
     }
-    let create_stone = state_exists(std.path.join(cwd, GITHUB_CREATE_STONE_WORKFLOW)) || has_gitlab_job(gitlab, "create-stone")
-    let release = state_exists(std.path.join(cwd, GITHUB_RELEASE_WORKFLOW)) || has_gitlab_job(gitlab, "release")
+    let create_stone = state_exists(std.path.join(cwd, GITHUB_CREATE_STONE_WORKFLOW)) || has_gitlab_job(gitlab, .CreateStone)
+    let release = state_exists(std.path.join(cwd, GITHUB_RELEASE_WORKFLOW)) || has_gitlab_job(gitlab, .Release)
     if create_stone && release { return .Some(CiState { kind: "outdated", pinned: pin, selection: "all" }) }
     if create_stone { return .Some(CiState { kind: "outdated", pinned: pin, selection: "create-stone" }) }
     if release { .Some(CiState { kind: "outdated", pinned: pin, selection: "release" }) } else { .None }

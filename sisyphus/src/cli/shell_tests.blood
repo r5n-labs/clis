@@ -100,7 +100,6 @@ test "cli: refused command lines exit 2 with the cli-core wording and one JSON d
             assert doc_run.stderr.starts_with("error: --message can only be provided once")
             assert !text_error(sis(root, ["roll", "--dryRun", "--no-push"])?).contains("not available")
             assert text_error(sis(root, ["version", "--fromCommits", "--dry-run"])?).starts_with("1 error: No release baseline recorded")
-            assert text_error(sis(root, ["init", "--no-changelog", "--commitAuthor", "x"])?).starts_with("1 error: sis init is not available")
         }
     }
 }

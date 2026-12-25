@@ -7,6 +7,8 @@ pub const DEFAULT_NPM_TAG: str = "latest"
 pub const INVALID_CONFIG_TAG: str = "InvalidConfig"
 pub const CONFIG_ERROR_TAG: str = "ConfigError"
 priv const CONFIG_NOT_JSON: str = "the file is not valid JSON"
+/// What a reset keeps: the state of releases, which is not a setting.
+priv const RELEASE_STATE_KEYS: [str; 3] = ["currentRelease", "lastStone", "stones"]
 pub const CONFIG_HINT: str = "Fix the file so it matches the schema.json shipped with @r5n/sisyphus, then run the command again"
 
 /// The dependency sections of a `package.json`, in the order Sisyphus reads them.
@@ -284,6 +286,16 @@ priv fn value_at(doc: std.json.Value, path: [str]) -> Option<std.json.Value> {
 /// defaults, key by key. A symlinked config is written at the end of its links, as cli-core does.
 /// Fails with `ConfigError` when the existing file cannot be read or the new one cannot be written.
 priv fn save_config(root: str, changes: [ConfigChange]) needs { std.sys.Fs } fails { Fault } {
+    save_with_lock(root, changes, false)?
+}
+
+/// Resets the config file of `root` to the defaults and saves `changes`, as `save_config` does: an
+/// existing file keeps only its release state (`RELEASE_STATE_KEYS`) beside `$$schema`.
+priv fn reset_config(root: str, changes: [ConfigChange]) needs { std.sys.Fs } fails { Fault } {
+    save_with_lock(root, changes, true)?
+}
+
+priv fn save_with_lock(root: str, changes: [ConfigChange], reset: bool) needs { std.sys.Fs } fails { Fault } {
     let path = config_path(root)
     let dir: str = std.path.parent(path) ?? "."
     let lock_path = "$path.lock"
@@ -293,7 +305,7 @@ priv fn save_config(root: str, changes: [ConfigChange]) needs { std.sys.Fs } fai
     } catch {
         std.sys.IoError { kind, .. } => fail save_failure(path, kind.message()),
     }
-    let result = try save_locked(root, changes)
+    let result = try save_locked(root, changes, reset)
     let removed = try std.sys.Fs.remove(lock_path)
     std.sys.Fs.close_quiet(move fd)
     result?
@@ -363,11 +375,20 @@ priv fn diff_from(default: std.json.Value, value: std.json.Value) -> Option<std.
     if out.is_empty() { .None } else { .Some(from_members(out)) }
 }
 
-priv fn save_locked(root: str, changes: [ConfigChange]) needs { std.sys.Fs } fails { Fault } {
+/// `doc` with nothing but `$$schema` and the release state it holds.
+priv fn kept_by_reset(doc: std.json.Value) -> std.json.Value {
+    let kept: Vec<(str, std.json.Value)> = [("$$schema", jstr(SCHEMA_URL))]
+    for pair in members(doc) {
+        if contains_str(RELEASE_STATE_KEYS, pair.0) { kept.push(pair.clone()) }
+    }
+    from_members(kept)
+}
+
+priv fn save_locked(root: str, changes: [ConfigChange], reset: bool) needs { std.sys.Fs } fails { Fault } {
     let path = config_path(root)
     let text: str = match read_config_file(root)? {
         .Some(file) => {
-            let edited = file.doc.clone()
+            let edited = if reset { kept_by_reset(file.doc) } else { file.doc.clone() }
             for change in changes {
                 edited = apply_change(edited, change)
             }

@@ -1,0 +1,251 @@
+namespace sisyphus
+
+/// `github/sis-create-stone.yml` of the TypeScript templates, byte for byte.
+pub const GITHUB_CREATE_STONE_TEMPLATE: str = r#"name: Sisyphus - Handle PR Merge
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    types: [closed]
+    branches: [main]
+
+jobs:
+  handle-merge:
+    if: github.event_name == 'pull_request' && github.event.pull_request.merged == true && !contains(github.event.pull_request.labels.*.name, 'sisyphus-release')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: read
+    outputs:
+      status: ${{ steps.stone.outputs.status }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          ref: ${{ github.event.pull_request.base.ref }}
+
+      - uses: oven-sh/setup-bun@v2
+
+      - name: Install Sisyphus
+        run: bun add --global @r5n/sisyphus@__SISYPHUS_VERSION__
+
+      - name: Configure git
+        run: |
+          git config user.name "r5n-bot[bot]"
+          git config user.email "r5n-bot[bot]@users.noreply.github.com"
+
+      - name: Create stone from PR
+        id: stone
+        run: |
+          RESULT=$(sis version --from-pr --url "$PR_URL" --yes --json) || exit $?
+          STATUS=$(printf '%s' "$RESULT" | bun -e 'console.log(JSON.parse(await Bun.stdin.text()).status)')
+          echo "Stone status: $STATUS"
+          echo "status=$STATUS" >> "$GITHUB_OUTPUT"
+        env:
+          GH_ENTERPRISE_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR_URL: ${{ github.event.pull_request.html_url }}
+
+      - name: Commit and push stone
+        if: steps.stone.outputs.status == 'created'
+        run: |
+          git add .sisyphus/
+          git diff --cached --quiet || git commit -m "chore: add stone from PR #$PR_NUMBER"
+          for attempt in 1 2 3 4 5; do
+            if git push origin "HEAD:$BASE_REF"; then
+              exit 0
+            fi
+            echo "Stone push to $BASE_REF was rejected (attempt $attempt); rebasing onto the latest $BASE_REF" >&2
+            git fetch origin "$BASE_REF"
+            git rebase FETCH_HEAD
+          done
+          echo "Could not push the stone to $BASE_REF after 5 attempts" >&2
+          exit 1
+        env:
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+
+  release-pr:
+    needs: handle-merge
+    if: needs.handle-merge.outputs.status == 'created'
+    runs-on: ubuntu-latest
+    concurrency:
+      group: sisyphus-release-pr-${{ github.event.pull_request.base.ref }}
+      cancel-in-progress: false
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          ref: ${{ github.event.pull_request.base.ref }}
+
+      - uses: oven-sh/setup-bun@v2
+
+      - name: Install Sisyphus
+        run: bun add --global @r5n/sisyphus@__SISYPHUS_VERSION__
+
+      - name: Configure git
+        run: |
+          git config user.name "r5n-bot[bot]"
+          git config user.email "r5n-bot[bot]@users.noreply.github.com"
+
+      - name: Create or update release PR
+        run: sis roll --pr
+        env:
+          GH_ENTERPRISE_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  handle-push:
+    if: github.event_name == 'push' && github.event.head_commit.committer.username != 'web-flow'
+    runs-on: ubuntu-latest
+    concurrency:
+      group: sisyphus-release-pr-${{ github.ref_name }}
+      cancel-in-progress: false
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - uses: oven-sh/setup-bun@v2
+
+      - name: Install Sisyphus
+        run: bun add --global @r5n/sisyphus@__SISYPHUS_VERSION__
+
+      - name: Configure git
+        run: |
+          git config user.name "r5n-bot[bot]"
+          git config user.email "r5n-bot[bot]@users.noreply.github.com"
+
+      - name: Update release PR
+        run: sis roll --pr
+        env:
+          GH_ENTERPRISE_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+"#
+
+/// `github/sis-release.yml` of the TypeScript templates, byte for byte.
+pub const GITHUB_RELEASE_TEMPLATE: str = r#"name: Release
+
+on:
+  workflow_dispatch:
+  pull_request:
+    types: [closed]
+    branches: [main]
+
+concurrency:
+  group: sisyphus-release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    if: github.event_name == 'workflow_dispatch' || (github.event.pull_request.merged == true && contains(github.event.pull_request.labels.*.name, 'sisyphus-release'))
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: write
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          # pull_request:closed checks out an ephemeral merge ref; release tags must bind to the merged commit.
+          ref: ${{ github.event.pull_request.merge_commit_sha || github.sha }}
+
+      - uses: oven-sh/setup-bun@v2
+
+      - name: Reset release state
+        run: |
+          RELEASE_DIR="$(git rev-parse --git-path sisyphus/release)"
+          echo "SIS_RELEASE_DIR=$RELEASE_DIR" >> "$GITHUB_ENV"
+          rm -rf "$RELEASE_DIR"
+          RUN_LOCK="$(git rev-parse --git-path sisyphus/release-run.lock)"
+          rm -f "$RUN_LOCK" "$RUN_LOCK".*
+
+      - name: Restore release state
+        if: github.server_url != 'https://github.com'
+        uses: actions/cache/restore@v6
+        with:
+          path: ${{ env.SIS_RELEASE_DIR }}
+          key: sisyphus-release-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: sisyphus-release-${{ github.run_id }}-
+
+      - name: Find release state of an earlier attempt
+        id: earlier-attempt
+        if: github.server_url == 'https://github.com' && github.run_attempt > 1
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eo pipefail
+          ARTIFACTS="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts")"
+          SAVED="$(jq '[.artifacts[] | select(.name == "sisyphus-release-state" and (.expired | not))] | length' <<<"$ARTIFACTS")"
+          if [ "$SAVED" != "0" ]; then
+            echo "found=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Restore release state from the artifact
+        if: steps.earlier-attempt.outputs.found == 'true'
+        uses: actions/download-artifact@v8
+        with:
+          name: sisyphus-release-state
+          path: ${{ env.SIS_RELEASE_DIR }}
+
+      - name: Remove cached release lock
+        run: rm -f "$SIS_RELEASE_DIR/.write.lock" "$SIS_RELEASE_DIR"/.write.lock.*.owner "$SIS_RELEASE_DIR"/.write.lock.*.claim
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+
+      - name: Install npm 11
+        run: npm install --global npm@11.21.3
+
+      - name: Install dependencies
+        run: bun install
+
+      - name: Install Sisyphus
+        run: bun add --global @r5n/sisyphus@__SISYPHUS_VERSION__
+
+      - name: Publish release
+        run: |
+          if [ -f "$SIS_RELEASE_DIR/active.json" ]; then
+            sis roll --resume
+          else
+            sis roll --publish-only --yes
+          fi
+        env:
+          GH_ENTERPRISE_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+
+      - name: Inspect release state
+        id: release-state
+        if: always()
+        run: |
+          if [ -f "$SIS_RELEASE_DIR/active.json" ] || ls "$SIS_RELEASE_DIR"/history/*.json >/dev/null 2>&1; then
+            echo "save=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Save release state
+        if: always() && github.server_url != 'https://github.com' && steps.release-state.outputs.save == 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: ${{ env.SIS_RELEASE_DIR }}
+          key: sisyphus-release-${{ github.run_id }}-${{ github.run_attempt }}
+
+      - name: Save release state as an artifact
+        if: always() && github.server_url == 'https://github.com' && steps.release-state.outputs.save == 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: sisyphus-release-state
+          path: ${{ env.SIS_RELEASE_DIR }}
+          include-hidden-files: true
+          overwrite: true
+          retention-days: 30
+"#
