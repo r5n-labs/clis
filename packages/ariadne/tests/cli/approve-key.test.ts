@@ -27,6 +27,7 @@ const EXECUTABLE_MODE = 0o755;
 const CONFIRM_LINE = "\n\n  Touch your security key once to confirm.\n";
 const SIGN_LINE = "\n\n  Touch your security key once to sign the decision.\n";
 const REFUSED = "the key was not touched in time";
+const TRUST_KEPT = "so the trust record was kept";
 
 const repo = perTestRepo(() => seededRepo({ "README.md": "# fixture\n" }));
 
@@ -122,6 +123,19 @@ describe("a security key without a signing policy", () => {
     expect(result.exitCode).toBe(0);
     expect(JSON.parse(result.stdout)).toMatchObject({ action: "revoked" });
     expect(signed().map((entry) => entry.namespace)).toEqual([PRESENCE_NAMESPACE]);
+  });
+
+  test("says that the trust record was kept when the key was not touched or does not sign", async () => {
+    await globalSecurityKey();
+    await trustedCommands(repo);
+
+    const untouched = failure(await decideWithKey(["approve", "--config", "--revoke"], UNTOUCHED));
+    await refusingKey();
+    const refused = failure(await decideWithKey(["approve", "--config", "--revoke"]));
+
+    expect([untouched._tag, refused._tag]).toEqual(["ApprovePresenceMissing", "ApproveNotConfirmed"]);
+    expect(untouched.message).toEndWith(TRUST_KEPT);
+    expect(refused.message).toEndWith(TRUST_KEPT);
   });
 });
 

@@ -3,7 +3,7 @@ import { isTrustedScope, type SigningSetup, signingSetup } from "../decisions/gi
 import { signMessage } from "../decisions/sign";
 import { sshsigEvidence } from "../decisions/sshsig";
 import { verifyMessage } from "../decisions/verify-signature";
-import { notConfirmed, presenceMissing } from "./types";
+import { NOTHING_RECORDED, notConfirmed, presenceMissing } from "./types";
 
 export type PresenceKey = { setup: SigningSetup; reason: null } | { setup: null; reason: string };
 
@@ -39,9 +39,14 @@ export function presenceChallenge(digest: string): string {
   return `${PRESENCE_NAMESPACE} ${CHALLENGE_VERSION}\ndigest ${digest}\nnonce ${nonce}\n`;
 }
 
-export async function confirmWithKey(setup: SigningSetup, digest: string, requireVerified: boolean): Promise<void> {
+export async function confirmWithKey(
+  setup: SigningSetup,
+  digest: string,
+  requireVerified: boolean,
+  kept: string = NOTHING_RECORDED,
+): Promise<void> {
   const message = presenceChallenge(digest);
-  const signature = await touched(() => signMessage(setup, PRESENCE_NAMESPACE, message, "presence challenge"));
+  const signature = await touched(() => signMessage(setup, PRESENCE_NAMESPACE, message, "presence challenge"), kept);
   const allowedSigners = `${PRESENCE_NAMESPACE} namespaces="${PRESENCE_NAMESPACE}" ${setup.publicKey}\n`;
   const check = await verifyMessage({
     allowedSigners,
@@ -53,29 +58,36 @@ export async function confirmWithKey(setup: SigningSetup, digest: string, requir
     time: null,
   });
   if (!check.ok) {
-    throw presenceMissing(`the challenge signature does not verify against ${SIGNERS_LABEL}: ${check.reason}`);
+    throw presenceMissing(`the challenge signature does not verify against ${SIGNERS_LABEL}: ${check.reason}`, kept);
   }
-  requireSignaturePresence(signature, PRESENCE_NAMESPACE, requireVerified);
+  requireSignaturePresence(signature, PRESENCE_NAMESPACE, requireVerified, kept);
 }
 
-export function requireSignaturePresence(signature: string, namespace: string, requireVerified: boolean): void {
+export function requireSignaturePresence(
+  signature: string,
+  namespace: string,
+  requireVerified: boolean,
+  kept: string = NOTHING_RECORDED,
+): void {
   const { error, evidence } = sshsigEvidence(signature);
-  if (error !== null) throw presenceMissing(`the signature cannot be read: ${error}`);
+  if (error !== null) throw presenceMissing(`the signature cannot be read: ${error}`, kept);
   if (evidence.namespace !== namespace) {
-    throw presenceMissing(`the signature is for the namespace ${evidence.namespace}, not ${namespace}`);
+    throw presenceMissing(`the signature is for the namespace ${evidence.namespace}, not ${namespace}`, kept);
   }
-  if (evidence.sk === null) throw presenceMissing(`the ${evidence.keyType} key is not a security key`);
-  if (!evidence.sk.userPresent) throw presenceMissing("the user-presence flag is clear, so the key was not touched");
+  if (evidence.sk === null) throw presenceMissing(`the ${evidence.keyType} key is not a security key`, kept);
+  if (!evidence.sk.userPresent) {
+    throw presenceMissing("the user-presence flag is clear, so the key was not touched", kept);
+  }
   if (requireVerified && !evidence.sk.userVerified) {
-    throw presenceMissing("the user-verified flag is clear, but a PIN or biometric check is required");
+    throw presenceMissing("the user-verified flag is clear, but a PIN or biometric check is required", kept);
   }
 }
 
-export async function touched<T>(sign: () => Promise<T>): Promise<T> {
+export async function touched<T>(sign: () => Promise<T>, kept: string = NOTHING_RECORDED): Promise<T> {
   try {
     return await sign();
   } catch (error) {
-    if (error instanceof Exit && error._tag === SIGNING_FAILED) throw notConfirmed("key", error.message);
+    if (error instanceof Exit && error._tag === SIGNING_FAILED) throw notConfirmed("key", error.message, kept);
     throw error;
   }
 }

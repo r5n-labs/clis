@@ -20,25 +20,29 @@ const METHOD_NAMES: Record<StoredPresenceMethod, string> = {
 const OTHER_METHODS =
   "Presence can be confirmed with a security key (an sk- key as user.signingkey in your global git config), with Touch ID on a Mac, or by a person in a terminal";
 
-export function presenceUnavailable(method: StoredPresenceMethod | null, cause: string): Exit {
+export function presenceUnavailable(
+  method: StoredPresenceMethod | null,
+  cause: string,
+  kept: string = NOTHING_RECORDED,
+): Exit {
   const how = method === null ? "" : ` with ${METHOD_NAMES[method]}`;
-  return new Exit(`Cannot confirm presence${how}: ${cause}, so ${NOTHING_RECORDED}`, OTHER_METHODS, FAILURE_EXIT_CODE, {
+  return new Exit(`Cannot confirm presence${how}: ${cause}, so ${kept}`, OTHER_METHODS, FAILURE_EXIT_CODE, {
     tag: "ApprovePresenceUnavailable",
   });
 }
 
-export function presenceMissing(cause: string): Exit {
+export function presenceMissing(cause: string, kept: string = NOTHING_RECORDED): Exit {
   return new Exit(
-    `The signature does not prove a touch of your security key: ${cause}, so ${NOTHING_RECORDED}`,
+    `The signature does not prove a touch of your security key: ${cause}, so ${kept}`,
     "Sign with a security key that requires a touch (not made with -O no-touch-required), touch it when it blinks, then run the command again",
     FAILURE_EXIT_CODE,
     { tag: "ApprovePresenceMissing" },
   );
 }
 
-export function notConfirmed(method: StoredPresenceMethod, cause: string): Exit {
+export function notConfirmed(method: StoredPresenceMethod, cause: string, kept: string = NOTHING_RECORDED): Exit {
   return new Exit(
-    `Presence was not confirmed with ${METHOD_NAMES[method]}: ${cause}, so ${NOTHING_RECORDED}`,
+    `Presence was not confirmed with ${METHOD_NAMES[method]}: ${cause}, so ${kept}`,
     "Run the command again and confirm when asked",
     FAILURE_EXIT_CODE,
     { tag: "ApproveNotConfirmed" },

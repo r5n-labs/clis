@@ -34,6 +34,7 @@ const OTHER_STAGE = "it is now at another stage";
 const OTHER_QUESTION = "it was asked another question";
 const OTHER_APPROVER = "the approver changed";
 const OTHER_ANSWER = "the answer changed";
+const OTHER_BASE = "its base changed";
 const OTHER_KIND = "another kind of decision was about to be signed";
 const NOTHING_SIGNED = "nothing was signed or recorded";
 
@@ -49,7 +50,7 @@ export function displayedSigner(signer: DecisionSigner, shown: ShownDecision): D
 
 function displayedChange(shown: ShownDecision, decision: Decision): string | null {
   if (decision.kind !== shown.decision.kind) return OTHER_KIND;
-  return firstChange(comparisons(shown, decision));
+  return firstChange([...recordComparisons(shown.record, decision.prior), ...comparisons(shown, decision)]);
 }
 
 export function requireUnchanged(
@@ -69,6 +70,14 @@ export function requireUnchanged(
 
 export function lastAsked(record: TaskRecord): string | null {
   return record.history.findLast((event) => event.type === "blocked")?.at ?? null;
+}
+
+function recordComparisons(shown: TaskRecord, signed: TaskRecord): Comparison[] {
+  return [
+    [shown.contractHash, signed.contractHash, FROZEN_CHANGES.contract],
+    [shown.gatesHash, signed.gatesHash, FROZEN_CHANGES.gates],
+    [shown.base, signed.base, OTHER_BASE],
+  ];
 }
 
 function comparisons(shown: ShownDecision, { applied, prior }: Decision): Comparison[] {

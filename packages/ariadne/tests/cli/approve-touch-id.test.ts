@@ -27,12 +27,13 @@ import { requireSigning } from "../helpers/signing";
 type Refusal = [name: string, prepare: () => Promise<{ argv: string[]; env?: Record<string, string> }>, tag: string];
 
 const CONFIRM = "Confirm with Touch ID.\n";
+const REVOKE = "a revoke";
 const UNTRUSTED = { ARI_TRUST_CONFIG: "0" };
 
 const repo = perTestRepo(() => seededRepo({ "README.md": "# fixture\n" }));
 
 const RESULTS: Record<string, (id: string | null) => { document: object; reason: string }> = {
-  "a revoke": () => ({ document: { action: "revoked" }, reason: `forget ari's trust record of ${repo.root}` }),
+  [REVOKE]: () => ({ document: { action: "revoked" }, reason: `forget ari's trust record of ${repo.root}` }),
   "a stage approval": (id) => ({
     document: { by: "Ari Tester", id, stage: "design" },
     reason: `approve the design stage of ari task "${id}"`,
@@ -110,16 +111,17 @@ describe("ari approve with Touch ID and piped streams", () => {
     expect(stateOf(repo, id)).not.toEqual(before);
   });
 
-  test.each(MODES)("fails and changes nothing when the dialog of %s is cancelled", async (_name, prepare) => {
+  test.each(MODES)("fails and changes nothing when the dialog of %s is cancelled", async (name, prepare) => {
     const { argv, id } = await prepare();
     const before = stateOf(repo, id);
+    const kept = name === REVOKE ? "the trust record was kept" : "nothing was recorded";
 
     const result = await overPipes(argv, "cancel");
 
     expect(result.exitCode).toBe(1);
     expect(failure(result)).toMatchObject({
       _tag: "ApproveNotConfirmed",
-      message: `Presence was not confirmed with Touch ID: ${TEST_CANCELLED}, so nothing was recorded`,
+      message: `Presence was not confirmed with Touch ID: ${TEST_CANCELLED}, so ${kept}`,
     });
     expect(reasons()).toHaveLength(1);
     expect(stateOf(repo, id)).toEqual(before);
