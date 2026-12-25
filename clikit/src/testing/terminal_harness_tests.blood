@@ -1,0 +1,193 @@
+namespace clikit
+
+pub const ENTER: str = "\r"
+pub const ESCAPE: str = "\u{1b}"
+pub const DOWN: str = "\u{1b}[B"
+/// Clears the line of a text question.
+pub const CLEAR_LINE: str = "\u{15}"
+/// How long the terminal may show nothing new before a session counts as stuck.
+priv const SILENCE_LIMIT_NS: u64 = 120000000000
+
+/// Runs a command as the person's shell would, on a terminal of `$$1` rows and `$$2` columns. When
+/// `$$3` names a file the command starts only once that file exists. The command's PID goes to
+/// `$$4`; its exit code, and whether the terminal has its old mode again, are the last line.
+priv const SEAT_SCRIPT: str = """
+    rows=$$1; columns=$$2; gate=$$3; pid=$$4; shift 4
+    stty rows "$$rows" cols "$$columns"
+    before=$$(stty -g)
+    if [ -n "$$gate" ]; then echo '[waiting]'; while [ ! -e "$$gate" ]; do sleep 0.05; done; fi
+    sh -c 'echo "$$$$" > "$$0.tmp"; mv "$$0.tmp" "$$0"; exec "$$@"' "$$pid" "$$@"
+    code=$$?
+    if [ "$$before" = "$$(stty -g)" ]; then mode=restored; else mode=changed; fi
+    echo "[exit $$code $$mode]"
+    """
+
+/// One move of the person at the terminal, made once `wait` has appeared after the last move:
+/// they type `keys`, the command waiting at the gate starts (`starts`), the command gets `signal`, or
+/// the terminal is closed (`leaves`).
+pub struct Move {
+    pub wait: str
+    pub keys: str = ""
+    pub starts: bool = false
+    pub signal: str = ""
+    pub leaves: bool = false
+}
+
+/// The terminal a session runs on, and whether the command waits for a step that starts it.
+@derive(Copy)
+pub struct Seat {
+    pub rows: u64 = 50
+    pub columns: u64 = 200
+    pub gated: bool = false
+}
+
+/// How a session at the terminal ended: the exit code, whether the terminal has its old mode
+/// again, and all it showed without control sequences.
+pub struct Session {
+    pub code: u64
+    pub restored: bool
+    pub screen: str
+}
+
+/// The person types `keys` once `wait` is on the screen.
+pub fn typed(wait: str, keys: str) -> Move {
+    Move { wait: wait.clone(), keys: keys.clone() }
+}
+
+/// `argv` on a pseudo-terminal made by `script`, which passes its own stdin on as the keyboard.
+priv fn under_script(argv: [str]) -> Vec<str> needs { std.sys.Process } fails { std.sys.IoError } {
+    let uname = std.sys.command("uname")
+    uname.args.push("-s")
+    let os = std.sys.Process.run_status(uname)?
+    if os.stdout.starts_with("Darwin") {
+        let words: Vec<str> = ["script", "-q", "/dev/null"]
+        for w in argv { words.push(w.clone()) }
+        return words
+    }
+    let line = "exec"
+    for w in argv { line.push(" '${w.replace("'", "'\\''")}'") }
+    ["script", "-q", "-e", "-c", line, "/dev/null"]
+}
+
+/// Runs `argv` in `cwd` with exactly the variables of `env`, or this process's own, on the terminal
+/// `seat` describes, where a person makes `moves`. A last move that closes the terminal
+/// ends the session with code 0 when the command then ends too, and 1 when it goes on running.
+pub fn run_on_terminal(seat: Seat, cwd: str, env: Option<Vec<str>>, argv: [str], moves: [Move]) -> Session needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Stdio } fails { Fault, std.sys.IoError } {
+    let t = std.r#test.TempDir.with_prefix("clikit-seat")?
+    defer std.r#test.TempDir.close_quiet(move t)
+    let gate = std.path.join(t.path(), "gate")
+    let pid = std.path.join(t.path(), "pid")
+    let seated: Vec<str> = ["sh", "-c", SEAT_SCRIPT, "seat", "${seat.rows}", "${seat.columns}", if seat.gated { gate.clone() } else { "" }, pid.clone()]
+    for a in argv { seated.push(a.clone()) }
+    let words = under_script(seated)?
+    let cmd = std.sys.command(words[0])
+    for i in 1..words.len() { cmd.args.push(words[i].clone()) }
+    cmd.cwd = cwd.clone()
+    cmd.env = env.clone()
+    let child = std.sys.spawn_stdin(cmd)?
+    match try follow(mut child, moves, gate, pid) {
+        .Ok(screen) => {
+            if moves.len() > 0 && moves[moves.len() - 1].leaves {
+                std.sys.PipeChild.abort(move child)
+                return Session { code: if ends(written_in(pid)?)? { 0 } else { 1 }, restored: true, screen }
+            }
+            let _ = std.sys.PipeChild.close_exit(move child)?
+            session_of(screen)?
+        },
+        .Err(f) => {
+            std.sys.PipeChild.abort(move child)
+            std.sys.Stdio.eprintln(f.message)
+            fail f
+        },
+    }
+}
+
+/// Makes each of `moves` when its text appears, and reads to the end of the output, or to a
+/// last move that closes the terminal; all the terminal showed, without control sequences.
+priv fn follow(mut child: std.sys.PipeChild, moves: [Move], gate: str, pid: str) -> str needs { std.sys.Fs, std.sys.Process } fails { Fault } {
+    let raw = std.bytes.Bytes.new()
+    let screen = ""
+    let at: u64 = 0
+    let next: u64 = 0
+    loop {
+        while next < moves.len() {
+            let step = moves[next].clone()
+            let seen: Option<u64> = try screen[at..].find(step.wait)
+            let .Some(found) = seen else { break }
+            at += found + step.wait.len()
+            next += 1
+            if step.leaves { return screen }
+            make_move(mut child, step, gate, pid)?
+        }
+        let read = try child.read_within(mut raw, SILENCE_LIMIT_NS)
+        screen = strip_vt(std.text.from_utf8_lossy(raw.view_of()))
+        match read {
+            .Ok(n) => if n == 0 { break },
+            .Err(e) => fail fault("Error", "The session is stuck (${e.kind.message()}):\n$screen", ""),
+        }
+    }
+    if next < moves.len() { fail fault("Error", "The terminal never showed \"${moves[next].wait}\":\n$screen", "") }
+    screen
+}
+
+priv fn make_move(mut child: std.sys.PipeChild, step: Move, gate: str, pid: str) needs { std.sys.Fs, std.sys.Process } fails { Fault } {
+    try {
+        if !step.keys.is_empty() { child.write_all(std.bytes.of_str(step.keys))? }
+        if step.starts { std.sys.write_text(gate, "")? }
+        if !step.signal.is_empty() { let _ = kill_run(step.signal, written_in(pid)?)? }
+    } catch {
+        std.sys.IoError { kind, .. } => fail fault("Error", "Could not answer \"${step.wait}\": ${kind.message()}", ""),
+    }
+}
+
+/// `kill -<signal> <pid>` for the PID a session recorded; whether it succeeded.
+priv fn kill_run(signal: str, pid: str) -> bool needs { std.sys.Process } fails { std.sys.IoError } {
+    let cmd = std.sys.command("/bin/kill")
+    cmd.args.push("-$signal")
+    cmd.args.push(pid.clone())
+    let out = std.sys.Process.run_status(cmd)?
+    out.status is .Code { code: 0 }
+}
+
+/// The text of the file at `path`, trimmed.
+priv fn written_in(path: str) -> str needs { std.sys.Fs } fails { std.sys.IoError } {
+    let bytes = std.sys.Fs.read(path)?
+    std.text.from_utf8_lossy(bytes).trim().clone()
+}
+
+/// Whether the process `pid` is gone within 30 seconds.
+priv fn ends(pid: str) -> bool needs { std.sys.Process } fails { std.sys.IoError } {
+    for _ in 0u64..300 {
+        if !kill_run("0", pid)? { return true }
+        let wait = std.sys.command("sleep")
+        wait.args.push("0.1")
+        let _ = std.sys.Process.run_status(wait)?
+    }
+    false
+}
+
+/// The session whose last line is that of `SEAT_SCRIPT`.
+priv fn session_of(screen: str) -> Session fails { Fault } {
+    let marker = "[exit "
+    let last: Option<u64> = try screen.rfind(marker)
+    let .Some(at) = last else { fail fault("Error", "The session ended without its exit line:\n$screen", "") }
+    let words = screen[at + marker.len()..].trim().split(" ")
+    let code: u64 = std.text.parse_u64(words[0]) ?? 255
+    Session { code, restored: words.len() > 1 && words[1] == "restored]", screen: screen[..at].clone() }
+}
+
+priv fn seated_shell(script: str, moves: [Move]) -> Session needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Stdio } fails { Fault, std.sys.IoError } {
+    run_on_terminal(Seat { rows: 9, columns: 77 }, "/", .None, ["sh", "-c", script.clone()], moves)?
+}
+
+test "clikit: the terminal harness types when a text appears and reports the code, the size and the mode" {
+    provide { std.sys.Host } {
+        let read = seated_shell("echo ready; read -r word; stty size; echo \"got $$word\"; exit 3", [typed("ready", "yes$ENTER"), typed("got yes", "")])?
+        assert read.code == 3 && read.restored
+        assert read.screen.contains("9 77")
+        assert !seated_shell("stty -echo", [])?.restored
+        let killed = seated_shell("echo ready; exec sleep 60", [Move { wait: "ready", signal: "TERM" }])?
+        assert killed.code == 143 && killed.restored
+        assert seated_shell("echo ready; exec cat", [Move { wait: "ready", leaves: true }])?.code == 0
+    }
+}

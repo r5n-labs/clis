@@ -15,8 +15,9 @@ clikit/                    shared library: the CLI shell every Blood CLI uses
     out.blood              Outcome and the JSON or text document a command writes
     terminal_text.blood    text made safe for a terminal or for a field of a JSON failure
     cli/                   the tables that describe a command line, help documents, the raw-argument scan, usage errors over std.cli
+    prompt/                questions at a terminal: confirm, text, select and multiselect, and the Console service they talk through
     platform/              the Sys service: working directory, euid, file owner, fchmod
-    testing/               harness helpers for in-process and spawned-binary tests, and the check that the tables match the parser
+    testing/               harness helpers for in-process, spawned-binary and pseudo-terminal tests, and the check that the tables match the parser
 <cli>/                     one directory per CLI: atlas/, sisyphus/, ...
   package.blood            Package { name, version, entry: "<cli>.main", src: "src", deps: [clikit with allow_ffi] }
   AGENTS.md  README.md
@@ -33,7 +34,7 @@ clikit/                    shared library: the CLI shell every Blood CLI uses
 
 Every `foo_tests.blood` sits beside `foo.blood`. Two kinds of test file have no source file of their own name: the tests of a whole folder take the folder's name (`cli/cli_tests.blood` drives atlas's command line from end to end), and one area of a large source file gets a file named for the area (`commands/run/signal_tests.blood` and `commands/run/terminal_tests.blood` test `run.blood`).
 
-The folders named above exist from their first file: atlas's `services/` and `platform/` hold one each, and `clikit/src/testing/` holds one harness, so a reader always finds a kind of code in the same place. Any other folder that would hold one file stays flat in its parent until a second file joins it.
+The folders named above exist from their first file: atlas's `services/` and `platform/` hold one each, so a reader always finds a kind of code in the same place. Any other folder that would hold one file stays flat in its parent until a second file joins it.
 
 `domain/` holds what a CLI knows about its own data. It may read files, variables and file owners through `std.sys.Fs`, `std.sys.Env` and `clikit.Sys`, as atlas's config discovery does, but it never writes a file, prints or starts a process; that belongs to `services/`, `platform/` and the commands.
 
@@ -88,11 +89,13 @@ Package {
 - A test in every CLI calls `clikit.assert_spec_described(info, spec)`. It asks the parser through `std.cli`'s public API and names each command, option, short form, value, negation and positional on which the tables and the parser disagree.
 - A CLI that prints `std.cli`'s own help page gives the parser the help text too, as atlas does, and tests that the page holds what the tables say. A CLI that lays out its own help, as sisyphus does, gives the parser none.
 - `clikit` holds what more than one CLI words the same way. The help pages and refusals that follow cli-core stay in `sisyphus/`, because atlas's differ by design.
+- A command asks a person through `clikit.ask_confirm`, `ask_text`, `ask_select` and `ask_many`, and only when `clikit.can_ask(json)` holds; give every question a flag. `main` lists `clikit.Console` in its `needs`. A cancel and a signal arrive as quiet faults: propagate them like any other, and the shell exits 0 or 128 plus the signal's number and prints nothing. Questions are drawn on stderr, so stdout stays the result.
+- A child process that may itself ask at the terminal (git for a password) must stay in the CLI's process group: the terminal stops a reader from any other. `std.sys.Process.run_status` keeps it there, `std.sys.spawn_stdin` does not, and `std.sys.spawn_io` lets the caller choose with `own_group`.
 
 ## Tests
 
 - Name every test with an area prefix (`export:`, `run:signal`) in a CLI and `clikit:` in the library, because scripts and ari checks select tests with `-k`.
-- `*_tests.blood` files form the test batch, which builds skip. A `pub` helper in a library's `*_tests.blood` is visible to the tests of the packages that depend on it, so `clikit/src/testing/` holds shared harness helpers in `*_tests.blood` files and they never reach a release binary.
+- `*_tests.blood` files form the test batch, which builds skip. A `pub` helper in a library's `*_tests.blood` is visible to the tests of the packages that depend on it, so `clikit/src/testing/` holds shared harness helpers in `*_tests.blood` files and they never reach a release binary. `clikit.run_on_terminal` runs a built binary on a pseudo-terminal, makes the moves of a person when a text appears, and reports the exit code, the screen and whether the terminal has its old mode again.
 - `blood test <member>` picks that member's tests plus the tests one call away in other members; a bare `blood test` covers the whole workspace from any directory. For a library the tests one call away are those of every member that depends on it: `blood test clikit` run in `clikit/` also picks each CLI test that calls clikit, and those fail without the CLI's binary. So each script names its member, and clikit's filters by its prefix:
   - `sh <cli>/scripts/test.sh [-k area:]` builds `<cli>/.build/<cli>` and runs `blood test <cli>` with the binary's path in `<CLI>_BIN`;
   - `sh clikit/scripts/test.sh` runs `blood test clikit -k clikit:`, so it runs clikit's own tests and nothing else.
