@@ -13,6 +13,7 @@ type Step = {
   run?: string;
   uses?: string;
   with?: Record<string, string>;
+  "working-directory"?: string;
 };
 type Job = {
   environment?: string;
@@ -135,7 +136,7 @@ describe("the binaries job", () => {
     expect(checkout?.with?.ref).toBe(expression("github.sha"));
   });
 
-  test("installs the unit's pinned Blood without the shared cache, then tests, builds and uploads in order", () => {
+  test("installs the unit's pinned Blood without the shared cache, fetches its dependencies, then tests, builds and uploads in order", () => {
     const blood = binarySteps.find((candidate) => candidate.uses === "./tools/github/blood");
     expect(blood?.with).toEqual({ cache: "false", package: `${expression("matrix.root")}/package.blood` });
     const scripts = ["test.sh", "launcher-test.sh", "build-release.sh"].map((script) =>
@@ -143,7 +144,10 @@ describe("the binaries job", () => {
     );
     expect(scripts.every((position) => position >= 0)).toBe(true);
     expect([...scripts].sort((a, b) => a - b)).toEqual(scripts);
-    expect(binarySteps.indexOf(blood as Step)).toBeLessThan(scripts[0] ?? -1);
+    const fetch = binarySteps.findIndex((candidate) => candidate.run === "~/.blood/bin/blood pkg fetch");
+    expect(binarySteps[fetch]?.["working-directory"]).toBe(expression("matrix.root"));
+    expect(fetch).toBeGreaterThan(binarySteps.indexOf(blood as Step));
+    expect(fetch).toBeLessThan(scripts[0] ?? -1);
     const upload = binarySteps.at(-1);
     expect(upload?.uses?.startsWith("actions/upload-artifact@")).toBe(true);
     expect(upload?.with).toMatchObject({

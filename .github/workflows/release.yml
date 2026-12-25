@@ -111,6 +111,10 @@ jobs:
           cache: "false"
           package: ${{ matrix.root }}/package.blood
 
+      - name: Fetch the Blood dependencies of the workspace
+        working-directory: ${{ matrix.root }}
+        run: ~/.blood/bin/blood pkg fetch
+
       - name: Run the unit tests
         env:
           UNIT_ROOT: ${{ matrix.root }}

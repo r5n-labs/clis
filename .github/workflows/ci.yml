@@ -302,8 +302,17 @@ jobs:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           repository: ${{ github.event.pull_request.head.repo.full_name || github.repository }}
 
+      - name: Setup workspace
+        uses: ./tools/github/setup
+        with:
+          bun-version: ${{ env.BUN_VERSION }}
+
       - name: Install Blood
         uses: ./tools/github/blood
+
+      - name: Fetch the Blood dependencies of sisyphus
+        working-directory: sisyphus
+        run: ~/.blood/bin/blood pkg fetch
 
       - name: Check and lint every Blood member
         run: |
@@ -315,6 +324,17 @@ jobs:
 
       - name: Run the atlas tests
         run: sh atlas/scripts/test.sh
+
+      - name: Install npm 11
+        env:
+          NPM_VERSION: "11.21.3"
+        run: |
+          NPM_DIR="$RUNNER_TEMP/npm11"
+          npm install --prefix "$NPM_DIR" --no-fund --no-audit "npm@$NPM_VERSION" >/dev/null
+          echo "$NPM_DIR/node_modules/.bin" >> "$GITHUB_PATH"
+
+      - name: Run the sisyphus tests
+        run: sh sisyphus/scripts/test.sh
 
       - name: Test the npm launcher
         run: sh atlas/scripts/launcher-test.sh
@@ -431,11 +451,6 @@ jobs:
         uses: ./tools/github/setup
         with:
           bun-version: ${{ env.BUN_VERSION }}
-
-      - name: Install Blood for sisyphus
-        uses: ./tools/github/blood
-        with:
-          package: sisyphus/package.blood
 
       - name: Install Blood
         uses: ./tools/github/blood
