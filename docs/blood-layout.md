@@ -6,15 +6,17 @@ How every R5N CLI written in Blood is laid out, and why. Each rule below was che
 
 ```
 workspace.blood            members and the toolchain pin
+package.lock               the packages of every member, pinned (blood pkg)
 clikit/                    shared library: the CLI shell every Blood CLI uses
   package.blood            Package { name: "clikit", src: "src", ffi: Ffi {} }
   scripts/test.sh
   src/
     fault.blood            Fault: _tag, message, hint, exit code, causes
     out.blood              Outcome and the JSON or text document a command writes
-    cli/                   help documents, the raw-argument scan, usage errors over std.cli
+    terminal_text.blood    text made safe for a terminal or for a field of a JSON failure
+    cli/                   the tables that describe a command line, help documents, the raw-argument scan, usage errors over std.cli
     platform/              the Sys service: working directory, euid, file owner, fchmod
-    testing/               harness helpers for in-process and spawned-binary tests
+    testing/               harness helpers for in-process and spawned-binary tests, and the check that the tables match the parser
 <cli>/                     one directory per CLI: atlas/, sisyphus/, ...
   package.blood            Package { name, version, entry: "<cli>.main", src: "src", deps: [clikit with allow_ffi] }
   AGENTS.md  README.md
@@ -39,7 +41,7 @@ The folders named above exist from their first file: atlas's `services/` and `pl
 
 ```blood
 Workspace {
-    members: ["clikit", "atlas"]
+    members: ["clikit", "atlas", "sisyphus"]
     toolchain: "0.0.23"
 }
 ```
@@ -47,6 +49,9 @@ Workspace {
 - `members` lists each Blood directory explicitly. A glob such as `"*"` would match `packages/`, `tools/` and `node_modules/`.
 - The `toolchain` pin is root-only: once `workspace.blood` exists, a `toolchain` field in a member's `package.blood` is an error. CI reads the pin from `workspace.blood`.
 - Blood finds `workspace.blood` by walking up from the working directory, so commands run inside a member still see every member and the pin.
+- The root `package.lock` is the one lock file: in a workspace `blood pkg` writes the packages of every member there, whatever directory it runs in, and Blood ignores a lock beside a member's `package.blood`. Run `blood pkg fetch` once per checkout. Until the locked packages are in Blood's cache every `blood` command fails, also for a member that needs none of them, so each CI job that uses Blood fetches them right after it installs Blood.
+- Blood's own packages lock to the tag of the toolchain. After moving the pin, run `blood pkg update` in the member that depends on them.
+- Run one `blood` command at a time in a checkout: a second one that starts meanwhile can take the workspace over, and the first then fails with `source was superseded by a newer owner`.
 - Blood keeps its cache outside the checkout, in `~/.cache/blood` or the directory that `BLOOD_CACHE_DIR` names. Releases before 0.0.23 kept it in `.blood/` at the root and in the members; those directories stay ignored and can be deleted.
 
 ## Packages and dependencies
@@ -66,6 +71,7 @@ Package {
 - Give a workspace dependency `source: .Path { path: "../<member>" }`. Blood also finds a member by name alone, but the path says where it is.
 - A package whose code wires std's extern services (`std.sys.FsSys`, `std.sys.ProcSys`) needs `ffi: Ffi {}`, library or not; `clikit` does, for `Sys.Live`.
 - A CLI's `Dep` on `clikit` needs `allow_ffi: true`. Without it Blood treats the dependency as a package without FFI and refuses every definition that reaches `Sys.Live`, the `clikit` tests included.
+- One of Blood's own packages is `Dep { name: "regex", source: .Blood }`, as in sisyphus.
 - Add a child `package.blood` only at a capability or FFI boundary, never to group files.
 
 ## Namespaces and visibility
@@ -75,6 +81,13 @@ Package {
 - A child namespace (`namespace atlas.cli`) cannot see the parent's `priv` items, nor the parent its children's, so it forces `pub` on everything shared. Use none, in a CLI or in `clikit`.
 - Across packages only `pub` is visible, always qualified: `clikit.Fault`, `clikit.report_outcome(o, json)`. Blood has no imports or aliases.
 - Mark every item `pub` or `priv`; bare items are public today.
+
+## Command line
+
+- `std.cli` keeps the fields of an argument private, so a CLI describes its command line once, in tables: a `clikit.Info` with a `CommandDoc` per command, an `OptionDoc` per option and a `PositionalDoc` per positional. `--help --json`, the scan of the raw words and the usage errors read them. Never reach for the private fields another way.
+- A test in every CLI calls `clikit.assert_spec_described(info, spec)`. It asks the parser through `std.cli`'s public API and names each command, option, short form, value, negation and positional on which the tables and the parser disagree.
+- A CLI that prints `std.cli`'s own help page gives the parser the help text too, as atlas does, and tests that the page holds what the tables say. A CLI that lays out its own help, as sisyphus does, gives the parser none.
+- `clikit` holds what more than one CLI words the same way. The help pages and refusals that follow cli-core stay in `sisyphus/`, because atlas's differ by design.
 
 ## Tests
 
@@ -88,12 +101,13 @@ Package {
 ## Naming
 
 - Files and folders: `snake_case.blood`; tests `snake_case_tests.blood`. Package and CLI directory names are lowercase single words (`atlas`, `clikit`).
-- One concept per file, named for it: `dotenv.blood`, `private_file.blood`, `export.blood`. When three or more files share a prefix, fold them into a folder named for the prefix and drop it from the names inside, except the file that is the concept itself: atlas's `run.blood`, `run_tests.blood`, `run_signal_tests.blood` and `run_terminal_tests.blood` become `commands/run/` with `run.blood`, `run_tests.blood`, `signal_tests.blood` and `terminal_tests.blood`.
+- One concept per file, named for it: `dotenv.blood`, `private_file.blood`, `export.blood`. When three or more files share a prefix, fold them into a folder named for the prefix and drop it from the names inside, except the file that is the concept itself. This applies directly under a folder of `src/`; inside the folder of one topic, such as `services/release/`, files keep their prefixes, so nothing nests deeper. For example, atlas's `run.blood`, `run_tests.blood`, `run_signal_tests.blood` and `run_terminal_tests.blood` become `commands/run/` with `run.blood`, `run_tests.blood`, `signal_tests.blood` and `terminal_tests.blood`.
 - Aim for at most about 600 lines per file; the repository limit is 1000. Split along a seam the file already has, not by line count.
 - Names follow `blood guide naming`: no stutter (`clikit.fault`, not `clikit.clikit_fault`), `Options`, `Config` and `Context` spelled out.
 
 ## CI and scripts
 
 - `tools/github/blood` reads `toolchain` from `workspace.blood`, installs that release and checks it against the digests pinned in `install.sh`.
-- The `Blood` job runs `blood check` and `blood lint` at the repository root, which covers every member, then `sh clikit/scripts/test.sh` and each CLI's `scripts/test.sh`, launcher test, release build and pack dry run.
+- The `Blood` job runs `blood check` and `blood lint` at the repository root, which covers every member, then `sh clikit/scripts/test.sh` and each CLI's `scripts/test.sh`, and for a published CLI its launcher test, release build and pack dry run. Before that it sets up Bun, the workspace and npm 11, which the sisyphus tests need, and fetches the locked packages.
+- `Ariadne Verify` and the release workflow's binary jobs install the same Blood and fetch the same packages.
 - A new CLI joins by adding its directory to `members`, its steps to the `Blood` job and its commands to the root `AGENTS.md` Quick Reference.
