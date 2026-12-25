@@ -47,6 +47,11 @@ function eachCase<T>(run: (value: T) => unknown): string {
     .join("\n");
 }
 
+function publish(file: string, text: string): void {
+  fs.writeFileSync(`${file}.new`, text);
+  fs.renameSync(`${file}.new`, file);
+}
+
 function serve(answers: readonly Answer[]) {
   const claims: string[] = [];
   const requests: string[] = [];
@@ -185,10 +190,10 @@ const queries: Record<string, Query> = {
   "github-serve": async () => {
     const [scenario] = input(0) as Scenario[];
     const server = serve(scenario?.answers ?? []);
-    fs.writeFileSync("server.url", server.url);
+    publish("server.url", server.url);
     while (!fs.existsSync("server.stop")) await Bun.sleep(20);
     await server.stop();
-    fs.writeFileSync("server.requests", server.requests.join("\n"));
+    publish("server.requests", server.requests.join("\n"));
     return "";
   },
   "github-targets": async () => {

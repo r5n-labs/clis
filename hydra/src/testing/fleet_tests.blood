@@ -6,8 +6,8 @@ priv const REMOVAL_TOKEN: str = "fixture-removal-token"
 /// A stand-in for the runner's launch script: it notes that it ran and its environment, and stays
 /// until it is ended, its directory is gone or a minute has passed.
 priv const RUN_STAND_IN: str = r#"#!/bin/sh
-echo $$ >> starts
 /usr/bin/env > runner.env
+echo $$ >> starts
 n=0
 while [ -f run.sh ] && [ $n -lt 300 ]; do sleep 0.2; n=$((n + 1)); done
 "#
