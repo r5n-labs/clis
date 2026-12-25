@@ -1,0 +1,29 @@
+{
+  "commits": [
+    {
+      "body": "* docs(blood): define the file layout of the Blood CLIs\n\nThe Blood ports are flat directories of dozens of files. Write down the\nworkspace, the shared clikit package and the per-CLI src/ folders before\nthe ports are moved into them, with each rule checked against Blood 0.0.19.\n\n* feat(blood): add the root Blood workspace and the shared clikit library\n\nEvery Blood port would otherwise copy atlas's fault, output documents,\ncommand-line shell, Sys service and test harness, and the copies would\ndrift. clikit holds them once, generalised by a clikit.Info value that\neach CLI fills with its name, version, command docs, exit codes,\nretired paths and passthrough command, with 28 clikit: tests of its own.\n\nBlood allows a toolchain pin only in workspace.blood once one exists,\nso the pin moves to the new root workspace and every reader follows:\nthe release script, the install test, the installer's message, and the\nBlood action, which now defaults to workspace.blood and, given a\nmember's package.blood that pins nothing, reads the workspace above it\nas Blood does, so the release workflow's per-unit input keeps working.\n\nCI's Blood job checks and lints every member at the root and tests\nclikit before atlas. The layout guide gains what building it taught:\nthe allow_ffi dependency, what domain/ may read, the commands/run/\nfolder, one namespace per package and why clikit's script filters by\nprefix. Atlas's sources are untouched; the next task moves them.\n\n* refactor(atlas): lay the sources out by domain on clikit\n\nAtlas's 30 sources sat flat in atlas/ and kept their own copies of the\nshell that clikit now holds. Move them under atlas/src/ in the folders of\ndocs/blood-layout.md and use clikit for faults, output documents, the Sys\nservice, the argument scan, usage errors and the generic test helpers.\n\nBehaviour is unchanged: the same 118 test names pass. The release writes\nthe version into src/cli/spec.blood, so the unit's versionFiles follow.\n\n* chore(ari): close the atlas layout task",
+      "hash": "0c88538",
+      "message": "lay out the Blood CLIs by domain with a shared clikit package (#225)",
+      "packages": [
+        "@r5n/atlas",
+        "@r5n/tools"
+      ],
+      "scope": "blood",
+      "subject": "refactor(blood): lay out the Blood CLIs by domain with a shared clikit package (#225)",
+      "type": "refactor"
+    }
+  ],
+  "dependency": [
+    "@r5n/argus",
+    "@r5n/ariadne",
+    "@r5n/cli-core",
+    "@r5n/hydra",
+    "@r5n/sisyphus"
+  ],
+  "id": "0003-7c736bba",
+  "message": "Refactoring",
+  "patch": [
+    "@r5n/atlas",
+    "@r5n/tools"
+  ]
+}

@@ -1,0 +1,29 @@
+{
+  "commits": [
+    {
+      "body": "0.0.23 fixes loops that 0.0.21 and 0.0.22 miscompiled, so skip both and\nmove the pin from 0.0.19 straight to it. The atlas release binary shrinks\non the way, to 736,889 bytes on macOS arm64.\n\nThe compiler cache now lives in ~/.cache/blood instead of .blood/ in the\ncheckout. The layout rules and the note that macOS cannot link Linux\nbinaries were checked again with this release and still hold.",
+      "hash": "0b54dc0",
+      "message": "build with Blood 0.0.23 (#242)",
+      "packages": [
+        "@r5n/atlas",
+        "@r5n/tools"
+      ],
+      "scope": "blood",
+      "subject": "build(blood): build with Blood 0.0.23 (#242)",
+      "type": "build"
+    }
+  ],
+  "dependency": [
+    "@r5n/argus",
+    "@r5n/ariadne",
+    "@r5n/cli-core",
+    "@r5n/hydra",
+    "@r5n/sisyphus"
+  ],
+  "id": "0005-2d736f18",
+  "message": "Build",
+  "patch": [
+    "@r5n/atlas",
+    "@r5n/tools"
+  ]
+}
