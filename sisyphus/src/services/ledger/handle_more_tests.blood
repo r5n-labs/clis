@@ -280,7 +280,7 @@ test "ledger: refuses writes and removal while the write lock owner is live, and
             plant_lock(lock, metadata_of(dead_pid()?, own.hostname, FAKE_START))?
             assert phase_outcome(mut l) == "ok" && l.value.phase is .LocalReady
             assert !(std.sys.Fs.exists(lock)?)
-            plant_lock(lock, metadata_of(own.pid, own.hostname, "ps:stale-process-identity"))?
+            plant_lock(lock, metadata_of(own.pid, own.hostname, restarted_identity(started)))?
             let tree: str = try { set_expected_release_tree(mut l, TREE_B)?; "ok" } catch {
                 clikit.Fault { message, .. } => message.clone(),
                 LedgerConflict { message } => message.clone(),
