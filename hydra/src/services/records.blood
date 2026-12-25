@@ -1,7 +1,6 @@
 namespace hydra
 
 pub const CONFIG_LOCKED_TAG: str = "ConfigLocked"
-priv const RECORDS_LOCK_FILE: str = "runner-records.lock"
 priv const RECORDS_LOCK: LockPolicy = LockPolicy { stale_ms: 60_000, guard_stale_ms: 5_000, poll_ms: 50 }
 
 /// One change to the runner records of a home.
@@ -12,11 +11,6 @@ pub enum RecordChange {
     SetDesired { profile: str, ids: Vec<str>, desired: Desired },
     /// Drops the records `ids` of `profile`.
     Drop { profile: str, ids: Vec<str> },
-}
-
-/// The lock file that serialises changes to the runner records of `home`.
-priv fn records_lock_path(home: str) -> str {
-    std.path.join(home, RECORDS_LOCK_FILE)
 }
 
 /// Applies `change` to the runner records of `home` and returns them: while it holds the lock

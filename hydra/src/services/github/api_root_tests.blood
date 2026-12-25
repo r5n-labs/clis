@@ -35,5 +35,6 @@ test "github: HYDRA_GITHUB_API_URL is accepted and refused as in TypeScript" {
         assert_same("roots", answer(mut r, "roots", t.path(), "api-roots", [cases_json(ROOT_CASES)])?, std.text.join(mine, "\n"))
         close_recording(r)?
         assert resolve_api_root(.None)? == DEFAULT_API_ROOT
+        assert fault_of(try resolve_api_root(.Some("x"))).tag == "Exit"
     }
 }

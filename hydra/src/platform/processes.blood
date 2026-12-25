@@ -1,0 +1,79 @@
+namespace hydra
+
+pub const PID_FILE: str = ".pid"
+pub const NOTHING_CHANGED_HINT: str = "Nothing was changed"
+
+/// The process groups Hydra leaves running, and its own exited children.
+pub service Groups default Groups.Live {
+    /// Sends `sig` to every process in group `pgid`.
+    fn signal(pgid: u64, sig: i32) fails { std.os.Errno };
+    /// Lets the system forget the exited child `pid`; nothing for a process that runs or is no child.
+    fn reap(pid: u64);
+}
+
+/// Groups on the machine: `kill(-pgid, sig)` and `waitpid` without waiting.
+pub layer Groups.Live: Groups needs { std.sys.ProcSys } {
+    fn signal(pgid: u64, sig: i32) fails { std.os.Errno } {
+        if pgid <= 1 || pgid > std.i32.MAX.to_u64() { fail std.os.Errno { code: std.os.ESRCH } }
+        let _ = std.sys.ProcSys.send_signal(0 - pgid.to_i32(), sig)?
+    }
+    fn reap(pid: u64) {
+        if pid <= 1 || pid > std.i32.MAX.to_u64() { return }
+        let status = std.sys.SpawnStatus { value: 0 }
+        let _ = std.sys.ProcSys.wait(pid.to_i32(), mut status, std.sys.WNOHANG) ?? 0
+    }
+}
+
+/// The wall clock in milliseconds.
+priv fn wall_ms() -> i64 needs { std.sys.Clock } {
+    std.sys.Clock.wall().ns / 1_000_000
+}
+
+/// The processes of the host. An exited process that its parent has not waited for is not among
+/// them, so a runner this very process started is gone from the list once it has exited.
+priv fn list_processes() -> ProcessList needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Clock, Child } fails { clikit.Fault } {
+    let message = "Cannot list the host's processes with ps"
+    let listed_ms = wall_ms()
+    let cmd = child_command("ps", ["-A", "-o", "pid=", "-o", "pgid=", "-o", "stat=", "-o", "etime=", "-o", "command="], "", .Some(with_var(child_vars(), "LC_ALL", "C")))
+    let ran: Ran = run_command(cmd) catch {
+        std.sys.IoError { kind, .. } => fail clikit.fault(EXIT_TAG, message, "$NOTHING_CHANGED_HINT: ${kind.message()}"),
+    }
+    if ran.code != 0 {
+        let said = js_trim(ran.stderr)
+        fail clikit.fault(EXIT_TAG, message, if said.is_empty() { NOTHING_CHANGED_HINT.clone() } else { said })
+    }
+    ProcessList { listed_ms, all: parse_process_lines(ran.stdout) }
+}
+
+/// Whether a process with `pid` exists, also when it belongs to another user. Any doubt counts as
+/// yes, because the callers delete what a missing process left behind.
+priv fn pid_answers(pid: u64) -> bool needs { std.sys.Process } {
+    if pid > std.i32.MAX.to_u64() { return false }
+    let signalled = try std.sys.Process.kill(pid, 0)
+    !(signalled is .Err(e) && e.code == std.os.ESRCH)
+}
+
+/// The pid in the pid file of `directory`, or `.None` when there is none.
+priv fn read_pid(directory: str) -> Option<u64> needs { std.sys.Fs } {
+    let text: Option<str> = try std.sys.Fs.read_text(std.path.join(directory, PID_FILE))
+    read_pid_text(text ?? "")
+}
+
+/// What the pid file in `directory` says about the processes in `list`.
+priv fn pid_file_state(directory: str, list: ProcessList) -> PidFileState needs { std.sys.Fs } {
+    let written: Option<i64> = match (try std.sys.Fs.stat(std.path.join(directory, PID_FILE))) {
+        .Ok(st) => .Some(st.modified.ns / 1_000_000),
+        .Err(_) => .None,
+    }
+    pid_state(read_pid(directory), written, list)
+}
+
+/// The names `directory` may have in the command line of its processes: as it is recorded, and
+/// without its symbolic links.
+priv fn directory_names(directory: str) -> Vec<str> needs { std.sys.Fs } {
+    let names: Vec<str> = [directory.clone()]
+    for other in [absolute_path(directory), std.sys.Fs.resolve(directory) ?? directory.clone()] {
+        if !names.contains(other) { names.push(other.clone()) }
+    }
+    names
+}

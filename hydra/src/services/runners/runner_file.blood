@@ -1,0 +1,36 @@
+namespace hydra
+
+pub const RUNNER_FILE: str = ".runner"
+pub const UNKNOWN_RUNNER_NAME: str = "unknown"
+
+/// What the runner's own `.runner` file says about its registration.
+pub struct RunnerRegistration {
+    pub name: str
+    pub agent_id: Option<u64> = .None
+    pub github_url: Option<str> = .None
+}
+
+/// Whether the runner in `directory` is registered: config.sh writes `.runner` when it succeeds.
+priv fn is_registered(directory: str) -> bool needs { std.sys.Fs } {
+    std.sys.Fs.exists(std.path.join(directory, RUNNER_FILE)) ?? false
+}
+
+/// The registration of the runner in `directory`; one that cannot be read has an unknown name.
+priv fn read_registration(directory: str) -> RunnerRegistration needs { std.sys.Fs } {
+    let text: Option<str> = try std.sys.Fs.read_text(std.path.join(directory, RUNNER_FILE))
+    parse_registration(text ?? "")
+}
+
+priv fn parse_registration(text: str) -> RunnerRegistration {
+    let out = RunnerRegistration { name: UNKNOWN_RUNNER_NAME }
+    let .Some(doc) = parse_json(without_bom(text)) else { return out }
+    if member(doc, "agentId") is .Some(id) { out.agent_id = safe_integer(id) }
+    if member(doc, "gitHubUrl") is .Some(.Str(url)) { out.github_url = .Some(url.clone()) }
+    if member(doc, "agentName") is .Some(.Str(name)) { out.name = name.clone() }
+    out
+}
+
+/// `text` without the byte order mark that config.sh puts first.
+priv fn without_bom(text: str) -> str {
+    if text.starts_with("\u{feff}") { text[3..].clone() } else { text.clone() }
+}

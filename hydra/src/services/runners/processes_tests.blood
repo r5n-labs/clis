@@ -1,0 +1,126 @@
+namespace hydra
+
+priv const NOW_MS: i64 = 1_700_000_000_000
+
+/// What `ps` lists and what the pid file of `runner` holds in one case. In a listing `<root>` is the
+/// directory of the runners, `<real>` the same one without symbolic links, and `<stat>` the column
+/// only Blood asks for.
+priv struct ProcessCase {
+    runner: str = "r-1"
+    pid: Option<str> = .None
+    age_s: i64 = 0
+    ps: str = ""
+}
+
+priv fn process_cases() -> Vec<ProcessCase> {
+    let own = "  100   100 <stat> 00:10 bash <root>/r-1/run.sh\n"
+    let out: Vec<ProcessCase> = [
+        ProcessCase { ps: "1 1 <stat> 01:00 /sbin/init\n" },
+        ProcessCase { pid: .Some("100"), age_s: 10, ps: own.clone() },
+        ProcessCase { pid: .Some("100"), age_s: 12, ps: own.clone() },
+        ProcessCase { pid: .Some("100"), age_s: 13, ps: own.clone() },
+        ProcessCase { pid: .Some("100"), age_s: 100, ps: "100 100 <stat> 00:10 /usr/bin/editor\n" },
+        ProcessCase { pid: .Some("100"), age_s: 100, ps: "100 100 <stat> soon /usr/bin/editor\n" },
+        ProcessCase { pid: .Some("100"), age_s: 93_784, ps: "100 100 <stat> 1-02:03:04 bash x\n" },
+        ProcessCase { pid: .Some("100"), age_s: 7_300, ps: "100 100 <stat> 02:01:39 bash x\n" },
+        ProcessCase { pid: .Some("100"), age_s: 10, ps: "101 90 <stat> 00:10 <root>/r-1/bin/Runner.Worker spawnclient 1 2\n" },
+        ProcessCase { ps: "7 5 <stat> 00:10 <root>/r-1/bin.2.3.4/Runner.Listener run\n8 6 <stat> 00:10 /bin/sh <root>/r-1/bin/Runner.Worker\n9 4 <stat> 00:10 bash <root>/r-1/run.sh\n10 5 <stat> 00:10 bash <root>/r-1/run.sh\n" },
+        ProcessCase { ps: "7 7 <stat> 00:10 bash <root>/r-10/run.sh\n8 8 <stat> 00:10 <root>/r-10/bin/Runner.Worker\n9 9 <stat> 00:10 <root>/r-1/bin./Runner.Worker\n10 10 <stat> 00:10 <root>/r-1/bin/Runner.Workers\n11 11 <stat> 00:10 x<root>/r-1/run.sh\n12 12 <stat> 00:10 cat <root>/r-1/run.sh.bak\n" },
+        ProcessCase { runner: "link", ps: "7 7 <stat> 00:10 bash <real>/r-1/run.sh\n8 8 <stat> 00:10 <real>/r-1/bin/Runner.Listener run\n" },
+        ProcessCase { runner: "link", ps: "7 7 <stat> 00:10 bash <root>/link/run.sh\n8 8 <stat> 00:10 <root>/r-2/bin/Runner.Listener run\n" },
+        ProcessCase { ps: "7 7 <stat> 00:10 <root>/r-1/bin/Runner.Listener run <root>/r-1/bin/Runner.Worker\n8 8 <stat> 00:10 <root>/r-1/bin <root>/r-1/bin/Runner.Listener\n" },
+        ProcessCase { ps: "header line\n\n7 seven <stat> 00:10 bash <root>/r-1/run.sh\n" },
+    ]
+    for pid in [" 100\n", "0x64", "1e2", "1", "0", "-100", "", "abc", "100.5", "99999999999999999999"] {
+        out.push(ProcessCase { pid: .Some(pid.clone()), age_s: 10, ps: own.clone() })
+    }
+    out
+}
+
+priv fn process_case_json(c: ProcessCase) -> std.json.Value {
+    from_members([("ageSeconds", jnum(c.age_s.to_u64())), ("pid", jopt(c.pid)), ("ps", jstr(c.ps)), ("runner", jstr(c.runner))])
+}
+
+/// What Blood makes of the case `c`, in the words of the reference.
+priv fn process_outcome(root: str, c: ProcessCase) -> str needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Clock, Child } fails { clikit.Fault, std.sys.IoError } {
+    let directory = std.path.join(root, c.runner)
+    let pid_path = std.path.join(directory, PID_FILE)
+    std.sys.Fs.remove(pid_path) ?? ()
+    if c.pid is .Some(text) {
+        put(pid_path, text)?
+        age(pid_path, c.age_s)?
+    }
+    put(std.path.join(root, "ps.txt"), c.ps.replace("<stat>", "S").replace("<real>", std.sys.Fs.resolve(root)?).replace("<root>", root))?
+    let list = list_processes()?
+    let names = directory_names(directory)
+    let groups: Vec<std.json.Value> = []
+    for g in runner_groups(names, list) {
+        groups.push(jnum(g))
+    }
+    let state = pid_file_state(directory, list)
+    let said: (str, u64) = match state {
+        .Absent => ("absent", 0),
+        .Dead { pid } => ("dead", pid),
+        .Recycled { pid } => ("recycled", pid),
+        .Alive { pid } => ("alive", pid),
+    }
+    std.json.encode(jlist([jstr(said.0), jnum(said.1), jlist(move groups), jbool(runs_job(names, list)), jbool(has_exited(names, read_pid(directory), list))]))
+}
+
+test "runner: the processes and pid file of a runner are judged as the TypeScript code judges them" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("hydra-processes")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let root = t.path()
+        std.sys.Fs.make_dir_all(std.path.join(root, "r-1"))?
+        std.sys.Fs.symlink("r-1", std.path.join(root, "link"))?
+        put(std.path.join(root, "bin/ps"), "#!/bin/sh\n/bin/cat '$root/ps.txt'\n")?
+        chmod("0755", std.path.join(root, "bin/ps"))?
+        let cases = process_cases()
+        let asked: Vec<std.json.Value> = []
+        for c in cases {
+            asked.push(process_case_json(c))
+        }
+        let r = recording("process-states")?
+        let expected = answer(mut r, "states", root, "process-states", [std.json.encode(jlist(move asked))])?
+        let mine: Vec<str> = []
+        provide { Child.Fixed(["PATH=$root/bin"]), std.sys.Clock.Test } {
+            std.sys.Clock.Test.advance(std.time.millis(NOW_MS))
+            for c in cases {
+                mine.push(process_outcome(root, c)?)
+            }
+        }
+        assert_same("states", expected, std.text.join(mine, "\n"))
+        close_recording(r)?
+    }
+}
+
+test "runner: a process that has exited is not listed, and a failing ps changes nothing" {
+    let listed = parse_process_lines("7 7 Z 00:10 (bash)\n8 8 Ss+ 00:10 bash  x\n")
+    assert listed.len() == 1 && listed[0].pid == 8 && listed[0].command == "bash  x"
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("hydra-processes")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let ps = std.path.join(t.path(), "bin/ps")
+        provide { Child.Fixed(["PATH=${t.path()}/bin"]) } {
+            assert fault_of(try list_processes()).message == "Cannot list the host's processes with ps"
+            put(ps, "#!/bin/sh\necho ' ps: bad option ' >&2\nexit 1\n")?
+            chmod("0755", ps)?
+            let failed = fault_of(try list_processes())
+            assert failed.tag == "Exit" && failed.hint == "ps: bad option"
+            put(ps, "#!/bin/sh\nexit 1\n")?
+            assert fault_of(try list_processes()).hint == "Nothing was changed"
+        }
+    }
+}
+
+test "runner: this process is found in the list of the real ps, and only living pids answer" {
+    provide { std.sys.Host, Child.Live } {
+        let own = std.sys.Process.pid().to_u64()
+        let list = list_processes()?
+        let .Some(found) = process_with(list, own) else { fail clikit.fault("Error", "not listed", "") }
+        assert found.elapsed_s.is_some() && !found.command.is_empty()
+        assert !started_after(found, list.listed_ms, list.listed_ms)
+        assert pid_answers(own) && pid_answers(1) && !pid_answers(NO_PID)
+    }
+}

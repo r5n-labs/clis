@@ -63,18 +63,6 @@ priv fn octal(mode: u32) -> str {
     "0${(mode / 64) % 8}${(mode / 8) % 8}${mode % 8}"
 }
 
-/// The name of the system error behind `kind`, as Node's `error.code` gives it.
-priv fn errno_name(kind: std.sys.IoKind) -> str {
-    match kind {
-        .NotFound => "ENOENT",
-        .Denied => "EACCES",
-        .NotDir => "ENOTDIR",
-        .IsDir => "EISDIR",
-        .Exists => "EEXIST",
-        _ => kind.message(),
-    }
-}
-
 priv fn run_openssl(args: [str], input: str) -> Ran needs { std.sys.Fs, std.sys.Process, Child } fails { clikit.Fault } {
     run_with_input(child_command("openssl", args, "", .None), input) catch {
         std.sys.IoError { kind, .. } => fail clikit.fault(GITHUB_CREDENTIALS_TAG, "Cannot sign for the GitHub App: could not run openssl: ${kind.message()}", "Install openssl and make sure it is on PATH"),

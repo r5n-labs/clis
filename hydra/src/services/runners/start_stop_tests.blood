@@ -1,0 +1,265 @@
+namespace hydra
+
+/// Starts the runner in `directory` as a worker thread does, without the services of a program root.
+priv fn start_beside(directory: str, vars: Vec<str>) -> str needs { std.sys.Fs, std.sys.Process, std.sys.Clock, std.sys.Random } {
+    provide { std.sys.Env.Fixed(std.sys.EnvMap.empty()), Child.Fixed(vars.clone()) } {
+        match (try start_runner("r-1", directory) { true }) {
+            .Ok(result) => match result {
+                .Started => "started",
+                .Running => "running",
+                .Unwanted => "unwanted",
+            },
+            .Err(e) => e.message.clone(),
+        }
+    }
+}
+
+/// How often the runner in `directory` was launched, once it has said so at least once.
+priv fn launches(directory: str) -> u64 needs { std.sys.Fs, std.sys.Clock } {
+    let note = std.path.join(directory, "starts")
+    let _ = appears(note)
+    text_at(note).split("\n").len() - 1
+}
+
+test "runner: a start launches run.sh in a session of its own, a second one finds it, a stop ends it" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("hydra-start")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let directory = std.path.join(t.path(), "r-1")
+        plant_runner(directory)?
+        let vars = with_var(fleet_vars(t.path())?, "LC_CTYPE", "C")
+        provide { Child.Fixed(vars), Groups.Live } {
+            assert start_runner("r-1", directory) { true }? == .Started
+            let pid: u64 = read_pid(directory) ?? 0
+            assert launches(directory) == 1
+            let .Some(leader) = process_with(list_processes()?, pid) else { fail clikit.fault("Error", "not running", "") }
+            assert leader.pgid == pid && leader.command.ends_with("bash ${std.path.join(directory, "run.sh")}")
+            assert start_runner("r-1", directory) { true }? == .Running
+            assert running_pid(directory, list_processes()?) == .Some(pid)
+            assert stop_runner("r-1", directory)? == .Stopped
+            assert !is_listed(pid)?
+            assert launches(directory) == 1
+            assert stop_runner("r-1", directory)? == .NotRunning
+        }
+        assert names_in(directory)? == [".runner", "run.sh", "runner.env", "starts"]
+        let env = text_at(std.path.join(directory, "runner.env")).split("\n")
+        assert var_in(env, "HOME") == .Some(t.path().clone())
+        assert var_in(env, "LC_CTYPE") == .Some("C")
+        for name in ["GH_DEBUG", "GITHUB_TOKEN", "CLICOLOR_FORCE"] {
+            assert var_in(env, name).is_none()
+        }
+    }
+}
+
+test "runner: six starts at once launch one runner" {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
+        let t = std.r#test.TempDir.with_prefix("hydra-start")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let directory = std.path.join(t.path(), "r-1")
+        plant_runner(directory)?
+        let vars = fleet_vars(t.path())?
+        let results = std.tasks.par_map([1u64, 2, 3, 4, 5, 6]) { _n => start_beside(directory, vars) }
+        let count = launches(directory)
+        provide { Child.Fixed(vars), Groups.Live } { end_group(read_pid(directory) ?? 0, t.path())? }
+        results.sort()
+        assert results == ["running", "running", "running", "running", "running", "started"]
+        assert count == 1
+    }
+}
+
+test "runner: a start that is no longer wanted once it has the lock launches nothing" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("hydra-start")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let directory = std.path.join(t.path(), "r-1")
+        plant_runner(directory)?
+        provide { Child.Fixed(fleet_vars(t.path())?), Groups.Live } {
+            assert start_runner("r-1", directory) { false }? == .Unwanted
+        }
+        assert names_in(directory)? == [".runner", "run.sh"]
+    }
+}
+
+test "runner: a start without bash fails, and leaves neither a pid file nor the lock" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("hydra-start")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let directory = std.path.join(t.path(), "r-1")
+        plant_runner(directory)?
+        std.sys.Fs.make_dir_all(std.path.join(t.path(), "bin"))?
+        std.sys.Fs.symlink("/bin/ps", std.path.join(t.path(), "bin/ps"))?
+        provide { Child.Fixed(["PATH=${t.path()}/bin"]), Groups.Live } {
+            let failed = fault_of(try start_runner("r-1", directory) { true })
+            assert failed.tag == "RunnerStartFailed"
+            assert failed.message == "Cannot start runner r-1 in $directory" && failed.hint == "Check that bash is installed"
+        }
+        assert names_in(directory)? == [".runner", "run.sh"]
+    }
+}
+
+test "runner: one untracked process group is adopted, two are refused, and a stop ends them all" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("hydra-start")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let directory = std.path.join(t.path(), "r-1")
+        plant_runner(directory)?
+        provide { Child.Fixed(fleet_vars(t.path())?), Groups.Live } {
+            let first = spawn_named(t.path(), "$directory/bin/Runner.Listener run")?
+            let adopted = try start_runner("r-1", directory) { true }
+            let noted = read_pid(directory)
+            std.sys.Fs.remove(std.path.join(directory, ".pid")) ?? ()
+            let second = spawn_named(t.path(), "$directory/bin/Runner.Worker spawnclient")?
+            let refused = fault_of(try start_runner("r-1", directory) { true })
+            let busy = runs_job(directory_names(directory), list_processes()?)
+            let other = spawn_named(t.path(), "${directory}0/bin/Runner.Listener run")?
+            let stopped = try stop_runner("r-1", directory)
+            let left = [is_listed(first)?, is_listed(second)?, is_listed(other)?]
+            for pid in [first, second, other] {
+                end_group(pid, t.path())?
+            }
+            assert adopted? == .Running && noted == .Some(first)
+            assert refused.tag == "RunnerUntracked"
+            assert refused.message == "Runner r-1 has Runner processes that Hydra does not track (process group $first, $second)" || refused.message == "Runner r-1 has Runner processes that Hydra does not track (process group $second, $first)"
+            assert refused.hint == "Stop them with hydra stop <profile> r-1, then start the runner again"
+            assert busy
+            assert stopped? == .Stopped
+            assert left == [false, false, true]
+        }
+        assert names_in(directory)? == [".runner", "run.sh"]
+    }
+}
+
+test "runner: a process that only took over the pid of a runner is never signalled" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("hydra-stop")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let directory = std.path.join(t.path(), "r-1")
+        plant_runner(directory)?
+        let pid_path = std.path.join(directory, ".pid")
+        provide { Child.Fixed(fleet_vars(t.path())?), Groups.Live } {
+            let stranger = spawn_named(t.path(), "${t.path()}/stranger")?
+            put(pid_path, "$stranger")?
+            age(pid_path, 86_400)?
+            let first = try stop_runner("r-1", directory)
+            let after = text_at(pid_path)
+            put(pid_path, "$stranger")?
+            age(pid_path, 86_400)?
+            let started = try start_runner("r-1", directory) { true }
+            let runner: u64 = read_pid(directory) ?? 0
+            let ended = try stop_runner("r-1", directory)
+            let alive = is_listed(stranger)?
+            end_group(stranger, t.path())?
+            assert first? == .StalePid && after == "<missing>"
+            assert started? == .Started && runner != stranger
+            assert ended? == .Stopped
+            assert alive
+        }
+    }
+}
+
+test "runner: a stop that sees the runner stay fails after 30 seconds and keeps its pid file" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("hydra-stop")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let directory = std.path.join(t.path(), "r-1")
+        plant_runner(directory)?
+        put(std.path.join(directory, "run.sh"), STUBBORN_STAND_IN)?
+        provide { Child.Fixed(fleet_vars(t.path())?), Groups.Live } {
+            assert start_runner("r-1", directory) { true }? == .Started
+            let pid: u64 = read_pid(directory) ?? 0
+            let _ = launches(directory)
+            let waited = provide { std.sys.Clock.Test } {
+                let f = fault_of(try stop_runner("r-1", directory))
+                (f.tag, f.message, f.hint, std.sys.Clock.Test.reading())
+            }
+            let alive = is_listed(pid)?
+            end_group(pid, t.path())?
+            assert waited.0 == "RunnerStillStopping"
+            assert waited.1 == "Runner r-1 is still shutting down"
+            assert waited.2 == "Hydra sent SIGTERM to process group $pid, which cancels a running job; check it with hydra status and retry"
+            assert waited.3 >= 30_000_000_000 && waited.3 < 30_500_000_000
+            assert alive && read_pid(directory) == .Some(pid)
+        }
+        assert names_in(directory)? == [".pid", ".runner", "run.sh", "starts"]
+    }
+}
+
+test "runner: a stop that may not signal the runner says so and changes nothing" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("hydra-stop")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let directory = std.path.join(t.path(), "r-1")
+        plant_runner(directory)?
+        put(std.path.join(directory, ".pid"), "${std.sys.Process.pid()}")?
+        provide { Child.Live, Groups.Foreign } {
+            let refused = fault_of(try stop_runner("r-1", directory))
+            assert refused.tag == "RunnerSignalRefused"
+            assert refused.message == "Cannot signal runner r-1 (pid ${std.sys.Process.pid()}): EPERM"
+            assert refused.hint == "Nothing was stopped; check who owns that process"
+        }
+        assert names_in(directory)? == [".pid", ".runner", "run.sh"]
+    }
+}
+
+test "runner: a pid file is removed only while it holds the pid that was read from it" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("hydra-stop")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let path = std.path.join(t.path(), ".pid")
+        put(path, "200")?
+        remove_pid_file(t.path(), .None)
+        remove_pid_file(t.path(), .Some(100))
+        assert text_at(path) == "200"
+        remove_pid_file(t.path(), .Some(200))
+        assert text_at(path) == "<missing>"
+    }
+}
+
+test "runner: what is missing from a runner's directory is said as the TypeScript code says it" {
+    provide { std.sys.Host, Child.Live, Groups.Live } {
+        let t = std.r#test.TempDir.with_prefix("hydra-problems")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        put(std.path.join(t.path(), "unregistered/run.sh"), "")?
+        put(std.path.join(t.path(), "incomplete/.runner"), "")?
+        plant_runner(std.path.join(t.path(), "complete"))?
+        let r = recording("runner-problems")?
+        let ids = ["missing", "unregistered", "incomplete", "complete"]
+        let expected = answer(mut r, "problems", t.path(), "runner-problems", [std.json.encode(jstrs(ids))])?
+        let mine: Vec<str> = []
+        for id in ids {
+            let directory = std.path.join(t.path(), id)
+            mine.push(match provisioning_problem(directory) {
+                .Some(problem) => told(not_provisioned(id, directory, problem, "start"), t.path()),
+                .None => "none",
+            })
+        }
+        assert_same("problems", expected, std.text.join(mine, "\n"))
+        close_recording(r)?
+        assert fault_of(try start_runner("missing", std.path.join(t.path(), "missing")) { true }).tag == "RunnerNotProvisioned"
+        assert stop_runner("missing", std.path.join(t.path(), "missing"))? == .NotRunning
+    }
+}
+
+test "runner: a runner gets the variables of the TypeScript list and no other" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("hydra-environment")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let names = ["HOME", "HTTPS_PROXY", "HTTP_PROXY", "LANG", "LOGNAME", "NO_PROXY", "PATH", "SHELL", "TERM", "TMPDIR", "TZ", "USER", "http_proxy", "https_proxy", "no_proxy", "LC_ALL", "LC_", "lc_all", "HOMES", "home", "GH_TOKEN", "GITHUB_TOKEN", "HYDRA_HOME", "XLC_ALL", "LD_PRELOAD"]
+        let vars: Vec<str> = []
+        let asked: Vec<(str, std.json.Value)> = []
+        for name in names {
+            vars.push("$name=a=b")
+            asked.push((name.clone(), jstr("a=b")))
+        }
+        let r = recording("runner-environments")?
+        let expected = answer(mut r, "kept", t.path(), "runner-environments", [std.json.encode(from_members(asked))])?
+        let kept: Vec<str> = []
+        for v in runner_vars(vars) {
+            assert v.ends_with("=a=b")
+            kept.push(v[..v.len() - 4].clone())
+        }
+        kept.sort()
+        assert_same("kept", expected, std.json.encode(jstrs(kept)))
+        close_recording(r)?
+    }
+}

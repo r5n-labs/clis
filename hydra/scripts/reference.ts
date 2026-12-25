@@ -1,9 +1,9 @@
 import { generateKeyPairSync } from "node:crypto";
 import fs from "node:fs";
 import { join } from "node:path";
+import { input, inputs, load, loadSource, type Query, query } from "./reference-kit";
+import { runnerQueries } from "./reference-runners";
 
-const [checkout = "", query = "", ...inputs] = process.argv.slice(2);
-const HYDRA_SOURCE = "packages/hydra/src";
 const FILE_LOCK_SOURCE = "packages/core/src/util/file-lock.ts";
 const LOCK = "x.lock";
 const RECORDS_LOCK = "runner-records.lock";
@@ -27,10 +27,6 @@ type Scenario = {
   shape?: "id" | "nothing";
   times?: number;
 };
-
-const load = (path: string) => import(join(checkout, path));
-const loadSource = (path: string) => load(join(HYDRA_SOURCE, path));
-const input = (index: number) => JSON.parse(inputs[index] ?? "null");
 
 function failure(error: unknown): string {
   const { exitCode, hint, message } = error as { exitCode?: number; hint?: string; message: string };
@@ -146,7 +142,8 @@ async function runMinting({ answers, seconds }: Minting) {
   return JSON.stringify({ claims, requests: server.requests, results });
 }
 
-const queries: Record<string, () => Promise<string> | string> = {
+const queries: Record<string, Query> = {
+  ...runnerQueries,
   "config-loads": async () => {
     const { configFailure, loadConfig } = await loadSource("config/load.ts");
     const home = join(process.cwd(), "loads");

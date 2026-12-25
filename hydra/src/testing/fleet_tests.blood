@@ -1,0 +1,73 @@
+namespace hydra
+
+priv const REGISTRATION_TOKEN: str = "fixture-registration-token"
+priv const REMOVAL_TOKEN: str = "fixture-removal-token"
+
+/// A stand-in for the runner's launch script: it notes that it ran and its environment, and stays
+/// until it is ended, its directory is gone or a minute has passed.
+priv const RUN_STAND_IN: str = r#"#!/bin/sh
+echo $$ >> starts
+/usr/bin/env > runner.env
+n=0
+while [ -f run.sh ] && [ $n -lt 300 ]; do sleep 0.2; n=$((n + 1)); done
+"#
+
+/// `RUN_STAND_IN` as a runner that does not end when it is asked to.
+priv const STUBBORN_STAND_IN: str = r#"#!/bin/sh
+trap '' TERM
+echo $$ >> starts
+n=0
+while [ -f run.sh ] && [ $n -lt 300 ]; do sleep 0.2; n=$((n + 1)); done
+"#
+
+/// The environment of `stand_in_programs` with the host's own programs behind the stand-ins.
+priv fn fleet_vars(root: str) -> Vec<str> needs { std.sys.Fs, std.sys.Env, std.sys.Process } fails { std.sys.IoError } {
+    with_var(stand_in_programs(root)?, "PATH", "${std.path.join(root, "bin")}:/usr/bin:/bin")
+}
+
+/// A registered runner in `directory` that `RUN_STAND_IN` plays.
+priv fn plant_runner(directory: str) needs { std.sys.Fs } fails { std.sys.IoError } {
+    put(std.path.join(directory, ".runner"), r#"{"agentId":7,"agentName":"r-1","gitHubUrl":"https://github.com/example/repo"}"#)?
+    put(std.path.join(directory, "run.sh"), RUN_STAND_IN)?
+}
+
+/// Starts `perl` in a process group of its own that takes the name `title` and sleeps for up to a
+/// minute, and returns its pid.
+priv fn spawn_named(root: str, title: str) -> u64 needs { std.sys.Fs, std.sys.Process, std.sys.Clock } fails { std.sys.IoError } {
+    let note = std.path.join(root, "named.pid")
+    std.sys.Fs.remove(note) ?? ()
+    spawn_perl(r#"setpgrp(0, 0); $0 = $ARGV[0]; open(F, ">$ARGV[1].new"); print F $$; close(F); rename("$ARGV[1].new", $ARGV[1]); sleep 60"#, [title.clone(), note.clone()])?
+    let _ = appears(note)
+    std.num.parse_u64(text_at(note)) ?? 0
+}
+
+/// Whether `pid` is listed and has not exited.
+priv fn is_listed(pid: u64) -> bool needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Clock, Child } fails { clikit.Fault } {
+    process_with(list_processes()?, pid).is_some()
+}
+
+/// Ends the process group `pid` that a test started: only when its leader still names `mark`, the
+/// temporary directory of the test, in its command.
+priv fn end_group(pid: u64, mark: str) needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Clock, Child, Groups } fails { clikit.Fault } {
+    let .Some(process) = process_with(list_processes()?, pid) else { return }
+    if !process.command.contains(mark) || process.pgid != pid { return }
+    Groups.signal(pid, SIGKILL) ?? ()
+}
+
+priv const SIGKILL: i32 = 9
+
+/// Groups that belong to another user.
+pub layer Groups.Foreign: Groups {
+    fn signal(_pgid: u64, _sig: i32) fails { std.os.Errno } { fail std.os.Errno { code: std.os.EPERM } }
+    fn reap(_pid: u64) {}
+}
+
+/// `fault` as the reference prints a failure: its tag, message and hint, with `root` left out.
+priv fn told(fault: clikit.Fault, root: str) -> str needs { std.sys.Fs } {
+    plain(std.json.encode(jstrs([fault.tag.clone(), fault.message.clone(), fault.hint.clone()])), root)
+}
+
+/// `text` with the directory `root` named `<root>`, also where its symbolic links are resolved.
+priv fn plain(text: str, root: str) -> str needs { std.sys.Fs } {
+    text.replace(std.sys.Fs.resolve(root) ?? root.clone(), "<root>").replace(root, "<root>")
+}

@@ -10,10 +10,10 @@ priv fn resolve_api_root(value: Option<str>) -> str fails { clikit.Fault } {
     let given: str = value ?? ""
     if given.is_empty() { return DEFAULT_API_ROOT.clone() }
     let read = try std.url.parse(given)
-    let .Ok(url) = read else { fail clikit.fault("Error", "$API_ROOT_ENV is not a URL", API_ROOT_HINT) }
+    let .Ok(url) = read else { fail clikit.fault(EXIT_TAG, "$API_ROOT_ENV is not a URL", API_ROOT_HINT) }
     let secure = url.scheme == "https" || (url.scheme == "http" && (url.host == "127.0.0.1" || url.host == "[::1]"))
     let plain = is_bare_userinfo(url.userinfo) && (url.query ?? "").is_empty() && (url.fragment ?? "").is_empty()
-    if !secure || !plain { fail clikit.fault("Error", "$API_ROOT_ENV is not an API root Hydra may send tokens to", API_ROOT_HINT) }
+    if !secure || !plain { fail clikit.fault(EXIT_TAG, "$API_ROOT_ENV is not an API root Hydra may send tokens to", API_ROOT_HINT) }
     without_last_slashes(url.href())
 }
 

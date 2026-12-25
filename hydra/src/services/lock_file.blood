@@ -1,7 +1,14 @@
 namespace hydra
 
-/// How long a command waits for a lock another process holds.
+/// How long a command waits for a lock of the config or the records that another process holds.
 pub const LOCK_TIMEOUT_NS: u64 = 10_000_000_000
+
+pub const RUNNER_LOCKED_TAG: str = "RunnerLocked"
+priv const RECORDS_LOCK_FILE: str = "runner-records.lock"
+priv const RUNNER_LOCK_FILE: str = ".hydra.lock"
+priv const RUNNER_LOCK_TIMEOUT_NS: u64 = 15_000_000_000
+priv const DOWNLOAD_LOCK_TIMEOUT_NS: u64 = 5_000_000_000
+priv const LOCK_POLL_MS: i64 = 50
 
 /// The last line of a lock file whose writer also holds a `flock` on it.
 priv const FLOCK_MARK: str = "\nflock\n"
@@ -17,6 +24,16 @@ pub struct LockPolicy {
     pub stale_ms: i64
     pub guard_stale_ms: i64
     pub poll_ms: i64
+}
+
+/// The lock file that serialises changes to the runner records of `home`.
+priv fn records_lock_path(home: str) -> str {
+    std.path.join(home, RECORDS_LOCK_FILE)
+}
+
+/// The lock file that serialises saves of the config file `target`.
+priv fn config_lock_path(target: str) -> str {
+    "$target.lock"
 }
 
 /// A lock file as one look at it found it; `flocked` tells whether a marked one has a live holder.
@@ -125,10 +142,14 @@ priv fn break_stale_lock(path: str, policy: LockPolicy) -> bool needs { std.sys.
 /// it turns out to be held after all.
 priv fn remove_judged(path: str, judged: SeenLock, policy: LockPolicy) -> bool needs { std.sys.Fs, std.sys.Clock } fails { std.sys.IoError } {
     let .Some(current) = inspect_lock(path)? else { return true }
-    if current.inode != judged.inode || current.modified_ns != judged.modified_ns || current.content != judged.content { return true }
+    if !is_same_lock(current, judged) { return true }
     if !is_abandoned(current, policy.stale_ms) { return false }
     remove_present(path)?
     true
+}
+
+priv fn is_same_lock(a: SeenLock, b: SeenLock) -> bool {
+    a.inode == b.inode && a.modified_ns == b.modified_ns && a.content == b.content
 }
 
 /// Removes the guards of lock files that are no longer at `path`.
@@ -196,4 +217,160 @@ priv fn lock_key(seen: SeenLock) -> str {
 priv fn remove_present(path: str) needs { std.sys.Fs } fails { std.sys.IoError } {
     let removed = try std.sys.Fs.remove(path)
     if removed is .Err(e) && !(e.kind is .NotFound) { fail e.clone() }
+}
+
+/// The lock of a runner, which this process created; `release_runner_lock` gives it back.
+pub linear struct RunnerLock {
+    path: str
+    token: str
+}
+
+/// Takes the lock of the runner `id` in `directory`, which start and stop hold while they read and
+/// write its pid file. The file names its holder by pid, as the TypeScript Hydra writes and judges
+/// it: it is abandoned once that process is gone, or started after the file was written. Fails
+/// `RunnerLocked` when another process still holds it after 15 seconds.
+priv fn acquire_runner_lock(id: str, directory: str) -> RunnerLock needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Clock, std.sys.Random, Child } fails { clikit.Fault } {
+    let path = std.path.join(directory, RUNNER_LOCK_FILE)
+    let deadline = std.sys.Clock.now() + RUNNER_LOCK_TIMEOUT_NS
+    let judge = HolderJudge {}
+    loop {
+        if create_owned(path)? is .Some(token) { return RunnerLock { path, token: token.clone() } }
+        if break_owned(path, mut judge)? { continue }
+        if std.sys.Clock.now() >= deadline {
+            fail clikit.fault(RUNNER_LOCKED_TAG, "Another Hydra process holds the lock of runner $id ($path)", "Retry once it finishes; delete the lock file only when no Hydra command or supervisor is running")
+        }
+        std.sys.Clock.sleep(std.time.millis(LOCK_POLL_MS))
+    }
+}
+
+/// Removes the lock file, unless another process took it over meanwhile.
+priv fn release_runner_lock(move lock: RunnerLock) needs { std.sys.Fs } {
+    let RunnerLock { path, token } = move lock
+    remove_owned(path, token)
+}
+
+priv fn remove_owned(path: str, token: str) needs { std.sys.Fs } {
+    if (std.sys.Fs.read_text(path) ?? "") == token { std.sys.Fs.remove(path) ?? () }
+}
+
+/// Creates the file at `path` with this process as its holder and returns its content, or `.None`
+/// when something stands there. The content is written beside it and linked into place, so nobody
+/// sees a lock file that does not name its holder yet.
+priv fn create_owned(path: str) -> Option<str> needs { std.sys.Fs, std.sys.Process, std.sys.Random } fails { clikit.Fault } {
+    let pid = std.sys.Process.pid()
+    let linked: Result<str, std.sys.IoError> = try {
+        let token = "$pid\n${new_owner(path)?}\n"
+        let staging = "$path.$pid.${new_owner(path)?}"
+        link_new(staging, path, token)?
+        token
+    }
+    match linked {
+        .Ok(token) => .Some(token.clone()),
+        .Err(e) => if e.kind is .Exists { .None } else { fail file_fault("take the lock $path", e) },
+    }
+}
+
+/// Writes `content` to the new file `staging`, links it to `path`, and removes `staging` again.
+priv fn link_new(staging: str, path: str, content: str) needs { std.sys.Fs } fails { std.sys.IoError } {
+    let fd = std.sys.Fs.open_mode_os(std.path.OsPath.from_str(staging), .CreateNew, LOCK_FILE_MODE)?
+    defer std.sys.Fs.remove(staging) ?? ()
+    let written = try std.sys.Fs.write_all(fd, std.bytes.of_str(content))
+    std.sys.Fs.close_quiet(move fd)
+    written?
+    std.sys.Fs.link_os(std.path.OsPath.from_str(staging), std.path.OsPath.from_str(path))?
+}
+
+/// Whether holders are gone, as far as one waiting command has found out: listing the processes of
+/// the host is slow, so it asks once for each file it sees.
+priv struct HolderJudge {
+    judged: Vec<(str, bool)> = []
+}
+
+/// Whether the process that `seen` names as its holder is gone.
+priv fn is_holder_gone(mut judge: HolderJudge, seen: SeenLock) -> bool needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Clock, Child } fails { clikit.Fault } {
+    let .Some(pid) = read_pid_text(seen.content.split("\n")[0]) else { return true }
+    if !pid_answers(pid) { return true }
+    let file = "${seen.modified_ns}\n${seen.content}"
+    for known in judge.judged {
+        if known.0 == file { return known.1 }
+    }
+    let list = list_processes()?
+    let gone = match process_with(list, pid) {
+        .Some(process) => started_after(process, seen.modified_ns / NS_PER_MS, list.listed_ms),
+        .None => false,
+    }
+    judge.judged.push((file, gone))
+    gone
+}
+
+/// Whether the lock file at `path` was abandoned by its holder and is gone now. The steps and the
+/// names of the guards are those of `break_stale_lock`; a guard too names its holder.
+priv fn break_owned(path: str, mut judge: HolderJudge) -> bool needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Clock, std.sys.Random, Child } fails { clikit.Fault } {
+    let .Some(judged) = seen_lock(path) else { return false }
+    if !is_holder_gone(mut judge, judged)? { return false }
+    let key = lock_key(judged)
+    let passed: Vec<SeenLock> = []
+    let guard: (str, str) = loop {
+        let guard_path = "$path$GUARD_INFIX$key-${passed.len()}"
+        if create_owned(guard_path)? is .Some(token) { break (guard_path, token.clone()) }
+        let .Some(holder) = seen_lock(guard_path) else { return false }
+        if !is_holder_gone(mut judge, holder)? { return false }
+        passed.push(holder)
+    }
+    let broken = try remove_abandoned(path, judged, mut judge)
+    remove_owned(guard.0, guard.1)
+    if !broken? { return false }
+    for i in 0..passed.len() {
+        let old = "$path$GUARD_INFIX$key-$i"
+        if seen_lock(old) is .Some(current) && is_same_lock(current, passed[i]) { remove_broken(old)? }
+    }
+    true
+}
+
+/// Removes the lock file at `path` if it still is the one that was `judged` abandoned; `false` when
+/// it turns out to be held after all.
+priv fn remove_abandoned(path: str, judged: SeenLock, mut judge: HolderJudge) -> bool needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Clock, Child } fails { clikit.Fault } {
+    let .Some(current) = seen_lock(path) else { return true }
+    if !is_same_lock(current, judged) { return true }
+    if !is_holder_gone(mut judge, current)? { return false }
+    remove_broken(path)?
+    true
+}
+
+priv fn remove_broken(path: str) needs { std.sys.Fs } fails { clikit.Fault } {
+    let removed = try remove_present(path)
+    if removed is .Err(e) { fail file_fault("break the abandoned lock $path", e) }
+}
+
+/// The lock file at `path`, or `.None` when there is none that can be read.
+priv fn seen_lock(path: str) -> Option<SeenLock> needs { std.sys.Fs } {
+    let seen: Option<Option<SeenLock>> = try inspect_lock(path)
+    seen ?? .None
+}
+
+/// The lock directory of a download; `release_download_lock` gives it back.
+pub linear struct DownloadLock {
+    path: str
+}
+
+/// Takes the lock directory that serialises the publication of runner `version` in `shared`. The
+/// TypeScript Hydra makes the same directory and holds it as briefly, so neither ever breaks one.
+priv fn acquire_download_lock(shared: str, version: str) -> DownloadLock needs { std.sys.Fs, std.sys.Clock } fails { clikit.Fault } {
+    let path = std.path.join(shared, ".github-$version.lock")
+    let deadline = std.sys.Clock.now() + DOWNLOAD_LOCK_TIMEOUT_NS
+    loop {
+        match (try std.sys.Fs.create_dir(path)) {
+            .Ok(_) => return DownloadLock { path },
+            .Err(e) => if !(e.kind is .Exists) { fail file_fault("lock the runner download", e) },
+        }
+        if std.sys.Clock.now() >= deadline {
+            fail clikit.fault(EXIT_TAG, "Runner download is locked: $path", "Retry after other Hydra downloads finish; remove a stale lock only when no download is running")
+        }
+        std.sys.Clock.sleep(std.time.millis(LOCK_POLL_MS))
+    }
+}
+
+priv fn release_download_lock(move lock: DownloadLock) needs { std.sys.Fs } {
+    let DownloadLock { path } = move lock
+    std.sys.Fs.remove_tree(path) ?? ()
 }

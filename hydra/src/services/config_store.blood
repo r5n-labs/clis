@@ -32,7 +32,7 @@ priv fn io_text(kind: std.sys.IoKind, path: str) -> str {
 priv fn set_config_key(home: str, key: str, value: std.json.Value) needs { std.sys.Fs, std.sys.Clock, std.sys.Random } fails { clikit.Fault } {
     let path = state_paths(home).config
     let target = save_target(path)
-    let lock_path = "$target.lock"
+    let lock_path = config_lock_path(target)
     let held: Option<HeldLock> = try {
         std.sys.Fs.make_dir_all(parent_of(target))?
         acquire_lock(lock_path, SAVE_LOCK)?

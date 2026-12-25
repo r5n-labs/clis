@@ -7,7 +7,6 @@ pub enum GitHubTarget {
     Org { org: str },
 }
 
-pub const INVALID_URL_TAG: str = "Error"
 priv const GIT_SUFFIX: str = ".git"
 
 /// Reads a repository or organisation URL of github.com.
@@ -34,7 +33,7 @@ priv fn parse_github_url(url: str) -> GitHubTarget fails { clikit.Fault } {
 }
 
 priv fn url_fault(message: str) -> clikit.Fault {
-    clikit.fault(INVALID_URL_TAG, message, "")
+    clikit.fault(ERROR_TAG, message, "")
 }
 
 priv fn without_git_suffix(segment: str) -> str {
