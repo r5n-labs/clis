@@ -1,0 +1,197 @@
+namespace hydra
+
+/// The JSON list of `cases`, as a query of `scripts/reference.ts` takes it.
+priv fn cases_json(cases: [str]) -> str {
+    std.json.encode(jstrs(cases))
+}
+
+/// A failure as `scripts/reference.ts` writes one: its message, hint and exit code.
+priv fn fault_line(f: clikit.Fault) -> str {
+    std.json.encode(jlist([jstr(f.message), jstr(f.hint), jnum(f.code.to_u64())]))
+}
+
+priv const LOAD_CASES: [str; 48] = [
+    r#"{}"#,
+    r#"[]"#,
+    r#"{"profiles":null}"#,
+    r#"{"profiles":[]}"#,
+    r#"{"profiles":{"main":"x"}}"#,
+    r#"{"profiles":{"main":{}}}"#,
+    r#"{"profiles":{"main":{"url":"u","name":"r","directory":"d","os":"osx","provider":"github"}}}"#,
+    r#"{"profiles":{"main":{"url":" \u00a0","name":"r","directory":"d","os":"osx","provider":"github"}}}"#,
+    r#"{"profiles":{"main":{"url":"u","name":"a\\b","directory":"d","os":"osx","provider":"github"}}}"#,
+    r#"{"profiles":{"main":{"url":"u","name":"a\u0000","directory":"d","os":"osx","provider":"github"}}}"#,
+    r#"{"profiles":{"main":{"url":"u","name":"r","directory":"","os":"osx","provider":"github"}}}"#,
+    r#"{"profiles":{"main":{"url":"u","name":"r","directory":"d","os":"OSX","provider":"github"}}}"#,
+    r#"{"profiles":{"main":{"url":"u","name":"r","directory":"d","os":"osx","provider":"gitlab"}}}"#,
+    r#"{"profiles":{"main":{"url":"u","name":"r","directory":"d","os":"osx","provider":"github","labels":["a"]}}}"#,
+    r#"{"profiles":{"main":{"url":"u","name":"r","directory":"d","os":"osx","provider":"github","runnerGroup":null}}}"#,
+    r#"{"profiles":{"main":{"url":"u","name":"r","directory":"d","os":"osx","provider":"github","numberOfMachines":0}}}"#,
+    r#"{"profiles":{"main":{"url":"u","name":"r","directory":"d","os":"osx","provider":"github","numberOfMachines":9007199254740992}}}"#,
+    r#"{"profiles":{"main":{"url":"u","name":"r","directory":"d","os":"osx","provider":"github","numberOfMachines":"2"}}}"#,
+    r#"{"profiles":{"main":{"url":"u","name":"r","directory":"d","os":"osx","provider":"github","numberOfMachines":2.0}}}"#,
+    r#"{"profiles":{"main":{"url":"u","name":"r","directory":"d","os":"osx","provider":"github","run":1}}}"#,
+    r#"{"profiles":{"main":{"url":"u","name":"r","directory":"d","os":"osx","provider":"github","jobHooks":[]}}}"#,
+    r#"{"defaultProfile":1,"profiles":{"main":1}}"#,
+    r#"{"cleanup":[]}"#,
+    r#"{"cleanup":{"auto":"no"}}"#,
+    r#"{"cleanup":{"intervalHours":null}}"#,
+    r#"{"cleanup":{"targets":["logs","cache"]}}"#,
+    r#"{"cleanup":{"targets":["logs","work","shared"],"lastRun":"now"}}"#,
+    r#"{"credentials":{}}"#,
+    r#"{"credentials":{"mode":"token"}}"#,
+    r#"{"credentials":{"mode":"gh","appId":1}}"#,
+    r#"{"credentials":{"mode":"app","appId":1,"installationId":2,"privateKeyPath":"app.pem"}}"#,
+    r#"{"credentials":{"mode":"app","appId":1.5,"installationId":2,"privateKeyPath":"/app.pem"}}"#,
+    r#"{"credentials":{"mode":"app","appId":1,"privateKeyPath":"/app.pem"}}"#,
+    r#"{"alerts":{}}"#,
+    r#"{"alerts":{"slack":{}}}"#,
+    r#"{"alerts":{"discord":{"webhookFile":"hook"}}}"#,
+    r#"{"alerts":{"discord":{"webhookFile":"/hook","channelId":"1"}}}"#,
+    r#"{"alerts":{"discord":{"botTokenFile":"/token","channelId":"12"}}}"#,
+    r#"{"alerts":{"discord":{"channelId":"1234567890123456"}}}"#,
+    r#"{"alerts":{"command":{"argv":["notify"]}}}"#,
+    r#"{"alerts":{"command":{"argv":["/notify","a\u200bb"]}}}"#,
+    r#"{"runners":{}}"#,
+    r#"{"runners":[1]}"#,
+    r#"{"runners":[{"id":"..","profile":"p","directory":"/d"}]}"#,
+    r#"{"runners":[{"id":"a","profile":"p"}]}"#,
+    r#"{"runners":[{"id":"a","profile":"p","directory":"/d","agentId":-1}]}"#,
+    r#"{"runners":[{"id":"a","profile":"p","directory":"/d","desired":"paused"}]}"#,
+    r#"{"runners":[{"id":"a","profile":"p","directory":"/d","createdAt":5}]}"#,
+]
+
+test "config: every accepted and refused config.json reads as TypeScript reads it" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("hydra-rules")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let mine: Vec<str> = []
+        for text in LOAD_CASES {
+            let line: str = match (try parse_config("/srv/state", text)) {
+                .Ok(_) => "\"ok\"",
+                .Err(f) => fault_line(f).replace("/srv/state", "<home>"),
+            }
+            mine.push(line)
+        }
+        let r = recording("config-loads")?
+        assert_same("config-loads", answer(mut r, "config-loads", t.path(), "config-loads", [cases_json(LOAD_CASES)])?, std.text.join(mine, "\n"))
+        close_recording(r)?
+    }
+}
+
+priv const HOOK_CASES: [str; 16] = [
+    r#"{}"#,
+    r#"{"dns":{"hosts":["ghe.example.com"],"timeoutSeconds":30},"workspaceCleanup":{"enabled":true,"keepToolCache":false}}"#,
+    r#"[]"#,
+    r#"null"#,
+    r#"{"sleep":{}}"#,
+    r#"{"dns":{"retries":3}}"#,
+    r#"{"dns":{"enabled":"yes"}}"#,
+    r#"{"dns":{"hosts":[]}}"#,
+    r#"{"dns":{"hosts":["-bad.example"]}}"#,
+    r#"{"dns":{"hosts":["a b"]}}"#,
+    r#"{"dns":{"hosts":["$(reboot)"]}}"#,
+    r#"{"dns":{"timeoutSeconds":0}}"#,
+    r#"{"dns":{"timeoutSeconds":1.5}}"#,
+    r#"{"workspaceCleanup":1}"#,
+    r#"{"workspaceCleanup":{"keepToolCache":null}}"#,
+    r#"{"workspaceCleanup":{"enabled":0}}"#,
+]
+
+test "config: job hook settings resolve as in TypeScript" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("hydra-rules")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let mine: Vec<str> = []
+        for text in HOOK_CASES {
+            let line: str = match (try resolve_job_hooks(parse_json(text))) {
+                .Ok(hooks) => std.json.encode(job_hooks_json(hooks)),
+                .Err(f) => fault_line(f),
+            }
+            mine.push(line)
+        }
+        let r = recording("job-hook-settings")?
+        assert_same("job-hook-settings", answer(mut r, "job-hook-settings", t.path(), "job-hook-settings", [cases_json(HOOK_CASES)])?, std.text.join(mine, "\n"))
+        close_recording(r)?
+    }
+}
+
+priv const PREFIX_CASES: [str; 9] = ["web-1.a_b", "9lives", "", "-web", ".web", "a b", "web/1", "wéb", "a\n"]
+priv const COUNT_CASES: [str; 24] = ["3", " 4 ", "2.0", "1e1", "0x10", "0b11", "0o17", "+5", "\u{a0}6\n", "0", "", " ", "1.5", "-1", "abc", "1e", "Infinity", "9007199254740991", "9007199254740992", "0x", "+0x1", "1_000", ".5e1", "5."]
+
+test "config: runner name prefixes and counts are accepted as in TypeScript" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("hydra-rules")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let prefixes: Vec<str> = []
+        for text in PREFIX_CASES {
+            prefixes.push(match (try parse_runner_prefix(text)) {
+                .Ok(prefix) => quoted(prefix),
+                .Err(f) => fault_line(f),
+            })
+        }
+        let counts: Vec<str> = []
+        for text in COUNT_CASES {
+            counts.push(match (try parse_runner_count(text)) {
+                .Ok(count) => "$count",
+                .Err(f) => fault_line(f),
+            })
+        }
+        let r = recording("runner-options")?
+        assert_same("prefixes", answer(mut r, "prefixes", t.path(), "runner-prefixes", [cases_json(PREFIX_CASES)])?, std.text.join(prefixes, "\n"))
+        assert_same("counts", answer(mut r, "counts", t.path(), "runner-counts", [cases_json(COUNT_CASES)])?, std.text.join(counts, "\n"))
+        close_recording(r)?
+    }
+}
+
+/// `text` as a JSON string.
+priv fn quoted(text: str) -> str {
+    std.json.encode(jstr(text))
+}
+
+/// Words of a command line and the value of `HYDRA_HOME`, `""` for one that is not set.
+priv fn home_cases() -> Vec<(Vec<str>, str)> {
+    [
+        (["status", "--json"], ""),
+        (["status"], "/srv/fleet/./hydra/../hydra/"),
+        (["start", "--home", "/srv/a", "web"], "/srv/b"),
+        (["--home=/srv//c/", "status"], ""),
+        (["run", "--", "--home", "/srv/x"], ""),
+        (["--home", "/a", "--home=/b"], ""),
+        (["--home"], ""),
+        (["--home="], ""),
+        (["--home", "--json"], "/srv/b"),
+        (["--home", "relative"], ""),
+        (["status"], "relative/home"),
+        (["--home", "/", "status"], ""),
+        (["--homely", "/x"], ""),
+    ]
+}
+
+test "home: --home, HYDRA_HOME and the default resolve as in TypeScript" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("hydra-rules")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let asked: Vec<std.json.Value> = []
+        let mine: Vec<str> = []
+        for c in home_cases() {
+            let env_home: Option<str> = if c.1.is_empty() { .None } else { .Some(c.1.clone()) }
+            asked.push(from_members([("args", jstrs(c.0)), ("home", jopt(env_home))]))
+            let line: str = match (try resolve_home(c.0, env_home, "/home/ada")) {
+                .Ok(found) => {
+                    let source = match found.source {
+                        .Default => "default",
+                        .Environment => "environment",
+                        .Flag => "flag",
+                    }
+                    std.json.encode(jlist([jstr(found.home), jstr(source), jstrs(found.args)]))
+                },
+                .Err(f) => fault_line(f),
+            }
+            mine.push(line)
+        }
+        let r = recording("homes")?
+        assert_same("homes", answer(mut r, "homes", t.path(), "homes", [std.json.encode(jlist(move asked))])?, std.text.join(mine, "\n"))
+        close_recording(r)?
+    }
+}

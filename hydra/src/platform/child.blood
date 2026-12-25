@@ -1,0 +1,110 @@
+namespace hydra
+
+/// The environment of the processes Hydra starts; tests substitute it.
+pub service Child default Child.Live {
+    /// The child environment as `KEY=VALUE` words, or `.None` to inherit this process's own.
+    fn env() -> Option<Vec<str>>;
+}
+
+/// Children inherit this process's environment.
+pub layer Child.Live: Child {
+    fn env() -> Option<Vec<str>> { .None }
+}
+
+/// Children get exactly `vars`, and programs are looked up on the `PATH` among them.
+pub layer Child.Fixed(move vars: Vec<str>): Child {
+    fn env() -> Option<Vec<str>> { .Some(vars.clone()) }
+}
+
+priv const MISSING_PATH_DIR: str = "/nonexistent"
+
+/// How a finished command ended; `code` is -1 when a signal or its time limit ended it.
+pub struct Ran {
+    pub code: i64
+    pub stdout: str
+    pub stderr: str
+    pub timed_out: bool
+}
+
+/// The environment children start with, as `KEY=VALUE` words.
+priv fn child_vars() -> Vec<str> needs { std.sys.Env, Child } {
+    if Child.env() is .Some(vars) { return vars }
+    let out: Vec<str> = []
+    for e in std.sys.EnvMap.entries_bytes(std.sys.Env.snapshot()) {
+        out.push("${std.text.from_utf8_lossy(e.key.view_of())}=${std.text.from_utf8_lossy(e.value.view_of())}")
+    }
+    out
+}
+
+/// The value of `name` in the children's environment.
+priv fn child_var(name: str) -> Option<str> needs { std.sys.Env, Child } {
+    if Child.env().is_none() { return std.sys.Env.var(name) }
+    var_in(child_vars(), name)
+}
+
+/// The value of `name` among the `KEY=VALUE` words `vars`.
+priv fn var_in(vars: [str], name: str) -> Option<str> {
+    let prefix = "$name="
+    for v in vars {
+        if v.starts_with(prefix) { return .Some(v[prefix.len()..].clone()) }
+    }
+    .None
+}
+
+/// `vars` with `name` set to `value`.
+priv fn with_var(vars: [str], name: str, value: str) -> Vec<str> {
+    let out = without_var(vars, name)
+    out.push("$name=$value")
+    out
+}
+
+/// `vars` without `name`.
+priv fn without_var(vars: [str], name: str) -> Vec<str> {
+    let prefix = "$name="
+    let out: Vec<str> = []
+    for v in vars {
+        if !v.starts_with(prefix) { out.push(v.clone()) }
+    }
+    out
+}
+
+/// Where `program` stands on the children's `PATH`; the bare name when children inherit ours. One
+/// that is missing from a substituted `PATH` gives a path that does not exist, so it fails to start
+/// instead of being found on this process's `PATH`.
+priv fn program_path(program: str) -> str needs { std.sys.Fs, Child } {
+    let .Some(vars) = Child.env() else { return program.clone() }
+    if program.contains("/") { return program.clone() }
+    let path: str = var_in(vars, "PATH") ?? ""
+    let made = try std.sys.EnvMap.from([("PATH", path)])
+    let .Ok(lookup) = made else { return program.clone() }
+    let found: Option<str> = provide { std.sys.Env.Fixed(lookup) } {
+        std.sys.which_for(std.path.PathFlavor.Posix, program, std.sys.WhichMode.BinaryOnly)
+    }
+    found ?? std.path.join(MISSING_PATH_DIR, program)
+}
+
+/// The command `program <args>` in `cwd` with the environment `vars`, or the children's own when
+/// `.None`. An empty `cwd` is this process's.
+priv fn child_command(program: str, args: [str], cwd: str, vars: Option<Vec<str>>) -> std.sys.Command needs { std.sys.Fs, Child } {
+    let cmd = std.sys.command(program_path(program))
+    for a in args {
+        cmd.args.push(a.clone())
+    }
+    if !cwd.is_empty() { cmd.cwd = cwd.clone() }
+    cmd.env = if vars.is_some() { vars.clone() } else { Child.env() }
+    cmd
+}
+
+/// Runs `cmd` and returns how it ended; fails only when it cannot be started.
+priv fn run_command(cmd: std.sys.Command) -> Ran needs { std.sys.Process } fails { std.sys.IoError } {
+    let out = std.sys.Process.run_status(cmd)?
+    Ran { code: exit_code(out.status), stdout: out.stdout.clone(), stderr: out.stderr.clone(), timed_out: out.timed_out }
+}
+
+/// The exit code of `status`, or -1 for a process a signal ended.
+priv fn exit_code(status: std.sys.Exit) -> i64 {
+    match status {
+        .Code { code } => code.to_i64(),
+        _ => -1,
+    }
+}

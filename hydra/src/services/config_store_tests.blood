@@ -89,7 +89,7 @@ test "config: a save waits at most 10 seconds for the save lock" {
         let home = std.sys.Fs.resolve(t.path())?
         let path = std.path.join(home, "config.json")
         put(path, "{}")?
-        let fd = hold("$path.lock")?
+        let lock = hold("$path.lock")?
         provide { std.sys.Clock.Test } {
             let f = fault_of(try set_config_key(home, "runners", jstrs([])))
             assert f.tag == "ConfigError"
@@ -97,10 +97,10 @@ test "config: a save waits at most 10 seconds for the save lock" {
             assert f.hint == "Check that $home is writable and that no other process is saving the file"
             assert std.sys.Clock.Test.reading() >= LOCK_TIMEOUT_NS
         }
-        std.sys.Fs.close_quiet(move fd)
+        release_lock(move lock)
         assert text_at(path) == "{}"
         set_config_key(home, "runners", jstrs([]))?
-        assert std.sys.Fs.exists("$path.lock")?
+        assert !std.sys.Fs.exists("$path.lock")?
     }
 }
 

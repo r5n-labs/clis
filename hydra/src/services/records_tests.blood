@@ -111,42 +111,42 @@ test "config: a records update fails ConfigLocked after 10 seconds behind anothe
         defer std.r#test.TempDir.close_quiet(move t)
         let home = t.path()
         let lock = records_lock_path(home)
-        let fd = hold(lock)?
+        let held = hold(lock)?
         provide { std.sys.Clock.Test } {
             let f = fault_of(try record_runner(home, sample_record("web", "a")))
             assert f.tag == "ConfigLocked"
             assert f.message == "Another Hydra command holds the config lock $lock"
-            assert f.hint == "Retry once it finishes"
+            assert f.hint == "Retry once it finishes; delete the lock only when no Hydra command is running"
             assert std.sys.Clock.Test.reading() >= LOCK_TIMEOUT_NS
         }
-        std.sys.Fs.close_quiet(move fd)
+        release_lock(move held)
         assert !std.sys.Fs.exists(std.path.join(home, "config.json"))?
     }
 }
 
-test "config: a lock file left behind by a process that exited never blocks" {
-    provide { std.sys.Host } {
-        let t = std.r#test.TempDir.with_prefix("hydra-records")?
-        defer std.r#test.TempDir.close_quiet(move t)
-        let home = t.path()
-        let lock = records_lock_path(home)
-        put(lock, "{\"owner\":\"a command that died\"}")?
-        provide { std.sys.Clock.Test } {
-            record_runner(home, sample_record("web", "a"))?
-            assert std.sys.Clock.Test.reading() < LOCK_TIMEOUT_NS
-        }
-        assert record_keys(home) == ["web/a"]
-        assert std.sys.Fs.exists(lock)?
+priv const CONTENDED_RECORDS: u64 = 40
+
+/// Records runners in `home` while the TypeScript Hydra records as many, and asserts that both
+/// kept every one; only while recording, because it runs the TypeScript code.
+priv fn assert_none_lost(r: Recording, home: str) needs { std.sys.Fs, std.sys.Clock, std.sys.Process, std.sys.Random } fails { clikit.Fault, std.sys.IoError } {
+    std.sys.Fs.make_dir_all(home)?
+    spawn_background(home, [r.reference.clone(), "record-many", "$CONTENDED_RECORDS"])?
+    assert appears(std.path.join(home, "typescript.ready"))
+    for i in 0..CONTENDED_RECORDS {
+        record_runner(home, sample_record("blood", "$i"))?
     }
+    assert appears(std.path.join(home, "typescript.done"))
+    assert (load_config(home)?).runners.len() == 2 * CONTENDED_RECORDS
+    assert names_in(home)? == ["config.json", "typescript.done", "typescript.ready"]
 }
 
-/// Another process that holds `runner-records.lock` for half a second, writes a record of its
-/// own into `config.json` meanwhile, marks that it is done and then releases the lock.
-priv const RECORDING_HOLDER: str = r#"use Fcntl qw(:flock); my ($lock, $config, $ready, $released) = @ARGV; open(my $l, '<', $lock) or die; flock($l, LOCK_EX) or die; open(my $r, '>', $ready) or die; close($r); select(undef, undef, undef, 0.5); open(my $c, '>', $config) or die; print $c '{"profiles":{},"runners":[{"id":"other","profile":"web","directory":"/srv/runners/other"}]}'; close($c); open(my $d, '>', $released) or die; close($d); close($l);"#
+/// Another process that takes `runner-records.lock` as Hydra does, holds it for half a second,
+/// writes a record of its own into `config.json` meanwhile, marks that it is done and then
+/// releases the lock.
+priv const RECORDING_HOLDER: str = r#"use Fcntl qw(:DEFAULT :flock); my ($lock, $config, $ready, $released) = @ARGV; sysopen(my $l, $lock, O_CREAT | O_EXCL | O_RDWR) or die; flock($l, LOCK_EX) or die; syswrite($l, "other\nflock\n"); open(my $r, '>', $ready) or die; close($r); select(undef, undef, undef, 0.5); open(my $c, '>', $config) or die; print $c '{"profiles":{},"runners":[{"id":"other","profile":"web","directory":"/srv/runners/other"}]}'; close($c); open(my $d, '>', $released) or die; close($d); unlink($lock); close($l);"#
 
-/// Another process that holds `runner-records.lock`, then replaces the file with a new one that
-/// it also locks, releases the old one, and holds the new one for half a second more.
-priv const REPLACING_HOLDER: str = r#"use Fcntl qw(:flock); my ($lock, $ready, $released) = @ARGV; open(my $x, '<', $lock) or die; flock($x, LOCK_EX) or die; open(my $r, '>', $ready) or die; close($r); select(undef, undef, undef, 0.3); open(my $t, '>', "$lock.new") or die; close($t); rename("$lock.new", $lock) or die; open(my $y, '<', $lock) or die; flock($y, LOCK_EX) or die; close($x); select(undef, undef, undef, 0.5); open(my $d, '>', $released) or die; close($d); close($y);"#
+/// Another process that takes `runner-records.lock` as Hydra does and dies without giving it back.
+priv const DYING_HOLDER: str = r#"use Fcntl qw(:DEFAULT :flock); my ($lock, $ready) = @ARGV; sysopen(my $l, $lock, O_CREAT | O_EXCL | O_RDWR) or die; flock($l, LOCK_EX) or die; syswrite($l, "other\nflock\n"); open(my $r, '>', $ready) or die; close($r); select(undef, undef, undef, 0.3); kill 'KILL', $$;"#
 
 test "config: a records update waits for another process's lock and keeps the record it wrote" {
     provide { std.sys.Host } {
@@ -156,58 +156,52 @@ test "config: a records update waits for another process's lock and keeps the re
         let lock = records_lock_path(home)
         let ready = std.path.join(home, "ready")
         let released = std.path.join(home, "released")
-        put(lock, "")?
         spawn_perl(RECORDING_HOLDER, [lock.clone(), std.path.join(home, "config.json"), ready.clone(), released.clone()])?
         assert appears(ready)
         record_runner(home, sample_record("web", "web-1"))?
         assert std.sys.Fs.exists(released)?
         assert record_keys(home) == ["web/other", "web/web-1"]
+        assert !std.sys.Fs.exists(lock)?
     }
 }
 
-test "config: a lock file replaced while a records update waits is locked again" {
+test "config: a records update goes on as soon as the process that held the lock is killed" {
     provide { std.sys.Host } {
         let t = std.r#test.TempDir.with_prefix("hydra-records")?
         defer std.r#test.TempDir.close_quiet(move t)
         let home = t.path()
         let lock = records_lock_path(home)
         let ready = std.path.join(home, "ready")
-        let released = std.path.join(home, "released")
-        put(lock, "")?
-        spawn_perl(REPLACING_HOLDER, [lock.clone(), ready.clone(), released.clone()])?
+        spawn_perl(DYING_HOLDER, [lock.clone(), ready.clone()])?
         assert appears(ready)
         record_runner(home, sample_record("web", "web-1"))?
-        assert std.sys.Fs.exists(released)?
         assert record_keys(home) == ["web/web-1"]
+        assert !std.sys.Fs.exists(lock)?
     }
 }
 
-test "config: a lock file this user cannot write still serialises a records update" {
+test "config: the records two TypeScript or Blood commands save are the same document" {
     provide { std.sys.Host } {
         let t = std.r#test.TempDir.with_prefix("hydra-records")?
         defer std.r#test.TempDir.close_quiet(move t)
-        let home = t.path()
-        let lock = records_lock_path(home)
-        put(lock, "")?
-        chmod("0444", lock)?
-        record_runner(home, sample_record("web", "a"))?
-        assert record_keys(home) == ["web/a"]
-        assert mode_at(lock) == 0o444
-    }
-}
-
-test "config: a records update marks its lock file as fresh" {
-    provide { std.sys.Host } {
-        let t = std.r#test.TempDir.with_prefix("hydra-records")?
-        defer std.r#test.TempDir.close_quiet(move t)
-        let home = t.path()
-        let lock = records_lock_path(home)
-        put(lock, "")?
-        let epoch = std.time.Timestamp { ns: 0 }
-        std.sys.Fs.set_times(lock, .At { value: epoch }, .At { value: epoch })?
-        assert (std.sys.Fs.stat(lock)?).modified == epoch
-        record_runner(home, sample_record("web", "a"))?
-        assert (std.sys.Fs.stat(lock)?).modified.ns > 0
+        let mine = std.path.join(t.path(), "blood")
+        let theirs = std.path.join(t.path(), "typescript")
+        for home in [mine.clone(), theirs.clone()] {
+            put(std.path.join(home, "config.json"), "{\n  \"note\": \"keep\",\n  \"profiles\": {}\n}\n")?
+        }
+        let first = sample_record("web", "web-1")
+        let second = sample_record("ci", "web-1")
+        let r = recording("records-saved")?
+        let expected = answer(mut r, "config.json", theirs, "record-runners", [std.json.encode(record_json(first)), std.json.encode(record_json(second))])?
+        record_runner(mine, first)?
+        record_runner(mine, second)?
+        set_desired_state(mine, "web", ["web-1"], .Stopped)?
+        second.agent_id = .Some(77)
+        record_runner(mine, second)?
+        drop_runner_records(mine, "ci", ["gone"])?
+        assert_same("config.json", expected, text_at(std.path.join(mine, "config.json")))
+        if is_live(r) { assert_none_lost(r, std.path.join(t.path(), "both"))? }
+        close_recording(r)?
     }
 }
 

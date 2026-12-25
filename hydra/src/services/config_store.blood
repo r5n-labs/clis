@@ -3,6 +3,7 @@ namespace hydra
 priv const NEW_FILE_MODE: u32 = 0o666
 priv const PERMISSION_BITS: u32 = 0o7777
 priv const REPAIR_HINT: str = "Repair the file and try again"
+priv const SAVE_LOCK: LockPolicy = LockPolicy { stale_ms: 5_000, guard_stale_ms: 5_000, poll_ms: 10 }
 
 /// The configuration of `home`: the empty one when `config.json` is missing, else the file
 /// checked strictly.
@@ -24,17 +25,17 @@ priv fn io_text(kind: std.sys.IoKind, path: str) -> str {
 }
 
 /// Saves `value` as the top-level `key` of the `config.json` of `home`, as cli-core's
-/// `ConfigManager.set` does: under an exclusive lock on `<file>.lock` it reads the file again,
+/// `ConfigManager.set` does: while it holds the lock file `<file>.lock` it reads the file again,
 /// keeps every other key where it is, adds `profiles` when the file has none and `key` last when
 /// it is new, and writes two-space JSON through a temporary file renamed over the end of the
 /// file's symbolic links, keeping its permission bits.
-priv fn set_config_key(home: str, key: str, value: std.json.Value) needs { std.sys.Fs, std.sys.Clock } fails { clikit.Fault } {
+priv fn set_config_key(home: str, key: str, value: std.json.Value) needs { std.sys.Fs, std.sys.Clock, std.sys.Random } fails { clikit.Fault } {
     let path = state_paths(home).config
     let target = save_target(path)
     let lock_path = "$target.lock"
     let held: Option<HeldLock> = try {
         std.sys.Fs.make_dir_all(parent_of(target))?
-        acquire_lock(lock_path, LOCK_TIMEOUT_NS)?
+        acquire_lock(lock_path, SAVE_LOCK)?
     } catch {
         std.sys.IoError { kind, path: p } => fail save_failure(path, io_text(kind, p)),
     }

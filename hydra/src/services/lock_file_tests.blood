@@ -1,0 +1,222 @@
+namespace hydra
+
+priv const TEST_POLICY: LockPolicy = LockPolicy { stale_ms: 60_000, guard_stale_ms: 5_000, poll_ms: 50 }
+priv const TS_OWNER: str = "0f8fad5b-d9cb-469f-a165-70867728950e"
+priv const NS_PER_SECOND: i64 = 1_000_000_000
+
+/// Leaves a lock file of the TypeScript Hydra at `path`, last written `age_seconds` ago.
+priv fn plant_ts_lock(path: str, age_seconds: i64) needs { std.sys.Fs, std.sys.Clock } fails { std.sys.IoError } {
+    put(path, TS_OWNER)?
+    age(path, age_seconds)?
+}
+
+/// Sets the modification time of `path` to `seconds` ago.
+priv fn age(path: str, seconds: i64) needs { std.sys.Fs, std.sys.Clock } fails { std.sys.IoError } {
+    let at = std.time.Timestamp { ns: std.sys.Clock.wall().ns - seconds * NS_PER_SECOND }
+    std.sys.Fs.set_times(path, .At { value: at }, .At { value: at })?
+}
+
+/// Whether the lock at `path`, last written `age_seconds` ago, can be taken, and how long that took.
+priv fn take_aged(path: str, age_seconds: i64) -> (bool, u64) needs { std.sys.Fs, std.sys.Random } fails { std.sys.IoError } {
+    provide { std.sys.Clock.Test } {
+        std.sys.Clock.Test.advance(std.time.seconds(age_seconds))
+        let start = std.sys.Clock.Test.reading()
+        age(path, age_seconds)?
+        let taken = can_take(path, TEST_POLICY)?
+        (taken, std.sys.Clock.Test.reading() - start)
+    }
+}
+
+/// The names in `dir`, sorted.
+priv fn names_in(dir: str) -> Vec<str> needs { std.sys.Fs } fails { std.sys.IoError } {
+    let out: Vec<str> = []
+    for entry in std.sys.Fs.list(dir)? {
+        out.push(entry.name.clone())
+    }
+    out.sort()
+    out
+}
+
+/// Whether the lock at `path` can be taken before the wait is over; it is given back at once.
+priv fn can_take(path: str, policy: LockPolicy) -> bool needs { std.sys.Fs, std.sys.Clock, std.sys.Random } fails { std.sys.IoError } {
+    match move acquire_lock(path, policy)? {
+        .Some(lock) => {
+            release_lock(move lock)
+            true
+        },
+        .None => false,
+    }
+}
+
+test "lock: a held lock is one new file with the owner and the mark, gone once released" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("hydra-lock")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let path = std.path.join(t.path(), "x.lock")
+        let lock = hold(path)?
+        let words = text_at(path).split("\n")
+        let listed = try names_in(t.path())
+        release_lock(move lock)
+        assert words.len() == 3 && words[1] == "flock" && words[2] == ""
+        assert (try std.Uuid.parse(words[0])).is_ok()
+        assert listed? == ["x.lock"]
+        assert names_in(t.path())? == []
+    }
+}
+
+test "lock: a release leaves a lock file that another process wrote" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("hydra-lock")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let path = std.path.join(t.path(), "x.lock")
+        let lock = hold(path)?
+        let replaced = try {
+            std.sys.Fs.remove(path)?
+            put(path, TS_OWNER)?
+        }
+        release_lock(move lock)
+        assert replaced.is_ok() && text_at(path) == TS_OWNER
+    }
+}
+
+test "lock: a lock of this process's own kind is respected however old its file is" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("hydra-lock")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let path = std.path.join(t.path(), "x.lock")
+        let lock = hold(path)?
+        let result = try take_aged(path, 3_600)
+        let listed = try names_in(t.path())
+        release_lock(move lock)
+        let (taken, waited) = result?
+        assert !taken && waited >= LOCK_TIMEOUT_NS
+        assert listed? == ["x.lock"]
+        assert can_take(path, TEST_POLICY)?
+    }
+}
+
+test "lock: a marked lock whose holder died is broken at once" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("hydra-lock")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let path = std.path.join(t.path(), "x.lock")
+        put(path, "$TS_OWNER\nflock\n")?
+        provide { std.sys.Clock.Test } {
+            assert can_take(path, TEST_POLICY)?
+            assert std.sys.Clock.Test.reading() == 0
+        }
+        assert names_in(t.path())? == []
+    }
+}
+
+test "lock: a TypeScript lock is respected until it is older than the limit" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("hydra-lock")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let path = std.path.join(t.path(), "x.lock")
+        put(path, TS_OWNER)?
+        let fresh = std.sys.Fs.stat(path)?
+        let (taken, waited) = take_aged(path, 45)?
+        assert !taken && waited >= LOCK_TIMEOUT_NS
+        assert text_at(path) == TS_OWNER && (std.sys.Fs.stat(path)?).inode == fresh.inode
+        assert names_in(t.path())? == ["x.lock"]
+        plant_ts_lock(path, 61)?
+        assert can_take(path, TEST_POLICY)?
+        assert names_in(t.path())? == []
+    }
+}
+
+test "lock: a TypeScript lock that grows old while a command waits is broken" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("hydra-lock")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let path = std.path.join(t.path(), "x.lock")
+        put(path, TS_OWNER)?
+        let (taken, waited) = take_aged(path, 55)?
+        assert taken && waited >= 5_000_000_000 && waited < 6_000_000_000
+    }
+}
+
+test "lock: the guard of an abandoned lock carries the name TypeScript gives it" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("hydra-lock")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let cases: Vec<(str, u64, i64)> = [
+            (TS_OWNER, 12_884_901_999, 1_785_933_296_789_123_456),
+            ("$TS_OWNER\nflock\n", 7, 1),
+            ("", 1, 0),
+            ("4242\nzażółć\n", 18_446_744_073_709_551_615, 1_785_933_296_000_000_000),
+        ]
+        let asked: Vec<std.json.Value> = []
+        let mine: Vec<str> = []
+        for c in cases {
+            asked.push(jstrs([c.0.clone(), "${c.1}", "${c.2}"]))
+            mine.push("x.lock.break-${lock_key(SeenLock { content: c.0.clone(), inode: c.1, modified_ns: c.2, flocked: false })}-0")
+        }
+        let r = recording("lock-guards")?
+        assert_same("guard-names", answer(mut r, "guard-names", t.path(), "guard-names", [std.json.encode(jlist(move asked))])?, std.text.join(mine, "\n"))
+        close_recording(r)?
+    }
+}
+
+test "lock: a guard another command holds keeps an abandoned lock in place" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("hydra-lock")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let path = std.path.join(t.path(), "x.lock")
+        plant_ts_lock(path, 3_600)?
+        let .Some(seen) = inspect_lock(path)? else { assert false; return }
+        let guard = "$path.break-${lock_key(seen)}-0"
+        put(guard, TS_OWNER)?
+        assert !break_stale_lock(path, TEST_POLICY)?
+        assert text_at(path) == TS_OWNER && text_at(guard) == TS_OWNER
+        age(guard, 6)?
+        assert can_take(path, TEST_POLICY)?
+        assert names_in(t.path())? == []
+    }
+}
+
+test "lock: a lock taken over while it was judged is not removed" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("hydra-lock")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let path = std.path.join(t.path(), "x.lock")
+        plant_ts_lock(path, 3_600)?
+        let .Some(judged) = inspect_lock(path)? else { assert false; return }
+        std.sys.Fs.remove(path)?
+        let lock = hold(path)?
+        let mine = text_at(path)
+        let gone = try remove_judged(path, judged, TEST_POLICY)
+        let left = text_at(path)
+        release_lock(move lock)
+        assert gone? && left == mine
+    }
+}
+
+test "lock: guards of locks that are gone are removed with an abandoned one" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("hydra-lock")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let path = std.path.join(t.path(), "x.lock")
+        plant_ts_lock(path, 3_600)?
+        put("$path.break-0123456789abcdef-0", TS_OWNER)?
+        put("$path.break-0123456789abcdef-1", TS_OWNER)?
+        put(std.path.join(t.path(), "y.lock.break-0123456789abcdef-0"), TS_OWNER)?
+        assert can_take(path, TEST_POLICY)?
+        assert names_in(t.path())? == ["y.lock.break-0123456789abcdef-0"]
+    }
+}
+
+test "lock: TypeScript waits while Blood holds the records lock and takes it afterwards" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("hydra-lock")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let r = recording("lock-records")?
+        let lock = hold(records_lock_path(t.path()))?
+        let meanwhile = try answer(mut r, "while Blood holds the lock", t.path(), "try-records-lock", ["60000"])
+        release_lock(move lock)
+        assert meanwhile? == "held"
+        assert answer(mut r, "once Blood gave it back", t.path(), "try-records-lock", ["60000"])? == "taken"
+        close_recording(r)?
+    }
+}

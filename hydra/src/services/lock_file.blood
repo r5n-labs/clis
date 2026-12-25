@@ -1,0 +1,199 @@
+namespace hydra
+
+/// How long a command waits for a lock another process holds.
+pub const LOCK_TIMEOUT_NS: u64 = 10_000_000_000
+
+/// The last line of a lock file whose writer also holds a `flock` on it.
+priv const FLOCK_MARK: str = "\nflock\n"
+priv const GUARD_INFIX: str = ".break-"
+priv const KEY_LENGTH: u64 = 16
+priv const NS_PER_MS: i64 = 1_000_000
+priv const LOCK_FILE_MODE: u32 = 0o666
+
+/// How old a lock file without the mark, and a guard, must be to count as abandoned, and how often
+/// a waiting command looks again.
+@derive(Copy)
+pub struct LockPolicy {
+    pub stale_ms: i64
+    pub guard_stale_ms: i64
+    pub poll_ms: i64
+}
+
+/// A lock file as one look at it found it; `flocked` tells whether a marked one has a live holder.
+priv struct SeenLock {
+    content: str
+    inode: u64
+    modified_ns: i64
+    flocked: bool
+}
+
+/// A lock file this process created and holds a `flock` on; `release_lock` gives it back.
+pub linear struct HeldLock {
+    path: str
+    content: str
+    fd: std.os.Fd
+}
+
+/// Takes the lock file at `path` by cli-core's protocol, so the TypeScript Hydra waits while this
+/// one holds it and the other way round: the file is created only when nothing stands there, and an
+/// abandoned one is removed under a guard. The file also carries a `flock`, which the kernel drops
+/// when its holder exits, so the lock of a Blood command that died is broken at once and that of a
+/// slow one never is. `.None` when another process still holds the lock once the wait is over.
+priv fn acquire_lock(path: str, policy: LockPolicy) -> Option<HeldLock> needs { std.sys.Fs, std.sys.Clock, std.sys.Random } fails { std.sys.IoError } {
+    let deadline = std.sys.Clock.now() + LOCK_TIMEOUT_NS
+    loop {
+        match move create_lock(path)? {
+            .Some(lock) => return .Some(move lock),
+            .None => {},
+        }
+        if break_stale_lock(path, policy)? { continue }
+        if std.sys.Clock.now() > deadline { return .None }
+        std.sys.Clock.sleep(std.time.millis(policy.poll_ms))
+    }
+}
+
+/// Removes the lock file, unless another process took it over meanwhile, and only then drops the
+/// `flock`: a waiting command breaks a marked file that has none.
+priv fn release_lock(move lock: HeldLock) needs { std.sys.Fs } {
+    let HeldLock { path, content, fd } = move lock
+    if (std.sys.Fs.read_text(path) ?? "") == content { std.sys.Fs.remove(path) ?? () }
+    std.sys.Fs.close_quiet(move fd)
+}
+
+/// Creates the lock file at `path` with a new owner id, or `.None` when something stands there.
+/// The `flock` is taken before the mark is written, so whoever sees the mark can rely on it, and a
+/// file whose writer died in between is judged by its age. A file system without `flock` gives a
+/// file without the mark.
+priv fn create_lock(path: str) -> Option<HeldLock> needs { std.sys.Fs, std.sys.Random } fails { std.sys.IoError } {
+    let owner = new_owner(path)?
+    let opened = try std.sys.Fs.open_mode_os(std.path.OsPath.from_str(path), .CreateNew, LOCK_FILE_MODE)
+    let fd: std.os.Fd = match move opened {
+        .Ok(file) => move file,
+        .Err(e) => {
+            if e.kind is .Exists { return .None }
+            fail e.clone()
+        },
+    }
+    let locked = try std.sys.Fs.lock(fd, .ExclusiveNonBlocking)
+    let content: str = if locked.is_ok() { "$owner$FLOCK_MARK" } else { owner.clone() }
+    let written = try std.sys.Fs.write_all(fd, std.bytes.of_str(content))
+    if written is .Err(e) {
+        std.sys.Fs.remove(path) ?? ()
+        std.sys.Fs.close_quiet(move fd)
+        fail e.clone()
+    }
+    .Some(HeldLock { path: path.clone(), content, fd })
+}
+
+/// A random owner id for the lock file at `path`.
+priv fn new_owner(path: str) -> str needs { std.sys.Random } fails { std.sys.IoError } {
+    let id = std.Uuid.v4() catch {
+        std.os.Errno { code } => fail std.sys.io_of(code, path),
+    }
+    id.text()
+}
+
+/// Whether the lock file at `path` was abandoned and is gone now. As cli-core does, it judges the
+/// file, takes a guard named after that exact file, looks again and removes only what it judged, so
+/// two commands that break one lock never remove the lock a third has taken since.
+priv fn break_stale_lock(path: str, policy: LockPolicy) -> bool needs { std.sys.Fs, std.sys.Clock, std.sys.Random } fails { std.sys.IoError } {
+    let .Some(judged) = inspect_lock(path)? else { return false }
+    if !is_abandoned(judged, policy.stale_ms) { return false }
+    let key = lock_key(judged)
+    let generation: u64 = 0
+    let guard: HeldLock = loop {
+        let guard_path = "$path$GUARD_INFIX$key-$generation"
+        match move create_lock(guard_path)? {
+            .Some(taken) => break move taken,
+            .None => {},
+        }
+        let .Some(holder) = inspect_lock(guard_path)? else { return false }
+        if !is_abandoned(holder, policy.guard_stale_ms) { return false }
+        generation += 1
+    }
+    let broken = try remove_judged(path, judged, policy)
+    release_lock(move guard)
+    if !broken? { return false }
+    for passed in 0..generation {
+        remove_present("$path$GUARD_INFIX$key-$passed")?
+    }
+    remove_orphaned_guards(path)?
+    true
+}
+
+/// Removes the lock file at `path` if it still is the one that was `judged` abandoned; `false` when
+/// it turns out to be held after all.
+priv fn remove_judged(path: str, judged: SeenLock, policy: LockPolicy) -> bool needs { std.sys.Fs, std.sys.Clock } fails { std.sys.IoError } {
+    let .Some(current) = inspect_lock(path)? else { return true }
+    if current.inode != judged.inode || current.modified_ns != judged.modified_ns || current.content != judged.content { return true }
+    if !is_abandoned(current, policy.stale_ms) { return false }
+    remove_present(path)?
+    true
+}
+
+/// Removes the guards of lock files that are no longer at `path`.
+priv fn remove_orphaned_guards(path: str) needs { std.sys.Fs } fails { std.sys.IoError } {
+    let dir = parent_of(path)
+    let prefix = "${base_name(path)}$GUARD_INFIX"
+    let guards: Vec<str> = []
+    for entry in std.sys.Fs.list(dir)? {
+        if entry.name.starts_with(prefix) { guards.push(entry.name.clone()) }
+    }
+    if guards.is_empty() { return }
+    let current: str = match inspect_lock(path)? {
+        .Some(seen) => lock_key(seen),
+        .None => "",
+    }
+    for guard in guards {
+        let end: u64 = guard.rfind("-") ?? guard.len()
+        if end < prefix.len() || guard[prefix.len()..end] != current { remove_present(std.path.join(dir, guard))? }
+    }
+}
+
+/// The lock file at `path`, or `.None` when nothing stands there.
+priv fn inspect_lock(path: str) -> Option<SeenLock> needs { std.sys.Fs } fails { std.sys.IoError } {
+    let opened = try std.sys.Fs.open(path, .ReadNonBlockNoFollow)
+    let fd: std.os.Fd = match move opened {
+        .Ok(file) => move file,
+        .Err(e) => {
+            if e.kind is .NotFound { return .None }
+            fail e.clone()
+        },
+    }
+    let seen = try inspect_open_lock(fd)
+    std.sys.Fs.close_quiet(move fd)
+    .Some(seen?)
+}
+
+priv fn inspect_open_lock(fd: std.os.Fd) -> SeenLock needs { std.sys.Fs } fails { std.sys.IoError } {
+    let st = std.sys.Fs.stat_fd(fd)?
+    let bytes = std.bytes.Bytes.new()
+    while std.sys.Fs.read_some(fd, mut bytes)? > 0 {}
+    let content = bytes.into_str_lossy()
+    let flocked = false
+    if content.ends_with(FLOCK_MARK) {
+        let probed = try std.sys.Fs.lock(fd, .SharedNonBlocking)
+        flocked = probed is .Err(e) && e.kind is .WouldBlock
+    }
+    SeenLock { content, inode: st.inode, modified_ns: st.modified.ns, flocked }
+}
+
+/// Whether the holder of `seen` is gone: a marked file has no `flock` any more, and any other was
+/// last written more than `stale_ms` ago.
+priv fn is_abandoned(seen: SeenLock, stale_ms: i64) -> bool needs { std.sys.Clock } {
+    if seen.content.ends_with(FLOCK_MARK) { return !seen.flocked }
+    std.sys.Clock.wall().ns / NS_PER_MS - seen.modified_ns / NS_PER_MS > stale_ms
+}
+
+/// The name cli-core gives the guards of the lock file `seen`: the start of a SHA-256 over its
+/// inode, modification time and content.
+priv fn lock_key(seen: SeenLock) -> str {
+    let digest = std.crypto.sha256(std.bytes.of_str("${seen.inode}:${seen.modified_ns}:${seen.content}"))
+    std.enc.hex_32(digest)[..KEY_LENGTH].clone()
+}
+
+/// Removes the file at `path`; one that is gone already is fine.
+priv fn remove_present(path: str) needs { std.sys.Fs } fails { std.sys.IoError } {
+    let removed = try std.sys.Fs.remove(path)
+    if removed is .Err(e) && !(e.kind is .NotFound) { fail e.clone() }
+}
