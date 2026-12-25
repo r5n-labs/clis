@@ -1,0 +1,683 @@
+{
+  "approvals": [],
+  "attempts": 0,
+  "base": "f20e22ea899476ee450d2b0ac5307f149e003d67",
+  "contractHash": "fbe3e023501130e2e830e1b7575f4cf6678f93aa7730c82f0e4ecacf6d487b2a",
+  "evidence": [
+    {
+      "at": "2026-12-22T00:05:03.908Z",
+      "gates": [
+        {
+          "checks": [],
+          "details": [],
+          "gate": "artifact",
+          "ok": true,
+          "summary": ".ari/designs/key-config-trust-by-the-git-common-directory.md has 18545 bytes, 7 required sections filled, 7 criteria traced"
+        },
+        {
+          "checks": [
+            {
+              "command": "claude -p {prompt} --tools Read,Grep,Glob --permission-mode dontAsk --strict-mcp-config --model opus",
+              "durationMs": 71193,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "review:claude",
+              "ok": true,
+              "outputSha256": "1b01b61080eddaa5c9534ebae1409a0c441badcd3cc6693432997a4e4e467a5f",
+              "outputTail": "{\"verdict\":\"pass\",\"findings\":[{\"severity\":\"minor\",\"file\":\"packages/ariadne/src/services/run-queue/worktree.ts\",\"line\":86,\"summary\":\"The design follows AC-4 and drops the removeTrustRecord(worktree) call at the start of carryTrust. It also makes a legacy record at the worktree's own path count as trusted. A run-worktree path is reused across runs. If an older ari wrote a record there and the run crashed before integrate's cleanUp, the record stays. withdrawTrust only reaches worktrees listed under <common>/worktrees/*/gitdir, so revoking that hash while the run worktree is not registered leaves the old record, and a later run at the same path counts the revoked hash as trusted. A test should pin that a revoke still wins in this case, or status should ignore a legacy record at a run-worktree path.\"},{\"severity\":\"minor\",\"file\":\"packages/ariadne/src/services/git-locations.ts\",\"line\":null,\"summary\":\"The design checks a linked worktree's back-link by comparing the <gitdir>/gitdir file with this root's .git by realpath. With git's worktree.useRelativePaths, that file holds a path relative to the git directory, so it must be resolved against the git directory before the comparison. Otherwise a genuine linked worktree reads as having no repository and silently falls back to the legacy record alone. git-locations.test.ts should cover a relative back-link.\"},{\"severity\":\"info\",\"file\":\"packages/ariadne/src/services/doctor/configuration.ts\",\"line\":61,\"summary\":\"The design leaves doctor unchanged, and AC-6 asks that doctor's texts describe the repository record. Doctor's current wording ('nobody has trusted them on this machine', 'the commands changed since …') names no per-path record, so this is acceptable. For a worktree whose commands differ from those trusted on another branch, 'changed' could say that the repository trusts other commands.\"}]}",
+              "timedOut": false
+            }
+          ],
+          "details": [
+            "minor packages/ariadne/src/services/run-queue/worktree.ts:86: The design follows AC-4 and drops the removeTrustRecord(worktree) call at the start of carryTrust. It also makes a legacy record at the worktree's own path count as trusted. A run-worktree path is reused across runs. If an older ari wrote a record there and the run crashed before integrate's cleanUp, the record stays. withdrawTrust only reaches worktrees listed under <common>/worktrees/*/gitdir, so revoking that hash while the run worktree is not registered leaves the old record, and a later run at the same path counts the revoked hash as trusted. A test should pin that a revoke still wins in this case, or status should ignore a legacy record at a run-worktree path.",
+            "minor packages/ariadne/src/services/git-locations.ts: The design checks a linked worktree's back-link by comparing the <gitdir>/gitdir file with this root's .git by realpath. With git's worktree.useRelativePaths, that file holds a path relative to the git directory, so it must be resolved against the git directory before the comparison. Otherwise a genuine linked worktree reads as having no repository and silently falls back to the legacy record alone. git-locations.test.ts should cover a relative back-link.",
+            "info packages/ariadne/src/services/doctor/configuration.ts:61: The design leaves doctor unchanged, and AC-6 asks that doctor's texts describe the repository record. Doctor's current wording ('nobody has trusted them on this machine', 'the commands changed since …') names no per-path record, so this is acceptable. For a worktree whose commands differ from those trusted on another branch, 'changed' could say that the repository trusts other commands."
+          ],
+          "gate": "review",
+          "ok": true,
+          "summary": "the review agent claude passed the change"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "0 changed files inside the scope"
+        }
+      ],
+      "stage": "design",
+      "testHashes": {
+        "packages/ariadne/tests/cli/approve-terminal.test.ts": "96a8114a919d591e0fae1ef3d67f976fa7de07aeaa23059e9c6addb5aa3a1f41",
+        "packages/ariadne/tests/cli/approve.test.ts": "bb35f2d2c2c12d42204263d6bf09fa16720c65443c23919960ca9ee1c4eb2928",
+        "packages/ariadne/tests/cli/run-block-privacy.test.ts": "fbdfbf975a509ded38845abf387ff2eed9ebbf773b9e53afed3767366074a8b2",
+        "packages/ariadne/tests/cli/run-branch.test.ts": "31351b99fa39ef84a61e144861376d7f07f23b7ccd795a48c9afef566b22479a",
+        "packages/ariadne/tests/cli/run-cleanup-docs.test.ts": "7e6447c2b7fd9c4cce64d5419d4642c1d874b39d7f88128a87dd121a048bfe62",
+        "packages/ariadne/tests/cli/run-commit.test.ts": "5b38be5b8eea1e19ebb23196d04bbe5d1c2524eb72233853ba81d009cc9f3991",
+        "packages/ariadne/tests/cli/run-crash-recovery.test.ts": "3c16767259b301155e7d25381d55a687a5acc0da2643d57f51cc858584b3ff60",
+        "packages/ariadne/tests/cli/run-docs.test.ts": "a58ee6e11f47c9ffc325797f4bf16b409cc966b3ed6155d9214f2da9aad01335",
+        "packages/ariadne/tests/cli/run-integration.test.ts": "54a7fe8e0177f108c66c9374ff7abd9a0a525f08f99c89169b9ed0df11410288",
+        "packages/ariadne/tests/cli/run-interrupt.test.ts": "5b3dbc6c10ad084bdf6d8afb253b527b48304ca7b53f267478d394c47336e5f5",
+        "packages/ariadne/tests/cli/run-isolation-docs.test.ts": "bb837541cdd44e8f16eb449d568af2e2a6c0c6e4b368c77ba328f3dd3c03c055",
+        "packages/ariadne/tests/cli/run-isolation-recovery.test.ts": "53f6fd352870a2f58a54607ae3718a2d0437ad96db0ba8bee5eee23742985100",
+        "packages/ariadne/tests/cli/run-isolation.test.ts": "d37721741fbbe472f4cc1690c30046e5bc1ebb77d507c9a2f0130cf309496c13",
+        "packages/ariadne/tests/cli/run-ledger-docs.test.ts": "4150781ab78d072cdbf09805abf46c8ddbe751e19ac0593fc26e2683a5904ff6",
+        "packages/ariadne/tests/cli/run-lock-space.test.ts": "1157bb223cd228f309f235a9e9782e963d55379aa588cdb64495891d097f6fe6",
+        "packages/ariadne/tests/cli/run-logs.test.ts": "8c6c2cf57fa3786c7a4c224719c44ec7db3bf568f1f6fc33fc775601bc51540b",
+        "packages/ariadne/tests/cli/run-notify-dedup.test.ts": "5f5c52f63c38dae586368027278874e8993b9ec4742b8d4e0c18cf3e4351a7e7",
+        "packages/ariadne/tests/cli/run-notify-docs.test.ts": "9a28a43afccd7fc85b10834dac918ef21785987a1f97d3d479b1e906d4fdc297",
+        "packages/ariadne/tests/cli/run-notify-failures.test.ts": "4c8f57ea62dd50b4b6205def82cd36f14e11747c22a47f07928c4a9126bfdff5",
+        "packages/ariadne/tests/cli/run-notify-outbox.test.ts": "39f8510087bd55727aaa85b43a1ce08b0fed6b24c6c590552bfc082a268792bd",
+        "packages/ariadne/tests/cli/run-notify-trust.test.ts": "a68b8ecc9beb76ec7ef830e775d9b89419b1684b5e069c32ad00a88558cc8980",
+        "packages/ariadne/tests/cli/run-notify-workers.test.ts": "3ce046bab9e30d93444d5d339cc0e6d7aa4b8461b64692805228888ef7936354",
+        "packages/ariadne/tests/cli/run-notify.test.ts": "ce7134da05f21d6bd88c4442d1fc01f53c557dfda6275d2052fd5b77a797a282",
+        "packages/ariadne/tests/cli/run-outcomes-surface.test.ts": "a8e47b01719b11646fe012f2362ed4ac46b866e8067ceaf9bddaed2b94f1f8a8",
+        "packages/ariadne/tests/cli/run-people.test.ts": "c1bc82429535b061e5523cc661b51ffc1ecc5dd7384475ec9832fbd5646d821a",
+        "packages/ariadne/tests/cli/run-plain-owner.test.ts": "af0a68b72afb3471c04b038e5044ec7ae7a9f212fb1a642b8128d9bb6996c2ec",
+        "packages/ariadne/tests/cli/run-priority.test.ts": "73962a4fd3aa257e8c3c7abf95d00357c866244f0e10a2b6ac526d8750fe1811",
+        "packages/ariadne/tests/cli/run-queue.test.ts": "4bcee5a88357fa2f02f9ae0884de002143a055939e18a790c94c389909837b32",
+        "packages/ariadne/tests/cli/run-recovery.test.ts": "35f4cb6f204bb7e0cc13d75a570639e530210df6ae8c89c289e314511d00809b",
+        "packages/ariadne/tests/cli/run-report.test.ts": "40896544e465997692fc83156a8b32f0fceba29ca4b24d7bec3a266a58b27e5d",
+        "packages/ariadne/tests/cli/run-rerun-attempts.test.ts": "bdccafaaa3412d52ef495dd0851ef82b6f19e826a34cbbd61acb25a316612eaa",
+        "packages/ariadne/tests/cli/run-rerun-bound.test.ts": "34d30157c75328441a4bd77c94a94d798d28f3d33910eaec610ca6f44b707c25",
+        "packages/ariadne/tests/cli/run-rerun-docs.test.ts": "e5f105d8524da3a9f355cc3dbac084c77b0203801c805de72f1fdf8b783fbefe",
+        "packages/ariadne/tests/cli/run-resume-docs.test.ts": "1f9bab11e00d661b99184078169ed7e79c29fb7ffdb9d0136ebc011acbed0785",
+        "packages/ariadne/tests/cli/run-resume-setup.test.ts": "dc7abd9846f72efc157cd81dabd29df6ea38a3c4bc9723bc4c7083f06d46f96c",
+        "packages/ariadne/tests/cli/run-resume-verify.test.ts": "f61648ef6b44388c47d344558be4d1d79bcaae74df04180f834724a195467a6a",
+        "packages/ariadne/tests/cli/run-resume-waits.test.ts": "e9e289364c201829536861325c9ec7b48df9aea4900077097c354b7413c0cbbb",
+        "packages/ariadne/tests/cli/run-resume.test.ts": "0b3b94e22273474017d72a6e03e4949863b89840302262004ad687659d26aa68",
+        "packages/ariadne/tests/cli/run-silent.test.ts": "a484648da232b3c8561ca3fa46fdac57ef0145c23c38a437ce7798cbd5fb0b67",
+        "packages/ariadne/tests/cli/run-spawn-gate.test.ts": "6d4487fedec7fe9de587249dd8d8f696b9f4dd3e5fcfdef98fda39a5145bb982",
+        "packages/ariadne/tests/cli/run-totals.test.ts": "179e30d9c0753eb4ebf9ebbae56757c2380e0e7e784ecde360fab4f0eded16b9",
+        "packages/ariadne/tests/cli/run-turns.test.ts": "60bf262df6ef3bf52f1145c07ad506a50b4c2decf744d7e768b721ac594d41fe",
+        "packages/ariadne/tests/cli/run-unattended.test.ts": "9b766c0596cd258d41f7adb57bcbdd710aba639f06365c57d3363e019d19af0e",
+        "packages/ariadne/tests/cli/run-usage.test.ts": "7576a541de1e36c3a31f78e36828b0bfb6c8d938eb7df8221f27d4610e9cda10",
+        "packages/ariadne/tests/cli/run-waiting.test.ts": "a8dc8151df5e1a72ecc40a506cd9126b0398115ff7ee57c2a9b6916b6d99178c",
+        "packages/ariadne/tests/cli/run-watch-isolation.test.ts": "be48780abe934106e632cd077bc0fdebf05e4445e2dd06e47a027d409f6175d4",
+        "packages/ariadne/tests/cli/run-watch-signals.test.ts": "6150614dadab9f3d1ef58f42a50381198400f4120e269a0c3e20917868b32d28",
+        "packages/ariadne/tests/cli/run-watch-usage.test.ts": "b2d5eceb94ff9d373601125203806c8ea1f76180d902670787eec6ecd7558db4",
+        "packages/ariadne/tests/cli/run-worktree-cleanup.test.ts": "04419c25ad35b43e36b4bb6bf97d3f9a438fcc58084611a0eb53b7ae47bbb928",
+        "packages/ariadne/tests/cli/run-worktree-submodules.test.ts": "0b5f90b91041ac24b08bc6a209f31b2280b5b62c36d92e330e755e4e17974917",
+        "packages/ariadne/tests/cli/run-worktrees.test.ts": "a77ba646aff987c12e7baccb1c05418b1ffcf8208c0fba64e5ec26d450a087b1",
+        "packages/ariadne/tests/cli/trust-carry.test.ts": "308fabce99500be635fbc622ec667349a506f211e9cf169f1a1542d41bbaf9a5",
+        "packages/ariadne/tests/cli/trust.test.ts": "c968679f4b21e29fdef8b1998ff07f8f7855685ba29dc0dcb6a98ad3b92ad3b9",
+        "packages/ariadne/tests/cli/uninstall.test.ts": "2dfb152a182f7a6e324d4898c8a065702579f5d1f7f481c9e3316f5f2f4dae23",
+        "packages/ariadne/tests/services/trust.test.ts": "9da74e299e7fbb93437eaecc151f64fa1f57ab6ba4d26b0087c4e68ef420df26"
+      },
+      "treeHash": "f1328012474dd7d1dd497aaa53aa3aa12ef78017"
+    },
+    {
+      "at": "2026-12-22T09:28:39.417Z",
+      "gates": [
+        {
+          "checks": [],
+          "details": [],
+          "gate": "criteria",
+          "ok": true,
+          "summary": "7 criteria bound to existing checks"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun test packages/ariadne/tests/services/trust.test.ts packages/ariadne/tests/services/trust-repository.test.ts packages/ariadne/tests/services/git-locations.test.ts --timeout 30000",
+              "durationMs": 5881,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "trust-services",
+              "ok": true,
+              "outputSha256": "dd49ad92c7e14a8b29c006cd0a8a60a485f72fdb864af5a9bd63f0244fbb89b6",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n\n 78 pass\n 0 fail\n 134 expect() calls\nRan 78 tests across 3 files. [5.87s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/cli/trust.test.ts packages/ariadne/tests/cli/trust-carry.test.ts packages/ariadne/tests/cli/trust-repository.test.ts packages/ariadne/tests/cli/approve.test.ts --timeout 60000",
+              "durationMs": 61542,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "trust-cli",
+              "ok": true,
+              "outputSha256": "e81935ff3600493d23c90577718d11ebc1042b8ab2a43976b88db415772b222e",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n\n 63 pass\n 0 fail\n 276 expect() calls\nRan 63 tests across 4 files. [61.53s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/cli/run-worktrees.test.ts packages/ariadne/tests/cli/run-resume-waits.test.ts packages/ariadne/tests/cli/run-resume-setup.test.ts packages/ariadne/tests/cli/run-notify-failures.test.ts packages/ariadne/tests/cli/run-notify-trust.test.ts packages/ariadne/tests/cli/run-unattended.test.ts packages/ariadne/tests/services/run-watch.test.ts --timeout 180000",
+              "durationMs": 105584,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "run",
+              "ok": true,
+              "outputSha256": "f22e2853079e52b793a86e42fac1c62e4bc97593f6530c243981d56bdf8a3996",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n\n 57 pass\n 0 fail\n 338 expect() calls\nRan 57 tests across 7 files. [105.57s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/cli/verify-recompute.test.ts packages/ariadne/tests/cli/verify-regression.test.ts --timeout 120000",
+              "durationMs": 54840,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "verify",
+              "ok": true,
+              "outputSha256": "3e469b9a31cb6703710c800ea455b249044548c87266e0c7b9d217213ff021a8",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n\n 23 pass\n 0 fail\n 95 expect() calls\nRan 23 tests across 2 files. [54.83s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/cli/suggestions.test.ts packages/ariadne/tests/cli/doctor.test.ts packages/ariadne/tests/cli/uninstall.test.ts --timeout 60000",
+              "durationMs": 70292,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "surfaces",
+              "ok": true,
+              "outputSha256": "d9dd4a40445624b85a9ee79a76e95a5eeaea7a8656842936a732b1aa8507ee9f",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n\n 83 pass\n 0 fail\n 404 expect() calls\nRan 83 tests across 3 files. [70.28s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/cli/command-drift.test.ts packages/ariadne/tests/cli/verify-forgery.test.ts packages/ariadne/tests/cli/run-cleanup-docs.test.ts --timeout 60000",
+              "durationMs": 71631,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "docs",
+              "ok": true,
+              "outputSha256": "07af8ef3d1c98139a06980c5db0b05a33e27a13786b51ddf89afe944b3517803",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n\n 45 pass\n 0 fail\n 248 expect() calls\nRan 45 tests across 3 files. [71.62s]",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "checks",
+          "ok": true,
+          "summary": "6 of 6 checks passed"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun check",
+              "durationMs": 137,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[0]",
+              "ok": true,
+              "outputSha256": "4e9cc92180e251b1c708c669c25eeb3378d2c2265020b421560e40e5e7d26d49",
+              "outputTail": "note: tsconfig.json has no files of its own. Checked the projects it references, like tsc -b.\n✓ No type errors in 1,565 files across 7 projects [233.86ms]",
+              "timedOut": false
+            },
+            {
+              "command": "bun biome check packages/ariadne",
+              "durationMs": 397,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[1]",
+              "ok": true,
+              "outputSha256": "10ea7cd7608dd3f94d742bb97704b0c8d93705e965dcd381d9f566299a735dd1",
+              "outputTail": "Checked 642 files in 268ms. No fixes applied.",
+              "timedOut": false
+            },
+            {
+              "command": "bun run lint:size",
+              "durationMs": 105,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[2]",
+              "ok": true,
+              "outputSha256": "9269207e5fcc16e75bfa7c7e9cadf69a91cbe53ab8a6c0415a573e56d7477022",
+              "outputTail": "$ bun tools/scripts/check-file-size.ts\nChecked 1317 tracked TypeScript files; none exceeds 1000 lines.",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "invariants",
+          "ok": true,
+          "summary": "3 of 3 invariants passed"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "26 changed files inside the scope"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "locked",
+          "ok": true,
+          "summary": "4 locked files unchanged"
+        }
+      ],
+      "stage": "implement",
+      "testHashes": {
+        "packages/ariadne/tests/cli/approve-terminal.test.ts": "3a19a3b3c8d727cdb5408ed860ef4b1b1cca0dd5e08f7f0c4a592ad397b56065",
+        "packages/ariadne/tests/cli/approve.test.ts": "9b90b66fccfb6b19bd0b11aa069bed0d5db9f1a03672edd2237cca8a56b3730d",
+        "packages/ariadne/tests/cli/run-block-privacy.test.ts": "fbdfbf975a509ded38845abf387ff2eed9ebbf773b9e53afed3767366074a8b2",
+        "packages/ariadne/tests/cli/run-branch.test.ts": "31351b99fa39ef84a61e144861376d7f07f23b7ccd795a48c9afef566b22479a",
+        "packages/ariadne/tests/cli/run-cleanup-docs.test.ts": "7e6447c2b7fd9c4cce64d5419d4642c1d874b39d7f88128a87dd121a048bfe62",
+        "packages/ariadne/tests/cli/run-commit.test.ts": "5b38be5b8eea1e19ebb23196d04bbe5d1c2524eb72233853ba81d009cc9f3991",
+        "packages/ariadne/tests/cli/run-crash-recovery.test.ts": "3c16767259b301155e7d25381d55a687a5acc0da2643d57f51cc858584b3ff60",
+        "packages/ariadne/tests/cli/run-docs.test.ts": "a58ee6e11f47c9ffc325797f4bf16b409cc966b3ed6155d9214f2da9aad01335",
+        "packages/ariadne/tests/cli/run-integration.test.ts": "54a7fe8e0177f108c66c9374ff7abd9a0a525f08f99c89169b9ed0df11410288",
+        "packages/ariadne/tests/cli/run-interrupt.test.ts": "5b3dbc6c10ad084bdf6d8afb253b527b48304ca7b53f267478d394c47336e5f5",
+        "packages/ariadne/tests/cli/run-isolation-docs.test.ts": "bb837541cdd44e8f16eb449d568af2e2a6c0c6e4b368c77ba328f3dd3c03c055",
+        "packages/ariadne/tests/cli/run-isolation-recovery.test.ts": "53f6fd352870a2f58a54607ae3718a2d0437ad96db0ba8bee5eee23742985100",
+        "packages/ariadne/tests/cli/run-isolation.test.ts": "d37721741fbbe472f4cc1690c30046e5bc1ebb77d507c9a2f0130cf309496c13",
+        "packages/ariadne/tests/cli/run-ledger-docs.test.ts": "4150781ab78d072cdbf09805abf46c8ddbe751e19ac0593fc26e2683a5904ff6",
+        "packages/ariadne/tests/cli/run-lock-space.test.ts": "1157bb223cd228f309f235a9e9782e963d55379aa588cdb64495891d097f6fe6",
+        "packages/ariadne/tests/cli/run-logs.test.ts": "8c6c2cf57fa3786c7a4c224719c44ec7db3bf568f1f6fc33fc775601bc51540b",
+        "packages/ariadne/tests/cli/run-notify-dedup.test.ts": "5f5c52f63c38dae586368027278874e8993b9ec4742b8d4e0c18cf3e4351a7e7",
+        "packages/ariadne/tests/cli/run-notify-docs.test.ts": "9a28a43afccd7fc85b10834dac918ef21785987a1f97d3d479b1e906d4fdc297",
+        "packages/ariadne/tests/cli/run-notify-failures.test.ts": "ba3b0fc0478f3dafe9d965ae4d1e401a1fe4e2a832be69dd351a4fe2ff77b568",
+        "packages/ariadne/tests/cli/run-notify-outbox.test.ts": "39f8510087bd55727aaa85b43a1ce08b0fed6b24c6c590552bfc082a268792bd",
+        "packages/ariadne/tests/cli/run-notify-trust.test.ts": "a68b8ecc9beb76ec7ef830e775d9b89419b1684b5e069c32ad00a88558cc8980",
+        "packages/ariadne/tests/cli/run-notify-workers.test.ts": "3ce046bab9e30d93444d5d339cc0e6d7aa4b8461b64692805228888ef7936354",
+        "packages/ariadne/tests/cli/run-notify.test.ts": "ce7134da05f21d6bd88c4442d1fc01f53c557dfda6275d2052fd5b77a797a282",
+        "packages/ariadne/tests/cli/run-outcomes-surface.test.ts": "a8e47b01719b11646fe012f2362ed4ac46b866e8067ceaf9bddaed2b94f1f8a8",
+        "packages/ariadne/tests/cli/run-people.test.ts": "c1bc82429535b061e5523cc661b51ffc1ecc5dd7384475ec9832fbd5646d821a",
+        "packages/ariadne/tests/cli/run-plain-owner.test.ts": "af0a68b72afb3471c04b038e5044ec7ae7a9f212fb1a642b8128d9bb6996c2ec",
+        "packages/ariadne/tests/cli/run-priority.test.ts": "73962a4fd3aa257e8c3c7abf95d00357c866244f0e10a2b6ac526d8750fe1811",
+        "packages/ariadne/tests/cli/run-queue.test.ts": "4bcee5a88357fa2f02f9ae0884de002143a055939e18a790c94c389909837b32",
+        "packages/ariadne/tests/cli/run-recovery.test.ts": "35f4cb6f204bb7e0cc13d75a570639e530210df6ae8c89c289e314511d00809b",
+        "packages/ariadne/tests/cli/run-report.test.ts": "40896544e465997692fc83156a8b32f0fceba29ca4b24d7bec3a266a58b27e5d",
+        "packages/ariadne/tests/cli/run-rerun-attempts.test.ts": "bdccafaaa3412d52ef495dd0851ef82b6f19e826a34cbbd61acb25a316612eaa",
+        "packages/ariadne/tests/cli/run-rerun-bound.test.ts": "34d30157c75328441a4bd77c94a94d798d28f3d33910eaec610ca6f44b707c25",
+        "packages/ariadne/tests/cli/run-rerun-docs.test.ts": "e5f105d8524da3a9f355cc3dbac084c77b0203801c805de72f1fdf8b783fbefe",
+        "packages/ariadne/tests/cli/run-resume-docs.test.ts": "1f9bab11e00d661b99184078169ed7e79c29fb7ffdb9d0136ebc011acbed0785",
+        "packages/ariadne/tests/cli/run-resume-setup.test.ts": "32278501749dcad8e3a022f961a6c1067d67c14447d26a80313a93063ce69686",
+        "packages/ariadne/tests/cli/run-resume-verify.test.ts": "f61648ef6b44388c47d344558be4d1d79bcaae74df04180f834724a195467a6a",
+        "packages/ariadne/tests/cli/run-resume-waits.test.ts": "369393a11ffcee6a90b33d51e45c82ab0786d69b6b03fd90895a8de67b5af084",
+        "packages/ariadne/tests/cli/run-resume.test.ts": "0b3b94e22273474017d72a6e03e4949863b89840302262004ad687659d26aa68",
+        "packages/ariadne/tests/cli/run-silent.test.ts": "a484648da232b3c8561ca3fa46fdac57ef0145c23c38a437ce7798cbd5fb0b67",
+        "packages/ariadne/tests/cli/run-spawn-gate.test.ts": "6d4487fedec7fe9de587249dd8d8f696b9f4dd3e5fcfdef98fda39a5145bb982",
+        "packages/ariadne/tests/cli/run-totals.test.ts": "179e30d9c0753eb4ebf9ebbae56757c2380e0e7e784ecde360fab4f0eded16b9",
+        "packages/ariadne/tests/cli/run-turns.test.ts": "60bf262df6ef3bf52f1145c07ad506a50b4c2decf744d7e768b721ac594d41fe",
+        "packages/ariadne/tests/cli/run-unattended.test.ts": "9b766c0596cd258d41f7adb57bcbdd710aba639f06365c57d3363e019d19af0e",
+        "packages/ariadne/tests/cli/run-usage.test.ts": "7576a541de1e36c3a31f78e36828b0bfb6c8d938eb7df8221f27d4610e9cda10",
+        "packages/ariadne/tests/cli/run-waiting.test.ts": "a8dc8151df5e1a72ecc40a506cd9126b0398115ff7ee57c2a9b6916b6d99178c",
+        "packages/ariadne/tests/cli/run-watch-isolation.test.ts": "be48780abe934106e632cd077bc0fdebf05e4445e2dd06e47a027d409f6175d4",
+        "packages/ariadne/tests/cli/run-watch-signals.test.ts": "6150614dadab9f3d1ef58f42a50381198400f4120e269a0c3e20917868b32d28",
+        "packages/ariadne/tests/cli/run-watch-usage.test.ts": "b2d5eceb94ff9d373601125203806c8ea1f76180d902670787eec6ecd7558db4",
+        "packages/ariadne/tests/cli/run-worktree-cleanup.test.ts": "04419c25ad35b43e36b4bb6bf97d3f9a438fcc58084611a0eb53b7ae47bbb928",
+        "packages/ariadne/tests/cli/run-worktree-submodules.test.ts": "0b5f90b91041ac24b08bc6a209f31b2280b5b62c36d92e330e755e4e17974917",
+        "packages/ariadne/tests/cli/run-worktrees.test.ts": "a77ba646aff987c12e7baccb1c05418b1ffcf8208c0fba64e5ec26d450a087b1",
+        "packages/ariadne/tests/cli/trust-carry.test.ts": "c28821f0b730b82d90a3978f6cf678924b3b578afd261459df96ca4b30d23a93",
+        "packages/ariadne/tests/cli/trust-repository.test.ts": "22138a0300a4ae58162d57f9e48e17fb6d5c45e42fe6c5892652302bcc146085",
+        "packages/ariadne/tests/cli/trust.test.ts": "d3024fc9ab1ed70a6587b7fcba64faf3e22516c4eed4e251631059afdb33a870",
+        "packages/ariadne/tests/cli/uninstall.test.ts": "2dfb152a182f7a6e324d4898c8a065702579f5d1f7f481c9e3316f5f2f4dae23",
+        "packages/ariadne/tests/services/git-locations.test.ts": "d95819fff72d19266064a307a184fb728b5b868c0761bca0ed88cac5ea5ac0be",
+        "packages/ariadne/tests/services/trust-repository.test.ts": "11d9fe71d7895a0ca0e86e0408152c0ab5297e921d1517a392f4a7d879ab5554",
+        "packages/ariadne/tests/services/trust.test.ts": "c3e2ef9e4e136031f158e581f85ecd3b58e5a039f5fe0df21df114e09d884dca"
+      },
+      "treeHash": "0155020c9d140a1902b092e80c0159b60ac14b87"
+    },
+    {
+      "at": "2026-12-22T09:39:02.013Z",
+      "gates": [
+        {
+          "checks": [
+            {
+              "command": "claude -p {prompt} --tools Read,Grep,Glob --permission-mode dontAsk --strict-mcp-config --model opus",
+              "durationMs": 49238,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "review:claude",
+              "ok": true,
+              "outputSha256": "70742ee2ebf7942699e1db5af1d5087205af7126d1a6bd1229b4aeccfcb1e9bb",
+              "outputTail": "{\"verdict\":\"pass\",\"findings\":[{\"severity\":\"minor\",\"file\":\"packages/ariadne/src/services/git-locations.ts\",\"line\":56,\"summary\":\"The back-link check does not prove that the git directory belongs to the common directory it names. A hand-made git directory whose 'gitdir' names this root's .git and whose 'commondir' names a trusted clone's .git is accepted as that clone, because nothing checks that the git directory sits in <common>/worktrees/. A .git symlink to another checkout's .git is accepted as well. git never checks out a .git path, so this needs an unpacked archive or local write access, plus a matching hash. It does contradict docs/reference.md, which says a .git file that git would not have written counts as no repository. Requiring realpath(dirname(gitDirectory)) to equal <common>/worktrees would close the .git file case.\"},{\"severity\":\"minor\",\"file\":\"packages/ariadne/src/services/doctor/configuration.ts\",\"line\":60,\"summary\":\"The doctor and suggest texts were not adapted to the repository record, although AC-6 says their texts describe it. In a linked worktree on a branch with other commands, doctor says 'the commands changed since <time>' and suggest (suggest.ts:264) says 'the configured commands changed since a person trusted them', although that worktree's commands never changed. In a separate clone, doctor says 'nobody has trusted them on this machine', although the same commands may be trusted for another clone. Naming the repository in these texts would be accurate.\"},{\"severity\":\"info\",\"file\":\"packages/ariadne/src/services/trust/status.ts\",\"line\":64,\"summary\":\"grantTrust writes the legacy record before it takes the repository record's lock. If the lock times out, the command fails with an error, but the granting root (and, when that is the main checkout, every linked worktree with the same commands) is already trusted through the legacy record. Writing the repository record first would avoid this partial grant.\"},{\"severity\":\"info\",\"file\":null,\"line\":null,\"summary\":\"This review read the source, the documentation and most of the changed tests, but ran no tests, type check or lint.\"}]}",
+              "timedOut": false
+            }
+          ],
+          "details": [
+            "minor packages/ariadne/src/services/git-locations.ts:56: The back-link check does not prove that the git directory belongs to the common directory it names. A hand-made git directory whose 'gitdir' names this root's .git and whose 'commondir' names a trusted clone's .git is accepted as that clone, because nothing checks that the git directory sits in <common>/worktrees/. A .git symlink to another checkout's .git is accepted as well. git never checks out a .git path, so this needs an unpacked archive or local write access, plus a matching hash. It does contradict docs/reference.md, which says a .git file that git would not have written counts as no repository. Requiring realpath(dirname(gitDirectory)) to equal <common>/worktrees would close the .git file case.",
+            "minor packages/ariadne/src/services/doctor/configuration.ts:60: The doctor and suggest texts were not adapted to the repository record, although AC-6 says their texts describe it. In a linked worktree on a branch with other commands, doctor says 'the commands changed since <time>' and suggest (suggest.ts:264) says 'the configured commands changed since a person trusted them', although that worktree's commands never changed. In a separate clone, doctor says 'nobody has trusted them on this machine', although the same commands may be trusted for another clone. Naming the repository in these texts would be accurate.",
+            "info packages/ariadne/src/services/trust/status.ts:64: grantTrust writes the legacy record before it takes the repository record's lock. If the lock times out, the command fails with an error, but the granting root (and, when that is the main checkout, every linked worktree with the same commands) is already trusted through the legacy record. Writing the repository record first would avoid this partial grant.",
+            "info: This review read the source, the documentation and most of the changed tests, but ran no tests, type check or lint."
+          ],
+          "gate": "review",
+          "ok": true,
+          "summary": "the review agent claude passed the change"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun test packages/ariadne/tests/services/trust.test.ts packages/ariadne/tests/services/trust-repository.test.ts packages/ariadne/tests/services/git-locations.test.ts --timeout 30000",
+              "durationMs": 5507,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "trust-services",
+              "ok": true,
+              "outputSha256": "59d5b6386bf1c607aee528c16b4b6c98760c232c57d964611fffa64381917ea5",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n\n 78 pass\n 0 fail\n 134 expect() calls\nRan 78 tests across 3 files. [5.50s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/cli/trust.test.ts packages/ariadne/tests/cli/trust-carry.test.ts packages/ariadne/tests/cli/trust-repository.test.ts packages/ariadne/tests/cli/approve.test.ts --timeout 60000",
+              "durationMs": 62183,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "trust-cli",
+              "ok": true,
+              "outputSha256": "d611f747986b6a8b8c0d84bc2a2d4b38450643b9c0886ac9647876b2a9542219",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n\n 63 pass\n 0 fail\n 276 expect() calls\nRan 63 tests across 4 files. [62.17s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/cli/run-worktrees.test.ts packages/ariadne/tests/cli/run-resume-waits.test.ts packages/ariadne/tests/cli/run-resume-setup.test.ts packages/ariadne/tests/cli/run-notify-failures.test.ts packages/ariadne/tests/cli/run-notify-trust.test.ts packages/ariadne/tests/cli/run-unattended.test.ts packages/ariadne/tests/services/run-watch.test.ts --timeout 180000",
+              "durationMs": 106314,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "run",
+              "ok": true,
+              "outputSha256": "4a52f5ff77a7ca75b7bef62f6b1dfb63070f11d5705c47c912239bf5287d778e",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n\n 57 pass\n 0 fail\n 338 expect() calls\nRan 57 tests across 7 files. [106.30s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/cli/verify-recompute.test.ts packages/ariadne/tests/cli/verify-regression.test.ts --timeout 120000",
+              "durationMs": 63237,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "verify",
+              "ok": true,
+              "outputSha256": "7b65895fb99e9208934062979ed32f5e30fa33c20063c7c3df732352e1d34ec7",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n\n 23 pass\n 0 fail\n 95 expect() calls\nRan 23 tests across 2 files. [63.23s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/cli/suggestions.test.ts packages/ariadne/tests/cli/doctor.test.ts packages/ariadne/tests/cli/uninstall.test.ts --timeout 60000",
+              "durationMs": 78519,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "surfaces",
+              "ok": true,
+              "outputSha256": "22a07be893f06feb8fd9e8a3b78f621f2e0395dd00a5f252971f869616e62646",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n\n 83 pass\n 0 fail\n 404 expect() calls\nRan 83 tests across 3 files. [78.51s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/cli/command-drift.test.ts packages/ariadne/tests/cli/verify-forgery.test.ts packages/ariadne/tests/cli/run-cleanup-docs.test.ts --timeout 60000",
+              "durationMs": 79313,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "docs",
+              "ok": true,
+              "outputSha256": "f5d54234954983c2e9c8b17e1dd1c9cd88006377eaa8dc518c5ebab6617891dd",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n\n 45 pass\n 0 fail\n 248 expect() calls\nRan 45 tests across 3 files. [79.30s]",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "checks",
+          "ok": true,
+          "summary": "6 of 6 checks passed"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun check",
+              "durationMs": 181,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[0]",
+              "ok": true,
+              "outputSha256": "f1644e8ce9c31526474d365f435d0302ae712c78639fb5c538c6c4d2bd8463e2",
+              "outputTail": "note: tsconfig.json has no files of its own. Checked the projects it references, like tsc -b.\n✓ No type errors in 1,565 files across 7 projects [291.99ms]",
+              "timedOut": false
+            },
+            {
+              "command": "bun biome check packages/ariadne",
+              "durationMs": 441,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[1]",
+              "ok": true,
+              "outputSha256": "9b1d787ada70da46a21e6d48ba74a615bc32cec09b8245fe848a4ce16859cbc7",
+              "outputTail": "Checked 642 files in 286ms. No fixes applied.",
+              "timedOut": false
+            },
+            {
+              "command": "bun run lint:size",
+              "durationMs": 119,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[2]",
+              "ok": true,
+              "outputSha256": "9269207e5fcc16e75bfa7c7e9cadf69a91cbe53ab8a6c0415a573e56d7477022",
+              "outputTail": "$ bun tools/scripts/check-file-size.ts\nChecked 1317 tracked TypeScript files; none exceeds 1000 lines.",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "invariants",
+          "ok": true,
+          "summary": "3 of 3 invariants passed"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "26 changed files inside the scope"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "locked",
+          "ok": true,
+          "summary": "4 locked files unchanged"
+        }
+      ],
+      "stage": "review",
+      "testHashes": {
+        "packages/ariadne/tests/cli/approve-terminal.test.ts": "3a19a3b3c8d727cdb5408ed860ef4b1b1cca0dd5e08f7f0c4a592ad397b56065",
+        "packages/ariadne/tests/cli/approve.test.ts": "9b90b66fccfb6b19bd0b11aa069bed0d5db9f1a03672edd2237cca8a56b3730d",
+        "packages/ariadne/tests/cli/run-block-privacy.test.ts": "fbdfbf975a509ded38845abf387ff2eed9ebbf773b9e53afed3767366074a8b2",
+        "packages/ariadne/tests/cli/run-branch.test.ts": "31351b99fa39ef84a61e144861376d7f07f23b7ccd795a48c9afef566b22479a",
+        "packages/ariadne/tests/cli/run-cleanup-docs.test.ts": "7e6447c2b7fd9c4cce64d5419d4642c1d874b39d7f88128a87dd121a048bfe62",
+        "packages/ariadne/tests/cli/run-commit.test.ts": "5b38be5b8eea1e19ebb23196d04bbe5d1c2524eb72233853ba81d009cc9f3991",
+        "packages/ariadne/tests/cli/run-crash-recovery.test.ts": "3c16767259b301155e7d25381d55a687a5acc0da2643d57f51cc858584b3ff60",
+        "packages/ariadne/tests/cli/run-docs.test.ts": "a58ee6e11f47c9ffc325797f4bf16b409cc966b3ed6155d9214f2da9aad01335",
+        "packages/ariadne/tests/cli/run-integration.test.ts": "54a7fe8e0177f108c66c9374ff7abd9a0a525f08f99c89169b9ed0df11410288",
+        "packages/ariadne/tests/cli/run-interrupt.test.ts": "5b3dbc6c10ad084bdf6d8afb253b527b48304ca7b53f267478d394c47336e5f5",
+        "packages/ariadne/tests/cli/run-isolation-docs.test.ts": "bb837541cdd44e8f16eb449d568af2e2a6c0c6e4b368c77ba328f3dd3c03c055",
+        "packages/ariadne/tests/cli/run-isolation-recovery.test.ts": "53f6fd352870a2f58a54607ae3718a2d0437ad96db0ba8bee5eee23742985100",
+        "packages/ariadne/tests/cli/run-isolation.test.ts": "d37721741fbbe472f4cc1690c30046e5bc1ebb77d507c9a2f0130cf309496c13",
+        "packages/ariadne/tests/cli/run-ledger-docs.test.ts": "4150781ab78d072cdbf09805abf46c8ddbe751e19ac0593fc26e2683a5904ff6",
+        "packages/ariadne/tests/cli/run-lock-space.test.ts": "1157bb223cd228f309f235a9e9782e963d55379aa588cdb64495891d097f6fe6",
+        "packages/ariadne/tests/cli/run-logs.test.ts": "8c6c2cf57fa3786c7a4c224719c44ec7db3bf568f1f6fc33fc775601bc51540b",
+        "packages/ariadne/tests/cli/run-notify-dedup.test.ts": "5f5c52f63c38dae586368027278874e8993b9ec4742b8d4e0c18cf3e4351a7e7",
+        "packages/ariadne/tests/cli/run-notify-docs.test.ts": "9a28a43afccd7fc85b10834dac918ef21785987a1f97d3d479b1e906d4fdc297",
+        "packages/ariadne/tests/cli/run-notify-failures.test.ts": "ba3b0fc0478f3dafe9d965ae4d1e401a1fe4e2a832be69dd351a4fe2ff77b568",
+        "packages/ariadne/tests/cli/run-notify-outbox.test.ts": "39f8510087bd55727aaa85b43a1ce08b0fed6b24c6c590552bfc082a268792bd",
+        "packages/ariadne/tests/cli/run-notify-trust.test.ts": "a68b8ecc9beb76ec7ef830e775d9b89419b1684b5e069c32ad00a88558cc8980",
+        "packages/ariadne/tests/cli/run-notify-workers.test.ts": "3ce046bab9e30d93444d5d339cc0e6d7aa4b8461b64692805228888ef7936354",
+        "packages/ariadne/tests/cli/run-notify.test.ts": "ce7134da05f21d6bd88c4442d1fc01f53c557dfda6275d2052fd5b77a797a282",
+        "packages/ariadne/tests/cli/run-outcomes-surface.test.ts": "a8e47b01719b11646fe012f2362ed4ac46b866e8067ceaf9bddaed2b94f1f8a8",
+        "packages/ariadne/tests/cli/run-people.test.ts": "c1bc82429535b061e5523cc661b51ffc1ecc5dd7384475ec9832fbd5646d821a",
+        "packages/ariadne/tests/cli/run-plain-owner.test.ts": "af0a68b72afb3471c04b038e5044ec7ae7a9f212fb1a642b8128d9bb6996c2ec",
+        "packages/ariadne/tests/cli/run-priority.test.ts": "73962a4fd3aa257e8c3c7abf95d00357c866244f0e10a2b6ac526d8750fe1811",
+        "packages/ariadne/tests/cli/run-queue.test.ts": "4bcee5a88357fa2f02f9ae0884de002143a055939e18a790c94c389909837b32",
+        "packages/ariadne/tests/cli/run-recovery.test.ts": "35f4cb6f204bb7e0cc13d75a570639e530210df6ae8c89c289e314511d00809b",
+        "packages/ariadne/tests/cli/run-report.test.ts": "40896544e465997692fc83156a8b32f0fceba29ca4b24d7bec3a266a58b27e5d",
+        "packages/ariadne/tests/cli/run-rerun-attempts.test.ts": "bdccafaaa3412d52ef495dd0851ef82b6f19e826a34cbbd61acb25a316612eaa",
+        "packages/ariadne/tests/cli/run-rerun-bound.test.ts": "34d30157c75328441a4bd77c94a94d798d28f3d33910eaec610ca6f44b707c25",
+        "packages/ariadne/tests/cli/run-rerun-docs.test.ts": "e5f105d8524da3a9f355cc3dbac084c77b0203801c805de72f1fdf8b783fbefe",
+        "packages/ariadne/tests/cli/run-resume-docs.test.ts": "1f9bab11e00d661b99184078169ed7e79c29fb7ffdb9d0136ebc011acbed0785",
+        "packages/ariadne/tests/cli/run-resume-setup.test.ts": "32278501749dcad8e3a022f961a6c1067d67c14447d26a80313a93063ce69686",
+        "packages/ariadne/tests/cli/run-resume-verify.test.ts": "f61648ef6b44388c47d344558be4d1d79bcaae74df04180f834724a195467a6a",
+        "packages/ariadne/tests/cli/run-resume-waits.test.ts": "369393a11ffcee6a90b33d51e45c82ab0786d69b6b03fd90895a8de67b5af084",
+        "packages/ariadne/tests/cli/run-resume.test.ts": "0b3b94e22273474017d72a6e03e4949863b89840302262004ad687659d26aa68",
+        "packages/ariadne/tests/cli/run-silent.test.ts": "a484648da232b3c8561ca3fa46fdac57ef0145c23c38a437ce7798cbd5fb0b67",
+        "packages/ariadne/tests/cli/run-spawn-gate.test.ts": "6d4487fedec7fe9de587249dd8d8f696b9f4dd3e5fcfdef98fda39a5145bb982",
+        "packages/ariadne/tests/cli/run-totals.test.ts": "179e30d9c0753eb4ebf9ebbae56757c2380e0e7e784ecde360fab4f0eded16b9",
+        "packages/ariadne/tests/cli/run-turns.test.ts": "60bf262df6ef3bf52f1145c07ad506a50b4c2decf744d7e768b721ac594d41fe",
+        "packages/ariadne/tests/cli/run-unattended.test.ts": "9b766c0596cd258d41f7adb57bcbdd710aba639f06365c57d3363e019d19af0e",
+        "packages/ariadne/tests/cli/run-usage.test.ts": "7576a541de1e36c3a31f78e36828b0bfb6c8d938eb7df8221f27d4610e9cda10",
+        "packages/ariadne/tests/cli/run-waiting.test.ts": "a8dc8151df5e1a72ecc40a506cd9126b0398115ff7ee57c2a9b6916b6d99178c",
+        "packages/ariadne/tests/cli/run-watch-isolation.test.ts": "be48780abe934106e632cd077bc0fdebf05e4445e2dd06e47a027d409f6175d4",
+        "packages/ariadne/tests/cli/run-watch-signals.test.ts": "6150614dadab9f3d1ef58f42a50381198400f4120e269a0c3e20917868b32d28",
+        "packages/ariadne/tests/cli/run-watch-usage.test.ts": "b2d5eceb94ff9d373601125203806c8ea1f76180d902670787eec6ecd7558db4",
+        "packages/ariadne/tests/cli/run-worktree-cleanup.test.ts": "04419c25ad35b43e36b4bb6bf97d3f9a438fcc58084611a0eb53b7ae47bbb928",
+        "packages/ariadne/tests/cli/run-worktree-submodules.test.ts": "0b5f90b91041ac24b08bc6a209f31b2280b5b62c36d92e330e755e4e17974917",
+        "packages/ariadne/tests/cli/run-worktrees.test.ts": "a77ba646aff987c12e7baccb1c05418b1ffcf8208c0fba64e5ec26d450a087b1",
+        "packages/ariadne/tests/cli/trust-carry.test.ts": "c28821f0b730b82d90a3978f6cf678924b3b578afd261459df96ca4b30d23a93",
+        "packages/ariadne/tests/cli/trust-repository.test.ts": "22138a0300a4ae58162d57f9e48e17fb6d5c45e42fe6c5892652302bcc146085",
+        "packages/ariadne/tests/cli/trust.test.ts": "d3024fc9ab1ed70a6587b7fcba64faf3e22516c4eed4e251631059afdb33a870",
+        "packages/ariadne/tests/cli/uninstall.test.ts": "2dfb152a182f7a6e324d4898c8a065702579f5d1f7f481c9e3316f5f2f4dae23",
+        "packages/ariadne/tests/services/git-locations.test.ts": "d95819fff72d19266064a307a184fb728b5b868c0761bca0ed88cac5ea5ac0be",
+        "packages/ariadne/tests/services/trust-repository.test.ts": "11d9fe71d7895a0ca0e86e0408152c0ab5297e921d1517a392f4a7d879ab5554",
+        "packages/ariadne/tests/services/trust.test.ts": "c3e2ef9e4e136031f158e581f85ecd3b58e5a039f5fe0df21df114e09d884dca"
+      },
+      "treeHash": "0155020c9d140a1902b092e80c0159b60ac14b87"
+    }
+  ],
+  "gatesHash": "8df452e3eacb7c84eaedfe04a1f297cb4f01dfcbb823373de3783173e1972122",
+  "history": [
+    {
+      "at": "2026-12-21T23:10:26.666Z",
+      "by": null,
+      "detail": null,
+      "stage": null,
+      "type": "created"
+    },
+    {
+      "at": "2026-12-21T23:12:04.364Z",
+      "by": null,
+      "detail": null,
+      "stage": null,
+      "type": "ready"
+    },
+    {
+      "at": "2026-12-21T23:12:04.456Z",
+      "by": null,
+      "detail": "f20e22ea899476ee450d2b0ac5307f149e003d67",
+      "stage": null,
+      "type": "started"
+    },
+    {
+      "at": "2026-12-21T23:48:27.045Z",
+      "by": null,
+      "detail": "The contract now adds packages/ariadne/tests/cli/approve-terminal.test.ts to the scope. Its revoke test pins the document of 'ari approve --config --revoke --json' exactly as { action, environment, root }, and AC-3 adds 'repository' to it, so this task must update that one assertion or leave a failing test. The design review passes with the file in scope. Please accept the contract change (ari approve key-config-trust-by-the-git-common-directory --contract --reason \"approve-terminal.test.ts pins the revoke document that AC-3 extends\") and answer to resume; or answer \"no\" and say whether to drop 'repository' from the revoke document instead.",
+      "stage": null,
+      "type": "blocked"
+    },
+    {
+      "at": "2026-12-22T00:01:53.882Z",
+      "by": null,
+      "detail": "Yes: keep repository in the revoke output and update approve-terminal.test.ts; continue",
+      "stage": null,
+      "type": "resolved"
+    },
+    {
+      "at": "2026-12-22T00:02:01.272Z",
+      "by": null,
+      "detail": "approve-terminal.test.ts pins the revoke document that AC-3 extends with the repository (contract fbe3e023501130e2e830e1b7575f4cf6678f93aa7730c82f0e4ecacf6d487b2a, gates 8df452e3eacb7c84eaedfe04a1f297cb4f01dfcbb823373de3783173e1972122, locks c5ed86093fece98c05af5dbf5105deb207bcc913140192967a5baba392018f56, tests 50d2fda73f918c70b7d3a126253e60fbcecc534d9707e4231f0e61df739d443a)",
+      "stage": null,
+      "type": "amended"
+    },
+    {
+      "at": "2026-12-22T00:05:03.908Z",
+      "by": null,
+      "detail": null,
+      "stage": "design",
+      "type": "advanced"
+    },
+    {
+      "at": "2026-12-22T09:28:39.417Z",
+      "by": null,
+      "detail": null,
+      "stage": "implement",
+      "type": "advanced"
+    },
+    {
+      "at": "2026-12-22T09:39:02.013Z",
+      "by": null,
+      "detail": null,
+      "stage": "review",
+      "type": "done"
+    }
+  ],
+  "id": "key-config-trust-by-the-git-common-directory",
+  "journalStats": {
+    "check": 8,
+    "done": 3,
+    "failedAttempts": 0,
+    "foldedDigest": 69791635451483
+  },
+  "knowledgeUsed": [],
+  "lastFailure": null,
+  "lockHashes": {
+    "packages/ariadne/src/commands/approve-confirm.ts": "3a168295b498fd44795f7d1e6c6c6bd122df92afc36dac661e25c6a3f1cd01b3",
+    "packages/ariadne/src/commands/approve.ts": "bbb7311deaaeed18b1819ed1a9052373bbeb626ff4aa73ca24f9a8f5ab10c3c9",
+    "packages/ariadne/src/services/trust/subject.ts": "b5e806a863c94f8aa570bf2e212b76479ed08e8d5cef9fa48745705d860a27e7",
+    "packages/ariadne/src/services/verify/recompute.ts": "99236fd8a09d153d27c01531e1ff60af4c96a5e847139647e30924cb984dc24e"
+  },
+  "notes": [
+    {
+      "at": "2026-12-22T00:01:53.882Z",
+      "promoted": true,
+      "text": "Yes: keep repository in the revoke output and update approve-terminal.test.ts; continue"
+    }
+  ],
+  "question": null,
+  "stage": 2,
+  "stageTestHashes": {
+    "packages/ariadne/tests/cli/approve-terminal.test.ts": "3a19a3b3c8d727cdb5408ed860ef4b1b1cca0dd5e08f7f0c4a592ad397b56065",
+    "packages/ariadne/tests/cli/approve.test.ts": "9b90b66fccfb6b19bd0b11aa069bed0d5db9f1a03672edd2237cca8a56b3730d",
+    "packages/ariadne/tests/cli/run-block-privacy.test.ts": "fbdfbf975a509ded38845abf387ff2eed9ebbf773b9e53afed3767366074a8b2",
+    "packages/ariadne/tests/cli/run-branch.test.ts": "31351b99fa39ef84a61e144861376d7f07f23b7ccd795a48c9afef566b22479a",
+    "packages/ariadne/tests/cli/run-cleanup-docs.test.ts": "7e6447c2b7fd9c4cce64d5419d4642c1d874b39d7f88128a87dd121a048bfe62",
+    "packages/ariadne/tests/cli/run-commit.test.ts": "5b38be5b8eea1e19ebb23196d04bbe5d1c2524eb72233853ba81d009cc9f3991",
+    "packages/ariadne/tests/cli/run-crash-recovery.test.ts": "3c16767259b301155e7d25381d55a687a5acc0da2643d57f51cc858584b3ff60",
+    "packages/ariadne/tests/cli/run-docs.test.ts": "a58ee6e11f47c9ffc325797f4bf16b409cc966b3ed6155d9214f2da9aad01335",
+    "packages/ariadne/tests/cli/run-integration.test.ts": "54a7fe8e0177f108c66c9374ff7abd9a0a525f08f99c89169b9ed0df11410288",
+    "packages/ariadne/tests/cli/run-interrupt.test.ts": "5b3dbc6c10ad084bdf6d8afb253b527b48304ca7b53f267478d394c47336e5f5",
+    "packages/ariadne/tests/cli/run-isolation-docs.test.ts": "bb837541cdd44e8f16eb449d568af2e2a6c0c6e4b368c77ba328f3dd3c03c055",
+    "packages/ariadne/tests/cli/run-isolation-recovery.test.ts": "53f6fd352870a2f58a54607ae3718a2d0437ad96db0ba8bee5eee23742985100",
+    "packages/ariadne/tests/cli/run-isolation.test.ts": "d37721741fbbe472f4cc1690c30046e5bc1ebb77d507c9a2f0130cf309496c13",
+    "packages/ariadne/tests/cli/run-ledger-docs.test.ts": "4150781ab78d072cdbf09805abf46c8ddbe751e19ac0593fc26e2683a5904ff6",
+    "packages/ariadne/tests/cli/run-lock-space.test.ts": "1157bb223cd228f309f235a9e9782e963d55379aa588cdb64495891d097f6fe6",
+    "packages/ariadne/tests/cli/run-logs.test.ts": "8c6c2cf57fa3786c7a4c224719c44ec7db3bf568f1f6fc33fc775601bc51540b",
+    "packages/ariadne/tests/cli/run-notify-dedup.test.ts": "5f5c52f63c38dae586368027278874e8993b9ec4742b8d4e0c18cf3e4351a7e7",
+    "packages/ariadne/tests/cli/run-notify-docs.test.ts": "9a28a43afccd7fc85b10834dac918ef21785987a1f97d3d479b1e906d4fdc297",
+    "packages/ariadne/tests/cli/run-notify-failures.test.ts": "ba3b0fc0478f3dafe9d965ae4d1e401a1fe4e2a832be69dd351a4fe2ff77b568",
+    "packages/ariadne/tests/cli/run-notify-outbox.test.ts": "39f8510087bd55727aaa85b43a1ce08b0fed6b24c6c590552bfc082a268792bd",
+    "packages/ariadne/tests/cli/run-notify-trust.test.ts": "a68b8ecc9beb76ec7ef830e775d9b89419b1684b5e069c32ad00a88558cc8980",
+    "packages/ariadne/tests/cli/run-notify-workers.test.ts": "3ce046bab9e30d93444d5d339cc0e6d7aa4b8461b64692805228888ef7936354",
+    "packages/ariadne/tests/cli/run-notify.test.ts": "ce7134da05f21d6bd88c4442d1fc01f53c557dfda6275d2052fd5b77a797a282",
+    "packages/ariadne/tests/cli/run-outcomes-surface.test.ts": "a8e47b01719b11646fe012f2362ed4ac46b866e8067ceaf9bddaed2b94f1f8a8",
+    "packages/ariadne/tests/cli/run-people.test.ts": "c1bc82429535b061e5523cc661b51ffc1ecc5dd7384475ec9832fbd5646d821a",
+    "packages/ariadne/tests/cli/run-plain-owner.test.ts": "af0a68b72afb3471c04b038e5044ec7ae7a9f212fb1a642b8128d9bb6996c2ec",
+    "packages/ariadne/tests/cli/run-priority.test.ts": "73962a4fd3aa257e8c3c7abf95d00357c866244f0e10a2b6ac526d8750fe1811",
+    "packages/ariadne/tests/cli/run-queue.test.ts": "4bcee5a88357fa2f02f9ae0884de002143a055939e18a790c94c389909837b32",
+    "packages/ariadne/tests/cli/run-recovery.test.ts": "35f4cb6f204bb7e0cc13d75a570639e530210df6ae8c89c289e314511d00809b",
+    "packages/ariadne/tests/cli/run-report.test.ts": "40896544e465997692fc83156a8b32f0fceba29ca4b24d7bec3a266a58b27e5d",
+    "packages/ariadne/tests/cli/run-rerun-attempts.test.ts": "bdccafaaa3412d52ef495dd0851ef82b6f19e826a34cbbd61acb25a316612eaa",
+    "packages/ariadne/tests/cli/run-rerun-bound.test.ts": "34d30157c75328441a4bd77c94a94d798d28f3d33910eaec610ca6f44b707c25",
+    "packages/ariadne/tests/cli/run-rerun-docs.test.ts": "e5f105d8524da3a9f355cc3dbac084c77b0203801c805de72f1fdf8b783fbefe",
+    "packages/ariadne/tests/cli/run-resume-docs.test.ts": "1f9bab11e00d661b99184078169ed7e79c29fb7ffdb9d0136ebc011acbed0785",
+    "packages/ariadne/tests/cli/run-resume-setup.test.ts": "32278501749dcad8e3a022f961a6c1067d67c14447d26a80313a93063ce69686",
+    "packages/ariadne/tests/cli/run-resume-verify.test.ts": "f61648ef6b44388c47d344558be4d1d79bcaae74df04180f834724a195467a6a",
+    "packages/ariadne/tests/cli/run-resume-waits.test.ts": "369393a11ffcee6a90b33d51e45c82ab0786d69b6b03fd90895a8de67b5af084",
+    "packages/ariadne/tests/cli/run-resume.test.ts": "0b3b94e22273474017d72a6e03e4949863b89840302262004ad687659d26aa68",
+    "packages/ariadne/tests/cli/run-silent.test.ts": "a484648da232b3c8561ca3fa46fdac57ef0145c23c38a437ce7798cbd5fb0b67",
+    "packages/ariadne/tests/cli/run-spawn-gate.test.ts": "6d4487fedec7fe9de587249dd8d8f696b9f4dd3e5fcfdef98fda39a5145bb982",
+    "packages/ariadne/tests/cli/run-totals.test.ts": "179e30d9c0753eb4ebf9ebbae56757c2380e0e7e784ecde360fab4f0eded16b9",
+    "packages/ariadne/tests/cli/run-turns.test.ts": "60bf262df6ef3bf52f1145c07ad506a50b4c2decf744d7e768b721ac594d41fe",
+    "packages/ariadne/tests/cli/run-unattended.test.ts": "9b766c0596cd258d41f7adb57bcbdd710aba639f06365c57d3363e019d19af0e",
+    "packages/ariadne/tests/cli/run-usage.test.ts": "7576a541de1e36c3a31f78e36828b0bfb6c8d938eb7df8221f27d4610e9cda10",
+    "packages/ariadne/tests/cli/run-waiting.test.ts": "a8dc8151df5e1a72ecc40a506cd9126b0398115ff7ee57c2a9b6916b6d99178c",
+    "packages/ariadne/tests/cli/run-watch-isolation.test.ts": "be48780abe934106e632cd077bc0fdebf05e4445e2dd06e47a027d409f6175d4",
+    "packages/ariadne/tests/cli/run-watch-signals.test.ts": "6150614dadab9f3d1ef58f42a50381198400f4120e269a0c3e20917868b32d28",
+    "packages/ariadne/tests/cli/run-watch-usage.test.ts": "b2d5eceb94ff9d373601125203806c8ea1f76180d902670787eec6ecd7558db4",
+    "packages/ariadne/tests/cli/run-worktree-cleanup.test.ts": "04419c25ad35b43e36b4bb6bf97d3f9a438fcc58084611a0eb53b7ae47bbb928",
+    "packages/ariadne/tests/cli/run-worktree-submodules.test.ts": "0b5f90b91041ac24b08bc6a209f31b2280b5b62c36d92e330e755e4e17974917",
+    "packages/ariadne/tests/cli/run-worktrees.test.ts": "a77ba646aff987c12e7baccb1c05418b1ffcf8208c0fba64e5ec26d450a087b1",
+    "packages/ariadne/tests/cli/trust-carry.test.ts": "c28821f0b730b82d90a3978f6cf678924b3b578afd261459df96ca4b30d23a93",
+    "packages/ariadne/tests/cli/trust-repository.test.ts": "22138a0300a4ae58162d57f9e48e17fb6d5c45e42fe6c5892652302bcc146085",
+    "packages/ariadne/tests/cli/trust.test.ts": "d3024fc9ab1ed70a6587b7fcba64faf3e22516c4eed4e251631059afdb33a870",
+    "packages/ariadne/tests/cli/uninstall.test.ts": "2dfb152a182f7a6e324d4898c8a065702579f5d1f7f481c9e3316f5f2f4dae23",
+    "packages/ariadne/tests/services/git-locations.test.ts": "d95819fff72d19266064a307a184fb728b5b868c0761bca0ed88cac5ea5ac0be",
+    "packages/ariadne/tests/services/trust-repository.test.ts": "11d9fe71d7895a0ca0e86e0408152c0ab5297e921d1517a392f4a7d879ab5554",
+    "packages/ariadne/tests/services/trust.test.ts": "c3e2ef9e4e136031f158e581f85ecd3b58e5a039f5fe0df21df114e09d884dca"
+  },
+  "status": "done"
+}

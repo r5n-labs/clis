@@ -6,7 +6,7 @@ import { createRepo, perTestRepo } from "../helpers/git-repo";
 import { type ContractFields, contractText } from "../helpers/tasks";
 import { inTerminal } from "../helpers/terminal";
 
-type Revoked = { action: string; environment: boolean; root: string };
+type Revoked = { action: string; environment: boolean; root: string; repository: string | null };
 type Report = {
   root: string;
   state: string;
@@ -101,7 +101,7 @@ function expectRefusal(error: Failure["error"], fragment: string): void {
 
 function records(): string[] {
   const directory = join(repo.parent, "home", ".ari", "trust");
-  return existsSync(directory) ? readdirSync(directory) : [];
+  return existsSync(directory) ? readdirSync(directory).filter((name) => name.endsWith(".json")) : [];
 }
 
 describe("an untrusted configuration", () => {
@@ -284,7 +284,12 @@ describe("ari approve --config", () => {
     const revoked = await ariJson<Revoked>(repo, ["approve", "--config", "--revoke"], UNTRUSTED);
     const nothing = await ariJson<Revoked>(repo, ["approve", "--config", "--revoke"], UNTRUSTED);
 
-    expect(revoked).toEqual({ action: "revoked", environment: false, root: repo.root });
+    expect(revoked).toEqual({
+      action: "revoked",
+      environment: false,
+      repository: join(repo.root, ".git"),
+      root: repo.root,
+    });
     expect(nothing.action).toBe("none");
     expect(records()).toEqual([]);
     await readiedTask();

@@ -48,7 +48,7 @@ export function contractReason(id: string): string {
 }
 
 export function untrustedReason(branch: string, worktree: string): string {
-  return `the configuration on ${branch} runs commands that nobody trusted for ${worktree}`;
+  return `the configuration on ${branch} runs commands that nobody trusted for this repository; trust them in ${worktree}`;
 }
 
 export function skippedReason(cause: string, worktree: string): string {
