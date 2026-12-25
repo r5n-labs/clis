@@ -1,0 +1,74 @@
+namespace hydra
+
+/// A runner as GitHub registers it.
+pub struct GitHubRunner {
+    pub id: u64
+    pub name: str
+    pub status: str
+    pub busy: bool
+}
+
+/// How a request to delete a registration ended.
+@derive(std.Eq, Copy)
+pub enum RunnerDeletion {
+    Busy,
+    Deleted,
+    Gone,
+}
+
+priv fn is_offline(runner: GitHubRunner) -> bool {
+    runner.status == "offline"
+}
+
+/// The runner in `doc`, or `.None` for anything else.
+priv fn read_runner(doc: std.json.Value) -> Option<GitHubRunner> {
+    let .Some(raw_id) = member(doc, "id") else { return .None }
+    let .Some(.Bool(busy)) = member(doc, "busy") else { return .None }
+    let .Some(.Str(name)) = member(doc, "name") else { return .None }
+    let .Some(.Str(status)) = member(doc, "status") else { return .None }
+    if !safe_integer_at_least(raw_id, 1) { return .None }
+    let .Some(id) = safe_integer(raw_id) else { return .None }
+    .Some(GitHubRunner { id, name: name.clone(), status: status.clone(), busy })
+}
+
+/// Every runner registered in `target`.
+priv fn list_runners(mut github: GitHub, target: GitHubTarget) -> Vec<GitHubRunner> needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Clock, clikit.Sys, Child } fails { GitHubApiError, clikit.Fault } {
+    let unused: EtagCache<GitHubRunner> = new_etag_cache(0)
+    let listing = GitHubListing { operation: "List the runners of ${describe_target(target)}", path: runners_path(target), key: "runners" }
+    github_list(mut github, listing, mut unused, |entry| read_runner(entry))?
+}
+
+/// The registration `id` in `target`, or `.None` when GitHub has none.
+priv fn get_runner(mut github: GitHub, target: GitHubTarget, id: u64) -> Option<GitHubRunner> needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Clock, clikit.Sys, Child } fails { GitHubApiError, clikit.Fault } {
+    let request = GitHubRequest { operation: "Read runner $id of ${describe_target(target)}", path: "${runners_path(target)}/$id" }
+    let runner: GitHubRunner = github_request(mut github, request, .Connection, |doc| read_optional_runner(doc)) catch {
+        GitHubApiError { status, .. } if status == .Some(HTTP_NOT_FOUND) => return .None,
+        _ => ?,
+    }
+    .Some(runner)
+}
+
+priv fn read_optional_runner(doc: Option<std.json.Value>) -> Option<GitHubRunner> {
+    let .Some(value) = doc else { return .None }
+    read_runner(value)
+}
+
+/// Deletes the registration `id` in `target`. GitHub refuses that for a runner that runs a job.
+priv fn delete_runner(mut github: GitHub, target: GitHubTarget, id: u64) -> RunnerDeletion needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Clock, clikit.Sys, Child } fails { GitHubApiError, clikit.Fault } {
+    let request = GitHubRequest { operation: "Delete runner $id of ${describe_target(target)}", path: "${runners_path(target)}/$id", method: "DELETE" }
+    let _: bool = github_request(mut github, request, .Connection, |_doc| .Some(true)) catch {
+        GitHubApiError { status, .. } if status == .Some(HTTP_NOT_FOUND) => return .Gone,
+        GitHubApiError { status, .. } if status == .Some(HTTP_UNPROCESSABLE) => return .Busy,
+        _ => ?,
+    }
+    .Deleted
+}
+
+/// What the credentials of `github` need to manage the runners of `target`.
+priv fn runner_permission_hint(github: GitHub, target: GitHubTarget) -> str {
+    let repo = target is .Repo { .. }
+    match github.credentials {
+        .App { .. } => if repo { "The GitHub App needs the Administration repository permission (read and write) on the repository" } else { "The GitHub App needs the Self-hosted runners organisation permission (read and write)" },
+        .Gh => if repo { "gh needs admin access to the repository" } else { "gh needs the admin:org scope" },
+    }
+}

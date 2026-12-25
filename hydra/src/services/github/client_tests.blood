@@ -1,0 +1,287 @@
+namespace hydra
+
+priv const CLIENT_NOW_S: i64 = 100
+
+/// What GitHub answers, call by call, and what the client is asked for. `<root>` stands for the API
+/// root. The virtual clock stands at 100 seconds.
+priv const SCENARIOS: [str; 27] = [
+    r#"{"kind":"request","operation":"Read","path":"/runners/7","answers":[{"status":200,"headers":{},"body":"{\"id\":7,\"extra\":true}"}]}"#,
+    r#"{"kind":"request","operation":"Read","path":"runners/a b?x=ż","answers":[{"status":200,"headers":{},"body":"{\"id\":7}"}]}"#,
+    r#"{"kind":"request","operation":"Delete","method":"DELETE","path":"/runners/7","shape":"nothing","answers":[{"status":204,"headers":{},"body":""}]}"#,
+    r#"{"kind":"request","operation":"Mint a token","method":"POST","path":"/orgs/acme/x","answers":[{"status":401,"headers":{},"body":"{\"message\":\"Bearer fixture-token-value refused; ghs_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa too\"}"}]}"#,
+    r#"{"kind":"request","operation":"Read","path":"/a","answers":[{"status":404,"headers":{},"body":"{\"message\":\"Not Found\"}"}]}"#,
+    r#"{"kind":"request","operation":"Read","path":"/a","answers":[{"status":422,"headers":{},"body":"no json here"}]}"#,
+    r#"{"kind":"request","operation":"Read","path":"/a","answers":[{"status":502,"headers":{},"body":"down"},{"status":200,"headers":{},"body":"{\"id\":1}"}]}"#,
+    r#"{"kind":"request","operation":"Read","path":"/a","answers":[{"status":503,"headers":{},"body":"down"},{"status":503,"headers":{},"body":"down"},{"status":503,"headers":{},"body":"{\"message\":\"still down\"}"}]}"#,
+    r#"{"kind":"request","operation":"Create","method":"POST","path":"/b","answers":[{"status":503,"headers":{},"body":"down"}]}"#,
+    r#"{"kind":"request","operation":"Remove","method":"DELETE","path":"/b","shape":"nothing","answers":[{"status":500,"headers":{},"body":""},{"status":204,"headers":{},"body":""}]}"#,
+    r#"{"kind":"request","operation":"Create","method":"POST","path":"/b","answers":[{"status":429,"headers":{"retry-after":"2"},"body":"{\"message\":\"slow down\"}"},{"status":201,"headers":{},"body":"{\"id\":1}"}]}"#,
+    r#"{"kind":"request","operation":"Read","path":"/a","answers":[{"status":429,"headers":{},"body":""},{"status":429,"headers":{"retry-after":" "},"body":""},{"status":429,"headers":{"retry-after":"0"},"body":""}]}"#,
+    r#"{"kind":"request","operation":"Read","path":"/a","answers":[{"status":403,"headers":{"retry-after":"61"},"body":"{\"message\":\"secondary limit\"}"}]}"#,
+    r#"{"kind":"request","operation":"Read","path":"/a","answers":[{"status":403,"headers":{"x-ratelimit-remaining":"0","x-ratelimit-reset":"130"},"body":""},{"status":200,"headers":{},"body":"{\"id\":1}"}]}"#,
+    r#"{"kind":"request","operation":"Read","path":"/a","answers":[{"status":403,"headers":{"x-ratelimit-remaining":"0","x-ratelimit-reset":"1785933296"},"body":"{\"message\":\"API rate limit exceeded\"}"}]}"#,
+    r#"{"kind":"request","operation":"Read","path":"/a","answers":[{"status":403,"headers":{"x-ratelimit-remaining":"0"},"body":"{\"message\":\"API rate limit exceeded\"}"}]}"#,
+    r#"{"kind":"request","operation":"Read","path":"/a","answers":[{"status":403,"headers":{"x-ratelimit-remaining":"12"},"body":"{\"message\":\"Resource not accessible\"}"}]}"#,
+    r#"{"kind":"request","operation":"Read","path":"/a","answers":[{"status":200,"headers":{},"body":"<html>"}]}"#,
+    r#"{"kind":"request","operation":"Read","path":"/a","answers":[{"status":200,"headers":{},"body":"{\"secret\":\"fixture-token-value\"}"}]}"#,
+    r#"{"kind":"request","operation":"Read","path":"/a","answers":[{"status":200,"headers":{},"body":""}]}"#,
+    r#"{"kind":"request","operation":"Read","path":"/a","answers":[{"status":304,"headers":{},"body":""}]}"#,
+    r#"{"kind":"list","operation":"List runners","path":"/list","key":"runners","answers":[{"status":200,"headers":{"link":"<<root>/list?page=1>; rel=\"prev\", <<root>/list?per_page=100&page=2>; rel=\"next\", <<root>/list?page=9>; rel=\"last\""},"body":"{\"runners\":[{\"id\":1},{\"id\":2}],\"total_count\":3}"},{"status":200,"headers":{"link":"<<root>/list?page=1>; rel=\"prev\""},"body":"{\"runners\":[{\"id\":3}]}"}]}"#,
+    r#"{"kind":"list","operation":"List","path":"/list","key":"runners","answers":[{"status":200,"headers":{"link":"<https://elsewhere.example/list?page=2>; rel=\"next\""},"body":"{\"runners\":[{\"id\":1}]}"}]}"#,
+    r#"{"kind":"list","operation":"List","path":"/list?per_page=5","answers":[{"status":200,"headers":{},"body":"[]"}]}"#,
+    r#"{"kind":"list","operation":"List","path":"/list","key":"runners","answers":[{"status":200,"headers":{},"body":"{\"runners\":[{\"id\":1},{\"id\":\"2\"}]}"}]}"#,
+    r#"{"kind":"list","operation":"List","path":"/list","key":"runners","answers":[{"status":200,"headers":{},"body":"[]"}]}"#,
+    r#"{"kind":"list","operation":"List","path":"/list","key":"runners","cached":true,"times":3,"answers":[{"status":200,"headers":{"etag":"W/\"one\"","link":"<<root>/list?page=2>; rel=\"next\""},"body":"{\"runners\":[{\"id\":1}]}"},{"status":200,"headers":{"etag":"\"two words\""},"body":"{\"runners\":[{\"id\":2}]}"},{"status":304,"headers":{},"body":""},{"status":200,"headers":{"etag":"\"b\""},"body":"{\"runners\":[{\"id\":3}]}"},{"status":304,"headers":{},"body":""},{"status":304,"headers":{},"body":""}]}"#,
+]
+
+/// The text of `key` in the scenario `s`, or `fallback`.
+priv fn scenario_text(s: std.json.Value, key: str, fallback: str) -> str {
+    if member(s, key) is .Some(.Str(text)) { text.clone() } else { fallback.clone() }
+}
+
+/// The `id` of the entry `doc` as a JSON document with nothing else, as the TypeScript side reads it.
+priv fn only_id(doc: std.json.Value) -> Option<std.json.Value> {
+    let .Some(id) = member(doc, "id") else { return .None }
+    if safe_integer(id).is_none() { return .None }
+    .Some(from_members([("id", id)]))
+}
+
+priv fn shaped(doc: Option<std.json.Value>, shape: str) -> Option<std.json.Value> {
+    if shape == "nothing" { return .Some(jstr("nothing")) }
+    let .Some(value) = doc else { return .None }
+    only_id(value)
+}
+
+/// One call of the scenario `s`, as `scripts/reference.ts` writes its result.
+priv fn call_scenario(mut github: GitHub, s: std.json.Value, mut cache: EtagCache<std.json.Value>) -> std.json.Value needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Clock, clikit.Sys, Child } {
+    let operation = scenario_text(s, "operation", "")
+    let path = scenario_text(s, "path", "")
+    let shape = scenario_text(s, "shape", "id")
+    try {
+        if scenario_text(s, "kind", "") == "list" {
+            let listing = GitHubListing { operation, path, key: scenario_text(s, "key", "") }
+            jlist(github_list(mut github, listing, mut cache, |entry| only_id(entry))?)
+        } else {
+            let request = GitHubRequest { operation, path, method: scenario_text(s, "method", "GET") }
+            github_request(mut github, request, .Connection, |doc| shaped(doc, shape))?
+        }
+    } catch {
+        GitHubApiError { message, .. } => from_members([("error", jstr(message))]),
+        clikit.Fault { message, .. } => from_members([("fault", jstr(message))]),
+    }
+}
+
+/// The requests the stand-in gh was asked for, as `scripts/reference.ts` notes them: the method, the
+/// path beneath the API root and the entity tag sent along.
+priv fn gh_requests(root: str) -> Vec<str> needs { std.sys.Fs } {
+    let out: Vec<str> = []
+    for n in 1..=call_count(root, "gh") {
+        let args = call_args(root, "gh", n)
+        let method = ""
+        let etag = ""
+        for i in 1..args.len() {
+            if args[i - 1] == "--method" { method = args[i].clone() }
+            if args[i].starts_with("If-None-Match: ") { etag = " ${args[i][15..]}" }
+        }
+        out.push("$method ${args[args.len() - 1].replace(DEFAULT_API_ROOT, "")}$etag")
+    }
+    out
+}
+
+/// Leaves the recorded prints of the real gh, one JSON list for a scenario, for the stand-in.
+priv fn leave_gh_answers(root: str, line: str) needs { std.sys.Fs } fails { std.sys.IoError } {
+    let n: u64 = 0
+    for said in items_of(parse_json(line) ?? .Null) {
+        n += 1
+        let code: u64 = safe_integer(member(said, "code") ?? .Null) ?? 1
+        answer_with(root, "gh", n, code.to_i64(), scenario_text(said, "stdout", ""), scenario_text(said, "stderr", ""))?
+    }
+}
+
+/// The outcome of the scenario `s` as `scripts/reference.ts` writes it, with `printed` as what the
+/// real gh printed for each of its answers.
+priv fn scenario_outcome(root: str, vars: [str], s: std.json.Value, printed: str) -> str needs { std.sys.Fs, std.sys.Env, std.sys.Process, clikit.Sys } fails { std.sys.IoError } {
+    forget_calls(root, "gh")?
+    leave_gh_answers(root, printed)?
+    let github = GitHub { credentials: .Gh }
+    let cache: EtagCache<std.json.Value> = new_etag_cache(if member(s, "cached").is_some() { DEFAULT_ETAG_ENTRIES } else { 0 })
+    let results: Vec<std.json.Value> = []
+    let waited: u64 = provide { Child.Fixed(vars.to_vec()), std.sys.Clock.Test } {
+        std.sys.Clock.Test.advance(std.time.seconds(CLIENT_NOW_S))
+        let start = std.sys.Clock.Test.reading()
+        for _ in 0..(safe_integer(member(s, "times") ?? .Null) ?? 1) {
+            results.push(call_scenario(mut github, s, mut cache))
+        }
+        (std.sys.Clock.Test.reading() - start) / 1_000_000
+    }
+    std.json.encode(from_members([("requests", jstrs(gh_requests(root))), ("results", jlist(move results)), ("waited", jnum(waited))]))
+}
+
+test "github: the client answers, fails, repeats and waits as the TypeScript one" {
+    provide { std.sys.Host, clikit.Sys.Live } {
+        let t = std.r#test.TempDir.with_prefix("hydra-client")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let r = recording("github-client")?
+        let asked = "[${std.text.join(SCENARIOS.to_vec(), ",")}]"
+        let printed = answer(mut r, "what gh prints", t.path(), "gh-answers", [asked.clone()])?.split("\n")
+        let expected = answer(mut r, "what the client does", t.path(), "github-client", [asked])?
+        let vars = stand_in_programs(t.path())?
+        let mine: Vec<str> = []
+        for i in 0..SCENARIOS.len {
+            mine.push(scenario_outcome(t.path(), vars, parse_json(SCENARIOS[i]) ?? .Null, printed[i])?)
+        }
+        assert_same("github-client", expected, std.text.join(mine, "\n"))
+        close_recording(r)?
+    }
+}
+
+/// A GET of `/a` with stand-ins under `root`, under the virtual clock: its message, or `"ok"`.
+priv fn read_once(root: str, vars: [str], method: str) -> str needs { std.sys.Fs, std.sys.Env, std.sys.Process, clikit.Sys } {
+    let github = GitHub { credentials: .Gh }
+    let s = from_members([("kind", jstr("request")), ("operation", jstr("Read")), ("method", jstr(method)), ("path", jstr("/a"))])
+    let cache: EtagCache<std.json.Value> = new_etag_cache(0)
+    provide { Child.Fixed(vars.to_vec()), std.sys.Clock.Test } {
+        let result = call_scenario(mut github, s, mut cache)
+        scenario_text(result, "error", scenario_text(result, "fault", "ok"))
+    }
+}
+
+test "github: no answer at all is repeated for a GET, never for a POST" {
+    provide { std.sys.Host, clikit.Sys.Live } {
+        let t = std.r#test.TempDir.with_prefix("hydra-client")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let vars = stand_in_programs(t.path())?
+        for n in 1..=4 {
+            answer_with(t.path(), "gh", n, 1, "", "Get \"https://api.github.com/a\": dial tcp: connection refused\n")?
+        }
+        assert read_once(t.path(), vars, "GET") == "Read failed: GET /a got no response (Get \"https://api.github.com/a\": dial tcp: connection refused)"
+        assert call_count(t.path(), "gh") == 3
+        assert read_once(t.path(), vars, "POST").starts_with("Read failed: POST /a got no response")
+        assert call_count(t.path(), "gh") == 4
+    }
+}
+
+test "github: the token reaches gh through its environment alone, which nothing else can bend" {
+    provide { std.sys.Host, clikit.Sys.Live } {
+        let t = std.r#test.TempDir.with_prefix("hydra-client")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let vars = stand_in_programs(t.path())?
+        answer_with(t.path(), "gh", 1, 0, "HTTP/2.0 200 OK\r\n\r\n{\"id\":1}", "")?
+        assert read_once(t.path(), vars, "GET") == "ok"
+        assert call_args(t.path(), "gh", 1) == ["api", "--include", "--method", "GET", "-H", "Accept: application/vnd.github+json", "-H", "X-GitHub-Api-Version: 2022-11-28", "https://api.github.com/a"]
+        let env = call_env(t.path(), "gh", 1)
+        assert var_in(env, "GH_TOKEN") == .Some(TEST_TOKEN) && var_in(env, "GH_ENTERPRISE_TOKEN") == .Some(TEST_TOKEN)
+        for name in GH_UNWANTED_VARS {
+            assert var_in(env, name).is_none()
+        }
+        assert var_in(env, "GH_TELEMETRY") == .Some("0") && var_in(env, "GH_NO_UPDATE_NOTIFIER") == .Some("1")
+    }
+}
+
+test "github: HYDRA_GITHUB_API_URL moves every request to that root" {
+    provide { std.sys.Host, clikit.Sys.Live } {
+        let t = std.r#test.TempDir.with_prefix("hydra-client")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let vars = with_var(stand_in_programs(t.path())?, API_ROOT_ENV, "http://127.0.0.1:1/api/v3/")
+        answer_with(t.path(), "gh", 1, 1, "HTTP/1.1 404 Not Found\r\n\r\n", "")?
+        assert read_once(t.path(), vars, "GET") == "Read failed: GET /a returned 404"
+        let args = call_args(t.path(), "gh", 1)
+        assert args[args.len() - 1] == "http://127.0.0.1:1/api/v3/a"
+        assert read_once(t.path(), with_var(vars, API_ROOT_ENV, "http://api.example"), "GET") == "HYDRA_GITHUB_API_URL is not an API root Hydra may send tokens to"
+        assert call_count(t.path(), "gh") == 1
+    }
+}
+
+test "github: a missing gh is reported at once" {
+    provide { std.sys.Host, clikit.Sys.Live } {
+        let t = std.r#test.TempDir.with_prefix("hydra-client")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let f = provide { Child.Fixed(["PATH=${t.path()}"]) } { fault_of(try gh_login_token()) }
+        assert f.tag == "GitHubCredentialsError"
+        assert f.message.starts_with("gh auth token failed for github.com: could not run gh: ")
+        assert f.hint == "Run gh auth login, or configure a GitHub App in credentials"
+        let sent: Result<HttpAnswer, Unanswered> = provide { Child.Fixed(["PATH=${t.path()}"]) } { try ask_with_gh("GET", "https://api.github.com/a", "x", .None) }
+        let .Err(e) = sent else { assert false; return }
+        assert e.permanent && e.detail.starts_with("could not run gh: ")
+    }
+}
+
+test "github: a listing stops after 100 pages" {
+    provide { std.sys.Host, clikit.Sys.Live } {
+        let t = std.r#test.TempDir.with_prefix("hydra-client")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let vars = stand_in_programs(t.path())?
+        for n in 1..=101 {
+            answer_with(t.path(), "gh", n, 0, "HTTP/2.0 200 OK\r\nLink: <https://api.github.com/list?page=${n + 1}>; rel=\"next\"\r\n\r\n[]", "")?
+        }
+        let github = GitHub { credentials: .Gh }
+        let cache: EtagCache<std.json.Value> = new_etag_cache(0)
+        let s = from_members([("kind", jstr("list")), ("operation", jstr("List")), ("path", jstr("/list"))])
+        let result = provide { Child.Fixed(vars) } { call_scenario(mut github, s, mut cache) }
+        assert scenario_text(result, "error", "") == "List failed: GET /list got no response (stopped after 100 pages)"
+        assert call_count(t.path(), "gh") == 100
+    }
+}
+
+test "github: the pages used least recently are forgotten beyond the limit" {
+    let cache: EtagCache<u64> = new_etag_cache(2)
+    keep_page(mut cache, CachedPage { url: "a", etag: "\"a\"", items: [1], next: .None })
+    keep_page(mut cache, CachedPage { url: "b", etag: "\"b\"", items: [2], next: .None })
+    let .Some(first) = cached_page(mut cache, "a") else { assert false; return }
+    assert first.items == [1]
+    keep_page(mut cache, CachedPage { url: "c", etag: "\"c\"", items: [3], next: .None })
+    assert cached_page(mut cache, "b").is_none()
+    keep_page(mut cache, CachedPage { url: "a", etag: "\"a2\"", items: [4], next: .None })
+    let .Some(again) = cached_page(mut cache, "a") else { assert false; return }
+    assert again.etag == "\"a2\"" && cache.pages.len() == 2
+}
+
+/// What GitHub is asked for by the real gh, against a server on the loopback interface.
+priv const LIVE_SCENARIO: str = r#"[{"kind":"list","operation":"List runners","path":"/list","key":"runners","cached":true,"times":2,"answers":[{"status":200,"headers":{"etag":"\"one\""},"body":"{\"runners\":[{\"id\":1}]}"},{"status":304,"headers":{},"body":""}]}]"#
+
+/// Starts a server on the loopback interface with the answers of `scenarios` and returns the
+/// environment in which the real gh and curl reach it and nothing else.
+priv fn serve_answers(r: Recording, root: str, scenarios: str) -> Vec<str> needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Clock } fails { std.sys.IoError } {
+    spawn_background(root, [r.reference.clone(), "github-serve", scenarios.clone()])?
+    let url_file = std.path.join(root, "server.url")
+    assert appears(url_file)
+    ["PATH=${std.sys.Env.var("PATH") ?? ""}", "HOME=$root", "GH_CONFIG_DIR=$root", "GH_TOKEN=$TEST_TOKEN", "HTTPS_PROXY=http://127.0.0.1:1", "$API_ROOT_ENV=${text_at(url_file)}"]
+}
+
+/// Stops the server of `serve_answers` and returns the requests it received.
+priv fn served_requests(root: str) -> Vec<str> needs { std.sys.Fs, std.sys.Clock } fails { std.sys.IoError } {
+    put(std.path.join(root, "server.stop"), "")?
+    let file = std.path.join(root, "server.requests")
+    assert appears(file)
+    text_at(file).split("\n")
+}
+
+/// The texts of the list `key` in the recorded outcome `doc`.
+priv fn recorded_texts(doc: std.json.Value, key: str) -> Vec<str> {
+    let out: Vec<str> = []
+    for line in items_of(member(doc, key) ?? .Null) {
+        if line is .Str(text) { out.push(text.clone()) }
+    }
+    out
+}
+
+test "github: GitHub receives the same requests from gh as from TypeScript" {
+    provide { std.sys.Host, clikit.Sys.Live } {
+        let t = std.r#test.TempDir.with_prefix("hydra-client")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let r = recording("github-requests")?
+        let expected = answer(mut r, "requests", t.path(), "github-client", [LIVE_SCENARIO.clone()])?
+        close_recording(r)?
+        let doc: std.json.Value = parse_json(expected) ?? .Null
+        let requests = recorded_texts(doc, "requests")
+        assert requests == ["GET /list?per_page=100", "GET /list?per_page=100 \"one\""]
+        if !is_live(r) { return }
+        let vars = serve_answers(r, t.path(), LIVE_SCENARIO)?
+        let github = GitHub { credentials: .Gh }
+        let cache: EtagCache<std.json.Value> = new_etag_cache(DEFAULT_ETAG_ENTRIES)
+        let s = items_of(parse_json(LIVE_SCENARIO) ?? .Null)[0].clone()
+        let results: Vec<std.json.Value> = provide { Child.Fixed(vars) } { [call_scenario(mut github, s, mut cache), call_scenario(mut github, s, mut cache)] }
+        assert std.json.encode(jlist(move results)) == std.json.encode(member(doc, "results") ?? .Null)
+        assert served_requests(t.path())? == requests
+    }
+}

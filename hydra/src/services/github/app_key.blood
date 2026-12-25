@@ -1,0 +1,86 @@
+namespace hydra
+
+priv const JWT_BACKDATE_S: i64 = 60
+priv const JWT_LIFETIME_S: i64 = 540
+priv const KEY_HINT: str = "credentials.privateKeyPath must name a PEM file owned by the user running Hydra, with mode 0600"
+priv const GROUP_AND_OTHERS: u32 = 0o077
+priv const PERMISSIONS: u32 = 0o777
+
+/// A JWT that speaks for the GitHub App of `github` for the next eight minutes. openssl signs it with
+/// the key file, so the key never enters this process.
+priv fn app_jwt(github: GitHub) -> str needs { std.sys.Fs, std.sys.Process, std.sys.Clock, clikit.Sys, Child } fails { clikit.Fault } {
+    let .App { app_id, private_key_path, .. } = github.credentials else { fail key_fault("No GitHub App is configured in credentials") }
+    let key = checked_key(private_key_path)?
+    let issued = std.sys.Clock.wall().ns / 1_000_000_000 - JWT_BACKDATE_S
+    let claims = "${base64url(std.bytes.of_str("{\"alg\":\"RS256\",\"typ\":\"JWT\"}"))}.${base64url(std.bytes.of_str("{\"exp\":${issued + JWT_LIFETIME_S},\"iat\":$issued,\"iss\":$app_id}"))}"
+    let signed = run_openssl(["dgst", "-sha256", "-hex", "-keyform", "PEM", "-passin", "pass:", "-sign", key], claims)?
+    let words = js_trim(signed.stdout).split(" ")
+    let signature: Vec<u8> = std.enc.hex_decode_vec(words[words.len() - 1]) catch { std.Malformed { .. } => [] }
+    if signed.code != 0 || signature.is_empty() { fail key_fault("The GitHub App private key $private_key_path cannot sign") }
+    "$claims.${base64url(signature)}"
+}
+
+priv fn base64url(bytes: [u8]) -> str {
+    std.enc.base64_str(bytes, .UrlNoPad)
+}
+
+/// The file the key at `path` is read from, once it is known to be a private RSA key that only the
+/// user running Hydra can read.
+priv fn checked_key(path: str) -> str needs { std.sys.Fs, std.sys.Process, clikit.Sys, Child } fails { clikit.Fault } {
+    let fd: std.os.Fd = std.sys.Fs.open(path, .ReadNonBlock) catch {
+        std.sys.IoError { kind, .. } => fail key_fault("Cannot open the GitHub App private key $path (${errno_name(kind)})"),
+    }
+    std.sys.Fs.close_quiet(move fd)
+    if private_key_problem(path) is .Some(problem) { fail key_fault("The GitHub App private key $path $problem") }
+    let file: str = std.sys.Fs.resolve(path) ?? path.clone()
+    if run_openssl(["rsa", "-noout", "-inform", "PEM", "-passin", "pass:", "-in", file.clone()], "")?.code == 0 { return file }
+    let is_key = run_openssl(["pkey", "-noout", "-inform", "PEM", "-passin", "pass:", "-in", file.clone()], "")?.code == 0
+    fail key_fault("The GitHub App private key $path ${if is_key { "is not an RSA key" } else { "is not a PEM private key" }}")
+}
+
+/// What is wrong with the file at `path` as a private key, before anything reads it.
+priv fn private_key_problem(path: str) -> Option<str> needs { std.sys.Fs, clikit.Sys } {
+    let read = try {
+        let file = std.sys.Fs.resolve(path)?
+        (std.sys.Fs.stat(file)?, clikit.Sys.owner(file)?)
+    }
+    match read {
+        .Err(e) => .Some("cannot be read (${errno_name(e.kind)})"),
+        .Ok(found) => {
+            let (st, owner) = found
+            let uid = clikit.Sys.euid()
+            let mode = st.mode.to_u32()
+            if !(st.kind is .File) { return .Some("is not a regular file") }
+            if owner != uid { return .Some("is owned by uid $owner, not by the user running Hydra (uid $uid)") }
+            if mode & GROUP_AND_OTHERS != 0 { return .Some("is open to its group or others (mode ${octal(mode & PERMISSIONS)})") }
+            .None
+        },
+    }
+}
+
+/// `mode` as four octal digits.
+priv fn octal(mode: u32) -> str {
+    "0${(mode / 64) % 8}${(mode / 8) % 8}${mode % 8}"
+}
+
+/// The name of the system error behind `kind`, as Node's `error.code` gives it.
+priv fn errno_name(kind: std.sys.IoKind) -> str {
+    match kind {
+        .NotFound => "ENOENT",
+        .Denied => "EACCES",
+        .NotDir => "ENOTDIR",
+        .IsDir => "EISDIR",
+        .Exists => "EEXIST",
+        _ => kind.message(),
+    }
+}
+
+priv fn run_openssl(args: [str], input: str) -> Ran needs { std.sys.Fs, std.sys.Process, Child } fails { clikit.Fault } {
+    run_with_input(child_command("openssl", args, "", .None), input) catch {
+        std.sys.IoError { kind, .. } => fail clikit.fault(GITHUB_CREDENTIALS_TAG, "Cannot sign for the GitHub App: could not run openssl: ${kind.message()}", "Install openssl and make sure it is on PATH"),
+    }
+}
+
+priv fn key_fault(message: str) -> clikit.Fault {
+    clikit.fault(GITHUB_CREDENTIALS_TAG, message, KEY_HINT)
+}

@@ -1,0 +1,92 @@
+namespace hydra
+
+/// A request that got no answer: why, and whether another attempt cannot change that.
+priv struct Unanswered {
+    detail: str
+    permanent: bool = false
+}
+
+priv const API_ACCEPT: str = "Accept: application/vnd.github+json"
+priv const API_VERSION: str = "X-GitHub-Api-Version: 2022-11-28"
+priv const REQUEST_TIMEOUT_S: u64 = 30
+priv const NS_PER_S: u64 = 1_000_000_000
+priv const CURL_TIMED_OUT: i64 = 28
+
+/// What gh reads that would add to its output or pick another host or token than the one given.
+priv const GH_UNWANTED_VARS: [str; 8] = ["GH_DEBUG", "DEBUG", "GH_FORCE_TTY", "CLICOLOR_FORCE", "GH_HOST", "GH_REPO", "GITHUB_TOKEN", "GITHUB_ENTERPRISE_TOKEN"]
+
+/// What keeps gh quiet and from asking or sending anything else.
+priv const GH_QUIET_VARS: [(str, str); 5] = [("NO_COLOR", "1"), ("GH_PROMPT_DISABLED", "1"), ("GH_NO_UPDATE_NOTIFIER", "1"), ("GH_NO_EXTENSION_UPDATE_NOTIFIER", "1"), ("GH_TELEMETRY", "0")]
+
+/// Asks GitHub through `gh api`. The token goes through gh's environment, under the names gh reads
+/// for github.com and for any other host, and never among its arguments.
+priv fn ask_with_gh(method: str, url: str, token: str, etag: Option<str>) -> HttpAnswer needs { std.sys.Fs, std.sys.Env, std.sys.Process, Child } fails { Unanswered } {
+    let args: Vec<str> = ["api", "--include", "--method", method.clone(), "-H", API_ACCEPT.clone(), "-H", API_VERSION.clone()]
+    if etag is .Some(tag) {
+        args.push("-H")
+        args.push("If-None-Match: $tag")
+    }
+    args.push(url.clone())
+    let vars = child_vars()
+    for name in GH_UNWANTED_VARS {
+        vars = without_var(vars, name)
+    }
+    vars = with_quiet_gh(vars)
+    vars = with_var(vars, "GH_TOKEN", token)
+    vars = with_var(vars, "GH_ENTERPRISE_TOKEN", token)
+    let cmd = child_command("gh", args, "", .Some(vars))
+    cmd.timeout_ns = REQUEST_TIMEOUT_S * NS_PER_S
+    let ran: Ran = run_command(cmd) catch {
+        std.sys.IoError { kind, .. } => fail not_run("gh", kind),
+    }
+    if parse_http_answer(ran.stdout) is .Some(answer) { return answer }
+    fail Unanswered { detail: spoken(ran, "gh") }
+}
+
+/// `vars` with what keeps gh from adding to its output.
+priv fn with_quiet_gh(vars: [str]) -> Vec<str> {
+    let out: Vec<str> = vars.to_vec()
+    for pair in GH_QUIET_VARS {
+        out = with_var(out, pair.0, pair.1)
+    }
+    out
+}
+
+/// Asks GitHub through curl, for the one request gh cannot make: gh sends its token under another
+/// scheme than the `Bearer` a JWT needs. The headers go through curl's standard input, so the JWT is
+/// never among its arguments, and `--disable` keeps a `.curlrc` from logging it.
+priv fn ask_with_curl(method: str, url: str, token: str) -> HttpAnswer needs { std.sys.Fs, std.sys.Process, Child } fails { Unanswered } {
+    let args: Vec<str> = ["--disable", "--silent", "--show-error", "--globoff", "--proto", "=http,https", "--include", "--suppress-connect-headers", "--max-time", "$REQUEST_TIMEOUT_S", "--config", "-"]
+    let lines: Vec<str> = ["url = ${curl_quote(url)}", "request = ${curl_quote(method)}", "data = \"\"", "user-agent = \"r5n-hydra\"", "header = \"Content-Type:\""]
+    for h in [API_ACCEPT.clone(), API_VERSION.clone(), "Authorization: Bearer $token"] {
+        lines.push("header = ${curl_quote(h)}")
+    }
+    let ran: Ran = run_with_input(child_command("curl", args, "", .None), "${std.text.join(lines, "\n")}\n") catch {
+        std.sys.IoError { kind, .. } => fail not_run("curl", kind),
+    }
+    if ran.code == CURL_TIMED_OUT { fail Unanswered { detail: timed_out_detail() } }
+    if ran.code == 0 && parse_http_answer(ran.stdout) is .Some(answer) { return answer }
+    fail Unanswered { detail: spoken(ran, "curl") }
+}
+
+/// `text` as a quoted value of a curl config file.
+priv fn curl_quote(text: str) -> str {
+    let escaped = text.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", "\\n").replace("\r", "\\r").replace("\t", "\\t")
+    "\"$escaped\""
+}
+
+/// Why `program` gave no answer: it ran out of time, or it could not be started.
+priv fn not_run(program: str, kind: std.sys.IoKind) -> Unanswered {
+    if kind is .TimedOut { return Unanswered { detail: timed_out_detail() } }
+    Unanswered { detail: "could not run $program: ${kind.message()}", permanent: true }
+}
+
+priv fn timed_out_detail() -> str {
+    "timed out after $REQUEST_TIMEOUT_S s"
+}
+
+/// What a failed program said on its standard error, or its exit code when it said nothing.
+priv fn spoken(ran: Ran, program: str) -> str {
+    let said = js_trim(ran.stderr)
+    if said.is_empty() { "$program exited with code ${ran.code}" } else { said }
+}

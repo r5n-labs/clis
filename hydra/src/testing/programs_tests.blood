@@ -1,0 +1,75 @@
+namespace hydra
+
+priv const TEST_TOKEN: str = "fixture-token-value"
+
+/// A stand-in program: it notes its arguments, environment and standard input under `root`, and plays
+/// the next of the answers `answer_with` left there. It fails with 99 when none is left.
+priv const STAND_IN: str = r#"#!/bin/sh
+root='<root>'
+name='<name>'
+if [ "$name $1" = 'gh auth' ]; then
+  echo x >> "$root/gh.logins"
+  if [ -f "$root/gh.login.err" ]; then /bin/cat "$root/gh.login.err" >&2; exit 1; fi
+  /bin/cat "$root/gh.login"
+  exit 0
+fi
+n=0
+if [ -f "$root/$name.count" ]; then read -r n < "$root/$name.count"; fi
+n=$((n + 1))
+echo "$n" > "$root/$name.count"
+for a in "$@"; do printf '%s\n' "$a"; done > "$root/$name.$n.args"
+/usr/bin/env > "$root/$name.$n.env"
+if [ "$name" = curl ]; then /bin/cat > "$root/$name.$n.input"; fi
+[ -f "$root/$name.$n.code" ] || exit 99
+/bin/cat "$root/$name.$n.out"
+/bin/cat "$root/$name.$n.err" >&2
+read -r code < "$root/$name.$n.code"
+exit "$code"
+"#
+
+/// Puts stand-ins for gh and curl, and a link to the real openssl, into `<root>/bin`, and returns the
+/// environment in which only those programs exist.
+priv fn stand_in_programs(root: str) -> Vec<str> needs { std.sys.Fs, std.sys.Env, std.sys.Process } fails { std.sys.IoError } {
+    let bin = std.path.join(root, "bin")
+    for name in ["gh", "curl"] {
+        let path = std.path.join(bin, name)
+        put(path, STAND_IN.replace("<root>", root).replace("<name>", name))?
+        chmod("0755", path)?
+    }
+    let openssl: str = std.sys.which("openssl", .BinaryOnly) ?? "/usr/bin/openssl"
+    std.sys.Fs.symlink(openssl, std.path.join(bin, "openssl"))?
+    put(std.path.join(root, "gh.login"), "$TEST_TOKEN\n")?
+    ["PATH=$bin", "HOME=$root", "GH_DEBUG=api", "GITHUB_TOKEN=another-token", "CLICOLOR_FORCE=1"]
+}
+
+/// Leaves what the stand-in `name` prints for its call number `n`.
+priv fn answer_with(root: str, name: str, n: u64, code: i64, stdout: str, stderr: str) needs { std.sys.Fs } fails { std.sys.IoError } {
+    let base = std.path.join(root, "$name.$n")
+    put("$base.out", stdout)?
+    put("$base.err", stderr)?
+    put("$base.code", "$code\n")?
+}
+
+/// Forgets the calls and answers of the stand-in `name`.
+priv fn forget_calls(root: str, name: str) needs { std.sys.Fs } fails { std.sys.IoError } {
+    for file in names_in(root)? {
+        if file.starts_with("$name.") && !file.starts_with("gh.login") { std.sys.Fs.remove(std.path.join(root, file))? }
+    }
+}
+
+/// How often the stand-in `name` was called.
+priv fn call_count(root: str, name: str) -> u64 needs { std.sys.Fs } {
+    let text = std.sys.Fs.read_text(std.path.join(root, "$name.count")) ?? "0"
+    std.num.parse_u64(text.trim()) ?? 0
+}
+
+/// The arguments of call number `n` of the stand-in `name`.
+priv fn call_args(root: str, name: str, n: u64) -> Vec<str> needs { std.sys.Fs } {
+    let lines = text_at(std.path.join(root, "$name.$n.args")).split("\n")
+    lines.slice(0, lines.len() - 1)
+}
+
+/// The environment of call number `n` of the stand-in `name`.
+priv fn call_env(root: str, name: str, n: u64) -> Vec<str> needs { std.sys.Fs } {
+    text_at(std.path.join(root, "$name.$n.env")).split("\n")
+}

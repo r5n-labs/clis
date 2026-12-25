@@ -1,3 +1,4 @@
+import { generateKeyPairSync } from "node:crypto";
 import fs from "node:fs";
 import { join } from "node:path";
 
@@ -6,6 +7,26 @@ const HYDRA_SOURCE = "packages/hydra/src";
 const FILE_LOCK_SOURCE = "packages/core/src/util/file-lock.ts";
 const LOCK = "x.lock";
 const RECORDS_LOCK = "runner-records.lock";
+const NOW_MS = 100_000;
+const MS_PER_SECOND = 1_000;
+const FIXTURE_TOKEN = "fixture-token-value";
+const DEFAULT_ROOT = "https://api.github.com";
+const NO_ANSWER_LEFT = 599;
+const APP_JWT = /^Bearer eyJ[\w-]+\.[\w-]+\.[\w-]+$/;
+const PRIVATE_MODE = 0o600;
+
+type Answer = { body: string; headers: Record<string, string>; status: number };
+type Scenario = {
+  answers: Answer[];
+  cached?: boolean;
+  key?: string;
+  kind: "list" | "request";
+  method?: string;
+  operation: string;
+  path: string;
+  shape?: "id" | "nothing";
+  times?: number;
+};
 
 const load = (path: string) => import(join(checkout, path));
 const loadSource = (path: string) => load(join(HYDRA_SOURCE, path));
@@ -30,6 +51,101 @@ function eachCase<T>(run: (value: T) => unknown): string {
     .join("\n");
 }
 
+function serve(answers: readonly Answer[]) {
+  const claims: string[] = [];
+  const requests: string[] = [];
+  const server = Bun.serve({
+    async fetch(request) {
+      const { origin, pathname, search } = new URL(request.url);
+      const etag = request.headers.get("if-none-match");
+      const authorization = request.headers.get("authorization") ?? "";
+      if (authorization.startsWith("Bearer eyJ")) claims.push(authorization.slice("Bearer ".length));
+      const complete =
+        (authorization.endsWith(` ${FIXTURE_TOKEN}`) || APP_JWT.test(authorization)) &&
+        request.headers.get("accept") === "application/vnd.github+json" &&
+        request.headers.get("x-github-api-version") === "2022-11-28" &&
+        (await request.text()) === "";
+      requests.push([request.method, pathname + search, etag ?? "", complete ? "" : "incomplete"].join(" ").trim());
+      const answer = answers[requests.length - 1] ?? { body: "", headers: {}, status: NO_ANSWER_LEFT };
+      const headers = Object.entries(answer.headers).map(([name, value]) => [name, value.replaceAll("<root>", origin)]);
+      return new Response(answer.body === "" ? null : answer.body, { headers, status: answer.status });
+    },
+    hostname: "127.0.0.1",
+    port: 0,
+  });
+  return { claims, requests, stop: () => server.stop(true), url: `http://127.0.0.1:${server.port}` };
+}
+
+async function askWithGh(url: string): Promise<{ code: number; stderr: string; stdout: string }> {
+  const home = process.cwd();
+  const env = {
+    GH_CONFIG_DIR: home,
+    GH_ENTERPRISE_TOKEN: FIXTURE_TOKEN,
+    GH_NO_UPDATE_NOTIFIER: "1",
+    GH_TELEMETRY: "0",
+    GH_TOKEN: FIXTURE_TOKEN,
+    HOME: home,
+    HTTPS_PROXY: "http://127.0.0.1:1",
+    PATH: process.env.PATH ?? "",
+  };
+  const child = Bun.spawn(["gh", "api", "--include", url], { env, stderr: "pipe", stdin: "ignore", stdout: "pipe" });
+  const [stdout, stderr] = await Promise.all([new Response(child.stdout).text(), new Response(child.stderr).text()]);
+  return { code: await child.exited, stderr, stdout: stdout.replace(/^Date: .*\r\n/m, "") };
+}
+
+async function runScenario(scenario: Scenario) {
+  const { createEtagCache, createGitHubClient } = await loadSource("github/index.ts");
+  const { number, object } = await load("packages/hydra/node_modules/banditypes");
+  const server = serve(scenario.answers);
+  const api = createGitHubClient({ apiUrl: server.url, auth: { token: async () => FIXTURE_TOKEN } });
+  const entry = object({ id: number() });
+  const cache = scenario.cached ? createEtagCache() : undefined;
+  const call = () =>
+    scenario.kind === "list"
+      ? api.paginate({ cache, item: entry, key: scenario.key, operation: scenario.operation, path: scenario.path })
+      : api.request({
+          method: scenario.method,
+          operation: scenario.operation,
+          path: scenario.path,
+          schema: scenario.shape === "nothing" ? () => "nothing" : entry,
+        });
+  waited = 0;
+  const results: unknown[] = [];
+  for (let time = 0; time < (scenario.times ?? 1); time++) {
+    results.push(await call().catch((error: Error) => ({ error: error.message })));
+  }
+  await server.stop();
+  return JSON.stringify({ requests: server.requests, results, waited });
+}
+
+type Minting = { answers: Answer[]; seconds: number[] };
+
+let waited = 0;
+
+function stopTheClock(): void {
+  Date.now = () => NOW_MS;
+  Bun.sleep = async (ms) => {
+    waited += Number(ms);
+  };
+}
+
+async function runMinting({ answers, seconds }: Minting) {
+  const { appCredentials } = await loadSource("github/index.ts");
+  const key = generateKeyPairSync("rsa", { modulusLength: 2048 }).privateKey;
+  fs.writeFileSync("app.pem", key.export({ format: "pem", type: "pkcs8" }), { mode: PRIVATE_MODE });
+  const settings = { appId: 12, installationId: 34, mode: "app", privateKeyPath: join(process.cwd(), "app.pem") };
+  const server = serve(answers);
+  const credentials = appCredentials(settings, server.url);
+  const results: string[] = [];
+  for (const second of seconds) {
+    Date.now = () => second * MS_PER_SECOND;
+    results.push(await credentials.token().catch(failure));
+  }
+  await server.stop();
+  const claims = server.claims.map((jwt) => jwt.slice(0, jwt.lastIndexOf(".")));
+  return JSON.stringify({ claims, requests: server.requests, results });
+}
+
 const queries: Record<string, () => Promise<string> | string> = {
   "config-loads": async () => {
     const { configFailure, loadConfig } = await loadSource("config/load.ts");
@@ -41,6 +157,50 @@ const queries: Record<string, () => Promise<string> | string> = {
       if (failed) throw failed;
       return "ok";
     }).replaceAll(home, "<home>");
+  },
+  "app-tokens": async () => {
+    stopTheClock();
+    const outcomes: string[] = [];
+    for (const minting of input(0)) outcomes.push(await runMinting(minting));
+    return outcomes.join("\n");
+  },
+  "api-roots": async () => {
+    const { resolveApiUrl } = await loadSource("github/index.ts");
+    return eachCase((value: string) => resolveApiUrl({ HYDRA_GITHUB_API_URL: value }));
+  },
+  "gh-answers": async () => {
+    const recorded: unknown[] = [];
+    for (const { answers } of input(0) as Scenario[]) {
+      const server = serve(answers);
+      const said = [];
+      for (const _ of answers) said.push(await askWithGh(`${server.url}/`));
+      await server.stop();
+      recorded.push(JSON.parse(JSON.stringify(said).replaceAll(server.url, DEFAULT_ROOT)));
+    }
+    return recorded.map((said) => JSON.stringify(said)).join("\n");
+  },
+  "github-client": async () => {
+    stopTheClock();
+    const outcomes: string[] = [];
+    for (const scenario of input(0)) outcomes.push(await runScenario(scenario));
+    return outcomes.join("\n");
+  },
+  "github-serve": async () => {
+    const [scenario] = input(0) as Scenario[];
+    const server = serve(scenario?.answers ?? []);
+    fs.writeFileSync("server.url", server.url);
+    while (!fs.existsSync("server.stop")) await Bun.sleep(20);
+    await server.stop();
+    fs.writeFileSync("server.requests", server.requests.join("\n"));
+    return "";
+  },
+  "github-targets": async () => {
+    const { describeGitHubTarget, parseGitHubUrl } = await loadSource("providers/github-url.ts");
+    const { runnersPath } = await loadSource("github/index.ts");
+    return eachCase((url: string) => {
+      const target = parseGitHubUrl(url);
+      return [describeGitHubTarget(target), runnersPath(target)];
+    });
   },
   "guard-names": async () => {
     const { acquireLockFile } = await load(FILE_LOCK_SOURCE);
@@ -71,6 +231,31 @@ const queries: Record<string, () => Promise<string> | string> = {
   "job-hook-settings": async () => {
     const { resolveJobHooks } = await loadSource("providers/job-hooks.ts");
     return eachCase((text: string) => resolveJobHooks(JSON.parse(text)));
+  },
+  "key-problems": async () => {
+    const { appCredentials } = await loadSource("github/index.ts");
+    const pem = { format: "pem", type: "pkcs8" } as const;
+    const rsa = generateKeyPairSync("rsa", { modulusLength: 2048 }).privateKey;
+    const ec = generateKeyPairSync("ec", { namedCurve: "P-256" }).privateKey;
+    const keys: Record<string, () => void> = {
+      directory: () => fs.mkdirSync("directory", { mode: 0o700 }),
+      "ec.pem": () => fs.writeFileSync("ec.pem", ec.export(pem), { mode: PRIVATE_MODE }),
+      "encrypted.pem": () => {
+        const encrypted = rsa.export({ ...pem, cipher: "aes-256-cbc", passphrase: "fixture" });
+        fs.writeFileSync("encrypted.pem", encrypted, { mode: PRIVATE_MODE });
+      },
+      "missing.pem": () => {},
+      "open.pem": () => fs.writeFileSync("open.pem", rsa.export(pem), { mode: 0o640 }),
+      "text.pem": () => fs.writeFileSync("text.pem", "not a key", { mode: PRIVATE_MODE }),
+    };
+    const problems: string[] = [];
+    for (const name of input(0)) {
+      keys[name]?.();
+      const settings = { appId: 12, installationId: 34, mode: "app", privateKeyPath: join(process.cwd(), name) };
+      const problem = await appCredentials(settings, "http://127.0.0.1:1").token().catch(failure);
+      problems.push(problem.replaceAll(process.cwd(), "<dir>"));
+    }
+    return problems.join("\n");
   },
   "record-many": async () => {
     const { loadConfig } = await loadSource("config/load.ts");

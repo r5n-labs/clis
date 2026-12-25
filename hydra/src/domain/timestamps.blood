@@ -1,0 +1,23 @@
+namespace hydra
+
+priv const MS_PER_NS: u32 = 1_000_000
+
+/// `at` as JavaScript's `toISOString()` writes it.
+priv fn iso_time(at: std.time.Timestamp) -> str {
+    let t = std.time.utc(at)
+    let d = t.date
+    let h = t.time
+    let ms: u64 = (h.nano / MS_PER_NS).to_u64()
+    "${padded(d.year.to_u64(), 4)}-${padded(d.month.to_u64(), 2)}-${padded(d.day.to_u64(), 2)}T${padded(h.hour.to_u64(), 2)}:${padded(h.minute.to_u64(), 2)}:${padded(h.second.to_u64(), 2)}.${padded(ms, 3)}Z"
+}
+
+/// `n` in decimal digits, with zeros in front up to `width`.
+priv fn padded(n: u64, width: u64) -> str {
+    let digits = "$n"
+    let out = ""
+    for _ in digits.len()..width {
+        out.push("0")
+    }
+    out.push(digits)
+    out
+}

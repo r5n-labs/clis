@@ -1,0 +1,48 @@
+namespace hydra
+
+pub const DEFAULT_ETAG_ENTRIES: u64 = 256
+
+/// A page of a listing with the entity tag GitHub gave it and the link to the page after it.
+pub struct CachedPage<T> {
+    pub url: str
+    pub etag: str
+    pub items: Vec<T>
+    pub next: Option<str>
+}
+
+/// The pages of listings seen last, at most `limit` of them, the least recently used first.
+pub struct EtagCache<T> {
+    pub limit: u64
+    pub pages: Vec<CachedPage<T>>
+}
+
+priv fn new_etag_cache<T>(limit: u64) -> EtagCache<T> {
+    EtagCache { limit, pages: [] }
+}
+
+/// The page kept for `url`, which is now the one used last.
+priv fn cached_page<T: std.Clone>(mut cache: EtagCache<T>, url: str) -> Option<CachedPage<T>> {
+    let .Some(at) = cache.pages.find_index(|p| p.url == url) else { return .None }
+    let page = cache.pages.remove(at) ?? cache.pages[at].clone()
+    cache.pages.push(page.clone())
+    .Some(page)
+}
+
+/// Keeps `page` in place of an older one of its URL and drops what exceeds the limit.
+priv fn keep_page<T: std.Clone>(mut cache: EtagCache<T>, move page: CachedPage<T>) {
+    cache.pages = cache.pages.filter { p => p.url != page.url }
+    cache.pages.push(move page)
+    let excess = cache.pages.len().saturating_sub(cache.limit)
+    cache.pages = cache.pages.slice(excess, cache.pages.len())
+}
+
+/// Whether `value` is an entity tag as HTTP writes one, so it can be sent back in a header.
+priv fn is_entity_tag(value: str) -> bool {
+    let opaque = if value.starts_with("W/") { value[2..].clone() } else { value.clone() }
+    if opaque.len() < 2 || !opaque.starts_with("\"") || !opaque.ends_with("\"") { return false }
+    for i in 1..opaque.len() - 1 {
+        let b = opaque.byte(i)
+        if b == '"' || b < 0x21 || b > 0x7e { return false }
+    }
+    true
+}

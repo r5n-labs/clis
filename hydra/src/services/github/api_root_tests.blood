@@ -1,0 +1,39 @@
+namespace hydra
+
+priv const ROOT_CASES: [str; 17] = [
+    "",
+    "https://ghe.example/api/v3/",
+    "https://GHE.example:443/api//",
+    "http://127.0.0.1:8080",
+    "http://[::1]:8080",
+    "http://127.1:80/",
+    "http://localhost:8080",
+    "http://api.example",
+    "ftp://api.example",
+    "https://user:pass@api.example",
+    "https://user@api.example",
+    "https://:@api.example",
+    "https://api.example?x=1",
+    "https://api.example?",
+    "https://api.example#x",
+    "not a url",
+    "https://",
+]
+
+test "github: HYDRA_GITHUB_API_URL is accepted and refused as in TypeScript" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("hydra-root")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let mine: Vec<str> = []
+        for value in ROOT_CASES {
+            mine.push(match (try resolve_api_root(.Some(value.clone()))) {
+                .Ok(root) => quoted(root),
+                .Err(f) => fault_line(f),
+            })
+        }
+        let r = recording("api-roots")?
+        assert_same("roots", answer(mut r, "roots", t.path(), "api-roots", [cases_json(ROOT_CASES)])?, std.text.join(mine, "\n"))
+        close_recording(r)?
+        assert resolve_api_root(.None)? == DEFAULT_API_ROOT
+    }
+}

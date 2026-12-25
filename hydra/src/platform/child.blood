@@ -108,3 +108,15 @@ priv fn exit_code(status: std.sys.Exit) -> i64 {
         _ => -1,
     }
 }
+
+/// Runs `cmd` with `input` as its standard input and returns how it ended; fails when it cannot be
+/// started or does not end within its time limit.
+priv fn run_with_input(cmd: std.sys.Command, input: str) -> Ran needs { std.sys.Process } fails { std.sys.IoError } {
+    let child = std.sys.spawn_stdin(cmd)?
+    let wrote = try child.write_all(std.bytes.of_str(input))
+    child.close_stdin()
+    let out = std.sys.PipeChild.close(move child)?
+    let code = exit_code(out.status)
+    if wrote is .Err(e) && code == 0 { fail e.clone() }
+    Ran { code, stdout: out.stdout.clone(), stderr: out.stderr.clone(), timed_out: out.timed_out }
+}
