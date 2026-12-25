@@ -3,6 +3,7 @@ import fs from "node:fs";
 import { join } from "node:path";
 import { input, inputs, load, loadSource, type Query, query } from "./reference-kit";
 import { runnerQueries } from "./reference-runners";
+import { supervisorQueries } from "./reference-supervisor";
 
 const FILE_LOCK_SOURCE = "packages/core/src/util/file-lock.ts";
 const LOCK = "x.lock";
@@ -173,6 +174,7 @@ async function printedAnswers(ask: typeof askWithGh): Promise<string> {
 
 const queries: Record<string, Query> = {
   ...runnerQueries,
+  ...supervisorQueries,
   "config-loads": async () => {
     const { configFailure, loadConfig } = await loadSource("config/load.ts");
     const home = join(process.cwd(), "loads");

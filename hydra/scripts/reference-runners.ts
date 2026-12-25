@@ -1,7 +1,19 @@
 import { createHash } from "node:crypto";
 import fs from "node:fs";
 import { basename, join, relative } from "node:path";
-import { input, inputs, loadSource, type Query } from "./reference-kit";
+import {
+  here,
+  input,
+  inputs,
+  loadSource,
+  plain,
+  type Query,
+  serveFiles,
+  TOOLS_PATH,
+  tagged,
+  takeText,
+  useStandIns,
+} from "./reference-kit";
 
 type Entry = { directory: string; id: string; profile: string };
 type ProcessCase = { ageSeconds: number; pid: string | null; ps: string; runner: string };
@@ -17,22 +29,10 @@ const MODE_BITS = 0o777;
 const OCTAL_RADIX = 8;
 const SHOWN_LENGTH = 200;
 const DIGEST_LENGTH = 16;
-const CREATED = 201;
 const CREATED_AT = /"createdAt":\s*"[^"]*"/g;
-const STAGING_SUFFIX = /(\.github-[\d.]+-)\w+/g;
-const TOOLS_PATH = "/usr/bin:/bin";
 const HOME_DIR = ".hydra";
 const FLEET = ["keep", "others", "runners", "shared"];
 const PREPARATIONS: ReadonlySet<string> = new Set(["pack", "put", "take"]);
-
-const here = () => process.cwd();
-const plain = (text: string) =>
-  text.replaceAll(fs.realpathSync(here()), "<root>").replaceAll(here(), "<root>").replace(STAGING_SUFFIX, "$1<random>");
-
-function tagged(error: unknown): string {
-  const { _tag, hint, message } = error as { _tag?: string; hint?: string; message: string };
-  return plain(JSON.stringify([_tag ?? "Error", message, hint ?? ""]));
-}
 
 function pathsBelow(directory: string): string[] {
   return fs
@@ -60,26 +60,6 @@ function tree(...directories: string[]): string {
     .filter((directory) => fs.existsSync(directory))
     .flatMap((directory) => pathsBelow(join(here(), directory)).map(describePath))
     .join("\n");
-}
-
-function takeText(path: string): string {
-  const text = fs.existsSync(path) ? fs.readFileSync(path, "utf8") : "";
-  fs.rmSync(path, { force: true });
-  return plain(text);
-}
-
-function serveFiles() {
-  return Bun.serve({
-    fetch(request) {
-      const { pathname, search } = new URL(request.url);
-      fs.appendFileSync("requests", `${request.method} ${pathname}${search}\n`);
-      const file = join("api", basename(pathname));
-      if (!fs.existsSync(file)) return Response.json({ message: "Not Found" }, { status: 404 });
-      return new Response(fs.readFileSync(file), { status: request.method === "POST" ? CREATED : 200 });
-    },
-    hostname: "127.0.0.1",
-    port: 0,
-  });
 }
 
 export const runnerQueries: Record<string, Query> = {
@@ -178,8 +158,7 @@ export const runnerQueries: Record<string, Query> = {
     const { createProvider } = await loadSource("providers/index.ts");
     const records = await loadSource("runner-records.ts");
     const server = serveFiles();
-    process.env.PATH = `${join(here(), "bin")}:${TOOLS_PATH}`;
-    process.env.HYDRA_GITHUB_API_URL = `http://127.0.0.1:${server.port}`;
+    useStandIns(server.port);
     const write = process.stdout.write;
     process.stdout.write = () => true;
     const actions: Record<string, (subject: string, text: string) => Promise<unknown>> = {

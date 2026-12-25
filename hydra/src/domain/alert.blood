@@ -1,0 +1,32 @@
+namespace hydra
+
+/// Why Hydra tells someone about a runner or about the alerts themselves.
+@derive(std.Eq, Copy)
+pub enum AlertReason {
+    AlertUndelivered,
+    RunnerCrashLoop,
+    RunnerDown,
+    RunnerOffline,
+    SinkStopped,
+    Test,
+}
+
+/// Something a person should know; an empty text is absent.
+pub struct Alert {
+    pub reason: AlertReason
+    pub detail: str = ""
+    pub profile: str = ""
+    pub runner: str = ""
+}
+
+/// `reason` as the state files and messages name it.
+priv fn reason_name(reason: AlertReason) -> str {
+    match reason {
+        .AlertUndelivered => "alert-undelivered",
+        .RunnerCrashLoop => "runner-crash-loop",
+        .RunnerDown => "runner-down",
+        .RunnerOffline => "runner-offline",
+        .SinkStopped => "sink-stopped",
+        .Test => "test",
+    }
+}

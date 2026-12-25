@@ -1,6 +1,6 @@
 namespace hydra
 
 /// The executable: Hydra on the machine's own environment and terminal.
-pub fn main() -> u8 needs { std.sys.Env, std.sys.Stdio } {
+pub fn main() -> u8 needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Clock, std.sys.Random, std.sys.Stdio, std.sys.Signals, clikit.Sys, Child, Groups } {
     exec(std.os.args())
 }

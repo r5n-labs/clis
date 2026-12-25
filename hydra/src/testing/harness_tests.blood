@@ -79,3 +79,13 @@ priv fn appears(path: str) -> bool needs { std.sys.Fs, std.sys.Clock } {
         std.sys.Clock.sleep(std.time.millis(HELPER_POLL_MS))
     }
 }
+
+/// Whether the file at `path` goes away within 10 seconds on the clock.
+priv fn vanishes(path: str) -> bool needs { std.sys.Fs, std.sys.Clock } {
+    let deadline = std.sys.Clock.now() + HELPER_WAIT_NS
+    loop {
+        if !(std.sys.Fs.exists(path) ?? true) { return true }
+        if std.sys.Clock.now() >= deadline { return false }
+        std.sys.Clock.sleep(std.time.millis(HELPER_POLL_MS))
+    }
+}

@@ -3,8 +3,9 @@ namespace hydra
 pub const PID_FILE: str = ".pid"
 pub const NOTHING_CHANGED_HINT: str = "Nothing was changed"
 
-/// The process groups Hydra leaves running, and its own exited children.
-pub service Groups default Groups.Live {
+/// The process groups Hydra leaves running, and its own exited children. Threads share it, so several
+/// runners can be stopped at once.
+pub shareable service Groups default Groups.Live {
     /// Sends `sig` to every process in group `pgid`.
     fn signal(pgid: u64, sig: i32) fails { std.os.Errno };
     /// Lets the system forget the exited child `pid`; nothing for a process that runs or is no child.

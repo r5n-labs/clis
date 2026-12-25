@@ -1,10 +1,25 @@
 namespace hydra
 
-/// Runs Hydra on the command-line words `args` and returns the exit code. Until the command
-/// shell is ported it answers only `--version` and refuses every other request.
-pub fn exec(args: Vec<str>) -> u8 needs { std.sys.Stdio } {
+/// Runs Hydra on the command-line words `args` and returns the exit code. Until the command shell is
+/// ported it answers `--version` and what the installed service calls, `supervise --home <home>`,
+/// and refuses every other request.
+pub fn exec(args: Vec<str>) -> u8 needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Clock, std.sys.Random, std.sys.Stdio, std.sys.Signals, clikit.Sys, Child, Groups } {
     if args.len() == 1 && (args[0] == "--version" || args[0] == "-V") {
         return clikit.write_stdout("$NAME $VERSION\n")
     }
+    if args.len() == 3 && args[0] == "supervise" && args[1] == HOME_FLAG {
+        let ended = try supervise_home(args[2])
+        return if ended is .Err(f) { clikit.report_fault(f, false) } else { 0 }
+    }
     clikit.report_fault(clikit.usage_error("This Hydra build has no commands yet", "Use the released Hydra (packages/hydra)"), false)
+}
+
+priv fn supervise_home(home: str) needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Clock, std.sys.Random, std.sys.Stdio, std.sys.Signals, clikit.Sys, Child, Groups } fails { clikit.Fault } {
+    let _ = require_profiles(load_config(home)?)?
+    supervise(place_of(home), SuperviseOptions {})?
+}
+
+/// The place this process runs a command for `home` in.
+priv fn place_of(home: str) -> Place needs { std.sys.Env, clikit.Sys, Child } {
+    Place { home: home.clone(), cwd: clikit.Sys.cwd() ?? "/", user_home: child_var("HOME") ?? "/" }
 }

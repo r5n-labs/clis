@@ -1,13 +1,20 @@
 namespace hydra
 
 /// Notes a request in `<root>/requests` and answers it with `<root>/api/<last part of the path>`, or
-/// with 404 when there is no such file.
+/// with 404 when there is no such file. A deletion succeeds, unless a file with `.delete` added to
+/// that name holds another status.
 priv const SITE_API: str = r#"root='<root>'
 answer() {
   path=${2#https://api.github.com}
   echo "$1 $path" >> "$root/requests"
   name=${path##*/}
   file="$root/api/${name%%\?*}"
+  if [ "$1" = DELETE ]; then
+    if [ ! -f "$file.delete" ]; then printf 'HTTP/2.0 204 No Content\r\n\r\n'; return 0; fi
+    read -r status < "$file.delete" || :
+    printf 'HTTP/2.0 %s Refused\r\n\r\n{"message":"Refused"}' "$status"
+    return 1
+  fi
   if [ ! -f "$file" ]; then printf 'HTTP/2.0 404 Not Found\r\n\r\n{"message":"Not Found"}'; return 1; fi
   if [ "$1" = POST ]; then printf 'HTTP/2.0 201 Created\r\n\r\n'; else printf 'HTTP/2.0 200 OK\r\n\r\n'; fi
   /bin/cat "$file"

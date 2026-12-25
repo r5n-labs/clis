@@ -3,8 +3,13 @@ namespace hydra
 /// Writes `text` at `path` in place: an existing file keeps its permission bits, and a new one gets
 /// those the umask leaves, as other programs give theirs.
 priv fn write_file(path: str, text: str) needs { std.sys.Fs } fails { clikit.Fault } {
+    write_new_as(path, text, NEW_FILE_MODE)?
+}
+
+/// `write_file` that gives a new file the permission bits `mode`, less those of the umask.
+priv fn write_new_as(path: str, text: str, mode: u32) needs { std.sys.Fs } fails { clikit.Fault } {
     let written: Result<(), std.sys.IoError> = try {
-        let fd = std.sys.Fs.open_mode_os(std.path.OsPath.from_str(path), .Truncate, NEW_FILE_MODE)?
+        let fd = std.sys.Fs.open_mode_os(std.path.OsPath.from_str(path), .Truncate, mode)?
         let wrote = try std.sys.Fs.write_all(fd, std.bytes.of_str(text))
         std.sys.Fs.close(move fd)?
         wrote?

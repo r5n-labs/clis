@@ -1,0 +1,23 @@
+=== supervisor-races
+# pass 0
+GET /repos/example/repo/actions/runners?per_page=100
+GET /repos/example/repo/actions/runners?per_page=100
+main/r-1 was stopped meanwhile; left it stopped
+main/r-2 was not running; started it (attempt 1)
+alert main/runner-down r-2: it was not running and was started again (attempt 1)
+r-1 down, r-2 up
+# pass 20000
+main/r-1 was not running; started it (attempt 2)
+alert main/runner-down r-1: it was not running and was started again (attempt 2)
+r-1 up, r-2 up
+# pass 300000
+GET /repos/example/repo/actions/runners?per_page=100
+r-1 up, r-2 up
+# pass 900000
+GET /repos/example/repo/actions/runners?per_page=100
+main/r-1: its process runs, but GitHub does not list it since 2023-11-14T22:18:20.000Z; it was stopped meanwhile, so it is left stopped
+alert main/runner-offline r-1: its process runs, but GitHub does not list it since 2023-11-14T22:18:20.000Z
+r-1 down, r-2 up
+# pass 1200000
+GET /repos/example/repo/actions/runners?per_page=100
+r-1 down, r-2 up

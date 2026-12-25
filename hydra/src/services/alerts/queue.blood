@@ -1,0 +1,11 @@
+namespace hydra
+
+/// The alerts of one command or one pass of the supervisor.
+pub struct AlertQueue {
+    pub raised: Vec<Alert> = []
+}
+
+/// Adds `alert` to the queue.
+priv fn raise_alert(mut queue: AlertQueue, alert: Alert) {
+    queue.raised.push(alert.clone())
+}

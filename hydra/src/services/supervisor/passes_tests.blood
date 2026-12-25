@@ -1,0 +1,157 @@
+namespace hydra
+
+/// Asserts that a Blood supervisor does in `steps` what the TypeScript one was recorded to do, each
+/// with the same home, built by `build_supervised`.
+priv fn assert_same_passes(name: str, records: [str], planted: [str], options: SuperviseOptions, steps: [SiteStep]) needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Clock, std.sys.Random, std.sys.Stdio, clikit.Sys, Groups } fails { clikit.Fault, std.sys.IoError } {
+    let theirs = std.r#test.TempDir.with_prefix("hydra-passes")?
+    defer std.r#test.TempDir.close_quiet(move theirs)
+    build_supervised(theirs.path(), records, planted)?
+    let r = recording(name)?
+    let given = "{\"offlineAfterMs\":${options.offline_after_ms},\"once\":${options.once},\"steps\":${steps_json(steps)}}"
+    let expected = answer(mut r, name, theirs.path(), "passes", [given])?
+    let mine = std.r#test.TempDir.with_prefix("hydra-passes")?
+    defer std.r#test.TempDir.close_quiet(move mine)
+    build_supervised(mine.path(), records, planted)?
+    let text: str = provide { Child.Fixed(site_vars(mine.path())) } { run_passes(mine.path(), options, steps)? }
+    assert_same(name, expected, text)
+    close_recording(r)?
+}
+
+priv fn pass_at(offset_ms: i64) -> SiteStep {
+    step("pass", "$offset_ms")
+}
+
+priv fn do_with(action: str, subject: str, text: str) -> SiteStep {
+    SiteStep { action: action.clone(), subject: subject.clone(), text: text.clone() }
+}
+
+priv fn listed(runners: [(u64, str, str, bool)]) -> SiteStep {
+    do_with("put", "api/runners", listing_text(runners))
+}
+
+test "supervise: runners that are down are started, left alone or given up as in TypeScript" {
+    provide { std.sys.Host, clikit.Sys.Live, Groups.Live } {
+        let records = [record_text("r-1", 1, "running"), record_text("r-2", 2, "stopped"), record_text("r-3", 3, ""), record_text("r-4", 4, "running"), record_text("r-5", 5, "running")]
+        let steps = [
+            listed([(1, "r-1", "online", false), (2, "r-2", "online", false), (4, "r-4", "offline", false), (5, "r-5", "online", false)]),
+            step("take", "runners/r-4/run.sh"),
+            pass_at(0),
+            pass_at(1_000),
+            step("kill", "r-1"),
+            pass_at(4_999),
+            pass_at(5_000),
+            step("take", "runners/r-1/.pid"),
+            pass_at(19_999),
+            pass_at(20_000),
+            step("kill", "r-1"),
+            do_with("desire", "r-2", "running"),
+            pass_at(80_000),
+            step("kill", "r-1"),
+            pass_at(380_000),
+            step("kill", "r-1"),
+            pass_at(680_000),
+            pass_at(700_000),
+            do_with("desire", "r-1", "stopped"),
+            pass_at(710_000),
+            do_with("desire", "r-1", "running"),
+            pass_at(720_000),
+            do_with("put", ".hydra/config.json", "{\"profiles\":{\"main\":{}}}"),
+            pass_at(730_000),
+        ]
+        assert_same_passes("supervisor-runners", records, ["r-1", "r-2", "r-3", "r-4"], SuperviseOptions {}, steps)?
+    }
+}
+
+test "supervise: a runner GitHub does not show online for ten minutes is restarted unless it runs a job" {
+    provide { std.sys.Host, clikit.Sys.Live, Groups.Live } {
+        let records = [record_text("r-1", 1, "running"), record_text("r-2", 2, "running"), record_text("r-3", 3, "running")]
+        let shown = listed([(1, "r-1", "offline", false), (2, "r-2", "online", false)])
+        let steps = [
+            shown.clone(),
+            pass_at(0),
+            step("busy", "r-3"),
+            pass_at(299_999),
+            pass_at(300_000),
+            pass_at(600_000),
+            pass_at(900_000),
+            step("idle", "r-3"),
+            step("take", "api/runners"),
+            pass_at(1_200_000),
+            listed([(1, "r-1", "online", false), (2, "r-2", "offline", false), (3, "r-3", "offline", false)]),
+            pass_at(1_500_000),
+        ]
+        assert_same_passes("supervisor-offline", records, ["r-1", "r-2", "r-3"], SuperviseOptions {}, steps)?
+    }
+}
+
+/// A ps that, when `next.json` is there, first makes it the config: as if another command had saved
+/// it after the supervisor read the config and before it acts.
+priv const RACING_PS: str = r#"#!/bin/sh
+if [ -f '<root>/next.json' ]; then /bin/mv '<root>/next.json' '<root>/.hydra/config.json'; fi
+exec /bin/ps "$@"
+"#
+
+test "supervise: a runner that a stop recorded after the pass read the config stays stopped" {
+    provide { std.sys.Host, clikit.Sys.Live, Groups.Live } {
+        let records = [record_text("r-1", 1, "running"), record_text("r-2", 2, "running")]
+        let stopped = PASSES_CONFIG.replace("<records>", "${record_text("r-1", 1, "stopped")},${record_text("r-2", 2, "running")}")
+        let wanted = PASSES_CONFIG.replace("<records>", std.text.join([records[0].clone(), records[1].clone()], ","))
+        let steps = [
+            do_with("tool", "bin/ps", RACING_PS),
+            listed([(2, "r-2", "online", false)]),
+            do_with("put", "next.json", stopped),
+            pass_at(0),
+            do_with("put", ".hydra/config.json", wanted),
+            pass_at(20_000),
+            pass_at(300_000),
+            do_with("put", "next.json", stopped),
+            pass_at(900_000),
+            pass_at(1_200_000),
+        ]
+        assert_same_passes("supervisor-races", records, ["r-1", "r-2"], SuperviseOptions {}, steps)?
+    }
+}
+
+test "supervise: one pass that is asked for once does everything, whatever its intervals" {
+    provide { std.sys.Host, clikit.Sys.Live, Groups.Live } {
+        let records = [record_text("r-1", 1, "running"), record_text("r-9", 9, "running")]
+        let steps = [
+            listed([(1, "r-1", "online", false), (9, "r-9", "offline", false)]),
+            do_with("put", "api/9", registration_text(9, "r-9", "offline", false)),
+            pass_at(0),
+            pass_at(1),
+        ]
+        assert_same_passes("supervisor-once", records, ["r-1"], SuperviseOptions { once: true }, steps)?
+    }
+}
+
+test "reconcile: stale registrations are deleted, and kept while another home may own them" {
+    provide { std.sys.Host, clikit.Sys.Live, Groups.Live } {
+        let records: Vec<str> = [record_text("r-1", 1, "stopped")]
+        for id in 9u64..15 {
+            records.push(record_text("r-$id", id, "stopped"))
+        }
+        let hour: i64 = 3_600_000
+        let steps = [
+            listed([(1, "r-1", "offline", false), (9, "r-9", "offline", false), (10, "r-10", "offline", false), (11, "r-11", "offline", false), (12, "r-12", "offline", false), (13, "r-13", "offline", false), (14, "r-14", "online", false)]),
+            do_with("put", "api/9", registration_text(9, "r-9", "offline", false)),
+            do_with("put", "api/11", registration_text(11, "new-name", "offline", false)),
+            do_with("put", "api/12", registration_text(12, "r-12", "online", false)),
+            do_with("put", "api/13", registration_text(13, "r-13", "offline", false)),
+            do_with("put", "api/13.delete", "422"),
+            pass_at(0),
+            pass_at(hour - 1),
+            do_with("put", "work/.hydra/config.json", "{\"profiles\":{},\"runners\":[{\"id\":\"R-9\"}]}"),
+            do_with("put", "work/sub/note", ""),
+            step("cwd", "work/sub"),
+            do_with("put", "api/13.delete", "403"),
+            pass_at(hour),
+            do_with("put", "work/.hydra/config.json", "{ not json"),
+            pass_at(2 * hour),
+            step("cwd", "."),
+            step("take", "api/runners"),
+            pass_at(3 * hour),
+        ]
+        assert_same_passes("supervisor-reconcile", records, ["r-1"], SuperviseOptions {}, steps)?
+    }
+}

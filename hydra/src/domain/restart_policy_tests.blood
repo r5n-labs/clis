@@ -1,0 +1,88 @@
+namespace hydra
+
+/// Settings small enough to walk through, as the reference takes them.
+priv const SHORT_SETTINGS: str = r#"{"backoffMs":[5000,15000,60000],"cooldownMs":120000,"healthyMs":100000,"maxRestarts":3,"windowMs":300000}"#
+
+priv fn short_settings() -> RestartSettings {
+    RestartSettings { backoff_ms: [5_000, 15_000, 60_000], cooldown_ms: 120_000, healthy_ms: 100_000, max_restarts: 3, window_ms: 300_000 }
+}
+
+/// Looks at one runner at a time: whether it runs, and when.
+priv struct PolicyCase {
+    short: bool
+    steps: Vec<(bool, i64)>
+}
+
+priv fn policy_json(cases: [PolicyCase]) -> str {
+    let out: Vec<str> = []
+    for c in cases {
+        let steps: Vec<str> = []
+        for s in c.steps {
+            steps.push("[${s.0},${s.1}]")
+        }
+        out.push("{\"settings\":${if c.short { SHORT_SETTINGS.clone() } else { "null" }},\"steps\":[${std.text.join(steps, ",")}]}")
+    }
+    "[${std.text.join(out, ",")}]"
+}
+
+priv fn policy_text(c: PolicyCase) -> str {
+    let settings = if c.short { short_settings() } else { default_restart() }
+    let track = Track {}
+    let lines: Vec<str> = []
+    for s in c.steps {
+        let (next, verdict) = observe(track, s.0, s.1, settings)
+        let name = match verdict {
+            .Cooling => "cooling",
+            .CrashLoop => "crash-loop",
+            .Healthy => "healthy",
+            .Restart => "restart",
+            .Wait => "wait",
+        }
+        let restarts: Vec<str> = []
+        for at in next.restarts {
+            restarts.push("$at")
+        }
+        lines.push("[\"$name\",${next.failures},${next.next_attempt_at},[${std.text.join(restarts, ",")}],${ms_or_null(next.crash_loop_until)},${ms_or_null(next.up_since)}]")
+        track = next
+    }
+    std.text.join(lines, "\n")
+}
+
+priv fn ms_or_null(at: Option<i64>) -> str {
+    if at is .Some(ms) { "$ms" } else { "null" }
+}
+
+/// A runner that is down at every look, `every` milliseconds apart.
+priv fn always_down(short: bool, every: i64, looks: i64) -> PolicyCase {
+    let steps: Vec<(bool, i64)> = []
+    for i in 0..looks {
+        steps.push((false, 1_000_000 + i * every))
+    }
+    PolicyCase { short, steps }
+}
+
+test "supervise: the restart policy gives the verdicts and tracks of TypeScript" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("hydra-policy")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let cases: Vec<PolicyCase> = [
+            always_down(true, 5_000, 80),
+            always_down(true, 1_000, 200),
+            always_down(true, 119_999, 12),
+            always_down(false, 15_000, 400),
+            always_down(false, 300_000, 40),
+            PolicyCase { short: true, steps: [(true, 10), (true, 50_000), (false, 60_000), (true, 60_500), (true, 160_499), (true, 160_500), (false, 160_501)] },
+            PolicyCase { short: true, steps: [(false, 0), (false, 5_000), (false, 20_000), (false, 80_000), (false, 199_999), (true, 199_999), (false, 200_000), (false, 320_000)] },
+            PolicyCase { short: true, steps: [(false, 0), (true, 1_000), (false, 2_000), (false, 5_000), (true, 6_000), (true, 106_000), (false, 106_001)] },
+            PolicyCase { short: true, steps: [(false, 0), (false, 5_000), (false, 299_999), (false, 300_000), (false, 360_000)] },
+        ]
+        let r = recording("restart-policy")?
+        let expected = answer(mut r, "every case", t.path(), "restart-policy", [policy_json(cases)])?
+        let texts: Vec<str> = []
+        for c in cases {
+            texts.push(policy_text(c))
+        }
+        assert_same("policy", expected, std.text.join(texts, "\n\n"))
+        close_recording(r)?
+    }
+}

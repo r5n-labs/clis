@@ -21,3 +21,8 @@ priv fn padded(n: u64, width: u64) -> str {
     out.push(digits)
     out
 }
+
+/// The time `ms` milliseconds after 1970 as `iso_time` writes it.
+priv fn iso_ms(ms: i64) -> str {
+    iso_time(std.time.Timestamp { ns: ms * MS_PER_NS.to_i64() })
+}

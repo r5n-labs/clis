@@ -4,11 +4,16 @@ namespace hydra
 pub const LOCK_TIMEOUT_NS: u64 = 10_000_000_000
 
 pub const RUNNER_LOCKED_TAG: str = "RunnerLocked"
+pub const SUPERVISOR_RUNNING_TAG: str = "SupervisorRunning"
+pub const SUPERVISOR_CONTENDED_TAG: str = "SupervisorLockContended"
 priv const RECORDS_LOCK_FILE: str = "runner-records.lock"
 priv const RUNNER_LOCK_FILE: str = ".hydra.lock"
 priv const RUNNER_LOCK_TIMEOUT_NS: u64 = 15_000_000_000
 priv const DOWNLOAD_LOCK_TIMEOUT_NS: u64 = 5_000_000_000
 priv const LOCK_POLL_MS: i64 = 50
+priv const SUPERVISOR_ATTEMPTS: u64 = 5
+priv const SUPERVISOR_DIR: str = "supervisor"
+priv const PRIVATE_DIR_MODE: u32 = 0o700
 
 /// The last line of a lock file whose writer also holds a `flock` on it.
 priv const FLOCK_MARK: str = "\nflock\n"
@@ -254,19 +259,28 @@ priv fn remove_owned(path: str, token: str) needs { std.sys.Fs } {
 }
 
 /// Creates the file at `path` with this process as its holder and returns its content, or `.None`
-/// when something stands there. The content is written beside it and linked into place, so nobody
-/// sees a lock file that does not name its holder yet.
+/// when something stands there.
 priv fn create_owned(path: str) -> Option<str> needs { std.sys.Fs, std.sys.Process, std.sys.Random } fails { clikit.Fault } {
-    let pid = std.sys.Process.pid()
-    let linked: Result<str, std.sys.IoError> = try {
-        let token = "$pid\n${new_owner(path)?}\n"
-        let staging = "$path.$pid.${new_owner(path)?}"
-        link_new(staging, path, token)?
-        token
+    let token = "${std.sys.Process.pid()}\n${lock_word(path)?}\n"
+    if link_lock(path, token)? { .Some(token) } else { .None }
+}
+
+/// Creates the lock file at `path` with `content`, or `false` when something stands there. The
+/// content is written beside it and linked into place, so nobody sees a lock file that does not name
+/// its holder yet.
+priv fn link_lock(path: str, content: str) -> bool needs { std.sys.Fs, std.sys.Process, std.sys.Random } fails { clikit.Fault } {
+    let staging = "$path.${std.sys.Process.pid()}.${lock_word(path)?}"
+    match (try link_new(staging, path, content)) {
+        .Ok(_) => true,
+        .Err(e) => if e.kind is .Exists { false } else { fail file_fault("take the lock $path", e) },
     }
-    match linked {
-        .Ok(token) => .Some(token.clone()),
-        .Err(e) => if e.kind is .Exists { .None } else { fail file_fault("take the lock $path", e) },
+}
+
+/// A random word for the lock file at `path`.
+priv fn lock_word(path: str) -> str needs { std.sys.Random } fails { clikit.Fault } {
+    match (try new_owner(path)) {
+        .Ok(word) => word.clone(),
+        .Err(e) => fail file_fault("take the lock $path", e),
     }
 }
 
@@ -284,10 +298,14 @@ priv fn link_new(staging: str, path: str, content: str) needs { std.sys.Fs } fai
 /// the host is slow, so it asks once for each file it sees.
 priv struct HolderJudge {
     judged: Vec<(str, bool)> = []
+    /// The content this process itself gives the lock file: one that has it already was left by an
+    /// earlier process with the same pid.
+    own: str = ""
 }
 
 /// Whether the process that `seen` names as its holder is gone.
 priv fn is_holder_gone(mut judge: HolderJudge, seen: SeenLock) -> bool needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Clock, Child } fails { clikit.Fault } {
+    if !judge.own.is_empty() && js_trim(seen.content) == judge.own { return true }
     let .Some(pid) = read_pid_text(seen.content.split("\n")[0]) else { return true }
     if !pid_answers(pid) { return true }
     let file = "${seen.modified_ns}\n${seen.content}"
@@ -346,6 +364,54 @@ priv fn remove_broken(path: str) needs { std.sys.Fs } fails { clikit.Fault } {
 priv fn seen_lock(path: str) -> Option<SeenLock> needs { std.sys.Fs } {
     let seen: Option<Option<SeenLock>> = try inspect_lock(path)
     seen ?? .None
+}
+
+/// The pid file of the supervisor of a home, which this process created; `release_supervisor_lock`
+/// removes it.
+pub linear struct SupervisorLock {
+    path: str
+    pid: str
+}
+
+/// The directory of the pid file and the log of the supervisor of `home`.
+priv fn supervisor_directory(home: str) -> str {
+    std.path.join(home, SUPERVISOR_DIR)
+}
+
+/// Makes this process the one supervisor of `home`: its pid file, which holds the pid alone as the
+/// TypeScript Hydra writes it, is the lock. Fails `SupervisorRunning` when the process it names is
+/// another live one, and `SupervisorLockContended` when others keep replacing it.
+priv fn acquire_supervisor_lock(home: str) -> SupervisorLock needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Clock, std.sys.Random, Child } fails { clikit.Fault } {
+    let directory = supervisor_directory(home)
+    make_private_directory(directory)?
+    let path = std.path.join(directory, PID_FILE)
+    let pid = std.sys.Process.pid().to_u64()
+    let judge = HolderJudge { own: "$pid" }
+    for attempt in 0..SUPERVISOR_ATTEMPTS {
+        if attempt > 0 { std.sys.Clock.sleep(std.time.millis(LOCK_POLL_MS)) }
+        if link_lock(path, judge.own)? { return SupervisorLock { path, pid: judge.own.clone() } }
+        let state = pid_file_state(directory, list_processes()?)
+        if state is .Alive { pid: holder } && holder != pid {
+            fail clikit.fault(SUPERVISOR_RUNNING_TAG, "Another supervisor already runs for $home (pid $holder)", "Stop it first, or leave it running: one supervisor looks after every runner of a home")
+        }
+        let _ = break_owned(path, mut judge)?
+    }
+    fail clikit.fault(SUPERVISOR_CONTENDED_TAG, "Cannot take the supervisor's pid file $path", "Another supervisor kept replacing it; check for one with hydra service and retry")
+}
+
+/// Removes the pid file, unless another process took it over meanwhile.
+priv fn release_supervisor_lock(move lock: SupervisorLock) needs { std.sys.Fs } {
+    let SupervisorLock { path, pid } = move lock
+    remove_owned(path, pid)
+}
+
+/// Makes `directory` and those above it, private to the user, unless they exist.
+priv fn make_private_directory(directory: str) needs { std.sys.Fs } fails { clikit.Fault } {
+    if std.sys.Fs.exists(directory) ?? false { return }
+    let parent = parent_of(directory)
+    if parent != directory { make_private_directory(parent)? }
+    let made = try std.sys.Fs.create_dir_mode(directory, PRIVATE_DIR_MODE)
+    if made is .Err(e) && !(e.kind is .Exists) { fail file_fault("make $directory", e) }
 }
 
 /// The lock directory of a download; `release_download_lock` gives it back.
