@@ -28,6 +28,16 @@ const PRIVATE_FILE_MODE = 0o600;
 const PRIVATE_DIRECTORY_MODE = 0o700;
 const MODE_BITS = 0o777;
 const UNTRUSTED = { ARI_TRUST_CONFIG: "0" };
+const CHANGED_PACK = [
+  "name: extra",
+  "description: A pack that the launch checkout gains during the run",
+  "stages:",
+  "  - name: implement",
+  "    instruction: Implement it.",
+  "    gates:",
+  "      - { kind: command, run: echo extra }",
+  "",
+].join("\n");
 
 const repo = perTestRepo(() => seededRepo({ "README.md": "# fixture\n" }));
 
@@ -116,10 +126,10 @@ describe("the run.notify process", () => {
     expect(report.warnings[0]).toMatch(warning);
   });
 
-  test("adds one warning when the trust in the configuration is gone, without asking, and changes nothing else", async () => {
-    const record = `"root": "${repo.root}"`;
-    const revoke = `grep -lF '${record}' "$HOME"/.ari/trust/*.json | while read -r file; do rm -f "$file"; done`;
-    await queueWithNotify({ command: appendingNotifier(repo) }, `${revoke}; ${WRITE_OWN_FILE}`);
+  test("adds one warning when the commands of the launch checkout changed, without asking, and changes nothing else", async () => {
+    const packs = join(repo.root, ".ari", "packs");
+    const change = `mkdir -p '${packs}' && printf '%s' '${CHANGED_PACK}' > '${join(packs, "extra.yaml")}'`;
+    await queueWithNotify({ command: appendingNotifier(repo) }, `${change}; ${WRITE_OWN_FILE}`);
     await expectOk(repo, ["approve", "--config", "--yes"]);
 
     const { exitCode, report } = await runAll(repo, { env: UNTRUSTED });

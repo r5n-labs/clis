@@ -1,0 +1,94 @@
+namespace sisyphus
+
+priv const UNCOMMITTED_FILES: u64 = 25
+
+/// The first preflight refusal of `s` for `scope`, as `<_tag> | <message> | <hint>`, or `ok`.
+priv fn preflight_outcome(mut s: ReleaseSession, scope: PreflightScope) -> str needs { std.sys.Fs, std.sys.Process, std.sys.Env, Child } {
+    let r = try run_preflight(mut s, release_packages(), release_stones(), scope)
+    match r {
+        .Ok(_) => "ok",
+        .Err(f) => "${f.tag} | ${f.message} | ${f.hint}",
+    }
+}
+
+/// The environment of a preflight test: npm isolated and pointed at an unused registry.
+priv fn preflight_env(dir: str) -> Vec<str> needs { std.sys.Process, std.sys.Fs, std.sys.Env } fails { clikit.Fault, std.sys.IoError } {
+    npm_publish_env(dir, UNUSED_REGISTRY)?
+}
+
+@timeout(ms: 300000)
+test "publish: preflight passes a ready release and refuses each unready one in order" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("sis-preflight")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let env = preflight_env(t.path())?
+        provide { Child.Fixed(env) } {
+            let root = publish_workspace(t.path())?
+            let own = own_process()?
+            let options = ReleaseOptions { changelog: false, npm: true }
+            let release_scope = PreflightScope {}
+            assert preflight_outcome(mut publish_session(root, options, BuildConfig {}, own), release_scope) == "ok"
+            let nested = publish_session(std.path.join(root, PUBLIC_DIR), options, BuildConfig {}, own)
+            assert preflight_outcome(mut nested, release_scope) == "NotRepositoryRoot | Releases must run from the Git repository root ($root) | "
+            let bad_author = publish_session(root, options, BuildConfig {}, own)
+            bad_author.config.commit.author = "Release Bot"
+            bad_author.config.commit.email = .Some("not an email")
+            assert preflight_outcome(mut bad_author, release_scope).starts_with("Exit | ")
+            bad_author.options.commit = false
+            assert preflight_outcome(mut bad_author, release_scope) == "ok"
+            let bad_build = publish_session(root, options, BuildConfig { outputs: ["dist/**"] }, own)
+            assert preflight_outcome(mut bad_build, release_scope) == "Exit | release.build.outputs is declared but no build command runs | Set release.build.command or release.build.root, or remove the declared outputs"
+            let manifest = std.path.join(root, "$PUBLIC_DIR/package.json")
+            let original = file_text(manifest)
+            put(manifest, original.replace("\"license\": \"MIT\"", "\"license\": \"ISC\""))?
+            assert preflight_outcome(mut publish_session(root, options, BuildConfig {}, own), release_scope) == "Exit | Release files have uncommitted changes | Commit or stash these files:\n.sisyphus/config.json\n.sisyphus/stones/0001-release.json\npackages/internal/package.json\npackages/public/package.json"
+            assert preflight_outcome(mut publish_session(root, options, BuildConfig {}, own), PreflightScope { publish_only: true }) == "Exit | No push remote is configured for branch main | Configure a branch push remote or remote.pushDefault"
+            assert preflight_outcome(mut publish_session(root, ReleaseOptions { changelog: false, npm: true, tags: false }, BuildConfig {}, own), PreflightScope { publish_only: true }).starts_with("Exit | Release source path differs from the Git index: packages/public/package.json")
+            put(manifest, original)?
+            let _ = tgit(root, ["tag", "$PUBLIC_PKG@1.0.1"])?
+            assert preflight_outcome(mut publish_session(root, options, BuildConfig {}, own), release_scope) == "ReleaseTagExists | Release tags already exist: $PUBLIC_PKG@1.0.1 | Delete the stale tags or bump to versions that have not been released"
+            assert preflight_outcome(mut publish_session(root, ReleaseOptions { changelog: false, npm: true, tags: false }, BuildConfig {}, own), release_scope) == "ok"
+            let _ = tgit(root, ["tag", "-d", "$PUBLIC_PKG@1.0.1"])?
+            for i in 0..UNCOMMITTED_FILES {
+                put(std.path.join(root, "notes/note-${if i < 10 { "0" } else { "" }}$i.txt"), "x\n")?
+            }
+            let listed: Vec<str> = []
+            for i in 0..20 {
+                listed.push("notes/note-${if i < 10 { "0" } else { "" }}$i.txt")
+            }
+            assert preflight_outcome(mut publish_session(root, options, BuildConfig {}, own), release_scope) == "Exit | Repository has uncommitted changes outside the release files | Npm releases pack committed source only; commit or stash these files first:\n${join(listed, "\n")}\n...and 5 more"
+            assert preflight_outcome(mut publish_session(root, ReleaseOptions { changelog: false }, BuildConfig {}, own), release_scope) == "ok"
+            let _ = std.sys.Fs.remove_tree(std.path.join(root, "notes"))?
+            let active = publish_session(root, options, BuildConfig {}, own)
+            initialize_external_release(mut active, release_packages(), release_stones(), false) catch {
+                LedgerConflict { message } => fail no_conflict(LedgerConflict { message }),
+                _ => ?,
+            }
+            assert preflight_outcome(mut publish_session(root, options, BuildConfig {}, own), release_scope) == "Exit | Release ${active.ledger.value.id} is incomplete | Run sis roll --resume before starting another release"
+        }
+    }
+}
+
+@timeout(ms: 300000)
+test "publish: preflight inspection reports each distinct refusal once" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("sis-preflight-inspect")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let env = preflight_env(t.path())?
+        provide { Child.Fixed(env) } {
+            let root = publish_workspace(t.path())?
+            let own = own_process()?
+            let options = ReleaseOptions { changelog: false, npm: true }
+            assert inspect_preflight(mut publish_session(root, options, BuildConfig {}, own), release_packages(), release_stones(), PreflightScope {}).is_empty()
+            let _ = tgit(root, ["tag", "$PUBLIC_PKG@1.0.1"])?
+            let s = publish_session(root, options, BuildConfig { outputs: ["dist/**"] }, own)
+            let issues = inspect_preflight(mut s, release_packages(), release_stones(), PreflightScope {})
+            let shown: Vec<str> = []
+            for issue in issues {
+                shown.push(issue.message.clone())
+            }
+            assert shown == ["release.build.outputs is declared but no build command runs", "Release tags already exist: $PUBLIC_PKG@1.0.1"]
+            assert issues[0].hint == "Set release.build.command or release.build.root, or remove the declared outputs"
+        }
+    }
+}

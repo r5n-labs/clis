@@ -1,0 +1,172 @@
+=== sis version --minor @fixture/atlas --message "feat: ship atlas" --dry-run --json
+exit 0
+{
+  "dryRun": true,
+  "stones": [
+    {
+      "dependency": [
+        "@fixture/uses-atlas"
+      ],
+      "message": "feat: ship atlas",
+      "minor": [
+        "@fixture/atlas"
+      ]
+    }
+  ]
+}
+
+=== sis version --patch @fixture/atlas-linux-x64 --message "fix: linux" --dry-run --json
+exit 1
+{
+  "error": {
+    "_tag": "Exit",
+    "message": "Unknown packages: @fixture/atlas-linux-x64",
+    "exitCode": 1,
+    "causes": []
+  }
+}
+
+=== sis version --bump patch --all --message "fix: all" --dry-run --json
+exit 0
+{
+  "dryRun": true,
+  "stones": [
+    {
+      "message": "fix: all",
+      "patch": [
+        "@fixture/foo",
+        "@fixture/uses-atlas",
+        "@fixture/atlas"
+      ]
+    }
+  ]
+}
+
+=== sis version --minor @fixture/atlas --message "feat: ship atlas" --json
+exit 0
+{
+  "dryRun": false,
+  "stones": [
+    {
+      "dependency": [
+        "@fixture/uses-atlas"
+      ],
+      "message": "feat: ship atlas",
+      "minor": [
+        "@fixture/atlas"
+      ],
+      "id": "0001-<id>"
+    }
+  ]
+}
+
+=== the stones
+{"dependency":["@fixture/uses-atlas"],"message":"feat: ship atlas","minor":["@fixture/atlas"]}
+=== sis version --from-commits --dry-run --json
+exit 0
+{
+  "dryRun": true,
+  "stones": [
+    {
+      "minor": [
+        "@fixture/atlas"
+      ],
+      "commits": [
+        {
+          "hash": "<hash 1>",
+          "message": "add a flag",
+          "packages": [
+            "@fixture/atlas"
+          ],
+          "scope": "atlas",
+          "subject": "feat(atlas): add a flag",
+          "type": "feat"
+        }
+      ],
+      "dependency": [
+        "@fixture/uses-atlas"
+      ],
+      "message": "Features"
+    },
+    {
+      "patch": [
+        "@fixture/foo",
+        "@fixture/atlas"
+      ],
+      "commits": [
+        {
+          "hash": "<hash 2>",
+          "message": "repair foo",
+          "packages": [
+            "@fixture/foo"
+          ],
+          "subject": "fix: repair foo",
+          "type": "fix"
+        },
+        {
+          "hash": "<hash 3>",
+          "message": "document linux",
+          "packages": [
+            "@fixture/atlas"
+          ],
+          "subject": "fix: document linux",
+          "type": "fix"
+        }
+      ],
+      "dependency": [
+        "@fixture/uses-atlas"
+      ],
+      "message": "Bug fixes"
+    }
+  ]
+}
+
+=== sis version --from-commits --dry-run --filter atlas --json
+exit 0
+{
+  "dryRun": true,
+  "stones": [
+    {
+      "minor": [
+        "@fixture/atlas"
+      ],
+      "commits": [
+        {
+          "hash": "<hash 1>",
+          "message": "add a flag",
+          "packages": [
+            "@fixture/atlas"
+          ],
+          "scope": "atlas",
+          "subject": "feat(atlas): add a flag",
+          "type": "feat"
+        }
+      ],
+      "dependency": [
+        "@fixture/uses-atlas"
+      ],
+      "message": "Features"
+    },
+    {
+      "patch": [
+        "@fixture/atlas"
+      ],
+      "commits": [
+        {
+          "hash": "<hash 2>",
+          "message": "document linux",
+          "packages": [
+            "@fixture/atlas"
+          ],
+          "subject": "fix: document linux",
+          "type": "fix"
+        }
+      ],
+      "dependency": [
+        "@fixture/uses-atlas"
+      ],
+      "message": "Bug fixes"
+    }
+  ]
+}
+

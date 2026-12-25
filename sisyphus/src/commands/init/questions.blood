@@ -1,0 +1,45 @@
+namespace sisyphus
+
+/// Asks for every setting of `sis init`, each question starting from what `config` has, in the
+/// order of `runInitForm`. A cancel anywhere leaves the config alone.
+priv fn ask_init_settings(config: Config) -> InitArgs needs { clikit.Console } fails { clikit.Fault } {
+    let a = InitArgs {}
+    let changelog = ask_setting("Generate changelog for release?", "Yes, generate changelog", "Skip changelog", config.changelog.generate)?
+    a.changelog = .Some(changelog)
+    let email: str = config.commit.email ?? ""
+    let configured = !config.commit.author.is_empty() || !email.is_empty() || !config.commit.message.is_empty()
+    if ask_setting("Configure commit for release? Default commit message is `release: <packageName@version>`", "Yes, configure commit", "Skip commit config", configured)? {
+        a.commit_author = .Some(ask_line("Commit author", config.commit.author, "r5n-bot")?)
+        a.commit_email = .Some(ask_line("Commit author email", email, "r5n-bot@users.noreply.github.com")?)
+        a.commit_message = .Some(ask_line("Commit message", config.commit.message, "release: <packageName@version>")?)
+    }
+    a.create_release = .Some(ask_setting("Create a release on git provider when releasing packages?", "Yes, create a release", "Skip release creation", config.release.create_release)?)
+    a.npm = .Some(ask_setting("Publish packages to NPM when releasing packages?", "Yes, publish packages to NPM", "Skip NPM release", config.release.npm)?)
+    a.push = .Some(ask_setting("Should `roll` command push commits and tags to remote?", "Yes, push to remote", "No, keep local", config.release.push)?)
+    if changelog { a.root_changelog = .Some(ask_setting("Generate combined changelog for monorepo?", "Yes, generate combined changelog", "Skip root changelog", config.changelog.root)?) }
+    a.single = .Some(ask_setting("Setup Sisyphus for only root package?", "Yes, setup for root package", "No, setup for monorepo workspace packages", config.single)?)
+    a.tag = .Some(ask_line("Tag used when versioning packages. Leave `latest` if you are not sure.", config.tag, DEFAULT_NPM_TAG)?)
+    a.tags = .Some(ask_setting("Create tags for the release?", "Yes, create tags for the release", "Skip tags", config.release.tags)?)
+    a
+}
+
+priv fn ask_setting(message: str, yes: str, no: str, initial: bool) -> bool needs { clikit.Console } fails { clikit.Fault } {
+    clikit.ask_confirm(clikit.Confirm { message: message.clone(), yes: yes.clone(), no: no.clone(), initial })?
+}
+
+priv fn ask_line(message: str, initial: str, placeholder: str) -> str needs { clikit.Console } fails { clikit.Fault } {
+    clikit.ask_text(clikit.Text { message: message.clone(), initial: initial.clone(), placeholder: placeholder.clone() })?
+}
+
+/// Whether the workflows at `existing` may be overwritten: with `yes`, or when the person at the
+/// terminal agrees; without one the command fails.
+priv fn may_overwrite(existing: [str], yes: bool, interactive: bool, mut log: Vec<str>) -> bool needs { std.sys.Stdio, clikit.Console } fails { clikit.Fault } {
+    if existing.is_empty() || yes { return true }
+    if !interactive {
+        fail clikit.Fault { tag: "WorkflowsExist", message: "Workflows already exist: ${join(existing.to_vec(), ", ")}", hint: "Use --yes to overwrite existing workflows, or --dry-run to preview them" }
+    }
+    log.push("The following files already exist:")
+    for path in existing { log.push("  $path") }
+    show_log(mut log)
+    ask_careful("Overwrite existing files?")?
+}

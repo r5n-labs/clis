@@ -2,6 +2,7 @@
   "devDependencies": {
     "@biomejs/biome": "catalog:",
     "@clack/prompts": "catalog:",
+    "@r5n/sisyphus": "catalog:",
     "@types/bun": "catalog:",
     "lefthook": "catalog:",
     "typescript": "catalog:"
@@ -11,7 +12,7 @@
   "packageManager": "bun@^1.4.5",
   "private": true,
   "scripts": {
-    "build": "bun --filter '*' build",
+    "build": "bun tools/builder/build-all.ts",
     "clean": "bun --filter '*' clean; rm -rf node_modules; bun install",
     "deps": "bun update -r -i --latest",
     "lint": "bun biome check --write --unsafe",
@@ -20,12 +21,9 @@
     "release:check": "bun sis check",
     "release:roll": "bun sis roll",
     "release:version": "bun sis version",
-    "sis": "bun --bun packages/sisyphus/src/cli.ts",
-    "sis:dbg": "bun --inspect-brk packages/sisyphus/src/cli.ts",
+    "sis": "sis",
     "hydra": "bun --bun packages/hydra/src/cli.ts",
     "hydra:dbg": "bun --inspect-brk packages/hydra/src/cli.ts",
-    "atlas": "bun --bun --no-env-file packages/atlas/src/cli.ts",
-    "atlas:dbg": "bun --inspect-brk packages/atlas/src/cli.ts",
     "argus": "bun --bun packages/argus/src/cli.ts",
     "argus:dbg": "bun --inspect-brk packages/argus/src/cli.ts",
     "ari": "bun --bun packages/ariadne/src/cli.ts",
@@ -36,24 +34,25 @@
   "workspaces": {
     "packages": ["packages/*", "tools"],
     "catalog": {
-      "@biomejs/biome": "2.6.10",
+      "@biomejs/biome": "2.6.11",
       "@clack/prompts": "1.9.0",
-      "@types/bun": "1.4.5",
+      "@r5n/sisyphus": "0.17.0",
+      "@types/bun": "1.5.0",
       "@types/gettext-parser": "9.0.0",
       "@types/prismjs": "1.26.6",
-      "@types/react": "19.3.3",
+      "@types/react": "19.3.4",
       "@types/react-dom": "19.3.0",
       "banditypes": "0.3.0",
       "fastest-levenshtein": "1.0.16",
-      "gettext-parser": "10.0.1",
-      "lefthook": "2.3.2",
+      "gettext-parser": "10.0.4",
+      "lefthook": "2.3.3",
       "mri": "1.2.0",
       "prismjs": "1.30.0",
       "react": "19.3.1",
       "react-dom": "19.3.1",
       "tree-sitter-wasm": "2.0.5",
-      "typescript": "7.0.2",
-      "web-tree-sitter": "0.27.2"
+      "typescript": "7.1.2",
+      "web-tree-sitter": "0.27.3"
     }
   },
   "patchedDependencies": { "gettext-parser@10.0.0": "patches/gettext-parser@10.0.0.patch" }

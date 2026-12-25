@@ -1,0 +1,95 @@
+namespace clikit
+
+priv const CONFIRM_KEYS: str = "↑↓ navigate · y/n answer · Enter confirm · Esc cancel"
+priv const SELECT_KEYS: str = "↑↓ navigate · Enter select · Esc cancel"
+priv const MANY_KEYS: str = "↑↓ navigate · Space toggle · a all · Enter confirm · Esc cancel"
+priv const TEXT_KEYS: str = "Enter submit · Esc cancel"
+
+/// One choice of a question: its `label`, and a `hint` shown beside it.
+pub struct Choice {
+    pub label: str
+    pub hint: str = ""
+}
+
+/// Asks `message` with the two answers `yes` and `no`, the pointer on the one `initial` names.
+pub struct Confirm {
+    pub message: str
+    pub yes: str = "Yes"
+    pub no: str = "No"
+    pub initial: bool = true
+}
+
+/// Asks `message` for a line of text that starts as `initial`. `placeholder` is an example shown
+/// while the line is empty, never an answer; `needed` is the complaint about a blank answer, and
+/// a blank answer is accepted when it is empty.
+pub struct Text {
+    pub message: str
+    pub initial: str = ""
+    pub placeholder: str = ""
+    pub needed: str = ""
+}
+
+/// Asks `message` for one of `choices`, the pointer on the one at `initial`.
+pub struct Select {
+    pub message: str
+    pub choices: Vec<Choice>
+    pub initial: u64 = 0
+}
+
+/// Asks `message` for any number of `choices`; `needed` is the complaint about choosing none,
+/// and choosing none is accepted when it is empty.
+pub struct SelectMany {
+    pub message: str
+    pub choices: Vec<Choice>
+    pub needed: str = ""
+}
+
+/// Whether a command may ask: a person is at the terminal, and stdout is not kept for a document.
+pub fn can_ask(json: bool) -> bool needs { Console } {
+    !json && Console.attended()
+}
+
+/// Whether the person says yes.
+pub fn ask_confirm(q: Confirm) -> bool needs { Console } fails { Fault } {
+    let choices: Vec<Choice> = [Choice { label: q.yes.clone() }, Choice { label: q.no.clone() }]
+    let list = ListState { count: choices.len(), at: if q.initial { 0 } else { 1 }, yes_no: true }
+    let a = Asked { message: q.message.clone(), keys: CONFIRM_KEYS, choices, list }
+    converse(mut a)?
+    a.list.at == 0
+}
+
+/// The line the person typed.
+pub fn ask_text(q: Text) -> str needs { Console } fails { Fault } {
+    let line = LineState { text: q.initial.clone(), at: q.initial.len(), needed: q.needed.clone() }
+    let a = Asked { message: q.message.clone(), keys: TEXT_KEYS, placeholder: q.placeholder.clone(), line }
+    converse(mut a)?
+    a.line.text
+}
+
+/// The index of the choice the person picked.
+pub fn ask_select(q: Select) -> u64 needs { Console } fails { Fault } {
+    reject_no_choices(q.message, q.choices)?
+    let at: u64 = if q.initial < q.choices.len() { q.initial } else { 0 }
+    let a = Asked { message: q.message.clone(), keys: SELECT_KEYS, choices: q.choices.clone(), list: ListState { count: q.choices.len(), at } }
+    converse(mut a)?
+    a.list.at
+}
+
+/// The indices of the choices the person ticked, in the order of the list.
+pub fn ask_many(q: SelectMany) -> Vec<u64> needs { Console } fails { Fault } {
+    reject_no_choices(q.message, q.choices)?
+    let ticked: Vec<bool> = []
+    for _ in q.choices { ticked.push(false) }
+    let list = ListState { count: q.choices.len(), many: true, ticked, needed: q.needed.clone() }
+    let a = Asked { message: q.message.clone(), keys: MANY_KEYS, choices: q.choices.clone(), list }
+    converse(mut a)?
+    let picked: Vec<u64> = []
+    for i in 0..a.list.ticked.len() {
+        if a.list.ticked[i] { picked.push(i) }
+    }
+    picked
+}
+
+priv fn reject_no_choices(message: str, choices: [Choice]) fails { Fault } {
+    if choices.is_empty() { fail fault("Error", "Nothing to choose from for \"$message\"", "") }
+}

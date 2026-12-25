@@ -135,7 +135,7 @@ describe("a run.setup that fails or leaves changes in a new worktree", () => {
   );
 
   test(
-    "cleans up and removes a worktree that waited for trust when its first setup fails, so the task starts afresh",
+    "cleans up and removes a worktree that waited for trust when its first setup fails, so the task starts afresh with the trust its commands gained",
     async () => {
       const fixed = marker("setup-fixed");
       await withSetup([["sh", "-c", `[ -e '${fixed}' ] || { echo junk > setup-junk.txt; exit 3; }`]]);
@@ -163,8 +163,8 @@ describe("a run.setup that fails or leaves changes in a new worktree", () => {
 
       const third = await runAll(repo, { env: UNTRUSTED });
 
-      expect(taskOf(third.report, "b")).toMatchObject(waitsForTrust);
-      expect(existsSync(join(worktree, "setup-junk.txt"))).toBe(false);
+      expect(taskOf(third.report, "b").outcome).toBe("integrated");
+      expect(await repo.git("ls-tree", "--name-only", "ari/integration", "setup-junk.txt")).toBe("");
     },
     RUN_TIMEOUT_MS,
   );

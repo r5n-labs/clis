@@ -1,0 +1,192 @@
+namespace sisyphus
+
+/// The name help and `--version` print.
+pub const CLI_TITLE: str = "SISYPHUS"
+/// The one-line description of Sisyphus.
+pub const CLI_DESCRIPTION: str = "Monorepo versioning and releases from reviewable stones"
+/// The tier of the commands help lists after the primary ones.
+priv const ADVANCED_TIER: str = "advanced"
+/// The tier of the commands help leaves out.
+priv const INTERNAL_TIER: str = "internal"
+
+/// The global options in the order help lists them; the parser adds `--help` itself.
+priv fn global_docs() -> Vec<clikit.OptionDoc> {
+    [
+        clikit.OptionDoc { flag: "--help", short: "-h", description: "Show help" },
+        clikit.OptionDoc { flag: "--interactive", short: "-i", description: "Open interactive mode" },
+        clikit.OptionDoc { flag: "--version", short: "-v", description: "Show version" },
+        clikit.OptionDoc { flag: "--json", short: "-j", description: "Write one JSON document to stdout" },
+    ]
+}
+
+priv fn check_command() -> clikit.CommandDoc {
+    clikit.CommandDoc {
+        name: "check",
+        description: "Show workspace packages, pending stones and the combined release",
+        examples: [
+            "sis check",
+            "sis check --json",
+        ],
+    }
+}
+
+priv fn init_command() -> clikit.CommandDoc {
+    clikit.CommandDoc {
+        name: "init",
+        description: "Initialise or edit the Sisyphus config, or install CI workflows with --ci",
+        tier: ADVANCED_TIER,
+        prompts: true,
+        options: [
+            clikit.OptionDoc { flag: "--changelog", negatable: true, description: "Generate changelog for releases" },
+            clikit.OptionDoc { flag: "--ci", value: "value", description: "Install CI workflows instead of editing the config: all, create-stone, release" },
+            clikit.OptionDoc { flag: "--commit-author", value: "value", description: "Commit author name" },
+            clikit.OptionDoc { flag: "--commit-email", value: "value", description: "Commit author email" },
+            clikit.OptionDoc { flag: "--commit-message", value: "value", description: "Commit message template" },
+            clikit.OptionDoc { flag: "--create-release", negatable: true, description: "Create a release on git provider" },
+            clikit.OptionDoc { flag: "--default", description: "Reset an existing config to the defaults (requires --force)" },
+            clikit.OptionDoc { flag: "--dry-run", short: "-d", description: "With --ci, preview the workflows without writing" },
+            clikit.OptionDoc { flag: "--force", short: "-f", description: "Merge the given values into an existing config" },
+            clikit.OptionDoc { flag: "--npm", negatable: true, description: "Publish to NPM on release" },
+            clikit.OptionDoc { flag: "--push", negatable: true, description: "Push commits and tags to remote on release" },
+            clikit.OptionDoc { flag: "--root-changelog", negatable: true, description: "Generate combined changelog for monorepo" },
+            clikit.OptionDoc { flag: "--single", short: "-s", negatable: true, description: "Setup for single package (not monorepo)" },
+            clikit.OptionDoc { flag: "--tag", short: "-t", value: "value", description: "Default release tag" },
+            clikit.OptionDoc { flag: "--tags", negatable: true, description: "Create git tags on release" },
+            clikit.OptionDoc { flag: "--yes", short: "-y", description: "With --ci, overwrite existing workflows" },
+        ],
+        examples: [
+            "sis init",
+            "sis init --npm --tags --push",
+            "sis init --npm --force",
+            "sis init --default --force",
+            "sis init --ci all --dry-run",
+            "sis init --ci all --yes",
+        ],
+    }
+}
+
+priv fn roll_command() -> clikit.CommandDoc {
+    clikit.CommandDoc {
+        name: "roll",
+        description: "Release the pending stones, or prepare the release pull request with --pr",
+        options: [
+            clikit.OptionDoc { flag: "--abort", description: "Discard the incomplete release commit and tags if nothing external has started" },
+            clikit.OptionDoc { flag: "--changelog", short: "-c", negatable: true, description: "Generate changelogs" },
+            clikit.OptionDoc { flag: "--create-release", short: "-r", negatable: true, description: "Create a release on git provider" },
+            clikit.OptionDoc { flag: "--dry-run", short: "-d", negatable: true, description: "Check the release and show the changelog entries without making changes" },
+            clikit.OptionDoc { flag: "--npm", short: "-n", negatable: true, description: "Publish to NPM" },
+            clikit.OptionDoc { flag: "--pr", description: "Prepare or update the release pull request instead of releasing" },
+            clikit.OptionDoc { flag: "--publish-only", description: "Publish from currentRelease (no file changes)" },
+            clikit.OptionDoc { flag: "--push", short: "-p", negatable: true, description: "Push commits and tags to remote" },
+            clikit.OptionDoc { flag: "--resume", description: "Resume an incomplete release" },
+            clikit.OptionDoc { flag: "--tags", short: "-t", negatable: true, description: "Create git tags" },
+            clikit.OptionDoc { flag: "--yes", short: "-y", description: "Consent to the release without a confirmation prompt" },
+        ],
+        examples: [
+            "sis roll --dry-run",
+            "sis roll --npm --tags --push --yes",
+            "sis roll --json --yes",
+            "sis roll --resume --json",
+            "sis roll --pr --dry-run",
+            "sis roll --pr --json",
+        ],
+    }
+}
+
+priv fn stone_command() -> clikit.CommandDoc {
+    clikit.CommandDoc {
+        name: "stone",
+        description: "List, show, edit, merge or delete pending stones",
+        prompts: true,
+        positionals: [
+            clikit.PositionalDoc { name: "ids", variadic: true, description: "Stone IDs" },
+        ],
+        options: [
+            clikit.OptionDoc { flag: "--delete", description: "Delete the given stones (with --merge: the originals)" },
+            clikit.OptionDoc { flag: "--merge", description: "Merge the given stones into one" },
+            clikit.OptionDoc { flag: "--message", short: "-m", value: "value", description: "New message for the given stone or the merged stone" },
+            clikit.OptionDoc { flag: "--verbose", description: "List the pending stones with their descriptions" },
+        ],
+        examples: [
+            "sis stone",
+            "sis stone --verbose",
+            "sis stone 0001-abcdefgh",
+            "sis stone 0001-abcdefgh -m \"fix: clearer message\"",
+            "sis stone 0001-aaaaaaaa 0002-bbbbbbbb --merge -m \"feat: combined\" --delete",
+            "sis stone 0001-aaaaaaaa 0002-bbbbbbbb --delete",
+        ],
+    }
+}
+
+priv fn version_command() -> clikit.CommandDoc {
+    clikit.CommandDoc {
+        name: "version",
+        description: "Create a new version stone",
+        prompts: true,
+        positionals: [
+            clikit.PositionalDoc { name: "message", description: "Stone message (commit message)" },
+            clikit.PositionalDoc { name: "description", description: "Stone description (optional details)" },
+        ],
+        options: [
+            clikit.OptionDoc { flag: "--all", short: "-a", description: "Select all (filtered) packages without prompting" },
+            clikit.OptionDoc { flag: "--bump", short: "-b", value: "value", description: "Bump type applied to all selected packages (major|minor|patch)" },
+            clikit.OptionDoc { flag: "--dry-run", short: "-d", description: "Preview without writing files" },
+            clikit.OptionDoc { flag: "--filter", short: "-f", value: "value", description: "Filter packages by name" },
+            clikit.OptionDoc { flag: "--from-commits", description: "Generate stones from conventional commits" },
+            clikit.OptionDoc { flag: "--from-pr", description: "Create the stone from a pull or merge request" },
+            clikit.OptionDoc { flag: "--major", short: "-M", value: "value", description: "Packages for major bump (comma-separated)" },
+            clikit.OptionDoc { flag: "--message", value: "value", description: "Stone message (skips the message prompt)" },
+            clikit.OptionDoc { flag: "--minor", short: "-m", value: "value", description: "Packages for minor bump (comma-separated)" },
+            clikit.OptionDoc { flag: "--packages", value: "value", description: "With --from-pr, keep only these affected packages (comma-separated)" },
+            clikit.OptionDoc { flag: "--patch", short: "-p", value: "value", description: "Packages for patch bump (comma-separated)" },
+            clikit.OptionDoc { flag: "--tag", short: "-t", value: "value", description: "Prerelease tag (e.g. beta, alpha)" },
+            clikit.OptionDoc { flag: "--url", value: "value", description: "With --from-pr, the pull or merge request URL" },
+            clikit.OptionDoc { flag: "--yes", short: "-y", description: "Skip confirmation prompts" },
+        ],
+        examples: [
+            "sis version",
+            "sis version --bump minor --all --message \"feat: update everything\" --yes",
+            "sis version --minor @org/core --patch @org/utils --message \"feat: update core\" --yes --json",
+            "sis version --from-commits --dry-run",
+            "sis version --from-pr --url https://github.com/org/repo/pull/123 --yes --json",
+        ],
+    }
+}
+
+/// The removed command paths of `retired.ts`.
+priv fn retired_paths() -> Vec<clikit.Retired> {
+    [
+        clikit.Retired { path: "stone list", replacement: "sis stone" },
+        clikit.Retired { path: "stone show", replacement: "sis stone <id>" },
+        clikit.Retired { path: "stone edit", replacement: "sis stone <id> --message <text>" },
+        clikit.Retired { path: "stone merge", replacement: "sis stone <id> <id> --merge --message <text>" },
+        clikit.Retired { path: "stone delete", replacement: "sis stone <id> --delete" },
+        clikit.Retired { path: "pr", replacement: "sis version --from-pr --url <url>" },
+        clikit.Retired { path: "actions release-pr", replacement: "sis roll --pr" },
+        clikit.Retired { path: "actions init", replacement: "sis init --ci all" },
+        clikit.Retired { path: "actions", replacement: "sis init --ci all" },
+        clikit.Retired { path: "migrate", replacement: "sis version", hint: "Install @r5n/sisyphus@0.15 once to import changesets: bun add --global @r5n/sisyphus@0.15 && sis migrate" },
+    ]
+}
+
+/// The command line of Sisyphus as help, the scan of the raw words and the usage errors read it:
+/// the one place that describes an option. A `cli:` test compares it with the parser's own spec.
+priv fn cli_info() -> clikit.Info {
+    clikit.Info {
+        name: CLI_BIN.clone(),
+        version: VERSION.clone(),
+        description: CLI_DESCRIPTION.clone(),
+        globals: global_docs(),
+        commands: [check_command(), init_command(), roll_command(), stone_command(), version_command()],
+        exit_codes: [("0", "success"), ("1", "failure"), ("2", "usage error")],
+        retired: retired_paths(),
+    }
+}
+
+/// The description of the command `name`.
+priv fn command_doc(name: str) -> Option<clikit.CommandDoc> {
+    for doc in cli_info().commands {
+        if doc.name == name { return .Some(doc.clone()) }
+    }
+    .None
+}

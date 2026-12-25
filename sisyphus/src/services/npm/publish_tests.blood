@@ -1,0 +1,203 @@
+namespace sisyphus
+
+/// A publication an earlier run started: the release prepared and its npm operation marked
+/// started, as a crash after the mark leaves it.
+priv fn started_publication(root: str, own: OwnProcess) -> ReleaseSession needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Random, std.sys.Clock, Child } fails { clikit.Fault } {
+    let s = npm_release(root, BuildConfig {}, own)?
+    prepare_step(mut s, release_packages())?
+    try {
+        set_phase(mut s.ledger, .External)?
+        mark_npm(mut s.ledger, PUBLIC_PKG, .Started)?
+    } catch {
+        LedgerConflict { message } => fail no_conflict(LedgerConflict { message }),
+        _ => ?,
+    }
+    s
+}
+
+/// The integrity the ledger records for the public package's artifact, empty when none.
+priv fn recorded_integrity(l: Ledger) -> str {
+    if artifact_of(l, PUBLIC_PKG) is .Some(a) { a.integrity.clone() } else { "" }
+}
+
+/// `publish_to_npm` in a session resumed from the active ledger of `root`.
+priv fn resumed_publish(root: str, own: OwnProcess) -> str needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Random, std.sys.Clock, Child } {
+    let r = try {
+        let s = resumed_session(root, own)?
+        publish_step(mut s, release_packages())?
+    }
+    step_outcome(r)
+}
+
+/// The session a resumed run builds: the active ledger loaded into a fresh session.
+priv fn resumed_session(root: str, own: OwnProcess) -> ReleaseSession needs { std.sys.Fs, std.sys.Process, Child } fails { clikit.Fault } {
+    let s = publish_session(root, npm_options(), BuildConfig {}, own)
+    s.ledger = active_ledger(root, own, false)?
+    s.has_ledger = true
+    s
+}
+
+@timeout(ms: 600000)
+test "publish: publishes each artifact once, crossing the boundary, and keeps the artifact immutable" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("sis-publish")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        provide { Child.Fixed(git_test_env()) } {
+            let (registry, server) = start_publish_registry(t.path(), "publish", "{}")?
+            defer stop_fake_registry(move server)
+            provide { Child.Fixed(npm_publish_env(t.path(), registry.url)?) } {
+                let root = publish_workspace(t.path())?
+                let restricted = member_manifest(PUBLIC_PKG, false, ",\n  \"publishConfig\": { \"access\": \"restricted\" },\n  \"dependencies\": { \"left-pad\": \"catalog:\" }")
+                assert io_ok("restricted manifest", try put(std.path.join(root, "$PUBLIC_DIR/package.json"), restricted)) == "ok"
+                let _ = tgit(root, ["commit", "-q", "--no-verify", "-am", "restrict access"])?
+                let own = own_process()?
+                let s = npm_release(root, BuildConfig {}, own)?
+                assert s.ledger.value.npm_registries == [(PUBLIC_PKG, registry.url.clone())]
+                let host = registry.url.replace("http://", "").replace("/", "")
+                let npmrc = "registry=${registry.url}\n@fixture:registry=$UNUSED_REGISTRY\n//$host/:$NPMRC_AUTH_KEY=$FIXTURE_AUTH\n"
+                assert io_ok("scoped registry", try put(std.path.join(t.path(), "home/.npmrc"), npmrc)) == "ok"
+                assert step_outcome(try prepare_step(mut s, release_packages())) == "ok"
+                let artifact = s.npm.prepared[0].artifact_path.clone()
+                let original: Vec<u8> = std.sys.Fs.read(artifact) ?? []
+                assert !original.is_empty()
+                assert io_ok("corrupt artifact", try put(artifact, "not the artifact")) == "ok"
+                let refused = step_outcome(try publish_step(mut s, release_packages()))
+                assert refused.starts_with("Invalid release ledger artifact for $PUBLIC_PKG: sha512 integrity mismatch")
+                assert npm_state(root, own, PUBLIC_PKG)? == "pending"
+                assert uploads(registry) == ""
+                assert !has_crossed_irreversible_boundary(s)
+                assert io_ok("restore artifact", try std.sys.Fs.write(artifact, original)) == "ok"
+                let manifest = std.path.join(root, "$PUBLIC_DIR/package.json")
+                assert io_ok("edit manifest", try put(manifest, file_text(manifest).replace("\"license\": \"MIT\"", "\"license\": \"ISC\""))) == "ok"
+                assert step_outcome(try publish_step(mut s, release_packages())) == "ok"
+                assert uploads(registry) == PUBLIC_PKG
+                assert upload_access(registry) == "restricted"
+                assert npm_state(root, own, PUBLIC_PKG)? == "completed"
+                assert s.ledger.value.phase is .External
+                assert s.irreversible == .Some("npm publication")
+                assert s.npm.prepared.is_empty()
+                let served = file_text(registry.docs)
+                assert served.contains("\"license\":\"MIT\"") && !served.contains("ISC") && served.contains("\"left-pad\":\"1.3.0\"")
+                assert served.contains(recorded_integrity(s.ledger))
+                let _ = tgit(root, ["checkout", "-q", "--", "."])?
+                assert step_outcome(try publish_step(mut s, release_packages())) == "ok"
+                assert uploads(registry) == PUBLIC_PKG
+                let completed = try {
+                    complete_release(mut s) catch {
+                        LedgerConflict { message } => fail no_conflict(LedgerConflict { message }),
+                        _ => ?,
+                    }
+                }
+                assert step_outcome(completed) == "ok"
+                assert load_active_ledger(root, own, false)?.is_none()
+            }
+        }
+    }
+}
+
+@timeout(ms: 600000)
+test "publish: keeps the session's ledger current when a later package fails to prepare" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("sis-publish-current")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        provide { Child.Fixed(git_test_env()) } {
+            let (registry, server) = start_publish_registry(t.path(), "publish", "{}")?
+            defer stop_fake_registry(move server)
+            provide { Child.Fixed(npm_publish_env(t.path(), registry.url)?) } {
+                let root = std.path.join(t.path(), "repo")
+                put(std.path.join(root, "packages/other/package.json"), member_manifest("@fixture/other", false, ""))?
+                put(std.path.join(root, "packages/other/fail-build"), "1\n")?
+                let _ = publish_workspace(t.path())?
+                let own = own_process()?
+                let packages = release_packages()
+                packages.push(release_bump("@fixture/other", "packages/other", false))
+                let s = publish_session(root, npm_options(), BuildConfig { command: ["sh", "-c", "test ! -f fail-build"] }, own)
+                initialize_external_release(mut s, packages, release_stones(), false) catch {
+                    LedgerConflict { message } => fail no_conflict(LedgerConflict { message }),
+                    _ => ?,
+                }
+                commit_release(mut s, packages)?
+                assert step_outcome(try prepare_step(mut s, packages)) .starts_with("Failed to prepare @fixture/other: Failed to build @fixture/other: sh -c test ! -f fail-build exited with code 1")
+                assert artifact_of(active_ledger(root, own, false)?, PUBLIC_PKG).is_some()
+                assert artifact_of(s.ledger, PUBLIC_PKG).is_some()
+                set_phase(mut s.ledger, .LocalReady) catch {
+                    LedgerConflict { message } => fail no_conflict(LedgerConflict { message }),
+                    _ => ?,
+                }
+                assert active_ledger(root, own, false)?.value.phase is .LocalReady
+                assert uploads(registry) == ""
+            }
+        }
+    }
+}
+
+@timeout(ms: 600000)
+test "publish: completes a started publication the registry already holds, without uploading" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("sis-publish-held")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        provide { Child.Fixed(git_test_env()) } {
+            let (registry, server) = start_publish_registry(t.path(), "publish", "{}")?
+            defer stop_fake_registry(move server)
+            provide { Child.Fixed(npm_publish_env(t.path(), registry.url)?) } {
+                let root = publish_workspace(t.path())?
+                let own = own_process()?
+                let started = started_publication(root, own)?
+                let integrity = recorded_integrity(started.ledger)
+                put(registry.docs, "{${quote(PUBLIC_PKG)}: ${packument(PUBLIC_PKG, "1.0.1", integrity)}}")?
+                let s = resumed_session(root, own)?
+                publish_step(mut s, release_packages())?
+                assert npm_state(root, own, PUBLIC_PKG)? == "completed"
+                assert uploads(registry) == ""
+                assert s.irreversible.is_none() && has_crossed_irreversible_boundary(s)
+                assert incomplete_release_error(s, clikit.Fault { tag: "Error", message: "later" }).message == "Release incomplete after an external release operation began"
+            }
+        }
+    }
+}
+
+@timeout(ms: 900000)
+test "publish: reconciles a started publication only when the registry proves its state" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("sis-publish-reconcile")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        provide { Child.Fixed(git_test_env()) } {
+            let (registry, server) = start_publish_registry(t.path(), "unavailable", "{}")?
+            defer stop_fake_registry(move server)
+            provide { Child.Fixed(npm_publish_env(t.path(), registry.url)?) } {
+                let root = publish_workspace(t.path())?
+                let own = own_process()?
+                let started = started_publication(root, own)?
+                let spec = "$PUBLIC_PKG@1.0.1"
+                let artifact = resolve_artifact_path(started.ledger, PUBLIC_PKG)?
+                let integrity = recorded_integrity(started.ledger)
+                assert resumed_publish(root, own) == "Cannot safely resume npm publication for $spec: ${registry.url} did not confirm whether it exists | Check the registry connectivity and authentication, then re-run sis roll --resume"
+                let view_output = std.path.join(t.path(), "view-output")
+                npm_stand_in(t.path(), "if [ \"$1\" = view ] && [ -f ${quote(view_output)} ]; then cat ${quote(view_output)}; exit 0; fi")?
+                put(view_output, "not json")?
+                assert resumed_publish(root, own) == "Cannot safely resume npm publication for $spec | Registry metadata is not valid JSON"
+                put(view_output, "{\"name\": \"$PUBLIC_PKG\", \"version\": \"1.0.1\"}")?
+                assert resumed_publish(root, own) == "Cannot safely resume npm publication for $spec | Registry metadata does not report name, version, and dist.integrity; verify the upload manually"
+                let _ = std.sys.Fs.remove(view_output)?
+                put(registry.mode, "publish")?
+                put(registry.docs, "{${quote(PUBLIC_PKG)}: ${packument(PUBLIC_PKG, "1.0.1", "sha512-other")}}")?
+                assert resumed_publish(root, own) == "Cannot safely resume npm publication for $spec: artifact integrity does not match | Do not republish this version; compare the registry artifact with the durable release artifact"
+                put(registry.mode, "conflict")?
+                assert resumed_publish(root, own) == "$spec was already accepted by ${registry.url} but is not listed yet | npm may still be processing or holding the upload; re-run sis roll --resume once the version is visible"
+                assert uploads(registry) == PUBLIC_PKG
+                put(registry.mode, "publish")?
+                put(registry.docs, "{}")?
+                let original = std.sys.Fs.read(artifact)?
+                let recompressed = command_run("sh", ["-c", "gzip -dc \"$1\" | gzip -1 -n > \"$1.tmp\" && mv -f \"$1.tmp\" \"$1\"", "recompress", artifact.clone()], root)?
+                assert recompressed.ok
+                assert resumed_publish(root, own) == "Cannot safely republish $spec: the durable artifact no longer matches the release ledger | Restore $artifact from the original release before resuming"
+                std.sys.Fs.write(artifact, original)?
+                assert npm_state(root, own, PUBLIC_PKG)? == "started"
+                assert resumed_publish(root, own) == "ok"
+                assert uploads(registry) == "$PUBLIC_PKG,$PUBLIC_PKG"
+                assert npm_state(root, own, PUBLIC_PKG)? == "completed"
+                assert file_text(registry.docs).contains(integrity)
+            }
+        }
+    }
+}

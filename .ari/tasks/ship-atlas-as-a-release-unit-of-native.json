@@ -1,0 +1,567 @@
+{
+  "approvals": [],
+  "attempts": 0,
+  "base": "8b6fef06b892c97eb2c4398cce8fff4b474e8cea",
+  "contractHash": "7f3da133c0cc58dce410562eddf5bed71704d30f87bb9e3b624e1d58df898c6b",
+  "evidence": [
+    {
+      "at": "2026-12-24T09:39:28.892Z",
+      "gates": [
+        {
+          "checks": [],
+          "details": [],
+          "gate": "artifact",
+          "ok": true,
+          "summary": ".ari/designs/ship-atlas-as-a-release-unit-of-native.md has 9839 bytes, 7 required sections filled, 6 criteria traced"
+        },
+        {
+          "checks": [
+            {
+              "command": "claude -p {prompt} --tools Read,Grep,Glob --permission-mode dontAsk --strict-mcp-config --model opus",
+              "durationMs": 163875,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "review:claude",
+              "ok": true,
+              "outputSha256": "5188ff4fc15e5e00e2705fe801942519984ab58260b9473d5abcc9f4c4fd6398",
+              "outputTail": "{\"verdict\":\"pass\",\"findings\":[{\"severity\":\"minor\",\"file\":\".ari/designs/ship-atlas-as-a-release-unit-of-native.md\",\"line\":63,\"summary\":\"The design restates AC-4 as 'wherever no binary can run', but the loader test does not cover that. Line 76 says the x64 binary needs glibc 2.36, so on Ubuntu 22.04 and RHEL 9 the loader file exists, the launcher execs the binary, and the user gets a raw dynamic-linker version error. The contract's AC-4 only asks for the missing-loader case, so this does not break it. Narrow the wording, and have the README name these distributions as unsupported on x64, because 0.8.3 users there lose atlas when they upgrade.\"},{\"severity\":\"minor\",\"file\":\".ari/designs/ship-atlas-as-a-release-unit-of-native.md\",\"line\":51,\"summary\":\"The loader check runs before the package lookup, which breaks existing expectations in atlas/scripts/launcher-test.sh:156-162. Those cases fake 'Linux x86_64', 'Linux aarch64' and 'Linux arm64' on any host and expect the 'package ... is not installed' message. On macOS, and for the other architecture on Linux, they will now get the missing-loader message. The design does not say how the test will tell the two outcomes apart or keep covering the platform mapping. The `launcher` check must pass both locally on macOS and in Ariadne Verify on Linux.\"},{\"severity\":\"minor\",\"file\":\".ari/designs/ship-atlas-as-a-release-unit-of-native.md\",\"line\":71,\"summary\":\"The risks omit a precondition for the first unit release: the three platform names (@r5n/atlas-darwin-arm64, -linux-x64, -linux-arm64) must already exist on npm with trusted publishers configured. .github/AGENTS.md says trusted publishing cannot create a package, and the design of build-release-unit-binaries-in-the-release-workflow lists this as a manual step before the first atlas release. If it was missed, the release fails at the publish step after the tags are pushed. State that it is done, or list it as a step before merging the release PR. I could not check the registry from here.\"},{\"severity\":\"minor\",\"file\":\".ari/designs/ship-atlas-as-a-release-unit-of-native.md\",\"line\":50,\"summary\":\"The planned config test finds only files that contain the version in quotes. AC-2 asks for a failure whenever a file under the unit's root records the version undeclared, so an unquoted copy, such as `version=0.9.0` in a shell script, would pass unnoticed. Match the bare version with boundaries in non-Markdown tracked files, or state the limit explicitly.\"},{\"severity\":\"info\",\"file\":\"atlas/docs/release.md\",\"line\":70,\"summary\":\"This guide leaves open whether 0.9.0 goes to `latest` straight away or first to `next`. With `tag: latest` in .sisyphus/config.json, the design settles on `latest` without saying so, in a release that drops Windows, Intel macOS, musl and older-glibc x64 systems. Record that choice when the guide is rewritten.\"},{\"severity\":\"info\",\"file\":\"atlas/README.md\",\"line\":193,\"summary\":\"pack.sh:179 ships this README as the npm README of @r5n/atlas, so this release publishes it for the first time. Its relative links `AGENTS.md` (line 193) and `../LICENSE` (line 197) will not resolve to the intended files on npmjs.com. Use absolute URLs for them, and for the moved logo, as the 0.8 README did for its logo and docs.\"},{\"severity\":\"info\",\"file\":\"packages/argus/docs/models.md\",\"line\":83,\"summary\":\"The design says one link in this file breaks, but there are two links to `../../atlas/README.md`, on lines 37 and 83. The separate `docs(argus)` change should fix both.\"}]}",
+              "timedOut": false
+            }
+          ],
+          "details": [
+            "minor .ari/designs/ship-atlas-as-a-release-unit-of-native.md:63: The design restates AC-4 as 'wherever no binary can run', but the loader test does not cover that. Line 76 says the x64 binary needs glibc 2.36, so on Ubuntu 22.04 and RHEL 9 the loader file exists, the launcher execs the binary, and the user gets a raw dynamic-linker version error. The contract's AC-4 only asks for the missing-loader case, so this does not break it. Narrow the wording, and have the README name these distributions as unsupported on x64, because 0.8.3 users there lose atlas when they upgrade.",
+            "minor .ari/designs/ship-atlas-as-a-release-unit-of-native.md:51: The loader check runs before the package lookup, which breaks existing expectations in atlas/scripts/launcher-test.sh:156-162. Those cases fake 'Linux x86_64', 'Linux aarch64' and 'Linux arm64' on any host and expect the 'package ... is not installed' message. On macOS, and for the other architecture on Linux, they will now get the missing-loader message. The design does not say how the test will tell the two outcomes apart or keep covering the platform mapping. The `launcher` check must pass both locally on macOS and in Ariadne Verify on Linux.",
+            "minor .ari/designs/ship-atlas-as-a-release-unit-of-native.md:71: The risks omit a precondition for the first unit release: the three platform names (@r5n/atlas-darwin-arm64, -linux-x64, -linux-arm64) must already exist on npm with trusted publishers configured. .github/AGENTS.md says trusted publishing cannot create a package, and the design of build-release-unit-binaries-in-the-release-workflow lists this as a manual step before the first atlas release. If it was missed, the release fails at the publish step after the tags are pushed. State that it is done, or list it as a step before merging the release PR. I could not check the registry from here.",
+            "minor .ari/designs/ship-atlas-as-a-release-unit-of-native.md:50: The planned config test finds only files that contain the version in quotes. AC-2 asks for a failure whenever a file under the unit's root records the version undeclared, so an unquoted copy, such as `version=0.9.0` in a shell script, would pass unnoticed. Match the bare version with boundaries in non-Markdown tracked files, or state the limit explicitly.",
+            "info atlas/docs/release.md:70: This guide leaves open whether 0.9.0 goes to `latest` straight away or first to `next`. With `tag: latest` in .sisyphus/config.json, the design settles on `latest` without saying so, in a release that drops Windows, Intel macOS, musl and older-glibc x64 systems. Record that choice when the guide is rewritten.",
+            "info atlas/README.md:193: pack.sh:179 ships this README as the npm README of @r5n/atlas, so this release publishes it for the first time. Its relative links `AGENTS.md` (line 193) and `../LICENSE` (line 197) will not resolve to the intended files on npmjs.com. Use absolute URLs for them, and for the moved logo, as the 0.8 README did for its logo and docs.",
+            "info packages/argus/docs/models.md:83: The design says one link in this file breaks, but there are two links to `../../atlas/README.md`, on lines 37 and 83. The separate `docs(argus)` change should fix both."
+          ],
+          "gate": "review",
+          "ok": true,
+          "summary": "the review agent claude passed the change"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "0 changed files inside the scope"
+        }
+      ],
+      "stage": "design",
+      "testHashes": {
+        "packages/atlas/src/commands/export.test.ts": "0c7ca9f834b7be27f90ef6ed725e68dda7bb3b7388edd927d74a706945e84060",
+        "packages/atlas/src/commands/init.test.ts": "2c2e6c0248f2359fbb93d5ae7659935af98953010f3c3a9af26ba3c902154972",
+        "packages/atlas/src/commands/profiles.test.ts": "c4f2e921b76d5d27eeb0ea31992236633b0dc2b31e7ae6291b82ffbc88341d7f",
+        "packages/atlas/src/commands/run.test.ts": "a981d41d9a80b6dc5717a06b8b6052c34e6ad84663ea97f04f0d4a35c2fe6d7c",
+        "packages/atlas/src/commands/surface.test.ts": "45a1498e863be7ef8908960d3827388445a279c3138a14f3d10f2ebcd3db2d3a",
+        "packages/atlas/src/commands/validation.test.ts": "ca05037a8f21c25360e32124e31a2bcbd7bc4a54346c188ac584e7f5a303fcd8",
+        "packages/atlas/src/services/config-discovery.test.ts": "96675628bc358c6e2f6aca2c653e7e1da002859eee3e74b1f5f38240e8f5dc53",
+        "packages/atlas/src/services/config-validation.test.ts": "108b18800e831c17eef682af2422874844da44afa61cf0c877655010825810a1",
+        "packages/atlas/src/services/config.test.ts": "8ceeb11e166fa27096425c790361ba1dd764df6c599d4468f05873a05d01c26b",
+        "packages/atlas/src/services/dotenv.test.ts": "5ac814136d1f4a418518802a2c428bd18f6e3d29776806f27c912a4bd87083cd",
+        "packages/atlas/src/services/file-output.test.ts": "b9b2f02c5046415aa5f82707b9a92ae5e9857e4bda104b66abf6ce09d7648699",
+        "packages/atlas/src/services/suggestions.test.ts": "8dea4d5aceb037894ecbc793cfff5c05e0b89f31e978ad6d9b714e6b32c0c0f3",
+        "tools/builder/package-budgets.test.ts": "ae95681418b5bf312d805bc3f316a44b01765f74ae832ae245d8c91ed739ec32",
+        "tools/scripts/repository-guide.test.ts": "c3ae5871febd8b929b5d1d5badb528b219f16881c45fc3ee9040ccf1957fe2d2",
+        "tools/scripts/workflows.test.ts": "5a15f60bc2e1ff64d1891ca1ba5062696dec9b4e8144d35ef5df675a158c152e"
+      },
+      "treeHash": "70a07026ac957ee0db1b1272eb802101bf9964d5"
+    },
+    {
+      "at": "2026-12-25T09:49:04.855Z",
+      "gates": [
+        {
+          "checks": [],
+          "details": [],
+          "gate": "criteria",
+          "ok": true,
+          "summary": "6 criteria bound to existing checks"
+        },
+        {
+          "checks": [
+            {
+              "command": "test ! -e packages/atlas && test -f atlas/assets/logo.svg && grep -q '^# @r5n/atlas$' atlas/CHANGELOG.md && grep -q '0.8.3 (2026-12-23)' atlas/CHANGELOG.md && ! git grep -nF 'packages/atlas' -- AGENTS.md README.md SECURITY.md bun.lock package.json tsconfig.json .argus .github tools atlas ':!atlas/CHANGELOG.md' ':!tools/CHANGELOG.md' && bun install --frozen-lockfile",
+              "durationMs": 41,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "retired",
+              "ok": true,
+              "outputSha256": "39b38513e10c9542452905878d91270fe5b5014531dfc55b97b2fb6b2713db73",
+              "outputTail": "bun install v1.5.0 (9749a871a)\nResolving dependencies\nResolved, downloaded and extracted [1]\nwarn: patches/<redacted email> no longer applies (gettext-parser is now 10.0.4)\n\nChecked 44 installs across 81 packages (no changes) [9.00ms]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test tools/scripts/repository-units.test.ts tools/scripts/release-units.test.ts --timeout 60000",
+              "durationMs": 1275,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "units",
+              "ok": true,
+              "outputSha256": "108f28aa3a80d3dcc21350c21e928d7c4590a8d85da6d5592ed6deaa300e98e9",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n\n 23 pass\n 0 fail\n 79 expect() calls\nRan 23 tests across 2 files. [1261.00ms]",
+              "timedOut": false
+            },
+            {
+              "command": "grep -qE '^## .*0[.]9[.]0 [(]2026-12-24[)]$' atlas/CHANGELOG.md",
+              "durationMs": 12,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "next-release",
+              "ok": true,
+              "outputSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "outputTail": "",
+              "timedOut": false
+            },
+            {
+              "command": "bun test tools/scripts/workflows.test.ts tools/scripts/repository-guide.test.ts tools/builder/package-budgets.test.ts --timeout 60000",
+              "durationMs": 11951,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "workflows",
+              "ok": true,
+              "outputSha256": "c406714322a6acd8beca1b00c05d03f6828c8a5c8fffb6255b669ff4de2201ef",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n\n 106 pass\n 0 fail\n 412 expect() calls\nRan 106 tests across 3 files. [11.93s]",
+              "timedOut": false
+            },
+            {
+              "command": "sh atlas/scripts/launcher-test.sh",
+              "durationMs": 5016,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "launcher",
+              "ok": true,
+              "outputSha256": "b330cd94bcf49539dcdd4c402dda99947e86344a1755dc2ae5f9b756743de12e",
+              "outputTail": "ok: built atlas.main -> .build/atlas\nlauncher-test: ok",
+              "timedOut": false
+            },
+            {
+              "command": "sh atlas/scripts/test.sh",
+              "durationMs": 4566,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "suite",
+              "ok": true,
+              "outputSha256": "b5d3d1fcd7c8fc07b503d74551d931c8602740dee7661b238aae24f9d1d4f2aa",
+              "outputTail": "ok: built atlas.main -> .build/atlas\nok listed=0 picked=118 executed=86 passed=118 failed=0 skipped=0 refused=0 cached=32",
+              "timedOut": false
+            },
+            {
+              "command": "sh atlas/scripts/pack.sh --dry-run",
+              "durationMs": 7688,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "pack",
+              "ok": true,
+              "outputSha256": "765e52cc876d89d6d0b32dd5e3ec427d02c56f4b3bf1e436f87002e7a1558cef",
+              "outputTail": "ok: built atlas.main -> ~/Projects/R5N/oss/clis/.claude/worktrees/atlas-unit/atlas/.build/npm/binaries/atlas-darwin-arm64\n~/Projects/R5N/oss/clis/.claude/worktrees/atlas-unit/atlas/.build/npm/binaries/atlas-darwin-arm64: 785839 bytes (budget 1572864)\nwarning: no binary for linux-x64; skipping @r5n/atlas-linux-x64\nwarning: no binary for linux-arm64; skipping @r5n/atlas-linux-arm64\n@r5n/atlas@0.9.0 (11611 bytes packed, 31051 unpacked)\n  0644     11333 LICENSE\n  0644     17387 README.md\n  0755      1672 bin/atlas\n  0644       659 package.json\n@r5n/atlas-darwin-arm64@0.9.0 (443329 bytes packed, 797789 unpacked)\n  0644     11333 LICENSE\n  0644       184 README.md\n  0755    785839 bin/atlas\n  0644       433 package.json\ndry run: nothing was packed or published",
+              "timedOut": false
+            },
+            {
+              "command": "grep -q 'BLOOD_CPU=generic' atlas/docs/release.md && grep -q 'glibc 2[.]' atlas/README.md && grep -q 'Armv8.2' atlas/README.md && grep -q 'interactive menu' atlas/README.md && grep -q 'versionFiles' atlas/AGENTS.md && ! grep -qE 'nothing releases it yet|still release the TypeScript' atlas/docs/release.md",
+              "durationMs": 22,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "docs",
+              "ok": true,
+              "outputSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "outputTail": "",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "checks",
+          "ok": true,
+          "summary": "8 of 8 checks passed"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun check",
+              "durationMs": 202,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[0]",
+              "ok": true,
+              "outputSha256": "3938746a8446c3945dc95bfc86a9716aa9d7412d5680a4dfd7c4f3d0d9371ccf",
+              "outputTail": "note: tsconfig.json has no files of its own. Checked the projects it references, like tsc -b.\n✓ No type errors in 1,575 files across 6 projects [376.30ms]",
+              "timedOut": false
+            },
+            {
+              "command": "bun biome check",
+              "durationMs": 3885,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[1]",
+              "ok": true,
+              "outputSha256": "1270f6117253fb7800265b4ad56f25fd62f1c35a7ce9f3aa9ad917e312da565a",
+              "outputTail": "Checked 1477 files in 3s. No fixes applied.",
+              "timedOut": false
+            },
+            {
+              "command": "bun run lint:size",
+              "durationMs": 380,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[2]",
+              "ok": true,
+              "outputSha256": "3e72a4ad258d5ab69b0c75a4f3d92a4a06b63002c5dde3e7f7b9da39a553e81f",
+              "outputTail": "$ bun tools/scripts/check-file-size.ts\nChecked 1371 tracked TypeScript files; none exceeds 1000 lines.",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "invariants",
+          "ok": true,
+          "summary": "3 of 3 invariants passed"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "0 changed files inside the scope"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "locked",
+          "ok": true,
+          "summary": "0 locked files unchanged"
+        }
+      ],
+      "stage": "implement",
+      "testHashes": {
+        "tools/builder/package-budgets.test.ts": "285444b160db2a05461fe43840dc90b7833d84f39902ecbdab15ab019942c730",
+        "tools/scripts/repository-guide.test.ts": "051e10b719559b1ce5341880c6f0be6d463395863782e4eeb688c94f0e7f3808",
+        "tools/scripts/repository-units.test.ts": "9fb186928a65077d0ed0acbc2d9941ff8be429b9f63670f919e8bcbcb2d8bcc4",
+        "tools/scripts/workflows.test.ts": "382f90e448527c6ff397e3849d5e8efe4ac68ee26aceb58b56dfc8b50c6c4e0b"
+      },
+      "treeHash": "4c2d809edb50f0608794980246d4ca2799599230"
+    },
+    {
+      "at": "2026-12-25T09:50:31.683Z",
+      "gates": [
+        {
+          "checks": [
+            {
+              "command": "claude -p {prompt} --tools Read,Grep,Glob --permission-mode dontAsk --strict-mcp-config --model opus",
+              "durationMs": 46517,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "review:claude",
+              "ok": true,
+              "outputSha256": "15d045ffed68cfdad75cd7d1f3b489155eb69039b14b9a0c4b72ceefd0e3ea5b",
+              "outputTail": "{\"verdict\":\"pass\",\"findings\":[{\"severity\":\"minor\",\"file\":\".ari/tasks/ship-atlas-as-a-release-unit-of-native.md\",\"line\":89,\"summary\":\"The contract body still says that `next-release` runs sisyphus itself on this branch's commits. The amended check only greps atlas/CHANGELOG.md for the 0.9.0 (2026-12-24) heading. Update the sentence so that a reviewer is not told that a release plan is computed.\"},{\"severity\":\"info\",\"file\":\".ari/tasks/ship-atlas-as-a-release-unit-of-native.md\",\"line\":55,\"summary\":\"The new `next-release` check proves only that the 0.9.0 heading exists, not that the release came from 0.8.x as a minor. I confirmed that part by reading: `currentRelease` in .sisyphus/config.json records @r5n/atlas 0.8.3 -> 0.9.0, and 0.8.3 is the next section in atlas/CHANGELOG.md. AC-3 therefore holds.\"},{\"severity\":\"info\",\"file\":\".ari/designs/ship-atlas-as-a-release-unit-of-native.md\",\"line\":62,\"summary\":\"The design still restates AC-3 in its old, forward-looking form ('the next release takes `@r5n/atlas` from 0.8.x to 0.9.0'), while the amended criterion describes the finished release. The meaning agrees; only the tense is out of date.\"}]}",
+              "timedOut": false
+            }
+          ],
+          "details": [
+            "minor .ari/tasks/ship-atlas-as-a-release-unit-of-native.md:89: The contract body still says that `next-release` runs sisyphus itself on this branch's commits. The amended check only greps atlas/CHANGELOG.md for the 0.9.0 (2026-12-24) heading. Update the sentence so that a reviewer is not told that a release plan is computed.",
+            "info .ari/tasks/ship-atlas-as-a-release-unit-of-native.md:55: The new `next-release` check proves only that the 0.9.0 heading exists, not that the release came from 0.8.x as a minor. I confirmed that part by reading: `currentRelease` in .sisyphus/config.json records @r5n/atlas 0.8.3 -> 0.9.0, and 0.8.3 is the next section in atlas/CHANGELOG.md. AC-3 therefore holds.",
+            "info .ari/designs/ship-atlas-as-a-release-unit-of-native.md:62: The design still restates AC-3 in its old, forward-looking form ('the next release takes `@r5n/atlas` from 0.8.x to 0.9.0'), while the amended criterion describes the finished release. The meaning agrees; only the tense is out of date."
+          ],
+          "gate": "review",
+          "ok": true,
+          "summary": "the review agent claude passed the change"
+        },
+        {
+          "checks": [
+            {
+              "command": "test ! -e packages/atlas && test -f atlas/assets/logo.svg && grep -q '^# @r5n/atlas$' atlas/CHANGELOG.md && grep -q '0.8.3 (2026-12-23)' atlas/CHANGELOG.md && ! git grep -nF 'packages/atlas' -- AGENTS.md README.md SECURITY.md bun.lock package.json tsconfig.json .argus .github tools atlas ':!atlas/CHANGELOG.md' ':!tools/CHANGELOG.md' && bun install --frozen-lockfile",
+              "durationMs": 35,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "retired",
+              "ok": true,
+              "outputSha256": "26d26e929d55e5855c8794e8dbef1d6cda57bcd1e3fdcbd32460826cdba132ed",
+              "outputTail": "bun install v1.5.0 (9749a871a)\nResolving dependencies\nResolved, downloaded and extracted [1]\nwarn: patches/<redacted email> no longer applies (gettext-parser is now 10.0.4)\n\nChecked 44 installs across 81 packages (no changes) [4.00ms]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test tools/scripts/repository-units.test.ts tools/scripts/release-units.test.ts --timeout 60000",
+              "durationMs": 1469,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "units",
+              "ok": true,
+              "outputSha256": "65648f8de3b6e7d695b2e44be11691ab05250f722825745c3e46ebb7090539e1",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n\n 23 pass\n 0 fail\n 79 expect() calls\nRan 23 tests across 2 files. [1457.00ms]",
+              "timedOut": false
+            },
+            {
+              "command": "grep -qE '^## .*0[.]9[.]0 [(]2026-12-24[)]$' atlas/CHANGELOG.md",
+              "durationMs": 6,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "next-release",
+              "ok": true,
+              "outputSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "outputTail": "",
+              "timedOut": false
+            },
+            {
+              "command": "bun test tools/scripts/workflows.test.ts tools/scripts/repository-guide.test.ts tools/builder/package-budgets.test.ts --timeout 60000",
+              "durationMs": 18021,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "workflows",
+              "ok": true,
+              "outputSha256": "eb818aa189b13239c4fa1e2e846bacab2f46ae0706ad4a9b4f279181c257d3ee",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n\n 106 pass\n 0 fail\n 412 expect() calls\nRan 106 tests across 3 files. [18.01s]",
+              "timedOut": false
+            },
+            {
+              "command": "sh atlas/scripts/launcher-test.sh",
+              "durationMs": 5021,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "launcher",
+              "ok": true,
+              "outputSha256": "b330cd94bcf49539dcdd4c402dda99947e86344a1755dc2ae5f9b756743de12e",
+              "outputTail": "ok: built atlas.main -> .build/atlas\nlauncher-test: ok",
+              "timedOut": false
+            },
+            {
+              "command": "sh atlas/scripts/test.sh",
+              "durationMs": 3860,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "suite",
+              "ok": true,
+              "outputSha256": "b5d3d1fcd7c8fc07b503d74551d931c8602740dee7661b238aae24f9d1d4f2aa",
+              "outputTail": "ok: built atlas.main -> .build/atlas\nok listed=0 picked=118 executed=86 passed=118 failed=0 skipped=0 refused=0 cached=32",
+              "timedOut": false
+            },
+            {
+              "command": "sh atlas/scripts/pack.sh --dry-run",
+              "durationMs": 4924,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "pack",
+              "ok": true,
+              "outputSha256": "765e52cc876d89d6d0b32dd5e3ec427d02c56f4b3bf1e436f87002e7a1558cef",
+              "outputTail": "ok: built atlas.main -> ~/Projects/R5N/oss/clis/.claude/worktrees/atlas-unit/atlas/.build/npm/binaries/atlas-darwin-arm64\n~/Projects/R5N/oss/clis/.claude/worktrees/atlas-unit/atlas/.build/npm/binaries/atlas-darwin-arm64: 785839 bytes (budget 1572864)\nwarning: no binary for linux-x64; skipping @r5n/atlas-linux-x64\nwarning: no binary for linux-arm64; skipping @r5n/atlas-linux-arm64\n@r5n/atlas@0.9.0 (11611 bytes packed, 31051 unpacked)\n  0644     11333 LICENSE\n  0644     17387 README.md\n  0755      1672 bin/atlas\n  0644       659 package.json\n@r5n/atlas-darwin-arm64@0.9.0 (443329 bytes packed, 797789 unpacked)\n  0644     11333 LICENSE\n  0644       184 README.md\n  0755    785839 bin/atlas\n  0644       433 package.json\ndry run: nothing was packed or published",
+              "timedOut": false
+            },
+            {
+              "command": "grep -q 'BLOOD_CPU=generic' atlas/docs/release.md && grep -q 'glibc 2[.]' atlas/README.md && grep -q 'Armv8.2' atlas/README.md && grep -q 'interactive menu' atlas/README.md && grep -q 'versionFiles' atlas/AGENTS.md && ! grep -qE 'nothing releases it yet|still release the TypeScript' atlas/docs/release.md",
+              "durationMs": 17,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "docs",
+              "ok": true,
+              "outputSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "outputTail": "",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "checks",
+          "ok": true,
+          "summary": "8 of 8 checks passed"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun check",
+              "durationMs": 122,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[0]",
+              "ok": true,
+              "outputSha256": "6ccf167ad7d84f0df166a98800fce4c0b906b8abf331b62a9ec7eae904dc594c",
+              "outputTail": "note: tsconfig.json has no files of its own. Checked the projects it references, like tsc -b.\n✓ No type errors in 1,575 files across 6 projects [218.54ms]",
+              "timedOut": false
+            },
+            {
+              "command": "bun biome check",
+              "durationMs": 428,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[1]",
+              "ok": true,
+              "outputSha256": "7e3b36db434c6a294e468503e9ca1921427ac9619404b8b846236a0da932d7ba",
+              "outputTail": "Checked 1477 files in 359ms. No fixes applied.",
+              "timedOut": false
+            },
+            {
+              "command": "bun run lint:size",
+              "durationMs": 115,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[2]",
+              "ok": true,
+              "outputSha256": "3e72a4ad258d5ab69b0c75a4f3d92a4a06b63002c5dde3e7f7b9da39a553e81f",
+              "outputTail": "$ bun tools/scripts/check-file-size.ts\nChecked 1371 tracked TypeScript files; none exceeds 1000 lines.",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "invariants",
+          "ok": true,
+          "summary": "3 of 3 invariants passed"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "0 changed files inside the scope"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "locked",
+          "ok": true,
+          "summary": "0 locked files unchanged"
+        }
+      ],
+      "stage": "review",
+      "testHashes": {
+        "tools/builder/package-budgets.test.ts": "285444b160db2a05461fe43840dc90b7833d84f39902ecbdab15ab019942c730",
+        "tools/scripts/repository-guide.test.ts": "051e10b719559b1ce5341880c6f0be6d463395863782e4eeb688c94f0e7f3808",
+        "tools/scripts/repository-units.test.ts": "9fb186928a65077d0ed0acbc2d9941ff8be429b9f63670f919e8bcbcb2d8bcc4",
+        "tools/scripts/workflows.test.ts": "382f90e448527c6ff397e3849d5e8efe4ac68ee26aceb58b56dfc8b50c6c4e0b"
+      },
+      "treeHash": "4c2d809edb50f0608794980246d4ca2799599230"
+    }
+  ],
+  "gatesHash": "8df452e3eacb7c84eaedfe04a1f297cb4f01dfcbb823373de3783173e1972122",
+  "history": [
+    {
+      "at": "2026-12-24T09:30:33.073Z",
+      "by": null,
+      "detail": null,
+      "stage": null,
+      "type": "created"
+    },
+    {
+      "at": "2026-12-24T09:33:03.350Z",
+      "by": null,
+      "detail": null,
+      "stage": null,
+      "type": "ready"
+    },
+    {
+      "at": "2026-12-24T09:36:26.999Z",
+      "by": null,
+      "detail": "bfbb1175d552f55fa980ac4c54a9a438ab209929",
+      "stage": null,
+      "type": "started"
+    },
+    {
+      "at": "2026-12-24T09:39:28.892Z",
+      "by": null,
+      "detail": null,
+      "stage": "design",
+      "type": "advanced"
+    },
+    {
+      "at": "2026-12-24T09:48:55.693Z",
+      "by": null,
+      "detail": "One check in this contract is wrong and only a person can correct it. The check \"retired\" searches all of tools/ for packages/atlas, and line 26 of tools/CHANGELOG.md, released history from #209, names it. AC-1 already exempts changelog history, so the check should exclude that file as it excludes atlas/CHANGELOG.md. The contract file is unchanged. Please add ':!tools/CHANGELOG.md' after ':!atlas/CHANGELOG.md' in the retired check and accept the contract. Every other check and invariant passes, and the corrected command passes on a copy.",
+      "stage": null,
+      "type": "blocked"
+    },
+    {
+      "at": "2026-12-24T22:30:49.412Z",
+      "by": null,
+      "detail": "Exclude released changelog history from the retired check; the work is on develop as #227 (contract e588135ef8e33c860dc3ae53779c6d75fd610cd3367671a5d4185f3914f8f590, gates 8df452e3eacb7c84eaedfe04a1f297cb4f01dfcbb823373de3783173e1972122, locks ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356, tests 69241cba98b26c6da6a2c6d0fcbd71512efc5f6d268f299d484b85a8e4d62a24, base bfbb1175d552f55fa980ac4c54a9a438ab209929 -> 8b6fef06b892c97eb2c4398cce8fff4b474e8cea)",
+      "stage": null,
+      "type": "amended"
+    },
+    {
+      "at": "2026-12-24T22:30:50.554Z",
+      "by": null,
+      "detail": "The retired check now excludes tools/CHANGELOG.md and the base is develop, which holds the work. Finish the stages and close the task.",
+      "stage": null,
+      "type": "resolved"
+    },
+    {
+      "at": "2026-12-25T09:47:26.647Z",
+      "by": null,
+      "detail": "Atlas 0.9.0 is released: check the released changelog instead of the version before the release (contract 7f3da133c0cc58dce410562eddf5bed71704d30f87bb9e3b624e1d58df898c6b, gates 8df452e3eacb7c84eaedfe04a1f297cb4f01dfcbb823373de3783173e1972122, locks ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356, tests 69241cba98b26c6da6a2c6d0fcbd71512efc5f6d268f299d484b85a8e4d62a24)",
+      "stage": null,
+      "type": "amended"
+    },
+    {
+      "at": "2026-12-25T09:49:04.855Z",
+      "by": null,
+      "detail": null,
+      "stage": "implement",
+      "type": "advanced"
+    },
+    {
+      "at": "2026-12-25T09:50:31.683Z",
+      "by": null,
+      "detail": null,
+      "stage": "review",
+      "type": "done"
+    }
+  ],
+  "id": "ship-atlas-as-a-release-unit-of-native",
+  "journalStats": {
+    "check": 4,
+    "context": 1,
+    "done": 3,
+    "failedAttempts": 0,
+    "foldedDigest": 190707628393946,
+    "session": 1,
+    "shell": 36,
+    "tool": 2
+  },
+  "knowledgeUsed": [
+    "a-commit-outside-a-task-s",
+    "a-markdown-list-item-s-content",
+    "a-merged-release-commit-whose-publish",
+    "a-new-ari-install-target-kind",
+    "a-submodule-repository-that-git-keeps",
+    "a-test-that-fails-once-on",
+    "an-embedded-repository-without-a-commit",
+    "ari-covers-the-run-loop-task",
+    "ari-task-new-derives-the-id",
+    "ari-verify-base-and-all-report-2",
+    "before-merging-a-release-pr-check",
+    "bun-resolves-a-relative-preload-in",
+    "commits-and-pull-requests-carry-no",
+    "docs-cannot-backtick-the-ari-verify",
+    "mutation-checks-of-git-or-release",
+    "never-check-out-an-older-commit",
+    "no-source-or-test-file-may",
+    "publish-a-release-that-is-waiting",
+    "run-notify-de-duplicates-task-events",
+    "sisyphus-releases-a-package-for-any",
+    "sisyphus-treats-a-commit-with-a",
+    "spend-agents-last-run-bun-check",
+    "tests-cli-privacy-local-copies-test",
+    "the-claude-review-agent-sometimes-prints",
+    "the-linux-build-failure-of-ariadne",
+    "the-retired-check-now-excludes-tools",
+    "the-test-preload-sets-protocol-file",
+    "to-kill-an-ari-run-between",
+    "to-pin-which-commands-ari-verify",
+    "when-a-piece-of-work-is",
+    "with-run-notify-set-ari-run",
+    "workflow-step-scripts-in-github-workflows"
+  ],
+  "lastFailure": null,
+  "lockHashes": {},
+  "notes": [
+    {
+      "at": "2026-12-24T22:30:50.554Z",
+      "promoted": true,
+      "text": "The retired check now excludes tools/CHANGELOG.md and the base is develop, which holds the work. Finish the stages and close the task."
+    }
+  ],
+  "question": null,
+  "stage": 2,
+  "stageTestHashes": {
+    "tools/builder/package-budgets.test.ts": "285444b160db2a05461fe43840dc90b7833d84f39902ecbdab15ab019942c730",
+    "tools/scripts/repository-guide.test.ts": "051e10b719559b1ce5341880c6f0be6d463395863782e4eeb688c94f0e7f3808",
+    "tools/scripts/repository-units.test.ts": "9fb186928a65077d0ed0acbc2d9941ff8be429b9f63670f919e8bcbcb2d8bcc4",
+    "tools/scripts/workflows.test.ts": "382f90e448527c6ff397e3849d5e8efe4ac68ee26aceb58b56dfc8b50c6c4e0b"
+  },
+  "status": "done"
+}

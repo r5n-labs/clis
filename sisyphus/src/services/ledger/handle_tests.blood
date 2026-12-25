@@ -1,0 +1,481 @@
+namespace sisyphus
+
+priv const LEDGER_PKG: str = "@fixture/public"
+priv const LEDGER_PKG_FILE: str = "packages/public/package.json"
+priv const OID_A: str = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+priv const TREE_B: str = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+priv const NPM_REGISTRY: str = "https://registry.npmjs.org/"
+priv const ORIGIN_URL: str = "https://github.com/fixture/repo.git"
+
+/// A repository at `dir` holding the fixture package, committed; returns its root.
+priv fn ledger_repo(dir: str) -> str needs { std.sys.Fs, std.sys.Process, Child } fails { clikit.Fault, std.sys.IoError } {
+    put("$dir/$LEDGER_PKG_FILE", "{\n  \"name\": \"$LEDGER_PKG\",\n  \"version\": \"1.0.0\"\n}\n")?
+    init_repo(dir)?
+    let _ = tgit(dir, ["add", "-A"])?
+    let _ = tgit(dir, ["commit", "-q", "--no-verify", "-m", "init"])?
+    tgit(dir, ["rev-parse", "--show-toplevel"])?
+}
+
+priv fn base_ledger_options() -> LedgerOptions {
+    LedgerOptions { changelog: true, create_release: false, npm: false, npm_tag: "latest", publish_only: false, push: false, tags: true }
+}
+
+priv fn ledger_input_with(options: LedgerOptions) -> LedgerInput {
+    LedgerInput {
+        options: options.clone(),
+        packages: [LedgerPackage { name: LEDGER_PKG, file: LEDGER_PKG_FILE, old_version: "1.0.0", new_version: "1.0.1", is_private: false }],
+        stones: [Stone { id: "0001-release", message: "ship it", patch: [LEDGER_PKG] }],
+    }
+}
+
+/// The default input with npm, push and provider releases switched as given.
+priv fn ledger_input(npm: bool, push: bool, create_release: bool) -> LedgerInput {
+    let o = base_ledger_options()
+    o.npm = npm
+    o.push = push
+    o.create_release = create_release
+    ledger_input_with(o)
+}
+
+/// The next release: tags off and another stone.
+priv fn next_ledger_input() -> LedgerInput {
+    let o = base_ledger_options()
+    o.tags = false
+    let input = ledger_input_with(o)
+    input.stones = [Stone { id: "0002-release", message: "ship again", patch: [LEDGER_PKG] }]
+    input
+}
+
+/// A ledger created in `root` from `input`, failing the test on a conflict.
+priv fn new_ledger(input: LedgerInput, root: str, own: OwnProcess) -> Ledger needs { std.sys.Fs, std.sys.Process, std.sys.Random, std.sys.Clock, Child } fails { clikit.Fault } {
+    create_ledger(input, root, own) catch {
+        LedgerConflict { message } => fail clikit.fault("Conflict", message, ""),
+        _ => ?,
+    }
+}
+
+/// The active ledger of `root`, failing the test when there is none.
+priv fn active_ledger(root: str, own: OwnProcess, verify: bool) -> Ledger needs { std.sys.Fs, std.sys.Process, Child } fails { clikit.Fault } {
+    load_active_ledger(root, own, verify)? ?? fail clikit.fault("Missing", "Expected an active release ledger", "")
+}
+
+/// What loading the active ledger gave: `none`, `some`, or the failure message.
+priv fn load_outcome(root: str, own: OwnProcess, verify: bool) -> str needs { std.sys.Fs, std.sys.Process, Child } {
+    let r = try load_active_ledger(root, own, verify)
+    match r {
+        .Ok(found) => if found.is_some() { "some" } else { "none" },
+        .Err(f) => f.message.clone(),
+    }
+}
+
+/// A ledger with an artifact, registry, push and provider release configured, as the TypeScript
+/// snapshot and transition tests set it up.
+priv fn full_ledger(root: str, own: OwnProcess) -> Ledger needs { std.sys.Fs, std.sys.Process, std.sys.Random, std.sys.Clock, Child } fails { clikit.Fault, std.sys.IoError } {
+    let l = new_ledger(ledger_input(true, true, true), root, own)?
+    let source = "$root/public.tgz"
+    put(source, "artifact")?
+    try {
+        let _ = set_artifact(mut l, LEDGER_PKG, source)?
+        set_npm_registry(mut l, LEDGER_PKG, NPM_REGISTRY)?
+        configure_push(mut l, "origin", RemoteDestination { canonical_url: ORIGIN_URL }, [PushRef { destination: "refs/heads/main", oid: OID_A, source: "refs/heads/main" }])?
+        configure_provider_release(mut l, LEDGER_PKG, ProviderRelease { notes: "Release notes", tag: "$LEDGER_PKG@1.0.1", title: "$LEDGER_PKG v1.0.1" })?
+    } catch {
+        LedgerConflict { message } => fail clikit.fault("Conflict", message, ""),
+        clikit.Fault { message, .. } => fail clikit.fault("Error", message, ""),
+    }
+    l
+}
+
+/// A ledger with one npm artifact recorded from `content`.
+priv fn npm_ledger(root: str, own: OwnProcess, content: str) -> Ledger needs { std.sys.Fs, std.sys.Process, std.sys.Random, std.sys.Clock, Child } fails { clikit.Fault, std.sys.IoError } {
+    let l = new_ledger(ledger_input(true, false, false), root, own)?
+    put("$root/public.tgz", content)?
+    let r: Option<Artifact> = try set_artifact(mut l, LEDGER_PKG, "$root/public.tgz")
+    if r.is_none() { fail clikit.fault("Error", "set_artifact failed", "") }
+    l
+}
+
+@timeout(ms: 300000)
+test "ledger: stores and loads the active state outside the worktree from a nested directory without dirtying git status" {
+    provide { std.sys.Host } {
+        provide { Child.Fixed(git_test_env()) } {
+            let t = std.r#test.TempDir.with_prefix("sis-ledger")?
+            defer std.r#test.TempDir.close_quiet(move t)
+            let root = ledger_repo(t.path())?
+            let own = own_process()?
+            let nested = "$root/packages/public"
+            let l = new_ledger(ledger_input(false, false, false), nested, own)?
+            let loaded = active_ledger(nested, own, true)?
+            assert std.sys.Fs.resolve(l.paths.release_dir)? == std.sys.Fs.resolve("$root/.git/sisyphus/release")?
+            assert ledger_active_path(l) == std.path.join(l.paths.release_dir, "active.json")
+            assert ledger_text(loaded.value) == ledger_text(l.value)
+            assert tgit(root, ["status", "--porcelain"])? == ""
+            let text = file_text(ledger_active_path(l))
+            assert text == ledger_text(l.value) && text.ends_with("}\n")
+            assert l.value.phase is .Planned && l.value.release_tags == ["$LEDGER_PKG@1.0.1"] && !l.value.tags_ready
+        }
+    }
+}
+
+@timeout(ms: 300000)
+test "ledger: names the directory when it is not inside a repository" {
+    provide { std.sys.Host } {
+        provide { Child.Fixed(git_test_env()) } {
+            let t = std.r#test.TempDir.with_prefix("sis-ledger")?
+            defer std.r#test.TempDir.close_quiet(move t)
+            let own = own_process()?
+            assert load_outcome(t.path(), own, true).starts_with("Failed to resolve repository root from ${t.path()}: ")
+        }
+    }
+}
+
+@timeout(ms: 300000)
+test "ledger: uses the worktree-specific git path" {
+    provide { std.sys.Host } {
+        provide { Child.Fixed(git_test_env()) } {
+            let t = std.r#test.TempDir.with_prefix("sis-ledger")?
+            defer std.r#test.TempDir.close_quiet(move t)
+            let root = ledger_repo("${t.path()}/repo")?
+            let own = own_process()?
+            let worktree = "${t.path()}/worktree"
+            let _ = tgit(root, ["worktree", "add", "-q", "-b", "ledger-worktree", worktree.clone()])?
+            std.sys.Fs.make_dir_all("$worktree/nested")?
+            let l = new_ledger(ledger_input(false, false, false), "$worktree/nested", own)?
+            let git_path = tgit(worktree, ["rev-parse", "--git-path", "sisyphus/release"])?
+            assert l.paths.release_dir == resolve_from(std.sys.Fs.resolve(worktree)?, git_path)
+            assert tgit(worktree, ["status", "--porcelain"])? == ""
+        }
+    }
+}
+
+@timeout(ms: 300000)
+test "ledger: edits of a snapshot change neither the handle nor the file" {
+    provide { std.sys.Host } {
+        provide { Child.Fixed(git_test_env()) } {
+            let t = std.r#test.TempDir.with_prefix("sis-ledger")?
+            defer std.r#test.TempDir.close_quiet(move t)
+            let root = ledger_repo(t.path())?
+            let own = own_process()?
+            let l = full_ledger(root, own)?
+            let expected = ledger_text(l.value)
+            let persisted = file_text(ledger_active_path(l))
+            let snapshot = ledger_data(l)
+            snapshot.options.npm = false
+            snapshot.packages[0].name = "changed"
+            snapshot.release_tags = []
+            snapshot.artifacts[0].1.path = "changed"
+            snapshot.npm_registries[0].1 = "https://changed.example/"
+            snapshot.provider_releases[0].1.release.notes = "changed"
+            assert ledger_text(snapshot) != expected
+            assert ledger_text(l.value) == expected
+            assert file_text(ledger_active_path(l)) == persisted && persisted == expected
+            assert ledger_text(active_ledger(root, own, true)?.value) == expected
+        }
+    }
+}
+
+@timeout(ms: 300000)
+test "ledger: refuses an active ledger collision and an interrupted removal" {
+    provide { std.sys.Host } {
+        provide { Child.Fixed(git_test_env()) } {
+            let t = std.r#test.TempDir.with_prefix("sis-ledger")?
+            defer std.r#test.TempDir.close_quiet(move t)
+            let root = ledger_repo(t.path())?
+            let own = own_process()?
+            let l = new_ledger(ledger_input(false, false, false), root, own)?
+            let again = try new_ledger(ledger_input(false, false, false), root, own)
+            assert fault_of(move again).message == "Cannot create release ledger: active ledger already exists at ${ledger_active_path(l)}"
+            let removing = removing_path(l.paths)
+            std.sys.Fs.rename(ledger_active_path(l), removing)?
+            let cleanup = "delete it and its artifacts directory to finish cleanup"
+            assert load_outcome(root, own, true) == "Release cleanup is incomplete: an interrupted removal left $removing; $cleanup"
+            let created = try new_ledger(ledger_input(false, false, false), root, own)
+            assert fault_of(move created).message == "Cannot create release ledger: an interrupted removal left $removing; $cleanup"
+        }
+    }
+}
+
+@timeout(ms: 300000)
+test "ledger: records the base tree of a publish-only ledger, and sets the expected tree once before the release commit" {
+    provide { std.sys.Host } {
+        provide { Child.Fixed(git_test_env()) } {
+            let t = std.r#test.TempDir.with_prefix("sis-ledger")?
+            defer std.r#test.TempDir.close_quiet(move t)
+            let own = own_process()?
+            let publish_root = ledger_repo("${t.path()}/publish")?
+            let o = base_ledger_options()
+            o.publish_only = true
+            let publish = new_ledger(ledger_input_with(o), publish_root, own)?
+            let tree = tgit(publish_root, ["rev-parse", "HEAD^{tree}"])?
+            assert publish.value.expected_release_tree == .Some(tree.clone())
+            assert active_ledger(publish_root, own, true)?.value.expected_release_tree == .Some(tree)
+            let root = ledger_repo("${t.path()}/plain")?
+            let l = new_ledger(ledger_input(false, false, false), root, own)?
+            let messages: Vec<str> = []
+            try {
+                set_release_commit(mut l, OID_A)?
+            } catch {
+                clikit.Fault { message, .. } => messages.push(message.clone()),
+                LedgerConflict { message } => messages.push(message.clone()),
+            }
+            try {
+                set_expected_release_tree(mut l, TREE_B)?
+                set_expected_release_tree(mut l, TREE_B)?
+                set_expected_release_tree(mut l, OID_A)?
+            } catch {
+                clikit.Fault { message, .. } => messages.push(message.clone()),
+                LedgerConflict { message } => messages.push(message.clone()),
+            }
+            assert messages == ["Cannot set release commit before the expected release tree", "Cannot replace expected release tree $TREE_B with $OID_A in release ${l.value.id}"]
+            assert active_ledger(root, own, true)?.value.expected_release_tree == .Some(TREE_B)
+            try {
+                set_release_commit(mut l, OID_A)?
+                set_release_commit(mut l, OID_A)?
+            } catch {
+                _ => assert false,
+            }
+            assert l.value.release_commit == .Some(OID_A)
+            let replaced: Option<()> = try set_release_commit(mut l, TREE_B)
+            assert replaced.is_none()
+        }
+    }
+}
+
+@timeout(ms: 300000)
+test "ledger: fails closed for corrupt JSON and an unknown schema version" {
+    provide { std.sys.Host } {
+        provide { Child.Fixed(git_test_env()) } {
+            let t = std.r#test.TempDir.with_prefix("sis-ledger")?
+            defer std.r#test.TempDir.close_quiet(move t)
+            let own = own_process()?
+            let corrupt_root = ledger_repo("${t.path()}/corrupt")?
+            let corrupt = new_ledger(ledger_input(false, false, false), corrupt_root, own)?
+            put(ledger_active_path(corrupt), "not json\n")?
+            assert load_outcome(corrupt_root, own, true).starts_with("Failed to parse active release ledger at ${ledger_active_path(corrupt)}: ")
+            let schema_root = ledger_repo("${t.path()}/schema")?
+            let unknown = new_ledger(ledger_input(false, false, false), schema_root, own)?
+            put(ledger_active_path(unknown), file_text(ledger_active_path(unknown)).replace("\"schemaVersion\": 1", "\"schemaVersion\": 2"))?
+            assert load_outcome(schema_root, own, true) == "Invalid release ledger at schemaVersion: unsupported schema version 2"
+        }
+    }
+}
+
+@timeout(ms: 300000)
+test "ledger: enforces operation transitions and refuses removal after external progress" {
+    provide { std.sys.Host } {
+        provide { Child.Fixed(git_test_env()) } {
+            let t = std.r#test.TempDir.with_prefix("sis-ledger")?
+            defer std.r#test.TempDir.close_quiet(move t)
+            let root = ledger_repo(t.path())?
+            let own = own_process()?
+            let l = full_ledger(root, own)?
+            let messages: Vec<str> = []
+            try { mark_npm(mut l, LEDGER_PKG, .Completed)? } catch {
+                clikit.Fault { message, .. } => messages.push(message.clone()),
+                LedgerConflict { message } => messages.push(message.clone()),
+            }
+            let started_at: str = try {
+                mark_npm(mut l, LEDGER_PKG, .Started)?
+                let first = l.value.npm[0].1.started_at.clone()
+                mark_npm(mut l, LEDGER_PKG, .Started)?
+                assert l.value.npm[0].1.started_at == first
+                mark_npm(mut l, LEDGER_PKG, .Completed)?
+                first
+            } catch {
+                clikit.Fault { message, .. } => fail clikit.fault("Error", message, ""),
+                LedgerConflict { message } => fail clikit.fault("Conflict", message, ""),
+            }
+            assert !started_at.is_empty() && l.value.npm[0].1.state is .Completed
+            try { mark_npm(mut l, LEDGER_PKG, .Started)? } catch {
+                clikit.Fault { message, .. } => messages.push(message.clone()),
+                LedgerConflict { message } => messages.push(message.clone()),
+            }
+            assert has_external_progress(l.value)
+            try { remove_ledger(mut l)? } catch {
+                clikit.Fault { message, .. } => messages.push(message.clone()),
+                LedgerConflict { message } => messages.push(message.clone()),
+            }
+            assert messages == ["Invalid release operation transition from pending to completed", "Invalid release operation transition from completed to started", "Cannot remove release ${l.value.id}: an external operation has started"]
+            assert std.sys.Fs.exists(ledger_active_path(l))?
+        }
+    }
+}
+
+@timeout(ms: 300000)
+test "ledger: refuses registries that are not absolute credential-free HTTP or HTTPS URLs" {
+    provide { std.sys.Host } {
+        provide { Child.Fixed(git_test_env()) } {
+            let t = std.r#test.TempDir.with_prefix("sis-ledger")?
+            defer std.r#test.TempDir.close_quiet(move t)
+            let root = ledger_repo(t.path())?
+            let own = own_process()?
+            let l = new_ledger(ledger_input(true, false, false), root, own)?
+            let at = "Invalid release ledger at operations.npmRegistries.$LEDGER_PKG"
+            let cases: [(str, str); 5] = [
+                ("https://registry.example/?token=secret", "$at: must be a credential-free HTTP or HTTPS URL"),
+                ("https://registry.example/#secret", "$at: must be a credential-free HTTP or HTTPS URL"),
+                ("registry.example", "$at: must be an absolute HTTP or HTTPS URL"),
+                ("ftp://registry.example/", "$at: must be a credential-free HTTP or HTTPS URL"),
+                ("https://user:secret@registry.example/", "$at: must be a credential-free HTTP or HTTPS URL"),
+            ]
+            for c in cases {
+                let got: str = try { set_npm_registry(mut l, LEDGER_PKG, c.0)?; "ok" } catch {
+                    clikit.Fault { message, .. } => message.clone(),
+                    LedgerConflict { message } => message.clone(),
+                }
+                assert got == c.1
+            }
+            assert l.value.npm_registries.is_empty()
+        }
+    }
+}
+
+@timeout(ms: 300000)
+test "ledger: copies package artifacts durably and records their sha512 SRI" {
+    provide { std.sys.Host } {
+        provide { Child.Fixed(git_test_env()) } {
+            let t = std.r#test.TempDir.with_prefix("sis-ledger")?
+            defer std.r#test.TempDir.close_quiet(move t)
+            let root = ledger_repo(t.path())?
+            let own = own_process()?
+            let l = new_ledger(ledger_input(true, false, false), root, own)?
+            put("$root/public.tgz", "immutable package artifact")?
+            let artifact: Artifact = try { set_artifact(mut l, LEDGER_PKG, "$root/public.tgz")? } catch {
+                clikit.Fault { message, .. } => fail clikit.fault("Error", message, ""),
+                LedgerConflict { message } => fail clikit.fault("Conflict", message, ""),
+            }
+            put("$root/public.tgz", "changed source")?
+            assert artifact.path.starts_with("artifacts/")
+            assert file_text(resolve_artifact_path(l, LEDGER_PKG)?) == "immutable package artifact"
+            assert artifact.integrity == "sha512-g0BD6lYU+J2VyVjiHWJ65JFQeiAHhCFOpSmywKTcQbqkGFPjoLAsDp1gjs8Iu14puulAC4Oz+vjc0JiLM1/fxg=="
+            let loaded = active_ledger(root, own, true)?
+            assert loaded.value.artifacts.len() == 1 && loaded.value.artifacts[0].1.integrity == artifact.integrity && loaded.value.artifacts[0].1.path == artifact.path
+        }
+    }
+}
+
+@timeout(ms: 300000)
+test "ledger: a stale writer cannot replace a durable artifact, nor remove a ledger after external progress" {
+    provide { std.sys.Host } {
+        provide { Child.Fixed(git_test_env()) } {
+            let t = std.r#test.TempDir.with_prefix("sis-ledger")?
+            defer std.r#test.TempDir.close_quiet(move t)
+            let root = ledger_repo(t.path())?
+            let own = own_process()?
+            let first = new_ledger(ledger_input(true, false, false), root, own)?
+            let stale = active_ledger(root, own, true)?
+            put("$root/a.tgz", "artifact-a")?
+            put("$root/b.tgz", "artifact-b")?
+            let recorded: Option<Artifact> = try set_artifact(mut first, LEDGER_PKG, "$root/a.tgz")
+            assert recorded.is_some()
+            let replaced: str = try { let _ = set_artifact(mut stale, LEDGER_PKG, "$root/b.tgz")?; "ok" } catch {
+                clikit.Fault { message, .. } => message.clone(),
+                LedgerConflict { message } => message.clone(),
+            }
+            assert replaced.starts_with("A different durable artifact already exists for $LEDGER_PKG at ") && replaced.contains("likely left by an interrupted run")
+            assert active_ledger(root, own, true)?.value.artifacts[0].1.integrity == "sha512-/X/Fvp13e9O5/oZJEC3tNeTJU6FFkdrsM2Pz8EfXCpuP5BB9sxNyQxxYsAfCXDWuCTd6femcc7ChDDZqaFWu8A=="
+            assert file_text(resolve_artifact_path(first, LEDGER_PKG)?) == "artifact-a"
+            let other = active_ledger(root, own, true)?
+            try {
+                set_npm_registry(mut first, LEDGER_PKG, NPM_REGISTRY)?
+                mark_npm(mut first, LEDGER_PKG, .Started)?
+            } catch { _ => assert false }
+            let removed: str = try { remove_ledger(mut other)?; "ok" } catch {
+                clikit.Fault { message, .. } => "fault: $message",
+                LedgerConflict { message } => "conflict: $message",
+            }
+            assert removed == "conflict: Active release ledger changed in another process"
+            let active = active_ledger(root, own, true)?
+            assert active.value.npm[0].1.state is .Started && active.value.artifacts.len() == 1
+        }
+    }
+}
+
+@timeout(ms: 300000)
+test "ledger: refuses an unknown package and artifact metadata outside its durable directory" {
+    provide { std.sys.Host } {
+        provide { Child.Fixed(git_test_env()) } {
+            let t = std.r#test.TempDir.with_prefix("sis-ledger")?
+            defer std.r#test.TempDir.close_quiet(move t)
+            let root = ledger_repo(t.path())?
+            let own = own_process()?
+            let l = new_ledger(ledger_input(true, false, false), root, own)?
+            put("$root/public.tgz", "artifact")?
+            let unknown: str = try { let _ = set_artifact(mut l, "../public", "$root/public.tgz")?; "ok" } catch {
+                clikit.Fault { message, .. } => message.clone(),
+                LedgerConflict { message } => message.clone(),
+            }
+            assert unknown == "Unknown release package ../public"
+            let recorded: Option<Artifact> = try set_artifact(mut l, LEDGER_PKG, "$root/public.tgz")
+            assert recorded.is_some()
+            let corrupted = ledger_data(l)
+            corrupted.artifacts[0].1.path = "$root/escaped.tgz"
+            put("$root/escaped.tgz", "artifact")?
+            put(ledger_active_path(l), ledger_text(corrupted))?
+            assert load_outcome(root, own, true) == "Invalid release ledger at artifacts.$LEDGER_PKG.path: must be relative to the release directory"
+        }
+    }
+}
+
+@timeout(ms: 300000)
+test "ledger: refuses an artifacts-directory symlink before copying data" {
+    provide { std.sys.Host } {
+        provide { Child.Fixed(git_test_env()) } {
+            let t = std.r#test.TempDir.with_prefix("sis-ledger")?
+            defer std.r#test.TempDir.close_quiet(move t)
+            let root = ledger_repo(t.path())?
+            let own = own_process()?
+            let l = new_ledger(ledger_input(true, false, false), root, own)?
+            let outside = "$root/outside"
+            std.sys.Fs.make_dir_all(outside)?
+            put("$root/public.tgz", "artifact")?
+            let dir = ledger_artifacts_dir(l)?
+            std.sys.Fs.remove_tree(dir)?
+            std.sys.Fs.symlink(outside, dir)?
+            let got: str = try { let _ = set_artifact(mut l, LEDGER_PKG, "$root/public.tgz")?; "ok" } catch {
+                clikit.Fault { message, .. } => message.clone(),
+                LedgerConflict { message } => message.clone(),
+            }
+            assert got == "Invalid artifacts directory for release ${l.value.id} at $dir: expected a real directory"
+            assert std.sys.Fs.list(outside)?.is_empty()
+        }
+    }
+}
+
+/// Moves `path` aside and leaves a symlink to it in its place.
+priv fn replace_with_symlink(path: str) needs { std.sys.Fs } fails { std.sys.IoError } {
+    std.sys.Fs.rename(path, "$path.target")?
+    std.sys.Fs.symlink("$path.target", path)?
+}
+
+@timeout(ms: 300000)
+test "ledger: refuses package manifests, artifacts and the active ledger that are not regular files" {
+    provide { std.sys.Host } {
+        provide { Child.Fixed(git_test_env()) } {
+            let t = std.r#test.TempDir.with_prefix("sis-ledger")?
+            defer std.r#test.TempDir.close_quiet(move t)
+            let own = own_process()?
+            let a = ledger_repo("${t.path()}/a")?
+            let _ = npm_ledger(a, own, "artifact")?
+            replace_with_symlink("$a/$LEDGER_PKG_FILE")?
+            assert load_outcome(a, own, true) == "Invalid package manifest for $LEDGER_PKG at $LEDGER_PKG_FILE: expected a regular file"
+            let b = ledger_repo("${t.path()}/b")?
+            let _ = npm_ledger(b, own, "artifact")?
+            std.sys.Fs.remove("$b/$LEDGER_PKG_FILE")?
+            assert load_outcome(b, own, true).starts_with("Invalid package manifest for $LEDGER_PKG at $LEDGER_PKG_FILE: ENOENT")
+            let c = ledger_repo("${t.path()}/c")?
+            let lc = npm_ledger(c, own, "artifact")?
+            let artifact = resolve_artifact_path(lc, LEDGER_PKG)?
+            replace_with_symlink(artifact)?
+            assert load_outcome(c, own, true) == "Invalid release artifact at $artifact: expected a regular file"
+            let d = ledger_repo("${t.path()}/d")?
+            let ld = npm_ledger(d, own, "artifact")?
+            replace_with_symlink(ledger_active_path(ld))?
+            let got: str = try { set_expected_release_tree(mut ld, TREE_B)?; "ok" } catch {
+                clikit.Fault { message, .. } => message.clone(),
+                LedgerConflict { message } => message.clone(),
+            }
+            assert got == "Invalid active release ledger at ${ledger_active_path(ld)}: expected a regular file"
+        }
+    }
+}

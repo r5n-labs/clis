@@ -7,8 +7,7 @@ export type ScopeRank = { tier: ScopeSpecificity; prefix: number };
 
 type ClassSlash = "holds" | "matches" | "never";
 type Token =
-  | { kind: "char"; char: string; escaped: boolean; text: string }
-  | { kind: "class"; slash: ClassSlash; text: string };
+  { kind: "char"; char: string; escaped: boolean; text: string } | { kind: "class"; slash: ClassSlash; text: string };
 type Segment =
   | { kind: "globstar" }
   | { kind: "opaque" }

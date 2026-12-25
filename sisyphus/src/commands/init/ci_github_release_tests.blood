@@ -1,0 +1,203 @@
+namespace sisyphus
+
+priv const LEDGER_ARTIFACT: str = "sisyphus-release-state"
+priv const FIND_STATE_STEP: str = "Find release state of an earlier attempt"
+priv const RELEASE_DIR_EXPRESSION: str = "$${{ env.SIS_RELEASE_DIR }}"
+priv const ON_GITHUB_COM: str = "github.server_url == 'https://github.com'"
+priv const ON_OTHER_HOSTS: str = "github.server_url != 'https://github.com'"
+
+/// The steps of the release job `sis init --ci` writes for GitHub.
+priv fn release_steps(dir: str) -> Vec<std.json.Value> needs { std.sys.Fs, std.sys.Process, std.sys.Env } fails { clikit.Fault, std.sys.IoError } {
+    steps_of(github_workflows(dir)?.1, "release")
+}
+
+test "ci: GitHub provisions npm 11 and npm authentication" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("sis-ci-npm")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let text = github_workflows(t.path())?.1.text
+        for part in ["npm@11.21.3", "NODE_AUTH_TOKEN: $${{ secrets.NPM_TOKEN }}", "id-token: write", "sis roll --resume", "cancel-in-progress: false", "ref: $${{ github.event.pull_request.merge_commit_sha || github.sha }}"] {
+            assert text.contains(part)
+        }
+    }
+}
+
+test "ci: GitHub restores the release ledger before it resumes, and saves it after the roll" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("sis-ci-order")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let release = github_workflows(t.path())?.1
+        let steps = steps_of(release, "release")
+        for (restore_action, save_action) in [("actions/download-artifact@", "actions/upload-artifact@"), ("actions/cache/restore@", "actions/cache/save@")] {
+            let restore = step_with(steps, "uses", restore_action)?
+            let save = step_with(steps, "uses", save_action)?
+            let inspect = step_with(steps, "id", "release-state")?
+            let order = [
+                step_with(steps, "uses", "actions/checkout@")?.0,
+                step_with(steps, "run", "SIS_RELEASE_DIR=")?.0,
+                restore.0,
+                step_with(steps, "run", ".write.lock.*.claim")?.0,
+                step_with(steps, "run", "roll --resume")?.0,
+                inspect.0,
+                save.0,
+            ]
+            for i in 1..order.len() {
+                assert order[i] > order[i - 1]
+            }
+            assert node_text(restore.1, ["with", "path"]) == RELEASE_DIR_EXPRESSION && node_text(save.1, ["with", "path"]) == RELEASE_DIR_EXPRESSION
+            let condition = str_field(save.1, "if")
+            assert condition.starts_with("always() && ") && condition.ends_with("steps.release-state.outputs.save == 'true'")
+            assert str_field(inspect.1, "if") == "always()"
+        }
+        assert !release.text.contains(RUN_LEDGER_DIR)
+    }
+}
+
+test "ci: GitHub keeps the ledger as an artifact of the run, because a closed pull request cannot write a cache" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("sis-ci-artifact")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let release = github_workflows(t.path())?.1
+        let steps = steps_of(release, "release")
+        let (find_at, find) = step_with(steps, "name", FIND_STATE_STEP)?
+        let (download_at, download) = step_with(steps, "uses", "actions/download-artifact@")?
+        let (_, upload) = step_with(steps, "uses", "actions/upload-artifact@")?
+        assert find_at < download_at && str_field(find, "if").contains("github.run_attempt > 1")
+        assert str_field(download, "if") == "steps.${str_field(find, "id")}.outputs.found == 'true'"
+        assert canonical_json(node(download, ["with"])) == "{\"name\":\"$LEDGER_ARTIFACT\",\"path\":${quote(RELEASE_DIR_EXPRESSION)}}"
+        assert canonical_json(node(upload, ["with"])) == "{\"include-hidden-files\":true,\"name\":\"$LEDGER_ARTIFACT\",\"overwrite\":true,\"path\":${quote(RELEASE_DIR_EXPRESSION)},\"retention-days\":30}"
+        assert node_text(release.doc, ["jobs", "release", "permissions", "actions"]) == "read"
+        assert node(release.doc, ["concurrency", "cancel-in-progress"]) == std.json.Value.Bool { value: false }
+    }
+}
+
+test "ci: GitHub uses artifacts on github.com and the cache on every other host" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("sis-ci-hosts")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let counts: (u64, u64) = (0, 0)
+        for s in release_steps(t.path())? {
+            let uses = str_field(s, "uses")
+            let condition = str_field(s, "if")
+            if uses.starts_with("actions/cache/") {
+                counts.1 += 1
+                assert condition.contains(ON_OTHER_HOSTS)
+            }
+            if uses.contains("-artifact@") || str_field(s, "name") == FIND_STATE_STEP {
+                counts.0 += 1
+                assert condition.contains(ON_GITHUB_COM) || uses.starts_with("actions/download-artifact@")
+            }
+        }
+        assert counts == (3, 2)
+    }
+}
+
+/// Runs `script`, which looks for a saved ledger, against a `gh` that prints `response` and exits
+/// with `code`: the exit code, the outputs it set and the calls of `gh`.
+priv fn find_state(dir: str, script: str, response: str, code: u64) -> (i64, str, str) needs { std.sys.Fs, std.sys.Process, std.sys.Env } fails { clikit.Fault, std.sys.IoError } {
+    put("$dir/response", response)?
+    put("$dir/calls", "")?
+    put("$dir/output", "")?
+    put_script("$dir/bin/gh", "#!/bin/sh\necho \"$$*\" >> '$dir/calls'\ncat '$dir/response'\nexit $code\n")?
+    provide { Child.Fixed(git_test_env()) } {
+        let run = run_script(script, dir, [path_with("$dir/bin"), "GITHUB_OUTPUT=$dir/output", "GITHUB_REPOSITORY=owner/repo", "GITHUB_RUN_ID=4242"])?
+        (run.code, file_text("$dir/output"), file_text("$dir/calls"))
+    }
+}
+
+test "ci: GitHub finds the ledger an earlier attempt saved, and fails when it cannot list the artifacts" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("sis-ci-find")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = t.path()
+        let script = str_field(step_with(release_steps(dir)?, "name", FIND_STATE_STEP)?.1, "run")
+        let call = "api repos/owner/repo/actions/runs/4242/artifacts\n"
+        for (artifacts, output) in [
+            ("{\"expired\":false,\"id\":1,\"name\":\"$LEDGER_ARTIFACT\"}", "found=true\n"),
+            ("", ""),
+            ("{\"expired\":true,\"id\":1,\"name\":\"$LEDGER_ARTIFACT\"}", ""),
+            ("{\"expired\":false,\"id\":1,\"name\":\"coverage\"}", ""),
+        ] {
+            assert find_state(dir, script, "{\"artifacts\":[$artifacts],\"total_count\":1}", 0)? == (0, output.clone(), call.clone())
+        }
+        let failed = find_state(dir, script, "", 1)?
+        assert failed.0 != 0 && failed.1 == ""
+    }
+}
+
+test "ci: GitHub caches the ledger for the attempts of one workflow run" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("sis-ci-cache")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let steps = release_steps(t.path())?
+        let (_, restore) = step_with(steps, "uses", "actions/cache/restore@")?
+        let (_, save) = step_with(steps, "uses", "actions/cache/save@")?
+        let prefix = "sisyphus-release-$${{ github.run_id }}-"
+        assert node_text(restore, ["with", "restore-keys"]) == prefix
+        assert node_text(restore, ["with", "key"]) == "$prefix$${{ github.run_attempt }}"
+        assert node_text(save, ["with", "key"]) == node_text(restore, ["with", "key"])
+    }
+}
+
+test "ci: GitHub resets the ledger directory that sisyphus resolves in a linked worktree" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("sis-ci-reset")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = t.path()
+        let script = str_field(step_with(release_steps(dir)?, "run", "SIS_RELEASE_DIR=")?.1, "run")
+        provide { Child.Fixed(git_test_env()) } {
+            let root = repo_with_state(dir, "repo", "active.json")?
+            let _ = tgit(root, ["commit", "-q", "--allow-empty", "-m", "init"])?
+            let worktree = "$dir/linked"
+            let _ = tgit(root, ["worktree", "add", "-q", worktree.clone()])?
+            let release_dir = ledger_paths(worktree)?.release_dir
+            put("$release_dir/active.json", "{}\n")?
+            let run = run_script(script, worktree, ["GITHUB_ENV=$dir/env"])?
+            assert run.code == 0 && run.stderr.is_empty()
+            let exported = js_trim(file_text("$dir/env")).replace("SIS_RELEASE_DIR=", "")
+            assert resolve_from(worktree, exported) == release_dir
+            assert !(std.sys.Fs.exists(release_dir)?)
+            assert std.sys.Fs.exists("$root/$RUN_LEDGER_DIR/active.json")?
+        }
+    }
+}
+
+test "ci: GitHub removes the run lock and the push record that a cancelled job left" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("sis-ci-lock")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = t.path()
+        let script = str_field(step_with(release_steps(dir)?, "run", "SIS_RELEASE_DIR=")?.1, "run")
+        provide { Child.Fixed(git_test_env()) } {
+            let root = repo_with_state(dir, "repo", "")?
+            let lock_path = run_lock_path(root)?
+            assert push_record_path(root)? == "$lock_path.push"
+            for suffix in ["", ".0123.owner", ".0123.claim", ".push", ".42.tmp"] {
+                put("$lock_path$suffix", "{}\n")?
+            }
+            put("$root/.git/sisyphus/other.json", "{}\n")?
+            let run = run_script(script, root, ["GITHUB_ENV=$dir/env"])?
+            assert run.code == 0 && run.stderr.is_empty()
+            assert names_of("$root/.git/sisyphus") == ["other.json"]
+        }
+    }
+}
+
+test "ci: GitHub saves the ledger only when it holds state" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("sis-ci-save")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = t.path()
+        let script = str_field(step_with(release_steps(dir)?, "id", "release-state")?.1, "run")
+        provide { Child.Fixed(git_test_env()) } {
+            let states = ledger_states()
+            for i in 0..states.len() {
+                let root = repo_with_state(dir, "repo-$i", states[i].0)?
+                put("$root/output", "")?
+                let run = run_script(script, root, ["GITHUB_OUTPUT=$root/output", "SIS_RELEASE_DIR=$RUN_LEDGER_DIR"])?
+                assert run.code == 0 && run.stderr.is_empty()
+                assert file_text("$root/output") == (if states[i].1 { "save=true\n" } else { "" })
+            }
+        }
+    }
+}

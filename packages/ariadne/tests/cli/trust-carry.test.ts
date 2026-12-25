@@ -18,7 +18,7 @@ async function state(): Promise<string> {
 
 function records(): string[] {
   const directory = join(repo.parent, "home", ".ari", "trust");
-  return existsSync(directory) ? readdirSync(directory) : [];
+  return existsSync(directory) ? readdirSync(directory).filter((name) => name.endsWith(".json")) : [];
 }
 
 describe("trust that ari carries through its own edits", () => {

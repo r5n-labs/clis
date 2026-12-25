@@ -1,0 +1,191 @@
+namespace sisyphus
+
+priv const GITLAB_PROJECT: str = "group/subgroup/project"
+
+/// The entry of `key` in `job` that contains `part`.
+priv fn job_script(w: GeneratedFile, job: str, key: str, part: str) -> str fails { clikit.Fault } {
+    for line in strs_of(jlist(items_at(w.doc, [job.clone(), key.clone()]))) {
+        if line.contains(part) { return line.clone() }
+    }
+    fail clikit.fault("Missing", "No `$key` entry of $job contains `$part`", "")
+}
+
+/// The variables GitLab gives every job here.
+priv fn gitlab_vars(more: [str]) -> Vec<str> {
+    let out: Vec<str> = ["CI_PROJECT_PATH=$GITLAB_PROJECT", "CI_SERVER_URL=https://gitlab.example"]
+    for v in more {
+        out.push(v.clone())
+    }
+    out
+}
+
+test "ci: GitLab jobs push release branches with the push token instead of the job token" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("sis-ci-gitlab-push")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = t.path()
+        let w = gitlab_workflow(dir)?
+        provide { Child.Fixed(git_test_env()) } {
+            for job in ["handle-merge", "handle-push"] {
+                let root = "$dir/$job"
+                std.sys.Fs.make_dir_all(root)?
+                init_repo(root)?
+                let _ = tgit(root, ["remote", "add", "origin", "https://gitlab-ci-token:fake-job-token@gitlab.example/$GITLAB_PROJECT.git"])?
+                let setup = job_script(w, job, "before_script", "git remote set-url")?
+                let run = run_script("$setup\ngit remote get-url origin\nprintf 'protocol=https\\nhost=gitlab.example\\n\\n' | git credential fill", root, gitlab_vars(["GITLAB_TOKEN=fake-api-token", "SIS_PUSH_TOKEN=fake-push-token"]))?
+                assert run.code == 0 && run.stdout.contains("https://gitlab.example/$GITLAB_PROJECT.git\n")
+                assert run.stdout.contains("password=fake-push-token") && !run.stdout.contains("fake-job-token")
+            }
+        }
+    }
+}
+
+test "ci: GitLab takes the merge request of the merge footer, not another one the description names" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("sis-ci-gitlab-footer")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let script = job_script(gitlab_workflow(t.path())?, "handle-merge", "script", "MR_IID=")?
+        provide { Child.Fixed(git_test_env()) } {
+            for (description, line) in [
+                ("Related to !12\n\nSee merge request $GITLAB_PROJECT!34\n", "Detected MR !34\n"),
+                ("Related to !12\nSee merge request other/repo!34", "No MR IID found in commit description, skipping\n"),
+            ] {
+                let run = run_script(script, t.path(), gitlab_vars(["CI_COMMIT_DESCRIPTION=$description"]))?
+                assert run.code == 0 && run.stdout == line
+            }
+        }
+    }
+}
+
+/// A clone in `dir/repo` of a bare `dir/remote.git` with one commit, and a stand-in `sis` that
+/// writes a stone, prints `output` for `version --from-pr` and exits with `code`.
+priv fn stone_job(dir: str, output: str, code: i64) -> str needs { std.sys.Fs, std.sys.Process, Child } fails { clikit.Fault, std.sys.IoError } {
+    let root = "$dir/repo"
+    let remote = bare_remote("$dir/remote.git")?
+    std.sys.Fs.make_dir_all(root)?
+    init_repo(root)?
+    let _ = tgit(root, ["remote", "add", "origin", remote])?
+    let _ = tgit(root, ["commit", "-q", "--allow-empty", "-m", "initial"])?
+    let _ = tgit(root, ["push", "-q", "origin", "HEAD:main"])?
+    put_script("$dir/bin/sis", "#!/bin/sh\necho \"$$*\" >> '$dir/calls'\nif [ \"$$1 $$2\" = \"version --from-pr\" ]; then mkdir -p .sisyphus && echo '{}' > .sisyphus/stone.json; printf '%s\\n' '$output'; exit $code; fi\n")?
+    root
+}
+
+/// Runs the script of `handle-merge` that creates the stone of merge request 7 in `root`: the exit
+/// code, stdout and the calls of `sis`.
+priv fn run_stone_job(w: GeneratedFile, dir: str, root: str) -> (i64, str, Vec<str>) needs { std.sys.Fs, std.sys.Process, Child } fails { clikit.Fault } {
+    let script = job_script(w, "handle-merge", "script", "sis version --from-pr")?
+    let run = run_script(script, root, gitlab_vars(["CI_DEFAULT_BRANCH=main", "CI_PROJECT_URL=https://gitlab.example/$GITLAB_PROJECT", "MR_IID=7", path_with("$dir/bin")]))?
+    (run.code, run.stdout, js_trim(file_text("$dir/calls")).split("\n"))
+}
+
+priv const CREATE_CALL: str = "version --from-pr --url https://gitlab.example/$GITLAB_PROJECT/-/merge_requests/7 --yes --json"
+
+test "ci: GitLab neither commits nor opens a release merge request for a skipped or failed stone" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("sis-ci-gitlab-skipped")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let w = gitlab_workflow(t.path())?
+        provide { Child.Fixed(git_test_env()) } {
+            for (name, output, code, printed) in [
+                ("skipped", "{\"status\":\"skipped\",\"pr\":{\"title\":\"Skipping: nothing\"}}", 0i64, "Stone status: skipped\n"),
+                ("failed", "{\"error\":{\"message\":\"boom\"}}", 1, ""),
+            ] {
+                let dir = "${t.path()}/$name"
+                let root = stone_job(dir, output, code)?
+                let run = run_stone_job(w, dir, root)?
+                assert run.0 == code && run.1.starts_with(printed) && run.2 == [CREATE_CALL]
+                assert tgit("$dir/remote.git", ["rev-parse", "main"])? == tgit(root, ["rev-parse", "HEAD"])?
+            }
+        }
+    }
+}
+
+test "ci: GitLab commits a created stone to the default branch before the release merge request" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("sis-ci-gitlab-created")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = t.path()
+        let w = gitlab_workflow(dir)?
+        provide { Child.Fixed(git_test_env()) } {
+            let root = stone_job(dir, "{\"status\":\"created\",\"stoneId\":\"0001-aaaaaaaa\"}", 0)?
+            let run = run_stone_job(w, dir, root)?
+            assert run.0 == 0 && run.2 == [CREATE_CALL, "roll --pr"]
+            assert tgit("$dir/remote.git", ["log", "--format=%s", "main"])? == "chore: add stone from MR !7\ninitial"
+        }
+    }
+}
+
+test "ci: GitLab rebases a stone onto a default branch that moved after the pipeline started" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("sis-ci-gitlab-rebase")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = t.path()
+        let w = gitlab_workflow(dir)?
+        provide { Child.Fixed(git_test_env()) } {
+            let root = stone_job(dir, "{\"status\":\"created\",\"stoneId\":\"0002-bbbbbbbb\"}", 0)?
+            let other = "$dir/other"
+            let _ = tgit(dir, ["clone", "-q", "--branch", "main", "$dir/remote.git", other.clone()])?
+            init_repo(other)?
+            let _ = tgit(other, ["commit", "-q", "--allow-empty", "-m", "chore: add stone from MR !6"])?
+            let _ = tgit(other, ["push", "-q", "origin", "HEAD:main"])?
+            let run = run_stone_job(w, dir, root)?
+            assert run.0 == 0 && run.2 == [CREATE_CALL, "roll --pr"]
+            assert tgit("$dir/remote.git", ["log", "--format=%s", "main"])? == "chore: add stone from MR !7\nchore: add stone from MR !6\ninitial"
+        }
+    }
+}
+
+test "ci: GitLab updates the release merge request on a push, in one queue with stone creation" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("sis-ci-gitlab-queue")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let w = gitlab_workflow(t.path())?
+        let script = strs_of(jlist(items_at(w.doc, ["handle-push", "script"])))
+        assert script[script.len() - 1] == "sis roll --pr"
+        let queue = node_text(w.doc, ["handle-merge", "resource_group"])
+        assert !queue.is_empty() && queue == node_text(w.doc, ["handle-push", "resource_group"])
+        assert node_text(w.doc, ["release", "resource_group"]) == "sisyphus-release" && queue != "sisyphus-release"
+    }
+}
+
+test "ci: GitLab provisions npm 11 and registry authentication" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("sis-ci-gitlab-npm")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let w = gitlab_workflow(t.path())?
+        for part in ["apk add --no-cache git nodejs npm", "npm@11.21.3", "if [ -n \"$$NPM_TOKEN\" ]; then", "npm config set //registry.npmjs.org/:_authToken", "NPM_TOKEN is not set", "\"$${CI_SERVER_URL}/$${CI_PROJECT_PATH}.git\"", "rm -f $RUN_LEDGER_DIR/.write.lock", "$RUN_LEDGER_DIR/.write.lock.*.claim", "sis roll --resume"] {
+            assert w.text.contains(part)
+        }
+        assert !w.text.contains("https://$${CI_SERVER_HOST}")
+    }
+}
+
+test "ci: GitLab caches the ledger of a fresh clone for retries of the same commit" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("sis-ci-gitlab-cache")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let doc = gitlab_workflow(t.path())?.doc
+        assert node_text(doc, ["release", "variables", "GIT_STRATEGY"]) == "clone"
+        assert strs_of(node(doc, ["release", "cache", "paths"])) == ["$RUN_LEDGER_DIR/"]
+        assert node_text(doc, ["release", "cache", "when"]) == "always" && node_text(doc, ["release", "cache", "key"]).contains("$$CI_COMMIT_SHA")
+    }
+}
+
+test "ci: GitLab uploads the ledger only when it holds state" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("sis-ci-gitlab-state")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = t.path()
+        let script = join(strs_of(node(gitlab_workflow(dir)?.doc, ["release", "after_script"])), "\n")
+        provide { Child.Fixed(git_test_env()) } {
+            let states = ledger_states()
+            for i in 0..states.len() {
+                let root = repo_with_state(dir, "repo-$i", states[i].0)?
+                let run = run_script(script, root, [])?
+                assert run.code == 0 && run.stderr.is_empty()
+                assert std.sys.Fs.exists("$root/$RUN_LEDGER_DIR")? == states[i].1
+            }
+        }
+    }
+}

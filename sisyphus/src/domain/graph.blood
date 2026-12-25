@@ -1,0 +1,369 @@
+namespace sisyphus
+
+pub const OUT_OF_RANGE: str = "outOfRange"
+priv const EXACT_RANGE: str = "*"
+priv const CARET_RANGE: str = "^"
+priv const TILDE_RANGE: str = "~"
+priv const DEV_KIND: str = "devDependencies"
+
+/// How far a release spreads: the ignored packages, the manifest sections that carry a release,
+/// the prerelease tag and the `dependents.updateInternal` policy.
+pub struct DependentsOptions {
+    pub ignore: Vec<str> = []
+    pub kinds: Vec<str> = []
+    pub tag: Option<str> = .None
+    pub update_internal: str = "always"
+}
+
+/// The packages of a release in publish order, and the ones forced out of a dependency cycle.
+pub struct ReleaseOrder {
+    pub ordered: Vec<str> = []
+    pub cycle: Vec<str> = []
+}
+
+priv struct ReverseEdge {
+    dependent: str
+    specifier: str
+}
+
+/// Whether `a` sorts before `b`, by bytes (code points), as JavaScript's `<` orders npm names.
+priv fn name_before(a: str, b: str) -> bool {
+    let n: u64 = if a.len() < b.len() { a.len() } else { b.len() }
+    for i in 0..n {
+        let x = a.byte(i)
+        let y = b.byte(i)
+        if x != y { return x < y }
+    }
+    a.len() < b.len()
+}
+
+/// `names` sorted by `name_before`, keeping equal names in their order.
+priv fn sorted_names(names: [str]) -> Vec<str> {
+    let out: Vec<str> = []
+    for n in names {
+        let at = loop (j: u64 = 0) {
+            if j >= out.len() || name_before(n, out[j]) { break j }
+            continue(j + 1)
+        }
+        out.insert(at, n.clone()) ?? ()
+    }
+    out
+}
+
+priv fn unique_sorted(names: [str]) -> Vec<str> {
+    let unique: Vec<str> = []
+    for n in names {
+        push_unique(mut unique, n)
+    }
+    sorted_names(unique)
+}
+
+/// Adds `name` to the sorted queue unless it is already there.
+priv fn enqueue(mut queue: Vec<str>, name: str) {
+    if queue.contains(name) { return }
+    let at = loop (j: u64 = 0) {
+        if j >= queue.len() || name_before(name, queue[j]) { break j }
+        continue(j + 1)
+    }
+    queue.insert(at, name.clone()) ?? ()
+}
+
+priv fn shift(mut queue: Vec<str>) -> str {
+    let first: str = queue[0].clone()
+    queue.remove(0) ?? ""
+    first
+}
+
+priv fn range_of(specifier: str) -> str {
+    if specifier.len() <= WORKSPACE_PREFIX.len() { return "" }
+    specifier[WORKSPACE_PREFIX.len()..].clone()
+}
+
+priv fn is_workspace_alias(specifier: str) -> bool {
+    let range = range_of(specifier)
+    range == EXACT_RANGE || range == CARET_RANGE || range == TILDE_RANGE
+}
+
+/// Whether moving a `workspace:` dependency from `old` to `new` leaves the range its specifier
+/// is published with, so the dependent must be released too.
+priv fn is_range_invalidated(specifier: str, old: str, new: str) -> bool {
+    let range = range_of(specifier)
+    if range == EXACT_RANGE { return old != new }
+    if range != CARET_RANGE && range != TILDE_RANGE { return false }
+    let .Some(previous) = parse_semver(old) else { return true }
+    let .Some(next) = parse_semver(new) else { return true }
+    if is_prerelease(previous) || is_prerelease(next) { return true }
+    if previous.major != next.major { return true }
+    if range == TILDE_RANGE { return previous.minor != next.minor }
+    if previous.major != 0 { return false }
+    if previous.minor != 0 { return previous.minor != next.minor }
+    previous.minor != next.minor || previous.patch != next.patch
+}
+
+priv fn known_package(packages: [Package], name: str) -> bool {
+    packages.find_index(|p| p.name == name).is_some()
+}
+
+priv fn reverse_index(packages: [Package], kinds: [str], ignore: [str]) -> Vec<(str, Vec<ReverseEdge>)> {
+    let names: Vec<str> = []
+    for p in packages {
+        names.push(p.name.clone())
+    }
+    let out: Vec<(str, Vec<ReverseEdge>)> = []
+    for name in sorted_names(names) {
+        if is_ignored_package(name, ignore) { continue }
+        let .Some(pkg) = package_named(packages, name) else { continue }
+        for d in pkg.deps {
+            if !contains_str(kinds, d.kind) || !known_package(packages, d.name) || is_ignored_package(d.name, ignore) { continue }
+            let edge = ReverseEdge { dependent: name.clone(), specifier: d.specifier.clone() }
+            match out.find_index(|e| e.0 == d.name) {
+                .Some(i) => out[i].1.push(edge),
+                .None => out.push((d.name.clone(), [edge])),
+            }
+        }
+    }
+    out
+}
+
+priv fn bump_for(bumps: [(str, Bump)], name: str) -> Option<Bump> {
+    for b in bumps {
+        if b.0 == name { return .Some(b.1) }
+    }
+    .None
+}
+
+/// Records `bump` for `name` unless it already has that bump or a higher one; true when it changed.
+priv fn raise_bump(mut bumps: Vec<(str, Bump)>, name: str, bump: Bump) -> bool {
+    match bumps.find_index(|b| b.0 == name) {
+        .None => {
+            bumps.push((name.clone(), bump))
+            true
+        },
+        .Some(i) => {
+            let current = bumps[i].1
+            let next = higher_bump(current, bump)
+            if next == current { return false }
+            bumps[i] = (name.clone(), next)
+            true
+        },
+    }
+}
+
+/// The packages a release of `seeds` drags along through workspace dependencies, in name order,
+/// without the seeds themselves.
+priv fn collect_dependents(seeds: [(str, Bump)], packages: [Package], opts: DependentsOptions) -> Vec<str> needs { std.sys.Clock } fails { clikit.Fault } {
+    let reverse = reverse_index(packages, opts.kinds, opts.ignore)
+    let bumps: Vec<(str, Bump)> = []
+    let seeded: Vec<str> = []
+    let queue: Vec<str> = []
+    let seed_names: Vec<str> = []
+    for s in seeds {
+        seed_names.push(s.0.clone())
+    }
+    let ordered = sorted_names(seed_names)
+    for name in ordered {
+        if !known_package(packages, name) || is_ignored_package(name, opts.ignore) { continue }
+        push_unique(mut seeded, name)
+        for s in seeds {
+            if s.0 == name && raise_bump(mut bumps, name, s.1) { enqueue(mut queue, name) }
+        }
+    }
+    let range_aware = opts.update_internal == OUT_OF_RANGE
+    loop {
+        if queue.is_empty() { break }
+        let name = shift(mut queue)
+        let .Some(pkg) = package_named(packages, name) else { continue }
+        let .Some(bump) = bump_for(bumps, name) else { continue }
+        let .Some(at) = reverse.find_index(|e| e.0 == name) else { continue }
+        let prerelease: bool = match parse_semver(pkg.version) {
+            .Some(v) => is_prerelease(v),
+            .None => false,
+        }
+        let new_version: str = if range_aware && !prerelease { bump_version(pkg.version, bump, opts.tag, false)? } else { pkg.version.clone() }
+        for edge in reverse[at].1 {
+            let invalidated = if prerelease { is_workspace_alias(edge.specifier) } else { is_range_invalidated(edge.specifier, pkg.version, new_version) }
+            if range_aware && !invalidated { continue }
+            if raise_bump(mut bumps, edge.dependent, .Dependency) { enqueue(mut queue, edge.dependent) }
+        }
+    }
+    let out: Vec<str> = []
+    for b in bumps {
+        if !seeded.contains(b.0) { out.push(b.0.clone()) }
+    }
+    sorted_names(out)
+}
+
+/// `packages` split into those kept and the names `ignore` removes.
+priv fn exclude_ignored(packages: [Package], ignore: [str]) -> (Vec<Package>, Vec<str>) {
+    let kept: Vec<Package> = []
+    let skipped: Vec<str> = []
+    for p in packages {
+        if is_ignored_package(p.name, ignore) { skipped.push(p.name.clone()) } else { kept.push(p.clone()) }
+    }
+    (kept, skipped)
+}
+
+/// `s` without the ignored packages in any bump list, and the names removed, sorted once each.
+priv fn exclude_ignored_from_stone(s: Stone, ignore: [str]) -> (Stone, Vec<str>) {
+    if ignore.is_empty() { return (s.clone(), []) }
+    let skipped: Vec<str> = []
+    let result = s.clone()
+    for b in BUMP_ORDER {
+        let current = packages_of(s, b)
+        let kept: Vec<str> = []
+        for name in current {
+            if is_ignored_package(name, ignore) { skipped.push(name.clone()) } else { kept.push(name.clone()) }
+        }
+        if kept.len() == current.len() { continue }
+        result = with_packages(result, b, kept)
+    }
+    (result, unique_sorted(skipped))
+}
+
+/// The graph `order_for_release` works on: names in name order and, per name, the indices of its
+/// dependencies and dependents inside the set.
+priv struct ReleaseGraph {
+    names: Vec<str> = []
+    deps: Vec<Vec<u64>> = []
+    dependents: Vec<Vec<u64>> = []
+}
+
+priv fn index_of(names: [str], name: str) -> Option<u64> {
+    names.find_index(|n| n == name)
+}
+
+priv fn release_graph(packages: [Package]) -> ReleaseGraph {
+    let raw: Vec<str> = []
+    for p in packages {
+        push_unique(mut raw, p.name)
+    }
+    let g = ReleaseGraph { names: sorted_names(raw) }
+    for _ in g.names {
+        g.deps.push([])
+        g.dependents.push([])
+    }
+    for i in 0..g.names.len() {
+        let .Some(pkg) = package_named(packages, g.names[i]) else { continue }
+        for d in pkg.deps {
+            if d.kind == DEV_KIND || d.name == g.names[i] { continue }
+            let .Some(j) = index_of(g.names, d.name) else { continue }
+            if g.deps[i].contains(j) { continue }
+            g.deps[i].push(j)
+            g.dependents[j].push(i)
+        }
+    }
+    g
+}
+
+priv struct Tarjan {
+    index: Vec<Option<u64>> = []
+    low: Vec<u64> = []
+    stack: Vec<u64> = []
+    stacked: Vec<bool> = []
+    eligible: Vec<bool> = []
+    next: u64 = 0
+}
+
+priv fn tarjan_visit(g: ReleaseGraph, emitted: [bool], mut t: Tarjan, v: u64) {
+    let own = t.next
+    t.next = own + 1
+    t.index[v] = .Some(own)
+    t.low[v] = own
+    t.stack.push(v)
+    t.stacked[v] = true
+    for w in g.deps[v] {
+        if emitted[w] { continue }
+        match t.index[w] {
+            .None => {
+                tarjan_visit(g, emitted, mut t, w)
+                if t.low[w] < t.low[v] { t.low[v] = t.low[w] }
+            },
+            .Some(iw) => if t.stacked[w] && iw < t.low[v] { t.low[v] = iw },
+        }
+    }
+    if t.low[v] != own { return }
+    let component: Vec<u64> = []
+    loop {
+        if t.stack.is_empty() { break }
+        let m = t.stack[t.stack.len() - 1]
+        t.stack.remove(t.stack.len() - 1) ?? 0
+        t.stacked[m] = false
+        component.push(m)
+        if m == v { break }
+    }
+    for m in component {
+        for d in g.deps[m] {
+            if !emitted[d] && !component.contains(d) { return }
+        }
+    }
+    for m in component {
+        t.eligible[m] = true
+    }
+}
+
+/// The members of dependency cycles that wait on nothing outside themselves.
+priv fn cycle_members(g: ReleaseGraph, emitted: [bool]) -> Vec<bool> {
+    let t = Tarjan {}
+    for _ in g.names {
+        t.index.push(.None)
+        t.low.push(0)
+        t.stacked.push(false)
+        t.eligible.push(false)
+    }
+    for v in 0..g.names.len() {
+        if !emitted[v] && t.index[v].is_none() { tarjan_visit(g, emitted, mut t, v) }
+    }
+    t.eligible
+}
+
+priv fn break_cycle(g: ReleaseGraph, emitted: [bool]) -> Option<u64> {
+    let members = cycle_members(g, emitted)
+    let any = members.contains(true)
+    let best: Option<u64> = .None
+    let best_blocked: i64 = -1
+    for v in 0..g.names.len() {
+        if (any && !members[v]) || emitted[v] { continue }
+        let blocked: i64 = 0
+        for d in g.dependents[v] {
+            if !emitted[d] { blocked = blocked + 1 }
+        }
+        if blocked <= best_blocked { continue }
+        best = .Some(v)
+        best_blocked = blocked
+    }
+    best
+}
+
+/// The publish order of `packages`: dependencies before dependents, `devDependencies` and
+/// packages outside the set ignored, cycles broken by forcing the package that unblocks most.
+priv fn order_for_release(packages: [Package]) -> ReleaseOrder {
+    let g = release_graph(packages)
+    let remaining: Vec<u64> = []
+    let emitted: Vec<bool> = []
+    let ready: Vec<str> = []
+    for i in 0..g.names.len() {
+        remaining.push(g.deps[i].len())
+        emitted.push(false)
+        if g.deps[i].is_empty() { ready.push(g.names[i].clone()) }
+    }
+    let order = ReleaseOrder {}
+    loop {
+        if order.ordered.len() >= g.names.len() { break }
+        if ready.is_empty() {
+            let .Some(forced) = break_cycle(g, emitted) else { break }
+            order.cycle.push(g.names[forced].clone())
+            enqueue(mut ready, g.names[forced])
+        }
+        let name = shift(mut ready)
+        let .Some(v) = index_of(g.names, name) else { continue }
+        if emitted[v] { continue }
+        emitted[v] = true
+        order.ordered.push(name.clone())
+        for d in g.dependents[v] {
+            if emitted[d] { continue }
+            remaining[d] = remaining[d] - 1
+            if remaining[d] == 0 { enqueue(mut ready, g.names[d]) }
+        }
+    }
+    order
+}

@@ -1,0 +1,300 @@
+=== sis check --json
+{
+  "packages": [
+    {
+      "name": "b",
+      "version": "1.0.0"
+    },
+    {
+      "name": "a",
+      "version": "1.0.0"
+    }
+  ],
+  "release": {
+    "errors": [],
+    "packages": [],
+    "releasable": false
+  },
+  "root": {
+    "name": "fixture-root",
+    "version": "0.0.0"
+  },
+  "stones": []
+}
+
+=== sis check
+Root package: fixture-root@0.0.0
+
+Packages:
+ • b@1.0.0
+ • a@1.0.0
+
+Sisyphus check complete.
+
+=== sis check --json
+{
+  "packages": [
+    {
+      "name": "b",
+      "version": "1.0.0"
+    },
+    {
+      "name": "a",
+      "version": "1.0.0"
+    }
+  ],
+  "release": {
+    "errors": [],
+    "packages": [
+      {
+        "bump": "minor",
+        "name": "a",
+        "newVersion": "1.1.0",
+        "version": "1.0.0"
+      },
+      {
+        "bump": "patch",
+        "name": "b",
+        "newVersion": "1.0.1",
+        "version": "1.0.0"
+      }
+    ],
+    "releasable": true
+  },
+  "root": {
+    "name": "fixture-root",
+    "version": "0.0.0"
+  },
+  "stones": [
+    {
+      "id": "0001-aaaaaaaa",
+      "message": "feat: a",
+      "packages": [
+        {
+          "bump": "minor",
+          "name": "a",
+          "newVersion": "1.1.0",
+          "version": "1.0.0"
+        }
+      ]
+    },
+    {
+      "id": "0002-bbbbbbbb",
+      "message": "fix: b",
+      "packages": [
+        {
+          "bump": "patch",
+          "name": "b",
+          "newVersion": "1.0.1",
+          "version": "1.0.0"
+        }
+      ]
+    }
+  ]
+}
+
+=== sis check
+Root package: fixture-root@0.0.0
+
+Packages:
+ • b@1.0.0
+ • a@1.0.0
+
+Stones:
+
+Stone: 0001-aaaaaaaa
+Message: feat: a
+Packages:
+  ✨ a@1.1.0 (minor)
+
+Stone: 0002-bbbbbbbb
+Message: fix: b
+Packages:
+  🐛 b@1.0.1 (patch)
+
+Combined release:
+  ✨ a@1.1.0 (minor)
+  🐛 b@1.0.1 (patch)
+
+Sisyphus check complete.
+
+=== sis check --json
+{
+  "packages": [
+    {
+      "name": "b",
+      "version": "1.0.0"
+    },
+    {
+      "name": "a",
+      "version": "1.0.0"
+    }
+  ],
+  "release": {
+    "errors": [
+      "Pending stones reference unknown packages: zz"
+    ],
+    "packages": [],
+    "releasable": false
+  },
+  "root": {
+    "name": "fixture-root",
+    "version": "0.0.0"
+  },
+  "stones": [
+    {
+      "id": "0001-aaaaaaaa",
+      "message": "feat: a",
+      "packages": [
+        {
+          "bump": "minor",
+          "name": "a",
+          "newVersion": "1.1.0",
+          "version": "1.0.0"
+        }
+      ]
+    },
+    {
+      "id": "0002-bbbbbbbb",
+      "message": "fix: b",
+      "packages": [
+        {
+          "bump": "patch",
+          "name": "b",
+          "newVersion": "1.0.1",
+          "version": "1.0.0"
+        }
+      ]
+    },
+    {
+      "id": "0003-cccccccc",
+      "invalid": "Pending stones reference unknown packages: zz",
+      "message": "fix: unknown",
+      "packages": []
+    }
+  ]
+}
+
+=== sis check
+Root package: fixture-root@0.0.0
+
+Packages:
+ • b@1.0.0
+ • a@1.0.0
+
+Stones:
+
+Stone: 0001-aaaaaaaa
+Message: feat: a
+Packages:
+  ✨ a@1.1.0 (minor)
+
+Stone: 0002-bbbbbbbb
+Message: fix: b
+Packages:
+  🐛 b@1.0.1 (patch)
+
+Stone: 0003-cccccccc
+Message: fix: unknown
+Packages:
+  invalid: Pending stones reference unknown packages: zz
+
+Combined release:
+  Pending stones reference unknown packages: zz
+
+Sisyphus check complete.
+
+=== sis check --json
+{
+  "packages": [
+    {
+      "name": "b",
+      "version": "1.0.0"
+    },
+    {
+      "name": "a",
+      "version": "1.0.0"
+    }
+  ],
+  "release": {
+    "errors": [
+      "Pending stones conflict and cannot be released together",
+      "Package a is requested as both a snapshot and a minor release"
+    ],
+    "packages": [],
+    "releasable": false
+  },
+  "root": {
+    "name": "fixture-root",
+    "version": "0.0.0"
+  },
+  "stones": [
+    {
+      "id": "0001-aaaaaaaa",
+      "message": "feat: a",
+      "packages": [
+        {
+          "bump": "minor",
+          "name": "a",
+          "newVersion": "1.1.0",
+          "version": "1.0.0"
+        }
+      ]
+    },
+    {
+      "id": "0002-bbbbbbbb",
+      "message": "fix: b",
+      "packages": [
+        {
+          "bump": "patch",
+          "name": "b",
+          "newVersion": "1.0.1",
+          "version": "1.0.0"
+        }
+      ]
+    },
+    {
+      "id": "0003-cccccccc",
+      "message": "chore: snap",
+      "packages": [
+        {
+          "bump": "snapshot",
+          "name": "a",
+          "newVersion": "0.0.0-nightly-<stamp>",
+          "version": "1.0.0"
+        }
+      ]
+    }
+  ]
+}
+
+=== sis check
+Root package: fixture-root@0.0.0
+
+Packages:
+ • b@1.0.0
+ • a@1.0.0
+
+Stones:
+
+Stone: 0001-aaaaaaaa
+Message: feat: a
+Packages:
+  ✨ a@1.1.0 (minor)
+
+Stone: 0002-bbbbbbbb
+Message: fix: b
+Packages:
+  🐛 b@1.0.1 (patch)
+
+Stone: 0003-cccccccc
+Message: chore: snap
+Packages:
+  📸 a@0.0.0-nightly-<stamp> (snapshot)
+
+Combined release:
+  Pending stones conflict and cannot be released together
+  Package a is requested as both a snapshot and a minor release
+
+Sisyphus check complete.
+

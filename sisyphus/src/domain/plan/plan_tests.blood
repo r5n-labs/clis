@@ -1,0 +1,90 @@
+namespace sisyphus
+
+priv fn planned(prediction: Prediction) -> Vec<str> {
+    match prediction {
+        .Planned(list) => {
+            let out: Vec<str> = []
+            for b in list {
+                out.push("${bump_name(b.bump)} ${b.pkg.name} ${b.pkg.version} -> ${b.new_version}")
+            }
+            out
+        },
+        .Invalid(message) => ["invalid: $message"],
+    }
+}
+
+priv fn predicted(s: Stone, packages: [Package], ignore: [str]) -> Vec<str> {
+    provide { FixedWall(TEST_WALL_NS) } {
+        let r = try predict_stone_versions(s, packages, ignore, all_kinds())
+        match r {
+            .Ok(p) => planned(p),
+            .Err(f) => ["fault: ${f.message}"],
+        }
+    }
+}
+
+priv fn plain_packages(names: [str]) -> Vec<Package> {
+    let out: Vec<Package> = []
+    for n in names {
+        out.push(gpkg(n, "1.0.0", []))
+    }
+    out
+}
+
+priv fn core_stone() -> Stone {
+    let c = stone_commit("abc1234", "core", .None, "fix", .None, "fix: core", ["@app/core"])
+    Stone { id: "0001-aaaaaaaa", message: "a", description: .Some("Why core changed"), commits: [c], patch: ["@app/core", "@internal/x"] }
+}
+
+test "graph: stripIgnoredFromStones strips only ignored packages and reports them once" {
+    let cli = Stone { id: "0002-bbbbbbbb", message: "b", dependency: ["@internal/x"], minor: ["@app/cli"] }
+    let plan = strip_ignored_from_stones([core_stone(), cli.clone()], ["@internal/*"])
+    assert plan.skipped == ["@internal/x"]
+    let expected_core = core_stone()
+    expected_core.patch = ["@app/core"]
+    let expected_cli = cli.clone()
+    expected_cli.dependency = []
+    assert stone_text(plan.stones[0]) == stone_text(expected_core) && stone_text(plan.stones[1]) == stone_text(expected_cli)
+    let same = strip_ignored_from_stones([core_stone(), cli.clone()], [])
+    assert same.skipped.is_empty() && stone_text(same.stones[0]) == stone_text(core_stone()) && stone_text(same.stones[1]) == stone_text(cli)
+}
+
+test "graph: explainEmptyRelease names unknown packages that are not ignored, else ignored-only" {
+    let merged = Stone { id: "m", message: "m", patch: ["@app/gone", "@internal/x"] }
+    let reason = explain_empty_release(merged, plain_packages(["@app/core"]), ["@internal/*"])
+    assert reason is .UnknownPackages(names) && names == ["@app/gone"]
+    let ignored = Stone { id: "m", message: "m", patch: ["@internal/x"] }
+    assert explain_empty_release(ignored, plain_packages(["@app/core"]), ["@internal/*"]) is .IgnoredOnly
+}
+
+test "graph: predictStoneVersions reports unknown packages and invalid versions instead of failing" {
+    let mixed = Stone { id: "m", message: "m", patch: ["@app/core", "@app/gone"] }
+    assert predicted(mixed, plain_packages(["@app/core"]), []) == ["invalid: Pending stones reference unknown packages: @app/gone"]
+    let bad = Stone { id: "m", message: "m", patch: ["@app/bad"] }
+    let got = predicted(bad, [gpkg("@app/bad", "not-a-version", [])], [])
+    assert got.len() == 1 && got[0].starts_with("invalid: ") && got[0].contains("not-a-version")
+}
+
+test "graph: predictStoneVersions graduates prerelease dependents or continues their channel" {
+    let packages = [gpkg("@app/core", "1.0.0-beta.0", []), gpkg("@app/cli", "1.0.0-beta.0", [("dependencies", "@app/core", "workspace:^")])]
+    let s = Stone { id: "m", message: "m", dependency: ["@app/cli"], patch: ["@app/core"] }
+    assert predicted(s, packages, []) == ["patch @app/core 1.0.0-beta.0 -> 1.0.0", "dependency @app/cli 1.0.0-beta.0 -> 1.0.0"]
+    let alone = Stone { id: "m", message: "m", dependency: ["@app/cli"] }
+    assert predicted(alone, [gpkg("@app/cli", "1.0.0-beta.0", [])], []) == ["dependency @app/cli 1.0.0-beta.0 -> 1.0.0-beta.1"]
+}
+
+test "graph: predictStoneVersions strips ignored packages before predicting" {
+    let packages = [gpkg("@app/core", "1.0.0", []), gpkg("@internal/x", "2.0.0", [])]
+    let s = Stone { id: "m", message: "m", patch: ["@app/core", "@internal/x"] }
+    assert predicted(s, packages, ["@internal/*"]) == ["patch @app/core 1.0.0 -> 1.0.1"]
+}
+
+test "graph: a commit group becomes stone data with its dependents and the release tag" {
+    provide { FixedWall(TEST_WALL_NS) } {
+        let c = stone_commit("abc1234", "add", .None, "feat", .None, "feat: add", ["@app/a"])
+        let group = CommitGroup { message: "Features", bump: .Minor, packages: ["@app/a"], commits: [c] }
+        let s = group_stone(group, chain("workspace:*"), DependentsOptions { kinds: all_kinds(), tag: .Some("beta") })?
+        assert s.minor == ["@app/a"] && s.dependency == ["@app/b", "@app/c"] && s.message == "Features"
+        assert s.tag == .Some("beta") && s.commits.len() == 1 && s.patch.is_empty()
+    }
+}

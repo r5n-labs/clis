@@ -1,0 +1,404 @@
+{
+  "approvals": [],
+  "attempts": 0,
+  "base": "c05a005e729e5e95b2c5cc6757fc640ea47017c9",
+  "contractHash": "fb372a418ed05ee90bbcf9944e2b1b391da3bd8cadd522e95a3e0b8a58d18a52",
+  "evidence": [
+    {
+      "at": "2026-12-24T00:51:11.690Z",
+      "gates": [
+        {
+          "checks": [],
+          "details": [],
+          "gate": "artifact",
+          "ok": true,
+          "summary": ".ari/designs/keep-actions-write-away-from-the-release-pr.md has 5429 bytes, 7 required sections filled, 3 criteria traced"
+        },
+        {
+          "checks": [
+            {
+              "command": "claude -p {prompt} --tools Read,Grep,Glob --permission-mode dontAsk --strict-mcp-config --model opus",
+              "durationMs": 72937,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "review:claude",
+              "ok": true,
+              "outputSha256": "7c7cd6c38e377cb56d2c8b3671492a844d3d368c305a067865e0ee67ad191f1e",
+              "outputTail": "{\"verdict\":\"pass\",\"findings\":[{\"severity\":\"minor\",\"file\":\".ari/tasks/keep-actions-write-away-from-the-release-pr.md\",\"line\":9,\"summary\":\"AC-1 writes the dispatch-ci condition in shorthand: needs.release-pr.outputs.status == 'created' || 'updated'. Copied literally into the job's `if`, that expression is always truthy, so CI would also be dispatched when the roll reports `skipped`. The design's prose (only on `created` or `updated`) gives the right meaning. The implementation and the pinned test must compare the output twice: needs.release-pr.outputs.status == 'created' || needs.release-pr.outputs.status == 'updated'.\"},{\"severity\":\"info\",\"file\":\"tools/scripts/workflows.test.ts\",\"line\":471,\"summary\":\"The file has 989 lines and `lint:size` fails above 1000. Removing the duplicate 'serialises updates' test, as the design plans, frees about 5 lines, which leaves room for roughly 16 new ones. The removal loses no coverage: the release PR concurrency block is pinned at line 396 and the `sis roll --pr --json` call at line 454. The new assertions for permissions, job output, `needs`, the missing checkout and setup steps, and the CI concurrency block must fit in that space.\"}]}",
+              "timedOut": false
+            }
+          ],
+          "details": [
+            "minor .ari/tasks/keep-actions-write-away-from-the-release-pr.md:9: AC-1 writes the dispatch-ci condition in shorthand: needs.release-pr.outputs.status == 'created' || 'updated'. Copied literally into the job's `if`, that expression is always truthy, so CI would also be dispatched when the roll reports `skipped`. The design's prose (only on `created` or `updated`) gives the right meaning. The implementation and the pinned test must compare the output twice: needs.release-pr.outputs.status == 'created' || needs.release-pr.outputs.status == 'updated'.",
+            "info tools/scripts/workflows.test.ts:471: The file has 989 lines and `lint:size` fails above 1000. Removing the duplicate 'serialises updates' test, as the design plans, frees about 5 lines, which leaves room for roughly 16 new ones. The removal loses no coverage: the release PR concurrency block is pinned at line 396 and the `sis roll --pr --json` call at line 454. The new assertions for permissions, job output, `needs`, the missing checkout and setup steps, and the CI concurrency block must fit in that space."
+          ],
+          "gate": "review",
+          "ok": true,
+          "summary": "the review agent claude passed the change"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "0 changed files inside the scope"
+        }
+      ],
+      "stage": "design",
+      "testHashes": {
+        "tools/scripts/repository-guide.test.ts": "7eda5459bc160f8a583d251d71dd26c8408b3a9e135d90056b82a0cc5634ec91",
+        "tools/scripts/workflows.test.ts": "382515f1213c4bfd923c929f530fe2fbb58e69b81cbe35c9b9f4207db40bcdb7"
+      },
+      "treeHash": "3fc7cfc56052675651c38fc4dff971a392f570b2"
+    },
+    {
+      "at": "2026-12-24T00:52:02.407Z",
+      "gates": [
+        {
+          "checks": [],
+          "details": [],
+          "gate": "criteria",
+          "ok": true,
+          "summary": "3 criteria bound to existing checks"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun test tools/scripts/workflows.test.ts --timeout 30000",
+              "durationMs": 14170,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "workflows",
+              "ok": true,
+              "outputSha256": "54486024732ba3dd3d846ef27c7b58427055a2bdb03edd3bc821790310d8f7e4",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n\n 82 pass\n 0 fail\n 319 expect() calls\nRan 82 tests across 1 file. [14.15s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test tools/scripts/repository-guide.test.ts --timeout 30000",
+              "durationMs": 50,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "guides",
+              "ok": true,
+              "outputSha256": "f11a7f286072c102d20e6b9529741405345c59f3d75cf7f575b59f9151e49287",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n\n 14 pass\n 0 fail\n 61 expect() calls\nRan 14 tests across 1 file. [31.00ms]",
+              "timedOut": false
+            },
+            {
+              "command": "grep -q '^  dispatch-ci:' .github/workflows/release-pr.yml && grep -q 'needs: release-pr' .github/workflows/release-pr.yml",
+              "durationMs": 39,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "scopes",
+              "ok": true,
+              "outputSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "outputTail": "",
+              "timedOut": false
+            },
+            {
+              "command": "grep -q 'group: ci-${{ github.event_name }}-' .github/workflows/ci.yml",
+              "durationMs": 9,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "concurrency",
+              "ok": true,
+              "outputSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "outputTail": "",
+              "timedOut": false
+            },
+            {
+              "command": "grep -q 'ci-workflow_dispatch-refs/heads/sisyphus/release' .github/AGENTS.md && grep -q 'dispatch-ci' .github/AGENTS.md",
+              "durationMs": 21,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "guide",
+              "ok": true,
+              "outputSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "outputTail": "",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "checks",
+          "ok": true,
+          "summary": "5 of 5 checks passed"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun check",
+              "durationMs": 390,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[0]",
+              "ok": true,
+              "outputSha256": "9287ddd875fe2a5ac07778a0828844b83e938f51adb0a9bbad300a1997b952fe",
+              "outputTail": "note: tsconfig.json has no files of its own. Checked the projects it references, like tsc -b.\n✓ No type errors in 1,640 files across 7 projects [725.05ms]",
+              "timedOut": false
+            },
+            {
+              "command": "bun biome check tools",
+              "durationMs": 556,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[1]",
+              "ok": true,
+              "outputSha256": "8da2b954b4224b06ad839a5523e818cb3eedd5e0e4d3fbf219e1a2175261bb7a",
+              "outputTail": "Checked 40 files in 420ms. No fixes applied.",
+              "timedOut": false
+            },
+            {
+              "command": "bun run lint:size",
+              "durationMs": 326,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[2]",
+              "ok": true,
+              "outputSha256": "0e3c49843908a4f695e961fb3062675c9445ad66a7a56258c66e94205b8d536a",
+              "outputTail": "$ bun tools/scripts/check-file-size.ts\nChecked 1392 tracked TypeScript files; none exceeds 1000 lines.",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "invariants",
+          "ok": true,
+          "summary": "3 of 3 invariants passed"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "5 changed files inside the scope"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "locked",
+          "ok": true,
+          "summary": "0 locked files unchanged"
+        }
+      ],
+      "stage": "implement",
+      "testHashes": {
+        "tools/scripts/repository-guide.test.ts": "c3ae5871febd8b929b5d1d5badb528b219f16881c45fc3ee9040ccf1957fe2d2",
+        "tools/scripts/workflows.test.ts": "5a15f60bc2e1ff64d1891ca1ba5062696dec9b4e8144d35ef5df675a158c152e"
+      },
+      "treeHash": "0a0fa05b13cebe5130532700f2f037baa7e68c1e"
+    },
+    {
+      "at": "2026-12-24T00:53:47.139Z",
+      "gates": [
+        {
+          "checks": [
+            {
+              "command": "claude -p {prompt} --tools Read,Grep,Glob --permission-mode dontAsk --strict-mcp-config --model opus",
+              "durationMs": 31740,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "review:claude",
+              "ok": true,
+              "outputSha256": "80dfde87518edea9cf6f6b325528f53b3432d14577434c97d6ce250ab66a0583",
+              "outputTail": "{\"verdict\":\"pass\",\"findings\":[{\"severity\":\"info\",\"file\":\"tools/scripts/workflows.test.ts\",\"line\":998,\"summary\":\"The file is now 998 lines long, two short of the 1000-line limit that `bun run lint:size` enforces. It passes, but the next workflow test will need the file split, for example by moving the release PR or Ariadne Verify tests into their own file.\"}]}",
+              "timedOut": false
+            }
+          ],
+          "details": [
+            "info tools/scripts/workflows.test.ts:998: The file is now 998 lines long, two short of the 1000-line limit that `bun run lint:size` enforces. It passes, but the next workflow test will need the file split, for example by moving the release PR or Ariadne Verify tests into their own file."
+          ],
+          "gate": "review",
+          "ok": true,
+          "summary": "the review agent claude passed the change"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun test tools/scripts/workflows.test.ts --timeout 30000",
+              "durationMs": 13933,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "workflows",
+              "ok": true,
+              "outputSha256": "7aa848a606be8db6451ef7f6778a9d98d88b1dba689ac8928831d061394bb7b6",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n\n 82 pass\n 0 fail\n 319 expect() calls\nRan 82 tests across 1 file. [13.91s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test tools/scripts/repository-guide.test.ts --timeout 30000",
+              "durationMs": 42,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "guides",
+              "ok": true,
+              "outputSha256": "896bd6f648eec2db28a848d160c2b26341b8f09fa98300e1290de3ae0a6f58ef",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n\n 14 pass\n 0 fail\n 61 expect() calls\nRan 14 tests across 1 file. [18.00ms]",
+              "timedOut": false
+            },
+            {
+              "command": "grep -q '^  dispatch-ci:' .github/workflows/release-pr.yml && grep -q 'needs: release-pr' .github/workflows/release-pr.yml",
+              "durationMs": 24,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "scopes",
+              "ok": true,
+              "outputSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "outputTail": "",
+              "timedOut": false
+            },
+            {
+              "command": "grep -q 'group: ci-${{ github.event_name }}-' .github/workflows/ci.yml",
+              "durationMs": 12,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "concurrency",
+              "ok": true,
+              "outputSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "outputTail": "",
+              "timedOut": false
+            },
+            {
+              "command": "grep -q 'ci-workflow_dispatch-refs/heads/sisyphus/release' .github/AGENTS.md && grep -q 'dispatch-ci' .github/AGENTS.md",
+              "durationMs": 18,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "guide",
+              "ok": true,
+              "outputSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "outputTail": "",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "checks",
+          "ok": true,
+          "summary": "5 of 5 checks passed"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun check",
+              "durationMs": 224,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[0]",
+              "ok": true,
+              "outputSha256": "dff9a78cf1cc882500660248b0db6abc6ee7d51c0b7066b21e4f52deac49a245",
+              "outputTail": "note: tsconfig.json has no files of its own. Checked the projects it references, like tsc -b.\n✓ No type errors in 1,640 files across 7 projects [372.16ms]",
+              "timedOut": false
+            },
+            {
+              "command": "bun biome check tools",
+              "durationMs": 492,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[1]",
+              "ok": true,
+              "outputSha256": "bf6b86896c56dba2024a13be0a222c1866a88c50104bd5daef2c5d33f1da9316",
+              "outputTail": "Checked 40 files in 349ms. No fixes applied.",
+              "timedOut": false
+            },
+            {
+              "command": "bun run lint:size",
+              "durationMs": 225,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[2]",
+              "ok": true,
+              "outputSha256": "0e3c49843908a4f695e961fb3062675c9445ad66a7a56258c66e94205b8d536a",
+              "outputTail": "$ bun tools/scripts/check-file-size.ts\nChecked 1392 tracked TypeScript files; none exceeds 1000 lines.",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "invariants",
+          "ok": true,
+          "summary": "3 of 3 invariants passed"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "5 changed files inside the scope"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "locked",
+          "ok": true,
+          "summary": "0 locked files unchanged"
+        }
+      ],
+      "stage": "review",
+      "testHashes": {
+        "tools/scripts/repository-guide.test.ts": "c3ae5871febd8b929b5d1d5badb528b219f16881c45fc3ee9040ccf1957fe2d2",
+        "tools/scripts/workflows.test.ts": "5a15f60bc2e1ff64d1891ca1ba5062696dec9b4e8144d35ef5df675a158c152e"
+      },
+      "treeHash": "0a0fa05b13cebe5130532700f2f037baa7e68c1e"
+    }
+  ],
+  "gatesHash": "8df452e3eacb7c84eaedfe04a1f297cb4f01dfcbb823373de3783173e1972122",
+  "history": [
+    {
+      "at": "2026-12-24T00:46:27.976Z",
+      "by": null,
+      "detail": null,
+      "stage": null,
+      "type": "created"
+    },
+    {
+      "at": "2026-12-24T00:48:27.387Z",
+      "by": null,
+      "detail": null,
+      "stage": null,
+      "type": "ready"
+    },
+    {
+      "at": "2026-12-24T00:48:33.964Z",
+      "by": null,
+      "detail": "c05a005e729e5e95b2c5cc6757fc640ea47017c9",
+      "stage": null,
+      "type": "started"
+    },
+    {
+      "at": "2026-12-24T00:51:11.690Z",
+      "by": null,
+      "detail": null,
+      "stage": "design",
+      "type": "advanced"
+    },
+    {
+      "at": "2026-12-24T00:52:02.407Z",
+      "by": null,
+      "detail": null,
+      "stage": "implement",
+      "type": "advanced"
+    },
+    {
+      "at": "2026-12-24T00:53:47.139Z",
+      "by": null,
+      "detail": null,
+      "stage": "review",
+      "type": "done"
+    }
+  ],
+  "id": "keep-actions-write-away-from-the-release-pr",
+  "journalStats": {
+    "check": 3,
+    "done": 3,
+    "failedAttempts": 0,
+    "foldedDigest": 265278389782263
+  },
+  "knowledgeUsed": [],
+  "lastFailure": null,
+  "lockHashes": {},
+  "notes": [],
+  "question": null,
+  "stage": 2,
+  "stageTestHashes": {
+    "tools/scripts/repository-guide.test.ts": "c3ae5871febd8b929b5d1d5badb528b219f16881c45fc3ee9040ccf1957fe2d2",
+    "tools/scripts/workflows.test.ts": "5a15f60bc2e1ff64d1891ca1ba5062696dec9b4e8144d35ef5df675a158c152e"
+  },
+  "status": "done"
+}

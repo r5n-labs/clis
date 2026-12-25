@@ -1,0 +1,239 @@
+namespace sisyphus
+
+priv const FAKE_START: str = "ps:Mon Jan  1 00:00:00 2024"
+
+priv fn test_subject() -> LockSubject {
+    LockSubject { held_by: "Release ledger is locked by another process", name: "release ledger lock" }
+}
+
+/// What taking the lock gave: `ok`, the held message, or `fault: <message>`.
+priv fn try_lock(path: str, own: OwnProcess) -> str needs { std.sys.Fs, std.sys.Process, std.sys.Random, std.sys.Clock, Child } {
+    try {
+        let lock = acquire_file_lock(path, test_subject(), own)?
+        release_file_lock(lock)?
+        "ok"
+    } catch {
+        LockHeld { message } => message.clone(),
+        clikit.Fault { message, .. } => "fault: $message",
+    }
+}
+
+/// The pid of a process that has already exited.
+priv fn dead_pid() -> u64 needs { std.sys.Process, Child } fails { clikit.Fault } {
+    let cmd = std.sys.command("sh")
+    cmd.args.push("-c")
+    cmd.args.push("echo $$$$")
+    cmd.env = Child.env()
+    let out = std.sys.Process.run_status(cmd) catch {
+        std.sys.IoError { kind, .. } => fail clikit.fault("Error", "sh failed: ${kind.message()}", ""),
+    }
+    std.text.parse_u64(js_trim(out.stdout)) ?? 0
+}
+
+priv fn metadata_of(pid: u64, hostname: str, started: str) -> LockMetadata {
+    LockMetadata { acquired_at: "2026-01-01T00:00:00.000Z", hostname: hostname.clone(), owner_id: "0f8fad5b-d9cb-469f-a165-70867728950e", pid, process_started_at: started.clone() }
+}
+
+/// `identity` as a later process with the same pid would have it: of the same kind and well formed,
+/// with another start. A `linux` identity keeps its boot id and gets another tick count.
+priv fn restarted_identity(identity: str) -> str {
+    if identity.starts_with("ps:") { "$identity later" } else { "${identity}1" }
+}
+
+/// Leaves a lock as a crashed holder would: the owner sidecar hard-linked to the lock path.
+priv fn plant_lock(lock_path: str, m: LockMetadata) needs { std.sys.Fs } fails { std.sys.IoError } {
+    let owner = "$lock_path.${m.owner_id}.owner"
+    put(owner, metadata_json(m))?
+    std.sys.Fs.link_os(os_path(owner), os_path(lock_path))?
+}
+
+priv fn entries_in(dir: str) -> Vec<str> needs { std.sys.Fs } {
+    let out: Vec<str> = []
+    for e in std.sys.Fs.list(dir) ?? [] {
+        out.push(e.name.clone())
+    }
+    out
+}
+
+test "lock: a file lock is a private owner sidecar linked to the lock path and is removed on release" {
+    provide { std.sys.Host } {
+        provide { Child.Fixed(git_test_env()) } {
+            let t = std.r#test.TempDir.with_prefix("sis-lock")?
+            defer std.r#test.TempDir.close_quiet(move t)
+            let dir = t.path()
+            let own = own_process()?
+            assert own.started_at is .Some(id) && is_process_identity(id) && own.pid == std.sys.Process.pid().to_u64()
+            let path = "$dir/.write.lock"
+            let lock = acquire_file_lock(path, test_subject(), own)?
+            let lock_stat = std.sys.Fs.stat(path)?
+            let owner_stat = std.sys.Fs.stat(lock.owner_path)?
+            assert same_file(lock_stat, owner_stat) && (owner_stat.mode & 511) == 384
+            assert lock.owner_path.starts_with("$path.") && lock.owner_path.ends_with(".owner") && is_owner_id(lock.metadata.owner_id)
+            let text = file_text(path)
+            assert text.starts_with("{\"acquiredAt\":\"") && text.contains("\",\"hostname\":") && text.ends_with(",\"schemaVersion\":2}\n")
+            assert parse_metadata(text) is .Some(m) && same_metadata(m, lock.metadata) && is_canonical_timestamp(m.acquired_at)
+            release_file_lock(lock)?
+            assert entries_in(dir).is_empty()
+        }
+    }
+}
+
+test "lock: the holder's own process counts as a live owner" {
+    provide { std.sys.Host } {
+        provide { Child.Fixed(git_test_env()) } {
+            let t = std.r#test.TempDir.with_prefix("sis-lock-live")?
+            defer std.r#test.TempDir.close_quiet(move t)
+            let path = "${t.path()}/.write.lock"
+            let own = own_process()?
+            let lock = acquire_file_lock(path, test_subject(), own)?
+            assert try_lock(path, own) == "Release ledger is locked by another process at $path: lock owner is still live (pid ${own.pid} on ${own.hostname})"
+            release_file_lock(lock)?
+            assert try_lock(path, own) == "ok"
+        }
+    }
+}
+
+test "lock: a lock whose owner exited or whose pid was reused is recovered" {
+    provide { std.sys.Host } {
+        provide { Child.Fixed(git_test_env()) } {
+            let t = std.r#test.TempDir.with_prefix("sis-lock-dead")?
+            defer std.r#test.TempDir.close_quiet(move t)
+            let dir = t.path()
+            let own = own_process()?
+            let path = "$dir/.write.lock"
+            plant_lock(path, metadata_of(dead_pid()?, own.hostname, FAKE_START))?
+            assert try_lock(path, own) == "ok" && entries_in(dir).is_empty()
+            let started: str = own.started_at ?? ""
+            plant_lock(path, metadata_of(own.pid, own.hostname, restarted_identity(started)))?
+            assert try_lock(path, own) == "ok" && entries_in(dir).is_empty()
+        }
+    }
+}
+
+test "lock: locks from another host, with malformed metadata or incomplete ownership are refused" {
+    provide { std.sys.Host } {
+        provide { Child.Fixed(git_test_env()) } {
+            let t = std.r#test.TempDir.with_prefix("sis-lock-held")?
+            defer std.r#test.TempDir.close_quiet(move t)
+            let dir = t.path()
+            let own = own_process()?
+            let prefix = "Release ledger is locked by another process at $dir/"
+            let other = "$dir/other.lock"
+            plant_lock(other, metadata_of(4242, "other.example", FAKE_START))?
+            assert try_lock(other, own) == "${prefix}other.lock: lock owner is on an unknown host other.example (pid 4242)"
+            put("$dir/malformed.lock", "{\"pid\":1}")?
+            assert try_lock("$dir/malformed.lock", own) == "${prefix}malformed.lock: lock metadata is malformed"
+            put("$dir/orphan.lock", metadata_json(metadata_of(4242, own.hostname, FAKE_START)))?
+            assert try_lock("$dir/orphan.lock", own) == "${prefix}orphan.lock: stale lock ownership is incomplete"
+            put("$dir/orphan.lock.0f8fad5b-d9cb-469f-a165-70867728950e.claim", "")?
+            assert try_lock("$dir/orphan.lock", own) == "${prefix}orphan.lock: stale lock recovery is incomplete (claim $dir/orphan.lock.0f8fad5b-d9cb-469f-a165-70867728950e.claim remains; remove both after verifying the owner process is dead)"
+            put("$dir/mismatch.lock", metadata_json(metadata_of(4242, own.hostname, FAKE_START)))?
+            put("$dir/mismatch.lock.0f8fad5b-d9cb-469f-a165-70867728950e.owner", metadata_json(metadata_of(4243, own.hostname, FAKE_START)))?
+            assert try_lock("$dir/mismatch.lock", own) == "${prefix}mismatch.lock: stale lock ownership is invalid"
+            std.sys.Fs.make_dir_all("$dir/dir.lock")?
+            assert try_lock("$dir/dir.lock", own).starts_with("fault: Failed to inspect release ledger lock at $dir/dir.lock") || try_lock("$dir/dir.lock", own) == "${prefix}dir.lock: lock owner is unknown"
+        }
+    }
+}
+
+test "lock: an unlinked copy of a dead owner's lock is recovered as stale" {
+    provide { std.sys.Host } {
+        provide { Child.Fixed(git_test_env()) } {
+            let t = std.r#test.TempDir.with_prefix("sis-lock-copy")?
+            defer std.r#test.TempDir.close_quiet(move t)
+            let dir = t.path()
+            let own = own_process()?
+            let m = metadata_of(4242, own.hostname, FAKE_START)
+            put("$dir/copy.lock", metadata_json(m))?
+            put("$dir/copy.lock.${m.owner_id}.owner", metadata_json(m))?
+            assert try_lock("$dir/copy.lock", own) == "ok" && entries_in(dir).is_empty()
+        }
+    }
+}
+
+test "lock: release refuses when the lock changed owner or ownership" {
+    provide { std.sys.Host } {
+        provide { Child.Fixed(git_test_env()) } {
+            let t = std.r#test.TempDir.with_prefix("sis-lock-release")?
+            defer std.r#test.TempDir.close_quiet(move t)
+            let path = "${t.path()}/.write.lock"
+            let own = own_process()?
+            let lock = acquire_file_lock(path, test_subject(), own)?
+            let changed = lock.metadata.clone()
+            changed.owner_id = "0f8fad5b-d9cb-469f-a165-70867728950e"
+            let fd: std.os.Fd = std.sys.Fs.open(path, .Truncate)?
+            let w = try std.sys.Fs.write_all(fd, std.bytes.of_str(metadata_json(changed)))
+            std.sys.Fs.close_quiet(move fd)
+            w?
+            assert fault_of(try release_file_lock(lock)).message == "Failed to release the release ledger lock: owner identity changed"
+            std.sys.Fs.remove(path)?
+            put(path, metadata_json(lock.metadata))?
+            assert fault_of(try release_file_lock(lock)).message == "Failed to release the release ledger lock: ownership changed"
+            assert !(std.sys.Fs.exists(lock.owner_path)?)
+            std.sys.Fs.remove(path)?
+            assert fault_of(try release_file_lock(lock)).message == "Failed to release the release ledger lock: ownership record is missing"
+        }
+    }
+}
+
+test "lock: the identity of a reused pid is well formed, of the same kind and another start" {
+    let boot = "linux:0f8fad5b-d9cb-469f-a165-70867728950e:"
+    for id in ["${boot}123", FAKE_START] {
+        let later = restarted_identity(id)
+        assert is_process_identity(later) && later != id
+        assert later.split(":")[0] == id.split(":")[0]
+        assert parse_metadata(metadata_json(metadata_of(1, "host", later))) is .Some(m) && m.process_started_at == later
+    }
+    assert restarted_identity("${boot}123").starts_with(boot)
+}
+
+test "lock: process identities follow the TypeScript format and liveness" {
+    provide { std.sys.Host } {
+        provide { Child.Fixed(git_test_env()) } {
+            let own = own_process()?
+            let started: str = own.started_at ?? ""
+            assert process_liveness(own.pid, started) is .Alive
+            assert process_liveness(dead_pid()?, FAKE_START) is .Dead
+            assert process_started_at(dead_pid()?).is_none()
+            for good in ["ps:Mon Jan  1 00:00:00 2024", "PS:x", "linux:0f8fad5b-d9cb-469f-a165-70867728950e:123", "windows:42"] {
+                assert is_process_identity(good)
+            }
+            for bad in ["ps:", "linux:abc:1", "windows:x", "other:1", ""] {
+                assert !is_process_identity(bad)
+            }
+            for good in ["2026-01-01T00:00:00.000Z", "2024-02-29T23:59:59.999Z"] {
+                assert is_canonical_timestamp(good)
+            }
+            for bad in ["2026-01-01T00:00:00Z", "2025-02-29T00:00:00.000Z", "2026-13-01T00:00:00.000Z", "2026-01-01T24:00:00.000Z", "2026-01-01 00:00:00.000Z"] {
+                assert !is_canonical_timestamp(bad)
+            }
+            assert collapse_ws("  Mon  Jan\t 1\n") == "Mon Jan 1" && word_at(" a  b c ", 1) == .Some("b")
+        }
+    }
+}
+
+test "lock: a run identifies its own process once however many locks it takes" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("sis-lock-ps")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = t.path()
+        let log = "$dir/ps-calls"
+        put(log, "")?
+        put("$dir/bin/ps", "#!/bin/sh\nprintf '%s\\n' \"$$*\" >> '$log'\nexec /bin/ps \"$$@\"\n")?
+        chmod("755", "$dir/bin/ps")?
+        let path: str = std.sys.Env.var("PATH") ?? "/usr/bin:/bin"
+        let env: Vec<str> = ["PATH=$dir/bin:$path"]
+        for v in git_test_env() {
+            if !v.starts_with("PATH=") { env.push(v.clone()) }
+        }
+        provide { Child.Fixed(env) } {
+            let own = own_process()?
+            for _ in 0..4 {
+                release_file_lock(acquire_file_lock("$dir/.write.lock", test_subject(), own)?)?
+            }
+            let calls = file_text(log).split("\n").len() - 1
+            let started: str = own.started_at ?? ""
+            assert calls == (if started.starts_with("ps:") { 1 } else { 0 })
+        }
+    }
+}

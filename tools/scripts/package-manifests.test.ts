@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 type PackageManifest = {
@@ -12,9 +12,10 @@ type PackageManifest = {
 
 const PACKAGES_ROOT = join(import.meta.dir, "../../packages");
 const REPOSITORY = { type: "git", url: "git+https://github.com/r5n-labs/clis.git" };
-const publishedManifests = readdirSync(PACKAGES_ROOT, { withFileTypes: true })
-  .filter((entry) => entry.isDirectory())
-  .map((entry) => JSON.parse(readFileSync(join(PACKAGES_ROOT, entry.name, "package.json"), "utf8")) as PackageManifest)
+const publishedManifests = readdirSync(PACKAGES_ROOT)
+  .map((name) => join(PACKAGES_ROOT, name, "package.json"))
+  .filter((path) => existsSync(path))
+  .map((path) => JSON.parse(readFileSync(path, "utf8")) as PackageManifest)
   .filter((manifest) => !manifest.private);
 
 describe("published package manifests", () => {

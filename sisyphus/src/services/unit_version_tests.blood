@@ -1,0 +1,134 @@
+namespace sisyphus
+
+priv const UNIT_ROOT: str = "/work/repo"
+
+/// The atlas unit under `UNIT_ROOT` in memory, at `version`.
+priv fn memory_unit(version: str) -> ReleaseUnit needs { std.sys.Fs } fails { std.sys.IoError } {
+    write_atlas(UNIT_ROOT, version)?
+    ReleaseUnit {
+        id: "atlas",
+        root: "atlas",
+        members: [UnitMember { name: UNIT_DARWIN, file: UNIT_DARWIN_FILE }, UnitMember { name: UNIT_LINUX, file: UNIT_LINUX_FILE }, UnitMember { name: UNIT_LAUNCHER, file: UNIT_LAUNCHER_FILE }],
+        version_files: [UnitVersionFile { path: "atlas/package.blood", pattern: UNIT_VERSION_PATTERN }],
+        prebuilt: UnitPrebuilt { command: ["sh", "atlas/scripts/pack.sh"], tarballs: "atlas/.build/npm/tarballs" },
+    }
+}
+
+priv fn unit_file(path: str) -> str needs { std.sys.Fs } {
+    file_text("$UNIT_ROOT/$path")
+}
+
+test "units: the writer moves every member version, member pin and version file to the new version" {
+    provide { std.sys.MemFs } {
+        let unit = memory_unit("0.9.0")?
+        let originals: Vec<ManifestOriginal> = []
+        write_unit_version(UNIT_ROOT, unit, "0.9.0", "0.10.0", mut originals)?
+        assert unit_file(UNIT_LAUNCHER_FILE) == "{\n  \"name\": ${quote(UNIT_LAUNCHER)},\n  \"optionalDependencies\": {\n    ${quote(UNIT_DARWIN)}: \"0.10.0\",\n    ${quote(UNIT_LINUX)}: \"0.10.0\"\n  },\n  \"version\": \"0.10.0\"\n}\n"
+        assert unit_file(UNIT_DARWIN_FILE).contains("\"version\": \"0.10.0\"") && unit_file(UNIT_LINUX_FILE).contains("\"version\": \"0.10.0\"")
+        assert unit_file("atlas/package.blood") == "Package {\n    version: \"0.10.0\"\n}\n"
+        assert find_unit_version_problems(UNIT_ROOT, unit, "0.10.0")?.is_empty()
+        assert originals.len() == 4
+        rollback_versions(originals)?
+        let fresh = memory_unit("0.9.0")?
+        assert find_unit_version_problems(UNIT_ROOT, fresh, "0.9.0")?.is_empty()
+    }
+}
+
+test "units: rollback gives every written file back byte for byte" {
+    provide { std.sys.MemFs } {
+        let unit = memory_unit("0.9.0")?
+        let before: Vec<str> = []
+        for f in [UNIT_DARWIN_FILE, UNIT_LINUX_FILE, UNIT_LAUNCHER_FILE, "atlas/package.blood"] {
+            before.push(unit_file(f))
+        }
+        let originals: Vec<ManifestOriginal> = []
+        write_unit_version(UNIT_ROOT, unit, "0.9.0", "1.0.0", mut originals)?
+        rollback_versions(originals)?
+        let after: Vec<str> = []
+        for f in [UNIT_DARWIN_FILE, UNIT_LINUX_FILE, UNIT_LAUNCHER_FILE, "atlas/package.blood"] {
+            after.push(unit_file(f))
+        }
+        assert before == after
+    }
+}
+
+test "units: a unit out of lockstep is refused naming every location, and nothing is written" {
+    provide { std.sys.MemFs } {
+        let unit = memory_unit("0.9.0")?
+        put("$UNIT_ROOT/$UNIT_LINUX_FILE", "{\n  \"name\": ${quote(UNIT_LINUX)},\n  \"version\": \"0.8.0\"\n}\n")?
+        put("$UNIT_ROOT/$UNIT_LAUNCHER_FILE", "{\n  \"name\": ${quote(UNIT_LAUNCHER)},\n  \"optionalDependencies\": { ${quote(UNIT_LINUX)}: \"0.8.0\" },\n  \"version\": \"0.9.0\"\n}\n")?
+        put("$UNIT_ROOT/atlas/package.blood", "Package {}\n")?
+        let launcher = unit_file(UNIT_LAUNCHER_FILE)
+        let originals: Vec<ManifestOriginal> = []
+        let f = fault_of(try write_unit_version(UNIT_ROOT, unit, "0.9.0", "0.10.0", mut originals))
+        assert f.tag == UNIT_VERSION_MISMATCH_TAG
+        assert f.message == "Release unit atlas is not in lockstep at 0.9.0: $UNIT_LINUX_FILE version is 0.8.0; $UNIT_LAUNCHER_FILE optionalDependencies.$UNIT_LINUX is 0.8.0; atlas/package.blood matches its version pattern 0 times"
+        assert f.hint == "Set every member, pin between members and version file of atlas to 0.9.0, then release again"
+        assert originals.is_empty() && unit_file(UNIT_LAUNCHER_FILE) == launcher && unit_file(UNIT_DARWIN_FILE).contains("0.9.0")
+        let lockstep = fault_of(try assert_unit_lockstep(UNIT_ROOT, unit, "0.9.0"))
+        assert lockstep.message == f.message
+    }
+}
+
+test "units: a file holding several locations moves each of them" {
+    provide { std.sys.MemFs } {
+        let unit = memory_unit("0.9.0")?
+        put("$UNIT_ROOT/atlas/package.blood", "Package {\n    version: \"0.9.0\"\n    toolchain_for: \"0.9.0\"\n}\n")?
+        unit.version_files.push(UnitVersionFile { path: "atlas/package.blood", pattern: "toolchain_for: \"([^\"]+)\"" })
+        let originals: Vec<ManifestOriginal> = []
+        write_unit_version(UNIT_ROOT, unit, "0.9.0", "0.9.1", mut originals)?
+        assert unit_file("atlas/package.blood") == "Package {\n    version: \"0.9.1\"\n    toolchain_for: \"0.9.1\"\n}\n"
+        assert originals.find_index(|o| o.file == "$UNIT_ROOT/atlas/package.blood") is .Some(_)
+        rollback_versions(originals)?
+        assert unit_file("atlas/package.blood").contains("toolchain_for: \"0.9.0\"")
+    }
+}
+
+test "units: a member without a version is named as missing" {
+    provide { std.sys.MemFs } {
+        let unit = memory_unit("0.9.0")?
+        put("$UNIT_ROOT/$UNIT_DARWIN_FILE", "{ \"name\": ${quote(UNIT_DARWIN)} }\n")?
+        assert find_unit_version_problems(UNIT_ROOT, unit, "0.9.0")? == ["$UNIT_DARWIN_FILE version is missing"]
+    }
+}
+
+test "units: a member manifest that cannot be read is refused, naming the unit and the file" {
+    provide { std.sys.MemFs } {
+        let unit = memory_unit("0.9.0")?
+        std.sys.Fs.remove("$UNIT_ROOT/$UNIT_LINUX_FILE")?
+        let f = fault_of(try find_unit_version_problems(UNIT_ROOT, unit, "0.9.0"))
+        assert f.message.starts_with("Release unit atlas cannot read $UNIT_LINUX_FILE: ENOENT")
+        assert f.hint == "Restore $UNIT_LINUX_FILE or fix units.atlas in .sisyphus/config.json"
+        put("$UNIT_ROOT/$UNIT_LINUX_FILE", "[]\n")?
+        assert fault_of(try find_unit_version_problems(UNIT_ROOT, unit, "0.9.0")).message == "Release unit atlas manifest $UNIT_LINUX_FILE is not a JSON object"
+    }
+}
+
+test "units: a prepared unit whose files are not at its version is refused as ReleaseVersionMismatch" {
+    provide { std.sys.MemFs } {
+        let unit = memory_unit("0.9.1")?
+        put("$UNIT_ROOT/atlas/package.blood", "Package {\n    version: \"0.9.0\"\n}\n")?
+        let p = Released { pkg: Package { name: UNIT_LAUNCHER, version: "0.9.0", file: UNIT_LAUNCHER_FILE, unit: .Some(unit) }, new_version: .Some("0.9.1") }
+        let f = fault_of(try assert_prepared_unit(UNIT_ROOT, p))
+        assert f.tag == RELEASE_VERSION_MISMATCH_TAG
+        assert f.message == "Release unit atlas is not at 0.9.1: atlas/package.blood version is 0.9.0" && f.hint == "Check out the exact release commit before publishing"
+        put("$UNIT_ROOT/atlas/package.blood", "Package {\n    version: \"0.9.1\"\n}\n")?
+        assert_prepared_unit(UNIT_ROOT, p)?
+    }
+}
+
+test "units: the member pin edit keeps every other byte as updateJson does" {
+    let text = "{\"name\":\"x\",\"optionalDependencies\":{\"a\":\"1.0.0\",\"b\":\"^1.0.0\",\"c\":2},\"version\":\"1.0.0\"}"
+    assert set_member_pins(text, DEPENDENCY_KINDS, ["a", "c"], "1.1.0") == "{\"name\":\"x\",\"optionalDependencies\":{\"a\":\"1.1.0\",\"b\":\"^1.0.0\",\"c\":\"1.1.0\"},\"version\":\"1.0.0\"}"
+    assert set_member_pins(text, DEPENDENCY_KINDS, ["z"], "1.1.0") == text
+}
+
+test "units: a member manifest with a null private reads as public, as readUnitMember does" {
+    provide { std.sys.MemFs } {
+        put("$UNIT_ROOT/$UNIT_DARWIN_FILE", "{ \"name\": ${quote(UNIT_DARWIN)}, \"private\": null, \"version\": \"0.9.0\" }\n")?
+        let read = read_unit_member(UNIT_ROOT, "atlas", UNIT_DARWIN_FILE)?
+        assert read.0.name == UNIT_DARWIN && !read.0.private && read.1 == "0.9.0"
+        put("$UNIT_ROOT/$UNIT_DARWIN_FILE", "{ \"name\": ${quote(UNIT_DARWIN)}, \"private\": \"yes\", \"version\": \"0.9.0\" }\n")?
+        assert fault_of(try read_unit_member(UNIT_ROOT, "atlas", UNIT_DARWIN_FILE)).message == "Release unit atlas member $UNIT_DARWIN_FILE needs a string name and version and a boolean private"
+    }
+}

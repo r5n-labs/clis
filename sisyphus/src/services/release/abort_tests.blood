@@ -1,0 +1,177 @@
+namespace sisyphus
+
+/// `abort_active_release` in `root`.
+priv fn abort_run(root: str, own: OwnProcess) -> Result<AbortOutcome, clikit.Fault> needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Random, std.sys.Clock, Child } {
+    try abort_active_release(root, false, own)
+}
+
+/// What aborting in `root` gave: `<discarded> [<deleted tags>] <warnings>`, or
+/// `<tag>: <message> | <hint>`.
+priv fn abort_outcome(root: str, own: OwnProcess) -> str needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Random, std.sys.Clock, Child } {
+    match abort_run(root, own) {
+        .Ok(o) => "${o.commit_discarded} [${join(o.deleted_tags, ", ")}] ${join(o.warnings, " / ")}",
+        .Err(f) => "${f.tag}: ${f.message} | ${f.hint}",
+    }
+}
+
+/// `mark_push` with a ledger conflict reported as a fault.
+priv fn mark_push_step(mut l: Ledger, state: OpState) needs { std.sys.Fs, std.sys.Process, std.sys.Random, std.sys.Clock, Child } fails { clikit.Fault } {
+    mark_push(mut l, state) catch {
+        LedgerConflict { message } => fail no_conflict(LedgerConflict { message }),
+        _ => ?,
+    }
+}
+
+priv fn both_tags() -> str {
+    "$PRIVATE_PKG@1.0.1, $PUBLIC_PKG@1.0.1"
+}
+
+@timeout(ms: 600000)
+test "resume: aborts a local release, discarding its commit, tags and ledger" {
+    provide { std.sys.Host } {
+        provide { Child.Fixed(git_test_env()) } {
+            let t = std.r#test.TempDir.with_prefix("sis-abort")?
+            defer std.r#test.TempDir.close_quiet(move t)
+            let own = own_process()?
+            let s = pushing_release(t.path(), own)?
+            let root = session_root(mut s)?
+            let base = s.ledger.value.base_commit.clone()
+            let fresh = std.path.join(t.path(), "fresh")
+            put(std.path.join(fresh, "README.md"), "fresh\n")?
+            init_repo(fresh)?
+            assert abort_outcome(fresh, own) == "Exit: No incomplete release found | Nothing to abort"
+            let .Ok(o) = abort_run(root, own) else { fail clikit.fault("Expected", "an abort", abort_outcome(root, own)) }
+            assert o.commit_discarded && o.deleted_tags.len() == 2 && o.warnings.is_empty()
+            assert o.ledger.id == s.ledger.value.id
+            assert tgit(root, ["rev-parse", "HEAD"])? == base
+            assert tgit(root, ["status", "--porcelain", "--untracked-files=all"])? == ""
+            assert tgit(root, ["tag", "--list"])? == ""
+            assert load_active_ledger(root, own, false)?.is_none()
+        }
+    }
+}
+
+@timeout(ms: 600000)
+test "resume: keeps a moved HEAD, a moved tag and changes without a release commit, with warnings" {
+    provide { std.sys.Host } {
+        provide { Child.Fixed(git_test_env()) } {
+            let t = std.r#test.TempDir.with_prefix("sis-abort-kept")?
+            defer std.r#test.TempDir.close_quiet(move t)
+            let own = own_process()?
+            let s = pushing_release(std.path.join(t.path(), "a"), own)?
+            let root = session_root(mut s)?
+            let release = tgit(root, ["rev-parse", "HEAD"])?
+            let base = s.ledger.value.base_commit.clone()
+            let _ = tgit(root, ["commit", "-q", "--allow-empty", "--no-verify", "-m", "later"])?
+            let later = tgit(root, ["rev-parse", "HEAD"])?
+            let _ = tgit(root, ["tag", "-f", "$PUBLIC_PKG@1.0.1", base.clone()])?
+            let moved = "Kept release commit $release because HEAD moved to $later; remove it manually if unwanted"
+            let tag = "Kept tag $PUBLIC_PKG@1.0.1 because it points to $base, not to the release commit"
+            assert abort_outcome(root, own) == "false [$PRIVATE_PKG@1.0.1] $moved / $tag"
+            assert tgit(root, ["rev-parse", "HEAD"])? == later
+            assert tgit(root, ["tag", "--list"])? == "$PUBLIC_PKG@1.0.1"
+            assert load_active_ledger(root, own, false)?.is_none()
+            let other = publish_workspace(std.path.join(t.path(), "b"))?
+            let l = publish_session(other, ReleaseOptions { changelog: false, push: true }, BuildConfig {}, own)
+            let _ = tgit(other, ["remote", "add", "origin", bare_remote(std.path.join(t.path(), "b.git"))?])?
+            let _ = tgit(other, ["push", "-q", "-u", "origin", "main"])?
+            initialize_step(mut l, false)?
+            let start = l.ledger.value.base_commit.clone()
+            std.sys.Fs.remove(std.path.join(other, "$PRIVATE_DIR/package.json"))?
+            assert (try load_active_ledger(other, own, true)) is .Err(_)
+            assert abort_outcome(other, own) == "false [] No release commit was found, so local file changes since $start were kept; restore the release files from that commit if they belong to the abandoned release"
+            assert tgit(other, ["status", "--porcelain"])? == "D $PRIVATE_DIR/package.json"
+            assert load_active_ledger(other, own, false)?.is_none()
+        }
+    }
+}
+
+@timeout(ms: 600000)
+test "resume: aborts a publish-only release without discarding its commit" {
+    provide { std.sys.Host } {
+        provide { Child.Fixed(git_test_env()) } {
+            let t = std.r#test.TempDir.with_prefix("sis-abort-publish-only")?
+            defer std.r#test.TempDir.close_quiet(move t)
+            let own = own_process()?
+            let root = publish_workspace(t.path())?
+            let _ = tgit(root, ["remote", "add", "origin", bare_remote(std.path.join(t.path(), "remote.git"))?])?
+            let _ = tgit(root, ["config", "remote.pushDefault", "origin"])?
+            let head = tgit(root, ["rev-parse", "HEAD"])?
+            let s = publish_session(root, ReleaseOptions { changelog: false }, BuildConfig {}, own)
+            initialize_step(mut s, true)?
+            assert plan_outcome(try finalize_step(mut s, release_packages())) == "ok"
+            assert tgit(root, ["tag", "--list"])? == "$PRIVATE_PKG@1.0.1\n$PUBLIC_PKG@1.0.1"
+            assert abort_outcome(root, own) == "false [${both_tags()}] "
+            assert tgit(root, ["rev-parse", "HEAD"])? == head
+            assert tgit(root, ["tag", "--list"])? == ""
+            assert load_active_ledger(root, own, false)?.is_none()
+        }
+    }
+}
+
+@timeout(ms: 900000)
+test "resume: refuses a conflicting reset, a held ledger and external progress, discarding nothing" {
+    provide { std.sys.Host } {
+        provide { Child.Fixed(git_test_env()) } {
+            let t = std.r#test.TempDir.with_prefix("sis-abort-refused")?
+            defer std.r#test.TempDir.close_quiet(move t)
+            let own = own_process()?
+            let s = pushing_release(t.path(), own)?
+            let root = session_root(mut s)?
+            let release = tgit(root, ["rev-parse", "HEAD"])?
+            let id = s.ledger.value.id.clone()
+            let manifest = std.path.join(root, "$PUBLIC_DIR/package.json")
+            put(manifest, file_text(manifest).replace("\"license\": \"MIT\"", "\"license\": \"ISC\""))?
+            let reset = abort_outcome(root, own)
+            assert reset.starts_with("Exit: Cannot discard release commit $release: ")
+            assert reset.ends_with(" | Commit or stash local changes to the release files, then run sis roll --abort again")
+            assert tgit(root, ["rev-parse", "HEAD"])? == release
+            assert tgit(root, ["tag", "--list"])? == "$PRIVATE_PKG@1.0.1\n$PUBLIC_PKG@1.0.1"
+            assert load_active_ledger(root, own, false)?.is_some()
+            let _ = tgit(root, ["checkout", "-q", "--", "$PUBLIC_DIR/package.json"])?
+            let held = active_ledger(root, own, false)?
+            let started: str = own.started_at ?? ""
+            plant_lock(ledger_lock_path(held), metadata_of(own.pid, own.hostname, started))?
+            assert abort_outcome(root, own) == "$RELEASE_LEDGER_CHANGED: Cannot abort release $id: another process changed its recovery ledger | Nothing was discarded; run sis roll --resume to reconcile the release"
+            assert tgit(root, ["rev-parse", "HEAD"])? == release
+            assert tgit(root, ["tag", "--list"])? == "$PRIVATE_PKG@1.0.1\n$PUBLIC_PKG@1.0.1"
+            clear_ledger_locks(held)?
+            s.ledger = active_ledger(root, own, false)?
+            push_step(mut s)?
+            assert abort_outcome(root, own) == "Exit: Release $id already performed external operations | Run sis roll --resume to reconcile; a release whose push, publication or provider release may have reached its destination cannot be aborted"
+            assert tgit(root, ["rev-parse", "HEAD"])? == release
+            assert load_active_ledger(root, own, false)?.is_some()
+        }
+    }
+}
+
+@timeout(ms: 900000)
+test "resume: settles a started push that reached nothing, and refuses one it cannot inspect" {
+    provide { std.sys.Host } {
+        provide { Child.Fixed(git_test_env()) } {
+            let t = std.r#test.TempDir.with_prefix("sis-abort-push")?
+            defer std.r#test.TempDir.close_quiet(move t)
+            let own = own_process()?
+            let s = pushing_release(std.path.join(t.path(), "a"), own)?
+            let root = session_root(mut s)?
+            let base = s.ledger.value.base_commit.clone()
+            mark_push_step(mut s.ledger, .Started)?
+            assert abort_outcome(root, own) == "true [${both_tags()}] "
+            assert tgit(root, ["rev-parse", "HEAD"])? == base
+            assert load_active_ledger(root, own, false)?.is_none()
+            let other = pushing_release(std.path.join(t.path(), "b"), own)?
+            let second = session_root(mut other)?
+            let release = tgit(second, ["rev-parse", "HEAD"])?
+            let id = other.ledger.value.id.clone()
+            mark_push_step(mut other.ledger, .Started)?
+            let _ = std.sys.Fs.remove_tree(std.path.join(std.path.join(t.path(), "b"), "remote.git"))?
+            let r = abort_run(second, own)
+            let .Err(f) = r else { fail clikit.fault("Expected", "an uninspectable remote", "") }
+            assert f.message == "Cannot confirm whether release $id reached origin"
+            assert f.hint == "Check the connection to the remote, then run sis roll --abort again, or run sis roll --resume to continue the release"
+            assert !f.causes.is_empty()
+            assert tgit(second, ["rev-parse", "HEAD"])? == release
+            assert push_state(second, own)? == "started"
+        }
+    }
+}

@@ -1,0 +1,38 @@
+=== sis version --minor a --message "feat: x" --json
+exit 0
+{
+  "dryRun": false,
+  "stones": [
+    {
+      "dependency": [
+        "b"
+      ],
+      "message": "feat: x",
+      "minor": [
+        "a"
+      ],
+      "id": "0001-<id>"
+    }
+  ]
+}
+
+=== sis version "fix: y" why --patch b --tag rc --json
+exit 0
+{
+  "dryRun": false,
+  "stones": [
+    {
+      "description": "why",
+      "message": "fix: y",
+      "patch": [
+        "b"
+      ],
+      "tag": "rc",
+      "id": "0002-<id>"
+    }
+  ]
+}
+
+=== the stones
+{"dependency":["b"],"message":"feat: x","minor":["a"]}
+{"description":"why","message":"fix: y","patch":["b"],"tag":"rc"}

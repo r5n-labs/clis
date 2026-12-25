@@ -1,0 +1,130 @@
+namespace sisyphus
+
+priv const VISIBLE_PACKAGE: str = "@fixture/foo"
+priv const VISIBLE_VERSION: str = "1.0.1"
+priv const VISIBLE_INTEGRITY: str = "sha512-fixture"
+
+/// A ledger whose only package was published to `registry` with `integrity`, or not yet
+/// published when `published` is false.
+priv fn visibility_ledger(registry: str, integrity: str, published: bool) -> LedgerData {
+    let options = LedgerOptions { changelog: false, create_release: false, npm: true, npm_tag: "latest", publish_only: false, push: false, tags: false }
+    let package = LedgerPackage { name: VISIBLE_PACKAGE, file: "packages/foo/package.json", old_version: "1.0.0", new_version: VISIBLE_VERSION, is_private: false }
+    let state: OpState = if published { .Completed } else { .Started }
+    LedgerData {
+        id: "fixture",
+        base_commit: "",
+        created_at: "",
+        updated_at: "",
+        phase: .External,
+        options,
+        packages: [package],
+        release_tags: [],
+        tags_ready: false,
+        stones: [],
+        artifacts: [(VISIBLE_PACKAGE, Artifact { path: "artifacts/fixture/a.tgz", integrity: integrity.clone() })],
+        npm: [(VISIBLE_PACKAGE, Operation { state })],
+        npm_registries: [(VISIBLE_PACKAGE, registry.clone())],
+    }
+}
+
+/// The states of `report`, joined with commas.
+priv fn visibility_states(report: VisibilityReport) -> str {
+    let out: Vec<str> = []
+    for r in report.results {
+        out.push(visibility_state_name(r.state))
+    }
+    join(out, ",")
+}
+
+@timeout(ms: 600000)
+test "npm: reports a published package as visible, or as a mismatch when the registry holds other bytes" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("sis-npm-visible")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let root = t.path()
+        std.sys.Fs.make_dir_all("$root/packages/foo")?
+        provide { Child.Fixed(npm_test_env(std.path.join(root, "home"), UNUSED_REGISTRY)?) } {
+            let docs = "{${quote(VISIBLE_PACKAGE)}: ${packument(VISIBLE_PACKAGE, VISIBLE_VERSION, VISIBLE_INTEGRITY)}}"
+            let (url, server) = start_fake_registry(root, "serve", docs)?
+            let visible = try await_npm_visibility(root, visibility_ledger(url, VISIBLE_INTEGRITY, true), 30)
+            let mismatch = try await_npm_visibility(root, visibility_ledger(url, "sha512-other", true), 30)
+            let unpublished = try await_npm_visibility(root, visibility_ledger(url, VISIBLE_INTEGRITY, false), 30)
+            stop_fake_registry(move server)
+            let seen = visible?
+            assert visibility_states(seen) == "visible" && seen.rounds == 1
+            assert describe_npm_visibility(seen.results, 30).is_empty()
+            let other = mismatch?
+            assert visibility_states(other) == "mismatch"
+            assert describe_npm_visibility(other.results, 30) == ["$VISIBLE_PACKAGE@$VISIBLE_VERSION on $url does not match the integrity of the published artifact"]
+            assert unpublished?.results.is_empty()
+            assert await_npm_visibility(root, visibility_ledger(url, VISIBLE_INTEGRITY, true), 0)?.results.is_empty()
+        }
+    }
+}
+
+/// Long enough for one npm probe on a loaded machine; an error ends the wait at once.
+priv const ERROR_PROBE_SECONDS: u64 = 120
+
+@timeout(ms: 600000)
+test "npm: reports a registry failure as an error rather than as a pending publication" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("sis-npm-unauthorised")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let root = t.path()
+        std.sys.Fs.make_dir_all("$root/packages/foo")?
+        provide { Child.Fixed(npm_test_env(std.path.join(root, "home"), UNUSED_REGISTRY)?) } {
+            let (url, server) = start_fake_registry(root, "status:401", "{}")?
+            let r = try await_npm_visibility(root, visibility_ledger(url, VISIBLE_INTEGRITY, true), ERROR_PROBE_SECONDS)
+            stop_fake_registry(move server)
+            let report = r?
+            assert visibility_states(report) == "error"
+            let warnings = describe_npm_visibility(report.results, ERROR_PROBE_SECONDS)
+            assert warnings.len() == 1 && warnings[0].starts_with("$VISIBLE_PACKAGE@$VISIBLE_VERSION could not be checked on $url: ")
+            assert !warnings[0].contains("may still be processing")
+        }
+    }
+}
+
+@timeout(ms: 600000)
+test "npm: keeps probing a package the registry does not know until the timeout, then reports it pending" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("sis-npm-missing")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let root = t.path()
+        std.sys.Fs.make_dir_all("$root/packages/foo")?
+        provide { Child.Fixed(npm_test_env(std.path.join(root, "home"), UNUSED_REGISTRY)?) } {
+            let (url, server) = start_fake_registry(root, "serve", "{}")?
+            let r = try await_npm_visibility(root, visibility_ledger(url, VISIBLE_INTEGRITY, true), 1)
+            stop_fake_registry(move server)
+            let report = r?
+            assert visibility_states(report) == "pending" && report.rounds >= 1
+            assert describe_npm_visibility(report.results, 1) == ["$VISIBLE_PACKAGE@$VISIBLE_VERSION is not visible on $url after 1s; npm may still be processing or holding it"]
+        }
+    }
+}
+
+@timeout(ms: 600000)
+test "npm: stops probing an unresponsive registry after one bounded round" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("sis-npm-hang")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let root = t.path()
+        std.sys.Fs.make_dir_all("$root/packages/foo")?
+        provide { Child.Fixed(npm_test_env(std.path.join(root, "home"), UNUSED_REGISTRY)?) } {
+            let (url, server) = start_fake_registry(root, "hang", "{}")?
+            let r = try await_npm_visibility(root, visibility_ledger(url, VISIBLE_INTEGRITY, true), 1)
+            stop_fake_registry(move server)
+            let report = r?
+            assert visibility_states(report) == "pending" && report.rounds == 1
+        }
+    }
+}
+
+test "npm: accepts a whole, non-negative visibility timeout in seconds" {
+    assert resolve_npm_visibility_timeout(0.0)? == 0 && resolve_npm_visibility_timeout(30.0)? == 30
+    let hint = "Use a whole number of seconds, or 0 to skip the registry visibility check"
+    let fraction = try resolve_npm_visibility_timeout(1.5)
+    assert fault_text(fault_of(move fraction)) == "Exit|Invalid release.npmVisibilityTimeout: 1.5|$hint"
+    let negative = try resolve_npm_visibility_timeout(-1.0)
+    assert fault_of(move negative).message == "Invalid release.npmVisibilityTimeout: -1"
+}

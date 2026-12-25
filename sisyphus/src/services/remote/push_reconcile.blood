@@ -1,0 +1,125 @@
+namespace sisyphus
+
+priv const NOT_ANCESTOR_EXIT_CODE: i64 = 1
+pub const PUSH_NOT_APPLIED: str = "ReleasePushNotApplied"
+priv const PUSH_NOT_APPLIED_HINT: str = "No release ref reached the remote. Run sis roll --abort to discard the release commit and tags, update the branch and roll again; or fix the remote and run sis roll --resume to retry the push"
+priv const BRANCH_PREFIX: str = "refs/heads/"
+
+/// Where each planned ref of a release push stands on the remote.
+pub struct RemotePushState {
+    pub diverged: Vec<PushRef> = []
+    pub landed: Vec<PushRef> = []
+    pub pending: Vec<PushRef> = []
+}
+
+/// What reconciling a started push found: it completed, or nothing of it reached the remote.
+@derive(Copy)
+pub enum PushReconciled {
+    Completed,
+    NotApplied,
+}
+
+/// The failure of a release push that reached no remote ref: `_tag` `ReleasePushNotApplied`.
+priv fn push_not_applied(op: PushOperation, message: str, cause: Option<clikit.Fault>) -> clikit.Fault {
+    let causes: Vec<str> = []
+    if cause is .Some(c) { causes.push(c.message.clone()) }
+    clikit.Fault { tag: PUSH_NOT_APPLIED, message: "$message; no release ref reached ${op.remote}", hint: PUSH_NOT_APPLIED_HINT, causes }
+}
+
+priv fn describe_diverged(refs: [PushRef]) -> str {
+    let names: Vec<str> = []
+    for r in refs {
+        names.push(r.destination.clone())
+    }
+    "Remote refs diverged from the release: ${join(names, ", ")}"
+}
+
+/// Whether `ancestor` is an ancestor of `descendant`.
+priv fn is_ancestor(root: str, ancestor: str, descendant: str) -> bool needs { std.sys.Fs, std.sys.Process, Child } fails { clikit.Fault } {
+    let r = git_run(root, ["merge-base", "--is-ancestor", ancestor.clone(), descendant.clone()])?
+    if r.ok { return true }
+    if r.code == NOT_ANCESTOR_EXIT_CODE { return false }
+    let detail = js_trim(r.stderr)
+    fail clikit.Fault { tag: "Error", message: "Failed to inspect remote branch ancestry: $detail", causes: [detail] }
+}
+
+/// Fetches the remote commit `oid` when this clone does not have it yet.
+priv fn fetch_missing_commit(root: str, oid: str, op: PushOperation, interactive: bool) needs { std.sys.Fs, std.sys.Process, std.sys.Env, Child } fails { clikit.Fault } {
+    if has_commit(root, oid)? { return }
+    let url = validated_push_url(root, op)?
+    let _ = run_remote_git(root, ["fetch", "--no-tags", "--no-write-fetch-head", "--no-recurse-submodules", url, oid.clone()], interactive, "Failed to inspect the remote branch ancestry")?
+}
+
+/// Sorts the planned refs of `op` by where the remote has them: landed at (or, for a branch,
+/// past) the recorded oid, pending (absent, or a branch behind it), or diverged.
+priv fn inspect_remote_push(root: str, op: PushOperation, interactive: bool) -> RemotePushState needs { std.sys.Fs, std.sys.Process, std.sys.Env, Child } fails { clikit.Fault } {
+    let remote = read_remote_refs(root, op, op.refs, interactive)?
+    let state = RemotePushState {}
+    for r in op.refs {
+        let .Some(oid) = remote_oid(remote, r.destination) else {
+            state.pending.push(r.clone())
+            continue
+        }
+        if oid == r.oid {
+            state.landed.push(r.clone())
+            continue
+        }
+        if r.destination.starts_with(BRANCH_PREFIX) {
+            fetch_missing_commit(root, oid, op, interactive)?
+            if is_ancestor(root, r.oid, oid)? {
+                state.landed.push(r.clone())
+                continue
+            }
+            if is_ancestor(root, oid, r.oid)? {
+                state.pending.push(r.clone())
+                continue
+            }
+        }
+        state.diverged.push(r.clone())
+    }
+    state
+}
+
+/// Settles a push the ledger records as started: when nothing landed it is marked not applied
+/// (and refused when a ref diverged), when every ref landed or the rest can follow it is pushed
+/// and completed, and a partly landed push with a diverged ref is refused.
+priv fn reconcile_release_push(mut l: Ledger, op: PushOperation, root: str, interactive: bool, own: OwnProcess) -> PushReconciled needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Random, std.sys.Clock, Child } fails { clikit.Fault, LedgerConflict } {
+    let state = inspect_remote_push(root, op, interactive)?
+    if state.landed.is_empty() {
+        mark_push_not_applied(mut l)?
+        if !state.diverged.is_empty() { fail push_not_applied(op, describe_diverged(state.diverged), .None) }
+        return .NotApplied
+    }
+    if !state.diverged.is_empty() {
+        let d = state.diverged[0].clone()
+        fail clikit.Fault {
+            tag: EXIT_TAG,
+            message: "Cannot safely resume remote push: ${d.destination} is not at ${d.oid}",
+            hint: "Part of the release push reached the remote and a ref has diverged since; inspect the remote refs manually before resuming",
+        }
+    }
+    if !state.pending.is_empty() {
+        let rest = PushOperation { destination: op.destination.clone(), remote: op.remote.clone(), refs: state.pending.clone(), op: op.op.clone() }
+        perform_atomic_push(root, rest, interactive, own)?
+    }
+    mark_push(mut l, .Completed)?
+    .Completed
+}
+
+/// The failure to report for a release push that failed with `failure`: unchanged when part of the
+/// push landed, a `ReleasePushNotApplied` failure (with the push marked not applied) when none did,
+/// and an `AggregateError` with both causes when the remote cannot be inspected.
+priv fn explain_failed_push(mut l: Ledger, op: PushOperation, root: str, interactive: bool, failure: clikit.Fault) -> clikit.Fault needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Random, std.sys.Clock, Child } fails { clikit.Fault, LedgerConflict } {
+    let inspected = try inspect_remote_push(root, op, interactive)
+    if inspected is .Err(inspection) {
+        return clikit.Fault {
+            tag: "AggregateError",
+            message: "The release push failed and the remote refs could not be inspected afterwards",
+            causes: [failure.message.clone(), inspection.message.clone()],
+        }
+    }
+    let .Ok(state) = inspected else { return failure.clone() }
+    if !state.landed.is_empty() { return failure.clone() }
+    mark_push_not_applied(mut l)?
+    push_not_applied(op, "Remote ${op.remote} rejected the release push", .Some(failure.clone()))
+}

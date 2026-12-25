@@ -1,0 +1,68 @@
+namespace sisyphus
+
+priv const RELEASE_UNIT_CHANGED_TAG: str = "ReleaseUnitChanged"
+
+/// The release package a ledger entry records, standing for `unit` when it is a launcher.
+priv fn ledger_bumped(p: LedgerPackage, unit: Option<ReleaseUnit>) -> Bumped {
+    Bumped { pkg: Package { name: p.name.clone(), version: p.old_version.clone(), file: p.file.clone(), private: p.is_private, unit: unit.clone() }, bump: .Patch, new_version: p.new_version.clone() }
+}
+
+/// The recorded packages that `launcher` releases.
+priv fn released_by_launcher(data: LedgerData, launcher: LedgerPackage) -> Vec<LedgerPackage> {
+    let out: Vec<LedgerPackage> = []
+    for p in data.packages {
+        if p.released_by == .Some(launcher.name.clone()) { out.push(p.clone()) }
+    }
+    out
+}
+
+/// The logical packages of a recorded release: each launcher with the release unit that the
+/// configuration at the checked-out release commit in `root` declares, every other package that
+/// no launcher releases as it is recorded.
+priv fn regroup_release_units(root: str, data: LedgerData) -> Vec<Bumped> needs { std.sys.Fs } fails { clikit.Fault } {
+    let config = load_config(root)?
+    let launcher_files: Vec<str> = []
+    for u in config.units {
+        let members = u.1.members.clone()
+        if !members.is_empty() { launcher_files.push(members[members.len() - 1].clone()) }
+    }
+    let launchers: Vec<str> = []
+    for p in data.packages {
+        if p.released_by.is_some() { continue }
+        if launcher_files.contains(p.file) || !released_by_launcher(data, p).is_empty() { launchers.push(p.name.clone()) }
+    }
+    let workspace: Vec<Package> = if launchers.is_empty() { [] } else { scan_workspace(root, "", config.single, config.units)?.packages }
+    let out: Vec<Bumped> = []
+    for p in data.packages {
+        if p.released_by.is_some() { continue }
+        if !launchers.contains(p.name) {
+            out.push(ledger_bumped(p, .None))
+            continue
+        }
+        let recorded = released_by_launcher(data, p)
+        recorded.push(p.clone())
+        let at = workspace.find_index(|w| w.name == p.name)
+        let found: Option<ReleaseUnit> = if at is .Some(i) { workspace[i].unit.clone() } else { .None }
+        out.push(ledger_bumped(p, .Some(require_recorded_unit(data, p.name, recorded, found)?)))
+    }
+    out
+}
+
+/// `unit` when its members are the `recorded` packages in order, else the refusal of a release
+/// whose unit changed.
+priv fn require_recorded_unit(data: LedgerData, launcher: str, recorded: [LedgerPackage], unit: Option<ReleaseUnit>) -> ReleaseUnit fails { clikit.Fault } {
+    if unit is .Some(u) && has_recorded_members(u, recorded) { return u.clone() }
+    fail clikit.Fault {
+        tag: RELEASE_UNIT_CHANGED_TAG,
+        message: "Release ${data.id} records release unit $launcher, which .sisyphus/config.json at the release commit no longer declares with the same members",
+        hint: "Restore units in .sisyphus/config.json, or run sis roll --abort if nothing external has started",
+    }
+}
+
+priv fn has_recorded_members(unit: ReleaseUnit, recorded: [LedgerPackage]) -> bool {
+    if unit.members.len() != recorded.len() { return false }
+    for i in 0..recorded.len() {
+        if unit.members[i].name != recorded[i].name || unit.members[i].file != recorded[i].file { return false }
+    }
+    true
+}

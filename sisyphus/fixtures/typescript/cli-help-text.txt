@@ -1,0 +1,203 @@
+=== sis --help
+exit 0
+SISYPHUS v<version>
+Monorepo versioning and releases from reviewable stones
+
+Suggested:
+  git init  Sisyphus releases from Git commits
+  sis init  Versioning is not set up here
+
+Usage:
+  sis [command] [options]
+
+Commands:
+  check    Show workspace packages, pending stones and the combined release
+  roll     Release the pending stones, or prepare the release pull request with --pr
+  stone    List, show, edit, merge or delete pending stones
+  version  Create a new version stone
+
+More commands:
+  init     Initialise or edit the Sisyphus config, or install CI workflows with --ci
+
+Options:
+  -h, --help         Show help
+  -i, --interactive  Open interactive mode
+  -v, --version      Show version
+  -j, --json         Write one JSON document to stdout
+
+Exit codes:
+  0  success
+  1  failure
+  2  usage error
+
+Run sis <command> --help for command details.
+
+=== sis check --help
+exit 0
+sis check
+Show workspace packages, pending stones and the combined release
+
+Usage:
+  sis check [options]
+
+Options:
+  -j, --json  Write one JSON document to stdout
+
+Examples:
+  sis check
+  sis check --json
+
+Exit codes:
+  0  success
+  1  failure
+  2  usage error
+
+=== sis init --help
+exit 0
+sis init
+Initialise or edit the Sisyphus config, or install CI workflows with --ci
+
+Usage:
+  sis init [options]
+
+Options:
+      --changelog               Generate changelog for releases
+      --ci <value>              Install CI workflows instead of editing the config: all, create-stone, release
+      --commit-author <value>   Commit author name
+      --commit-email <value>    Commit author email
+      --commit-message <value>  Commit message template
+      --create-release          Create a release on git provider
+      --default                 Reset an existing config to the defaults (requires --force)
+  -d, --dry-run                 With --ci, preview the workflows without writing
+  -f, --force                   Merge the given values into an existing config
+      --npm                     Publish to NPM on release
+      --push                    Push commits and tags to remote on release
+      --root-changelog          Generate combined changelog for monorepo
+  -s, --single                  Setup for single package (not monorepo)
+  -t, --tag <value>             Default release tag
+      --tags                    Create git tags on release
+  -y, --yes                     With --ci, overwrite existing workflows
+  -j, --json                    Write one JSON document to stdout
+
+Examples:
+  sis init
+  sis init --npm --tags --push
+  sis init --npm --force
+  sis init --default --force
+  sis init --ci all --dry-run
+  sis init --ci all --yes
+
+Exit codes:
+  0  success
+  1  failure
+  2  usage error
+
+=== sis roll --help
+exit 0
+sis roll
+Release the pending stones, or prepare the release pull request with --pr
+
+Usage:
+  sis roll [options]
+
+Options:
+      --abort           Discard the incomplete release commit and tags if nothing external has started
+  -c, --changelog       Generate changelogs
+  -r, --create-release  Create a release on git provider
+  -d, --dry-run         Check the release and show the changelog entries without making changes
+  -n, --npm             Publish to NPM
+      --pr              Prepare or update the release pull request instead of releasing
+      --publish-only    Publish from currentRelease (no file changes)
+  -p, --push            Push commits and tags to remote
+      --resume          Resume an incomplete release
+  -t, --tags            Create git tags
+  -y, --yes             Consent to the release without a confirmation prompt
+  -j, --json            Write one JSON document to stdout
+
+Examples:
+  sis roll --dry-run
+  sis roll --npm --tags --push --yes
+  sis roll --json --yes
+  sis roll --resume --json
+  sis roll --pr --dry-run
+  sis roll --pr --json
+
+Exit codes:
+  0  success
+  1  failure
+  2  usage error
+
+=== sis stone --help
+exit 0
+sis stone
+List, show, edit, merge or delete pending stones
+
+Usage:
+  sis stone [ids...] [options]
+  Omit positional arguments to run interactively.
+
+Arguments:
+  ids...  Stone IDs (optional)
+
+Options:
+      --delete           Delete the given stones (with --merge: the originals)
+      --merge            Merge the given stones into one
+  -m, --message <value>  New message for the given stone or the merged stone
+      --verbose          List the pending stones with their descriptions
+  -j, --json             Write one JSON document to stdout
+
+Examples:
+  sis stone
+  sis stone --verbose
+  sis stone 0001-abcdefgh
+  sis stone 0001-abcdefgh -m "fix: clearer message"
+  sis stone 0001-aaaaaaaa 0002-bbbbbbbb --merge -m "feat: combined" --delete
+  sis stone 0001-aaaaaaaa 0002-bbbbbbbb --delete
+
+Exit codes:
+  0  success
+  1  failure
+  2  usage error
+
+=== sis version --help
+exit 0
+sis version
+Create a new version stone
+
+Usage:
+  sis version [message] [description] [options]
+  Omit positional arguments to run interactively.
+
+Arguments:
+  message      Stone message (commit message) (optional)
+  description  Stone description (optional details) (optional)
+
+Options:
+  -a, --all               Select all (filtered) packages without prompting
+  -b, --bump <value>      Bump type applied to all selected packages (major|minor|patch)
+  -d, --dry-run           Preview without writing files
+  -f, --filter <value>    Filter packages by name
+      --from-commits      Generate stones from conventional commits
+      --from-pr           Create the stone from a pull or merge request
+  -M, --major <value>     Packages for major bump (comma-separated)
+      --message <value>   Stone message (skips the message prompt)
+  -m, --minor <value>     Packages for minor bump (comma-separated)
+      --packages <value>  With --from-pr, keep only these affected packages (comma-separated)
+  -p, --patch <value>     Packages for patch bump (comma-separated)
+  -t, --tag <value>       Prerelease tag (e.g. beta, alpha)
+      --url <value>       With --from-pr, the pull or merge request URL
+  -y, --yes               Skip confirmation prompts
+  -j, --json              Write one JSON document to stdout
+
+Examples:
+  sis version
+  sis version --bump minor --all --message "feat: update everything" --yes
+  sis version --minor @org/core --patch @org/utils --message "feat: update core" --yes --json
+  sis version --from-commits --dry-run
+  sis version --from-pr --url https://github.com/org/repo/pull/123 --yes --json
+
+Exit codes:
+  0  success
+  1  failure
+  2  usage error
+

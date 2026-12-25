@@ -1,5 +1,135 @@
 # @r5n/hydra
 
+## 📦 2.1.4 (2026-12-25)
+
+### Dependency updates
+- `@r5n/cli-core` 0.8.3 → 0.8.4
+- `@r5n/tools` 0.9.0 → 0.10.0
+
+## 🐛 2.1.3 (2026-12-24)
+
+### 🪨 Chores
+
+- [`3ba552c`](https://github.com/r5n-labs/clis/commit/3ba552c) chore(deps): bump the dependencies group across 1 directory with 7 updates (#206)
+  <details>
+  <summary>Details</summary>
+
+  * chore(deps): bump the dependencies group across 1 directory with 7 updates
+  
+  Bumps the dependencies group with 7 updates in the / directory:
+  
+  | Package | From | To |
+  | --- | --- | --- |
+  | [@biomejs/biome](https://github.com/biomejs/biome/tree/HEAD/packages/@biomejs/biome) | `2.6.10` | `2.6.11` |
+  | [@types/bun](https://github.com/DefinitelyTyped/DefinitelyTyped/tree/HEAD/types/bun) | `1.4.5` | `1.5.0` |
+  | [@types/react](https://github.com/DefinitelyTyped/DefinitelyTyped/tree/HEAD/types/react) | `19.3.3` | `19.3.4` |
+  | [gettext-parser](https://github.com/smhg/gettext-parser) | `10.0.1` | `10.0.4` |
+  | [lefthook](https://github.com/evilmartians/lefthook) | `2.3.2` | `2.3.3` |
+  | [typescript](https://github.com/microsoft/TypeScript) | `7.0.2` | `7.1.2` |
+  | [web-tree-sitter](https://github.com/tree-sitter/tree-sitter/tree/HEAD/lib/binding_web) | `0.27.2` | `0.27.3` |
+  
+  
+  
+  Updates `@biomejs/biome` from 2.6.10 to 2.6.11
+  - [Release notes](https://github.com/biomejs/biome/releases)
+  - [Changelog](https://github.com/biomejs/biome/blob/main/CHANGELOG_v1.md)
+  - [Commits](https://github.com/biomejs/biome/commits/@biomejs/biome@2.6.11/packages/@biomejs/biome)
+  
+  Updates `@types/bun` from 1.4.5 to 1.5.0
+  - [Release notes](https://github.com/DefinitelyTyped/DefinitelyTyped/releases)
+  - [Commits](https://github.com/DefinitelyTyped/DefinitelyTyped/commits/HEAD/types/bun)
+  
+  Updates `@types/react` from 19.3.3 to 19.3.4
+  - [Release notes](https://github.com/DefinitelyTyped/DefinitelyTyped/releases)
+  - [Commits](https://github.com/DefinitelyTyped/DefinitelyTyped/commits/HEAD/types/react)
+  
+  Updates `gettext-parser` from 10.0.1 to 10.0.4
+  - [Release notes](https://github.com/smhg/gettext-parser/releases)
+  - [Changelog](https://github.com/smhg/gettext-parser/blob/main/CHANGELOG.md)
+  - [Commits](https://github.com/smhg/gettext-parser/compare/v10.0.1...v10.0.4)
+  
+  Updates `lefthook` from 2.3.2 to 2.3.3
+  - [Release notes](https://github.com/evilmartians/lefthook/releases)
+  - [Changelog](https://github.com/evilmartians/lefthook/blob/master/CHANGELOG.md)
+  - [Commits](https://github.com/evilmartians/lefthook/compare/v2.3.2...v2.3.3)
+  
+  Updates `typescript` from 7.0.2 to 7.1.2
+  - [Release notes](https://github.com/microsoft/TypeScript/releases)
+  - [Commits](https://github.com/microsoft/TypeScript/compare/v7.0.2...v7.1.2)
+  
+  Updates `web-tree-sitter` from 0.27.2 to 0.27.3
+  - [Release notes](https://github.com/tree-sitter/tree-sitter/releases)
+  - [Commits](https://github.com/tree-sitter/tree-sitter/commits/v0.27.3/lib/binding_web)
+  
+  ---
+  updated-dependencies:
+  - dependency-name: "@biomejs/biome"
+    dependency-version: 2.6.11
+    dependency-type: direct:production
+    update-type: version-update:semver-patch
+    dependency-group: dependencies
+  - dependency-name: "@types/bun"
+    dependency-version: 1.5.0
+    dependency-type: direct:production
+    update-type: version-update:semver-minor
+    dependency-group: dependencies
+  - dependency-name: "@types/react"
+    dependency-version: 19.3.4
+    dependency-type: direct:production
+    update-type: version-update:semver-patch
+    dependency-group: dependencies
+  - dependency-name: gettext-parser
+    dependency-version: 10.0.4
+    dependency-type: direct:production
+    update-type: version-update:semver-patch
+    dependency-group: dependencies
+  - dependency-name: lefthook
+    dependency-version: 2.3.3
+    dependency-type: direct:production
+    update-type: version-update:semver-patch
+    dependency-group: dependencies
+  - dependency-name: typescript
+    dependency-version: 7.1.2
+    dependency-type: direct:production
+    update-type: version-update:semver-minor
+    dependency-group: dependencies
+  - dependency-name: web-tree-sitter
+    dependency-version: 0.27.3
+    dependency-type: direct:production
+    update-type: version-update:semver-patch
+    dependency-group: dependencies
+  ...
+  
+  Signed-off-by: dependabot[bot] <support@github.com>
+  
+  * fix(deps): adopt the Biome, TypeScript and Bun types bump
+  
+  Dependabot's bump to Biome 2.6.11, TypeScript 7.1.2 and @types/bun 1.5.0
+  failed Lint, Type Check and Build. Biome now prints short unions on one
+  line, so six files are reformatted. @types/bun 1.5.0 types a spawnSync
+  exit code as number | null, null when a signal ended the child, so the
+  startup probe now reports which signal ended a --version run instead of
+  an exit code of null, and the test helpers throw on a signal-ended child
+  so their callers keep a numeric exit code.
+  
+  ---------
+  
+  Signed-off-by: dependabot[bot] <support@github.com>
+  Co-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>
+  Co-authored-by: Ice <chillios@duck.com>
+  Co-authored-by: Ice <17621507+ice-chillios@users.noreply.github.com>
+  </details>
+
+### Dependency updates
+- `@r5n/cli-core` 0.8.2 → 0.8.3
+- `@r5n/tools` 0.8.0 → 0.9.0
+
+## 📦 2.1.2 (2026-12-23)
+
+### Dependency updates
+- `@r5n/cli-core` 0.8.1 → 0.8.2
+- `@r5n/tools` 0.7.0 → 0.8.0
+
 ## 🐛 2.1.1 (2026-12-23)
 
 ### 🪨 Bug fixes

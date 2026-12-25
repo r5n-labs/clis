@@ -231,7 +231,7 @@ describe("ari run", () => {
     expect(existsSync(join(repo.root, ".git", "ari", "active.json"))).toBe(false);
   });
 
-  test("prints the warnings of the stages it finishes: a snapshot or a sleep pass that fails", async () => {
+  test("prints the warnings of the stages it finishes, and runs no sleep pass after the task is done", async () => {
     repo.write(".ari/packs/twice.yaml", TWO_STAGE_PACK);
     configureAgent(
       "if [ -f src/feature.txt ]; then mkdir -p .ari/knowledge && printf '<<<<<<< ours\\n' > .ari/knowledge/broken-entry.md; fi; mkdir -p src && echo done > src/feature.txt",
@@ -247,7 +247,9 @@ describe("ari run", () => {
     expect(result.exitCode).toBe(0);
     expect((JSON.parse(result.stdout) as RunReport).outcome).toBe("done");
     expect(result.stderr).toContain(`ari could not save a snapshot of task "${id}"`);
-    expect(result.stderr).toContain(`ari could not run the sleep pass after task "${id}" was done`);
+    expect(result.stderr).not.toContain("sleep pass");
+    expect(repo.read(".ari/knowledge/broken-entry.md")).toBe("<<<<<<< ours\n");
+    expect(existsSync(join(repo.root, ".git", "ari", "sleep"))).toBe(false);
   });
 
   test("stops when only a person can pass the stage instead of spending the budget on it", async () => {

@@ -240,18 +240,20 @@ describe("ari approve <id> --contract on a done task", () => {
     expect(uncommitted.hint).toContain(FOLLOW_UP);
   });
 
-  test("still needs a terminal and the typed task id", async () => {
+  test("still needs a terminal and a y", async () => {
     const { id } = await finishedTask(repo, pinnedTask());
     changeChecks(id, { run: `test -f ${PINNED}` });
     const record = repo.read(recordPath(id));
     const argv = ["approve", id, "--contract", "--reason", REASON, "--json"];
 
     const untyped = failure(await ariWithoutTerminal(repo, argv));
-    const mistyped = await ari(repo, argv, { stdin: "another-task\n" });
+    const refused = await ari(repo, argv, { stdin: "n" });
 
     expect(untyped._tag).toBe("ApproveNeedsTerminal");
-    expect(failure(mistyped)._tag).toBe("ApproveNotConfirmed");
-    expect(mistyped.stderr).toContain(`Accept the changed contract of "${id}": ${REASON}`);
+    expect(refused.exitCode).toBe(0);
+    expect((JSON.parse(refused.stdout) as Failure).error._tag).toBe("Cancel");
+    expect(refused.stderr).toContain("Accept a changed contract\n");
+    expect(refused.stderr).toContain(`  ${id}\n\n  Reason  ${REASON}\n`);
     expect(repo.read(recordPath(id))).toBe(record);
   });
 });

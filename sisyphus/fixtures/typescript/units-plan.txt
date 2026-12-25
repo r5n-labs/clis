@@ -1,0 +1,153 @@
+=== sis roll --dry-run --json
+exit 0
+{
+  "baseCommit": null,
+  "command": "roll",
+  "mode": "dry-run",
+  "operations": {
+    "npmTag": "latest",
+    "providerReleases": false,
+    "pushed": false
+  },
+  "packages": [
+    {
+      "integrity": null,
+      "name": "@fixture/atlas-darwin-arm64",
+      "newVersion": "0.10.0",
+      "oldVersion": "0.9.0",
+      "private": false,
+      "published": false,
+      "registry": null,
+      "tag": null,
+      "visible": null
+    },
+    {
+      "integrity": null,
+      "name": "@fixture/atlas-linux-x64",
+      "newVersion": "0.10.0",
+      "oldVersion": "0.9.0",
+      "private": false,
+      "published": false,
+      "registry": null,
+      "tag": null,
+      "visible": null
+    },
+    {
+      "integrity": null,
+      "name": "@fixture/atlas",
+      "newVersion": "0.10.0",
+      "oldVersion": "0.9.0",
+      "private": false,
+      "published": false,
+      "registry": null,
+      "tag": null,
+      "visible": null
+    },
+    {
+      "integrity": null,
+      "name": "@fixture/foo",
+      "newVersion": "1.0.1",
+      "oldVersion": "1.0.0",
+      "private": true,
+      "published": false,
+      "registry": null,
+      "tag": null,
+      "visible": null
+    }
+  ],
+  "published": false,
+  "publishedPackages": [],
+  "releaseCommit": null,
+  "releaseId": null,
+  "schemaVersion": 1,
+  "status": "planned",
+  "stones": [
+    "0001-atlas",
+    "0002-foo"
+  ],
+  "tags": [],
+  "warnings": [],
+  "changelogs": [
+    {
+      "entry": "## ✨ 0.10.0 (<date>)\n\n### 🪨 Ship atlas\n\n",
+      "file": "atlas/CHANGELOG.md"
+    },
+    {
+      "entry": "## 🐛 1.0.1 (<date>)\n\n### 🪨 Fix foo\n\n",
+      "file": "packages/foo/CHANGELOG.md"
+    }
+  ]
+}
+
+=== sis roll --dry-run --json --no-changelog
+exit 0
+{
+  "baseCommit": null,
+  "command": "roll",
+  "mode": "dry-run",
+  "operations": {
+    "npmTag": "latest",
+    "providerReleases": false,
+    "pushed": false
+  },
+  "packages": [
+    {
+      "integrity": null,
+      "name": "@fixture/atlas-darwin-arm64",
+      "newVersion": "0.10.0",
+      "oldVersion": "0.9.0",
+      "private": false,
+      "published": false,
+      "registry": null,
+      "tag": null,
+      "visible": null
+    },
+    {
+      "integrity": null,
+      "name": "@fixture/atlas-linux-x64",
+      "newVersion": "0.10.0",
+      "oldVersion": "0.9.0",
+      "private": false,
+      "published": false,
+      "registry": null,
+      "tag": null,
+      "visible": null
+    },
+    {
+      "integrity": null,
+      "name": "@fixture/atlas",
+      "newVersion": "0.10.0",
+      "oldVersion": "0.9.0",
+      "private": false,
+      "published": false,
+      "registry": null,
+      "tag": null,
+      "visible": null
+    },
+    {
+      "integrity": null,
+      "name": "@fixture/foo",
+      "newVersion": "1.0.1",
+      "oldVersion": "1.0.0",
+      "private": true,
+      "published": false,
+      "registry": null,
+      "tag": null,
+      "visible": null
+    }
+  ],
+  "published": false,
+  "publishedPackages": [],
+  "releaseCommit": null,
+  "releaseId": null,
+  "schemaVersion": 1,
+  "status": "planned",
+  "stones": [
+    "0001-atlas",
+    "0002-foo"
+  ],
+  "tags": [],
+  "warnings": [],
+  "changelogs": []
+}
+

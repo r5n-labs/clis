@@ -1,0 +1,231 @@
+namespace sisyphus
+
+/// A registry served by `bun` on `127.0.0.1` that accepts `npm publish`. It reads its mode
+/// from the file `mode` and its packuments from the file `docs` on every request, so a test can
+/// change both while it runs: each upload is logged by name to `log` and, in `publish` mode,
+/// stored into `docs`; `conflict` refuses uploads as npm's registry refuses a published version
+/// and reports every package missing, `unavailable` fails every read, and `reject <name>` fails
+/// the uploads of one package without logging them. It runs until its standard input closes.
+priv const PUBLISH_REGISTRY_SCRIPT: str = "import { appendFileSync, readFileSync, writeFileSync } from \"node:fs\";
+const [modeFile, log, file] = process.argv.slice(2);
+const server = Bun.serve({
+  hostname: \"127.0.0.1\",
+  port: 0,
+  async fetch(request) {
+    const mode = readFileSync(modeFile, \"utf8\").trim();
+    const docs = JSON.parse(readFileSync(file, \"utf8\"));
+    const name = decodeURIComponent(new URL(request.url).pathname.slice(1));
+    if (request.method === \"PUT\") {
+      if (mode === \"reject \" + name) return Response.json({ error: \"registry unavailable\" }, { status: 500 });
+      const { _attachments, ...packument } = await request.json();
+      appendFileSync(log, name + \" \" + (packument.access ?? \"\") + \"\\n\");
+      if (mode === \"conflict\") return Response.json({ error: \"You cannot publish over the previously published versions: 1.0.1.\" }, { status: 403 });
+      docs[name] = packument;
+      writeFileSync(file, JSON.stringify(docs));
+      return Response.json({ ok: true }, { status: 201 });
+    }
+    if (mode === \"unavailable\") return Response.json({ error: \"unavailable\" }, { status: 500 });
+    const doc = mode === \"conflict\" ? undefined : docs[name];
+    return doc ? Response.json(doc) : Response.json({ error: \"not found\" }, { status: 404 });
+  },
+});
+console.log(server.url.href);
+for await (const _ of process.stdin) {}
+server.stop(true);
+"
+
+priv const PUBLIC_PKG: str = "@fixture/public"
+priv const PUBLIC_DIR: str = "packages/public"
+priv const PRIVATE_PKG: str = "@fixture/private"
+priv const PRIVATE_DIR: str = "packages/internal"
+priv const NPMRC_AUTH_KEY: str = "_authToken"
+priv const FIXTURE_AUTH: str = "fixture-placeholder"
+
+/// A running publish registry: its URL and the files of its mode, packuments and uploads.
+priv struct PublishRegistry {
+    url: str
+    mode: str
+    docs: str
+    log: str
+}
+
+/// Starts the publish registry in `dir` in `mode`, serving the packuments of `docs`.
+priv fn start_publish_registry(dir: str, mode: str, docs: str) -> (PublishRegistry, std.sys.PipeChild) needs { std.sys.Process, std.sys.Fs, Child } fails { clikit.Fault, std.sys.IoError } {
+    let script = std.path.join(dir, "publish-registry.ts")
+    let file = std.path.join(dir, "registry-docs.json")
+    let mode_file = std.path.join(dir, "registry-mode")
+    let log = std.path.join(dir, "uploads.log")
+    put(script, PUBLISH_REGISTRY_SCRIPT)?
+    put(file, docs)?
+    put(mode_file, mode)?
+    put(log, "")?
+    let child = std.sys.spawn_stdin(bun_command(dir, [script, mode_file.clone(), log.clone(), file.clone()]))?
+    let out = std.bytes.Bytes.new()
+    loop {
+        let n: u64 = child.read_some(mut out) ?? 0
+        if n == 0 || std.text.from_utf8_lossy(out.view_of()).contains("\n") { break }
+    }
+    let url = js_trim(std.text.from_utf8_lossy(out.view_of()))
+    if !url.starts_with("http://127.0.0.1:") {
+        std.sys.PipeChild.abort(move child)
+        fail clikit.fault("Error", "The publish registry did not start: $url", "")
+    }
+    (PublishRegistry { url, mode: mode_file, docs: file, log }, child)
+}
+
+/// The names the registry received uploads for, comma-joined.
+priv fn uploads(r: PublishRegistry) -> str needs { std.sys.Fs } {
+    let names: Vec<str> = []
+    for line in non_empty_lines(file_text(r.log)) {
+        names.push(line.split(" ")[0].clone())
+    }
+    join(names, ",")
+}
+
+/// The npm access each upload asked for, comma-joined.
+priv fn upload_access(r: PublishRegistry) -> str needs { std.sys.Fs } {
+    let levels: Vec<str> = []
+    for line in non_empty_lines(file_text(r.log)) {
+        let parts = line.split(" ")
+        levels.push(if parts.len() > 1 { parts[1].clone() } else { "" })
+    }
+    join(levels, ",")
+}
+
+/// The environment npm publishes in: the isolated npm environment of `npm_test_env` with a
+/// private user config that names the fake registry and a placeholder credential for its host,
+/// provenance off, and the directory `dir/bin` first on `PATH` for stand-in programs.
+priv fn npm_publish_env(dir: str, registry: str) -> Vec<str> needs { std.sys.Process, std.sys.Fs, std.sys.Env } fails { clikit.Fault, std.sys.IoError } {
+    let home = std.path.join(dir, "home")
+    let host = registry.replace("http://", "").replace("/", "")
+    put(std.path.join(home, ".npmrc"), "registry=$registry\n//$host/:$NPMRC_AUTH_KEY=$FIXTURE_AUTH\n")?
+    put(std.path.join(dir, "bin/.keep"), "")?
+    let env: Vec<str> = []
+    for v in npm_test_env(home, registry)? {
+        env.push(if v.starts_with("PATH=") { "PATH=$dir/bin:${v[5..]}" } else { v.clone() })
+    }
+    env.push("NPM_CONFIG_PROVENANCE=false")
+    env
+}
+
+/// Installs a stand-in `npm` in `dir/bin` that runs `script` (shell) before the real npm, with
+/// `$1` the npm command.
+priv fn npm_stand_in(dir: str, script: str) needs { std.sys.Process, std.sys.Fs, Child } fails { clikit.Fault, std.sys.IoError } {
+    let real = std.path.join(node_bin_dir()?, "npm")
+    let path = std.path.join(dir, "bin/npm")
+    put(path, "#!/bin/sh\n$script\nexec ${quote(real)} \"$@\"\n")?
+    let _ = command_run("chmod", ["755", path], dir)?
+}
+
+/// A manifest of a workspace package.
+priv fn member_manifest(name: str, private: bool, extra: str) -> str {
+    let flag = if private { "\n  \"private\": true," } else { "" }
+    "{\n  \"name\": ${quote(name)},$flag\n  \"version\": \"1.0.0\",\n  \"license\": \"MIT\"$extra\n}\n"
+}
+
+/// A workspace at `dir/repo` with a public and a private package, a root catalog the public
+/// package depends on, committed on `main`; its root.
+priv fn publish_workspace(dir: str) -> str needs { std.sys.Fs, std.sys.Process, Child } fails { clikit.Fault, std.sys.IoError } {
+    let root = std.path.join(dir, "repo")
+    put(std.path.join(root, "package.json"), "{\n  \"name\": \"fixture-root\",\n  \"private\": true,\n  \"workspaces\": [\"packages/*\"],\n  \"catalog\": { \"left-pad\": \"1.3.0\" }\n}\n")?
+    put(std.path.join(root, "$PUBLIC_DIR/package.json"), member_manifest(PUBLIC_PKG, false, ",\n  \"dependencies\": { \"left-pad\": \"catalog:\" }"))?
+    put(std.path.join(root, "$PUBLIC_DIR/index.js"), "export const value = 1;\n")?
+    put(std.path.join(root, "$PRIVATE_DIR/package.json"), member_manifest(PRIVATE_PKG, true, ""))?
+    put(std.path.join(root, ".gitignore"), "node_modules\n")?
+    put(std.path.join(root, ".sisyphus/config.json"), "{}\n")?
+    put(std.path.join(root, ".sisyphus/stones/0001-release.json"), "{\"id\": \"0001-release\", \"message\": \"ship it\", \"patch\": [${quote(PUBLIC_PKG)}, ${quote(PRIVATE_PKG)}]}\n")?
+    init_repo(root)?
+    let _ = tgit(root, ["add", "-A"])?
+    let _ = tgit(root, ["commit", "-q", "--no-verify", "-m", "init"])?
+    tgit(root, ["rev-parse", "--show-toplevel"])?
+}
+
+/// The release of `name` in `rel` from 1.0.0 to 1.0.1.
+priv fn release_bump(name: str, rel: str, private: bool) -> Bumped {
+    Bumped { pkg: Package { name: name.clone(), version: "1.0.0", file: "$rel/package.json", private }, bump: .Patch, new_version: "1.0.1" }
+}
+
+priv fn release_packages() -> Vec<Bumped> {
+    [release_bump(PUBLIC_PKG, PUBLIC_DIR, false), release_bump(PRIVATE_PKG, PRIVATE_DIR, true)]
+}
+
+priv fn release_stones() -> Vec<Stone> {
+    [Stone { id: "0001-release", message: "ship it", patch: [PUBLIC_PKG, PRIVATE_PKG] }]
+}
+
+/// Release options with npm on and the rest as a local release.
+priv fn npm_options() -> ReleaseOptions {
+    ReleaseOptions { changelog: false, npm: true, tags: false }
+}
+
+/// A test conflict as a fault.
+priv fn no_conflict(c: LedgerConflict) -> clikit.Fault {
+    clikit.fault("Conflict", c.message, "")
+}
+
+/// A session in `root` with `options` and `build`.
+priv fn publish_session(root: str, options: ReleaseOptions, build: BuildConfig, own: OwnProcess) -> ReleaseSession {
+    let config = Config {}
+    config.release.build = build.clone()
+    new_release_session(config, options, root, false, own)
+}
+
+/// Writes the version bump of `packages` and commits it as the release commit, with the
+/// expected tree recorded first, then finalises the ledger plan.
+priv fn commit_release(mut s: ReleaseSession, packages: [Bumped]) needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Random, std.sys.Clock, Child } fails { clikit.Fault } {
+    let root = session_root(mut s)?
+    for b in packages {
+        bump_manifest(std.path.join(root, b.pkg.file))?
+    }
+    let _ = tgit(root, ["add", "-A"])?
+    let tree = tgit(root, ["write-tree"])?
+    try {
+        if s.has_ledger { set_expected_release_tree(mut s.ledger, tree)? }
+        let _ = tgit(root, ["commit", "-q", "--no-verify", "-m", "chore(release): publish"])?
+        finalize_external_release(mut s, packages)?
+    } catch {
+        LedgerConflict { message } => fail no_conflict(LedgerConflict { message }),
+        _ => ?,
+    }
+}
+
+/// Moves the manifest at `path` from 1.0.0 to 1.0.1.
+priv fn bump_manifest(path: str) needs { std.sys.Fs } fails { clikit.Fault } {
+    put(path, file_text(path).replace("\"version\": \"1.0.0\"", "\"version\": \"1.0.1\"")) catch {
+        std.sys.IoError { kind, .. } => fail clikit.fault("Error", kind.message(), ""),
+    }
+}
+
+/// A session with a ledger and a committed, finalised npm release in `root`.
+priv fn npm_release(root: str, build: BuildConfig, own: OwnProcess) -> ReleaseSession needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Random, std.sys.Clock, Child } fails { clikit.Fault } {
+    let s = publish_session(root, npm_options(), build, own)
+    initialize_external_release(mut s, release_packages(), release_stones(), false) catch {
+        LedgerConflict { message } => fail no_conflict(LedgerConflict { message }),
+        _ => ?,
+    }
+    commit_release(mut s, release_packages())?
+    s
+}
+
+/// What a failing step gave: `<message> | <hint>`, or `ok`.
+priv fn step_outcome(r: Result<(), clikit.Fault>) -> str {
+    match r {
+        .Ok(_) => "ok",
+        .Err(f) => "${f.message} | ${f.hint}",
+    }
+}
+
+/// `publish_to_npm` with a ledger conflict reported as a fault.
+priv fn publish_step(mut s: ReleaseSession, packages: [Bumped]) needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Random, std.sys.Clock, Child } fails { clikit.Fault } {
+    publish_to_npm(mut s, packages) catch {
+        LedgerConflict { message } => fail no_conflict(LedgerConflict { message }),
+        _ => ?,
+    }
+}
+
+/// The npm operation state of `name` in the active ledger of `root`.
+priv fn npm_state(root: str, own: OwnProcess, name: str) -> str needs { std.sys.Fs, std.sys.Process, Child } fails { clikit.Fault } {
+    let .Some(l) = load_active_ledger(root, own, false)? else { return "no ledger" }
+    let .Some(op) = npm_operation(l, name) else { return "unconfigured" }
+    state_name(op.state)
+}

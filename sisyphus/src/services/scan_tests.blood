@@ -1,0 +1,262 @@
+namespace sisyphus
+
+/// A root `package.json` naming `workspaces`, as the TypeScript fixtures write it.
+priv fn put_root(workspaces: str) needs { std.sys.Fs } fails { std.sys.IoError } {
+    put("$MEM_ROOT/package.json", "{\"name\":\"fixture-root\",\"private\":true,\"version\":\"0.0.0\",\"workspaces\":$workspaces}")?
+}
+
+/// A package at `dir` (relative to the root) whose manifest is `body` plus its name.
+priv fn put_pkg(dir: str, name: str, body: str) needs { std.sys.Fs } fails { std.sys.IoError } {
+    let extra: str = if body.is_empty() { "" } else { ",$body" }
+    put("$MEM_ROOT/$dir/package.json", "{\"name\":\"$name\",\"version\":\"1.0.0\"$extra}")?
+}
+
+priv fn files_of(w: Workspace) -> Vec<str> {
+    let out: Vec<str> = []
+    for p in w.packages {
+        out.push(p.file.clone())
+    }
+    out
+}
+
+test "workspace: glob matching follows Bun's Glob" {
+    assert glob_match("packages/*/package.json", "packages/a/package.json", false)
+    assert !glob_match("packages/*/package.json", "packages/a/b/package.json", false)
+    assert glob_match("packages/**/package.json", "packages/a/b/package.json", false)
+    assert glob_match("packages/**/package.json", "packages/package.json", false)
+    assert !glob_match("src/**", "src", false)
+    assert glob_match("src/**", "src/a", false)
+    assert glob_match("src/**.ts", "src/a.ts", false)
+    assert !glob_match("src/**.ts", "src/a/b.ts", false)
+    assert glob_match("{apps,packages}/*", "apps/web", false)
+    assert glob_match("packages/{a,b{c,d}}", "packages/bd", false)
+    assert glob_match("pkg?/x", "pkg1/x", false)
+    assert glob_match("[ab]*/x", "beta/x", false)
+    assert !glob_match("[!ab]*/x", "beta/x", false)
+    assert glob_match("[a-c]x", "bx", false)
+    assert !glob_match("packages/*", "packages/.hidden", false)
+    assert glob_match("packages/*", "packages/.hidden", true)
+    assert expand_braces("a{b,c}d") == ["abd", "acd"]
+    assert literal_prefix("packages/*/package.json") == "packages"
+    assert could_hold("packages/*/package.json", "packages/a")
+    assert !could_hold("packages/*/package.json", "packages/a/b")
+    assert could_hold("packages/**/package.json", "packages/a/b/c")
+}
+
+test "workspace: includes private packages so stones in all-private monorepos resolve" {
+    provide { std.sys.MemFs } {
+        put_root("[\"packages/*\"]")?
+        put_pkg("packages/app", "@fixture/app", "\"private\":true")?
+        put_pkg("packages/lib", "@fixture/lib", "\"private\":true")?
+        let w = scan_workspace(MEM_ROOT, "", false, [])?
+        assert w.names == ["@fixture/app", "@fixture/lib"]
+        let app = find_package(w, "@fixture/app") ?? Package { name: "", version: "", file: "" }
+        assert app.version == "1.0.0" && app.private
+        assert app.file == "packages/app/package.json"
+        assert package_dir(app) == "packages/app"
+    }
+}
+
+test "workspace: a filter narrows the names but keeps every package resolvable" {
+    provide { std.sys.MemFs } {
+        put_root("[\"packages/*\"]")?
+        put_pkg("packages/app", "@fixture/app", "")?
+        put_pkg("packages/lib", "@fixture/lib", "")?
+        let w = scan_workspace(MEM_ROOT, "app", false, [])?
+        assert w.names == ["@fixture/app"]
+        assert find_package(w, "@fixture/lib").is_some()
+    }
+}
+
+test "workspace: single mode reads only the root package and filters its name" {
+    provide { std.sys.MemFs } {
+        put_root("[]")?
+        let w = scan_workspace(MEM_ROOT, "missing", true, [])?
+        assert w.names.is_empty()
+        assert find_package(w, "fixture-root").is_some()
+        assert package_dir(w.packages[0]) == "."
+        let all = scan_workspace(MEM_ROOT, "", true, [])?
+        assert all.names == ["fixture-root"]
+    }
+}
+
+test "workspace: recursive globs never treat installed dependencies as workspace packages" {
+    provide { std.sys.MemFs } {
+        put_root("[\"packages/**\"]")?
+        put_pkg("packages/app", "@fixture/app", "")?
+        put_pkg("packages/app/node_modules/lodash", "lodash", "")?
+        put_pkg("packages/app/node_modules/@fixture/app", "@fixture/app", "")?
+        let w = scan_workspace(MEM_ROOT, "", false, [])?
+        assert w.names == ["@fixture/app"]
+        assert files_of(w) == ["packages/app/package.json"]
+    }
+}
+
+test "workspace: negated patterns exclude the matching package directories" {
+    provide { std.sys.MemFs } {
+        put_root("[\"packages/*\", \"!packages/legacy\", \"!./packages/old*/package.json\"]")?
+        put_pkg("packages/app", "@fixture/app", "")?
+        put_pkg("packages/legacy", "@fixture/legacy", "")?
+        put_pkg("packages/older", "@fixture/older", "")?
+        let w = scan_workspace(MEM_ROOT, "", false, [])?
+        assert w.names == ["@fixture/app"]
+    }
+}
+
+test "workspace: two directories with the same package name fail naming both files" {
+    provide { std.sys.MemFs } {
+        put_root("[\"packages/*\", \"apps/*\"]")?
+        put_pkg("packages/app", "@fixture/app", "")?
+        put_pkg("apps/copy", "@fixture/app", "")?
+        let f = fault_of(try scan_workspace(MEM_ROOT, "", false, []))
+        assert f.message.contains("packages/app/package.json")
+        assert f.message.contains("apps/copy/package.json")
+        assert f.message.starts_with("Duplicate workspace package @fixture/app: ")
+    }
+}
+
+test "workspace: packages are listed in path order whatever the order of the patterns" {
+    provide { std.sys.MemFs } {
+        put_root("{\"packages\":[\"tools\", \"./packages/*\", \"apps/{web,api}\"]}")?
+        put_pkg("tools", "tools", "")?
+        put_pkg("packages/zeta", "zeta", "")?
+        put_pkg("packages/alpha", "alpha", "")?
+        put_pkg("apps/web", "web", "")?
+        put_pkg("apps/api", "api", "")?
+        put_pkg("apps/other", "other", "")?
+        put("$MEM_ROOT/packages/.cache/package.json", "{\"name\":\"hidden\"}")?
+        let w = scan_workspace(MEM_ROOT, "", false, [])?
+        assert files_of(w) == ["apps/api/package.json", "apps/web/package.json", "packages/alpha/package.json", "packages/zeta/package.json", "tools/package.json"]
+    }
+}
+
+test "workspace: a package records its workspace dependencies by section, its version and privacy" {
+    provide { std.sys.MemFs } {
+        put_root("[\"packages/*\"]")?
+        put("$MEM_ROOT/packages/app/package.json", "{\"name\":\"app\",\"peerDependencies\":{\"core\":\"workspace:^\"},\"dependencies\":{\"lib\":\"workspace:*\",\"lodash\":\"^4.0.0\",\"util\":\"1.0.0\"},\"devDependencies\":{\"tools\":\"workspace:~\"}}")?
+        let w = scan_workspace(MEM_ROOT, "", false, [])?
+        let app = w.packages[0].clone()
+        assert app.version == "0.0.0" && !app.private
+        assert app.deps.len() == 3
+        assert app.deps[0].name == "lib" && app.deps[0].kind == "dependencies" && app.deps[0].specifier == "workspace:*"
+        assert app.deps[1].name == "tools" && app.deps[1].kind == "devDependencies"
+        assert app.deps[2].name == "core" && app.deps[2].kind == "peerDependencies" && app.deps[2].specifier == "workspace:^"
+    }
+}
+
+test "workspace: no workspaces and an unreadable root fail with the TypeScript messages" {
+    provide { std.sys.MemFs } {
+        let missing = fault_of(try scan_workspace(MEM_ROOT, "", false, []))
+        assert missing.message == "Could not read package.json"
+        assert missing.hint == "Ensure you're in a project root directory."
+        put_root("[]")?
+        let none = fault_of(try scan_workspace(MEM_ROOT, "", false, []))
+        assert none.message == "No workspaces found in package.json."
+        assert none.hint == "Use --single flag or set `single: true` in config for single-package mode."
+        put("$MEM_ROOT/package.json", "{\"name\":\"x\"")?
+        assert fault_of(try scan_workspace(MEM_ROOT, "", false, [])).message == "Could not read package.json"
+    }
+}
+
+test "workspace: a real directory tree scans the same as the in-memory one" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("sis-scan")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let root = t.path()
+        put("$root/package.json", "{\"name\":\"r\",\"workspaces\":[\"packages/*\"]}")?
+        put("$root/packages/b/package.json", "{\"name\":\"b\",\"version\":\"2.0.0\"}")?
+        put("$root/packages/a/package.json", "{\"name\":\"a\"}")?
+        put("$root/packages/a/node_modules/x/package.json", "{\"name\":\"x\"}")?
+        let w = scan_workspace(root, "", false, [])?
+        assert w.names == ["a", "b"]
+        assert w.packages[1].version == "2.0.0"
+    }
+}
+
+test "workspace: a ** pattern includes the root package like posix.dirname" {
+    provide { std.sys.MemFs } {
+        put_root("[\"**\"]")?
+        put_pkg("packages/app", "app", "")?
+        let w = scan_workspace(MEM_ROOT, "", false, [])?
+        assert files_of(w) == ["package.json", "packages/app/package.json"]
+        assert package_dir(w.packages[0]) == "."
+        put_root("[\"./**\", \"!.\"]")?
+        assert files_of(scan_workspace(MEM_ROOT, "", false, [])?) == ["packages/app/package.json"]
+    }
+}
+
+test "workspace: a pattern that names node_modules itself matches nothing" {
+    provide { std.sys.MemFs } {
+        put_root("[\"node_modules/*\", \"vendor/node_modules/*\", \"node_modules/lib\"]")?
+        put_pkg("node_modules/lib", "lib", "")?
+        put_pkg("vendor/node_modules/x", "x", "")?
+        let f = scan_workspace(MEM_ROOT, "", false, [])?
+        assert f.packages.is_empty()
+    }
+}
+
+/// Runs `/bin/chmod mode path`.
+priv fn chmod(mode: str, path: str) needs { std.sys.Process } fails { std.sys.IoError } {
+    let cmd = std.sys.command("/bin/chmod")
+    cmd.args.push(mode.clone())
+    cmd.args.push(path.clone())
+    let _ = std.sys.Process.run_status(cmd)?
+}
+
+test "workspace: symbolic links to directories are not followed, as Bun's scan does not follow them" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("sis-scan-links")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let root = t.path()
+        put("$root/package.json", "{\"name\":\"r\",\"workspaces\":[\"packages/*\", \"loops/**\"]}")?
+        put("$root/packages/app/package.json", "{\"name\":\"app\"}")?
+        std.sys.Fs.symlink("app", "$root/packages/alias")?
+        std.sys.Fs.make_dir_all("$root/loops/a")?
+        std.sys.Fs.symlink("..", "$root/loops/a/up")?
+        let w = scan_workspace(root, "", false, [])?
+        assert w.names == ["app"]
+    }
+}
+
+test "workspace: a directory that cannot be listed fails instead of dropping its packages" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("sis-scan-denied")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let root = t.path()
+        put("$root/package.json", "{\"name\":\"r\",\"workspaces\":[\"packages/*\"]}")?
+        put("$root/packages/app/package.json", "{\"name\":\"app\"}")?
+        chmod("000", "$root/packages")?
+        let f = fault_of(try scan_workspace(root, "", false, []))
+        chmod("755", "$root/packages")?
+        assert f.tag == "WorkspaceUnreadable"
+        assert f.message.starts_with("Could not list packages: ")
+    }
+}
+
+test "workspace: trailing slashes, ./ and . name the same directories as Bun reads them" {
+    provide { std.sys.MemFs } {
+        put_root("[\"packages/*/\", \"./tools/\", \".\"]")?
+        put_pkg("packages/app", "app", "")?
+        put_pkg("tools", "tools", "")?
+        let w = scan_workspace(MEM_ROOT, "", false, [])?
+        assert files_of(w) == ["package.json", "packages/app/package.json", "tools/package.json"]
+        put_root("[\".\", \"**\", \"!tools\"]")?
+        let both = scan_workspace(MEM_ROOT, "", false, [])?
+        assert files_of(both) == ["package.json", "packages/app/package.json"]
+    }
+}
+
+test "workspace: a literal pattern under a directory that cannot be searched fails" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("sis-scan-literal")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let root = t.path()
+        put("$root/package.json", "{\"name\":\"r\",\"workspaces\":[\"tools/cli\"]}")?
+        put("$root/tools/cli/package.json", "{\"name\":\"cli\"}")?
+        chmod("000", "$root/tools")?
+        let f = fault_of(try scan_workspace(root, "", false, []))
+        chmod("755", "$root/tools")?
+        assert f.tag == "WorkspaceUnreadable"
+        assert f.message.starts_with("Could not list tools/cli/package.json: ")
+    }
+}

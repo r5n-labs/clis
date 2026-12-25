@@ -1,6 +1,6 @@
 import { existsSync, realpathSync } from "node:fs";
 import { resolve } from "node:path";
-import { Exit, errorCode, FAILURE_EXIT_CODE } from "@r5n/cli-core";
+import { Exit, errorCode } from "@r5n/cli-core";
 import type { ActivePointer, TaskStatus } from "../domain/types";
 import { worktreeRoots } from "./repo";
 import { revision } from "./run-queue/git";
@@ -65,14 +65,7 @@ export async function doneOnBranch(root: string, branch: string): Promise<Set<st
   return new Set([...statuses].flatMap(([id, status]) => (status === DONE ? [id] : [])));
 }
 
-export async function requireHeldHere(root: string, id: string): Promise<void> {
-  if (readOtherPointer(await stateDirectory(root))?.task === id) return;
-  const holder = (await claimsElsewhere(root)).get(id);
-  if (holder === undefined) return;
-  throw new Exit(
-    `Task "${id}" runs in the worktree at ${holder}`,
-    `Run the same 'ari approve' command in ${holder}`,
-    FAILURE_EXIT_CODE,
-    { tag: TASK_HELD_ELSEWHERE },
-  );
+export async function holderOf(root: string, id: string): Promise<string> {
+  if (readOtherPointer(await stateDirectory(root))?.task === id) return root;
+  return (await claimsElsewhere(root)).get(id) ?? root;
 }

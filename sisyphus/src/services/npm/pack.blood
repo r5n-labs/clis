@@ -1,0 +1,318 @@
+namespace sisyphus
+
+priv const MAX_REPORTED_IGNORED_INPUTS: u64 = 20
+priv const SELF_ENTRY_PATH: str = "./"
+priv const STAGE_PREFIX: str = "sisyphus-package-stage-"
+priv const TAR_BLOCK_SIZE: u64 = 512
+priv const TAR_NAME_LENGTH: u64 = 100
+priv const TAR_SIZE_OFFSET: u64 = 124
+priv const TAR_SIZE_LENGTH: u64 = 12
+priv const TAR_PREFIX_OFFSET: u64 = 345
+priv const TAR_PREFIX_LENGTH: u64 = 155
+priv const PACKED_MANIFEST_PATH: str = "package/package.json"
+priv const MAX_UNPACKED_ARTIFACT_BYTES: u64 = 1073741824
+priv const OCTAL_RADIX: u64 = 8
+priv const INDEX_FIELDS: u64 = 3
+
+/// One entry of `git ls-files --stage`.
+pub struct IndexRecord {
+    pub mode: str
+    pub stage: str
+    pub path: str
+}
+
+/// The name and version `npm pack` reported for an artifact.
+pub struct PackedIdentity {
+    pub name: str
+    pub version: str
+}
+
+/// The first package entry of `npm pack --json` output: a list (npm 11) or an object keyed by
+/// package name (npm 12).
+priv fn parse_npm_pack_output(stdout: str) -> Option<std.json.Value> {
+    let .Some(parsed) = parse_json(stdout) else { return .None }
+    let entry: Option<std.json.Value> = match parsed {
+        .List { items } => if items.len() == 0 { .None } else { .Some(items[0].clone()) },
+        .Object { .. } => {
+            let entries = js_members(parsed)
+            if entries.is_empty() { .None } else { .Some(entries[0].1.clone()) }
+        },
+        _ => .None,
+    }
+    let .Some(e) = entry else { return .None }
+    if is_object(e) { .Some(e) } else { .None }
+}
+
+/// `path` with `.` and `..` segments folded, or `.None` when it climbs above its start.
+priv fn fold_relative(path: str) -> Option<str> {
+    let out: Vec<str> = []
+    for segment in path.split("/") {
+        if segment.is_empty() || segment == "." { continue }
+        if segment == ".." {
+            if out.is_empty() { return .None }
+            out.truncate(out.len() - 1)
+            continue
+        }
+        out.push(segment.clone())
+    }
+    .Some(join(out, "/"))
+}
+
+/// The standard output of `npm <args>` in `dir`; a failure names the command, the directory and
+/// npm's message.
+priv fn npm_out(dir: str, args: [str]) -> str needs { std.sys.Process, std.sys.Fs, Child } fails { clikit.Fault } {
+    let shown = "npm ${join(args, " ")}"
+    let out: std.sys.Output = try { std.sys.Process.run_status(child_command("npm", args, dir))? } catch {
+        std.sys.IoError { kind, .. } => fail clikit.fault(ERROR_TAG, "Could not run $shown in $dir: ${kind.message()}", "Install npm and make sure it is on PATH"),
+    }
+    if exit_code(out.status) == 0 { return out.stdout.clone() }
+    let cause = js_trim(out.stderr)
+    fail clikit.Fault { tag: ERROR_TAG, message: "$shown failed with exit code ${js_exit_code(out.status)} in $dir", hint: "", causes: if cause.is_empty() { [] } else { [cause] } }
+}
+
+/// The files `npm pack` would ship from `package_dir`, relative to it; a file outside the
+/// package is refused.
+priv fn list_pack_file_paths(name: str, package_dir: str) -> Vec<str> needs { std.sys.Process, std.sys.Fs, Child } fails { clikit.Fault } {
+    let stdout = npm_out(package_dir, ["pack", "--dry-run", "--ignore-scripts", "--json"])?
+    let listed: Option<std.json.Value> = match parse_npm_pack_output(stdout) {
+        .Some(entry) => field(entry, "files"),
+        .None => .None,
+    }
+    let .Some(.List { items }) = listed else { fail clikit.fault(ERROR_TAG, "npm pack did not return a file list for $name", "") }
+    let out: Vec<str> = []
+    for i in 0..items.len() {
+        let file = items[i].clone()
+        if !is_object(file) || field(file, "path").is_none() { fail clikit.fault(ERROR_TAG, "npm pack returned an invalid file entry for $name", "") }
+        let .Some(.Str(path)) = field(file, "path") else { fail clikit.fault(ERROR_TAG, "npm pack returned an invalid file path for $name", "") }
+        if path.is_empty() { fail clikit.fault(ERROR_TAG, "npm pack returned an invalid file path for $name", "") }
+        let inside = !path.starts_with("/") && fold_relative(path).is_some()
+        if !inside { fail clikit.fault(EXIT_TAG, "Package $name includes a file outside its directory: $path", "") }
+        out.push(path.clone())
+    }
+    out
+}
+
+/// Copies `from` to the new path `to`: a link as the same link, a file with its mode.
+priv fn copy_verbatim(from: str, to: str) needs { std.sys.Fs } fails { clikit.Fault } {
+    let info: std.sys.Stat = try { std.sys.Fs.stat(from)? } catch {
+        std.sys.IoError { kind, .. } => fail clikit.fault(ERROR_TAG, node_error(kind, "lstat", from), ""),
+    }
+    if info.kind is .Symlink {
+        let target: str = try { std.sys.Fs.read_link(from)? } catch {
+            std.sys.IoError { kind, .. } => fail clikit.fault(ERROR_TAG, node_error(kind, "readlink", from), ""),
+        }
+        try { std.sys.Fs.symlink(target, to)? } catch {
+            std.sys.IoError { kind, .. } => fail clikit.fault(ERROR_TAG, node_error(kind, "symlink", to), ""),
+        }
+        return
+    }
+    let _ = try { std.sys.Fs.copy_file_with(from, to, std.sys.CopyOptions { overwrite: .FailIfExists })? } catch {
+        std.sys.IoError { kind, .. } => fail clikit.fault(ERROR_TAG, node_error(kind, "copyfile", from), ""),
+    }
+}
+
+/// A package directory and the stage its files are copied into.
+priv struct PackStage {
+    package_dir: str
+    stage: str
+}
+
+/// Copies every listed file of the package into the fresh stage and writes the publish manifest
+/// over its `package.json`.
+priv fn fill_stage(name: str, dirs: PackStage, publish_manifest: str) needs { std.sys.Process, std.sys.Fs, Child } fails { clikit.Fault } {
+    let package_dir = dirs.package_dir
+    let stage = dirs.stage
+    for path in list_pack_file_paths(name, package_dir)? {
+        let destination = std.path.join(stage, path)
+        let parent: str = std.path.parent(destination) ?? ""
+        try { std.sys.Fs.make_dir_all(parent)? } catch {
+            std.sys.IoError { kind, .. } => fail clikit.fault(ERROR_TAG, node_error(kind, "mkdir", parent), ""),
+        }
+        copy_verbatim(std.path.join(package_dir, path), destination)?
+    }
+    let manifest_path = std.path.join(stage, "package.json")
+    try { std.sys.Fs.write(manifest_path, std.bytes.of_str(publish_manifest))? } catch {
+        std.sys.IoError { kind, .. } => fail clikit.fault(ERROR_TAG, node_error(kind, "open", manifest_path), ""),
+    }
+}
+
+/// A fresh private directory holding the files `npm pack` would ship from `package_dir` and
+/// the publish manifest; removed again when staging fails.
+priv fn stage_package_for_pack(name: str, package_dir: str, publish_manifest: str) -> str needs { std.sys.Process, std.sys.Fs, std.sys.Env, std.sys.Random, Child } fails { clikit.Fault } {
+    let stage = make_private_temp_dir(STAGE_PREFIX)?
+    let filled = try fill_stage(name, PackStage { package_dir: package_dir.clone(), stage: stage.clone() }, publish_manifest)
+    let .Err(failure) = filled else { return stage }
+    let cleaned = try std.sys.Fs.remove_tree(stage)
+    if cleaned is .Err(e) {
+        let cleanup = node_error(e.kind, "rm", stage)
+        fail clikit.Fault { tag: "AggregateError", message: "Failed to clean staged npm package", hint: "", causes: [failure.message.clone(), cleanup] }
+    }
+    fail failure
+}
+
+/// The output of `git ls-files --stage -z --cached` in `root`.
+priv fn git_index(root: str) -> str needs { std.sys.Process, std.sys.Fs, Child } fails { clikit.Fault } {
+    git_out(root, ["ls-files", "--stage", "-z", "--cached"])?
+}
+
+/// The records of `git ls-files --stage -z` output.
+priv fn parse_index_records(stdout: str) -> Vec<IndexRecord> fails { clikit.Fault } {
+    let out: Vec<IndexRecord> = []
+    for record in stdout.split("\u{0}") {
+        if record.is_empty() { continue }
+        let unparsable = clikit.fault(ERROR_TAG, "Unable to parse Git index while collecting tracked package inputs", "")
+        let tab: u64 = record.find("\t") ?? record.len()
+        if tab == record.len() { fail unparsable }
+        let head: str = record[..tab].clone()
+        let fields = head.split(" ")
+        let path: str = record[tab + 1..].clone()
+        if fields.len() != INDEX_FIELDS || fields[0].is_empty() || fields[2].is_empty() || path.is_empty() { fail unparsable }
+        out.push(IndexRecord { mode: fields[0].clone(), stage: fields[2].clone(), path })
+    }
+    out
+}
+
+/// The gitlink paths of `git ls-files --stage -z` output, apart from the repository itself.
+priv fn parse_nested_gitlink_paths(stdout: str) -> Vec<str> fails { clikit.Fault } {
+    let out: Vec<str> = []
+    for r in parse_index_records(stdout)? {
+        if r.mode == GITLINK_MODE && r.path != SELF_ENTRY_PATH { out.push(r.path.clone()) }
+    }
+    out
+}
+
+/// The paths git tracks in `root` and, below their gitlinks, in nested repositories, each with
+/// `prefix`; an unresolved index entry is refused.
+priv fn collect_tracked_paths(root: str, prefix: str) -> Vec<str> needs { std.sys.Process, std.sys.Fs, Child } fails { clikit.Fault } {
+    let paths: Vec<str> = []
+    for r in parse_index_records(git_index(root)?)? {
+        if r.stage != "0" { fail clikit.fault(EXIT_TAG, "Repository has an unresolved index entry: ${r.path}", "") }
+        if r.path == SELF_ENTRY_PATH { continue }
+        let prefixed = "$prefix${r.path}"
+        if !paths.contains(prefixed) { paths.push(prefixed.clone()) }
+        if r.mode != GITLINK_MODE { continue }
+        for nested in collect_tracked_paths(std.path.join(root, r.path), "$prefixed/")? {
+            if !paths.contains(nested) { paths.push(nested.clone()) }
+        }
+    }
+    paths
+}
+
+/// Refuses a file `npm pack` would ship from `package_rel` (relative to `repository_root`) that
+/// git does not track and that is not a declared build output.
+priv fn validate_existing_pack_inputs(name: str, repository_root: str, package_rel: str, m: BuildOutputMatcher) needs { std.sys.Process, std.sys.Fs, Child } fails { clikit.Fault } {
+    let paths = list_pack_file_paths(name, std.path.join(repository_root, package_rel))?
+    let tracked = collect_tracked_paths(repository_root, "")?
+    for path in paths {
+        let repository_path: str = fold_relative("$package_rel/$path") ?? path.clone()
+        if !tracked.contains(repository_path) && !is_build_output(m, repository_path) {
+            fail clikit.fault(EXIT_TAG, "Package $name includes an untracked or ignored pre-build file: $path", "")
+        }
+    }
+}
+
+/// The ignored files of `root` outside `node_modules`, each with `prefix`.
+priv fn list_ignored_inputs(root: str, prefix: str) -> Vec<str> needs { std.sys.Process, std.sys.Fs, Child } fails { clikit.Fault } {
+    let out: Vec<str> = []
+    for path in git_out(root, ["ls-files", "--others", "--ignored", "--exclude-standard", "-z"])?.split("\u{0}") {
+        if path.is_empty() || path.split("/").contains("node_modules") { continue }
+        out.push("$prefix$path")
+    }
+    out
+}
+
+/// Refuses ignored files in `root` and its nested repositories that are not declared build
+/// outputs, naming at most 20.
+priv fn validate_repository_ignored_inputs(root: str, prefix: str, m: BuildOutputMatcher) needs { std.sys.Process, std.sys.Fs, Child } fails { clikit.Fault } {
+    let inputs: Vec<str> = []
+    for path in list_ignored_inputs(root, prefix)? {
+        if !is_build_output(m, path) { inputs.push(path.clone()) }
+    }
+    if !inputs.is_empty() {
+        let shown_count: u64 = if inputs.len() > MAX_REPORTED_IGNORED_INPUTS { MAX_REPORTED_IGNORED_INPUTS } else { inputs.len() }
+        let hidden = inputs.len() - shown_count
+        let more: str = if hidden > 0 { "\n...and $hidden more" } else { "" }
+        fail clikit.fault(EXIT_TAG, "Repository contains ${inputs.len()} ignored build input(s) outside node_modules", "Remove ignored source and stale build outputs before preparing npm artifacts (preview with git clean -ndX):\n${join(inputs[..shown_count], "\n")}$more")
+    }
+    for nested in parse_nested_gitlink_paths(git_index(root)?)? {
+        validate_repository_ignored_inputs(std.path.join(root, nested), "$prefix$nested/", m)?
+    }
+}
+
+/// Packs `package_dir` with `npm pack` into `artifact_path` and returns the identity npm
+/// reported.
+priv fn pack_npm_artifact(package_dir: str, artifact_path: str) -> PackedIdentity needs { std.sys.Process, std.sys.Fs, Child } fails { clikit.Fault } {
+    let artifact_dir: str = std.path.parent(artifact_path) ?? "."
+    let stdout = npm_out(package_dir, ["pack", "--ignore-scripts", "--json", "--pack-destination", artifact_dir.clone()])?
+    let invalid = clikit.fault(ERROR_TAG, "npm pack did not return a valid artifact identity", "")
+    let .Some(packed) = parse_npm_pack_output(stdout) else { fail invalid }
+    let .Some(.Str(filename)) = field(packed, "filename") else { fail invalid }
+    let .Some(.Str(name)) = field(packed, "name") else { fail invalid }
+    let .Some(.Str(version)) = field(packed, "version") else { fail invalid }
+    if filename.is_empty() || name.is_empty() || version.is_empty() { fail invalid }
+    let inside = !filename.starts_with("/") && fold_relative(filename).is_some() && !(fold_relative(filename) ?? "").is_empty()
+    if !inside { fail clikit.fault(ERROR_TAG, "npm pack returned an artifact outside the destination directory", "") }
+    let generated = std.path.join(artifact_dir, fold_relative(filename) ?? filename.clone())
+    if generated != artifact_path {
+        try { std.sys.Fs.rename(generated, artifact_path)? } catch {
+            std.sys.IoError { kind, .. } => fail clikit.fault(ERROR_TAG, node_error(kind, "rename", generated), ""),
+        }
+    }
+    PackedIdentity { name: name.clone(), version: version.clone() }
+}
+
+/// The text of the NUL-terminated tar field of `length` bytes at `at`.
+priv fn tar_string(archive: [u8], at: u64, length: u64) -> str {
+    let end = at
+    while end < at + length && end < archive.len() && archive[end] != 0 {
+        end = end + 1
+    }
+    std.text.from_utf8_lossy(archive[at..end])
+}
+
+/// The tar size field `text` as `Number.parseInt(text, 8)` reads it, or `.None` when it is not
+/// a safe, non-negative number.
+priv fn parse_tar_size(text: str) -> Option<u64> {
+    let digits = js_trim(text)
+    let start: u64 = if digits.starts_with("+") { 1 } else { 0 }
+    let value: u64 = 0
+    let end = start
+    while end < digits.len() && digits.byte(end) >= 48 && digits.byte(end) <= 55 {
+        value = value * OCTAL_RADIX + (digits.byte(end) - 48).to_u64()
+        end = end + 1
+    }
+    if end == start { .None } else { .Some(value) }
+}
+
+/// The `package/package.json` text of the gzip tar `artifact_path`.
+priv fn read_packed_manifest(artifact_path: str) -> str needs { std.sys.Fs } fails { clikit.Fault } {
+    let compressed: Vec<u8> = try { std.sys.Fs.read(artifact_path)? } catch {
+        std.sys.IoError { kind, .. } => fail clikit.fault(ERROR_TAG, node_error(kind, "open", artifact_path), ""),
+    }
+    let archive: Vec<u8> = try { std.compress.gzip.decompress(compressed, MAX_UNPACKED_ARTIFACT_BYTES)? } catch {
+        _ => fail clikit.fault(ERROR_TAG, "Failed to decompress packed artifact $artifact_path", ""),
+    }
+    let offset: u64 = 0
+    while offset + TAR_BLOCK_SIZE <= archive.len() {
+        let name = tar_string(archive, offset, TAR_NAME_LENGTH)
+        if name.is_empty() { break }
+        let prefix = tar_string(archive, offset + TAR_PREFIX_OFFSET, TAR_PREFIX_LENGTH)
+        let path: str = if prefix.is_empty() { name } else { "$prefix/$name" }
+        let .Some(size) = parse_tar_size(tar_string(archive, offset + TAR_SIZE_OFFSET, TAR_SIZE_LENGTH)) else {
+            fail clikit.fault(ERROR_TAG, "Invalid tar entry size for $path", "")
+        }
+        let content_offset = offset + TAR_BLOCK_SIZE
+        let content_end = content_offset + size
+        if content_end > archive.len() { fail clikit.fault(ERROR_TAG, "Truncated tar entry for $path", "") }
+        if path == PACKED_MANIFEST_PATH { return std.text.from_utf8_lossy(archive[content_offset..content_end]) }
+        offset = content_offset + (size + TAR_BLOCK_SIZE - 1) / TAR_BLOCK_SIZE * TAR_BLOCK_SIZE
+    }
+    fail clikit.fault(ERROR_TAG, "Packed artifact does not contain package/package.json", "")
+}
+
+/// Whether the JSON texts `first` and `second` hold the same document, whatever their key order.
+priv fn same_json_document(first: str, second: str) -> bool fails { clikit.Fault } {
+    let .Some(a) = parse_json(first) else { fail clikit.fault("SyntaxError", "Packed manifest is not valid JSON", "") }
+    let .Some(b) = parse_json(second) else { fail clikit.fault("SyntaxError", "Packed manifest is not valid JSON", "") }
+    canonical_json(a) == canonical_json(b)
+}

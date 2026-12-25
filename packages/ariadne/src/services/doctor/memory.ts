@@ -57,6 +57,8 @@ function describe(reason: SleepDue["reasons"][number], due: SleepDue): string {
       return `journals of done tasks remain (${due.journaled.join(", ")})`;
     case "budget":
       return `active knowledge exceeds ${due.maxBytes} bytes`;
+    case "stale":
+      return `${due.stale} entr${due.stale === 1 ? "y waits" : "ies wait"} to be archived as exact duplicates or by decay`;
     case "candidates": {
       const { clusters, decisions, notes } = due.candidates;
       return `${clusters} cluster(s), ${notes} note(s) and ${decisions} decision(s) are waiting for a proposal`;

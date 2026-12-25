@@ -185,19 +185,22 @@ describe("tasks whose agent gives no result", () => {
   });
 });
 
-describe("the sleep pass inside a run", () => {
-  test("is skipped for an agent's own ari done while ARI_RUN is set", async () => {
+describe("the sleep pass and an agent's own ari done", () => {
+  test("never runs, inside a run or outside one", async () => {
     const fields = basicContract("a", { scope: ["a/**"] });
     await startedTask(repo, fields);
     repo.write("a/file.txt", "done\n");
 
-    const inside = await ariJson<{ sleep: unknown }>(repo, ["done"], { env: { ARI_RUN: "20261209T000000000Z" } });
+    const inside = await ariJson<{ outcome: string }>(repo, ["done"], { env: { ARI_RUN: "20261209T000000000Z" } });
 
-    expect(inside.sleep).toBeNull();
+    expect(inside.outcome).toBe("done");
+    expect(Object.keys(inside)).not.toContain("sleep");
     await repo.commitAll("finish a");
     await startedTask(repo, basicContract("b"));
     repo.write("b/file.txt", "done\n");
-    const outside = await ariJson<{ sleep: unknown }>(repo, ["done"]);
-    expect(outside.sleep).not.toBeNull();
+    const outside = await ariJson<{ outcome: string }>(repo, ["done"]);
+    expect(outside.outcome).toBe("done");
+    expect(Object.keys(outside)).not.toContain("sleep");
+    expect(existsSync(join(repo.root, ".git", "ari", "sleep"))).toBe(false);
   });
 });

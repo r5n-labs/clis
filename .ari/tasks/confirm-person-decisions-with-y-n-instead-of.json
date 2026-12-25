@@ -1,0 +1,603 @@
+{
+  "approvals": [],
+  "attempts": 1,
+  "base": "8b6fef06b892c97eb2c4398cce8fff4b474e8cea",
+  "contractHash": "4cc118b11d371c29bf142dfad917f28118ac53bdb05186c0b1c2a9584aca6be3",
+  "evidence": [
+    {
+      "at": "2026-12-23T23:59:50.926Z",
+      "gates": [
+        {
+          "checks": [],
+          "details": [],
+          "gate": "artifact",
+          "ok": true,
+          "summary": ".ari/designs/confirm-person-decisions-with-y-n-instead-of.md has 10314 bytes, 7 required sections filled, 5 criteria traced"
+        },
+        {
+          "checks": [
+            {
+              "command": "claude -p {prompt} --tools Read,Grep,Glob --permission-mode dontAsk --strict-mcp-config --model opus",
+              "durationMs": 47024,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "review:claude",
+              "ok": true,
+              "outputSha256": "9a39c9c0650d023be5691c2240bbc7b7913199e6f276dd34f4c278b3f1a010c2",
+              "outputTail": "{\"verdict\":\"pass\",\"findings\":[{\"severity\":\"minor\",\"file\":\".ari/designs/confirm-person-decisions-with-y-n-instead-of.md\",\"line\":34,\"summary\":\"The new question interpolates the stage name (which a project pack can define) and, for a revoke, the repository root, but the design does not say that it is escaped. Today every summary line goes through visibleLine/escapeHidden, while the prompt itself holds only fixed words. The implementation should pass the question through the same escaping, so that hidden characters in a stage name or path cannot alter what the person sees next to [y/N].\"},{\"severity\":\"minor\",\"file\":\".ari/designs/confirm-person-decisions-with-y-n-instead-of.md\",\"line\":35,\"summary\":\"Type-ahead is not addressed. The first chunk of input is the answer, and ari prepares the signer and hashes the frozen state before it asks, so a lone 'y' pressed during that wait could be read as the answer before the person has seen the summary. The risks section covers only an accidental 'y' at the visible question. Either discard input that was buffered before the question is written or record this as an accepted risk.\"},{\"severity\":\"minor\",\"file\":\".ari/designs/confirm-person-decisions-with-y-n-instead-of.md\",\"line\":61,\"summary\":\"The design says raw mode must be restored on every path, but lists only a key, the end of input and an error. It leaves out termination by a signal (SIGTERM or SIGHUP) while the question waits, and a setRawMode call that throws. State how the terminal is restored in the signal case, and make a failed setRawMode refuse without recording.\"},{\"severity\":\"minor\",\"file\":\".ari/tasks/confirm-person-decisions-with-y-n-instead-of.md\",\"line\":44,\"summary\":\"The docs check is weak evidence for AC-5. '! rg …' also succeeds when rg is missing (exit 127) or fails on a missing file (exit 2), and it never checks that the y/N question or the reasoning in design.md and SECURITY.md is present. The pattern also misses existing wording that must change, such as 'typed confirmation' in AGENTS.md:117 and packages/ariadne/AGENTS.md:21, so those passages need a manual check at the implementation stage.\"},{\"severity\":\"info\",\"file\":\"packages/ariadne/src/commands/approve-confirm.ts\",\"line\":142,\"summary\":\"The design's main claims match the code. Cancel accepts a message, exits 0 and prints nothing in text mode, so the helper has to write the refusal to stderr itself. The typed prompt is confined to confirmTyped and readLine, and the source, tests and docs that use the typed word or ApproveNotConfirmed are within the task's scope.\"}]}",
+              "timedOut": false
+            }
+          ],
+          "details": [
+            "minor .ari/designs/confirm-person-decisions-with-y-n-instead-of.md:34: The new question interpolates the stage name (which a project pack can define) and, for a revoke, the repository root, but the design does not say that it is escaped. Today every summary line goes through visibleLine/escapeHidden, while the prompt itself holds only fixed words. The implementation should pass the question through the same escaping, so that hidden characters in a stage name or path cannot alter what the person sees next to [y/N].",
+            "minor .ari/designs/confirm-person-decisions-with-y-n-instead-of.md:35: Type-ahead is not addressed. The first chunk of input is the answer, and ari prepares the signer and hashes the frozen state before it asks, so a lone 'y' pressed during that wait could be read as the answer before the person has seen the summary. The risks section covers only an accidental 'y' at the visible question. Either discard input that was buffered before the question is written or record this as an accepted risk.",
+            "minor .ari/designs/confirm-person-decisions-with-y-n-instead-of.md:61: The design says raw mode must be restored on every path, but lists only a key, the end of input and an error. It leaves out termination by a signal (SIGTERM or SIGHUP) while the question waits, and a setRawMode call that throws. State how the terminal is restored in the signal case, and make a failed setRawMode refuse without recording.",
+            "minor .ari/tasks/confirm-person-decisions-with-y-n-instead-of.md:44: The docs check is weak evidence for AC-5. '! rg …' also succeeds when rg is missing (exit 127) or fails on a missing file (exit 2), and it never checks that the y/N question or the reasoning in design.md and SECURITY.md is present. The pattern also misses existing wording that must change, such as 'typed confirmation' in AGENTS.md:117 and packages/ariadne/AGENTS.md:21, so those passages need a manual check at the implementation stage.",
+            "info packages/ariadne/src/commands/approve-confirm.ts:142: The design's main claims match the code. Cancel accepts a message, exits 0 and prints nothing in text mode, so the helper has to write the refusal to stderr itself. The typed prompt is confined to confirmTyped and readLine, and the source, tests and docs that use the typed word or ApproveNotConfirmed are within the task's scope."
+          ],
+          "gate": "review",
+          "ok": true,
+          "summary": "the review agent claude passed the change"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "0 changed files inside the scope"
+        }
+      ],
+      "stage": "design",
+      "testHashes": {
+        "packages/ariadne/tests/cli/approve-done.test.ts": "8e2f4ff03c960fe653274da4a65e16756bed1836acecf28a1417a5686f4244aa",
+        "packages/ariadne/tests/cli/approve-terminal.test.ts": "96a8114a919d591e0fae1ef3d67f976fa7de07aeaa23059e9c6addb5aa3a1f41",
+        "packages/ariadne/tests/cli/approve.test.ts": "bb35f2d2c2c12d42204263d6bf09fa16720c65443c23919960ca9ee1c4eb2928",
+        "packages/ariadne/tests/helpers/agent-group.ts": "cb7f904b037572a60f034008299fe8e74283d8f83a6c367dccd9a9631cd441a7",
+        "packages/ariadne/tests/helpers/agents-block.ts": "4f7db64c4ab6df7897caa2ba01586bf797ff1837f6c815261530ef5ba2f7c494",
+        "packages/ariadne/tests/helpers/approve-prompt.ts": "5e2ac20ecdc1061709bea6d36f3dae49b351e28ceff0cfe9b74451674952d8a8",
+        "packages/ariadne/tests/helpers/argus.ts": "fc1f6b9a71a4ac0b13efdb99f2f19ade34af3d3ba4a34d3b970ab8c252cf0251",
+        "packages/ariadne/tests/helpers/ari-0.7.ts": "5d42cf35b3b2bf9fe7374002b7b8a495e71e9a86a051fb7817e63fccfc26294b",
+        "packages/ariadne/tests/helpers/claude-memory.ts": "1efd908d56d8e495ebb6632661885e60c6d54a5421ce97252ecfffa933696f46",
+        "packages/ariadne/tests/helpers/cli.ts": "0148e202484ca0e192355f4ebc9cc0229633b354405ac9124c3718ff35aac512",
+        "packages/ariadne/tests/helpers/deliver-queued.ts": "d76279618573b7db31ba31a61961d40083d9aaca7b0eef3cc41cee06a2d2c247",
+        "packages/ariadne/tests/helpers/design.ts": "f9787919ff9f982ca1b0a41f03e26875f8749845463041a168231683834e592d",
+        "packages/ariadne/tests/helpers/errors.ts": "582d279664cb448efbe87a53a5f6bc2c046998640563419d5db924cc327e3656",
+        "packages/ariadne/tests/helpers/fake-registry.ts": "ad9c972f8496afd8d5ebcd8899f871e5e8ff0e5af50a7cc7666c38c19c5c5bf1",
+        "packages/ariadne/tests/helpers/git-repo.ts": "953ee7bdc01b6931d05d8ceff408b47b478c6cc7023d3edfbbd992f2ef922594",
+        "packages/ariadne/tests/helpers/installation.ts": "e315296fc82a0c4f7b6910bcc1fd9b744460b9d043107d631fcfee1a3143d300",
+        "packages/ariadne/tests/helpers/interrupt-fixture.ts": "108d7c5c31ad95ba8e171df41df601f35797491526e07ac178d4712ffb8b9f64",
+        "packages/ariadne/tests/helpers/memory-browser.ts": "56c5c263e33ba2082b22e4c37338e23e35a0752846d6b5ad1a77c8c0d9253772",
+        "packages/ariadne/tests/helpers/opencode.ts": "97f73e1b6deb6b42c5121c419e30f59ce47cce4b07c7d1acfa7a075032e18849",
+        "packages/ariadne/tests/helpers/priority.ts": "dfa1ac80d9c63d0e588425b25fa875aeb7e05e440adc4aac6a90116a407c9c8b",
+        "packages/ariadne/tests/helpers/process.ts": "5d4e068d98d54747c3c7e8dde0baad92cefaff4377206c34be7bb18c50c240bb",
+        "packages/ariadne/tests/helpers/pty.ts": "718d3d00b104d6af8dd7817b41114aa8a4156f1ac45e75f08e987ef1265bf7d1",
+        "packages/ariadne/tests/helpers/review.ts": "5e573d643ee3f9ae6b3adaed2861100bedd3f3baa33f4201db2b0c74dfd952fe",
+        "packages/ariadne/tests/helpers/run-ledger.ts": "5c376cc843cd88df9c4aaef6ef89a0524485bddafc3d422ab63cb21f386f96a5",
+        "packages/ariadne/tests/helpers/run-notify.ts": "2102e778c1c93daa0b699f39fac1785e36005e967f81376324b790ef6ec9dcbb",
+        "packages/ariadne/tests/helpers/run-queue.ts": "c796955e06506e1fa725e1b19e424885d8e945f80b5c44b0d5d9b3210cc80413",
+        "packages/ariadne/tests/helpers/run-watch.ts": "12923cd9cb6556675c3ba998a49d8c99a769699c4b304f2b7c13dbd443a0da52",
+        "packages/ariadne/tests/helpers/run.ts": "421d6d18aa41d3ea063e991bf68df9470addd09a2332239925ec2de6600f6e00",
+        "packages/ariadne/tests/helpers/session-text.ts": "b1df620344d80dc8d78cac0ab4edc303dc3e0b797762b8e4961e8b15f59fdfb3",
+        "packages/ariadne/tests/helpers/setup-check.ts": "6c6641d7b12650dc1cf6c1bfd5dfba81019261c5fd6f9a8ec511f3746a8692bc",
+        "packages/ariadne/tests/helpers/signing.ts": "644e2c3514d377635a8089486b14a4fef3e61618e53da2ffd363f5a244c95d62",
+        "packages/ariadne/tests/helpers/tasks.ts": "cdac60a74f6cc477d7f7e67012e78f127e89139a35948ddba331b5697dc22228",
+        "packages/ariadne/tests/helpers/terminal-entry.ts": "791f18c16462d5e3242eb9716c622ffb900305de250e98bde8695a9ca83b8d81",
+        "packages/ariadne/tests/helpers/terminal.ts": "ba4411b66b466ebc384f892d1d20bac1adbc18ea4307954c095d0f7ec0c0ef7f",
+        "packages/ariadne/tests/helpers/update.ts": "20788aef74d89a9266bfcc7a186130ae55e687996881479a339a108a47333717",
+        "packages/ariadne/tests/helpers/user-scope.ts": "008e11bf5732bb0e9748c71b6a3b89cf66d04ea823f4d07c41c134269a61bd1c",
+        "packages/ariadne/tests/helpers/verify-forge.ts": "b91189b0dfbe7981193f94c7c52108ef1d54ed36b7b991a5f71c3d1f18d0f67f",
+        "packages/ariadne/tests/helpers/verify-output.ts": "35707b2890d29f7b6a3f89cd3c9bd7e0b92ff37c3fc8c6a1f908ba3024e145bb",
+        "packages/ariadne/tests/helpers/verify-push.ts": "f24c10d5f908544916b6830d4bebc2c81da9f50dae6d1ce491ba7af10711ef4b",
+        "packages/ariadne/tests/helpers/verify.ts": "d6543c79c4614d0ff9e200073ab374d84734875b78a26e9f8ac4b23621b01c1d",
+        "packages/ariadne/tests/helpers/workers.ts": "463dc9062aaab3e696d105bdad9d6a31127845e6e23a22860f9be029158c0fc1"
+      },
+      "treeHash": "f85bda6e0ed0047fce01457856fabe84c9487a55"
+    },
+    {
+      "at": "2026-12-25T00:49:48.182Z",
+      "gates": [
+        {
+          "checks": [],
+          "details": [],
+          "gate": "criteria",
+          "ok": true,
+          "summary": "5 criteria bound to existing checks"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun test packages/ariadne/tests/cli/approve-terminal.test.ts packages/ariadne/tests/cli/approve-done.test.ts --timeout 60000",
+              "durationMs": 165960,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "confirm",
+              "ok": true,
+              "outputSha256": "ece2623b89cb0cffb32fa2598f2127ed2b983fefdb5ac0d92f1b226429ab7556",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n\n 76 pass\n 0 fail\n 340 expect() calls\nRan 76 tests across 2 files. [165.94s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test --parallel packages/ariadne/tests --timeout 60000",
+              "durationMs": 843065,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "unchanged",
+              "ok": true,
+              "outputSha256": "ce8dd9e55a0cb55cc922ec51eb0806f8288f7ca5220f321c4b186aa625d2d8cb",
+              "outputTail": "bun test v1.5.0 (9749a871a) 16x PARALLEL\n\n 4265 pass\n 0 fail\n 125009 expect() calls\nRan 4265 tests across 276 files. [843.05s]",
+              "timedOut": false
+            },
+            {
+              "command": "! rg -n -i 'type the task id|types the task id|typed task id|typed id|typed word|types revoke|ApproveNotConfirmed' packages/ariadne/README.md packages/ariadne/docs/reference.md packages/ariadne/docs/design.md packages/ariadne/AGENTS.md SECURITY.md AGENTS.md packages/ariadne/src",
+              "durationMs": 26,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "docs",
+              "ok": true,
+              "outputSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "outputTail": "",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "checks",
+          "ok": true,
+          "summary": "3 of 3 checks passed"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun check",
+              "durationMs": 294,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[0]",
+              "ok": true,
+              "outputSha256": "fcc0d216eb618bcf793814abc415615a877b7f017066e2bbfe47c9c3ce1c1283",
+              "outputTail": "note: tsconfig.json has no files of its own. Checked the projects it references, like tsc -b.\n✓ No type errors in 1,575 files across 6 projects [531.12ms]",
+              "timedOut": false
+            },
+            {
+              "command": "bun biome check packages/ariadne",
+              "durationMs": 2303,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[1]",
+              "ok": true,
+              "outputSha256": "58e7f5ff805c0adedeb695f26dd0ef15d66514ad58246d1bb8003f267cacfee8",
+              "outputTail": "Checked 691 files in 525ms. No fixes applied.",
+              "timedOut": false
+            },
+            {
+              "command": "bun run lint:size",
+              "durationMs": 212,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[2]",
+              "ok": true,
+              "outputSha256": "3e72a4ad258d5ab69b0c75a4f3d92a4a06b63002c5dde3e7f7b9da39a553e81f",
+              "outputTail": "$ bun tools/scripts/check-file-size.ts\nChecked 1371 tracked TypeScript files; none exceeds 1000 lines.",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "invariants",
+          "ok": true,
+          "summary": "3 of 3 invariants passed"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "0 changed files inside the scope"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "locked",
+          "ok": true,
+          "summary": "0 locked files unchanged"
+        }
+      ],
+      "stage": "implement",
+      "testHashes": {
+        "packages/ariadne/tests/cli/approve-done.test.ts": "0ea80b651fb24d1493c61b0f2060a9ca654c90dd4090667331a4a7f683b4b32f",
+        "packages/ariadne/tests/cli/approve-terminal.test.ts": "03efb23bc42066ca6cd211e7056afeee49c5bc4e9dbd1ee476ba1405acb6d80a",
+        "packages/ariadne/tests/cli/approve.test.ts": "bb35f2d2c2c12d42204263d6bf09fa16720c65443c23919960ca9ee1c4eb2928",
+        "packages/ariadne/tests/helpers/agent-group.ts": "cb7f904b037572a60f034008299fe8e74283d8f83a6c367dccd9a9631cd441a7",
+        "packages/ariadne/tests/helpers/agents-block.ts": "4f7db64c4ab6df7897caa2ba01586bf797ff1837f6c815261530ef5ba2f7c494",
+        "packages/ariadne/tests/helpers/approve-prompt.ts": "47a476bf6d83274a9bbb702ce62d129abad77d97cafc70a881c7eb3fb1eef549",
+        "packages/ariadne/tests/helpers/argus.ts": "fc1f6b9a71a4ac0b13efdb99f2f19ade34af3d3ba4a34d3b970ab8c252cf0251",
+        "packages/ariadne/tests/helpers/ari-0.7.ts": "5d42cf35b3b2bf9fe7374002b7b8a495e71e9a86a051fb7817e63fccfc26294b",
+        "packages/ariadne/tests/helpers/claude-memory.ts": "1efd908d56d8e495ebb6632661885e60c6d54a5421ce97252ecfffa933696f46",
+        "packages/ariadne/tests/helpers/cli.ts": "3d251e6e2c961cd737e97d18bea00b3a71145c28fcabe83fb82a70680eb8159d",
+        "packages/ariadne/tests/helpers/deliver-queued.ts": "d76279618573b7db31ba31a61961d40083d9aaca7b0eef3cc41cee06a2d2c247",
+        "packages/ariadne/tests/helpers/design.ts": "f9787919ff9f982ca1b0a41f03e26875f8749845463041a168231683834e592d",
+        "packages/ariadne/tests/helpers/errors.ts": "582d279664cb448efbe87a53a5f6bc2c046998640563419d5db924cc327e3656",
+        "packages/ariadne/tests/helpers/fake-registry.ts": "ad9c972f8496afd8d5ebcd8899f871e5e8ff0e5af50a7cc7666c38c19c5c5bf1",
+        "packages/ariadne/tests/helpers/git-repo.ts": "953ee7bdc01b6931d05d8ceff408b47b478c6cc7023d3edfbbd992f2ef922594",
+        "packages/ariadne/tests/helpers/installation.ts": "e315296fc82a0c4f7b6910bcc1fd9b744460b9d043107d631fcfee1a3143d300",
+        "packages/ariadne/tests/helpers/interrupt-fixture.ts": "108d7c5c31ad95ba8e171df41df601f35797491526e07ac178d4712ffb8b9f64",
+        "packages/ariadne/tests/helpers/memory-browser.ts": "56c5c263e33ba2082b22e4c37338e23e35a0752846d6b5ad1a77c8c0d9253772",
+        "packages/ariadne/tests/helpers/opencode.ts": "97f73e1b6deb6b42c5121c419e30f59ce47cce4b07c7d1acfa7a075032e18849",
+        "packages/ariadne/tests/helpers/priority.ts": "dfa1ac80d9c63d0e588425b25fa875aeb7e05e440adc4aac6a90116a407c9c8b",
+        "packages/ariadne/tests/helpers/process.ts": "5d4e068d98d54747c3c7e8dde0baad92cefaff4377206c34be7bb18c50c240bb",
+        "packages/ariadne/tests/helpers/pty.ts": "db65e809423abc7e78e52f666f5275913ffab416ef15c4baa071e11b384a7f58",
+        "packages/ariadne/tests/helpers/review.ts": "5e573d643ee3f9ae6b3adaed2861100bedd3f3baa33f4201db2b0c74dfd952fe",
+        "packages/ariadne/tests/helpers/run-ledger.ts": "5c376cc843cd88df9c4aaef6ef89a0524485bddafc3d422ab63cb21f386f96a5",
+        "packages/ariadne/tests/helpers/run-notify.ts": "2102e778c1c93daa0b699f39fac1785e36005e967f81376324b790ef6ec9dcbb",
+        "packages/ariadne/tests/helpers/run-queue.ts": "c796955e06506e1fa725e1b19e424885d8e945f80b5c44b0d5d9b3210cc80413",
+        "packages/ariadne/tests/helpers/run-watch.ts": "12923cd9cb6556675c3ba998a49d8c99a769699c4b304f2b7c13dbd443a0da52",
+        "packages/ariadne/tests/helpers/run.ts": "421d6d18aa41d3ea063e991bf68df9470addd09a2332239925ec2de6600f6e00",
+        "packages/ariadne/tests/helpers/session-text.ts": "b1df620344d80dc8d78cac0ab4edc303dc3e0b797762b8e4961e8b15f59fdfb3",
+        "packages/ariadne/tests/helpers/setup-check.ts": "6c6641d7b12650dc1cf6c1bfd5dfba81019261c5fd6f9a8ec511f3746a8692bc",
+        "packages/ariadne/tests/helpers/signing.ts": "644e2c3514d377635a8089486b14a4fef3e61618e53da2ffd363f5a244c95d62",
+        "packages/ariadne/tests/helpers/tasks.ts": "cdac60a74f6cc477d7f7e67012e78f127e89139a35948ddba331b5697dc22228",
+        "packages/ariadne/tests/helpers/terminal-entry.ts": "791f18c16462d5e3242eb9716c622ffb900305de250e98bde8695a9ca83b8d81",
+        "packages/ariadne/tests/helpers/terminal.ts": "ba4411b66b466ebc384f892d1d20bac1adbc18ea4307954c095d0f7ec0c0ef7f",
+        "packages/ariadne/tests/helpers/update.ts": "20788aef74d89a9266bfcc7a186130ae55e687996881479a339a108a47333717",
+        "packages/ariadne/tests/helpers/user-scope.ts": "008e11bf5732bb0e9748c71b6a3b89cf66d04ea823f4d07c41c134269a61bd1c",
+        "packages/ariadne/tests/helpers/verify-forge.ts": "b91189b0dfbe7981193f94c7c52108ef1d54ed36b7b991a5f71c3d1f18d0f67f",
+        "packages/ariadne/tests/helpers/verify-output.ts": "35707b2890d29f7b6a3f89cd3c9bd7e0b92ff37c3fc8c6a1f908ba3024e145bb",
+        "packages/ariadne/tests/helpers/verify-push.ts": "f24c10d5f908544916b6830d4bebc2c81da9f50dae6d1ce491ba7af10711ef4b",
+        "packages/ariadne/tests/helpers/verify.ts": "d6543c79c4614d0ff9e200073ab374d84734875b78a26e9f8ac4b23621b01c1d",
+        "packages/ariadne/tests/helpers/workers.ts": "463dc9062aaab3e696d105bdad9d6a31127845e6e23a22860f9be029158c0fc1"
+      },
+      "treeHash": "2f4f83029434c047aa00f23d3e94e2408e4cfd6a"
+    },
+    {
+      "at": "2026-12-25T01:31:29.126Z",
+      "gates": [
+        {
+          "checks": [
+            {
+              "command": "claude -p {prompt} --tools Read,Grep,Glob --permission-mode dontAsk --strict-mcp-config --model opus",
+              "durationMs": 40710,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "review:claude",
+              "ok": true,
+              "outputSha256": "c3534c0b88d84294ba6b1ed270c2baf61b476edea76c90b018b9f14705aad4a2",
+              "outputTail": "{\"verdict\":\"pass\",\"findings\":[{\"severity\":\"info\",\"file\":\".ari/tasks/confirm-person-decisions-with-y-n-instead-of.md\",\"line\":44,\"summary\":\"The `docs` check's pattern still does not match \\\"type `revoke`\\\" with backticks, so it could not have caught the two sentences that this change corrects, nor would it catch their return. I searched SECURITY.md, the root AGENTS.md and the ariadne README, AGENTS.md, docs and source with broader patterns and found no remaining instruction to type the task id or `revoke`. The new wording in SECURITY.md:43 and packages/ariadne/README.md:414 matches confirmRevoke in packages/ariadne/src/commands/approve-confirm.ts:70, so AC-5 is met.\"}]}",
+              "timedOut": false
+            }
+          ],
+          "details": [
+            "info .ari/tasks/confirm-person-decisions-with-y-n-instead-of.md:44: The `docs` check's pattern still does not match \"type `revoke`\" with backticks, so it could not have caught the two sentences that this change corrects, nor would it catch their return. I searched SECURITY.md, the root AGENTS.md and the ariadne README, AGENTS.md, docs and source with broader patterns and found no remaining instruction to type the task id or `revoke`. The new wording in SECURITY.md:43 and packages/ariadne/README.md:414 matches confirmRevoke in packages/ariadne/src/commands/approve-confirm.ts:70, so AC-5 is met."
+          ],
+          "gate": "review",
+          "ok": true,
+          "summary": "the review agent claude passed the change"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun test packages/ariadne/tests/cli/approve-terminal.test.ts packages/ariadne/tests/cli/approve-done.test.ts --timeout 60000",
+              "durationMs": 245083,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "confirm",
+              "ok": true,
+              "outputSha256": "2e31875372496300c6dc85ebbb2ce3679510b1ba8eceb6831bf9bf86272ebd40",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n\n 76 pass\n 0 fail\n 340 expect() calls\nRan 76 tests across 2 files. [245.07s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test --parallel packages/ariadne/tests --timeout 60000",
+              "durationMs": 768232,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "unchanged",
+              "ok": true,
+              "outputSha256": "41734c537ece7e0ada298f1b7f9ff181893f1cbabe66f85e3694e4638e81490e",
+              "outputTail": "bun test v1.5.0 (9749a871a) 16x PARALLEL\n\n 4265 pass\n 0 fail\n 125009 expect() calls\nRan 4265 tests across 276 files. [768.22s]",
+              "timedOut": false
+            },
+            {
+              "command": "! rg -n -i 'type the task id|types the task id|typed task id|typed id|typed word|types revoke|ApproveNotConfirmed' packages/ariadne/README.md packages/ariadne/docs/reference.md packages/ariadne/docs/design.md packages/ariadne/AGENTS.md SECURITY.md AGENTS.md packages/ariadne/src",
+              "durationMs": 107,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "docs",
+              "ok": true,
+              "outputSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "outputTail": "",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "checks",
+          "ok": true,
+          "summary": "3 of 3 checks passed"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun check",
+              "durationMs": 451,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[0]",
+              "ok": true,
+              "outputSha256": "fded6fd97e55e8729234d00851a1b7ab0ad24d9b734ac444a562d777a1b9d500",
+              "outputTail": "note: tsconfig.json has no files of its own. Checked the projects it references, like tsc -b.\n✓ No type errors in 1,575 files across 6 projects [990.94ms]",
+              "timedOut": false
+            },
+            {
+              "command": "bun biome check packages/ariadne",
+              "durationMs": 2599,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[1]",
+              "ok": true,
+              "outputSha256": "326df48e985b4ba06463c2dccf367589ea6ca416f462a7c844441f031656ea1b",
+              "outputTail": "Checked 691 files in 2s. No fixes applied.",
+              "timedOut": false
+            },
+            {
+              "command": "bun run lint:size",
+              "durationMs": 1023,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[2]",
+              "ok": true,
+              "outputSha256": "3e72a4ad258d5ab69b0c75a4f3d92a4a06b63002c5dde3e7f7b9da39a553e81f",
+              "outputTail": "$ bun tools/scripts/check-file-size.ts\nChecked 1371 tracked TypeScript files; none exceeds 1000 lines.",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "invariants",
+          "ok": true,
+          "summary": "3 of 3 invariants passed"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "2 changed files inside the scope"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "locked",
+          "ok": true,
+          "summary": "0 locked files unchanged"
+        }
+      ],
+      "stage": "review",
+      "testHashes": {
+        "packages/ariadne/tests/cli/approve-done.test.ts": "0ea80b651fb24d1493c61b0f2060a9ca654c90dd4090667331a4a7f683b4b32f",
+        "packages/ariadne/tests/cli/approve-terminal.test.ts": "03efb23bc42066ca6cd211e7056afeee49c5bc4e9dbd1ee476ba1405acb6d80a",
+        "packages/ariadne/tests/cli/approve.test.ts": "bb35f2d2c2c12d42204263d6bf09fa16720c65443c23919960ca9ee1c4eb2928",
+        "packages/ariadne/tests/helpers/agent-group.ts": "cb7f904b037572a60f034008299fe8e74283d8f83a6c367dccd9a9631cd441a7",
+        "packages/ariadne/tests/helpers/agents-block.ts": "4f7db64c4ab6df7897caa2ba01586bf797ff1837f6c815261530ef5ba2f7c494",
+        "packages/ariadne/tests/helpers/approve-prompt.ts": "47a476bf6d83274a9bbb702ce62d129abad77d97cafc70a881c7eb3fb1eef549",
+        "packages/ariadne/tests/helpers/argus.ts": "fc1f6b9a71a4ac0b13efdb99f2f19ade34af3d3ba4a34d3b970ab8c252cf0251",
+        "packages/ariadne/tests/helpers/ari-0.7.ts": "5d42cf35b3b2bf9fe7374002b7b8a495e71e9a86a051fb7817e63fccfc26294b",
+        "packages/ariadne/tests/helpers/claude-memory.ts": "1efd908d56d8e495ebb6632661885e60c6d54a5421ce97252ecfffa933696f46",
+        "packages/ariadne/tests/helpers/cli.ts": "3d251e6e2c961cd737e97d18bea00b3a71145c28fcabe83fb82a70680eb8159d",
+        "packages/ariadne/tests/helpers/deliver-queued.ts": "d76279618573b7db31ba31a61961d40083d9aaca7b0eef3cc41cee06a2d2c247",
+        "packages/ariadne/tests/helpers/design.ts": "f9787919ff9f982ca1b0a41f03e26875f8749845463041a168231683834e592d",
+        "packages/ariadne/tests/helpers/errors.ts": "582d279664cb448efbe87a53a5f6bc2c046998640563419d5db924cc327e3656",
+        "packages/ariadne/tests/helpers/fake-registry.ts": "ad9c972f8496afd8d5ebcd8899f871e5e8ff0e5af50a7cc7666c38c19c5c5bf1",
+        "packages/ariadne/tests/helpers/git-repo.ts": "953ee7bdc01b6931d05d8ceff408b47b478c6cc7023d3edfbbd992f2ef922594",
+        "packages/ariadne/tests/helpers/installation.ts": "e315296fc82a0c4f7b6910bcc1fd9b744460b9d043107d631fcfee1a3143d300",
+        "packages/ariadne/tests/helpers/interrupt-fixture.ts": "108d7c5c31ad95ba8e171df41df601f35797491526e07ac178d4712ffb8b9f64",
+        "packages/ariadne/tests/helpers/memory-browser.ts": "56c5c263e33ba2082b22e4c37338e23e35a0752846d6b5ad1a77c8c0d9253772",
+        "packages/ariadne/tests/helpers/opencode.ts": "97f73e1b6deb6b42c5121c419e30f59ce47cce4b07c7d1acfa7a075032e18849",
+        "packages/ariadne/tests/helpers/priority.ts": "dfa1ac80d9c63d0e588425b25fa875aeb7e05e440adc4aac6a90116a407c9c8b",
+        "packages/ariadne/tests/helpers/process.ts": "5d4e068d98d54747c3c7e8dde0baad92cefaff4377206c34be7bb18c50c240bb",
+        "packages/ariadne/tests/helpers/pty.ts": "db65e809423abc7e78e52f666f5275913ffab416ef15c4baa071e11b384a7f58",
+        "packages/ariadne/tests/helpers/review.ts": "5e573d643ee3f9ae6b3adaed2861100bedd3f3baa33f4201db2b0c74dfd952fe",
+        "packages/ariadne/tests/helpers/run-ledger.ts": "5c376cc843cd88df9c4aaef6ef89a0524485bddafc3d422ab63cb21f386f96a5",
+        "packages/ariadne/tests/helpers/run-notify.ts": "2102e778c1c93daa0b699f39fac1785e36005e967f81376324b790ef6ec9dcbb",
+        "packages/ariadne/tests/helpers/run-queue.ts": "c796955e06506e1fa725e1b19e424885d8e945f80b5c44b0d5d9b3210cc80413",
+        "packages/ariadne/tests/helpers/run-watch.ts": "12923cd9cb6556675c3ba998a49d8c99a769699c4b304f2b7c13dbd443a0da52",
+        "packages/ariadne/tests/helpers/run.ts": "421d6d18aa41d3ea063e991bf68df9470addd09a2332239925ec2de6600f6e00",
+        "packages/ariadne/tests/helpers/session-text.ts": "b1df620344d80dc8d78cac0ab4edc303dc3e0b797762b8e4961e8b15f59fdfb3",
+        "packages/ariadne/tests/helpers/setup-check.ts": "6c6641d7b12650dc1cf6c1bfd5dfba81019261c5fd6f9a8ec511f3746a8692bc",
+        "packages/ariadne/tests/helpers/signing.ts": "644e2c3514d377635a8089486b14a4fef3e61618e53da2ffd363f5a244c95d62",
+        "packages/ariadne/tests/helpers/tasks.ts": "cdac60a74f6cc477d7f7e67012e78f127e89139a35948ddba331b5697dc22228",
+        "packages/ariadne/tests/helpers/terminal-entry.ts": "791f18c16462d5e3242eb9716c622ffb900305de250e98bde8695a9ca83b8d81",
+        "packages/ariadne/tests/helpers/terminal.ts": "ba4411b66b466ebc384f892d1d20bac1adbc18ea4307954c095d0f7ec0c0ef7f",
+        "packages/ariadne/tests/helpers/update.ts": "20788aef74d89a9266bfcc7a186130ae55e687996881479a339a108a47333717",
+        "packages/ariadne/tests/helpers/user-scope.ts": "008e11bf5732bb0e9748c71b6a3b89cf66d04ea823f4d07c41c134269a61bd1c",
+        "packages/ariadne/tests/helpers/verify-forge.ts": "b91189b0dfbe7981193f94c7c52108ef1d54ed36b7b991a5f71c3d1f18d0f67f",
+        "packages/ariadne/tests/helpers/verify-output.ts": "35707b2890d29f7b6a3f89cd3c9bd7e0b92ff37c3fc8c6a1f908ba3024e145bb",
+        "packages/ariadne/tests/helpers/verify-push.ts": "f24c10d5f908544916b6830d4bebc2c81da9f50dae6d1ce491ba7af10711ef4b",
+        "packages/ariadne/tests/helpers/verify.ts": "d6543c79c4614d0ff9e200073ab374d84734875b78a26e9f8ac4b23621b01c1d",
+        "packages/ariadne/tests/helpers/workers.ts": "463dc9062aaab3e696d105bdad9d6a31127845e6e23a22860f9be029158c0fc1"
+      },
+      "treeHash": "eaa6f0047afa0c9e72f0fcd5898135bcefb13b9b"
+    }
+  ],
+  "gatesHash": "8df452e3eacb7c84eaedfe04a1f297cb4f01dfcbb823373de3783173e1972122",
+  "history": [
+    {
+      "at": "2026-12-23T23:55:37.380Z",
+      "by": null,
+      "detail": null,
+      "stage": null,
+      "type": "created"
+    },
+    {
+      "at": "2026-12-23T23:56:22.454Z",
+      "by": null,
+      "detail": null,
+      "stage": null,
+      "type": "ready"
+    },
+    {
+      "at": "2026-12-23T23:56:22.995Z",
+      "by": null,
+      "detail": "93625fdf196429dff0102ef948ad04d319215222",
+      "stage": null,
+      "type": "started"
+    },
+    {
+      "at": "2026-12-23T23:59:50.926Z",
+      "by": null,
+      "detail": null,
+      "stage": "design",
+      "type": "advanced"
+    },
+    {
+      "at": "2026-12-24T01:09:58.652Z",
+      "by": null,
+      "detail": "attempt 1 of 4: checks",
+      "stage": "implement",
+      "type": "failed"
+    },
+    {
+      "at": "2026-12-24T02:59:06.834Z",
+      "by": null,
+      "detail": "The implement gates pass except the 'unchanged' check (the whole ariadne suite with --parallel). In five runs it failed only on timeouts at the 30 s default, mostly in tests/cli/run-people.test.ts 'goes on past a waiting design...', which takes 22 s alone on both develop and this branch, and in other slow run and verify tests while the shared machine was loaded. The confirm and docs checks and all invariants pass, and CI Linux Tests pass on PR #222. Should I keep re-running until the suite passes locally, or will you accept the contract with that check run without --parallel or with a longer per-test timeout?",
+      "stage": null,
+      "type": "blocked"
+    },
+    {
+      "at": "2026-12-24T22:30:56.144Z",
+      "by": null,
+      "detail": "The work is on develop as #222; the contract text is unchanged (contract 4cc118b11d371c29bf142dfad917f28118ac53bdb05186c0b1c2a9584aca6be3, gates 8df452e3eacb7c84eaedfe04a1f297cb4f01dfcbb823373de3783173e1972122, locks ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356, tests 958d8c77ed82fca204b323e0c73e536c17dbff9df1a1263a5db28f44375ee157, base 93625fdf196429dff0102ef948ad04d319215222 -> 8b6fef06b892c97eb2c4398cce8fff4b474e8cea)",
+      "stage": null,
+      "type": "amended"
+    },
+    {
+      "at": "2026-12-24T22:30:56.699Z",
+      "by": null,
+      "detail": "The timeouts are not a regression: #228 on develop lets --timeout win over the 30 s default. Keep the contract, run the suite again on develop and close the task.",
+      "stage": null,
+      "type": "resolved"
+    },
+    {
+      "at": "2026-12-25T00:49:48.182Z",
+      "by": null,
+      "detail": null,
+      "stage": "implement",
+      "type": "advanced"
+    },
+    {
+      "at": "2026-12-25T01:11:09.046Z",
+      "by": null,
+      "detail": "attempt 1 of 4: review",
+      "stage": "review",
+      "type": "failed"
+    },
+    {
+      "at": "2026-12-25T01:31:29.126Z",
+      "by": null,
+      "detail": null,
+      "stage": "review",
+      "type": "done"
+    }
+  ],
+  "id": "confirm-person-decisions-with-y-n-instead-of",
+  "journalStats": {
+    "check": 7,
+    "context": 1,
+    "done": 5,
+    "failedAttempts": 2,
+    "foldedDigest": 129641360758643,
+    "shell": 16,
+    "tool": 1
+  },
+  "knowledgeUsed": [
+    "a-commit-outside-a-task-s",
+    "a-contract-scope-glob-such-as",
+    "a-new-ari-install-target-kind",
+    "a-submodule-repository-that-git-keeps",
+    "a-test-that-sigkills-an-ari",
+    "agent-edit-and-shell-tools-can",
+    "agreed-install-paths-test-ts-changes",
+    "an-ari-note-or-commit-message",
+    "ari-cannot-tell-who-sent-a",
+    "ari-check-json-does-not-refuse",
+    "ari-covers-the-run-loop-task",
+    "ari-freezes-contracthash-at-ari-task",
+    "ari-s-agent-hooks-refuse-an",
+    "ari-task-new-derives-the-id",
+    "ari-verify-base-and-all-report-2",
+    "commits-and-pull-requests-carry-no",
+    "docs-cannot-backtick-the-ari-verify",
+    "git-worktree-remove-refuses-a-locked",
+    "no-source-or-test-file-may",
+    "only-ari-s-state-and-configuration",
+    "plain-ari-verify-local-mode-the",
+    "run-notify-de-duplicates-task-events",
+    "run-the-whole-ariadne-suite-with",
+    "sisyphus-treats-a-commit-with-a",
+    "spend-agents-last-run-bun-check",
+    "tests-cli-privacy-local-copies-test",
+    "tests-reach-the-typed-confirmation-of",
+    "the-agent-shell-hook-refuses-every",
+    "the-before-shell-hook-denies-a",
+    "the-claude-review-agent-sometimes-prints",
+    "the-command-drift-test-reads-every",
+    "the-decision-services-approvestage-resolvetask-amendtask",
+    "the-interminal-helper-in-tests-helpers",
+    "the-sisyphus-release-pr-is-opened",
+    "the-stray-receipt-folders-0-3",
+    "to-pin-which-commands-ari-verify",
+    "to-prove-a-race-with-the",
+    "verify-forgery-test-ts-pins-the",
+    "when-a-piece-of-work-is"
+  ],
+  "lastFailure": null,
+  "lockHashes": {},
+  "notes": [
+    {
+      "at": "2026-12-24T22:30:56.699Z",
+      "promoted": true,
+      "text": "The timeouts are not a regression: #228 on develop lets --timeout win over the 30 s default. Keep the contract, run the suite again on develop and close the task."
+    }
+  ],
+  "question": null,
+  "stage": 2,
+  "stageTestHashes": {
+    "packages/ariadne/tests/cli/approve-done.test.ts": "0ea80b651fb24d1493c61b0f2060a9ca654c90dd4090667331a4a7f683b4b32f",
+    "packages/ariadne/tests/cli/approve-terminal.test.ts": "03efb23bc42066ca6cd211e7056afeee49c5bc4e9dbd1ee476ba1405acb6d80a",
+    "packages/ariadne/tests/cli/approve.test.ts": "bb35f2d2c2c12d42204263d6bf09fa16720c65443c23919960ca9ee1c4eb2928",
+    "packages/ariadne/tests/helpers/agent-group.ts": "cb7f904b037572a60f034008299fe8e74283d8f83a6c367dccd9a9631cd441a7",
+    "packages/ariadne/tests/helpers/agents-block.ts": "4f7db64c4ab6df7897caa2ba01586bf797ff1837f6c815261530ef5ba2f7c494",
+    "packages/ariadne/tests/helpers/approve-prompt.ts": "47a476bf6d83274a9bbb702ce62d129abad77d97cafc70a881c7eb3fb1eef549",
+    "packages/ariadne/tests/helpers/argus.ts": "fc1f6b9a71a4ac0b13efdb99f2f19ade34af3d3ba4a34d3b970ab8c252cf0251",
+    "packages/ariadne/tests/helpers/ari-0.7.ts": "5d42cf35b3b2bf9fe7374002b7b8a495e71e9a86a051fb7817e63fccfc26294b",
+    "packages/ariadne/tests/helpers/claude-memory.ts": "1efd908d56d8e495ebb6632661885e60c6d54a5421ce97252ecfffa933696f46",
+    "packages/ariadne/tests/helpers/cli.ts": "3d251e6e2c961cd737e97d18bea00b3a71145c28fcabe83fb82a70680eb8159d",
+    "packages/ariadne/tests/helpers/deliver-queued.ts": "d76279618573b7db31ba31a61961d40083d9aaca7b0eef3cc41cee06a2d2c247",
+    "packages/ariadne/tests/helpers/design.ts": "f9787919ff9f982ca1b0a41f03e26875f8749845463041a168231683834e592d",
+    "packages/ariadne/tests/helpers/errors.ts": "582d279664cb448efbe87a53a5f6bc2c046998640563419d5db924cc327e3656",
+    "packages/ariadne/tests/helpers/fake-registry.ts": "ad9c972f8496afd8d5ebcd8899f871e5e8ff0e5af50a7cc7666c38c19c5c5bf1",
+    "packages/ariadne/tests/helpers/git-repo.ts": "953ee7bdc01b6931d05d8ceff408b47b478c6cc7023d3edfbbd992f2ef922594",
+    "packages/ariadne/tests/helpers/installation.ts": "e315296fc82a0c4f7b6910bcc1fd9b744460b9d043107d631fcfee1a3143d300",
+    "packages/ariadne/tests/helpers/interrupt-fixture.ts": "108d7c5c31ad95ba8e171df41df601f35797491526e07ac178d4712ffb8b9f64",
+    "packages/ariadne/tests/helpers/memory-browser.ts": "56c5c263e33ba2082b22e4c37338e23e35a0752846d6b5ad1a77c8c0d9253772",
+    "packages/ariadne/tests/helpers/opencode.ts": "97f73e1b6deb6b42c5121c419e30f59ce47cce4b07c7d1acfa7a075032e18849",
+    "packages/ariadne/tests/helpers/priority.ts": "dfa1ac80d9c63d0e588425b25fa875aeb7e05e440adc4aac6a90116a407c9c8b",
+    "packages/ariadne/tests/helpers/process.ts": "5d4e068d98d54747c3c7e8dde0baad92cefaff4377206c34be7bb18c50c240bb",
+    "packages/ariadne/tests/helpers/pty.ts": "db65e809423abc7e78e52f666f5275913ffab416ef15c4baa071e11b384a7f58",
+    "packages/ariadne/tests/helpers/review.ts": "5e573d643ee3f9ae6b3adaed2861100bedd3f3baa33f4201db2b0c74dfd952fe",
+    "packages/ariadne/tests/helpers/run-ledger.ts": "5c376cc843cd88df9c4aaef6ef89a0524485bddafc3d422ab63cb21f386f96a5",
+    "packages/ariadne/tests/helpers/run-notify.ts": "2102e778c1c93daa0b699f39fac1785e36005e967f81376324b790ef6ec9dcbb",
+    "packages/ariadne/tests/helpers/run-queue.ts": "c796955e06506e1fa725e1b19e424885d8e945f80b5c44b0d5d9b3210cc80413",
+    "packages/ariadne/tests/helpers/run-watch.ts": "12923cd9cb6556675c3ba998a49d8c99a769699c4b304f2b7c13dbd443a0da52",
+    "packages/ariadne/tests/helpers/run.ts": "421d6d18aa41d3ea063e991bf68df9470addd09a2332239925ec2de6600f6e00",
+    "packages/ariadne/tests/helpers/session-text.ts": "b1df620344d80dc8d78cac0ab4edc303dc3e0b797762b8e4961e8b15f59fdfb3",
+    "packages/ariadne/tests/helpers/setup-check.ts": "6c6641d7b12650dc1cf6c1bfd5dfba81019261c5fd6f9a8ec511f3746a8692bc",
+    "packages/ariadne/tests/helpers/signing.ts": "644e2c3514d377635a8089486b14a4fef3e61618e53da2ffd363f5a244c95d62",
+    "packages/ariadne/tests/helpers/tasks.ts": "cdac60a74f6cc477d7f7e67012e78f127e89139a35948ddba331b5697dc22228",
+    "packages/ariadne/tests/helpers/terminal-entry.ts": "791f18c16462d5e3242eb9716c622ffb900305de250e98bde8695a9ca83b8d81",
+    "packages/ariadne/tests/helpers/terminal.ts": "ba4411b66b466ebc384f892d1d20bac1adbc18ea4307954c095d0f7ec0c0ef7f",
+    "packages/ariadne/tests/helpers/update.ts": "20788aef74d89a9266bfcc7a186130ae55e687996881479a339a108a47333717",
+    "packages/ariadne/tests/helpers/user-scope.ts": "008e11bf5732bb0e9748c71b6a3b89cf66d04ea823f4d07c41c134269a61bd1c",
+    "packages/ariadne/tests/helpers/verify-forge.ts": "b91189b0dfbe7981193f94c7c52108ef1d54ed36b7b991a5f71c3d1f18d0f67f",
+    "packages/ariadne/tests/helpers/verify-output.ts": "35707b2890d29f7b6a3f89cd3c9bd7e0b92ff37c3fc8c6a1f908ba3024e145bb",
+    "packages/ariadne/tests/helpers/verify-push.ts": "f24c10d5f908544916b6830d4bebc2c81da9f50dae6d1ce491ba7af10711ef4b",
+    "packages/ariadne/tests/helpers/verify.ts": "d6543c79c4614d0ff9e200073ab374d84734875b78a26e9f8ac4b23621b01c1d",
+    "packages/ariadne/tests/helpers/workers.ts": "463dc9062aaab3e696d105bdad9d6a31127845e6e23a22860f9be029158c0fc1"
+  },
+  "status": "done"
+}

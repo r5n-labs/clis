@@ -1,0 +1,257 @@
+namespace sisyphus
+
+priv const NPM_TAG_HINT: str = "Use a non-semver tag containing only letters, numbers, dots, underscores, or hyphens"
+priv const UNSUPPORTED_VERSION_HINT: str = "The version is not valid SemVer; fix it before publishing"
+priv const INVALID_CHANNEL_HINT: str = "Use a prerelease identifier that is a valid npm dist-tag (e.g. beta, rc)"
+priv const CREDENTIAL_FREE_HINT: str = "Registry must be a credential-free HTTP or HTTPS URL"
+priv const SNAPSHOT_SUFFIX_DIGITS: u64 = 14
+
+/// What the registry reports for one published version.
+pub struct PublishedPackage {
+    pub integrity: str
+    pub name: str
+    pub version: str
+}
+
+priv fn is_ascii_letter(b: u8) -> bool {
+    (b >= 65 && b <= 90) || (b >= 97 && b <= 122)
+}
+
+priv fn is_ascii_digit(b: u8) -> bool {
+    b >= 48 && b <= 57
+}
+
+/// Whether `b` belongs to `[0-9A-Za-z.-]`.
+priv fn is_identifier_byte(b: u8) -> bool {
+    is_ascii_letter(b) || is_ascii_digit(b) || b == 46 || b == 45
+}
+
+/// The end of the run of digits in `s` from `at`.
+priv fn digits_end(s: str, at: u64) -> u64 {
+    let end = at
+    while end < s.len() && is_ascii_digit(s.byte(end)) {
+        end = end + 1
+    }
+    end
+}
+
+/// The end of a `<sign>[0-9A-Za-z.-]+` part of `s` at `at` that starts with the byte `sign`, or
+/// `at` when there is none.
+priv fn identifier_part_end(s: str, at: u64, sign: u8) -> u64 {
+    if at >= s.len() || s.byte(at) != sign { return at }
+    let end = at + 1
+    while end < s.len() && is_identifier_byte(s.byte(end)) {
+        end = end + 1
+    }
+    if end == at + 1 { at } else { end }
+}
+
+/// Whether `tag` reads as a version or range npm would not accept as a dist-tag, as
+/// `SEMVER_LIKE_NPM_TAG_PATTERN` matches it.
+priv fn is_semver_like_tag(tag: str) -> bool {
+    if tag == "x" || tag == "X" { return true }
+    let at: u64 = if !tag.is_empty() && (tag.byte(0) == 118 || tag.byte(0) == 86) { 1 } else { 0 }
+    let end = digits_end(tag, at)
+    if end == at { return false }
+    at = end
+    for _ in 0..2 {
+        if at + 1 >= tag.len() || tag.byte(at) != 46 { break }
+        let next = tag.byte(at + 1)
+        if next == 120 || next == 88 || next == 42 {
+            at = at + 2
+            continue
+        }
+        let group_end = digits_end(tag, at + 1)
+        if group_end == at + 1 { break }
+        at = group_end
+    }
+    at = identifier_part_end(tag, at, 45)
+    at = identifier_part_end(tag, at, 43)
+    at == tag.len()
+}
+
+/// Whether npm accepts `tag` as a dist-tag: a letter, then letters, digits, `.`, `_` or `-`, and
+/// not a version.
+priv fn is_valid_npm_tag(tag: str) -> bool {
+    if tag.is_empty() || !is_ascii_letter(tag.byte(0)) { return false }
+    for i in 1..tag.len() {
+        let b = tag.byte(i)
+        if !(is_ascii_letter(b) || is_ascii_digit(b) || b == 46 || b == 95 || b == 45) { return false }
+    }
+    !is_semver_like_tag(tag)
+}
+
+/// The configured dist-tag, trimmed, `latest` when it is empty.
+priv fn get_npm_tag(configured: str) -> str fails { clikit.Fault } {
+    let tag = js_trim(if configured.is_empty() { DEFAULT_NPM_TAG.clone() } else { configured.clone() })
+    if !is_valid_npm_tag(tag) { fail clikit.fault(EXIT_TAG, "Invalid npm dist-tag \"$tag\"", NPM_TAG_HINT) }
+    tag
+}
+
+/// The channel of a prerelease that is not `<tag>.<number>`: its first identifier without a
+/// trailing snapshot timestamp, as `inferNpmPrereleaseTag` reads it.
+priv fn infer_npm_prerelease_tag(version: str) -> Option<str> {
+    let plus: u64 = version.find("+") ?? version.len()
+    let without_build: str = version[..plus].clone()
+    let dash: u64 = without_build.find("-") ?? without_build.len()
+    if dash == without_build.len() { return .None }
+    let rest: str = without_build[dash + 1..].clone()
+    let dot: u64 = rest.find(".") ?? rest.len()
+    let identifier: str = rest[..dot].clone()
+    let stripped = strip_snapshot_suffix(identifier)
+    .Some(if stripped.is_empty() { identifier } else { stripped })
+}
+
+/// `identifier` without a trailing `-` and 14 or more digits.
+priv fn strip_snapshot_suffix(identifier: str) -> str {
+    let start = identifier.len()
+    while start > 0 && is_ascii_digit(identifier.byte(start - 1)) {
+        start = start - 1
+    }
+    if identifier.len() - start < SNAPSHOT_SUFFIX_DIGITS || start == 0 || identifier.byte(start - 1) != 45 { return identifier.clone() }
+    identifier[..start - 1].clone()
+}
+
+/// The one dist-tag a release publishes under: the configured tag for stable versions, the
+/// prerelease channel otherwise, refusing a release that mixes them.
+priv fn resolve_release_npm_tag(packages: [Bumped], configured_tag: str) -> str fails { clikit.Fault } {
+    let configured = get_npm_tag(configured_tag)?
+    let channels: Vec<str> = []
+    for b in packages {
+        if b.pkg.private { continue }
+        let version = b.new_version.clone()
+        let cannot = "Cannot derive an npm dist-tag for ${b.pkg.name}@$version"
+        let .Some(parsed) = parse_semver(version) else { fail clikit.fault(EXIT_TAG, cannot, UNSUPPORTED_VERSION_HINT) }
+        let channel: str = if parsed.pre.is_empty() {
+            configured.clone()
+        } else {
+            let canonical: Option<str> = prerelease_tag(parsed)
+            let found: Option<str> = if canonical is .Some(_) { canonical } else { infer_npm_prerelease_tag(version) }
+            let .Some(c) = found else { fail clikit.fault(EXIT_TAG, cannot, INVALID_CHANNEL_HINT) }
+            if c.is_empty() || !is_valid_npm_tag(c) { fail clikit.fault(EXIT_TAG, cannot, INVALID_CHANNEL_HINT) }
+            c
+        }
+        if !channels.contains(channel) { channels.push(channel) }
+    }
+    if channels.len() <= 1 { return if channels.is_empty() { configured } else { channels[0].clone() } }
+    fail clikit.fault(EXIT_TAG, "Release mixes npm dist-tags (${join(utf16_sorted(channels), ", ")})", "Roll stable and prerelease packages separately, or give every prerelease the same tag")
+}
+
+/// The `@scope` of a scoped package name.
+priv fn package_scope(name: str) -> Option<str> {
+    if !name.starts_with("@") { return .None }
+    let slash: u64 = name.find("/") ?? name.len()
+    .Some(name[..slash].clone())
+}
+
+/// The npm arguments that point the scope of `name` at `registry`.
+priv fn scope_registry_args(name: str, registry: str) -> Vec<str> {
+    let .Some(scope) = package_scope(name) else { return [] }
+    ["--$scope:registry=$registry"]
+}
+
+/// The value of the environment variable `name` that child processes get.
+priv fn child_env_var(name: str) -> Option<str> needs { std.sys.Env, Child } {
+    let .Some(vars) = Child.env() else { return std.sys.Env.var(name) }
+    let prefix = "$name="
+    for v in vars {
+        if v.starts_with(prefix) { return .Some(v[prefix.len()..].clone()) }
+    }
+    .None
+}
+
+/// The trimmed output of `npm config get <key>` in `dir`, or `.None` when npm fails or prints
+/// nothing, `undefined` or `null`.
+priv fn npm_config_value(dir: str, key: str) -> Option<str> needs { std.sys.Process, std.sys.Fs, Child } {
+    let r: Option<std.sys.Output> = try std.sys.Process.run_status(child_command("npm", ["config", "get", key.clone()], dir))
+    let .Some(out) = r else { return .None }
+    if exit_code(out.status) != 0 { return .None }
+    let value = js_trim(out.stdout)
+    if value.is_empty() || value == "undefined" || value == "null" { .None } else { .Some(value) }
+}
+
+/// The `package.json` of `pkg` as an object, with the TypeScript read, parse and shape failures.
+priv fn read_package_manifest(root: str, pkg: Package) -> std.json.Value needs { std.sys.Fs } fails { clikit.Fault } {
+    let path = std.path.join(root, pkg.file)
+    let content: str = try { std.sys.Fs.read_text(path)? } catch {
+        std.sys.IoError { kind, .. } => fail clikit.fault(ERROR_TAG, "Failed to read ${pkg.name}: ${node_error(kind, "open", pkg.file)}", ""),
+        std.Malformed { .. } => fail clikit.fault(ERROR_TAG, "Failed to parse ${pkg.name}: not valid JSON", ""),
+    }
+    let parsed = try std.json.Value.parse(content)
+    let .Ok(manifest) = parsed else { fail clikit.fault(ERROR_TAG, "Failed to parse ${pkg.name}: not valid JSON", "") }
+    if !is_object(manifest) { fail clikit.fault(ERROR_TAG, "Invalid ${pkg.name} manifest object", "") }
+    manifest
+}
+
+/// The registry `pkg` publishes to: its scope registry, its `publishConfig.registry`, the
+/// registry in the environment, then npm's configured registry, each credential-free.
+priv fn resolve_npm_registry(root: str, pkg: Package) -> str needs { std.sys.Process, std.sys.Fs, std.sys.Env, Child } fails { clikit.Fault } {
+    let dir = std.path.join(root, dir_of(pkg.file))
+    if package_scope(pkg.name) is .Some(scope) {
+        if npm_config_value(dir, "$scope:registry") is .Some(value) {
+            let .Some(registry) = credential_free_http_url(value) else { fail clikit.fault(EXIT_TAG, "Invalid $scope:registry for ${pkg.name}", CREDENTIAL_FREE_HINT) }
+            return registry
+        }
+    }
+    let manifest = read_package_manifest(root, pkg)?
+    if field(manifest, "publishConfig") is .Some(config) {
+        if !is_object(config) { fail clikit.fault(EXIT_TAG, "Invalid publishConfig in ${pkg.name}", "publishConfig must be an object") }
+        if field(config, "registry") is .Some(configured) {
+            let .Str(text) = configured else { fail clikit.fault(EXIT_TAG, "Invalid publishConfig.registry in ${pkg.name}", "Registry must be an HTTP or HTTPS URL") }
+            let .Some(registry) = credential_free_http_url(text) else { fail clikit.fault(EXIT_TAG, "Invalid publishConfig.registry in ${pkg.name}", CREDENTIAL_FREE_HINT) }
+            return registry
+        }
+    }
+    let upper: Option<str> = child_env_var("NPM_CONFIG_REGISTRY")
+    let environment: Option<str> = if upper is .Some(_) { upper } else { child_env_var("npm_config_registry") }
+    if environment is .Some(value) {
+        if !value.is_empty() {
+            if credential_free_http_url(value) is .Some(registry) { return registry }
+        }
+    }
+    if npm_config_value(dir, "registry") is .Some(value) {
+        if credential_free_http_url(value) is .Some(registry) { return registry }
+    }
+    fail clikit.fault(EXIT_TAG, "Cannot resolve a credential-free npm registry for ${pkg.name}", "Configure registry or @scope:registry as an HTTP or HTTPS URL without embedded credentials")
+}
+
+/// The name, version and integrity `npm view <spec> --json` printed: an object (npm 11) or a
+/// list of exactly one (npm 12); `.None` for anything else.
+priv fn read_published_package(metadata: std.json.Value) -> Option<PublishedPackage> {
+    let entry: std.json.Value = match metadata {
+        .List { items } => if items.len() == 1 { items[0].clone() } else { return .None },
+        _ => metadata.clone(),
+    }
+    if !is_object(entry) { return .None }
+    let .Some(.Str(name)) = field(entry, "name") else { return .None }
+    let .Some(.Str(version)) = field(entry, "version") else { return .None }
+    let .Some(dist) = field(entry, "dist") else { return .None }
+    if !is_object(dist) { return .None }
+    let .Some(.Str(integrity)) = field(dist, "integrity") else { return .None }
+    .Some(PublishedPackage { integrity: integrity.clone(), name: name.clone(), version: version.clone() })
+}
+
+/// `text` parsed as JSON, or `.None`.
+priv fn parse_json(text: str) -> Option<std.json.Value> {
+    let r = try std.json.Value.parse(text)
+    match r {
+        .Ok(v) => .Some(v),
+        .Err(_) => .None,
+    }
+}
+
+/// The packages of `packages` whose manifest is not `private`, refusing a `private` that is not
+/// a boolean.
+priv fn publishable_packages(root: str, packages: [Package]) -> Vec<Package> needs { std.sys.Fs } fails { clikit.Fault } {
+    let out: Vec<Package> = []
+    for p in packages {
+        let manifest = read_package_manifest(root, p)?
+        let private: bool = match field(manifest, "private") {
+            .None => false,
+            .Some(.Bool(b)) => b,
+            .Some(_) => fail clikit.fault(ERROR_TAG, "Failed to validate ${p.name} manifest: \"private\" must be a boolean", ""),
+        }
+        if !private { out.push(p.clone()) }
+    }
+    out
+}

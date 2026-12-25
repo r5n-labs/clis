@@ -1,0 +1,84 @@
+namespace sisyphus
+
+/// The files of `rev` in `root`, by path, with their exact texts.
+priv fn tree_texts(root: str, rev: str) -> Vec<(str, str)> needs { std.sys.Fs, std.sys.Process, Child } fails { clikit.Fault } {
+    let out: Vec<(str, str)> = []
+    for path in tree_files(root, rev)? {
+        out.push((path.clone(), git_out(root, ["show", "$rev:$path"])?))
+    }
+    out
+}
+
+/// The files of the release branch TypeScript left, which are all of `r`: recorded from `theirs`
+/// while it is live.
+priv fn recorded_tree(mut r: Recording, theirs: [(str, str)]) -> Vec<(str, str)> needs { std.sys.Stdio } fails { clikit.Fault } {
+    for f in theirs {
+        settle(mut r, .TypeScript, f.0, f.1)?
+    }
+    r.at = r.entries.len()
+    r.entries.clone()
+}
+
+/// Asserts that a release branch holds what TypeScript left on it. Of the config only what a release
+/// records is compared, because TypeScript also writes the settings that have their default.
+priv fn assert_same_tree(ours: [(str, str)], theirs: [(str, str)]) needs { std.sys.Stdio } {
+    let names: (Vec<str>, Vec<str>) = ([], [])
+    for f in ours {
+        names.0.push(f.0.clone())
+    }
+    for f in theirs {
+        names.1.push(f.0.clone())
+    }
+    assert names.0 == names.1
+    for i in 0..ours.len() {
+        let (path, text) = ours[i].clone()
+        let expected = theirs[i].1.clone()
+        if path == ".sisyphus/config.json" {
+            text = release_records(text)
+            expected = release_records(expected)
+        }
+        if text != expected { std.sys.Stdio.eprintln("$path\n--- TypeScript\n$expected\n--- Blood\n$text") }
+        assert text == expected
+    }
+}
+
+/// The prepared release and the baseline a config text records.
+priv fn release_records(config: str) -> str {
+    let doc = clikit.doc_of(config)
+    let out: Vec<str> = []
+    for key in ["currentRelease", "lastStone"] {
+        out.push(canonical_json(field(doc, key) ?? std.json.Value.Null))
+    }
+    join(out, "\n")
+}
+
+/// A repository at `root` that holds `files`, committed.
+priv fn planted_repo(root: str, files: [(str, str)]) -> str needs { std.sys.Fs, std.sys.Process, Child } fails { clikit.Fault, std.sys.IoError } {
+    for f in files {
+        put("$root/${f.0}", f.1)?
+    }
+    init_repo(root)?
+    let _ = tgit(root, ["add", "-A"])?
+    let _ = tgit(root, ["commit", "-q", "--no-verify", "-m", "release"])?
+    root.clone()
+}
+
+/// A prepared release as `scripts/reference.ts` prints one: the packages and the stones.
+priv fn prepared_text(p: PreparedRelease) -> str {
+    let packages: Vec<str> = []
+    for pkg in p.packages {
+        packages.push("${pkg.pkg.name}@${pkg.pkg.version}->${pkg.new_version ?? ""}")
+    }
+    let stones: Vec<str> = []
+    for s in p.stones {
+        stones.push(s.id.clone())
+    }
+    "${join(packages, ",")} ${join(stones, ",")}"
+}
+
+/// Asserts that the prepared release in `root` is `expected` to Blood, and to TypeScript while it is
+/// live.
+priv fn assert_prepared(r: Recording, root: str, expected: str) needs { std.sys.Fs, std.sys.Process, std.sys.Clock, Child } fails { clikit.Fault } {
+    assert prepared_text(load_at(root)?) == expected
+    if is_live(r) { assert reference_text(r, root, "prepared-release", [])? == expected }
+}

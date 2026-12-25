@@ -1,0 +1,30 @@
+=== sis init --json
+exit 0
+{
+  "lastStone": {
+    "commit": "",
+    "date": ""
+  },
+  "path": "<dir>/.sisyphus/config.json",
+  "status": "created"
+}
+
+=== the settings
+{}
+=== sis init --json
+exit 0
+{
+  "lastStone": {
+    "commit": "",
+    "date": ""
+  },
+  "path": "<dir>/.sisyphus/config.json",
+  "status": "unchanged"
+}
+
+=== the settings
+{}
+=== sis init --json: stderr
+│
+▲  No release baseline recorded: HEAD does not resolve (fatal: Needed a single revision). Run 'sis init' again after the first commit.
+

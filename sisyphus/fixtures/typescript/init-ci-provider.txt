@@ -1,0 +1,68 @@
+=== sis init --ci all --json
+exit 1
+{
+  "error": {
+    "_tag": "ProviderNotDetected",
+    "message": "Could not detect git provider",
+    "hint": "Make sure you have a git remote configured (origin)",
+    "exitCode": 1,
+    "causes": []
+  }
+}
+
+=== the workflow files
+
+=== sis init --ci all --json
+exit 1
+{
+  "error": {
+    "_tag": "UnsupportedCiProvider",
+    "message": "CI generation is not supported for bitbucket",
+    "hint": "Sisyphus generates GitHub Actions and GitLab CI workflows; set the \"provider\" setting in .sisyphus/config.json when the origin host is self-hosted",
+    "exitCode": 1,
+    "causes": []
+  }
+}
+
+=== the workflow files
+
+=== sis init --ci all --json
+exit 1
+{
+  "error": {
+    "_tag": "ProviderNotDetected",
+    "message": "Could not detect the git provider for origin host github-work",
+    "hint": "Set \"provider\": { \"type\": \"github\" or \"gitlab\", \"host\": \"<web host>\" } in .sisyphus/config.json for GitHub Enterprise, self-managed GitLab or an SSH host alias",
+    "exitCode": 1,
+    "causes": []
+  }
+}
+
+=== the workflow files
+
+=== sis init --ci all --dry-run --json
+exit 0
+{
+  "dryRun": true,
+  "files": [
+    {
+      "content": "<workflow 2da33c2cedbb10ed>",
+      "path": ".github/workflows/sis-create-stone.yml",
+      "exists": false
+    },
+    {
+      "content": "<workflow d4d082de3c8e4417>",
+      "path": ".github/workflows/sis-release.yml",
+      "exists": false
+    }
+  ],
+  "nextSteps": [
+    "Enable \"Allow GitHub Actions to create and approve pull requests\" in Settings → Actions → General → Workflow permissions.",
+    "Commit and push these files to enable the workflows."
+  ],
+  "provider": "github",
+  "sisyphusVersion": "<version>"
+}
+
+=== the workflow files
+

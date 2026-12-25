@@ -1,0 +1,181 @@
+namespace sisyphus
+
+priv const GL_PROJECT: str = "/api/v4/projects/acme%2Ftools"
+
+/// A merge request record of !5.
+priv fn gl_record(state: str) -> str {
+    "{\"iid\": 5, \"title\": \"Release\", \"description\": null, \"web_url\": \"https://gitlab.example.com/acme/tools/-/merge_requests/5\", \"state\": ${quote(state)}, \"target_branch\": \"main\", \"source_branch\": \"sisyphus/release\", \"merge_commit_sha\": null, \"author\": {\"username\": \"bot\"}, \"labels\": [\"release\"]}"
+}
+
+/// A GitLab provider for `acme/tools` against the fake `g`, with the fixture token.
+priv fn gitlab_at(root: str, api: str) -> GitProvider needs { std.sys.Fs, std.sys.Process, Child } fails { clikit.Fault } {
+    let vars = std.sys.EnvMap.from([("GITLAB_TOKEN", FIXTURE_GITLAB_TOKEN)]) catch {
+        std.Malformed { .. } => fail clikit.fault("Error", "Invalid fixture environment", ""),
+    }
+    provide { std.sys.Env.Fixed(vars) } {
+        gitlab_provider(root, RemoteInfo { provider: "gitlab", owner: "acme", repo: "tools", api_url: .Some(api.clone()) })?
+    }
+}
+
+/// What a value call gave, or the failure.
+priv fn value_outcome(r: Result<str, clikit.Fault>) -> str {
+    match r {
+        .Ok(v) => v.clone(),
+        .Err(f) => "${f.tag}: ${f.message} | ${f.hint}",
+    }
+}
+
+@timeout(ms: 300000)
+test "provider: runs GitLab requests through curl with the token kept off its arguments" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("sis-provider-gitlab")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let f = provider_fakes(t.path(), "exit 1")?
+        provide { Child.Fixed(provider_env(f)) } {
+            let (g, server) = start_fake_gitlab(t.path(), "{}")?
+            defer stop_fake_registry(move server)
+            let root = provider_repo(t.path(), "https://gitlab.example.com/acme/tools.git")?
+            let p = gitlab_at(root, g.api)?
+            let auth = "private-token=$FIXTURE_GITLAB_TOKEN"
+            let mrs = "$GL_PROJECT/merge_requests"
+            gitlab_routes(g, [
+                route("GET $GL_PROJECT", 200, "OK", "{\"default_branch\": \"\"}"),
+                route("GET $mrs?per_page=1&state=opened&source_branch=release%2Fnext&labels=release+notes", 200, "OK", "[${gl_record("opened")}]"),
+                route("GET $mrs?per_page=1&state=opened", 200, "OK", "[]"),
+                route("POST $mrs", 201, "Created", gl_record("opened")),
+                route("PUT $mrs/5", 200, "OK", gl_record("opened")),
+                route("GET $mrs/5", 200, "OK", gl_record("merged")),
+                route("GET $mrs?per_page=1&source_branch=main&state=opened", 200, "OK", "[${gl_record("opened")}]"),
+                route("GET $mrs/5/commits", 200, "OK", "[{\"id\": \"a1\"}, {\"id\": \"b2\"}]"),
+                route("GET $mrs/5/changes", 200, "OK", "{\"changes\": [{\"old_path\": \"a.ts\", \"new_path\": \"a.ts\"}, {\"old_path\": \"old.ts\", \"new_path\": \"new.ts\"}], \"overflow\": false}"),
+                route("GET $mrs/6/changes", 200, "OK", "{\"changes\": [], \"overflow\": true}"),
+                route("GET $mrs/7/changes", 200, "OK", "{\"changes\": [{\"old_path\": \"\", \"new_path\": \"a.ts\"}], \"overflow\": false}"),
+                route("POST $GL_PROJECT/labels", 409, "Conflict", "{\"message\": \"Label already exists\"}"),
+                route("GET $GL_PROJECT/releases/$RELEASE_TAG_PATH", 200, "OK", "{\"tag_name\": \"@fixture/public@1.0.1\", \"name\": \"Release\", \"description\": null}"),
+                route("GET $GL_PROJECT/releases/shape", 200, "OK", "{\"tag_name\": \"shape\", \"name\": null}"),
+                route("POST $GL_PROJECT/releases", 201, "Created", "{}"),
+            ])?
+            assert provider_default_branch(p)? == "main"
+            let .Some(found) = provider_find_pr(p, "release/next", "release notes")? else { fail clikit.fault("Expected", "a merge request", "") }
+            assert found.number == 5 && found.author == "bot" && found.labels == ["release"] && found.body == "" && !found.merged
+            assert provider_find_pr(p, "", "")?.is_none()
+            let created = provider_create_pr(p, PrRequest { base: "main", head: "sisyphus/release", title: "T", body: "B", labels: ["release", "auto"] })?
+            assert created.url == "https://gitlab.example.com/acme/tools/-/merge_requests/5"
+            provider_update_pr(p, 5, "T", "")?
+            assert provider_get_pr(p, 5)?.merged
+            assert provider_pr_from_branch(p)?.number == 5
+            assert provider_pr_commits(p, 5)? == ["a1", "b2"] && provider_pr_commits(p, 9)?.is_empty()
+            assert provider_pr_files(p, 5)? == ["a.ts", "old.ts", "new.ts"]
+            provider_ensure_label(p, "release", "0e8a16", "Release PR")
+            assert release_outcome(try provider_get_release(p, "@fixture/public@1.0.1")) == "false @fixture/public@1.0.1 [Release] "
+            assert provider_get_release(p, "missing")?.is_none()
+            provider_create_release(p, ReleaseRequest { tag: "v1", title: "T", notes: "line\n\"quoted\" \\ end" })?
+            assert gitlab_requests(g) == [
+                "GET $GL_PROJECT $auth",
+                "GET $mrs?per_page=1&state=opened&source_branch=release%2Fnext&labels=release+notes $auth",
+                "GET $mrs?per_page=1&state=opened $auth",
+                "POST $mrs $auth {\"description\":\"B\",\"source_branch\":\"sisyphus/release\",\"target_branch\":\"main\",\"title\":\"T\",\"labels\":\"release,auto\"}",
+                "PUT $mrs/5 $auth {\"title\":\"T\"}",
+                "GET $mrs/5 $auth",
+                "GET $mrs?per_page=1&source_branch=main&state=opened $auth",
+                "GET $mrs/5/commits $auth",
+                "GET $mrs/9/commits $auth",
+                "GET $mrs/5/changes $auth",
+                "POST $GL_PROJECT/labels $auth {\"name\":\"release\",\"description\":\"Release PR\",\"color\":\"#0e8a16\"}",
+                "GET $GL_PROJECT/releases/$RELEASE_TAG_PATH $auth",
+                "GET $GL_PROJECT/releases/missing $auth",
+                "POST $GL_PROJECT/releases $auth {\"description\":\"line\\n\\\"quoted\\\" \\\\ end\",\"name\":\"T\",\"tag_name\":\"v1\"}",
+            ]
+            assert provider_outcome(try { let _ = provider_get_pr(p, 6)? }) == "Exit: Failed to fetch MR !6 | Make sure the MR exists and you have access"
+            assert list_outcome(try provider_pr_files(p, 6)) == "Exit: GitLab file list is incomplete for MR !6 | Create the stone from a complete local checkout; GitLab reported truncated changes"
+            assert list_outcome(try provider_pr_files(p, 7)) == "Exit: Failed to fetch MR !7 files | Check GitLab access and retry the analysis"
+            assert release_outcome(try provider_get_release(p, "shape")) == "Error: GitLab release response for shape did not contain tag_name, name, and description | "
+            let _ = tgit(root, ["checkout", "-q", "-b", "feature"])?
+            assert provider_outcome(try { let _ = provider_pr_from_branch(p)? }) == "Exit: No MR found for current branch | Make sure you have an open MR or provide a URL with --url"
+            gitlab_routes(g, [route("GET $GL_PROJECT", 500, "Internal Server Error", "{\"message\":\"boom\"}"), route("POST $mrs", 422, "Unprocessable Entity", "")])?
+            assert value_outcome(try provider_default_branch(p)) == "$PROVIDER_REQUEST_FAILED: Failed to read the default branch on acme/tools: GitLab API error: 500 Internal Server Error — {\"message\":\"boom\"} | Check GitLab access and retry"
+            assert provider_outcome(try { let _ = provider_create_pr(p, PrRequest { base: "main", head: "h", title: "T", body: "B" })? }) == "Error: GitLab API error: 422 Unprocessable Entity | "
+            assert provider_outcome(try provider_create_release(p, ReleaseRequest { tag: "v2", title: "T", notes: "N" })) == "Error: GitLab API error: 404 Not Found — {\"message\":\"404 Not Found\"} | "
+            let offline = GitProvider { info: p.info.clone(), root: root.clone(), api_url: "http://127.0.0.1:9/api/v4", auth: p.auth.clone() }
+            let down = value_outcome(try provider_default_branch(offline))
+            assert down.starts_with("$PROVIDER_REQUEST_FAILED: Failed to read the default branch on acme/tools: GitLab API request failed: curl: (7)")
+            let big = "x"
+            for _ in 0..20 {
+                big = "$big$big"
+            }
+            gitlab_routes(g, [route("POST $GL_PROJECT/releases", 201, "Created", "{}")])?
+            let _ = gitlab_requests(g)
+            provider_create_release(p, ReleaseRequest { tag: "big", title: "T", notes: big.clone() })?
+            assert gitlab_requests(g) == ["POST $GL_PROJECT/releases $auth {\"description\":\"$big\",\"name\":\"T\",\"tag_name\":\"big\"}"]
+            let logged = file_text(f.curl_log)
+            assert logged.contains("--disable --silent --show-error --globoff --proto =http,https --http1.1 --include --suppress-connect-headers --connect-timeout 30 --max-time 300 --config -")
+            assert !logged.contains(FIXTURE_GITLAB_TOKEN) && !down.contains(FIXTURE_GITLAB_TOKEN)
+        }
+    }
+}
+
+@timeout(ms: 300000)
+test "provider: follows GitLab redirects as fetch does and ignores a user curlrc" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("sis-provider-gitlab-redirect")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let f = provider_fakes(t.path(), "exit 1")?
+        let home = std.path.join(t.path(), "home")
+        let trace = std.path.join(t.path(), "curl-trace.txt")
+        put(std.path.join(home, ".curlrc"), "verbose\ntrace-ascii = \"$trace\"\nlocation\n")?
+        let env: Vec<str> = []
+        for v in provider_env(f) {
+            env.push(if v.starts_with("HOME=") { "HOME=$home" } else { v.clone() })
+        }
+        provide { Child.Fixed(env) } {
+            let (g, server) = start_fake_gitlab(t.path(), "{}")?
+            defer stop_fake_registry(move server)
+            let root = provider_repo(t.path(), "https://gitlab.example.com/acme/tools.git")?
+            let p = gitlab_at(root, g.api)?
+            let auth = "private-token=$FIXTURE_GITLAB_TOKEN"
+            let other = g.api.replace("127.0.0.1", "localhost")
+            gitlab_routes(g, [
+                redirect_route("GET $GL_PROJECT", 301, "{origin}/api/v4/projects/acme%2Fmoved"),
+                route("GET /api/v4/projects/acme%2Fmoved", 200, "OK", "{\"default_branch\": \"trunk\"}"),
+                redirect_route("POST $GL_PROJECT/releases", 302, "/api/v4/landing"),
+                route("GET /api/v4/landing", 200, "OK", "{}"),
+                redirect_route("POST $GL_PROJECT/merge_requests", 307, "$other/projects/acme%2Ftools/mr-elsewhere"),
+                route("POST /api/v4/projects/acme%2Ftools/mr-elsewhere", 201, "Created", gl_record("opened")),
+                redirect_route("GET $GL_PROJECT/merge_requests/5", 302, "{origin}/api/v4/projects/acme%2Ftools/merge_requests/5"),
+            ])?
+            assert provider_default_branch(p)? == "trunk"
+            provider_create_release(p, ReleaseRequest { tag: "v1", title: "T", notes: "N" })?
+            let created = provider_create_pr(p, PrRequest { base: "main", head: "h", title: "T", body: "B" })?
+            assert created.number == 5
+            assert gitlab_requests(g) == [
+                "GET $GL_PROJECT $auth",
+                "GET /api/v4/projects/acme%2Fmoved $auth",
+                "POST $GL_PROJECT/releases $auth {\"description\":\"N\",\"name\":\"T\",\"tag_name\":\"v1\"}",
+                "GET /api/v4/landing $auth",
+                "POST $GL_PROJECT/merge_requests $auth {\"description\":\"B\",\"source_branch\":\"h\",\"target_branch\":\"main\",\"title\":\"T\"}",
+                "POST /api/v4/projects/acme%2Ftools/mr-elsewhere  {\"description\":\"B\",\"source_branch\":\"h\",\"target_branch\":\"main\",\"title\":\"T\"}",
+            ]
+            assert provider_outcome(try { let _ = provider_get_pr(p, 5)? }) == "Exit: Failed to fetch MR !5 | Make sure the MR exists and you have access"
+            assert gitlab_requests(g).len() == 21
+            gitlab_routes(g, [redirect_route("GET $GL_PROJECT/releases/file", 302, "file:///etc/hosts")])?
+            assert release_outcome(try provider_get_release(p, "file")) == "Error: GitLab API request failed: redirect to file: refused | "
+            let leak = std.path.join(t.path(), "leak.txt")
+            let hostile = GitProvider { info: p.info.clone(), root: root.clone(), api_url: "${g.api}\" output = \"$leak", auth: p.auth.clone() }
+            assert release_outcome(try provider_get_release(hostile, "v1")) == "none" && !(std.sys.Fs.exists(leak)?)
+            let hostile_requests = gitlab_requests(g)
+            assert hostile_requests[hostile_requests.len() - 1].starts_with("GET /api/v4%22%20output%20=%20%22")
+            gitlab_routes(g, [route("GET $GL_PROJECT", 200, "OK", "{\"default_branch\": \"trunk\"}")])?
+            let token = std.sys.EnvMap.from([("GITLAB_TOKEN", FIXTURE_GITLAB_TOKEN)])?
+            provide { std.sys.Env.Fixed(token) } {
+                let split = gitlab_provider(root, RemoteInfo { provider: "gitlab", owner: "acme", repo: "tools", api_url: .Some("${g.api}\noutput = $leak") })?
+                assert value_outcome(try provider_default_branch(split)).starts_with("$PROVIDER_REQUEST_FAILED: Failed to read the default branch on acme/tools: GitLab API error: 404 Not Found")
+                let trailing = gitlab_provider(root, RemoteInfo { provider: "gitlab", owner: "acme", repo: "tools", api_url: .Some("${g.api}\n") })?
+                assert provider_default_branch(trailing)? == "trunk"
+            }
+            assert !(std.sys.Fs.exists(leak)?)
+            assert !(std.sys.Fs.exists(trace)?)
+        }
+    }
+    let interim = parse_http_response("HTTP/1.1 100 Continue\r\n\r\nHTTP/1.1 201 Created\r\nLocation: /next\r\nContent-Type: application/json\r\n\r\n{\"ok\": true}")?
+    assert interim.status == 201 && interim.reason == "Created" && interim.location == "/next" && interim.body == "{\"ok\": true}"
+}

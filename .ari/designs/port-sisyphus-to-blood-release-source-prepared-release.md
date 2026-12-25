@@ -1,0 +1,46 @@
+# Port sisyphus to Blood: release source, prepared release and release summary
+
+## Problem
+The Blood rewrite of sisyphus (repository-root `sisyphus/`) can compute versions, stones, changelogs and the release order, and guard a run with the run lock, but it cannot yet bind a prepared release to the tree it was cut from, check a prepared release before publishing it, or describe a release in its commit message and pull request. `roll --pr`, `roll --publish-only` and `roll` all need these, and a release prepared by one version must be publishable by the other while both exist.
+
+## Context
+- Specification: `packages/sisyphus/src/services/ReleaseSource.ts` (`hashReleaseSource`, `validateReleaseCheckout`, `getReleaseMetadataPaths`, `hashReleasePlan`, `canonicalizeJson`), `services/prepared-release.ts` (`loadPreparedRelease`, the four refusal tags, `isStaleReleaseError`), `services/release-summary.ts` (`formatVersionList`, `expandSubjectTemplate`, `buildReleaseDigest`, `formatChangeLine`, `formatReleaseCommitBody`), `services/release-plan.ts` (`buildReleasePrTitle`), `commands/roll-pr-body.ts` and `commands/roll.ts` (`executeNewRelease`, `resolveOptions`, `planPackages`, `printPreview`). Tests: `tests/services/ReleaseSource.test.ts`, `release-checkout.test.ts` (one `hash-object --stdin-paths` call, a modified tracked file, names that need C-quoting), the assume-unchanged case of `release-orchestrator-npm.test.ts`, `release-summary.test.ts`, `release-plan.test.ts`, `tests/helpers/stale-release.ts`, and the planning cases of `tests/commands/roll.test.ts`.
+- Blood already has `Config` with `CurrentRelease`, `stone_json` in `Stone.toJson` key order, `released_stones` with exact-archive checking, `scan_workspace`, `apply_stone` (`Bumped`), `exclude_ignored`, `order_for_release`, `strip_ignored_from_stones`, `explain_empty_release`, `breaking_notes`, `is_breaking_commit`, `commit_type_order`, `git_bytes`, `is_escaping_path` and SHA-256 in `std.crypto`.
+- Knowledge consulted:
+  - a-merged-release-commit-whose-publish: the source hash covers the whole tree, so a release whose base moved can never be published; the refusals and hints must stay as they are because the workflow and the carry logic read their tags.
+  - no-source-or-test-file-may: the new code is split into modules from the start.
+
+## Options
+1. Port the hashes exactly, writing canonical JSON with `std.json.encode` over objects built with sorted keys, and test them against the TypeScript module with `bun`. Both versions then accept each other's prepared releases.
+2. Define a Blood-native plan hash (for example over `stone_text` of each stone) and a source hash over `git ls-files` output. Simpler, but a release PR cut by one version could never be published by the other, so the switch-over would need a release with no pending PR.
+3. Drop the plan hash and only compare the archived stones with `currentRelease`. Cost: a tampered archive whose packages still match would be published, which the TypeScript version refuses.
+
+## Decision
+Option 1, because only exact hashes let the two versions hand releases to each other and keep the tamper checks.
+
+Files:
+- `source.blood`: `metadata_paths(root, config)` (the Sisyphus directory, the stones directory, the config file), `hash_release_source(root, metadata)` and `validate_release_checkout(dir)` following `ReleaseSource.ts` step for step (index from `git ls-files --stage -z --cached` and `-v` flags, untracked from `--others --exclude-standard`, `git hash-object --stdin-paths` with C-quoted paths, gitlink checks through `rev-parse` in the submodule), and `hash_release_plan(plan, stones)` with a canonical encoder: keys sorted by UTF-16 code units as JavaScript's `<` compares them, values written as `JSON.stringify` writes them. The directory argument replaces `process.cwd()` only as the place where `git rev-parse --show-toplevel` runs; the repository root is git's answer, resolved as TypeScript resolves it, so a symbolically linked directory (`/var` against `/private/var` on macOS) is compared the same way. Source entries are sorted by path in UTF-16 code-unit order, as JavaScript's `<` sorts them, so the hash agrees for paths with characters above U+FFFF and between U+E000 and U+FFFF.
+- `git.blood` gains `program_path(name)`: a child program is looked up on the `PATH` of the `Child` environment, as Bun's shell does with the environment it is given; today Blood resolves it through the parent's `PATH`, so a test shim on the child `PATH` (the counting `git` of `release-checkout.test.ts`) is never found. Every subprocess goes through it.
+- `summary.blood` works on `Released { pkg, bump: Option<Bump>, new_version: Option<str> }`, the shape of the TypeScript `Package` with its optional `bump` and `newVersion`; `released_of(Bumped)` converts a planned package, and a prepared package has no bump, as `withVersions` returns it, so it ranks last and shows `none` in the plan table.
+- `prepared.blood`: `PreparedRelease { current, stones, packages: Vec<Released> }`, `load_prepared_release(root, config)`, the refusal tags as constants and `is_stale_release(fault)`.
+- `summary.blood`: `format_version_list`, `expand_subject_template`, `ReleaseDigest`, `release_digest`, `format_change_line`, `release_commit_body`. Breaking notes are measured and cut at 240 UTF-16 code units as `truncateNote` does, never inside a character.
+- `prbody.blood`: `RELEASE_BRANCH`, `RELEASE_PR_TITLE_PREFIX`, `short_commit`, `release_pr_title`, `release_commit_message`, `release_pr_body` with `UnpublishedRelease` and `ReleasePrContext`.
+- `rollplan.blood`: `RollOptions`, `resolve_roll_options(flags, config)` (flags as `Option<bool>`, so a given flag is told from a default), `plan_new_release(root, config, options) -> NewReleasePlan { stones, merged, packages, warnings, ignored_only }`, and `preview_lines(plan, options)`. `assertNoActiveRelease` (it reads the ledger) and the `Npm publication would fail: …` warning of `resolveReportNpmTag` (it reads npm) run before the preview in TypeScript; they belong to the publish slice and the roll command, which call them before this plan.
+
+Tests: `source_tests.blood` (`source:`) ports `ReleaseSource.test.ts` and `release-checkout.test.ts` (one `hash-object` call for 25 tracked files counted by a `git` shim, a modified tracked file, quoted and escaped names, CRLF attributes), and covers each refusal of `validate_release_checkout`: a missing path, a flag hiding changes (`assume-unchanged`), an unresolved index entry, a symbolic link whose target differs, a regular file whose executable bit differs and an unsupported mode. Interoperability: `bun --eval` runs the TypeScript `hashReleaseSource` in the same temporary repository (including a pair of names with an emoji and a full-width character, whose byte and code-unit orders differ) and `hashReleasePlan` on plans with commits, descriptions, tags and non-ASCII messages, and the results must equal the Blood ones. `prepared_tests.blood` (`prepared:`) builds a prepared release in a temporary repository (archive, `currentRelease` with both hashes) and covers each refusal. `summary_tests.blood` (`summary:`) ports `release-summary.test.ts`, `release-plan.test.ts`, pins the PR body and commit message, and truncates a long non-ASCII breaking note as TypeScript does. `rollplan_tests.blood` (`rollplan:`) covers option resolution (flags over config, the provider-release refusal as a usage error and as an `Exit`), `No pending stones found`, the `Excluded by config.ignore` warnings, the unknown-package refusal, the dependency-cycle warning, the release order, the ignored-only case and the preview lines.
+
+## Acceptance criteria
+- AC-1: the release source hash and checkout validation of `ReleaseSource.ts`, equal to the TypeScript hash (check `source`).
+- AC-2: the plan hash of `hashReleasePlan`, frozen value and equal to the TypeScript hash (check `source`).
+- AC-3: loading a prepared release with the TypeScript refusals (check `prepared`).
+- AC-4: the release digest, commit message and PR text byte for byte (check `summary`).
+- AC-5: the plan of a new release up to the confirmation (check `rollplan`).
+- AC-6: docs, guide, sizes, `blood check` and a lint run with no findings (checks `blood`, `all`).
+
+## Scope
+`sisyphus/**` (new `source.blood`, `prepared.blood`, `summary.blood`, `prbody.blood`, `rollplan.blood`, their tests, `AGENTS.md`, `docs/changes-from-ts.md`) and this design. `packages/sisyphus` and `packages/core` are locked; the interoperability tests only run the TypeScript module.
+
+## Risks and open questions
+- `std.json.encode` must write strings exactly as `JSON.stringify` does (no escaping of `/` or non-ASCII, `\u00XX` for other control characters, the short escapes for `\b`, `\f`, `\n`, `\r`, `\t`); the plan-hash interoperability test pins it, and if it differs the canonical encoder writes strings itself.
+- JavaScript sorts keys by UTF-16 code units and Blood strings compare by bytes; the two orders differ only for characters above U+FFFF against U+E000 to U+FFFF, which package names and the fixed keys cannot contain, but the encoder sorts by code units anyway.
+- Paths that are not UTF-8 are refused as the TypeScript version refuses them (`Release source contains paths that are not valid UTF-8`).

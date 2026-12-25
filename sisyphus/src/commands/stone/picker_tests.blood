@@ -1,0 +1,93 @@
+namespace sisyphus
+
+priv const WHAT_TO_DO: str = "? What should happen to"
+
+/// A committed project with the pending stones `STONE_A` and `STONE_B`.
+priv fn picker_repo(root: str) needs { std.sys.Fs, std.sys.Process, Child } fails { clikit.Fault, std.sys.IoError } {
+    cli_repo(root, "{}\n")?
+    put_cli_stone(root, STONE_A, "feat: one", ["a"], [], [])?
+    put_cli_stone(root, STONE_B, "fix: two", [], ["b"], [])?
+    let _ = tgit(root, ["add", "-A"])?
+    let _ = tgit(root, ["commit", "-q", "-m", "chore: add stones"])?
+}
+
+/// Runs `sis <args>` at a terminal in a fresh `picker_repo`; its exit code and what the pending
+/// stones are afterwards.
+priv fn pick(args: [str], moves: [clikit.Move]) -> str needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Stdio } fails { clikit.Fault, std.sys.IoError } {
+    let t = std.r#test.TempDir.with_prefix("sis-terminal-stone")?
+    defer std.r#test.TempDir.close_quiet(move t)
+    provide { Child.Fixed(cli_env(t.path())) } {
+        let root = "${t.path()}/repo"
+        picker_repo(root)?
+        let s = at_terminal(root, args, moves)?
+        if !s.restored { fail clikit.fault("Error", "The terminal kept another mode:\n${s.screen}", "") }
+        "${s.code}\n${join(saved_stones(root)?, "\n")}"
+    }
+}
+
+priv const SAVED_ONE: str = "{\"message\":\"feat: one\",\"minor\":[\"a\"]}"
+priv const SAVED_TWO: str = "{\"message\":\"fix: two\",\"patch\":[\"b\"]}"
+
+@timeout(ms: 900000)
+test "terminal: the stone picker shows, edits, merges and deletes the picked stone" {
+    provide { std.sys.Host } {
+        let both = "0\n$SAVED_ONE\n$SAVED_TWO"
+        assert pick(["stone"], [typed("? Select a stone", "$DOWN$ENTER"), typed("$WHAT_TO_DO $STONE_B?", ENTER), typed("Message: fix: two", "")])? == both
+        assert pick(["stone"], [typed("? Select a stone", ENTER), typed("$WHAT_TO_DO $STONE_A?", "$DOWN$ENTER"), typed("? Stone message", " more$ENTER"), typed("Updated the message", "")])? == "0\n{\"message\":\"feat: one more\",\"minor\":[\"a\"]}\n$SAVED_TWO"
+        let merged = pick(["stone"], [
+            typed("? Select a stone", ENTER),
+            typed(WHAT_TO_DO, "$DOWN$DOWN$ENTER"),
+            typed("? Select the stones to merge into $STONE_A", ENTER),
+            typed("Select at least one stone", " $ENTER"),
+            typed("? Stone message", ENTER),
+            typed("The message cannot be blank", "feat: both$ENTER"),
+            typed("? Delete the original stones?", "y"),
+        ])?
+        assert merged == "0\n{\"message\":\"feat: both\",\"minor\":[\"a\"],\"patch\":[\"b\"]}"
+        assert pick(["stone"], [typed("? Select a stone", ENTER), typed(WHAT_TO_DO, "$DOWN$DOWN$DOWN$ENTER"), typed("? Delete $STONE_A?", "y")])? == "0\n$SAVED_TWO"
+    }
+}
+
+@timeout(ms: 900000)
+test "terminal: a stone flag without ids picks the stones it needs, and Enter deletes nothing" {
+    provide { std.sys.Host } {
+        let both = "0\n$SAVED_ONE\n$SAVED_TWO"
+        assert pick(["stone", "--delete"], [typed("? Select the stones to delete", "a$ENTER"), typed("? Delete $STONE_A, $STONE_B?", ENTER)])? == both
+        assert pick(["stone", "--delete"], [typed("? Select the stones to delete", " $ENTER"), typed("? Delete $STONE_A?", "y")])? == "0\n$SAVED_TWO"
+        assert pick(["stone", "--message", "feat: new"], [typed("? Select a stone to edit", ENTER)])? == "0\n{\"message\":\"feat: new\",\"minor\":[\"a\"]}\n$SAVED_TWO"
+        let one = pick(["stone", "--merge"], [typed("? Select the stones to merge (at least 2)", " $ENTER"), typed("Select at least 2 stones to merge", "")])?
+        assert one == "1\n$SAVED_ONE\n$SAVED_TWO"
+        let kept = pick(["stone", "--merge", "--message", "feat: m"], [typed("? Select the stones to merge", "a$ENTER"), typed("? Delete the original stones?", ENTER)])?
+        assert kept.starts_with("0\n") && kept.contains(SAVED_ONE) && kept.contains(SAVED_TWO) && kept.contains("\"feat: m\"")
+        assert pick(["stone", STONE_A, STONE_B, "--merge", "--delete"], [typed("? Stone message", "feat: m$ENTER")])? == "0\n{\"message\":\"feat: m\",\"minor\":[\"a\"],\"patch\":[\"b\"]}"
+    }
+}
+
+@timeout(ms: 900000)
+test "terminal: a cancel at any stone question exits 0 and changes nothing" {
+    provide { std.sys.Host } {
+        let both = "0\n$SAVED_ONE\n$SAVED_TWO"
+        let first = typed("? Select a stone", ENTER)
+        assert pick(["stone"], [typed("? Select a stone", "\u{3}")])? == both
+        assert pick(["stone"], [first.clone(), typed(WHAT_TO_DO, ESCAPE)])? == both
+        assert pick(["stone"], [first.clone(), typed(WHAT_TO_DO, "$DOWN$ENTER"), typed("? Stone message", "x$ESCAPE")])? == both
+        assert pick(["stone"], [first.clone(), typed(WHAT_TO_DO, "$DOWN$DOWN$DOWN$ENTER"), typed("? Delete $STONE_A?", ESCAPE)])? == both
+        assert pick(["stone", "--merge", "--message", "m"], [typed("? Select the stones to merge", "a$ENTER"), typed("? Delete the original", ESCAPE)])? == both
+    }
+}
+
+@timeout(ms: 600000)
+test "terminal: many stones with control characters scroll on a small terminal" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("sis-terminal-small")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        provide { Child.Fixed(cli_env(t.path())) } {
+            let root = "${t.path()}/repo"
+            cli_repo(root, "{}\n")?
+            for i in 10u64..40 { put_cli_stone(root, "00$i-aaaaaaaa", "feat: \u{7}number $i with a subject that is longer than the terminal is wide", ["a"], [], [])? }
+            let s = at_seat(clikit.Seat { rows: 8, columns: 40 }, root, ["stone"], [typed("1 of 30", "\u{1b}[F"), typed("30 of 30", ENTER), typed("? What should happen to 0039-aaaaaaaa?", ESCAPE)])?
+            assert s.code == 0 && s.restored
+            assert !s.screen.contains("\u{7}")
+        }
+    }
+}

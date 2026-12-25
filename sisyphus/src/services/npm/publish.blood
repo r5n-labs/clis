@@ -1,0 +1,181 @@
+namespace sisyphus
+
+priv const MISSING_FROM_REGISTRY: str = "E404"
+priv const CONFLICT_PHRASE: str = "cannot publish over"
+priv const CONFLICT_CODE: str = "epublishconflict"
+
+/// Whether `text` holds `word` between non-word characters, as `\bword\b` matches.
+priv fn has_word(text: str, word: str) -> bool {
+    let from: u64 = 0
+    while from + word.len() <= text.len() {
+        let at: u64 = text[from..].find(word) ?? std.u64.MAX
+        if at == std.u64.MAX { return false }
+        let start = from + at
+        let end = start + word.len()
+        let before_ok = start == 0 || !is_word_byte(text.byte(start - 1))
+        let after_ok = end == text.len() || !is_word_byte(text.byte(end))
+        if before_ok && after_ok { return true }
+        from = start + 1
+    }
+    false
+}
+
+/// Whether a publish failure says the registry already holds the version.
+priv fn is_publish_conflict(message: str) -> bool {
+    let lower = std.text.lower(message)
+    lower.contains(CONFLICT_PHRASE) || lower.contains(CONFLICT_CODE)
+}
+
+/// `npm view <name>@<version> --json` of `b` against `registry`, in its package directory.
+priv fn view_published(root: str, b: Bumped, registry: str) -> GitResult needs { std.sys.Process, std.sys.Fs, Child } fails { clikit.Fault } {
+    let args: Vec<str> = ["view", "${b.pkg.name}@${b.new_version}", "--json", "--registry", registry.clone()]
+    for a in scope_registry_args(b.pkg.name, registry) {
+        args.push(a.clone())
+    }
+    command_run("npm", args, std.path.join(root, dir_of(b.pkg.file)))?
+}
+
+/// Refuses a version the registry already holds with an artifact other than `integrity`; a
+/// failed lookup proves nothing and is ignored.
+priv fn assert_version_not_published_elsewhere(root: str, b: Bumped, registry: str, integrity: str) needs { std.sys.Process, std.sys.Fs, Child } fails { clikit.Fault } {
+    let r = view_published(root, b, registry)?
+    if !r.ok { return }
+    let .Some(doc) = parse_json(r.stdout) else { return }
+    let .Some(published) = read_published_package(doc) else { return }
+    if published.version != b.new_version || published.name != b.pkg.name || published.integrity == integrity { return }
+    fail clikit.Fault { tag: EXIT_TAG, message: "${b.pkg.name}@${b.new_version} is already published on $registry with a different artifact" }
+}
+
+/// Publishes the prepared artifacts of `packages`, each at most once.
+priv fn publish_to_npm(mut s: ReleaseSession, packages: [Bumped]) needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Random, std.sys.Clock, Child } fails { clikit.Fault, LedgerConflict } {
+    if s.options.dry_run { return }
+    prepare_npm_artifacts(mut s, packages)?
+    let prepared = s.npm.prepared.clone()
+    if prepared.is_empty() { return }
+    try { publish_each(mut s, prepared)? } catch {
+        clikit.Fault { tag, message, hint, code, causes } => {
+            forget_prepared(mut s)
+            fail clikit.Fault { tag, message, hint, code, causes }
+        },
+        LedgerConflict { message } => {
+            forget_prepared(mut s)
+            fail LedgerConflict { message }
+        },
+    }
+    forget_prepared(mut s)
+}
+
+priv fn forget_prepared(mut s: ReleaseSession) {
+    s.npm.prepared_key = .None
+    s.npm.prepared = []
+}
+
+priv fn publish_each(mut s: ReleaseSession, prepared: [PreparedNpmPackage]) needs { std.sys.Fs, std.sys.Process, std.sys.Random, std.sys.Clock, Child } fails { clikit.Fault, LedgerConflict } {
+    for p in prepared {
+        publish_prepared_package(mut s, p)?
+    }
+}
+
+/// Publishes one artifact: a completed publication is skipped, a started one reconciled against
+/// the registry, and a pending one verified, marked started, published and marked completed.
+priv fn publish_prepared_package(mut s: ReleaseSession, p: PreparedNpmPackage) needs { std.sys.Fs, std.sys.Process, std.sys.Random, std.sys.Clock, Child } fails { clikit.Fault, LedgerConflict } {
+    let name = p.pkg.pkg.name.clone()
+    require_ledger(s, "publish $name")?
+    let .Some(op) = npm_operation(s.ledger, name) else { fail clikit.Fault { tag: ERROR_TAG, message: "Npm operation is not configured for $name" } }
+    if op.state is .Completed { return }
+    if op.state is .Started {
+        reconcile_npm_publication(mut s, p)?
+        return
+    }
+    verify_artifact(mut s.ledger, name)?
+    set_phase(mut s.ledger, .External)?
+    mark_npm(mut s.ledger, name, .Started)?
+    cross_irreversible_boundary(mut s, "npm publication")
+    publish_package(mut s, p)?
+    mark_npm(mut s.ledger, name, .Completed)?
+}
+
+/// Runs `npm publish` on the artifact of `p` with the recorded tag and registry; a failure
+/// carries npm's standard error in its message.
+priv fn publish_package(mut s: ReleaseSession, p: PreparedNpmPackage) needs { std.sys.Fs, std.sys.Process, Child } fails { clikit.Fault } {
+    let name = p.pkg.pkg.name.clone()
+    require_ledger(s, "publish $name")?
+    let tag = s.ledger.value.options.npm_tag.clone()
+    let access = resolve_npm_access(read_packed_manifest(p.artifact_path)?)?
+    let .Some(registry) = ledger_registry(s.ledger, name) else { fail clikit.Fault { tag: ERROR_TAG, message: "Npm registry is not configured for $name" } }
+    let args: Vec<str> = ["publish", p.artifact_path.clone(), "--tag", tag, "--access", access, "--ignore-scripts", "--registry", registry.clone()]
+    for a in scope_registry_args(name, registry) {
+        args.push(a.clone())
+    }
+    let root = session_root(mut s)?
+    let r = command_run("npm", args, std.path.join(root, dir_of(p.pkg.pkg.file)))?
+    if !r.ok { fail in_context("Failed to publish $name", r) }
+}
+
+/// Settles a publication an earlier run started: completed when the registry holds the recorded
+/// artifact, republished from the durable artifact when the registry has no such version, and
+/// refused whenever the registry's answer cannot prove either.
+priv fn reconcile_npm_publication(mut s: ReleaseSession, p: PreparedNpmPackage) needs { std.sys.Fs, std.sys.Process, std.sys.Random, std.sys.Clock, Child } fails { clikit.Fault, LedgerConflict } {
+    let b = p.pkg.clone()
+    let name = b.pkg.name.clone()
+    let .Some(artifact) = artifact_of(s.ledger, name) else { fail clikit.Fault { tag: ERROR_TAG, message: "Release artifact is missing for $name" } }
+    let .Some(registry) = ledger_registry(s.ledger, name) else { fail clikit.Fault { tag: ERROR_TAG, message: "Npm registry is not configured for $name" } }
+    let spec = "$name@${b.new_version}"
+    let r = view_published(session_root(mut s)?, b, registry)?
+    if !r.ok {
+        if !has_word("${r.stdout}\n${r.stderr}", MISSING_FROM_REGISTRY) {
+            fail clikit.Fault { tag: EXIT_TAG, message: "Cannot safely resume npm publication for $spec: $registry did not confirm whether it exists", hint: "Check the registry connectivity and authentication, then re-run sis roll --resume" }
+        }
+        republish(mut s, p, spec, registry)?
+        return
+    }
+    let parsed = try std.json.Value.parse(r.stdout)
+    let .Ok(metadata) = parsed else { fail clikit.Fault { tag: EXIT_TAG, message: "Cannot safely resume npm publication for $spec", hint: "Registry metadata is not valid JSON" } }
+    let .Some(published) = read_published_package(metadata) else {
+        fail clikit.Fault { tag: EXIT_TAG, message: "Cannot safely resume npm publication for $spec", hint: "Registry metadata does not report name, version, and dist.integrity; verify the upload manually" }
+    }
+    if published.name != name || published.version != b.new_version || published.integrity != artifact.integrity {
+        fail clikit.Fault { tag: EXIT_TAG, message: "Cannot safely resume npm publication for $spec: artifact integrity does not match", hint: "Do not republish this version; compare the registry artifact with the durable release artifact" }
+    }
+    mark_npm(mut s.ledger, name, .Completed)?
+}
+
+/// Publishes the durable artifact again after the registry reported the version missing, once
+/// the artifact still matches the ledger.
+priv fn republish(mut s: ReleaseSession, p: PreparedNpmPackage, spec: str, registry: str) needs { std.sys.Fs, std.sys.Process, std.sys.Random, std.sys.Clock, Child } fails { clikit.Fault, LedgerConflict } {
+    let name = p.pkg.pkg.name.clone()
+    let artifact_path = resolve_artifact_path(s.ledger, name)?
+    let recorded: str = if artifact_of(s.ledger, name) is .Some(a) { a.integrity.clone() } else { "" }
+    if integrity_of(artifact_path)? != recorded {
+        fail clikit.Fault { tag: EXIT_TAG, message: "Cannot safely republish $spec: the durable artifact no longer matches the release ledger", hint: "Restore $artifact_path from the original release before resuming" }
+    }
+    let published = try publish_package(mut s, p)
+    if published is .Err(f) {
+        if is_publish_conflict(f.message) {
+            fail clikit.Fault { tag: EXIT_TAG, message: "$spec was already accepted by $registry but is not listed yet", hint: "npm may still be processing or holding the upload; re-run sis roll --resume once the version is visible" }
+        }
+        fail f
+    }
+    mark_npm(mut s.ledger, name, .Completed)?
+}
+
+/// Pushes the release refs at most once: a completed push is skipped, a started push reconciled
+/// against the remote, and otherwise the push is marked started, made atomically and marked
+/// completed; a failed push is explained from the remote's refs.
+priv fn push_release_refs(mut s: ReleaseSession) needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Random, std.sys.Clock, Child } fails { clikit.Fault, LedgerConflict } {
+    require_ledger(s, "push release refs")?
+    let .Some(op) = s.ledger.value.push.clone() else { fail clikit.Fault { tag: ERROR_TAG, message: "Release push is not configured" } }
+    if op.op.state is .Completed { return }
+    let root = session_root(mut s)?
+    let _ = validated_push_url(root, op)?
+    if op.op.state is .Started {
+        let reconciled = reconcile_release_push(mut s.ledger, op, root, s.interactive, s.own)?
+        if reconciled is .Completed { return }
+    }
+    set_phase(mut s.ledger, .External)?
+    mark_push(mut s.ledger, .Started)?
+    cross_irreversible_boundary(mut s, "remote push")
+    let pushed = try perform_atomic_push(root, op, s.interactive, s.own)
+    if pushed is .Err(failure) { fail explain_failed_push(mut s.ledger, op, root, s.interactive, failure)? }
+    mark_push(mut s.ledger, .Completed)?
+}

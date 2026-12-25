@@ -1,0 +1,118 @@
+namespace sisyphus
+
+pub const IGNORED_ONLY_WARNING: str = "Pending stones reference only ignored packages"
+priv const PROVIDER_RELEASE_MESSAGE: str = "Provider releases require both git tags and a remote push"
+priv const PROVIDER_RELEASE_HINT: str = "Enable --tags and --push so the provider cannot create an implicit tag"
+
+/// The release flags of `sis roll` as given: `.None` for a flag left out.
+@derive(Copy)
+pub struct RollFlags {
+    pub changelog: Option<bool> = .None
+    pub create_release: Option<bool> = .None
+    pub dry_run: Option<bool> = .None
+    pub npm: Option<bool> = .None
+    pub push: Option<bool> = .None
+    pub tags: Option<bool> = .None
+}
+
+/// What a release does: each flag over its config setting.
+@derive(Copy)
+pub struct RollOptions {
+    pub changelog: bool
+    pub create_release: bool
+    pub dry_run: bool
+    pub npm: bool
+    pub push: bool
+    pub tags: bool
+}
+
+/// The plan of a new release: the pending stones, their merge and the packages in publish order.
+pub struct NewReleasePlan {
+    pub stones: Vec<Stone>
+    pub merged: Stone
+    pub packages: Vec<Bumped> = []
+    pub ignored_only: bool = false
+}
+
+/// The options of a release from `flags` over `config`, refusing a provider release without tags
+/// and push: as a usage error when every flag that turned them off was given, else as a failure
+/// of the config.
+priv fn resolve_roll_options(flags: RollFlags, config: Config) -> RollOptions fails { clikit.Fault } {
+    let release = config.release
+    let options = RollOptions {
+        changelog: flags.changelog ?? config.changelog.generate,
+        create_release: flags.create_release ?? release.create_release,
+        dry_run: flags.dry_run ?? false,
+        npm: flags.npm ?? release.npm,
+        push: flags.push ?? release.push,
+        tags: flags.tags ?? release.tags,
+    }
+    if !options.create_release || (options.tags && options.push) { return options }
+    let tags_given = options.tags || flags.tags.is_some()
+    let push_given = options.push || flags.push.is_some()
+    if flags.create_release.is_some() && tags_given && push_given {
+        fail clikit.usage_error(PROVIDER_RELEASE_MESSAGE, PROVIDER_RELEASE_HINT)
+    }
+    fail clikit.fault(EXIT_TAG, PROVIDER_RELEASE_MESSAGE, PROVIDER_RELEASE_HINT)
+}
+
+priv fn excluded_warning(names: [str]) -> str {
+    "Excluded by config.ignore: ${join(names, ", ")}"
+}
+
+/// The pending release of the project at `root`, as `executeNewRelease` plans it before asking
+/// to proceed. Warnings join `warnings` as they arise, so a failure later keeps them.
+priv fn plan_new_release(root: str, config: Config, mut warnings: Vec<str>) -> NewReleasePlan needs { std.sys.Fs, std.sys.Clock } fails { clikit.Fault } {
+    let stones = list_stones(root, config)?
+    if stones.is_empty() { fail clikit.fault(EXIT_TAG, "No pending stones found", "Create a stone with $CLI_BIN version first") }
+    let packages = scan_workspace(root, "", config.single, config.units)?.packages
+    let stripped = strip_ignored_from_stones(stones, config.ignore)
+    if !stripped.skipped.is_empty() { warnings.push(excluded_warning(stripped.skipped)) }
+    let merged = merge_all(stripped.stones)?
+    if explain_empty_release(merged, packages, config.ignore) is .UnknownPackages(names) {
+        fail clikit.fault(EXIT_TAG, "Pending stones reference unknown packages: ${join(names, ", ")}", "Remove the stale stones or restore the packages before rolling")
+    }
+    let applied = apply_stone(merged, packages, config.dependents.kinds)?
+    let manifests: Vec<Package> = []
+    for b in applied {
+        manifests.push(b.pkg.clone())
+    }
+    let (kept, skipped) = exclude_ignored(manifests, config.ignore)
+    if !skipped.is_empty() { warnings.push(excluded_warning(skipped)) }
+    let order = order_for_release(kept)
+    if !order.cycle.is_empty() {
+        warnings.push("Dependency cycle between ${join(order.cycle, ", ")}; publish order may not satisfy every pin")
+    }
+    let ordered: Vec<Bumped> = []
+    for name in order.ordered {
+        let at: Option<u64> = applied.find_index(|b| b.pkg.name == name)
+        if at is .Some(i) { ordered.push(applied[i].clone()) }
+    }
+    let ignored_only = ordered.is_empty()
+    if ignored_only { warnings.push(IGNORED_ONLY_WARNING.clone()) }
+    NewReleasePlan { stones, merged, packages: ordered, ignored_only }
+}
+
+priv fn yes_no(value: bool) -> str {
+    if value { "yes" } else { "no" }
+}
+
+/// The preview a release prints before asking to proceed, without colour.
+priv fn preview_text(plan: NewReleasePlan, options: RollOptions) -> str {
+    let lines: Vec<str> = []
+    if options.dry_run { lines.push("[dry-run]") }
+    lines.push("Release: ${plan.merged.message}")
+    if plan.merged.tag is .Some(tag) { lines.push("Tag: $tag") }
+    lines.push("")
+    lines.push("Packages:")
+    for b in plan.packages {
+        lines.push("  ${bumped_label(b)}")
+    }
+    lines.push("")
+    lines.push("Changelog: ${yes_no(options.changelog)}")
+    lines.push("Git tags: ${yes_no(options.tags)}")
+    lines.push("NPM publish: ${yes_no(options.npm)}")
+    lines.push("Push to remote: ${yes_no(options.push)}")
+    lines.push("Create release: ${yes_no(options.create_release)}")
+    join(lines, "\n")
+}

@@ -10,7 +10,9 @@ import {
   signingRepo,
   type TestKey,
 } from "../helpers/signing";
-import { SEED, verifyIn, withOrigin } from "../helpers/verify";
+import { rewriteRecord, SEED, verifyIn, withOrigin } from "../helpers/verify";
+
+const NOTE_AT = "2026-12-01T00:00:00.000Z";
 
 const repo = perTestRepo(() => seededRepo(SEED));
 
@@ -54,9 +56,15 @@ describe("plain ari verify with decisions.signing required after a branch merged
     const first = await featureWork();
     await repo.git("push", "--quiet", "origin", "feature");
     const id = await upstreamSignedByNewKey(first);
+    const unchanged = await verifyIn(repo, []);
+    rewriteRecord(repo.root, id, (record) => {
+      record.notes.push({ at: NOTE_AT, promoted: false, text: "Noted on the branch" });
+    });
+    await repo.commitAll(`note ${id} on the branch`);
 
     const local = await verifyIn(repo, []);
 
+    expect([unchanged.exitCode, unchanged.report.tasks]).toEqual([0, []]);
     expect(local.report.tasks.map((task) => [task.task, task.ok, task.problems])).toEqual([[id, true, []]]);
     expect(local.exitCode).toBe(0);
   });

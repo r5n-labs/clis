@@ -1,0 +1,54 @@
+namespace clikit
+
+test "clikit: the exit-code text aligns the codes" {
+    assert exit_codes_text(toy_info()) == "Exit codes:\n  0    success\n  2    usage error\n  127  exec: not found"
+    assert exit_codes_text(Info { name: "x", version: "0", description: "" }) == "Exit codes:"
+}
+
+test "clikit: the --help --json document describes the CLI and each command" {
+    let s = toy_spec()
+    let doc = cli_json(toy_info(), s, .List { items: std.buf.new<std.json.Value>() })
+    assert str_at(doc, "name") == "toy" && str_at(doc, "version") == "1.2.3" && str_at(doc, "description") == "A toy CLI"
+    let .Some(codes) = doc.get_view("exitCodes") else { assert false; return }
+    assert str_at(codes, "127") == "exec: not found"
+    let .Some(commands) = doc.get_view("commands") else { assert false; return }
+    assert commands.len() == 2
+    let .Some(make) = commands.at_view(0) else { assert false; return }
+    assert str_at(make, "name") == "make"
+    assert str_at(make, "usage").contains("Usage: toy make")
+    assert make.get_view("json") == .Some(std.json.Value.Bool { value: true })
+    let .Some(exec) = commands.at_view(1) else { assert false; return }
+    assert exec.get_view("json") == .Some(std.json.Value.Bool { value: false })
+    let .Some(retired) = doc.get_view("retired") else { assert false; return }
+    let .Some(first) = retired.at_view(0) else { assert false; return }
+    assert str_at(first, "path") == "toy make old" && str_at(first, "replacement") == "toy make"
+    let .Some(options) = doc.get_view("options") else { assert false; return }
+    let .Some(json) = options.at_view(0) else { assert false; return }
+    assert str_at(json, "flag") == "--json" && str_at(json, "short") == "-j"
+    assert json.get_view("value") == .Some(std.json.Value.Null)
+    assert doc.get_view("suggestions") == .Some(std.json.Value.List { items: std.buf.new<std.json.Value>() })
+}
+
+test "clikit: a retired path is described with the hint it has" {
+    let plain = retired_json(toy_info(), Retired { path: "make old", replacement: "toy make" })
+    assert std.json.encode(plain) == "{\"path\":\"toy make old\",\"replacement\":\"toy make\"}"
+    let hinted = retired_json(toy_info(), Retired { path: "make old", replacement: "toy make", hint: "Install toy 1 first" })
+    assert str_at(hinted, "hint") == "Install toy 1 first"
+}
+
+test "clikit: columns pad the first column to its widest entry" {
+    assert columns([("a", "one"), ("bcd", "two")]) == ["  a    one", "  bcd  two"]
+    assert columns([]).is_empty()
+}
+
+test "clikit: the version is text or a JSON document" {
+    provide { std.sys.Stdio.Capture } {
+        assert report_version(toy_info(), false) == 0
+        assert captured(0).out == "toy 1.2.3\n"
+    }
+    provide { std.sys.Stdio.Capture } {
+        assert report_version(toy_info(), true) == 0
+        let doc = doc_of(captured(0).out)
+        assert str_at(doc, "name") == "toy" && str_at(doc, "version") == "1.2.3"
+    }
+}

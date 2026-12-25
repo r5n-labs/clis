@@ -2,7 +2,7 @@ import { compareStrings } from "../domain/compare";
 import type { KnowledgeEntry, Task } from "../domain/types";
 import { archived, entryFrom } from "./knowledge";
 import type { Proposal } from "./sleep-proposal";
-import { doneTasks, survivorFinder } from "./sleep-usage";
+import { builtContextPack, doneTasks, survivorFinder } from "./sleep-usage";
 
 export type RehearsalProblem = { entry: string; tasks: string[] };
 
@@ -17,7 +17,7 @@ export function rehearse(
   const findBefore = survivorFinder(entries);
   const findAfter = survivorFinder(afterProposal(proposal, entries));
   const lost = new Map<string, string[]>();
-  for (const task of doneTasks(tasks).slice(0, window)) {
+  for (const task of rehearsalWindow(tasks, window)) {
     for (const id of task.record.knowledgeUsed) {
       if (findBefore(id) === null || findAfter(id) !== null) continue;
       lost.set(id, [...(lost.get(id) ?? []), task.contract.id]);
@@ -26,6 +26,10 @@ export function rehearse(
   return [...lost.entries()]
     .map(([entry, using]) => ({ entry, tasks: using }))
     .sort((left, right) => compareStrings(left.entry, right.entry));
+}
+
+export function rehearsalWindow(tasks: readonly Task[], window: number): Task[] {
+  return doneTasks(tasks).filter(builtContextPack).slice(0, window);
 }
 
 export function rehearsalMessage(problem: RehearsalProblem): string {

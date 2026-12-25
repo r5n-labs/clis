@@ -1,0 +1,124 @@
+namespace sisyphus
+
+/// A ledger whose release commit was made and recorded in `root`.
+priv fn committed_release(root: str, own: OwnProcess) -> Ledger needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Random, std.sys.Clock, Child } fails { clikit.Fault, std.sys.IoError } {
+    let l = new_ledger(ledger_input(false, false, false), root, own)?
+    write_release_changes(root)?
+    let local = LocalReleaseState {}
+    let ledger = l
+            let has_ledger = true
+    create_release_commit(commit_plan(root, CommitConfig {}), mut local, mut ledger, has_ledger)?
+    let recorded = ledger
+    let handle = recorded
+    let _ = tgit(root, ["stash", "-q"])?
+    set_release_commit(mut handle, tgit(root, ["rev-parse", "HEAD"])?) catch {
+        LedgerConflict { message } => fail clikit.fault("Conflict", message, ""),
+        _ => ?,
+    }
+    handle
+}
+
+/// The message and hint of the failure `r`, or `ok`.
+priv fn resume_refusal(move r: Result<(), clikit.Fault>) -> str {
+    if r is .Ok(_) { return "ok" }
+    let f = fault_of(move r)
+    "${f.message} | ${f.hint}"
+}
+
+@timeout(ms: 300000)
+test "push: validates a recorded release commit before resuming" {
+    provide { std.sys.Host } {
+        provide { Child.Fixed(git_test_env()) } {
+            let t = std.r#test.TempDir.with_prefix("sis-release-validate")?
+            defer std.r#test.TempDir.close_quiet(move t)
+            let root = commit_repo(t.path())?
+            let own = own_process()?
+            let l = committed_release(root, own)?
+            let data = l.value.clone()
+            let id = data.id.clone()
+            let base = data.base_commit.clone()
+            let .Some(release) = data.release_commit.clone() else { fail clikit.fault("Missing", "Expected a release commit", "") }
+            let base_tree = tgit(root, ["rev-parse", "$base^{tree}"])?
+            assert resume_refusal(try validate_release_commit(root, data)) == "ok"
+            let no_commit = data.clone()
+            no_commit.release_commit = .None
+            assert resume_refusal(try validate_release_commit(root, no_commit)) == "Release $id has no recorded source commit | No external operation will be retried; inspect the local release state manually"
+            let no_tree = data.clone()
+            no_tree.expected_release_tree = .None
+            assert resume_refusal(try validate_release_commit(root, no_tree)) == "Release $id has no recorded expected release tree | No external operation will be retried; inspect the release ledger manually"
+            assert resume_refusal(try validate_release_commit_candidate(root, no_tree, release)) == "Release $id has no recorded expected release tree | No external operation was attempted; inspect the release state manually"
+            let wrong_tree = data.clone()
+            wrong_tree.expected_release_tree = .Some(base_tree.clone())
+            let actual_tree = tgit(root, ["rev-parse", "HEAD^{tree}"])?
+            assert resume_refusal(try validate_release_commit(root, wrong_tree)) == "Release commit tree for release $id is $actual_tree, expected $base_tree | No external operation was attempted; inspect the release commit for unrelated tracked changes"
+            let wrong_parent = data.clone()
+            wrong_parent.base_commit = release.clone()
+            assert resume_refusal(try validate_release_commit(root, wrong_parent)) == "Release commit parent for release $id does not match $release | No external operation was attempted; inspect the release commit ancestry"
+            let publish_only = data.clone()
+            publish_only.options.publish_only = true
+            assert resume_refusal(try validate_release_commit(root, publish_only)) == "Publish-only release $id must use commit $base, found $release | Check out $base before resuming"
+            assert resume_refusal(try validate_commit_parent(root, release, base, .None)) == "ok"
+            assert resume_refusal(try validate_commit_tree(root, release, base_tree, .None)) == "Release commit tree is $actual_tree, expected $base_tree | No external operation was attempted; inspect the release commit for unrelated tracked changes"
+            let _ = tgit(root, ["checkout", "-q", "--detach", base.clone()])?
+            assert resume_refusal(try validate_release_commit(root, data)) == "Release $id was prepared from $release, but HEAD is $base | Check out $release before resuming"
+        }
+    }
+}
+
+@timeout(ms: 300000)
+test "push: checks the release commit out from its base only when that is safe" {
+    provide { std.sys.Host } {
+        provide { Child.Fixed(git_test_env()) } {
+            let t = std.r#test.TempDir.with_prefix("sis-release-checkout")?
+            defer std.r#test.TempDir.close_quiet(move t)
+            let root = commit_repo(t.path())?
+            let own = own_process()?
+            let l = committed_release(root, own)?
+            let data = l.value.clone()
+            let base = data.base_commit.clone()
+            let .Some(release) = data.release_commit.clone() else { fail clikit.fault("Missing", "Expected a release commit", "") }
+            checkout_release_commit_from_base(root, data)?
+            assert tgit(root, ["rev-parse", "HEAD"])? == release && current_branch_name(root)? == .Some("main")
+            let _ = tgit(root, ["checkout", "-q", "--detach", base.clone()])?
+            put("$root/notes.txt", "dirty\n")?
+            checkout_release_commit_from_base(root, data)?
+            assert tgit(root, ["rev-parse", "HEAD"])? == base
+            let _ = tgit(root, ["checkout", "-q", "--", "notes.txt"])?
+            let absent = data.clone()
+            absent.release_commit = .Some(OID_A)
+            checkout_release_commit_from_base(root, absent)?
+            let same = data.clone()
+            same.release_commit = .Some(base.clone())
+            checkout_release_commit_from_base(root, same)?
+            assert tgit(root, ["rev-parse", "HEAD"])? == base
+            let invalid = data.clone()
+            invalid.expected_release_tree = .Some(tgit(root, ["rev-parse", "$base^{tree}"])?)
+            let refused = try checkout_release_commit_from_base(root, invalid)
+            assert fault_of(move refused).message.starts_with("Release commit tree for release ")
+            assert tgit(root, ["rev-parse", "HEAD"])? == base
+            checkout_release_commit_from_base(root, data)?
+            assert tgit(root, ["rev-parse", "HEAD"])? == release && current_branch_name(root)?.is_none()
+            assert has_clean_tracked_files(root)?
+        }
+    }
+}
+
+@timeout(ms: 300000)
+test "push: writes the expected release tree in a private index and leaves the real index alone" {
+    provide { std.sys.Host } {
+        provide { Child.Fixed(git_test_env()) } {
+            let t = std.r#test.TempDir.with_prefix("sis-release-tree")?
+            defer std.r#test.TempDir.close_quiet(move t)
+            let root = commit_repo(t.path())?
+            let base = tgit(root, ["rev-parse", "HEAD"])?
+            write_release_changes(root)?
+            let _ = tgit(root, ["add", "notes.txt"])?
+            let tree = write_expected_release_tree(root, base, [LEDGER_PKG_FILE, CHANGELOG_FILE, ODD_FILE])?
+            assert staged_paths(root)? == "notes.txt"
+            assert tgit(root, ["ls-tree", "-r", "--name-only", tree.clone()])?.contains(CHANGELOG_FILE)
+            assert !tgit(root, ["cat-file", "-p", "$tree:notes.txt"])?.contains("edited")
+            let bad = try write_expected_release_tree(root, OID_A, [LEDGER_PKG_FILE])
+            assert fault_of(move bad).message.starts_with("Failed to initialize release tree: ")
+        }
+    }
+}

@@ -1,0 +1,200 @@
+namespace sisyphus
+
+priv fn feat_commit(hash: str, message: str) -> StoneCommit {
+    stone_commit(hash, "feat: $message", .None, "feat", .None, message, [])
+}
+
+priv fn base_stone() -> Stone {
+    Stone {
+        id: "",
+        message: "release v1.0.0",
+        tag: .Some("alpha"),
+        description: .Some("Initial release"),
+        commits: [feat_commit("abc1234", "add core feature")],
+        major: ["@app/core"],
+        minor: ["@app/utils"],
+        patch: ["@app/cli"],
+        dependency: ["@app/deps"],
+        snapshot: ["@app/snapshot"],
+    }
+}
+
+priv fn stone_of(text: str) -> Result<Stone, clikit.Fault> {
+    let doc = clikit.doc_of(text)
+    try stone_from_json(str_field(doc, "id"), doc)
+}
+
+priv fn is_hex_id(id: str, seq: str) -> bool {
+    if !id.starts_with("$seq-") || id.len() != seq.len() + 9 { return false }
+    for i in seq.len() + 1..id.len() {
+        let b = id.byte(i)
+        if !is_digit(b) && !(b >= 'a' && b <= 'f') { return false }
+    }
+    true
+}
+
+priv fn default_config() -> Config {
+    provide { std.sys.MemFs } {
+        load_config(MEM_ROOT) ?? Config { }
+    }
+}
+
+test "stones: create numbers ids after the existing stones with eight hexadecimal digits" {
+    provide { std.sys.Random.Fixed } {
+        assert is_hex_id(create_stone(base_stone(), 0)?.id, "0001")
+        assert is_hex_id(create_stone(base_stone(), 42)?.id, "0043")
+        let s = create_stone(base_stone(), 0)?
+        assert s.major == ["@app/core"] && s.minor == ["@app/utils"] && s.patch == ["@app/cli"]
+        assert s.dependency == ["@app/deps"] && s.snapshot == ["@app/snapshot"]
+        assert s.tag == .Some("alpha") && s.description == .Some("Initial release")
+    }
+}
+
+test "stones: fromJson rejects package lists that are not arrays of names" {
+    for b in BUMP_ORDER {
+        let f = fault_of(stone_of("{\"id\":\"invalid-shape\",\"message\":\"Invalid\",\"${bump_name(b)}\":\"@fixture/pkg\"}"))
+        assert f.message == "Invalid ${bump_name(b)} packages in stone invalid-shape"
+        assert f.hint == "Each bump field must contain an array of package names"
+    }
+    for bad in ["null", "[\"valid\", 42]", "{\"name\":\"pkg\"}"] {
+        let f = fault_of(stone_of("{\"id\":\"invalid-shape\",\"message\":\"Invalid\",\"patch\":$bad}"))
+        assert f.message == "Invalid patch packages in stone invalid-shape"
+    }
+}
+
+test "stones: fromJson rejects tags that are not prerelease tags" {
+    for tag in ["\"0\"", "\"01\"", "\"beta.4\"", "\"with space\"", "\"\"", "null", "false", "[]"] {
+        let f = fault_of(stone_of("{\"id\":\"invalid-snapshot\",\"message\":\"Snapshot\",\"snapshot\":[\"pkg\"],\"tag\":$tag}"))
+        assert f.message == "Invalid prerelease tag"
+        assert f.hint == PRERELEASE_TAG_HINT
+    }
+}
+
+test "stones: fromJson validates the message, commits and description" {
+    let m = fault_of(stone_of("{\"id\":\"0001-nomsg\",\"patch\":[\"pkg-a\"]}"))
+    assert m.message == "Invalid message in stone 0001-nomsg" && m.hint == "Expected a non-empty string"
+    let c = fault_of(stone_of("{\"commits\":[{\"hash\":\"abc1234\"}],\"id\":\"0001-commits\",\"message\":\"fix\"}"))
+    assert c.message == "Invalid commits in stone 0001-commits" && c.hint == "Expected commit records with a packages array"
+    let d = fault_of(stone_of("{\"description\":42,\"id\":\"0001-desc\",\"message\":\"fix\"}"))
+    assert d.message == "Invalid description in stone 0001-desc" && d.hint == "Expected a string"
+    let b = fault_of(stone_of("{\"commits\":[{\"hash\":\"a\",\"message\":\"m\",\"packages\":[],\"subject\":\"s\",\"type\":\"t\",\"body\":null}],\"id\":\"0001-body\",\"message\":\"fix\"}"))
+    assert b.message == "Invalid commits in stone 0001-body"
+    let e = fault_of(stone_of("{\"commits\":[{\"hash\":\"\",\"message\":\"m\",\"packages\":[],\"subject\":\"s\",\"type\":\"t\"}],\"id\":\"0001-hash\",\"message\":\"fix\"}"))
+    assert e.message == "Invalid commits in stone 0001-hash"
+}
+
+test "stones: a minimal stone reads with empty lists and no optional fields" {
+    let s = stone_of("{\"id\":\"0001-deadbeef\",\"message\":\"minimal stone\"}")?
+    assert s.commits.is_empty() && s.description.is_none() && s.tag.is_none()
+    assert all_packages(s).is_empty() && is_empty_stone(s)
+    assert stone_text(s) == "{\n  \"id\": \"0001-deadbeef\",\n  \"message\": \"minimal stone\"\n}"
+}
+
+test "stones: the stone file is JSON.stringify of toJson, keys in its order, empty lists left out" {
+    provide { std.sys.Random.Fixed } {
+        let s = create_stone(base_stone(), 5)?
+        let text = stone_text(s)
+        let expected = "{\n  \"commits\": [\n    {\n      \"hash\": \"abc1234\",\n      \"message\": \"add core feature\",\n      \"packages\": [],\n      \"subject\": \"feat: add core feature\",\n      \"type\": \"feat\"\n    }\n  ],\n  \"dependency\": [\n    \"@app/deps\"\n  ],\n  \"description\": \"Initial release\",\n  \"id\": \"${s.id}\",\n  \"major\": [\n    \"@app/core\"\n  ],\n  \"message\": \"release v1.0.0\",\n  \"minor\": [\n    \"@app/utils\"\n  ],\n  \"patch\": [\n    \"@app/cli\"\n  ],\n  \"snapshot\": [\n    \"@app/snapshot\"\n  ],\n  \"tag\": \"alpha\"\n}"
+        assert text == expected
+        let back = stone_of(text)?
+        assert stone_text(back) == text
+        let only = Stone { id: "0001-a", message: "only major", major: ["@app/core"] }
+        assert stone_text(only) == "{\n  \"id\": \"0001-a\",\n  \"major\": [\n    \"@app/core\"\n  ],\n  \"message\": \"only major\"\n}"
+    }
+}
+
+test "stones: a loaded commit keeps its keys, their order and unknown keys" {
+    let text = "{\"commits\":[{\"type\":\"fix\",\"subject\":\"fix: x\",\"extra\":{\"a\":1.50},\"packages\":[\"a\"],\"message\":\"x\",\"hash\":\"abc1234\",\"scope\":\"core\"}],\"id\":\"0001-keep\",\"message\":\"m\"}"
+    let s = stone_of(text)?
+    assert s.commits[0].scope == .Some("core")
+    let out = stone_text(s)
+    assert out.contains("\"type\": \"fix\",\n      \"subject\": \"fix: x\",\n      \"extra\": {\n        \"a\": 1.50\n      },\n      \"packages\": [\n        \"a\"\n      ],")
+}
+
+test "stones: merging keeps separate packages and resolves different levels to the higher bump" {
+    provide { FixedWall(TEST_WALL_NS) } {
+        let a = Stone { id: "a", message: "stone A", major: ["@app/core"], minor: ["@app/utils"] }
+        let b = Stone { id: "b", message: "stone B", dependency: ["@app/deps"], patch: ["@app/cli"] }
+        let r = merge_stones([a, b], "merged")?
+        assert r.conflicts.is_empty() && r.errors.is_empty()
+        assert r.stone.major == ["@app/core"] && r.stone.minor == ["@app/utils"] && r.stone.patch == ["@app/cli"] && r.stone.dependency == ["@app/deps"]
+        assert r.stone.message == "merged" && r.stone.id == "merged-1785933296789"
+        let low = Stone { id: "a", message: "A", minor: ["@app/core"] }
+        let high = Stone { id: "b", message: "B", major: ["@app/core"] }
+        let c = merge_stones([low.clone(), high], "merged")?
+        assert c.conflicts == ["@app/core"] && c.stone.major == ["@app/core"] && c.stone.minor.is_empty()
+        let p = merge_stones([low, Stone { id: "c", message: "C", patch: ["@app/core"] }], "merged")?
+        assert p.conflicts == ["@app/core"] && p.stone.minor == ["@app/core"]
+    }
+}
+
+test "stones: snapshots merge apart from releases and conflict with them" {
+    provide { FixedWall(TEST_WALL_NS) } {
+        let snap = Stone { id: "a", message: "stone A", snapshot: ["@app/snapshot-pkg"] }
+        let cli = Stone { id: "b", message: "stone B", patch: ["@app/cli"] }
+        let r = merge_stones([snap, cli], "merged")?
+        assert r.stone.snapshot == ["@app/snapshot-pkg"] && r.errors.is_empty()
+        assert affects_package(r.stone, "@app/snapshot-pkg")
+        let both = merge_stones([Stone { id: "a", message: "A", snapshot: ["@app/core"] }, Stone { id: "b", message: "B", patch: ["@app/core"] }], "merged")?
+        assert both.errors == ["Package @app/core is requested as both a snapshot and a patch release"]
+        let f = fault_of(try merge_all([Stone { id: "a", message: "A", snapshot: ["@app/core"] }, Stone { id: "b", message: "B", patch: ["@app/core"] }]))
+        assert f.message == "Pending stones conflict and cannot be released together"
+        assert f.hint == "Package @app/core is requested as both a snapshot and a patch release"
+    }
+}
+
+test "stones: merging joins descriptions and unions duplicated commits" {
+    provide { FixedWall(TEST_WALL_NS) } {
+        let r = merge_stones([Stone { id: "a", message: "A", description: .Some("Description A") }, Stone { id: "c", message: "C", description: .Some("") }, Stone { id: "b", message: "B", description: .Some("Description B") }], "merged")?
+        assert r.stone.description == .Some("Description A\n\nDescription B")
+        let c1 = feat_commit("aaa1111", "first")
+        let c2 = feat_commit("bbb2222", "second")
+        let d = merge_stones([Stone { id: "a", message: "A", commits: [c1.clone(), c2.clone()] }, Stone { id: "b", message: "B", commits: [c2] }], "merged")?
+        assert d.stone.commits.len() == 2 && d.stone.commits[0].hash == "aaa1111" && d.stone.commits[1].hash == "bbb2222"
+        let core = stone_commit("aaa1111", "feat: shared", .None, "feat", .None, "shared", ["@app/core"])
+        let cli = stone_commit("aaa1111", "feat: shared", .None, "feat", .None, "shared", ["@app/cli"])
+        let u = merge_stones([Stone { id: "a", message: "A", commits: [core] }, Stone { id: "b", message: "B", commits: [cli] }], "merged")?
+        assert u.stone.commits.len() == 1 && u.stone.commits[0].packages == ["@app/core", "@app/cli"]
+        assert stone_text(u.stone).contains("\"packages\": [\n        \"@app/core\",\n        \"@app/cli\"\n      ]")
+    }
+}
+
+test "stones: merging refuses disagreeing tags but ignores empty stones" {
+    provide { FixedWall(TEST_WALL_NS) } {
+        let alpha = Stone { id: "a", message: "A", patch: ["@app/core"], tag: .Some("alpha") }
+        let beta = Stone { id: "b", message: "B", patch: ["@app/cli"], tag: .Some("beta") }
+        let r = merge_stones([alpha.clone(), beta.clone()], "merged")?
+        assert r.errors == ["Stones disagree on the prerelease tag (alpha: a; beta: b)"]
+        assert fault_of(try merge_all([alpha, beta.clone()])).message == "Pending stones conflict and cannot be released together"
+        let untagged = merge_stones([beta.clone(), Stone { id: "c", message: "C", patch: ["@app/x"] }], "merged")?
+        assert untagged.errors == ["Stones disagree on the prerelease tag (beta: b; no tag: c)"]
+        let empty = merge_stones([beta.clone(), Stone { id: "d", message: "D" }], "merged")?
+        assert empty.errors.is_empty() && empty.stone.tag == .Some("beta")
+        let same = merge_stones([beta.clone(), Stone { id: "e", message: "E", patch: ["@app/y"], tag: .Some("beta") }], "merged")?
+        assert same.errors.is_empty() && same.stone.tag == .Some("beta")
+    }
+}
+
+test "stones: mergeAll normalises a lone stone and refuses blank merged messages" {
+    provide { FixedWall(TEST_WALL_NS) } {
+        let one = merge_all([Stone { id: "a", message: "A", major: ["@app/core"], patch: ["@app/core"] }])?
+        assert one.major == ["@app/core"] && one.patch.is_empty() && all_packages(one) == ["@app/core"]
+        assert merge_all([Stone { id: "a", message: "A", snapshot: ["@app/core"] }])?.snapshot == ["@app/core"]
+        assert merge_all([Stone { id: "a", message: "A" }, Stone { id: "b", message: "B" }])?.message == "A; B"
+        for blank in ["", "  \n "] {
+            let f = fault_of(try merge_stones([Stone { id: "a", message: "A", patch: ["@app/a"] }], blank))
+            assert f.message == "Invalid message in stone merged-1785933296789"
+        }
+        assert fault_of(try merge_all([])).message == "No stones to merge"
+    }
+}
+
+test "stones: withMessage keeps the stone and refuses a blank message" {
+    let s = Stone { id: "0001-x", message: "release v1.0.0", major: ["@app/core"], tag: .Some("alpha") }
+    let u = with_message(s, "new message")?
+    assert u.message == "new message" && u.major == s.major && u.tag == s.tag && s.message == "release v1.0.0"
+    for blank in ["", "   "] {
+        assert fault_of(try with_message(s, blank)).message == "Invalid message in stone 0001-x"
+    }
+    assert affects_package(s, "@app/core") && !affects_package(s, "@app/other")
+}

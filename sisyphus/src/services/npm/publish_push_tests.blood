@@ -1,0 +1,112 @@
+namespace sisyphus
+
+/// `push_release_refs` with a ledger conflict reported as a fault.
+priv fn push_step(mut s: ReleaseSession) needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Random, std.sys.Clock, Child } fails { clikit.Fault } {
+    push_release_refs(mut s) catch {
+        LedgerConflict { message } => fail no_conflict(LedgerConflict { message }),
+        _ => ?,
+    }
+}
+
+/// A finalised release in `dir/repo` that pushes `main` and its tags to the bare `dir/remote.git`.
+priv fn pushing_release(dir: str, own: OwnProcess) -> ReleaseSession needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Random, std.sys.Clock, Child } fails { clikit.Fault, std.sys.IoError } {
+    let root = publish_workspace(dir)?
+    let remote = bare_remote(std.path.join(dir, "remote.git"))?
+    let _ = tgit(root, ["config", "core.hooksPath", "$root/.git/no-hooks"])?
+    let _ = tgit(root, ["remote", "add", "origin", remote])?
+    let _ = tgit(root, ["push", "-q", "-u", "origin", "main"])?
+    let s = publish_session(root, ReleaseOptions { changelog: false, push: true }, BuildConfig {}, own)
+    initialize_external_release(mut s, release_packages(), release_stones(), false) catch {
+        LedgerConflict { message } => fail no_conflict(LedgerConflict { message }),
+        _ => ?,
+    }
+    commit_release(mut s, release_packages())?
+    s
+}
+
+/// The push state the active ledger of `root` records.
+priv fn push_state(root: str, own: OwnProcess) -> str needs { std.sys.Fs, std.sys.Process, Child } fails { clikit.Fault } {
+    let .Some(l) = load_active_ledger(root, own, false)? else { return "no ledger" }
+    let .Some(push) = l.value.push.clone() else { return "unconfigured" }
+    state_name(push.op.state)
+}
+
+@timeout(ms: 600000)
+test "publish: pushes the release refs once and crosses the boundary" {
+    provide { std.sys.Host } {
+        provide { Child.Fixed(git_test_env()) } {
+            let t = std.r#test.TempDir.with_prefix("sis-push-step")?
+            defer std.r#test.TempDir.close_quiet(move t)
+            let own = own_process()?
+            let s = pushing_release(t.path(), own)?
+            let root = session_root(mut s)?
+            let remote = std.path.join(t.path(), "remote.git")
+            let release = tgit(root, ["rev-parse", "HEAD"])?
+            push_step(mut s)?
+            assert tgit(remote, ["rev-parse", "refs/heads/main"])? == release
+            assert tgit(remote, ["rev-parse", "refs/tags/$PUBLIC_PKG@1.0.1"])? == release
+            assert tgit(remote, ["rev-parse", "refs/tags/$PRIVATE_PKG@1.0.1"])? == release
+            assert push_state(root, own)? == "completed"
+            assert s.irreversible == .Some("remote push")
+            assert s.ledger.value.phase is .External
+            let _ = tgit(remote, ["update-ref", "-d", "refs/tags/$PUBLIC_PKG@1.0.1"])?
+            push_step(mut s)?
+            assert tgit(remote, ["tag", "--list"])? == "$PRIVATE_PKG@1.0.1"
+            let fresh = publish_session(root, ReleaseOptions { push: true }, BuildConfig {}, own)
+            assert step_outcome(try push_step(mut fresh)) == "Cannot push release refs without an active release ledger | "
+        }
+    }
+}
+
+@timeout(ms: 600000)
+test "publish: completes a started push whose refs landed, without pushing again" {
+    provide { std.sys.Host } {
+        provide { Child.Fixed(git_test_env()) } {
+            let t = std.r#test.TempDir.with_prefix("sis-push-landed")?
+            defer std.r#test.TempDir.close_quiet(move t)
+            let own = own_process()?
+            let s = pushing_release(t.path(), own)?
+            let root = session_root(mut s)?
+            try {
+                set_phase(mut s.ledger, .External)?
+                mark_push(mut s.ledger, .Started)?
+            } catch {
+                LedgerConflict { message } => fail no_conflict(LedgerConflict { message }),
+                _ => ?,
+            }
+            let _ = tgit(root, ["push", "-q", "--atomic", "origin", "main", "refs/tags/$PRIVATE_PKG@1.0.1", "refs/tags/$PUBLIC_PKG@1.0.1"])?
+            install_hook(root, "pre-push", "exit 1")?
+            let resumed = publish_session(root, ReleaseOptions { push: true }, BuildConfig {}, own)
+            resumed.ledger = active_ledger(root, own, false)?
+            resumed.has_ledger = true
+            push_step(mut resumed)?
+            assert push_state(root, own)? == "completed"
+            assert resumed.irreversible.is_none()
+        }
+    }
+}
+
+@timeout(ms: 600000)
+test "publish: reports a refused push as not applied, through the incomplete-release error" {
+    provide { std.sys.Host } {
+        provide { Child.Fixed(git_test_env()) } {
+            let t = std.r#test.TempDir.with_prefix("sis-push-refused")?
+            defer std.r#test.TempDir.close_quiet(move t)
+            let own = own_process()?
+            let s = pushing_release(t.path(), own)?
+            let root = session_root(mut s)?
+            let remote = std.path.join(t.path(), "remote.git")
+            let base = tgit(remote, ["rev-parse", "refs/heads/main"])?
+            install_hook(root, "pre-push", "echo refused by fixture >&2\nexit 1")?
+            let r = try push_step(mut s)
+            let .Err(f) = r else { fail clikit.fault("Expected", "a refused push", "") }
+            assert f.tag == PUSH_NOT_APPLIED
+            assert s.irreversible == .Some("remote push")
+            let reported = incomplete_release_error(s, f)
+            assert reported.tag == PUSH_NOT_APPLIED && reported.message == f.message
+            assert tgit(remote, ["rev-parse", "refs/heads/main"])? == base
+            assert tgit(remote, ["tag", "--list"])? == ""
+            assert push_state(root, own)? == "pending"
+        }
+    }
+}

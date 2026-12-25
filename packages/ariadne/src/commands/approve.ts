@@ -5,14 +5,9 @@ import { gitUserName } from "../services/repo";
 import { snapshotAutomatically } from "../services/snapshots/save";
 import { trustKey } from "../services/trust/record";
 import { amendTask, approveStage, resolveTask } from "../services/workflow";
-import { requireHeldHere } from "../services/worktrees";
-import {
-  confirmRevoke,
-  confirmTaskDecision,
-  REVOKE_WORD,
-  requireDecisionTerminal,
-  TASK_ID_WORD,
-} from "./approve-confirm";
+import { holderOf } from "../services/worktrees";
+import { confirmRevoke, confirmTaskDecision, type DecisionPlace } from "./approve-confirm";
+import { recordedText } from "./approve-screen";
 import { projectRoot, requireOutsideRun } from "./shared";
 import { renderRevoke, revokeTrust, showOrGrantTrust } from "./trust-mode";
 
@@ -31,13 +26,7 @@ const STAGE_FORM = "ari approve <id>";
 const ANSWER_FORM = "ari approve <id> --answer <text>";
 const CONTRACT_FORM = "ari approve <id> --contract --reason <text> [--onto <ref>]";
 const CONFIG_FORM = "ari approve --config [--yes | --revoke]";
-const REVOKE_FORM = "ari approve --config --revoke";
-const DECISION_FORMS: Record<ApproveMode, string> = {
-  answer: ANSWER_FORM,
-  config: REVOKE_FORM,
-  contract: CONTRACT_FORM,
-  stage: STAGE_FORM,
-};
+const STAYS_DONE = "The task stays done, and 'ari verify --base <ref>' re-runs its accepted checks and invariants";
 
 export const approve = defineCommand({
   args: args({
@@ -84,10 +73,10 @@ export const approve = defineCommand({
     const flags: ApproveFlags = ctx.args;
     const { id } = ctx.positionals;
     const mode = approveMode(flags, id);
-    requireTerminalFor(mode, flags);
-    const root = await projectRoot();
+    const here = await projectRoot();
     const target = id ?? "";
-    if (mode !== "config") await requireHeldHere(root, target);
+    const root = mode === "config" ? here : await holderOf(here, target);
+    const place: DecisionPlace = { here, root };
     switch (mode) {
       case "config": {
         if (flags.revoke) {
@@ -102,46 +91,49 @@ export const approve = defineCommand({
       case "answer": {
         const answer = flags.answer ?? "";
         const decision = { answer, id: target, kind: "answer" as const };
-        const signer = await confirmTaskDecision(root, decision, () => decisionSigner(root, target));
+        const signer = await confirmTaskDecision(place, decision, () => decisionSigner(root, target));
         const resolved = await resolveTask(root, target, answer, { signer });
         const { contract, record } = resolved.task;
         const result = { id: contract.id, knowledgeId: resolved.knowledgeId, status: record.status };
-        ctx.output.result(result, ({ id: answered, knowledgeId }) =>
-          knowledgeId === null
-            ? `Task "${answered}" is active again; the answer to the run's own question is a task note`
-            : `Task "${answered}" is active again; decision ${knowledgeId} recorded`,
+        ctx.output.result(result, ({ knowledgeId }) =>
+          recordedText("Answer recorded; the task is active again", [
+            knowledgeId === null
+              ? "Not a decision: the answer to the run's own question is a task note"
+              : `Saved as the decision ${knowledgeId}`,
+          ]),
         );
         return undefined;
       }
       case "contract": {
         const reason = flags.reason ?? "";
         const decision = { id: target, kind: "contract" as const, onto: flags.onto, reason };
-        const signer = await confirmTaskDecision(root, decision, () => decisionSigner(root, target));
+        const signer = await confirmTaskDecision(place, decision, () => decisionSigner(root, target));
         const amended = await amendTask(root, target, reason, { onto: flags.onto, signer });
         const result = { base: amended.record.base, id: amended.contract.id, reason, status: amended.record.status };
-        ctx.output.result(result, ({ id: accepted, status }) =>
-          status === "done"
-            ? `Accepted the changed contract of "${accepted}"; it stays done, and 'ari verify --base <ref>' re-runs its accepted checks and invariants`
-            : `Accepted the changed contract of "${accepted}"`,
+        ctx.output.result(result, ({ status }) =>
+          recordedText("Contract accepted", status === "done" ? [STAYS_DONE] : []),
         );
         return undefined;
       }
       case "stage":
-        await approveCurrentStage(ctx.output, root, target);
+        await approveCurrentStage(ctx.output, place, target);
         return undefined;
     }
   },
 });
 
-function requireTerminalFor(mode: ApproveMode, flags: ApproveFlags): void {
-  if (mode === "config" && !flags.revoke) return;
-  requireDecisionTerminal(DECISION_FORMS[mode], mode === "config" ? REVOKE_WORD : TASK_ID_WORD);
-}
-
-async function approveCurrentStage(output: Output, root: string, id: string): Promise<void> {
+async function approveCurrentStage(output: Output, place: DecisionPlace, id: string): Promise<void> {
+  const { root } = place;
   const by = await gitUserName(root);
-  if (by === null) throw new Exit("git user.name is not set", "Run 'git config user.name \"<your name>\"'");
-  const signer = await confirmTaskDecision(root, { by, id, kind: "stage" }, () => decisionSigner(root, id));
+  if (by === null) {
+    throw new Exit(
+      `git user.name is not set in ${root}, so the approval cannot say who gave it`,
+      "Run 'git config --global user.name \"<your name>\"', then run the command again",
+      FAILURE_EXIT_CODE,
+      { tag: "ApproverUnknown" },
+    );
+  }
+  const signer = await confirmTaskDecision(place, { by, id, kind: "stage" }, () => decisionSigner(root, id));
   const task = await approveStage(root, id, by, { signer });
   const approval = task.record.approvals.at(-1);
   const saved = await snapshotAutomatically(root, task.contract.id, "approve");
@@ -152,10 +144,12 @@ async function approveCurrentStage(output: Output, root: string, id: string): Pr
     stage: approval?.stage ?? null,
     ...(saved.id === null ? {} : { snapshot: saved.id }),
   };
-  output.result(result, ({ id: approved, snapshot, stage }) => {
-    const line = `Approved stage ${stage ?? "unknown"} of "${approved}" as ${by}`;
-    return snapshot === undefined ? line : `${line}\nSnapshot ${snapshot} saved`;
-  });
+  output.result(result, ({ snapshot, stage }) =>
+    recordedText(
+      `Stage ${stage ?? "unknown"} approved as ${by}`,
+      snapshot === undefined ? [] : [`Snapshot ${snapshot} saved`],
+    ),
+  );
 }
 
 function approveMode(flags: ApproveFlags, id: string | undefined): ApproveMode {

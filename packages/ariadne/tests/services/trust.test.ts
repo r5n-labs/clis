@@ -3,8 +3,8 @@ import { existsSync, readdirSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { parseConfig } from "../../src/domain/config";
 import { commandLines } from "../../src/services/trust/guard";
-import { removeTrustRecord } from "../../src/services/trust/record";
-import { grantTrust, trustedByEnvironment, trustStatus } from "../../src/services/trust/status";
+import { repositoryRecordPath } from "../../src/services/trust/repository";
+import { grantTrust, trustedByEnvironment, trustStatus, withdrawTrust } from "../../src/services/trust/status";
 import { createRepo, type TestRepo } from "../helpers/git-repo";
 
 type ConfigInput = Record<string, unknown>;
@@ -51,7 +51,7 @@ function packWith(gates: string[]): string {
 
 function records(): string[] {
   const directory = join(process.env.HOME ?? "", ".ari", "trust");
-  return existsSync(directory) ? readdirSync(directory) : [];
+  return existsSync(directory) ? readdirSync(directory).filter((name) => name.endsWith(".json")) : [];
 }
 
 describe("what the trust record pins", () => {
@@ -274,8 +274,8 @@ describe("the trust record", () => {
     const edited = parseConfig({ ...BASE, regression: { setup: ["bun install"] } });
     expect(trustStatus(repo.root, edited)).toMatchObject({ state: "changed", trustedSha256: granted.sha256 });
 
-    expect(removeTrustRecord(repo.root)).toBe(true);
-    expect(removeTrustRecord(repo.root)).toBe(false);
+    expect(withdrawTrust(repo.root, granted.sha256).removed).toBe(true);
+    expect(withdrawTrust(repo.root, granted.sha256).removed).toBe(false);
     expect(trustStatus(repo.root, config).state).toBe("untrusted");
   });
 
@@ -317,13 +317,18 @@ describe("the trust record", () => {
   });
 
   test.each([
-    ["is not JSON", "{ broken"],
-    ["names another repository", JSON.stringify({ root: "/elsewhere", sha256: "0".repeat(64), trustedAt: "x" })],
-  ])("treats a record that %s as no trust", (_label, text) => {
+    ["is not JSON", "{ broken", "{ broken"],
+    [
+      "names another repository",
+      JSON.stringify({ root: "/elsewhere", sha256: "0".repeat(64), trustedAt: "x" }),
+      JSON.stringify({ repository: "/elsewhere/.git", trusted: [], v: 1 }),
+    ],
+  ])("treats a record that %s as no trust", (_label, legacy, repository) => {
     const config = parseConfig(BASE);
     const granted = grantTrust(repo.root, config, trustStatus(repo.root, config));
     const [file] = records();
-    writeFileSync(join(process.env.HOME ?? "", ".ari", "trust", file ?? ""), text);
+    writeFileSync(join(process.env.HOME ?? "", ".ari", "trust", file ?? ""), legacy);
+    writeFileSync(repositoryRecordPath(granted.repository ?? ""), repository);
 
     expect(trustStatus(repo.root, config)).toMatchObject({ sha256: granted.sha256, state: "untrusted" });
   });

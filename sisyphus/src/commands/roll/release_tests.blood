@@ -1,0 +1,313 @@
+namespace sisyphus
+
+/// Where one side of a recorded release works: a publish workspace whose GitHub `origin` is routed
+/// to a local bare remote, a stand-in `gh` and a publish registry.
+priv struct RollLane {
+    side: Side = Side.Blood
+    root: str
+    fakes: ProviderFakes
+    registry: PublishRegistry
+    env: Vec<str>
+}
+
+/// Starts the lane in `dir` with the registry in `mode`; the lane and the registry process.
+priv fn roll_lane(dir: str, mode: str) -> (RollLane, std.sys.PipeChild) needs { std.sys.Fs, std.sys.Process, std.sys.Env, Child } fails { clikit.Fault, std.sys.IoError } {
+    let fakes = provider_fakes(dir, "exit 1")?
+    let routed = ssh_routed_env(fakes)?
+    let root = provide { Child.Fixed(routed) } {
+        let r = ssh_routed_workspace(dir, "github.com")?
+        put(std.path.join(r, ".sisyphus/config.json"), "{ \"release\": { \"build\": { \"command\": [] } } }\n")?
+        let _ = tgit(r, ["commit", "-q", "--no-verify", "-am", "build nothing"])?
+        let _ = tgit(r, ["push", "-q", "origin", "main"])?
+        r
+    }
+    gh_answers(fakes, [("--version", "gh version 2.0.0\n", "", 0), ("auth status", "", "", 0), ("release create", "", "", 0)])?
+    let (registry, child) = start_publish_registry(dir, mode, "{}")?
+    let env = try lane_env(dir, registry.url, fakes)
+    match env {
+        .Ok(vars) => (RollLane { root, fakes, registry, env: vars }, child),
+        .Err(f) => {
+            stop_fake_registry(move child)
+            fail f
+        },
+    }
+}
+
+/// The child environment of a lane: npm on `registry` and git's ssh routed to the bare remote.
+priv fn lane_env(dir: str, registry: str, fakes: ProviderFakes) -> Vec<str> needs { std.sys.Fs, std.sys.Process, std.sys.Env } fails { clikit.Fault } {
+    let built = try {
+        let env = npm_publish_env(dir, registry)?
+        for v in ssh_routed_env(fakes)? {
+            if v.starts_with("GIT_SSH") { env.push(v.clone()) }
+        }
+        env
+    } catch {
+        std.sys.IoError { kind, .. } => fail clikit.fault("Error", "Could not prepare the lane in $dir: ${kind.message()}", ""),
+        _ => ?,
+    }
+    built
+}
+
+/// `sis <args>` of the lane's side, with its exit code and report settled.
+priv fn lane_step(mut r: Recording, l: RollLane, args: [str]) -> GitResult needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Stdio } fails { clikit.Fault } {
+    provide { Child.Fixed(l.env.clone()) } { step_in(mut r, l.side, l.root, args, l.fakes.dir)? }
+}
+
+/// Settles what the steps so far left in the lane.
+priv fn settle_lane(mut r: Recording, l: RollLane) -> str needs { std.sys.Fs, std.sys.Process, std.sys.Stdio, Child } fails { clikit.Fault } {
+    let state = lane_state(l)?
+    settle(mut r, l.side, "the lane", normalised(state, l.fakes.dir))?
+    state
+}
+
+/// What a lane's release left: the log, tags, remote refs, manifests, uploads and `gh` calls,
+/// without the `gh --version` probe that only the Blood port makes.
+priv fn lane_state(l: RollLane) -> str needs { std.sys.Fs, std.sys.Process, Child } fails { clikit.Fault } {
+    lane_files(l) catch {
+        std.sys.IoError { kind, .. } => fail clikit.fault("Error", "Could not read the lane in ${l.fakes.dir}: ${kind.message()}", ""),
+        std.Malformed { .. } => fail clikit.fault("Error", "A manifest in ${l.fakes.dir} is not UTF-8", ""),
+        _ => ?,
+    }
+}
+
+priv fn lane_files(l: RollLane) -> str needs { std.sys.Fs, std.sys.Process, Child } fails { clikit.Fault, std.sys.IoError, std.Malformed } {
+    let remote = std.path.join(l.fakes.dir, "remote.git")
+    let parts: Vec<str> = [tgit(l.root, ["log", "--format=%s"])?, tgit(l.root, ["tag", "--list"])?, tgit(remote, ["for-each-ref", "--format=%(refname)"])?]
+    for dir in [PUBLIC_DIR, PRIVATE_DIR] {
+        parts.push(std.sys.Fs.read_text(std.path.join(l.root, "$dir/package.json"))?)
+    }
+    parts.push(uploads(l.registry))
+    let calls: Vec<str> = []
+    for c in gh_calls(l.fakes) {
+        if c != "--version" { calls.push(c.clone()) }
+    }
+    parts.push(join(calls, "\n"))
+    join(parts, "\n--\n")
+}
+
+/// Asserts that `state` is still `before`, writing both when it is not.
+priv fn same_state(state: str, before: str) needs { std.sys.Stdio } {
+    if state != before { std.sys.Stdio.eprintln("Before:\n$before\nAfter:\n$state") }
+    assert state == before
+}
+
+priv fn full_roll() -> Vec<str> {
+    ["roll", "--yes", "--json", "--npm", "--push", "--tags", "--create-release", "--no-changelog"]
+}
+
+/// A fault with `message` and `hint` after writing them to stderr, so a failed scenario names
+/// its cause.
+priv fn shown(message: str, hint: str) -> clikit.Fault needs { std.sys.Stdio } {
+    std.sys.Stdio.eprintln("scenario failed: $message ($hint)")
+    clikit.fault("Error", message, hint)
+}
+
+/// The lane of `side` in `dir`, with its registry in `mode`; the lane and the registry process.
+priv fn started_lane(side: Side, dir: str, mode: str) -> (RollLane, std.sys.PipeChild) needs { std.sys.Fs, std.sys.Process, std.sys.Env, Child } fails { clikit.Fault } {
+    let place = "$dir/${side_name(side)}"
+    let (lane, registry) = roll_lane(place, mode) catch {
+        std.sys.IoError { kind, .. } => fail clikit.fault("Error", "Could not start the lane in $place: ${kind.message()}", ""),
+        _ => ?,
+    }
+    lane.side = side
+    (lane, registry)
+}
+
+/// Writes `text` to `path`, failing the scenario when it cannot.
+priv fn lane_put(path: str, text: str) needs { std.sys.Fs } fails { clikit.Fault } {
+    put(path, text) catch {
+        std.sys.IoError { kind, .. } => fail clikit.fault("Error", "Could not write $path: ${kind.message()}", ""),
+    }
+}
+
+/// A full release with a registry that accepts it.
+priv fn full_scenario(mut r: Recording, l: RollLane) needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Stdio, Child } fails { clikit.Fault } {
+    let doc = stdout_doc(lane_step(mut r, l, full_roll())?)
+    let _ = settle_lane(mut r, l)?
+    assert str_field(doc, "status") == "completed" && field(doc, "published") is .Some(.Bool { value: true })
+    let uploaded = uploads(l.registry)
+    assert uploaded.contains(PUBLIC_PKG) && !uploaded.contains(PRIVATE_PKG)
+}
+
+@timeout(ms: 1800000)
+test "cli: roll publishes, pushes and creates provider releases as TypeScript does" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("sis-cli-roll-full")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        provide { Child.Fixed(git_test_env()) } {
+            let r = recording("roll-full")?
+            for side in sides(r) {
+                let (lane, registry) = started_lane(side, t.path(), "serve") catch { clikit.Fault { message, hint, .. } => fail shown(message, hint) }
+                let done = try full_scenario(mut r, lane)
+                stop_fake_registry(move registry)
+                if done is .Err(f) { fail shown(f.message, f.hint) }
+            }
+            close_recording(r)?
+        }
+    }
+}
+
+/// A release whose publish the registry refuses, then a resume once it accepts.
+priv fn resume_scenario(mut r: Recording, l: RollLane) needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Stdio, Child } fails { clikit.Fault } {
+    let refused = lane_step(mut r, l, full_roll())?
+    let doc = stdout_doc(refused)
+    assert refused.code == 1 && str_field(doc, "status") == "failed"
+    assert str_field(field(doc, "error") ?? std.json.Value.Null, "message").starts_with("Release incomplete after ")
+    assert tgit(l.root, ["tag", "--list"])? != ""
+    lane_put(l.registry.mode, "serve")?
+    let done = stdout_doc(lane_step(mut r, l, ["roll", "--resume", "--json"])?)
+    assert str_field(done, "status") == "completed" && str_field(done, "mode") == "resume"
+    let _ = settle_lane(mut r, l)?
+}
+
+@timeout(ms: 1800000)
+test "cli: roll keeps an incomplete release after a failed publish and resumes it as TypeScript does" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("sis-cli-roll-resume")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        provide { Child.Fixed(git_test_env()) } {
+            let r = recording("roll-resume")?
+            for side in sides(r) {
+                let (lane, registry) = started_lane(side, t.path(), "conflict") catch { clikit.Fault { message, hint, .. } => fail shown(message, hint) }
+                let done = try resume_scenario(mut r, lane)
+                stop_fake_registry(move registry)
+                if done is .Err(f) { fail shown(f.message, f.hint) }
+            }
+            close_recording(r)?
+        }
+    }
+}
+
+/// A release whose push the remote rejects, then an abort.
+priv fn abort_scenario(mut r: Recording, l: RollLane) needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Stdio, Child } fails { clikit.Fault } {
+    try { put_script(std.path.join(l.fakes.dir, "remote.git/hooks/pre-receive"), "#!/bin/sh\nexit 1\n")? } catch {
+        std.sys.IoError { kind, .. } => fail clikit.fault("Error", "Could not install the hook: ${kind.message()}", ""),
+    }
+    let refused = lane_step(mut r, l, full_roll())?
+    assert refused.code == 1 && str_field(stdout_doc(refused), "status") == "failed"
+    let doc = stdout_doc(lane_step(mut r, l, ["roll", "--abort", "--json"])?)
+    assert str_field(doc, "status") == "aborted" && field(field(doc, "abort") ?? std.json.Value.Null, "commitDiscarded") is .Some(.Bool { value: true })
+    let _ = settle_lane(mut r, l)?
+}
+
+@timeout(ms: 1800000)
+test "cli: roll aborts a release whose push was rejected as TypeScript does" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("sis-cli-roll-abort")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        provide { Child.Fixed(git_test_env()) } {
+            let r = recording("roll-abort")?
+            for side in sides(r) {
+                let (lane, registry) = started_lane(side, t.path(), "serve") catch { clikit.Fault { message, hint, .. } => fail shown(message, hint) }
+                let done = try abort_scenario(mut r, lane)
+                stop_fake_registry(move registry)
+                if done is .Err(f) { fail shown(f.message, f.hint) }
+            }
+            close_recording(r)?
+        }
+    }
+}
+
+/// Turns the lane into a prepared release, as a merged release pull request leaves it: both
+/// packages at 1.0.1, the stone archived, `currentRelease` recorded, committed and pushed.
+priv fn prepare_lane(l: RollLane) needs { std.sys.Fs, std.sys.Process, Child } fails { clikit.Fault } {
+    prepare_lane_files(l) catch {
+        std.sys.IoError { kind, .. } => fail clikit.fault("Error", "Could not prepare the release in ${l.root}: ${kind.message()}", ""),
+        _ => ?,
+    }
+}
+
+priv fn prepare_lane_files(l: RollLane) needs { std.sys.Fs, std.sys.Process, Child } fails { clikit.Fault, std.sys.IoError } {
+    let root = l.root.clone()
+    put(std.path.join(root, "$PUBLIC_DIR/package.json"), member_manifest(PUBLIC_PKG, false, ",\n  \"dependencies\": { \"left-pad\": \"catalog:\" }").replace("1.0.0", "1.0.1"))?
+    put(std.path.join(root, "$PRIVATE_DIR/package.json"), member_manifest(PRIVATE_PKG, true, "").replace("1.0.0", "1.0.1"))?
+    let stone = std.sys.Fs.read_text(std.path.join(root, ".sisyphus/stones/0001-release.json")) catch {
+        std.Malformed { .. } => fail clikit.fault("Error", "The fixture stone is not UTF-8", ""),
+        _ => ?,
+    }
+    put(std.path.join(root, ".sisyphus/released/$PREPARED_AT/0001-release.json"), stone)?
+    let _ = tgit(root, ["rm", "-q", ".sisyphus/stones/0001-release.json"])?
+    let _ = tgit(root, ["add", "-A"])?
+    let _ = tgit(root, ["commit", "-q", "--no-verify", "-m", "chore(release): prepare"])?
+    let config = load_config(root)?
+    let current = CurrentRelease { source_hash: hash_release_source(root, metadata_paths(root, config))?, stone_ids: ["0001-release"], timestamp: PREPARED_AT }
+    for name in [PUBLIC_PKG, PRIVATE_PKG] {
+        current.packages.push((name.clone(), PackageRelease { old_version: "1.0.0", new_version: "1.0.1" }))
+    }
+    let warnings: Vec<str> = []
+    let stones = released_stones(root, config, PREPARED_AT, .None, mut warnings)?
+    current.plan_hash = hash_release_plan(current, stones)
+    let doc = std.json.object()
+    doc.push("currentRelease", current_json(current))
+    let build = std.json.object()
+    build.push("command", jstrs([]))
+    let release = std.json.object()
+    release.push("build", build.finish())
+    doc.push("release", release.finish())
+    put(std.path.join(root, ".sisyphus/config.json"), std.json.encode_pretty(doc.finish()))?
+    let _ = tgit(root, ["commit", "-q", "--no-verify", "-am", "chore(release): record the release"])?
+    let _ = tgit(root, ["push", "-q", "origin", "main"])?
+}
+
+/// A publish-only run of a prepared release.
+priv fn publish_only_scenario(mut r: Recording, l: RollLane) needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Stdio, Child } fails { clikit.Fault } {
+    provide { Child.Fixed(l.env.clone()) } { prepare_lane(l)? }
+    let done = lane_step(mut r, l, ["roll", "--publish-only", "--yes", "--json", "--npm", "--tags", "--create-release"])?
+    let _ = settle_lane(mut r, l)?
+    assert str_field(stdout_doc(done), "status") == "completed" && str_field(stdout_doc(done), "mode") == "publish-only"
+    let uploaded = uploads(l.registry)
+    assert uploaded.contains(PUBLIC_PKG) && !uploaded.contains(PRIVATE_PKG)
+}
+
+@timeout(ms: 1800000)
+test "cli: roll publishes a prepared release with npm and provider releases as TypeScript does" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("sis-cli-roll-publish-only")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        provide { Child.Fixed(git_test_env()) } {
+            let r = recording("roll-publish-only")?
+            for side in sides(r) {
+                let (lane, registry) = started_lane(side, t.path(), "serve") catch { clikit.Fault { message, hint, .. } => fail shown(message, hint) }
+                let done = try publish_only_scenario(mut r, lane)
+                stop_fake_registry(move registry)
+                if done is .Err(f) { fail shown(f.message, f.hint) }
+            }
+            close_recording(r)?
+        }
+    }
+}
+
+/// A release whose commit the repository's pre-commit hook refuses, then a release pull request
+/// preview through the stand-in `gh`.
+priv fn refused_commit_scenario(mut r: Recording, l: RollLane) needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Stdio, Child } fails { clikit.Fault } {
+    let before = lane_state(l)?
+    try { install_hook(l.root, "pre-commit", "echo hook says no >&2\nexit 1")? } catch {
+        std.sys.IoError { kind, .. } => fail clikit.fault("Error", "Could not install the hook: ${kind.message()}", ""),
+    }
+    try { gh_answers(l.fakes, [("--version", "gh version 2.0.0\n", "", 0), ("auth status", "", "", 0), ("api repos/acme/tools --jq .default_branch", "main\n", "", 0), ("pr list", "[]\n", "", 0)])? } catch {
+        std.sys.IoError { kind, .. } => fail clikit.fault("Error", "Could not set the gh answers: ${kind.message()}", ""),
+    }
+    let refused = lane_step(mut r, l, full_roll())?
+    assert refused.code == 1 && str_field(stdout_doc(refused), "status") == "failed"
+    let state = settle_lane(mut r, l)?
+    same_state(state.replace("auth status --hostname github.com", ""), before)
+    assert lane_step(mut r, l, ["roll", "--pr", "--dry-run", "--json"])?.code == 0
+}
+
+@timeout(ms: 1800000)
+test "cli: roll rolls back a refused release commit and previews a release pull request as TypeScript does" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("sis-cli-roll-rollback")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        provide { Child.Fixed(git_test_env()) } {
+            let r = recording("roll-rollback")?
+            for side in sides(r) {
+                let (lane, registry) = started_lane(side, t.path(), "serve") catch { clikit.Fault { message, hint, .. } => fail shown(message, hint) }
+                let done = try refused_commit_scenario(mut r, lane)
+                stop_fake_registry(move registry)
+                if done is .Err(f) { fail shown(f.message, f.hint) }
+            }
+            close_recording(r)?
+        }
+    }
+}

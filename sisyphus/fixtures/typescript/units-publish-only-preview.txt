@@ -1,0 +1,63 @@
+=== sis roll --publish-only --dry-run --json --tags
+exit 0
+{
+  "baseCommit": null,
+  "command": "roll",
+  "mode": "publish-only",
+  "operations": {
+    "npmTag": "latest",
+    "providerReleases": false,
+    "pushed": false
+  },
+  "packages": [
+    {
+      "integrity": null,
+      "name": "@fixture/atlas-darwin-arm64",
+      "newVersion": "0.10.0",
+      "oldVersion": "0.9.0",
+      "private": false,
+      "published": false,
+      "registry": null,
+      "tag": null,
+      "visible": null
+    },
+    {
+      "integrity": null,
+      "name": "@fixture/atlas-linux-x64",
+      "newVersion": "0.10.0",
+      "oldVersion": "0.9.0",
+      "private": false,
+      "published": false,
+      "registry": null,
+      "tag": null,
+      "visible": null
+    },
+    {
+      "integrity": null,
+      "name": "@fixture/atlas",
+      "newVersion": "0.10.0",
+      "oldVersion": "0.9.0",
+      "private": false,
+      "published": false,
+      "registry": null,
+      "tag": null,
+      "visible": null
+    }
+  ],
+  "published": false,
+  "publishedPackages": [],
+  "releaseCommit": null,
+  "releaseId": null,
+  "schemaVersion": 1,
+  "status": "planned",
+  "stones": [
+    "0001-atlas"
+  ],
+  "tags": [
+    "@fixture/atlas-darwin-arm64@0.10.0",
+    "@fixture/atlas-linux-x64@0.10.0",
+    "@fixture/atlas@0.10.0"
+  ],
+  "warnings": []
+}
+

@@ -1,0 +1,368 @@
+{
+  "approvals": [],
+  "attempts": 0,
+  "base": "f01437f64f1a06683815b38ea3efe63eec4e7c72",
+  "contractHash": "2af996d38c647ba62cc87e0eed002d7e0808a83ed406691c850859a3358a971c",
+  "evidence": [
+    {
+      "at": "2026-12-23T08:58:42.185Z",
+      "gates": [
+        {
+          "checks": [],
+          "details": [],
+          "gate": "artifact",
+          "ok": true,
+          "summary": ".ari/designs/discover-release-units-from-the-sisyphus-config.md has 8799 bytes, 7 required sections filled, 5 criteria traced"
+        },
+        {
+          "checks": [
+            {
+              "command": "claude -p {prompt} --tools Read,Grep,Glob --permission-mode dontAsk --strict-mcp-config --model opus",
+              "durationMs": 72247,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "review:claude",
+              "ok": true,
+              "outputSha256": "f7f10494e3fb1c4e24a5b216f8fedf91956996f2ba0453f6184a306e9261418e",
+              "outputTail": "{\"verdict\":\"pass\",\"findings\":[{\"severity\":\"minor\",\"file\":\".ari/designs/discover-release-units-from-the-sisyphus-config.md\",\"line\":38,\"summary\":\"The design never says what happens when two packages share a directory. `buildPackagePathMap` (packages/sisyphus/src/utils.ts:9) is keyed by directory, and today every package has its own. With `pkg.directory` = unit root, two units with the same root, or a unit rooted at a workspace package's directory, overwrite each other's entry. One of them then silently loses its commits, against AC-3, and both write the same CHANGELOG.md. None of the listed refusals (member file, member name, launcher name) catches this. Refuse a unit root that equals another unit's root or a workspace package's directory, and cover it in the discovery suite.\"},{\"severity\":\"minor\",\"file\":\".ari/designs/discover-release-units-from-the-sisyphus-config.md\",\"line\":39,\"summary\":\"`buildPackagePathMap` is to use `pkg.directory`, described as the manifest's directory. The current code first converts backslashes to `/`, and packages/sisyphus/tests/utils.test.ts:29 pins that for `packages\\\\\\\\ui\\\\\\\\package.json`. A plain `dirname(file)` getter returns `.` for that path on POSIX and breaks the test. Keep the normalisation in the getter or in `buildPackagePathMap`.\"},{\"severity\":\"minor\",\"file\":\".ari/tasks/discover-release-units-from-the-sisyphus-config.md\",\"line\":42,\"summary\":\"AC-5 says the other suites touched by this change pass, but the `unchanged` check leaves out several that cover files the design edits: tests/utils.test.ts (`buildPackagePathMap`), tests/domain/Package.test.ts (`Package`), and the roll, roll-pr and version-from-pr command suites (scan callers and `getChangelogFiles`). A regression there would pass this task's gates and only show in the full test run. Run these suites before finishing the implementation.\"},{\"severity\":\"info\",\"file\":\".ari/designs/discover-release-units-from-the-sisyphus-config.md\",\"line\":37,\"summary\":\"`resumeLockedRelease` (packages/sisyphus/src/services/release/resume.ts:50) rebuilds each `Package` from the ledger without `unit`, so `directory` falls back to the launcher's manifest directory on `roll --resume`. This is harmless now, because `getOwnedPaths` and the changelog generator do not run on resume. The later tasks that expand members for tags and npm must restore the unit there.\"}]}",
+              "timedOut": false
+            }
+          ],
+          "details": [
+            "minor .ari/designs/discover-release-units-from-the-sisyphus-config.md:38: The design never says what happens when two packages share a directory. `buildPackagePathMap` (packages/sisyphus/src/utils.ts:9) is keyed by directory, and today every package has its own. With `pkg.directory` = unit root, two units with the same root, or a unit rooted at a workspace package's directory, overwrite each other's entry. One of them then silently loses its commits, against AC-3, and both write the same CHANGELOG.md. None of the listed refusals (member file, member name, launcher name) catches this. Refuse a unit root that equals another unit's root or a workspace package's directory, and cover it in the discovery suite.",
+            "minor .ari/designs/discover-release-units-from-the-sisyphus-config.md:39: `buildPackagePathMap` is to use `pkg.directory`, described as the manifest's directory. The current code first converts backslashes to `/`, and packages/sisyphus/tests/utils.test.ts:29 pins that for `packages\\\\ui\\\\package.json`. A plain `dirname(file)` getter returns `.` for that path on POSIX and breaks the test. Keep the normalisation in the getter or in `buildPackagePathMap`.",
+            "minor .ari/tasks/discover-release-units-from-the-sisyphus-config.md:42: AC-5 says the other suites touched by this change pass, but the `unchanged` check leaves out several that cover files the design edits: tests/utils.test.ts (`buildPackagePathMap`), tests/domain/Package.test.ts (`Package`), and the roll, roll-pr and version-from-pr command suites (scan callers and `getChangelogFiles`). A regression there would pass this task's gates and only show in the full test run. Run these suites before finishing the implementation.",
+            "info .ari/designs/discover-release-units-from-the-sisyphus-config.md:37: `resumeLockedRelease` (packages/sisyphus/src/services/release/resume.ts:50) rebuilds each `Package` from the ledger without `unit`, so `directory` falls back to the launcher's manifest directory on `roll --resume`. This is harmless now, because `getOwnedPaths` and the changelog generator do not run on resume. The later tasks that expand members for tags and npm must restore the unit there."
+          ],
+          "gate": "review",
+          "ok": true,
+          "summary": "the review agent claude passed the change"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "0 changed files inside the scope"
+        }
+      ],
+      "stage": "design",
+      "testHashes": {},
+      "treeHash": "c85e4305a1823895418c8201b30d95b06c5dd0dd"
+    },
+    {
+      "at": "2026-12-23T09:07:18.670Z",
+      "gates": [
+        {
+          "checks": [],
+          "details": [],
+          "gate": "criteria",
+          "ok": true,
+          "summary": "5 criteria bound to existing checks"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun test packages/sisyphus/tests/commands/release-unit-config.test.ts --timeout 60000",
+              "durationMs": 452,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "unit-config",
+              "ok": true,
+              "outputSha256": "43c2f9e358c43e0c81a1ac618545946706503a84fd9d06ba724946f7f9dc9ab0",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n\n 25 pass\n 0 fail\n 47 expect() calls\nRan 25 tests across 1 file. [79.00ms]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/sisyphus/tests/services/release-unit-discovery.test.ts --timeout 60000",
+              "durationMs": 4556,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "unit-discovery",
+              "ok": true,
+              "outputSha256": "f0d39774331117695d4102240ed6e5ed1db933df421ea66d461eb8a17cae1e64",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n\n 16 pass\n 0 fail\n 34 expect() calls\nRan 16 tests across 1 file. [4.50s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/sisyphus/tests/services/WorkspaceScanner.test.ts packages/sisyphus/tests/services/CommitAnalyzer.test.ts packages/sisyphus/tests/services/ChangelogGenerator.test.ts packages/sisyphus/tests/services/dependency-graph.test.ts packages/sisyphus/tests/commands/provider-config.test.ts packages/sisyphus/tests/services/PullRequestAnalyzer.test.ts packages/sisyphus/tests/commands/version.test.ts packages/sisyphus/tests/commands/stone.test.ts --timeout 60000",
+              "durationMs": 61853,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "unchanged",
+              "ok": true,
+              "outputSha256": "d7b7224295f867ed1a83ce082c99e31091619ca092fa2be9172e81ea18401efb",
+              "outputTail": "│    @fixture/bar@1.0.0 => 1.0.1 🐛\n│    @fixture/foo@1.0.0 => 1.0.1 🐛\n│\n◇  Stone: release: persisted tag\n│  Tag: beta\n│    @fixture/foo@1.0.0 => 1.0.1-beta.0 🐛\n│\n◇  Stone 0001-d788a33a created ──────────────╮\n│                                            │\n│  Run sis roll to release packages          │\n│  or create another stone with sis version  │\n│                                            │\n├────────────────────────────────────────────╯\n│\n◇  Stone: fix: bar\n│    @fixture/bar@1.0.0 => 1.0.1 🐛\n│\n◇  Stone 0001-aa382dbb created ──────────────╮\n│                                            │\n│  Run sis roll to release packages          │\n│  or create another stone with sis version  │\n│                                            │\n├────────────────────────────────────────────╯\n│\n◇  Stone: fix: foo\n│    @fixture/foo@1.0.0 => 1.0.1 🐛\n│\n◇  Stone 0001-a7e570e5 created ──────────────╮\n│                                            │\n│  Run sis roll to release packages          │\n│  or create another stone with sis version  │\n│                                            │\n├────────────────────────────────────────────╯\n│\n●  No conventional commits found since last release\n│\n◇  Stone: fix: foo\n│    @fixture/foo@1.0.0 => 1.0.1 🐛\n│\n◇  Stone 0001-6286a84a created ──────────────╮\n│                                            │\n│  Run sis roll to release packages          │\n│  or create another stone with sis version  │\n│                                            │\n├────────────────────────────────────────────╯\n│\n◇  Stone: fix: foo\n│    @fixture/foo@1.0.0 => 1.0.1 🐛\n│\n◇  Stone 0001-0a6ddbc1 created ──────────────╮\n│                                            │\n│  Run sis roll to release packages          │\n│  or create another stone with sis version  │\n│                                            │\n├────────────────────────────────────────────╯\n\n 170 pass\n 0 fail\n 429 expect() calls\nRan 170 tests across 8 files. [61.82s]",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "checks",
+          "ok": true,
+          "summary": "3 of 3 checks passed"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun check",
+              "durationMs": 1009,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[0]",
+              "ok": true,
+              "outputSha256": "5e6a2fa3924ee8ab0368de747508dad6ad3ed82470859bbec87630384d6c8e60",
+              "outputTail": "note: tsconfig.json has no files of its own. Checked the projects it references, like tsc -b.\n✓ No type errors in 1,557 files across 7 projects [2.32s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun biome check packages/sisyphus",
+              "durationMs": 1786,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[1]",
+              "ok": true,
+              "outputSha256": "b8ac8304a0f99b0446d21577614ecc5a4c87b5ee089f56871012a4ccce8b5ed5",
+              "outputTail": "Checked 177 files in 1267ms. No fixes applied.",
+              "timedOut": false
+            },
+            {
+              "command": "bun run lint:size",
+              "durationMs": 614,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[2]",
+              "ok": true,
+              "outputSha256": "b79b9c9decbda238c350652102b158f9da6a4206e9bd1e0f6031ac02531387bd",
+              "outputTail": "$ bun tools/scripts/check-file-size.ts\nChecked 1311 tracked TypeScript files; none exceeds 1000 lines.",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "invariants",
+          "ok": true,
+          "summary": "3 of 3 invariants passed"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "22 changed files inside the scope"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "locked",
+          "ok": true,
+          "summary": "5 locked files unchanged"
+        }
+      ],
+      "stage": "implement",
+      "testHashes": {
+        "packages/sisyphus/tests/commands/release-unit-config.test.ts": "ca4dda824e5079b52f9583594953757007a133608a7d9103e30ce8494c12c23d",
+        "packages/sisyphus/tests/services/release-unit-discovery.test.ts": "8df39e559dfecd33892f7cf9b8eefc7fedef0d9971686938a3d3e95104c64173"
+      },
+      "treeHash": "4e3e6b7a1243e1b8ea9d7f3a0899bdd37ce251bc"
+    },
+    {
+      "at": "2026-12-23T09:09:01.813Z",
+      "gates": [
+        {
+          "checks": [
+            {
+              "command": "claude -p {prompt} --tools Read,Grep,Glob --permission-mode dontAsk --strict-mcp-config --model opus",
+              "durationMs": 66453,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "review:claude",
+              "ok": true,
+              "outputSha256": "7deb84ca504e5fa813beba304e43526bc0f76a13e52dda8a3827a62a0a2b8dd2",
+              "outputTail": "{\"verdict\":\"pass\",\"findings\":[{\"severity\":\"minor\",\"file\":\"packages/sisyphus/src/utils.ts\",\"line\":6,\"summary\":\"buildPackagePathMap is keyed by directory, so entries that share one overwrite each other silently. Before this change each manifest had its own directory. Now two units with the same root, or a unit whose root is also a workspace package's directory (e.g. root packages/foo with members under packages/foo/npm/*), share a key and only the last one gets commits. Both would also write the same <root>/CHANGELOG.md. Neither parseUnit nor WorkspaceScanner.addUnits refuses this, and release-unit-config.test.ts accepts two units rooted at atlas. Refuse duplicate directories in addUnits, or map each directory to several names.\"},{\"severity\":\"minor\",\"file\":\"packages/sisyphus/src/domain/ReleaseUnit.ts\",\"line\":13,\"summary\":\"unitLauncher is exported but never used in packages/sisyphus/src. WorkspaceScanner.addUnits repeats the same members.at(-1) lookup and empty check with its own error. Use the helper there or add it in the later task that needs it.\"},{\"severity\":\"minor\",\"file\":\"packages/sisyphus/tests/services/release-unit-discovery.test.ts\",\"line\":201,\"summary\":\"AC-2 requires every scan caller to pass the configured units, but only CommitAnalyzer is tested with them. Reading the source shows that check, version, version --from-pr, roll, roll --pr, PullRequestAnalyzer, prepared-release and npm-artifacts all pass units. No test would fail if one of them stopped doing so. A CLI-level test such as `sis check --json` with a configured unit would cover part of this.\"},{\"severity\":\"info\",\"file\":\"packages/sisyphus/src/services/release/resume.ts\",\"line\":52,\"summary\":\"resumeLockedRelease rebuilds packages from the ledger without `unit`, so on resume Package.directory is the launcher manifest's directory, not the unit root. This is harmless today because the resume path never calls getOwnedPaths or getChangelogFiles. The later tasks that expand members for tags and publishing must restore the unit here.\"}]}",
+              "timedOut": false
+            }
+          ],
+          "details": [
+            "minor packages/sisyphus/src/utils.ts:6: buildPackagePathMap is keyed by directory, so entries that share one overwrite each other silently. Before this change each manifest had its own directory. Now two units with the same root, or a unit whose root is also a workspace package's directory (e.g. root packages/foo with members under packages/foo/npm/*), share a key and only the last one gets commits. Both would also write the same <root>/CHANGELOG.md. Neither parseUnit nor WorkspaceScanner.addUnits refuses this, and release-unit-config.test.ts accepts two units rooted at atlas. Refuse duplicate directories in addUnits, or map each directory to several names.",
+            "minor packages/sisyphus/src/domain/ReleaseUnit.ts:13: unitLauncher is exported but never used in packages/sisyphus/src. WorkspaceScanner.addUnits repeats the same members.at(-1) lookup and empty check with its own error. Use the helper there or add it in the later task that needs it.",
+            "minor packages/sisyphus/tests/services/release-unit-discovery.test.ts:201: AC-2 requires every scan caller to pass the configured units, but only CommitAnalyzer is tested with them. Reading the source shows that check, version, version --from-pr, roll, roll --pr, PullRequestAnalyzer, prepared-release and npm-artifacts all pass units. No test would fail if one of them stopped doing so. A CLI-level test such as `sis check --json` with a configured unit would cover part of this.",
+            "info packages/sisyphus/src/services/release/resume.ts:52: resumeLockedRelease rebuilds packages from the ledger without `unit`, so on resume Package.directory is the launcher manifest's directory, not the unit root. This is harmless today because the resume path never calls getOwnedPaths or getChangelogFiles. The later tasks that expand members for tags and publishing must restore the unit here."
+          ],
+          "gate": "review",
+          "ok": true,
+          "summary": "the review agent claude passed the change"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun test packages/sisyphus/tests/commands/release-unit-config.test.ts --timeout 60000",
+              "durationMs": 95,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "unit-config",
+              "ok": true,
+              "outputSha256": "4280e4d01af9d345a3fa5cc150ebb8be7df37807c94bba495475a9bad7cc7678",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n\n 25 pass\n 0 fail\n 47 expect() calls\nRan 25 tests across 1 file. [66.00ms]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/sisyphus/tests/services/release-unit-discovery.test.ts --timeout 60000",
+              "durationMs": 1256,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "unit-discovery",
+              "ok": true,
+              "outputSha256": "073b79bc390aae44025ac97e6ac16b8fa17f5a94f329b481bbd4ce80e7c37e93",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n\n 16 pass\n 0 fail\n 34 expect() calls\nRan 16 tests across 1 file. [1233.00ms]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/sisyphus/tests/services/WorkspaceScanner.test.ts packages/sisyphus/tests/services/CommitAnalyzer.test.ts packages/sisyphus/tests/services/ChangelogGenerator.test.ts packages/sisyphus/tests/services/dependency-graph.test.ts packages/sisyphus/tests/commands/provider-config.test.ts packages/sisyphus/tests/services/PullRequestAnalyzer.test.ts packages/sisyphus/tests/commands/version.test.ts packages/sisyphus/tests/commands/stone.test.ts --timeout 60000",
+              "durationMs": 21963,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "unchanged",
+              "ok": true,
+              "outputSha256": "714ee76636436570102325e7b476e2e91f69bdfdb24b1ccf11bca12a361b75fb",
+              "outputTail": "│    @fixture/bar@1.0.0 => 1.0.1 🐛\n│    @fixture/foo@1.0.0 => 1.0.1 🐛\n│\n◇  Stone: release: persisted tag\n│  Tag: beta\n│    @fixture/foo@1.0.0 => 1.0.1-beta.0 🐛\n│\n◇  Stone 0001-d4a0d05d created ──────────────╮\n│                                            │\n│  Run sis roll to release packages          │\n│  or create another stone with sis version  │\n│                                            │\n├────────────────────────────────────────────╯\n│\n◇  Stone: fix: bar\n│    @fixture/bar@1.0.0 => 1.0.1 🐛\n│\n◇  Stone 0001-78cb7abb created ──────────────╮\n│                                            │\n│  Run sis roll to release packages          │\n│  or create another stone with sis version  │\n│                                            │\n├────────────────────────────────────────────╯\n│\n◇  Stone: fix: foo\n│    @fixture/foo@1.0.0 => 1.0.1 🐛\n│\n◇  Stone 0001-bc92fa51 created ──────────────╮\n│                                            │\n│  Run sis roll to release packages          │\n│  or create another stone with sis version  │\n│                                            │\n├────────────────────────────────────────────╯\n│\n●  No conventional commits found since last release\n│\n◇  Stone: fix: foo\n│    @fixture/foo@1.0.0 => 1.0.1 🐛\n│\n◇  Stone 0001-34ed85d0 created ──────────────╮\n│                                            │\n│  Run sis roll to release packages          │\n│  or create another stone with sis version  │\n│                                            │\n├────────────────────────────────────────────╯\n│\n◇  Stone: fix: foo\n│    @fixture/foo@1.0.0 => 1.0.1 🐛\n│\n◇  Stone 0001-074c76a3 created ──────────────╮\n│                                            │\n│  Run sis roll to release packages          │\n│  or create another stone with sis version  │\n│                                            │\n├────────────────────────────────────────────╯\n\n 170 pass\n 0 fail\n 429 expect() calls\nRan 170 tests across 8 files. [21.93s]",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "checks",
+          "ok": true,
+          "summary": "3 of 3 checks passed"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun check",
+              "durationMs": 375,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[0]",
+              "ok": true,
+              "outputSha256": "62bb85d9f85d3f3b3ddcd1a1777d9f0f8c15333d3520255501ab6cc4902951ad",
+              "outputTail": "note: tsconfig.json has no files of its own. Checked the projects it references, like tsc -b.\n✓ No type errors in 1,557 files across 7 projects [791.23ms]",
+              "timedOut": false
+            },
+            {
+              "command": "bun biome check packages/sisyphus",
+              "durationMs": 705,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[1]",
+              "ok": true,
+              "outputSha256": "bc1ff3f4268c60a04ae10622b7e4fa12ca07114bedcd7e0babbbe2fa5a65cd7e",
+              "outputTail": "Checked 177 files in 485ms. No fixes applied.",
+              "timedOut": false
+            },
+            {
+              "command": "bun run lint:size",
+              "durationMs": 256,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[2]",
+              "ok": true,
+              "outputSha256": "b79b9c9decbda238c350652102b158f9da6a4206e9bd1e0f6031ac02531387bd",
+              "outputTail": "$ bun tools/scripts/check-file-size.ts\nChecked 1311 tracked TypeScript files; none exceeds 1000 lines.",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "invariants",
+          "ok": true,
+          "summary": "3 of 3 invariants passed"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "22 changed files inside the scope"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "locked",
+          "ok": true,
+          "summary": "5 locked files unchanged"
+        }
+      ],
+      "stage": "review",
+      "testHashes": {
+        "packages/sisyphus/tests/commands/release-unit-config.test.ts": "ca4dda824e5079b52f9583594953757007a133608a7d9103e30ce8494c12c23d",
+        "packages/sisyphus/tests/services/release-unit-discovery.test.ts": "8df39e559dfecd33892f7cf9b8eefc7fedef0d9971686938a3d3e95104c64173"
+      },
+      "treeHash": "4e3e6b7a1243e1b8ea9d7f3a0899bdd37ce251bc"
+    }
+  ],
+  "gatesHash": "8df452e3eacb7c84eaedfe04a1f297cb4f01dfcbb823373de3783173e1972122",
+  "history": [
+    {
+      "at": "2026-12-23T08:49:12.451Z",
+      "by": null,
+      "detail": null,
+      "stage": null,
+      "type": "created"
+    },
+    {
+      "at": "2026-12-23T08:55:36.679Z",
+      "by": null,
+      "detail": null,
+      "stage": null,
+      "type": "ready"
+    },
+    {
+      "at": "2026-12-23T08:55:37.387Z",
+      "by": null,
+      "detail": "f01437f64f1a06683815b38ea3efe63eec4e7c72",
+      "stage": null,
+      "type": "started"
+    },
+    {
+      "at": "2026-12-23T08:58:42.185Z",
+      "by": null,
+      "detail": null,
+      "stage": "design",
+      "type": "advanced"
+    },
+    {
+      "at": "2026-12-23T09:07:18.670Z",
+      "by": null,
+      "detail": null,
+      "stage": "implement",
+      "type": "advanced"
+    },
+    {
+      "at": "2026-12-23T09:09:01.813Z",
+      "by": null,
+      "detail": null,
+      "stage": "review",
+      "type": "done"
+    }
+  ],
+  "id": "discover-release-units-from-the-sisyphus-config",
+  "journalStats": {
+    "check": 2,
+    "done": 3,
+    "failedAttempts": 0,
+    "foldedDigest": 86847885650700
+  },
+  "knowledgeUsed": [],
+  "lastFailure": null,
+  "lockHashes": {
+    "packages/sisyphus/tests/commands/provider-config.test.ts": "973659192ccc37b3a9c4f39c9ed860b199857679211fb6756b94073f5f3aab7c",
+    "packages/sisyphus/tests/services/ChangelogGenerator.test.ts": "92b6922a2ff04c4b95fccdfa43c3b9935d4cf845cec43f937e11ba6f5586746c",
+    "packages/sisyphus/tests/services/CommitAnalyzer.test.ts": "aa7fa5d7d18a856d7e74807e0918fef2c399c2bc60863899690c7d06bbd1dada",
+    "packages/sisyphus/tests/services/WorkspaceScanner.test.ts": "96dc3be1a41a81d7707a32351c5ea13c6a525a79bea4c6b4744bdd27d8077cb2",
+    "packages/sisyphus/tests/services/dependency-graph.test.ts": "4e957b29fab61819394263b16ccfd17466c2f29ab8096414bcef8cae76a7e68a"
+  },
+  "notes": [],
+  "question": null,
+  "stage": 2,
+  "stageTestHashes": {
+    "packages/sisyphus/tests/commands/release-unit-config.test.ts": "ca4dda824e5079b52f9583594953757007a133608a7d9103e30ce8494c12c23d",
+    "packages/sisyphus/tests/services/release-unit-discovery.test.ts": "8df39e559dfecd33892f7cf9b8eefc7fedef0d9971686938a3d3e95104c64173"
+  },
+  "status": "done"
+}

@@ -1,0 +1,131 @@
+namespace clikit
+
+/// What one run of a CLI printed and returned.
+pub struct Ran {
+    pub code: u8
+    pub out: str
+    pub err: str
+}
+
+/// An environment holding `HOME` and `pairs` only.
+pub fn env_with(home: str, pairs: [(str, str)]) -> std.sys.EnvMap {
+    let all: Vec<(str, str)> = [("HOME", home.clone())]
+    for pair in pairs {
+        all.push(pair.clone())
+    }
+    std.sys.EnvMap.from(all) ?? std.sys.EnvMap.empty()
+}
+
+/// The run that returned `code`, with what it wrote to the captured stdout and stderr.
+pub fn captured(code: u8) -> Ran needs { std.sys.Stdio.CaptureControl } {
+    let out: str = std.sys.Stdio.Capture.stdout_text() ?? "<not UTF-8>"
+    let err: str = std.sys.Stdio.Capture.stderr_text() ?? "<not UTF-8>"
+    Ran { code, out, err }
+}
+
+/// The binary `bin` run in `dir` with `HOME` at `home`, a plain `PATH`, and `pairs` as the only
+/// other variables, so neither the caller's config nor its environment leaks in.
+pub fn spawn(bin: str, dir: str, home: str, args: [str], pairs: [(str, str)]) -> Ran needs { std.sys.Process } fails { std.sys.IoError } {
+    let cmd = std.sys.command(bin)
+    for a in args {
+        cmd.args.push(a.clone())
+    }
+    cmd.cwd = dir.clone()
+    let env: Vec<str> = ["HOME=$home", "PATH=/usr/bin:/bin"]
+    for pair in pairs {
+        env.push("${pair.0}=${pair.1}")
+    }
+    cmd.env = .Some(env)
+    let output = std.sys.Process.run_status(cmd)?
+    let code: u8 = match output.status {
+        .Code { code } => code,
+        .Signal { number } => 128 + number,
+        .Unknown => 255,
+    }
+    Ran { code, out: output.stdout, err: output.stderr }
+}
+
+/// The JSON document `text` holds, or `null` when it holds none.
+pub fn doc_of(text: str) -> std.json.Value {
+    std.json.Value.parse(text) ?? std.json.Value.Null
+}
+
+/// The string at `key` of the error document `text`.
+pub fn error_field(text: str, key: str) -> str {
+    let doc = doc_of(text)
+    let .Some(e) = doc.get_view("error") else { return "" }
+    let .Some(v) = e.get_view(key) else { return "" }
+    v.as_str() ?? ""
+}
+
+/// The string at `key` of the object `v`.
+pub fn str_at(v: std.json.Value, key: str) -> str {
+    let .Some(field) = v.get_view(key) else { return "" }
+    field.as_str() ?? ""
+}
+
+/// The strings of the array at `key` of `v`.
+pub fn strings_at(v: std.json.Value, key: str) -> Vec<str> {
+    let out: Vec<str> = []
+    let .Some(list) = v.get_view(key) else { return out }
+    for i in 0..list.len() {
+        if list.at_view(i) is .Some(item) {
+            out.push(item.as_str() ?? "")
+        }
+    }
+    out
+}
+
+/// The mode bits of `path` as `lstat` reports them.
+pub fn mode_bits(path: str) -> u16 needs { std.sys.Fs } fails { std.sys.IoError } {
+    std.sys.Fs.stat(path)?.mode & 0o777
+}
+
+test "clikit: spawn runs a real process with only HOME, PATH and the pairs given" {
+    provide { std.sys.Host } {
+        let ran = try { spawn("/bin/sh", "/", "/home/ada", ["-c", "printf '%s|%s|%s|%s' \"$$HOME\" \"$$PATH\" \"$$EXTRA\" \"$$(pwd)\"; echo oops >&2; exit 3"], [("EXTRA", "on")])? } catch {
+            std.sys.IoError { .. } => Ran { code: 0, out: "", err: "spawn failed" },
+        }
+        assert ran.code == 3
+        assert ran.out == "/home/ada|/usr/bin:/bin|on|/"
+        assert ran.err == "oops\n"
+    }
+}
+
+test "clikit: spawn reports a signal as 128 plus its number" {
+    provide { std.sys.Host } {
+        let ran = try { spawn("/bin/sh", "/", "/", ["-c", "kill -TERM $$$$"], [])? } catch {
+            std.sys.IoError { .. } => Ran { code: 0, out: "", err: "spawn failed" },
+        }
+        assert ran.code == 143
+    }
+}
+
+test "clikit: env_with holds HOME and the pairs only" {
+    provide { std.sys.Env.Fixed(env_with("/home/ada", [("A", "1")])) } {
+        assert std.sys.Env.var("HOME") == .Some("/home/ada")
+        assert std.sys.Env.var("A") == .Some("1")
+        assert std.sys.Env.var("PATH").is_none()
+    }
+}
+
+test "clikit: captured returns the code with what the run wrote" {
+    provide { std.sys.Stdio.Capture } {
+        let _ = write_stdout("out")
+        write_stderr("err")
+        let ran = captured(7)
+        assert ran.code == 7 && ran.out == "out" && ran.err == "err\n"
+    }
+}
+
+test "clikit: the JSON readers find fields and fall back to empty values" {
+    let text = "{\"error\":{\"_tag\":\"X\"},\"name\":\"n\",\"list\":[\"a\",\"b\"]}"
+    assert error_field(text, "_tag") == "X"
+    assert error_field(text, "hint") == ""
+    assert error_field("not json", "_tag") == ""
+    let doc = doc_of(text)
+    assert str_at(doc, "name") == "n" && str_at(doc, "missing") == ""
+    assert strings_at(doc, "list") == ["a", "b"]
+    assert strings_at(doc, "missing").is_empty()
+    assert doc_of("") == std.json.Value.Null
+}

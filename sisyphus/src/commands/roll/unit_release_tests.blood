@@ -1,0 +1,356 @@
+namespace sisyphus
+
+priv const NPM_ROLL: [str; 8] = ["roll", "--yes", "--json", "--npm", "--no-push", "--no-tags", "--no-create-release", "--no-changelog"]
+priv const PUSH_ROLL: [str; 8] = ["roll", "--yes", "--json", "--no-npm", "--push", "--tags", "--no-create-release", "--no-changelog"]
+priv const REJECT_TAGS_HOOK: str = "#!/bin/sh\ncase \"$$1\" in\n  refs/tags/*) exit 1 ;;\nesac\nexit 0\n"
+priv const ACCEPT_HOOK: str = "#!/bin/sh\nexit 0\n"
+
+/// The `error` object of a JSON run.
+priv fn run_error(r: GitResult) -> std.json.Value {
+    field(stdout_doc(r), "error") ?? std.json.Value.Null
+}
+
+/// `lane_step`, with what it left in the unit lane settled too.
+priv fn unit_step(mut r: Recording, l: RollLane, args: [str]) -> GitResult needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Stdio, Child } fails { clikit.Fault } {
+    let result = lane_step(mut r, l, args)?
+    settle(mut r, l.side, "the lane", normalised(unit_lane_state(l)?, l.fakes.dir))?
+    result
+}
+
+/// The tags of the lane's bare remote.
+priv fn remote_tags(l: RollLane) -> Vec<str> needs { std.sys.Fs, std.sys.Process, Child } fails { clikit.Fault } {
+    non_empty_lines(tgit(std.path.join(l.fakes.dir, "remote.git"), ["for-each-ref", "--format=%(refname:strip=2)", "refs/tags"])?)
+}
+
+/// Asserts the lane's remote holds the tag of every member of the unit.
+priv fn assert_member_tags_pushed(l: RollLane) needs { std.sys.Fs, std.sys.Process, Child } fails { clikit.Fault } {
+    let pushed = remote_tags(l)?
+    for tag in unit_tags() {
+        assert pushed.contains(tag)
+    }
+}
+
+/// A release of the unit and two packages with everything on.
+priv fn unit_full_scenario(mut r: Recording, plain: RollLane) needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Stdio, Child } fails { clikit.Fault } {
+    let l = with_unit(plain)?
+    lane_put("${l.root}/atlas/.build/stale.txt", "left by an earlier pack\n")?
+    let planned = unit_step(mut r, l, ["roll", "--dry-run", "--json", "--npm", "--push", "--tags", "--create-release", "--no-changelog"])?
+    assert str_field(stdout_doc(planned), "status") == "planned" && pack_runs(l) == 0
+    let done = lane_step(mut r, l, full_roll())?
+    assert done.code == 0 && str_field(stdout_doc(done), "status") == "completed"
+    let calls: Vec<str> = []
+    for line in file_text(l.fakes.gh_log).split("\n") {
+        if line.contains("\"release\",\"create\"") && line.contains(UNIT_LAUNCHER) { calls.push(line.clone()) }
+    }
+    assert calls.len() == 1 && calls[0].contains(quote("$UNIT_LAUNCHER@$UNIT_NEXT_VERSION"))
+    settle(mut r, l.side, "the lane", normalised(unit_lane_state(l)?, l.fakes.dir))?
+    let sent = uploads(l.registry).split(",")
+    let members: Vec<str> = []
+    for name in sent {
+        if name.starts_with(UNIT_LAUNCHER) { members.push(name.clone()) }
+    }
+    assert members == [UNIT_DARWIN, UNIT_LINUX, UNIT_LAUNCHER] && sent.contains(PUBLIC_PKG)
+    assert pack_runs(l) == 1 && file_text("${l.root}/.git/builds") == "root\npublic\n"
+    assert file_text("${l.root}/atlas/.build/stale.txt") == ""
+    assert_member_tags_pushed(l)?
+    let head = tgit(l.root, ["rev-parse", "HEAD"])?
+    for tag in unit_tags() {
+        assert tgit(l.root, ["rev-parse", "refs/tags/$tag"])? == head
+    }
+    assert load_outcome(l.root, own_process()?, false) == "none"
+}
+
+@timeout(ms: 1800000)
+test "units: roll tags, publishes, pushes and releases every member with the launcher last as TypeScript does" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("sis-units-full")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        provide { Child.Fixed(git_test_env()) } {
+            let r = recording("units-roll-full")?
+            for side in sides(r) {
+                let (lane, registry) = started_lane(side, t.path(), "serve") catch { clikit.Fault { message, hint, .. } => fail shown(message, hint) }
+                let done = try unit_full_scenario(mut r, lane)
+                stop_fake_registry(move registry)
+                if done is .Err(f) { fail shown(f.message, f.hint) }
+            }
+            close_recording(r)?
+        }
+    }
+}
+
+/// A unit release whose second platform upload the registry refuses, then its resume.
+priv fn unit_partial_scenario(mut r: Recording, plain: RollLane) needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Stdio, Child } fails { clikit.Fault } {
+    let l = with_unit(plain)?
+    lane_put(l.registry.mode, "reject $UNIT_LINUX")?
+    let failed = unit_step(mut r, l, NPM_ROLL)?
+    assert failed.code == 1 && str_field(run_error(failed), "message").starts_with("Release incomplete after npm publication began")
+    let own = own_process()?
+    let states: Vec<str> = []
+    for name in [UNIT_DARWIN, UNIT_LINUX, UNIT_LAUNCHER] {
+        states.push(npm_state(l.root, own, name)?)
+    }
+    assert states == ["completed", "started", "pending"]
+    lane_put(l.registry.mode, "serve")?
+    let resumed = unit_step(mut r, l, ["roll", "--resume", "--json"])?
+    assert resumed.code == 0 && str_field(stdout_doc(resumed), "status") == "completed" && str_field(stdout_doc(resumed), "mode") == "resume"
+    assert uploads(l.registry).contains("$UNIT_DARWIN,$UNIT_LINUX,$UNIT_LAUNCHER") && pack_runs(l) == 1
+    assert load_outcome(l.root, own, false) == "none"
+}
+
+@timeout(ms: 1800000)
+test "units: a failed member upload stops before the launcher, and resume publishes the rest without packing again as TypeScript does" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("sis-units-partial")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        provide { Child.Fixed(git_test_env()) } {
+            let r = recording("units-roll-partial")?
+            for side in sides(r) {
+                let (lane, registry) = started_lane(side, t.path(), "serve") catch { clikit.Fault { message, hint, .. } => fail shown(message, hint) }
+                let done = try unit_partial_scenario(mut r, lane)
+                stop_fake_registry(move registry)
+                if done is .Err(f) { fail shown(f.message, f.hint) }
+            }
+            close_recording(r)?
+        }
+    }
+}
+
+/// Installs `hook` as the `update` hook of the lane's remote.
+priv fn set_update_hook(l: RollLane, hook: str) needs { std.sys.Fs, std.sys.Process } fails { clikit.Fault } {
+    put_script(std.path.join(l.fakes.dir, "remote.git/hooks/update"), hook) catch {
+        std.sys.IoError { kind, .. } => fail clikit.fault("Error", "Could not install the hook: ${kind.message()}", ""),
+    }
+}
+
+/// A unit release whose push the remote rejects: aborted, released again, refused on resume while
+/// the unit lost a member, and resumed.
+priv fn unit_push_scenario(mut r: Recording, plain: RollLane) needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Stdio, Child } fails { clikit.Fault } {
+    let l = with_unit(plain)?
+    let own = own_process()?
+    let before = unit_lane_state(l)?
+    set_update_hook(l, REJECT_TAGS_HOOK)?
+    let failed = unit_step(mut r, l, PUSH_ROLL)?
+    assert failed.code == 1 && str_field(run_error(failed), "_tag") == PUSH_NOT_APPLIED
+    let covered: Vec<str> = []
+    for p in active_ledger(l.root, own, false)?.value.packages {
+        if p.released_by == .Some(UNIT_LAUNCHER) { covered.push(p.name.clone()) }
+    }
+    assert covered == [UNIT_DARWIN, UNIT_LINUX]
+    let aborted = unit_step(mut r, l, ["roll", "--abort", "--json"])?
+    assert aborted.code == 0 && str_field(stdout_doc(aborted), "status") == "aborted"
+    assert tgit(l.root, ["tag", "--list"])? == "" && load_outcome(l.root, own, false) == "none"
+    same_state(unit_lane_state(l)?, before)
+    let _ = unit_step(mut r, l, PUSH_ROLL)?
+    set_update_hook(l, ACCEPT_HOOK)?
+    let config = "${l.root}/.sisyphus/config.json"
+    lane_put(config, file_text(config).replace("${quote(UNIT_DARWIN_FILE)},", ""))?
+    let changed = unit_step(mut r, l, ["roll", "--resume", "--json"])?
+    assert changed.code == 1 && str_field(run_error(changed), "_tag") == RELEASE_UNIT_CHANGED_TAG
+    assert str_field(run_error(changed), "message").contains(" records release unit $UNIT_LAUNCHER, which .sisyphus/config.json at the release commit no longer declares with the same members")
+    assert remote_tags(l)?.is_empty()
+    let _ = tgit(l.root, ["checkout", "-q", "--", ".sisyphus/config.json"])?
+    let resumed = unit_step(mut r, l, ["roll", "--resume", "--json"])?
+    assert resumed.code == 0 && str_field(stdout_doc(resumed), "status") == "completed"
+    assert_member_tags_pushed(l)?
+    assert load_outcome(l.root, own, false) == "none"
+}
+
+@timeout(ms: 1800000)
+test "units: abort removes every member tag, and resume pushes them all unless the unit changed as TypeScript does" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("sis-units-push")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        provide { Child.Fixed(git_test_env()) } {
+            let r = recording("units-roll-push")?
+            for side in sides(r) {
+                let (lane, registry) = started_lane(side, t.path(), "serve") catch { clikit.Fault { message, hint, .. } => fail shown(message, hint) }
+                let done = try unit_push_scenario(mut r, lane)
+                stop_fake_registry(move registry)
+                if done is .Err(f) { fail shown(f.message, f.hint) }
+            }
+            close_recording(r)?
+        }
+    }
+}
+
+/// An npm release for every way the prebuilt command can go wrong, each rolled back in full.
+priv fn unit_tarball_scenario(mut r: Recording, plain: RollLane) needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Random, std.sys.Clock, std.sys.Stdio, Child } fails { clikit.Fault } {
+    let l = with_unit(plain)?
+    let own = own_process()?
+    let head = tgit(l.root, ["rev-parse", "HEAD"])?
+    let cases: [(str, str, str); 6] = [
+        ("skip-linux", UNIT_TARBALL_MISMATCH_TAG, "Release unit atlas produced no tarball for $UNIT_LINUX@$UNIT_NEXT_VERSION in $UNIT_TARBALLS"),
+        ("duplicate-linux", UNIT_TARBALL_MISMATCH_TAG, "Release unit atlas produced 2 tarballs for $UNIT_LINUX@$UNIT_NEXT_VERSION in $UNIT_TARBALLS"),
+        ("stray", UNIT_TARBALL_MISMATCH_TAG, "Release unit atlas produced $UNIT_TARBALLS/fixture-other-$UNIT_NEXT_VERSION.tgz, which is not a member at $UNIT_NEXT_VERSION"),
+        ("stale-pin", UNIT_TARBALL_MISMATCH_TAG, "Release unit atlas packed $UNIT_LAUNCHER with optionalDependencies.$UNIT_LINUX at $UNIT_VERSION, expected $UNIT_NEXT_VERSION"),
+        ("fail", "", "Failed to run the prebuilt command of release unit atlas: sh atlas/scripts/pack.sh exited with code 3 in "),
+        ("dirty", "", "Prebuilt command of release unit atlas changed repository source files: "),
+    ]
+    for c in cases {
+        set_pack_mode(l, c.0)?
+        let refused = unit_step(mut r, l, NPM_ROLL)?
+        let error = run_error(refused)
+        if !str_field(error, "message").contains(c.2) { std.sys.Stdio.eprintln("${c.0}: ${run_line(refused)}") }
+        assert refused.code == 1 && str_field(error, "message").contains(c.2)
+        assert c.1.is_empty() || (str_field(error, "_tag") == c.1 && str_field(error, "hint") == "Fix units.atlas.prebuilt so its command writes one tarball per member at the release version; nothing was recorded or published")
+        let _ = tgit(l.root, ["checkout", "-q", "--", "atlas/src/main.blood"])?
+        assert load_outcome(l.root, own, false) == "none" && tgit(l.root, ["status", "--porcelain"])? == ""
+        assert tgit(l.root, ["rev-parse", "HEAD"])? == head && tgit(l.root, ["tag", "--list"])? == ""
+    }
+    assert uploads(l.registry) == ""
+    if l.side is .Blood { unit_recording_scenario(l, own)? }
+}
+
+/// Prepares the unit in process, where a refusal is not rolled back and its ledger stays to look
+/// at: no bad pack run records an artifact for any member, and one good run records them all.
+priv fn unit_recording_scenario(l: RollLane, own: OwnProcess) needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Random, std.sys.Clock, std.sys.Stdio } fails { clikit.Fault } {
+    provide { Child.Fixed(l.env.clone()) } {
+        let .Some(launcher) = find_package(unit_scan(l.root)?, UNIT_LAUNCHER) else { fail clikit.fault("Missing", "Expected the atlas unit in the scan", "") }
+        let packages = [Bumped { pkg: launcher, bump: .Patch, new_version: UNIT_NEXT_VERSION }]
+        let s = new_release_session(load_config(l.root)?, npm_options(), l.root, false, own)
+        initialize_external_release(mut s, packages, [Stone { id: "0002-atlas", message: "Fix atlas", patch: [UNIT_LAUNCHER] }], false) catch {
+            LedgerConflict { message } => fail no_conflict(LedgerConflict { message }),
+            _ => ?,
+        }
+        write_atlas(l.root, UNIT_NEXT_VERSION) catch {
+            std.sys.IoError { kind, .. } => fail clikit.fault("Error", "Could not write the unit: ${kind.message()}", ""),
+        }
+        commit_release(mut s, packages)?
+        for mode in ["skip-linux", "duplicate-linux", "stray", "stale-pin", "fail", "dirty"] {
+            set_pack_mode(l, mode)?
+            let outcome = step_outcome(try prepare_step(mut s, packages))
+            if !outcome.contains("elease unit atlas") { std.sys.Stdio.eprintln("$mode: $outcome") }
+            assert outcome.contains("elease unit atlas")
+            let _ = tgit(l.root, ["checkout", "-q", "--", "."])?
+            let kept = active_ledger(l.root, own, false)?
+            for name in [UNIT_DARWIN, UNIT_LINUX, UNIT_LAUNCHER] {
+                assert artifact_of(kept, name).is_none() && artifact_of(s.ledger, name).is_none()
+            }
+        }
+        let runs = pack_runs(l)
+        set_pack_mode(l, "ok")?
+        prepare_step(mut s, packages)?
+        let recorded = active_ledger(l.root, own, true)?
+        for name in [UNIT_DARWIN, UNIT_LINUX, UNIT_LAUNCHER] {
+            assert artifact_of(recorded, name).is_some() && npm_state(l.root, own, name)? == "pending"
+        }
+        assert pack_runs(l) == runs + 1 && uploads(l.registry) == ""
+    }
+}
+
+@timeout(ms: 2400000)
+test "units: tarballs that do not match the members, a failing command and one that changes source are refused as TypeScript does" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("sis-units-tarballs")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        provide { Child.Fixed(git_test_env()) } {
+            let r = recording("units-roll-tarballs")?
+            for side in sides(r) {
+                let (lane, registry) = started_lane(side, t.path(), "serve") catch { clikit.Fault { message, hint, .. } => fail shown(message, hint) }
+                let done = try unit_tarball_scenario(mut r, lane)
+                stop_fake_registry(move registry)
+                if done is .Err(f) { fail shown(f.message, f.hint) }
+            }
+            close_recording(r)?
+        }
+    }
+}
+
+/// Asserts that `sis <args>` is refused in the lane as TypeScript refuses it there, and changes
+/// nothing; the Blood result.
+priv fn assert_lane_refusal(mut r: Recording, l: RollLane, args: [str]) -> GitResult needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Stdio, Child } fails { clikit.Fault } {
+    let before = unit_lane_state(l)?
+    let mine = provide { Child.Fixed(l.env.clone()) } {
+        if is_live(r) { let _ = step_in(mut r, .TypeScript, l.root, args, l.fakes.dir)? }
+        step_in(mut r, .Blood, l.root, args, l.fakes.dir)?
+    }
+    same_state(unit_lane_state(l)?, before)
+    mine
+}
+
+/// The lane with `SIS_PREBUILT_DIR` set to `directory`, or unset when `.None`.
+priv fn with_prebuilt(l: RollLane, directory: Option<str>) -> RollLane {
+    let out = l.clone()
+    let env: Vec<str> = []
+    for v in l.env {
+        if !v.starts_with("SIS_PREBUILT_DIR=") { env.push(v.clone()) }
+    }
+    if directory is .Some(d) { env.push("SIS_PREBUILT_DIR=$d") }
+    out.env = env
+    out
+}
+
+/// The preflight refusals of a unit release, none of which changes the lane.
+priv fn unit_refusal_scenario(mut r: Recording, l: RollLane) needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Stdio, Child } fails { clikit.Fault } {
+    let needed = "Release unit atlas needs SIS_PREBUILT_DIR to name a directory of prebuilt binaries"
+    let preview = assert_lane_refusal(mut r, with_prebuilt(l, .None), ["roll", "--dry-run", "--json", "--npm", "--no-push", "--no-tags", "--no-create-release"])?
+    assert preview.code == 1 && str_field(stdout_doc(preview), "status") == "blocked" && preview.stdout.contains(needed)
+    for lane in [with_prebuilt(l, .None), with_prebuilt(l, .Some("${prebuilt_dir(l)}/missing"))] {
+        let refused = assert_lane_refusal(mut r, lane, NPM_ROLL)?
+        assert refused.code == 1 && str_field(run_error(refused), "_tag") == PREBUILT_DIRECTORY_MISSING_TAG && str_field(run_error(refused), "message") == needed
+    }
+    let tag = "$UNIT_LINUX@$UNIT_NEXT_VERSION"
+    let _ = tgit(l.root, ["tag", tag.clone()])?
+    let tagged = assert_lane_refusal(mut r, l, PUSH_ROLL)?
+    assert str_field(run_error(tagged), "_tag") == RELEASE_TAG_EXISTS && str_field(run_error(tagged), "message") == "Release tags already exist: $tag"
+    let _ = tgit(l.root, ["tag", "-d", tag])?
+    lane_put("${l.root}/atlas/.build/keep", "tracked\n")?
+    let _ = tgit(l.root, ["add", "-f", "atlas/.build/keep"])?
+    let _ = tgit(l.root, ["commit", "-q", "--no-verify", "-m", "track a build output"])?
+    let tracked = assert_lane_refusal(mut r, l, NPM_ROLL)?
+    assert tracked.code == 1 && str_field(run_error(tracked), "message") == "Declared build output atlas/.build/keep is tracked by Git"
+    assert pack_runs(l) == 0
+}
+
+@timeout(ms: 1800000)
+test "units: an existing member tag, a missing prebuilt directory and a tracked output are refused before any change as TypeScript does" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("sis-units-refused")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        provide { Child.Fixed(git_test_env()) } {
+            let r = recording("units-roll-refusals")?
+            let (lane, registry) = started_lane(.Blood, t.path(), "serve") catch { clikit.Fault { message, hint, .. } => fail shown(message, hint) }
+            let done = try { unit_refusal_scenario(mut r, with_unit(lane)?)? }
+            stop_fake_registry(move registry)
+            if done is .Err(f) { fail shown(f.message, f.hint) }
+            close_recording(r)?
+        }
+    }
+}
+
+/// A release pull request of the unit prepared and merged, then published.
+priv fn unit_publish_only_scenario(mut r: Recording, plain: RollLane) needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Stdio, Child } fails { clikit.Fault } {
+    let l = with_unit(plain)?
+    gh_answers(l.fakes, [("--version", "gh version 2.0.0\n", "", 0), ("auth status", "", "", 0), ("api repos/acme/tools --jq .default_branch", "main\n", "", 0), ("pr list", "[]\n", "", 0), ("api repos/acme/tools/pulls", "{\"number\": 8, \"html_url\": \"https://github.com/acme/tools/pull/8\"}\n", "", 0), ("api repos/acme/tools/issues/8/labels", "[]\n", "", 0), ("label create", "", "", 0), ("pr edit", "", "", 0), ("pr create", "https://github.com/acme/tools/pull/8\n", "", 0), ("release create", "", "", 0)]) catch {
+        std.sys.IoError { kind, .. } => fail clikit.fault("Error", "Could not set the gh answers: ${kind.message()}", ""),
+    }
+    assert lane_step(mut r, l, ["roll", "--pr", "--json"])?.code == 0
+    provide { Child.Fixed(l.env.clone()) } {
+        let _ = tgit(l.root, ["checkout", "-q", "main"])?
+        let _ = tgit(l.root, ["merge", "-q", "--ff-only", RELEASE_BRANCH])?
+        let _ = tgit(l.root, ["push", "-q", "origin", "main"])?
+    }
+    let _ = gh_calls(l.fakes)
+    let done = unit_step(mut r, l, ["roll", "--publish-only", "--yes", "--json", "--npm", "--tags", "--create-release"])?
+    assert done.code == 0 && str_field(stdout_doc(done), "status") == "completed" && str_field(stdout_doc(done), "mode") == "publish-only"
+    assert uploads(l.registry).contains("$UNIT_DARWIN,$UNIT_LINUX,$UNIT_LAUNCHER") && pack_runs(l) == 1
+    assert_member_tags_pushed(l)?
+}
+
+@timeout(ms: 1800000)
+test "units: roll publishes a prepared unit release with npm, tags and one provider release as TypeScript does" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("sis-units-prepared")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        provide { Child.Fixed(git_test_env()) } {
+            let r = recording("units-roll-prepared")?
+            for side in sides(r) {
+                let (lane, registry) = started_lane(side, t.path(), "serve") catch { clikit.Fault { message, hint, .. } => fail shown(message, hint) }
+                let done = try unit_publish_only_scenario(mut r, lane)
+                stop_fake_registry(move registry)
+                if done is .Err(f) { fail shown(f.message, f.hint) }
+            }
+            close_recording(r)?
+        }
+    }
+}

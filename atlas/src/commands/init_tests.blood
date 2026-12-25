@@ -1,0 +1,92 @@
+namespace atlas
+
+priv const EXPECTED_CONFIG: str = "{\n  \"defaults\": {\n    \"profiles\": [],\n    \"exportFile\": \".env\"\n  },\n  \"profiles\": {}\n}\n"
+
+priv fn run_mem(cwd: str, args: [str]) -> clikit.Ran needs { std.sys.Fs } {
+    provide { std.sys.Env.Fixed(clikit.env_with(MEM_HOME, [])), std.sys.Random.Fixed, clikit.Sys.Fixed(cwd.clone(), TEST_UID, Map.new()) } {
+        std.sys.Fs.make_dir_all(cwd) ?? ()
+        std.sys.Fs.make_dir_all(MEM_HOME) ?? ()
+        run_in(args)
+    }
+}
+
+test "init: the binary writes the default config with mode 0600" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("atlas-init")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let home = t.join("home")?
+        let work = t.join("work")?
+        std.sys.Fs.make_dir_all(home)?
+        std.sys.Fs.make_dir_all(work)?
+        let ran = spawn_atlas(work, home, ["init"], [])?
+        let path = std.path.join(work, ".atlas/config.json")
+        assert ran.code == 0
+        assert ran.out == "Created $path\n"
+        assert std.sys.Fs.read_text(path)? == EXPECTED_CONFIG
+        assert clikit.mode_bits(path)? == 0o600
+        let global = spawn_atlas(work, home, ["init", "--global", "--json"], [])?
+        let global_path = std.path.join(home, ".atlas/config.json")
+        assert global.code == 0
+        assert clikit.str_at(clikit.doc_of(global.out), "path") == global_path
+        assert clikit.mode_bits(global_path)? == 0o600
+    }
+}
+
+test "init: never replaces an existing config or a link at its path" {
+    provide { std.sys.MemFs } {
+        put("/work/app/.atlas/config.json", "{\"profiles\":{\"keep\":{}}}")?
+        let ran = run_mem(MEM_WORK, ["init"])
+        assert ran.code == 1
+        assert ran.err.contains("error: Atlas config already exists: /work/app/.atlas/config.json")
+        assert ran.err.contains("hint: Delete /work/app/.atlas/config.json and run 'atlas init' again to start from an empty config")
+        assert !ran.err.contains("--force")
+        assert std.sys.Fs.read_text("/work/app/.atlas/config.json")? == "{\"profiles\":{\"keep\":{}}}"
+        put("/elsewhere/target.json", "target")?
+        std.sys.Fs.make_dir_all("/other/.atlas")?
+        std.sys.Fs.symlink("/elsewhere/target.json", "/other/.atlas/config.json")?
+        let linked = run_mem("/other", ["init", "--json"])
+        assert linked.code == 1
+        assert clikit.error_field(linked.out, "_tag") == "AtlasOutputExists"
+        assert std.sys.Fs.read_text("/elsewhere/target.json")? == "target"
+        let global = run_mem(MEM_WORK, ["init", "--global"])
+        assert global.code == 0
+        let again = run_mem(MEM_WORK, ["init", "--global"])
+        assert again.err.contains("run 'atlas init --global' again")
+    }
+}
+
+test "init: has no --force" {
+    provide { std.sys.MemFs } {
+        let ran = run_mem(MEM_WORK, ["init", "--force", "--json"])
+        assert ran.code == 2
+        assert clikit.error_field(ran.out, "message") == "Unknown option --force for init"
+        assert !(std.sys.Fs.exists("/work/app/.atlas/config.json")?)
+    }
+}
+
+test "init: warns once that an ancestor's profiles are now hidden" {
+    provide { std.sys.MemFs } {
+        put("/work/.atlas/config.json", EMPTY_CONFIG)?
+        let ran = run_mem(MEM_WORK, ["init"])
+        assert ran.code == 0
+        assert ran.err == "warning: Profiles in /work/.atlas/config.json are now hidden from /work/app down\n"
+        let json = run_mem("/work/app/sub", ["init", "--json"])
+        assert json.code == 0
+        assert clikit.str_at(clikit.doc_of(json.out), "path") == "/work/app/sub/.atlas/config.json"
+        assert json.err == "warning: Profiles in /work/app/.atlas/config.json are now hidden from /work/app/sub down\n"
+    }
+}
+
+test "init: does not warn with --global, in HOME, without an ancestor, or when refused" {
+    provide { std.sys.MemFs } {
+        put("/work/.atlas/config.json", EMPTY_CONFIG)?
+        assert run_mem(MEM_WORK, ["init", "--global"]).err == ""
+        assert run_mem(MEM_HOME, ["init"]).err.contains("already exists")
+        assert !run_mem(MEM_HOME, ["init"]).err.contains("warning")
+        assert run_mem("/solo", ["init"]).err == ""
+        put("/work/app/.atlas/config.json", EMPTY_CONFIG)?
+        let refused = run_mem(MEM_WORK, ["init"])
+        assert refused.code == 1
+        assert !refused.err.contains("warning")
+    }
+}

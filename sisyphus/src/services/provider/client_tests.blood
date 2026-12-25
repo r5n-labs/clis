@@ -1,0 +1,150 @@
+namespace sisyphus
+
+/// The `gh --version` answer of an installed gh.
+priv fn gh_online() -> (str, str, str, u64) {
+    ("--version", "gh version 2.0.0\n", "", 0)
+}
+
+/// What creating a provider in `root` gave: `ok <provider> <host>`, or the failure.
+priv fn creation_outcome(root: str, info: Option<RemoteInfo>, settings: Option<ProviderConfig>) -> str needs { std.sys.Fs, std.sys.Process, std.sys.Env, Child } {
+    let r = try create_git_provider(root, info, settings)
+    match r {
+        .Ok(p) => "ok ${p.info.provider} ${remote_host(p.info)}",
+        .Err(f) => "${f.tag}: ${f.message} | ${f.hint}",
+    }
+}
+
+@timeout(ms: 300000)
+test "provider: detects the remote and refuses a host or gh it cannot use" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("sis-provider-create")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let f = provider_fakes(t.path(), "exit 1")?
+        provide { Child.Fixed(provider_env(f)) } {
+            let root = provider_repo(t.path(), "")?
+            assert creation_outcome(root, .None, .None) == "$PROVIDER_NOT_DETECTED: Could not detect git provider | Make sure you have a git remote configured (origin)"
+            let _ = tgit(root, ["remote", "add", "origin", "https://example.com/acme/tools.git"])?
+            assert creation_outcome(root, .None, .None) == "$PROVIDER_NOT_DETECTED: Could not detect the git provider for origin host example.com | $PROVIDER_HINT"
+            let _ = tgit(root, ["remote", "set-url", "origin", "not a url"])?
+            assert creation_outcome(root, .None, .None) == "$PROVIDER_NOT_DETECTED: Could not parse the origin remote URL | $PROVIDER_HINT"
+            let _ = tgit(root, ["remote", "set-url", "origin", "https://bitbucket.org/acme/tools.git"])?
+            assert creation_outcome(root, .None, .None) == "Exit: Bitbucket is not supported yet | Bitbucket support is coming soon"
+            let _ = tgit(root, ["remote", "set-url", "origin", "https://github.com/acme/tools.git"])?
+            gh_answers(f, [gh_online(), ("auth status", "", "not logged in", 1)])?
+            assert creation_outcome(root, .None, .None) == "Exit: GitHub CLI (gh) is not authenticated for github.com | Run: gh auth login --hostname github.com"
+            assert gh_calls(f) == ["--version", "auth status --hostname github.com"]
+            gh_answers(f, [gh_online(), ("auth status", "", "", 0)])?
+            assert creation_outcome(root, .None, .None) == "ok github github.com"
+            assert gh_hosts(f) == ["", "github.com"]
+            assert gh_calls(f).len() == 2
+            assert detect_provider(root, .None)? == "github"
+            let _ = tgit(root, ["remote", "set-url", "origin", "git@ghe.internal:acme/tools.git"])?
+            let enterprise = ProviderConfig { kind: "github", host: .Some("ghe.example.com") }
+            assert creation_outcome(root, .None, .Some(enterprise.clone())) == "ok github ghe.example.com"
+            assert gh_calls(f) == ["--version", "auth status --hostname ghe.example.com"]
+            let given = RemoteInfo { provider: "github", owner: "acme", repo: "tools" }
+            assert creation_outcome(root, .Some(given), .Some(enterprise)) == "ok github ghe.example.com"
+            let _ = gh_calls(f)
+        }
+        provide { Child.Fixed(git_only_env(f, provider_env(f))?) } {
+            let root = std.path.join(t.path(), "repo")
+            let _ = tgit(root, ["remote", "set-url", "origin", "https://github.com/acme/tools.git"])?
+            assert creation_outcome(root, .None, .None) == "Exit: GitHub CLI (gh) is not installed | Install from https://cli.github.com and run: gh auth login --hostname github.com"
+        }
+    }
+}
+
+@timeout(ms: 300000)
+test "provider: resolves GitLab credentials from GITLAB_TOKEN, CI_JOB_TOKEN or glab, in that order" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("sis-provider-gitlab-auth")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let marker = std.path.join(t.path(), "glab-token")
+        let f = provider_fakes(t.path(), "if [ -f '$marker' ]; then echo \"  Token found: $(cat '$marker')\" >&2; exit 0; fi\nexit 1")?
+        let env = provider_env(f)
+        provide { Child.Fixed(env) } {
+            let (g, server) = start_fake_gitlab(t.path(), "{}")?
+            defer stop_fake_registry(move server)
+            gitlab_routes(g, [route("GET /api/v4/projects/acme%2Ftools", 200, "OK", "{\"default_branch\": \"trunk\"}")])?
+            let root = provider_repo(t.path(), "https://gitlab.com/acme/tools.git")?
+            let info = RemoteInfo { provider: "gitlab", owner: "acme", repo: "tools", api_url: .Some(g.api.clone()) }
+            let both = std.sys.EnvMap.from([("GITLAB_TOKEN", FIXTURE_GITLAB_TOKEN), ("CI_JOB_TOKEN", "job-placeholder")])?
+            provide { std.sys.Env.Fixed(both.clone()) } {
+                let p = create_git_provider(root, .Some(info.clone()), .None)?
+                assert provider_default_branch(p)? == "trunk"
+            }
+            assert gitlab_requests(g) == ["GET /api/v4/projects/acme%2Ftools private-token=$FIXTURE_GITLAB_TOKEN"]
+            provide { Child.Fixed(git_only_env(f, provider_env(f))?) } {
+                provide { std.sys.Env.Fixed(both.clone()) } {
+                    assert creation_outcome(root, .Some(info.clone()), .None) == "Exit: curl is not installed | Install curl: Sisyphus reaches the GitLab API through it (for example: apk add curl)"
+                }
+            }
+            let padded = std.sys.EnvMap.from([("GITLAB_TOKEN", " $FIXTURE_GITLAB_TOKEN\n")])?
+            provide { std.sys.Env.Fixed(padded) } {
+                assert provider_default_branch(create_git_provider(root, .Some(info.clone()), .None)?)? == "trunk"
+            }
+            assert gitlab_requests(g) == ["GET /api/v4/projects/acme%2Ftools private-token=$FIXTURE_GITLAB_TOKEN"]
+            let split = std.sys.EnvMap.from([("GITLAB_TOKEN", "line\nbreak-placeholder")])?
+            provide { std.sys.Env.Fixed(split) } {
+                assert creation_outcome(root, .Some(info.clone()), .None) == "Exit: GitLab token contains a line break | Set GITLAB_TOKEN or CI_JOB_TOKEN to the token alone"
+            }
+            let job = std.sys.EnvMap.from([("CI_JOB_TOKEN", "job-placeholder")])?
+            provide { std.sys.Env.Fixed(job) } {
+                assert provider_default_branch(create_git_provider(root, .Some(info.clone()), .None)?)? == "trunk"
+            }
+            assert gitlab_requests(g) == ["GET /api/v4/projects/acme%2Ftools job-token=job-placeholder"]
+            let none = std.sys.EnvMap.from([("HOME", "/nonexistent")])?
+            put(marker, "glab-placeholder")?
+            provide { std.sys.Env.Fixed(none.clone()) } {
+                assert provider_default_branch(create_git_provider(root, .Some(info.clone()), .None)?)? == "trunk"
+            }
+            assert gitlab_requests(g) == ["GET /api/v4/projects/acme%2Ftools authorization=Bearer glab-placeholder"]
+            std.sys.Fs.remove(marker)?
+            provide { std.sys.Env.Fixed(none.clone()) } {
+                assert creation_outcome(root, .Some(info.clone()), .None) == "Exit: GitLab token not found | Set GITLAB_TOKEN environment variable or install glab CLI and run: glab auth login"
+            }
+            let ci = std.sys.EnvMap.from([("CI_API_V4_URL", g.api.clone()), ("GITLAB_TOKEN", FIXTURE_GITLAB_TOKEN)])?
+            provide { std.sys.Env.Fixed(ci) } {
+                let p = create_git_provider(root, .None, .None)?
+                assert p.api_url == g.api && provider_default_branch(p)? == "trunk"
+                let configured = create_git_provider(root, .None, .Some(ProviderConfig { kind: "gitlab", api_url: .Some("${g.api}/") }))?
+                assert configured.api_url == "${g.api}/"
+            }
+            let logged = file_text(f.curl_log)
+            assert logged.contains("--config -") && !logged.contains(FIXTURE_GITLAB_TOKEN) && !logged.contains("placeholder")
+        }
+    }
+}
+
+@timeout(ms: 300000)
+test "provider: passes release pull requests through the Forge layer" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("sis-provider-forge")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let f = provider_fakes(t.path(), "exit 1")?
+        provide { Child.Fixed(provider_env(f)) } {
+            let root = provider_repo(t.path(), "https://github.com/acme/tools.git")?
+            let pr = "{\"number\": 7, \"url\": \"https://github.com/acme/tools/pull/7\", \"title\": \"t\", \"body\": \"b\", \"labels\": [], \"author\": null, \"headRefName\": \"sisyphus/release\", \"baseRefName\": \"main\", \"mergeCommit\": null, \"state\": \"OPEN\"}"
+            let rest = "{\"number\": 8, \"html_url\": \"https://github.com/acme/tools/pull/8\", \"title\": \"t\", \"body\": null, \"merged\": false, \"merge_commit_sha\": null, \"user\": null, \"base\": null, \"head\": null, \"labels\": null}"
+            gh_answers(f, [("api repos/acme/tools --jq", "trunk\n", "", 0), ("pr list", "[$pr]", "", 0), ("api repos/acme/tools/pulls --method", "{\"number\": 8}", "", 0), ("api repos/acme/tools/pulls/8", rest, "", 0), ("pr edit", "", "", 0), ("label create", "", "", 0)])?
+            let p = github_at(root, "github.com")
+            provide { Forge.Live(p) } {
+                assert Forge.default_branch()? == "trunk"
+                let .Some(found) = Forge.find_pr("sisyphus/release", "release")? else { fail clikit.fault("Expected", "a pull request", "") }
+                assert found.number == 7 && found.url == "https://github.com/acme/tools/pull/7"
+                Forge.update_pr(7, "title", "body")?
+                Forge.ensure_label("release", "0e8a16", "Release PR")?
+                let created = Forge.create_pr(PrRequest { base: "main", head: "sisyphus/release", title: "T", body: "B" })?
+                assert created.number == 8 && created.url == "https://github.com/acme/tools/pull/8"
+            }
+            assert gh_calls(f) == [
+                "api repos/acme/tools --jq .default_branch",
+                "pr list --repo acme/tools --json $GH_PR_FIELDS --limit 1 --head sisyphus/release --label release",
+                "pr edit 7 --repo acme/tools --title title --body body",
+                "label create release --repo acme/tools --description Release PR --color 0e8a16 --force",
+                "api repos/acme/tools/pulls --method POST -f head=sisyphus/release -f base=main -f title=T -f body=B",
+                "api repos/acme/tools/pulls/8",
+            ]
+        }
+    }
+}

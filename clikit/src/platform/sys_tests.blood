@@ -1,0 +1,36 @@
+namespace clikit
+
+test "clikit: Sys.Fixed answers with the directory, the user and the owners given" {
+    let owners: Map<str, u32> = Map.new()
+    owners.insert("/etc/other", 0)
+    provide { Sys.Fixed("/work", 501, owners) } {
+        assert (Sys.cwd() ?? "") == "/work"
+        assert Sys.euid() == 501
+        assert (Sys.owner("/etc/other") ?? 9) == 0
+        assert (Sys.owner("/anything") ?? 9) == 501
+    }
+}
+
+test "clikit: Sys.Live reports the real directory and owner, and restricts a file to 0600" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("clikit-sys")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let path = t.join("f")?
+        let fd = std.sys.Fs.open_mode_os(std.path.OsPath.from_str(path), .CreateNew, 0o644)?
+        let restricted: bool = try {
+            provide { Sys.Live } { Sys.restrict(fd)? }
+            true
+        } catch {
+            std.sys.IoError { .. } => false,
+        }
+        std.sys.Fs.close(move fd)?
+        assert restricted
+        let owner: u32 = provide { Sys.Live } {
+            assert !Sys.cwd()?.is_empty()
+            Sys.owner(path)?
+        }
+        assert mode_bits(path)? == 0o600
+        let me: u32 = std.os.current_euid() ?? 0
+        assert owner == me
+    }
+}

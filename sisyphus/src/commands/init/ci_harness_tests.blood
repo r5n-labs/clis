@@ -1,0 +1,117 @@
+namespace sisyphus
+
+priv const RUN_LEDGER_DIR: str = ".git/sisyphus/release"
+
+/// A workflow file `sis init --ci` wrote: its text and the document in it.
+priv struct GeneratedFile {
+    text: str
+    doc: std.json.Value
+}
+
+/// The workflow files `sis init --ci all` writes into a new repository in `dir` whose origin is
+/// `origin`, by their paths in it.
+priv fn generated_files(dir: str, origin: str, files: [str]) -> Vec<GeneratedFile> needs { std.sys.Fs, std.sys.Process, std.sys.Env } fails { clikit.Fault, std.sys.IoError } {
+    provide { Child.Fixed(cli_env(dir)) } {
+        let root = "$dir/generated"
+        cli_repo(root, "{}\n")?
+        let _ = tgit(root, ["remote", "add", "origin", origin.clone()])?
+        assert sis(root, ["init", "--ci", "all", "--json"])?.code == 0
+        let out: Vec<GeneratedFile> = []
+        for file in files {
+            let text = file_text("$root/$file")
+            assert !text.is_empty() && !text.contains(VERSION_PLACEHOLDER)
+            let doc = clikit.doc_of(bun_eval(root, "process.stdout.write(JSON.stringify(Bun.YAML.parse(await Bun.file(${quote(file)}).text())))")?)
+            out.push(GeneratedFile { text, doc })
+        }
+        out
+    }
+}
+
+/// The create-stone workflow and the release workflow for GitHub.
+priv fn github_workflows(dir: str) -> (GeneratedFile, GeneratedFile) needs { std.sys.Fs, std.sys.Process, std.sys.Env } fails { clikit.Fault, std.sys.IoError } {
+    let files = generated_files(dir, "https://github.com/acme/tools.git", [GITHUB_CREATE_STONE_WORKFLOW, GITHUB_RELEASE_WORKFLOW])?
+    (files[0].clone(), files[1].clone())
+}
+
+/// The jobs of both workflows for GitLab, which are one file.
+priv fn gitlab_workflow(dir: str) -> GeneratedFile needs { std.sys.Fs, std.sys.Process, std.sys.Env } fails { clikit.Fault, std.sys.IoError } {
+    generated_files(dir, "https://gitlab.com/acme/tools.git", [GITLAB_SISYPHUS_FILE])?[0].clone()
+}
+
+/// The value at `path` in `doc`, or `null`.
+priv fn node(doc: std.json.Value, path: [str]) -> std.json.Value {
+    value_at(doc, path) ?? std.json.Value.Null
+}
+
+/// The text at `path` in `doc`, or `""`.
+priv fn node_text(doc: std.json.Value, path: [str]) -> str {
+    strs_of(jlist([node(doc, path)])).get(0) ?? ""
+}
+
+priv fn items_at(doc: std.json.Value, path: [str]) -> Vec<std.json.Value> {
+    let .List { items } = node(doc, path) else { return [] }
+    let out: Vec<std.json.Value> = []
+    for i in 0..items.len() {
+        out.push(items[i].clone())
+    }
+    out
+}
+
+/// The steps of `job` in a GitHub workflow.
+priv fn steps_of(w: GeneratedFile, job: str) -> Vec<std.json.Value> {
+    items_at(w.doc, ["jobs", job.clone(), "steps"])
+}
+
+/// The first step whose `key` contains `part`, with its position, failing when there is none.
+priv fn step_with(steps: [std.json.Value], key: str, part: str) -> (u64, std.json.Value) fails { clikit.Fault } {
+    for i in 0..steps.len() {
+        if str_field(steps[i], key).contains(part) { return (i, steps[i].clone()) }
+    }
+    fail clikit.fault("Missing", "No step has `$part` in `$key`", "")
+}
+
+/// `text` with each Actions expression replaced by its value in `context`, failing for one that has
+/// none.
+priv fn evaluated(text: str, context: [(str, str)]) -> str fails { clikit.Fault } {
+    let out: str = text.clone()
+    for c in context {
+        out = out.replace("$${{ ${c.0} }}", c.1)
+    }
+    if out.contains("$${{") { fail clikit.fault("Missing", "No value for an expression in `$out`", "") }
+    out
+}
+
+/// Runs `script` in `cwd` as a job runs a step, with `vars` added to the `Child` environment.
+priv fn run_script(script: str, cwd: str, vars: [str]) -> GitResult needs { std.sys.Fs, std.sys.Process, Child } fails { clikit.Fault } {
+    let env: Vec<str> = []
+    for v in Child.env() ?? [] {
+        let name = "${v.split("=")[0]}="
+        if vars.find_index(|added| added.starts_with(name)).is_none() { env.push(v.clone()) }
+    }
+    for v in vars {
+        env.push(v.clone())
+    }
+    provide { Child.Fixed(env) } {
+        command_run("bash", ["--noprofile", "--norc", "-eo", "pipefail", "-c", script.clone()], cwd)?
+    }
+}
+
+/// `PATH=` with `bin` before the `PATH` of the `Child` environment.
+priv fn path_with(bin: str) -> str needs { Child } {
+    "PATH=$bin:${child_path() ?? ""}"
+}
+
+/// What a release leaves in its ledger directory, and whether a job keeps it for the next one.
+priv fn ledger_states() -> Vec<(str, bool)> {
+    [("active.json", true), ("history/0123.json", true), ("artifacts/0123/.keep", false), ("", false)]
+}
+
+/// A repository in `dir/<name>` whose release ledger directory holds `file`, unless that is empty.
+priv fn repo_with_state(dir: str, name: str, file: str) -> str needs { std.sys.Fs, std.sys.Process, Child } fails { clikit.Fault, std.sys.IoError } {
+    let root = "$dir/$name"
+    std.sys.Fs.make_dir_all(root)?
+    init_repo(root)?
+    std.sys.Fs.make_dir_all("$root/$RUN_LEDGER_DIR")?
+    if !file.is_empty() { put("$root/$RUN_LEDGER_DIR/$file", "{}\n")? }
+    root
+}

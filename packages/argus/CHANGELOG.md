@@ -1,5 +1,23 @@
 # @r5n/argus
 
+## 📦 0.7.4 (2026-12-25)
+
+### Dependency updates
+- `@r5n/cli-core` 0.8.3 → 0.8.4
+- `@r5n/tools` 0.9.0 → 0.10.0
+
+## 📦 0.7.3 (2026-12-24)
+
+### Dependency updates
+- `@r5n/cli-core` 0.8.2 → 0.8.3
+- `@r5n/tools` 0.8.0 → 0.9.0
+
+## 📦 0.7.2 (2026-12-23)
+
+### Dependency updates
+- `@r5n/cli-core` 0.8.1 → 0.8.2
+- `@r5n/tools` 0.7.0 → 0.8.0
+
 ## 🐛 0.7.1 (2026-12-23)
 
 ### 🪨 Bug fixes

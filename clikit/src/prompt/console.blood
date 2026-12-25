@@ -1,0 +1,141 @@
+namespace clikit
+
+priv const STDIN: i32 = 0
+priv const STDOUT: i32 = 1
+priv const STDERR: i32 = 2
+priv const READ_BYTES: u64 = 256
+priv const INPUT_TOKEN: u64 = 0
+priv const SIGNAL_TOKEN: u64 = 1
+/// How long after an ESC the rest of its sequence may arrive before it is the Esc key.
+priv const ESCAPE_WAIT_NS: u64 = 50000000
+priv const FALLBACK_ROWS: u64 = 24
+priv const FALLBACK_COLUMNS: u64 = 80
+priv const SIGNAL_CODE_BASE: i32 = 128
+pub const CANCEL_TAG: str = "Cancel"
+pub const SIGNAL_TAG: str = "Signal"
+
+/// What a question hears while it waits.
+pub enum Heard {
+    Typed { bytes: Vec<u8> },
+    /// The wait ended with nothing typed.
+    Quiet,
+    /// The terminal is gone or its input is closed.
+    Closed,
+    Signal { number: i32 },
+}
+
+/// A terminal in raw mode, with SIGINT, SIGTERM and SIGHUP held back until `Console.close`.
+pub linear struct RawConsole {
+    priv mode: Option<std.sys.TtyMode>
+    priv watcher: Option<std.sys.SignalWatcher>
+    priv poller: std.sys.Poller
+    /// Whether typed keys can be waited on; without that a read blocks until one comes.
+    priv waits: bool = true
+}
+
+/// The terminal a question is asked on; tests substitute it.
+pub service Console default Console.Live {
+    /// Whether a person can be asked: stdin, stdout and stderr are terminals.
+    fn attended() -> bool;
+    fn colour() -> bool;
+    /// The rows and columns of the terminal.
+    fn size() -> (u64, u64);
+    /// Takes the terminal over and drops everything typed so far.
+    fn open() -> RawConsole fails { std.sys.IoError };
+    fn draw(text: str) fails { std.sys.IoError };
+    /// Waits for input or a signal, at most `limit` nanoseconds when there is one.
+    fn hear(mut raw: RawConsole, limit: Option<u64>) -> Heard fails { std.sys.IoError };
+    /// Gives the terminal back as it was.
+    fn close(move raw: RawConsole) fails { std.sys.IoError };
+}
+
+/// The process's own terminal: read from stdin, drawn on stderr.
+pub layer Console.Live: Console needs { std.sys.Stdio, std.sys.Env, std.sys.Tty, std.sys.Signals, std.sys.Poll } {
+    fn attended() -> bool { std.sys.Stdio.is_tty(STDIN) && std.sys.Stdio.is_tty(STDOUT) && std.sys.Stdio.is_tty(STDERR) }
+    fn colour() -> bool {
+        let refused: str = std.sys.Env.var("NO_COLOR") ?? ""
+        refused.is_empty() && std.sys.Env.var("TERM") != .Some("dumb")
+    }
+    fn size() -> (u64, u64) { terminal_size() }
+    fn open() -> RawConsole fails { std.sys.IoError } { open_raw()? }
+    fn draw(text: str) fails { std.sys.IoError } { std.sys.Stdio.write_err_bytes_no_sigpipe(std.bytes.of_str(text))? }
+    fn hear(mut raw: RawConsole, limit: Option<u64>) -> Heard fails { std.sys.IoError } { hear_raw(mut raw, limit)? }
+    fn close(move raw: RawConsole) fails { std.sys.IoError } { close_raw(move raw)? }
+}
+
+/// The terminal's size, or the usual one when it reports none.
+priv fn terminal_size() -> (u64, u64) needs { std.sys.Tty } {
+    let fd = std.os.from_raw(STDERR)
+    defer { let _ = std.os.into_raw(move fd) }
+    let known = try std.sys.Tty.winsize(fd)
+    let .Ok(w) = known else { return (FALLBACK_ROWS, FALLBACK_COLUMNS) }
+    (if w.rows == 0 { FALLBACK_ROWS } else { w.rows.to_u64() }, if w.cols == 0 { FALLBACK_COLUMNS } else { w.cols.to_u64() })
+}
+
+/// Holds the signals back before it changes the terminal, so none can end the process in between.
+priv fn open_raw() -> RawConsole needs { std.sys.Tty, std.sys.Signals, std.sys.Poll } fails { std.sys.IoError } {
+    let poller = std.sys.Poll.open()?
+    let waits = watch_input(mut poller)
+    let raw = RawConsole { mode: .None, watcher: .Some(std.sys.Signals.open([.Int, .Term, .Hup])?), poller, waits }
+    let ready = try prepare(mut raw)
+    if ready is .Err(e) {
+        close_raw(move raw) ?? ()
+        fail e
+    }
+    raw
+}
+
+priv fn prepare(mut raw: RawConsole) needs { std.sys.Tty, std.sys.Signals, std.sys.Poll } fails { std.sys.IoError } {
+    if raw.watcher is .Some(w) && std.sys.Signals.poll_fd(w) is .Some(fd) {
+        std.sys.Poll.register(mut raw.poller, fd.raw_fd(), std.sys.Token { raw: SIGNAL_TOKEN }, std.sys.Interest.of(.Readable))?
+    }
+    let fd = std.os.from_raw(STDIN)
+    let mode = try std.sys.Tty.raw_mode(fd)
+    let _ = std.os.into_raw(move fd)
+    raw.mode = .Some(mode?)
+}
+
+/// Registers the terminal's input. macOS cannot wait on `/dev/tty`, where a Git hook often takes
+/// its input from; stderr is the same terminal then, usually under its own name.
+priv fn watch_input(mut poller: std.sys.Poller) -> bool needs { std.sys.Poll } {
+    for fd in [STDIN, STDERR] {
+        let added = try std.sys.Poll.register(mut poller, fd, std.sys.Token { raw: INPUT_TOKEN }, std.sys.Interest.of(.Readable))
+        if added is .Ok(_) { return true }
+    }
+    false
+}
+
+priv fn hear_raw(mut raw: RawConsole, limit: Option<u64>) -> Heard needs { std.sys.Stdio, std.sys.Signals, std.sys.Poll } fails { std.sys.IoError } {
+    loop {
+        if raw.watcher is .Some(w) && std.sys.Signals.try_recv(w)? is .Some(s) { return .Signal { number: s.number() } }
+        if !raw.waits {
+            if limit is .Some(_) { return .Quiet }
+            break
+        }
+        let events: Vec<std.sys.PollEvent> = []
+        let ready = std.sys.Poll.wait(mut raw.poller, mut events, limit)?
+        if events.any(|e| e.token.raw == INPUT_TOKEN) { break }
+        if ready == 0 && !raw.poller.was_interrupted() { return .Quiet }
+    }
+    let bytes = std.bytes.Bytes.new()
+    let got: u64 = std.sys.Stdio.read_in_max(mut bytes, READ_BYTES) ?? 0
+    if got == 0 { .Closed } else { .Typed { bytes: bytes.view_of().to_vec() } }
+}
+
+priv fn close_raw(move raw: RawConsole) needs { std.sys.Tty, std.sys.Signals, std.sys.Poll } fails { std.sys.IoError } {
+    let RawConsole { mode, watcher, poller, .. } = move raw
+    let fd = std.os.from_raw(STDIN)
+    let restored: Result<(), std.sys.IoError> = match mode {
+        .Some(m) => try std.sys.Tty.restore(fd, m),
+        .None => .Ok(()),
+    }
+    let _ = std.os.into_raw(move fd)
+    let closed = try std.sys.Poll.close(mut poller)
+    let released: Result<(), std.sys.IoError> = match move watcher {
+        .Some(w) => try std.sys.Signals.close(move w),
+        .None => .Ok(()),
+    }
+    restored?
+    closed?
+    released?
+}

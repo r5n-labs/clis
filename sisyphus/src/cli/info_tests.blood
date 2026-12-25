@@ -1,0 +1,17 @@
+namespace sisyphus
+
+test "cli: the option tables and the parser agree on every command, option and positional" {
+    clikit.assert_spec_described(cli_info(), cli_spec())
+}
+
+test "cli: every option also answers to its TypeScript name" {
+    let s = cli_spec()
+    for doc in cli_info().commands {
+        let id = command_id(s, doc.name)
+        for d in doc.options {
+            let found = s.find_option(id, d.flag)
+            assert found.is_some()
+            assert s.find_option(id, "--${camel_name(d.flag)}") == found
+        }
+    }
+}

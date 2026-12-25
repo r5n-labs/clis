@@ -1,0 +1,101 @@
+namespace atlas
+
+priv fn commands_of(items: Vec<Suggestion>) -> Vec<str> {
+    let out: Vec<str> = []
+    for s in items {
+        out.push(s.command.clone())
+    }
+    out
+}
+
+priv fn suggest_in(cwd: str) -> Vec<Suggestion> needs { std.sys.Fs } {
+    provide { std.sys.Env.Fixed(clikit.env_with(MEM_HOME, [])), clikit.Sys.Fixed(cwd.clone(), TEST_UID, Map.new()) } {
+        std.sys.Fs.make_dir_all(cwd) ?? ()
+        std.sys.Fs.make_dir_all(MEM_HOME) ?? ()
+        suggest(cwd)
+    }
+}
+
+test "cli: suggests creating a config where there is none" {
+    provide { std.sys.MemFs } {
+        assert commands_of(suggest_in(MEM_WORK)) == ["atlas init", "atlas init --global"]
+        let home = suggest_in(MEM_HOME)
+        assert commands_of(home) == ["atlas init --global"]
+        assert home[0].reason == "Creates ~/.atlas/config.json, shared by every project"
+    }
+}
+
+test "cli: points at atlas profiles when the config cannot be used" {
+    provide { std.sys.MemFs } {
+        put(PROJECT_CONFIG, "{\"profiles\":")?
+        let items = suggest_in(MEM_WORK)
+        assert commands_of(items) == ["atlas profiles"]
+        assert items[0].reason == "Shows why the Atlas config here cannot be used"
+    }
+}
+
+test "cli: suggests adding profiles to a config without any" {
+    provide { std.sys.MemFs } {
+        put(PROJECT_CONFIG, EMPTY_CONFIG)?
+        let items = suggest_in(MEM_WORK)
+        assert commands_of(items) == ["atlas profiles"]
+        assert items[0].reason == "No profiles yet; add them to $PROJECT_CONFIG"
+    }
+}
+
+test "cli: names a default profile no config defines" {
+    provide { std.sys.MemFs } {
+        put(PROJECT_CONFIG, "{\"defaults\":{\"profiles\":[\"a\",\"ghost\"]},\"profiles\":{\"a\":{}}}")?
+        let items = suggest_in(MEM_WORK)
+        assert items.len() == 1
+        assert items[0].reason == "Default profile ghost is not defined in any config"
+    }
+}
+
+test "cli: with defaults suggests run, one more profile and a missing export file" {
+    provide { std.sys.MemFs } {
+        put(PROJECT_CONFIG, "{\"defaults\":{\"profiles\":[\"web\",\"base\",\"web\"],\"exportFile\":\".env.local\"},\"profiles\":{\"base\":{},\"web\":{},\"dev\":{},\"ci\":{}}}")?
+        let items = suggest_in(MEM_WORK)
+        assert commands_of(items) == ["atlas run <command>", "atlas run -p ci <command>", "atlas export"]
+        assert items[0].reason == "Runs a command with the defaults: base, web"
+        assert items[1].reason == "Adds ci to the defaults"
+        assert items[2].reason == "Writes /work/app/.env.local, which does not exist yet"
+        put("/work/app/.env.local", "")?
+        assert commands_of(suggest_in(MEM_WORK)) == ["atlas run <command>", "atlas run -p ci <command>"]
+    }
+}
+
+test "cli: without defaults suggests running the first profile" {
+    provide { std.sys.MemFs } {
+        put(PROJECT_CONFIG, "{\"profiles\":{\"b\":{},\"a\":{},\"c\":{},\"d\":{},\"e\":{}}}")?
+        let items = suggest_in(MEM_WORK)
+        assert commands_of(items) == ["atlas run -p a <command>", "atlas profiles"]
+        assert items[0].reason == "No default profiles; available: a, b, c and 2 more"
+    }
+}
+
+test "cli: suggests a project config when only the global one applies outside HOME" {
+    provide { std.sys.MemFs } {
+        put(GLOBAL_CONFIG, "{\"profiles\":{\"g\":{}}}")?
+        assert commands_of(suggest_in(MEM_WORK)) == ["atlas run -p g <command>", "atlas profiles", "atlas init"]
+        assert commands_of(suggest_in(MEM_HOME)) == ["atlas run -p g <command>", "atlas profiles"]
+    }
+}
+
+test "cli: quotes profile names a shell would split" {
+    assert run_with("app:web") == "atlas run -p app:web <command>"
+    assert run_with("my profile") == "atlas run -p 'my profile' <command>"
+    assert run_with("it's") == "atlas run -p 'it'\\''s' <command>"
+    assert run_with("-dash") == "atlas run --profile=-dash <command>"
+    assert run_with("-a b") == "atlas run --profile='-a b' <command>"
+}
+
+test "cli: suggestions read configs only and are the same each time" {
+    provide { std.sys.MemFs } {
+        put(PROJECT_CONFIG, "{\"defaults\":{\"profiles\":[\"a\"]},\"profiles\":{\"a\":{\"envFiles\":[\"missing.env\"],\"secrets\":{\"S\":{\"env\":\"UNSET_SECRET\"}}}}}")?
+        let first = suggestions_json(suggest_in(MEM_WORK))
+        let second = suggestions_json(suggest_in(MEM_WORK))
+        assert std.json.encode(first) == std.json.encode(second)
+        assert first.len() == 1
+    }
+}

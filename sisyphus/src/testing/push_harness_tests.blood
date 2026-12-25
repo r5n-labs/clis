@@ -1,0 +1,127 @@
+namespace sisyphus
+
+priv const PUSH_TAG: str = "@fixture/public@1.0.1"
+priv const PUSH_TAG_REF: str = "refs/tags/@fixture/public@1.0.1"
+priv const MAIN_REF: str = "refs/heads/main"
+
+/// A release fixture: a work repository with its bare `origin`, the commit before the release
+/// and the release commit, which carries the release tag.
+pub struct PushFixture {
+    pub dir: str
+    pub root: str
+    pub remote: str
+    pub base: str
+    pub release: str
+}
+
+/// Writes the executable script `text` to `path`.
+priv fn put_script(path: str, text: str) needs { std.sys.Fs, std.sys.Process } fails { std.sys.IoError } {
+    put(path, text)?
+    chmod("755", path)?
+}
+
+/// A bare repository on `main` at `path`.
+priv fn bare_remote(path: str) -> str needs { std.sys.Fs, std.sys.Process, Child } fails { clikit.Fault, std.sys.IoError } {
+    std.sys.Fs.make_dir_all(path)?
+    let _ = tgit(path, ["init", "-q", "--bare", "-b", "main"])?
+    path.clone()
+}
+
+/// The release fixture under `dir`; `publish_base` pushes `main` before the release commit.
+priv fn release_push_fixture(dir: str, publish_base: bool) -> PushFixture needs { std.sys.Fs, std.sys.Process, Child } fails { clikit.Fault, std.sys.IoError } {
+    let remote = bare_remote("$dir/remote.git")?
+    let root = ledger_repo("$dir/work")?
+    let _ = tgit(root, ["config", "core.hooksPath", "$root/.git/no-hooks"])?
+    let _ = tgit(root, ["remote", "add", "origin", remote.clone()])?
+    if publish_base { let _ = tgit(root, ["push", "-q", "origin", "main"])? }
+    let base = tgit(root, ["rev-parse", "HEAD"])?
+    put("$root/$LEDGER_PKG_FILE", "{\n  \"name\": \"$LEDGER_PKG\",\n  \"version\": \"1.0.1\"\n}\n")?
+    let _ = tgit(root, ["commit", "-q", "-am", "release"])?
+    let _ = tgit(root, ["tag", PUSH_TAG])?
+    let release = tgit(root, ["rev-parse", "HEAD"])?
+    PushFixture { dir: dir.clone(), root, remote, base, release }
+}
+
+/// The refs a release of the fixture pushes: `main` and, with `tags`, the release tag.
+priv fn fixture_refs(f: PushFixture, tags: bool) -> Vec<PushRef> {
+    let refs: Vec<PushRef> = [PushRef { source: MAIN_REF, destination: MAIN_REF, oid: f.release.clone() }]
+    if tags { refs.push(PushRef { source: PUSH_TAG_REF, destination: PUSH_TAG_REF, oid: f.release.clone() }) }
+    refs
+}
+
+/// A push ledger for the fixture with its push to `origin` configured.
+priv fn push_ledger(f: PushFixture, own: OwnProcess, tags: bool) -> Ledger needs { std.sys.Fs, std.sys.Process, std.sys.Random, std.sys.Clock, Child } fails { clikit.Fault } {
+    let input = ledger_input(false, true, false)
+    input.options.tags = tags
+    let l = new_ledger(input, f.root, own)?
+    let destination = RemoteDestination { canonical_url: canonical_remote_url(f.remote, f.root)? }
+    configure_push(mut l, "origin", destination, fixture_refs(f, tags)) catch {
+        LedgerConflict { message } => fail clikit.fault("Conflict", message, ""),
+        _ => ?,
+    }
+    l
+}
+
+/// The push operation the ledger records.
+priv fn ledger_push(l: Ledger) -> PushOperation fails { clikit.Fault } {
+    let .Some(op) = l.value.push.clone() else { fail clikit.fault("Missing", "Expected a configured push", "") }
+    op
+}
+
+/// `l` with its push marked `state`, failing the test on a conflict.
+priv fn mark_push_state(mut l: Ledger, state: OpState) needs { std.sys.Fs, std.sys.Process, std.sys.Random, std.sys.Clock, Child } fails { clikit.Fault } {
+    mark_push(mut l, state) catch {
+        LedgerConflict { message } => fail clikit.fault("Conflict", message, ""),
+        _ => ?,
+    }
+}
+
+/// The oid of `reference` in the bare `remote`, or `missing`.
+priv fn remote_ref(remote: str, reference: str) -> str needs { std.sys.Fs, std.sys.Process, Child } {
+    let r = try git_run(remote, ["rev-parse", "--verify", "--quiet", reference.clone()])
+    let .Ok(out) = r else { return "missing" }
+    if !out.ok { return "missing" }
+    js_trim(out.stdout)
+}
+
+/// A clone of the fixture's remote at `path` that commits `message` on `main` and pushes it.
+priv fn push_from_other_clone(f: PushFixture, path: str, message: str, base: Option<str>) needs { std.sys.Fs, std.sys.Process, Child } fails { clikit.Fault, std.sys.IoError } {
+    let _ = tgit(f.dir, ["clone", "-q", f.remote.clone(), path.clone()])?
+    let _ = tgit(path, ["config", "user.name", "Other"])?
+    let _ = tgit(path, ["config", "user.email", "other@example.invalid"])?
+    let _ = tgit(path, ["config", "commit.gpgsign", "false"])?
+    if base is .Some(b) { let _ = tgit(path, ["reset", "-q", "--soft", b.clone()])? }
+    put("$path/other.txt", "$message\n")?
+    let _ = tgit(path, ["add", "other.txt"])?
+    let _ = tgit(path, ["commit", "-q", "--no-verify", "-m", message.clone()])?
+    let _ = tgit(path, ["push", "-q", "--force", "origin", "HEAD:main"])?
+}
+
+/// The `git` wrapper environment under `dir`: every `git push` is logged, and while the marker
+/// `dir/expect-record` exists the wrapper first waits for the release push record at `record`
+/// and copies it to `dir/seen.json`.
+priv fn wrapped_git_env(dir: str, record: str) -> Vec<str> needs { std.sys.Fs, std.sys.Process, std.sys.Env, Child } fails { std.sys.IoError } {
+    let real = program_path("git")
+    let script = "#!/bin/sh\nif [ \"$$1\" = push ]; then\n  echo push >> '$dir/pushes.log'\n  if [ -f '$dir/expect-record' ]; then\n    i=0\n    while [ ! -f '$record' ] && [ $$i -lt 400 ]; do sleep 0.05; i=$$((i+1)); done\n    cp '$record' '$dir/seen.json' 2>/dev/null\n  fi\nfi\nexec '$real' \"$$@\"\n"
+    put_script("$dir/bin/git", script)?
+    let env: Vec<str> = []
+    for v in git_test_env() {
+        if v.starts_with("PATH=") { env.push("PATH=$dir/bin:${v[5..]}") } else { env.push(v.clone()) }
+    }
+    env
+}
+
+/// How many pushes the wrapper under `dir` has seen.
+priv fn push_count(dir: str) -> u64 needs { std.sys.Fs } {
+    let text = file_text("$dir/pushes.log")
+    let count: u64 = 0
+    for line in text.split("\n") {
+        if line == "push" { count = count + 1 }
+    }
+    count
+}
+
+/// Installs the executable hook `name` with `body` in the fixture's hooks directory.
+priv fn install_hook(root: str, name: str, body: str) needs { std.sys.Fs, std.sys.Process } fails { std.sys.IoError } {
+    put_script("$root/.git/no-hooks/$name", "#!/bin/sh\n$body\n")?
+}

@@ -1,5 +1,5 @@
 {
-  "$schema": "https://raw.githubusercontent.com/r5n-labs/clis/refs/heads/develop/packages/sisyphus/schema.json",
+  "$schema": "https://raw.githubusercontent.com/r5n-labs/clis/refs/heads/develop/sisyphus/schema.json",
   "changelog": {
     "append": false,
     "filename": "CHANGELOG.md",
@@ -39,7 +39,7 @@
     "updateInternal": "always"
   },
   "ignore": [],
-  "lastStone": { "commit": "91ccbb4d321c368a0f0de40689c799c6a7a74f00", "date": "2026-12-23T01:00:09.357Z" },
+  "lastStone": { "commit": "54137fe2d9ca0bf31b3084c3341199ad03e14d93", "date": "2026-12-25T14:30:39.993Z" },
   "plugins": [],
   "pr": {
     "labelMapping": {
@@ -71,46 +71,84 @@
   "sisyphusDir": ".sisyphus",
   "stones": [],
   "tag": "latest",
+  "units": {
+    "atlas": {
+      "root": "atlas",
+      "members": [
+        "atlas/npm/atlas-darwin-arm64/package.json",
+        "atlas/npm/atlas-linux-x64/package.json",
+        "atlas/npm/atlas-linux-arm64/package.json",
+        "atlas/npm/atlas/package.json"
+      ],
+      "versionFiles": [
+        { "path": "atlas/package.blood", "pattern": "^\\s*version:\\s*\"([^\"]+)\"" },
+        { "path": "atlas/src/cli/spec.blood", "pattern": "^pub const VERSION: str = \"([^\"]+)\"$" }
+      ],
+      "prebuilt": {
+        "command": ["sh", "-c", "sh atlas/scripts/pack.sh --binaries \"$SIS_PREBUILT_DIR\""],
+        "tarballs": "atlas/.build/npm/tarballs",
+        "outputs": ["atlas/.build/**"]
+      }
+    },
+    "sisyphus": {
+      "root": "sisyphus",
+      "members": [
+        "sisyphus/npm/sisyphus-darwin-arm64/package.json",
+        "sisyphus/npm/sisyphus-linux-x64/package.json",
+        "sisyphus/npm/sisyphus-linux-arm64/package.json",
+        "sisyphus/npm/sisyphus/package.json"
+      ],
+      "versionFiles": [
+        { "path": "sisyphus/package.blood", "pattern": "^\\s*version:\\s*\"([^\"]+)\"" },
+        { "path": "sisyphus/src/version.blood", "pattern": "^pub const VERSION: str = \"([^\"]+)\"$" }
+      ],
+      "prebuilt": {
+        "command": ["sh", "-c", "sh sisyphus/scripts/pack.sh --binaries \"$SIS_PREBUILT_DIR\""],
+        "tarballs": "sisyphus/.build/npm/tarballs",
+        "outputs": ["sisyphus/.build/**"]
+      }
+    }
+  },
   "currentRelease": {
     "packages": {
       "@r5n/ariadne": {
-        "newVersion": "0.13.0",
-        "oldVersion": "0.12.1"
+        "newVersion": "0.17.0",
+        "oldVersion": "0.16.0"
       },
       "@r5n/argus": {
-        "newVersion": "0.7.1",
-        "oldVersion": "0.7.0"
+        "newVersion": "0.7.4",
+        "oldVersion": "0.7.3"
       },
       "@r5n/atlas": {
-        "newVersion": "0.8.2",
-        "oldVersion": "0.8.1"
+        "newVersion": "0.9.1",
+        "oldVersion": "0.9.0"
       },
       "@r5n/cli-core": {
-        "newVersion": "0.8.1",
-        "oldVersion": "0.8.0"
+        "newVersion": "0.8.4",
+        "oldVersion": "0.8.3"
       },
       "@r5n/hydra": {
-        "newVersion": "2.1.1",
-        "oldVersion": "2.1.0"
+        "newVersion": "2.1.4",
+        "oldVersion": "2.1.3"
       },
       "@r5n/sisyphus": {
-        "newVersion": "0.16.2",
-        "oldVersion": "0.16.1"
+        "newVersion": "0.17.1",
+        "oldVersion": "0.17.0"
       },
       "@r5n/tools": {
-        "newVersion": "0.7.0",
-        "oldVersion": "0.6.0"
+        "newVersion": "0.10.0",
+        "oldVersion": "0.9.0"
       }
     },
-    "sourceHash": "efb708a020a3a661da3ee194493c52a863a96806ac56401655ee126e94397d91",
+    "sourceHash": "1a78865269406c5a22837494c06bfb25b195f9adb3398c50f79806c04b2c3b96",
     "stoneIds": [
-      "0001-c530859f",
-      "0002-45722362",
-      "0003-97fd152a",
-      "0004-4611f502",
-      "0005-52a0d3e9"
+      "0001-550e7ed1",
+      "0002-f6260d47",
+      "0003-7c736bba",
+      "0004-9eb48432",
+      "0005-2d736f18"
     ],
-    "timestamp": "2026-12-23T01-00-08-582Z",
-    "planHash": "cfe1de5cf883a41e3c031db75054eed05a85a45e282f2dd21d75f686880483cf"
+    "timestamp": "2026-12-25T14-30-39-334Z",
+    "planHash": "dbf3158d7e2f5aeb7cc01cf30839b680ce81de042000324760092ad3c12f859c"
   }
 }

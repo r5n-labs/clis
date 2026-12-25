@@ -36,7 +36,7 @@ export async function signingSetup(root: string): Promise<SetupResult> {
   const principal = (await gitConfigEntry(root, "user.email"))?.value.trim() ?? "";
   if (principal.length === 0) return refused("user.email is not set");
   const chosen = await gitConfigEntry(root, "gpg.ssh.program");
-  if (chosen !== null && !TRUSTED_SCOPES.has(chosen.scope)) {
+  if (chosen !== null && !isTrustedScope(chosen.scope)) {
     return refused(
       `gpg.ssh.program is set in the ${chosen.scope} git config; set it only in your global or system git config`,
     );
@@ -55,6 +55,10 @@ export async function signingSetup(root: string): Promise<SetupResult> {
   const keyScope = signingKeyEntry.scope;
   const setup = { ...key, fingerprint, keyScope, keyType: parsed.keyType, principal, program, programScope, publicKey };
   return { reason: null, setup };
+}
+
+export function isTrustedScope(scope: string | null): boolean {
+  return scope !== null && TRUSTED_SCOPES.has(scope);
 }
 
 function signingKey(root: string, configured: string): SigningKey {

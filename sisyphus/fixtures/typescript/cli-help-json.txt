@@ -1,0 +1,526 @@
+=== sis --help --json
+{
+  "name": "SISYPHUS",
+  "bin": "sis",
+  "version": "0.17.0",
+  "description": "Monorepo versioning and releases from reviewable stones",
+  "suggestions": [
+    {
+      "command": "git init",
+      "reason": "Sisyphus releases from Git commits"
+    },
+    {
+      "command": "sis init",
+      "reason": "Versioning is not set up here"
+    }
+  ],
+  "exitCodes": {
+    "0": "success",
+    "1": "failure",
+    "2": "usage error"
+  },
+  "options": [
+    {
+      "name": "help",
+      "flag": "--help",
+      "alias": "-h",
+      "type": "boolean",
+      "description": "Show help"
+    },
+    {
+      "name": "interactive",
+      "flag": "--interactive",
+      "alias": "-i",
+      "type": "boolean",
+      "description": "Open interactive mode"
+    },
+    {
+      "name": "version",
+      "flag": "--version",
+      "alias": "-v",
+      "type": "boolean",
+      "description": "Show version"
+    },
+    {
+      "name": "json",
+      "flag": "--json",
+      "alias": "-j",
+      "type": "boolean",
+      "description": "Write one JSON document to stdout"
+    }
+  ],
+  "commands": [
+    {
+      "name": "check",
+      "path": "sis check",
+      "description": "Show workspace packages, pending stones and the combined release",
+      "tier": "primary",
+      "json": true,
+      "prompts": false,
+      "passthrough": false,
+      "positionals": [],
+      "options": [],
+      "examples": [
+        "sis check",
+        "sis check --json"
+      ],
+      "commands": []
+    },
+    {
+      "name": "init",
+      "path": "sis init",
+      "description": "Initialise or edit the Sisyphus config, or install CI workflows with --ci",
+      "tier": "advanced",
+      "json": true,
+      "prompts": true,
+      "passthrough": false,
+      "positionals": [],
+      "options": [
+        {
+          "name": "changelog",
+          "flag": "--changelog",
+          "type": "boolean",
+          "description": "Generate changelog for releases"
+        },
+        {
+          "name": "ci",
+          "flag": "--ci",
+          "type": "string",
+          "description": "Install CI workflows instead of editing the config: all, create-stone, release"
+        },
+        {
+          "name": "commitAuthor",
+          "flag": "--commit-author",
+          "type": "string",
+          "description": "Commit author name"
+        },
+        {
+          "name": "commitEmail",
+          "flag": "--commit-email",
+          "type": "string",
+          "description": "Commit author email"
+        },
+        {
+          "name": "commitMessage",
+          "flag": "--commit-message",
+          "type": "string",
+          "description": "Commit message template"
+        },
+        {
+          "name": "createRelease",
+          "flag": "--create-release",
+          "type": "boolean",
+          "description": "Create a release on git provider"
+        },
+        {
+          "name": "default",
+          "flag": "--default",
+          "type": "boolean",
+          "default": false,
+          "description": "Reset an existing config to the defaults (requires --force)"
+        },
+        {
+          "name": "dryRun",
+          "flag": "--dry-run",
+          "alias": "-d",
+          "type": "boolean",
+          "default": false,
+          "description": "With --ci, preview the workflows without writing"
+        },
+        {
+          "name": "force",
+          "flag": "--force",
+          "alias": "-f",
+          "type": "boolean",
+          "default": false,
+          "description": "Merge the given values into an existing config"
+        },
+        {
+          "name": "npm",
+          "flag": "--npm",
+          "type": "boolean",
+          "description": "Publish to NPM on release"
+        },
+        {
+          "name": "push",
+          "flag": "--push",
+          "type": "boolean",
+          "description": "Push commits and tags to remote on release"
+        },
+        {
+          "name": "rootChangelog",
+          "flag": "--root-changelog",
+          "type": "boolean",
+          "description": "Generate combined changelog for monorepo"
+        },
+        {
+          "name": "single",
+          "flag": "--single",
+          "alias": "-s",
+          "type": "boolean",
+          "description": "Setup for single package (not monorepo)"
+        },
+        {
+          "name": "tag",
+          "flag": "--tag",
+          "alias": "-t",
+          "type": "string",
+          "description": "Default release tag"
+        },
+        {
+          "name": "tags",
+          "flag": "--tags",
+          "type": "boolean",
+          "description": "Create git tags on release"
+        },
+        {
+          "name": "yes",
+          "flag": "--yes",
+          "alias": "-y",
+          "type": "boolean",
+          "default": false,
+          "description": "With --ci, overwrite existing workflows"
+        }
+      ],
+      "examples": [
+        "sis init",
+        "sis init --npm --tags --push",
+        "sis init --npm --force",
+        "sis init --default --force",
+        "sis init --ci all --dry-run",
+        "sis init --ci all --yes"
+      ],
+      "commands": []
+    },
+    {
+      "name": "roll",
+      "path": "sis roll",
+      "description": "Release the pending stones, or prepare the release pull request with --pr",
+      "tier": "primary",
+      "json": true,
+      "prompts": false,
+      "passthrough": false,
+      "positionals": [],
+      "options": [
+        {
+          "name": "abort",
+          "flag": "--abort",
+          "type": "boolean",
+          "default": false,
+          "description": "Discard the incomplete release commit and tags if nothing external has started"
+        },
+        {
+          "name": "changelog",
+          "flag": "--changelog",
+          "alias": "-c",
+          "type": "boolean",
+          "description": "Generate changelogs"
+        },
+        {
+          "name": "createRelease",
+          "flag": "--create-release",
+          "alias": "-r",
+          "type": "boolean",
+          "description": "Create a release on git provider"
+        },
+        {
+          "name": "dryRun",
+          "flag": "--dry-run",
+          "alias": "-d",
+          "type": "boolean",
+          "description": "Check the release and show the changelog entries without making changes"
+        },
+        {
+          "name": "npm",
+          "flag": "--npm",
+          "alias": "-n",
+          "type": "boolean",
+          "description": "Publish to NPM"
+        },
+        {
+          "name": "pr",
+          "flag": "--pr",
+          "type": "boolean",
+          "default": false,
+          "description": "Prepare or update the release pull request instead of releasing"
+        },
+        {
+          "name": "publishOnly",
+          "flag": "--publish-only",
+          "type": "boolean",
+          "default": false,
+          "description": "Publish from currentRelease (no file changes)"
+        },
+        {
+          "name": "push",
+          "flag": "--push",
+          "alias": "-p",
+          "type": "boolean",
+          "description": "Push commits and tags to remote"
+        },
+        {
+          "name": "resume",
+          "flag": "--resume",
+          "type": "boolean",
+          "default": false,
+          "description": "Resume an incomplete release"
+        },
+        {
+          "name": "tags",
+          "flag": "--tags",
+          "alias": "-t",
+          "type": "boolean",
+          "description": "Create git tags"
+        },
+        {
+          "name": "yes",
+          "flag": "--yes",
+          "alias": "-y",
+          "type": "boolean",
+          "default": false,
+          "description": "Consent to the release without a confirmation prompt"
+        }
+      ],
+      "examples": [
+        "sis roll --dry-run",
+        "sis roll --npm --tags --push --yes",
+        "sis roll --json --yes",
+        "sis roll --resume --json",
+        "sis roll --pr --dry-run",
+        "sis roll --pr --json"
+      ],
+      "commands": []
+    },
+    {
+      "name": "stone",
+      "path": "sis stone",
+      "description": "List, show, edit, merge or delete pending stones",
+      "tier": "primary",
+      "json": true,
+      "prompts": true,
+      "passthrough": false,
+      "positionals": [
+        {
+          "name": "ids",
+          "required": false,
+          "variadic": true,
+          "description": "Stone IDs"
+        }
+      ],
+      "options": [
+        {
+          "name": "delete",
+          "flag": "--delete",
+          "type": "boolean",
+          "default": false,
+          "description": "Delete the given stones (with --merge: the originals)"
+        },
+        {
+          "name": "merge",
+          "flag": "--merge",
+          "type": "boolean",
+          "default": false,
+          "description": "Merge the given stones into one"
+        },
+        {
+          "name": "message",
+          "flag": "--message",
+          "alias": "-m",
+          "type": "string",
+          "description": "New message for the given stone or the merged stone"
+        },
+        {
+          "name": "verbose",
+          "flag": "--verbose",
+          "type": "boolean",
+          "default": false,
+          "description": "List the pending stones with their descriptions"
+        }
+      ],
+      "examples": [
+        "sis stone",
+        "sis stone --verbose",
+        "sis stone 0001-abcdefgh",
+        "sis stone 0001-abcdefgh -m \"fix: clearer message\"",
+        "sis stone 0001-aaaaaaaa 0002-bbbbbbbb --merge -m \"feat: combined\" --delete",
+        "sis stone 0001-aaaaaaaa 0002-bbbbbbbb --delete"
+      ],
+      "commands": []
+    },
+    {
+      "name": "version",
+      "path": "sis version",
+      "description": "Create a new version stone",
+      "tier": "primary",
+      "json": true,
+      "prompts": true,
+      "passthrough": false,
+      "positionals": [
+        {
+          "name": "message",
+          "required": false,
+          "variadic": false,
+          "description": "Stone message (commit message)"
+        },
+        {
+          "name": "description",
+          "required": false,
+          "variadic": false,
+          "description": "Stone description (optional details)"
+        }
+      ],
+      "options": [
+        {
+          "name": "all",
+          "flag": "--all",
+          "alias": "-a",
+          "type": "boolean",
+          "default": false,
+          "description": "Select all (filtered) packages without prompting"
+        },
+        {
+          "name": "bump",
+          "flag": "--bump",
+          "alias": "-b",
+          "type": "string",
+          "description": "Bump type applied to all selected packages (major|minor|patch)"
+        },
+        {
+          "name": "dryRun",
+          "flag": "--dry-run",
+          "alias": "-d",
+          "type": "boolean",
+          "default": false,
+          "description": "Preview without writing files"
+        },
+        {
+          "name": "filter",
+          "flag": "--filter",
+          "alias": "-f",
+          "type": "string",
+          "description": "Filter packages by name"
+        },
+        {
+          "name": "fromCommits",
+          "flag": "--from-commits",
+          "type": "boolean",
+          "default": false,
+          "description": "Generate stones from conventional commits"
+        },
+        {
+          "name": "fromPr",
+          "flag": "--from-pr",
+          "type": "boolean",
+          "default": false,
+          "description": "Create the stone from a pull or merge request"
+        },
+        {
+          "name": "major",
+          "flag": "--major",
+          "alias": "-M",
+          "type": "string",
+          "description": "Packages for major bump (comma-separated)"
+        },
+        {
+          "name": "message",
+          "flag": "--message",
+          "type": "string",
+          "description": "Stone message (skips the message prompt)"
+        },
+        {
+          "name": "minor",
+          "flag": "--minor",
+          "alias": "-m",
+          "type": "string",
+          "description": "Packages for minor bump (comma-separated)"
+        },
+        {
+          "name": "packages",
+          "flag": "--packages",
+          "type": "string",
+          "description": "With --from-pr, keep only these affected packages (comma-separated)"
+        },
+        {
+          "name": "patch",
+          "flag": "--patch",
+          "alias": "-p",
+          "type": "string",
+          "description": "Packages for patch bump (comma-separated)"
+        },
+        {
+          "name": "tag",
+          "flag": "--tag",
+          "alias": "-t",
+          "type": "string",
+          "description": "Prerelease tag (e.g. beta, alpha)"
+        },
+        {
+          "name": "url",
+          "flag": "--url",
+          "type": "string",
+          "description": "With --from-pr, the pull or merge request URL"
+        },
+        {
+          "name": "yes",
+          "flag": "--yes",
+          "alias": "-y",
+          "type": "boolean",
+          "default": false,
+          "description": "Skip confirmation prompts"
+        }
+      ],
+      "examples": [
+        "sis version",
+        "sis version --bump minor --all --message \"feat: update everything\" --yes",
+        "sis version --minor @org/core --patch @org/utils --message \"feat: update core\" --yes --json",
+        "sis version --from-commits --dry-run",
+        "sis version --from-pr --url https://github.com/org/repo/pull/123 --yes --json"
+      ],
+      "commands": []
+    }
+  ],
+  "retired": [
+    {
+      "path": "sis stone list",
+      "replacement": "sis stone"
+    },
+    {
+      "path": "sis stone show",
+      "replacement": "sis stone <id>"
+    },
+    {
+      "path": "sis stone edit",
+      "replacement": "sis stone <id> --message <text>"
+    },
+    {
+      "path": "sis stone merge",
+      "replacement": "sis stone <id> <id> --merge --message <text>"
+    },
+    {
+      "path": "sis stone delete",
+      "replacement": "sis stone <id> --delete"
+    },
+    {
+      "path": "sis pr",
+      "replacement": "sis version --from-pr --url <url>"
+    },
+    {
+      "path": "sis actions release-pr",
+      "replacement": "sis roll --pr"
+    },
+    {
+      "path": "sis actions init",
+      "replacement": "sis init --ci all"
+    },
+    {
+      "path": "sis actions",
+      "replacement": "sis init --ci all"
+    },
+    {
+      "path": "sis migrate",
+      "replacement": "sis version",
+      "hint": "Install @r5n/sisyphus@0.15 once to import changesets: bun add --global @r5n/sisyphus@0.15 && sis migrate"
+    }
+  ]
+}
+

@@ -1,16 +1,13 @@
-import { homedir } from "node:os";
-import { join } from "node:path";
 import { UsageError } from "@r5n/cli-core";
 import { repositoryRoot } from "../repo";
 import { stateDirectory } from "../store";
+import { userHome, userReceipts } from "./user-paths";
 
 export type InstallScope = "project" | "user";
 export type ScopeBase = { scope: InstallScope; base: string; receipts: string };
 
 export const INSTALL_SCOPES: readonly InstallScope[] = ["project", "user"];
 
-const USER_STATE = ".ari";
-const USER_RECEIPTS = "receipts";
 const HOME_PREFIX = "~/";
 
 export function requireScope(value: string | undefined): InstallScope {
@@ -21,7 +18,7 @@ export function requireScope(value: string | undefined): InstallScope {
 }
 
 export async function scopeBase(scope: InstallScope, cwd: string): Promise<ScopeBase> {
-  if (scope === "user") return { base: homedir(), receipts: join(homedir(), USER_STATE, USER_RECEIPTS), scope };
+  if (scope === "user") return { base: userHome(), receipts: userReceipts(), scope };
   const root = await repositoryRoot(cwd);
   return { base: root, receipts: await stateDirectory(root), scope };
 }

@@ -1,74 +1,82 @@
-import { createInterface } from "node:readline";
-import { Exit, FAILURE_EXIT_CODE } from "@r5n/cli-core";
 import { hashContract } from "../domain/contract";
-import { stableStringify } from "../domain/json";
+import { sha256Hex } from "../domain/hash";
+import { stableLine, stableStringify } from "../domain/json";
 import { availablePacks, gatesHash, resolvePack } from "../domain/packs";
 import { amend, approve, type FrozenHashes, resolve } from "../domain/record";
 import type { AriConfig, Stage, TaskRecord } from "../domain/types";
-import { escapeHidden } from "../domain/visible-text";
+import {
+  displayedSigner,
+  FROZEN_CHANGES,
+  type FrozenPart,
+  type FrozenState,
+  lastAsked,
+  type PendingDecision,
+  requireUnchanged,
+  type ShownDecision,
+} from "../services/approvals/displayed";
+import { presenceSigner } from "../services/approvals/presence-signer";
 import type { DecisionSigner } from "../services/decisions/recording";
 import { currentStage, reviewedState, scopedTestHashes } from "../services/gates";
+import { confirmPresence } from "../services/presence/confirm";
+import { resolvePresence } from "../services/presence/method";
+import { NOTHING_RECORDED } from "../services/presence/types";
 import { fileHashes, mergeBase, resolveCommit } from "../services/repo";
 import { listProjectPacks, readConfig, readTask, type StoredTask } from "../services/store";
+import { type DecisionScreen, type ScreenRow, screenText } from "./approve-screen";
 
-export type PendingDecision =
-  | { kind: "stage"; id: string; by: string }
-  | { kind: "answer"; id: string; answer: string }
-  | { kind: "contract"; id: string; reason: string; onto: string | undefined };
+export type DecisionPlace = { here: string; root: string };
 
 type DecisionTask = StoredTask & { config: AriConfig; stage: Stage | null };
-type FrozenPart = "contract" | "gates" | "locks" | "tests" | "base" | "artifacts" | "tree";
-type FrozenState = Partial<Record<FrozenPart, string | null>>;
-type Confirmation = { expected: string; word: string; kept: string; lines: readonly string[] };
 
-export const TASK_ID_WORD = "the task id";
-export const REVOKE_WORD = "revoke";
-
-const FURTHER_LINE = "\n    ";
-const NOTHING_RECORDED = "nothing was recorded";
 const TRUST_KEPT = "the trust record was kept";
 const UNFROZEN: FrozenHashes = { contractHash: "", gatesHash: null, lockHashes: {}, stageTestHashes: {} };
 const FROZEN_ORDER: readonly FrozenPart[] = ["contract", "gates", "locks", "tests", "base", "artifacts", "tree"];
-const FROZEN_CHANGES: Record<FrozenPart, string> = {
-  artifacts: "an artifact of its stage changed",
-  base: "the commit its base would move to changed",
-  contract: "its contract changed",
-  gates: "its gates changed",
-  locks: "a locked file changed",
-  tests: "a test file in its scope changed",
-  tree: "the working tree changed",
-};
-
-export function requireDecisionTerminal(form: string, word: string): void {
-  if (process.stdin.isTTY === true && process.stdout.isTTY === true) return;
-  throw new Exit(
-    "'ari approve' records a person's decision and needs a terminal: stdin and stdout must both be terminals",
-    `A person runs '${form}' in a terminal and types ${word} when asked`,
-    FAILURE_EXIT_CODE,
-    { tag: "ApproveNeedsTerminal" },
-  );
-}
 
 export async function confirmTaskDecision(
-  root: string,
+  { here, root }: DecisionPlace,
   decision: PendingDecision,
   prepareSigner: () => Promise<DecisionSigner | null>,
 ): Promise<DecisionSigner | null> {
   const before = readDecisionTask(root, decision);
   requireAcceptable(decision, before);
   const signer = await prepareSigner();
+  const choice = await resolvePresence(root);
   const frozen = await frozenState(root, decision, before);
-  const lines = [...summary(decision, before), ...(signer === null ? [] : [signer.summary])];
-  await confirmTyped({ expected: decision.id, kept: NOTHING_RECORDED, lines, word: TASK_ID_WORD });
+  const shown: ShownDecision = { decision, frozen, record: before.task.record, stage: before.stage?.name ?? null };
+  const screen = decisionScreen(decision, before, [
+    ...(root === here ? [] : [{ label: "Worktree", text: root }]),
+    ...(signer === null ? [] : [{ label: "Signature", text: signer.summary }]),
+  ]);
+  if (signer !== null && choice.method === "key") {
+    process.stderr.write(screenText(screen, "signature"));
+    return displayedSigner(presenceSigner(signer, choice.requireVerified), shown);
+  }
+  await confirmPresence(choice, {
+    digest: decisionDigest(root, shown),
+    kept: NOTHING_RECORDED,
+    reason: decisionReason(shown),
+    screen: screenText(screen, choice.method),
+  });
   const after = readDecisionTask(root, decision);
   requireUnchanged(decision.id, basisChange(before.task.record, after.task.record));
   requireUnchanged(decision.id, frozenChange(frozen, await frozenState(root, decision, after)));
-  return signer;
+  return signer === null ? null : displayedSigner(signer, shown);
 }
 
 export async function confirmRevoke(root: string): Promise<void> {
-  const lines = [`Forget the trust record of ${root}.`];
-  await confirmTyped({ expected: REVOKE_WORD, kept: TRUST_KEPT, lines, word: REVOKE_WORD });
+  const choice = await resolvePresence(root);
+  const screen: DecisionScreen = {
+    heading: "Forget a trust record",
+    question: "Forget this trust record?",
+    rows: [{ label: "Repository", text: root }],
+    task: null,
+  };
+  await confirmPresence(choice, {
+    digest: sha256Hex(stableLine({ revoke: root })),
+    kept: TRUST_KEPT,
+    reason: `forget ari's trust record of ${root}`,
+    screen: screenText(screen, choice.method),
+  });
 }
 
 function readDecisionTask(root: string, decision: PendingDecision): DecisionTask {
@@ -125,64 +133,61 @@ async function amendedState(root: string, onto: string | undefined, read: Decisi
   };
 }
 
-function summary(decision: PendingDecision, { stage, task }: DecisionTask): string[] {
+function decisionScreen(
+  decision: PendingDecision,
+  { stage, task }: DecisionTask,
+  further: readonly ScreenRow[],
+): DecisionScreen {
+  const subject = { id: decision.id, title: task.contract.title };
   switch (decision.kind) {
     case "stage":
-      return [`Approve stage ${stage?.name ?? ""} of "${decision.id}" as ${decision.by}.`];
+      return {
+        heading: `Approve the ${stage?.name ?? ""} stage`,
+        question: "Approve this stage?",
+        rows: [{ label: "Approver", text: decision.by }, ...further],
+        task: subject,
+      };
     case "answer":
-      return [`Answer the question of "${decision.id}": ${task.record.question ?? ""}`, `with: ${decision.answer}`];
+      return {
+        heading: "Answer a blocked task",
+        question: "Record this answer?",
+        rows: [
+          { label: "Question", text: task.record.question ?? "" },
+          { label: "Answer", text: decision.answer },
+          ...further,
+        ],
+        task: subject,
+      };
     case "contract":
-      return [
-        `Accept the changed contract of "${decision.id}": ${decision.reason}`,
-        ...(decision.onto === undefined ? [] : [`and move its base to the merge base of HEAD and ${decision.onto}`]),
-      ];
+      return {
+        heading: "Accept a changed contract",
+        question: "Accept this contract?",
+        rows: [
+          { label: "Reason", text: decision.reason },
+          ...(decision.onto === undefined
+            ? []
+            : [{ label: "Base", text: `moves to the merge base of HEAD and ${decision.onto}` }]),
+          ...further,
+        ],
+        task: subject,
+      };
   }
 }
 
-async function confirmTyped({ expected, kept, lines, word }: Confirmation): Promise<void> {
-  process.stderr.write([...lines.map(visibleLine), `Type ${word} to confirm: `].join("\n"));
-  const typed = await readLine();
-  if (typed === expected) return;
-  if (typed === null) process.stderr.write("\n");
-  const reason =
-    typed === null ? `The input ended before "${expected}" was typed` : `The typed text is not "${expected}"`;
-  throw new Exit(`${reason}, so ${kept}`, `Run the command again and type ${expected} exactly`, FAILURE_EXIT_CODE, {
-    tag: "ApproveNotConfirmed",
-  });
+function decisionDigest(root: string, { decision, frozen, record }: ShownDecision): string {
+  const { question, stage, status } = record;
+  return sha256Hex(stableLine({ asked: lastAsked(record), decision, frozen, question, root, stage, status }));
 }
 
-function visibleLine(line: string): string {
-  return escapeHidden(line).replaceAll("\n", FURTHER_LINE);
-}
-
-function readLine(): Promise<string | null> {
-  const input = process.stdin;
-  const reader = createInterface({ input, terminal: false });
-  return new Promise((settle) => {
-    let settled = false;
-    const finish = (line: string | null): void => {
-      if (settled) return;
-      settled = true;
-      input.off("error", ended);
-      reader.close();
-      input.pause();
-      settle(line);
-    };
-    const ended = (): void => finish(null);
-    reader.once("line", finish);
-    reader.once("close", ended);
-    input.once("error", ended);
-  });
-}
-
-function requireUnchanged(id: string, change: string | null): void {
-  if (change === null) return;
-  throw new Exit(
-    `Task "${id}" changed while the confirmation waited (${change}), so ${NOTHING_RECORDED}`,
-    `Look at the task with 'ari task ${id}', then run the command again`,
-    FAILURE_EXIT_CODE,
-    { tag: "ApproveTaskChanged" },
-  );
+function decisionReason({ decision, stage }: ShownDecision): string {
+  switch (decision.kind) {
+    case "stage":
+      return `approve the ${stage ?? ""} stage of ari task "${decision.id}"`;
+    case "answer":
+      return `answer the question of ari task "${decision.id}"`;
+    case "contract":
+      return `accept the changed contract of ari task "${decision.id}"`;
+  }
 }
 
 function basisChange(before: TaskRecord, after: TaskRecord): string | null {
@@ -192,10 +197,6 @@ function basisChange(before: TaskRecord, after: TaskRecord): string | null {
     return "it was asked another question";
   }
   return null;
-}
-
-function lastAsked(record: TaskRecord): string | null {
-  return record.history.findLast((event) => event.type === "blocked")?.at ?? null;
 }
 
 function frozenChange(before: FrozenState, after: FrozenState): string | null {

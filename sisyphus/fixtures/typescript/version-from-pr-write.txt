@@ -1,0 +1,36 @@
+=== sis version --from-pr --url https://github.com/acme/tools/pull/7 --yes --json
+exit 0
+{
+  "pr": {
+    "number": 7,
+    "title": "feat: add a thing",
+    "url": "https://github.com/acme/tools/pull/7"
+  },
+  "status": "created",
+  "stone": {
+    "commits": [
+      {
+        "hash": "<hash 1>",
+        "message": "add a thing",
+        "packages": [
+          "a"
+        ],
+        "scope": "a",
+        "subject": "feat(a): add a thing",
+        "type": "feat"
+      }
+    ],
+    "description": "Details of 7",
+    "message": "feat: add a thing ([#7](https://github.com/acme/tools/pull/7))",
+    "minor": [
+      "a"
+    ],
+    "dependency": [
+      "b"
+    ]
+  },
+  "stoneId": "0001-<id>"
+}
+
+=== the stones
+{"commits":[{"hash":"<hash 1>","message":"add a thing","packages":["a"],"scope":"a","subject":"feat(a): add a thing","type":"feat"}],"dependency":["b"],"description":"Details of 7","message":"feat: add a thing ([#7](https://github.com/acme/tools/pull/7))","minor":["a"]}

@@ -1,0 +1,165 @@
+namespace sisyphus
+
+priv const GIT_CONFIG_ABSENT: i64 = 1
+
+/// The branch a release pushes and the remote it pushes to.
+pub struct PushTarget {
+    pub branch: str
+    pub remote: str
+}
+
+priv fn exit_fault_with(message: str, hint: str) -> clikit.Fault {
+    clikit.Fault { tag: EXIT_TAG, message: message.clone(), hint: hint.clone() }
+}
+
+priv fn non_empty_lines(text: str) -> Vec<str> {
+    let out: Vec<str> = []
+    for line in js_trim(text).split("\n") {
+        if !line.is_empty() { out.push(line.clone()) }
+    }
+    out
+}
+
+/// Where `raw` pushes: its canonical URL and, when the URL names a hosted repository, its
+/// provider, owner and repository.
+priv fn resolve_remote_destination(raw: str, root: str, settings: Option<ProviderConfig>) -> RemoteDestination needs { std.sys.Env } fails { clikit.Fault } {
+    let info = parse_remote_url(raw, settings)
+    let canonical_url = canonical_remote_url(raw, root)?
+    let .Some(i) = info else { return RemoteDestination { canonical_url } }
+    RemoteDestination { canonical_url, provider: .Some(i.provider.clone()), owner: i.owner.clone(), repo: i.repo.clone() }
+}
+
+/// The hosted repository a recorded destination names: parsed again from its URL when that still
+/// names the same repository, otherwise the recorded provider, owner and repository.
+priv fn destination_provider(destination: RemoteDestination, settings: Option<ProviderConfig>) -> Option<RemoteInfo> needs { std.sys.Env } {
+    let .Some(provider) = destination.provider.clone() else { return .None }
+    if destination.owner.is_empty() || destination.repo.is_empty() { return .None }
+    if parse_remote_url(destination.canonical_url, settings) is .Some(parsed) {
+        if parsed.provider == provider && parsed.owner == destination.owner && parsed.repo == destination.repo { return .Some(parsed) }
+    }
+    .Some(RemoteInfo { provider, owner: destination.owner.clone(), repo: destination.repo.clone() })
+}
+
+/// The one push URL of `remote`; none or several are refused.
+priv fn single_push_url(root: str, remote: str) -> str needs { std.sys.Fs, std.sys.Process, Child } fails { clikit.Fault } {
+    let out = git_in_context(root, ["remote", "get-url", "--push", "--all", remote.clone()], "Failed to resolve push URL for $remote")?
+    let urls = non_empty_lines(out)
+    if urls.len() != 1 {
+        fail exit_fault_with("Push remote $remote must have exactly one push URL, found ${urls.len()}", "Remove additional push URLs before starting or resuming a release")
+    }
+    urls[0].clone()
+}
+
+/// The push URL of the recorded remote, refused when it no longer leads to the recorded destination.
+priv fn validated_push_url(root: str, op: PushOperation) -> str needs { std.sys.Fs, std.sys.Process, Child } fails { clikit.Fault } {
+    let url = single_push_url(root, op.remote)?
+    if canonical_remote_url(url, root)? != op.destination.canonical_url {
+        fail exit_fault_with("Push remote ${op.remote} no longer matches the recorded release destination", "Restore the original remote before resuming the release")
+    }
+    url
+}
+
+/// Refuses a release ref that has moved since the push was planned.
+priv fn validate_push_sources(root: str, refs: [PushRef]) needs { std.sys.Fs, std.sys.Process, Child } fails { clikit.Fault } {
+    for r in refs {
+        let oid = js_trim(git_in_context(root, ["rev-parse", r.source.clone()], "Failed to resolve ${r.source}")?)
+        if oid != r.oid {
+            fail exit_fault_with("Release ref ${r.source} points to $oid, expected ${r.oid}", "Do not move release refs before the release completes")
+        }
+    }
+}
+
+/// Pushes the recorded oids of `op` in one atomic push, with the push process recorded while it runs.
+priv fn perform_atomic_push(root: str, op: PushOperation, interactive: bool, own: OwnProcess) needs { std.sys.Fs, std.sys.Process, std.sys.Env, Child } fails { clikit.Fault } {
+    let url = validated_push_url(root, op)?
+    let args: Vec<str> = ["push", "--atomic", url]
+    for r in op.refs {
+        args.push("${r.oid}:${r.destination}")
+    }
+    run_observed_remote_git(root, args, interactive, "Failed to atomically push release refs", own)?
+}
+
+/// The remote oid of each of `refs`, keyed by destination, from `git ls-remote`.
+priv fn read_remote_refs(root: str, op: PushOperation, refs: [PushRef], interactive: bool) -> Vec<(str, str)> needs { std.sys.Fs, std.sys.Process, std.sys.Env, Child } fails { clikit.Fault } {
+    let url = validated_push_url(root, op)?
+    let args: Vec<str> = ["ls-remote", "--refs", url]
+    for r in refs {
+        args.push(r.destination.clone())
+    }
+    let out = run_remote_git(root, args, interactive, "Failed to inspect remote release refs")?
+    let found: Vec<(str, str)> = []
+    for line in non_empty_lines(out) {
+        let tab: u64 = line.find("\t") ?? line.len()
+        let oid: str = line[..tab].clone()
+        let name: str = if tab < line.len() { line[tab + 1..].clone() } else { "" }
+        found.push((name, oid))
+    }
+    found
+}
+
+priv fn remote_oid(refs: [(str, str)], destination: str) -> Option<str> {
+    let at: u64 = refs.find_index(|r| r.0 == destination) ?? std.u64.MAX
+    if at == std.u64.MAX { return .None }
+    .Some(refs[at].1.clone())
+}
+
+/// Refuses to go on unless every one of `refs` is at its recorded oid on the remote.
+priv fn verify_remote_refs(root: str, op: PushOperation, refs: [PushRef], interactive: bool) needs { std.sys.Fs, std.sys.Process, std.sys.Env, Child } fails { clikit.Fault } {
+    let remote = read_remote_refs(root, op, refs, interactive)?
+    for r in refs {
+        if remote_oid(remote, r.destination) != .Some(r.oid.clone()) {
+            fail exit_fault_with("Cannot safely resume remote push: ${r.destination} is not at ${r.oid}", "The previous push may not have completed; inspect the remote refs manually")
+        }
+    }
+}
+
+/// The short name of the branch `HEAD` is on, `.None` when it is detached.
+priv fn current_branch_name(root: str) -> Option<str> needs { std.sys.Fs, std.sys.Process, Child } fails { clikit.Fault } {
+    let r = git_run(root, ["symbolic-ref", "--quiet", "--short", "HEAD"])?
+    if !r.ok { return .None }
+    let name = js_trim(r.stdout)
+    if name.is_empty() { return .None }
+    .Some(name)
+}
+
+/// The value of git config `key`, `.None` when it is not set.
+priv fn optional_git_config(root: str, key: str) -> Option<str> needs { std.sys.Fs, std.sys.Process, Child } fails { clikit.Fault } {
+    let r = git_run(root, ["config", "--get", key.clone()])?
+    if r.code == GIT_CONFIG_ABSENT { return .None }
+    if !r.ok {
+        let detail = js_trim(r.stderr)
+        let message: str = if detail.is_empty() { "Failed to read git config $key" } else { "Failed to read git config $key: $detail" }
+        fail clikit.Fault { tag: "Error", message, causes: [detail] }
+    }
+    let value = js_trim(r.stdout)
+    if value.is_empty() { fail clikit.Fault { tag: "Error", message: "Git config $key is empty" } }
+    .Some(value)
+}
+
+/// The remote a release on `branch` pushes to: its push remote, `remote.pushDefault`, its tracking
+/// remote, or a lone `origin`.
+priv fn resolve_push_remote(root: str, branch: Option<str>) -> str needs { std.sys.Fs, std.sys.Process, Child } fails { clikit.Fault } {
+    let push_remote: Option<str> = if branch is .Some(b) { optional_git_config(root, "branch.$b.pushRemote")? } else { .None }
+    let default_remote = optional_git_config(root, "remote.pushDefault")?
+    let tracking: Option<str> = if branch is .Some(b) { optional_git_config(root, "branch.$b.remote")? } else { .None }
+    let configured: Option<str> = if push_remote.is_some() { push_remote } else if default_remote.is_some() { default_remote } else { tracking }
+    let remote: str = if configured is .Some(r) { r } else {
+        let remotes = non_empty_lines(git_in_context(root, ["remote"], "Failed to list git remotes")?)
+        if remotes.len() == 1 && remotes[0] == "origin" { "origin" } else { "" }
+    }
+    if remote.is_empty() {
+        let .Some(b) = branch else { fail exit_fault_with("No push remote is configured", "Configure remote.pushDefault") }
+        fail exit_fault_with("No push remote is configured for branch $b", "Configure a branch push remote or remote.pushDefault")
+    }
+    let _ = git_in_context(root, ["remote", "get-url", "--push", remote.clone()], "Invalid push remote $remote")?
+    remote
+}
+
+/// The branch `HEAD` is on and the remote it pushes to; a detached `HEAD` is refused.
+priv fn resolve_push_target(root: str) -> PushTarget needs { std.sys.Fs, std.sys.Process, Child } fails { clikit.Fault } {
+    let .Some(branch) = current_branch_name(root)? else {
+        fail exit_fault_with("Cannot push a release from detached HEAD", "Check out the branch that should receive the release")
+    }
+    let remote = resolve_push_remote(root, .Some(branch.clone()))?
+    PushTarget { branch, remote }
+}

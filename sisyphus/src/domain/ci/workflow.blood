@@ -1,0 +1,73 @@
+namespace sisyphus
+
+pub const GITHUB_CREATE_STONE_WORKFLOW: str = ".github/workflows/sis-create-stone.yml"
+pub const GITHUB_RELEASE_WORKFLOW: str = ".github/workflows/sis-release.yml"
+pub const GITLAB_SISYPHUS_FILE: str = ".gitlab-ci-sisyphus.yml"
+pub const GITLAB_STAGE: str = "sisyphus"
+priv const VERSION_PLACEHOLDER: str = "__SISYPHUS_VERSION__"
+
+/// A CI workflow Sisyphus generates: the one that turns merged pull requests into stones and keeps
+/// the release pull request, or the one that publishes when that pull request merges.
+@derive(Copy, Eq)
+pub enum WorkflowKind { CreateStone, Release }
+
+/// A generated workflow file: its path from the project root and its text.
+pub struct WorkflowFile {
+    pub path: str
+    pub content: str
+}
+
+/// Both workflows, in the order they are written.
+priv fn workflow_kinds() -> Vec<WorkflowKind> {
+    [.CreateStone, .Release]
+}
+
+/// The name of `kind` as `--ci` takes it.
+priv fn workflow_name(kind: WorkflowKind) -> str {
+    match kind {
+        .CreateStone => "create-stone",
+        .Release => "release",
+    }
+}
+
+/// Whether the GitLab `content` has the job of the workflow `kind` at the start of a line.
+priv fn has_gitlab_job(content: str, kind: WorkflowKind) -> bool {
+    let key: str = match kind {
+        .CreateStone => "handle-merge:",
+        .Release => "release:",
+    }
+    for line in content.split("\n") {
+        if line.starts_with(key) { return true }
+    }
+    false
+}
+
+priv fn github_path(kind: WorkflowKind) -> str {
+    match kind {
+        .CreateStone => GITHUB_CREATE_STONE_WORKFLOW,
+        .Release => GITHUB_RELEASE_WORKFLOW,
+    }
+}
+
+/// The template of `kind` for `provider`, before the version is filled in.
+priv fn workflow_template(provider: str, kind: WorkflowKind) -> str {
+    let github = provider == "github"
+    match kind {
+        .CreateStone => if github { GITHUB_CREATE_STONE_TEMPLATE } else { GITLAB_CREATE_STONE_TEMPLATE },
+        .Release => if github { GITHUB_RELEASE_TEMPLATE } else { GITLAB_RELEASE_TEMPLATE },
+    }
+}
+
+/// The workflow files of `kinds` for `provider` (`github` or `gitlab`), installing the Sisyphus
+/// `version`, as `generateWorkflows`: one file per workflow on GitHub, one include with the jobs of
+/// all of them on GitLab.
+priv fn generate_workflows(provider: str, version: str, kinds: [WorkflowKind]) -> Vec<WorkflowFile> {
+    let files: Vec<WorkflowFile> = []
+    let texts: Vec<str> = []
+    for kind in kinds {
+        let content = workflow_template(provider, kind).replace(VERSION_PLACEHOLDER, version)
+        texts.push(content.clone())
+        files.push(WorkflowFile { path: github_path(kind), content })
+    }
+    if provider == "github" { files } else { [WorkflowFile { path: GITLAB_SISYPHUS_FILE, content: join(texts, "\n") }] }
+}

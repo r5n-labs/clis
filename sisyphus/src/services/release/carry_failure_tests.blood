@@ -1,0 +1,193 @@
+namespace sisyphus
+
+priv const UNREADABLE_MESSAGE_PREFIX: str = "Release "
+priv const ZERO_HASH: str = "0000000000000000000000000000000000000000000000000000000000000000"
+
+/// Rolls a release PR and lands it as a stale release, with `extra` written into the squash
+/// commit (an archive file, or the config text) before it is committed.
+priv fn prepare_amended_stale_release(root: str, calls: str, extra: [(str, str)], drop_current: bool) -> LandedRelease needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Clock, std.sys.Random, Child } fails { clikit.Fault, std.sys.IoError } {
+    let _ = roll(root, calls, false)?
+    let timestamp = prepared_timestamp(root, RELEASE_BRANCH)?
+    let _ = land_commit(root, [("unrelated.txt", "changed after the cut\n")], "ci: change an unrelated file")?
+    squash_release(root)?
+    for e in extra {
+        put("$root/${e.0.replace("{timestamp}", timestamp)}", e.1)?
+    }
+    if drop_current { save_config(root, [ConfigChange { path: ["currentRelease"], value: .None }])? }
+    LandedRelease { commit: land_commit(root, [], CARRY_TITLE)?, timestamp }
+}
+
+/// Lands the config of the release branch on `main` again.
+priv fn restore_release_config(root: str, message: str) needs { std.sys.Fs, std.sys.Process, Child } fails { clikit.Fault, std.sys.IoError } {
+    let restored = tgit(root, ["show", "$RELEASE_BRANCH:.sisyphus/config.json"])?
+    let _ = land_commit(root, [(".sisyphus/config.json", "$restored\n")], message)?
+}
+
+priv fn unreadable_case(dir: str, extra: [(str, str)], drop_current: bool, cause: str) needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Clock, std.sys.Random, Child } fails { clikit.Fault, std.sys.IoError } {
+    let root = release_fixture(dir)?
+    let calls = "$dir/calls"
+    let stale = prepare_amended_stale_release(root, calls, extra, drop_current)?
+    if drop_current { restore_release_config(root, "chore: restore the release")? }
+    let _ = tgit(root, ["checkout", "-qb", "feature"])?
+    let before = checkout_state(root, "$dir/remote.git")?
+    let run = run_pr(root, calls, false, .None, true)
+    let f = fault_of(move run.result)
+    assert f.tag == "UnpublishedReleaseUnreadable"
+    assert f.message == "$UNREADABLE_MESSAGE_PREFIX${stale.timestamp} can never be published and its archived stones cannot be read"
+    assert f.hint.contains("Restore .sisyphus/released/${stale.timestamp} on main") && f.hint.contains("0001-testtest")
+    assert f.hint.contains("remove currentRelease from .sisyphus/config.json on main")
+    assert f.causes.len() == 1 && f.causes[0].contains(cause)
+    assert checkout_state(root, "$dir/remote.git")? == before
+    assert created_count(calls) == 1
+}
+
+test "carry: fails closed with UnpublishedReleaseUnreadable for an archive that does not match the recorded stones" {
+    provide { std.sys.Host } {
+        provide { Child.Fixed(git_test_env()) } {
+            let t = std.r#test.TempDir.with_prefix("sis-carry-fail")?
+            defer std.r#test.TempDir.close_quiet(move t)
+            unreadable_case(t.path(), [(".sisyphus/released/{timestamp}/0002-extra.json", "{\"id\":\"0002-extra\",\"message\":\"extra\",\"patch\":[\"@fixture/foo\"]}\n")], false, "does not match currentRelease")?
+        }
+    }
+}
+
+test "carry: fails closed with UnpublishedReleaseUnreadable for no currentRelease at the commit that merged it" {
+    provide { std.sys.Host } {
+        provide { Child.Fixed(git_test_env()) } {
+            let t = std.r#test.TempDir.with_prefix("sis-carry-fail")?
+            defer std.r#test.TempDir.close_quiet(move t)
+            unreadable_case(t.path(), [], true, "No currentRelease found in config")?
+        }
+    }
+}
+
+test "carry: carries the release once its archive is restored on the base, as the failure's hint says" {
+    provide { std.sys.Host } {
+        provide { Child.Fixed(git_test_env()) } {
+            let t = std.r#test.TempDir.with_prefix("sis-carry-fail")?
+            defer std.r#test.TempDir.close_quiet(move t)
+            let root = release_fixture(t.path())?
+            let calls = "${t.path()}/calls"
+            let extra = ".sisyphus/released/{timestamp}/0002-extra.json"
+            let stale = prepare_amended_stale_release(root, calls, [(extra.clone(), "{\"id\":\"0002-extra\",\"message\":\"extra\",\"patch\":[\"@fixture/foo\"]}\n")], false)?
+            let run = run_pr(root, calls, false, .None, true)
+            assert fault_of(move run.result).tag == "UnpublishedReleaseUnreadable"
+            let _ = tgit(root, ["rm", "-q", extra.replace("{timestamp}", stale.timestamp)])?
+            let _ = land_commit(root, [], "chore: restore the release archive")?
+            let result = roll(root, calls, false)?
+            let carried = carried_of(result)
+            assert carried.commit == stale.commit && carried.reason == "ReleaseSourceChanged" && carried.timestamp == stale.timestamp
+            assert result.status == "created" && result.stones == ["0001-testtest"]
+        }
+    }
+}
+
+test "carry: lets any other failure at the merging commit through unchanged and restores the checkout" {
+    provide { std.sys.Host } {
+        provide { Child.Fixed(git_test_env()) } {
+            let t = std.r#test.TempDir.with_prefix("sis-carry-fail")?
+            defer std.r#test.TempDir.close_quiet(move t)
+            let root = release_fixture(t.path())?
+            let calls = "${t.path()}/calls"
+            let _ = prepare_amended_stale_release(root, calls, [(".sisyphus/config.json", "{ not json\n")], false)?
+            restore_release_config(root, "chore: repair the config")?
+            let _ = tgit(root, ["checkout", "-qb", "feature"])?
+            let before = checkout_state(root, "${t.path()}/remote.git")?
+            let run = run_pr(root, calls, false, .None, true)
+            let f = fault_of(move run.result)
+            assert f.tag == "ConfigError" && f.message.starts_with("Cannot read config at ")
+            assert checkout_state(root, "${t.path()}/remote.git")? == before
+            assert created_count(calls) == 1
+        }
+    }
+}
+
+test "carry: fails closed with ReleaseCommitNotFound when no commit added the release's archive" {
+    provide { std.sys.Host } {
+        provide { Child.Fixed(git_test_env()) } {
+            let t = std.r#test.TempDir.with_prefix("sis-carry-fail")?
+            defer std.r#test.TempDir.close_quiet(move t)
+            let root = release_fixture(t.path())?
+            let calls = "${t.path()}/calls"
+            let current = clikit.doc_of("{\"packages\":{\"@fixture/foo\":{\"newVersion\":\"1.0.1\",\"oldVersion\":\"1.0.0\"}},\"planHash\":\"$ZERO_HASH\",\"sourceHash\":\"$ZERO_HASH\",\"stoneIds\":[\"0001-testtest\"],\"timestamp\":\"$UNRECORDED_TIMESTAMP\"}")
+            save_config(root, [ConfigChange { path: ["currentRelease"], value: .Some(current) }])?
+            let _ = land_commit(root, [], "chore: record a release by hand")?
+            let _ = tgit(root, ["checkout", "-qb", "feature"])?
+            let before = checkout_state(root, "${t.path()}/remote.git")?
+            let run = run_pr(root, calls, false, .None, true)
+            let f = fault_of(move run.result)
+            assert f.tag == "ReleaseCommitNotFound"
+            assert f.message == "Cannot find the commit that merged release $UNRECORDED_TIMESTAMP"
+            assert f.hint.contains("git fetch --unshallow origin main") && f.hint.contains("remove currentRelease from .sisyphus/config.json on main")
+            assert checkout_state(root, "${t.path()}/remote.git")? == before
+            assert calls_in(calls).is_empty()
+        }
+    }
+}
+
+test "carry: fails closed with ReleaseCommitNotFound when only a shallow boundary adds the release's archive" {
+    provide { std.sys.Host } {
+        provide { Child.Fixed(git_test_env()) } {
+            let t = std.r#test.TempDir.with_prefix("sis-carry-fail")?
+            defer std.r#test.TempDir.close_quiet(move t)
+            let root = release_fixture(t.path())?
+            let remote = "${t.path()}/remote.git"
+            let calls = "${t.path()}/calls"
+            let stale = prepare_stale_release(root, calls)?
+            let _ = land_commit(root, [("unrelated.txt", "after the release\n")], "ci: change an unrelated file again")?
+            let clone = clone_origin(remote, "${t.path()}/shallow", ["--depth", "1"])?
+            let origin = tgit(remote, ["for-each-ref", "--format=%(refname) %(objectname)"])?
+            let run = run_pr(clone, calls, false, .None, true)
+            let f = fault_of(move run.result)
+            assert f.tag == "ReleaseCommitNotFound"
+            assert f.message == "Cannot find the commit that merged release ${stale.timestamp}"
+            assert f.hint.contains("git fetch --unshallow origin main")
+            assert tgit(clone, ["branch", "--show-current"])? == "main"
+            assert tgit(clone, ["status", "--porcelain", "--untracked-files=all"])? == ""
+            assert tgit(remote, ["for-each-ref", "--format=%(refname) %(objectname)"])? == origin
+        }
+    }
+}
+
+test "carry: names dropping the unpublished release when its stones reference a package that is gone" {
+    provide { std.sys.Host } {
+        provide { Child.Fixed(git_test_env()) } {
+            let t = std.r#test.TempDir.with_prefix("sis-carry-fail")?
+            defer std.r#test.TempDir.close_quiet(move t)
+            let root = release_fixture(t.path())?
+            let calls = "${t.path()}/calls"
+            let stale = prepare_stale_release(root, calls)?
+            let _ = tgit(root, ["rm", "-rq", "packages/foo"])?
+            let _ = land_commit(root, [], "refactor: remove foo")?
+            let run = run_pr(root, calls, false, .None, true)
+            let f = fault_of(move run.result)
+            assert f.message == "Pending stones reference unknown packages: @fixture/foo"
+            assert f.hint == "Remove or update the stale stones before creating a release PR, or remove currentRelease from .sisyphus/config.json on the base branch to drop the unpublished release ${stale.timestamp}"
+            assert tgit(root, ["branch", "--show-current"])? == "main"
+            assert tgit(root, ["status", "--porcelain", "--untracked-files=all"])? == ""
+        }
+    }
+}
+
+test "carry: a carried stone that is also pending keeps the pending file and the stones generated later are numbered after it" {
+    provide { std.sys.Host } {
+        provide { Child.Fixed(git_test_env()) } {
+            let t = std.r#test.TempDir.with_prefix("sis-carry-clash")?
+            defer std.r#test.TempDir.close_quiet(move t)
+            let root = release_fixture(t.path())?
+            let calls = "${t.path()}/calls"
+            let stale = prepare_stale_release(root, calls)?
+            let _ = land_commit(root, [(".sisyphus/stones/0001-testtest.json", "{\"id\":\"0001-testtest\",\"message\":\"pending again\",\"patch\":[\"@fixture/foo\"]}\n")], "chore: add the stone again")?
+            let _ = land_commit(root, [(FIX_FILE, "export const fixed = true;\n")], "fix: repair foo")?
+            let run = run_pr(root, calls, false, .None, true)
+            assert run.log.contains("Carried stones already pending: 0001-testtest; keeping the pending files")
+            let result = result_of(run)
+            assert carried_of(result).commit == stale.commit
+            assert result.stones.len() == 2 && result.stones[0] == "0001-testtest" && result.stones[1].starts_with("0002-")
+            let current: std.json.Value = field(config_at(root, RELEASE_BRANCH)?, "currentRelease") ?? std.json.Value.Null
+            assert strs_field(current, "stoneIds") == result.stones
+            let archived = tgit(root, ["show", "$RELEASE_BRANCH:.sisyphus/released/${str_field(current, "timestamp")}/0001-testtest.json"])?
+            assert str_field(clikit.doc_of(archived), "message") == "pending again"
+        }
+    }
+}

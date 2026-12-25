@@ -1,0 +1,208 @@
+namespace sisyphus
+
+/// `resume_release` in `root` with the default configuration.
+priv fn resume_run(root: str, own: OwnProcess) -> Result<ResumeResult, clikit.Fault> needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Random, std.sys.Clock, Child } {
+    try resume_release(Config {}, root, false, own)
+}
+
+/// What resuming in `root` gave: `ok`, or `<message> | <hint>`.
+priv fn resume_outcome(root: str, own: OwnProcess) -> str needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Random, std.sys.Clock, Child } {
+    match resume_run(root, own) {
+        .Ok(_) => "ok",
+        .Err(f) => "${f.message} | ${f.hint}",
+    }
+}
+
+/// A workspace in `dir/repo` whose `main` is pushed to the bare `dir/remote.git`, with hooks
+/// read from `.git/no-hooks`; its root.
+priv fn pushed_workspace(dir: str) -> str needs { std.sys.Fs, std.sys.Process, Child } fails { clikit.Fault, std.sys.IoError } {
+    let root = publish_workspace(dir)?
+    let remote = bare_remote(std.path.join(dir, "remote.git"))?
+    let _ = tgit(root, ["config", "core.hooksPath", "$root/.git/no-hooks"])?
+    let _ = tgit(root, ["remote", "add", "origin", remote])?
+    let _ = tgit(root, ["push", "-q", "-u", "origin", "main"])?
+    root
+}
+
+@timeout(ms: 600000)
+test "resume: finds no release without a ledger and finalises a completed ledger from another HEAD" {
+    provide { std.sys.Host } {
+        provide { Child.Fixed(git_test_env()) } {
+            let t = std.r#test.TempDir.with_prefix("sis-resume-completed")?
+            defer std.r#test.TempDir.close_quiet(move t)
+            let own = own_process()?
+            let s = pushing_release(t.path(), own)?
+            let root = session_root(mut s)?
+            let fresh = std.path.join(t.path(), "fresh")
+            put(std.path.join(fresh, "README.md"), "fresh\n")?
+            init_repo(fresh)?
+            assert resume_outcome(fresh, own) == "No incomplete release found | Run sis roll to start a release"
+            push_step(mut s)?
+            let active = ledger_active_path(s.ledger)
+            put(active, file_text(active).replace("\"phase\": \"external\"", "\"phase\": \"completed\""))?
+            let _ = tgit(root, ["commit", "-q", "--allow-empty", "--no-verify", "-m", "later"])?
+            let .Ok(result) = resume_run(root, own) else { fail clikit.fault("Expected", "a finalised release", "") }
+            let .Some(done) = result.ledger else { fail clikit.fault("Expected", "the finalised ledger", "") }
+            assert done.phase is .Completed && result.packages.len() == 2 && result.stones.len() == 1
+            assert result.stones[0].id == "0001-release" && result.warnings.is_empty()
+            assert load_active_ledger(root, own, false)?.is_none()
+        }
+    }
+}
+
+@timeout(ms: 600000)
+test "resume: recovers an unrecorded release commit, pushes it and completes, refusing what it cannot prove" {
+    provide { std.sys.Host } {
+        provide { Child.Fixed(git_test_env()) } {
+            let t = std.r#test.TempDir.with_prefix("sis-resume-recover")?
+            defer std.r#test.TempDir.close_quiet(move t)
+            let own = own_process()?
+            let root = pushed_workspace(t.path())?
+            let remote = std.path.join(t.path(), "remote.git")
+            let s = publish_session(root, ReleaseOptions { changelog: false, push: true }, BuildConfig {}, own)
+            initialize_step(mut s, false)?
+            let id = s.ledger.value.id.clone()
+            assert resume_outcome(root, own).starts_with("Release $id stopped before its expected release tree was recorded | ")
+            let _ = tgit(root, ["add", "-A"])?
+            set_expected_release_tree(mut s.ledger, tgit(root, ["write-tree"])?) catch {
+                LedgerConflict { message } => fail no_conflict(LedgerConflict { message }),
+                _ => ?,
+            }
+            assert resume_outcome(root, own).starts_with("Release $id stopped before its release commit was created | ")
+            assert load_active_ledger(root, own, false)?.is_some()
+            let fresh = publish_session(root, ReleaseOptions { changelog: false, push: true }, BuildConfig {}, own)
+            let _ = std.sys.Fs.remove_tree(std.path.join(root, ".git/sisyphus"))?
+            initialize_step(mut fresh, false)?
+            let release = bump_and_commit(mut fresh, true)?
+            let .Ok(result) = resume_run(root, own) else { fail clikit.fault("Expected", "a resumed release", resume_outcome(root, own)) }
+            let .Some(done) = result.ledger else { fail clikit.fault("Expected", "the completed ledger", "") }
+            assert done.release_commit == .Some(release.clone()) && done.phase is .Completed
+            assert tgit(remote, ["rev-parse", "refs/heads/main"])? == release
+            assert tgit(remote, ["rev-parse", "refs/tags/$PUBLIC_PKG@1.0.1"])? == release
+            assert tgit(root, ["rev-parse", "refs/tags/$PRIVATE_PKG@1.0.1"])? == release
+            assert load_active_ledger(root, own, false)?.is_none()
+        }
+    }
+}
+
+@timeout(ms: 600000)
+test "resume: checks a base HEAD out, recreates tags, retries a rejected push and reports an unreleased run lock" {
+    provide { std.sys.Host } {
+        provide { Child.Fixed(git_test_env()) } {
+            let t = std.r#test.TempDir.with_prefix("sis-resume-push")?
+            defer std.r#test.TempDir.close_quiet(move t)
+            let own = own_process()?
+            let s = pushing_release(t.path(), own)?
+            let root = session_root(mut s)?
+            let remote = std.path.join(t.path(), "remote.git")
+            let release = tgit(root, ["rev-parse", "HEAD"])?
+            let base = s.ledger.value.base_commit.clone()
+            let _ = tgit(root, ["tag", "-d", "$PUBLIC_PKG@1.0.1"])?
+            let _ = tgit(root, ["checkout", "-q", "--detach", base.clone()])?
+            install_hook(root, "pre-push", "echo refused by fixture >&2\nexit 1")?
+            let refused = resume_run(root, own)
+            let .Err(f) = refused else { fail clikit.fault("Expected", "a refused push", "") }
+            assert f.tag == PUSH_NOT_APPLIED
+            assert tgit(root, ["rev-parse", "HEAD"])? == release
+            assert tgit(root, ["rev-parse", "refs/tags/$PUBLIC_PKG@1.0.1"])? == release
+            assert push_state(root, own)? == "pending"
+            assert tgit(remote, ["rev-parse", "refs/heads/main"])? == base
+            let lock = run_lock_path(root)?
+            install_hook(root, "pre-push", "rm -f '$lock'\nexit 0")?
+            let .Ok(result) = resume_run(root, own) else { fail clikit.fault("Expected", "a resumed push", resume_outcome(root, own)) }
+            assert tgit(remote, ["rev-parse", "refs/heads/main"])? == release
+            assert tgit(remote, ["rev-parse", "refs/tags/$PRIVATE_PKG@1.0.1"])? == release
+            assert load_active_ledger(root, own, false)?.is_none()
+            assert result.warnings.len() == 1 && result.warnings[0].starts_with("Could not release the release run lock at $lock: ")
+        }
+    }
+}
+
+@timeout(ms: 600000)
+test "resume: refuses while another process holds the run lock and gives the lock back after a run" {
+    provide { std.sys.Host } {
+        provide { Child.Fixed(git_test_env()) } {
+            let t = std.r#test.TempDir.with_prefix("sis-resume-lock")?
+            defer std.r#test.TempDir.close_quiet(move t)
+            let own = own_process()?
+            let root = publish_workspace(t.path())?
+            let lock = run_lock_path(root)?
+            std.sys.Fs.make_dir_all(std.path.parent(lock) ?? root)?
+            let started: str = own.started_at ?? ""
+            plant_lock(lock, metadata_of(own.pid, own.hostname, started))?
+            assert resume_outcome(root, own).starts_with("Another release is running in this repository | ")
+            for e in entries_in(std.path.parent(lock) ?? root) {
+                if e.starts_with(RUN_LOCK_FILE) { std.sys.Fs.remove(std.path.join(std.path.parent(lock) ?? root, e))? }
+            }
+            assert resume_outcome(root, own) == "No incomplete release found | Run sis roll to start a release"
+            assert resume_outcome(root, own) == "No incomplete release found | Run sis roll to start a release"
+            assert !(std.sys.Fs.exists(lock)?)
+        }
+    }
+}
+
+@timeout(ms: 900000)
+test "resume: publishes a missing artifact from clean sources and keeps an unconfirmed publication started" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("sis-resume-npm")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        provide { Child.Fixed(git_test_env()) } {
+            let (registry, server) = start_publish_registry(t.path(), "publish", "{}")?
+            defer stop_fake_registry(move server)
+            provide { Child.Fixed(npm_publish_env(t.path(), registry.url)?) } {
+                let own = own_process()?
+                let root = publish_workspace(std.path.join(t.path(), "a"))?
+                let s = npm_release(root, BuildConfig {}, own)?
+                let metadata = std.path.join(root, "package.json")
+                put(metadata, file_text(metadata).replace("\"1.3.0\"", "\"2.0.0\""))?
+                assert resume_outcome(root, own).starts_with("Release source path differs from the Git index: package.json | ")
+                assert npm_state(root, own, PUBLIC_PKG)? == "pending"
+                assert active_ledger(root, own, false)?.value.artifacts.is_empty()
+                let _ = tgit(root, ["checkout", "-q", "--", "package.json"])?
+                assert resume_outcome(root, own) == "ok"
+                assert uploads(registry) == PUBLIC_PKG
+                assert load_active_ledger(root, own, false)?.is_none()
+                let other = publish_workspace(std.path.join(t.path(), "b"))?
+                let started = started_publication(other, own)?
+                assert started.ledger.value.phase is .External
+                put(registry.mode, "unavailable")?
+                let kept = resume_outcome(other, own)
+                assert kept.contains("did not confirm whether it exists")
+                assert !kept.starts_with("Release incomplete")
+                assert npm_state(other, own, PUBLIC_PKG)? == "started"
+                put(registry.mode, "publish")?
+                put(registry.docs, "{}")?
+                assert resume_outcome(other, own) == "ok"
+                assert uploads(registry) == "$PUBLIC_PKG,$PUBLIC_PKG"
+                assert load_active_ledger(other, own, false)?.is_none()
+                assert s.has_ledger
+            }
+        }
+    }
+}
+
+test "resume: wraps unexpected failures after the boundary and passes refusals through" {
+    provide { std.sys.Host } {
+      provide { Child.Fixed(git_test_env()) } {
+        let own = own_process()?
+        let s = publish_session("/nonexistent", ReleaseOptions {}, BuildConfig {}, own)
+        let git = clikit.Fault { tag: GIT_TAG, message: "Could not run git push", hint: "Install git" }
+        let conflict = conflict_fault(LedgerConflict { message: "Release ledger changed" })
+        let refusal = clikit.Fault { tag: EXIT_TAG, message: "Remote changed", hint: "Inspect it" }
+        assert resume_failure(s, git).message == "Could not run git push"
+        s.irreversible = .Some("remote push")
+        for f in [git.clone(), conflict.clone(), clikit.Fault { tag: PROVIDER_REQUEST_FAILED, message: "HTTP 502" }] {
+            let wrapped = resume_failure(s, f)
+            assert wrapped.tag == EXIT_TAG && wrapped.message == "Release incomplete after remote push began"
+            assert wrapped.hint == INCOMPLETE_HINT && wrapped.causes[0] == f.message
+        }
+        assert resume_failure(s, refusal).message == "Remote changed"
+        for tag in ["Error", "AggregateError", "TypeError", "SyntaxError", LEDGER_ERROR_TAG, GIT_TAG, PROVIDER_REQUEST_FAILED] {
+            assert !is_reconcile_refusal(clikit.Fault { tag: tag.clone(), message: "x" })
+        }
+        for tag in [EXIT_TAG, PUSH_NOT_APPLIED, "ReleaseCommitNotFound", RELEASE_SOURCE_CHANGED_TAG, RELEASE_LEDGER_CHANGED] {
+            assert is_reconcile_refusal(clikit.Fault { tag: tag.clone(), message: "x" })
+        }
+      }
+    }
+}

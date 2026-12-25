@@ -1,0 +1,172 @@
+=== sis version --from-commits --dry-run --json
+exit 0
+{
+  "dryRun": true,
+  "stones": [
+    {
+      "major": [
+        "c"
+      ],
+      "commits": [
+        {
+          "body": "BREAKING CHANGE: c changed",
+          "hash": "<hash 1>",
+          "message": "break c",
+          "packages": [
+            "c"
+          ],
+          "subject": "feat!: break c",
+          "type": "feat"
+        }
+      ],
+      "message": "Breaking changes"
+    },
+    {
+      "minor": [
+        "a"
+      ],
+      "commits": [
+        {
+          "hash": "<hash 2>",
+          "message": "add a",
+          "packages": [
+            "a"
+          ],
+          "scope": "a",
+          "subject": "feat(a): add a",
+          "type": "feat"
+        }
+      ],
+      "dependency": [
+        "b"
+      ],
+      "message": "Features"
+    },
+    {
+      "patch": [
+        "b"
+      ],
+      "commits": [
+        {
+          "hash": "<hash 3>",
+          "message": "repair b",
+          "packages": [
+            "b"
+          ],
+          "subject": "fix: repair b",
+          "type": "fix"
+        }
+      ],
+      "message": "Bug fixes"
+    }
+  ]
+}
+
+=== sis version --from-commits --dry-run --filter a --tag beta --json
+exit 0
+{
+  "dryRun": true,
+  "stones": [
+    {
+      "minor": [
+        "a"
+      ],
+      "commits": [
+        {
+          "hash": "<hash 1>",
+          "message": "add a",
+          "packages": [
+            "a"
+          ],
+          "scope": "a",
+          "subject": "feat(a): add a",
+          "type": "feat"
+        }
+      ],
+      "dependency": [
+        "b"
+      ],
+      "message": "Features",
+      "tag": "beta"
+    }
+  ]
+}
+
+=== sis version --from-commits --json
+exit 0
+{
+  "dryRun": false,
+  "stones": [
+    {
+      "major": [
+        "c"
+      ],
+      "commits": [
+        {
+          "body": "BREAKING CHANGE: c changed",
+          "hash": "<hash 1>",
+          "message": "break c",
+          "packages": [
+            "c"
+          ],
+          "subject": "feat!: break c",
+          "type": "feat"
+        }
+      ],
+      "message": "Breaking changes",
+      "id": "0001-<id>"
+    },
+    {
+      "minor": [
+        "a"
+      ],
+      "commits": [
+        {
+          "hash": "<hash 2>",
+          "message": "add a",
+          "packages": [
+            "a"
+          ],
+          "scope": "a",
+          "subject": "feat(a): add a",
+          "type": "feat"
+        }
+      ],
+      "dependency": [
+        "b"
+      ],
+      "message": "Features",
+      "id": "0002-<id>"
+    },
+    {
+      "patch": [
+        "b"
+      ],
+      "commits": [
+        {
+          "hash": "<hash 3>",
+          "message": "repair b",
+          "packages": [
+            "b"
+          ],
+          "subject": "fix: repair b",
+          "type": "fix"
+        }
+      ],
+      "message": "Bug fixes",
+      "id": "0003-<id>"
+    }
+  ]
+}
+
+=== the stones
+{"commits":[{"body":"BREAKING CHANGE: c changed","hash":"<hash 1>","message":"break c","packages":["c"],"subject":"feat!: break c","type":"feat"}],"major":["c"],"message":"Breaking changes"}
+{"commits":[{"hash":"<hash 2>","message":"add a","packages":["a"],"scope":"a","subject":"feat(a): add a","type":"feat"}],"dependency":["b"],"message":"Features","minor":["a"]}
+{"commits":[{"hash":"<hash 3>","message":"repair b","packages":["b"],"subject":"fix: repair b","type":"fix"}],"message":"Bug fixes","patch":["b"]}
+=== sis version --from-commits --dry-run --json
+exit 0
+{
+  "dryRun": true,
+  "stones": []
+}
+

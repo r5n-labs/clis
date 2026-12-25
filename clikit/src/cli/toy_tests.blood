@@ -1,0 +1,94 @@
+namespace clikit
+
+@derive(cli.Command, Copy)
+priv struct ToyGlobals {
+    @cli.Command(short: "j", help: "Write one JSON document to stdout")
+    json: bool,
+}
+
+@derive(cli.Command)
+priv enum ToyCmd {
+    @cli.Command(help: "Make a thing")
+    Make {
+        @cli.Command(short: "f", help: "Overwrite")
+        force: bool,
+        @cli.Command(short: "o", value_name: "PATH", help: "Output path")
+        out: Option<str>,
+        @cli.Command(value_name: "NAME", help: "Thing name")
+        name_tag: Option<str>,
+    },
+    @cli.Command(help: "Run a program")
+    Exec {
+        @cli.Command(short: "p", value_name: "NAMES", help: "Profiles")
+        profile: Option<str>,
+        @cli.Command(positional: true, trailing_var_arg: true, allow_hyphen_values: true, value_name: "COMMAND", help: "Command")
+        command: Vec<str>,
+    },
+}
+
+/// A toy CLI
+@derive(cli.Command)
+priv struct ToyCli {
+    global: ToyGlobals,
+    cmd: ToyCmd,
+}
+
+priv fn toy_info() -> Info {
+    Info {
+        name: "toy",
+        version: "1.2.3",
+        description: "A toy CLI",
+        globals: standard_globals(),
+        commands: [
+            CommandDoc {
+                name: "make",
+                description: "Make a thing",
+                options: [
+                    OptionDoc { flag: "--force", short: "-f", description: "Overwrite" },
+                    OptionDoc { flag: "--out", short: "-o", value: "PATH", description: "Output path" },
+                    OptionDoc { flag: "--name-tag", value: "NAME", description: "Thing name" },
+                ],
+            },
+            CommandDoc {
+                name: "exec",
+                description: "Run a program",
+                json: false,
+                options: [OptionDoc { flag: "--profile", short: "-p", value: "NAMES", description: "Profiles" }],
+                positionals: [PositionalDoc { name: "COMMAND", variadic: true, description: "Command" }],
+            },
+        ],
+        exit_codes: [("0", "success"), ("2", "usage error"), ("127", "exec: not found")],
+        retired: [Retired { path: "make old", replacement: "toy make" }],
+        passthrough: "exec",
+    }
+}
+
+priv fn toy_spec() -> cli.Spec {
+    cli.with_version(cli.describe<ToyCli>("toy"), "1.2.3")
+}
+
+priv fn words(args: [str]) -> Vec<str> {
+    let all: Vec<str> = []
+    for a in args {
+        all.push(a.clone())
+    }
+    all
+}
+
+/// The usage fault the toy CLI reports for `args`, or a `NoUsageError` fault when they parse.
+priv fn toy_fault(args: [str]) -> Fault {
+    let s = toy_spec()
+    let m: cli.Matches = try { cli.matches(toy_spec(), words(args))? } catch {
+        cli.Usage { kind, .. } => {
+            if kind is .Error { err } { return parse_fault(toy_info(), s, err) }
+            return fault("NoUsageError", "", "")
+        },
+    }
+    let _: ToyCli = try { cli.Command.decode<ToyCli>(m, cli.ROOT_CMD)? } catch {
+        cli.Usage { kind, .. } => {
+            if kind is .Error { err } { return parse_fault(toy_info(), s, err) }
+            return fault("NoUsageError", "", "")
+        },
+    }
+    fault("NoUsageError", "", "")
+}

@@ -1,0 +1,100 @@
+namespace clikit
+
+priv fn stdout_of() -> str needs { std.sys.Stdio.CaptureControl } {
+    std.sys.Stdio.Capture.stdout_text() ?? "<not UTF-8>"
+}
+
+priv fn stderr_of() -> str needs { std.sys.Stdio.CaptureControl } {
+    std.sys.Stdio.Capture.stderr_text() ?? "<not UTF-8>"
+}
+
+priv fn sample_fault() -> Fault {
+    Fault { tag: "ThingFailed", message: "It failed", hint: "Fix it", code: 3, causes: ["first", "second"] }
+}
+
+test "clikit: the fault document carries _tag, message, hint, exitCode and causes" {
+    let doc = fault_json(sample_fault())
+    let text = pretty(doc)
+    assert text.ends_with("}\n")
+    assert error_field(text, "_tag") == "ThingFailed"
+    assert error_field(text, "message") == "It failed"
+    assert error_field(text, "hint") == "Fix it"
+    let .Some(e) = doc_of(text).get_view("error") else { assert false; return }
+    assert strings_at(e, "causes") == ["first", "second"]
+    let .Some(code) = e.get_view("exitCode") else { assert false; return }
+    assert code.as_u64() == .Some(3)
+    let no_hint = fault_json(fault("X", "m", ""))
+    let .Some(n) = no_hint.get_view("error") else { assert false; return }
+    assert n.get_view("hint") == .Some(std.json.Value.Null)
+}
+
+test "clikit: report_fault writes people's lines to stderr and returns the exit code" {
+    provide { std.sys.Stdio.Capture } {
+        assert report_fault(sample_fault(), false) == 3
+        assert stdout_of() == ""
+        assert stderr_of() == "error: It failed\nhint: Fix it\ncaused by: first\ncaused by: second\n"
+    }
+}
+
+test "clikit: report_fault in JSON mode adds the document on stdout" {
+    provide { std.sys.Stdio.Capture } {
+        assert report_fault(sample_fault(), true) == 3
+        assert error_field(stdout_of(), "_tag") == "ThingFailed"
+        assert stderr_of().starts_with("error: It failed\n")
+    }
+}
+
+test "clikit: a failure whose document is already written gets no second one" {
+    let f = sample_fault()
+    f.reported = true
+    provide { std.sys.Stdio.Capture } {
+        assert report_fault(f, true) == 3
+        assert stdout_of() == ""
+        assert stderr_of() == "error: It failed\nhint: Fix it\ncaused by: first\ncaused by: second\n"
+    }
+}
+
+test "clikit: a result that is no success gives its own exit code once it is written" {
+    let failed = Outcome { doc: .Null, text: "1 problem", code: 4 }
+    provide { std.sys.Stdio.Capture } {
+        assert report_outcome(failed, false) == 4
+        assert report_outcome(failed, true) == 4
+        assert stdout_of() == "1 problem\nnull\n"
+    }
+    provide { std.sys.Stdio.Full } {
+        assert report_outcome(failed, false) == STDOUT_FAILED
+    }
+}
+
+test "clikit: report_outcome writes the document, the text or the raw text" {
+    let o = std.json.object()
+    o.push("ok", .Bool { value: true })
+    let doc = o.finish()
+    provide { std.sys.Stdio.Capture } {
+        assert report_outcome(Outcome { doc: doc.clone(), text: "done" }, true) == 0
+        assert stdout_of() == "{\n  \"ok\": true\n}\n"
+    }
+    provide { std.sys.Stdio.Capture } {
+        assert report_outcome(Outcome { doc: doc.clone(), text: "done" }, false) == 0
+        assert stdout_of() == "done\n"
+    }
+    provide { std.sys.Stdio.Capture } {
+        assert report_outcome(Outcome { doc: doc.clone(), text: "A=1", raw: true }, false) == 0
+        assert stdout_of() == "A=1"
+    }
+}
+
+test "clikit: a reader that went away is success, a failed write is exit 1" {
+    provide { std.sys.Stdio.BrokenPipe } {
+        assert write_stdout("text") == 0
+    }
+    provide { std.sys.Stdio.Full } {
+        assert write_stdout("text") == STDOUT_FAILED
+    }
+}
+
+test "clikit: the JSON value helpers" {
+    assert str_json("a") == std.json.Value.Str { value: "a" }
+    assert opt_json(.Some("b")) == std.json.Value.Str { value: "b" }
+    assert opt_json(.None) == std.json.Value.Null
+}

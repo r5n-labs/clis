@@ -1,0 +1,58 @@
+# Port sisyphus to Blood: config and workspace scan
+
+## Problem
+
+Sisyphus, the monorepo versioning and release CLI, is a Bun program (`packages/sisyphus`, about 14,700 lines of TypeScript and 15,500 of tests). Every run pays Bun's start-up, it ships as a JavaScript bundle that needs Bun on the machine, and the repository is moving each CLI to a native Blood executable at the repository root (atlas went first, in `atlas/`). The owner asked for sisyphus to be rewritten in Blood with the same features and the release ledger's safety, in ten slices. This first slice lays the package down and ports the two things every command reads before it does anything: `.sisyphus/config.json` and the workspace's packages. Without them no later slice (stones, versions, roll, publish) can be written or tested.
+
+## Context
+
+- `packages/sisyphus/src/commands/config.ts`: the banditypes schema. `parseSisyphusConfig` fails on the first broken key with `<path> must be <expected>`, `_tag` `InvalidConfig` and the hint `Fix the file so it matches the schema.json shipped with @r5n/sisyphus, then run the command again` (pinned by `tests/commands/provider-config.test.ts`). `provider` is normalised (host trimmed and lower-cased, `apiUrl` through `URL` with trailing slashes removed) and `apiUrl` is refused with `github`. `requireInitialised` fails with `_tag` `NotInitialised`.
+- When a command reads the file, the strict `ConfigManager.load` (`packages/core/src/config-manager.ts`) wraps any failure of that parse, and malformed JSON, as `_tag` `ConfigError`, message `Cannot read config at <path>: <inner message>`, hint `Repair the file and try again`, with the inner message as the one cause; `tests/commands/pr-provider-host.test.ts` pins `{ _tag: "ConfigError", causes: ["provider.apiUrl is only used with GitLab"] }`. Saves (`ConfigManager.update`) take `<path>.lock`, re-read the file under it, follow a symlinked config to its target, keep the file's mode, and rewrite through `updateJson`, which keeps the existing indentation.
+- `packages/sisyphus/src/constants.ts`: `SISYPHUS_DEFAULT_CONFIG`, the defaults the file is merged over.
+- `packages/core/src/config-manager.ts` and `util/misc.ts` `deepMerge`: objects merge per key, arrays and scalars replace; malformed JSON or an array fails strictly with `_tag` `ConfigError` and `Cannot read config at <path>: <cause>`; saves go through `updateJson`, which keeps the file's formatting, and an atomic write under a file lock.
+- `packages/sisyphus/src/services/WorkspaceScanner.ts` and `src/domain/Package.ts`: the scan and the package model, with the tests in `tests/services/WorkspaceScanner.test.ts`, `tests/domain/Package.test.ts` and `tests/commands/provider-config.test.ts` as the spec.
+- The Blood atlas in the `feat/atlas-blood` worktree (`atlas/`): its `fault.blood`, `out.blood`, `scripts/test.sh` and `AGENTS.md` are the conventions this package copies, and its config reader shows how to walk a `std.json.Value` with field paths in messages.
+- Blood 0.0.19: `std.json.Value` keeps object keys in order and lets the last duplicate win (like `JSON.parse`), `std.json.encode_pretty` writes the same two-space layout as `JSON.stringify(v, null, 2)`, `std.sys.Fs` has `write_atomic`, and `std.sys.MemFs` substitutes the file system in tests.
+- Knowledge consulted:
+  - bun-1-4-5-bun-glob-3: Bun's `Glob` treats a `**` that is not a whole segment as `*`, `src/**` does not match `src` itself, and `*` matches dotfiles in `match` (used for `!` exclusions) while `scan` skips dot entries; the hand-written matcher follows all three. A slash inside a character class crosses segments in Bun; workspace patterns never put one there, so this is left as a risk.
+  - sisyphus-releases-a-package-for-any: the TypeScript sisyphus keeps releasing this repository until the Blood one is proven, so `packages/sisyphus` must not change.
+
+The whole rewrite, of which this is slice 1, is planned as one Blood package `sisyphus` at the repository root with one file per concern, each under 1000 lines: `config`, `workspace` and `glob` (this slice); `semver`, `version`, `stone`, `stones`, `commits`, `changelog` (slice 2); `updater` and `graph` (3); `git` and `runlock` (4); `plan` and `pr` (5); `ledger*`, `publish*` and `resume` (6); `provider*` (7); `cli`, `app` and the commands (8); `npm/` and `scripts/` packaging (9); release units (10). Git, npm, `gh`, `glab` and `curl` are always subprocesses; Blood's TLS is never used.
+
+## Options
+
+1. **Port the TypeScript shape one to one**: a typed `Config` struct filled from the merged JSON, plus a full rewrite of the file on save as `JSON.stringify` of that struct. Simple, but a save would reorder the user's keys and drop keys sisyphus does not know, which cli-core's `updateJson` avoids today, and writing every default into a new project's file keeps today's noisy 90-line config.
+2. **Keep the JSON document as the source of truth**: read the file into a `std.json.Value`, merge it over the default document, validate the merged document into a typed `Config` for the rest of the program, and save by setting only the changed keys inside the file's own document (inserting new keys at the end of their object) before writing it back. A new project's file holds only `$schema` and what differs from the defaults. Costs a small set of JSON helpers (`set_path`, `merge`) but keeps every file a person wrote intact and makes the default config two lines.
+3. **Move the config to TOML** (`pkg/toml`) as the "simpler config". Easier to read, but every existing repository, CI workflow and the TypeScript sisyphus read JSON, so both versions could not share a repository during the transition.
+
+For the workspace glob: (a) add `pkg/walk`'s glob as a dependency, or (b) write a small matcher for the syntax Bun's `Glob` supports in workspace patterns (`*`, `**`, `?`, `[...]`, `{a,b}`) and walk the directories ourselves. A dependency is fetched from the network on first build and brings far more than four operators.
+
+## Decision
+
+Option 2, with a hand-written glob (b). The JSON document stays the source of truth on disk, so saves change only what a command set, unknown keys survive, and `init` can write a minimal file that both the TypeScript and Blood versions read the same way, because both merge over the same defaults. The typed `Config` struct gives the later slices plain fields. The glob is about 150 lines, has no dependency and is tested directly.
+
+Details:
+- `config.blood`: `default_doc()` builds the TypeScript defaults as a `std.json.Value`. `parse_config(merged)` validates into `Config` in the TypeScript schema's key order and fails with `InvalidConfig` and `<path> must be <expected>` exactly as `parseSisyphusConfig` does; that is AC-2's validation, tested directly like `provider-config.test.ts` does. `load_config(root)` reads `<root>/.sisyphus/config.json`, merges it over the defaults and parses it, and, like cli-core, reports any failure of the file (malformed JSON, not an object, or a broken key) as `ConfigError`, `Cannot read config at <path>: <inner message>`, hint `Repair the file and try again`, with the inner message as the cause, so the document a workflow sees is the TypeScript one. A missing file gives the defaults. `plugins`, `scripts`, `stones` and `changelog.template` are not validated or kept in `Config` because nothing uses them.
+- Saving: `save_config(root, changes)` takes `ConfigChange { path, value: Option<Value> }`, where `.None` removes the key (which `init --default --force` needs in slice 8 to drop `provider` and unknown keys). Under an exclusive `flock` on `<path>.lock` (`std.sys.Fs.with_lock`) it re-reads the file, applies the changes to the file's own document (or to `{ "$schema" }` for a new file, skipping values equal to the default), and writes it with `std.sys.Fs.write_atomic` to the symlink's target when the config is a symlink (`std.sys.Fs.resolve`). The output is two-space JSON: unlike `updateJson` it does not keep a file's own indentation, and `write_atomic` does not keep a custom file mode; both are listed in `docs/changes-from-ts.md`.
+- `workspace.blood`: `scan(root, filter, single)` returns `Workspace { packages: Vec<Package>, names: Vec<str> }`. The matches of every positive pattern are de-duplicated and the union is sorted once by path, so the order does not depend on the order of the patterns (tested with `["tools", "packages/*"]`); a duplicate name fails naming both paths. `glob.blood` holds `glob_match(pattern, path, dot)` and the directory walk: the walk never enters `node_modules` and, like `scan`, never matches entries starting with `.`, while `!` exclusions match with `dot` on, like Bun's `match`; a `**` that is not a whole segment acts as `*`, and `dir/**` does not match `dir` itself.
+- Tests: `config_tests.blood` (prefix `config:`) and `workspace_tests.blood` (prefix `workspace:`) run in process under `std.sys.MemFs`, and a few spawn nothing; later slices add the binary.
+
+## Acceptance criteria
+
+- AC-1: `sisyphus/` is a Blood 0.0.19 package laid out like the Blood atlas (fault, out, test script, ignore file, AGENTS.md) and `blood check` and `blood lint` report nothing.
+- AC-2: reading the config merges the file over the TypeScript defaults like `deepMerge`, validates every key with the TypeScript messages and tags, normalises and refuses `provider` like the TypeScript schema, and ignores the unused keys.
+- AC-3: saving changes only the keys a command sets, keeps key order and unknown keys, writes two-space JSON atomically, writes a minimal file for a new project, and `require_initialised` fails with `NotInitialised`.
+- AC-4: the workspace scan reads `workspaces` like the TypeScript scanner, supports Bun's glob syntax with negation, never enters `node_modules`, refuses duplicate names, orders packages by path, filters by substring, supports single mode, and records name, version, privacy, path and `workspace:` dependencies by section.
+- AC-5: `sisyphus/docs/changes-from-ts.md` lists every deliberate difference so far with its reason.
+
+## Scope
+
+Adds `sisyphus/` only: `package.blood`, `main.blood` (a placeholder entry until the CLI slice), `fault.blood`, `out.blood`, `jsonx.blood` (JSON helpers), `config.blood`, `glob.blood`, `workspace.blood`, their `*_tests.blood`, `scripts/test.sh`, `.gitignore`, `.gitattributes`, `AGENTS.md` and `docs/changes-from-ts.md`. It leaves `packages/sisyphus`, `packages/core`, the root `package.json` workspaces, CI and every other package alone. No command, Git or npm call is ported here.
+
+## Risks and open questions
+
+- `std.json` keeps a number's text, so `1e3` is written back as `1e3` where `JSON.stringify` would write `1000`. Only `release.npmVisibilityTimeout` is numeric, so this is accepted.
+- `URL` normalisation in the TypeScript `apiUrl` check also resolves `..` segments and percent-encoding; the Blood check covers scheme, credentials, query, fragment, host case and trailing slashes only, which covers every configuration in the tests and docs.
+- Bun's `Glob` treats some rare syntax (`\` escapes, extglobs, a slash inside a character class) that workspace patterns do not use; those are out of scope.
+- Saves are serialised with `flock` on `<path>.lock` instead of cli-core's lock file with a pid, so a Blood run and a TypeScript run saving the same config at the same moment do not exclude each other; that can only happen during the transition and is listed as a risk, not fixed.
+- The minimal config is a behaviour change for `init` (slice 8), recorded in `docs/changes-from-ts.md`; a person reading the file sees fewer keys, and the defaults stay documented in the schema and docs.

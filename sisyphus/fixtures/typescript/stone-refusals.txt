@@ -1,0 +1,192 @@
+=== sis stone --json
+exit 1
+{
+  "error": {
+    "_tag": "NotInitialised",
+    "message": "No Sisyphus config found at <dir>/.sisyphus/config.json",
+    "hint": "Run 'sis init' in the project root first",
+    "exitCode": 1,
+    "causes": []
+  }
+}
+
+=== sis stone x x --json
+exit 2
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "Stone id given twice: x",
+    "hint": "Pass each stone id once",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+=== sis stone --verbose --delete --json
+exit 2
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "--verbose cannot be combined with --delete",
+    "hint": "--verbose only adds descriptions to the list of pending stones: run \"sis stone --verbose\"",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+=== sis stone 0001-aaaaaaaa --verbose --json
+exit 2
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "--verbose cannot be combined with stone ids",
+    "hint": "--verbose only adds descriptions to the list of pending stones: run \"sis stone --verbose\"",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+=== sis stone 0001-aaaaaaaa -m "  " --json
+exit 2
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "--message cannot be blank",
+    "hint": "Pass the new stone message as --message <text>",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+=== sis stone 0001-aaaaaaaa 0002-bbbbbbbb --json
+exit 2
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "Several stone ids need --merge or --delete: 0001-aaaaaaaa, 0002-bbbbbbbb",
+    "hint": "Pass one id to show or edit it, or add --merge or --delete. Run \"sis stone --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+=== sis stone 0001-aaaaaaaa --merge -m "feat: m" --json
+exit 2
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "--merge needs at least 2 stone ids, got 1",
+    "hint": "Pass the stones to merge, for example \"sis stone <id> <id> --merge --message <text>\"",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+=== sis stone 0001-aaaaaaaa 0002-bbbbbbbb --merge --json
+exit 2
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "--merge needs --message outside a terminal",
+    "hint": "Pass the merged stone's message as --message <text>",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+=== sis stone --merge --json
+exit 2
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "--merge needs stone ids outside a terminal",
+    "hint": "Pass the ids, for example \"sis stone <id> --merge\"; list them with \"sis stone\"",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+=== sis stone --delete --json
+exit 2
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "--delete needs stone ids outside a terminal",
+    "hint": "Pass the ids, for example \"sis stone <id> --delete\"; list them with \"sis stone\"",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+=== sis stone --delete -m x --json
+exit 2
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "--message cannot be combined with --delete alone",
+    "hint": "Add --merge to merge the stones under the new message before deleting the originals",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+=== sis stone --message x --json
+exit 2
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "--message needs stone ids outside a terminal",
+    "hint": "Pass the ids, for example \"sis stone <id> --message <text>\"; list them with \"sis stone\"",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+=== sis stone 0001-aaaaaaaa 0002-bbbbbbbb --delete -m x --json
+exit 2
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "--message cannot be combined with --delete alone",
+    "hint": "Add --merge to merge the stones under the new message before deleting the originals",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+=== sis stone 0009-zzzzzzzz --json
+exit 1
+{
+  "error": {
+    "_tag": "StoneNotFound",
+    "message": "Stone not found: 0009-zzzzzzzz",
+    "hint": "Run 'sis stone' to list the pending stones",
+    "exitCode": 1,
+    "causes": []
+  }
+}
+
+=== sis stone 0009-zzzzzzzz 0008-yyyyyyyy --delete --json
+exit 1
+{
+  "error": {
+    "_tag": "StoneNotFound",
+    "message": "Stones not found: 0009-zzzzzzzz, 0008-yyyyyyyy",
+    "hint": "Run 'sis stone' to list the pending stones",
+    "exitCode": 1,
+    "causes": []
+  }
+}
+
+=== sis stone ../escape -m x --json
+exit 1
+{
+  "error": {
+    "_tag": "StoneNotFound",
+    "message": "Stone not found: ../escape",
+    "hint": "Run 'sis stone' to list the pending stones",
+    "exitCode": 1,
+    "causes": []
+  }
+}
+

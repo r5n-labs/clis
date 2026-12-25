@@ -18,7 +18,7 @@ import {
 import { type SleepFacts, sleepDue } from "./sleep-due";
 import { carryOutLogged, pruneLedger, withSleepLock, withWarnings, writeLedger } from "./sleep-ledger";
 import type { ArchiveReason, PrunedJournal } from "./sleep-ledger-types";
-import { creditedUses, doneTasks } from "./sleep-usage";
+import { builtContextPack, creditedUses, doneTasks } from "./sleep-usage";
 import {
   contextIds,
   listKnowledge,
@@ -86,7 +86,8 @@ export async function readSleepFacts(root: string, options: FactsOptions = {}): 
   const config = readConfig(root);
   const state = await stateDirectory(root);
   const { tasks } = storedTasks(root, config);
-  const active = activeEntries(knowledgeEntries(root));
+  const entries = knowledgeEntries(root);
+  const active = activeEntries(entries);
   const candidates =
     options.candidates === false
       ? { clusters: [], decisions: [], notes: [] }
@@ -101,7 +102,12 @@ export async function readSleepFacts(root: string, options: FactsOptions = {}): 
       .sort(compareStrings),
     maxBytes: config.knowledge.maxBytes,
     notes: candidates.notes.length,
+    stale: staleEntries(new Map(entries), consolidateJournals(state, tasks).tasks, config),
   };
+}
+
+function staleEntries(entries: Map<string, KnowledgeEntry>, tasks: readonly Task[], config: AriConfig): number {
+  return deduplicate(entries).length + decay(entries, tasks, config).length;
 }
 
 export async function sleepWhenPending(root: string): Promise<SleepReport | null> {
@@ -209,7 +215,7 @@ function isExactDuplicate(original: KnowledgeEntry, entry: KnowledgeEntry): bool
 }
 
 function decay(entries: Map<string, KnowledgeEntry>, tasks: readonly Task[], config: AriConfig): ArchivedEntry[] {
-  const window = doneTasks(tasks).slice(0, config.knowledge.decayAfterTasks);
+  const window = doneTasks(tasks).filter(builtContextPack).slice(0, config.knowledge.decayAfterTasks);
   if (window.length < config.knowledge.decayAfterTasks) return [];
   const used = new Set(window.flatMap((task) => creditedUses(task, entries)));
   const oldest = window.map((task) => dateOf(task.record.history[0]?.at ?? "")).sort(compareStrings)[0] ?? "";

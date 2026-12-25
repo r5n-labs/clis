@@ -1,0 +1,214 @@
+namespace sisyphus
+
+/// The largest integer JavaScript represents exactly (`Number.MAX_SAFE_INTEGER`): a version part
+/// above it is refused, as `parseSemver` refuses it.
+pub const MAX_SAFE_INTEGER: u64 = 9007199254740991
+priv const MAX_SAFE_DIGITS: u64 = 16
+pub const CANONICAL_PRERELEASE_LENGTH: u64 = 2
+
+/// One dot-separated prerelease identifier: a number, or text with a letter or hyphen.
+@derive(Eq)
+pub enum Ident {
+    Num(u64),
+    Text(str),
+}
+
+/// A semantic version: core numbers, prerelease identifiers and build metadata.
+@derive(Eq)
+pub struct Semver {
+    pub major: u64
+    pub minor: u64
+    pub patch: u64
+    pub pre: Vec<Ident> = []
+    pub build: Vec<str> = []
+}
+
+@derive(Copy, Eq)
+pub enum Release {
+    Major,
+    Minor,
+    Patch,
+}
+
+priv fn is_letter(b: u8) -> bool {
+    (b >= 'a' && b <= 'z') || (b >= 'A' && b <= 'Z')
+}
+
+priv fn is_ident_byte(b: u8) -> bool {
+    is_digit(b) || is_letter(b) || b == '-'
+}
+
+priv fn all_digits(text: str) -> bool {
+    if text.is_empty() { return false }
+    for i in 0..text.len() {
+        if !is_digit(text.byte(i)) { return false }
+    }
+    true
+}
+
+/// `text` as a number of `0|[1-9]\d*` within `MAX_SAFE_INTEGER`.
+priv fn safe_number(text: str) -> Option<u64> {
+    if !all_digits(text) || text.len() > MAX_SAFE_DIGITS { return .None }
+    if text.len() > 1 && text.byte(0) == '0' { return .None }
+    let n: u64 = std.num.parse_u64(text) ?? (MAX_SAFE_INTEGER + 1)
+    if n > MAX_SAFE_INTEGER { .None } else { .Some(n) }
+}
+
+/// `text` as a prerelease identifier, `.None` when it is empty, has another character or is a
+/// number with a leading zero.
+priv fn parse_ident(text: str) -> Option<Ident> {
+    if text.is_empty() { return .None }
+    for i in 0..text.len() {
+        if !is_ident_byte(text.byte(i)) { return .None }
+    }
+    if !all_digits(text) { return .Some(Ident.Text(text.clone())) }
+    let n = safe_number(text)?
+    .Some(Ident.Num(n))
+}
+
+/// `version` parsed strictly as `MAJOR.MINOR.PATCH[-pre][+build]`, as `parseSemver` reads it.
+priv fn parse_semver(version: str) -> Option<Semver> {
+    let plus: u64 = version.find("+") ?? version.len()
+    let head: str = version[..plus].clone()
+    let build_text: str = if plus < version.len() { version[plus + 1..].clone() } else { "" }
+    if plus < version.len() && build_text.is_empty() { return .None }
+    let dash: u64 = head.find("-") ?? head.len()
+    let core: str = head[..dash].clone()
+    let pre_text: str = if dash < head.len() { head[dash + 1..].clone() } else { "" }
+    if dash < head.len() && pre_text.is_empty() { return .None }
+    let parts = core.split(".")
+    if parts.len() != 3 { return .None }
+    let major = safe_number(parts[0])?
+    let minor = safe_number(parts[1])?
+    let patch = safe_number(parts[2])?
+    let pre: Vec<Ident> = []
+    if !pre_text.is_empty() {
+        for part in pre_text.split(".") {
+            pre.push(parse_ident(part)?)
+        }
+    }
+    let build: Vec<str> = []
+    if !build_text.is_empty() {
+        for part in build_text.split(".") {
+            if part.is_empty() { return .None }
+            for i in 0..part.len() {
+                if !is_ident_byte(part.byte(i)) { return .None }
+            }
+            build.push(part.clone())
+        }
+    }
+    .Some(Semver { major, minor, patch, pre, build })
+}
+
+/// `version` parsed, or the `requireSemver` failure naming `operation`.
+priv fn require_semver(version: str, operation: str) -> Semver fails { clikit.Fault } {
+    let .Some(v) = parse_semver(version) else {
+        fail clikit.fault("Exit", "Cannot $operation: \"$version\" is not a valid version", "Set the package version to MAJOR.MINOR.PATCH (no leading \"v\") before releasing")
+    }
+    v
+}
+
+priv fn ident_text(id: Ident) -> str {
+    match id {
+        .Num(n) => "$n",
+        .Text(t) => t.clone(),
+    }
+}
+
+priv fn format_semver(v: Semver) -> str {
+    let out = "${v.major}.${v.minor}.${v.patch}"
+    if !v.pre.is_empty() {
+        let parts: Vec<str> = []
+        for id in v.pre {
+            parts.push(ident_text(id))
+        }
+        out = "$out-${join(parts, ".")}"
+    }
+    if !v.build.is_empty() { out = "$out+${join(v.build, ".")}" }
+    out
+}
+
+priv fn is_prerelease(v: Semver) -> bool {
+    !v.pre.is_empty()
+}
+
+priv fn same_core(a: Semver, b: Semver) -> bool {
+    a.major == b.major && a.minor == b.minor && a.patch == b.patch
+}
+
+priv fn core_version(major: u64, minor: u64, patch: u64) -> Semver {
+    Semver { major, minor, patch }
+}
+
+/// `v` incremented by `release`, as `incrementSemver` does: a prerelease whose lower parts are
+/// already zero keeps its core, so leaving a channel lands on the version it was heading for.
+priv fn increment(v: Semver, release: Release) -> Semver {
+    let pre = is_prerelease(v)
+    match release {
+        .Major => {
+            let keeps = pre && v.minor == 0 && v.patch == 0
+            core_version(if keeps { v.major } else { v.major + 1 }, 0, 0)
+        },
+        .Minor => {
+            let keeps = pre && v.patch == 0
+            core_version(v.major, if keeps { v.minor } else { v.minor + 1 }, 0)
+        },
+        .Patch => core_version(v.major, v.minor, if pre { v.patch } else { v.patch + 1 }),
+    }
+}
+
+/// `v` on the prerelease `<tag>.<counter>`, without build metadata.
+priv fn with_prerelease(v: Semver, tag: str, counter: u64) -> Semver {
+    Semver { major: v.major, minor: v.minor, patch: v.patch, pre: [Ident.Text(tag.clone()), Ident.Num(counter)] }
+}
+
+/// The tag of a canonical `<tag>.<number>` prerelease.
+priv fn prerelease_tag(v: Semver) -> Option<str> {
+    if v.pre.len() != CANONICAL_PRERELEASE_LENGTH { return .None }
+    match (v.pre[0], v.pre[1]) {
+        (.Text(t), .Num(_)) => .Some(t.clone()),
+        _ => .None,
+    }
+}
+
+/// The counter of a canonical `<tag>.<number>` prerelease.
+priv fn prerelease_counter(v: Semver) -> Option<u64> {
+    if v.pre.len() != CANONICAL_PRERELEASE_LENGTH { return .None }
+    match (v.pre[0], v.pre[1]) {
+        (.Text(_), .Num(n)) => .Some(n),
+        _ => .None,
+    }
+}
+
+priv fn compare_u64(a: u64, b: u64) -> i64 {
+    if a < b { -1 } else if a > b { 1 } else { 0 }
+}
+
+priv fn compare_ident(a: Ident, b: Ident) -> i64 {
+    match (a, b) {
+        (.Num(x), .Num(y)) => compare_u64(x, y),
+        (.Num(_), .Text(_)) => -1,
+        (.Text(_), .Num(_)) => 1,
+        (.Text(x), .Text(y)) => if x < y { -1 } else if x > y { 1 } else { 0 },
+    }
+}
+
+/// The semver 2.0.0 precedence of `a` against `b` (`-1`, `0` or `1`), ignoring build metadata,
+/// as `Bun.semver.order` orders valid versions.
+priv fn compare_semver(a: Semver, b: Semver) -> i64 {
+    let core = compare_u64(a.major, b.major)
+    if core != 0 { return core }
+    let minor = compare_u64(a.minor, b.minor)
+    if minor != 0 { return minor }
+    let patch = compare_u64(a.patch, b.patch)
+    if patch != 0 { return patch }
+    if a.pre.is_empty() || b.pre.is_empty() {
+        return if a.pre.is_empty() && b.pre.is_empty() { 0 } else if a.pre.is_empty() { 1 } else { -1 }
+    }
+    for i in 0..a.pre.len() {
+        if i >= b.pre.len() { return 1 }
+        let c = compare_ident(a.pre[i], b.pre[i])
+        if c != 0 { return c }
+    }
+    if a.pre.len() < b.pre.len() { -1 } else { 0 }
+}

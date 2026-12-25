@@ -1,0 +1,18 @@
+{
+  "author": "@ice-chillios",
+  "bin": { "sis": "bin/sisyphus", "sisyphus": "bin/sisyphus" },
+  "description": "Sisyphus CLI - A tool for versioning and publishing packages",
+  "files": ["bin", "schema.json"],
+  "keywords": ["cli", "monorepo", "release", "versioning", "changelog"],
+  "license": "Apache-2.0",
+  "name": "@r5n/sisyphus",
+  "optionalDependencies": {
+    "@r5n/sisyphus-darwin-arm64": "0.17.1",
+    "@r5n/sisyphus-linux-arm64": "0.17.1",
+    "@r5n/sisyphus-linux-x64": "0.17.1"
+  },
+  "os": ["darwin", "linux"],
+  "publishConfig": { "access": "public", "registry": "https://registry.npmjs.org/" },
+  "repository": { "type": "git", "url": "git+https://github.com/r5n-labs/clis.git" },
+  "version": "0.17.1"
+}

@@ -1,0 +1,32 @@
+=== an empty directory
+git init | Sisyphus releases from Git commits
+sis init | Versioning is not set up here
+=== a package.json
+git init | Sisyphus releases from Git commits
+sis init --single | Versioning is not set up here
+=== a package of the workspace
+cd ../.. | Sisyphus reads .sisyphus/config.json from the current directory
+=== a config without a baseline
+sis init | Records HEAD as the release baseline that version --from-commits needs, once the repository has a commit
+sis init --ci all --dry-run | Preview workflows that create stones and release through a pull request
+=== a baseline
+sis version | Record a change as a stone
+sis version --from-commits --dry-run | Preview stones from conventional commits since the baseline
+sis init --ci all --dry-run | Preview workflows that create stones and release through a pull request
+=== a release workflow
+sis version | Record a change as a stone
+sis version --from-commits --dry-run | Preview stones from conventional commits since the baseline
+=== one pending stone
+sis check | 1 pending stone: preview the versions it produces
+sis roll --dry-run | Check the release before rolling
+=== two pending stones
+sis check | 2 pending stones: preview the versions they produce
+sis roll --dry-run | Check the release before rolling
+=== an interrupted release
+sis roll --resume | An interrupted release is recorded in <dir>/repo/.git/sisyphus/release/active.json
+sis roll --abort | Discards the interrupted release while nothing external has happened
+sis check | 2 pending stones: preview the versions they produce
+=== a config that does not match the schema
+sis check | The config at <dir>/repo/.sisyphus/config.json does not parse or match the schema; check names the problem
+sis roll --resume | An interrupted release is recorded in <dir>/repo/.git/sisyphus/release/active.json
+sis roll --abort | Discards the interrupted release while nothing external has happened

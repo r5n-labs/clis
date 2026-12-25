@@ -8,3 +8,4 @@ export * from "./review";
 export * from "./run";
 export * from "./task";
 export * from "./uninstall";
+export * from "./update";

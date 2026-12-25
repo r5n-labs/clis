@@ -1,0 +1,220 @@
+namespace sisyphus
+
+pub const UNIT_VERSION_MISMATCH_TAG: str = "ReleaseUnitVersionMismatch"
+priv const VERSION_GROUP: u64 = 1
+priv const MISSING_VALUE: str = "missing"
+priv const PROBLEM_SEPARATOR: str = "; "
+
+/// A member manifest of a unit as read: the member, its text and the parsed document.
+priv struct MemberDocument {
+    member: UnitMember
+    text: str
+    doc: std.json.Value
+}
+
+/// A version file of a unit as read: the file, its text and the captures of each match of its
+/// pattern.
+priv struct VersionFileDocument {
+    file: UnitVersionFile
+    text: str
+    matches: Vec<Vec<Option<regex.Span>>>
+}
+
+priv struct UnitDocuments {
+    members: Vec<MemberDocument> = []
+    version_files: Vec<VersionFileDocument> = []
+}
+
+/// The matcher of a version file pattern, in multi-line mode as `VERSION_FILE_PATTERN_FLAGS`.
+priv fn version_matcher(unit: ReleaseUnit, file: UnitVersionFile) -> regex.PcreMatcher fails { clikit.Fault } {
+    regex.compile_pcre_with(file.pattern, regex.PcreOptions { multi_line: true }) catch {
+        regex.Refused { why, .. } => fail clikit.Fault { tag: EXIT_TAG, message: "Release unit ${unit.id} cannot use the version pattern of ${file.path}", hint: "Fix units.${unit.id}.versionFiles in .sisyphus/config.json", causes: [why.clone()] },
+    }
+}
+
+/// The captures of every match of `m` in `text`, as `matchAll` lists them.
+priv fn all_matches(m: regex.PcreMatcher, text: str) -> Vec<Vec<Option<regex.Span>>> {
+    let hay = std.bytes.of_str(text)
+    let out: Vec<Vec<Option<regex.Span>>> = []
+    let at: u64 = 0
+    loop {
+        if at > text.len() { break }
+        let .Some(spans) = m.captures_at(hay, at) else { break }
+        let .Some(whole) = spans[0] else { break }
+        out.push(spans.clone())
+        at = if whole.hi == whole.lo { whole.hi + 1 } else { whole.hi }
+    }
+    out
+}
+
+/// The text of capture `group` of `spans` in `text`, when it took part in the match.
+priv fn capture_text(text: str, spans: [Option<regex.Span>], group: u64) -> Option<str> {
+    if group >= spans.len() { return .None }
+    let .Some(span) = spans[group] else { return .None }
+    let captured: str = text[span.lo..span.hi].clone()
+    .Some(captured)
+}
+
+priv fn read_unit_file(root: str, unit: ReleaseUnit, path: str) -> str needs { std.sys.Fs } fails { clikit.Fault } {
+    let hint = "Restore $path or fix units.${unit.id} in .sisyphus/config.json"
+    let text: str = std.sys.Fs.read_text(std.path.join(root, path)) catch {
+        std.sys.IoError { kind, .. } => fail clikit.Fault { tag: EXIT_TAG, message: "Release unit ${unit.id} cannot read $path: ${node_error(kind, "open", path)}", hint, causes: [node_error(kind, "open", path)] },
+        std.Malformed { .. } => fail clikit.Fault { tag: EXIT_TAG, message: "Release unit ${unit.id} cannot read $path: it is not UTF-8 text", hint },
+    }
+    text
+}
+
+priv fn unit_parse_fault(unit: ReleaseUnit, path: str) -> clikit.Fault {
+    clikit.Fault { tag: EXIT_TAG, message: "Release unit ${unit.id} cannot parse $path: the file is not valid JSON", causes: ["the file is not valid JSON"] }
+}
+
+priv fn parse_unit_manifest(unit: ReleaseUnit, path: str, text: str) -> std.json.Value fails { clikit.Fault } {
+    let doc: std.json.Value = std.json.Value.parse(text) catch {
+        std.json.Bad { .. } => fail unit_parse_fault(unit, path),
+    }
+    if !is_object(doc) { fail clikit.fault(EXIT_TAG, "Release unit ${unit.id} manifest $path is not a JSON object", "") }
+    doc
+}
+
+priv fn read_unit_documents(root: str, unit: ReleaseUnit) -> UnitDocuments needs { std.sys.Fs } fails { clikit.Fault } {
+    let docs = UnitDocuments {}
+    for m in unit.members {
+        let text = read_unit_file(root, unit, m.file)?
+        docs.members.push(MemberDocument { member: m.clone(), doc: parse_unit_manifest(unit, m.file, text)?, text })
+    }
+    for f in unit.version_files {
+        let text = read_unit_file(root, unit, f.path)?
+        let matches = all_matches(version_matcher(unit, f)?, text)
+        docs.version_files.push(VersionFileDocument { file: f.clone(), text, matches })
+    }
+    docs
+}
+
+/// `value` as `describe` shows it: the string, or `missing` for anything else.
+priv fn described(value: Option<std.json.Value>) -> str {
+    let .Some(v) = value else { return MISSING_VALUE.clone() }
+    (v.as_str() ?? MISSING_VALUE).clone()
+}
+
+/// The names of the members of `unit`.
+priv fn unit_member_names(unit: ReleaseUnit) -> Vec<str> {
+    let out: Vec<str> = []
+    for m in unit.members {
+        out.push(m.name.clone())
+    }
+    out
+}
+
+/// Every location of `unit` that is not at `version`, as `describeProblems` words them.
+priv fn describe_unit_problems(unit: ReleaseUnit, docs: UnitDocuments, version: str) -> Vec<str> {
+    let names = unit_member_names(unit)
+    let problems: Vec<str> = []
+    for d in docs.members {
+        let current = field(d.doc, "version")
+        if !(current is .Some(.Str { value }) && value == version) { problems.push("${d.member.file} version is ${described(current)}") }
+        for kind in DEPENDENCY_KINDS {
+            let section: std.json.Value = field(d.doc, kind) ?? std.json.Value.Null
+            if !is_object(section) { continue }
+            for name in names {
+                let .Some(pin) = field(section, name) else { continue }
+                if pin is .Str { value } && value == version { continue }
+                problems.push("${d.member.file} $kind.$name is ${described(.Some(pin))}")
+            }
+        }
+    }
+    for d in docs.version_files {
+        if d.matches.len() != 1 {
+            problems.push("${d.file.path} matches its version pattern ${d.matches.len()} times")
+            continue
+        }
+        let captured = capture_text(d.text, d.matches[0], VERSION_GROUP)
+        if captured != .Some(version.clone()) {
+            let shown: str = captured ?? MISSING_VALUE
+            problems.push("${d.file.path} version is $shown")
+        }
+    }
+    problems
+}
+
+/// The locations of `unit` under `root` that are not at `version`.
+priv fn find_unit_version_problems(root: str, unit: ReleaseUnit, version: str) -> Vec<str> needs { std.sys.Fs } fails { clikit.Fault } {
+    describe_unit_problems(unit, read_unit_documents(root, unit)?, version)
+}
+
+priv fn lockstep_fault(unit: ReleaseUnit, version: str, problems: [str]) -> clikit.Fault {
+    clikit.Fault {
+        tag: UNIT_VERSION_MISMATCH_TAG,
+        message: "Release unit ${unit.id} is not in lockstep at $version: ${join(problems, PROBLEM_SEPARATOR)}",
+        hint: "Set every member, pin between members and version file of ${unit.id} to $version, then release again",
+    }
+}
+
+/// Refuses `unit` unless every member, member pin and version file is at `version`.
+priv fn assert_unit_lockstep(root: str, unit: ReleaseUnit, version: str) needs { std.sys.Fs } fails { clikit.Fault } {
+    let problems = find_unit_version_problems(root, unit, version)?
+    if !problems.is_empty() { fail lockstep_fault(unit, version, problems) }
+}
+
+/// The text recorded for `path` in `after`, or `text` when none is.
+priv fn current_text(after: [(str, str)], path: str, text: str) -> str {
+    for a in after {
+        if a.0 == path { return a.1.clone() }
+    }
+    text.clone()
+}
+
+/// Records `next` as the text of `path` in `after`, keeping its first original in `before`.
+priv fn record_text(mut before: Vec<(str, str)>, mut after: Vec<(str, str)>, path: str, original: str, next: str) {
+    if before.find_index(|b| b.0 == path).is_none() { before.push((path.clone(), original.clone())) }
+    match after.find_index(|a| a.0 == path) {
+        .Some(i) => after[i] = (path.clone(), next.clone()),
+        .None => after.push((path.clone(), next.clone())),
+    }
+}
+
+/// `text` with the one capture of `file`'s pattern set to `version`.
+priv fn replace_unit_version(unit: ReleaseUnit, file: UnitVersionFile, text: str, version: str) -> str fails { clikit.Fault } {
+    let matches = all_matches(version_matcher(unit, file)?, text)
+    let span: Option<regex.Span> = if matches.len() == 1 && matches[0].len() > VERSION_GROUP { matches[0][VERSION_GROUP] } else { .None }
+    let .Some(range) = span else {
+        fail clikit.Fault {
+            tag: UNIT_VERSION_MISMATCH_TAG,
+            message: "Release unit ${unit.id} cannot write $version into ${file.path}: its version pattern matches ${matches.len()} times after the other changes to that file",
+            hint: "Give every location in units.${unit.id}.versionFiles its own unambiguous pattern",
+        }
+    }
+    "${text[..range.lo]}$version${text[range.hi..]}"
+}
+
+/// Moves every member version, member pin and version file of `unit` from `from` to `to`, after
+/// checking they all agree on `from`, keeping each file's first original in `originals`, as
+/// `writeUnitVersion` does.
+priv fn write_unit_version(root: str, unit: ReleaseUnit, from: str, to: str, mut originals: Vec<ManifestOriginal>) needs { std.sys.Fs } fails { clikit.Fault } {
+    let docs = read_unit_documents(root, unit)?
+    let problems = describe_unit_problems(unit, docs, from)
+    if !problems.is_empty() { fail lockstep_fault(unit, from, problems) }
+    let names = unit_member_names(unit)
+    let before: Vec<(str, str)> = []
+    let after: Vec<(str, str)> = []
+    for d in docs.members {
+        let current = current_text(after, d.member.file, d.text)
+        let _ = parse_unit_manifest(unit, d.member.file, current)?
+        let next: str = set_version(set_member_pins(current, DEPENDENCY_KINDS, names, to), to) catch {
+            std.json.Bad { .. } => fail unit_parse_fault(unit, d.member.file),
+        }
+        record_text(mut before, mut after, d.member.file, d.text, next)
+    }
+    for d in docs.version_files {
+        let current = current_text(after, d.file.path, d.text)
+        let next = replace_unit_version(unit, d.file, current, to)?
+        record_text(mut before, mut after, d.file.path, d.text, next)
+    }
+    for a in after {
+        let path = std.path.join(root, a.0)
+        let original: str = current_text(before, a.0, "")
+        if originals.find_index(|o| o.file == path).is_none() { originals.push(ManifestOriginal { file: path.clone(), text: original }) }
+        std.sys.Fs.write(path, std.bytes.of_str(a.1)) catch {
+            std.sys.IoError { kind, .. } => fail writer_fault("write", a.0, kind.message()),
+        }
+    }
+}

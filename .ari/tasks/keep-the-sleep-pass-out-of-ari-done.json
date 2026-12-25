@@ -1,0 +1,410 @@
+{
+  "approvals": [],
+  "attempts": 0,
+  "base": "14f97e411350342ace9f39afefba3a2dc366e61f",
+  "contractHash": "689f7accc9c61fc935e48497f0f5596a7986f0af42478ca6b75fe6b161b1d136",
+  "evidence": [
+    {
+      "at": "2026-12-24T02:00:59.546Z",
+      "gates": [
+        {
+          "checks": [],
+          "details": [],
+          "gate": "artifact",
+          "ok": true,
+          "summary": ".ari/designs/keep-the-sleep-pass-out-of-ari-done.md has 9246 bytes, 7 required sections filled, 5 criteria traced"
+        },
+        {
+          "checks": [
+            {
+              "command": "claude -p {prompt} --tools Read,Grep,Glob --permission-mode dontAsk --strict-mcp-config --model opus",
+              "durationMs": 124556,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "review:claude",
+              "ok": true,
+              "outputSha256": "2473a085d4aaa6f725e949838c1b8bd069a12e4e29121c098df05a8bb5092fdc",
+              "outputTail": "{\"verdict\":\"pass\",\"findings\":[{\"severity\":\"minor\",\"file\":\".ari/designs/keep-the-sleep-pass-out-of-ari-done.md\",\"line\":36,\"summary\":\"The Docs bullet names only the design's Sleep section, the `ari done` and `ari memory --sleep` sections of the reference, the README's memory paragraph and the package guide. Other passages also say or imply that a pass follows a finished task: packages/ariadne/docs/design.md:511 (runs skip the automatic pass at the end of a task), packages/ariadne/docs/reference.md:980 (`ari run` prints a failed sleep pass's warning, as `ari done` does), packages/ariadne/docs/reference.md:1086 (ari skips the automatic pass of tasks that an unattended run finishes) and packages/ariadne/README.md:351 (the same). Inside the design's Sleep section, lines 328, 381 and 401 need the change as well as 324 and 330. AC-4 covers all of these, so the implementation must update them and sleep-churn.test.ts should check for them.\"},{\"severity\":\"info\",\"file\":\"packages/ariadne/tests/cli/run-resume-docs.test.ts\",\"line\":63,\"summary\":\"This locked suite requires the reference to keep the text `It takes the task over like a worker and drives it unattended: no sleep pass after `done``, and line 93 requires the design to keep `no sleep pass after `done` and no pruning of run files`. Both sentences stay true after the change, but the design does not mention the constraint. The rewrite of the `ari run` passages must keep them verbatim.\"}]}",
+              "timedOut": false
+            }
+          ],
+          "details": [
+            "minor .ari/designs/keep-the-sleep-pass-out-of-ari-done.md:36: The Docs bullet names only the design's Sleep section, the `ari done` and `ari memory --sleep` sections of the reference, the README's memory paragraph and the package guide. Other passages also say or imply that a pass follows a finished task: packages/ariadne/docs/design.md:511 (runs skip the automatic pass at the end of a task), packages/ariadne/docs/reference.md:980 (`ari run` prints a failed sleep pass's warning, as `ari done` does), packages/ariadne/docs/reference.md:1086 (ari skips the automatic pass of tasks that an unattended run finishes) and packages/ariadne/README.md:351 (the same). Inside the design's Sleep section, lines 328, 381 and 401 need the change as well as 324 and 330. AC-4 covers all of these, so the implementation must update them and sleep-churn.test.ts should check for them.",
+            "info packages/ariadne/tests/cli/run-resume-docs.test.ts:63: This locked suite requires the reference to keep the text `It takes the task over like a worker and drives it unattended: no sleep pass after `done``, and line 93 requires the design to keep `no sleep pass after `done` and no pruning of run files`. Both sentences stay true after the change, but the design does not mention the constraint. The rewrite of the `ari run` passages must keep them verbatim."
+          ],
+          "gate": "review",
+          "ok": true,
+          "summary": "the review agent claude passed the change"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "0 changed files inside the scope"
+        }
+      ],
+      "stage": "design",
+      "testHashes": {
+        "packages/ariadne/tests/cli/done-waiting.test.ts": "01821a629079b2f605eed9d0ddddadaaffa650dca21b64e4ebb2ff43a1211719",
+        "packages/ariadne/tests/cli/mcp-parity.test.ts": "912e5ddb7eededbebf40c80e7c5d1a38a514d8169ed0b9a51dfb742fbc145e0e",
+        "packages/ariadne/tests/cli/run-queue.test.ts": "4bcee5a88357fa2f02f9ae0884de002143a055939e18a790c94c389909837b32",
+        "packages/ariadne/tests/cli/run.test.ts": "802e8a92c62efaf10d7e9650e315325fef7d2174511165356564546016b5e4e2",
+        "packages/ariadne/tests/cli/workflow.test.ts": "5db647cd50bb81be1f7a1960234a073494bc508207bcf6ed0125ec5810973b8f",
+        "packages/ariadne/tests/hooks/memory-events.test.ts": "6242d1bec4ccec185218c37f84ed01990f64ad30ea720690994d1e891ad2cfe2",
+        "packages/ariadne/tests/memory/helpers.ts": "0e6b8738a314e451dfd3e1e020af5737cfca31f453f0412bcd1a5ce8b4197b51",
+        "packages/ariadne/tests/memory/memory-state-files.test.ts": "810d607461e128361fefff37ae005423389078032da737ef5a9b88f4b5fd62b8",
+        "packages/ariadne/tests/memory/sleep-ledger-growth.test.ts": "5820231b1af31016159109b394d6fd9964096da9e99520fb2750283fc43e560d",
+        "packages/ariadne/tests/memory/sleep.test.ts": "068dd8119e8f5dbac9471b37dd419f6003cdd8399b18c939d08277d3317228e3",
+        "packages/ariadne/tests/snapshots/auto.test.ts": "252d7547a7c62653d3a3d531538b607648b0cc67f9c23621ee218125cb53cd92"
+      },
+      "treeHash": "96a0a535feeec26004d459d05533a4707fd01402"
+    },
+    {
+      "at": "2026-12-24T02:27:47.317Z",
+      "gates": [
+        {
+          "checks": [],
+          "details": [],
+          "gate": "criteria",
+          "ok": true,
+          "summary": "5 criteria bound to existing checks"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun test packages/ariadne/tests/memory/sleep-churn.test.ts --timeout 60000",
+              "durationMs": 23391,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "churn",
+              "ok": true,
+              "outputSha256": "94b6b328844e8b1e12fd182d1081e6b7a616e341fd47bb8c177dc41e5b68d9a7",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n\n 5 pass\n 0 fail\n 54 expect() calls\nRan 5 tests across 1 file. [23.37s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/memory/sleep.test.ts packages/ariadne/tests/memory/memory-state-files.test.ts packages/ariadne/tests/memory/sleep-ledger-growth.test.ts packages/ariadne/tests/cli/workflow.test.ts packages/ariadne/tests/cli/run.test.ts packages/ariadne/tests/cli/run-queue.test.ts packages/ariadne/tests/cli/done-waiting.test.ts packages/ariadne/tests/cli/mcp-parity.test.ts packages/ariadne/tests/hooks/memory-events.test.ts packages/ariadne/tests/snapshots/auto.test.ts --timeout 60000",
+              "durationMs": 304772,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "updated",
+              "ok": true,
+              "outputSha256": "79b2932e6fda43452aa3e527309412b5e7d07b977862443015be0e7f4f37ca0f",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n\n 84 pass\n 0 fail\n 947 expect() calls\nRan 84 tests across 10 files. [304.75s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/hooks/sleep-on-stop.test.ts packages/ariadne/tests/memory/sleep-undo.test.ts packages/ariadne/tests/memory/sleep-rehearsal.test.ts packages/ariadne/tests/memory/sleep-due.test.ts packages/ariadne/tests/memory/sleep-dry-run.test.ts packages/ariadne/tests/memory/sleep-dedup.test.ts packages/ariadne/tests/memory/knowledge-budget.test.ts packages/ariadne/tests/cli/run-resume-docs.test.ts packages/ariadne/tests/cli/command-drift.test.ts --timeout 60000",
+              "durationMs": 108340,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "unchanged",
+              "ok": true,
+              "outputSha256": "81a205e683f73bdae7b2afa3b3dbf2bf21798b6b591e808f8361f042daa1c03b",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n\n 77 pass\n 0 fail\n 380 expect() calls\nRan 77 tests across 9 files. [108.33s]",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "checks",
+          "ok": true,
+          "summary": "3 of 3 checks passed"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun check",
+              "durationMs": 398,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[0]",
+              "ok": true,
+              "outputSha256": "9dea53758b87f73709c2b28326658f527ed65d04b568ea388e559e262d30766f",
+              "outputTail": "note: tsconfig.json has no files of its own. Checked the projects it references, like tsc -b.\n✓ No type errors in 1,641 files across 7 projects [635.60ms]",
+              "timedOut": false
+            },
+            {
+              "command": "bun biome check packages/ariadne",
+              "durationMs": 688,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[1]",
+              "ok": true,
+              "outputSha256": "2c64a0842b19967ba9db8aecf640ff3d601c7ffcfa4bbbfe49041b5ec2b935f1",
+              "outputTail": "Checked 689 files in 445ms. No fixes applied.",
+              "timedOut": false
+            },
+            {
+              "command": "bun run lint:size",
+              "durationMs": 175,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[2]",
+              "ok": true,
+              "outputSha256": "0e3c49843908a4f695e961fb3062675c9445ad66a7a56258c66e94205b8d536a",
+              "outputTail": "$ bun tools/scripts/check-file-size.ts\nChecked 1392 tracked TypeScript files; none exceeds 1000 lines.",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "invariants",
+          "ok": true,
+          "summary": "3 of 3 invariants passed"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "20 changed files inside the scope"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "locked",
+          "ok": true,
+          "summary": "9 locked files unchanged"
+        }
+      ],
+      "stage": "implement",
+      "testHashes": {
+        "packages/ariadne/tests/cli/done-waiting.test.ts": "8824fdba896c55ec0b55283b108010cccd841481e3f10500f15783acfe776a9e",
+        "packages/ariadne/tests/cli/mcp-parity.test.ts": "4fea906a2de741c0847a5b6904500a43b9b032ff7ddc9967feb2e19b5fe95d2a",
+        "packages/ariadne/tests/cli/run-queue.test.ts": "5516bfd7adcb97c7074936145bd28b288bb1688d76bdd02b442394808919f601",
+        "packages/ariadne/tests/cli/run.test.ts": "f2f8e14d912556558eaf8939bca111bd716405ed1c5e0bb891751cf8b1a494a2",
+        "packages/ariadne/tests/cli/workflow.test.ts": "7f2cb426c535daa94f5ea6d98c7f9279a89b8ec57adf514ec2061bb0b9c4dbc2",
+        "packages/ariadne/tests/hooks/memory-events.test.ts": "631b47b3a794294e298e025127ca5636f9dc94ed878f778a4d89f62390582676",
+        "packages/ariadne/tests/memory/helpers.ts": "0119e20abbe798c4e94fa3cd70919ec2db30df510150e6c16f0ef873330eda9f",
+        "packages/ariadne/tests/memory/memory-state-files.test.ts": "a4498e4c4751a721b6014371ca70e369d6d79899e30e5a782ddc1fd4823c55ae",
+        "packages/ariadne/tests/memory/sleep-churn.test.ts": "b345110b3273dde1934532b174ad7a843f9e248036d79ce573cea1112ceb3f54",
+        "packages/ariadne/tests/memory/sleep-ledger-growth.test.ts": "462be577e8a0ecb3ed445b12d980f9a353d444c30f08ad6f1b8f9051361e5811",
+        "packages/ariadne/tests/memory/sleep.test.ts": "5559917d55d95a899f25e7faac1fa7f6883eaff8e0532ff587028a5a77c49d2e",
+        "packages/ariadne/tests/snapshots/auto.test.ts": "e4cfff1ad5b765e23005a802eb0e235626be599c8a7f40a6b8a7f3794c6ff214"
+      },
+      "treeHash": "71b53d78bf53cdb84393e4f7701a2726ac0848e2"
+    },
+    {
+      "at": "2026-12-24T03:12:51.349Z",
+      "gates": [
+        {
+          "checks": [
+            {
+              "command": "claude -p {prompt} --tools Read,Grep,Glob --permission-mode dontAsk --strict-mcp-config --model opus",
+              "durationMs": 87875,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "review:claude",
+              "ok": true,
+              "outputSha256": "0d23f71f962728cef9d7df0384066d589afe66885c7a8c19aea386f6b3e0b7a7",
+              "outputTail": "{\"verdict\":\"pass\",\"findings\":[{\"severity\":\"minor\",\"file\":\"packages/ariadne/docs/design.md\",\"line\":324,\"summary\":\"AC-4 can be read as asking every page to say that the `done` result has no `sleep` key. Only docs/reference.md (line 501) says it. The design, the README and the package guide say the pass never runs inside `ari done`, but do not mention the key, and sleep-churn.test.ts checks that sentence only in the reference. Adding a short clause to the design's Sleep section would cover the stricter reading.\"},{\"severity\":\"info\",\"file\":\".ari/designs/keep-the-sleep-pass-out-of-ari-done.md\",\"line\":36,\"summary\":\"The design names the new helper `readKnowledge(task)`, but the code and the package guide call it `builtContextPack` (services/sleep-usage.ts:15). The behaviour is the same; only the name in the design is out of date.\"}]}",
+              "timedOut": false
+            }
+          ],
+          "details": [
+            "minor packages/ariadne/docs/design.md:324: AC-4 can be read as asking every page to say that the `done` result has no `sleep` key. Only docs/reference.md (line 501) says it. The design, the README and the package guide say the pass never runs inside `ari done`, but do not mention the key, and sleep-churn.test.ts checks that sentence only in the reference. Adding a short clause to the design's Sleep section would cover the stricter reading.",
+            "info .ari/designs/keep-the-sleep-pass-out-of-ari-done.md:36: The design names the new helper `readKnowledge(task)`, but the code and the package guide call it `builtContextPack` (services/sleep-usage.ts:15). The behaviour is the same; only the name in the design is out of date."
+          ],
+          "gate": "review",
+          "ok": true,
+          "summary": "the review agent claude passed the change"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun test packages/ariadne/tests/memory/sleep-churn.test.ts --timeout 60000",
+              "durationMs": 21908,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "churn",
+              "ok": true,
+              "outputSha256": "48ce887e6bcf0b7323c013a819a19350c12b40344380615bc6d11947c593bae0",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n\n 5 pass\n 0 fail\n 51 expect() calls\nRan 5 tests across 1 file. [21.89s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/memory/sleep.test.ts packages/ariadne/tests/memory/memory-state-files.test.ts packages/ariadne/tests/memory/sleep-ledger-growth.test.ts packages/ariadne/tests/cli/workflow.test.ts packages/ariadne/tests/cli/run.test.ts packages/ariadne/tests/cli/run-queue.test.ts packages/ariadne/tests/cli/done-waiting.test.ts packages/ariadne/tests/cli/mcp-parity.test.ts packages/ariadne/tests/hooks/memory-events.test.ts packages/ariadne/tests/snapshots/auto.test.ts --timeout 60000",
+              "durationMs": 411627,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "updated",
+              "ok": true,
+              "outputSha256": "9811c8866c461b574282e43c9d3a9d8e3017d645e071af681eecbb6e104a5191",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n\n 84 pass\n 0 fail\n 947 expect() calls\nRan 84 tests across 10 files. [411.59s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/hooks/sleep-on-stop.test.ts packages/ariadne/tests/memory/sleep-undo.test.ts packages/ariadne/tests/memory/sleep-rehearsal.test.ts packages/ariadne/tests/memory/sleep-due.test.ts packages/ariadne/tests/memory/sleep-dry-run.test.ts packages/ariadne/tests/memory/sleep-dedup.test.ts packages/ariadne/tests/memory/knowledge-budget.test.ts packages/ariadne/tests/cli/run-resume-docs.test.ts packages/ariadne/tests/cli/command-drift.test.ts --timeout 60000",
+              "durationMs": 139738,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "unchanged",
+              "ok": true,
+              "outputSha256": "013b28f29883cac16644bcf9b59548076725f5984154d358bbe99b3750bbf52e",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n\n 77 pass\n 0 fail\n 380 expect() calls\nRan 77 tests across 9 files. [139.71s]",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "checks",
+          "ok": true,
+          "summary": "3 of 3 checks passed"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun check",
+              "durationMs": 348,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[0]",
+              "ok": true,
+              "outputSha256": "c9fc44a13c6c12921f5b6055cb07b3276999e72f1f54ed73d2f94608ecef4675",
+              "outputTail": "note: tsconfig.json has no files of its own. Checked the projects it references, like tsc -b.\n✓ No type errors in 1,641 files across 7 projects [773.09ms]",
+              "timedOut": false
+            },
+            {
+              "command": "bun biome check packages/ariadne",
+              "durationMs": 798,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[1]",
+              "ok": true,
+              "outputSha256": "ca07974b15e0c15ebdfaab10c39adf7828f43c42ad384bc1c67cba9cc3a90831",
+              "outputTail": "Checked 689 files in 623ms. No fixes applied.",
+              "timedOut": false
+            },
+            {
+              "command": "bun run lint:size",
+              "durationMs": 192,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[2]",
+              "ok": true,
+              "outputSha256": "0e3c49843908a4f695e961fb3062675c9445ad66a7a56258c66e94205b8d536a",
+              "outputTail": "$ bun tools/scripts/check-file-size.ts\nChecked 1392 tracked TypeScript files; none exceeds 1000 lines.",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "invariants",
+          "ok": true,
+          "summary": "3 of 3 invariants passed"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "20 changed files inside the scope"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "locked",
+          "ok": true,
+          "summary": "9 locked files unchanged"
+        }
+      ],
+      "stage": "review",
+      "testHashes": {
+        "packages/ariadne/tests/cli/done-waiting.test.ts": "8824fdba896c55ec0b55283b108010cccd841481e3f10500f15783acfe776a9e",
+        "packages/ariadne/tests/cli/mcp-parity.test.ts": "4fea906a2de741c0847a5b6904500a43b9b032ff7ddc9967feb2e19b5fe95d2a",
+        "packages/ariadne/tests/cli/run-queue.test.ts": "5516bfd7adcb97c7074936145bd28b288bb1688d76bdd02b442394808919f601",
+        "packages/ariadne/tests/cli/run.test.ts": "f2f8e14d912556558eaf8939bca111bd716405ed1c5e0bb891751cf8b1a494a2",
+        "packages/ariadne/tests/cli/workflow.test.ts": "7f2cb426c535daa94f5ea6d98c7f9279a89b8ec57adf514ec2061bb0b9c4dbc2",
+        "packages/ariadne/tests/hooks/memory-events.test.ts": "631b47b3a794294e298e025127ca5636f9dc94ed878f778a4d89f62390582676",
+        "packages/ariadne/tests/memory/helpers.ts": "0119e20abbe798c4e94fa3cd70919ec2db30df510150e6c16f0ef873330eda9f",
+        "packages/ariadne/tests/memory/memory-state-files.test.ts": "a4498e4c4751a721b6014371ca70e369d6d79899e30e5a782ddc1fd4823c55ae",
+        "packages/ariadne/tests/memory/sleep-churn.test.ts": "988caaaa10ebe72d8b58b5beeb9536d07978cda138ee51d230afbd362390d164",
+        "packages/ariadne/tests/memory/sleep-ledger-growth.test.ts": "462be577e8a0ecb3ed445b12d980f9a353d444c30f08ad6f1b8f9051361e5811",
+        "packages/ariadne/tests/memory/sleep.test.ts": "5559917d55d95a899f25e7faac1fa7f6883eaff8e0532ff587028a5a77c49d2e",
+        "packages/ariadne/tests/snapshots/auto.test.ts": "e4cfff1ad5b765e23005a802eb0e235626be599c8a7f40a6b8a7f3794c6ff214"
+      },
+      "treeHash": "4228e1684096cad92124b311c11316ecb695dfad"
+    }
+  ],
+  "gatesHash": "8df452e3eacb7c84eaedfe04a1f297cb4f01dfcbb823373de3783173e1972122",
+  "history": [
+    {
+      "at": "2026-12-24T01:30:17.322Z",
+      "by": null,
+      "detail": null,
+      "stage": null,
+      "type": "created"
+    },
+    {
+      "at": "2026-12-24T01:56:15.749Z",
+      "by": null,
+      "detail": null,
+      "stage": null,
+      "type": "ready"
+    },
+    {
+      "at": "2026-12-24T01:56:16.820Z",
+      "by": null,
+      "detail": "14f97e411350342ace9f39afefba3a2dc366e61f",
+      "stage": null,
+      "type": "started"
+    },
+    {
+      "at": "2026-12-24T02:00:59.546Z",
+      "by": null,
+      "detail": null,
+      "stage": "design",
+      "type": "advanced"
+    },
+    {
+      "at": "2026-12-24T02:27:47.317Z",
+      "by": null,
+      "detail": null,
+      "stage": "implement",
+      "type": "advanced"
+    },
+    {
+      "at": "2026-12-24T03:12:51.349Z",
+      "by": null,
+      "detail": null,
+      "stage": "review",
+      "type": "done"
+    }
+  ],
+  "id": "keep-the-sleep-pass-out-of-ari-done",
+  "journalStats": {
+    "check": 5,
+    "done": 3,
+    "failedAttempts": 0,
+    "foldedDigest": 35233648224439
+  },
+  "knowledgeUsed": [],
+  "lastFailure": null,
+  "lockHashes": {
+    "packages/ariadne/tests/cli/command-drift.test.ts": "271a4a3df5ac1395367f15c6513bf2627309694778e25411946ddef05b580e2f",
+    "packages/ariadne/tests/cli/run-resume-docs.test.ts": "1f9bab11e00d661b99184078169ed7e79c29fb7ffdb9d0136ebc011acbed0785",
+    "packages/ariadne/tests/hooks/sleep-on-stop.test.ts": "1e4622fbcdaa08f1bab51c984f4fc1527a04bffd0c69360481a0e56a278e7008",
+    "packages/ariadne/tests/memory/knowledge-budget.test.ts": "aa92ca313ada8760d3591242d3d8b05794932f067e4fce52f6afeb0f8b87c04a",
+    "packages/ariadne/tests/memory/sleep-dedup.test.ts": "e4490c5e521d2d64a0a255d9b6457d103e78f018ac0a7341cddc06259f7eff48",
+    "packages/ariadne/tests/memory/sleep-dry-run.test.ts": "3727f11f4a7854e8358dc24814eb89aace1379bf652384b8ef471dfa51c585f3",
+    "packages/ariadne/tests/memory/sleep-due.test.ts": "3982a301c3bddbfb2b608c0ac3ba13ec7d0502b0c5f602a83e2cd37b8caf4388",
+    "packages/ariadne/tests/memory/sleep-rehearsal.test.ts": "82e464c76f9d647d9fd42ed7ffdfadf4597ae0471cb8034c5ee3ce7ca2ba5f2a",
+    "packages/ariadne/tests/memory/sleep-undo.test.ts": "4d47c9b488b0ee1346fe214d098f927142619a17445224d70b3cd0ea7c452a15"
+  },
+  "notes": [],
+  "question": null,
+  "stage": 2,
+  "stageTestHashes": {
+    "packages/ariadne/tests/cli/done-waiting.test.ts": "8824fdba896c55ec0b55283b108010cccd841481e3f10500f15783acfe776a9e",
+    "packages/ariadne/tests/cli/mcp-parity.test.ts": "4fea906a2de741c0847a5b6904500a43b9b032ff7ddc9967feb2e19b5fe95d2a",
+    "packages/ariadne/tests/cli/run-queue.test.ts": "5516bfd7adcb97c7074936145bd28b288bb1688d76bdd02b442394808919f601",
+    "packages/ariadne/tests/cli/run.test.ts": "f2f8e14d912556558eaf8939bca111bd716405ed1c5e0bb891751cf8b1a494a2",
+    "packages/ariadne/tests/cli/workflow.test.ts": "7f2cb426c535daa94f5ea6d98c7f9279a89b8ec57adf514ec2061bb0b9c4dbc2",
+    "packages/ariadne/tests/hooks/memory-events.test.ts": "631b47b3a794294e298e025127ca5636f9dc94ed878f778a4d89f62390582676",
+    "packages/ariadne/tests/memory/helpers.ts": "0119e20abbe798c4e94fa3cd70919ec2db30df510150e6c16f0ef873330eda9f",
+    "packages/ariadne/tests/memory/memory-state-files.test.ts": "a4498e4c4751a721b6014371ca70e369d6d79899e30e5a782ddc1fd4823c55ae",
+    "packages/ariadne/tests/memory/sleep-churn.test.ts": "988caaaa10ebe72d8b58b5beeb9536d07978cda138ee51d230afbd362390d164",
+    "packages/ariadne/tests/memory/sleep-ledger-growth.test.ts": "462be577e8a0ecb3ed445b12d980f9a353d444c30f08ad6f1b8f9051361e5811",
+    "packages/ariadne/tests/memory/sleep.test.ts": "5559917d55d95a899f25e7faac1fa7f6883eaff8e0532ff587028a5a77c49d2e",
+    "packages/ariadne/tests/snapshots/auto.test.ts": "e4cfff1ad5b765e23005a802eb0e235626be599c8a7f40a6b8a7f3794c6ff214"
+  },
+  "status": "done"
+}

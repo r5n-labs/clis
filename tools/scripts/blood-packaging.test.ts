@@ -1,0 +1,94 @@
+import { describe, expect, test } from "bun:test";
+import { existsSync, readFileSync, statSync } from "node:fs";
+import { join } from "node:path";
+
+type Manifest = {
+  bin?: Record<string, string>;
+  cpu?: string[];
+  files?: string[];
+  libc?: string[];
+  name: string;
+  optionalDependencies?: Record<string, string>;
+  os?: string[];
+  version: string;
+};
+
+const REPOSITORY_ROOT = join(import.meta.dir, "../..");
+const REFERENCE = "atlas";
+const UNITS = ["atlas", "sisyphus"];
+const BINS: Record<string, string[]> = { atlas: ["atlas"], sisyphus: ["sis", "sisyphus"] };
+const PLATFORMS = [
+  { cpu: ["arm64"], os: ["darwin"], platform: "darwin-arm64" },
+  { cpu: ["arm64"], libc: ["glibc"], os: ["linux"], platform: "linux-arm64" },
+  { cpu: ["x64"], libc: ["glibc"], os: ["linux"], platform: "linux-x64" },
+];
+const SCRIPTS = ["build-release.sh", "launcher-test.sh", "pack.sh"];
+const EXECUTABLE_BITS = 0o111;
+const SETTING = /^([a-z]+)=(.*)$/;
+const PACKAGE_VERSION = /^ *version: "([^"]+)"$/m;
+
+const read = (path: string) => readFileSync(join(REPOSITORY_ROOT, path), "utf8");
+const manifest = (path: string) => JSON.parse(read(`${path}/package.json`)) as Manifest;
+const launcherOf = (unit: string) => `${unit}/npm/${unit}/bin/${unit}`;
+
+function settingsOf(unit: string): Record<string, string> {
+  return Object.fromEntries(
+    read(`${unit}/release.conf`)
+      .trim()
+      .split("\n")
+      .map((line) => {
+        const [, key = "", value = ""] = SETTING.exec(line) ?? [];
+        return [key, value];
+      }),
+  );
+}
+
+function renamed(content: string, title: string, unit: string): string {
+  return content.replaceAll("Atlas", title).replaceAll(REFERENCE, unit);
+}
+
+describe.each(UNITS)("the npm packaging of %s", (unit) => {
+  const settings = settingsOf(unit);
+  const launcher = manifest(`${unit}/npm/${unit}`);
+
+  test("has the settings that the shared scripts read, for files that exist", () => {
+    expect(Object.keys(settings).sort()).toEqual(["bin", "budget", "extras", "readme", "reports", "title"]);
+    expect(settings.bin).toBe(unit);
+    for (const file of [settings.readme, ...(settings.extras ?? "").split(" ")].filter(Boolean))
+      expect(existsSync(join(REPOSITORY_ROOT, unit, file ?? "")), file).toBe(true);
+  });
+
+  test("runs the shared script of the same name for its own packages", () => {
+    for (const script of SCRIPTS) {
+      expect(read(`${unit}/scripts/${script}`)).toBe(
+        `#!/bin/sh\nset -eu\n\nexec sh "$(dirname -- "$0")/../../tools/blood/${script}" ${unit} "$@"\n`,
+      );
+    }
+  });
+
+  test("has the launcher of atlas under its own names, executable", () => {
+    expect(read(launcherOf(unit))).toBe(renamed(read(launcherOf(REFERENCE)), settings.title ?? "", unit));
+    expect(statSync(join(REPOSITORY_ROOT, launcherOf(unit))).mode & EXECUTABLE_BITS).toBe(EXECUTABLE_BITS);
+  });
+
+  test("points every command at the launcher and ships the extra files", () => {
+    expect(launcher.bin).toEqual(Object.fromEntries((BINS[unit] ?? []).map((name) => [name, `bin/${unit}`])));
+    const extras = (settings.extras ?? "").split(" ").filter(Boolean);
+    expect(launcher.files).toEqual(["bin", ...extras.map((extra) => extra.split("/").at(-1) ?? "")]);
+  });
+
+  test("pins each platform package to the version of its package.blood", () => {
+    const version = PACKAGE_VERSION.exec(read(`${unit}/package.blood`))?.[1] ?? "";
+    expect(launcher.version).toBe(version);
+    expect(launcher.optionalDependencies).toEqual(
+      Object.fromEntries(PLATFORMS.map(({ platform }) => [`@r5n/${unit}-${platform}`, version])),
+    );
+    for (const { cpu, libc, os, platform } of PLATFORMS) {
+      const member = manifest(`${unit}/npm/${unit}-${platform}`);
+      expect([member.name, member.version]).toEqual([`@r5n/${unit}-${platform}`, version]);
+      expect([member.os, member.cpu, member.libc]).toEqual([os, cpu, libc]);
+      expect(member.files).toEqual([`bin/${unit}`]);
+      expect(member.bin).toBeUndefined();
+    }
+  });
+});

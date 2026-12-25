@@ -4,15 +4,19 @@ import { spawnInTerminal } from "./terminal";
 
 export type WaitingApproval = { shown: string; type: (text: string) => Promise<AriResult> };
 
-export const TASK_PROMPT = "Type the task id to confirm: ";
-export const REVOKE_PROMPT = "Type revoke to confirm: ";
+export const CHOICES = "[y/N] ";
+
+export function unwrapped(text: string): string {
+  return text.replace(/\s/g, "");
+}
 
 export async function approvalAtPrompt(
   repo: TestRepo,
   args: readonly string[],
-  prompt: string = TASK_PROMPT,
+  prompt: string = CHOICES,
+  env: Record<string, string> = {},
 ): Promise<WaitingApproval> {
-  const child = spawnInTerminal(repo, args);
+  const child = spawnInTerminal(repo, args, env);
   const stdout = new Response(child.stdout).text();
   const reader = child.stderr.getReader();
   const decoder = new TextDecoder();

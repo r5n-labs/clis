@@ -1,0 +1,465 @@
+{
+  "approvals": [],
+  "attempts": 1,
+  "base": "312c0350d7fb3f66a4255f56ff95b65f9e4e6a07",
+  "contractHash": "2216cfcd3c88ccbf885f2808722fc01ea64682882ccb5377861ffd935a3bfb0c",
+  "evidence": [
+    {
+      "at": "2026-12-22T14:01:04.993Z",
+      "gates": [
+        {
+          "checks": [],
+          "details": [],
+          "gate": "artifact",
+          "ok": true,
+          "summary": ".ari/designs/cached-update-check-ari-update-and-ari-update.md has 25230 bytes, 7 required sections filled, 11 criteria traced"
+        },
+        {
+          "checks": [
+            {
+              "command": "claude -p {prompt} --tools Read,Grep,Glob --permission-mode dontAsk --strict-mcp-config --model opus",
+              "durationMs": 169250,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "review:claude",
+              "ok": true,
+              "outputSha256": "eb648cd177a69f503ca3242b52cc2074e1d17b7a2038c87b83d6372e8a4b23e1",
+              "outputTail": "{\"verdict\":\"pass\",\"findings\":[{\"severity\":\"minor\",\"file\":\".ari/designs/cached-update-check-ari-update-and-ari-update.md\",\"line\":125,\"summary\":\"The version probe contradicts the working-directory rule on line 122. That rule says the probe runs in the home directory, and the planned test has the recorder 'ari' record its working directory. But detectBinary (packages/ariadne/src/services/agents/detect.ts:12-30) takes no cwd and spawns in the process's current directory, and agents/detect.ts is outside the task's scope. As written, the probe would run in the repository and the planned test would fail. The implementation needs its own probe in services/update/, or a process.chdir to the home before the lookup; the design should say which.\"},{\"severity\":\"minor\",\"file\":\".ari/designs/cached-update-check-ari-update-and-ari-update.md\",\"line\":121,\"summary\":\"The manager and the new 'ari' are looked up with a plain Bun.which. Only their working directory is moved to the home, not the lookup. A relative PATH entry such as 'node_modules/.bin' would be resolved from the repository the person stands in, so a cloned repository could still supply the program, which line 122 sets out to prevent. services/absolute-path.ts already has absoluteProgram, which searches only the absolute PATH entries; use it for both lookups.\"},{\"severity\":\"info\",\"file\":\".ari/designs/cached-update-check-ari-update-and-ari-update.md\",\"line\":140,\"summary\":\"updateNotice ignores a cache from another registry, but the doctor check is conditioned only on the check being on and the cache holding a valid latest. After a registry change, doctor could report 'ok' or name a version based on the other registry's answer. Apply the same registry comparison and leave the check out when the registries differ.\"},{\"severity\":\"info\",\"file\":\".ari/designs/cached-update-check-ari-update-and-ari-update.md\",\"line\":115,\"summary\":\"The design does not say what 'ari update --notify on|off' prints, or state that it skips checkNow. AC-4 needs it to send no request and write no update.json, and a json: true command must still emit exactly one result document. State both explicitly.\"}]}",
+              "timedOut": false
+            }
+          ],
+          "details": [
+            "minor .ari/designs/cached-update-check-ari-update-and-ari-update.md:125: The version probe contradicts the working-directory rule on line 122. That rule says the probe runs in the home directory, and the planned test has the recorder 'ari' record its working directory. But detectBinary (packages/ariadne/src/services/agents/detect.ts:12-30) takes no cwd and spawns in the process's current directory, and agents/detect.ts is outside the task's scope. As written, the probe would run in the repository and the planned test would fail. The implementation needs its own probe in services/update/, or a process.chdir to the home before the lookup; the design should say which.",
+            "minor .ari/designs/cached-update-check-ari-update-and-ari-update.md:121: The manager and the new 'ari' are looked up with a plain Bun.which. Only their working directory is moved to the home, not the lookup. A relative PATH entry such as 'node_modules/.bin' would be resolved from the repository the person stands in, so a cloned repository could still supply the program, which line 122 sets out to prevent. services/absolute-path.ts already has absoluteProgram, which searches only the absolute PATH entries; use it for both lookups.",
+            "info .ari/designs/cached-update-check-ari-update-and-ari-update.md:140: updateNotice ignores a cache from another registry, but the doctor check is conditioned only on the check being on and the cache holding a valid latest. After a registry change, doctor could report 'ok' or name a version based on the other registry's answer. Apply the same registry comparison and leave the check out when the registries differ.",
+            "info .ari/designs/cached-update-check-ari-update-and-ari-update.md:115: The design does not say what 'ari update --notify on|off' prints, or state that it skips checkNow. AC-4 needs it to send no request and write no update.json, and a json: true command must still emit exactly one result document. State both explicitly."
+          ],
+          "gate": "review",
+          "ok": true,
+          "summary": "the review agent claude passed the change"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "0 changed files inside the scope"
+        }
+      ],
+      "stage": "design",
+      "testHashes": {
+        "packages/ariadne/tests/cli/help.test.ts": "0702d409862463107446c09703a4afeea2629ea4794facc03410a719209585ac"
+      },
+      "treeHash": "5cbf5161d268deb5a8e2d4ef202e817f41525451"
+    },
+    {
+      "at": "2026-12-22T14:59:05.979Z",
+      "gates": [
+        {
+          "checks": [],
+          "details": [],
+          "gate": "criteria",
+          "ok": true,
+          "summary": "11 criteria bound to existing checks"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun test packages/ariadne/tests/services/update-version.test.ts --timeout 60000",
+              "durationMs": 38,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "version",
+              "ok": true,
+              "outputSha256": "16f7847f951a6936c7fd772ba0a65248b0f474595a3d531614bbf0807b15af29",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n\n 9 pass\n 0 fail\n 25 expect() calls\nRan 9 tests across 1 file. [16.00ms]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/cli/update.test.ts --timeout 60000",
+              "durationMs": 14650,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "update",
+              "ok": true,
+              "outputSha256": "b967e8412ce1350bbfce4706ca6853a6f305193f8ed4b84b6b7accfaf067b034",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n\n 16 pass\n 0 fail\n 98 expect() calls\nRan 16 tests across 1 file. [14.63s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/cli/update-refresh.test.ts --timeout 60000",
+              "durationMs": 12384,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "refresh",
+              "ok": true,
+              "outputSha256": "429d3873f00d849e27d37f257e7982ec206555f4943d8bce688d514583f8ded3",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n\n 13 pass\n 0 fail\n 53 expect() calls\nRan 13 tests across 1 file. [12.36s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/cli/update-apply.test.ts --timeout 60000",
+              "durationMs": 8758,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "apply",
+              "ok": true,
+              "outputSha256": "cf281f5b7aaff722e5a21b258eb9ca298530283c95acf8d122d428ff22cdbd1a",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n\n 19 pass\n 0 fail\n 65 expect() calls\nRan 19 tests across 1 file. [8.74s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/cli/source-guards.test.ts --timeout 60000",
+              "durationMs": 61,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "guards",
+              "ok": true,
+              "outputSha256": "f79207acd7e9ff6a8bf48bcf38014af334366b1907b95c689d83a4c1f5d57567",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n\n 2 pass\n 0 fail\n 3 expect() calls\nRan 2 tests across 1 file. [45.00ms]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/cli/help.test.ts packages/ariadne/tests/cli/command-drift.test.ts packages/ariadne/tests/hooks/session-start.test.ts packages/ariadne/tests/hooks/user-scope.test.ts packages/ariadne/tests/cli/suggestions.test.ts packages/ariadne/tests/cli/doctor.test.ts packages/ariadne/tests/cli/install.test.ts --timeout 60000",
+              "durationMs": 179785,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "surface",
+              "ok": true,
+              "outputSha256": "5d68e885d13866d8538c80b2cfcea0d2158cb842d180a7f8dca712ce7e98dc57",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n\n 174 pass\n 0 fail\n 2281 expect() calls\nRan 174 tests across 7 files. [179.77s]",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "checks",
+          "ok": true,
+          "summary": "6 of 6 checks passed"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun check",
+              "durationMs": 414,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[0]",
+              "ok": true,
+              "outputSha256": "20fcc470d4c4aaff78236566f1b97236d3d2fca619f6775dd4d1b9abda90f04b",
+              "outputTail": "note: tsconfig.json has no files of its own. Checked the projects it references, like tsc -b.\n✓ No type errors in 1,571 files across 7 projects [657.26ms]",
+              "timedOut": false
+            },
+            {
+              "command": "bun biome check packages/ariadne",
+              "durationMs": 967,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[1]",
+              "ok": true,
+              "outputSha256": "e9861604b0605615dcd7d65dc103f6674bf994a49bc39d422bad41c11490a9a3",
+              "outputTail": "Checked 648 files in 735ms. No fixes applied.",
+              "timedOut": false
+            },
+            {
+              "command": "bun run lint:size",
+              "durationMs": 256,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[2]",
+              "ok": true,
+              "outputSha256": "ca5639fc8ae012d9bf9bc006a4ca584dd3314820bd0e6eb18618a1af9e5c4f65",
+              "outputTail": "$ bun tools/scripts/check-file-size.ts\nChecked 1307 tracked TypeScript files; none exceeds 1000 lines.",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "invariants",
+          "ok": true,
+          "summary": "3 of 3 invariants passed"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "34 changed files inside the scope"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "locked",
+          "ok": true,
+          "summary": "8 locked files unchanged"
+        }
+      ],
+      "stage": "implement",
+      "testHashes": {
+        "packages/ariadne/tests/cli/help.test.ts": "5aea14af1f599933ec6613049484853b64bb127cd0067eeaa76faa2c3dd7a2d6",
+        "packages/ariadne/tests/cli/source-guards.test.ts": "6a6462180a564cf7ac4529648569961e9e9185b9d5a35505117dc65554461883",
+        "packages/ariadne/tests/cli/update-apply.test.ts": "5e563e06bfdfcb465ae3289e44baaa102b0507c3875c6bf03313fb3fdd359538",
+        "packages/ariadne/tests/cli/update-refresh.test.ts": "ed1eaaa420f7a14a434e33bc52f3407068446d2b356900cc1f61fc9854f9bfdc",
+        "packages/ariadne/tests/cli/update.test.ts": "38bb2787ab4b87d8c5144c75d947cfe1ce53ccbbb9f94c3de3ccde6024743f2c",
+        "packages/ariadne/tests/helpers/fake-registry.ts": "ad9c972f8496afd8d5ebcd8899f871e5e8ff0e5af50a7cc7666c38c19c5c5bf1",
+        "packages/ariadne/tests/helpers/update.ts": "20788aef74d89a9266bfcc7a186130ae55e687996881479a339a108a47333717",
+        "packages/ariadne/tests/services/update-version.test.ts": "4b13163ab2c5c0d38b4e4d97e389fc1af11ffc7b9c0b314394a48156462bc26f"
+      },
+      "treeHash": "0860b7c89e7ea8b96cdeb7f73cc69e05ceafaf89"
+    },
+    {
+      "at": "2026-12-22T15:11:16.585Z",
+      "gates": [
+        {
+          "checks": [
+            {
+              "command": "claude -p {prompt} --tools Read,Grep,Glob --permission-mode dontAsk --strict-mcp-config --model opus",
+              "durationMs": 85133,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "review:claude",
+              "ok": true,
+              "outputSha256": "3f442cd65564789fba4f335c1fdac5dfe6260a5ed15189a45c1825eab1e63239",
+              "outputTail": "{\"verdict\":\"pass\",\"findings\":[{\"severity\":\"minor\",\"file\":\"packages/ariadne/src/services/update/apply.ts\",\"line\":28,\"summary\":\"targetVersion treats two cases alike: the registry could not be reached, and the registry answered but its latest tag is a pre-release that a stable ari must ignore. In the second case checkNow returns latest null and reason null. 'ari update --apply' then does not count as up to date and runs '<manager> @r5n/ariadne@latest', which installs the pre-release that version selection had just rejected. 'ari update' also prints 'the newest release is unknown: no answer' and suggests that command. An answered check without an eligible release should give a reason and run no manager.\"},{\"severity\":\"minor\",\"file\":\"packages/ariadne/src/services/update/apply.ts\",\"line\":48,\"summary\":\"runManager (and continueUserInstall at line 69) resolve the manager and ari with Bun.which against the raw PATH, while ari's working directory is still the repository. With a relative PATH entry such as '.' or 'node_modules/.bin', the lookup can consider a program from the repository. The design runs the manager from the home directory to prevent exactly that kind of redirection. Use only absolute PATH entries, as the review code does through absolute-path.ts, or pass the home directory as cwd to Bun.which.\"},{\"severity\":\"minor\",\"file\":\"packages/ariadne/src/services/update/cache.ts\",\"line\":65,\"summary\":\"A cache from another registry always counts as stale, whatever its age. If sessions alternate between two npm_config_registry values (for example a shell with a mirror configured and one without), each switch starts a new refresh and overwrites the other registry's answer. This breaks the documented 'at most once a day' limit and the 6 h wait after a failure.\"},{\"severity\":\"info\",\"file\":\"SECURITY.md\",\"line\":75,\"summary\":\"The statement 'Ariadne opens no network connection of its own' is false after this change. The file is outside the task's scope and the design records a follow-up task for it, which should land before the branch merges.\"},{\"severity\":\"info\",\"file\":\"packages/ariadne/tests/cli/source-guards.test.ts\",\"line\":13,\"summary\":\"The import guard matches only 'from \\\"…\\\"' specifiers, so a dynamic import() of the registry or the foreground check would not be caught. No such import exists in the source today.\"}]}",
+              "timedOut": false
+            }
+          ],
+          "details": [
+            "minor packages/ariadne/src/services/update/apply.ts:28: targetVersion treats two cases alike: the registry could not be reached, and the registry answered but its latest tag is a pre-release that a stable ari must ignore. In the second case checkNow returns latest null and reason null. 'ari update --apply' then does not count as up to date and runs '<manager> @r5n/ariadne@latest', which installs the pre-release that version selection had just rejected. 'ari update' also prints 'the newest release is unknown: no answer' and suggests that command. An answered check without an eligible release should give a reason and run no manager.",
+            "minor packages/ariadne/src/services/update/apply.ts:48: runManager (and continueUserInstall at line 69) resolve the manager and ari with Bun.which against the raw PATH, while ari's working directory is still the repository. With a relative PATH entry such as '.' or 'node_modules/.bin', the lookup can consider a program from the repository. The design runs the manager from the home directory to prevent exactly that kind of redirection. Use only absolute PATH entries, as the review code does through absolute-path.ts, or pass the home directory as cwd to Bun.which.",
+            "minor packages/ariadne/src/services/update/cache.ts:65: A cache from another registry always counts as stale, whatever its age. If sessions alternate between two npm_config_registry values (for example a shell with a mirror configured and one without), each switch starts a new refresh and overwrites the other registry's answer. This breaks the documented 'at most once a day' limit and the 6 h wait after a failure.",
+            "info SECURITY.md:75: The statement 'Ariadne opens no network connection of its own' is false after this change. The file is outside the task's scope and the design records a follow-up task for it, which should land before the branch merges.",
+            "info packages/ariadne/tests/cli/source-guards.test.ts:13: The import guard matches only 'from \"…\"' specifiers, so a dynamic import() of the registry or the foreground check would not be caught. No such import exists in the source today."
+          ],
+          "gate": "review",
+          "ok": true,
+          "summary": "the review agent claude passed the change"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun test packages/ariadne/tests/services/update-version.test.ts --timeout 60000",
+              "durationMs": 90,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "version",
+              "ok": true,
+              "outputSha256": "9cc86d3485c7cd97cdf88b81bc0e3874908ba618ec0236dc402a648ddcf4155d",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n\n 9 pass\n 0 fail\n 25 expect() calls\nRan 9 tests across 1 file. [39.00ms]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/cli/update.test.ts --timeout 60000",
+              "durationMs": 48096,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "update",
+              "ok": true,
+              "outputSha256": "46f84f243409c6d4347e21eb720aa3a1ee8971c1dcf143961e2a5fe58da21c9c",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n\n 16 pass\n 0 fail\n 98 expect() calls\nRan 16 tests across 1 file. [48.06s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/cli/update-refresh.test.ts --timeout 60000",
+              "durationMs": 27866,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "refresh",
+              "ok": true,
+              "outputSha256": "ff9ff8d75d324d20e60cae4cc3c8c0d33cd2d646a44e061d8fc508f2ec17b588",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n\n 13 pass\n 0 fail\n 53 expect() calls\nRan 13 tests across 1 file. [27.84s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/cli/update-apply.test.ts --timeout 60000",
+              "durationMs": 21248,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "apply",
+              "ok": true,
+              "outputSha256": "3d8ed2ade24569ebb2c691bf312ecc633c5a79349ef4960cba29a784952c7534",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n\n 19 pass\n 0 fail\n 65 expect() calls\nRan 19 tests across 1 file. [21.21s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/cli/source-guards.test.ts --timeout 60000",
+              "durationMs": 215,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "guards",
+              "ok": true,
+              "outputSha256": "e5299e7db4f19f6483d616aae7cad8b4184bef196784767037955e9aca5da758",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n\n 2 pass\n 0 fail\n 3 expect() calls\nRan 2 tests across 1 file. [185.00ms]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/cli/help.test.ts packages/ariadne/tests/cli/command-drift.test.ts packages/ariadne/tests/hooks/session-start.test.ts packages/ariadne/tests/hooks/user-scope.test.ts packages/ariadne/tests/cli/suggestions.test.ts packages/ariadne/tests/cli/doctor.test.ts packages/ariadne/tests/cli/install.test.ts --timeout 60000",
+              "durationMs": 533459,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "surface",
+              "ok": true,
+              "outputSha256": "a9ab98bba04540aeac726978e6bb3a5cdff1ecf0b4fd2fb912c472699e73258c",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n\n 174 pass\n 0 fail\n 2281 expect() calls\nRan 174 tests across 7 files. [533.43s]",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "checks",
+          "ok": true,
+          "summary": "6 of 6 checks passed"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun check",
+              "durationMs": 731,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[0]",
+              "ok": true,
+              "outputSha256": "c8c9c55bd774024e56d6a45ebc099428ad79bb42b8471efa4eed57309fe96577",
+              "outputTail": "note: tsconfig.json has no files of its own. Checked the projects it references, like tsc -b.\n✓ No type errors in 1,571 files across 7 projects [1465.56ms]",
+              "timedOut": false
+            },
+            {
+              "command": "bun biome check packages/ariadne",
+              "durationMs": 1643,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[1]",
+              "ok": true,
+              "outputSha256": "4d3bddf1cd83dd4978e5e13ebbb05cacd7be8ee27ebcc46495244a509a9395ff",
+              "outputTail": "Checked 648 files in 1393ms. No fixes applied.",
+              "timedOut": false
+            },
+            {
+              "command": "bun run lint:size",
+              "durationMs": 595,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[2]",
+              "ok": true,
+              "outputSha256": "ca5639fc8ae012d9bf9bc006a4ca584dd3314820bd0e6eb18618a1af9e5c4f65",
+              "outputTail": "$ bun tools/scripts/check-file-size.ts\nChecked 1307 tracked TypeScript files; none exceeds 1000 lines.",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "invariants",
+          "ok": true,
+          "summary": "3 of 3 invariants passed"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "34 changed files inside the scope"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "locked",
+          "ok": true,
+          "summary": "8 locked files unchanged"
+        }
+      ],
+      "stage": "review",
+      "testHashes": {
+        "packages/ariadne/tests/cli/help.test.ts": "5aea14af1f599933ec6613049484853b64bb127cd0067eeaa76faa2c3dd7a2d6",
+        "packages/ariadne/tests/cli/source-guards.test.ts": "6a6462180a564cf7ac4529648569961e9e9185b9d5a35505117dc65554461883",
+        "packages/ariadne/tests/cli/update-apply.test.ts": "5e563e06bfdfcb465ae3289e44baaa102b0507c3875c6bf03313fb3fdd359538",
+        "packages/ariadne/tests/cli/update-refresh.test.ts": "ed1eaaa420f7a14a434e33bc52f3407068446d2b356900cc1f61fc9854f9bfdc",
+        "packages/ariadne/tests/cli/update.test.ts": "38bb2787ab4b87d8c5144c75d947cfe1ce53ccbbb9f94c3de3ccde6024743f2c",
+        "packages/ariadne/tests/helpers/fake-registry.ts": "ad9c972f8496afd8d5ebcd8899f871e5e8ff0e5af50a7cc7666c38c19c5c5bf1",
+        "packages/ariadne/tests/helpers/update.ts": "20788aef74d89a9266bfcc7a186130ae55e687996881479a339a108a47333717",
+        "packages/ariadne/tests/services/update-version.test.ts": "4b13163ab2c5c0d38b4e4d97e389fc1af11ffc7b9c0b314394a48156462bc26f"
+      },
+      "treeHash": "0860b7c89e7ea8b96cdeb7f73cc69e05ceafaf89"
+    }
+  ],
+  "gatesHash": "8df452e3eacb7c84eaedfe04a1f297cb4f01dfcbb823373de3783173e1972122",
+  "history": [
+    {
+      "at": "2026-12-22T11:52:28.996Z",
+      "by": null,
+      "detail": null,
+      "stage": null,
+      "type": "created"
+    },
+    {
+      "at": "2026-12-22T11:53:30.341Z",
+      "by": null,
+      "detail": null,
+      "stage": null,
+      "type": "ready"
+    },
+    {
+      "at": "2026-12-22T11:53:30.757Z",
+      "by": null,
+      "detail": "312c0350d7fb3f66a4255f56ff95b65f9e4e6a07",
+      "stage": null,
+      "type": "started"
+    },
+    {
+      "at": "2026-12-22T13:54:45.659Z",
+      "by": null,
+      "detail": "attempt 1 of 4: review",
+      "stage": "design",
+      "type": "failed"
+    },
+    {
+      "at": "2026-12-22T14:01:04.993Z",
+      "by": null,
+      "detail": null,
+      "stage": "design",
+      "type": "advanced"
+    },
+    {
+      "at": "2026-12-22T14:59:05.979Z",
+      "by": null,
+      "detail": null,
+      "stage": "implement",
+      "type": "advanced"
+    },
+    {
+      "at": "2026-12-22T15:11:16.585Z",
+      "by": null,
+      "detail": null,
+      "stage": "review",
+      "type": "done"
+    }
+  ],
+  "id": "cached-update-check-ari-update-and-ari-update",
+  "journalStats": {
+    "check": 3,
+    "done": 4,
+    "failedAttempts": 1,
+    "foldedDigest": 183902734485044
+  },
+  "knowledgeUsed": [],
+  "lastFailure": null,
+  "lockHashes": {
+    "packages/ariadne/tests/cli/command-drift.test.ts": "271a4a3df5ac1395367f15c6513bf2627309694778e25411946ddef05b580e2f",
+    "packages/ariadne/tests/cli/doctor.test.ts": "ddb3a8992f5d16ffe9fbcd070c3758f21b6e735959202774ede7d1ce0426960c",
+    "packages/ariadne/tests/cli/install.test.ts": "6a0c2a3ce834be78affdd848800dbc94772d45c103ec6fbb9a28a70ac051735d",
+    "packages/ariadne/tests/cli/suggestions.test.ts": "59eb8fc6247da60da15bde5ed863935a0136b5eb008536c313463390255af2a2",
+    "packages/ariadne/tests/helpers/cli.ts": "0148e202484ca0e192355f4ebc9cc0229633b354405ac9124c3718ff35aac512",
+    "packages/ariadne/tests/hooks/session-start.test.ts": "08759e1bee7164a823af278086bc9775132b1a9aa26b66c245a8bb0a4102121c",
+    "packages/ariadne/tests/hooks/user-scope.test.ts": "3d555b66754a5441f7fc71cb5bf53ca0b25c82eff664ae659e736ad6d300d184",
+    "test-setup.ts": "8b3dd4c2a6396f8d24be32daac40db20345395d69f7b93e74990a6152721cf2c"
+  },
+  "notes": [],
+  "question": null,
+  "stage": 2,
+  "stageTestHashes": {
+    "packages/ariadne/tests/cli/help.test.ts": "5aea14af1f599933ec6613049484853b64bb127cd0067eeaa76faa2c3dd7a2d6",
+    "packages/ariadne/tests/cli/source-guards.test.ts": "6a6462180a564cf7ac4529648569961e9e9185b9d5a35505117dc65554461883",
+    "packages/ariadne/tests/cli/update-apply.test.ts": "5e563e06bfdfcb465ae3289e44baaa102b0507c3875c6bf03313fb3fdd359538",
+    "packages/ariadne/tests/cli/update-refresh.test.ts": "ed1eaaa420f7a14a434e33bc52f3407068446d2b356900cc1f61fc9854f9bfdc",
+    "packages/ariadne/tests/cli/update.test.ts": "38bb2787ab4b87d8c5144c75d947cfe1ce53ccbbb9f94c3de3ccde6024743f2c",
+    "packages/ariadne/tests/helpers/fake-registry.ts": "ad9c972f8496afd8d5ebcd8899f871e5e8ff0e5af50a7cc7666c38c19c5c5bf1",
+    "packages/ariadne/tests/helpers/update.ts": "20788aef74d89a9266bfcc7a186130ae55e687996881479a339a108a47333717",
+    "packages/ariadne/tests/services/update-version.test.ts": "4b13163ab2c5c0d38b4e4d97e389fc1af11ffc7b9c0b314394a48156462bc26f"
+  },
+  "status": "done"
+}

@@ -1,10 +1,12 @@
-import { beforeEach, describe, expect, test } from "bun:test";
+import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { until } from "@r5n/cli-core/testing";
 import { ari, ariJson, expectOk, spawnAri, startedTask } from "../helpers/cli";
+import { distTags, type FakeRegistry, fakeRegistry } from "../helpers/fake-registry";
 import { createRepo, perTestRepo } from "../helpers/git-repo";
 import { answer, changedTask } from "../helpers/review";
+import { NEWER_VERSION, updateEnv } from "../helpers/update";
 
 type Finding = { severity: string; file: string | null; line: number | null; summary: string };
 type Review = {
@@ -39,8 +41,11 @@ const REVIEW_PACK = [
   "",
 ].join("\n");
 
+const UPDATE_CHECK_OFF = /^ARI_UPDATE_CHECK=0$/m;
+
 const repo = perTestRepo(() => createRepo({ initialise: false }));
 let seen: string;
+let registry: FakeRegistry | null = null;
 
 beforeEach(async () => {
   seen = join(repo.parent, "reviewer.log");
@@ -49,6 +54,11 @@ beforeEach(async () => {
   await repo.commitAll("base");
   await expectOk(repo, ["install"]);
   await repo.commitAll("init");
+});
+
+afterEach(async () => {
+  await registry?.stop();
+  registry = null;
 });
 
 function reviewer(script: string, extra: Record<string, unknown> = {}): Record<string, unknown> {
@@ -105,14 +115,34 @@ describe("ari review", () => {
       plain: reviewer(`env > '${dump}.plain'; ${answer(PASS)}`),
     });
     await changedTask(repo);
-    const options = { env: { ARI_HIDDEN: "visible-only-when-inherited" } };
+    const options = { env: { ARI_HIDDEN: "visible-only-when-inherited", ARI_UPDATE_CHECK: "1" } };
 
     expect((await ari(repo, ["review", "--agent", "plain", "--json"], options)).exitCode).toBe(0);
     expect((await ari(repo, ["review", "--agent", "broad", "--json"], options)).exitCode).toBe(0);
 
     expect(readFileSync(`${dump}.plain`, "utf8")).not.toContain("ARI_HIDDEN");
     expect(readFileSync(`${dump}.plain`, "utf8")).toContain("PATH=");
+    expect(readFileSync(`${dump}.plain`, "utf8")).toMatch(UPDATE_CHECK_OFF);
     expect(readFileSync(`${dump}.broad`, "utf8")).toContain("ARI_HIDDEN=visible-only-when-inherited");
+    expect(readFileSync(`${dump}.broad`, "utf8")).toMatch(UPDATE_CHECK_OFF);
+  });
+
+  test("keeps a reviewer that runs ari update off the registry while the check is on for ari itself", async () => {
+    registry = fakeRegistry(distTags({ latest: NEWER_VERSION }));
+    const report = join(repo.parent, "reviewer-update.json");
+    configure({
+      judge: reviewer(`ari update --json > '${report}' 2>&1; ${answer(PASS)}`, { env: ["ARI_UPDATE_REGISTRY"] }),
+    });
+    await changedTask(repo);
+
+    const result = await ari(repo, ["review", "--agent", "judge", "--json"], { env: updateEnv(registry.url) });
+
+    expect(result.exitCode, result.stderr).toBe(0);
+    expect(JSON.parse(readFileSync(report, "utf8"))).toMatchObject({
+      latest: null,
+      reason: "ARI_UPDATE_CHECK=0 turns the update check off",
+    });
+    expect(registry.requests).toEqual([]);
   });
 
   test("exits 1 with the findings when the reviewer fails the change, and accepts one fenced JSON block", async () => {

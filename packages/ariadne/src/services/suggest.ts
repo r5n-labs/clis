@@ -1,6 +1,6 @@
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { homedir } from "node:os";
-import { basename, dirname, join, resolve } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { Exit, type Suggestion } from "@r5n/cli-core";
 import { acceptCommand, answerCommand, startCommand } from "../domain/commands";
 import { compareStrings } from "../domain/compare";
@@ -19,6 +19,7 @@ import {
   PROJECT_SETTINGS,
   userSettings,
 } from "./doctor/auto-memory";
+import { type GitLocations, gitLocations } from "./git-locations";
 import { contractDrift } from "./hooks/active";
 import { HOOK_ADAPTERS } from "./hooks/adapters";
 import { agentHooksText, hooksInText } from "./hooks/install";
@@ -32,6 +33,8 @@ import { IMPORT_COMMAND, importHint } from "./memory-import/status";
 import { SUGGEST_MAX_BYTES, SUGGEST_MAX_FILE_BYTES, SUGGEST_MAX_REASON, SUGGEST_MAX_TASKS } from "./read-caps";
 import { REPORT_DIRECTORY, RUN_DIRECTORY } from "./run-queue/paths";
 import { newestReportFile, parseReportText, tasksWaitingForPeople } from "./run-queue/report";
+import { HELP_SETUP, runSetupProbes } from "./setup-check/check";
+import type { SetupFinding, SetupScope } from "./setup-check/types";
 import {
   ACTIVE_FILE,
   ARI_DIRECTORY,
@@ -54,15 +57,12 @@ import {
 import { needsTrust, trustedByEnvironment, trustStatus } from "./trust/status";
 
 type Row = Suggestion | null;
-type Locations = { state: string; mainCheckout: string; common: string };
 type Loaded<T> = { kind: "ok"; value: T } | { kind: "broken"; reason: string } | { kind: "skipped" };
 type ProjectPacks = { packs: Pack[]; bytes: number };
 type HookFinding = { adapter: HookAdapter; state: "missing" | "outdated" };
 
 const MAX_SUGGESTIONS = 3;
 const GIT_ENTRY = ".git";
-const GIT_FILE_PREFIX = "gitdir:";
-const COMMON_DIRECTORY_FILE = "commondir";
 const LOCATION_VARIABLES = ["GIT_DIR", "GIT_WORK_TREE"] as const;
 const COMMON_VARIABLE = "GIT_COMMON_DIR";
 const ELLIPSIS = "…";
@@ -75,8 +75,9 @@ export function suggestions(cwd: string, environment: NodeJS.ProcessEnv = proces
   const root = LOCATION_VARIABLES.some((name) => environment[name]) ? null : repositoryRoot(cwd);
   const legacy = [...(root === null ? [] : [legacyRow(root, "project")]), legacyRow(homedir(), "user")];
   const project = root === null || environment[COMMON_VARIABLE] ? [] : projectRows(root, environment);
+  const setup = attempt(() => runSetupProbes({ agent: null, env: environment, workspace: null }, HELP_SETUP).findings);
   const seen = new Set<string>();
-  return [...legacy, ...project]
+  return [...legacy, setupRow(setup, "user"), ...project, setupRow(setup, "update")]
     .filter((row): row is Suggestion => {
       if (row === null || seen.has(row.command)) return false;
       seen.add(row.command);
@@ -93,9 +94,14 @@ function legacyRow(base: string, scope: LegacyFindings["scope"]): Row {
   });
 }
 
+function setupRow(findings: readonly SetupFinding[] | null, scope: SetupScope): Row {
+  const first = findings?.find((finding) => finding.scope === scope);
+  return first === undefined ? null : suggestion(first.command, first.problem);
+}
+
 function projectRows(root: string, environment: NodeJS.ProcessEnv): Row[] {
   if (!existsSync(join(root, ARI_DIRECTORY))) return [suggestion("ari install", "set up ari here: .ari/ is missing")];
-  const locations = attempt(() => gitLocations(root));
+  const locations = attempt(() => gitLocations(root, textWithin));
   const config = load(() => readConfigWithin(root));
   if (config.kind !== "ok") return config.kind === "broken" ? [suggestion("ari doctor", config.reason)] : [];
   const packs = load(() => readPacksWithin(root));
@@ -116,7 +122,7 @@ function projectRows(root: string, environment: NodeJS.ProcessEnv): Row[] {
   ];
 }
 
-function importRow(root: string, locations: Locations, environment: NodeJS.ProcessEnv): Row {
+function importRow(root: string, locations: GitLocations, environment: NodeJS.ProcessEnv): Row {
   const input = {
     capped: true,
     environment,
@@ -343,18 +349,6 @@ function taskFilesWithin(root: string, packBytes: number): string[] | null {
     .map((name) => basename(name, CONTRACT_EXTENSION))
     .filter(isTaskId)
     .sort(compareStrings);
-}
-
-function gitLocations(root: string): Locations {
-  const entry = join(root, GIT_ENTRY);
-  if (statSync(entry).isDirectory()) return { common: entry, mainCheckout: root, state: join(entry, STATE_DIRECTORY) };
-  const pointer = (textWithin(entry) ?? "").trim();
-  if (!pointer.startsWith(GIT_FILE_PREFIX)) throw new Error(`${entry} does not name a git directory`);
-  const gitDirectory = resolve(root, pointer.slice(GIT_FILE_PREFIX.length).trim());
-  const common = textWithin(join(gitDirectory, COMMON_DIRECTORY_FILE));
-  const commonDirectory = common === null ? gitDirectory : resolve(gitDirectory, common.trim());
-  const mainCheckout = basename(commonDirectory) === GIT_ENTRY ? dirname(commonDirectory) : root;
-  return { common: commonDirectory, mainCheckout, state: join(gitDirectory, STATE_DIRECTORY) };
 }
 
 function repositoryRoot(directory: string): string | null {

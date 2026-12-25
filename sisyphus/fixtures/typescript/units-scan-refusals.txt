@@ -1,0 +1,74 @@
+=== sis check --json
+exit 1
+{
+  "error": {
+    "_tag": "Exit",
+    "message": "Release unit atlas member atlas/npm/atlas-linux-x64/package.json cannot be read",
+    "hint": "Fix units.atlas.members in .sisyphus/config.json or the manifest it names",
+    "exitCode": 1,
+    "causes": [
+      "ENOENT: no such file or directory, open 'atlas/npm/atlas-linux-x64/package.json'"
+    ]
+  }
+}
+
+=== sis check --json
+exit 1
+{
+  "error": {
+    "_tag": "Exit",
+    "message": "Release unit atlas member atlas/npm/atlas-darwin-arm64/package.json needs a string name and version and a boolean private",
+    "hint": "Fix units.atlas.members in .sisyphus/config.json or the manifest it names",
+    "exitCode": 1,
+    "causes": []
+  }
+}
+
+=== sis check --json
+exit 1
+{
+  "error": {
+    "_tag": "Exit",
+    "message": "Release unit atlas member @fixture/foo (atlas/npm/atlas-darwin-arm64/package.json) is also the workspace package @fixture/foo",
+    "hint": "Give every member of units.atlas.members its own manifest and package name",
+    "exitCode": 1,
+    "causes": []
+  }
+}
+
+=== sis check --json
+exit 1
+{
+  "error": {
+    "_tag": "Exit",
+    "message": "Release unit atlas member @fixture/uses-atlas (atlas/npm/atlas/package.json) is also the workspace package @fixture/uses-atlas",
+    "hint": "Give every member of units.atlas.members its own manifest and package name",
+    "exitCode": 1,
+    "causes": []
+  }
+}
+
+=== sis check --json
+exit 1
+{
+  "error": {
+    "_tag": "Exit",
+    "message": "Release unit atlas-copy member @fixture/atlas-linux-x64 (atlas/npm/atlas-linux-x64/package.json) is also the member @fixture/atlas-linux-x64 of release unit atlas",
+    "hint": "Give every member of units.atlas-copy.members its own manifest and package name",
+    "exitCode": 1,
+    "causes": []
+  }
+}
+
+=== sis check --json
+exit 1
+{
+  "error": {
+    "_tag": "Exit",
+    "message": "Release unit pkgs member @fixture/foo (packages/foo/package.json) is also the workspace package @fixture/foo",
+    "hint": "Give every member of units.pkgs.members its own manifest and package name",
+    "exitCode": 1,
+    "causes": []
+  }
+}
+

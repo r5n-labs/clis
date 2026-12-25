@@ -1,0 +1,223 @@
+namespace sisyphus
+
+priv const DEFAULT_PACKAGE_VERSION: str = "0.0.0"
+
+/// The predicted version of one package, as the TypeScript `StoneVersionPrediction`.
+pub struct CheckPrediction {
+    pub name: str
+    pub version: str
+    pub bump: Bump
+    pub new_version: str
+}
+
+/// A pending stone with its predicted versions, or why it cannot be released.
+pub struct CheckStone {
+    pub id: str
+    pub message: str
+    pub tag: Option<str> = .None
+    pub invalid: Option<str> = .None
+    pub packages: Vec<CheckPrediction> = []
+}
+
+/// The release of every pending stone together.
+pub struct CheckRelease {
+    pub releasable: bool = false
+    pub errors: Vec<str> = []
+    pub packages: Vec<CheckPrediction> = []
+}
+
+/// What `sis check` reports.
+pub struct CheckReport {
+    pub root_name: str
+    pub root_version: str
+    pub packages: Vec<(str, str)>
+    pub stones: Vec<CheckStone>
+    pub release: CheckRelease
+}
+
+priv fn predictions_of(bumped: [Bumped]) -> Vec<CheckPrediction> {
+    let out: Vec<CheckPrediction> = []
+    for b in bumped {
+        out.push(CheckPrediction { name: b.pkg.name.clone(), version: b.pkg.version.clone(), bump: b.bump, new_version: b.new_version.clone() })
+    }
+    out
+}
+
+/// The report of the project at `cwd`, as `check.ts` builds it.
+priv fn build_check_report(cwd: str) -> CheckReport needs { std.sys.Fs, std.sys.Clock } fails { clikit.Fault } {
+    let config = load_config(cwd)?
+    let scan = scan_workspace(cwd, "", config.single, config.units)?
+    let (root_name, root_version): (str, str) = if config.single && !scan.packages.is_empty() { (scan.packages[0].name.clone(), scan.packages[0].version.clone()) } else { root_manifest(cwd)? }
+    let stones = list_stones(cwd, config)?
+    let packages: Vec<(str, str)> = []
+    for name in scan.names {
+        if is_ignored_package(name, config.ignore) { continue }
+        let version: str = match find_package(scan, name) {
+            .Some(p) => p.version.clone(),
+            .None => DEFAULT_PACKAGE_VERSION,
+        }
+        packages.push((name.clone(), version))
+    }
+    let checked: Vec<CheckStone> = []
+    for s in stones {
+        checked.push(check_stone(s, scan.packages, config)?)
+    }
+    CheckReport { root_name, root_version, packages, stones: checked, release: combined_release(stones, scan.packages, config)? }
+}
+
+/// The name and version of the root `package.json`, `""` and `0.0.0` when it lacks them.
+priv fn root_manifest(cwd: str) -> (str, str) needs { std.sys.Fs } fails { clikit.Fault } {
+    let doc = read_json(cwd, PACKAGE_JSON)?
+    let raw_version = str_field(doc, "version")
+    let version: str = if raw_version.is_empty() { DEFAULT_PACKAGE_VERSION.clone() } else { raw_version }
+    (str_field(doc, "name"), version)
+}
+
+priv fn check_stone(s: Stone, packages: [Package], config: Config) -> CheckStone needs { std.sys.Clock } fails { clikit.Fault } {
+    let out = CheckStone { id: s.id.clone(), message: s.message.clone(), tag: s.tag.clone() }
+    match predict_stone_versions(s, packages, config.ignore, config.dependents.kinds)? {
+        .Planned(bumped) => { out.packages = predictions_of(bumped) },
+        .Invalid(message) => { out.invalid = .Some(message.clone()) },
+    }
+    out
+}
+
+/// The release of all `stones` together: none when there are none, the merge errors when they
+/// conflict, and otherwise the predicted versions without ignored packages.
+priv fn combined_release(stones: [Stone], packages: [Package], config: Config) -> CheckRelease needs { std.sys.Clock } fails { clikit.Fault } {
+    if stones.is_empty() { return CheckRelease {} }
+    let planned = strip_ignored_from_stones(stones, config.ignore).stones
+    let messages: Vec<str> = []
+    for s in planned {
+        messages.push(s.message.clone())
+    }
+    let merged = merge_stones(planned, join(messages, "; "))?
+    if !merged.errors.is_empty() {
+        let errors: Vec<str> = ["Pending stones conflict and cannot be released together"]
+        for e in merged.errors {
+            errors.push(e.clone())
+        }
+        return CheckRelease { errors }
+    }
+    match predict_stone_versions(merged.stone, packages, config.ignore, config.dependents.kinds)? {
+        .Invalid(message) => CheckRelease { errors: [message.clone()] },
+        .Planned(bumped) => {
+            let kept: Vec<CheckPrediction> = []
+            for p in predictions_of(bumped) {
+                if !is_ignored_package(p.name, config.ignore) { kept.push(p.clone()) }
+            }
+            CheckRelease { releasable: !kept.is_empty(), packages: kept }
+        },
+    }
+}
+
+priv fn prediction_json(p: CheckPrediction) -> std.json.Value {
+    let o = std.json.object()
+    o.push("bump", clikit.str_json(bump_name(p.bump)))
+    o.push("name", clikit.str_json(p.name))
+    o.push("newVersion", clikit.str_json(p.new_version))
+    o.push("version", clikit.str_json(p.version))
+    o.finish()
+}
+
+priv fn predictions_json(list: [CheckPrediction]) -> std.json.Value {
+    let items = std.buf.new<std.json.Value>()
+    for p in list {
+        items.push(prediction_json(p))
+    }
+    .List { items: move items }
+}
+
+/// The JSON document of `sis check`.
+priv fn check_report_json(r: CheckReport) -> std.json.Value {
+    let packages = std.buf.new<std.json.Value>()
+    for p in r.packages {
+        let o = std.json.object()
+        o.push("name", clikit.str_json(p.0))
+        o.push("version", clikit.str_json(p.1))
+        packages.push(o.finish())
+    }
+    let stones = std.buf.new<std.json.Value>()
+    for s in r.stones {
+        let o = std.json.object()
+        o.push("id", clikit.str_json(s.id))
+        if s.invalid is .Some(message) { o.push("invalid", clikit.str_json(message)) }
+        o.push("message", clikit.str_json(s.message))
+        o.push("packages", predictions_json(s.packages))
+        if s.tag is .Some(t) { o.push("tag", clikit.str_json(t)) }
+        stones.push(o.finish())
+    }
+    let errors = std.buf.new<std.json.Value>()
+    for e in r.release.errors {
+        errors.push(clikit.str_json(e))
+    }
+    let release = std.json.object()
+    release.push("errors", .List { items: move errors })
+    release.push("packages", predictions_json(r.release.packages))
+    release.push("releasable", .Bool { value: r.release.releasable })
+    let root = std.json.object()
+    root.push("name", clikit.str_json(r.root_name))
+    root.push("version", clikit.str_json(r.root_version))
+    let doc = std.json.object()
+    doc.push("packages", .List { items: move packages })
+    doc.push("release", release.finish())
+    doc.push("root", root.finish())
+    doc.push("stones", .List { items: move stones })
+    doc.finish()
+}
+
+priv fn prediction_line(p: CheckPrediction) -> str {
+    "  ${bump_emoji(p.bump)} ${p.name}@${p.new_version} (${bump_name(p.bump)})"
+}
+
+/// The text of `sis check`.
+priv fn check_report_text(r: CheckReport) -> str {
+    let package_lines: Vec<str> = ["Packages:"]
+    for p in r.packages {
+        package_lines.push(" • ${p.0}@${p.1}")
+    }
+    let sections: Vec<str> = ["Root package: ${r.root_name}@${r.root_version}", join(package_lines, "\n")]
+    if !r.stones.is_empty() {
+        let blocks: Vec<str> = []
+        for s in r.stones {
+            let lines: Vec<str> = ["Stone: ${s.id}"]
+            if s.tag is .Some(t) && !t.is_empty() { lines.push("Tag: $t") }
+            lines.push("Message: ${s.message}")
+            lines.push("Packages:")
+            match s.invalid {
+                .Some(message) => lines.push("  invalid: $message"),
+                .None => {
+                    for p in s.packages {
+                        lines.push(prediction_line(p))
+                    }
+                },
+            }
+            blocks.push(join(lines, "\n"))
+        }
+        sections.push("Stones:\n\n${join(blocks, "\n\n")}")
+        sections.push(release_text(r.release))
+    }
+    sections.push("Sisyphus check complete.")
+    join(sections, "\n\n")
+}
+
+priv fn release_text(release: CheckRelease) -> str {
+    let lines: Vec<str> = ["Combined release:"]
+    if !release.errors.is_empty() {
+        for e in release.errors {
+            lines.push("  $e")
+        }
+        return join(lines, "\n")
+    }
+    if !release.releasable { return "Combined release:\n  No releasable packages" }
+    for p in release.packages {
+        lines.push(prediction_line(p))
+    }
+    join(lines, "\n")
+}
+
+/// `sis check`.
+priv fn run_check(cwd: str) -> clikit.Outcome needs { std.sys.Fs, std.sys.Clock } fails { clikit.Fault } {
+    let report = build_check_report(cwd)?
+    clikit.Outcome { doc: check_report_json(report), text: check_report_text(report) }
+}

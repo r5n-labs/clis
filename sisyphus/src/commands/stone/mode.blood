@@ -1,0 +1,92 @@
+namespace sisyphus
+
+priv const MINIMUM_MERGE_COUNT: u64 = 2
+
+/// The options of `sis stone`.
+pub struct StoneArgs {
+    pub ids: Vec<str> = []
+    pub delete: bool = false
+    pub merge: bool = false
+    pub message: Option<str> = .None
+    pub verbose: bool = false
+}
+
+/// What `sis stone` does with its arguments. A merge without a message is one a person is asked for.
+pub enum StoneMode {
+    List { verbose: bool },
+    Show { id: str },
+    Edit { id: str, message: str },
+    Merge { ids: Vec<str>, message: Option<str>, delete: bool },
+    Delete { ids: Vec<str> },
+    Pick { action: PickAction, message: Option<str>, delete: bool },
+}
+
+priv fn stone_usage_hint() -> str {
+    "Run \"$CLI_BIN stone --help\" for usage."
+}
+
+/// The mode of `a`, refusing what `mode.ts` refuses: missing ids unless a person can pick stones,
+/// and a missing merge message unless one can be asked for.
+priv fn resolve_stone_mode(a: StoneArgs, can_pick: bool, can_ask: bool) -> StoneMode fails { clikit.Fault } {
+    reject_repeated_ids(a.ids)?
+    reject_verbose_with_action(a)?
+    let message = normalise_stone_message(a.message)?
+    if a.ids.is_empty() { return resolve_without_ids(a, message, can_pick)? }
+    if a.merge {
+        if a.ids.len() < MINIMUM_MERGE_COUNT {
+            fail clikit.usage_error("--merge needs at least $MINIMUM_MERGE_COUNT stone ids, got ${a.ids.len()}", "Pass the stones to merge, for example \"$CLI_BIN stone <id> <id> --merge --message <text>\"")
+        }
+        if message is .None && !can_ask { fail clikit.usage_error("--merge needs --message outside a terminal", "Pass the merged stone's message as --message <text>") }
+        return .Merge { ids: a.ids.clone(), message, delete: a.delete }
+    }
+    if a.delete {
+        if message is .Some(_) { fail message_with_delete() }
+        return .Delete { ids: a.ids.clone() }
+    }
+    if a.ids.len() > 1 {
+        fail clikit.usage_error("Several stone ids need --merge or --delete: ${join(a.ids, ", ")}", "Pass one id to show or edit it, or add --merge or --delete. ${stone_usage_hint()}")
+    }
+    match message {
+        .Some(text) => .Edit { id: a.ids[0].clone(), message: text },
+        .None => .Show { id: a.ids[0].clone() },
+    }
+}
+
+priv fn reject_repeated_ids(ids: [str]) fails { clikit.Fault } {
+    for i in 0..ids.len() {
+        for j in 0..i {
+            if ids[j] == ids[i] { fail clikit.usage_error("Stone id given twice: ${ids[i]}", "Pass each stone id once") }
+        }
+    }
+}
+
+priv fn reject_verbose_with_action(a: StoneArgs) fails { clikit.Fault } {
+    if !a.verbose { return }
+    let conflicts: Vec<str> = []
+    if !a.ids.is_empty() { conflicts.push("stone ids") }
+    if a.delete { conflicts.push("--delete") }
+    if a.merge { conflicts.push("--merge") }
+    if a.message is .Some(_) { conflicts.push("--message") }
+    if conflicts.is_empty() { return }
+    fail clikit.usage_error("--verbose cannot be combined with ${join(conflicts, ", ")}", "--verbose only adds descriptions to the list of pending stones: run \"$CLI_BIN stone --verbose\"")
+}
+
+priv fn normalise_stone_message(message: Option<str>) -> Option<str> fails { clikit.Fault } {
+    let .Some(text) = message else { return .None }
+    let trimmed = js_trim(text)
+    if trimmed.is_empty() { fail clikit.usage_error("--message cannot be blank", "Pass the new stone message as --message <text>") }
+    .Some(trimmed)
+}
+
+priv fn resolve_without_ids(a: StoneArgs, message: Option<str>, can_pick: bool) -> StoneMode fails { clikit.Fault } {
+    let flag: str = if a.merge { "--merge" } else if a.delete { "--delete" } else if message is .Some(_) { "--message" } else { "" }
+    if flag.is_empty() { return if can_pick && !a.verbose { .Pick { action: .Any, message: .None, delete: false } } else { .List { verbose: a.verbose } } }
+    if flag == "--delete" && message is .Some(_) { fail message_with_delete() }
+    if can_pick { return .Pick { action: if a.merge { .Merge } else if a.delete { .Delete } else { .Edit }, message: message.clone(), delete: a.delete } }
+    let example: str = if flag == "--message" { "--message <text>" } else { flag.clone() }
+    fail clikit.usage_error("$flag needs stone ids outside a terminal", "Pass the ids, for example \"$CLI_BIN stone <id> $example\"; list them with \"$CLI_BIN stone\"")
+}
+
+priv fn message_with_delete() -> clikit.Fault {
+    clikit.usage_error("--message cannot be combined with --delete alone", "Add --merge to merge the stones under the new message before deleting the originals")
+}

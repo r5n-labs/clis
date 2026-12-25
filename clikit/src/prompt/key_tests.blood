@@ -1,0 +1,37 @@
+namespace clikit
+
+/// The keys of `text` when nothing more follows it.
+priv fn keys_in(text: str) -> Vec<Key> {
+    let typed = std.bytes.of_str(text)
+    take_keys(mut typed, true)
+}
+
+test "clikit: prompt keys read characters, control keys and both forms of the cursor keys" {
+    assert keys_in("aż\u{1f600} ") == [.Typed { text: "a" }, .Typed { text: "ż" }, .Typed { text: "\u{1f600}" }, .Typed { text: " " }]
+    assert keys_in("\r\n\u{3}\u{4}\u{7f}\u{8}\u{15}\u{17}\u{1}\u{5}") == [.Enter, .Enter, .Interrupt, .End, .Backspace, .Backspace, .ClearLine, .ClearWord, .LineStart, .LineEnd]
+    assert keys_in("\u{1b}[A\u{1b}[B\u{1b}[C\u{1b}[D\u{1b}[H\u{1b}[F") == [.Up, .Down, .Right, .Left, .LineStart, .LineEnd]
+    assert keys_in("\u{1b}OA\u{1b}OB\u{1b}OC\u{1b}OD\u{1b}OH\u{1b}OF") == [.Up, .Down, .Right, .Left, .LineStart, .LineEnd]
+    assert keys_in("\u{1b}[1~\u{1b}[3~\u{1b}[4~\u{1b}[7~\u{1b}[8~\u{1b}[1;5A") == [.LineStart, .Delete, .LineEnd, .LineStart, .LineEnd, .Up]
+}
+
+test "clikit: prompt keys drop what no question uses" {
+    assert keys_in("\t\u{0}\u{1b}[200~\u{1b}[15~\u{1b}[I\u{1b}xa") == [.Typed { text: "a" }]
+    assert keys_in("\u{9b}\u{85}b") == [.Typed { text: "b" }]
+    let broken: Vec<u8> = [128, 255, 192, 65, 226, 40, 161, 66]
+    assert take_keys(mut broken, true) == [.Typed { text: "A" }, .Typed { text: "(" }, .Typed { text: "B" }]
+}
+
+test "clikit: prompt keys wait for a sequence that is cut short, and take a lone ESC as Esc" {
+    let typed: Vec<u8> = [97, 27]
+    assert take_keys(mut typed, false) == [.Typed { text: "a" }] && typed == [27]
+    typed.append_copy([91])
+    assert take_keys(mut typed, false).is_empty() && typed == [27, 91]
+    typed.append_copy([65])
+    assert take_keys(mut typed, false) == [.Up] && typed.is_empty()
+    typed.append_copy([197])
+    assert take_keys(mut typed, false).is_empty()
+    typed.append_copy([188])
+    assert take_keys(mut typed, false) == [.Typed { text: "ż" }]
+    assert keys_in("\u{1b}") == [.Escape] && keys_in("\u{1b}\u{1b}[A") == [.Escape, .Up]
+    assert keys_in("\u{1b}[") .is_empty() && keys_in("\u{1b}O").is_empty()
+}

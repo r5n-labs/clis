@@ -1,0 +1,139 @@
+namespace clikit
+
+/// What a scripted terminal did: what was drawn, and how often it was taken over and given back.
+priv struct Seen {
+    drawn: str = ""
+    opened: u64 = 0
+    closed: u64 = 0
+    next: u64 = 0
+}
+
+/// What a scripted terminal hears next.
+priv enum Cue {
+    Keys { text: str },
+    Pause,
+    Hangup,
+    Raise { number: i32 },
+    Break,
+}
+
+/// Lets a test read what a scripted terminal did.
+priv service ConsoleControl {
+    fn seen() -> Seen;
+}
+
+/// A terminal of 40 by 10 without colour that hears `cues` in turn and hangs up after them.
+priv layer Scripted(move cues: Vec<Cue>, person: bool): Console, ConsoleControl needs { std.sys.Poll, std.sys.Signals, std.sys.Tty } {
+    let state: std.sync.Shared<std.sync.Mutex<Seen>> = std.sync.Shared.new_mutex<Seen>(Seen {})
+    fn attended() -> bool { person }
+    fn colour() -> bool { false }
+    fn size() -> (u64, u64) { (10, 40) }
+    fn open() -> RawConsole fails { std.sys.IoError } {
+        std.sync.Shared.with_mutex<Seen, ()>(state, |mut s: Seen| { s.opened += 1 })
+        RawConsole { mode: .None, watcher: .None, poller: std.sys.Poll.open()? }
+    }
+    fn draw(text: str) fails { std.sys.IoError } {
+        std.sync.Shared.with_mutex<Seen, ()>(state, |mut s: Seen| { s.drawn.push(text) })
+    }
+    fn hear(mut raw: RawConsole, limit: Option<u64>) -> Heard fails { std.sys.IoError } {
+        let _ = raw.waits && limit is .None
+        let at = std.sync.Shared.with_mutex<Seen, u64>(state, |mut s: Seen| -> u64 { s.next += 1; s.next - 1 })
+        if at >= cues.len() { return .Closed }
+        match cues[at] {
+            .Keys { text } => .Typed { bytes: std.bytes.of_str(text) },
+            .Pause => .Quiet,
+            .Hangup => .Closed,
+            .Raise { number } => .Signal { number },
+            .Break => fail std.sys.io(.Other { code: 5 }, "<stdin>"),
+        }
+    }
+    fn close(move raw: RawConsole) fails { std.sys.IoError } {
+        std.sync.Shared.with_mutex<Seen, ()>(state, |mut s: Seen| { s.closed += 1 })
+        close_raw(move raw)?
+    }
+    fn seen() -> Seen { std.sync.Shared.with_mutex<Seen, Seen>(state, |mut s: Seen| -> Seen { s.clone() }) }
+}
+
+priv fn size_question() -> Select {
+    Select { message: "Which size?", choices: [Choice { label: "small" }, Choice { label: "large" }] }
+}
+
+/// The failure a scripted question ended with, `none` when it was answered.
+priv fn ending(move r: Result<u64, Fault>) -> str {
+    match r {
+        .Ok(_) => "none",
+        .Err(f) => "${f.tag} ${f.code} ${f.quiet}",
+    }
+}
+
+test "clikit: prompt questions return the answer and leave one line that records it" {
+    provide { std.sys.Tty.Live, std.sys.Signals.Test, std.sys.Poll.Test, Scripted([.Keys { text: "\u{1b}[B" }, .Keys { text: "\r" }], true) } {
+        assert ask_select(size_question())? == 1
+        let s = ConsoleControl.seen()
+        assert s.opened == 1 && s.closed == 1
+        assert s.drawn.ends_with("\r\u{1b}[3A\u{1b}[J\u{1b}[?25l✓ Which size? large\r\n\u{1b}[?25h")
+    }
+    provide { std.sys.Tty.Live, std.sys.Signals.Test, std.sys.Poll.Test, Scripted([.Keys { text: "n" }], true) } { assert !ask_confirm(Confirm { message: "Go?" })? }
+    provide { std.sys.Tty.Live, std.sys.Signals.Test, std.sys.Poll.Test, Scripted([.Keys { text: "\r" }], true) } { assert ask_confirm(Confirm { message: "Go?" })? }
+    provide { std.sys.Tty.Live, std.sys.Signals.Test, std.sys.Poll.Test, Scripted([.Keys { text: "\r" }], true) } { assert !ask_confirm(Confirm { message: "Go?", initial: false })? }
+    provide { std.sys.Tty.Live, std.sys.Signals.Test, std.sys.Poll.Test, Scripted([.Keys { text: "é!\r" }], true) } { assert ask_text(Text { message: "Say", initial: "caf" })? == "café!" }
+    provide { std.sys.Tty.Live, std.sys.Signals.Test, std.sys.Poll.Test, Scripted([.Keys { text: "\r" }, .Keys { text: "jj \r" }], true) } {
+        let q = SelectMany { message: "Which?", choices: [Choice { label: "a" }, Choice { label: "b" }, Choice { label: "c" }], needed: "Pick one" }
+        assert ask_many(q)? == [2]
+        assert ConsoleControl.seen().drawn.contains("! Pick one")
+    }
+}
+
+test "clikit: prompt questions give the terminal back on every way out" {
+    let endings: Vec<(Vec<Cue>, str)> = [
+        ([.Keys { text: "\u{3}" }], "Cancel 0 true"),
+        ([.Keys { text: "\u{1b}" }, .Pause], "Cancel 0 true"),
+        ([.Hangup], "Cancel 0 true"),
+        ([.Raise { number: 2 }], "Signal 130 true"),
+        ([.Raise { number: 15 }], "Signal 143 true"),
+        ([.Raise { number: 1 }], "Signal 129 true"),
+        ([.Break], "Error 1 false"),
+        ([.Keys { text: "\r" }], "none"),
+    ]
+    for (cues, expected) in endings {
+        provide { std.sys.Tty.Live, std.sys.Signals.Test, std.sys.Poll.Test, Scripted(cues.clone(), true) } {
+            assert ending(try ask_select(size_question())) == expected
+            let s = ConsoleControl.seen()
+            assert s.opened == 1 && s.closed == 1
+        }
+    }
+}
+
+test "clikit: prompt questions drop the keys left after an answer" {
+    provide { std.sys.Tty.Live, std.sys.Signals.Test, std.sys.Poll.Test, Scripted([.Keys { text: "\r\r\r" }], true) } {
+        assert ask_select(size_question())? == 0
+        assert is_cancel(match try ask_select(size_question()) { .Ok(_) => fault("none", "", ""), .Err(f) => f })
+    }
+}
+
+test "clikit: prompt questions read an escape sequence that arrives in pieces" {
+    provide { std.sys.Tty.Live, std.sys.Signals.Test, std.sys.Poll.Test, Scripted([.Keys { text: "\u{1b}" }, .Keys { text: "[B" }, .Keys { text: "\r" }], true) } {
+        assert ask_select(size_question())? == 1
+    }
+}
+
+test "clikit: prompt questions need a person at the terminal and something to choose" {
+    provide { std.sys.Tty.Live, std.sys.Signals.Test, std.sys.Poll.Test, Scripted([], false) } {
+        let refused = try ask_confirm(Confirm { message: "Go?" })
+        assert refused is .Err(f) && f.tag == USAGE_TAG && f.code == 2 && f.message == "Cannot prompt for Go? without a terminal"
+        assert !can_ask(false) && ConsoleControl.seen().opened == 0
+    }
+    provide { std.sys.Tty.Live, std.sys.Signals.Test, std.sys.Poll.Test, Scripted([], true) } {
+        assert can_ask(false) && !can_ask(true)
+        assert ending(try ask_select(Select { message: "Which?", choices: [] })) == "Error 1 false"
+        assert ConsoleControl.seen().opened == 0
+    }
+}
+
+test "clikit: prompt endings the person chose are not written about" {
+    provide { std.sys.Stdio.Capture } {
+        assert report_fault(cancelled(), false) == 0 && report_fault(interrupted(15), false) == 143
+        let r = captured(0)
+        assert r.out.is_empty() && r.err.is_empty()
+    }
+}

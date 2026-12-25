@@ -1,0 +1,245 @@
+=== sis version --from-pr --url https://github.com/acme/tools/pull/7 --dry-run --json
+exit 0
+{
+  "pr": {
+    "number": 7,
+    "title": "feat: add a thing",
+    "url": "https://github.com/acme/tools/pull/7"
+  },
+  "status": "dry-run",
+  "stone": {
+    "commits": [
+      {
+        "hash": "<hash 1>",
+        "message": "add a thing",
+        "packages": [
+          "a"
+        ],
+        "scope": "a",
+        "subject": "feat(a): add a thing",
+        "type": "feat"
+      }
+    ],
+    "description": "Details of 7",
+    "message": "feat: add a thing ([#7](https://github.com/acme/tools/pull/7))",
+    "minor": [
+      "a"
+    ],
+    "dependency": [
+      "b"
+    ]
+  }
+}
+
+=== sis version --from-pr --url https://github.com/acme/tools/pull/7 --bump major --message custom --dry-run --json
+exit 0
+{
+  "pr": {
+    "number": 7,
+    "title": "feat: add a thing",
+    "url": "https://github.com/acme/tools/pull/7"
+  },
+  "status": "dry-run",
+  "stone": {
+    "commits": [
+      {
+        "hash": "<hash 1>",
+        "message": "add a thing",
+        "packages": [
+          "a"
+        ],
+        "scope": "a",
+        "subject": "feat(a): add a thing",
+        "type": "feat"
+      }
+    ],
+    "description": "Details of 7",
+    "message": "custom",
+    "major": [
+      "a"
+    ],
+    "dependency": [
+      "b"
+    ]
+  }
+}
+
+=== sis version --from-pr --url https://github.com/acme/tools/pull/7 --packages b --json
+exit 1
+{
+  "error": {
+    "_tag": "Exit",
+    "message": "Packages not affected by this PR: b",
+    "hint": "Affected packages: a",
+    "exitCode": 1,
+    "causes": []
+  }
+}
+
+=== sis version --from-pr --url https://github.com/acme/tools/pull/8 --dry-run --json
+exit 0
+{
+  "pr": {
+    "number": 8,
+    "title": "fix(b): repair b",
+    "url": "https://github.com/acme/tools/pull/8"
+  },
+  "status": "dry-run",
+  "stone": {
+    "commits": [
+      {
+        "body": "Details of 8",
+        "hash": "<hash 1>",
+        "message": "fix(b): repair b",
+        "packages": [
+          "b"
+        ],
+        "subject": "fix(b): repair b",
+        "type": "fix"
+      }
+    ],
+    "description": "Details of 8",
+    "message": "fix(b): repair b ([#8](https://github.com/acme/tools/pull/8))",
+    "patch": [
+      "b"
+    ]
+  }
+}
+
+=== sis version --from-pr --url https://github.com/acme/tools/pull/9 --dry-run --json
+exit 0
+{
+  "pr": {
+    "number": 9,
+    "title": "feat: skipped",
+    "url": "https://github.com/acme/tools/pull/9"
+  },
+  "reason": {
+    "code": "skip-label",
+    "message": "label \"No-Release\" is in skip list"
+  },
+  "status": "skipped"
+}
+
+=== sis version --from-pr --url https://github.com/acme/tools/pull/6 --dry-run --json
+exit 0
+{
+  "pr": {
+    "number": 6,
+    "title": "docs: root only",
+    "url": "https://github.com/acme/tools/pull/6"
+  },
+  "reason": {
+    "code": "no-affected-packages",
+    "message": "no workspace packages affected (only root files or files outside packages changed)"
+  },
+  "status": "skipped"
+}
+
+=== sis version --from-pr --url https://github.com/acme/tools/pull/6 --packages a --dry-run --json
+exit 1
+{
+  "error": {
+    "_tag": "Exit",
+    "message": "No packages affected by this PR",
+    "hint": "The PR only modifies root files or files outside packages",
+    "exitCode": 1,
+    "causes": []
+  }
+}
+
+=== sis version --from-pr --url https://github.com/acme/tools/pull/5 --dry-run --json
+exit 0
+{
+  "pr": {
+    "number": 5,
+    "title": "WIP: not yet",
+    "url": "https://github.com/acme/tools/pull/5"
+  },
+  "reason": {
+    "code": "skip-title",
+    "message": "title matches skip pattern \"^wip\""
+  },
+  "status": "skipped"
+}
+
+=== sis version --from-pr --url https://github.com/acme/tools/pull/4 --dry-run --json
+exit 1
+{
+  "error": {
+    "_tag": "Exit",
+    "message": "Cannot determine the bump type of this pull request",
+    "hint": "Add a label from pr.labelMapping to the pull request or pass --bump major|minor|patch",
+    "exitCode": 1,
+    "causes": []
+  }
+}
+
+=== sis version --from-pr --url https://github.com/other/tools/pull/7 --json
+exit 1
+{
+  "error": {
+    "_tag": "Exit",
+    "message": "PR URL does not match this repository",
+    "hint": "Use a PR/MR URL from the repository configured as origin",
+    "exitCode": 1,
+    "causes": []
+  }
+}
+
+=== sis version --from-pr --url https://gitlab.com/acme/tools/-/merge_requests/7 --json
+exit 1
+{
+  "error": {
+    "_tag": "Exit",
+    "message": "PR URL is from gitlab, but repository is on github",
+    "hint": "Make sure the PR URL matches the repository provider",
+    "exitCode": 1,
+    "causes": []
+  }
+}
+
+=== sis version --from-pr --url "not a url" --json
+exit 1
+{
+  "error": {
+    "_tag": "Exit",
+    "message": "Invalid PR URL",
+    "hint": "Expected a PR/MR URL from GitHub, GitLab, or Bitbucket",
+    "exitCode": 1,
+    "causes": []
+  }
+}
+
+=== sis version --from-pr --dry-run --json
+exit 0
+{
+  "pr": {
+    "number": 7,
+    "title": "feat: add a thing",
+    "url": "https://github.com/acme/tools/pull/7"
+  },
+  "status": "dry-run",
+  "stone": {
+    "commits": [
+      {
+        "hash": "<hash 1>",
+        "message": "add a thing",
+        "packages": [
+          "a"
+        ],
+        "scope": "a",
+        "subject": "feat(a): add a thing",
+        "type": "feat"
+      }
+    ],
+    "message": "feat: add a thing ([#7](https://github.com/acme/tools/pull/7))",
+    "minor": [
+      "a"
+    ],
+    "dependency": [
+      "b"
+    ]
+  }
+}
+

@@ -1,0 +1,33 @@
+=== canonical URLs against /work/root dir
+https://GitHub.com/Owner/Repo.git -> https://github.com/Owner/Repo.git
+https://github.com:443/o/r.git?x=1#f -> https://github.com/o/r.git
+https://host/a/./b/../c?q -> https://host/a/c
+https://host -> https://host/
+http://host:80/r -> http://host/r
+https://host:0080/r -> https://host:80/r
+ https://host/r  -> https://host/r
+HTTPS://host/a b/%7e/ü -> https://host/a%20b/%7e/%C3%BC
+https://0x7f.1/r -> https://127.0.0.1/r
+https://[0:0::1]:8080/r -> https://[::1]:8080/r
+https://BÜCHER.example/r -> https://xn--bcher-kva.example/r
+https://bücher.example/r -> https://xn--bcher-kva.example/r
+https://ＧｉｔＨｕｂ.com/r -> https://github.com/r
+https://github。com/r -> https://github.com/r
+ssh://git@GitHub.com/o/r.git -> ssh://git@GitHub.com/o/r.git
+git+ssh://git@github.com:22/o/r -> git+ssh://git@github.com:22/o/r
+ssh://hö/r -> ssh://h%C3%B6/r
+git://Example.com/x -> git://Example.com/x
+file:///opt/a/../b/r.git -> file:///opt/b/r.git
+file://localhost/srv/r.git -> file:///srv/r.git
+custom:opaque -> custom:opaque
+host:/abs -> host:/abs
+github.com:owner/repo -> github.com:owner/repo
+git@GitHub.com:Owner/Repo.git -> ssh://git@github.com/Owner/Repo.git
+git@host://x -> ssh://git@host/x
+/srv/git/repo.git -> file:///srv/git/repo.git
+../other repo/r.git/ -> file:///work/other%20repo/r.git
+repos/[x]#1?%~^|.git -> file:///work/root%20dir/repos/%5Bx%5D%231%3F%25%7E%5E%7C.git
+https://user@host/r -> ERR:Push URL contains embedded credentials
+https://u:p@host/r -> ERR:Push URL contains embedded credentials
+ssh://u:p@host/r -> ERR:Push URL contains embedded credentials
+git+ssh://:p@host/r -> ERR:Push URL contains embedded credentials

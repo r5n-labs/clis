@@ -1,0 +1,17 @@
+namespace clikit
+
+test "clikit: sanitise drops colours and escapes every other control character" {
+    assert sanitise("bad\u{1b}[31mred\u{7}id", true) == "badred\\u0007id"
+    assert sanitise("a\tb\nc\u{7f}\u{85}", true) == "a\tb\nc\\u007f\\u0085"
+    assert sanitise("a\tb\nc", false) == "a\\u0009b\\u000ac"
+    assert sanitise("za\u{17c}\u{f3}\u{142}\u{107}", false) == "za\u{17c}\u{f3}\u{142}\u{107}"
+}
+
+test "clikit: strip_vt drops whole terminal control sequences" {
+    assert strip_vt("plain") == "plain"
+    assert strip_vt("a\u{1b}[31mred\u{1b}[0m") == "ared"
+    assert strip_vt("\u{1b}]8;;https://example.invalid\u{7}link\u{1b}]8;;\u{7}") == "link"
+    assert strip_vt("\u{1b}]0;title\u{1b}\\rest") == "rest"
+    assert strip_vt("\u{1b}[?25l\u{1b}[2J") == ""
+    assert strip_vt("x\u{9b}2Ky") == "xy"
+}

@@ -1,0 +1,97 @@
+namespace sisyphus
+
+priv fn remote_of(url: str, settings: Option<ProviderConfig>) -> str {
+    provide { std.sys.Env.Fixed(std.sys.EnvMap.empty()) } {
+        match parse_remote_url(url, settings) {
+            .Some(r) => "${r.provider} ${r.host ?? "-"} ${r.owner} ${r.repo} ${r.api_url ?? "-"}",
+            .None => "none",
+        }
+    }
+}
+
+priv fn pr_of(url: str, remote: Option<RemoteInfo>) -> str {
+    match parse_pr_url(url, remote) {
+        .Some(p) => "${p.provider} ${p.host} ${p.owner} ${p.repo} ${p.number}",
+        .None => "none",
+    }
+}
+
+test "changelog: public remotes parse in URL and scp form" {
+    let cases: [(str, str); 8] = [
+        ("https://github.com/owner/my.project.git", "github github.com owner my.project -"),
+        ("git@github.com:owner/repo.git", "github github.com owner repo -"),
+        ("ssh://git@github.com/owner/repo.git", "github github.com owner repo -"),
+        ("https://user:token@github.com/owner/repo.git", "github github.com owner repo -"),
+        ("https://gitlab.com/group/subgroup/repo.git", "gitlab gitlab.com group/subgroup repo -"),
+        ("git@gitlab.com:group/subgroup/nested/repo.git", "gitlab gitlab.com group/subgroup/nested repo -"),
+        ("https://bitbucket.org/owner/repo.git", "bitbucket bitbucket.org owner repo -"),
+        ("git@bitbucket.org:owner/repo.git", "bitbucket bitbucket.org owner repo -"),
+    ]
+    for c in cases {
+        assert remote_of(c.0, .None) == c.1
+    }
+    for bad in ["https://github.com.example.org/owner/repo.git", "https://example.org/github.com/owner/repo.git", "https://gitlab.example.com/group/repo.git", "git@github-work:owner/repo.git", "not-a-url", "", "https://github.com/a/b/repo.git", "https://github.com/repo.git"] {
+        assert remote_of(bad, .None) == "none"
+    }
+}
+
+test "changelog: commit URLs follow each provider's path" {
+    provide { std.sys.Env.Fixed(std.sys.EnvMap.empty()) } {
+        let gh = parse_remote_url("https://github.com/owner/repo.git", .None) ?? RemoteInfo { provider: "", owner: "", repo: "" }
+        assert commit_url(gh, "abc123") == "https://github.com/owner/repo/commit/abc123"
+        let gl = parse_remote_url("https://gitlab.com/group/subgroup/repo.git", .None) ?? RemoteInfo { provider: "", owner: "", repo: "" }
+        assert commit_url(gl, "abc123") == "https://gitlab.com/group/subgroup/repo/-/commit/abc123"
+        let bb = parse_remote_url("https://bitbucket.org/owner/repo.git", .None) ?? RemoteInfo { provider: "", owner: "", repo: "" }
+        assert commit_url(bb, "abc123") == "https://bitbucket.org/owner/repo/commits/abc123"
+    }
+}
+
+test "changelog: a configured provider names hosts, aliases and API bases" {
+    let ghe = ProviderConfig { kind: "github", host: .Some("github.example.com") }
+    assert remote_of("git@github-work:owner/repo.git", .Some(ghe)) == "github github.example.com owner repo -"
+    let gitlab = ProviderConfig { kind: "gitlab", api_url: .Some("https://api.example.com/api/v4") }
+    assert remote_of("https://gitlab.example.com:8443/group/sub/repo.git", .Some(gitlab.clone())) == "gitlab gitlab.example.com:8443 group/sub repo https://api.example.com/api/v4"
+    assert remote_of("ssh://git@gitlab.example.com:2222/group/sub/repo.git", .Some(gitlab.clone())) == "gitlab gitlab.example.com group/sub repo https://api.example.com/api/v4"
+    assert remote_of("git@gitlab.example.com:group/sub/repo.git", .Some(gitlab.clone())) == "gitlab gitlab.example.com group/sub repo https://api.example.com/api/v4"
+    assert remote_of("https://GitLab.Example.com:443/group/sub/repo.git", .Some(gitlab.clone())) == "gitlab gitlab.example.com group/sub repo https://api.example.com/api/v4"
+    let local = ProviderConfig { kind: "gitlab", host: .Some("gitlab.example.com") }
+    for url in ["file:///srv/git/owner/repo.git", "/srv/git/owner/repo.git", "../owner/repo.git"] {
+        assert remote_of(url, .Some(local.clone())) == "none"
+    }
+    assert remote_of("https://github.example.com/a/b/repo.git", .Some(ProviderConfig { kind: "github" })) == "none"
+}
+
+test "changelog: CI server hosts identify self-managed providers without settings" {
+    let gitlab_ci = std.sys.EnvMap.from([("CI_SERVER_HOST", "GitLab.Example.com")])?
+    provide { std.sys.Env.Fixed(gitlab_ci) } {
+        let r = parse_remote_url("https://gitlab.example.com/group/repo.git", .None)
+        assert r is .Some(info) && info.provider == "gitlab"
+    }
+    let github_ci = std.sys.EnvMap.from([("GITHUB_SERVER_URL", "https://github.example.com")])?
+    provide { std.sys.Env.Fixed(github_ci) } {
+        let r = parse_remote_url("git@github.example.com:owner/repo.git", .None)
+        assert r is .Some(info) && info.provider == "github" && info.host == .Some("github.example.com")
+        assert parse_remote_url("git@other.example.com:owner/repo.git", .None).is_none()
+    }
+}
+
+test "changelog: recorded remotes take the configured host only for their provider" {
+    let recorded = RemoteInfo { provider: "github", owner: "owner", repo: "repo" }
+    assert with_provider_settings(recorded, .Some(ProviderConfig { kind: "github", host: .Some("github.example.com") })).host == .Some("github.example.com")
+    assert with_provider_settings(recorded, .Some(ProviderConfig { kind: "gitlab", host: .Some("gitlab.example.com") })).host.is_none()
+    let kept = RemoteInfo { provider: "github", owner: "owner", repo: "repo", host: .Some("kept.example.com") }
+    assert with_provider_settings(kept, .Some(ProviderConfig { kind: "github", host: .Some("x.example") })).host == .Some("kept.example.com")
+}
+
+test "changelog: pull request URLs parse on public hosts and the repository's own host" {
+    assert pr_of("https://github.com/owner/my.project/pull/42", .None) == "github github.com owner my.project 42"
+    assert pr_of("https://gitlab.com/group/subgroup/repo/-/merge_requests/42", .None) == "gitlab gitlab.com group/subgroup repo 42"
+    assert pr_of("https://gitlab.com/group/subgroup/nested/repo/-/merge_requests/42/diffs", .None) == "gitlab gitlab.com group/subgroup/nested repo 42"
+    assert pr_of("https://bitbucket.org/owner/repo/pull-requests/42?tab=diff", .None) == "bitbucket bitbucket.org owner repo 42"
+    let own = RemoteInfo { provider: "gitlab", owner: "group", repo: "repo", host: .Some("gitlab.example.com:8443") }
+    assert pr_of("https://gitlab.example.com:8443/group/repo/-/merge_requests/7", .Some(own.clone())) == "gitlab gitlab.example.com:8443 group repo 7"
+    assert pr_of("https://gitlab.example.com/group/repo/-/merge_requests/7", .Some(own)) == "none"
+    for bad in ["https://github.com.example.org/owner/repo/pull/42", "https://example.org/github.com/owner/repo/pull/42", "https://github.com/owner/repo/pull/42abc", "https://github.com/owner/repo/pull/0", "https://github.com/owner/repo/pull/99999999999999999999", "ssh://github.com/owner/repo/pull/42", "not-a-url"] {
+        assert pr_of(bad, .None) == "none"
+    }
+}

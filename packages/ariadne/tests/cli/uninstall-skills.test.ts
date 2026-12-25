@@ -15,6 +15,7 @@ import { legacyHome, writeLegacy } from "../helpers/ari-0.7";
 import { type AriResult, ari } from "../helpers/cli";
 import { createRepo, perTestRepo } from "../helpers/git-repo";
 import { installationPath, prepareInstallation, SETUP } from "../helpers/installation";
+import { ariAtHome } from "../helpers/user-scope";
 
 type Row = {
   agent: string | null;
@@ -50,7 +51,7 @@ beforeEach(async () => {
 });
 
 async function uninstall(args: readonly string[]): Promise<{ result: AriResult; report: Report }> {
-  const result = await ari(repo, ["uninstall", ...args, "--json"]);
+  const result = await ariAtHome(repo, ["uninstall", ...args, "--json"]);
   if (result.stdout.length === 0) throw new Error(`ari uninstall printed nothing: ${result.stderr}`);
   return { report: JSON.parse(result.stdout) as Report, result };
 }

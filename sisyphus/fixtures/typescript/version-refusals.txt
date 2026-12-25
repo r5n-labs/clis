@@ -1,0 +1,321 @@
+=== sis version --url https://github.com/acme/tools/pull/1 --json
+exit 2
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "--url requires --from-pr",
+    "hint": "Pass --from-pr to create the stone from a PR",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+=== sis version --packages a --url x --json
+exit 2
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "--url and --packages requires --from-pr",
+    "hint": "Pass --from-pr to create the stone from a PR",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+=== sis version --from-pr --all --minor a pos --json
+exit 2
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "--from-pr cannot be combined with --all, --minor, a positional message",
+    "hint": "--from-pr takes --url, --bump, --packages, --message, --dry-run and --yes",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+=== sis version --from-pr --bump huge --json
+exit 2
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "Invalid bump type \"huge\"",
+    "hint": "Use major, minor, or patch",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+=== sis version --from-pr --packages a,,b --json
+exit 2
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "--packages must contain one or more non-empty package names",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+=== sis version --from-pr --message "  " --json
+exit 2
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "--message cannot be empty",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+=== sis version pos --message m --minor a --json
+exit 2
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "Message cannot be provided both positionally and with --message",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+=== sis version --major a --minor b,a --message m --json
+exit 2
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "Package \"a\" cannot be assigned to both --major and --minor",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+=== sis version --bump "  " --all --json
+exit 2
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "--bump cannot be empty",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+=== sis version --tag 1x --minor a --message m --json
+exit 2
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "--tag must be a supported prerelease identifier",
+    "hint": "Start with a letter and use only letters or numbers",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+=== sis version --tag "" --minor a --message m --json
+exit 2
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "--tag cannot be empty",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+=== sis version --from-commits --all --json
+exit 2
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "--from-commits cannot be combined with --bump, --all, --major, --minor, --patch, or a message",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+=== sis version --from-commits --message m --json
+exit 2
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "--from-commits cannot be combined with --bump, --all, --major, --minor, --patch, or a message",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+=== sis version --from-commits --json
+exit 1
+{
+  "error": {
+    "_tag": "Exit",
+    "message": "No release baseline recorded",
+    "hint": "Run 'sis init' to record HEAD as the baseline once the repository has a commit (or complete one release) before using --from-commits",
+    "exitCode": 1,
+    "causes": []
+  }
+}
+
+=== sis version --all --message m --json
+exit 2
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "--all requires a valid --bump",
+    "hint": "Use --bump major, --bump minor, or --bump patch",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+=== sis version --bump minor --minor a --message m --json
+exit 2
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "--bump cannot be combined with --major, --minor, or --patch",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+=== sis version --bump huge --all --message m --json
+exit 2
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "Invalid bump type \"huge\"",
+    "hint": "Use major, minor, or patch",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+=== sis version --bump dependency --all --message m --json
+exit 2
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "Invalid bump type \"dependency\"",
+    "hint": "Use major, minor, or patch",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+=== sis version --minor a --json
+exit 1
+{
+  "error": {
+    "_tag": "Exit",
+    "message": "Message is required",
+    "hint": "Pass --message \"...\" or a positional message",
+    "exitCode": 1,
+    "causes": []
+  }
+}
+
+=== sis version --message m --json
+exit 2
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "At least one of --major (-M), --minor (-m), or --patch (-p) is required",
+    "hint": "Or use --bump <type> with --all to select every package",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+=== sis version --bump minor --message m --json
+exit 2
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "--bump selects every (filtered) package",
+    "hint": "Confirm the selection with --all or --yes",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+=== sis version --minor zzz,a --message m --json
+exit 1
+{
+  "error": {
+    "_tag": "Exit",
+    "message": "Unknown packages: zzz",
+    "exitCode": 1,
+    "causes": []
+  }
+}
+
+=== sis version --minor c --message m --json
+exit 1
+{
+  "error": {
+    "_tag": "Exit",
+    "message": "Packages are excluded by config.ignore: c",
+    "hint": "Remove them from ignore before releasing them",
+    "exitCode": 1,
+    "causes": []
+  }
+}
+
+=== sis version --minor a --filter b --message m --json
+exit 1
+{
+  "error": {
+    "_tag": "Exit",
+    "message": "Packages do not match --filter \"b\": a",
+    "exitCode": 1,
+    "causes": []
+  }
+}
+
+=== sis version --filter nothing --minor a --message m --json
+exit 1
+{
+  "error": {
+    "_tag": "Exit",
+    "message": "No packages found matching the criteria",
+    "exitCode": 1,
+    "causes": []
+  }
+}
+
+=== sis version --minor a,,b --message m --json
+exit 2
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "--minor must contain one or more non-empty package names",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+=== sis version --minor a --message "  " --json
+exit 2
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "Message cannot be empty",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+=== sis version --minor a --filter " " --message m --json
+exit 2
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "--filter cannot be empty",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+

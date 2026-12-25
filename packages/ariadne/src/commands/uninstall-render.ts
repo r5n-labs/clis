@@ -32,9 +32,11 @@ function nothingToRemove(report: UninstallReport): boolean {
 const ROW_LABELS: Readonly<Record<UninstallRowKind, string>> = {
   git: "git hook",
   hooks: "hooks",
+  manifest: "user install manifest",
   mcp: "MCP server of ari 0.7",
   memory: "auto memory",
   skill: "skills of ari 0.7",
+  "user-skill": "ari skill",
 };
 
 export function rowName(row: Pick<UninstallRow, "agent" | "kind">): string {
