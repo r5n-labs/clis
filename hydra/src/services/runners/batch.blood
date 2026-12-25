@@ -1,0 +1,19 @@
+namespace hydra
+
+/// A runner that a command handles together with others.
+pub struct BatchRunner {
+    pub id: str
+    pub directory: str
+}
+
+/// Stops the `runners`, at most `limit` at the same time, each with a time limit of its own.
+/// The outcomes have the order of `runners`.
+priv fn stop_runners(runners: Vec<BatchRunner>, limit: u64) -> Vec<Result<StopResult, clikit.Fault>> needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Clock, std.sys.Random, std.tasks.Tasks, Child, Groups } {
+    let vars = child_vars()
+    std.tasks.for_n_bounded(runners.len(), std.num.max(limit, 1)) { i => stop_beside(runners[i], vars) }
+}
+
+/// Stops one runner as a worker thread does, which has no environment of its own.
+priv fn stop_beside(runner: BatchRunner, vars: Vec<str>) -> Result<StopResult, clikit.Fault> needs { std.sys.Fs, std.sys.Process, std.sys.Clock, std.sys.Random, Groups } {
+    provide { std.sys.Env.Fixed(std.sys.EnvMap.empty()), Child.Fixed(vars.clone()) } { try stop_runner(runner.id, runner.directory) }
+}
