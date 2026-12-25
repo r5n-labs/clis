@@ -1,0 +1,66 @@
+namespace clikit
+
+/// Where a typed answer stands: its text and the byte the cursor is before. `needed` is the
+/// complaint about a blank answer, empty when one is allowed.
+priv struct LineState {
+    text: str = ""
+    at: u64 = 0
+    needed: str = ""
+    complaint: str = ""
+}
+
+/// The state of a typed answer after `key`. Ctrl-D cancels an empty line and deletes in any
+/// other, as in a shell.
+priv fn step_line(mut s: LineState, key: Key) -> Step {
+    s.complaint = ""
+    match key {
+        .Interrupt | .Escape => return .Cancelled,
+        .End => {
+            if s.text.is_empty() { return .Cancelled }
+            delete_to(mut s, after_cursor(s))
+        },
+        .Enter => {
+            if s.needed.is_empty() || !s.text.trim().is_empty() { return .Answered }
+            s.complaint = s.needed.clone()
+        },
+        .Left => s.at = before_cursor(s),
+        .Right => s.at = after_cursor(s),
+        .LineStart => s.at = 0,
+        .LineEnd => s.at = s.text.len(),
+        .Backspace => delete_from(mut s, before_cursor(s)),
+        .Delete => delete_to(mut s, after_cursor(s)),
+        .ClearLine => delete_from(mut s, 0),
+        .ClearWord => delete_from(mut s, word_before(s)),
+        .Typed { text } => {
+            s.text = "${s.text[..s.at]}$text${s.text[s.at..]}"
+            s.at += text.len()
+        },
+        .Up | .Down => {},
+    }
+    .Stay
+}
+
+priv fn before_cursor(s: LineState) -> u64 {
+    if s.at == 0 { 0 } else { std.text.prev_grapheme(s.text, s.at) }
+}
+
+priv fn after_cursor(s: LineState) -> u64 {
+    if s.at >= s.text.len() { s.text.len() } else { std.text.next_grapheme(s.text, s.at) }
+}
+
+/// The start of the word before the cursor, past the spaces between them.
+priv fn word_before(s: LineState) -> u64 {
+    let at = s.at
+    while at > 0 && s.text.byte(at - 1) == ' ' { at -= 1 }
+    while at > 0 && s.text.byte(at - 1) != ' ' { at -= 1 }
+    at
+}
+
+priv fn delete_from(mut s: LineState, from: u64) {
+    s.text = "${s.text[..from]}${s.text[s.at..]}"
+    s.at = from
+}
+
+priv fn delete_to(mut s: LineState, to: u64) {
+    s.text = "${s.text[..s.at]}${s.text[to..]}"
+}

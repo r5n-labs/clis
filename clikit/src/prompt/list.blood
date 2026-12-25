@@ -1,0 +1,68 @@
+namespace clikit
+
+/// What a key did to a question.
+@derive(std.Eq, std.Show, Copy)
+priv enum Step {
+    Stay,
+    Answered,
+    Cancelled,
+}
+
+/// Where a question with choices stands: the choice under the pointer, and the ones ticked when
+/// it takes several. `needed` is the complaint about an empty answer, empty when one is allowed.
+priv struct ListState {
+    count: u64
+    at: u64 = 0
+    many: bool = false
+    /// Whether `y` and `n` answer with the first and the second choice.
+    yes_no: bool = false
+    ticked: Vec<bool> = []
+    needed: str = ""
+    complaint: str = ""
+}
+
+/// The state of a list after `key`: the pointer wraps around at both ends.
+priv fn step_list(mut s: ListState, key: Key) -> Step {
+    s.complaint = ""
+    match key {
+        .Interrupt | .Escape | .End => .Cancelled,
+        .Enter => answer_list(mut s),
+        .Up | .Left => { s.at = if s.at == 0 { s.count - 1 } else { s.at - 1 }; .Stay },
+        .Down | .Right => { s.at = if s.at + 1 == s.count { 0 } else { s.at + 1 }; .Stay },
+        .LineStart => { s.at = 0; .Stay },
+        .LineEnd => { s.at = s.count - 1; .Stay },
+        .Typed { text } => type_in_list(mut s, text),
+        .Backspace | .Delete | .ClearLine | .ClearWord => .Stay,
+    }
+}
+
+priv fn answer_list(mut s: ListState) -> Step {
+    if !s.many || s.needed.is_empty() || s.ticked.any(|t| t) { return .Answered }
+    s.complaint = s.needed.clone()
+    .Stay
+}
+
+/// `k` and `j` move, space ticks, `a` ticks everything or, when all is ticked, nothing.
+priv fn type_in_list(mut s: ListState, text: str) -> Step {
+    if text == "k" { return step_list(mut s, .Up) }
+    if text == "j" { return step_list(mut s, .Down) }
+    if s.yes_no && (text.lower() == "y" || text.lower() == "n") {
+        s.at = if text.lower() == "y" { 0 } else { 1 }
+        return .Answered
+    }
+    if !s.many { return .Stay }
+    if text == " " { s.ticked[s.at] = !s.ticked[s.at] }
+    if text == "a" {
+        let on = !s.ticked.all(|t| t)
+        for t in mut s.ticked { t = on }
+    }
+    .Stay
+}
+
+/// The first of `room` rows of a list of `count` shown so that `at` is among them, with the
+/// pointer near the middle while the list scrolls.
+priv fn window_start(count: u64, at: u64, room: u64) -> u64 {
+    if count <= room || at < room / 2 { return 0 }
+    let start = at - room / 2
+    if start + room > count { count - room } else { start }
+}

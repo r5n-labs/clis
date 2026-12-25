@@ -1,0 +1,115 @@
+namespace clikit
+
+priv fn list_of(message: str, labels: [str], at: u64) -> Asked {
+    let choices: Vec<Choice> = []
+    for l in labels { choices.push(Choice { label: l.clone() }) }
+    Asked { message: message.clone(), keys: "KEYS", list: ListState { count: labels.len(), at }, choices }
+}
+
+/// The rows of `f`, one per line.
+priv fn lines_of(f: Frame) -> str {
+    let texts: Vec<str> = []
+    for r in f.rows { texts.push(r.text.clone()) }
+    std.text.join(texts, "\n")
+}
+
+/// `a` without colour on a terminal of `width` cells and `height` rows.
+priv fn plain(a: Asked, width: u64, height: u64) -> str {
+    lines_of(frame_of(a, Look { width, height, colour: false }))
+}
+
+test "clikit: prompt frames show the question, the choices and the keys" {
+    assert plain(list_of("Pick one?", ["one", "two"], 1), 40, 24) == "? Pick one?\n    one\n  › two\n  KEYS"
+    let many = list_of("Pick some", ["one", "two"], 0)
+    many.list.many = true
+    many.list.ticked = [false, true]
+    many.list.complaint = "Pick one"
+    assert plain(many, 40, 24) == "? Pick some\n  › [ ] one\n    [x] two\n  ! Pick one\n  KEYS"
+    let hinted = list_of("Do?", ["go", "leave"], 0)
+    hinted.choices[0].hint = "Start"
+    hinted.choices[1].hint = "Stop"
+    assert plain(hinted, 40, 24) == "? Do?\n  › go     Start\n    leave  Stop\n  KEYS"
+}
+
+test "clikit: prompt frames show the typed line with its cursor, or an example" {
+    let a = Asked { message: "Message", keys: "KEYS", placeholder: "feat: x" }
+    assert plain(a, 40, 24) == "? Message\n  › (feat: x)\n  KEYS"
+    a.line = LineState { text: "abż", at: 2, complaint: "No" }
+    let f = frame_of(a, Look { width: 40, height: 24, colour: false })
+    assert lines_of(f) == "? Message\n  › abż\n  ! No\n  KEYS" && f.cursor == .Some((1, 6))
+    a.line = LineState { text: "0123456789", at: 10 }
+    let narrow = frame_of(a, Look { width: 9, height: 24, colour: false })
+    assert lines_of(narrow) == "? Message\n  › 6789\n  KEYS" && narrow.cursor == .Some((1, 8))
+    a.line.at = 0
+    assert plain(a, 9, 24) == "? Message\n  › 01234\n  KEYS"
+}
+
+test "clikit: prompt frames colour nothing unless asked to" {
+    let a = list_of("Pick?", ["one"], 0)
+    assert !plain(a, 40, 24).contains("\u{1b}")
+    let f = frame_of(a, Look { width: 40, height: 24, colour: true })
+    assert f.rows[0].text == "\u{1b}[36m? \u{1b}[0m\u{1b}[1mPick?\u{1b}[0m" && f.rows[0].cells == 7
+    assert strip_vt(lines_of(f)) == plain(a, 40, 24)
+}
+
+test "clikit: prompt frames escape control characters in every text" {
+    let a = list_of("a\u{1b}[2Jb", ["x\ny\u{7}"], 0)
+    a.choices[0].hint = "\u{9b}h"
+    let shown = plain(a, 80, 24)
+    assert !shown.contains("\u{1b}") && !shown.contains("\u{7}") && !shown.contains("\u{9b}")
+    assert shown.contains("\\u001b[2Jb") && shown.contains("x\\u000ay\\u0007")
+    let line = Asked { message: "m", keys: "k", line: LineState { text: "a\nb", at: 3 } }
+    let f = frame_of(line, Look { width: 40, height: 24, colour: false })
+    assert lines_of(f) == "? m\n  › a\\u000ab\n  k" && f.cursor == .Some((1, 12))
+    assert record_row(line, .Answered, Look { width: 40, height: 24, colour: false }).text == "✓ m: a\\u000ab"
+}
+
+test "clikit: prompt frames fit any terminal" {
+    let labels: Vec<str> = []
+    for i in 0..30 { labels.push("package-$i with a long name") }
+    for width in 1..50 {
+        for height in 3..12 {
+            for at in [0u64, 14, 29] {
+                let f = frame_of(list_of("A question that is longer than a narrow row", labels, at), Look { width, height, colour: false })
+                assert f.rows.len() <= height
+                for r in f.rows { assert r.cells <= width && std.text.str_width(r.text) == r.cells }
+                if width > 14 { assert lines_of(f).contains("› package-$at") }
+            }
+        }
+    }
+    assert plain(list_of("Pick", labels, 14), 60, 6) == "? Pick\n    package-12 with a long name\n    package-13 with a long name\n  › package-14 with a long name\n    package-15 with a long name\n  15 of 30 · KEYS"
+}
+
+test "clikit: prompt questions wrap between words and are cut at the last row" {
+    assert wrap("one two three", 7, 9) == ["one two", "three"]
+    assert wrap("one two three four", 7, 2) == ["one two", "three…"]
+    assert wrap("abcdefgh", 4, 9) == ["abc…"] && wrap("", 4, 1) == [""]
+    assert cut("żółw", 3) == "żó…" && cut("ab", 2) == "ab" && cut("ab", 0) == "" && cut("\u{4f60}\u{597d}", 3) == "\u{4f60}…"
+}
+
+test "clikit: prompt records say what was answered in one row" {
+    let look = Look { width: 60, height: 24, colour: false }
+    let a = list_of("Pick?", ["one", "two"], 1)
+    assert record_row(a, .Answered, look).text == "✓ Pick? two" && record_row(a, .Cancelled, look).text == "✗ Pick? cancelled"
+    a.list.many = true
+    a.list.ticked = [true, true]
+    a.message = "Pick"
+    assert record_row(a, .Answered, look).text == "✓ Pick: one, two"
+    a.list.ticked = [false, false]
+    assert record_row(a, .Answered, look).text == "✓ Pick: none"
+    let line = Asked { message: "Say", keys: "", line: LineState { text: " " } }
+    assert record_row(line, .Answered, look).text == "✓ Say: none"
+    line.line.text = "hello there"
+    assert record_row(line, .Answered, look).text == "✓ Say: hello there"
+    assert record_row(line, .Answered, Look { width: 10, height: 24, colour: false }).text == "✓ Say: he…"
+}
+
+test "clikit: prompt repaints replace the rows drawn before, also in a narrower window" {
+    let drawn = Drawn {}
+    let two = Frame { rows: [Row { text: "ab", cells: 2 }, Row { text: "cdef", cells: 4 }, Row { text: "g", cells: 1 }], cursor: .Some((1, 4)) }
+    assert repaint(mut drawn, two, 10) == "\r\u{1b}[J\u{1b}[?25lab\r\ncdef\r\ng\u{1b}[1A\r\u{1b}[4C\u{1b}[?25h" && drawn.row == 1
+    let one = Frame { rows: [Row { text: "x", cells: 1 }] }
+    assert repaint(mut drawn, one, 10) == "\r\u{1b}[1A\u{1b}[J\u{1b}[?25lx" && drawn.row == 0
+    assert repaint(mut drawn, one, 10) == "\r\u{1b}[J\u{1b}[?25lx"
+    assert rows_taken([4, 0, 10, 11], 5) == 1 + 1 + 2 + 3
+}
