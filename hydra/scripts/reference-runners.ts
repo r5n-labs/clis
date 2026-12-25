@@ -22,6 +22,8 @@ const CREATED_AT = /"createdAt":\s*"[^"]*"/g;
 const STAGING_SUFFIX = /(\.github-[\d.]+-)\w+/g;
 const TOOLS_PATH = "/usr/bin:/bin";
 const HOME_DIR = ".hydra";
+const FLEET = ["keep", "others", "runners", "shared"];
+const PREPARATIONS: ReadonlySet<string> = new Set(["pack", "put", "take"]);
 
 const here = () => process.cwd();
 const plain = (text: string) =>
@@ -94,7 +96,7 @@ export const runnerQueries: Record<string, Query> = {
       sharedDir: join(here(), "shared"),
       targets,
     });
-    return plain(`${JSON.stringify(report)}\n${pathsBelow(here()).join("\n")}`);
+    return plain(`${JSON.stringify(report)}\n${FLEET.flatMap((top) => pathsBelow(join(here(), top))).join("\n")}`);
   },
   "hook-files": async () => {
     const { inspectJobHooks, resolveJobHooks, writeJobHooks } = await loadSource("providers/job-hooks.ts");
@@ -189,6 +191,10 @@ export const runnerQueries: Record<string, Query> = {
         const [failure] = failed as { _tag: string; hint?: string; message: string }[];
         return failure ? [failure._tag, failure.message, failure.hint ?? ""] : created;
       },
+      pack: async () => {
+        const env = { COPYFILE_DISABLE: "1", PATH: TOOLS_PATH };
+        await Bun.spawn(["tar", "czf", "release.tar.gz", "-C", "release", "."], { env }).exited;
+      },
       put: async (subject, text) => {
         fs.mkdirSync(join(here(), subject, ".."), { recursive: true });
         fs.writeFileSync(subject, text.replaceAll("<root>", here()));
@@ -217,8 +223,11 @@ export const runnerQueries: Record<string, Query> = {
     };
     const lines: string[] = [];
     for (const [action, subject, text = ""] of input(0) as Step[]) {
-      const said = await actions[action]?.(subject, text).then((result) => plain(JSON.stringify(result)), tagged);
-      if (action === "put" || action === "take") continue;
+      const said = await actions[action]?.(subject, text).then(
+        (result) => plain(JSON.stringify(result ?? null)),
+        tagged,
+      );
+      if (PREPARATIONS.has(action)) continue;
       const config = fs.readFileSync(join(HOME_DIR, "config.json"), "utf8");
       const recorded = JSON.stringify(JSON.parse(plain(config).replace(CREATED_AT, '"createdAt":"<time>"')).runners);
       const calls = ["requests", "curl.calls", "config.calls"].map(takeText).join("");
@@ -276,5 +285,8 @@ export const runnerQueries: Record<string, Query> = {
 };
 
 function pathsOf(directory: string): string[] {
-  return fs.readdirSync(directory).map((name) => join(here(), directory, name));
+  return fs
+    .readdirSync(directory)
+    .sort()
+    .map((name) => join(here(), directory, name));
 }

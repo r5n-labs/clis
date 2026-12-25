@@ -1,0 +1,45 @@
+namespace hydra
+
+pub const RUNNER_ID_TAG: str = "RunnerIdInvalid"
+
+/// What the runners of one profile share while a command works on them.
+pub struct Provider {
+    pub profile: Profile
+    /// The directory of the downloads, `shared` of the Hydra home.
+    pub shared: str
+    /// The download this command found or made; it asks GitHub for the version only once.
+    pub downloaded: Option<Download> = .None
+}
+
+/// A runner release unpacked in `path`.
+pub struct Download {
+    pub version: str
+    pub path: str
+}
+
+priv fn new_provider(home: str, profile: Profile) -> Provider {
+    Provider { profile: profile.clone(), shared: state_paths(home).shared }
+}
+
+/// The directory of the runner `id` of `profile`. An id from a damaged `config.json` that names
+/// anything but a direct child of the runners directory is refused.
+priv fn runner_directory(profile: Profile, id: str) -> str fails { clikit.Fault } {
+    let root = absolute_path(profile.directory)
+    let directory = absolute_path(std.path.join(root, id))
+    if directory == root || parent_of(directory) != root {
+        fail clikit.fault(RUNNER_ID_TAG, "Runner id ${std.json.encode(jstr(id))} leaves the runners directory $root", "Repair config.json")
+    }
+    directory
+}
+
+/// The first `count` ids `<prefix>-<n>` that are not among `taken`.
+priv fn free_ids(prefix: str, taken: [str], count: u64) -> Vec<str> {
+    let out: Vec<str> = []
+    let n: u64 = 1
+    while out.len() < count {
+        let id = "$prefix-$n"
+        if !contains_str(taken, id) { out.push(id) }
+        n += 1
+    }
+    out
+}

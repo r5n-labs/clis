@@ -1,0 +1,114 @@
+namespace hydra
+
+/// Downloads the release of the site `root` for `os` and tells its path, or the failure.
+priv fn downloaded(root: str, os: str) -> Result<Download, clikit.Fault> needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Clock, std.sys.Random, clikit.Sys, Child } {
+    let github = GitHub { credentials: .Gh }
+    try download_runner(os, std.path.join(root, "shared"), mut github)
+}
+
+/// Lets GitHub's answer for the release list `digest` for the file `name`.
+priv fn list_digest(root: str, name: str, digest: str) needs { std.sys.Fs } fails { std.sys.IoError } {
+    put(std.path.join(root, "api/latest"), "{\"tag_name\":\"v2.3.4\",\"assets\":[{\"name\":\"notes.txt\",\"digest\":\"sha256:00\"},{\"name\":\"$name\",\"digest\":\"$digest\"}]}")?
+}
+
+test "runner: a download is kept only when it has the SHA-256 GitHub lists for it" {
+    provide { std.sys.Host, clikit.Sys.Live } {
+        let t = std.r#test.TempDir.with_prefix("hydra-download")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let root = t.path()
+        let tarball = "actions-runner-osx-arm64-2.3.4.tar.gz"
+        build_site(root, "")?
+        let real = std.enc.hex_32(std.crypto.sha256(std.sys.Fs.read(std.path.join(root, "release.tar.gz"))?))
+        let wrong = std.enc.hex_32(std.crypto.sha256(std.bytes.of_str("other")))
+        provide { Child.Fixed(site_vars(root)) } {
+            list_digest(root, tarball, "sha256:$wrong")?
+            let refused = fault_of(downloaded(root, "osx"))
+            assert refused.tag == "RunnerDownloadFailed"
+            assert refused.message == "The download of $tarball does not have the SHA-256 GitHub lists for it"
+            assert refused.hint.starts_with("Expected $wrong, got $real;")
+            assert tree(root, ["shared"])? == "755 shared/github/"
+            list_digest(root, tarball, "sha256:${std.text.ascii_upper_str(real)}")?
+            let kept = downloaded(root, "osx")?
+            assert kept.version == "2.3.4" && kept.path == std.path.join(root, "shared/github/2.3.4")
+            assert names_in(std.path.join(root, "shared"))? == ["github"]
+        }
+        assert text_at(std.path.join(root, "curl.calls")).split("\n").len() == 3
+    }
+}
+
+test "runner: a file without a SHA-256 in GitHub's answer is taken as TypeScript takes it" {
+    provide { std.sys.Host, clikit.Sys.Live } {
+        let t = std.r#test.TempDir.with_prefix("hydra-download")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        build_site(t.path(), "")?
+        provide { Child.Fixed(site_vars(t.path())) } {
+            list_digest(t.path(), "actions-runner-linux-x64-2.3.4.tar.gz", "sha512:00")?
+            assert downloaded(t.path(), "linux").is_ok()
+        }
+    }
+}
+
+test "runner: a complete version is used again, and an incomplete one is replaced" {
+    provide { std.sys.Host, clikit.Sys.Live } {
+        let t = std.r#test.TempDir.with_prefix("hydra-download")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let root = t.path()
+        let version = std.path.join(root, "shared/github/2.3.4")
+        build_site(root, "")?
+        provide { Child.Fixed(site_vars(root)) } {
+            put(std.path.join(version, "config.sh"), "half")?
+            assert downloaded(root, "linux")?.path == version
+            assert text_at(std.path.join(version, "config.sh")) == SITE_CONFIG
+            assert downloaded(root, "linux")?.path == version
+        }
+        assert text_at(std.path.join(root, "curl.calls")).split("\n").len() == 2
+        assert names_in(std.path.join(root, "shared"))? == ["github"]
+    }
+}
+
+test "runner: an archive that cannot be unpacked and a missing curl leave no version behind" {
+    provide { std.sys.Host, clikit.Sys.Live } {
+        let t = std.r#test.TempDir.with_prefix("hydra-download")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let root = t.path()
+        build_site(root, "")?
+        put(std.path.join(root, "release.tar.gz"), "not an archive")?
+        provide { Child.Fixed(site_vars(root)) } {
+            let broken = fault_of(downloaded(root, "linux"))
+            assert broken.tag == "RunnerDownloadFailed"
+            assert broken.message.starts_with("Unpack actions-runner-linux-x64-2.3.4.tar.gz failed with exit code ")
+            assert !broken.hint.is_empty()
+        }
+        std.sys.Fs.remove(std.path.join(root, "bin/curl"))?
+        provide { Child.Fixed(["PATH=$root/bin", "HOME=$root"]) } {
+            let missing = fault_of(downloaded(root, "linux"))
+            assert missing.tag == "RunnerDownloadFailed" && missing.message.ends_with(" failed with exit code 127")
+            assert missing.hint.starts_with("curl: ")
+        }
+        assert tree(root, ["shared"])? == "755 shared/github/"
+    }
+}
+
+/// Downloads beside other threads; the path, or the failure.
+priv fn download_beside(root: str) -> str needs { std.sys.Fs, std.sys.Process, std.sys.Clock, std.sys.Random } {
+    provide { std.sys.Env.Fixed(std.sys.EnvMap.empty()), Child.Fixed(site_vars(root)), clikit.Sys.Fixed(root.clone(), 0, Map.new()) } {
+        match downloaded(root, "linux") {
+            .Ok(found) => found.path.clone(),
+            .Err(e) => e.message.clone(),
+        }
+    }
+}
+
+test "runner: downloads at the same time publish one complete version" {
+    provide { std.sys.Host, clikit.Sys.Live, std.tasks.PoolTasks } {
+        let t = std.r#test.TempDir.with_prefix("hydra-download")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let root = t.path().clone()
+        let version = std.path.join(root, "shared/github/2.3.4")
+        build_site(root, "")?
+        let paths = std.tasks.par_map([1u64, 2, 3, 4]) { _n => download_beside(root) }
+        assert paths == [version.clone(), version.clone(), version.clone(), version.clone()]
+        assert is_complete_download(version)?
+        assert names_in(std.path.join(root, "shared"))? == ["github"]
+    }
+}

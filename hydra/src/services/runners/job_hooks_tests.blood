@@ -52,7 +52,7 @@ priv fn hook_states(seen: JobHookInspection) -> std.json.Value {
 }
 
 /// What Blood writes into `<root>/r-1` for the case `c`, in the words of the reference.
-priv fn hook_outcome(root: str, c: HookCase) -> str needs { std.sys.Fs, std.sys.Process } fails { clikit.Fault, std.sys.IoError } {
+priv fn hook_outcome(root: str, c: HookCase) -> str needs { std.sys.Fs } fails { clikit.Fault, std.sys.IoError } {
     let directory = std.path.join(root, "r-1")
     std.sys.Fs.make_dir_all(std.path.join(directory, "hydra-hooks"))?
     if c.env is .Some(text) { write_file(std.path.join(directory, ".env"), text.replace("<root>", root))? }
