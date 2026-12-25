@@ -2,6 +2,7 @@ import { chmodSync, existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { runProcess } from "@r5n/cli-core/testing";
 import type { TestRepo } from "./git-repo";
+import { TEST_PRESENCE_VARIABLE, type TestPresence } from "./presence";
 import { type ContractFields, contractText } from "./tasks";
 
 export type AriResult = { exitCode: number; stdout: string; stderr: string };
@@ -11,9 +12,11 @@ export type ChildExit = { exitCode: number | null; signalCode?: NodeJS.Signals |
 const EXECUTABLE_MODE = 0o755;
 const RUN_VARIABLE = "ARI_RUN";
 const YES = "y";
+const APPROVE = "approve";
 
 export const CLI_ENTRY = join(import.meta.dir, "..", "..", "src", "cli.ts");
 export const TERMINAL_ENTRY = join(import.meta.dir, "terminal-entry.ts");
+export const PRESENCE_ENTRY = join(import.meta.dir, "presence-entry.ts");
 
 export function exitCodeOf({ exitCode, signalCode }: ChildExit): number {
   if (exitCode !== null) return exitCode;
@@ -34,15 +37,23 @@ export async function ariWithoutTerminal(
   args: readonly string[],
   options: AriOptions = {},
 ): Promise<AriResult> {
-  return runProcess([process.execPath, CLI_ENTRY, ...args], {
+  return runProcess([process.execPath, entryOf(args), ...args], {
     cwd: options.cwd ?? repo.root,
     env: { ...cliEnv(repo), ...options.env },
     stdin: options.stdin,
   });
 }
 
+export function entryOf(args: readonly string[]): string {
+  return args.includes(APPROVE) ? PRESENCE_ENTRY : CLI_ENTRY;
+}
+
+export function testPresence(presence: TestPresence): Record<string, string> {
+  return { [TEST_PRESENCE_VARIABLE]: presence };
+}
+
 function confirms(args: readonly string[]): boolean {
-  if (args[0] !== "approve") return false;
+  if (args[0] !== APPROVE) return false;
   const yes = args.includes("--yes") || args.includes("-y");
   return !args.includes("--config") || (args.includes("--revoke") && !yes);
 }
@@ -52,7 +63,7 @@ export function spawnAri(
   args: readonly string[],
   options: { detached?: boolean; env?: Record<string, string> } = {},
 ): Bun.Subprocess<"ignore", "pipe", "pipe"> {
-  return Bun.spawn([process.execPath, CLI_ENTRY, ...args], {
+  return Bun.spawn([process.execPath, entryOf(args), ...args], {
     cwd: repo.root,
     detached: options.detached,
     env: { ...cliEnv(repo), ...options.env },
@@ -87,6 +98,7 @@ export function cliEnv(repo: TestRepo): Record<string, string> {
   return {
     ...inherited,
     ...UPDATE_CHECK_OFF,
+    ...testPresence("unavailable"),
     HOME: join(repo.parent, "home"),
     NO_COLOR: "1",
     PATH: `${bin}:${repo.env.PATH ?? ""}`,

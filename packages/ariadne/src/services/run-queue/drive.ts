@@ -528,7 +528,7 @@ async function carryInto(context: WorktreeContext, worktree: string) {
   try {
     const problem = await carryFiles(context, worktree);
     if (problem !== null) return { problem, trust: null };
-    return { problem: null, trust: carryTrust(context, worktree) };
+    return { problem: null, trust: carryTrust(worktree) };
   } catch (error) {
     if (!(error instanceof Exit)) throw error;
     return { problem: reasonOf(error), trust: null };

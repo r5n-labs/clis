@@ -1,4 +1,4 @@
-import { CLI_ENTRY, cliEnv } from "./cli";
+import { cliEnv, entryOf } from "./cli";
 import type { TestRepo } from "./git-repo";
 
 export const ENTER = "\r";
@@ -39,7 +39,7 @@ export async function inPty(
     rows: ROWS,
   });
   const mode = terminal.localFlags;
-  const child = Bun.spawn([process.execPath, CLI_ENTRY, ...argv], {
+  const child = Bun.spawn([process.execPath, entryOf(argv), ...argv], {
     cwd: repo.root,
     env: { ...cliEnv(repo), TERM: "xterm-256color", ...env },
     terminal,

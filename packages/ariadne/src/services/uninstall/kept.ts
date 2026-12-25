@@ -12,7 +12,7 @@ const PROJECT_KEPT: readonly Kept[] = [
     what: "Journals, the active-task pointer and the sleep ledger under the git directory",
   },
   {
-    how: "Run 'ari approve --config --revoke' in this repository",
+    how: "Run 'ari approve --config --revoke' in this repository: it removes the trust in the current commands; the repository's file under ~/.ari/trust/repositories/ holds any other commands trusted in its worktrees",
     what: "The trust record for this repository on this machine",
   },
 ];

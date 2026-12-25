@@ -251,7 +251,7 @@ describe("ari install without a terminal", () => {
     await ari(repo, ["approve", "--config", "--revoke"], { env: untrusted });
     expect((await installJson(routing, { env: untrusted })).result.exitCode).toBe(0);
     expect(JSON.parse(repo.read(".ari/config.json")).routing.default).toBe("claude");
-    expect(await trust()).toEqual({ exitCode: 1, state: "untrusted" });
+    expect(await trust()).toEqual({ exitCode: 1, state: "changed" });
   });
 
   test("a settings file that cannot be parsed or read blocks only its own target", async () => {

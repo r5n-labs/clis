@@ -1,6 +1,6 @@
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { homedir } from "node:os";
-import { basename, dirname, join, resolve } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { Exit, type Suggestion } from "@r5n/cli-core";
 import { acceptCommand, answerCommand, startCommand } from "../domain/commands";
 import { compareStrings } from "../domain/compare";
@@ -19,6 +19,7 @@ import {
   PROJECT_SETTINGS,
   userSettings,
 } from "./doctor/auto-memory";
+import { type GitLocations, gitLocations } from "./git-locations";
 import { contractDrift } from "./hooks/active";
 import { HOOK_ADAPTERS } from "./hooks/adapters";
 import { agentHooksText, hooksInText } from "./hooks/install";
@@ -56,15 +57,12 @@ import {
 import { needsTrust, trustedByEnvironment, trustStatus } from "./trust/status";
 
 type Row = Suggestion | null;
-type Locations = { state: string; mainCheckout: string; common: string };
 type Loaded<T> = { kind: "ok"; value: T } | { kind: "broken"; reason: string } | { kind: "skipped" };
 type ProjectPacks = { packs: Pack[]; bytes: number };
 type HookFinding = { adapter: HookAdapter; state: "missing" | "outdated" };
 
 const MAX_SUGGESTIONS = 3;
 const GIT_ENTRY = ".git";
-const GIT_FILE_PREFIX = "gitdir:";
-const COMMON_DIRECTORY_FILE = "commondir";
 const LOCATION_VARIABLES = ["GIT_DIR", "GIT_WORK_TREE"] as const;
 const COMMON_VARIABLE = "GIT_COMMON_DIR";
 const ELLIPSIS = "…";
@@ -103,7 +101,7 @@ function setupRow(findings: readonly SetupFinding[] | null, scope: SetupScope): 
 
 function projectRows(root: string, environment: NodeJS.ProcessEnv): Row[] {
   if (!existsSync(join(root, ARI_DIRECTORY))) return [suggestion("ari install", "set up ari here: .ari/ is missing")];
-  const locations = attempt(() => gitLocations(root));
+  const locations = attempt(() => gitLocations(root, textWithin));
   const config = load(() => readConfigWithin(root));
   if (config.kind !== "ok") return config.kind === "broken" ? [suggestion("ari doctor", config.reason)] : [];
   const packs = load(() => readPacksWithin(root));
@@ -124,7 +122,7 @@ function projectRows(root: string, environment: NodeJS.ProcessEnv): Row[] {
   ];
 }
 
-function importRow(root: string, locations: Locations, environment: NodeJS.ProcessEnv): Row {
+function importRow(root: string, locations: GitLocations, environment: NodeJS.ProcessEnv): Row {
   const input = {
     capped: true,
     environment,
@@ -351,18 +349,6 @@ function taskFilesWithin(root: string, packBytes: number): string[] | null {
     .map((name) => basename(name, CONTRACT_EXTENSION))
     .filter(isTaskId)
     .sort(compareStrings);
-}
-
-function gitLocations(root: string): Locations {
-  const entry = join(root, GIT_ENTRY);
-  if (statSync(entry).isDirectory()) return { common: entry, mainCheckout: root, state: join(entry, STATE_DIRECTORY) };
-  const pointer = (textWithin(entry) ?? "").trim();
-  if (!pointer.startsWith(GIT_FILE_PREFIX)) throw new Error(`${entry} does not name a git directory`);
-  const gitDirectory = resolve(root, pointer.slice(GIT_FILE_PREFIX.length).trim());
-  const common = textWithin(join(gitDirectory, COMMON_DIRECTORY_FILE));
-  const commonDirectory = common === null ? gitDirectory : resolve(gitDirectory, common.trim());
-  const mainCheckout = basename(commonDirectory) === GIT_ENTRY ? dirname(commonDirectory) : root;
-  return { common: commonDirectory, mainCheckout, state: join(gitDirectory, STATE_DIRECTORY) };
 }
 
 function repositoryRoot(directory: string): string | null {

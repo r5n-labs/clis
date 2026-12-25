@@ -1,0 +1,413 @@
+{
+  "approvals": [],
+  "attempts": 0,
+  "base": "3414f801e32dda53b8d109e458348d20f0b0bbeb",
+  "contractHash": "eabe665ae148e96597561ecdffe19553ba2d961ec8777796ca0649d08d08dc77",
+  "evidence": [
+    {
+      "at": "2026-12-21T22:54:35.405Z",
+      "gates": [
+        {
+          "checks": [],
+          "details": [],
+          "gate": "artifact",
+          "ok": true,
+          "summary": ".ari/designs/add-the-presence-service-key-challenge-touch-id.md has 15750 bytes, 7 required sections filled, 6 criteria traced"
+        },
+        {
+          "checks": [
+            {
+              "command": "claude -p {prompt} --tools Read,Grep,Glob --permission-mode dontAsk --strict-mcp-config --model opus",
+              "durationMs": 119810,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "review:claude",
+              "ok": true,
+              "outputSha256": "e2f8be8a3dbbc95579f4e77828ca60b5a7917fc1999519263d97a0c6614dc8be",
+              "outputTail": "{\"verdict\":\"pass\",\"findings\":[{\"severity\":\"minor\",\"file\":\".ari/designs/add-the-presence-service-key-challenge-touch-id.md\",\"line\":42,\"summary\":\"The key challenge trusts whichever `ssh-keygen` comes first on PATH, for verifying and, when gpg.ssh.program is unset, for signing too. A process that controls PATH could supply a fake signer and verifier: the fake signature would carry an sk key type with the user-presence flag set and would pass `requireSignaturePresence`, which never checks the embedded key. That is weaker than the fixed `/usr/bin/osascript` path used for Touch ID. The design follows the repository's 'ssh-keygen through the absolute PATH entries' rule, so this is not a contract breach. It should still be listed under Risks, or fixed with a fixed verifier path or an in-process check that the signature's key equals the configured key.\"},{\"severity\":\"minor\",\"file\":\".ari/designs/add-the-presence-service-key-challenge-touch-id.md\",\"line\":39,\"summary\":\"`touchIdOutcome` treats -3 (LAErrorUserFallback) as refused. AC-3 lists refused as only user cancel, failed, system or app cancel and timeout, and any other code as unavailable. Either map -3 to unavailable, or record this as a deliberate deviation so the pinned mapping test matches the contract.\"},{\"severity\":\"minor\",\"file\":\".ari/designs/add-the-presence-service-key-challenge-touch-id.md\",\"line\":43,\"summary\":\"For method `key`, the public-key comparison applies only 'when publicKey is set'. A confirm.json with method key and no publicKey would accept any qualifying sk key, which weakens AC-5's 'a key that differs from its publicKey' rule. The preference parser should make publicKey required (non-null) for method key, or the design should say why it may be null.\"},{\"severity\":\"minor\",\"file\":\".ari/designs/add-the-presence-service-key-challenge-touch-id.md\",\"line\":38,\"summary\":\"`readPresencePreference` returns absent, valid or invalid, but does not say how an unreadable file is classed (no permission, a directory, an I/O error). AC-5 requires an unreadable file to fail with ApprovePresenceUnavailable and never fall back. Only ENOENT should count as absent.\"},{\"severity\":\"minor\",\"file\":\".ari/designs/add-the-presence-service-key-challenge-touch-id.md\",\"line\":70,\"summary\":\"AC-5 says no environment variable other than HOME changes the choice. Yet the key method reads git config, which git locates through GIT_CONFIG_GLOBAL, XDG_CONFIG_HOME and GIT_CONFIG_SYSTEM; these report 'global' or 'system' scope and so can switch the key method on or off. AC-1's own tests depend on GIT_CONFIG_GLOBAL. The design should name this as an accepted exception in Risks, so the AC-5 environment test is not read as covering it.\"},{\"severity\":\"info\",\"file\":\".ari/designs/add-the-presence-service-key-challenge-touch-id.md\",\"line\":44,\"summary\":\"`confirmPresence` writes the request lines to stderr, and `confirmAtTerminal(lines)` writes them again before its prompt. The terminal method would show them twice. Decide which of the two writes them.\"},{\"severity\":\"info\",\"file\":\".ari/designs/add-the-presence-service-key-challenge-touch-id.md\",\"line\":42,\"summary\":\"`confirmWithKey` does not name the tag for a failed `ssh-keygen -Y verify`, which is what a signature by another key produces. AC-2 needs ApprovePresenceMissing there. The AC summary says so, but the module description should state it too.\"}]}",
+              "timedOut": false
+            }
+          ],
+          "details": [
+            "minor .ari/designs/add-the-presence-service-key-challenge-touch-id.md:42: The key challenge trusts whichever `ssh-keygen` comes first on PATH, for verifying and, when gpg.ssh.program is unset, for signing too. A process that controls PATH could supply a fake signer and verifier: the fake signature would carry an sk key type with the user-presence flag set and would pass `requireSignaturePresence`, which never checks the embedded key. That is weaker than the fixed `/usr/bin/osascript` path used for Touch ID. The design follows the repository's 'ssh-keygen through the absolute PATH entries' rule, so this is not a contract breach. It should still be listed under Risks, or fixed with a fixed verifier path or an in-process check that the signature's key equals the configured key.",
+            "minor .ari/designs/add-the-presence-service-key-challenge-touch-id.md:39: `touchIdOutcome` treats -3 (LAErrorUserFallback) as refused. AC-3 lists refused as only user cancel, failed, system or app cancel and timeout, and any other code as unavailable. Either map -3 to unavailable, or record this as a deliberate deviation so the pinned mapping test matches the contract.",
+            "minor .ari/designs/add-the-presence-service-key-challenge-touch-id.md:43: For method `key`, the public-key comparison applies only 'when publicKey is set'. A confirm.json with method key and no publicKey would accept any qualifying sk key, which weakens AC-5's 'a key that differs from its publicKey' rule. The preference parser should make publicKey required (non-null) for method key, or the design should say why it may be null.",
+            "minor .ari/designs/add-the-presence-service-key-challenge-touch-id.md:38: `readPresencePreference` returns absent, valid or invalid, but does not say how an unreadable file is classed (no permission, a directory, an I/O error). AC-5 requires an unreadable file to fail with ApprovePresenceUnavailable and never fall back. Only ENOENT should count as absent.",
+            "minor .ari/designs/add-the-presence-service-key-challenge-touch-id.md:70: AC-5 says no environment variable other than HOME changes the choice. Yet the key method reads git config, which git locates through GIT_CONFIG_GLOBAL, XDG_CONFIG_HOME and GIT_CONFIG_SYSTEM; these report 'global' or 'system' scope and so can switch the key method on or off. AC-1's own tests depend on GIT_CONFIG_GLOBAL. The design should name this as an accepted exception in Risks, so the AC-5 environment test is not read as covering it.",
+            "info .ari/designs/add-the-presence-service-key-challenge-touch-id.md:44: `confirmPresence` writes the request lines to stderr, and `confirmAtTerminal(lines)` writes them again before its prompt. The terminal method would show them twice. Decide which of the two writes them.",
+            "info .ari/designs/add-the-presence-service-key-challenge-touch-id.md:42: `confirmWithKey` does not name the tag for a failed `ssh-keygen -Y verify`, which is what a signature by another key produces. AC-2 needs ApprovePresenceMissing there. The AC summary says so, but the module description should state it too."
+          ],
+          "gate": "review",
+          "ok": true,
+          "summary": "the review agent claude passed the change"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "0 changed files inside the scope"
+        }
+      ],
+      "stage": "design",
+      "testHashes": {
+        "packages/ariadne/tests/helpers/sk-signature.ts": "ea82edc4735c3608c76b0b3a71e5043670c8b17be8c29c35a8b2a3dfb70d8795"
+      },
+      "treeHash": "bc8014f5b102217e0d3b9ba6b87a41b51f2ab4a2"
+    },
+    {
+      "at": "2026-12-21T23:05:35.442Z",
+      "gates": [
+        {
+          "checks": [],
+          "details": [],
+          "gate": "criteria",
+          "ok": true,
+          "summary": "6 criteria bound to existing checks"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun test packages/ariadne/tests/services/presence.test.ts packages/ariadne/tests/services/presence-key.test.ts packages/ariadne/tests/services/presence-touch-id.test.ts --timeout 30000",
+              "durationMs": 4888,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "presence",
+              "ok": true,
+              "outputSha256": "91366cf24bf9b7366d112e03aae6b730c0b0a68ecdcf8916c1ef8395eb8e1304",
+              "outputTail": "bun test v1.5.0 (9749a871a)\nConfirm user presence for key sk-ssh-ed25519@openssh.com\nConfirm user presence for key sk-ssh-ed25519@openssh.com\nConfirm user presence for key sk-ecdsa-sha2-nistp256@openssh.com\nConfirm user presence for key sk-ssh-ed25519@openssh.com\nConfirm user presence for key sk-ssh-ed25519@openssh.com\nConfirm user presence for key sk-ssh-ed25519@openssh.com\nConfirm user presence for key sk-ssh-ed25519@openssh.com\n48 |   ) {\n49 |     process.stderr.write(`sk-signer: unexpected arguments ${argv.join(\" \")}\\n`);\n50 |     return USAGE_EXIT;\n51 |   }\n52 |   const other = process.env[SK_OTHER_KEY_VARIABLE];\n53 |   const key = skKeyFromPem(readFileSync(other === undefined || other === \"\" ? keyFile : other, \"utf8\"));\n                                ^\nENOENT: no such file or directory, open '/private/var/folders/2r/wwv5746n76d079xwrrh8nvfm0000gn/T/ari-eXtAFG/sk-key-missing'\n    path: \"/private/var/folders/2r/wwv5746n76d079xwrrh8nvfm0000gn/T/ari-eXtAFG/sk-key-missing\",\n syscall: \"open\",\n   errno: -2,\n    code: \"ENOENT\"\n\n      at signFromArguments (~/Projects/R5N/oss/clis/.claude/worktrees/ari-approve/packages/ariadne/tests/helpers/sk-signer.ts:53:28)\n      at ~/Projects/R5N/oss/clis/.claude/worktrees/ari-approve/packages/ariadne/tests/helpers/sk-signer.ts:63:42\n\nBun v1.5.0 (macOS arm64)\nApprove stage design of t.\nApprove stage design of t.\nApprove stage design of t.\nApprove stage design of t.\n\n 52 pass\n 1 skip\n 0 fail\n 82 expect() calls\nRan 53 tests across 3 files. [4.88s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/cli/presence-terminal.test.ts --timeout 30000",
+              "durationMs": 3723,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "terminal",
+              "ok": true,
+              "outputSha256": "ea6bc657abea415cc417540b529330ef52b23c0afbeb49dd91c6ff326457f494",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n\n 13 pass\n 0 fail\n 26 expect() calls\nRan 13 tests across 1 file. [3.71s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/services/decisions.test.ts packages/ariadne/tests/services/sshsig.test.ts packages/ariadne/tests/cli/decisions-sign.test.ts packages/ariadne/tests/cli/decisions-verify.test.ts --timeout 30000",
+              "durationMs": 50573,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "decisions",
+              "ok": true,
+              "outputSha256": "3affd4be16c99e44e9e202fe4622a23ecc9a498cdb8748a1649416994c47396a",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n\n 72 pass\n 0 fail\n 1276 expect() calls\nRan 72 tests across 4 files. [50.56s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/cli/command-drift.test.ts --timeout 30000",
+              "durationMs": 1522,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "docs",
+              "ok": true,
+              "outputSha256": "00c8e5f64d532b9b8678dde86e4510890451ecca23e09e623d4830ac08f5ce7d",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n\n 11 pass\n 0 fail\n 50 expect() calls\nRan 11 tests across 1 file. [1.50s]",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "checks",
+          "ok": true,
+          "summary": "4 of 4 checks passed"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun check",
+              "durationMs": 256,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[0]",
+              "ok": true,
+              "outputSha256": "ae4ebcbea09a0961e1841f01e0800e252fde812e29d3b7d5990b6b4322ea0df5",
+              "outputTail": "note: tsconfig.json has no files of its own. Checked the projects it references, like tsc -b.\n✓ No type errors in 1,560 files across 7 projects [459.47ms]",
+              "timedOut": false
+            },
+            {
+              "command": "bun biome check packages/ariadne",
+              "durationMs": 677,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[1]",
+              "ok": true,
+              "outputSha256": "575f8f2fde0cf7ed61ea4d61abbe01aeab006c291e2f6b731a1bacc41a8c7c71",
+              "outputTail": "Checked 637 files in 564ms. No fixes applied.",
+              "timedOut": false
+            },
+            {
+              "command": "bun run lint:size",
+              "durationMs": 211,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[2]",
+              "ok": true,
+              "outputSha256": "15f8d731813c182e24295b350d246eeccf2bf03f0eae1abe38175e7e45c4d37b",
+              "outputTail": "$ bun tools/scripts/check-file-size.ts\nChecked 1302 tracked TypeScript files; none exceeds 1000 lines.",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "invariants",
+          "ok": true,
+          "summary": "3 of 3 invariants passed"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "21 changed files inside the scope"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "locked",
+          "ok": true,
+          "summary": "5 locked files unchanged"
+        }
+      ],
+      "stage": "implement",
+      "testHashes": {
+        "packages/ariadne/tests/cli/presence-terminal.test.ts": "d5bf165e2da592201bd788f25b675a6fa3a330f42e7025d81d552feffdea62a6",
+        "packages/ariadne/tests/helpers/presence-probe.ts": "8bb63c5752314c7b49933c440d420095dc901f68a404f26477a0fc5989f1b34c",
+        "packages/ariadne/tests/helpers/presence.ts": "9efcda04e2d06d30697108bec2420c08d8e578e4aca4ff5f2639166470b8b181",
+        "packages/ariadne/tests/helpers/sk-signature.ts": "233170d04d64874a111c12efa2e1ef1ced3482f278fffc2a61e94d79aa19b902",
+        "packages/ariadne/tests/helpers/sk-signer.ts": "a9822e1a75ea1d030266c82efd3e41a4a671d33cb48ba8d9aae02118862b9e0e",
+        "packages/ariadne/tests/services/presence-key.test.ts": "76f323d178c859ca761fa51b49250cac17f87ba63e74c798507fab0e44a449e7",
+        "packages/ariadne/tests/services/presence-touch-id.test.ts": "6d124da7775fc37f8775f9be64d18b84106ee7a21f80cf7e4adb035f66da68b1",
+        "packages/ariadne/tests/services/presence.test.ts": "a67ebe8e3c97beb5d48f69f56ad606e3f2b9004b3d4f69dd169a5cee3c80908f"
+      },
+      "treeHash": "11da59edc790877491eede8180fdd4e6abbf339f"
+    },
+    {
+      "at": "2026-12-21T23:08:05.276Z",
+      "gates": [
+        {
+          "checks": [
+            {
+              "command": "claude -p {prompt} --tools Read,Grep,Glob --permission-mode dontAsk --strict-mcp-config --model opus",
+              "durationMs": 91499,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "review:claude",
+              "ok": true,
+              "outputSha256": "4671a816c17914af357d951ae4745a42d70fd8dbbf1b67bc1e06ad91ad60ded1",
+              "outputTail": "{\"verdict\":\"pass\",\"findings\":[{\"severity\":\"minor\",\"file\":\"packages/ariadne/tests/services/presence-touch-id.test.ts\",\"line\":117,\"summary\":\"AC-3 asks for a macOS test in which the non-interactive mode ends with LAErrorNotInteractive. The test only checks that the status is \\\"unavailable\\\". A Mac without Touch ID hardware, or with no enrolled finger, stops at canEvaluatePolicy with -6 or -7 and also returns \\\"unavailable\\\", so the test passes without reaching the reply block or the run-loop spin. When check mode reports Touch ID as available, the test should also assert the -1004 detail (\\\"no dialog can be shown from this session\\\").\"},{\"severity\":\"minor\",\"file\":\"packages/ariadne/src/services/presence/touch-id.ts\",\"line\":58,\"summary\":\"AC-3 lists the refused codes as user cancel, failed, system or app cancel, and timeout, and says any other code is unavailable. The code also maps -3 (LAErrorUserFallback) to refused, giving ApproveNotConfirmed where the contract text gives ApprovePresenceUnavailable. Both outcomes record nothing, so this is a small deviation in the tag only. The task's design file chose this mapping.\"},{\"severity\":\"info\",\"file\":\"packages/ariadne/src/services/presence/touch-id.ts\",\"line\":19,\"summary\":\"The script does not set context.localizedFallbackTitle to \\\"\\\". After a failed fingerprint, LocalAuthentication can still show an 'Enter Password' button. Choosing it only ends with -3 and accepts no password, so biometrics-only holds. Hiding the button would match the no-fallback intent of owner decision O2 more closely.\"},{\"severity\":\"info\",\"file\":\"packages/ariadne/src/services/presence/method.ts\",\"line\":24,\"summary\":\"The global git config is found through git's own variables (GIT_CONFIG_GLOBAL, XDG_CONFIG_HOME), and signMessage passes process.env through. A process can therefore point at a global config with its own software 'sk' signer. Without confirm.json, or with confirm.json method key and publicKey null, the key method can then be satisfied without real presence. The contract accepts this, since AC-1's tests rely on GIT_CONFIG_GLOBAL. The later `ari install --presence` task should always store publicKey so that the key-equality check closes this.\"}]}",
+              "timedOut": false
+            }
+          ],
+          "details": [
+            "minor packages/ariadne/tests/services/presence-touch-id.test.ts:117: AC-3 asks for a macOS test in which the non-interactive mode ends with LAErrorNotInteractive. The test only checks that the status is \"unavailable\". A Mac without Touch ID hardware, or with no enrolled finger, stops at canEvaluatePolicy with -6 or -7 and also returns \"unavailable\", so the test passes without reaching the reply block or the run-loop spin. When check mode reports Touch ID as available, the test should also assert the -1004 detail (\"no dialog can be shown from this session\").",
+            "minor packages/ariadne/src/services/presence/touch-id.ts:58: AC-3 lists the refused codes as user cancel, failed, system or app cancel, and timeout, and says any other code is unavailable. The code also maps -3 (LAErrorUserFallback) to refused, giving ApproveNotConfirmed where the contract text gives ApprovePresenceUnavailable. Both outcomes record nothing, so this is a small deviation in the tag only. The task's design file chose this mapping.",
+            "info packages/ariadne/src/services/presence/touch-id.ts:19: The script does not set context.localizedFallbackTitle to \"\". After a failed fingerprint, LocalAuthentication can still show an 'Enter Password' button. Choosing it only ends with -3 and accepts no password, so biometrics-only holds. Hiding the button would match the no-fallback intent of owner decision O2 more closely.",
+            "info packages/ariadne/src/services/presence/method.ts:24: The global git config is found through git's own variables (GIT_CONFIG_GLOBAL, XDG_CONFIG_HOME), and signMessage passes process.env through. A process can therefore point at a global config with its own software 'sk' signer. Without confirm.json, or with confirm.json method key and publicKey null, the key method can then be satisfied without real presence. The contract accepts this, since AC-1's tests rely on GIT_CONFIG_GLOBAL. The later `ari install --presence` task should always store publicKey so that the key-equality check closes this."
+          ],
+          "gate": "review",
+          "ok": true,
+          "summary": "the review agent claude passed the change"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun test packages/ariadne/tests/services/presence.test.ts packages/ariadne/tests/services/presence-key.test.ts packages/ariadne/tests/services/presence-touch-id.test.ts --timeout 30000",
+              "durationMs": 4486,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "presence",
+              "ok": true,
+              "outputSha256": "f83c493484ca166d23ee4fc6cffe27ca41192ef6065699f3fd02bc7251a1caa2",
+              "outputTail": "bun test v1.5.0 (9749a871a)\nConfirm user presence for key sk-ssh-ed25519@openssh.com\nConfirm user presence for key sk-ssh-ed25519@openssh.com\nConfirm user presence for key sk-ecdsa-sha2-nistp256@openssh.com\nConfirm user presence for key sk-ssh-ed25519@openssh.com\nConfirm user presence for key sk-ssh-ed25519@openssh.com\nConfirm user presence for key sk-ssh-ed25519@openssh.com\nConfirm user presence for key sk-ssh-ed25519@openssh.com\n48 |   ) {\n49 |     process.stderr.write(`sk-signer: unexpected arguments ${argv.join(\" \")}\\n`);\n50 |     return USAGE_EXIT;\n51 |   }\n52 |   const other = process.env[SK_OTHER_KEY_VARIABLE];\n53 |   const key = skKeyFromPem(readFileSync(other === undefined || other === \"\" ? keyFile : other, \"utf8\"));\n                                ^\nENOENT: no such file or directory, open '/private/var/folders/2r/wwv5746n76d079xwrrh8nvfm0000gn/T/ari-pzLrhK/sk-key-missing'\n    path: \"/private/var/folders/2r/wwv5746n76d079xwrrh8nvfm0000gn/T/ari-pzLrhK/sk-key-missing\",\n syscall: \"open\",\n   errno: -2,\n    code: \"ENOENT\"\n\n      at signFromArguments (~/Projects/R5N/oss/clis/.claude/worktrees/ari-approve/packages/ariadne/tests/helpers/sk-signer.ts:53:28)\n      at ~/Projects/R5N/oss/clis/.claude/worktrees/ari-approve/packages/ariadne/tests/helpers/sk-signer.ts:63:42\n\nBun v1.5.0 (macOS arm64)\nApprove stage design of t.\nApprove stage design of t.\nApprove stage design of t.\nApprove stage design of t.\n\n 52 pass\n 1 skip\n 0 fail\n 82 expect() calls\nRan 53 tests across 3 files. [4.47s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/cli/presence-terminal.test.ts --timeout 30000",
+              "durationMs": 3594,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "terminal",
+              "ok": true,
+              "outputSha256": "8c4f52e0d1f5757689d14db7c72d4f1d9c4ab353ae03191c5397d131c6bbf51b",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n\n 13 pass\n 0 fail\n 26 expect() calls\nRan 13 tests across 1 file. [3.58s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/services/decisions.test.ts packages/ariadne/tests/services/sshsig.test.ts packages/ariadne/tests/cli/decisions-sign.test.ts packages/ariadne/tests/cli/decisions-verify.test.ts --timeout 30000",
+              "durationMs": 46672,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "decisions",
+              "ok": true,
+              "outputSha256": "bb93f6f15dff2199e7bda23d9f72f9cc9c66316d418f2d89207d390fd0131e9c",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n\n 72 pass\n 0 fail\n 1274 expect() calls\nRan 72 tests across 4 files. [46.66s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/cli/command-drift.test.ts --timeout 30000",
+              "durationMs": 1089,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "docs",
+              "ok": true,
+              "outputSha256": "cce721236be21916f7fc0c414af9aea2d2ade682afa8537336c04d542f564054",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n\n 11 pass\n 0 fail\n 50 expect() calls\nRan 11 tests across 1 file. [1077.00ms]",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "checks",
+          "ok": true,
+          "summary": "4 of 4 checks passed"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun check",
+              "durationMs": 128,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[0]",
+              "ok": true,
+              "outputSha256": "9bf41422177672432b08ee5d44ffbc0b70253ee3dd0808f40dfa84c10b480ab4",
+              "outputTail": "note: tsconfig.json has no files of its own. Checked the projects it references, like tsc -b.\n✓ No type errors in 1,560 files across 7 projects [231.83ms]",
+              "timedOut": false
+            },
+            {
+              "command": "bun biome check packages/ariadne",
+              "durationMs": 374,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[1]",
+              "ok": true,
+              "outputSha256": "8b738312fbaf78d68da98543f4b5903572c99604425040443e55d71900af3ff6",
+              "outputTail": "Checked 637 files in 299ms. No fixes applied.",
+              "timedOut": false
+            },
+            {
+              "command": "bun run lint:size",
+              "durationMs": 131,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[2]",
+              "ok": true,
+              "outputSha256": "15f8d731813c182e24295b350d246eeccf2bf03f0eae1abe38175e7e45c4d37b",
+              "outputTail": "$ bun tools/scripts/check-file-size.ts\nChecked 1302 tracked TypeScript files; none exceeds 1000 lines.",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "invariants",
+          "ok": true,
+          "summary": "3 of 3 invariants passed"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "21 changed files inside the scope"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "locked",
+          "ok": true,
+          "summary": "5 locked files unchanged"
+        }
+      ],
+      "stage": "review",
+      "testHashes": {
+        "packages/ariadne/tests/cli/presence-terminal.test.ts": "d5bf165e2da592201bd788f25b675a6fa3a330f42e7025d81d552feffdea62a6",
+        "packages/ariadne/tests/helpers/presence-probe.ts": "8bb63c5752314c7b49933c440d420095dc901f68a404f26477a0fc5989f1b34c",
+        "packages/ariadne/tests/helpers/presence.ts": "9efcda04e2d06d30697108bec2420c08d8e578e4aca4ff5f2639166470b8b181",
+        "packages/ariadne/tests/helpers/sk-signature.ts": "233170d04d64874a111c12efa2e1ef1ced3482f278fffc2a61e94d79aa19b902",
+        "packages/ariadne/tests/helpers/sk-signer.ts": "a9822e1a75ea1d030266c82efd3e41a4a671d33cb48ba8d9aae02118862b9e0e",
+        "packages/ariadne/tests/services/presence-key.test.ts": "76f323d178c859ca761fa51b49250cac17f87ba63e74c798507fab0e44a449e7",
+        "packages/ariadne/tests/services/presence-touch-id.test.ts": "6d124da7775fc37f8775f9be64d18b84106ee7a21f80cf7e4adb035f66da68b1",
+        "packages/ariadne/tests/services/presence.test.ts": "a67ebe8e3c97beb5d48f69f56ad606e3f2b9004b3d4f69dd169a5cee3c80908f"
+      },
+      "treeHash": "11da59edc790877491eede8180fdd4e6abbf339f"
+    }
+  ],
+  "gatesHash": "8df452e3eacb7c84eaedfe04a1f297cb4f01dfcbb823373de3783173e1972122",
+  "history": [
+    {
+      "at": "2026-12-21T22:51:04.837Z",
+      "by": null,
+      "detail": null,
+      "stage": null,
+      "type": "created"
+    },
+    {
+      "at": "2026-12-21T22:51:34.839Z",
+      "by": null,
+      "detail": null,
+      "stage": null,
+      "type": "ready"
+    },
+    {
+      "at": "2026-12-21T22:51:35.123Z",
+      "by": null,
+      "detail": "3414f801e32dda53b8d109e458348d20f0b0bbeb",
+      "stage": null,
+      "type": "started"
+    },
+    {
+      "at": "2026-12-21T22:54:35.405Z",
+      "by": null,
+      "detail": null,
+      "stage": "design",
+      "type": "advanced"
+    },
+    {
+      "at": "2026-12-21T23:05:35.442Z",
+      "by": null,
+      "detail": null,
+      "stage": "implement",
+      "type": "advanced"
+    },
+    {
+      "at": "2026-12-21T23:08:05.276Z",
+      "by": null,
+      "detail": null,
+      "stage": "review",
+      "type": "done"
+    }
+  ],
+  "id": "add-the-presence-service-key-challenge-touch-id",
+  "journalStats": {
+    "check": 1,
+    "done": 3,
+    "failedAttempts": 0,
+    "foldedDigest": 237957999587137
+  },
+  "knowledgeUsed": [],
+  "lastFailure": null,
+  "lockHashes": {
+    "packages/ariadne/src/commands/approve-confirm.ts": "3a168295b498fd44795f7d1e6c6c6bd122df92afc36dac661e25c6a3f1cd01b3",
+    "packages/ariadne/src/commands/approve.ts": "bbb7311deaaeed18b1819ed1a9052373bbeb626ff4aa73ca24f9a8f5ab10c3c9",
+    "packages/ariadne/src/services/decisions/payload.ts": "ce74bf3ef0b724742e24a90b456cc7bef3081416ccec1eabf402552415cc9c8a",
+    "packages/ariadne/src/services/decisions/sshsig.ts": "15b7be0b942f7091fabe9cbf4f1a1bcfabd205d8a60b163a65f26fefc90d3623",
+    "packages/ariadne/src/services/workflow.ts": "2c5d54d3913444cf7329e4bdd58db3d6ef321654df6ec4d284254e3b2e122090"
+  },
+  "notes": [],
+  "question": null,
+  "stage": 2,
+  "stageTestHashes": {
+    "packages/ariadne/tests/cli/presence-terminal.test.ts": "d5bf165e2da592201bd788f25b675a6fa3a330f42e7025d81d552feffdea62a6",
+    "packages/ariadne/tests/helpers/presence-probe.ts": "8bb63c5752314c7b49933c440d420095dc901f68a404f26477a0fc5989f1b34c",
+    "packages/ariadne/tests/helpers/presence.ts": "9efcda04e2d06d30697108bec2420c08d8e578e4aca4ff5f2639166470b8b181",
+    "packages/ariadne/tests/helpers/sk-signature.ts": "233170d04d64874a111c12efa2e1ef1ced3482f278fffc2a61e94d79aa19b902",
+    "packages/ariadne/tests/helpers/sk-signer.ts": "a9822e1a75ea1d030266c82efd3e41a4a671d33cb48ba8d9aae02118862b9e0e",
+    "packages/ariadne/tests/services/presence-key.test.ts": "76f323d178c859ca761fa51b49250cac17f87ba63e74c798507fab0e44a449e7",
+    "packages/ariadne/tests/services/presence-touch-id.test.ts": "6d124da7775fc37f8775f9be64d18b84106ee7a21f80cf7e4adb035f66da68b1",
+    "packages/ariadne/tests/services/presence.test.ts": "a67ebe8e3c97beb5d48f69f56ad606e3f2b9004b3d4f69dd169a5cee3c80908f"
+  },
+  "status": "done"
+}

@@ -23,7 +23,7 @@ const repo = perTestRepo(() => seededRepo({ "README.md": "# fixture\n" }));
 
 function trustRecords(): string[] {
   const directory = join(repo.parent, "home", ".ari", "trust");
-  return existsSync(directory) ? readdirSync(directory) : [];
+  return existsSync(directory) ? readdirSync(directory).filter((name) => name.endsWith(".json")) : [];
 }
 
 async function usageError(args: readonly string[]): Promise<Failure["error"]> {
@@ -125,7 +125,12 @@ describe("ari approve", () => {
     expect(trustRecords()).toHaveLength(1);
 
     const revoked = await ariJson<object>(repo, ["approve", "--config", "--revoke"], UNTRUSTED);
-    expect(revoked).toEqual({ action: "revoked", environment: false, root: repo.root });
+    expect(revoked).toEqual({
+      action: "revoked",
+      environment: false,
+      repository: join(repo.root, ".git"),
+      root: repo.root,
+    });
     expect(trustRecords()).toEqual([]);
   });
 
@@ -151,6 +156,7 @@ describe("ari approve", () => {
     expect(await ariJson<object>(repo, ["approve", "--config", "--revoke"])).toEqual({
       action: "revoked",
       environment: true,
+      repository: join(repo.root, ".git"),
       root: repo.root,
     });
     expect(trustRecords()).toEqual([]);
