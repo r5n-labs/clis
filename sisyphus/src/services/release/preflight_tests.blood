@@ -41,7 +41,7 @@ test "publish: preflight passes a ready release and refuses each unready one in 
             let manifest = std.path.join(root, "$PUBLIC_DIR/package.json")
             let original = file_text(manifest)
             put(manifest, original.replace("\"license\": \"MIT\"", "\"license\": \"ISC\""))?
-            assert preflight_outcome(mut publish_session(root, options, BuildConfig {}, own), release_scope) == "Exit | Release files have uncommitted changes | Commit or stash these files:\n.sisyphus/config.json\n.sisyphus/stones/0001-release.json\npackages/private/package.json\npackages/public/package.json"
+            assert preflight_outcome(mut publish_session(root, options, BuildConfig {}, own), release_scope) == "Exit | Release files have uncommitted changes | Commit or stash these files:\n.sisyphus/config.json\n.sisyphus/stones/0001-release.json\npackages/internal/package.json\npackages/public/package.json"
             assert preflight_outcome(mut publish_session(root, options, BuildConfig {}, own), PreflightScope { publish_only: true }) == "Exit | No push remote is configured for branch main | Configure a branch push remote or remote.pushDefault"
             assert preflight_outcome(mut publish_session(root, ReleaseOptions { changelog: false, npm: true, tags: false }, BuildConfig {}, own), PreflightScope { publish_only: true }).starts_with("Exit | Release source path differs from the Git index: packages/public/package.json")
             put(manifest, original)?

@@ -22,6 +22,7 @@ clikit/                    shared library: the CLI shell every Blood CLI uses
   package.blood            Package { name, version, entry: "<cli>.main", src: "src", deps: [clikit with allow_ffi] }
   AGENTS.md  README.md
   docs/  npm/  scripts/    release notes, npm packages and launcher, build/test/pack scripts
+  fixtures/                files that tests read, such as recorded output (sisyphus only)
   src/
     main.blood             <cli>.main: provides the live services and calls exec
     cli/                   argument spec, help, routing (exec and dispatch), suggestions

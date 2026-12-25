@@ -37,36 +37,31 @@ priv fn sorted_lines(text: str) -> Vec<str> {
     lines
 }
 
-/// `text` with the 14 digits of every nightly snapshot version replaced by `<stamp>`: they are the
-/// second a CLI ran in, and the two compared here run one after the other.
-priv fn without_stamps(text: str) -> str {
-    let marker = "0.0.0-nightly-"
-    let parts = text.split(marker)
-    let out = parts[0].clone()
-    for i in 1..parts.len() {
-        let part = parts[i].clone()
-        let digits: u64 = 0
-        while digits < part.len() && std.text.is_ascii_digit(part.byte(digits)) { digits += 1 }
-        out.push(marker)
-        out.push(if digits == 14 { "<stamp>${part[14..]}" } else { part })
-    }
-    out
-}
-
-/// Asserts that `sis check` and `sis check --json` in `root` print what the TypeScript CLI prints,
-/// up to the order of the packages and the second a snapshot version names.
-priv fn assert_check_matches(root: str) needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Stdio, Child } fails { clikit.Fault } {
-    let theirs = ts_sis(root, ["check", "--json"])?
+/// Runs `sis check` and `sis check --json` in `root`, and asserts that they print what TypeScript
+/// prints, up to the order of the packages.
+priv fn assert_check_matches(mut r: Recording, root: str) needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Stdio, Child } fails { clikit.Fault } {
+    let theirs = clikit.doc_of(check_answer(mut r, root, ["check", "--json"])?)
     let ours = sis(root, ["check", "--json"])?
-    assert ours.code == theirs.code
-    assert without_stamps(std.json.encode(by_name(stdout_doc(ours)))) == without_stamps(std.json.encode(by_name(stdout_doc(theirs))))
-    let theirs_text = ts_sis(root, ["check"])?
+    assert ours.code == 0
+    assert std.json.encode(by_name(clikit.doc_of(normalised(ours.stdout, root)))) == std.json.encode(by_name(theirs))
+    let theirs_text = check_answer(mut r, root, ["check"])?
     let ours_text = sis(root, ["check"])?
-    let same = sorted_lines(without_stamps(ours_text.stdout)) == sorted_lines(without_stamps(theirs_text.stdout))
+    let same = sorted_lines(normalised(ours_text.stdout, root)) == sorted_lines(theirs_text)
     if ours_text.code != 0 || !same {
-        std.sys.Stdio.eprintln("TypeScript (${theirs_text.code}):\n${theirs_text.stdout}${theirs_text.stderr}\nBlood (${ours_text.code}):\n${ours_text.stdout}${ours_text.stderr}")
+        std.sys.Stdio.eprintln("TypeScript:\n$theirs_text\nBlood (${ours_text.code}):\n${ours_text.stdout}${ours_text.stderr}")
     }
     assert ours_text.code == 0 && same
+}
+
+/// The stdout TypeScript gives for `sis <args>` in `root`, normalised.
+priv fn check_answer(mut r: Recording, root: str, args: [str]) -> str needs { std.sys.Fs, std.sys.Process, std.sys.Stdio, Child } fails { clikit.Fault } {
+    let title = command_title(args)
+    if is_live(r) {
+        let run = reference_run(r, root, "sis", args)?
+        assert run.code == 0
+        settle(mut r, .TypeScript, title, normalised(run.stdout, root))?
+    }
+    next_entry(mut r, title)?
 }
 
 @timeout(ms: 600000)
@@ -75,22 +70,24 @@ test "cli: check reports packages, stones and the combined release as TypeScript
         let t = std.r#test.TempDir.with_prefix("sis-cli-check")?
         defer std.r#test.TempDir.close_quiet(move t)
         provide { Child.Fixed(cli_env(t.path())) } {
+            let r = recording("check-stones")?
             let root = "${t.path()}/repo"
             cli_repo(root, "{}\n")?
-            assert_check_matches(root)?
+            assert_check_matches(mut r, root)?
             put_cli_stone(root, "0001-aaaaaaaa", "feat: a", ["a"], [], [])?
             put_cli_stone(root, "0002-bbbbbbbb", "fix: b", [], ["b"], [])?
-            assert_check_matches(root)?
+            assert_check_matches(mut r, root)?
             let doc = stdout_doc(sis(root, ["check", "--json"])?)
             assert (field(field(doc, "release") ?? std.json.Value.Null, "releasable") ?? std.json.Value.Null).as_bool() == .Some(true)
             put_cli_stone(root, "0003-cccccccc", "fix: unknown", [], ["zz"], [])?
-            assert_check_matches(root)?
+            assert_check_matches(mut r, root)?
             let invalid = stdout_doc(sis(root, ["check", "--json"])?)
             assert std.json.encode(invalid).contains("\"invalid\":\"Pending stones reference unknown packages: zz\"")
             std.sys.Fs.remove("$root/.sisyphus/stones/0003-cccccccc.json")?
             put_cli_stone(root, "0003-cccccccc", "chore: snap", [], [], ["a"])?
-            assert_check_matches(root)?
+            assert_check_matches(mut r, root)?
             assert std.json.encode(stdout_doc(sis(root, ["check", "--json"])?)).contains("Pending stones conflict and cannot be released together")
+            close_recording(r)?
         }
     }
 }
@@ -101,15 +98,17 @@ test "cli: check drops ignored packages and reads an unnamed root leniently" {
         let t = std.r#test.TempDir.with_prefix("sis-cli-check-ignore")?
         defer std.r#test.TempDir.close_quiet(move t)
         provide { Child.Fixed(cli_env(t.path())) } {
+            let r = recording("check-ignored")?
             let root = "${t.path()}/repo"
             cli_repo(root, "{\n  \"ignore\": [\"b\"]\n}\n")?
             put_cli_stone(root, "0001-aaaaaaaa", "fix: b", [], ["b"], [])?
-            assert_check_matches(root)?
+            assert_check_matches(mut r, root)?
             assert sis(root, ["check"])?.stdout.contains("Combined release:\n  No releasable packages")
             put("$root/package.json", "{\n  \"private\": true,\n  \"workspaces\": [\"packages/*\"]\n}\n")?
-            assert_check_matches(root)?
+            assert_check_matches(mut r, root)?
             let doc = stdout_doc(sis(root, ["check", "--json"])?)
             assert std.json.encode(field(doc, "root") ?? std.json.Value.Null) == "{\"name\":\"\",\"version\":\"0.0.0\"}"
+            close_recording(r)?
         }
     }
 }
@@ -120,9 +119,13 @@ test "cli: check fails like TypeScript outside a project" {
         let t = std.r#test.TempDir.with_prefix("sis-cli-check-none")?
         defer std.r#test.TempDir.close_quiet(move t)
         provide { Child.Fixed(cli_env(t.path())) } {
-            let theirs = ts_sis(t.path(), ["check", "--json"])?
+            let r = recording("check-outside-a-project")?
+            if is_live(r) { let _ = step(mut r, .TypeScript, t.path(), ["check", "--json"])? }
+            let theirs = next_entry(mut r, "sis check --json")?
             let ours = sis(t.path(), ["check", "--json"])?
-            assert ours.code == 1 && ours.stdout == theirs.stdout.replace("\"_tag\": \"Exit\"", "\"_tag\": \"PackageUnreadable\"")
+            assert "exit ${ours.code}\n${normalised(ours.stdout, t.path())}" == theirs.replace("\"_tag\": \"Exit\"", "\"_tag\": \"PackageUnreadable\"")
+            assert ours.code == 1
+            close_recording(r)?
         }
     }
 }

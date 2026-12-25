@@ -1,0 +1,61 @@
+=== sis version --minor a --message "feat: x" --dry-run --json
+exit 0
+{
+  "dryRun": true,
+  "stones": [
+    {
+      "dependency": [
+        "b"
+      ],
+      "message": "feat: x",
+      "minor": [
+        "a"
+      ]
+    }
+  ]
+}
+
+=== sis version "feat: positional" "  some details  " --major b --patch a --tag beta --dry-run --json
+exit 0
+{
+  "dryRun": true,
+  "stones": [
+    {
+      "description": "some details",
+      "major": [
+        "b"
+      ],
+      "message": "feat: positional",
+      "patch": [
+        "a"
+      ],
+      "tag": "beta"
+    }
+  ]
+}
+
+=== sis version --bump minor --yes --filter b --message m --dry-run --json
+exit 0
+{
+  "dryRun": true,
+  "stones": [
+    {
+      "message": "m",
+      "minor": [
+        "b"
+      ]
+    }
+  ]
+}
+
+=== sis version -M a,b -m "" --message m --dry-run --json
+exit 2
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "--minor must contain one or more non-empty package names",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+

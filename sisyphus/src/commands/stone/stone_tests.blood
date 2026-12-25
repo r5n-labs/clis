@@ -1,12 +1,10 @@
 namespace sisyphus
 
-/// Asserts that `sis <args> --json` in `root` gives what the TypeScript CLI gives.
-priv fn assert_same_json(root: str, args: [str]) needs { std.sys.Fs, std.sys.Process, std.sys.Env, Child } fails { clikit.Fault } {
+/// `assert_recorded` for `sis <args> --json`.
+priv fn assert_recorded_json(mut r: Recording, root: str, args: [str]) -> GitResult needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Stdio, Child } fails { clikit.Fault } {
     let full = args.to_vec()
     full.push("--json")
-    let theirs = ts_sis(root, full)?
-    let ours = sis(root, full)?
-    assert ours.code == theirs.code && ours.stdout == theirs.stdout
+    assert_recorded(mut r, root, full)?
 }
 
 @timeout(ms: 600000)
@@ -15,10 +13,11 @@ test "cli: stone lists and shows pending stones as TypeScript does" {
         let t = std.r#test.TempDir.with_prefix("sis-cli-stone-show")?
         defer std.r#test.TempDir.close_quiet(move t)
         provide { Child.Fixed(cli_env(t.path())) } {
+            let r = recording("stone-list")?
             let root = "${t.path()}/repo"
             cli_repo(root, "{}\n")?
-            assert_same_json(root, ["stone"])?
-            assert sis(root, ["stone"])?.stdout == ts_sis(root, ["stone"])?.stdout
+            let _ = assert_recorded_json(mut r, root, ["stone"])?
+            let _ = assert_recorded(mut r, root, ["stone"])?
             put_cli_stone(root, "0001-aaaaaaaa", "feat: a", ["a"], ["b"], [])?
             let config = load_config(root)?
             let described = get_stone(root, config, "0001-aaaaaaaa")?
@@ -29,9 +28,10 @@ test "cli: stone lists and shows pending stones as TypeScript does" {
             put_cli_stone(root, "0002-bbbbbbbb", "fix: b", [], ["b"], [])?
             let shown: Vec<Vec<str>> = [["stone"], ["stone", "--verbose"], ["stone", "0001-aaaaaaaa"]]
             for args in shown {
-                assert_same_json(root, args)?
-                assert sis(root, args)?.stdout == ts_sis(root, args)?.stdout
+                let _ = assert_recorded_json(mut r, root, args)?
+                let _ = assert_recorded(mut r, root, args)?
             }
+            close_recording(r)?
         }
     }
 }
@@ -42,9 +42,10 @@ test "cli: stone refuses what TypeScript refuses outside a terminal" {
         let t = std.r#test.TempDir.with_prefix("sis-cli-stone-refuse")?
         defer std.r#test.TempDir.close_quiet(move t)
         provide { Child.Fixed(cli_env(t.path())) } {
+            let r = recording("stone-refusals")?
             let root = "${t.path()}/repo"
             cli_repo(root, "")?
-            assert_same_json(root, ["stone"])?
+            let _ = assert_recorded_json(mut r, root, ["stone"])?
             put("$root/.sisyphus/config.json", "{}\n")?
             put_cli_stone(root, "0001-aaaaaaaa", "feat: a", ["a"], [], [])?
             put_cli_stone(root, "0002-bbbbbbbb", "fix: b", [], ["b"], [])?
@@ -66,8 +67,9 @@ test "cli: stone refuses what TypeScript refuses outside a terminal" {
                 ["stone", "../escape", "-m", "x"],
             ]
             for args in refusals {
-                assert_same_json(root, args)?
+                let _ = assert_recorded_json(mut r, root, args)?
             }
+            close_recording(r)?
             assert std.sys.Fs.exists("$root/.sisyphus/stones/0001-aaaaaaaa.json")?
             assert std.sys.Fs.exists("$root/.sisyphus/stones/0002-bbbbbbbb.json")?
         }

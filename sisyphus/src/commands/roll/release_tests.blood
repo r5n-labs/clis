@@ -1,8 +1,9 @@
 namespace sisyphus
 
-/// One CLI's side of a release comparison in `dir`: a publish workspace whose GitHub `origin` is
-/// routed to a local bare remote, a stand-in `gh` and a publish registry.
+/// Where one side of a recorded release works: a publish workspace whose GitHub `origin` is routed
+/// to a local bare remote, a stand-in `gh` and a publish registry.
 priv struct RollLane {
+    side: Side = Side.Blood
     root: str
     fakes: ProviderFakes
     registry: PublishRegistry
@@ -47,63 +48,16 @@ priv fn lane_env(dir: str, registry: str, fakes: ProviderFakes) -> Vec<str> need
     built
 }
 
-/// `sis` (or the TypeScript CLI when `typescript`) with `args` in the lane.
-priv fn lane_run(l: RollLane, args: [str], typescript: bool) -> GitResult needs { std.sys.Fs, std.sys.Process, std.sys.Env } fails { clikit.Fault } {
-    provide { Child.Fixed(l.env.clone()) } {
-        if typescript { ts_sis(l.root, args)? } else { sis(l.root, args)? }
-    }
+/// `sis <args>` of the lane's side, with its exit code and report settled.
+priv fn lane_step(mut r: Recording, l: RollLane, args: [str]) -> GitResult needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Stdio } fails { clikit.Fault } {
+    provide { Child.Fixed(l.env.clone()) } { step_in(mut r, l.side, l.root, args, l.fakes.dir)? }
 }
 
-/// The report of `r` with what differs between two lanes by construction masked: the release
-/// id, the base and release commits, and the id inside the error message.
-priv fn masked_report(r: GitResult) -> str {
-    let doc: std.json.Value = stdout_doc(r)
-    let id = str_field(doc, "releaseId")
-    let commits: Vec<str> = [str_field(doc, "releaseCommit"), str_field(doc, "baseCommit")]
-    for key in ["releaseId", "baseCommit", "releaseCommit"] {
-        let name: str = key.clone()
-        if field(doc, name) is .Some(.Str { .. }) { doc = with_path(doc, [name.clone()], clikit.str_json("<$name>")) }
-    }
-    let text = masked_logs(masked_ports(std.json.encode(doc))).replace("/ours/", "/<lane>/").replace("/theirs/", "/<lane>/")
-    for c in commits {
-        if !c.is_empty() { text = text.replace(c, "<commit>") }
-    }
-    if id.is_empty() { text } else { text.replace(id, "<releaseId>") }
-}
-
-/// `text` with the name of every npm debug log (`_logs/<time>-debug-0.log`) replaced by `<log>`.
-priv fn masked_logs(text: str) -> str {
-    let marker = "_logs/"
-    let out = ""
-    let rest: str = text.clone()
-    loop {
-        let at: u64 = rest.find(marker) ?? rest.len()
-        if at == rest.len() { break }
-        let tail = rest[at + marker.len()..].clone()
-        let end: u64 = tail.find(".log") ?? 0
-        out = "$out${rest[..at]}$marker<log>"
-        rest = tail[end..].clone()
-    }
-    "$out$rest"
-}
-
-/// `text` with the port of every `http://127.0.0.1:<port>` replaced by `<port>`: each lane's
-/// registry listens on its own.
-priv fn masked_ports(text: str) -> str {
-    let marker = "http://127.0.0.1:"
-    let out = ""
-    let rest: str = text.clone()
-    loop {
-        let at: u64 = rest.find(marker) ?? rest.len()
-        if at == rest.len() { break }
-        let end: u64 = at + marker.len()
-        while end < rest.len() && rest.byte(end) >= '0' && rest.byte(end) <= '9' {
-            end += 1
-        }
-        out = "$out${rest[..at]}$marker<port>"
-        rest = rest[end..].clone()
-    }
-    "$out$rest"
+/// Settles what the steps so far left in the lane.
+priv fn settle_lane(mut r: Recording, l: RollLane) -> str needs { std.sys.Fs, std.sys.Process, std.sys.Stdio, Child } fails { clikit.Fault } {
+    let state = lane_state(l)?
+    settle(mut r, l.side, "the lane", normalised(state, l.fakes.dir))?
+    state
 }
 
 /// What a lane's release left: the log, tags, remote refs, manifests, uploads and `gh` calls,
@@ -131,21 +85,10 @@ priv fn lane_files(l: RollLane) -> str needs { std.sys.Fs, std.sys.Process, Chil
     join(parts, "\n--\n")
 }
 
-/// Asserts the lanes left the same state, writing both when they differ.
-priv fn same_state(ours: str, theirs: str) needs { std.sys.Stdio } {
-    if ours != theirs { std.sys.Stdio.eprintln("TypeScript state:\n$theirs\nBlood state:\n$ours") }
-    assert ours == theirs
-}
-
-/// Runs `args` in both lanes and asserts the same exit code and masked report; the two results.
-priv fn assert_lanes(ours: RollLane, theirs: RollLane, args: [str]) -> (GitResult, GitResult) needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Stdio } fails { clikit.Fault } {
-    let mine = lane_run(ours, args, false)?
-    let reference = lane_run(theirs, args, true)?
-    if mine.code != reference.code || masked_report(mine) != masked_report(reference) {
-        std.sys.Stdio.eprintln("${join(args, " ")}\nTypeScript: ${run_line(reference)}\n     Blood: ${run_line(mine)}")
-    }
-    assert mine.code == reference.code && masked_report(mine) == masked_report(reference)
-    (mine, reference)
+/// Asserts that `state` is still `before`, writing both when it is not.
+priv fn same_state(state: str, before: str) needs { std.sys.Stdio } {
+    if state != before { std.sys.Stdio.eprintln("Before:\n$before\nAfter:\n$state") }
+    assert state == before
 }
 
 priv fn full_roll() -> Vec<str> {
@@ -159,34 +102,31 @@ priv fn shown(message: str, hint: str) -> clikit.Fault needs { std.sys.Stdio } {
     clikit.fault("Error", message, hint)
 }
 
-/// Both lanes in `dir`, with the registries in `mode`; the second is stopped if the first fails.
-priv fn two_lanes(dir: str, mode: str) -> (RollLane, std.sys.PipeChild, RollLane, std.sys.PipeChild) needs { std.sys.Fs, std.sys.Process, std.sys.Env, Child } fails { clikit.Fault } {
-    let (our_lane, our_registry) = started_lane("$dir/ours", mode)?
-    let theirs = try started_lane("$dir/theirs", mode)
-    match theirs {
-        .Ok(pair) => {
-            let (their_lane, their_registry) = pair
-            (our_lane, our_registry, their_lane, their_registry)
-        },
-        .Err(e) => {
-            stop_fake_registry(move our_registry)
-            fail e
-        },
-    }
-}
-
-/// `roll_lane` with a file failure turned into a fault.
-priv fn started_lane(dir: str, mode: str) -> (RollLane, std.sys.PipeChild) needs { std.sys.Fs, std.sys.Process, std.sys.Env, Child } fails { clikit.Fault } {
-    roll_lane(dir, mode) catch {
-        std.sys.IoError { kind, .. } => fail clikit.fault("Error", "Could not start the lane in $dir: ${kind.message()}", ""),
+/// The lane of `side` in `dir`, with its registry in `mode`; the lane and the registry process.
+priv fn started_lane(side: Side, dir: str, mode: str) -> (RollLane, std.sys.PipeChild) needs { std.sys.Fs, std.sys.Process, std.sys.Env, Child } fails { clikit.Fault } {
+    let place = "$dir/${side_name(side)}"
+    let (lane, registry) = roll_lane(place, mode) catch {
+        std.sys.IoError { kind, .. } => fail clikit.fault("Error", "Could not start the lane in $place: ${kind.message()}", ""),
         _ => ?,
     }
+    lane.side = side
+    (lane, registry)
 }
 
-/// A full release in both lanes, then the lanes' state; the Blood result and the two states.
-priv fn full_scenario(ours: RollLane, theirs: RollLane) -> (GitResult, str, str) needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Stdio, Child } fails { clikit.Fault } {
-    let (mine, _) = assert_lanes(ours, theirs, full_roll())?
-    (mine, lane_state(ours)?, lane_state(theirs)?)
+/// Writes `text` to `path`, failing the scenario when it cannot.
+priv fn lane_put(path: str, text: str) needs { std.sys.Fs } fails { clikit.Fault } {
+    put(path, text) catch {
+        std.sys.IoError { kind, .. } => fail clikit.fault("Error", "Could not write $path: ${kind.message()}", ""),
+    }
+}
+
+/// A full release with a registry that accepts it.
+priv fn full_scenario(mut r: Recording, l: RollLane) needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Stdio, Child } fails { clikit.Fault } {
+    let doc = stdout_doc(lane_step(mut r, l, full_roll())?)
+    let _ = settle_lane(mut r, l)?
+    assert str_field(doc, "status") == "completed" && field(doc, "published") is .Some(.Bool { value: true })
+    let uploaded = uploads(l.registry)
+    assert uploaded.contains(PUBLIC_PKG) && !uploaded.contains(PRIVATE_PKG)
 }
 
 @timeout(ms: 1800000)
@@ -195,35 +135,29 @@ test "cli: roll publishes, pushes and creates provider releases as TypeScript do
         let t = std.r#test.TempDir.with_prefix("sis-cli-roll-full")?
         defer std.r#test.TempDir.close_quiet(move t)
         provide { Child.Fixed(git_test_env()) } {
-            let (ours, our_registry, theirs, their_registry) = two_lanes(t.path(), "serve") catch { clikit.Fault { message, hint, .. } => fail shown(message, hint) }
-            let r = try full_scenario(ours, theirs)
-            let uploaded = uploads(ours.registry)
-            stop_fake_registry(move our_registry)
-            stop_fake_registry(move their_registry)
-            let (mine, our_state, their_state) = match r {
-                .Ok(v) => v.clone(),
-                .Err(f) => fail shown(f.message, f.hint),
+            let r = recording("roll-full")?
+            for side in sides(r) {
+                let (lane, registry) = started_lane(side, t.path(), "serve") catch { clikit.Fault { message, hint, .. } => fail shown(message, hint) }
+                let done = try full_scenario(mut r, lane)
+                stop_fake_registry(move registry)
+                if done is .Err(f) { fail shown(f.message, f.hint) }
             }
-            same_state(our_state, their_state)
-            let doc = stdout_doc(mine)
-            assert str_field(doc, "status") == "completed" && field(doc, "published") is .Some(.Bool { value: true })
-            assert uploaded.contains(PUBLIC_PKG) && !uploaded.contains(PRIVATE_PKG)
+            close_recording(r)?
         }
     }
 }
 
-/// A release whose publish the registries refuse, then a resume once they accept; the failed
-/// and resumed Blood results, the tags kept after the failure and the two states.
-priv fn resume_scenario(ours: RollLane, theirs: RollLane) -> (GitResult, GitResult, str, str, str) needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Stdio, Child } fails { clikit.Fault } {
-    let (failed, _) = assert_lanes(ours, theirs, full_roll())?
-    let kept = tgit(ours.root, ["tag", "--list"])?
-    for l in [ours.clone(), theirs.clone()] {
-        try { put(l.registry.mode, "serve")? } catch {
-            std.sys.IoError { kind, .. } => fail clikit.fault("Error", "Could not switch the registry mode: ${kind.message()}", ""),
-        }
-    }
-    let (resumed, _) = assert_lanes(ours, theirs, ["roll", "--resume", "--json"])?
-    (failed, resumed, kept, lane_state(ours)?, lane_state(theirs)?)
+/// A release whose publish the registry refuses, then a resume once it accepts.
+priv fn resume_scenario(mut r: Recording, l: RollLane) needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Stdio, Child } fails { clikit.Fault } {
+    let refused = lane_step(mut r, l, full_roll())?
+    let doc = stdout_doc(refused)
+    assert refused.code == 1 && str_field(doc, "status") == "failed"
+    assert str_field(field(doc, "error") ?? std.json.Value.Null, "message").starts_with("Release incomplete after ")
+    assert tgit(l.root, ["tag", "--list"])? != ""
+    lane_put(l.registry.mode, "serve")?
+    let done = stdout_doc(lane_step(mut r, l, ["roll", "--resume", "--json"])?)
+    assert str_field(done, "status") == "completed" && str_field(done, "mode") == "resume"
+    let _ = settle_lane(mut r, l)?
 }
 
 @timeout(ms: 1800000)
@@ -232,34 +166,28 @@ test "cli: roll keeps an incomplete release after a failed publish and resumes i
         let t = std.r#test.TempDir.with_prefix("sis-cli-roll-resume")?
         defer std.r#test.TempDir.close_quiet(move t)
         provide { Child.Fixed(git_test_env()) } {
-            let (ours, our_registry, theirs, their_registry) = two_lanes(t.path(), "conflict") catch { clikit.Fault { message, hint, .. } => fail shown(message, hint) }
-            let r = try resume_scenario(ours, theirs)
-            stop_fake_registry(move our_registry)
-            stop_fake_registry(move their_registry)
-            let (refused, done, kept, our_state, their_state) = match r {
-                .Ok(v) => v.clone(),
-                .Err(f) => fail shown(f.message, f.hint),
+            let r = recording("roll-resume")?
+            for side in sides(r) {
+                let (lane, registry) = started_lane(side, t.path(), "conflict") catch { clikit.Fault { message, hint, .. } => fail shown(message, hint) }
+                let done = try resume_scenario(mut r, lane)
+                stop_fake_registry(move registry)
+                if done is .Err(f) { fail shown(f.message, f.hint) }
             }
-            let doc = stdout_doc(refused)
-            assert refused.code == 1 && str_field(doc, "status") == "failed"
-            assert str_field(field(doc, "error") ?? std.json.Value.Null, "message").starts_with("Release incomplete after ")
-            assert kept != ""
-            assert str_field(stdout_doc(done), "status") == "completed" && str_field(stdout_doc(done), "mode") == "resume"
-            same_state(our_state, their_state)
+            close_recording(r)?
         }
     }
 }
 
-/// A release whose push both remotes reject, then an abort; the two Blood results and states.
-priv fn abort_scenario(ours: RollLane, theirs: RollLane) -> (GitResult, GitResult, str, str) needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Stdio, Child } fails { clikit.Fault } {
-    for l in [ours.clone(), theirs.clone()] {
-        try { put_script(std.path.join(l.fakes.dir, "remote.git/hooks/pre-receive"), "#!/bin/sh\nexit 1\n")? } catch {
-            std.sys.IoError { kind, .. } => fail clikit.fault("Error", "Could not install the hook: ${kind.message()}", ""),
-        }
+/// A release whose push the remote rejects, then an abort.
+priv fn abort_scenario(mut r: Recording, l: RollLane) needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Stdio, Child } fails { clikit.Fault } {
+    try { put_script(std.path.join(l.fakes.dir, "remote.git/hooks/pre-receive"), "#!/bin/sh\nexit 1\n")? } catch {
+        std.sys.IoError { kind, .. } => fail clikit.fault("Error", "Could not install the hook: ${kind.message()}", ""),
     }
-    let (failed, _) = assert_lanes(ours, theirs, full_roll())?
-    let (aborted, _) = assert_lanes(ours, theirs, ["roll", "--abort", "--json"])?
-    (failed, aborted, lane_state(ours)?, lane_state(theirs)?)
+    let refused = lane_step(mut r, l, full_roll())?
+    assert refused.code == 1 && str_field(stdout_doc(refused), "status") == "failed"
+    let doc = stdout_doc(lane_step(mut r, l, ["roll", "--abort", "--json"])?)
+    assert str_field(doc, "status") == "aborted" && field(field(doc, "abort") ?? std.json.Value.Null, "commitDiscarded") is .Some(.Bool { value: true })
+    let _ = settle_lane(mut r, l)?
 }
 
 @timeout(ms: 1800000)
@@ -268,18 +196,14 @@ test "cli: roll aborts a release whose push was rejected as TypeScript does" {
         let t = std.r#test.TempDir.with_prefix("sis-cli-roll-abort")?
         defer std.r#test.TempDir.close_quiet(move t)
         provide { Child.Fixed(git_test_env()) } {
-            let (ours, our_registry, theirs, their_registry) = two_lanes(t.path(), "serve") catch { clikit.Fault { message, hint, .. } => fail shown(message, hint) }
-            let r = try abort_scenario(ours, theirs)
-            stop_fake_registry(move our_registry)
-            stop_fake_registry(move their_registry)
-            let (refused, done, our_state, their_state) = match r {
-                .Ok(v) => v.clone(),
-                .Err(f) => fail shown(f.message, f.hint),
+            let r = recording("roll-abort")?
+            for side in sides(r) {
+                let (lane, registry) = started_lane(side, t.path(), "serve") catch { clikit.Fault { message, hint, .. } => fail shown(message, hint) }
+                let done = try abort_scenario(mut r, lane)
+                stop_fake_registry(move registry)
+                if done is .Err(f) { fail shown(f.message, f.hint) }
             }
-            assert refused.code == 1 && str_field(stdout_doc(refused), "status") == "failed"
-            let doc = stdout_doc(done)
-            assert str_field(doc, "status") == "aborted" && field(field(doc, "abort") ?? std.json.Value.Null, "commitDiscarded") is .Some(.Bool { value: true })
-            same_state(our_state, their_state)
+            close_recording(r)?
         }
     }
 }
@@ -325,13 +249,14 @@ priv fn prepare_lane_files(l: RollLane) needs { std.sys.Fs, std.sys.Process, Chi
     let _ = tgit(root, ["push", "-q", "origin", "main"])?
 }
 
-/// A publish-only run of a prepared release in both lanes; the Blood result and the two states.
-priv fn publish_only_scenario(ours: RollLane, theirs: RollLane) -> (GitResult, str, str) needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Stdio, Child } fails { clikit.Fault } {
-    for l in [ours.clone(), theirs.clone()] {
-        provide { Child.Fixed(l.env.clone()) } { prepare_lane(l)? }
-    }
-    let (mine, _) = assert_lanes(ours, theirs, ["roll", "--publish-only", "--yes", "--json", "--npm", "--tags", "--create-release"])?
-    (mine, lane_state(ours)?, lane_state(theirs)?)
+/// A publish-only run of a prepared release.
+priv fn publish_only_scenario(mut r: Recording, l: RollLane) needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Stdio, Child } fails { clikit.Fault } {
+    provide { Child.Fixed(l.env.clone()) } { prepare_lane(l)? }
+    let done = lane_step(mut r, l, ["roll", "--publish-only", "--yes", "--json", "--npm", "--tags", "--create-release"])?
+    let _ = settle_lane(mut r, l)?
+    assert str_field(stdout_doc(done), "status") == "completed" && str_field(stdout_doc(done), "mode") == "publish-only"
+    let uploaded = uploads(l.registry)
+    assert uploaded.contains(PUBLIC_PKG) && !uploaded.contains(PRIVATE_PKG)
 }
 
 @timeout(ms: 1800000)
@@ -340,40 +265,33 @@ test "cli: roll publishes a prepared release with npm and provider releases as T
         let t = std.r#test.TempDir.with_prefix("sis-cli-roll-publish-only")?
         defer std.r#test.TempDir.close_quiet(move t)
         provide { Child.Fixed(git_test_env()) } {
-            let (ours, our_registry, theirs, their_registry) = two_lanes(t.path(), "serve") catch { clikit.Fault { message, hint, .. } => fail shown(message, hint) }
-            let r = try publish_only_scenario(ours, theirs)
-            let uploaded = uploads(ours.registry)
-            stop_fake_registry(move our_registry)
-            stop_fake_registry(move their_registry)
-            let (mine, our_state, their_state) = match r {
-                .Ok(v) => v.clone(),
-                .Err(f) => fail shown(f.message, f.hint),
+            let r = recording("roll-publish-only")?
+            for side in sides(r) {
+                let (lane, registry) = started_lane(side, t.path(), "serve") catch { clikit.Fault { message, hint, .. } => fail shown(message, hint) }
+                let done = try publish_only_scenario(mut r, lane)
+                stop_fake_registry(move registry)
+                if done is .Err(f) { fail shown(f.message, f.hint) }
             }
-            same_state(our_state, their_state)
-            let doc = stdout_doc(mine)
-            if str_field(doc, "status") != "completed" { std.sys.Stdio.eprintln(run_line(mine)) }
-            assert str_field(doc, "status") == "completed" && str_field(doc, "mode") == "publish-only"
-            assert uploaded.contains(PUBLIC_PKG) && !uploaded.contains(PRIVATE_PKG)
+            close_recording(r)?
         }
     }
 }
 
-/// A release whose commit both repositories' pre-commit hooks refuse, then a release pull request
-/// preview through the stand-in `gh`; the Blood results and the two states after the failure.
-priv fn refused_commit_scenario(ours: RollLane, theirs: RollLane) -> (GitResult, GitResult, str, str) needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Stdio, Child } fails { clikit.Fault } {
-    for l in [ours.clone(), theirs.clone()] {
-        try { install_hook(l.root, "pre-commit", "echo hook says no >&2\nexit 1")? } catch {
-            std.sys.IoError { kind, .. } => fail clikit.fault("Error", "Could not install the hook: ${kind.message()}", ""),
-        }
-        try { gh_answers(l.fakes, [("--version", "gh version 2.0.0\n", "", 0), ("auth status", "", "", 0), ("api repos/acme/tools --jq .default_branch", "main\n", "", 0), ("pr list", "[]\n", "", 0)])? } catch {
-            std.sys.IoError { kind, .. } => fail clikit.fault("Error", "Could not set the gh answers: ${kind.message()}", ""),
-        }
+/// A release whose commit the repository's pre-commit hook refuses, then a release pull request
+/// preview through the stand-in `gh`.
+priv fn refused_commit_scenario(mut r: Recording, l: RollLane) needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Stdio, Child } fails { clikit.Fault } {
+    let before = lane_state(l)?
+    try { install_hook(l.root, "pre-commit", "echo hook says no >&2\nexit 1")? } catch {
+        std.sys.IoError { kind, .. } => fail clikit.fault("Error", "Could not install the hook: ${kind.message()}", ""),
     }
-    let (failed, _) = assert_lanes(ours, theirs, full_roll())?
-    let our_state = lane_state(ours)?
-    let their_state = lane_state(theirs)?
-    let (preview, _) = assert_lanes(ours, theirs, ["roll", "--pr", "--dry-run", "--json"])?
-    (failed, preview, our_state, their_state)
+    try { gh_answers(l.fakes, [("--version", "gh version 2.0.0\n", "", 0), ("auth status", "", "", 0), ("api repos/acme/tools --jq .default_branch", "main\n", "", 0), ("pr list", "[]\n", "", 0)])? } catch {
+        std.sys.IoError { kind, .. } => fail clikit.fault("Error", "Could not set the gh answers: ${kind.message()}", ""),
+    }
+    let refused = lane_step(mut r, l, full_roll())?
+    assert refused.code == 1 && str_field(stdout_doc(refused), "status") == "failed"
+    let state = settle_lane(mut r, l)?
+    same_state(state.replace("auth status --hostname github.com", ""), before)
+    assert lane_step(mut r, l, ["roll", "--pr", "--dry-run", "--json"])?.code == 0
 }
 
 @timeout(ms: 1800000)
@@ -382,20 +300,14 @@ test "cli: roll rolls back a refused release commit and previews a release pull 
         let t = std.r#test.TempDir.with_prefix("sis-cli-roll-rollback")?
         defer std.r#test.TempDir.close_quiet(move t)
         provide { Child.Fixed(git_test_env()) } {
-            let (ours, our_registry, theirs, their_registry) = two_lanes(t.path(), "serve") catch { clikit.Fault { message, hint, .. } => fail shown(message, hint) }
-            let before = try lane_state(ours)
-            let r = try refused_commit_scenario(ours, theirs)
-            stop_fake_registry(move our_registry)
-            stop_fake_registry(move their_registry)
-            let (failed, preview, our_state, their_state) = match r {
-                .Ok(v) => v.clone(),
-                .Err(f) => fail shown(f.message, f.hint),
+            let r = recording("roll-rollback")?
+            for side in sides(r) {
+                let (lane, registry) = started_lane(side, t.path(), "serve") catch { clikit.Fault { message, hint, .. } => fail shown(message, hint) }
+                let done = try refused_commit_scenario(mut r, lane)
+                stop_fake_registry(move registry)
+                if done is .Err(f) { fail shown(f.message, f.hint) }
             }
-            same_state(our_state, their_state)
-            same_state(our_state.replace("auth status --hostname github.com", ""), before?)
-            assert failed.code == 1 && str_field(stdout_doc(failed), "status") == "failed"
-            if preview.code != 0 { std.sys.Stdio.eprintln(run_line(preview)) }
-            assert preview.code == 0
+            close_recording(r)?
         }
     }
 }

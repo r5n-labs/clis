@@ -1,0 +1,29 @@
+=== sis check --json
+exit 0
+{
+  "packages": [
+    {
+      "name": "@fixture/foo",
+      "version": "1.0.0"
+    },
+    {
+      "name": "@fixture/uses-atlas",
+      "version": "1.0.0"
+    },
+    {
+      "name": "@fixture/atlas",
+      "version": "0.9.0"
+    }
+  ],
+  "release": {
+    "errors": [],
+    "packages": [],
+    "releasable": false
+  },
+  "root": {
+    "name": "fixture-root",
+    "version": "0.0.0"
+  },
+  "stones": []
+}
+

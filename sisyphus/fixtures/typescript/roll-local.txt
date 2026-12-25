@@ -1,0 +1,135 @@
+=== sis roll --yes --json
+exit 0
+{
+  "baseCommit": null,
+  "command": "roll",
+  "mode": "release",
+  "operations": {
+    "npmTag": "latest",
+    "providerReleases": false,
+    "pushed": false
+  },
+  "packages": [
+    {
+      "integrity": null,
+      "name": "a",
+      "newVersion": "1.1.0",
+      "oldVersion": "1.0.0",
+      "private": true,
+      "published": false,
+      "registry": null,
+      "tag": null,
+      "visible": null
+    },
+    {
+      "integrity": null,
+      "name": "c",
+      "newVersion": "1.0.1",
+      "oldVersion": "1.0.0",
+      "private": true,
+      "published": false,
+      "registry": null,
+      "tag": null,
+      "visible": null
+    }
+  ],
+  "published": false,
+  "publishedPackages": [],
+  "releaseCommit": "<hash 1>",
+  "releaseId": null,
+  "schemaVersion": 1,
+  "status": "completed",
+  "stones": [
+    "first",
+    "second"
+  ],
+  "tags": [
+    "a@1.1.0",
+    "c@1.0.1"
+  ],
+  "warnings": []
+}
+
+=== the repository
+chore(release): a@1.1.0, c@1.0.1
+chore: add stones
+init
+--
+a@1.1.0
+c@1.0.1
+--
+
+--
+{
+  "name": "a",
+  "private": true,
+  "version": "1.1.0"
+}
+
+--
+# a
+
+## ✨ 1.1.0 (<date>)
+
+### 🪨 feat: add things
+
+
+
+--
+{
+  "dependencies": {
+    "a": "workspace:*"
+  },
+  "name": "b",
+  "private": true,
+  "version": "1.0.0"
+}
+
+--
+{
+  "name": "c",
+  "private": true,
+  "version": "1.0.1"
+}
+
+--
+# c
+
+## 🐛 1.0.1 (<date>)
+
+### 🪨 fix: mend c
+
+
+
+--
+<hash 1>
+--
+
+=== sis roll --dry-run --json
+exit 1
+{
+  "baseCommit": null,
+  "command": "roll",
+  "mode": "release",
+  "operations": {
+    "npmTag": "latest",
+    "providerReleases": false,
+    "pushed": false
+  },
+  "packages": [],
+  "published": false,
+  "publishedPackages": [],
+  "releaseCommit": null,
+  "releaseId": null,
+  "schemaVersion": 1,
+  "status": "failed",
+  "stones": [],
+  "tags": [],
+  "warnings": [],
+  "error": {
+    "_tag": "Exit",
+    "hint": "Create a stone with sis version first",
+    "message": "No pending stones found"
+  }
+}
+

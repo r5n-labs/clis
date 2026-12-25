@@ -3,6 +3,7 @@ namespace sisyphus
 priv const CARRIED_SECTION: str = "## Unpublished release carried forward"
 priv const CARRY_WARNING: str = "carrying its stones into this release"
 priv const FIX_FILE: str = "packages/foo/index.ts"
+priv const DAY_NS: i64 = 86400000000000
 priv const CARRY_TITLE: str = "chore(release): @fixture/foo@1.0.1"
 
 /// The outcome of a test step that rolls a release PR: the merging commit and the timestamp.
@@ -306,23 +307,34 @@ test "carry: judges and names the commit that first added the archive, not a lat
     }
 }
 
-test "carry: the TypeScript version loads the release PR that carries a release" {
+test "carry: a release PR that carries a release holds what TypeScript pushes, and either release loads" {
     provide { std.sys.Host } {
         let t = std.r#test.TempDir.with_prefix("sis-carry-interop")?
         defer std.r#test.TempDir.close_quiet(move t)
-        let repo = checkout_root()?
-        let root = provide { Child.Fixed(git_test_env()) } {
-            let r = release_fixture(t.path())?
-            let calls = "${t.path()}/calls"
-            let _ = prepare_stale_release(r, calls)?
-            assert carried_of(roll(r, calls, false)?).reason == "ReleaseSourceChanged"
-            let _ = tgit(r, ["checkout", "-q", RELEASE_BRANCH])?
-            r
-        }
-        provide { Child.Fixed(bun_env(t.path())) } {
-            let src = "$repo/packages/sisyphus/src"
-            let script = "import { loadPreparedRelease } from ${quote("$src/services/prepared-release.ts")};\nimport { createSisyphusConfig } from ${quote("$src/commands/config.ts")};\nconst p = await loadPreparedRelease(createSisyphusConfig(\".sisyphus/config.json\"));\nconsole.log(p.packages.map((pkg) => `$${pkg.name}@$${pkg.version}->$${pkg.newVersion}`).join(\",\"), p.stones.map((s) => s.id).join(\",\"));"
-            assert bun_eval(root, script)? == "@fixture/foo@1.0.1->1.0.2 0001-testtest"
+        provide { Child.Fixed(dated_env(t.path())) } {
+            let r = recording("release-branch-carried")?
+            let ours = "${t.path()}/blood"
+            let root = release_fixture(ours)?
+            provide { FixedWall(TEST_WALL_NS - DAY_NS) } {
+                let _ = prepare_stale_release(root, "$ours/calls")?
+            }
+            let theirs: Vec<(str, str)> = []
+            if is_live(r) {
+                let copy = "${t.path()}/typescript"
+                assert command_run("cp", ["-R", ours.clone(), copy.clone()], t.path())?.ok
+                let _ = tgit("$copy/repo", ["remote", "set-url", "origin", "$copy/remote.git"])?
+                assert reference_text(r, "$copy/repo", "release-pr", [])?.ends_with("\ncreated")
+                theirs = tree_texts("$copy/repo", RELEASE_BRANCH)?
+            }
+            let recorded = recorded_tree(mut r, theirs)?
+            let result = provide { FixedWall(TEST_WALL_NS) } { roll(root, "$ours/calls", false)? }
+            assert carried_of(result).reason == "ReleaseSourceChanged"
+            assert_same_tree(tree_texts(root, RELEASE_BRANCH)?, recorded)
+            let _ = tgit(root, ["checkout", "-q", RELEASE_BRANCH])?
+            for repo in [root, planted_repo("${t.path()}/planted", recorded)?] {
+                assert_prepared(r, repo, "@fixture/foo@1.0.1->1.0.2 0001-testtest")?
+            }
+            close_recording(r)?
         }
     }
 }

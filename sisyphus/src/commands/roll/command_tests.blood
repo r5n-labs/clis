@@ -12,20 +12,13 @@ priv fn roll_repo(root: str, config: str) needs { std.sys.Fs, std.sys.Process, C
     let _ = tgit(root, ["commit", "-q", "-m", "chore: add stones"])?
 }
 
-/// Asserts that `sis <args>` in `root` exits and writes stdout as the TypeScript CLI does.
-priv fn assert_roll_parity(root: str, args: [str]) needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Stdio, Child } fails { clikit.Fault } {
-    let theirs = ts_sis(root, args)?
-    let ours = sis(root, args)?
-    if ours.code != theirs.code || ours.stdout != theirs.stdout { std.sys.Stdio.eprintln("${join(args, " ")}\nTypeScript: ${run_line(theirs)}\n     Blood: ${run_line(ours)}") }
-    assert ours.code == theirs.code && ours.stdout == theirs.stdout
-}
-
 @timeout(ms: 900000)
 test "cli: roll previews and refuses as TypeScript does" {
     provide { std.sys.Host } {
         let t = std.r#test.TempDir.with_prefix("sis-cli-roll-refusals")?
         defer std.r#test.TempDir.close_quiet(move t)
         provide { Child.Fixed(cli_env(t.path())) } {
+            let r = recording("roll-previews")?
             let root = "${t.path()}/repo"
             roll_repo(root, ROLL_CONFIG)?
             let cases: Vec<Vec<str>> = [
@@ -52,7 +45,7 @@ test "cli: roll previews and refuses as TypeScript does" {
                 ["version", "--minor", "a", "--minor", "b", "--json"],
             ]
             for args in cases {
-                assert_roll_parity(root, args)?
+                let _ = assert_recorded(mut r, root, args)?
             }
             let dry = stdout_doc(sis(root, ["roll", "--dry-run", "--json"])?)
             assert str_field(dry, "status") == "planned" && str_field(dry, "mode") == "dry-run"
@@ -60,37 +53,31 @@ test "cli: roll previews and refuses as TypeScript does" {
             assert refused.code == 2 && refused.stderr.contains("A non-interactive release requires --yes")
             assert sis(root, ["roll", "--npm=false", "--dry-run", "--json"])?.code == 2
             let _ = tgit(root, ["tag", "a@1.1.0"])?
-            assert_roll_parity(root, ["roll", "--dry-run", "--json"])?
+            let _ = assert_recorded(mut r, root, ["roll", "--dry-run", "--json"])?
             let blocked = sis(root, ["roll", "--dry-run", "--json"])?
             assert blocked.code == 1 && str_field(stdout_doc(blocked), "status") == "blocked"
             let _ = tgit(root, ["tag", "-d", "a@1.1.0"])?
             let ignored = "${t.path()}/ignored"
             let _ = version_repo(ignored, "{ \"ignore\": [\"c\"], \"release\": { \"npm\": false, \"push\": false } }\n")?
             put_cli_stone(ignored, "only", "fix: mend c", [], ["c"], [])?
-            assert_roll_parity(ignored, ["roll", "--dry-run", "--json"])?
-            assert_roll_parity(ignored, ["roll", "--yes", "--json"])?
+            let _ = assert_recorded(mut r, ignored, ["roll", "--dry-run", "--json"])?
+            let _ = assert_recorded(mut r, ignored, ["roll", "--yes", "--json"])?
             let broken = "${t.path()}/broken"
             let _ = version_repo(broken, "{ broken\n")?
-            assert_roll_parity(broken, ["roll", "--abort", "--json"])?
+            let _ = assert_recorded(mut r, broken, ["roll", "--abort", "--json"])?
             let unread = sis(broken, ["roll", "--resume", "--json"])?
-            let reference = ts_sis(broken, ["roll", "--resume", "--json"])?
+            if is_live(r) { let _ = step(mut r, .TypeScript, broken, ["roll", "--resume", "--json"])? }
+            let reference = next_entry(mut r, "sis roll --resume --json")?
             let error: std.json.Value = field(stdout_doc(unread), "error") ?? std.json.Value.Null
-            let expected: std.json.Value = field(stdout_doc(reference), "error") ?? std.json.Value.Null
-            assert unread.code == reference.code && str_field(error, "_tag") == str_field(expected, "_tag") && str_field(error, "message").starts_with("Cannot read config at ")
+            let expected: std.json.Value = field(recorded_doc(reference), "error") ?? std.json.Value.Null
+            assert reference.starts_with("exit ${unread.code}\n") && str_field(error, "_tag") == str_field(expected, "_tag") && str_field(error, "message").starts_with("Cannot read config at ")
             let _ = tgit(root, ["rm", "-q", "-r", ".sisyphus/stones"])?
             let _ = tgit(root, ["commit", "-q", "-m", "chore: drop stones"])?
-            assert_roll_parity(root, ["roll", "--dry-run", "--json"])?
-            assert_roll_parity(root, ["roll", "--yes", "--json"])?
+            let _ = assert_recorded(mut r, root, ["roll", "--dry-run", "--json"])?
+            let _ = assert_recorded(mut r, root, ["roll", "--yes", "--json"])?
+            close_recording(r)?
         }
     }
-}
-
-/// The release documents of `r` with the ids that differ between two repositories replaced.
-priv fn comparable_report(r: GitResult) -> str {
-    let doc = stdout_doc(r)
-    let commit: str = if field(doc, "releaseCommit") is .Some(.Str { .. }) { "<commit>" } else { "" }
-    let normal = if commit.is_empty() { doc } else { with_path(doc, ["releaseCommit"], clikit.str_json(commit)) }
-    std.json.encode(normal)
 }
 
 /// What a release left in `root`: the log subjects, the tags, the manifests, the changelogs, the
@@ -115,23 +102,19 @@ test "cli: roll releases the pending stones locally as TypeScript does" {
         provide { Child.Fixed(cli_env(t.path())) } {
             let base = "${t.path()}/base"
             roll_repo(base, ROLL_CONFIG)?
-            let ours = "${t.path()}/ours"
-            let theirs = "${t.path()}/theirs"
-            for dir in [ours.clone(), theirs.clone()] {
-                let _ = tgit(t.path(), ["clone", "-q", base.clone(), dir.clone()])?
-                init_repo(dir)?
+            let r = recording("roll-local")?
+            for side in sides(r) {
+                let root = "${t.path()}/${side_name(side)}"
+                let _ = tgit(t.path(), ["clone", "-q", base.clone(), root.clone()])?
+                init_repo(root)?
+                let done = step(mut r, side, root, ["roll", "--yes", "--json"])?
+                settle(mut r, side, "the repository", normalised(release_state(root)?, root))?
+                let doc = stdout_doc(done)
+                let tags: std.json.Value = field(doc, "tags") ?? std.json.Value.Null
+                assert done.code == 0 && str_field(doc, "status") == "completed" && std.json.encode(tags).contains("a@1.1.0")
             }
-            let args = ["roll", "--yes", "--json"]
-            let mine = sis(ours, args)?
-            let reference = ts_sis(theirs, args)?
-            if mine.code != reference.code || comparable_report(mine) != comparable_report(reference) { std.sys.Stdio.eprintln("TypeScript: ${run_line(reference)}\n     Blood: ${run_line(mine)}") }
-            assert mine.code == 0 && reference.code == 0
-            assert comparable_report(mine) == comparable_report(reference)
-            assert release_state(ours)? == release_state(theirs)?
-            let doc = stdout_doc(mine)
-            let tags: std.json.Value = field(doc, "tags") ?? std.json.Value.Null
-            assert str_field(doc, "status") == "completed" && std.json.encode(tags).contains("a@1.1.0")
-            assert_roll_parity(ours, ["roll", "--dry-run", "--json"])?
+            let _ = assert_recorded(mut r, "${t.path()}/blood", ["roll", "--dry-run", "--json"])?
+            close_recording(r)?
         }
     }
 }
@@ -163,21 +146,19 @@ test "cli: a release changes only the lastStone line of the config file, as Type
             let config = complete_config()
             roll_repo(base, config)?
             let head = tgit(base, ["rev-parse", "HEAD"])?
-            let saved: Vec<str> = []
-            for typescript in [false, true] {
-                let dir = "${t.path()}/typescript-$typescript"
+            let r = recording("roll-config-file")?
+            for side in sides(r) {
+                let dir = "${t.path()}/${side_name(side)}"
                 let _ = tgit(t.path(), ["clone", "-q", base.clone(), dir.clone()])?
                 init_repo(dir)?
-                let args = ["roll", "--yes", "--json"]
-                let r = if typescript { ts_sis(dir, args)? } else { sis(dir, args)? }
-                assert r.code == 0
+                assert step(mut r, side, dir, ["roll", "--yes", "--json"])?.code == 0
                 let date = load_config(dir)?.last_stone.date.clone()
                 assert !date.is_empty()
-                let text = file_text("$dir/.sisyphus/config.json").replace(date, "<date>")
-                assert changed_lines(config, text) == ["\"lastStone\": { \"commit\": \"\", \"date\": \"\" }, => \"lastStone\": { \"commit\": \"$head\", \"date\": \"<date>\" },"]
-                saved.push(text)
+                let text = file_text("$dir/.sisyphus/config.json")
+                assert changed_lines(config, text.replace(date, "<date>")) == ["\"lastStone\": { \"commit\": \"\", \"date\": \"\" }, => \"lastStone\": { \"commit\": \"$head\", \"date\": \"<date>\" },"]
+                settle(mut r, side, "the config file", normalised(text, dir))?
             }
-            assert saved[0] == saved[1]
+            close_recording(r)?
         }
     }
 }

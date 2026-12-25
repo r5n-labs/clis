@@ -1,71 +1,54 @@
 namespace sisyphus
 
-/// The version the TypeScript CLI reports, from its `package.json`.
-priv fn ts_version() -> str needs { std.sys.Fs, std.sys.Env } fails { clikit.Fault } {
-    str_field(read_json("${checkout_root()?}/packages/sisyphus", PACKAGE_JSON)?, "version")
+/// The roots in `base` that a test initialises: ours, and TypeScript's while recording, else "".
+priv fn twin_roots(r: Recording, base: str) -> (str, str) {
+    ("$base/blood", if is_live(r) { "$base/typescript" } else { "" })
 }
 
-/// Two copies of one repository under `base`, one for each CLI, so the same commands start from the
-/// same commit: `cli_repo` with the config `config` and, unless it is empty, the remote `origin`.
-priv fn twin_repos(base: str, config: str, origin: str) -> (str, str) needs { std.sys.Fs, std.sys.Process, Child } fails { clikit.Fault, std.sys.IoError } {
-    let ours = "$base/blood"
-    cli_repo(ours, config)?
-    if !origin.is_empty() { let _ = tgit(ours, ["remote", "add", "origin", origin.clone()])? }
-    let copied = command_run("cp", ["-R", ours.clone(), "$base/typescript"], base)?
-    assert copied.ok
-    (ours, "$base/typescript")
+/// `twin_roots` with one repository, copied so that the same commands start from the same commit:
+/// `cli_repo` with the config `config` and, unless it is empty, the remote `origin`.
+priv fn twin_repos(r: Recording, base: str, config: str, origin: str) -> (str, str) needs { std.sys.Fs, std.sys.Process, Child } fails { clikit.Fault, std.sys.IoError } {
+    let twins = twin_roots(r, base)
+    cli_repo(twins.0, config)?
+    if !origin.is_empty() { let _ = tgit(twins.0, ["remote", "add", "origin", origin.clone()])? }
+    if is_live(r) { assert command_run("cp", ["-R", twins.0.clone(), twins.1.clone()], base)?.ok }
+    twins
 }
 
-/// Both roots of `twins`, for the steps they share.
+/// The roots of `twins` that exist, for the steps they share.
 priv fn roots_of(twins: (str, str)) -> Vec<str> {
-    [twins.0.clone(), twins.1.clone()]
+    if twins.1.is_empty() { [twins.0.clone()] } else { [twins.0.clone(), twins.1.clone()] }
 }
 
-/// `text` with what differs by design between the twins made equal: the repository path, the
-/// version and the second at which a baseline was recorded.
-priv fn twin_text(text: str, root: str) -> str needs { std.sys.Fs, std.sys.Env } fails { clikit.Fault } {
-    let masked = text.replace("/${std.path.file_name(root) ?? ""}/.sisyphus", "/<root>/.sisyphus").replace(ts_version()?, VERSION)
-    let doc = clikit.doc_of(masked)
-    let date = value_at(doc, ["lastStone", "date"]) ?? std.json.Value.Null
-    if (date.as_str() ?? "").is_empty() { return masked }
-    clikit.pretty(with_path(doc, ["lastStone", "date"], clikit.str_json("<now>")))
-}
-
-/// The settings the config file of `root` gives: merged over the defaults, without the unused keys
-/// only TypeScript has an empty default for, and with a recorded date masked.
+/// The settings the config file of `root` gives that differ from the defaults, without the unused
+/// keys only TypeScript has an empty default for.
 priv fn effective_config(root: str) -> str needs { std.sys.Fs } fails { clikit.Fault } {
     let .Some(file) = read_config_file(root)? else { return "" }
-    let merged = deep_merge(default_doc(), file.doc)
-    for (key, empty) in [("plugins", "[]"), ("scripts", "{\"post\":{},\"pre\":{}}"), ("stones", "[]")] {
-        if field(merged, key) is .Some(v) && canonical_json(v) == empty { merged = without_key(merged, key) }
+    let defaults = default_doc()
+    let kept: Vec<(str, std.json.Value)> = []
+    for m in members(deep_merge(defaults, file.doc)) {
+        let value = canonical_json(m.1)
+        let usual = [("plugins", "[]"), ("scripts", "{\"post\":{},\"pre\":{}}"), ("stones", "[]")].find_index(|u| u.0 == m.0 && u.1 == value).is_some()
+        if usual || field(defaults, m.0) is .Some(d) && canonical_json(d) == value { continue }
+        kept.push(m.clone())
     }
-    let date = value_at(merged, ["lastStone", "date"]) ?? std.json.Value.Null
-    if !(date.as_str() ?? "").is_empty() { merged = with_path(merged, ["lastStone", "date"], clikit.str_json("<date>")) }
-    canonical_json(merged)
+    normalised(canonical_json(from_members(kept)), root)
 }
 
-/// Runs `sis <args> --json` with both CLIs in the twin repositories, asserts that they exit alike,
-/// write the same document and leave the same settings, and returns our run.
-priv fn same_init(twins: (str, str), args: [str]) -> GitResult needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Stdio, Child } fails { clikit.Fault } {
+/// Runs `sis <args> --json` in the twins, asserts that both exit alike and write the same document,
+/// and returns our run.
+priv fn same_init(mut r: Recording, twins: (str, str), args: [str]) -> GitResult needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Stdio, Child } fails { clikit.Fault } {
     let full: Vec<str> = args.to_vec()
     full.push("--json")
-    let ours = sis(twins.0, full)?
-    let theirs = ts_sis(twins.1, full)?
-    let ours_text = twin_text(ours.stdout, twins.0)?
-    let theirs_text = twin_text(theirs.stdout, twins.1)?
-    if ours.code != theirs.code || ours_text != theirs_text { std.sys.Stdio.eprintln("${join(args, " ")}\nTypeScript: ${run_line(theirs)}\n     Blood: ${run_line(ours)}") }
-    assert ours.code == theirs.code
-    assert ours_text == theirs_text
-    ours
+    if is_live(r) { let _ = step(mut r, .TypeScript, twins.1, full)? }
+    step(mut r, .Blood, twins.0, full)?
 }
 
-/// `same_init`, and the config files of both twins give the same settings.
-priv fn same_init_config(twins: (str, str), args: [str]) -> GitResult needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Stdio, Child } fails { clikit.Fault } {
-    let ours = same_init(twins, args)?
-    let ours_config = effective_config(twins.0)?
-    let theirs_config = effective_config(twins.1)?
-    if ours_config != theirs_config { std.sys.Stdio.eprintln("${join(args, " ")}\nTypeScript: $theirs_config\n     Blood: $ours_config") }
-    assert ours_config == theirs_config
+/// `same_init`, and the config files of the twins give the same settings.
+priv fn same_init_config(mut r: Recording, twins: (str, str), args: [str]) -> GitResult needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Stdio, Child } fails { clikit.Fault } {
+    let ours = same_init(mut r, twins, args)?
+    if is_live(r) { settle(mut r, .TypeScript, "the settings", effective_config(twins.1)?)? }
+    settle(mut r, .Blood, "the settings", effective_config(twins.0)?)?
     ours
 }
 
@@ -79,9 +62,10 @@ test "cli: init records HEAD as the baseline once and merges settings with --for
         let t = std.r#test.TempDir.with_prefix("sis-cli-init")?
         defer std.r#test.TempDir.close_quiet(move t)
         provide { Child.Fixed(cli_env(t.path())) } {
-            let twins = twin_repos(t.path(), "", "")?
+            let r = recording("init-settings")?
+            let twins = twin_repos(r, t.path(), "", "")?
             let head = tgit(twins.0, ["rev-parse", "HEAD"])?
-            assert init_status(same_init_config(twins, ["init"])?) == "created"
+            assert init_status(same_init_config(mut r, twins, ["init"])?) == "created"
             assert load_config(twins.0)?.last_stone.commit == head
             let date = load_config(twins.0)?.last_stone.date
             assert file_text(config_path(twins.0)) == "{\n  \"$$schema\": \"$SCHEMA_URL\",\n  \"lastStone\": {\n    \"commit\": \"$head\",\n    \"date\": \"$date\"\n  }\n}\n"
@@ -89,9 +73,9 @@ test "cli: init records HEAD as the baseline once and merges settings with --for
                 let _ = tgit(root, ["commit", "-q", "--allow-empty", "-m", "chore: later"])?
             }
             let before = file_text(config_path(twins.0))
-            assert init_status(same_init_config(twins, ["init"])?) == "unchanged"
+            assert init_status(same_init_config(mut r, twins, ["init"])?) == "unchanged"
             assert file_text(config_path(twins.0)) == before
-            let refused = same_init_config(twins, ["init", "--npm"])?
+            let refused = same_init_config(mut r, twins, ["init", "--npm"])?
             assert refused.code == 1 && error_line(refused).ends_with(" | Pass --force to merge these values into it | 1")
             assert file_text(config_path(twins.0)) == before
             let settings: Vec<Vec<str>> = [
@@ -110,11 +94,12 @@ test "cli: init records HEAD as the baseline once and merges settings with --for
                 for g in given {
                     args.push(g.clone())
                 }
-                assert init_status(same_init_config(twins, args)?) == "updated"
+                assert init_status(same_init_config(mut r, twins, args)?) == "updated"
             }
             let config = load_config(twins.0)?
             assert config.last_stone.commit == head && config.last_stone.date == date
             assert config.tag == "next" && config.commit.author == "Rel Bot" && !config.single
+            close_recording(r)?
         }
     }
 }
@@ -125,20 +110,22 @@ test "cli: init --default --force resets the settings and keeps the release stat
         let t = std.r#test.TempDir.with_prefix("sis-cli-init-reset")?
         defer std.r#test.TempDir.close_quiet(move t)
         provide { Child.Fixed(cli_env(t.path())) } {
+            let r = recording("init-reset")?
             let release = "{ \"packages\": { \"a\": { \"newVersion\": \"1.1.0\", \"oldVersion\": \"1.0.0\" } }, \"planHash\": \"p\", \"sourceHash\": \"s\", \"stoneIds\": [\"0001-aaaaaaaa\"], \"timestamp\": \"2026-01-01\" }"
             let config = "{\n  \"$$schema\": \"./schema.json\",\n  \"tag\": \"next\",\n  \"custom\": true,\n  \"currentRelease\": $release,\n  \"lastStone\": { \"commit\": \"abc\", \"date\": \"2026-01-01\" },\n  \"stones\": [\"0001-aaaaaaaa\"],\n  \"stonesPath\": \"changes\",\n  \"release\": { \"npm\": true, \"build\": { \"command\": [\"make\"] } }\n}\n"
-            let twins = twin_repos(t.path(), config, "")?
+            let twins = twin_repos(r, t.path(), config, "")?
             put("${twins.0}/.sisyphus/stones/0001-aaaaaaaa.json", "{}\n")?
-            let guarded = same_init_config(twins, ["init", "--default"])?
+            let guarded = same_init_config(mut r, twins, ["init", "--default"])?
             assert guarded.code == 1 && error_line(guarded).ends_with(" | Pass --default --force to reset it | 1")
             assert file_text(config_path(twins.0)) == config
-            assert init_status(same_init_config(twins, ["init", "--default", "--force"])?) == "reset"
+            assert init_status(same_init_config(mut r, twins, ["init", "--default", "--force"])?) == "reset"
             assert file_text(config_path(twins.0)) == "{\n  \"$$schema\": \"$SCHEMA_URL\",\n  \"currentRelease\": $release,\n  \"lastStone\": { \"commit\": \"abc\", \"date\": \"2026-01-01\" },\n  \"stones\": [\"0001-aaaaaaaa\"]\n}\n"
             assert file_text("${twins.0}/.sisyphus/stones/0001-aaaaaaaa.json") == "{}\n"
             for root in roots_of(twins) {
                 std.sys.Fs.remove(config_path(root))?
             }
-            assert init_status(same_init_config(twins, ["init", "--default"])?) == "created"
+            assert init_status(same_init_config(mut r, twins, ["init", "--default"])?) == "created"
+            close_recording(r)?
         }
     }
 }
@@ -149,28 +136,31 @@ test "cli: init records a missing baseline once HEAD resolves, and warns until t
         let t = std.r#test.TempDir.with_prefix("sis-cli-init-baseline")?
         defer std.r#test.TempDir.close_quiet(move t)
         provide { Child.Fixed(cli_env(t.path())) } {
+            let r = recording("init-baseline")?
             let warning = "No release baseline recorded: HEAD does not resolve (fatal: Needed a single revision). Run 'sis init' again after the first commit."
-            let twins = ("${t.path()}/blood", "${t.path()}/typescript")
+            let twins = twin_roots(r, t.path())
             for root in roots_of(twins) {
                 std.sys.Fs.make_dir_all(root)?
                 init_repo(root)?
             }
-            let fresh = same_init_config(twins, ["init"])?
+            let fresh = same_init_config(mut r, twins, ["init"])?
             assert init_status(fresh) == "created" && fresh.stderr == "$warning\n"
             assert file_text(config_path(twins.0)) == "{\n  \"$$schema\": \"$SCHEMA_URL\"\n}\n"
             for root in roots_of(twins) {
                 put(config_path(root), "{}\n")?
             }
-            let unborn = same_init_config(twins, ["init"])?
+            let unborn = same_init_config(mut r, twins, ["init"])?
             assert init_status(unborn) == "unchanged" && unborn.stderr == "$warning\n"
             assert file_text(config_path(twins.0)) == "{}\n"
-            assert ts_sis(twins.1, ["init", "--json"])?.stderr.contains(warning)
+            if is_live(r) { settle(mut r, .TypeScript, "sis init --json: stderr", reference_run(r, twins.1, "sis", ["init", "--json"])?.stderr)? }
+            assert next_entry(mut r, "sis init --json: stderr")?.contains(warning)
             for root in roots_of(twins) {
                 let _ = tgit(root, ["commit", "-q", "--allow-empty", "--date=2026-01-01T00:00:00Z", "-m", "chore: first"])?
             }
             let recorded = sis(twins.0, ["init", "--json"])?
             assert init_status(recorded) == "updated" && recorded.stderr.is_empty()
             assert load_config(twins.0)?.last_stone.commit == tgit(twins.0, ["rev-parse", "HEAD"])?
+            close_recording(r)?
         }
     }
 }
@@ -181,7 +171,8 @@ test "cli: init refuses conflicting options and an unreadable config as TypeScri
         let t = std.r#test.TempDir.with_prefix("sis-cli-init-refusals")?
         defer std.r#test.TempDir.close_quiet(move t)
         provide { Child.Fixed(cli_env(t.path())) } {
-            let twins = twin_repos(t.path(), "{}\n", "https://github.com/acme/widgets.git")?
+            let r = recording("init-refusals")?
+            let twins = twin_repos(r, t.path(), "{}\n", "https://github.com/acme/widgets.git")?
             let cases: Vec<Vec<str>> = [
                 ["init", "--ci", "everything"],
                 ["init", "--ci", "all", "--tags", "--npm", "--tag", "x", "--commitAuthor", "a", "--commit-message", "m", "--no-push", "--changelog", "-s", "--default", "-f", "--root-changelog", "--create-release", "--commit-email", "e"],
@@ -198,7 +189,7 @@ test "cli: init refuses conflicting options and an unreadable config as TypeScri
                 ["init", "--npm", "--no-npm"],
             ]
             for args in cases {
-                assert same_init(twins, args)?.code == 2
+                assert same_init(mut r, twins, args)?.code == 2
             }
             assert file_text(config_path(twins.0)) == "{}\n"
             assert !state_exists("${twins.0}/.github")
@@ -208,7 +199,7 @@ test "cli: init refuses conflicting options and an unreadable config as TypeScri
             }
             let readers: Vec<Vec<str>> = [["init"], ["init", "--force", "--npm"], ["init", "--default", "--force"], ["init", "--ci", "all"]]
             for args in readers {
-                let r = same_init(twins, args)?
+                let r = same_init(mut r, twins, args)?
                 assert r.code == 1 && str_field(field(stdout_doc(r), "error") ?? std.json.Value.Null, "_tag") == CONFIG_ERROR_TAG
             }
             assert file_text(config_path(twins.0)) == invalid
@@ -216,11 +207,13 @@ test "cli: init refuses conflicting options and an unreadable config as TypeScri
                 put(config_path(root), "{ \"tag\": ")?
             }
             let ours = field(stdout_doc(sis(twins.0, ["init", "--force", "--json"])?), "error") ?? std.json.Value.Null
-            let theirs = field(stdout_doc(ts_sis(twins.1, ["init", "--force", "--json"])?), "error") ?? std.json.Value.Null
+            if is_live(r) { let _ = step(mut r, .TypeScript, twins.1, ["init", "--force", "--json"])? }
+            let theirs = field(recorded_doc(next_entry(mut r, "sis init --force --json")?), "error") ?? std.json.Value.Null
             assert str_field(ours, "_tag") == str_field(theirs, "_tag") && str_field(ours, "hint") == str_field(theirs, "hint")
             assert str_field(ours, "message") == "Cannot read config at ${config_path(twins.0)}: the file is not valid JSON"
-            assert str_field(theirs, "message").starts_with("Cannot read config at ${config_path(twins.1)}: ")
+            assert str_field(theirs, "message").starts_with("Cannot read config at <dir>/.sisyphus/config.json: ")
             assert file_text(config_path(twins.0)) == "{ \"tag\": "
+            close_recording(r)?
         }
     }
 }

@@ -1,0 +1,598 @@
+=== sis roll -yj --bogus
+exit 2
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown option: --bogus",
+    "hint": "Run \"sis roll --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+=== sis version -yj --bogus
+exit 2
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown option: --bogus",
+    "hint": "Run \"sis version --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+=== sis roll -yhj
+exit 0
+{
+  "name": "roll",
+  "path": "sis roll",
+  "description": "Release the pending stones, or prepare the release pull request with --pr",
+  "tier": "primary",
+  "json": true,
+  "prompts": false,
+  "passthrough": false,
+  "positionals": [],
+  "options": [
+    {
+      "name": "abort",
+      "flag": "--abort",
+      "type": "boolean",
+      "default": false,
+      "description": "Discard the incomplete release commit and tags if nothing external has started"
+    },
+    {
+      "name": "changelog",
+      "flag": "--changelog",
+      "alias": "-c",
+      "type": "boolean",
+      "description": "Generate changelogs"
+    },
+    {
+      "name": "createRelease",
+      "flag": "--create-release",
+      "alias": "-r",
+      "type": "boolean",
+      "description": "Create a release on git provider"
+    },
+    {
+      "name": "dryRun",
+      "flag": "--dry-run",
+      "alias": "-d",
+      "type": "boolean",
+      "description": "Check the release and show the changelog entries without making changes"
+    },
+    {
+      "name": "npm",
+      "flag": "--npm",
+      "alias": "-n",
+      "type": "boolean",
+      "description": "Publish to NPM"
+    },
+    {
+      "name": "pr",
+      "flag": "--pr",
+      "type": "boolean",
+      "default": false,
+      "description": "Prepare or update the release pull request instead of releasing"
+    },
+    {
+      "name": "publishOnly",
+      "flag": "--publish-only",
+      "type": "boolean",
+      "default": false,
+      "description": "Publish from currentRelease (no file changes)"
+    },
+    {
+      "name": "push",
+      "flag": "--push",
+      "alias": "-p",
+      "type": "boolean",
+      "description": "Push commits and tags to remote"
+    },
+    {
+      "name": "resume",
+      "flag": "--resume",
+      "type": "boolean",
+      "default": false,
+      "description": "Resume an incomplete release"
+    },
+    {
+      "name": "tags",
+      "flag": "--tags",
+      "alias": "-t",
+      "type": "boolean",
+      "description": "Create git tags"
+    },
+    {
+      "name": "yes",
+      "flag": "--yes",
+      "alias": "-y",
+      "type": "boolean",
+      "default": false,
+      "description": "Consent to the release without a confirmation prompt"
+    }
+  ],
+  "examples": [
+    "sis roll --dry-run",
+    "sis roll --npm --tags --push --yes",
+    "sis roll --json --yes",
+    "sis roll --resume --json",
+    "sis roll --pr --dry-run",
+    "sis roll --pr --json"
+  ],
+  "commands": []
+}
+
+=== sis roll -yv --json
+exit 2
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown option: -v",
+    "hint": "Run \"sis roll --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+=== sis roll -yi -j
+exit 2
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown option: -i",
+    "hint": "Run \"sis roll --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+=== sis check --version --json
+exit 2
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown option: --version",
+    "hint": "Run \"sis check --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+=== sis help --bogus --json
+exit 2
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown option: --bogus",
+    "hint": "Run \"sis help [command]\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+=== sis help stone -m --json
+exit 2
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown option: -m",
+    "hint": "Run \"sis help [command]\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+=== sis --bogus --help --json
+exit 2
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown option: --bogus",
+    "hint": "Place command options after the command name",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+=== sis -v help --json
+exit 2
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "--version cannot be combined with a command",
+    "hint": "Run \"sis --version\" on its own.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+=== sis -i check --help --json
+exit 2
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "--interactive cannot be combined with a command",
+    "hint": "Run \"sis --interactive\" on its own.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+=== sis -iv check -j
+exit 2
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "--interactive cannot be combined with a command",
+    "hint": "Run \"sis --interactive\" on its own.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+=== sis chek --help --json
+exit 2
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown command: chek",
+    "hint": "Did you mean \"check\"? Run \"sis --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+=== sis help chek --json
+exit 2
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown command: chek",
+    "hint": "Did you mean \"check\"? Run \"sis --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+=== sis chek -v --json
+exit 2
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown command: chek",
+    "hint": "Did you mean \"check\"? Run \"sis --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+=== sis stne -j
+exit 2
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown command: stne",
+    "hint": "Did you mean \"stone\"? Run \"sis --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+=== sis help stne -j
+exit 2
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown command: stne",
+    "hint": "Did you mean \"stone\"? Run \"sis --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+=== sis --jsn check -j
+exit 2
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown option: --jsn",
+    "hint": "Did you mean \"--json\"? Place command options after the command name",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+=== sis -x -j
+exit 2
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown option: -x",
+    "hint": "Place command options after the command name",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+=== sis -jx
+exit 2
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown option: -x",
+    "hint": "Place command options after the command name",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+=== sis check --jsn -j
+exit 2
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown option: --jsn",
+    "hint": "Did you mean \"--json\"? Run \"sis check --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+=== sis stone --mesage x -j
+exit 2
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown option: --mesage",
+    "hint": "Did you mean \"--message\" or \"--merge\"? Run \"sis stone --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+=== sis version --from-pt -j
+exit 2
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown option: --from-pt",
+    "hint": "Did you mean \"--from-pr\"? Run \"sis version --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+=== sis help stone --all --json
+exit 0
+{
+  "name": "stone",
+  "path": "sis stone",
+  "description": "List, show, edit, merge or delete pending stones",
+  "tier": "primary",
+  "json": true,
+  "prompts": true,
+  "passthrough": false,
+  "positionals": [
+    {
+      "name": "ids",
+      "required": false,
+      "variadic": true,
+      "description": "Stone IDs"
+    }
+  ],
+  "options": [
+    {
+      "name": "delete",
+      "flag": "--delete",
+      "type": "boolean",
+      "default": false,
+      "description": "Delete the given stones (with --merge: the originals)"
+    },
+    {
+      "name": "merge",
+      "flag": "--merge",
+      "type": "boolean",
+      "default": false,
+      "description": "Merge the given stones into one"
+    },
+    {
+      "name": "message",
+      "flag": "--message",
+      "alias": "-m",
+      "type": "string",
+      "description": "New message for the given stone or the merged stone"
+    },
+    {
+      "name": "verbose",
+      "flag": "--verbose",
+      "type": "boolean",
+      "default": false,
+      "description": "List the pending stones with their descriptions"
+    }
+  ],
+  "examples": [
+    "sis stone",
+    "sis stone --verbose",
+    "sis stone 0001-abcdefgh",
+    "sis stone 0001-abcdefgh -m \"fix: clearer message\"",
+    "sis stone 0001-aaaaaaaa 0002-bbbbbbbb --merge -m \"feat: combined\" --delete",
+    "sis stone 0001-aaaaaaaa 0002-bbbbbbbb --delete"
+  ],
+  "commands": []
+}
+
+=== sis help -j check
+exit 0
+{
+  "name": "check",
+  "path": "sis check",
+  "description": "Show workspace packages, pending stones and the combined release",
+  "tier": "primary",
+  "json": true,
+  "prompts": false,
+  "passthrough": false,
+  "positionals": [],
+  "options": [],
+  "examples": [
+    "sis check",
+    "sis check --json"
+  ],
+  "commands": []
+}
+
+=== sis -hj stone
+exit 0
+{
+  "name": "stone",
+  "path": "sis stone",
+  "description": "List, show, edit, merge or delete pending stones",
+  "tier": "primary",
+  "json": true,
+  "prompts": true,
+  "passthrough": false,
+  "positionals": [
+    {
+      "name": "ids",
+      "required": false,
+      "variadic": true,
+      "description": "Stone IDs"
+    }
+  ],
+  "options": [
+    {
+      "name": "delete",
+      "flag": "--delete",
+      "type": "boolean",
+      "default": false,
+      "description": "Delete the given stones (with --merge: the originals)"
+    },
+    {
+      "name": "merge",
+      "flag": "--merge",
+      "type": "boolean",
+      "default": false,
+      "description": "Merge the given stones into one"
+    },
+    {
+      "name": "message",
+      "flag": "--message",
+      "alias": "-m",
+      "type": "string",
+      "description": "New message for the given stone or the merged stone"
+    },
+    {
+      "name": "verbose",
+      "flag": "--verbose",
+      "type": "boolean",
+      "default": false,
+      "description": "List the pending stones with their descriptions"
+    }
+  ],
+  "examples": [
+    "sis stone",
+    "sis stone --verbose",
+    "sis stone 0001-abcdefgh",
+    "sis stone 0001-abcdefgh -m \"fix: clearer message\"",
+    "sis stone 0001-aaaaaaaa 0002-bbbbbbbb --merge -m \"feat: combined\" --delete",
+    "sis stone 0001-aaaaaaaa 0002-bbbbbbbb --delete"
+  ],
+  "commands": []
+}
+
+=== sis stone -mh -j
+exit 0
+{
+  "name": "stone",
+  "path": "sis stone",
+  "description": "List, show, edit, merge or delete pending stones",
+  "tier": "primary",
+  "json": true,
+  "prompts": true,
+  "passthrough": false,
+  "positionals": [
+    {
+      "name": "ids",
+      "required": false,
+      "variadic": true,
+      "description": "Stone IDs"
+    }
+  ],
+  "options": [
+    {
+      "name": "delete",
+      "flag": "--delete",
+      "type": "boolean",
+      "default": false,
+      "description": "Delete the given stones (with --merge: the originals)"
+    },
+    {
+      "name": "merge",
+      "flag": "--merge",
+      "type": "boolean",
+      "default": false,
+      "description": "Merge the given stones into one"
+    },
+    {
+      "name": "message",
+      "flag": "--message",
+      "alias": "-m",
+      "type": "string",
+      "description": "New message for the given stone or the merged stone"
+    },
+    {
+      "name": "verbose",
+      "flag": "--verbose",
+      "type": "boolean",
+      "default": false,
+      "description": "List the pending stones with their descriptions"
+    }
+  ],
+  "examples": [
+    "sis stone",
+    "sis stone --verbose",
+    "sis stone 0001-abcdefgh",
+    "sis stone 0001-abcdefgh -m \"fix: clearer message\"",
+    "sis stone 0001-aaaaaaaa 0002-bbbbbbbb --merge -m \"feat: combined\" --delete",
+    "sis stone 0001-aaaaaaaa 0002-bbbbbbbb --delete"
+  ],
+  "commands": []
+}
+
+=== sis help stone list -j
+exit 2
+{
+  "error": {
+    "_tag": "RetiredCommand",
+    "message": "\"sis stone list\" was removed",
+    "hint": "Run \"sis stone\" instead.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+=== sis stone -j list
+exit 2
+{
+  "error": {
+    "_tag": "RetiredCommand",
+    "message": "\"sis stone list\" was removed",
+    "hint": "Run \"sis stone\" instead.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+=== sis stone --json --verbose list
+exit 2
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "--verbose cannot be combined with stone ids",
+    "hint": "--verbose only adds descriptions to the list of pending stones: run \"sis stone --verbose\"",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+

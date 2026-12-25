@@ -1,0 +1,85 @@
+=== created with a unit
+{
+  "artifacts": {},
+  "baseCommit": "5e2f683aa03f764657f3f5301686292a25533199",
+  "createdAt": "2026-08-05T12:34:56.789Z",
+  "id": "6de69d4166e50c03cf72c5bd8c4bd22254ce9ecb67a885b27e3508e1a8831cf2",
+  "operations": {
+    "npm": {
+      "@fixture/atlas-darwin-arm64": {
+        "state": "pending"
+      },
+      "@fixture/atlas": {
+        "state": "pending"
+      },
+      "@fixture/public": {
+        "state": "pending"
+      }
+    },
+    "npmRegistries": {},
+    "providerReleases": {}
+  },
+  "options": {
+    "changelog": false,
+    "createRelease": false,
+    "dryRun": false,
+    "npm": true,
+    "npmTag": "latest",
+    "publishOnly": false,
+    "push": false,
+    "tags": true
+  },
+  "packages": [
+    {
+      "file": "atlas/npm/atlas-darwin-arm64/package.json",
+      "isPrivate": false,
+      "name": "@fixture/atlas-darwin-arm64",
+      "newVersion": "0.9.1",
+      "oldVersion": "0.9.0",
+      "releasedBy": "@fixture/atlas"
+    },
+    {
+      "file": "atlas/npm/atlas-linux-x64/package.json",
+      "isPrivate": true,
+      "name": "@fixture/atlas-linux-x64",
+      "newVersion": "0.9.1",
+      "oldVersion": "0.9.0",
+      "releasedBy": "@fixture/atlas"
+    },
+    {
+      "file": "atlas/npm/atlas/package.json",
+      "isPrivate": false,
+      "name": "@fixture/atlas",
+      "newVersion": "0.9.1",
+      "oldVersion": "0.9.0"
+    },
+    {
+      "file": "packages/public/package.json",
+      "isPrivate": false,
+      "name": "@fixture/public",
+      "newVersion": "1.0.1",
+      "oldVersion": "1.0.0"
+    }
+  ],
+  "phase": "planned",
+  "releaseTags": [
+    "@fixture/atlas-darwin-arm64@0.9.1",
+    "@fixture/atlas-linux-x64@0.9.1",
+    "@fixture/atlas@0.9.1",
+    "@fixture/public@1.0.1"
+  ],
+  "schemaVersion": 1,
+  "stones": [
+    {
+      "id": "0001-release",
+      "message": "ship it",
+      "patch": [
+        "@fixture/public",
+        "@fixture/atlas"
+      ]
+    }
+  ],
+  "tagsReady": false,
+  "updatedAt": "2026-08-05T12:34:56.789Z"
+}
+

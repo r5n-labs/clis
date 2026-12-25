@@ -1,0 +1,133 @@
+=== sis init --ci all --dry-run --json
+exit 0
+{
+  "dryRun": true,
+  "files": [
+    {
+      "content": "<workflow 2da33c2cedbb10ed>",
+      "path": ".github/workflows/sis-create-stone.yml",
+      "exists": false
+    },
+    {
+      "content": "<workflow d4d082de3c8e4417>",
+      "path": ".github/workflows/sis-release.yml",
+      "exists": false
+    }
+  ],
+  "nextSteps": [
+    "Enable \"Allow GitHub Actions to create and approve pull requests\" in Settings → Actions → General → Workflow permissions.",
+    "Commit and push these files to enable the workflows."
+  ],
+  "provider": "github",
+  "sisyphusVersion": "<version>"
+}
+
+=== the workflow files
+
+=== sis init --ci create-stone --json
+exit 0
+{
+  "dryRun": false,
+  "files": [
+    {
+      "content": "<workflow 2da33c2cedbb10ed>",
+      "path": ".github/workflows/sis-create-stone.yml",
+      "exists": false
+    }
+  ],
+  "nextSteps": [
+    "Enable \"Allow GitHub Actions to create and approve pull requests\" in Settings → Actions → General → Workflow permissions.",
+    "Commit and push these files to enable the workflows."
+  ],
+  "provider": "github",
+  "sisyphusVersion": "<version>"
+}
+
+=== the workflow files
+9571a47c74bb46e9780c4af5b37ec4e7487b7c11cc6ae3d45ed8e6e8319beb15  .github/workflows/sis-create-stone.yml
+=== sis init --ci release --json
+exit 0
+{
+  "dryRun": false,
+  "files": [
+    {
+      "content": "<workflow d4d082de3c8e4417>",
+      "path": ".github/workflows/sis-release.yml",
+      "exists": false
+    }
+  ],
+  "nextSteps": [
+    "Enable \"Allow GitHub Actions to create and approve pull requests\" in Settings → Actions → General → Workflow permissions.",
+    "Commit and push these files to enable the workflows."
+  ],
+  "provider": "github",
+  "sisyphusVersion": "<version>"
+}
+
+=== the workflow files
+9571a47c74bb46e9780c4af5b37ec4e7487b7c11cc6ae3d45ed8e6e8319beb15  .github/workflows/sis-create-stone.yml
+938f3cf01ee82ab2236df35e1427e416c8534deb7cee65673f38fc1cd9b8f76c  .github/workflows/sis-release.yml
+=== sis init --ci all --json
+exit 1
+{
+  "error": {
+    "_tag": "WorkflowsExist",
+    "message": "Workflows already exist: .github/workflows/sis-create-stone.yml, .github/workflows/sis-release.yml",
+    "hint": "Use --yes to overwrite existing workflows, or --dry-run to preview them",
+    "exitCode": 1,
+    "causes": []
+  }
+}
+
+=== the workflow files
+9571a47c74bb46e9780c4af5b37ec4e7487b7c11cc6ae3d45ed8e6e8319beb15  .github/workflows/sis-create-stone.yml
+36dcd82b296a528b401ca666233b754f1bedc710e45249797b3a7c1c35f8e554  .github/workflows/sis-release.yml
+=== sis init --ci all -d --json
+exit 0
+{
+  "dryRun": true,
+  "files": [
+    {
+      "content": "<workflow 2da33c2cedbb10ed>",
+      "path": ".github/workflows/sis-create-stone.yml",
+      "exists": true
+    },
+    {
+      "content": "<workflow d4d082de3c8e4417>",
+      "path": ".github/workflows/sis-release.yml",
+      "exists": true
+    }
+  ],
+  "nextSteps": [
+    "Enable \"Allow GitHub Actions to create and approve pull requests\" in Settings → Actions → General → Workflow permissions.",
+    "Commit and push these files to enable the workflows."
+  ],
+  "provider": "github",
+  "sisyphusVersion": "<version>"
+}
+
+=== the workflow files
+9571a47c74bb46e9780c4af5b37ec4e7487b7c11cc6ae3d45ed8e6e8319beb15  .github/workflows/sis-create-stone.yml
+36dcd82b296a528b401ca666233b754f1bedc710e45249797b3a7c1c35f8e554  .github/workflows/sis-release.yml
+=== sis init --ci release -y --json
+exit 0
+{
+  "dryRun": false,
+  "files": [
+    {
+      "content": "<workflow d4d082de3c8e4417>",
+      "path": ".github/workflows/sis-release.yml",
+      "exists": true
+    }
+  ],
+  "nextSteps": [
+    "Enable \"Allow GitHub Actions to create and approve pull requests\" in Settings → Actions → General → Workflow permissions.",
+    "Commit and push these files to enable the workflows."
+  ],
+  "provider": "github",
+  "sisyphusVersion": "<version>"
+}
+
+=== the workflow files
+9571a47c74bb46e9780c4af5b37ec4e7487b7c11cc6ae3d45ed8e6e8319beb15  .github/workflows/sis-create-stone.yml
+938f3cf01ee82ab2236df35e1427e416c8534deb7cee65673f38fc1cd9b8f76c  .github/workflows/sis-release.yml

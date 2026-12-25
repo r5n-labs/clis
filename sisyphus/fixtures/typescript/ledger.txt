@@ -1,0 +1,399 @@
+=== created
+{
+  "artifacts": {},
+  "baseCommit": "2b6a4f4200d5b628a4ddff68a201d78d64e1388d",
+  "createdAt": "2026-08-05T12:34:56.789Z",
+  "id": "5a44de0ba0ea36c233b6b556f380f3629789ab344a13aea470429c10402712b5",
+  "operations": {
+    "npm": {
+      "@fixture/public": {
+        "state": "pending"
+      }
+    },
+    "npmRegistries": {},
+    "providerReleases": {}
+  },
+  "options": {
+    "changelog": true,
+    "createRelease": true,
+    "dryRun": false,
+    "npm": true,
+    "npmTag": "latest",
+    "publishOnly": false,
+    "push": true,
+    "tags": true
+  },
+  "packages": [
+    {
+      "file": "packages/public/package.json",
+      "isPrivate": false,
+      "name": "@fixture/public",
+      "newVersion": "1.0.1",
+      "oldVersion": "1.0.0"
+    }
+  ],
+  "phase": "planned",
+  "releaseTags": [
+    "@fixture/public@1.0.1"
+  ],
+  "schemaVersion": 1,
+  "stones": [
+    {
+      "id": "0001-release",
+      "message": "ship it",
+      "patch": [
+        "@fixture/public"
+      ]
+    }
+  ],
+  "tagsReady": false,
+  "updatedAt": "2026-08-05T12:34:56.789Z"
+}
+
+=== configured
+{
+  "artifacts": {
+    "@fixture/public": {
+      "integrity": "sha512-FGl0QHAcOIX3yNX6pZ8za0ccqGMyA07/DT/dwC3JsYuDVuhA21SCPI/S8svQkGlpzxMs+Lucc9x2m0/9gXvSPQ==",
+      "path": "artifacts/5a44de0ba0ea36c233b6b556f380f3629789ab344a13aea470429c10402712b5/48bb8262ada2f7e7d76d7a69e3d1600ce8410df6c656e7db9a526eca5eb45547.tgz"
+    }
+  },
+  "baseCommit": "2b6a4f4200d5b628a4ddff68a201d78d64e1388d",
+  "createdAt": "2026-08-05T12:34:56.789Z",
+  "id": "5a44de0ba0ea36c233b6b556f380f3629789ab344a13aea470429c10402712b5",
+  "operations": {
+    "npm": {
+      "@fixture/public": {
+        "state": "pending"
+      }
+    },
+    "npmRegistries": {
+      "@fixture/public": "https://registry.npmjs.org/"
+    },
+    "providerReleases": {
+      "@fixture/public": {
+        "notes": "Release notes",
+        "tag": "@fixture/public@1.0.1",
+        "title": "@fixture/public v1.0.1",
+        "state": "pending"
+      }
+    },
+    "push": {
+      "destination": {
+        "canonicalUrl": "https://github.com/fixture/repo.git",
+        "owner": "fixture",
+        "provider": "github",
+        "repo": "repo"
+      },
+      "refs": [
+        {
+          "destination": "refs/heads/main",
+          "oid": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "source": "refs/heads/main"
+        }
+      ],
+      "remote": "origin",
+      "state": "pending"
+    }
+  },
+  "options": {
+    "changelog": true,
+    "createRelease": true,
+    "dryRun": false,
+    "npm": true,
+    "npmTag": "latest",
+    "publishOnly": false,
+    "push": true,
+    "tags": true
+  },
+  "packages": [
+    {
+      "file": "packages/public/package.json",
+      "isPrivate": false,
+      "name": "@fixture/public",
+      "newVersion": "1.0.1",
+      "oldVersion": "1.0.0"
+    }
+  ],
+  "phase": "planned",
+  "releaseTags": [
+    "@fixture/public@1.0.1"
+  ],
+  "schemaVersion": 1,
+  "stones": [
+    {
+      "id": "0001-release",
+      "message": "ship it",
+      "patch": [
+        "@fixture/public"
+      ]
+    }
+  ],
+  "tagsReady": false,
+  "updatedAt": "2026-08-05T12:34:56.793Z"
+}
+
+=== local-ready
+{
+  "artifacts": {
+    "@fixture/public": {
+      "integrity": "sha512-FGl0QHAcOIX3yNX6pZ8za0ccqGMyA07/DT/dwC3JsYuDVuhA21SCPI/S8svQkGlpzxMs+Lucc9x2m0/9gXvSPQ==",
+      "path": "artifacts/5a44de0ba0ea36c233b6b556f380f3629789ab344a13aea470429c10402712b5/48bb8262ada2f7e7d76d7a69e3d1600ce8410df6c656e7db9a526eca5eb45547.tgz"
+    }
+  },
+  "baseCommit": "2b6a4f4200d5b628a4ddff68a201d78d64e1388d",
+  "createdAt": "2026-08-05T12:34:56.789Z",
+  "id": "5a44de0ba0ea36c233b6b556f380f3629789ab344a13aea470429c10402712b5",
+  "operations": {
+    "npm": {
+      "@fixture/public": {
+        "state": "pending"
+      }
+    },
+    "npmRegistries": {
+      "@fixture/public": "https://registry.npmjs.org/"
+    },
+    "providerReleases": {
+      "@fixture/public": {
+        "notes": "Release notes",
+        "tag": "@fixture/public@1.0.1",
+        "title": "@fixture/public v1.0.1",
+        "state": "pending"
+      }
+    },
+    "push": {
+      "destination": {
+        "canonicalUrl": "https://github.com/fixture/repo.git",
+        "owner": "fixture",
+        "provider": "github",
+        "repo": "repo"
+      },
+      "refs": [
+        {
+          "destination": "refs/heads/main",
+          "oid": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "source": "refs/heads/main"
+        }
+      ],
+      "remote": "origin",
+      "state": "pending"
+    }
+  },
+  "options": {
+    "changelog": true,
+    "createRelease": true,
+    "dryRun": false,
+    "npm": true,
+    "npmTag": "latest",
+    "publishOnly": false,
+    "push": true,
+    "tags": true
+  },
+  "packages": [
+    {
+      "file": "packages/public/package.json",
+      "isPrivate": false,
+      "name": "@fixture/public",
+      "newVersion": "1.0.1",
+      "oldVersion": "1.0.0"
+    }
+  ],
+  "phase": "local-ready",
+  "releaseTags": [
+    "@fixture/public@1.0.1"
+  ],
+  "schemaVersion": 1,
+  "stones": [
+    {
+      "id": "0001-release",
+      "message": "ship it",
+      "patch": [
+        "@fixture/public"
+      ]
+    }
+  ],
+  "tagsReady": true,
+  "updatedAt": "2026-08-05T12:34:56.797Z",
+  "expectedReleaseTree": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "releaseCommit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+}
+
+=== external
+{
+  "artifacts": {
+    "@fixture/public": {
+      "integrity": "sha512-FGl0QHAcOIX3yNX6pZ8za0ccqGMyA07/DT/dwC3JsYuDVuhA21SCPI/S8svQkGlpzxMs+Lucc9x2m0/9gXvSPQ==",
+      "path": "artifacts/5a44de0ba0ea36c233b6b556f380f3629789ab344a13aea470429c10402712b5/48bb8262ada2f7e7d76d7a69e3d1600ce8410df6c656e7db9a526eca5eb45547.tgz"
+    }
+  },
+  "baseCommit": "2b6a4f4200d5b628a4ddff68a201d78d64e1388d",
+  "createdAt": "2026-08-05T12:34:56.789Z",
+  "id": "5a44de0ba0ea36c233b6b556f380f3629789ab344a13aea470429c10402712b5",
+  "operations": {
+    "npm": {
+      "@fixture/public": {
+        "completedAt": "2026-08-05T12:34:56.800Z",
+        "startedAt": "2026-08-05T12:34:56.799Z",
+        "state": "completed"
+      }
+    },
+    "npmRegistries": {
+      "@fixture/public": "https://registry.npmjs.org/"
+    },
+    "providerReleases": {
+      "@fixture/public": {
+        "notes": "Release notes",
+        "tag": "@fixture/public@1.0.1",
+        "title": "@fixture/public v1.0.1",
+        "state": "pending"
+      }
+    },
+    "push": {
+      "destination": {
+        "canonicalUrl": "https://github.com/fixture/repo.git",
+        "owner": "fixture",
+        "provider": "github",
+        "repo": "repo"
+      },
+      "refs": [
+        {
+          "destination": "refs/heads/main",
+          "oid": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "source": "refs/heads/main"
+        }
+      ],
+      "remote": "origin",
+      "startedAt": "2026-08-05T12:34:56.801Z",
+      "state": "started"
+    }
+  },
+  "options": {
+    "changelog": true,
+    "createRelease": true,
+    "dryRun": false,
+    "npm": true,
+    "npmTag": "latest",
+    "publishOnly": false,
+    "push": true,
+    "tags": true
+  },
+  "packages": [
+    {
+      "file": "packages/public/package.json",
+      "isPrivate": false,
+      "name": "@fixture/public",
+      "newVersion": "1.0.1",
+      "oldVersion": "1.0.0"
+    }
+  ],
+  "phase": "external",
+  "releaseTags": [
+    "@fixture/public@1.0.1"
+  ],
+  "schemaVersion": 1,
+  "stones": [
+    {
+      "id": "0001-release",
+      "message": "ship it",
+      "patch": [
+        "@fixture/public"
+      ]
+    }
+  ],
+  "tagsReady": true,
+  "updatedAt": "2026-08-05T12:34:56.801Z",
+  "expectedReleaseTree": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "releaseCommit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+}
+
+=== completed
+{
+  "artifacts": {
+    "@fixture/public": {
+      "integrity": "sha512-FGl0QHAcOIX3yNX6pZ8za0ccqGMyA07/DT/dwC3JsYuDVuhA21SCPI/S8svQkGlpzxMs+Lucc9x2m0/9gXvSPQ==",
+      "path": "artifacts/5a44de0ba0ea36c233b6b556f380f3629789ab344a13aea470429c10402712b5/48bb8262ada2f7e7d76d7a69e3d1600ce8410df6c656e7db9a526eca5eb45547.tgz"
+    }
+  },
+  "baseCommit": "2b6a4f4200d5b628a4ddff68a201d78d64e1388d",
+  "createdAt": "2026-08-05T12:34:56.789Z",
+  "id": "5a44de0ba0ea36c233b6b556f380f3629789ab344a13aea470429c10402712b5",
+  "operations": {
+    "npm": {
+      "@fixture/public": {
+        "completedAt": "2026-08-05T12:34:56.800Z",
+        "startedAt": "2026-08-05T12:34:56.799Z",
+        "state": "completed"
+      }
+    },
+    "npmRegistries": {
+      "@fixture/public": "https://registry.npmjs.org/"
+    },
+    "providerReleases": {
+      "@fixture/public": {
+        "notes": "Release notes",
+        "tag": "@fixture/public@1.0.1",
+        "title": "@fixture/public v1.0.1",
+        "completedAt": "2026-08-05T12:34:56.804Z",
+        "startedAt": "2026-08-05T12:34:56.803Z",
+        "state": "completed"
+      }
+    },
+    "push": {
+      "destination": {
+        "canonicalUrl": "https://github.com/fixture/repo.git",
+        "owner": "fixture",
+        "provider": "github",
+        "repo": "repo"
+      },
+      "refs": [
+        {
+          "destination": "refs/heads/main",
+          "oid": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "source": "refs/heads/main"
+        }
+      ],
+      "remote": "origin",
+      "completedAt": "2026-08-05T12:34:56.802Z",
+      "startedAt": "2026-08-05T12:34:56.801Z",
+      "state": "completed"
+    }
+  },
+  "options": {
+    "changelog": true,
+    "createRelease": true,
+    "dryRun": false,
+    "npm": true,
+    "npmTag": "latest",
+    "publishOnly": false,
+    "push": true,
+    "tags": true
+  },
+  "packages": [
+    {
+      "file": "packages/public/package.json",
+      "isPrivate": false,
+      "name": "@fixture/public",
+      "newVersion": "1.0.1",
+      "oldVersion": "1.0.0"
+    }
+  ],
+  "phase": "completed",
+  "releaseTags": [
+    "@fixture/public@1.0.1"
+  ],
+  "schemaVersion": 1,
+  "stones": [
+    {
+      "id": "0001-release",
+      "message": "ship it",
+      "patch": [
+        "@fixture/public"
+      ]
+    }
+  ],
+  "tagsReady": true,
+  "updatedAt": "2026-08-05T12:34:56.805Z",
+  "expectedReleaseTree": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "releaseCommit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+}
+

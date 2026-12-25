@@ -113,26 +113,22 @@ test "writer: updateJson gives the TypeScript text for every pair of many layout
     provide { std.sys.Host } {
         let t = std.r#test.TempDir.with_prefix("sis-update-json")?
         defer std.r#test.TempDir.close_quiet(move t)
-        let input = "${t.path()}/input.json"
-        let pairs = std.json.object()
-        pairs.push("texts", jstrs(texts))
-        pairs.push("values", jstrs(values))
-        put(input, std.json.encode(pairs.finish()))?
-        let module = "${checkout_root()?}/packages/core/src/util/json-format.ts"
-        let script = "import { updateJson } from ${quote(module)};\nconst { texts, values } = JSON.parse(await Bun.file(${quote(input)}).text());\nconsole.log(JSON.stringify(texts.flatMap((text) => values.map((value) => updateJson(text, JSON.parse(value))))));"
         provide { Child.Fixed(bun_env(t.path())) } {
-            let expected = strs_of(clikit.doc_of(bun_eval(t.path(), script)?))
-            assert expected.len() == texts.len() * values.len()
+            let r = recording("json-updates")?
             let differing: u64 = 0
-            for i in 0..expected.len() {
-                let text = texts[i / values.len()]
-                let value = values[i % values.len()]
-                let ours = updated_text(text, value)
-                if ours == expected[i] { continue }
-                differing = differing + 1
-                std.sys.Stdio.eprintln("${quote(text)} to $value\nTypeScript: ${quote(expected[i])}\n     Blood: ${quote(ours)}")
+            for text in texts {
+                let lines = answer(mut r, quote(text), t.path(), "update-json", [text.clone(), std.json.encode(jstrs(values))])?
+                let expected = strs_of(clikit.doc_of("[${join(lines.split("\n"), ",")}]"))
+                assert expected.len() == values.len()
+                for i in 0..values.len() {
+                    let ours = updated_text(text, values[i])
+                    if ours == expected[i] { continue }
+                    differing += 1
+                    std.sys.Stdio.eprintln("${quote(text)} to ${values[i]}\nTypeScript: ${quote(expected[i])}\n     Blood: ${quote(ours)}")
+                }
             }
             assert differing == 0
+            close_recording(r)?
         }
     }
 }

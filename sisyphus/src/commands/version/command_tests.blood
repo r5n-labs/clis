@@ -19,24 +19,6 @@ priv fn commit_file(root: str, path: str, text: str, message: str) needs { std.s
     let _ = tgit(root, ["commit", "-q", "-m", message.clone()])?
 }
 
-/// `doc` with the `id` of each stone in its `stones` list left out.
-priv fn without_stone_ids(doc: std.json.Value) -> str {
-    let kept: Vec<(str, std.json.Value)> = []
-    for m in members(doc) {
-        if m.0 != "stones" {
-            kept.push(m.clone())
-            continue
-        }
-        let .List { items } = m.1 else { continue }
-        let stones: Vec<std.json.Value> = []
-        for i in 0..items.len() {
-            stones.push(clikit.doc_of(without_keys(items[i], ["id"])))
-        }
-        kept.push(("stones", jlist(stones)))
-    }
-    std.json.encode(from_members(kept))
-}
-
 /// The pending stones of `root` as JSON, without their ids.
 priv fn saved_stones(root: str) -> Vec<str> needs { std.sys.Fs } fails { clikit.Fault } {
     let config = load_config(root)?
@@ -47,22 +29,13 @@ priv fn saved_stones(root: str) -> Vec<str> needs { std.sys.Fs } fails { clikit.
     out
 }
 
-/// Asserts that `sis <args> --json` in `root` gives the TypeScript document and exit code.
-priv fn assert_version_json(root: str, args: [str]) needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Stdio, Child } fails { clikit.Fault } {
-    let full = args.to_vec()
-    full.push("--json")
-    let theirs = ts_sis(root, full)?
-    let ours = sis(root, full)?
-    if ours.code != theirs.code || ours.stdout != theirs.stdout { std.sys.Stdio.eprintln("${join(args, " ")}\nTypeScript: ${run_line(theirs)}\n     Blood: ${run_line(ours)}") }
-    assert ours.code == theirs.code && ours.stdout == theirs.stdout
-}
-
 @timeout(ms: 600000)
 test "cli: version previews manual stones as TypeScript does" {
     provide { std.sys.Host } {
         let t = std.r#test.TempDir.with_prefix("sis-cli-version-preview")?
         defer std.r#test.TempDir.close_quiet(move t)
         provide { Child.Fixed(cli_env(t.path())) } {
+            let r = recording("version-preview")?
             let root = "${t.path()}/repo"
             let _ = version_repo(root, "{ \"ignore\": [\"c\"] }\n")?
             let cases: Vec<Vec<str>> = [
@@ -72,7 +45,7 @@ test "cli: version previews manual stones as TypeScript does" {
                 ["version", "-M", "a,b", "-m", "", "--message", "m", "--dry-run"],
             ]
             for args in cases {
-                assert_version_json(root, args)?
+                let _ = assert_recorded_json(mut r, root, args)?
             }
             let text = sis(root, ["version", "--minor", "a", "--message", "feat: x", "--dry-run"])?
             assert text.code == 0
@@ -80,6 +53,7 @@ test "cli: version previews manual stones as TypeScript does" {
             let all = sis(root, ["version", "--bump", "patch", "--all", "--message", "fix: y", "--dry-run", "--json"])?
             assert all.code == 0 && std.json.encode(stdout_doc(all)) == "{\"dryRun\":true,\"stones\":[{\"message\":\"fix: y\",\"patch\":[\"a\",\"b\"]}]}"
             assert saved_stones(root)?.is_empty()
+            close_recording(r)?
         }
     }
 }
@@ -90,21 +64,21 @@ test "cli: version writes the manual stone TypeScript writes" {
         let t = std.r#test.TempDir.with_prefix("sis-cli-version-write")?
         defer std.r#test.TempDir.close_quiet(move t)
         provide { Child.Fixed(cli_env(t.path())) } {
-            let theirs_root = "${t.path()}/theirs"
-            let ours_root = "${t.path()}/ours"
-            let _ = version_repo(theirs_root, "{}\n")?
-            let _ = version_repo(ours_root, "{}\n")?
+            let r = recording("version-manual")?
             let args: Vec<Vec<str>> = [
                 ["version", "--minor", "a", "--message", "feat: x", "--json"],
                 ["version", "fix: y", "why", "--patch", "b", "--tag", "rc", "--json"],
             ]
-            for a in args {
-                let theirs = ts_sis(theirs_root, a)?
-                let ours = sis(ours_root, a)?
-                assert ours.code == 0 && theirs.code == 0
-                assert without_stone_ids(stdout_doc(ours)) == without_stone_ids(stdout_doc(theirs))
+            for side in sides(r) {
+                let root = "${t.path()}/${side_name(side)}"
+                let _ = version_repo(root, "{}\n")?
+                for a in args {
+                    assert step(mut r, side, root, a)?.code == 0
+                }
+                settle(mut r, side, "the stones", join(saved_stones(root)?, "\n"))?
             }
-            assert saved_stones(ours_root)? == saved_stones(theirs_root)?
+            close_recording(r)?
+            let ours_root = "${t.path()}/blood"
             let config = load_config(ours_root)?
             assert stone_ids(ours_root, config)?.len() == 2
             let text = sis(ours_root, ["version", "--patch", "a", "--message", "fix: z"])?
@@ -124,6 +98,7 @@ test "cli: version refuses what TypeScript refuses" {
         let t = std.r#test.TempDir.with_prefix("sis-cli-version-refuse")?
         defer std.r#test.TempDir.close_quiet(move t)
         provide { Child.Fixed(cli_env(t.path())) } {
+            let r = recording("version-refusals")?
             let root = "${t.path()}/repo"
             let _ = version_repo(root, "{ \"ignore\": [\"c\"] }\n")?
             let refusals: Vec<Vec<str>> = [
@@ -157,9 +132,10 @@ test "cli: version refuses what TypeScript refuses" {
                 ["version", "--minor", "a", "--filter", " ", "--message", "m"],
             ]
             for args in refusals {
-                assert_version_json(root, args)?
+                let _ = assert_recorded_json(mut r, root, args)?
             }
             assert saved_stones(root)?.is_empty()
+            close_recording(r)?
         }
     }
 }
@@ -170,8 +146,7 @@ test "cli: version --from-commits writes the commit stones TypeScript writes" {
         let t = std.r#test.TempDir.with_prefix("sis-cli-version-commits")?
         defer std.r#test.TempDir.close_quiet(move t)
         provide { Child.Fixed(cli_env(t.path())) } {
-            let roots: Vec<str> = ["${t.path()}/theirs", "${t.path()}/ours"]
-            let root = roots[1].clone()
+            let root = "${t.path()}/blood"
             let base = version_repo(root, "{}\n")?
             put("$root/.sisyphus/config.json", "{ \"lastStone\": { \"commit\": ${quote(base)}, \"date\": \"\" } }\n")?
             let _ = tgit(root, ["add", "-A"])?
@@ -180,16 +155,18 @@ test "cli: version --from-commits writes the commit stones TypeScript writes" {
             commit_file(root, "packages/b/src.ts", "export const b = 1;\n", "fix: repair b")?
             commit_file(root, "packages/c/src.ts", "export const c = 1;\n", "feat!: break c\n\nBREAKING CHANGE: c changed")?
             commit_file(root, "README.md", "readme\n", "docs: explain")?
-            let _ = tgit(t.path(), ["clone", "-q", root.clone(), roots[0].clone()])?
-            assert_version_json(roots[1], ["version", "--from-commits", "--dry-run"])?
-            assert_version_json(roots[1], ["version", "--from-commits", "--dry-run", "--filter", "a", "--tag", "beta"])?
-            let theirs = ts_sis(roots[0], ["version", "--from-commits", "--json"])?
-            let ours = sis(roots[1], ["version", "--from-commits", "--json"])?
-            assert ours.code == 0 && theirs.code == 0
-            assert without_stone_ids(stdout_doc(ours)) == without_stone_ids(stdout_doc(theirs))
-            assert saved_stones(roots[1])? == saved_stones(roots[0])?
-            assert saved_stones(roots[1])?.len() == 3
-            assert_version_json(roots[1], ["version", "--from-commits", "--dry-run"])?
+            let r = recording("version-from-commits")?
+            if is_live(r) { let _ = tgit(t.path(), ["clone", "-q", root.clone(), "${t.path()}/typescript"])? }
+            let _ = assert_recorded_json(mut r, root, ["version", "--from-commits", "--dry-run"])?
+            let _ = assert_recorded_json(mut r, root, ["version", "--from-commits", "--dry-run", "--filter", "a", "--tag", "beta"])?
+            for side in sides(r) {
+                let own_root = "${t.path()}/${side_name(side)}"
+                assert step(mut r, side, own_root, ["version", "--from-commits", "--json"])?.code == 0
+                settle(mut r, side, "the stones", normalised(join(saved_stones(own_root)?, "\n"), own_root))?
+            }
+            assert saved_stones(root)?.len() == 3
+            let _ = assert_recorded_json(mut r, root, ["version", "--from-commits", "--dry-run"])?
+            close_recording(r)?
         }
     }
 }

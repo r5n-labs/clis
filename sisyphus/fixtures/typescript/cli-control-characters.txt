@@ -1,0 +1,12 @@
+=== sis stone "bad\u001b[31mred\u0007id" --json
+exit 1
+{
+  "error": {
+    "_tag": "StoneNotFound",
+    "message": "Stone not found: badid",
+    "hint": "Run 'sis stone' to list the pending stones",
+    "exitCode": 1,
+    "causes": []
+  }
+}
+

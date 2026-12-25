@@ -132,11 +132,10 @@ test "source: the release source hash equals the TypeScript hash of the same rep
     provide { std.sys.Host } {
         let t = std.r#test.TempDir.with_prefix("sis-source-interop")?
         defer std.r#test.TempDir.close_quiet(move t)
-        let repo = checkout_root()?
-        provide { Child.Fixed(bun_env(t.path())) } {
-            let dep = source_repo("${t.path()}/dep", [("source.txt", "clean\n")], true)?
+        provide { Child.Fixed(dated_env(t.path())) } {
+            let _ = source_repo("${t.path()}/dep", [("source.txt", "clean\n")], true)?
             let root = source_repo(t.path(), source_interop_files(), true)?
-            let _ = tgit(root, ["-c", "protocol.file.allow=always", "submodule", "add", "-q", dep, "vendor/dependency"])?
+            let _ = tgit(root, ["-c", "protocol.file.allow=always", "submodule", "add", "-q", "../dep/repo", "vendor/dependency"])?
             std.sys.Fs.remove("$root/src/deleted.ts")?
             std.sys.Fs.symlink("src/a.ts", "$root/link")?
             assert fault_of(try hash_release_source(root, sis_meta())).message == "Release source path is not a regular file: link"
@@ -144,10 +143,9 @@ test "source: the release source hash equals the TypeScript hash of the same rep
             chmod("755", "$root/src/z.ts")?
             put("$root/untracked.txt", "u\n")?
             put("$root/src/\u{FF22}.txt", "untracked fullwidth\n")?
-            let script = "import { hashReleaseSource } from ${quote("$repo/packages/sisyphus/src/services/ReleaseSource.ts")};\nconsole.log(await hashReleaseSource(\".sisyphus\", \".sisyphus/stones\", \".sisyphus/config.json\"));"
-            let expected = bun_eval(root, script)?
-            let ours = hash_release_source(root, metadata_paths(root, default_config()))?
-            assert ours == expected
+            let r = recording("release-source-hash")?
+            assert hash_release_source(root, metadata_paths(root, default_config()))? == answer(mut r, "the source hash", root, "source-hash", [])?
+            close_recording(r)?
             assert utf16_before("src/\u{1F600}.txt", "src/\u{FF21}.txt") && !name_before("src/\u{1F600}.txt", "src/\u{FF21}.txt")
         }
     }
@@ -157,9 +155,7 @@ test "source: the plan hash equals the TypeScript hash for stones with commits, 
     provide { std.sys.Host } {
         let t = std.r#test.TempDir.with_prefix("sis-plan-interop")?
         defer std.r#test.TempDir.close_quiet(move t)
-        let repo = checkout_root()?
         let stones_text = "[{\"id\":\"0002-b\",\"message\":\"Zażółć \\\"gęślą\\\" jaźń\\u0001\",\"description\":\"line\\nnext \u{1F600}\",\"tag\":\"beta\",\"minor\":[\"@app/\u{FF21}\"],\"dependency\":[\"@app/x\"],\"commits\":[{\"hash\":\"aaaaaaa\",\"subject\":\"feat(core)!: ünïcode\",\"body\":\"BREAKING CHANGE: tab\\there\",\"type\":\"feat\",\"scope\":\"core\",\"message\":\"ünïcode\",\"packages\":[\"@app/\u{FF21}\"]}]},{\"id\":\"0001-a\",\"message\":\"fix\",\"patch\":[\"@app/\u{1F600}\"]}]"
-        put("${t.path()}/stones.json", stones_text)?
         let plan = CurrentRelease { packages: [("@app/\u{FF21}", PackageRelease { new_version: "1.1.0-beta.0", old_version: "1.0.0" }), ("@app/\u{1F600}", PackageRelease { new_version: "2.0.1", old_version: "2.0.0" }), ("10", PackageRelease { new_version: "1.0.1", old_version: "1.0.0" }), ("9", PackageRelease { new_version: "1.0.1", old_version: "1.0.0" })], source_hash: "b", stone_ids: ["0002-b", "0001-a"], timestamp: "2026-07-21T12-34-56-789Z" }
         let doc = clikit.doc_of(stones_text)
         let stones: Vec<Stone> = []
@@ -168,9 +164,11 @@ test "source: the plan hash equals the TypeScript hash for stones with commits, 
                 stones.push(stone_from_json(str_field(items[i], "id"), items[i])?)
             }
         }
-        let script = "import { Stone } from ${quote("$repo/packages/sisyphus/src/domain")};\nimport { hashReleasePlan } from ${quote("$repo/packages/sisyphus/src/services/ReleaseSource.ts")};\nconst stones = JSON.parse(await Bun.file(${quote("${t.path()}/stones.json")}).text()).map((s) => Stone.fromJson(s).toJson());\nconsole.log(hashReleasePlan({ packages: { \"@app/\u{FF21}\": { newVersion: \"1.1.0-beta.0\", oldVersion: \"1.0.0\" }, \"@app/\u{1F600}\": { newVersion: \"2.0.1\", oldVersion: \"2.0.0\" }, \"10\": { newVersion: \"1.0.1\", oldVersion: \"1.0.0\" }, \"9\": { newVersion: \"1.0.1\", oldVersion: \"1.0.0\" } }, sourceHash: \"b\", stoneIds: [\"0002-b\", \"0001-a\"], timestamp: \"2026-07-21T12-34-56-789Z\" }, stones));"
         provide { Child.Fixed(bun_env(t.path())) } {
-            assert hash_release_plan(plan, stones) == bun_eval(t.path(), script)?
+            let r = recording("release-plan-hash")?
+            let release = std.json.encode(without_key(current_json(plan), "planHash"))
+            assert hash_release_plan(plan, stones) == answer(mut r, "the plan hash", t.path(), "plan-hash", [release, stones_text])?
+            close_recording(r)?
         }
     }
 }

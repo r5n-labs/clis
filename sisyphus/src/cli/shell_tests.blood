@@ -117,7 +117,9 @@ test "cli: failure text escapes control characters that came from the command li
             assert text_error(r) == "1 error: Stone not found: badred\\u0007id\nhint: Run 'sis stone' to list the pending stones"
             let j = sis(root, ["stone", "bad\u{1b}[31mred\u{7}id", "--json"])?
             assert str_field(field(stdout_doc(j), "error") ?? std.json.Value.Null, "message") == "Stone not found: badid"
-            assert j.stdout == ts_sis(root, ["stone", "bad\u{1b}[31mred\u{7}id", "--json"])?.stdout
+            let recorded = recording("cli-control-characters")?
+            let _ = assert_recorded(mut recorded, root, ["stone", "bad\u{1b}[31mred\u{7}id", "--json"])?
+            close_recording(recorded)?
             assert clikit.sanitise("a\tb\nc\u{7f}\u{85}", true) == "a\tb\nc\\u007f\\u0085"
             assert clikit.sanitise("a\tb\nc", false) == "a\\u0009b\\u000ac"
         }

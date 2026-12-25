@@ -181,16 +181,19 @@ test "prepared: snapshot versions are checked without their date stamp, and anot
     }
 }
 
-test "prepared: the TypeScript version loads a release Blood prepared" {
+test "prepared: a release Blood prepares has the hashes TypeScript gives it, which TypeScript loads" {
     provide { std.sys.Host } {
         let t = std.r#test.TempDir.with_prefix("sis-prepared-interop")?
         defer std.r#test.TempDir.close_quiet(move t)
-        let repo = checkout_root()?
         provide { Child.Fixed(bun_env(t.path())) } {
             let root = prepared_repo(t.path(), [("@app/core", "1.0.1")], core_only(), PREPARED_STONE)?
-            let src = "$repo/packages/sisyphus/src"
-            let script = "import { loadPreparedRelease } from ${quote("$src/services/prepared-release.ts")};\nimport { createSisyphusConfig } from ${quote("$src/commands/config.ts")};\nconst p = await loadPreparedRelease(createSisyphusConfig(\".sisyphus/config.json\"));\nconsole.log(p.packages.map((pkg) => `$${pkg.name}@$${pkg.version}->$${pkg.newVersion}`).join(\",\"), p.stones.map((s) => s.id).join(\",\"));"
-            assert bun_eval(root, script)? == "@app/core@1.0.0->1.0.1 0001-aaaaaaaa"
+            let r = recording("prepared-release")?
+            let current = load_at(root)?.current
+            assert current.source_hash == answer(mut r, "the source hash", root, "source-hash", [])?
+            let release = std.json.encode(without_key(current_json(current), "planHash"))
+            assert current.plan_hash == answer(mut r, "the plan hash", root, "plan-hash", [release, "[$PREPARED_STONE]"])?
+            assert prepared_text(load_at(root)?) == answer(mut r, "the prepared release", root, "prepared-release", [])?
+            close_recording(r)?
         }
     }
 }

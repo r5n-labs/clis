@@ -1,0 +1,121 @@
+=== sis stone --json
+exit 0
+[]
+
+=== sis stone
+exit 0
+No pending stones found
+
+=== sis stone --json
+exit 0
+[
+  {
+    "path": "<dir>/.sisyphus/stones/0001-aaaaaaaa.json",
+    "description": "first line\nsecond line",
+    "id": "0001-aaaaaaaa",
+    "message": "feat: a",
+    "minor": [
+      "a"
+    ],
+    "patch": [
+      "b"
+    ],
+    "tag": "beta"
+  },
+  {
+    "path": "<dir>/.sisyphus/stones/0002-bbbbbbbb.json",
+    "id": "0002-bbbbbbbb",
+    "message": "fix: b",
+    "patch": [
+      "b"
+    ]
+  }
+]
+
+=== sis stone
+exit 0
+Found 2 pending stones
+
+- 0001-aaaaaaaa
+  Message: feat: a
+  Tag: beta
+  Minor: a
+  Patch: b
+
+- 0002-bbbbbbbb
+  Message: fix: b
+  Patch: b
+
+=== sis stone --verbose --json
+exit 0
+[
+  {
+    "path": "<dir>/.sisyphus/stones/0001-aaaaaaaa.json",
+    "description": "first line\nsecond line",
+    "id": "0001-aaaaaaaa",
+    "message": "feat: a",
+    "minor": [
+      "a"
+    ],
+    "patch": [
+      "b"
+    ],
+    "tag": "beta"
+  },
+  {
+    "path": "<dir>/.sisyphus/stones/0002-bbbbbbbb.json",
+    "id": "0002-bbbbbbbb",
+    "message": "fix: b",
+    "patch": [
+      "b"
+    ]
+  }
+]
+
+=== sis stone --verbose
+exit 0
+Found 2 pending stones
+
+- 0001-aaaaaaaa
+  Message: feat: a
+  Tag: beta
+  Minor: a
+  Patch: b
+  Description:
+    first line
+    second line
+
+- 0002-bbbbbbbb
+  Message: fix: b
+  Patch: b
+
+=== sis stone 0001-aaaaaaaa --json
+exit 0
+{
+  "path": "<dir>/.sisyphus/stones/0001-aaaaaaaa.json",
+  "description": "first line\nsecond line",
+  "id": "0001-aaaaaaaa",
+  "message": "feat: a",
+  "minor": [
+    "a"
+  ],
+  "patch": [
+    "b"
+  ],
+  "tag": "beta"
+}
+
+=== sis stone 0001-aaaaaaaa
+exit 0
+Stone: 0001-aaaaaaaa
+Path: <dir>/.sisyphus/stones/0001-aaaaaaaa.json
+----------------------------------------
+
+Message: feat: a
+Tag: beta
+Description: first line
+second line
+
+minor: a
+patch: b
+

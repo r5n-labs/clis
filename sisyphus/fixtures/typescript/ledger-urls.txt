@@ -1,0 +1,18 @@
+=== npm registries
+https://Registry.NPMJS.org:443/ -> https://registry.npmjs.org/
+https://registry.example -> https://registry.example/
+https://r.example/a b/%7e? -> https://r.example/a%20b/%7e?
+http://bücher.example/x -> http://xn--bcher-kva.example/x
+https://r.example/# -> https://r.example/#
+https://user@r.example/ -> Invalid release ledger at r: must be a credential-free HTTP or HTTPS URL
+registry.example -> Invalid release ledger at r: must be an absolute HTTP or HTTPS URL
+http://r.example:8080/npm/../x/ -> http://r.example:8080/x/
+=== push destinations
+https://github.com/o/r.git -> ok
+ssh://git@github.com/o/r.git -> ok
+git+ssh://git@host.example/o/r -> ok
+https://user@github.com/o/r -> Invalid release ledger at p.destination.canonicalUrl: must not contain credentials, query parameters, or fragments
+https://github.com/o/r?x=1 -> Invalid release ledger at p.destination.canonicalUrl: must not contain credentials, query parameters, or fragments
+https://github.com/o/r#f -> Invalid release ledger at p.destination.canonicalUrl: must not contain credentials, query parameters, or fragments
+ssh://git:pw@host.example/r -> Invalid release ledger at p.destination.canonicalUrl: must not contain credentials, query parameters, or fragments
+not a url -> Invalid release ledger at p.destination.canonicalUrl: must be an absolute credential-free URL

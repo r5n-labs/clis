@@ -1,0 +1,761 @@
+=== sis roll --dry-run --json
+exit 0
+{
+  "baseCommit": null,
+  "command": "roll",
+  "mode": "dry-run",
+  "operations": {
+    "npmTag": "latest",
+    "providerReleases": false,
+    "pushed": false
+  },
+  "packages": [
+    {
+      "integrity": null,
+      "name": "a",
+      "newVersion": "1.1.0",
+      "oldVersion": "1.0.0",
+      "private": true,
+      "published": false,
+      "registry": null,
+      "tag": null,
+      "visible": null
+    },
+    {
+      "integrity": null,
+      "name": "c",
+      "newVersion": "1.0.1",
+      "oldVersion": "1.0.0",
+      "private": true,
+      "published": false,
+      "registry": null,
+      "tag": null,
+      "visible": null
+    }
+  ],
+  "published": false,
+  "publishedPackages": [],
+  "releaseCommit": null,
+  "releaseId": null,
+  "schemaVersion": 1,
+  "status": "planned",
+  "stones": [
+    "first",
+    "second"
+  ],
+  "tags": [
+    "a@1.1.0",
+    "c@1.0.1"
+  ],
+  "warnings": [],
+  "changelogs": [
+    {
+      "entry": "## ✨ 1.1.0 (<date>)\n\n### 🪨 feat: add things\n\n",
+      "file": "packages/a/CHANGELOG.md"
+    },
+    {
+      "entry": "## 🐛 1.0.1 (<date>)\n\n### 🪨 fix: mend c\n\n",
+      "file": "packages/c/CHANGELOG.md"
+    }
+  ]
+}
+
+=== sis roll -d --no-tags --no-changelog --json
+exit 0
+{
+  "baseCommit": null,
+  "command": "roll",
+  "mode": "dry-run",
+  "operations": {
+    "npmTag": "latest",
+    "providerReleases": false,
+    "pushed": false
+  },
+  "packages": [
+    {
+      "integrity": null,
+      "name": "a",
+      "newVersion": "1.1.0",
+      "oldVersion": "1.0.0",
+      "private": true,
+      "published": false,
+      "registry": null,
+      "tag": null,
+      "visible": null
+    },
+    {
+      "integrity": null,
+      "name": "c",
+      "newVersion": "1.0.1",
+      "oldVersion": "1.0.0",
+      "private": true,
+      "published": false,
+      "registry": null,
+      "tag": null,
+      "visible": null
+    }
+  ],
+  "published": false,
+  "publishedPackages": [],
+  "releaseCommit": null,
+  "releaseId": null,
+  "schemaVersion": 1,
+  "status": "planned",
+  "stones": [
+    "first",
+    "second"
+  ],
+  "tags": [],
+  "warnings": [],
+  "changelogs": []
+}
+
+=== sis roll --json
+exit 2
+{
+  "baseCommit": null,
+  "command": "roll",
+  "mode": "release",
+  "operations": {
+    "npmTag": "latest",
+    "providerReleases": false,
+    "pushed": false
+  },
+  "packages": [
+    {
+      "integrity": null,
+      "name": "a",
+      "newVersion": "1.1.0",
+      "oldVersion": "1.0.0",
+      "private": true,
+      "published": false,
+      "registry": null,
+      "tag": null,
+      "visible": null
+    },
+    {
+      "integrity": null,
+      "name": "c",
+      "newVersion": "1.0.1",
+      "oldVersion": "1.0.0",
+      "private": true,
+      "published": false,
+      "registry": null,
+      "tag": null,
+      "visible": null
+    }
+  ],
+  "published": false,
+  "publishedPackages": [],
+  "releaseCommit": null,
+  "releaseId": null,
+  "schemaVersion": 1,
+  "status": "failed",
+  "stones": [
+    "first",
+    "second"
+  ],
+  "tags": [
+    "a@1.1.0",
+    "c@1.0.1"
+  ],
+  "warnings": [],
+  "error": {
+    "_tag": "UsageError",
+    "hint": "Pass --yes to consent to the release, or use --dry-run to preview it",
+    "message": "--json requires --yes"
+  }
+}
+
+=== sis roll --abort --npm --json
+exit 2
+{
+  "baseCommit": null,
+  "command": "roll",
+  "mode": "release",
+  "operations": {
+    "npmTag": "latest",
+    "providerReleases": false,
+    "pushed": false
+  },
+  "packages": [],
+  "published": false,
+  "publishedPackages": [],
+  "releaseCommit": null,
+  "releaseId": null,
+  "schemaVersion": 1,
+  "status": "failed",
+  "stones": [],
+  "tags": [],
+  "warnings": [],
+  "error": {
+    "_tag": "UsageError",
+    "hint": "Abort discards the incomplete release recorded in the recovery ledger",
+    "message": "--abort cannot be combined with --npm"
+  }
+}
+
+=== sis roll --resume --abort --json
+exit 2
+{
+  "baseCommit": null,
+  "command": "roll",
+  "mode": "release",
+  "operations": {
+    "npmTag": "latest",
+    "providerReleases": false,
+    "pushed": false
+  },
+  "packages": [],
+  "published": false,
+  "publishedPackages": [],
+  "releaseCommit": null,
+  "releaseId": null,
+  "schemaVersion": 1,
+  "status": "failed",
+  "stones": [],
+  "tags": [],
+  "warnings": [],
+  "error": {
+    "_tag": "UsageError",
+    "hint": "Abort discards the incomplete release recorded in the recovery ledger",
+    "message": "--abort cannot be combined with --resume"
+  }
+}
+
+=== sis roll --resume --dry-run --json
+exit 2
+{
+  "baseCommit": null,
+  "command": "roll",
+  "mode": "release",
+  "operations": {
+    "npmTag": "latest",
+    "providerReleases": false,
+    "pushed": false
+  },
+  "packages": [],
+  "published": false,
+  "publishedPackages": [],
+  "releaseCommit": null,
+  "releaseId": null,
+  "schemaVersion": 1,
+  "status": "failed",
+  "stones": [],
+  "tags": [],
+  "warnings": [],
+  "error": {
+    "_tag": "UsageError",
+    "hint": "Resume uses the operation settings recorded in the active release ledger",
+    "message": "--resume cannot be combined with --dry-run"
+  }
+}
+
+=== sis roll --publish-only --push -c --json
+exit 2
+{
+  "baseCommit": null,
+  "command": "roll",
+  "mode": "release",
+  "operations": {
+    "npmTag": "latest",
+    "providerReleases": false,
+    "pushed": false
+  },
+  "packages": [],
+  "published": false,
+  "publishedPackages": [],
+  "releaseCommit": null,
+  "releaseId": null,
+  "schemaVersion": 1,
+  "status": "failed",
+  "stones": [],
+  "tags": [],
+  "warnings": [],
+  "error": {
+    "_tag": "UsageError",
+    "hint": "Publish-only supports --create-release, --dry-run, --npm, --tags, and --yes",
+    "message": "--publish-only cannot be combined with --changelog, --push"
+  }
+}
+
+=== sis roll --abort --json
+exit 1
+{
+  "baseCommit": null,
+  "command": "roll",
+  "mode": "abort",
+  "operations": {
+    "npmTag": "latest",
+    "providerReleases": false,
+    "pushed": false
+  },
+  "packages": [],
+  "published": false,
+  "publishedPackages": [],
+  "releaseCommit": null,
+  "releaseId": null,
+  "schemaVersion": 1,
+  "status": "failed",
+  "stones": [],
+  "tags": [],
+  "warnings": [],
+  "error": {
+    "_tag": "Exit",
+    "hint": "Nothing to abort",
+    "message": "No incomplete release found"
+  }
+}
+
+=== sis roll --resume --json
+exit 1
+{
+  "baseCommit": null,
+  "command": "roll",
+  "mode": "resume",
+  "operations": {
+    "npmTag": "latest",
+    "providerReleases": false,
+    "pushed": false
+  },
+  "packages": [],
+  "published": false,
+  "publishedPackages": [],
+  "releaseCommit": null,
+  "releaseId": null,
+  "schemaVersion": 1,
+  "status": "failed",
+  "stones": [],
+  "tags": [],
+  "warnings": [],
+  "error": {
+    "_tag": "Exit",
+    "hint": "Run sis roll to start a release",
+    "message": "No incomplete release found"
+  }
+}
+
+=== sis roll --publish-only --json
+exit 1
+{
+  "baseCommit": null,
+  "command": "roll",
+  "mode": "publish-only",
+  "operations": {
+    "npmTag": "latest",
+    "providerReleases": false,
+    "pushed": false
+  },
+  "packages": [],
+  "published": false,
+  "publishedPackages": [],
+  "releaseCommit": null,
+  "releaseId": null,
+  "schemaVersion": 1,
+  "status": "failed",
+  "stones": [],
+  "tags": [],
+  "warnings": [],
+  "error": {
+    "_tag": "ReleaseNotPrepared",
+    "hint": "Run `sis roll --pr` first to prepare a release",
+    "message": "No currentRelease found in config"
+  }
+}
+
+=== sis roll --create-release --no-tags --no-push --dry-run --json
+exit 2
+{
+  "baseCommit": null,
+  "command": "roll",
+  "mode": "release",
+  "operations": {
+    "npmTag": "latest",
+    "providerReleases": false,
+    "pushed": false
+  },
+  "packages": [],
+  "published": false,
+  "publishedPackages": [],
+  "releaseCommit": null,
+  "releaseId": null,
+  "schemaVersion": 1,
+  "status": "failed",
+  "stones": [],
+  "tags": [],
+  "warnings": [],
+  "error": {
+    "_tag": "UsageError",
+    "hint": "Enable --tags and --push so the provider cannot create an implicit tag",
+    "message": "Provider releases require both git tags and a remote push"
+  }
+}
+
+=== sis roll --create-release --dry-run --json
+exit 1
+{
+  "baseCommit": null,
+  "command": "roll",
+  "mode": "release",
+  "operations": {
+    "npmTag": "latest",
+    "providerReleases": false,
+    "pushed": false
+  },
+  "packages": [],
+  "published": false,
+  "publishedPackages": [],
+  "releaseCommit": null,
+  "releaseId": null,
+  "schemaVersion": 1,
+  "status": "failed",
+  "stones": [],
+  "tags": [],
+  "warnings": [],
+  "error": {
+    "_tag": "Exit",
+    "hint": "Enable --tags and --push so the provider cannot create an implicit tag",
+    "message": "Provider releases require both git tags and a remote push"
+  }
+}
+
+=== sis roll --pr --npm --json
+exit 2
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "--pr cannot be combined with --npm",
+    "hint": "--pr takes only --dry-run; the release settings come from .sisyphus/config.json",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+=== sis roll --npm -n --json
+exit 2
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "--npm can only be provided once",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+=== sis roll --tags --no-tags --json
+exit 2
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "--tags can only be provided once",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+=== sis roll -dd --json
+exit 2
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "--dry-run can only be provided once",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+=== sis roll --create-release --createRelease --json
+exit 2
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "--create-release can only be provided once",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+=== sis roll --json -j
+exit 2
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "--json can only be provided once",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+=== sis --json roll --json
+exit 2
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "--json can only be provided once",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+=== sis roll --bogus --bogus --json
+exit 2
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "--bogus can only be provided once",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+=== sis version --minor a --minor b --json
+exit 2
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "--minor can only be provided once",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+=== sis roll --dry-run --json
+exit 1
+{
+  "baseCommit": null,
+  "command": "roll",
+  "mode": "dry-run",
+  "operations": {
+    "npmTag": "latest",
+    "providerReleases": false,
+    "pushed": false
+  },
+  "packages": [
+    {
+      "integrity": null,
+      "name": "a",
+      "newVersion": "1.1.0",
+      "oldVersion": "1.0.0",
+      "private": true,
+      "published": false,
+      "registry": null,
+      "tag": null,
+      "visible": null
+    },
+    {
+      "integrity": null,
+      "name": "c",
+      "newVersion": "1.0.1",
+      "oldVersion": "1.0.0",
+      "private": true,
+      "published": false,
+      "registry": null,
+      "tag": null,
+      "visible": null
+    }
+  ],
+  "published": false,
+  "publishedPackages": [],
+  "releaseCommit": null,
+  "releaseId": null,
+  "schemaVersion": 1,
+  "status": "blocked",
+  "stones": [
+    "first",
+    "second"
+  ],
+  "tags": [
+    "a@1.1.0",
+    "c@1.0.1"
+  ],
+  "warnings": [],
+  "blockers": [
+    {
+      "hint": "Delete the stale tags or bump to versions that have not been released",
+      "message": "Release tags already exist: a@1.1.0"
+    }
+  ],
+  "changelogs": [
+    {
+      "entry": "## ✨ 1.1.0 (<date>)\n\n### 🪨 feat: add things\n\n",
+      "file": "packages/a/CHANGELOG.md"
+    },
+    {
+      "entry": "## 🐛 1.0.1 (<date>)\n\n### 🪨 fix: mend c\n\n",
+      "file": "packages/c/CHANGELOG.md"
+    }
+  ]
+}
+
+=== sis roll --dry-run --json
+exit 0
+{
+  "baseCommit": null,
+  "command": "roll",
+  "mode": "dry-run",
+  "operations": {
+    "npmTag": "latest",
+    "providerReleases": false,
+    "pushed": false
+  },
+  "packages": [],
+  "published": false,
+  "publishedPackages": [],
+  "releaseCommit": null,
+  "releaseId": null,
+  "schemaVersion": 1,
+  "status": "planned",
+  "stones": [
+    "only"
+  ],
+  "tags": [],
+  "warnings": [
+    "Excluded by config.ignore: c",
+    "Pending stones reference only ignored packages"
+  ],
+  "changelogs": []
+}
+
+=== sis roll --yes --json
+exit 0
+{
+  "baseCommit": null,
+  "command": "roll",
+  "mode": "release",
+  "operations": {
+    "npmTag": "latest",
+    "providerReleases": false,
+    "pushed": false
+  },
+  "packages": [],
+  "published": false,
+  "publishedPackages": [],
+  "releaseCommit": null,
+  "releaseId": null,
+  "schemaVersion": 1,
+  "status": "planned",
+  "stones": [
+    "only"
+  ],
+  "tags": [],
+  "warnings": [
+    "Excluded by config.ignore: c",
+    "Pending stones reference only ignored packages"
+  ]
+}
+
+=== sis roll --abort --json
+exit 1
+{
+  "baseCommit": null,
+  "command": "roll",
+  "mode": "abort",
+  "operations": {
+    "npmTag": "latest",
+    "providerReleases": false,
+    "pushed": false
+  },
+  "packages": [],
+  "published": false,
+  "publishedPackages": [],
+  "releaseCommit": null,
+  "releaseId": null,
+  "schemaVersion": 1,
+  "status": "failed",
+  "stones": [],
+  "tags": [],
+  "warnings": [],
+  "error": {
+    "_tag": "Exit",
+    "hint": "Nothing to abort",
+    "message": "No incomplete release found"
+  }
+}
+
+=== sis roll --resume --json
+exit 1
+{
+  "baseCommit": null,
+  "command": "roll",
+  "mode": "release",
+  "operations": {
+    "npmTag": "latest",
+    "providerReleases": false,
+    "pushed": false
+  },
+  "packages": [],
+  "published": false,
+  "publishedPackages": [],
+  "releaseCommit": null,
+  "releaseId": null,
+  "schemaVersion": 1,
+  "status": "failed",
+  "stones": [],
+  "tags": [],
+  "warnings": [],
+  "error": {
+    "_tag": "ConfigError",
+    "causes": [
+      "JSON Parse error: Expected '}'"
+    ],
+    "hint": "Repair the file and try again",
+    "message": "Cannot read config at <dir>/.sisyphus/config.json: JSON Parse error: Expected '}'"
+  }
+}
+
+=== sis roll --dry-run --json
+exit 1
+{
+  "baseCommit": null,
+  "command": "roll",
+  "mode": "release",
+  "operations": {
+    "npmTag": "latest",
+    "providerReleases": false,
+    "pushed": false
+  },
+  "packages": [],
+  "published": false,
+  "publishedPackages": [],
+  "releaseCommit": null,
+  "releaseId": null,
+  "schemaVersion": 1,
+  "status": "failed",
+  "stones": [],
+  "tags": [],
+  "warnings": [],
+  "error": {
+    "_tag": "Exit",
+    "hint": "Create a stone with sis version first",
+    "message": "No pending stones found"
+  }
+}
+
+=== sis roll --yes --json
+exit 1
+{
+  "baseCommit": null,
+  "command": "roll",
+  "mode": "release",
+  "operations": {
+    "npmTag": "latest",
+    "providerReleases": false,
+    "pushed": false
+  },
+  "packages": [],
+  "published": false,
+  "publishedPackages": [],
+  "releaseCommit": null,
+  "releaseId": null,
+  "schemaVersion": 1,
+  "status": "failed",
+  "stones": [],
+  "tags": [],
+  "warnings": [],
+  "error": {
+    "_tag": "Exit",
+    "hint": "Create a stone with sis version first",
+    "message": "No pending stones found"
+  }
+}
+

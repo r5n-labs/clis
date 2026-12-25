@@ -106,20 +106,3 @@ priv fn pack_runs(l: RollLane) -> u64 needs { std.sys.Fs } {
 priv fn unit_tags() -> Vec<str> {
     ["$UNIT_DARWIN@$UNIT_NEXT_VERSION", "$UNIT_LINUX@$UNIT_NEXT_VERSION", "$UNIT_LAUNCHER@$UNIT_NEXT_VERSION"]
 }
-
-/// Both unit lanes in `dir`; the registries are stopped when the units cannot be added.
-priv fn two_unit_lanes(dir: str) -> (RollLane, std.sys.PipeChild, RollLane, std.sys.PipeChild) needs { std.sys.Fs, std.sys.Process, std.sys.Env, Child } fails { clikit.Fault } {
-    let (ours, our_registry, theirs, their_registry) = two_lanes(dir, "serve")?
-    let added = try { (with_unit(ours)?, with_unit(theirs)?) }
-    match added {
-        .Ok(pair) => {
-            let (mine, reference) = pair
-            (mine, our_registry, reference, their_registry)
-        },
-        .Err(f) => {
-            stop_fake_registry(move our_registry)
-            stop_fake_registry(move their_registry)
-            fail f
-        },
-    }
-}

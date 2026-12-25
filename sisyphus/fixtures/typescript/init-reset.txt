@@ -1,0 +1,40 @@
+=== sis init --default --json
+exit 1
+{
+  "error": {
+    "_tag": "ConfigExists",
+    "message": "Config already exists at <dir>/.sisyphus/config.json",
+    "hint": "Pass --default --force to reset it",
+    "exitCode": 1,
+    "causes": []
+  }
+}
+
+=== the settings
+{"$schema":"./schema.json","currentRelease":{"packages":{"a":{"newVersion":"1.1.0","oldVersion":"1.0.0"}},"planHash":"p","sourceHash":"s","stoneIds":["0001-aaaaaaaa"],"timestamp":"<date>"},"custom":true,"lastStone":{"commit":"abc","date":"<date>"},"release":{"build":{"command":["make"],"outputs":[],"root":[]},"createRelease":false,"npm":true,"npmVisibilityTimeout":0,"push":false,"tags":false},"stones":["0001-aaaaaaaa"],"stonesPath":"changes","tag":"next"}
+=== sis init --default --force --json
+exit 0
+{
+  "lastStone": {
+    "commit": "abc",
+    "date": "<date>"
+  },
+  "path": "<dir>/.sisyphus/config.json",
+  "status": "reset"
+}
+
+=== the settings
+{"currentRelease":{"packages":{"a":{"newVersion":"1.1.0","oldVersion":"1.0.0"}},"planHash":"p","sourceHash":"s","stoneIds":["0001-aaaaaaaa"],"timestamp":"<date>"},"lastStone":{"commit":"abc","date":"<date>"},"stones":["0001-aaaaaaaa"]}
+=== sis init --default --json
+exit 0
+{
+  "lastStone": {
+    "commit": "<hash 1>",
+    "date": "<time>"
+  },
+  "path": "<dir>/.sisyphus/config.json",
+  "status": "created"
+}
+
+=== the settings
+{"lastStone":{"commit":"<hash 1>","date":"<time>"}}

@@ -3,13 +3,20 @@ namespace sisyphus
 priv const GITHUB_WIDGETS: str = "https://github.com/acme/widgets.git"
 priv const GITLAB_WIDGETS: str = "https://gitlab.com/acme/widgets.git"
 
-/// `same_init`, and both twins hold the same workflow files up to the version.
-priv fn same_init_ci(twins: (str, str), args: [str]) -> GitResult needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Stdio, Child } fails { clikit.Fault } {
-    let ours = same_init(twins, args)?
-    for file in [GITHUB_CREATE_STONE_WORKFLOW, GITHUB_RELEASE_WORKFLOW, GITLAB_SISYPHUS_FILE] {
-        assert state_exists("${twins.0}/$file") == state_exists("${twins.1}/$file")
-        assert file_text("${twins.0}/$file") == file_text("${twins.1}/$file").replace(ts_version()?, VERSION)
+/// The SHA-256 of each generated file `root` has, with the version of sisyphus left out.
+priv fn workflow_digests(root: str) -> str needs { std.sys.Fs } {
+    let lines: Vec<str> = []
+    for file in installed_workflows(root) {
+        lines.push("${text_digest(normalised(file_text("$root/$file"), root))}  $file")
     }
+    join(lines, "\n")
+}
+
+/// `same_init`, and the twins hold the same workflow files.
+priv fn same_init_ci(mut r: Recording, twins: (str, str), args: [str]) -> GitResult needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Stdio, Child } fails { clikit.Fault } {
+    let ours = same_init(mut r, twins, args)?
+    if is_live(r) { settle(mut r, .TypeScript, "the workflow files", workflow_digests(twins.1))? }
+    settle(mut r, .Blood, "the workflow files", workflow_digests(twins.0))?
     ours
 }
 
@@ -22,17 +29,24 @@ priv fn installed_workflows(root: str) -> Vec<str> needs { std.sys.Fs } {
     out
 }
 
-test "cli: the embedded CI templates equal the TypeScript templates byte for byte" {
+test "cli: the embedded CI templates are the TypeScript templates byte for byte" {
     provide { std.sys.Host } {
-        let dir = "${checkout_root()?}/packages/sisyphus/src/ci/templates"
-        for (file, text) in [
-            ("github/sis-create-stone.yml", GITHUB_CREATE_STONE_TEMPLATE),
-            ("github/sis-release.yml", GITHUB_RELEASE_TEMPLATE),
-            ("gitlab/sis-create-stone.yml", GITLAB_CREATE_STONE_TEMPLATE),
-            ("gitlab/sis-release.yml", GITLAB_RELEASE_TEMPLATE),
-        ] {
-            assert std.sys.Fs.read_text("$dir/$file")? == text
-            assert text.contains(VERSION_PLACEHOLDER)
+        let t = std.r#test.TempDir.with_prefix("sis-cli-templates")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        provide { Child.Fixed(cli_env(t.path())) } {
+            let r = recording("ci-templates")?
+            let lines: Vec<str> = []
+            for (file, text) in [
+                ("github/sis-create-stone.yml", GITHUB_CREATE_STONE_TEMPLATE),
+                ("github/sis-release.yml", GITHUB_RELEASE_TEMPLATE),
+                ("gitlab/sis-create-stone.yml", GITLAB_CREATE_STONE_TEMPLATE),
+                ("gitlab/sis-release.yml", GITLAB_RELEASE_TEMPLATE),
+            ] {
+                assert text.contains(VERSION_PLACEHOLDER)
+                lines.push("${text_digest(text)}  $file")
+            }
+            assert join(lines, "\n") == answer(mut r, "templates", t.path(), "templates", [])?
+            close_recording(r)?
         }
     }
 }
@@ -43,12 +57,13 @@ test "cli: init --ci writes, previews and overwrites the GitHub workflows as Typ
         let t = std.r#test.TempDir.with_prefix("sis-cli-init-github")?
         defer std.r#test.TempDir.close_quiet(move t)
         provide { Child.Fixed(cli_env(t.path())) } {
-            let twins = twin_repos(t.path(), "{}\n", GITHUB_WIDGETS)?
-            assert same_init_ci(twins, ["init", "--ci", "all", "--dry-run"])?.code == 0
+            let r = recording("init-ci-github")?
+            let twins = twin_repos(r, t.path(), "{}\n", GITHUB_WIDGETS)?
+            assert same_init_ci(mut r, twins, ["init", "--ci", "all", "--dry-run"])?.code == 0
             assert installed_workflows(twins.0).is_empty()
-            assert same_init_ci(twins, ["init", "--ci", "create-stone"])?.code == 0
+            assert same_init_ci(mut r, twins, ["init", "--ci", "create-stone"])?.code == 0
             assert installed_workflows(twins.0) == [GITHUB_CREATE_STONE_WORKFLOW]
-            assert same_init_ci(twins, ["init", "--ci", "release"])?.code == 0
+            assert same_init_ci(mut r, twins, ["init", "--ci", "release"])?.code == 0
             assert installed_workflows(twins.0) == [GITHUB_CREATE_STONE_WORKFLOW, GITHUB_RELEASE_WORKFLOW]
             for file in installed_workflows(twins.0) {
                 let content = file_text("${twins.0}/$file")
@@ -57,14 +72,15 @@ test "cli: init --ci writes, previews and overwrites the GitHub workflows as Typ
             for root in roots_of(twins) {
                 put("$root/$GITHUB_RELEASE_WORKFLOW", "local edits\n")?
             }
-            let refused = same_init_ci(twins, ["init", "--ci", "all"])?
+            let refused = same_init_ci(mut r, twins, ["init", "--ci", "all"])?
             assert refused.code == 1 && error_line(refused) == "1 WorkflowsExist: Workflows already exist: $GITHUB_CREATE_STONE_WORKFLOW, $GITHUB_RELEASE_WORKFLOW | Use --yes to overwrite existing workflows, or --dry-run to preview them | 1"
-            let preview = same_init_ci(twins, ["init", "--ci", "all", "-d"])?
+            let preview = same_init_ci(mut r, twins, ["init", "--ci", "all", "-d"])?
             assert preview.stderr.contains("$GITHUB_RELEASE_WORKFLOW (would overwrite):\nname: Release\n")
             assert file_text("${twins.0}/$GITHUB_RELEASE_WORKFLOW") == "local edits\n"
-            assert same_init_ci(twins, ["init", "--ci", "release", "-y"])?.code == 0
+            assert same_init_ci(mut r, twins, ["init", "--ci", "release", "-y"])?.code == 0
             assert file_text("${twins.0}/$GITHUB_RELEASE_WORKFLOW").starts_with("name: Release\n")
             assert file_text(config_path(twins.0)) == "{}\n"
+            close_recording(r)?
         }
     }
 }
@@ -75,23 +91,25 @@ test "cli: init --ci keeps the other workflow's jobs in the shared GitLab file a
         let t = std.r#test.TempDir.with_prefix("sis-cli-init-gitlab")?
         defer std.r#test.TempDir.close_quiet(move t)
         provide { Child.Fixed(cli_env(t.path())) } {
-            let twins = twin_repos(t.path(), "{}\n", GITLAB_WIDGETS)?
+            let r = recording("init-ci-gitlab")?
+            let twins = twin_repos(r, t.path(), "{}\n", GITLAB_WIDGETS)?
             let include = "${twins.0}/$GITLAB_SISYPHUS_FILE"
-            assert same_init_ci(twins, ["init", "--ci", "create-stone"])?.code == 0
+            assert same_init_ci(mut r, twins, ["init", "--ci", "create-stone"])?.code == 0
             assert has_gitlab_job(file_text(include), .CreateStone) && !has_gitlab_job(file_text(include), .Release)
-            let kept = same_init_ci(twins, ["init", "--ci", "release", "--yes"])?
+            let kept = same_init_ci(mut r, twins, ["init", "--ci", "release", "--yes"])?
             assert kept.stderr.contains("Keeping the create-stone jobs already in $GITLAB_SISYPHUS_FILE\n")
             let both = file_text(include)
             assert has_gitlab_job(both, .CreateStone) && has_gitlab_job(both, .Release) && !both.contains("\nstages:")
-            assert same_init_ci(twins, ["init", "--ci", "create-stone"])?.code == 1
-            assert same_init_ci(twins, ["init", "--ci", "create-stone", "--yes"])?.stderr.contains("Keeping the release jobs already in ")
+            assert same_init_ci(mut r, twins, ["init", "--ci", "create-stone"])?.code == 1
+            assert same_init_ci(mut r, twins, ["init", "--ci", "create-stone", "--yes"])?.stderr.contains("Keeping the release jobs already in ")
             assert file_text(include) == both
-            assert same_init_ci(twins, ["init", "--ci", "all", "--yes"])?.code == 0
+            assert same_init_ci(mut r, twins, ["init", "--ci", "all", "--yes"])?.code == 0
             assert file_text(include) == both
             assert installed_workflows(twins.0) == [GITLAB_SISYPHUS_FILE]
             let text = sis(twins.0, ["init", "--ci", "all", "--yes"])?
             assert text.stdout.starts_with("Detected GitLab CI repository\nCI workflows created\n  + $GITLAB_SISYPHUS_FILE\nWorkflows install @r5n/sisyphus@$VERSION; run \"sis init --ci <selection> --yes\" again to upgrade them.\n")
             assert text.stdout.contains("\nstages:\n  - build\n") && text.stderr.is_empty()
+            close_recording(r)?
         }
     }
 }
@@ -102,23 +120,25 @@ test "cli: init --ci takes the configured provider and refuses the others as Typ
         let t = std.r#test.TempDir.with_prefix("sis-cli-init-provider")?
         defer std.r#test.TempDir.close_quiet(move t)
         provide { Child.Fixed(cli_env(t.path())) } {
-            let twins = twin_repos(t.path(), "{}\n", "")?
-            assert error_line(same_init_ci(twins, ["init", "--ci", "all"])?).starts_with("1 ProviderNotDetected: Could not detect git provider | ")
+            let r = recording("init-ci-provider")?
+            let twins = twin_repos(r, t.path(), "{}\n", "")?
+            assert error_line(same_init_ci(mut r, twins, ["init", "--ci", "all"])?).starts_with("1 ProviderNotDetected: Could not detect git provider | ")
             for root in roots_of(twins) {
                 let _ = tgit(root, ["remote", "add", "origin", "https://bitbucket.org/acme/widgets.git"])?
             }
-            assert error_line(same_init_ci(twins, ["init", "--ci", "all"])?).starts_with("1 UnsupportedCiProvider: CI generation is not supported for bitbucket | Sisyphus generates GitHub Actions and GitLab CI workflows; ")
+            assert error_line(same_init_ci(mut r, twins, ["init", "--ci", "all"])?).starts_with("1 UnsupportedCiProvider: CI generation is not supported for bitbucket | Sisyphus generates GitHub Actions and GitLab CI workflows; ")
             for root in roots_of(twins) {
                 let _ = tgit(root, ["remote", "set-url", "origin", "git@github-work:acme/widgets.git"])?
             }
-            assert error_line(same_init_ci(twins, ["init", "--ci", "all"])?).starts_with("1 ProviderNotDetected: Could not detect the git provider for origin host github-work | ")
+            assert error_line(same_init_ci(mut r, twins, ["init", "--ci", "all"])?).starts_with("1 ProviderNotDetected: Could not detect the git provider for origin host github-work | ")
             assert installed_workflows(twins.0).is_empty()
             for root in roots_of(twins) {
                 put(config_path(root), "{ \"provider\": { \"type\": \"github\", \"host\": \"github.example.com\" } }\n")?
             }
-            let aliased = same_init_ci(twins, ["init", "--ci", "all", "--dry-run"])?
+            let aliased = same_init_ci(mut r, twins, ["init", "--ci", "all", "--dry-run"])?
             assert str_field(stdout_doc(aliased), "provider") == "github"
             assert installed_workflows(twins.0).is_empty()
+            close_recording(r)?
         }
     }
 }

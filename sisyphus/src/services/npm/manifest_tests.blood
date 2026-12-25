@@ -96,24 +96,15 @@ test "npm: renders every publish manifest exactly as the TypeScript renderer doe
     provide { std.sys.Host } {
         let t = std.r#test.TempDir.with_prefix("sis-npm-manifest")?
         defer std.r#test.TempDir.close_quiet(move t)
-        let repo = checkout_root()?
-        let cases = manifest_cases()
-        let quoted: Vec<str> = []
-        let expected: Vec<std.json.Value> = []
-        for c in cases {
-            quoted.push(quote(c))
-            expected.push(clikit.str_json(render_outcome(c)))
-        }
-        let module = quote("$repo/tools/scripts/publish-manifest.ts")
-        let script = "import { extractCatalogs, renderPublishManifest } from $module;\nconst root = JSON.parse(${quote(MANIFEST_ROOT)});\nconst versions = JSON.parse(${quote(MANIFEST_VERSIONS_TS)});\nconst out = [${join(quoted, ", ")}].map((text) => { try { return renderPublishManifest(text, extractCatalogs(root), versions); } catch (error) { return `error: $${error.message}|$${error.hint}`; } });\nprocess.stdout.write(JSON.stringify(out));"
         provide { Child.Fixed(bun_env(t.path())) } {
-            let got = clikit.doc_of(bun_eval(t.path(), script)?)
-            let .List { items } = got else { fail clikit.fault("Error", "bun printed no list", "") }
-            assert items.len() == cases.len()
-            for i in 0..cases.len() {
-                if items[i] != expected[i] { std.sys.Stdio.eprintln("case $i\nTypeScript: ${canonical_json(items[i])}\n     Blood: ${canonical_json(expected[i])}") }
-                assert items[i] == expected[i]
+            let r = recording("publish-manifests")?
+            for text in manifest_cases() {
+                let expected = answer(mut r, quote(text), t.path(), "publish-manifest", [text.clone(), MANIFEST_ROOT, MANIFEST_VERSIONS_TS])?
+                let ours = render_outcome(text)
+                if ours != expected { std.sys.Stdio.eprintln("${quote(text)}\nTypeScript: ${quote(expected)}\n     Blood: ${quote(ours)}") }
+                assert ours == expected
             }
+            close_recording(r)?
         }
     }
 }

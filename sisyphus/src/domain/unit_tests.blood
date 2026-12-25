@@ -42,16 +42,6 @@ priv fn unit_repo(root: str, config: str) needs { std.sys.Fs, std.sys.Process, C
     let _ = tgit(root, ["commit", "-q", "-m", "init"])?
 }
 
-/// Asserts both CLIs give the same exit code and stdout for `args` in `root`.
-priv fn assert_unit_parity(root: str, args: [str]) needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Stdio, Child } fails { clikit.Fault } {
-    let mine = sis(root, args)?
-    let reference = ts_sis(root, args)?
-    if mine.code != reference.code || mine.stdout != reference.stdout {
-        std.sys.Stdio.eprintln("${join(args, " ")}\nTypeScript: ${run_line(reference)}\n     Blood: ${run_line(mine)}")
-    }
-    assert mine.code == reference.code && mine.stdout == reference.stdout
-}
-
 /// The workspace of `root` scanned with its configured units.
 priv fn unit_scan(root: str) -> Workspace needs { std.sys.Fs } fails { clikit.Fault } {
     let config = load_config(root)?
@@ -64,6 +54,7 @@ test "units: the scan adds one package per unit, named after its launcher, and k
         let t = std.r#test.TempDir.with_prefix("sis-units-scan")?
         defer std.r#test.TempDir.close_quiet(move t)
         provide { Child.Fixed(cli_env(t.path())) } {
+            let r = recording("units-scan")?
             let root = "${t.path()}/repo"
             unit_repo(root, unit_config(atlas_unit("")))?
             let w = unit_scan(root)?
@@ -79,7 +70,8 @@ test "units: the scan adds one package per unit, named after its launcher, and k
             assert filtered.names == ["@fixture/uses-atlas", UNIT_LAUNCHER]
             let plain = scan_workspace(root, "", false, [])?
             assert plain.names == ["@fixture/foo", "@fixture/uses-atlas"]
-            assert_unit_parity(root, ["check", "--json"])?
+            let _ = assert_recorded(mut r, root, ["check", "--json"])?
+            close_recording(r)?
         }
     }
 }
@@ -90,35 +82,38 @@ test "units: the scan refuses unreadable members and members owned twice as Type
         let t = std.r#test.TempDir.with_prefix("sis-units-refusals")?
         defer std.r#test.TempDir.close_quiet(move t)
         provide { Child.Fixed(cli_env(t.path())) } {
+            let r = recording("units-scan-refusals")?
             let missing = "${t.path()}/missing"
             unit_repo(missing, unit_config(atlas_unit("")))?
             std.sys.Fs.remove("$missing/$UNIT_LINUX_FILE")?
             let refused = sis(missing, ["check", "--json"])?
-            let reference = ts_sis(missing, ["check", "--json"])?
+            if is_live(r) { let _ = step(mut r, .TypeScript, missing, ["check", "--json"])? }
+            let reference = next_entry(mut r, "sis check --json")?
             let error: std.json.Value = field(stdout_doc(refused), "error") ?? std.json.Value.Null
-            let expected: std.json.Value = field(stdout_doc(reference), "error") ?? std.json.Value.Null
-            assert refused.code == reference.code && str_field(error, "message") == str_field(expected, "message") && str_field(error, "hint") == str_field(expected, "hint")
+            let expected: std.json.Value = field(recorded_doc(reference), "error") ?? std.json.Value.Null
+            assert reference.starts_with("exit ${refused.code}\n") && str_field(error, "message") == str_field(expected, "message") && str_field(error, "hint") == str_field(expected, "hint")
             assert str_field(error, "message") == "Release unit atlas member $UNIT_LINUX_FILE cannot be read"
             let unversioned = "${t.path()}/unversioned"
             unit_repo(unversioned, unit_config(atlas_unit("")))?
             put("$unversioned/$UNIT_DARWIN_FILE", "{ \"name\": ${quote(UNIT_DARWIN)} }\n")?
-            assert_unit_parity(unversioned, ["check", "--json"])?
+            let _ = assert_recorded(mut r, unversioned, ["check", "--json"])?
             let named = "${t.path()}/named"
             unit_repo(named, unit_config(atlas_unit("")))?
             put("$named/$UNIT_DARWIN_FILE", "{ \"name\": \"@fixture/foo\", \"version\": ${quote(UNIT_VERSION)} }\n")?
-            assert_unit_parity(named, ["check", "--json"])?
+            let _ = assert_recorded(mut r, named, ["check", "--json"])?
             let launcher = "${t.path()}/launcher"
             unit_repo(launcher, unit_config(atlas_unit("")))?
             put("$launcher/$UNIT_LAUNCHER_FILE", "{ \"name\": \"@fixture/uses-atlas\", \"version\": ${quote(UNIT_VERSION)} }\n")?
-            assert_unit_parity(launcher, ["check", "--json"])?
+            let _ = assert_recorded(mut r, launcher, ["check", "--json"])?
             let twice = "${t.path()}/twice"
             let second = "\"atlas-copy\": { \"root\": \"atlas\", \"members\": [${quote(UNIT_LINUX_FILE)}], \"versionFiles\": [], \"prebuilt\": { \"command\": [\"true\"], \"tarballs\": \"atlas/out\" } }"
             unit_repo(twice, unit_config("${atlas_unit("")}, $second"))?
-            assert_unit_parity(twice, ["check", "--json"])?
+            let _ = assert_recorded(mut r, twice, ["check", "--json"])?
             let file_owned = "${t.path()}/file-owned"
             let packages_unit = "\"pkgs\": { \"root\": \"packages\", \"members\": [\"packages/foo/package.json\"], \"versionFiles\": [], \"prebuilt\": { \"command\": [\"true\"], \"tarballs\": \"packages/out\" } }"
             unit_repo(file_owned, unit_config(packages_unit))?
-            assert_unit_parity(file_owned, ["check", "--json"])?
+            let _ = assert_recorded(mut r, file_owned, ["check", "--json"])?
+            close_recording(r)?
         }
     }
 }
@@ -129,6 +124,7 @@ test "units: commits under the root, changelogs, stones and dependents go throug
         let t = std.r#test.TempDir.with_prefix("sis-units-routing")?
         defer std.r#test.TempDir.close_quiet(move t)
         provide { Child.Fixed(cli_env(t.path())) } {
+            let r = recording("units-plan")?
             let root = "${t.path()}/repo"
             unit_repo(root, unit_config(atlas_unit("")))?
             let config = load_config(root)?
@@ -154,8 +150,9 @@ test "units: commits under the root, changelogs, stones and dependents go throug
             put_cli_stone(root, "0002-foo", "Fix foo", [], ["@fixture/foo"], [])?
             let _ = tgit(root, ["add", "-A"])?
             let _ = tgit(root, ["commit", "-q", "-m", "chore: add stones"])?
-            assert_unit_parity(root, ["roll", "--dry-run", "--json"])?
-            assert_unit_parity(root, ["roll", "--dry-run", "--json", "--no-changelog"])?
+            let _ = assert_recorded(mut r, root, ["roll", "--dry-run", "--json"])?
+            let _ = assert_recorded(mut r, root, ["roll", "--dry-run", "--json", "--no-changelog"])?
+            close_recording(r)?
         }
     }
 }
@@ -177,23 +174,21 @@ test "units: roll releases a unit locally with a tag per member, and blocks one 
         let t = std.r#test.TempDir.with_prefix("sis-units-roll")?
         defer std.r#test.TempDir.close_quiet(move t)
         provide { Child.Fixed(cli_env(t.path())) } {
+            let r = recording("units-roll-local")?
             let base = "${t.path()}/base"
             unit_repo(base, unit_config(atlas_unit("")))?
             put_cli_stone(base, "0001-atlas", "Ship atlas", [UNIT_LAUNCHER], [], [])?
             let _ = tgit(base, ["add", "-A"])?
             let _ = tgit(base, ["commit", "-q", "-m", "chore: add stone"])?
-            let ours = "${t.path()}/ours"
-            let theirs = "${t.path()}/theirs"
-            for dir in [ours.clone(), theirs.clone()] {
-                let _ = tgit(t.path(), ["clone", "-q", base.clone(), dir.clone()])?
-                init_repo(dir)?
+            let _ = assert_recorded(mut r, base, ["roll", "--dry-run", "--json", "--tags"])?
+            for side in sides(r) {
+                let root = "${t.path()}/${side_name(side)}"
+                let _ = tgit(t.path(), ["clone", "-q", base.clone(), root.clone()])?
+                init_repo(root)?
+                assert step(mut r, side, root, ["roll", "--yes", "--json", "--tags"])?.code == 0
+                settle(mut r, side, "the repository", normalised(unit_state(root)?, root))?
             }
-            assert_unit_parity(base, ["roll", "--dry-run", "--json", "--tags"])?
-            let mine = sis(ours, ["roll", "--yes", "--json", "--tags"])?
-            let reference = ts_sis(theirs, ["roll", "--yes", "--json", "--tags"])?
-            if mine.code != reference.code || masked_report(mine) != masked_report(reference) { std.sys.Stdio.eprintln("TypeScript: ${run_line(reference)}\n     Blood: ${run_line(mine)}") }
-            assert mine.code == 0 && reference.code == 0 && masked_report(mine) == masked_report(reference)
-            same_state(unit_state(ours)?, unit_state(theirs)?)
+            let ours = "${t.path()}/blood"
             for member in [UNIT_DARWIN, UNIT_LINUX, UNIT_LAUNCHER] {
                 assert tgit(ours, ["rev-parse", "refs/tags/$member@0.10.0"])? == tgit(ours, ["rev-parse", "HEAD"])?
             }
@@ -203,12 +198,11 @@ test "units: roll releases a unit locally with a tag per member, and blocks one 
             init_repo(drifted)?
             put("$drifted/$UNIT_LINUX_FILE", "{\n  \"name\": ${quote(UNIT_LINUX)},\n  \"version\": \"0.8.0\"\n}\n")?
             let _ = tgit(drifted, ["commit", "-q", "-am", "chore: drift"])?
-            assert_unit_parity(drifted, ["roll", "--dry-run", "--json"])?
+            let _ = assert_recorded(mut r, drifted, ["roll", "--dry-run", "--json"])?
             let blocked = sis(drifted, ["roll", "--dry-run", "--json"])?
             assert blocked.code == 1 && str_field(stdout_doc(blocked), "status") == "blocked"
-            let refused = sis(drifted, ["roll", "--yes", "--json"])?
-            let reference_refused = ts_sis(drifted, ["roll", "--yes", "--json"])?
-            assert refused.code == reference_refused.code && masked_report(refused) == masked_report(reference_refused)
+            let _ = assert_recorded(mut r, drifted, ["roll", "--yes", "--json"])?
+            close_recording(r)?
         }
     }
 }
@@ -219,17 +213,18 @@ test "units: version selects the launcher, refuses a platform member and maps co
         let t = std.r#test.TempDir.with_prefix("sis-units-version")?
         defer std.r#test.TempDir.close_quiet(move t)
         provide { Child.Fixed(cli_env(t.path())) } {
-            let root = "${t.path()}/repo"
+            let r = recording("units-version")?
+            let root = "${t.path()}/blood"
             unit_repo(root, unit_config(atlas_unit("")))?
-            assert_version_json(root, ["version", "--minor", UNIT_LAUNCHER, "--message", "feat: ship atlas", "--dry-run"])?
-            assert_version_json(root, ["version", "--patch", UNIT_LINUX, "--message", "fix: linux", "--dry-run"])?
-            assert_version_json(root, ["version", "--bump", "patch", "--all", "--message", "fix: all", "--dry-run"])?
-            let theirs = "${t.path()}/theirs"
-            let _ = tgit(t.path(), ["clone", "-q", root.clone(), theirs.clone()])?
-            let mine = sis(root, ["version", "--minor", UNIT_LAUNCHER, "--message", "feat: ship atlas", "--json"])?
-            let reference = ts_sis(theirs, ["version", "--minor", UNIT_LAUNCHER, "--message", "feat: ship atlas", "--json"])?
-            assert mine.code == 0 && reference.code == 0 && without_stone_ids(stdout_doc(mine)) == without_stone_ids(stdout_doc(reference))
-            assert saved_stones(root)? == saved_stones(theirs)?
+            let _ = assert_recorded_json(mut r, root, ["version", "--minor", UNIT_LAUNCHER, "--message", "feat: ship atlas", "--dry-run"])?
+            let _ = assert_recorded_json(mut r, root, ["version", "--patch", UNIT_LINUX, "--message", "fix: linux", "--dry-run"])?
+            let _ = assert_recorded_json(mut r, root, ["version", "--bump", "patch", "--all", "--message", "fix: all", "--dry-run"])?
+            if is_live(r) { let _ = tgit(t.path(), ["clone", "-q", root.clone(), "${t.path()}/typescript"])? }
+            for side in sides(r) {
+                let own_root = "${t.path()}/${side_name(side)}"
+                assert step(mut r, side, own_root, ["version", "--minor", UNIT_LAUNCHER, "--message", "feat: ship atlas", "--json"])?.code == 0
+                settle(mut r, side, "the stones", join(saved_stones(own_root)?, "\n"))?
+            }
             let commits = "${t.path()}/commits"
             let base = tgit(root, ["rev-parse", "HEAD"])?
             let _ = tgit(t.path(), ["clone", "-q", root.clone(), commits.clone()])?
@@ -240,8 +235,9 @@ test "units: version selects the launcher, refuses a platform member and maps co
             commit_file(commits, "atlas/src/main.blood", "fn main() { 1 }\n", "feat(atlas): add a flag")?
             commit_file(commits, "atlas/npm/atlas-linux-x64/README.md", "linux\n", "fix: document linux")?
             commit_file(commits, "packages/foo/src.ts", "export const foo = 1;\n", "fix: repair foo")?
-            assert_version_json(commits, ["version", "--from-commits", "--dry-run"])?
-            assert_version_json(commits, ["version", "--from-commits", "--dry-run", "--filter", "atlas"])?
+            let _ = assert_recorded_json(mut r, commits, ["version", "--from-commits", "--dry-run"])?
+            let _ = assert_recorded_json(mut r, commits, ["version", "--from-commits", "--dry-run", "--filter", "atlas"])?
+            close_recording(r)?
         }
     }
 }
@@ -252,6 +248,7 @@ test "units: roll --pr stages every unit file, and the prepared unit is checked 
         let t = std.r#test.TempDir.with_prefix("sis-units-pr")?
         defer std.r#test.TempDir.close_quiet(move t)
         provide { Child.Fixed(cli_env(t.path())) } {
+            let r = recording("units-publish-only-preview")?
             let root = "${t.path()}/repo"
             let remote = "${t.path()}/remote.git"
             unit_repo(root, unit_config(atlas_unit("")))?
@@ -274,7 +271,8 @@ test "units: roll --pr stages every unit file, and the prepared unit is checked 
             let prepared = load_prepared_release(root, load_config(root)?)?
             assert prepared.packages.len() == 1 && prepared.packages[0].pkg.name == UNIT_LAUNCHER && prepared.packages[0].pkg.version == UNIT_VERSION
             assert prepared.packages[0].new_version == .Some("0.10.0") && prepared.packages[0].pkg.unit is .Some(_)
-            assert_unit_parity(root, ["roll", "--publish-only", "--dry-run", "--json", "--tags"])?
+            let _ = assert_recorded(mut r, root, ["roll", "--publish-only", "--dry-run", "--json", "--tags"])?
+            close_recording(r)?
             put("$root/atlas/package.blood", "Package {\n    version: \"0.9.0\"\n}\n")?
             let _ = tgit(root, ["commit", "-q", "-am", "chore: drift"])?
             let f = fault_of(try load_prepared_release(root, load_config(root)?))

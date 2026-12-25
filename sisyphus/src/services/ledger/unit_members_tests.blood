@@ -87,13 +87,12 @@ priv fn complete_step(mut l: Ledger) needs { std.sys.Fs, std.sys.Process, std.sy
 }
 
 @timeout(ms: 300000)
-test "ledger: records a unit as its members in configured order with a tag and an npm operation each, and TypeScript loads it" {
+test "ledger: records a unit as its members in configured order with a tag and an npm operation each, as TypeScript does" {
     provide { std.sys.Host } {
         let t = std.r#test.TempDir.with_prefix("sis-ledger-unit")?
         defer std.r#test.TempDir.close_quiet(move t)
-        let repo = checkout_root()?
-        let (root, text) = provide { Child.Fixed(git_test_env()) } {
-            let r = unit_ledger_repo("${t.path()}/repo")?
+        provide { Child.Fixed(dated_env(t.path())), FixedWall(TEST_WALL_NS) } {
+            let r = unit_ledger_repo("${t.path()}/blood")?
             let own = own_process()?
             let s = publish_session(r, ReleaseOptions { changelog: false, npm: true, tags: true }, BuildConfig {}, own)
             let other = Bumped { pkg: Package { name: LEDGER_PKG, version: "1.0.0", file: LEDGER_PKG_FILE }, bump: .Patch, new_version: "1.0.1" }
@@ -118,36 +117,30 @@ test "ledger: records a unit as its members in configured order with a tag and a
                 operations.push(e.0.clone())
             }
             assert operations == [UNIT_DARWIN, UNIT_LAUNCHER, LEDGER_PKG]
-            (r, file_text(ledger_active_path(s.ledger)))
-        }
-        provide { Child.Fixed(bun_env(t.path())) } {
-            let script = "${ts_ledger_import(repo, "ReleaseLedger", "index.ts")}const l = await ReleaseLedger.loadActive(process.cwd());\nprocess.stdout.write(JSON.stringify(l.data, null, 2));"
-            assert bun_eval(root, script)? == js_trim(text)
+            let recorded = recording("ledger-unit")?
+            let theirs = if is_live(recorded) { unit_ledger_repo("${t.path()}/typescript")? } else { "" }
+            let expected = answer(mut recorded, "created with a unit", theirs, "ledger", ["unit"])?
+            let text = file_text(ledger_active_path(s.ledger))
+            if numbered_hashes(text) != numbered_hashes(expected) { std.sys.Stdio.eprintln("--- TypeScript\n$expected\n--- Blood\n$text") }
+            assert numbered_hashes(text) == numbered_hashes(expected)
+            close_recording(recorded)?
+            let other_root = unit_ledger_repo("${t.path()}/planted")?
+            plant_ledger(other_root, expected)?
+            let loaded = active_ledger(other_root, own, true)?.value
+            assert loaded.packages[0].released_by == .Some(UNIT_LAUNCHER) && loaded.packages[2].released_by.is_none()
+            assert ledger_text(loaded) == expected
         }
     }
 }
 
 @timeout(ms: 300000)
-test "ledger: the Blood code loads a unit ledger the TypeScript code wrote with the same text, and one without units has no releasedBy" {
+test "ledger: a ledger without units has no releasedBy" {
     provide { std.sys.Host } {
-        let t = std.r#test.TempDir.with_prefix("sis-ledger-unit-interop")?
-        defer std.r#test.TempDir.close_quiet(move t)
-        let repo = checkout_root()?
-        let root = provide { Child.Fixed(git_test_env()) } { unit_ledger_repo("${t.path()}/repo")? }
-        let packages: Vec<str> = []
-        for m in [(UNIT_DARWIN, UNIT_DARWIN_FILE, ", releasedBy: ${quote(UNIT_LAUNCHER)}"), (UNIT_LAUNCHER, UNIT_LAUNCHER_FILE, "")] {
-            packages.push("{ file: ${quote(m.1)}, isPrivate: false, name: ${quote(m.0)}, newVersion: \"0.9.1\", version: \"0.9.0\"${m.2} }")
-        }
-        let input = "{ options: { changelog: false, createRelease: true, dryRun: false, npm: true, npmTag: \"latest\", publishOnly: false, push: false, tags: true }, packages: [${join(packages, ", ")}], stones: [{ id: \"0001-release\", message: \"ship it\", patch: [${quote(UNIT_LAUNCHER)}] }] }"
-        let create = "${ts_ledger_import(repo, "ReleaseLedger", "index.ts")}const l = await ReleaseLedger.create($input, process.cwd());\nconsole.log(l.id);"
-        let id = provide { Child.Fixed(bun_env(t.path())) } { bun_eval(root, create)? }
         provide { Child.Fixed(git_test_env()) } {
-            let own = own_process()?
-            let l = active_ledger(root, own, true)?
-            assert l.value.id == id && l.value.packages[0].released_by == .Some(UNIT_LAUNCHER) && l.value.packages[1].released_by.is_none()
-            assert ledger_text(l.value) == file_text(ledger_active_path(l))
-            let plain = unit_ledger_repo("${t.path()}/plain")?
-            let without = new_ledger(ledger_input(false, false, false), plain, own)?
+            let t = std.r#test.TempDir.with_prefix("sis-ledger-unit-plain")?
+            defer std.r#test.TempDir.close_quiet(move t)
+            let plain = unit_ledger_repo(t.path())?
+            let without = new_ledger(ledger_input(false, false, false), plain, own_process()?)?
             assert !file_text(ledger_active_path(without)).contains("releasedBy")
         }
     }

@@ -20,13 +20,13 @@ test "publish: collects the release-owned paths sorted, de-duplicated and pinned
             let s = publish_session(root, ReleaseOptions {}, BuildConfig {}, own)
             let twice = release_packages()
             twice.push(release_bump(PUBLIC_PKG, PUBLIC_DIR, false))
-            assert owned_outcome(mut s, twice, release_stones()) == "ok: .sisyphus/config.json,.sisyphus/stones/0001-release.json,packages/private/CHANGELOG.md,packages/private/package.json,packages/public/CHANGELOG.md,packages/public/package.json"
-            assert owned_outcome(mut s, release_packages(), release_stones()) == "ok: .sisyphus/config.json,.sisyphus/stones/0001-release.json,packages/private/CHANGELOG.md,packages/private/package.json,packages/public/CHANGELOG.md,packages/public/package.json"
+            assert owned_outcome(mut s, twice, release_stones()) == "ok: .sisyphus/config.json,.sisyphus/stones/0001-release.json,packages/internal/CHANGELOG.md,packages/internal/package.json,packages/public/CHANGELOG.md,packages/public/package.json"
+            assert owned_outcome(mut s, release_packages(), release_stones()) == "ok: .sisyphus/config.json,.sisyphus/stones/0001-release.json,packages/internal/CHANGELOG.md,packages/internal/package.json,packages/public/CHANGELOG.md,packages/public/package.json"
             assert owned_outcome(mut s, [release_bump(PUBLIC_PKG, PUBLIC_DIR, false)], release_stones()) == "Release paths changed"
             let plain = publish_session(root, ReleaseOptions { changelog: false }, BuildConfig {}, own)
             plain.config.stones_path = .Some("release/stones")
             plain.config.changelog.root = true
-            assert owned_outcome(mut plain, release_packages(), release_stones()) == "ok: .sisyphus/config.json,packages/private/package.json,packages/public/package.json,release/stones/0001-release.json"
+            assert owned_outcome(mut plain, release_packages(), release_stones()) == "ok: .sisyphus/config.json,packages/internal/package.json,packages/public/package.json,release/stones/0001-release.json"
         }
     }
 }

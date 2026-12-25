@@ -171,9 +171,6 @@ test "summary: the release PR body and commit message match the TypeScript text 
     provide { std.sys.Host } {
         let t = std.r#test.TempDir.with_prefix("sis-summary-interop")?
         defer std.r#test.TempDir.close_quiet(move t)
-        let repo = checkout_root()?
-        let input = "${t.path()}/input.json"
-        put(input, pr_fixture_json())?
         let doc = clikit.doc_of(pr_fixture_json())
         let packages = released_from_json(doc)?
         let stones = stones_from_json(doc)?
@@ -184,14 +181,13 @@ test "summary: the release PR body and commit message match the TypeScript text 
             source_base: "main",
             source_commit: "fedcba9876543210fedcba9876543210fedcba98",
         }
-        let src = "$repo/packages/sisyphus/src"
-        let script = "import { Package, Stone } from ${quote("$src/domain")};\nimport { buildReleaseCommitMessage, buildReleasePrBody } from ${quote("$src/commands/roll-pr-body.ts")};\nimport { SISYPHUS_DEFAULT_CONFIG } from ${quote("$src/constants.ts")};\nconst input = JSON.parse(await Bun.file(${quote(input)}).text());\nconst stones = input.stones.map((s) => Stone.fromJson(s));\nconst packages = input.packages.map((p) => new Package({ bump: p.bump, file: `packages/$${p.name}/package.json`, isPrivate: p.isPrivate, name: p.name, newVersion: p.newVersion, version: p.version, workspaceDependencies: p.deps }));\nconst context = { carried: input.carried, release: input.release, sections: SISYPHUS_DEFAULT_CONFIG.changelog.sections, source: input.source };\nconsole.log(JSON.stringify({ body: buildReleasePrBody(packages, stones, context), message: buildReleaseCommitMessage(packages, stones, context) }));"
         provide { Child.Fixed(bun_env(t.path())) } {
-            let expected = clikit.doc_of(bun_eval(t.path(), script)?)
+            let r = recording("release-pr-texts")?
             let body = release_pr_body(packages, stones, context)
             let message = release_commit_message(packages, stones, context)
-            assert body == str_field(expected, "body")
-            assert message == str_field(expected, "message")
+            assert body == answer(mut r, "the body of the release pull request", t.path(), "summary-body", [pr_fixture_json()])?
+            assert message == answer(mut r, "the message of the release commit", t.path(), "summary-message", [pr_fixture_json()])?
+            close_recording(r)?
             assert body.contains("| `@app/tools` (private) | 0.1.0 → 0.1.1 | dependency | updated @app/cli |")
             assert body.contains("| `@app/docs` | 0.0.1 → 0.0.2 | none |")
         }

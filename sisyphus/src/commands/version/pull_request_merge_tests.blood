@@ -73,6 +73,7 @@ test "cli: version --from-pr reads every merge shape and selection as TypeScript
         defer std.r#test.TempDir.close_quiet(move t)
         let f = provider_fakes(t.path(), "exit 1")?
         provide { Child.Fixed(pr_cli_env(f, t.path())) } {
+            let r = recording("version-from-pr-merges")?
             let root = "${t.path()}/repo"
             let s = merge_repo(root)?
             let files = "[[{\"filename\": \"packages/a/x.ts\", \"status\": \"modified\"}]]"
@@ -109,7 +110,7 @@ test "cli: version --from-pr reads every merge shape and selection as TypeScript
                 ["version", "--from-pr", "--url", "$url/30", "--dry-run"],
             ]
             for args in cases {
-                assert_version_json(root, args)?
+                let _ = assert_recorded_json(mut r, root, args)?
             }
             let seen: Vec<str> = []
             for args in cases {
@@ -130,6 +131,7 @@ test "cli: version --from-pr reads every merge shape and selection as TypeScript
             let rework = stdout_doc(sis(root, ["version", "--from-pr", "--url", "$url/24", "--dry-run", "--json"])?)
             assert field(field(rework, "stone") ?? std.json.Value.Null, "major") is .Some(_)
             assert saved_stones(root)?.is_empty()
+            close_recording(r)?
         }
     }
 }

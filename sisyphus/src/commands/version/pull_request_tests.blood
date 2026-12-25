@@ -57,6 +57,7 @@ test "cli: version --from-pr reads pull requests as TypeScript does" {
         defer std.r#test.TempDir.close_quiet(move t)
         let f = provider_fakes(t.path(), "exit 1")?
         provide { Child.Fixed(pr_cli_env(f, t.path())) } {
+            let r = recording("version-from-pr")?
             let root = "${t.path()}/repo"
             let squash = pr_repo(root)?
             pr_answers(f, squash)?
@@ -76,7 +77,7 @@ test "cli: version --from-pr reads pull requests as TypeScript does" {
                 ["version", "--from-pr", "--url", "not a url"],
             ]
             for args in cases {
-                assert_version_json(root, args)?
+                let _ = assert_recorded_json(mut r, root, args)?
             }
             let seen: Vec<str> = []
             for i in [0u64, 3, 4, 5, 7, 8, 9] {
@@ -88,9 +89,10 @@ test "cli: version --from-pr reads pull requests as TypeScript does" {
             }
             assert join(seen, " / ") == "dry-run / dry-run / skipped / skipped / skipped / Cannot determine the bump type of this pull request / PR URL does not match this repository"
             let _ = tgit(root, ["checkout", "-q", "feature"])?
-            assert_version_json(root, ["version", "--from-pr", "--dry-run"])?
+            let _ = assert_recorded_json(mut r, root, ["version", "--from-pr", "--dry-run"])?
             let _ = tgit(root, ["checkout", "-q", "main"])?
             assert saved_stones(root)?.is_empty()
+            close_recording(r)?
         }
     }
 }
@@ -102,20 +104,23 @@ test "cli: version --from-pr writes the stone TypeScript writes" {
         defer std.r#test.TempDir.close_quiet(move t)
         let f = provider_fakes(t.path(), "exit 1")?
         provide { Child.Fixed(pr_cli_env(f, t.path())) } {
-            let ours = "${t.path()}/ours"
-            let theirs = "${t.path()}/theirs"
+            let r = recording("version-from-pr-write")?
+            let ours = "${t.path()}/blood"
             let squash = pr_repo(ours)?
-            let _ = tgit(t.path(), ["clone", "-q", ours.clone(), theirs.clone()])?
-            let _ = tgit(theirs, ["remote", "set-url", "origin", "https://github.com/acme/tools.git"])?
-            let _ = tgit(theirs, ["branch", "-q", "feature", "origin/feature"])?
             pr_answers(f, squash)?
-            let args: Vec<str> = ["version", "--from-pr", "--url", "https://github.com/acme/tools/pull/7", "--yes", "--json"]
-            let a = sis(ours, args)?
-            let b = ts_sis(theirs, args)?
-            assert a.code == 0 && b.code == 0
-            assert without_keys(stdout_doc(a), ["stoneId"]) == without_keys(stdout_doc(b), ["stoneId"])
-            assert str_field(stdout_doc(a), "stoneId").starts_with("0001-")
-            assert saved_stones(ours)? == saved_stones(theirs)?
+            if is_live(r) {
+                let theirs = "${t.path()}/typescript"
+                let _ = tgit(t.path(), ["clone", "-q", ours.clone(), theirs.clone()])?
+                let _ = tgit(theirs, ["remote", "set-url", "origin", "https://github.com/acme/tools.git"])?
+                let _ = tgit(theirs, ["branch", "-q", "feature", "origin/feature"])?
+            }
+            for side in sides(r) {
+                let root = "${t.path()}/${side_name(side)}"
+                let made = step(mut r, side, root, ["version", "--from-pr", "--url", "https://github.com/acme/tools/pull/7", "--yes", "--json"])?
+                assert made.code == 0 && str_field(stdout_doc(made), "stoneId").starts_with("0001-")
+                settle(mut r, side, "the stones", normalised(join(saved_stones(root)?, "\n"), root))?
+            }
+            close_recording(r)?
             assert saved_stones(ours)?.len() == 1
         }
     }

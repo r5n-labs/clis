@@ -1,0 +1,336 @@
+=== sis roll --dry-run --json --tags
+exit 0
+{
+  "baseCommit": null,
+  "command": "roll",
+  "mode": "dry-run",
+  "operations": {
+    "npmTag": "latest",
+    "providerReleases": false,
+    "pushed": false
+  },
+  "packages": [
+    {
+      "integrity": null,
+      "name": "@fixture/atlas-darwin-arm64",
+      "newVersion": "0.10.0",
+      "oldVersion": "0.9.0",
+      "private": false,
+      "published": false,
+      "registry": null,
+      "tag": null,
+      "visible": null
+    },
+    {
+      "integrity": null,
+      "name": "@fixture/atlas-linux-x64",
+      "newVersion": "0.10.0",
+      "oldVersion": "0.9.0",
+      "private": false,
+      "published": false,
+      "registry": null,
+      "tag": null,
+      "visible": null
+    },
+    {
+      "integrity": null,
+      "name": "@fixture/atlas",
+      "newVersion": "0.10.0",
+      "oldVersion": "0.9.0",
+      "private": false,
+      "published": false,
+      "registry": null,
+      "tag": null,
+      "visible": null
+    }
+  ],
+  "published": false,
+  "publishedPackages": [],
+  "releaseCommit": null,
+  "releaseId": null,
+  "schemaVersion": 1,
+  "status": "planned",
+  "stones": [
+    "0001-atlas"
+  ],
+  "tags": [
+    "@fixture/atlas-darwin-arm64@0.10.0",
+    "@fixture/atlas-linux-x64@0.10.0",
+    "@fixture/atlas@0.10.0"
+  ],
+  "warnings": [],
+  "changelogs": [
+    {
+      "entry": "## ✨ 0.10.0 (<date>)\n\n### 🪨 Ship atlas\n\n",
+      "file": "atlas/CHANGELOG.md"
+    }
+  ]
+}
+
+=== sis roll --yes --json --tags
+exit 0
+{
+  "baseCommit": null,
+  "command": "roll",
+  "mode": "release",
+  "operations": {
+    "npmTag": "latest",
+    "providerReleases": false,
+    "pushed": false
+  },
+  "packages": [
+    {
+      "integrity": null,
+      "name": "@fixture/atlas-darwin-arm64",
+      "newVersion": "0.10.0",
+      "oldVersion": "0.9.0",
+      "private": false,
+      "published": false,
+      "registry": null,
+      "tag": null,
+      "visible": null
+    },
+    {
+      "integrity": null,
+      "name": "@fixture/atlas-linux-x64",
+      "newVersion": "0.10.0",
+      "oldVersion": "0.9.0",
+      "private": false,
+      "published": false,
+      "registry": null,
+      "tag": null,
+      "visible": null
+    },
+    {
+      "integrity": null,
+      "name": "@fixture/atlas",
+      "newVersion": "0.10.0",
+      "oldVersion": "0.9.0",
+      "private": false,
+      "published": false,
+      "registry": null,
+      "tag": null,
+      "visible": null
+    }
+  ],
+  "published": false,
+  "publishedPackages": [],
+  "releaseCommit": "<hash 1>",
+  "releaseId": null,
+  "schemaVersion": 1,
+  "status": "completed",
+  "stones": [
+    "0001-atlas"
+  ],
+  "tags": [
+    "@fixture/atlas-darwin-arm64@0.10.0",
+    "@fixture/atlas-linux-x64@0.10.0",
+    "@fixture/atlas@0.10.0"
+  ],
+  "warnings": []
+}
+
+=== the repository
+chore(release): @fixture/atlas@0.10.0
+- @fixture/atlas@0.10.0
+
+Other changes
+- Ship atlas [atlas]
+
+chore: add stone
+
+init
+--
+@fixture/atlas-darwin-arm64@0.10.0
+@fixture/atlas-linux-x64@0.10.0
+@fixture/atlas@0.10.0
+--
+{
+  "name": "@fixture/atlas-darwin-arm64",
+  "os": ["darwin"],
+  "version": "0.10.0"
+}
+
+--
+{
+  "name": "@fixture/atlas-linux-x64",
+  "os": ["linux"],
+  "private": false,
+  "version": "0.10.0"
+}
+
+--
+{
+  "name": "@fixture/atlas",
+  "optionalDependencies": {
+    "@fixture/atlas-darwin-arm64": "0.10.0",
+    "@fixture/atlas-linux-x64": "0.10.0"
+  },
+  "version": "0.10.0"
+}
+
+--
+Package {
+    version: "0.10.0"
+}
+
+--
+{
+  "dependencies": {
+    "@fixture/atlas": "workspace:*"
+  },
+  "name": "@fixture/uses-atlas",
+  "private": true,
+  "version": "1.0.0"
+}
+
+--
+# @fixture/atlas
+
+## ✨ 0.10.0 (<date>)
+
+### 🪨 Ship atlas
+
+
+
+--
+
+--
+
+--
+.sisyphus/config.json
+=== sis roll --dry-run --json
+exit 1
+{
+  "baseCommit": null,
+  "command": "roll",
+  "mode": "dry-run",
+  "operations": {
+    "npmTag": "latest",
+    "providerReleases": false,
+    "pushed": false
+  },
+  "packages": [
+    {
+      "integrity": null,
+      "name": "@fixture/atlas-darwin-arm64",
+      "newVersion": "0.10.0",
+      "oldVersion": "0.9.0",
+      "private": false,
+      "published": false,
+      "registry": null,
+      "tag": null,
+      "visible": null
+    },
+    {
+      "integrity": null,
+      "name": "@fixture/atlas-linux-x64",
+      "newVersion": "0.10.0",
+      "oldVersion": "0.9.0",
+      "private": false,
+      "published": false,
+      "registry": null,
+      "tag": null,
+      "visible": null
+    },
+    {
+      "integrity": null,
+      "name": "@fixture/atlas",
+      "newVersion": "0.10.0",
+      "oldVersion": "0.9.0",
+      "private": false,
+      "published": false,
+      "registry": null,
+      "tag": null,
+      "visible": null
+    }
+  ],
+  "published": false,
+  "publishedPackages": [],
+  "releaseCommit": null,
+  "releaseId": null,
+  "schemaVersion": 1,
+  "status": "blocked",
+  "stones": [
+    "0001-atlas"
+  ],
+  "tags": [],
+  "warnings": [],
+  "blockers": [
+    {
+      "hint": "Set every member, pin between members and version file of atlas to 0.9.0, then release again",
+      "message": "Release unit atlas is not in lockstep at 0.9.0: atlas/npm/atlas-linux-x64/package.json version is 0.8.0"
+    }
+  ],
+  "changelogs": [
+    {
+      "entry": "## ✨ 0.10.0 (<date>)\n\n### 🪨 Ship atlas\n\n",
+      "file": "atlas/CHANGELOG.md"
+    }
+  ]
+}
+
+=== sis roll --yes --json
+exit 1
+{
+  "baseCommit": null,
+  "command": "roll",
+  "mode": "release",
+  "operations": {
+    "npmTag": "latest",
+    "providerReleases": false,
+    "pushed": false
+  },
+  "packages": [
+    {
+      "integrity": null,
+      "name": "@fixture/atlas-darwin-arm64",
+      "newVersion": "0.10.0",
+      "oldVersion": "0.9.0",
+      "private": false,
+      "published": false,
+      "registry": null,
+      "tag": null,
+      "visible": null
+    },
+    {
+      "integrity": null,
+      "name": "@fixture/atlas-linux-x64",
+      "newVersion": "0.10.0",
+      "oldVersion": "0.9.0",
+      "private": false,
+      "published": false,
+      "registry": null,
+      "tag": null,
+      "visible": null
+    },
+    {
+      "integrity": null,
+      "name": "@fixture/atlas",
+      "newVersion": "0.10.0",
+      "oldVersion": "0.9.0",
+      "private": false,
+      "published": false,
+      "registry": null,
+      "tag": null,
+      "visible": null
+    }
+  ],
+  "published": false,
+  "publishedPackages": [],
+  "releaseCommit": null,
+  "releaseId": null,
+  "schemaVersion": 1,
+  "status": "failed",
+  "stones": [
+    "0001-atlas"
+  ],
+  "tags": [],
+  "warnings": [],
+  "error": {
+    "_tag": "ReleaseUnitVersionMismatch",
+    "hint": "Set every member, pin between members and version file of atlas to 0.9.0, then release again",
+    "message": "Release unit atlas is not in lockstep at 0.9.0: atlas/npm/atlas-linux-x64/package.json version is 0.8.0"
+  }
+}
+

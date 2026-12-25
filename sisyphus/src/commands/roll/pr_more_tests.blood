@@ -263,22 +263,28 @@ test "rollpr: fetches and pushes without prompting when the run cannot ask for c
     }
 }
 
-test "rollpr: the TypeScript version loads the release that the Blood flow pushed" {
+test "rollpr: the release branch holds what TypeScript pushes, and either release loads" {
     provide { std.sys.Host } {
         let t = std.r#test.TempDir.with_prefix("sis-pr-interop")?
         defer std.r#test.TempDir.close_quiet(move t)
-        let repo = checkout_root()?
-        let root = provide { Child.Fixed(git_test_env()) } {
-            let r = pr_fixture(t.path())?
-            let result = result_of(run_pr(r, "${t.path()}/calls", false, .None, true))
+        provide { Child.Fixed(dated_env(t.path())) } {
+            let r = recording("release-branch")?
+            let theirs: Vec<(str, str)> = []
+            if is_live(r) {
+                let root = pr_fixture("${t.path()}/typescript")?
+                assert reference_text(r, root, "release-pr", [])?.ends_with("\ncreated")
+                theirs = tree_texts(root, RELEASE_BRANCH)?
+            }
+            let recorded = recorded_tree(mut r, theirs)?
+            let root = pr_fixture("${t.path()}/blood")?
+            let result = provide { FixedWall(TEST_WALL_NS) } { result_of(run_pr(root, "${t.path()}/calls", false, .None, true)) }
             assert result.status == "created"
-            let _ = tgit(r, ["checkout", "-q", RELEASE_BRANCH])?
-            r
-        }
-        provide { Child.Fixed(bun_env(t.path())) } {
-            let src = "$repo/packages/sisyphus/src"
-            let script = "import { loadPreparedRelease } from ${quote("$src/services/prepared-release.ts")};\nimport { createSisyphusConfig } from ${quote("$src/commands/config.ts")};\nconst p = await loadPreparedRelease(createSisyphusConfig(\".sisyphus/config.json\"));\nconsole.log(p.packages.map((pkg) => `$${pkg.name}@$${pkg.version}->$${pkg.newVersion}`).join(\",\"), p.stones.map((s) => s.id).join(\",\"));"
-            assert bun_eval(root, script)? == "$PR_PACKAGE@1.0.0->1.0.1 0001-testtest"
+            assert_same_tree(tree_texts(root, RELEASE_BRANCH)?, recorded)
+            let _ = tgit(root, ["checkout", "-q", RELEASE_BRANCH])?
+            for repo in [root, planted_repo("${t.path()}/planted", recorded)?] {
+                assert_prepared(r, repo, "$PR_PACKAGE@1.0.0->1.0.1 0001-testtest")?
+            }
+            close_recording(r)?
         }
     }
 }

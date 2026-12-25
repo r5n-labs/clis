@@ -20,6 +20,7 @@ test "units: the config parses and refuses units as config.ts does" {
         let t = std.r#test.TempDir.with_prefix("sis-units-config")?
         defer std.r#test.TempDir.close_quiet(move t)
         provide { Child.Fixed(cli_env(t.path())) } {
+            let r = recording("units-config-refusals")?
             let root = "${t.path()}/repo"
             unit_repo(root, unit_config(atlas_unit("")))?
             let prebuilt_with = "{ \"command\": [\"sh\", \"atlas/scripts/pack.sh\"], \"tarballs\": \"atlas/.build/npm/tarballs\", \"outputs\": [\"atlas/.build/**\"] }"
@@ -53,8 +54,9 @@ test "units: the config parses and refuses units as config.ts does" {
             ]
             for config in cases {
                 put("$root/.sisyphus/config.json", config)?
-                assert_unit_parity(root, ["check", "--json"])?
+                let _ = assert_recorded(mut r, root, ["check", "--json"])?
             }
+            close_recording(r)?
             put("$root/.sisyphus/config.json", unit_config(unit_with("prebuilt", prebuilt_with)))?
             let config = load_config(root)?
             assert config.units.len() == 1 && config.units[0].1.prebuilt.outputs == .Some(["atlas/.build/**"])

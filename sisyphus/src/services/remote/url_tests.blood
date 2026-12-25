@@ -25,7 +25,7 @@ priv fn canonical_url_cases() -> Vec<(str, str)> {
         ("git+ssh://git@github.com:22/o/r", "git+ssh://git@github.com:22/o/r"),
         ("ssh://hö/r", "ssh://h%C3%B6/r"),
         ("git://Example.com/x", "git://Example.com/x"),
-        ("file:///tmp/a/../b/r.git", "file:///tmp/b/r.git"),
+        ("file:///opt/a/../b/r.git", "file:///opt/b/r.git"),
         ("file://localhost/srv/r.git", "file:///srv/r.git"),
         ("custom:opaque", "custom:opaque"),
         ("host:/abs", "host:/abs"),
@@ -66,32 +66,24 @@ test "push: computes the canonical URL of a push remote as URL.href, the scp pat
 @timeout(ms: 300000)
 test "push: matches the TypeScript canonical URL for every case" {
     provide { std.sys.Host } {
-        provide { Child.Fixed(git_test_env()) } {
-            let t = std.r#test.TempDir.with_prefix("sis-url")?
-            defer std.r#test.TempDir.close_quiet(move t)
-            let repo = checkout_root()?
+        let t = std.r#test.TempDir.with_prefix("sis-url")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        provide { Child.Fixed(bun_env(t.path())) } {
+            let r = recording("remote-urls")?
             let raws: Vec<str> = []
             for c in canonical_url_cases() {
-                raws.push(quote(c.0))
+                raws.push(c.0.clone())
             }
             for raw in credential_url_cases() {
-                raws.push(quote(raw))
+                raws.push(raw.clone())
             }
-            let module = quote("$repo/packages/sisyphus/src/services/release/remote-url.ts")
-            let script = "const { resolveRemoteDestination } = await import($module);\nconst out = [];\nfor (const raw of [${join(raws, ", ")}]) {\n  try { out.push((await resolveRemoteDestination(raw, async () => ${quote(URL_ROOT)})).canonicalUrl); }\n  catch (error) { out.push(`ERR:$${error.message}`); }\n}\nconsole.log(out.join(\"\\n\"));\n"
-            let printed = bun_eval(t.path(), script)?
-            let expected = printed.split("\n")
-            let index: u64 = 0
-            for c in canonical_url_cases() {
-                let got = canonical_outcome(c.0)
-                if got != expected[index] { fail clikit.fault("Mismatch", "${c.0}: TypeScript ${expected[index]}, Blood $got", "") }
-                index = index + 1
+            let expected = answer(mut r, "canonical URLs against $URL_ROOT", t.path(), "canonical-urls", [std.json.encode(jstrs(raws)), URL_ROOT])?.split("\n")
+            assert expected.len() == raws.len()
+            for i in 0..raws.len() {
+                let got = "${raws[i]} -> ${canonical_outcome(raws[i])}"
+                if got != expected[i] { fail clikit.fault("Mismatch", "TypeScript: ${expected[i]}\n     Blood: $got", "") }
             }
-            for raw in credential_url_cases() {
-                let got = canonical_outcome(raw)
-                if got != expected[index] { fail clikit.fault("Mismatch", "$raw: TypeScript ${expected[index]}, Blood $got", "") }
-                index = index + 1
-            }
+            close_recording(r)?
         }
     }
 }
