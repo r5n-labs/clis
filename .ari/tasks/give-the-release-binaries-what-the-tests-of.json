@@ -3,7 +3,111 @@
   "attempts": 0,
   "base": "aab969e8932d670f79992c61052b82cc6758615f",
   "contractHash": "d751219c955833cd9217e7850a07b7b6085b16897a571b36753170ea13b09ecb",
-  "evidence": [],
+  "evidence": [
+    {
+      "at": "2026-12-25T19:24:43.897Z",
+      "gates": [
+        {
+          "checks": [],
+          "details": [],
+          "gate": "criteria",
+          "ok": true,
+          "summary": "1 criterion bound to existing checks"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun test tools/scripts --parallel=4 --timeout 60000",
+              "durationMs": 71182,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "tools",
+              "ok": true,
+              "outputSha256": "009f0a73b0d73d66b0d339793827d908c3f7d37138b6240d05384c11af349cc9",
+              "outputTail": "bun test v1.5.0 (9749a871a) 4x PARALLEL\n\ntools/scripts/package-artifact.test.ts:\n$ bun prepare.ts\n$ bun prepare.ts\nerror: script \"package:prepare\" exited with code 1\n$ bun prepare.ts\nerror: script \"package:prepare\" exited with code 1\n$ bun prepare.ts\n$ bun prepare.ts\n$ bun prepare.ts\n$ bun prepare.ts\n$ bun prepare.ts\n\n 328 pass\n 0 fail\n 1127 expect() calls\nRan 328 tests across 23 files. [71.16s]",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "checks",
+          "ok": true,
+          "summary": "1 of 1 check passed"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun check",
+              "durationMs": 300,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[0]",
+              "ok": true,
+              "outputSha256": "7720dda8fe9f237db6bcb32bcedef3fe2c763237be6d39e263f6ed78666df606",
+              "outputTail": "note: tsconfig.json has no files of its own. Checked the projects it references, like tsc -b.\n✓ No type errors in 1,372 files across 5 projects [260.26ms]",
+              "timedOut": false
+            },
+            {
+              "command": "bun biome check",
+              "durationMs": 1197,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[1]",
+              "ok": true,
+              "outputSha256": "f40f0094d3e391c5371849ebf884471c412f783e7f5505d68cad2bee393ac0dc",
+              "outputTail": "Checked 1341 files in 991ms. No fixes applied.",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "invariants",
+          "ok": true,
+          "summary": "2 of 2 invariants passed"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "3 changed files inside the scope"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "locked",
+          "ok": true,
+          "summary": "332 locked files unchanged"
+        }
+      ],
+      "stage": "implement",
+      "testHashes": {
+        "tools/scripts/argus-config.test.ts": "0b33ebe78762ab6d9ae68f2b73b18d540e56a6a816deb6a5af7b0b3f5ffb82cb",
+        "tools/scripts/biome-rules.test.ts": "098002b6aaf03b9f2bf6775b62a669c194c5e3aa2bd4919e17c43f7763f2c563",
+        "tools/scripts/blood-install.test.ts": "e7692bc1296e0a4eded4722aadd9301f2db54dc3b39dddf651adab5b959f41da",
+        "tools/scripts/blood-packaging.test.ts": "b6bc9f78ed3139d6531301355bc6b4abf07ae38420d5abfbd9e1a5484231ee9c",
+        "tools/scripts/check-file-size.test.ts": "26fe698fe92ec02df953f928bc1115bd9ee40d46727635226e6069d41f805c03",
+        "tools/scripts/npm-access.test.ts": "1945b451014d76c0303a1dbe31d4b37b8a1ad19e560b695f2ba95416f6351438",
+        "tools/scripts/npm-bootstrap-placeholder.test.ts": "b1f1ddde8fe4e71eb68d1165fa32a8073893032da7b60aab48cb1ef8aa81dbce",
+        "tools/scripts/npm-pack-output.test.ts": "599bd259da660a43d17b34a746e1d66f40418b3bcd700c480c6a2b2e34f94b67",
+        "tools/scripts/package-artifact.test.ts": "d55d0b5e516a14f527aebe0692176dd7a1a685e5ffda7a41473c72cd96d74976",
+        "tools/scripts/package-manifests.test.ts": "b9ac994b8da07f1bef2572875c232e09abfd8001ee45377eeb75ecd97305ace2",
+        "tools/scripts/path-escape.test.ts": "f171a5bc7566ec9aca82a590641f2424707032db8eab4a77104264c95ad6a993",
+        "tools/scripts/publish-artifact.test.ts": "b15fe09b5e5539eea03db47e48755617b3e6162d47a8eef11f189027355f1528",
+        "tools/scripts/publish-manifest.test.ts": "b8b5aebcaea17ffbfad31f4263c3ba00b5d9c6b8e62a0ef108d2b2e8b725dd8b",
+        "tools/scripts/publish-package.test.ts": "872d4a39dee2c1ab91398bc17ea5c888856bc9b9e7a1a9dd917f08b5351d32fb",
+        "tools/scripts/release-units.test.ts": "9d03782c92042a88ed2bf05214acc5553fe9e10c833c6419f5ae6ead9fad0398",
+        "tools/scripts/release-workflow-ledger.test.ts": "dbe7a14dc7fbee00ff09456aa8bfb8253e93fa4afc32239bf1217b6eb24d2d09",
+        "tools/scripts/release-workflow-units.test.ts": "58d4d19c6621db9d62fca683055d6985ce549ef32e18f4ac3f1d29ad188b2473",
+        "tools/scripts/repository-guide.test.ts": "051e10b719559b1ce5341880c6f0be6d463395863782e4eeb688c94f0e7f3808",
+        "tools/scripts/repository-sisyphus.test.ts": "1bbcbffd3dcccd8e47d28606fd582593ebb6816715db91a720b2172f2f0fd4be",
+        "tools/scripts/repository-units.test.ts": "a210874d31e852d39515c75b7cee036fe02473ea95114c75239b3ba4acc43c1a",
+        "tools/scripts/test-guard.test.ts": "d552f257247c36b28d6c9184121e090e3ade06638239dc8ef6aa162ac535d841",
+        "tools/scripts/test-support.ts": "d8ca264d270f06de7f47e615d25e248f418e4306d2ace1f6a0f4563566aa8d0c",
+        "tools/scripts/test-timeout.test.ts": "ddb972e99f5af209cbb2a8064e5646a227e4fea5c8aa66439e8c7aa6ffd6edd2",
+        "tools/scripts/workflows.test.ts": "c5f7bf9a156b930b6ae253833623d8f9812ca31750a89c7fe8ba8c52f41c40b9"
+      },
+      "treeHash": "381318dc456274a060a33c7228d59a7341a151c8"
+    }
+  ],
   "gatesHash": "bccc826a58c1f285945f56c5fde19a0c37d564ad948a69e30145b61dbbf58918",
   "history": [
     {
@@ -26,10 +130,23 @@
       "detail": "aab969e8932d670f79992c61052b82cc6758615f",
       "stage": null,
       "type": "started"
+    },
+    {
+      "at": "2026-12-25T19:24:43.897Z",
+      "by": null,
+      "detail": null,
+      "stage": "implement",
+      "type": "done"
     }
   ],
   "id": "give-the-release-binaries-what-the-tests-of",
-  "journalStats": null,
+  "journalStats": {
+    "done": 1,
+    "failedAttempts": 0,
+    "foldedDigest": 255691183869533,
+    "shell": 3,
+    "tool": 1
+  },
   "knowledgeUsed": [],
   "lastFailure": null,
   "lockHashes": {
@@ -386,7 +503,7 @@
     "tools/scripts/publish-package.test.ts": "872d4a39dee2c1ab91398bc17ea5c888856bc9b9e7a1a9dd917f08b5351d32fb",
     "tools/scripts/release-units.test.ts": "9d03782c92042a88ed2bf05214acc5553fe9e10c833c6419f5ae6ead9fad0398",
     "tools/scripts/release-workflow-ledger.test.ts": "dbe7a14dc7fbee00ff09456aa8bfb8253e93fa4afc32239bf1217b6eb24d2d09",
-    "tools/scripts/release-workflow-units.test.ts": "b82ccceccc96f44b9ed64bbc5156582ec62fa493e29aa38b02f255a410035312",
+    "tools/scripts/release-workflow-units.test.ts": "58d4d19c6621db9d62fca683055d6985ce549ef32e18f4ac3f1d29ad188b2473",
     "tools/scripts/repository-guide.test.ts": "051e10b719559b1ce5341880c6f0be6d463395863782e4eeb688c94f0e7f3808",
     "tools/scripts/repository-sisyphus.test.ts": "1bbcbffd3dcccd8e47d28606fd582593ebb6816715db91a720b2172f2f0fd4be",
     "tools/scripts/repository-units.test.ts": "a210874d31e852d39515c75b7cee036fe02473ea95114c75239b3ba4acc43c1a",
@@ -395,5 +512,5 @@
     "tools/scripts/test-timeout.test.ts": "ddb972e99f5af209cbb2a8064e5646a227e4fea5c8aa66439e8c7aa6ffd6edd2",
     "tools/scripts/workflows.test.ts": "c5f7bf9a156b930b6ae253833623d8f9812ca31750a89c7fe8ba8c52f41c40b9"
   },
-  "status": "active"
+  "status": "done"
 }
