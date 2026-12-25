@@ -27,6 +27,7 @@ Hydra written in Blood: one package, namespace `hydra`, built to one native exec
 | `src/cli/` | `exec`, the version, and later the command line, help and suggestions |
 | `src/domain/` | pure logic: the home and its paths, the strict `config.json` rules (`fields`, `config`, `alerts_config`), job hook settings, profile and runner rules, JSON helpers |
 | `src/services/` | file-system work: loading and saving `config.json`, the records update, other homes, lock files |
+| `src/services/github/` | the GitHub API: `client` (requests, retries, pages), `transport` (the `gh` and `curl` processes), `credentials` and `app_key` (tokens), `runners` |
 | `src/platform/` | the processes Hydra starts: the `Child` service that gives them their environment |
 | `src/testing/` | shared test helpers in `*_tests.blood` |
 | `fixtures/typescript/` | what the TypeScript code gave, one file per test |
@@ -43,9 +44,18 @@ A home may be used by the TypeScript Hydra and by this one at the same time, so 
 - A Blood lock file also carries a `flock` and the mark that says so. Take the `flock` before the mark is written, and remove the file before the `flock` is dropped: whoever finds a mark without a `flock` breaks the lock at once.
 - A lock still held after the wait fails `ConfigLocked`; a lock file that cannot be created or read fails `ConfigError`, never `ConfigLocked`.
 
+## GitHub
+
+- Every request is one `gh api --include` process, made by `github_request` or `github_list` over one `GitHub` value, which reads the API root and the token once. Make one per home and command and pass it on as `mut`.
+- A request can fail with `GitHubApiError { message, status }` as well as with a `clikit.Fault`. Give the first a hint where the operation is known, or turn it into a fault with `api_fault`.
+- A token reaches a process through its environment or standard input only, never through an argument: `ps` shows arguments to every user. Text from GitHub or gh goes through `scrub` before it is part of a message.
+- gh sends its token under the scheme `token`, which GitHub refuses for a JWT, so `ask_with_curl` makes the one request that carries one.
+
 ## Tests
 
-- Name every test with its area prefix: `home:`, `config:` and `lock:` so far.
+- Name every test with its area prefix: `home:`, `config:`, `lock:` and `github:` so far.
+- `stand_in_programs` in `testing/programs_tests.blood` gives a test a `PATH` that holds only stand-ins for `gh` and `curl` and the real `openssl`; `answer_with` leaves what they print, `call_args` and `call_env` return what they were given. Pass that environment with `provide { Child.Fixed(vars) }`, so that no test can reach the real `gh`.
+- What the stand-in `gh` prints for a scenario is a recording of the real one, which `scripts/record.sh` asks against a server on the loopback interface with an empty home; recording needs `gh`, `curl` and `openssl`.
 - Pure rules are tested directly. File-system tests run under `provide { std.sys.Host }` in a `std.r#test.TempDir`; never read the real home, config or network. Lock timeouts run under `std.sys.Clock.Test`, whose `sleep` advances the clock at once, so a 10-second wait costs nothing; `hold` in `testing/harness_tests.blood` takes a lock as another command would. The virtual clock starts in 1970, so a file must be aged with `age` under that clock to look old. A test that needs a real other process holding a lock starts one with `spawn_perl` and waits for the file it writes with `appears`; `perl` must be on PATH.
 - Behaviour that TypeScript defines is compared with a recording: `answer` in `testing/recording_tests.blood` returns what a query of `scripts/reference.ts` printed when `scripts/record.sh` last ran, so tests never need `packages/hydra`. Never edit a recording by hand and never record what the Blood code gave.
 - Pin every bug fix with a test that fails without it.

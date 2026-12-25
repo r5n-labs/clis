@@ -316,6 +316,9 @@ jobs:
       - name: Run the atlas tests
         run: sh atlas/scripts/test.sh
 
+      - name: Run the hydra tests
+        run: sh hydra/scripts/test.sh
+
       - name: Install npm 11
         env:
           NPM_VERSION: "11.21.3"

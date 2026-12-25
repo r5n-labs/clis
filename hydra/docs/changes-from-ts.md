@@ -13,3 +13,15 @@ The Blood Hydra keeps the features, `_tag`s, messages and JSON documents of the 
 | A config that is not JSON reads `Cannot read config at <path>: not valid JSON` (and `not valid UTF-8` for bytes that are not text) instead of the JavaScript parser's message; a JSON value that is not an object reads `Config must be an object` for every kind, where TypeScript worded `null` and scalars differently. | Blood's parser reports a byte offset, not JavaScript's text; the hint, which says what to do, is unchanged. |
 | An unusable `config.json` fails with `_tag` `ConfigError` instead of the generic `Exit`. `No profiles configured`, `Profile "<name>" not found` and `Runner "<id>" not found` carry `NoProfiles`, `ProfileNotFound` and `RunnerNotFound`, and job hook settings `JobHooksInvalid`. | Scripts reading `--json` failures can tell these apart without matching messages. |
 | `Known profiles:` lists profiles in file order, also for names that look like integers. | JavaScript's `Object.keys` moves integer-like keys first; file order is what a person wrote. |
+
+## GitHub
+
+| Difference | Reason |
+| --- | --- |
+| Every request is one `gh api --include` process instead of a `fetch` of Hydra's own, so `gh` must be on `PATH` also when a GitHub App is configured. A request that cannot start `gh` fails at once with `got no response (could not run gh: <cause>)`. | Blood's TLS is not audited yet, so Hydra leaves the connection to a program that is maintained for it. Hydra's users have `gh` already: it is the default login. |
+| With a GitHub App, Hydra also runs `openssl` to sign and `curl` to ask for the installation's token. The headers reach `curl` through its standard input. | A JWT must be sent as `Bearer`. `gh` sends its own token as `token` and takes another `Authorization` header only as an argument, which every user of the machine can read. |
+| The private key of a GitHub App never enters Hydra's memory: Hydra checks the file (type, owner, mode) and `openssl` then opens it by its resolved path. TypeScript checked and read one open file. | A file can be exchanged between the check and the read only by someone who may write to the key's directory, who could put another key there before the check as well. |
+| A redirect is followed. TypeScript reported it as a failure. | `gh` follows redirects and has no setting against it. It does not send the token to another host. |
+| A failure without an answer carries the words of `gh` or `curl` (`Get "https://…": dial tcp …`) instead of those of Bun. | They come from the program that made the connection. The rest of the message, the number of attempts and the waits are unchanged. |
+| A control character inside a JSON answer arrives in caret notation (`^[`), and requests carry the user agent of `gh`. | `gh api` rewrites the first for terminals and sets the second. Hydra shows neither. |
+| `GitHubCredentialsError` for a refused `gh` login no longer repeats a token that `gh` might print. | TypeScript removed tokens from the failures of requests only. |
