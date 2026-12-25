@@ -97,6 +97,13 @@
       "detail": "clikit and workspace.blood are landing on feat/blood-layout now. Poll until that PR is merged into develop, then merge origin/develop here, add this CLI to the workspace members, adapt to the real clikit API and continue the stages.",
       "stage": null,
       "type": "resolved"
+    },
+    {
+      "at": "2026-12-25T19:42:16.033Z",
+      "by": null,
+      "detail": "Two decisions for a person. (1) All criteria, checks and invariants pass, but the scope and locked gates fail only because feat/sisyphus-release-unit was merged into this branch after the task started: 884 files outside the scope and 9 locked files under packages/core and packages/hydra came with that merge; this task changed none of them. Do you accept the contract again with feat/sisyphus-release-unit as its new base? (2) AC-10 and the description say that flock replaces the TypeScript lock files. The locks now keep the TypeScript lock-file protocol and also hold a flock on the same file, so that both versions can use one home at the same time. Do you accept that change of the design?",
+      "stage": null,
+      "type": "blocked"
     }
   ],
   "id": "port-hydra-to-blood-package-home-and-config",
@@ -340,8 +347,8 @@
       "text": "clikit and workspace.blood are landing on feat/blood-layout now. Poll until that PR is merged into develop, then merge origin/develop here, add this CLI to the workspace members, adapt to the real clikit API and continue the stages."
     }
   ],
-  "question": null,
+  "question": "Two decisions for a person. (1) All criteria, checks and invariants pass, but the scope and locked gates fail only because feat/sisyphus-release-unit was merged into this branch after the task started: 884 files outside the scope and 9 locked files under packages/core and packages/hydra came with that merge; this task changed none of them. Do you accept the contract again with feat/sisyphus-release-unit as its new base? (2) AC-10 and the description say that flock replaces the TypeScript lock files. The locks now keep the TypeScript lock-file protocol and also hold a flock on the same file, so that both versions can use one home at the same time. Do you accept that change of the design?",
   "stage": 1,
   "stageTestHashes": {},
-  "status": "active"
+  "status": "blocked"
 }
