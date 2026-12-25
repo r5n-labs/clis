@@ -1,16 +1,15 @@
 # R5N CLI Monorepo - Agent Guidelines
 
-Monorepo of zero-dependency, single-file CLIs: Bun + TypeScript on one private framework, and the Blood CLIs: atlas, and a rewrite of sisyphus that is not published yet.
+Monorepo of zero-dependency, single-file CLIs: Bun + TypeScript on one private framework, and native binaries written in Blood: atlas and sisyphus.
 
 This file holds what every change needs. **Before changing a directory listed here, read its own guide:**
 
 | Directory | Guide covers |
 |-----------|--------------|
-| [`packages/sisyphus`](packages/sisyphus/AGENTS.md) | release path, ledger, providers, release tests |
 | [`packages/hydra`](packages/hydra/AGENTS.md) | runner lifecycle, supervisor and release tests |
 | [`packages/argus`](packages/argus/AGENTS.md) | review state, performance tests, grammars |
 | [`packages/ariadne`](packages/ariadne/AGENTS.md) | contracts, gates, memory |
-| [`atlas`](atlas/AGENTS.md), [`sisyphus`](sisyphus/AGENTS.md) | the Blood CLIs, atlas and the rewrite of sisyphus: toolchain, layout, tests, packaging |
+| [`atlas`](atlas/AGENTS.md), [`sisyphus`](sisyphus/AGENTS.md) | the Blood CLIs: toolchain, layout, tests, packaging; for sisyphus also the release path, ledger and providers |
 | [`packages/core`](packages/core/README.md) | the cli-core v1 contract |
 | [`tools`](tools/AGENTS.md) | builder, publish scripts, shared config |
 | [`.github`](.github/AGENTS.md) | CI, releases, npm publishing |
@@ -22,18 +21,19 @@ Keep this file under 150 lines. Detail that only one package needs belongs in th
 | Task | Command |
 |------|---------|
 | Build all CLIs (startup timed after every package has built) | `bun run build` |
-| Build one package | `bun --filter @r5n/sisyphus build` |
+| Build one package | `bun --filter @r5n/hydra build` |
 | Lint and format (writes), or read-only | `bun lint`, `bun biome check` |
 | Check file sizes | `bun run lint:size` |
 | Preview a diff's argus checks (no model call) | `bun argus run --dry-run --base <rev>` |
 | Type check every workspace | `bun check` |
 | Run all tests (parallel worker processes) | `bun run test` |
-| Run some tests, or tests by name | `bun test packages/sisyphus/tests --timeout 30000`, `bun test -t "pattern"` |
+| Run some tests, or tests by name | `bun test packages/hydra/tests --timeout 30000`, `bun test -t "pattern"` |
 | Test the Blood CLIs and `clikit` | `sh clikit/scripts/test.sh`; `sh atlas/scripts/test.sh` (builds `atlas/.build/atlas`, then `blood test atlas`; `-k export:` for one area); `sh sisyphus/scripts/test.sh`. Run `blood pkg fetch` once per checkout, and one `blood` command at a time |
 | Lint workflows | `actionlint` |
 | Clean and reinstall | `bun clean` |
-| Run or debug a CLI from source | `bun sis <command>`, `bun sis:dbg <command>` (also `hydra`, `argus`, `ari`) |
-| Describe a CLI for tools | `bun sis --help --json` (`<command> --help --json` for one command) |
+| Run or debug a CLI from source | `bun hydra <command>`, `bun hydra:dbg <command>` (also `argus`, `ari`) |
+| Run the sisyphus that releases this repository | `bun sis <command>`: the published version that the catalog pins, not the sources in `sisyphus/` |
+| Describe a CLI for tools | `bun ari --help --json` (`<command> --help --json` for one command) |
 
 ## Core Mandates
 
@@ -51,12 +51,11 @@ Keep this file under 150 lines. Detail that only one package needs belongs in th
 ```
 packages/
   core/      @r5n/cli-core  private framework v1: defineCli, defineCommand, strict args, JSON output contract, prompts, ConfigManager, Exit
-  sisyphus/  @r5n/sisyphus  published: monorepo versioning and releases via "stones" (bins: sis, sisyphus)
   hydra/     @r5n/hydra     published: self-hosted GitHub Actions runner fleet manager
   argus/     @r5n/argus     published: incremental syntax-aware reviews with decision models
   ariadne/   @r5n/ariadne   published: task contracts, CLI-evaluated gates and tiered memory for coding agents (bins: ari, ariadne)
 atlas/       @r5n/atlas     published: profile-based env composition, one native Blood binary per platform (see atlas/AGENTS.md)
-sisyphus/    the Blood rewrite of the TypeScript sisyphus, unpublished; the TypeScript one releases this repository until it is proven
+sisyphus/    @r5n/sisyphus  published: monorepo versioning and releases via "stones", one native Blood binary per platform (bins: sis, sisyphus)
 clikit/      Blood library: the CLI shell every Blood CLI shares; workspace.blood lists the members (docs/blood-layout.md)
 tools/       @r5n/tools     private: bunPackageBuilder, publish scripts, packaging of the Blood CLIs, shared tsconfig/biome, CI composite actions (Bun setup, Blood install)
 ```
@@ -74,7 +73,7 @@ tools/       @r5n/tools     private: bunPackageBuilder, publish scripts, packagi
 | Release workflow `NPM_VERSION` | `11.21.3` (latest npm 11), bootstrapped into `$RUNNER_TEMP` |
 | `ci.yml` `BUN_IMAGES` | digest-pinned `oven/bun` 1.2.20, 1.3.2 (the last release before `--no-env-file`) and `BUN_VERSION`; move the last with `BUN_VERSION` |
 | `workspace.blood` `toolchain` | Blood `0.0.23` for every Blood member (`blood check` and `blood lint` at the root cover them all); `tools/github/blood/install.sh` pins each platform archive's SHA-256, so move both together, then run `blood pkg update` in `sisyphus/`: the root `package.lock` pins Blood's own packages at the toolchain's tag |
-| Everything else | the root `workspaces.catalog`; `bun.lock` records it, and publishing resolves `catalog:` and drops `devDependencies` |
+| Everything else | the root `workspaces.catalog`, also of `@r5n/sisyphus`, the version that releases this repository; `bun.lock` records it, and publishing resolves `catalog:` and drops `devDependencies` |
 
 ## Code Style
 
@@ -115,7 +114,7 @@ throw new UsageError("--from and --to conflict", "Pass one of them");           
 - Give each command a `tier`: `primary` (default), `advanced`, or `internal` for machine-called commands, which help and the menu hide while `--help --json` still lists them. `defineCli({ suggest })` takes a hook for global help that reads local files only (no network, subprocess or prompt) and returns at most three `{ command, reason }` entries; `retired` lists removed or merged paths (`{ path, replacement, hint? }`), which fail with exit 2 and `_tag` `RetiredCommand`. No aliases, no argv forwarding.
 - `ConfigManager` holds `<path>.lock` while it saves, so a config directory must be writable.
 - Prompts need a terminal: guard them with `canPrompt()` and offer a flag for every prompt, except the presence confirmation of `ari approve` and the plan confirmation of `ari install --signing`, which deliberately have none (see `packages/ariadne/AGENTS.md`). `ctx.interactive` needs `prompts: true`, no positionals, stdin and stdout on a terminal and JSON mode off.
-- Wrap subprocess failures with context (`runInContext` in sisyphus) so messages carry operation, input and cause. Never swallow `.nothrow()` results: inspect `exitCode` and surface stderr.
+- Wrap subprocess failures with context so messages carry operation, input and cause. Never swallow `.nothrow()` results: inspect `exitCode` and surface stderr.
 
 ## Testing
 

@@ -1,5 +1,5 @@
 {
-  "$schema": "https://raw.githubusercontent.com/r5n-labs/clis/refs/heads/develop/packages/sisyphus/schema.json",
+  "$schema": "https://raw.githubusercontent.com/r5n-labs/clis/refs/heads/develop/sisyphus/schema.json",
   "changelog": {
     "append": false,
     "filename": "CHANGELOG.md",
@@ -88,6 +88,24 @@
         "command": ["sh", "-c", "sh atlas/scripts/pack.sh --binaries \"$SIS_PREBUILT_DIR\""],
         "tarballs": "atlas/.build/npm/tarballs",
         "outputs": ["atlas/.build/**"]
+      }
+    },
+    "sisyphus": {
+      "root": "sisyphus",
+      "members": [
+        "sisyphus/npm/sisyphus-darwin-arm64/package.json",
+        "sisyphus/npm/sisyphus-linux-x64/package.json",
+        "sisyphus/npm/sisyphus-linux-arm64/package.json",
+        "sisyphus/npm/sisyphus/package.json"
+      ],
+      "versionFiles": [
+        { "path": "sisyphus/package.blood", "pattern": "^\\s*version:\\s*\"([^\"]+)\"" },
+        { "path": "sisyphus/src/version.blood", "pattern": "^pub const VERSION: str = \"([^\"]+)\"$" }
+      ],
+      "prebuilt": {
+        "command": ["sh", "-c", "sh sisyphus/scripts/pack.sh --binaries \"$SIS_PREBUILT_DIR\""],
+        "tarballs": "sisyphus/.build/npm/tarballs",
+        "outputs": ["sisyphus/.build/**"]
       }
     }
   },
