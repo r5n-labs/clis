@@ -10,7 +10,7 @@ This file holds what every change needs. **Before changing a directory listed he
 | [`packages/hydra`](packages/hydra/AGENTS.md) | runner lifecycle, supervisor and release tests |
 | [`packages/argus`](packages/argus/AGENTS.md) | review state, performance tests, grammars |
 | [`packages/ariadne`](packages/ariadne/AGENTS.md) | contracts, gates, memory |
-| [`atlas`](atlas/AGENTS.md), [`sisyphus`](sisyphus/AGENTS.md) | the Blood CLIs, atlas and the rewrite of sisyphus: toolchain, layout, tests, packaging of atlas |
+| [`atlas`](atlas/AGENTS.md), [`sisyphus`](sisyphus/AGENTS.md) | the Blood CLIs, atlas and the rewrite of sisyphus: toolchain, layout, tests, packaging |
 | [`packages/core`](packages/core/README.md) | the cli-core v1 contract |
 | [`tools`](tools/AGENTS.md) | builder, publish scripts, shared config |
 | [`.github`](.github/AGENTS.md) | CI, releases, npm publishing |
@@ -58,7 +58,7 @@ packages/
 atlas/       @r5n/atlas     published: profile-based env composition, one native Blood binary per platform (see atlas/AGENTS.md)
 sisyphus/    the Blood rewrite of the TypeScript sisyphus, unpublished; the TypeScript one releases this repository until it is proven
 clikit/      Blood library: the CLI shell every Blood CLI shares; workspace.blood lists the members (docs/blood-layout.md)
-tools/       @r5n/tools     private: bunPackageBuilder, publish scripts, shared tsconfig/biome, CI composite actions (Bun setup, Blood install)
+tools/       @r5n/tools     private: bunPackageBuilder, publish scripts, packaging of the Blood CLIs, shared tsconfig/biome, CI composite actions (Bun setup, Blood install)
 ```
 
 - Every CLI under `packages/` has the scripts `dev`, `build`, `package:prepare`, `package:dryRun` and `package:publish`. The last three run `tools/scripts/*` inside the package or through `bun --filter <name> <script>`.

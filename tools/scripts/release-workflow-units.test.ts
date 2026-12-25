@@ -77,6 +77,7 @@ function writeUnitRepository(): void {
       units: { tool: { members: members.map((member) => `${member}/package.json`), root: "unit" } },
     }),
   );
+  write("unit/release.conf", `budget=${BUDGET}\n`);
   write("unit/scripts/build-release.sh", 'printf "%s" "binary for $(basename "$1")" > "$1"\n');
   chmodSync(join(fixture, "unit/scripts/build-release.sh"), EXECUTABLE_MODE);
 }

@@ -61,9 +61,11 @@ Keep every file under 1000 lines. Commands return an `Outcome` or fail with a `F
 - `CHANGELOG.md` here is sisyphus's changelog for `@r5n/atlas`; the entries up to the 0.8 line describe the TypeScript package that this one replaced.
 - Every commit that touches a file in this directory releases the unit, with the bump that the commit's type gives.
 
+The three scripts below are one-line calls of `tools/blood/`, which every Blood CLI shares; `release.conf` here holds what they need to know about Atlas (its name, its budget and the files its launcher package takes from elsewhere).
+
 | Script | Does |
 | --- | --- |
-| `sh scripts/build-release.sh <out>` | builds the release binary for the host with the pinned Blood (`--release --opt z --lto full`; on Linux x64 with `BLOOD_CPU=generic`, for every x86-64 CPU) and fails above the 1.5 MB budget (1,572,864 bytes) |
+| `sh scripts/build-release.sh <out>` | builds the release binary for the host with the pinned Blood (`--release --opt z --lto full`; on Linux x64 with `BLOOD_CPU=generic`, for every x86-64 CPU) and fails above the `budget` of `release.conf`, 1.5 MB (1,572,864 bytes) |
 | `sh scripts/launcher-test.sh` | tests the launcher in npm, Bun and pnpm-like layouts with linked bins, and its errors for unsupported systems and a missing glibc loader or package |
 | `sh scripts/pack.sh --dry-run` | stages the packages under `.build/npm/` from a host build and lists what `npm pack` would ship |
 | `sh scripts/pack.sh --binaries <dir> [--dry-run]` | the same from `atlas-<platform>` binaries; without `--dry-run` writes tarballs to `.build/npm/tarballs/` and needs all three |

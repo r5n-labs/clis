@@ -2,7 +2,14 @@ import { createHash } from "node:crypto";
 import { appendFileSync, chmodSync, copyFileSync, existsSync, mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
-export type ReleaseUnitPlan = { launcher: string; platforms: string[]; root: string; unit: string; version: string };
+export type ReleaseUnitPlan = {
+  budget: number;
+  launcher: string;
+  platforms: string[];
+  root: string;
+  unit: string;
+  version: string;
+};
 export type UnitBinaryJob = { budget: number; platform: string; root: string; runner: string; unit: string };
 
 type UnitSettings = { members?: unknown; root?: unknown };
@@ -12,7 +19,6 @@ type SisyphusConfig = {
 };
 type Sidecar = { sha?: unknown; sha256?: unknown };
 
-export const SIZE_BUDGET_BYTES = 1_572_864;
 export const PLATFORM_RUNNERS: Readonly<Record<string, string>> = {
   "darwin-arm64": "macos-15",
   "linux-arm64": "ubuntu-24.04-arm",
@@ -20,6 +26,8 @@ export const PLATFORM_RUNNERS: Readonly<Record<string, string>> = {
 };
 
 const CONFIG_PATH = ".sisyphus/config.json";
+const RELEASE_SETTINGS = "release.conf";
+const BUDGET_LINE = /^budget=([1-9]\d*)$/m;
 const EXECUTABLE_MODE = 0o755;
 const FAILURE_EXIT_CODE = 1;
 const USAGE_EXIT_CODE = 2;
@@ -58,6 +66,14 @@ function platformOf(unit: string, launcher: string, member: string): string {
   );
 }
 
+function unitBudget(repositoryRoot: string, unit: string, root: string): number {
+  const path = join(root, RELEASE_SETTINGS);
+  const settings = existsSync(join(repositoryRoot, path)) ? readFileSync(join(repositoryRoot, path), "utf8") : "";
+  const budget = BUDGET_LINE.exec(settings)?.[1];
+  if (budget) return Number(budget);
+  throw new ReleaseUnitsError(`Release unit ${unit} has no line budget=<bytes> in ${path}`);
+}
+
 export function planReleaseUnits(repositoryRoot: string): ReleaseUnitPlan[] {
   const config = readJson(join(repositoryRoot, CONFIG_PATH)) as SisyphusConfig;
   const released = config.currentRelease?.packages ?? {};
@@ -69,19 +85,14 @@ export function planReleaseUnits(repositoryRoot: string): ReleaseUnitPlan[] {
     if (typeof version !== "string") return [];
     if (typeof settings.root !== "string") throw new ReleaseUnitsError(`Release unit ${unit} has no root`);
     const platforms = names.slice(0, -1).map((member) => platformOf(unit, launcher, member));
-    return [{ launcher, platforms, root: settings.root, unit, version }];
+    const budget = unitBudget(repositoryRoot, unit, settings.root);
+    return [{ budget, launcher, platforms, root: settings.root, unit, version }];
   });
 }
 
 export function binaryJobs(plans: readonly ReleaseUnitPlan[]): UnitBinaryJob[] {
-  return plans.flatMap(({ platforms, root, unit }) =>
-    platforms.map((platform) => ({
-      budget: SIZE_BUDGET_BYTES,
-      platform,
-      root,
-      runner: PLATFORM_RUNNERS[platform] ?? "",
-      unit,
-    })),
+  return plans.flatMap(({ budget, platforms, root, unit }) =>
+    platforms.map((platform) => ({ budget, platform, root, runner: PLATFORM_RUNNERS[platform] ?? "", unit })),
   );
 }
 

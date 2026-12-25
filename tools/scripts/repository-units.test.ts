@@ -62,8 +62,8 @@ describe.each(Object.entries(units))("the release unit %s of this repository", (
 
 describe("the atlas release build", () => {
   beforeEach(() => {
-    mkdirSync(join(fixture, "atlas/scripts"), { recursive: true });
-    cpSync(join(REPOSITORY_ROOT, "atlas/scripts/build-release.sh"), join(fixture, "atlas/scripts/build-release.sh"));
+    for (const path of ["atlas/release.conf", "atlas/scripts/build-release.sh", "tools/blood/build-release.sh"])
+      cpSync(join(REPOSITORY_ROOT, path), join(fixture, path), { recursive: true });
     writeFileSync(join(fixture, "workspace.blood"), `Workspace {\n    toolchain: "${TOOLCHAIN}"\n}\n`);
   });
 

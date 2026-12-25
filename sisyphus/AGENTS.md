@@ -98,6 +98,12 @@ Commands fail with a `clikit.Fault` carrying a specific `_tag`; only the entry p
 - Cover each question in a `terminal:` test: `at_terminal(root, args, [typed("? Create this stone?", ENTER)])` types the keys once the text is on the screen. Include the cancel, and assert that it exits 0 and changes nothing.
 - Port the spec from `packages/sisyphus/tests`: each Blood test names the behaviour the TypeScript test pinned. Pin every bug fix with a test that fails without it.
 
+## Packaging
+
+`npm/` holds the four npm packages, as [atlas](../atlas/AGENTS.md#packaging) has them: `npm/sisyphus` (`@r5n/sisyphus`, whose commands `sis` and `sisyphus` are one POSIX `sh` launcher) and `npm/sisyphus-<platform>` for `darwin-arm64`, `linux-x64` and `linux-arm64`. `scripts/build-release.sh`, `scripts/launcher-test.sh` and `scripts/pack.sh` call the shared scripts in `tools/blood/` with the settings in `release.conf`; the release binary has a budget of 3 MB (3,145,728 bytes).
+
+CI packs these packages with `--dry-run` and nothing publishes them: `packages/sisyphus` owns the name `@r5n/sisyphus` until it is removed, and only then may `.sisyphus/config.json` declare the release unit. Until then `release.conf` takes the README and `schema.json` from there. The version is 0.1.0 in `package.blood`, `src/version.blood` and every manifest.
+
 ## Blood notes
 
 - Slices of a `str` are views: `.clone()` one that is kept, returned or stored, and bind a slice to `let x: str = s[a..].clone()` before passing it on when the checker reports `view_escapes`.

@@ -56,7 +56,7 @@ Run the Blood suite on each runner before packing: `sh atlas/scripts/test.sh`, t
 
 The release sizes come from the `Blood` CI job of pull request #227, the first with `BLOOD_CPU=generic` on x64; the default build was measured on a Mac.
 
-`build-release.sh` fails when the binary exceeds 1.5 MB (1,572,864 bytes), naming the size and the budget, so the CI job, `pack.sh` and a release job share the budget. The `Blood` CI job writes each platform's size to its job summary.
+`atlas/release.conf` holds the budget, 1.5 MB (1,572,864 bytes). `build-release.sh` fails when the binary exceeds it, naming the size and the budget, and the release plan reads the same line, so the CI job, `pack.sh` and a release job share it. The `Blood` CI job writes each platform's size to its job summary.
 
 ## Packing
 
@@ -88,7 +88,7 @@ Sisyphus treats the unit as one package named `@r5n/atlas`, with the changelog `
 
 A failed binary build publishes nothing; re-run the failed jobs. The first release goes to `latest` like every other package, because `tag` in `.sisyphus/config.json` says so. Afterwards, smoke-test the published version on each platform: `bun add -g @r5n/atlas@<version>` and `npm install -g @r5n/atlas@<version>`, then `atlas --version` and `atlas run -- true`.
 
-A new platform package needs its name on npm and a trusted publisher on npmjs.com before its first release, a member in the unit before the launcher, a mapping in the launcher and in `pack.sh`, and a runner in `tools/scripts/release-units.ts`.
+A new platform package needs its name on npm and a trusted publisher on npmjs.com before its first release, a member in the unit before the launcher, a mapping in the launcher and in `tools/blood/pack.sh`, and a runner in `tools/scripts/release-units.ts`.
 
 ## CI
 

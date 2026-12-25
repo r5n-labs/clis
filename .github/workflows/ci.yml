@@ -339,6 +339,9 @@ jobs:
       - name: Test the npm launcher
         run: sh atlas/scripts/launcher-test.sh
 
+      - name: Test the npm launcher of sisyphus
+        run: sh sisyphus/scripts/launcher-test.sh
+
       - name: Check that the launcher refuses Alpine
         if: runner.os == 'Linux'
         env:
@@ -389,8 +392,21 @@ jobs:
           [ "$(on_old_cpu export --out -)" = "$(printf 'NAME=two words\nORG=r5n')" ]
           [ "$(on_old_cpu run sh -c 'echo "$ORG"')" = r5n ]
 
+      - name: Build the release binary of sisyphus
+        env:
+          PLATFORM: ${{ steps.release.outputs.platform }}
+        run: |
+          binary="$RUNNER_TEMP/sisyphus-release/sisyphus-$PLATFORM"
+          report="$(sh sisyphus/scripts/build-release.sh "$binary" | tee /dev/stderr | tail -n 1)"
+          echo "\`sisyphus-$PLATFORM\`: ${report#"$binary: "}" >> "$GITHUB_STEP_SUMMARY"
+          if [ "$PLATFORM" = linux-x64 ]; then
+            qemu-x86_64 -cpu qemu64 "$binary" --version
+          fi
+
       - name: Dry-run the npm packages
-        run: sh atlas/scripts/pack.sh --binaries "$RUNNER_TEMP/atlas-release" --dry-run
+        run: |
+          sh atlas/scripts/pack.sh --binaries "$RUNNER_TEMP/atlas-release" --dry-run
+          sh sisyphus/scripts/pack.sh --binaries "$RUNNER_TEMP/sisyphus-release" --dry-run
 
       - name: Upload the release binary
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -398,6 +414,14 @@ jobs:
           if-no-files-found: error
           name: atlas-${{ steps.release.outputs.platform }}
           path: ${{ runner.temp }}/atlas-release/atlas-${{ steps.release.outputs.platform }}
+          retention-days: 7
+
+      - name: Upload the release binary of sisyphus
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          if-no-files-found: error
+          name: sisyphus-${{ steps.release.outputs.platform }}
+          path: ${{ runner.temp }}/sisyphus-release/sisyphus-${{ steps.release.outputs.platform }}
           retention-days: 7
 
   release-check:
