@@ -101,6 +101,7 @@ Package {
   - `sh <cli>/scripts/test.sh [-k area:]` builds `<cli>/.build/<cli>` and runs `blood test <cli>` with the binary's path in `<CLI>_BIN`;
   - `sh clikit/scripts/test.sh` runs `blood test clikit -k clikit:`, so it runs clikit's own tests and nothing else.
 - `blood test` exits 2 when `-k` matches nothing.
+- `blood test <member>` refuses to pick more than 500 tests without `--all-reaching`. The script of a CLI with a suite of that size passes the flag; it lifts only the limit, and `-k` narrows the selection as before.
 
 ## Naming
 
