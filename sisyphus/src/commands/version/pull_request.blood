@@ -20,8 +20,9 @@ pub struct PrSkipReason {
     pub message: str
 }
 
-/// `sis version --from-pr`, as `runFromPr` does it.
-priv fn run_from_pr(cwd: str, a: VersionArgs, mut log: Vec<str>) -> clikit.Outcome needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Random, std.sys.Clock, Child } fails { clikit.Fault } {
+/// `sis version --from-pr`, as `runFromPr` does it; an `interactive` run asks before it writes
+/// the stone.
+priv fn run_from_pr(cwd: str, a: VersionArgs, interactive: bool, mut log: Vec<str>) -> clikit.Outcome needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Random, std.sys.Clock, std.sys.Stdio, clikit.Console, Child } fails { clikit.Fault } {
     let bump_flag = parse_manual_bump(a.bump)?
     let message_flag = normalise_non_empty(a.message, "--message")?
     let requested: Option<Vec<str>> = if a.packages is .Some(_) { .Some(parse_package_list(a.packages, "--packages")?) } else { .None }
@@ -59,6 +60,7 @@ priv fn run_from_pr(cwd: str, a: VersionArgs, mut log: Vec<str>) -> clikit.Outco
     log_pr_stone(data, a.dry_run, mut log)
     let keys: Vec<str> = ["commits", "description", "message", bump_name(bump), "dependency"]
     if a.dry_run { return pr_outcome(pr, "dry-run", .None, .Some(stone_data_json(data, keys)), "") }
+    if !may_create_stone(a.yes, interactive, mut log)? { return pr_outcome(pr, "declined", .None, .Some(stone_data_json(data, keys)), "") }
     let s = add_stone(cwd, config, data)?
     log.push("Stone ${s.id} created")
     log.push("Run $CLI_BIN roll to release packages")

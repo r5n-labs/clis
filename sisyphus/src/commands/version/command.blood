@@ -3,17 +3,18 @@ namespace sisyphus
 priv const NO_BASELINE_HINT: str = "Run 'sis init' to record HEAD as the baseline once the repository has a commit (or complete one release) before using --from-commits"
 
 /// `sis version`: a stone from flags, from the conventional commits since the last release, or from
-/// a pull or merge request. Nothing here prompts; a missing answer is a failure naming its flag.
-priv fn run_version(cwd: str, a: VersionArgs, mut log: Vec<str>) -> clikit.Outcome needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Random, std.sys.Clock, Child } fails { clikit.Fault } {
+/// a pull or merge request. An `interactive` run asks for the packages, the message, the
+/// description and the word to go ahead; any other fails and names the flag it misses.
+priv fn run_version(cwd: str, a: VersionArgs, interactive: bool, mut log: Vec<str>) -> clikit.Outcome needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Random, std.sys.Clock, std.sys.Stdio, clikit.Console, Child } fails { clikit.Fault } {
     reject_pr_flag_conflicts(a)?
-    if a.from_pr { return run_from_pr(cwd, a, mut log)? }
+    if a.from_pr { return run_from_pr(cwd, a, interactive, mut log)? }
     let input = normalise_version_input(a)?
     if a.from_commits && (input.manual || input.message is .Some(_)) {
         fail clikit.usage_error("--from-commits cannot be combined with --bump, --all, --major, --minor, --patch, or a message", "")
     }
     if !a.from_commits { check_manual_selection(a, input)? }
     let config = load_config(cwd)?
-    let stones: Vec<(Stone, Vec<str>)> = if a.from_commits { version_from_commits(cwd, config, a, input, mut log)? } else { version_direct(cwd, config, a, input, mut log)? }
+    let stones: Vec<(Stone, Vec<str>)> = if a.from_commits { version_from_commits(cwd, config, a, input, mut log)? } else { version_manual(cwd, config, a, input, interactive, mut log)? }
     let items: Vec<std.json.Value> = []
     for s in stones {
         items.push(stone_data_json(s.0, s.1))
@@ -43,21 +44,37 @@ priv fn selectable_packages(cwd: str, config: Config, filter: Option<str>) -> Wo
     Workspace { packages: w.packages.clone(), names }
 }
 
-priv fn version_direct(cwd: str, config: Config, a: VersionArgs, input: VersionInput, mut log: Vec<str>) -> Vec<(Stone, Vec<str>)> needs { std.sys.Fs, std.sys.Random, std.sys.Clock } fails { clikit.Fault } {
-    let .Some(message) = input.message else { fail clikit.fault(EXIT_TAG, "Message is required", "Pass --message \"...\" or a positional message") }
-    let w = selectable_packages(cwd, config, input.filter)?
-    let selection = resolve_selection(a, input, w.names)?
-    check_selected_packages(selection, w, config.ignore, input.filter)?
+/// A stone of the packages and message the command line gives, asking for what it leaves out when
+/// the run is `interactive`: the message, and without any package option the packages and a
+/// description too.
+priv fn version_manual(cwd: str, config: Config, a: VersionArgs, input: VersionInput, interactive: bool, mut log: Vec<str>) -> Vec<(Stone, Vec<str>)> needs { std.sys.Fs, std.sys.Random, std.sys.Clock, std.sys.Stdio, clikit.Console } fails { clikit.Fault } {
+    let message = input.message.clone()
+    let description = input.description.clone()
+    let w = Workspace { packages: [], names: [] }
+    let selection = PackageSelection {}
+    if interactive && !input.manual {
+        w = selectable_packages(cwd, config, input.filter)?
+        selection = ask_packages(w, input.tag)?
+        if message is .None { message = .Some(ask_version_message()?) }
+        if description is .None { description = ask_description()? }
+    } else {
+        if message is .None && interactive { message = .Some(ask_version_message()?) }
+        if message is .None { fail clikit.fault(EXIT_TAG, "Message is required", "Pass --message \"...\" or a positional message") }
+        w = selectable_packages(cwd, config, input.filter)?
+        selection = resolve_selection(a, input, w.names)?
+        check_selected_packages(selection, w, config.ignore, input.filter)?
+    }
     let seeds: Vec<(str, Bump)> = []
     for name in selection.major { seeds.push((name.clone(), .Major)) }
     for name in selection.minor { seeds.push((name.clone(), .Minor)) }
     for name in selection.patch { seeds.push((name.clone(), .Patch)) }
     let opts = DependentsOptions { ignore: config.ignore.clone(), kinds: config.dependents.kinds.clone(), tag: input.tag.clone(), update_internal: config.dependents.update_internal.clone() }
-    let data = Stone { id: "", message: message.clone(), tag: input.tag.clone(), description: input.description.clone(), major: selection.major.clone(), minor: selection.minor.clone(), patch: selection.patch.clone() }
+    let data = Stone { id: "", message: message ?? "", tag: input.tag.clone(), description, major: selection.major.clone(), minor: selection.minor.clone(), patch: selection.patch.clone() }
     data.dependency = collect_dependents(seeds, w.packages, opts)?
     let keys: Vec<str> = ["dependency", "description", "major", "message", "minor", "patch", "tag"]
     log_stone_preview(config, data, w.packages, a.dry_run, mut log)
     if a.dry_run { return [(data, keys)] }
+    if !may_create_stone(a.yes, interactive, mut log)? { return [] }
     let s = add_stone(cwd, config, data)?
     log.push("Stone ${s.id} created")
     log.push("Run $CLI_BIN roll to release packages")

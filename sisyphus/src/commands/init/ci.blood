@@ -58,8 +58,8 @@ priv fn keep_gitlab_jobs(cwd: str, selection: Vec<WorkflowKind>, mut log: Vec<st
 }
 
 /// `sis init --ci`: the workflows of `selection` written for the provider of `cwd`, or only
-/// reported with `dry_run`; existing files need `yes`.
-priv fn run_init_ci(cwd: str, selection: Vec<WorkflowKind>, dry_run: bool, yes: bool, mut log: Vec<str>) -> clikit.Outcome needs { std.sys.Fs, std.sys.Process, std.sys.Env, Child } fails { clikit.Fault } {
+/// reported with `dry_run`; existing files need `yes` or the word of the person at the terminal.
+priv fn run_init_ci(cwd: str, selection: Vec<WorkflowKind>, dry_run: bool, yes: bool, interactive: bool, mut log: Vec<str>) -> clikit.Outcome needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Stdio, clikit.Console, Child } fails { clikit.Fault } {
     let provider = ci_provider(cwd)?
     log.push("Detected ${if provider == "github" { "GitHub Actions" } else { "GitLab CI" }} repository")
     let kinds: Vec<WorkflowKind> = if provider == "gitlab" { keep_gitlab_jobs(cwd, selection, mut log)? } else { selection.clone() }
@@ -82,9 +82,7 @@ priv fn run_init_ci(cwd: str, selection: Vec<WorkflowKind>, dry_run: bool, yes: 
             log.push(file.content.clone())
         }
     } else {
-        if !existing.is_empty() && !yes {
-            fail clikit.Fault { tag: "WorkflowsExist", message: "Workflows already exist: ${join(existing, ", ")}", hint: "Use --yes to overwrite existing workflows, or --dry-run to preview them" }
-        }
+        if !may_overwrite(existing, yes, interactive, mut log)? { return declined_outcome() }
         for file in files {
             write_workflow(cwd, file)?
         }

@@ -1,0 +1,83 @@
+namespace sisyphus
+
+/// Runs `sis version <args>` at a terminal in a fresh project of `a`, `b` (which depends on `a`)
+/// and `c`; its exit code and the stones it left.
+priv fn version_at_terminal(args: [str], moves: [clikit.Move]) -> str needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Stdio } fails { clikit.Fault, std.sys.IoError } {
+    let t = std.r#test.TempDir.with_prefix("sis-terminal-version")?
+    defer std.r#test.TempDir.close_quiet(move t)
+    provide { Child.Fixed(cli_env(t.path())) } {
+        let root = "${t.path()}/repo"
+        let _ = version_repo(root, "{}\n")?
+        let words: Vec<str> = ["version"]
+        for a in args { words.push(a.clone()) }
+        let s = at_terminal(root, words, moves)?
+        if !s.restored { fail clikit.fault("Error", "The terminal kept another mode:\n${s.screen}", "") }
+        "${s.code}\n${join(saved_stones(root)?, "\n")}"
+    }
+}
+
+@timeout(ms: 900000)
+test "terminal: version asks for the packages of each bump, the message, the description and a yes" {
+    provide { std.sys.Host } {
+        let all = version_at_terminal([], [
+            typed("? Select packages for major bump", " $ENTER"),
+            typed("? Select packages for minor bump", "$DOWN $ENTER"),
+            typed("? Select packages for patch bump", ENTER),
+            typed("? Stone message (used as commit message)", ENTER),
+            typed("Message is required", "  feat: one $ENTER"),
+            typed("? Description (optional, press enter to skip)", "more$ENTER"),
+            typed("? Create this stone?", ENTER),
+            typed("created", ""),
+        ])?
+        assert all == "0\n{\"dependency\":[\"b\"],\"description\":\"more\",\"major\":[\"a\"],\"message\":\"feat: one\",\"minor\":[\"c\"]}"
+    }
+}
+
+@timeout(ms: 900000)
+test "terminal: version asks only for what the command line leaves out" {
+    provide { std.sys.Host } {
+        let message = version_at_terminal(["--minor", "c"], [typed("? Stone message", "fix: c$ENTER"), typed("? Create this stone?", "y")])?
+        assert message == "0\n{\"message\":\"fix: c\",\"minor\":[\"c\"]}"
+        let agreed = version_at_terminal(["--minor", "c", "--message", "fix: c", "--yes"], [typed("created", "")])?
+        assert agreed == message
+        let preview = version_at_terminal(["--minor", "c", "--message", "fix: c", "--dry-run"], [typed("[dry-run]", "")])?
+        assert preview == "0\n"
+        let picked = version_at_terminal(["--message", "fix: c"], [typed("? Select packages for major", "a$ENTER"), typed("? Description", ENTER), typed("? Create this stone?", ENTER)])?
+        assert picked == "0\n{\"major\":[\"a\",\"b\",\"c\"],\"message\":\"fix: c\"}"
+    }
+}
+
+@timeout(ms: 900000)
+test "terminal: version writes no stone without packages, after a no, or after a cancel" {
+    provide { std.sys.Host } {
+        let none = [typed("? Select packages for major", ENTER), typed("? Select packages for minor", ENTER), typed("? Select packages for patch", ENTER), typed("No packages selected", "")]
+        assert version_at_terminal([], none)? == "1\n"
+        let given = ["--minor", "c", "--message", "fix: c"]
+        assert version_at_terminal(given, [typed("? Create this stone?", "n")])? == "0\n"
+        assert version_at_terminal(given, [typed("? Create this stone?", ESCAPE)])? == "0\n"
+        assert version_at_terminal([], [typed("? Select packages for major", " $ENTER"), typed("? Select packages for minor", ESCAPE)])? == "0\n"
+        assert version_at_terminal(["--minor", "c"], [typed("? Stone message", ESCAPE)])? == "0\n"
+    }
+}
+
+@timeout(ms: 900000)
+test "terminal: version --from-pr writes the previewed stone only after a yes" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("sis-terminal-pr")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let f = provider_fakes(t.path(), "exit 1")?
+        provide { Child.Fixed(pr_cli_env(f, t.path())) } {
+            let root = "${t.path()}/repo"
+            pr_answers(f, pr_repo(root)?)?
+            let args: Vec<str> = ["version", "--from-pr", "--url", "https://github.com/acme/tools/pull/7"]
+            for keys in ["n", ESCAPE] {
+                let s = at_terminal(root, args, [typed("feat: add a thing", ""), typed("? Create this stone?", keys)])?
+                assert s.code == 0 && s.restored
+                assert saved_stones(root)?.is_empty()
+            }
+            let s = at_terminal(root, args, [typed("? Create this stone?", ENTER), typed("created", "")])?
+            assert s.code == 0 && s.restored
+            assert saved_stones(root)?.len() == 1
+        }
+    }
+}

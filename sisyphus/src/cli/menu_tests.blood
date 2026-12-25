@@ -1,0 +1,92 @@
+namespace sisyphus
+
+priv const MENU: str = "? Choose your boulder:"
+
+/// A committed project with one pending stone.
+priv fn menu_repo(root: str) needs { std.sys.Fs, std.sys.Process, Child } fails { clikit.Fault, std.sys.IoError } {
+    cli_repo(root, "{}\n")?
+    put_cli_stone(root, STONE_A, "feat: one", ["a"], [], [])?
+    let _ = tgit(root, ["add", "-A"])?
+    let _ = tgit(root, ["commit", "-q", "-m", "chore: add a stone"])?
+}
+
+@timeout(ms: 600000)
+test "terminal: the menu runs commands until the person leaves, also after a cancel" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("sis-terminal-menu")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        provide { Child.Fixed(cli_env(t.path())) } {
+            let root = "${t.path()}/repo"
+            menu_repo(root)?
+            let before = changes_in(root)?
+            let s = at_terminal(root, ["-i"], [
+                typed("Suggested:", ""),
+                typed(MENU, ENTER),
+                typed("Sisyphus check complete.", ""),
+                typed(MENU, "$DOWN$DOWN$ENTER"),
+                typed("? Select a stone", ESCAPE),
+                typed(MENU, "$DOWN$DOWN$ENTER"),
+                typed("? More commands:", ESCAPE),
+                typed(MENU, "$DOWN$ENTER"),
+                typed(GOODBYE, ""),
+            ])?
+            assert s.code == 0 && s.restored
+            assert s.screen.contains("$CLI_TITLE v$VERSION") && s.screen.contains("$CLI_BIN roll")
+            assert s.screen.contains("✓ Choose your boulder: check") && s.screen.contains("✓ Choose your boulder: stone")
+            assert s.screen.contains("✗ Select a stone: cancelled") && !s.screen.contains("error:")
+            assert changes_in(root)? == before
+        }
+    }
+}
+
+@timeout(ms: 600000)
+test "terminal: the menu shows the failure of a command and goes on, and Esc leaves it" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("sis-terminal-menu-failure")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        provide { Child.Fixed(cli_env(t.path())) } {
+            let root = "${t.path()}/repo"
+            cli_repo(root, "")?
+            let s = at_terminal(root, ["-i"], [typed(MENU, "$DOWN$DOWN$ENTER"), typed("error: ", ""), typed(MENU, ESCAPE), typed(GOODBYE, "")])?
+            assert s.code == 0 && s.restored
+        }
+    }
+}
+
+@timeout(ms: 600000)
+test "terminal: a signal ends the menu and a command inside it with the signal's exit code" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("sis-terminal-menu-signal")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        provide { Child.Fixed(cli_env(t.path())) } {
+            let root = "${t.path()}/repo"
+            menu_repo(root)?
+            let own = at_terminal(root, ["-i"], [clikit.Move { wait: MENU, signal: "TERM" }])?
+            assert own.code == 143 && own.restored
+            let inner = at_terminal(root, ["-i"], [typed(MENU, "$DOWN$DOWN$ENTER"), clikit.Move { wait: "? Select a stone", signal: "INT" }])?
+            assert inner.code == 130 && inner.restored
+            assert !inner.screen.contains(GOODBYE)
+        }
+    }
+}
+
+@timeout(ms: 600000)
+test "terminal: --json asks nothing, also at a terminal" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("sis-terminal-json")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        provide { Child.Fixed(cli_env(t.path())) } {
+            let root = "${t.path()}/repo"
+            menu_repo(root)?
+            let before = changes_in(root)?
+            let menu = at_terminal(root, ["-i", "--json"], [])?
+            assert menu.code == 2 && menu.screen.contains("Interactive mode cannot be combined with --json")
+            let listed = at_terminal(root, ["stone", "--json"], [])?
+            assert listed.code == 0 && listed.screen.contains("\"id\": \"$STONE_A\"")
+            let roll = at_terminal(root, ["roll", "--json"], [])?
+            assert roll.code == 2 && roll.screen.contains("--json requires --yes")
+            for s in [menu, listed, roll] { assert s.restored && !s.screen.contains("? ") }
+            assert changes_in(root)? == before
+        }
+    }
+}

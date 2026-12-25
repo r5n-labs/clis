@@ -235,8 +235,8 @@ test "cli: init says in text what it did and what comes next" {
             cli_repo(root, "")?
             let created = sis(root, ["init"])?
             assert created.code == 0 && created.stderr.is_empty()
-            assert created.stdout == "Sisyphus v$VERSION is set up to roll stones.\n\nYou can now start by creating a new stone by running sis version\n\nAfter you finished, you can release it by running sis roll\n"
-            assert sis(root, ["init"])?.stdout == "Config already exists at ${config_path(root)}. Pass setting flags with --force to change it.\n"
+            assert created.stdout == "Sisyphus v$VERSION is set up to roll stones.\n\nYou can now start by creating a new stone by running sis version\nand following the prompts.\n\nAfter you finished, you can release it by running sis roll\n"
+            assert sis(root, ["init"])?.stdout == "Config already exists at ${config_path(root)}. Pass setting flags with --force to change it, or use -i to edit it.\n"
         }
     }
 }

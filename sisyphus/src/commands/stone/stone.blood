@@ -3,51 +3,65 @@ namespace sisyphus
 priv const STONE_SEPARATOR_LENGTH: u64 = 40
 pub const STONE_NOT_FOUND_TAG: str = "StoneNotFound"
 
-/// `sis stone` in the project at `cwd`, writing its progress lines to `log`.
-priv fn run_stone(cwd: str, a: StoneArgs, mut log: Vec<str>) -> clikit.Outcome needs { std.sys.Fs, std.sys.Clock } fails { clikit.Fault } {
-    let mode = resolve_stone_mode(a)?
+/// `sis stone` in the project at `cwd`, writing its progress lines to `log`. A person at the
+/// terminal picks the stones when the command line names none (`can_pick`) and types the message a
+/// merge lacks (`can_ask`).
+priv fn run_stone(cwd: str, a: StoneArgs, can_pick: bool, can_ask: bool, mut log: Vec<str>) -> clikit.Outcome needs { std.sys.Fs, std.sys.Clock, clikit.Console } fails { clikit.Fault } {
+    let mode = resolve_stone_mode(a, can_pick, can_ask)?
     require_initialised(cwd)?
     let config = load_config(cwd)?
     match mode {
-        .List { verbose } => {
-            let stones = list_stones(cwd, config)?
-            let docs = std.buf.new<std.json.Value>()
-            for s in stones {
-                docs.push(stone_doc(cwd, config, s)?)
-            }
-            clikit.Outcome { doc: .List { items: move docs }, text: stones_text(stones, verbose) }
+        .List { verbose } => stone_list_outcome(cwd, config, list_stones(cwd, config)?, verbose)?,
+        .Pick { action, message, delete } => run_stone_picker(cwd, config, action, message, delete, mut log)?,
+        .Show { id } => show_stone(cwd, config, find_stones(cwd, config, [id.clone()])?[0])?,
+        .Edit { id, message } => edit_stone(cwd, config, find_stones(cwd, config, [id.clone()])?[0], message, mut log)?,
+        .Merge { ids, message, delete } => {
+            let stones = find_stones(cwd, config, ids)?
+            let text: str = match message { .Some(m) => m.clone(), .None => ask_stone_message("")? }
+            merge_stone_files(cwd, config, stones, text, delete, mut log)?
         },
-        .Show { id } => {
-            let found = find_stones(cwd, config, [id.clone()])?
-            let path = stone_file(cwd, config, found[0].id)?
-            clikit.Outcome { doc: stone_doc(cwd, config, found[0])?, text: stone_text_page(found[0], path) }
-        },
-        .Edit { id, message } => {
-            let found = find_stones(cwd, config, [id.clone()])?
-            save_stone(cwd, config, with_message(found[0], message)?)?
-            log.push("Updated the message of stone '$id'")
-            let o = std.json.object()
-            o.push("id", clikit.str_json(id))
-            o.push("message", clikit.str_json(message))
-            clikit.Outcome { doc: o.finish(), text: "" , raw: true }
-        },
-        .Merge { ids, message, delete } => merge_stone_files(cwd, config, ids, message, delete, mut log)?,
-        .Delete { ids } => {
-            let found = find_stones(cwd, config, ids)?
-            for s in found {
-                delete_stone(cwd, config, s.id)?
-            }
-            let quoted: Vec<str> = []
-            for id in ids {
-                quoted.push("'$id'")
-            }
-            log.push("Deleted ${join(quoted, ", ")}")
-            let o = std.json.object()
-            o.push("deleted", .Bool { value: true })
-            o.push("ids", jstrs(ids))
-            clikit.Outcome { doc: o.finish(), text: "", raw: true }
-        },
+        .Delete { ids } => delete_stones(cwd, config, find_stones(cwd, config, ids)?, mut log)?,
     }
+}
+
+priv fn stone_list_outcome(cwd: str, config: Config, stones: [Stone], verbose: bool) -> clikit.Outcome fails { clikit.Fault } {
+    let docs = std.buf.new<std.json.Value>()
+    for s in stones {
+        docs.push(stone_doc(cwd, config, s)?)
+    }
+    clikit.Outcome { doc: .List { items: move docs }, text: stones_text(stones, verbose) }
+}
+
+priv fn show_stone(cwd: str, config: Config, s: Stone) -> clikit.Outcome fails { clikit.Fault } {
+    clikit.Outcome { doc: stone_doc(cwd, config, s)?, text: stone_text_page(s, stone_file(cwd, config, s.id)?) }
+}
+
+priv fn edit_stone(cwd: str, config: Config, s: Stone, message: str, mut log: Vec<str>) -> clikit.Outcome needs { std.sys.Fs } fails { clikit.Fault } {
+    save_stone(cwd, config, with_message(s, message)?)?
+    log.push("Updated the message of stone '${s.id}'")
+    let o = std.json.object()
+    o.push("id", clikit.str_json(s.id))
+    o.push("message", clikit.str_json(message))
+    clikit.Outcome { doc: o.finish(), text: "", raw: true }
+}
+
+priv fn delete_stones(cwd: str, config: Config, stones: [Stone], mut log: Vec<str>) -> clikit.Outcome needs { std.sys.Fs } fails { clikit.Fault } {
+    let quoted: Vec<str> = []
+    for s in stones {
+        delete_stone(cwd, config, s.id)?
+        quoted.push("'${s.id}'")
+    }
+    log.push("Deleted ${join(quoted, ", ")}")
+    let o = std.json.object()
+    o.push("deleted", .Bool { value: true })
+    o.push("ids", jstrs(ids_of(stones)))
+    clikit.Outcome { doc: o.finish(), text: "", raw: true }
+}
+
+priv fn ids_of(stones: [Stone]) -> Vec<str> {
+    let ids: Vec<str> = []
+    for s in stones { ids.push(s.id.clone()) }
+    ids
 }
 
 /// The stones `ids` names, failing `StoneNotFound` with every id that names none.
@@ -66,8 +80,7 @@ priv fn find_stones(cwd: str, config: Config, ids: [str]) -> Vec<Stone> needs { 
     fail clikit.Fault { tag: STONE_NOT_FOUND_TAG, message: "$noun not found: ${join(missing, ", ")}", hint: "Run '$CLI_BIN stone' to list the pending stones" }
 }
 
-priv fn merge_stone_files(cwd: str, config: Config, ids: [str], message: str, delete: bool, mut log: Vec<str>) -> clikit.Outcome needs { std.sys.Fs, std.sys.Clock } fails { clikit.Fault } {
-    let stones = find_stones(cwd, config, ids)?
+priv fn merge_stone_files(cwd: str, config: Config, stones: [Stone], message: str, delete: bool, mut log: Vec<str>) -> clikit.Outcome needs { std.sys.Fs, std.sys.Clock } fails { clikit.Fault } {
     let merged = merge_stones(stones, message)?
     if !merged.errors.is_empty() { fail clikit.fault(EXIT_TAG, "Selected stones cannot be merged", join(merged.errors, "\n")) }
     save_stone(cwd, config, merged.stone)?
@@ -87,7 +100,7 @@ priv fn merge_stone_files(cwd: str, config: Config, ids: [str], message: str, de
     o.push("conflicts", jstrs(merged.conflicts))
     o.push("deleted", .Bool { value: delete })
     o.push("id", clikit.str_json(merged.stone.id))
-    o.push("mergedFrom", jstrs(ids))
+    o.push("mergedFrom", jstrs(ids_of(stones)))
     clikit.Outcome { doc: o.finish(), text: "", raw: true }
 }
 
@@ -102,7 +115,7 @@ priv fn stone_doc(cwd: str, config: Config, s: Stone) -> std.json.Value fails { 
 
 /// The list of pending stones, with descriptions when `verbose`.
 priv fn stones_text(stones: [Stone], verbose: bool) -> str {
-    if stones.is_empty() { return "No pending stones found" }
+    if stones.is_empty() { return NO_STONES_TEXT.clone() }
     let plural: str = if stones.len() > 1 { "s" } else { "" }
     let blocks: Vec<str> = []
     for s in stones {

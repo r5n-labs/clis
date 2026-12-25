@@ -27,6 +27,13 @@ priv fn child_var(name: str) -> Option<str> needs { std.sys.Env, Child } {
     .None
 }
 
+/// Whether git may ask for credentials: a person is at the terminal, `consented` to nothing in
+/// advance with `--yes`, and this is no continuous integration job.
+priv fn can_ask_credentials(json: bool, consented: bool) -> bool needs { std.sys.Env, clikit.Console } {
+    let ci: str = (std.sys.Env.var("CI") ?? "").trim().lower()
+    clikit.can_ask(json) && !consented && (ci.is_empty() || ci == "0" || ci == "false")
+}
+
 /// The SSH command and variant configured for the repository at `root`, as
 /// `git config --get-regexp` reports them.
 priv fn ssh_config(root: str) -> (Option<str>, Option<str>) needs { std.sys.Process, std.sys.Fs, Child } {
@@ -120,19 +127,21 @@ priv fn remote_git_command(root: str, args: [str], interactive: bool) -> std.sys
 }
 
 /// Runs `git <args>` like `run_remote_git`, recording the running process as the release push
-/// for the run lock and clearing the record once it has finished, whatever happened.
+/// for the run lock and clearing the record once it has finished, whatever happened. A push that
+/// may ask for credentials stays in this process's group, because the terminal stops a reader from
+/// any other; the rest get a group of their own.
 priv fn run_observed_remote_git(root: str, args: [str], interactive: bool, context: str, own: OwnProcess) needs { std.sys.Process, std.sys.Fs, std.sys.Env, Child } fails { clikit.Fault } {
     let cmd = remote_git_command(root, args, interactive)
-    let child = std.sys.spawn_stdin(cmd) catch {
+    let options = std.sys.SpawnOptions { stdin: .Null, stdout: .Capture, stderr: .Capture, own_group: !interactive, reset_sigpipe: true }
+    let child = std.sys.spawn_io(cmd, options) catch {
         std.sys.IoError { kind, .. } => {
             let cleared = try clear_release_push(root)
             if cleared is .Err(f) { fail f }
             fail clikit.Fault { tag: GIT_TAG, message: "$context: ${kind.message()}", causes: [kind.message()] }
         },
     }
-    child.close_stdin()
     let recorded = try record_release_push(root, child.pid().to_u64(), own)
-    let closed = try std.sys.PipeChild.close(move child)
+    let closed = try std.sys.IoChild.close(move child)
     let cleared = try clear_release_push(root)
     if cleared is .Err(f) { fail f }
     if recorded is .Err(f) { fail f }

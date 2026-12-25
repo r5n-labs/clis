@@ -17,12 +17,14 @@ pub struct RollArgs {
     pub yes: bool = false
 }
 
-/// What one roll run carries from step to step: the report so far, the visibility timeout and
-/// whether it writes JSON, which keeps the progress lines off stdout.
+/// What one roll run carries from step to step: the report so far, the visibility timeout,
+/// whether it writes JSON, which keeps the progress lines off stdout, and whether git may ask
+/// for credentials at the terminal.
 pub struct RollRun {
     pub report: RollReport = RollReport {}
     pub visibility_timeout: u64 = 0
     pub json: bool = false
+    pub credentials: bool = false
 }
 
 priv fn roll_info(mut run: RollRun, line: str) needs { std.sys.Stdio } {
@@ -66,9 +68,11 @@ priv fn validate_mode_flags(a: RollArgs) fails { clikit.Fault } {
     fail clikit.usage_error("--publish-only cannot be combined with ${join(incompatible, ", ")}", PUBLISH_ONLY_HINT)
 }
 
-/// Consent to change the release: `--yes`, since this build has no confirmation prompt.
-priv fn require_consent(a: RollArgs, json: bool) fails { clikit.Fault } {
-    if a.yes { return }
+/// Whether the release may go ahead: with `--yes`, or when the person at the terminal answers
+/// `question` with yes. Without either it is refused.
+priv fn has_consent(a: RollArgs, json: bool, question: str) -> bool needs { clikit.Console } fails { clikit.Fault } {
+    if a.yes { return true }
+    if clikit.can_ask(json) { return clikit.ask_confirm(clikit.Confirm { message: question.clone() })? }
     let subject: str = if json { "--json" } else { "A non-interactive release" }
     fail clikit.usage_error("$subject requires --yes", CONSENT_HINT)
 }
@@ -86,9 +90,9 @@ priv fn roll_outcome_with(run: RollRun, status: ReportStatus, extra: ReportExtra
 /// `sis roll` in the project at `cwd`, writing its progress lines to `log`. In JSON mode a failure
 /// writes the failed report as the one document, as the TypeScript command does, and the failure
 /// goes to stderr only.
-priv fn run_roll(cwd: str, a: RollArgs, json: bool, mut log: Vec<str>) -> clikit.Outcome needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Random, std.sys.Clock, std.sys.Stdio, Child } fails { clikit.Fault } {
-    if a.pr { return run_roll_pr(cwd, a, mut log)? }
-    let run = RollRun { json }
+priv fn run_roll(cwd: str, a: RollArgs, json: bool, mut log: Vec<str>) -> clikit.Outcome needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Random, std.sys.Clock, std.sys.Stdio, clikit.Console, Child } fails { clikit.Fault } {
+    if a.pr { return run_roll_pr(cwd, a, json, mut log)? }
+    let run = RollRun { json, credentials: can_ask_credentials(json, a.yes) }
     let config_seen: Option<Config> = .None
     let attempt = try roll_modes(cwd, a, mut run, mut config_seen)
     let failure: clikit.Fault = match attempt {
@@ -114,7 +118,7 @@ priv fn run_roll(cwd: str, a: RollArgs, json: bool, mut log: Vec<str>) -> clikit
     fail reported
 }
 
-priv fn roll_modes(cwd: str, a: RollArgs, mut run: RollRun, mut config_seen: Option<Config>) -> clikit.Outcome needs { std.sys.Stdio, std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Random, std.sys.Clock, Child } fails { clikit.Fault } {
+priv fn roll_modes(cwd: str, a: RollArgs, mut run: RollRun, mut config_seen: Option<Config>) -> clikit.Outcome needs { std.sys.Stdio, std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Random, std.sys.Clock, clikit.Console, Child } fails { clikit.Fault } {
     validate_mode_flags(a)?
     let own = own_process()?
     if a.abort {
@@ -137,13 +141,13 @@ priv fn roll_modes(cwd: str, a: RollArgs, mut run: RollRun, mut config_seen: Opt
     r?
 }
 
-priv fn roll_locked(cwd: str, a: RollArgs, config: Config, own: OwnProcess, mut run: RollRun) -> clikit.Outcome needs { std.sys.Stdio, std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Random, std.sys.Clock, Child } fails { clikit.Fault } {
+priv fn roll_locked(cwd: str, a: RollArgs, config: Config, own: OwnProcess, mut run: RollRun) -> clikit.Outcome needs { std.sys.Stdio, std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Random, std.sys.Clock, clikit.Console, Child } fails { clikit.Fault } {
     if a.publish_only { return roll_publish_only(cwd, a, config, own, mut run)? }
     roll_new_release(cwd, a, config, own, mut run)?
 }
 
 priv fn roll_abort(cwd: str, a: RollArgs, own: OwnProcess, mut run: RollRun) -> clikit.Outcome needs { std.sys.Stdio, std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Random, std.sys.Clock, Child } fails { clikit.Fault } {
-    let outcome = abort_active_release(cwd, false, own)?
+    let outcome = abort_active_release(cwd, run.credentials, own)?
     run.report = RollReport { mode: .Abort, ledger: .Some(outcome.ledger.clone()), warnings: run.report.warnings.clone() }
     for w in outcome.warnings {
         roll_warning(mut run, w)
@@ -158,7 +162,7 @@ priv fn roll_abort(cwd: str, a: RollArgs, own: OwnProcess, mut run: RollRun) -> 
 }
 
 priv fn roll_resume(cwd: str, a: RollArgs, config: Config, own: OwnProcess, mut run: RollRun) -> clikit.Outcome needs { std.sys.Stdio, std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Random, std.sys.Clock, Child } fails { clikit.Fault } {
-    let result = resume_release(config, cwd, false, own)?
+    let result = resume_release(config, cwd, run.credentials, own)?
     let npm_tag: str = match result.ledger {
         .Some(d) => d.options.npm_tag.clone(),
         .None => DEFAULT_NPM_TAG.clone(),
@@ -230,7 +234,7 @@ priv fn report_dry_run(mut run: RollRun, blockers: [PreflightIssue], changelogs:
     roll_outcome(run, .Blocked, ReportExtra { changelogs: changelogs.clone(), blockers: .Some(blockers.to_vec()) }, config, flags, BLOCKED_EXIT_CODE)
 }
 
-priv fn roll_new_release(cwd: str, a: RollArgs, config: Config, own: OwnProcess, mut run: RollRun) -> clikit.Outcome needs { std.sys.Stdio, std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Random, std.sys.Clock, Child } fails { clikit.Fault } {
+priv fn roll_new_release(cwd: str, a: RollArgs, config: Config, own: OwnProcess, mut run: RollRun) -> clikit.Outcome needs { std.sys.Stdio, std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Random, std.sys.Clock, clikit.Console, Child } fails { clikit.Fault } {
     assert_no_active_release(cwd, own)?
     let options = resolve_roll_options(a.flags, config)?
     let plan = plan_new_release(cwd, config, mut run.report.warnings)?
@@ -257,11 +261,11 @@ priv fn roll_new_release(cwd: str, a: RollArgs, config: Config, own: OwnProcess,
         for e in entries {
             roll_info(mut run, "${e.file}\n${e.entry}")
         }
-        let s = new_release_session(config, release_options(options), cwd, false, own)
+        let s = new_release_session(config, release_options(options), cwd, run.credentials, own)
         let blockers = inspect_preflight(mut s, plan.packages, plan.stones, PreflightScope {})
         return report_dry_run(mut run, blockers, .Some(entries), config, a.flags)
     }
-    require_consent(a, run.json)?
+    if !has_consent(a, run.json, "Proceed with release?")? { return declined_outcome() }
     execute_new_release(cwd, config, options, own, plan, mut run)?
     roll_outcome(run, .Completed, ReportExtra {}, config, a.flags, 0)
 }
@@ -276,7 +280,7 @@ priv fn prepared_bumped(packages: [Released]) -> Vec<Bumped> {
     out
 }
 
-priv fn roll_publish_only(cwd: str, a: RollArgs, config: Config, own: OwnProcess, mut run: RollRun) -> clikit.Outcome needs { std.sys.Stdio, std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Random, std.sys.Clock, Child } fails { clikit.Fault } {
+priv fn roll_publish_only(cwd: str, a: RollArgs, config: Config, own: OwnProcess, mut run: RollRun) -> clikit.Outcome needs { std.sys.Stdio, std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Random, std.sys.Clock, clikit.Console, Child } fails { clikit.Fault } {
     assert_no_active_release(cwd, own)?
     let prepared = load_prepared_release(cwd, config)?
     let manifests: Vec<Package> = []
@@ -320,25 +324,25 @@ priv fn roll_publish_only(cwd: str, a: RollArgs, config: Config, own: OwnProcess
     if !options.npm && !options.tags && !options.create_release {
         fail clikit.fault(EXIT_TAG, "Nothing to publish: npm, tags, and provider release are all disabled", "Enable --npm, --tags, or --create-release")
     }
-    let s = new_release_session(config, release_options(options), cwd, false, own)
+    let s = new_release_session(config, release_options(options), cwd, run.credentials, own)
     if options.dry_run {
         roll_info(mut run, "[dry-run] Would publish packages")
         let blockers = inspect_preflight(mut s, ordered, prepared.stones, PreflightScope { publish_only: true })
         return report_dry_run(mut run, blockers, .None, config, a.flags)
     }
-    require_consent(a, run.json)?
+    if !has_consent(a, run.json, "Proceed with publishing?")? { return declined_outcome() }
     execute_publish(mut s, ordered, prepared.stones, options, mut run)?
     roll_outcome(run, .Completed, ReportExtra {}, config, a.flags, 0)
 }
 
 /// `roll --pr` with the provider of the project at `cwd`, after the flags it cannot take.
-priv fn run_roll_pr(cwd: str, a: RollArgs, mut log: Vec<str>) -> clikit.Outcome needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Random, std.sys.Clock, Child } fails { clikit.Fault } {
+priv fn run_roll_pr(cwd: str, a: RollArgs, json: bool, mut log: Vec<str>) -> clikit.Outcome needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Random, std.sys.Clock, clikit.Console, Child } fails { clikit.Fault } {
     let f = a.flags
     let flags = ReleasePrFlags { abort: a.abort, resume: a.resume, publish_only: a.publish_only, changelog: f.changelog, create_release: f.create_release, npm: f.npm, push: f.push, tags: f.tags, yes: a.yes }
     reject_release_pr_flags(flags)?
     let config = load_config(cwd)?
     let provider = create_git_provider(cwd, .None, config.provider)?
     let dry_run: bool = f.dry_run ?? false
-    let result = provide { Forge.Live(provider) } { run_release_pr(cwd, flags, dry_run, false, mut log)? }
+    let result = provide { Forge.Live(provider) } { run_release_pr(cwd, flags, dry_run, can_ask_credentials(json, false), mut log)? }
     clikit.Outcome { doc: release_pr_json(result), text: "", raw: true }
 }

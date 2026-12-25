@@ -18,17 +18,21 @@ priv fn section(title: str, lines: [str]) -> str {
     out
 }
 
+/// Each suggested command and its reason, safe to print.
+priv fn suggestion_rows(suggestions: [Suggestion]) -> Vec<(str, str)> {
+    let rows: Vec<(str, str)> = []
+    for s in suggestions {
+        rows.push((clikit.sanitise(s.command, false), clikit.sanitise(s.reason, false)))
+    }
+    rows
+}
+
 /// The root help page, with `suggestions` for this directory.
 priv fn root_help_text(suggestions: [Suggestion]) -> str {
     let info = cli_info()
     let sections: Vec<str> = ["$CLI_TITLE v$VERSION\n$CLI_DESCRIPTION"]
-    if !suggestions.is_empty() {
-        let rows: Vec<(str, str)> = []
-        for row in suggestions {
-            rows.push((clikit.sanitise(row.command, false), clikit.sanitise(row.reason, false)))
-        }
-        sections.push(section("Suggested", clikit.columns(rows)))
-    }
+    let rows = suggestion_rows(suggestions)
+    if !rows.is_empty() { sections.push(section("Suggested", clikit.columns(rows))) }
     sections.push("Usage:\n  $CLI_BIN [command] [options]")
     let width: u64 = 0
     for doc in info.commands {
@@ -70,7 +74,8 @@ priv fn command_help_text(doc: clikit.CommandDoc) -> str {
     for g in info.globals {
         if g.flag == "--json" && doc.json { options.push(("${g.short}, ${g.flag}", g.description.clone())) }
     }
-    let sections: Vec<str> = ["$CLI_BIN ${doc.name}\n${doc.description}", "Usage:\n  $usage [options]"]
+    let prompts: str = if doc.prompts && !doc.positionals.is_empty() { "\n  Omit positional arguments to run interactively." } else { "" }
+    let sections: Vec<str> = ["$CLI_BIN ${doc.name}\n${doc.description}", "Usage:\n  $usage [options]$prompts"]
     if !arguments.is_empty() { sections.push(section("Arguments", clikit.columns(arguments))) }
     sections.push(section("Options", clikit.columns(options)))
     if !doc.examples.is_empty() {

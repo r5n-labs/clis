@@ -122,7 +122,7 @@ priv fn new_release_steps(mut s: ReleaseSession, plan: NewReleasePlan, options: 
 /// Runs a new release; on a failure before anything irreversible it rolls the commit, tags and
 /// files back, restores the stones and config and removes the ledger.
 priv fn execute_new_release(cwd: str, config: Config, options: RollOptions, own: OwnProcess, plan: NewReleasePlan, mut run: RollRun) needs { std.sys.Stdio, std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Random, std.sys.Clock, Child } fails { clikit.Fault } {
-    let s = new_release_session(config, release_options(options), cwd, false, own)
+    let s = new_release_session(config, release_options(options), cwd, run.credentials, own)
     let snapshot = snapshot_local_state(cwd, config, plan.stones)?
     let pre_head = current_commit(cwd)?
     run_preflight(mut s, plan.packages, plan.stones, PreflightScope {})?

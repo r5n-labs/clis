@@ -19,8 +19,10 @@ priv fn failure_json(f: clikit.Fault) -> std.json.Value {
 }
 
 /// Writes `f` for people on stderr with its control characters escaped and, in JSON mode, its
-/// document on stdout unless the command already wrote one; returns its code.
+/// document on stdout unless the command already wrote one; returns its code. A quiet failure,
+/// such as a cancelled question, only has a code.
 priv fn report_fault(f: clikit.Fault, json: bool) -> u8 needs { std.sys.Stdio } {
+    if f.quiet { return f.code }
     if json && !f.reported { let _ = clikit.write_stdout(clikit.pretty(failure_json(f))) }
     clikit.write_fault(cleaned(f) { text => clikit.sanitise(text, true) })
     f.code

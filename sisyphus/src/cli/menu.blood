@@ -1,0 +1,79 @@
+namespace sisyphus
+
+priv const MENU_QUESTION: str = "Choose your boulder:"
+priv const MORE_LABEL: str = "More commands"
+priv const GOODBYE: str = "The boulder rolls back down..."
+/// Clears the terminal and puts the cursor at its top left corner.
+priv const CLEAR_SCREEN: str = "\u{1b}[H\u{1b}[2J"
+/// The highest exit code a command chooses itself; a shell reports the end by signal `n` as this plus `n`.
+priv const LAST_OWN_CODE: u8 = 128
+
+/// What a line of the menu does.
+priv enum MenuEntry {
+    Run { command: str },
+    More,
+    Leave,
+}
+
+/// The lines of the menu, or of its "More commands" level when `advanced`, in the order of help.
+priv fn menu_entries(advanced: bool) -> Vec<(clikit.Choice, MenuEntry)> {
+    let out: Vec<(clikit.Choice, MenuEntry)> = []
+    let tier: str = if advanced { ADVANCED_TIER } else { clikit.PRIMARY_TIER }
+    for doc in cli_info().commands {
+        if doc.tier == tier { out.push((clikit.Choice { label: doc.name.clone(), hint: doc.description.clone() }, .Run { command: doc.name.clone() })) }
+    }
+    if advanced {
+        out.push((clikit.Choice { label: "Back", hint: "Return to previous menu" }, .Leave))
+    } else {
+        out.push((clikit.Choice { label: MORE_LABEL, hint: "Show advanced commands" }, .More))
+        out.push((clikit.Choice { label: "Give Up", hint: "Close the CLI" }, .Leave))
+    }
+    out
+}
+
+/// `sis -i`: runs the commands the person picks, one after another, until they leave, and returns
+/// the exit code. A command that fails or is cancelled leads back to the menu; a signal ends it.
+priv fn run_menu(json: bool) -> u8 needs { std.sys.Fs, std.sys.FsSys, std.sys.Process, std.sys.Env, std.sys.Random, std.sys.Stdio, std.sys.Clock, clikit.Console } {
+    if json { return report_fault(clikit.usage_error("Interactive mode cannot be combined with --json", "Pass a command and its arguments instead"), true) }
+    if !clikit.can_ask(false) { return report_fault(clikit.usage_error("Interactive mode requires a terminal", "Pass a command and its arguments to run non-interactively"), false) }
+    let title = "$CLI_TITLE v$VERSION"
+    let rows = suggestion_rows(suggestions_here())
+    let suggested: str = if rows.is_empty() { "" } else { "\n${section("Suggested", clikit.columns(rows))}\n" }
+    show_on_terminal("$CLEAR_SCREEN$title\n$suggested\n")
+    let advanced = false
+    let at: u64 = 0
+    let advanced_at: u64 = 0
+    loop {
+        let entries = menu_entries(advanced)
+        let choices: Vec<clikit.Choice> = []
+        for e in entries { choices.push(e.0.clone()) }
+        let question = clikit.Select { message: if advanced { "$MORE_LABEL:" } else { MENU_QUESTION.clone() }, choices, initial: if advanced { advanced_at } else { at } }
+        let picked: u64 = match try clikit.ask_select(question) {
+            .Ok(i) => i,
+            .Err(f) => {
+                if !clikit.is_cancel(f) { return report_fault(f, false) }
+                entries.len() - 1
+            },
+        }
+        if advanced { advanced_at = picked } else { at = picked }
+        match entries[picked].1 {
+            .Run { command } => {
+                let code = exec([command.clone()])
+                if code > LAST_OWN_CODE { return code }
+            },
+            .More => advanced = true,
+            .Leave => {
+                if !advanced { break }
+                advanced = false
+            },
+        }
+    }
+    show_on_terminal("$GOODBYE\n")
+    0
+}
+
+/// Writes what belongs to the menu itself where its questions are, so stdout stays the commands'.
+/// A terminal that went away is noticed by the question that follows.
+priv fn show_on_terminal(text: str) needs { clikit.Console } {
+    clikit.Console.draw(text) ?? ()
+}

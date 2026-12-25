@@ -23,7 +23,8 @@ test "cli: global flags work before or after the command and version and interac
             assert error_line(sis(root, ["-i", "check", "--json"])?) == "2 UsageError: --interactive cannot be combined with a command | Run \"sis --interactive\" on its own. | 2"
             assert text_error(sis(root, ["check", "-v"])?) == "2 error: Unknown option: -v\nhint: Run \"sis check --help\" for usage."
             assert text_error(sis(root, ["check", "--interactive"])?) == "2 error: Unknown option: --interactive\nhint: Run \"sis check --help\" for usage."
-            assert text_error(sis(root, ["-i"])?) == "1 error: Interactive mode is not available in this build\nhint: Run \"sis --help\" for the commands"
+            assert text_error(sis(root, ["-i"])?) == "2 error: Interactive mode requires a terminal\nhint: Pass a command and its arguments to run non-interactively"
+            assert error_line(sis(root, ["-i", "--json"])?) == "2 UsageError: Interactive mode cannot be combined with --json | Pass a command and its arguments instead | 2"
             let refused = sis(root, ["-v", "stone", STONE_A, "--delete", "--json"])?
             assert error_line(refused) == "2 UsageError: --version cannot be combined with a command | Run \"sis --version\" on its own. | 2"
             assert std.sys.Fs.exists("$root/.sisyphus/stones/$STONE_A.json")?

@@ -11,32 +11,33 @@ pub struct StoneArgs {
     pub verbose: bool = false
 }
 
-/// What `sis stone` does with its arguments. Without a terminal picker or prompt, a merge always
-/// carries its message.
+/// What `sis stone` does with its arguments. A merge without a message is one a person is asked for.
 pub enum StoneMode {
     List { verbose: bool },
     Show { id: str },
     Edit { id: str, message: str },
-    Merge { ids: Vec<str>, message: str, delete: bool },
+    Merge { ids: Vec<str>, message: Option<str>, delete: bool },
     Delete { ids: Vec<str> },
+    Pick { action: PickAction, message: Option<str>, delete: bool },
 }
 
 priv fn stone_usage_hint() -> str {
     "Run \"$CLI_BIN stone --help\" for usage."
 }
 
-/// The mode of `a`, refusing what `mode.ts` refuses when it can neither pick nor prompt.
-priv fn resolve_stone_mode(a: StoneArgs) -> StoneMode fails { clikit.Fault } {
+/// The mode of `a`, refusing what `mode.ts` refuses: missing ids unless a person can pick stones,
+/// and a missing merge message unless one can be asked for.
+priv fn resolve_stone_mode(a: StoneArgs, can_pick: bool, can_ask: bool) -> StoneMode fails { clikit.Fault } {
     reject_repeated_ids(a.ids)?
     reject_verbose_with_action(a)?
     let message = normalise_stone_message(a.message)?
-    if a.ids.is_empty() { return resolve_without_ids(a, message)? }
+    if a.ids.is_empty() { return resolve_without_ids(a, message, can_pick)? }
     if a.merge {
         if a.ids.len() < MINIMUM_MERGE_COUNT {
             fail clikit.usage_error("--merge needs at least $MINIMUM_MERGE_COUNT stone ids, got ${a.ids.len()}", "Pass the stones to merge, for example \"$CLI_BIN stone <id> <id> --merge --message <text>\"")
         }
-        let .Some(text) = message else { fail clikit.usage_error("--merge needs --message outside a terminal", "Pass the merged stone's message as --message <text>") }
-        return .Merge { ids: a.ids.clone(), message: text, delete: a.delete }
+        if message is .None && !can_ask { fail clikit.usage_error("--merge needs --message outside a terminal", "Pass the merged stone's message as --message <text>") }
+        return .Merge { ids: a.ids.clone(), message, delete: a.delete }
     }
     if a.delete {
         if message is .Some(_) { fail message_with_delete() }
@@ -77,10 +78,11 @@ priv fn normalise_stone_message(message: Option<str>) -> Option<str> fails { cli
     .Some(trimmed)
 }
 
-priv fn resolve_without_ids(a: StoneArgs, message: Option<str>) -> StoneMode fails { clikit.Fault } {
+priv fn resolve_without_ids(a: StoneArgs, message: Option<str>, can_pick: bool) -> StoneMode fails { clikit.Fault } {
     let flag: str = if a.merge { "--merge" } else if a.delete { "--delete" } else if message is .Some(_) { "--message" } else { "" }
-    if flag.is_empty() { return .List { verbose: a.verbose } }
+    if flag.is_empty() { return if can_pick && !a.verbose { .Pick { action: .Any, message: .None, delete: false } } else { .List { verbose: a.verbose } } }
     if flag == "--delete" && message is .Some(_) { fail message_with_delete() }
+    if can_pick { return .Pick { action: if a.merge { .Merge } else if a.delete { .Delete } else { .Edit }, message: message.clone(), delete: a.delete } }
     let example: str = if flag == "--message" { "--message <text>" } else { flag.clone() }
     fail clikit.usage_error("$flag needs stone ids outside a terminal", "Pass the ids, for example \"$CLI_BIN stone <id> $example\"; list them with \"$CLI_BIN stone\"")
 }

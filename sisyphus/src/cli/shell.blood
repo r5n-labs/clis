@@ -1,7 +1,7 @@
 namespace sisyphus
 
 /// Runs Sisyphus on `args` (without the program name) and returns the exit code.
-pub fn exec(args: Vec<str>) -> u8 needs { std.sys.Fs, std.sys.FsSys, std.sys.Process, std.sys.Env, std.sys.Random, std.sys.Stdio, std.sys.Clock } {
+pub fn exec(args: Vec<str>) -> u8 needs { std.sys.Fs, std.sys.FsSys, std.sys.Process, std.sys.Env, std.sys.Random, std.sys.Stdio, std.sys.Clock, clikit.Console } {
     let w = scan_words(args)
     let before: Vec<str> = if w.command.is_empty() { args.clone() } else { args[..args.len() - w.rest.len() - 1].to_vec() }
     if repeated_option(before, global_spellings(["help", "interactive", "version", "json"]), true) is .Some(flag) { return report_fault(repeated_fault(flag), w.json) }
@@ -10,7 +10,7 @@ pub fn exec(args: Vec<str>) -> u8 needs { std.sys.Fs, std.sys.FsSys, std.sys.Pro
         return report_fault(unknown_option(w.stray, ["help", "interactive", "version", "json"], "Place command options after the command name"), w.json)
     }
     if w.command.is_empty() && !w.ended {
-        if w.interactive && !w.help && !w.version { return report_fault(interactive_unavailable(), w.json) }
+        if w.interactive && !w.help && !w.version { return run_menu(w.json) }
         if w.version && !w.help { return print_version(w.json) }
         return root_help(w.json)
     }
@@ -74,20 +74,19 @@ priv fn help_command(tokens: [str], json: bool) -> u8 needs { std.sys.Fs, std.sy
     print_command_help(doc, json)
 }
 
-priv fn interactive_unavailable() -> clikit.Fault {
-    clikit.fault(EXIT_TAG, "Interactive mode is not available in this build", "Run \"$CLI_BIN --help\" for the commands")
-}
-
 priv fn working_dir() -> str needs { std.sys.FsSys } fails { clikit.Fault } {
     try { std.sys.cwd()? } catch {
         std.sys.IoError { kind, .. } => fail clikit.fault(EXIT_TAG, "Cannot read the current directory: ${kind.message()}", "Run Sisyphus from an existing directory"),
     }
 }
 
-priv fn dispatch(cmd: Cmd, tokens: [str], json: bool, mut log: Vec<str>) -> clikit.Outcome needs { std.sys.Fs, std.sys.FsSys, std.sys.Process, std.sys.Env, std.sys.Random, std.sys.Clock, std.sys.Stdio, Child } fails { clikit.Fault } {
+/// Runs `cmd`, whose command words are `tokens`. A person at the terminal is asked for what the
+/// command line leaves out, as cli-core's `interactive` has it: never beside a positional argument.
+priv fn dispatch(cmd: Cmd, tokens: [str], json: bool, mut log: Vec<str>) -> clikit.Outcome needs { std.sys.Fs, std.sys.FsSys, std.sys.Process, std.sys.Env, std.sys.Random, std.sys.Clock, std.sys.Stdio, clikit.Console, Child } fails { clikit.Fault } {
+    let can_ask = clikit.can_ask(json)
     match cmd {
         .Check {} => run_check(working_dir()?)?,
-        .Stone { ids, delete, merge, message, verbose } => run_stone(working_dir()?, StoneArgs { ids: ids.clone(), delete, merge, message: message.clone(), verbose }, mut log)?,
+        .Stone { ids, delete, merge, message, verbose } => run_stone(working_dir()?, StoneArgs { ids: ids.clone(), delete, merge, message: message.clone(), verbose }, can_ask && ids.is_empty(), can_ask, mut log)?,
         .Init { changelog, ci, commit_author, commit_email, commit_message, create_release, default, dry_run, force, npm, push, root_changelog, single, tag, tags, yes } => {
             let ia = InitArgs {
                 changelog: toggle(tokens, changelog, ["changelog"]),
@@ -107,12 +106,12 @@ priv fn dispatch(cmd: Cmd, tokens: [str], json: bool, mut log: Vec<str>) -> clik
                 tags: toggle(tokens, tags, ["tags"]),
                 yes,
             }
-            run_init(working_dir()?, ia, mut log)?
+            run_init(working_dir()?, ia, can_ask, mut log)?
         },
         .Roll { abort, pr, publish_only, resume, yes, .. } => run_roll(working_dir()?, RollArgs { abort, pr, publish_only, resume, yes, flags: roll_flags(tokens) }, json, mut log)?,
         .Version { message_arg, description_arg, all, bump, dry_run, filter, from_commits, from_pr, major, message, minor, packages, patch, tag, url, yes } => {
             let va = VersionArgs { message_arg: message_arg.clone(), description_arg: description_arg.clone(), all, bump: bump.clone(), dry_run, filter: filter.clone(), from_commits, from_pr, major: major.clone(), message: message.clone(), minor: minor.clone(), packages: packages.clone(), patch: patch.clone(), tag: tag.clone(), url: url.clone(), yes }
-            run_version(working_dir()?, va, mut log)?
+            run_version(working_dir()?, va, can_ask && message_arg.is_none() && description_arg.is_none(), mut log)?
         },
     }
 }
@@ -132,13 +131,18 @@ priv fn print_version(json: bool) -> u8 needs { std.sys.Stdio } {
 }
 
 priv fn root_help(json: bool) -> u8 needs { std.sys.Fs, std.sys.FsSys, std.sys.Env, std.sys.Stdio } {
+    let suggestions = suggestions_here()
+    if json { return clikit.write_stdout(clikit.pretty(root_doc_json(suggestions))) }
+    clikit.write_stdout("${root_help_text(suggestions)}\n")
+}
+
+/// The next commands for the current directory, none when it cannot be read.
+priv fn suggestions_here() -> Vec<Suggestion> needs { std.sys.Fs, std.sys.FsSys, std.sys.Env } {
     let cwd: Option<str> = try std.sys.cwd()
-    let suggestions: Vec<Suggestion> = match cwd {
+    match cwd {
         .Some(dir) => suggest_next(dir),
         .None => [],
     }
-    if json { return clikit.write_stdout(clikit.pretty(root_doc_json(suggestions))) }
-    clikit.write_stdout("${root_help_text(suggestions)}\n")
 }
 
 priv fn print_command_help(doc: clikit.CommandDoc, json: bool) -> u8 needs { std.sys.Stdio } {

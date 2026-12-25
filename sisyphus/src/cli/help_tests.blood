@@ -1,8 +1,5 @@
 namespace sisyphus
 
-/// The TypeScript help line that offers prompts for omitted positionals, which this build does not.
-priv const PROMPT_USAGE_LINE: str = "  Omit positional arguments to run interactively.\n"
-
 @timeout(ms: 600000)
 test "cli: --help --json is the TypeScript document, generated from the option tables" {
     provide { std.sys.Host } {
@@ -34,7 +31,7 @@ test "cli: help text has the TypeScript layout for the root and every command" {
             let theirs = ts_sis(t.path(), ["--help"])?.stdout.replace("SISYPHUS v$ts_version\n", "SISYPHUS v$VERSION\n")
             assert sis(t.path(), ["--help"])?.stdout == theirs
             for doc in cli_info().commands {
-                let page = ts_sis(t.path(), [doc.name.clone(), "--help"])?.stdout.replace(PROMPT_USAGE_LINE, "")
+                let page = ts_sis(t.path(), [doc.name.clone(), "--help"])?.stdout
                 assert sis(t.path(), [doc.name.clone(), "--help"])?.stdout == page
                 assert sis(t.path(), ["help", doc.name.clone()])?.stdout == page
             }
