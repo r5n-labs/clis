@@ -1,0 +1,142 @@
+{
+  "approvals": [],
+  "attempts": 0,
+  "base": "3cb962d442f105283acc8765f7be5a48081bc63e",
+  "contractHash": "94b532c2e4f54e2c4b90ea7184a313f5613e03c5e90504963977c5bd38a3961f",
+  "evidence": [
+    {
+      "at": "2026-12-25T03:01:15.661Z",
+      "gates": [
+        {
+          "checks": [],
+          "details": [],
+          "gate": "criteria",
+          "ok": true,
+          "summary": "2 criteria bound to existing checks"
+        },
+        {
+          "checks": [
+            {
+              "command": "grep -q '^const MAX_SIZE_KB = 900;$' packages/ariadne/build.ts && grep -q '^const MAX_STARTUP_MS = 75;$' packages/ariadne/build.ts && grep -q '^const MAX_RSS_MB = 48;$' packages/ariadne/build.ts",
+              "durationMs": 13,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "budget",
+              "ok": true,
+              "outputSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "outputTail": "",
+              "timedOut": false
+            },
+            {
+              "command": "bun --filter @r5n/ariadne build",
+              "durationMs": 641,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "build",
+              "ok": true,
+              "outputSha256": "df14ebad7c8292d00b79c97845da97900e874af8ead12f96026efe3ac0a9d2f8",
+              "outputTail": "@r5n/ariadne build: ✓ No type errors in 772 files [87.21ms]\n@r5n/ariadne build: ✅ @r5n/ariadne build successful (887.49 KB, 1 file)\n@r5n/ariadne build:    ⏱️  @r5n/ariadne --version: 39.3 ms, 36.2 MB peak RSS (best of 7; Bun alone 10.7 ms, budget 80.3 ms)\n@r5n/ariadne build: Exited with code 0",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "checks",
+          "ok": true,
+          "summary": "2 of 2 checks passed"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun check",
+              "durationMs": 195,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[0]",
+              "ok": true,
+              "outputSha256": "6ec8f37ea824db1d01988717d39a037427f57174ddacfcfab5d1bd78e0ed1262",
+              "outputTail": "note: tsconfig.json has no files of its own. Checked the projects it references, like tsc -b.\n✓ No type errors in 1,608 files across 6 projects [346.11ms]",
+              "timedOut": false
+            },
+            {
+              "command": "bun biome check packages/ariadne",
+              "durationMs": 657,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[1]",
+              "ok": true,
+              "outputSha256": "1dc0c3bb11b4658e5b25af6b161703e46198cebcf6d54889c0f884e336a4f331",
+              "outputTail": "Checked 724 files in 491ms. No fixes applied.",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "invariants",
+          "ok": true,
+          "summary": "2 of 2 invariants passed"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "1 changed file inside the scope"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "locked",
+          "ok": true,
+          "summary": "0 locked files unchanged"
+        }
+      ],
+      "stage": "implement",
+      "testHashes": {},
+      "treeHash": "0e12c4fab8605c5c4b34d9b5a4dfc88112397b01"
+    }
+  ],
+  "gatesHash": "bccc826a58c1f285945f56c5fde19a0c37d564ad948a69e30145b61dbbf58918",
+  "history": [
+    {
+      "at": "2026-12-25T03:01:01.897Z",
+      "by": null,
+      "detail": null,
+      "stage": null,
+      "type": "created"
+    },
+    {
+      "at": "2026-12-25T03:01:12.396Z",
+      "by": null,
+      "detail": null,
+      "stage": null,
+      "type": "ready"
+    },
+    {
+      "at": "2026-12-25T03:01:12.553Z",
+      "by": null,
+      "detail": "3cb962d442f105283acc8765f7be5a48081bc63e",
+      "stage": null,
+      "type": "started"
+    },
+    {
+      "at": "2026-12-25T03:01:15.661Z",
+      "by": null,
+      "detail": null,
+      "stage": "implement",
+      "type": "done"
+    }
+  ],
+  "id": "raise-the-ariadne-bundle-budget-for-presence-confirmation",
+  "journalStats": {
+    "done": 1,
+    "failedAttempts": 0,
+    "foldedDigest": 37967962205516
+  },
+  "knowledgeUsed": [],
+  "lastFailure": null,
+  "lockHashes": {},
+  "notes": [],
+  "question": null,
+  "stage": 0,
+  "stageTestHashes": {},
+  "status": "done"
+}
