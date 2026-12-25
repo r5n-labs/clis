@@ -130,7 +130,7 @@ test "provider: passes release pull requests through the Forge layer" {
             let p = github_at(root, "github.com")
             provide { Forge.Live(p) } {
                 assert Forge.default_branch()? == "trunk"
-                let .Some(found) = Forge.find_pr("sisyphus/release", "release")? else { fail fault("Expected", "a pull request", "") }
+                let .Some(found) = Forge.find_pr("sisyphus/release", "release")? else { fail clikit.fault("Expected", "a pull request", "") }
                 assert found.number == 7 && found.url == "https://github.com/acme/tools/pull/7"
                 Forge.update_pr(7, "title", "body")?
                 Forge.ensure_label("release", "0e8a16", "Release PR")?

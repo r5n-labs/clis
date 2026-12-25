@@ -18,13 +18,13 @@ priv fn is_unexpected_failure(tag: str) -> bool {
 
 /// Whether `f` is a refusal of the reconciliation itself, which a resumed run reports as it is:
 /// an `Exit` other than a failed provider request.
-priv fn is_reconcile_refusal(f: Fault) -> bool {
+priv fn is_reconcile_refusal(f: clikit.Fault) -> bool {
     !is_unexpected_failure(f.tag) && f.tag != PROVIDER_REQUEST_FAILED
 }
 
 /// The failure a resumed run reports for `f`: a refusal, or any failure before the irreversible
 /// boundary, as it is; otherwise an incomplete-release failure.
-priv fn resume_failure(s: ReleaseSession, f: Fault) -> Fault {
+priv fn resume_failure(s: ReleaseSession, f: clikit.Fault) -> clikit.Fault {
     if is_reconcile_refusal(f) || !has_crossed_irreversible_boundary(s) { return f.clone() }
     incomplete_release_error(s, f)
 }
@@ -39,7 +39,7 @@ priv fn recorded_packages(data: LedgerData) -> Vec<Bumped> {
 }
 
 /// The stones a ledger records.
-priv fn ledger_stones(data: LedgerData) -> Vec<Stone> fails { Fault } {
+priv fn ledger_stones(data: LedgerData) -> Vec<Stone> fails { clikit.Fault } {
     let out: Vec<Stone> = []
     for doc in data.stones {
         let id: str = js_string_of(try doc.get("id"))
@@ -49,7 +49,7 @@ priv fn ledger_stones(data: LedgerData) -> Vec<Stone> fails { Fault } {
 }
 
 /// Resumes the incomplete release of the repository at `cwd` under the release run lock.
-priv fn resume_release(config: Config, cwd: str, interactive: bool, own: OwnProcess) -> ResumeResult needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Random, std.sys.Clock, Child } fails { Fault } {
+priv fn resume_release(config: Config, cwd: str, interactive: bool, own: OwnProcess) -> ResumeResult needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Random, std.sys.Clock, Child } fails { clikit.Fault } {
     let lock = begin_release_run(cwd, own)?
     let r = try resume_locked_release(config, cwd, interactive, own)
     let warning = end_release_run(lock)
@@ -67,9 +67,9 @@ priv fn resume_release(config: Config, cwd: str, interactive: bool, own: OwnProc
     }
 }
 
-priv fn resume_locked_release(config: Config, cwd: str, interactive: bool, own: OwnProcess) -> ResumeResult needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Random, std.sys.Clock, Child } fails { Fault } {
+priv fn resume_locked_release(config: Config, cwd: str, interactive: bool, own: OwnProcess) -> ResumeResult needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Random, std.sys.Clock, Child } fails { clikit.Fault } {
     let .Some(ledger) = load_active_ledger(cwd, own, true)? else {
-        fail Fault { tag: EXIT_TAG, message: "No incomplete release found", hint: "Run sis roll to start a release" }
+        fail clikit.Fault { tag: EXIT_TAG, message: "No incomplete release found", hint: "Run sis roll to start a release" }
     }
     let data = ledger.value.clone()
     let o = data.options.clone()
@@ -100,7 +100,7 @@ priv fn resume_locked_release(config: Config, cwd: str, interactive: bool, own: 
 }
 
 /// Finishes the release the session's ledger records; its packages, release units regrouped.
-priv fn resume_steps(mut s: ReleaseSession) -> Vec<Bumped> needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Random, std.sys.Clock, Child } fails { Fault, LedgerConflict } {
+priv fn resume_steps(mut s: ReleaseSession) -> Vec<Bumped> needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Random, std.sys.Clock, Child } fails { clikit.Fault, LedgerConflict } {
     recover_release_commit(mut s)?
     let root = session_root(mut s)?
     checkout_release_commit_from_base(root, s.ledger.value)?
@@ -118,7 +118,7 @@ priv fn resume_steps(mut s: ReleaseSession) -> Vec<Bumped> needs { std.sys.Fs, s
 }
 
 /// Settles the external operations of a resumed release, then completes it.
-priv fn resume_external_operations(mut s: ReleaseSession, packages: [Bumped]) needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Random, std.sys.Clock, Child } fails { Fault, LedgerConflict } {
+priv fn resume_external_operations(mut s: ReleaseSession, packages: [Bumped]) needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Random, std.sys.Clock, Child } fails { clikit.Fault, LedgerConflict } {
     require_ledger(s, "resume external operations")?
     if s.ledger.value.phase is .Completed {
         complete_release(mut s)?

@@ -1,6 +1,6 @@
 namespace sisyphus
 
-priv fn plan_config(extra: str) -> Config needs { std.sys.Fs } fails { Fault, std.sys.IoError } {
+priv fn plan_config(extra: str) -> Config needs { std.sys.Fs } fails { clikit.Fault, std.sys.IoError } {
     put("$MEM_ROOT/.sisyphus/config.json", "{\"dependents\":{\"kinds\":[\"dependencies\"]}$extra}\n")?
     load_config(MEM_ROOT)?
 }

@@ -5,9 +5,9 @@ priv const PRESERVED_HINT: str = "Local release state and the recovery ledger we
 
 /// Takes the ledger over for this run; another writer or a held ledger lock is reported as
 /// `<failure>: another process changed its recovery ledger`.
-priv fn claim_release_ledger(mut l: Ledger, failure: str, hint: str) needs { std.sys.Fs, std.sys.Process, std.sys.Random, std.sys.Clock, Child } fails { Fault } {
+priv fn claim_release_ledger(mut l: Ledger, failure: str, hint: str) needs { std.sys.Fs, std.sys.Process, std.sys.Random, std.sys.Clock, Child } fails { clikit.Fault } {
     claim(mut l) catch {
-        LedgerConflict { message } => fail Fault {
+        LedgerConflict { message } => fail clikit.Fault {
             tag: RELEASE_LEDGER_CHANGED,
             message: "$failure: another process changed its recovery ledger",
             hint: hint.clone(),
@@ -18,19 +18,19 @@ priv fn claim_release_ledger(mut l: Ledger, failure: str, hint: str) needs { std
 }
 
 /// Removes the session's ledger and its artifacts.
-priv fn remove_release_ledger(mut s: ReleaseSession) needs { std.sys.Fs, std.sys.Process, std.sys.Random, std.sys.Clock, Child } fails { Fault, LedgerConflict } {
+priv fn remove_release_ledger(mut s: ReleaseSession) needs { std.sys.Fs, std.sys.Process, std.sys.Random, std.sys.Clock, Child } fails { clikit.Fault, LedgerConflict } {
     if !s.has_ledger { return }
     remove_ledger(mut s.ledger)?
     s.has_ledger = false
 }
 
-priv fn preserved(message: str) -> Fault {
-    Fault { tag: EXIT_TAG, message: message.clone(), hint: PRESERVED_HINT }
+priv fn preserved(message: str) -> clikit.Fault {
+    clikit.Fault { tag: EXIT_TAG, message: message.clone(), hint: PRESERVED_HINT }
 }
 
 /// Refuses a rollback that would undo more than this run did: a blocked run, a release commit it
 /// cannot name, a `HEAD` that moved, owned files edited after the commit, or a moved tag.
-priv fn validate_rollback_state(mut s: ReleaseSession) needs { std.sys.Fs, std.sys.Process, Child } fails { Fault } {
+priv fn validate_rollback_state(mut s: ReleaseSession) needs { std.sys.Fs, std.sys.Process, Child } fails { clikit.Fault } {
     let local = s.local.clone()
     if local.rollback_blocked is .Some(reason) { fail preserved("Cannot roll back release because $reason") }
     if local.commit_created && local.created_commit.is_none() { fail preserved("Cannot identify the release commit for rollback") }
@@ -63,7 +63,7 @@ priv fn validate_rollback_state(mut s: ReleaseSession) needs { std.sys.Fs, std.s
 /// Undoes what this run changed locally: nothing once it crossed its irreversible boundary,
 /// otherwise the branch and created tags, the index, the changelogs and the manifests, and the
 /// ledger when `remove` is set. Whether it rolled back.
-priv fn rollback_release(mut s: ReleaseSession, remove: bool) -> bool needs { std.sys.Fs, std.sys.Process, std.sys.Random, std.sys.Clock, Child } fails { Fault, LedgerConflict } {
+priv fn rollback_release(mut s: ReleaseSession, remove: bool) -> bool needs { std.sys.Fs, std.sys.Process, std.sys.Random, std.sys.Clock, Child } fails { clikit.Fault, LedgerConflict } {
     if has_crossed_irreversible_boundary(s) { return false }
     validate_rollback_state(mut s)?
     if s.has_ledger { claim_release_ledger(mut s.ledger, "Cannot roll back release ${s.ledger.value.id}", PRESERVED_HINT)? }

@@ -50,7 +50,7 @@ priv fn release_notes(stones: [Stone], b: Bumped, link: Option<RemoteInfo>) -> s
 }
 
 /// Resolves the commit links of the session once: from the push destination, else from `origin`.
-priv fn init_commit_links(mut s: ReleaseSession) needs { std.sys.Fs, std.sys.Process, std.sys.Env, Child } fails { Fault } {
+priv fn init_commit_links(mut s: ReleaseSession) needs { std.sys.Fs, std.sys.Process, std.sys.Env, Child } fails { clikit.Fault } {
     if s.commit_links_ready { return }
     let settings = s.config.provider.clone()
     let from_push: Option<RemoteInfo> = if s.has_ledger && s.ledger.value.push is .Some(push) { destination_provider(push.destination, settings) } else { .None }
@@ -59,7 +59,7 @@ priv fn init_commit_links(mut s: ReleaseSession) needs { std.sys.Fs, std.sys.Pro
 }
 
 /// The provider of the session, created once from the push destination or `origin`.
-priv fn release_provider(mut s: ReleaseSession) -> GitProvider needs { std.sys.Fs, std.sys.Process, std.sys.Env, Child } fails { Fault } {
+priv fn release_provider(mut s: ReleaseSession) -> GitProvider needs { std.sys.Fs, std.sys.Process, std.sys.Env, Child } fails { clikit.Fault } {
     if s.provider is .Some(p) { return p.clone() }
     let settings = s.config.provider.clone()
     let info: Option<RemoteInfo> = if s.has_ledger && s.ledger.value.push is .Some(push) { destination_provider(push.destination, settings) } else { .None }
@@ -69,7 +69,7 @@ priv fn release_provider(mut s: ReleaseSession) -> GitProvider needs { std.sys.F
 }
 
 /// Records the provider release of each package in the ledger and creates the provider client.
-priv fn configure_provider_releases(mut s: ReleaseSession, packages: [Bumped]) needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Random, std.sys.Clock, Child } fails { Fault, LedgerConflict } {
+priv fn configure_provider_releases(mut s: ReleaseSession, packages: [Bumped]) needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Random, std.sys.Clock, Child } fails { clikit.Fault, LedgerConflict } {
     init_commit_links(mut s)?
     let stones = ledger_stones(s.ledger.value)?
     for b in packages {
@@ -80,7 +80,7 @@ priv fn configure_provider_releases(mut s: ReleaseSession, packages: [Bumped]) n
 
 /// Creates the provider release of each package once, after checking that the release tags are on
 /// the remote, as `createProviderReleases` does.
-priv fn create_provider_releases(mut s: ReleaseSession, stones: [Stone], packages: [Bumped]) needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Random, std.sys.Clock, Child } fails { Fault, LedgerConflict } {
+priv fn create_provider_releases(mut s: ReleaseSession, stones: [Stone], packages: [Bumped]) needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Random, std.sys.Clock, Child } fails { clikit.Fault, LedgerConflict } {
     if s.options.dry_run || packages.is_empty() { return }
     init_commit_links(mut s)?
     let provider = release_provider(mut s)?
@@ -100,10 +100,10 @@ priv fn create_provider_releases(mut s: ReleaseSession, stones: [Stone], package
 
 /// Creates the provider release of `name` once: a completed one is skipped, a started one is
 /// reconciled, a pending one is marked started past the irreversible boundary, then created.
-priv fn create_provider_release(mut s: ReleaseSession, provider: GitProvider, name: str, release: ProviderRelease, prerelease: bool) needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Random, std.sys.Clock, Child } fails { Fault, LedgerConflict } {
+priv fn create_provider_release(mut s: ReleaseSession, provider: GitProvider, name: str, release: ProviderRelease, prerelease: bool) needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Random, std.sys.Clock, Child } fails { clikit.Fault, LedgerConflict } {
     require_ledger(s, "create the provider release for ${release.tag}")?
     let .Some(at) = s.ledger.value.provider_releases.find_index(|e| e.0 == name) else {
-        fail Fault { tag: ERROR_TAG, message: "Provider release is not configured for $name" }
+        fail clikit.Fault { tag: ERROR_TAG, message: "Provider release is not configured for $name" }
     }
     let operation = s.ledger.value.provider_releases[at].1.clone()
     if operation.op.state is .Completed { return }
@@ -122,17 +122,17 @@ priv fn create_provider_release(mut s: ReleaseSession, provider: GitProvider, na
 
 /// Completes a provider release a previous run started, once the provider shows exactly the
 /// recorded release; anything else is refused.
-priv fn reconcile_provider_release(mut s: ReleaseSession, provider: GitProvider, name: str, recorded: ProviderRelease) needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Random, std.sys.Clock, Child } fails { Fault, LedgerConflict } {
+priv fn reconcile_provider_release(mut s: ReleaseSession, provider: GitProvider, name: str, recorded: ProviderRelease) needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Random, std.sys.Clock, Child } fails { clikit.Fault, LedgerConflict } {
     let found = try provider_get_release(provider, recorded.tag)
     let existing = match found {
         .Ok(r) => r,
         .Err(f) => fail context_fault("Failed to inspect release for ${recorded.tag}", f),
     }
     let .Some(release) = existing else {
-        fail Fault { tag: EXIT_TAG, message: "Cannot safely resume provider release ${recorded.tag}", hint: "The provider does not confirm the previous creation; inspect the release manually" }
+        fail clikit.Fault { tag: EXIT_TAG, message: "Cannot safely resume provider release ${recorded.tag}", hint: "The provider does not confirm the previous creation; inspect the release manually" }
     }
     if release.draft || release.tag != recorded.tag || release.title != recorded.title || release.notes != recorded.notes {
-        fail Fault { tag: EXIT_TAG, message: "Cannot safely resume provider release ${recorded.tag}: existing release does not match", hint: "Do not overwrite the existing release; compare its title and notes with the release ledger" }
+        fail clikit.Fault { tag: EXIT_TAG, message: "Cannot safely resume provider release ${recorded.tag}: existing release does not match", hint: "Do not overwrite the existing release; compare its title and notes with the release ledger" }
     }
     mark_provider_release(mut s.ledger, name, .Completed)?
 }

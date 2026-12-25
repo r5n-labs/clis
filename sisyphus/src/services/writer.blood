@@ -13,7 +13,7 @@ pub struct ManifestOriginal {
 /// `text` with the top-level `version` set to `version`, every other byte kept.
 priv fn set_version(text: str, version: str) -> str fails { std.json.Bad } {
     let doc: std.json.Value = std.json.Value.parse(text)?
-    update_json(text, with_key(doc, VERSION_KEY, jstr(version)))?
+    update_json(text, with_key(doc, VERSION_KEY, clikit.str_json(version)))?
 }
 
 /// `text` with every existing `<kind>.<name>` entry of the top-level objects `kinds` set to the
@@ -26,7 +26,7 @@ priv fn set_member_pins(text: str, kinds: [str], names: [str], version: str) -> 
             if !contains_str(kinds, section.0) { continue }
             let pinned = section.1.clone()
             for pin in members(section.1) {
-                if contains_str(names, pin.0) { pinned = with_key(pinned, pin.0, jstr(version)) }
+                if contains_str(names, pin.0) { pinned = with_key(pinned, pin.0, clikit.str_json(version)) }
             }
             doc = with_key(doc, section.0, pinned)
         }
@@ -36,13 +36,13 @@ priv fn set_member_pins(text: str, kinds: [str], names: [str], version: str) -> 
     }
 }
 
-priv fn writer_fault(action: str, file: str, cause: str) -> Fault {
-    Fault { tag: WRITER_TAG, message: "Could not $action $file: $cause", hint: "Check the package manifest and run the release again", causes: [cause.clone()] }
+priv fn writer_fault(action: str, file: str, cause: str) -> clikit.Fault {
+    clikit.Fault { tag: WRITER_TAG, message: "Could not $action $file: $cause", hint: "Check the package manifest and run the release again", causes: [cause.clone()] }
 }
 
 /// Writes the new version of each package into its manifest under `root`, recording the
 /// original bytes of each file the first time so `rollback_versions` can restore them.
-priv fn write_versions(root: str, packages: [Bumped], mut originals: Vec<ManifestOriginal>) needs { std.sys.Fs } fails { Fault } {
+priv fn write_versions(root: str, packages: [Bumped], mut originals: Vec<ManifestOriginal>) needs { std.sys.Fs } fails { clikit.Fault } {
     for b in packages {
         require_semver(b.new_version, "write the new version of ${b.pkg.name}")?
         if b.pkg.unit is .Some(unit) {
@@ -69,7 +69,7 @@ priv fn write_versions(root: str, packages: [Bumped], mut originals: Vec<Manifes
 }
 
 /// Puts every manifest in `originals` back as it was.
-priv fn rollback_versions(originals: [ManifestOriginal]) needs { std.sys.Fs } fails { Fault } {
+priv fn rollback_versions(originals: [ManifestOriginal]) needs { std.sys.Fs } fails { clikit.Fault } {
     for o in originals {
         std.sys.Fs.write(o.file, std.bytes.of_str(o.text)) catch {
             std.sys.IoError { kind, .. } => fail writer_fault("restore", o.file, kind.message()),

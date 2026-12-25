@@ -21,14 +21,14 @@ priv fn put_script(path: str, text: str) needs { std.sys.Fs, std.sys.Process } f
 }
 
 /// A bare repository on `main` at `path`.
-priv fn bare_remote(path: str) -> str needs { std.sys.Fs, std.sys.Process, Child } fails { Fault, std.sys.IoError } {
+priv fn bare_remote(path: str) -> str needs { std.sys.Fs, std.sys.Process, Child } fails { clikit.Fault, std.sys.IoError } {
     std.sys.Fs.make_dir_all(path)?
     let _ = tgit(path, ["init", "-q", "--bare", "-b", "main"])?
     path.clone()
 }
 
 /// The release fixture under `dir`; `publish_base` pushes `main` before the release commit.
-priv fn release_push_fixture(dir: str, publish_base: bool) -> PushFixture needs { std.sys.Fs, std.sys.Process, Child } fails { Fault, std.sys.IoError } {
+priv fn release_push_fixture(dir: str, publish_base: bool) -> PushFixture needs { std.sys.Fs, std.sys.Process, Child } fails { clikit.Fault, std.sys.IoError } {
     let remote = bare_remote("$dir/remote.git")?
     let root = ledger_repo("$dir/work")?
     let _ = tgit(root, ["config", "core.hooksPath", "$root/.git/no-hooks"])?
@@ -50,28 +50,28 @@ priv fn fixture_refs(f: PushFixture, tags: bool) -> Vec<PushRef> {
 }
 
 /// A push ledger for the fixture with its push to `origin` configured.
-priv fn push_ledger(f: PushFixture, own: OwnProcess, tags: bool) -> Ledger needs { std.sys.Fs, std.sys.Process, std.sys.Random, std.sys.Clock, Child } fails { Fault } {
+priv fn push_ledger(f: PushFixture, own: OwnProcess, tags: bool) -> Ledger needs { std.sys.Fs, std.sys.Process, std.sys.Random, std.sys.Clock, Child } fails { clikit.Fault } {
     let input = ledger_input(false, true, false)
     input.options.tags = tags
     let l = new_ledger(input, f.root, own)?
     let destination = RemoteDestination { canonical_url: canonical_remote_url(f.remote, f.root)? }
     configure_push(mut l, "origin", destination, fixture_refs(f, tags)) catch {
-        LedgerConflict { message } => fail fault("Conflict", message, ""),
+        LedgerConflict { message } => fail clikit.fault("Conflict", message, ""),
         _ => ?,
     }
     l
 }
 
 /// The push operation the ledger records.
-priv fn ledger_push(l: Ledger) -> PushOperation fails { Fault } {
-    let .Some(op) = l.value.push.clone() else { fail fault("Missing", "Expected a configured push", "") }
+priv fn ledger_push(l: Ledger) -> PushOperation fails { clikit.Fault } {
+    let .Some(op) = l.value.push.clone() else { fail clikit.fault("Missing", "Expected a configured push", "") }
     op
 }
 
 /// `l` with its push marked `state`, failing the test on a conflict.
-priv fn mark_push_state(mut l: Ledger, state: OpState) needs { std.sys.Fs, std.sys.Process, std.sys.Random, std.sys.Clock, Child } fails { Fault } {
+priv fn mark_push_state(mut l: Ledger, state: OpState) needs { std.sys.Fs, std.sys.Process, std.sys.Random, std.sys.Clock, Child } fails { clikit.Fault } {
     mark_push(mut l, state) catch {
-        LedgerConflict { message } => fail fault("Conflict", message, ""),
+        LedgerConflict { message } => fail clikit.fault("Conflict", message, ""),
         _ => ?,
     }
 }
@@ -85,7 +85,7 @@ priv fn remote_ref(remote: str, reference: str) -> str needs { std.sys.Fs, std.s
 }
 
 /// A clone of the fixture's remote at `path` that commits `message` on `main` and pushes it.
-priv fn push_from_other_clone(f: PushFixture, path: str, message: str, base: Option<str>) needs { std.sys.Fs, std.sys.Process, Child } fails { Fault, std.sys.IoError } {
+priv fn push_from_other_clone(f: PushFixture, path: str, message: str, base: Option<str>) needs { std.sys.Fs, std.sys.Process, Child } fails { clikit.Fault, std.sys.IoError } {
     let _ = tgit(f.dir, ["clone", "-q", f.remote.clone(), path.clone()])?
     let _ = tgit(path, ["config", "user.name", "Other"])?
     let _ = tgit(path, ["config", "user.email", "other@example.invalid"])?

@@ -2,7 +2,7 @@ namespace sisyphus
 
 /// `text` updated to the JSON document `value`.
 priv fn updated_text(text: str, value: str) -> str {
-    update_json(text, doc_of(value)) ?? "refused"
+    update_json(text, clikit.doc_of(value)) ?? "refused"
 }
 
 test "writer: updateJson retains the layout after structural edits" {
@@ -26,7 +26,7 @@ test "writer: updateJson retains the layout after structural edits" {
     for c in cases {
         let updated = updated_text(c.0, c.1)
         assert updated == c.2
-        assert js_text(doc_of(updated)) == c.1
+        assert js_text(clikit.doc_of(updated)) == c.1
     }
 }
 
@@ -40,13 +40,13 @@ test "writer: updateJson keeps valid JSON when it replaces a value with one of a
         ("{\"value\":true,\"value\":false}", "{\"value\":true}"),
     ]
     for c in cases {
-        assert js_text(doc_of(updated_text(c.0, c.1))) == c.1
+        assert js_text(clikit.doc_of(updated_text(c.0, c.1))) == c.1
     }
 }
 
 test "writer: updateJson rejects invalid source JSON instead of replacing it" {
     for text in ["{\"value\": true,}", "", "{\"value\": true", "// note\n{}", "{} {}"] {
-        assert (try update_json(text, doc_of("{\"value\":false}"))) is .Err(std.json.Bad { .. })
+        assert (try update_json(text, clikit.doc_of("{\"value\":false}"))) is .Err(std.json.Bad { .. })
     }
 }
 
@@ -121,7 +121,7 @@ test "writer: updateJson gives the TypeScript text for every pair of many layout
         let module = "${checkout_root()?}/packages/core/src/util/json-format.ts"
         let script = "import { updateJson } from ${quote(module)};\nconst { texts, values } = JSON.parse(await Bun.file(${quote(input)}).text());\nconsole.log(JSON.stringify(texts.flatMap((text) => values.map((value) => updateJson(text, JSON.parse(value))))));"
         provide { Child.Fixed(bun_env(t.path())) } {
-            let expected = strs_of(doc_of(bun_eval(t.path(), script)?))
+            let expected = strs_of(clikit.doc_of(bun_eval(t.path(), script)?))
             assert expected.len() == texts.len() * values.len()
             let differing: u64 = 0
             for i in 0..expected.len() {

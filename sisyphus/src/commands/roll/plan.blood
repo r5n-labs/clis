@@ -37,7 +37,7 @@ pub struct NewReleasePlan {
 /// The options of a release from `flags` over `config`, refusing a provider release without tags
 /// and push: as a usage error when every flag that turned them off was given, else as a failure
 /// of the config.
-priv fn resolve_roll_options(flags: RollFlags, config: Config) -> RollOptions fails { Fault } {
+priv fn resolve_roll_options(flags: RollFlags, config: Config) -> RollOptions fails { clikit.Fault } {
     let release = config.release
     let options = RollOptions {
         changelog: flags.changelog ?? config.changelog.generate,
@@ -51,9 +51,9 @@ priv fn resolve_roll_options(flags: RollFlags, config: Config) -> RollOptions fa
     let tags_given = options.tags || flags.tags.is_some()
     let push_given = options.push || flags.push.is_some()
     if flags.create_release.is_some() && tags_given && push_given {
-        fail usage_error(PROVIDER_RELEASE_MESSAGE, PROVIDER_RELEASE_HINT)
+        fail clikit.usage_error(PROVIDER_RELEASE_MESSAGE, PROVIDER_RELEASE_HINT)
     }
-    fail fault(EXIT_TAG, PROVIDER_RELEASE_MESSAGE, PROVIDER_RELEASE_HINT)
+    fail clikit.fault(EXIT_TAG, PROVIDER_RELEASE_MESSAGE, PROVIDER_RELEASE_HINT)
 }
 
 priv fn excluded_warning(names: [str]) -> str {
@@ -62,15 +62,15 @@ priv fn excluded_warning(names: [str]) -> str {
 
 /// The pending release of the project at `root`, as `executeNewRelease` plans it before asking
 /// to proceed. Warnings join `warnings` as they arise, so a failure later keeps them.
-priv fn plan_new_release(root: str, config: Config, mut warnings: Vec<str>) -> NewReleasePlan needs { std.sys.Fs, std.sys.Clock } fails { Fault } {
+priv fn plan_new_release(root: str, config: Config, mut warnings: Vec<str>) -> NewReleasePlan needs { std.sys.Fs, std.sys.Clock } fails { clikit.Fault } {
     let stones = list_stones(root, config)?
-    if stones.is_empty() { fail fault(EXIT_TAG, "No pending stones found", "Create a stone with $CLI_BIN version first") }
+    if stones.is_empty() { fail clikit.fault(EXIT_TAG, "No pending stones found", "Create a stone with $CLI_BIN version first") }
     let packages = scan_workspace(root, "", config.single, config.units)?.packages
     let stripped = strip_ignored_from_stones(stones, config.ignore)
     if !stripped.skipped.is_empty() { warnings.push(excluded_warning(stripped.skipped)) }
     let merged = merge_all(stripped.stones)?
     if explain_empty_release(merged, packages, config.ignore) is .UnknownPackages(names) {
-        fail fault(EXIT_TAG, "Pending stones reference unknown packages: ${join(names, ", ")}", "Remove the stale stones or restore the packages before rolling")
+        fail clikit.fault(EXIT_TAG, "Pending stones reference unknown packages: ${join(names, ", ")}", "Remove the stale stones or restore the packages before rolling")
     }
     let applied = apply_stone(merged, packages, config.dependents.kinds)?
     let manifests: Vec<Package> = []

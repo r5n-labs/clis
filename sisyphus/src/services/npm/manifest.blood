@@ -100,54 +100,54 @@ priv fn is_falsy(v: std.json.Value) -> bool {
     }
 }
 
-priv fn resolve_catalog_version(name: str, specifier: str, catalogs: [Catalog], package_name: str) -> std.json.Value fails { Fault } {
+priv fn resolve_catalog_version(name: str, specifier: str, catalogs: [Catalog], package_name: str) -> std.json.Value fails { clikit.Fault } {
     let rest: str = specifier[CATALOG_PREFIX.len()..].clone()
     let catalog_name: str = if rest.is_empty() { DEFAULT_CATALOG.clone() } else { rest }
-    let missing = fault(EXIT_TAG, "Catalog \"$catalog_name\" has no entry for \"$name\" (required by $package_name)", "Add the entry to the root package.json catalog before publishing")
+    let missing = clikit.fault(EXIT_TAG, "Catalog \"$catalog_name\" has no entry for \"$name\" (required by $package_name)", "Add the entry to the root package.json catalog before publishing")
     let .Some(ci) = catalogs.find_index(|c| c.name == catalog_name) else { fail missing }
     let .Some(version) = member(catalogs[ci].entries, name) else { fail missing }
     if is_falsy(version) { fail missing }
     version
 }
 
-priv fn resolve_workspace_version(name: str, specifier: str, versions: [WorkspaceVersion], package_name: str) -> str fails { Fault } {
+priv fn resolve_workspace_version(name: str, specifier: str, versions: [WorkspaceVersion], package_name: str) -> str fails { clikit.Fault } {
     let range: str = specifier[WORKSPACE_PREFIX.len()..].clone()
     let .Some(ei) = versions.find_index(|e| e.name == name) else {
-        fail fault(EXIT_TAG, "Workspace package \"$name\" (required by $package_name) was not found in the workspace", "Check the dependency name against your workspaces globs")
+        fail clikit.fault(EXIT_TAG, "Workspace package \"$name\" (required by $package_name) was not found in the workspace", "Check the dependency name against your workspaces globs")
     }
     let entry = versions[ei].clone()
     if entry.private {
-        fail fault(EXIT_TAG, "\"$package_name\" depends on private workspace package \"$name\", which is not published to the registry", "Move \"$name\" to devDependencies (bundled CLIs do not need it at runtime) or publish it first")
+        fail clikit.fault(EXIT_TAG, "\"$package_name\" depends on private workspace package \"$name\", which is not published to the registry", "Move \"$name\" to devDependencies (bundled CLIs do not need it at runtime) or publish it first")
     }
     if range != "*" && range != "^" && range != "~" {
         if range.is_empty() {
-            fail fault(EXIT_TAG, "Invalid workspace specifier \"$specifier\" for \"$name\" (required by $package_name)", "Use workspace:*, workspace:^, workspace:~, or workspace:<range>")
+            fail clikit.fault(EXIT_TAG, "Invalid workspace specifier \"$specifier\" for \"$name\" (required by $package_name)", "Use workspace:*, workspace:^, workspace:~, or workspace:<range>")
         }
         return range
     }
     let .Some(version) = entry.version else {
-        fail fault(EXIT_TAG, "Workspace package \"$name\" (required by $package_name) has no version in its package.json", "Add a version field before publishing")
+        fail clikit.fault(EXIT_TAG, "Workspace package \"$name\" (required by $package_name) has no version in its package.json", "Add a version field before publishing")
     }
     if range == "*" { version } else { "$range$version" }
 }
 
 /// The section `key` of a manifest with every `catalog:` and `workspace:` specifier resolved.
-priv fn resolve_dependencies(key: str, deps: std.json.Value, catalogs: [Catalog], versions: [WorkspaceVersion], package_name: str) -> std.json.Value fails { Fault } {
+priv fn resolve_dependencies(key: str, deps: std.json.Value, catalogs: [Catalog], versions: [WorkspaceVersion], package_name: str) -> std.json.Value fails { clikit.Fault } {
     if !is_object(deps) {
-        fail fault(TYPE_ERROR_TAG, "Invalid $key in $package_name: expected an object of dependency specifiers", "Write $key as an object that maps package names to version specifiers")
+        fail clikit.fault(TYPE_ERROR_TAG, "Invalid $key in $package_name: expected an object of dependency specifiers", "Write $key as an object that maps package names to version specifiers")
     }
     let out: Vec<(str, std.json.Value)> = []
     for m in js_members(deps) {
         let name = m.0.clone()
         let .Str(specifier) = m.1 else {
-            fail fault(TYPE_ERROR_TAG, "Invalid $key specifier for \"$name\" in $package_name: expected a string", "Write each dependency version as a string specifier")
+            fail clikit.fault(TYPE_ERROR_TAG, "Invalid $key specifier for \"$name\" in $package_name: expected a string", "Write each dependency version as a string specifier")
         }
         let resolved: std.json.Value = if specifier.starts_with(CATALOG_PREFIX) {
             resolve_catalog_version(name, specifier, catalogs, package_name)?
         } else if specifier.starts_with(WORKSPACE_PREFIX) {
-            jstr(resolve_workspace_version(name, specifier, versions, package_name)?)
+            clikit.str_json(resolve_workspace_version(name, specifier, versions, package_name)?)
         } else {
-            jstr(specifier)
+            clikit.str_json(specifier)
         }
         out.push((name, resolved))
     }
@@ -197,10 +197,10 @@ priv fn js_ordered(v: std.json.Value) -> std.json.Value {
 /// The manifest `npm publish` gets for `original_text`: `catalog:` and `workspace:` specifiers
 /// resolved in the published sections, `devDependencies` removed, the key order and indentation
 /// kept and a final newline.
-priv fn render_publish_manifest(original_text: str, catalogs: [Catalog], versions: [WorkspaceVersion]) -> str fails { Fault } {
+priv fn render_publish_manifest(original_text: str, catalogs: [Catalog], versions: [WorkspaceVersion]) -> str fails { clikit.Fault } {
     let parsed = try std.json.Value.parse(original_text)
-    let .Ok(manifest) = parsed else { fail fault(SYNTAX_ERROR_TAG, "Package manifest is not valid JSON", "") }
-    if !is_object(manifest) { fail fault(TYPE_ERROR_TAG, "Package manifest must be a JSON object", "") }
+    let .Ok(manifest) = parsed else { fail clikit.fault(SYNTAX_ERROR_TAG, "Package manifest is not valid JSON", "") }
+    if !is_object(manifest) { fail clikit.fault(TYPE_ERROR_TAG, "Package manifest must be a JSON object", "") }
     let package_name = js_string_of(field(manifest, "name"))
     let out: Vec<(str, std.json.Value)> = []
     for m in js_members(manifest) {

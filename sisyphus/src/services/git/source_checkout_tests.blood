@@ -5,7 +5,7 @@ priv const LARGE_CHECKOUT_FILES: u64 = 3000
 
 /// A committed repository like `release-checkout.test.ts` builds, and a `git` on the child
 /// `PATH` that logs each call to `<dir>/git-calls` before running the real one.
-priv fn checkout_fixture(dir: str) -> Vec<str> needs { std.sys.Fs, std.sys.Process, std.sys.Env, Child } fails { Fault, std.sys.IoError } {
+priv fn checkout_fixture(dir: str) -> Vec<str> needs { std.sys.Fs, std.sys.Process, std.sys.Env, Child } fails { clikit.Fault, std.sys.IoError } {
     let files: Vec<(str, str)> = [("\"quoted\".txt", "quoted\n"), ("line\nbreak\\tab\t.txt", "escaped\n"), ("crlf.txt", "one\r\ntwo\r\n"), (".gitattributes", "crlf.txt text eol=crlf\n")]
     for i in 0..CHECKOUT_FILES {
         files.push(("src/file-$i.ts", "export const value = $i;\n"))
@@ -161,7 +161,7 @@ test "source: the plan hash equals the TypeScript hash for stones with commits, 
         let stones_text = "[{\"id\":\"0002-b\",\"message\":\"Zażółć \\\"gęślą\\\" jaźń\\u0001\",\"description\":\"line\\nnext \u{1F600}\",\"tag\":\"beta\",\"minor\":[\"@app/\u{FF21}\"],\"dependency\":[\"@app/x\"],\"commits\":[{\"hash\":\"aaaaaaa\",\"subject\":\"feat(core)!: ünïcode\",\"body\":\"BREAKING CHANGE: tab\\there\",\"type\":\"feat\",\"scope\":\"core\",\"message\":\"ünïcode\",\"packages\":[\"@app/\u{FF21}\"]}]},{\"id\":\"0001-a\",\"message\":\"fix\",\"patch\":[\"@app/\u{1F600}\"]}]"
         put("${t.path()}/stones.json", stones_text)?
         let plan = CurrentRelease { packages: [("@app/\u{FF21}", PackageRelease { new_version: "1.1.0-beta.0", old_version: "1.0.0" }), ("@app/\u{1F600}", PackageRelease { new_version: "2.0.1", old_version: "2.0.0" }), ("10", PackageRelease { new_version: "1.0.1", old_version: "1.0.0" }), ("9", PackageRelease { new_version: "1.0.1", old_version: "1.0.0" })], source_hash: "b", stone_ids: ["0002-b", "0001-a"], timestamp: "2026-07-21T12-34-56-789Z" }
-        let doc = doc_of(stones_text)
+        let doc = clikit.doc_of(stones_text)
         let stones: Vec<Stone> = []
         if doc is .List { items } {
             for i in 0..items.len() {

@@ -3,7 +3,7 @@ namespace sisyphus
 priv const ROLLBACK_LOCK_PREFIX: str = ".write.lock"
 
 /// The local steps of a release through the session: versions, changelogs, commit and tags.
-priv fn local_release_run(mut s: ReleaseSession) needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Random, std.sys.Clock, Child } fails { Fault } {
+priv fn local_release_run(mut s: ReleaseSession) needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Random, std.sys.Clock, Child } fails { clikit.Fault } {
     let stones = release_stones()
     update_package_versions(mut s, release_packages())?
     generate_release_changelogs(mut s, stones, release_packages())?
@@ -14,18 +14,18 @@ priv fn local_release_run(mut s: ReleaseSession) needs { std.sys.Fs, std.sys.Pro
 /// What `rollback_release` did: `rolled back`, `kept`, or `<tag>: <message> | <hint>`.
 priv fn rollback_outcome(mut s: ReleaseSession) -> str needs { std.sys.Fs, std.sys.Process, std.sys.Random, std.sys.Clock, Child } {
     try { if rollback_release(mut s, true)? { "rolled back" } else { "kept" } } catch {
-        Fault { tag, message, hint, .. } => "$tag: $message | $hint",
+        clikit.Fault { tag, message, hint, .. } => "$tag: $message | $hint",
         LedgerConflict { message } => "conflict: $message",
     }
 }
 
 /// The release tags in `root`, one per line.
-priv fn tag_list(root: str) -> str needs { std.sys.Fs, std.sys.Process, Child } fails { Fault } {
+priv fn tag_list(root: str) -> str needs { std.sys.Fs, std.sys.Process, Child } fails { clikit.Fault } {
     tgit(root, ["tag", "--list"])?
 }
 
 /// A session with a ledger whose local release is committed, tagged and finalised.
-priv fn ledger_release_run(root: str, own: OwnProcess) -> ReleaseSession needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Random, std.sys.Clock, Child } fails { Fault } {
+priv fn ledger_release_run(root: str, own: OwnProcess) -> ReleaseSession needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Random, std.sys.Clock, Child } fails { clikit.Fault } {
     let s = publish_session(root, ReleaseOptions { changelog: true, npm: true }, BuildConfig {}, own)
     initialize_step(mut s, false)?
     local_release_run(mut s)?

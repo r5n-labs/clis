@@ -91,7 +91,7 @@ priv fn remote_git_overrides(root: str, interactive: bool) -> Vec<str> needs { s
 
 /// Runs `git <args>` in `root` against origin through `env`, so the inherited environment reaches
 /// git byte for byte with only the overrides added; a failure starts with `context`.
-priv fn run_remote_git(root: str, args: [str], interactive: bool, context: str) -> str needs { std.sys.Process, std.sys.Fs, std.sys.Env, Child } fails { Fault } {
+priv fn run_remote_git(root: str, args: [str], interactive: bool, context: str) -> str needs { std.sys.Process, std.sys.Fs, std.sys.Env, Child } fails { clikit.Fault } {
     let overrides = remote_git_overrides(root, interactive)
     let r: GitResult = if overrides.is_empty() { git_run(root, args)? } else {
         let words: Vec<str> = overrides
@@ -104,7 +104,7 @@ priv fn run_remote_git(root: str, args: [str], interactive: bool, context: str) 
     if r.ok { return r.stdout }
     let detail = js_trim(r.stderr)
     let cause: str = if detail.is_empty() { "git exited with ${r.code}" } else { detail }
-    fail Fault { tag: GIT_TAG, message: "$context: $cause", causes: [cause] }
+    fail clikit.Fault { tag: GIT_TAG, message: "$context: $cause", causes: [cause] }
 }
 
 /// The command that runs `git <args>` in `root` with the remote overrides added.
@@ -121,13 +121,13 @@ priv fn remote_git_command(root: str, args: [str], interactive: bool) -> std.sys
 
 /// Runs `git <args>` like `run_remote_git`, recording the running process as the release push
 /// for the run lock and clearing the record once it has finished, whatever happened.
-priv fn run_observed_remote_git(root: str, args: [str], interactive: bool, context: str, own: OwnProcess) needs { std.sys.Process, std.sys.Fs, std.sys.Env, Child } fails { Fault } {
+priv fn run_observed_remote_git(root: str, args: [str], interactive: bool, context: str, own: OwnProcess) needs { std.sys.Process, std.sys.Fs, std.sys.Env, Child } fails { clikit.Fault } {
     let cmd = remote_git_command(root, args, interactive)
     let child = std.sys.spawn_stdin(cmd) catch {
         std.sys.IoError { kind, .. } => {
             let cleared = try clear_release_push(root)
             if cleared is .Err(f) { fail f }
-            fail Fault { tag: GIT_TAG, message: "$context: ${kind.message()}", causes: [kind.message()] }
+            fail clikit.Fault { tag: GIT_TAG, message: "$context: ${kind.message()}", causes: [kind.message()] }
         },
     }
     child.close_stdin()
@@ -137,12 +137,12 @@ priv fn run_observed_remote_git(root: str, args: [str], interactive: bool, conte
     if cleared is .Err(f) { fail f }
     if recorded is .Err(f) { fail f }
     let .Ok(out) = closed else {
-        if closed is .Err(e) { fail Fault { tag: GIT_TAG, message: "$context: ${e.kind.message()}", causes: [e.kind.message()] } }
-        fail Fault { tag: GIT_TAG, message: context.clone() }
+        if closed is .Err(e) { fail clikit.Fault { tag: GIT_TAG, message: "$context: ${e.kind.message()}", causes: [e.kind.message()] } }
+        fail clikit.Fault { tag: GIT_TAG, message: context.clone() }
     }
     let code = exit_code(out.status)
     if code == 0 { return }
     let stderr = js_trim(out.stderr)
     let detail: str = if stderr.is_empty() { "Failed with exit code $code" } else { stderr }
-    fail Fault { tag: "Error", message: "$context: $detail", causes: [detail] }
+    fail clikit.Fault { tag: "Error", message: "$context: $detail", causes: [detail] }
 }

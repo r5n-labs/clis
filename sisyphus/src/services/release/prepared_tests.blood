@@ -11,16 +11,16 @@ priv fn current_json(c: CurrentRelease) -> std.json.Value {
     let packages = std.json.object()
     for p in c.packages {
         let r = std.json.object()
-        r.push("newVersion", jstr(p.1.new_version))
-        r.push("oldVersion", jstr(p.1.old_version))
+        r.push("newVersion", clikit.str_json(p.1.new_version))
+        r.push("oldVersion", clikit.str_json(p.1.old_version))
         packages.push(p.0, r.finish())
     }
     let o = std.json.object()
     o.push("packages", packages.finish())
-    o.push("planHash", jstr(c.plan_hash))
-    o.push("sourceHash", jstr(c.source_hash))
+    o.push("planHash", clikit.str_json(c.plan_hash))
+    o.push("sourceHash", clikit.str_json(c.source_hash))
     o.push("stoneIds", jstrs(c.stone_ids))
-    o.push("timestamp", jstr(c.timestamp))
+    o.push("timestamp", clikit.str_json(c.timestamp))
     o.finish()
 }
 
@@ -32,7 +32,7 @@ priv fn write_current(root: str, c: CurrentRelease) needs { std.sys.Fs } fails {
 
 /// A repository whose `currentRelease` records `releases` (`(name, old, new)`) from the archived
 /// stone `stone`, with `@app/core` and `@app/cli` at `versions` in the workspace.
-priv fn prepared_repo(dir: str, versions: [(str, str)], releases: [(str, str, str)], stone: str) -> str needs { std.sys.Fs, std.sys.Process, Child } fails { Fault, std.sys.IoError } {
+priv fn prepared_repo(dir: str, versions: [(str, str)], releases: [(str, str, str)], stone: str) -> str needs { std.sys.Fs, std.sys.Process, Child } fails { clikit.Fault, std.sys.IoError } {
     let root = "$dir/repo"
     put("$root/package.json", "{\"name\":\"fixture\",\"private\":true,\"workspaces\":[\"packages/*\"]}\n")?
     for v in versions {
@@ -55,7 +55,7 @@ priv fn prepared_repo(dir: str, versions: [(str, str)], releases: [(str, str, st
     root
 }
 
-priv fn load_at(root: str) -> Result<PreparedRelease, Fault> needs { std.sys.Process, std.sys.Fs, std.sys.Clock, Child } {
+priv fn load_at(root: str) -> Result<PreparedRelease, clikit.Fault> needs { std.sys.Process, std.sys.Fs, std.sys.Clock, Child } {
     try {
         let config = load_config(root)?
         load_prepared_release(root, config)?

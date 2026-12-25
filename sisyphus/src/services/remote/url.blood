@@ -161,14 +161,14 @@ priv fn scp_parts(raw: str) -> Option<(str, str, str)> {
 /// The URL a push destination is recorded under, as `canonicalizeRemoteUrl` computes it: a URL
 /// without query and fragment, an scp-like remote as an `ssh://` URL, or a local path as a
 /// `file:` URL against `root`. A URL with embedded credentials is refused.
-priv fn canonical_remote_url(raw: str, root: str) -> str fails { Fault } {
+priv fn canonical_remote_url(raw: str, root: str) -> str fails { clikit.Fault } {
     let parsed = try std.url.parse(with_mapped_host(raw))
     if parsed is .Ok(url) {
         let ssh = url.scheme == "ssh" || url.scheme == "git+ssh"
         let colon = url.userinfo.find(":") ?? url.userinfo.len()
         let has_password = colon + 1 < url.userinfo.len()
         if has_password || (colon > 0 && !ssh) {
-            fail Fault { tag: EXIT_TAG, message: CREDENTIALS_MESSAGE, hint: CREDENTIALS_HINT }
+            fail clikit.Fault { tag: EXIT_TAG, message: CREDENTIALS_MESSAGE, hint: CREDENTIALS_HINT }
         }
         return href_without_search(url)
     }

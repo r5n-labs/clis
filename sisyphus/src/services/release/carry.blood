@@ -41,7 +41,7 @@ priv fn relative_from(from: str, path: str) -> str {
 }
 
 /// Where the files of release `timestamp` are, from the working directory `dir`.
-priv fn locate_release_files(dir: str, config: Config, timestamp: str, checkout: ReleaseCheckout) -> ReleaseFiles needs { std.sys.Fs } fails { Fault } {
+priv fn locate_release_files(dir: str, config: Config, timestamp: str, checkout: ReleaseCheckout) -> ReleaseFiles needs { std.sys.Fs } fails { clikit.Fault } {
     let real_dir: str = std.sys.Fs.resolve(dir) ?? dir.clone()
     let real_root: str = std.sys.Fs.resolve(checkout.root) ?? checkout.root.clone()
     ReleaseFiles {
@@ -53,7 +53,7 @@ priv fn locate_release_files(dir: str, config: Config, timestamp: str, checkout:
 }
 
 /// Whether every tag of the release is on origin.
-priv fn are_tags_on_origin(packages: [(str, str)], timestamp: str, checkout: ReleaseCheckout) -> bool needs { std.sys.Fs, std.sys.Process, std.sys.Env, Child } fails { Fault } {
+priv fn are_tags_on_origin(packages: [(str, str)], timestamp: str, checkout: ReleaseCheckout) -> bool needs { std.sys.Fs, std.sys.Process, std.sys.Env, Child } fails { clikit.Fault } {
     if packages.is_empty() { return false }
     let refs: Vec<str> = []
     for p in packages {
@@ -76,17 +76,17 @@ priv fn are_tags_on_origin(packages: [(str, str)], timestamp: str, checkout: Rel
 }
 
 /// Whether `revision` names an object; fails on any other git error.
-priv fn revision_exists(dir: str, revision: str) -> bool needs { std.sys.Fs, std.sys.Process, Child } fails { Fault } {
+priv fn revision_exists(dir: str, revision: str) -> bool needs { std.sys.Fs, std.sys.Process, Child } fails { clikit.Fault } {
     let r = git_run(dir, ["rev-parse", "--verify", "--quiet", revision.clone()])?
     if r.code == 0 { return true }
     if r.code == MISSING_REVISION_EXIT_CODE { return false }
     let stderr = js_trim(r.stderr)
     let detail: str = if stderr.is_empty() { "git exited with ${r.code}" } else { stderr }
-    fail fault("Error", "Failed to read $revision: $detail", "")
+    fail clikit.fault("Error", "Failed to read $revision: $detail", "")
 }
 
 /// The first-parent commit from `start` that added the release archive, as `findAddingCommit` finds it.
-priv fn find_adding_commit(start: str, ctx: CarryContext) -> str needs { std.sys.Fs, std.sys.Process, Child } fails { Fault } {
+priv fn find_adding_commit(start: str, ctx: CarryContext) -> str needs { std.sys.Fs, std.sys.Process, Child } fails { clikit.Fault } {
     let out = git_in_context(ctx.dir, ["--literal-pathspecs", "log", "--first-parent", "-m", "--reverse", "--format=%H", "--diff-filter=A", start.clone(), "--", ctx.files.archive.clone()], "Failed to find the commit that merged release ${ctx.current.timestamp}")?
     let commit: str = ""
     for line in out.split("\n") {
@@ -97,7 +97,7 @@ priv fn find_adding_commit(start: str, ctx: CarryContext) -> str needs { std.sys
     }
     if !commit.is_empty() && revision_exists(ctx.dir, "$commit^1")? { return commit }
     let base = ctx.checkout.base_branch
-    fail Fault {
+    fail clikit.Fault {
         tag: COMMIT_NOT_FOUND_TAG,
         message: "Cannot find the commit that merged release ${ctx.current.timestamp}",
         hint: "Fetch the full history of $base (git fetch --unshallow origin $base), or remove currentRelease from ${ctx.files.config} on $base to drop that release",
@@ -110,14 +110,14 @@ priv fn is_release_branch_merge(subject: str) -> bool {
 }
 
 /// Whether `commit` holds the release archive.
-priv fn holds_archive(commit: str, ctx: CarryContext) -> bool needs { std.sys.Fs, std.sys.Process, Child } fails { Fault } {
+priv fn holds_archive(commit: str, ctx: CarryContext) -> bool needs { std.sys.Fs, std.sys.Process, Child } fails { clikit.Fault } {
     let archive = ctx.files.archive
     let path: str = if archive.starts_with(PARENT_DIRECTORY_PREFIX) { archive.clone() } else { "./$archive" }
     revision_exists(ctx.dir, "$commit:$path")?
 }
 
 /// The commits that added the archive on the lines `commit` merged in, as `findMergedFrom` walks them.
-priv fn find_merged_from(commit: str, ctx: CarryContext) -> Vec<str> needs { std.sys.Fs, std.sys.Process, Child } fails { Fault } {
+priv fn find_merged_from(commit: str, ctx: CarryContext) -> Vec<str> needs { std.sys.Fs, std.sys.Process, Child } fails { clikit.Fault } {
     let parents = js_trim(git_in_context(ctx.dir, ["rev-list", "--parents", "-n", "1", commit.clone()], "Failed to read the parents of $commit")?)
     let words = parents.split(" ")
     if words.len() < 3 { return [] }
@@ -141,12 +141,12 @@ priv fn find_merged_from(commit: str, ctx: CarryContext) -> Vec<str> needs { std
 }
 
 /// A fresh private directory under the system temporary directory, resolved through links.
-priv fn make_private_temp_dir(prefix: str) -> str needs { std.sys.Fs, std.sys.Env, std.sys.Random } fails { Fault } {
+priv fn make_private_temp_dir(prefix: str) -> str needs { std.sys.Fs, std.sys.Env, std.sys.Random } fails { clikit.Fault } {
     let base: str = std.sys.Fs.resolve(std.sys.temp_dir()) ?? std.sys.temp_dir()
     loop (attempt: u64 = 0) {
-        if attempt >= WORKTREE_ATTEMPTS { fail fault("Error", "Could not create a temporary directory under $base", "") }
+        if attempt >= WORKTREE_ATTEMPTS { fail clikit.fault("Error", "Could not create a temporary directory under $base", "") }
         let bytes: Vec<u8> = try { std.sys.Random.bytes(WORKTREE_NAME_BYTES)? } catch {
-            std.os.Errno { .. } => fail fault("Error", "Could not read random bytes for a temporary directory", ""),
+            std.os.Errno { .. } => fail clikit.fault("Error", "Could not read random bytes for a temporary directory", ""),
         }
         let name = prefix.clone()
         for b in bytes {
@@ -157,7 +157,7 @@ priv fn make_private_temp_dir(prefix: str) -> str needs { std.sys.Fs, std.sys.En
         match made {
             .Ok(_) => break path,
             .Err(e) => {
-                if !(e.kind is .Exists) { fail fault("Error", "Could not create $path: ${e.kind.message()}", "") }
+                if !(e.kind is .Exists) { fail clikit.fault("Error", "Could not create $path: ${e.kind.message()}", "") }
                 continue(attempt + 1)
             },
         }
@@ -165,12 +165,12 @@ priv fn make_private_temp_dir(prefix: str) -> str needs { std.sys.Fs, std.sys.En
 }
 
 /// The detached worktree of `commit` in a fresh temporary directory.
-priv fn add_release_worktree(commit: str, ctx: CarryContext) -> str needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Random, Child } fails { Fault } {
+priv fn add_release_worktree(commit: str, ctx: CarryContext) -> str needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Random, Child } fails { clikit.Fault } {
     let directory = make_private_temp_dir(WORKTREE_PREFIX)?
     let added = try git_in_context(ctx.dir, ["worktree", "add", "-q", "--detach", directory.clone(), commit.clone()], "Failed to check out ${short_commit(commit)}, which merged release ${ctx.current.timestamp}, into $directory")
     if added is .Err(f) {
         std.sys.Fs.remove_tree(directory) catch {
-            std.sys.IoError { kind, .. } => fail fault("Error", "Failed to remove $directory: ${kind.message()}", ""),
+            std.sys.IoError { kind, .. } => fail clikit.fault("Error", "Failed to remove $directory: ${kind.message()}", ""),
         }
         fail f
     }
@@ -178,7 +178,7 @@ priv fn add_release_worktree(commit: str, ctx: CarryContext) -> str needs { std.
 }
 
 /// Initialises the submodules of the worktree at `directory` when `commit` has any.
-priv fn check_out_submodules(directory: str, commit: str, ctx: CarryContext) needs { std.sys.Fs, std.sys.Process, std.sys.Env, Child } fails { Fault } {
+priv fn check_out_submodules(directory: str, commit: str, ctx: CarryContext) needs { std.sys.Fs, std.sys.Process, std.sys.Env, Child } fails { clikit.Fault } {
     let index = git_in_context(directory, ["ls-files", "--stage", "-z"], "Failed to list the files of ${short_commit(commit)}")?
     let has_gitlink = index.split("\u{0}").find_index(|r| r.starts_with(GITLINK_PREFIX)).is_some()
     if !has_gitlink { return }
@@ -186,9 +186,9 @@ priv fn check_out_submodules(directory: str, commit: str, ctx: CarryContext) nee
 }
 
 /// The failure of a release that can never be published and whose archive cannot be read.
-priv fn unreadable_release(ctx: CarryContext, cause: str) -> Fault {
+priv fn unreadable_release(ctx: CarryContext, cause: str) -> clikit.Fault {
     let base = ctx.checkout.base_branch
-    Fault {
+    clikit.Fault {
         tag: UNREADABLE_TAG,
         message: "Release ${ctx.current.timestamp} can never be published and its archived stones cannot be read",
         hint: "Restore ${ctx.files.archive} on $base so that it holds exactly the stones ${join(ctx.current.stone_ids, ", ")}, or remove currentRelease from ${ctx.files.config} on $base to drop that release, then run $CLI_BIN roll --pr again",
@@ -198,7 +198,7 @@ priv fn unreadable_release(ctx: CarryContext, cause: str) -> Fault {
 
 /// Why the release cannot be published from the checkout at `location` (the tag of its stale
 /// refusal), or `.None` when it can.
-priv fn judge(location: str, ctx: CarryContext) -> Option<str> needs { std.sys.Fs, std.sys.Process, std.sys.Clock, Child } fails { Fault } {
+priv fn judge(location: str, ctx: CarryContext) -> Option<str> needs { std.sys.Fs, std.sys.Process, std.sys.Clock, Child } fails { clikit.Fault } {
     let attempt = try {
         let config = load_config(location)?
         load_prepared_release(location, config)?
@@ -214,7 +214,7 @@ priv fn judge(location: str, ctx: CarryContext) -> Option<str> needs { std.sys.F
 }
 
 /// Judges the release at `commit` in a temporary worktree, removed again afterwards.
-priv fn judge_at(commit: str, ctx: CarryContext) -> Option<str> needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Clock, std.sys.Random, Child } fails { Fault } {
+priv fn judge_at(commit: str, ctx: CarryContext) -> Option<str> needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Clock, std.sys.Random, Child } fails { clikit.Fault } {
     let directory = add_release_worktree(commit, ctx)?
     let verdict = try {
         check_out_submodules(directory, commit, ctx)?
@@ -234,7 +234,7 @@ priv fn pull_merge_warning(commit: str, other: str, ctx: CarryContext) -> str {
 }
 
 /// Whether a commit merged in from another line can publish the release.
-priv fn is_publishable_elsewhere(commit: str, ctx: CarryContext, mut log: Vec<str>) -> bool needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Clock, std.sys.Random, Child } fails { Fault } {
+priv fn is_publishable_elsewhere(commit: str, ctx: CarryContext, mut log: Vec<str>) -> bool needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Clock, std.sys.Random, Child } fails { clikit.Fault } {
     for other in find_merged_from(commit, ctx)? {
         if judge_at(other, ctx)?.is_some() { continue }
         log.push(pull_merge_warning(commit, other, ctx))
@@ -244,7 +244,7 @@ priv fn is_publishable_elsewhere(commit: str, ctx: CarryContext, mut log: Vec<st
 }
 
 /// The archived stones of the release, exactly as `currentRelease` lists them.
-priv fn read_archived_stones(config: Config, ctx: CarryContext) -> Vec<Stone> needs { std.sys.Fs } fails { Fault } {
+priv fn read_archived_stones(config: Config, ctx: CarryContext) -> Vec<Stone> needs { std.sys.Fs } fails { clikit.Fault } {
     let warnings: Vec<str> = []
     let read = try released_stones(ctx.dir, config, ctx.current.timestamp, .Some(ctx.current.stone_ids.clone()), mut warnings)
     let stones: Vec<Stone> = match read {
@@ -257,7 +257,7 @@ priv fn read_archived_stones(config: Config, ctx: CarryContext) -> Vec<Stone> ne
 
 /// The release recorded in the base's config when it was merged after the base moved past its cut
 /// and so can never be published, as `findUnpublishableRelease` finds it.
-priv fn find_unpublishable_release(config: Config, checkout: ReleaseCheckout, mut log: Vec<str>) -> Option<CarriedRelease> needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Clock, std.sys.Random, Child } fails { Fault } {
+priv fn find_unpublishable_release(config: Config, checkout: ReleaseCheckout, mut log: Vec<str>) -> Option<CarriedRelease> needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Clock, std.sys.Random, Child } fails { clikit.Fault } {
     let .Some(current) = config.current_release else { return .None }
     let packages: Vec<(str, str)> = []
     for p in current.packages {

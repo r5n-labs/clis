@@ -4,14 +4,14 @@ priv const MEM_CONFIG: str = "/work/repo/.sisyphus/config.json"
 
 /// The failure `parse_config` gives for the defaults with `over` merged on top, or an empty
 /// fault when they are valid.
-priv fn parse_problem(over: str) -> Fault {
-    let merged = deep_merge(default_doc(), doc_of(over))
+priv fn parse_problem(over: str) -> clikit.Fault {
+    let merged = deep_merge(default_doc(), clikit.doc_of(over))
     fault_of(try parse_config(merged))
 }
 
 /// The provider `over` gives, parsed on top of the defaults.
 priv fn provider_of(over: str) -> Option<ProviderConfig> {
-    let merged = deep_merge(default_doc(), doc_of(over))
+    let merged = deep_merge(default_doc(), clikit.doc_of(over))
     match (try parse_config(merged)) {
         .Ok(c) => c.provider,
         .Err(_) => .None,
@@ -151,7 +151,7 @@ test "config: saving keeps the file's key order and keys it does not know" {
     provide { std.sys.MemFs } {
         put(MEM_CONFIG, "{\"tag\":\"next\",\"custom\":{\"keep\":true},\"lastStone\":{\"date\":\"d0\",\"commit\":\"c0\"}}")?
         save_config(MEM_ROOT, [
-            ConfigChange { path: ["lastStone", "commit"], value: .Some(jstr("abc")) },
+            ConfigChange { path: ["lastStone", "commit"], value: .Some(clikit.str_json("abc")) },
             ConfigChange { path: ["release", "npm"], value: .Some(jbool(true)) },
         ])?
         let expected = "{\"tag\":\"next\",\"custom\":{\"keep\":true},\"lastStone\":{\"date\":\"d0\",\"commit\":\"abc\"},\"release\":{\"npm\":true}}"
@@ -201,7 +201,7 @@ test "config: a save keeps white space, line endings, escapes and number spellin
         ]
         for text in texts {
             put(MEM_CONFIG, text)?
-            save_config(MEM_ROOT, [ConfigChange { path: ["tag"], value: .Some(jstr("after")) }])?
+            save_config(MEM_ROOT, [ConfigChange { path: ["tag"], value: .Some(clikit.str_json("after")) }])?
             assert file_text(MEM_CONFIG) == text.replace("\"before\"", "\"after\"")
         }
         put(MEM_CONFIG, "{\n\t\"nested\": { \"items\": [1, 2] },\n\t\"obsolete\": true\n}\n")?
@@ -209,7 +209,7 @@ test "config: a save keeps white space, line endings, escapes and number spellin
         assert file_text(MEM_CONFIG) == "{\n\t\"nested\": { \"items\": [1, 2] },\n\t\"single\": false\n}\n"
         for broken in ["{broken", "[]"] {
             put(MEM_CONFIG, broken)?
-            let f = fault_of(try save_config(MEM_ROOT, [ConfigChange { path: ["tag"], value: .Some(jstr("after")) }]))
+            let f = fault_of(try save_config(MEM_ROOT, [ConfigChange { path: ["tag"], value: .Some(clikit.str_json("after")) }]))
             assert f.tag == "ConfigError" && f.message.starts_with("Cannot read config at $MEM_CONFIG: ") && f.hint == "Repair the file and try again"
             assert file_text(MEM_CONFIG) == broken
         }
@@ -220,11 +220,11 @@ test "config: a new config holds only the schema and the settings that differ fr
     provide { std.sys.MemFs } {
         assert !config_exists(MEM_ROOT)
         save_config(MEM_ROOT, [
-            ConfigChange { path: ["tag"], value: .Some(jstr("latest")) },
+            ConfigChange { path: ["tag"], value: .Some(clikit.str_json("latest")) },
             ConfigChange { path: ["single"], value: .Some(jbool(true)) },
             ConfigChange { path: ["lastStone"], value: .Some(jstr_map([("commit", "abc"), ("date", "2026-01-01")])) },
         ])?
-        let doc = doc_of(file_text(MEM_CONFIG))
+        let doc = clikit.doc_of(file_text(MEM_CONFIG))
         let keys = members(doc)
         assert keys.len() == 3
         assert keys[0].0 == "$$schema" && keys[1].0 == "lastStone" && keys[2].0 == "single"
@@ -251,7 +251,7 @@ test "config: saving on disk creates the directory, replaces the file atomically
         let t = std.r#test.TempDir.with_prefix("sis-config")?
         defer std.r#test.TempDir.close_quiet(move t)
         let root = t.path()
-        save_config(root, [ConfigChange { path: ["tag"], value: .Some(jstr("beta")) }])?
+        save_config(root, [ConfigChange { path: ["tag"], value: .Some(clikit.str_json("beta")) }])?
         assert load_config(root)?.tag == "beta"
         save_config(root, [ConfigChange { path: ["single"], value: .Some(jbool(true)) }])?
         let c = load_config(root)?
@@ -272,7 +272,7 @@ test "config: a symlinked config is saved at its target, also when the target do
         std.sys.Fs.make_dir_all(std.path.join(root, ".sisyphus"))?
         std.sys.Fs.make_dir_all(std.path.join(root, "shared"))?
         std.sys.Fs.symlink("../shared/sis.json", config_path(root))?
-        save_config(root, [ConfigChange { path: ["tag"], value: .Some(jstr("next")) }])?
+        save_config(root, [ConfigChange { path: ["tag"], value: .Some(clikit.str_json("next")) }])?
         assert std.sys.Fs.lstat(config_path(root))?.kind is .Symlink
         assert file_text(std.path.join(root, "shared/sis.json")).contains("\"next\"")
         save_config(root, [ConfigChange { path: ["single"], value: .Some(jbool(true)) }])?
@@ -289,7 +289,7 @@ test "config: a new config compares objects key by key with the defaults" {
         release.push("tags", jbool(false))
         release.push("push", jbool(false))
         save_config(MEM_ROOT, [ConfigChange { path: ["release"], value: .Some(release.finish()) }])?
-        let doc = doc_of(file_text(MEM_CONFIG))
+        let doc = clikit.doc_of(file_text(MEM_CONFIG))
         assert members(doc).len() == 2
         let saved: std.json.Value = field(doc, "release") ?? std.json.Value.Null
         assert members(saved).len() == 1
@@ -311,8 +311,8 @@ test "config: the API URL accepts every host URL.parse accepts in http(s) URLs" 
 
 test "config: a new config keeps a $$schema the command sets, and the API URL is trimmed first" {
     provide { std.sys.MemFs } {
-        save_config(MEM_ROOT, [ConfigChange { path: ["$$schema"], value: .Some(jstr("./schema.json")) }])?
-        assert str_field(doc_of(file_text(MEM_CONFIG)), "$$schema") == "./schema.json"
+        save_config(MEM_ROOT, [ConfigChange { path: ["$$schema"], value: .Some(clikit.str_json("./schema.json")) }])?
+        assert str_field(clikit.doc_of(file_text(MEM_CONFIG)), "$$schema") == "./schema.json"
     }
     assert normalise_api_url("  https://git.example.com/api/ ") == .Some("https://git.example.com/api")
 }

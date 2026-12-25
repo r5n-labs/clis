@@ -6,7 +6,7 @@ priv fn manifest_pkg(file: str, version: str) -> Bumped {
 
 /// Writes `content` as a real manifest file, sets `version` through the writer and returns the
 /// file's new text.
-priv fn update_manifest(content: str, version: str) -> str needs { std.sys.Fs, std.sys.Env } fails { Fault, std.sys.IoError } {
+priv fn update_manifest(content: str, version: str) -> str needs { std.sys.Fs, std.sys.Env } fails { clikit.Fault, std.sys.IoError } {
     let t = std.r#test.TempDir.with_prefix("sis-writer")?
     defer std.r#test.TempDir.close_quiet(move t)
     let root = t.path()

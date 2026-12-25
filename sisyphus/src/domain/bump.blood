@@ -58,9 +58,9 @@ priv fn bump_of(name: str) -> Option<Bump> {
 }
 
 /// The bump called `name`, or the `Unknown bump type` failure.
-priv fn parse_bump(name: str) -> Bump fails { Fault } {
+priv fn parse_bump(name: str) -> Bump fails { clikit.Fault } {
     let .Some(b) = bump_of(name) else {
-        fail fault(EXIT_TAG, "Unknown bump type \"$name\"", "Use major, minor, patch, dependency, or snapshot")
+        fail clikit.fault(EXIT_TAG, "Unknown bump type \"$name\"", "Use major, minor, patch, dependency, or snapshot")
     }
     b
 }
@@ -80,8 +80,8 @@ priv fn is_prerelease_tag(tag: str) -> bool {
     true
 }
 
-priv fn require_prerelease_tag(tag: str) fails { Fault } {
-    if !is_prerelease_tag(tag) { fail fault(EXIT_TAG, INVALID_PRERELEASE_TAG, PRERELEASE_TAG_HINT) }
+priv fn require_prerelease_tag(tag: str) fails { clikit.Fault } {
+    if !is_prerelease_tag(tag) { fail clikit.fault(EXIT_TAG, INVALID_PRERELEASE_TAG, PRERELEASE_TAG_HINT) }
 }
 
 /// Whether `version` is a snapshot version, `0.0.0-<tag>-<14 or more digits>`.
@@ -125,7 +125,7 @@ priv fn release_of(b: Bump) -> Release {
 /// The version `version` moves to under `bump`, as `VersionCalculator.bump` computes it:
 /// `tag` puts it on a prerelease channel, and `graduating` takes an untagged dependency bump out
 /// of its channel instead of continuing it.
-priv fn bump_version(version: str, bump: Bump, tag: Option<str>, graduating: bool) -> str needs { std.sys.Clock } fails { Fault } {
+priv fn bump_version(version: str, bump: Bump, tag: Option<str>, graduating: bool) -> str needs { std.sys.Clock } fails { clikit.Fault } {
     if tag is .Some(t) { require_prerelease_tag(t)? }
     if bump == .Snapshot {
         let name: str = tag ?? DEFAULT_SNAPSHOT_TAG.clone()
@@ -133,7 +133,7 @@ priv fn bump_version(version: str, bump: Bump, tag: Option<str>, graduating: boo
     }
     let operation = "apply a ${bump_name(bump)} bump"
     if is_snapshot_version(version) {
-        fail fault(EXIT_TAG, "Cannot $operation to snapshot version $version", "Restore the package version from its last real release before releasing it again")
+        fail clikit.fault(EXIT_TAG, "Cannot $operation to snapshot version $version", "Restore the package version from its last real release before releasing it again")
     }
     let current = require_semver(version, operation)?
     let effective = resolve_tag(current, bump, tag, graduating)?
@@ -144,22 +144,22 @@ priv fn bump_version(version: str, bump: Bump, tag: Option<str>, graduating: boo
     }
     let next_version = format_semver(next)
     if compare_semver(next, current) <= 0 {
-        fail fault(EXIT_TAG, "A ${bump_name(bump)} bump would move $version to $next_version, which is not a later version", "Prerelease tags must increase in semver precedence (alpha < beta < rc)")
+        fail clikit.fault(EXIT_TAG, "A ${bump_name(bump)} bump would move $version to $next_version, which is not a later version", "Prerelease tags must increase in semver precedence (alpha < beta < rc)")
     }
     next_version
 }
 
-priv fn resolve_tag(current: Semver, bump: Bump, tag: Option<str>, graduating: bool) -> Option<str> fails { Fault } {
+priv fn resolve_tag(current: Semver, bump: Bump, tag: Option<str>, graduating: bool) -> Option<str> fails { clikit.Fault } {
     if tag is .Some(t) { return .Some(t.clone()) }
     if graduating || bump != .Dependency { return .None }
     let current_tag = prerelease_tag(current)
     if current_tag.is_none() && is_prerelease(current) {
-        fail fault(EXIT_TAG, "Cannot continue the prerelease of ${format_semver(current)}", "Set the package version to a <tag>.<number> prerelease, or roll a graduating release to leave the channel")
+        fail clikit.fault(EXIT_TAG, "Cannot continue the prerelease of ${format_semver(current)}", "Set the package version to a <tag>.<number> prerelease, or roll a graduating release to leave the channel")
     }
     current_tag
 }
 
-priv fn apply_prerelease(target: Semver, current: Semver, tag: str, version: str) -> Semver fails { Fault } {
+priv fn apply_prerelease(target: Semver, current: Semver, tag: str, version: str) -> Semver fails { clikit.Fault } {
     require_prerelease_tag(tag)?
     if !same_core(target, current) { return with_prerelease(target, tag, 0) }
     let counter = prerelease_counter(current)
@@ -168,13 +168,13 @@ priv fn apply_prerelease(target: Semver, current: Semver, tag: str, version: str
     }
     let first_is_tag: bool = !current.pre.is_empty() && current.pre[0] == Ident.Text(tag.clone())
     if first_is_tag {
-        fail fault(EXIT_TAG, "Cannot continue the \"$tag\" prerelease from $version", "Set the package version to ${target.major}.${target.minor}.${target.patch}-$tag.<number> first")
+        fail clikit.fault(EXIT_TAG, "Cannot continue the \"$tag\" prerelease from $version", "Set the package version to ${target.major}.${target.minor}.${target.patch}-$tag.<number> first")
     }
     with_prerelease(target, tag, 0)
 }
 
 /// `name@version => new_version <emoji>`, computing the new version when it is not given.
-priv fn format_label(name: str, version: str, bump: Bump, tag: Option<str>, new_version: Option<str>) -> str needs { std.sys.Clock } fails { Fault } {
+priv fn format_label(name: str, version: str, bump: Bump, tag: Option<str>, new_version: Option<str>) -> str needs { std.sys.Clock } fails { clikit.Fault } {
     let next: str = match new_version {
         .Some(v) => v.clone(),
         .None => bump_version(version, bump, tag, false)?,
@@ -245,7 +245,7 @@ priv fn graduating_packages(s: Stone, packages: [Package], kinds: [str]) -> Vec<
 
 /// The packages `s` releases with their bumps, as `Package.applyStone` gives them: known packages
 /// only, each once at its highest requested bump, in bump order.
-priv fn apply_stone(s: Stone, packages: [Package], kinds: [str]) -> Vec<Bumped> needs { std.sys.Clock } fails { Fault } {
+priv fn apply_stone(s: Stone, packages: [Package], kinds: [str]) -> Vec<Bumped> needs { std.sys.Clock } fails { clikit.Fault } {
     let graduating = graduating_packages(s, packages, kinds)
     let seen: Vec<str> = []
     let out: Vec<Bumped> = []

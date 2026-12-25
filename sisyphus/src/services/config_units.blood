@@ -66,12 +66,12 @@ priv fn all_unit_paths(paths: [str], root: str) -> bool {
 
 /// `v` when banditypes' `objectLoose` accepts it: an object, or an array, whose fields then read
 /// as absent.
-priv fn loose_object(v: std.json.Value, path: str) -> std.json.Value fails { Fault } {
+priv fn loose_object(v: std.json.Value, path: str) -> std.json.Value fails { clikit.Fault } {
     if v is .List { .. } { return jempty() }
     object_at(v, path)?
 }
 
-priv fn parse_version_file(path: str, root: str, raw: std.json.Value) -> UnitVersionFile fails { Fault } {
+priv fn parse_version_file(path: str, root: str, raw: std.json.Value) -> UnitVersionFile fails { clikit.Fault } {
     let entry = loose_object(raw, path)?
     let file: str = text_of(need(entry, "path")) ?? ""
     if !is_unit_path(file, root) { fail invalid("$path.path", "a file under $root") }
@@ -80,7 +80,7 @@ priv fn parse_version_file(path: str, root: str, raw: std.json.Value) -> UnitVer
     UnitVersionFile { path: file, pattern }
 }
 
-priv fn parse_prebuilt(path: str, root: str, raw: std.json.Value) -> UnitPrebuilt fails { Fault } {
+priv fn parse_prebuilt(path: str, root: str, raw: std.json.Value) -> UnitPrebuilt fails { clikit.Fault } {
     let entry = loose_object(raw, path)?
     let command: Vec<str> = strings_of(need(entry, "command")) ?? []
     if command.is_empty() || command.contains("") { fail invalid("$path.command", "a non-empty array of non-empty strings") }
@@ -111,10 +111,10 @@ priv fn distinct_non_empty(list: [str]) -> bool {
     true
 }
 
-priv fn parse_unit(id: str, raw: std.json.Value) -> UnitConfig fails { Fault } {
+priv fn parse_unit(id: str, raw: std.json.Value) -> UnitConfig fails { clikit.Fault } {
     let path = "units.$id"
     if !is_unit_id(id) {
-        fail Fault { tag: INVALID_CONFIG_TAG, message: "$path must be named with lowercase letters, digits and inner hyphens", hint: CONFIG_HINT }
+        fail clikit.Fault { tag: INVALID_CONFIG_TAG, message: "$path must be named with lowercase letters, digits and inner hyphens", hint: CONFIG_HINT }
     }
     let unit = loose_object(raw, path)?
     let root: str = text_of(need(unit, "root")) ?? ""
@@ -133,7 +133,7 @@ priv fn parse_unit(id: str, raw: std.json.Value) -> UnitConfig fails { Fault } {
 }
 
 /// The release units of the config document `v`, in file order; none when `units` is absent.
-priv fn parse_units(v: std.json.Value) -> Vec<(str, UnitConfig)> fails { Fault } {
+priv fn parse_units(v: std.json.Value) -> Vec<(str, UnitConfig)> fails { clikit.Fault } {
     let .Some(raw) = field(v, "units") else { return [] }
     if !is_object(raw) { fail invalid("units", "an object of release units") }
     let out: Vec<(str, UnitConfig)> = []

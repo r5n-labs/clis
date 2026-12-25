@@ -15,13 +15,13 @@ pub struct PreparedRelease {
     pub packages: Vec<Released>
 }
 
-priv fn refusal(tag: str, message: str, hint: str) -> Fault {
-    Fault { tag: tag.clone(), message: message.clone(), hint: hint.clone() }
+priv fn refusal(tag: str, message: str, hint: str) -> clikit.Fault {
+    clikit.Fault { tag: tag.clone(), message: message.clone(), hint: hint.clone() }
 }
 
 /// Whether `f` refuses a prepared release that can never be published from this checkout, as
 /// `isStaleReleaseError` tells.
-priv fn is_stale_release(f: Fault) -> bool {
+priv fn is_stale_release(f: clikit.Fault) -> bool {
     f.tag == RELEASE_SOURCE_CHANGED_TAG || f.tag == RELEASE_PLAN_CHANGED_TAG || f.tag == RELEASE_VERSION_MISMATCH_TAG
 }
 
@@ -31,7 +31,7 @@ priv fn source_changed_hint() -> str {
 
 /// The release recorded in `currentRelease`, checked as `loadPreparedRelease` checks it: the
 /// source and plan hashes, the archived stones and the versions in the workspace.
-priv fn load_prepared_release(root: str, config: Config) -> PreparedRelease needs { std.sys.Process, std.sys.Fs, std.sys.Clock, Child } fails { Fault } {
+priv fn load_prepared_release(root: str, config: Config) -> PreparedRelease needs { std.sys.Process, std.sys.Fs, std.sys.Clock, Child } fails { clikit.Fault } {
     let .Some(current) = config.current_release else {
         fail refusal(RELEASE_NOT_PREPARED_TAG, "No currentRelease found in config", "Run `$CLI_BIN roll --pr` first to prepare a release")
     }
@@ -42,7 +42,7 @@ priv fn load_prepared_release(root: str, config: Config) -> PreparedRelease need
     let read = try released_stones(root, config, current.timestamp, .Some(current.stone_ids.clone()), mut warnings)
     let stones: Vec<Stone> = match read {
         .Ok(s) => s,
-        .Err(f) => fail Fault { tag: RELEASE_PLAN_CHANGED_TAG, message: f.message.clone(), hint: RECREATE_HINT, causes: [f.message.clone()] },
+        .Err(f) => fail clikit.Fault { tag: RELEASE_PLAN_CHANGED_TAG, message: f.message.clone(), hint: RECREATE_HINT, causes: [f.message.clone()] },
     }
     if stones.is_empty() { fail refusal(RELEASE_PLAN_CHANGED_TAG, "No archived stones found for currentRelease", RECREATE_HINT) }
     if hash_release_plan(current, stones) != current.plan_hash {
@@ -63,7 +63,7 @@ priv fn load_prepared_release(root: str, config: Config) -> PreparedRelease need
     PreparedRelease { current: current.clone(), stones, packages }
 }
 
-priv fn prepared_package(workspace: Workspace, name: str, release: PackageRelease) -> Released fails { Fault } {
+priv fn prepared_package(workspace: Workspace, name: str, release: PackageRelease) -> Released fails { clikit.Fault } {
     let .Some(pkg) = find_package(workspace, name) else {
         fail refusal(RELEASE_VERSION_MISMATCH_TAG, "Package $name from currentRelease is missing from the workspace", "")
     }
@@ -88,7 +88,7 @@ priv fn without_snapshot_stamp(version: str) -> str {
 
 /// Refuses archived stones that name other packages than `currentRelease` or would release
 /// other versions.
-priv fn validate_archived_plan(config: Config, stones: [Stone], releases: [(str, PackageRelease)], packages: [Released]) needs { std.sys.Clock } fails { Fault } {
+priv fn validate_archived_plan(config: Config, stones: [Stone], releases: [(str, PackageRelease)], packages: [Released]) needs { std.sys.Clock } fails { clikit.Fault } {
     let merged = merge_all(stones)?
     let release_names: Vec<str> = []
     for r in releases {
@@ -125,7 +125,7 @@ priv fn validate_archived_plan(config: Config, stones: [Stone], releases: [(str,
 }
 
 /// Refuses a prepared release unit whose files are not all at its prepared version.
-priv fn assert_prepared_unit(root: str, p: Released) needs { std.sys.Fs } fails { Fault } {
+priv fn assert_prepared_unit(root: str, p: Released) needs { std.sys.Fs } fails { clikit.Fault } {
     let .Some(unit) = p.pkg.unit else { return }
     let .Some(version) = p.new_version else { return }
     let problems = find_unit_version_problems(root, unit, version)?

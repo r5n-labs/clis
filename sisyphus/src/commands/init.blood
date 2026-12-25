@@ -31,7 +31,7 @@ priv fn toggle_json(value: Option<bool>) -> Option<std.json.Value> {
 
 priv fn text_json(value: Option<str>) -> Option<std.json.Value> {
     match value {
-        .Some(v) => .Some(jstr(v)),
+        .Some(v) => .Some(clikit.str_json(v)),
         .None => .None,
     }
 }
@@ -60,7 +60,7 @@ priv fn init_settings(a: InitArgs) -> Vec<(str, ConfigChange)> {
 }
 
 /// `sis init` in the project at `cwd`, writing its progress lines to `log`.
-priv fn run_init(cwd: str, a: InitArgs, mut log: Vec<str>) -> Outcome needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Clock, Child } fails { Fault } {
+priv fn run_init(cwd: str, a: InitArgs, mut log: Vec<str>) -> clikit.Outcome needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Clock, Child } fails { clikit.Fault } {
     let flags: Vec<str> = []
     let changes: Vec<ConfigChange> = []
     for setting in init_settings(a) {
@@ -70,11 +70,11 @@ priv fn run_init(cwd: str, a: InitArgs, mut log: Vec<str>) -> Outcome needs { st
     if a.ci is .Some(value) {
         if a.force { flags.push("--force") }
         if a.default { flags.push("--default") }
-        if !flags.is_empty() { fail usage_error("--ci cannot be combined with ${join(flags, ", ")}", "Install the workflows and edit the config in separate runs") }
+        if !flags.is_empty() { fail clikit.usage_error("--ci cannot be combined with ${join(flags, ", ")}", "Install the workflows and edit the config in separate runs") }
         return run_init_ci(cwd, parse_ci_selection(value)?, a.dry_run, a.yes, mut log)?
     }
-    if a.dry_run || a.yes { fail usage_error("${if a.dry_run { "--dry-run" } else { "--yes" }} requires --ci", "Pass --ci all|create-stone|release") }
-    if a.default && !flags.is_empty() { fail usage_error("--default cannot be combined with setting flags", "Reset first, then apply the settings") }
+    if a.dry_run || a.yes { fail clikit.usage_error("${if a.dry_run { "--dry-run" } else { "--yes" }} requires --ci", "Pass --ci all|create-stone|release") }
+    if a.default && !flags.is_empty() { fail clikit.usage_error("--default cannot be combined with setting flags", "Reset first, then apply the settings") }
     let exists = config_exists(cwd)
     if exists && !a.force {
         if a.default { fail config_exists_fault(cwd, "Pass --default --force to reset it") }
@@ -88,8 +88,8 @@ priv fn run_init(cwd: str, a: InitArgs, mut log: Vec<str>) -> Outcome needs { st
     init_outcome(cwd, status, last_stone)
 }
 
-priv fn config_exists_fault(cwd: str, hint: str) -> Fault {
-    fault(CONFIG_EXISTS_TAG, "Config already exists at ${config_path(cwd)}", hint)
+priv fn config_exists_fault(cwd: str, hint: str) -> clikit.Fault {
+    clikit.fault(CONFIG_EXISTS_TAG, "Config already exists at ${config_path(cwd)}", hint)
 }
 
 priv fn last_stone_json(l: LastStone) -> std.json.Value {
@@ -117,23 +117,23 @@ priv fn resolve_baseline(cwd: str, recorded: LastStone, mut log: Vec<str>) -> (L
     match resolve_head(cwd) {
         .Ok(commit) => (LastStone { commit: commit.clone(), date: iso_now() }, true),
         .Err(reason) => {
-            log.push("No release baseline recorded: HEAD does not resolve (${sanitise(reason, true)}). Run '$CLI_BIN init' again after the first commit.")
+            log.push("No release baseline recorded: HEAD does not resolve (${clikit.sanitise(reason, true)}). Run '$CLI_BIN init' again after the first commit.")
             (recorded.clone(), false)
         },
     }
 }
 
 /// What `sis init` reports: the baseline, the config path and what happened to the config.
-priv fn init_outcome(cwd: str, status: str, last_stone: LastStone) -> Outcome {
+priv fn init_outcome(cwd: str, status: str, last_stone: LastStone) -> clikit.Outcome {
     let path = config_path(cwd)
     let doc = std.json.object()
     doc.push("lastStone", last_stone_json(last_stone))
-    doc.push("path", jstr(path))
-    doc.push("status", jstr(status))
+    doc.push("path", clikit.str_json(path))
+    doc.push("status", clikit.str_json(status))
     let text: str = if status == "unchanged" {
         "Config already exists at $path. Pass setting flags with --force to change it."
     } else {
         "Sisyphus v$VERSION is set up to roll stones.\n\nYou can now start by creating a new stone by running $CLI_BIN version\n\nAfter you finished, you can release it by running $CLI_BIN roll"
     }
-    Outcome { doc: doc.finish(), text }
+    clikit.Outcome { doc: doc.finish(), text }
 }

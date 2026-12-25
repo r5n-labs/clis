@@ -33,9 +33,9 @@ priv enum PreflightCheck {
 }
 
 /// Refuses to start a release while another is incomplete.
-priv fn assert_no_active_release(cwd: str, own: OwnProcess) needs { std.sys.Fs, std.sys.Process, Child } fails { Fault } {
+priv fn assert_no_active_release(cwd: str, own: OwnProcess) needs { std.sys.Fs, std.sys.Process, Child } fails { clikit.Fault } {
     let .Some(active) = load_active_ledger(cwd, own, false)? else { return }
-    fail Fault { tag: EXIT_TAG, message: "Release ${active.value.id} is incomplete", hint: "Run sis roll --resume before starting another release" }
+    fail clikit.Fault { tag: EXIT_TAG, message: "Release ${active.value.id} is incomplete", hint: "Run sis roll --resume before starting another release" }
 }
 
 /// The checks for `scope`, in the order they run.
@@ -60,7 +60,7 @@ priv fn preflight_checks(options: ReleaseOptions, scope: PreflightScope) -> Vec<
     checks
 }
 
-priv fn run_preflight_check(mut s: ReleaseSession, check: PreflightCheck, packages: [Bumped], stones: [Stone], scope: PreflightScope) needs { std.sys.Fs, std.sys.Process, std.sys.Env, Child } fails { Fault } {
+priv fn run_preflight_check(mut s: ReleaseSession, check: PreflightCheck, packages: [Bumped], stones: [Stone], scope: PreflightScope) needs { std.sys.Fs, std.sys.Process, std.sys.Env, Child } fails { clikit.Fault } {
     match check {
         .NoActiveRelease => assert_no_active_release(s.cwd, s.own)?,
         .RepositoryRoot => assert_running_from_repository_root(mut s)?,
@@ -92,7 +92,7 @@ priv fn run_preflight_check(mut s: ReleaseSession, check: PreflightCheck, packag
 }
 
 /// Runs the checks for `scope` and fails on the first refusal.
-priv fn run_preflight(mut s: ReleaseSession, packages: [Bumped], stones: [Stone], scope: PreflightScope) needs { std.sys.Fs, std.sys.Process, std.sys.Env, Child } fails { Fault } {
+priv fn run_preflight(mut s: ReleaseSession, packages: [Bumped], stones: [Stone], scope: PreflightScope) needs { std.sys.Fs, std.sys.Process, std.sys.Env, Child } fails { clikit.Fault } {
     for check in preflight_checks(s.options, scope) {
         run_preflight_check(mut s, check, packages, stones, scope)?
     }
@@ -110,7 +110,7 @@ priv fn inspect_preflight(mut s: ReleaseSession, packages: [Bumped], stones: [St
     issues
 }
 
-priv fn assert_owned_paths_clean(mut s: ReleaseSession, packages: [Bumped], stones: [Stone]) needs { std.sys.Fs, std.sys.Process, Child } fails { Fault } {
+priv fn assert_owned_paths_clean(mut s: ReleaseSession, packages: [Bumped], stones: [Stone]) needs { std.sys.Fs, std.sys.Process, Child } fails { clikit.Fault } {
     let owned = release_owned_paths(mut s, packages, stones)?
     let root = session_root(mut s)?
     validate_owned_paths(owned, root)?
@@ -120,10 +120,10 @@ priv fn assert_owned_paths_clean(mut s: ReleaseSession, packages: [Bumped], ston
     }
     let out = git_in_context(root, args, "Failed to inspect release files")?
     if out.is_empty() { return }
-    fail Fault { tag: EXIT_TAG, message: "Release files have uncommitted changes", hint: "Commit or stash these files:\n${join(owned, "\n")}" }
+    fail clikit.Fault { tag: EXIT_TAG, message: "Release files have uncommitted changes", hint: "Commit or stash these files:\n${join(owned, "\n")}" }
 }
 
-priv fn assert_release_tags_available(mut s: ReleaseSession, packages: [Bumped]) needs { std.sys.Fs, std.sys.Process, Child } fails { Fault } {
+priv fn assert_release_tags_available(mut s: ReleaseSession, packages: [Bumped]) needs { std.sys.Fs, std.sys.Process, Child } fails { clikit.Fault } {
     let root = session_root(mut s)?
     let existing: Vec<str> = []
     for b in release_members(packages) {
@@ -131,14 +131,14 @@ priv fn assert_release_tags_available(mut s: ReleaseSession, packages: [Bumped])
         if resolve_ref(root, "refs/tags/$tag")?.is_some() { existing.push(tag) }
     }
     if existing.is_empty() { return }
-    fail Fault {
+    fail clikit.Fault {
         tag: RELEASE_TAG_EXISTS,
         message: "Release tags already exist: ${join(existing, ", ")}",
         hint: "Delete the stale tags or bump to versions that have not been released",
     }
 }
 
-priv fn assert_push_destination(mut s: ReleaseSession, scope: PreflightScope) needs { std.sys.Fs, std.sys.Process, std.sys.Env, Child } fails { Fault } {
+priv fn assert_push_destination(mut s: ReleaseSession, scope: PreflightScope) needs { std.sys.Fs, std.sys.Process, std.sys.Env, Child } fails { clikit.Fault } {
     let root = session_root(mut s)?
     let remote = if scope.publish_only { resolve_push_remote(root, current_branch_name(root)?)? } else { resolve_push_target(root)?.remote }
     let settings = s.config.provider.clone()
@@ -157,7 +157,7 @@ priv fn bumped_packages(packages: [Bumped]) -> Vec<Package> {
     out
 }
 
-priv fn assert_npm_publishable(mut s: ReleaseSession, packages: [Bumped], stones: [Stone], scope: PreflightScope) needs { std.sys.Fs, std.sys.Process, std.sys.Env, Child } fails { Fault } {
+priv fn assert_npm_publishable(mut s: ReleaseSession, packages: [Bumped], stones: [Stone], scope: PreflightScope) needs { std.sys.Fs, std.sys.Process, std.sys.Env, Child } fails { clikit.Fault } {
     let root = session_root(mut s)?
     for pkg in publishable_packages(root, bumped_packages(release_members(packages)))? {
         let _ = resolve_npm_registry(root, pkg)?
@@ -172,7 +172,7 @@ priv fn assert_npm_publishable(mut s: ReleaseSession, packages: [Bumped], stones
         listed.push(c.clone())
     }
     let more = if changes.len() > LISTED_CHANGES_LIMIT { "\n...and ${changes.len() - LISTED_CHANGES_LIMIT} more" } else { "" }
-    fail Fault {
+    fail clikit.Fault {
         tag: EXIT_TAG,
         message: "Repository has uncommitted changes outside the release files",
         hint: "Npm releases pack committed source only; commit or stash these files first:\n${join(listed, "\n")}$more",
@@ -180,7 +180,7 @@ priv fn assert_npm_publishable(mut s: ReleaseSession, packages: [Bumped], stones
 }
 
 /// The matcher of declared build outputs, when the release packs any package.
-priv fn packed_build_matcher(mut s: ReleaseSession, packages: [Bumped]) -> Option<BuildOutputMatcher> needs { std.sys.Fs, std.sys.Process, Child } fails { Fault } {
+priv fn packed_build_matcher(mut s: ReleaseSession, packages: [Bumped]) -> Option<BuildOutputMatcher> needs { std.sys.Fs, std.sys.Process, Child } fails { clikit.Fault } {
     let root = session_root(mut s)?
     if publishable_packages(root, bumped_packages(release_members(packages)))?.is_empty() { return .None }
     .Some(session_build_config(mut s)?.matcher)
@@ -188,7 +188,7 @@ priv fn packed_build_matcher(mut s: ReleaseSession, packages: [Bumped]) -> Optio
 
 /// Refuses an npm release of a unit with a publishable member while `SIS_PREBUILT_DIR` names no
 /// directory, as `assertPrebuiltDirectories` does.
-priv fn assert_prebuilt_directories(mut s: ReleaseSession, packages: [Bumped]) needs { std.sys.Fs, std.sys.Env, std.sys.Process, Child } fails { Fault } {
+priv fn assert_prebuilt_directories(mut s: ReleaseSession, packages: [Bumped]) needs { std.sys.Fs, std.sys.Env, std.sys.Process, Child } fails { clikit.Fault } {
     let root = session_root(mut s)?
     for b in packages {
         let .Some(unit) = b.pkg.unit else { continue }

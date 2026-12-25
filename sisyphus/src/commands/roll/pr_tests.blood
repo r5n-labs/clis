@@ -7,7 +7,7 @@ priv const PR_CONFIG: str = "{\n  \"commit\": {\n    \"author\": \"Sisyphus Test
 
 /// A release fixture as `setupReleaseFixture` builds it, pushed to a bare origin `remote.git`
 /// beside it, on `main`; returns the repository root.
-priv fn release_fixture(dir: str) -> str needs { std.sys.Fs, std.sys.Process, Child } fails { Fault, std.sys.IoError } {
+priv fn release_fixture(dir: str) -> str needs { std.sys.Fs, std.sys.Process, Child } fails { clikit.Fault, std.sys.IoError } {
     let root = "$dir/repo"
     let remote = "$dir/remote.git"
     put("$root/package.json", "{\n  \"name\": \"release-fixture\",\n  \"private\": true,\n  \"workspaces\": [\n    \"packages/*\"\n  ]\n}\n")?
@@ -27,14 +27,14 @@ priv fn release_fixture(dir: str) -> str needs { std.sys.Fs, std.sys.Process, Ch
 }
 
 /// The release fixture with the `feature` branch checked out.
-priv fn pr_fixture(dir: str) -> str needs { std.sys.Fs, std.sys.Process, Child } fails { Fault, std.sys.IoError } {
+priv fn pr_fixture(dir: str) -> str needs { std.sys.Fs, std.sys.Process, Child } fails { clikit.Fault, std.sys.IoError } {
     let root = release_fixture(dir)?
     let _ = tgit(root, ["checkout", "-qb", "feature"])?
     root
 }
 
 /// Commits everything and pushes it to `main` on origin, as the TypeScript `pushFixture` does.
-priv fn push_fixture(root: str) needs { std.sys.Fs, std.sys.Process, Child } fails { Fault } {
+priv fn push_fixture(root: str) needs { std.sys.Fs, std.sys.Process, Child } fails { clikit.Fault } {
     let _ = tgit(root, ["add", "-A"])?
     let _ = tgit(root, ["commit", "-q", "--no-verify", "-m", "configure fixture"])?
     let _ = tgit(root, ["push", "-q", "origin", "HEAD:main"])?
@@ -42,7 +42,7 @@ priv fn push_fixture(root: str) needs { std.sys.Fs, std.sys.Process, Child } fai
 
 /// The outcome of one `roll --pr` run and the lines it logged.
 pub struct PrRun {
-    pub result: Result<ReleasePrResult, Fault>
+    pub result: Result<ReleasePrResult, clikit.Fault>
     pub log: Vec<str> = []
 }
 
@@ -65,7 +65,7 @@ priv fn calls_in(path: str) -> Vec<str> needs { std.sys.Fs } {
 }
 
 /// The files of `rev`.
-priv fn tree_files(root: str, rev: str) -> Vec<str> needs { std.sys.Fs, std.sys.Process, Child } fails { Fault } {
+priv fn tree_files(root: str, rev: str) -> Vec<str> needs { std.sys.Fs, std.sys.Process, Child } fails { clikit.Fault } {
     let out: Vec<str> = []
     for line in tgit(root, ["ls-tree", "-r", "--name-only", rev.clone()])?.split("\n") {
         out.push(line.clone())
@@ -74,8 +74,8 @@ priv fn tree_files(root: str, rev: str) -> Vec<str> needs { std.sys.Fs, std.sys.
 }
 
 /// The config of `rev` as a document.
-priv fn config_at(root: str, rev: str) -> std.json.Value needs { std.sys.Fs, std.sys.Process, Child } fails { Fault } {
-    doc_of(tgit(root, ["show", "$rev:.sisyphus/config.json"])?)
+priv fn config_at(root: str, rev: str) -> std.json.Value needs { std.sys.Fs, std.sys.Process, Child } fails { clikit.Fault } {
+    clikit.doc_of(tgit(root, ["show", "$rev:.sisyphus/config.json"])?)
 }
 
 priv fn result_of(run: PrRun) -> ReleasePrResult {
@@ -108,7 +108,7 @@ test "rollpr: keeps uncommitted work on its branch without silently stashing it"
 }
 
 /// The preview case of `roll-pr.test.ts`: refs, checkout and origin stay as they were.
-priv fn preview_case(dir: str, detached: bool, existing: bool, fails: bool) needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Clock, std.sys.Random, Child } fails { Fault, std.sys.IoError } {
+priv fn preview_case(dir: str, detached: bool, existing: bool, fails: bool) needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Clock, std.sys.Random, Child } fails { clikit.Fault, std.sys.IoError } {
     let root = pr_fixture(dir)?
     if fails {
         put("$root/$PR_STONE_FILE", "{\"id\":\"0001-testtest\",\"message\":\"stale\",\"patch\":[\"missing\"]}")?
@@ -166,7 +166,7 @@ test "rollpr: a preview from a detached checkout keeps it" {
 }
 
 /// The history case of `roll-pr.test.ts` for the changelog `filename` and `at_root`.
-priv fn history_case(dir: str, filename: str, at_root: bool) needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Clock, std.sys.Random, Child } fails { Fault, std.sys.IoError } {
+priv fn history_case(dir: str, filename: str, at_root: bool) needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Clock, std.sys.Random, Child } fails { clikit.Fault, std.sys.IoError } {
     let root = pr_fixture(dir)?
     put("$root/.sisyphus/config.json", "{\"changelog\":{\"filename\":${quote(filename)},\"root\":$at_root}}\n")?
     push_fixture(root)?
@@ -178,7 +178,7 @@ priv fn history_case(dir: str, filename: str, at_root: bool) needs { std.sys.Fs,
     assert files.contains(history)
     assert files.contains(filename) == at_root
     assert tgit(root, ["show", "$RELEASE_BRANCH:$history"])?.contains("1.0.1")
-    assert str_field(doc_of(tgit(root, ["show", "$RELEASE_BRANCH:$PR_PACKAGE_FILE"])?), "version") == "1.0.1"
+    assert str_field(clikit.doc_of(tgit(root, ["show", "$RELEASE_BRANCH:$PR_PACKAGE_FILE"])?), "version") == "1.0.1"
     let prepared = config_at(root, RELEASE_BRANCH)?
     let current: std.json.Value = field(prepared, "currentRelease") ?? std.json.Value.Null
     let release: std.json.Value = field(field(current, "packages") ?? std.json.Value.Null, PR_PACKAGE) ?? std.json.Value.Null
@@ -269,7 +269,7 @@ test "rollpr: builds the release from the base branch config and records the cut
             let prepared = config_at(root, RELEASE_BRANCH)?
             assert str_field(field(prepared, "changelog") ?? std.json.Value.Null, "filename") == "HISTORY.md"
             assert str_field(field(prepared, "lastStone") ?? std.json.Value.Null, "commit") == cut
-            assert str_field(field(doc_of(file_text("$root/.sisyphus/config.json")), "changelog") ?? std.json.Value.Null, "filename") == "CHANGES.md"
+            assert str_field(field(clikit.doc_of(file_text("$root/.sisyphus/config.json")), "changelog") ?? std.json.Value.Null, "filename") == "CHANGES.md"
         }
     }
 }

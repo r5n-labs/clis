@@ -13,7 +13,7 @@ priv fn gh_rest_record() -> str {
 }
 
 /// What a `Vec<str>` call gave, comma-joined, or the failure.
-priv fn list_outcome(r: Result<Vec<str>, Fault>) -> str {
+priv fn list_outcome(r: Result<Vec<str>, clikit.Fault>) -> str {
     match r {
         .Ok(items) => join(items, ","),
         .Err(f) => "${f.tag}: ${f.message} | ${f.hint}",
@@ -21,7 +21,7 @@ priv fn list_outcome(r: Result<Vec<str>, Fault>) -> str {
 }
 
 /// What a release lookup gave.
-priv fn release_outcome(r: Result<Option<GitRelease>, Fault>) -> str {
+priv fn release_outcome(r: Result<Option<GitRelease>, clikit.Fault>) -> str {
     match r {
         .Ok(.Some(rel)) => "${rel.draft} ${rel.tag} [${rel.title}] ${rel.notes}",
         .Ok(.None) => "none",
@@ -56,7 +56,7 @@ test "provider: reads pull requests through gh with the TypeScript arguments" {
             assert provider_outcome(try { let _ = provider_default_branch(ghe)? }) == "$PROVIDER_REQUEST_FAILED: Failed to read the default branch on ghe.example.com/acme/tools: Failed with exit code 1 | Check gh access and retry"
             let _ = gh_calls(f)
             gh_answers(f, [("pr list --repo acme/tools --json $GH_PR_FIELDS --limit 1 --head sisyphus/release", "[${gh_cli_record()}]", "", 0), ("pr list", "[]", "", 0), ("api repos/acme/tools/pulls/7/commits", "a1\nb2\n", "", 0), ("api repos/acme/tools/pulls/7/files", "[[{\"filename\": \"a.ts\", \"status\": \"modified\"}, {\"filename\": \"b.ts\", \"previous_filename\": \"old.ts\", \"status\": \"renamed\"}], [{\"filename\": \"a.ts\", \"status\": \"modified\"}]]", "", 0), ("api repos/acme/tools/pulls/7", gh_rest_record(), "", 0), ("pr view main", gh_cli_record(), "", 0)])?
-            let .Some(found) = provider_find_pr(p, "sisyphus/release", "release")? else { fail fault("Expected", "a pull request", "") }
+            let .Some(found) = provider_find_pr(p, "sisyphus/release", "release")? else { fail clikit.fault("Expected", "a pull request", "") }
             assert found.number == 7 && found.labels == ["release"] && found.author == "bot" && found.body == "" && !found.merged
             assert found.base_branch == "develop" && found.head_branch == "sisyphus/release" && found.merge_commit_sha.is_none()
             assert provider_find_pr(p, "", "")?.is_none()

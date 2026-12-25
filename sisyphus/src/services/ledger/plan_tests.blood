@@ -1,25 +1,25 @@
 namespace sisyphus
 
 /// `step` with a ledger conflict reported as a fault, as `<message> | <hint>` or `ok`.
-priv fn plan_outcome(r: Result<(), Fault>) -> str {
+priv fn plan_outcome(r: Result<(), clikit.Fault>) -> str {
     step_outcome(r)
 }
 
-priv fn finalize_step(mut s: ReleaseSession, packages: [Bumped]) needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Random, std.sys.Clock, Child } fails { Fault } {
+priv fn finalize_step(mut s: ReleaseSession, packages: [Bumped]) needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Random, std.sys.Clock, Child } fails { clikit.Fault } {
     finalize_external_release(mut s, packages) catch {
         LedgerConflict { message } => fail no_conflict(LedgerConflict { message }),
         _ => ?,
     }
 }
 
-priv fn recover_step(mut s: ReleaseSession) needs { std.sys.Fs, std.sys.Process, std.sys.Random, std.sys.Clock, Child } fails { Fault } {
+priv fn recover_step(mut s: ReleaseSession) needs { std.sys.Fs, std.sys.Process, std.sys.Random, std.sys.Clock, Child } fails { clikit.Fault } {
     recover_release_commit(mut s) catch {
         LedgerConflict { message } => fail no_conflict(LedgerConflict { message }),
         _ => ?,
     }
 }
 
-priv fn initialize_step(mut s: ReleaseSession, publish_only: bool) needs { std.sys.Fs, std.sys.Process, std.sys.Random, std.sys.Clock, Child } fails { Fault } {
+priv fn initialize_step(mut s: ReleaseSession, publish_only: bool) needs { std.sys.Fs, std.sys.Process, std.sys.Random, std.sys.Clock, Child } fails { clikit.Fault } {
     initialize_external_release(mut s, release_packages(), release_stones(), publish_only) catch {
         LedgerConflict { message } => fail no_conflict(LedgerConflict { message }),
         _ => ?,
@@ -28,7 +28,7 @@ priv fn initialize_step(mut s: ReleaseSession, publish_only: bool) needs { std.s
 
 /// Writes the release's version bump and commits it, recording the expected tree first when
 /// `record` is set; the release commit.
-priv fn bump_and_commit(mut s: ReleaseSession, record: bool) -> str needs { std.sys.Fs, std.sys.Process, std.sys.Random, std.sys.Clock, Child } fails { Fault, std.sys.IoError } {
+priv fn bump_and_commit(mut s: ReleaseSession, record: bool) -> str needs { std.sys.Fs, std.sys.Process, std.sys.Random, std.sys.Clock, Child } fails { clikit.Fault, std.sys.IoError } {
     let root = session_root(mut s)?
     for b in release_packages() {
         let path = std.path.join(root, b.pkg.file)
@@ -95,7 +95,7 @@ test "publish: refuses a release tag that moved before the release completed" {
             assert !s.ledger.value.tags_ready
             let _ = tgit(root, ["tag", "-d", "$PUBLIC_PKG@1.0.1"])?
             assert plan_outcome(try finalize_step(mut s, release_packages())) == "ok"
-            let .Some(push) = s.ledger.value.push.clone() else { fail fault("Missing", "Expected a configured push", "") }
+            let .Some(push) = s.ledger.value.push.clone() else { fail clikit.fault("Missing", "Expected a configured push", "") }
             assert push.remote == "origin"
             let destinations: Vec<str> = []
             for r in push.refs {
@@ -127,7 +127,7 @@ test "publish: pushes only the tags of a publish-only release, also from a detac
             let data = active_ledger(root, own, false)?.value
             assert data.release_commit == .Some(head.clone())
             assert data.expected_release_tree == .Some(tgit(root, ["rev-parse", "HEAD^{tree}"])?)
-            let .Some(push) = data.push.clone() else { fail fault("Missing", "Expected a configured push", "") }
+            let .Some(push) = data.push.clone() else { fail clikit.fault("Missing", "Expected a configured push", "") }
             let destinations: Vec<str> = []
             for r in push.refs {
                 destinations.push(r.destination.clone())
@@ -162,7 +162,7 @@ test "publish: recovers a release commit made but not recorded, refusing what it
             }
             assert plan_outcome(try recover_step(mut s)) == "Release ${data.id} stopped before its release commit was created | No external operation was attempted; restore the release-owned files from $base and delete $active to abort the release"
             let other = publish_session(root, ReleaseOptions { changelog: false, npm: true, tags: false }, BuildConfig {}, own)
-            other.ledger = load_active_ledger(root, own, false)? ?? fail fault("Missing", "Expected an active ledger", "")
+            other.ledger = load_active_ledger(root, own, false)? ?? fail clikit.fault("Missing", "Expected an active ledger", "")
             other.has_ledger = true
             let tree_before = other.ledger.value.expected_release_tree.clone()
             for b in release_packages() {

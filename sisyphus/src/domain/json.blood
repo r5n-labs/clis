@@ -1,10 +1,5 @@
 namespace sisyphus
 
-/// `value` as a JSON string.
-priv fn jstr(value: str) -> std.json.Value {
-    .Str { value: value.clone() }
-}
-
 /// `value` as a JSON boolean.
 priv fn jbool(value: bool) -> std.json.Value {
     .Bool { value }
@@ -14,7 +9,7 @@ priv fn jbool(value: bool) -> std.json.Value {
 priv fn jstrs(items: [str]) -> std.json.Value {
     let out = std.buf.new<std.json.Value>()
     for item in items {
-        out.push(jstr(item))
+        out.push(clikit.str_json(item))
     }
     .List { items: move out }
 }
@@ -32,7 +27,7 @@ priv fn jlist(move items: Vec<std.json.Value>) -> std.json.Value {
 priv fn jstr_map(pairs: [(str, str)]) -> std.json.Value {
     let o = std.json.object()
     for pair in pairs {
-        o.push(pair.0, jstr(pair.1))
+        o.push(pair.0, clikit.str_json(pair.1))
     }
     o.finish()
 }
@@ -268,5 +263,5 @@ priv fn json_text(v: std.json.Value) -> str {
 
 /// `text` as a JSON string literal.
 priv fn quote(text: str) -> str {
-    std.json.encode(jstr(text))
+    std.json.encode(clikit.str_json(text))
 }

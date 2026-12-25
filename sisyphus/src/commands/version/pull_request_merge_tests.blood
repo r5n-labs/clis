@@ -11,12 +11,12 @@ priv fn rest_pr_by(number: u64, title: str, labels: [str], head: str, sha: str, 
     "{\"number\": $number, \"html_url\": \"https://github.com/acme/tools/pull/$number\", \"title\": ${quote(title)}, \"body\": \"\", \"labels\": [${join(names, ", ")}], \"user\": {\"login\": ${quote(author)}}, \"head\": {\"ref\": ${quote(head)}}, \"base\": {\"ref\": \"main\"}, \"merged\": $merged, \"merge_commit_sha\": $merge}"
 }
 
-priv fn head_of(root: str) -> str needs { std.sys.Fs, std.sys.Process, Child } fails { Fault } {
+priv fn head_of(root: str) -> str needs { std.sys.Fs, std.sys.Process, Child } fails { clikit.Fault } {
     js_trim(tgit(root, ["rev-parse", "HEAD"])?)
 }
 
 /// Starts branch `name` from `main` with one commit of `path` and returns to `main`; its commit.
-priv fn branch_commit(root: str, name: str, path: str, message: str) -> str needs { std.sys.Fs, std.sys.Process, Child } fails { Fault, std.sys.IoError } {
+priv fn branch_commit(root: str, name: str, path: str, message: str) -> str needs { std.sys.Fs, std.sys.Process, Child } fails { clikit.Fault, std.sys.IoError } {
     let _ = tgit(root, ["checkout", "-q", "-b", name.clone(), "main"])?
     commit_file(root, path, "export const v = \"$name\";\n", message)?
     let sha = head_of(root)?
@@ -37,7 +37,7 @@ priv struct MergeShas {
 
 /// A repository whose origin is `acme/tools` on GitHub, `c` ignored and `Bot` a skipped author,
 /// with requests merged in each shape and open branches for the selection cases.
-priv fn merge_repo(root: str) -> MergeShas needs { std.sys.Fs, std.sys.Process, Child } fails { Fault, std.sys.IoError } {
+priv fn merge_repo(root: str) -> MergeShas needs { std.sys.Fs, std.sys.Process, Child } fails { clikit.Fault, std.sys.IoError } {
     let _ = version_repo(root, "{ \"ignore\": [\"c\"], \"pr\": { \"skip\": { \"authors\": [\"Bot\"] } } }\n")?
     let _ = tgit(root, ["remote", "add", "origin", "https://github.com/acme/tools.git"])?
     let _ = branch_commit(root, "m", "packages/a/m.ts", "feat: add m")?

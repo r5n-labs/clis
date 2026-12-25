@@ -4,7 +4,7 @@ priv const GITHUB_WIDGETS: str = "https://github.com/acme/widgets.git"
 priv const GITLAB_WIDGETS: str = "https://gitlab.com/acme/widgets.git"
 
 /// `same_init`, and both twins hold the same workflow files up to the version.
-priv fn same_init_ci(twins: (str, str), args: [str]) -> GitResult needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Stdio, Child } fails { Fault } {
+priv fn same_init_ci(twins: (str, str), args: [str]) -> GitResult needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Stdio, Child } fails { clikit.Fault } {
     let ours = same_init(twins, args)?
     for file in [GITHUB_CREATE_STONE_WORKFLOW, GITHUB_RELEASE_WORKFLOW, GITLAB_SISYPHUS_FILE] {
         assert state_exists("${twins.0}/$file") == state_exists("${twins.1}/$file")

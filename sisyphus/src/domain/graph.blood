@@ -151,7 +151,7 @@ priv fn raise_bump(mut bumps: Vec<(str, Bump)>, name: str, bump: Bump) -> bool {
 
 /// The packages a release of `seeds` drags along through workspace dependencies, in name order,
 /// without the seeds themselves.
-priv fn collect_dependents(seeds: [(str, Bump)], packages: [Package], opts: DependentsOptions) -> Vec<str> needs { std.sys.Clock } fails { Fault } {
+priv fn collect_dependents(seeds: [(str, Bump)], packages: [Package], opts: DependentsOptions) -> Vec<str> needs { std.sys.Clock } fails { clikit.Fault } {
     let reverse = reverse_index(packages, opts.kinds, opts.ignore)
     let bumps: Vec<(str, Bump)> = []
     let seeded: Vec<str> = []

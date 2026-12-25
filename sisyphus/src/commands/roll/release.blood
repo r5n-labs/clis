@@ -10,17 +10,17 @@ pub struct LocalSnapshot {
     pub stone_texts: Vec<(str, str)> = []
 }
 
-priv fn read_optional_text(path: str) -> Option<str> needs { std.sys.Fs } fails { Fault } {
+priv fn read_optional_text(path: str) -> Option<str> needs { std.sys.Fs } fails { clikit.Fault } {
     let exists = std.sys.Fs.exists(path) ?? false
     if !exists { return .None }
     let text = std.sys.Fs.read_text(path) catch {
-        std.sys.IoError { kind, .. } => fail fault(EXIT_TAG, "Failed to read $path: ${kind.message()}", ""),
-        std.Malformed { .. } => fail fault(EXIT_TAG, "Failed to read $path: it is not UTF-8 text", ""),
+        std.sys.IoError { kind, .. } => fail clikit.fault(EXIT_TAG, "Failed to read $path: ${kind.message()}", ""),
+        std.Malformed { .. } => fail clikit.fault(EXIT_TAG, "Failed to read $path: it is not UTF-8 text", ""),
     }
     .Some(text)
 }
 
-priv fn snapshot_local_state(root: str, config: Config, stones: [Stone]) -> LocalSnapshot needs { std.sys.Fs } fails { Fault } {
+priv fn snapshot_local_state(root: str, config: Config, stones: [Stone]) -> LocalSnapshot needs { std.sys.Fs } fails { clikit.Fault } {
     let texts: Vec<(str, str)> = []
     for s in stones {
         let path = stone_file(root, config, s.id)?
@@ -29,14 +29,14 @@ priv fn snapshot_local_state(root: str, config: Config, stones: [Stone]) -> Loca
     LocalSnapshot { root: root.clone(), config: config.clone(), config_text: read_optional_text(config_path(root))?, stones: stones.to_vec(), stone_texts: texts }
 }
 
-priv fn write_text_file(path: str, text: str) needs { std.sys.Fs } fails { Fault } {
+priv fn write_text_file(path: str, text: str) needs { std.sys.Fs } fails { clikit.Fault } {
     std.sys.Fs.write_atomic(path, std.bytes.of_str(text)) catch {
-        std.sys.IoError { kind, .. } => fail fault(EXIT_TAG, "Failed to write $path: ${kind.message()}", ""),
+        std.sys.IoError { kind, .. } => fail clikit.fault(EXIT_TAG, "Failed to write $path: ${kind.message()}", ""),
     }
 }
 
 /// Puts back what `snap` kept, as `writeLocalState`: the stones, their files and the config file.
-priv fn restore_local_state(snap: LocalSnapshot) needs { std.sys.Fs } fails { Fault } {
+priv fn restore_local_state(snap: LocalSnapshot) needs { std.sys.Fs } fails { clikit.Fault } {
     for s in snap.stones {
         save_stone(snap.root, snap.config, s)?
     }
@@ -47,13 +47,13 @@ priv fn restore_local_state(snap: LocalSnapshot) needs { std.sys.Fs } fails { Fa
     match snap.config_text {
         .Some(text) => write_text_file(path, text)?,
         .None => std.sys.Fs.remove(path) catch {
-            std.sys.IoError { kind, .. } => if !(kind is .NotFound) { fail fault(EXIT_TAG, "Failed to remove $path: ${kind.message()}", "") },
+            std.sys.IoError { kind, .. } => if !(kind is .NotFound) { fail clikit.fault(EXIT_TAG, "Failed to remove $path: ${kind.message()}", "") },
         },
     }
 }
 
 /// A failure and the failure of its clean-up, as TypeScript's `AggregateError` reports them.
-priv fn aggregate_fault(message: str, first: Fault, second: Fault) -> Fault {
+priv fn aggregate_fault(message: str, first: clikit.Fault, second: clikit.Fault) -> clikit.Fault {
     let causes: Vec<str> = [first.message.clone()]
     for c in first.causes {
         causes.push(c.clone())
@@ -62,10 +62,10 @@ priv fn aggregate_fault(message: str, first: Fault, second: Fault) -> Fault {
     for c in second.causes {
         causes.push(c.clone())
     }
-    Fault { tag: AGGREGATE_TAG, message: message.clone(), causes }
+    clikit.Fault { tag: AGGREGATE_TAG, message: message.clone(), causes }
 }
 
-priv fn current_commit(root: str) -> str needs { std.sys.Fs, std.sys.Process, Child } fails { Fault } {
+priv fn current_commit(root: str) -> str needs { std.sys.Fs, std.sys.Process, Child } fails { clikit.Fault } {
     js_trim(git_in_context(root, ["rev-parse", "HEAD"], "Failed to read the current commit")?)
 }
 
@@ -76,7 +76,7 @@ priv fn session_ledger(s: ReleaseSession) -> Option<LedgerData> {
 /// The local and external steps of a new release, after its preflight, as `executeRelease` runs
 /// them; `can_restore` turns true once the ledger exists, so a failure before it leaves nothing
 /// to put back.
-priv fn new_release_steps(mut s: ReleaseSession, plan: NewReleasePlan, options: RollOptions, pre_head: str, mut can_restore: bool, mut run: RollRun) needs { std.sys.Stdio, std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Random, std.sys.Clock, Child } fails { Fault, LedgerConflict } {
+priv fn new_release_steps(mut s: ReleaseSession, plan: NewReleasePlan, options: RollOptions, pre_head: str, mut can_restore: bool, mut run: RollRun) needs { std.sys.Stdio, std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Random, std.sys.Clock, Child } fails { clikit.Fault, LedgerConflict } {
     initialize_external_release(mut s, plan.packages, plan.stones, false)?
     can_restore = true
     run.report.ledger = session_ledger(s)
@@ -121,7 +121,7 @@ priv fn new_release_steps(mut s: ReleaseSession, plan: NewReleasePlan, options: 
 
 /// Runs a new release; on a failure before anything irreversible it rolls the commit, tags and
 /// files back, restores the stones and config and removes the ledger.
-priv fn execute_new_release(cwd: str, config: Config, options: RollOptions, own: OwnProcess, plan: NewReleasePlan, mut run: RollRun) needs { std.sys.Stdio, std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Random, std.sys.Clock, Child } fails { Fault } {
+priv fn execute_new_release(cwd: str, config: Config, options: RollOptions, own: OwnProcess, plan: NewReleasePlan, mut run: RollRun) needs { std.sys.Stdio, std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Random, std.sys.Clock, Child } fails { clikit.Fault } {
     let s = new_release_session(config, release_options(options), cwd, false, own)
     let snapshot = snapshot_local_state(cwd, config, plan.stones)?
     let pre_head = current_commit(cwd)?
@@ -168,7 +168,7 @@ priv fn execute_new_release(cwd: str, config: Config, options: RollOptions, own:
     fail f
 }
 
-priv fn publish_steps(mut s: ReleaseSession, packages: [Bumped], stones: [Stone], options: RollOptions, mut run: RollRun) needs { std.sys.Stdio, std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Random, std.sys.Clock, Child } fails { Fault, LedgerConflict } {
+priv fn publish_steps(mut s: ReleaseSession, packages: [Bumped], stones: [Stone], options: RollOptions, mut run: RollRun) needs { std.sys.Stdio, std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Random, std.sys.Clock, Child } fails { clikit.Fault, LedgerConflict } {
     initialize_external_release(mut s, packages, stones, true)?
     run.report.ledger = session_ledger(s)
     if options.tags {
@@ -198,7 +198,7 @@ priv fn publish_steps(mut s: ReleaseSession, packages: [Bumped], stones: [Stone]
 
 /// Publishes a prepared release, as `executePublish`: a failure before anything irreversible
 /// removes the tags and ledger it made.
-priv fn execute_publish(mut s: ReleaseSession, packages: [Bumped], stones: [Stone], options: RollOptions, mut run: RollRun) needs { std.sys.Stdio, std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Random, std.sys.Clock, Child } fails { Fault } {
+priv fn execute_publish(mut s: ReleaseSession, packages: [Bumped], stones: [Stone], options: RollOptions, mut run: RollRun) needs { std.sys.Stdio, std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Random, std.sys.Clock, Child } fails { clikit.Fault } {
     run_preflight(mut s, packages, stones, PreflightScope { publish_only: true })?
     let attempt = try {
         publish_steps(mut s, packages, stones, options, mut run) catch {

@@ -60,8 +60,8 @@ priv struct StaleLock {
     owner_stat: std.sys.Stat
 }
 
-priv fn ledger_fault(message: str) -> Fault {
-    Fault { tag: LEDGER_ERROR_TAG, message: message.clone(), hint: "" }
+priv fn ledger_fault(message: str) -> clikit.Fault {
+    clikit.Fault { tag: LEDGER_ERROR_TAG, message: message.clone(), hint: "" }
 }
 
 priv fn held(subject: LockSubject, lock_path: str, detail: str) -> LockHeld {
@@ -142,7 +142,7 @@ priv fn process_started_at(pid: u64) -> Option<str> needs { std.sys.Fs, std.sys.
 }
 
 /// This process's pid, start and host name, read once for every lock of a run.
-priv fn own_process() -> OwnProcess needs { std.sys.Fs, std.sys.Process, std.sys.Env, Child } fails { Fault } {
+priv fn own_process() -> OwnProcess needs { std.sys.Fs, std.sys.Process, std.sys.Env, Child } fails { clikit.Fault } {
     let pid: u64 = std.sys.Process.pid().to_u64()
     let hostname: str = std.sys.Env.hostname() catch {
         std.sys.IoError { kind, .. } => fail ledger_fault("Failed to read the host name: ${kind.message()}"),
@@ -170,7 +170,7 @@ priv fn hex_of(bytes: [u8]) -> str {
 }
 
 /// A random lowercase UUID version 4.
-priv fn new_owner_id() -> str needs { std.sys.Random } fails { Fault } {
+priv fn new_owner_id() -> str needs { std.sys.Random } fails { clikit.Fault } {
     let b: Vec<u8> = std.sys.Random.bytes(UUID_BYTES) catch {
         std.os.Errno { .. } => fail ledger_fault("Failed to create a lock owner id: no random source"),
     }
@@ -256,11 +256,11 @@ priv fn iso_now() -> str needs { std.sys.Clock } {
 
 priv fn metadata_json(m: LockMetadata) -> str {
     let o = std.json.object()
-    o.push("acquiredAt", jstr(m.acquired_at))
-    o.push("hostname", jstr(m.hostname))
-    o.push("ownerId", jstr(m.owner_id))
+    o.push("acquiredAt", clikit.str_json(m.acquired_at))
+    o.push("hostname", clikit.str_json(m.hostname))
+    o.push("ownerId", clikit.str_json(m.owner_id))
     o.push("pid", std.json.Value.from_u64(m.pid))
-    o.push("processStartedAt", jstr(m.process_started_at))
+    o.push("processStartedAt", clikit.str_json(m.process_started_at))
     o.push("schemaVersion", std.json.Value.from_u64(LOCK_SCHEMA_VERSION))
     "${std.json.encode(o.finish())}\n"
 }
@@ -314,7 +314,7 @@ priv fn read_fd(fd: std.os.Fd) -> str needs { std.sys.Fs } fails { std.sys.IoErr
     into.into_str_lossy()
 }
 
-priv fn write_owner(owner_path: str, subject: LockSubject, m: LockMetadata) needs { std.sys.Fs } fails { Fault } {
+priv fn write_owner(owner_path: str, subject: LockSubject, m: LockMetadata) needs { std.sys.Fs } fails { clikit.Fault } {
     let fd: std.os.Fd = std.sys.Fs.open_mode_os(os_path(owner_path), .CreateNew, PRIVATE_FILE_MODE) catch {
         std.sys.IoError { kind, .. } => fail ledger_fault("Failed to create ${subject.name} owner: ${kind.message()}"),
     }
@@ -333,12 +333,12 @@ priv fn write_owner(owner_path: str, subject: LockSubject, m: LockMetadata) need
 }
 
 /// `.None` once `lock_path` no longer names the file `seen`; otherwise refuses with `detail`.
-priv fn fail_locked(lock_path: str, subject: LockSubject, seen: std.sys.Stat, detail: str) -> Option<StaleLock> needs { std.sys.Fs } fails { Fault, LockHeld } {
+priv fn fail_locked(lock_path: str, subject: LockSubject, seen: std.sys.Stat, detail: str) -> Option<StaleLock> needs { std.sys.Fs } fails { clikit.Fault, LockHeld } {
     if !same_file_at(lock_path, seen)? { return .None }
     fail held(subject, lock_path, detail)
 }
 
-priv fn same_file_at(path: str, expected: std.sys.Stat) -> bool needs { std.sys.Fs } fails { Fault } {
+priv fn same_file_at(path: str, expected: std.sys.Stat) -> bool needs { std.sys.Fs } fails { clikit.Fault } {
     let r = try std.sys.Fs.stat_os(os_path(path))
     match r {
         .Ok(now) => same_file(expected, now),
@@ -349,7 +349,7 @@ priv fn same_file_at(path: str, expected: std.sys.Stat) -> bool needs { std.sys.
     }
 }
 
-priv fn read_lock_file(lock_path: str, subject: LockSubject) -> Option<(std.sys.Stat, str)> needs { std.sys.Fs } fails { Fault } {
+priv fn read_lock_file(lock_path: str, subject: LockSubject) -> Option<(std.sys.Stat, str)> needs { std.sys.Fs } fails { clikit.Fault } {
     let opened = try std.sys.Fs.open(lock_path, .ReadNonBlockNoFollow)
     let fd: std.os.Fd = match move opened {
         .Ok(fd) => fd,
@@ -372,7 +372,7 @@ priv fn read_lock_file(lock_path: str, subject: LockSubject) -> Option<(std.sys.
 
 /// What stands at `lock_path`: `.None` when it vanished or changed (try again), a stale lock to
 /// recover, or a refusal naming why it is held.
-priv fn inspect_stale(lock_path: str, subject: LockSubject, own: OwnProcess) -> Option<StaleLock> needs { std.sys.Fs, std.sys.Process, Child } fails { Fault, LockHeld } {
+priv fn inspect_stale(lock_path: str, subject: LockSubject, own: OwnProcess) -> Option<StaleLock> needs { std.sys.Fs, std.sys.Process, Child } fails { clikit.Fault, LockHeld } {
     let .Some((lock_stat, content)) = read_lock_file(lock_path, subject)? else { return .None }
     if !(lock_stat.kind is .File) { fail held(subject, lock_path, "lock owner is unknown") }
     let .Some(m) = parse_metadata(content) else { return fail_locked(lock_path, subject, lock_stat, "lock metadata is malformed")? }
@@ -412,7 +412,7 @@ priv fn inspect_stale(lock_path: str, subject: LockSubject, own: OwnProcess) -> 
 
 /// Removes a dead owner's lock: the owner sidecar is renamed to its claim, and the lock and claim
 /// are unlinked only while both still name the files that were inspected.
-priv fn recover_stale(stale: StaleLock, subject: LockSubject) needs { std.sys.Fs } fails { Fault, LockHeld } {
+priv fn recover_stale(stale: StaleLock, subject: LockSubject) needs { std.sys.Fs } fails { clikit.Fault, LockHeld } {
     let claim_path = sidecar_path(stale.lock_path, subject, stale.metadata.owner_id, "claim")?
     let dir: str = std.path.parent(stale.lock_path) ?? "."
     if stale.owner_path != claim_path {
@@ -450,7 +450,7 @@ priv fn recover_stale(stale: StaleLock, subject: LockSubject) needs { std.sys.Fs
 
 /// Takes the lock at `lock_path` as `acquireFileLock` does: a private owner file hard-linked to
 /// the lock path, so a crash never leaves a half-written lock, and a dead owner's lock recovered.
-priv fn acquire_file_lock(lock_path: str, subject: LockSubject, own: OwnProcess) -> FileLock needs { std.sys.Fs, std.sys.Process, std.sys.Random, std.sys.Clock, Child } fails { Fault, LockHeld } {
+priv fn acquire_file_lock(lock_path: str, subject: LockSubject, own: OwnProcess) -> FileLock needs { std.sys.Fs, std.sys.Process, std.sys.Random, std.sys.Clock, Child } fails { clikit.Fault, LockHeld } {
     let dir: str = std.path.parent(lock_path) ?? "."
     for _ in 0..LOCK_ACQUIRE_ATTEMPTS {
         let .Some(started) = own.started_at else { fail ledger_fault("Failed to identify the ${subject.name} owner process") }
@@ -478,7 +478,7 @@ priv fn acquire_file_lock(lock_path: str, subject: LockSubject, own: OwnProcess)
 }
 
 /// Gives the lock back, refusing when its ownership or owner changed meanwhile.
-priv fn release_file_lock(lock: FileLock) needs { std.sys.Fs } fails { Fault } {
+priv fn release_file_lock(lock: FileLock) needs { std.sys.Fs } fails { clikit.Fault } {
     let name = lock.subject.name
     let seen = try {
         (std.sys.Fs.stat_os(os_path(lock.lock_path))?, std.sys.Fs.stat_os(os_path(lock.owner_path))?)

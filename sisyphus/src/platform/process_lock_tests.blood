@@ -14,18 +14,18 @@ priv fn try_lock(path: str, own: OwnProcess) -> str needs { std.sys.Fs, std.sys.
         "ok"
     } catch {
         LockHeld { message } => message.clone(),
-        Fault { message, .. } => "fault: $message",
+        clikit.Fault { message, .. } => "fault: $message",
     }
 }
 
 /// The pid of a process that has already exited.
-priv fn dead_pid() -> u64 needs { std.sys.Process, Child } fails { Fault } {
+priv fn dead_pid() -> u64 needs { std.sys.Process, Child } fails { clikit.Fault } {
     let cmd = std.sys.command("sh")
     cmd.args.push("-c")
     cmd.args.push("echo $$$$")
     cmd.env = Child.env()
     let out = std.sys.Process.run_status(cmd) catch {
-        std.sys.IoError { kind, .. } => fail fault("Error", "sh failed: ${kind.message()}", ""),
+        std.sys.IoError { kind, .. } => fail clikit.fault("Error", "sh failed: ${kind.message()}", ""),
     }
     std.text.parse_u64(js_trim(out.stdout)) ?? 0
 }

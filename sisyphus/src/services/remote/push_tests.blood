@@ -90,7 +90,7 @@ test "push: pushes the branch and tags atomically with the push process recorded
             }
             assert remote_ref(f.remote, MAIN_REF) == f.release && remote_ref(f.remote, PUSH_TAG_REF) == f.release
             assert push_count(f.dir) == 1
-            let seen = doc_of(file_text("${f.dir}/seen.json"))
+            let seen = clikit.doc_of(file_text("${f.dir}/seen.json"))
             assert js_string_of(field(seen, "hostname")) == own.hostname
             assert !std.sys.Fs.exists(record)?
             verify_remote_refs(f.root, op, op.refs, false)?
@@ -115,7 +115,7 @@ test "push: a rejected push is recorded as not applied and keeps the release abo
             assert failure.message.starts_with("Failed to atomically push release refs: ")
             assert !std.sys.Fs.exists(push_record_path(f.root)?)?
             let explained = explain_failed_push(mut l, op, f.root, false, failure) catch {
-                LedgerConflict { message } => fail fault("Conflict", message, ""),
+                LedgerConflict { message } => fail clikit.fault("Conflict", message, ""),
                 _ => ?,
             }
             assert explained.tag == PUSH_NOT_APPLIED
@@ -145,9 +145,9 @@ test "push: reports both causes when the remote cannot be inspected after a fail
             let op = ledger_push(l)?
             mark_push_state(mut l, .Started)?
             let _ = tgit(f.root, ["remote", "set-url", "origin", "${f.dir}/elsewhere.git"])?
-            let failure = Fault { tag: "Error", message: "Failed to atomically push release refs: boom" }
+            let failure = clikit.Fault { tag: "Error", message: "Failed to atomically push release refs: boom" }
             let explained = explain_failed_push(mut l, op, f.root, false, failure) catch {
-                LedgerConflict { message } => fail fault("Conflict", message, ""),
+                LedgerConflict { message } => fail clikit.fault("Conflict", message, ""),
                 _ => ?,
             }
             assert explained.tag == "AggregateError" && explained.message == "The release push failed and the remote refs could not be inspected afterwards"

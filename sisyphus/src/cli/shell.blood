@@ -1,24 +1,5 @@
 namespace sisyphus
 
-/// The retired entry whose path starts `words`, the longest when several do.
-priv fn retired_match(words: [str]) -> Option<Retired> {
-    let best: Option<Retired> = .None
-    let best_len: u64 = 0
-    for r in retired_paths() {
-        let parts = r.path.split(" ")
-        if parts.len() > words.len() || parts.len() <= best_len { continue }
-        let all = true
-        for i in 0..parts.len() {
-            if parts[i] != words[i] { all = false }
-        }
-        if all {
-            best = .Some(r.clone())
-            best_len = parts.len()
-        }
-    }
-    best
-}
-
 /// Runs Sisyphus on `args` (without the program name) and returns the exit code.
 pub fn exec(args: Vec<str>) -> u8 needs { std.sys.Fs, std.sys.FsSys, std.sys.Process, std.sys.Env, std.sys.Random, std.sys.Stdio, std.sys.Clock } {
     let w = scan_words(args)
@@ -37,12 +18,12 @@ pub fn exec(args: Vec<str>) -> u8 needs { std.sys.Fs, std.sys.FsSys, std.sys.Pro
     if !w.command.is_empty() {
         let misplaced: str = if w.interactive { "--interactive" } else if w.version { "--version" } else { "" }
         if !misplaced.is_empty() {
-            return report_fault(usage_error("$misplaced cannot be combined with a command", "Run \"$CLI_BIN $misplaced\" on its own."), w.json)
+            return report_fault(clikit.usage_error("$misplaced cannot be combined with a command", "Run \"$CLI_BIN $misplaced\" on its own."), w.json)
         }
         if w.command == "help" { return help_command(w.rest, w.json) }
-        if retired_match(w.leading) is .Some(r) { return report_fault(retired_fault(r), w.json) }
-        let .Some(meta) = meta_of(w.command) else { return report_fault(unknown_command(w.command), w.json) }
-        if w.help { return print_command_help(meta, w.json) }
+        if clikit.retired_match(cli_info(), w.leading) is .Some(r) { return report_fault(clikit.retired_fault(cli_info(), r), w.json) }
+        let .Some(doc) = command_doc(w.command) else { return report_fault(unknown_command(w.command), w.json) }
+        if w.help { return print_command_help(doc, w.json) }
         if repeated_option(w.rest, command_spellings(w.command), false) is .Some(flag) { return report_fault(repeated_fault(flag), w.json) }
         let options = value_spellings(w.command)
         if option_without_value(w.rest, options) is .Some(flag) { return report_fault(missing_value(flag), w.json) }
@@ -65,18 +46,12 @@ pub fn exec(args: Vec<str>) -> u8 needs { std.sys.Fs, std.sys.FsSys, std.sys.Pro
     let log: Vec<str> = []
     let r = provide { Child.Live } { try dispatch(parsed.cmd, w.rest, parsed.json, mut log) }
     for line in log {
-        if parsed.json { write_stderr(line) } else { let _ = write_stdout("$line\n") }
+        if parsed.json { clikit.write_stderr(line) } else { let _ = clikit.write_stdout("$line\n") }
     }
     match r {
-        .Ok(o) => report_outcome(o, parsed.json),
+        .Ok(o) => clikit.report_outcome(o, parsed.json),
         .Err(f) => report_fault(f, parsed.json),
     }
-}
-
-/// The failure of the retired path `r`.
-priv fn retired_fault(r: Retired) -> Fault {
-    let hint: str = if r.hint.is_empty() { "Run \"${r.replacement}\" instead." } else { r.hint.clone() }
-    Fault { tag: "RetiredCommand", message: "\"$CLI_BIN ${r.path}\" was removed", hint, code: USAGE_CODE }
 }
 
 /// `sis help [command]`, as cli-core's `helpFor` reads its words: `--help`, `--json` and `--all`
@@ -88,28 +63,28 @@ priv fn help_command(tokens: [str], json: bool) -> u8 needs { std.sys.Fs, std.sy
     for token in tokens {
         if token == "--" { break }
         if token.starts_with("-") && token.len() > 1 {
-            if words.is_empty() || is_group_level_flag(token) || flag_name(token) == "--all" || token == "--no-all" { continue }
+            if words.is_empty() || is_group_level_flag(token) || clikit.flag_name(token) == "--all" || token == "--no-all" { continue }
             break
         }
         words.push(token.clone())
     }
     if words.is_empty() { return root_help(json) }
-    if retired_match(words) is .Some(r) { return report_fault(retired_fault(r), json) }
-    let .Some(meta) = meta_of(words[0]) else { return report_fault(unknown_command(words[0]), json) }
-    print_command_help(meta, json)
+    if clikit.retired_match(cli_info(), words) is .Some(r) { return report_fault(clikit.retired_fault(cli_info(), r), json) }
+    let .Some(doc) = command_doc(words[0]) else { return report_fault(unknown_command(words[0]), json) }
+    print_command_help(doc, json)
 }
 
-priv fn interactive_unavailable() -> Fault {
-    fault(EXIT_TAG, "Interactive mode is not available in this build", "Run \"$CLI_BIN --help\" for the commands")
+priv fn interactive_unavailable() -> clikit.Fault {
+    clikit.fault(EXIT_TAG, "Interactive mode is not available in this build", "Run \"$CLI_BIN --help\" for the commands")
 }
 
-priv fn working_dir() -> str needs { std.sys.FsSys } fails { Fault } {
+priv fn working_dir() -> str needs { std.sys.FsSys } fails { clikit.Fault } {
     try { std.sys.cwd()? } catch {
-        std.sys.IoError { kind, .. } => fail fault(EXIT_TAG, "Cannot read the current directory: ${kind.message()}", "Run Sisyphus from an existing directory"),
+        std.sys.IoError { kind, .. } => fail clikit.fault(EXIT_TAG, "Cannot read the current directory: ${kind.message()}", "Run Sisyphus from an existing directory"),
     }
 }
 
-priv fn dispatch(cmd: Cmd, tokens: [str], json: bool, mut log: Vec<str>) -> Outcome needs { std.sys.Fs, std.sys.FsSys, std.sys.Process, std.sys.Env, std.sys.Random, std.sys.Clock, std.sys.Stdio, Child } fails { Fault } {
+priv fn dispatch(cmd: Cmd, tokens: [str], json: bool, mut log: Vec<str>) -> clikit.Outcome needs { std.sys.Fs, std.sys.FsSys, std.sys.Process, std.sys.Env, std.sys.Random, std.sys.Clock, std.sys.Stdio, Child } fails { clikit.Fault } {
     match cmd {
         .Check {} => run_check(working_dir()?)?,
         .Stone { ids, delete, merge, message, verbose } => run_stone(working_dir()?, StoneArgs { ids: ids.clone(), delete, merge, message: message.clone(), verbose }, mut log)?,
@@ -142,18 +117,18 @@ priv fn dispatch(cmd: Cmd, tokens: [str], json: bool, mut log: Vec<str>) -> Outc
     }
 }
 
-priv fn unknown_command(name: str) -> Fault {
+priv fn unknown_command(name: str) -> clikit.Fault {
     let candidates: Vec<str> = if name == "help" { [] } else { command_candidates() }
-    usage_error("Unknown command: $name", "${did_you_mean_text(close_matches(name, candidates))}Run \"$CLI_BIN --help\" for usage.")
+    clikit.usage_error("Unknown command: $name", "${did_you_mean_text(close_matches(name, candidates))}Run \"$CLI_BIN --help\" for usage.")
 }
 
 priv fn print_version(json: bool) -> u8 needs { std.sys.Stdio } {
-    if !json { return write_stdout("$CLI_TITLE $VERSION\n") }
+    if !json { return clikit.write_stdout("$CLI_TITLE $VERSION\n") }
     let o = std.json.object()
-    o.push("name", str_json(CLI_TITLE))
-    o.push("bin", str_json(CLI_BIN))
-    o.push("version", str_json(VERSION))
-    write_stdout(pretty(o.finish()))
+    o.push("name", clikit.str_json(CLI_TITLE))
+    o.push("bin", clikit.str_json(CLI_BIN))
+    o.push("version", clikit.str_json(VERSION))
+    clikit.write_stdout(clikit.pretty(o.finish()))
 }
 
 priv fn root_help(json: bool) -> u8 needs { std.sys.Fs, std.sys.FsSys, std.sys.Env, std.sys.Stdio } {
@@ -162,13 +137,13 @@ priv fn root_help(json: bool) -> u8 needs { std.sys.Fs, std.sys.FsSys, std.sys.E
         .Some(dir) => suggest_next(dir),
         .None => [],
     }
-    if json { return write_stdout(pretty(root_doc_json(suggestions))) }
-    write_stdout("${root_help_text(suggestions)}\n")
+    if json { return clikit.write_stdout(clikit.pretty(root_doc_json(suggestions))) }
+    clikit.write_stdout("${root_help_text(suggestions)}\n")
 }
 
-priv fn print_command_help(meta: CommandMeta, json: bool) -> u8 needs { std.sys.Stdio } {
-    if json { return write_stdout(pretty(command_doc_json(cli_spec(), meta))) }
-    write_stdout("${command_help_text(meta)}\n")
+priv fn print_command_help(doc: clikit.CommandDoc, json: bool) -> u8 needs { std.sys.Stdio } {
+    if json { return clikit.write_stdout(clikit.pretty(command_doc_json(doc))) }
+    clikit.write_stdout("${command_help_text(doc)}\n")
 }
 
 /// A stop of the parser: a help request for the command whose usage line is `usage`, or a refused
@@ -177,8 +152,8 @@ priv fn on_usage(kind: cli.UsageKind, usage: str, json: bool) -> u8 needs { std.
     let s = cli_spec()
     match kind {
         .Help { .. } => {
-            for meta in command_meta() {
-                if usage == cli.usage(s, command_id(s, meta.name)) { return print_command_help(meta, json) }
+            for doc in cli_info().commands {
+                if usage == cli.usage(s, command_id(s, doc.name)) { return print_command_help(doc, json) }
             }
             root_help(json)
         },
@@ -203,43 +178,37 @@ priv fn is_option_name(name: str) -> bool {
     true
 }
 
-/// The option name of a spelled `flag`, without any `=value`.
-priv fn flag_name(flag: str) -> str {
-    let at: u64 = flag.find("=") ?? std.u64.MAX
-    if at == std.u64.MAX { flag.clone() } else { flag[..at].clone() }
-}
-
-priv fn missing_value(flag: str) -> Fault {
-    usage_error("$flag needs a value", "Use $flag=<value>")
+priv fn missing_value(flag: str) -> clikit.Fault {
+    clikit.usage_error("$flag needs a value", "Use $flag=<value>")
 }
 
 /// A refused command line as a `UsageError` worded like cli-core.
-priv fn parse_fault(s: cli.Spec, err: cli.ParseError) -> Fault {
+priv fn parse_fault(s: cli.Spec, err: cli.ParseError) -> clikit.Fault {
     let command: str = s.command_name(err.cmd()).to_owned()
     let at_root = err.cmd() == cli.ROOT_CMD
     let usage_hint: str = if at_root { "Run \"$CLI_BIN --help\" for usage." } else { "Run \"$CLI_BIN $command --help\" for usage." }
     match err {
         .UnknownFlag { flag, .. } => {
-            if at_root { return unknown_option(flag_name(flag), ["help", "interactive", "version", "json"], "Place command options after the command name") }
-            unknown_option(flag_name(flag), offered_options(command), usage_hint)
+            if at_root { return unknown_option(clikit.flag_name(flag), ["help", "interactive", "version", "json"], "Place command options after the command name") }
+            unknown_option(clikit.flag_name(flag), offered_options(command), usage_hint)
         },
         .UnknownSubcommand { name, .. } => unknown_command(name),
-        .UnexpectedArgument { token, .. } => usage_error("Unexpected argument: $token", usage_hint),
+        .UnexpectedArgument { token, .. } => clikit.usage_error("Unexpected argument: $token", usage_hint),
         .UnexpectedValue { arg, flag, .. } => {
-            let name: str = match arg { .Some(id) => arg_flag(s, id), .None => flag_name(flag) }
-            usage_error("$name takes no value", "Pass $name without a value")
+            let name: str = match arg { .Some(id) => arg_label(s, err.cmd(), id), .None => clikit.flag_name(flag) }
+            clikit.usage_error("$name takes no value", "Pass $name without a value")
         },
         .MissingValue { arg, flag, .. } => {
-            let name: str = match arg { .Some(id) => arg_flag(s, id), .None => flag_name(flag) }
+            let name: str = match arg { .Some(id) => arg_label(s, err.cmd(), id), .None => clikit.flag_name(flag) }
             missing_value(name)
         },
-        .InvalidValue { arg, .. } => usage_error("Invalid value for ${arg_flag(s, arg)}", usage_hint),
-        .Duplicate { arg, .. } => usage_error("${arg_flag(s, arg)} can only be provided once", ""),
-        .MissingRequired { .. } => usage_error("$command is missing a required argument", usage_hint),
-        .MissingSubcommand { .. } => usage_error("Missing command", usage_hint),
-        .Conflict { first, second, .. } => usage_error("${arg_flag(s, first)} conflicts with ${arg_flag(s, second)}", usage_hint),
-        .MissingDependency { arg, required, .. } => usage_error("${arg_flag(s, arg)} needs ${arg_flag(s, required)}", usage_hint),
-        .Custom { .. } => usage_error("Invalid command line", usage_hint),
+        .InvalidValue { arg, .. } => clikit.usage_error("Invalid value for ${arg_label(s, err.cmd(), arg)}", usage_hint),
+        .Duplicate { arg, .. } => clikit.usage_error("${arg_label(s, err.cmd(), arg)} can only be provided once", ""),
+        .MissingRequired { .. } => clikit.usage_error("$command is missing a required argument", usage_hint),
+        .MissingSubcommand { .. } => clikit.usage_error("Missing command", usage_hint),
+        .Conflict { first, second, .. } => clikit.usage_error("${arg_label(s, err.cmd(), first)} conflicts with ${arg_label(s, err.cmd(), second)}", usage_hint),
+        .MissingDependency { arg, required, .. } => clikit.usage_error("${arg_label(s, err.cmd(), arg)} needs ${arg_label(s, err.cmd(), required)}", usage_hint),
+        .Custom { .. } => clikit.usage_error("Invalid command line", usage_hint),
     }
 }
 

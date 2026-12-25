@@ -89,7 +89,7 @@ test "cli: an option that takes a value refuses an empty one and never takes the
                 let theirs = ts_sis(root, args)?
                 assert ours.code == 0 && theirs.code == 0
                 assert written == file_text("$root/.sisyphus/stones/$STONE_A.json")
-                assert str_field(doc_of(written), "message") == args[2][3..]
+                assert str_field(clikit.doc_of(written), "message") == args[2][3..]
             }
             assert long_inline_values(["-ft=next", "-j", "--tag=x", "--", "-t=y"], value_spellings("init")) == ["-f", "--tag=next", "-j", "--tag=x", "--", "-t=y"]
         }
@@ -122,11 +122,11 @@ test "cli: JSON failures drop terminal control sequences as stripVTControlCharac
         let expected: Vec<std.json.Value> = []
         for s in samples {
             quoted.push(quote(s))
-            expected.push(jstr(strip_vt(s)))
+            expected.push(clikit.str_json(clikit.strip_vt(s)))
         }
         let script = "const { stripVTControlCharacters } = require(\"node:util\");\nprocess.stdout.write(JSON.stringify([${join(quoted, ", ")}].map(stripVTControlCharacters)));"
         provide { Child.Fixed(bun_env(t.path())) } {
-            let .List { items } = doc_of(bun_eval(t.path(), script)?) else { fail fault("Error", "bun printed no list", "") }
+            let .List { items } = clikit.doc_of(bun_eval(t.path(), script)?) else { fail clikit.fault("Error", "bun printed no list", "") }
             assert items.len() == samples.len()
             for i in 0..samples.len() {
                 if items[i] != expected[i] { std.sys.Stdio.eprintln("sample $i\nNode: ${std.json.encode(items[i])}\nBlood: ${std.json.encode(expected[i])}") }

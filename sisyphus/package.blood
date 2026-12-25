@@ -3,7 +3,9 @@ Package {
     version: "0.1.0"
     entry: "sisyphus.main"
     src: "src"
-    toolchain: "0.0.20"
     ffi: Ffi {}
-    deps: [Dep { name: "regex", source: .Blood }]
+    deps: [
+        Dep { name: "clikit", source: .Path { path: "../clikit" }, allow_ffi: true }
+        Dep { name: "regex", source: .Blood }
+    ]
 }

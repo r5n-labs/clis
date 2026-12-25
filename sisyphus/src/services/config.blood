@@ -133,11 +133,11 @@ priv fn default_doc() -> std.json.Value {
     ])
     let changelog = std.json.object()
     changelog.push("append", jbool(false))
-    changelog.push("filename", jstr("CHANGELOG.md"))
+    changelog.push("filename", clikit.str_json("CHANGELOG.md"))
     changelog.push("generate", jbool(true))
-    changelog.push("packageHeader", jstr("{emoji} {version} ({date})"))
+    changelog.push("packageHeader", clikit.str_json("{emoji} {version} ({date})"))
     changelog.push("root", jbool(false))
-    changelog.push("rootHeader", jstr("{date} - {packages}"))
+    changelog.push("rootHeader", clikit.str_json("{date} - {packages}"))
     changelog.push("sections", sections)
     let commit = jstr_map([("author", "r5n-bot"), ("email", "r5n-bot@users.noreply.github.com"), ("message", "chore(release): {versions}")])
     let commits_skip = std.json.object()
@@ -147,7 +147,7 @@ priv fn default_doc() -> std.json.Value {
     commits.push("skip", commits_skip.finish())
     let dependents = std.json.object()
     dependents.push("kinds", jstrs(DEPENDENCY_KINDS))
-    dependents.push("updateInternal", jstr("always"))
+    dependents.push("updateInternal", clikit.str_json("always"))
     let label_mapping = jstr_map([
         ("breaking", "major"),
         ("breaking-change", "major"),
@@ -177,7 +177,7 @@ priv fn default_doc() -> std.json.Value {
     release.push("push", jbool(false))
     release.push("tags", jbool(false))
     let doc = std.json.object()
-    doc.push("$$schema", jstr(SCHEMA_URL))
+    doc.push("$$schema", clikit.str_json(SCHEMA_URL))
     doc.push("changelog", changelog.finish())
     doc.push("commit", commit)
     doc.push("commits", commits.finish())
@@ -187,8 +187,8 @@ priv fn default_doc() -> std.json.Value {
     doc.push("pr", pr.finish())
     doc.push("release", release.finish())
     doc.push("single", jbool(false))
-    doc.push("sisyphusDir", jstr(DEFAULT_CONFIG_DIR))
-    doc.push("tag", jstr(DEFAULT_NPM_TAG))
+    doc.push("sisyphusDir", clikit.str_json(DEFAULT_CONFIG_DIR))
+    doc.push("tag", clikit.str_json(DEFAULT_NPM_TAG))
     doc.finish()
 }
 
@@ -197,12 +197,12 @@ priv fn config_path(root: str) -> str {
     std.path.join(std.path.join(root, DEFAULT_CONFIG_DIR), CONFIG_FILE)
 }
 
-priv fn invalid(path: str, expected: str) -> Fault {
-    Fault { tag: INVALID_CONFIG_TAG, message: "$path must be $expected", hint: CONFIG_HINT }
+priv fn invalid(path: str, expected: str) -> clikit.Fault {
+    clikit.Fault { tag: INVALID_CONFIG_TAG, message: "$path must be $expected", hint: CONFIG_HINT }
 }
 
-priv fn read_failure(path: str, cause: str) -> Fault {
-    Fault { tag: CONFIG_ERROR_TAG, message: "Cannot read config at $path: $cause", hint: "Repair the file and try again", causes: [cause.clone()] }
+priv fn read_failure(path: str, cause: str) -> clikit.Fault {
+    clikit.Fault { tag: CONFIG_ERROR_TAG, message: "Cannot read config at $path: $cause", hint: "Repair the file and try again", causes: [cause.clone()] }
 }
 
 /// The config file as it is on disk: its text and the document in it.
@@ -213,7 +213,7 @@ priv struct ConfigFile {
 
 /// The config file, `.None` when there is no file; malformed JSON and anything but an object fail
 /// with `ConfigError`.
-priv fn read_config_file(root: str) -> Option<ConfigFile> needs { std.sys.Fs } fails { Fault } {
+priv fn read_config_file(root: str) -> Option<ConfigFile> needs { std.sys.Fs } fails { clikit.Fault } {
     let path = config_path(root)
     let text: str = try { std.sys.Fs.read_text(path)? } catch {
         std.sys.IoError { kind, .. } => {
@@ -232,13 +232,13 @@ priv fn read_config_file(root: str) -> Option<ConfigFile> needs { std.sys.Fs } f
 /// The settings for the project at `root`: the file merged over the defaults and validated, or
 /// the defaults when there is no file. Like cli-core, any failure of the file is a `ConfigError`
 /// `Cannot read config at <path>: <reason>` whose cause is the reason.
-priv fn load_config(root: str) -> Config needs { std.sys.Fs } fails { Fault } {
+priv fn load_config(root: str) -> Config needs { std.sys.Fs } fails { clikit.Fault } {
     let merged: std.json.Value = match read_config_file(root)? {
         .Some(file) => deep_merge(default_doc(), file.doc),
         .None => return parse_config(default_doc())?,
     }
     try { parse_config(merged)? } catch {
-        Fault { message, .. } => fail read_failure(config_path(root), message),
+        clikit.Fault { message, .. } => fail read_failure(config_path(root), message),
     }
 }
 
@@ -248,9 +248,9 @@ priv fn config_exists(root: str) -> bool needs { std.sys.Fs } {
 }
 
 /// Fails with `NotInitialised` unless the project at `root` has a config file.
-priv fn require_initialised(root: str) needs { std.sys.Fs } fails { Fault } {
+priv fn require_initialised(root: str) needs { std.sys.Fs } fails { clikit.Fault } {
     if config_exists(root) { return }
-    fail Fault { tag: "NotInitialised", message: "No Sisyphus config found at ${config_path(root)}", hint: "Run 'sis init' in the project root first" }
+    fail clikit.Fault { tag: "NotInitialised", message: "No Sisyphus config found at ${config_path(root)}", hint: "Run 'sis init' in the project root first" }
 }
 
 /// One setting to save: the key path and its new value, or `.None` to remove the key.
@@ -285,17 +285,17 @@ priv fn value_at(doc: std.json.Value, path: [str]) -> Option<std.json.Value> {
 /// where a value does; a new file holds `$$schema` and only the settings that differ from the
 /// defaults, key by key. A symlinked config is written at the end of its links, as cli-core does.
 /// Fails with `ConfigError` when the existing file cannot be read or the new one cannot be written.
-priv fn save_config(root: str, changes: [ConfigChange]) needs { std.sys.Fs } fails { Fault } {
+priv fn save_config(root: str, changes: [ConfigChange]) needs { std.sys.Fs } fails { clikit.Fault } {
     save_with_lock(root, changes, false)?
 }
 
 /// Resets the config file of `root` to the defaults and saves `changes`, as `save_config` does: an
 /// existing file keeps only its release state (`RELEASE_STATE_KEYS`) beside `$$schema`.
-priv fn reset_config(root: str, changes: [ConfigChange]) needs { std.sys.Fs } fails { Fault } {
+priv fn reset_config(root: str, changes: [ConfigChange]) needs { std.sys.Fs } fails { clikit.Fault } {
     save_with_lock(root, changes, true)?
 }
 
-priv fn save_with_lock(root: str, changes: [ConfigChange], reset: bool) needs { std.sys.Fs } fails { Fault } {
+priv fn save_with_lock(root: str, changes: [ConfigChange], reset: bool) needs { std.sys.Fs } fails { clikit.Fault } {
     let path = config_path(root)
     let dir: str = std.path.parent(path) ?? "."
     let lock_path = "$path.lock"
@@ -377,14 +377,14 @@ priv fn diff_from(default: std.json.Value, value: std.json.Value) -> Option<std.
 
 /// `doc` with nothing but `$$schema` and the release state it holds.
 priv fn kept_by_reset(doc: std.json.Value) -> std.json.Value {
-    let kept: Vec<(str, std.json.Value)> = [("$$schema", jstr(SCHEMA_URL))]
+    let kept: Vec<(str, std.json.Value)> = [("$$schema", clikit.str_json(SCHEMA_URL))]
     for pair in members(doc) {
         if contains_str(RELEASE_STATE_KEYS, pair.0) { kept.push(pair.clone()) }
     }
     from_members(kept)
 }
 
-priv fn save_locked(root: str, changes: [ConfigChange], reset: bool) needs { std.sys.Fs } fails { Fault } {
+priv fn save_locked(root: str, changes: [ConfigChange], reset: bool) needs { std.sys.Fs } fails { clikit.Fault } {
     let path = config_path(root)
     let text: str = match read_config_file(root)? {
         .Some(file) => {
@@ -402,7 +402,7 @@ priv fn save_locked(root: str, changes: [ConfigChange], reset: bool) needs { std
                 full = apply_change(full, change)
             }
             let fresh = std.json.object().finish()
-            fresh = with_key(fresh, "$$schema", field(full, "$$schema") ?? jstr(SCHEMA_URL))
+            fresh = with_key(fresh, "$$schema", field(full, "$$schema") ?? clikit.str_json(SCHEMA_URL))
             let diff: std.json.Value = diff_from(default_doc(), full) ?? jempty()
             for pair in members(diff) {
                 if pair.0 != "$$schema" { fresh = with_key(fresh, pair.0, pair.1) }
@@ -413,8 +413,8 @@ priv fn save_locked(root: str, changes: [ConfigChange], reset: bool) needs { std
     write_config_text(follow_links(path), text)?
 }
 
-priv fn save_failure(path: str, cause: str) -> Fault {
-    Fault {
+priv fn save_failure(path: str, cause: str) -> clikit.Fault {
+    clikit.Fault {
         tag: CONFIG_ERROR_TAG,
         message: "Cannot save config at $path: $cause",
         hint: "Check that ${std.path.parent(path) ?? "."} is writable and that no other process is saving the file",
@@ -423,7 +423,7 @@ priv fn save_failure(path: str, cause: str) -> Fault {
 }
 
 /// Writes `text` at `path` through a temporary file renamed into place, creating its directory.
-priv fn write_config_text(path: str, text: str) needs { std.sys.Fs } fails { Fault } {
+priv fn write_config_text(path: str, text: str) needs { std.sys.Fs } fails { clikit.Fault } {
     try {
         std.sys.Fs.make_dir_all(std.path.parent(path) ?? ".")?
         std.sys.Fs.write_atomic(path, std.bytes.of_str(text))?
@@ -434,7 +434,7 @@ priv fn write_config_text(path: str, text: str) needs { std.sys.Fs } fails { Fau
 
 // Validation, in the order of the TypeScript schema so the first broken key is the same one.
 
-priv fn object_at(v: std.json.Value, path: str) -> std.json.Value fails { Fault } {
+priv fn object_at(v: std.json.Value, path: str) -> std.json.Value fails { clikit.Fault } {
     if !is_object(v) { fail invalid(path, "an object") }
     v.clone()
 }
@@ -443,23 +443,23 @@ priv fn need(v: std.json.Value, key: str) -> std.json.Value {
     field(v, key) ?? std.json.Value.Null
 }
 
-priv fn text_at(v: std.json.Value, key: str, path: str) -> str fails { Fault } {
+priv fn text_at(v: std.json.Value, key: str, path: str) -> str fails { clikit.Fault } {
     let .Str { value } = need(v, key) else { fail invalid(path, "a string") }
     value.clone()
 }
 
-priv fn optional_text_at(v: std.json.Value, key: str, path: str) -> Option<str> fails { Fault } {
+priv fn optional_text_at(v: std.json.Value, key: str, path: str) -> Option<str> fails { clikit.Fault } {
     let .Some(found) = field(v, key) else { return .None }
     let .Str { value } = found else { fail invalid(path, "a string") }
     .Some(value.clone())
 }
 
-priv fn flag_at(v: std.json.Value, key: str, path: str) -> bool fails { Fault } {
+priv fn flag_at(v: std.json.Value, key: str, path: str) -> bool fails { clikit.Fault } {
     let .Bool { value } = need(v, key) else { fail invalid(path, "a boolean") }
     value
 }
 
-priv fn texts_of(v: std.json.Value, path: str, expected: str) -> Vec<str> fails { Fault } {
+priv fn texts_of(v: std.json.Value, path: str, expected: str) -> Vec<str> fails { clikit.Fault } {
     let .List { items } = v else { fail invalid(path, expected) }
     let out: Vec<str> = []
     for i in 0..items.len() {
@@ -469,11 +469,11 @@ priv fn texts_of(v: std.json.Value, path: str, expected: str) -> Vec<str> fails 
     out
 }
 
-priv fn texts_at(v: std.json.Value, key: str, path: str) -> Vec<str> fails { Fault } {
+priv fn texts_at(v: std.json.Value, key: str, path: str) -> Vec<str> fails { clikit.Fault } {
     texts_of(need(v, key), path, "an array of strings")?
 }
 
-priv fn text_map_at(v: std.json.Value, key: str, path: str, expected: str, allowed: [str]) -> Vec<(str, str)> fails { Fault } {
+priv fn text_map_at(v: std.json.Value, key: str, path: str, expected: str, allowed: [str]) -> Vec<(str, str)> fails { clikit.Fault } {
     let found = need(v, key)
     if !is_object(found) { fail invalid(path, expected) }
     let out: Vec<(str, str)> = []
@@ -488,7 +488,7 @@ priv fn text_map_at(v: std.json.Value, key: str, path: str, expected: str, allow
 const BUMP_NAMES: [str; 3] = ["major", "minor", "patch"]
 const NO_LIMIT: [str; 0] = []
 
-priv fn parse_changelog(v: std.json.Value) -> ChangelogConfig fails { Fault } {
+priv fn parse_changelog(v: std.json.Value) -> ChangelogConfig fails { clikit.Fault } {
     let c = object_at(need(v, "changelog"), "changelog")?
     ChangelogConfig {
         append: flag_at(c, "append", "changelog.append")?,
@@ -501,7 +501,7 @@ priv fn parse_changelog(v: std.json.Value) -> ChangelogConfig fails { Fault } {
     }
 }
 
-priv fn parse_current_release(v: std.json.Value) -> Option<CurrentRelease> fails { Fault } {
+priv fn parse_current_release(v: std.json.Value) -> Option<CurrentRelease> fails { clikit.Fault } {
     let .Some(found) = field(v, "currentRelease") else { return .None }
     let c = object_at(found, "currentRelease")?
     let packages_doc = need(c, "packages")
@@ -522,7 +522,7 @@ priv fn parse_current_release(v: std.json.Value) -> Option<CurrentRelease> fails
     })
 }
 
-priv fn parse_dependents(v: std.json.Value) -> DependentsConfig fails { Fault } {
+priv fn parse_dependents(v: std.json.Value) -> DependentsConfig fails { clikit.Fault } {
     let d = object_at(need(v, "dependents"), "dependents")?
     let kinds = texts_of(need(d, "kinds"), "dependents.kinds", "an array of dependency sections")?
     for kind in kinds {
@@ -533,7 +533,7 @@ priv fn parse_dependents(v: std.json.Value) -> DependentsConfig fails { Fault } 
     DependentsConfig { kinds, update_internal: value.clone() }
 }
 
-priv fn parse_pr(v: std.json.Value) -> PrConfig fails { Fault } {
+priv fn parse_pr(v: std.json.Value) -> PrConfig fails { clikit.Fault } {
     let p = object_at(need(v, "pr"), "pr")?
     let label_mapping = text_map_at(p, "labelMapping", "pr.labelMapping", "an object of \"major\", \"minor\" or \"patch\"", BUMP_NAMES)?
     let s = object_at(need(p, "skip"), "pr.skip")?
@@ -547,7 +547,7 @@ priv fn parse_pr(v: std.json.Value) -> PrConfig fails { Fault } {
     }
 }
 
-priv fn parse_release(v: std.json.Value) -> ReleaseConfig fails { Fault } {
+priv fn parse_release(v: std.json.Value) -> ReleaseConfig fails { clikit.Fault } {
     let r = object_at(need(v, "release"), "release")?
     let b = object_at(need(r, "build"), "release.build")?
     let command = texts_at(b, "command", "release.build.command")?
@@ -573,7 +573,7 @@ priv fn parse_release(v: std.json.Value) -> ReleaseConfig fails { Fault } {
 
 /// The settings `merged` holds, or the first key, in the TypeScript schema's order, that breaks
 /// the schema (`InvalidConfig`).
-priv fn parse_config(merged: std.json.Value) -> Config fails { Fault } {
+priv fn parse_config(merged: std.json.Value) -> Config fails { clikit.Fault } {
     let v = object_at(merged, "config")?
     let schema = text_at(v, "$$schema", "$$schema")?
     let changelog = parse_changelog(v)?
@@ -709,7 +709,7 @@ priv fn normalise_api_url(raw: str) -> Option<str> {
     .Some(out)
 }
 
-priv fn parse_provider(v: std.json.Value) -> Option<ProviderConfig> fails { Fault } {
+priv fn parse_provider(v: std.json.Value) -> Option<ProviderConfig> fails { clikit.Fault } {
     let .Some(found) = field(v, "provider") else { return .None }
     let p = object_at(found, "provider")?
     let api_url: Option<str> = match field(p, "apiUrl") {
@@ -731,7 +731,7 @@ priv fn parse_provider(v: std.json.Value) -> Option<ProviderConfig> fails { Faul
     let kind = str_field(p, "type")
     if kind != "github" && kind != "gitlab" { fail invalid("provider.type", "\"github\" or \"gitlab\"") }
     if kind == "github" && api_url.is_some() {
-        fail Fault { tag: INVALID_CONFIG_TAG, message: "provider.apiUrl is only used with GitLab", hint: "Remove it; gh derives the GitHub API from provider.host" }
+        fail clikit.Fault { tag: INVALID_CONFIG_TAG, message: "provider.apiUrl is only used with GitLab", hint: "Remove it; gh derives the GitHub API from provider.host" }
     }
     .Some(ProviderConfig { kind, host, api_url })
 }

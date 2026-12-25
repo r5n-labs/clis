@@ -101,9 +101,9 @@ priv fn parse_semver(version: str) -> Option<Semver> {
 }
 
 /// `version` parsed, or the `requireSemver` failure naming `operation`.
-priv fn require_semver(version: str, operation: str) -> Semver fails { Fault } {
+priv fn require_semver(version: str, operation: str) -> Semver fails { clikit.Fault } {
     let .Some(v) = parse_semver(version) else {
-        fail fault("Exit", "Cannot $operation: \"$version\" is not a valid version", "Set the package version to MAJOR.MINOR.PATCH (no leading \"v\") before releasing")
+        fail clikit.fault("Exit", "Cannot $operation: \"$version\" is not a valid version", "Set the package version to MAJOR.MINOR.PATCH (no leading \"v\") before releasing")
     }
     v
 }

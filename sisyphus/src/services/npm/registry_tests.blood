@@ -52,20 +52,20 @@ test "npm: reads the prerelease channel the way npm-tag.ts infers it" {
 
 test "npm: reads the published version npm 11 and npm 12 report and nothing ambiguous" {
     let published = "{\"dist\": {\"integrity\": \"sha512-abc\"}, \"name\": \"@fixture/public\", \"version\": \"1.0.1\"}"
-    let one = read_published_package(doc_of(published)) ?? PublishedPackage { integrity: "", name: "", version: "" }
+    let one = read_published_package(clikit.doc_of(published)) ?? PublishedPackage { integrity: "", name: "", version: "" }
     assert one.integrity == "sha512-abc" && one.name == "@fixture/public" && one.version == "1.0.1"
-    assert read_published_package(doc_of("[$published]")).is_some()
-    assert read_published_package(doc_of("[$published, $published]")).is_none()
-    assert read_published_package(doc_of("[]")).is_none()
-    assert read_published_package(doc_of("null")).is_none()
-    assert read_published_package(doc_of("{\"name\": \"@fixture/public\", \"version\": \"1.0.1\"}")).is_none()
-    assert read_published_package(doc_of("{\"dist\": {\"integrity\": 1}, \"name\": \"@fixture/public\", \"version\": \"1.0.1\"}")).is_none()
+    assert read_published_package(clikit.doc_of("[$published]")).is_some()
+    assert read_published_package(clikit.doc_of("[$published, $published]")).is_none()
+    assert read_published_package(clikit.doc_of("[]")).is_none()
+    assert read_published_package(clikit.doc_of("null")).is_none()
+    assert read_published_package(clikit.doc_of("{\"name\": \"@fixture/public\", \"version\": \"1.0.1\"}")).is_none()
+    assert read_published_package(clikit.doc_of("{\"dist\": {\"integrity\": 1}, \"name\": \"@fixture/public\", \"version\": \"1.0.1\"}")).is_none()
     assert scope_registry_args("@fixture/public", "https://r.example/") == ["--@fixture:registry=https://r.example/"]
     assert scope_registry_args("plain", "https://r.example/").is_empty()
 }
 
 /// The environment of `npm_test_env` without `NPM_CONFIG_REGISTRY`, or with it set to `registry`.
-priv fn registry_env(home: str, registry: Option<str>) -> Vec<str> needs { std.sys.Process, std.sys.Env } fails { Fault } {
+priv fn registry_env(home: str, registry: Option<str>) -> Vec<str> needs { std.sys.Process, std.sys.Env } fails { clikit.Fault } {
     let out: Vec<str> = []
     for v in npm_test_env(home, registry ?? "")? {
         if v.starts_with("NPM_CONFIG_REGISTRY=") && registry.is_none() { continue }

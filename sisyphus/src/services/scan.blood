@@ -70,9 +70,9 @@ priv fn find_package(w: Workspace, name: str) -> Option<Package> {
 }
 
 /// The package that `doc`, the `package.json` at `file`, describes.
-priv fn package_from_json(doc: std.json.Value, file: str) -> Package fails { Fault } {
-    let .Some(name_value) = field(doc, "name") else { fail fault("InvalidPackage", "$file has no name", "Give the package a \"name\"") }
-    let .Some(name) = name_value.as_str() else { fail fault("InvalidPackage", "$file has no name", "Give the package a \"name\"") }
+priv fn package_from_json(doc: std.json.Value, file: str) -> Package fails { clikit.Fault } {
+    let .Some(name_value) = field(doc, "name") else { fail clikit.fault("InvalidPackage", "$file has no name", "Give the package a \"name\"") }
+    let .Some(name) = name_value.as_str() else { fail clikit.fault("InvalidPackage", "$file has no name", "Give the package a \"name\"") }
     let raw_version = str_field(doc, "version")
     let version: str = if raw_version.is_empty() { DEFAULT_VERSION.clone() } else { raw_version }
     let private: bool = (field(doc, "private") ?? std.json.Value.Null).as_bool() ?? false
@@ -88,20 +88,20 @@ priv fn package_from_json(doc: std.json.Value, file: str) -> Package fails { Fau
     Package { name, version, file: file.clone(), private, deps }
 }
 
-priv fn read_json(root: str, file: str) -> std.json.Value needs { std.sys.Fs } fails { Fault } {
+priv fn read_json(root: str, file: str) -> std.json.Value needs { std.sys.Fs } fails { clikit.Fault } {
     let path = std.path.join(root, file)
     let text: str = std.sys.Fs.read_text(path) catch {
-        std.sys.IoError { .. } => fail fault("PackageUnreadable", "Could not read $file", "Ensure you're in a project root directory."),
-        std.Malformed { .. } => fail fault("PackageUnreadable", "Could not read $file", "Ensure you're in a project root directory."),
+        std.sys.IoError { .. } => fail clikit.fault("PackageUnreadable", "Could not read $file", "Ensure you're in a project root directory."),
+        std.Malformed { .. } => fail clikit.fault("PackageUnreadable", "Could not read $file", "Ensure you're in a project root directory."),
     }
     let doc: std.json.Value = std.json.Value.parse(text) catch {
-        std.json.Bad { .. } => fail fault("PackageUnreadable", "Could not read $file", "Ensure you're in a project root directory."),
+        std.json.Bad { .. } => fail clikit.fault("PackageUnreadable", "Could not read $file", "Ensure you're in a project root directory."),
     }
     doc
 }
 
 /// The workspace patterns of the root `package.json`: `workspaces`, or its `packages`.
-priv fn workspace_patterns(root: str) -> Vec<str> needs { std.sys.Fs } fails { Fault } {
+priv fn workspace_patterns(root: str) -> Vec<str> needs { std.sys.Fs } fails { clikit.Fault } {
     let doc = read_json(root, PACKAGE_JSON)?
     let .Some(ws) = field(doc, "workspaces") else { return [] }
     if ws is .List { .. } { return strs_of(ws) }
@@ -127,7 +127,7 @@ priv fn manifest_pattern(pattern: str) -> str {
 
 /// The `package.json` files the patterns name, sorted by path: `<pattern>/package.json` for each
 /// pattern, minus every file whose directory or path a `!pattern` matches.
-priv fn workspace_files(root: str, patterns: [str]) -> Vec<str> needs { std.sys.Fs } fails { Fault } {
+priv fn workspace_files(root: str, patterns: [str]) -> Vec<str> needs { std.sys.Fs } fails { clikit.Fault } {
     let exclusions: Vec<str> = []
     for p in patterns {
         if p.starts_with("!") {
@@ -165,7 +165,7 @@ priv fn filter_names(move names: Vec<str>, filter: str) -> Vec<str> {
 /// The workspace at `root`: in single mode only the root package, otherwise every package the
 /// root `workspaces` name, then one package per release unit of `units`. `filter` narrows the
 /// selectable names by substring; every package stays in `packages`.
-priv fn scan_workspace(root: str, filter: str, single: bool, units: [(str, UnitConfig)]) -> Workspace needs { std.sys.Fs } fails { Fault } {
+priv fn scan_workspace(root: str, filter: str, single: bool, units: [(str, UnitConfig)]) -> Workspace needs { std.sys.Fs } fails { clikit.Fault } {
     let packages: Vec<Package> = if single { [package_from_json(read_json(root, PACKAGE_JSON)?, PACKAGE_JSON)?] } else { scan_workspace_packages(root)? }
     add_units(root, mut packages, units)?
     let names: Vec<str> = []
@@ -176,17 +176,17 @@ priv fn scan_workspace(root: str, filter: str, single: bool, units: [(str, UnitC
 }
 
 /// Every package the root `workspaces` name.
-priv fn scan_workspace_packages(root: str) -> Vec<Package> needs { std.sys.Fs } fails { Fault } {
+priv fn scan_workspace_packages(root: str) -> Vec<Package> needs { std.sys.Fs } fails { clikit.Fault } {
     let patterns = workspace_patterns(root)?
     if patterns.is_empty() {
-        fail fault("NoWorkspaces", "No workspaces found in package.json.", "Use --single flag or set `single: true` in config for single-package mode.")
+        fail clikit.fault("NoWorkspaces", "No workspaces found in package.json.", "Use --single flag or set `single: true` in config for single-package mode.")
     }
     let packages: Vec<Package> = []
     for file in workspace_files(root, patterns)? {
         let pkg = package_from_json(read_json(root, file)?, file)?
         for existing in packages {
             if existing.name == pkg.name {
-                fail fault("DuplicatePackage", "Duplicate workspace package ${pkg.name}: ${existing.file} and $file", "Give every workspace package its own name")
+                fail clikit.fault("DuplicatePackage", "Duplicate workspace package ${pkg.name}: ${existing.file} and $file", "Give every workspace package its own name")
             }
         }
         packages.push(pkg)
@@ -204,17 +204,17 @@ priv fn owner_of(owners: [(str, str)], key: str) -> Option<str> {
 
 /// A member of unit `id` read from the manifest `file`, and its version, as `readUnitMember`
 /// reads it.
-priv fn read_unit_member(root: str, id: str, file: str) -> (UnitMember, str) needs { std.sys.Fs } fails { Fault } {
+priv fn read_unit_member(root: str, id: str, file: str) -> (UnitMember, str) needs { std.sys.Fs } fails { clikit.Fault } {
     let hint = "Fix units.$id.members in .sisyphus/config.json or the manifest it names"
     let unreadable = "Release unit $id member $file cannot be read"
     let text: str = std.sys.Fs.read_text(std.path.join(root, file)) catch {
-        std.sys.IoError { kind, .. } => fail Fault { tag: EXIT_TAG, message: unreadable, hint, causes: [node_error(kind, "open", file)] },
-        std.Malformed { .. } => fail Fault { tag: EXIT_TAG, message: unreadable, hint, causes: ["$file is not UTF-8 text"] },
+        std.sys.IoError { kind, .. } => fail clikit.Fault { tag: EXIT_TAG, message: unreadable, hint, causes: [node_error(kind, "open", file)] },
+        std.Malformed { .. } => fail clikit.Fault { tag: EXIT_TAG, message: unreadable, hint, causes: ["$file is not UTF-8 text"] },
     }
     let doc: std.json.Value = std.json.Value.parse(text) catch {
-        std.json.Bad { .. } => fail Fault { tag: EXIT_TAG, message: unreadable, hint, causes: ["$file is not valid JSON"] },
+        std.json.Bad { .. } => fail clikit.Fault { tag: EXIT_TAG, message: unreadable, hint, causes: ["$file is not valid JSON"] },
     }
-    let invalid_member = Fault { tag: EXIT_TAG, message: "Release unit $id member $file needs a string name and version and a boolean private", hint }
+    let invalid_member = clikit.Fault { tag: EXIT_TAG, message: "Release unit $id member $file needs a string name and version and a boolean private", hint }
     if !is_object(doc) { fail invalid_member }
     let name = str_field(doc, "name")
     let version = str_field(doc, "version")
@@ -228,7 +228,7 @@ priv fn read_unit_member(root: str, id: str, file: str) -> (UnitMember, str) nee
 /// Adds one package per release unit of `units` to `packages`, named after its launcher, at the
 /// launcher's version and with no dependencies of its own, as `addUnits` does. A member that is
 /// also a workspace package or a member of another unit is refused.
-priv fn add_units(root: str, mut packages: Vec<Package>, units: [(str, UnitConfig)]) needs { std.sys.Fs } fails { Fault } {
+priv fn add_units(root: str, mut packages: Vec<Package>, units: [(str, UnitConfig)]) needs { std.sys.Fs } fails { clikit.Fault } {
     let owners: Vec<(str, str)> = []
     for p in packages {
         owners.push((p.name.clone(), "workspace package ${p.name}"))
@@ -244,14 +244,14 @@ priv fn add_units(root: str, mut packages: Vec<Package>, units: [(str, UnitConfi
             let by_file = owner_of(owners, file)
             let owner: Option<str> = if by_file.is_some() { by_file } else { owner_of(owners, member.name) }
             if owner is .Some(by) {
-                fail Fault { tag: EXIT_TAG, message: "Release unit $id member ${member.name} ($file) is also the $by", hint: "Give every member of units.$id.members its own manifest and package name" }
+                fail clikit.Fault { tag: EXIT_TAG, message: "Release unit $id member ${member.name} ($file) is also the $by", hint: "Give every member of units.$id.members its own manifest and package name" }
             }
             owners.push((member.name.clone(), "member ${member.name} of release unit $id"))
             owners.push((file.clone(), "member ${member.name} of release unit $id"))
             unit_members.push(member)
             launcher_version = version
         }
-        if unit_members.is_empty() { fail fault(EXIT_TAG, "Release unit $id has no members", "List its manifests in units.$id.members") }
+        if unit_members.is_empty() { fail clikit.fault(EXIT_TAG, "Release unit $id has no members", "List its manifests in units.$id.members") }
         let launcher = unit_members[unit_members.len() - 1].clone()
         let unit = ReleaseUnit { id: id.clone(), root: config.root.clone(), members: unit_members.clone(), version_files: config.version_files.clone(), prebuilt: config.prebuilt.clone() }
         packages.push(Package { name: launcher.name.clone(), version: launcher_version.clone(), file: launcher.file.clone(), private: launcher.private, unit: .Some(unit) })

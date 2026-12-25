@@ -66,7 +66,7 @@ test "ledger: the Blood code loads and changes a ledger the TypeScript code wrot
 
 /// What normalising `registry` gives: the URL or the failure message.
 priv fn registry_outcome(registry: str) -> str {
-    let r = try normalize_registry_url(.Some(jstr(registry)), "r")
+    let r = try normalize_registry_url(.Some(clikit.str_json(registry)), "r")
     match r {
         .Ok(url) => url,
         .Err(f) => f.message.clone(),
@@ -75,7 +75,7 @@ priv fn registry_outcome(registry: str) -> str {
 
 /// What checking a push to `url` gives: `ok` or the failure message.
 priv fn destination_outcome(url: str) -> str {
-    let doc = from_members([("destination", from_members([("canonicalUrl", jstr(url))])), ("refs", refs_json([PushRef { destination: "refs/heads/main", oid: OID_A, source: "refs/heads/main" }])), ("remote", jstr("origin"))])
+    let doc = from_members([("destination", from_members([("canonicalUrl", clikit.str_json(url))])), ("refs", refs_json([PushRef { destination: "refs/heads/main", oid: OID_A, source: "refs/heads/main" }])), ("remote", clikit.str_json("origin"))])
     let r = try parse_push_configuration(js_members(doc), "p")
     match r {
         .Ok(_) => "ok",

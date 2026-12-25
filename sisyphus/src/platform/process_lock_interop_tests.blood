@@ -1,8 +1,8 @@
 namespace sisyphus
 
 /// The repository this checkout of Sisyphus lives in, from `SIS_BIN` (`<repo>/sisyphus/.build/sisyphus`).
-priv fn checkout_root() -> str needs { std.sys.Env } fails { Fault } {
-    let .Some(bin) = std.sys.Env.var("SIS_BIN") else { fail fault("Error", "SIS_BIN is not set: run the tests through scripts/test.sh", "") }
+priv fn checkout_root() -> str needs { std.sys.Env } fails { clikit.Fault } {
+    let .Some(bin) = std.sys.Env.var("SIS_BIN") else { fail clikit.fault("Error", "SIS_BIN is not set: run the tests through scripts/test.sh", "") }
     let build: str = std.path.parent(bin) ?? ""
     let package: str = std.path.parent(build) ?? ""
     std.path.parent(package) ?? ""
@@ -28,11 +28,11 @@ priv fn bun_command(cwd: str, args: [str]) -> std.sys.Command needs { Child } {
 }
 
 /// Runs `bun --eval script` in `cwd` and returns its trimmed standard output.
-priv fn bun_eval(cwd: str, script: str) -> str needs { std.sys.Process, Child } fails { Fault } {
+priv fn bun_eval(cwd: str, script: str) -> str needs { std.sys.Process, Child } fails { clikit.Fault } {
     let out = std.sys.Process.run_status(bun_command(cwd, ["--eval", script.clone()])) catch {
-        std.sys.IoError { kind, .. } => fail fault("Error", "Could not run bun: ${kind.message()}", "Install bun"),
+        std.sys.IoError { kind, .. } => fail clikit.fault("Error", "Could not run bun: ${kind.message()}", "Install bun"),
     }
-    if exit_code(out.status) != 0 { fail fault("Error", "bun failed: ${js_trim(out.stderr)}", "") }
+    if exit_code(out.status) != 0 { fail clikit.fault("Error", "bun failed: ${js_trim(out.stderr)}", "") }
     js_trim(out.stdout)
 }
 

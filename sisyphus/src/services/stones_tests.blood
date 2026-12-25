@@ -2,7 +2,7 @@ namespace sisyphus
 
 priv const MEM_STONES: str = "/work/repo/.sisyphus/stones"
 
-priv fn store_test_config() -> Config needs { std.sys.Fs } fails { Fault } {
+priv fn store_test_config() -> Config needs { std.sys.Fs } fails { clikit.Fault } {
     load_config(MEM_ROOT)?
 }
 
@@ -137,7 +137,7 @@ test "stones: storing, deleting and archiving stones leaves the config file unto
         let t = std.r#test.TempDir.with_prefix("sis-stones")?
         defer std.r#test.TempDir.close_quiet(move t)
         let root = t.path()
-        save_config(root, [ConfigChange { path: ["tag"], value: .Some(jstr("latest")) }])?
+        save_config(root, [ConfigChange { path: ["tag"], value: .Some(clikit.str_json("latest")) }])?
         let before = file_text(config_path(root))
         let c = load_config(root)?
         let first = add_stone(root, c, Stone { id: "", message: "Bug fixes", patch: ["@fixture/foo"] })?

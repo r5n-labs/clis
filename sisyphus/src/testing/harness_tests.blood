@@ -14,16 +14,11 @@ priv fn file_text(path: str) -> str needs { std.sys.Fs } {
 }
 
 /// The failure of `r`, or an empty fault when it succeeded.
-priv fn fault_of<T>(move r: Result<T, Fault>) -> Fault {
+priv fn fault_of<T>(move r: Result<T, clikit.Fault>) -> clikit.Fault {
     match move r {
-        .Ok(_) => Fault { tag: "", message: "" },
+        .Ok(_) => clikit.Fault { tag: "", message: "" },
         .Err(f) => f,
     }
-}
-
-/// The JSON document `text` holds, or `null`.
-priv fn doc_of(text: str) -> std.json.Value {
-    std.json.Value.parse(text) ?? std.json.Value.Null
 }
 
 /// A clock whose wall time stands still at `ns` nanoseconds after the epoch.
@@ -45,7 +40,7 @@ priv fn git_test_env() -> Vec<str> needs { std.sys.Env } {
 }
 
 /// `git <args>` in `dir`, trimmed, failing the test when git fails.
-priv fn tgit(dir: str, args: [str]) -> str needs { std.sys.Fs, std.sys.Process, Child } fails { Fault } {
+priv fn tgit(dir: str, args: [str]) -> str needs { std.sys.Fs, std.sys.Process, Child } fails { clikit.Fault } {
     js_trim(git_out(dir, args)?)
 }
 
@@ -80,7 +75,7 @@ priv fn write_workspace(root: str, packages: [(str, Vec<(str, str)>)]) needs { s
 }
 
 /// A repository at `root` on `main` with the fixture identity and no signing.
-priv fn init_repo(root: str) needs { std.sys.Fs, std.sys.Process, Child } fails { Fault } {
+priv fn init_repo(root: str) needs { std.sys.Fs, std.sys.Process, Child } fails { clikit.Fault } {
     let _ = tgit(root, ["init", "-q", "-b", "main"])?
     let _ = tgit(root, ["config", "user.name", "Fixture"])?
     let _ = tgit(root, ["config", "user.email", "fixture@example.invalid"])?

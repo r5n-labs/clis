@@ -2,7 +2,7 @@ namespace sisyphus
 
 /// A publication an earlier run started: the release prepared and its npm operation marked
 /// started, as a crash after the mark leaves it.
-priv fn started_publication(root: str, own: OwnProcess) -> ReleaseSession needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Random, std.sys.Clock, Child } fails { Fault } {
+priv fn started_publication(root: str, own: OwnProcess) -> ReleaseSession needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Random, std.sys.Clock, Child } fails { clikit.Fault } {
     let s = npm_release(root, BuildConfig {}, own)?
     prepare_step(mut s, release_packages())?
     try {
@@ -30,7 +30,7 @@ priv fn resumed_publish(root: str, own: OwnProcess) -> str needs { std.sys.Fs, s
 }
 
 /// The session a resumed run builds: the active ledger loaded into a fresh session.
-priv fn resumed_session(root: str, own: OwnProcess) -> ReleaseSession needs { std.sys.Fs, std.sys.Process, Child } fails { Fault } {
+priv fn resumed_session(root: str, own: OwnProcess) -> ReleaseSession needs { std.sys.Fs, std.sys.Process, Child } fails { clikit.Fault } {
     let s = publish_session(root, npm_options(), BuildConfig {}, own)
     s.ledger = active_ledger(root, own, false)?
     s.has_ledger = true
@@ -150,7 +150,7 @@ test "publish: completes a started publication the registry already holds, witho
                 assert npm_state(root, own, PUBLIC_PKG)? == "completed"
                 assert uploads(registry) == ""
                 assert s.irreversible.is_none() && has_crossed_irreversible_boundary(s)
-                assert incomplete_release_error(s, Fault { tag: "Error", message: "later" }).message == "Release incomplete after an external release operation began"
+                assert incomplete_release_error(s, clikit.Fault { tag: "Error", message: "later" }).message == "Release incomplete after an external release operation began"
             }
         }
     }

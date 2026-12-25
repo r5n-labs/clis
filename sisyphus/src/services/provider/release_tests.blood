@@ -6,7 +6,7 @@ priv fn gh_ready() -> Vec<(str, str, str, u64)> {
 }
 
 /// `create_provider_releases` for the fixture release, with a conflict failing the test.
-priv fn release_step(mut s: ReleaseSession) needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Random, std.sys.Clock, Child } fails { Fault } {
+priv fn release_step(mut s: ReleaseSession) needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Random, std.sys.Clock, Child } fails { clikit.Fault } {
     create_provider_releases(mut s, release_stones(), release_packages()) catch {
         LedgerConflict { message } => fail no_conflict(LedgerConflict { message }),
         _ => ?,
@@ -31,7 +31,7 @@ priv fn gh_release_answer(r: ProviderRelease, notes: str) -> str {
 
 /// A release in `dir` creating provider releases on GitHub through the ssh-routed origin,
 /// committed with its plan recorded; the session.
-priv fn provider_release_session(dir: str, own: OwnProcess, f: ProviderFakes) -> ReleaseSession needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Random, std.sys.Clock, Child } fails { Fault, std.sys.IoError } {
+priv fn provider_release_session(dir: str, own: OwnProcess, f: ProviderFakes) -> ReleaseSession needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Random, std.sys.Clock, Child } fails { clikit.Fault, std.sys.IoError } {
     let root = ssh_routed_workspace(dir, "github.com")?
     gh_answers(f, gh_ready())?
     let s = publish_session(root, ReleaseOptions { changelog: false, push: true, create_release: true }, BuildConfig {}, own)
@@ -75,7 +75,7 @@ test "provider: plans provider releases with the client, creates each once after
             assert recorded.tag == expected.tag && recorded.title == expected.title && recorded.notes == expected.notes
             assert !has_crossed_irreversible_boundary(s)
             let early = try release_step(mut s)
-            let .Err(refused) = early else { fail fault("Expected", "unpushed tags refused", "") }
+            let .Err(refused) = early else { fail clikit.fault("Expected", "unpushed tags refused", "") }
             let head = tgit(session_root(mut s)?, ["rev-parse", "HEAD"])?
             assert refused.message.starts_with("Cannot safely resume remote push: refs/tags/@fixture/") && refused.message.ends_with("@1.0.1 is not at $head")
             assert gh_calls(f).is_empty()
@@ -116,7 +116,7 @@ test "provider: resume completes a started release the provider confirms and ref
             assert resume_outcome(root, own) == "Cannot safely resume provider release $PUBLIC_PKG@1.0.1 | The provider does not confirm the previous creation; inspect the release manually"
             let _ = gh_calls(f)
             gh_answers(f, [gh_ready()[0].clone(), gh_ready()[1].clone(), (view.clone(), gh_release_answer(public, public.notes), "", 0), ("release create", "", "", 0)])?
-            let .Ok(result) = resume_run(root, own) else { fail fault("Expected", "a resumed release", resume_outcome(root, own)) }
+            let .Ok(result) = resume_run(root, own) else { fail clikit.fault("Expected", "a resumed release", resume_outcome(root, own)) }
             assert result.ledger.is_some()
             assert gh_calls(f) == ["--version", "auth status --hostname github.com", "$view --include", release_call(release_packages()[1])]
             assert load_active_ledger(root, own, false)?.is_none()
@@ -137,16 +137,16 @@ test "provider: resume reports a failed GitHub release as incomplete and a faile
             push_step(mut s)?
             gh_answers(f, [gh_ready()[0].clone(), gh_ready()[1].clone(), ("release create", "", "HTTP 502: Bad Gateway", 1)])?
             let failed = resume_run(root, own)
-            let .Err(failure) = failed else { fail fault("Expected", "a failed release", "") }
+            let .Err(failure) = failed else { fail clikit.fault("Expected", "a failed release", "") }
             assert failure.message == "Release incomplete after git provider release creation for $PUBLIC_PKG@1.0.1 began"
             assert failure.hint == "Local state preserved; run sis roll --resume to reconcile and continue."
             assert failure.causes[0].contains("HTTP 502: Bad Gateway")
-            let .Some(active) = load_active_ledger(root, own, false)? else { fail fault("Expected", "the active ledger", "") }
+            let .Some(active) = load_active_ledger(root, own, false)? else { fail clikit.fault("Expected", "the active ledger", "") }
             assert active.value.provider_releases[0].1.op.state is .Started
             let view = "api repos/acme/tools/releases/tags/$RELEASE_TAG_PATH"
             gh_answers(f, [gh_ready()[0].clone(), gh_ready()[1].clone(), (view.clone(), "", "connect failed", 1)])?
             let looked = resume_run(root, own)
-            let .Err(lookup) = looked else { fail fault("Expected", "a failed lookup", "") }
+            let .Err(lookup) = looked else { fail clikit.fault("Expected", "a failed lookup", "") }
             assert lookup.message == "Release incomplete after an external release operation began"
             assert lookup.causes[0] == "Failed to inspect release for $PUBLIC_PKG@1.0.1: Failed to fetch GitHub release \"$PUBLIC_PKG@1.0.1\" from acme/tools: gh api failed with exit code 1; check authentication and network connectivity"
         }
@@ -197,7 +197,7 @@ test "provider: resume checks the remote tags before releasing, not the advanced
             }
             let _ = tgit(remote, ["update-ref", "refs/tags/$PUBLIC_PKG@1.0.1", release.clone()])?
             gh_answers(f, [gh_ready()[0].clone(), gh_ready()[1].clone(), ("release create", "", "", 0)])?
-            let .Ok(_) = resume_run(root, own) else { fail fault("Expected", "a resumed release", resume_outcome(root, own)) }
+            let .Ok(_) = resume_run(root, own) else { fail clikit.fault("Expected", "a resumed release", resume_outcome(root, own)) }
             let calls = gh_calls(f)
             assert calls[calls.len() - 2] == release_call(release_packages()[0]) && calls[calls.len() - 1] == release_call(release_packages()[1])
             assert tgit(remote, ["rev-parse", "refs/heads/main"])? == advanced
@@ -230,7 +230,7 @@ test "provider: a failed GitLab release on resume reports an incomplete release"
                 assert gitlab_requests(g).is_empty()
                 gitlab_routes(g, [route("POST $GL_PROJECT/releases", 403, "Forbidden", "{\"message\":\"403 Forbidden\"}")])?
                 let refused = resume_run(root, own)
-                let .Err(failure) = refused else { fail fault("Expected", "a failed release", "") }
+                let .Err(failure) = refused else { fail clikit.fault("Expected", "a failed release", "") }
                 assert failure.tag == EXIT_TAG && failure.message == "Release incomplete after remote push began"
                 assert failure.causes[0] == "Failed to create release for $PUBLIC_PKG@1.0.1: GitLab API error: 403 Forbidden — {\"message\":\"403 Forbidden\"}"
                 assert gitlab_requests(g) == ["POST $GL_PROJECT/releases private-token=$FIXTURE_GITLAB_TOKEN ${quote_release_body(root)}"]
@@ -268,7 +268,7 @@ test "provider: preflight creates the client of the push destination only for pr
             assert provider_outcome(refused) == "Exit: GitHub CLI (gh) is not authenticated for github.com | Run: gh auth login --hostname github.com"
             gh_answers(f, gh_ready())?
             assert_push_destination(mut s, PreflightScope {})?
-            let .Some(p) = s.provider.clone() else { fail fault("Expected", "the provider client", "") }
+            let .Some(p) = s.provider.clone() else { fail clikit.fault("Expected", "the provider client", "") }
             assert p.info.owner == "acme" && p.info.repo == "tools"
             let _ = gh_calls(f)
             assert_push_destination(mut s, PreflightScope {})?

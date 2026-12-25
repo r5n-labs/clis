@@ -13,14 +13,14 @@ pub struct CreatedCommit {
 
 /// A failure of a step, worded as `runInContext` words it: `<context>: <git's stderr>`, or
 /// `<context>: Failed with exit code <n>` when git printed nothing on stderr.
-priv fn in_context(context: str, r: GitResult) -> Fault {
+priv fn in_context(context: str, r: GitResult) -> clikit.Fault {
     let stderr = js_trim(r.stderr)
     let exit = "Failed with exit code ${r.code}"
     let detail: str = if stderr.is_empty() { exit.clone() } else { stderr }
-    Fault { tag: "Error", message: "$context: $detail", hint: "", causes: [exit] }
+    clikit.Fault { tag: "Error", message: "$context: $detail", hint: "", causes: [exit] }
 }
 
-priv fn git_in_context(cwd: str, args: [str], context: str) -> str needs { std.sys.Fs, std.sys.Process, Child } fails { Fault } {
+priv fn git_in_context(cwd: str, args: [str], context: str) -> str needs { std.sys.Fs, std.sys.Process, Child } fails { clikit.Fault } {
     let r = git_run(cwd, args)?
     if !r.ok { fail in_context(context, r) }
     r.stdout
@@ -32,23 +32,23 @@ priv fn literal_pathspec(path: str) -> str {
 }
 
 /// The commit `HEAD` names.
-priv fn head_commit(root: str) -> str needs { std.sys.Fs, std.sys.Process, Child } fails { Fault } {
+priv fn head_commit(root: str) -> str needs { std.sys.Fs, std.sys.Process, Child } fails { clikit.Fault } {
     let commit = js_trim(git_in_context(root, ["rev-parse", "HEAD"], "Failed to resolve release commit")?)
-    if commit.is_empty() { fail fault("Error", "Release commit is empty", "") }
+    if commit.is_empty() { fail clikit.fault("Error", "Release commit is empty", "") }
     commit
 }
 
 /// The branch `HEAD` is on (`refs/heads/...`), or `.None` when it is detached.
-priv fn head_reference(root: str) -> Option<str> needs { std.sys.Fs, std.sys.Process, Child } fails { Fault } {
+priv fn head_reference(root: str) -> Option<str> needs { std.sys.Fs, std.sys.Process, Child } fails { clikit.Fault } {
     let r = git_run(root, ["symbolic-ref", "-q", "HEAD"])?
     if r.code == 1 { return .None }
-    if !r.ok { fail fault(EXIT_TAG, "Failed to resolve the current Git reference", "") }
+    if !r.ok { fail clikit.fault(EXIT_TAG, "Failed to resolve the current Git reference", "") }
     let reference = js_trim(r.stdout)
     if reference.is_empty() { .None } else { .Some(reference) }
 }
 
 /// The object `reference` names, or `.None` when it names nothing.
-priv fn resolve_ref(root: str, reference: str) -> Option<str> needs { std.sys.Fs, std.sys.Process, Child } fails { Fault } {
+priv fn resolve_ref(root: str, reference: str) -> Option<str> needs { std.sys.Fs, std.sys.Process, Child } fails { clikit.Fault } {
     let r = git_run(root, ["rev-parse", "--verify", reference.clone()])?
     if !r.ok { return .None }
     let oid = js_trim(r.stdout)
@@ -56,24 +56,24 @@ priv fn resolve_ref(root: str, reference: str) -> Option<str> needs { std.sys.Fs
 }
 
 /// Whether the repository holds the commit `oid`.
-priv fn has_commit(root: str, oid: str) -> bool needs { std.sys.Fs, std.sys.Process, Child } fails { Fault } {
+priv fn has_commit(root: str, oid: str) -> bool needs { std.sys.Fs, std.sys.Process, Child } fails { clikit.Fault } {
     git_run(root, ["cat-file", "-e", "$oid^{commit}"])?.ok
 }
 
-priv fn git_bytes(root: str, args: [str]) -> Vec<u8> needs { std.sys.Fs, std.sys.Process, Child } fails { Fault } {
+priv fn git_bytes(root: str, args: [str]) -> Vec<u8> needs { std.sys.Fs, std.sys.Process, Child } fails { clikit.Fault } {
     let cmd = child_command("git", args, root)
     let out = std.sys.run_bytes(cmd, GIT_OUTPUT_LIMIT) catch {
-        std.sys.IoError { kind, .. } => fail Fault { tag: GIT_TAG, message: "Could not run git ${join(args, " ")}: ${kind.message()}", hint: "Install git and make sure it is on PATH", causes: [kind.message()] },
+        std.sys.IoError { kind, .. } => fail clikit.Fault { tag: GIT_TAG, message: "Could not run git ${join(args, " ")}: ${kind.message()}", hint: "Install git and make sure it is on PATH", causes: [kind.message()] },
     }
     if exit_code(out.status) != 0 {
         let detail = js_trim(std.text.from_utf8_lossy(out.stderr))
-        fail Fault { tag: GIT_TAG, message: "git ${join(args, " ")} failed in $root: $detail", hint: "", causes: [detail] }
+        fail clikit.Fault { tag: GIT_TAG, message: "git ${join(args, " ")} failed in $root: $detail", hint: "", causes: [detail] }
     }
     out.stdout
 }
 
 /// A digest of everything uncommitted in `paths`: their status, staged and unstaged changes.
-priv fn owned_fingerprint(root: str, paths: [str]) -> str needs { std.sys.Fs, std.sys.Process, Child } fails { Fault } {
+priv fn owned_fingerprint(root: str, paths: [str]) -> str needs { std.sys.Fs, std.sys.Process, Child } fails { clikit.Fault } {
     let specs: Vec<str> = []
     for p in paths {
         specs.push(literal_pathspec(p))
@@ -106,37 +106,37 @@ priv fn is_escaping_path(path: str) -> bool {
 }
 
 /// `path` relative to `root` with `/` separators; refused when it is the root or outside it.
-priv fn normalize_owned_path(root: str, path: str) -> str fails { Fault } {
+priv fn normalize_owned_path(root: str, path: str) -> str fails { clikit.Fault } {
     let absolute = resolve_from(root, path)
     let relative = std.path.relative(std.path.normalize(root), absolute)
     if relative.is_empty() || relative == "." || is_escaping_path(relative) {
-        fail fault(EXIT_TAG, "Release-owned path is outside the repository: $path", "")
+        fail clikit.fault(EXIT_TAG, "Release-owned path is outside the repository: $path", "")
     }
     relative
 }
 
 /// Refuses owned paths that are symbolic links or that resolve outside the repository.
-priv fn validate_owned_paths(paths: [str], root: str) needs { std.sys.Fs } fails { Fault } {
+priv fn validate_owned_paths(paths: [str], root: str) needs { std.sys.Fs } fails { clikit.Fault } {
     let real_root = std.sys.Fs.resolve(root) catch {
-        std.sys.IoError { kind, .. } => fail fault("Error", "Failed to resolve $root: ${kind.message()}", ""),
+        std.sys.IoError { kind, .. } => fail clikit.fault("Error", "Failed to resolve $root: ${kind.message()}", ""),
     }
     for path in paths {
         let absolute = resolve_from(root, path)
         let found = try std.sys.Fs.lstat(absolute)
         let exists = found is .Ok(_)
-        if found is .Ok(st) && st.kind is .Symlink { fail fault(EXIT_TAG, "Release-owned path is a symbolic link: $path", "") }
+        if found is .Ok(st) && st.kind is .Symlink { fail clikit.fault(EXIT_TAG, "Release-owned path is a symbolic link: $path", "") }
         let existing: str = if exists { absolute.clone() } else { std.path.parent(absolute) ?? absolute }
         let present: bool = std.sys.Fs.exists(existing) ?? false
-        if !present { fail fault("Error", "Failed to resolve $existing: No such file or directory", "") }
+        if !present { fail clikit.fault("Error", "Failed to resolve $existing: No such file or directory", "") }
         let real = std.sys.Fs.resolve(existing) catch {
-            std.sys.IoError { kind, .. } => fail fault("Error", "Failed to resolve $existing: ${kind.message()}", ""),
+            std.sys.IoError { kind, .. } => fail clikit.fault("Error", "Failed to resolve $existing: ${kind.message()}", ""),
         }
-        if is_escaping_path(std.path.relative(real_root, real)) { fail fault(EXIT_TAG, "Release-owned path escapes the repository: $path", "") }
+        if is_escaping_path(std.path.relative(real_root, real)) { fail clikit.fault(EXIT_TAG, "Release-owned path escapes the repository: $path", "") }
     }
 }
 
 /// Takes the owned paths out of the index again.
-priv fn unstage_owned_paths(root: str, paths: [str]) needs { std.sys.Fs, std.sys.Process, Child } fails { Fault } {
+priv fn unstage_owned_paths(root: str, paths: [str]) needs { std.sys.Fs, std.sys.Process, Child } fails { clikit.Fault } {
     let args: Vec<str> = ["reset", "--quiet", "HEAD", "--"]
     for p in paths {
         args.push(literal_pathspec(p))
@@ -165,7 +165,7 @@ priv fn status_paths(output: str) -> Vec<str> {
 }
 
 /// The paths with uncommitted changes anywhere in the repository except `excluded`.
-priv fn list_uncommitted_sources(root: str, excluded: [str]) -> Vec<str> needs { std.sys.Fs, std.sys.Process, Child } fails { Fault } {
+priv fn list_uncommitted_sources(root: str, excluded: [str]) -> Vec<str> needs { std.sys.Fs, std.sys.Process, Child } fails { clikit.Fault } {
     let args: Vec<str> = ["status", "--porcelain=v1", "-z", "--untracked-files=all", "--ignore-submodules=none", "--", ":/"]
     for p in excluded {
         args.push(":(exclude,top,literal)$p")
@@ -175,12 +175,12 @@ priv fn list_uncommitted_sources(root: str, excluded: [str]) -> Vec<str> needs {
 
 /// Puts the release references back in one transaction: the branch (or `HEAD`) to the commit
 /// before the release, and each created tag deleted while it still names its target.
-priv fn update_rollback_refs(root: str, created: Option<CreatedCommit>, tags: [str], targets: [(str, str)]) needs { std.sys.Fs, std.sys.Process, Child } fails { Fault } {
+priv fn update_rollback_refs(root: str, created: Option<CreatedCommit>, tags: [str], targets: [(str, str)]) needs { std.sys.Fs, std.sys.Process, Child } fails { clikit.Fault } {
     let commands: Vec<str> = []
     if created is .Some(c) { commands.push("update ${c.reference ?? "HEAD"} ${c.base} ${c.oid}") }
     for tag in tags {
         let at = targets.find_index(|t| t.0 == tag)
-        let .Some(i) = at else { fail fault("Error", "Missing rollback target for release tag $tag", "") }
+        let .Some(i) = at else { fail clikit.fault("Error", "Missing rollback target for release tag $tag", "") }
         commands.push("delete refs/tags/$tag ${targets[i].1}")
     }
     if commands.is_empty() { return }
@@ -188,32 +188,32 @@ priv fn update_rollback_refs(root: str, created: Option<CreatedCommit>, tags: [s
     let cmd = child_command("git", ["update-ref", "--stdin"], root)
     let context = "Failed to atomically restore release refs"
     let child = std.sys.spawn_stdin(cmd) catch {
-        std.sys.IoError { kind, .. } => fail Fault { tag: "Error", message: "$context: ${kind.message()}", hint: "", causes: [kind.message()] },
+        std.sys.IoError { kind, .. } => fail clikit.Fault { tag: "Error", message: "$context: ${kind.message()}", hint: "", causes: [kind.message()] },
     }
     let wrote = try child.write_all(std.bytes.of_str(input))
     child.close_stdin()
     let out: std.sys.Output = std.sys.PipeChild.close(move child) catch {
-        std.sys.IoError { kind, .. } => fail Fault { tag: "Error", message: "$context: ${kind.message()}", hint: "", causes: [kind.message()] },
+        std.sys.IoError { kind, .. } => fail clikit.Fault { tag: "Error", message: "$context: ${kind.message()}", hint: "", causes: [kind.message()] },
     }
     let code = exit_code(out.status)
     if code != 0 {
         let detail = js_trim(out.stderr)
         let shown: str = if detail.is_empty() { "git update-ref exited with code $code" } else { detail }
-        fail Fault { tag: "Error", message: "$context: $shown", hint: "", causes: [shown.clone()] }
+        fail clikit.Fault { tag: "Error", message: "$context: $shown", hint: "", causes: [shown.clone()] }
     }
     if wrote is .Err(e) {
-        fail Fault { tag: "Error", message: "$context: ${e.kind.message()}", hint: "", causes: [e.kind.message()] }
+        fail clikit.Fault { tag: "Error", message: "$context: ${e.kind.message()}", hint: "", causes: [e.kind.message()] }
     }
 }
 
 /// The status of every source file of the release checkout, once the checkout is validated.
-priv fn publish_source_status(root: str) -> str needs { std.sys.Fs, std.sys.Process, Child } fails { Fault } {
+priv fn publish_source_status(root: str) -> str needs { std.sys.Fs, std.sys.Process, Child } fails { clikit.Fault } {
     validate_release_checkout(root)?
     git_in_context(root, ["status", "--porcelain=v1", "-z", "--untracked-files=all", "--ignore-submodules=none"], "Failed to inspect release source files")?
 }
 
 /// Refuses publishing while any source file differs from the release commit.
-priv fn validate_publish_sources(root: str) needs { std.sys.Fs, std.sys.Process, Child } fails { Fault } {
+priv fn validate_publish_sources(root: str) needs { std.sys.Fs, std.sys.Process, Child } fails { clikit.Fault } {
     if publish_source_status(root)?.is_empty() { return }
-    fail Fault { tag: EXIT_TAG, message: "Repository source files changed after the release commit", hint: "Commit or stash all source changes before preparing npm artifacts" }
+    fail clikit.Fault { tag: EXIT_TAG, message: "Repository source files changed after the release commit", hint: "Commit or stash all source changes before preparing npm artifacts" }
 }

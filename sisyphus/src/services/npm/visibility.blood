@@ -45,10 +45,10 @@ priv fn visibility_state_name(s: VisibilityState) -> str {
 }
 
 /// `release.npmVisibilityTimeout` as whole seconds; anything else is refused.
-priv fn resolve_npm_visibility_timeout(value: f64) -> u64 fails { Fault } {
+priv fn resolve_npm_visibility_timeout(value: f64) -> u64 fails { clikit.Fault } {
     let whole = value.floor() == value && value.abs() <= MAX_SAFE_NUMBER
     if whole && value >= 0.0 { return value.to_i64().to_u64() }
-    fail fault(EXIT_TAG, "Invalid release.npmVisibilityTimeout: ${js_number_text(value)}", "Use a whole number of seconds, or 0 to skip the registry visibility check")
+    fail clikit.fault(EXIT_TAG, "Invalid release.npmVisibilityTimeout: ${js_number_text(value)}", "Use a whole number of seconds, or 0 to skip the registry visibility check")
 }
 
 priv fn lookup_artifact(data: LedgerData, name: str) -> Option<Artifact> {
@@ -80,7 +80,7 @@ priv fn visibility_targets(root: str, data: LedgerData) -> Vec<VisibilityTarget>
 
 /// One `npm view` of `target`, bounded by the time left before `deadline_ns` but at least five
 /// seconds.
-priv fn probe_visibility(target: VisibilityTarget, deadline_ns: u64) -> (VisibilityState, Option<str>) needs { std.sys.Process, std.sys.Fs, std.sys.Clock, Child } fails { Fault } {
+priv fn probe_visibility(target: VisibilityTarget, deadline_ns: u64) -> (VisibilityState, Option<str>) needs { std.sys.Process, std.sys.Fs, std.sys.Clock, Child } fails { clikit.Fault } {
     let now = std.sys.Clock.now()
     let left_ms: u64 = if deadline_ns > now { (deadline_ns - now) / PROBE_NS_PER_MS } else { 0 }
     let timeout_ms: u64 = if left_ms > MIN_PROBE_TIMEOUT_MS { left_ms } else { MIN_PROBE_TIMEOUT_MS }
@@ -95,7 +95,7 @@ priv fn probe_visibility(target: VisibilityTarget, deadline_ns: u64) -> (Visibil
     let out: std.sys.Output = try { std.sys.Process.run_status(cmd)? } catch {
         std.sys.IoError { kind, .. } => {
             if kind is .TimedOut { return (.Pending, .None) }
-            fail fault(ERROR_TAG, "Could not run npm view ${target.name}@${target.version}: ${kind.message()}", "Install npm and make sure it is on PATH")
+            fail clikit.fault(ERROR_TAG, "Could not run npm view ${target.name}@${target.version}: ${kind.message()}", "Install npm and make sure it is on PATH")
         },
     }
     if out.timed_out || out.status is .Signal { .. } { return (.Pending, .None) }
@@ -113,7 +113,7 @@ priv fn probe_visibility(target: VisibilityTarget, deadline_ns: u64) -> (Visibil
 
 /// Probes every published package of `data` until each is visible, failed or mismatched, or
 /// until `timeout_seconds` pass, probing pending packages again every five seconds.
-priv fn await_npm_visibility(root: str, data: LedgerData, timeout_seconds: u64) -> VisibilityReport needs { std.sys.Process, std.sys.Fs, std.sys.Clock, Child } fails { Fault } {
+priv fn await_npm_visibility(root: str, data: LedgerData, timeout_seconds: u64) -> VisibilityReport needs { std.sys.Process, std.sys.Fs, std.sys.Clock, Child } fails { clikit.Fault } {
     let targets: Vec<VisibilityTarget> = if timeout_seconds > 0 { visibility_targets(root, data) } else { [] }
     if targets.is_empty() { return VisibilityReport {} }
     let deadline = std.sys.Clock.now() + timeout_seconds * PROBE_MS_PER_SECOND * PROBE_NS_PER_MS
@@ -151,7 +151,7 @@ priv fn describe_npm_visibility(results: [NpmVisibility], timeout_seconds: u64) 
         match r.state {
             .Visible => continue,
             .Mismatch => out.push("$spec on ${r.registry} does not match the integrity of the published artifact"),
-            .Error => out.push("$spec could not be checked on ${r.registry}: ${js_string_of(match r.detail { .Some(d) => .Some(jstr(d)), .None => .None })}"),
+            .Error => out.push("$spec could not be checked on ${r.registry}: ${js_string_of(match r.detail { .Some(d) => .Some(clikit.str_json(d)), .None => .None })}"),
             .Pending => out.push("$spec is not visible on ${r.registry} after ${timeout_seconds}s; npm may still be processing or holding it"),
         }
     }

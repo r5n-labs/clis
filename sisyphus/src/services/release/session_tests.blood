@@ -43,7 +43,7 @@ test "publish: refuses a release started outside the repository root" {
             assert step_outcome(try assert_running_from_repository_root(mut at_root)) == "ok"
             let nested = publish_session(std.path.join(root, PUBLIC_DIR), ReleaseOptions {}, BuildConfig {}, own)
             let r = try assert_running_from_repository_root(mut nested)
-            let .Err(f) = r else { fail fault("Expected", "a refusal", "") }
+            let .Err(f) = r else { fail clikit.fault("Expected", "a refusal", "") }
             assert f.tag == "NotRepositoryRoot"
             assert f.message == "Releases must run from the Git repository root ($root)"
             assert nested.root == .Some(root.clone())
@@ -68,7 +68,7 @@ test "publish: names the irreversible operation of an incomplete release" {
             }
             assert step_outcome(try require_ledger(s, "publish @fixture/public")) == "ok"
             assert !has_crossed_irreversible_boundary(s)
-            let failure = Fault { tag: "Error", message: "registry down" }
+            let failure = clikit.Fault { tag: "Error", message: "registry down" }
             let resumed = s.ledger.value.clone()
             resumed.npm = [(PUBLIC_PKG, Operation { state: .Started })]
             s.ledger.value = resumed
@@ -77,12 +77,12 @@ test "publish: names the irreversible operation of an incomplete release" {
             assert fallback.message == "Release incomplete after an external release operation began"
             assert fallback.hint == "Local state preserved; run sis roll --resume to reconcile and continue."
             assert fallback.causes == ["registry down"]
-            let nested = Fault { tag: "AggregateError", message: "The release push failed and the remote refs could not be inspected afterwards", causes: ["push refused", "inspection failed"] }
+            let nested = clikit.Fault { tag: "AggregateError", message: "The release push failed and the remote refs could not be inspected afterwards", causes: ["push refused", "inspection failed"] }
             assert incomplete_release_error(s, nested).causes == ["The release push failed and the remote refs could not be inspected afterwards", "push refused", "inspection failed"]
             cross_irreversible_boundary(mut s, "npm publication")
             cross_irreversible_boundary(mut s, "remote push")
             assert incomplete_release_error(s, failure).message == "Release incomplete after npm publication began"
-            let not_applied = Fault { tag: PUSH_NOT_APPLIED, message: "push refused", hint: "retry" }
+            let not_applied = clikit.Fault { tag: PUSH_NOT_APPLIED, message: "push refused", hint: "retry" }
             let passed = incomplete_release_error(s, not_applied)
             assert passed.tag == PUSH_NOT_APPLIED && passed.message == "push refused" && passed.hint == "retry"
             assert package_set_key(release_packages()) == "$PUBLIC_PKG\u{0}$PUBLIC_DIR/package.json\u{0}$PRIVATE_PKG\u{0}$PRIVATE_DIR/package.json"

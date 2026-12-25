@@ -98,8 +98,8 @@ priv fn plan_json(current: CurrentRelease, stones: [Stone]) -> std.json.Value {
     let packages = std.json.object()
     for p in current.packages {
         let release = std.json.object()
-        release.push("newVersion", jstr(p.1.new_version))
-        release.push("oldVersion", jstr(p.1.old_version))
+        release.push("newVersion", clikit.str_json(p.1.new_version))
+        release.push("oldVersion", clikit.str_json(p.1.old_version))
         packages.push(p.0, release.finish())
     }
     let sorted: Vec<Stone> = []
@@ -113,9 +113,9 @@ priv fn plan_json(current: CurrentRelease, stones: [Stone]) -> std.json.Value {
     }
     let doc = std.json.object()
     doc.push("packages", packages.finish())
-    doc.push("sourceHash", jstr(current.source_hash))
+    doc.push("sourceHash", clikit.str_json(current.source_hash))
     doc.push("stoneIds", jstrs(current.stone_ids))
-    doc.push("timestamp", jstr(current.timestamp))
+    doc.push("timestamp", clikit.str_json(current.timestamp))
     doc.push("stones", jlist(items))
     doc.finish()
 }

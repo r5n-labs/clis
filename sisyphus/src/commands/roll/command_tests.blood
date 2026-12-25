@@ -4,7 +4,7 @@ priv const ROLL_CONFIG: str = "{ \"release\": { \"npm\": false, \"push\": false,
 
 /// A repository at `root` with packages `a`, `b` (depending on `a`) and `c`, the config `config`
 /// and two pending stones, committed.
-priv fn roll_repo(root: str, config: str) needs { std.sys.Fs, std.sys.Process, Child } fails { Fault, std.sys.IoError } {
+priv fn roll_repo(root: str, config: str) needs { std.sys.Fs, std.sys.Process, Child } fails { clikit.Fault, std.sys.IoError } {
     let _ = version_repo(root, config)?
     put_cli_stone(root, "first", "feat: add things", ["a"], [], [])?
     put_cli_stone(root, "second", "fix: mend c", [], ["c"], [])?
@@ -13,7 +13,7 @@ priv fn roll_repo(root: str, config: str) needs { std.sys.Fs, std.sys.Process, C
 }
 
 /// Asserts that `sis <args>` in `root` exits and writes stdout as the TypeScript CLI does.
-priv fn assert_roll_parity(root: str, args: [str]) needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Stdio, Child } fails { Fault } {
+priv fn assert_roll_parity(root: str, args: [str]) needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Stdio, Child } fails { clikit.Fault } {
     let theirs = ts_sis(root, args)?
     let ours = sis(root, args)?
     if ours.code != theirs.code || ours.stdout != theirs.stdout { std.sys.Stdio.eprintln("${join(args, " ")}\nTypeScript: ${run_line(theirs)}\n     Blood: ${run_line(ours)}") }
@@ -89,13 +89,13 @@ test "cli: roll previews and refuses as TypeScript does" {
 priv fn comparable_report(r: GitResult) -> str {
     let doc = stdout_doc(r)
     let commit: str = if field(doc, "releaseCommit") is .Some(.Str { .. }) { "<commit>" } else { "" }
-    let normal = if commit.is_empty() { doc } else { with_path(doc, ["releaseCommit"], jstr(commit)) }
+    let normal = if commit.is_empty() { doc } else { with_path(doc, ["releaseCommit"], clikit.str_json(commit)) }
     std.json.encode(normal)
 }
 
 /// What a release left in `root`: the log subjects, the tags, the manifests, the changelogs, the
 /// stones and the commit `lastStone` names.
-priv fn release_state(root: str) -> str needs { std.sys.Fs, std.sys.Process, Child } fails { Fault, std.sys.IoError, std.Malformed } {
+priv fn release_state(root: str) -> str needs { std.sys.Fs, std.sys.Process, Child } fails { clikit.Fault, std.sys.IoError, std.Malformed } {
     let parts: Vec<str> = [tgit(root, ["log", "--format=%s"])?, tgit(root, ["tag", "--list"])?, tgit(root, ["status", "--porcelain"])?]
     for p in ["a", "b", "c"] {
         parts.push(std.sys.Fs.read_text("$root/packages/$p/package.json")?)

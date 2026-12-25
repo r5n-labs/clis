@@ -1,8 +1,8 @@
 namespace sisyphus
 
 /// The built executable under test, from `SIS_BIN`.
-priv fn sis_bin() -> str needs { std.sys.Env } fails { Fault } {
-    let .Some(bin) = std.sys.Env.var("SIS_BIN") else { fail fault("Error", "SIS_BIN is not set: run the tests through scripts/test.sh", "") }
+priv fn sis_bin() -> str needs { std.sys.Env } fails { clikit.Fault } {
+    let .Some(bin) = std.sys.Env.var("SIS_BIN") else { fail clikit.fault("Error", "SIS_BIN is not set: run the tests through scripts/test.sh", "") }
     bin
 }
 
@@ -15,12 +15,12 @@ priv fn cli_env(home: str) -> Vec<str> needs { std.sys.Env } {
 }
 
 /// Runs the built executable with `args` in `cwd` under the `Child` environment.
-priv fn sis(cwd: str, args: [str]) -> GitResult needs { std.sys.Fs, std.sys.Process, std.sys.Env, Child } fails { Fault } {
+priv fn sis(cwd: str, args: [str]) -> GitResult needs { std.sys.Fs, std.sys.Process, std.sys.Env, Child } fails { clikit.Fault } {
     command_run(sis_bin()?, args, cwd)?
 }
 
 /// Runs the TypeScript CLI of this checkout with `args` in `cwd` under the `Child` environment.
-priv fn ts_sis(cwd: str, args: [str]) -> GitResult needs { std.sys.Fs, std.sys.Process, std.sys.Env, Child } fails { Fault } {
+priv fn ts_sis(cwd: str, args: [str]) -> GitResult needs { std.sys.Fs, std.sys.Process, std.sys.Env, Child } fails { clikit.Fault } {
     let full: Vec<str> = ["--no-env-file", "--config=/dev/null", "${checkout_root()?}/packages/sisyphus/src/cli.ts"]
     for a in args {
         full.push(a.clone())
@@ -35,7 +35,7 @@ priv fn run_line(r: GitResult) -> str {
 
 /// The JSON document a run wrote to stdout, `null` when stdout holds anything else.
 priv fn stdout_doc(r: GitResult) -> std.json.Value {
-    doc_of(r.stdout)
+    clikit.doc_of(r.stdout)
 }
 
 /// The `error` object of a JSON-mode failure: `_tag`, `message`, `hint` (or `-`) and `exitCode`.
@@ -66,7 +66,7 @@ priv fn without_keys(v: std.json.Value, drop: [str]) -> str {
 
 /// A repository at `root` with workspace packages `a` and `b` (b depends on a), a Sisyphus
 /// config holding `config`, and one commit.
-priv fn cli_repo(root: str, config: str) needs { std.sys.Fs, std.sys.Process, Child } fails { Fault, std.sys.IoError } {
+priv fn cli_repo(root: str, config: str) needs { std.sys.Fs, std.sys.Process, Child } fails { clikit.Fault, std.sys.IoError } {
     std.sys.Fs.make_dir_all(root)?
     init_repo(root)?
     write_workspace(root, [("a", []), ("b", [("dependencies", "a")])])?
@@ -76,7 +76,7 @@ priv fn cli_repo(root: str, config: str) needs { std.sys.Fs, std.sys.Process, Ch
 }
 
 /// Writes a pending stone `id` with `message` and the packages of each bump into `root`.
-priv fn put_cli_stone(root: str, id: str, message: str, minor: [str], patch: [str], snapshot: [str]) needs { std.sys.Fs } fails { Fault } {
+priv fn put_cli_stone(root: str, id: str, message: str, minor: [str], patch: [str], snapshot: [str]) needs { std.sys.Fs } fails { clikit.Fault } {
     let config = load_config(root)?
     save_stone(root, config, Stone { id: id.clone(), message: message.clone(), minor: minor.to_vec(), patch: patch.to_vec(), snapshot: snapshot.to_vec() })?
 }

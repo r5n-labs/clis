@@ -39,7 +39,7 @@ priv fn sorted_lines(text: str) -> Vec<str> {
 
 /// Asserts that `sis check` and `sis check --json` in `root` print what the TypeScript CLI prints,
 /// up to the order of the packages.
-priv fn assert_check_matches(root: str) needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Stdio, Child } fails { Fault } {
+priv fn assert_check_matches(root: str) needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Stdio, Child } fails { clikit.Fault } {
     let theirs = ts_sis(root, ["check", "--json"])?
     let ours = sis(root, ["check", "--json"])?
     assert ours.code == theirs.code

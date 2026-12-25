@@ -130,7 +130,7 @@ pub struct LedgerData {
     pub provider_releases: Vec<(str, ProviderReleaseOperation)> = []
 }
 
-priv fn invalid_at(path: str, detail: str) -> Fault {
+priv fn invalid_at(path: str, detail: str) -> clikit.Fault {
     ledger_fault("Invalid release ledger at $path: $detail")
 }
 
@@ -200,13 +200,13 @@ priv fn js_string_of(value: Option<std.json.Value>) -> str {
     }
 }
 
-priv fn expect_object(value: Option<std.json.Value>, path: str) -> Vec<(str, std.json.Value)> fails { Fault } {
+priv fn expect_object(value: Option<std.json.Value>, path: str) -> Vec<(str, std.json.Value)> fails { clikit.Fault } {
     let .Some(v) = value else { fail invalid_at(path, "must be an object") }
     if !is_object(v) { fail invalid_at(path, "must be an object") }
     js_members(v)
 }
 
-priv fn expect_keys(object: [(str, std.json.Value)], required: [str], optional: [str], path: str) fails { Fault } {
+priv fn expect_keys(object: [(str, std.json.Value)], required: [str], optional: [str], path: str) fails { clikit.Fault } {
     for key in required {
         if !has_member(object, key) { fail invalid_at(path, "missing required key $key") }
     }
@@ -215,7 +215,7 @@ priv fn expect_keys(object: [(str, std.json.Value)], required: [str], optional: 
     }
 }
 
-priv fn expect_string(value: Option<std.json.Value>, path: str) -> str fails { Fault } {
+priv fn expect_string(value: Option<std.json.Value>, path: str) -> str fails { clikit.Fault } {
     let .Some(v) = value else { fail invalid_at(path, "must be a string") }
     match v {
         .Str(s) => s.clone(),
@@ -223,13 +223,13 @@ priv fn expect_string(value: Option<std.json.Value>, path: str) -> str fails { F
     }
 }
 
-priv fn expect_non_empty(value: Option<std.json.Value>, path: str) -> str fails { Fault } {
+priv fn expect_non_empty(value: Option<std.json.Value>, path: str) -> str fails { clikit.Fault } {
     let s = expect_string(value, path)?
     if js_trim(s).is_empty() { fail invalid_at(path, "must be nonempty") }
     s
 }
 
-priv fn expect_boolean(value: Option<std.json.Value>, path: str) -> bool fails { Fault } {
+priv fn expect_boolean(value: Option<std.json.Value>, path: str) -> bool fails { clikit.Fault } {
     let .Some(v) = value else { fail invalid_at(path, "must be a boolean") }
     match v {
         .Bool(b) => b,
@@ -255,7 +255,7 @@ priv fn is_release_id(id: str) -> bool {
     true
 }
 
-priv fn validate_release_id(value: Option<std.json.Value>, path: str) -> str fails { Fault } {
+priv fn validate_release_id(value: Option<std.json.Value>, path: str) -> str fails { clikit.Fault } {
     let id = expect_non_empty(value, path)?
     if !is_release_id(id) { fail invalid_at(path, "invalid release ID $id") }
     id
@@ -270,13 +270,13 @@ priv fn is_full_oid(oid: str) -> bool {
     true
 }
 
-priv fn expect_git_oid(value: Option<std.json.Value>, path: str) -> str fails { Fault } {
+priv fn expect_git_oid(value: Option<std.json.Value>, path: str) -> str fails { clikit.Fault } {
     let oid = expect_non_empty(value, path)?
     if !is_full_oid(oid) { fail invalid_at(path, "must be a full 40- or 64-character git object ID") }
     oid
 }
 
-priv fn expect_timestamp(value: Option<std.json.Value>, path: str) -> str fails { Fault } {
+priv fn expect_timestamp(value: Option<std.json.Value>, path: str) -> str fails { clikit.Fault } {
     let t = expect_non_empty(value, path)?
     if !is_canonical_timestamp(t) { fail invalid_at(path, "must be a canonical ISO timestamp") }
     t
@@ -317,13 +317,13 @@ priv fn is_exact_ref(r: str) -> bool {
     true
 }
 
-priv fn parse_exact_ref(value: Option<std.json.Value>, path: str) -> str fails { Fault } {
+priv fn parse_exact_ref(value: Option<std.json.Value>, path: str) -> str fails { clikit.Fault } {
     let r = expect_non_empty(value, path)?
     if !is_exact_ref(r) { fail invalid_at(path, "must be an exact full git ref") }
     r
 }
 
-priv fn parse_index(value: Option<std.json.Value>, names: [str], path: str, label: str) -> u64 fails { Fault } {
+priv fn parse_index(value: Option<std.json.Value>, names: [str], path: str, label: str) -> u64 fails { clikit.Fault } {
     let text: Option<str> = match value {
         .Some(.Str(s)) => .Some(s.clone()),
         _ => .None,
@@ -334,7 +334,7 @@ priv fn parse_index(value: Option<std.json.Value>, names: [str], path: str, labe
     fail invalid_at(path, "unknown $label ${js_string_of(value)}")
 }
 
-priv fn parse_non_empty_strings(value: Option<std.json.Value>, path: str) -> Vec<str> fails { Fault } {
+priv fn parse_non_empty_strings(value: Option<std.json.Value>, path: str) -> Vec<str> fails { clikit.Fault } {
     let .Some(.List { items }) = value else { fail invalid_at(path, "must be an array") }
     let out: Vec<str> = []
     for i in 0..items.len() {
@@ -393,7 +393,7 @@ priv fn next_timestamp(previous: str) -> str needs { std.sys.Clock } {
 
 // ---- parsing
 
-priv fn parse_options(value: Option<std.json.Value>, path: str) -> LedgerOptions fails { Fault } {
+priv fn parse_options(value: Option<std.json.Value>, path: str) -> LedgerOptions fails { clikit.Fault } {
     let o = expect_object(value, path)?
     expect_keys(o, OPTION_KEYS, [], path)?
     let changelog = expect_boolean(member(o, "changelog"), "$path.changelog")?
@@ -407,7 +407,7 @@ priv fn parse_options(value: Option<std.json.Value>, path: str) -> LedgerOptions
     LedgerOptions { changelog, create_release, npm, npm_tag, publish_only, push, tags }
 }
 
-priv fn parse_package(value: Option<std.json.Value>, path: str) -> LedgerPackage fails { Fault } {
+priv fn parse_package(value: Option<std.json.Value>, path: str) -> LedgerPackage fails { clikit.Fault } {
     let o = expect_object(value, path)?
     expect_keys(o, PACKAGE_KEYS, ["releasedBy"], path)?
     let file = expect_non_empty(member(o, "file"), "$path.file")?
@@ -422,7 +422,7 @@ priv fn parse_package(value: Option<std.json.Value>, path: str) -> LedgerPackage
 
 /// Refuses a package whose `releasedBy` names no launcher: another package of the release at the
 /// same versions that is not itself released by one.
-priv fn validate_released_by(packages: [LedgerPackage]) fails { Fault } {
+priv fn validate_released_by(packages: [LedgerPackage]) fails { clikit.Fault } {
     for i in 0..packages.len() {
         let pkg = packages[i].clone()
         let .Some(by) = pkg.released_by else { continue }
@@ -434,7 +434,7 @@ priv fn validate_released_by(packages: [LedgerPackage]) fails { Fault } {
     }
 }
 
-priv fn parse_packages(value: Option<std.json.Value>, root: str) -> Vec<LedgerPackage> fails { Fault } {
+priv fn parse_packages(value: Option<std.json.Value>, root: str) -> Vec<LedgerPackage> fails { clikit.Fault } {
     let .Some(items) = list_items(value) else { fail invalid_at("packages", "must be a nonempty array") }
     if items.is_empty() { fail invalid_at("packages", "must be a nonempty array") }
     let names: std.Set<str> = std.Set.new()
@@ -466,14 +466,14 @@ priv fn expected_release_tags(packages: [LedgerPackage], options: LedgerOptions)
     utf16_sorted(tags)
 }
 
-priv fn parse_release_tags(value: Option<std.json.Value>, packages: [LedgerPackage], options: LedgerOptions) -> Vec<str> fails { Fault } {
+priv fn parse_release_tags(value: Option<std.json.Value>, packages: [LedgerPackage], options: LedgerOptions) -> Vec<str> fails { clikit.Fault } {
     let .Some(items) = list_items(value) else { fail invalid_at("releaseTags", "must be an array") }
     let tags: Vec<str> = []
     let seen: std.Set<str> = std.Set.new()
     let duplicate = false
     for i in 0..items.len() {
         let tag = expect_non_empty(.Some(items[i].clone()), "releaseTags[$i]")?
-        let _ = parse_exact_ref(.Some(jstr("refs/tags/$tag")), "releaseTags[$i]")?
+        let _ = parse_exact_ref(.Some(clikit.str_json("refs/tags/$tag")), "releaseTags[$i]")?
         if seen.contains_str(tag) { duplicate = true }
         seen.insert(tag.clone())
         tags.push(tag)
@@ -483,7 +483,7 @@ priv fn parse_release_tags(value: Option<std.json.Value>, packages: [LedgerPacka
     tags
 }
 
-priv fn parse_commits(value: Option<std.json.Value>, path: str) -> std.json.Value fails { Fault } {
+priv fn parse_commits(value: Option<std.json.Value>, path: str) -> std.json.Value fails { clikit.Fault } {
     let .Some(items) = list_items(value) else { fail invalid_at(path, "must be an array") }
     let out: Vec<std.json.Value> = []
     for i in 0..items.len() {
@@ -491,27 +491,27 @@ priv fn parse_commits(value: Option<std.json.Value>, path: str) -> std.json.Valu
         let o = expect_object(.Some(items[i].clone()), at)?
         expect_keys(o, COMMIT_KEYS, COMMIT_OPTIONAL_KEYS, at)?
         let c = std.json.object()
-        c.push("hash", jstr(expect_non_empty(member(o, "hash"), "$at.hash")?))
-        c.push("message", jstr(expect_non_empty(member(o, "message"), "$at.message")?))
+        c.push("hash", clikit.str_json(expect_non_empty(member(o, "hash"), "$at.hash")?))
+        c.push("message", clikit.str_json(expect_non_empty(member(o, "message"), "$at.message")?))
         c.push("packages", jstrs(parse_non_empty_strings(member(o, "packages"), "$at.packages")?))
-        c.push("subject", jstr(expect_non_empty(member(o, "subject"), "$at.subject")?))
-        c.push("type", jstr(expect_non_empty(member(o, "type"), "$at.type")?))
-        if has_member(o, "body") { c.push("body", jstr(expect_string(member(o, "body"), "$at.body")?)) }
-        if has_member(o, "scope") { c.push("scope", jstr(expect_non_empty(member(o, "scope"), "$at.scope")?)) }
+        c.push("subject", clikit.str_json(expect_non_empty(member(o, "subject"), "$at.subject")?))
+        c.push("type", clikit.str_json(expect_non_empty(member(o, "type"), "$at.type")?))
+        if has_member(o, "body") { c.push("body", clikit.str_json(expect_string(member(o, "body"), "$at.body")?)) }
+        if has_member(o, "scope") { c.push("scope", clikit.str_json(expect_non_empty(member(o, "scope"), "$at.scope")?)) }
         out.push(c.finish())
     }
     jlist(out)
 }
 
 /// A stone as `parseStone` keeps it, its keys in that order.
-priv fn parse_ledger_stone(value: Option<std.json.Value>, path: str) -> std.json.Value fails { Fault } {
+priv fn parse_ledger_stone(value: Option<std.json.Value>, path: str) -> std.json.Value fails { clikit.Fault } {
     let o = expect_object(value, path)?
     expect_keys(o, ["id", "message"], STONE_OPTIONAL_KEYS, path)?
     let s = std.json.object()
-    s.push("id", jstr(expect_non_empty(member(o, "id"), "$path.id")?))
-    s.push("message", jstr(expect_non_empty(member(o, "message"), "$path.message")?))
-    if has_member(o, "tag") { s.push("tag", jstr(expect_non_empty(member(o, "tag"), "$path.tag")?)) }
-    if has_member(o, "description") { s.push("description", jstr(expect_string(member(o, "description"), "$path.description")?)) }
+    s.push("id", clikit.str_json(expect_non_empty(member(o, "id"), "$path.id")?))
+    s.push("message", clikit.str_json(expect_non_empty(member(o, "message"), "$path.message")?))
+    if has_member(o, "tag") { s.push("tag", clikit.str_json(expect_non_empty(member(o, "tag"), "$path.tag")?)) }
+    if has_member(o, "description") { s.push("description", clikit.str_json(expect_string(member(o, "description"), "$path.description")?)) }
     if has_member(o, "commits") { s.push("commits", parse_commits(member(o, "commits"), "$path.commits")?) }
     for key in STONE_BUMP_KEYS {
         if has_member(o, key) { s.push(key, jstrs(parse_non_empty_strings(member(o, key), "$path.$key")?)) }
@@ -519,7 +519,7 @@ priv fn parse_ledger_stone(value: Option<std.json.Value>, path: str) -> std.json
     s.finish()
 }
 
-priv fn parse_stones(value: Option<std.json.Value>) -> Vec<std.json.Value> fails { Fault } {
+priv fn parse_stones(value: Option<std.json.Value>) -> Vec<std.json.Value> fails { clikit.Fault } {
     let .Some(items) = list_items(value) else { fail invalid_at("stones", "must be an array") }
     let ids: std.Set<str> = std.Set.new()
     let out: Vec<std.json.Value> = []
@@ -543,7 +543,7 @@ priv fn ledger_package(packages: [LedgerPackage], name: str) -> Option<LedgerPac
     .Some(packages[i].clone())
 }
 
-priv fn parse_artifacts(value: Option<std.json.Value>, packages: [LedgerPackage], id: str) -> Vec<(str, Artifact)> fails { Fault } {
+priv fn parse_artifacts(value: Option<std.json.Value>, packages: [LedgerPackage], id: str) -> Vec<(str, Artifact)> fails { clikit.Fault } {
     let o = expect_object(value, "artifacts")?
     let out: Vec<(str, Artifact)> = []
     for m in o {
@@ -564,7 +564,7 @@ priv fn parse_artifacts(value: Option<std.json.Value>, packages: [LedgerPackage]
     out
 }
 
-priv fn parse_operation(o: [(str, std.json.Value)], path: str, metadata: [str]) -> Operation fails { Fault } {
+priv fn parse_operation(o: [(str, std.json.Value)], path: str, metadata: [str]) -> Operation fails { clikit.Fault } {
     let required: Vec<str> = ["state"]
     for k in metadata {
         required.push(k.clone())
@@ -585,7 +585,7 @@ priv fn parse_operation(o: [(str, std.json.Value)], path: str, metadata: [str]) 
     Operation { state, started_at, completed_at }
 }
 
-priv fn validate_window(op: Operation, created_at: str, updated_at: str, path: str) fails { Fault } {
+priv fn validate_window(op: Operation, created_at: str, updated_at: str, path: str) fails { clikit.Fault } {
     if op.state is .Pending { return }
     if op.started_at < created_at || op.started_at > updated_at { fail invalid_at("$path.startedAt", "must be between createdAt and updatedAt") }
     if op.state is .Completed {
@@ -605,7 +605,7 @@ priv fn credential_free_http_url(value: str) -> Option<str> {
 }
 
 /// `value` checked and normalised as a registry URL, as `normalizeRegistryUrl` does.
-priv fn normalize_registry_url(value: Option<std.json.Value>, path: str) -> str fails { Fault } {
+priv fn normalize_registry_url(value: Option<std.json.Value>, path: str) -> str fails { clikit.Fault } {
     let registry = expect_non_empty(value, path)?
     let parsed = try std.url.parse(registry)
     if parsed is .Err(_) { fail invalid_at(path, "must be an absolute HTTP or HTTPS URL") }
@@ -613,7 +613,7 @@ priv fn normalize_registry_url(value: Option<std.json.Value>, path: str) -> str 
     href
 }
 
-priv fn parse_destination(value: Option<std.json.Value>, path: str) -> RemoteDestination fails { Fault } {
+priv fn parse_destination(value: Option<std.json.Value>, path: str) -> RemoteDestination fails { clikit.Fault } {
     let o = expect_object(value, path)?
     expect_keys(o, ["canonicalUrl"], ["owner", "provider", "repo"], path)?
     let canonical_url = expect_non_empty(member(o, "canonicalUrl"), "$path.canonicalUrl")?
@@ -639,7 +639,7 @@ priv fn parse_destination(value: Option<std.json.Value>, path: str) -> RemoteDes
 }
 
 /// The destination, remote and refs of a push as `parsePushConfiguration` checks them.
-priv fn parse_push_configuration(o: [(str, std.json.Value)], path: str) -> (RemoteDestination, str, Vec<PushRef>) fails { Fault } {
+priv fn parse_push_configuration(o: [(str, std.json.Value)], path: str) -> (RemoteDestination, str, Vec<PushRef>) fails { clikit.Fault } {
     let destination = parse_destination(member(o, "destination"), "$path.destination")?
     let remote = expect_non_empty(member(o, "remote"), "$path.remote")?
     if !is_remote_name(remote) { fail invalid_at("$path.remote", "must be a git remote name, not a URL or credential-bearing value") }
@@ -666,14 +666,14 @@ priv fn parse_push_configuration(o: [(str, std.json.Value)], path: str) -> (Remo
 }
 
 /// The tag, title and notes of a provider release as `parseProviderRelease` checks them.
-priv fn parse_provider_release(o: [(str, std.json.Value)], path: str) -> ProviderRelease fails { Fault } {
+priv fn parse_provider_release(o: [(str, std.json.Value)], path: str) -> ProviderRelease fails { clikit.Fault } {
     let notes = expect_string(member(o, "notes"), "$path.notes")?
     let tag = expect_non_empty(member(o, "tag"), "$path.tag")?
     let title = expect_non_empty(member(o, "title"), "$path.title")?
     ProviderRelease { tag, title, notes }
 }
 
-priv fn parse_operations(value: Option<std.json.Value>, data: LedgerData) -> LedgerData fails { Fault } {
+priv fn parse_operations(value: Option<std.json.Value>, data: LedgerData) -> LedgerData fails { clikit.Fault } {
     let o = expect_object(value, "operations")?
     expect_keys(o, ["npm", "npmRegistries", "providerReleases"], ["push"], "operations")?
     let out = data.clone()
@@ -722,7 +722,7 @@ priv fn parse_operations(value: Option<std.json.Value>, data: LedgerData) -> Led
 
 /// The ledger document `value` validated as `parseLedgerData` validates it; `root` is the
 /// repository root package files must resolve inside.
-priv fn parse_ledger_data(value: std.json.Value, root: str) -> LedgerData fails { Fault } {
+priv fn parse_ledger_data(value: std.json.Value, root: str) -> LedgerData fails { clikit.Fault } {
     let o = expect_object(.Some(value.clone()), "root")?
     expect_keys(o, ROOT_KEYS, ROOT_OPTIONAL_KEYS, "root")?
     let schema = member(o, "schemaVersion")
@@ -755,12 +755,12 @@ priv fn parse_ledger_data(value: std.json.Value, root: str) -> LedgerData fails 
 
 // ---- rules
 
-priv fn completion_fault(id: str, detail: str) -> Fault {
+priv fn completion_fault(id: str, detail: str) -> clikit.Fault {
     ledger_fault("Cannot complete release $id: $detail")
 }
 
 /// Refuses a ledger that cannot be completed yet, as `assertCompletionReady` does.
-priv fn assert_completion_ready(data: LedgerData) fails { Fault } {
+priv fn assert_completion_ready(data: LedgerData) fails { clikit.Fault } {
     if !data.tags_ready { fail completion_fault(data.id, "local release tags are not ready") }
     for e in data.npm {
         let name = e.0
@@ -781,7 +781,7 @@ priv fn assert_completion_ready(data: LedgerData) fails { Fault } {
 }
 
 /// `op` moved to `state` at `timestamp`, as `transitionOperation` allows it.
-priv fn transition(op: Operation, state: OpState, timestamp: str) -> Operation fails { Fault } {
+priv fn transition(op: Operation, state: OpState, timestamp: str) -> Operation fails { clikit.Fault } {
     if state_name(op.state) == state_name(state) { return op.clone() }
     if op.state is .Pending && state is .Started { return Operation { state, started_at: timestamp.clone() } }
     if op.state is .Started && state is .Completed { return Operation { state, started_at: op.started_at.clone(), completed_at: timestamp.clone() } }
@@ -799,9 +799,9 @@ priv fn has_external_progress(data: LedgerData) -> bool {
 
 priv fn op_members(op: Operation) -> Vec<(str, std.json.Value)> {
     match op.state {
-        .Pending => [("state", jstr("pending"))],
-        .Started => [("startedAt", jstr(op.started_at)), ("state", jstr("started"))],
-        .Completed => [("completedAt", jstr(op.completed_at)), ("startedAt", jstr(op.started_at)), ("state", jstr("completed"))],
+        .Pending => [("state", clikit.str_json("pending"))],
+        .Started => [("startedAt", clikit.str_json(op.started_at)), ("state", clikit.str_json("started"))],
+        .Completed => [("completedAt", clikit.str_json(op.completed_at)), ("startedAt", clikit.str_json(op.started_at)), ("state", clikit.str_json("completed"))],
     }
 }
 
@@ -818,24 +818,24 @@ priv fn record(pairs: Vec<(str, std.json.Value)>) -> std.json.Value {
 }
 
 priv fn options_json(o: LedgerOptions) -> std.json.Value {
-    from_members([("changelog", jbool(o.changelog)), ("createRelease", jbool(o.create_release)), ("dryRun", jbool(false)), ("npm", jbool(o.npm)), ("npmTag", jstr(o.npm_tag)), ("publishOnly", jbool(o.publish_only)), ("push", jbool(o.push)), ("tags", jbool(o.tags))])
+    from_members([("changelog", jbool(o.changelog)), ("createRelease", jbool(o.create_release)), ("dryRun", jbool(false)), ("npm", jbool(o.npm)), ("npmTag", clikit.str_json(o.npm_tag)), ("publishOnly", jbool(o.publish_only)), ("push", jbool(o.push)), ("tags", jbool(o.tags))])
 }
 
 priv fn package_json(p: LedgerPackage) -> std.json.Value {
-    let pairs: Vec<(str, std.json.Value)> = [("file", jstr(p.file)), ("isPrivate", jbool(p.is_private)), ("name", jstr(p.name)), ("newVersion", jstr(p.new_version)), ("oldVersion", jstr(p.old_version))]
-    if p.released_by is .Some(by) { pairs.push(("releasedBy", jstr(by))) }
+    let pairs: Vec<(str, std.json.Value)> = [("file", clikit.str_json(p.file)), ("isPrivate", jbool(p.is_private)), ("name", clikit.str_json(p.name)), ("newVersion", clikit.str_json(p.new_version)), ("oldVersion", clikit.str_json(p.old_version))]
+    if p.released_by is .Some(by) { pairs.push(("releasedBy", clikit.str_json(by))) }
     from_members(pairs)
 }
 
 priv fn destination_json(d: RemoteDestination) -> std.json.Value {
-    let .Some(provider) = d.provider else { return from_members([("canonicalUrl", jstr(d.canonical_url))]) }
-    from_members([("canonicalUrl", jstr(d.canonical_url)), ("owner", jstr(d.owner)), ("provider", jstr(provider)), ("repo", jstr(d.repo))])
+    let .Some(provider) = d.provider else { return from_members([("canonicalUrl", clikit.str_json(d.canonical_url))]) }
+    from_members([("canonicalUrl", clikit.str_json(d.canonical_url)), ("owner", clikit.str_json(d.owner)), ("provider", clikit.str_json(provider)), ("repo", clikit.str_json(d.repo))])
 }
 
 priv fn refs_json(refs: [PushRef]) -> std.json.Value {
     let items: Vec<std.json.Value> = []
     for r in refs {
-        items.push(from_members([("destination", jstr(r.destination)), ("oid", jstr(r.oid)), ("source", jstr(r.source))]))
+        items.push(from_members([("destination", clikit.str_json(r.destination)), ("oid", clikit.str_json(r.oid)), ("source", clikit.str_json(r.source))]))
     }
     jlist(items)
 }
@@ -844,7 +844,7 @@ priv fn refs_json(refs: [PushRef]) -> std.json.Value {
 priv fn ledger_doc(data: LedgerData) -> std.json.Value {
     let artifacts: Vec<(str, std.json.Value)> = []
     for a in data.artifacts {
-        artifacts.push((a.0.clone(), from_members([("integrity", jstr(a.1.integrity)), ("path", jstr(a.1.path))])))
+        artifacts.push((a.0.clone(), from_members([("integrity", clikit.str_json(a.1.integrity)), ("path", clikit.str_json(a.1.path))])))
     }
     let npm: Vec<(str, std.json.Value)> = []
     for e in data.npm {
@@ -852,15 +852,15 @@ priv fn ledger_doc(data: LedgerData) -> std.json.Value {
     }
     let registries: Vec<(str, std.json.Value)> = []
     for r in data.npm_registries {
-        registries.push((r.0.clone(), jstr(r.1)))
+        registries.push((r.0.clone(), clikit.str_json(r.1)))
     }
     let providers: Vec<(str, std.json.Value)> = []
     for e in data.provider_releases {
-        providers.push((e.0.clone(), with_op([("notes", jstr(e.1.release.notes)), ("tag", jstr(e.1.release.tag)), ("title", jstr(e.1.release.title))], e.1.op)))
+        providers.push((e.0.clone(), with_op([("notes", clikit.str_json(e.1.release.notes)), ("tag", clikit.str_json(e.1.release.tag)), ("title", clikit.str_json(e.1.release.title))], e.1.op)))
     }
     let operations: Vec<(str, std.json.Value)> = [("npm", record(npm)), ("npmRegistries", record(registries)), ("providerReleases", record(providers))]
     if data.push is .Some(p) {
-        operations.push(("push", with_op([("destination", destination_json(p.destination)), ("refs", refs_json(p.refs)), ("remote", jstr(p.remote))], p.op)))
+        operations.push(("push", with_op([("destination", destination_json(p.destination)), ("refs", refs_json(p.refs)), ("remote", clikit.str_json(p.remote))], p.op)))
     }
     let packages: Vec<std.json.Value> = []
     for p in data.packages {
@@ -869,21 +869,21 @@ priv fn ledger_doc(data: LedgerData) -> std.json.Value {
     let stones: Vec<std.json.Value> = data.stones.clone()
     let root: Vec<(str, std.json.Value)> = [
         ("artifacts", record(artifacts)),
-        ("baseCommit", jstr(data.base_commit)),
-        ("createdAt", jstr(data.created_at)),
-        ("id", jstr(data.id)),
+        ("baseCommit", clikit.str_json(data.base_commit)),
+        ("createdAt", clikit.str_json(data.created_at)),
+        ("id", clikit.str_json(data.id)),
         ("operations", from_members(operations)),
         ("options", options_json(data.options)),
         ("packages", jlist(packages)),
-        ("phase", jstr(phase_name(data.phase))),
+        ("phase", clikit.str_json(phase_name(data.phase))),
         ("releaseTags", jstrs(data.release_tags)),
         ("schemaVersion", std.json.Value.from_u64(LEDGER_SCHEMA_VERSION)),
         ("stones", jlist(stones)),
         ("tagsReady", jbool(data.tags_ready)),
-        ("updatedAt", jstr(data.updated_at)),
+        ("updatedAt", clikit.str_json(data.updated_at)),
     ]
-    if data.expected_release_tree is .Some(t) { root.push(("expectedReleaseTree", jstr(t))) }
-    if data.release_commit is .Some(c) { root.push(("releaseCommit", jstr(c))) }
+    if data.expected_release_tree is .Some(t) { root.push(("expectedReleaseTree", clikit.str_json(t))) }
+    if data.release_commit is .Some(c) { root.push(("releaseCommit", clikit.str_json(c))) }
     from_members(root)
 }
 

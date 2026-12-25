@@ -2,14 +2,14 @@ namespace sisyphus
 
 /// The analysis fixture: `@fixture/foo`, and `@fixture/bar` depending on it when `linked`, both
 /// committed; returns the base commit. A later `fix:` commit touches both packages.
-priv fn analysis_fixture(root: str, linked: bool) -> str needs { std.sys.Fs, std.sys.Process, Child } fails { Fault } {
+priv fn analysis_fixture(root: str, linked: bool) -> str needs { std.sys.Fs, std.sys.Process, Child } fails { clikit.Fault } {
     let bar_deps: Vec<(str, str)> = if linked { [("dependencies", "@fixture/foo")] } else { [] }
     try {
         write_workspace(root, [("@fixture/foo", []), ("@fixture/bar", bar_deps)])?
         put("$root/packages/foo/src/index.ts", "export const foo = 1;\n")?
         put("$root/packages/bar/src/index.ts", "export const bar = 1;\n")?
     } catch {
-        std.sys.IoError { kind, .. } => fail fault("Fixture", kind.message(), ""),
+        std.sys.IoError { kind, .. } => fail clikit.fault("Fixture", kind.message(), ""),
     }
     init_repo(root)?
     let _ = tgit(root, ["add", "package.json", "packages"])?
@@ -19,24 +19,24 @@ priv fn analysis_fixture(root: str, linked: bool) -> str needs { std.sys.Fs, std
     base
 }
 
-priv fn change_both(root: str, n: str, message: str) needs { std.sys.Fs, std.sys.Process, Child } fails { Fault } {
+priv fn change_both(root: str, n: str, message: str) needs { std.sys.Fs, std.sys.Process, Child } fails { clikit.Fault } {
     try {
         put("$root/packages/foo/src/index.ts", "export const foo = $n;\n")?
         put("$root/packages/bar/src/index.ts", "export const bar = $n;\n")?
     } catch {
-        std.sys.IoError { kind, .. } => fail fault("Fixture", kind.message(), ""),
+        std.sys.IoError { kind, .. } => fail clikit.fault("Fixture", kind.message(), ""),
     }
     let _ = tgit(root, ["add", "packages"])?
     let _ = tgit(root, ["commit", "-q", "-m", message.clone()])?
 }
 
-priv fn change_foo(root: str, n: str) needs { std.sys.Fs } fails { Fault } {
+priv fn change_foo(root: str, n: str) needs { std.sys.Fs } fails { clikit.Fault } {
     try { put("$root/packages/foo/src/index.ts", "export const foo = $n;\n")? } catch {
-        std.sys.IoError { kind, .. } => fail fault("Fixture", kind.message(), ""),
+        std.sys.IoError { kind, .. } => fail clikit.fault("Fixture", kind.message(), ""),
     }
 }
 
-priv fn config_since(root: str, base: str) -> Config needs { std.sys.Fs } fails { Fault } {
+priv fn config_since(root: str, base: str) -> Config needs { std.sys.Fs } fails { clikit.Fault } {
     let c = load_config(root)?
     c.last_stone.commit = base.clone()
     c

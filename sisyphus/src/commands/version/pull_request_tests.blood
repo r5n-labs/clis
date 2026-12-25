@@ -21,7 +21,7 @@ priv fn rest_pr(number: u64, title: str, labels: [str], head: str, merged: bool,
 
 /// A repository whose origin is `acme/tools` on GitHub, with a `feature` branch changing `a`
 /// and a squashed change to `b` on `main`; the squash commit.
-priv fn pr_repo(root: str) -> str needs { std.sys.Fs, std.sys.Process, Child } fails { Fault, std.sys.IoError } {
+priv fn pr_repo(root: str) -> str needs { std.sys.Fs, std.sys.Process, Child } fails { clikit.Fault, std.sys.IoError } {
     let _ = version_repo(root, "{ \"pr\": { \"skip\": { \"labels\": [\"no-release\"], \"titlePatterns\": [\"^wip\", \"(\"] } } }\n")?
     let _ = tgit(root, ["remote", "add", "origin", "https://github.com/acme/tools.git"])?
     let _ = tgit(root, ["checkout", "-q", "-b", "feature"])?

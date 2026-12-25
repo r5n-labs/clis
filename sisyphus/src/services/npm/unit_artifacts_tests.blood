@@ -41,7 +41,7 @@ test "units: SIS_PREBUILT_DIR names an existing directory, relative to the proje
 
 /// A tarball `file` of the unit's tarball directory holding the manifest `text`.
 priv fn unit_tarball(file: str, text: str) -> PackedTarball {
-    PackedTarball { file: "$UNIT_TARBALLS/$file", path: "/repo/$UNIT_TARBALLS/$file", manifest: doc_of(text) }
+    PackedTarball { file: "$UNIT_TARBALLS/$file", path: "/repo/$UNIT_TARBALLS/$file", manifest: clikit.doc_of(text) }
 }
 
 /// A packed manifest of `name` at `version`, with `extra` spliced into it.
@@ -88,7 +88,7 @@ test "units: tarballs are matched to the members by packed name, version and pin
 }
 
 /// Packs `manifest` as the `package.json` of the tarball `file`.
-priv fn put_tarball(file: str, manifest: str) needs { std.sys.Fs, std.sys.Process, Child } fails { Fault, std.sys.IoError } {
+priv fn put_tarball(file: str, manifest: str) needs { std.sys.Fs, std.sys.Process, Child } fails { clikit.Fault, std.sys.IoError } {
     let stage = "$file.stage"
     put("$stage/package/package.json", manifest)?
     let packed = command_run("tar", ["-czf", file.clone(), "-C", stage, "package"], "")?

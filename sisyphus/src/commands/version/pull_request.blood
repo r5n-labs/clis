@@ -21,7 +21,7 @@ pub struct PrSkipReason {
 }
 
 /// `sis version --from-pr`, as `runFromPr` does it.
-priv fn run_from_pr(cwd: str, a: VersionArgs, mut log: Vec<str>) -> Outcome needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Random, std.sys.Clock, Child } fails { Fault } {
+priv fn run_from_pr(cwd: str, a: VersionArgs, mut log: Vec<str>) -> clikit.Outcome needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Random, std.sys.Clock, Child } fails { clikit.Fault } {
     let bump_flag = parse_manual_bump(a.bump)?
     let message_flag = normalise_non_empty(a.message, "--message")?
     let requested: Option<Vec<str>> = if a.packages is .Some(_) { .Some(parse_package_list(a.packages, "--packages")?) } else { .None }
@@ -33,7 +33,7 @@ priv fn run_from_pr(cwd: str, a: VersionArgs, mut log: Vec<str>) -> Outcome need
     if analysis.packages.is_empty() && pr.merged && requested is .None {
         return skipped_pr(pr, PrSkipReason { code: "no-affected-packages", message: "no workspace packages affected (only root files or files outside packages changed)" }, mut log)
     }
-    if analysis.packages.is_empty() { fail fault(EXIT_TAG, "No packages affected by this PR", "The PR only modifies root files or files outside packages") }
+    if analysis.packages.is_empty() { fail clikit.fault(EXIT_TAG, "No packages affected by this PR", "The PR only modifies root files or files outside packages") }
     let bump = pr_bump(config, bump_flag, analysis.suggested, pr.labels, mut log)?
     let selected = pr_packages(requested, analysis.packages, mut log)?
     if requested is .Some(_) {
@@ -41,7 +41,7 @@ priv fn run_from_pr(cwd: str, a: VersionArgs, mut log: Vec<str>) -> Outcome need
         for n in selected {
             if is_ignored_package(n, config.ignore) { ignored.push(n.clone()) }
         }
-        if !ignored.is_empty() { fail fault(EXIT_TAG, "Packages are excluded by config.ignore: ${join(ignored, ", ")}", "Remove them from ignore before releasing them") }
+        if !ignored.is_empty() { fail clikit.fault(EXIT_TAG, "Packages are excluded by config.ignore: ${join(ignored, ", ")}", "Remove them from ignore before releasing them") }
     }
     let kept: Vec<str> = []
     for n in selected {
@@ -68,29 +68,29 @@ priv fn run_from_pr(cwd: str, a: VersionArgs, mut log: Vec<str>) -> Outcome need
     pr_outcome(pr, "created", .None, .Some(stone_data_json(shown, keys)), s.id)
 }
 
-priv fn skipped_pr(pr: ProviderPr, reason: PrSkipReason, mut log: Vec<str>) -> Outcome {
+priv fn skipped_pr(pr: ProviderPr, reason: PrSkipReason, mut log: Vec<str>) -> clikit.Outcome {
     log.push("Skipping: ${reason.message}")
     pr_outcome(pr, "skipped", .Some(reason.clone()), .None, "")
 }
 
 /// The `sis version --from-pr` result, keys in the order `runFromPr` writes them.
-priv fn pr_outcome(pr: ProviderPr, status: str, reason: Option<PrSkipReason>, stone: Option<std.json.Value>, stone_id: str) -> Outcome {
+priv fn pr_outcome(pr: ProviderPr, status: str, reason: Option<PrSkipReason>, stone: Option<std.json.Value>, stone_id: str) -> clikit.Outcome {
     let info = std.json.object()
     info.push("number", std.json.Value.from_u64(pr.number))
-    info.push("title", jstr(pr.title))
-    info.push("url", jstr(pr.url))
+    info.push("title", clikit.str_json(pr.title))
+    info.push("url", clikit.str_json(pr.url))
     let o = std.json.object()
     o.push("pr", info.finish())
     if reason is .Some(r) {
         let ro = std.json.object()
-        ro.push("code", jstr(r.code))
-        ro.push("message", jstr(r.message))
+        ro.push("code", clikit.str_json(r.code))
+        ro.push("message", clikit.str_json(r.message))
         o.push("reason", ro.finish())
     }
-    o.push("status", jstr(status))
+    o.push("status", clikit.str_json(status))
     if stone is .Some(doc) { o.push("stone", doc) }
-    if !stone_id.is_empty() { o.push("stoneId", jstr(stone_id)) }
-    Outcome { doc: o.finish(), text: "", raw: true }
+    if !stone_id.is_empty() { o.push("stoneId", clikit.str_json(stone_id)) }
+    clikit.Outcome { doc: o.finish(), text: "", raw: true }
 }
 
 priv fn log_pr_summary(pr: ProviderPr, mut log: Vec<str>) {
@@ -121,9 +121,9 @@ priv fn pr_skip_reason(config: Config, pr: ProviderPr, mut log: Vec<str>) -> Opt
 }
 
 /// The bump of the stone: `--bump`, else the one the request suggests.
-priv fn pr_bump(config: Config, given: Option<Bump>, suggested: Option<Bump>, labels: [str], mut log: Vec<str>) -> Bump fails { Fault } {
+priv fn pr_bump(config: Config, given: Option<Bump>, suggested: Option<Bump>, labels: [str], mut log: Vec<str>) -> Bump fails { clikit.Fault } {
     if given is .Some(b) { return b }
-    let .Some(b) = suggested else { fail fault(EXIT_TAG, "Cannot determine the bump type of this pull request", PR_BUMP_HINT) }
+    let .Some(b) = suggested else { fail clikit.fault(EXIT_TAG, "Cannot determine the bump type of this pull request", PR_BUMP_HINT) }
     let source = loop (i: u64 = 0) {
         if i >= labels.len() { break "title" }
         if config.pr.label_mapping.any(|m| m.1 == bump_name(b) && m.0.lower() == labels[i].lower()) { break "label: ${labels[i]}" }
@@ -135,7 +135,7 @@ priv fn pr_bump(config: Config, given: Option<Bump>, suggested: Option<Bump>, la
 
 /// The packages of the stone: the ones the request changes, or the requested ones when each of
 /// them is among those.
-priv fn pr_packages(requested: Option<Vec<str>>, detected: [str], mut log: Vec<str>) -> Vec<str> fails { Fault } {
+priv fn pr_packages(requested: Option<Vec<str>>, detected: [str], mut log: Vec<str>) -> Vec<str> fails { clikit.Fault } {
     let .Some(names) = requested else {
         log.push("Affected packages: ${join(detected, ", ")}")
         return detected.to_vec()
@@ -144,7 +144,7 @@ priv fn pr_packages(requested: Option<Vec<str>>, detected: [str], mut log: Vec<s
     for n in names {
         if !contains_str(detected, n) { invalid.push(n.clone()) }
     }
-    if !invalid.is_empty() { fail fault(EXIT_TAG, "Packages not affected by this PR: ${join(invalid, ", ")}", "Affected packages: ${join(detected, ", ")}") }
+    if !invalid.is_empty() { fail clikit.fault(EXIT_TAG, "Packages not affected by this PR: ${join(invalid, ", ")}", "Affected packages: ${join(detected, ", ")}") }
     names.clone()
 }
 
@@ -174,7 +174,7 @@ priv fn log_pr_stone(s: Stone, dry_run: bool, mut log: Vec<str>) {
 
 /// The request `url` names, or the one of the current branch, read as `PullRequestAnalyzer`
 /// reads it.
-priv fn analyse_pr(root: str, config: Config, url: Option<str>) -> PrAnalysis needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Random, Child } fails { Fault } {
+priv fn analyse_pr(root: str, config: Config, url: Option<str>) -> PrAnalysis needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Random, Child } fails { clikit.Fault } {
     let p = create_git_provider(root, .None, config.provider)?
     let pr: ProviderPr = match url {
         .Some(u) => pr_from_url(root, config, p, u)?,
@@ -196,17 +196,17 @@ priv fn analyse_pr(root: str, config: Config, url: Option<str>) -> PrAnalysis ne
 }
 
 /// The request `url` names, refusing one on another provider or repository than `origin`.
-priv fn pr_from_url(root: str, config: Config, p: GitProvider, url: str) -> ProviderPr needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Random, Child } fails { Fault } {
+priv fn pr_from_url(root: str, config: Config, p: GitProvider, url: str) -> ProviderPr needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Random, Child } fails { clikit.Fault } {
     let remote = detect_remote_info(root, config.provider)
-    let .Some(target) = parse_pr_url(url, remote) else { fail fault(EXIT_TAG, "Invalid PR URL", "Expected a PR/MR URL from GitHub, GitLab, or Bitbucket") }
+    let .Some(target) = parse_pr_url(url, remote) else { fail clikit.fault(EXIT_TAG, "Invalid PR URL", "Expected a PR/MR URL from GitHub, GitLab, or Bitbucket") }
     if target.provider != p.info.provider {
-        fail fault(EXIT_TAG, "PR URL is from ${target.provider}, but repository is on ${p.info.provider}", "Make sure the PR URL matches the repository provider")
+        fail clikit.fault(EXIT_TAG, "PR URL is from ${target.provider}, but repository is on ${p.info.provider}", "Make sure the PR URL matches the repository provider")
     }
     let matches: bool = match remote {
         .Some(r) => target.host == remote_host(r) && r.owner.lower() == target.owner.lower() && r.repo.lower() == target.repo.lower(),
         .None => false,
     }
-    if !matches { fail fault(EXIT_TAG, "PR URL does not match this repository", "Use a PR/MR URL from the repository configured as origin") }
+    if !matches { fail clikit.fault(EXIT_TAG, "PR URL does not match this repository", "Use a PR/MR URL from the repository configured as origin") }
     provider_get_pr(p, target.number)?
 }
 
@@ -236,7 +236,7 @@ priv fn pr_commits_analysis(pr: ProviderPr, commits: [GitCommit], dirs: [(str, s
 
 /// A merged request: the commits of a merge commit, or of a squash or rebase when they can be
 /// found, else its changed files and one commit standing for the squash.
-priv fn analyse_merged_pr(root: str, p: GitProvider, pr: ProviderPr, dirs: [(str, str)], single: bool) -> PrAnalysis needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Random, Child } fails { Fault } {
+priv fn analyse_merged_pr(root: str, p: GitProvider, pr: ProviderPr, dirs: [(str, str)], single: bool) -> PrAnalysis needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Random, Child } fails { clikit.Fault } {
     let sha = pr.merge_commit_sha ?? ""
     if !sha.is_empty() && parent_count(root, sha) == MERGE_PARENT_COUNT {
         return pr_commits_analysis(pr, commits_from_merge(root, sha)?, dirs, single)
@@ -254,7 +254,7 @@ priv fn analyse_merged_pr(root: str, p: GitProvider, pr: ProviderPr, dirs: [(str
         }
     }
     let files = provider_pr_files(p, pr.number)?
-    if files.is_empty() { fail fault(EXIT_TAG, "Could not determine changed files for PR #${pr.number}", "Check provider access and retry the analysis") }
+    if files.is_empty() { fail clikit.fault(EXIT_TAG, "Could not determine changed files for PR #${pr.number}", "Check provider access and retry the analysis") }
     let touched = pr_touched(files, dirs, single)
     let out = PrAnalysis { pr: pr.clone(), packages: touched.clone() }
     if sha.is_empty() { return out }

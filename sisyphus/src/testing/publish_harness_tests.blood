@@ -50,7 +50,7 @@ priv struct PublishRegistry {
 }
 
 /// Starts the publish registry in `dir` in `mode`, serving the packuments of `docs`.
-priv fn start_publish_registry(dir: str, mode: str, docs: str) -> (PublishRegistry, std.sys.PipeChild) needs { std.sys.Process, std.sys.Fs, Child } fails { Fault, std.sys.IoError } {
+priv fn start_publish_registry(dir: str, mode: str, docs: str) -> (PublishRegistry, std.sys.PipeChild) needs { std.sys.Process, std.sys.Fs, Child } fails { clikit.Fault, std.sys.IoError } {
     let script = std.path.join(dir, "publish-registry.ts")
     let file = std.path.join(dir, "registry-docs.json")
     let mode_file = std.path.join(dir, "registry-mode")
@@ -68,7 +68,7 @@ priv fn start_publish_registry(dir: str, mode: str, docs: str) -> (PublishRegist
     let url = js_trim(std.text.from_utf8_lossy(out.view_of()))
     if !url.starts_with("http://127.0.0.1:") {
         std.sys.PipeChild.abort(move child)
-        fail fault("Error", "The publish registry did not start: $url", "")
+        fail clikit.fault("Error", "The publish registry did not start: $url", "")
     }
     (PublishRegistry { url, mode: mode_file, docs: file, log }, child)
 }
@@ -95,7 +95,7 @@ priv fn upload_access(r: PublishRegistry) -> str needs { std.sys.Fs } {
 /// The environment npm publishes in: the isolated npm environment of `npm_test_env` with a
 /// private user config that names the fake registry and a placeholder credential for its host,
 /// provenance off, and the directory `dir/bin` first on `PATH` for stand-in programs.
-priv fn npm_publish_env(dir: str, registry: str) -> Vec<str> needs { std.sys.Process, std.sys.Fs, std.sys.Env } fails { Fault, std.sys.IoError } {
+priv fn npm_publish_env(dir: str, registry: str) -> Vec<str> needs { std.sys.Process, std.sys.Fs, std.sys.Env } fails { clikit.Fault, std.sys.IoError } {
     let home = std.path.join(dir, "home")
     let host = registry.replace("http://", "").replace("/", "")
     put(std.path.join(home, ".npmrc"), "registry=$registry\n//$host/:$NPMRC_AUTH_KEY=$FIXTURE_AUTH\n")?
@@ -110,7 +110,7 @@ priv fn npm_publish_env(dir: str, registry: str) -> Vec<str> needs { std.sys.Pro
 
 /// Installs a stand-in `npm` in `dir/bin` that runs `script` (shell) before the real npm, with
 /// `$1` the npm command.
-priv fn npm_stand_in(dir: str, script: str) needs { std.sys.Process, std.sys.Fs, Child } fails { Fault, std.sys.IoError } {
+priv fn npm_stand_in(dir: str, script: str) needs { std.sys.Process, std.sys.Fs, Child } fails { clikit.Fault, std.sys.IoError } {
     let real = std.path.join(node_bin_dir()?, "npm")
     let path = std.path.join(dir, "bin/npm")
     put(path, "#!/bin/sh\n$script\nexec ${quote(real)} \"$@\"\n")?
@@ -125,7 +125,7 @@ priv fn member_manifest(name: str, private: bool, extra: str) -> str {
 
 /// A workspace at `dir/repo` with a public and a private package, a root catalog the public
 /// package depends on, committed on `main`; its root.
-priv fn publish_workspace(dir: str) -> str needs { std.sys.Fs, std.sys.Process, Child } fails { Fault, std.sys.IoError } {
+priv fn publish_workspace(dir: str) -> str needs { std.sys.Fs, std.sys.Process, Child } fails { clikit.Fault, std.sys.IoError } {
     let root = std.path.join(dir, "repo")
     put(std.path.join(root, "package.json"), "{\n  \"name\": \"fixture-root\",\n  \"private\": true,\n  \"workspaces\": [\"packages/*\"],\n  \"catalog\": { \"left-pad\": \"1.3.0\" }\n}\n")?
     put(std.path.join(root, "$PUBLIC_DIR/package.json"), member_manifest(PUBLIC_PKG, false, ",\n  \"dependencies\": { \"left-pad\": \"catalog:\" }"))?
@@ -159,8 +159,8 @@ priv fn npm_options() -> ReleaseOptions {
 }
 
 /// A test conflict as a fault.
-priv fn no_conflict(c: LedgerConflict) -> Fault {
-    fault("Conflict", c.message, "")
+priv fn no_conflict(c: LedgerConflict) -> clikit.Fault {
+    clikit.fault("Conflict", c.message, "")
 }
 
 /// A session in `root` with `options` and `build`.
@@ -172,7 +172,7 @@ priv fn publish_session(root: str, options: ReleaseOptions, build: BuildConfig, 
 
 /// Writes the version bump of `packages` and commits it as the release commit, with the
 /// expected tree recorded first, then finalises the ledger plan.
-priv fn commit_release(mut s: ReleaseSession, packages: [Bumped]) needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Random, std.sys.Clock, Child } fails { Fault } {
+priv fn commit_release(mut s: ReleaseSession, packages: [Bumped]) needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Random, std.sys.Clock, Child } fails { clikit.Fault } {
     let root = session_root(mut s)?
     for b in packages {
         bump_manifest(std.path.join(root, b.pkg.file))?
@@ -190,14 +190,14 @@ priv fn commit_release(mut s: ReleaseSession, packages: [Bumped]) needs { std.sy
 }
 
 /// Moves the manifest at `path` from 1.0.0 to 1.0.1.
-priv fn bump_manifest(path: str) needs { std.sys.Fs } fails { Fault } {
+priv fn bump_manifest(path: str) needs { std.sys.Fs } fails { clikit.Fault } {
     put(path, file_text(path).replace("\"version\": \"1.0.0\"", "\"version\": \"1.0.1\"")) catch {
-        std.sys.IoError { kind, .. } => fail fault("Error", kind.message(), ""),
+        std.sys.IoError { kind, .. } => fail clikit.fault("Error", kind.message(), ""),
     }
 }
 
 /// A session with a ledger and a committed, finalised npm release in `root`.
-priv fn npm_release(root: str, build: BuildConfig, own: OwnProcess) -> ReleaseSession needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Random, std.sys.Clock, Child } fails { Fault } {
+priv fn npm_release(root: str, build: BuildConfig, own: OwnProcess) -> ReleaseSession needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Random, std.sys.Clock, Child } fails { clikit.Fault } {
     let s = publish_session(root, npm_options(), build, own)
     initialize_external_release(mut s, release_packages(), release_stones(), false) catch {
         LedgerConflict { message } => fail no_conflict(LedgerConflict { message }),
@@ -208,7 +208,7 @@ priv fn npm_release(root: str, build: BuildConfig, own: OwnProcess) -> ReleaseSe
 }
 
 /// What a failing step gave: `<message> | <hint>`, or `ok`.
-priv fn step_outcome(r: Result<(), Fault>) -> str {
+priv fn step_outcome(r: Result<(), clikit.Fault>) -> str {
     match r {
         .Ok(_) => "ok",
         .Err(f) => "${f.message} | ${f.hint}",
@@ -216,7 +216,7 @@ priv fn step_outcome(r: Result<(), Fault>) -> str {
 }
 
 /// `publish_to_npm` with a ledger conflict reported as a fault.
-priv fn publish_step(mut s: ReleaseSession, packages: [Bumped]) needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Random, std.sys.Clock, Child } fails { Fault } {
+priv fn publish_step(mut s: ReleaseSession, packages: [Bumped]) needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Random, std.sys.Clock, Child } fails { clikit.Fault } {
     publish_to_npm(mut s, packages) catch {
         LedgerConflict { message } => fail no_conflict(LedgerConflict { message }),
         _ => ?,
@@ -224,7 +224,7 @@ priv fn publish_step(mut s: ReleaseSession, packages: [Bumped]) needs { std.sys.
 }
 
 /// The npm operation state of `name` in the active ledger of `root`.
-priv fn npm_state(root: str, own: OwnProcess, name: str) -> str needs { std.sys.Fs, std.sys.Process, Child } fails { Fault } {
+priv fn npm_state(root: str, own: OwnProcess, name: str) -> str needs { std.sys.Fs, std.sys.Process, Child } fails { clikit.Fault } {
     let .Some(l) = load_active_ledger(root, own, false)? else { return "no ledger" }
     let .Some(op) = npm_operation(l, name) else { return "unconfigured" }
     state_name(op.state)

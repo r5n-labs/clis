@@ -13,7 +13,7 @@ pub struct AbortOutcome {
 
 /// Aborts the incomplete release of the repository at `cwd` under the release run lock, when it
 /// reached nothing external.
-priv fn abort_active_release(cwd: str, interactive: bool, own: OwnProcess) -> AbortOutcome needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Random, std.sys.Clock, Child } fails { Fault } {
+priv fn abort_active_release(cwd: str, interactive: bool, own: OwnProcess) -> AbortOutcome needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Random, std.sys.Clock, Child } fails { clikit.Fault } {
     let lock = begin_release_run(cwd, own)?
     let r = try abort_locked_release(cwd, interactive, own)
     let warning = end_release_run(lock)
@@ -31,16 +31,16 @@ priv fn abort_active_release(cwd: str, interactive: bool, own: OwnProcess) -> Ab
     }
 }
 
-priv fn abort_locked_release(cwd: str, interactive: bool, own: OwnProcess) -> AbortOutcome needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Random, std.sys.Clock, Child } fails { Fault } {
+priv fn abort_locked_release(cwd: str, interactive: bool, own: OwnProcess) -> AbortOutcome needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Random, std.sys.Clock, Child } fails { clikit.Fault } {
     let .Some(found) = load_active_ledger(cwd, own, false)? else {
-        fail Fault { tag: EXIT_TAG, message: "No incomplete release found", hint: "Nothing to abort" }
+        fail clikit.Fault { tag: EXIT_TAG, message: "No incomplete release found", hint: "Nothing to abort" }
     }
     let ledger = found
     let root = ledger.paths.root.clone()
     settle_unapplied_push(mut ledger, interactive)?
     let data = ledger.value.clone()
     if has_external_progress(data) {
-        fail Fault {
+        fail clikit.Fault {
             tag: EXIT_TAG,
             message: "Release ${data.id} already performed external operations",
             hint: "Run sis roll --resume to reconcile; a release whose push, publication or provider release may have reached its destination cannot be aborted",
@@ -65,14 +65,14 @@ priv fn has_publication_progress(data: LedgerData) -> bool {
 }
 
 /// Marks a started push not applied when the remote shows that none of its refs landed.
-priv fn settle_unapplied_push(mut l: Ledger, interactive: bool) needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Random, std.sys.Clock, Child } fails { Fault } {
+priv fn settle_unapplied_push(mut l: Ledger, interactive: bool) needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Random, std.sys.Clock, Child } fails { clikit.Fault } {
     let data = l.value.clone()
     let .Some(push) = data.push else { return }
     if !(push.op.state is .Started) || has_publication_progress(data) { return }
     let inspected = try inspect_remote_push(l.paths.root, push, interactive)
     let state = match inspected {
         .Ok(found) => found,
-        .Err(f) => fail Fault {
+        .Err(f) => fail clikit.Fault {
             tag: EXIT_TAG,
             message: "Cannot confirm whether release ${data.id} reached ${push.remote}",
             hint: "Check the connection to the remote, then run sis roll --abort again, or run sis roll --resume to continue the release",
@@ -88,7 +88,7 @@ priv fn settle_unapplied_push(mut l: Ledger, interactive: bool) needs { std.sys.
 
 /// The local release commit: the base of a publish-only release, the recorded commit, or `HEAD`
 /// when it is a valid candidate for the expected release tree.
-priv fn find_local_release_commit(root: str, data: LedgerData) -> Option<str> needs { std.sys.Fs, std.sys.Process, Child } fails { Fault } {
+priv fn find_local_release_commit(root: str, data: LedgerData) -> Option<str> needs { std.sys.Fs, std.sys.Process, Child } fails { clikit.Fault } {
     if data.options.publish_only { return .Some(data.base_commit.clone()) }
     if data.release_commit is .Some(c) { return .Some(c.clone()) }
     if data.expected_release_tree.is_none() { return .None }
@@ -99,7 +99,7 @@ priv fn find_local_release_commit(root: str, data: LedgerData) -> Option<str> ne
 }
 
 /// Whether the release commit can be discarded: `HEAD` must still be on it.
-priv fn is_discardable_release_commit(root: str, data: LedgerData, release: Option<str>, mut warnings: Vec<str>) -> bool needs { std.sys.Fs, std.sys.Process, Child } fails { Fault } {
+priv fn is_discardable_release_commit(root: str, data: LedgerData, release: Option<str>, mut warnings: Vec<str>) -> bool needs { std.sys.Fs, std.sys.Process, Child } fails { clikit.Fault } {
     if data.options.publish_only { return false }
     let .Some(commit) = release else {
         warnings.push("No release commit was found, so local file changes since ${data.base_commit} were kept; restore the release files from that commit if they belong to the abandoned release")
@@ -112,12 +112,12 @@ priv fn is_discardable_release_commit(root: str, data: LedgerData, release: Opti
 }
 
 /// Moves the branch back to the base commit, keeping local changes that do not conflict.
-priv fn discard_release_commit(root: str, data: LedgerData, release: Option<str>) -> bool needs { std.sys.Fs, std.sys.Process, Child } fails { Fault } {
+priv fn discard_release_commit(root: str, data: LedgerData, release: Option<str>) -> bool needs { std.sys.Fs, std.sys.Process, Child } fails { clikit.Fault } {
     let r = command_run("git", ["reset", "--quiet", "--keep", data.base_commit.clone()], root)?
     if r.code == 0 { return true }
     let detail = r.stderr.trim()
     let reason = if detail.is_empty() { "git reset exited with code ${r.code}" } else { detail }
-    fail Fault {
+    fail clikit.Fault {
         tag: EXIT_TAG,
         message: "Cannot discard release commit ${release ?? "undefined"}: $reason",
         hint: "Commit or stash local changes to the release files, then run sis roll --abort again",
@@ -126,7 +126,7 @@ priv fn discard_release_commit(root: str, data: LedgerData, release: Option<str>
 
 /// Deletes each release tag that still points to the release commit; others are kept with a
 /// warning.
-priv fn delete_release_tags(root: str, data: LedgerData, release: Option<str>, mut warnings: Vec<str>) -> Vec<str> needs { std.sys.Fs, std.sys.Process, Child } fails { Fault } {
+priv fn delete_release_tags(root: str, data: LedgerData, release: Option<str>, mut warnings: Vec<str>) -> Vec<str> needs { std.sys.Fs, std.sys.Process, Child } fails { clikit.Fault } {
     let deleted: Vec<str> = []
     for tag in data.release_tags {
         let reference = "refs/tags/$tag"

@@ -9,19 +9,6 @@ priv fn pad_to(text: str, width: u64) -> str {
     out
 }
 
-/// `rows` as two-column lines indented by two spaces, the first column padded to its widest entry.
-priv fn columns(rows: [(str, str)]) -> Vec<str> {
-    let width: u64 = 0
-    for r in rows {
-        if r.0.len() > width { width = r.0.len() }
-    }
-    let out: Vec<str> = []
-    for r in rows {
-        out.push("  ${pad_to(r.0, width)}  ${r.1}")
-    }
-    out
-}
-
 /// A titled section: `title`, then `lines`.
 priv fn section(title: str, lines: [str]) -> str {
     let out = "$title:"
@@ -31,83 +18,68 @@ priv fn section(title: str, lines: [str]) -> str {
     out
 }
 
-/// The exit code rows of every help page.
-priv fn exit_code_section() -> str {
-    let rows: Vec<(str, str)> = []
-    for pair in exit_codes() {
-        rows.push(pair.clone())
-    }
-    section("Exit codes", columns(rows))
-}
-
 /// The root help page, with `suggestions` for this directory.
 priv fn root_help_text(suggestions: [Suggestion]) -> str {
-    let s = cli_spec()
+    let info = cli_info()
     let sections: Vec<str> = ["$CLI_TITLE v$VERSION\n$CLI_DESCRIPTION"]
     if !suggestions.is_empty() {
         let rows: Vec<(str, str)> = []
         for row in suggestions {
-            rows.push((sanitise(row.command, false), sanitise(row.reason, false)))
+            rows.push((clikit.sanitise(row.command, false), clikit.sanitise(row.reason, false)))
         }
-        sections.push(section("Suggested", columns(rows)))
+        sections.push(section("Suggested", clikit.columns(rows)))
     }
     sections.push("Usage:\n  $CLI_BIN [command] [options]")
     let width: u64 = 0
-    for meta in command_meta() {
-        if meta.name.len() > width { width = meta.name.len() }
+    for doc in info.commands {
+        if doc.name.len() > width { width = doc.name.len() }
     }
-    for tier in [("primary", "Commands"), ("advanced", "More commands")] {
+    for tier in [(clikit.PRIMARY_TIER, "Commands"), (ADVANCED_TIER, "More commands")] {
         let lines: Vec<str> = []
-        for meta in command_meta() {
-            if meta.tier == tier.0 { lines.push("  ${pad_to(meta.name, width)}  ${command_help(s, meta.name)}") }
+        for doc in info.commands {
+            if doc.tier == tier.0 { lines.push("  ${pad_to(doc.name, width)}  ${doc.description}") }
         }
         if !lines.is_empty() { sections.push(section(tier.1, lines)) }
     }
     let globals: Vec<(str, str)> = []
-    for g in global_docs() {
-        globals.push(("${g.alias}, ${g.flag}", g.description.clone()))
+    for g in info.globals {
+        globals.push(("${g.short}, ${g.flag}", g.description.clone()))
     }
-    sections.push(section("Options", columns(globals)))
-    sections.push(exit_code_section())
+    sections.push(section("Options", clikit.columns(globals)))
+    sections.push(clikit.exit_codes_text(info))
     sections.push("Run $CLI_BIN <command> --help for command details.")
     join(sections, "\n\n")
 }
 
-/// The help page of the command `meta`.
-priv fn command_help_text(meta: CommandMeta) -> str {
-    let s = cli_spec()
-    let docs = arg_docs(s, command_id(s, meta.name))
-    let usage = "$CLI_BIN ${meta.name}"
+/// The help page of the command `doc`.
+priv fn command_help_text(doc: clikit.CommandDoc) -> str {
+    let info = cli_info()
+    let usage = "$CLI_BIN ${doc.name}"
     let arguments: Vec<(str, str)> = []
+    for p in doc.positionals {
+        let shown: str = if p.variadic { "${p.name}..." } else { p.name.clone() }
+        usage = if p.required { "$usage <$shown>" } else { "$usage [$shown]" }
+        arguments.push((shown, if p.required { p.description.clone() } else { "${p.description} (optional)" }))
+    }
     let options: Vec<(str, str)> = []
-    for a in docs {
-        if a.positional {
-            let name: str = a.name.clone()
-            for p in meta.positionals {
-                if p.0 == a.field { name = p.1.clone() }
-            }
-            let shown: str = if a.variadic { "$name..." } else { name.clone() }
-            usage = if a.required { "$usage <$shown>" } else { "$usage [$shown]" }
-            arguments.push((shown, if a.required { a.help.clone() } else { "${a.help} (optional)" }))
-            continue
-        }
-        let short: str = if a.alias.is_empty() { "    " } else { "${a.alias}, " }
-        let value: str = if a.string { " <value>" } else { "" }
-        options.push(("$short${a.flag}$value", a.help.clone()))
+    for d in doc.options {
+        let short: str = if d.short.is_empty() { "    " } else { "${d.short}, " }
+        let value: str = if d.value.is_empty() { "" } else { " <${d.value}>" }
+        options.push(("$short${d.flag}$value", d.description.clone()))
     }
-    for g in global_docs() {
-        if g.name == "json" && meta.json { options.push(("${g.alias}, ${g.flag}", g.description.clone())) }
+    for g in info.globals {
+        if g.flag == "--json" && doc.json { options.push(("${g.short}, ${g.flag}", g.description.clone())) }
     }
-    let sections: Vec<str> = ["$CLI_BIN ${meta.name}\n${command_help(s, meta.name)}", "Usage:\n  $usage [options]"]
-    if !arguments.is_empty() { sections.push(section("Arguments", columns(arguments))) }
-    sections.push(section("Options", columns(options)))
-    if !meta.examples.is_empty() {
+    let sections: Vec<str> = ["$CLI_BIN ${doc.name}\n${doc.description}", "Usage:\n  $usage [options]"]
+    if !arguments.is_empty() { sections.push(section("Arguments", clikit.columns(arguments))) }
+    sections.push(section("Options", clikit.columns(options)))
+    if !doc.examples.is_empty() {
         let lines: Vec<str> = []
-        for e in meta.examples {
+        for e in doc.examples {
             lines.push("  $e")
         }
         sections.push(section("Examples", lines))
     }
-    sections.push(exit_code_section())
+    sections.push(clikit.exit_codes_text(info))
     join(sections, "\n\n")
 }

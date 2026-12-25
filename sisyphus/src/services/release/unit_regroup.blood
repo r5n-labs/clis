@@ -19,7 +19,7 @@ priv fn released_by_launcher(data: LedgerData, launcher: LedgerPackage) -> Vec<L
 /// The logical packages of a recorded release: each launcher with the release unit that the
 /// configuration at the checked-out release commit in `root` declares, every other package that
 /// no launcher releases as it is recorded.
-priv fn regroup_release_units(root: str, data: LedgerData) -> Vec<Bumped> needs { std.sys.Fs } fails { Fault } {
+priv fn regroup_release_units(root: str, data: LedgerData) -> Vec<Bumped> needs { std.sys.Fs } fails { clikit.Fault } {
     let config = load_config(root)?
     let launcher_files: Vec<str> = []
     for u in config.units {
@@ -50,9 +50,9 @@ priv fn regroup_release_units(root: str, data: LedgerData) -> Vec<Bumped> needs 
 
 /// `unit` when its members are the `recorded` packages in order, else the refusal of a release
 /// whose unit changed.
-priv fn require_recorded_unit(data: LedgerData, launcher: str, recorded: [LedgerPackage], unit: Option<ReleaseUnit>) -> ReleaseUnit fails { Fault } {
+priv fn require_recorded_unit(data: LedgerData, launcher: str, recorded: [LedgerPackage], unit: Option<ReleaseUnit>) -> ReleaseUnit fails { clikit.Fault } {
     if unit is .Some(u) && has_recorded_members(u, recorded) { return u.clone() }
-    fail Fault {
+    fail clikit.Fault {
         tag: RELEASE_UNIT_CHANGED_TAG,
         message: "Release ${data.id} records release unit $launcher, which .sisyphus/config.json at the release commit no longer declares with the same members",
         hint: "Restore units in .sisyphus/config.json, or run sis roll --abort if nothing external has started",

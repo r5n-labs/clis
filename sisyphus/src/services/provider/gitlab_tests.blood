@@ -8,9 +8,9 @@ priv fn gl_record(state: str) -> str {
 }
 
 /// A GitLab provider for `acme/tools` against the fake `g`, with the fixture token.
-priv fn gitlab_at(root: str, api: str) -> GitProvider needs { std.sys.Fs, std.sys.Process, Child } fails { Fault } {
+priv fn gitlab_at(root: str, api: str) -> GitProvider needs { std.sys.Fs, std.sys.Process, Child } fails { clikit.Fault } {
     let vars = std.sys.EnvMap.from([("GITLAB_TOKEN", FIXTURE_GITLAB_TOKEN)]) catch {
-        std.Malformed { .. } => fail fault("Error", "Invalid fixture environment", ""),
+        std.Malformed { .. } => fail clikit.fault("Error", "Invalid fixture environment", ""),
     }
     provide { std.sys.Env.Fixed(vars) } {
         gitlab_provider(root, RemoteInfo { provider: "gitlab", owner: "acme", repo: "tools", api_url: .Some(api.clone()) })?
@@ -18,7 +18,7 @@ priv fn gitlab_at(root: str, api: str) -> GitProvider needs { std.sys.Fs, std.sy
 }
 
 /// What a value call gave, or the failure.
-priv fn value_outcome(r: Result<str, Fault>) -> str {
+priv fn value_outcome(r: Result<str, clikit.Fault>) -> str {
     match r {
         .Ok(v) => v.clone(),
         .Err(f) => "${f.tag}: ${f.message} | ${f.hint}",
@@ -56,7 +56,7 @@ test "provider: runs GitLab requests through curl with the token kept off its ar
                 route("POST $GL_PROJECT/releases", 201, "Created", "{}"),
             ])?
             assert provider_default_branch(p)? == "main"
-            let .Some(found) = provider_find_pr(p, "release/next", "release notes")? else { fail fault("Expected", "a merge request", "") }
+            let .Some(found) = provider_find_pr(p, "release/next", "release notes")? else { fail clikit.fault("Expected", "a merge request", "") }
             assert found.number == 5 && found.author == "bot" && found.labels == ["release"] && found.body == "" && !found.merged
             assert provider_find_pr(p, "", "")?.is_none()
             let created = provider_create_pr(p, PrRequest { base: "main", head: "sisyphus/release", title: "T", body: "B", labels: ["release", "auto"] })?

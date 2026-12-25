@@ -13,14 +13,14 @@ priv struct PackedTarball {
 }
 
 /// The absolute directory `SIS_PREBUILT_DIR` names, refused for `unit` when it names none.
-priv fn require_prebuilt_directory(cwd: str, unit: ReleaseUnit) -> str needs { std.sys.Fs, std.sys.Env, Child } fails { Fault } {
+priv fn require_prebuilt_directory(cwd: str, unit: ReleaseUnit) -> str needs { std.sys.Fs, std.sys.Env, Child } fails { clikit.Fault } {
     let configured: str = child_var(PREBUILT_DIRECTORY_ENV) ?? ""
     if !configured.is_empty() {
         let directory = resolve_from(resolve_from(std.sys.Fs.resolve(".") ?? ".", cwd), configured)
         let entry = try std.sys.Fs.stat_follow_os(std.path.OsPath.from_str(directory))
         if entry is .Ok(st) && st.kind is .Dir { return directory }
     }
-    fail Fault {
+    fail clikit.Fault {
         tag: PREBUILT_DIRECTORY_MISSING_TAG,
         message: "Release unit ${unit.id} needs $PREBUILT_DIRECTORY_ENV to name a directory of prebuilt binaries",
         hint: "Download the unit's binaries and export $PREBUILT_DIRECTORY_ENV before publishing",
@@ -30,8 +30,8 @@ priv fn require_prebuilt_directory(cwd: str, unit: ReleaseUnit) -> str needs { s
 /// Runs the prebuilt command of the release unit `launcher` stands for at the release commit and
 /// records the tarball it writes for each of `members`; nothing is recorded unless every tarball
 /// matches.
-priv fn prepare_unit_artifacts(mut s: ReleaseSession, launcher: Bumped, members: [Bumped]) needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Random, std.sys.Clock, Child } fails { Fault, LedgerConflict } {
-    let .Some(unit) = launcher.pkg.unit else { fail fault(ERROR_TAG, "Package ${launcher.pkg.name} is not a release unit", "") }
+priv fn prepare_unit_artifacts(mut s: ReleaseSession, launcher: Bumped, members: [Bumped]) needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Random, std.sys.Clock, Child } fails { clikit.Fault, LedgerConflict } {
+    let .Some(unit) = launcher.pkg.unit else { fail clikit.fault(ERROR_TAG, "Package ${launcher.pkg.name} is not a release unit", "") }
     require_ledger(s, "prepare the artifacts of release unit ${unit.id}")?
     let directory = require_prebuilt_directory(s.cwd, unit)?
     let root = session_root(mut s)?
@@ -53,7 +53,7 @@ priv fn prepare_unit_artifacts(mut s: ReleaseSession, launcher: Bumped, members:
 
 /// The `.tgz` files of the repository directory `tarballs` with their packed manifests, in name
 /// order; none when it cannot be read.
-priv fn read_unit_tarballs(root: str, tarballs: str) -> Vec<PackedTarball> needs { std.sys.Fs } fails { Fault } {
+priv fn read_unit_tarballs(root: str, tarballs: str) -> Vec<PackedTarball> needs { std.sys.Fs } fails { clikit.Fault } {
     let directory = std.path.join(root, tarballs)
     let entries: Vec<std.sys.DirEntry> = std.sys.Fs.list(directory) ?? []
     let names: Vec<str> = []
@@ -63,14 +63,14 @@ priv fn read_unit_tarballs(root: str, tarballs: str) -> Vec<PackedTarball> needs
     let out: Vec<PackedTarball> = []
     for name in utf16_sorted(names) {
         let path = std.path.join(directory, name)
-        let .Some(manifest) = parse_json(read_packed_manifest(path)?) else { fail fault("SyntaxError", "Packed manifest of $tarballs/$name is not valid JSON", "") }
+        let .Some(manifest) = parse_json(read_packed_manifest(path)?) else { fail clikit.fault("SyntaxError", "Packed manifest of $tarballs/$name is not valid JSON", "") }
         out.push(PackedTarball { file: "$tarballs/$name", path, manifest })
     }
     out
 }
 
-priv fn tarball_mismatch(unit: ReleaseUnit, detail: str) -> Fault {
-    Fault {
+priv fn tarball_mismatch(unit: ReleaseUnit, detail: str) -> clikit.Fault {
+    clikit.Fault {
         tag: UNIT_TARBALL_MISMATCH_TAG,
         message: "Release unit ${unit.id} $detail",
         hint: "Fix units.${unit.id}.prebuilt so its command writes one tarball per member at the release version; nothing was recorded or published",
@@ -79,7 +79,7 @@ priv fn tarball_mismatch(unit: ReleaseUnit, detail: str) -> Fault {
 
 /// The name of each of `members` with the path of its one tarball, as `matchTarballs` checks them:
 /// every tarball is a member of `unit` at `version`, and a dependency on a member names `version`.
-priv fn match_unit_tarballs(unit: ReleaseUnit, version: str, tarballs: [PackedTarball], members: [Bumped]) -> Vec<(str, str)> fails { Fault } {
+priv fn match_unit_tarballs(unit: ReleaseUnit, version: str, tarballs: [PackedTarball], members: [Bumped]) -> Vec<(str, str)> fails { clikit.Fault } {
     let member_names: Vec<str> = []
     for m in unit.members {
         member_names.push(m.name.clone())

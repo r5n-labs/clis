@@ -50,7 +50,7 @@ pub struct ReportExtra {
     pub abort: Option<ReportAbort> = .None
     pub blockers: Option<Vec<PreflightIssue>> = .None
     pub changelogs: Option<Vec<ReportChangelog>> = .None
-    pub error: Option<Fault> = .None
+    pub error: Option<clikit.Fault> = .None
 }
 
 priv fn report_mode_name(m: ReportMode) -> str {
@@ -135,14 +135,14 @@ priv fn visibility_json(visibility: [NpmVisibility], name: str) -> std.json.Valu
 
 priv fn report_package_json(name: str, old_version: str, new_version: str, private: bool, published: bool, registry: Option<str>, tag: Option<str>, integrity: Option<str>, visible: std.json.Value) -> std.json.Value {
     let o = std.json.object()
-    o.push("integrity", opt_json(integrity))
-    o.push("name", jstr(name))
-    o.push("newVersion", jstr(new_version))
-    o.push("oldVersion", jstr(old_version))
+    o.push("integrity", clikit.opt_json(integrity))
+    o.push("name", clikit.str_json(name))
+    o.push("newVersion", clikit.str_json(new_version))
+    o.push("oldVersion", clikit.str_json(old_version))
     o.push("private", jbool(private))
     o.push("published", jbool(published))
-    o.push("registry", opt_json(registry))
-    o.push("tag", opt_json(tag))
+    o.push("registry", clikit.opt_json(registry))
+    o.push("tag", clikit.opt_json(tag))
     o.push("visible", visible)
     o.finish()
 }
@@ -196,18 +196,18 @@ priv fn push_done(data: Option<LedgerData>) -> bool {
 
 priv fn issue_json(issue: PreflightIssue) -> std.json.Value {
     let o = std.json.object()
-    if !issue.hint.is_empty() { o.push("hint", jstr(issue.hint)) }
-    o.push("message", jstr(issue.message))
+    if !issue.hint.is_empty() { o.push("hint", clikit.str_json(issue.hint)) }
+    o.push("message", clikit.str_json(issue.message))
     o.finish()
 }
 
 /// The failure of a report as `describeError` writes it: tag, causes, hint and message.
-priv fn report_error_json(f: Fault) -> std.json.Value {
+priv fn report_error_json(f: clikit.Fault) -> std.json.Value {
     let o = std.json.object()
-    o.push("_tag", jstr(f.tag))
+    o.push("_tag", clikit.str_json(f.tag))
     if !f.causes.is_empty() { o.push("causes", jstrs(f.causes)) }
-    if !f.hint.is_empty() { o.push("hint", jstr(f.hint)) }
-    o.push("message", jstr(f.message))
+    if !f.hint.is_empty() { o.push("hint", clikit.str_json(f.hint)) }
+    o.push("message", clikit.str_json(f.message))
     o.finish()
 }
 
@@ -224,8 +224,8 @@ priv fn release_report_json(r: RollReport, status: ReportStatus, extra: ReportEx
         packages.push(rows[i].1.clone())
         if !rows[i].2 { continue }
         let o = std.json.object()
-        o.push("name", jstr(str_field(rows[i].1, "name")))
-        o.push("version", jstr(rows[i].0))
+        o.push("name", clikit.str_json(str_field(rows[i].1, "name")))
+        o.push("version", clikit.str_json(rows[i].0))
         published.push(o.finish())
     }
     let discarded = match extra.abort {
@@ -259,27 +259,27 @@ priv fn release_report_json(r: RollReport, status: ReportStatus, extra: ReportEx
         .Some(d) => d.options.npm_tag.clone(),
         .None => r.npm_tag.clone(),
     }
-    operations.push("npmTag", jstr(npm_tag))
+    operations.push("npmTag", clikit.str_json(npm_tag))
     operations.push("providerReleases", jbool(provider_releases_done(r.ledger)))
     operations.push("pushed", jbool(push_done(r.ledger)))
     let doc = std.json.object()
     doc.push("baseCommit", match r.ledger {
-        .Some(d) => jstr(d.base_commit),
+        .Some(d) => clikit.str_json(d.base_commit),
         .None => std.json.Value.Null,
     })
-    doc.push("command", jstr("roll"))
-    doc.push("mode", jstr(report_mode_name(r.mode)))
+    doc.push("command", clikit.str_json("roll"))
+    doc.push("mode", clikit.str_json(report_mode_name(r.mode)))
     doc.push("operations", operations.finish())
     doc.push("packages", jlist(packages))
     doc.push("published", jbool(!published.is_empty()))
     doc.push("publishedPackages", jlist(published))
-    doc.push("releaseCommit", opt_json(release_commit))
+    doc.push("releaseCommit", clikit.opt_json(release_commit))
     doc.push("releaseId", match r.ledger {
-        .Some(d) => jstr(d.id),
+        .Some(d) => clikit.str_json(d.id),
         .None => std.json.Value.Null,
     })
     doc.push("schemaVersion", .Number { value: std.json.Number { text: "$REPORT_SCHEMA_VERSION" } })
-    doc.push("status", jstr(report_status_name(status)))
+    doc.push("status", clikit.str_json(report_status_name(status)))
     doc.push("stones", jstrs(stones))
     doc.push("tags", jstrs(tags))
     doc.push("warnings", jstrs(r.warnings))
@@ -300,8 +300,8 @@ priv fn release_report_json(r: RollReport, status: ReportStatus, extra: ReportEx
         let items: Vec<std.json.Value> = []
         for c in list {
             let o = std.json.object()
-            o.push("entry", jstr(c.entry))
-            o.push("file", jstr(c.file))
+            o.push("entry", clikit.str_json(c.entry))
+            o.push("file", clikit.str_json(c.file))
             items.push(o.finish())
         }
         doc.push("changelogs", jlist(items))

@@ -12,7 +12,7 @@ priv fn preflight_outcome(mut s: ReleaseSession, scope: PreflightScope) -> str n
 }
 
 /// The environment of a preflight test: npm isolated and pointed at an unused registry.
-priv fn preflight_env(dir: str) -> Vec<str> needs { std.sys.Process, std.sys.Fs, std.sys.Env } fails { Fault, std.sys.IoError } {
+priv fn preflight_env(dir: str) -> Vec<str> needs { std.sys.Process, std.sys.Fs, std.sys.Env } fails { clikit.Fault, std.sys.IoError } {
     npm_publish_env(dir, UNUSED_REGISTRY)?
 }
 

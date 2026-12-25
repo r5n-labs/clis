@@ -5,7 +5,7 @@ priv const ZERO_HASH: str = "000000000000000000000000000000000000000000000000000
 
 /// Rolls a release PR and lands it as a stale release, with `extra` written into the squash
 /// commit (an archive file, or the config text) before it is committed.
-priv fn prepare_amended_stale_release(root: str, calls: str, extra: [(str, str)], drop_current: bool) -> LandedRelease needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Clock, std.sys.Random, Child } fails { Fault, std.sys.IoError } {
+priv fn prepare_amended_stale_release(root: str, calls: str, extra: [(str, str)], drop_current: bool) -> LandedRelease needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Clock, std.sys.Random, Child } fails { clikit.Fault, std.sys.IoError } {
     let _ = roll(root, calls, false)?
     let timestamp = prepared_timestamp(root, RELEASE_BRANCH)?
     let _ = land_commit(root, [("unrelated.txt", "changed after the cut\n")], "ci: change an unrelated file")?
@@ -18,12 +18,12 @@ priv fn prepare_amended_stale_release(root: str, calls: str, extra: [(str, str)]
 }
 
 /// Lands the config of the release branch on `main` again.
-priv fn restore_release_config(root: str, message: str) needs { std.sys.Fs, std.sys.Process, Child } fails { Fault, std.sys.IoError } {
+priv fn restore_release_config(root: str, message: str) needs { std.sys.Fs, std.sys.Process, Child } fails { clikit.Fault, std.sys.IoError } {
     let restored = tgit(root, ["show", "$RELEASE_BRANCH:.sisyphus/config.json"])?
     let _ = land_commit(root, [(".sisyphus/config.json", "$restored\n")], message)?
 }
 
-priv fn unreadable_case(dir: str, extra: [(str, str)], drop_current: bool, cause: str) needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Clock, std.sys.Random, Child } fails { Fault, std.sys.IoError } {
+priv fn unreadable_case(dir: str, extra: [(str, str)], drop_current: bool, cause: str) needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Clock, std.sys.Random, Child } fails { clikit.Fault, std.sys.IoError } {
     let root = release_fixture(dir)?
     let calls = "$dir/calls"
     let stale = prepare_amended_stale_release(root, calls, extra, drop_current)?
@@ -109,7 +109,7 @@ test "carry: fails closed with ReleaseCommitNotFound when no commit added the re
             defer std.r#test.TempDir.close_quiet(move t)
             let root = release_fixture(t.path())?
             let calls = "${t.path()}/calls"
-            let current = doc_of("{\"packages\":{\"@fixture/foo\":{\"newVersion\":\"1.0.1\",\"oldVersion\":\"1.0.0\"}},\"planHash\":\"$ZERO_HASH\",\"sourceHash\":\"$ZERO_HASH\",\"stoneIds\":[\"0001-testtest\"],\"timestamp\":\"$UNRECORDED_TIMESTAMP\"}")
+            let current = clikit.doc_of("{\"packages\":{\"@fixture/foo\":{\"newVersion\":\"1.0.1\",\"oldVersion\":\"1.0.0\"}},\"planHash\":\"$ZERO_HASH\",\"sourceHash\":\"$ZERO_HASH\",\"stoneIds\":[\"0001-testtest\"],\"timestamp\":\"$UNRECORDED_TIMESTAMP\"}")
             save_config(root, [ConfigChange { path: ["currentRelease"], value: .Some(current) }])?
             let _ = land_commit(root, [], "chore: record a release by hand")?
             let _ = tgit(root, ["checkout", "-qb", "feature"])?
@@ -187,7 +187,7 @@ test "carry: a carried stone that is also pending keeps the pending file and the
             let current: std.json.Value = field(config_at(root, RELEASE_BRANCH)?, "currentRelease") ?? std.json.Value.Null
             assert strs_field(current, "stoneIds") == result.stones
             let archived = tgit(root, ["show", "$RELEASE_BRANCH:.sisyphus/released/${str_field(current, "timestamp")}/0001-testtest.json"])?
-            assert str_field(doc_of(archived), "message") == "pending again"
+            assert str_field(clikit.doc_of(archived), "message") == "pending again"
         }
     }
 }

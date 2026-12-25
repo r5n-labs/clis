@@ -1,7 +1,7 @@
 namespace sisyphus
 
 /// Asserts that `sis <args> --json` in `root` gives what the TypeScript CLI gives.
-priv fn assert_same_json(root: str, args: [str]) needs { std.sys.Fs, std.sys.Process, std.sys.Env, Child } fails { Fault } {
+priv fn assert_same_json(root: str, args: [str]) needs { std.sys.Fs, std.sys.Process, std.sys.Env, Child } fails { clikit.Fault } {
     let full = args.to_vec()
     full.push("--json")
     let theirs = ts_sis(root, full)?
@@ -22,7 +22,7 @@ test "cli: stone lists and shows pending stones as TypeScript does" {
             put_cli_stone(root, "0001-aaaaaaaa", "feat: a", ["a"], ["b"], [])?
             let config = load_config(root)?
             let described = get_stone(root, config, "0001-aaaaaaaa")?
-            let .Some(s) = described else { fail fault("Error", "stone missing", "") }
+            let .Some(s) = described else { fail clikit.fault("Error", "stone missing", "") }
             s.description = .Some("first line\nsecond line")
             s.tag = .Some("beta")
             save_stone(root, config, s)?
@@ -99,7 +99,7 @@ test "cli: stone edits, merges and deletes, with progress on stdout in text mode
             assert std.json.encode(doc) == "{\"conflicts\":[\"a\"],\"deleted\":true,\"id\":\"$id\",\"mergedFrom\":[\"0001-aaaaaaaa\",\"0002-bbbbbbbb\"]}"
             assert merged.stderr.starts_with("Created merged stone: $id\nResolved 1 package conflict(s) using highest bump type:\n  - a\n")
             assert !std.sys.Fs.exists("$root/.sisyphus/stones/0001-aaaaaaaa.json")?
-            let .Some(m) = get_stone(root, config, id)? else { fail fault("Error", "merged stone missing", "") }
+            let .Some(m) = get_stone(root, config, id)? else { fail clikit.fault("Error", "merged stone missing", "") }
             assert m.message == "feat: both" && m.minor == ["a"] && m.patch == ["b"]
             let deleted = sis(root, ["stone", id.clone(), "0003-cccccccc", "--delete", "--json"])?
             assert std.json.encode(stdout_doc(deleted)) == "{\"deleted\":true,\"ids\":[\"$id\",\"0003-cccccccc\"]}"

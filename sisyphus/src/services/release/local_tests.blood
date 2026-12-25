@@ -6,7 +6,7 @@ priv const ODD_MATCH: str = "docs/aXb:c.md"
 
 /// A repository for release commits: the fixture package, a notes file and a file whose name a
 /// glob pathspec `a*b:c.md` would also match, committed with hooks pointed into the fixture.
-priv fn commit_repo(dir: str) -> str needs { std.sys.Fs, std.sys.Process, Child } fails { Fault, std.sys.IoError } {
+priv fn commit_repo(dir: str) -> str needs { std.sys.Fs, std.sys.Process, Child } fails { clikit.Fault, std.sys.IoError } {
     let root = ledger_repo(dir)?
     let _ = tgit(root, ["config", "core.hooksPath", "$root/.git/no-hooks"])?
     put("$root/notes.txt", "notes\n")?
@@ -30,7 +30,7 @@ priv fn commit_plan(root: str, commit: CommitConfig) -> ReleaseCommitPlan {
 }
 
 /// The staged paths of `root`, one per line.
-priv fn staged_paths(root: str) -> str needs { std.sys.Fs, std.sys.Process, Child } fails { Fault } {
+priv fn staged_paths(root: str) -> str needs { std.sys.Fs, std.sys.Process, Child } fails { clikit.Fault } {
     tgit(root, ["diff", "--cached", "--name-only"])?
 }
 
@@ -40,7 +40,7 @@ test "push: validates the release author as the TypeScript pattern does" {
     for email in ["bad", "a@b", "a@.b", "a@b.", "a b@c.d", "a@b@c.d", "<a@b.c>", "@b.c"] {
         let r = try commit_author_args(CommitConfig { author: "Bot", email: .Some(email.clone()) })
         let f = fault_of(move r)
-        if f.message != "Invalid release commit author" { fail fault("Mismatch", "$email was accepted", "") }
+        if f.message != "Invalid release commit author" { fail clikit.fault("Mismatch", "$email was accepted", "") }
         assert f.hint == "Set valid commit.author and commit.email"
     }
     assert commit_author_args(CommitConfig { author: "Bot", email: .Some("a.b@c.d.e") })? == ["--author", "Bot <a.b@c.d.e>"]
@@ -70,7 +70,7 @@ test "push: commits only the release-owned paths with the configured author and 
             create_release_commit(commit_plan(root, config), mut local, mut ledger, has_ledger)?
             let oid = tgit(root, ["rev-parse", "HEAD"])?
             assert local.commit_created
-            let .Some(created) = local.created_commit.clone() else { fail fault("Missing", "Expected the created commit", "") }
+            let .Some(created) = local.created_commit.clone() else { fail clikit.fault("Missing", "Expected the created commit", "") }
             assert created.base == base && created.oid == oid && created.reference == .Some("refs/heads/main")
             assert tgit(root, ["show", "--name-only", "--format=", "HEAD"])? == "$ODD_FILE\n$CHANGELOG_FILE\n$LEDGER_PKG_FILE"
             assert tgit(root, ["log", "-1", "--format=%an|%ae|%cn|%ce|%s"])? == "Release Bot|bot@example.com|Release Bot|bot@example.com|chore(release): ship"

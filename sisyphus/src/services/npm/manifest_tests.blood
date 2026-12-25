@@ -39,7 +39,7 @@ priv fn manifest_cases() -> Vec<str> {
 
 /// What rendering `text` gives: the manifest or `error: <message>|<hint>`.
 priv fn render_outcome(text: str) -> str {
-    let catalogs = extract_catalogs(doc_of(MANIFEST_ROOT))
+    let catalogs = extract_catalogs(clikit.doc_of(MANIFEST_ROOT))
     let r = try render_publish_manifest(text, catalogs, manifest_versions())
     match r {
         .Ok(rendered) => rendered,
@@ -70,12 +70,12 @@ test "npm: refuses unresolvable catalog and workspace specifiers with the TypeSc
     assert render_outcome(cases[9]) == "error: \"@fixture/err\" depends on private workspace package \"@fixture/priv\", which is not published to the registry|Move \"@fixture/priv\" to devDependencies (bundled CLIs do not need it at runtime) or publish it first"
     assert render_outcome(cases[10]) == "error: Workspace package \"@fixture/nover\" (required by @fixture/err) has no version in its package.json|Add a version field before publishing"
     assert render_outcome(cases[11]) == "error: Invalid workspace specifier \"workspace:\" for \"@fixture/core\" (required by @fixture/err)|Use workspace:*, workspace:^, workspace:~, or workspace:<range>"
-    let r = try render_publish_manifest(cases[5], extract_catalogs(doc_of(MANIFEST_ROOT)), manifest_versions())
+    let r = try render_publish_manifest(cases[5], extract_catalogs(clikit.doc_of(MANIFEST_ROOT)), manifest_versions())
     assert fault_of(move r).tag == EXIT_TAG
 }
 
 test "npm: refuses a manifest that is not JSON and specifiers or sections JavaScript cannot read" {
-    let catalogs = extract_catalogs(doc_of(MANIFEST_ROOT))
+    let catalogs = extract_catalogs(clikit.doc_of(MANIFEST_ROOT))
     let not_json = try render_publish_manifest("{\"name\": ", catalogs, manifest_versions())
     assert fault_of(move not_json).tag == "SyntaxError"
     let number = try render_publish_manifest(failing_manifest("{\"x\": 1}"), catalogs, manifest_versions())
@@ -102,13 +102,13 @@ test "npm: renders every publish manifest exactly as the TypeScript renderer doe
         let expected: Vec<std.json.Value> = []
         for c in cases {
             quoted.push(quote(c))
-            expected.push(jstr(render_outcome(c)))
+            expected.push(clikit.str_json(render_outcome(c)))
         }
         let module = quote("$repo/tools/scripts/publish-manifest.ts")
         let script = "import { extractCatalogs, renderPublishManifest } from $module;\nconst root = JSON.parse(${quote(MANIFEST_ROOT)});\nconst versions = JSON.parse(${quote(MANIFEST_VERSIONS_TS)});\nconst out = [${join(quoted, ", ")}].map((text) => { try { return renderPublishManifest(text, extractCatalogs(root), versions); } catch (error) { return `error: $${error.message}|$${error.hint}`; } });\nprocess.stdout.write(JSON.stringify(out));"
         provide { Child.Fixed(bun_env(t.path())) } {
-            let got = doc_of(bun_eval(t.path(), script)?)
-            let .List { items } = got else { fail fault("Error", "bun printed no list", "") }
+            let got = clikit.doc_of(bun_eval(t.path(), script)?)
+            let .List { items } = got else { fail clikit.fault("Error", "bun printed no list", "") }
             assert items.len() == cases.len()
             for i in 0..cases.len() {
                 if items[i] != expected[i] { std.sys.Stdio.eprintln("case $i\nTypeScript: ${canonical_json(items[i])}\n     Blood: ${canonical_json(expected[i])}") }

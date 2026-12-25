@@ -1,7 +1,7 @@
 namespace sisyphus
 
 /// `prepare_npm_artifacts` with a ledger conflict reported as a fault.
-priv fn prepare_step(mut s: ReleaseSession, packages: [Bumped]) needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Random, std.sys.Clock, Child } fails { Fault } {
+priv fn prepare_step(mut s: ReleaseSession, packages: [Bumped]) needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Random, std.sys.Clock, Child } fails { clikit.Fault } {
     prepare_npm_artifacts(mut s, packages) catch {
         LedgerConflict { message } => fail no_conflict(LedgerConflict { message }),
         _ => ?,
@@ -17,7 +17,7 @@ priv fn io_ok(label: str, r: Result<(), std.sys.IoError>) -> str {
 }
 
 /// The paths inside the gzip tarball at `path`.
-priv fn tar_listing(path: str) -> str needs { std.sys.Process, std.sys.Fs, Child } fails { Fault } {
+priv fn tar_listing(path: str) -> str needs { std.sys.Process, std.sys.Fs, Child } fails { clikit.Fault } {
     let r = command_run("tar", ["-tzf", path.clone()], "")?
     join(utf16_sorted(non_empty_lines(r.stdout)), ",")
 }
@@ -60,7 +60,7 @@ test "publish: prepares one artifact per public package from the release commit"
                 assert s.npm.prepared.len() == 1
                 let prepared = s.npm.prepared[0].clone()
                 assert prepared.pkg.pkg.name == PUBLIC_PKG
-                let .Some(artifact) = artifact_of(active_ledger(root, own, false)?, PUBLIC_PKG) else { fail fault("Missing", "Expected a recorded artifact", "") }
+                let .Some(artifact) = artifact_of(active_ledger(root, own, false)?, PUBLIC_PKG) else { fail clikit.fault("Missing", "Expected a recorded artifact", "") }
                 assert prepared.artifact_path == resolve_artifact_path(s.ledger, PUBLIC_PKG)?
                 assert integrity_of(prepared.artifact_path)? == artifact.integrity
                 assert artifact_of(s.ledger, PRIVATE_PKG).is_none()
@@ -116,15 +116,15 @@ test "publish: runs the root build once, cleaning stale outputs and packing the 
 }
 
 /// A finalised npm release in `dir/<name>` with `build`, prepared; the outcome of preparing.
-priv fn prepare_case(dir: str, name: str, build: BuildConfig, setup: str, temp_dir: str) -> str needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Random, std.sys.Clock, Child } fails { Fault } {
+priv fn prepare_case(dir: str, name: str, build: BuildConfig, setup: str, temp_dir: str) -> str needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Random, std.sys.Clock, Child } fails { clikit.Fault } {
     let case_dir = std.path.join(dir, name)
     let root = publish_workspace(case_dir) catch {
-        std.sys.IoError { kind, .. } => fail fault("Error", kind.message(), ""),
+        std.sys.IoError { kind, .. } => fail clikit.fault("Error", kind.message(), ""),
         _ => ?,
     }
     if !setup.is_empty() {
         let r = command_run("sh", ["-c", setup.clone()], root)?
-        if !r.ok { fail fault("Error", "setup failed: ${r.stderr}", "") }
+        if !r.ok { fail clikit.fault("Error", "setup failed: ${r.stderr}", "") }
     }
     let own = own_process()?
     let s = npm_release(root, build, own)?
@@ -133,7 +133,7 @@ priv fn prepare_case(dir: str, name: str, build: BuildConfig, setup: str, temp_d
         step_outcome(try prepare_step(mut s, release_packages()))
     } else {
         let vars = std.sys.EnvMap.from([("TMPDIR", temp_dir.clone())]) catch {
-            std.Malformed { .. } => fail fault("Error", "Invalid TMPDIR $temp_dir", ""),
+            std.Malformed { .. } => fail clikit.fault("Error", "Invalid TMPDIR $temp_dir", ""),
         }
         provide { std.sys.Env.Fixed(vars) } { step_outcome(try prepare_step(mut s, release_packages())) }
     }

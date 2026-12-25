@@ -76,27 +76,27 @@ priv fn new_release_session(config: Config, options: ReleaseOptions, cwd: str, i
 }
 
 /// The repository root of the session, resolved from its directory once.
-priv fn session_root(mut s: ReleaseSession) -> str needs { std.sys.Fs, std.sys.Process, Child } fails { Fault } {
+priv fn session_root(mut s: ReleaseSession) -> str needs { std.sys.Fs, std.sys.Process, Child } fails { clikit.Fault } {
     if s.root is .Some(root) { return root.clone() }
     let root = js_trim(git_in_context(s.cwd, ["rev-parse", "--show-toplevel"], "Failed to resolve git repository root")?)
-    if root.is_empty() { fail Fault { tag: "Error", message: "Git repository root is empty" } }
+    if root.is_empty() { fail clikit.Fault { tag: "Error", message: "Git repository root is empty" } }
     let resolved = std.path.normalize(root)
     s.root = .Some(resolved.clone())
     resolved
 }
 
 /// Refuses a release started anywhere but the repository root.
-priv fn assert_running_from_repository_root(mut s: ReleaseSession) needs { std.sys.Fs, std.sys.Process, Child } fails { Fault } {
+priv fn assert_running_from_repository_root(mut s: ReleaseSession) needs { std.sys.Fs, std.sys.Process, Child } fails { clikit.Fault } {
     let root = session_root(mut s)?
     let here: str = std.sys.Fs.resolve(s.cwd) ?? s.cwd.clone()
     let top: str = std.sys.Fs.resolve(root) ?? root.clone()
     if here == top { return }
-    fail Fault { tag: NOT_REPOSITORY_ROOT, message: "Releases must run from the Git repository root ($root)" }
+    fail clikit.Fault { tag: NOT_REPOSITORY_ROOT, message: "Releases must run from the Git repository root ($root)" }
 }
 
 /// Refuses a step that needs the ledger when the session has none; `operation` names the step.
-priv fn require_ledger(s: ReleaseSession, operation: str) fails { Fault } {
-    if !s.has_ledger { fail Fault { tag: "Error", message: "Cannot $operation without an active release ledger" } }
+priv fn require_ledger(s: ReleaseSession, operation: str) fails { clikit.Fault } {
+    if !s.has_ledger { fail clikit.Fault { tag: "Error", message: "Cannot $operation without an active release ledger" } }
 }
 
 /// Records `operation` as the first step that cannot be undone, unless one already was.
@@ -110,7 +110,7 @@ priv fn has_crossed_irreversible_boundary(s: ReleaseSession) -> bool {
 }
 
 /// The build configuration of the session, resolved once.
-priv fn session_build_config(mut s: ReleaseSession) -> ResolvedBuildConfig fails { Fault } {
+priv fn session_build_config(mut s: ReleaseSession) -> ResolvedBuildConfig fails { clikit.Fault } {
     if s.npm.build is .Some(b) { return b.clone() }
     let resolved = resolve_build_config(s.config.release.build)?
     let unit_outputs: Vec<str> = []
@@ -142,7 +142,7 @@ priv fn package_set_key(packages: [Bumped]) -> str {
 /// The paths a release owns, relative to the repository root, sorted and de-duplicated: the
 /// package manifests, their changelogs when enabled, the Sisyphus config and the stone files. A
 /// later call that finds other paths is refused.
-priv fn release_owned_paths(mut s: ReleaseSession, packages: [Bumped], stones: [Stone]) -> Vec<str> needs { std.sys.Fs, std.sys.Process, Child } fails { Fault } {
+priv fn release_owned_paths(mut s: ReleaseSession, packages: [Bumped], stones: [Stone]) -> Vec<str> needs { std.sys.Fs, std.sys.Process, Child } fails { clikit.Fault } {
     let root = session_root(mut s)?
     let candidates: Vec<str> = []
     for b in packages {
@@ -166,7 +166,7 @@ priv fn release_owned_paths(mut s: ReleaseSession, packages: [Bumped], stones: [
     }
     let sorted = utf16_sorted(normalized)
     if s.owned_paths is .Some(previous) {
-        if previous != sorted { fail Fault { tag: "Error", message: "Release paths changed" } }
+        if previous != sorted { fail clikit.Fault { tag: "Error", message: "Release paths changed" } }
     }
     s.owned_paths = .Some(sorted.clone())
     sorted
@@ -175,18 +175,18 @@ priv fn release_owned_paths(mut s: ReleaseSession, packages: [Bumped], stones: [
 /// The failure to report when a step fails after the run crossed its irreversible boundary: a
 /// push that reached nothing as it is, otherwise an incomplete-release failure with `failure` as
 /// its cause.
-priv fn incomplete_release_error(s: ReleaseSession, failure: Fault) -> Fault {
+priv fn incomplete_release_error(s: ReleaseSession, failure: clikit.Fault) -> clikit.Fault {
     if failure.tag == PUSH_NOT_APPLIED { return failure.clone() }
     let operation: str = s.irreversible.clone() ?? "an external release operation"
     let causes: Vec<str> = [failure.message.clone()]
     for c in failure.causes {
         causes.push(c.clone())
     }
-    Fault { tag: EXIT_TAG, message: "Release incomplete after $operation began", hint: INCOMPLETE_HINT, causes }
+    clikit.Fault { tag: EXIT_TAG, message: "Release incomplete after $operation began", hint: INCOMPLETE_HINT, causes }
 }
 
 /// Completes the session's ledger, when it has one.
-priv fn complete_release(mut s: ReleaseSession) needs { std.sys.Fs, std.sys.Process, std.sys.Random, std.sys.Clock, Child } fails { Fault, LedgerConflict } {
+priv fn complete_release(mut s: ReleaseSession) needs { std.sys.Fs, std.sys.Process, std.sys.Random, std.sys.Clock, Child } fails { clikit.Fault, LedgerConflict } {
     if !s.has_ledger { return }
     let _ = complete(mut s.ledger)?
 }

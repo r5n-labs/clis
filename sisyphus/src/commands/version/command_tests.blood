@@ -2,7 +2,7 @@ namespace sisyphus
 
 /// A repository at `root` with packages `a`, `b` (depending on `a`) and `c`, a Sisyphus config
 /// holding `config`, and one commit; its head commit.
-priv fn version_repo(root: str, config: str) -> str needs { std.sys.Fs, std.sys.Process, Child } fails { Fault, std.sys.IoError } {
+priv fn version_repo(root: str, config: str) -> str needs { std.sys.Fs, std.sys.Process, Child } fails { clikit.Fault, std.sys.IoError } {
     std.sys.Fs.make_dir_all(root)?
     init_repo(root)?
     write_workspace(root, [("a", []), ("b", [("dependencies", "a")]), ("c", [])])?
@@ -13,7 +13,7 @@ priv fn version_repo(root: str, config: str) -> str needs { std.sys.Fs, std.sys.
 }
 
 /// Commits `text` to `path` in `root` with `message`.
-priv fn commit_file(root: str, path: str, text: str, message: str) needs { std.sys.Fs, std.sys.Process, Child } fails { Fault, std.sys.IoError } {
+priv fn commit_file(root: str, path: str, text: str, message: str) needs { std.sys.Fs, std.sys.Process, Child } fails { clikit.Fault, std.sys.IoError } {
     put("$root/$path", text)?
     let _ = tgit(root, ["add", "-A"])?
     let _ = tgit(root, ["commit", "-q", "-m", message.clone()])?
@@ -30,7 +30,7 @@ priv fn without_stone_ids(doc: std.json.Value) -> str {
         let .List { items } = m.1 else { continue }
         let stones: Vec<std.json.Value> = []
         for i in 0..items.len() {
-            stones.push(doc_of(without_keys(items[i], ["id"])))
+            stones.push(clikit.doc_of(without_keys(items[i], ["id"])))
         }
         kept.push(("stones", jlist(stones)))
     }
@@ -38,7 +38,7 @@ priv fn without_stone_ids(doc: std.json.Value) -> str {
 }
 
 /// The pending stones of `root` as JSON, without their ids.
-priv fn saved_stones(root: str) -> Vec<str> needs { std.sys.Fs } fails { Fault } {
+priv fn saved_stones(root: str) -> Vec<str> needs { std.sys.Fs } fails { clikit.Fault } {
     let config = load_config(root)?
     let out: Vec<str> = []
     for s in list_stones(root, config)? {
@@ -48,7 +48,7 @@ priv fn saved_stones(root: str) -> Vec<str> needs { std.sys.Fs } fails { Fault }
 }
 
 /// Asserts that `sis <args> --json` in `root` gives the TypeScript document and exit code.
-priv fn assert_version_json(root: str, args: [str]) needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Stdio, Child } fails { Fault } {
+priv fn assert_version_json(root: str, args: [str]) needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Stdio, Child } fails { clikit.Fault } {
     let full = args.to_vec()
     full.push("--json")
     let theirs = ts_sis(root, full)?

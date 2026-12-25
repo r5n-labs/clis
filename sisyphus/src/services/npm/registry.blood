@@ -82,9 +82,9 @@ priv fn is_valid_npm_tag(tag: str) -> bool {
 }
 
 /// The configured dist-tag, trimmed, `latest` when it is empty.
-priv fn get_npm_tag(configured: str) -> str fails { Fault } {
+priv fn get_npm_tag(configured: str) -> str fails { clikit.Fault } {
     let tag = js_trim(if configured.is_empty() { DEFAULT_NPM_TAG.clone() } else { configured.clone() })
-    if !is_valid_npm_tag(tag) { fail fault(EXIT_TAG, "Invalid npm dist-tag \"$tag\"", NPM_TAG_HINT) }
+    if !is_valid_npm_tag(tag) { fail clikit.fault(EXIT_TAG, "Invalid npm dist-tag \"$tag\"", NPM_TAG_HINT) }
     tag
 }
 
@@ -114,27 +114,27 @@ priv fn strip_snapshot_suffix(identifier: str) -> str {
 
 /// The one dist-tag a release publishes under: the configured tag for stable versions, the
 /// prerelease channel otherwise, refusing a release that mixes them.
-priv fn resolve_release_npm_tag(packages: [Bumped], configured_tag: str) -> str fails { Fault } {
+priv fn resolve_release_npm_tag(packages: [Bumped], configured_tag: str) -> str fails { clikit.Fault } {
     let configured = get_npm_tag(configured_tag)?
     let channels: Vec<str> = []
     for b in packages {
         if b.pkg.private { continue }
         let version = b.new_version.clone()
         let cannot = "Cannot derive an npm dist-tag for ${b.pkg.name}@$version"
-        let .Some(parsed) = parse_semver(version) else { fail fault(EXIT_TAG, cannot, UNSUPPORTED_VERSION_HINT) }
+        let .Some(parsed) = parse_semver(version) else { fail clikit.fault(EXIT_TAG, cannot, UNSUPPORTED_VERSION_HINT) }
         let channel: str = if parsed.pre.is_empty() {
             configured.clone()
         } else {
             let canonical: Option<str> = prerelease_tag(parsed)
             let found: Option<str> = if canonical is .Some(_) { canonical } else { infer_npm_prerelease_tag(version) }
-            let .Some(c) = found else { fail fault(EXIT_TAG, cannot, INVALID_CHANNEL_HINT) }
-            if c.is_empty() || !is_valid_npm_tag(c) { fail fault(EXIT_TAG, cannot, INVALID_CHANNEL_HINT) }
+            let .Some(c) = found else { fail clikit.fault(EXIT_TAG, cannot, INVALID_CHANNEL_HINT) }
+            if c.is_empty() || !is_valid_npm_tag(c) { fail clikit.fault(EXIT_TAG, cannot, INVALID_CHANNEL_HINT) }
             c
         }
         if !channels.contains(channel) { channels.push(channel) }
     }
     if channels.len() <= 1 { return if channels.is_empty() { configured } else { channels[0].clone() } }
-    fail fault(EXIT_TAG, "Release mixes npm dist-tags (${join(utf16_sorted(channels), ", ")})", "Roll stable and prerelease packages separately, or give every prerelease the same tag")
+    fail clikit.fault(EXIT_TAG, "Release mixes npm dist-tags (${join(utf16_sorted(channels), ", ")})", "Roll stable and prerelease packages separately, or give every prerelease the same tag")
 }
 
 /// The `@scope` of a scoped package name.
@@ -171,34 +171,34 @@ priv fn npm_config_value(dir: str, key: str) -> Option<str> needs { std.sys.Proc
 }
 
 /// The `package.json` of `pkg` as an object, with the TypeScript read, parse and shape failures.
-priv fn read_package_manifest(root: str, pkg: Package) -> std.json.Value needs { std.sys.Fs } fails { Fault } {
+priv fn read_package_manifest(root: str, pkg: Package) -> std.json.Value needs { std.sys.Fs } fails { clikit.Fault } {
     let path = std.path.join(root, pkg.file)
     let content: str = try { std.sys.Fs.read_text(path)? } catch {
-        std.sys.IoError { kind, .. } => fail fault(ERROR_TAG, "Failed to read ${pkg.name}: ${node_error(kind, "open", pkg.file)}", ""),
-        std.Malformed { .. } => fail fault(ERROR_TAG, "Failed to parse ${pkg.name}: not valid JSON", ""),
+        std.sys.IoError { kind, .. } => fail clikit.fault(ERROR_TAG, "Failed to read ${pkg.name}: ${node_error(kind, "open", pkg.file)}", ""),
+        std.Malformed { .. } => fail clikit.fault(ERROR_TAG, "Failed to parse ${pkg.name}: not valid JSON", ""),
     }
     let parsed = try std.json.Value.parse(content)
-    let .Ok(manifest) = parsed else { fail fault(ERROR_TAG, "Failed to parse ${pkg.name}: not valid JSON", "") }
-    if !is_object(manifest) { fail fault(ERROR_TAG, "Invalid ${pkg.name} manifest object", "") }
+    let .Ok(manifest) = parsed else { fail clikit.fault(ERROR_TAG, "Failed to parse ${pkg.name}: not valid JSON", "") }
+    if !is_object(manifest) { fail clikit.fault(ERROR_TAG, "Invalid ${pkg.name} manifest object", "") }
     manifest
 }
 
 /// The registry `pkg` publishes to: its scope registry, its `publishConfig.registry`, the
 /// registry in the environment, then npm's configured registry, each credential-free.
-priv fn resolve_npm_registry(root: str, pkg: Package) -> str needs { std.sys.Process, std.sys.Fs, std.sys.Env, Child } fails { Fault } {
+priv fn resolve_npm_registry(root: str, pkg: Package) -> str needs { std.sys.Process, std.sys.Fs, std.sys.Env, Child } fails { clikit.Fault } {
     let dir = std.path.join(root, dir_of(pkg.file))
     if package_scope(pkg.name) is .Some(scope) {
         if npm_config_value(dir, "$scope:registry") is .Some(value) {
-            let .Some(registry) = credential_free_http_url(value) else { fail fault(EXIT_TAG, "Invalid $scope:registry for ${pkg.name}", CREDENTIAL_FREE_HINT) }
+            let .Some(registry) = credential_free_http_url(value) else { fail clikit.fault(EXIT_TAG, "Invalid $scope:registry for ${pkg.name}", CREDENTIAL_FREE_HINT) }
             return registry
         }
     }
     let manifest = read_package_manifest(root, pkg)?
     if field(manifest, "publishConfig") is .Some(config) {
-        if !is_object(config) { fail fault(EXIT_TAG, "Invalid publishConfig in ${pkg.name}", "publishConfig must be an object") }
+        if !is_object(config) { fail clikit.fault(EXIT_TAG, "Invalid publishConfig in ${pkg.name}", "publishConfig must be an object") }
         if field(config, "registry") is .Some(configured) {
-            let .Str(text) = configured else { fail fault(EXIT_TAG, "Invalid publishConfig.registry in ${pkg.name}", "Registry must be an HTTP or HTTPS URL") }
-            let .Some(registry) = credential_free_http_url(text) else { fail fault(EXIT_TAG, "Invalid publishConfig.registry in ${pkg.name}", CREDENTIAL_FREE_HINT) }
+            let .Str(text) = configured else { fail clikit.fault(EXIT_TAG, "Invalid publishConfig.registry in ${pkg.name}", "Registry must be an HTTP or HTTPS URL") }
+            let .Some(registry) = credential_free_http_url(text) else { fail clikit.fault(EXIT_TAG, "Invalid publishConfig.registry in ${pkg.name}", CREDENTIAL_FREE_HINT) }
             return registry
         }
     }
@@ -212,7 +212,7 @@ priv fn resolve_npm_registry(root: str, pkg: Package) -> str needs { std.sys.Pro
     if npm_config_value(dir, "registry") is .Some(value) {
         if credential_free_http_url(value) is .Some(registry) { return registry }
     }
-    fail fault(EXIT_TAG, "Cannot resolve a credential-free npm registry for ${pkg.name}", "Configure registry or @scope:registry as an HTTP or HTTPS URL without embedded credentials")
+    fail clikit.fault(EXIT_TAG, "Cannot resolve a credential-free npm registry for ${pkg.name}", "Configure registry or @scope:registry as an HTTP or HTTPS URL without embedded credentials")
 }
 
 /// The name, version and integrity `npm view <spec> --json` printed: an object (npm 11) or a
@@ -242,14 +242,14 @@ priv fn parse_json(text: str) -> Option<std.json.Value> {
 
 /// The packages of `packages` whose manifest is not `private`, refusing a `private` that is not
 /// a boolean.
-priv fn publishable_packages(root: str, packages: [Package]) -> Vec<Package> needs { std.sys.Fs } fails { Fault } {
+priv fn publishable_packages(root: str, packages: [Package]) -> Vec<Package> needs { std.sys.Fs } fails { clikit.Fault } {
     let out: Vec<Package> = []
     for p in packages {
         let manifest = read_package_manifest(root, p)?
         let private: bool = match field(manifest, "private") {
             .None => false,
             .Some(.Bool(b)) => b,
-            .Some(_) => fail fault(ERROR_TAG, "Failed to validate ${p.name} manifest: \"private\" must be a boolean", ""),
+            .Some(_) => fail clikit.fault(ERROR_TAG, "Failed to validate ${p.name} manifest: \"private\" must be a boolean", ""),
         }
         if !private { out.push(p.clone()) }
     }

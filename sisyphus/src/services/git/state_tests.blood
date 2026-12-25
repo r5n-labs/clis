@@ -1,6 +1,6 @@
 namespace sisyphus
 
-priv fn committed_repo(dir: str) -> str needs { std.sys.Fs, std.sys.Process, Child } fails { Fault, std.sys.IoError } {
+priv fn committed_repo(dir: str) -> str needs { std.sys.Fs, std.sys.Process, Child } fails { clikit.Fault, std.sys.IoError } {
     let root = fixture_repo(dir)?
     put("$root/a.txt", "a\n")?
     let _ = tgit(root, ["add", "-A"])?

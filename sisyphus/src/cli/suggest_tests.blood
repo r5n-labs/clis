@@ -12,7 +12,7 @@ priv fn suggestion_lines(r: GitResult) -> Vec<str> {
 }
 
 /// Asserts that this build suggests in `cwd` what the TypeScript CLI suggests, and returns it.
-priv fn same_suggestions(cwd: str) -> Vec<str> needs { std.sys.Fs, std.sys.Process, std.sys.Env, Child } fails { Fault } {
+priv fn same_suggestions(cwd: str) -> Vec<str> needs { std.sys.Fs, std.sys.Process, std.sys.Env, Child } fails { clikit.Fault } {
     let ours = suggestion_lines(sis(cwd, ["--help", "--json"])?)
     assert ours == suggestion_lines(ts_sis(cwd, ["--help", "--json"])?)
     ours

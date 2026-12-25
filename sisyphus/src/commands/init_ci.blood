@@ -4,14 +4,14 @@ priv const ALL_WORKFLOWS: str = "all"
 priv const COMMIT_WORKFLOWS_STEP: str = "Commit and push these files to enable the workflows."
 
 /// The workflows the `--ci` value `value` selects.
-priv fn parse_ci_selection(value: str) -> Vec<WorkflowKind> fails { Fault } {
+priv fn parse_ci_selection(value: str) -> Vec<WorkflowKind> fails { clikit.Fault } {
     if value == ALL_WORKFLOWS { return workflow_kinds() }
     let names: Vec<str> = [ALL_WORKFLOWS]
     for kind in workflow_kinds() {
         if value == workflow_name(kind) { return [kind] }
         names.push(workflow_name(kind))
     }
-    fail usage_error("Invalid --ci value \"$value\"", "Use one of ${join(names, ", ")}")
+    fail clikit.usage_error("Invalid --ci value \"$value\"", "Use one of ${join(names, ", ")}")
 }
 
 /// What a person still has to do on `provider` once the files are written.
@@ -30,10 +30,10 @@ priv fn workflow_next_steps(provider: str) -> Vec<str> {
 }
 
 /// The provider of `cwd` when Sisyphus has workflows for it, as `requireCiProvider`.
-priv fn ci_provider(cwd: str) -> str needs { std.sys.Fs, std.sys.Process, std.sys.Env, Child } fails { Fault } {
+priv fn ci_provider(cwd: str) -> str needs { std.sys.Fs, std.sys.Process, std.sys.Env, Child } fails { clikit.Fault } {
     let provider = detect_provider(cwd, load_config(cwd)?.provider)?
     if provider == "github" || provider == "gitlab" { return provider }
-    fail Fault {
+    fail clikit.Fault {
         tag: "UnsupportedCiProvider",
         message: "CI generation is not supported for $provider",
         hint: "Sisyphus generates GitHub Actions and GitLab CI workflows; set the \"provider\" setting in .sisyphus/config.json when the origin host is self-hosted",
@@ -42,7 +42,7 @@ priv fn ci_provider(cwd: str) -> str needs { std.sys.Fs, std.sys.Process, std.sy
 
 /// `selection` with the workflows whose jobs the GitLab include of `cwd` already has, because both
 /// workflows share that file.
-priv fn keep_gitlab_jobs(cwd: str, selection: Vec<WorkflowKind>, mut log: Vec<str>) -> Vec<WorkflowKind> needs { std.sys.Fs } fails { Fault } {
+priv fn keep_gitlab_jobs(cwd: str, selection: Vec<WorkflowKind>, mut log: Vec<str>) -> Vec<WorkflowKind> needs { std.sys.Fs } fails { clikit.Fault } {
     let .Some(existing) = read_optional_text(std.path.join(cwd, GITLAB_SISYPHUS_FILE))? else { return selection.clone() }
     let out: Vec<WorkflowKind> = []
     for kind in workflow_kinds() {
@@ -59,7 +59,7 @@ priv fn keep_gitlab_jobs(cwd: str, selection: Vec<WorkflowKind>, mut log: Vec<st
 
 /// `sis init --ci`: the workflows of `selection` written for the provider of `cwd`, or only
 /// reported with `dry_run`; existing files need `yes`.
-priv fn run_init_ci(cwd: str, selection: Vec<WorkflowKind>, dry_run: bool, yes: bool, mut log: Vec<str>) -> Outcome needs { std.sys.Fs, std.sys.Process, std.sys.Env, Child } fails { Fault } {
+priv fn run_init_ci(cwd: str, selection: Vec<WorkflowKind>, dry_run: bool, yes: bool, mut log: Vec<str>) -> clikit.Outcome needs { std.sys.Fs, std.sys.Process, std.sys.Env, Child } fails { clikit.Fault } {
     let provider = ci_provider(cwd)?
     log.push("Detected ${if provider == "github" { "GitHub Actions" } else { "GitLab CI" }} repository")
     let kinds: Vec<WorkflowKind> = if provider == "gitlab" { keep_gitlab_jobs(cwd, selection, mut log)? } else { selection.clone() }
@@ -71,8 +71,8 @@ priv fn run_init_ci(cwd: str, selection: Vec<WorkflowKind>, dry_run: bool, yes: 
         let exists = state_exists(std.path.join(cwd, file.path))
         if exists { existing.push(file.path.clone()) }
         let o = std.json.object()
-        o.push("content", jstr(file.content))
-        o.push("path", jstr(file.path))
+        o.push("content", clikit.str_json(file.content))
+        o.push("path", clikit.str_json(file.path))
         o.push("exists", jbool(exists))
         docs.push(o.finish())
     }
@@ -83,7 +83,7 @@ priv fn run_init_ci(cwd: str, selection: Vec<WorkflowKind>, dry_run: bool, yes: 
         }
     } else {
         if !existing.is_empty() && !yes {
-            fail Fault { tag: "WorkflowsExist", message: "Workflows already exist: ${join(existing, ", ")}", hint: "Use --yes to overwrite existing workflows, or --dry-run to preview them" }
+            fail clikit.Fault { tag: "WorkflowsExist", message: "Workflows already exist: ${join(existing, ", ")}", hint: "Use --yes to overwrite existing workflows, or --dry-run to preview them" }
         }
         for file in files {
             write_workflow(cwd, file)?
@@ -101,16 +101,16 @@ priv fn run_init_ci(cwd: str, selection: Vec<WorkflowKind>, dry_run: bool, yes: 
     doc.push("dryRun", jbool(dry_run))
     doc.push("files", jlist(docs))
     doc.push("nextSteps", jstrs(next_steps))
-    doc.push("provider", jstr(provider))
-    doc.push("sisyphusVersion", jstr(VERSION))
-    Outcome { doc: doc.finish(), text: "", raw: true }
+    doc.push("provider", clikit.str_json(provider))
+    doc.push("sisyphusVersion", clikit.str_json(VERSION))
+    clikit.Outcome { doc: doc.finish(), text: "", raw: true }
 }
 
 /// Writes `file` under `cwd`, creating its directory; a symbolic link is written at its end.
-priv fn write_workflow(cwd: str, file: WorkflowFile) needs { std.sys.Fs } fails { Fault } {
+priv fn write_workflow(cwd: str, file: WorkflowFile) needs { std.sys.Fs } fails { clikit.Fault } {
     let path = follow_links(std.path.join(cwd, file.path))
     std.sys.Fs.make_dir_all(std.path.parent(path) ?? cwd) catch {
-        std.sys.IoError { kind, .. } => fail fault(EXIT_TAG, "Failed to write $path: ${kind.message()}", ""),
+        std.sys.IoError { kind, .. } => fail clikit.fault(EXIT_TAG, "Failed to write $path: ${kind.message()}", ""),
     }
     write_text_file(path, file.content)?
 }

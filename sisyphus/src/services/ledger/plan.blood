@@ -20,7 +20,7 @@ priv fn ledger_packages(packages: [Bumped]) -> Vec<LedgerPackage> {
 }
 
 /// Creates the ledger of a release that needs one, never on a dry run.
-priv fn initialize_external_release(mut s: ReleaseSession, packages: [Bumped], stones: [Stone], publish_only: bool) needs { std.sys.Fs, std.sys.Process, std.sys.Random, std.sys.Clock, Child } fails { Fault, LedgerConflict } {
+priv fn initialize_external_release(mut s: ReleaseSession, packages: [Bumped], stones: [Stone], publish_only: bool) needs { std.sys.Fs, std.sys.Process, std.sys.Random, std.sys.Clock, Child } fails { clikit.Fault, LedgerConflict } {
     if s.options.dry_run || !needs_release_ledger(s.options, publish_only) { return }
     let npm_tag: str = if s.options.npm { resolve_release_npm_tag(packages, s.config.tag)? } else { DEFAULT_NPM_TAG }
     let o = s.options
@@ -35,18 +35,18 @@ priv fn initialize_external_release(mut s: ReleaseSession, packages: [Bumped], s
 
 /// Records the expected tree of a publish-only release, which is its base commit's tree; any
 /// other release must already have one.
-priv fn ensure_expected_release_tree(mut s: ReleaseSession, candidate: str) needs { std.sys.Fs, std.sys.Process, std.sys.Random, std.sys.Clock, Child } fails { Fault, LedgerConflict } {
+priv fn ensure_expected_release_tree(mut s: ReleaseSession, candidate: str) needs { std.sys.Fs, std.sys.Process, std.sys.Random, std.sys.Clock, Child } fails { clikit.Fault, LedgerConflict } {
     let data = s.ledger.value.clone()
     if data.expected_release_tree.is_some() { return }
     if !s.has_ledger || !data.options.publish_only || candidate != data.base_commit {
-        fail Fault { tag: EXIT_TAG, message: "Release ${data.id} has no recorded expected release tree", hint: "No external operation was attempted; inspect the release state manually" }
+        fail clikit.Fault { tag: EXIT_TAG, message: "Release ${data.id} has no recorded expected release tree", hint: "No external operation was attempted; inspect the release state manually" }
     }
     let root = session_root(mut s)?
     set_expected_release_tree(mut s.ledger, release_commit_tree(root, data.base_commit)?)?
 }
 
 /// Binds the ledger to the release commit at `HEAD` and completes its plan.
-priv fn finalize_external_release(mut s: ReleaseSession, packages: [Bumped]) needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Random, std.sys.Clock, Child } fails { Fault, LedgerConflict } {
+priv fn finalize_external_release(mut s: ReleaseSession, packages: [Bumped]) needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Random, std.sys.Clock, Child } fails { clikit.Fault, LedgerConflict } {
     if !s.has_ledger { return }
     let root = session_root(mut s)?
     if s.options.npm || s.ledger.value.options.publish_only { validate_publish_sources(root)? }
@@ -58,21 +58,21 @@ priv fn finalize_external_release(mut s: ReleaseSession, packages: [Bumped]) nee
 }
 
 /// Records the release commit of a run that stopped after making it but before recording it.
-priv fn recover_release_commit(mut s: ReleaseSession) needs { std.sys.Fs, std.sys.Process, std.sys.Random, std.sys.Clock, Child } fails { Fault, LedgerConflict } {
+priv fn recover_release_commit(mut s: ReleaseSession) needs { std.sys.Fs, std.sys.Process, std.sys.Random, std.sys.Clock, Child } fails { clikit.Fault, LedgerConflict } {
     if !s.has_ledger || s.ledger.value.release_commit.is_some() { return }
     let root = session_root(mut s)?
     let head = head_commit(root)?
     let data = s.ledger.value.clone()
     let active = ledger_active_path(s.ledger)
     if data.expected_release_tree.is_none() && !data.options.publish_only {
-        fail Fault {
+        fail clikit.Fault {
             tag: EXIT_TAG,
             message: "Release ${data.id} stopped before its expected release tree was recorded",
             hint: "No external operation was attempted; inspect the local changes and release ledger manually; delete $active to abort the release",
         }
     }
     if !data.options.publish_only && head == data.base_commit {
-        fail Fault {
+        fail clikit.Fault {
             tag: EXIT_TAG,
             message: "Release ${data.id} stopped before its release commit was created",
             hint: "No external operation was attempted; restore the release-owned files from ${data.base_commit} and delete $active to abort the release",
@@ -85,17 +85,17 @@ priv fn recover_release_commit(mut s: ReleaseSession) needs { std.sys.Fs, std.sy
 
 /// Refuses a push destination that is no hosted repository when the release creates provider
 /// releases.
-priv fn validate_provider_destination(s: ReleaseSession, destination: RemoteDestination) needs { std.sys.Env } fails { Fault } {
+priv fn validate_provider_destination(s: ReleaseSession, destination: RemoteDestination) needs { std.sys.Env } fails { clikit.Fault } {
     if !s.options.create_release || destination_provider(destination, .None).is_some() { return }
-    fail Fault { tag: EXIT_TAG, message: "Push destination is not a supported git provider repository", hint: "Provider releases require GitHub, GitLab, or Bitbucket" }
+    fail clikit.Fault { tag: EXIT_TAG, message: "Push destination is not a supported git provider repository", hint: "Provider releases require GitHub, GitLab, or Bitbucket" }
 }
 
 /// Creates each missing release tag at the release commit, refuses a tag that moved, and marks the
 /// tags ready.
-priv fn reconcile_release_tags(mut s: ReleaseSession) needs { std.sys.Fs, std.sys.Process, std.sys.Random, std.sys.Clock, Child } fails { Fault, LedgerConflict } {
+priv fn reconcile_release_tags(mut s: ReleaseSession) needs { std.sys.Fs, std.sys.Process, std.sys.Random, std.sys.Clock, Child } fails { clikit.Fault, LedgerConflict } {
     let data = s.ledger.value.clone()
     if !s.has_ledger || !data.options.tags { return }
-    let .Some(commit) = data.release_commit.clone() else { fail Fault { tag: "Error", message: "Cannot reconcile release tags without a release commit" } }
+    let .Some(commit) = data.release_commit.clone() else { fail clikit.Fault { tag: "Error", message: "Cannot reconcile release tags without a release commit" } }
     let root = session_root(mut s)?
     for tag in data.release_tags {
         let .Some(oid) = resolve_ref(root, "refs/tags/$tag")? else {
@@ -103,7 +103,7 @@ priv fn reconcile_release_tags(mut s: ReleaseSession) needs { std.sys.Fs, std.sy
             continue
         }
         if oid != commit {
-            fail Fault { tag: EXIT_TAG, message: "Release tag $tag points to $oid, expected $commit", hint: "Do not move release tags before the release completes" }
+            fail clikit.Fault { tag: EXIT_TAG, message: "Release tag $tag points to $oid, expected $commit", hint: "Do not move release tags before the release completes" }
         }
     }
     if !data.tags_ready { mark_tags_ready(mut s.ledger)? }
@@ -111,9 +111,9 @@ priv fn reconcile_release_tags(mut s: ReleaseSession) needs { std.sys.Fs, std.sy
 
 /// Records the push of the release: the branch and the tags, or only the tags of a publish-only
 /// release, to the remote they push to.
-priv fn configure_ledger_push(mut s: ReleaseSession) needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Random, std.sys.Clock, Child } fails { Fault, LedgerConflict } {
+priv fn configure_ledger_push(mut s: ReleaseSession) needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Random, std.sys.Clock, Child } fails { clikit.Fault, LedgerConflict } {
     let data = s.ledger.value.clone()
-    let .Some(commit) = data.release_commit.clone() else { fail Fault { tag: "Error", message: "Cannot configure release push without a recorded release commit" } }
+    let .Some(commit) = data.release_commit.clone() else { fail clikit.Fault { tag: "Error", message: "Cannot configure release push without a recorded release commit" } }
     let root = session_root(mut s)?
     let settings = s.config.provider.clone()
     let refs: Vec<PushRef> = []
@@ -136,7 +136,7 @@ priv fn configure_ledger_push(mut s: ReleaseSession) needs { std.sys.Fs, std.sys
 
 /// Completes the durable plan of the release: tags reconciled, npm registries recorded, the push
 /// configured and the provider releases recorded with the provider client created.
-priv fn ensure_ledger_plan(mut s: ReleaseSession, packages: [Bumped]) needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Random, std.sys.Clock, Child } fails { Fault, LedgerConflict } {
+priv fn ensure_ledger_plan(mut s: ReleaseSession, packages: [Bumped]) needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Random, std.sys.Clock, Child } fails { clikit.Fault, LedgerConflict } {
     if !s.has_ledger { return }
     reconcile_release_tags(mut s)?
     let root = session_root(mut s)?

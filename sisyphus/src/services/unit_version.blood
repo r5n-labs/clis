@@ -26,9 +26,9 @@ priv struct UnitDocuments {
 }
 
 /// The matcher of a version file pattern, in multi-line mode as `VERSION_FILE_PATTERN_FLAGS`.
-priv fn version_matcher(unit: ReleaseUnit, file: UnitVersionFile) -> regex.PcreMatcher fails { Fault } {
+priv fn version_matcher(unit: ReleaseUnit, file: UnitVersionFile) -> regex.PcreMatcher fails { clikit.Fault } {
     regex.compile_pcre_with(file.pattern, regex.PcreOptions { multi_line: true }) catch {
-        regex.Refused { why, .. } => fail Fault { tag: EXIT_TAG, message: "Release unit ${unit.id} cannot use the version pattern of ${file.path}", hint: "Fix units.${unit.id}.versionFiles in .sisyphus/config.json", causes: [why.clone()] },
+        regex.Refused { why, .. } => fail clikit.Fault { tag: EXIT_TAG, message: "Release unit ${unit.id} cannot use the version pattern of ${file.path}", hint: "Fix units.${unit.id}.versionFiles in .sisyphus/config.json", causes: [why.clone()] },
     }
 }
 
@@ -55,28 +55,28 @@ priv fn capture_text(text: str, spans: [Option<regex.Span>], group: u64) -> Opti
     .Some(captured)
 }
 
-priv fn read_unit_file(root: str, unit: ReleaseUnit, path: str) -> str needs { std.sys.Fs } fails { Fault } {
+priv fn read_unit_file(root: str, unit: ReleaseUnit, path: str) -> str needs { std.sys.Fs } fails { clikit.Fault } {
     let hint = "Restore $path or fix units.${unit.id} in .sisyphus/config.json"
     let text: str = std.sys.Fs.read_text(std.path.join(root, path)) catch {
-        std.sys.IoError { kind, .. } => fail Fault { tag: EXIT_TAG, message: "Release unit ${unit.id} cannot read $path: ${node_error(kind, "open", path)}", hint, causes: [node_error(kind, "open", path)] },
-        std.Malformed { .. } => fail Fault { tag: EXIT_TAG, message: "Release unit ${unit.id} cannot read $path: it is not UTF-8 text", hint },
+        std.sys.IoError { kind, .. } => fail clikit.Fault { tag: EXIT_TAG, message: "Release unit ${unit.id} cannot read $path: ${node_error(kind, "open", path)}", hint, causes: [node_error(kind, "open", path)] },
+        std.Malformed { .. } => fail clikit.Fault { tag: EXIT_TAG, message: "Release unit ${unit.id} cannot read $path: it is not UTF-8 text", hint },
     }
     text
 }
 
-priv fn unit_parse_fault(unit: ReleaseUnit, path: str) -> Fault {
-    Fault { tag: EXIT_TAG, message: "Release unit ${unit.id} cannot parse $path: the file is not valid JSON", causes: ["the file is not valid JSON"] }
+priv fn unit_parse_fault(unit: ReleaseUnit, path: str) -> clikit.Fault {
+    clikit.Fault { tag: EXIT_TAG, message: "Release unit ${unit.id} cannot parse $path: the file is not valid JSON", causes: ["the file is not valid JSON"] }
 }
 
-priv fn parse_unit_manifest(unit: ReleaseUnit, path: str, text: str) -> std.json.Value fails { Fault } {
+priv fn parse_unit_manifest(unit: ReleaseUnit, path: str, text: str) -> std.json.Value fails { clikit.Fault } {
     let doc: std.json.Value = std.json.Value.parse(text) catch {
         std.json.Bad { .. } => fail unit_parse_fault(unit, path),
     }
-    if !is_object(doc) { fail fault(EXIT_TAG, "Release unit ${unit.id} manifest $path is not a JSON object", "") }
+    if !is_object(doc) { fail clikit.fault(EXIT_TAG, "Release unit ${unit.id} manifest $path is not a JSON object", "") }
     doc
 }
 
-priv fn read_unit_documents(root: str, unit: ReleaseUnit) -> UnitDocuments needs { std.sys.Fs } fails { Fault } {
+priv fn read_unit_documents(root: str, unit: ReleaseUnit) -> UnitDocuments needs { std.sys.Fs } fails { clikit.Fault } {
     let docs = UnitDocuments {}
     for m in unit.members {
         let text = read_unit_file(root, unit, m.file)?
@@ -137,12 +137,12 @@ priv fn describe_unit_problems(unit: ReleaseUnit, docs: UnitDocuments, version: 
 }
 
 /// The locations of `unit` under `root` that are not at `version`.
-priv fn find_unit_version_problems(root: str, unit: ReleaseUnit, version: str) -> Vec<str> needs { std.sys.Fs } fails { Fault } {
+priv fn find_unit_version_problems(root: str, unit: ReleaseUnit, version: str) -> Vec<str> needs { std.sys.Fs } fails { clikit.Fault } {
     describe_unit_problems(unit, read_unit_documents(root, unit)?, version)
 }
 
-priv fn lockstep_fault(unit: ReleaseUnit, version: str, problems: [str]) -> Fault {
-    Fault {
+priv fn lockstep_fault(unit: ReleaseUnit, version: str, problems: [str]) -> clikit.Fault {
+    clikit.Fault {
         tag: UNIT_VERSION_MISMATCH_TAG,
         message: "Release unit ${unit.id} is not in lockstep at $version: ${join(problems, PROBLEM_SEPARATOR)}",
         hint: "Set every member, pin between members and version file of ${unit.id} to $version, then release again",
@@ -150,7 +150,7 @@ priv fn lockstep_fault(unit: ReleaseUnit, version: str, problems: [str]) -> Faul
 }
 
 /// Refuses `unit` unless every member, member pin and version file is at `version`.
-priv fn assert_unit_lockstep(root: str, unit: ReleaseUnit, version: str) needs { std.sys.Fs } fails { Fault } {
+priv fn assert_unit_lockstep(root: str, unit: ReleaseUnit, version: str) needs { std.sys.Fs } fails { clikit.Fault } {
     let problems = find_unit_version_problems(root, unit, version)?
     if !problems.is_empty() { fail lockstep_fault(unit, version, problems) }
 }
@@ -173,11 +173,11 @@ priv fn record_text(mut before: Vec<(str, str)>, mut after: Vec<(str, str)>, pat
 }
 
 /// `text` with the one capture of `file`'s pattern set to `version`.
-priv fn replace_unit_version(unit: ReleaseUnit, file: UnitVersionFile, text: str, version: str) -> str fails { Fault } {
+priv fn replace_unit_version(unit: ReleaseUnit, file: UnitVersionFile, text: str, version: str) -> str fails { clikit.Fault } {
     let matches = all_matches(version_matcher(unit, file)?, text)
     let span: Option<regex.Span> = if matches.len() == 1 && matches[0].len() > VERSION_GROUP { matches[0][VERSION_GROUP] } else { .None }
     let .Some(range) = span else {
-        fail Fault {
+        fail clikit.Fault {
             tag: UNIT_VERSION_MISMATCH_TAG,
             message: "Release unit ${unit.id} cannot write $version into ${file.path}: its version pattern matches ${matches.len()} times after the other changes to that file",
             hint: "Give every location in units.${unit.id}.versionFiles its own unambiguous pattern",
@@ -189,7 +189,7 @@ priv fn replace_unit_version(unit: ReleaseUnit, file: UnitVersionFile, text: str
 /// Moves every member version, member pin and version file of `unit` from `from` to `to`, after
 /// checking they all agree on `from`, keeping each file's first original in `originals`, as
 /// `writeUnitVersion` does.
-priv fn write_unit_version(root: str, unit: ReleaseUnit, from: str, to: str, mut originals: Vec<ManifestOriginal>) needs { std.sys.Fs } fails { Fault } {
+priv fn write_unit_version(root: str, unit: ReleaseUnit, from: str, to: str, mut originals: Vec<ManifestOriginal>) needs { std.sys.Fs } fails { clikit.Fault } {
     let docs = read_unit_documents(root, unit)?
     let problems = describe_unit_problems(unit, docs, from)
     if !problems.is_empty() { fail lockstep_fault(unit, from, problems) }

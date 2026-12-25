@@ -44,7 +44,7 @@ priv fn predictions_of(bumped: [Bumped]) -> Vec<CheckPrediction> {
 }
 
 /// The report of the project at `cwd`, as `check.ts` builds it.
-priv fn build_check_report(cwd: str) -> CheckReport needs { std.sys.Fs, std.sys.Clock } fails { Fault } {
+priv fn build_check_report(cwd: str) -> CheckReport needs { std.sys.Fs, std.sys.Clock } fails { clikit.Fault } {
     let config = load_config(cwd)?
     let scan = scan_workspace(cwd, "", config.single, config.units)?
     let (root_name, root_version): (str, str) = if config.single && !scan.packages.is_empty() { (scan.packages[0].name.clone(), scan.packages[0].version.clone()) } else { root_manifest(cwd)? }
@@ -66,14 +66,14 @@ priv fn build_check_report(cwd: str) -> CheckReport needs { std.sys.Fs, std.sys.
 }
 
 /// The name and version of the root `package.json`, `""` and `0.0.0` when it lacks them.
-priv fn root_manifest(cwd: str) -> (str, str) needs { std.sys.Fs } fails { Fault } {
+priv fn root_manifest(cwd: str) -> (str, str) needs { std.sys.Fs } fails { clikit.Fault } {
     let doc = read_json(cwd, PACKAGE_JSON)?
     let raw_version = str_field(doc, "version")
     let version: str = if raw_version.is_empty() { DEFAULT_PACKAGE_VERSION.clone() } else { raw_version }
     (str_field(doc, "name"), version)
 }
 
-priv fn check_stone(s: Stone, packages: [Package], config: Config) -> CheckStone needs { std.sys.Clock } fails { Fault } {
+priv fn check_stone(s: Stone, packages: [Package], config: Config) -> CheckStone needs { std.sys.Clock } fails { clikit.Fault } {
     let out = CheckStone { id: s.id.clone(), message: s.message.clone(), tag: s.tag.clone() }
     match predict_stone_versions(s, packages, config.ignore, config.dependents.kinds)? {
         .Planned(bumped) => { out.packages = predictions_of(bumped) },
@@ -84,7 +84,7 @@ priv fn check_stone(s: Stone, packages: [Package], config: Config) -> CheckStone
 
 /// The release of all `stones` together: none when there are none, the merge errors when they
 /// conflict, and otherwise the predicted versions without ignored packages.
-priv fn combined_release(stones: [Stone], packages: [Package], config: Config) -> CheckRelease needs { std.sys.Clock } fails { Fault } {
+priv fn combined_release(stones: [Stone], packages: [Package], config: Config) -> CheckRelease needs { std.sys.Clock } fails { clikit.Fault } {
     if stones.is_empty() { return CheckRelease {} }
     let planned = strip_ignored_from_stones(stones, config.ignore).stones
     let messages: Vec<str> = []
@@ -113,10 +113,10 @@ priv fn combined_release(stones: [Stone], packages: [Package], config: Config) -
 
 priv fn prediction_json(p: CheckPrediction) -> std.json.Value {
     let o = std.json.object()
-    o.push("bump", str_json(bump_name(p.bump)))
-    o.push("name", str_json(p.name))
-    o.push("newVersion", str_json(p.new_version))
-    o.push("version", str_json(p.version))
+    o.push("bump", clikit.str_json(bump_name(p.bump)))
+    o.push("name", clikit.str_json(p.name))
+    o.push("newVersion", clikit.str_json(p.new_version))
+    o.push("version", clikit.str_json(p.version))
     o.finish()
 }
 
@@ -133,31 +133,31 @@ priv fn check_report_json(r: CheckReport) -> std.json.Value {
     let packages = std.buf.new<std.json.Value>()
     for p in r.packages {
         let o = std.json.object()
-        o.push("name", str_json(p.0))
-        o.push("version", str_json(p.1))
+        o.push("name", clikit.str_json(p.0))
+        o.push("version", clikit.str_json(p.1))
         packages.push(o.finish())
     }
     let stones = std.buf.new<std.json.Value>()
     for s in r.stones {
         let o = std.json.object()
-        o.push("id", str_json(s.id))
-        if s.invalid is .Some(message) { o.push("invalid", str_json(message)) }
-        o.push("message", str_json(s.message))
+        o.push("id", clikit.str_json(s.id))
+        if s.invalid is .Some(message) { o.push("invalid", clikit.str_json(message)) }
+        o.push("message", clikit.str_json(s.message))
         o.push("packages", predictions_json(s.packages))
-        if s.tag is .Some(t) { o.push("tag", str_json(t)) }
+        if s.tag is .Some(t) { o.push("tag", clikit.str_json(t)) }
         stones.push(o.finish())
     }
     let errors = std.buf.new<std.json.Value>()
     for e in r.release.errors {
-        errors.push(str_json(e))
+        errors.push(clikit.str_json(e))
     }
     let release = std.json.object()
     release.push("errors", .List { items: move errors })
     release.push("packages", predictions_json(r.release.packages))
     release.push("releasable", .Bool { value: r.release.releasable })
     let root = std.json.object()
-    root.push("name", str_json(r.root_name))
-    root.push("version", str_json(r.root_version))
+    root.push("name", clikit.str_json(r.root_name))
+    root.push("version", clikit.str_json(r.root_version))
     let doc = std.json.object()
     doc.push("packages", .List { items: move packages })
     doc.push("release", release.finish())
@@ -217,7 +217,7 @@ priv fn release_text(release: CheckRelease) -> str {
 }
 
 /// `sis check`.
-priv fn run_check(cwd: str) -> Outcome needs { std.sys.Fs, std.sys.Clock } fails { Fault } {
+priv fn run_check(cwd: str) -> clikit.Outcome needs { std.sys.Fs, std.sys.Clock } fails { clikit.Fault } {
     let report = build_check_report(cwd)?
-    Outcome { doc: check_report_json(report), text: check_report_text(report) }
+    clikit.Outcome { doc: check_report_json(report), text: check_report_text(report) }
 }

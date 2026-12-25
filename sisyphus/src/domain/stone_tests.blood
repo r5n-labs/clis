@@ -19,8 +19,8 @@ priv fn base_stone() -> Stone {
     }
 }
 
-priv fn stone_of(text: str) -> Result<Stone, Fault> {
-    let doc = doc_of(text)
+priv fn stone_of(text: str) -> Result<Stone, clikit.Fault> {
+    let doc = clikit.doc_of(text)
     try stone_from_json(str_field(doc, "id"), doc)
 }
 

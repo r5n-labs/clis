@@ -5,12 +5,12 @@ priv const UNIT_VERSION_PATTERN: str = "^\\s*version:\\s*\"([^\"]+)\""
 /// The atlas unit with `key` set to the JSON text `value`.
 priv fn unit_with(key: str, value: str) -> str {
     let base = "\"root\": \"atlas\", \"members\": [${quote(UNIT_DARWIN_FILE)}, ${quote(UNIT_LINUX_FILE)}, ${quote(UNIT_LAUNCHER_FILE)}], \"versionFiles\": [{ \"path\": \"atlas/package.blood\", \"pattern\": ${quote(UNIT_VERSION_PATTERN)} }], \"prebuilt\": { \"command\": [\"sh\", \"atlas/scripts/pack.sh\"], \"tarballs\": \"atlas/.build/npm/tarballs\" }"
-    let doc = doc_of("{ $base }")
+    let doc = clikit.doc_of("{ $base }")
     let pairs: Vec<(str, std.json.Value)> = []
     for m in members(doc) {
         if m.0 != key { pairs.push(m.clone()) }
     }
-    if !value.is_empty() { pairs.push((key.clone(), doc_of(value))) }
+    if !value.is_empty() { pairs.push((key.clone(), clikit.doc_of(value))) }
     "\"atlas\": ${std.json.encode(from_members(pairs))}"
 }
 

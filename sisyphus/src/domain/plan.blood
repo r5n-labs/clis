@@ -41,7 +41,7 @@ priv fn explain_empty_release(merged: Stone, packages: [Package], ignore: [str])
     .UnknownPackages(unique_sorted(unknown))
 }
 
-priv fn predict_stone_versions(s: Stone, packages: [Package], ignore: [str], kinds: [str]) -> Prediction needs { std.sys.Clock } fails { Fault } {
+priv fn predict_stone_versions(s: Stone, packages: [Package], ignore: [str], kinds: [str]) -> Prediction needs { std.sys.Clock } fails { clikit.Fault } {
     let (stripped, _) = exclude_ignored_from_stone(s, ignore)
     if explain_empty_release(stripped, packages, ignore) is .UnknownPackages(names) {
         return .Invalid("Pending stones reference unknown packages: ${join(names, ", ")}")
@@ -58,7 +58,7 @@ priv fn predict_stone_versions(s: Stone, packages: [Package], ignore: [str], kin
 
 /// The stone data of a commit group: its packages under its bump, its commits, the dependents
 /// the release drags along, its message and the release tag. `create_stone` gives it an id.
-priv fn group_stone(group: CommitGroup, packages: [Package], opts: DependentsOptions) -> Stone needs { std.sys.Clock } fails { Fault } {
+priv fn group_stone(group: CommitGroup, packages: [Package], opts: DependentsOptions) -> Stone needs { std.sys.Clock } fails { clikit.Fault } {
     let seeds: Vec<(str, Bump)> = []
     for name in group.packages {
         seeds.push((name.clone(), group.bump))

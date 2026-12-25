@@ -85,13 +85,13 @@ priv fn affects_package(s: Stone, name: str) -> bool {
 /// A commit record made by the analyser, in the key order `Commit.toInfo` gives.
 priv fn stone_commit(hash: str, subject: str, move body: Option<str>, kind: str, move scope: Option<str>, message: str, move packages: Vec<str>) -> StoneCommit {
     let doc = std.json.object()
-    if body is .Some(b) { doc.push("body", jstr(b)) }
-    doc.push("hash", jstr(hash))
-    doc.push("message", jstr(message))
+    if body is .Some(b) { doc.push("body", clikit.str_json(b)) }
+    doc.push("hash", clikit.str_json(hash))
+    doc.push("message", clikit.str_json(message))
     doc.push("packages", jstrs(packages))
-    if scope is .Some(s) { doc.push("scope", jstr(s)) }
-    doc.push("subject", jstr(subject))
-    doc.push("type", jstr(kind))
+    if scope is .Some(s) { doc.push("scope", clikit.str_json(s)) }
+    doc.push("subject", clikit.str_json(subject))
+    doc.push("type", clikit.str_json(kind))
     StoneCommit { hash: hash.clone(), subject: subject.clone(), body, kind: kind.clone(), scope, message: message.clone(), packages, doc: doc.finish() }
 }
 
@@ -103,8 +103,8 @@ priv fn commit_json(c: StoneCommit) -> std.json.Value {
     with_key(c.doc, "packages", jstrs(c.packages))
 }
 
-priv fn invalid_field(id: str, name: str, expected: str) -> Fault {
-    fault(EXIT_TAG, "Invalid $name in stone $id", "Expected $expected")
+priv fn invalid_field(id: str, name: str, expected: str) -> clikit.Fault {
+    clikit.fault(EXIT_TAG, "Invalid $name in stone $id", "Expected $expected")
 }
 
 /// Whether `message` has a character other than white space.
@@ -112,7 +112,7 @@ priv fn is_message(message: str) -> bool {
     !js_trim(message).is_empty()
 }
 
-priv fn validate_message(id: str, message: str) -> str fails { Fault } {
+priv fn validate_message(id: str, message: str) -> str fails { clikit.Fault } {
     if !is_message(message) { fail invalid_field(id, "message", "a non-empty string") }
     message.clone()
 }
@@ -153,14 +153,14 @@ priv fn parse_commit(v: std.json.Value) -> Option<StoneCommit> {
 
 /// The stone `doc` describes, given the id `id`, validated in the order of `Stone.fromData`:
 /// the package lists, the commits, the description, the message, then the tag.
-priv fn stone_from_json(id: str, doc: std.json.Value) -> Stone fails { Fault } {
+priv fn stone_from_json(id: str, doc: std.json.Value) -> Stone fails { clikit.Fault } {
     let s = Stone { id: id.clone(), message: "" }
     for b in BUMP_ORDER {
         let names: Vec<str> = match field(doc, bump_name(b)) {
             .None => [],
             .Some(v) => match string_array(v) {
                 .Some(list) => list,
-                .None => fail fault(EXIT_TAG, "Invalid ${bump_name(b)} packages in stone $id", "Each bump field must contain an array of package names"),
+                .None => fail clikit.fault(EXIT_TAG, "Invalid ${bump_name(b)} packages in stone $id", "Each bump field must contain an array of package names"),
             },
         }
         s = with_packages(s, b, move names)
@@ -177,7 +177,7 @@ priv fn stone_from_json(id: str, doc: std.json.Value) -> Stone fails { Fault } {
     let .Some(message) = (field(doc, "message") ?? std.json.Value.Null).as_str() else { fail invalid_field(id, "message", "a non-empty string") }
     s.message = validate_message(id, message)?
     if field(doc, "tag") is .Some(t) {
-        let .Some(tag) = t.as_str() else { fail fault(EXIT_TAG, INVALID_PRERELEASE_TAG, PRERELEASE_TAG_HINT) }
+        let .Some(tag) = t.as_str() else { fail clikit.fault(EXIT_TAG, INVALID_PRERELEASE_TAG, PRERELEASE_TAG_HINT) }
         require_prerelease_tag(tag)?
         s.tag = .Some(tag.clone())
     }
@@ -195,14 +195,14 @@ priv fn stone_json(s: Stone) -> std.json.Value {
         doc.push("commits", jlist(items))
     }
     if !s.dependency.is_empty() { doc.push("dependency", jstrs(s.dependency)) }
-    if s.description is .Some(d) { doc.push("description", jstr(d)) }
-    doc.push("id", jstr(s.id))
+    if s.description is .Some(d) { doc.push("description", clikit.str_json(d)) }
+    doc.push("id", clikit.str_json(s.id))
     if !s.major.is_empty() { doc.push("major", jstrs(s.major)) }
-    doc.push("message", jstr(s.message))
+    doc.push("message", clikit.str_json(s.message))
     if !s.minor.is_empty() { doc.push("minor", jstrs(s.minor)) }
     if !s.patch.is_empty() { doc.push("patch", jstrs(s.patch)) }
     if !s.snapshot.is_empty() { doc.push("snapshot", jstrs(s.snapshot)) }
-    if s.tag is .Some(t) { doc.push("tag", jstr(t)) }
+    if s.tag is .Some(t) { doc.push("tag", clikit.str_json(t)) }
     doc.finish()
 }
 
@@ -220,9 +220,9 @@ priv fn hex_byte(b: u8) -> str {
 
 /// A new stone id: the sequence number after `existing`, padded to four digits, and eight
 /// random hexadecimal digits.
-priv fn new_stone_id(existing: u64) -> str needs { std.sys.Random } fails { Fault } {
+priv fn new_stone_id(existing: u64) -> str needs { std.sys.Random } fails { clikit.Fault } {
     let bytes: Vec<u8> = try { std.sys.Random.bytes(SHORT_UUID_BYTES)? } catch {
-        std.os.Errno { .. } => fail fault(ERROR_TAG, "Could not read random bytes for a stone id", ""),
+        std.os.Errno { .. } => fail clikit.fault(ERROR_TAG, "Could not read random bytes for a stone id", ""),
     }
     let suffix = ""
     for b in bytes {
@@ -232,7 +232,7 @@ priv fn new_stone_id(existing: u64) -> str needs { std.sys.Random } fails { Faul
 }
 
 /// The stone `data` describes under a new id after `existing` stones.
-priv fn create_stone(data: Stone, existing: u64) -> Stone needs { std.sys.Random } fails { Fault } {
+priv fn create_stone(data: Stone, existing: u64) -> Stone needs { std.sys.Random } fails { clikit.Fault } {
     let s = data.clone()
     s.id = new_stone_id(existing)?
     s.message = validate_message(s.id, s.message)?
@@ -246,7 +246,7 @@ priv fn push_unique(mut list: Vec<str>, item: str) {
 }
 
 /// The stones merged as `Stone.merge` does, under `message`.
-priv fn merge_stones(stones: [Stone], message: str) -> MergeResult needs { std.sys.Clock } fails { Fault } {
+priv fn merge_stones(stones: [Stone], message: str) -> MergeResult needs { std.sys.Clock } fails { clikit.Fault } {
     let names: Vec<str> = []
     let bumps: Vec<Bump> = []
     let conflicts: Vec<str> = []
@@ -350,21 +350,21 @@ priv fn resolve_merge_tag(stones: [Stone], mut errors: Vec<str>) -> Option<str> 
 }
 
 /// The pending stones merged into one release, or the failure listing their conflicts.
-priv fn merge_all(stones: [Stone]) -> Stone needs { std.sys.Clock } fails { Fault } {
-    if stones.is_empty() { fail fault(ERROR_TAG, "No stones to merge", "") }
+priv fn merge_all(stones: [Stone]) -> Stone needs { std.sys.Clock } fails { clikit.Fault } {
+    if stones.is_empty() { fail clikit.fault(ERROR_TAG, "No stones to merge", "") }
     let messages: Vec<str> = []
     for s in stones {
         messages.push(s.message.clone())
     }
     let result = merge_stones(stones, join(messages, "; "))?
     if !result.errors.is_empty() {
-        fail fault(EXIT_TAG, "Pending stones conflict and cannot be released together", join(result.errors, "\n"))
+        fail clikit.fault(EXIT_TAG, "Pending stones conflict and cannot be released together", join(result.errors, "\n"))
     }
     result.stone
 }
 
 /// `s` with the message `message`, which must not be blank.
-priv fn with_message(s: Stone, message: str) -> Stone fails { Fault } {
+priv fn with_message(s: Stone, message: str) -> Stone fails { clikit.Fault } {
     let out = s.clone()
     out.message = validate_message(s.id, message)?
     out

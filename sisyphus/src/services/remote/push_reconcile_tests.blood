@@ -2,11 +2,11 @@ namespace sisyphus
 
 /// The outcome of reconciling the fixture's started push: `completed`, `not-applied`, or `ERR:`
 /// with the failure's tag and message.
-priv fn reconcile_outcome(mut l: Ledger, f: PushFixture, own: OwnProcess) -> str needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Random, std.sys.Clock, Child } fails { Fault } {
+priv fn reconcile_outcome(mut l: Ledger, f: PushFixture, own: OwnProcess) -> str needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Random, std.sys.Clock, Child } fails { clikit.Fault } {
     let op = ledger_push(l)?
     let r = try {
         reconcile_release_push(mut l, op, f.root, false, own) catch {
-            LedgerConflict { message } => fail fault("Conflict", message, ""),
+            LedgerConflict { message } => fail clikit.fault("Conflict", message, ""),
             _ => ?,
         }
     }
@@ -18,7 +18,7 @@ priv fn reconcile_outcome(mut l: Ledger, f: PushFixture, own: OwnProcess) -> str
 }
 
 /// A started push of the fixture's refs, with the counting `git` wrapper installed as `env`.
-priv fn started_push(f: PushFixture, own: OwnProcess, tags: bool) -> Ledger needs { std.sys.Fs, std.sys.Process, std.sys.Random, std.sys.Clock, Child } fails { Fault } {
+priv fn started_push(f: PushFixture, own: OwnProcess, tags: bool) -> Ledger needs { std.sys.Fs, std.sys.Process, std.sys.Random, std.sys.Clock, Child } fails { clikit.Fault } {
     let l = push_ledger(f, own, tags)?
     mark_push_state(mut l, .Started)?
     l

@@ -16,7 +16,7 @@ priv fn names_of(dir: str) -> Vec<str> needs { std.sys.Fs } {
 
 /// Routes origin through a recording `ssh` that serves the bare repository at `remote`, as
 /// `routeThroughRecordingSsh` does; returns the path of its call log.
-priv fn route_through_recording_ssh(root: str, remote: str) -> str needs { std.sys.Fs, std.sys.Process, Child } fails { Fault, std.sys.IoError } {
+priv fn route_through_recording_ssh(root: str, remote: str) -> str needs { std.sys.Fs, std.sys.Process, Child } fails { clikit.Fault, std.sys.IoError } {
     let script = "$root/.git/recording-ssh"
     let log = "$root/.git/ssh-calls.log"
     put(log, "")?
@@ -105,7 +105,7 @@ test "rollpr: stones generated from commits are saved, archived and recorded aft
             let archive = ".sisyphus/released/${str_field(current, "timestamp")}"
             assert files.contains("$archive/0001-testtest.json") && files.contains("$archive/${ids[1]}.json")
             assert !files.contains(".sisyphus/stones/${ids[1]}.json")
-            assert str_field(doc_of(tgit(root, ["show", "$RELEASE_BRANCH:$PR_PACKAGE_FILE"])?), "version") == "1.1.0"
+            assert str_field(clikit.doc_of(tgit(root, ["show", "$RELEASE_BRANCH:$PR_PACKAGE_FILE"])?), "version") == "1.1.0"
             assert result.stones == ids
         }
     }
@@ -160,7 +160,7 @@ test "rollpr: an open release pull request is updated with the new title and bod
             assert run.log.contains("Release PR updated: https://example.invalid/pull/7")
             let result = result_of(run)
             assert result.status == "updated"
-            let .Some(pr) = result.pr else { fail fault("Error", "no pull request in the result", "") }
+            let .Some(pr) = result.pr else { fail clikit.fault("Error", "no pull request in the result", "") }
             assert pr.number == 7 && pr.url == "https://example.invalid/pull/7"
             assert calls_in(calls) == ["find", "update 7"]
             assert file_text("$calls.title") == "chore(release): $PR_PACKAGE@1.0.1\n"

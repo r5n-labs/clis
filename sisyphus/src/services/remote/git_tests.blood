@@ -25,12 +25,12 @@ priv fn batch_ssh_of(root: str, extra: [str]) -> Option<str> needs { std.sys.Pro
 }
 
 /// A fresh repository in `dir`.
-priv fn remote_repo(dir: str) -> str needs { std.sys.Process, std.sys.Fs, std.sys.Env } fails { Fault } {
+priv fn remote_repo(dir: str) -> str needs { std.sys.Process, std.sys.Fs, std.sys.Env } fails { clikit.Fault } {
     provide { Child.Fixed(git_test_env()) } { tgit(dir, ["init", "-q"])? }
     dir.clone()
 }
 
-priv fn set_config(root: str, key: str, value: str) needs { std.sys.Process, std.sys.Fs, std.sys.Env } fails { Fault } {
+priv fn set_config(root: str, key: str, value: str) needs { std.sys.Process, std.sys.Fs, std.sys.Env } fails { clikit.Fault } {
     let _ = provide { Child.Fixed(git_test_env()) } { tgit(root, ["config", key.clone(), value.clone()])? }
 }
 

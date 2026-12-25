@@ -3,7 +3,7 @@ namespace sisyphus
 priv const STAGE_MANIFEST: str = "{\n  \"name\": \"@fixture/stage\",\n  \"version\": \"1.0.0\",\n  \"files\": [\"dist\", \"bin.js\"]\n}\n"
 
 /// A package `packages/stage` under `root` with a `dist` file and an executable `bin.js`.
-priv fn stage_fixture(root: str) -> str needs { std.sys.Process, std.sys.Fs, Child } fails { Fault, std.sys.IoError } {
+priv fn stage_fixture(root: str) -> str needs { std.sys.Process, std.sys.Fs, Child } fails { clikit.Fault, std.sys.IoError } {
     let dir = npm_package(root, "packages/stage", STAGE_MANIFEST)?
     put("$dir/dist/a.js", "export const a = 1;\n")?
     put("$dir/bin.js", "#!/usr/bin/env node\n")?

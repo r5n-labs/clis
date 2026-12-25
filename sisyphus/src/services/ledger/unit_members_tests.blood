@@ -20,7 +20,7 @@ priv fn unit_bump(unit: ReleaseUnit) -> Bumped {
 }
 
 /// `ledger_repo` in `dir` with the atlas unit's files committed; its root.
-priv fn unit_ledger_repo(dir: str) -> str needs { std.sys.Fs, std.sys.Process, Child } fails { Fault, std.sys.IoError } {
+priv fn unit_ledger_repo(dir: str) -> str needs { std.sys.Fs, std.sys.Process, Child } fails { clikit.Fault, std.sys.IoError } {
     let root = ledger_repo(dir)?
     write_atlas(root, UNIT_VERSION)?
     let _ = tgit(root, ["add", "-A"])?
@@ -45,7 +45,7 @@ priv fn unit_ledger_input(extra: [LedgerPackage]) -> LedgerInput {
 }
 
 /// `ok`, or the message of a ledger step that failed.
-priv fn ledger_outcome(r: Result<(), Fault>) -> str {
+priv fn ledger_outcome(r: Result<(), clikit.Fault>) -> str {
     match r {
         .Ok(_) => "ok",
         .Err(f) => f.message.clone(),
@@ -53,35 +53,35 @@ priv fn ledger_outcome(r: Result<(), Fault>) -> str {
 }
 
 /// Configures the provider release of `name` with the unit's tag and title.
-priv fn configure_release_step(mut l: Ledger, name: str) needs { std.sys.Fs, std.sys.Process, std.sys.Random, std.sys.Clock, Child } fails { Fault } {
+priv fn configure_release_step(mut l: Ledger, name: str) needs { std.sys.Fs, std.sys.Process, std.sys.Random, std.sys.Clock, Child } fails { clikit.Fault } {
     configure_provider_release(mut l, name, ProviderRelease { notes: "notes", tag: "$name@$UNIT_NEXT_VERSION", title: name.clone() }) catch {
-        LedgerConflict { message } => fail fault("Conflict", message, ""),
+        LedgerConflict { message } => fail clikit.fault("Conflict", message, ""),
         _ => ?,
     }
 }
 
 /// Settles the provider release of `name`.
-priv fn settle_release_step(mut l: Ledger, name: str, state: OpState) needs { std.sys.Fs, std.sys.Process, std.sys.Random, std.sys.Clock, Child } fails { Fault } {
+priv fn settle_release_step(mut l: Ledger, name: str, state: OpState) needs { std.sys.Fs, std.sys.Process, std.sys.Random, std.sys.Clock, Child } fails { clikit.Fault } {
     mark_provider_release(mut l, name, state) catch {
-        LedgerConflict { message } => fail fault("Conflict", message, ""),
+        LedgerConflict { message } => fail clikit.fault("Conflict", message, ""),
         _ => ?,
     }
 }
 
 /// Moves the ledger through `phases`.
-priv fn phase_steps(mut l: Ledger, phases: [Phase]) needs { std.sys.Fs, std.sys.Process, std.sys.Random, std.sys.Clock, Child } fails { Fault } {
+priv fn phase_steps(mut l: Ledger, phases: [Phase]) needs { std.sys.Fs, std.sys.Process, std.sys.Random, std.sys.Clock, Child } fails { clikit.Fault } {
     for p in phases {
         set_phase(mut l, p) catch {
-            LedgerConflict { message } => fail fault("Conflict", message, ""),
+            LedgerConflict { message } => fail clikit.fault("Conflict", message, ""),
             _ => ?,
         }
     }
 }
 
 /// Completes the ledger.
-priv fn complete_step(mut l: Ledger) needs { std.sys.Fs, std.sys.Process, std.sys.Random, std.sys.Clock, Child } fails { Fault } {
+priv fn complete_step(mut l: Ledger) needs { std.sys.Fs, std.sys.Process, std.sys.Random, std.sys.Clock, Child } fails { clikit.Fault } {
     try { let _ = complete(mut l)? } catch {
-        LedgerConflict { message } => fail fault("Conflict", message, ""),
+        LedgerConflict { message } => fail clikit.fault("Conflict", message, ""),
         _ => ?,
     }
 }
@@ -98,7 +98,7 @@ test "ledger: records a unit as its members in configured order with a tag and a
             let s = publish_session(r, ReleaseOptions { changelog: false, npm: true, tags: true }, BuildConfig {}, own)
             let other = Bumped { pkg: Package { name: LEDGER_PKG, version: "1.0.0", file: LEDGER_PKG_FILE }, bump: .Patch, new_version: "1.0.1" }
             initialize_external_release(mut s, [unit_bump(ledger_unit()), other], [Stone { id: "0001-release", message: "ship it", patch: [LEDGER_PKG, UNIT_LAUNCHER] }], false) catch {
-                LedgerConflict { message } => fail fault("Conflict", message, ""),
+                LedgerConflict { message } => fail clikit.fault("Conflict", message, ""),
                 _ => ?,
             }
             let data = active_ledger(r, own, true)?.value

@@ -146,7 +146,7 @@ priv fn in_node_modules(path: str) -> bool {
 /// never enters a `node_modules` directory, one starting with `.` or a symbolic link to a
 /// directory (Bun's scan does not follow links), and a path with a `node_modules` segment never
 /// matches. A directory that cannot be listed fails, unless it is missing.
-priv fn glob_files(root: str, pattern: str) -> Vec<str> needs { std.sys.Fs } fails { Fault } {
+priv fn glob_files(root: str, pattern: str) -> Vec<str> needs { std.sys.Fs } fails { clikit.Fault } {
     let out: Vec<str> = []
     for alternative in expand_braces(pattern) {
         let prefix = literal_prefix(alternative)
@@ -168,7 +168,7 @@ priv fn glob_files(root: str, pattern: str) -> Vec<str> needs { std.sys.Fs } fai
     out
 }
 
-priv fn walk_into(root: str, rel: str, pattern: str, mut out: Vec<str>) needs { std.sys.Fs } fails { Fault } {
+priv fn walk_into(root: str, rel: str, pattern: str, mut out: Vec<str>) needs { std.sys.Fs } fails { clikit.Fault } {
     let dir: str = if rel.is_empty() { root.clone() } else { std.path.join(root, rel) }
     let entries: Vec<std.sys.DirEntry> = try { std.sys.Fs.list(dir)? } catch {
         std.sys.IoError { kind, .. } => {
@@ -187,8 +187,8 @@ priv fn walk_into(root: str, rel: str, pattern: str, mut out: Vec<str>) needs { 
     }
 }
 
-priv fn unreadable(path: str, kind: std.sys.IoKind) -> Fault {
-    Fault { tag: "WorkspaceUnreadable", message: "Could not list $path: ${kind.message()}", hint: "Make the workspace directories readable", causes: [kind.message()] }
+priv fn unreadable(path: str, kind: std.sys.IoKind) -> clikit.Fault {
+    clikit.Fault { tag: "WorkspaceUnreadable", message: "Could not list $path: ${kind.message()}", hint: "Make the workspace directories readable", causes: [kind.message()] }
 }
 
 /// Whether `path` is a file, or a symbolic link to one.

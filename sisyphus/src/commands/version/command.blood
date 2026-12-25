@@ -4,12 +4,12 @@ priv const NO_BASELINE_HINT: str = "Run 'sis init' to record HEAD as the baselin
 
 /// `sis version`: a stone from flags, from the conventional commits since the last release, or from
 /// a pull or merge request. Nothing here prompts; a missing answer is a failure naming its flag.
-priv fn run_version(cwd: str, a: VersionArgs, mut log: Vec<str>) -> Outcome needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Random, std.sys.Clock, Child } fails { Fault } {
+priv fn run_version(cwd: str, a: VersionArgs, mut log: Vec<str>) -> clikit.Outcome needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Random, std.sys.Clock, Child } fails { clikit.Fault } {
     reject_pr_flag_conflicts(a)?
     if a.from_pr { return run_from_pr(cwd, a, mut log)? }
     let input = normalise_version_input(a)?
     if a.from_commits && (input.manual || input.message is .Some(_)) {
-        fail usage_error("--from-commits cannot be combined with --bump, --all, --major, --minor, --patch, or a message", "")
+        fail clikit.usage_error("--from-commits cannot be combined with --bump, --all, --major, --minor, --patch, or a message", "")
     }
     if !a.from_commits { check_manual_selection(a, input)? }
     let config = load_config(cwd)?
@@ -21,30 +21,30 @@ priv fn run_version(cwd: str, a: VersionArgs, mut log: Vec<str>) -> Outcome need
     let o = std.json.object()
     o.push("dryRun", .Bool(a.dry_run))
     o.push("stones", jlist(items))
-    Outcome { doc: o.finish(), text: "", raw: true }
+    clikit.Outcome { doc: o.finish(), text: "", raw: true }
 }
 
 /// Refuses `--all` without `--bump`, `--bump` with a package list, and an unknown bump.
-priv fn check_manual_selection(a: VersionArgs, input: VersionInput) fails { Fault } {
-    if a.all && input.bump is .None { fail usage_error("--all requires a valid --bump", "Use --bump major, --bump minor, or --bump patch") }
-    if input.bump is .Some(_) && input.selection_given { fail usage_error("--bump cannot be combined with --major, --minor, or --patch", "") }
+priv fn check_manual_selection(a: VersionArgs, input: VersionInput) fails { clikit.Fault } {
+    if a.all && input.bump is .None { fail clikit.usage_error("--all requires a valid --bump", "Use --bump major, --bump minor, or --bump patch") }
+    if input.bump is .Some(_) && input.selection_given { fail clikit.usage_error("--bump cannot be combined with --major, --minor, or --patch", "") }
     let _ = parse_manual_bump(input.bump)?
 }
 
 /// The packages `sis version` can select: the scanned workspace, and the names it matches that
 /// `ignore` does not exclude.
-priv fn selectable_packages(cwd: str, config: Config, filter: Option<str>) -> Workspace needs { std.sys.Fs } fails { Fault } {
+priv fn selectable_packages(cwd: str, config: Config, filter: Option<str>) -> Workspace needs { std.sys.Fs } fails { clikit.Fault } {
     let w = scan_workspace(cwd, filter ?? "", config.single, config.units)?
     let names: Vec<str> = []
     for n in w.names {
         if !is_ignored_package(n, config.ignore) { names.push(n.clone()) }
     }
-    if names.is_empty() { fail fault(EXIT_TAG, "No packages found matching the criteria", "") }
+    if names.is_empty() { fail clikit.fault(EXIT_TAG, "No packages found matching the criteria", "") }
     Workspace { packages: w.packages.clone(), names }
 }
 
-priv fn version_direct(cwd: str, config: Config, a: VersionArgs, input: VersionInput, mut log: Vec<str>) -> Vec<(Stone, Vec<str>)> needs { std.sys.Fs, std.sys.Random, std.sys.Clock } fails { Fault } {
-    let .Some(message) = input.message else { fail fault(EXIT_TAG, "Message is required", "Pass --message \"...\" or a positional message") }
+priv fn version_direct(cwd: str, config: Config, a: VersionArgs, input: VersionInput, mut log: Vec<str>) -> Vec<(Stone, Vec<str>)> needs { std.sys.Fs, std.sys.Random, std.sys.Clock } fails { clikit.Fault } {
+    let .Some(message) = input.message else { fail clikit.fault(EXIT_TAG, "Message is required", "Pass --message \"...\" or a positional message") }
     let w = selectable_packages(cwd, config, input.filter)?
     let selection = resolve_selection(a, input, w.names)?
     check_selected_packages(selection, w, config.ignore, input.filter)?
@@ -66,15 +66,15 @@ priv fn version_direct(cwd: str, config: Config, a: VersionArgs, input: VersionI
 }
 
 /// The packages `--bump` selects, or the `--major`, `--minor` and `--patch` lists.
-priv fn resolve_selection(a: VersionArgs, input: VersionInput, names: [str]) -> PackageSelection fails { Fault } {
+priv fn resolve_selection(a: VersionArgs, input: VersionInput, names: [str]) -> PackageSelection fails { clikit.Fault } {
     let .Some(bump) = parse_manual_bump(input.bump)? else {
         let s = input.selection
         if s.major.is_empty() && s.minor.is_empty() && s.patch.is_empty() {
-            fail usage_error("At least one of --major (-M), --minor (-m), or --patch (-p) is required", "Or use --bump <type> with --all to select every package")
+            fail clikit.usage_error("At least one of --major (-M), --minor (-m), or --patch (-p) is required", "Or use --bump <type> with --all to select every package")
         }
         return s.clone()
     }
-    if !a.all && !a.yes { fail usage_error("--bump selects every (filtered) package", "Confirm the selection with --all or --yes") }
+    if !a.all && !a.yes { fail clikit.usage_error("--bump selects every (filtered) package", "Confirm the selection with --all or --yes") }
     let all: Vec<str> = names.to_vec()
     match bump {
         .Major => PackageSelection { major: all },
@@ -84,7 +84,7 @@ priv fn resolve_selection(a: VersionArgs, input: VersionInput, names: [str]) -> 
 }
 
 /// Refuses unknown packages, packages `ignore` excludes and packages outside `--filter`.
-priv fn check_selected_packages(s: PackageSelection, w: Workspace, ignore: [str], filter: Option<str>) fails { Fault } {
+priv fn check_selected_packages(s: PackageSelection, w: Workspace, ignore: [str], filter: Option<str>) fails { clikit.Fault } {
     let chosen: Vec<str> = []
     for group in [s.major.clone(), s.minor.clone(), s.patch.clone()] {
         for n in group { chosen.push(n.clone()) }
@@ -97,14 +97,14 @@ priv fn check_selected_packages(s: PackageSelection, w: Workspace, ignore: [str]
         if is_ignored_package(n, ignore) { ignored.push(n.clone()) }
         if !w.names.contains(n) { outside.push(n.clone()) }
     }
-    if !unknown.is_empty() { fail fault(EXIT_TAG, "Unknown packages: ${join(unknown, ", ")}", "") }
-    if !ignored.is_empty() { fail fault(EXIT_TAG, "Packages are excluded by config.ignore: ${join(ignored, ", ")}", "Remove them from ignore before releasing them") }
+    if !unknown.is_empty() { fail clikit.fault(EXIT_TAG, "Unknown packages: ${join(unknown, ", ")}", "") }
+    if !ignored.is_empty() { fail clikit.fault(EXIT_TAG, "Packages are excluded by config.ignore: ${join(ignored, ", ")}", "Remove them from ignore before releasing them") }
     if outside.is_empty() { return }
-    fail fault(EXIT_TAG, "Packages do not match --filter \"${filter ?? "undefined"}\": ${join(outside, ", ")}", "")
+    fail clikit.fault(EXIT_TAG, "Packages do not match --filter \"${filter ?? "undefined"}\": ${join(outside, ", ")}", "")
 }
 
-priv fn version_from_commits(cwd: str, config: Config, a: VersionArgs, input: VersionInput, mut log: Vec<str>) -> Vec<(Stone, Vec<str>)> needs { std.sys.Fs, std.sys.Process, std.sys.Random, std.sys.Clock, Child } fails { Fault } {
-    if config.last_stone.commit.is_empty() { fail fault(EXIT_TAG, "No release baseline recorded", NO_BASELINE_HINT) }
+priv fn version_from_commits(cwd: str, config: Config, a: VersionArgs, input: VersionInput, mut log: Vec<str>) -> Vec<(Stone, Vec<str>)> needs { std.sys.Fs, std.sys.Process, std.sys.Random, std.sys.Clock, Child } fails { clikit.Fault } {
+    if config.last_stone.commit.is_empty() { fail clikit.fault(EXIT_TAG, "No release baseline recorded", NO_BASELINE_HINT) }
     let groups = analyze_commits(cwd, config, input.filter ?? "", config.single)?
     if groups.is_empty() {
         log.push("No conventional commits found since last release")
@@ -159,15 +159,15 @@ priv fn stone_data_json(s: Stone, keys: [str]) -> std.json.Value {
                 for c in s.commits { items.push(commit_json(c)) }
                 o.push("commits", jlist(items))
             },
-            "description" => if s.description is .Some(d) { o.push("description", jstr(d)) },
-            "message" => o.push("message", jstr(s.message)),
-            "tag" => if s.tag is .Some(t) { o.push("tag", jstr(t)) },
+            "description" => if s.description is .Some(d) { o.push("description", clikit.str_json(d)) },
+            "message" => o.push("message", clikit.str_json(s.message)),
+            "tag" => if s.tag is .Some(t) { o.push("tag", clikit.str_json(t)) },
             _ => match bump_of(k) {
                 .Some(b) => if !packages_of(s, b).is_empty() { o.push(k, jstrs(packages_of(s, b))) },
                 .None => {},
             },
         }
     }
-    if !s.id.is_empty() { o.push("id", jstr(s.id)) }
+    if !s.id.is_empty() { o.push("id", clikit.str_json(s.id)) }
     o.finish()
 }

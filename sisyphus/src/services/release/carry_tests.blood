@@ -12,7 +12,7 @@ pub struct LandedRelease {
 }
 
 /// Writes `files` under `root`, commits everything and pushes it to `main`; returns the commit.
-priv fn land_commit(root: str, files: [(str, str)], message: str) -> str needs { std.sys.Fs, std.sys.Process, Child } fails { Fault, std.sys.IoError } {
+priv fn land_commit(root: str, files: [(str, str)], message: str) -> str needs { std.sys.Fs, std.sys.Process, Child } fails { clikit.Fault, std.sys.IoError } {
     for f in files {
         put("$root/${f.0}", f.1)?
     }
@@ -23,29 +23,29 @@ priv fn land_commit(root: str, files: [(str, str)], message: str) -> str needs {
 }
 
 /// The `currentRelease.timestamp` of the config at `rev`.
-priv fn prepared_timestamp(root: str, rev: str) -> str needs { std.sys.Fs, std.sys.Process, Child } fails { Fault } {
+priv fn prepared_timestamp(root: str, rev: str) -> str needs { std.sys.Fs, std.sys.Process, Child } fails { clikit.Fault } {
     str_field(field(config_at(root, rev)?, "currentRelease") ?? std.json.Value.Null, "timestamp")
 }
 
 /// Rolls a release PR in `root` and fails the test when the run fails.
-priv fn roll(root: str, calls: str, dry_run: bool) -> ReleasePrResult needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Clock, std.sys.Random, Child } fails { Fault } {
+priv fn roll(root: str, calls: str, dry_run: bool) -> ReleasePrResult needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Clock, std.sys.Random, Child } fails { clikit.Fault } {
     let run = run_pr(root, calls, dry_run, .None, true)
     run.result?
 }
 
 /// Squash-merges the release branch into the checked-out base without committing.
-priv fn squash_release(root: str) needs { std.sys.Fs, std.sys.Process, Child } fails { Fault } {
+priv fn squash_release(root: str) needs { std.sys.Fs, std.sys.Process, Child } fails { clikit.Fault } {
     let _ = tgit(root, ["merge", "-q", "--squash", RELEASE_BRANCH])?
 }
 
 /// Squash-merges the release branch under `title` and lands it on `main`.
-priv fn squash_merge_release(root: str, title: str) -> str needs { std.sys.Fs, std.sys.Process, Child } fails { Fault, std.sys.IoError } {
+priv fn squash_merge_release(root: str, title: str) -> str needs { std.sys.Fs, std.sys.Process, Child } fails { clikit.Fault, std.sys.IoError } {
     squash_release(root)?
     land_commit(root, [], title)?
 }
 
 /// A release PR merged after `main` moved past its cut, as `prepareStaleRelease` makes it.
-priv fn prepare_stale_release(root: str, calls: str) -> LandedRelease needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Clock, std.sys.Random, Child } fails { Fault, std.sys.IoError } {
+priv fn prepare_stale_release(root: str, calls: str) -> LandedRelease needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Clock, std.sys.Random, Child } fails { clikit.Fault, std.sys.IoError } {
     let _ = roll(root, calls, false)?
     let timestamp = prepared_timestamp(root, RELEASE_BRANCH)?
     let _ = land_commit(root, [("unrelated.txt", "changed after the cut\n")], "ci: change an unrelated file")?
@@ -53,14 +53,14 @@ priv fn prepare_stale_release(root: str, calls: str) -> LandedRelease needs { st
 }
 
 /// A release PR merged while `main` was still at its cut.
-priv fn prepare_sound_release(root: str, calls: str) -> LandedRelease needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Clock, std.sys.Random, Child } fails { Fault, std.sys.IoError } {
+priv fn prepare_sound_release(root: str, calls: str) -> LandedRelease needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Clock, std.sys.Random, Child } fails { clikit.Fault, std.sys.IoError } {
     let _ = roll(root, calls, false)?
     let timestamp = prepared_timestamp(root, RELEASE_BRANCH)?
     LandedRelease { commit: squash_merge_release(root, CARRY_TITLE)?, timestamp }
 }
 
 /// The number of worktrees of the repository at `root`.
-priv fn worktree_count(root: str) -> u64 needs { std.sys.Fs, std.sys.Process, Child } fails { Fault } {
+priv fn worktree_count(root: str) -> u64 needs { std.sys.Fs, std.sys.Process, Child } fails { clikit.Fault } {
     let n: u64 = 0
     for line in tgit(root, ["worktree", "list", "--porcelain"])?.split("\n") {
         if line.starts_with("worktree ") { n = n + 1 }
@@ -215,7 +215,7 @@ test "carry: never carries a sound release that a pull merge took in from anothe
 }
 
 /// Rolls a release PR, moves `main` on and merges the release branch under `subject`.
-priv fn merge_stale_release_branch(root: str, calls: str, subject: str) -> LandedRelease needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Clock, std.sys.Random, Child } fails { Fault, std.sys.IoError } {
+priv fn merge_stale_release_branch(root: str, calls: str, subject: str) -> LandedRelease needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Clock, std.sys.Random, Child } fails { clikit.Fault, std.sys.IoError } {
     let _ = roll(root, calls, false)?
     let timestamp = prepared_timestamp(root, RELEASE_BRANCH)?
     let _ = land_commit(root, [("unrelated.txt", "changed after the cut\n")], "ci: change an unrelated file")?
@@ -224,7 +224,7 @@ priv fn merge_stale_release_branch(root: str, calls: str, subject: str) -> Lande
     LandedRelease { commit: tgit(root, ["rev-parse", "HEAD"])?, timestamp }
 }
 
-priv fn merge_subject_case(dir: str, subject: str) needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Clock, std.sys.Random, Child } fails { Fault, std.sys.IoError } {
+priv fn merge_subject_case(dir: str, subject: str) needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Clock, std.sys.Random, Child } fails { clikit.Fault, std.sys.IoError } {
     let root = release_fixture(dir)?
     let calls = "$dir/calls"
     let merged = merge_stale_release_branch(root, calls, subject)?
@@ -274,7 +274,7 @@ test "carry: warns how to carry by hand a stale release branch merged under a su
 }
 
 /// Removes one archived stone of release `timestamp` and restores it in a later commit.
-priv fn lose_and_restore_archived_stone(root: str, timestamp: str) needs { std.sys.Fs, std.sys.Process, Child } fails { Fault, std.sys.IoError } {
+priv fn lose_and_restore_archived_stone(root: str, timestamp: str) needs { std.sys.Fs, std.sys.Process, Child } fails { clikit.Fault, std.sys.IoError } {
     let archive = ".sisyphus/released/$timestamp"
     let stone = tgit(root, ["ls-tree", "--name-only", "HEAD:$archive"])?.split("\n")[0].clone()
     let path = "$archive/$stone"

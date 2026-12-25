@@ -49,12 +49,12 @@ priv fn is_commit_email(text: str) -> bool {
 
 /// The `--author` arguments for the configured release author; none when neither name nor email
 /// is set, and refused when only one is or the email is malformed.
-priv fn commit_author_args(c: CommitConfig) -> Vec<str> fails { Fault } {
+priv fn commit_author_args(c: CommitConfig) -> Vec<str> fails { clikit.Fault } {
     let author = js_trim(c.author)
     let email = js_trim(c.email.clone() ?? "")
     if author.is_empty() && email.is_empty() { return [] }
     if author.is_empty() || !is_commit_email(email) {
-        fail Fault { tag: EXIT_TAG, message: "Invalid release commit author", hint: "Set valid commit.author and commit.email" }
+        fail clikit.Fault { tag: EXIT_TAG, message: "Invalid release commit author", hint: "Set valid commit.author and commit.email" }
     }
     ["--author", "$author <$email>"]
 }
@@ -75,18 +75,18 @@ priv fn local_release_message(commit: CommitConfig, changelog: ChangelogConfig, 
     "$subject\n\n${release_commit_body(release_digest(stones, released, changelog.sections))}"
 }
 
-priv fn aggregate(message: str, causes: [Fault]) -> Fault {
+priv fn aggregate(message: str, causes: [clikit.Fault]) -> clikit.Fault {
     let texts: Vec<str> = []
     for c in causes {
         texts.push(c.message.clone())
     }
-    Fault { tag: "AggregateError", message: message.clone(), causes: texts }
+    clikit.Fault { tag: "AggregateError", message: message.clone(), causes: texts }
 }
 
 /// The failure to raise after the release commit failed with `failure`: the owned paths are
 /// unstaged again, unless a hook changed them after staging (`staged` is their fingerprint then),
 /// which blocks rolling the run back.
-priv fn restore_index_after_failed_commit(mut local: LocalReleaseState, root: str, paths: [str], staged: Option<str>, failure: Fault) -> Fault needs { std.sys.Fs, std.sys.Process, Child } {
+priv fn restore_index_after_failed_commit(mut local: LocalReleaseState, root: str, paths: [str], staged: Option<str>, failure: clikit.Fault) -> clikit.Fault needs { std.sys.Fs, std.sys.Process, Child } {
     if staged is .Some(fingerprint) {
         let current = try owned_fingerprint(root, paths)
         if current is .Err(e) {
@@ -106,7 +106,7 @@ priv fn restore_index_after_failed_commit(mut local: LocalReleaseState, root: st
 
 /// Records the expected release tree in `ledger` in place, when the run has one; a ledger
 /// conflict is reported as the ledger fault.
-priv fn record_expected_tree(mut ledger: Ledger, has_ledger: bool, tree: str) needs { std.sys.Fs, std.sys.Process, std.sys.Random, std.sys.Clock, Child } fails { Fault } {
+priv fn record_expected_tree(mut ledger: Ledger, has_ledger: bool, tree: str) needs { std.sys.Fs, std.sys.Process, std.sys.Random, std.sys.Clock, Child } fails { clikit.Fault } {
     if !has_ledger { return }
     set_expected_release_tree(mut ledger, tree) catch {
         LedgerConflict { message } => fail conflict_fault(LedgerConflict { message }),
@@ -119,7 +119,7 @@ priv fn record_expected_tree(mut ledger: Ledger, has_ledger: bool, tree: str) ne
 /// commit's parent and tree. A failed commit restores the index through
 /// `restore_index_after_failed_commit`. `ledger` is the run's handle, written in place, and is
 /// used only when `has_ledger` is set.
-priv fn create_release_commit(plan: ReleaseCommitPlan, mut local: LocalReleaseState, mut ledger: Ledger, has_ledger: bool) needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Random, std.sys.Clock, Child } fails { Fault } {
+priv fn create_release_commit(plan: ReleaseCommitPlan, mut local: LocalReleaseState, mut ledger: Ledger, has_ledger: bool) needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Random, std.sys.Clock, Child } fails { clikit.Fault } {
     let root = plan.root.clone()
     let pathspecs = literal_pathspecs(plan.paths)
     let author = commit_author_args(plan.commit)?
@@ -142,7 +142,7 @@ priv fn create_release_commit(plan: ReleaseCommitPlan, mut local: LocalReleaseSt
         }
         let _ = git_in_context(root, add, "Failed to stage release files")?
         if head_commit(root)? != base {
-            fail Fault { tag: EXIT_TAG, message: "Release base commit changed before commit creation", hint: "Restart the release from the intended branch" }
+            fail clikit.Fault { tag: EXIT_TAG, message: "Release base commit changed before commit creation", hint: "Restart the release from the intended branch" }
         }
         tree = write_expected_release_tree(root, base, plan.paths)?
         record_expected_tree(mut ledger, has_ledger, tree)?
@@ -163,7 +163,7 @@ priv fn create_release_commit(plan: ReleaseCommitPlan, mut local: LocalReleaseSt
 
 /// Creates the lightweight release `tags` at `HEAD`, recording each with its target as soon as it
 /// exists; tag signing is switched off for these tags.
-priv fn create_release_tags(root: str, tags: [str], mut local: LocalReleaseState) needs { std.sys.Fs, std.sys.Process, Child } fails { Fault } {
+priv fn create_release_tags(root: str, tags: [str], mut local: LocalReleaseState) needs { std.sys.Fs, std.sys.Process, Child } fails { clikit.Fault } {
     let target = head_commit(root)?
     for t in tags {
         let _ = git_in_context(root, ["-c", "tag.gpgSign=false", "tag", "--", t.clone()], "Failed to create tag $t")?

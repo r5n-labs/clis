@@ -6,40 +6,40 @@ priv const INVALID_ACCESS: str = "Invalid publishConfig.access: expected public 
 priv const NOT_RECORDED_HINT: str = "This package was not recorded and nothing was published"
 
 /// The npm access of the manifest `text`: its `publishConfig.access`, `public` when unset.
-priv fn resolve_npm_access(text: str) -> str fails { Fault } {
+priv fn resolve_npm_access(text: str) -> str fails { clikit.Fault } {
     let parsed = try std.json.Value.parse(text)
-    let .Ok(doc) = parsed else { fail Fault { tag: ERROR_TAG, message: INVALID_ACCESS } }
-    if !is_object(doc) { fail Fault { tag: ERROR_TAG, message: INVALID_ACCESS } }
+    let .Ok(doc) = parsed else { fail clikit.Fault { tag: ERROR_TAG, message: INVALID_ACCESS } }
+    if !is_object(doc) { fail clikit.Fault { tag: ERROR_TAG, message: INVALID_ACCESS } }
     let config_value: Option<std.json.Value> = try doc.get("publishConfig")
     let .Some(config) = config_value else { return "public" }
-    if !is_object(config) { fail Fault { tag: ERROR_TAG, message: INVALID_ACCESS } }
+    if !is_object(config) { fail clikit.Fault { tag: ERROR_TAG, message: INVALID_ACCESS } }
     let access_value: Option<std.json.Value> = try config.get("access")
     let .Some(access) = access_value else { return "public" }
-    let .Some(name) = access.as_str() else { fail Fault { tag: ERROR_TAG, message: INVALID_ACCESS } }
-    if name != "public" && name != "restricted" { fail Fault { tag: ERROR_TAG, message: INVALID_ACCESS } }
+    let .Some(name) = access.as_str() else { fail clikit.Fault { tag: ERROR_TAG, message: INVALID_ACCESS } }
+    if name != "public" && name != "restricted" { fail clikit.Fault { tag: ERROR_TAG, message: INVALID_ACCESS } }
     name.clone()
 }
 
 /// `f` with `context` before its message, as `runInContext` reports a failure: an expected
 /// failure keeps its tag and hint, anything else becomes a plain error.
-priv fn context_fault(context: str, f: Fault) -> Fault {
+priv fn context_fault(context: str, f: clikit.Fault) -> clikit.Fault {
     let causes: Vec<str> = [f.message.clone()]
     for c in f.causes {
         causes.push(c.clone())
     }
     let tag = if f.tag == "AggregateError" { ERROR_TAG } else { f.tag.clone() }
-    Fault { tag, message: "$context: ${f.message}", hint: f.hint.clone(), code: f.code, causes }
+    clikit.Fault { tag, message: "$context: ${f.message}", hint: f.hint.clone(), code: f.code, causes }
 }
 
 /// Removes a private directory of the run, as `rm -rf` does.
-priv fn remove_run_dir(path: str) needs { std.sys.Fs } fails { Fault } {
+priv fn remove_run_dir(path: str) needs { std.sys.Fs } fails { clikit.Fault } {
     std.sys.Fs.remove_tree(path) catch {
-        std.sys.IoError { kind, .. } => fail fault(ERROR_TAG, node_error(kind, "rm", path), ""),
+        std.sys.IoError { kind, .. } => fail clikit.fault(ERROR_TAG, node_error(kind, "rm", path), ""),
     }
 }
 
 /// The packages of `packages` that publish to npm.
-priv fn publishable_bumped(root: str, packages: [Bumped]) -> Vec<Bumped> needs { std.sys.Fs } fails { Fault } {
+priv fn publishable_bumped(root: str, packages: [Bumped]) -> Vec<Bumped> needs { std.sys.Fs } fails { clikit.Fault } {
     let names: Vec<str> = []
     for p in publishable_packages(root, bumped_packages(packages))? {
         names.push(p.name.clone())
@@ -74,7 +74,7 @@ priv fn unit_package_of(packages: [Bumped], name: str) -> Option<Bumped> {
 /// artifact, each such artifact is built, staged, packed and checked in a private directory, a
 /// release unit's come from one run of its prebuilt command, and a pending package whose version
 /// the registry already holds with another artifact is refused.
-priv fn prepare_npm_artifacts(mut s: ReleaseSession, packages: [Bumped]) needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Random, std.sys.Clock, Child } fails { Fault, LedgerConflict } {
+priv fn prepare_npm_artifacts(mut s: ReleaseSession, packages: [Bumped]) needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Random, std.sys.Clock, Child } fails { clikit.Fault, LedgerConflict } {
     if s.options.dry_run { return }
     let key = package_set_key(packages)
     if s.npm.prepared_key is .Some(known) { if known == key { return } }
@@ -91,9 +91,9 @@ priv fn prepare_npm_artifacts(mut s: ReleaseSession, packages: [Bumped]) needs {
     if builds { prepare_build_outputs(mut s)? }
     let temp = make_private_temp_dir(PUBLISH_PREFIX)?
     let prepared: Vec<PreparedNpmPackage> = try { prepare_listed(mut s, packages, publishable, temp)? } catch {
-        Fault { tag, message, hint, code, causes } => {
+        clikit.Fault { tag, message, hint, code, causes } => {
             remove_run_dir(temp)?
-            fail Fault { tag, message, hint, code, causes }
+            fail clikit.Fault { tag, message, hint, code, causes }
         },
         LedgerConflict { message } => {
             remove_run_dir(temp)?
@@ -106,7 +106,7 @@ priv fn prepare_npm_artifacts(mut s: ReleaseSession, packages: [Bumped]) needs {
 }
 
 /// The prepared artifacts of `publishable`, the publishable members of `packages`, in order.
-priv fn prepare_listed(mut s: ReleaseSession, packages: [Bumped], publishable: [Bumped], temp: str) -> Vec<PreparedNpmPackage> needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Random, std.sys.Clock, Child } fails { Fault, LedgerConflict } {
+priv fn prepare_listed(mut s: ReleaseSession, packages: [Bumped], publishable: [Bumped], temp: str) -> Vec<PreparedNpmPackage> needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Random, std.sys.Clock, Child } fails { clikit.Fault, LedgerConflict } {
     let prepared: Vec<PreparedNpmPackage> = []
     let index: u64 = 0
     for b in publishable {
@@ -140,7 +140,7 @@ priv fn missing_unit_members(l: Ledger, launcher: Bumped, publishable: [Bumped])
 }
 
 /// Refuses a pending package whose version the registry holds with another artifact.
-priv fn assert_registry_accepts_version(s: ReleaseSession, b: Bumped) needs { std.sys.Fs, std.sys.Process, Child } fails { Fault } {
+priv fn assert_registry_accepts_version(s: ReleaseSession, b: Bumped) needs { std.sys.Fs, std.sys.Process, Child } fails { clikit.Fault } {
     let .Some(op) = npm_operation(s.ledger, b.pkg.name) else { return }
     if !(op.state is .Pending) { return }
     let .Some(registry) = ledger_registry(s.ledger, b.pkg.name) else { return }
@@ -160,29 +160,29 @@ priv fn ledger_registry(l: Ledger, name: str) -> Option<str> {
 }
 
 /// Refuses publishing from any commit but the recorded release commit.
-priv fn validate_publish_commit_binding(mut s: ReleaseSession, commit: str) needs { std.sys.Fs, std.sys.Process, Child } fails { Fault } {
+priv fn validate_publish_commit_binding(mut s: ReleaseSession, commit: str) needs { std.sys.Fs, std.sys.Process, Child } fails { clikit.Fault } {
     require_ledger(s, "bind npm artifacts to a release commit")?
     let data = s.ledger.value.clone()
     let bound = data.release_commit.is_some() && data.expected_release_tree.is_some() && data.release_commit == .Some(commit.clone())
     if !bound {
         let hint: str = if data.release_commit is .Some(c) { "Check out $c before publishing" } else { "Resume the release before publishing" }
-        fail Fault { tag: EXIT_TAG, message: "Publish source does not match the recorded release commit for ${data.id}", hint }
+        fail clikit.Fault { tag: EXIT_TAG, message: "Publish source does not match the recorded release commit for ${data.id}", hint }
     }
     validate_release_commit_candidate(session_root(mut s)?, data, commit)?
 }
 
 /// Refuses a step that moved `HEAD` from `source_commit` or left source changes.
-priv fn assert_source_unchanged(mut s: ReleaseSession, source_commit: str, message: str, hint: str) needs { std.sys.Fs, std.sys.Process, Child } fails { Fault } {
+priv fn assert_source_unchanged(mut s: ReleaseSession, source_commit: str, message: str, hint: str) needs { std.sys.Fs, std.sys.Process, Child } fails { clikit.Fault } {
     let root = session_root(mut s)?
     let current = head_commit(root)?
     validate_publish_commit_binding(mut s, current)?
     let status = publish_source_status(root)?
     if current == source_commit && status.is_empty() { return }
-    fail Fault { tag: EXIT_TAG, message: message.clone(), hint: hint.clone() }
+    fail clikit.Fault { tag: EXIT_TAG, message: message.clone(), hint: hint.clone() }
 }
 
 /// Builds, stages, packs and checks the artifact of `b` at `artifact_path`.
-priv fn prepare_npm_artifact(mut s: ReleaseSession, b: Bumped, artifact_path: str) needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Random, Child } fails { Fault } {
+priv fn prepare_npm_artifact(mut s: ReleaseSession, b: Bumped, artifact_path: str) needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Random, Child } fails { clikit.Fault } {
     let root = session_root(mut s)?
     let package_rel = dir_of(b.pkg.file)
     let package_dir = std.path.join(root, package_rel)
@@ -197,8 +197,8 @@ priv fn prepare_npm_artifact(mut s: ReleaseSession, b: Bumped, artifact_path: st
     assert_source_unchanged(mut s, source_commit, "Package build changed repository source files for $name", "This package was not packed and nothing was published; restore the build changes before retrying")?
     let manifest_path = std.path.join(root, b.pkg.file)
     let built_text: str = try { std.sys.Fs.read_text(manifest_path)? } catch {
-        std.sys.IoError { kind, .. } => fail fault(ERROR_TAG, node_error(kind, "open", manifest_path), ""),
-        std.Malformed { .. } => fail fault(ERROR_TAG, "Failed to read $manifest_path: not valid UTF-8", ""),
+        std.sys.IoError { kind, .. } => fail clikit.fault(ERROR_TAG, node_error(kind, "open", manifest_path), ""),
+        std.Malformed { .. } => fail clikit.fault(ERROR_TAG, "Failed to read $manifest_path: not valid UTF-8", ""),
     }
     let context = publish_context(mut s)?
     let publish_text = render_publish_manifest(built_text, context.catalogs, context.workspace_versions)?
@@ -206,7 +206,7 @@ priv fn prepare_npm_artifact(mut s: ReleaseSession, b: Bumped, artifact_path: st
     let identity = manifest_identity(publish_text)
     let expected = b.new_version.clone()
     if identity.0 != name || identity.1 != expected {
-        fail Fault { tag: ERROR_TAG, message: "Packed manifest identity mismatch for $name: expected $name@$expected, found ${identity.0}@${identity.1}" }
+        fail clikit.Fault { tag: ERROR_TAG, message: "Packed manifest identity mismatch for $name: expected $name@$expected, found ${identity.0}@${identity.1}" }
     }
     let stage = stage_package_for_pack(name, package_dir, publish_text)?
     let packed = try check_packed_artifact(mut s, b, PackCheck { stage: stage.clone(), artifact_path: artifact_path.clone(), publish_text, source_commit })
@@ -222,14 +222,14 @@ priv struct PackCheck {
     source_commit: str
 }
 
-priv fn check_packed_artifact(mut s: ReleaseSession, b: Bumped, check: PackCheck) needs { std.sys.Fs, std.sys.Process, Child } fails { Fault } {
+priv fn check_packed_artifact(mut s: ReleaseSession, b: Bumped, check: PackCheck) needs { std.sys.Fs, std.sys.Process, Child } fails { clikit.Fault } {
     let name = b.pkg.name.clone()
     let packed = pack_npm_artifact(check.stage, check.artifact_path)?
     if packed.name != name || packed.version != b.new_version {
-        fail Fault { tag: EXIT_TAG, message: "Packed artifact identity mismatch for $name: found ${packed.name}@${packed.version}", hint: NOT_RECORDED_HINT }
+        fail clikit.Fault { tag: EXIT_TAG, message: "Packed artifact identity mismatch for $name: found ${packed.name}@${packed.version}", hint: NOT_RECORDED_HINT }
     }
     if !same_json_document(check.publish_text, read_packed_manifest(check.artifact_path)?)? {
-        fail Fault { tag: EXIT_TAG, message: "Packed manifest does not match the prepared manifest for $name", hint: NOT_RECORDED_HINT }
+        fail clikit.Fault { tag: EXIT_TAG, message: "Packed manifest does not match the prepared manifest for $name", hint: NOT_RECORDED_HINT }
     }
     assert_source_unchanged(mut s, check.source_commit, "Package packing changed repository source files for $name", "This package was not recorded and nothing was published; restore the changes before retrying")?
 }
@@ -244,7 +244,7 @@ priv fn manifest_identity(text: str) -> (str, str) {
 }
 
 /// Refuses ignored files that a build could read, once per session.
-priv fn validate_ignored_build_inputs(mut s: ReleaseSession) needs { std.sys.Fs, std.sys.Process, Child } fails { Fault } {
+priv fn validate_ignored_build_inputs(mut s: ReleaseSession) needs { std.sys.Fs, std.sys.Process, Child } fails { clikit.Fault } {
     if s.npm.inputs_validated { return }
     let root = session_root(mut s)?
     validate_repository_ignored_inputs(root, "", session_build_config(mut s)?.matcher)?
@@ -253,7 +253,7 @@ priv fn validate_ignored_build_inputs(mut s: ReleaseSession) needs { std.sys.Fs,
 
 /// Runs the root build once: the publish commit checked, the declared outputs untracked and
 /// cleaned, each root command run, and the source checked afterwards.
-priv fn prepare_build_outputs(mut s: ReleaseSession) needs { std.sys.Fs, std.sys.Process, Child } fails { Fault } {
+priv fn prepare_build_outputs(mut s: ReleaseSession) needs { std.sys.Fs, std.sys.Process, Child } fails { clikit.Fault } {
     if s.npm.outputs_prepared { return }
     let build = session_build_config(mut s)?
     let root = session_root(mut s)?
@@ -275,16 +275,16 @@ priv fn prepare_build_outputs(mut s: ReleaseSession) needs { std.sys.Fs, std.sys
 }
 
 /// The catalogs of the root `package.json` and the versions of the workspace, read once.
-priv fn publish_context(mut s: ReleaseSession) -> PublishContext needs { std.sys.Fs } fails { Fault } {
+priv fn publish_context(mut s: ReleaseSession) -> PublishContext needs { std.sys.Fs } fails { clikit.Fault } {
     if s.npm.context is .Some(c) { return c.clone() }
     let root = session_root_known(s)
     let path = std.path.join(root, "package.json")
     let text: str = try { std.sys.Fs.read_text(path)? } catch {
-        std.sys.IoError { kind, .. } => fail fault(ERROR_TAG, node_error(kind, "open", path), ""),
-        std.Malformed { .. } => fail fault(ERROR_TAG, "Failed to parse $path: not valid JSON", ""),
+        std.sys.IoError { kind, .. } => fail clikit.fault(ERROR_TAG, node_error(kind, "open", path), ""),
+        std.Malformed { .. } => fail clikit.fault(ERROR_TAG, "Failed to parse $path: not valid JSON", ""),
     }
     let parsed = try std.json.Value.parse(text)
-    let .Ok(manifest) = parsed else { fail fault(ERROR_TAG, "Failed to parse $path: not valid JSON", "") }
+    let .Ok(manifest) = parsed else { fail clikit.fault(ERROR_TAG, "Failed to parse $path: not valid JSON", "") }
     let workspace = scan_workspace(root, "", s.config.single, s.config.units)?
     let context = PublishContext { catalogs: extract_catalogs(manifest), workspace_versions: workspace_versions_from_packages(workspace.packages) }
     s.npm.context = .Some(context.clone())

@@ -49,7 +49,7 @@ priv fn chars_of(text: str) -> Vec<str> {
 /// Whether `token` is `--help`, `--json`, their `--no-` forms or a cluster of `h` and `j`, which
 /// cli-core's `leadingWords` steps over.
 priv fn is_group_level_flag(token: str) -> bool {
-    let name = flag_name(token)
+    let name = clikit.flag_name(token)
     if name == "--help" || name == "--json" || token == "--no-help" || token == "--no-json" { return true }
     if !is_short_cluster(token) { return false }
     for c in chars_of(cluster_letters(token)) {
@@ -69,12 +69,12 @@ priv fn scan_words(args: [str]) -> WordScan {
             break args.len()
         }
         if word.starts_with("--") {
-            match flag_name(word) {
+            match clikit.flag_name(word) {
                 "--help" => w.help = true,
                 "--json" => w.json = true,
                 "--version" => w.version = true,
                 "--interactive" => w.interactive = true,
-                _ => if w.stray.is_empty() { w.stray = flag_name(word) },
+                _ => if w.stray.is_empty() { w.stray = clikit.flag_name(word) },
             }
             continue(i + 1)
         }
@@ -103,8 +103,8 @@ priv fn scan_words(args: [str]) -> WordScan {
         if token == "--" { options_open = false }
         if !options_open { continue }
         if token.starts_with("--") {
-            if flag_name(token) == "--help" { w.help = true }
-            if flag_name(token) == "--json" { w.json = true }
+            if clikit.flag_name(token) == "--help" { w.help = true }
+            if clikit.flag_name(token) == "--json" { w.json = true }
         } else if is_short_cluster(token) {
             let letters = cluster_letters(token)
             if letters.contains("h") { w.help = true }
@@ -124,7 +124,7 @@ priv fn first_stray(tokens: [str], names: [str], letters: [str]) -> str {
     for token in tokens {
         if token == "--" { return "" }
         if token.starts_with("--") {
-            let name = flag_name(token)
+            let name = clikit.flag_name(token)
             if !contains_str(names, name[2..]) { return name }
             continue
         }
@@ -143,7 +143,7 @@ priv fn late_root_flag(tokens: [str], version: bool) -> str {
     let short: str = if version { "v" } else { "i" }
     for token in tokens {
         if token == "--" { break }
-        if flag_name(token) == long { return long.clone() }
+        if clikit.flag_name(token) == long { return long.clone() }
         if is_short_cluster(token) && chars_of(cluster_letters(token)).contains(short) { return "-$short" }
     }
     "-$short"
@@ -200,35 +200,43 @@ priv fn did_you_mean_text(matches: [str]) -> str {
 
 /// The `Unknown option` failure for the option `flag`, with the close `--` matches among `offered`
 /// before `hint`, as cli-core's `validateKnownArgs` words it.
-priv fn unknown_option(flag: str, offered: [str], hint: str) -> Fault {
+priv fn unknown_option(flag: str, offered: [str], hint: str) -> clikit.Fault {
     let long = flag.starts_with("--") && flag.len() > 2 && flag.byte(2) != '-'
     let matches: Vec<str> = []
     if long {
         for m in close_matches(flag[2..], offered) { matches.push("--$m") }
     }
     let message: str = if is_option_name(flag) { "Unknown option: $flag" } else { "Unknown option" }
-    usage_error(message, "${did_you_mean_text(matches)}$hint")
+    clikit.usage_error(message, "${did_you_mean_text(matches)}$hint")
 }
 
 /// The command names in the order cli-core offers them as matches: visible tiers, then internal.
 priv fn command_candidates() -> Vec<str> {
     let out: Vec<str> = []
-    for m in command_meta() {
-        if m.tier != "internal" { out.push(m.name.clone()) }
+    let commands = cli_info().commands
+    for doc in commands {
+        if doc.tier != INTERNAL_TIER { out.push(doc.name.clone()) }
     }
-    for m in command_meta() {
-        if m.tier == "internal" { out.push(m.name.clone()) }
+    for doc in commands {
+        if doc.tier == INTERNAL_TIER { out.push(doc.name.clone()) }
     }
     out
+}
+
+/// The options of the command `name`, in the order help lists them.
+priv fn command_options(name: str) -> Vec<clikit.OptionDoc> {
+    match command_doc(name) {
+        .Some(doc) => doc.options.clone(),
+        .None => [],
+    }
 }
 
 /// The long option names `name` offers for matches: its options in declaration order, then
 /// `help` and `json`.
 priv fn offered_options(name: str) -> Vec<str> {
-    let s = cli_spec()
     let out: Vec<str> = []
-    for d in arg_docs(s, command_id(s, name)) {
-        if !d.flag.is_empty() { out.push(d.flag[2..].clone()) }
+    for d in command_options(name) {
+        out.push(d.flag[2..].clone())
     }
     out.push("help")
     out.push("json")
@@ -269,20 +277,23 @@ priv fn is_malformed_flag(token: str) -> bool {
     token[1..end].contains("_")
 }
 
-priv fn spellings_of(key: str, kebab: str, short: str) -> Vec<OptionSpelling> {
-    let flag = "--$kebab"
-    let out: Vec<OptionSpelling> = [OptionSpelling { spelling: key.clone(), key: key.clone(), flag: flag.clone() }]
-    if kebab != key { out.push(OptionSpelling { spelling: kebab.clone(), key: key.clone(), flag: flag.clone() }) }
-    if !short.is_empty() { out.push(OptionSpelling { spelling: short.clone(), key: key.clone(), flag: flag.clone() }) }
+/// The spellings of the option `d`: the TypeScript name, the kebab-case one and the short letter.
+priv fn spellings_of(d: clikit.OptionDoc) -> Vec<OptionSpelling> {
+    let key = camel_name(d.flag)
+    let kebab: str = d.flag[2..].clone()
+    let out: Vec<OptionSpelling> = [OptionSpelling { spelling: key.clone(), key: key.clone(), flag: d.flag.clone() }]
+    if kebab != key { out.push(OptionSpelling { spelling: kebab, key: key.clone(), flag: d.flag.clone() }) }
+    if !d.short.is_empty() { out.push(OptionSpelling { spelling: d.short[1..].clone(), key: key.clone(), flag: d.flag.clone() }) }
     out
 }
 
 /// The spellings of the global options `names` (`help`, `interactive`, `version`, `json`).
 priv fn global_spellings(names: [str]) -> Vec<OptionSpelling> {
     let out: Vec<OptionSpelling> = []
-    for n in names {
-        for s in spellings_of(n, n, n[0..1].clone()) {
-            out.push(s.clone())
+    for g in global_docs() {
+        if !contains_str(names, g.flag[2..]) { continue }
+        for sp in spellings_of(g) {
+            out.push(sp.clone())
         }
     }
     out
@@ -290,12 +301,9 @@ priv fn global_spellings(names: [str]) -> Vec<OptionSpelling> {
 
 /// The spellings of the options of command `name` and the global `help` and `json`.
 priv fn command_spellings(name: str) -> Vec<OptionSpelling> {
-    let s = cli_spec()
     let out: Vec<OptionSpelling> = []
-    for d in arg_docs(s, command_id(s, name)) {
-        if d.flag.is_empty() { continue }
-        let short: str = if d.alias.is_empty() { "" } else { d.alias[1..].clone() }
-        for sp in spellings_of(d.name, d.flag[2..].clone(), short) {
+    for d in command_options(name) {
+        for sp in spellings_of(d) {
             out.push(sp.clone())
         }
     }
@@ -341,18 +349,16 @@ priv fn repeated_option(tokens: [str], spellings: [OptionSpelling], known_only: 
 }
 
 /// The usage error for the option `flag` given twice.
-priv fn repeated_fault(flag: str) -> Fault {
-    usage_error("$flag can only be provided once", "")
+priv fn repeated_fault(flag: str) -> clikit.Fault {
+    clikit.usage_error("$flag can only be provided once", "")
 }
 
 /// The spellings of the options of command `name` that take a value.
 priv fn value_spellings(name: str) -> Vec<OptionSpelling> {
-    let s = cli_spec()
     let out: Vec<OptionSpelling> = []
-    for d in arg_docs(s, command_id(s, name)) {
-        if d.flag.is_empty() || !d.string { continue }
-        let short: str = if d.alias.is_empty() { "" } else { d.alias[1..].clone() }
-        for sp in spellings_of(d.name, d.flag[2..].clone(), short) {
+    for d in command_options(name) {
+        if d.value.is_empty() { continue }
+        for sp in spellings_of(d) {
             out.push(sp.clone())
         }
     }

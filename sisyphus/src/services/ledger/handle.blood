@@ -28,16 +28,16 @@ priv fn ledger_active_path(l: Ledger) -> str {
     active_path(l.paths)
 }
 
-priv fn ledger_artifacts_dir(l: Ledger) -> str fails { Fault } {
+priv fn ledger_artifacts_dir(l: Ledger) -> str fails { clikit.Fault } {
     artifacts_dir(l.paths, l.value.id)?
 }
 
-priv fn assert_active(l: Ledger, operation: str) fails { Fault } {
+priv fn assert_active(l: Ledger, operation: str) fails { clikit.Fault } {
     if !l.active { fail ledger_fault("Cannot $operation: release ledger ${l.value.id} is no longer active") }
 }
 
 /// `f` unchanged when it is a ledger failure, otherwise wrapped as `<prefix>: <message>`.
-priv fn ledger_wrapped(f: Fault, prefix: str) -> Fault {
+priv fn ledger_wrapped(f: clikit.Fault, prefix: str) -> clikit.Fault {
     if f.tag == LEDGER_ERROR_TAG { f.clone() } else { ledger_fault("$prefix: ${f.message}") }
 }
 
@@ -50,7 +50,7 @@ priv fn canonical_id(base_commit: str, options: LedgerOptions, packages: [Ledger
     for s in stones {
         stone_docs.push(s.clone())
     }
-    let doc = from_members([("baseCommit", jstr(base_commit)), ("options", options_json(options)), ("packages", jlist(package_docs)), ("stones", jlist(stone_docs))])
+    let doc = from_members([("baseCommit", clikit.str_json(base_commit)), ("options", options_json(options)), ("packages", jlist(package_docs)), ("stones", jlist(stone_docs))])
     hex_digest(std.crypto.sha256(std.bytes.of_str(canonical_json(doc)).view_of()))
 }
 
@@ -68,7 +68,7 @@ priv fn same_release(doc: std.json.Value, data: LedgerData) -> bool {
 
 /// Refuses a release that a history ledger already records as completed, under its id or, as one
 /// the TypeScript version wrote under its own id, with the same commit, options, packages and stones.
-priv fn assert_not_completed(paths: LedgerPaths, data: LedgerData) needs { std.sys.Fs } fails { Fault } {
+priv fn assert_not_completed(paths: LedgerPaths, data: LedgerData) needs { std.sys.Fs } fails { clikit.Fault } {
     let own_history = history_path(paths, data.id)?
     if path_exists(own_history)? { fail ledger_fault("Release ${data.id} is already completed at $own_history") }
     let dir = history_dir(paths)
@@ -84,7 +84,7 @@ priv fn assert_not_completed(paths: LedgerPaths, data: LedgerData) needs { std.s
     }
 }
 
-priv fn ledger_base_commit(root: str) -> str needs { std.sys.Fs, std.sys.Process, Child } fails { Fault } {
+priv fn ledger_base_commit(root: str) -> str needs { std.sys.Fs, std.sys.Process, Child } fails { clikit.Fault } {
     let r = git_run(root, ["rev-parse", "HEAD"])?
     let head = js_trim(r.stdout)
     if !r.ok || !is_full_oid(head) { fail ledger_fault("Cannot create release ledger: failed to resolve the current commit") }
@@ -92,7 +92,7 @@ priv fn ledger_base_commit(root: str) -> str needs { std.sys.Fs, std.sys.Process
 }
 
 /// Creates the active ledger of a new release in `cwd`'s repository, as `ReleaseLedger.create`.
-priv fn create_ledger(input: LedgerInput, cwd: str, own: OwnProcess) -> Ledger needs { std.sys.Fs, std.sys.Process, std.sys.Random, std.sys.Clock, Child } fails { Fault, LedgerConflict } {
+priv fn create_ledger(input: LedgerInput, cwd: str, own: OwnProcess) -> Ledger needs { std.sys.Fs, std.sys.Process, std.sys.Random, std.sys.Clock, Child } fails { clikit.Fault, LedgerConflict } {
     let paths = ledger_paths(resolve_from(std.sys.Fs.resolve(".") ?? ".", cwd))?
     let active = active_path(paths)
     if path_exists(active)? { fail ledger_fault("Cannot create release ledger: active ledger already exists at $active") }
@@ -109,7 +109,7 @@ priv fn create_ledger(input: LedgerInput, cwd: str, own: OwnProcess) -> Ledger n
     for i in 0..input.stones.len() {
         stones.push(parse_ledger_stone(.Some(stone_json(input.stones[i])), "create.stones[$i]")?)
     }
-    let npm_tag = expect_non_empty(.Some(jstr(input.options.npm_tag)), "create.options.npmTag")?
+    let npm_tag = expect_non_empty(.Some(clikit.str_json(input.options.npm_tag)), "create.options.npmTag")?
     let options = input.options.clone()
     options.npm_tag = npm_tag
     let id = canonical_id(base_commit, options, packages, stones)
@@ -131,7 +131,7 @@ priv fn create_ledger(input: LedgerInput, cwd: str, own: OwnProcess) -> Ledger n
 
 /// The active ledger of `cwd`'s repository, or `.None`, as `ReleaseLedger.loadActive`; with
 /// `verify_files` off, package files, storage and artifacts are not checked.
-priv fn load_active_ledger(cwd: str, own: OwnProcess, verify_files: bool) -> Option<Ledger> needs { std.sys.Fs, std.sys.Process, Child } fails { Fault } {
+priv fn load_active_ledger(cwd: str, own: OwnProcess, verify_files: bool) -> Option<Ledger> needs { std.sys.Fs, std.sys.Process, Child } fails { clikit.Fault } {
     let paths = ledger_paths(cwd)?
     let active = active_path(paths)
     let seen = try std.sys.Fs.stat(active)
@@ -166,7 +166,7 @@ priv fn load_active_ledger(cwd: str, own: OwnProcess, verify_files: bool) -> Opt
 
 /// Writes `candidate` as the next value, as `persist` does; `hashed` names the artifact just
 /// hashed by `set_artifact`, which only gets the path check.
-priv fn persist(mut l: Ledger, candidate: LedgerData, hashed: Option<str>) needs { std.sys.Fs, std.sys.Process, std.sys.Random, std.sys.Clock, Child } fails { Fault, LedgerConflict } {
+priv fn persist(mut l: Ledger, candidate: LedgerData, hashed: Option<str>) needs { std.sys.Fs, std.sys.Process, std.sys.Random, std.sys.Clock, Child } fails { clikit.Fault, LedgerConflict } {
     let next = candidate.clone()
     next.updated_at = next_timestamp(l.value.updated_at)
     let data = parse_ledger_data(ledger_doc(next), l.paths.root)?
@@ -185,7 +185,7 @@ priv fn persist(mut l: Ledger, candidate: LedgerData, hashed: Option<str>) needs
     l.value = data
 }
 
-priv fn set_phase(mut l: Ledger, phase: Phase) needs { std.sys.Fs, std.sys.Process, std.sys.Random, std.sys.Clock, Child } fails { Fault, LedgerConflict } {
+priv fn set_phase(mut l: Ledger, phase: Phase) needs { std.sys.Fs, std.sys.Process, std.sys.Random, std.sys.Clock, Child } fails { clikit.Fault, LedgerConflict } {
     assert_active(l, "set phase")?
     if phase is .Completed { fail ledger_fault("Cannot set release phase to completed: use complete() instead") }
     if phase_index(phase) == phase_index(l.value.phase) { return }
@@ -195,9 +195,9 @@ priv fn set_phase(mut l: Ledger, phase: Phase) needs { std.sys.Fs, std.sys.Proce
     persist(mut l, next, .None)?
 }
 
-priv fn set_release_commit(mut l: Ledger, commit: str) needs { std.sys.Fs, std.sys.Process, std.sys.Random, std.sys.Clock, Child } fails { Fault, LedgerConflict } {
+priv fn set_release_commit(mut l: Ledger, commit: str) needs { std.sys.Fs, std.sys.Process, std.sys.Random, std.sys.Clock, Child } fails { clikit.Fault, LedgerConflict } {
     assert_active(l, "set release commit")?
-    let normalized = expect_git_oid(.Some(jstr(commit)), "releaseCommit")?
+    let normalized = expect_git_oid(.Some(clikit.str_json(commit)), "releaseCommit")?
     if l.value.expected_release_tree.is_none() { fail ledger_fault("Cannot set release commit before the expected release tree") }
     if l.value.release_commit is .Some(existing) {
         if existing == normalized { return }
@@ -208,9 +208,9 @@ priv fn set_release_commit(mut l: Ledger, commit: str) needs { std.sys.Fs, std.s
     persist(mut l, next, .None)?
 }
 
-priv fn set_expected_release_tree(mut l: Ledger, tree: str) needs { std.sys.Fs, std.sys.Process, std.sys.Random, std.sys.Clock, Child } fails { Fault, LedgerConflict } {
+priv fn set_expected_release_tree(mut l: Ledger, tree: str) needs { std.sys.Fs, std.sys.Process, std.sys.Random, std.sys.Clock, Child } fails { clikit.Fault, LedgerConflict } {
     assert_active(l, "set expected release tree")?
-    let normalized = expect_git_oid(.Some(jstr(tree)), "expectedReleaseTree")?
+    let normalized = expect_git_oid(.Some(clikit.str_json(tree)), "expectedReleaseTree")?
     if l.value.expected_release_tree is .Some(existing) {
         if existing == normalized { return }
         fail ledger_fault("Cannot replace expected release tree $existing with $normalized in release ${l.value.id}")
@@ -221,7 +221,7 @@ priv fn set_expected_release_tree(mut l: Ledger, tree: str) needs { std.sys.Fs, 
     persist(mut l, next, .None)?
 }
 
-priv fn mark_tags_ready(mut l: Ledger) needs { std.sys.Fs, std.sys.Process, std.sys.Random, std.sys.Clock, Child } fails { Fault, LedgerConflict } {
+priv fn mark_tags_ready(mut l: Ledger) needs { std.sys.Fs, std.sys.Process, std.sys.Random, std.sys.Clock, Child } fails { clikit.Fault, LedgerConflict } {
     assert_active(l, "mark release tags ready")?
     if !l.value.options.tags { return }
     if l.value.release_commit.is_none() { fail ledger_fault("Cannot mark release tags ready without a release commit") }
@@ -231,7 +231,7 @@ priv fn mark_tags_ready(mut l: Ledger) needs { std.sys.Fs, std.sys.Process, std.
     persist(mut l, next, .None)?
 }
 
-priv fn ledger_package_named(l: Ledger, name: str) -> LedgerPackage fails { Fault } {
+priv fn ledger_package_named(l: Ledger, name: str) -> LedgerPackage fails { clikit.Fault } {
     ledger_package(l.value.packages, name) ?? fail ledger_fault("Unknown release package $name")
 }
 
@@ -254,25 +254,25 @@ priv struct ArtifactCopy {
 
 /// Copies the source beside its destination and links it into place; the integrity and how many
 /// hashes it took. A different artifact already at the destination is refused.
-priv fn store_artifact(l: Ledger, name: str, copy: ArtifactCopy) -> (str, u64) needs { std.sys.Fs } fails { Fault } {
+priv fn store_artifact(l: Ledger, name: str, copy: ArtifactCopy) -> (str, u64) needs { std.sys.Fs } fails { clikit.Fault } {
     let source = copy.source
     let temp = copy.temp
     let destination = copy.destination
     std.sys.Fs.copy_file_with(source, temp, std.sys.CopyOptions { overwrite: .FailIfExists }) catch {
-        std.sys.IoError { kind, .. } => fail fault("Error", node_error(kind, "copyfile", source), ""),
+        std.sys.IoError { kind, .. } => fail clikit.fault("Error", node_error(kind, "copyfile", source), ""),
     }
     let fd = std.sys.Fs.open(temp, .Read) catch {
-        std.sys.IoError { kind, .. } => fail fault("Error", node_error(kind, "open", temp), ""),
+        std.sys.IoError { kind, .. } => fail clikit.fault("Error", node_error(kind, "open", temp), ""),
     }
     let synced = try std.sys.Fs.sync(fd, .Ordered)
     std.sys.Fs.close_quiet(move fd)
-    if synced is .Err(e) { fail fault("Error", node_error(e.kind, "fsync", temp), "") }
+    if synced is .Err(e) { fail clikit.fault("Error", node_error(e.kind, "fsync", temp), "") }
     assert_artifact_path_safe(l.paths, l.value.id, temp)?
     let integrity = integrity_of(temp)?
     let hashes: u64 = 1
     let linked = try std.sys.Fs.link_os(std.path.OsPath.from_str(temp), std.path.OsPath.from_str(destination))
     if linked is .Err(e) {
-        if !(e.kind is .Exists) { fail fault("Error", node_error(e.kind, "link", temp), "") }
+        if !(e.kind is .Exists) { fail clikit.fault("Error", node_error(e.kind, "link", temp), "") }
         assert_artifact_path_safe(l.paths, l.value.id, destination)?
         hashes = 2
         if integrity_of(destination)? != integrity {
@@ -281,7 +281,7 @@ priv fn store_artifact(l: Ledger, name: str, copy: ArtifactCopy) -> (str, u64) n
         }
     }
     std.sys.Fs.remove(temp) catch {
-        std.sys.IoError { kind, .. } => fail fault("Error", node_error(kind, "rm", temp), ""),
+        std.sys.IoError { kind, .. } => fail clikit.fault("Error", node_error(kind, "rm", temp), ""),
     }
     sync_path(std.path.parent(destination) ?? ".")?
     assert_artifact_path_safe(l.paths, l.value.id, destination)?
@@ -289,7 +289,7 @@ priv fn store_artifact(l: Ledger, name: str, copy: ArtifactCopy) -> (str, u64) n
 }
 
 /// Records the durable artifact of `name` copied from `source`, as `setArtifact` does.
-priv fn set_artifact(mut l: Ledger, name: str, source: str) -> Artifact needs { std.sys.Fs, std.sys.Process, std.sys.Random, std.sys.Clock, Child } fails { Fault, LedgerConflict } {
+priv fn set_artifact(mut l: Ledger, name: str, source: str) -> Artifact needs { std.sys.Fs, std.sys.Process, std.sys.Random, std.sys.Clock, Child } fails { clikit.Fault, LedgerConflict } {
     assert_active(l, "set artifact")?
     let pkg = ledger_package_named(l, name)?
     if pkg.is_private { fail ledger_fault("Cannot store an artifact for private package $name") }
@@ -319,26 +319,26 @@ priv fn set_artifact(mut l: Ledger, name: str, source: str) -> Artifact needs { 
 }
 
 /// Checks the recorded artifact of `name` again before it is published.
-priv fn verify_artifact(mut l: Ledger, name: str) needs { std.sys.Fs } fails { Fault } {
+priv fn verify_artifact(mut l: Ledger, name: str) needs { std.sys.Fs } fails { clikit.Fault } {
     let .Some(artifact) = artifact_of(l, name) else { fail ledger_fault("Release artifact is not configured for $name") }
     validate_artifact_file(l.paths, l.value.id, name, artifact)?
     l.hashes = l.hashes + 1
 }
 
-priv fn resolve_artifact_path(l: Ledger, name: str) -> str fails { Fault } {
+priv fn resolve_artifact_path(l: Ledger, name: str) -> str fails { clikit.Fault } {
     let .Some(artifact) = artifact_of(l, name) else { fail ledger_fault("Release artifact is not configured for $name") }
     resolve_from(l.paths.release_dir, artifact.path)
 }
 
 /// Records where the release is pushed, once, as `configurePush` does.
-priv fn configure_push(mut l: Ledger, remote: str, destination: RemoteDestination, refs: [PushRef]) needs { std.sys.Fs, std.sys.Process, std.sys.Random, std.sys.Clock, Child } fails { Fault, LedgerConflict } {
+priv fn configure_push(mut l: Ledger, remote: str, destination: RemoteDestination, refs: [PushRef]) needs { std.sys.Fs, std.sys.Process, std.sys.Random, std.sys.Clock, Child } fails { clikit.Fault, LedgerConflict } {
     assert_active(l, "configure push")?
     if !l.value.options.push && !l.value.options.tags { fail ledger_fault("Cannot configure push: neither push nor tags are enabled for this release") }
-    let doc = from_members([("destination", destination_json(destination)), ("refs", refs_json(refs)), ("remote", jstr(remote))])
+    let doc = from_members([("destination", destination_json(destination)), ("refs", refs_json(refs)), ("remote", clikit.str_json(remote))])
     let (dest, name, parsed_refs) = parse_push_configuration(js_members(doc), "configurePush")?
     if l.value.push is .Some(existing) {
-        let before = canonical_json(jlist([jstr(existing.remote), destination_json(existing.destination), refs_json(existing.refs)]))
-        let after = canonical_json(jlist([jstr(name), destination_json(dest), refs_json(parsed_refs)]))
+        let before = canonical_json(jlist([clikit.str_json(existing.remote), destination_json(existing.destination), refs_json(existing.refs)]))
+        let after = canonical_json(jlist([clikit.str_json(name), destination_json(dest), refs_json(parsed_refs)]))
         if before == after { return }
         fail ledger_fault("Cannot replace an existing push configuration")
     }
@@ -348,11 +348,11 @@ priv fn configure_push(mut l: Ledger, remote: str, destination: RemoteDestinatio
 }
 
 /// Records the provider release of `name`, once, as `configureProviderRelease` does.
-priv fn configure_provider_release(mut l: Ledger, name: str, release: ProviderRelease) needs { std.sys.Fs, std.sys.Process, std.sys.Random, std.sys.Clock, Child } fails { Fault, LedgerConflict } {
+priv fn configure_provider_release(mut l: Ledger, name: str, release: ProviderRelease) needs { std.sys.Fs, std.sys.Process, std.sys.Random, std.sys.Clock, Child } fails { clikit.Fault, LedgerConflict } {
     assert_active(l, "configure provider release")?
     if ledger_package_named(l, name)?.released_by is .Some(by) { fail invalid_at("operations.providerReleases.$name", "$name is released by $by") }
     if !l.value.options.create_release { fail ledger_fault("Cannot configure a provider release when createRelease is disabled") }
-    let doc = from_members([("notes", jstr(release.notes)), ("tag", jstr(release.tag)), ("title", jstr(release.title))])
+    let doc = from_members([("notes", clikit.str_json(release.notes)), ("tag", clikit.str_json(release.tag)), ("title", clikit.str_json(release.title))])
     let parsed = parse_provider_release(js_members(doc), "providerReleases.$name")?
     let at = l.value.provider_releases.find_index(|e| e.0 == name)
     if at is .Some(i) {
@@ -365,7 +365,7 @@ priv fn configure_provider_release(mut l: Ledger, name: str, release: ProviderRe
     persist(mut l, next, .None)?
 }
 
-priv fn mark_npm(mut l: Ledger, name: str, state: OpState) needs { std.sys.Fs, std.sys.Process, std.sys.Random, std.sys.Clock, Child } fails { Fault, LedgerConflict } {
+priv fn mark_npm(mut l: Ledger, name: str, state: OpState) needs { std.sys.Fs, std.sys.Process, std.sys.Random, std.sys.Clock, Child } fails { clikit.Fault, LedgerConflict } {
     assert_active(l, "mark npm operation")?
     let .Some(op) = npm_operation(l, name) else { fail ledger_fault("Npm operation is not configured for package $name") }
     if state_name(op.state) == state_name(state) { return }
@@ -377,11 +377,11 @@ priv fn mark_npm(mut l: Ledger, name: str, state: OpState) needs { std.sys.Fs, s
     persist(mut l, next, .None)?
 }
 
-priv fn set_npm_registry(mut l: Ledger, name: str, registry: str) needs { std.sys.Fs, std.sys.Process, std.sys.Random, std.sys.Clock, Child } fails { Fault, LedgerConflict } {
+priv fn set_npm_registry(mut l: Ledger, name: str, registry: str) needs { std.sys.Fs, std.sys.Process, std.sys.Random, std.sys.Clock, Child } fails { clikit.Fault, LedgerConflict } {
     assert_active(l, "set npm registry")?
     let .Some(op) = npm_operation(l, name) else { fail ledger_fault("Npm operation is not configured for package $name") }
     if !(op.state is .Pending) { fail ledger_fault("Cannot change npm registry for $name after publication has started") }
-    let normalized = normalize_registry_url(.Some(jstr(registry)), "operations.npmRegistries.$name")?
+    let normalized = normalize_registry_url(.Some(clikit.str_json(registry)), "operations.npmRegistries.$name")?
     let at = l.value.npm_registries.find_index(|e| e.0 == name)
     if at is .Some(i) {
         if l.value.npm_registries[i].1 == normalized { return }
@@ -392,7 +392,7 @@ priv fn set_npm_registry(mut l: Ledger, name: str, registry: str) needs { std.sy
     persist(mut l, next, .None)?
 }
 
-priv fn mark_push(mut l: Ledger, state: OpState) needs { std.sys.Fs, std.sys.Process, std.sys.Random, std.sys.Clock, Child } fails { Fault, LedgerConflict } {
+priv fn mark_push(mut l: Ledger, state: OpState) needs { std.sys.Fs, std.sys.Process, std.sys.Random, std.sys.Clock, Child } fails { clikit.Fault, LedgerConflict } {
     assert_active(l, "mark push operation")?
     let .Some(push) = l.value.push.clone() else { fail ledger_fault("Push operation is not configured") }
     if state_name(push.op.state) == state_name(state) { return }
@@ -402,7 +402,7 @@ priv fn mark_push(mut l: Ledger, state: OpState) needs { std.sys.Fs, std.sys.Pro
     persist(mut l, next, .None)?
 }
 
-priv fn mark_push_not_applied(mut l: Ledger) needs { std.sys.Fs, std.sys.Process, std.sys.Random, std.sys.Clock, Child } fails { Fault, LedgerConflict } {
+priv fn mark_push_not_applied(mut l: Ledger) needs { std.sys.Fs, std.sys.Process, std.sys.Random, std.sys.Clock, Child } fails { clikit.Fault, LedgerConflict } {
     assert_active(l, "mark push operation not applied")?
     let .Some(push) = l.value.push.clone() else { fail ledger_fault("Push operation is not configured") }
     if push.op.state is .Pending { return }
@@ -412,7 +412,7 @@ priv fn mark_push_not_applied(mut l: Ledger) needs { std.sys.Fs, std.sys.Process
     persist(mut l, next, .None)?
 }
 
-priv fn mark_provider_release(mut l: Ledger, name: str, state: OpState) needs { std.sys.Fs, std.sys.Process, std.sys.Random, std.sys.Clock, Child } fails { Fault, LedgerConflict } {
+priv fn mark_provider_release(mut l: Ledger, name: str, state: OpState) needs { std.sys.Fs, std.sys.Process, std.sys.Random, std.sys.Clock, Child } fails { clikit.Fault, LedgerConflict } {
     assert_active(l, "mark provider release operation")?
     let .Some(i) = l.value.provider_releases.find_index(|e| e.0 == name) else { fail ledger_fault("Provider release is not configured for package $name") }
     let current = l.value.provider_releases[i].1.clone()
@@ -425,7 +425,7 @@ priv fn mark_provider_release(mut l: Ledger, name: str, state: OpState) needs { 
 
 /// Takes the ledger over for this run by advancing `updatedAt` with the compare-and-swap write,
 /// without checking package files or artifacts, as `claim` does.
-priv fn claim(mut l: Ledger) needs { std.sys.Fs, std.sys.Process, std.sys.Random, std.sys.Clock, Child } fails { Fault, LedgerConflict } {
+priv fn claim(mut l: Ledger) needs { std.sys.Fs, std.sys.Process, std.sys.Random, std.sys.Clock, Child } fails { clikit.Fault, LedgerConflict } {
     assert_active(l, "claim")?
     let next = l.value.clone()
     next.updated_at = next_timestamp(l.value.updated_at)
@@ -435,7 +435,7 @@ priv fn claim(mut l: Ledger) needs { std.sys.Fs, std.sys.Process, std.sys.Random
 }
 
 /// Re-reads the active file under the lock; `.Some` when it is no longer this ledger's value.
-priv fn current_ledger(l: Ledger, prefix: str) -> LedgerData needs { std.sys.Fs } fails { Fault } {
+priv fn current_ledger(l: Ledger, prefix: str) -> LedgerData needs { std.sys.Fs } fails { clikit.Fault } {
     let active = active_path(l.paths)
     let text = std.sys.Fs.read_text(active) catch {
         std.sys.IoError { kind, .. } => fail ledger_fault("$prefix: ${node_error(kind, "open", active)}"),
@@ -446,7 +446,7 @@ priv fn current_ledger(l: Ledger, prefix: str) -> LedgerData needs { std.sys.Fs 
     parse_ledger_data(doc, l.paths.root)?
 }
 
-priv fn archive_under_lock(l: Ledger, history: str) -> Option<LedgerConflict> needs { std.sys.Fs } fails { Fault } {
+priv fn archive_under_lock(l: Ledger, history: str) -> Option<LedgerConflict> needs { std.sys.Fs } fails { clikit.Fault } {
     let prefix = "Failed to move completed release ${l.value.id} to history"
     let active = active_path(l.paths)
     let st = std.sys.Fs.stat(active) catch {
@@ -470,7 +470,7 @@ priv fn archive_under_lock(l: Ledger, history: str) -> Option<LedgerConflict> ne
 }
 
 /// Marks the release completed and moves its ledger to history, as `complete` does; the history path.
-priv fn complete(mut l: Ledger) -> str needs { std.sys.Fs, std.sys.Process, std.sys.Random, std.sys.Clock, Child } fails { Fault, LedgerConflict } {
+priv fn complete(mut l: Ledger) -> str needs { std.sys.Fs, std.sys.Process, std.sys.Random, std.sys.Clock, Child } fails { clikit.Fault, LedgerConflict } {
     assert_active(l, "complete")?
     if !(l.value.phase is .Completed) {
         let next = l.value.clone()
@@ -490,7 +490,7 @@ priv fn complete(mut l: Ledger) -> str needs { std.sys.Fs, std.sys.Process, std.
     history
 }
 
-priv fn remove_under_lock(l: Ledger) -> Option<LedgerConflict> needs { std.sys.Fs } fails { Fault } {
+priv fn remove_under_lock(l: Ledger) -> Option<LedgerConflict> needs { std.sys.Fs } fails { clikit.Fault } {
     let prefix = "Failed to remove release ${l.value.id}"
     let ensured = try ensure_ledger_storage(l.paths, l.value.id)
     if ensured is .Err(f) { fail ledger_wrapped(f, prefix) }
@@ -514,7 +514,7 @@ priv fn remove_under_lock(l: Ledger) -> Option<LedgerConflict> needs { std.sys.F
 }
 
 /// Removes a ledger with no external progress and its artifacts, as `remove` does.
-priv fn remove_ledger(mut l: Ledger) needs { std.sys.Fs, std.sys.Process, std.sys.Random, std.sys.Clock, Child } fails { Fault, LedgerConflict } {
+priv fn remove_ledger(mut l: Ledger) needs { std.sys.Fs, std.sys.Process, std.sys.Random, std.sys.Clock, Child } fails { clikit.Fault, LedgerConflict } {
     assert_active(l, "remove")?
     let lock = lock_ledger(l.paths.release_dir, l.own)?
     let r = try remove_under_lock(l)

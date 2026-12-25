@@ -12,26 +12,26 @@ priv fn run_error(r: GitResult) -> std.json.Value {
 
 /// Runs `args` in both unit lanes, asserts the same outcome and the same state, and returns the
 /// Blood result.
-priv fn assert_unit_lanes(ours: RollLane, theirs: RollLane, args: [str]) -> GitResult needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Stdio, Child } fails { Fault } {
+priv fn assert_unit_lanes(ours: RollLane, theirs: RollLane, args: [str]) -> GitResult needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Stdio, Child } fails { clikit.Fault } {
     let (mine, _) = assert_lanes(ours, theirs, args)?
     same_state(unit_lane_state(ours)?, unit_lane_state(theirs)?)
     mine
 }
 
 /// Writes `text` to `path`, failing the scenario when it cannot.
-priv fn lane_put(path: str, text: str) needs { std.sys.Fs } fails { Fault } {
+priv fn lane_put(path: str, text: str) needs { std.sys.Fs } fails { clikit.Fault } {
     put(path, text) catch {
-        std.sys.IoError { kind, .. } => fail fault("Error", "Could not write $path: ${kind.message()}", ""),
+        std.sys.IoError { kind, .. } => fail clikit.fault("Error", "Could not write $path: ${kind.message()}", ""),
     }
 }
 
 /// The tags of the lane's bare remote.
-priv fn remote_tags(l: RollLane) -> Vec<str> needs { std.sys.Fs, std.sys.Process, Child } fails { Fault } {
+priv fn remote_tags(l: RollLane) -> Vec<str> needs { std.sys.Fs, std.sys.Process, Child } fails { clikit.Fault } {
     non_empty_lines(tgit(std.path.join(l.fakes.dir, "remote.git"), ["for-each-ref", "--format=%(refname:strip=2)", "refs/tags"])?)
 }
 
 /// Asserts the lane's remote holds the tag of every member of the unit.
-priv fn assert_member_tags_pushed(l: RollLane) needs { std.sys.Fs, std.sys.Process, Child } fails { Fault } {
+priv fn assert_member_tags_pushed(l: RollLane) needs { std.sys.Fs, std.sys.Process, Child } fails { clikit.Fault } {
     let pushed = remote_tags(l)?
     for tag in unit_tags() {
         assert pushed.contains(tag)
@@ -39,7 +39,7 @@ priv fn assert_member_tags_pushed(l: RollLane) needs { std.sys.Fs, std.sys.Proce
 }
 
 /// A release of the unit and two packages with everything on, in both lanes.
-priv fn unit_full_scenario(ours: RollLane, theirs: RollLane) needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Stdio, Child } fails { Fault } {
+priv fn unit_full_scenario(ours: RollLane, theirs: RollLane) needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Stdio, Child } fails { clikit.Fault } {
     for l in [ours.clone(), theirs.clone()] {
         lane_put("${l.root}/atlas/.build/stale.txt", "left by an earlier pack\n")?
     }
@@ -76,7 +76,7 @@ test "units: roll tags, publishes, pushes and releases every member with the lau
         let t = std.r#test.TempDir.with_prefix("sis-units-full")?
         defer std.r#test.TempDir.close_quiet(move t)
         provide { Child.Fixed(git_test_env()) } {
-            let (ours, our_registry, theirs, their_registry) = two_unit_lanes(t.path()) catch { Fault { message, hint, .. } => fail shown(message, hint) }
+            let (ours, our_registry, theirs, their_registry) = two_unit_lanes(t.path()) catch { clikit.Fault { message, hint, .. } => fail shown(message, hint) }
             let r = try unit_full_scenario(ours, theirs)
             stop_fake_registry(move our_registry)
             stop_fake_registry(move their_registry)
@@ -86,7 +86,7 @@ test "units: roll tags, publishes, pushes and releases every member with the lau
 }
 
 /// A unit release whose second platform upload the registries refuse, then its resume.
-priv fn unit_partial_scenario(ours: RollLane, theirs: RollLane) needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Stdio, Child } fails { Fault } {
+priv fn unit_partial_scenario(ours: RollLane, theirs: RollLane) needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Stdio, Child } fails { clikit.Fault } {
     for l in [ours.clone(), theirs.clone()] {
         lane_put(l.registry.mode, "reject $UNIT_LINUX")?
     }
@@ -113,7 +113,7 @@ test "units: a failed member upload stops before the launcher, and resume publis
         let t = std.r#test.TempDir.with_prefix("sis-units-partial")?
         defer std.r#test.TempDir.close_quiet(move t)
         provide { Child.Fixed(git_test_env()) } {
-            let (ours, our_registry, theirs, their_registry) = two_unit_lanes(t.path()) catch { Fault { message, hint, .. } => fail shown(message, hint) }
+            let (ours, our_registry, theirs, their_registry) = two_unit_lanes(t.path()) catch { clikit.Fault { message, hint, .. } => fail shown(message, hint) }
             let r = try unit_partial_scenario(ours, theirs)
             stop_fake_registry(move our_registry)
             stop_fake_registry(move their_registry)
@@ -123,17 +123,17 @@ test "units: a failed member upload stops before the launcher, and resume publis
 }
 
 /// Installs `hook` as the `update` hook of the lanes' remotes.
-priv fn set_update_hook(lanes: [RollLane], hook: str) needs { std.sys.Fs, std.sys.Process } fails { Fault } {
+priv fn set_update_hook(lanes: [RollLane], hook: str) needs { std.sys.Fs, std.sys.Process } fails { clikit.Fault } {
     for l in lanes {
         put_script(std.path.join(l.fakes.dir, "remote.git/hooks/update"), hook) catch {
-            std.sys.IoError { kind, .. } => fail fault("Error", "Could not install the hook: ${kind.message()}", ""),
+            std.sys.IoError { kind, .. } => fail clikit.fault("Error", "Could not install the hook: ${kind.message()}", ""),
         }
     }
 }
 
 /// A unit release whose push the remotes reject: aborted, released again, refused on resume while
 /// the unit lost a member, and resumed.
-priv fn unit_push_scenario(ours: RollLane, theirs: RollLane) needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Stdio, Child } fails { Fault } {
+priv fn unit_push_scenario(ours: RollLane, theirs: RollLane) needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Stdio, Child } fails { clikit.Fault } {
     let lanes: Vec<RollLane> = [ours.clone(), theirs.clone()]
     let own = own_process()?
     let before = unit_lane_state(ours)?
@@ -174,7 +174,7 @@ test "units: abort removes every member tag, and resume pushes them all unless t
         let t = std.r#test.TempDir.with_prefix("sis-units-push")?
         defer std.r#test.TempDir.close_quiet(move t)
         provide { Child.Fixed(git_test_env()) } {
-            let (ours, our_registry, theirs, their_registry) = two_unit_lanes(t.path()) catch { Fault { message, hint, .. } => fail shown(message, hint) }
+            let (ours, our_registry, theirs, their_registry) = two_unit_lanes(t.path()) catch { clikit.Fault { message, hint, .. } => fail shown(message, hint) }
             let r = try unit_push_scenario(ours, theirs)
             stop_fake_registry(move our_registry)
             stop_fake_registry(move their_registry)
@@ -184,7 +184,7 @@ test "units: abort removes every member tag, and resume pushes them all unless t
 }
 
 /// An npm release for every way the prebuilt command can go wrong, each rolled back in full.
-priv fn unit_tarball_scenario(ours: RollLane, theirs: RollLane) needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Random, std.sys.Clock, std.sys.Stdio, Child } fails { Fault } {
+priv fn unit_tarball_scenario(ours: RollLane, theirs: RollLane) needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Random, std.sys.Clock, std.sys.Stdio, Child } fails { clikit.Fault } {
     let own = own_process()?
     let head = tgit(ours.root, ["rev-parse", "HEAD"])?
     let cases: [(str, str, str); 6] = [
@@ -215,9 +215,9 @@ priv fn unit_tarball_scenario(ours: RollLane, theirs: RollLane) needs { std.sys.
 
 /// Prepares the unit in process, where a refusal is not rolled back and its ledger stays to look
 /// at: no bad pack run records an artifact for any member, and one good run records them all.
-priv fn unit_recording_scenario(l: RollLane, own: OwnProcess) needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Random, std.sys.Clock, std.sys.Stdio } fails { Fault } {
+priv fn unit_recording_scenario(l: RollLane, own: OwnProcess) needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Random, std.sys.Clock, std.sys.Stdio } fails { clikit.Fault } {
     provide { Child.Fixed(l.env.clone()) } {
-        let .Some(launcher) = find_package(unit_scan(l.root)?, UNIT_LAUNCHER) else { fail fault("Missing", "Expected the atlas unit in the scan", "") }
+        let .Some(launcher) = find_package(unit_scan(l.root)?, UNIT_LAUNCHER) else { fail clikit.fault("Missing", "Expected the atlas unit in the scan", "") }
         let packages = [Bumped { pkg: launcher, bump: .Patch, new_version: UNIT_NEXT_VERSION }]
         let s = new_release_session(load_config(l.root)?, npm_options(), l.root, false, own)
         initialize_external_release(mut s, packages, [Stone { id: "0002-atlas", message: "Fix atlas", patch: [UNIT_LAUNCHER] }], false) catch {
@@ -225,7 +225,7 @@ priv fn unit_recording_scenario(l: RollLane, own: OwnProcess) needs { std.sys.Fs
             _ => ?,
         }
         write_atlas(l.root, UNIT_NEXT_VERSION) catch {
-            std.sys.IoError { kind, .. } => fail fault("Error", "Could not write the unit: ${kind.message()}", ""),
+            std.sys.IoError { kind, .. } => fail clikit.fault("Error", "Could not write the unit: ${kind.message()}", ""),
         }
         commit_release(mut s, packages)?
         for mode in ["skip-linux", "duplicate-linux", "stray", "stale-pin", "fail", "dirty"] {
@@ -256,7 +256,7 @@ test "units: tarballs that do not match the members, a failing command and one t
         let t = std.r#test.TempDir.with_prefix("sis-units-tarballs")?
         defer std.r#test.TempDir.close_quiet(move t)
         provide { Child.Fixed(git_test_env()) } {
-            let (ours, our_registry, theirs, their_registry) = two_unit_lanes(t.path()) catch { Fault { message, hint, .. } => fail shown(message, hint) }
+            let (ours, our_registry, theirs, their_registry) = two_unit_lanes(t.path()) catch { clikit.Fault { message, hint, .. } => fail shown(message, hint) }
             let r = try unit_tarball_scenario(ours, theirs)
             stop_fake_registry(move our_registry)
             stop_fake_registry(move their_registry)
@@ -266,7 +266,7 @@ test "units: tarballs that do not match the members, a failing command and one t
 }
 
 /// Runs `args` with both CLIs in the lane, which neither changes; the Blood result.
-priv fn assert_lane_refusal(l: RollLane, args: [str]) -> GitResult needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Stdio, Child } fails { Fault } {
+priv fn assert_lane_refusal(l: RollLane, args: [str]) -> GitResult needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Stdio, Child } fails { clikit.Fault } {
     let before = unit_lane_state(l)?
     let mine = lane_run(l, args, false)?
     let reference = lane_run(l, args, true)?
@@ -290,7 +290,7 @@ priv fn with_prebuilt(l: RollLane, directory: Option<str>) -> RollLane {
 }
 
 /// The preflight refusals of a unit release, none of which changes the lane.
-priv fn unit_refusal_scenario(l: RollLane) needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Stdio, Child } fails { Fault } {
+priv fn unit_refusal_scenario(l: RollLane) needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Stdio, Child } fails { clikit.Fault } {
     let needed = "Release unit atlas needs SIS_PREBUILT_DIR to name a directory of prebuilt binaries"
     let preview = assert_lane_refusal(with_prebuilt(l, .None), ["roll", "--dry-run", "--json", "--npm", "--no-push", "--no-tags", "--no-create-release"])?
     assert preview.code == 1 && str_field(stdout_doc(preview), "status") == "blocked" && preview.stdout.contains(needed)
@@ -317,7 +317,7 @@ test "units: an existing member tag, a missing prebuilt directory and a tracked 
         let t = std.r#test.TempDir.with_prefix("sis-units-refused")?
         defer std.r#test.TempDir.close_quiet(move t)
         provide { Child.Fixed(git_test_env()) } {
-            let (lane, registry) = started_lane("${t.path()}/ours", "serve") catch { Fault { message, hint, .. } => fail shown(message, hint) }
+            let (lane, registry) = started_lane("${t.path()}/ours", "serve") catch { clikit.Fault { message, hint, .. } => fail shown(message, hint) }
             let r = try { unit_refusal_scenario(with_unit(lane)?)? }
             stop_fake_registry(move registry)
             if r is .Err(f) { fail shown(f.message, f.hint) }
@@ -326,11 +326,11 @@ test "units: an existing member tag, a missing prebuilt directory and a tracked 
 }
 
 /// A release pull request of the unit prepared and merged in both lanes, then published.
-priv fn unit_publish_only_scenario(ours: RollLane, theirs: RollLane) needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Stdio, Child } fails { Fault } {
+priv fn unit_publish_only_scenario(ours: RollLane, theirs: RollLane) needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Stdio, Child } fails { clikit.Fault } {
     let lanes: Vec<RollLane> = [ours.clone(), theirs.clone()]
     for l in lanes {
         gh_answers(l.fakes, [("--version", "gh version 2.0.0\n", "", 0), ("auth status", "", "", 0), ("api repos/acme/tools --jq .default_branch", "main\n", "", 0), ("pr list", "[]\n", "", 0), ("api repos/acme/tools/pulls", "{\"number\": 8, \"html_url\": \"https://github.com/acme/tools/pull/8\"}\n", "", 0), ("api repos/acme/tools/issues/8/labels", "[]\n", "", 0), ("label create", "", "", 0), ("pr edit", "", "", 0), ("pr create", "https://github.com/acme/tools/pull/8\n", "", 0), ("release create", "", "", 0)]) catch {
-            std.sys.IoError { kind, .. } => fail fault("Error", "Could not set the gh answers: ${kind.message()}", ""),
+            std.sys.IoError { kind, .. } => fail clikit.fault("Error", "Could not set the gh answers: ${kind.message()}", ""),
         }
     }
     for i in 0..lanes.len() {
@@ -357,7 +357,7 @@ test "units: roll publishes a prepared unit release with npm, tags and one provi
         let t = std.r#test.TempDir.with_prefix("sis-units-prepared")?
         defer std.r#test.TempDir.close_quiet(move t)
         provide { Child.Fixed(git_test_env()) } {
-            let (ours, our_registry, theirs, their_registry) = two_unit_lanes(t.path()) catch { Fault { message, hint, .. } => fail shown(message, hint) }
+            let (ours, our_registry, theirs, their_registry) = two_unit_lanes(t.path()) catch { clikit.Fault { message, hint, .. } => fail shown(message, hint) }
             let r = try unit_publish_only_scenario(ours, theirs)
             stop_fake_registry(move our_registry)
             stop_fake_registry(move their_registry)

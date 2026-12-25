@@ -95,26 +95,26 @@ priv fn exit_code(status: std.sys.Exit) -> i64 {
 }
 
 /// Runs `program <args>` in `cwd` and returns how it ended; fails only when it cannot be started.
-priv fn command_run(program: str, args: [str], cwd: str) -> GitResult needs { std.sys.Process, std.sys.Fs, Child } fails { Fault } {
+priv fn command_run(program: str, args: [str], cwd: str) -> GitResult needs { std.sys.Process, std.sys.Fs, Child } fails { clikit.Fault } {
     let cmd = child_command(program, args, cwd)
     let out: std.sys.Output = try { std.sys.Process.run_status(cmd)? } catch {
-        std.sys.IoError { kind, .. } => fail Fault { tag: GIT_TAG, message: "Could not run $program ${join(args, " ")}: ${kind.message()}", hint: "Install $program and make sure it is on PATH", causes: [kind.message()] },
+        std.sys.IoError { kind, .. } => fail clikit.Fault { tag: GIT_TAG, message: "Could not run $program ${join(args, " ")}: ${kind.message()}", hint: "Install $program and make sure it is on PATH", causes: [kind.message()] },
     }
     let code = exit_code(out.status)
     GitResult { ok: code == 0, code, stdout: out.stdout.clone(), stderr: out.stderr.clone() }
 }
 
 /// Runs `git <args>` in `cwd` and returns how it ended; fails only when git cannot be started.
-priv fn git_run(cwd: str, args: [str]) -> GitResult needs { std.sys.Process, std.sys.Fs, Child } fails { Fault } {
+priv fn git_run(cwd: str, args: [str]) -> GitResult needs { std.sys.Process, std.sys.Fs, Child } fails { clikit.Fault } {
     command_run("git", args, cwd)?
 }
 
 /// The standard output of `git <args>` in `cwd`; a failure names the command and git's message.
-priv fn git_out(cwd: str, args: [str]) -> str needs { std.sys.Process, std.sys.Fs, Child } fails { Fault } {
+priv fn git_out(cwd: str, args: [str]) -> str needs { std.sys.Process, std.sys.Fs, Child } fails { clikit.Fault } {
     let r = git_run(cwd, args)?
     if !r.ok {
         let cause = js_trim(r.stderr)
-        fail Fault { tag: GIT_TAG, message: "git ${join(args, " ")} failed in $cwd: $cause", hint: "", causes: [cause] }
+        fail clikit.Fault { tag: GIT_TAG, message: "git ${join(args, " ")} failed in $cwd: $cause", hint: "", causes: [cause] }
     }
     r.stdout
 }

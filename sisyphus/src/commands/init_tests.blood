@@ -1,13 +1,13 @@
 namespace sisyphus
 
 /// The version the TypeScript CLI reports, from its `package.json`.
-priv fn ts_version() -> str needs { std.sys.Fs, std.sys.Env } fails { Fault } {
+priv fn ts_version() -> str needs { std.sys.Fs, std.sys.Env } fails { clikit.Fault } {
     str_field(read_json("${checkout_root()?}/packages/sisyphus", PACKAGE_JSON)?, "version")
 }
 
 /// Two copies of one repository under `base`, one for each CLI, so the same commands start from the
 /// same commit: `cli_repo` with the config `config` and, unless it is empty, the remote `origin`.
-priv fn twin_repos(base: str, config: str, origin: str) -> (str, str) needs { std.sys.Fs, std.sys.Process, Child } fails { Fault, std.sys.IoError } {
+priv fn twin_repos(base: str, config: str, origin: str) -> (str, str) needs { std.sys.Fs, std.sys.Process, Child } fails { clikit.Fault, std.sys.IoError } {
     let ours = "$base/blood"
     cli_repo(ours, config)?
     if !origin.is_empty() { let _ = tgit(ours, ["remote", "add", "origin", origin.clone()])? }
@@ -23,30 +23,30 @@ priv fn roots_of(twins: (str, str)) -> Vec<str> {
 
 /// `text` with what differs by design between the twins made equal: the repository path, the
 /// version and the second at which a baseline was recorded.
-priv fn twin_text(text: str, root: str) -> str needs { std.sys.Fs, std.sys.Env } fails { Fault } {
+priv fn twin_text(text: str, root: str) -> str needs { std.sys.Fs, std.sys.Env } fails { clikit.Fault } {
     let masked = text.replace("/${std.path.file_name(root) ?? ""}/.sisyphus", "/<root>/.sisyphus").replace(ts_version()?, VERSION)
-    let doc = doc_of(masked)
+    let doc = clikit.doc_of(masked)
     let date = value_at(doc, ["lastStone", "date"]) ?? std.json.Value.Null
     if (date.as_str() ?? "").is_empty() { return masked }
-    pretty(with_path(doc, ["lastStone", "date"], jstr("<now>")))
+    clikit.pretty(with_path(doc, ["lastStone", "date"], clikit.str_json("<now>")))
 }
 
 /// The settings the config file of `root` gives: merged over the defaults, without the unused keys
 /// only TypeScript has an empty default for, and with a recorded date masked.
-priv fn effective_config(root: str) -> str needs { std.sys.Fs } fails { Fault } {
+priv fn effective_config(root: str) -> str needs { std.sys.Fs } fails { clikit.Fault } {
     let .Some(file) = read_config_file(root)? else { return "" }
     let merged = deep_merge(default_doc(), file.doc)
     for (key, empty) in [("plugins", "[]"), ("scripts", "{\"post\":{},\"pre\":{}}"), ("stones", "[]")] {
         if field(merged, key) is .Some(v) && canonical_json(v) == empty { merged = without_key(merged, key) }
     }
     let date = value_at(merged, ["lastStone", "date"]) ?? std.json.Value.Null
-    if !(date.as_str() ?? "").is_empty() { merged = with_path(merged, ["lastStone", "date"], jstr("<date>")) }
+    if !(date.as_str() ?? "").is_empty() { merged = with_path(merged, ["lastStone", "date"], clikit.str_json("<date>")) }
     canonical_json(merged)
 }
 
 /// Runs `sis <args> --json` with both CLIs in the twin repositories, asserts that they exit alike,
 /// write the same document and leave the same settings, and returns our run.
-priv fn same_init(twins: (str, str), args: [str]) -> GitResult needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Stdio, Child } fails { Fault } {
+priv fn same_init(twins: (str, str), args: [str]) -> GitResult needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Stdio, Child } fails { clikit.Fault } {
     let full: Vec<str> = args.to_vec()
     full.push("--json")
     let ours = sis(twins.0, full)?
@@ -60,7 +60,7 @@ priv fn same_init(twins: (str, str), args: [str]) -> GitResult needs { std.sys.F
 }
 
 /// `same_init`, and the config files of both twins give the same settings.
-priv fn same_init_config(twins: (str, str), args: [str]) -> GitResult needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Stdio, Child } fails { Fault } {
+priv fn same_init_config(twins: (str, str), args: [str]) -> GitResult needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Stdio, Child } fails { clikit.Fault } {
     let ours = same_init(twins, args)?
     let ours_config = effective_config(twins.0)?
     let theirs_config = effective_config(twins.1)?

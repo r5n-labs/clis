@@ -1,14 +1,14 @@
 namespace sisyphus
 
 /// Writes the new versions of `packages`, remembering each manifest for a rollback.
-priv fn update_package_versions(mut s: ReleaseSession, packages: [Bumped]) needs { std.sys.Fs, std.sys.Process, Child } fails { Fault } {
+priv fn update_package_versions(mut s: ReleaseSession, packages: [Bumped]) needs { std.sys.Fs, std.sys.Process, Child } fails { clikit.Fault } {
     if s.options.dry_run { return }
     let root = session_root(mut s)?
     write_versions(root, packages, mut s.manifest_originals)?
 }
 
 /// Writes the changelogs of the release, remembering each file for a rollback.
-priv fn generate_release_changelogs(mut s: ReleaseSession, stones: [Stone], packages: [Bumped]) needs { std.sys.Fs, std.sys.Clock, std.sys.Process, std.sys.Env, Child } fails { Fault } {
+priv fn generate_release_changelogs(mut s: ReleaseSession, stones: [Stone], packages: [Bumped]) needs { std.sys.Fs, std.sys.Clock, std.sys.Process, std.sys.Env, Child } fails { clikit.Fault } {
     if s.options.dry_run { return }
     let root = session_root(mut s)?
     generate_changelogs(root, s.config, stones, packages, mut s.changelog_originals)?
@@ -16,7 +16,7 @@ priv fn generate_release_changelogs(mut s: ReleaseSession, stones: [Stone], pack
 
 /// Makes the release commit of `stone` over the release-owned paths, recording the expected tree
 /// in the session's ledger in place.
-priv fn create_session_commit(mut s: ReleaseSession, stone: Stone, packages: [Bumped], original_stones: [Stone]) needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Random, std.sys.Clock, Child } fails { Fault } {
+priv fn create_session_commit(mut s: ReleaseSession, stone: Stone, packages: [Bumped], original_stones: [Stone]) needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Random, std.sys.Clock, Child } fails { clikit.Fault } {
     if s.options.dry_run { return }
     let paths = release_owned_paths(mut s, packages, original_stones)?
     let root = session_root(mut s)?
@@ -26,7 +26,7 @@ priv fn create_session_commit(mut s: ReleaseSession, stone: Stone, packages: [Bu
 }
 
 /// Creates the release tag of every member of `packages` at the release commit.
-priv fn create_session_tags(mut s: ReleaseSession, packages: [Bumped]) needs { std.sys.Fs, std.sys.Process, Child } fails { Fault } {
+priv fn create_session_tags(mut s: ReleaseSession, packages: [Bumped]) needs { std.sys.Fs, std.sys.Process, Child } fails { clikit.Fault } {
     if s.options.dry_run { return }
     let tags: Vec<str> = []
     for b in release_members(packages) {
@@ -36,13 +36,13 @@ priv fn create_session_tags(mut s: ReleaseSession, packages: [Bumped]) needs { s
 }
 
 /// Moves the ledger to `local-ready` once every local step is done.
-priv fn mark_external_release_ready(mut s: ReleaseSession) needs { std.sys.Fs, std.sys.Process, std.sys.Random, std.sys.Clock, Child } fails { Fault, LedgerConflict } {
+priv fn mark_external_release_ready(mut s: ReleaseSession) needs { std.sys.Fs, std.sys.Process, std.sys.Random, std.sys.Clock, Child } fails { clikit.Fault, LedgerConflict } {
     if !s.has_ledger { return }
     set_phase(mut s.ledger, .LocalReady)?
 }
 
 /// Pushes the release refs, except on a dry run.
-priv fn push_release(mut s: ReleaseSession) needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Random, std.sys.Clock, Child } fails { Fault, LedgerConflict } {
+priv fn push_release(mut s: ReleaseSession) needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Random, std.sys.Clock, Child } fails { clikit.Fault, LedgerConflict } {
     if s.options.dry_run { return }
     push_release_refs(mut s)?
 }

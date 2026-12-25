@@ -1,0 +1,27 @@
+namespace sisyphus
+
+/// `f` with `clean` applied to its message, its hint and each cause.
+priv fn cleaned(f: clikit.Fault, clean: str -> str) -> clikit.Fault {
+    let causes: Vec<str> = []
+    for cause in f.causes {
+        causes.push(clean(cause))
+    }
+    clikit.Fault { message: clean(f.message), hint: clean(f.hint), causes, ..f.clone() }
+}
+
+/// The JSON failure document of `f` as cli-core writes it: no field holds a terminal control
+/// sequence, and a failure without a hint has no `hint`.
+priv fn failure_json(f: clikit.Fault) -> std.json.Value {
+    let doc = clikit.fault_json(cleaned(f) { text => clikit.strip_vt(text) })
+    if !f.hint.is_empty() { return doc }
+    let error: std.json.Value = field(doc, "error") ?? std.json.Value.Null
+    with_key(doc, "error", without_key(error, "hint"))
+}
+
+/// Writes `f` for people on stderr with its control characters escaped and, in JSON mode, its
+/// document on stdout unless the command already wrote one; returns its code.
+priv fn report_fault(f: clikit.Fault, json: bool) -> u8 needs { std.sys.Stdio } {
+    if json && !f.reported { let _ = clikit.write_stdout(clikit.pretty(failure_json(f))) }
+    clikit.write_fault(cleaned(f) { text => clikit.sanitise(text, true) })
+    f.code
+}

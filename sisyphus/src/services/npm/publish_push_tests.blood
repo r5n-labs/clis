@@ -1,7 +1,7 @@
 namespace sisyphus
 
 /// `push_release_refs` with a ledger conflict reported as a fault.
-priv fn push_step(mut s: ReleaseSession) needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Random, std.sys.Clock, Child } fails { Fault } {
+priv fn push_step(mut s: ReleaseSession) needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Random, std.sys.Clock, Child } fails { clikit.Fault } {
     push_release_refs(mut s) catch {
         LedgerConflict { message } => fail no_conflict(LedgerConflict { message }),
         _ => ?,
@@ -9,7 +9,7 @@ priv fn push_step(mut s: ReleaseSession) needs { std.sys.Fs, std.sys.Process, st
 }
 
 /// A finalised release in `dir/repo` that pushes `main` and its tags to the bare `dir/remote.git`.
-priv fn pushing_release(dir: str, own: OwnProcess) -> ReleaseSession needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Random, std.sys.Clock, Child } fails { Fault, std.sys.IoError } {
+priv fn pushing_release(dir: str, own: OwnProcess) -> ReleaseSession needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Random, std.sys.Clock, Child } fails { clikit.Fault, std.sys.IoError } {
     let root = publish_workspace(dir)?
     let remote = bare_remote(std.path.join(dir, "remote.git"))?
     let _ = tgit(root, ["config", "core.hooksPath", "$root/.git/no-hooks"])?
@@ -25,7 +25,7 @@ priv fn pushing_release(dir: str, own: OwnProcess) -> ReleaseSession needs { std
 }
 
 /// The push state the active ledger of `root` records.
-priv fn push_state(root: str, own: OwnProcess) -> str needs { std.sys.Fs, std.sys.Process, Child } fails { Fault } {
+priv fn push_state(root: str, own: OwnProcess) -> str needs { std.sys.Fs, std.sys.Process, Child } fails { clikit.Fault } {
     let .Some(l) = load_active_ledger(root, own, false)? else { return "no ledger" }
     let .Some(push) = l.value.push.clone() else { return "unconfigured" }
     state_name(push.op.state)
@@ -99,7 +99,7 @@ test "publish: reports a refused push as not applied, through the incomplete-rel
             let base = tgit(remote, ["rev-parse", "refs/heads/main"])?
             install_hook(root, "pre-push", "echo refused by fixture >&2\nexit 1")?
             let r = try push_step(mut s)
-            let .Err(f) = r else { fail fault("Expected", "a refused push", "") }
+            let .Err(f) = r else { fail clikit.fault("Expected", "a refused push", "") }
             assert f.tag == PUSH_NOT_APPLIED
             assert s.irreversible == .Some("remote push")
             let reported = incomplete_release_error(s, f)

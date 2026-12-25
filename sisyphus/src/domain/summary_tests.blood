@@ -136,7 +136,7 @@ priv fn pr_fixture_json() -> str {
     "{\"stones\":[{\"id\":\"0001-aaaaaaaa\",\"message\":\"Breaking changes\",\"major\":[\"@app/core\"],\"commits\":[{\"hash\":\"aaaaaaa\",\"subject\":\"feat(core)!: move the config\",\"body\":\"BREAKING CHANGE: the config file moved\\nto a new folder.\",\"type\":\"feat\",\"scope\":\"core\",\"message\":\"move the config\",\"packages\":[\"@app/core\"]},{\"hash\":\"bbbbbbb\",\"subject\":\"feat: add retries ✨\",\"type\":\"feat\",\"message\":\"add retries ✨\",\"packages\":[\"@app/core\",\"@app/cli\",\"@app/web\",\"@app/docs\"]}]},{\"id\":\"0002-bbbbbbbb\",\"message\":\"Bug fixes\",\"patch\":[\"@app/core\"],\"commits\":[{\"hash\":\"ccccccc\",\"subject\":\"fix(core): close the socket\",\"type\":\"fix\",\"scope\":\"core\",\"message\":\"close the socket\",\"packages\":[\"@app/core\"]},{\"hash\":\"ddddddd\",\"subject\":\"perf: faster\",\"type\":\"perf\",\"message\":\"faster\",\"packages\":[\"@app/web\"]}]},{\"id\":\"0003-cccccccc\",\"message\":\"Tidy the readme\",\"patch\":[\"@app/cli\"]}],\"packages\":[{\"name\":\"@app/core\",\"version\":\"1.0.0\",\"newVersion\":\"2.0.0\",\"bump\":\"major\",\"isPrivate\":false,\"deps\":[]},{\"name\":\"@app/cli\",\"version\":\"1.0.0\",\"newVersion\":\"1.0.1\",\"bump\":\"patch\",\"isPrivate\":false,\"deps\":[{\"kind\":\"dependencies\",\"name\":\"@app/core\",\"specifier\":\"workspace:^\"}]},{\"name\":\"@app/tools\",\"version\":\"0.1.0\",\"newVersion\":\"0.1.1\",\"bump\":\"dependency\",\"isPrivate\":true,\"deps\":[{\"kind\":\"devDependencies\",\"name\":\"@app/cli\",\"specifier\":\"workspace:*\"}]},{\"name\":\"@app/web\",\"version\":\"3.0.0\",\"newVersion\":\"3.0.1\",\"bump\":\"patch\",\"isPrivate\":false,\"deps\":[]},{\"name\":\"@app/docs\",\"version\":\"0.0.1\",\"newVersion\":\"0.0.2\",\"isPrivate\":false,\"deps\":[]}],\"carried\":{\"commit\":\"0123456789abcdef0123456789abcdef01234567\",\"timestamp\":\"2026-07-21T12-34-56-789Z\",\"reason\":\"ReleaseSourceChanged\",\"packages\":[{\"name\":\"@app/core\",\"version\":\"1.0.0\"}]},\"release\":{\"tags\":true,\"npm\":true,\"createRelease\":false},\"source\":{\"base\":\"main\",\"commit\":\"fedcba9876543210fedcba9876543210fedcba98\"}}"
 }
 
-priv fn released_from_json(doc: std.json.Value) -> Vec<Released> fails { Fault } {
+priv fn released_from_json(doc: std.json.Value) -> Vec<Released> fails { clikit.Fault } {
     let out: Vec<Released> = []
     let .Some(list) = field(doc, "packages") else { return out }
     let .List { items } = list else { return out }
@@ -157,7 +157,7 @@ priv fn released_from_json(doc: std.json.Value) -> Vec<Released> fails { Fault }
     out
 }
 
-priv fn stones_from_json(doc: std.json.Value) -> Vec<Stone> fails { Fault } {
+priv fn stones_from_json(doc: std.json.Value) -> Vec<Stone> fails { clikit.Fault } {
     let out: Vec<Stone> = []
     let .Some(list) = field(doc, "stones") else { return out }
     let .List { items } = list else { return out }
@@ -174,7 +174,7 @@ test "summary: the release PR body and commit message match the TypeScript text 
         let repo = checkout_root()?
         let input = "${t.path()}/input.json"
         put(input, pr_fixture_json())?
-        let doc = doc_of(pr_fixture_json())
+        let doc = clikit.doc_of(pr_fixture_json())
         let packages = released_from_json(doc)?
         let stones = stones_from_json(doc)?
         let context = ReleasePrContext {
@@ -187,7 +187,7 @@ test "summary: the release PR body and commit message match the TypeScript text 
         let src = "$repo/packages/sisyphus/src"
         let script = "import { Package, Stone } from ${quote("$src/domain")};\nimport { buildReleaseCommitMessage, buildReleasePrBody } from ${quote("$src/commands/roll-pr-body.ts")};\nimport { SISYPHUS_DEFAULT_CONFIG } from ${quote("$src/constants.ts")};\nconst input = JSON.parse(await Bun.file(${quote(input)}).text());\nconst stones = input.stones.map((s) => Stone.fromJson(s));\nconst packages = input.packages.map((p) => new Package({ bump: p.bump, file: `packages/$${p.name}/package.json`, isPrivate: p.isPrivate, name: p.name, newVersion: p.newVersion, version: p.version, workspaceDependencies: p.deps }));\nconst context = { carried: input.carried, release: input.release, sections: SISYPHUS_DEFAULT_CONFIG.changelog.sections, source: input.source };\nconsole.log(JSON.stringify({ body: buildReleasePrBody(packages, stones, context), message: buildReleaseCommitMessage(packages, stones, context) }));"
         provide { Child.Fixed(bun_env(t.path())) } {
-            let expected = doc_of(bun_eval(t.path(), script)?)
+            let expected = clikit.doc_of(bun_eval(t.path(), script)?)
             let body = release_pr_body(packages, stones, context)
             let message = release_commit_message(packages, stones, context)
             assert body == str_field(expected, "body")

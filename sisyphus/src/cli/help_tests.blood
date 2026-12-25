@@ -4,7 +4,7 @@ namespace sisyphus
 priv const PROMPT_USAGE_LINE: str = "  Omit positional arguments to run interactively.\n"
 
 @timeout(ms: 600000)
-test "cli: --help --json is the TypeScript document, generated from the parser spec" {
+test "cli: --help --json is the TypeScript document, generated from the option tables" {
     provide { std.sys.Host } {
         let t = std.r#test.TempDir.with_prefix("sis-cli-help-json")?
         defer std.r#test.TempDir.close_quiet(move t)
@@ -15,9 +15,9 @@ test "cli: --help --json is the TypeScript document, generated from the parser s
             assert mine.code == 0 && mine.stderr.is_empty()
             assert without_keys(stdout_doc(mine), ["version", "suggestions"]) == without_keys(stdout_doc(ts), ["version", "suggestions"])
             assert std.json.encode(field(stdout_doc(mine), "suggestions") ?? std.json.Value.Null) == std.json.encode(field(stdout_doc(ts), "suggestions") ?? std.json.Value.Null)
-            for meta in command_meta() {
-                let theirs = ts_sis(t.path(), [meta.name.clone(), "--help", "--json"])?
-                let ours = sis(t.path(), [meta.name.clone(), "--help", "--json"])?
+            for doc in cli_info().commands {
+                let theirs = ts_sis(t.path(), [doc.name.clone(), "--help", "--json"])?
+                let ours = sis(t.path(), [doc.name.clone(), "--help", "--json"])?
                 assert ours.code == 0 && ours.stdout == theirs.stdout
             }
         }
@@ -33,10 +33,10 @@ test "cli: help text has the TypeScript layout for the root and every command" {
             let ts_version = str_field(stdout_doc(ts_sis(t.path(), ["--version", "--json"])?), "version")
             let theirs = ts_sis(t.path(), ["--help"])?.stdout.replace("SISYPHUS v$ts_version\n", "SISYPHUS v$VERSION\n")
             assert sis(t.path(), ["--help"])?.stdout == theirs
-            for meta in command_meta() {
-                let page = ts_sis(t.path(), [meta.name.clone(), "--help"])?.stdout.replace(PROMPT_USAGE_LINE, "")
-                assert sis(t.path(), [meta.name.clone(), "--help"])?.stdout == page
-                assert sis(t.path(), ["help", meta.name.clone()])?.stdout == page
+            for doc in cli_info().commands {
+                let page = ts_sis(t.path(), [doc.name.clone(), "--help"])?.stdout.replace(PROMPT_USAGE_LINE, "")
+                assert sis(t.path(), [doc.name.clone(), "--help"])?.stdout == page
+                assert sis(t.path(), ["help", doc.name.clone()])?.stdout == page
             }
         }
     }

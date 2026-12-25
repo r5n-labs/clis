@@ -1,7 +1,7 @@
 namespace sisyphus
 
 /// `resume_release` in `root` with the default configuration.
-priv fn resume_run(root: str, own: OwnProcess) -> Result<ResumeResult, Fault> needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Random, std.sys.Clock, Child } {
+priv fn resume_run(root: str, own: OwnProcess) -> Result<ResumeResult, clikit.Fault> needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Random, std.sys.Clock, Child } {
     try resume_release(Config {}, root, false, own)
 }
 
@@ -15,7 +15,7 @@ priv fn resume_outcome(root: str, own: OwnProcess) -> str needs { std.sys.Fs, st
 
 /// A workspace in `dir/repo` whose `main` is pushed to the bare `dir/remote.git`, with hooks
 /// read from `.git/no-hooks`; its root.
-priv fn pushed_workspace(dir: str) -> str needs { std.sys.Fs, std.sys.Process, Child } fails { Fault, std.sys.IoError } {
+priv fn pushed_workspace(dir: str) -> str needs { std.sys.Fs, std.sys.Process, Child } fails { clikit.Fault, std.sys.IoError } {
     let root = publish_workspace(dir)?
     let remote = bare_remote(std.path.join(dir, "remote.git"))?
     let _ = tgit(root, ["config", "core.hooksPath", "$root/.git/no-hooks"])?
@@ -41,8 +41,8 @@ test "resume: finds no release without a ledger and finalises a completed ledger
             let active = ledger_active_path(s.ledger)
             put(active, file_text(active).replace("\"phase\": \"external\"", "\"phase\": \"completed\""))?
             let _ = tgit(root, ["commit", "-q", "--allow-empty", "--no-verify", "-m", "later"])?
-            let .Ok(result) = resume_run(root, own) else { fail fault("Expected", "a finalised release", "") }
-            let .Some(done) = result.ledger else { fail fault("Expected", "the finalised ledger", "") }
+            let .Ok(result) = resume_run(root, own) else { fail clikit.fault("Expected", "a finalised release", "") }
+            let .Some(done) = result.ledger else { fail clikit.fault("Expected", "the finalised ledger", "") }
             assert done.phase is .Completed && result.packages.len() == 2 && result.stones.len() == 1
             assert result.stones[0].id == "0001-release" && result.warnings.is_empty()
             assert load_active_ledger(root, own, false)?.is_none()
@@ -74,8 +74,8 @@ test "resume: recovers an unrecorded release commit, pushes it and completes, re
             let _ = std.sys.Fs.remove_tree(std.path.join(root, ".git/sisyphus"))?
             initialize_step(mut fresh, false)?
             let release = bump_and_commit(mut fresh, true)?
-            let .Ok(result) = resume_run(root, own) else { fail fault("Expected", "a resumed release", resume_outcome(root, own)) }
-            let .Some(done) = result.ledger else { fail fault("Expected", "the completed ledger", "") }
+            let .Ok(result) = resume_run(root, own) else { fail clikit.fault("Expected", "a resumed release", resume_outcome(root, own)) }
+            let .Some(done) = result.ledger else { fail clikit.fault("Expected", "the completed ledger", "") }
             assert done.release_commit == .Some(release.clone()) && done.phase is .Completed
             assert tgit(remote, ["rev-parse", "refs/heads/main"])? == release
             assert tgit(remote, ["rev-parse", "refs/tags/$PUBLIC_PKG@1.0.1"])? == release
@@ -101,7 +101,7 @@ test "resume: checks a base HEAD out, recreates tags, retries a rejected push an
             let _ = tgit(root, ["checkout", "-q", "--detach", base.clone()])?
             install_hook(root, "pre-push", "echo refused by fixture >&2\nexit 1")?
             let refused = resume_run(root, own)
-            let .Err(f) = refused else { fail fault("Expected", "a refused push", "") }
+            let .Err(f) = refused else { fail clikit.fault("Expected", "a refused push", "") }
             assert f.tag == PUSH_NOT_APPLIED
             assert tgit(root, ["rev-parse", "HEAD"])? == release
             assert tgit(root, ["rev-parse", "refs/tags/$PUBLIC_PKG@1.0.1"])? == release
@@ -109,7 +109,7 @@ test "resume: checks a base HEAD out, recreates tags, retries a rejected push an
             assert tgit(remote, ["rev-parse", "refs/heads/main"])? == base
             let lock = run_lock_path(root)?
             install_hook(root, "pre-push", "rm -f '$lock'\nexit 0")?
-            let .Ok(result) = resume_run(root, own) else { fail fault("Expected", "a resumed push", resume_outcome(root, own)) }
+            let .Ok(result) = resume_run(root, own) else { fail clikit.fault("Expected", "a resumed push", resume_outcome(root, own)) }
             assert tgit(remote, ["rev-parse", "refs/heads/main"])? == release
             assert tgit(remote, ["rev-parse", "refs/tags/$PRIVATE_PKG@1.0.1"])? == release
             assert load_active_ledger(root, own, false)?.is_none()
@@ -186,22 +186,22 @@ test "resume: wraps unexpected failures after the boundary and passes refusals t
       provide { Child.Fixed(git_test_env()) } {
         let own = own_process()?
         let s = publish_session("/nonexistent", ReleaseOptions {}, BuildConfig {}, own)
-        let git = Fault { tag: GIT_TAG, message: "Could not run git push", hint: "Install git" }
+        let git = clikit.Fault { tag: GIT_TAG, message: "Could not run git push", hint: "Install git" }
         let conflict = conflict_fault(LedgerConflict { message: "Release ledger changed" })
-        let refusal = Fault { tag: EXIT_TAG, message: "Remote changed", hint: "Inspect it" }
+        let refusal = clikit.Fault { tag: EXIT_TAG, message: "Remote changed", hint: "Inspect it" }
         assert resume_failure(s, git).message == "Could not run git push"
         s.irreversible = .Some("remote push")
-        for f in [git.clone(), conflict.clone(), Fault { tag: PROVIDER_REQUEST_FAILED, message: "HTTP 502" }] {
+        for f in [git.clone(), conflict.clone(), clikit.Fault { tag: PROVIDER_REQUEST_FAILED, message: "HTTP 502" }] {
             let wrapped = resume_failure(s, f)
             assert wrapped.tag == EXIT_TAG && wrapped.message == "Release incomplete after remote push began"
             assert wrapped.hint == INCOMPLETE_HINT && wrapped.causes[0] == f.message
         }
         assert resume_failure(s, refusal).message == "Remote changed"
         for tag in ["Error", "AggregateError", "TypeError", "SyntaxError", LEDGER_ERROR_TAG, GIT_TAG, PROVIDER_REQUEST_FAILED] {
-            assert !is_reconcile_refusal(Fault { tag: tag.clone(), message: "x" })
+            assert !is_reconcile_refusal(clikit.Fault { tag: tag.clone(), message: "x" })
         }
         for tag in [EXIT_TAG, PUSH_NOT_APPLIED, "ReleaseCommitNotFound", RELEASE_SOURCE_CHANGED_TAG, RELEASE_LEDGER_CHANGED] {
-            assert is_reconcile_refusal(Fault { tag: tag.clone(), message: "x" })
+            assert is_reconcile_refusal(clikit.Fault { tag: tag.clone(), message: "x" })
         }
       }
     }

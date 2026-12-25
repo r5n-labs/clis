@@ -1,7 +1,7 @@
 namespace sisyphus
 
 /// A ledger whose release commit was made and recorded in `root`.
-priv fn committed_release(root: str, own: OwnProcess) -> Ledger needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Random, std.sys.Clock, Child } fails { Fault, std.sys.IoError } {
+priv fn committed_release(root: str, own: OwnProcess) -> Ledger needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Random, std.sys.Clock, Child } fails { clikit.Fault, std.sys.IoError } {
     let l = new_ledger(ledger_input(false, false, false), root, own)?
     write_release_changes(root)?
     let local = LocalReleaseState {}
@@ -12,14 +12,14 @@ priv fn committed_release(root: str, own: OwnProcess) -> Ledger needs { std.sys.
     let handle = recorded
     let _ = tgit(root, ["stash", "-q"])?
     set_release_commit(mut handle, tgit(root, ["rev-parse", "HEAD"])?) catch {
-        LedgerConflict { message } => fail fault("Conflict", message, ""),
+        LedgerConflict { message } => fail clikit.fault("Conflict", message, ""),
         _ => ?,
     }
     handle
 }
 
 /// The message and hint of the failure `r`, or `ok`.
-priv fn resume_refusal(move r: Result<(), Fault>) -> str {
+priv fn resume_refusal(move r: Result<(), clikit.Fault>) -> str {
     if r is .Ok(_) { return "ok" }
     let f = fault_of(move r)
     "${f.message} | ${f.hint}"
@@ -37,7 +37,7 @@ test "push: validates a recorded release commit before resuming" {
             let data = l.value.clone()
             let id = data.id.clone()
             let base = data.base_commit.clone()
-            let .Some(release) = data.release_commit.clone() else { fail fault("Missing", "Expected a release commit", "") }
+            let .Some(release) = data.release_commit.clone() else { fail clikit.fault("Missing", "Expected a release commit", "") }
             let base_tree = tgit(root, ["rev-parse", "$base^{tree}"])?
             assert resume_refusal(try validate_release_commit(root, data)) == "ok"
             let no_commit = data.clone()
@@ -76,7 +76,7 @@ test "push: checks the release commit out from its base only when that is safe" 
             let l = committed_release(root, own)?
             let data = l.value.clone()
             let base = data.base_commit.clone()
-            let .Some(release) = data.release_commit.clone() else { fail fault("Missing", "Expected a release commit", "") }
+            let .Some(release) = data.release_commit.clone() else { fail clikit.fault("Missing", "Expected a release commit", "") }
             checkout_release_commit_from_base(root, data)?
             assert tgit(root, ["rev-parse", "HEAD"])? == release && current_branch_name(root)? == .Some("main")
             let _ = tgit(root, ["checkout", "-q", "--detach", base.clone()])?

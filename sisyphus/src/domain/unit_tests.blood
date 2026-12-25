@@ -32,7 +32,7 @@ priv fn write_atlas(root: str, version: str) needs { std.sys.Fs } fails { std.sy
 
 /// A committed repository at `root` with workspace packages `@fixture/foo` and
 /// `@fixture/uses-atlas` (which depends on the launcher), the atlas unit and `config`.
-priv fn unit_repo(root: str, config: str) needs { std.sys.Fs, std.sys.Process, Child } fails { Fault, std.sys.IoError } {
+priv fn unit_repo(root: str, config: str) needs { std.sys.Fs, std.sys.Process, Child } fails { clikit.Fault, std.sys.IoError } {
     std.sys.Fs.make_dir_all(root)?
     init_repo(root)?
     write_workspace(root, [("@fixture/foo", []), ("@fixture/uses-atlas", [("dependencies", UNIT_LAUNCHER)])])?
@@ -43,7 +43,7 @@ priv fn unit_repo(root: str, config: str) needs { std.sys.Fs, std.sys.Process, C
 }
 
 /// Asserts both CLIs give the same exit code and stdout for `args` in `root`.
-priv fn assert_unit_parity(root: str, args: [str]) needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Stdio, Child } fails { Fault } {
+priv fn assert_unit_parity(root: str, args: [str]) needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Stdio, Child } fails { clikit.Fault } {
     let mine = sis(root, args)?
     let reference = ts_sis(root, args)?
     if mine.code != reference.code || mine.stdout != reference.stdout {
@@ -53,7 +53,7 @@ priv fn assert_unit_parity(root: str, args: [str]) needs { std.sys.Fs, std.sys.P
 }
 
 /// The workspace of `root` scanned with its configured units.
-priv fn unit_scan(root: str) -> Workspace needs { std.sys.Fs } fails { Fault } {
+priv fn unit_scan(root: str) -> Workspace needs { std.sys.Fs } fails { clikit.Fault } {
     let config = load_config(root)?
     scan_workspace(root, "", false, config.units)?
 }
@@ -68,9 +68,9 @@ test "units: the scan adds one package per unit, named after its launcher, and k
             unit_repo(root, unit_config(atlas_unit("")))?
             let w = unit_scan(root)?
             assert w.names == ["@fixture/foo", "@fixture/uses-atlas", UNIT_LAUNCHER]
-            let .Some(pkg) = find_package(w, UNIT_LAUNCHER) else { fail fault("Expected", "the unit package", "") }
+            let .Some(pkg) = find_package(w, UNIT_LAUNCHER) else { fail clikit.fault("Expected", "the unit package", "") }
             assert pkg.version == UNIT_VERSION && pkg.file == UNIT_LAUNCHER_FILE && !pkg.private && pkg.deps.is_empty()
-            let .Some(unit) = pkg.unit else { fail fault("Expected", "the unit", "") }
+            let .Some(unit) = pkg.unit else { fail clikit.fault("Expected", "the unit", "") }
             assert unit.id == "atlas" && unit.root == "atlas" && unit.members.len() == 3 && unit.members[0].name == UNIT_DARWIN
             assert package_dir(pkg) == "atlas"
             assert release_files(pkg) == [UNIT_DARWIN_FILE, UNIT_LINUX_FILE, UNIT_LAUNCHER_FILE, "atlas/package.blood"]
@@ -140,7 +140,7 @@ test "units: commits under the root, changelogs, stones and dependents go throug
             assert affected_packages(["atlas/src/main.blood"], dirs) == [UNIT_LAUNCHER]
             assert affected_packages(["atlas/npm/atlas-linux-x64/README.md"], dirs) == [UNIT_LAUNCHER]
             assert affected_packages(["packages/foo/index.ts"], dirs) == ["@fixture/foo"]
-            let .Some(pkg) = find_package(w, UNIT_LAUNCHER) else { fail fault("Expected", "the unit package", "") }
+            let .Some(pkg) = find_package(w, UNIT_LAUNCHER) else { fail clikit.fault("Expected", "the unit package", "") }
             let bumped = Bumped { pkg: pkg.clone(), bump: .Patch, new_version: "0.9.1" }
             let stone = Stone { id: "0001-atlas", message: "Fix atlas", patch: [UNIT_LAUNCHER] }
             let entries = plan_changelogs(config, [stone], [bumped.clone()], .None)
@@ -162,7 +162,7 @@ test "units: commits under the root, changelogs, stones and dependents go throug
 
 /// What a unit release left in `root`: the log, the tags, the unit files, the changelogs and the
 /// stones.
-priv fn unit_state(root: str) -> str needs { std.sys.Fs, std.sys.Process, Child } fails { Fault } {
+priv fn unit_state(root: str) -> str needs { std.sys.Fs, std.sys.Process, Child } fails { clikit.Fault } {
     let parts: Vec<str> = [tgit(root, ["log", "--format=%s%n%b"])?, tgit(root, ["tag", "--list"])?]
     for f in [UNIT_DARWIN_FILE, UNIT_LINUX_FILE, UNIT_LAUNCHER_FILE, "atlas/package.blood", "packages/uses-atlas/package.json", "atlas/CHANGELOG.md", "packages/uses-atlas/CHANGELOG.md", "CHANGELOG.md"] {
         parts.push(file_text("$root/$f"))

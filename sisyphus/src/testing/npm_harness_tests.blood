@@ -22,19 +22,19 @@ server.stop(true);
 
 /// The directory of the real `node` (and `npm`) binaries, so tests do not depend on version
 /// manager shims that read the user's home.
-priv fn node_bin_dir() -> str needs { std.sys.Process } fails { Fault } {
+priv fn node_bin_dir() -> str needs { std.sys.Process } fails { clikit.Fault } {
     let cmd = std.sys.command("node")
     cmd.args.push("-p")
     cmd.args.push("process.execPath")
     let out = std.sys.Process.run_status(cmd) catch {
-        std.sys.IoError { kind, .. } => fail fault("Error", "Could not run node: ${kind.message()}", "Install node and npm"),
+        std.sys.IoError { kind, .. } => fail clikit.fault("Error", "Could not run node: ${kind.message()}", "Install node and npm"),
     }
     std.path.parent(js_trim(out.stdout)) ?? ""
 }
 
 /// The environment npm runs in under test: the Git isolation, the real node directory first on
 /// `PATH`, a private home, user config and cache, and `registry` as the only registry.
-priv fn npm_test_env(home: str, registry: str) -> Vec<str> needs { std.sys.Process, std.sys.Env } fails { Fault } {
+priv fn npm_test_env(home: str, registry: str) -> Vec<str> needs { std.sys.Process, std.sys.Env } fails { clikit.Fault } {
     let bin = node_bin_dir()?
     let env: Vec<str> = []
     for v in git_test_env() {
@@ -55,7 +55,7 @@ priv const UNUSED_REGISTRY: str = "http://127.0.0.1:9/"
 
 /// Starts the fake registry in `dir` in `mode`, serving the packuments of `docs` (a JSON object
 /// keyed by package name); its URL and the child to stop.
-priv fn start_fake_registry(dir: str, mode: str, docs: str) -> (str, std.sys.PipeChild) needs { std.sys.Process, std.sys.Fs, Child } fails { Fault, std.sys.IoError } {
+priv fn start_fake_registry(dir: str, mode: str, docs: str) -> (str, std.sys.PipeChild) needs { std.sys.Process, std.sys.Fs, Child } fails { clikit.Fault, std.sys.IoError } {
     let script = std.path.join(dir, "fake-registry.ts")
     let file = std.path.join(dir, "packuments.json")
     put(script, FAKE_REGISTRY_SCRIPT)?
@@ -69,7 +69,7 @@ priv fn start_fake_registry(dir: str, mode: str, docs: str) -> (str, std.sys.Pip
     let url = js_trim(std.text.from_utf8_lossy(out.view_of()))
     if !url.starts_with("http://127.0.0.1:") {
         std.sys.PipeChild.abort(move child)
-        fail fault("Error", "The fake registry did not start: $url", "")
+        fail clikit.fault("Error", "The fake registry did not start: $url", "")
     }
     (url, child)
 }
@@ -98,13 +98,13 @@ priv fn npm_pkg(name: str, rel: str) -> Package {
 }
 
 /// What a failing call gave: `<_tag>|<message>|<hint>`.
-priv fn fault_text(f: Fault) -> str {
+priv fn fault_text(f: clikit.Fault) -> str {
     "${f.tag}|${f.message}|${f.hint}"
 }
 
 /// The environment for a stand-in `npm` that prints the file `output`: the Git isolation with
 /// the stand-in first on `PATH`.
-priv fn npm_shim_env(dir: str, output: str) -> Vec<str> needs { std.sys.Process, std.sys.Fs, std.sys.Env, Child } fails { Fault, std.sys.IoError } {
+priv fn npm_shim_env(dir: str, output: str) -> Vec<str> needs { std.sys.Process, std.sys.Fs, std.sys.Env, Child } fails { clikit.Fault, std.sys.IoError } {
     let bin = std.path.join(dir, "shim-bin")
     put(std.path.join(bin, "npm"), "#!/bin/sh\ncat ${quote(output)}\n")?
     let _ = command_run("chmod", ["755", std.path.join(bin, "npm")], dir)?

@@ -44,28 +44,28 @@ priv fn prebuilt_dir(l: RollLane) -> str {
 }
 
 /// Makes the lane's next pack runs behave as `mode`; `ok` packs every member once.
-priv fn set_pack_mode(l: RollLane, mode: str) needs { std.sys.Fs } fails { Fault } {
+priv fn set_pack_mode(l: RollLane, mode: str) needs { std.sys.Fs } fails { clikit.Fault } {
     put(std.path.join(prebuilt_dir(l), "mode"), mode) catch {
-        std.sys.IoError { kind, .. } => fail fault("Error", "Could not set the pack mode: ${kind.message()}", ""),
+        std.sys.IoError { kind, .. } => fail clikit.fault("Error", "Could not set the pack mode: ${kind.message()}", ""),
     }
 }
 
 /// Adds the atlas unit, its pack script and a patch stone for the launcher to the lane's
 /// workspace and pushes them; the lane with `SIS_PREBUILT_DIR` set. The root build and the
 /// package builds are logged under `.git`.
-priv fn with_unit(l: RollLane) -> RollLane needs { std.sys.Fs, std.sys.Process } fails { Fault } {
+priv fn with_unit(l: RollLane) -> RollLane needs { std.sys.Fs, std.sys.Process } fails { clikit.Fault } {
     let out = l.clone()
     out.env.push("SIS_PREBUILT_DIR=${prebuilt_dir(l)}")
     provide { Child.Fixed(out.env.clone()) } {
         write_unit_lane(out) catch {
-            std.sys.IoError { kind, .. } => fail fault("Error", "Could not add the unit to ${l.root}: ${kind.message()}", ""),
+            std.sys.IoError { kind, .. } => fail clikit.fault("Error", "Could not add the unit to ${l.root}: ${kind.message()}", ""),
             _ => ?,
         }
     }
     out
 }
 
-priv fn write_unit_lane(l: RollLane) needs { std.sys.Fs, std.sys.Process, Child } fails { Fault, std.sys.IoError } {
+priv fn write_unit_lane(l: RollLane) needs { std.sys.Fs, std.sys.Process, Child } fails { clikit.Fault, std.sys.IoError } {
     for name in ["atlas-darwin-arm64", "atlas-linux-x64"] {
         put(std.path.join(prebuilt_dir(l), name), "binary for $name\n")?
     }
@@ -84,7 +84,7 @@ priv fn write_unit_lane(l: RollLane) needs { std.sys.Fs, std.sys.Process, Child 
 
 /// `lane_state` with the unit's files, the commit of each tag relative to `HEAD`, and the builds
 /// and pack runs so far.
-priv fn unit_lane_state(l: RollLane) -> str needs { std.sys.Fs, std.sys.Process, Child } fails { Fault } {
+priv fn unit_lane_state(l: RollLane) -> str needs { std.sys.Fs, std.sys.Process, Child } fails { clikit.Fault } {
     let parts: Vec<str> = [lane_state(l)?]
     for f in UNIT_FILES {
         parts.push(file_text("${l.root}/$f"))
@@ -108,7 +108,7 @@ priv fn unit_tags() -> Vec<str> {
 }
 
 /// Both unit lanes in `dir`; the registries are stopped when the units cannot be added.
-priv fn two_unit_lanes(dir: str) -> (RollLane, std.sys.PipeChild, RollLane, std.sys.PipeChild) needs { std.sys.Fs, std.sys.Process, std.sys.Env, Child } fails { Fault } {
+priv fn two_unit_lanes(dir: str) -> (RollLane, std.sys.PipeChild, RollLane, std.sys.PipeChild) needs { std.sys.Fs, std.sys.Process, std.sys.Env, Child } fails { clikit.Fault } {
     let (ours, our_registry, theirs, their_registry) = two_lanes(dir, "serve")?
     let added = try { (with_unit(ours)?, with_unit(theirs)?) }
     match added {

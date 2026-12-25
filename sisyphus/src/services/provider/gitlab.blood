@@ -17,7 +17,7 @@ priv struct GitLabResponse {
 
 /// The GitLab provider of `info` with its API URL and the credentials `GitLabProvider` resolves,
 /// once `curl`, which carries every API call, is known to run.
-priv fn gitlab_provider(root: str, info: RemoteInfo) -> GitProvider needs { std.sys.Fs, std.sys.Process, std.sys.Env, Child } fails { Fault } {
+priv fn gitlab_provider(root: str, info: RemoteInfo) -> GitProvider needs { std.sys.Fs, std.sys.Process, std.sys.Env, Child } fails { clikit.Fault } {
     let env_api: str = std.sys.Env.var("CI_API_V4_URL") ?? ""
     let api_url: str = info.api_url.clone() ?? (if env_api.is_empty() { "https://${remote_host(info)}/api/v4" } else { env_api })
     let p = GitProvider { info: info.clone(), root: root.clone(), api_url: api_url.clone(), auth: gitlab_auth(root, api_url)? }
@@ -27,21 +27,21 @@ priv fn gitlab_provider(root: str, info: RemoteInfo) -> GitProvider needs { std.
 
 /// The header line that authenticates GitLab calls: `GITLAB_TOKEN`, then `CI_JOB_TOKEN`, then
 /// the glab token of the API host.
-priv fn gitlab_auth(root: str, api_url: str) -> str needs { std.sys.Fs, std.sys.Process, std.sys.Env, Child } fails { Fault } {
+priv fn gitlab_auth(root: str, api_url: str) -> str needs { std.sys.Fs, std.sys.Process, std.sys.Env, Child } fails { clikit.Fault } {
     let token: str = std.sys.Env.var("GITLAB_TOKEN") ?? ""
     if !token.is_empty() { return "PRIVATE-TOKEN: ${header_value(token)?}" }
     let job: str = std.sys.Env.var("CI_JOB_TOKEN") ?? ""
     if !job.is_empty() { return "JOB-TOKEN: ${header_value(job)?}" }
     let host: str = if parse_url(api_url) is .Some(parts) { parts.hostname.clone() } else { "" }
     if glab_token(root, host) is .Some(found) { return "Authorization: Bearer $found" }
-    fail Fault { tag: EXIT_TAG, message: "GitLab token not found", hint: "Set GITLAB_TOKEN environment variable or install glab CLI and run: glab auth login" }
+    fail clikit.Fault { tag: EXIT_TAG, message: "GitLab token not found", hint: "Set GITLAB_TOKEN environment variable or install glab CLI and run: glab auth login" }
 }
 
 /// Refuses to go on without a `curl` that runs, before any release step depends on it.
-priv fn ensure_curl_available(root: str) needs { std.sys.Fs, std.sys.Process, Child } fails { Fault } {
+priv fn ensure_curl_available(root: str) needs { std.sys.Fs, std.sys.Process, Child } fails { clikit.Fault } {
     let probe = try command_run("curl", ["--version"], root)
     if probe is .Ok(r) && r.ok { return }
-    fail Fault { tag: EXIT_TAG, message: "curl is not installed", hint: "Install curl: Sisyphus reaches the GitLab API through it (for example: apk add curl)" }
+    fail clikit.Fault { tag: EXIT_TAG, message: "curl is not installed", hint: "Install curl: Sisyphus reaches the GitLab API through it (for example: apk add curl)" }
 }
 
 /// Whether `text` holds a CR or LF, which would end a curl config line or a header.
@@ -51,9 +51,9 @@ priv fn has_line_break(text: str) -> bool {
 
 /// `token` as `fetch` puts it in a header: surrounding HTTP white space removed, and a line break
 /// inside refused; the token itself is never shown.
-priv fn header_value(token: str) -> str fails { Fault } {
+priv fn header_value(token: str) -> str fails { clikit.Fault } {
     let value = http_trim(token)
-    if has_line_break(value) { fail Fault { tag: EXIT_TAG, message: "GitLab token contains a line break", hint: "Set GITLAB_TOKEN or CI_JOB_TOKEN to the token alone" } }
+    if has_line_break(value) { fail clikit.Fault { tag: EXIT_TAG, message: "GitLab token contains a line break", hint: "Set GITLAB_TOKEN or CI_JOB_TOKEN to the token alone" } }
     value
 }
 
@@ -112,15 +112,15 @@ priv fn query_of(pairs: [(str, str)]) -> str {
 }
 
 /// A failed GitLab request, with curl's or Sisyphus's reason.
-priv fn transport_failed(detail: str) -> Fault {
-    Fault { tag: ERROR_TAG, message: "GitLab API request failed: $detail", causes: [detail.clone()] }
+priv fn transport_failed(detail: str) -> clikit.Fault {
+    clikit.Fault { tag: ERROR_TAG, message: "GitLab API request failed: $detail", causes: [detail.clone()] }
 }
 
 /// Runs one request with curl: `--disable` first so no `.curlrc` is read, and the URL and
 /// headers through curl's standard input, so the token never appears in its arguments. The body,
 /// which is no secret, is read from `body_file`, so its size is not bound by curl's config line
 /// limit.
-priv fn curl_once(p: GitProvider, method: str, url: str, auth: str, body_file: Option<str>) -> GitLabResponse needs { std.sys.Fs, std.sys.Process, Child } fails { Fault } {
+priv fn curl_once(p: GitProvider, method: str, url: str, auth: str, body_file: Option<str>) -> GitLabResponse needs { std.sys.Fs, std.sys.Process, Child } fails { clikit.Fault } {
     let lines: Vec<str> = ["url = ${curl_quote(url)}", "request = ${curl_quote(method)}", "header = \"Content-Type: application/json\""]
     if !auth.is_empty() { lines.push("header = ${curl_quote(auth)}") }
     if body_file is .Some(file) { lines.push("data-binary = ${curl_quote("@$file")}") }
@@ -130,7 +130,7 @@ priv fn curl_once(p: GitProvider, method: str, url: str, auth: str, body_file: O
         args.push(a.clone())
     }
     let child = std.sys.spawn_stdin(child_command("curl", args, p.root)) catch {
-        std.sys.IoError { kind, .. } => fail Fault { tag: GIT_TAG, message: "Could not run curl: ${kind.message()}", hint: "Install curl and make sure it is on PATH", causes: [kind.message()] },
+        std.sys.IoError { kind, .. } => fail clikit.Fault { tag: GIT_TAG, message: "Could not run curl: ${kind.message()}", hint: "Install curl and make sure it is on PATH", causes: [kind.message()] },
     }
     let wrote = try child.write_all(std.bytes.of_str(config))
     child.close_stdin()
@@ -162,7 +162,7 @@ priv fn url_origin(url: str) -> str {
 
 /// Runs an API request at `path` of the API URL, parsed as `fetch` parses it, with `body` written
 /// to a file in a private temporary directory that is removed afterwards.
-priv fn gitlab_request(p: GitProvider, method: str, path: str, body: Option<str>) -> GitLabResponse needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Random, Child } fails { Fault } {
+priv fn gitlab_request(p: GitProvider, method: str, path: str, body: Option<str>) -> GitLabResponse needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Random, Child } fails { clikit.Fault } {
     let target = "${p.api_url}$path"
     let parsed = try std.url.parse(target)
     let .Ok(url) = parsed else { fail transport_failed("invalid URL $target") }
@@ -189,7 +189,7 @@ priv fn gitlab_request(p: GitProvider, method: str, path: str, body: Option<str>
 /// Runs a request, following redirects as `fetch` does: at most 20; 301 and 302 turn a POST into
 /// a GET and 303 any method but HEAD, without the body; 307 and 308 keep both. A redirect to
 /// another origin drops the auth header, and one to a scheme other than HTTP(S) fails.
-priv fn follow_redirects(p: GitProvider, method: str, start: str, body_file: Option<str>) -> GitLabResponse needs { std.sys.Fs, std.sys.Process, Child } fails { Fault } {
+priv fn follow_redirects(p: GitProvider, method: str, start: str, body_file: Option<str>) -> GitLabResponse needs { std.sys.Fs, std.sys.Process, Child } fails { clikit.Fault } {
     let url = start.clone()
     let current_method = method.clone()
     let current_body = body_file.clone()
@@ -215,7 +215,7 @@ priv fn follow_redirects(p: GitProvider, method: str, start: str, body_file: Opt
 }
 
 /// The final response of curl's `--include` output, skipping interim `1xx` responses.
-priv fn parse_http_response(raw: str) -> GitLabResponse fails { Fault } {
+priv fn parse_http_response(raw: str) -> GitLabResponse fails { clikit.Fault } {
     let rest = raw.replace("\r\n", "\n")
     loop {
         let split: Option<u64> = find_at(rest, "\n\n")
@@ -245,28 +245,28 @@ priv fn parse_http_response(raw: str) -> GitLabResponse fails { Fault } {
 
 /// The JSON a GitLab call answered; `.None` for a 404 when `allow_not_found` is set. Any other
 /// status outside 2xx fails as `GitLab API error: <status> <reason> — <body>`.
-priv fn gitlab_api(p: GitProvider, method: str, path: str, body: Option<str>, allow_not_found: bool) -> Option<std.json.Value> needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Random, Child } fails { Fault } {
+priv fn gitlab_api(p: GitProvider, method: str, path: str, body: Option<str>, allow_not_found: bool) -> Option<std.json.Value> needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Random, Child } fails { clikit.Fault } {
     let r = gitlab_request(p, method, path, body)?
     if allow_not_found && r.status == HTTP_NOT_FOUND { return .None }
     if r.status < HTTP_OK || r.status >= 300 {
         let detail = if r.body.is_empty() { "" } else { " — ${r.body}" }
-        fail Fault { tag: ERROR_TAG, message: "GitLab API error: ${r.status} ${r.reason}$detail" }
+        fail clikit.Fault { tag: ERROR_TAG, message: "GitLab API error: ${r.status} ${r.reason}$detail" }
     }
-    let .Some(doc) = parse_json(r.body) else { fail Fault { tag: "SyntaxError", message: "GitLab API response for $path is not valid JSON" } }
+    let .Some(doc) = parse_json(r.body) else { fail clikit.Fault { tag: "SyntaxError", message: "GitLab API response for $path is not valid JSON" } }
     .Some(doc)
 }
 
 /// `gitlab_api` for a call whose 404 is a failure.
-priv fn gitlab_json(p: GitProvider, method: str, path: str, body: Option<str>) -> std.json.Value needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Random, Child } fails { Fault } {
+priv fn gitlab_json(p: GitProvider, method: str, path: str, body: Option<str>) -> std.json.Value needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Random, Child } fails { clikit.Fault } {
     gitlab_api(p, method, path, body, false)? ?? std.json.Value.Null
 }
 
 /// A request failure of `operation`, as `requestFailed` words it.
-priv fn gitlab_failed(p: GitProvider, operation: str, f: Fault) -> Fault {
+priv fn gitlab_failed(p: GitProvider, operation: str, f: clikit.Fault) -> clikit.Fault {
     request_failed(p, operation, f.message, f.message)
 }
 
-priv fn gitlab_default_branch(p: GitProvider) -> str needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Random, Child } fails { Fault } {
+priv fn gitlab_default_branch(p: GitProvider) -> str needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Random, Child } fails { clikit.Fault } {
     let r = try gitlab_json(p, "GET", "/projects/${gitlab_project(p)}", .None)
     let doc = match r {
         .Ok(found) => found,
@@ -276,7 +276,7 @@ priv fn gitlab_default_branch(p: GitProvider) -> str needs { std.sys.Fs, std.sys
     if branch.is_empty() { DEFAULT_BRANCH } else { branch }
 }
 
-priv fn gitlab_find_pr(p: GitProvider, head: str, label: str) -> Option<ProviderPr> needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Random, Child } fails { Fault } {
+priv fn gitlab_find_pr(p: GitProvider, head: str, label: str) -> Option<ProviderPr> needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Random, Child } fails { clikit.Fault } {
     let params: Vec<(str, str)> = [("per_page", "1"), ("state", "opened")]
     if !head.is_empty() { params.push(("source_branch", head.clone())) }
     if !label.is_empty() { params.push(("labels", label.clone())) }
@@ -290,27 +290,27 @@ priv fn gitlab_find_pr(p: GitProvider, head: str, label: str) -> Option<Provider
     .Some(gitlab_mr(items[0]))
 }
 
-priv fn gitlab_create_pr(p: GitProvider, request: PrRequest) -> ProviderPr needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Random, Child } fails { Fault } {
-    let pairs: Vec<(str, std.json.Value)> = [("description", jstr(request.body)), ("source_branch", jstr(request.head)), ("target_branch", jstr(request.base)), ("title", jstr(request.title))]
-    if !request.labels.is_empty() { pairs.push(("labels", jstr(join(request.labels, ",")))) }
+priv fn gitlab_create_pr(p: GitProvider, request: PrRequest) -> ProviderPr needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Random, Child } fails { clikit.Fault } {
+    let pairs: Vec<(str, std.json.Value)> = [("description", clikit.str_json(request.body)), ("source_branch", clikit.str_json(request.head)), ("target_branch", clikit.str_json(request.base)), ("title", clikit.str_json(request.title))]
+    if !request.labels.is_empty() { pairs.push(("labels", clikit.str_json(join(request.labels, ",")))) }
     gitlab_mr(gitlab_json(p, "POST", "/projects/${gitlab_project(p)}/merge_requests", .Some(std.json.encode(from_members(pairs))))?)
 }
 
-priv fn gitlab_update_pr(p: GitProvider, number: u64, title: str, body: str) needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Random, Child } fails { Fault } {
+priv fn gitlab_update_pr(p: GitProvider, number: u64, title: str, body: str) needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Random, Child } fails { clikit.Fault } {
     let pairs: Vec<(str, std.json.Value)> = []
-    if !title.is_empty() { pairs.push(("title", jstr(title))) }
-    if !body.is_empty() { pairs.push(("description", jstr(body))) }
+    if !title.is_empty() { pairs.push(("title", clikit.str_json(title))) }
+    if !body.is_empty() { pairs.push(("description", clikit.str_json(body))) }
     let _ = gitlab_api(p, "PUT", "/projects/${gitlab_project(p)}/merge_requests/$number", .Some(std.json.encode(from_members(pairs))), false)?
 }
 
-priv fn gitlab_get_pr(p: GitProvider, number: u64) -> ProviderPr needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Random, Child } fails { Fault } {
+priv fn gitlab_get_pr(p: GitProvider, number: u64) -> ProviderPr needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Random, Child } fails { clikit.Fault } {
     let r = try gitlab_json(p, "GET", "/projects/${gitlab_project(p)}/merge_requests/$number", .None)
-    let .Ok(doc) = r else { fail Fault { tag: EXIT_TAG, message: "Failed to fetch MR !$number", hint: "Make sure the MR exists and you have access" } }
+    let .Ok(doc) = r else { fail clikit.Fault { tag: EXIT_TAG, message: "Failed to fetch MR !$number", hint: "Make sure the MR exists and you have access" } }
     gitlab_mr(doc)
 }
 
-priv fn gitlab_pr_from_branch(p: GitProvider) -> ProviderPr needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Random, Child } fails { Fault } {
-    let none = Fault { tag: EXIT_TAG, message: "No MR found for current branch", hint: "Make sure you have an open MR or provide a URL with --url" }
+priv fn gitlab_pr_from_branch(p: GitProvider) -> ProviderPr needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Random, Child } fails { clikit.Fault } {
+    let none = clikit.Fault { tag: EXIT_TAG, message: "No MR found for current branch", hint: "Make sure you have an open MR or provide a URL with --url" }
     let branch = try git_out(p.root, ["rev-parse", "--abbrev-ref", "HEAD"])
     let .Ok(name) = branch else { fail none }
     let query = query_of([("per_page", "1"), ("source_branch", js_trim(name)), ("state", "opened")])
@@ -349,13 +349,13 @@ priv fn gitlab_changes(doc: std.json.Value) -> Option<(Vec<str>, bool)> {
     .Some((paths, overflow))
 }
 
-priv fn gitlab_pr_files(p: GitProvider, number: u64) -> Vec<str> needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Random, Child } fails { Fault } {
-    let failed = Fault { tag: EXIT_TAG, message: "Failed to fetch MR !$number files", hint: "Check GitLab access and retry the analysis" }
+priv fn gitlab_pr_files(p: GitProvider, number: u64) -> Vec<str> needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Random, Child } fails { clikit.Fault } {
+    let failed = clikit.Fault { tag: EXIT_TAG, message: "Failed to fetch MR !$number files", hint: "Check GitLab access and retry the analysis" }
     let r = try gitlab_json(p, "GET", "/projects/${gitlab_project(p)}/merge_requests/$number/changes", .None)
     let .Ok(doc) = r else { fail failed }
     let .Some(changes) = gitlab_changes(doc) else { fail failed }
     if changes.1 {
-        fail Fault { tag: EXIT_TAG, message: "GitLab file list is incomplete for MR !$number", hint: "Create the stone from a complete local checkout; GitLab reported truncated changes" }
+        fail clikit.Fault { tag: EXIT_TAG, message: "GitLab file list is incomplete for MR !$number", hint: "Create the stone from a complete local checkout; GitLab reported truncated changes" }
     }
     unique_strs(changes.0)
 }
@@ -363,22 +363,22 @@ priv fn gitlab_pr_files(p: GitProvider, number: u64) -> Vec<str> needs { std.sys
 /// Creates the label `name`; a failure is ignored, as `ensureLabelExists` does, because the label
 /// only decorates the pull request.
 priv fn gitlab_ensure_label(p: GitProvider, name: str, color: str, description: str) needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Random, Child } {
-    let pairs: Vec<(str, std.json.Value)> = [("name", jstr(name))]
-    if !description.is_empty() { pairs.push(("description", jstr(description))) }
-    if !color.is_empty() { pairs.push(("color", jstr("#$color"))) }
+    let pairs: Vec<(str, std.json.Value)> = [("name", clikit.str_json(name))]
+    if !description.is_empty() { pairs.push(("description", clikit.str_json(description))) }
+    if !color.is_empty() { pairs.push(("color", clikit.str_json("#$color"))) }
     let created = try gitlab_api(p, "POST", "/projects/${gitlab_project(p)}/labels", .Some(std.json.encode(from_members(pairs))), false)
     if created is .Err(_) { return }
 }
 
-priv fn gitlab_get_release(p: GitProvider, tag: str) -> Option<GitRelease> needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Random, Child } fails { Fault } {
+priv fn gitlab_get_release(p: GitProvider, tag: str) -> Option<GitRelease> needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Random, Child } fails { clikit.Fault } {
     let .Some(doc) = gitlab_api(p, "GET", "/projects/${gitlab_project(p)}/releases/${uri_component(tag)}", .None, true)? else { return .None }
     let shaped = is_object(doc) && field(doc, "tag_name") is .Some(.Str(_)) && field(doc, "name") is .Some(.Str(_)) && nullable_str(doc, "description")
-    if !shaped { fail Fault { tag: ERROR_TAG, message: "GitLab release response for $tag did not contain tag_name, name, and description" } }
+    if !shaped { fail clikit.Fault { tag: ERROR_TAG, message: "GitLab release response for $tag did not contain tag_name, name, and description" } }
     .Some(GitRelease { draft: false, tag: str_field(doc, "tag_name"), title: str_field(doc, "name"), notes: opt_str(doc, "description") ?? "" })
 }
 
-priv fn gitlab_create_release(p: GitProvider, request: ReleaseRequest) needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Random, Child } fails { Fault } {
-    let body = from_members([("description", jstr(request.notes)), ("name", jstr(request.title)), ("tag_name", jstr(request.tag))])
+priv fn gitlab_create_release(p: GitProvider, request: ReleaseRequest) needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Random, Child } fails { clikit.Fault } {
+    let body = from_members([("description", clikit.str_json(request.notes)), ("name", clikit.str_json(request.title)), ("tag_name", clikit.str_json(request.tag))])
     let _ = gitlab_api(p, "POST", "/projects/${gitlab_project(p)}/releases", .Some(std.json.encode(body)), false)?
 }
 

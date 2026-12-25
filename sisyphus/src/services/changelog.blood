@@ -325,13 +325,13 @@ priv fn changelog_text(existing: str, entry: str, title: str, append: bool) -> s
     "${join(parts, "\n\n")}\n"
 }
 
-priv fn changelog_fault(action: str, path: str, kind: std.sys.IoKind) -> Fault {
-    Fault { tag: "ChangelogFailed", message: "Could not $action $path: ${kind.message()}", hint: "Check that the changelog files are writable", causes: [kind.message()] }
+priv fn changelog_fault(action: str, path: str, kind: std.sys.IoKind) -> clikit.Fault {
+    clikit.Fault { tag: "ChangelogFailed", message: "Could not $action $path: ${kind.message()}", hint: "Check that the changelog files are writable", causes: [kind.message()] }
 }
 
 /// Writes `entries` into their changelogs under `root`, recording in `originals` what each file
 /// held before its first change, so a failed release can put every file back.
-priv fn write_changelogs(root: str, config: Config, entries: [ChangelogEntry], mut originals: Vec<ChangelogOriginal>) needs { std.sys.Fs } fails { Fault } {
+priv fn write_changelogs(root: str, config: Config, entries: [ChangelogEntry], mut originals: Vec<ChangelogOriginal>) needs { std.sys.Fs } fails { clikit.Fault } {
     for e in entries {
         let path = std.path.join(root, e.file)
         let existing: Option<str> = try { .Some(std.sys.Fs.read_text(path)?) } catch {
@@ -339,7 +339,7 @@ priv fn write_changelogs(root: str, config: Config, entries: [ChangelogEntry], m
                 if !(kind is .NotFound) { fail changelog_fault("read", path, kind) }
                 Option<str>.None
             },
-            std.Malformed { .. } => fail fault("ChangelogFailed", "Could not read $path: it is not UTF-8 text", "Fix or remove the file"),
+            std.Malformed { .. } => fail clikit.fault("ChangelogFailed", "Could not read $path: it is not UTF-8 text", "Fix or remove the file"),
         }
         let recorded = originals.find_index(|o| o.file == path)
         if recorded.is_none() { originals.push(ChangelogOriginal { file: path.clone(), text: existing.clone() }) }
@@ -354,7 +354,7 @@ priv fn write_changelogs(root: str, config: Config, entries: [ChangelogEntry], m
 }
 
 /// Puts every changelog in `originals` back as it was, removing the files this run created.
-priv fn rollback_changelogs(originals: [ChangelogOriginal]) needs { std.sys.Fs } fails { Fault } {
+priv fn rollback_changelogs(originals: [ChangelogOriginal]) needs { std.sys.Fs } fails { clikit.Fault } {
     for o in originals {
         match o.text {
             .Some(text) => try { std.sys.Fs.write_atomic(o.file, std.bytes.of_str(text))? } catch {
@@ -368,7 +368,7 @@ priv fn rollback_changelogs(originals: [ChangelogOriginal]) needs { std.sys.Fs }
 }
 
 /// Plans and writes the changelogs of a release, reading `origin` once for commit links.
-priv fn generate_changelogs(root: str, config: Config, stones: [Stone], packages: [Bumped], mut originals: Vec<ChangelogOriginal>) needs { std.sys.Fs, std.sys.Clock, std.sys.Process, std.sys.Env, Child } fails { Fault } {
+priv fn generate_changelogs(root: str, config: Config, stones: [Stone], packages: [Bumped], mut originals: Vec<ChangelogOriginal>) needs { std.sys.Fs, std.sys.Clock, std.sys.Process, std.sys.Env, Child } fails { clikit.Fault } {
     let link = detect_remote_info(root, config.provider)
     write_changelogs(root, config, plan_changelogs(config, stones, packages, link), mut originals)?
 }

@@ -125,7 +125,7 @@ priv struct FakeGitLab {
 }
 
 /// Starts the fake GitLab in `dir` with `routes` (a JSON object).
-priv fn start_fake_gitlab(dir: str, routes: str) -> (FakeGitLab, std.sys.PipeChild) needs { std.sys.Process, std.sys.Fs, Child } fails { Fault, std.sys.IoError } {
+priv fn start_fake_gitlab(dir: str, routes: str) -> (FakeGitLab, std.sys.PipeChild) needs { std.sys.Process, std.sys.Fs, Child } fails { clikit.Fault, std.sys.IoError } {
     let script = std.path.join(dir, "fake-gitlab.ts")
     let file = std.path.join(dir, "gitlab-routes.json")
     let log = std.path.join(dir, "gitlab.log")
@@ -141,7 +141,7 @@ priv fn start_fake_gitlab(dir: str, routes: str) -> (FakeGitLab, std.sys.PipeChi
     let url = js_trim(std.text.from_utf8_lossy(out.view_of()))
     if !url.starts_with("http://127.0.0.1:") {
         std.sys.PipeChild.abort(move child)
-        fail fault("Error", "The fake GitLab did not start: $url", "")
+        fail clikit.fault("Error", "The fake GitLab did not start: $url", "")
     }
     (FakeGitLab { api: "${url}api/v4", routes: file, log }, child)
 }
@@ -175,7 +175,7 @@ priv fn gitlab_requests(g: FakeGitLab) -> Vec<str> needs { std.sys.Fs } {
 }
 
 /// A repository in `dir/repo` whose `origin` is `url`; its root.
-priv fn provider_repo(dir: str, url: str) -> str needs { std.sys.Fs, std.sys.Process, Child } fails { Fault, std.sys.IoError } {
+priv fn provider_repo(dir: str, url: str) -> str needs { std.sys.Fs, std.sys.Process, Child } fails { clikit.Fault, std.sys.IoError } {
     let root = std.path.join(dir, "repo")
     put(std.path.join(root, "README.md"), "fixture\n")?
     init_repo(root)?
@@ -191,7 +191,7 @@ priv fn github_at(root: str, host: str) -> GitProvider {
 }
 
 /// What a provider call gave: `ok`, or `<tag>: <message> | <hint>`.
-priv fn provider_outcome(r: Result<(), Fault>) -> str {
+priv fn provider_outcome(r: Result<(), clikit.Fault>) -> str {
     match r {
         .Ok(_) => "ok",
         .Err(f) => "${f.tag}: ${f.message} | ${f.hint}",
@@ -200,7 +200,7 @@ priv fn provider_outcome(r: Result<(), Fault>) -> str {
 
 /// A release workspace in `dir/repo` whose origin is `git@<host>:acme/tools.git`, routed by an
 /// ssh stand-in to the bare `dir/remote.git`, with `main` pushed; its root.
-priv fn ssh_routed_workspace(dir: str, host: str) -> str needs { std.sys.Fs, std.sys.Process, Child } fails { Fault, std.sys.IoError } {
+priv fn ssh_routed_workspace(dir: str, host: str) -> str needs { std.sys.Fs, std.sys.Process, Child } fails { clikit.Fault, std.sys.IoError } {
     let root = publish_workspace(dir)?
     let _ = bare_remote(std.path.join(dir, "remote.git"))?
     let _ = tgit(root, ["config", "core.hooksPath", "$root/.git/no-hooks"])?

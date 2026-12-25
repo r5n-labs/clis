@@ -1,7 +1,7 @@
 namespace sisyphus
 
 /// `abort_active_release` in `root`.
-priv fn abort_run(root: str, own: OwnProcess) -> Result<AbortOutcome, Fault> needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Random, std.sys.Clock, Child } {
+priv fn abort_run(root: str, own: OwnProcess) -> Result<AbortOutcome, clikit.Fault> needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Random, std.sys.Clock, Child } {
     try abort_active_release(root, false, own)
 }
 
@@ -15,7 +15,7 @@ priv fn abort_outcome(root: str, own: OwnProcess) -> str needs { std.sys.Fs, std
 }
 
 /// `mark_push` with a ledger conflict reported as a fault.
-priv fn mark_push_step(mut l: Ledger, state: OpState) needs { std.sys.Fs, std.sys.Process, std.sys.Random, std.sys.Clock, Child } fails { Fault } {
+priv fn mark_push_step(mut l: Ledger, state: OpState) needs { std.sys.Fs, std.sys.Process, std.sys.Random, std.sys.Clock, Child } fails { clikit.Fault } {
     mark_push(mut l, state) catch {
         LedgerConflict { message } => fail no_conflict(LedgerConflict { message }),
         _ => ?,
@@ -40,7 +40,7 @@ test "resume: aborts a local release, discarding its commit, tags and ledger" {
             put(std.path.join(fresh, "README.md"), "fresh\n")?
             init_repo(fresh)?
             assert abort_outcome(fresh, own) == "Exit: No incomplete release found | Nothing to abort"
-            let .Ok(o) = abort_run(root, own) else { fail fault("Expected", "an abort", abort_outcome(root, own)) }
+            let .Ok(o) = abort_run(root, own) else { fail clikit.fault("Expected", "an abort", abort_outcome(root, own)) }
             assert o.commit_discarded && o.deleted_tags.len() == 2 && o.warnings.is_empty()
             assert o.ledger.id == s.ledger.value.id
             assert tgit(root, ["rev-parse", "HEAD"])? == base
@@ -166,7 +166,7 @@ test "resume: settles a started push that reached nothing, and refuses one it ca
             mark_push_step(mut other.ledger, .Started)?
             let _ = std.sys.Fs.remove_tree(std.path.join(std.path.join(t.path(), "b"), "remote.git"))?
             let r = abort_run(second, own)
-            let .Err(f) = r else { fail fault("Expected", "an uninspectable remote", "") }
+            let .Err(f) = r else { fail clikit.fault("Expected", "an uninspectable remote", "") }
             assert f.message == "Cannot confirm whether release $id reached origin"
             assert f.hint == "Check the connection to the remote, then run sis roll --abort again, or run sis roll --resume to continue the release"
             assert !f.causes.is_empty()

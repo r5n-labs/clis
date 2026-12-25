@@ -8,7 +8,7 @@ priv const NPM_REGISTRY: str = "https://registry.npmjs.org/"
 priv const ORIGIN_URL: str = "https://github.com/fixture/repo.git"
 
 /// A repository at `dir` holding the fixture package, committed; returns its root.
-priv fn ledger_repo(dir: str) -> str needs { std.sys.Fs, std.sys.Process, Child } fails { Fault, std.sys.IoError } {
+priv fn ledger_repo(dir: str) -> str needs { std.sys.Fs, std.sys.Process, Child } fails { clikit.Fault, std.sys.IoError } {
     put("$dir/$LEDGER_PKG_FILE", "{\n  \"name\": \"$LEDGER_PKG\",\n  \"version\": \"1.0.0\"\n}\n")?
     init_repo(dir)?
     let _ = tgit(dir, ["add", "-A"])?
@@ -47,16 +47,16 @@ priv fn next_ledger_input() -> LedgerInput {
 }
 
 /// A ledger created in `root` from `input`, failing the test on a conflict.
-priv fn new_ledger(input: LedgerInput, root: str, own: OwnProcess) -> Ledger needs { std.sys.Fs, std.sys.Process, std.sys.Random, std.sys.Clock, Child } fails { Fault } {
+priv fn new_ledger(input: LedgerInput, root: str, own: OwnProcess) -> Ledger needs { std.sys.Fs, std.sys.Process, std.sys.Random, std.sys.Clock, Child } fails { clikit.Fault } {
     create_ledger(input, root, own) catch {
-        LedgerConflict { message } => fail fault("Conflict", message, ""),
+        LedgerConflict { message } => fail clikit.fault("Conflict", message, ""),
         _ => ?,
     }
 }
 
 /// The active ledger of `root`, failing the test when there is none.
-priv fn active_ledger(root: str, own: OwnProcess, verify: bool) -> Ledger needs { std.sys.Fs, std.sys.Process, Child } fails { Fault } {
-    load_active_ledger(root, own, verify)? ?? fail fault("Missing", "Expected an active release ledger", "")
+priv fn active_ledger(root: str, own: OwnProcess, verify: bool) -> Ledger needs { std.sys.Fs, std.sys.Process, Child } fails { clikit.Fault } {
+    load_active_ledger(root, own, verify)? ?? fail clikit.fault("Missing", "Expected an active release ledger", "")
 }
 
 /// What loading the active ledger gave: `none`, `some`, or the failure message.
@@ -70,7 +70,7 @@ priv fn load_outcome(root: str, own: OwnProcess, verify: bool) -> str needs { st
 
 /// A ledger with an artifact, registry, push and provider release configured, as the TypeScript
 /// snapshot and transition tests set it up.
-priv fn full_ledger(root: str, own: OwnProcess) -> Ledger needs { std.sys.Fs, std.sys.Process, std.sys.Random, std.sys.Clock, Child } fails { Fault, std.sys.IoError } {
+priv fn full_ledger(root: str, own: OwnProcess) -> Ledger needs { std.sys.Fs, std.sys.Process, std.sys.Random, std.sys.Clock, Child } fails { clikit.Fault, std.sys.IoError } {
     let l = new_ledger(ledger_input(true, true, true), root, own)?
     let source = "$root/public.tgz"
     put(source, "artifact")?
@@ -80,18 +80,18 @@ priv fn full_ledger(root: str, own: OwnProcess) -> Ledger needs { std.sys.Fs, st
         configure_push(mut l, "origin", RemoteDestination { canonical_url: ORIGIN_URL }, [PushRef { destination: "refs/heads/main", oid: OID_A, source: "refs/heads/main" }])?
         configure_provider_release(mut l, LEDGER_PKG, ProviderRelease { notes: "Release notes", tag: "$LEDGER_PKG@1.0.1", title: "$LEDGER_PKG v1.0.1" })?
     } catch {
-        LedgerConflict { message } => fail fault("Conflict", message, ""),
-        Fault { message, .. } => fail fault("Error", message, ""),
+        LedgerConflict { message } => fail clikit.fault("Conflict", message, ""),
+        clikit.Fault { message, .. } => fail clikit.fault("Error", message, ""),
     }
     l
 }
 
 /// A ledger with one npm artifact recorded from `content`.
-priv fn npm_ledger(root: str, own: OwnProcess, content: str) -> Ledger needs { std.sys.Fs, std.sys.Process, std.sys.Random, std.sys.Clock, Child } fails { Fault, std.sys.IoError } {
+priv fn npm_ledger(root: str, own: OwnProcess, content: str) -> Ledger needs { std.sys.Fs, std.sys.Process, std.sys.Random, std.sys.Clock, Child } fails { clikit.Fault, std.sys.IoError } {
     let l = new_ledger(ledger_input(true, false, false), root, own)?
     put("$root/public.tgz", content)?
     let r: Option<Artifact> = try set_artifact(mut l, LEDGER_PKG, "$root/public.tgz")
-    if r.is_none() { fail fault("Error", "set_artifact failed", "") }
+    if r.is_none() { fail clikit.fault("Error", "set_artifact failed", "") }
     l
 }
 
@@ -215,7 +215,7 @@ test "ledger: records the base tree of a publish-only ledger, and sets the expec
             try {
                 set_release_commit(mut l, OID_A)?
             } catch {
-                Fault { message, .. } => messages.push(message.clone()),
+                clikit.Fault { message, .. } => messages.push(message.clone()),
                 LedgerConflict { message } => messages.push(message.clone()),
             }
             try {
@@ -223,7 +223,7 @@ test "ledger: records the base tree of a publish-only ledger, and sets the expec
                 set_expected_release_tree(mut l, TREE_B)?
                 set_expected_release_tree(mut l, OID_A)?
             } catch {
-                Fault { message, .. } => messages.push(message.clone()),
+                clikit.Fault { message, .. } => messages.push(message.clone()),
                 LedgerConflict { message } => messages.push(message.clone()),
             }
             assert messages == ["Cannot set release commit before the expected release tree", "Cannot replace expected release tree $TREE_B with $OID_A in release ${l.value.id}"]
@@ -271,7 +271,7 @@ test "ledger: enforces operation transitions and refuses removal after external 
             let l = full_ledger(root, own)?
             let messages: Vec<str> = []
             try { mark_npm(mut l, LEDGER_PKG, .Completed)? } catch {
-                Fault { message, .. } => messages.push(message.clone()),
+                clikit.Fault { message, .. } => messages.push(message.clone()),
                 LedgerConflict { message } => messages.push(message.clone()),
             }
             let started_at: str = try {
@@ -282,17 +282,17 @@ test "ledger: enforces operation transitions and refuses removal after external 
                 mark_npm(mut l, LEDGER_PKG, .Completed)?
                 first
             } catch {
-                Fault { message, .. } => fail fault("Error", message, ""),
-                LedgerConflict { message } => fail fault("Conflict", message, ""),
+                clikit.Fault { message, .. } => fail clikit.fault("Error", message, ""),
+                LedgerConflict { message } => fail clikit.fault("Conflict", message, ""),
             }
             assert !started_at.is_empty() && l.value.npm[0].1.state is .Completed
             try { mark_npm(mut l, LEDGER_PKG, .Started)? } catch {
-                Fault { message, .. } => messages.push(message.clone()),
+                clikit.Fault { message, .. } => messages.push(message.clone()),
                 LedgerConflict { message } => messages.push(message.clone()),
             }
             assert has_external_progress(l.value)
             try { remove_ledger(mut l)? } catch {
-                Fault { message, .. } => messages.push(message.clone()),
+                clikit.Fault { message, .. } => messages.push(message.clone()),
                 LedgerConflict { message } => messages.push(message.clone()),
             }
             assert messages == ["Invalid release operation transition from pending to completed", "Invalid release operation transition from completed to started", "Cannot remove release ${l.value.id}: an external operation has started"]
@@ -320,7 +320,7 @@ test "ledger: refuses registries that are not absolute credential-free HTTP or H
             ]
             for c in cases {
                 let got: str = try { set_npm_registry(mut l, LEDGER_PKG, c.0)?; "ok" } catch {
-                    Fault { message, .. } => message.clone(),
+                    clikit.Fault { message, .. } => message.clone(),
                     LedgerConflict { message } => message.clone(),
                 }
                 assert got == c.1
@@ -341,8 +341,8 @@ test "ledger: copies package artifacts durably and records their sha512 SRI" {
             let l = new_ledger(ledger_input(true, false, false), root, own)?
             put("$root/public.tgz", "immutable package artifact")?
             let artifact: Artifact = try { set_artifact(mut l, LEDGER_PKG, "$root/public.tgz")? } catch {
-                Fault { message, .. } => fail fault("Error", message, ""),
-                LedgerConflict { message } => fail fault("Conflict", message, ""),
+                clikit.Fault { message, .. } => fail clikit.fault("Error", message, ""),
+                LedgerConflict { message } => fail clikit.fault("Conflict", message, ""),
             }
             put("$root/public.tgz", "changed source")?
             assert artifact.path.starts_with("artifacts/")
@@ -369,7 +369,7 @@ test "ledger: a stale writer cannot replace a durable artifact, nor remove a led
             let recorded: Option<Artifact> = try set_artifact(mut first, LEDGER_PKG, "$root/a.tgz")
             assert recorded.is_some()
             let replaced: str = try { let _ = set_artifact(mut stale, LEDGER_PKG, "$root/b.tgz")?; "ok" } catch {
-                Fault { message, .. } => message.clone(),
+                clikit.Fault { message, .. } => message.clone(),
                 LedgerConflict { message } => message.clone(),
             }
             assert replaced.starts_with("A different durable artifact already exists for $LEDGER_PKG at ") && replaced.contains("likely left by an interrupted run")
@@ -381,7 +381,7 @@ test "ledger: a stale writer cannot replace a durable artifact, nor remove a led
                 mark_npm(mut first, LEDGER_PKG, .Started)?
             } catch { _ => assert false }
             let removed: str = try { remove_ledger(mut other)?; "ok" } catch {
-                Fault { message, .. } => "fault: $message",
+                clikit.Fault { message, .. } => "fault: $message",
                 LedgerConflict { message } => "conflict: $message",
             }
             assert removed == "conflict: Active release ledger changed in another process"
@@ -402,7 +402,7 @@ test "ledger: refuses an unknown package and artifact metadata outside its durab
             let l = new_ledger(ledger_input(true, false, false), root, own)?
             put("$root/public.tgz", "artifact")?
             let unknown: str = try { let _ = set_artifact(mut l, "../public", "$root/public.tgz")?; "ok" } catch {
-                Fault { message, .. } => message.clone(),
+                clikit.Fault { message, .. } => message.clone(),
                 LedgerConflict { message } => message.clone(),
             }
             assert unknown == "Unknown release package ../public"
@@ -433,7 +433,7 @@ test "ledger: refuses an artifacts-directory symlink before copying data" {
             std.sys.Fs.remove_tree(dir)?
             std.sys.Fs.symlink(outside, dir)?
             let got: str = try { let _ = set_artifact(mut l, LEDGER_PKG, "$root/public.tgz")?; "ok" } catch {
-                Fault { message, .. } => message.clone(),
+                clikit.Fault { message, .. } => message.clone(),
                 LedgerConflict { message } => message.clone(),
             }
             assert got == "Invalid artifacts directory for release ${l.value.id} at $dir: expected a real directory"
@@ -472,7 +472,7 @@ test "ledger: refuses package manifests, artifacts and the active ledger that ar
             let ld = npm_ledger(d, own, "artifact")?
             replace_with_symlink(ledger_active_path(ld))?
             let got: str = try { set_expected_release_tree(mut ld, TREE_B)?; "ok" } catch {
-                Fault { message, .. } => message.clone(),
+                clikit.Fault { message, .. } => message.clone(),
                 LedgerConflict { message } => message.clone(),
             }
             assert got == "Invalid active release ledger at ${ledger_active_path(ld)}: expected a regular file"

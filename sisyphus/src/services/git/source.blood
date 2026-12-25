@@ -27,8 +27,8 @@ priv struct SourceEntry {
     path: str
 }
 
-priv fn exit_fault(message: str) -> Fault {
-    fault(EXIT_TAG, message, "")
+priv fn exit_fault(message: str) -> clikit.Fault {
+    clikit.fault(EXIT_TAG, message, "")
 }
 
 /// `path` against `root` as Node's `resolve(root, path)` places it: an absolute path stays.
@@ -61,7 +61,7 @@ priv fn is_mode(mode: str) -> bool {
 }
 
 /// The NUL-terminated records of Git output, refusing output that is not UTF-8.
-priv fn null_records(bytes: Vec<u8>) -> Vec<str> fails { Fault } {
+priv fn null_records(bytes: Vec<u8>) -> Vec<str> fails { clikit.Fault } {
     let text = std.text.from_utf8(bytes) catch {
         std.Malformed { .. } => fail exit_fault("Release source contains paths that are not valid UTF-8"),
     }
@@ -72,7 +72,7 @@ priv fn null_records(bytes: Vec<u8>) -> Vec<str> fails { Fault } {
     out
 }
 
-priv fn parse_index_entry(record: str) -> IndexEntry fails { Fault } {
+priv fn parse_index_entry(record: str) -> IndexEntry fails { clikit.Fault } {
     let tab: u64 = record.find("\t") ?? std.u64.MAX
     if tab == std.u64.MAX { fail exit_fault(UNPARSABLE_ENTRY) }
     let head_text: str = record[..tab].clone()
@@ -100,7 +100,7 @@ priv fn is_supported_mode(mode: str) -> bool {
 }
 
 /// The repository root as Git names it from `dir`.
-priv fn repository_root(dir: str) -> str needs { std.sys.Process, std.sys.Fs, Child } fails { Fault } {
+priv fn repository_root(dir: str) -> str needs { std.sys.Process, std.sys.Fs, Child } fails { clikit.Fault } {
     std.path.normalize(js_trim(git_out(dir, ["rev-parse", "--show-toplevel"])?))
 }
 
@@ -112,7 +112,7 @@ priv fn base_name(path: str) -> str {
 }
 
 /// `path` with its directory resolved through symbolic links, as far up as the directories exist.
-priv fn physical_path(path: str) -> str needs { std.sys.Fs } fails { Fault } {
+priv fn physical_path(path: str) -> str needs { std.sys.Fs } fails { clikit.Fault } {
     let parent: str = std.path.parent(path) ?? path
     if parent == path || parent.is_empty() { return path.clone() }
     let resolved = try std.sys.Fs.resolve(parent)
@@ -127,15 +127,15 @@ priv fn physical_path(path: str) -> str needs { std.sys.Fs } fails { Fault } {
 }
 
 /// `path` relative to the repository root with `/` separators, refusing one outside it.
-priv fn metadata_git_path(root: str, path: str) -> str needs { std.sys.Fs } fails { Fault } {
+priv fn metadata_git_path(root: str, path: str) -> str needs { std.sys.Fs } fails { clikit.Fault } {
     let relative = std.path.relative(root, physical_path(under_root(root, path))?)
     if relative.is_empty() || relative == "." || is_escaping_path(relative) {
-        fail fault(EXIT_TAG, "Release metadata path is outside the repository: $path", OUTSIDE_HINT)
+        fail clikit.fault(EXIT_TAG, "Release metadata path is outside the repository: $path", OUTSIDE_HINT)
     }
     relative
 }
 
-priv fn lstat_if_exists(path: str) -> Option<std.sys.Stat> needs { std.sys.Fs } fails { Fault } {
+priv fn lstat_if_exists(path: str) -> Option<std.sys.Stat> needs { std.sys.Fs } fails { clikit.Fault } {
     let r = try std.sys.Fs.lstat(path)
     match r {
         .Ok(st) => .Some(st),
@@ -148,7 +148,7 @@ priv fn lstat_if_exists(path: str) -> Option<std.sys.Stat> needs { std.sys.Fs } 
 
 /// The absolute path of the repository path `path`, refusing one that escapes the repository or
 /// whose existing parents are not plain directories.
-priv fn source_path(root: str, path: str) -> str needs { std.sys.Fs } fails { Fault } {
+priv fn source_path(root: str, path: str) -> str needs { std.sys.Fs } fails { clikit.Fault } {
     let parts: Vec<str> = path.split("/")
     for p in parts {
         if p.is_empty() || p == "." || p == ".." { fail exit_fault("Release source path escapes the repository: $path") }
@@ -191,7 +191,7 @@ priv fn hash_open_file(fd: std.os.Fd) -> Option<(str, str)> needs { std.sys.Fs }
 }
 
 /// The hex SHA-256 of a regular file read without following a link, then its Git mode.
-priv fn regular_file_hash(path: str, shown: str) -> (str, str) needs { std.sys.Fs } fails { Fault } {
+priv fn regular_file_hash(path: str, shown: str) -> (str, str) needs { std.sys.Fs } fails { clikit.Fault } {
     let opened = try std.sys.Fs.open(path, .ReadNonBlockNoFollow)
     let fd: std.os.Fd = match opened {
         .Ok(fd) => fd,
@@ -213,7 +213,7 @@ priv fn regular_file_hash(path: str, shown: str) -> (str, str) needs { std.sys.F
 }
 
 /// The tracked and untracked paths of the release source outside the metadata, sorted by path.
-priv fn list_source_entries(root: str, metadata: [str]) -> Vec<SourceEntry> needs { std.sys.Process, std.sys.Fs, Child } fails { Fault } {
+priv fn list_source_entries(root: str, metadata: [str]) -> Vec<SourceEntry> needs { std.sys.Process, std.sys.Fs, Child } fails { clikit.Fault } {
     let index = null_records(git_bytes(root, ["ls-files", "--stage", "-z", "--cached"])?)?
     let untracked = null_records(git_bytes(root, ["ls-files", "-z", "--others", "--exclude-standard"])?)?
     let entries: Vec<SourceEntry> = []
@@ -239,7 +239,7 @@ priv fn list_source_entries(root: str, metadata: [str]) -> Vec<SourceEntry> need
 /// The SHA-256 of everything a release is built from: every tracked and untracked path outside
 /// the release metadata with its content, link target or submodule commit, as hex. `dir` is
 /// where Git is asked for the repository root.
-priv fn hash_release_source(dir: str, metadata: [str]) -> str needs { std.sys.Process, std.sys.Fs, Child } fails { Fault } {
+priv fn hash_release_source(dir: str, metadata: [str]) -> str needs { std.sys.Process, std.sys.Fs, Child } fails { clikit.Fault } {
     let root = repository_root(dir)?
     let git_paths: Vec<str> = []
     for m in metadata {
@@ -277,19 +277,19 @@ priv fn hash_release_source(dir: str, metadata: [str]) -> str needs { std.sys.Pr
     hex_digest(h.finish())
 }
 
-priv fn link_target(path: str, shown: str) -> str needs { std.sys.Fs } fails { Fault } {
+priv fn link_target(path: str, shown: str) -> str needs { std.sys.Fs } fails { clikit.Fault } {
     std.sys.Fs.read_link(path) catch {
         std.sys.IoError { kind, .. } => fail exit_fault("Failed to read the link $shown: ${kind.message()}"),
     }
 }
 
-priv fn link_hash(path: str, shown: str) -> str needs { std.sys.Fs } fails { Fault } {
+priv fn link_hash(path: str, shown: str) -> str needs { std.sys.Fs } fails { clikit.Fault } {
     hex_digest(std.crypto.sha256(std.bytes.of_str(link_target(path, shown)?).view_of()))
 }
 
 /// The commit of the checked-out submodule at `absolute`, refusing one that is not the
 /// repository's initialised submodule, is dirty or is not at the recorded commit.
-priv fn gitlink_object_id(root: str, absolute: str, entry: SourceEntry) -> str needs { std.sys.Process, std.sys.Fs, Child } fails { Fault } {
+priv fn gitlink_object_id(root: str, absolute: str, entry: SourceEntry) -> str needs { std.sys.Process, std.sys.Fs, Child } fails { clikit.Fault } {
     let path = entry.path
     let recorded = entry.object_id
     let not_initialised = exit_fault("Release source gitlink is not initialized: $path")
@@ -305,19 +305,19 @@ priv fn gitlink_object_id(root: str, absolute: str, entry: SourceEntry) -> str n
     }
     let status = git_bytes(absolute, ["status", "--porcelain=v1", "-z", "--untracked-files=all", "--ignore-submodules=none"])?
     if !status.is_empty() {
-        fail fault(EXIT_TAG, "Release source gitlink is dirty: $path", "Commit or discard submodule changes before releasing")
+        fail clikit.fault(EXIT_TAG, "Release source gitlink is dirty: $path", "Commit or discard submodule changes before releasing")
     }
     let head = js_trim(git_out(absolute, ["rev-parse", "--verify", "HEAD"])?)
     if !is_object_id(head) { fail exit_fault("Release source gitlink has an invalid object ID: $path") }
     if head != recorded {
-        fail fault(EXIT_TAG, "Release source gitlink does not match the recorded commit: $path", "Check out the submodule commit recorded by the repository before releasing")
+        fail clikit.fault(EXIT_TAG, "Release source gitlink does not match the recorded commit: $path", "Check out the submodule commit recorded by the repository before releasing")
     }
     recorded.clone()
 }
 
 /// Refuses a checkout whose working tree differs from its Git index, as `validateReleaseCheckout`
 /// does, starting from the repository that holds `dir`.
-priv fn validate_release_checkout(dir: str) needs { std.sys.Process, std.sys.Fs, Child } fails { Fault } {
+priv fn validate_release_checkout(dir: str) needs { std.sys.Process, std.sys.Fs, Child } fails { clikit.Fault } {
     validate_repository_checkout(repository_root(dir)?)?
 }
 
@@ -345,7 +345,7 @@ priv fn quote_stdin_path(path: str) -> str {
 }
 
 /// The Git object ids of the working-tree files `paths`, from one `git hash-object` call.
-priv fn hash_working_tree_files(root: str, paths: [str]) -> Vec<str> needs { std.sys.Process, std.sys.Fs, Child } fails { Fault } {
+priv fn hash_working_tree_files(root: str, paths: [str]) -> Vec<str> needs { std.sys.Process, std.sys.Fs, Child } fails { clikit.Fault } {
     if paths.is_empty() { return [] }
     let quoted: Vec<str> = []
     for p in paths {
@@ -355,19 +355,19 @@ priv fn hash_working_tree_files(root: str, paths: [str]) -> Vec<str> needs { std
     let failed = "Unable to hash release source files in $root"
     let command = "git hash-object --stdin-paths"
     let child = std.sys.spawn_stdin(cmd) catch {
-        std.sys.IoError { kind, .. } => fail Fault { tag: GIT_TAG, message: "Could not run $command: ${kind.message()}", hint: "Install git and make sure it is on PATH", causes: [kind.message()] },
+        std.sys.IoError { kind, .. } => fail clikit.Fault { tag: GIT_TAG, message: "Could not run $command: ${kind.message()}", hint: "Install git and make sure it is on PATH", causes: [kind.message()] },
     }
     let wrote = try child.write_all(std.bytes.of_str("${join(quoted, "\n")}\n"))
     child.close_stdin()
     let out: std.sys.Output = std.sys.PipeChild.close(move child) catch {
-        std.sys.IoError { kind, .. } => fail Fault { tag: GIT_TAG, message: "$command failed in $root: ${kind.message()}", causes: [kind.message()] },
+        std.sys.IoError { kind, .. } => fail clikit.Fault { tag: GIT_TAG, message: "$command failed in $root: ${kind.message()}", causes: [kind.message()] },
     }
     if exit_code(out.status) != 0 {
         let detail = js_trim(out.stderr)
-        fail Fault { tag: GIT_TAG, message: "$command failed in $root: $detail", causes: [detail] }
+        fail clikit.Fault { tag: GIT_TAG, message: "$command failed in $root: $detail", causes: [detail] }
     }
     if wrote is .Err(e) {
-        fail Fault { tag: GIT_TAG, message: "$command failed in $root: ${e.kind.message()}", causes: [e.kind.message()] }
+        fail clikit.Fault { tag: GIT_TAG, message: "$command failed in $root: ${e.kind.message()}", causes: [e.kind.message()] }
     }
     let ids: Vec<str> = []
     for line in out.stdout.split("\n") {
@@ -377,7 +377,7 @@ priv fn hash_working_tree_files(root: str, paths: [str]) -> Vec<str> needs { std
     ids
 }
 
-priv fn index_flags(root: str) -> std.Map<str, str> needs { std.sys.Process, std.sys.Fs, Child } fails { Fault } {
+priv fn index_flags(root: str) -> std.Map<str, str> needs { std.sys.Process, std.sys.Fs, Child } fails { clikit.Fault } {
     let flags: std.Map<str, str> = std.Map.new()
     for record in null_records(git_bytes(root, ["ls-files", "-v", "-z", "--cached"])?)? {
         if record.len() < 3 || record.byte(1) != 32 { fail exit_fault("Unable to parse Git index flags while validating release source") }
@@ -388,7 +388,7 @@ priv fn index_flags(root: str) -> std.Map<str, str> needs { std.sys.Process, std
     flags
 }
 
-priv fn validate_repository_checkout(root: str) needs { std.sys.Process, std.sys.Fs, Child } fails { Fault } {
+priv fn validate_repository_checkout(root: str) needs { std.sys.Process, std.sys.Fs, Child } fails { clikit.Fault } {
     let index = null_records(git_bytes(root, ["ls-files", "--stage", "-z", "--cached"])?)?
     let flags = index_flags(root)?
     let paths: std.Set<str> = std.Set.new()

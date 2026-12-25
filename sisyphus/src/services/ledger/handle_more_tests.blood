@@ -9,7 +9,7 @@ priv fn ledger_lock_path(l: Ledger) -> str {
 /// The outcome of moving `l` to `local-ready`.
 priv fn phase_outcome(mut l: Ledger) -> str needs { std.sys.Fs, std.sys.Process, std.sys.Random, std.sys.Clock, Child } {
     try { set_phase(mut l, .LocalReady)?; "ok" } catch {
-        Fault { message, .. } => message.clone(),
+        clikit.Fault { message, .. } => message.clone(),
         LedgerConflict { message } => "conflict: $message",
     }
 }
@@ -17,7 +17,7 @@ priv fn phase_outcome(mut l: Ledger) -> str needs { std.sys.Fs, std.sys.Process,
 /// The outcome of removing `l`.
 priv fn remove_outcome(mut l: Ledger) -> str needs { std.sys.Fs, std.sys.Process, std.sys.Random, std.sys.Clock, Child } {
     try { remove_ledger(mut l)?; "ok" } catch {
-        Fault { message, .. } => message.clone(),
+        clikit.Fault { message, .. } => message.clone(),
         LedgerConflict { message } => "conflict: $message",
     }
 }
@@ -25,14 +25,14 @@ priv fn remove_outcome(mut l: Ledger) -> str needs { std.sys.Fs, std.sys.Process
 /// The outcome of completing `l`, with the history path on success.
 priv fn complete_outcome(mut l: Ledger) -> str needs { std.sys.Fs, std.sys.Process, std.sys.Random, std.sys.Clock, Child } {
     try { "ok ${complete(mut l)?}" } catch {
-        Fault { message, .. } => message.clone(),
+        clikit.Fault { message, .. } => message.clone(),
         LedgerConflict { message } => "conflict: $message",
     }
 }
 
 priv fn create_outcome(input: LedgerInput, root: str, own: OwnProcess) -> str needs { std.sys.Fs, std.sys.Process, std.sys.Random, std.sys.Clock, Child } {
     try { let _ = create_ledger(input, root, own)?; "ok" } catch {
-        Fault { message, .. } => message.clone(),
+        clikit.Fault { message, .. } => message.clone(),
         LedgerConflict { message } => "conflict: $message",
     }
 }
@@ -89,7 +89,7 @@ test "ledger: claims an unverified ledger without checking its files and refuses
             std.sys.Fs.remove("$root/$LEDGER_PKG_FILE")?
             let unverified = active_ledger(root, own, false)?
             let claimed: str = try { claim(mut unverified)?; "ok" } catch {
-                Fault { message, .. } => message.clone(),
+                clikit.Fault { message, .. } => message.clone(),
                 LedgerConflict { message } => "conflict: $message",
             }
             assert claimed == "ok"
@@ -100,7 +100,7 @@ test "ledger: claims an unverified ledger without checking its files and refuses
             rewound.updated_at = l.value.updated_at.clone()
             assert ledger_text(rewound) == ledger_text(l.value)
             let again: str = try { claim(mut stale)?; "ok" } catch {
-                Fault { message, .. } => message.clone(),
+                clikit.Fault { message, .. } => message.clone(),
                 LedgerConflict { message } => "conflict: $message",
             }
             assert again == "conflict: Active release ledger changed in another process"
@@ -127,7 +127,7 @@ test "ledger: moves completed state to history and keeps durable artifacts" {
                 mark_tags_ready(mut l)?
                 "ok"
             } catch {
-                Fault { message, .. } => message.clone(),
+                clikit.Fault { message, .. } => message.clone(),
                 LedgerConflict { message } => message.clone(),
             }
             assert ready == "ok"
@@ -136,7 +136,7 @@ test "ledger: moves completed state to history and keeps durable artifacts" {
             let history = history_path(l.paths, l.value.id)?
             assert outcome == "ok $history"
             assert !(std.sys.Fs.exists(ledger_active_path(l))?) && !l.active
-            let archived = doc_of(file_text(history))
+            let archived = clikit.doc_of(file_text(history))
             assert str_field(archived, "phase") == "completed" && str_field(archived, "id") == l.value.id
             assert file_text(history).ends_with("}\n") && std.sys.Fs.exists(artifact)?
             assert load_outcome(root, own, true) == "none"
@@ -196,7 +196,7 @@ test "ledger: refuses to start again a release that either implementation comple
 }
 
 /// A repository with four public packages and a ledger publishing them all to npm.
-priv fn four_package_ledger(dir: str, own: OwnProcess) -> Ledger needs { std.sys.Fs, std.sys.Process, std.sys.Random, std.sys.Clock, Child } fails { Fault, std.sys.IoError } {
+priv fn four_package_ledger(dir: str, own: OwnProcess) -> Ledger needs { std.sys.Fs, std.sys.Process, std.sys.Random, std.sys.Clock, Child } fails { clikit.Fault, std.sys.IoError } {
     let packages: Vec<LedgerPackage> = []
     for i in 0..LEDGER_PACKAGE_COUNT {
         put("$dir/packages/pkg-$i/package.json", "{\"name\":\"@fixture/pkg-$i\",\"version\":\"1.0.0\"}\n")?
@@ -211,7 +211,7 @@ priv fn four_package_ledger(dir: str, own: OwnProcess) -> Ledger needs { std.sys
     for i in 0..LEDGER_PACKAGE_COUNT {
         put("$dir/artifact-$i.tgz", "artifact $i")?
         let r: Option<Artifact> = try set_artifact(mut l, "@fixture/pkg-$i", "$dir/artifact-$i.tgz")
-        if r.is_none() { fail fault("Error", "Could not record artifact $i", "") }
+        if r.is_none() { fail clikit.fault("Error", "Could not record artifact $i", "") }
     }
     l
 }
@@ -282,7 +282,7 @@ test "ledger: refuses writes and removal while the write lock owner is live, and
             assert !(std.sys.Fs.exists(lock)?)
             plant_lock(lock, metadata_of(own.pid, own.hostname, "ps:stale-process-identity"))?
             let tree: str = try { set_expected_release_tree(mut l, TREE_B)?; "ok" } catch {
-                Fault { message, .. } => message.clone(),
+                clikit.Fault { message, .. } => message.clone(),
                 LedgerConflict { message } => message.clone(),
             }
             assert tree == "ok" && !(std.sys.Fs.exists(lock)?)
@@ -325,7 +325,7 @@ test "ledger: fails closed without deleting an interrupted recovery, malformed o
 
 /// What parsing the ledger text `text` gives: `ok` or the failure message.
 priv fn parse_outcome(text: str, root: str) -> str {
-    let r = try parse_ledger_data(doc_of(text), root)
+    let r = try parse_ledger_data(clikit.doc_of(text), root)
     match r {
         .Ok(_) => "ok",
         .Err(f) => f.message.clone(),
