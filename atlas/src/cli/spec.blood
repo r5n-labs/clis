@@ -1,0 +1,134 @@
+namespace atlas
+
+pub const NAME: str = "atlas"
+pub const VERSION: str = "0.9.0"
+pub const DESCRIPTION: str = "Profile-based env composition for apps and environments"
+
+@derive(cli.Command, Copy)
+pub struct Globals {
+    @cli.Command(short: "j", help: "Write one JSON document to stdout")
+    pub json: bool,
+}
+
+@derive(cli.Command)
+pub enum Cmd {
+    @cli.Command(help: "Create an Atlas config")
+    Init {
+        @cli.Command(short: "g", help: "Write ~/.atlas/config.json")
+        global: bool,
+    },
+    @cli.Command(help: "List Atlas profiles, or show one profile and its source")
+    Profiles {
+        @cli.Command(value_name: "DIR", help: "Working directory override")
+        cwd: Option<str>,
+        @cli.Command(positional: true, value_name: "PROFILE", help: "Profile to show; omit it to list every profile")
+        profile: Option<str>,
+    },
+    @cli.Command(help: "Export resolved Atlas env to a dotenv file or stdout")
+    Export {
+        @cli.Command(value_name: "DIR", help: "Working directory override")
+        cwd: Option<str>,
+        @cli.Command(short: "f", help: "Overwrite an existing file")
+        force: bool,
+        @cli.Command(short: "o", value_name: "PATH", help: "Output .env path, or - to print the body to stdout")
+        out: Option<str>,
+        @cli.Command(short: "p", value_name: "NAMES", help: "Comma-separated profiles to apply")
+        profile: Option<str>,
+    },
+    @cli.Command(help: "Run a command with resolved Atlas env; Atlas options go before the command")
+    Run {
+        @cli.Command(value_name: "DIR", help: "Working directory override")
+        cwd: Option<str>,
+        @cli.Command(short: "p", value_name: "NAMES", help: "Comma-separated profiles to apply")
+        profile: Option<str>,
+        @cli.Command(positional: true, trailing_var_arg: true, allow_hyphen_values: true, value_name: "COMMAND", help: "Command and its arguments, passed on unchanged")
+        command: Vec<str>,
+    },
+}
+
+/// Profile-based env composition for apps and environments
+@derive(cli.Command)
+pub struct Cli {
+    pub global: Globals,
+    pub cmd: Cmd,
+}
+
+/// The parser's description of the command line.
+pub fn spec() -> cli.Spec {
+    cli.with_after_help(cli.with_version(cli.describe<Cli>(NAME), VERSION), clikit.exit_codes_text(info()))
+}
+
+/// Atlas's exit codes and what each means, for help and `--help --json`.
+pub fn exit_codes() -> Vec<(str, str)> {
+    [
+        ("0", "success"),
+        ("1", "failure"),
+        ("2", "usage error"),
+        ("126", "run: the command is not executable"),
+        ("127", "run: the command was not found"),
+        ("other", "run: the command's own exit code, or 128 plus the signal that ended it"),
+    ]
+}
+
+priv fn cwd_doc() -> clikit.OptionDoc {
+    clikit.OptionDoc { flag: "--cwd", value: "DIR", description: "Working directory override" }
+}
+
+priv fn profile_doc() -> clikit.OptionDoc {
+    clikit.OptionDoc { flag: "--profile", short: "-p", value: "NAMES", description: "Comma-separated profiles to apply" }
+}
+
+/// Every command, in the order help lists them.
+pub fn command_docs() -> Vec<clikit.CommandDoc> {
+    [
+        clikit.CommandDoc {
+            name: "init",
+            description: "Create an Atlas config",
+            options: [clikit.OptionDoc { flag: "--global", short: "-g", description: "Write ~/.atlas/config.json" }],
+        },
+        clikit.CommandDoc {
+            name: "profiles",
+            description: "List Atlas profiles, or show one profile and its source",
+            options: [cwd_doc()],
+            positionals: [("PROFILE", "Profile to show; omit it to list every profile")],
+        },
+        clikit.CommandDoc {
+            name: "export",
+            description: "Export resolved Atlas env to a dotenv file or stdout",
+            options: [
+                cwd_doc(),
+                clikit.OptionDoc { flag: "--force", short: "-f", description: "Overwrite an existing file" },
+                clikit.OptionDoc { flag: "--out", short: "-o", value: "PATH", description: "Output .env path, or - to print the body to stdout" },
+                profile_doc(),
+            ],
+        },
+        clikit.CommandDoc {
+            name: "run",
+            description: "Run a command with resolved Atlas env; Atlas options go before the command",
+            json: false,
+            options: [cwd_doc(), profile_doc()],
+            positionals: [("COMMAND", "Command and its arguments, passed on unchanged")],
+        },
+    ]
+}
+
+/// The retired command paths and the commands that replace them.
+pub fn retired_paths() -> Vec<(str, str)> {
+    [("profiles list", "atlas profiles"), ("profiles show", "atlas profiles <profile>")]
+}
+
+/// The command whose operands, from the first on, belong to the program it starts.
+pub const RUN_COMMAND: str = "run"
+
+/// Atlas as the clikit shell sees it.
+pub fn info() -> clikit.Info {
+    clikit.Info {
+        name: NAME.clone(),
+        version: VERSION.clone(),
+        description: DESCRIPTION.clone(),
+        commands: command_docs(),
+        exit_codes: exit_codes(),
+        retired: retired_paths(),
+        passthrough: RUN_COMMAND.clone(),
+    }
+}

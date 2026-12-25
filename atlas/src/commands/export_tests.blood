@@ -1,0 +1,190 @@
+namespace atlas
+
+priv const EXPORT_CONFIG: str = "{\"defaults\":{\"profiles\":[\"base\"],\"exportFile\":\"out/.env.local\"},\"profiles\":{\"base\":{\"vars\":{\"B\":\"two words\",\"A\":\"1\"}},\"dev\":{\"vars\":{\"A\":\"dev\",\"SECRET_VALUE\":\"s3cr3t\"}},\"bad\":{\"vars\":{\"Q\":\"line\\n\\\"quoted\\\"\"}}}}"
+priv const BASE_BODY: str = "A=1\nB=two words\n"
+
+/// `std.sys.Fs` whose `remove` always fails, to show what a stuck temporary file leaves behind.
+priv layer RefuseRemove: std.sys.Fs needs { std.sys.Fs } {
+    fn remove(path: str) fails { std.sys.IoError } {
+        fail std.sys.IoError { kind: .Denied, path: path.clone() }
+    }
+    ..
+}
+
+priv fn leftovers(dir: str) -> u64 needs { std.sys.Fs } fails { std.sys.IoError } {
+    let n: u64 = 0
+    for entry in std.sys.Fs.list(dir)? {
+        if entry.name.ends_with(".tmp") { n += 1 }
+    }
+    n
+}
+
+test "export: writes the default export file of the project root with mode 0600" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("atlas-export")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let root = t.path()
+        let home = t.join("home")?
+        std.sys.Fs.make_dir_all(home)?
+        put(std.path.join(root, ".atlas/config.json"), EXPORT_CONFIG)?
+        std.sys.Fs.make_dir_all(std.path.join(root, "src"))?
+        let ran = spawn_atlas(std.path.join(root, "src"), home, ["export"], [])?
+        let path = std.path.join(root, "out/.env.local")
+        assert ran.code == 0
+        assert ran.out == "Wrote $path using base\n"
+        assert std.sys.Fs.read_text(path)? == BASE_BODY
+        assert clikit.mode_bits(path)? == 0o600
+        assert leftovers(std.path.join(root, "out"))? == 0
+    }
+}
+
+test "export: replaces with --force at mode 0600, and of two concurrent exports one wins" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("atlas-export")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let root = t.path()
+        let home = t.join("home")?
+        std.sys.Fs.make_dir_all(home)?
+        put(std.path.join(root, ".atlas/config.json"), EXPORT_CONFIG)?
+        let path = std.path.join(root, "x.env")
+        put(path, "OLD=1\n")?
+        let refused = spawn_atlas(root, home, ["export", "--out", "x.env"], [])?
+        assert refused.code == 1
+        assert refused.err.contains("Output file already exists: $path")
+        assert refused.err.contains("hint: Use --force to overwrite it")
+        assert std.sys.Fs.read_text(path)? == "OLD=1\n"
+        let target = std.path.join(root, "target.env")
+        put(target, "TARGET=1\n")?
+        let link = std.path.join(root, "link.env")
+        std.sys.Fs.symlink(target, link)?
+        let link_refused = spawn_atlas(root, home, ["export", "--out", "link.env"], [])?
+        assert link_refused.code == 1
+        let forced = spawn_atlas(root, home, ["export", "--out", "link.env", "--force", "-p", "dev"], [])?
+        assert forced.code == 0
+        assert std.sys.Fs.read_text(target)? == "TARGET=1\n"
+        assert std.sys.Fs.stat(link)?.kind is .File
+        assert clikit.mode_bits(link)? == 0o600
+        let first = std.sys.spawn_io(race_command(root, home), std.sys.SpawnOptions.piped())?
+        let second = match (try std.sys.spawn_io(race_command(root, home), std.sys.SpawnOptions.piped())) {
+            .Ok(child) => child,
+            .Err(e) => {
+                std.sys.IoChild.abort(move first)
+                fail e
+            },
+        }
+        let a: Option<std.sys.Exit> = (try std.sys.IoChild.wait(move first)).ok()
+        let b: Option<std.sys.Exit> = (try std.sys.IoChild.wait(move second)).ok()
+        let wins: u64 = (if a is .Some(.Code { code: 0 }) { 1 } else { 0 }) + (if b is .Some(.Code { code: 0 }) { 1 } else { 0 })
+        assert wins == 1
+        assert leftovers(root)? == 0
+    }
+}
+
+priv fn race_command(root: str, home: str) -> std.sys.Command needs { std.sys.Env } {
+    let cmd = std.sys.command(atlas_bin())
+    cmd.args.push("export")
+    cmd.args.push("--out")
+    cmd.args.push("race.env")
+    cmd.cwd = root.clone()
+    cmd.env = .Some(["HOME=$home", "PATH=/usr/bin:/bin"])
+    cmd
+}
+
+priv fn run_export_mem(args: [str]) -> clikit.Ran needs { std.sys.Fs } {
+    run_mem(MEM_WORK, args)
+}
+
+test "export: resolves --out against the working directory and expands ~" {
+    provide { std.sys.MemFs } {
+        put(PROJECT_CONFIG, EXPORT_CONFIG)?
+        std.sys.Fs.make_dir_all("/work/app/sub")?
+        let relative = run_mem("/work/app/sub", ["export", "-o", "here.env", "--json"])
+        assert relative.code == 0
+        let doc = clikit.doc_of(relative.out)
+        assert clikit.str_at(doc, "path") == "/work/app/sub/here.env"
+        assert clikit.strings_at(doc, "profiles") == ["base"]
+        assert clikit.strings_at(doc, "keys") == ["A", "B"]
+        assert !relative.out.contains("two words")
+        let with_cwd = run_mem("/", ["export", "--cwd", "/work/app/sub", "--out", "cwd.env"])
+        assert with_cwd.code == 0
+        assert std.sys.Fs.exists("/work/app/sub/cwd.env")?
+        let home = run_export_mem(["export", "--out", "~/home.env", "-p", "dev"])
+        assert home.code == 0
+        assert std.sys.Fs.read_text("/home/ada/home.env")? == "A=dev\nB=two words\nSECRET_VALUE=s3cr3t\n"
+        let dash = run_export_mem(["export", "--out", "./-"])
+        assert dash.code == 0
+        assert std.sys.Fs.read_text("/work/app/-")? == BASE_BODY
+    }
+}
+
+test "export: --out - writes only the body to stdout" {
+    provide { std.sys.MemFs } {
+        put(PROJECT_CONFIG, EXPORT_CONFIG)?
+        let cases: Vec<Vec<str>> = [["export", "--out", "-"], ["export", "--out=-"], ["export", "-o", "-"], ["export", "-o", "-", "--force"]]
+        for args in cases {
+            let ran = run_export_mem(args)
+            assert ran.code == 0
+            assert ran.out == BASE_BODY
+            assert ran.err == ""
+        }
+        assert !(std.sys.Fs.exists("/work/app/out/.env.local")?)
+        let json = run_export_mem(["export", "--out", "-", "--json"])
+        assert json.code == 2
+        assert clikit.error_field(json.out, "message") == "--out - cannot be combined with --json"
+    }
+}
+
+test "export: refuses a directory at the output path and reports write failures" {
+    provide { std.sys.MemFs } {
+        put(PROJECT_CONFIG, EXPORT_CONFIG)?
+        std.sys.Fs.make_dir_all("/work/app/dir.env")?
+        let dir = run_export_mem(["export", "--out", "dir.env", "--json"])
+        assert dir.code == 1
+        assert clikit.error_field(dir.out, "_tag") == "AtlasOutputNotFile"
+        assert clikit.error_field(dir.out, "message") == "Output path is not a regular file: /work/app/dir.env"
+        put("/work/app/file.txt", "x")?
+        let blocked = run_export_mem(["export", "--out", "file.txt/x.env", "--json"])
+        assert blocked.code == 1
+        assert clikit.error_field(blocked.out, "_tag") == "AtlasWriteFailed"
+        assert clikit.error_field(blocked.out, "hint") == "Check that /work/app/file.txt is a writable directory"
+    }
+}
+
+test "export: warns about a temporary file it cannot remove" {
+    provide { std.sys.MemFs } {
+        put(PROJECT_CONFIG, EXPORT_CONFIG)?
+        provide { RefuseRemove } {
+            let ran = run_export_mem(["export", "--out", "kept.env"])
+            assert ran.code == 0
+            assert ran.err.starts_with("warning: Could not remove temporary file /work/app/.kept.env.")
+            assert ran.err.contains("delete it once nothing holds it open")
+        }
+        assert leftovers(MEM_WORK)? == 1
+        assert std.sys.Fs.read_text("/work/app/kept.env")? == BASE_BODY
+    }
+}
+
+test "export: with nothing to apply it says where to start" {
+    provide { std.sys.MemFs } {
+        let none = run_export_mem(["export", "--json"])
+        assert none.code == 1
+        assert clikit.error_field(none.out, "_tag") == "AtlasNothingToExport"
+        assert clikit.error_field(none.out, "hint") == "Run 'atlas init' to create a config"
+        put(PROJECT_CONFIG, EMPTY_CONFIG)?
+        let empty = run_export_mem(["export", "--json"])
+        assert clikit.error_field(empty.out, "hint") == "Pass --profile <name>, or set defaults.profiles in $PROJECT_CONFIG"
+        assert !(std.sys.Fs.exists("/work/app/.env")?)
+    }
+}
+
+test "export: refuses a value it cannot write, naming only the key" {
+    provide { std.sys.MemFs } {
+        put(PROJECT_CONFIG, EXPORT_CONFIG)?
+        let ran = run_export_mem(["export", "-p", "bad", "--json"])
+        assert ran.code == 1
+        assert clikit.error_field(ran.out, "_tag") == "DotenvUnrepresentableValue"
+        assert clikit.error_field(ran.out, "message") == "Unrepresentable dotenv value for key Q"
+        assert !ran.out.contains("quoted") && !ran.err.contains("quoted")
+        assert !(std.sys.Fs.exists("/work/app/out/.env.local")?)
+    }
+}

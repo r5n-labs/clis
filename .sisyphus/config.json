@@ -82,7 +82,7 @@
       ],
       "versionFiles": [
         { "path": "atlas/package.blood", "pattern": "^\\s*version:\\s*\"([^\"]+)\"" },
-        { "path": "atlas/cli.blood", "pattern": "^pub const VERSION: str = \"([^\"]+)\"$" }
+        { "path": "atlas/src/cli/spec.blood", "pattern": "^pub const VERSION: str = \"([^\"]+)\"$" }
       ],
       "prebuilt": {
         "command": ["sh", "-c", "sh atlas/scripts/pack.sh --binaries \"$SIS_PREBUILT_DIR\""],

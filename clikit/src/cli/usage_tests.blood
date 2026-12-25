@@ -1,0 +1,56 @@
+namespace clikit
+
+test "clikit: usage errors are exit 2 UsageErrors whose hint is the command's usage" {
+    let f = toy_fault(["make", "--bogus"])
+    assert f.tag == USAGE_TAG && f.code == USAGE_CODE
+    assert f.hint.contains("Usage: toy make")
+}
+
+test "clikit: unknown options are named only when the CLI defines them" {
+    assert toy_fault(["make", "--bogus=secret"]).message == "Unknown option"
+    assert toy_fault(["make", "--profile", "x"]).message == "Unknown option --profile for make"
+    assert toy_fault(["exec", "--watch", "env"]).message == "Unknown option --watch for exec"
+    assert toy_fault(["exec", "--Secret", "env"]).message == "Unknown option"
+    assert toy_fault(["deploy"]).message == "Unknown command"
+}
+
+test "clikit: the parse errors the toy command line reaches have their own wording" {
+    assert toy_fault(["make", "extra"]).message == "make takes no more operands"
+    assert toy_fault(["make", "--force=yes"]).message == "--force takes no value"
+    assert toy_fault(["make", "--out"]).message == "--out needs a value"
+    assert toy_fault(["make", "-o", "a", "--out", "b"]).message == "--out was given more than once"
+    assert toy_fault(["make", "--name-tag"]).message == "--name-tag needs a value"
+    assert toy_fault([]).message == "Missing command"
+}
+
+test "clikit: every other parse error has its own wording, which quotes nothing typed" {
+    let s = toy_spec()
+    let .Some(make) = s.find_child(cli.ROOT_CMD, "make") else { assert false; return }
+    let .Some(force) = s.find_arg(make, "force") else { assert false; return }
+    let .Some(out) = s.find_arg(make, "out") else { assert false; return }
+    let cases: Vec<(cli.ParseError, str)> = [
+        (cli.ParseError.UnexpectedValue { cmd: make, flag: "--secret-flag", value: "secret-value" }, "An option takes no value"),
+        (cli.ParseError.MissingValue { cmd: make, flag: "--secret-flag" }, "An option needs a value"),
+        (cli.ParseError.InvalidValue { cmd: make, arg: out, flag: "--out", raw: "secret-value", expected: "a path", detail: "secret detail" }, "--out has an invalid value"),
+        (cli.ParseError.MissingRequired { cmd: make, args: [out] }, "make is missing a required argument"),
+        (cli.ParseError.Conflict { cmd: make, first: force, first_flag: "-f", second: out, second_flag: "--out=secret-value" }, "--force conflicts with --out"),
+        (cli.ParseError.MissingDependency { cmd: make, arg: out, flag: "--out=secret-value", required: force }, "--out needs --force"),
+        (cli.ParseError.Custom { cmd: make, message: "secret message" }, "Invalid command line"),
+    ]
+    for case in cases {
+        let f = parse_fault(toy_info(), s, case.0)
+        assert f.message == case.1
+        assert f.tag == USAGE_TAG && f.code == USAGE_CODE
+        assert f.hint.contains("Usage: toy make")
+        assert !f.message.contains("secret") && !f.hint.contains("secret")
+    }
+}
+
+test "clikit: usage errors never quote operands or values" {
+    let cases: Vec<Vec<str>> = [["make", "--bogus=secret-value"], ["make", "secret-operand"], ["make", "-fsecret"], ["exec", "--Secret=x", "env"]]
+    for args in cases {
+        let f = toy_fault(args)
+        assert f.tag == USAGE_TAG
+        assert !f.message.contains("secret") && !f.hint.contains("secret")
+    }
+}

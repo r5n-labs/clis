@@ -1,0 +1,15 @@
+namespace atlas
+
+/// The process groups a command leaves behind, signalled as a whole.
+pub service Groups default Groups.Live {
+    /// Sends `sig` to every process in group `pgid`.
+    fn signal(pgid: u32, sig: i32) fails { std.os.Errno };
+}
+
+/// Groups on the machine: `kill(-pgid, sig)`.
+pub layer Groups.Live: Groups needs { std.sys.ProcSys } {
+    fn signal(pgid: u32, sig: i32) fails { std.os.Errno } {
+        let target: i32 = 0 - pgid.to_i32()
+        let _ = std.sys.ProcSys.send_signal(target, sig)?
+    }
+}

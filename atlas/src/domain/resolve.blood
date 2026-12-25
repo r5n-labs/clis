@@ -1,0 +1,215 @@
+namespace atlas
+
+pub const DEFAULT_EXPORT_FILE: str = ".env"
+
+@derive(Copy, Eq)
+pub enum LayerKind {
+    Global,
+    Project,
+}
+
+/// `layer` as the reports name it.
+pub fn layer_name(layer: LayerKind) -> str {
+    match layer {
+        .Global => "global",
+        .Project => "project",
+    }
+}
+
+/// A profile with the config that defines it and the global config it overrides, if any.
+pub struct Entry {
+    pub name: str
+    pub profile: Profile
+    pub layer: LayerKind
+    pub path: str
+    pub root: str
+    pub shadows: Option<str> = .None
+}
+
+/// The global and project configs of a working directory, merged.
+pub struct Loaded {
+    pub found: Discovered
+    pub default_profiles: Vec<str> = []
+    pub export_file: Option<str> = .None
+    pub entries: Vec<Entry> = []
+}
+
+/// The variables a set of profiles resolves to, in the order they were applied.
+pub struct Resolved {
+    pub env: Map<str, str>
+    pub profiles: Vec<str>
+}
+
+/// The configs that apply to `cwd`, discovered, read and merged.
+pub fn load(cwd: str) -> Loaded needs { std.sys.Fs, std.sys.Env, clikit.Sys } fails { clikit.Fault } {
+    let home = absolute(home_dir()?, cwd)
+    let found = discover(cwd, home)?
+    let loaded = Loaded { found: found.clone() }
+    if found.global_path is .Some(path) {
+        merge(mut loaded, read_config(path)?, .Global, path, home)
+    }
+    if found.project_path is .Some(path) {
+        let root: str = found.project_root.clone() ?? cwd.clone()
+        merge(mut loaded, read_config(path)?, .Project, path, root)
+    }
+    loaded
+}
+
+priv fn merge(mut loaded: Loaded, move config: Config, layer: LayerKind, path: str, root: str) {
+    if config.default_profiles is .Some(names) {
+        for name in names {
+            loaded.default_profiles.push(name.clone())
+        }
+    }
+    if config.export_file is .Some(file) { loaded.export_file = .Some(file.clone()) }
+    for pair in config.profiles {
+        let name = pair.0.clone()
+        let entry = Entry { name: name.clone(), profile: pair.1.clone(), layer, path: path.clone(), root: root.clone() }
+        let index = loaded.entries.find_index { e => e.name == name }
+        if index is .Some(at) {
+            entry.shadows = .Some(loaded.entries[at].path.clone())
+            std.mem.replace(mut loaded.entries[at], entry)
+        } else {
+            loaded.entries.push(entry)
+        }
+    }
+}
+
+/// The entry of profile `name`, if a config defines it.
+pub fn find_entry(loaded: Loaded, name: str) -> Option<Entry> {
+    for entry in loaded.entries {
+        if entry.name == name { return .Some(entry.clone()) }
+    }
+    .None
+}
+
+/// The directory relative paths of `loaded` resolve against: the project root, or `cwd`.
+pub fn base_dir(loaded: Loaded) -> str {
+    loaded.found.project_root.clone() ?? loaded.found.cwd.clone()
+}
+
+/// The absolute path `atlas export` writes by default.
+pub fn export_file(loaded: Loaded) -> str {
+    let file: str = loaded.export_file.clone() ?? DEFAULT_EXPORT_FILE
+    expand_path(file, base_dir(loaded), loaded.found.home)
+}
+
+/// The fault for a profile no config defines.
+pub fn unknown_profile(name: str) -> clikit.Fault {
+    clikit.fault("AtlasUnknownProfile", "Unknown Atlas profile: $name", "Run 'atlas profiles'")
+}
+
+/// The default profiles of `loaded`, then `extra`, each applied once after what it extends.
+pub fn resolve_env(loaded: Loaded, extra: [str]) -> Resolved needs { std.sys.Fs, std.sys.Env } fails { clikit.Fault } {
+    let out = Resolved { env: Map.new(), profiles: [] }
+    for name in loaded.default_profiles {
+        apply_profile(loaded, name, [], mut out)?
+    }
+    for name in extra {
+        apply_profile(loaded, name, [], mut out)?
+    }
+    out
+}
+
+priv fn apply_profile(loaded: Loaded, name: str, stack: Vec<str>, mut out: Resolved) needs { std.sys.Fs, std.sys.Env } fails { clikit.Fault } {
+    if out.profiles.contains(name) { return }
+    let .Some(entry) = find_entry(loaded, name) else { fail unknown_profile(name) }
+    if stack.contains(name) {
+        let chain: Vec<str> = stack.clone()
+        chain.push(name.clone())
+        let last: str = stack.get_cloned(stack.len() - 1) ?? name.clone()
+        fail clikit.fault("AtlasProfileCycle", "Profile inheritance cycle: ${join(chain, " -> ")}", "Remove $name from the extends of $last")
+    }
+    if entry.profile.extends is .Some(parents) {
+        let next: Vec<str> = stack.clone()
+        next.push(name.clone())
+        for parent in parents {
+            apply_profile(loaded, parent, next, mut out)?
+        }
+    }
+    let home = loaded.found.home.clone()
+    if entry.profile.env_files is .Some(files) {
+        for file in files {
+            let path = expand_path(file, entry.root, home)
+            let values = read_env_file(path)?
+            assign(mut out.env, values, "env file $path")?
+        }
+    }
+    if entry.profile.vars is .Some(vars) {
+        let values: Map<str, str> = Map.new()
+        for pair in vars {
+            values.insert(pair.0.clone(), pair.1.clone())
+        }
+        assign(mut out.env, values, "the vars of profile $name")?
+    }
+    if entry.profile.secrets is .Some(secrets) {
+        for pair in secrets {
+            if resolve_secret(pair.0, pair.1, entry.root, home)? is .Some(value) {
+                let values: Map<str, str> = Map.new()
+                values.insert(pair.0.clone(), value)
+                assign(mut out.env, values, "the secrets of profile $name")?
+            }
+        }
+    }
+    out.profiles.push(name.clone())
+}
+
+priv fn assign(mut env: Map<str, str>, values: Map<str, str>, source: str) fails { clikit.Fault } {
+    for key in values.keys_view() {
+        let value: str = values.get_cloned(key) ?? ""
+        if value.contains("\0") {
+            fail clikit.fault("AtlasNulValue", "Value of $key from $source contains a NUL byte", "Environment values cannot hold NUL bytes; remove it from the source")
+        }
+        env.insert(key.clone(), value)
+    }
+}
+
+priv fn read_failed(description: str, e: std.sys.IoError) -> clikit.Fault {
+    clikit.io_fault("AtlasReadFailed", "Failed to read $description", "Check that the path is a readable file", e)
+}
+
+priv fn decode_utf8(move bytes: Vec<u8>, description: str) -> str fails { clikit.Fault } {
+    try { std.text.from_utf8(bytes)? } catch {
+        std.Malformed { .. } => fail clikit.fault("AtlasInvalidEncoding", "Failed to read $description: it is not valid UTF-8", "Save the file as UTF-8 text"),
+    }
+}
+
+/// The bytes at `path`, or `.None` when nothing is there.
+priv fn read_if_present(path: str, description: str) -> Option<Vec<u8>> needs { std.sys.Fs } fails { clikit.Fault } {
+    try { .Some(std.sys.Fs.read(path)?) } catch {
+        std.sys.IoError { kind, path: at } => {
+            if kind is .NotFound { return .None }
+            fail read_failed(description, std.sys.IoError { kind, path: at })
+        },
+    }
+}
+
+priv fn read_env_file(path: str) -> Map<str, str> needs { std.sys.Fs } fails { clikit.Fault } {
+    let description = "Atlas env file $path"
+    let .Some(bytes) = read_if_present(path, description)? else {
+        fail clikit.fault("AtlasEnvFileMissing", "Atlas env file not found: $path", "Create the file or remove it from the profile's envFiles")
+    }
+    let text = decode_utf8(bytes, description)?
+    try { parse_dotenv(text)? } catch {
+        DotenvSyntax { message } => fail clikit.fault("AtlasInvalidDotenv", "Invalid dotenv file $path: $message", "Fix the reported line in the env file"),
+    }
+}
+
+priv fn resolve_secret(key: str, secret: SecretRef, root: str, home: str) -> Option<str> needs { std.sys.Fs, std.sys.Env } fails { clikit.Fault } {
+    let optional: bool = secret.optional ?? false
+    if secret.env is .Some(name) {
+        if std.sys.Env.var(name) is .Some(value) { return .Some(value) }
+        if optional { return .None }
+        fail clikit.fault("AtlasMissingSecret", "Missing required secret $key: env $name is not set", "Set $name or mark the secret optional")
+    }
+    let file: str = secret.file.clone() ?? ""
+    let path = expand_path(file, root, home)
+    let description = "secret file $path for $key"
+    let .Some(bytes) = read_if_present(path, description)? else {
+        if optional { return .None }
+        fail clikit.fault("AtlasMissingSecret", "Missing required secret $key: file $path does not exist", "Create the file or mark the secret optional")
+    }
+    let text = decode_utf8(bytes, description)?
+    let keep: bool = secret.trim is .Some(false)
+    .Some(if keep { text } else { js_trim(text) })
+}

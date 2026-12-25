@@ -109,6 +109,7 @@ const CI_ACTIONS = [
 const BLOOD_JOB = "blood";
 const BLOOD_RUNNERS = ["macos-15", "ubuntu-24.04", "ubuntu-24.04-arm"];
 const BLOOD_COMMANDS = [
+  "sh clikit/scripts/test.sh",
   "sh atlas/scripts/test.sh",
   "sh atlas/scripts/launcher-test.sh",
   "sh atlas/scripts/build-release.sh",
@@ -913,11 +914,12 @@ describe("repository Blood job", () => {
     expect(Number.isInteger(bloodJob?.["timeout-minutes"])).toBe(true);
   });
 
-  test("installs Blood, then checks, tests, builds the release binary and dry-runs the npm packages in order", () => {
+  test("installs Blood, checks every member at the root, then tests clikit and atlas, builds the release binary and dry-runs the npm packages in order", () => {
     const install = bloodSteps.findIndex((step) => step.uses === BLOOD_ACTION);
-    const check = bloodSteps.findIndex((step) => step["working-directory"] === "atlas");
+    const check = bloodSteps.findIndex((step) => step.run?.includes("blood check"));
     expect(install).toBeGreaterThan(0);
     expect(check).toBeGreaterThan(install);
+    expect(bloodSteps[check]).not.toHaveProperty("working-directory");
     expect(bloodSteps[check]?.run?.split("\n").filter(Boolean)).toEqual(["blood check", "blood lint"]);
     const positions = BLOOD_COMMANDS.map((command) => bloodSteps.findIndex((step) => step.run?.includes(command)));
     expect(positions.every((position) => position > check)).toBe(true);

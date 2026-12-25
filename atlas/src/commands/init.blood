@@ -1,0 +1,33 @@
+namespace atlas
+
+/// The config `atlas init` writes.
+pub const DEFAULT_CONFIG: str = """
+    {
+      "defaults": {
+        "profiles": [],
+        "exportFile": ".env"
+      },
+      "profiles": {}
+    }
+    """
+
+/// `atlas init [--global]`.
+pub fn run_init(global: bool) -> clikit.Outcome needs { std.sys.Fs, std.sys.Env, std.sys.Random, std.sys.Stdio, clikit.Sys } fails { clikit.Fault } {
+    let home = home_dir()?
+    let root: str = if global { home.clone() } else {
+        try { clikit.Sys.cwd()? } catch {
+            std.sys.IoError { kind, path } => fail clikit.io_fault("AtlasNoWorkingDirectory", "Cannot read the working directory", "Run Atlas from a directory that still exists", std.sys.IoError { kind, path }),
+        }
+    }
+    let path = config_path_in(root)
+    let rerun: str = if global { "atlas init --global" } else { "atlas init" }
+    let hidden: Option<str> = if canonical(root) == canonical(home) { .None } else { nearest_project_config(root, home) }
+    let opts = WriteOptions { exists_hint: "Delete $path and run '$rerun' again to start from an empty config", label: "Atlas config" }
+    write_private(path, "$DEFAULT_CONFIG\n", opts)?
+    if hidden is .Some(ancestor) {
+        clikit.write_stderr("warning: Profiles in $ancestor are now hidden from $root down")
+    }
+    let doc = std.json.object()
+    doc.push("path", clikit.str_json(path))
+    clikit.Outcome { doc: doc.finish(), text: "Created $path" }
+}

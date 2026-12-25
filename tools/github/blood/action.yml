@@ -1,9 +1,9 @@
 name: Setup Blood
-description: Install the Blood toolchain pinned in a Blood package file, checked against its committed SHA-256
+description: Install the Blood toolchain pinned in workspace.blood, or in the Blood file given, checked against its committed SHA-256
 inputs:
   package:
-    description: The package.blood file whose toolchain to install
-    default: atlas/package.blood
+    description: The workspace.blood or package.blood file whose toolchain to install; a package that pins none takes the pin of the nearest workspace.blood above it
+    default: workspace.blood
   cache:
     description: Restore and save ~/.blood with actions/cache; pass false to install from the release archive
     default: "true"
@@ -21,8 +21,19 @@ runs:
       env:
         BLOOD_PACKAGE: ${{ inputs.package }}
       run: |
-        version="$(sed -n 's/^ *toolchain: *"\(.*\)" *$/\1/p' "$BLOOD_PACKAGE")"
-        [ -n "$version" ] || { echo "::error::$BLOOD_PACKAGE pins no toolchain"; exit 1; }
+        pinned() { sed -n 's/^ *toolchain: *"\(.*\)" *$/\1/p' "$1"; }
+        version="$(pinned "$BLOOD_PACKAGE")"
+        dir="$(dirname "$BLOOD_PACKAGE")"
+        while [ -z "$version" ]; do
+          if [ -f "$dir/workspace.blood" ]; then
+            version="$(pinned "$dir/workspace.blood")"
+            break
+          fi
+          parent="$(dirname "$dir")"
+          [ "$parent" != "$dir" ] || break
+          dir="$parent"
+        done
+        [ -n "$version" ] || { echo "::error::$BLOOD_PACKAGE pins no toolchain, and no workspace.blood above it does"; exit 1; }
         echo "version=$version" >> "$GITHUB_OUTPUT"
 
     - name: Restore the Blood toolchain

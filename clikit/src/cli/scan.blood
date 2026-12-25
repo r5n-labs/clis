@@ -1,0 +1,76 @@
+namespace clikit
+
+/// What a look at the raw words finds before parsing: JSON mode, the operands before any `--`.
+pub struct Scan {
+    pub json: bool = false
+    pub operands: Vec<str> = []
+}
+
+/// Whether `word`, a whole long option such as `--out`, takes the next word as its value in `command`.
+priv fn long_takes_value(info: Info, command: str, word: str) -> bool {
+    for doc in info.commands {
+        if doc.name != command { continue }
+        for o in doc.options {
+            if o.flag == word { return !o.value.is_empty() }
+        }
+    }
+    false
+}
+
+/// Whether the short option `letter` takes a value in `command`.
+priv fn short_takes_value(info: Info, command: str, letter: u8) -> bool {
+    for doc in info.commands {
+        if doc.name != command { continue }
+        for o in doc.options {
+            if o.short.len() == 2 && o.short.byte(1) == letter { return !o.value.is_empty() }
+        }
+    }
+    false
+}
+
+/// Reads `args` the way the parser will: options up to `--`, the value an option of the command
+/// takes, and short clusters such as `-fj`, where an option that takes a value takes the rest of
+/// the cluster. The operands of the passthrough command stop the scan.
+pub fn scan(info: Info, args: [str]) -> Scan {
+    let found = Scan {}
+    loop (i: u64 = 0) {
+        if i >= args.len() { break }
+        let word = args[i].clone()
+        if word == "--" { break }
+        let command: str = if found.operands.is_empty() { "" } else { found.operands[0].clone() }
+        if word.starts_with("--") {
+            if word == "--json" { found.json = true }
+            continue(if long_takes_value(info, command, word) { i + 2 } else { i + 1 })
+        }
+        if word.starts_with("-") && word.len() > 1 {
+            let skip_next = loop (at: u64 = 1) {
+                if at >= word.len() { break false }
+                let b = word.byte(at)
+                if b == 'j' { found.json = true }
+                if short_takes_value(info, command, b) { break at + 1 == word.len() }
+                continue(at + 1)
+            }
+            continue(if skip_next { i + 2 } else { i + 1 })
+        }
+        found.operands.push(word)
+        if is_passthrough(info, command) { break }
+        continue(i + 1)
+    }
+    found
+}
+
+/// The retired path the first two operands name, with its replacement.
+pub fn retired_match(info: Info, found: Scan) -> Option<(str, str)> {
+    if found.operands.len() < 2 { return .None }
+    let path = "${found.operands[0]} ${found.operands[1]}"
+    for pair in info.retired {
+        if pair.0 == path { return .Some(pair.clone()) }
+    }
+    .None
+}
+
+/// The failure of a retired command `path`: exit 2 with `_tag` `RetiredCommand`, naming its
+/// `replacement`.
+pub fn retired_fault(info: Info, path: str, replacement: str) -> Fault {
+    Fault { tag: "RetiredCommand", message: "\"${info.name} $path\" was removed", hint: "Run \"$replacement\" instead.", code: USAGE_CODE }
+}

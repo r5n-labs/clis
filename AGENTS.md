@@ -29,7 +29,7 @@ Keep this file under 150 lines. Detail that only one package needs belongs in th
 | Type check every workspace | `bun check` |
 | Run all tests (parallel worker processes) | `bun run test` |
 | Run some tests, or tests by name | `bun test packages/sisyphus/tests --timeout 30000`, `bun test -t "pattern"` |
-| Test atlas (`atlas/`, Blood) | `sh atlas/scripts/test.sh` (builds `atlas/.build/atlas`, then `blood test`; `-k export:` for one area) |
+| Test the Blood CLIs and `clikit` | `sh clikit/scripts/test.sh`; `sh atlas/scripts/test.sh` (builds `atlas/.build/atlas`, then `blood test atlas`; `-k export:` for one area) |
 | Lint workflows | `actionlint` |
 | Clean and reinstall | `bun clean` |
 | Run or debug a CLI from source | `bun sis <command>`, `bun sis:dbg <command>` (also `hydra`, `argus`, `ari`) |
@@ -44,8 +44,7 @@ Keep this file under 150 lines. Detail that only one package needs belongs in th
 - **Architecture:** each CLI under `packages/` bundles `@r5n/cli-core` and `@r5n/tools` at build time and ships one executable file with no runtime dependencies.
 - **Comments:** none unless explicitly requested; code must be self-documenting.
 - **File size:** files over ~1000 lines are unacceptable; split along module seams.
-- **Commits:** conventional commits, British English, imperative subject, body explains why. Never add AI attribution or co-author trailers.
-- **Docs:** British English in README, comments and commit messages.
+- **Commits and docs:** conventional commits, imperative subject, body explains why; British English in commit messages, READMEs and comments. Never add AI attribution or co-author trailers.
 
 ## Project Structure
 
@@ -57,12 +56,13 @@ packages/
   argus/     @r5n/argus     published: incremental syntax-aware reviews with decision models
   ariadne/   @r5n/ariadne   published: task contracts, CLI-evaluated gates and tiered memory for coding agents (bins: ari, ariadne)
 atlas/       @r5n/atlas     published: profile-based env composition, one native Blood binary per platform (see atlas/AGENTS.md)
+clikit/      Blood library: the CLI shell every Blood CLI shares; workspace.blood lists the members (docs/blood-layout.md)
 tools/       @r5n/tools     private: bunPackageBuilder, publish scripts, shared tsconfig/biome, CI composite actions (Bun setup, Blood install)
 ```
 
 - Every CLI under `packages/` has the scripts `dev`, `build`, `package:prepare`, `package:dryRun` and `package:publish`. The last three run `tools/scripts/*` inside the package or through `bun --filter <name> <script>`.
 - Type checking needs no package script: `bun check` uses the package's `tsconfig.json`, and at the root every project in the root `references`, so add a new workspace there. Never name a script `check`; it shadows Bun's built-in.
-- Tests live in `packages/<name>/tests/`, except atlas (`atlas/*_tests.blood`) and tools (beside the scripts). The `.gitmodules` entry is historical and inert.
+- Tests live in `packages/<name>/tests/`, except atlas (`atlas/src/**/*_tests.blood`) and tools (beside the scripts). The `.gitmodules` entry is historical and inert.
 
 ## Versions and Pins
 
@@ -72,7 +72,7 @@ tools/       @r5n/tools     private: bunPackageBuilder, publish scripts, shared 
 | `.github/workflows/*.yml` `BUN_VERSION` | `1.4.5` (exact: every job installs the same release through `tools/github/setup`, which wraps the pinned `oven-sh/setup-bun`) |
 | Release workflow `NPM_VERSION` | `11.21.3` (latest npm 11), bootstrapped into `$RUNNER_TEMP` |
 | `ci.yml` `BUN_IMAGES` | digest-pinned `oven/bun` 1.2.20, 1.3.2 (the last release before `--no-env-file`) and `BUN_VERSION`; move the last with `BUN_VERSION` |
-| `atlas/package.blood` `toolchain` | Blood `0.0.19`; `tools/github/blood/install.sh` pins each platform archive's SHA-256, so move both together |
+| `workspace.blood` `toolchain` | Blood `0.0.19` for every Blood member (`blood check` and `blood lint` at the root cover them all); `tools/github/blood/install.sh` pins each platform archive's SHA-256, so move both together |
 | Everything else | the root `workspaces.catalog`; `bun.lock` records it, and publishing resolves `catalog:` and drops `devDependencies` |
 
 ## Code Style
