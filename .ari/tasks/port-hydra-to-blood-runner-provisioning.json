@@ -3,7 +3,130 @@
   "attempts": 0,
   "base": "587aceba31d8af878795d79720fb8d55a67e43d7",
   "contractHash": "2ed46950f0f4c34c157ce9086ddc29bc2af30cc217d0b32d7cb33bc7740a1c2f",
-  "evidence": [],
+  "evidence": [
+    {
+      "at": "2026-12-25T20:54:29.048Z",
+      "gates": [
+        {
+          "checks": [],
+          "details": [],
+          "gate": "criteria",
+          "ok": true,
+          "summary": "11 criteria bound to existing checks"
+        },
+        {
+          "checks": [
+            {
+              "command": "sh hydra/scripts/test.sh -k lock:",
+              "durationMs": 1086,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "locks",
+              "ok": true,
+              "outputSha256": "ea18edbf537553ffd9940ce05863ecfa818c91ba3c6114c02822fd06e1a795d1",
+              "outputTail": "ok: built hydra.main -> .build/hydra\nok listed=0 picked=22 executed=22 passed=22 failed=0 skipped=0 refused=0",
+              "timedOut": false
+            },
+            {
+              "command": "sh hydra/scripts/test.sh -k runner:",
+              "durationMs": 8497,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "runners",
+              "ok": true,
+              "outputSha256": "ed7d2e88af0faa640a80d3c97d21cc35c8cc2ef35903c07c31f1e0e54704ef09",
+              "outputTail": "ok: built hydra.main -> .build/hydra\nok listed=0 picked=35 executed=34 passed=35 failed=0 skipped=0 refused=0 cached=1",
+              "timedOut": false
+            },
+            {
+              "command": "sh hydra/scripts/test.sh",
+              "durationMs": 18069,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "all",
+              "ok": true,
+              "outputSha256": "49321c56c0b68a4caf15e6710b0d5402b688ed3d661de8d87e3868d47516b0d0",
+              "outputTail": "ok: built hydra.main -> .build/hydra\nok listed=0 picked=136 executed=118 passed=136 failed=0 skipped=0 refused=0 cached=18",
+              "timedOut": false
+            },
+            {
+              "command": "test -z \"$(grep -rlE '[.]hydra[.]lock|[.]break-|[.]lock\\\"' hydra/src --include='*.blood' | grep -vE '/lock_file(_tests)?[.]blood$|_tests[.]blood$')\"",
+              "durationMs": 214,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "confined",
+              "ok": true,
+              "outputSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "outputTail": "",
+              "timedOut": false
+            },
+            {
+              "command": "grep -q \"services/runners\" hydra/AGENTS.md && grep -q \"config.sh\" hydra/docs/changes-from-ts.md && grep -q \"SHA-256\" hydra/docs/changes-from-ts.md",
+              "durationMs": 222,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "guides",
+              "ok": true,
+              "outputSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "outputTail": "",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "checks",
+          "ok": true,
+          "summary": "5 of 5 checks passed"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun run lint:size",
+              "durationMs": 695,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[0]",
+              "ok": true,
+              "outputSha256": "ac94324a82824374a84cbea45c619b382b52b1394656011a4fa2385089034ba3",
+              "outputTail": "$ bun tools/scripts/check-file-size.ts\nChecked 1228 tracked TypeScript files; none exceeds 1000 lines.",
+              "timedOut": false
+            },
+            {
+              "command": "bun biome check",
+              "durationMs": 2657,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[1]",
+              "ok": true,
+              "outputSha256": "465ce9b35411c722c005669948b45b7e2d79896deb5fb5b3416e6be6429e4318",
+              "outputTail": "Checked 1344 files in 2s. No fixes applied.",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "invariants",
+          "ok": true,
+          "summary": "2 of 2 invariants passed"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "50 changed files inside the scope"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "locked",
+          "ok": true,
+          "summary": "231 locked files unchanged"
+        }
+      ],
+      "stage": "implement",
+      "testHashes": {},
+      "treeHash": "701a1f644f1abc304f2ab192ac73610a7485a688"
+    }
+  ],
   "gatesHash": "bccc826a58c1f285945f56c5fde19a0c37d564ad948a69e30145b61dbbf58918",
   "history": [
     {
@@ -26,10 +149,22 @@
       "detail": "587aceba31d8af878795d79720fb8d55a67e43d7",
       "stage": null,
       "type": "started"
+    },
+    {
+      "at": "2026-12-25T20:54:29.048Z",
+      "by": null,
+      "detail": null,
+      "stage": "implement",
+      "type": "done"
     }
   ],
   "id": "port-hydra-to-blood-runner-provisioning",
-  "journalStats": null,
+  "journalStats": {
+    "check": 1,
+    "done": 1,
+    "failedAttempts": 0,
+    "foldedDigest": 18609329674658
+  },
   "knowledgeUsed": [],
   "lastFailure": null,
   "lockHashes": {
@@ -265,9 +400,20 @@
     "packages/hydra/tsconfig.json": "84a301cf784be8022b4dda4be23508acaf24764b4c9710b5159acae2c665b3ef",
     "workspace.blood": "54adb61340a932abbafb6b7d7fb75b05eb83d50fa3f2a1528680a7ccbac9509f"
   },
-  "notes": [],
+  "notes": [
+    {
+      "at": "2026-12-25T20:53:56.575Z",
+      "promoted": false,
+      "text": "A check that no criterion names in checks: is never run by ari check or ari done. Bind every check of a contract to a criterion; the hydra slices 2 and 3 left 'blood' (check and lint) unbound and ran it by hand."
+    },
+    {
+      "at": "2026-12-25T20:53:56.696Z",
+      "promoted": false,
+      "text": "A test must not read a file another process writes as soon as it exists: wait for its last line or have the writer rename it into place. The hydra start test failed about once in twenty runs on a loaded machine until it did."
+    }
+  ],
   "question": null,
   "stage": 0,
   "stageTestHashes": {},
-  "status": "active"
+  "status": "done"
 }
