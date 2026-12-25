@@ -1,6 +1,6 @@
 # Blood CLI layout
 
-How every R5N CLI written in Blood is laid out, and why. Each rule below was checked against Blood 0.0.19 with a scratch workspace; where Blood forces a choice, the reason is given.
+How every R5N CLI written in Blood is laid out, and why. Each rule below was checked against Blood 0.0.23 with a scratch workspace; where Blood forces a choice, the reason is given.
 
 ## The shape
 
@@ -40,14 +40,14 @@ The folders named above exist from their first file: atlas's `services/` and `pl
 ```blood
 Workspace {
     members: ["clikit", "atlas"]
-    toolchain: "0.0.19"
+    toolchain: "0.0.23"
 }
 ```
 
 - `members` lists each Blood directory explicitly. A glob such as `"*"` would match `packages/`, `tools/` and `node_modules/`.
 - The `toolchain` pin is root-only: once `workspace.blood` exists, a `toolchain` field in a member's `package.blood` is an error. CI reads the pin from `workspace.blood`.
 - Blood finds `workspace.blood` by walking up from the working directory, so commands run inside a member still see every member and the pin.
-- A command run at the root keeps its store in `.blood/` at the root; one run inside a member keeps it in that member's `.blood/`. Both are ignored.
+- Blood keeps its cache outside the checkout, in `~/.cache/blood` or the directory that `BLOOD_CACHE_DIR` names. Releases before 0.0.23 kept it in `.blood/` at the root and in the members; those directories stay ignored and can be deleted.
 
 ## Packages and dependencies
 
