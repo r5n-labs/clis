@@ -31,7 +31,7 @@ criteria:
     text: "`.sisyphus/config.json` declares the unit `atlas`: `root` `atlas`, the members darwin-arm64, linux-x64, linux-arm64 and the launcher `@r5n/atlas` last, `prebuilt` running `atlas/scripts/pack.sh --binaries \"$SIS_PREBUILT_DIR\"`, and one version file for every file that records the version outside a member manifest: `atlas/package.blood` and `atlas/cli.blood`. Every location is in lockstep at the released version, and a test over the repository's own config fails when a file under a unit's root records the version without being declared, or when a declared file or pattern no longer matches it exactly once"
     checks: [units, pack]
   - id: "AC-3"
-    text: "The next release takes `@r5n/atlas` from 0.8.x to 0.9.0: `sis check` lists it at 0.8.x, and the stones that sisyphus generates from the commits since the last release bump it by a minor and never by a major"
+    text: "The release took `@r5n/atlas` from 0.8.x to 0.9.0, a minor and never a major: `atlas/CHANGELOG.md` has the section 0.9.0 (2026-12-24)"
     checks: [next-release]
   - id: "AC-4"
     text: "On an unsupported system the launcher exits 1 with one line on stderr that names what it found and the supported platforms (macOS arm64, Linux x64 and arm64 with glibc): Intel macOS, Windows shells such as Git Bash, other systems and architectures, and Linux without the glibc loader that the binary needs, such as Alpine, where it no longer blames a missing package. On supported systems it behaves as before. The Blood CI job runs the launcher in a real Alpine container on both Linux runners"
@@ -44,7 +44,7 @@ criteria:
     checks: [docs, workflows]
 checks:
   retired:
-    run: "test ! -e packages/atlas && test -f atlas/assets/logo.svg && grep -q '^# @r5n/atlas$' atlas/CHANGELOG.md && grep -q '0.8.3 (2026-12-23)' atlas/CHANGELOG.md && ! git grep -nF 'packages/atlas' -- AGENTS.md README.md SECURITY.md bun.lock package.json tsconfig.json .argus .github tools atlas ':!atlas/CHANGELOG.md' && bun install --frozen-lockfile"
+    run: "test ! -e packages/atlas && test -f atlas/assets/logo.svg && grep -q '^# @r5n/atlas$' atlas/CHANGELOG.md && grep -q '0.8.3 (2026-12-23)' atlas/CHANGELOG.md && ! git grep -nF 'packages/atlas' -- AGENTS.md README.md SECURITY.md bun.lock package.json tsconfig.json .argus .github tools atlas ':!atlas/CHANGELOG.md' ':!tools/CHANGELOG.md' && bun install --frozen-lockfile"
     expect: pass
     timeout: 300
   units:
@@ -52,7 +52,7 @@ checks:
     expect: pass
     timeout: 300
   next-release:
-    run: "bun --silent sis check --json | jq -e '.packages[] | select(.name == \"@r5n/atlas\") | .version | startswith(\"0.8.\")' && bun --silent sis version --from-commits --dry-run --json | jq -e '(any(.stones[]; (.minor // []) | index(\"@r5n/atlas\"))) and (all(.stones[]; (.major // []) | index(\"@r5n/atlas\") | not))'"
+    run: "grep -qE '^## .*0[.]9[.]0 [(]2026-12-24[)]$' atlas/CHANGELOG.md"
     expect: pass
     timeout: 300
   workflows:

@@ -40,7 +40,7 @@ A repository can carry an `.ari/config.json` that starts processes: agent comman
 2. A record in `~/.ari/trust/` pins the repository's real path and the SHA-256 of the canonicalised executable part of its configuration (every agent entry, `review.command`, `review.argus`, `regression.setup`, `run.setup`, `run.notify` and the project packs' command gates). Change any of them and the record no longer matches.
 3. You answer yes at the prompt of a terminal, whose default is no.
 
-Otherwise Ariadne refuses with exit code 1 and a hint that names `ari approve --config`. `ari approve --config` shows the exact commands, and with `--yes` or `--revoke` records or revokes the trust; agents' hooks refuse it, because the decision is a person's. `--revoke` forgets the record only at a terminal, after you type `revoke`. Reading commands, `ari verify`, the git and agent hooks and gates that only run a contract's checks work without it. [The command reference](packages/ariadne/docs/reference.md#trust) lists what the record gates and what it never blocks.
+Otherwise Ariadne refuses with exit code 1 and a hint that names `ari approve --config`. `ari approve --config` shows the exact commands, and with `--yes` or `--revoke` records or revokes the trust; agents' hooks refuse it, because the decision is a person's. `--revoke` forgets the record only at a terminal, after you answer `y` to its y/N question. Reading commands, `ari verify`, the git and agent hooks and gates that only run a contract's checks work without it. [The command reference](packages/ariadne/docs/reference.md#trust) lists what the record gates and what it never blocks.
 
 The record does not cover:
 

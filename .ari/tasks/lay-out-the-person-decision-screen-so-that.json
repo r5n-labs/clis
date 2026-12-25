@@ -1,0 +1,190 @@
+{
+  "approvals": [],
+  "attempts": 0,
+  "base": "8b6fef06b892c97eb2c4398cce8fff4b474e8cea",
+  "contractHash": "e96f4e0b3b2bf307e91149fc0bb88fcac889def1468173aa7ee99f88712f06c0",
+  "evidence": [
+    {
+      "at": "2026-12-24T22:44:06.884Z",
+      "gates": [
+        {
+          "checks": [],
+          "details": [],
+          "gate": "criteria",
+          "ok": true,
+          "summary": "4 criteria bound to existing checks"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun test packages/ariadne/tests/cli/approve-terminal.test.ts --timeout 60000",
+              "durationMs": 197944,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "screen",
+              "ok": true,
+              "outputSha256": "e8d16ed26ac0c08d7f0bce1ad27aef8ad47c26747f9516b7fc2ceb203ac01d57",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n\n 56 pass\n 0 fail\n 248 expect() calls\nRan 56 tests across 1 file. [197.92s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/cli/approve-done.test.ts packages/ariadne/tests/snapshots/auto.test.ts --timeout 60000",
+              "durationMs": 156972,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "results",
+              "ok": true,
+              "outputSha256": "1565ae660e63975936e4f406ce8133bcb99ac4e51cc781017354dfe2f7544e5c",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n\n 36 pass\n 0 fail\n 138 expect() calls\nRan 36 tests across 2 files. [156.94s]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test packages/ariadne/tests/cli/decisions-sign.test.ts --timeout 60000",
+              "durationMs": 15321,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "signing",
+              "ok": true,
+              "outputSha256": "3a4487d1cba94e19e92df4d71520b8e235941b548d588092718654d97dd4c612",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n\n 23 pass\n 0 fail\n 83 expect() calls\nRan 23 tests across 1 file. [15.30s]",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "checks",
+          "ok": true,
+          "summary": "3 of 3 checks passed"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun check",
+              "durationMs": 259,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[0]",
+              "ok": true,
+              "outputSha256": "08437947d1e16e59a78bfb3e8b67d8a9045c049ab83316da4a7dd0704a8e109d",
+              "outputTail": "note: tsconfig.json has no files of its own. Checked the projects it references, like tsc -b.\n✓ No type errors in 1,576 files across 6 projects [417.88ms]",
+              "timedOut": false
+            },
+            {
+              "command": "bun biome check",
+              "durationMs": 1051,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[1]",
+              "ok": true,
+              "outputSha256": "8cbf00bbb51150ee2940b24119aaaed3ff9f13857d338f53d66b485eadb2e5d0",
+              "outputTail": "Checked 1478 files in 868ms. No fixes applied.",
+              "timedOut": false
+            },
+            {
+              "command": "bun run lint:size",
+              "durationMs": 191,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[2]",
+              "ok": true,
+              "outputSha256": "3e72a4ad258d5ab69b0c75a4f3d92a4a06b63002c5dde3e7f7b9da39a553e81f",
+              "outputTail": "$ bun tools/scripts/check-file-size.ts\nChecked 1371 tracked TypeScript files; none exceeds 1000 lines.",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "invariants",
+          "ok": true,
+          "summary": "3 of 3 invariants passed"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "11 changed files inside the scope"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "locked",
+          "ok": true,
+          "summary": "13 locked files unchanged"
+        }
+      ],
+      "stage": "implement",
+      "testHashes": {
+        "packages/ariadne/tests/cli/approve-done.test.ts": "05a08f076f23a6f8f505718889e26eba82bd97baa9181dee61a3ccf30611d12e",
+        "packages/ariadne/tests/cli/approve-terminal.test.ts": "fb99878ea27d4c167ee4d452d39edb2d7f109798d57fc5dfaee9c7a0b3d22943",
+        "packages/ariadne/tests/cli/decisions-sign.test.ts": "b9f8cd579d2cb8320b1205760e49f0db46f2a2524e4c44e1c02a82d9abe3751a",
+        "packages/ariadne/tests/helpers/approve-prompt.ts": "e2e3e95b2b7d2c65756ba7fb18ba6d9bffc23317b55ffdf4f361e3ff88ff4e03",
+        "packages/ariadne/tests/snapshots/auto.test.ts": "e05cd40cc0d5b255b2d2c626fd54e362ddd187a250859cb405ad730857c695ec"
+      },
+      "treeHash": "68efbe7479fe1015542576996c7f9fb8dd33e0e0"
+    }
+  ],
+  "gatesHash": "bccc826a58c1f285945f56c5fde19a0c37d564ad948a69e30145b61dbbf58918",
+  "history": [
+    {
+      "at": "2026-12-24T22:33:34.986Z",
+      "by": null,
+      "detail": null,
+      "stage": null,
+      "type": "created"
+    },
+    {
+      "at": "2026-12-24T22:37:40.772Z",
+      "by": null,
+      "detail": null,
+      "stage": null,
+      "type": "ready"
+    },
+    {
+      "at": "2026-12-24T22:37:50.686Z",
+      "by": null,
+      "detail": "8b6fef06b892c97eb2c4398cce8fff4b474e8cea",
+      "stage": null,
+      "type": "started"
+    },
+    {
+      "at": "2026-12-24T22:44:06.884Z",
+      "by": null,
+      "detail": null,
+      "stage": "implement",
+      "type": "done"
+    }
+  ],
+  "id": "lay-out-the-person-decision-screen-so-that",
+  "journalStats": {
+    "done": 1,
+    "failedAttempts": 0,
+    "foldedDigest": 171539233353524
+  },
+  "knowledgeUsed": [],
+  "lastFailure": null,
+  "lockHashes": {
+    "packages/ariadne/src/domain/visible-text.ts": "aa833ec92879a9267cf2c4904275f9ea35272617d57d805f7511f42207b1d7ff",
+    "packages/ariadne/src/services/decisions/allowed-signers.ts": "e1144651d6f78547aaa4202498487c8af496fa5e7de423719b11ce80a2213ec9",
+    "packages/ariadne/src/services/decisions/backing.ts": "f6048c17b6b2975ca3422ccfbc612de378612d5676ba22a6217a9b6d5621da03",
+    "packages/ariadne/src/services/decisions/git-signing.ts": "f8fe0357b39f64dfa2bd774b353342546d0737b9a691fa69a5a2687ebb4b085c",
+    "packages/ariadne/src/services/decisions/local-check.ts": "cbab98d845a11c5e64a944bfbc5a0a5fccfecd05fadfe169d60c8d63c4ccb196",
+    "packages/ariadne/src/services/decisions/payload.ts": "ce74bf3ef0b724742e24a90b456cc7bef3081416ccec1eabf402552415cc9c8a",
+    "packages/ariadne/src/services/decisions/policy.ts": "b2298512c9c46e8036bce0d0891bfcfb5e5fcc02abc7bf78c12821893d3d042c",
+    "packages/ariadne/src/services/decisions/public-key.ts": "0e64edfc397105fce688127a9469fdccf85c161ed95d2fc389a67c57703ffed1",
+    "packages/ariadne/src/services/decisions/recording.ts": "1a90b55e8c4e765f6b729e3637b361f742537c30d1062493d01f67995a4c2fb2",
+    "packages/ariadne/src/services/decisions/sign.ts": "68ddaabec9cd0ec24bffade3ad6e382eb7da2f4893d64ff2e3ce81247e32ea11",
+    "packages/ariadne/src/services/decisions/verify-signature.ts": "6f0ddb81eb4b97e3d496dcc22c09d3b9ce159eeaf0623a5f1d6ac1fcaae4146f",
+    "packages/ariadne/tests/helpers/pty.ts": "db65e809423abc7e78e52f666f5275913ffab416ef15c4baa071e11b384a7f58",
+    "packages/ariadne/tests/helpers/terminal-entry.ts": "791f18c16462d5e3242eb9716c622ffb900305de250e98bde8695a9ca83b8d81"
+  },
+  "notes": [],
+  "question": null,
+  "stage": 0,
+  "stageTestHashes": {
+    "packages/ariadne/tests/cli/approve-done.test.ts": "05a08f076f23a6f8f505718889e26eba82bd97baa9181dee61a3ccf30611d12e",
+    "packages/ariadne/tests/cli/approve-terminal.test.ts": "fb99878ea27d4c167ee4d452d39edb2d7f109798d57fc5dfaee9c7a0b3d22943",
+    "packages/ariadne/tests/cli/decisions-sign.test.ts": "b9f8cd579d2cb8320b1205760e49f0db46f2a2524e4c44e1c02a82d9abe3751a",
+    "packages/ariadne/tests/helpers/approve-prompt.ts": "e2e3e95b2b7d2c65756ba7fb18ba6d9bffc23317b55ffdf4f361e3ff88ff4e03",
+    "packages/ariadne/tests/snapshots/auto.test.ts": "e05cd40cc0d5b255b2d2c626fd54e362ddd187a250859cb405ad730857c695ec"
+  },
+  "status": "done"
+}

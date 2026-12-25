@@ -1,5 +1,71 @@
 # Changelog
 
+## 2026-12-24 - @r5n/ariadne@0.16.0
+
+**Packages**
+- ✨ `@r5n/ariadne` 0.15.0 → 0.16.0
+
+### 🪨 Features
+**Packages:** `@r5n/ariadne`
+
+<details>
+<summary>Commits (1)</summary>
+
+- [`4708893`](https://github.com/r5n-labs/clis/commit/4708893) feat(ariadne): lay out the decision screen so it reads at a glance (#233)
+  <details>
+  <summary>Details</summary>
+
+  * feat(ariadne): lay out the decision screen so it reads at a glance
+  
+  `ari approve` printed its summary, the whole question of a blocked task
+  and the prompt as one block in one colour. The task id appeared up to
+  four times, and the terminal cut long lines in the middle of a word, so
+  a person could not see what they were deciding.
+  
+  Show a heading that names the decision, the task's title and id once,
+  one labelled row per fact, and a short question. Text wraps at words
+  within the terminal's width and stays to the right of the labels, so
+  text from a task cannot pass for the question. The result is one line
+  with a tick and its details below.
+  
+  How the command confirms and its JSON documents are unchanged.
+  
+  * fix(ariadne): say why an answer to the run is not a decision
+  
+  Keep the wording that run-resume.test.ts pins for the answer to a question
+  that the run itself asked.
+  </details>
+
+</details>
+
+### 🪨 Bug fixes
+**Packages:** `@r5n/ariadne`
+
+<details>
+<summary>Commits (1)</summary>
+
+- [`84b5751`](https://github.com/r5n-labs/clis/commit/84b5751) fix(ariadne): keep the pre-push verify off tasks that a merged base branch finished (#235)
+  <details>
+  <summary>Details</summary>
+
+  * fix(ariadne): keep the pre-push verify off tasks that a merged base branch finished
+  
+  A branch that merged develop could not be pushed once develop held a squash
+  that finished a task of an earlier squash. Plain ari verify gave that task
+  a window over everything develop gained between the two squashes, and failed
+  the other task of the finishing squash for the first task's paths.
+  
+  Leave out a done task whose start and finish are different commits of the
+  merged side when the merge brought it in unchanged, as verify already does
+  for an unfinished one, and count the scope of every task that a pushed
+  squash finishes, wherever that task started. ari verify --base and --all
+  judge both tasks as before.
+  
+  * chore(ari): close the pre-push hook task
+  </details>
+
+</details>
+
 ## 2026-12-24 - @r5n/argus@0.7.3, @r5n/ariadne@0.15.0, @r5n/atlas@0.9.0, @r5n/cli-core@0.8.3, @r5n/hydra@2.1.3, @r5n/sisyphus@0.17.0, @r5n/tools@0.9.0
 
 **Packages**

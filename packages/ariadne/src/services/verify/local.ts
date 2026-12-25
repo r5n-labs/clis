@@ -1,9 +1,9 @@
-import type { Task } from "../../domain/types";
+import type { Task, TaskRecord } from "../../domain/types";
 import { changedFilesSince, runGit, unpushedBoundary } from "../repo";
 import { contractFile, readActive, recordFile, stateDirectory } from "../store";
 import { fileAt, isAncestor, parentOf, statusAt, type TaskCommits } from "../task-history";
 import { DONE, UNFINISHED, type VerifyWindow } from "./context";
-import { recordAt } from "./record-history";
+import { recordAt, recordVersions, sameIncarnation } from "./record-history";
 import { changedTaskIds, currentStatus, emptyWindow, idsOf, rangeCommits, TASK_FILES } from "./selection";
 
 const SUCCESS = 0;
@@ -66,17 +66,28 @@ async function broughtInUnchanged(
   id: string,
 ): Promise<boolean> {
   const { fork, head, policy } = window;
-  if (!UNFINISHED.has((await recordAt(root, head, id))?.status ?? DONE)) return false;
+  const record = await recordAt(root, head, id);
+  if (record === null || (record.status !== DONE && !UNFINISHED.has(record.status))) return false;
   const held = await taskFilesOf(root, head, id);
   if (held === null || held.record === null || held.contract === null) return false;
-  let merged = false;
+  let merged: string | null = null;
   for (const pushed of policy) {
-    if ((await recordAt(root, pushed, id))?.status === DONE) return false;
-    if (pushed !== own && sameFiles(await taskFilesOf(root, pushed, id), held)) merged = true;
+    if (record.status !== DONE && (await recordAt(root, pushed, id))?.status === DONE) return false;
+    if (pushed !== own && sameFiles(await taskFilesOf(root, pushed, id), held)) merged = pushed;
   }
-  if (!merged || own === null) return merged;
+  if (merged === null || (record.status === DONE && !(await finishedLater(root, merged, record)))) return false;
+  if (own === null) return true;
   const owned = await taskFilesOf(root, own, id);
   return sameFiles(owned, held) || sameFiles(owned, fork === null ? null : await taskFilesOf(root, fork, id));
+}
+
+async function finishedLater(root: string, pushed: string, record: TaskRecord): Promise<boolean> {
+  const versions = (await recordVersions(root, record.id, pushed)).filter((version) =>
+    sameIncarnation(version.record, record),
+  );
+  const started = versions.find((version) => version.record.base !== null);
+  const finish = versions.find((version) => version.record.status === DONE);
+  return started !== undefined && finish !== undefined && started.commit !== finish.commit;
 }
 
 async function ownPushed(root: string, head: string): Promise<string | null> {
