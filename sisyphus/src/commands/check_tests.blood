@@ -37,19 +37,36 @@ priv fn sorted_lines(text: str) -> Vec<str> {
     lines
 }
 
+/// `text` with the 14 digits of every nightly snapshot version replaced by `<stamp>`: they are the
+/// second a CLI ran in, and the two compared here run one after the other.
+priv fn without_stamps(text: str) -> str {
+    let marker = "0.0.0-nightly-"
+    let parts = text.split(marker)
+    let out = parts[0].clone()
+    for i in 1..parts.len() {
+        let part = parts[i].clone()
+        let digits: u64 = 0
+        while digits < part.len() && std.text.is_ascii_digit(part.byte(digits)) { digits += 1 }
+        out.push(marker)
+        out.push(if digits == 14 { "<stamp>${part[14..]}" } else { part })
+    }
+    out
+}
+
 /// Asserts that `sis check` and `sis check --json` in `root` print what the TypeScript CLI prints,
-/// up to the order of the packages.
+/// up to the order of the packages and the second a snapshot version names.
 priv fn assert_check_matches(root: str) needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Stdio, Child } fails { clikit.Fault } {
     let theirs = ts_sis(root, ["check", "--json"])?
     let ours = sis(root, ["check", "--json"])?
     assert ours.code == theirs.code
-    assert std.json.encode(by_name(stdout_doc(ours))) == std.json.encode(by_name(stdout_doc(theirs)))
+    assert without_stamps(std.json.encode(by_name(stdout_doc(ours)))) == without_stamps(std.json.encode(by_name(stdout_doc(theirs))))
     let theirs_text = ts_sis(root, ["check"])?
     let ours_text = sis(root, ["check"])?
-    if ours_text.code != 0 || sorted_lines(ours_text.stdout) != sorted_lines(theirs_text.stdout) {
+    let same = sorted_lines(without_stamps(ours_text.stdout)) == sorted_lines(without_stamps(theirs_text.stdout))
+    if ours_text.code != 0 || !same {
         std.sys.Stdio.eprintln("TypeScript (${theirs_text.code}):\n${theirs_text.stdout}${theirs_text.stderr}\nBlood (${ours_text.code}):\n${ours_text.stdout}${ours_text.stderr}")
     }
-    assert ours_text.code == 0 && sorted_lines(ours_text.stdout) == sorted_lines(theirs_text.stdout)
+    assert ours_text.code == 0 && same
 }
 
 @timeout(ms: 600000)
