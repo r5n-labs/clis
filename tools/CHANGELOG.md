@@ -1,5 +1,208 @@
 # @r5n/tools
 
+## ✨ 0.10.0 (2026-12-25)
+
+### 🪨 Features
+
+- [`e3a48a9`](https://github.com/r5n-labs/clis/commit/e3a48a9) feat(ariadne): confirm decisions with a security key or Touch ID (#238)
+  <details>
+  <summary>Details</summary>
+
+  * feat(ariadne): parse SSHSIG signatures and record the presence platform facts
+  
+  ssh-keygen -Y verify accepts an sk signature whose user-presence flag is
+  clear, and allowed_signers cannot require a touch, so ari must read the
+  flag from the signature bytes itself before it can treat a signature as
+  proof that a person touched their key. Add a pure parser of the SSHSIG
+  blob and the PROTOCOL.u2f inner signature that returns error values on
+  malformed input, so verify can never crash on a hostile record.
+  
+  Record in docs/design.md what the presence methods rely on, probed
+  without prompting anybody: the JXA LocalAuthentication path and how the
+  real ssh-keygen treats the flag, and list what only a person can settle.
+  
+  * feat(ariadne): add the presence service for confirming a person is there
+  
+  Approvals are to be confirmed by a key touch or Touch ID instead of a
+  typed task id, which an agent with a pseudo-terminal can type and a
+  pasted line can answer. Add the service that asks for that presence,
+  before any command uses it:
+  
+  - a security-key challenge in the ari-presence namespace, verified
+    against the configured key alone, whose user-presence flag ari reads
+    itself; the key and its program must come from the global or system
+    git config, so a repository cannot point ari at another key;
+  - Touch ID through the absolute /usr/bin/osascript with a constant,
+    biometrics-only script and the reason passed as an argument;
+  - a raw-mode y/N line that discards typed-ahead input and refuses
+    pastes, as the fallback speed bump.
+  
+  Selection takes the first available method, or only the one that
+  ~/.ari/confirm.json names, never falling back; no environment variable
+  or repository setting chooses one. Tests replace only the Touch ID
+  provider and drive the key method with a stand-in sk signer and the
+  real ssh-keygen, so none shows a dialog or needs a key.
+  
+  * chore(ariadne): plan keying config trust by repository and hash
+  
+  Config trust is keyed by the worktree path today, so every new git
+  worktree, including each run worktree, starts untrusted even with the
+  exact commands a person already trusted. Record the task contract and
+  its reviewed design for keying trust by the git common directory with a
+  set of trusted hashes.
+  
+  The task is blocked before implementation: its scope gained
+  tests/cli/approve-terminal.test.ts after it started, because that test
+  pins the revoke document the change extends, and only a person can
+  accept that contract change.
+  
+  * feat(ariadne): key config trust by the git common directory and hash
+  
+  Trust in the commands of .ari was one record per worktree path, so
+  every git worktree add, and every run worktree, started untrusted even
+  when it held exactly the commands a person had trusted a minute
+  earlier, and ari run patched its own worktrees by deleting and writing
+  records. The approvals inbox needs one trust decision that covers every
+  worktree of the clone.
+  
+  Key trust by the real path of the git common directory instead, with a
+  set of trusted hashes per repository in
+  ~/.ari/trust/repositories/<sha256>.json (mode 0600, atomic, under a
+  lock, closed-key validation, at most 32 hashes). Status stays
+  synchronous: the shared services/git-locations.ts reads .git, commondir
+  and a linked worktree's back-link without starting git, and a .git file
+  that git would not have written counts as no repository. A separate
+  clone stays a separate repository, and a changed hash still asks again.
+  
+  For one minor version a grant also writes the legacy per-path record,
+  and status also reads it and the main checkout's, so an older ari and
+  trust it recorded keep working. Revoke removes the current hash (every
+  hash when the configuration cannot be read) and the matching legacy
+  records of the clone's worktrees, and its document gains repository.
+  carryTrust writes and deletes nothing and reads the repository's trust,
+  and ARI_TRUST_CONFIG=1 keeps working without a record for CI.
+  
+  The docs and SECURITY.md say that trust follows the repository and the
+  hash, that a hash trusted once counts in every worktree whatever its
+  scripts, and that the record is unsigned JSON, not a boundary against
+  a local agent.
+  
+  * feat(ariadne): confirm ari approve with a security key or Touch ID
+  
+  A person could confirm a decision only with a key press at a terminal.
+  That kept out people whose tools give ari pipes, such as Claude Code's
+  `!` prefix, while an agent with a pseudo-terminal of its own could press
+  the key itself.
+  
+  `ari approve <id>`, `--answer`, `--contract` and `--config --revoke` now
+  use the strongest method that the machine offers: a touch of a security
+  key, else Touch ID, else the same key press at a terminal as before. A
+  key and Touch ID work with piped streams. Every method shows the same
+  screen, and only its last line differs. A cancelled dialog or a key that
+  does not sign fails with ApproveNotConfirmed and never falls back to a
+  weaker method, because an agent could then choose the weakest.
+  
+  When decisions must be signed, the signature of a security key is itself
+  the touch, so a decision costs one touch. Before the signing program
+  starts, ari compares the decision with the state it was shown for (the
+  stage, approver and tree, the question and answer, or the contract with
+  its gates, locked files, tests and base) and refuses a difference.
+  
+  The task forms record in the worktree that holds the task and show its
+  path, instead of refusing with TaskHeldElsewhere, so a person can approve
+  a run worktree's task from the main checkout.
+  
+  Tests replace the Touch ID provider in two test-only entries and start
+  every recording form through one of them, so no test shows a real dialog.
+  The install test expected "untrusted" after a revoke; since trust is
+  keyed by configuration hash the earlier configuration stays trusted, so
+  the state is "changed".
+  
+  * fix(ariadne): sign only over the record that the person was shown
+  
+  A signature under decisions.signing names the contract hash, the gates
+  hash and the base in force. Before signing a stage approval or an answer,
+  ari compared the stage, approver and tree, or the question and answer,
+  but not those three. A process that rewrote both the contract and its
+  record after the screen was drawn could get a person's key to sign a
+  contract that the person had not seen.
+  
+  Compare the record under every kind of decision with the one that was
+  shown, and refuse a difference before the signing program starts.
+  
+  A cancelled dialog or a key that does not sign now also says that the
+  trust record was kept when it ends a revoke.
+  
+  * build(ariadne): raise the bundle budget to 900 KB
+  
+  Presence confirmation, reading SSH signatures and repository-wide config trust add about 18 KB of code that runs, which brings the bundle to 887.5 KB, over the 880 KB budget. The startup and memory budgets stay: ari --version starts in 51.6 ms with 36.2 MB.
+  
+  * test(tools): record the 900 KB bundle budget of ariadne
+  
+  package-budgets.test.ts keeps a second record of every budget, so that one cannot move unnoticed.
+  </details>
+
+### 🪨 Refactoring
+
+- [`0c88538`](https://github.com/r5n-labs/clis/commit/0c88538) refactor(blood): lay out the Blood CLIs by domain with a shared clikit package (#225)
+  <details>
+  <summary>Details</summary>
+
+  * docs(blood): define the file layout of the Blood CLIs
+  
+  The Blood ports are flat directories of dozens of files. Write down the
+  workspace, the shared clikit package and the per-CLI src/ folders before
+  the ports are moved into them, with each rule checked against Blood 0.0.19.
+  
+  * feat(blood): add the root Blood workspace and the shared clikit library
+  
+  Every Blood port would otherwise copy atlas's fault, output documents,
+  command-line shell, Sys service and test harness, and the copies would
+  drift. clikit holds them once, generalised by a clikit.Info value that
+  each CLI fills with its name, version, command docs, exit codes,
+  retired paths and passthrough command, with 28 clikit: tests of its own.
+  
+  Blood allows a toolchain pin only in workspace.blood once one exists,
+  so the pin moves to the new root workspace and every reader follows:
+  the release script, the install test, the installer's message, and the
+  Blood action, which now defaults to workspace.blood and, given a
+  member's package.blood that pins nothing, reads the workspace above it
+  as Blood does, so the release workflow's per-unit input keeps working.
+  
+  CI's Blood job checks and lints every member at the root and tests
+  clikit before atlas. The layout guide gains what building it taught:
+  the allow_ffi dependency, what domain/ may read, the commands/run/
+  folder, one namespace per package and why clikit's script filters by
+  prefix. Atlas's sources are untouched; the next task moves them.
+  
+  * refactor(atlas): lay the sources out by domain on clikit
+  
+  Atlas's 30 sources sat flat in atlas/ and kept their own copies of the
+  shell that clikit now holds. Move them under atlas/src/ in the folders of
+  docs/blood-layout.md and use clikit for faults, output documents, the Sys
+  service, the argument scan, usage errors and the generic test helpers.
+  
+  Behaviour is unchanged: the same 118 test names pass. The release writes
+  the version into src/cli/spec.blood, so the unit's versionFiles follow.
+  
+  * chore(ari): close the atlas layout task
+  </details>
+
+### 🪨 Build
+
+- [`0b54dc0`](https://github.com/r5n-labs/clis/commit/0b54dc0) build(blood): build with Blood 0.0.23 (#242)
+  <details>
+  <summary>Details</summary>
+
+  0.0.23 fixes loops that 0.0.21 and 0.0.22 miscompiled, so skip both and
+  move the pin from 0.0.19 straight to it. The atlas release binary shrinks
+  on the way, to 736,889 bytes on macOS arm64.
+  
+  The compiler cache now lives in ~/.cache/blood instead of .blood/ in the
+  checkout. The layout rules and the note that macOS cannot link Linux
+  binaries were checked again with this release and still hold.
+  </details>
+
 ## ✨ 0.9.0 (2026-12-24)
 
 ### 🪨 Features

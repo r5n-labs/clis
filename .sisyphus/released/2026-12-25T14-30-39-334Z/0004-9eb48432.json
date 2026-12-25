@@ -1,0 +1,20 @@
+{
+  "commits": [
+    {
+      "body": "SECURITY.md and the README still told a person to type `revoke`, which\n0.15.0 replaced by a y/N question: typing the word cancels and keeps the\ntrust record, so a reader of the security policy would not have revoked\nanything. The review of the finished task found both sentences.\n\nClose the task that introduced the question.",
+      "hash": "f61303f",
+      "message": "say that revoking trust asks a y/N question (#237)",
+      "packages": [
+        "@r5n/ariadne"
+      ],
+      "scope": "ariadne",
+      "subject": "docs(ariadne): say that revoking trust asks a y/N question (#237)",
+      "type": "docs"
+    }
+  ],
+  "id": "0004-9eb48432",
+  "message": "Documentation",
+  "patch": [
+    "@r5n/ariadne"
+  ]
+}

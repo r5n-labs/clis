@@ -1,5 +1,68 @@
 # @r5n/atlas
 
+## 🐛 0.9.1 (2026-12-25)
+
+### 🪨 Refactoring
+
+- [`0c88538`](https://github.com/r5n-labs/clis/commit/0c88538) refactor(blood): lay out the Blood CLIs by domain with a shared clikit package (#225)
+  <details>
+  <summary>Details</summary>
+
+  * docs(blood): define the file layout of the Blood CLIs
+  
+  The Blood ports are flat directories of dozens of files. Write down the
+  workspace, the shared clikit package and the per-CLI src/ folders before
+  the ports are moved into them, with each rule checked against Blood 0.0.19.
+  
+  * feat(blood): add the root Blood workspace and the shared clikit library
+  
+  Every Blood port would otherwise copy atlas's fault, output documents,
+  command-line shell, Sys service and test harness, and the copies would
+  drift. clikit holds them once, generalised by a clikit.Info value that
+  each CLI fills with its name, version, command docs, exit codes,
+  retired paths and passthrough command, with 28 clikit: tests of its own.
+  
+  Blood allows a toolchain pin only in workspace.blood once one exists,
+  so the pin moves to the new root workspace and every reader follows:
+  the release script, the install test, the installer's message, and the
+  Blood action, which now defaults to workspace.blood and, given a
+  member's package.blood that pins nothing, reads the workspace above it
+  as Blood does, so the release workflow's per-unit input keeps working.
+  
+  CI's Blood job checks and lints every member at the root and tests
+  clikit before atlas. The layout guide gains what building it taught:
+  the allow_ffi dependency, what domain/ may read, the commands/run/
+  folder, one namespace per package and why clikit's script filters by
+  prefix. Atlas's sources are untouched; the next task moves them.
+  
+  * refactor(atlas): lay the sources out by domain on clikit
+  
+  Atlas's 30 sources sat flat in atlas/ and kept their own copies of the
+  shell that clikit now holds. Move them under atlas/src/ in the folders of
+  docs/blood-layout.md and use clikit for faults, output documents, the Sys
+  service, the argument scan, usage errors and the generic test helpers.
+  
+  Behaviour is unchanged: the same 118 test names pass. The release writes
+  the version into src/cli/spec.blood, so the unit's versionFiles follow.
+  
+  * chore(ari): close the atlas layout task
+  </details>
+
+### 🪨 Build
+
+- [`0b54dc0`](https://github.com/r5n-labs/clis/commit/0b54dc0) build(blood): build with Blood 0.0.23 (#242)
+  <details>
+  <summary>Details</summary>
+
+  0.0.23 fixes loops that 0.0.21 and 0.0.22 miscompiled, so skip both and
+  move the pin from 0.0.19 straight to it. The atlas release binary shrinks
+  on the way, to 736,889 bytes on macOS arm64.
+  
+  The compiler cache now lives in ~/.cache/blood instead of .blood/ in the
+  checkout. The layout rules and the note that macOS cannot link Linux
+  binaries were checked again with this release and still hold.
+  </details>
+
 ## ✨ 0.9.0 (2026-12-24)
 
 ### 🪨 Features

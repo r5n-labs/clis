@@ -1,0 +1,20 @@
+{
+  "commits": [
+    {
+      "body": "* fix(ariadne): keep the pre-push verify off every task the base branch holds\n\nPlain ari verify still judged a done task that one squash on the base\nbranch had started and finished. A squash that changed a path outside\nevery scope therefore stopped the push of each branch that merged the\nbase branch, and nothing on such a branch could fix it. #238 is one: its\nown pull request passed ari verify --base, and every merge of develop has\nfailed the hook since.\n\nLeave out each done task that the merged side holds unchanged, as the hook\nalready does for unfinished ones. The task is judged again once the branch\nchanges its record or contract, and --base and --all judge as before.\n\n* test(ariadne): check merged signers on a task that the branch changed\n\nThe pre-push verify leaves out a task that the merged side holds unchanged, so the test selected nothing. It now changes the task's record on the branch first, and pins that the unchanged task is left out.\n\n* chore(ari): close the task that adapts the signers test",
+      "hash": "54137fe",
+      "message": "keep the pre-push verify off every task the base branch holds (#243)",
+      "packages": [
+        "@r5n/ariadne"
+      ],
+      "scope": "ariadne",
+      "subject": "fix(ariadne): keep the pre-push verify off every task the base branch holds (#243)",
+      "type": "fix"
+    }
+  ],
+  "id": "0002-f6260d47",
+  "message": "Bug fixes",
+  "patch": [
+    "@r5n/ariadne"
+  ]
+}
