@@ -6,10 +6,15 @@ priv fn needs_release_ledger(options: ReleaseOptions, publish_only: bool) -> boo
     options.npm || options.push || options.create_release || (publish_only && options.tags)
 }
 
+/// The packages the ledger records: every member of a release unit, each but the launcher marked
+/// as released by it.
 priv fn ledger_packages(packages: [Bumped]) -> Vec<LedgerPackage> {
     let out: Vec<LedgerPackage> = []
     for b in packages {
-        out.push(LedgerPackage { name: b.pkg.name.clone(), file: b.pkg.file.clone(), old_version: b.pkg.version.clone(), new_version: b.new_version.clone(), is_private: b.pkg.private })
+        for m in release_members([b.clone()]) {
+            let released_by: Option<str> = if m.pkg.name == b.pkg.name { .None } else { .Some(b.pkg.name.clone()) }
+            out.push(LedgerPackage { name: m.pkg.name.clone(), file: m.pkg.file.clone(), old_version: m.pkg.version.clone(), new_version: m.new_version.clone(), is_private: m.pkg.private, released_by })
+        }
     }
     out
 }
@@ -136,7 +141,7 @@ priv fn ensure_ledger_plan(mut s: ReleaseSession, packages: [Bumped]) needs { st
     reconcile_release_tags(mut s)?
     let root = session_root(mut s)?
     if s.ledger.value.options.npm {
-        for b in packages {
+        for b in release_members(packages) {
             if npm_operation(s.ledger, b.pkg.name).is_none() { continue }
             if s.ledger.value.npm_registries.find_index(|r| r.0 == b.pkg.name).is_some() { continue }
             set_npm_registry(mut s.ledger, b.pkg.name, resolve_npm_registry(root, b.pkg)?)?

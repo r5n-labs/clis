@@ -60,9 +60,19 @@ priv fn artifact_file_name(index: u64) -> str {
     "$out$digits$ARTIFACT_EXTENSION"
 }
 
-/// Prepares and records the npm artifact of every publishable package of `packages`, once per
-/// package set: the root build runs once when an artifact is missing, each missing artifact is
-/// built, staged, packed and checked in a private directory, and a pending package whose version
+/// The package of `packages` whose release unit has the member `name`, or `.None`.
+priv fn unit_package_of(packages: [Bumped], name: str) -> Option<Bumped> {
+    for b in packages {
+        let .Some(unit) = b.pkg.unit else { continue }
+        if unit.members.find_index(|m| m.name == name).is_some() { return .Some(b.clone()) }
+    }
+    .None
+}
+
+/// Prepares and records the npm artifact of every publishable member of `packages`, once per
+/// package set: the root build runs once when a package outside every release unit has no
+/// artifact, each such artifact is built, staged, packed and checked in a private directory, a
+/// release unit's come from one run of its prebuilt command, and a pending package whose version
 /// the registry already holds with another artifact is refused.
 priv fn prepare_npm_artifacts(mut s: ReleaseSession, packages: [Bumped]) needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Random, std.sys.Clock, Child } fails { Fault, LedgerConflict } {
     if s.options.dry_run { return }
@@ -72,15 +82,15 @@ priv fn prepare_npm_artifacts(mut s: ReleaseSession, packages: [Bumped]) needs {
     s.npm.prepared_key = .None
     s.npm.prepared = []
     let root = session_root(mut s)?
-    let publishable = publishable_bumped(root, packages)?
+    let publishable = publishable_bumped(root, release_members(packages))?
     if publishable.is_empty() {
         s.npm.prepared_key = .Some(key)
         return
     }
-    let missing = publishable.find_index(|b| artifact_of(s.ledger, b.pkg.name).is_none()).is_some()
-    if missing { prepare_build_outputs(mut s)? }
+    let builds = publishable.find_index(|b| artifact_of(s.ledger, b.pkg.name).is_none() && unit_package_of(packages, b.pkg.name).is_none()).is_some()
+    if builds { prepare_build_outputs(mut s)? }
     let temp = make_private_temp_dir(PUBLISH_PREFIX)?
-    let prepared: Vec<PreparedNpmPackage> = try { prepare_listed(mut s, publishable, temp)? } catch {
+    let prepared: Vec<PreparedNpmPackage> = try { prepare_listed(mut s, packages, publishable, temp)? } catch {
         Fault { tag, message, hint, code, causes } => {
             remove_run_dir(temp)?
             fail Fault { tag, message, hint, code, causes }
@@ -95,12 +105,16 @@ priv fn prepare_npm_artifacts(mut s: ReleaseSession, packages: [Bumped]) needs {
     s.npm.prepared_key = .Some(key)
 }
 
-priv fn prepare_listed(mut s: ReleaseSession, publishable: [Bumped], temp: str) -> Vec<PreparedNpmPackage> needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Random, std.sys.Clock, Child } fails { Fault, LedgerConflict } {
+/// The prepared artifacts of `publishable`, the publishable members of `packages`, in order.
+priv fn prepare_listed(mut s: ReleaseSession, packages: [Bumped], publishable: [Bumped], temp: str) -> Vec<PreparedNpmPackage> needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Random, std.sys.Clock, Child } fails { Fault, LedgerConflict } {
     let prepared: Vec<PreparedNpmPackage> = []
     let index: u64 = 0
     for b in publishable {
         let name = b.pkg.name.clone()
-        if artifact_of(s.ledger, name).is_none() {
+        let missing = artifact_of(s.ledger, name).is_none()
+        if missing && unit_package_of(packages, name) is .Some(launcher) {
+            prepare_unit_artifacts(mut s, launcher, missing_unit_members(s.ledger, launcher, publishable))?
+        } else if missing {
             let path = std.path.join(temp, artifact_file_name(index))
             let built = try prepare_npm_artifact(mut s, b, path)
             if built is .Err(f) { fail context_fault("Failed to prepare $name", f) }
@@ -113,6 +127,16 @@ priv fn prepare_listed(mut s: ReleaseSession, publishable: [Bumped], temp: str) 
         prepared.push(PreparedNpmPackage { artifact_path, pkg: b.clone() })
     }
     prepared
+}
+
+/// The packages of `publishable` that are members of the release unit of `launcher` and have no
+/// artifact yet.
+priv fn missing_unit_members(l: Ledger, launcher: Bumped, publishable: [Bumped]) -> Vec<Bumped> {
+    let out: Vec<Bumped> = []
+    for b in publishable {
+        if unit_package_of([launcher.clone()], b.pkg.name).is_some() && artifact_of(l, b.pkg.name).is_none() { out.push(b.clone()) }
+    }
+    out
 }
 
 /// Refuses a pending package whose version the registry holds with another artifact.
@@ -169,7 +193,7 @@ priv fn prepare_npm_artifact(mut s: ReleaseSession, b: Bumped, artifact_path: st
     validate_ignored_build_inputs(mut s)?
     let build = session_build_config(mut s)?
     validate_existing_pack_inputs(name, root, package_rel, build.matcher)?
-    if !build.command.is_empty() { run_build_command(build.command, package_dir, package_rel, "Failed to build $name")? }
+    if !build.command.is_empty() { run_build_command(build.command, package_dir, package_rel, .None, "Failed to build $name")? }
     assert_source_unchanged(mut s, source_commit, "Package build changed repository source files for $name", "This package was not packed and nothing was published; restore the build changes before retrying")?
     let manifest_path = std.path.join(root, b.pkg.file)
     let built_text: str = try { std.sys.Fs.read_text(manifest_path)? } catch {
@@ -240,7 +264,7 @@ priv fn prepare_build_outputs(mut s: ReleaseSession) needs { std.sys.Fs, std.sys
     let _ = clean_build_outputs(root, "", build.matcher)?
     let index: u64 = 0
     for argv in build.root {
-        run_build_command(argv, root, root, "Failed to run release root build command $index")?
+        run_build_command(argv, root, root, .None, "Failed to run release root build command $index")?
         index = index + 1
     }
     if !build.root.is_empty() {

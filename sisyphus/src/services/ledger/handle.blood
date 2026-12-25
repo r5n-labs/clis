@@ -350,7 +350,7 @@ priv fn configure_push(mut l: Ledger, remote: str, destination: RemoteDestinatio
 /// Records the provider release of `name`, once, as `configureProviderRelease` does.
 priv fn configure_provider_release(mut l: Ledger, name: str, release: ProviderRelease) needs { std.sys.Fs, std.sys.Process, std.sys.Random, std.sys.Clock, Child } fails { Fault, LedgerConflict } {
     assert_active(l, "configure provider release")?
-    let _ = ledger_package_named(l, name)?
+    if ledger_package_named(l, name)?.released_by is .Some(by) { fail invalid_at("operations.providerReleases.$name", "$name is released by $by") }
     if !l.value.options.create_release { fail ledger_fault("Cannot configure a provider release when createRelease is disabled") }
     let doc = from_members([("notes", jstr(release.notes)), ("tag", jstr(release.tag)), ("title", jstr(release.title))])
     let parsed = parse_provider_release(js_members(doc), "providerReleases.$name")?

@@ -1,0 +1,222 @@
+namespace sisyphus
+
+/// The release unit of the ledger tests: a public and a private platform member and the launcher.
+priv fn ledger_unit() -> ReleaseUnit {
+    ReleaseUnit {
+        id: "atlas",
+        root: "atlas",
+        members: [
+            UnitMember { name: UNIT_DARWIN, file: UNIT_DARWIN_FILE },
+            UnitMember { name: UNIT_LINUX, file: UNIT_LINUX_FILE, private: true },
+            UnitMember { name: UNIT_LAUNCHER, file: UNIT_LAUNCHER_FILE },
+        ],
+        prebuilt: UnitPrebuilt { command: ["true"], tarballs: UNIT_TARBALLS },
+    }
+}
+
+/// The patch release of the launcher, standing for `unit`.
+priv fn unit_bump(unit: ReleaseUnit) -> Bumped {
+    Bumped { pkg: Package { name: UNIT_LAUNCHER, version: UNIT_VERSION, file: UNIT_LAUNCHER_FILE, unit: .Some(unit.clone()) }, bump: .Patch, new_version: UNIT_NEXT_VERSION }
+}
+
+/// `ledger_repo` in `dir` with the atlas unit's files committed; its root.
+priv fn unit_ledger_repo(dir: str) -> str needs { std.sys.Fs, std.sys.Process, Child } fails { Fault, std.sys.IoError } {
+    let root = ledger_repo(dir)?
+    write_atlas(root, UNIT_VERSION)?
+    let _ = tgit(root, ["add", "-A"])?
+    let _ = tgit(root, ["commit", "-q", "--no-verify", "-m", "add the atlas unit"])?
+    root
+}
+
+/// A ledger package at the unit's versions, released by `by` unless it is empty.
+priv fn unit_ledger_package(name: str, file: str, by: str) -> LedgerPackage {
+    LedgerPackage { name: name.clone(), file: file.clone(), old_version: UNIT_VERSION, new_version: UNIT_NEXT_VERSION, is_private: false, released_by: if by.is_empty() { .None } else { .Some(by.clone()) } }
+}
+
+/// The members of the unit as a ledger records them, and `extra`.
+priv fn unit_ledger_input(extra: [LedgerPackage]) -> LedgerInput {
+    let input = ledger_input(false, false, true)
+    input.options.tags = false
+    input.packages = [unit_ledger_package(UNIT_DARWIN, UNIT_DARWIN_FILE, UNIT_LAUNCHER), unit_ledger_package(UNIT_LINUX, UNIT_LINUX_FILE, UNIT_LAUNCHER), unit_ledger_package(UNIT_LAUNCHER, UNIT_LAUNCHER_FILE, "")]
+    for p in extra {
+        input.packages.push(p.clone())
+    }
+    input
+}
+
+/// `ok`, or the message of a ledger step that failed.
+priv fn ledger_outcome(r: Result<(), Fault>) -> str {
+    match r {
+        .Ok(_) => "ok",
+        .Err(f) => f.message.clone(),
+    }
+}
+
+/// Configures the provider release of `name` with the unit's tag and title.
+priv fn configure_release_step(mut l: Ledger, name: str) needs { std.sys.Fs, std.sys.Process, std.sys.Random, std.sys.Clock, Child } fails { Fault } {
+    configure_provider_release(mut l, name, ProviderRelease { notes: "notes", tag: "$name@$UNIT_NEXT_VERSION", title: name.clone() }) catch {
+        LedgerConflict { message } => fail fault("Conflict", message, ""),
+        _ => ?,
+    }
+}
+
+/// Settles the provider release of `name`.
+priv fn settle_release_step(mut l: Ledger, name: str, state: OpState) needs { std.sys.Fs, std.sys.Process, std.sys.Random, std.sys.Clock, Child } fails { Fault } {
+    mark_provider_release(mut l, name, state) catch {
+        LedgerConflict { message } => fail fault("Conflict", message, ""),
+        _ => ?,
+    }
+}
+
+/// Moves the ledger through `phases`.
+priv fn phase_steps(mut l: Ledger, phases: [Phase]) needs { std.sys.Fs, std.sys.Process, std.sys.Random, std.sys.Clock, Child } fails { Fault } {
+    for p in phases {
+        set_phase(mut l, p) catch {
+            LedgerConflict { message } => fail fault("Conflict", message, ""),
+            _ => ?,
+        }
+    }
+}
+
+/// Completes the ledger.
+priv fn complete_step(mut l: Ledger) needs { std.sys.Fs, std.sys.Process, std.sys.Random, std.sys.Clock, Child } fails { Fault } {
+    try { let _ = complete(mut l)? } catch {
+        LedgerConflict { message } => fail fault("Conflict", message, ""),
+        _ => ?,
+    }
+}
+
+@timeout(ms: 300000)
+test "ledger: records a unit as its members in configured order with a tag and an npm operation each, and TypeScript loads it" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("sis-ledger-unit")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let repo = checkout_root()?
+        let (root, text) = provide { Child.Fixed(git_test_env()) } {
+            let r = unit_ledger_repo("${t.path()}/repo")?
+            let own = own_process()?
+            let s = publish_session(r, ReleaseOptions { changelog: false, npm: true, tags: true }, BuildConfig {}, own)
+            let other = Bumped { pkg: Package { name: LEDGER_PKG, version: "1.0.0", file: LEDGER_PKG_FILE }, bump: .Patch, new_version: "1.0.1" }
+            initialize_external_release(mut s, [unit_bump(ledger_unit()), other], [Stone { id: "0001-release", message: "ship it", patch: [LEDGER_PKG, UNIT_LAUNCHER] }], false) catch {
+                LedgerConflict { message } => fail fault("Conflict", message, ""),
+                _ => ?,
+            }
+            let data = active_ledger(r, own, true)?.value
+            let recorded: Vec<str> = []
+            for p in data.packages {
+                recorded.push("${p.name} ${p.file} ${p.old_version} ${p.new_version} ${p.is_private} ${p.released_by ?? "-"}")
+            }
+            assert recorded == [
+                "$UNIT_DARWIN $UNIT_DARWIN_FILE 0.9.0 0.9.1 false $UNIT_LAUNCHER",
+                "$UNIT_LINUX $UNIT_LINUX_FILE 0.9.0 0.9.1 true $UNIT_LAUNCHER",
+                "$UNIT_LAUNCHER $UNIT_LAUNCHER_FILE 0.9.0 0.9.1 false -",
+                "$LEDGER_PKG $LEDGER_PKG_FILE 1.0.0 1.0.1 false -",
+            ]
+            assert data.release_tags == utf16_sorted(["$UNIT_DARWIN@0.9.1", "$UNIT_LINUX@0.9.1", "$UNIT_LAUNCHER@0.9.1", "$LEDGER_PKG@1.0.1"])
+            let operations: Vec<str> = []
+            for e in data.npm {
+                operations.push(e.0.clone())
+            }
+            assert operations == [UNIT_DARWIN, UNIT_LAUNCHER, LEDGER_PKG]
+            (r, file_text(ledger_active_path(s.ledger)))
+        }
+        provide { Child.Fixed(bun_env(t.path())) } {
+            let script = "${ts_ledger_import(repo, "ReleaseLedger", "index.ts")}const l = await ReleaseLedger.loadActive(process.cwd());\nprocess.stdout.write(JSON.stringify(l.data, null, 2));"
+            assert bun_eval(root, script)? == js_trim(text)
+        }
+    }
+}
+
+@timeout(ms: 300000)
+test "ledger: the Blood code loads a unit ledger the TypeScript code wrote with the same text, and one without units has no releasedBy" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("sis-ledger-unit-interop")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let repo = checkout_root()?
+        let root = provide { Child.Fixed(git_test_env()) } { unit_ledger_repo("${t.path()}/repo")? }
+        let packages: Vec<str> = []
+        for m in [(UNIT_DARWIN, UNIT_DARWIN_FILE, ", releasedBy: ${quote(UNIT_LAUNCHER)}"), (UNIT_LAUNCHER, UNIT_LAUNCHER_FILE, "")] {
+            packages.push("{ file: ${quote(m.1)}, isPrivate: false, name: ${quote(m.0)}, newVersion: \"0.9.1\", version: \"0.9.0\"${m.2} }")
+        }
+        let input = "{ options: { changelog: false, createRelease: true, dryRun: false, npm: true, npmTag: \"latest\", publishOnly: false, push: false, tags: true }, packages: [${join(packages, ", ")}], stones: [{ id: \"0001-release\", message: \"ship it\", patch: [${quote(UNIT_LAUNCHER)}] }] }"
+        let create = "${ts_ledger_import(repo, "ReleaseLedger", "index.ts")}const l = await ReleaseLedger.create($input, process.cwd());\nconsole.log(l.id);"
+        let id = provide { Child.Fixed(bun_env(t.path())) } { bun_eval(root, create)? }
+        provide { Child.Fixed(git_test_env()) } {
+            let own = own_process()?
+            let l = active_ledger(root, own, true)?
+            assert l.value.id == id && l.value.packages[0].released_by == .Some(UNIT_LAUNCHER) && l.value.packages[1].released_by.is_none()
+            assert ledger_text(l.value) == file_text(ledger_active_path(l))
+            let plain = unit_ledger_repo("${t.path()}/plain")?
+            let without = new_ledger(ledger_input(false, false, false), plain, own)?
+            assert !file_text(ledger_active_path(without)).contains("releasedBy")
+        }
+    }
+}
+
+@timeout(ms: 300000)
+test "ledger: refuses a malformed releasedBy with the TypeScript messages" {
+    provide { std.sys.Host } {
+        provide { Child.Fixed(git_test_env()) } {
+            let t = std.r#test.TempDir.with_prefix("sis-ledger-unit-malformed")?
+            defer std.r#test.TempDir.close_quiet(move t)
+            let root = unit_ledger_repo(t.path())?
+            let own = own_process()?
+            let launcher = unit_ledger_package(UNIT_LAUNCHER, UNIT_LAUNCHER_FILE, "")
+            let newer = launcher.clone()
+            newer.new_version = "0.10.0"
+            let older = launcher.clone()
+            older.old_version = "0.8.0"
+            let cases: Vec<(Vec<LedgerPackage>, str)> = [
+                ([unit_ledger_package(UNIT_DARWIN, UNIT_DARWIN_FILE, UNIT_DARWIN), launcher.clone()], "must name another package"),
+                ([unit_ledger_package(UNIT_DARWIN, UNIT_DARWIN_FILE, "@fixture/foo"), launcher.clone()], "names unknown package @fixture/foo"),
+                ([unit_ledger_package(UNIT_DARWIN, UNIT_DARWIN_FILE, UNIT_LINUX), unit_ledger_package(UNIT_LINUX, UNIT_LINUX_FILE, UNIT_LAUNCHER), launcher.clone()], "names $UNIT_LINUX, which is released by $UNIT_LAUNCHER"),
+                ([unit_ledger_package(UNIT_DARWIN, UNIT_DARWIN_FILE, UNIT_LAUNCHER), newer], "names $UNIT_LAUNCHER, which is at other versions"),
+                ([unit_ledger_package(UNIT_DARWIN, UNIT_DARWIN_FILE, UNIT_LAUNCHER), older], "names $UNIT_LAUNCHER, which is at other versions"),
+            ]
+            for c in cases {
+                let input = unit_ledger_input([])
+                input.packages = c.0.clone()
+                assert create_outcome(input, root, own) == "Invalid release ledger at packages[0].releasedBy: ${c.1}"
+            }
+            let l = new_ledger(unit_ledger_input([]), root, own)?
+            let active = ledger_active_path(l)
+            let text = file_text(active)
+            let recorded = "\"releasedBy\": ${quote(UNIT_LAUNCHER)}"
+            put(active, text.replace(recorded, "\"releasedBy\": null"))?
+            assert load_outcome(root, own, false) == "Invalid release ledger at packages[0].releasedBy: must be a string"
+            put(active, text.replace(recorded, "\"releasedBy\": \" \""))?
+            assert load_outcome(root, own, false) == "Invalid release ledger at packages[0].releasedBy: must be nonempty"
+        }
+    }
+}
+
+@timeout(ms: 300000)
+test "ledger: a unit completes with the provider release of its launcher only, and a covered member never gets one" {
+    provide { std.sys.Host } {
+        provide { Child.Fixed(git_test_env()) } {
+            let t = std.r#test.TempDir.with_prefix("sis-ledger-unit-provider")?
+            defer std.r#test.TempDir.close_quiet(move t)
+            let root = unit_ledger_repo(t.path())?
+            let own = own_process()?
+            let l = new_ledger(unit_ledger_input([unit_ledger_package(LEDGER_PKG, LEDGER_PKG_FILE, "")]), root, own)?
+            let covered = "Invalid release ledger at operations.providerReleases.$UNIT_LINUX: $UNIT_LINUX is released by $UNIT_LAUNCHER"
+            assert ledger_outcome(try configure_release_step(mut l, UNIT_LINUX)) == covered
+            assert ledger_outcome(try complete_step(mut l)).ends_with("provider release for $UNIT_LAUNCHER is not configured")
+            configure_release_step(mut l, UNIT_LAUNCHER)?
+            configure_release_step(mut l, LEDGER_PKG)?
+            let active = ledger_active_path(l)
+            let text = file_text(active)
+            put(active, text.replace("\"$LEDGER_PKG\": {", "\"$UNIT_LINUX\": {"))?
+            assert load_outcome(root, own, false) == covered
+            put(active, text)?
+            phase_steps(mut l, [.LocalReady, .External])?
+            settle_release_step(mut l, UNIT_LAUNCHER, .Started)?
+            settle_release_step(mut l, UNIT_LAUNCHER, .Completed)?
+            settle_release_step(mut l, LEDGER_PKG, .Started)?
+            assert ledger_outcome(try complete_step(mut l)).ends_with("provider release for $LEDGER_PKG is started")
+            settle_release_step(mut l, LEDGER_PKG, .Completed)?
+            assert ledger_outcome(try complete_step(mut l)) == "ok"
+            assert load_outcome(root, own, false) == "none"
+        }
+    }
+}

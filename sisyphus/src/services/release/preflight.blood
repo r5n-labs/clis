@@ -30,7 +30,6 @@ priv enum PreflightCheck {
     NoIgnoredBuildInputs,
     UnitsInLockstep,
     PrebuiltDirectories,
-    UnitReleaseSupported,
 }
 
 /// Refuses to start a release while another is incomplete.
@@ -58,7 +57,6 @@ priv fn preflight_checks(options: ReleaseOptions, scope: PreflightScope) -> Vec<
         checks.push(.NoIgnoredBuildInputs)
         checks.push(.PrebuiltDirectories)
     }
-    checks.push(.UnitReleaseSupported)
     checks
 }
 
@@ -90,7 +88,6 @@ priv fn run_preflight_check(mut s: ReleaseSession, check: PreflightCheck, packag
             }
         },
         .PrebuiltDirectories => assert_prebuilt_directories(mut s, packages)?,
-        .UnitReleaseSupported => assert_unit_release_supported(s.options, packages)?,
     }
 }
 
@@ -189,24 +186,6 @@ priv fn packed_build_matcher(mut s: ReleaseSession, packages: [Bumped]) -> Optio
     .Some(session_build_config(mut s)?.matcher)
 }
 
-priv const PREBUILT_DIRECTORY_ENV: str = "SIS_PREBUILT_DIR"
-priv const PREBUILT_DIRECTORY_MISSING_TAG: str = "PrebuiltDirectoryMissing"
-
-/// The directory `SIS_PREBUILT_DIR` names, refused for `unit` when it names none.
-priv fn require_prebuilt_directory(cwd: str, unit: ReleaseUnit) -> str needs { std.sys.Fs, std.sys.Env } fails { Fault } {
-    let configured: str = std.sys.Env.var(PREBUILT_DIRECTORY_ENV) ?? ""
-    if !configured.is_empty() {
-        let directory: str = if configured.starts_with("/") { configured.clone() } else { std.path.join(cwd, configured) }
-        let entry = try std.sys.Fs.stat(directory)
-        if entry is .Ok(st) && st.kind is .Dir { return directory }
-    }
-    fail Fault {
-        tag: PREBUILT_DIRECTORY_MISSING_TAG,
-        message: "Release unit ${unit.id} needs $PREBUILT_DIRECTORY_ENV to name a directory of prebuilt binaries",
-        hint: "Download the unit's binaries and export $PREBUILT_DIRECTORY_ENV before publishing",
-    }
-}
-
 /// Refuses an npm release of a unit with a publishable member while `SIS_PREBUILT_DIR` names no
 /// directory, as `assertPrebuiltDirectories` does.
 priv fn assert_prebuilt_directories(mut s: ReleaseSession, packages: [Bumped]) needs { std.sys.Fs, std.sys.Env, std.sys.Process, Child } fails { Fault } {
@@ -216,13 +195,4 @@ priv fn assert_prebuilt_directories(mut s: ReleaseSession, packages: [Bumped]) n
         if publishable_packages(root, bumped_packages(release_members([b.clone()])))?.is_empty() { continue }
         let _ = require_prebuilt_directory(s.cwd, unit)?
     }
-}
-
-/// Refuses a release of a unit that would tag, publish, push or create provider releases, which
-/// this build cannot yet do for every member.
-priv fn assert_unit_release_supported(options: ReleaseOptions, packages: [Bumped]) fails { Fault } {
-    if !(options.tags || options.npm || options.push || options.create_release) { return }
-    let units = release_units(packages)
-    if units.is_empty() { return }
-    fail fault(EXIT_TAG, "Releasing release unit ${units[0].id} with tags, npm, push or provider releases is not available in this build yet", "Use the TypeScript @r5n/sisyphus for this release until the Blood port provides it")
 }

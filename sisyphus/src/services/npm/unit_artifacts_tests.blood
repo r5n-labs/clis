@@ -1,0 +1,116 @@
+namespace sisyphus
+
+/// What `require_prebuilt_directory` gives in `cwd` with `SIS_PREBUILT_DIR` set to `value` in the
+/// children's environment, or unset when `.None`: the directory, or the failure's tag.
+priv fn prebuilt_outcome(cwd: str, value: Option<str>) -> str needs { std.sys.Fs, std.sys.Env } {
+    let env: Vec<str> = if value is .Some(v) { ["SIS_PREBUILT_DIR=$v"] } else { [] }
+    provide { Child.Fixed(env) } {
+        let r = try require_prebuilt_directory(cwd, ledger_unit())
+        match r {
+            .Ok(directory) => directory.clone(),
+            .Err(f) => f.tag.clone(),
+        }
+    }
+}
+
+test "units: SIS_PREBUILT_DIR names an existing directory, relative to the project or through a link" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("sis-units-prebuilt")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = std.sys.Fs.resolve(t.path())?
+        put("$dir/binaries/atlas", "binary\n")?
+        std.sys.Fs.make_dir_all("$dir/repo")?
+        std.sys.Fs.symlink("$dir/binaries", "$dir/linked")?
+        assert prebuilt_outcome(dir, .Some("$dir/binaries")) == "$dir/binaries"
+        assert prebuilt_outcome("$dir/repo", .Some("../binaries/")) == "$dir/binaries"
+        assert prebuilt_outcome(dir, .Some("$dir/linked")) == "$dir/linked"
+        assert prebuilt_outcome(dir, .None) == PREBUILT_DIRECTORY_MISSING_TAG
+        for refused in ["", "$dir/missing", "$dir/binaries/atlas"] {
+            assert prebuilt_outcome(dir, .Some(refused.clone())) == PREBUILT_DIRECTORY_MISSING_TAG
+        }
+        let vars = std.sys.EnvMap.from([("SIS_PREBUILT_DIR", "$dir/binaries"), ("KEPT", "a=b")])?
+        provide { std.sys.Env.Fixed(vars), Child.Live } {
+            assert require_prebuilt_directory(dir, ledger_unit())? == "$dir/binaries"
+            assert child_env_with("SIS_PREBUILT_DIR", "/other") == ["KEPT=a=b", "SIS_PREBUILT_DIR=/other"]
+        }
+        provide { Child.Fixed(["SIS_PREBUILT_DIR=old", "SIS_PREBUILT_DIRS=kept"]) } {
+            assert child_env_with("SIS_PREBUILT_DIR", "/other") == ["SIS_PREBUILT_DIRS=kept", "SIS_PREBUILT_DIR=/other"]
+        }
+    }
+}
+
+/// A tarball `file` of the unit's tarball directory holding the manifest `text`.
+priv fn unit_tarball(file: str, text: str) -> PackedTarball {
+    PackedTarball { file: "$UNIT_TARBALLS/$file", path: "/repo/$UNIT_TARBALLS/$file", manifest: doc_of(text) }
+}
+
+/// A packed manifest of `name` at `version`, with `extra` spliced into it.
+priv fn packed_manifest(name: str, version: str, extra: str) -> str {
+    "{\"name\": ${quote(name)}, \"version\": ${quote(version)}$extra}"
+}
+
+/// What matching `tarballs` to `members` gives: the matched names and files, or the message after
+/// the unit's name.
+priv fn match_outcome(tarballs: [PackedTarball], members: [Bumped]) -> str {
+    let r = try match_unit_tarballs(ledger_unit(), UNIT_NEXT_VERSION, tarballs, members)
+    match r {
+        .Ok(found) => {
+            let shown: Vec<str> = []
+            for m in found {
+                shown.push("${m.0}=${std.path.file_name(m.1) ?? ""}")
+            }
+            join(shown, ",")
+        },
+        .Err(f) => {
+            assert f.tag == UNIT_TARBALL_MISMATCH_TAG && f.hint == "Fix units.atlas.prebuilt so its command writes one tarball per member at the release version; nothing was recorded or published"
+            f.message.replace("Release unit atlas ", "")
+        },
+    }
+}
+
+test "units: tarballs are matched to the members by packed name, version and pins as matchTarballs does" {
+    let darwin = unit_tarball("darwin.tgz", packed_manifest(UNIT_DARWIN, UNIT_NEXT_VERSION, ""))
+    let linux = unit_tarball("linux.tgz", packed_manifest(UNIT_LINUX, UNIT_NEXT_VERSION, ", \"dependencies\": { \"left-pad\": \"1.3.0\" }, \"peerDependencies\": null"))
+    let launcher = unit_tarball("atlas.tgz", packed_manifest(UNIT_LAUNCHER, UNIT_NEXT_VERSION, ", \"optionalDependencies\": { ${quote(UNIT_DARWIN)}: \"0.9.1\", ${quote(UNIT_LINUX)}: \"0.9.1\" }"))
+    let members = release_members([unit_bump(ledger_unit())])
+    assert match_outcome([launcher.clone(), darwin.clone(), linux.clone()], members) == "$UNIT_DARWIN=darwin.tgz,$UNIT_LINUX=linux.tgz,$UNIT_LAUNCHER=atlas.tgz"
+    assert match_outcome([launcher.clone(), linux.clone()], members[1..]) == "$UNIT_LINUX=linux.tgz,$UNIT_LAUNCHER=atlas.tgz"
+    assert match_outcome([launcher.clone(), linux.clone()], members) == "produced no tarball for $UNIT_DARWIN@0.9.1 in $UNIT_TARBALLS"
+    assert match_outcome([], members) == "produced no tarball for $UNIT_DARWIN@0.9.1 in $UNIT_TARBALLS"
+    assert match_outcome([darwin.clone(), darwin.clone(), launcher.clone(), linux.clone()], members) == "produced 2 tarballs for $UNIT_DARWIN@0.9.1 in $UNIT_TARBALLS"
+    for text in [packed_manifest("@fixture/other", "0.9.1", ""), packed_manifest(UNIT_DARWIN, "0.9.0", ""), "{\"version\": \"0.9.1\"}", "{\"name\": ${quote(UNIT_DARWIN)}, \"version\": 1}", "[]", "null"] {
+        assert match_outcome([darwin.clone(), unit_tarball("stray.tgz", text)], members) == "produced $UNIT_TARBALLS/stray.tgz, which is not a member at 0.9.1"
+    }
+    let ranged = unit_tarball("atlas.tgz", packed_manifest(UNIT_LAUNCHER, UNIT_NEXT_VERSION, ", \"devDependencies\": { ${quote(UNIT_LINUX)}: \"^0.9.1\" }"))
+    assert match_outcome([ranged, darwin.clone(), linux.clone()], members) == "packed $UNIT_LAUNCHER with devDependencies.$UNIT_LINUX at ^0.9.1, expected 0.9.1"
+    let nulled = unit_tarball("atlas.tgz", packed_manifest(UNIT_LAUNCHER, UNIT_NEXT_VERSION, ", \"dependencies\": { ${quote(UNIT_DARWIN)}: null }"))
+    assert match_outcome([nulled, darwin, linux], members) == "packed $UNIT_LAUNCHER with dependencies.$UNIT_DARWIN at null, expected 0.9.1"
+}
+
+/// Packs `manifest` as the `package.json` of the tarball `file`.
+priv fn put_tarball(file: str, manifest: str) needs { std.sys.Fs, std.sys.Process, Child } fails { Fault, std.sys.IoError } {
+    let stage = "$file.stage"
+    put("$stage/package/package.json", manifest)?
+    let packed = command_run("tar", ["-czf", file.clone(), "-C", stage, "package"], "")?
+    assert packed.ok
+}
+
+test "units: the tarball directory is read in name order, and a manifest that is not JSON names its tarball" {
+    provide { std.sys.Host } {
+        provide { Child.Fixed(git_test_env()) } {
+            let t = std.r#test.TempDir.with_prefix("sis-units-read")?
+            defer std.r#test.TempDir.close_quiet(move t)
+            let dir = "${t.path()}/$UNIT_TARBALLS"
+            assert read_unit_tarballs(t.path(), UNIT_TARBALLS)?.is_empty()
+            put_tarball("$dir/b.tgz", packed_manifest(UNIT_LINUX, UNIT_NEXT_VERSION, ""))?
+            put_tarball("$dir/a.tgz", packed_manifest(UNIT_DARWIN, UNIT_NEXT_VERSION, ""))?
+            put("$dir/notes.txt", "not a tarball\n")?
+            let read = read_unit_tarballs(t.path(), UNIT_TARBALLS)?
+            assert read.len() == 2 && read[0].file == "$UNIT_TARBALLS/a.tgz" && read[1].path == "$dir/b.tgz"
+            assert str_field(read[0].manifest, "name") == UNIT_DARWIN
+            put_tarball("$dir/c.tgz", "not json")?
+            let refused = fault_of(try read_unit_tarballs(t.path(), UNIT_TARBALLS))
+            assert refused.tag == "SyntaxError" && refused.message == "Packed manifest of $UNIT_TARBALLS/c.tgz is not valid JSON"
+        }
+    }
+}

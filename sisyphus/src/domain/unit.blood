@@ -63,12 +63,3 @@ priv fn release_members(packages: [Bumped]) -> Vec<Bumped> {
     }
     out
 }
-
-/// The release units among `packages`.
-priv fn release_units(packages: [Bumped]) -> Vec<ReleaseUnit> {
-    let out: Vec<ReleaseUnit> = []
-    for b in packages {
-        if b.pkg.unit is .Some(u) { out.push(u.clone()) }
-    }
-    out
-}

@@ -4,8 +4,8 @@ namespace sisyphus
 /// from the file `mode` and its packuments from the file `docs` on every request, so a test can
 /// change both while it runs: each upload is logged by name to `log` and, in `publish` mode,
 /// stored into `docs`; `conflict` refuses uploads as npm's registry refuses a published version
-/// and reports every package missing, and `unavailable` fails every read. It runs until its
-/// standard input closes.
+/// and reports every package missing, `unavailable` fails every read, and `reject <name>` fails
+/// the uploads of one package without logging them. It runs until its standard input closes.
 priv const PUBLISH_REGISTRY_SCRIPT: str = "import { appendFileSync, readFileSync, writeFileSync } from \"node:fs\";
 const [modeFile, log, file] = process.argv.slice(2);
 const server = Bun.serve({
@@ -16,6 +16,7 @@ const server = Bun.serve({
     const docs = JSON.parse(readFileSync(file, \"utf8\"));
     const name = decodeURIComponent(new URL(request.url).pathname.slice(1));
     if (request.method === \"PUT\") {
+      if (mode === \"reject \" + name) return Response.json({ error: \"registry unavailable\" }, { status: 500 });
       const { _attachments, ...packument } = await request.json();
       appendFileSync(log, name + \" \" + (packument.access ?? \"\") + \"\\n\");
       if (mode === \"conflict\") return Response.json({ error: \"You cannot publish over the previously published versions: 1.0.1.\" }, { status: 403 });

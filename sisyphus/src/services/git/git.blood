@@ -22,6 +22,27 @@ pub layer Child.Fixed(move vars: Vec<str>): Child {
     fn env() -> Option<Vec<str>> { .Some(vars.clone()) }
 }
 
+/// The environment children start with, with `name` set to `value`: the `Child` one, or a copy of
+/// this process's own when children inherit it.
+priv fn child_env_with(name: str, value: str) -> Vec<str> needs { std.sys.Env, Child } {
+    let prefix = "$name="
+    let out: Vec<str> = []
+    for word in Child.env() ?? inherited_env() {
+        if !word.starts_with(prefix) { out.push(word.clone()) }
+    }
+    out.push("$prefix$value")
+    out
+}
+
+/// This process's environment as `KEY=VALUE` words, invalid UTF-8 replaced as in an inherited one.
+priv fn inherited_env() -> Vec<str> needs { std.sys.Env } {
+    let out: Vec<str> = []
+    for e in std.sys.EnvMap.entries_bytes(std.sys.Env.snapshot()) {
+        out.push("${std.text.from_utf8_lossy(e.key.view_of())}=${std.text.from_utf8_lossy(e.value.view_of())}")
+    }
+    out
+}
+
 /// The `PATH` children see: the one in the `Child` environment, or `.None` when they inherit ours.
 priv fn child_path() -> Option<str> needs { Child } {
     let .Some(vars) = Child.env() else { return .None }

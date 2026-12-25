@@ -68,6 +68,7 @@ pub struct LedgerPackage {
     pub old_version: str
     pub new_version: str
     pub is_private: bool
+    pub released_by: Option<str> = .None
 }
 
 pub struct PushRef {
@@ -423,14 +424,29 @@ priv fn parse_options(value: Option<std.json.Value>, path: str) -> LedgerOptions
 
 priv fn parse_package(value: Option<std.json.Value>, path: str) -> LedgerPackage fails { Fault } {
     let o = expect_object(value, path)?
-    expect_keys(o, PACKAGE_KEYS, [], path)?
+    expect_keys(o, PACKAGE_KEYS, ["releasedBy"], path)?
     let file = expect_non_empty(member(o, "file"), "$path.file")?
     if file.contains("\u{0}") { fail invalid_at("$path.file", "must not contain a null byte") }
     let is_private = expect_boolean(member(o, "isPrivate"), "$path.isPrivate")?
     let name = expect_non_empty(member(o, "name"), "$path.name")?
     let new_version = expect_non_empty(member(o, "newVersion"), "$path.newVersion")?
     let old_version = expect_non_empty(member(o, "oldVersion"), "$path.oldVersion")?
-    LedgerPackage { name, file, old_version, new_version, is_private }
+    let released_by: Option<str> = if has_member(o, "releasedBy") { .Some(expect_non_empty(member(o, "releasedBy"), "$path.releasedBy")?) } else { .None }
+    LedgerPackage { name, file, old_version, new_version, is_private, released_by }
+}
+
+/// Refuses a package whose `releasedBy` names no launcher: another package of the release at the
+/// same versions that is not itself released by one.
+priv fn validate_released_by(packages: [LedgerPackage]) fails { Fault } {
+    for i in 0..packages.len() {
+        let pkg = packages[i].clone()
+        let .Some(by) = pkg.released_by else { continue }
+        let path = "packages[$i].releasedBy"
+        if by == pkg.name { fail invalid_at(path, "must name another package") }
+        let .Some(launcher) = ledger_package(packages, by) else { fail invalid_at(path, "names unknown package $by") }
+        if launcher.released_by is .Some(other) { fail invalid_at(path, "names $by, which is released by $other") }
+        if launcher.old_version != pkg.old_version || launcher.new_version != pkg.new_version { fail invalid_at(path, "names $by, which is at other versions") }
+    }
 }
 
 priv fn parse_packages(value: Option<std.json.Value>, root: str) -> Vec<LedgerPackage> fails { Fault } {
@@ -452,6 +468,7 @@ priv fn parse_packages(value: Option<std.json.Value>, root: str) -> Vec<LedgerPa
         files.insert(identity)
         out.push(pkg)
     }
+    validate_released_by(out)?
     out
 }
 
@@ -705,7 +722,8 @@ priv fn parse_operations(value: Option<std.json.Value>, data: LedgerData) -> Led
     }
     for m in expect_object(member(o, "providerReleases"), "operations.providerReleases")? {
         let path = "operations.providerReleases.${m.0}"
-        if ledger_package(data.packages, m.0).is_none() { fail invalid_at(path, "references an unknown package") }
+        let .Some(pkg) = ledger_package(data.packages, m.0) else { fail invalid_at(path, "references an unknown package") }
+        if pkg.released_by is .Some(by) { fail invalid_at(path, "${m.0} is released by $by") }
         if !data.options.create_release { fail invalid_at(path, "createRelease is disabled") }
         let r = expect_object(.Some(m.1.clone()), path)?
         expect_keys(r, ["tag", "title", "notes", "state"], TIMESTAMP_KEYS, path)?
@@ -769,6 +787,7 @@ priv fn assert_completion_ready(data: LedgerData) fails { Fault } {
     if data.push is .Some(p) && !(p.op.state is .Completed) { fail completion_fault(data.id, "push operation is ${state_name(p.op.state)}") }
     if data.options.create_release {
         for pkg in data.packages {
+            if pkg.released_by.is_some() { continue }
             let .Some(i) = data.provider_releases.find_index(|r| r.0 == pkg.name) else { fail completion_fault(data.id, "provider release for ${pkg.name} is not configured") }
             let state = data.provider_releases[i].1.op.state
             if !(state is .Completed) { fail completion_fault(data.id, "provider release for ${pkg.name} is ${state_name(state)}") }
@@ -818,7 +837,9 @@ priv fn options_json(o: LedgerOptions) -> std.json.Value {
 }
 
 priv fn package_json(p: LedgerPackage) -> std.json.Value {
-    from_members([("file", jstr(p.file)), ("isPrivate", jbool(p.is_private)), ("name", jstr(p.name)), ("newVersion", jstr(p.new_version)), ("oldVersion", jstr(p.old_version))])
+    let pairs: Vec<(str, std.json.Value)> = [("file", jstr(p.file)), ("isPrivate", jbool(p.is_private)), ("name", jstr(p.name)), ("newVersion", jstr(p.new_version)), ("oldVersion", jstr(p.old_version))]
+    if p.released_by is .Some(by) { pairs.push(("releasedBy", jstr(by))) }
+    from_members(pairs)
 }
 
 priv fn destination_json(d: RemoteDestination) -> std.json.Value {

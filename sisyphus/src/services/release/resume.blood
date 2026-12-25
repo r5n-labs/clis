@@ -29,11 +29,11 @@ priv fn resume_failure(s: ReleaseSession, f: Fault) -> Fault {
     incomplete_release_error(s, f)
 }
 
-/// The release packages a ledger records.
-priv fn ledger_bumped(data: LedgerData) -> Vec<Bumped> {
+/// The release packages a ledger records, members of a release unit on their own.
+priv fn recorded_packages(data: LedgerData) -> Vec<Bumped> {
     let out: Vec<Bumped> = []
     for p in data.packages {
-        out.push(Bumped { pkg: Package { name: p.name.clone(), version: p.old_version.clone(), file: p.file.clone(), private: p.is_private }, bump: .Patch, new_version: p.new_version.clone() })
+        out.push(ledger_bumped(p, .None))
     }
     out
 }
@@ -77,7 +77,6 @@ priv fn resume_locked_release(config: Config, cwd: str, interactive: bool, own: 
     let s = new_release_session(config, options, cwd, interactive, own)
     s.ledger = ledger
     s.has_ledger = true
-    let packages = ledger_bumped(data)
     let stones = ledger_stones(data)?
     s.local.created_tags = data.release_tags.clone()
     if data.phase is .Completed {
@@ -85,31 +84,37 @@ priv fn resume_locked_release(config: Config, cwd: str, interactive: bool, own: 
             LedgerConflict { message } => fail conflict_fault(LedgerConflict { message }),
             _ => ?,
         }
-        return ResumeResult { ledger: .Some(s.ledger.value.clone()), packages, stones }
+        return ResumeResult { ledger: .Some(s.ledger.value.clone()), packages: recorded_packages(data), stones }
     }
     let resumed = try {
-        resume_steps(mut s, packages) catch {
+        resume_steps(mut s) catch {
             LedgerConflict { message } => fail conflict_fault(LedgerConflict { message }),
             _ => ?,
         }
     }
-    if resumed is .Err(f) { fail resume_failure(s, f) }
+    let packages = match resumed {
+        .Ok(regrouped) => regrouped.clone(),
+        .Err(f) => fail resume_failure(s, f),
+    }
     ResumeResult { ledger: .Some(s.ledger.value.clone()), packages, stones }
 }
 
-priv fn resume_steps(mut s: ReleaseSession, packages: [Bumped]) needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Random, std.sys.Clock, Child } fails { Fault, LedgerConflict } {
+/// Finishes the release the session's ledger records; its packages, release units regrouped.
+priv fn resume_steps(mut s: ReleaseSession) -> Vec<Bumped> needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Random, std.sys.Clock, Child } fails { Fault, LedgerConflict } {
     recover_release_commit(mut s)?
     let root = session_root(mut s)?
     checkout_release_commit_from_base(root, s.ledger.value)?
     validate_release_commit(root, s.ledger.value)?
+    let packages = regroup_release_units(root, s.ledger.value)?
     ensure_ledger_plan(mut s, packages)?
     if s.ledger.value.options.npm {
-        let needs_artifact = packages.find_index(|b| npm_operation(s.ledger, b.pkg.name).is_some() && artifact_of(s.ledger, b.pkg.name).is_none()).is_some()
+        let needs_artifact = release_members(packages).find_index(|b| npm_operation(s.ledger, b.pkg.name).is_some() && artifact_of(s.ledger, b.pkg.name).is_none()).is_some()
         if needs_artifact { validate_publish_sources(root)? }
         prepare_npm_artifacts(mut s, packages)?
     }
     if s.ledger.value.phase is .Planned { set_phase(mut s.ledger, .LocalReady)? }
     resume_external_operations(mut s, packages)?
+    packages
 }
 
 /// Settles the external operations of a resumed release, then completes it.

@@ -172,7 +172,7 @@ priv fn unit_state(root: str) -> str needs { std.sys.Fs, std.sys.Process, Child 
 }
 
 @timeout(ms: 900000)
-test "units: roll releases a unit locally, blocks one out of lockstep and refuses what this build cannot yet do" {
+test "units: roll releases a unit locally with a tag per member, and blocks one out of lockstep as TypeScript does" {
     provide { std.sys.Host } {
         let t = std.r#test.TempDir.with_prefix("sis-units-roll")?
         defer std.r#test.TempDir.close_quiet(move t)
@@ -188,11 +188,15 @@ test "units: roll releases a unit locally, blocks one out of lockstep and refuse
                 let _ = tgit(t.path(), ["clone", "-q", base.clone(), dir.clone()])?
                 init_repo(dir)?
             }
-            let mine = sis(ours, ["roll", "--yes", "--json"])?
-            let reference = ts_sis(theirs, ["roll", "--yes", "--json"])?
+            assert_unit_parity(base, ["roll", "--dry-run", "--json", "--tags"])?
+            let mine = sis(ours, ["roll", "--yes", "--json", "--tags"])?
+            let reference = ts_sis(theirs, ["roll", "--yes", "--json", "--tags"])?
             if mine.code != reference.code || masked_report(mine) != masked_report(reference) { std.sys.Stdio.eprintln("TypeScript: ${run_line(reference)}\n     Blood: ${run_line(mine)}") }
             assert mine.code == 0 && reference.code == 0 && masked_report(mine) == masked_report(reference)
             same_state(unit_state(ours)?, unit_state(theirs)?)
+            for member in [UNIT_DARWIN, UNIT_LINUX, UNIT_LAUNCHER] {
+                assert tgit(ours, ["rev-parse", "refs/tags/$member@0.10.0"])? == tgit(ours, ["rev-parse", "HEAD"])?
+            }
             assert file_text("$ours/atlas/package.blood").contains("0.10.0") && file_text("$ours/$UNIT_LAUNCHER_FILE").contains("\"$UNIT_LINUX\": \"0.10.0\"")
             let drifted = "${t.path()}/drifted"
             let _ = tgit(t.path(), ["clone", "-q", base.clone(), drifted.clone()])?
@@ -205,17 +209,6 @@ test "units: roll releases a unit locally, blocks one out of lockstep and refuse
             let refused = sis(drifted, ["roll", "--yes", "--json"])?
             let reference_refused = ts_sis(drifted, ["roll", "--yes", "--json"])?
             assert refused.code == reference_refused.code && masked_report(refused) == masked_report(reference_refused)
-            let tagged = sis(base, ["roll", "--dry-run", "--json", "--tags"])?
-            assert tagged.code == 1 && std.json.encode(stdout_doc(tagged)).contains("Releasing release unit atlas with tags, npm, push or provider releases is not available in this build yet")
-            let tags: std.json.Value = field(stdout_doc(tagged), "tags") ?? std.json.Value.Null
-            assert std.json.encode(tags) == std.json.encode(jstrs(["$UNIT_DARWIN@0.10.0", "$UNIT_LINUX@0.10.0", "$UNIT_LAUNCHER@0.10.0"]))
-            let refused_release = sis(base, ["roll", "--yes", "--json", "--tags"])?
-            assert refused_release.code == 1 && str_field(field(stdout_doc(refused_release), "error") ?? std.json.Value.Null, "message").starts_with("Releasing release unit atlas")
-            assert tgit(base, ["tag", "--list"])? == "" && file_text("$base/atlas/package.blood").contains(UNIT_VERSION)
-            let npm_mine = sis(base, ["roll", "--dry-run", "--json", "--npm"])?
-            let npm_theirs = ts_sis(base, ["roll", "--dry-run", "--json", "--npm"])?
-            let prebuilt = "Release unit atlas needs SIS_PREBUILT_DIR to name a directory of prebuilt binaries"
-            assert npm_mine.code == 1 && npm_theirs.code == 1 && npm_mine.stdout.contains(prebuilt) && npm_theirs.stdout.contains(prebuilt)
         }
     }
 }
@@ -281,8 +274,7 @@ test "units: roll --pr stages every unit file, and the prepared unit is checked 
             let prepared = load_prepared_release(root, load_config(root)?)?
             assert prepared.packages.len() == 1 && prepared.packages[0].pkg.name == UNIT_LAUNCHER && prepared.packages[0].pkg.version == UNIT_VERSION
             assert prepared.packages[0].new_version == .Some("0.10.0") && prepared.packages[0].pkg.unit is .Some(_)
-            let blocked = sis(root, ["roll", "--publish-only", "--dry-run", "--json", "--tags"])?
-            assert blocked.code == 1 && blocked.stdout.contains("Releasing release unit atlas with tags, npm, push or provider releases is not available in this build yet")
+            assert_unit_parity(root, ["roll", "--publish-only", "--dry-run", "--json", "--tags"])?
             put("$root/atlas/package.blood", "Package {\n    version: \"0.9.0\"\n}\n")?
             let _ = tgit(root, ["commit", "-q", "-am", "chore: drift"])?
             let f = fault_of(try load_prepared_release(root, load_config(root)?))

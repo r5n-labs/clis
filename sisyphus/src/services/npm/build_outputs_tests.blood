@@ -12,7 +12,7 @@ priv fn build_config_outcome(command: [str], outputs: [str], root: Vec<Vec<str>>
 
 /// What running the build `argv` in `cwd` gives: `ok` or the failure message.
 priv fn build_outcome(argv: [str], cwd: str) -> str needs { std.sys.Process, std.sys.Fs, Child } {
-    let r = try run_build_command(argv, cwd, cwd, "Failed to build @fixture/foo")
+    let r = try run_build_command(argv, cwd, cwd, .None, "Failed to build @fixture/foo")
     match r {
         .Ok(_) => "ok",
         .Err(f) => f.message.clone(),
