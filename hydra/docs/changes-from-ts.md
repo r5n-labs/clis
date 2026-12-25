@@ -36,3 +36,11 @@ The Blood Hydra keeps the features, `_tag`s, messages and JSON documents of the 
 | `hydra remove` of a runner whose `.runner`, the file `config.sh` writes, is not JSON fails with `Cannot determine GitHub URL from runner config`, as for one without a URL, instead of the message of the JavaScript parser. | Both mean the same to the user, and nothing has been stopped or deleted at that point. |
 | A cleanup target that `config.json` names twice is cleaned and reported once. TypeScript cleaned it twice and reported the second time, when nothing was left to remove. | The report now says what was removed. |
 | `cleanup.lastRun` counts only when it is an RFC 3339 time, as Hydra writes it. Any other text means the automatic cleanup is due. | JavaScript's `Date.parse` also reads other spellings, in ways that depend on the engine. |
+
+## Supervisor and service
+
+| Difference | Reason |
+| --- | --- |
+| The installed service runs `<hydra> supervise --home <home>` with the absolute path of the Hydra program. TypeScript named Bun and the script `cli.js` as two arguments. Everything else in the launchd and systemd definitions is byte for byte the same. | The Blood Hydra is one program without a runtime. A definition that the TypeScript Hydra installed keeps naming Bun and that script until `hydra service install` writes it again. |
+| A second SIGTERM or SIGINT during a pass is noticed when the pass ends, like the first. TypeScript died at once on the second and left its pid file behind. | Signals are held while a pass runs, so that none can cut it between a stop and the start that follows. The wait is bounded by the time limits of the pass, the pid file is removed, and SIGKILL still ends the supervisor at once without touching a runner. |
+| A runner whose directory cannot be listed or whose process list cannot be read is logged with the words of Hydra (`Cannot <what Hydra was doing>: <cause>`) instead of the text of Node. | As for the runners above. |

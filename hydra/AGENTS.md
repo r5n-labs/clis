@@ -28,7 +28,10 @@ Hydra written in Blood: one package, namespace `hydra`, built to one native exec
 | `src/domain/` | pure logic: the home and its paths, the strict `config.json` rules (`fields`, `config`, `alerts_config`), job hook settings, profile and runner rules, the processes of a runner (`runner_processes`), the job hook scripts and their lines in `.env`, JSON helpers |
 | `src/services/` | file-system work: loading and saving `config.json`, the records update, other homes, lock files |
 | `src/services/github/` | the GitHub API: `client` (requests, retries, pages), `transport` (the `gh` and `curl` processes), `credentials` and `app_key` (tokens), `runners` |
-| `src/services/runners/` | the runners of a profile: `download`, `registration` (create, record, remove), `runner_tree` (files, update), `start_stop`, `job_hooks`, `listing`, `log_files`, `cleanup` |
+| `src/services/runners/` | the runners of a profile: `download`, `registration` (create, record, remove), `runner_tree` (files, update), `start_stop`, `batch` (several at once), `job_hooks`, `listing`, `log_files`, `cleanup` |
+| `src/services/reconcile/` | `fleet` compares the runners here with GitHub's, `stale` deletes registrations whose runner is gone |
+| `src/services/supervisor/` | `supervise` (the loop, its signals, one pass), `tick` (runners that are down), `github_checks` (offline runners, stale registrations) |
+| `src/services/host_service/` | the launchd or systemd service: `plan`, `install` (install, adopt, remove), `control` (`launchctl`, `systemctl`) |
 | `src/platform/` | the processes Hydra starts (the `Child` service gives them their environment), the host's processes (`ps`, and the `Groups` service that signals and reaps), files other programs read |
 | `src/testing/` | shared test helpers in `*_tests.blood` |
 | `fixtures/typescript/` | what the TypeScript code gave, one file per test |
@@ -66,16 +69,26 @@ A home may be used by the TypeScript Hydra and by this one at the same time, so 
 - `write_file` gives a new file the permission bits other programs give theirs. `std.sys.write_text` makes files private to the user.
 - An exited child stays in the process table until it is reaped, so `ps` is asked for the state and `Z` is left out; a supervisor must call `Groups.reap` for the runners it started.
 
+## Supervisor and service
+
+- `<home>/supervisor/.pid` is the lock of the supervisor and holds its pid alone, as TypeScript writes it: `acquire_supervisor_lock` creates it by a hard link, refuses beside a live holder and replaces one whose process is gone or started after the file was written. Neither version may add anything to that file.
+- A pass never fails the loop: what goes wrong is a line of the log, and the next pass tries again. The supervisor reads `config.json` afresh in every pass, and once more under the runner's lock before it starts a runner, so that a stop recorded meanwhile wins.
+- Runners are sessions of their own and outlive the supervisor. Keep it so: `AbandonProcessGroup` and `KillMode=process` in the definitions say the same to launchd and systemd.
+- `restart_policy` and `runner_comparison` are pure, and `supervise_pass` takes the queue for its alerts, so a test drives a supervisor pass by pass under the virtual clock.
+- `launchctl` and `systemctl` are called by `ask_service_manager` alone, which looks them up on the `PATH` of the children. `scripts/test.sh` puts programs of these names that only fail first on `PATH`, and `scripts/reference-kit.ts` refuses to run without them; a service test takes its environment from `service_vars`, whose `guarded` refuses a `PATH` or `HOME` outside the directory for temporary files. Never call either program from a test or by hand, and never write below the real `~/Library/LaunchAgents` or `~/.config/systemd`.
+- `std.tasks.for_n_bounded` runs up to 64 tasks at once, whatever the number of processors, because a waiting task gives its place away. Its tasks reach shareable services only (`Groups` is one); `stop_beside` shows how one gets its environment.
+
 ## Tests
 
-- Name every test with its area prefix: `home:`, `config:`, `lock:`, `github:` and `runner:` so far.
+- Name every test with its area prefix: `home:`, `config:`, `lock:`, `github:`, `runner:`, `supervise:`, `reconcile:` and `service:` so far.
 - `stand_in_programs` in `testing/programs_tests.blood` gives a test a `PATH` that holds only stand-ins for `gh` and `curl` and the real `openssl`; `answer_with` leaves what they print, `call_args` and `call_env` return what they were given. Pass that environment with `provide { Child.Fixed(vars) }`, so that no test can reach the real `gh`.
 - `testing/fleet_tests.blood` has a runner that a script plays (`plant_runner`), processes with a chosen name (`spawn_named`) and `end_group`, which ends a process group only when its leader names the test's directory. The scripts also end by themselves once that directory is gone. End what a test started before its asserts: a failing assert skips what follows.
 - `testing/site_tests.blood` builds a whole home with a packed release and stand-ins for `gh`, `curl` and `config.sh`, runs commands in it (`run_site`) and prints every request, call, record and file, in the format of `scripts/reference-runners.ts`.
+- `testing/passes_tests.blood` plays a supervisor over such a home (`run_passes`): steps change the home, the processes or what GitHub answers, and `pass <ms>` makes a pass at that time. `scripts/reference-supervisor.ts` does the same with the TypeScript one, and `runCli` there runs a whole TypeScript command.
 - Threads (`std.tasks.par_map`) cannot use `std.sys.Env`, `Child` or `clikit.Sys` of the test: provide `std.sys.Env.Fixed`, `Child.Fixed` and `clikit.Sys.Fixed` inside.
 - What the stand-in `gh` prints for a scenario is a recording of the real one, which `scripts/record.sh` asks against a server on the loopback interface with an empty home; recording needs `gh`, `curl` and `openssl`.
 - Pure rules are tested directly. File-system tests run under `provide { std.sys.Host }` in a `std.r#test.TempDir`; never read the real home, config or network. Lock timeouts run under `std.sys.Clock.Test`, whose `sleep` advances the clock at once, so a 10-second wait costs nothing; `hold` in `testing/harness_tests.blood` takes a lock as another command would. The virtual clock starts in 1970, so a file must be aged with `age` under that clock to look old. A test that needs a real other process holding a lock starts one with `spawn_perl` and waits for the file it writes with `appears`; `perl` must be on PATH. `appears` says that a file is there, not that it is complete: before a test reads such a file, wait for its last line, or let the writer rename it into place.
-- Behaviour that TypeScript defines is compared with a recording: `answer` in `testing/recording_tests.blood` returns what a query of `scripts/reference.ts` or `scripts/reference-runners.ts` printed when `scripts/record.sh` last ran, so tests never need `packages/hydra`. Never edit a recording by hand and never record what the Blood code gave.
+- Behaviour that TypeScript defines is compared with a recording: `answer` in `testing/recording_tests.blood` returns what a query of `scripts/reference.ts`, `scripts/reference-runners.ts` or `scripts/reference-supervisor.ts` printed when `scripts/record.sh` last ran, so tests never need `packages/hydra`. Never edit a recording by hand and never record what the Blood code gave.
 - Pin every bug fix with a test that fails without it.
 
 ## Blood notes
