@@ -1,0 +1,50 @@
+namespace clikit
+
+/// One option as `--help --json` describes it.
+pub struct OptionDoc {
+    pub flag: str
+    pub short: str = ""
+    pub value: str = ""
+    pub description: str
+}
+
+/// One command as `--help --json` describes it.
+pub struct CommandDoc {
+    pub name: str
+    pub description: str
+    pub json: bool = true
+    pub options: Vec<OptionDoc> = []
+    pub positionals: Vec<(str, str)> = []
+}
+
+/// What a CLI tells the shell about itself: its `name`, `version` and `description`, every
+/// command in help order, its exit codes and what each means, its retired command paths with
+/// their replacements, and the `passthrough` command whose operands, from the first on, belong to
+/// the program it starts (empty when there is none).
+pub struct Info {
+    pub name: str
+    pub version: str
+    pub description: str
+    pub commands: Vec<CommandDoc> = []
+    pub exit_codes: Vec<(str, str)> = []
+    pub retired: Vec<(str, str)> = []
+    pub passthrough: str = ""
+}
+
+/// Whether `command` is the passthrough command of `info`.
+pub fn is_passthrough(info: Info, command: str) -> bool {
+    !info.passthrough.is_empty() && command == info.passthrough
+}
+
+/// The exit codes as the root help lists them.
+pub fn exit_codes_text(info: Info) -> str {
+    let width: u64 = 0
+    for pair in info.exit_codes {
+        if pair.0.len() > width { width = pair.0.len() }
+    }
+    let text = "Exit codes:"
+    for pair in info.exit_codes {
+        text.push("\n  ${pair.0}${" ".repeat(width - pair.0.len())}  ${pair.1}")
+    }
+    text
+}

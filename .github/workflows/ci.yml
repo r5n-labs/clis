@@ -305,13 +305,15 @@ jobs:
       - name: Install Blood
         uses: ./tools/github/blood
 
-      - name: Check and lint
-        working-directory: atlas
+      - name: Check and lint every Blood member
         run: |
           blood check
           blood lint
 
-      - name: Run the Blood tests
+      - name: Test clikit
+        run: sh clikit/scripts/test.sh
+
+      - name: Run the atlas tests
         run: sh atlas/scripts/test.sh
 
       - name: Test the npm launcher

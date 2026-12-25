@@ -9,7 +9,7 @@ fi
 budget=1572864
 here=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 blood=${BLOOD:-"$HOME/.blood/bin/blood"}
-pinned=$(sed -n 's/^ *toolchain: *"\(.*\)" *$/\1/p' "$here/package.blood")
+pinned=$(sed -n 's/^ *toolchain: *"\(.*\)" *$/\1/p' "$here/../workspace.blood")
 found=$("$blood" --version | awk '{ print $2 }')
 if [ "$found" != "$pinned" ]; then
   echo "error: atlas is built with Blood $pinned, but $blood is $found" >&2

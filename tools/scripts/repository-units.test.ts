@@ -64,7 +64,7 @@ describe("the atlas release build", () => {
   beforeEach(() => {
     mkdirSync(join(fixture, "atlas/scripts"), { recursive: true });
     cpSync(join(REPOSITORY_ROOT, "atlas/scripts/build-release.sh"), join(fixture, "atlas/scripts/build-release.sh"));
-    writeFileSync(join(fixture, "atlas/package.blood"), `Package {\n    toolchain: "${TOOLCHAIN}"\n}\n`);
+    writeFileSync(join(fixture, "workspace.blood"), `Workspace {\n    toolchain: "${TOOLCHAIN}"\n}\n`);
   });
 
   test.each([

@@ -18,7 +18,7 @@ const EXECUTABLE_MODE = 0o755;
 const REPOSITORY_ROOT = join(import.meta.dir, "../..");
 const INSTALL_SCRIPT = join(REPOSITORY_ROOT, "tools/github/blood/install.sh");
 const PINNED_TOOLCHAIN = /^ *toolchain: *"(.*)" *$/m;
-const PINNED_VERSION = PINNED_TOOLCHAIN.exec(readFileSync(join(REPOSITORY_ROOT, "atlas/package.blood"), "utf8"))?.[1];
+const PINNED_VERSION = PINNED_TOOLCHAIN.exec(readFileSync(join(REPOSITORY_ROOT, "workspace.blood"), "utf8"))?.[1];
 const UNPINNED_VERSION = "0.0.1";
 const SHA256_HEX = /[0-9a-f]{64}/;
 const uname = (flag: string) => Bun.spawnSync(["uname", flag]).stdout.toString().trim();
@@ -93,7 +93,7 @@ async function install(version: string, archive: string) {
 }
 
 describe("tools/github/blood/install.sh", () => {
-  if (PINNED_VERSION === undefined) throw new Error("atlas/package.blood pins no toolchain");
+  if (PINNED_VERSION === undefined) throw new Error("workspace.blood pins no toolchain");
 
   test("pins the archives of every Blood package's toolchain", () => {
     for (const file of ["atlas/package.blood", "sisyphus/package.blood"]) {

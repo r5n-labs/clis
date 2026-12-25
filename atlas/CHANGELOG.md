@@ -1,5 +1,72 @@
 # @r5n/atlas
 
+## ✨ 0.9.0 (2026-12-24)
+
+### 🪨 Features
+
+- [`fbbb122`](https://github.com/r5n-labs/clis/commit/fbbb122) feat(atlas): release atlas as native binaries (#227)
+  <details>
+  <summary>Details</summary>
+
+  * feat(atlas): release atlas as native binaries
+  
+  @r5n/atlas on npm is still the TypeScript 0.8 line, although atlas has
+  been rewritten in Blood and sisyphus can release a launcher and its
+  platform packages as one unit. Declare that unit, so that the next
+  release takes @r5n/atlas from 0.8.x to 0.9.0 and publishes binaries for
+  macOS arm64, Linux x64 and Linux arm64.
+  
+  Retire packages/atlas, because a unit member may not share its name with
+  a workspace package. Its changelog and logo move to atlas/.
+  
+  The unit stands at 0.8.3, the released version, because sisyphus derives
+  the next version from it. VERSION in cli.blood is declared beside
+  package.blood: a release that missed it would fail its own tests on the
+  release commit. A test over the repository's config finds any file that
+  records the version without being declared.
+  
+  Make the launcher name the supported platforms on Linux without the
+  glibc loader, such as Alpine, where it blamed a missing package that a
+  reinstall cannot add. Build the linux-x64 binary with BLOOD_CPU=generic,
+  because Blood's default needs AVX2 and dies on older CPUs. CI checks
+  both on Linux.
+  
+  Behaviour change: Windows, Intel Macs and musl-based Linux have no
+  native binary and stay on 0.8, and the interactive menu is gone.
+  
+  * chore(ari): block the atlas release unit task on its contract
+  
+  The retired check also reads tools/CHANGELOG.md, whose released history
+  names packages/atlas. Only a person can correct a started contract.
+  
+  * fix(ci): pull the Alpine image before judging the launcher's message
+  
+  The step captures stderr, where docker run also reports the progress of
+  a first pull, so the launcher's correct message was not recognised. The
+  stand-in docker of its test now reports a pull in the same way.
+  
+  * docs(atlas): state the glibc that the arm64 binary needs
+  
+  The arm64 binary needs GLIBC_ABI_DT_RELR as the x64 one does, so glibc
+  2.36 and not 2.34. Record the size of the x64 binary built for the
+  generic CPU as well.
+  
+  * fix(atlas): find a hoisted platform package and run under Rosetta
+  
+  The launcher looked for its platform package only in its own node_modules
+  and beside itself. When a workspace holds two versions of @r5n/atlas, npm,
+  Yarn 1 and Bun's hoisted linker nest the launcher but hoist the platform
+  package to the root, so atlas exited 1 and advised a reinstall that could
+  not help. It now walks up the directories, as Node resolves a package.
+  
+  A shell that Rosetta translates reports x86_64 on Apple silicon, so the
+  launcher refused a Mac that its binary supports. It now asks
+  sysctl.proc_translated before it calls the platform unsupported.
+  
+  The README also says that dash, the /bin/sh of Debian and Ubuntu, drops
+  variables whose names are not shell identifiers.
+  </details>
+
 ## 📦 0.8.3 (2026-12-23)
 
 ### Dependency updates

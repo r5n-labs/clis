@@ -1,0 +1,99 @@
+# Blood CLI layout
+
+How every R5N CLI written in Blood is laid out, and why. Each rule below was checked against Blood 0.0.23 with a scratch workspace; where Blood forces a choice, the reason is given.
+
+## The shape
+
+```
+workspace.blood            members and the toolchain pin
+clikit/                    shared library: the CLI shell every Blood CLI uses
+  package.blood            Package { name: "clikit", src: "src", ffi: Ffi {} }
+  scripts/test.sh
+  src/
+    fault.blood            Fault: _tag, message, hint, exit code, causes
+    out.blood              Outcome and the JSON or text document a command writes
+    cli/                   help documents, the raw-argument scan, usage errors over std.cli
+    platform/              the Sys service: working directory, euid, file owner, fchmod
+    testing/               harness helpers for in-process and spawned-binary tests
+<cli>/                     one directory per CLI: atlas/, sisyphus/, ...
+  package.blood            Package { name, version, entry: "<cli>.main", src: "src", deps: [clikit with allow_ffi] }
+  AGENTS.md  README.md
+  docs/  npm/  scripts/    release notes, npm packages and launcher, build/test/pack scripts
+  src/
+    main.blood             <cli>.main: provides the live services and calls exec
+    cli/                   argument spec, help, routing (exec and dispatch), suggestions
+    commands/              one file per command, or a folder per command that needs several (commands/run/)
+    domain/                parsing, discovery, resolution, planning; reads through Fs, Env and Sys, never writes
+    services/              wrappers over git, gh, npm and the file system
+    platform/              signals, processes, terminals
+    testing/               this CLI's harnesses
+```
+
+Every `foo_tests.blood` sits beside `foo.blood`. Two kinds of test file have no source file of their own name: the tests of a whole folder take the folder's name (`cli/cli_tests.blood` drives atlas's command line from end to end), and one area of a large source file gets a file named for the area (`commands/run/signal_tests.blood` and `commands/run/terminal_tests.blood` test `run.blood`).
+
+The folders named above exist from their first file: atlas's `services/` and `platform/` hold one each, and `clikit/src/testing/` holds one harness, so a reader always finds a kind of code in the same place. Any other folder that would hold one file stays flat in its parent until a second file joins it.
+
+`domain/` holds what a CLI knows about its own data. It may read files, variables and file owners through `std.sys.Fs`, `std.sys.Env` and `clikit.Sys`, as atlas's config discovery does, but it never writes a file, prints or starts a process; that belongs to `services/`, `platform/` and the commands.
+
+## Workspace
+
+```blood
+Workspace {
+    members: ["clikit", "atlas"]
+    toolchain: "0.0.23"
+}
+```
+
+- `members` lists each Blood directory explicitly. A glob such as `"*"` would match `packages/`, `tools/` and `node_modules/`.
+- The `toolchain` pin is root-only: once `workspace.blood` exists, a `toolchain` field in a member's `package.blood` is an error. CI reads the pin from `workspace.blood`.
+- Blood finds `workspace.blood` by walking up from the working directory, so commands run inside a member still see every member and the pin.
+- Blood keeps its cache outside the checkout, in `~/.cache/blood` or the directory that `BLOOD_CACHE_DIR` names. Releases before 0.0.23 kept it in `.blood/` at the root and in the members; those directories stay ignored and can be deleted.
+
+## Packages and dependencies
+
+```blood
+Package {
+    name: "atlas"
+    version: "0.9.0"
+    entry: "atlas.main"
+    src: "src"
+    ffi: Ffi {}
+    deps: [Dep { name: "clikit", source: .Path { path: "../clikit" }, allow_ffi: true }]
+}
+```
+
+- `src: "src"` makes Blood load every `.blood` file under `src/`, recursively. Subfolders need no manifest.
+- Give a workspace dependency `source: .Path { path: "../<member>" }`. Blood also finds a member by name alone, but the path says where it is.
+- A package whose code wires std's extern services (`std.sys.FsSys`, `std.sys.ProcSys`) needs `ffi: Ffi {}`, library or not; `clikit` does, for `Sys.Live`.
+- A CLI's `Dep` on `clikit` needs `allow_ffi: true`. Without it Blood treats the dependency as a package without FFI and refuses every definition that reaches `Sys.Live`, the `clikit` tests included.
+- Add a child `package.blood` only at a capability or FFI boundary, never to group files.
+
+## Namespaces and visibility
+
+- One namespace per package, named for it: every file under `atlas/src/` starts with `namespace atlas` and every file under `clikit/src/` with `namespace clikit`, whatever folder it is in. Folders organise files; they do not change names.
+- Sibling files of one package and namespace call each other's `priv` free functions by short name, across folders. A `priv` method stays in its file.
+- A child namespace (`namespace atlas.cli`) cannot see the parent's `priv` items, nor the parent its children's, so it forces `pub` on everything shared. Use none, in a CLI or in `clikit`.
+- Across packages only `pub` is visible, always qualified: `clikit.Fault`, `clikit.report_outcome(o, json)`. Blood has no imports or aliases.
+- Mark every item `pub` or `priv`; bare items are public today.
+
+## Tests
+
+- Name every test with an area prefix (`export:`, `run:signal`) in a CLI and `clikit:` in the library, because scripts and ari checks select tests with `-k`.
+- `*_tests.blood` files form the test batch, which builds skip. A `pub` helper in a library's `*_tests.blood` is visible to the tests of the packages that depend on it, so `clikit/src/testing/` holds shared harness helpers in `*_tests.blood` files and they never reach a release binary.
+- `blood test <member>` picks that member's tests plus the tests one call away in other members; a bare `blood test` covers the whole workspace from any directory. For a library the tests one call away are those of every member that depends on it: `blood test clikit` run in `clikit/` also picks each CLI test that calls clikit, and those fail without the CLI's binary. So each script names its member, and clikit's filters by its prefix:
+  - `sh <cli>/scripts/test.sh [-k area:]` builds `<cli>/.build/<cli>` and runs `blood test <cli>` with the binary's path in `<CLI>_BIN`;
+  - `sh clikit/scripts/test.sh` runs `blood test clikit -k clikit:`, so it runs clikit's own tests and nothing else.
+- `blood test` exits 2 when `-k` matches nothing.
+
+## Naming
+
+- Files and folders: `snake_case.blood`; tests `snake_case_tests.blood`. Package and CLI directory names are lowercase single words (`atlas`, `clikit`).
+- One concept per file, named for it: `dotenv.blood`, `private_file.blood`, `export.blood`. When three or more files share a prefix, fold them into a folder named for the prefix and drop it from the names inside, except the file that is the concept itself: atlas's `run.blood`, `run_tests.blood`, `run_signal_tests.blood` and `run_terminal_tests.blood` become `commands/run/` with `run.blood`, `run_tests.blood`, `signal_tests.blood` and `terminal_tests.blood`.
+- Aim for at most about 600 lines per file; the repository limit is 1000. Split along a seam the file already has, not by line count.
+- Names follow `blood guide naming`: no stutter (`clikit.fault`, not `clikit.clikit_fault`), `Options`, `Config` and `Context` spelled out.
+
+## CI and scripts
+
+- `tools/github/blood` reads `toolchain` from `workspace.blood`, installs that release and checks it against the digests pinned in `install.sh`.
+- The `Blood` job runs `blood check` and `blood lint` at the repository root, which covers every member, then `sh clikit/scripts/test.sh` and each CLI's `scripts/test.sh`, launcher test, release build and pack dry run.
+- A new CLI joins by adding its directory to `members`, its steps to the `Blood` job and its commands to the root `AGENTS.md` Quick Reference.

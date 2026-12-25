@@ -39,7 +39,7 @@
     "updateInternal": "always"
   },
   "ignore": [],
-  "lastStone": { "commit": "b54afac54f05eb5213e934385be81acd59d6f0ec", "date": "2026-12-23T20:21:20.526Z" },
+  "lastStone": { "commit": "e8121c6f2e5c7e21e511d51a8aa4704698b09967", "date": "2026-12-24T21:00:15.023Z" },
   "plugins": [],
   "pr": {
     "labelMapping": {
@@ -82,7 +82,7 @@
       ],
       "versionFiles": [
         { "path": "atlas/package.blood", "pattern": "^\\s*version:\\s*\"([^\"]+)\"" },
-        { "path": "atlas/cli.blood", "pattern": "^pub const VERSION: str = \"([^\"]+)\"$" }
+        { "path": "atlas/src/cli/spec.blood", "pattern": "^pub const VERSION: str = \"([^\"]+)\"$" }
       ],
       "prebuilt": {
         "command": ["sh", "-c", "sh atlas/scripts/pack.sh --binaries \"$SIS_PREBUILT_DIR\""],
@@ -94,41 +94,44 @@
   "currentRelease": {
     "packages": {
       "@r5n/ariadne": {
-        "newVersion": "0.14.0",
-        "oldVersion": "0.13.0"
+        "newVersion": "0.15.0",
+        "oldVersion": "0.14.0"
       },
       "@r5n/argus": {
-        "newVersion": "0.7.2",
-        "oldVersion": "0.7.1"
+        "newVersion": "0.7.3",
+        "oldVersion": "0.7.2"
       },
       "@r5n/atlas": {
+        "newVersion": "0.9.0",
+        "oldVersion": "0.8.3"
+      },
+      "@r5n/cli-core": {
         "newVersion": "0.8.3",
         "oldVersion": "0.8.2"
       },
-      "@r5n/cli-core": {
-        "newVersion": "0.8.2",
-        "oldVersion": "0.8.1"
-      },
       "@r5n/hydra": {
-        "newVersion": "2.1.2",
-        "oldVersion": "2.1.1"
+        "newVersion": "2.1.3",
+        "oldVersion": "2.1.2"
       },
       "@r5n/sisyphus": {
-        "newVersion": "0.16.3",
-        "oldVersion": "0.16.2"
+        "newVersion": "0.17.0",
+        "oldVersion": "0.16.3"
       },
       "@r5n/tools": {
-        "newVersion": "0.8.0",
-        "oldVersion": "0.7.0"
+        "newVersion": "0.9.0",
+        "oldVersion": "0.8.0"
       }
     },
-    "sourceHash": "5cfc036cad55503f9167ee67b394f11f6d61cc3fa0c94f571dc6430982dcb2d8",
+    "sourceHash": "fee15882e12578f83650bdb4f404763de01c21599701e736a8b6265f96169ad7",
     "stoneIds": [
-      "0001-ae95d414",
-      "0002-057eff83",
-      "0003-600e44e9"
+      "0001-c2096aa5",
+      "0002-379c772d",
+      "0003-646a71b8",
+      "0004-1184bec5",
+      "0005-6c922428",
+      "0006-8f7a7a31"
     ],
-    "timestamp": "2026-12-23T20-21-19-993Z",
-    "planHash": "addd2ef97d9b90825248040f99417ec24ec0bda9987254d24d504d5a83da9dd6"
+    "timestamp": "2026-12-24T21-00-14-530Z",
+    "planHash": "2cc91d873083cf7ec47126798ba59a5d69210f2fc1cf0c96c760803d220daaf9"
   }
 }
