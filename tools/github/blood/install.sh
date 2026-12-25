@@ -11,17 +11,17 @@ fail() {
 }
 
 case "$version $(uname -s) $(uname -m)" in
-  "0.0.19 Darwin arm64")
+  "0.0.23 Darwin arm64")
     platform=macos-arm64
-    pinned=7cbb55dae59d7224e2d1fb1c6a204a4d360105c258f7a8a0e463637ced922128
+    pinned=f211878a859e2c230a952092a10b07979783afc18d68ab321f4ea927c3e34355
     ;;
-  "0.0.19 Linux x86_64")
+  "0.0.23 Linux x86_64")
     platform=linux-x86_64
-    pinned=1ed9c1a22f26a5de04901a0cd2ac4e5dc86fc74dc1151231d30cc01f88a1b9c8
+    pinned=22bc7b4896607dfc0d69dab91db54416b94367b81646e77d12054f682866ec9a
     ;;
-  "0.0.19 Linux aarch64")
+  "0.0.23 Linux aarch64")
     platform=linux-arm64
-    pinned=248d179c4d42c238a05ab8508b5de2c9ee32782290532274e8056393e46d1e90
+    pinned=d91624e00ac7560d213b17b6e0e44bd147710971a15a4fbd6985bf6efb506d7e
     ;;
   *)
     fail "no pinned Blood archive for $version on $(uname -s) $(uname -m); add its SHA-256 to tools/github/blood/install.sh"

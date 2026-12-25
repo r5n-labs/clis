@@ -25,7 +25,7 @@ Build each binary natively with the pinned toolchain:
 sh atlas/scripts/build-release.sh "$RUNNER_TEMP/atlas-<platform>"
 ```
 
-`build-release.sh` refuses any Blood but the `toolchain` that the root `workspace.blood` pins (0.0.19) and builds with `--release --opt z --lto full`.
+`build-release.sh` refuses any Blood but the `toolchain` that the root `workspace.blood` pins (0.0.23) and builds with `--release --opt z --lto full`.
 
 ### CPU and glibc
 
@@ -37,11 +37,11 @@ A Linux binary needs at least the glibc whose symbol versions it links against. 
 
 | Platform | Runner | Needs |
 | --- | --- | --- |
-| `darwin-arm64` | macOS 15 or later, arm64 | Blood 0.0.19, Xcode command line tools (Clang 16 or later) |
-| `linux-x64` | Linux x64 with glibc | Blood 0.0.19, Clang 16 or later |
-| `linux-arm64` | Linux arm64 with glibc | Blood 0.0.19, Clang 16 or later |
+| `darwin-arm64` | macOS 15 or later, arm64 | Blood 0.0.23, Xcode command line tools (Clang 16 or later) |
+| `linux-x64` | Linux x64 with glibc | Blood 0.0.23, Clang 16 or later |
+| `linux-arm64` | Linux arm64 with glibc | Blood 0.0.23, Clang 16 or later |
 
-Cross-building does not work with Blood 0.0.19: `blood build --target x86_64-unknown-linux-gnu` or `aarch64-unknown-linux-gnu` on macOS compiles, then fails to link because it hands GNU linker options (`--hash-style=gnu`, `--gc-sections`, `-dynamic-linker`) to Apple's `ld`. Each platform needs its own runner. The composite action `tools/github/blood` installs Blood there: it downloads the release archive for the runner's platform, checks it against the SHA-256 pinned in `tools/github/blood/install.sh` before extracting it, checks that `blood --version` reports the `toolchain` of the root `workspace.blood`, caches `~/.blood` by version and platform, and on Linux makes sure `script` and Clang 16 or later are there. The release workflow uses the same action, without its cache.
+Cross-building does not work with Blood 0.0.23: `blood build --target x86_64-unknown-linux-gnu` or `aarch64-unknown-linux-gnu` on macOS compiles, then fails to link because it hands GNU linker options (`--hash-style=gnu`, `--gc-sections`, `-dynamic-linker`) to Apple's `ld`. Each platform needs its own runner. The composite action `tools/github/blood` installs Blood there: it downloads the release archive for the runner's platform, checks it against the SHA-256 pinned in `tools/github/blood/install.sh` before extracting it, checks that `blood --version` reports the `toolchain` of the root `workspace.blood`, caches `~/.blood` by version and platform, and on Linux makes sure `script` and Clang 16 or later are there. The release workflow uses the same action, without its cache.
 
 Run the Blood suite on each runner before packing: `sh atlas/scripts/test.sh`, then `sh atlas/scripts/launcher-test.sh`. The signal and terminal tests need the system `script` command (util-linux on Linux), `sh`, and a PID 1 that reaps orphaned processes. GitHub's runners have one; in a container, start it with `docker run --init`, or the two `run:signal` tests that wait for an orphaned subprocess to go away fail, because the orphan stays a zombie that `kill(pid, 0)` still finds.
 
