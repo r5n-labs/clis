@@ -252,7 +252,8 @@ describe("ari approve <id> --contract on a done task", () => {
     expect(untyped._tag).toBe("ApproveNeedsTerminal");
     expect(refused.exitCode).toBe(0);
     expect((JSON.parse(refused.stdout) as Failure).error._tag).toBe("Cancel");
-    expect(refused.stderr).toContain(`Accept the changed contract of "${id}": ${REASON}`);
+    expect(refused.stderr).toContain("Accept a changed contract\n");
+    expect(refused.stderr).toContain(`  ${id}\n\n  Reason  ${REASON}\n`);
     expect(repo.read(recordPath(id))).toBe(record);
   });
 });

@@ -2,12 +2,12 @@ import { describe, expect, test } from "bun:test";
 import { existsSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { runProcess } from "@r5n/cli-core/testing";
-import { approvalAtPrompt, CHOICES } from "../helpers/approve-prompt";
+import { approvalAtPrompt, CHOICES, unwrapped } from "../helpers/approve-prompt";
 import { type AriResult, ari, ariWithoutTerminal, CLI_ENTRY, cliEnv, expectOk } from "../helpers/cli";
 import { perTestRepo, seededRepo } from "../helpers/git-repo";
 import { RLO } from "../helpers/memory-browser";
-import { CTRL_C, CTRL_D, ENTER, ESCAPE, inPty } from "../helpers/pty";
-import { featureContract, featureDesign, featureTask } from "../helpers/run";
+import { CTRL_C, CTRL_D, ENTER, ESCAPE, inPty, widestLine } from "../helpers/pty";
+import { FEATURE_TITLE, featureContract, featureDesign, featureTask } from "../helpers/run";
 import { runWithTerminal } from "../helpers/terminal";
 
 type ErrorDocument = { error: { _tag: string; message: string; hint: string; exitCode: number; causes: unknown[] } };
@@ -19,13 +19,17 @@ type TaskRecord = { approvals: Approval[]; notes: { text: string }[]; stage: num
 const UNTRUSTED = { ARI_TRUST_CONFIG: "0" };
 const COMMANDS = JSON.stringify({ agents: { builder: { command: ["true", "{prompt}"] } } });
 const HIDDEN_QUESTION = `Which colour \u001b[31mred\u001b[0m?${RLO}\nSay it plainly`;
-const ESCAPED_QUESTION = "Which colour \\u001b[31mred\\u001b[0m?\\u202e\n    Say it plainly";
+const ESCAPED_QUESTION = "Which colour \\u001b[31mred\\u001b[0m?\\u202e\n            Say it plainly";
 const REASON = "Widen the scope to the docs";
 const NOT_A_TERMINAL = "'ari approve' records a person's decision and needs a terminal";
 const MISSING_PACK = "missing-pack";
 const NOTHING_RECORDED = "Not confirmed, so nothing was recorded";
 const WIDE_SCOPE = 'scope: ["**"]';
 const OTHER_TEST_GLOBS = JSON.stringify({ testGlobs: ["**/*.check.ts"] });
+const TERMINAL_COLUMNS = 80;
+const LONG_WORD = "x".repeat(200);
+const SENTENCE = "Only a person can correct the check that searches the released history. ".repeat(4).trim();
+const FAKE_QUESTION = "Record this answer? [y/N] y";
 
 const repo = perTestRepo(() => seededRepo({ "README.md": "# fixture\n" }));
 
@@ -48,6 +52,23 @@ function state(id: string | null): Record<string, unknown> {
 
 function failure(result: AriResult): ErrorDocument["error"] {
   return (JSON.parse(result.stdout) as ErrorDocument).error;
+}
+
+function screen(heading: string, id: string, rows: string, question: string): string {
+  return `\n${heading}\n  ${FEATURE_TITLE}\n  ${id}\n\n${rows}\n\n  ${question} ${CHOICES}`;
+}
+
+function stageScreen(id: string, stage: string): string {
+  return screen(`Approve the ${stage} stage`, id, "  Approver  Ari Tester", "Approve this stage?");
+}
+
+function contractScreen(id: string): string {
+  const rows = `  Reason  ${REASON}\n  Base    moves to the merge base of HEAD and main`;
+  return screen("Accept a changed contract", id, rows, "Accept this contract?");
+}
+
+function lines(transcript: string): string {
+  return transcript.replaceAll("\r", "");
 }
 
 function widenScope(id: string): void {
@@ -227,9 +248,9 @@ describe("ari approve on a terminal", () => {
     const run = await inPty(repo, ["approve", id], [{ keys: [key], shown: CHOICES }]);
 
     expect(run.exitCode).toBe(0);
-    expect(run.transcript).toContain(`Approve stage design of "${id}" as Ari Tester.`);
-    expect(run.transcript).toContain(`Approve stage design of "${id}"? ${CHOICES}${key}`);
-    expect(run.transcript).toContain(`Approved stage design of "${id}" as Ari Tester`);
+    expect(lines(run.transcript)).toContain(
+      `${stageScreen(id, "design")}${key}\n✓ Stage design approved as Ari Tester\n`,
+    );
     expect(taskRecord(id).approvals).toEqual([expect.objectContaining({ by: "Ari Tester", stage: "design" })]);
   });
 
@@ -250,7 +271,7 @@ describe("ari approve on a terminal", () => {
 
     expect(run.exitCode).toBe(0);
     expect(run.transcript).toContain(NOTHING_RECORDED);
-    expect(run.transcript).not.toContain("Approved stage");
+    expect(run.transcript).not.toContain("✓");
     expect(state(id)).toEqual(before);
   });
 
@@ -294,8 +315,9 @@ describe("ari approve on a terminal", () => {
 
     expect(answered.exitCode).toBe(0);
     expect(answered.transcript).toContain("Which colour \\u001b[31mred\\u001b[0m?\\u202e");
-    expect(answered.transcript).toContain("with: Red");
-    expect(answered.transcript).toContain(`Record this answer to "${blocked}"? ${CHOICES}`);
+    expect(lines(answered.transcript)).toContain(`\n\n  Answer    Red\n\n  Record this answer? ${CHOICES}y\n`);
+    expect(answered.transcript).toContain("✓ Answer recorded; the task is active again");
+    expect(answered.transcript).toContain("Saved as the decision red");
     expect(taskRecord(blocked).status).toBe("active");
 
     repo.write(
@@ -309,10 +331,26 @@ describe("ari approve on a terminal", () => {
     );
 
     expect(accepted.exitCode).toBe(0);
-    expect(accepted.transcript).toContain(`Accept the changed contract of "${blocked}": ${REASON}`);
-    expect(accepted.transcript).toContain("and move its base to the merge base of HEAD and main");
-    expect(accepted.transcript).toContain(`Accept the changed contract of "${blocked}"? ${CHOICES}`);
-    expect(accepted.transcript).toContain(`Accepted the changed contract of "${blocked}"`);
+    expect(lines(accepted.transcript)).toContain(`${contractScreen(blocked)}Y\n✓ Contract accepted\n`);
+  });
+
+  test("wraps long text at words, and keeps every line of it to the right of the question", async () => {
+    const id = await blockedTask(`${SENTENCE}\n${LONG_WORD}\n\n${FAKE_QUESTION}`);
+
+    const run = await inPty(
+      repo,
+      ["approve", id, "--answer", `${SENTENCE}\n${FAKE_QUESTION}`],
+      [{ keys: ["n"], shown: `\n  Record this answer? ${CHOICES}` }],
+    );
+
+    const shown = lines(run.transcript);
+    const text = shown.slice(shown.indexOf("  Question"), shown.lastIndexOf("\n  Record this answer?")).split("\n");
+    expect(widestLine(run.transcript)).toBeLessThanOrEqual(TERMINAL_COLUMNS);
+    expect(text.filter((line) => !/^(?:| {2}Question {2}\S.*| {2}Answer {4}\S.*| {12}\S.*)$/.test(line))).toEqual([]);
+    const words = text.map((line) => line.replace(/^ {2}(?:Question|Answer) /, "").trim()).join(" ");
+    expect(words.split(SENTENCE)).toHaveLength(3);
+    expect(unwrapped(words)).toContain(LONG_WORD);
+    expect(run.transcript).toContain(NOTHING_RECORDED);
   });
 
   test("forgets the trust record only when the person answers y", async () => {
@@ -321,7 +359,9 @@ describe("ari approve on a terminal", () => {
 
     const kept = await inPty(repo, ["approve", "--config", "--revoke"], [{ keys: ["n"], shown: CHOICES }]);
     expect(kept.exitCode).toBe(0);
-    expect(kept.transcript).toContain(`Forget the trust record of ${repo.root}? ${CHOICES}`);
+    expect(unwrapped(kept.transcript)).toContain(
+      unwrapped(`Forget a trust record Repository ${repo.root} Forget this trust record? ${CHOICES}n`),
+    );
     expect(kept.transcript).toContain("Not confirmed, so the trust record was kept");
     expect(state(null)).toEqual(before);
 
@@ -339,9 +379,7 @@ describe("the summary and the confirmation", () => {
     const result = await ari(repo, ["approve", id, "--json"], { stdin: "y" });
 
     expect(result.exitCode).toBe(0);
-    expect(result.stderr).toBe(
-      `Approve stage design of "${id}" as Ari Tester.\nApprove stage design of "${id}"? ${CHOICES}y\n`,
-    );
+    expect(result.stderr).toBe(`${stageScreen(id, "design")}y\n`);
     expect(JSON.parse(result.stdout)).toMatchObject({ by: "Ari Tester", id, stage: "design" });
   });
 
@@ -352,7 +390,7 @@ describe("the summary and the confirmation", () => {
 
     expect(result.exitCode).toBe(0);
     expect(result.stderr).toBe(
-      `Answer the question of "${id}": ${ESCAPED_QUESTION}\nwith: Red\\u001b[2J\nRecord this answer to "${id}"? ${CHOICES}Y\n`,
+      `${screen("Answer a blocked task", id, `  Question  ${ESCAPED_QUESTION}\n\n  Answer    Red\\u001b[2J`, "Record this answer?")}Y\n`,
     );
     expect(JSON.parse(result.stdout)).toMatchObject({ id, status: "active" });
   });
@@ -365,9 +403,7 @@ describe("the summary and the confirmation", () => {
     });
 
     expect(result.exitCode).toBe(0);
-    expect(result.stderr).toBe(
-      `Accept the changed contract of "${id}": ${REASON}\nand move its base to the merge base of HEAD and main\nAccept the changed contract of "${id}"? ${CHOICES}y\n`,
-    );
+    expect(result.stderr).toBe(`${contractScreen(id)}y\n`);
     expect(JSON.parse(result.stdout)).toMatchObject({ id, reason: REASON, status: "active" });
   });
 
@@ -377,8 +413,8 @@ describe("the summary and the confirmation", () => {
     const result = await ari(repo, ["approve", "--config", "--revoke", "--json"], { stdin: "y" });
 
     expect(result.exitCode).toBe(0);
-    expect(result.stderr).toBe(
-      `Forget the trust record of ${repo.root}.\nForget the trust record of ${repo.root}? ${CHOICES}y\n`,
+    expect(unwrapped(result.stderr)).toBe(
+      unwrapped(`Forget a trust record Repository ${repo.root} Forget this trust record? ${CHOICES}y`),
     );
     expect(JSON.parse(result.stdout)).toEqual({ action: "revoked", environment: true, root: repo.root });
   });
@@ -399,9 +435,7 @@ describe("the summary and the confirmation", () => {
 
     expect(result.exitCode).toBe(0);
     expect(failure(result)).toMatchObject({ _tag: "Cancel", causes: [], exitCode: 0, message: NOTHING_RECORDED });
-    expect(result.stderr).toBe(
-      `Approve stage design of "${id}" as Ari Tester.\nApprove stage design of "${id}"? ${CHOICES}${echoed}\n${NOTHING_RECORDED}\n`,
-    );
+    expect(result.stderr).toBe(`${stageScreen(id, "design")}${echoed}\n${NOTHING_RECORDED}\n`);
     expect(state(id)).toEqual(before);
   });
 
@@ -450,9 +484,7 @@ describe("changes while the prompt waits", () => {
   test("a stage that ari done advanced meanwhile is not approved", async () => {
     const id = await implementStage();
     const waiting = await approvalAtPrompt(repo, ["approve", id, "--json"]);
-    expect(waiting.shown).toBe(
-      `Approve stage implement of "${id}" as Ari Tester.\nApprove stage implement of "${id}"? ${CHOICES}`,
-    );
+    expect(waiting.shown).toBe(stageScreen(id, "implement"));
 
     await expectOk(repo, ["done"]);
     expect(taskRecord(id).stage).toBe(2);
@@ -512,9 +544,7 @@ describe("what the command reads before the prompt", () => {
     const result = await ari(repo, ["approve", id, "--json"]);
 
     expect(result.exitCode).toBe(0);
-    expect(result.stderr).toBe(
-      `Approve stage design of "${id}" as Ari Tester.\nApprove stage design of "${id}"? ${CHOICES}y\n`,
-    );
+    expect(result.stderr).toBe(`${stageScreen(id, "design")}y\n`);
     expect(taskRecord(id).approvals).toEqual([expect.objectContaining({ by: "Ari Tester", stage: "design" })]);
   });
 });

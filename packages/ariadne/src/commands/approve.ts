@@ -7,6 +7,7 @@ import { trustKey } from "../services/trust/record";
 import { amendTask, approveStage, resolveTask } from "../services/workflow";
 import { requireHeldHere } from "../services/worktrees";
 import { confirmRevoke, confirmTaskDecision, requireDecisionTerminal } from "./approve-confirm";
+import { recordedText } from "./approve-screen";
 import { projectRoot, requireOutsideRun } from "./shared";
 import { renderRevoke, revokeTrust, showOrGrantTrust } from "./trust-mode";
 
@@ -26,6 +27,7 @@ const ANSWER_FORM = "ari approve <id> --answer <text>";
 const CONTRACT_FORM = "ari approve <id> --contract --reason <text> [--onto <ref>]";
 const CONFIG_FORM = "ari approve --config [--yes | --revoke]";
 const REVOKE_FORM = "ari approve --config --revoke";
+const STAYS_DONE = "The task stays done, and 'ari verify --base <ref>' re-runs its accepted checks and invariants";
 const DECISION_FORMS: Record<ApproveMode, string> = {
   answer: ANSWER_FORM,
   config: REVOKE_FORM,
@@ -100,10 +102,12 @@ export const approve = defineCommand({
         const resolved = await resolveTask(root, target, answer, { signer });
         const { contract, record } = resolved.task;
         const result = { id: contract.id, knowledgeId: resolved.knowledgeId, status: record.status };
-        ctx.output.result(result, ({ id: answered, knowledgeId }) =>
-          knowledgeId === null
-            ? `Task "${answered}" is active again; the answer to the run's own question is a task note`
-            : `Task "${answered}" is active again; decision ${knowledgeId} recorded`,
+        ctx.output.result(result, ({ knowledgeId }) =>
+          recordedText("Answer recorded; the task is active again", [
+            knowledgeId === null
+              ? "Not a decision: the answer to the run's own question is a task note"
+              : `Saved as the decision ${knowledgeId}`,
+          ]),
         );
         return undefined;
       }
@@ -113,10 +117,8 @@ export const approve = defineCommand({
         const signer = await confirmTaskDecision(root, decision, () => decisionSigner(root, target));
         const amended = await amendTask(root, target, reason, { onto: flags.onto, signer });
         const result = { base: amended.record.base, id: amended.contract.id, reason, status: amended.record.status };
-        ctx.output.result(result, ({ id: accepted, status }) =>
-          status === "done"
-            ? `Accepted the changed contract of "${accepted}"; it stays done, and 'ari verify --base <ref>' re-runs its accepted checks and invariants`
-            : `Accepted the changed contract of "${accepted}"`,
+        ctx.output.result(result, ({ status }) =>
+          recordedText("Contract accepted", status === "done" ? [STAYS_DONE] : []),
         );
         return undefined;
       }
@@ -146,10 +148,12 @@ async function approveCurrentStage(output: Output, root: string, id: string): Pr
     stage: approval?.stage ?? null,
     ...(saved.id === null ? {} : { snapshot: saved.id }),
   };
-  output.result(result, ({ id: approved, snapshot, stage }) => {
-    const line = `Approved stage ${stage ?? "unknown"} of "${approved}" as ${by}`;
-    return snapshot === undefined ? line : `${line}\nSnapshot ${snapshot} saved`;
-  });
+  output.result(result, ({ snapshot, stage }) =>
+    recordedText(
+      `Stage ${stage ?? "unknown"} approved as ${by}`,
+      snapshot === undefined ? [] : [`Snapshot ${snapshot} saved`],
+    ),
+  );
 }
 
 function approveMode(flags: ApproveFlags, id: string | undefined): ApproveMode {

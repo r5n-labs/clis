@@ -13,9 +13,9 @@ import { artifactsAt } from "./reference";
 import { idsOf, isOccupying } from "./selection";
 
 export type ScopeBasis = { otherFinishes: readonly string[]; artifacts: readonly string[] };
-export type Companions = { scopes: string[]; artifacts: string[]; tasks: number; finished: number };
+export type Companions = { scopes: string[]; artifacts: string[]; tasks: number; started: number; finished: number };
 
-export const NO_COMPANIONS: Companions = { artifacts: [], finished: 0, scopes: [], tasks: 0 };
+export const NO_COMPANIONS: Companions = { artifacts: [], finished: 0, scopes: [], started: 0, tasks: 0 };
 
 export async function windowChanges(
   context: VerifyContext,
@@ -65,15 +65,18 @@ export async function companionScopes(context: VerifyContext, history: TaskHisto
   const args = ["diff-tree", "-r", "--no-commit-id", "--name-only", "--no-renames", "-z", "--root", squash];
   const others = idsOf(splitNul((await runGit(root, args)).stdout), RECORD_GLOB).filter((other) => other !== id);
   const parent = await parentOf(root, squash);
-  const counts = (await isPushedSquash(root, context.window, commits)) ? isOccupying : isDone;
-  const companions: Companions = { artifacts: [], finished: 0, scopes: [], tasks: 0 };
+  const pushed = await isPushedSquash(root, context.window, commits);
+  const counts = pushed ? isOccupying : isDone;
+  const companions: Companions = { artifacts: [], finished: 0, scopes: [], started: 0, tasks: 0 };
   for (const other of others) {
     const status = (await recordAt(root, squash, other))?.status;
     if (!counts(status)) continue;
     const before = parent === null ? null : await recordAt(root, parent, other);
-    if (before !== null && before.base !== null) continue;
+    const startedHere = before === null || before.base === null;
+    if (!startedHere && !(pushed && status === DONE && before.status !== DONE)) continue;
     const contract = (await contractAt(root, squash, other, context.config))?.contract ?? null;
     companions.tasks += 1;
+    if (startedHere) companions.started += 1;
     if (status === DONE) companions.finished += 1;
     if (contract === null) continue;
     companions.scopes.push(...contract.scope);
@@ -86,8 +89,7 @@ function isDone(status: unknown): boolean {
   return status === DONE;
 }
 
-export function squashTasks({ finished, tasks }: Companions): string {
-  const started = tasks + 1;
-  const done = finished + 1;
-  return started === done ? `starts and finishes ${started} tasks` : `starts ${started} tasks and finishes ${done}`;
+export function squashTasks({ finished, started, tasks }: Companions): string {
+  if (started === tasks && finished === tasks) return `starts and finishes ${tasks + 1} tasks`;
+  return `starts ${started + 1} ${started === 0 ? "task" : "tasks"} and finishes ${finished + 1}`;
 }
