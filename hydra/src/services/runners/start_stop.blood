@@ -222,9 +222,7 @@ priv fn running_pid(directory: str, list: ProcessList) -> Option<u64> needs { st
 }
 
 priv fn write_pid_file(directory: str, pid: u64) needs { std.sys.Fs } fails { clikit.Fault } {
-    let path = std.path.join(directory, PID_FILE)
-    let written = try std.sys.write_text(path, "$pid")
-    if written is .Err(e) { fail file_fault("write $path", e) }
+    write_file(std.path.join(directory, PID_FILE), "$pid")?
 }
 
 /// Removes the pid file of `directory` if it still holds `expected`: a start may have replaced it.

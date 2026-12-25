@@ -71,3 +71,46 @@ priv fn told(fault: clikit.Fault, root: str) -> str needs { std.sys.Fs } {
 priv fn plain(text: str, root: str) -> str needs { std.sys.Fs } {
     text.replace(std.sys.Fs.resolve(root) ?? root.clone(), "<root>").replace(root, "<root>")
 }
+
+/// Every path beneath the `directories` of `root` with its mode, links and content, in the format of
+/// `tree` in `scripts/reference-runners.ts`.
+priv fn tree(root: str, directories: [str]) -> str needs { std.sys.Fs } fails { std.sys.IoError } {
+    let lines: Vec<str> = []
+    for directory in directories {
+        if std.sys.Fs.exists(std.path.join(root, directory))? {
+            for path in paths_below(root, directory)? {
+                lines.push(described_path(root, path)?)
+            }
+        }
+    }
+    std.text.join(lines, "\n")
+}
+
+/// The paths beneath `directory` relative to `root`, sorted.
+priv fn paths_below(root: str, directory: str) -> Vec<str> needs { std.sys.Fs } fails { std.sys.IoError } {
+    let out: Vec<str> = []
+    for entry in std.sys.Fs.list(std.path.join(root, directory))? {
+        let path = if directory.is_empty() { entry.name.clone() } else { "$directory/${entry.name}" }
+        if entry.kind is .Dir {
+            for below in paths_below(root, path)? {
+                out.push(below.clone())
+            }
+        }
+        out.push(path)
+    }
+    out.sort()
+    out
+}
+
+priv fn described_path(root: str, path: str) -> str needs { std.sys.Fs } fails { std.sys.IoError } {
+    let full = std.path.join(root, path)
+    let st = std.sys.Fs.lstat(full)?
+    if st.kind is .Symlink { return "link $path -> ${plain(std.sys.Fs.read_link(full)?, root)}" }
+    let mode = octal(st.mode.to_u32() & 0o777)[1..].clone()
+    if st.kind is .Dir { return "$mode $path/" }
+    let text = plain(text_at(full), root)
+    let shown: str = if text.len() > SHOWN_LENGTH { std.enc.hex_32(std.crypto.sha256(std.bytes.of_str(text)))[..16].clone() } else { std.json.encode(jstr(text)) }
+    "$mode $path x${st.nlink} $shown"
+}
+
+priv const SHOWN_LENGTH: u64 = 200

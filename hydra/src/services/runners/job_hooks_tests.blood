@@ -1,0 +1,139 @@
+namespace hydra
+
+priv const ALL_ON: str = r#"{"dns":{"enabled":true},"workspaceCleanup":{"enabled":true}}"#
+priv const ALL_OFF: str = r#"{"dns":{"enabled":false},"workspaceCleanup":{"enabled":false}}"#
+priv const OTHER_SETTINGS: str = r#"{"dns":{"enabled":true,"hosts":["one.example","two.example"],"timeoutSeconds":5},"workspaceCleanup":{"enabled":true,"keepToolCache":false}}"#
+priv const STARTED_KEY: str = "ACTIONS_RUNNER_HOOK_JOB_STARTED"
+priv const COMPLETED_KEY: str = "ACTIONS_RUNNER_HOOK_JOB_COMPLETED"
+
+test "runner: the job hook scripts are those of the TypeScript code byte for byte" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("hydra-hooks")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let r = recording("hook-scripts")?
+        for settings in [ALL_ON, OTHER_SETTINGS] {
+            let title = "started $settings"
+            assert_same(title, answer(mut r, title, t.path(), "hook-scripts", ["started", "", settings.clone()])?, dns_hook_script(hooks_of(settings)?.dns))
+            for root in ["/srv/runners/r-1", "/srv/it's $$HOME/\"r\""] {
+                let title = "completed $root $settings"
+                assert_same(title, answer(mut r, title, t.path(), "hook-scripts", ["completed", root.clone(), settings.clone()])?, cleanup_hook_script(root, hooks_of(settings)?.workspace_cleanup)?)
+            }
+        }
+        for root in ["/", "relative/r-1", ""] {
+            let title = "refused `$root`"
+            let refused = fault_of(try cleanup_hook_script(root, hooks_of(ALL_ON)?.workspace_cleanup))
+            assert_same(title, answer(mut r, title, t.path(), "hook-scripts", ["completed", root.clone(), ALL_ON])?, told(refused, t.path()))
+        }
+        assert_same("disabled", answer(mut r, "disabled", t.path(), "hook-scripts", ["disabled", "", ALL_ON])?, disabled_hook_script())
+        close_recording(r)?
+    }
+}
+
+/// The `.env` and started script a runner has at first, and the settings its hooks are written with
+/// one after another.
+priv struct HookCase {
+    env: Option<str> = .None
+    script: Option<str> = .None
+    settings: Vec<str> = []
+}
+
+priv fn hook_state_name(s: JobHookState) -> str {
+    match s {
+        .Configured => "configured",
+        .Outdated => "outdated",
+        .Missing => "missing",
+        .Foreign => "foreign",
+        .Off => "off",
+    }
+}
+
+priv fn hook_states(seen: JobHookInspection) -> std.json.Value {
+    jstr("${hook_state_name(seen.started)} ${hook_state_name(seen.completed)}")
+}
+
+/// What Blood writes into `<root>/r-1` for the case `c`, in the words of the reference.
+priv fn hook_outcome(root: str, c: HookCase) -> str needs { std.sys.Fs, std.sys.Process } fails { clikit.Fault, std.sys.IoError } {
+    let directory = std.path.join(root, "r-1")
+    std.sys.Fs.make_dir_all(std.path.join(directory, "hydra-hooks"))?
+    if c.env is .Some(text) { write_file(std.path.join(directory, ".env"), text.replace("<root>", root))? }
+    if c.script is .Some(text) { write_file(std.path.join(directory, "hydra-hooks/job-started.sh"), text)? }
+    let lines: Vec<str> = []
+    for settings in c.settings {
+        let hooks = hooks_of(settings)?
+        let before = inspect_job_hooks(directory, hooks)?
+        let sync = write_job_hooks(directory, hooks)?
+        let after = inspect_job_hooks(directory, hooks)?
+        lines.push(std.json.encode(jlist([jbool(sync.env_changed), jbool(sync.scripts_changed), hook_states(before), hook_states(after)])))
+        lines.push(tree(root, ["r-1"])?)
+    }
+    std.text.join(lines, "\n")
+}
+
+test "runner: hook files and .env are written, kept, turned off and inspected as in TypeScript" {
+    provide { std.sys.Host } {
+        let cases: Vec<HookCase> = [
+            HookCase { settings: [ALL_ON, ALL_ON, OTHER_SETTINGS, ALL_OFF, ALL_OFF, ALL_ON] },
+            HookCase { env: .Some("LANG=C.UTF-8"), settings: [ALL_OFF, ALL_ON] },
+            HookCase { env: .Some("A=1\n\n# note\r\n=x\n$STARTED_KEY=/other.sh\nB=2\n$STARTED_KEY=<root>/r-1/hydra-hooks/job-started.sh\n"), settings: [ALL_OFF, ALL_ON, ALL_OFF] },
+            HookCase { env: .Some("$COMPLETED_KEY=<root>/r-1/hydra-hooks/job-completed.sh\n$COMPLETED_KEY=/other.sh\n"), settings: [ALL_ON] },
+            HookCase { env: .Some("$STARTED_KEY=<root>/r-1/hydra-hooks/job-started.sh\n"), script: .Some("#!/bin/sh\necho mine\n"), settings: [ALL_OFF] },
+            HookCase { env: .Some("$STARTED_KEY\n $STARTED_KEY=x\n\n\n"), script: .Some(""), settings: [ALL_ON] },
+            HookCase { env: .Some("\n"), settings: [ALL_OFF] },
+        ]
+        let r = recording("hook-files")?
+        for i in 0..cases.len() {
+            let t = std.r#test.TempDir.with_prefix("hydra-hooks")?
+            defer std.r#test.TempDir.close_quiet(move t)
+            let c = cases[i].clone()
+            let asked = from_members([("env", jopt(c.env)), ("script", jopt(c.script)), ("settings", jstrs(c.settings))])
+            let theirs = std.path.join(t.path(), "typescript")
+            let mine = std.path.join(t.path(), "blood")
+            std.sys.Fs.make_dir_all(theirs)?
+            std.sys.Fs.make_dir_all(mine)?
+            assert_same("case $i", answer(mut r, "case $i", theirs, "hook-files", [std.json.encode(asked)])?, hook_outcome(mine, c)?)
+        }
+        close_recording(r)?
+    }
+}
+
+test "runner: hooks that have not changed are not written again" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("hydra-hooks")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let hooks = hooks_of(ALL_ON)?
+        let _ = write_job_hooks(t.path(), hooks)?
+        let paths = [std.path.join(t.path(), ".env"), hook_path(t.path(), .Started), hook_path(t.path(), .Completed)]
+        for path in paths {
+            age(path, 3_600)?
+        }
+        let before = inspect_job_hooks(t.path(), hooks)?
+        let sync = write_job_hooks(t.path(), hooks)?
+        assert !sync.env_changed && !sync.scripts_changed
+        assert inspect_job_hooks(t.path(), hooks)?.env_modified_ns == before.env_modified_ns
+        assert mode_at(paths[1]) == 0o755 && mode_at(paths[2]) == 0o755
+        assert names_in(std.path.join(t.path(), "hydra-hooks"))? == ["job-completed.sh", "job-started.sh"]
+    }
+}
+
+test "runner: the hook scripts are valid for bash and the cleanup empties only the runner's workspace" {
+    provide { std.sys.Host, Child.Live } {
+        let t = std.r#test.TempDir.with_prefix("hydra-hooks")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let directory = std.path.join(t.path(), "r-1")
+        let _ = write_job_hooks(directory, hooks_of(ALL_ON)?)?
+        for kind in JOB_HOOK_KINDS {
+            assert run_command(child_command("bash", ["-n", hook_path(directory, kind)], "", .None))?.code == 0
+        }
+        let work = std.path.join(directory, "_work/repo/repo")
+        put(std.path.join(work, "file.txt"), "x")?
+        put(std.path.join(t.path(), "elsewhere/file.txt"), "x")?
+        let vars: Vec<str> = ["PATH=/usr/bin:/bin", "HOME=${t.path()}", "GITHUB_WORKSPACE=$work"]
+        let ran = run_command(child_command("bash", [hook_path(directory, .Completed)], directory, .Some(vars.clone())))?
+        assert ran.code == 0
+        assert text_at(std.path.join(work, "file.txt")) == "<missing>"
+        let outside = with_var(vars, "GITHUB_WORKSPACE", std.path.join(t.path(), "elsewhere"))
+        let refused = run_command(child_command("bash", [hook_path(directory, .Completed)], directory, .Some(outside)))?
+        assert refused.code == 0
+        assert text_at(std.path.join(t.path(), "elsewhere/file.txt")) == "x"
+    }
+}
