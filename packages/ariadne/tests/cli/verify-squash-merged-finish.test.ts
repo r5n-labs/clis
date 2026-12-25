@@ -25,11 +25,19 @@ const APP = "src/app.txt";
 const BUILD = "build/size.txt";
 const OUTSIDE = "notes/stray.txt";
 const FIXTURE_TIMEOUT_MS = 120_000;
+const NOTE_AT = "2026-12-01T00:00:00.000Z";
 
 const repo = perTestRepo(() => seededRepo(SEED));
 
 function outcomes(report: Verified["report"]): Record<string, boolean> {
   return Object.fromEntries(report.tasks.map((task) => [task.task, task.ok]));
+}
+
+async function noteOnBranch(tree: string, id: string): Promise<void> {
+  rewriteRecord(tree, id, (record) => {
+    record.notes.push({ at: NOTE_AT, promoted: false, text: "Noted on the branch" });
+  });
+  await repo.gitIn(tree, "commit", "--quiet", "--all", "--message", `note ${id} on the branch`);
 }
 
 async function squashOf(branch: string): Promise<string> {
@@ -79,9 +87,24 @@ async function mainFinishesATaskOfAnEarlierSquash(strays: Record<string, string>
 
 describe("plain ari verify after a branch merged a pushed squash that finished a task of an earlier squash", () => {
   test(
-    "leaves out that task and lends its scope to the task that the squash starts and finishes",
+    "leaves out both finished tasks, also when the squash changed a path outside every scope",
+    async () => {
+      const { tree } = await mainFinishesATaskOfAnEarlierSquash({ [OUTSIDE]: "stray\n" });
+
+      const { exitCode, report } = await verifyIn(repo, [], tree);
+
+      expect(report.tasks).toEqual([]);
+      expect(report.failed).toEqual([]);
+      expect(exitCode).toBe(0);
+    },
+    FIXTURE_TIMEOUT_MS,
+  );
+
+  test(
+    "lends the scope of the earlier squash's task to the one that the branch changed after the merge",
     async () => {
       const { docs, second, source, tree } = await mainFinishesATaskOfAnEarlierSquash();
+      await noteOnBranch(tree, docs);
 
       const { exitCode, report } = await verifyIn(repo, [], tree);
 
@@ -98,9 +121,10 @@ describe("plain ari verify after a branch merged a pushed squash that finished a
   );
 
   test(
-    "still fails a path of the squash that no task it finishes holds",
+    "fails a path of the squash that no task it finishes holds once the branch changes the task",
     async () => {
       const { docs, tree } = await mainFinishesATaskOfAnEarlierSquash({ [OUTSIDE]: "stray\n" });
+      await noteOnBranch(tree, docs);
 
       const { exitCode, report } = await verifyIn(repo, [], tree);
 
@@ -180,9 +204,9 @@ describe("plain ari verify after a branch merged a pushed squash that finished a
     const agents = readFileSync(join(PACKAGE_ROOT, "AGENTS.md"), "utf8");
 
     for (const text of [design, reference]) {
-      expect(text).toContain("a done task whose start and finish are different commits");
+      expect(text).toContain("a done task that the merged side holds unchanged");
       expect(text).toContain("wherever that task started");
     }
-    expect(agents).toContain("finishedLater");
+    expect(agents).toContain("a done or an unfinished task");
   });
 });
