@@ -90,6 +90,13 @@
       "detail": "The slice is implemented and its 55 tests pass against a stand-in clikit, with the review findings on its lock helper fixed (read-only lock files, ConfigError for lock I/O failures, the poll interval after a re-lock, a fresh modification time, spawned-holder tests). It cannot pass its checks in this worktree: hydra/package.blood depends on ../clikit as docs/blood-layout.md requires, and neither clikit/ nor workspace.blood exists on any branch (the clikit task on feat/blood-layout is still in design). Land clikit and workspace.blood on feat/blood-layout, then unblock: merge it here, add hydra to members, adapt to the real clikit names and run ari check and ari done.",
       "stage": null,
       "type": "blocked"
+    },
+    {
+      "at": "2026-12-24T07:51:10.773Z",
+      "by": null,
+      "detail": "clikit and workspace.blood are landing on feat/blood-layout now. Poll until that PR is merged into develop, then merge origin/develop here, add this CLI to the workspace members, adapt to the real clikit API and continue the stages.",
+      "stage": null,
+      "type": "resolved"
     }
   ],
   "id": "port-hydra-to-blood-package-home-and-config",
@@ -326,9 +333,15 @@
     "packages/hydra/tests/update-rolling.test.ts": "db35cf840d96f7313cd00dd48c9067ca6d4eef37a994a9234a60bb439a3906f8",
     "packages/hydra/tsconfig.json": "84a301cf784be8022b4dda4be23508acaf24764b4c9710b5159acae2c665b3ef"
   },
-  "notes": [],
-  "question": "The slice is implemented and its 55 tests pass against a stand-in clikit, with the review findings on its lock helper fixed (read-only lock files, ConfigError for lock I/O failures, the poll interval after a re-lock, a fresh modification time, spawned-holder tests). It cannot pass its checks in this worktree: hydra/package.blood depends on ../clikit as docs/blood-layout.md requires, and neither clikit/ nor workspace.blood exists on any branch (the clikit task on feat/blood-layout is still in design). Land clikit and workspace.blood on feat/blood-layout, then unblock: merge it here, add hydra to members, adapt to the real clikit names and run ari check and ari done.",
+  "notes": [
+    {
+      "at": "2026-12-24T07:51:10.773Z",
+      "promoted": true,
+      "text": "clikit and workspace.blood are landing on feat/blood-layout now. Poll until that PR is merged into develop, then merge origin/develop here, add this CLI to the workspace members, adapt to the real clikit API and continue the stages."
+    }
+  ],
+  "question": null,
   "stage": 1,
   "stageTestHashes": {},
-  "status": "blocked"
+  "status": "active"
 }
