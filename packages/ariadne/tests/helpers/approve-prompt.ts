@@ -6,6 +6,10 @@ export type WaitingApproval = { shown: string; type: (text: string) => Promise<A
 
 export const CHOICES = "[y/N] ";
 
+export function unwrapped(text: string): string {
+  return text.replace(/\s/g, "");
+}
+
 export async function approvalAtPrompt(
   repo: TestRepo,
   args: readonly string[],

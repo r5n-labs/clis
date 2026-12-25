@@ -73,7 +73,7 @@ describe("snapshots after ari approve", () => {
       kind: "save",
       trigger: "approve",
     });
-    expect(text.stdout).toBe(`Approved stage design of "${TASK}" as Ari Tester\n`);
+    expect(text.stdout).toBe("✓ Stage design approved as Ari Tester\n");
   });
 
   test("prints the entry in text mode when one was written", async () => {
@@ -82,9 +82,7 @@ describe("snapshots after ari approve", () => {
 
     const text = await ari(repo, ["approve", TASK]);
 
-    expect(text.stdout).toBe(
-      `Approved stage design of "${TASK}" as Ari Tester\nSnapshot ${snapshotIds(repo)[0]} saved\n`,
-    );
+    expect(text.stdout).toBe(`✓ Stage design approved as Ari Tester\n  Snapshot ${snapshotIds(repo)[0]} saved\n`);
   });
 
   test("adds nothing to the result when the same plan was saved already", async () => {
