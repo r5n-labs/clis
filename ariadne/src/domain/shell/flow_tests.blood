@@ -1,0 +1,292 @@
+namespace ariadne
+
+priv const RECORDED_FLOWS: u64 = 500
+priv const LIVE_FLOWS: u64 = 40_000
+/// A directory that no machine has, where the command lines below start.
+priv const SHELL_START: str = "/ari-work/repo"
+priv const PART_PIECES: [str; 40] = [
+    "a", "b/c", ".ari", "$$x", "$${x}", "{a,b}", "{a,b", "c}", "{1..3}", "{", "}", ",", ",", "=", "'", "\"", "`", "`", ";", "&", "|", "(", ")", ")", "<", ">", " ", "\n", "\t", "\\", "\u{A0}", "\u{2028}", "\u{FEFF}", "\u{85}", "\u{200B}", "ż", "🧵", "/", "-", "{,=}",
+]
+priv const NAME_PIECES: [str; 34] = [
+    "$$", "$$", "$${", "$${", "}", "}", "x", "y", "PWD", "OLDPWD", "_a", "a1", "1a", "$$x", "$${x}", "$$PWD", "$${PWD}", "$${x:-y}", "$$1", "$$$$", "/", "/", ".", "..", "../", "//", "a", "ż", "🧵", " ", "\\", "\n", "x y", "~",
+]
+priv const NAME_VALUES: [str; 6] = ["", "v", "$$x", "/abs", "$${y}", "a b"]
+priv const PLACE_DIRECTORIES: [str; 6] = ["/", "/a", "/a/b", "/a b/ż", "/ari-work/repo", "/x/y/z"]
+priv const PROGRAM_WORDS: [str; 90] = [
+    "a=1", "a+=1", "a", "1a=2", "=", "_x=", "ż=1", "sudo", "env", "!", "{", "while", "time", "exec", "then", "bash", "/bin/sh", "zsh", "fish", "ash", "node", "python3.12", "python3x", "bun", "deno", "ts-node", "tsx", "tsx4", "perl5", "eval", "timeout", "xargs", "nice", "/usr/bin/flock", "5",
+    "-c", "-lc", "-Lc", "-c1", "-", "--", "-x", "run", "test", "build.ts", "a/b", "a/", "/", "", "git", "-C", "dir", "--git-dir", "--git-dir=.g", "--git-dirs", "--work-tree", "--work-tree=w", "--exec-path", "--namespace", "status", "checkout", "log", "push", "tag",
+    "find", "-delete", "-exec", "-name", "-fls", "sed", "-n", "-e", "-ne", "-E", "-f", "-i", "-i.bak", "--in-place=x", "--expression", "--expression=p", "--file=x", "-l", ".bak", "cat", "rg", "ls", "cd", "popd", "tee", "wc",
+]
+priv const SED_SCRIPT_PIECES: [str; 30] = ["s", "s", "/", "/", "/", "|", ",", "a", "b", "g", "p", "p", "d", "=", "w x", "e", "I", "2", "1", "$$", "\\", "\\/", "\\n", "\n", "ż", "🧵", "\r", "\u{2028}", "q", ";"]
+priv const SED_LINES: [str; 34] = [
+    "s/a/b/", "s/a/b/gpIiMm12", "s/a/b/w", "s/a/b/e", "s/a/b", "s/a", "s//", "s///", "s", "", "p", "1p", "$$p", "/a/p", "1,2p", "1,/b/d", "$$,1=", "/a/,/b/p", ",2p", "1,p", "1,2", "/a\\/b/p", "/a\nb/p", "/a\\\nb/p", "s|a|b|", "s|a\\|b|c|", "s\\a\\b\\", "s\na\nb\n", "s🧵a🧵b🧵", "sżażbż", "s/a\\\u{2028}/b/", "s/a\\", "1pp", "saaa",
+]
+/// Whole commands that write a file, read one, run one, or send text to the next command.
+priv const FLOW_COMMANDS: [str; 72] = [
+    "echo a > x.sh", "echo a >> ./x.sh", "echo a > $$F", "echo a > $${F}", "echo a > $$G", "echo a | tee x.sh", "tee -a x.sh y.sh", "tee", "tee > z", "cat", "cat x.sh", "cat < x.sh", "cat x.sh > y.sh", "cat <<< a", "sed s/a/b/ x.sh", "sed -i s/a/b/ x.sh", "grep a", "echo \"$$(cat x.sh)\"", "echo `cat y.sh`", "printf %s a > /tmp/x.sh",
+    "bash x.sh", "bash", "bash -c 'cat x.sh'", "bash -c \"./x.sh\"", "sh < x.sh", "./x.sh", "x.sh", "/ari-work/repo/x.sh", "source x.sh", ". ./y.sh", ". $$F", "eval \"$$(cat x.sh)\"", "node y.sh", "node -e \"require('./x.sh')\"", "bun run x.sh", "bun run", "bun test x.sh", "bun x.sh", "deno run -A y.sh", "python3 $$F", "timeout 5 bash x.sh", "xargs -a x.sh rm", "xargs --arg-file=y.sh rm", "xargs -a", "xargs bash", "foo bash x.sh", "foo", "chmod +x x.sh",
+    "F=x.sh", "F=x.sh G=$$F", "export G=y.sh", "F=", "cd sub", "cd ..", "cd $$F", "cd /ari-other", "cd", "pushd sub", "popd", "for f in x.sh", "do bash $$f", "done", "while read l", "if true", "then ./y.sh", "fi", "{ cat x.sh", "}", "case a in", "esac", "node <<EOF\nrequire('y.sh')\nEOF\n", "bash <<EOF\n. x.sh\nEOF\n",
+]
+priv const FLOW_JOINS: [str; 18] = ["; ", "; ", "\n", " && ", " || ", " | ", " | ", " | ", " |& ", " & ", " > >(", " <(", ") ", "; (", "); ", " ) | ", "; $$(", " `"]
+priv const FLOW_LINES: [str; 26] = [
+    "", "cat x | tee y | tee z | bash", "cat x | tee y > z; bash y", "for f in a; do echo $$f; done | bash", "for f in a; do echo $$f; done | tee x.sh; sh x.sh", "{ echo a; echo b; } | tee x.sh | cat; ./x.sh", "while read l; do cat $$l; done > x.sh; bash x.sh", "if true; then echo a; fi | sh", "(echo a) | bash", "(echo a > x.sh); bash x.sh", "echo a > >(bash)", "echo a > x.sh; bash < x.sh", "bash x.sh; echo a > x.sh", "echo a > x.sh; cat x.sh | bash",
+    "echo a > x.sh; bash $$(cat x.sh)", "echo a > x.sh; bash \"$$(cat x.sh)\"", "echo a > sub/x.sh; cd sub; bash x.sh", "echo a > sub/x.sh; cd $$D; bash x.sh", "cd $$D; echo a > x.sh; cd /ari-other; bash x.sh", "cd $$D; echo a > /x.sh; bash x.sh", "F=x.sh; echo a > $$F; bash $${F}", "echo a > $$F; bash $${F}", "echo a > x.sh; bun test x.sh", "echo a > x.sh; bun run test x.sh", "echo a > x.sh; foo sh x.sh", "for a in 1; do for b in 2; do echo a; done | cat; done | bash",
+]
+
+/// Command lines of whole commands with separators between them, of which some close what is not open.
+priv fn thrown_flows(seed: u64, count: u64) -> Vec<str> {
+    let g = std.rand.seeded(seed)
+    let out: Vec<str> = []
+    for _ in 0..count {
+        let line = ""
+        for _ in 0..1 + g.below(7) { line.push("${FLOW_COMMANDS[g.below(FLOW_COMMANDS.len)]}${FLOW_JOINS[g.below(FLOW_JOINS.len)]}") }
+        out.push(line)
+    }
+    out
+}
+
+priv fn read_shell_json(line: str) -> std.json.Value {
+    parse_js(line) catch { std.json.Bad { .. } => .Null }
+}
+
+/// The lines in the tests of the TypeScript hooks, as the query `shell-lines` writes them.
+priv fn tested_shell_lines(answered: str) -> Vec<str> {
+    let out: Vec<str> = []
+    for line in answered.split("\n") { if read_shell_json(line).as_str() is .Some(text) { out.push(text) } }
+    out
+}
+
+priv fn asked_flows(texts: [str]) -> std.json.Value {
+    let out: Vec<std.json.Value> = []
+    for text in texts { out.push(members_json([("directory", clikit.str_json(SHELL_START)), ("text", clikit.str_json(text))])) }
+    list_json(move out)
+}
+
+/// The member `key` of `v`, or null.
+priv fn shell_member(v: std.json.Value, key: str) -> std.json.Value {
+    v.get(key) ?? .Null
+}
+
+priv fn json_texts(v: std.json.Value) -> Vec<str> {
+    let out: Vec<str> = []
+    if v is .List { items } { for item in items.view_of() { out.push(item.as_str() ?? "") } }
+    out
+}
+
+/// The commands of `text` with the places that TypeScript gave for them.
+priv fn placed_by_typescript(text: str, places: std.json.Value) -> Vec<ShellPlaced> {
+    let out: Vec<ShellPlaced> = []
+    for command in shell_commands(text) {
+        let own = places.at(out.len()) ?? .Null
+        let place = shell_member(own, "place")
+        let names: Map<str, str> = Map.new()
+        if shell_member(own, "names") is .Object { keys, values } { for i in 0..keys.len() { names.insert(keys[i].clone(), values[i].as_str() ?? "") } }
+        out.push(ShellPlaced {
+            command: command.clone(),
+            place: ShellPlace { directories: json_texts(shell_member(place, "directories")), unknown: shell_member(place, "unknown").as_bool() ?? false },
+            nested: shell_member(own, "nested").as_bool() ?? false,
+            names,
+            exported: json_texts(shell_member(own, "exported")),
+            closer: shell_member(own, "closer").as_u64(),
+        })
+    }
+    out
+}
+
+priv fn place_json(place: Option<u64>) -> std.json.Value {
+    if place is .Some(at) { count_json(at) } else { .Null }
+}
+
+/// What Blood finds out about each of `texts`, as the query `shell-flows` writes it. The places in
+/// `answered` are the ones of TypeScript, since the code for them is not ported yet.
+priv fn shell_flow_lines(texts: [str], answered: str) -> Vec<str> {
+    let given = answered.split("\n")
+    let out: Vec<str> = []
+    for i in 0..texts.len {
+        let places = read_shell_json(given.get_cloned(i) ?? "").at(0) ?? .Null
+        let placed = placed_by_typescript(texts[i], places)
+        let flows = shell_flows(placed)
+        let shown: Vec<std.json.Value> = []
+        for at in 0..placed.len() {
+            let flow = shell_flow(placed, flows, at)
+            let files: Vec<std.json.Value> = []
+            for file in flow.outputs { files.push(list_json([clikit.str_json(file.text), count_json(file.at)])) }
+            shown.push(list_json([place_json(flow.onward), list_json(move files), .Bool(shell_feeds_later(placed, flows, at, flow.outputs)), .Bool(is_shell_quiet(placed, flows, at, flow))]))
+        }
+        let runner: std.json.Value = if shell_fed_runner(placed, flows) is .Some(name) { clikit.str_json(name) } else { .Null }
+        out.push(compact_json(list_json([places, list_json(move shown), runner])))
+    }
+    out
+}
+
+test "shell: what a command writes reaches the same later commands as in TypeScript" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-flow")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let r = recording("shell-flows")?
+        let chosen = tested_shell_lines(answer(mut r, "tested", t.path(), "shell-lines", [])?)
+        assert chosen.len() > RECORDED_FLOWS
+        let read = answer(mut r, "tested commands", t.path(), "shell-commands", [given_json(t.path(), texts_json(chosen))?])?
+        assert_same_lines("tested commands", chosen, read, shell_command_lines(chosen))
+        for line in FLOW_LINES { chosen.push(line.clone()) }
+        chosen.append_move(thrown_flows(101, RECORDED_FLOWS))
+        let expected = answer(mut r, "flows", t.path(), "shell-flows", [given_json(t.path(), asked_flows(chosen))?])?
+        assert_same_lines("flows", chosen, expected, shell_flow_lines(chosen, expected))
+        if is_live(r) {
+            let more = thrown_flows(102, live_rounds(LIVE_FLOWS))
+            more.append_move(thrown_shell_lines(103, live_rounds(LIVE_FLOWS)))
+            let given = reference_text(r, t.path(), "shell-flows", [given_json(t.path(), asked_flows(more))?])?
+            assert_same_lines("more", more, given, shell_flow_lines(more, given))
+        }
+        close_recording(r)?
+    }
+}
+
+priv fn shell_parts_json(text: str, code: bool) -> std.json.Value {
+    let out: Vec<std.json.Value> = []
+    for part in shell_parts(text, code) { out.push(members_json([("code", .Bool(part.code)), ("glued", .Bool(part.glued)), ("value", clikit.str_json(part.value))])) }
+    list_json(move out)
+}
+
+priv fn shell_part_lines(texts: [str]) -> Vec<str> {
+    let out: Vec<str> = []
+    for text in texts { out.push(compact_json(list_json([shell_parts_json(text, true), shell_parts_json(text, false)]))) }
+    out
+}
+
+test "shell: a text falls into the same parts as in TypeScript" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-parts")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let r = recording("shell-parts")?
+        let texts = thrown_texts(104, 700, PART_PIECES, 8)
+        assert_same_lines("parts", texts, answer(mut r, "parts", t.path(), "shell-parts", [given_json(t.path(), texts_json(texts))?])?, shell_part_lines(texts))
+        if is_live(r) {
+            let more = thrown_texts(105, live_rounds(LIVE_FLOWS), PART_PIECES, 12)
+            assert_same_lines("more", more, reference_text(r, t.path(), "shell-parts", [given_json(t.path(), texts_json(more))?])?, shell_part_lines(more))
+        }
+        close_recording(r)?
+    }
+}
+
+/// What `placed` knows about a text, as the query `shell-names` is asked it.
+priv fn asked_name(text: str, placed: ShellPlaced) -> std.json.Value {
+    let names: Vec<(str, std.json.Value)> = []
+    for name in placed.names.keys_view() { names.push((name.clone(), clikit.str_json(placed.names.get_cloned(name) ?? ""))) }
+    members_json([("directories", texts_json(placed.place.directories)), ("names", js_object(names)), ("text", clikit.str_json(text)), ("unknown", .Bool(placed.place.unknown))])
+}
+
+priv fn thrown_place(mut g: std.rand.Rng) -> ShellPlaced {
+    let names: Map<str, str> = Map.new()
+    for name in ["x", "y", "PWD", "_a", "a1"] { if g.below(3) == 0 { names.insert(name.clone(), NAME_VALUES[g.below(NAME_VALUES.len)].clone()) } }
+    let directories: Vec<str> = []
+    let count: u64 = [1u64, 1, 1, 0, 2, 3][g.below(6)]
+    for _ in 0..count { directories.push(PLACE_DIRECTORIES[g.below(PLACE_DIRECTORIES.len)].clone()) }
+    ShellPlaced { command: ShellCommand {}, place: ShellPlace { directories, unknown: g.below(4) == 0 }, nested: false, names, exported: [], closer: .None }
+}
+
+/// The names in `count` made texts, as Blood reads them, and what TypeScript is asked for them.
+priv fn thrown_names(seed: u64, count: u64) -> (Vec<str>, Vec<std.json.Value>, Vec<str>) {
+    let g = std.rand.seeded(seed)
+    let texts: Vec<str> = []
+    let asked: Vec<std.json.Value> = []
+    let own: Vec<str> = []
+    for _ in 0..count {
+        let text = thrown(mut g, NAME_PIECES, 7)
+        let placed = thrown_place(mut g)
+        asked.push(asked_name(text, placed))
+        own.push(compact_json(list_json([clikit.str_json(shell_expanded_names(text, placed)), clikit.str_json(shell_plain_names(text)), texts_json(shell_readings(text, placed.place))])))
+        texts.push(text)
+    }
+    (texts, asked, own)
+}
+
+test "shell: names and paths are read as in TypeScript" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-names")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let r = recording("shell-names")?
+        let (texts, asked, own) = thrown_names(106, 800)
+        assert_same_lines("names", texts, answer(mut r, "names", t.path(), "shell-names", [given_json(t.path(), list_json(move asked))?])?, own)
+        if is_live(r) {
+            let (more, wanted, given) = thrown_names(107, live_rounds(LIVE_FLOWS))
+            assert_same_lines("more", more, reference_text(r, t.path(), "shell-names", [given_json(t.path(), list_json(move wanted))?])?, given)
+        }
+        close_recording(r)?
+    }
+}
+
+/// Words of commands: programs with their options, and sed with a script of its own.
+priv fn thrown_programs(seed: u64, count: u64) -> Vec<Vec<str>> {
+    let g = std.rand.seeded(seed)
+    let programs: [str; 6] = ["git", "sed", "/usr/bin/sed", "find", "xargs", "timeout"]
+    let out: Vec<Vec<str>> = []
+    for i in 0..count {
+        let words: Vec<str> = []
+        for _ in 0..g.below(3) * g.below(2) { words.push(PROGRAM_WORDS[g.below(15)].clone()) }
+        if i % 3 == 0 { words.push(programs[g.below(programs.len)].clone()) }
+        for _ in 0..g.below(6) { words.push(if g.below(5) == 0 { thrown(mut g, SED_SCRIPT_PIECES, 7) } else { PROGRAM_WORDS[g.below(PROGRAM_WORDS.len)].clone() }) }
+        out.push(words)
+    }
+    out
+}
+
+/// Every word alone, before and after a runner, and every script of `sed`.
+priv fn chosen_programs() -> Vec<Vec<str>> {
+    let out: Vec<Vec<str>> = [[]]
+    for word in PROGRAM_WORDS { out.append_move([[word.clone()], [word.clone(), "bash", "-x", "a"], ["bash", word.clone(), "a", "b"], ["bun", word.clone(), "run", "b"], ["git", word.clone(), "log", "status"], ["sed", word.clone(), "p"], ["find", ".", word.clone()], ["xargs", word.clone(), "x"], ["/x/$word", "a"]]) }
+    for script in SED_LINES { out.append_move([["sed", script.clone()], ["sed", "-ne", script.clone(), "x"], ["sed", "--expression=$script"], ["sed", "-e", "p", "--", script.clone()]]) }
+    out
+}
+
+priv fn runner_json(runner: Option<ShellRunner>) -> std.json.Value {
+    if runner is .Some(own) { members_json([("name", clikit.str_json(own.name)), ("rest", texts_json(own.rest))]) } else { .Null }
+}
+
+priv fn git_call_json(call: Option<ShellGitCall>) -> std.json.Value {
+    let .Some(own) = call else { return .Null }
+    let work_tree: std.json.Value = if own.work_tree is .Some(path) { clikit.str_json(path) } else { .Null }
+    members_json([("args", texts_json(own.args)), ("directories", texts_json(own.directories)), ("gitDirectory", .Bool(own.git_directory)), ("subcommand", clikit.str_json(own.subcommand)), ("workTree", work_tree)])
+}
+
+priv fn program_lines(given: [Vec<str>]) -> Vec<str> {
+    let out: Vec<str> = []
+    for words in given {
+        let command = ShellCommand { words: words.clone() }
+        let simple = shell_simple_words(command)
+        let runner = shell_runner(command)
+        let script: std.json.Value = if runner is .Some(own) && shell_runner_script(own) is .Some(name) { clikit.str_json(name) } else { .Null }
+        let args: Vec<str> = if simple.is_empty() { [] } else { simple[1..].to_vec() }
+        out.push(compact_json(list_json([texts_json(shell_command_words(command)), clikit.str_json(simple.get_cloned(0) ?? ""), clikit.str_json(shell_base_name(words.get_cloned(0) ?? "")), .Bool(is_shell_reader(command)), runner_json(runner), script, git_call_json(shell_git_call(args)), texts_json(shell_sed_scripts(args))])))
+    }
+    out
+}
+
+/// What the query `shell-programs` is asked for `given`, and the same for a person to read.
+priv fn asked_programs(given: [Vec<str>]) -> (std.json.Value, Vec<str>) {
+    let out: Vec<std.json.Value> = []
+    let shown: Vec<str> = []
+    for words in given {
+        out.push(texts_json(words))
+        shown.push(std.text.join(words, " · "))
+    }
+    (list_json(move out), shown)
+}
+
+test "shell: programs, their options and the scripts of sed are told apart as in TypeScript" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-programs")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let r = recording("shell-programs")?
+        let given = chosen_programs()
+        given.append_move(thrown_programs(108, 700))
+        let (asked, shown) = asked_programs(given)
+        assert_same_lines("programs", shown, answer(mut r, "programs", t.path(), "shell-programs", [given_json(t.path(), asked)?])?, program_lines(given))
+        if is_live(r) {
+            let more = thrown_programs(109, live_rounds(LIVE_FLOWS))
+            let (wanted, names) = asked_programs(more)
+            assert_same_lines("more", names, reference_text(r, t.path(), "shell-programs", [given_json(t.path(), wanted)?])?, program_lines(more))
+        }
+        close_recording(r)?
+    }
+}
