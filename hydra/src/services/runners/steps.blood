@@ -1,0 +1,24 @@
+namespace hydra
+
+priv const TAIL_LINES: u64 = 10
+priv const NOT_STARTED_CODE: i64 = 127
+
+/// Runs one program of a runner's setup. One that cannot be started ends as a shell reports it, with
+/// exit code 127.
+priv fn run_step(cmd: std.sys.Command) -> Ran needs { std.sys.Process } {
+    run_command(cmd) catch {
+        std.sys.IoError { kind, .. } => Ran { code: NOT_STARTED_CODE, stdout: "", stderr: "${base_name(cmd.program)}: ${kind.message()}", timed_out: false },
+    }
+}
+
+/// The last ten lines a program wrote to its standard error, or to its standard output when it
+/// wrote nothing there, with `secret` blotted out. `.None` when it wrote nothing at all.
+priv fn output_tail(ran: Ran, secret: str) -> Option<str> {
+    let err = js_trim(clikit.strip_vt(ran.stderr))
+    let text = if err.is_empty() { js_trim(clikit.strip_vt(ran.stdout)) } else { err }
+    if text.is_empty() { return .None }
+    let lines = text.split("\n")
+    let from = if lines.len() > TAIL_LINES { lines.len() - TAIL_LINES } else { 0 }
+    let tail = std.text.join(lines.slice(from, lines.len()), "\n")
+    .Some(if secret.is_empty() { tail } else { tail.replace(secret, REDACTED) })
+}

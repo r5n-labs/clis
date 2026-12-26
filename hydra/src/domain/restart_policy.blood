@@ -1,0 +1,91 @@
+namespace hydra
+
+pub const MS_PER_MINUTE: i64 = 60_000
+
+/// When a supervisor starts a runner again, and when it gives up for a while.
+pub struct RestartSettings {
+    /// The wait after each failed attempt in a row; the last one repeats.
+    pub backoff_ms: Vec<i64>
+    pub cooldown_ms: i64
+    /// How long a runner must stay up before its failures are forgotten.
+    pub healthy_ms: i64
+    /// The restarts within `window_ms` that make a crash loop.
+    pub max_restarts: u64
+    pub window_ms: i64
+}
+
+/// What a supervisor remembers about one runner.
+pub struct Track {
+    pub failures: u64 = 0
+    pub next_attempt_at: i64 = 0
+    pub restarts: Vec<i64> = []
+    pub crash_loop_until: Option<i64> = .None
+    pub up_since: Option<i64> = .None
+}
+
+@derive(std.Eq, Copy)
+pub enum Verdict {
+    Cooling,
+    CrashLoop,
+    Healthy,
+    Restart,
+    Wait,
+}
+
+priv fn default_restart() -> RestartSettings {
+    RestartSettings {
+        backoff_ms: [5 * MS_PER_SECOND, 15 * MS_PER_SECOND, MS_PER_MINUTE, 5 * MS_PER_MINUTE],
+        cooldown_ms: 30 * MS_PER_MINUTE,
+        healthy_ms: 10 * MS_PER_MINUTE,
+        max_restarts: 5,
+        window_ms: 20 * MS_PER_MINUTE,
+    }
+}
+
+/// What to do at `now` about a runner that `track` describes and that runs or not, with the track to
+/// remember.
+priv fn observe(track: Track, alive: bool, now: i64, settings: RestartSettings) -> (Track, Verdict) {
+    if alive { return (alive_track(track, now, settings), .Healthy) }
+    let looping = track.crash_loop_until.is_some()
+    if track.crash_loop_until is .Some(until) && now < until {
+        let down = track.clone()
+        down.up_since = .None
+        return (down, .Cooling)
+    }
+    let cooled = Track {
+        failures: if looping { 0 } else { track.failures },
+        next_attempt_at: track.next_attempt_at,
+        restarts: if looping { [] } else { recent_restarts(track.restarts, now, settings.window_ms) },
+    }
+    if cooled.restarts.len() >= settings.max_restarts {
+        cooled.crash_loop_until = .Some(now + settings.cooldown_ms)
+        return (cooled, .CrashLoop)
+    }
+    if now < cooled.next_attempt_at { return (cooled, .Wait) }
+    cooled.next_attempt_at = now + backoff_after(cooled.failures, settings.backoff_ms)
+    cooled.failures += 1
+    cooled.restarts.push(now)
+    (cooled, .Restart)
+}
+
+priv fn alive_track(track: Track, now: i64, settings: RestartSettings) -> Track {
+    let since = track.up_since ?? now
+    if now - since >= settings.healthy_ms { return Track { up_since: .Some(since) } }
+    let up = track.clone()
+    up.crash_loop_until = .None
+    up.up_since = .Some(since)
+    up
+}
+
+priv fn recent_restarts(restarts: [i64], now: i64, window_ms: i64) -> Vec<i64> {
+    let out: Vec<i64> = []
+    for at in restarts {
+        if now - at < window_ms { out.push(at) }
+    }
+    out
+}
+
+priv fn backoff_after(failures: u64, backoff_ms: [i64]) -> i64 {
+    if backoff_ms.is_empty() { return 0 }
+    backoff_ms[std.num.min(failures, backoff_ms.len - 1)]
+}

@@ -1,0 +1,258 @@
+namespace hydra
+
+/// What a webhook file may hold.
+priv const WEBHOOK_TEXTS: [str; 23] = [
+    WEBHOOK_TEXT,
+    "https://discord.com/api/v10/webhooks/12345678901234567/$WEBHOOK_SECRET",
+    "https://DISCORDAPP.com:443/api/webhooks/12345678901234567/$WEBHOOK_SECRET",
+    "https://ptb.discord.com/api/webhooks/12345678901234567/$WEBHOOK_SECRET",
+    "https://canary.discord.com/api/webhooks/12345678901234567/$WEBHOOK_SECRET",
+    "https://discord.com/api/webhooks/12345678901234567/$WEBHOOK_SECRET?",
+    "http://discord.com/api/webhooks/12345678901234567/$WEBHOOK_SECRET",
+    "https://discord.com:8443/api/webhooks/12345678901234567/$WEBHOOK_SECRET",
+    "https://discord.com.example/api/webhooks/12345678901234567/$WEBHOOK_SECRET",
+    "https://user@discord.com/api/webhooks/12345678901234567/$WEBHOOK_SECRET",
+    "https://discord.com/api/webhooks/12345678901234567/$WEBHOOK_SECRET?wait=true",
+    "https://discord.com/api/webhooks/12345678901234567/$WEBHOOK_SECRET#x",
+    "https://discord.com/api/webhooks/12345678901234567/$WEBHOOK_SECRET/",
+    "https://discord.com/api/webhooks/123456789012345/$WEBHOOK_SECRET",
+    "https://discord.com/api/webhooks/123456789012345678901/$WEBHOOK_SECRET",
+    "https://discord.com/api/webhooks/1234567890123456x/$WEBHOOK_SECRET",
+    "https://discord.com/api/v/webhooks/12345678901234567/$WEBHOOK_SECRET",
+    "https://discord.com/api/x10/webhooks/12345678901234567/$WEBHOOK_SECRET",
+    "https://discord.com/webhooks/12345678901234567/$WEBHOOK_SECRET",
+    "https://discord.com/api/webhooks/12345678901234567/",
+    "https://discord.com/api/webhooks/12345678901234567/a%20b",
+    "https://discord.com//api/webhooks/12345678901234567/$WEBHOOK_SECRET",
+    "not a url",
+]
+
+test "alert: the secret of Discord is taken from its file and refused as in TypeScript" {
+    provide { std.sys.Host, clikit.Sys.Live } {
+        let t = std.r#test.TempDir.with_prefix("hydra-alerts")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let cases: Vec<std.json.Value> = []
+        let mine: Vec<str> = []
+        let texts = WEBHOOK_TEXTS.to_vec()
+        for more in [107u64, 108] {
+            texts.push("$WEBHOOK_TEXT${"x".repeat(more)}")
+        }
+        for text in texts {
+            put_mode(t.path(), "webhook", "0600", text)?
+            cases.push(jlist([from_members([("webhookFile", jstr("webhook"))]), jstr(text)]))
+            mine.push(target_line(t.path(), .Webhook { file: std.path.join(t.path(), "webhook") }))
+            if webhook_path(text).is_none() { mine.push("no webhook") }
+        }
+        for text in [BOT_SECRET, "two words", "ż", "x".repeat(257)] {
+            put_mode(t.path(), "bot", "0600", text)?
+            cases.push(jlist([from_members([("botTokenFile", jstr("bot")), ("channelId", jstr("12345678901234567"))]), jstr(text)]))
+            mine.push(target_line(t.path(), .Bot { token_file: std.path.join(t.path(), "bot"), channel: "12345678901234567" }))
+        }
+        let r = recording("alert-targets")?
+        assert_same("targets", answer(mut r, "targets", t.path(), "alert-targets", [std.json.encode(jlist(cases))])?, std.text.join(mine, "\n"))
+        close_recording(r)?
+        assert webhook_path(WEBHOOK_TEXT) == .Some("/webhooks/12345678901234567/$WEBHOOK_SECRET")
+    }
+}
+
+/// How `config` describes itself, and where it posts or why it cannot.
+priv fn target_line(root: str, config: DiscordSink) -> str needs { std.sys.Fs, clikit.Sys } {
+    let found = match (try discord_target(config)) {
+        .Ok(to) => std.json.encode(jstrs([to.path, to.authorization])),
+        .Err(f) => told(f, root),
+    }
+    hidden(plain("${describe_discord(config)} $found", root).replace("<root>/", ""))
+}
+
+priv const ROOTS_OF_DISCORD: [str; 7] = ["", "https://proxy.example/discord//", "http://127.0.0.1:8080/", "http://proxy.example", "https://user:pass@proxy.example", "https://proxy.example?x=1", "not a url"]
+
+test "alert: HYDRA_DISCORD_API_URL is accepted and refused as in TypeScript" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("hydra-alerts")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let mine: Vec<str> = []
+        for value in ROOTS_OF_DISCORD {
+            mine.push(match (try resolve_discord_root(.Some(value.clone()))) {
+                .Ok(root) => quoted(root),
+                .Err(f) => told(f, t.path()),
+            })
+        }
+        let r = recording("alert-roots")?
+        assert_same("roots", answer(mut r, "roots", t.path(), "discord-roots", [cases_json(ROOTS_OF_DISCORD)])?, std.text.join(mine, "\n"))
+        close_recording(r)?
+    }
+}
+
+/// Files that may hold a secret: the name, the mode and the text.
+priv const SECRET_FILES: [(str, str, str); 14] = [
+    ("good", "0600", "a secret\n"),
+    ("bare", "0600", "a secret"),
+    ("windows", "0600", "a secret\r\n"),
+    ("shared", "0640", "a secret\n"),
+    ("readonly", "0400", "a secret\n"),
+    ("sticky", "1600", "a secret\n"),
+    ("empty", "0600", ""),
+    ("blank", "0600", "\n"),
+    ("twice", "0600", "a secret\n\n"),
+    ("two", "0600", "a\nb"),
+    ("carriage", "0600", "a\rb"),
+    ("spaced", "0600", " a secret\n"),
+    ("bom", "0600", "\u{feff}a secret"),
+    ("long", "0600", "<4096>"),
+]
+
+test "alert: a secret file that others can read, a link or a malformed one is refused as in TypeScript" {
+    provide { std.sys.Host, clikit.Sys.Live } {
+        let t = std.r#test.TempDir.with_prefix("hydra-alerts")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let names: Vec<str> = []
+        for f in SECRET_FILES {
+            put_mode(t.path(), f.0, f.1, f.2.replace("<4096>", "x".repeat(4096)))?
+            names.push(f.0.clone())
+        }
+        put_mode(t.path(), "longer", "0600", "${"x".repeat(4096)}\n")?
+        std.sys.Fs.create_dir_mode(std.path.join(t.path(), "directory"), 0o600)?
+        std.sys.Fs.symlink(std.path.join(t.path(), "good"), std.path.join(t.path(), "link"))?
+        for name in ["longer", "directory", "link", "missing", "good/below"] {
+            names.push(name.clone())
+        }
+        let mine: Vec<str> = []
+        for name in names {
+            let path = std.path.join(t.path(), name)
+            mine.push(plain(match (try read_secret_file(path, "fixture file")) {
+                .Ok(text) => quoted(text).replace("x".repeat(4096), "<4096 x>"),
+                .Err(f) => told(f, t.path()),
+            }, t.path()))
+        }
+        let r = recording("alert-secret-files")?
+        assert_same("files", answer(mut r, "files", t.path(), "alert-secret-files", [std.json.encode(jstrs(names))])?, std.text.join(mine, "\n"))
+        let foreign = answer(mut r, "a file of another user", t.path(), "alert-secret-files", ["[\"/etc/hosts\"]"])?
+        close_recording(r)?
+        let path = std.path.join(t.path(), "good")
+        let owners: Map<str, u32> = Map.new()
+        owners.insert(path.clone(), 0)
+        provide { clikit.Sys.Fixed("/", 501, owners) } {
+            let theirs = fault_of(try read_secret_file(path, "fixture file"))
+            assert_same("owner", foreign, told(theirs, "/none").replace(path, "/etc/hosts").replace("501", "<uid>"))
+        }
+    }
+}
+
+test "alert: a changed secret file is told by the stamp TypeScript writes" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("hydra-alerts")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let r = recording("alert-stamps")?
+        let stamps = answer(mut r, "stamps", t.path(), "alert-stamps", ["[1700000000,1700000000.5,1700000000.123,1700000000.123456,1766666666.987654,1.001,0]"])?
+        close_recording(r)?
+        for line in stamps.split("\n") {
+            let words = line.split(" ")
+            assert_same(line, words[1], "1:${js_ms(std.num.parse_i64(words[0])?)}")
+        }
+        let path = std.path.join(t.path(), "file")
+        assert file_stamp(path) == "missing"
+        put(path, "abc")?
+        let st = std.sys.Fs.lstat(path)?
+        assert file_stamp(path) == "${st.dev}:${st.inode}:3:${js_ms(st.modified.ns)}"
+    }
+}
+
+/// Command sinks that `build_commands` puts in `root`, and a few that cannot be started.
+priv const COMMAND_CASES: [(str, str); 9] = [
+    ("sink", "/bin/cat > '<root>/sent'"),
+    ("vars", "/usr/bin/env | /usr/bin/grep -v -e ^_= -e ^PWD= -e ^SHLVL= -e ^OLDPWD= | /usr/bin/sort > '<root>/sent'; echo \"$$#: $$1|$$2\" >> '<root>/sent'"),
+    ("silent", "exit 3"),
+    ("loud", "printf ' no\\troute \\033[31mto  <root>\\n\\nhost\\n' >&2; exit 65"),
+    ("long", "i=0; while [ $$i -lt 60 ]; do printf 'word '; i=$$((i + 1)); done >&2; exit 1"),
+    ("printing", "echo ignored; echo unread >&2; exec < /dev/null; exit 0"),
+    ("ended", "echo why >&2; kill -TERM $$$$"),
+    ("stuck", "exec /bin/sleep 20"),
+    ("plain", "exit 0"),
+]
+
+test "alert: the command sink runs its program and reports it as in TypeScript" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("hydra-alerts")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let root = std.sys.Fs.resolve(t.path())?
+        let argvs: Vec<Vec<str>> = []
+        for c in COMMAND_CASES {
+            put_mode(root, c.0, if c.0 == "plain" { "0600" } else { "0755" }, "#!/bin/sh\n${c.1.replace("<root>", root)}\n")?
+            argvs.push(["<root>/${c.0}", "one", "two words; $$(x)"])
+        }
+        argvs.push(["<root>/sink"])
+        argvs.push(["<root>/absent", "one"])
+        argvs.push(["<root>"])
+        let r = recording("alert-commands")?
+        for limit_s in [30u64, 1] {
+            let asked: Vec<std.json.Value> = []
+            let mine: Vec<str> = []
+            provide { Child.Fixed(["HOME=$root", "PATH=/nowhere", "SECRET=1"]) } {
+                for argv in argvs {
+                    if (limit_s == 1) != (argv[0] == "<root>/stuck") { continue }
+                    asked.push(jstrs(argv))
+                    mine.push(command_line(root, argv, limit_s)?)
+                }
+            }
+            let expected = answer(mut r, "at most $limit_s s", root, "alert-commands", [std.json.encode(jlist(asked)), "${limit_s * 1000}"])?
+            assert_same("at most $limit_s s", expected, plain(std.text.join(mine, "\n"), root))
+        }
+        close_recording(r)?
+    }
+}
+
+/// What the command sink `argv` says about itself and does with a text.
+priv fn command_line(root: str, argv: [str], limit_s: u64) -> str needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Clock, Child } fails { std.sys.IoError } {
+    let words: Vec<str> = []
+    for word in argv {
+        words.push(word.replace("<root>", root))
+    }
+    let (outcome, detail, code) = match send_to_command(words, "the text\nof two lines", limit_s) {
+        .Delivered { exit_code, .. } => ("delivered", "", "${exit_code ?? -1}"),
+        .Failed { detail, .. } => ("failed", detail.clone(), ""),
+        .Stopped { detail, .. } => ("stopped", detail.clone(), ""),
+    }
+    std.json.encode(jstrs([describe_command(words), outcome, detail, code, taken_text(std.path.join(root, "sent"))?]))
+}
+
+test "alert: a process that the command sink leaves behind holds nothing up" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("hydra-alerts")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        put_mode(t.path(), "sink", "0755", "#!/bin/sh\necho bad >&2\n/bin/sleep 15 &\necho \"$$!\" > '${t.path()}/left'\nexit 4\n")?
+        let started = std.sys.Clock.now()
+        provide { Child.Fixed(["HOME=/"]) } {
+            assert send_to_command([std.path.join(t.path(), "sink")], "x", 30) is .Failed { detail, .. } && detail.ends_with("/sink exited with 4: bad")
+        }
+        assert std.sys.Clock.now() - started < 10_000_000_000
+    }
+}
+
+test "alert: no answer from Discord is a failure without curl's own words" {
+    provide { std.sys.Host, clikit.Sys.Live } {
+        let t = std.r#test.TempDir.with_prefix("hydra-alerts")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        build_alerts(t.path(), WEBHOOK_ALERTS)?
+        let r = recording("alert-silence")?
+        let expected = answer(mut r, "refused", t.path(), "discord-silence", ["{\"webhookFile\":\"${t.path()}/webhook\"}"])?
+        close_recording(r)?
+        let vars = alert_vars(t.path())?
+        answer_with(t.path(), "curl", 1, 7, "", "curl: (7) Failed to connect to $WEBHOOK_TEXT")?
+        answer_with(t.path(), "curl", 2, 28, "", "")?
+        answer_with(t.path(), "curl", 3, 0, "not http", "")?
+        answer_with(t.path(), "curl", 4, 2, "", WEBHOOK_TEXT)?
+        let details: Vec<str> = []
+        provide { Child.Fixed(vars), std.sys.Clock.Test } {
+            let sink = configured_sinks(load_config(std.path.join(t.path(), ".hydra"))?.alerts, .None)?
+            for _ in 0..4 {
+                if send_alert(mut sink[0], "x") is .Failed { detail, .. } { details.push(detail.clone()) }
+            }
+        }
+        assert quoted(details[0]) == expected
+        assert details[1..] == ["Discord did not answer (timed out after 15 s)", "Discord did not answer (curl exited with 0)", "Discord did not answer (curl exited with 2)"]
+        provide { Child.Fixed(["PATH=${t.path()}/none"]), std.sys.Clock.Test } {
+            let sink = configured_sinks(load_config(std.path.join(t.path(), ".hydra"))?.alerts, .Some(.Discord))?
+            assert send_alert(mut sink[0], "x") is .Failed { detail, .. } && detail.starts_with("Discord did not answer (could not run curl")
+        }
+    }
+}

@@ -1,0 +1,17 @@
+=== job-hook-settings
+{"dns":{"enabled":true,"hosts":["github.com","api.github.com","objects.githubusercontent.com","pipelines.actions.githubusercontent.com"],"timeoutSeconds":120},"workspaceCleanup":{"enabled":false,"keepToolCache":true}}
+{"dns":{"enabled":true,"hosts":["ghe.example.com"],"timeoutSeconds":30},"workspaceCleanup":{"enabled":true,"keepToolCache":false}}
+["Invalid jobHooks: expected an object","Fix the profile's jobHooks in config.json in the Hydra home; see the Hydra reference for the allowed values",1]
+["Invalid jobHooks: expected an object","Fix the profile's jobHooks in config.json in the Hydra home; see the Hydra reference for the allowed values",1]
+["Unknown jobHooks setting: sleep","Fix the profile's jobHooks in config.json in the Hydra home; see the Hydra reference for the allowed values",1]
+["Unknown jobHooks.dns setting: retries","Fix the profile's jobHooks in config.json in the Hydra home; see the Hydra reference for the allowed values",1]
+["Invalid jobHooks.dns.enabled: expected a boolean","Fix the profile's jobHooks in config.json in the Hydra home; see the Hydra reference for the allowed values",1]
+["Invalid jobHooks.dns.hosts: expected a non-empty list of hostnames","Fix the profile's jobHooks in config.json in the Hydra home; see the Hydra reference for the allowed values",1]
+["Invalid jobHooks.dns.hosts: expected a non-empty list of hostnames","Fix the profile's jobHooks in config.json in the Hydra home; see the Hydra reference for the allowed values",1]
+["Invalid jobHooks.dns.hosts: expected a non-empty list of hostnames","Fix the profile's jobHooks in config.json in the Hydra home; see the Hydra reference for the allowed values",1]
+["Invalid jobHooks.dns.hosts: expected a non-empty list of hostnames","Fix the profile's jobHooks in config.json in the Hydra home; see the Hydra reference for the allowed values",1]
+["Invalid jobHooks.dns.timeoutSeconds: expected a positive whole number of seconds","Fix the profile's jobHooks in config.json in the Hydra home; see the Hydra reference for the allowed values",1]
+["Invalid jobHooks.dns.timeoutSeconds: expected a positive whole number of seconds","Fix the profile's jobHooks in config.json in the Hydra home; see the Hydra reference for the allowed values",1]
+["Invalid jobHooks.workspaceCleanup: expected an object","Fix the profile's jobHooks in config.json in the Hydra home; see the Hydra reference for the allowed values",1]
+["Invalid jobHooks.workspaceCleanup.keepToolCache: expected a boolean","Fix the profile's jobHooks in config.json in the Hydra home; see the Hydra reference for the allowed values",1]
+["Invalid jobHooks.workspaceCleanup.enabled: expected a boolean","Fix the profile's jobHooks in config.json in the Hydra home; see the Hydra reference for the allowed values",1]

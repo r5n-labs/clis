@@ -6,7 +6,7 @@ import { preparePackageArtifact, publishPackageArtifact } from "./package-artifa
 const ARTIFACT_FILENAME = "package.tgz";
 const DRY_RUN_FLAG = "--dry-run";
 const FAILURE_EXIT_CODE = 1;
-const USAGE = `Usage: bun ./publish-package.ts ./packages/hydra [${DRY_RUN_FLAG}]`;
+const USAGE = `Usage: bun ./publish-package.ts ./packages/argus [${DRY_RUN_FLAG}]`;
 
 type PublishArguments = { dryRun: boolean; packageDir: string };
 

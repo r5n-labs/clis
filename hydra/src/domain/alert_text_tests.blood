@@ -1,0 +1,66 @@
+namespace hydra
+
+/// An alert or the items of a digest, with the context `scripts/reference-alerts.ts` renders it in.
+priv const TEXT_CASES: [str; 14] = [
+    r#"{"alert":{"reason":"test"},"context":{"at":1700000000123,"count":1}}"#,
+    r#"{"alert":{"reason":"runner-down","detail":"it stopped","profile":"main","runner":"r-1"},"context":{"at":1700000000999,"count":3,"host":"box","since":1699999000500}}"#,
+    r#"{"alert":{"reason":"runner-offline","runner":"r-1"},"context":{"at":0,"count":2,"host":""}}"#,
+    r#"{"alert":{"reason":"runner-crash-loop","profile":"a b/ż@everyone😀","runner":"x_y.z-1"},"context":{"at":1,"count":1,"host":"my box.local"}}"#,
+    r#"{"alert":{"reason":"sink-stopped","detail":"  a\u0000\u001b[31m `code`\r\n\u00a0two\u200bthree \ufeff  four\u2028five "},"context":{"at":1,"count":1}}"#,
+    r#"{"alert":{"reason":"alert-undelivered","detail":"\u200b``"},"context":{"at":1,"count":1}}"#,
+    r#"{"alert":{"reason":"test","detail":"<300>"},"context":{"at":1,"count":1}}"#,
+    r#"{"alert":{"reason":"test","detail":"<301>"},"context":{"at":1,"count":1}}"#,
+    r#"{"alert":{"reason":"test","profile":"<64>","runner":"<65>"},"context":{"at":1,"count":1}}"#,
+    r#"{"items":[{"count":1,"reason":"test"}],"context":{"at":1700000000123,"from":1690000000999}}"#,
+    r#"{"items":[{"count":2,"profile":"b","reason":"runner-down"},{"count":5,"reason":"test"},{"count":3,"profile":"b","reason":"runner-down"},{"count":5,"profile":"b","reason":"runner-offline"},{"count":9,"profile":"a","reason":"runner-down"}],"context":{"at":2000,"from":1000,"host":"box"}}"#,
+    r#"{"items":[<20 items>],"context":{"at":2000,"from":1000,"host":"box"}}"#,
+    r#"{"items":[<24 items>],"context":{"at":2000,"from":1000}}"#,
+    r#"{"items":[<90 items>],"context":{"at":2000,"from":1000,"host":"box"}}"#,
+]
+
+/// `text` with its long parts written out: letters, and items of a digest.
+priv fn written_out(text: str) -> str {
+    let out: str = text.clone()
+    for n in [64u64, 65, 300, 301] {
+        out = out.replace("<$n>", "abcdefghij".repeat(31)[..n])
+    }
+    for n in [20u64, 24, 90] {
+        let items: Vec<str> = []
+        for i in 0..n {
+            items.push("{\"count\":${i % 7 + 1},\"profile\":\"profile-${i}-of-a-digest\",\"reason\":\"runner-down\"}")
+        }
+        out = out.replace("<$n items>", std.text.join(items, ","))
+    }
+    out
+}
+
+priv fn rendered(v: std.json.Value) -> str {
+    let context: std.json.Value = member(v, "context") ?? .Null
+    let at: i64 = time_at(context, "at") ?? 0
+    let host: str = text_member(context, "host") ?? ""
+    if member(v, "alert") is .Some(a) { return render_alert(alert_in(a), at, whole_at(context, "count") ?? 0, time_at(context, "since"), host) }
+    let items: Vec<DigestItem> = []
+    for item in items_of(member(v, "items") ?? .Null) {
+        items.push(DigestItem { count: whole_at(item, "count") ?? 0, profile: text_member(item, "profile") ?? "", reason: reason_named(text_member(item, "reason") ?? "") ?? .Test })
+    }
+    render_digest(items, at, time_at(context, "from") ?? 0, host)
+}
+
+test "alert: messages have the text of TypeScript, cleaned and cut where it cuts them" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("hydra-alerts")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let mine: Vec<str> = []
+        let cases: Vec<str> = []
+        for c in TEXT_CASES {
+            let text = written_out(c)
+            let shown = rendered(parse_json(text) ?? .Null)
+            assert utf16_len(shown) <= MAX_ALERT_LENGTH
+            mine.push(quoted(shown))
+            cases.push(text)
+        }
+        let r = recording("alert-texts")?
+        assert_same("texts", answer(mut r, "texts", t.path(), "alert-texts", ["[${std.text.join(cases, ",")}]"])?, std.text.join(mine, "\n"))
+        close_recording(r)?
+    }
+}

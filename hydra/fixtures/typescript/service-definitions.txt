@@ -1,0 +1,246 @@
+=== org.r5nlabs.hydra
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>org.r5nlabs.hydra</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/opt/bun/bin/bun</string>
+    <string>/opt/hydra/cli.js</string>
+    <string>supervise</string>
+    <string>--home</string>
+    <string>/Users/ci/my fleet/.hydra</string>
+  </array>
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>HOME</key>
+    <string>/Users/ci</string>
+    <key>LANG</key>
+    <string>en_GB.UTF-8</string>
+    <key>PATH</key>
+    <string>/opt/bun/bin:/usr/bin</string>
+  </dict>
+  <key>RunAtLoad</key>
+  <true/>
+  <key>KeepAlive</key>
+  <true/>
+  <key>ThrottleInterval</key>
+  <integer>10</integer>
+  <key>AbandonProcessGroup</key>
+  <true/>
+  <key>ProcessType</key>
+  <string>Background</string>
+  <key>StandardOutPath</key>
+  <string>/Users/ci/.hydra/supervisor/supervisor.log</string>
+  <key>StandardErrorPath</key>
+  <string>/Users/ci/.hydra/supervisor/supervisor.log</string>
+</dict>
+</plist>
+
+---
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>org.r5nlabs.hydra</string>
+  <key>UserName</key>
+  <string>ci</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/opt/bun/bin/bun</string>
+    <string>/opt/hydra/cli.js</string>
+    <string>supervise</string>
+    <string>--home</string>
+    <string>/Users/ci/my fleet/.hydra</string>
+  </array>
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>HOME</key>
+    <string>/Users/ci</string>
+    <key>LANG</key>
+    <string>en_GB.UTF-8</string>
+    <key>PATH</key>
+    <string>/opt/bun/bin:/usr/bin</string>
+  </dict>
+  <key>RunAtLoad</key>
+  <true/>
+  <key>KeepAlive</key>
+  <true/>
+  <key>ThrottleInterval</key>
+  <integer>10</integer>
+  <key>AbandonProcessGroup</key>
+  <true/>
+  <key>ProcessType</key>
+  <string>Background</string>
+  <key>StandardOutPath</key>
+  <string>/Users/ci/.hydra/supervisor/supervisor.log</string>
+  <key>StandardErrorPath</key>
+  <string>/Users/ci/.hydra/supervisor/supervisor.log</string>
+</dict>
+</plist>
+
+---
+[Unit]
+Description=Hydra runner supervisor (org.r5nlabs.hydra)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+ExecStart="/opt/bun/bin/bun" "/opt/hydra/cli.js" "supervise" "--home" "/Users/ci/my fleet/.hydra"
+Environment="HOME=/Users/ci"
+Environment="LANG=en_GB.UTF-8"
+Environment="PATH=/opt/bun/bin:/usr/bin"
+Restart=always
+RestartSec=10
+KillMode=process
+StandardOutput=append:/Users/ci/.hydra/supervisor/supervisor.log
+StandardError=append:/Users/ci/.hydra/supervisor/supervisor.log
+
+[Install]
+WantedBy=default.target
+
+---
+[Unit]
+Description=Hydra runner supervisor (org.r5nlabs.hydra)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+ExecStart="/opt/bun/bin/bun" "/opt/hydra/cli.js" "supervise" "--home" "/Users/ci/my fleet/.hydra"
+Environment="HOME=/Users/ci"
+Environment="LANG=en_GB.UTF-8"
+Environment="PATH=/opt/bun/bin:/usr/bin"
+Restart=always
+RestartSec=10
+KillMode=process
+StandardOutput=append:/Users/ci/.hydra/supervisor/supervisor.log
+StandardError=append:/Users/ci/.hydra/supervisor/supervisor.log
+
+[Install]
+WantedBy=default.target
+
+=== org.r5nlabs.hydra.0<user>
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>org.r5nlabs.hydra.0&lt;user&gt;</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/x/"y"\z</string>
+    <string>$HOME/%h &amp;amp; &lt;log&gt;</string>
+    <string>&lt;environment&gt;</string>
+    <string></string>
+    <string>ż'`</string>
+  </array>
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>HOME</key>
+    <string>/a%b:$HOME</string>
+    <key>PATH</key>
+    <string>/a&amp;b:&lt;c&gt;:"d"\</string>
+  </dict>
+  <key>RunAtLoad</key>
+  <true/>
+  <key>KeepAlive</key>
+  <true/>
+  <key>ThrottleInterval</key>
+  <integer>10</integer>
+  <key>AbandonProcessGroup</key>
+  <true/>
+  <key>ProcessType</key>
+  <string>Background</string>
+  <key>StandardOutPath</key>
+  <string>/srv/my %h/&lt;program&gt;/supervisor.log</string>
+  <key>StandardErrorPath</key>
+  <string>/srv/my %h/&lt;program&gt;/supervisor.log</string>
+</dict>
+</plist>
+
+---
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>org.r5nlabs.hydra.0&lt;user&gt;</string>
+  <key>UserName</key>
+  <string>a&amp;b&lt;c&gt;</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/x/"y"\z</string>
+    <string>$HOME/%h &amp;amp; &lt;log&gt;</string>
+    <string>&lt;environment&gt;</string>
+    <string></string>
+    <string>ż'`</string>
+  </array>
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>HOME</key>
+    <string>/a%b:$HOME</string>
+    <key>PATH</key>
+    <string>/a&amp;b:&lt;c&gt;:"d"\</string>
+  </dict>
+  <key>RunAtLoad</key>
+  <true/>
+  <key>KeepAlive</key>
+  <true/>
+  <key>ThrottleInterval</key>
+  <integer>10</integer>
+  <key>AbandonProcessGroup</key>
+  <true/>
+  <key>ProcessType</key>
+  <string>Background</string>
+  <key>StandardOutPath</key>
+  <string>/srv/my %h/&lt;program&gt;/supervisor.log</string>
+  <key>StandardErrorPath</key>
+  <string>/srv/my %h/&lt;program&gt;/supervisor.log</string>
+</dict>
+</plist>
+
+---
+[Unit]
+Description=Hydra runner supervisor (org.r5nlabs.hydra.0<user>)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+ExecStart="/x/\"y\"\\z" "$$HOME/%%h &amp; <log>" "<environment>" "" "ż'`"
+Environment="HOME=/a%%b:$HOME"
+Environment="PATH=/a&b:<c>:\"d\"\\"
+Restart=always
+RestartSec=10
+KillMode=process
+StandardOutput=append:/srv/my %h/<program>/supervisor.log
+StandardError=append:/srv/my %h/<program>/supervisor.log
+
+[Install]
+WantedBy=default.target
+
+---
+[Unit]
+Description=Hydra runner supervisor (org.r5nlabs.hydra.0<user>)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+ExecStart="/x/\"y\"\\z" "$$HOME/%%h &amp; <log>" "<environment>" "" "ż'`"
+Environment="HOME=/a%%b:$HOME"
+Environment="PATH=/a&b:<c>:\"d\"\\"
+Restart=always
+RestartSec=10
+KillMode=process
+StandardOutput=append:/srv/my %h/<program>/supervisor.log
+StandardError=append:/srv/my %h/<program>/supervisor.log
+
+[Install]
+WantedBy=default.target
+

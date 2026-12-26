@@ -1,0 +1,132 @@
+namespace hydra
+
+/// The runner name prefix of a profile that `hydra init` is given none for.
+pub const DEFAULT_NAME_PREFIX: str = "runner"
+priv const DEFAULT_RUNNER_COUNT: u64 = 1
+/// Names that `hydra profile` used to take as commands.
+priv const RESERVED_PROFILE_NAMES: [str; 3] = ["list", "remove", "default"]
+priv const URL_FORMAT: str = "https://github.com/<owner>/<repo> or https://github.com/<org>"
+
+/// What a new profile is made of, from the command line or from the questions.
+priv struct ProfileAnswers {
+    url: str
+    prefix: str
+    count: u64
+    labels: Option<str>
+}
+
+/// `hydra init [url]`.
+priv fn run_init(call: Call) -> Finished needs { std.sys.Fs, std.sys.Clock, std.sys.Random, std.sys.Stdio, clikit.Console } fails { clikit.Fault } {
+    let given: str = text_for(call.words, "profile") ?? INIT_PROFILE
+    let name = if call.interactive { ask_checked(clikit.Text { message: "Profile name", initial: given }, profile_name_problem)? } else { checked_profile_name(given)? }
+    let os = host_os()?
+    let home = call.place.home
+    let is_new = !(std.sys.Fs.exists(call.config.path) ?? false)
+    let found: Option<Profile> = call.config.profiles.find { p => p.key == name }
+    if found.is_some() && !has_flag(call, "force") {
+        if !call.interactive { fail clikit.fault(EXIT_TAG, "Profile \"$name\" already exists. Use --force to overwrite.", "") }
+        if !clikit.ask_confirm(clikit.Confirm { message: "Profile \"$name\" already exists. Overwrite?", initial: false })? { return finished(jempty()) }
+    }
+    let paths = state_paths(home)
+    let directory: str = if found is .Some(existing) { existing.directory.clone() } else { paths.runners.clone() }
+    let answers = if call.interactive { ask_profile()? } else { profile_from_words(call)? }
+    make_private_directory(paths.home)?
+    for wanted in [paths.shared, paths.runners] {
+        let made = try std.sys.Fs.make_dir_all(wanted)
+        if made is .Err(e) { fail file_fault("make $wanted", e) }
+    }
+    let settings = new_profile_json(directory, os, answers)
+    set_config_key(home, "profiles", with_key(profiles_json(call.config.profiles), name, settings))?
+    let kept: str = call.config.default_profile ?? ""
+    if kept.is_empty() { set_config_key(home, "defaultProfile", jstr(name))? }
+
+    let target: str = if kept.is_empty() || kept == name { "" } else { " $name" }
+    let labels: str = answers.labels ?? ""
+    let lines: Vec<str> = [
+        if is_new { "Hydra initialized" } else { "Profile \"$name\" added" },
+        "  Profile: $name",
+        "  URL: ${answers.url}",
+        "  Runners: ${answers.count}",
+        "  Name: ${answers.prefix}",
+    ]
+    if !labels.is_empty() { lines.push("  Labels: $labels") }
+    lines.push("  Run hydra start$target --create to provision and start runners.")
+    say(call.json, std.text.join(lines, "\n"))
+    finished(from_members([("created", jbool(is_new)), ("profile", jstr(name)), ("settings", settings)]))
+}
+
+priv fn new_profile_json(directory: str, os: str, answers: ProfileAnswers) -> std.json.Value {
+    let out = [("directory", jstr(directory)), ("jobHooks", job_hooks_json(new_profile_job_hooks()))].to_vec()
+    if answers.labels is .Some(labels) { out.push(("labels", jstr(labels))) }
+    out.push(("name", jstr(answers.prefix)))
+    out.push(("numberOfMachines", jnum(answers.count)))
+    out.push(("os", jstr(os)))
+    out.push(("provider", jstr("github")))
+    out.push(("url", jstr(answers.url)))
+    from_members(out)
+}
+
+/// What runners call this machine's system.
+priv fn host_os() -> str fails { clikit.Fault } {
+    match std.os.target() {
+        .MacOs => "osx",
+        .Linux => "linux",
+        _ => fail clikit.fault("PlatformUnsupported", "Hydra runs runners on macOS and Linux only", "Run hydra on a macOS or Linux host"),
+    }
+}
+
+/// Why `name` cannot name a profile, or `.None` when it can.
+priv fn profile_name_problem(name: str) -> Option<str> {
+    if js_trim(name).is_empty() { return .Some("Profile name is required") }
+    if !contains_str(RESERVED_PROFILE_NAMES, name) { return .None }
+    .Some("The profile name \"$name\" is reserved: hydra profile $name names a removed command")
+}
+
+priv fn checked_profile_name(name: str) -> str fails { clikit.Fault } {
+    if profile_name_problem(name) is .Some(problem) {
+        let reserved: Vec<str> = RESERVED_PROFILE_NAMES.to_vec()
+        fail clikit.usage_error(problem, "Pass --profile <name> other than ${std.text.join(reserved, ", ")}")
+    }
+    name.clone()
+}
+
+/// The profile the options and the URL describe.
+priv fn profile_from_words(call: Call) -> ProfileAnswers fails { clikit.Fault } {
+    let url: str = operand(call, 0) ?? ""
+    if url.is_empty() { fail clikit.usage_error("URL is required", "Usage: hydra init <url>") }
+    if (try parse_github_url(url)) is .Err(f) { fail clikit.usage_error(f.message, "Expected $URL_FORMAT") }
+    let prefix = parse_runner_prefix(text_for(call.words, "name") ?? DEFAULT_NAME_PREFIX)?
+    let count: Option<u64> = match number_option(call, "runners") {
+        .Some(n) => whole_value(n, 1),
+        .None => .Some(DEFAULT_RUNNER_COUNT),
+    }
+    let .Some(wanted) = count else { fail clikit.usage_error(RUNNER_COUNT_ERROR, "") }
+    ProfileAnswers { url, prefix, count: wanted, labels: text_for(call.words, "labels") }
+}
+
+/// Asks for what makes a profile.
+priv fn ask_profile() -> ProfileAnswers needs { clikit.Console } fails { clikit.Fault } {
+    let url = ask_checked(clikit.Text { message: "GitHub repository or organisation URL", placeholder: "https://github.com/owner/repo" }, url_problem)?
+    let prefix = ask_checked(clikit.Text { message: "Base name for runners", initial: DEFAULT_NAME_PREFIX, placeholder: DEFAULT_NAME_PREFIX }, runner_prefix_problem)?
+    let count = ask_checked(clikit.Text { message: "Number of runners", initial: "$DEFAULT_RUNNER_COUNT", placeholder: "1" }, runner_count_problem)?
+    let labels = clikit.ask_text(clikit.Text { message: "Additional labels (comma-separated, optional)", placeholder: "self-hosted,macOS,ARM64" })?
+    ProfileAnswers { url, prefix, count: parse_runner_count(count)?, labels: if labels.is_empty() { .None } else { .Some(labels) } }
+}
+
+priv fn url_problem(url: str) -> Option<str> {
+    if url.is_empty() { return .Some("URL is required") }
+    if (try parse_github_url(url)) is .Ok(_) { return .None }
+    .Some("Must be a GitHub repository or organisation URL ($URL_FORMAT)")
+}
+
+/// Asks `question` until `problem_of` finds nothing wrong with the answer, which stays to be
+/// corrected.
+priv fn ask_checked(question: clikit.Text, problem_of: str -> Option<str>) -> str needs { clikit.Console } fails { clikit.Fault } {
+    let asked = question.clone()
+    loop {
+        let answer = clikit.ask_text(asked)?
+        let .Some(problem) = problem_of(answer) else { return answer }
+        show_on_terminal("$problem\n")
+        asked.initial = answer
+    }
+}

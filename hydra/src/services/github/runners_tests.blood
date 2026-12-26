@@ -1,0 +1,65 @@
+namespace hydra
+
+priv const RUNNER_BODY: str = "{\"id\":7,\"name\":\"builder-1\",\"status\":\"offline\",\"busy\":false,\"os\":\"macos\"}"
+
+/// Leaves `status` and `body` as what gh prints for its call number `n`.
+priv fn gh_says(root: str, n: u64, status: u64, body: str) needs { std.sys.Fs } fails { std.sys.IoError } {
+    answer_with(root, "gh", n, if status < 300 { 0 } else { 1 }, "HTTP/2.0 $status Said\r\n\r\n$body", "")?
+}
+
+test "github: the runners of a repository and an organisation are listed, read and deleted" {
+    provide { std.sys.Host, clikit.Sys.Live } {
+        let t = std.r#test.TempDir.with_prefix("hydra-runners")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let vars = stand_in_programs(t.path())?
+        let repo = parse_github_url("https://github.com/acme/widgets")?
+        let org = parse_github_url("https://github.com/acme")?
+        gh_says(t.path(), 1, 200, "{\"total_count\":1,\"runners\":[$RUNNER_BODY]}")?
+        gh_says(t.path(), 2, 200, RUNNER_BODY)?
+        gh_says(t.path(), 3, 404, "{\"message\":\"Not Found\"}")?
+        gh_says(t.path(), 4, 204, "")?
+        gh_says(t.path(), 5, 404, "")?
+        gh_says(t.path(), 6, 422, "{\"message\":\"Runner is running a job\"}")?
+        gh_says(t.path(), 7, 403, "{\"message\":\"Must have admin rights\"}")?
+        gh_says(t.path(), 8, 200, "{\"runners\":[{\"id\":0,\"name\":\"x\",\"status\":\"online\",\"busy\":false}]}")?
+        provide { Child.Fixed(vars), std.sys.Clock.Test } {
+            let github = GitHub { credentials: .Gh }
+            let listed = list_runners(mut github, repo)?
+            assert listed.len() == 1 && listed[0].id == 7 && listed[0].name == "builder-1" && is_offline(listed[0]) && !listed[0].busy
+            let read = get_runner(mut github, org, 7)?
+            assert read.is_some()
+            assert get_runner(mut github, org, 8)?.is_none()
+            assert delete_runner(mut github, repo, 7)? == .Deleted
+            assert delete_runner(mut github, repo, 7)? == .Gone
+            assert delete_runner(mut github, repo, 7)? == .Busy
+            let denied: str = try { "${delete_runner(mut github, org, 7)? == .Deleted}" } catch {
+                GitHubApiError { message, .. } => message.clone(),
+                clikit.Fault { message, .. } => message.clone(),
+            }
+            assert denied == "Delete runner 7 of acme failed: DELETE /orgs/acme/actions/runners/7 returned 403 (Must have admin rights)"
+            let misshapen: str = try { "${list_runners(mut github, repo)?.len()}" } catch {
+                GitHubApiError { message, .. } => message.clone(),
+                clikit.Fault { message, .. } => message.clone(),
+            }
+            assert misshapen == "List the runners of acme/widgets failed: GET /repos/acme/widgets/actions/runners?per_page=100 returned 200 (the response has an unexpected shape)"
+        }
+        assert gh_requests(t.path())[..5] == [
+            "GET /repos/acme/widgets/actions/runners?per_page=100",
+            "GET /orgs/acme/actions/runners/7",
+            "GET /orgs/acme/actions/runners/8",
+            "DELETE /repos/acme/widgets/actions/runners/7",
+            "DELETE /repos/acme/widgets/actions/runners/7",
+        ]
+    }
+}
+
+test "github: what the credentials need is said for each kind and scope" {
+    let repo: GitHubTarget = .Repo { owner: "acme", repo: "widgets" }
+    let org: GitHubTarget = .Org { org: "acme" }
+    let app = GitHub { credentials: .App { app_id: 1, installation_id: 2, private_key_path: "/k" } }
+    let gh = GitHub { credentials: .Gh }
+    assert runner_permission_hint(app, repo) == "The GitHub App needs the Administration repository permission (read and write) on the repository"
+    assert runner_permission_hint(app, org) == "The GitHub App needs the Self-hosted runners organisation permission (read and write)"
+    assert runner_permission_hint(gh, repo) == "gh needs admin access to the repository"
+    assert runner_permission_hint(gh, org) == "gh needs the admin:org scope"
+}

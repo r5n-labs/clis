@@ -1,0 +1,21 @@
+namespace hydra
+
+test "service: the arguments of a definition are read back as they were written" {
+    for d in [sample_definition(), tricky_definition()] {
+        for kind in [ServiceKind.Launchd, ServiceKind.Systemd] {
+            for daemon in [false, true] {
+                assert definition_arguments(kind, render_service(kind, d, daemon)) == d.arguments
+            }
+        }
+    }
+}
+
+test "service: a definition written by hand gives the arguments that can be read" {
+    let by_hand = "[Service]\nExecStart=/opt/bun/bin/bun  /opt/hydra/dist/cli.js supervise --home \"/srv/my fleet\"\nExecStop=/bin/true\n"
+    assert definition_arguments(.Systemd, by_hand) == ["/opt/bun/bin/bun", "/opt/hydra/dist/cli.js", "supervise", "--home", "/srv/my fleet"].to_vec()
+    for text in ["", "[Service]\nType=simple\n", "<dict>\n<key>Program</key>\n<string>/opt/hydra</string>\n</dict>", "<key>ProgramArguments</key>"] {
+        for kind in [ServiceKind.Launchd, ServiceKind.Systemd] {
+            assert definition_arguments(kind, text).is_empty()
+        }
+    }
+}

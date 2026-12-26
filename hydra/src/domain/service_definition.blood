@@ -1,0 +1,182 @@
+namespace hydra
+
+/// The label of the service of the default home; that of another home adds a hash of its path.
+pub const SERVICE_LABEL: str = "org.r5nlabs.hydra"
+priv const LABEL_HASH_LENGTH: u64 = 8
+priv const LAUNCH_AGENTS: str = "Library/LaunchAgents"
+priv const LAUNCH_DAEMONS: str = "/Library/LaunchDaemons"
+priv const SYSTEMD_USER_UNITS: str = ".config/systemd/user"
+priv const FALLBACK_PATH: str = "/usr/bin:/bin:/usr/sbin:/sbin"
+
+/// The variables of Hydra's environment that the service gets besides `HOME` and `PATH`.
+priv const FORWARDED_VARS: [str; 3] = ["HYDRA_DISCORD_API_URL", "HYDRA_GITHUB_API_URL", "LANG"]
+
+/// The program that starts Hydra with the machine.
+@derive(std.Eq, Copy)
+pub enum ServiceKind {
+    Launchd,
+    Systemd,
+}
+
+/// What a service runs and how.
+pub struct ServiceDefinition {
+    pub arguments: Vec<str>
+    /// The variables of the service, sorted by name.
+    pub environment: Vec<(str, str)>
+    pub label: str
+    pub log_path: str
+    pub user_name: str
+}
+
+priv fn service_kind_name(kind: ServiceKind) -> str {
+    match kind {
+        .Launchd => "launchd",
+        .Systemd => "systemd",
+    }
+}
+
+priv fn service_label(home: str, usual_home: str) -> str {
+    if home == usual_home { return SERVICE_LABEL.clone() }
+    let digest = std.enc.hex_32(std.crypto.sha256(std.bytes.of_str(home)))
+    "$SERVICE_LABEL.${digest[..LABEL_HASH_LENGTH]}"
+}
+
+/// Where the definition of the service `label` of the account with `user_home` stands.
+priv fn service_path(kind: ServiceKind, label: str, user_home: str) -> str {
+    match kind {
+        .Launchd => std.path.join(user_home, "$LAUNCH_AGENTS/$label.plist"),
+        .Systemd => std.path.join(user_home, "$SYSTEMD_USER_UNITS/$label.service"),
+    }
+}
+
+/// Where root installs the launchd daemon `label`.
+priv fn daemon_path(label: str) -> str {
+    "$LAUNCH_DAEMONS/$label.plist"
+}
+
+/// The variables of a service that `vars`, the environment of the command that installs it, gives.
+priv fn service_environment(vars: [str], user_home: str) -> Vec<(str, str)> {
+    let out: Vec<(str, str)> = [("HOME", user_home.clone()), ("PATH", var_in(vars, "PATH") ?? FALLBACK_PATH.clone())]
+    for name in FORWARDED_VARS {
+        if var_in(vars, name) is .Some(value) && !value.is_empty() { out.push((name.clone(), value.clone())) }
+    }
+    out.sort_by(|a, b| a.0.cmp(b.0))
+    out
+}
+
+/// The definition file of a service of `kind`; `daemon` gives the launchd daemon that names its
+/// account.
+priv fn render_service(kind: ServiceKind, definition: ServiceDefinition, daemon: bool) -> str {
+    match kind {
+        .Launchd => render_launchd(definition, daemon),
+        .Systemd => render_systemd(definition),
+    }
+}
+
+priv const LAUNCHD_TEMPLATE: str = r#"<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string><label></string>
+<user>  <key>ProgramArguments</key>
+  <array>
+<program>  </array>
+  <key>EnvironmentVariables</key>
+  <dict>
+<environment>  </dict>
+  <key>RunAtLoad</key>
+  <true/>
+  <key>KeepAlive</key>
+  <true/>
+  <key>ThrottleInterval</key>
+  <integer>10</integer>
+  <key>AbandonProcessGroup</key>
+  <true/>
+  <key>ProcessType</key>
+  <string>Background</string>
+  <key>StandardOutPath</key>
+  <string><log></string>
+  <key>StandardErrorPath</key>
+  <string><log></string>
+</dict>
+</plist>
+"#
+
+priv const SYSTEMD_TEMPLATE: str = r#"[Unit]
+Description=Hydra runner supervisor (<label>)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+ExecStart=<program>
+<environment>
+Restart=always
+RestartSec=10
+KillMode=process
+StandardOutput=append:<log>
+StandardError=append:<log>
+
+[Install]
+WantedBy=default.target
+"#
+
+priv fn render_launchd(definition: ServiceDefinition, daemon: bool) -> str {
+    let program = ""
+    for argument in definition.arguments {
+        program.push("    <string>${xml_text(argument)}</string>\n")
+    }
+    let environment = ""
+    for v in definition.environment {
+        environment.push("    <key>${xml_text(v.0)}</key>\n    <string>${xml_text(v.1)}</string>\n")
+    }
+    let user: str = if daemon { "  <key>UserName</key>\n  <string>${xml_text(definition.user_name)}</string>\n" } else { "" }
+    filled(LAUNCHD_TEMPLATE, [("label", xml_text(definition.label)), ("user", user), ("program", program), ("environment", environment), ("log", xml_text(definition.log_path))])
+}
+
+priv fn render_systemd(definition: ServiceDefinition) -> str {
+    let program: Vec<str> = []
+    for argument in definition.arguments {
+        program.push(systemd_quoted(argument).replace("$$", "$$$$"))
+    }
+    let environment: Vec<str> = []
+    for v in definition.environment {
+        environment.push("Environment=${systemd_quoted("${v.0}=${v.1}")}")
+    }
+    filled(SYSTEMD_TEMPLATE, [("label", definition.label.clone()), ("program", std.text.join(program, " ")), ("environment", std.text.join(environment, "\n")), ("log", definition.log_path.clone())])
+}
+
+/// `template` with every `<name>` of `values` replaced by its text, in one pass: a text that holds
+/// `<name>` itself stays as it is.
+priv fn filled(template: str, values: [(str, str)]) -> str {
+    let out = ""
+    let at: u64 = 0
+    while at < template.len() {
+        let known: Option<(str, str)> = .None
+        if template.byte(at) == '<' {
+            for v in values {
+                if template[at + 1..].starts_with("${v.0}>") { known = .Some(v.clone()) }
+            }
+        }
+        if known is .Some(v) {
+            out.push(v.1)
+            at += v.0.len() + 2
+            continue
+        }
+        let end: u64 = template.find_from("<", at + 1) ?? template.len()
+        out.push(template[at..end])
+        at = end
+    }
+    out
+}
+
+priv fn xml_text(value: str) -> str {
+    value.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+}
+
+/// `value` as one quoted word of a systemd unit, with the `%` of its specifiers doubled.
+priv fn systemd_quoted(value: str) -> str {
+    let escaped = value.replace("\\", "\\\\").replace("\"", "\\\"").replace("%", "%%")
+    "\"$escaped\""
+}

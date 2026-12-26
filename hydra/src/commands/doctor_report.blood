@@ -1,0 +1,153 @@
+namespace hydra
+
+priv fn home_lines(home: str, others: [OtherHome]) -> Vec<str> {
+    let lines: Vec<str> = ["Home $home"]
+    if others.is_empty() { return lines }
+    lines.push("Other Hydra homes, not used by this run:")
+    for other in others {
+        let detail: str = if other.counts is .Some(counts) { "${counted(counts.profiles, "profile")}, ${counted(counts.runners, "runner")}" } else { "unreadable config" }
+        lines.push("  ${other.path}  $detail")
+    }
+    lines.push("  Manage one with $HOME_FLAG <path> or $HOME_ENV=<path>")
+    lines
+}
+
+priv fn counted(count: u64, noun: str) -> str {
+    "$count $noun${if count == 1 { "" } else { "s" }}"
+}
+
+priv fn is_out_of_date(state: JobHookState) -> bool {
+    state == .Missing || state == .Outdated
+}
+
+/// What is wrong with the DNS and the runners of `profile`.
+priv fn profile_checks(profile: DoctorProfile) -> Vec<DoctorCheck> {
+    let checks: Vec<DoctorCheck> = []
+    for lookup in profile.lookups ?? [] {
+        if !lookup.addresses.is_empty() { continue }
+        checks.push(DoctorCheck {
+            detail: "${lookup.host} did not resolve${if lookup.timed_out { " before the lookup timed out" } else { "" }}",
+            id: "dns:${profile.name}:${lookup.host}",
+            status: if profile.hooks.dns.enabled { .Fail } else { .Warn },
+        })
+    }
+    for runner in profile.runners {
+        let id = "runner:${profile.name}:${runner.id}"
+        let .Some(hooks) = runner.hooks else {
+            checks.push(DoctorCheck { detail: "${runner.id} is recorded, but no runner is registered in its directory", id, status: .Warn })
+            continue
+        }
+        if is_out_of_date(hooks.started) || is_out_of_date(hooks.completed) {
+            checks.push(DoctorCheck { detail: "${runner.id} has missing or outdated job hooks", id: id.clone(), status: .Fail })
+        } else if hooks.started == .Foreign || hooks.completed == .Foreign {
+            checks.push(DoctorCheck { detail: "${runner.id} runs another job hook script", id: id.clone(), status: .Warn })
+        }
+        if runner.needs_restart { checks.push(DoctorCheck { detail: "${runner.id} needs a restart to load its job hooks", id, status: .Warn }) }
+    }
+    checks
+}
+
+priv fn doctor_text(servers: [str], profiles: [DoctorProfile]) -> str {
+    let known: Vec<str> = servers.to_vec()
+    let lines: Vec<str> = ["DNS servers ${if known.is_empty() { "unknown" } else { std.text.join(known, ", ") }}"]
+    let needs_update = false
+    let has_gone = false
+    let needs_restart = false
+    for profile in profiles {
+        lines.append_cloned(["", "${profile.name} ${profile.url}"])
+        lines.append_cloned(doctor_profile_lines(profile))
+        for runner in profile.runners {
+            if runner.hooks is .Some(hooks) {
+                if is_out_of_date(hooks.started) || is_out_of_date(hooks.completed) { needs_update = true }
+            } else {
+                has_gone = true
+            }
+            if runner.needs_restart { needs_restart = true }
+        }
+    }
+    if needs_update { lines.append_cloned(["", "Run hydra update to write the missing hooks."]) }
+    if has_gone { lines.append_cloned(["", "Drop records marked \"no runner here\" with hydra remove <profile> <id>."]) }
+    if needs_restart { lines.append_cloned(["", "Restart runners marked \"restart\" once they are idle: hydra stop <profile> && hydra start <profile>"]) }
+    std.text.join(lines, "\n")
+}
+
+priv fn doctor_profile_lines(profile: DoctorProfile) -> Vec<str> {
+    let dns = profile.hooks.dns
+    let cleanup = profile.hooks.workspace_cleanup
+    let lines: Vec<str> = ["  DNS wait: ${if dns.enabled { "on, up to ${dns.timeout_seconds} s" } else { "off" }}"]
+    if profile.lookups.is_none() { lines.push("    No dscacheutil or getent to look hosts up with") }
+    for lookup in profile.lookups ?? [] {
+        lines.push(if !lookup.addresses.is_empty() {
+            "    ✓ ${lookup.host} ${lookup.duration_ms} ms · ${std.text.join(lookup.addresses, ", ")}"
+        } else {
+            "    ✗ ${lookup.host} ${if lookup.timed_out { "timed out" } else { "no address" }} after ${lookup.duration_ms} ms"
+        })
+    }
+    lines.push("  Workspace cleanup: ${if !cleanup.enabled { "off" } else if cleanup.keep_tool_cache { "on, keeps _tool" } else { "on, empties _tool" }}")
+    if profile.runners.is_empty() { lines.push("  No runners.") }
+    for runner in profile.runners {
+        lines.push(if runner.hooks is .Some(hooks) {
+            "  ${runner.id}  ${runner_status_name(runner.status)}  DNS wait ${hook_state_text(hooks.started)}  cleanup ${hook_state_text(hooks.completed)}${if runner.needs_restart { "  restart" } else { "" }}"
+        } else {
+            "  ${runner.id}  no runner here"
+        })
+    }
+    lines
+}
+
+priv fn hook_state_text(state: JobHookState) -> str {
+    if state == .Foreign { "set to another script" } else { hook_state_name(state) }
+}
+
+priv fn hook_state_name(state: JobHookState) -> str {
+    match state {
+        .Configured => "configured",
+        .Outdated => "outdated",
+        .Missing => "missing",
+        .Foreign => "foreign",
+        .Off => "off",
+    }
+}
+
+priv fn doctor_json(home: str, checks: [DoctorCheck], servers: [str], profiles: [DoctorProfile]) -> std.json.Value {
+    let found: Vec<std.json.Value> = []
+    let ok = true
+    for check in checks {
+        if check.status == .Fail { ok = false }
+        found.push(from_members([("detail", jstr(check.detail)), ("id", jstr(check.id)), ("status", jstr(if check.status == .Fail { "fail" } else { "warn" }))]))
+    }
+    let shown: Vec<std.json.Value> = []
+    for profile in profiles {
+        shown.push(doctor_profile_json(profile))
+    }
+    from_members([("checks", jlist(found)), ("dnsServers", jstrs(servers)), ("home", jstr(home)), ("ok", jbool(ok)), ("profiles", jlist(shown))])
+}
+
+priv fn doctor_profile_json(profile: DoctorProfile) -> std.json.Value {
+    let dns = [("enabled", jbool(profile.hooks.dns.enabled))].to_vec()
+    if profile.lookups is .Some(all) {
+        let lookups: Vec<std.json.Value> = []
+        for l in all {
+            lookups.push(from_members([("addresses", jstrs(l.addresses)), ("durationMs", jnum(l.duration_ms)), ("host", jstr(l.host)), ("timedOut", jbool(l.timed_out))]))
+        }
+        dns.push(("lookups", jlist(lookups)))
+    }
+    dns.push(("timeoutSeconds", jnum(profile.hooks.dns.timeout_seconds)))
+    let runners: Vec<std.json.Value> = []
+    for runner in profile.runners {
+        let members: Vec<(str, std.json.Value)> = []
+        if runner.hooks is .Some(hooks) {
+            members.push(("hooks", from_members([("completed", jstr(hook_state_name(hooks.completed))), ("started", jstr(hook_state_name(hooks.started)))])))
+        }
+        members.append_cloned([("id", jstr(runner.id)), ("restart", jbool(runner.needs_restart)), ("status", jstr(runner_status_name(runner.status)))])
+        runners.push(from_members(members))
+    }
+    let cleanup = profile.hooks.workspace_cleanup
+    from_members([
+        ("dns", from_members(dns)),
+        ("name", jstr(profile.name)),
+        ("runners", jlist(runners)),
+        ("url", jstr(profile.url)),
+        ("workspaceCleanup", from_members([("enabled", jbool(cleanup.enabled)), ("keepToolCache", jbool(cleanup.keep_tool_cache))])),
+    ])
+}

@@ -1,0 +1,167 @@
+namespace hydra
+
+/// The time a scenario of the supervisor counts from, as `scripts/reference-supervisor.ts` has it.
+priv const PASSES_START_MS: i64 = 1_700_000_000_000
+
+priv const PASSES_CONFIG: str = r#"{"defaultProfile":"main","profiles":{"main":{"directory":"<root>/runners","name":"r","numberOfMachines":1,"os":"linux","provider":"github","url":"https://github.com/example/repo"}},"runners":[<records>]}"#
+
+/// A record of the runner `id`; an empty `desired` leaves it out.
+priv fn record_text(id: str, agent_id: u64, desired: str) -> str {
+    let wanted = if desired.is_empty() { "" } else { ",\"desired\":\"$desired\"" }
+    "{\"agentId\":$agent_id,\"createdAt\":\"2026-01-01T00:00:00.000Z\"$wanted,\"directory\":\"<root>/runners/$id\",\"id\":\"$id\",\"name\":\"$id\",\"profile\":\"main\",\"provider\":\"github\",\"url\":\"https://github.com/example/repo\"}"
+}
+
+/// A home in `root` with the runner `records`, stand-ins for gh and curl, and a registered runner
+/// that `RUN_STAND_IN` plays in the directory of each of the ids `planted`.
+priv fn build_supervised(root: str, records: [str], planted: [str]) needs { std.sys.Fs, std.sys.Process } fails { std.sys.IoError } {
+    build_site(root, "")?
+    put(std.path.join(root, ".hydra/config.json"), PASSES_CONFIG.replace("<records>", std.text.join(records.to_vec(), ",")).replace("<root>", root))?
+    std.sys.Fs.make_dir_all(std.path.join(root, "runners"))?
+    for id in planted {
+        plant_runner(std.path.join(root, "runners/$id"))?
+    }
+}
+
+/// What GitHub lists: `(id, name, status, busy)`.
+priv fn listing_text(runners: [(u64, str, str, bool)]) -> str {
+    let out: Vec<str> = []
+    for r in runners {
+        out.push(registration_text(r.0, r.1, r.2, r.3))
+    }
+    "{\"total_count\":${out.len()},\"runners\":[${std.text.join(out, ",")}]}"
+}
+
+priv fn registration_text(id: u64, name: str, status: str, busy: bool) -> str {
+    "{\"id\":$id,\"name\":\"$name\",\"status\":\"$status\",\"busy\":$busy}"
+}
+
+/// What a supervisor of the site `root` does in `steps`: after each pass the requests it made, the
+/// lines it wrote without their times, the last alert of each kind, what the command sink got, and
+/// which runners run.
+priv fn run_passes(root: str, options: SuperviseOptions, steps: [SiteStep]) -> str needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Clock, std.sys.Random, clikit.Sys, Child, Groups } fails { clikit.Fault, std.sys.IoError } {
+    let place = Place { home: std.path.join(root, ".hydra"), cwd: root.clone(), user_home: root.clone() }
+    let s = new_supervisor(place, options)
+    let lines: Vec<str> = []
+    for step in steps {
+        if step.action != "pass" {
+            prepare_pass(root, step, mut s.place)?
+            continue
+        }
+        let offset = std.num.parse_i64(step.subject) ?? 0
+        if options.once { s = new_supervisor(s.place, options) }
+        let said: str = provide { std.sys.Clock.Test, std.sys.Stdio.Capture } {
+            std.sys.Clock.Test.advance(std.time.millis(PASSES_START_MS + offset))
+            supervise_pass(mut s)
+            std.sys.Stdio.Capture.stdout_text() ?? "not UTF-8"
+        }
+        lines.push("# pass $offset")
+        lines.push("${plain(without_requests(root)?, root)}${plain("${without_times(said)}${alerts_text(s.place.home)?}${sent_text(root)?}", root)}${fleet_text(root)?}")
+    }
+    for id in names_in(std.path.join(root, "runners"))? {
+        end_group(read_pid(std.path.join(root, "runners/$id")) ?? 0, root)?
+    }
+    reap_children(mut s)
+    std.text.join(lines, "\n")
+}
+
+/// Does what happens around the supervisor before its next pass.
+priv fn prepare_pass(root: str, step: SiteStep, mut place: Place) needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Clock, Child, Groups } fails { clikit.Fault, std.sys.IoError } {
+    let directory = std.path.join(root, "runners/${step.subject}")
+    match step.action {
+        "busy" => {
+            let pid = spawn_named(root, "$directory/bin/Runner.Worker spawnclient")?
+            put(std.path.join(root, "worker.${step.subject}"), "$pid")?
+        },
+        "cwd" => place.cwd = std.path.join(root, step.subject),
+        "desire" => set_desired_text(root, step.subject, step.text)?,
+        "hold" => put(supervisor_pid_path(place.home), text_at(std.path.join(directory, ".pid")))?,
+        "idle" => end_and_wait(std.num.parse_u64(text_at(std.path.join(root, "worker.${step.subject}"))) ?? 0, root)?,
+        "kill" => end_and_wait(read_pid(directory) ?? 0, root)?,
+        "put" => put_plain(std.path.join(root, step.subject), step.text.replace("<root>", root))?,
+        "old" => {
+            let cmd = std.sys.command("/usr/bin/touch")
+            cmd.args.append_cloned(["-t", "202001010000", std.path.join(root, step.subject)])
+            let _ = std.sys.Process.run_status(cmd)?
+        },
+        "secret" => {
+            put(std.path.join(root, step.subject), step.text)?
+            chmod("0600", std.path.join(root, step.subject))?
+        },
+        "take" => std.sys.Fs.remove_tree(std.path.join(root, step.subject)) ?? (),
+        "tool" => put_mode(root, step.subject, "0755", step.text.replace("<root>", root))?,
+        _ => fail clikit.fault("Error", "Unknown step ${step.action}", ""),
+    }
+}
+
+priv fn end_and_wait(pid: u64, root: str) needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Clock, Child, Groups } fails { clikit.Fault } {
+    end_group(pid, root)?
+    while is_listed(pid)? { std.sys.Clock.sleep(std.time.millis(HELPER_POLL_MS)) }
+}
+
+/// Rewrites `config.json` in one step, as another command would, with the desired state of `id`.
+priv fn set_desired_text(root: str, id: str, desired: str) needs { std.sys.Fs } fails { std.sys.IoError } {
+    let path = std.path.join(root, ".hydra/config.json")
+    let doc = parse_json(text_at(path)) ?? jempty()
+    let records: Vec<std.json.Value> = []
+    for r in items_of(member(doc, "runners") ?? jempty()) {
+        records.push(if member(r, "id") == .Some(jstr(id)) { with_key(r, "desired", jstr(desired)) } else { r.clone() })
+    }
+    put("$path.new", std.json.encode(with_key(doc, "runners", jlist(move records))))?
+    std.sys.Fs.rename("$path.new", path)?
+}
+
+/// The requests noted in `root` since the last pass.
+priv fn without_requests(root: str) -> str needs { std.sys.Fs } fails { std.sys.IoError } {
+    let path = std.path.join(root, "requests")
+    if !std.sys.Fs.exists(path)? { return "" }
+    let text = text_at(path)
+    std.sys.Fs.remove(path)?
+    text
+}
+
+/// The lines of the log `said` without the time each begins with.
+priv fn without_times(said: str) -> str {
+    let out = ""
+    for line in said.split("\n") {
+        if line.len() > ISO_LENGTH { out.push("${line[ISO_LENGTH + 1..]}\n") }
+    }
+    out
+}
+
+priv const ISO_LENGTH: u64 = 24
+
+/// What the command sink of the site `root` got, without the name of this machine and the times.
+priv fn sent_text(root: str) -> str needs { std.sys.Fs } fails { std.sys.IoError } {
+    let lines: Vec<str> = []
+    for line in taken_text(std.path.join(root, "sent"))?.split("\n") {
+        let words = line.split(" ")
+        lines.push(if line.starts_with("host ") { line.replace("host ${words[1]}", "host <host>") } else if line.starts_with("time ") { "time <time>" } else { line.clone() })
+    }
+    std.text.join(lines, "\n")
+}
+
+/// The last alert of each profile and reason in the queue of `home`, which is emptied.
+priv fn alerts_text(home: str) -> str needs { std.sys.Fs } fails { clikit.Fault } {
+    if text_at(alert_queue_path(home)) == "damaged" {
+        std.sys.Fs.remove_tree(alert_queue_path(home)) ?? ()
+        return "the queue is damaged\n"
+    }
+    let out = ""
+    for r in load_queue(home)?.reasons {
+        out.push("alert ${r.0} ${r.1.alert.runner}: ${r.1.alert.detail}\n")
+    }
+    std.sys.Fs.remove_tree(alert_queue_path(home)) ?? ()
+    out
+}
+
+/// Which runners of the site run.
+priv fn fleet_text(root: str) -> str needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Clock, Child } fails { clikit.Fault, std.sys.IoError } {
+    let list = list_processes()?
+    let out: Vec<str> = []
+    for id in names_in(std.path.join(root, "runners"))? {
+        let process = process_with(list, read_pid(std.path.join(root, "runners/$id")) ?? 0)
+        let up = process is .Some(p) && p.command.contains(root)
+        out.push("$id ${if up { "up" } else { "down" }}")
+    }
+    std.text.join(out, ", ")
+}

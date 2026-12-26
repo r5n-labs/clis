@@ -1,0 +1,25 @@
+namespace hydra
+
+test "command: the DNS servers of resolv.conf are its nameserver lines, each server once" {
+    let text = "# written by a tool\nsearch example.test\nnameserver 192.0.2.53\n  nameserver\t2001:db8::53  # spare\n#nameserver 192.0.2.1\nnameservers 192.0.2.2\nnameserver\nnameserver 192.0.2.53\r\noptions edns0"
+    assert dns_servers_in(text, false) == ["192.0.2.53", "2001:db8::53"]
+    assert dns_servers_in("", false).is_empty()
+}
+
+test "command: the DNS servers of scutil are its numbered nameserver lines, each server once" {
+    let text = "resolver #1\n  nameserver[0] : 192.0.2.53\n  nameserver[1] : 192.0.2.54\n  nameserver[] : 192.0.2.1\n  nameserver[x] : 192.0.2.2\n  nameserver 192.0.2.3\nresolver #2\n  nameserver[0] : 192.0.2.53\n"
+    assert dns_servers_in(text, true) == ["192.0.2.53", "192.0.2.54"]
+}
+
+test "command: a lookup that gives no answer is ended after ten seconds" {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
+        let t = std.r#test.TempDir.with_prefix("hydra-dns")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        put_mode(t.path(), "bin/getent", "0755", "#!/bin/sh\nexec /bin/sleep 60\n")?
+        provide { Child.Fixed(["PATH=${std.path.join(t.path(), "bin")}"]) } {
+            let found = lookup_hosts("getent", ["slow.example"])
+            assert found.len() == 1 && found[0].timed_out && found[0].addresses.is_empty()
+            assert found[0].duration_ms >= 10_000 && found[0].duration_ms < 25_000
+        }
+    }
+}

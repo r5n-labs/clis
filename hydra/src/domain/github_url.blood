@@ -1,0 +1,67 @@
+namespace hydra
+
+/// What a profile's URL names on GitHub: the scope its runners are registered in.
+@derive(std.Eq)
+pub enum GitHubTarget {
+    Repo { owner: str, repo: str },
+    Org { org: str },
+}
+
+priv const GIT_SUFFIX: str = ".git"
+
+/// Reads a repository or organisation URL of github.com.
+priv fn parse_github_url(url: str) -> GitHubTarget fails { clikit.Fault } {
+    let read = try std.url.parse(url)
+    let .Ok(parsed) = read else { fail url_fault("Invalid GitHub URL: $url") }
+    if parsed.scheme != "https" && parsed.scheme != "http" { fail url_fault("Invalid GitHub URL (expected http(s)): $url") }
+    if parsed.host != "github.com" && parsed.host != "www.github.com" { fail url_fault("Invalid GitHub URL (host must be github.com): $url") }
+    let segments: Vec<str> = []
+    for s in parsed.path.split("/") {
+        if !s.is_empty() { segments.push(s.clone()) }
+    }
+    if segments.len() == 1 {
+        let org = without_git_suffix(segments[0])
+        if org.is_empty() { fail url_fault("Invalid GitHub URL: $url") }
+        return .Org { org }
+    }
+    if segments.len() == 2 {
+        let repo = without_git_suffix(segments[1])
+        if repo.is_empty() { fail url_fault("Invalid GitHub URL: $url") }
+        return .Repo { owner: segments[0].clone(), repo }
+    }
+    fail url_fault("Invalid GitHub URL (expected github.com/<owner>/<repo> or github.com/<org>): $url")
+}
+
+priv fn url_fault(message: str) -> clikit.Fault {
+    clikit.fault(ERROR_TAG, message, "")
+}
+
+priv fn without_git_suffix(segment: str) -> str {
+    if segment.ends_with(GIT_SUFFIX) { segment[..segment.len() - GIT_SUFFIX.len()].clone() } else { segment.clone() }
+}
+
+/// `target` as messages name it.
+priv fn describe_target(target: GitHubTarget) -> str {
+    match target {
+        .Repo { owner, repo } => "$owner/$repo",
+        .Org { org } => org.clone(),
+    }
+}
+
+/// The API path of the runners of `target`.
+priv fn runners_path(target: GitHubTarget) -> str {
+    match target {
+        .Repo { owner, repo } => "/repos/${uri_component(owner)}/${uri_component(repo)}/actions/runners",
+        .Org { org } => "/orgs/${uri_component(org)}/actions/runners",
+    }
+}
+
+/// `text` as JavaScript's `encodeURIComponent` encodes it.
+priv fn uri_component(text: str) -> str {
+    let out = ""
+    std.url.encode_component(mut out, text)
+    for pair in [("%21", "!"), ("%27", "'"), ("%28", "("), ("%29", ")"), ("%2A", "*")] {
+        out = out.replace(pair.0, pair.1)
+    }
+    out
+}

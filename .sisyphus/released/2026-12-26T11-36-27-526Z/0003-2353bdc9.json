@@ -1,0 +1,41 @@
+{
+  "commits": [
+    {
+      "body": "Retire the TypeScript packages/sisyphus and declare the Blood sisyphus as a\nrelease unit, as #227 did for atlas. The next release publishes\n@r5n/sisyphus as a small launcher with one binary package each for macOS\narm64, Linux x64 and Linux arm64. Windows, Intel Macs and musl-based Linux\nhave no binary and stay on @r5n/sisyphus@0.17.\n\n- The repository releases itself with the published sisyphus at the exact\n  version in the root catalog, so a change to sisyphus cannot break the\n  release that ships it.\n- packages/sisyphus/schema.json stays and refers to the new address, because\n  existing configs name it.\n- The release jobs that build the binaries install the Bun and npm 11 that\n  the sisyphus tests start.\n- The runner lock tests of hydra no longer wait for an exit event that Bun\n  can emit before the listener hears it, which hung them on macOS CI.",
+      "hash": "b40ce83",
+      "message": "release sisyphus as native binaries (#245)",
+      "packages": [
+        "@r5n/sisyphus",
+        "@r5n/tools"
+      ],
+      "scope": "sisyphus",
+      "subject": "feat(sisyphus): release sisyphus as native binaries (#245)",
+      "type": "feat"
+    },
+    {
+      "body": "Sisyphus, the monorepo versioning and release CLI, becomes a native binary\nwritten in Blood at the repository root, following atlas. It keeps the\nfeatures, error tags, messages and JSON documents of the TypeScript version;\nsisyphus/docs/changes-from-ts.md lists each deliberate difference.\n\npackages/sisyphus stays untouched and keeps releasing this repository. A\nfollow-up removes it and makes the Blood version a release unit.\n\n- The interactive prompts live in clikit, where the other Blood CLIs can use\n  them.\n- atlas and sisyphus share the packaging scripts in tools/blood; each keeps\n  only a release.conf.\n- The tests read recordings of the TypeScript output instead of its sources.\n- CI tests, builds and dry-run packs sisyphus on macOS arm64, Linux x64 and\n  Linux arm64. Nothing publishes yet.",
+      "hash": "49de0f4",
+      "message": "rewrite sisyphus in Blood (#212)",
+      "packages": [
+        "@r5n/atlas",
+        "@r5n/sisyphus",
+        "@r5n/tools"
+      ],
+      "scope": "sisyphus",
+      "subject": "feat(sisyphus): rewrite sisyphus in Blood (#212)",
+      "type": "feat"
+    }
+  ],
+  "dependency": [
+    "@r5n/argus",
+    "@r5n/ariadne",
+    "@r5n/cli-core"
+  ],
+  "id": "0003-2353bdc9",
+  "message": "Features",
+  "minor": [
+    "@r5n/sisyphus",
+    "@r5n/tools",
+    "@r5n/atlas"
+  ]
+}

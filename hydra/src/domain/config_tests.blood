@@ -1,0 +1,183 @@
+namespace hydra
+
+priv const TEST_HOME: str = "/srv/state"
+priv const GOOD_PROFILE: str = "{\"url\":\"https://github.com/r5n-labs/clis\",\"name\":\"runner\",\"directory\":\"/srv/runners\",\"os\":\"osx\",\"provider\":\"github\"}"
+
+/// The config `text` reads as in the home `/srv/state`, or the failure.
+priv fn parsed(text: str) -> Result<Config, clikit.Fault> {
+    try parse_config(TEST_HOME, text)
+}
+
+/// The detail after `Cannot read config at <path>: ` of the failure `text` gives, or `""`.
+priv fn problem(text: str) -> str {
+    let prefix = "Cannot read config at /srv/state/config.json: "
+    match parsed(text) {
+        .Ok(_) => "",
+        .Err(f) => if f.message.starts_with(prefix) { f.message[prefix.len()..f.message.len()].clone() } else { f.message },
+    }
+}
+
+/// A config holding `profile` as the profile `main`.
+priv fn with_profile(profile: str) -> str {
+    "{\"profiles\":{\"main\":$profile}}"
+}
+
+test "config: an empty object and a config without profiles read as no profiles" {
+    let empty = parsed("{}")?
+    assert empty.profiles.is_empty()
+    assert empty.runners.is_empty()
+    let only_credentials = parsed("{\"credentials\":{\"mode\":\"gh\"}}")?
+    assert only_credentials.profiles.is_empty()
+    assert only_credentials.credentials is .Some(.Gh)
+}
+
+test "config: a file that is not JSON or not an object fails with the repair hint" {
+    let .Err(f) = parsed("{broken") else { assert false; return }
+    assert f.tag == "ConfigError"
+    assert f.code == 1
+    assert f.message == "Cannot read config at /srv/state/config.json: not valid JSON"
+    assert f.hint == "Repair /srv/state/config.json or select another home with --home; hydra doctor lists the homes it finds"
+    assert problem("[]") == "Config must be an object"
+    assert problem("null") == "Config must be an object"
+    assert problem("{\"profiles\":null}") == "profiles must be an object"
+}
+
+test "config: a profile reads with its directory resolved and unknown keys kept" {
+    let c = parsed("{\"profiles\":{\"web\":{\"url\":\"https://github.com/o/r\",\"name\":\"web\",\"directory\":\"runners/web\",\"os\":\"linux\",\"provider\":\"github\",\"labels\":\"a,b\",\"numberOfMachines\":3,\"extra\":true,\"run\":false}}}")?
+    assert c.profiles.len() == 1
+    let p = c.profiles[0]
+    assert p.key == "web"
+    assert p.prefix == "web"
+    assert p.directory == "/srv/state/runners/web"
+    assert p.os == "linux"
+    assert p.labels == .Some("a,b")
+    assert p.count == .Some(3)
+    assert member(p.raw, "extra") == .Some(jbool(true))
+}
+
+test "config: profile fields fail with the TypeScript messages" {
+    assert problem(with_profile("{\"name\":\"runner\",\"os\":\"osx\",\"provider\":\"github\",\"url\":\"u\"}")) == "profiles.main.directory is missing; expected a directory"
+    assert problem(with_profile("{\"url\":\"  \",\"name\":\"r\",\"directory\":\"/d\",\"os\":\"osx\",\"provider\":\"github\"}")) == "profiles.main.url must be a URL"
+    assert problem(with_profile("{\"url\":\"u\",\"name\":\"a/b\",\"directory\":\"/d\",\"os\":\"osx\",\"provider\":\"github\"}")) == "profiles.main.name must be a runner name prefix without path separators"
+    assert problem(with_profile("{\"url\":\"u\",\"name\":\"..\",\"directory\":\"/d\",\"os\":\"osx\",\"provider\":\"github\"}")) == "profiles.main.name must be a runner name prefix without path separators"
+    assert problem(with_profile("{\"url\":\"u\",\"name\":\"r\",\"directory\":\"/d\",\"provider\":\"github\"}")) == "profiles.main.os is missing; expected osx or linux; Hydra supports only github on osx and linux"
+    assert problem(with_profile("{\"url\":\"u\",\"name\":\"r\",\"directory\":\"/d\",\"os\":\"windows\",\"provider\":\"github\"}")) == "profiles.main.os must be osx or linux; Hydra supports only github on osx and linux"
+    assert problem(with_profile("{\"url\":\"u\",\"name\":\"r\",\"directory\":\"/d\",\"os\":\"osx\",\"provider\":\"gitlab\"}")) == "profiles.main.provider must be github; Hydra supports only github on osx and linux"
+    assert problem(with_profile("{\"url\":\"u\",\"name\":\"r\",\"directory\":\"/d\",\"os\":\"osx\",\"provider\":\"github\",\"labels\":[\"a\"]}")) == "profiles.main.labels must be a comma-separated string"
+    assert problem(with_profile("{\"url\":\"u\",\"name\":\"r\",\"directory\":\"/d\",\"os\":\"osx\",\"provider\":\"github\",\"runnerGroup\":null}")) == "profiles.main.runnerGroup must be a string"
+    assert problem(with_profile("{\"url\":\"u\",\"name\":\"r\",\"directory\":\"/d\",\"os\":\"osx\",\"provider\":\"github\",\"overwrite\":\"yes\"}")) == "profiles.main.overwrite must be a boolean"
+    assert problem(with_profile("{\"url\":\"u\",\"name\":\"r\",\"directory\":\"/d\",\"os\":\"osx\",\"provider\":\"github\",\"jobHooks\":[]}")) == "profiles.main.jobHooks must be an object"
+    assert problem("{\"profiles\":{\"main\":\"x\"}}") == "profiles.main must be an object"
+}
+
+test "config: the runner count must be a positive safe integer" {
+    let base = "{\"url\":\"u\",\"name\":\"r\",\"directory\":\"/d\",\"os\":\"osx\",\"provider\":\"github\",\"numberOfMachines\":"
+    let expected = "profiles.main.numberOfMachines must be a positive safe integer"
+    for bad in ["0", "1.5", "-1", "9007199254740992", "\"2\"", "1e300"] {
+        assert problem(with_profile("$base$bad}")) == expected
+    }
+    let whole = parsed(with_profile("${base}2.0}"))?
+    assert whole.profiles[0].count == .Some(2)
+    let exponent = parsed(with_profile("${base}1e1}"))?
+    assert exponent.profiles[0].count == .Some(10)
+}
+
+test "config: runner records read with resolved directories and fail with the TypeScript messages" {
+    let c = parsed("{\"profiles\":{},\"runners\":[{\"id\":\"web-1\",\"profile\":\"web\",\"directory\":\"rel/web-1\",\"agentId\":42,\"desired\":\"stopped\",\"note\":1}]}")?
+    let r = c.runners[0]
+    assert r.id == "web-1"
+    assert r.directory == "/srv/state/rel/web-1"
+    assert r.agent_id == .Some(42)
+    assert r.desired == .Some(.Stopped)
+    assert r.name.is_none()
+    assert member(r.raw, "note").is_some()
+    assert problem("{\"profiles\":{},\"runners\":{}}") == "runners must be a list"
+    assert problem("{\"runners\":[{\"id\":\"runner-1\",\"profile\":\"default\"}]}") == "runners[0].directory is missing; expected a directory"
+    assert problem("{\"runners\":[{\"id\":\"../x\",\"profile\":\"p\",\"directory\":\"/d\"}]}") == "runners[0].id must be a runner id without path separators"
+    assert problem("{\"runners\":[{\"id\":\"a\",\"profile\":\"p\",\"directory\":\"/d\",\"agentId\":0}]}") == "runners[0].agentId must be a positive GitHub runner id"
+    assert problem("{\"runners\":[{\"id\":\"a\",\"profile\":\"p\",\"directory\":\"/d\",\"desired\":\"paused\"}]}") == "runners[0].desired must be running or stopped"
+    assert problem("{\"runners\":[{\"id\":\"a\",\"profile\":\"p\",\"directory\":\"/d\",\"createdAt\":5}]}") == "runners[0].createdAt must be a string"
+    assert problem("{\"runners\":[1]}") == "runners[0] must be an object"
+}
+
+test "config: defaultProfile and cleanup are checked before the profiles" {
+    assert problem("{\"defaultProfile\":1,\"profiles\":{\"main\":1}}") == "defaultProfile must be a string"
+    assert problem("{\"cleanup\":{\"auto\":1},\"profiles\":{\"main\":1}}") == "cleanup.auto must be a boolean"
+    assert problem("{\"cleanup\":{\"intervalHours\":\"1\"}}") == "cleanup.intervalHours must be a number of hours"
+    assert problem("{\"cleanup\":{\"olderThanDays\":true}}") == "cleanup.olderThanDays must be a number of days"
+    assert problem("{\"cleanup\":{\"targets\":[\"logs\",\"cache\"]}}") == "cleanup.targets must be a list of logs, work and shared"
+    assert problem("{\"cleanup\":{\"lastRun\":0}}") == "cleanup.lastRun must be a timestamp"
+    assert problem("{\"cleanup\":[]}") == "cleanup must be an object"
+    let c = parsed("{\"defaultProfile\":\"web\",\"cleanup\":{\"auto\":true,\"intervalHours\":1.5,\"targets\":[\"work\"]}}")?
+    assert c.default_profile == .Some("web")
+    assert c.cleanup.auto == .Some(true)
+    assert c.cleanup.interval_hours == .Some(1.5)
+    assert c.cleanup.targets == .Some(["work"])
+}
+
+test "config: credentials take only the keys of their mode" {
+    assert problem("{\"credentials\":{\"appId\":1,\"mode\":\"app\",\"privateKeyPath\":\"/srv/app.pem\"},\"profiles\":{}}") == "credentials.installationId is missing; expected an installation id"
+    assert problem("{\"credentials\":{\"appId\":1,\"installationId\":2,\"mode\":\"app\",\"privateKeyPath\":\"keys/app.pem\"}}") == "credentials.privateKeyPath must be an absolute path"
+    assert problem("{\"credentials\":{\"mode\":\"gh\",\"privateKeyPath\":\"/srv/app.pem\"}}") == "credentials.privateKeyPath is not a setting of the gh mode"
+    assert problem("{\"credentials\":{\"mode\":\"token\"}}") == "credentials.mode must be app or gh"
+    assert problem("{\"credentials\":{}}") == "credentials.mode is missing; expected app or gh"
+    assert problem("{\"credentials\":{\"mode\":\"app\",\"appId\":1,\"installationId\":2,\"privateKeyPath\":\"/k\",\"token\":\"x\"}}") == "credentials.token is not a setting of the app mode"
+    assert problem("{\"credentials\":{\"mode\":\"app\",\"appId\":-1,\"installationId\":2,\"privateKeyPath\":\"/k\"}}") == "credentials.appId must be a GitHub App id"
+    let c = parsed("{\"credentials\":{\"mode\":\"app\",\"appId\":7,\"installationId\":8,\"privateKeyPath\":\"/srv/app.pem\"}}")?
+    let .Some(.App { app_id, installation_id, private_key_path }) = c.credentials else { assert false; return }
+    assert app_id == 7
+    assert installation_id == 8
+    assert private_key_path == "/srv/app.pem"
+}
+
+test "config: alert sinks fail with the TypeScript messages" {
+    assert problem("{\"alerts\":{\"discord\":{\"webhookFile\":\"webhook\"}}}") == "alerts.discord.webhookFile must be an absolute path"
+    assert problem("{\"alerts\":{\"discord\":{\"webhookFile\":\"/w\",\"botTokenFile\":\"/b\"}}}") == "alerts.discord.botTokenFile is not a setting of a Discord webhook sink, which takes no bot token or channel"
+    assert problem("{\"alerts\":{\"discord\":{\"botTokenFile\":\"/b\",\"channelId\":123}}}") == "alerts.discord.channelId must be a Discord channel id, as a string of digits"
+    assert problem("{\"alerts\":{\"discord\":{\"botTokenFile\":\"/b\",\"channelId\":\"0123456789012345\"}}}") == "alerts.discord.channelId must be a Discord channel id, as a string of digits"
+    assert problem("{\"alerts\":{\"discord\":{\"botTokenFile\":\"/b\",\"channelId\":\"123456789012345\"}}}") == "alerts.discord.channelId must be a Discord channel id, as a string of digits"
+    assert problem("{\"alerts\":{\"discord\":{\"botTokenFile\":\"/b\"}}}") == "alerts.discord.channelId is missing; expected a Discord channel id, as a string of digits"
+    assert problem("{\"alerts\":{\"discord\":{\"channelId\":\"1234567890123456\"}}}") == "alerts.discord needs webhookFile, or botTokenFile with channelId"
+    assert problem("{\"alerts\":{\"discord\":{\"token\":\"x\"}}}") == "alerts.discord.token is not a setting of a Discord sink"
+    assert problem("{\"alerts\":{\"discord\":{\"webhookFile\":\"/w\\u0007\"}}}") == "alerts.discord.webhookFile must be an absolute path"
+    assert problem("{\"alerts\":{\"command\":{\"argv\":[\"notify\"]}}}") == "alerts.command.argv must be $ARGV_EXPECTED"
+    assert problem("{\"alerts\":{\"command\":{\"argv\":[]}}}") == "alerts.command.argv must be $ARGV_EXPECTED"
+    assert problem("{\"alerts\":{\"command\":{\"argv\":[\"/bin/notify\",\"a\\nb\"]}}}") == "alerts.command.argv must be $ARGV_EXPECTED"
+    assert problem("{\"alerts\":{\"command\":{\"argv\":[\"/bin/notify\",\"a\\u200bb\"]}}}") == "alerts.command.argv must be $ARGV_EXPECTED"
+    assert problem("{\"alerts\":{\"command\":{}}}") == "alerts.command.argv is missing; expected $ARGV_EXPECTED"
+    assert problem("{\"alerts\":{\"command\":{\"argv\":[\"/x\"],\"shell\":true}}}") == "alerts.command.shell is not a setting of a command sink"
+    assert problem("{\"alerts\":{\"slack\":{}}}") == "alerts.slack is not a setting of alerts"
+    assert problem("{\"alerts\":{}}") == "alerts must name at least one sink: discord or command"
+    assert problem("{\"alerts\":{\"discord\":null}}") == "alerts.discord must be an object"
+}
+
+test "config: alert sinks read as their kind" {
+    let c = parsed("{\"alerts\":{\"command\":{\"argv\":[\"/usr/bin/notify\",\"--to\",\"ops\"]},\"discord\":{\"botTokenFile\":\"/srv/bot\",\"channelId\":\"12345678901234567\"}}}")?
+    let .Some(alerts) = c.alerts else { assert false; return }
+    assert alerts.command == .Some(["/usr/bin/notify", "--to", "ops"])
+    let .Some(.Bot { token_file, channel }) = alerts.discord else { assert false; return }
+    assert token_file == "/srv/bot"
+    assert channel == "12345678901234567"
+    let long_arg = parsed("{\"alerts\":{\"command\":{\"argv\":[\"/x\",\"${repeat("a", 1024)}\"]}}}")
+    assert long_arg is .Ok(_)
+    assert problem("{\"alerts\":{\"command\":{\"argv\":[\"/x\",\"${repeat("a", 1025)}\"]}}}") == "alerts.command.argv must be $ARGV_EXPECTED"
+}
+
+test "config: a repeated key keeps its last value, as JSON.parse does" {
+    let c = parsed("{\"defaultProfile\":1,\"defaultProfile\":\"web\"}")?
+    assert c.default_profile == .Some("web")
+}
+
+/// `s` repeated `n` times.
+priv fn repeat(s: str, n: u64) -> str {
+    let out = ""
+    for _ in 0..n {
+        out.push(s)
+    }
+    out
+}
+
+test "config: a good profile constant parses" {
+    let c = parsed(with_profile(GOOD_PROFILE))?
+    assert c.profiles[0].url == "https://github.com/r5n-labs/clis"
+}

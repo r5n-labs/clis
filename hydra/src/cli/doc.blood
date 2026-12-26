@@ -1,0 +1,91 @@
+namespace hydra
+
+/// A command that fits the home, and why.
+pub struct Suggestion {
+    pub command: str
+    pub reason: str
+}
+
+/// `option` as `--help --json` describes it. Only the options of a command have defaults.
+priv fn option_document(option: OptionSpec, of_command: bool) -> std.json.Value {
+    let o = std.json.object()
+    o.push("name", jstr(option.name))
+    o.push("flag", jstr(long_flag(option)))
+    if !option.short.is_empty() { o.push("alias", jstr("-${option.short}")) }
+    o.push("type", jstr(kind_name(option.kind)))
+    if of_command && option.kind == .Flag { o.push("default", jbool(false)) }
+    if option.default is .Some(n) { o.push("default", jnum(n)) }
+    if !option.shown_default.is_empty() { o.push("displayDefault", jstr(option.shown_default)) }
+    o.push("description", jstr(option.description))
+    o.finish()
+}
+
+priv fn positional_document(p: PositionalSpec) -> std.json.Value {
+    from_members([("name", jstr(p.name)), ("required", jbool(false)), ("variadic", jbool(p.variadic)), ("description", jstr(p.description))])
+}
+
+/// `command`, and the ones below it, as `<command> --help --json` describes them.
+priv fn command_document(command: CommandSpec) -> std.json.Value {
+    let positionals: Vec<std.json.Value> = []
+    for p in command.positionals {
+        positionals.push(positional_document(p))
+    }
+    let options: Vec<std.json.Value> = []
+    for option in command.options {
+        options.push(option_document(option, true))
+    }
+    let below: Vec<std.json.Value> = []
+    for sub in commands_below(command.path) {
+        below.push(command_document(sub))
+    }
+    from_members([
+        ("name", jstr(command_name(command))),
+        ("path", jstr("$NAME ${command.path}")),
+        ("description", jstr(command.description)),
+        ("tier", jstr(tier_name(command.tier))),
+        ("json", jbool(command.json)),
+        ("prompts", jbool(command.prompts)),
+        ("passthrough", jbool(false)),
+        ("positionals", jlist(positionals)),
+        ("options", jlist(options)),
+        ("examples", jstrs(command.examples)),
+        ("commands", jlist(below)),
+    ])
+}
+
+/// The whole command line as `--help --json` describes it, with `suggestions` for the home.
+priv fn root_document(suggestions: [Suggestion]) -> std.json.Value {
+    let info = hydra_info()
+    let suggested: Vec<std.json.Value> = []
+    for s in suggestions {
+        suggested.push(from_members([("command", jstr(s.command)), ("reason", jstr(s.reason))]))
+    }
+    let options: Vec<std.json.Value> = []
+    for option in global_options() {
+        options.push(option_document(option, false))
+    }
+    let commands: Vec<std.json.Value> = []
+    for command in commands_below("") {
+        commands.push(command_document(command))
+    }
+    let retired: Vec<std.json.Value> = []
+    for r in info.retired {
+        retired.push(clikit.retired_json(info, r))
+    }
+    from_members([
+        ("name", jstr(TITLE)),
+        ("bin", jstr(NAME)),
+        ("version", jstr(VERSION)),
+        ("description", jstr(info.description)),
+        ("suggestions", jlist(suggested)),
+        ("exitCodes", clikit.exit_codes_json(info)),
+        ("options", jlist(options)),
+        ("commands", jlist(commands)),
+        ("retired", jlist(retired)),
+    ])
+}
+
+/// The version as `--version --json` gives it.
+priv fn version_document() -> std.json.Value {
+    from_members([("name", jstr(TITLE)), ("bin", jstr(NAME)), ("version", jstr(VERSION))])
+}

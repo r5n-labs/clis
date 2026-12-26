@@ -1,0 +1,188 @@
+namespace hydra
+
+pub const HELP_COMMAND: str = "help"
+
+/// The first look at a command line: the command word, the global options wherever they stand, and
+/// the words after the command.
+priv struct Opening {
+    command: Option<str>
+    flags: Words
+    rest: Vec<str>
+}
+
+/// Splits `words` at the command, which is their first operand, and reads the options before it with
+/// `options` and those after it with `after`. What it cannot know yet is left to the command.
+priv fn open_words(words: [str], options: [OptionSpec], after: [OptionSpec]) -> Opening fails { clikit.Fault } {
+    let whole = read_words(words, options)
+    let at: u64 = whole.first_operand ?? words.len
+    let before = words[..at].to_vec()
+    let rest: Vec<str> = if at < words.len { words[at + 1..].to_vec() } else { [] }
+    refuse_repeated(before, options, true)?
+    refuse_repeated(words, after, true)?
+    refuse_bad_values(before, options)?
+    let flags = read_words(before, options)
+    refuse_unknown(flags, options, "Place command options after the command name")?
+    for option in read_words(rest, after).given {
+        if option.known { flags.given.push(option.clone()) }
+    }
+    refuse_bad_numbers(flags, options)?
+    Opening { command: if at < words.len { .Some(words[at].clone()) } else { .None }, flags, rest }
+}
+
+/// Whether `word` turns JSON mode on: `--json`, `--json=true` or a cluster with `j`.
+priv fn is_json_word(word: str) -> bool {
+    let body: str = if word.ends_with("=true") { word[..word.len() - 5].clone() } else { word.clone() }
+    if body == "--json" { return true }
+    if !body.starts_with("-") || body.contains("=") || body[1..].contains("-") { return false }
+    body.contains("j")
+}
+
+/// Whether the words ask for JSON, also when they cannot be parsed.
+priv fn asks_for_json(words: [str]) -> bool {
+    let at: u64 = read_words(words, global_options()).first_operand ?? words.len
+    let before = before_end(words[..at].to_vec())
+    if before.any(|w| is_json_word(w)) { return true }
+    at < words.len && before_end(words[at + 1..].to_vec()).any(|w| is_json_word(w))
+}
+
+/// Whether `word` is `--help`, `--json`, a negation of them or a cluster of `h` and `j`: these may
+/// stand between the words of a command.
+priv fn is_group_flag(word: str) -> bool {
+    if word == "--no-help" || word == "--no-json" { return true }
+    let at: u64 = word.find("=") ?? word.len()
+    if at < word.len() && word[at..] != "=true" && word[at..] != "=false" { return false }
+    let name = word[..at]
+    if name == "--help" || name == "--json" { return true }
+    if name.len() < 2 || !name.starts_with("-") { return false }
+    for i in 1..name.len() {
+        if name.byte(i) != 'h' && name.byte(i) != 'j' { return false }
+    }
+    true
+}
+
+/// The words before the first option, but for those that may stand between the words of a command.
+priv fn leading_words(words: [str]) -> Vec<str> {
+    let out: Vec<str> = []
+    for word in words {
+        if is_group_flag(word) { continue }
+        if word.starts_with("-") { break }
+        out.push(word.clone())
+    }
+    out
+}
+
+/// How far the words of a command lead into the table.
+priv struct Walk {
+    command: Option<CommandSpec>
+    /// The words that are no part of the command's path.
+    words: Vec<str>
+    /// The word that names no command.
+    unknown: Option<str>
+}
+
+/// Follows `name` and the words after it down the table.
+priv fn walk_commands(name: str, words: [str]) -> Walk {
+    let left = words.to_vec()
+    let .Some(found) = command_at(name) else { return Walk { command: .None, words: left, unknown: .Some(name.clone()) } }
+    let command = found
+    loop {
+        let below = commands_below(command.path)
+        if below.is_empty() { break }
+        let .Some(at) = left.find_index(|w| !is_group_flag(w)) else { break }
+        if left[at].starts_with("-") { break }
+        let word = left[at].clone()
+        let .Some(next) = below.find { sub => command_name(sub) == word } else {
+            let unknown: Option<str> = if command.positionals.is_empty() { .Some(word) } else { .None }
+            return Walk { command: .Some(command), words: left, unknown }
+        }
+        let _ = left.try_remove(at)
+        command = next.clone()
+    }
+    Walk { command: .Some(command), words: left, unknown: .None }
+}
+
+/// The command `name` and `words` lead to, with the words left for it.
+priv fn find_command(name: str, words: [str]) -> (CommandSpec, Vec<str>) fails { clikit.Fault } {
+    let walk = walk_commands(name, words)
+    let reached: str = match walk.command {
+        .Some(command) => command.path.clone(),
+        .None => "",
+    }
+    if walk.unknown is .Some(word) { fail unknown_command(word, reached) }
+    let .Some(command) = walk.command else { fail unknown_command(name, "") }
+    (command.clone(), walk.words)
+}
+
+/// The failure for `word`, which names no command below `path`.
+priv fn unknown_command(word: str, path: str) -> clikit.Fault {
+    let visible: Vec<str> = []
+    let internal: Vec<str> = []
+    for command in commands_below(path) {
+        if command.tier == .Internal { internal.push(command_name(command)) } else { visible.push(command_name(command)) }
+    }
+    visible.append_cloned(internal)
+    let matches: Vec<str> = if word == HELP_COMMAND { [] } else { close_matches(word, visible) }
+    let shown: str = if path.is_empty() { NAME.clone() } else { "$NAME $path" }
+    clikit.usage_error("Unknown command: $word", "${did_you_mean(matches)}Run \"$shown --help\" for usage.")
+}
+
+/// What `hydra help <words>` asks for.
+priv struct HelpRequest {
+    /// Whether internal commands are to be listed.
+    all: bool
+    words: Vec<str>
+}
+
+priv fn help_request(words: [str]) -> HelpRequest fails { clikit.Fault } {
+    let options: Vec<OptionSpec> = joined(shared_options(), [OptionSpec { name: "all", description: "Include internal commands" }])
+    let read = parse_words(words, options)?
+    refuse_unknown(read, options, "Run \"$NAME $HELP_COMMAND [command]\" for usage.")?
+    let at: u64 = read_words(words, options).first_operand ?? words.len
+    if at == words.len { return HelpRequest { all: is_on(read, "all"), words: [] } }
+    let rest = words[at + 1..].to_vec()
+    rest.retain(|w| !["--all", "--all=true", "--all=false", "--no-all"].any(|known| known == w))
+    HelpRequest { all: is_on(read, "all"), words: joined([words[at].clone()], leading_words(rest)) }
+}
+
+/// What a request does with a home. A person who is about to change one has to have chosen it.
+@derive(std.Eq, Copy)
+pub enum RequestKind {
+    Diagnose,
+    Help,
+    Read,
+    Write,
+}
+
+/// Whether `command` only reads the home when it is called with the options in `opening`.
+priv fn only_reads(path: str, opening: Opening) -> bool {
+    match path {
+        "logs" | "service" | "status" => true,
+        "profile" => !is_on(opening.flags, "default") && !is_on(opening.flags, "remove"),
+        "service install" => is_on(opening.flags, "dryRun"),
+        "alerts" => opening.command.is_none() && !["argv", "botTokenFile", "channelId", "webhookFile"].any(|name| given_for(opening.flags, name).is_some()),
+        _ => false,
+    }
+}
+
+/// What the command line `words` does with a home, judged before anything runs. What cannot be parsed
+/// counts as a change, except where it can only end in a failure or a help page.
+priv fn request_kind(words: [str]) -> RequestKind {
+    let opened = try open_words(words, global_options(), shared_options())
+    let .Ok(opening) = opened else { return .Help }
+    let menu = is_on(opening.flags, "interactive")
+    let version = is_on(opening.flags, "version")
+    let help = is_on(opening.flags, "help")
+    let .Some(name) = opening.command else { return if menu && !help && !version { .Write } else { .Help } }
+    if name == HELP_COMMAND || (help && !menu && !version) { return .Help }
+    if clikit.retired_match(hydra_info(), joined<str>([name.clone()], leading_words(opening.rest))).is_some() { return .Help }
+    let walk = walk_commands(name, opening.rest)
+    let .Some(command) = walk.command else { return .Help }
+    if walk.unknown.is_some() { return .Help }
+    if command.path == "doctor" { return .Diagnose }
+    let options: Vec<OptionSpec> = joined(command.options, shared_options())
+    let judged = try open_words(walk.words, options, options)
+    match judged {
+        .Ok(request) => if only_reads(command.path, request) { .Read } else { .Write },
+        .Err(_) => .Write,
+    }
+}

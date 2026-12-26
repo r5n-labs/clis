@@ -1,0 +1,113 @@
+=== command-wait
+$ hydra start --wait --concurrency 1
+exit 0
+out:
+▶ r-1
+▶ r-2
+Started 2 runner(s).
+Waiting for 2 runner(s) to show online on GitHub...
+Online 2 of 2 runner(s).
+GET /repos/example/repo/actions/runners?per_page=100
+r-1 running, r-2 running | r-1 up, r-2 up
+$ hydra start main r-2 -w --json
+exit 0
+out:
+{
+  "failed": [],
+  "profile": "main",
+  "running": [
+    "r-2"
+  ],
+  "started": [],
+  "waiting": {
+    "online": [
+      "r-2"
+    ],
+    "pending": []
+  }
+}
+
+err:
+● r-2 already running
+Started 0 runner(s).
+Waiting for 1 runner(s) to show online on GitHub...
+Online 1 of 1 runner(s).
+GET /repos/example/repo/actions/runners?per_page=100
+r-1 running, r-2 running | r-1 up, r-2 up
+$ hydra start --wait --timeout 1 --concurrency 1
+exit 1
+out:
+● r-1 already running
+● r-2 already running
+Started 0 runner(s).
+Waiting for 2 runner(s) to show online on GitHub...
+Online 1 of 2 runner(s).
+err:
+Not online on GitHub after 1 seconds: r-2
+Check them with hydra status --github and hydra logs <id> --runner
+GET /repos/example/repo/actions/runners?per_page=100
+GET /repos/example/repo/actions/runners?per_page=100
+r-1 running, r-2 running | r-1 up, r-2 up
+$ hydra start --wait --timeout 1 --concurrency 1 --json
+exit 1
+out:
+{
+  "failed": [],
+  "profile": "main",
+  "running": [
+    "r-1",
+    "r-2"
+  ],
+  "started": [],
+  "waiting": {
+    "online": [
+      "r-1"
+    ],
+    "pending": [
+      "r-2"
+    ]
+  }
+}
+
+err:
+● r-1 already running
+● r-2 already running
+Started 0 runner(s).
+Waiting for 2 runner(s) to show online on GitHub...
+Online 1 of 2 runner(s).
+Not online on GitHub after 1 seconds: r-2
+Check them with hydra status --github and hydra logs <id> --runner
+GET /repos/example/repo/actions/runners?per_page=100
+GET /repos/example/repo/actions/runners?per_page=100
+r-1 running, r-2 running | r-1 up, r-2 up
+$ hydra start --wait --timeout 1 --concurrency 1
+exit 1
+out:
+● r-1 already running
+● r-2 already running
+Started 0 runner(s).
+Waiting for 2 runner(s) to show online on GitHub...
+err:
+List the runners of example/repo failed: GET /repos/example/repo/actions/runners?per_page=100 returned 404 (Not Found)
+GET /repos/example/repo/actions/runners?per_page=100
+r-1 running, r-2 running | r-1 up, r-2 up
+$ hydra start --wait --timeout 1 --concurrency 1 --json
+exit 1
+out:
+{
+  "error": {
+    "_tag": "GitHubApiError",
+    "message": "List the runners of example/repo failed: GET /repos/example/repo/actions/runners?per_page=100 returned 404 (Not Found)",
+    "exitCode": 1,
+    "causes": []
+  }
+}
+
+err:
+● r-1 already running
+● r-2 already running
+Started 0 runner(s).
+Waiting for 2 runner(s) to show online on GitHub...
+List the runners of example/repo failed: GET /repos/example/repo/actions/runners?per_page=100 returned 404 (Not Found)
+GET /repos/example/repo/actions/runners?per_page=100
+r-1 running, r-2 running | r-1 up, r-2 up
