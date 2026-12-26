@@ -1,0 +1,31 @@
+namespace argus
+
+/// The environment of git in a test: no configuration but the repository's own, no repository above
+/// `home`, and a fixed person and time, so the same steps always give the same commit.
+priv fn git_test_vars(home: str) -> Vec<str> needs { std.sys.Env } {
+    [
+        "PATH=${std.sys.Env.var("PATH") ?? ""}", "HOME=$home", "GIT_CONFIG_NOSYSTEM=1", "GIT_CONFIG_GLOBAL=/dev/null", "GIT_CEILING_DIRECTORIES=$home", "GIT_DEFAULT_HASH=sha1",
+        "GIT_AUTHOR_NAME=Tester", "GIT_AUTHOR_EMAIL=tester@example.invalid", "GIT_AUTHOR_DATE=2026-01-01T00:00:00Z",
+        "GIT_COMMITTER_NAME=Tester", "GIT_COMMITTER_EMAIL=tester@example.invalid", "GIT_COMMITTER_DATE=2026-01-01T00:00:00Z",
+    ]
+}
+
+/// What `git <args>` prints in `cwd`; the test fails when git does.
+priv fn git_in(cwd: str, args: [str]) -> str needs { std.sys.Fs, std.sys.Env, std.sys.Process, Child } fails { clikit.Fault } {
+    git_text(cwd, args, changes_failure())?.trim_end()
+}
+
+/// Makes `root` a repository that holds all of its files in one commit.
+priv fn commit_all(root: str) needs { std.sys.Fs, std.sys.Env, std.sys.Process, Child } fails { clikit.Fault } {
+    let _ = git_in(root, ["init", "--quiet"])?
+    let _ = git_in(root, ["add", "--force", "."])?
+    let _ = git_in(root, ["commit", "--quiet", "-m", "fixture"])?
+}
+
+/// Writes a stand-in `git` that runs `script`, and returns an environment that finds it first.
+priv fn stand_in_git(home: str, script: str) -> Vec<str> needs { std.sys.Fs, std.sys.Env, FileMode } fails { std.sys.IoError } {
+    let bin = std.path.join(home, "stand-in")
+    put(std.path.join(bin, "git"), "#!/bin/sh\n$script\n")?
+    change_mode(std.path.join(bin, "git"), 0o755)?
+    ["PATH=$bin:${std.sys.Env.var("PATH") ?? ""}", "HOME=$home"]
+}

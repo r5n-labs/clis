@@ -68,7 +68,7 @@ priv fn reference_text(r: Recording, cwd: str, query: str, inputs: [str]) -> str
     for i in inputs {
         args.push(i.clone())
     }
-    let vars: Vec<str> = ["HOME=$cwd", "PATH=${std.sys.Env.var("PATH") ?? ""}", "TMPDIR=$cwd"]
+    let vars: Vec<str> = ["HOME=$cwd", "PATH=${std.sys.Env.var("PATH") ?? ""}", "TMPDIR=$cwd", "GIT_CONFIG_NOSYSTEM=1", "GIT_CEILING_DIRECTORIES=$cwd"]
     let ran: Ran = provide { Child.Live } {
         try { run_command(child_command(r.reference, args, cwd, .Some(vars)))? } catch {
             std.sys.IoError { kind, .. } => fail clikit.fault("Recording", "Could not run ${r.reference}: ${kind.message()}", ""),

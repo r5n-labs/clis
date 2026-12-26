@@ -1,0 +1,16 @@
+=== root
+{"commit":"02883aa43cf8452ba316eb075bed292c22398de9","prefix":"","changed":[" lead\ning/inner.ts","deleted.ts","ignored-tracked.ts","mode.ts","modified.ts","staged.ts","żółw \"q\".ts"],"tracked":[[" lead\ning/inner.ts","100644"],[" lead\ning/other.ts","100644"],["deep/er/x.ts","100755"],["deleted.ts","100644"],["ignored-tracked.ts","100644"],["link.ts","120000"],["mode.ts","100644"],["modified.ts","100644"],["same.ts","100644"],["sp ace\ttab.ts","100644"],["sparse.ts","100644"],["staged.ts","100644"],["żółw \"q\".ts","100644"],["🦊.ts","100644"]],"untracked":[" lead\ning/new.ts",".gitignore","new.ts","ną/new.ts"],"skipWorktree":["sparse.ts"],"honourFileMode":true}
+=== below
+{"commit":"02883aa43cf8452ba316eb075bed292c22398de9","prefix":" lead\ning/","changed":["inner.ts"],"tracked":[["inner.ts","100644"],["other.ts","100644"]],"untracked":["new.ts"],"skipWorktree":[],"honourFileMode":true}
+=== no such revision
+["Exit","Cannot resolve the base revision nowhere: git rev-parse --verify --end-of-options nowhere^{commit} exited with 128","Pass --base a commit, branch or tag that exists in this repository, for example --base HEAD"]
+=== an option
+["Exit","Cannot resolve the base revision --all: git rev-parse --verify --end-of-options --all^{commit} exited with 128","Pass --base a commit, branch or tag that exists in this repository, for example --base HEAD"]
+=== a tree
+["Exit","Cannot resolve the base revision 734becb0c9b056a8658933c09316171c22e10075: git rev-parse --verify --end-of-options 734becb0c9b056a8658933c09316171c22e10075^{commit} exited with 128","Pass --base a commit, branch or tag that exists in this repository, for example --base HEAD"]
+=== no repository
+["Exit","Cannot resolve the base revision HEAD: git rev-parse --verify --end-of-options HEAD^{commit} exited with 128","Pass --base a commit, branch or tag that exists in this repository, for example --base HEAD"]
+=== no commit
+["Exit","Cannot resolve the base revision HEAD: git rev-parse --verify --end-of-options HEAD^{commit} exited with 128","Pass --base a commit, branch or tag that exists in this repository, for example --base HEAD"]
+=== no modes
+{"commit":"02883aa43cf8452ba316eb075bed292c22398de9","prefix":"","changed":[" lead\ning/inner.ts","deleted.ts","ignored-tracked.ts","modified.ts","staged.ts","żółw \"q\".ts"],"tracked":[[" lead\ning/inner.ts","100644"],[" lead\ning/other.ts","100644"],["deep/er/x.ts","100755"],["deleted.ts","100644"],["ignored-tracked.ts","100644"],["link.ts","120000"],["mode.ts","100644"],["modified.ts","100644"],["same.ts","100644"],["sp ace\ttab.ts","100644"],["sparse.ts","100644"],["staged.ts","100644"],["żółw \"q\".ts","100644"],["🦊.ts","100644"]],"untracked":[" lead\ning/new.ts",".gitignore","new.ts","ną/new.ts"],"skipWorktree":["sparse.ts"],"honourFileMode":false}

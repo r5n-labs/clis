@@ -1,0 +1,82 @@
+namespace argus
+
+/// The source of the review target `changes:<path>`: what `collectChanges` in
+/// ChangeContextBuilder.ts puts together from git for one changed file.
+priv struct ChangedSource {
+    path: str
+    source: str
+    end_line: u64
+}
+
+/// The reviewed files that differ between the base commit and the project as it was read, in the
+/// order of JavaScript's `sort()`. `baseline` and `files` hold their texts, and `skipped` names the
+/// files that were left out because their syntax was not understood.
+priv fn changed_files(snapshot: GitSnapshot, selection: Selection, baseline: [ProjectFile], files: [ProjectFile], skipped: [str]) -> Vec<FileChange> {
+    let old_places = places_by_path(baseline)
+    let new_places = places_by_path(files)
+    let paths: Vec<str> = snapshot.changed.clone()
+    let untracked: Set<str> = Set.new()
+    for path in snapshot.untracked {
+        untracked.insert(path.clone())
+        paths.push(path.clone())
+    }
+    paths.sort_by { a, b => utf16_cmp(a, b) }
+    let out: Vec<FileChange> = []
+    for i in 0..paths.len() {
+        let path = paths[i].clone()
+        if (i > 0 && paths[i - 1] == path) || has_text(skipped, path) || !is_reviewed(selection, path) { continue }
+        let known = snapshot.tracked.contains(path) || untracked.contains(path)
+        let after: Option<FileVersion> = if known { version_at(files, new_places, path) } else { .None }
+        if after.is_none() && snapshot.skip_worktree.contains(path) { continue }
+        let before = version_at(baseline, old_places, path)
+        if same_versions(before, after) { continue }
+        out.push(FileChange { path, before, after })
+    }
+    out
+}
+
+priv fn places_by_path(files: [ProjectFile]) -> Map<str, u64> {
+    let places: Map<str, u64> = Map.new()
+    for i in 0..files.len() { places.insert(files[i].path.clone(), i) }
+    places
+}
+
+priv fn version_at(files: [ProjectFile], places: Map<str, u64>, path: str) -> Option<FileVersion> {
+    let .Some(at) = places.lookup(path) else { return .None }
+    .Some(files[at].version.clone())
+}
+
+priv fn same_versions(a: Option<FileVersion>, b: Option<FileVersion>) -> bool {
+    match (a, b) {
+        (.Some(x), .Some(y)) => x.source == y.source && x.executable == y.executable,
+        (.None, .None) => true,
+        _ => false,
+    }
+}
+
+/// The sources of the targets of `changes` against `commit`, each with its diff.
+priv fn changed_sources(commit: str, changes: [FileChange]) -> Vec<ChangedSource> needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Random, FileMode, Child } fails { clikit.Fault } {
+    let diffs = change_diffs(changes)?
+    let out: Vec<ChangedSource> = []
+    for i in 0..changes.len() {
+        let after = source_text(changes[i].after)
+        let source = "{\"base\":"
+        push_js_string(mut source, commit)
+        source.push(",\"diff\":")
+        push_js_string(mut source, diffs[i])
+        source.push(",\"before\":")
+        push_js_string(mut source, source_text(changes[i].before))
+        source.push(",\"after\":")
+        push_js_string(mut source, after)
+        source.push("}")
+        out.push(ChangedSource { path: changes[i].path.clone(), source, end_line: std.text.count(after, "\n") + 1 })
+    }
+    out
+}
+
+priv fn source_text(version: Option<FileVersion>) -> str {
+    match version {
+        .Some(v) => v.source.clone(),
+        .None => "",
+    }
+}

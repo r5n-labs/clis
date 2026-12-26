@@ -1,0 +1,24 @@
+namespace argus
+
+/// Gives the file or directory at `path` the permission bits `mode`.
+priv fn change_mode(path: str, mode: u32) needs { std.sys.Fs, FileMode } fails { std.sys.IoError } {
+    let fd = std.sys.Fs.open(path, .Read)?
+    let changed = try FileMode.set(std.os.Fd.borrow(fd), mode)
+    std.sys.Fs.close(move fd)?
+    changed?
+}
+
+/// The configuration of the project `root` as `argus init` could write it, with the members `more`.
+priv fn put_project_config(root: str, more: str) -> str needs { std.sys.Fs } fails { std.sys.IoError } {
+    let path = std.path.join(root, ".argus/config.json")
+    put(path, "{\"version\":1,\"root\":\"..\",\"questions\":{}$more}")?
+    path
+}
+
+/// The outcome of a query about files: the JSON of the value, or the failure with `<dir>` for `dir`.
+priv fn said(r: Result<std.json.Value, clikit.Fault>, dir: str) -> str {
+    match r {
+        .Ok(v) => compact_json(js_value(v)).replace(dir, "<dir>"),
+        .Err(f) => failure_line(f, dir),
+    }
+}

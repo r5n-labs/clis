@@ -35,6 +35,27 @@ priv fn var_in(vars: [str], name: str) -> Option<str> {
     .None
 }
 
+/// The children's environment with `vars` set in it: the `Child` one, or this process's own when they
+/// inherit it.
+priv fn child_env_with(vars: [(str, str)]) -> Vec<str> needs { std.sys.Env, Child } {
+    let out: Vec<str> = []
+    for word in Child.env() ?? inherited_env() {
+        let replaced = vars.find_index { set => word.starts_with("${set.0}=") }
+        if replaced.is_none() { out.push(word.clone()) }
+    }
+    for set in vars { out.push("${set.0}=${set.1}") }
+    out
+}
+
+/// This process's environment as `KEY=VALUE` words, invalid UTF-8 replaced as in an inherited one.
+priv fn inherited_env() -> Vec<str> needs { std.sys.Env } {
+    let out: Vec<str> = []
+    for e in std.sys.EnvMap.entries_bytes(std.sys.Env.snapshot()) {
+        out.push("${std.text.from_utf8_lossy(e.key.view_of())}=${std.text.from_utf8_lossy(e.value.view_of())}")
+    }
+    out
+}
+
 /// Where `program` stands on the children's `PATH`; the bare name when children inherit ours. One
 /// that is missing from a substituted `PATH` gives a path that does not exist, so it fails to start
 /// instead of being found on this process's `PATH`.
@@ -64,7 +85,41 @@ priv fn child_command(program: str, args: [str], cwd: str, vars: Option<Vec<str>
 
 /// Runs `cmd` and returns how it ended; fails only when it cannot be started.
 priv fn run_command(cmd: std.sys.Command) -> Ran needs { std.sys.Process } fails { std.sys.IoError } {
-    let out = std.sys.Process.run_status(cmd)?
+    ran_of(std.sys.Process.run_status(cmd)?)
+}
+
+/// Runs `commands`, at most `width` at a time, and returns how each ended, in their order.
+priv fn run_commands(commands: [std.sys.Command], width: u64) -> Vec<Ran> needs { std.sys.Process } fails { std.sys.IoError } {
+    let out: Vec<Ran> = []
+    for output in std.sys.run_batch(commands.to_vec(), width)? { out.push(ran_of(output)) }
+    out
+}
+
+/// What a finished command gave when its standard output is not text.
+priv struct RanBytes {
+    code: i64
+    stdout: std.bytes.Bytes
+    stderr: str
+}
+
+/// Runs `cmd` with `input` as its standard input. Its output is read while the input is written, so
+/// neither side waits for the other.
+priv fn run_with_input(cmd: std.sys.Command, input: str) -> RanBytes needs { std.sys.Process } fails { std.sys.IoError } {
+    let child = std.sys.spawn_stdin(cmd)?
+    let stdout = std.bytes.Bytes.new()
+    let wrote = try child.write_all(std.bytes.of_str(input))
+    child.close_stdin()
+    let read = try {
+        while child.read_some(mut stdout)? > 0 {}
+    }
+    let out = std.sys.PipeChild.close(move child)?
+    let code = exit_code(out.status)
+    if wrote is .Err(e) && code == 0 { fail e.clone() }
+    if read is .Err(e) { fail e.clone() }
+    RanBytes { code, stdout, stderr: out.stderr.clone() }
+}
+
+priv fn ran_of(out: std.sys.Output) -> Ran {
     Ran { code: exit_code(out.status), stdout: out.stdout.clone(), stderr: out.stderr.clone(), timed_out: out.timed_out }
 }
 

@@ -1,0 +1,22 @@
+namespace argus
+
+/// Numbers that look random and are the same in every run (xorshift).
+@derive(Copy)
+priv struct Dice {
+    state: u64
+}
+
+/// The next number below `sides`.
+priv fn roll(mut d: Dice, sides: u64) -> u64 {
+    d.state = d.state ^ ((d.state << 13) & 0xFFFFFFFF)
+    d.state = d.state ^ (d.state >> 17)
+    d.state = d.state ^ ((d.state << 5) & 0xFFFFFFFF)
+    d.state % sides
+}
+
+/// Up to `most` of `pieces`, one after the other.
+priv fn thrown(mut d: Dice, pieces: [str], most: u64) -> str {
+    let out = ""
+    for _ in 0..roll(mut d, most + 1) { out.push(pieces[roll(mut d, pieces.len())]) }
+    out
+}

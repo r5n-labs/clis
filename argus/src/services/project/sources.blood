@@ -1,0 +1,26 @@
+namespace argus
+
+/// Reads the files of the project at `root` that `selection` or a language wants, in the order of
+/// the walk, as `ProjectScanner.scan` does before it parses them. `needs_file` says which paths a
+/// language asks for whatever the configuration includes. Where git does not honour file modes, the
+/// mode is the one that git recorded.
+priv fn read_sources(root: str, selection: Selection, snapshot: Option<GitSnapshot>, needs_file: str -> bool) -> Vec<ProjectFile> needs { std.sys.Fs } fails { clikit.Fault } {
+    let project = project_root(root)?
+    let walk = project_walk(root, selection.exclude)
+    let out: Vec<ProjectFile> = []
+    while next_project_path(mut walk)? is .Some(path) {
+        if !any_glob_matches(selection.wanted, path) && !needs_file(path) { continue }
+        let version = read_project_file(project, path)?
+        if snapshot is .Some(git) && !git.honour_file_mode {
+            version.executable = git.tracked.lookup(path) is .Some(mode) && mode == EXECUTABLE_FILE
+        }
+        check_text(path, version.source)?
+        out.push(ProjectFile { path, version })
+    }
+    out
+}
+
+/// Refuses a selected file, of the project or of the base commit, that is not text.
+priv fn check_text(path: str, source: str) fails { clikit.Fault } {
+    if holds_nul(std.bytes.of_str(source)) { fail fault("Selected file is binary: $path", "") }
+}

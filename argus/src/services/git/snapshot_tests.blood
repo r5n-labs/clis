@@ -1,0 +1,84 @@
+namespace argus
+
+priv fn snapshot_json(s: GitSnapshot) -> std.json.Value {
+    let modes: Vec<(str, str)> = []
+    for path in s.tracked.keys() { modes.push((path.clone(), s.tracked.lookup(path) ?? "")) }
+    modes.sort_by { a, b => utf16_cmp(a.0, b.0) }
+    let skipped: Vec<str> = []
+    for path in s.skip_worktree.items_view() { skipped.push(path.clone()) }
+    object_of([
+        ("commit", clikit.str_json(s.commit)), ("prefix", clikit.str_json(s.prefix)), ("changed", js_sorted(s.changed)), ("tracked", pairs_text(modes)),
+        ("untracked", js_sorted(s.untracked)), ("skipWorktree", js_sorted(skipped)), ("honourFileMode", .Bool { value: s.honour_file_mode }),
+    ])
+}
+
+priv fn js_sorted(paths: [str]) -> std.json.Value {
+    let out: Vec<str> = paths.to_vec()
+    out.sort_by { a, b => utf16_cmp(a, b) }
+    texts_json(out)
+}
+
+priv fn snapshot_said(root: str, base: str, dir: str) -> str needs { std.sys.Fs, std.sys.Env, std.sys.Process, Child } {
+    said(try { snapshot_json(capture_git_snapshot(root, base)?) }, dir)
+}
+
+test "git: the snapshot of a project is the one that TypeScript captures" {
+    provide { std.sys.Host, FileMode.Live } {
+        let t = std.r#test.TempDir.with_prefix("argus-git")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let r = recording("git-snapshots")?
+        let home = std.sys.Fs.resolve(t.path())?
+        provide { Child.Fixed(git_test_vars(home)) } {
+            let repository = std.path.join(home, "repository")
+            let names: Vec<str> = ["same.ts", "modified.ts", "deleted.ts", "mode.ts", "sparse.ts", "ignored-tracked.ts", "żółw \"q\".ts", "sp ace\ttab.ts", " lead\ning/inner.ts", " lead\ning/other.ts", "deep/er/x.ts", "🦊.ts"]
+            for name in names { put(std.path.join(repository, name), "// $name\n")? }
+            change_mode(std.path.join(repository, "deep/er/x.ts"), 0o755)?
+            std.sys.Fs.symlink("same.ts", std.path.join(repository, "link.ts"))?
+            commit_all(repository)?
+            put(std.path.join(repository, ".gitignore"), "ignored-*\n")?
+            for name in ["modified.ts", "ignored-tracked.ts", "żółw \"q\".ts", " lead\ning/inner.ts", "ignored-new.ts", "new.ts", "ną/new.ts", "staged.ts", " lead\ning/new.ts"] { put(std.path.join(repository, name), "changed\n")? }
+            let _ = git_in(repository, ["add", "staged.ts"])?
+            let _ = git_in(repository, ["update-index", "--skip-worktree", "sparse.ts"])?
+            std.sys.Fs.remove(std.path.join(repository, "sparse.ts"))?
+            std.sys.Fs.remove(std.path.join(repository, "deleted.ts"))?
+            change_mode(std.path.join(repository, "mode.ts"), 0o755)?
+            let nested = std.path.join(repository, " lead\ning")
+            let plain = std.path.join(home, "plain")
+            std.sys.Fs.make_dir_all(plain)?
+            let empty = std.path.join(home, "empty")
+            std.sys.Fs.make_dir_all(empty)?
+            let _ = git_in(empty, ["init", "--quiet"])?
+            let tree = git_in(repository, ["rev-parse", "HEAD^{tree}"])?
+            let cases: Vec<(str, str, str)> = [
+                ("root", repository.clone(), "HEAD"), ("below", nested, "HEAD"), ("no such revision", repository.clone(), "nowhere"), ("an option", repository.clone(), "--all"),
+                ("a tree", repository.clone(), tree), ("no repository", plain, "HEAD"), ("no commit", empty, "HEAD"),
+            ]
+            for c in cases { assert_same(c.0, answer(mut r, c.0, home, "git-snapshot", [c.1.clone(), c.2.clone()])?, snapshot_said(c.1, c.2, home)) }
+            let _ = git_in(repository, ["config", "core.filemode", "false"])?
+            assert_same("no modes", answer(mut r, "no modes", home, "git-snapshot", [repository.clone(), "HEAD"])?, snapshot_said(repository, "HEAD", home))
+        }
+        close_recording(r)?
+    }
+}
+
+test "git: git runs without optional locks and prompts, and its failures say what it said" {
+    provide { std.sys.Host, FileMode.Live } {
+        let t = std.r#test.TempDir.with_prefix("argus-git")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let vars = stand_in_git(t.path(), "echo \"$$GIT_OPTIONAL_LOCKS$$GIT_TERMINAL_PROMPT$$KEPT$$*\"")?
+        vars.push("GIT_OPTIONAL_LOCKS=1")
+        vars.push("KEPT=k")
+        provide { Child.Fixed(vars) } { assert git_text(t.path(), ["a", "b c"], changes_failure())? == "00ka b c\n" }
+        provide { Child.Fixed(stand_in_git(t.path(), "echo ' fatal: broken ' >&2; exit 128")?) } {
+            let failed = refused(try git_text(t.path(), ["status", "-z"], changes_failure()))
+            assert failed.message == "Cannot collect changes: git status -z exited with 128" && failed.causes == ["fatal: broken"]
+        }
+        provide { Child.Fixed(stand_in_git(t.path(), "exit 3")?) } {
+            assert refused(try git_text(t.path(), ["status"], changes_failure())).causes == ["git printed no error"]
+        }
+        provide { Child.Fixed(["PATH=${std.path.join(t.path(), "none")}"]) } {
+            let missing = refused(try capture_git_snapshot(t.path(), "HEAD"))
+            assert missing.message == "Cannot resolve the base revision HEAD: git could not be run" && missing.hint == "Install git and make sure it is on PATH"
+        }
+    }
+}

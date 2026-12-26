@@ -1,0 +1,69 @@
+namespace argus
+
+priv const UNREADABLE_DIRECTORY_TAG: str = "UnreadableDirectory"
+
+/// One name in a directory of the project that is still to be visited.
+priv struct Visit {
+    path: str
+    is_dir: bool
+}
+
+/// The files of the project at `root` that are still to come, `projectPaths` in project-files.ts.
+priv struct ProjectWalk {
+    root: str
+    exclude: Vec<Glob>
+    waiting: Vec<Visit>
+}
+
+priv fn project_walk(root: str, exclude: [Glob]) -> ProjectWalk {
+    ProjectWalk { root: root.clone(), exclude: exclude.to_vec(), waiting: [Visit { path: "", is_dir: true }] }
+}
+
+/// The path of the next file: the names of a directory come in the order of `localeCompare`, and a
+/// directory with all that it holds in its place among them. Symbolic links and what `exclude` names
+/// are passed over, and a directory is read only when its turn comes.
+priv fn next_project_path(mut walk: ProjectWalk) -> Option<str> needs { std.sys.Fs } fails { clikit.Fault } {
+    while walk.waiting.len() > 0 {
+        let next = walk.waiting.pop() ?? Visit { path: "", is_dir: false }
+        if !next.is_dir { return .Some(next.path.clone()) }
+        let held = project_entries(walk.root, next.path, walk.exclude)?
+        while held.len() > 0 { walk.waiting.push(held.pop() ?? Visit { path: "", is_dir: false }) }
+    }
+    .None
+}
+
+/// What the directory `dir` of the project holds, in order, without links, special files and
+/// excluded names. A name that is not UTF-8 stands for a file, so asking for it fails.
+priv fn project_entries(root: str, dir: str, exclude: [Glob]) -> Vec<Visit> needs { std.sys.Fs } fails { clikit.Fault } {
+    let listing = std.sys.Fs.list_lossless(std.path.join(root, dir)) catch { e => fail unreadable_directory(dir, e) }
+    let names: Vec<str> = []
+    let kinds: Vec<std.sys.FileKind> = []
+    for entry in listing.entries {
+        names.push(entry.name.clone())
+        kinds.push(entry.kind)
+    }
+    for name in listing.invalid {
+        names.push(std.text.from_utf8_lossy(name))
+        kinds.push(.File)
+    }
+    let out: Vec<Visit> = []
+    for place in sorted_places(names) {
+        let is_dir = kinds[place] is .Dir
+        if !is_dir && !(kinds[place] is .File) { continue }
+        let path: str = if dir.is_empty() { names[place].clone() } else { "$dir/${names[place]}" }
+        if !names_path(exclude, path) { out.push(Visit { path, is_dir }) }
+    }
+    out
+}
+
+priv fn unreadable_directory(dir: str, e: std.sys.IoError) -> clikit.Fault {
+    let path: str = if dir.is_empty() { "." } else { dir.clone() }
+    unreadable(UNREADABLE_DIRECTORY_TAG, "Cannot read project directory: $path", path, e)
+}
+
+/// The failure `message` for the error `e` at `path`: with `tag` and what to do when permission is
+/// missing.
+priv fn unreadable(tag: str, message: str, path: str, e: std.sys.IoError) -> clikit.Fault {
+    if !(e.kind is .Denied) { return io_fault(message, "", e) }
+    clikit.io_fault(tag, message, "Fix its permissions or add \"$path\" to exclude", e)
+}

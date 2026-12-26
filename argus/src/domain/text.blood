@@ -49,3 +49,20 @@ priv fn has_text(items: [str], item: str) -> bool {
     }
     false
 }
+
+/// `s` without the JavaScript white space at its ends, `s.trim()`.
+priv fn js_trimmed(s: str) -> str {
+    let start: u64 = 0
+    let end: u64 = 0
+    let at: u64 = 0
+    while at < s.len() {
+        let (c, width) = char_at(s, at)
+        at += width
+        if !is_js_space(c) {
+            end = at
+        } else if end == 0 {
+            start = at
+        }
+    }
+    s[std.num.min(start, end)..end].clone()
+}

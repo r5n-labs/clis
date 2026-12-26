@@ -1,0 +1,64 @@
+namespace argus
+
+priv const MANY_BLOBS: u64 = 4000
+
+priv fn blobs_json(root: str, ids: [str]) -> std.json.Value needs { std.sys.Fs, std.sys.Env, std.sys.Process, Child } fails { clikit.Fault } {
+    let blobs = read_blobs(root, ids)?
+    let pairs: Vec<(str, str)> = []
+    let known: Set<str> = Set.new()
+    for id in ids { if known.insert(id.clone()) { pairs.push((id.clone(), blobs.lookup(id) ?? "")) } }
+    pairs_text(pairs)
+}
+
+test "git: baseline blobs are read with their exact contents, and one that is missing fails clearly" {
+    provide { std.sys.Host, FileMode.Live } {
+        let t = std.r#test.TempDir.with_prefix("argus-blobs")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let r = recording("git-blobs")?
+        let home = std.sys.Fs.resolve(t.path())?
+        provide { Child.Fixed(git_test_vars(home)) } {
+            let root = std.path.join(home, "repository")
+            for f in [("empty", ""), ("lines", "one\ntwo\n"), ("tail", "zażółć 🦊\r\nno end"), ("header", "0000 blob 3\nabc")] { put(std.path.join(root, f.0), f.1)? }
+            std.sys.Fs.write(std.path.join(root, "latin"), [0x7A, 0xF3, 0x0A, 0xFF, 0x0A])?
+            commit_all(root)?
+            let ids: Vec<str> = []
+            for name in ["empty", "latin", "lines", "tail", "header"] { ids.push(git_in(root, ["rev-parse", "HEAD:$name"])?) }
+            ids.push(ids[2].clone())
+            let lost: Vec<str> = [ids[0].clone(), repeated("0", 40)]
+            let tree: Vec<str> = [git_in(root, ["rev-parse", "HEAD^{tree}"])?]
+            let cases: Vec<(str, Vec<str>)> = [("blobs", ids.clone()), ("none", []), ("missing", lost), ("a tree", tree)]
+            for c in cases {
+                assert_same(c.0, answer(mut r, c.0, home, "git-blobs", [root.clone(), query_texts(c.1)])?, said(try blobs_json(root, c.1), home))
+            }
+            assert_same("no repository", answer(mut r, "no repository", home, "git-blobs", [home.clone(), query_texts([ids[0].clone()])])?, said(try blobs_json(home, [ids[0].clone()]), home))
+        }
+        close_recording(r)?
+    }
+}
+
+test "git: thousands of baseline files go through one process, and neither side waits for the other" {
+    provide { std.sys.Host, FileMode.Live } {
+        let t = std.r#test.TempDir.with_prefix("argus-blobs")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let root = std.path.join(t.path(), "repository")
+        let log = std.path.join(t.path(), "calls")
+        for i in 0..MANY_BLOBS { put(std.path.join(root, "f$i"), "$i ${repeated("text ", 20)}\n")? }
+        let vars = git_test_vars(t.path())
+        let real: str = provide { Child.Fixed(vars.clone()) } {
+            commit_all(root)?
+            program_path("git")
+        }
+        let counted = stand_in_git(t.path(), "echo \"$$1\" >> '$log'; exec '$real' \"$$@\"")?
+        for word in vars { if !word.starts_with("PATH=") && !word.starts_with("HOME=") { counted.push(word.clone()) } }
+        provide { Child.Fixed(counted) } {
+            let snapshot = capture_git_snapshot(root, "HEAD")?
+            std.sys.Fs.remove(log)?
+            let selection = Selection { include: [], wanted: globs_of(["*"]), exclude: globs_of(["f1*"]) }
+            let files = read_baseline_sources(root, selection, snapshot, |_p: str| -> bool { false })?
+            assert files.len() == MANY_BLOBS - 1111
+            for f in files { assert f.version.source.starts_with("${f.path[1..]} text ") }
+            assert std.sys.Fs.read_text(log)? == "ls-tree\ncat-file\n"
+        }
+        assert baseline_label("0123456789abcdef") == "baseline 0123456789ab"
+    }
+}

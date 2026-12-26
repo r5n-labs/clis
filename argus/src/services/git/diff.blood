@@ -1,0 +1,75 @@
+namespace argus
+
+priv const DIFF_CONCURRENCY: u64 = 8
+priv const REGULAR_MODE: u32 = 0o644
+priv const EXECUTABLE_MODE: u32 = 0o755
+priv const TEMP_ATTEMPTS: u64 = 8
+priv const TEMP_NAME_BYTES: u64 = 8
+priv const DIFF_PREFIX: str = "argus-diff-"
+
+/// One file before and after a change; a side is missing when the file was added or deleted.
+priv struct FileChange {
+    path: str
+    before: Option<FileVersion> = .None
+    after: Option<FileVersion> = .None
+}
+
+/// The unified diff of each change, `changeDiffs` in change-diff.ts. Git compares two private
+/// copies, so a file that changes meanwhile, and the attributes and settings of the project, have no
+/// part in it. The copies are always removed.
+priv fn change_diffs(changes: [FileChange]) -> Vec<str> needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Random, FileMode, Child } fails { clikit.Fault } {
+    if changes.len() == 0 { return [] }
+    let directory = private_temp_dir(DIFF_PREFIX)?
+    let diffs = try diffs_in(directory, changes)
+    let removed = try std.sys.Fs.remove_tree(directory)
+    let done = diffs?
+    if removed is .Err(e) { fail io_fault("Cannot collect changes: $directory could not be removed", "Remove it by hand; it holds copies of the changed files", e) }
+    done
+}
+
+priv fn diffs_in(directory: str, changes: [FileChange]) -> Vec<str> needs { std.sys.Fs, std.sys.Env, std.sys.Process, FileMode, Child } fails { clikit.Fault } {
+    let args: Vec<str> = ["-c", "core.filemode=true", "diff", "--no-index", "--no-prefix", "--no-color", "--no-ext-diff", "--no-textconv", "--no-renames", "--unified=5", "--", "a", "b"]
+    let commands: Vec<std.sys.Command> = []
+    for i in 0..changes.len() {
+        let place = std.path.join(directory, "$i")
+        write_side(std.path.join(place, "a"), changes[i].path, changes[i].before)?
+        write_side(std.path.join(place, "b"), changes[i].path, changes[i].after)?
+        commands.push(git_command(place, args))
+    }
+    let failure = changes_failure()
+    let ran = run_commands(commands, DIFF_CONCURRENCY) catch { e => fail unstarted_git(failure, e) }
+    let diffs: Vec<str> = []
+    for r in ran { diffs.push(git_output(r, args, GIT_DIFFERENCES, failure)?) }
+    diffs
+}
+
+/// Makes the directory `side` and writes `version` to `path` below it.
+priv fn write_side(side: str, path: str, version: Option<FileVersion>) needs { std.sys.Fs, FileMode } fails { clikit.Fault } {
+    let target = std.path.join(side, path)
+    let made = try std.sys.Fs.make_dir_all(if version.is_some() { parent_dir(target) } else { side })
+    let written = try {
+        made?
+        if version is .Some(v) { write_text(target, v.source, if v.executable { EXECUTABLE_MODE } else { REGULAR_MODE })? }
+    }
+    if written is .Err(e) { fail io_fault("Cannot collect changes: $path could not be copied for its diff", "Check permissions and free space in the temporary directory", e) }
+}
+
+/// Makes a new directory with mode 0700 in the system's temporary directory.
+priv fn private_temp_dir(prefix: str) -> str needs { std.sys.Fs, std.sys.Env, std.sys.Random } fails { clikit.Fault } {
+    let base = std.sys.temp_dir()
+    let hint = "Check permissions and free space in $base"
+    loop (attempt: u64 = 1) {
+        let bytes: Vec<u8> = try { std.sys.Random.bytes(TEMP_NAME_BYTES)? } catch {
+            std.os.Errno { .. } => fail fault("Cannot create a temporary directory in $base", hint),
+        }
+        let path = std.path.join(base, "$prefix${hex_of(bytes)}")
+        let made = try std.sys.Fs.create_dir_mode(path, DIRECTORY_MODE)
+        match made {
+            .Ok(_) => break path,
+            .Err(e) => {
+                if !(e.kind is .Exists) || attempt == TEMP_ATTEMPTS { fail io_fault("Cannot create a temporary directory in $base", hint, e) }
+                continue(attempt + 1)
+            },
+        }
+    }
+}
