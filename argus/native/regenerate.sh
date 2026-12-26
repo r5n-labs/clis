@@ -1,0 +1,70 @@
+#!/bin/sh
+# Makes the vendored sources of this directory again from their pinned origins and compares them.
+#
+#   sh argus/native/regenerate.sh <empty directory> [--write]
+#
+# Downloads the archives that README.md lists into <empty directory>, checks each against its
+# SHA-256, applies the patches, generates the grammars, and fails when a file differs from the one
+# in the repository. With --write it replaces the repository's files and SHA256SUMS instead. Needs
+# macOS on arm64 (the pinned tree-sitter CLI), curl, tar, patch and Bun.
+set -eu
+
+here=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+[ $# -ge 1 ] || { echo "usage: regenerate.sh <empty directory> [--write]" >&2; exit 2; }
+mkdir -p "$1"
+work=$(CDPATH= cd -- "$1" && pwd)
+[ -z "$(ls -A "$work")" ] || { echo "$work is not empty" >&2; exit 2; }
+[ "$(uname -sm)" = "Darwin arm64" ] || { echo "The pinned tree-sitter CLI is the one for macOS on arm64" >&2; exit 1; }
+
+RUNTIME=0.27.2
+CLI=0.27.0
+TYPESCRIPT=f975a621f4e7f532fe322e13c4f79495e0a7b2e7
+JAVASCRIPT=0.23.1
+GODOT_RESOURCE=302c1895f54bf74d53a08572f7b26a6614209adc
+GDSCRIPT=6.1.0
+
+fetch() {
+    curl -fsSL --max-time 300 -o "$work/$1" "$2"
+    echo "$3  $work/$1" | shasum -a 256 --check --quiet
+}
+
+unpack() {
+    mkdir -p "$work/$2"
+    tar -xzf "$work/$1" -C "$work/$2" --strip-components 1
+}
+
+fetch runtime.tar.gz "https://github.com/tree-sitter/tree-sitter/archive/refs/tags/v$RUNTIME.tar.gz" 356528363bf7fbad12a2cfeb5a2678c0118ef886a4d69ad9a379db5fdef0735f
+fetch cli.gz "https://github.com/tree-sitter/tree-sitter/releases/download/v$CLI/tree-sitter-macos-arm64.gz" 70f7573b2b2e5371a5b58cc5227d2ad981fd5374596b9874e770af486060774e
+fetch typescript.tar.gz "https://github.com/tree-sitter/tree-sitter-typescript/archive/$TYPESCRIPT.tar.gz" 4de2e82e557810eecb93cb3b31fbb3bd28ba4c91ba9a6c6164bcaa074125b7b5
+fetch javascript.tgz "https://registry.npmjs.org/tree-sitter-javascript/-/tree-sitter-javascript-$JAVASCRIPT.tgz" 90e80b25a67517a4daf6ad751557bee21efbda7b7a5a554897933245d1734398
+fetch godot-resource.tar.gz "https://github.com/PrestonKnopp/tree-sitter-godot-resource/archive/$GODOT_RESOURCE.tar.gz" ae3d52faab86c400e34d25a55df11b293dfce03a63f5c286df11d03bbd32de0d
+fetch gdscript.tgz "https://registry.npmjs.org/tree-sitter-gdscript/-/tree-sitter-gdscript-$GDSCRIPT.tgz" dc6e293c6821c3790412f4c19ba18edda2ef72eacf0df1e6ba222f17c910f13f
+
+gunzip -c "$work/cli.gz" > "$work/tree-sitter"
+chmod 755 "$work/tree-sitter"
+unpack runtime.tar.gz source/tree-sitter
+unpack typescript.tar.gz source/tree-sitter-typescript
+unpack javascript.tgz source/node_modules/tree-sitter-javascript
+unpack godot-resource.tar.gz source/tree-sitter-godot-resource
+unpack gdscript.tgz source/tree-sitter-gdscript
+for grammar in tree-sitter-typescript tree-sitter-godot-resource; do
+    patch -s -p1 -d "$work/source/$grammar" < "$here/patches/$grammar.patch"
+done
+for grammar in tree-sitter-typescript/typescript tree-sitter-typescript/tsx tree-sitter-godot-resource; do
+    (cd "$work/source/$grammar" && XDG_CACHE_HOME="$work/cache" "$work/tree-sitter" generate --abi 15 --js-runtime bun)
+done
+
+cp -R "$here/patches" "$work/source/patches"
+cut -c 67- "$here/SHA256SUMS" > "$work/files"
+if [ "${2:-}" = --write ]; then
+    while read -r file; do
+        mkdir -p "$here/$(dirname "$file")"
+        cp "$work/source/$file" "$here/$file"
+        chmod 644 "$here/$file"
+    done < "$work/files"
+    (cd "$here" && while read -r file; do shasum -a 256 "$file"; done < "$work/files") > "$work/SHA256SUMS"
+    cp "$work/SHA256SUMS" "$here/SHA256SUMS"
+fi
+(cd "$work/source" && shasum -a 256 --check --quiet "$here/SHA256SUMS")
+sh "$here/verify.sh"
+echo "The pinned origins give the same files"
