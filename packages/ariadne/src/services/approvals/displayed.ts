@@ -38,10 +38,14 @@ const OTHER_BASE = "its base changed";
 const OTHER_KIND = "another kind of decision was about to be signed";
 const NOTHING_SIGNED = "nothing was signed or recorded";
 
-export function displayedSigner(signer: DecisionSigner, shown: ShownDecision): DecisionSigner {
+export function displayedSigner(
+  signer: DecisionSigner,
+  shown: ShownDecision,
+  kept: string = NOTHING_SIGNED,
+): DecisionSigner {
   return {
     sign: async (decision) => {
-      requireUnchanged(shown.decision.id, displayedChange(shown, decision), NOTHING_SIGNED, "after it was shown");
+      requireUnchanged(shown.decision.id, displayedChange(shown, decision), kept, "after it was shown");
       return signer.sign(decision);
     },
     summary: signer.summary,

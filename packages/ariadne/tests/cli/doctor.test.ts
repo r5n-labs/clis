@@ -110,6 +110,7 @@ describe("ari doctor in a healthy repository", () => {
     expect(report.checks.map((check) => check.name)).toEqual([
       "ari on PATH",
       "git on PATH",
+      "agent approvals",
       "configuration",
       "trust",
       "decision signing",
@@ -179,6 +180,7 @@ describe("ari doctor outside a repository", () => {
     expect(report.checks.map((check) => [check.name, check.status])).toEqual([
       ["ari on PATH", "ok"],
       ["git on PATH", "ok"],
+      ["agent approvals", "ok"],
       ["receipts", "ok"],
     ]);
     expect(report.skipped.map((skip) => skip.name)).toEqual([
