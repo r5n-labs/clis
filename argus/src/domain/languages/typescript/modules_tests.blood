@@ -12,7 +12,7 @@ test "ts-references: a relative reference means the file that TypeScript finds f
         let t = std.r#test.TempDir.with_prefix("argus-typescript")?
         defer std.r#test.TempDir.close_quiet(move t)
         let r = recording("typescript-modules")?
-        let paths: Vec<str> = ["index.ts", "a.ts", "src/index.d.ts", "src/a.ts", "src/b.tsx", "src/c.mts", "src/d.cts", "src/e.d.ts", "src/f.d.mts", "src/g.d.cts", "src/h.js.ts", "src/i.ts", "src/i.tsx", "src/i.d.ts", "src/i/index.ts", "src/j/index.tsx", "src/j/k.ts", "src/.l.ts", "src/m..ts", "src/n.o.ts", "src/x.css.ts", "żółw/🦊.ts", "deep/er/file.ts"]
+        let paths: Vec<str> = ["index.ts", "a.ts", "src/index.d.ts", "src/a.ts", "src/b.tsx", "src/c.mts", "src/d.cts", "src/e.d.ts", "src/f.d.mts", "src/g.d.cts", "src/h.js.ts", "src/i.ts", "src/i.tsx", "src/i.d.ts", "src/i/index.ts", "src/j/index.tsx", "src/j/k.ts", "src/.l.ts", "src/.ts", "src/m..ts", "src/n.o.ts", "src/x.css.ts", "żółw/🦊.ts", "deep/er/file.ts"]
         let from: Vec<str> = ["index.ts", "src/a.ts", "src/j/k.ts", "deep/er/file.ts"]
         let heads: Vec<str> = [".", "./", "..", "../", "../..", "../../", "./.", "./..", "./j/..", "./j/../", "./x/../.", ".//", "../src/", "./src/", "../../src/", "../../../", "./żółw/", "..//src//j/../"]
         let names: Vec<str> = ["", "/", "a", "b", "c", "d", "e", "f", "g", "h", "i", "j", "k", "a.js", "b.js", "e.js", "i.js", "i.ts", "i.tsx", "c.mjs", "f.mjs", "d.cjs", "g.cjs", "c.js", "h.js", "a.jsx", "a.js/", "i/", "i/index", "i/index.js", "j/", "index", ".l", ".js", "m.", "m..js", "n.o", "n.o.js", "x.css", "🦊", "🦊.js", "a.ts", "a.d", "missing"]

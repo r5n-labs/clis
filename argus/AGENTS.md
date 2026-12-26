@@ -29,7 +29,7 @@ Sources live under `src/`, in the folders of [docs/blood-layout.md](../docs/bloo
 | `domain/source/` | targets and parsed files (`domain/source-target.ts`), the evidence that languages and frameworks give (`analysis/contracts.ts`, `contexts/SupportingContext.ts`) |
 | `domain/syntax/` | the syntax engine: trees and their navigation, groups of nodes, positions and syntax failures (`syntax/`) |
 | `domain/languages/literals.blood` | the methods whose strings hold a literal, for every language (`analysis/literal-index.ts`) |
-| `domain/languages/typescript/` | targets, symbols and expression labels of TypeScript and TSX files (`languages/typescript/`) |
+| `domain/languages/typescript/` | targets, symbols and expression labels of TypeScript and TSX files, and the references between them (`languages/typescript/`) |
 | `domain/frameworks/test_runners.blood` | the calls of bun:test, vitest and jest (`frameworks/test-runners/`) |
 | `domain/files/` | glob patterns, what a configuration selects, the order of names, a file with its mode (`project-files.ts`) |
 | `domain/verification/` | verdicts, submissions and the verdict template (`verification/schema.ts`, `submission.ts`, `template.ts`) |
@@ -92,9 +92,13 @@ This API is what the TypeScript and GDScript extractors are written against. It 
 ## TypeScript
 
 - `parse_typescript(path, move source)` gives the `SourceFile` with its targets and the `TsModule` with its symbols, or fails `SyntaxNotUnderstood`; `is_typescript_path(path)` says which files it takes. Both values are plain and hold no tree. `symbols.blood` describes the module: scopes, bindings, units, expressions and uses are lists that refer to each other by place.
+- `typescript_project(modules, places, files)` is the index over the files of a project: `modules` is a list of `TsModule`s, `places` says which of them the project holds, in the order of its `SourceFiles`. Hand the same `modules` and `files` to every call. The working tree and the base of a change can share one list, so parse a file that is the same in both once.
+- On that index, `typescript_selection(mut p, modules, target, options)` gives the source of a target with what it rests on, `typescript_usages(mut p, modules, files, target)` the places of the methods that call it, and `typescript_declarations(p, modules, path)` what a file declares outside its functions. Literal usages come from `literal_index(files.files, { file => file.adapter_id == TYPESCRIPT_ID })`. A path that is no file of the project gives none.
+- Keep one index for a whole run: it follows each use and measures each text once, however many targets are selected (`p.followed`, `p.measured` and `p.probed` count that, and the tests hold them).
+- A name is followed by `ts_follow`, step by step with a list of what waits. Never make it recursive: chains of aliases, types and modules can be as long as a source makes them.
 - A test runner is known through `test_call_role`, a fixed set for bun:test, vitest and jest, so nothing is handed to the extraction.
 - `fixtures/typescript-projects.txt` holds the samples: a line `=== <title>` for each project and `--- <path>` for each file. `scripts/reference-typescript.ts` parses them with TypeScript, `shown_tests.blood` writes the same text from Blood. Add a sample for every rule you change and record again.
-- Whoever changes the extraction compares real files too: `ARGUS_TYPESCRIPT_CORPUS=<list> sh argus/scripts/record.sh "$PWD" -k typescript:`, where each line of the list is an absolute path. `ARGUS_TYPESCRIPT_SHOW=<directory>` keeps what Blood gave for each file. Never copy a file of another project into the samples.
+- Whoever changes the extraction compares real files too: `ARGUS_TYPESCRIPT_CORPUS=<list> sh argus/scripts/record.sh "$PWD" -k typescript:`, where each line of the list is an absolute path. `ARGUS_TYPESCRIPT_SHOW=<directory>` keeps what Blood gave for each file. Whoever changes the references compares a whole project with `ARGUS_TYPESCRIPT_PROJECT=<root>` beside it, a list of paths below that root and `-k ts-references:`; `ARGUS_TYPESCRIPT_TARGETS=<count>` says above how many targets each takes one set of options in turn. Never copy a file of another project into the samples.
 
 ## Project files and git
 
@@ -125,7 +129,7 @@ Expected documents, messages, hints and files come from the TypeScript Argus, ne
 
 ## Tests
 
-- Name every test with its area prefix, because the ari checks select areas with `-k`: `config:` for configuration, validation, models and presets, `state:` for JSON spelling, fingerprints, answers, state files, the cache, the lock and run reports, `syntax:` for trees, positions and syntax failures, `typescript:` for what a TypeScript file holds, `literals:` for the methods that write a literal, `project:` for globs, the walk and reading files, `git:` for snapshots, base files and changes, `verification:` for verdicts and captured files.
+- Name every test with its area prefix, because the ari checks select areas with `-k`: `config:` for configuration, validation, models and presets, `state:` for JSON spelling, fingerprints, answers, state files, the cache, the lock and run reports, `syntax:` for trees, positions and syntax failures, `typescript:` for what a TypeScript file holds, `ts-references:` for what its names mean in a project, `literals:` for the methods that write a literal, `project:` for globs, the walk and reading files, `git:` for snapshots, base files and changes, `verification:` for verdicts and captured files.
 - A test that needs a repository runs git under `provide { Child.Fixed(git_test_vars(home)) }`: no settings of the machine, and a fixed author and time, so a commit has the same id in every run. `stand_in_git` puts a script in the place of git.
 - Test services in a `std.r#test.TempDir` under `std.sys.Host`. Never read the real home directory, network or user configuration.
 - To act between two steps of a protocol, or to make a write fail, wrap a std service in a test layer (`Meanwhile`, `Untouched`, `FullDisk`, `LateLink`) instead of adding a seam to the source.

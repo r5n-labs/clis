@@ -118,7 +118,7 @@ priv fn ts_module_at(mut p: TsProject, modules: [TsModule], from: u64, reference
 /// The module that the path without its extension, with the one of the JavaScript it becomes, or of
 /// the folder can mean, `lookup` in ModuleIndex.ts.
 priv fn ts_probe(mut p: TsProject, path: str) -> Option<u64> {
-    if path.starts_with("../") || path.starts_with("/") { return .None }
+    if path.starts_with("../") { return .None }
     let extension = ts_extension(path)
     let stem = path[..path.len() - extension.len()]
     for suffix in ts_substitutions(extension) {
@@ -157,13 +157,13 @@ priv fn ts_directory(path: str) -> str {
     }
 }
 
-/// `posix.extname(path)`.
+/// `posix.extname(path)`, where `..` gives a dot, which no extension of JavaScript is.
 priv fn ts_extension(path: str) -> str {
     let end = path.len()
     while end > 0 && path.byte(end - 1) == '/' { end -= 1 }
     let name = ts_file_name(path[..end].clone())
     match (try name.rfind(".")).ok() {
-        .Some(at) => if at == 0 || name == ".." { "" } else { name[at..].clone() },
+        .Some(at) => if at == 0 { "" } else { name[at..].clone() },
         .None => "",
     }
 }

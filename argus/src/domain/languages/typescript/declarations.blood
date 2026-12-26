@@ -121,7 +121,6 @@ priv fn ts_visit_function(mut x: TsExtraction, s: TsText, n: SyntaxNode, parent:
     let this_owner: Option<u64> = if is_method { x.module.scopes[parent].owner } else { .None }
     let this_boundary = !is_method && kind != "arrow_function"
     let scope = ts_open_scope(mut x.module, TsScope { name: name.clone(), names: 0, parent: .Some(parent), owner: unit, declaration_boundary: true, this_boundary, this_owner })
-    ts_note_scope(mut x, n, scope)
     ts_bind_type_parameters(mut x.module, s, n, scope)
     if unit is .Some(u) {
         x.module.units[u].return_scope = .Some(scope)
@@ -217,6 +216,5 @@ priv fn ts_visit_object(mut x: TsExtraction, s: TsText, n: SyntaxNode, parent: u
     let name = "${x.module.scopes[parent].name}.${x.module.units[unit].name}"
     let scope = ts_open_scope(mut x.module, TsScope { name, names: 0, parent: .Some(parent), owner: .Some(unit) })
     x.module.units[unit].members = .Some(scope)
-    ts_note_scope(mut x, n, scope)
     ts_await(mut x, named_child_nodes(s.tree, n), scope, false)
 }

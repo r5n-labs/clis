@@ -117,6 +117,30 @@ test "typescript: a source that nests a hundred thousand levels deep is extracte
     }
 }
 
+test "typescript: the escapes of a string are replaced as TypeScript replaces them" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("argus-typescript")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let r = recording("typescript-escapes")?
+        let pieces: Vec<str> = ["\\", "\\", "\\\\", "u", "x", "{", "}", "0", "9", "a", "f", "A", "F", "g", "n", "r", "t", "b", "v", "\n", "\r", "\r\n", "\u{2028}", "\u{2029}", "ż", "🦊", "'", "\\uD83E", "\\uDD8A", "\\uD800", "\\uDBFF", "\\uDC00", "\\uDFFF", "\\uE000", "\\uD7FF", "\\u{1f98A}", "\\u{10FFFF}", "\\u{110000}", "\\u{", "\\u{41", "\\u004", "\\x4", "\\xaF", "\\x09"]
+        let texts: Vec<str> = pieces.clone()
+        let seed: u64 = 7
+        for _ in 0..600 {
+            let text = ""
+            seed = seed * 48271 % 2147483647
+            for _ in 0..2 + seed % 5 {
+                seed = seed * 48271 % 2147483647
+                text.push(pieces[seed % pieces.len()])
+            }
+            texts.push(text)
+        }
+        let shown: Vec<str> = []
+        for text in texts { shown.push(js_string(ts_unescaped(text))) }
+        assert_same("texts", answer(mut r, "texts", t.path(), "typescript-escapes", [query_texts(texts)])?, std.text.join(shown, "\n"))
+        close_recording(r)?
+    }
+}
+
 test "typescript: half of an escaped surrogate pair is U+FFFD unless the other half follows" {
     assert ts_unescaped("\\uD83E\\uDD8A") == "🦊" && ts_unescaped("\\uD83E\\\n\\u{DD8A}") == "🦊"
     assert ts_unescaped("a\\uD83Eb") == "a\u{FFFD}b" && ts_unescaped("\\uDD8A") == "\u{FFFD}"

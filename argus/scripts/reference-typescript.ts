@@ -252,6 +252,12 @@ export const typescriptQueries: Record<string, Query> = {
     const adapter = new TypeScriptAdapter();
     return eachCase(input(0) as string[], (path) => adapter.supports(path));
   },
+  "typescript-escapes": async () => {
+    const { literal } = await loadSource("languages/typescript/syntax.ts");
+    return eachCase(input(0) as string[], (text) =>
+      literal({ type: "string", text: `"${text}"`, namedChildren: [] }).toWellFormed(),
+    );
+  },
   "typescript-files": async () => {
     const read = await typescriptReader();
     const answers: string[] = [];
