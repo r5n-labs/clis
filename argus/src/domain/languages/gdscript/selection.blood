@@ -59,7 +59,6 @@ priv fn select_script(mut index: ScriptIndex, files: SourceFiles, target: Source
     let memo = std.mem.replace(mut index.memo, script_memo())
     let s = script_selection(index, owner, options)
     s.is_method = target.group == "methods" || target.group == "tests"
-    choose_script_class(mut s.evidence, owner)
     follow_script_target(mut s, mut memo, index, files, target.name, options.fixtures)
     let selection = selected_script_evidence(mut s, mut memo, index, files, target)
     selection.scope = .Some(if options.depth == .Some(0) { LOCAL_SCRIPT_SCOPE } else { SCRIPT_REFERENCE_SCOPE })

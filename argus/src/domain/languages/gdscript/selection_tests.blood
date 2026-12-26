@@ -193,10 +193,10 @@ priv fn tight_script_projects() -> Vec<ScriptProject> {
     for bytes in 0..SCRIPT_ALLOWANCES { fixtures.push(ReferenceOptions { source_bytes: .Some(bytes), fixtures: true }) }
     let inherited: Vec<(str, str)> = [
         ("t.gd", "extends Base\nvar own = deep\nvar deep = 1\nfunc before_each():\n\town = 2\nfunc test_one():\n\thelp()\n# a\nfunc help():\n\tpass\n# much longer\nfunc help():\n\treturn far()\nfunc far():\n\tpass\n"),
-        ("base.gd", "class_name Base\nvar unused = 1\nvar held = first\nvar first = 2\nfunc setup():\n\theld = 3\n# x\nfunc teardown():\n\tfirst = 1\n"),
+        ("base.gd", "class_name Base\nvar unused = 1\nvar held = first\nvar first = 2\nfunc setup():\n\theld = 3\n# x\nfunc teardown():\n\tfirst = 1\nfunc after_all():\n\tpass\n"),
     ]
     let half = SCRIPT_UNRESOLVED_BYTES / 2 - "\"()\"".len()
-    let notes = "func fits():\n\t${repeated("a", half)}()\n\t${repeated("b", half)}()\nfunc over():\n\t${repeated("a", half)}()\n\t${repeated("c", half + 1)}()\n\td()\n"
+    let notes = "func fits():\n\t${repeated("a", half)}()\n\t${repeated("b", half)}()\nfunc over():\n\t${repeated("a", half)}()\n\t${repeated("c", half + 1)}()\n\td()\nfunc none():\n\t${repeated("e", SCRIPT_UNRESOLVED_BYTES)}()\n"
     [
         ScriptProject { given: GodotSources { sources: [("notes.gd", notes)] }, options: [ReferenceOptions {}] },
         ScriptProject { given: GodotSources { sources: inherited }, options: fixtures },
@@ -208,6 +208,8 @@ priv fn tight_script_projects() -> Vec<ScriptProject> {
 /// Projects that show one rule each that no test of TypeScript pins.
 priv fn written_script_projects() -> Vec<GodotSources> {
     let groups: Vec<Vec<(str, str)>> = [
+        [("x/a.gd", "var v = 1\nfunc f():\n\tpass\n"), ("y/a.gd", "class Inner:\n\tfunc g():\n\t\tmissing()\n"), ("z.gd", "class In:\n\tfunc a():\n\t\tpass\nclass Inner:\n\tfunc b():\n\t\tmissing()\n")],
+        [("test.gd", "const HIDDEN = preload(\"res://hidden.gd\")\nconst EFFECT = preload(\"res://effect.gd\")\nconst BOTH = EFFECT\nfunc setup():\n\tvar HIDDEN = 1\n\tprint(HIDDEN, EFFECT, BOTH)\nfunc test_one(some):\n\tsome.show()\n\tsome.field\n"), ("hidden.gd", "func show():\n\tpass\n"), ("effect.gd", "func show():\n\tpass\nfunc field():\n\tpass\n")],
         [("a.gd", "class_name Outer\n## first\nclass A:\n\tfunc m():\n\t\treturn 1\n## second\nclass A extends Outer.A:\n\tfunc n():\n\t\treturn self.m()\n"), ("b.gd", "func run():\n\treturn Outer.A.new().m()\n")],
         [("a.gd", "var twice: Counter = first()\nvar twice: Counter = second()\nfunc run():\n\ttwice.value()\n"), ("counter.gd", "class_name Counter\nfunc value():\n\treturn 1\nfunc value():\n\treturn other()\nfunc other():\n\treturn 2\n")],
         [("a.gd", "class_name A\nfunc run():\n\tB.go()\n\thelp()\nfunc help():\n\tC.hit()\n"), ("b.gd", "class_name B\nstatic func go():\n\tC.hit()\n"), ("c.gd", "class_name C\nstatic func hit():\n\tD.end()\n"), ("d.gd", "class_name D\nstatic func end():\n\treturn E.none()\n"), ("e.gd", "class_name E\nstatic func none():\n\tpass\n")],
