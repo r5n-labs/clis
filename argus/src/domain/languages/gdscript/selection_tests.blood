@@ -201,12 +201,26 @@ priv fn tight_script_projects() -> Vec<ScriptProject> {
         ("later.gd", "class_name Later\nstatic func none():\n\treturn 1\n"),
         ("one.gd", "func show():\n\treturn 1\n"),
     ]
+    let nearer: Vec<(str, str)> = [
+        ("t1.gd", "func run():\n\tH.touch()\n\tM.run()\n"),
+        ("t2.gd", "func run():\n\tP.go()\n\tM.run()\n"),
+        ("m.gd", "class_name M\nstatic func run():\n\tA.give().friend.hit()\n\tO.direct()\n\tG.give().friend.hit()\n"),
+        ("p.gd", "class_name P\nstatic func go():\n\tQ.give().direct()\n"),
+        ("q.gd", "class_name Q\nstatic func give() -> O:\n\treturn null\n"),
+        ("a.gd", "class_name A\nstatic func give() -> O:\n\treturn null\n"),
+        ("g.gd", "class_name G\nstatic func give() -> H:\n\treturn null\n"),
+        ("o.gd", "class_name O\nvar friend: F\nstatic func direct():\n\tpass\n"),
+        ("h.gd", "class_name H\nvar friend: I\nstatic func touch():\n\tpass\n"),
+        ("f.gd", "class_name F\nfunc hit():\n\tpass\n"),
+        ("i.gd", "class_name I\nfunc hit():\n\tpass\n"),
+    ]
     let coarse: Vec<ReferenceOptions> = []
     for step in 0..SCRIPT_ALLOWANCES / 20 { coarse.push(ReferenceOptions { source_bytes: .Some(step * 20), fixtures: true }) }
     let half = SCRIPT_UNRESOLVED_BYTES / 2 - "\"()\"".len()
     let notes = "func fits():\n\t${repeated("a", half)}()\n\t${repeated("b", half)}()\nfunc over():\n\t${repeated("a", half)}()\n\t${repeated("c", half + 1)}()\n\td()\nfunc none():\n\t${repeated("e", SCRIPT_UNRESOLVED_BYTES)}()\n"
     [
         ScriptProject { given: GodotSources { sources: [("notes.gd", notes)] }, options: [ReferenceOptions {}] },
+        ScriptProject { given: GodotSources { sources: nearer }, options: [ReferenceOptions { depth: .Some(3) }] },
         ScriptProject { given: GodotSources { sources: candidates }, options: coarse },
         ScriptProject { given: GodotSources { sources: inherited }, options: fixtures },
         ScriptProject { given: GodotSources { sources: [("chain.gd", chain)] }, options: few },
