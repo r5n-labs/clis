@@ -134,7 +134,7 @@ A script is followed without running it: what a method calls, what its class inh
 | For | Call |
 |-----|------|
 | `*.gd` | `parse_script_file(path, move source)`: the `SourceFile` with a target for each class, method and test and one for the file, and the symbols of its classes |
-| What a Godot project says about its scripts | `godot_runtime(files, resources, configuration)`, where `resources` is the `resource_index` and `configuration` the text of `project.godot`, `""` without one; `GODOT_CONFIGURATION` names the files that a project must supply for it |
+| What a Godot project says about its scripts | `godot_runtime(files, resources, settings)`, where `resources` is the `resource_index` and `settings` what `godot_settings` read from `project.godot`, `""` without one; `GODOT_CONFIGURATION` names the files that a project must supply for it |
 | Every script of a project | `script_index(files, move symbols, move runtime)`, where `symbols` holds the symbols by path. It keeps what selections share, so it is `mut` from then on |
 | A target with what it leads to | `select_script(mut index, files, target, options)`, `.None` for a target that is no script's |
 | The callers of a method | `script_usages(mut index, files, target)`; the first call follows every method once |
@@ -143,7 +143,7 @@ A script is followed without running it: what a method calls, what its class inh
 | The scenes of a script, for any target | `add_godot_evidence(runtime, files, resources, target.path, mut evidence)`; the runtime is `index.runtime` |
 | A target of the group `translations` | `translation_index(files, included)`; `translation_usages(index, files, usages)` puts the uses that every language found for the message into the order of the project; `add_translation_evidence(index, files, target, usages, mut evidence, shown)`, where `shown` gives the `LiteralEvidence` of one use |
 
-- `godot_runtime` fails `SyntaxNotUnderstood` when `project.godot` does not parse. TypeScript reads that file only when a script is asked for its context, so build the runtime then and not for every project.
+- `godot_settings` never fails: a `project.godot` that does not parse leaves its failure in `failure`. TypeScript reads that file only when a script is asked for its context, so `check_language` raises the failure then, and scenes, resources and modules are reviewed all the same.
 - The expressions of a file are one list in which equal ones share a number. A lookup that comes back to an expression it is still following ends there, and it compares numbers.
 - A selection is made of steps (`ScriptStep`). `follow_script_site` records them with the checks of depth that led to them, and a later selection replays them while the same files are within reach. Whoever adds an effect adds it to `ScriptStep` and applies it in `apply_script_effect`; one that is applied anywhere else is lost in the next selection.
 - `SCRIPT_NESTING_LIMIT` bounds the recursion of the resolver. Every other walk is a loop.
@@ -173,8 +173,9 @@ A review reads the project once, and everything later works on what was read. Th
 
 `scan_project(loaded, base)` gives the project as it is and, with a base revision, as it was, with a target for each file that differs. `review_targets(v)` lists the places of the targets and `build_context(mut b, mut v, at, question, expanded)` makes what a model sees of one, for a `context_question(question, v.current)` that is made once for a run.
 
-- The languages and formats are a closed set. A new one is a member of `SourceKind` in `registry.blood`, and the compiler then names every `match` that has to say something about it: what reads a file, how references are selected, who calls a method. Nothing registers itself, and no other file asks for a language by its name.
+- The languages and formats are a closed set. A new one is a member of `SourceKind` in `registry.blood`, and the compiler then names every `match` that has to say something about it: what reads a file, how references are selected, who calls a method. Nothing registers itself. Beside the registry only `contexts/translations.blood` asks for a language by its name, because TypeScript searches every module for a literal and only the scripts that the configuration includes.
 - Every index lives in `ProjectIndexes` for the whole run. Both versions share `ProjectVersions.modules`, and a base file with the text of the current one is taken from there, so it is parsed once; its references still lead to files of its own version.
+- `build_context` adds evidence in the order of `ContextBuilder.build`: notes, translations, scenes, callers, then the files that the question names. The allowance is shared, so another order leaves out something else.
 - A context goes into the hash that finds a cached answer. Any difference from TypeScript, a note or the order of related files included, asks every question again: run `record.sh "$PWD" -k contexts:` after a change.
 - Go through the targets in their order. What a target rests on is kept until the next one comes (`ContextBuilder.selected` counts), and a context is a value of its own that nobody may change afterwards.
 - `fixtures/context-projects.txt` holds the sample projects, in two versions each; `samples_tests.blood` describes the format. Add a sample for every rule you change. To compare whole projects of this machine as well, name them in a list, `ARGUS_CONTEXT_PROJECTS=<list> sh argus/scripts/record.sh "$PWD" -k contexts:`, where each line is the path of a configuration, a base revision or nothing, the limit of a request and `n` for every n-th target, with tabs between them. Never commit anything of such a project.
