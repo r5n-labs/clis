@@ -409,6 +409,403 @@ export function run(input) {
 ].tail;
 }
 
+=== modules
+--- src/app/main.ts
+// Żółw 🦊
+import { User } from "./models/user.js";
+import * as lib from "./lib";
+import { helper as aliased, deep } from "./lib/";
+import { shared } from "../shared/util.ts";
+import { legacy } from "./legacy.cjs";
+import { fresh } from "./fresh.mjs";
+import { view } from "./view.js";
+import { ambient, type Ambient } from "./ambient";
+import { ambientJs } from "./ambient.js";
+import here, { index } from ".";
+import { up } from "..";
+import { upSlash } from "../";
+import { outside } from "../../../outside";
+import { absolute } from "/src/shared/util";
+import { packaged } from "package";
+import { missing } from "./missing";
+import { loop } from "./cycle-a";
+import { exact } from "./exact.ts";
+import { odd } from "./a/../lib/./index";
+import nothing = require("./equals");
+import { dotted } from "./name.with.dots";
+import { json } from "./data.json";
+import { hidden } from "./.hidden";
+export function run(input: Ambient) {
+  new User("ż").rename("x").describe();
+  lib.helper(); aliased(); deep(); shared(); legacy(); fresh(); view(); ambient(); ambientJs();
+  here(); index(); up(); upSlash(); outside(); absolute(); packaged(); missing(); loop(); exact(); odd();
+  nothing.member(); dotted(); json(); hidden();
+  return input.value;
+}
+export function again() { return run({ value: 1 }) + lib.inner.leaf() + lib["helper"]() + lib.absent(); }
+--- src/app/models/user.ts
+import { Base } from "./base";
+import type { Named } from "./named";
+/** A person. */
+export class User extends Base<Named> implements Named {
+  /** The name. */
+  name = "x"; // trails
+  static count = 0;
+  readonly parent?: User;
+  constructor(first: string, private readonly log: Logger) { super(first); this.name = first; }
+  rename(name: string): User { this.name = name; this.log.write(name); return this.touch(); }
+  touch(): this { User.count++; return this; }
+  override describe() { return super.describe() + this.id() + this.parent.name; }
+  get label(): Label { return this.other.text; }
+  set label(value) { this.touch(); }
+}
+class Logger { write(text: string) { return text; } }
+export type Label = string;
+--- src/app/models/base.ts
+import { Root } from "./root";
+export abstract class Base<T> extends Root {
+  protected item?: T;
+  constructor(readonly first: string) { super(); }
+  describe() { return this.first; }
+  get label(): string { return this.first; }
+  abstract required(): T;
+}
+--- src/app/models/root.ts
+export class Root { id() { return 1; } describe() { return "root"; } }
+--- src/app/models/named.ts
+export interface Named { name: string; describe(): string }
+--- src/app/lib/index.ts
+export * from "./helper";
+export * from "./deep";
+export * as inner from "./inner";
+export { default as fallback } from "./helper";
+--- src/app/lib/helper.ts
+import { deep } from "./deep";
+export function helper() { return deep() + local(); }
+function local() { return "LOCAL"; }
+export default helper;
+--- src/app/lib/deep.ts
+import { leaf } from "./inner";
+export const deep = () => leaf();
+--- src/app/lib/inner.ts
+export { leaf } from "./leaf";
+--- src/app/lib/leaf.ts
+export function leaf() { return "LEAF"; }
+--- src/shared/util.ts
+export function shared() { return "SHARED"; }
+export const absolute = shared;
+--- src/shared/util.ts.ts
+export function shared() { return "WRONG"; }
+--- src/app/legacy.cts
+export function legacy() { return "CTS"; }
+--- src/app/fresh.d.mts
+export declare function fresh(): string;
+--- src/app/view.tsx
+export function view() { return <b>VIEW</b>; }
+--- src/app/ambient.d.ts
+export declare function ambient(): Ambient;
+export interface Ambient { value: number }
+--- src/app/ambient.js.ts
+export function ambientJs() { return "WRONG"; }
+--- src/app/index.ts
+export function index() { return "INDEX"; }
+export default function () { return index(); }
+--- src/index.ts
+export function up() { return "UP"; }
+export { up as upSlash };
+--- src/app/cycle-a.ts
+export * from "./cycle-b";
+export { first } from "./cycle-b";
+--- src/app/cycle-b.ts
+export * from "./cycle-a";
+export { first } from "./cycle-a";
+export const loop = () => first();
+import { first } from "./cycle-a";
+--- src/app/exact.ts
+export const exact = make().value;
+function make() { return { value: () => 1 }; }
+--- src/app/equals.ts
+class Whole { static member() { return "EQUALS"; } }
+export = Whole;
+--- src/app/name.with.dots.ts
+export function dotted() { return "DOTS"; }
+--- src/app/.hidden.ts
+export function hidden() { return "HIDDEN"; }
+=== exports
+--- entry.ts
+import { one, two, both, third, again as fourth, local, unknown } from "./barrel";
+import barrel from "./barrel";
+import other, { default as same } from "./default-class";
+import anonymous from "./default-value";
+import called from "./default-call";
+import * as space from "./barrel";
+import whole = require("./barrel");
+import direct = require("./object-equals");
+export function run() {
+  one(); two(); both(); third(); fourth(); local(); unknown(); barrel();
+  new other().method(); new same().method(); anonymous(); called.x(); space.one(); space.space.one(); space.default();
+  whole.one(); direct.member(); space["one"](); whole.space.nested.one();
+}
+--- barrel.ts
+export * from "./left";
+export * from "./right";
+export * from "./missing";
+export { third, third as again } from "./left";
+export { value as local } from "./right";
+export * as space from "./nested";
+--- nested.ts
+export * as nested from "./left";
+export * from "./left";
+--- left.ts
+export function one() { return "ONE"; }
+export function both() { return "LEFT"; }
+export function third() { return "THIRD"; }
+export { shared as two } from "./common";
+--- right.ts
+export const both = 1;
+export { shared as two } from "./common";
+export const value = () => "VALUE";
+export { value as twice }; export { both as twice };
+--- common.ts
+export function shared() { return "SHARED"; }
+--- default-class.ts
+export default class { method() { return this.inner(); } inner() { return "INNER"; } }
+--- default-value.ts
+const chosen = () => "CHOSEN";
+export default chosen;
+--- default-call.ts
+import { shared } from "./common";
+export default shared();
+--- object-equals.ts
+const object = { member() { return "MEMBER"; } };
+export = object;
+--- twice.ts
+import { twice } from "./right";
+import { cycle } from "./star-cycle";
+export const run = () => [twice(), cycle()];
+--- star-cycle.ts
+export * from "./star-cycle";
+export * from "./twice";
+=== classes
+--- shapes.ts
+import { Remote, type Contract } from "./remote";
+export class Shape<T> extends Remote.Inner<T> implements Contract {
+  static made = new Shape();
+  private cache = Shape.made;
+  handler = () => this.area();
+  area(): number { return super.area() + this.side() + this.cache.area() + this.cache.other.deep; }
+  side(): Side { return this.lookup("a").value; }
+  static of(): Shape<number> { return new this(); }
+  static again() { return Shape.of().side().length + Shape.of().inherited() + new Shape().handler(); }
+  get size() { return this.area(); }
+  set size(value) { this.area(); }
+  ["computed"]() { return 1; }
+}
+class Side { length = 1; }
+class Loop extends Loop { run() { return this.nothing() + super.nothing(); } }
+class First extends Second { a() { return this.b(); } }
+class Second extends First { c() { return this.d(); } }
+class Mixed extends mixin(Shape) { run() { return this.area(); } }
+function mixin(base: unknown): typeof Shape { return Shape; }
+class Anonymous extends (class { hidden() { return "HIDDEN"; } }) { run() { return this.hidden(); } }
+class Unknown extends external.Base { get run() { return this.hidden(); } }
+class Many implements One, Two { both() { return 1; } }
+interface One { both(): number } interface Two extends One { both(): number }
+export function use(shape: Shape<string>, { inner }: Holder, ...rest: Side[]) {
+  const made = new Shape(); let changed = new Shape(); changed = null; let typed: Shape<number> = null; typed = made;
+  const alias = made; const chain = alias.side(); const called = Shape.of; const list = [made];
+  shape.area(); made.area(); changed.area(); typed.area(); alias.area(); chain.length; called().area(); list[0].area();
+  inner.area(); rest.length; (shape as Side).length; shape!.area(); (await shape).area(); (<Side>shape).length; (shape satisfies Side).area();
+  new Shape().area(); new (Shape)().area(); new Shape; Shape(); new use(); new missing(); shape.size; shape["area"](); shape[key](); (() => shape)().area();
+}
+type Holder = { inner: Shape<number> };
+export function outer(this: Shape<number>) { this.area(); const inner = () => this.side(); function own() { this.area(); } return inner() + own(); }
+export const object = { shape: new Shape(), run() { return this.shape.area() + this.other(); }, other: () => object.run(), nested: { run() { return this.missing(); } } };
+function overloaded(a: string): Shape<string>; function overloaded(a: number): Side; function overloaded(a: unknown): Shape<unknown> { return new Shape(); }
+export const results = [overloaded(1).area(), object.shape.area(), object.nested.run()];
+function twice() { return 1; } function twice() { return 2; } export const both = () => twice();
+this.top(); super.top();
+export function recursive(): ReturnType<typeof recursive> { return recursive().next(); }
+export function self(): self { return self().self(); }
+--- remote.ts
+export namespace Remote { export class Inner<T> { area() { return 1; } inherited(): Side { return new Side(); } constructor() { this.area(); } } }
+export class Side { length = 2; }
+export interface Contract { area(): number }
+--- tests.test.ts
+import { test, describe, beforeEach, afterAll } from "vitest";
+import { Shape } from "./shapes";
+let shape: Shape<number>;
+beforeEach(() => { shape = new Shape(); });
+describe("outer", () => {
+  beforeEach(() => { prepare(); });
+  function prepare() { return shape.side(); }
+  test("first", () => { shape.area(); prepare(); });
+  describe("inner", () => {
+    afterAll(() => { shape.of(); });
+    test("second", () => { shape.side(); });
+  });
+  describe("sibling", () => { beforeEach(() => { other(); }); test("third", () => {}); });
+});
+test("top", () => { new Shape().area(); });
+function other() { return Shape.again(); }
+=== allowances
+--- chain0.ts
+import { link1 } from "./chain1";
+export function link0() { return link1(); }
+--- chain1.ts
+import { link2 } from "./chain2";
+/** Link 1 🦊 "quoted" */
+export function link1() { return link2() + "żżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżż"; }
+--- chain2.ts
+import { link3 } from "./chain3";
+/** Link 2 🦊 "quoted" */
+export function link2() { return link3() + "żżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżż"; }
+--- chain3.ts
+import { link4 } from "./chain4";
+/** Link 3 🦊 "quoted" */
+export function link3() { return link4() + "żżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżż"; }
+--- chain4.ts
+import { link5 } from "./chain5";
+/** Link 4 🦊 "quoted" */
+export function link4() { return link5() + "żżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżż"; }
+--- chain5.ts
+export function link5() { return "END"; }
+--- wide.ts
+import { link1 } from "./chain1";
+import { link5 } from "./chain5";
+/** Part 0. */
+function part0() { return "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"; }
+/** Part 1. */
+function part1() { return "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"; }
+/** Part 2. */
+function part2() { return "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"; }
+/** Part 3. */
+function part3() { return "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"; }
+/** Part 4. */
+function part4() { return "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"; }
+/** Part 5. */
+function part5() { return "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"; }
+/** Part 6. */
+function part6() { return "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"; }
+/** Part 7. */
+function part7() { return "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"; }
+/** Part 8. */
+function part8() { return "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"; }
+/** Part 9. */
+function part9() { return "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"; }
+/** Part 10. */
+function part10() { return "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"; }
+/** Part 11. */
+function part11() { return "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"; }
+class Large {
+  field0 = "yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy";
+  field1 = "yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy";
+  field2 = "yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy";
+  field3 = "yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy";
+  field4 = "yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy";
+  field5 = "yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy";
+  small() { return part1(); }
+  other() { return this.small(); }
+}
+export function wide() {
+  link5(); link1(); new Large().small();
+  return [part11(), part10(), part9(), part8(), part7(), part6(), part5(), part4(), part3(), part2(), part1(), part0()];
+}
+--- unknown.ts
+export function unknown() {
+  missing0.membermembermembermembermembermembermembermember0();
+  missing1.membermembermembermembermembermembermembermember1();
+  missing2.membermembermembermembermembermembermembermember2();
+  missing3.membermembermembermembermembermembermembermember3();
+  missing4.membermembermembermembermembermembermembermember4();
+  missing5.membermembermembermembermembermembermembermember5();
+  missing6.membermembermembermembermembermembermembermember6();
+  missing7.membermembermembermembermembermembermembermember7();
+  missing8.membermembermembermembermembermembermembermember8();
+  missing9.membermembermembermembermembermembermembermember9();
+  missing10.membermembermembermembermembermembermembermember10();
+  missing11.membermembermembermembermembermembermembermember11();
+  missing12.membermembermembermembermembermembermembermember12();
+  missing13.membermembermembermembermembermembermembermember13();
+  missing14.membermembermembermembermembermembermembermember14();
+  missing15.membermembermembermembermembermembermembermember15();
+  missing16.membermembermembermembermembermembermembermember16();
+  missing17.membermembermembermembermembermembermembermember17();
+  missing18.membermembermembermembermembermembermembermember18();
+  missing19.membermembermembermembermembermembermembermember19();
+  missing20.membermembermembermembermembermembermembermember20();
+  missing21.membermembermembermembermembermembermembermember21();
+  missing22.membermembermembermembermembermembermembermember22();
+  missing23.membermembermembermembermembermembermembermember23();
+  missing24.membermembermembermembermembermembermembermember24();
+  missing25.membermembermembermembermembermembermembermember25();
+  missing26.membermembermembermembermembermembermembermember26();
+  missing27.membermembermembermembermembermembermembermember27();
+  missing28.membermembermembermembermembermembermembermember28();
+  missing29.membermembermembermembermembermembermembermember29();
+  missing30.membermembermembermembermembermembermembermember30();
+  missing31.membermembermembermembermembermembermembermember31();
+  missing32.membermembermembermembermembermembermembermember32();
+  missing33.membermembermembermembermembermembermembermember33();
+  missing34.membermembermembermembermembermembermembermember34();
+  missing35.membermembermembermembermembermembermembermember35();
+  missing36.membermembermembermembermembermembermembermember36();
+  missing37.membermembermembermembermembermembermembermember37();
+  missing38.membermembermembermembermembermembermembermember38();
+  missing39.membermembermembermembermembermembermembermember39();
+  missing40.membermembermembermembermembermembermembermember40();
+  missing41.membermembermembermembermembermembermembermember41();
+  missing42.membermembermembermembermembermembermembermember42();
+  missing43.membermembermembermembermembermembermembermember43();
+  missing44.membermembermembermembermembermembermembermember44();
+  missing45.membermembermembermembermembermembermembermember45();
+  missing46.membermembermembermembermembermembermembermember46();
+  missing47.membermembermembermembermembermembermembermember47();
+  missing48.membermembermembermembermembermembermembermember48();
+  missing49.membermembermembermembermembermembermembermember49();
+  missing50.membermembermembermembermembermembermembermember50();
+  missing51.membermembermembermembermembermembermembermember51();
+  missing52.membermembermembermembermembermembermembermember52();
+  missing53.membermembermembermembermembermembermembermember53();
+  missing54.membermembermembermembermembermembermembermember54();
+  missing55.membermembermembermembermembermembermembermember55();
+  missing56.membermembermembermembermembermembermembermember56();
+  missing57.membermembermembermembermembermembermembermember57();
+  missing58.membermembermembermembermembermembermembermember58();
+  missing59.membermembermembermembermembermembermembermember59();
+  missing60.membermembermembermembermembermembermembermember60();
+  missing61.membermembermembermembermembermembermembermember61();
+  missing62.membermembermembermembermembermembermembermember62();
+  missing63.membermembermembermembermembermembermembermember63();
+  missing64.membermembermembermembermembermembermembermember64();
+  missing65.membermembermembermembermembermembermembermember65();
+  missing66.membermembermembermembermembermembermembermember66();
+  missing67.membermembermembermembermembermembermembermember67();
+  missing68.membermembermembermembermembermembermembermember68();
+  missing69.membermembermembermembermembermembermembermember69();
+  missing70.membermembermembermembermembermembermembermember70();
+  missing71.membermembermembermembermembermembermembermember71();
+  missing72.membermembermembermembermembermembermembermember72();
+  missing73.membermembermembermembermembermembermembermember73();
+  missing74.membermembermembermembermembermembermembermember74();
+  missing75.membermembermembermembermembermembermembermember75();
+  missing76.membermembermembermembermembermembermembermember76();
+  missing77.membermembermembermembermembermembermembermember77();
+  missing78.membermembermembermembermembermembermembermember78();
+  missing79.membermembermembermembermembermembermembermember79();
+  missing80.membermembermembermembermembermembermembermember80();
+  missing81.membermembermembermembermembermembermembermember81();
+  missing82.membermembermembermembermembermembermembermember82();
+  missing83.membermembermembermembermembermembermembermember83();
+  missing84.membermembermembermembermembermembermembermember84();
+  missing85.membermembermembermembermembermembermembermember85();
+  missing86.membermembermembermembermembermembermembermember86();
+  missing87.membermembermembermembermembermembermembermember87();
+  missing88.membermembermembermembermembermembermembermember88();
+  missing89.membermembermembermembermembermembermembermember89();
+}
+export const short = () => absent();
+export const all = () => [unknown(), short()];
 === typescript 1
 --- math.ts
 /** Adds one. */

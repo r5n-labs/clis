@@ -1,0 +1,188 @@
+namespace argus
+
+priv const TS_FEW_BYTES: u64 = 1500
+
+/// The options of `EVERY_OPTION` in scripts/reference-typescript.ts.
+priv fn ts_every_option() -> Vec<ReferenceOptions> {
+    let out: Vec<ReferenceOptions> = [ReferenceOptions {}]
+    for depth in 0u64..3 {
+        for limit in [false, true] {
+            for fixtures in [false, true] {
+                let source_bytes: Option<u64> = if limit { .Some(TS_FEW_BYTES) } else { .None }
+                out.push(ReferenceOptions { depth: .Some(depth), source_bytes, fixtures })
+            }
+        }
+    }
+    out
+}
+
+/// A project of TypeScript files, without those that do not parse.
+priv struct TsParsed {
+    files: SourceFiles
+    modules: Vec<TsModule>
+}
+
+priv fn ts_parsed(files: [(str, str)]) -> TsParsed needs { NativeTrees } fails { clikit.Fault } {
+    let parsed: Vec<SourceFile> = []
+    let modules: Vec<TsModule> = []
+    for (path, source) in files {
+        let read = try parse_typescript(path, source.clone())
+        match move read {
+            .Ok((file, module)) => {
+                parsed.push(file)
+                modules.push(module)
+            }
+            .Err(e) => if e.tag != "SyntaxNotUnderstood" { fail e },
+        }
+    }
+    TsParsed { files: source_files(move parsed), modules }
+}
+
+/// What the references of a project give for each target, `referenceLines` in
+/// scripts/reference-typescript.ts, as a line with a digest for each. The part named `shown` is
+/// there as a whole.
+priv fn ts_reference_digests(t: TsParsed, sparse: bool, prefix: str, shown: str) -> Vec<str> {
+    let out: Vec<str> = []
+    let p = typescript_project(t.modules, Vec.from_fn(t.modules.len(), { i => i }), t.files)
+    let options = ts_every_option()
+    let turn: u64 = 0
+    for file in t.files.files {
+        out.push("${prefix}declarations ${file.path} ${lines_digest([ts_text_or_null(typescript_declarations(p, t.modules, file.path))])}")
+        for target in file.targets {
+            let lines: Vec<str> = []
+            for number in 0..options.len() {
+                if sparse && number != turn % options.len() { continue }
+                if typescript_selection(mut p, t.modules, target, options[number]) is .Some(s) { lines.push("$number ${ts_selection_line(s)}") }
+            }
+            turn += 1
+            let usages: Vec<str> = []
+            for place in typescript_usages(mut p, t.modules, t.files, target) { usages.push(t.files.files[place.file].targets[place.target].id.clone()) }
+            lines.push("usages ${query_texts(usages)}")
+            out.push("$prefix${target.id} ${lines_digest(lines)}")
+            if target.id == shown { out.append_move(lines) }
+        }
+    }
+    out
+}
+
+priv fn ts_selection_line(s: ReferenceSelection) -> str {
+    let unresolved: Vec<str> = []
+    for entry in s.unresolved.clone() ?? [] { unresolved.push("[${js_string(entry.path)},${query_texts(entry.expressions)}]") }
+    let related: Vec<str> = []
+    for (path, text) in s.related { related.push("[${js_string(path)},${js_string(text)}]") }
+    "[${js_string(s.source)},[${std.text.join(related, ",")}],[${std.text.join(unresolved, ",")}],${ts_text_or_null(s.scope)}]"
+}
+
+test "ts-references: every selection, usage and declaration of the sample projects is what TypeScript gives" {
+    provide { std.sys.Host, NativeTrees.Live, TreeSitter } {
+        let t = std.r#test.TempDir.with_prefix("argus-typescript")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let r = recording("typescript-references")?
+        let samples = ts_samples_path()?
+        let digests: Vec<str> = []
+        for project in ts_samples(samples)? {
+            digests.append_move(ts_reference_digests(ts_parsed(project.files)?, false, "${project.title} ", ""))
+        }
+        assert_same("digests", answer(mut r, "digests", t.path(), "typescript-references", [samples])?, std.text.join(digests, "\n"))
+        close_recording(r)?
+    }
+}
+
+test "ts-references: while recording, the project ARGUS_TYPESCRIPT_PROJECT gives the references of TypeScript" {
+    provide { std.sys.Host, NativeTrees.Live, TreeSitter } {
+        let t = std.r#test.TempDir.with_prefix("argus-typescript")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let root: str = std.sys.Env.var("ARGUS_TYPESCRIPT_PROJECT") ?? ""
+        let r = Recording { path: "", reference: std.sys.Env.var("ARGUS_REFERENCE") ?? "", entries: [] }
+        if root.is_empty() || !is_live(r) { return }
+        let list: str = std.sys.Env.var("ARGUS_TYPESCRIPT_CORPUS") ?? ""
+        let show: str = std.sys.Env.var("ARGUS_TYPESCRIPT_SHOW") ?? ""
+        let most: str = std.sys.Env.var("ARGUS_TYPESCRIPT_TARGETS") ?? "2000"
+        let files: Vec<(str, str)> = []
+        for path in std.sys.Fs.read_text(list)?.trim_end().split("\n") { files.push((path.clone(), std.sys.Fs.read_text("$root/$path")?)) }
+        let parsed = ts_parsed(files)?
+        let targets: u64 = 0
+        for file in parsed.files.files { targets += file.targets.len() }
+        let sparse = targets > std.num.parse_u64(most)?
+        let digests = ts_reference_digests(parsed, sparse, "", show)
+        if !show.is_empty() { std.sys.write_text("$list.shown", std.text.join(digests, "\n"))? }
+        assert_same("digests", answer(mut r, "digests", t.path(), "typescript-reference-corpus", [root, list, most])?, std.text.join(digests, "\n"))
+    }
+}
+
+/// `count` functions that call two others each and a name that leads nowhere, `interconnected` in
+/// typescript-scaling.test.ts.
+priv fn ts_interconnected(count: u64) -> str {
+    let out = ""
+    for i in 0..count { out.push("/** Helper $i. */\nexport function h$i(value: number): number {\n  const scaled = value * 2; // scaled\n  return h${(i + 1) % count}(scaled) + h${(i + 7) % count}(value) + missing$i();\n}\n") }
+    out
+}
+
+test "ts-references: a call is followed and a text is measured once per project, not once per target" {
+    provide { NativeTrees.Live, TreeSitter } {
+        for count in [40u64, 160] {
+            let t = ts_parsed([("chain.ts", ts_interconnected(count))])?
+            let p = typescript_project(t.modules, [0], t.files)
+            let followed: Vec<u64> = []
+            for _ in 0..2 {
+                for target in t.files.files[0].targets {
+                    if target.group != "methods" { continue }
+                    let s = typescript_selection(mut p, t.modules, target, ReferenceOptions { depth: .Some(0) }).get()?
+                    let notes: u64 = 0
+                    for entry in s.unresolved ?? [] { notes += entry.expressions.len() }
+                    assert notes == count && s.source.contains("function h${count - 1}(")
+                    assert typescript_usages(mut p, t.modules, t.files, target).len() == 2
+                }
+                followed.push(p.followed)
+            }
+            assert followed[0] <= 10 * count && followed[1] == followed[0] && p.measured <= 4 * count
+        }
+    }
+}
+
+test "ts-references: no chain of names, aliases, types or modules is too long" {
+    provide { NativeTrees.Live, TreeSitter } {
+        let long: u64 = 100000
+        let names: u64 = 2000
+        let aliases = "const a0 = () => 1;\n"
+        for i in 1..names { aliases.push("const a$i = a${i - 1};\n") }
+        let files: Vec<(str, str)> = [
+            ("aliases.ts", "${aliases}export const run = () => a${names - 1}();"),
+            ("members.ts", "class Node { next: Node; end() {} }\nlet node: Node;\nexport const run = () => node${repeated(".next", long)}.end();"),
+            ("calls.ts", "class Node { next(): Node { return this; } }\nexport const run = (node: Node) => node${repeated(".next()", long)};\nexport const lost = () => gone${repeated(".next()", long)};"),
+        ]
+        for i in 0u64..2000 { files.push(("barrel$i.ts", if i == 1999 { "export const last = () => 1;" } else { "export * from \"./barrel${i + 1}\";" })) }
+        files.push(("entry.ts", "import { last } from \"./barrel0\";\nexport const run = () => last();"))
+        let t = ts_parsed(files)?
+        let p = typescript_project(t.modules, Vec.from_fn(t.modules.len(), { i => i }), t.files)
+        for path in ["aliases.ts", "members.ts", "calls.ts", "entry.ts"] {
+            let at = file_place(t.files, path).get()?
+            for target in t.files.files[at].targets {
+                if target.name != "run" { continue }
+                let s = typescript_selection(mut p, t.modules, target, ReferenceOptions { depth: .Some(1), source_bytes: .Some(100) }).get()?
+                let notes = s.unresolved ?? []
+                for note in notes { assert note.expressions.find_index { e => e.starts_with("Unresolved") }.is_none() }
+            }
+        }
+        let node = t.files.files[1].targets.find_index { target => target.name == "end" }.get()?
+        assert typescript_usages(mut p, t.modules, t.files, t.files.files[1].targets[node]).len() == 1
+    }
+}
+
+test "ts-references: two versions of a project share the modules of their equal files" {
+    provide { NativeTrees.Live, TreeSitter } {
+        let entry = "import { helper } from \"./helper\";\nexport const run = () => helper();"
+        let before = ts_parsed([("entry.ts", entry.clone()), ("helper.ts", "export const helper = () => \"BEFORE\";")])?
+        let after = ts_parsed([("entry.ts", entry), ("helper.ts", "// moved\nexport const helper = () => \"AFTER\";")])?
+        let modules: Vec<TsModule> = [before.modules[0].clone(), before.modules[1].clone(), after.modules[1].clone()]
+        let older = typescript_project(modules, [0, 1], before.files)
+        let newer = typescript_project(modules, [0, 2], after.files)
+        let target = after.files.files[0].targets[0].clone()
+        let old = typescript_selection(mut older, modules, target, ReferenceOptions {}).get()?
+        let new = typescript_selection(mut newer, modules, target, ReferenceOptions {}).get()?
+        assert old.related.len() == 1 && old.related[0].1.contains("BEFORE") && new.related.len() == 1 && new.related[0].1.contains("AFTER")
+        assert typescript_usages(mut newer, modules, after.files, after.files.files[1].targets[0]) == [TargetPlace { file: 0, target: 0 }]
+        assert typescript_selection(mut newer, modules, SourceTarget { path: "gone.ts", ..target.clone() }, ReferenceOptions {}).is_none()
+        assert typescript_declarations(newer, modules, "gone.ts").is_none() && typescript_declarations(newer, modules, "helper.ts") == .Some("")
+    }
+}

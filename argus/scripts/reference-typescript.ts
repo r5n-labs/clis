@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
-import type { SourceFile, SourceTarget } from "../../packages/argus/src/domain/source-target";
+import type { ReferenceOptions, SourceCapabilities } from "../../packages/argus/src/analysis/contracts";
+import type { Project, SourceFile, SourceTarget } from "../../packages/argus/src/domain/source-target";
 import type {
   Binding,
   Expression,
@@ -166,6 +167,55 @@ function projects(): ReadonlyMap<string, readonly (readonly [path: string, sourc
   );
 }
 
+const DEPTHS = [0, 1, 2];
+const FEW_BYTES = 1500;
+const EVERY_OPTION: readonly ReferenceOptions[] = [
+  {},
+  ...DEPTHS.flatMap((depth) =>
+    [undefined, FEW_BYTES].flatMap((sourceBytes) =>
+      [false, true].map((fixtures) => ({ depth, sourceBytes, fixtures })),
+    ),
+  ),
+];
+
+type Files = readonly (readonly [path: string, source: string])[];
+
+async function projectOf(files: Files): Promise<{ parsed: readonly SourceFile[]; context: SourceCapabilities }> {
+  const { TypeScriptAdapter } = await loadSource("languages/typescript/TypeScriptAdapter.ts");
+  const adapter = new TypeScriptAdapter(await conventions());
+  const parsed: SourceFile[] = [];
+  for (const [path, source] of files) {
+    try {
+      parsed.push(await adapter.parse(path, source));
+    } catch (error) {
+      if (!failure(error).includes("SyntaxNotUnderstood")) throw error;
+    }
+  }
+  const project = { files: new Map(parsed.map((file) => [file.path, file])) } as unknown as Project;
+  return { parsed, context: adapter.createContext(project) };
+}
+
+/** What the references of a project give for each target: one option in turn when `sparse`. */
+function* referenceLines({ parsed, context }: Awaited<ReturnType<typeof projectOf>>, sparse: boolean) {
+  let turn = 0;
+  for (const file of parsed) {
+    yield [`declarations ${file.path}`, [JSON.stringify(context.declarations?.(file.path) ?? null)]] as const;
+    for (const target of file.targets) {
+      const lines: string[] = [];
+      for (const [number, options] of EVERY_OPTION.entries()) {
+        if (sparse && number !== turn % EVERY_OPTION.length) continue;
+        const selection = context.references?.select(target, options);
+        const unresolved = selection?.unresolved?.map((entry) => [entry.path, entry.expressions]) ?? null;
+        const related = [...(selection?.related ?? [])];
+        lines.push(`${number} ${JSON.stringify([selection?.source, related, unresolved, selection?.scope])}`);
+      }
+      turn++;
+      lines.push(`usages ${JSON.stringify(context.references?.usages(target).map((usage) => usage.id))}`);
+      yield [target.id, lines] as const;
+    }
+  }
+}
+
 export const typescriptQueries: Record<string, Query> = {
   "literal-usages": async () => {
     const { targetLiteralUsages } = await loadSource("analysis/literal-index.ts");
@@ -217,6 +267,39 @@ export const typescriptQueries: Record<string, Query> = {
       .trimEnd()
       .split("\n"))
       answers.push(`${path} ${digest(await parsedLines(read, path, readFileSync(path, "utf8")))}`);
+    return answers.join("\n");
+  },
+  "typescript-modules": async () => {
+    const { ModuleIndex } = await loadSource("languages/typescript/ModuleIndex.ts");
+    const empty = { units: [], exports: [], stars: [], targets: [] };
+    const index = new ModuleIndex((input(0) as string[]).map((path) => ({ path, scope: {}, ...empty })));
+    const found = (input(1) as [string, string][]).map(
+      ([from, reference]) => index.resolve(index.modules.get(from), reference)?.path ?? null,
+    );
+    const row = Number(inputs[2]);
+    return Array.from({ length: found.length / row }, (_, at) =>
+      JSON.stringify(found.slice(at * row, (at + 1) * row)),
+    ).join("\n");
+  },
+  "typescript-references": async () => {
+    const answers: string[] = [];
+    for (const [title, files] of projects()) {
+      if (inputs[1] !== undefined && title !== inputs[1]) continue;
+      for (const [name, lines] of referenceLines(await projectOf(files), false))
+        answers.push(...(inputs[1] === undefined ? [`${title} ${name} ${digest(lines)}`] : [`# ${name}`, ...lines]));
+    }
+    return answers.join("\n");
+  },
+  "typescript-reference-corpus": async () => {
+    const root = inputs[0] ?? "";
+    const paths = readFileSync(inputs[1] ?? "", "utf8")
+      .trimEnd()
+      .split("\n");
+    const project = await projectOf(paths.map((path) => [path, readFileSync(`${root}/${path}`, "utf8")]));
+    const targets = project.parsed.reduce((count, file) => count + file.targets.length, 0);
+    const answers: string[] = [];
+    for (const [name, lines] of referenceLines(project, targets > Number(inputs[2])))
+      answers.push(`${name} ${digest(lines)}`);
     return answers.join("\n");
   },
 };

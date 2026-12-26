@@ -1,0 +1,53 @@
+namespace argus
+
+/// A project of files that hold nothing.
+priv fn ts_empty_files(paths: [str]) -> TsParsed needs { NativeTrees } fails { clikit.Fault } {
+    let files: Vec<(str, str)> = []
+    for path in paths { files.push((path.clone(), "")) }
+    ts_parsed(files)?
+}
+
+test "ts-references: a relative reference means the file that TypeScript finds for it" {
+    provide { std.sys.Host, NativeTrees.Live, TreeSitter } {
+        let t = std.r#test.TempDir.with_prefix("argus-typescript")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let r = recording("typescript-modules")?
+        let paths: Vec<str> = ["index.ts", "a.ts", "src/index.d.ts", "src/a.ts", "src/b.tsx", "src/c.mts", "src/d.cts", "src/e.d.ts", "src/f.d.mts", "src/g.d.cts", "src/h.js.ts", "src/i.ts", "src/i.tsx", "src/i.d.ts", "src/i/index.ts", "src/j/index.tsx", "src/j/k.ts", "src/.l.ts", "src/m..ts", "src/n.o.ts", "src/x.css.ts", "żółw/🦊.ts", "deep/er/file.ts"]
+        let from: Vec<str> = ["index.ts", "src/a.ts", "src/j/k.ts", "deep/er/file.ts"]
+        let heads: Vec<str> = [".", "./", "..", "../", "../..", "../../", "./.", "./..", "./j/..", "./j/../", "./x/../.", ".//", "../src/", "./src/", "../../src/", "../../../", "./żółw/", "..//src//j/../"]
+        let names: Vec<str> = ["", "/", "a", "b", "c", "d", "e", "f", "g", "h", "i", "j", "k", "a.js", "b.js", "e.js", "i.js", "i.ts", "i.tsx", "c.mjs", "f.mjs", "d.cjs", "g.cjs", "c.js", "h.js", "a.jsx", "a.js/", "i/", "i/index", "i/index.js", "j/", "index", ".l", ".js", "m.", "m..js", "n.o", "n.o.js", "x.css", "🦊", "🦊.js", "a.ts", "a.d", "missing"]
+        let t2 = ts_empty_files(paths)?
+        let p = typescript_project(t2.modules, Vec.from_fn(t2.modules.len(), { i => i }), t2.files)
+        let cases: Vec<str> = []
+        let shown: Vec<str> = []
+        for source in from {
+            let .Some(m) = p.paths.lookup(source) else { continue }
+            let found: Vec<str> = []
+            for head in heads {
+                for name in names {
+                    cases.push("[${js_string(source)},${js_string("$head$name")}]")
+                    found.push(match ts_module_at(mut p, t2.modules, m, "$head$name") {
+                        .Some(at) => js_string(t2.modules[at].path),
+                        .None => "null",
+                    })
+                }
+            }
+            shown.push("[${std.text.join(found, ",")}]")
+        }
+        for reference in ["a", "/a", "src/a", "@scope/a", "", "a/./b"] { assert ts_module_at(mut p, t2.modules, 0, reference).is_none() }
+        assert_same("references", answer(mut r, "references", t.path(), "typescript-modules", [query_texts(paths), "[${std.text.join(cases, ",")}]", "${heads.len() * names.len()}"])?, std.text.join(shown, "\n"))
+        close_recording(r)?
+    }
+}
+
+test "ts-references: a path is looked for once for each directory and reference, found or not" {
+    provide { NativeTrees.Live, TreeSitter } {
+        let t = ts_empty_files(["src/a.ts", "src/b.ts", "src/c.ts", "other/a.ts"])?
+        let p = typescript_project(t.modules, [0, 1, 2, 3], t.files)
+        assert ts_module_at(mut p, t.modules, 0, "./c") == .Some(2) && ts_module_at(mut p, t.modules, 0, "./missing").is_none()
+        let probed = p.probed
+        for m in [1u64, 0, 1] { assert ts_module_at(mut p, t.modules, m, "./c") == .Some(2) && ts_module_at(mut p, t.modules, m, "./missing").is_none() }
+        assert p.probed == probed && p.resolutions.len() == 1
+        assert ts_module_at(mut p, t.modules, 3, "./c").is_none() && p.probed > probed && p.resolutions.len() == 2
+    }
+}
