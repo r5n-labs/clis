@@ -9,6 +9,25 @@ Every deliberate difference between the Blood Ariadne and `packages/ariadne`, wi
 | A failure is drawn with a frame and colours | `error:`, `hint:` and `caused by:` lines on stderr | the house style of the CLIs written in Blood; the JSON document is the same |
 | Every command | `ari` answers `--version` and `--help` and refuses all other words with exit 1 | the commands arrive with later slices; a refusal is better than an answer that is not true |
 
+## Signals and programs
+
+| TypeScript | Blood | Reason |
+|------------|-------|--------|
+| SIGHUP, SIGINT or SIGTERM ends ari by the signal itself when no clean-up is registered, and in the middle of anything | ari notices the signal at its next wait, cleans up and always exits with 129, 130 or 143 | one way out for every command; a shell shows the same code for both |
+| A git command that runs when the signal arrives goes on | it gets SIGTERM, two seconds, then SIGKILL, before ari cleans up | git removes its lock files on SIGTERM, and nothing runs on behind the back of the clean-up |
+| A wait for a lock hears no signal until it is over, up to ten seconds | it ends at once | the wait is the same as any other |
+| `ps`, which tells the start of a process, is looked up in every entry of `PATH` | in the absolute entries only, like git | an entry such as `.` lets a project put a program of its own in the way |
+| The start of ari's own process is asked for once | once for each lock | a call takes about 3 ms on macOS and none on Linux |
+| A process group with the number 0 or 1 in a run file would get the signals | nothing is sent | 0 is ari's own group and 1 every process of the user; no group that ari starts has them |
+
+## Files
+
+| TypeScript | Blood | Reason |
+|------------|-------|--------|
+| `<file> is not valid JSON (JSON Parse error: Expected '}')` | `<file> is not valid JSON (expected str, found Token.End at 1:2 (byte 1))` | the words of the parser differ, and Blood's name the place |
+| `EPERM: operation not permitted`, and the names of rare errors of the system | `EACCES: permission denied`, and the words of the system for a rare error | Blood gives both refusals as one kind |
+| Without `HOME`, the home comes from the account by a call of the system | from the program that knows the accounts (`id -P` or `getent`), and a failure `Ari cannot tell the home directory of this user` when it is missing | Blood has no such call; the directory is the same |
+
 ## Patterns
 
 | TypeScript | Blood | Reason |

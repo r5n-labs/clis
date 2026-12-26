@@ -3,7 +3,7 @@ namespace ariadne
 /// The variables that tell git which repository to use. A command of a contract finds its own.
 priv const LOCATION_VARIABLES: [str; 7] = ["GIT_ALTERNATE_OBJECT_DIRECTORIES", "GIT_COMMON_DIR", "GIT_DIR", "GIT_INDEX_FILE", "GIT_OBJECT_DIRECTORY", "GIT_PREFIX", "GIT_WORK_TREE"]
 
-priv const MS_PER_SECOND: f64 = 1000.0
+priv const SECOND_IN_MS: f64 = 1000.0
 /// The longest time a timer of JavaScript takes.
 priv const MAX_TIMER_MS: f64 = 2147483647.0
 pub const TAIL_LINES: u64 = 60
@@ -38,7 +38,7 @@ priv fn capture_bytes(mut c: Capture, bytes: [u8]) {
 /// session of its own. Nothing that it started runs on when this returns.
 priv fn run_command(command: str, cwd: str, seconds: f64) -> CommandOutcome needs { Programs } fails { clikit.Fault } {
     let started = std.sys.Clock.now()
-    let limit: f64 = if seconds * MS_PER_SECOND < MAX_TIMER_MS { seconds * MS_PER_SECOND } else { MAX_TIMER_MS }
+    let limit: f64 = if seconds * SECOND_IN_MS < MAX_TIMER_MS { seconds * SECOND_IN_MS } else { MAX_TIMER_MS }
     let p = Program { argv: ["sh", "-c", "$MERGE_STDERR_INTO_STDOUT$command", "sh"], cwd: cwd.clone(), vars: without_git_location(), apart: true }
     let child = start_child(p)?
     let pid = child.pid()

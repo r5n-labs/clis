@@ -21,3 +21,20 @@ test "wait: a program that a signal ends cleans up and exits with 128 and its nu
         }
     }
 }
+
+test "wait: the standard input is read to its end, and a signal ends the wait for it" {
+    provide { std.sys.Host, Groups.Live, Interrupts.Unheard } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-input")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let helper = "${package_root()?}/.build/helper"
+        for (sent, most, read) in [(0u64, 9u64, "0"), (5, 9, "5"), (300_000, 1_000_000, "300000")] {
+            let p = Program { argv: [helper.clone(), "read", "$most"], input: .Some(std.text.repeat("x", sent)) }
+            assert decoded(run_program(p)?.stderr.view_of()) == "$read\n"
+        }
+        assert decoded(run_program(Program { argv: [helper.clone(), "read", "10"], input: .Some(std.text.repeat("x", 300_000)) })?.stderr.view_of()).len() < 7
+        start_background(t.path(), "reader", ["sh", "-c", "mkfifo \"$$0\"; exec 3<>\"$$0\"; exec \"$$1\" read 9 \"$$0.mark\" <&3", std.path.join(t.path(), "pipe"), helper.clone()], [])?
+        assert appears(std.path.join(t.path(), "pipe.mark"), LOOKS_FOR_FILE)
+        signal_background(t.path(), "reader", std.os.SIGINT)?
+        assert background_exit(t.path(), "reader")? == 130
+    }
+}
