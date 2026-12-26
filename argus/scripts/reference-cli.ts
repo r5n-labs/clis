@@ -12,7 +12,7 @@ import {
 } from "node:fs";
 import { hostname } from "node:os";
 import { dirname, join } from "node:path";
-import { checkout, input, plain, type Query, tree } from "./reference-kit";
+import { checkout, input, load, plain, type Query, tree } from "./reference-kit";
 import { transcript } from "./reference-terminal";
 
 type Step = [action: string, subject: string, text?: string];
@@ -143,6 +143,16 @@ const preparations: Record<string, (path: string, text: string) => void> = {
 };
 
 export const cliQueries: Record<string, Query> = {
+  "cli-close-words": async () => {
+    const { closeMatches, didYouMean } = await load("packages/core/src/util/did-you-mean.ts");
+    const candidates: string[] = input(1);
+    return (input(0) as string[])
+      .map((word) => {
+        const matches: string[] = closeMatches(word, candidates);
+        return `${word} ${JSON.stringify(matches)} ${didYouMean(matches)}`;
+      })
+      .join("\n");
+  },
   "cli-course": async () => {
     const { exact = false, steps } = input(0) as Course;
     const lines: string[] = [];

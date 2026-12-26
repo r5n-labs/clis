@@ -1,7 +1,5 @@
 namespace argus
 
-priv const USAGE_EXIT: u8 = 2
-
 /// What a command gets from the shell.
 priv struct Call {
     command: CommandSpec

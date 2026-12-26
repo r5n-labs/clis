@@ -29,18 +29,15 @@ priv fn close_matches(word: str, candidates: [str]) -> Vec<str> {
     out
 }
 
-/// How many characters have to be added, removed or replaced to make `b` of `a`.
+/// How many UTF-16 code units have to be added, removed or replaced to make `b` of `a`.
 priv fn edit_distance(a: str, b: str) -> u64 {
-    let target: Vec<u32> = []
-    for c: u32 in b.chars() {
-        target.push(c)
-    }
+    let target = code_units(b)
     let row: Vec<u64> = []
     for i in 0..target.len() + 1 {
         row.push(i)
     }
     let line: u64 = 0
-    for c: u32 in a.chars() {
+    for c in code_units(a) {
         line += 1
         let diagonal = row[0]
         row[0] = line

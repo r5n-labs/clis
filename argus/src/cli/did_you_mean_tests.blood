@@ -1,0 +1,20 @@
+namespace argus
+
+test "cli: the names that are close to a word are those of cli-core, in its order" {
+    provide { std.sys.Host } {
+        let r = recording("cli-close-words")?
+        let names: Vec<str> = ["run", "runs", "rune", "runner", "report", "reports", "init", "config", "concurrency", "interactive", "include-verified", "follow-up-limit", "größe", "a", "ab", "ba", "😀😃😄"]
+        let words: Vec<str> = [
+            "", "r", "ru", "run", "runs", "rnu", "urn", "xrun", "runx", "re", "rep", "reprot", "eport", "xxreport", "x", "b", "c", "con", "cofnig", "gifnoc", "cocurrncyy", "cncrrncy", "concurrencies", "ineractvee", "nteractve", "intractv",
+            "include", "nclude-verifed", "incldeverfied", "folow-up-lim", "followuplimit", "follow-limit", "limit", "GRÖSSE", "grösse", "größ", "gr", "ru😀", "r😀n", "ru😀n😀", "😀", "😁😂", "😀😃😅", "😃😄", "𝕏😃😄", "A", "aab", "abba",
+        ]
+        let expected = answer(mut r, "close words", "/", "cli-close-words", [query_texts(words), query_texts(names)])?
+        let lines: Vec<str> = []
+        for word in words {
+            let matches = close_matches(word, names)
+            lines.push("$word ${query_texts(matches)} ${did_you_mean(matches)}")
+        }
+        assert_same("close words", expected, joined(lines, "\n"))
+        close_recording(r)?
+    }
+}

@@ -46,10 +46,22 @@ priv fn char_at(s: str, at: u64) -> (u32, u64) {
 
 priv const SUPPLEMENTARY: u32 = 0x10000
 priv const HIGH_SURROGATE_BASE: u32 = 0xD800
+priv const LOW_SURROGATE_BASE: u32 = 0xDC00
+priv const LOW_SURROGATE_BITS: u32 = 0x3FF
 
 /// The first UTF-16 code unit of the code point `c`.
 priv fn first_code_unit(c: u32) -> u32 {
     if c < SUPPLEMENTARY { c } else { HIGH_SURROGATE_BASE + ((c - SUPPLEMENTARY) >> 10) }
+}
+
+/// The UTF-16 code units of `text`.
+priv fn code_units(text: str) -> Vec<u32> {
+    let units: Vec<u32> = []
+    for c: u32 in text.chars() {
+        units.push(first_code_unit(c))
+        if c >= SUPPLEMENTARY { units.push(LOW_SURROGATE_BASE + (c & LOW_SURROGATE_BITS)) }
+    }
+    units
 }
 
 /// The order of `a` and `b` by UTF-16 code units, the order of JavaScript's `<` and `sort()`.
