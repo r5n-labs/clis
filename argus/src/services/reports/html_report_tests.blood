@@ -83,7 +83,7 @@ test "viewer: every page has a nonce of its own, in its policy and on its script
         let nonces: Vec<str> = []
         for name in ["one.html", "two.html"] {
             let path = std.path.join(t.path(), name)
-            write_html_report(varied_report(), path)?
+            let _ = write_html_report(varied_report(), path)?
             let page = std.sys.Fs.read_text(path)?
             let from = page.find("'nonce-")? + "'nonce-".len()
             let nonce: str = page[from..from + 36].clone()
@@ -105,5 +105,22 @@ test "viewer: a directory that cannot be written is named with its cause" {
         let failed = refused(try write_html_report(varied_report(), path))
         change_mode(locked, 0o700)?
         assert failed.message == "Cannot create report: $path" && failed.hint == HTML_REPORT_HINT && failed.causes.len() == 1
+    }
+}
+
+test "viewer: a long page reaches its file whole and in pieces" {
+    provide { std.sys.Host, FileMode.Live } {
+        let t = std.r#test.TempDir.with_prefix("argus-long")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let plan = varied_plan()
+        for i in 0..4 { plan.contexts[i].source = "<$i żółć>\n".repeat(80000) }
+        let r = report_data(plan, 7, REPORT_TIME)
+        let path = std.path.join(t.path(), "long.html")
+        let count = provide { std.sys.Random.Fixed } { write_html_report(r, path)? }
+        let nonce = provide { std.sys.Random.Fixed } { std.Uuid.v4()? }
+        let page = ""
+        emit_viewer_page(r, "$nonce", VIEWER_SCRIPT, VIEWER_STYLE) { piece => page.push(piece) }
+        assert std.sys.Fs.read_text(path)? == page
+        assert count.writes > 3 && count.longest < page.len() / 3
     }
 }

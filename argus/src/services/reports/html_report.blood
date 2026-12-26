@@ -8,24 +8,30 @@ priv fn html_report_path(state_dir: str, now: std.time.Timestamp) -> str {
 }
 
 /// Writes the page that shows `r` to a new file at the absolute `path`, `writeHtml` in
-/// commands/report/shared.ts.
-priv fn write_html_report(r: Report, path: str) needs { std.sys.Fs, std.sys.Random } fails { clikit.Fault } {
+/// commands/report/shared.ts, and says in how many pieces.
+priv fn write_html_report(r: Report, path: str) -> Written needs { std.sys.Fs, std.sys.Random } fails { clikit.Fault } {
     let failure = fault("Cannot create report: $path", HTML_REPORT_HINT)
     let nonce = std.Uuid.v4() catch { _ => fail fault_because(failure.message, failure.hint, "No random bytes for the page") }
     make_state_dirs(parent_dir(path)) catch { e => fail io_fault(failure.message, failure.hint, e) }
     let .Some(fd) = open_new_file(path, failure)? else { fail fault_because(failure.message, failure.hint, "$path: file already exists") }
-    let written = try write_viewer_page(fd, r, "$nonce")
+    let count = Written {}
+    let written = try write_viewer_page(fd, r, "$nonce", mut count)
     finish_new_file(path, move fd, move written, failure)?
+    count
 }
 
-priv fn write_viewer_page(fd: std.os.Fd, r: Report, nonce: str) needs { std.sys.Fs } fails { std.sys.IoError } {
+priv fn write_viewer_page(fd: std.os.Fd, r: Report, nonce: str, mut count: Written) needs { std.sys.Fs } fails { std.sys.IoError } {
     let pending = std.bytes.Bytes.new()
     emit_viewer_page(r, nonce, VIEWER_SCRIPT, VIEWER_STYLE) { piece =>
         pending.push_str(piece)
-        if pending.len() >= FILE_FLUSH_LENGTH {
-            std.sys.Fs.write_all(fd, pending)?
-            pending.clear()
-        }
+        if pending.len() >= FILE_FLUSH_LENGTH { flush_new_file(fd, mut pending, mut count)? }
     }?
+    flush_new_file(fd, mut pending, mut count)?
+}
+
+priv fn flush_new_file(fd: std.os.Fd, mut pending: std.bytes.Bytes, mut count: Written) needs { std.sys.Fs } fails { std.sys.IoError } {
     std.sys.Fs.write_all(fd, pending)?
+    count.writes += 1
+    count.longest = std.num.max(count.longest, pending.len())
+    pending.clear()
 }
