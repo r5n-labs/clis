@@ -1,0 +1,287 @@
+namespace ariadne
+
+/// What makes a token of a local entry worth finding, `EchoToken` of local-echo.ts.
+@derive(Copy, std.Eq, std.Show)
+priv enum EchoToken {
+    Email,
+    IpAddress,
+    Host,
+    Url,
+    Key,
+}
+
+priv const ECHO_TOKENS: [(str, EchoToken); 5] = [("email", .Email), ("ip-address", .IpAddress), ("host", .Host), ("url", .Url), ("key", .Key)]
+
+/// A word of a local entry that names one thing, such as a host or a key, in lower case.
+@derive(std.Eq, std.Show)
+priv struct DistinctiveToken {
+    kind: EchoToken
+    value: str
+}
+
+priv const URL_TEXT_PATTERN: str = "[a-z][a-z0-9+.-]*:\\/\\/[^\\s<>\"'`]+"
+priv const HOST_PATTERN: str = r"(?<![a-z0-9_.-])[a-z0-9_-]+(?:\.[a-z0-9_-]+)+(?![a-z0-9_-]|\.[a-z0-9])"
+priv const HOST_WITH_PATH_PATTERN: str = r"(?<![a-z0-9_.@/-])((?:[a-z0-9-]+\.)+[a-z]{2,})((?:\/[a-z0-9._~%!$&'*+,;=:@-]*[a-z0-9_~%$&*+=@-])+)"
+priv const MIN_KEY_BYTES: u64 = 20
+priv const MIN_HEX_KEY_BYTES: u64 = 16
+priv const MIN_PUBLIC_LABELS: u64 = 3
+priv const MIN_NAME_LABELS: u64 = 2
+priv const WORLD_WIDE_WEB: str = "www."
+priv const FILE_EXTENSIONS: [str; 29] = [
+    "ts", "tsx", "js", "jsx", "mjs", "cjs", "mts", "cts", "json", "jsonc", "md", "mdx", "yml", "yaml", "toml", "lock",
+    "txt", "sh", "py", "rs", "go", "rb", "css", "scss", "html", "svg", "png", "jpg", "gif",
+]
+priv const PUBLIC_SUFFIXES: [str; 30] = [
+    "com", "net", "org", "edu", "gov", "io", "dev", "app", "cloud", "ai", "co", "me", "info", "biz", "xyz", "tech",
+    "site", "online", "uk", "de", "fr", "nl", "eu", "us", "ca", "au", "pl", "ch", "se", "jp",
+]
+/// The names that code calls its objects by: `config.server.dev` is no host.
+priv const CODE_RECEIVERS: [str; 27] = [
+    "this", "self", "super", "window", "document", "globalthis", "navigator", "ctx", "context", "config", "cfg",
+    "settings", "options", "opts", "props", "state", "req", "res", "request", "response", "process", "module",
+    "exports", "env", "user", "err", "error",
+]
+
+/// The patterns that find the tokens of a local entry.
+priv struct EchoPatterns {
+    emails: JsPattern
+    ipv4: JsPattern
+    urls: JsPattern
+    hosts: JsPattern
+    hosts_with_path: JsPattern
+}
+
+priv fn echo_patterns() -> EchoPatterns {
+    EchoPatterns {
+        emails: js_pattern(EMAIL_PATTERN, "g"),
+        ipv4: js_pattern(IPV4_PATTERN, "g"),
+        urls: js_pattern(URL_TEXT_PATTERN, "g"),
+        hosts: js_pattern(HOST_PATTERN, "g"),
+        hosts_with_path: js_pattern(HOST_WITH_PATH_PATTERN, "g"),
+    }
+}
+
+/// `js_matches` for a pattern that cannot match across a line break and does not look at one: when the
+/// search in the whole text gives up, it goes on line by line. It fails when a single line is too much.
+priv fn matches_by_line(p: JsPattern, text: str) -> Vec<JsMatch> fails { PatternStopped } {
+    let whole = try js_matches(p, text)
+    if whole is .Ok(found) { return found.clone() }
+    let out: Vec<JsMatch> = []
+    let offset: u64 = 0
+    for line in text.split("\n") {
+        for m in js_matches(p, line)? {
+            let moved: Vec<Option<(u64, u64)>> = []
+            for span in m.spans { moved.push(match span { .Some(own) => .Some((own.0 + offset, own.1 + offset)), .None => .None }) }
+            out.push(JsMatch { spans: moved })
+        }
+        offset += line.len() + 1
+    }
+    out
+}
+
+/// `distinctiveTokens` of local-echo.ts: the addresses, hosts, URLs and keys in `text`, each once.
+priv fn distinctive_tokens(p: EchoPatterns, text: str) -> Vec<DistinctiveToken> fails { PatternStopped } {
+    let plain = folded_line(text)
+    let lower = lower_in_place(plain).text
+    let found: Vec<DistinctiveToken> = []
+    for m in matches_by_line(p.emails, lower)? { found.push(DistinctiveToken { kind: .Email, value: matched_text(m, lower) }) }
+    for m in matches_by_line(p.ipv4, lower)? {
+        let address = matched_text(m, lower)
+        if !address.starts_with("127.") && address != "0.0.0.0" { found.push(DistinctiveToken { kind: .IpAddress, value: address }) }
+    }
+    for span in ipv6_spans(lower) {
+        let address = lower[span.start..span.end].clone()
+        if address != "::" && address != "::1" { found.push(DistinctiveToken { kind: .IpAddress, value: address }) }
+    }
+    for m in matches_by_line(p.urls, lower)? { found.append_move(url_tokens(matched_text(m, lower))) }
+    for m in matches_by_line(p.hosts_with_path, lower)? {
+        let host: str = group_text(m, lower, 1) ?? ""
+        let path: str = group_text(m, lower, 2) ?? ""
+        if has_named_path(host, path) { found.push(DistinctiveToken { kind: .Url, value: "${without_www(host)}$path" }) }
+    }
+    for m in matches_by_line(p.hosts, lower)? {
+        let start = whole_span(m).0
+        let before: view str = lower[..start]
+        let host = without_service_labels(matched_text(m, lower))
+        if is_distinctive_host(host, before.ends_with("//") || before.ends_with("@")) { found.push(DistinctiveToken { kind: .Host, value: host }) }
+    }
+    found.append_move(key_tokens(plain, lower))
+    let seen: Set<str> = Set.new()
+    let out: Vec<DistinctiveToken> = []
+    for token in found { if seen.insert(token.value.clone()) { out.push(token.clone()) } }
+    out
+}
+
+priv fn matched_text(m: JsMatch, text: str) -> str {
+    group_text(m, text, 0) ?? ""
+}
+
+/// The keys in a text: runs of hexadecimal digits, and runs of the letters of base64 or their parts
+/// that hold capitals, small letters and digits.
+priv fn key_tokens(plain: str, lower: str) -> Vec<DistinctiveToken> {
+    let out: Vec<DistinctiveToken> = []
+    for run in byte_runs(lower, MIN_HEX_KEY_BYTES, { b => is_lower_letter(b) || is_digit(b) }) {
+        if is_lower_hex(run) && has_digit(run) && has_letter(run) { out.push(DistinctiveToken { kind: .Key, value: run.clone() }) }
+    }
+    for run in byte_runs(plain, MIN_KEY_BYTES, { b => is_letter(b) || is_digit(b) || is_key_joint(b) }) {
+        let parts: Vec<str> = [run.clone()]
+        parts.append_move(byte_runs(run, MIN_KEY_BYTES, { b => !is_key_joint(b) }))
+        for part in parts {
+            if is_mixed_key(part) { out.push(DistinctiveToken { kind: .Key, value: std.text.ascii_lower_str(part) }) }
+        }
+    }
+    out
+}
+
+priv fn is_key_joint(b: u8) -> bool {
+    b == '+' || b == '/' || b == '_' || b == '-'
+}
+
+priv fn is_mixed_key(text: str) -> bool {
+    let (capital, small, digit) = (false, false, false)
+    for i in 0..text.len() {
+        let b = text.byte(i)
+        capital = capital || (b >= 'A' && b <= 'Z')
+        small = small || is_lower_letter(b)
+        digit = digit || is_digit(b)
+    }
+    capital && small && digit
+}
+
+/// The runs of at least `least` bytes of `text` for which `belongs` holds, as long as they can be. It
+/// holds for no byte of a character outside ASCII.
+priv fn byte_runs(text: str, least: u64, belongs: u8 -> bool) -> Vec<str> {
+    let out: Vec<str> = []
+    let start: u64 = 0
+    for at in 0..text.len() + 1 {
+        if at < text.len() && belongs(text.byte(at)) { continue }
+        if at >= start + least { out.push(text[start..at].clone()) }
+        start = at + 1
+    }
+    out
+}
+
+/// `urlTokens`: a URL that says more than the name of its host, and the same without its scheme,
+/// its query and `www.`.
+priv fn url_tokens(raw: str) -> Vec<DistinctiveToken> {
+    let end = raw.len()
+    while end > 0 && ends_a_sentence(raw.byte(end - 1)) { end -= 1 }
+    let value = raw[..end].clone()
+    let rest = value[(value.find("://") ?? 0) + 3..].clone()
+    let cut: u64 = 0
+    while cut < rest.len() && !ends_an_authority(rest.byte(cut)) { cut += 1 }
+    let authority = rest[..cut].clone()
+    let path = rest[cut..].clone()
+    let address = behind_last(authority, "@")
+    let host = without_port(address)
+    let port = host.len() < address.len()
+    if !authority.contains("@") && !port && is_only_slashes(path) { return [] }
+    if is_reserved_host(host) || is_loopback_address(host) { return [] }
+    let route = without_query(path)
+    let out: Vec<DistinctiveToken> = [DistinctiveToken { kind: .Url, value: move value }]
+    if port || !route.is_empty() { out.push(DistinctiveToken { kind: .Url, value: "${without_www(address)}$route" }) }
+    out
+}
+
+/// `/[.,;:)\]]/`.
+priv fn ends_a_sentence(b: u8) -> bool {
+    match b {
+        '.' | ',' | ';' | ':' | ')' | ']' => true,
+        _ => false,
+    }
+}
+
+priv fn ends_an_authority(b: u8) -> bool {
+    b == '/' || b == '?' || b == '#'
+}
+
+priv fn is_only_slashes(path: str) -> bool {
+    for i in 0..path.len() { if path.byte(i) != '/' { return false } }
+    true
+}
+
+/// What stands behind the last `sign` of `text`, or all of it.
+priv fn behind_last(text: str, sign: str) -> str {
+    let parts = text.split(sign)
+    parts[parts.len() - 1].clone()
+}
+
+/// `address.replace(/:\d+$/, "")`.
+priv fn without_port(address: str) -> str {
+    let digits = address.len()
+    while digits > 0 && is_digit(address.byte(digits - 1)) { digits -= 1 }
+    let port = digits < address.len() && digits > 0 && address.byte(digits - 1) == ':'
+    address[..if port { digits - 1 } else { address.len() }].clone()
+}
+
+/// `path` without its query, its fragment and the slashes at its end.
+priv fn without_query(path: str) -> str {
+    let end: u64 = 0
+    while end < path.len() && path.byte(end) != '?' && path.byte(end) != '#' { end += 1 }
+    while end > 0 && path.byte(end - 1) == '/' { end -= 1 }
+    path[..end].clone()
+}
+
+/// `address` without `www.`, when a name of several parts is left.
+priv fn without_www(address: str) -> str {
+    if !address.starts_with(WORLD_WIDE_WEB) { return address.clone() }
+    let shorter = address[WORLD_WIDE_WEB.len()..].clone()
+    if shorter.contains(".") { shorter } else { address.clone() }
+}
+
+/// `pathHost`: whether `host` in front of `path` is a host and not a directory or a member in code.
+priv fn has_named_path(host: str, path: str) -> bool {
+    if !is_host_name(host) || is_reserved_host(host) || is_member_chain(host) { return false }
+    if is_one_of(last_label(host), PUBLIC_SUFFIXES) || is_internal_host(host) { return true }
+    host.contains("-") || has_digit(host) || has_lower_letter(path)
+}
+
+priv fn has_lower_letter(text: str) -> bool {
+    for i in 0..text.len() { if is_lower_letter(text.byte(i)) { return true } }
+    false
+}
+
+/// `host` without the names of services at its start, such as `_tcp`.
+priv fn without_service_labels(host: str) -> str {
+    let from: u64 = 0
+    while host[from..].starts_with("_") {
+        while from < host.len() && host.byte(from) != '.' { from += 1 }
+        if from < host.len() { from += 1 }
+    }
+    host[from..].clone()
+}
+
+/// `distinctiveHost`. `located` says that `//` or `@` stands before the name.
+priv fn is_distinctive_host(host: str, located: bool) -> bool {
+    if !is_host_name(host) || is_reserved_host(host) { return false }
+    if !located && is_member_chain(host) { return false }
+    if is_internal_host(host) { return true }
+    if host.split(".").len() < MIN_PUBLIC_LABELS { return false }
+    host.contains("-") || has_digit(host) || is_one_of(last_label(host), PUBLIC_SUFFIXES)
+}
+
+/// `memberChain`: whether `host` is how code names a member, such as `config.server.dev`.
+priv fn is_member_chain(host: str) -> bool {
+    if !is_one_of(host.split(".")[0], CODE_RECEIVERS) { return false }
+    !is_internal_host(host) || host.ends_with(".local")
+}
+
+priv fn is_internal_host(host: str) -> bool {
+    INTERNAL_HOST_SUFFIXES.any { suffix => host.ends_with(".$suffix") }
+}
+
+/// `hostShaped`: whether `host` has the form of a name of a host and is not the name of a file.
+priv fn is_host_name(host: str) -> bool {
+    let labels = host.split(".")
+    let last = last_label(host)
+    if labels.len() < MIN_NAME_LABELS || last.len() < 2 || !is_lower_word(last) || is_one_of(last, FILE_EXTENSIONS) { return false }
+    !labels.any({ label => label.is_empty() || label.contains("_") })
+}
+
+priv fn is_reserved_host(host: str) -> bool {
+    is_one_of(last_label(host), RESERVED_TOP_LEVELS) || RESERVED_DOMAINS.any({ name => host == name || host.ends_with(".$name") })
+}
+
+priv fn is_loopback_address(host: str) -> bool {
+    host.starts_with("127.") || host == "0.0.0.0" || host == "[::1]"
+}

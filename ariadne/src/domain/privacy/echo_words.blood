@@ -1,0 +1,152 @@
+namespace ariadne
+
+/// How many words in a row make a repetition of a local entry.
+priv const LOCAL_RUN_WORDS: u64 = 8
+
+/// A word of a text, in lower case, and where it stands in bytes.
+@derive(std.Eq, std.Show)
+priv struct EchoWord {
+    word: str
+    span: TextSpan
+}
+
+/// A text in lower case. `shifts` holds, for each character whose lower case takes another number of
+/// bytes, where the text goes on behind it: in `text` and in the one it was made from.
+priv struct LoweredText {
+    text: str
+    shifts: Vec<(u64, u64)>
+}
+
+/// A place in a text in bytes and in UTF-16 units.
+@derive(Copy, std.Eq, std.Show)
+priv struct UnitPlace {
+    at: u64
+    units: u64
+}
+
+/// `lowerKeepingLength` of local-echo.ts: the lower case of each character of `text` by itself, but for
+/// the one whose lower case has two, U+0130.
+priv fn lower_in_place(text: str) -> LoweredText {
+    if is_ascii(text) { return LoweredText { text: std.text.ascii_lower_str(text), shifts: [] } }
+    let out = std.text.with_capacity(text.len())
+    let shifts: Vec<(u64, u64)> = []
+    let at: u64 = 0
+    while at < text.len() {
+        let (c, width) = char_at(text, at)
+        let before = out.len()
+        out.push_scalar(if c == DOTTED_CAPITAL_I { c } else { moved_by_runs(LOWER_RUNS, c) })
+        at += width
+        if out.len() - before != width { shifts.push((out.len(), at)) }
+    }
+    LoweredText { text: move out, shifts }
+}
+
+/// Where the place `at` of `lower` stands in the text that it was made from.
+priv fn place_before_lowering(lower: LoweredText, at: u64) -> u64 {
+    let low: u64 = 0
+    let high = lower.shifts.len()
+    while low < high {
+        let middle = (low + high) / 2
+        if lower.shifts[middle].0 <= at { low = middle + 1 } else { high = middle }
+    }
+    if low == 0 { return at }
+    let (here, there) = lower.shifts[low - 1]
+    there + (at - here)
+}
+
+priv fn span_before_lowering(lower: LoweredText, span: TextSpan) -> TextSpan {
+    TextSpan { start: place_before_lowering(lower, span.start), end: place_before_lowering(lower, span.end) }
+}
+
+/// The runs of letters and digits in `text`, `/[\p{L}\p{N}]+/gu`.
+priv fn words_in(text: str) -> Vec<EchoWord> {
+    let out: Vec<EchoWord> = []
+    let start: u64 = 0
+    let at: u64 = 0
+    while at < text.len() {
+        let (c, width) = char_at(text, at)
+        if !is_word_character(c) {
+            if at > start { out.push(word_at(text, start, at)) }
+            start = at + width
+        }
+        at += width
+    }
+    if at > start { out.push(word_at(text, start, at)) }
+    out
+}
+
+priv fn is_word_character(c: u32) -> bool {
+    if c < ASCII_END.to_u32() { return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') }
+    in_ranges(CLASS_L, c) || in_ranges(CLASS_N, c)
+}
+
+priv fn word_at(text: str, start: u64, end: u64) -> EchoWord {
+    let word = text[start..end].clone()
+    EchoWord { word: js_lower(word), span: TextSpan { start, end } }
+}
+
+/// `wordsOf` of local-echo.ts: the words of `text` when look-alikes and hidden characters are gone.
+priv fn words_of(text: str) -> Vec<str> {
+    let out: Vec<str> = []
+    for word in words_in(folded_line(text)) { out.push(word.word.clone()) }
+    out
+}
+
+/// The words of `plain`, a text that `folded_line` gave, where the TypeScript Ariadne sees them. It
+/// folds the text again, and what a hidden character kept apart can become one character then. The
+/// places are those of the shorter text, counted in UTF-16 units, so they lie too far to the left.
+/// Here they are widened to whole characters.
+priv fn words_of_folded(plain: str) -> Vec<EchoWord> {
+    let again = folded_line(plain)
+    let words = words_in(again)
+    if again == plain { return words }
+    let out: Vec<EchoWord> = []
+    let read: u64 = 0
+    let units: u64 = 0
+    let place = UnitPlace { at: 0, units: 0 }
+    for word in words {
+        units += utf16_len(again[read..word.span.start])
+        place = place_of_units(plain, place, units)
+        let start = place.at
+        units += utf16_len(again[word.span.start..word.span.end])
+        place = place_of_units(plain, place, units)
+        let end = end_of_units(plain, place.at, units - place.units)
+        read = word.span.end
+        out.push(EchoWord { word: word.word.clone(), span: TextSpan { start, end } })
+    }
+    out
+}
+
+/// The last character of `text` that starts at or before `units`, searched for from `from` on.
+priv fn place_of_units(text: str, from: UnitPlace, units: u64) -> UnitPlace {
+    let place = from
+    while place.at < text.len() {
+        let (c, width) = char_at(text, place.at)
+        let next = place.units + (if c >= SUPPLEMENTARY { 2 } else { 1 })
+        if next > units { break }
+        place = UnitPlace { at: place.at + width, units: next }
+    }
+    place
+}
+
+/// The end of `units` UTF-16 units of `text` from `at` on, behind the character that holds the last.
+priv fn end_of_units(text: str, at: u64, units: u64) -> u64 {
+    let end = at
+    let left = units
+    while left > 0 && end < text.len() {
+        let (c, width) = char_at(text, end)
+        end += width
+        left = if c >= SUPPLEMENTARY && left > 1 { left - 2 } else { left - 1 }
+    }
+    end
+}
+
+/// The `LOCAL_RUN_WORDS` words of `words` from `first` on, joined.
+priv fn word_run(words: [str], first: u64) -> str {
+    std.text.join(words[first..first + LOCAL_RUN_WORDS].to_vec(), " ")
+}
+
+/// How many runs of `LOCAL_RUN_WORDS` words are in `count` words.
+priv fn run_count(count: u64) -> u64 {
+    if count < LOCAL_RUN_WORDS { 0 } else { count - LOCAL_RUN_WORDS + 1 }
+}

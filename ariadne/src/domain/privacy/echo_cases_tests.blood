@@ -1,0 +1,179 @@
+namespace ariadne
+
+priv const HOST_ENTRY: (str, str) = ("local:0123456789ab", "The staging database answers on db7.corp.internal port 6432")
+priv const GATEWAY_ENTRY: (str, str) = ("local:1111aaaa2222", "The VPN gateway for staging answers on gate.example.corp.")
+priv const SENTENCE_ENTRY: (str, str) = ("local:abcdefabcdef", "Ask the platform team before you rotate the deploy keys on a Friday afternoon")
+priv const VAULT_ENTRY: (str, str) = ("local:abcdefabcdef", "Ask the platform team before you rotate the deploy keys on a Friday afternoon on vault7.corp.internal")
+/// Eight words that are shorter than a run has to be.
+priv const SHORT_ENTRY: (str, str) = ("local:333333333333", "Do not let it go on and on in the end")
+/// One character less than a repeated entry has to have.
+priv const MONTHLY_ENTRY: (str, str) = ("local:444444444444", "Rotate the keys monthly.")
+priv const SECOND_ENTRY: (str, str) = ("local:0123456789ab-2", "A second entry with the same hash.")
+priv const TOKEN_ENTRY_ID: str = "local:555555555555"
+priv const COMMITTED_RULE: str = "Always ask the platform team before you rotate the deploy keys."
+
+/// The texts of local-echo.test.ts with an entry of one token each: the entry and the text.
+priv const TOKEN_CASES: [(str, str); 45] = [
+    ("The NAS is nas.lan for backups", "mount nas.lan now"),
+    ("Grafana lives at grafana.acme.io today", "see grafana.acme.io."),
+    ("Builds run on ci-runner.acme.build", "ssh ci-runner.acme.build"),
+    ("Builds run on build2.acme.works", "ssh build2.acme.works"),
+    ("Mirror at github.com/acme-corp/private-tools", "clone github.com/acme-corp/private-tools"),
+    ("Issues at https://git.acme.io/ops/infra", "open https://git.acme.io/ops/infra."),
+    ("The router is 10.20.30.40 here", "ping 10.20.30.40."),
+    ("The router is fe80::1a2b here", "ping fe80::1a2b"),
+    ("Commit deadbeefcafe01234567 broke it", "revert deadbeefcafe01234567"),
+    ("Its key is aGVsbG8gV29ybGQ2MDIx in the vault", "use AGVSBG8GV29YBGQ2MDIX"),
+    ("Write to ops-team@acme.io for access", "mail ops-team@acme.io"),
+    ("Staging uses API_KEY=AbCdEf·1234567890GhIjKl for the vendor", "Use AbCdEf·1234567890GhIjKl in CI"),
+    ("Staging uses API_KEY=AbCdEf·1234567890GhIjKl for the vendor", "set API_KEY=AbCdEf·1234567890GhIjKl"),
+    ("export STRIPE_TOKEN=Zx9Yw8·Vu7Ts6Rq5Po4Nm3Lk2", "the token is Zx9Yw8·Vu7Ts6Rq5Po4Nm3Lk2"),
+    ("The vendor config holds {\"apiKey\":\"Zx9Yw8·Vu7Ts6Rq5Po4Nm3Lk2\"}", "apiKey: Zx9Yw8·Vu7Ts6Rq5Po4Nm3Lk2"),
+    ("Alerts post to https://hooks.·slack.com/services/T0AB/B0CD/Xy12Ab34Cd56Ef78Gh90", "secret Xy12Ab34Cd56Ef78Gh90"),
+    ("The bucket key is backups/Prod2026/Xy12Ab34Cd56Ef78Gh90QwErTy", "use Xy12Ab34Cd56Ef78Gh90QwErTy"),
+    ("The live key is sk_·live_Xy12Ab34Cd56Ef78Gh90QwErTy", "try sk_demo_Xy12Ab34Cd56Ef78Gh90QwErTy"),
+    ("Deploy key: AbCdEfGhIjKlMnOpQrStUvWxYz0123456789+/AB==", "key AbCdEfGhIjKlMnOpQrStUvWxYz0123456789+/AB"),
+    ("Salaries live at https://acme-corp.com/finance/pay?tab=2", "see acme-corp.com/finance/pay"),
+    ("Salaries live at https://acme-corp.com/finance/pay?tab=2", "see http://acme-corp.com/finance/pay/"),
+    ("Salaries live at https://acme-corp.com/finance/pay?tab=2", "see https://www.acme-corp.com/finance/pay"),
+    ("Salaries live at https://acme-corp.com/finance/pay?tab=2", "see https://acme-corp.com/finance/pay?tab=3"),
+    ("Docs at www.acme-corp.com/internal", "see acme-corp.com/internal"),
+    ("Salaries live at https://acme-corp.com/finance/pay?tab=2", "see acme-corp.com/finance and acme-corp.com/finance/payroll"),
+    ("Nothing", "Never call this.logger.info or ctx.log.info, check window.navigator.online, read config.server.app and config.server.dev, set window.app.me and user.profile.co, and halve items.length/2"),
+    ("Nothing", "Open https://config.acme.io and write to ops@user.acme.io"),
+    ("The settings service is config.corp.internal", "ask config.corp.internal"),
+    ("The settings service is config.internal", "ask config.internal"),
+    ("The roster lives on user.corp.internal", "ask user.corp.internal"),
+    ("Staging flags come from env.prod.lan", "read env.prod.lan"),
+    ("The admin page is config.corp.internal/admin/users", "open config.corp.internal/admin/users"),
+    ("Nothing", "Read env.local, config.local and this.state.local before the build"),
+    ("Our wiki lives at https://acme-corp.com", "see https://acme-corp.com/docs"),
+    ("Our wiki lives at https://wiki.acme-corp.com", "see https://wiki.acme-corp.com/docs"),
+    ("Docs at https://acme-corp.com/internal", "see https://acme-corp.com/internal/wiki"),
+    ("Reach db7.corp.internal", "api.db7.corp.internal"),
+    ("Reach db7.corp.internal", "_pg._tcp.db7.corp.internal"),
+    ("Reach db7.corp.internal", "ops@db7.corp.internal"),
+    ("Reach db7.corp.internal", "xdb7.corp.internal and db7.corp.internal5"),
+    ("Reach db7.corp.internal", "try db7\u{200B}.corp.inter\u{200B}nal"),
+    ("Reach db7.corp.internal", "try db7\u{AD}.corp.inter\u{AD}nal"),
+    ("Bind 127.0.0.1 and 0.0.0.0, run local-knowledge.test.ts, read tsconfig.base.json, call task.record.status and os.path.join, publish to npmjs.com, read docs.example.com and www.example.org, try db.test", "task.record.status, npmjs.com, docs.example.com, local-knowledge.test.ts"),
+    ("Grafana lives at https://grafana.acme.io/d/xyz12", "see grafana.acme.io/d/xyz12 now"),
+    ("Nothing", "Bind 127.0.0.1 and 0.0.0.0, run local-knowledge.test.ts, read tsconfig.base.json, call task.record.status and os.path.join, publish to npmjs.com, read docs.example.com and www.example.org, try db.test"),
+]
+
+priv fn echo_case(entries: [(str, str)], text: str) -> EchoCase {
+    let given = empty_case()
+    for (id, own) in entries { given.entries.push(GivenSource { id: id.clone(), text: sample(own) }) }
+    given.text = sample(text)
+    given
+}
+
+priv fn exempted_case(entries: [(str, str)], committed: [str], own: Option<u64>, text: str) -> EchoCase {
+    let given = echo_case(entries, text)
+    given.committed = committed.to_vec()
+    given.own = own
+    given
+}
+
+priv fn added_case(entries: [(str, str)], before: str, text: str) -> EchoCase {
+    let given = echo_case(entries, text)
+    given.before = .Some(before.clone())
+    given
+}
+
+/// Every case of local-echo.test.ts, and places where a character changes its length.
+priv fn echo_cases() -> Vec<EchoCase> {
+    let host = HOST_ENTRY.1.clone()
+    let ids: [(str, str); 2] = [HOST_ENTRY, SECOND_ENTRY]
+    let committed: [str; 2] = ["- ${SENTENCE_ENTRY.1}.", "Unrelated rules about formatting."]
+    let agreed = "We ask the platform team before you rotate the deploy keys."
+    let before = "Tests run against db7.corp.internal; see local:0123456789ab."
+    let both: [(str, str); 2] = [HOST_ENTRY, VAULT_ENTRY]
+    let out: Vec<EchoCase> = [
+        echo_case([HOST_ENTRY], "Remember: $host"),
+        echo_case([HOST_ENTRY], "The staging database answers on `db7.corp.internal` port 6432."),
+        echo_case([HOST_ENTRY], "$host."),
+        echo_case([HOST_ENTRY], "THE STAGING DATABASE ANSWERS ON DB7.CORP.INTERNAL PORT 6432!"),
+        echo_case([GATEWAY_ENTRY], "We know that the VPN gateway for staging answers on gate.example.corp"),
+        echo_case([MONTHLY_ENTRY], "We rotate the keys monthly, as agreed."),
+        echo_case([MONTHLY_ENTRY], MONTHLY_ENTRY.1),
+        echo_case([MONTHLY_ENTRY], "  rotate THE keys, monthly "),
+        echo_case([HOST_ENTRY, MONTHLY_ENTRY], "Rotate the keys monthly"),
+        echo_case([SENTENCE_ENTRY], "We agreed to ask the platform team before you rotate the deploy keys."),
+        echo_case([SENTENCE_ENTRY], "We agreed to ask the platform team before you rotate them."),
+        echo_case([SHORT_ENTRY], "They said do not let it go on and on, then left."),
+        echo_case(ids, "See LOCAL:0123456789AB and local:fedcba987654."),
+        echo_case(ids, "Hash 0123456789AB-2 then 0123456789ab."),
+        echo_case(ids, "Commit 0123456789ac and f0123456789ab and 0123456789abc."),
+        echo_case(ids, "Hash 0123456789ab-3 then 0123456789ab-."),
+        exempted_case([SENTENCE_ENTRY], [COMMITTED_RULE], .None, agreed),
+        exempted_case([SENTENCE_ENTRY], ["# AGENTS.md\n\n- $COMMITTED_RULE\n"], .None, agreed),
+        exempted_case([VAULT_ENTRY], [COMMITTED_RULE], .None, "Ask the platform team before you rotate the deploy keys; see vault7.corp.internal"),
+        exempted_case([VAULT_ENTRY], [COMMITTED_RULE], .None, "Per ${VAULT_ENTRY.0}"),
+        exempted_case([SENTENCE_ENTRY], committed, .None, committed[0]),
+        exempted_case([SENTENCE_ENTRY], committed, .Some(1), committed[0]),
+        exempted_case([SENTENCE_ENTRY], committed, .Some(0), committed[0]),
+        exempted_case([SENTENCE_ENTRY], committed, .Some(0), SENTENCE_ENTRY.1),
+        exempted_case([SENTENCE_ENTRY], committed, .None, SENTENCE_ENTRY.1),
+        added_case(both, before, "Tests run against db7.corp.internal; see local:0123456789ab. Again db7.corp.internal."),
+        added_case(both, before, "Tests run against db7.corp.internal. Use two spaces."),
+        added_case(both, before, "Tests run against db7.corp.internal and db7.corp.internal port 6432."),
+        added_case(both, before, "We ask the platform team before you rotate the deploy keys, then db7.corp.internal."),
+        added_case(both, agreed, "We ask the platform team before you rotate the deploy keys. Check vault7.corp.internal."),
+        added_case(both, before, "Now see ${VAULT_ENTRY.0}"),
+        added_case([MONTHLY_ENTRY], "Rotate the keys", "Rotate the keys monthly"),
+        added_case([MONTHLY_ENTRY], "rotate the keys monthly", "Rotate the keys monthly"),
+        echo_case([HOST_ENTRY, SENTENCE_ENTRY], "Per local:0123456789ab (also abcdefabcdef): ask the platform team before you rotate the deploy keys; db7.corp.internal is slow."),
+        echo_case([HOST_ENTRY, MONTHLY_ENTRY], "Nothing private here, only ﬁne words."),
+        echo_case([HOST_ENTRY], "İẞȺ 🦊 db7.corp.internal ẞ 0123456789ab Ⱥ db7.corp.internal"),
+        echo_case([HOST_ENTRY], "e\u{200B}\u{301} e\u{200B}\u{301} $host 𝒜x"),
+        echo_case([HOST_ENTRY], ""),
+        echo_case([(HOST_ENTRY.0, "")], ""),
+        echo_case([], "db7.corp.internal"),
+    ]
+    for (entry, text) in TOKEN_CASES { out.push(echo_case([(TOKEN_ENTRY_ID, entry.clone())], text)) }
+    out
+}
+
+test "echo: the cases of the TypeScript tests give what they give there" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-echo")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let r = recording("echo-cases")?
+        let p = echo_patterns()
+        let given: Vec<std.json.Value> = []
+        let texts: Vec<str> = []
+        let own: Vec<str> = []
+        for one in echo_cases() {
+            given.push(parse_js(std.json.encode(one))?)
+            texts.push(one.text.clone())
+            own.push(echo_answer(p, one, false))
+        }
+        assert_same_lines("cases", texts, answer(mut r, "cases", t.path(), "echo-cases", [given_json(t.path(), js_list(given))?])?, own)
+        close_recording(r)?
+    }
+}
+
+test "echo: an entry of many lines is searched line by line, and one that no search gets through is refused" {
+    let p = echo_patterns()
+    let lines = repeated("${repeated("a", 500)}\n", 140)
+    let entry = LocalSource { id: "local:0123456789ab", text: "$lines at https://git.acme.io/ops/infra" }
+    let index = local_index(p, [entry], [])?
+    let found = find_local("see git.acme.io/ops/infra", index, .None)
+    assert shown_findings(found) == "cited - copies - echoes local:0123456789ab:token/url[token/url@4-25,token/host@4-15]"
+    let long = LocalSource { id: "local:0123456789ab", text: repeated("a", SEARCHED_LINE + 1) }
+    let refusal = refused(try local_index(p, [long], []))
+    assert refusal.tag == "PrivacySearchStopped"
+    assert refusal.message == "The search for hosts, addresses and keys gave up on the local entry local:0123456789ab"
+    assert refusal.hint == "Break its long line into shorter ones: ari takes no text while it could not see a copy of the entry"
+}
+
+test "echo: a match that a search line by line gives stands where the whole search finds it" {
+    let quadratic = js_pattern("a[a-z]*:", "g")
+    let text = "${repeated("${repeated("a", 1_000)}\n", 66)}ż aa:\nx a: a:"
+    let first = text.find("aa:")?
+    let last = text.find("a: a:")?
+    let shown: Vec<str> = []
+    for m in matches_by_line(quadratic, text)? { shown.push(shown_spans(m)) }
+    assert shown == ["$first-${first + 3}", "$last-${last + 2}", "${last + 3}-${last + 5}"]
+}

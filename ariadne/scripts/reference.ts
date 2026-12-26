@@ -1,4 +1,5 @@
 import { cliQueries } from "./reference-cli";
+import { echoQueries } from "./reference-echo";
 import { formatQueries } from "./reference-formats";
 import { type Query, query } from "./reference-kit";
 import { markdownQueries } from "./reference-markdown";
@@ -13,6 +14,7 @@ const queries: Record<string, Query> = {
   ...cliQueries,
   ...formatQueries,
   ...markdownQueries,
+  ...echoQueries,
   ...patternQueries,
   ...privacyQueries,
   ...recordQueries,
