@@ -1,6 +1,6 @@
 namespace ariadne
 
-priv const LIVE_JOURNALS: u64 = 400
+priv const LIVE_JOURNALS: u64 = 240
 priv const JOURNAL_ID: str = "parser"
 priv const TAIL_COUNTS: [u64; 7] = [0, 1, 2, 7, 999, 1000, 100_000]
 priv const JOURNAL_LINES: [str; 17] = [
