@@ -30,6 +30,7 @@ Sources live under `src/`, in the folders of [docs/blood-layout.md](../docs/bloo
 | `domain/files/` | globs: matching (`glob.blood`) and what is wrong with one (`glob_problems.blood`) |
 | `domain/markdown/` | quoting (`quote.blood`) and the sections of a document (`sections.blood`) |
 | `domain/yaml/` | YAML as `Bun.YAML` reads it (`value.blood`), repeated and unreadable keys (`keys.blood`, `flow.blood`), front matter (`front_matter.blood`) |
+| `domain/formats/` | the types and the files of ari: contracts, configuration, packs, records, the journal and knowledge entries |
 | `domain/ids.blood` | ids made of titles |
 | `testing/` | shared test helpers and the recordings |
 | `docs/changes-from-ts.md` | every difference from the TypeScript Ariadne |
@@ -124,6 +125,29 @@ An unknown value is a `std.json.Value` in **JavaScript's shape**: a repeated key
 - Where Bun and the package read a text in two ways and no rule was found, the text is refused; `REFUSED_BY_ARI` in the tests holds the reasons. A new difference must become a rule or a refusal, never another value.
 - Never call the package `yaml` directly: it drops repeated keys and reads merges as plain keys.
 
+## Formats
+
+The files of `.ari/` and the values that every part passes on. A type has the name that TypeScript gives it, its fields are in snake case, and `?` or `null` is an `Option`. An enum has a table of its names, such as `TASK_STATUSES`: `name_of(TASK_STATUSES, status)` gives the text and `read_enum` the value.
+
+| File | Types | Functions |
+|------|-------|-----------|
+| `contract_types`, `contract`, `contract_problems` | `Contract` (`attempts` is `budget.attempts`), `CheckSpec`, `CheckExpectation`, `Criterion`, `Priority` | `parse_contract(id, text, config)`, `hash_contract(text)`, `contract_template(title, pack, priority, labels)`, `select_checks(c, select)`, `done_change_fields(before, after)`, `contract_problems(c, packs)`, `amendable_problems(c, packs)`, `criteria_problems(c)` |
+| `priority`, `dependencies` | | `priority_of(c)`, `labels_of(c)`, `priority_rank(p)`, `has_any_label(c, labels)`, `label_problems(labels)`, `effective_priorities(tasks)` gives a map, `cycle_through(start, depends_of)`, `cycle_problem(cycle)` |
+| `config_types`, `config`, `agents`, `run_config`, `review_argus`, `model_name` | `AriConfig` (`AriConfig {}` holds the defaults), `VerifyPolicy`, `SigningPolicy`, `AgentConfig`, `AgentRef`, `AgentRole`, `Routing`, `RunSettings`, `RunNotify`, `ReviewSettings`, `ReviewArgus`, `ArgusStep`, `ArgusInvocation` | `parse_config(v)`, `parse_verify_policy(v)`, `config_problem(v)`, `read_agent_ref(v, path)`, `has_role(agent, role)`, `branch_name_problem(name)`, `watch_interval_in_range(n)`, `is_model_name(name)`, `argus_steps(argus)`, `argus_step_variables(step)`, `argus_argv(argus, step, call)` |
+| `pack_types`, `packs`, `builtin_packs` | `Pack`, `Stage`, `Gate`, `GateKind`, `CheckSelection`, `StageExpectation` | `builtin_packs()`, `parse_pack(text, source)`, `available_packs(own)`, `resolve_pack(name, own)`, `gates_hash(pack, config)`, `gate_kind(gate)`, `stage_instruction(stage, id)`, `artifact_file(path, id)`, `current_stage(task, pack)` |
+| `record_types`, `record_reader` | `TaskRecord`, `Task`, `TaskStatus`, `InvalidTask`, `HistoryEvent`, `StageEvidence`, `FailedAttempt`, `GateResult`, `CheckEvidence`, `CommandOutcome`, `Approval`, `ApprovedStage`, `ReviewedState`, `SignatureEntry`, `DecisionKind`, `Note`, `NoteAuthor` | `parse_record(id, v)`, and `stable_stringify(record_json(record))` for the file |
+| `record`, `amendments` | `FrozenHashes`, `Amendment`, `AmendedValues`, `AmendedText` | `new_record`, `is_untouched`, `mark_ready`, `start_record`, `record_stage_success`, `record_failure`, `record_waiting`, `block_record`, `blocked_by_run`, `resolve_record`, `approve_record`, `add_note`, `with_knowledge_used`, `mark_notes_promoted`, `unmark_notes_promoted`, `with_signature`, `changes_after_done`, `amend_record`, `frozen_digest`, `amended_values`, `amended_text` |
+| `journal`, `journal_stats` | `JournalEvent`, `JournalEventType`, `JournalDetail`, `ActivePointer` | `parse_journal_event(v)`, `journal_event_json(event)`, `active_pointer_json(pointer)`, `with_journal_stats(record, events)` |
+| `knowledge` | `KnowledgeEntry`, `KnowledgeKind`, `KnowledgeStatus` | `parse_entry(id, text)`, `parse_entry_with(id, text, hint)`, `serialise_entry(entry)`, `normalise_text(text)` |
+| `next_action` | `NextAction`, `NextActionKind` | `start_command(id)`, `block_command(id)`, `answer_command(id, answer)`, `accept_command(id)` |
+
+- Signatures and hashes of other files cover the bytes of a record, a contract and a knowledge entry. Each type has a builder `<type>_json` that puts the members in the order of the TypeScript objects and leaves an absent optional one out; write a value only through it.
+- `gates_hash` of a record is `None` for a file without the member and for one with `null`, and ari writes `null`, as TypeScript does. Hash the bytes of the file, never a record that was read and written again.
+- A step of a record takes the record and gives a new one. Steps that keep the output of commands or the text of a person take `redact`, a function from text to text that may fail: pass `without_local_ids`, or the one of the privacy scan where TypeScript calls `withPrivateRedaction`. There is no default, so that no caller forgets it.
+- `BUILTIN_PACKS` is the function `builtin_packs()`. Records hold the hash of the gates of a pack, so no character of a pack may change; `PACK_HASHES` in the tests pins each of them.
+- Never change the order of a table of names: refusals list the names in it.
+- The tests change valid files at random places and compare what both versions say (`mangled_texts`). The test `corpus:` compares every record, contract and knowledge entry of this repository; its recording holds only hashes, and files that came later are passed over.
+
 ## Recordings
 
 Expected results come from the TypeScript Ariadne, never from a hand or from the Blood binary. A test opens a `recording(name)`, asks it a query of `scripts/reference.ts` for each step with `answer`, compares with `assert_same` and ends with `close_recording`.
@@ -135,6 +159,6 @@ Expected results come from the TypeScript Ariadne, never from a hand or from the
 
 ## Tests
 
-- Name every test with its area prefix, because the ari checks select areas with `-k`: `cli:` for what the program answers itself and for the recordings, `text:` for case, white space, order and normal forms, `pattern:` for regular expressions, `json:`, `value:` for readers and ids, `glob:`, `quote:`, `markdown:` for sections and line differences, `yaml:` for front matter.
+- Name every test with its area prefix, because the ari checks select areas with `-k`: `cli:` for what the program answers itself and for the recordings, `text:` for case, white space, order and normal forms, `pattern:` for regular expressions, `json:`, `value:` for readers and ids, `glob:`, `quote:`, `markdown:` for sections and line differences, `yaml:` for front matter, `contract:` for contracts, priorities and dependencies, `config:`, `pack:`, `record:` for records and the journal, `knowledge:`, `corpus:` for the files of this repository.
 - Test services in a `std.r#test.TempDir` under `std.sys.Host`. Never read the real home directory, network or user configuration.
 - Pin every bug fix with a test that fails without it.

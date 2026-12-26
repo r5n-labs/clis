@@ -25,6 +25,12 @@ Every deliberate difference between the Blood Ariadne and `packages/ariadne`, wi
 | An integer may be as large as a double | An integer from 2^64 on is refused: `<path> is too large: ari counts up to 18446744073709551615` | counts are 64-bit integers; the refusal names the reason instead of rounding |
 | A glob may repeat a `!(..)` that has an empty alternative, such as `*(a\|!())` | Such a glob is refused: `repeats a !(..) that has an empty alternative, which ari cannot match` | what it matches depends in `Bun.Glob` on the order in which it tries things, and a scope must not be decided differently without a word |
 
+## Configuration
+
+| TypeScript | Blood | Reason |
+|------------|-------|--------|
+| `routing` and `review.agent` may name an agent `constructor` or another property that every JavaScript object has, although `agents` does not define it | refused: `<path> names agent "constructor", which agents does not define` | TypeScript finds the property of the object instead of an agent; the task would only fail when the agent starts |
+
 ## Front matter
 
 Contracts, knowledge entries and packs are read with the YAML package of Blood instead of `Bun.YAML`. No text gives another value than with TypeScript; these are refused although TypeScript reads them, or refused in other words:
@@ -37,5 +43,5 @@ Contracts, knowledge entries and packs are read with the YAML package of Blood i
 | Control characters, U+FFFE and U+FFFF may stand outside quotes | refused | not YAML; ari itself writes every text in quotes |
 | A tag or an anchor may stand before `?`, a tag before a mapping whose first key is a number, true, null or tagged, a lone `!` before nothing | refused | Bun gives the tag to the key as well, or reads it in brackets and in lines in two ways |
 | A text may start with a `...` line, or with a byte order mark in a later line | refused | Bun counts one more document, or reads the mark as a letter |
-| Tabs may stand among the blanks of a block scalar or behind a last key without a value | refused in some places where Bun reads them | the two parsers draw the line elsewhere |
+| Tabs may stand among the blanks of a block scalar; an empty one that names its indentation and keeps its line breaks (`a: \|2+`) may be followed by a last line of blanks | refused in some places where Bun reads them | the two parsers draw the line elsewhere, and Bun counts one more line break for the second |
 | A value may be nested as deep as memory allows, and aliases may repeat each other without end | more than 128 levels, more than 100,000 values with every alias counted as what it stands for, and more than 1,000 brackets left of their mapping are refused | limits against files made to exhaust ari |
