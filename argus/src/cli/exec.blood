@@ -52,7 +52,7 @@ priv fn route(words: [str]) -> u8 needs { std.sys.Fs, std.sys.Stdio, clikit.Sys,
     let menu = is_on(opening.flags, "interactive")
     let .Some(name) = opening.command else {
         if menu && !help && !version { return run_menu(json)? }
-        if version && !help { return clikit.write_stdout(if json { document_text(version_document()) } else { "$NAME $VERSION\n" }) }
+        if version && !help { return clikit.write_stdout(if json { pretty_json(version_document()) } else { "$NAME $VERSION\n" }) }
         return show_root_help(json, false)
     }
     if menu || version {
@@ -80,11 +80,11 @@ priv fn refuse_retired(words: [str]) fails { clikit.Fault } {
 
 priv fn show_root_help(json: bool, all: bool) -> u8 needs { std.sys.Fs, std.sys.Stdio, clikit.Sys } {
     let suggestions = suggest_for()
-    clikit.write_stdout(if json { document_text(root_document(suggestions)) } else { "${root_help(suggestions, all)}\n" })
+    clikit.write_stdout(if json { pretty_json(root_document(suggestions)) } else { "${root_help(suggestions, all)}\n" })
 }
 
 priv fn show_command_help(command: CommandSpec, json: bool, all: bool) -> u8 needs { std.sys.Stdio } {
-    clikit.write_stdout(if json { document_text(command_document(command)) } else { "${command_help(command, all)}\n" })
+    clikit.write_stdout(if json { pretty_json(command_document(command)) } else { "${command_help(command, all)}\n" })
 }
 
 /// Parses the `words` of `command` and runs it.

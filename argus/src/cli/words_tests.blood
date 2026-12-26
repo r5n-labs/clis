@@ -1,0 +1,59 @@
+namespace argus
+
+/// Each of `lines` as it stands and with `--json`.
+priv fn in_both_modes(lines: [str]) -> Vec<ShellStep> {
+    let out: Vec<ShellStep> = []
+    for line in lines { out.append_cloned([runs_line(line), runs_line("$line --json")]) }
+    out
+}
+
+@timeout(ms: 600000)
+test "cli: an option that is unknown, repeated, misplaced or without its value fails as in TypeScript" {
+    provide { std.sys.Host, Child.Live, FileMode.Live } {
+        let lines: Vec<str> = [
+            // Unknown names, with and without one that is close.
+            "--nope", "--hlep", "--versoin", "-x", "-xh", "-hx", "run --nope", "run --dryrun", "run --dry", "run --limt 3", "run --lim=3", "run -x", "run -xh", "run -n",
+            "run --größe 1", "run --nope --dry-run", "report --nope", "report list --pag 2", "report create --includeverified", "config --file x", "config set --confg x key value", "config preset --jso naming", "init --presets all",
+            "help --nope", "help run --nope", "help --al",
+            // Names that no table can hold.
+            "---x", "run ---x", "-no-x", "run -no-x", "-_", "run -_", "run -a_b", "run --=x", "run -=x", "run --no-", "run --x=1=2", "run --no-nope", "run --no-nope=1",
+            // Repeated options, in whatever spelling.
+            "-h -h", "--json -j", "-hh", "run --limit 1 --limit 2", "run --dry-run --dryRun", "run --dry-run --no-dry-run", "run --no-help --help", "run --nope --nope", "run -xx", "run --config a --config=b",
+            // Options without their value, and flags with one.
+            "run --config", "run --config=", "run --config --dry-run", "run --no-config", "run --limit", "run --limit=", "run --limit -", "run --limit --dry-run", "run --no-limit", "run --dry-run=maybe", "run --dry-run=", "--help=maybe", "--version=1", "--json=maybe",
+            "report list --queue", "report list --no-queue", "report show --snapshot= x", "init --root", "init --preset=", "config question methods --file",
+            // Numbers.
+            "run --limit x", "run --limit=1x", "run --limit=-1", "run --limit -1", "run --limit=1.5", "run --limit=1e400", "run --limit=NaN", "run --limit=9007199254740992", "run --limit=0x10", "run --limit=1e3", "run --limit=.5e1", "run --limit=-0",
+            "run --concurrency=0", "run --concurrency=33", "run --concurrency=1.5", "run --concurrency=32", "run --retries=-1", "run --retries=11", "run --retries=10", "run --follow-up-limit=-1", "run --followUpLimit=2.5", "run --followUpLimit=0",
+            "run --limit=-1 --retries=11", "run --follow-up-limit=-1 --concurrency=0", "report list --page=0", "report list --page=1.5", "report list --page=x", "report list --page 2",
+            // Options that stand alone.
+            "-i", "--interactive", "-ih", "-iv", "-i run", "run -i", "run --interactive", "run --version", "-v run", "--version report list", "run -v --help", "-i --no-interactive",
+            // The end of the options.
+            "run --", "-- run", "-- --help", "-- run --help", "run -- extra", "run -- --help", "report show -- --nope", "help -- run",
+        ]
+        assert_course("cli-options", in_both_modes(lines), false)?
+    }
+}
+
+@timeout(ms: 600000)
+test "cli: a command that is unknown or was removed, and arguments that lack or are too many, fail as in TypeScript" {
+    provide { std.sys.Host, Child.Live, FileMode.Live } {
+        let lines: Vec<str> = [
+            // Unknown commands.
+            "nope", "runn", "rnu", "r", "re", "con", "cofnig", "nope --help", "help nope", "help help", "help runn", "report nope", "report shwo", "report ex", "help report nope", "config nope", "config prest", "config se", "help config nope", "help config prest",
+            "report nope --help", "config --config x nope",
+            // Removed paths.
+            "check", "check --base HEAD", "verify", "verify x.json", "report evidence", "report evidence abc", "report batch 2", "report html", "config show", "config preset add", "config preset add naming", "config preset upgrade", "config question add", "config question add methods", "config question edit methods x", "config question remove",
+            "help check", "help config preset upgrade", "check --help", "report --config x html", "report html --help", "config preset --config x add", "-h verify",
+            // Arguments.
+            "run extra", "run extra --dry-run", "init extra", "report create extra", "report list extra", "report show a b", "report export 1 2", "report verify a b", "report extra --json=false", "config set a b c", "config question a b c",
+            "config set", "config set key", "config question", "config question --remove", "config question --file x", "report list extra --nope", "config set --nope", "config set a b c --nope",
+            // Commands without JSON.
+            "report", "report -h", "config preset naming", "config set key value", "config question methods",
+        ]
+        let steps = in_both_modes(lines)
+        let empty: Vec<Vec<str>> = [["config", "set", "", "x"], ["config", "set", "key", ""], ["config", "question", ""], ["config", "question", "", "x"], [""], ["", "run"], ["report", ""], ["help", ""], ["config", "question", "methods", ""], ["report", "show", ""], ["report", "verify", ""], ["report", "verify", " "], ["report", "export", ""], ["config", "preset", ""]]
+        for words in empty { steps.push(runs(words)) }
+        assert_course("cli-commands", steps, false)?
+    }
+}

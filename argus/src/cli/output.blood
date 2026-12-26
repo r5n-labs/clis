@@ -10,11 +10,6 @@ priv fn say(text: str) needs { std.sys.Stdio } {
     let _ = clikit.write_stdout("$text\n")
 }
 
-/// `v` as the JSON document of a command.
-priv fn document_text(v: std.json.Value) -> str {
-    "${pretty_json(v)}\n"
-}
-
 /// `f` with `clean` applied to its message, its hint and each cause.
 priv fn with_clean_text(f: clikit.Fault, clean: str -> str) -> clikit.Fault {
     let causes: Vec<str> = []
@@ -38,7 +33,7 @@ priv fn failure_document(f: clikit.Fault) -> std.json.Value {
 /// written about a quiet one, such as a cancelled question.
 priv fn report_failure(f: clikit.Fault, json: bool) -> u8 needs { std.sys.Stdio } {
     if f.quiet { return f.code }
-    if json && !f.reported { let _ = clikit.write_stdout(document_text(failure_document(f))) }
+    if json && !f.reported { let _ = clikit.write_stdout(pretty_json(failure_document(f))) }
     clikit.write_fault(with_clean_text(f) { text => clikit.sanitise(text, true) })
     f.code
 }
@@ -46,6 +41,6 @@ priv fn report_failure(f: clikit.Fault, json: bool) -> u8 needs { std.sys.Stdio 
 /// Writes the result of a command and returns the exit code.
 priv fn write_result(done: clikit.Outcome, json: bool) -> u8 needs { std.sys.Stdio } {
     if !json { return clikit.report_outcome(done, false) }
-    let written = clikit.write_stdout(document_text(done.doc))
+    let written = clikit.write_stdout(pretty_json(done.doc))
     if written != 0 { written } else { done.code }
 }

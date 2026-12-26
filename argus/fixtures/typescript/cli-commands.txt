@@ -1,0 +1,1766 @@
+=== cli-commands
+$ argus ["nope"]
+exit 2
+err:
+Unknown command: nope
+Run "argus --help" for usage.
+$ argus ["nope","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown command: nope",
+    "hint": "Run \"argus --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+Unknown command: nope
+Run "argus --help" for usage.
+$ argus ["runn"]
+exit 2
+err:
+Unknown command: runn
+Did you mean "run"? Run "argus --help" for usage.
+$ argus ["runn","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown command: runn",
+    "hint": "Did you mean \"run\"? Run \"argus --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+Unknown command: runn
+Did you mean "run"? Run "argus --help" for usage.
+$ argus ["rnu"]
+exit 2
+err:
+Unknown command: rnu
+Did you mean "run"? Run "argus --help" for usage.
+$ argus ["rnu","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown command: rnu",
+    "hint": "Did you mean \"run\"? Run \"argus --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+Unknown command: rnu
+Did you mean "run"? Run "argus --help" for usage.
+$ argus ["r"]
+exit 2
+err:
+Unknown command: r
+Did you mean "run" or "report"? Run "argus --help" for usage.
+$ argus ["r","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown command: r",
+    "hint": "Did you mean \"run\" or \"report\"? Run \"argus --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+Unknown command: r
+Did you mean "run" or "report"? Run "argus --help" for usage.
+$ argus ["re"]
+exit 2
+err:
+Unknown command: re
+Did you mean "report" or "run"? Run "argus --help" for usage.
+$ argus ["re","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown command: re",
+    "hint": "Did you mean \"report\" or \"run\"? Run \"argus --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+Unknown command: re
+Did you mean "report" or "run"? Run "argus --help" for usage.
+$ argus ["con"]
+exit 2
+err:
+Unknown command: con
+Did you mean "config" or "run"? Run "argus --help" for usage.
+$ argus ["con","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown command: con",
+    "hint": "Did you mean \"config\" or \"run\"? Run \"argus --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+Unknown command: con
+Did you mean "config" or "run"? Run "argus --help" for usage.
+$ argus ["cofnig"]
+exit 2
+err:
+Unknown command: cofnig
+Did you mean "config"? Run "argus --help" for usage.
+$ argus ["cofnig","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown command: cofnig",
+    "hint": "Did you mean \"config\"? Run \"argus --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+Unknown command: cofnig
+Did you mean "config"? Run "argus --help" for usage.
+$ argus ["nope","--help"]
+exit 2
+err:
+Unknown command: nope
+Run "argus --help" for usage.
+$ argus ["nope","--help","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown command: nope",
+    "hint": "Run \"argus --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+Unknown command: nope
+Run "argus --help" for usage.
+$ argus ["help","nope"]
+exit 2
+err:
+Unknown command: nope
+Run "argus --help" for usage.
+$ argus ["help","nope","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown command: nope",
+    "hint": "Run \"argus --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+Unknown command: nope
+Run "argus --help" for usage.
+$ argus ["help","help"]
+exit 2
+err:
+Unknown command: help
+Run "argus --help" for usage.
+$ argus ["help","help","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown command: help",
+    "hint": "Run \"argus --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+Unknown command: help
+Run "argus --help" for usage.
+$ argus ["help","runn"]
+exit 2
+err:
+Unknown command: runn
+Did you mean "run"? Run "argus --help" for usage.
+$ argus ["help","runn","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown command: runn",
+    "hint": "Did you mean \"run\"? Run \"argus --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+Unknown command: runn
+Did you mean "run"? Run "argus --help" for usage.
+$ argus ["report","nope"]
+exit 2
+err:
+Unknown command: nope
+Run "argus report --help" for usage.
+$ argus ["report","nope","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown command: nope",
+    "hint": "Run \"argus report --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+Unknown command: nope
+Run "argus report --help" for usage.
+$ argus ["report","shwo"]
+exit 2
+err:
+Unknown command: shwo
+Did you mean "show"? Run "argus report --help" for usage.
+$ argus ["report","shwo","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown command: shwo",
+    "hint": "Did you mean \"show\"? Run \"argus report --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+Unknown command: shwo
+Did you mean "show"? Run "argus report --help" for usage.
+$ argus ["report","ex"]
+exit 2
+err:
+Unknown command: ex
+Did you mean "export"? Run "argus report --help" for usage.
+$ argus ["report","ex","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown command: ex",
+    "hint": "Did you mean \"export\"? Run \"argus report --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+Unknown command: ex
+Did you mean "export"? Run "argus report --help" for usage.
+$ argus ["help","report","nope"]
+exit 2
+err:
+Unknown command: nope
+Run "argus report --help" for usage.
+$ argus ["help","report","nope","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown command: nope",
+    "hint": "Run \"argus report --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+Unknown command: nope
+Run "argus report --help" for usage.
+$ argus ["config","nope"]
+exit 2
+err:
+Unknown command: nope
+Run "argus config --help" for usage.
+$ argus ["config","nope","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown command: nope",
+    "hint": "Run \"argus config --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+Unknown command: nope
+Run "argus config --help" for usage.
+$ argus ["config","prest"]
+exit 2
+err:
+Unknown command: prest
+Did you mean "preset"? Run "argus config --help" for usage.
+$ argus ["config","prest","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown command: prest",
+    "hint": "Did you mean \"preset\"? Run \"argus config --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+Unknown command: prest
+Did you mean "preset"? Run "argus config --help" for usage.
+$ argus ["config","se"]
+exit 2
+err:
+Unknown command: se
+Did you mean "set"? Run "argus config --help" for usage.
+$ argus ["config","se","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown command: se",
+    "hint": "Did you mean \"set\"? Run \"argus config --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+Unknown command: se
+Did you mean "set"? Run "argus config --help" for usage.
+$ argus ["help","config","nope"]
+exit 2
+err:
+Unknown command: nope
+Run "argus config --help" for usage.
+$ argus ["help","config","nope","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown command: nope",
+    "hint": "Run \"argus config --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+Unknown command: nope
+Run "argus config --help" for usage.
+$ argus ["help","config","prest"]
+exit 2
+err:
+Unknown command: prest
+Did you mean "preset"? Run "argus config --help" for usage.
+$ argus ["help","config","prest","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown command: prest",
+    "hint": "Did you mean \"preset\"? Run \"argus config --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+Unknown command: prest
+Did you mean "preset"? Run "argus config --help" for usage.
+$ argus ["report","nope","--help"]
+exit 2
+err:
+Unknown command: nope
+Run "argus report --help" for usage.
+$ argus ["report","nope","--help","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown command: nope",
+    "hint": "Run \"argus report --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+Unknown command: nope
+Run "argus report --help" for usage.
+$ argus ["config","--config","x","nope"]
+exit 2
+err:
+Unexpected argument: nope
+Run "argus config --help" for usage.
+$ argus ["config","--config","x","nope","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unexpected argument: nope",
+    "hint": "Run \"argus config --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+Unexpected argument: nope
+Run "argus config --help" for usage.
+$ argus ["check"]
+exit 2
+err:
+"argus check" was removed
+Run "argus run --dry-run" instead.
+$ argus ["check","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "RetiredCommand",
+    "message": "\"argus check\" was removed",
+    "hint": "Run \"argus run --dry-run\" instead.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+"argus check" was removed
+Run "argus run --dry-run" instead.
+$ argus ["check","--base","HEAD"]
+exit 2
+err:
+"argus check" was removed
+Run "argus run --dry-run" instead.
+$ argus ["check","--base","HEAD","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "RetiredCommand",
+    "message": "\"argus check\" was removed",
+    "hint": "Run \"argus run --dry-run\" instead.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+"argus check" was removed
+Run "argus run --dry-run" instead.
+$ argus ["verify"]
+exit 2
+err:
+"argus verify" was removed
+Run "argus report verify <verdicts.json>" instead.
+$ argus ["verify","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "RetiredCommand",
+    "message": "\"argus verify\" was removed",
+    "hint": "Run \"argus report verify <verdicts.json>\" instead.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+"argus verify" was removed
+Run "argus report verify <verdicts.json>" instead.
+$ argus ["verify","x.json"]
+exit 2
+err:
+"argus verify" was removed
+Run "argus report verify <verdicts.json>" instead.
+$ argus ["verify","x.json","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "RetiredCommand",
+    "message": "\"argus verify\" was removed",
+    "hint": "Run \"argus report verify <verdicts.json>\" instead.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+"argus verify" was removed
+Run "argus report verify <verdicts.json>" instead.
+$ argus ["report","evidence"]
+exit 2
+err:
+"argus report evidence" was removed
+Run "argus report show <evidence-id>" instead.
+$ argus ["report","evidence","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "RetiredCommand",
+    "message": "\"argus report evidence\" was removed",
+    "hint": "Run \"argus report show <evidence-id>\" instead.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+"argus report evidence" was removed
+Run "argus report show <evidence-id>" instead.
+$ argus ["report","evidence","abc"]
+exit 2
+err:
+"argus report evidence" was removed
+Run "argus report show <evidence-id>" instead.
+$ argus ["report","evidence","abc","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "RetiredCommand",
+    "message": "\"argus report evidence\" was removed",
+    "hint": "Run \"argus report show <evidence-id>\" instead.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+"argus report evidence" was removed
+Run "argus report show <evidence-id>" instead.
+$ argus ["report","batch","2"]
+exit 2
+err:
+"argus report batch" was removed
+Run "argus report export <number>" instead.
+$ argus ["report","batch","2","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "RetiredCommand",
+    "message": "\"argus report batch\" was removed",
+    "hint": "Run \"argus report export <number>\" instead.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+"argus report batch" was removed
+Run "argus report export <number>" instead.
+$ argus ["report","html"]
+exit 2
+err:
+"argus report html" was removed
+Run "argus report export --html [path]" instead.
+$ argus ["report","html","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "RetiredCommand",
+    "message": "\"argus report html\" was removed",
+    "hint": "Run \"argus report export --html [path]\" instead.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+"argus report html" was removed
+Run "argus report export --html [path]" instead.
+$ argus ["config","show"]
+exit 2
+err:
+"argus config show" was removed
+Run "argus config --json" instead.
+$ argus ["config","show","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "RetiredCommand",
+    "message": "\"argus config show\" was removed",
+    "hint": "Run \"argus config --json\" instead.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+"argus config show" was removed
+Run "argus config --json" instead.
+$ argus ["config","preset","add"]
+exit 2
+err:
+"argus config preset add" was removed
+Run "argus config preset <names...>" instead.
+$ argus ["config","preset","add","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "RetiredCommand",
+    "message": "\"argus config preset add\" was removed",
+    "hint": "Run \"argus config preset <names...>\" instead.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+"argus config preset add" was removed
+Run "argus config preset <names...>" instead.
+$ argus ["config","preset","add","naming"]
+exit 2
+err:
+"argus config preset add" was removed
+Run "argus config preset <names...>" instead.
+$ argus ["config","preset","add","naming","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "RetiredCommand",
+    "message": "\"argus config preset add\" was removed",
+    "hint": "Run \"argus config preset <names...>\" instead.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+"argus config preset add" was removed
+Run "argus config preset <names...>" instead.
+$ argus ["config","preset","upgrade"]
+exit 2
+err:
+"argus config preset upgrade" was removed
+Remove methods/comment-accuracy and tests/test-quality with "argus config question <group> <id> --remove", then run "argus config preset comment-contradictions contract-explanations test-meaningfulness test-promises".
+$ argus ["config","preset","upgrade","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "RetiredCommand",
+    "message": "\"argus config preset upgrade\" was removed",
+    "hint": "Remove methods/comment-accuracy and tests/test-quality with \"argus config question <group> <id> --remove\", then run \"argus config preset comment-contradictions contract-explanations test-meaningfulness test-promises\".",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+"argus config preset upgrade" was removed
+Remove methods/comment-accuracy and tests/test-quality with "argus config question <group> <id> --remove", then run "argus config preset comment-contradictions contract-explanations test-meaningfulness test-promises".
+$ argus ["config","question","add"]
+exit 2
+err:
+"argus config question add" was removed
+Run "argus config question <group> --file <question.json>" instead.
+$ argus ["config","question","add","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "RetiredCommand",
+    "message": "\"argus config question add\" was removed",
+    "hint": "Run \"argus config question <group> --file <question.json>\" instead.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+"argus config question add" was removed
+Run "argus config question <group> --file <question.json>" instead.
+$ argus ["config","question","add","methods"]
+exit 2
+err:
+"argus config question add" was removed
+Run "argus config question <group> --file <question.json>" instead.
+$ argus ["config","question","add","methods","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "RetiredCommand",
+    "message": "\"argus config question add\" was removed",
+    "hint": "Run \"argus config question <group> --file <question.json>\" instead.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+"argus config question add" was removed
+Run "argus config question <group> --file <question.json>" instead.
+$ argus ["config","question","edit","methods","x"]
+exit 2
+err:
+"argus config question edit" was removed
+Run "argus config question <group> <id> --file <patch.json>" instead.
+$ argus ["config","question","edit","methods","x","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "RetiredCommand",
+    "message": "\"argus config question edit\" was removed",
+    "hint": "Run \"argus config question <group> <id> --file <patch.json>\" instead.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+"argus config question edit" was removed
+Run "argus config question <group> <id> --file <patch.json>" instead.
+$ argus ["config","question","remove"]
+exit 2
+err:
+"argus config question remove" was removed
+Run "argus config question <group> <id> --remove" instead.
+$ argus ["config","question","remove","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "RetiredCommand",
+    "message": "\"argus config question remove\" was removed",
+    "hint": "Run \"argus config question <group> <id> --remove\" instead.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+"argus config question remove" was removed
+Run "argus config question <group> <id> --remove" instead.
+$ argus ["help","check"]
+exit 2
+err:
+"argus check" was removed
+Run "argus run --dry-run" instead.
+$ argus ["help","check","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "RetiredCommand",
+    "message": "\"argus check\" was removed",
+    "hint": "Run \"argus run --dry-run\" instead.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+"argus check" was removed
+Run "argus run --dry-run" instead.
+$ argus ["help","config","preset","upgrade"]
+exit 2
+err:
+"argus config preset upgrade" was removed
+Remove methods/comment-accuracy and tests/test-quality with "argus config question <group> <id> --remove", then run "argus config preset comment-contradictions contract-explanations test-meaningfulness test-promises".
+$ argus ["help","config","preset","upgrade","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "RetiredCommand",
+    "message": "\"argus config preset upgrade\" was removed",
+    "hint": "Remove methods/comment-accuracy and tests/test-quality with \"argus config question <group> <id> --remove\", then run \"argus config preset comment-contradictions contract-explanations test-meaningfulness test-promises\".",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+"argus config preset upgrade" was removed
+Remove methods/comment-accuracy and tests/test-quality with "argus config question <group> <id> --remove", then run "argus config preset comment-contradictions contract-explanations test-meaningfulness test-promises".
+$ argus ["check","--help"]
+exit 2
+err:
+"argus check" was removed
+Run "argus run --dry-run" instead.
+$ argus ["check","--help","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "RetiredCommand",
+    "message": "\"argus check\" was removed",
+    "hint": "Run \"argus run --dry-run\" instead.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+"argus check" was removed
+Run "argus run --dry-run" instead.
+$ argus ["report","--config","x","html"]
+exit 2
+err:
+Unknown option: --config
+Run "argus report --help" for usage.
+$ argus ["report","--config","x","html","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown option: --config",
+    "hint": "Run \"argus report --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+Unknown option: --config
+Run "argus report --help" for usage.
+$ argus ["report","html","--help"]
+exit 2
+err:
+"argus report html" was removed
+Run "argus report export --html [path]" instead.
+$ argus ["report","html","--help","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "RetiredCommand",
+    "message": "\"argus report html\" was removed",
+    "hint": "Run \"argus report export --html [path]\" instead.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+"argus report html" was removed
+Run "argus report export --html [path]" instead.
+$ argus ["config","preset","--config","x","add"]
+exit 1
+err:
+Cannot read valid JSON from <dir>/x
+caused by: <system>
+$ argus ["config","preset","--config","x","add","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "argus config preset does not support --json",
+    "hint": "Run \"argus config preset --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+argus config preset does not support --json
+Run "argus config preset --help" for usage.
+$ argus ["-h","verify"]
+exit 2
+err:
+"argus verify" was removed
+Run "argus report verify <verdicts.json>" instead.
+$ argus ["-h","verify","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "RetiredCommand",
+    "message": "\"argus verify\" was removed",
+    "hint": "Run \"argus report verify <verdicts.json>\" instead.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+"argus verify" was removed
+Run "argus report verify <verdicts.json>" instead.
+$ argus ["run","extra"]
+exit 2
+err:
+Unexpected argument: extra
+Run "argus run --help" for usage.
+$ argus ["run","extra","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unexpected argument: extra",
+    "hint": "Run \"argus run --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+Unexpected argument: extra
+Run "argus run --help" for usage.
+$ argus ["run","extra","--dry-run"]
+exit 2
+err:
+Unexpected argument: extra
+Run "argus run --help" for usage.
+$ argus ["run","extra","--dry-run","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unexpected argument: extra",
+    "hint": "Run \"argus run --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+Unexpected argument: extra
+Run "argus run --help" for usage.
+$ argus ["init","extra"]
+exit 2
+err:
+Unexpected argument: extra
+Run "argus init --help" for usage.
+$ argus ["init","extra","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unexpected argument: extra",
+    "hint": "Run \"argus init --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+Unexpected argument: extra
+Run "argus init --help" for usage.
+$ argus ["report","create","extra"]
+exit 2
+err:
+Unexpected argument: extra
+Run "argus report create --help" for usage.
+$ argus ["report","create","extra","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unexpected argument: extra",
+    "hint": "Run \"argus report create --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+Unexpected argument: extra
+Run "argus report create --help" for usage.
+$ argus ["report","list","extra"]
+exit 2
+err:
+Unexpected argument: extra
+Run "argus report list --help" for usage.
+$ argus ["report","list","extra","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unexpected argument: extra",
+    "hint": "Run \"argus report list --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+Unexpected argument: extra
+Run "argus report list --help" for usage.
+$ argus ["report","show","a","b"]
+exit 2
+err:
+Unexpected argument: b
+Run "argus report show --help" for usage.
+$ argus ["report","show","a","b","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unexpected argument: b",
+    "hint": "Run \"argus report show --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+Unexpected argument: b
+Run "argus report show --help" for usage.
+$ argus ["report","export","1","2"]
+exit 2
+err:
+Unexpected argument: 2
+Run "argus report export --help" for usage.
+$ argus ["report","export","1","2","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unexpected argument: 2",
+    "hint": "Run \"argus report export --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+Unexpected argument: 2
+Run "argus report export --help" for usage.
+$ argus ["report","verify","a","b"]
+exit 2
+err:
+Unexpected argument: b
+Run "argus report verify --help" for usage.
+$ argus ["report","verify","a","b","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unexpected argument: b",
+    "hint": "Run \"argus report verify --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+Unexpected argument: b
+Run "argus report verify --help" for usage.
+$ argus ["report","extra","--json=false"]
+exit 2
+err:
+Unknown command: extra
+Run "argus report --help" for usage.
+$ argus ["report","extra","--json=false","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "--json can only be provided once",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+--json can only be provided once
+$ argus ["config","set","a","b","c"]
+exit 2
+err:
+Unexpected argument: c
+Run "argus config set --help" for usage.
+$ argus ["config","set","a","b","c","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "argus config set does not support --json",
+    "hint": "Run \"argus config set --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+argus config set does not support --json
+Run "argus config set --help" for usage.
+$ argus ["config","question","a","b","c"]
+exit 2
+err:
+Unexpected argument: c
+Run "argus config question --help" for usage.
+$ argus ["config","question","a","b","c","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "argus config question does not support --json",
+    "hint": "Run \"argus config question --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+argus config question does not support --json
+Run "argus config question --help" for usage.
+$ argus ["config","set"]
+exit 2
+err:
+Missing required argument: <key>
+Run "argus config set --help" for usage.
+$ argus ["config","set","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "argus config set does not support --json",
+    "hint": "Run \"argus config set --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+argus config set does not support --json
+Run "argus config set --help" for usage.
+$ argus ["config","set","key"]
+exit 2
+err:
+Missing required argument: <value>
+Run "argus config set --help" for usage.
+$ argus ["config","set","key","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "argus config set does not support --json",
+    "hint": "Run \"argus config set --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+argus config set does not support --json
+Run "argus config set --help" for usage.
+$ argus ["config","question"]
+exit 2
+err:
+Missing required argument: <group>
+Run "argus config question --help" for usage.
+$ argus ["config","question","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "argus config question does not support --json",
+    "hint": "Run \"argus config question --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+argus config question does not support --json
+Run "argus config question --help" for usage.
+$ argus ["config","question","--remove"]
+exit 2
+err:
+Missing required argument: <group>
+Run "argus config question --help" for usage.
+$ argus ["config","question","--remove","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "argus config question does not support --json",
+    "hint": "Run \"argus config question --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+argus config question does not support --json
+Run "argus config question --help" for usage.
+$ argus ["config","question","--file","x"]
+exit 2
+err:
+Missing required argument: <group>
+Run "argus config question --help" for usage.
+$ argus ["config","question","--file","x","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "argus config question does not support --json",
+    "hint": "Run \"argus config question --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+argus config question does not support --json
+Run "argus config question --help" for usage.
+$ argus ["report","list","extra","--nope"]
+exit 2
+err:
+Unknown option: --nope
+Run "argus report list --help" for usage.
+$ argus ["report","list","extra","--nope","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown option: --nope",
+    "hint": "Run \"argus report list --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+Unknown option: --nope
+Run "argus report list --help" for usage.
+$ argus ["config","set","--nope"]
+exit 2
+err:
+Unknown option: --nope
+Run "argus config set --help" for usage.
+$ argus ["config","set","--nope","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown option: --nope",
+    "hint": "Run \"argus config set --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+Unknown option: --nope
+Run "argus config set --help" for usage.
+$ argus ["config","set","a","b","c","--nope"]
+exit 2
+err:
+Unknown option: --nope
+Run "argus config set --help" for usage.
+$ argus ["config","set","a","b","c","--nope","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown option: --nope",
+    "hint": "Run \"argus config set --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+Unknown option: --nope
+Run "argus config set --help" for usage.
+$ argus ["report"]
+exit 0
+out:
+argus report
+Create review snapshots, read them, export their handoff and import verdicts
+Usage:
+argus report <command> [options]
+Commands:
+create  Create or refresh the review snapshot and candidate verdict template
+list    List review candidates without source evidence
+show    Show a saved check by review ID, or a saved source fragment by evidence ID
+export  Print the LLM handoff of a saved snapshot (every part or one), or write its HTML viewer with --html
+verify  Import reviewed verdicts against current source and question fingerprints
+Exit codes:
+0  success
+1  failure
+2  usage error
+$ argus ["report","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "argus report does not support --json",
+    "hint": "Run \"argus report --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+argus report does not support --json
+Run "argus report --help" for usage.
+$ argus ["report","-h"]
+exit 0
+out:
+argus report
+Create review snapshots, read them, export their handoff and import verdicts
+Usage:
+argus report <command> [options]
+Commands:
+create  Create or refresh the review snapshot and candidate verdict template
+list    List review candidates without source evidence
+show    Show a saved check by review ID, or a saved source fragment by evidence ID
+export  Print the LLM handoff of a saved snapshot (every part or one), or write its HTML viewer with --html
+verify  Import reviewed verdicts against current source and question fingerprints
+Exit codes:
+0  success
+1  failure
+2  usage error
+$ argus ["report","-h","--json"]
+exit 0
+out:
+{
+  "name": "report",
+  "path": "argus report",
+  "description": "Create review snapshots, read them, export their handoff and import verdicts",
+  "tier": "primary",
+  "json": false,
+  "prompts": false,
+  "passthrough": false,
+  "positionals": [],
+  "options": [],
+  "examples": [],
+  "commands": [
+    {
+      "name": "create",
+      "path": "argus report create",
+      "description": "Create or refresh the review snapshot and candidate verdict template",
+      "tier": "primary",
+      "json": true,
+      "prompts": true,
+      "passthrough": false,
+      "positionals": [],
+      "options": [
+        {
+          "name": "config",
+          "flag": "--config",
+          "type": "string",
+          "description": "Path to config.json (otherwise discovered upwards)"
+        },
+        {
+          "name": "base",
+          "flag": "--base",
+          "type": "string",
+          "description": "Git revision to compare with the working tree for change questions"
+        },
+        {
+          "name": "only",
+          "flag": "--only",
+          "type": "string",
+          "description": "Plan only files matching these project-relative globs, one per line; answers keep their identity"
+        },
+        {
+          "name": "includeVerified",
+          "flag": "--include-verified",
+          "type": "boolean",
+          "default": false,
+          "description": "Also put previously settled candidates in the verdict template that report export reads"
+        }
+      ],
+      "examples": [
+        "argus report create",
+        "argus report create --base HEAD --json",
+        "argus report create --include-verified"
+      ],
+      "commands": []
+    },
+    {
+      "name": "list",
+      "path": "argus report list",
+      "description": "List review candidates without source evidence",
+      "tier": "primary",
+      "json": true,
+      "prompts": false,
+      "passthrough": false,
+      "positionals": [],
+      "options": [
+        {
+          "name": "config",
+          "flag": "--config",
+          "type": "string",
+          "description": "Path to Argus configuration"
+        },
+        {
+          "name": "snapshot",
+          "flag": "--snapshot",
+          "type": "string",
+          "description": "Saved snapshot ID (defaults to latest)"
+        },
+        {
+          "name": "queue",
+          "flag": "--queue",
+          "type": "string",
+          "description": "findings, context or documentation (default: all)"
+        },
+        {
+          "name": "includeVerified",
+          "flag": "--include-verified",
+          "type": "boolean",
+          "default": false,
+          "description": "Include candidates settled when this snapshot was created"
+        },
+        {
+          "name": "page",
+          "flag": "--page",
+          "type": "number",
+          "default": 1,
+          "description": "Page number (50 checks per page)"
+        }
+      ],
+      "examples": [
+        "argus report list --queue findings",
+        "argus report list --page 2 --json"
+      ],
+      "commands": []
+    },
+    {
+      "name": "show",
+      "path": "argus report show",
+      "description": "Show a saved check by review ID, or a saved source fragment by evidence ID",
+      "tier": "primary",
+      "json": true,
+      "prompts": true,
+      "passthrough": false,
+      "positionals": [
+        {
+          "name": "id",
+          "required": false,
+          "variadic": false,
+          "description": "Full review or evidence ID (omit to choose a candidate in a terminal)"
+        }
+      ],
+      "options": [
+        {
+          "name": "config",
+          "flag": "--config",
+          "type": "string",
+          "description": "Path to Argus configuration"
+        },
+        {
+          "name": "snapshot",
+          "flag": "--snapshot",
+          "type": "string",
+          "description": "Saved snapshot ID (defaults to latest)"
+        }
+      ],
+      "examples": [
+        "argus report show <review-id> --snapshot <snapshot-id>",
+        "argus report show <evidence-id> --snapshot <snapshot-id> --json"
+      ],
+      "commands": []
+    },
+    {
+      "name": "export",
+      "path": "argus report export",
+      "description": "Print the LLM handoff of a saved snapshot (every part or one), or write its HTML viewer with --html",
+      "tier": "primary",
+      "json": true,
+      "prompts": false,
+      "passthrough": false,
+      "positionals": [
+        {
+          "name": "target",
+          "required": false,
+          "variadic": false,
+          "description": "Part number, starting at 1 (omit for every part); with --html, an unused output path (default <state>/reports/<timestamp>.html)"
+        }
+      ],
+      "options": [
+        {
+          "name": "config",
+          "flag": "--config",
+          "type": "string",
+          "description": "Path to Argus configuration"
+        },
+        {
+          "name": "snapshot",
+          "flag": "--snapshot",
+          "type": "string",
+          "description": "Saved snapshot ID (defaults to latest)"
+        },
+        {
+          "name": "queue",
+          "flag": "--queue",
+          "type": "string",
+          "description": "findings, context or documentation (default: all)"
+        },
+        {
+          "name": "includeVerified",
+          "flag": "--include-verified",
+          "type": "boolean",
+          "default": false,
+          "description": "Include candidates settled when this snapshot was created"
+        },
+        {
+          "name": "html",
+          "flag": "--html",
+          "type": "boolean",
+          "default": false,
+          "description": "Write the standalone HTML viewer of every check instead; the argument is then its output path"
+        }
+      ],
+      "examples": [
+        "argus report export",
+        "argus report export 2 --queue findings --snapshot <snapshot-id>",
+        "argus report export --json",
+        "argus report export --html review.html"
+      ],
+      "commands": []
+    },
+    {
+      "name": "verify",
+      "path": "argus report verify",
+      "description": "Import reviewed verdicts against current source and question fingerprints",
+      "tier": "primary",
+      "json": true,
+      "prompts": true,
+      "passthrough": false,
+      "positionals": [
+        {
+          "name": "file",
+          "required": false,
+          "variadic": false,
+          "description": "Verdict JSON file (omit to choose a saved template in a terminal)"
+        }
+      ],
+      "options": [
+        {
+          "name": "config",
+          "flag": "--config",
+          "type": "string",
+          "description": "Path to config.json (otherwise discovered upwards)"
+        },
+        {
+          "name": "base",
+          "flag": "--base",
+          "type": "string",
+          "description": "Git revision to compare with the working tree for change questions"
+        }
+      ],
+      "examples": [
+        "argus report verify verdicts.json",
+        "argus report verify verdicts.json --base HEAD --json"
+      ],
+      "commands": []
+    }
+  ]
+}
+
+$ argus ["config","preset","naming"]
+exit 1
+err:
+No Argus config found
+Run 'argus init' or pass --config <path>
+$ argus ["config","preset","naming","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "argus config preset does not support --json",
+    "hint": "Run \"argus config preset --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+argus config preset does not support --json
+Run "argus config preset --help" for usage.
+$ argus ["config","set","key","value"]
+exit 1
+err:
+No Argus config found
+Run 'argus init' or pass --config <path>
+$ argus ["config","set","key","value","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "argus config set does not support --json",
+    "hint": "Run \"argus config set --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+argus config set does not support --json
+Run "argus config set --help" for usage.
+$ argus ["config","question","methods"]
+exit 1
+err:
+No Argus config found
+Run 'argus init' or pass --config <path>
+$ argus ["config","question","methods","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "argus config question does not support --json",
+    "hint": "Run \"argus config question --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+argus config question does not support --json
+Run "argus config question --help" for usage.
+$ argus ["config","set","","x"]
+exit 2
+err:
+Missing required argument: <key>
+Run "argus config set --help" for usage.
+$ argus ["config","set","key",""]
+exit 2
+err:
+Missing required argument: <value>
+Run "argus config set --help" for usage.
+$ argus ["config","question",""]
+exit 2
+err:
+Missing required argument: <group>
+Run "argus config question --help" for usage.
+$ argus ["config","question","","x"]
+exit 2
+err:
+Missing required argument: <group>
+Run "argus config question --help" for usage.
+$ argus [""]
+exit 2
+err:
+Unknown command:
+Run "argus --help" for usage.
+$ argus ["","run"]
+exit 2
+err:
+Unknown command:
+Run "argus --help" for usage.
+$ argus ["report",""]
+exit 2
+err:
+Unknown command:
+Run "argus report --help" for usage.
+$ argus ["help",""]
+exit 2
+err:
+Unknown command:
+Run "argus --help" for usage.
+$ argus ["config","question","methods",""]
+exit 1
+err:
+No Argus config found
+Run 'argus init' or pass --config <path>
+$ argus ["report","show",""]
+exit 2
+err:
+Use argus report show <review-id or evidence-id>
+Supply the required input or run this command in a terminal
+$ argus ["report","verify",""]
+exit 2
+err:
+The verdict file needs a path
+Use argus report verify <verdicts.json>
+$ argus ["report","verify"," "]
+exit 2
+err:
+The verdict file needs a path
+Use argus report verify <verdicts.json>
+$ argus ["report","export",""]
+exit 2
+err:
+Part number must be a positive integer
+Use argus report export <number>, or --html <path>
+$ argus ["config","preset",""]
+exit 1
+err:
+No Argus config found
+Run 'argus init' or pass --config <path>
