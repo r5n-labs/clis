@@ -1,10 +1,17 @@
 import { configQueries } from "./reference-config";
+import { formatQueries } from "./reference-formats";
 import { type Query, query } from "./reference-kit";
 import { projectQueries } from "./reference-project";
 import { stateQueries } from "./reference-state";
 import { syntaxQueries } from "./reference-syntax";
 
-const queries: Record<string, Query> = { ...configQueries, ...projectQueries, ...stateQueries, ...syntaxQueries };
+const queries: Record<string, Query> = {
+  ...configQueries,
+  ...formatQueries,
+  ...projectQueries,
+  ...stateQueries,
+  ...syntaxQueries,
+};
 const answer = queries[query];
 if (!answer) throw new Error(`Unknown query ${query}, expected one of ${Object.keys(queries).join(", ")}`);
 process.stdout.write(await answer(), () => process.exit(0));

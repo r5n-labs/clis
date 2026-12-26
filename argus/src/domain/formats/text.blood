@@ -1,0 +1,6 @@
+namespace argus
+
+/// The file at `path` as plain text, which has neither targets nor references, `TextAdapter.ts`.
+priv fn plain_text_file(path: str, move source: str) -> SourceFile {
+    SourceFile { adapter_id: "text", language: "Text", path: path.clone(), source }
+}
