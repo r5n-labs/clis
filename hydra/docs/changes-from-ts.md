@@ -44,3 +44,12 @@ The Blood Hydra keeps the features, `_tag`s, messages and JSON documents of the 
 | The installed service runs `<hydra> supervise --home <home>` with the absolute path of the Hydra program. TypeScript named Bun and the script `cli.js` as two arguments. Everything else in the launchd and systemd definitions is byte for byte the same. | The Blood Hydra is one program without a runtime. A definition that the TypeScript Hydra installed keeps naming Bun and that script until `hydra service install` writes it again. |
 | A second SIGTERM or SIGINT during a pass is noticed when the pass ends, like the first. TypeScript died at once on the second and left its pid file behind. | Signals are held while a pass runs, so that none can cut it between a stop and the start that follows. The wait is bounded by the time limits of the pass, the pid file is removed, and SIGKILL still ends the supervisor at once without touching a runner. |
 | A runner whose directory cannot be listed or whose process list cannot be read is logged with the words of Hydra (`Cannot <what Hydra was doing>: <cause>`) instead of the text of Node. | As for the runners above. |
+
+## Alerts
+
+| Difference | Reason |
+| --- | --- |
+| Discord alerts go out through `curl`, which has to be on `PATH`; without it a message waits in the queue with `Discord did not answer (could not run curl: <cause>)`. | As for GitHub: the connection is left to a maintained program that Hydra needs anyway. The webhook URL and the bot token reach it through its standard input. |
+| When Discord gives no answer, the reason in brackets is one of Hydra's own (`timed out after 15 s`, `the host was not found`, `no secure connection`, `the connection was closed`, `curl exited with <n>`) instead of Bun's code or number. A refused connection stays `ECONNREFUSED`. | What `curl` says can repeat the webhook URL, so Hydra never passes it on and words the exit code. |
+| Times in `alerts/queue.json` are whole milliseconds, rounded up, and its keys always come in one order. | TypeScript can write fractions when Discord asks for a wait such as 1.0005 seconds. Both versions read both. |
+| A bot sink whose `channelId` stands before its `botTokenFile` in `config.json`, and that Discord refused, is tried once more when a TypeScript Hydra takes over from a Blood one. | TypeScript compares the settings as text, in the order of the file; `hydra alerts set` writes them in the order both versions agree on. |
