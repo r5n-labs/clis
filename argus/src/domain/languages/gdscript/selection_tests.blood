@@ -1,6 +1,7 @@
 namespace argus
 
 priv const SCRIPT_PROJECT_THROWS: u64 = 10
+priv const SCRIPT_ALLOWANCES: u64 = 1000
 priv const SCRIPT_LITERALS: [str; 6] = ["ui.title", "żółw 🦊", "", "res://alpha.gd", "missing", "Child"]
 
 /// A Godot project with the options of each selection.
@@ -144,6 +145,7 @@ priv fn pinned_script_projects() -> Vec<GodotSources> {
         "func test_value(input):\n    match input:\n        var Counter:\n            Counter.value()\n    return Counter.value()\n",
         "func test_value(input):\n    match input:\n        var Counter when false:\n            pass\n        _ when Counter.value():\n            pass\n",
         "var receiver: Counter\nfunc test_value():\n    var alias = receiver\n    var receiver: Other\n    receiver.value()\n    return alias.value()\n",
+        "func test_value(items):\n    for each in items:\n        if each:\n            var each: Counter\n            each.value()\n        each.value()\n",
         "var receiver = Counter.new()\nfunc test_value(condition):\n    if condition:\n        var receiver = Other.new()\n        receiver = mystery()\n        receiver.value()\n    return receiver.value()\n",
     ] { out.push(GodotSources { sources: [("test.gd", source.clone()), ("other.gd", other.clone()), ("counter.gd", counter.clone())] }) }
     for group in [
@@ -170,6 +172,27 @@ priv fn pinned_script_projects() -> Vec<GodotSources> {
         out.push(GodotSources { sources: [target, global, single], configuration: "[autoload]\n$name=\"*res://singleton.gd\"\n" })
     }
     out
+}
+
+/// The chain of calls of TypeScript's tests, of which only the first ones fit, and a small project
+/// under every allowance up to more than the whole of it, which meets each limit exactly.
+priv fn tight_script_projects() -> Vec<ScriptProject> {
+    let chain = "extends Node\nfunc start():\n\treturn step0()\n\n"
+    for i in 0..6 { chain.push("func step$i():\n\treturn step${i + 1}() # ${repeated("x", 200)}\n\n") }
+    chain.push("func step6():\n\treturn 0\n")
+    let few: Vec<ReferenceOptions> = []
+    for bytes in [0u64, 300, 900, 1500] { few.push(ReferenceOptions { depth: .Some(0), source_bytes: .Some(bytes) }) }
+    let every: Vec<ReferenceOptions> = []
+    for bytes in 0..SCRIPT_ALLOWANCES { every.push(ReferenceOptions { source_bytes: .Some(bytes) }) }
+    let small: Vec<(str, str)> = [
+        ("a.gd", "func run(b: B):\n\tb.go()\n\tb.end()\n\thelp()\n\tGame.x()\n\treturn load(\"res://n.txt\")\nfunc help():\n\treturn 1\n"),
+        ("b.gd", "class_name B\nvar one = 1\nvar two = one\nfunc go():\n\treturn two\n# end\nfunc end():\n\treturn far()\nfunc far():\n\treturn one\n"),
+        ("n.txt", "a \"note\"\n"),
+    ]
+    [
+        ScriptProject { given: GodotSources { sources: [("chain.gd", chain)] }, options: few },
+        ScriptProject { given: GodotSources { sources: small, configuration: "[autoload]\nGame=\"*res://n.txt\"\n" }, options: every },
+    ]
 }
 
 /// What a script of a thrown project begins with.
@@ -211,6 +234,7 @@ test "gdscript: selections, callers, declarations and uses of literals are those
         let pinned: Vec<ScriptProject> = []
         for given in pinned_script_projects() { pinned.push(ScriptProject { given: given.clone(), options: every_script_depth() }) }
         assert_script_projects(mut r, "pinned", t.path(), pinned)?
+        assert_script_projects(mut r, "tight", t.path(), tight_script_projects())?
         let d = Dice { state: 123456789362436069 }
         let thrown = thrown_script_projects(mut d, SCRIPT_PROJECT_THROWS)
         assert_script_projects(mut r, "thrown", t.path(), thrown)?

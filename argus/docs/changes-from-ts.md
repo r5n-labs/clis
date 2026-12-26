@@ -70,6 +70,6 @@ The Blood Argus in `argus/` replaces `packages/argus` once it ships. It keeps th
 | Change | Reason |
 | --- | --- |
 | An escape for half a surrogate pair in a script string (`"\uD83D"`) is U+FFFD. | JavaScript kept the half. Blood strings are always valid UTF-8, and Godot refuses such an escape itself. Two escapes that make up one character give that character, as before. |
-| An expression that waits for more than 1000 others, such as a chain of 1001 calls, stays unresolved and is listed as such. | The TypeScript Argus followed some ten thousand and then ended in `Maximum call stack size exceeded`, which stopped the whole run. |
-| `get_node` on a receiver that cannot be followed looks at that receiver once. | The TypeScript Argus looked twice at each link, so a chain of thirty such calls took minutes. The result is the same. |
+| An expression that waits for more than 1000 others, such as a chain of 1001 calls, stays unresolved and is listed as such. | The TypeScript Argus followed five thousand calls, and at twenty thousand it ended in `Maximum call stack size exceeded`, which stopped the whole run. |
+| `get_node` on a receiver that cannot be followed looks at that receiver once. | The TypeScript Argus looked twice at each link: a chain of 24 such calls took more than a minute, and every further one doubles that. The result is the same. |
 | In a script with a syntax error the place named by `GDScript syntax not understood` can be another one near it. | tree-sitter weighs the ways to go on after an error by the bytes that it skips. The TypeScript Argus gave it UTF-16, where an ASCII character has two, and Blood gives it UTF-8. Of 5,759 damaged scripts 314 named another place; both versions refuse the same scripts. |
