@@ -1,0 +1,124 @@
+namespace argus
+
+priv const TRANSLATION_THROWS: u64 = 12
+priv const TRANSLATION_KEYS: u64 = 60
+priv const TRANSLATION_SCRIPTS: u64 = 12
+priv const TRANSLATION_SCENES: u64 = 6
+priv const TRANSLATION_BUDGETS: [u64; 4] = [65000, 700, 250, 0]
+
+/// Every translation of `p` with the evidence for it under each budget, a line each, as
+/// `translation-projects` in scripts/reference-godot.ts gives them.
+priv fn translation_project_lines(p: GodotSources, budgets: [u64]) -> Vec<str> needs { NativeTrees } {
+    let project = match try godot_project(p) {
+        .Ok(read) => read,
+        .Err(f) => return [failure_line(f, "<dir>")],
+    }
+    let files = project.files
+    let index = translation_index(files) { f => !has_text(p.context, f.path) }
+    let scripts = literal_index(files.files[0..], { f => f.adapter_id == SCRIPT_ADAPTER_ID && !has_text(p.context, f.path) })
+    let lines: Vec<str> = []
+    for file in files.files {
+        if has_text(p.context, file.path) { continue }
+        for target in file.targets {
+            if target.group != "translations" { continue }
+            let id: str = if target.translation is .Some(message) { message.id.clone() } else { "" }
+            let found = literal_usages(scripts, id)
+            for place in resource_usages(project.resources, id) { found.push(place) }
+            let usages = translation_usages(index, files, found)
+            for budget in budgets {
+                let evidence = SupportingEvidence { budget }
+                add_translation_evidence(index, files, target, usages, mut evidence) { place =>
+                    if files.files[place.file].adapter_id == RESOURCE_ADAPTER_ID {
+                        resource_usage(project.resources, files, place.file, id) { path => script_declarations(project.scripts, files, path) }
+                    } else { method_evidence(files.files[place.file].targets[place.target]) }
+                }
+                lines.push(compact_json(list_json([clikit.str_json(target.id), pairs_text(evidence.related), texts_json(evidence.notes)])))
+            }
+        }
+    }
+    lines
+}
+
+priv fn catalogue_entry(id: str, text: str) -> str {
+    "msgid \"$id\"\nmsgstr \"$text\"\n\n"
+}
+
+/// The project of TypeScript's tests: three catalogues, and scripts and scenes that use their
+/// messages.
+priv fn localised_project() -> GodotSources {
+    let sources: Vec<(str, str)> = []
+    for locale in ["en", "pl", "de"] {
+        let entries = ""
+        for i in 0..TRANSLATION_KEYS { entries.push(catalogue_entry("ui.label$i", "$locale $i")) }
+        sources.push(("locale/$locale.po", entries))
+    }
+    for i in 0..TRANSLATION_SCENES { sources.push(("scenes/scene$i.tscn", "[gd_scene format=3]\n[node name=\"Root\" type=\"Control\"]\n[node name=\"Title\" type=\"Label\" parent=\".\"]\ntext = \"ui.label$i\"\n")) }
+    for i in 0..TRANSLATION_SCRIPTS { sources.push(("scripts/s$i.gd", "extends Node\nfunc label():\n\treturn [tr(\"ui.label$i\"), tr(\"ui.label${i + TRANSLATION_SCRIPTS}\")]\n")) }
+    GodotSources { sources }
+}
+
+/// Projects that show one rule each: contexts, more uses than are shown, methods with one id, files
+/// that only give evidence, and the declarations of a script beside a resource.
+priv fn written_translation_projects() -> Vec<GodotSources> {
+    let catalogue = "msgid \"\"\nmsgstr \"Language: pl\\n\"\n\nmsgid \"ui.a\"\nmsgstr \"A\"\n\nmsgctxt \"menu\"\nmsgid \"ui.a\"\nmsgstr \"A menu\"\n\nmsgid \"ui.b\"\nmsgstr \"B\"\n\nmsgid \"ui.c\"\nmsgstr \"C\"\n"
+    let english = "msgctxt \"menu\"\nmsgid \"ui.a\"\nmsgstr \"Menu\"\n\nmsgid \"ui.b\"\nmsgstr \"Bee\"\n"
+    [
+        GodotSources { sources: [("pl.po", catalogue.clone()), ("en.po", english.clone()), ("a.gd", "func f():\n\treturn tr(\"ui.c\") + tr(\"ui.b\") + tr(\"ui.a\")\n")] },
+        GodotSources { sources: [("a.gd", "func f():\n\treturn tr(\"ui.a\")\nfunc g():\n\treturn tr(\"ui.a\")\nfunc f():\n\treturn tr(\"ui.a\") + tr(\"ui.b\")\nfunc h():\n\treturn tr(\"ui.a\")\n"), ("pl.po", catalogue.clone())] },
+        GodotSources { sources: [("z.tres", "[gd_resource format=3]\n[ext_resource type=\"Script\" path=\"res://a.gd\" id=\"1\"]\n[resource]\nscript = ExtResource(\"1\")\ntitle = \"ui.a\"\nother = \"ui.b\"\n"), ("a.gd", "## Doc\nextends Resource\nvar title = \"ui.a\"\nfunc f():\n\treturn tr(\"ui.a\")\n"), ("b.tres", "[resource]\ntitle = \"ui.a\"\n"), ("c.tres", "[resource]\ntitle = \"ui.a\"\n"), ("pl.po", catalogue.clone()), ("en.po", english.clone())] },
+        GodotSources { sources: [("a.gd", "func f():\n\treturn tr(\"ui.a\")\n"), ("b.gd", "func f():\n\treturn tr(\"ui.a\")\n"), ("en.po", english.clone()), ("pl.po", catalogue.clone())], context: ["a.gd", "en.po"] },
+        GodotSources { sources: [("pl.po", catalogue.clone()), ("ui.txt", "ui.a"), ("a.gd", "func f():\n\treturn 1\n")] },
+    ]
+}
+
+priv fn thrown_translation_projects(mut d: Dice, count: u64) -> Vec<GodotSources> {
+    let out: Vec<GodotSources> = []
+    for _ in 0..count {
+        let sources: Vec<(str, str)> = []
+        for path in ["en.po", "pl.po"] {
+            let entries = ""
+            let seen: Set<str> = Set.new()
+            for _ in 0..1 + roll(mut d, 6) {
+                let id = thrown_piece(mut d, ["ui.title", "ui.other", "żółw 🦊", "Child", "missing"])
+                let context = thrown_piece(mut d, ["", "", "menu"])
+                if !seen.insert("$context:$id") { continue }
+                if !context.is_empty() { entries.push("msgctxt \"$context\"\n") }
+                entries.push(catalogue_entry(id, "$path $id"))
+            }
+            sources.push((path.clone(), entries))
+        }
+        for path in ["alpha.gd", "beta.gd"] { sources.push((path.clone(), thrown_script(mut d, "extends Node\n"))) }
+        for path in ["main.tscn", "part.tscn"] { sources.push((path.clone(), thrown_scene(mut d, "scene"))) }
+        sources.push(("data.tres", thrown_scene(mut d, "resource")))
+        let context: Vec<str> = if roll(mut d, 3) == 0 { [thrown_piece(mut d, ["en.po", "alpha.gd", "main.tscn"])] } else { [] }
+        out.push(GodotSources { sources, context })
+    }
+    out
+}
+
+/// What `translation-projects` answers about `projects` and what this version does.
+priv fn assert_translation_projects(mut r: Recording, title: str, cwd: str, projects: [GodotSources], budgets: [u64]) needs { std.sys.Host, NativeTrees } fails { std.sys.IoError, clikit.Fault } {
+    let given: Vec<std.json.Value> = []
+    let lines: Vec<str> = []
+    let allowed: Vec<std.json.Value> = []
+    for budget in budgets { allowed.push(count_json(budget)) }
+    for p in projects {
+        given.push(godot_sources_json(p, [("budgets", list_json(allowed))]))
+        for line in translation_project_lines(p, budgets) { lines.push(line.clone()) }
+    }
+    assert_same(title, answer(mut r, title, cwd, "translation-projects", [input_file(cwd, list_json(given))?])?, std.text.join(lines, "\n"))
+}
+
+test "translation: parallel entries, uses of a message and the text beside it are those of TypeScript" {
+    provide { std.sys.Host, NativeTrees.Live, TreeSitter } {
+        let t = std.r#test.TempDir.with_prefix("argus-translations")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let r = recording("translation-evidence")?
+        assert_translation_projects(mut r, "localised", t.path(), [localised_project()], [TRANSLATION_BUDGETS[0]])?
+        assert_translation_projects(mut r, "written", t.path(), written_translation_projects(), TRANSLATION_BUDGETS)?
+        let d = Dice { state: 987654321123456789 }
+        let thrown = thrown_translation_projects(mut d, TRANSLATION_THROWS)
+        assert_translation_projects(mut r, "thrown", t.path(), thrown, TRANSLATION_BUDGETS)?
+        close_recording(r)?
+    }
+}
