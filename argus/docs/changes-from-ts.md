@@ -56,3 +56,9 @@ The Blood Argus in `argus/` replaces `packages/argus` once it ships. It keeps th
 | Change | Reason |
 | --- | --- |
 | A source of more than 2 GiB fails `Cannot parse <path>`, with the cause `The source is longer than tree-sitter can address`. | tree-sitter counts bytes in 32 bits. The TypeScript Argus cannot hold such a file in a string and ends in a raw error of the runtime while it reads the file. |
+
+## TypeScript
+
+| Change | Reason |
+| --- | --- |
+| Half of a surrogate pair that a string writes as an escape without its other half, such as `"\uD83E"`, is U+FFFD in the strings and names of a target. | Blood strings are always valid UTF-8. The source of the target is unchanged, because the escape itself is ASCII; a test with such a title is asked about once more. |
