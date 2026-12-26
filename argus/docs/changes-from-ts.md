@@ -29,13 +29,10 @@ The Blood Argus in `argus/` replaces `packages/argus` once it ships. It keeps th
 | A cached or journalled answer that is not a JSON object is refused with `answer must be an object`. | The validation library of the TypeScript Argus ended in a `TypeError` of its own there. A person sees the same `Invalid evaluation cache` or `Invalid evaluation journal` as before. |
 | When releasing the cache lock after a failure itself fails, that release failure is added to the causes of the first failure. | A `finally` in the TypeScript lock let the release failure replace the failure that mattered. |
 | A run report that cannot be pruned is listed as `<path>: <reason>` with the operating system's description of the failure. | Blood has no Node error message to copy; the path and the reason are both still there. |
-| The cache lock is not released by a SIGINT or SIGTERM handler; a run ended by a signal leaves `run.lock`, which the next run on the same host replaces as stale. | Blood has no asynchronous signal handlers; the TypeScript stale-owner protocol already covers a killed run. The model runner slice decides whether to watch signals while it waits on `curl`, before a Blood `run` ships. |
+| Not finished yet: the cache lock is not released when SIGINT or SIGTERM ends the process, so `run.lock` stays and the next run on the same host replaces it as stale. | No Blood command holds the lock so far. The slice that adds the first one releases it as the TypeScript Argus does (`argus/AGENTS.md`, State) and removes this row. |
 
-## Blood gaps
+## Syntax
 
-Gaps in Blood 0.0.19 that the port meets, recorded for upstream reports (anomalyco/blood) before the slice that needs them.
-
-| Gap | Effect on Argus |
+| Change | Reason |
 | --- | --- |
-| `pkg/tree_sitter` loads only `.bstb` v2 tables, and Blood ships no tool that extracts one from a grammar's `parser.c` or WASM. | None of Argus's grammars (TypeScript and TSX from tree-sitter-typescript 0.23.2 with the compatibility patch, GDScript, Godot resource) can be loaded until tables exist. |
-| `pkg/tree_sitter`'s external scanners are a closed, private enum that holds JavaScript only (`ScannerKind`), and a package cannot register its own. | tree-sitter-typescript's scanner (automatic semicolons, template strings, `?` ambiguity, JSX text) and tree-sitter-gdscript's scanner (indent, dedent, newlines, strings) have no Blood implementation, so TypeScript, TSX and GDScript cannot be parsed even with tables. The Godot resource grammar still needs its table extracted. |
+| A source of more than 2 GiB fails `Cannot parse <path>`, with the cause `The source is longer than tree-sitter can address`. | tree-sitter counts bytes in 32 bits. The TypeScript Argus cannot hold such a file in a string and ends in a raw error of the runtime while it reads the file. |
