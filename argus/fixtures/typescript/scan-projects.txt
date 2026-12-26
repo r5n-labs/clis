@@ -79,16 +79,16 @@ base
 ["old.md","text","Text"]
 ["price.ts","typescript","TypeScript"]
 ["ui.pl.po","gettext","GNU gettext catalogue"]
-["baseline 2b48441bd988:broken.ts could not be parsed (TypeScript syntax not understood: broken.ts:1:8); it is supplied as plain text."]
-{"id":"changes:added.ts","group":"changes","path":"added.ts","owner":"added.ts","name":"added.ts","line":1,"endLine":4,"source":"{\"base\":\"2b48441bd98818dc65d53a1f286260a8f1de2f92\",\"diff\":\"diff --git b/added.ts b/added.ts\\nnew file mode 100644\\nindex 0000000..8c9c690\\n--- /dev/null\\n+++ b/added.ts\\n@@ -0,0 +1,3 @@\\n+import { entry } from \\\"./entry\\\";\\n+import { price } from \\\"./price\\\";\\n+export const added = entry() + price() + mystery();\\n\",\"before\":\"\",\"after\":\"import { entry } from \\\"./entry\\\";\\nimport { price } from \\\"./price\\\";\\nexport const added = entry() + price() + mystery();\\n\"}","comments":"","declarations":[],"references":["./entry","./price"],"calls":[]}
-{"id":"changes:broken.ts","group":"changes","path":"broken.ts","owner":"broken.ts","name":"broken.ts","line":1,"endLine":3,"source":"{\"base\":\"2b48441bd98818dc65d53a1f286260a8f1de2f92\",\"diff\":\"diff --git a/broken.ts b/broken.ts\\nindex ff58cad..8cb9d5f 100644\\n--- a/broken.ts\\n+++ b/broken.ts\\n@@ -1 +1,2 @@\\n-export function broken( { return 2;\\n+import { middle } from \\\"./middle\\\";\\n+export function repaired() { return middle(); }\\n\",\"before\":\"export function broken( { return 2;\\n\",\"after\":\"import { middle } from \\\"./middle\\\";\\nexport function repaired() { return middle(); }\\n\"}","comments":"","declarations":[],"references":["./middle"],"calls":[]}
-{"id":"changes:deleted.ts","group":"changes","path":"deleted.ts","owner":"deleted.ts","name":"deleted.ts","line":1,"endLine":1,"source":"{\"base\":\"2b48441bd98818dc65d53a1f286260a8f1de2f92\",\"diff\":\"diff --git a/deleted.ts a/deleted.ts\\ndeleted file mode 100644\\nindex 61f0c45..0000000\\n--- a/deleted.ts\\n+++ /dev/null\\n@@ -1,2 +0,0 @@\\n-import { middle } from \\\"./middle\\\";\\n-export const gone = middle();\\n\",\"before\":\"import { middle } from \\\"./middle\\\";\\nexport const gone = middle();\\n\",\"after\":\"\"}","comments":"","declarations":[],"references":[],"calls":[]}
-{"id":"changes:entry.ts","group":"changes","path":"entry.ts","owner":"entry.ts","name":"entry.ts","line":1,"endLine":3,"source":"{\"base\":\"2b48441bd98818dc65d53a1f286260a8f1de2f92\",\"diff\":\"diff --git a/entry.ts b/entry.ts\\nindex 16c7488..56ee981 100644\\n--- a/entry.ts\\n+++ b/entry.ts\\n@@ -1,2 +1,2 @@\\n import { middle } from \\\"./middle\\\";\\n-export function entry() { return middle(); }\\n+export function entry() { return middle() * 2; }\\n\",\"before\":\"import { middle } from \\\"./middle\\\";\\nexport function entry() { return middle(); }\\n\",\"after\":\"import { middle } from \\\"./middle\\\";\\nexport function entry() { return middle() * 2; }\\n\"}","comments":"","declarations":[],"references":["./middle"],"calls":[]}
-{"id":"changes:icon.tres","group":"changes","path":"icon.tres","owner":"icon.tres","name":"icon.tres","line":1,"endLine":7,"source":"{\"base\":\"2b48441bd98818dc65d53a1f286260a8f1de2f92\",\"diff\":\"diff --git a/icon.tres b/icon.tres\\nindex 26b2a39..7dc86cf 100644\\n--- a/icon.tres\\n+++ b/icon.tres\\n@@ -1,4 +1,6 @@\\n [gd_resource type=\\\"Resource\\\" format=3]\\n [ext_resource type=\\\"Resource\\\" path=\\\"res://base.tres\\\" id=\\\"1\\\"]\\n+[ext_resource type=\\\"Resource\\\" path=\\\"res://none.tres\\\" id=\\\"2\\\"]\\n [resource]\\n base = ExtResource(\\\"1\\\")\\n+none = ExtResource(\\\"2\\\")\\n\",\"before\":\"[gd_resource type=\\\"Resource\\\" format=3]\\n[ext_resource type=\\\"Resource\\\" path=\\\"res://base.tres\\\" id=\\\"1\\\"]\\n[resource]\\nbase = ExtResource(\\\"1\\\")\\n\",\"after\":\"[gd_resource type=\\\"Resource\\\" format=3]\\n[ext_resource type=\\\"Resource\\\" path=\\\"res://base.tres\\\" id=\\\"1\\\"]\\n[ext_resource type=\\\"Resource\\\" path=\\\"res://none.tres\\\" id=\\\"2\\\"]\\n[resource]\\nbase = ExtResource(\\\"1\\\")\\nnone = ExtResource(\\\"2\\\")\\n\"}","comments":"","declarations":[],"references":["res://base.tres","res://none.tres"],"calls":[]}
-{"id":"changes:notes.md","group":"changes","path":"notes.md","owner":"notes.md","name":"notes.md","line":1,"endLine":3,"source":"{\"base\":\"2b48441bd98818dc65d53a1f286260a8f1de2f92\",\"diff\":\"diff --git a/notes.md b/notes.md\\nindex 5626abf..814f4a4 100644\\n--- a/notes.md\\n+++ b/notes.md\\n@@ -1 +1,2 @@\\n one\\n+two\\n\",\"before\":\"one\\n\",\"after\":\"one\\ntwo\\n\"}","comments":"","declarations":[],"references":[],"calls":[]}
-{"id":"changes:old.md","group":"changes","path":"old.md","owner":"old.md","name":"old.md","line":1,"endLine":1,"source":"{\"base\":\"2b48441bd98818dc65d53a1f286260a8f1de2f92\",\"diff\":\"diff --git a/old.md a/old.md\\ndeleted file mode 100644\\nindex 286c5f5..0000000\\n--- a/old.md\\n+++ /dev/null\\n@@ -1 +0,0 @@\\n-gone\\n\",\"before\":\"gone\\n\",\"after\":\"\"}","comments":"","declarations":[],"references":[],"calls":[]}
-{"id":"changes:price.ts","group":"changes","path":"price.ts","owner":"price.ts","name":"price.ts","line":1,"endLine":2,"source":"{\"base\":\"2b48441bd98818dc65d53a1f286260a8f1de2f92\",\"diff\":\"diff --git a/price.ts b/price.ts\\nindex eef6b8f..65d5739 100644\\n--- a/price.ts\\n+++ b/price.ts\\n@@ -1 +1 @@\\n-export function price() { return 10; }\\n+export function price() { return 20; }\\n\",\"before\":\"export function price() { return 10; }\\n\",\"after\":\"export function price() { return 20; }\\n\"}","comments":"","declarations":[],"references":[],"calls":[]}
-{"id":"changes:ui.pl.po","group":"changes","path":"ui.pl.po","owner":"ui.pl.po","name":"ui.pl.po","line":1,"endLine":3,"source":"{\"base\":\"2b48441bd98818dc65d53a1f286260a8f1de2f92\",\"diff\":\"diff --git a/ui.pl.po b/ui.pl.po\\nindex 61cb31a..8943a7a 100644\\n--- a/ui.pl.po\\n+++ b/ui.pl.po\\n@@ -1,2 +1,2 @@\\n msgid \\\"a\\\"\\n-msgstr \\\"b\\\"\\n+msgstr \\\"c\\\"\\n\",\"before\":\"msgid \\\"a\\\"\\nmsgstr \\\"b\\\"\\n\",\"after\":\"msgid \\\"a\\\"\\nmsgstr \\\"c\\\"\\n\"}","comments":"","declarations":[],"references":[],"calls":[]}
+["baseline 830bc4db33bb:broken.ts could not be parsed (TypeScript syntax not understood: broken.ts:1:8); it is supplied as plain text."]
+{"id":"changes:added.ts","group":"changes","path":"added.ts","owner":"added.ts","name":"added.ts","line":1,"endLine":4,"source":"{\"base\":\"830bc4db33bbf8a44b04c280d81b4adfdddeff78\",\"diff\":\"diff --git b/added.ts b/added.ts\\nnew file mode 100644\\nindex 0000000..8c9c690\\n--- /dev/null\\n+++ b/added.ts\\n@@ -0,0 +1,3 @@\\n+import { entry } from \\\"./entry\\\";\\n+import { price } from \\\"./price\\\";\\n+export const added = entry() + price() + mystery();\\n\",\"before\":\"\",\"after\":\"import { entry } from \\\"./entry\\\";\\nimport { price } from \\\"./price\\\";\\nexport const added = entry() + price() + mystery();\\n\"}","comments":"","declarations":[],"references":["./entry","./price"],"calls":[]}
+{"id":"changes:broken.ts","group":"changes","path":"broken.ts","owner":"broken.ts","name":"broken.ts","line":1,"endLine":3,"source":"{\"base\":\"830bc4db33bbf8a44b04c280d81b4adfdddeff78\",\"diff\":\"diff --git a/broken.ts b/broken.ts\\nindex ff58cad..8cb9d5f 100644\\n--- a/broken.ts\\n+++ b/broken.ts\\n@@ -1 +1,2 @@\\n-export function broken( { return 2;\\n+import { middle } from \\\"./middle\\\";\\n+export function repaired() { return middle(); }\\n\",\"before\":\"export function broken( { return 2;\\n\",\"after\":\"import { middle } from \\\"./middle\\\";\\nexport function repaired() { return middle(); }\\n\"}","comments":"","declarations":[],"references":["./middle"],"calls":[]}
+{"id":"changes:deleted.ts","group":"changes","path":"deleted.ts","owner":"deleted.ts","name":"deleted.ts","line":1,"endLine":1,"source":"{\"base\":\"830bc4db33bbf8a44b04c280d81b4adfdddeff78\",\"diff\":\"diff --git a/deleted.ts a/deleted.ts\\ndeleted file mode 100644\\nindex 61f0c45..0000000\\n--- a/deleted.ts\\n+++ /dev/null\\n@@ -1,2 +0,0 @@\\n-import { middle } from \\\"./middle\\\";\\n-export const gone = middle();\\n\",\"before\":\"import { middle } from \\\"./middle\\\";\\nexport const gone = middle();\\n\",\"after\":\"\"}","comments":"","declarations":[],"references":[],"calls":[]}
+{"id":"changes:entry.ts","group":"changes","path":"entry.ts","owner":"entry.ts","name":"entry.ts","line":1,"endLine":3,"source":"{\"base\":\"830bc4db33bbf8a44b04c280d81b4adfdddeff78\",\"diff\":\"diff --git a/entry.ts b/entry.ts\\nindex 16c7488..56ee981 100644\\n--- a/entry.ts\\n+++ b/entry.ts\\n@@ -1,2 +1,2 @@\\n import { middle } from \\\"./middle\\\";\\n-export function entry() { return middle(); }\\n+export function entry() { return middle() * 2; }\\n\",\"before\":\"import { middle } from \\\"./middle\\\";\\nexport function entry() { return middle(); }\\n\",\"after\":\"import { middle } from \\\"./middle\\\";\\nexport function entry() { return middle() * 2; }\\n\"}","comments":"","declarations":[],"references":["./middle"],"calls":[]}
+{"id":"changes:icon.tres","group":"changes","path":"icon.tres","owner":"icon.tres","name":"icon.tres","line":1,"endLine":7,"source":"{\"base\":\"830bc4db33bbf8a44b04c280d81b4adfdddeff78\",\"diff\":\"diff --git a/icon.tres b/icon.tres\\nindex 26b2a39..7dc86cf 100644\\n--- a/icon.tres\\n+++ b/icon.tres\\n@@ -1,4 +1,6 @@\\n [gd_resource type=\\\"Resource\\\" format=3]\\n [ext_resource type=\\\"Resource\\\" path=\\\"res://base.tres\\\" id=\\\"1\\\"]\\n+[ext_resource type=\\\"Resource\\\" path=\\\"res://none.tres\\\" id=\\\"2\\\"]\\n [resource]\\n base = ExtResource(\\\"1\\\")\\n+none = ExtResource(\\\"2\\\")\\n\",\"before\":\"[gd_resource type=\\\"Resource\\\" format=3]\\n[ext_resource type=\\\"Resource\\\" path=\\\"res://base.tres\\\" id=\\\"1\\\"]\\n[resource]\\nbase = ExtResource(\\\"1\\\")\\n\",\"after\":\"[gd_resource type=\\\"Resource\\\" format=3]\\n[ext_resource type=\\\"Resource\\\" path=\\\"res://base.tres\\\" id=\\\"1\\\"]\\n[ext_resource type=\\\"Resource\\\" path=\\\"res://none.tres\\\" id=\\\"2\\\"]\\n[resource]\\nbase = ExtResource(\\\"1\\\")\\nnone = ExtResource(\\\"2\\\")\\n\"}","comments":"","declarations":[],"references":["res://base.tres","res://none.tres"],"calls":[]}
+{"id":"changes:notes.md","group":"changes","path":"notes.md","owner":"notes.md","name":"notes.md","line":1,"endLine":3,"source":"{\"base\":\"830bc4db33bbf8a44b04c280d81b4adfdddeff78\",\"diff\":\"diff --git a/notes.md b/notes.md\\nindex 5626abf..814f4a4 100644\\n--- a/notes.md\\n+++ b/notes.md\\n@@ -1 +1,2 @@\\n one\\n+two\\n\",\"before\":\"one\\n\",\"after\":\"one\\ntwo\\n\"}","comments":"","declarations":[],"references":[],"calls":[]}
+{"id":"changes:old.md","group":"changes","path":"old.md","owner":"old.md","name":"old.md","line":1,"endLine":1,"source":"{\"base\":\"830bc4db33bbf8a44b04c280d81b4adfdddeff78\",\"diff\":\"diff --git a/old.md a/old.md\\ndeleted file mode 100644\\nindex 286c5f5..0000000\\n--- a/old.md\\n+++ /dev/null\\n@@ -1 +0,0 @@\\n-gone\\n\",\"before\":\"gone\\n\",\"after\":\"\"}","comments":"","declarations":[],"references":[],"calls":[]}
+{"id":"changes:price.ts","group":"changes","path":"price.ts","owner":"price.ts","name":"price.ts","line":1,"endLine":2,"source":"{\"base\":\"830bc4db33bbf8a44b04c280d81b4adfdddeff78\",\"diff\":\"diff --git a/price.ts b/price.ts\\nindex eef6b8f..65d5739 100644\\n--- a/price.ts\\n+++ b/price.ts\\n@@ -1 +1 @@\\n-export function price() { return 10; }\\n+export function price() { return 20; }\\n\",\"before\":\"export function price() { return 10; }\\n\",\"after\":\"export function price() { return 20; }\\n\"}","comments":"","declarations":[],"references":[],"calls":[]}
+{"id":"changes:ui.pl.po","group":"changes","path":"ui.pl.po","owner":"ui.pl.po","name":"ui.pl.po","line":1,"endLine":3,"source":"{\"base\":\"830bc4db33bbf8a44b04c280d81b4adfdddeff78\",\"diff\":\"diff --git a/ui.pl.po b/ui.pl.po\\nindex 61cb31a..8943a7a 100644\\n--- a/ui.pl.po\\n+++ b/ui.pl.po\\n@@ -1,2 +1,2 @@\\n msgid \\\"a\\\"\\n-msgstr \\\"b\\\"\\n+msgstr \\\"c\\\"\\n\",\"before\":\"msgid \\\"a\\\"\\nmsgstr \\\"b\\\"\\n\",\"after\":\"msgid \\\"a\\\"\\nmsgstr \\\"c\\\"\\n\"}","comments":"","declarations":[],"references":[],"calls":[]}
 ## a change of a file that is not understood
 ["user.ts","typescript","TypeScript"]
 ["files:user.ts"]
@@ -97,8 +97,8 @@ base
 ["bad.ts","text","Text"]
 ["good.ts","typescript","TypeScript"]
 ["user.ts","typescript","TypeScript"]
-["baseline dd42c17cad92:bad.ts could not be parsed (TypeScript syntax not understood: bad.ts:1:1); it is supplied as plain text."]
-{"id":"changes:user.ts","group":"changes","path":"user.ts","owner":"user.ts","name":"user.ts","line":1,"endLine":4,"source":"{\"base\":\"dd42c17cad92e86782a53af8354326585a2a0894\",\"diff\":\"diff --git a/user.ts b/user.ts\\nindex ba9ba7a..96b56e7 100644\\n--- a/user.ts\\n+++ b/user.ts\\n@@ -1,2 +1,3 @@\\n import { good } from \\\"./good\\\";\\n-export const user = good;\\n+import \\\"./bad\\\";\\n+export const user = good + 1;\\n\",\"before\":\"import { good } from \\\"./good\\\";\\nexport const user = good;\\n\",\"after\":\"import { good } from \\\"./good\\\";\\nimport \\\"./bad\\\";\\nexport const user = good + 1;\\n\"}","comments":"","declarations":[],"references":["./good"],"calls":[]}
+["baseline a336118e31b7:bad.ts could not be parsed (TypeScript syntax not understood: bad.ts:1:1); it is supplied as plain text."]
+{"id":"changes:user.ts","group":"changes","path":"user.ts","owner":"user.ts","name":"user.ts","line":1,"endLine":4,"source":"{\"base\":\"a336118e31b7d3e4a6691e6f5e5775010f7336f8\",\"diff\":\"diff --git a/user.ts b/user.ts\\nindex ba9ba7a..96b56e7 100644\\n--- a/user.ts\\n+++ b/user.ts\\n@@ -1,2 +1,3 @@\\n import { good } from \\\"./good\\\";\\n-export const user = good;\\n+import \\\"./bad\\\";\\n+export const user = good + 1;\\n\",\"before\":\"import { good } from \\\"./good\\\";\\nexport const user = good;\\n\",\"after\":\"import { good } from \\\"./good\\\";\\nimport \\\"./bad\\\";\\nexport const user = good + 1;\\n\"}","comments":"","declarations":[],"references":["./good"],"calls":[]}
 ## no changes
 ["a.ts","typescript","TypeScript"]
 ["files:a.ts"]
@@ -133,4 +133,166 @@ base
 ["holder.tres","godot-resource","Godot project data"]
 ["large.tscn","godot-resource","Godot project data"]
 []
-{"id":"changes:holder.tres","group":"changes","path":"holder.tres","owner":"holder.tres","name":"holder.tres","line":1,"endLine":6,"source":"{\"base\":\"2019a0d331da1810528ebc0bd2d8e73284fd5e79\",\"diff\":\"diff --git a/holder.tres b/holder.tres\\nindex 65c8bff..5bc7447 100644\\n--- a/holder.tres\\n+++ b/holder.tres\\n@@ -1,5 +1,5 @@\\n [gd_resource type=\\\"Resource\\\" format=3]\\n [ext_resource type=\\\"PackedScene\\\" path=\\\"res://large.tscn\\\" id=\\\"1\\\"]\\n [resource]\\n scene = ExtResource(\\\"1\\\")\\n-size = 1\\n+size = 2\\n\",\"before\":\"[gd_resource type=\\\"Resource\\\" format=3]\\n[ext_resource type=\\\"PackedScene\\\" path=\\\"res://large.tscn\\\" id=\\\"1\\\"]\\n[resource]\\nscene = ExtResource(\\\"1\\\")\\nsize = 1\\n\",\"after\":\"[gd_resource type=\\\"Resource\\\" format=3]\\n[ext_resource type=\\\"PackedScene\\\" path=\\\"res://large.tscn\\\" id=\\\"1\\\"]\\n[resource]\\nscene = ExtResource(\\\"1\\\")\\nsize = 2\\n\"}","comments":"","declarations":[],"references":["res://large.tscn"],"calls":[]}
+{"id":"changes:holder.tres","group":"changes","path":"holder.tres","owner":"holder.tres","name":"holder.tres","line":1,"endLine":6,"source":"{\"base\":\"335fc3ddc27829eaee85baff9c4f983519635783\",\"diff\":\"diff --git a/holder.tres b/holder.tres\\nindex 65c8bff..5bc7447 100644\\n--- a/holder.tres\\n+++ b/holder.tres\\n@@ -1,5 +1,5 @@\\n [gd_resource type=\\\"Resource\\\" format=3]\\n [ext_resource type=\\\"PackedScene\\\" path=\\\"res://large.tscn\\\" id=\\\"1\\\"]\\n [resource]\\n scene = ExtResource(\\\"1\\\")\\n-size = 1\\n+size = 2\\n\",\"before\":\"[gd_resource type=\\\"Resource\\\" format=3]\\n[ext_resource type=\\\"PackedScene\\\" path=\\\"res://large.tscn\\\" id=\\\"1\\\"]\\n[resource]\\nscene = ExtResource(\\\"1\\\")\\nsize = 1\\n\",\"after\":\"[gd_resource type=\\\"Resource\\\" format=3]\\n[ext_resource type=\\\"PackedScene\\\" path=\\\"res://large.tscn\\\" id=\\\"1\\\"]\\n[resource]\\nscene = ExtResource(\\\"1\\\")\\nsize = 2\\n\"}","comments":"","declarations":[],"references":["res://large.tscn"],"calls":[]}
+## scripts and their contracts
+["account.gd","gdscript","GDScript (Godot 4)"]
+["caller.gd","gdscript","GDScript (Godot 4)"]
+["ledger.gd","gdscript","GDScript (Godot 4)"]
+["more.gd","gdscript","GDScript (Godot 4)"]
+["other.gd","gdscript","GDScript (Godot 4)"]
+["payment.gd","gdscript","GDScript (Godot 4)"]
+["policy.gd","gdscript","GDScript (Godot 4)"]
+["target.gd","gdscript","GDScript (Godot 4)"]
+["test_pay.gd","gdscript","GDScript (Godot 4)"]
+["unrelated.gd","gdscript","GDScript (Godot 4)"]
+["classes:account.gd:Account.Account","methods:account.gd:Account.pay","files:account.gd:Account.account.gd","classes:caller.gd:caller.caller","methods:caller.gd:caller.purchase","methods:caller.gd:caller.again","files:caller.gd:caller.caller.gd","classes:ledger.gd:ledger.ledger","methods:ledger.gd:ledger.pay","files:ledger.gd:ledger.ledger.gd","classes:more.gd:more.more","methods:more.gd:more.third","methods:more.gd:more.fourth","files:more.gd:more.more.gd","classes:other.gd:Other.Other","methods:other.gd:Other.value","files:other.gd:Other.other.gd","classes:payment.gd:Payment.Payment","methods:payment.gd:Payment.try_pay","methods:payment.gd:Payment.spend","files:payment.gd:Payment.payment.gd","classes:policy.gd:Policy.Policy","methods:policy.gd:Policy.should_pause","files:policy.gd:Policy.policy.gd","classes:target.gd:FreePayment.FreePayment","methods:target.gd:FreePayment.try_pay","methods:target.gd:FreePayment.unused","methods:target.gd:FreePayment.value","methods:target.gd:FreePayment.helper","files:target.gd:FreePayment.target.gd","classes:test_pay.gd:test_pay.test_pay","methods:test_pay.gd:test_pay.setup","methods:test_pay.gd:test_pay.teardown","methods:test_pay.gd:test_pay.test_pay","tests:test_pay.gd:test_pay.test_pay","files:test_pay.gd:test_pay.test_pay.gd","classes:unrelated.gd:Unrelated.Unrelated","methods:unrelated.gd:Unrelated.pay","methods:unrelated.gd:Unrelated.usage","files:unrelated.gd:Unrelated.unrelated.gd"]
+[[{"path":"broken.gd","reason":"GDScript syntax not understood: broken.gd:1:1"}],[]]
+## scenes around scripts
+["child.gd","gdscript","GDScript (Godot 4)"]
+["counter.gd","gdscript","GDScript (Godot 4)"]
+["counter.tscn","godot-resource","Godot project data"]
+["crowded_again.tscn","godot-resource","Godot project data"]
+["crowded_more.tscn","godot-resource","Godot project data"]
+["crowded.gd","gdscript","GDScript (Godot 4)"]
+["crowded.tscn","godot-resource","Godot project data"]
+["scene.tscn","godot-resource","Godot project data"]
+["second.tscn","godot-resource","Godot project data"]
+["target.gd","gdscript","GDScript (Godot 4)"]
+["test_scene.gd","gdscript","GDScript (Godot 4)"]
+["classes:child.gd:child.child","methods:child.gd:child.value","files:child.gd:child.child.gd","classes:counter.gd:counter.counter","methods:counter.gd:counter.value","methods:counter.gd:counter.unused","files:counter.gd:counter.counter.gd","resources:counter.tscn","resources:crowded_again.tscn","resources:crowded_more.tscn","classes:crowded.gd:crowded.crowded","methods:crowded.gd:crowded.crowded","files:crowded.gd:crowded.crowded.gd","resources:crowded.tscn","resources:scene.tscn","resources:second.tscn","classes:target.gd:target.target","methods:target.gd:target.value","methods:target.gd:target.dynamic","files:target.gd:target.target.gd","classes:test_scene.gd:test_scene.test_scene","methods:test_scene.gd:test_scene.test_scene","tests:test_scene.gd:test_scene.test_scene","files:test_scene.gd:test_scene.test_scene.gd"]
+[[],[]]
+## oversized scripts
+["counter.gd","gdscript","GDScript (Godot 4)"]
+["huge.gd","gdscript","GDScript (Godot 4)"]
+["test_value.gd","gdscript","GDScript (Godot 4)"]
+["classes:counter.gd:Counter.Counter","methods:counter.gd:Counter.value","methods:counter.gd:Counter.helper","files:counter.gd:Counter.counter.gd","classes:huge.gd:Huge.Huge","methods:huge.gd:Huge.tick","methods:huge.gd:Huge.enormous","files:huge.gd:Huge.huge.gd","classes:test_value.gd:test_value.test_value","methods:test_value.gd:test_value.test_value","tests:test_value.gd:test_value.test_value","files:test_value.gd:test_value.test_value.gd"]
+[[],[]]
+## messages and where they are used
+["a.tscn","godot-resource","Godot project data"]
+["effect.gd","gdscript","GDScript (Godot 4)"]
+["effects.tres","godot-resource","Godot project data"]
+["notes.tres","godot-resource","Godot project data"]
+["typed.ts","typescript","TypeScript"]
+["ui.en.po","gettext","GNU gettext catalogue"]
+["ui.pl.po","gettext","GNU gettext catalogue"]
+["resources:a.tscn","classes:effect.gd:Effect.Effect","methods:effect.gd:Effect.title","methods:effect.gd:Effect.same","files:effect.gd:Effect.effect.gd","resources:effects.tres","resources:notes.tres","methods:typed.ts:function:typed.ts.typed","files:typed.ts","translations:[\"ui.en.po\",\"\",\"effect.name\"]","translations:[\"ui.en.po\",\"\",\"upgrade.description\"]","translations:[\"ui.en.po\",\"menu\",\"effect.name\"]","translations:[\"ui.en.po\",\"\",\"typed.title\"]","translations:[\"ui.pl.po\",\"\",\"effect.name\"]","translations:[\"ui.pl.po\",\"\",\"upgrade.description\"]","translations:[\"ui.pl.po\",\"\",\"ui.title\"]","translations:[\"ui.pl.po\",\"\",\"typed.title\"]","translations:[\"ui.pl.po\",\"\",\"nowhere\"]","translations:[\"ui.pl.po\",\"\",\"kkkkkkkkkkkkkkkkkkkk\"]"]
+[[],[]]
+## modules and scripts that only questions name
+["a.tres","godot-resource","Godot project data"]
+["b.ts","typescript","TypeScript"]
+["c.ts","typescript","TypeScript"]
+["d.gd","gdscript","GDScript (Godot 4)"]
+["m.gd","gdscript","GDScript (Godot 4)"]
+["ui.po","gettext","GNU gettext catalogue"]
+["z.tres","godot-resource","Godot project data"]
+["methods:b.ts:function:b.ts.first","files:b.ts","classes:m.gd:m.m","methods:m.gd:m.fourth","files:m.gd:m.m.gd","translations:[\"ui.po\",\"\",\"ui.title\"]","translations:[\"ui.po\",\"\",\"ui.other\"]","resources:z.tres"]
+[[],[]]
+## a project file that is broken
+["a.gd","gdscript","GDScript (Godot 4)"]
+["a.ts","typescript","TypeScript"]
+["a.tscn","godot-resource","Godot project data"]
+["ui.po","gettext","GNU gettext catalogue"]
+["classes:a.gd:a.a","methods:a.gd:a.run","files:a.gd:a.a.gd","methods:a.ts:function:a.ts.run","files:a.ts","resources:a.tscn","translations:[\"ui.po\",\"\",\"ui.title\"]"]
+[[],[]]
+## a project file that is broken without scripts
+["a.tres","godot-resource","Godot project data"]
+["a.ts","typescript","TypeScript"]
+["ui.po","gettext","GNU gettext catalogue"]
+["resources:a.tres","methods:a.ts:function:a.ts.run","files:a.ts","translations:[\"ui.po\",\"\",\"ui.title\"]"]
+[[],[]]
+## a project file that is a source too
+["a.gd","gdscript","GDScript (Godot 4)"]
+["app.gd","gdscript","GDScript (Godot 4)"]
+["project.godot","text","Text"]
+["classes:a.gd:a.a","methods:a.gd:a.run","files:a.gd:a.a.gd","classes:app.gd:app.app","methods:app.gd:app.go","files:app.gd:app.app.gd"]
+[[],[]]
+## a project file below another directory
+["a.gd","gdscript","GDScript (Godot 4)"]
+["app.gd","gdscript","GDScript (Godot 4)"]
+["classes:a.gd:a.a","methods:a.gd:a.run","files:a.gd:a.a.gd","classes:app.gd:app.app","methods:app.gd:app.go","files:app.gd:app.app.gd"]
+[[],[]]
+## scripts that only questions name
+["a.gd","gdscript","GDScript (Godot 4)"]
+["b.gd","gdscript","GDScript (Godot 4)"]
+["broader.gd","gdscript","GDScript (Godot 4)"]
+["data.tres","godot-resource","Godot project data"]
+["other.po","gettext","GNU gettext catalogue"]
+["typed.ts","typescript","TypeScript"]
+["ui.po","gettext","GNU gettext catalogue"]
+["classes:a.gd:A.A","methods:a.gd:A.run","files:a.gd:A.a.gd","resources:data.tres","translations:[\"ui.po\",\"\",\"ui.title\"]"]
+[[],[]]
+## a change of scripts, scenes and autoloads
+["added.gd","gdscript","GDScript (Godot 4)"]
+["caller.gd","gdscript","GDScript (Godot 4)"]
+["changed.gd","gdscript","GDScript (Godot 4)"]
+["changed.tscn","godot-resource","Godot project data"]
+["haunted.tscn","godot-resource","Godot project data"]
+["moved.tscn","godot-resource","Godot project data"]
+["new.gd","gdscript","GDScript (Godot 4)"]
+["old.gd","gdscript","GDScript (Godot 4)"]
+["repaired.gd","gdscript","GDScript (Godot 4)"]
+["torn.tscn","godot-resource","Godot project data"]
+["ui.po","gettext","GNU gettext catalogue"]
+["classes:added.gd:Added.Added","methods:added.gd:Added.value","files:added.gd:Added.added.gd","classes:caller.gd:caller.caller","methods:caller.gd:caller.call_changed","files:caller.gd:caller.caller.gd","classes:changed.gd:Changed.Changed","methods:changed.gd:Changed.run","methods:changed.gd:Changed.more","files:changed.gd:Changed.changed.gd","resources:changed.tscn","resources:haunted.tscn","resources:moved.tscn","classes:new.gd:new.new","methods:new.gd:new.go","files:new.gd:new.new.gd","classes:old.gd:old.old","methods:old.gd:old.go","files:old.gd:old.old.gd","classes:repaired.gd:repaired.repaired","methods:repaired.gd:repaired.repaired","files:repaired.gd:repaired.repaired.gd","resources:torn.tscn","translations:[\"ui.po\",\"\",\"ui.title\"]"]
+[[{"path":"damaged.gd","reason":"GDScript syntax not understood: damaged.gd:1:1"}],[]]
+base
+["caller.gd","gdscript","GDScript (Godot 4)"]
+["changed.gd","gdscript","GDScript (Godot 4)"]
+["changed.tscn","godot-resource","Godot project data"]
+["damaged.gd","gdscript","GDScript (Godot 4)"]
+["gone.gd","gdscript","GDScript (Godot 4)"]
+["haunted.tscn","godot-resource","Godot project data"]
+["moved.tscn","godot-resource","Godot project data"]
+["new.gd","gdscript","GDScript (Godot 4)"]
+["old.gd","gdscript","GDScript (Godot 4)"]
+["repaired.gd","text","Text"]
+["torn.tscn","text","Text"]
+["ui.po","gettext","GNU gettext catalogue"]
+["baseline c2e306e88187:repaired.gd could not be parsed (GDScript syntax not understood: repaired.gd:1:1); it is supplied as plain text.","baseline c2e306e88187:torn.tscn could not be parsed (Godot resource syntax not understood: torn.tscn:4:26); it is supplied as plain text."]
+{"id":"changes:added.gd","group":"changes","path":"added.gd","owner":"added.gd","name":"added.gd","line":1,"endLine":4,"source":"{\"base\":\"c2e306e88187cba4619bd02dd2f3097729745c14\",\"diff\":\"diff --git b/added.gd b/added.gd\\nnew file mode 100644\\nindex 0000000..9d2eae1\\n--- /dev/null\\n+++ b/added.gd\\n@@ -0,0 +1,3 @@\\n+class_name Added\\n+static func value():\\n+    return 2\\n\",\"before\":\"\",\"after\":\"class_name Added\\nstatic func value():\\n    return 2\\n\"}","comments":"","declarations":[],"references":[],"calls":[]}
+{"id":"changes:changed.gd","group":"changes","path":"changed.gd","owner":"changed.gd","name":"changed.gd","line":1,"endLine":6,"source":"{\"base\":\"c2e306e88187cba4619bd02dd2f3097729745c14\",\"diff\":\"diff --git a/changed.gd b/changed.gd\\nindex e3a1fcd..ab02488 100644\\n--- a/changed.gd\\n+++ b/changed.gd\\n@@ -1,3 +1,5 @@\\n class_name Changed\\n func run():\\n-    return App.go() + Gone.value() + $Child.go()\\n+    return App.go() + Added.value() + $Child.go()\\n+func more():\\n+    return run()\\n\",\"before\":\"class_name Changed\\nfunc run():\\n    return App.go() + Gone.value() + $Child.go()\\n\",\"after\":\"class_name Changed\\nfunc run():\\n    return App.go() + Added.value() + $Child.go()\\nfunc more():\\n    return run()\\n\"}","comments":"","declarations":[],"references":["App","go","Added","value","run"],"calls":[]}
+{"id":"changes:gone.gd","group":"changes","path":"gone.gd","owner":"gone.gd","name":"gone.gd","line":1,"endLine":1,"source":"{\"base\":\"c2e306e88187cba4619bd02dd2f3097729745c14\",\"diff\":\"diff --git a/gone.gd a/gone.gd\\ndeleted file mode 100644\\nindex c749ef1..0000000\\n--- a/gone.gd\\n+++ /dev/null\\n@@ -1,3 +0,0 @@\\n-class_name Gone\\n-static func value():\\n-    return 1\\n\",\"before\":\"class_name Gone\\nstatic func value():\\n    return 1\\n\",\"after\":\"\"}","comments":"","declarations":[],"references":[],"calls":[]}
+{"id":"changes:moved.tscn","group":"changes","path":"moved.tscn","owner":"moved.tscn","name":"moved.tscn","line":1,"endLine":5,"source":"{\"base\":\"c2e306e88187cba4619bd02dd2f3097729745c14\",\"diff\":\"diff --git a/moved.tscn b/moved.tscn\\nindex cb6edfa..7c61972 100644\\n--- a/moved.tscn\\n+++ b/moved.tscn\\n@@ -1,4 +1,4 @@\\n [gd_scene format=3]\\n-[ext_resource type=\\\"Script\\\" path=\\\"res://gone.gd\\\" id=\\\"1\\\"]\\n+[ext_resource type=\\\"Script\\\" path=\\\"res://changed.gd\\\" id=\\\"1\\\"]\\n [node name=\\\"Root\\\"]\\n script = ExtResource(\\\"1\\\")\\n\",\"before\":\"[gd_scene format=3]\\n[ext_resource type=\\\"Script\\\" path=\\\"res://gone.gd\\\" id=\\\"1\\\"]\\n[node name=\\\"Root\\\"]\\nscript = ExtResource(\\\"1\\\")\\n\",\"after\":\"[gd_scene format=3]\\n[ext_resource type=\\\"Script\\\" path=\\\"res://changed.gd\\\" id=\\\"1\\\"]\\n[node name=\\\"Root\\\"]\\nscript = ExtResource(\\\"1\\\")\\n\"}","comments":"","declarations":[],"references":["res://changed.gd"],"calls":[]}
+{"id":"changes:repaired.gd","group":"changes","path":"repaired.gd","owner":"repaired.gd","name":"repaired.gd","line":1,"endLine":3,"source":"{\"base\":\"c2e306e88187cba4619bd02dd2f3097729745c14\",\"diff\":\"diff --git a/repaired.gd b/repaired.gd\\nindex 2381c93..667134d 100644\\n--- a/repaired.gd\\n+++ b/repaired.gd\\n@@ -1 +1,2 @@\\n-func repaired(\\n+func repaired():\\n+    return App.go()\\n\",\"before\":\"func repaired(\\n\",\"after\":\"func repaired():\\n    return App.go()\\n\"}","comments":"","declarations":[],"references":["App","go"],"calls":[]}
+{"id":"changes:torn.tscn","group":"changes","path":"torn.tscn","owner":"torn.tscn","name":"torn.tscn","line":1,"endLine":5,"source":"{\"base\":\"c2e306e88187cba4619bd02dd2f3097729745c14\",\"diff\":\"diff --git a/torn.tscn b/torn.tscn\\nindex 76615df..9ab53ac 100644\\n--- a/torn.tscn\\n+++ b/torn.tscn\\n@@ -1,4 +1,4 @@\\n [gd_scene format=3]\\n [ext_resource type=\\\"Script\\\" path=\\\"res://new.gd\\\" id=\\\"1\\\"]\\n-[node name=\\\"Torn\\\"\\n+[node name=\\\"Torn\\\"]\\n script = ExtResource(\\\"1\\\")\\n\",\"before\":\"[gd_scene format=3]\\n[ext_resource type=\\\"Script\\\" path=\\\"res://new.gd\\\" id=\\\"1\\\"]\\n[node name=\\\"Torn\\\"\\nscript = ExtResource(\\\"1\\\")\\n\",\"after\":\"[gd_scene format=3]\\n[ext_resource type=\\\"Script\\\" path=\\\"res://new.gd\\\" id=\\\"1\\\"]\\n[node name=\\\"Torn\\\"]\\nscript = ExtResource(\\\"1\\\")\\n\"}","comments":"","declarations":[],"references":["res://new.gd"],"calls":[]}
+{"id":"changes:ui.po","group":"changes","path":"ui.po","owner":"ui.po","name":"ui.po","line":1,"endLine":3,"source":"{\"base\":\"c2e306e88187cba4619bd02dd2f3097729745c14\",\"diff\":\"diff --git a/ui.po b/ui.po\\nindex 6e74261..06b1b18 100644\\n--- a/ui.po\\n+++ b/ui.po\\n@@ -1,2 +1,2 @@\\n msgid \\\"ui.title\\\"\\n-msgstr \\\"Title\\\"\\n+msgstr \\\"Heading\\\"\\n\",\"before\":\"msgid \\\"ui.title\\\"\\nmsgstr \\\"Title\\\"\\n\",\"after\":\"msgid \\\"ui.title\\\"\\nmsgstr \\\"Heading\\\"\\n\"}","comments":"","declarations":[],"references":[],"calls":[]}
+## a change that repairs the project file
+["a.gd","gdscript","GDScript (Godot 4)"]
+["a.tres","godot-resource","Godot project data"]
+["added.gd","gdscript","GDScript (Godot 4)"]
+["app.gd","gdscript","GDScript (Godot 4)"]
+["classes:a.gd:a.a","methods:a.gd:a.run","files:a.gd:a.a.gd","resources:a.tres","classes:added.gd:added.added","methods:added.gd:added.added","files:added.gd:added.added.gd","classes:app.gd:app.app","methods:app.gd:app.go","files:app.gd:app.app.gd"]
+[[],[]]
+base
+["a.gd","gdscript","GDScript (Godot 4)"]
+["a.tres","godot-resource","Godot project data"]
+["app.gd","gdscript","GDScript (Godot 4)"]
+[]
+{"id":"changes:a.gd","group":"changes","path":"a.gd","owner":"a.gd","name":"a.gd","line":1,"endLine":3,"source":"{\"base\":\"cb0e97e3602fc020c7a4c5d5e5ea6d45c402c2f8\",\"diff\":\"diff --git a/a.gd b/a.gd\\nindex ec3a56a..b157e20 100644\\n--- a/a.gd\\n+++ b/a.gd\\n@@ -1,2 +1,2 @@\\n func run():\\n-    return App.go()\\n+    return App.go() + 1\\n\",\"before\":\"func run():\\n    return App.go()\\n\",\"after\":\"func run():\\n    return App.go() + 1\\n\"}","comments":"","declarations":[],"references":["App","go"],"calls":[]}
+{"id":"changes:a.tres","group":"changes","path":"a.tres","owner":"a.tres","name":"a.tres","line":1,"endLine":4,"source":"{\"base\":\"cb0e97e3602fc020c7a4c5d5e5ea6d45c402c2f8\",\"diff\":\"diff --git a/a.tres b/a.tres\\nindex fc8fba8..6df2b06 100644\\n--- a/a.tres\\n+++ b/a.tres\\n@@ -1,3 +1,3 @@\\n [gd_resource format=3]\\n [resource]\\n-size = 1\\n+size = 2\\n\",\"before\":\"[gd_resource format=3]\\n[resource]\\nsize = 1\\n\",\"after\":\"[gd_resource format=3]\\n[resource]\\nsize = 2\\n\"}","comments":"","declarations":[],"references":[],"calls":[]}
+{"id":"changes:added.gd","group":"changes","path":"added.gd","owner":"added.gd","name":"added.gd","line":1,"endLine":3,"source":"{\"base\":\"cb0e97e3602fc020c7a4c5d5e5ea6d45c402c2f8\",\"diff\":\"diff --git b/added.gd b/added.gd\\nnew file mode 100644\\nindex 0000000..484e1e8\\n--- /dev/null\\n+++ b/added.gd\\n@@ -0,0 +1,2 @@\\n+func added():\\n+    return App.go()\\n\",\"before\":\"\",\"after\":\"func added():\\n    return App.go()\\n\"}","comments":"","declarations":[],"references":["App","go"],"calls":[]}
+## a change that breaks the project file
+["a.gd","gdscript","GDScript (Godot 4)"]
+["a.tres","godot-resource","Godot project data"]
+["app.gd","gdscript","GDScript (Godot 4)"]
+["classes:a.gd:a.a","methods:a.gd:a.run","files:a.gd:a.a.gd","resources:a.tres","classes:app.gd:app.app","methods:app.gd:app.go","files:app.gd:app.app.gd"]
+[[],[]]
+base
+["a.gd","gdscript","GDScript (Godot 4)"]
+["a.tres","godot-resource","Godot project data"]
+["app.gd","gdscript","GDScript (Godot 4)"]
+["gone.gd","gdscript","GDScript (Godot 4)"]
+[]
+{"id":"changes:a.gd","group":"changes","path":"a.gd","owner":"a.gd","name":"a.gd","line":1,"endLine":3,"source":"{\"base\":\"f70ccf3f24c54039ccdc166d5c78f6df410f3bda\",\"diff\":\"diff --git a/a.gd b/a.gd\\nindex ec3a56a..b157e20 100644\\n--- a/a.gd\\n+++ b/a.gd\\n@@ -1,2 +1,2 @@\\n func run():\\n-    return App.go()\\n+    return App.go() + 1\\n\",\"before\":\"func run():\\n    return App.go()\\n\",\"after\":\"func run():\\n    return App.go() + 1\\n\"}","comments":"","declarations":[],"references":["App","go"],"calls":[]}
+{"id":"changes:a.tres","group":"changes","path":"a.tres","owner":"a.tres","name":"a.tres","line":1,"endLine":4,"source":"{\"base\":\"f70ccf3f24c54039ccdc166d5c78f6df410f3bda\",\"diff\":\"diff --git a/a.tres b/a.tres\\nindex fc8fba8..6df2b06 100644\\n--- a/a.tres\\n+++ b/a.tres\\n@@ -1,3 +1,3 @@\\n [gd_resource format=3]\\n [resource]\\n-size = 1\\n+size = 2\\n\",\"before\":\"[gd_resource format=3]\\n[resource]\\nsize = 1\\n\",\"after\":\"[gd_resource format=3]\\n[resource]\\nsize = 2\\n\"}","comments":"","declarations":[],"references":[],"calls":[]}
+{"id":"changes:gone.gd","group":"changes","path":"gone.gd","owner":"gone.gd","name":"gone.gd","line":1,"endLine":1,"source":"{\"base\":\"f70ccf3f24c54039ccdc166d5c78f6df410f3bda\",\"diff\":\"diff --git a/gone.gd a/gone.gd\\ndeleted file mode 100644\\nindex 944a227..0000000\\n--- a/gone.gd\\n+++ /dev/null\\n@@ -1,2 +0,0 @@\\n-func gone():\\n-    return App.go()\\n\",\"before\":\"func gone():\\n    return App.go()\\n\",\"after\":\"\"}","comments":"","declarations":[],"references":[],"calls":[]}
+## a change that breaks both project files
+["a.gd","gdscript","GDScript (Godot 4)"]
+["classes:a.gd:a.a","methods:a.gd:a.run","files:a.gd:a.a.gd"]
+[[],[]]
+base
+["a.gd","gdscript","GDScript (Godot 4)"]
+["gone.gd","gdscript","GDScript (Godot 4)"]
+[]
+{"id":"changes:a.gd","group":"changes","path":"a.gd","owner":"a.gd","name":"a.gd","line":1,"endLine":3,"source":"{\"base\":\"cf4542b3a20c6df6e93a6c5f7d41032c9f090530\",\"diff\":\"diff --git a/a.gd b/a.gd\\nindex ec3a56a..b157e20 100644\\n--- a/a.gd\\n+++ b/a.gd\\n@@ -1,2 +1,2 @@\\n func run():\\n-    return App.go()\\n+    return App.go() + 1\\n\",\"before\":\"func run():\\n    return App.go()\\n\",\"after\":\"func run():\\n    return App.go() + 1\\n\"}","comments":"","declarations":[],"references":["App","go"],"calls":[]}
+{"id":"changes:gone.gd","group":"changes","path":"gone.gd","owner":"gone.gd","name":"gone.gd","line":1,"endLine":1,"source":"{\"base\":\"cf4542b3a20c6df6e93a6c5f7d41032c9f090530\",\"diff\":\"diff --git a/gone.gd a/gone.gd\\ndeleted file mode 100644\\nindex 944a227..0000000\\n--- a/gone.gd\\n+++ /dev/null\\n@@ -1,2 +0,0 @@\\n-func gone():\\n-    return App.go()\\n\",\"before\":\"func gone():\\n    return App.go()\\n\",\"after\":\"\"}","comments":"","declarations":[],"references":[],"calls":[]}

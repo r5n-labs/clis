@@ -1,0 +1,119 @@
+namespace argus
+
+priv const CHANGED_GODOT_PROJECTS: u64 = 24
+priv const CHANGED_TRANSLATION_PROJECTS: u64 = 16
+
+/// The files of `p` with its `project.godot`.
+priv fn godot_files(p: GodotSources) -> Vec<(str, str)> {
+    let out = p.sources.clone()
+    if !p.configuration.is_empty() && p.sources.find_index({ source => source.0 == GODOT_PROJECT_FILE }).is_none() { out.push((GODOT_PROJECT_FILE.clone(), p.configuration.clone())) }
+    out
+}
+
+/// The members of a configuration that includes the files of `p`, those left out that only give
+/// evidence: a question names them.
+priv fn godot_members(p: GodotSources) -> str {
+    let wanted: Vec<str> = []
+    for source in p.sources {
+        if !has_text(p.context, source.0) { wanted.push(source.0.clone()) }
+    }
+    let pattern: str = if p.context.is_empty() { "" } else { "{${std.text.join(p.context, ",")},none}" }
+    "\"include\":${query_texts(wanted)},${sample_questions(pattern)}"
+}
+
+/// Writes `projects` below `home` and gives a case for each. Beside a project of `base` at the same
+/// place, it is a change of that one.
+priv fn godot_cases(home: str, title: str, projects: [GodotSources], base: [GodotSources]) -> Vec<ContextCase> needs { std.sys.Fs, std.sys.Env, std.sys.Process, Child } fails { std.sys.IoError, clikit.Fault } {
+    let cases: Vec<ContextCase> = []
+    for i in 0..projects.len() {
+        let root = std.path.join(home, "$title/$i")
+        let files = godot_files(projects[i])
+        let members = godot_members(projects[i])
+        let config: str = if i < base.len() { put_versions(root, members, godot_files(base[i]), files)? } else { put_files(root, members, files)? }
+        let bytes = REQUEST_LIMITS[i % REQUEST_LIMITS.len()]
+        cases.push(ContextCase { title: "$title $i", config: config.clone(), base: if i < base.len() { .Some("HEAD") } else { .None }, bytes, detail: .Whole })
+        if base.is_empty() { cases.push(ContextCase { title: "$title $i, any size", config, base: .None, bytes: SAMPLE_REQUEST_BYTES, detail: .Whole }) }
+    }
+    cases
+}
+
+/// Writes a project that git does not know into `root` and gives the path of its configuration.
+priv fn put_files(root: str, members: str, files: [(str, str)]) -> str needs { std.sys.Fs } fails { std.sys.IoError } {
+    let config = std.path.join(root, ".argus/config.json")
+    put(config, "{\"version\":1,\"root\":\"..\",$members}")?
+    for (path, text) in files { put(std.path.join(root, path), text)? }
+    config
+}
+
+priv fn thrown_sources(mut d: Dice, count: u64) -> Vec<GodotSources> {
+    let out: Vec<GodotSources> = []
+    for p in thrown_script_projects(mut d, count) { out.push(p.given.clone()) }
+    out
+}
+
+test "contexts: scripts, scenes and autoloads are what TypeScript makes of its own test projects and of thrown ones" {
+    provide { std.sys.Host, FileMode.Live, clikit.Sys.Live, NativeTrees.Live, TreeSitter } {
+        let t = std.r#test.TempDir.with_prefix("argus-contexts")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let r = recording("context-godot")?
+        let home = std.sys.Fs.resolve(t.path())?
+        let d = Dice { state: 88172645463325252 }
+        let before = thrown_sources(mut d, CHANGED_GODOT_PROJECTS)
+        let after = thrown_sources(mut d, CHANGED_GODOT_PROJECTS)
+        for group in [("pinned", pinned_script_projects()), ("written", written_script_projects()), ("scenes", written_godot_projects())] {
+            let cases = provide { Child.Fixed(git_test_vars(home)) } { godot_cases(home, group.0, group.1, [])? }
+            assert_contexts(mut r, group.0, home, cases)?
+        }
+        let cases = provide { Child.Fixed(git_test_vars(home)) } { godot_cases(home, "thrown", after, before)? }
+        assert_contexts(mut r, "thrown", home, cases)?
+        close_recording(r)?
+    }
+}
+
+test "contexts: a translation comes with what TypeScript finds in catalogues, scripts and resources" {
+    provide { std.sys.Host, FileMode.Live, clikit.Sys.Live, NativeTrees.Live, TreeSitter } {
+        let t = std.r#test.TempDir.with_prefix("argus-contexts")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let r = recording("context-translations")?
+        let home = std.sys.Fs.resolve(t.path())?
+        let d = Dice { state: 362436069521288629 }
+        let before = thrown_translation_projects(mut d, CHANGED_TRANSLATION_PROJECTS)
+        let after = thrown_translation_projects(mut d, CHANGED_TRANSLATION_PROJECTS)
+        let localised: Vec<GodotSources> = [localised_project()]
+        for group in [("localised", localised), ("written", written_translation_projects())] {
+            let cases = provide { Child.Fixed(git_test_vars(home)) } { godot_cases(home, group.0, group.1, [])? }
+            assert_contexts(mut r, group.0, home, cases)?
+        }
+        let cases = provide { Child.Fixed(git_test_vars(home)) } { godot_cases(home, "thrown", after, before)? }
+        assert_contexts(mut r, "thrown", home, cases)?
+        close_recording(r)?
+    }
+}
+
+test "contexts: what scripts and translations need is made once for a run" {
+    provide { std.sys.Host, FileMode.Live, clikit.Sys.Live, NativeTrees.Live, TreeSitter } {
+        let t = std.r#test.TempDir.with_prefix("argus-contexts")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let home = std.sys.Fs.resolve(t.path())?
+        let files = localised_project().sources
+        let v = provide { Child.Fixed(git_test_vars(home)) } { scanned_versions(home, "\"include\":[\"**/*\"]", files, files, .None)? }
+        assert v.current.indexes.translations.is_none()
+        let q = method_questions(["references"], v)[0]
+        let targets = review_targets(v)
+        let followed: Vec<u64> = []
+        for _ in 0..2 {
+            let b = ContextBuilder { request_bytes: SAMPLE_REQUEST_BYTES }
+            for at in targets { let _ = build_context(mut b, mut v, at, q, true)? }
+            followed.push(v.current.indexes.scripts.memo.resolved)
+        }
+        assert followed[0] >= TRANSLATION_SCRIPTS && followed[1] == followed[0]
+        let .Some(known) = v.current.indexes.translations else { assert false; return }
+        assert known.kinds == [.Catalogue, .Resource, .Script]
+        let emptied = known.clone()
+        emptied.entries.parallel = Map.new()
+        v.current.indexes.translations = .Some(emptied)
+        let catalogue = file_place(v.current.files, "locale/pl.po") ?? 0
+        let later = build_context(mut ContextBuilder { request_bytes: SAMPLE_REQUEST_BYTES }, mut v, .Source(TargetPlace { file: catalogue, target: 0 }), q)?
+        assert later.related.find_index({ entry => entry.path == "locale/en.po" }).is_none()
+    }
+}

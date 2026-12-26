@@ -24,8 +24,8 @@ priv fn scan_project(loaded: LoadedConfig, base: Option<str>) -> ProjectVersions
 }
 
 /// Whether a file is read whatever the configuration includes, `needsFile` in AnalysisRegistry.ts.
-priv fn needs_source(_path: str) -> bool {
-    false
+priv fn needs_source(path: str) -> bool {
+    has_text(GODOT_CONFIGURATION, path)
 }
 
 /// The target of the changed file that `changed` describes, which refers to what the file refers to

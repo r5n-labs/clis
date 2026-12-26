@@ -3,8 +3,10 @@ namespace argus
 /// The context of the changed file at the place `change`, which rests on both of its versions.
 priv fn change_context(request_bytes: u64, mut v: ProjectVersions, change: u64, q: ContextQuestion, expanded: bool) -> ReviewContext fails { clikit.Fault } {
     let path = v.changes[change].path.clone()
+    if file_place(v.current.files, path) is .Some(file) { check_language(v.current.indexes, v.current.kinds[file])? }
+    let mode = context_mode(q, expanded)
     let e = ContextEvidence { source: v.changes[change].source.clone() }
-    if context_mode(q, expanded) == "references" {
+    if mode == "references" {
         let gaps: Vec<Unresolved> = []
         if std.mem.replace(mut v.baseline, .None) is .Some(baseline) {
             let added = try add_version(mut e, mut gaps, "before", request_bytes, mut baseline, v.modules, path, q, expanded)
@@ -17,6 +19,7 @@ priv fn change_context(request_bytes: u64, mut v: ProjectVersions, change: u64, 
     }
     e.bytes = evidence_bytes(e)
     let support = supporting_evidence(request_bytes, e, q.bytes)
+    add_scenes(mut support, v.current, path, mode)
     finished_context(v.current, path, change_language(v, path), e, support, q)?
 }
 

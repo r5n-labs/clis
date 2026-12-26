@@ -80,7 +80,7 @@ priv enum CaseDetail {
 priv const SAMPLE_REQUEST_BYTES: u64 = 100000
 priv const LONGEST_SHOWN_CONTEXT: u64 = 1500
 
-/// A question for each context mode in every group but the translations, as members of a configuration.
+/// A question for each context mode in every group, as members of a configuration.
 /// The one about references names the files that match `pattern`.
 priv fn sample_questions(pattern: str = "") -> str {
     let questions: Vec<str> = []
@@ -93,7 +93,7 @@ priv fn sample_questions(pattern: str = "") -> str {
         questions.push("{\"id\":\"$mode\",\"type\":\"choice\",\"instructions\":\"Check it\",\"criteria\":{\"no\":\"Bad\",\"insufficient_context\":\"Missing\"},\"context\":\"$mode\"$more}")
     }
     let groups: Vec<str> = []
-    for group in GROUPS { if group != "translations" { groups.push("\"$group\":[${std.text.join(questions, ",")}]") } }
+    for group in GROUPS { groups.push("\"$group\":[${std.text.join(questions, ",")}]") }
     "\"questions\":{${std.text.join(groups, ",")}}"
 }
 

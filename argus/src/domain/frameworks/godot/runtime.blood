@@ -4,14 +4,30 @@ priv const GODOT_ROOT: str = "."
 priv const GODOT_UNIQUE: str = "%"
 priv const GODOT_AUTOLOAD: str = "*res://"
 
-/// What the scenes and `configuration`, the text of `project.godot`, say about the scripts of a
-/// project, frameworks/godot/project-links.ts and GodotRuntime.ts. Build it once for a project.
-priv fn godot_runtime(files: SourceFiles, resources: ResourceIndex, configuration: str) -> ScriptRuntime needs { NativeTrees } fails { clikit.Fault } {
-    let singletons = godot_autoloads(configuration.clone())?
+/// `text`, the content of `project.godot`, with the `res://` path of each autoload by its name.
+/// `failure` says why there are none when the text does not parse.
+priv struct GodotSettings {
+    text: str
+    autoloads: Map<str, str>
+    failure: Option<clikit.Fault>
+}
+
+/// Reads the content of `project.godot`, `""` without one. A review that never looks at a script does
+/// not need it, so a failure is kept for the first one that does.
+priv fn godot_settings(text: str) -> GodotSettings needs { NativeTrees } {
+    match try godot_autoloads(text.clone()) {
+        .Ok(autoloads) => GodotSettings { text: text.clone(), autoloads, failure: .None },
+        .Err(f) => GodotSettings { text: text.clone(), autoloads: Map.new(), failure: .Some(f) },
+    }
+}
+
+/// What the scenes of a project and the autoloads of `settings` say about its scripts,
+/// frameworks/godot/project-links.ts and GodotRuntime.ts. Build it once for a project.
+priv fn godot_runtime(files: SourceFiles, resources: ResourceIndex, settings: GodotSettings) -> ScriptRuntime {
     let roots: Vec<GodotRoot> = []
     for file in 0..files.files.len() { roots.push(godot_root(resources.sections[file])) }
     let scripts = godot_root_scripts(files, roots)
-    let runtime = ScriptRuntime { singletons, attached: Map.new(), scenes: Map.new(), nodes: Map.new() }
+    let runtime = ScriptRuntime { singletons: settings.autoloads.clone(), attached: Map.new(), scenes: Map.new(), nodes: Map.new() }
     for file in 0..files.files.len() {
         let .Some(script) = scripts[file].clone() else { continue }
         runtime.attached.insert(files.files[file].path.clone(), script.clone())

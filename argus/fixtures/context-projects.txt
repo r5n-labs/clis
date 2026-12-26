@@ -546,3 +546,626 @@ text = "⟨s×90000⟩"
 [node name="Root" type="Node"]
 [connection signal="ready" from="." to="." method="_on_ready"]
 
+=== scripts and their contracts
+{"include":["**/*.gd"],"exclude":["addons/**"]}
+--- target.gd
+class_name FreePayment
+extends Payment
+## Development policy: keep costs visible without spending.
+func try_pay(cost: int):
+    return cost > 0
+func unused():
+    return Other.value()
+func value():
+    return self.helper()
+func helper():
+    return Other.value()
+
+--- payment.gd
+class_name Payment
+## Payment interface.
+func try_pay(cost: int):
+    return spend(cost)
+func spend(cost: int):
+    return cost > 0
+
+--- other.gd
+class_name Other
+static func value():
+    return 999
+
+--- account.gd
+class_name Account
+func pay(cost: int):
+    return cost > 0
+
+--- caller.gd
+func purchase(account: Account, price: int):
+    var cost = maxi(price, 1)
+    if account.pay(cost):
+        finish()
+func again(account: Account):
+    account.pay(1)
+
+--- more.gd
+func third(account: Account):
+    account.pay(3)
+func fourth(account: Account):
+    account.pay(4)
+
+--- unrelated.gd
+class_name Unrelated
+func pay(value):
+    return value
+func usage():
+    pay(10)
+
+--- project.godot
+[autoload]
+Ledger="*res://ledger.gd"
+Secret="*res://addons/secret.gd"
+
+--- test_pay.gd
+var balance = 0
+func setup():
+    balance = 5
+func teardown():
+    balance = 0
+func test_pay():
+    Ledger.pay(balance)
+    Secret.hidden()
+
+--- ledger.gd
+func pay(amount):
+    return amount > 0
+
+--- addons/secret.gd
+func hidden(
+
+--- policy.gd
+class_name Policy
+var unrelated = 0
+## Unlike var unrelated, this flag controls pausing.
+var enabled = true
+## Unused field documentation.
+var unused = false
+@export_enum("var unrelated", "second") var choice = "second"
+func should_pause():
+    return enabled and choice
+
+--- broken.gd
+func broken(
+
+=== scenes around scripts
+{"include":["**/*.gd","**/*.tscn","**/*.tres"],"exclude":["project.godot"]}
+--- test_scene.gd
+func test_scene():
+    var scene = preload("res://counter.tscn").instantiate()
+    assert(scene.value() == 1)
+
+--- counter.tscn
+[gd_scene format=3]
+[ext_resource type="Script" path="res://counter.gd" id="1"]
+[sub_resource type="Theme" id="omitted"]
+size = 4
+[node name="Counter" type="Node"]
+script = ExtResource("1")
+[connection signal="ready" from="." to="." method="begin"]
+
+--- counter.gd
+func value():
+    return 1
+func unused():
+    return 99
+
+--- target.gd
+extends Node
+func value():
+    return get_node("Child").value() + $Child.value() + %Child.value()
+func dynamic(path):
+    return get_node(path).value()
+
+--- scene.tscn
+[gd_scene format=3]
+[ext_resource type="Script" path="res://target.gd" id="1"]
+[ext_resource type="Script" path="res://child.gd" id="2"]
+[node name="Root" type="Node"]
+script = ExtResource("1")
+[node name="Child" parent="." type="Node"]
+unique_name_in_owner = true
+script = ExtResource("2")
+
+--- second.tscn
+[gd_scene format=3]
+[ext_resource type="PackedScene" path="res://scene.tscn" id="1"]
+[node name="Second" instance=ExtResource("1")]
+[connection signal="done" from="." to="." method="value"]
+
+--- child.gd
+func value():
+    return "before"
+
+--- crowded.gd
+extends Node
+func crowded():
+    return 1
+
+--- crowded.tscn
+[gd_scene format=3]
+[ext_resource type="Script" path="res://crowded.gd" id="1"]
+[node name="⟨n×15000⟩" type="Node"]
+script = ExtResource("1")
+
+--- crowded_again.tscn
+[gd_scene format=3]
+[ext_resource type="Script" path="res://crowded.gd" id="1"]
+[node name="Small" type="Node"]
+script = ExtResource("1")
+
+--- crowded_more.tscn
+[gd_scene format=3]
+[ext_resource type="Script" path="res://crowded.gd" id="1"]
+[node name="⟨m×2000⟩" type="Node"]
+script = ExtResource("1")
+
+--- project.godot
+[autoload
+Never="read
+
+=== oversized scripts
+{"include":["**/*.gd"]}
+--- huge.gd
+class_name Huge
+## Says what it is for.
+var helper: Node
+func tick():
+    helper.process()
+func enormous():
+    return "⟨x×70000⟩"
+
+--- counter.gd
+class_name Counter
+static func value():
+    return helper()
+static func helper():
+    return "⟨z×70000⟩"
+
+--- test_value.gd
+func test_value():
+    assert(Counter.value() == 1)
+
+=== messages and where they are used
+{"include":["**/*.po","**/*.gd","**/*.ts","**/*.tres","**/*.tscn"],"exclude":["hidden/**"]}
+--- ui.en.po
+msgid ""
+msgstr "Language: en\n"
+
+msgid "effect.name"
+msgstr "Guarded"
+
+msgid "upgrade.description"
+msgstr "Grants protection."
+
+msgctxt "menu"
+msgid "effect.name"
+msgstr "Guard"
+
+msgid "typed.title"
+msgstr "Typed"
+
+--- ui.pl.po
+msgid "effect.name"
+msgstr "Osłona"
+
+msgid "upgrade.description"
+msgstr "Zapewnia ochronę."
+
+msgid "ui.title"
+msgstr "Tytuł"
+
+msgid "typed.title"
+msgstr "Z typu"
+
+msgid "nowhere"
+msgstr "Nigdzie"
+
+msgid "⟨k×20⟩"
+msgstr "⟨d×16000⟩"
+
+--- effects.tres
+[gd_resource format=3]
+[ext_resource type="Script" path="res://effect.gd" id="1"]
+[ext_resource type="Script" path="res://typed.ts" id="2"]
+[ext_resource type="Script" path="res://missing.gd" id="3"]
+[ext_resource type="Script" path="res://notes.tres" id="4"]
+[sub_resource type="Resource" id="effect"]
+script = ExtResource("1")
+display_name = "effect.name"
+[sub_resource type="Resource" id="upgrade"]
+script = ExtResource("2")
+description = "upgrade.description"
+effect = SubResource("effect")
+[sub_resource type="Resource" id="unrelated"]
+script = ExtResource("3")
+other = ExtResource("4")
+text = "typed.title"
+
+--- notes.tres
+[gd_resource format=3]
+[resource]
+text = "typed.title"
+
+--- effect.gd
+## What an effect is.
+class_name Effect
+extends Resource
+@export var display_name = "effect.name"
+func title():
+    return tr("ui.\u0074itle") + tr("effect.name")
+func same():
+    return tr("effect.name") + tr("typed.title")
+
+--- typed.ts
+/** Typed. */
+export interface Typed { title: string }
+export function typed() { return translate("typed.title") + translate("effect.name"); }
+
+--- a.tscn
+[gd_scene format=3]
+[node name="Root" type="Label"]
+text = "effect.name"
+
+--- hidden/ui.gd
+func hidden():
+    return tr("nowhere")
+
+=== modules and scripts that only questions name
+{"include":["b.ts","ui.po","z.tres","m.gd"],"questions":{"translations":[{"id":"t","type":"choice","instructions":"Check it","criteria":{"yes":"Fine","insufficient_context":"Missing"},"context":"target","contextFiles":["*.gd","*.ts","*.tres"]}]}}
+--- a.tres
+[gd_resource format=3]
+[resource]
+title = "ui.title"
+
+--- b.ts
+export function first() { return "ui.title"; }
+
+--- c.ts
+export function second() { return "ui.title"; }
+export function second() { return "ui.title" + "ui.other"; }
+
+--- d.gd
+func third():
+    return tr("ui.title")
+
+--- m.gd
+func fourth():
+    return tr("ui.title")
+
+--- ui.po
+msgid "ui.title"
+msgstr "Title"
+
+msgid "ui.other"
+msgstr "Other"
+
+--- z.tres
+[gd_resource format=3]
+[resource]
+title = "ui.title"
+
+=== a project file that is broken
+{"include":["**/*.gd","**/*.tres","**/*.ts","**/*.tscn","**/*.po"]}
+--- project.godot
+[autoload
+App=
+
+--- a.gd
+func run():
+    return App.go()
+
+--- a.tscn
+[gd_scene format=3]
+[ext_resource type="Script" path="res://a.gd" id="1"]
+[node name="Root"]
+script = ExtResource("1")
+
+--- a.ts
+export function run() { return "ui.title"; }
+
+--- ui.po
+msgid "ui.title"
+msgstr "Title"
+
+=== a project file that is broken without scripts
+{"include":["**/*.tres","**/*.po","**/*.ts"]}
+--- project.godot
+[autoload
+App=
+
+--- a.tres
+[gd_resource format=3]
+[resource]
+text = "ui.title"
+
+--- a.gd
+func run():
+    return App.go()
+
+--- a.ts
+export function run() { return "ui.title"; }
+
+--- ui.po
+msgid "ui.title"
+msgstr "Title"
+
+=== a project file that is a source too
+{"include":["**"],"exclude":[".argus/**",".git/**"]}
+--- project.godot
+config_version=5
+[autoload]
+App="*res://app.gd"
+
+--- app.gd
+extends Node
+func go():
+    return 1
+
+--- a.gd
+func run():
+    return App.go() + load("res://project.godot")
+
+=== a project file below another directory
+{"include":["**/*.gd"]}
+--- game/project.godot
+[autoload]
+App="*res://app.gd"
+
+--- app.gd
+extends Node
+func go():
+    return 1
+
+--- a.gd
+func run():
+    return App.go()
+
+=== scripts that only questions name
+{"include":["a.gd","ui.po","data.tres"],"questions":{"methods":[{"id":"m","type":"choice","instructions":"Check it","criteria":{"yes":"Fine","insufficient_context":"Missing"},"context":"references","contextFiles":["b*.gd"]}],"translations":[{"id":"t","type":"choice","instructions":"Check it","criteria":{"yes":"Fine","insufficient_context":"Missing"},"context":"target","contextFiles":["other.po","b.gd","typed.ts"]}],"resources":[{"id":"r","type":"choice","instructions":"Check it","criteria":{"yes":"Fine","insufficient_context":"Missing"},"context":"references"}]}}
+--- a.gd
+class_name A
+func run():
+    return B.go() + tr("ui.title")
+
+--- b.gd
+class_name B
+static func go():
+    return tr("ui.title")
+static func back():
+    return A.new().run()
+
+--- broader.gd
+class_name Broader
+func back(a: A):
+    return a.run()
+
+--- typed.ts
+export function typed() { return "ui.title"; }
+
+--- ui.po
+msgid "ui.title"
+msgstr "Title"
+
+--- other.po
+msgid "ui.title"
+msgstr "Other"
+
+--- data.tres
+[gd_resource format=3]
+[ext_resource type="Script" path="res://b.gd" id="1"]
+[resource]
+script = ExtResource("1")
+title = "ui.title"
+
+=== a change of scripts, scenes and autoloads
+{"include":["**/*.gd","**/*.tscn","**/*.tres","**/*.po"]}
+<<< project.godot
+[autoload]
+App="*res://old.gd"
+
+>>> project.godot
+[autoload]
+App="*res://new.gd"
+
+--- old.gd
+extends Node
+func go():
+    return "old"
+
+--- new.gd
+extends Node
+func go():
+    return "new"
+
+<<< changed.gd
+class_name Changed
+func run():
+    return App.go() + Gone.value() + $Child.go()
+
+>>> changed.gd
+class_name Changed
+func run():
+    return App.go() + Added.value() + $Child.go()
+func more():
+    return run()
+
+--- changed.tscn
+[gd_scene format=3]
+[ext_resource type="Script" path="res://changed.gd" id="1"]
+[ext_resource type="Script" path="res://new.gd" id="2"]
+[node name="Root"]
+script = ExtResource("1")
+[node name="Child" parent="."]
+script = ExtResource("2")
+
+<<< moved.tscn
+[gd_scene format=3]
+[ext_resource type="Script" path="res://gone.gd" id="1"]
+[node name="Root"]
+script = ExtResource("1")
+
+>>> moved.tscn
+[gd_scene format=3]
+[ext_resource type="Script" path="res://changed.gd" id="1"]
+[node name="Root"]
+script = ExtResource("1")
+
+--- haunted.tscn
+[gd_scene format=3]
+[ext_resource type="Script" path="res://gone.gd" id="1"]
+[node name="Haunted"]
+script = ExtResource("1")
+
+<<< gone.gd
+class_name Gone
+static func value():
+    return 1
+
+>>> added.gd
+class_name Added
+static func value():
+    return 2
+
+<<< torn.tscn
+[gd_scene format=3]
+[ext_resource type="Script" path="res://new.gd" id="1"]
+[node name="Torn"
+script = ExtResource("1")
+
+>>> torn.tscn
+[gd_scene format=3]
+[ext_resource type="Script" path="res://new.gd" id="1"]
+[node name="Torn"]
+script = ExtResource("1")
+
+<<< repaired.gd
+func repaired(
+
+>>> repaired.gd
+func repaired():
+    return App.go()
+
+<<< damaged.gd
+func damaged():
+    return App.go()
+
+>>> damaged.gd
+func damaged(
+
+<<< ui.po
+msgid "ui.title"
+msgstr "Title"
+
+>>> ui.po
+msgid "ui.title"
+msgstr "Heading"
+
+--- caller.gd
+func call_changed(c: Changed):
+    c.run()
+
+=== a change that repairs the project file
+{"include":["**/*.gd","**/*.tres"]}
+<<< project.godot
+[autoload
+App=
+
+>>> project.godot
+[autoload]
+App="*res://app.gd"
+
+--- app.gd
+extends Node
+func go():
+    return 1
+
+<<< a.gd
+func run():
+    return App.go()
+
+>>> a.gd
+func run():
+    return App.go() + 1
+
+>>> added.gd
+func added():
+    return App.go()
+
+<<< a.tres
+[gd_resource format=3]
+[resource]
+size = 1
+
+>>> a.tres
+[gd_resource format=3]
+[resource]
+size = 2
+
+=== a change that breaks the project file
+{"include":["**/*.gd","**/*.tres"]}
+<<< project.godot
+[autoload]
+App="*res://app.gd"
+
+>>> project.godot
+[autoload
+App=
+
+--- app.gd
+extends Node
+func go():
+    return 1
+
+<<< a.gd
+func run():
+    return App.go()
+
+>>> a.gd
+func run():
+    return App.go() + 1
+
+<<< gone.gd
+func gone():
+    return App.go()
+
+<<< a.tres
+[gd_resource format=3]
+[resource]
+size = 1
+
+>>> a.tres
+[gd_resource format=3]
+[resource]
+size = 2
+
+=== a change that breaks both project files
+{"include":["**/*.gd"]}
+<<< project.godot
+[autoload
+App=
+
+>>> project.godot
+[other
+App=
+
+<<< a.gd
+func run():
+    return App.go()
+
+>>> a.gd
+func run():
+    return App.go() + 1
+
+<<< gone.gd
+func gone():
+    return App.go()
+

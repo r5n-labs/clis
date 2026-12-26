@@ -31,24 +31,45 @@ priv fn scanned_versions(root: str, more: str, base: [(str, str)], current: [(st
     scan_project(load_config(.Some(config))?, revision)?
 }
 
-test "scan: a file that is the same in both versions is parsed once" {
+/// Counts the sources that are parsed.
+priv layer CountedTrees(made: view Atomic<u64>): NativeTrees needs { NativeTrees } {
+    fn open(language: u32, source: str) -> u64 {
+        count_one(made)
+        NativeTrees.open(language, source)
+    }
+    ..
+}
+
+test "scan: a file that is the same in both versions is parsed once, project.godot too" {
     provide { std.sys.Host, FileMode.Live, clikit.Sys.Live, NativeTrees.Live, TreeSitter } {
         let t = std.r#test.TempDir.with_prefix("argus-scan")?
         defer std.r#test.TempDir.close_quiet(move t)
         let home = std.sys.Fs.resolve(t.path())?
         provide { Child.Fixed(git_test_vars(home)) } {
-            let base: Vec<(str, str)> = [("changed.ts", "export function changed() { return 1; }\n"), ("data.tres", "[gd_resource format=3]\n[resource]\na = 1\n")]
+            let base: Vec<(str, str)> = [
+                ("changed.ts", "export function changed() { return 1; }\n"),
+                ("changed.gd", "func changed():\n    return 1\n"),
+                ("data.tres", "[gd_resource format=3]\n[resource]\na = 1\n"),
+                ("project.godot", "[autoload]\nApp=\"*res://stable.gd\"\n"),
+                ("stable.gd", "func stable():\n    return App.stable()\n"),
+            ]
             for i in 0..6 { base.push(("stable$i.ts", "export function stable$i() { return $i; }\n")) }
             let current = base.clone()
             current[0].1 = "export function changed() { return 2; }\n"
-            let v = scanned_versions(home, "\"include\":[\"**/*.ts\",\"**/*.tres\"]", base, current, .Some("HEAD"))?
+            current[1].1 = "func changed():\n    return 2\n"
+            let made: Atomic<u64> = Atomic.new(0)
+            let v = provide { CountedTrees(made) } { scanned_versions(home, "\"include\":[\"**/*.ts\",\"**/*.gd\",\"**/*.tres\"]", base, current, .Some("HEAD"))? }
+            assert made.load(.SeqCst) == current.len() + 2
             let .Some(baseline) = v.baseline else { assert false; return }
-            assert v.modules.len() == 8 && v.changes.len() == 1 && v.changes[0].path == "changed.ts"
+            assert v.modules.len() == 8 && v.changes.len() == 2 && v.changes[1].path == "changed.ts"
             for i in 0..baseline.modules.len() {
-                let same = baseline.files.files[i].path != "changed.ts"
-                assert (baseline.modules[i] == v.current.modules[i]) == (same || baseline.modules[i].is_none())
+                let path = baseline.files.files[i].path
+                assert (baseline.modules[i] == v.current.modules[i]) == (path != "changed.ts")
+                assert (baseline.files.files[i].source == v.current.files.files[i].source) == !path.starts_with("changed")
+                assert baseline.indexes.scripts.symbols[i].classes.len() == (if path.ends_with(".gd") { 1 } else { 0 })
+                assert baseline.indexes.resources.sections[i].len() == v.current.indexes.resources.sections[i].len()
             }
-            assert baseline.indexes.resources.sections.len() == v.current.indexes.resources.sections.len()
+            assert baseline.indexes.settings.autoloads.contains("App") && file_place(v.current.files, "project.godot").is_none()
         }
     }
 }

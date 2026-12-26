@@ -54,7 +54,9 @@ priv fn godot_project(p: GodotSources) -> GodotProject needs { NativeTrees } fai
     }
     let all = source_files(files)
     let resources = resource_index(all, move sections) { f => !has_text(p.context, f.path) }
-    let runtime = godot_runtime(all, resources, p.configuration)?
+    let settings = godot_settings(p.configuration)
+    if settings.failure is .Some(f) { fail f.clone() }
+    let runtime = godot_runtime(all, resources, settings)
     let scripts = script_index(all, move symbols, move runtime)
     GodotProject { files: all, resources, scripts }
 }

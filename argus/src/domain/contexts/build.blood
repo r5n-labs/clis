@@ -31,11 +31,22 @@ priv fn context_mode(q: ContextQuestion, expanded: bool) -> str {
 }
 
 priv fn source_context(mut b: ContextBuilder, mut p: Project, modules: [TsModule], at: TargetPlace, q: ContextQuestion, expanded: bool) -> ReviewContext fails { clikit.Fault } {
-    let entry = source_evidence(mut b, mut p, modules, at, q.context, context_mode(q, expanded), expanded)
+    check_language(p.indexes, p.kinds[at.file])?
+    let mode = context_mode(q, expanded)
+    let entry = source_evidence(mut b, mut p, modules, at, q.context, mode, expanded)
     let support = supporting_evidence(b.request_bytes, b.evidence[entry].2, q.bytes)
+    add_translations(mut support, mut p, modules, at)?
+    add_scenes(mut support, p, p.files.files[at.file].path, mode)
     let group = p.files.files[at.file].targets[at.target].group.clone()
     if expanded && (group == "methods" || group == "tests") { add_usages(mut support, mut p, modules, at) }
     finished_context(p, p.files.files[at.file].path, p.files.files[at.file].language, b.evidence[entry].2, support, q)?
+}
+
+/// Adds the scenes of the script at `path` when the whole of its surroundings is wanted,
+/// `frameworkEvidence` in AnalysisRegistry.ts.
+priv fn add_scenes(mut support: SupportingEvidence, p: Project, path: str, mode: str) {
+    if mode != "references" && mode != "file" { return }
+    add_godot_evidence(p.indexes.scripts.runtime, p.files, p.indexes.resources, path, mut support)
 }
 
 /// The place in `b.evidence` of what the target at `at` rests on, which is collected once for every
