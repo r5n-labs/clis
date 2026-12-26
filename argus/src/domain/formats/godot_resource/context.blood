@@ -2,6 +2,7 @@ namespace argus
 
 priv const RESOURCE_SOURCE_BYTES: u64 = 65000
 priv const SCENE_EXTENSION: str = ".tscn"
+priv const RESOURCE_EXTENSION: str = ".tres"
 priv const LOCAL_RESOURCE_SCOPE: str = "Godot resource contract review: the complete resource only. Files it names through res:// paths are deliberately omitted at this context depth, so their absence is an extraction limit, not evidence about their contents."
 priv const RESOURCE_SCOPE: str = "Godot resource references: the complete resource plus each res:// file it names, attached whole while it fits the context allowance. A scene that does not fit is narrowed to its wiring (ext_resource, node and connection records); anything still too large, and anything outside the reviewed project, is listed as omitted. Scripts and resources loaded at runtime from computed paths are not resolved."
 

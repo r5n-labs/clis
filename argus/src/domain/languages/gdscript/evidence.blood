@@ -1,0 +1,260 @@
+namespace argus
+
+priv const SCRIPT_SOURCE_BYTES: u64 = 65000
+priv const SCRIPT_UNRESOLVED_BYTES: u64 = 8000
+priv const SCRIPT_TARGET_RANK: u8 = 0
+priv const SCRIPT_DIRECT_RANK: u8 = 1
+priv const SCRIPT_HELPER_RANK: u8 = 2
+priv const SCRIPT_OMISSION: str = "Omitted by context allowance: "
+
+/// What a selection has found so far, `ReferenceEvidence.ts`: the chosen methods of each class by
+/// name, the members it uses, other files, and what could not be followed. `direct` holds the
+/// methods that the target itself leads to.
+priv struct ScriptEvidence {
+    selected: Map<u64, Map<str, u64>>
+    direct: Set<ScriptMethodPlace>
+    used: Map<u64, Set<u64>>
+    data: Map<str, ScriptData>
+    unresolved: Map<str, Set<str>>
+}
+
+/// A file that a script refers to: the whole of it, or lines of it.
+priv enum ScriptData {
+    File(u64)
+    Lines(Set<str>)
+}
+
+/// A class that may be shown, or one of its methods.
+@derive(Copy)
+priv struct ScriptCandidate {
+    class: u64
+    method: Option<u64> = .None
+}
+
+priv fn script_evidence() -> ScriptEvidence {
+    ScriptEvidence { selected: Map.new(), direct: Set.new(), used: Map.new(), data: Map.new(), unresolved: Map.new() }
+}
+
+/// Chooses the method at `place`; gives false when its class has one of that name already.
+priv fn choose_script_method(mut e: ScriptEvidence, place: ScriptMethodPlace, name: str, direct: bool) -> bool {
+    if direct { e.direct.insert(place) }
+    let at = e.selected.ensure(place.class, Map.new())
+    if e.selected.values_view()[at].contains(name) { return false }
+    e.selected.with_value_mut(at) { methods => methods.insert(name.clone(), place.method) }
+    true
+}
+
+priv fn choose_script_class(mut e: ScriptEvidence, class: u64) {
+    let _ = e.selected.ensure(class, Map.new())
+}
+
+/// Notes that the class at `class` is asked for its member at the place `binding`.
+priv fn use_script_binding(mut e: ScriptEvidence, class: u64, binding: u64) {
+    let at = e.used.ensure(class, Set.new())
+    e.used.with_value_mut(at) { bindings =>
+        let _ = bindings.insert(binding)
+    }
+}
+
+priv fn note_unresolved_script(mut e: ScriptEvidence, path: str, note: str) {
+    let at = e.unresolved.ensure(path.clone(), Set.new())
+    e.unresolved.with_value_mut(at) { notes =>
+        let _ = notes.insert(note.clone())
+    }
+}
+
+/// Adds the line of the autoload `name` to what is shown of `project.godot`, each line once.
+priv fn add_script_autoload(mut e: ScriptEvidence, files: SourceFiles, name: str, reference: str) {
+    let lines: Set<str> = Set.new()
+    match e.data.get_view(GODOT_PROJECT_FILE) {
+        .Some(.Lines(known)) => lines = known.clone(),
+        .Some(.File(file)) => add_script_lines(mut lines, files.files[file].source),
+        .None => {},
+    }
+    add_script_lines(mut lines, "[autoload]\n$name=\"*$reference\"")
+    e.data.insert(GODOT_PROJECT_FILE.clone(), .Lines(move lines))
+}
+
+priv fn add_script_lines(mut lines: Set<str>, text: str) {
+    for line in text_line_spans(text) { lines.insert(text[line.0..line.1].clone()) }
+}
+
+priv fn script_data_text(files: SourceFiles, data: ScriptData) -> str {
+    match data {
+        .File(file) => files.files[file].source.clone(),
+        .Lines(lines) => joined(lines.items_view(), "\n"),
+    }
+}
+
+/// What `data` takes as JSON. A file is measured once.
+priv fn script_data_bytes(mut memo: ScriptMemo, files: SourceFiles, data: ScriptData) -> u64 {
+    let .File(file) = data else { return json_bytes(script_data_text(files, data)) }
+    if memo.file_bytes.lookup(file) is .Some(known) { return known }
+    let bytes = json_bytes(files.files[file].source)
+    memo.file_bytes.insert(file, bytes)
+    bytes
+}
+
+/// The names of the members that the class at `class` is asked for.
+priv fn used_script_names(e: ScriptEvidence, index: ScriptIndex, class: u64) -> Vec<str> {
+    let out: Vec<str> = []
+    if e.used.get_view(class) is .Some(bindings) {
+        for binding in bindings.items_view() { out.push(script_class_at(index, class).bindings[binding].name.clone()) }
+    }
+    out
+}
+
+/// The source of `target` with what it leads to, `build` in ReferenceEvidence.ts: the class around a
+/// method, or the target as it stands.
+priv fn selected_script_evidence(mut s: ScriptSelection, mut memo: ScriptMemo, index: ScriptIndex, files: SourceFiles, target: SourceTarget) -> ReferenceSelection {
+    let source = if s.is_method { selected_script_owner(mut s, mut memo, index, files, target) } else { target.source.clone() }
+    let related = related_scripts(mut s, mut memo, index, files, target.path, source.len())
+    let unresolved = unresolved_script_evidence(s.evidence, target.path, related)
+    ReferenceSelection { source, related: related.into_entries(), unresolved: .Some(unresolved) }
+}
+
+/// The class of `target` with the target itself and those methods beside it that fit: first the ones
+/// it calls, then their helpers.
+priv fn selected_script_owner(mut s: ScriptSelection, mut memo: ScriptMemo, index: ScriptIndex, files: SourceFiles, target: SourceTarget) -> str {
+    let class = s.owner
+    let own = script_class_at(index, class)
+    let ranked: Vec<(u8, u64)> = []
+    if s.evidence.selected.get_view(class) is .Some(methods) {
+        for method in methods.values_view() {
+            let rank = if own.methods[method].name == target.name { SCRIPT_TARGET_RANK } else if s.evidence.direct.contains(ScriptMethodPlace { class, method }) { SCRIPT_DIRECT_RANK } else { SCRIPT_HELPER_RANK }
+            ranked.push((rank, method))
+        }
+    }
+    ranked.sort_by { a, b => a.0.cmp(b.0) }
+    let selected: Vec<u64> = []
+    for entry in ranked { selected.push(entry.1) }
+    let bindings = used_script_names(s.evidence, index, class)
+    let shown = shown_script_class(mut memo, index, files, class)
+    let limit: u64 = s.source_bytes ?? SCRIPT_SOURCE_BYTES
+    let wanted = chosen_script_declarations(mut memo.sources[shown], own, bindings, selected)
+    let remaining = limit.to_i64() - declared_script_bytes(memo.sources[shown], wanted).to_i64()
+    let accepted: Vec<u64> = []
+    let names: Vec<str> = []
+    for method in selected {
+        let name = own.methods[method].name.clone()
+        let bytes = latest_script_method_bytes(mut memo.sources[shown], index, files, class, name).to_i64()
+        if !accepted.is_empty() && bytes > remaining {
+            note_unresolved_script(mut s.evidence, target.path, "$SCRIPT_OMISSION${script_path(index, files, class)}:${own.owner}.$name")
+            continue
+        }
+        remaining -= bytes
+        accepted.push(method)
+        names.push(move name)
+    }
+    script_class_text(index, files, class, names, chosen_script_declarations(mut memo.sources[shown], own, bindings, accepted))
+}
+
+/// The other classes and files that fit beside the `used` bytes of the target at `path`, by path:
+/// first the methods that the target leads to, then the rest, then files that are no scripts.
+priv fn related_scripts(mut s: ScriptSelection, mut memo: ScriptMemo, index: ScriptIndex, files: SourceFiles, path: str, used: u64) -> Map<str, str> {
+    let limit: u64 = s.source_bytes ?? SCRIPT_SOURCE_BYTES
+    let remaining: u64 = if limit > used { limit - used } else { 0 }
+    let accepted: Map<u64, Vec<str>> = Map.new()
+    let declared: Map<u64, Set<u64>> = Map.new()
+    for c in related_script_candidates(s, index) {
+        let own = script_class_at(index, c.class)
+        let shown = shown_script_class(mut memo, index, files, c.class)
+        if !declared.contains(c.class) {
+            let bindings = used_script_names(s.evidence, index, c.class)
+            declared.insert(c.class, chosen_script_declarations(mut memo.sources[shown], own, bindings, []))
+        }
+        let at: u64 = declared.index_of_opt(c.class) ?? 0
+        let bytes: u64 = if accepted.contains(c.class) { 0 } else { declared_script_bytes(memo.sources[shown], declared.values_view()[at]) - JSON_QUOTES }
+        let added: Set<u64> = Set.new()
+        let name = own.owner.clone()
+        if c.method is .Some(method) {
+            let addition = script_method_addition(mut memo.sources[shown], index, files, c.class, declared.values_view()[at], method)
+            bytes += addition.bytes
+            added = addition.declarations
+            name = own.methods[method].name.clone()
+        }
+        if bytes > remaining {
+            note_unresolved_script(mut s.evidence, path, "$SCRIPT_OMISSION${script_path(index, files, c.class)}:$name")
+            continue
+        }
+        remaining -= bytes
+        let entry = accepted.ensure(c.class, [])
+        if c.method.is_some() { accepted.push_at(entry, move name) }
+        declared.with_value_mut(at) { all => for place in added.items_view() { all.insert(place) } }
+    }
+    let related: Map<str, str> = Map.new()
+    for i in 0..accepted.len() {
+        let class = accepted.keys_view()[i]
+        let at: u64 = declared.index_of_opt(class) ?? 0
+        let text = script_class_text(index, files, class, accepted.values_view()[i], declared.values_view()[at])
+        let file = script_path(index, files, class).to_owned()
+        let former: str = related.lookup(file) ?? ""
+        related.insert(move file, if former.is_empty() { text } else { "$former$SCRIPT_PART_SEPARATOR$text" })
+    }
+    for i in 0..s.evidence.data.len() {
+        let file = s.evidence.data.keys_view()[i].clone()
+        let bytes = script_data_bytes(mut memo, files, s.evidence.data.values_view()[i])
+        if bytes > remaining {
+            note_unresolved_script(mut s.evidence, path, "$SCRIPT_OMISSION$file")
+            continue
+        }
+        related.insert(move file, script_data_text(files, s.evidence.data.values_view()[i]))
+        remaining -= bytes
+    }
+    related
+}
+
+/// The classes and methods beside the target in the order they may be shown: those that the target
+/// leads to itself come first. A target that is no method shows the classes inside it already.
+priv fn related_script_candidates(s: ScriptSelection, index: ScriptIndex) -> Vec<ScriptCandidate> {
+    let direct: Vec<ScriptCandidate> = []
+    let others: Vec<ScriptCandidate> = []
+    for i in 0..s.evidence.selected.len() {
+        let class = s.evidence.selected.keys_view()[i]
+        if class == s.owner || !s.is_method && is_inside_script_class(index, class, s.owner) { continue }
+        let methods = s.evidence.selected.values_view()[i].values_view()
+        if methods.is_empty() { others.push(ScriptCandidate { class }) }
+        for method in methods {
+            let c = ScriptCandidate { class, method: .Some(method) }
+            if s.evidence.direct.contains(ScriptMethodPlace { class, method }) { direct.push(c) } else { others.push(c) }
+        }
+    }
+    for c in others { direct.push(c) }
+    direct
+}
+
+/// Whether the class at `class` is declared inside the class at `around`, by its name.
+priv fn is_inside_script_class(index: ScriptIndex, class: u64, around: u64) -> bool {
+    index.classes[class].file == index.classes[around].file && script_class_at(index, class).owner.starts_with("${script_class_at(index, around).owner}.")
+}
+
+/// What could not be followed in the file `target` and in the files that are shown, as far as the
+/// allowance goes: the target first, then by path.
+priv fn unresolved_script_evidence(e: ScriptEvidence, target: str, related: Map<str, str>) -> Vec<Unresolved> {
+    let paths = e.unresolved.keys()
+    let order: Vec<u64> = []
+    for at in 0..paths.len() { if paths[at] == target { order.push(at) } }
+    for at in sorted_places(paths) { if paths[at] != target && related.contains(paths[at]) { order.push(at) } }
+    let remaining = SCRIPT_UNRESOLVED_BYTES
+    let omitted: u64 = 0
+    let out: Vec<Unresolved> = []
+    for at in order {
+        let notes = e.unresolved.values_view()[at].items()
+        notes.sort_by { a, b => utf16_cmp(a, b) }
+        let expressions: Vec<str> = []
+        for note in notes {
+            let bytes = json_bytes(note)
+            if bytes > remaining {
+                omitted += 1
+                continue
+            }
+            remaining -= bytes
+            expressions.push(note.clone())
+        }
+        if !expressions.is_empty() { out.push(Unresolved { path: paths[at].clone(), expressions }) }
+    }
+    if omitted > 0 {
+        out.push(Unresolved { path: target.clone(), expressions: ["$omitted additional unresolved expressions omitted from this diagnostic list; this is not an exhaustive dependency proof."] })
+    }
+    out
+}
