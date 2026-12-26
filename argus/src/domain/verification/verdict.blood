@@ -1,0 +1,135 @@
+namespace argus
+
+priv const VERDICTS: [str; 4] = ["confirmed", "false_positive", "deferred", "uncertain"]
+priv const VERIFICATION_VERSION: f64 = 1.0
+priv const FINGERPRINT_LENGTH: u64 = 64
+
+/// A file that a reviewer read, with the SHA-256 it had then.
+@derive(Eq)
+priv struct Evidence {
+    path: str
+    sha256: str
+}
+
+/// Who gave the verdicts.
+priv struct Reviewer {
+    model: str
+    prompt_version: str
+}
+
+/// The verdict on one review, `VerificationResult` in verification/schema.ts. `verdict` is one of
+/// `VERDICTS`.
+priv struct ReviewVerdict {
+    review_id: str
+    verdict: str
+    rationale: str
+    evidence: Vec<Evidence>
+}
+
+/// A verdict that was saved, `Verification` in verification/schema.ts.
+priv struct Verification {
+    result: ReviewVerdict
+    reviewer: Reviewer
+    verified_at: str
+}
+
+/// `VerificationImport` in verification/schema.ts.
+priv struct VerificationImport {
+    reviewer: Reviewer
+    verdicts: Vec<ReviewVerdict>
+}
+
+/// `v` as a SHA-256 in small hexadecimal digits, `hashValue` in verification/schema.ts.
+priv fn hash_value(v: Option<std.json.Value>) -> str fails { Invalid } {
+    let hash = text_value(v)?
+    if !is_fingerprint(hash) { fail invalid("Expected a SHA-256 fingerprint") }
+    hash
+}
+
+priv fn is_fingerprint(text: str) -> bool {
+    if text.len() != FINGERPRINT_LENGTH { return false }
+    for b in std.bytes.of_str(text) {
+        if !(b >= '0' && b <= '9') && !(b >= 'a' && b <= 'f') { return false }
+    }
+    true
+}
+
+priv fn parse_reviewer(v: Option<std.json.Value>) -> Reviewer fails { Invalid } {
+    let members = closed(v, "reviewer", ["model", "promptVersion"])?
+    Reviewer { model: text_value(member(members, "model"))?, prompt_version: text_value(member(members, "promptVersion"))? }
+}
+
+/// The verdict `v` names, `verdictValue` in verification/schema.ts.
+priv fn verdict_value(v: Option<std.json.Value>) -> str fails { Invalid } {
+    if v is .Some(.Str(s)) && has_text(VERDICTS, s) { return s.clone() }
+    fail invalid("Unknown verification verdict")
+}
+
+/// The items of `verdicts`.
+priv fn verdict_items(v: Option<std.json.Value>) -> Vec<std.json.Value> fails { Invalid } {
+    let .Some(.List { items }) = v else { fail invalid("verdicts must be an array") }
+    let out: Vec<std.json.Value> = []
+    for i in 0..items.len() { out.push(items[i].clone()) }
+    out
+}
+
+priv fn check_unique(review_ids: [str]) fails { Invalid } {
+    let known: Set<str> = Set.new()
+    for id in review_ids {
+        if !known.insert(id.clone()) { fail invalid("Duplicate review ID") }
+    }
+}
+
+/// `parseVerificationImport` in verification/schema.ts.
+priv fn parse_verification_import(v: Option<std.json.Value>) -> VerificationImport fails { Invalid } {
+    let members = closed(v, "verification", ["version", "reviewer", "verdicts"])?
+    if number_of(member(members, "version")) != .Some(VERIFICATION_VERSION) { fail invalid("Expected verification version 1") }
+    let reviewer = parse_reviewer(member(members, "reviewer"))?
+    let verdicts: Vec<ReviewVerdict> = []
+    let ids: Vec<str> = []
+    for item in verdict_items(member(members, "verdicts"))? {
+        let verdict = parse_verdict(item)?
+        ids.push(verdict.review_id.clone())
+        verdicts.push(verdict)
+    }
+    check_unique(ids)?
+    VerificationImport { reviewer, verdicts }
+}
+
+priv fn parse_verdict(v: std.json.Value) -> ReviewVerdict fails { Invalid } {
+    let members = closed(.Some(v.clone()), "verdict", ["reviewId", "verdict", "rationale", "evidence"])?
+    ReviewVerdict {
+        review_id: hash_value(member(members, "reviewId"))?,
+        verdict: verdict_value(member(members, "verdict"))?,
+        rationale: text_value(member(members, "rationale"))?,
+        evidence: parse_evidence(member(members, "evidence"))?,
+    }
+}
+
+priv fn parse_evidence(v: Option<std.json.Value>) -> Vec<Evidence> fails { Invalid } {
+    let .Some(.List { items }) = v else { fail invalid("evidence must list additional files inspected by the reviewer") }
+    let out: Vec<Evidence> = []
+    for i in 0..items.len() {
+        let members = closed(.Some(items[i].clone()), "evidence", ["path", "sha256"])?
+        out.push(Evidence { path: text_value(member(members, "path"))?, sha256: hash_value(member(members, "sha256"))? })
+    }
+    out
+}
+
+/// `v` as `JSON.stringify` writes the verification of a report item, in its key order.
+priv fn verification_json(v: Verification) -> std.json.Value {
+    let evidence = std.buf.new<std.json.Value>()
+    for e in v.result.evidence { evidence.push(pairs_json([("path", e.path.clone()), ("sha256", e.sha256.clone())])) }
+    let o = std.json.object()
+    o.push("reviewId", clikit.str_json(v.result.review_id))
+    o.push("verdict", clikit.str_json(v.result.verdict))
+    o.push("rationale", clikit.str_json(v.result.rationale))
+    o.push("evidence", .List { items: move evidence })
+    o.push("reviewer", reviewer_json(v.reviewer))
+    o.push("verifiedAt", clikit.str_json(v.verified_at))
+    o.finish()
+}
+
+priv fn reviewer_json(r: Reviewer) -> std.json.Value {
+    pairs_json([("model", r.model.clone()), ("promptVersion", r.prompt_version.clone())])
+}

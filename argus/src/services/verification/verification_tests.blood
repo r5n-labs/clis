@@ -1,0 +1,125 @@
+namespace argus
+
+priv fn import_outcome(text: str) -> str {
+    let doc = parse_js(text) catch { std.json.Bad { .. } => return "no JSON" }
+    let v = parse_verification_import(.Some(doc)) catch { e => return failure_line(fault_of(e), "<none>") }
+    compact_json(import_json(v))
+}
+
+priv fn import_json(v: VerificationImport) -> std.json.Value {
+    let verdicts = std.buf.new<std.json.Value>()
+    for verdict in v.verdicts {
+        let evidence = std.buf.new<std.json.Value>()
+        for e in verdict.evidence { evidence.push(pairs_json([("path", e.path.clone()), ("sha256", e.sha256.clone())])) }
+        verdicts.push(object_of([("reviewId", clikit.str_json(verdict.review_id)), ("verdict", clikit.str_json(verdict.verdict)), ("rationale", clikit.str_json(verdict.rationale)), ("evidence", .List { items: move evidence })]))
+    }
+    object_of([("version", count_json(1)), ("reviewer", reviewer_json(v.reviewer)), ("verdicts", .List { items: move verdicts })])
+}
+
+priv fn submission_outcome(text: str) -> str {
+    let doc = parse_js(text) catch { std.json.Bad { .. } => return "no JSON" }
+    let v = parse_submission(.Some(doc)) catch { e => return failure_line(fault_of(e), "<none>") }
+    let verdicts = std.buf.new<std.json.Value>()
+    for item in v.verdicts {
+        verdicts.push(object_of([("reviewId", clikit.str_json(item.review_id)), ("verdict", clikit.str_json(item.verdict)), ("rationale", clikit.str_json(item.rationale)), ("evidence", texts_json(item.evidence))]))
+    }
+    compact_json(object_of([("version", count_json(SUBMISSION_VERSION)), ("snapshotId", clikit.str_json(v.snapshot_id)), ("reviewer", reviewer_json(v.reviewer)), ("verdicts", .List { items: move verdicts })]))
+}
+
+/// A verdict on the review `id` with the evidence `evidence`, both JSON.
+priv fn verdict_text(id: str, evidence: str) -> str {
+    "{\"reviewId\":\"$id\",\"verdict\":\"confirmed\",\"rationale\":\"r\",\"evidence\":$evidence}"
+}
+
+priv fn import_text(verdicts: str) -> str {
+    "{\"version\":1,\"reviewer\":{\"model\":\"m\",\"promptVersion\":\"p\"},\"verdicts\":$verdicts}"
+}
+
+test "verification: verdicts and submissions are read, and refused, as TypeScript does it" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("argus-verdicts")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let r = recording("verification-formats")?
+        let one = verdict_text(HASH_A, "[]")
+        let imports: Vec<str> = [
+            import_text("[]"), import_text("[$one]"), import_text("[$one,${verdict_text(HASH_B, "[{\"path\":\"a.ts\",\"sha256\":\"$HASH_C\"}]")}]"), import_text("[$one,$one]"), import_text("{}"), import_text("[1]"),
+            import_text("[${verdict_text("abc", "[]")}]"), import_text("[${verdict_text(HASH_A, "null")}]"), import_text("[${verdict_text(HASH_A, "{}")}]"), import_text("[${verdict_text(HASH_A, "[{\"path\":\" \",\"sha256\":\"$HASH_C\"}]")}]"),
+            import_text("[${verdict_text(HASH_A, "[{\"path\":\"a\",\"sha256\":\"x\"}]")}]"), import_text("[${verdict_text(HASH_A, "[{\"path\":\"a\",\"sha256\":\"$HASH_A\",\"more\":1}]")}]"), import_text("[${one.replace("confirmed", "maybe")}]"), import_text("[${one.replace("\"r\"", "\" \"")}]"), import_text("[${one.replace("\"rationale\"", "\"reason\"")}]"),
+            "[]", "null", "{}", "{\"version\":2}", "{\"version\":1}", "{\"version\":\"1\",\"reviewer\":{}}", "{\"version\":1,\"reviewer\":{\"model\":\"\"}}", "{\"version\":1,\"reviewer\":{\"model\":\"m\"}}", "{\"version\":1,\"reviewer\":[]}", "{\"version\":1,\"reviewer\":{\"model\":\"m\",\"promptVersion\":\"p\"}}", "{\"extra\":1}", import_text("[]").replace("\"m\"", "null"),
+        ]
+        let shown: Vec<str> = []
+        for text in imports { shown.push(import_outcome(text)) }
+        assert_same("imports", answer(mut r, "imports", t.path(), "verification-imports", [query_texts(imports)])?, std.text.join(shown, "\n"))
+
+        let head = "{\"version\":2,\"snapshotId\":\"$HASH_A\""
+        let item = "{\"reviewId\":\"$HASH_A\",\"verdict\":\"\",\"rationale\":\"\",\"evidence\":[]}"
+        let submissions: Vec<str> = [
+            "$head,\"verdicts\":[]}", "$head,\"verdicts\":[$item]}", "$head,\"reviewer\":{\"model\":\"m\",\"promptVersion\":\"p\"},\"verdicts\":[$item]}", "$head,\"reviewer\":null,\"verdicts\":[]}", "$head,\"reviewer\":{},\"verdicts\":[]}",
+            "$head,\"verdicts\":[$item,$item]}", "$head,\"verdicts\":[${item.replace("\"verdict\":\"\"", "\"verdict\":\"deferred\"")}]}", "$head,\"verdicts\":[${item.replace("\"rationale\":\"\"", "\"rationale\":\"why\"")}]}", "$head,\"verdicts\":[${item.replace("[]", "[\"a.ts\"]")}]}",
+            "$head,\"verdicts\":[${item.replace("\"verdict\":\"\",\"rationale\":\"\"", "\"verdict\":\"uncertain\",\"rationale\":\" why \"").replace("[]", "[\"a.ts\",\"b.ts\"]")}]}", "$head,\"verdicts\":[${item.replace("[]", "[\"\"]")}]}", "$head,\"verdicts\":[${item.replace("\"verdict\":\"\"", "\"verdict\":\" \"")}]}",
+            "$head,\"verdicts\":{}}", "$head}", "{\"version\":1}", "{\"version\":2}", "{\"version\":2,\"snapshotId\":\"$HASH_A \"}", "7", "{\"version\":2,\"also\":2}",
+        ]
+        let parsed: Vec<str> = []
+        for text in submissions { parsed.push(submission_outcome(text)) }
+        assert_same("submissions", answer(mut r, "submissions", t.path(), "submissions", [query_texts(submissions)])?, std.text.join(parsed, "\n"))
+        for unclear in ["$head,\"verdicts\":[${item.replace("\"rationale\":\"\"", "\"rationale\":1")}]}", "$head,\"verdicts\":[${item.replace("\"rationale\":\"\",", "")}]}"] {
+            assert submission_outcome(unclear) == "[\"Exit\",\"rationale must be a string\",\"\"]"
+        }
+        assert_same("template", answer(mut r, "template", t.path(), "verdict-template", [HASH_C, query_texts([HASH_A, HASH_B])])?, pretty_json(verdict_template(HASH_C, [HASH_A, HASH_B])).trim_end())
+        close_recording(r)?
+    }
+}
+
+priv fn found_verdict(root: str, directory: str, id: str) -> std.json.Value needs { std.sys.Fs } fails { clikit.Fault } {
+    match find_verification(project_root(root)?, directory, id)? {
+        .Some(v) => verification_json(v),
+        .None => .Null,
+    }
+}
+
+test "verification: a saved verdict counts until its evidence changes, and captured files leave out the state" {
+    provide { std.sys.Host, FileMode.Live, Child.Live, clikit.Sys.Live } {
+        let t = std.r#test.TempDir.with_prefix("argus-verdicts")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let r = recording("verifications")?
+        let real = std.sys.Fs.resolve(t.path())?
+        let root = std.path.join(real, "project")
+        let config = put_project_config(root, ",\"exclude\":[\"**/dist/**\"]")?
+        for path in ["src/a.ts", "src/b.ts", "dist/o.js", ".git/config", ".argus/cache/x.json", "cache/kept.json", "10", "9", "large"] { put(std.path.join(root, path), "$path\n")? }
+        put(std.path.join(root, "image.png"), "\0PNG")?
+        put(std.path.join(root, "large"), repeated("ż\n", HASH_CHUNK_BYTES / 2))?
+        std.sys.Fs.symlink("src/a.ts", std.path.join(root, "link"))?
+        put(std.path.join(root, "secret"), "x")?
+        change_mode(std.path.join(root, "secret"), 0)?
+        let captured = pairs_json(capture_files(load_config(.Some(config.clone()))?)?)
+        assert_same("captured", answer(mut r, "captured", real, "captured-files", [config])?, compact_json(js_value(captured)))
+        put(std.path.join(root, "config.json"), "{\"version\":1,\"root\":\".\",\"questions\":{}}")?
+        let inner = pairs_json(capture_files(load_config(.Some(std.path.join(root, "config.json")))?)?)
+        assert_same("captured beside the state", answer(mut r, "captured beside the state", real, "captured-files", [std.path.join(root, "config.json")])?, compact_json(js_value(inner)))
+
+        let saved = std.path.join(root, ".argus/verifications")
+        let good: str = hash_project_text(project_root(root)?, "src/a.ts")? ?? ""
+        let evidence = "[{\"path\":\"src/a.ts\",\"sha256\":\"$good\"}]"
+        let ids: Vec<str> = []
+        let bodies: Vec<str> = [
+            "[${verdict_text("ID", evidence)}]", "[${verdict_text("ID", "[]")}]", "[${verdict_text("ID", evidence.replace(good, HASH_B))}]", "[${verdict_text("ID", evidence.replace("src/a.ts", "gone.ts"))}]", "[${verdict_text("ID", evidence.replace("src/a.ts", "$root/src/a.ts"))}]",
+            "[${verdict_text("ID", evidence.replace("src/a.ts", "link"))}]", "[${verdict_text("ID", evidence.replace("src/a.ts", "src"))}]", "[${verdict_text("ID", evidence.replace("src/a.ts", "image.png"))}]", "[]", "[${verdict_text(HASH_A, "[]")}]", "[${verdict_text("ID", "[]")},${verdict_text(HASH_B, "[]")}]",
+        ]
+        for i in 0..bodies.len() {
+            let id = "${repeated("0", 62)}${10 + i}"
+            put(std.path.join(saved, "$id.json"), "{\"verifiedAt\":\"2026-01-01T00:00:00.000Z\",\"review\":${import_text(bodies[i].replace("ID", id))}}")?
+            ids.push(id)
+        }
+        for broken in [("d", "{"), ("e", "{\"verifiedAt\":\"\",\"review\":{}}"), ("f", "{\"verifiedAt\":\"x\",\"review\":{},\"more\":1}")] {
+            let id = repeated(broken.0, 64)
+            put(std.path.join(saved, "$id.json"), broken.1)?
+            ids.push(id)
+        }
+        ids.push(HASH_C.clone())
+        ids.push("../config")
+        let shown: Vec<str> = []
+        for id in ids { shown.push(said(try found_verdict(root, saved, id), real)) }
+        assert_same("saved", answer(mut r, "saved", real, "saved-verdicts", [root, saved, query_texts(ids)])?, std.text.join(shown, "\n"))
+        close_recording(r)?
+    }
+}

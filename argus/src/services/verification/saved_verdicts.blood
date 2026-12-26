@@ -1,0 +1,33 @@
+namespace argus
+
+/// The saved verdict on the review `review_id` in `directory`, `VerificationStore.find`: none when
+/// there is none, or when a file that it rests on has changed since.
+priv fn find_verification(project: ProjectRoot, directory: str, review_id: str) -> Option<Verification> needs { std.sys.Fs } fails { clikit.Fault } {
+    if !is_fingerprint(review_id) { fail fault("Expected a SHA-256 fingerprint", "") }
+    let path = std.path.join(directory, "$review_id.json")
+    if !exists_following(path) { return .None }
+    let saved = read_json(path)?
+    let found = parse_saved_verification(saved) catch { e => fail fault_of(e) }
+    let (review, verified_at) = found
+    if review.verdicts.len() != 1 || review.verdicts[0].review_id != review_id { fail fault("Invalid verification cache: $path", "") }
+    for e in review.verdicts[0].evidence {
+        if !evidence_matches(project, e) { return .None }
+    }
+    .Some(Verification { result: review.verdicts[0].clone(), reviewer: review.reviewer.clone(), verified_at })
+}
+
+priv fn parse_saved_verification(v: std.json.Value) -> (VerificationImport, str) fails { Invalid } {
+    let members = closed(.Some(v.clone()), "saved verification", ["verifiedAt", "review"])?
+    let verified_at = text_value(member(members, "verifiedAt"))?
+    (parse_verification_import(member(members, "review"))?, verified_at)
+}
+
+/// Whether the project still has the file of `e` as the reviewer read it.
+priv fn evidence_matches(project: ProjectRoot, e: Evidence) -> bool needs { std.sys.Fs } {
+    if e.path.starts_with("/") { return false }
+    let hash = try hash_project_text(project, e.path)
+    match hash {
+        .Ok(.Some(sha256)) => sha256 == e.sha256,
+        _ => false,
+    }
+}

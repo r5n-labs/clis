@@ -1,0 +1,71 @@
+=== imports
+{"version":1,"reviewer":{"model":"m","promptVersion":"p"},"verdicts":[]}
+{"version":1,"reviewer":{"model":"m","promptVersion":"p"},"verdicts":[{"reviewId":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","verdict":"confirmed","rationale":"r","evidence":[]}]}
+{"version":1,"reviewer":{"model":"m","promptVersion":"p"},"verdicts":[{"reviewId":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","verdict":"confirmed","rationale":"r","evidence":[]},{"reviewId":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","verdict":"confirmed","rationale":"r","evidence":[{"path":"a.ts","sha256":"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"}]}]}
+["Exit","Duplicate review ID",""]
+["Exit","verdicts must be an array",""]
+["Exit","verdict must be an object",""]
+["Exit","Expected a SHA-256 fingerprint",""]
+["Exit","verdict.evidence cannot be null",""]
+["Exit","evidence must list additional files inspected by the reviewer",""]
+["Exit","Expected a non-empty string",""]
+["Exit","Expected a SHA-256 fingerprint",""]
+["Exit","Unknown evidence field: more",""]
+["Exit","Unknown verification verdict",""]
+["Exit","Expected a non-empty string",""]
+["Exit","Unknown verdict field: reason",""]
+["Exit","verification must be an object",""]
+["Exit","verification must be an object",""]
+["Exit","Expected verification version 1",""]
+["Exit","Expected verification version 1",""]
+["Exit","reviewer must be an object",""]
+["Exit","Expected verification version 1",""]
+["Exit","Expected a non-empty string",""]
+["Exit","Expected a non-empty string",""]
+["Exit","reviewer must be an object",""]
+["Exit","verdicts must be an array",""]
+["Exit","Unknown verification field: extra",""]
+["Exit","reviewer.model cannot be null",""]
+=== submissions
+{"version":2,"snapshotId":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","reviewer":{"model":"unknown","promptVersion":"argus-handoff-v1"},"verdicts":[]}
+{"version":2,"snapshotId":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","reviewer":{"model":"unknown","promptVersion":"argus-handoff-v1"},"verdicts":[{"reviewId":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","verdict":"","rationale":"","evidence":[]}]}
+{"version":2,"snapshotId":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","reviewer":{"model":"m","promptVersion":"p"},"verdicts":[{"reviewId":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","verdict":"","rationale":"","evidence":[]}]}
+["Exit","verification submission.reviewer cannot be null",""]
+["Exit","Expected a non-empty string",""]
+["Exit","Duplicate review ID",""]
+["Exit","Missing rationale for aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",""]
+["Exit","Missing verdict for aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa; leave all fields blank to skip a check",""]
+["Exit","Missing verdict for aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa; leave all fields blank to skip a check",""]
+{"version":2,"snapshotId":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","reviewer":{"model":"unknown","promptVersion":"argus-handoff-v1"},"verdicts":[{"reviewId":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","verdict":"uncertain","rationale":" why ","evidence":["a.ts","b.ts"]}]}
+["Exit","Expected a non-empty string",""]
+["Exit","Unknown verification verdict",""]
+["Exit","verdicts must be an array",""]
+["Exit","verdicts must be an array",""]
+["Exit","Expected verification submission version 2",""]
+["Exit","Expected a non-empty string",""]
+["Exit","Expected a SHA-256 fingerprint",""]
+["Exit","verification submission must be an object",""]
+["Exit","Unknown verification submission field: also",""]
+=== template
+{
+  "version": 2,
+  "snapshotId": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+  "reviewer": {
+    "model": "unknown",
+    "promptVersion": "argus-handoff-v1"
+  },
+  "verdicts": [
+    {
+      "reviewId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "verdict": "",
+      "rationale": "",
+      "evidence": []
+    },
+    {
+      "reviewId": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "verdict": "",
+      "rationale": "",
+      "evidence": []
+    }
+  ]
+}

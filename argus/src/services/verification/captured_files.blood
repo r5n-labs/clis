@@ -1,0 +1,34 @@
+namespace argus
+
+/// The directories of a state directory that is the project itself.
+priv const STATE_DIRECTORIES: [str; 4] = ["cache", "reports", "reviews", "verifications"]
+
+/// The SHA-256 of every text file of the project by path, `ReviewSnapshotStore.captureFiles`: what a
+/// reviewer may name as evidence. Binary files, files that may not be read, git's directory and the
+/// state of Argus itself are left out.
+priv fn capture_files(loaded: LoadedConfig) -> Vec<(str, str)> needs { std.sys.Fs } fails { clikit.Fault } {
+    let patterns: Vec<str> = loaded.config.exclude.clone()
+    patterns.push(".git")
+    let state = std.path.relative(loaded.root, loaded.state_dir)
+    if state == "." {
+        for name in STATE_DIRECTORIES { patterns.push(name.clone()) }
+    } else {
+        patterns.push(state)
+    }
+    let project = project_root(loaded.root)?
+    let walk = project_walk(loaded.root, globs_of(patterns))
+    let out: Vec<(str, str)> = []
+    while next_project_path(mut walk)? is .Some(path) {
+        if captured_hash(project, path)? is .Some(hash) { out.push((path, hash)) }
+    }
+    out
+}
+
+priv fn captured_hash(project: ProjectRoot, path: str) -> Option<str> needs { std.sys.Fs } fails { clikit.Fault } {
+    hash_project_text(project, path) catch {
+        f => {
+            if f.tag == UNREADABLE_FILE_TAG { return .None }
+            fail f
+        },
+    }
+}

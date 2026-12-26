@@ -1,0 +1,74 @@
+namespace argus
+
+priv const REVIEW_PROTOCOL: str = "argus-handoff-v1"
+priv const SUBMISSION_VERSION: u64 = 2
+
+/// What a reviewer wrote about one review; an empty `verdict` leaves it open.
+priv struct SubmittedVerdict {
+    review_id: str
+    verdict: str = ""
+    rationale: str = ""
+    evidence: Vec<str> = []
+}
+
+/// The filled-in verdict template, `VerificationSubmission` in verification/submission.ts.
+priv struct Submission {
+    snapshot_id: str
+    reviewer: Reviewer
+    verdicts: Vec<SubmittedVerdict>
+}
+
+priv fn unknown_reviewer() -> Reviewer {
+    Reviewer { model: "unknown", prompt_version: REVIEW_PROTOCOL }
+}
+
+/// `parseSubmission` in verification/submission.ts.
+priv fn parse_submission(v: Option<std.json.Value>) -> Submission fails { Invalid } {
+    let members = closed(v, "verification submission", ["version", "snapshotId", "reviewer", "verdicts"])?
+    if number_of(member(members, "version")) != .Some(SUBMISSION_VERSION.to_f64()) { fail invalid("Expected verification submission version 2") }
+    let snapshot_id = hash_value(member(members, "snapshotId"))?
+    let given = member(members, "reviewer")
+    let reviewer = if given.is_none() { unknown_reviewer() } else { parse_reviewer(given)? }
+    let verdicts: Vec<SubmittedVerdict> = []
+    let ids: Vec<str> = []
+    for item in verdict_items(member(members, "verdicts"))? {
+        let verdict = parse_submitted_verdict(item)?
+        ids.push(verdict.review_id.clone())
+        verdicts.push(verdict)
+    }
+    check_unique(ids)?
+    Submission { snapshot_id, reviewer, verdicts }
+}
+
+priv fn parse_submitted_verdict(v: std.json.Value) -> SubmittedVerdict fails { Invalid } {
+    let members = closed(.Some(v.clone()), "verdict", ["reviewId", "verdict", "rationale", "evidence"])?
+    let review_id = hash_value(member(members, "reviewId"))?
+    let given = member(members, "verdict")
+    let verdict = if given is .Some(.Str("")) { "" } else { verdict_value(given)? }
+    let .Some(.Str(rationale)) = member(members, "rationale") else { fail invalid("rationale must be a string") }
+    let evidence = strings_value(member(members, "evidence"))?
+    let blank = is_js_blank(rationale)
+    if !verdict.is_empty() && blank { fail invalid("Missing rationale for $review_id") }
+    if verdict.is_empty() && (!blank || evidence.len() > 0) { fail invalid("Missing verdict for $review_id; leave all fields blank to skip a check") }
+    SubmittedVerdict { review_id, verdict, rationale: rationale.clone(), evidence }
+}
+
+/// The submission for the snapshot `snapshot_id` that a reviewer fills in, `verdictTemplate` in
+/// verification/template.ts.
+priv fn verdict_template(snapshot_id: str, review_ids: [str]) -> std.json.Value {
+    let verdicts = std.buf.new<std.json.Value>()
+    for id in review_ids {
+        let item = std.json.object()
+        item.push("reviewId", clikit.str_json(id))
+        item.push("verdict", clikit.str_json(""))
+        item.push("rationale", clikit.str_json(""))
+        item.push("evidence", texts_json([]))
+        verdicts.push(item.finish())
+    }
+    let o = std.json.object()
+    o.push("version", count_json(SUBMISSION_VERSION))
+    o.push("snapshotId", clikit.str_json(snapshot_id))
+    o.push("reviewer", reviewer_json(unknown_reviewer()))
+    o.push("verdicts", .List { items: move verdicts })
+    o.finish()
+}
