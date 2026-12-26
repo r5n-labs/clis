@@ -13,6 +13,19 @@
         "typescript": "catalog:",
       },
     },
+    "argus/viewer": {
+      "name": "@r5n/argus-viewer",
+      "version": "0.0.0",
+      "devDependencies": {
+        "@types/prismjs": "catalog:",
+        "@types/react": "catalog:",
+        "@types/react-dom": "catalog:",
+        "banditypes": "catalog:",
+        "prismjs": "catalog:",
+        "react": "catalog:",
+        "react-dom": "catalog:",
+      },
+    },
     "packages/argus": {
       "name": "@r5n/argus",
       "version": "0.7.4",
@@ -132,6 +145,8 @@
     "@clack/prompts": ["@clack/prompts@1.9.0", "", { "dependencies": { "@clack/core": "1.6.0", "fast-string-width": "^3.0.2", "fast-wrap-ansi": "^0.2.0", "sisteransi": "^2.0.0" } }, "sha512-tEj8X2No2A1c9NDnZECxiiJ8TP3vmFlN9tLlLeSaMqVW4tUmVG2R4qpv/eP4zymWxnymYLkLcIYVV0VcWj3RCQ=="],
 
     "@r5n/argus": ["@r5n/argus@workspace:packages/argus"],
+
+    "@r5n/argus-viewer": ["@r5n/argus-viewer@workspace:argus/viewer"],
 
     "@r5n/ariadne": ["@r5n/ariadne@workspace:packages/ariadne"],
 
