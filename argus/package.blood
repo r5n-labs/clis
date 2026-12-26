@@ -3,6 +3,27 @@ Package {
     version: "0.8.0"
     entry: "argus.main"
     src: "src"
-    ffi: Ffi {}
+    ffi: Ffi {
+        symbols: ["argus_syntax_*"]
+        common: Link {
+            c_sources: [
+                "native/syntax.c",
+                "native/tree-sitter/lib/src/lib.c",
+                "native/tree-sitter-typescript/typescript/src/parser.c",
+                "native/tree-sitter-typescript/typescript/src/scanner.c",
+                "native/tree-sitter-typescript/tsx/src/parser.c",
+                "native/tree-sitter-typescript/tsx/src/scanner.c",
+                "native/tree-sitter-gdscript/src/parser.c",
+                "native/tree-sitter-gdscript/src/scanner.c",
+                "native/tree-sitter-godot-resource/src/parser.c",
+                "native/tree-sitter-godot-resource/src/scanner.c",
+            ]
+            include_dirs: [
+                "native/tree-sitter/lib/include",
+                "native/tree-sitter/lib/src",
+                "native/tree-sitter-typescript/typescript/src",
+            ]
+        }
+    }
     deps: [Dep { name: "clikit", source: .Path { path: "../clikit" }, allow_ffi: true }]
 }

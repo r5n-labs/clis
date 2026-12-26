@@ -1,0 +1,30 @@
+namespace argus
+
+/// A language that Argus has a tree-sitter grammar for.
+@derive(Copy, Eq, Hash)
+pub enum SyntaxLanguage {
+    TypeScript
+    Tsx
+    GDScript
+    GodotResource
+}
+
+/// The name of `language` in messages.
+priv fn language_label(language: SyntaxLanguage) -> str {
+    match language {
+        .TypeScript => "TypeScript",
+        .Tsx => "TSX",
+        .GDScript => "GDScript",
+        .GodotResource => "Godot resource",
+    }
+}
+
+/// The number of `language` in `language_of` of native/syntax.c.
+priv fn native_language(language: SyntaxLanguage) -> u32 {
+    match language {
+        .TypeScript => 0,
+        .Tsx => 1,
+        .GDScript => 2,
+        .GodotResource => 3,
+    }
+}

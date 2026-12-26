@@ -6,15 +6,17 @@ const ARGUS_SOURCE = "packages/argus/src";
 const OCTAL_RADIX = 8;
 const PERMISSION_BITS = 0o777;
 const UUID = /[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}/;
-const [checkout = "", asked = "", ...given] = process.argv.slice(2);
+const [repository = "", asked = "", ...given] = process.argv.slice(2);
 const root = process.cwd();
 
 export type Query = () => Promise<string> | string;
 
+export const checkout = repository;
 export const query = asked;
 export const inputs = given;
 export const load = (path: string) => import(join(checkout, path));
 export const loadSource = (path: string) => load(join(ARGUS_SOURCE, path));
+export const loadPackage = (name: string) => import(Bun.resolveSync(name, join(checkout, "packages/argus")));
 export const input = (index: number) => JSON.parse(inputs[index] ?? "null");
 export const inputFile = (index: number) => JSON.parse(readFileSync(inputs[index] ?? "", "utf8"));
 export const plain = (text: string) => text.replaceAll(realpathSync(root), "<dir>").replaceAll(root, "<dir>");

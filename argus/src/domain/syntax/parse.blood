@@ -1,0 +1,22 @@
+namespace argus
+
+/// The syntax of `source`, the text of the file `path`. A source that the grammar does not accept
+/// whole fails `SyntaxNotUnderstood` with the place of its first error, so a tree that this returns
+/// has no error and no missing node. `read` in TreeSitterParser.ts.
+priv fn parse_syntax(language: SyntaxLanguage, path: str, move source: str) -> SyntaxTree needs { NativeTrees } fails { clikit.Fault } {
+    let tree = syntax_tree(language, move source) catch { Invalid { message, .. } => fail fault_because("Cannot parse $path", "", message) }
+    if !node_has_error(tree, tree_root(tree)) { return tree }
+    let label = language_label(language)
+    let hint = "Fix invalid syntax, or exclude the file if it is valid code that Argus's $label grammar does not support; Argus will not silently omit evidence"
+    fail syntax_not_understood("$label syntax not understood", path, node_position(tree, first_error_node(tree)), .Some(hint))
+}
+
+/// The syntax of `source`, errors included.
+priv fn syntax_tree(language: SyntaxLanguage, move source: str) -> SyntaxTree needs { NativeTrees } fails { Invalid } {
+    let number = native_language(language)
+    let rows = native_rows(number, source)?
+    let kinds = native_names(number, false, "ERROR")?
+    let fields = native_names(number, true, "")?
+    let units = utf16_index(source)
+    SyntaxTree { language, source, rows, kinds, fields, units }
+}

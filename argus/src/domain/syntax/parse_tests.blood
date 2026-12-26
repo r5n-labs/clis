@@ -1,0 +1,68 @@
+namespace argus
+
+/// Sources that a grammar refuses, one that it accepts, and characters of one, two and four bytes
+/// before the fault.
+priv fn refused_samples() -> Vec<Sample> {
+    [
+        ts("fine.ts", "const ż = \"🦊\";\nexport { ż };\n"),
+        ts("missing.ts", "// 🦊\n\nfunction f() {\n  return \"\"; "),
+        ts("broken.ts", "export const = ;"),
+        ts("src/żółw.ts", "const ż = \"🦊\"; export const = ;"),
+        ts("using.ts", "using;\nusing + 1;\nconst using = 1;\n)"),
+        ts("nul.ts", "const a = 1;\0const b = 2;"),
+        ts("bom.ts", "\u{FEFF}const a = ;"),
+        tsx("open.tsx", "const a = <p>\n  zażółć 🦊 <b>\n</p>;\n"),
+        tsx("generic.tsx", "const f = <T>(a: T) => a;\n"),
+        gd("broken.gd", "func broken(\n"),
+        gd("nameless.gd", "func a():\n    pass\n\nvar = 1\n"),
+        gd("text.gd", "var ż = \"🦊\" var b = 2\n"),
+        tres("missing.tres", "[resource]\na = 1\nb = [1, 2\n"),
+        tres("text.tres", "[resource]\nż = \"🦊\" 2\n"),
+    ]
+}
+
+/// What `parse_syntax` says of `s`: the number of named children of the root, or the failure.
+priv fn parse_outcome(s: Sample) -> str needs { NativeTrees } {
+    match try parse_syntax(s.language, s.path, s.text.clone()) {
+        .Ok(t) => "${named_child_nodes(t, tree_root(t)).len()}",
+        .Err(f) => failure_line(f, "<none>"),
+    }
+}
+
+test "syntax: a source that the grammar refuses fails with the message, place and hint of TypeScript" {
+    provide { std.sys.Host, NativeTrees.Live, TreeSitter } {
+        let t = std.r#test.TempDir.with_prefix("argus-syntax")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let r = recording("syntax-errors")?
+        let samples = refused_samples()
+        let shown: Vec<str> = []
+        for s in samples { shown.push(parse_outcome(s)) }
+        assert_same("errors", answer(mut r, "errors", t.path(), "syntax-errors", [samples_json(samples)])?, std.text.join(shown, "\n"))
+
+        let lines: Vec<str> = ["", "x", "  x", "\t\u{A0}\u{3000}x", "   ", "🦊 x", " \u{FEFF}ż"]
+        let places: Vec<str> = []
+        for line in lines {
+            let p = text_position(1, line)
+            places.push("{\"line\":${p.line},\"column\":${p.column ?? 0}}")
+        }
+        let plain = syntax_not_understood("Message", "a.po", SourcePosition { line: 2 })
+        let hinted = syntax_not_understood("Message", "a.po", SourcePosition { line: 2, column: .Some(3) }, .Some("Hint"))
+        places.push(failure_line(plain, "<none>"))
+        places.push(failure_line(hinted, "<none>"))
+        assert_same("positions", answer(mut r, "positions", t.path(), "syntax-positions", [query_texts(lines)])?, std.text.join(places, "\n"))
+        close_recording(r)?
+    }
+}
+
+test "syntax: a source nested a hundred thousand levels deep is read, or refused, without a crash" {
+    provide { NativeTrees.Live, TreeSitter } {
+        let depth: u64 = 100000
+        let closed = "x = ${repeated("(", depth)}1${repeated(")", depth)};"
+        let t = parse_syntax(.TypeScript, "deep.ts", closed)?
+        assert tree_len(t) == 3 * depth + 7
+        assert node_end(t, tree_root(t)) == 2 * depth + 6
+        for open in [ts("open.ts", repeated("[", depth)), gd("open.gd", repeated("(", depth)), tres("open.tres", "[a]\nb = ${repeated("[", depth)}")] {
+            assert refused(try { let _ = parse_syntax(open.language, open.path, open.text.clone())? }).tag == SYNTAX_ERROR_TAG
+        }
+    }
+}

@@ -1,0 +1,214 @@
+namespace argus
+
+/// A node of a `SyntaxTree`: its place in the tree's table, so equal nodes are one node and a node
+/// can be the key of a map. It means nothing in another tree.
+@derive(Copy, Eq, Hash)
+pub struct SyntaxNode {
+    priv index: u32
+}
+
+/// The syntax of one source, a plain value that owns its source and holds nothing foreign. Reading
+/// a node costs a look into a table; positions are bytes of `source` unless a name says `utf16`.
+pub struct SyntaxTree {
+    pub language: SyntaxLanguage
+    pub source: str
+    /// How many times the whole tree or a subtree was searched for kinds of nodes.
+    pub searches: u64 = 0
+    priv rows: Vec<NodeRow>
+    priv kinds: NativeNames
+    priv fields: NativeNames
+    priv units: Utf16Index
+}
+
+priv fn node_row(t: SyntaxTree, n: SyntaxNode) -> NodeRow {
+    t.rows[n.index.to_u64()]
+}
+
+priv fn some_node(index: u32) -> Option<SyntaxNode> {
+    if index == NO_NODE { .None } else { .Some(SyntaxNode { index }) }
+}
+
+/// The node of the whole source.
+priv fn tree_root(_t: SyntaxTree) -> SyntaxNode {
+    SyntaxNode { index: 0 }
+}
+
+/// How many nodes the tree has.
+priv fn tree_len(t: SyntaxTree) -> u64 {
+    t.rows.len()
+}
+
+/// The kind of `n`, `type` in web-tree-sitter: `"class_declaration"`, `","`, or `"ERROR"`.
+priv fn node_kind(t: SyntaxTree, n: SyntaxNode) -> view str from { t } {
+    native_name(t.kinds, node_row(t, n).kind)
+}
+
+/// Whether `n` has a name in the grammar; punctuation and keywords have none.
+priv fn node_is_named(t: SyntaxTree, n: SyntaxNode) -> bool {
+    node_row(t, n).flags & NAMED != 0
+}
+
+/// Whether the parser invented `n` to go on.
+priv fn node_is_missing(t: SyntaxTree, n: SyntaxNode) -> bool {
+    node_row(t, n).flags & MISSING != 0
+}
+
+/// Whether `n` holds text that the grammar could not place.
+priv fn node_is_error(t: SyntaxTree, n: SyntaxNode) -> bool {
+    node_row(t, n).flags & IS_ERROR != 0
+}
+
+/// Whether `n` is or contains an error or a missing node.
+priv fn node_has_error(t: SyntaxTree, n: SyntaxNode) -> bool {
+    node_row(t, n).flags & HAS_ERROR != 0
+}
+
+/// Whether `n` may stand anywhere, as a comment does.
+priv fn node_is_extra(t: SyntaxTree, n: SyntaxNode) -> bool {
+    node_row(t, n).flags & EXTRA != 0
+}
+
+/// The byte of the source at which `n` starts.
+priv fn node_start(t: SyntaxTree, n: SyntaxNode) -> u64 {
+    node_row(t, n).start_byte.to_u64()
+}
+
+/// The byte of the source after `n`.
+priv fn node_end(t: SyntaxTree, n: SyntaxNode) -> u64 {
+    node_row(t, n).end_byte.to_u64()
+}
+
+/// The line on which `n` starts, counted from 0, `startPosition.row` in web-tree-sitter.
+priv fn node_start_row(t: SyntaxTree, n: SyntaxNode) -> u64 {
+    node_row(t, n).start_row.to_u64()
+}
+
+/// The line on which `n` ends, counted from 0, `endPosition.row` in web-tree-sitter.
+priv fn node_end_row(t: SyntaxTree, n: SyntaxNode) -> u64 {
+    node_row(t, n).end_row.to_u64()
+}
+
+/// The text of `n`.
+priv fn node_text(t: SyntaxTree, n: SyntaxNode) -> view str from { t } {
+    let r = node_row(t, n)
+    t.source[r.start_byte.to_u64()..r.end_byte.to_u64()]
+}
+
+/// The node that `n` is a child of.
+priv fn node_parent(t: SyntaxTree, n: SyntaxNode) -> Option<SyntaxNode> {
+    some_node(node_row(t, n).parent)
+}
+
+/// The first child of `n`.
+priv fn node_first_child(t: SyntaxTree, n: SyntaxNode) -> Option<SyntaxNode> {
+    if node_row(t, n).end_index == n.index + 1 { .None } else { .Some(SyntaxNode { index: n.index + 1 }) }
+}
+
+/// The sibling after `n`.
+priv fn node_next_sibling(t: SyntaxTree, n: SyntaxNode) -> Option<SyntaxNode> {
+    let r = node_row(t, n)
+    if r.parent == NO_NODE || r.end_index == t.rows[r.parent.to_u64()].end_index { return .None }
+    .Some(SyntaxNode { index: r.end_index })
+}
+
+/// The sibling before `n`.
+priv fn node_previous_sibling(t: SyntaxTree, n: SyntaxNode) -> Option<SyntaxNode> {
+    some_node(node_row(t, n).previous)
+}
+
+/// The first named sibling after `n`.
+priv fn node_next_named_sibling(t: SyntaxTree, n: SyntaxNode) -> Option<SyntaxNode> {
+    loop (at: Option<SyntaxNode> = node_next_sibling(t, n)) {
+        let .Some(sibling) = at else { break .None }
+        if node_is_named(t, sibling) { break .Some(sibling) }
+        continue(node_next_sibling(t, sibling))
+    }
+}
+
+/// The last named sibling before `n`.
+priv fn node_previous_named_sibling(t: SyntaxTree, n: SyntaxNode) -> Option<SyntaxNode> {
+    loop (at: Option<SyntaxNode> = node_previous_sibling(t, n)) {
+        let .Some(sibling) = at else { break .None }
+        if node_is_named(t, sibling) { break .Some(sibling) }
+        continue(node_previous_sibling(t, sibling))
+    }
+}
+
+/// The children of `n` in order.
+priv fn child_nodes(t: SyntaxTree, n: SyntaxNode) -> Vec<SyntaxNode> {
+    let out: Vec<SyntaxNode> = []
+    let end = node_row(t, n).end_index
+    loop (at: u32 = n.index + 1) {
+        if at >= end { break }
+        out.push(SyntaxNode { index: at })
+        continue(t.rows[at.to_u64()].end_index)
+    }
+    out
+}
+
+/// The named children of `n` in order.
+priv fn named_child_nodes(t: SyntaxTree, n: SyntaxNode) -> Vec<SyntaxNode> {
+    let out: Vec<SyntaxNode> = []
+    let end = node_row(t, n).end_index
+    loop (at: u32 = n.index + 1) {
+        if at >= end { break }
+        let child = SyntaxNode { index: at }
+        if node_is_named(t, child) { out.push(child) }
+        continue(t.rows[at.to_u64()].end_index)
+    }
+    out
+}
+
+/// The name of the field that `n` has in its parent, `""` when it has none.
+priv fn node_field(t: SyntaxTree, n: SyntaxNode) -> view str from { t } {
+    native_name(t.fields, node_row(t, n).field)
+}
+
+/// The number of the field `name`, or 0 when the grammar has none of that name.
+priv fn field_number(t: SyntaxTree, name: str) -> u32 {
+    for i in 1..t.fields.ends.len() - 1 {
+        if native_name(t.fields, i.to_u16()) == name { return i.to_u32() }
+    }
+    0
+}
+
+/// The first child of `n` in the field `name`, `childForFieldName` in web-tree-sitter. As there, a
+/// child whose rule the grammar hides lends its own fields, before those of later children: in
+/// `typeof a.b.c` the field `property` of `a.b.c` is `b`. The fingerprints of the TypeScript Argus
+/// rest on that.
+priv fn child_by_field(t: SyntaxTree, n: SyntaxNode, name: str) -> Option<SyntaxNode> {
+    child_in_field(t, n, field_number(t, name))
+}
+
+/// `child_by_field` for the field number `field`.
+priv fn child_in_field(t: SyntaxTree, n: SyntaxNode, field: u32) -> Option<SyntaxNode> {
+    let end = node_row(t, n).end_index
+    loop (at: u32 = n.index + 1) {
+        if field == 0 || at >= end { break .None }
+        let r = t.rows[at.to_u64()]
+        if r.field.to_u32() == field { break .Some(SyntaxNode { index: at }) }
+        continue(if lends_field(r, field) { at + 1 } else { r.end_index })
+    }
+}
+
+/// Whether `n` is `of` or lies inside it.
+priv fn node_is_within(t: SyntaxTree, n: SyntaxNode, of: SyntaxNode) -> bool {
+    n.index >= of.index && n.index < node_row(t, of).end_index
+}
+
+/// The node to blame for `node_has_error(t, root)`: the first error or missing node in document order, or
+/// the deepest node with an error when none of its children has one.
+priv fn first_error_node(t: SyntaxTree) -> SyntaxNode {
+    loop (n: SyntaxNode = tree_root(t)) {
+        if node_is_error(t, n) || node_is_missing(t, n) { break n }
+        let next: Option<SyntaxNode> = .None
+        for child in child_nodes(t, n) {
+            if node_has_error(t, child) || node_is_missing(t, child) {
+                next = .Some(child)
+                break
+            }
+        }
+        let .Some(inner) = next else { break n }
+        continue(inner)
+    }
+}
