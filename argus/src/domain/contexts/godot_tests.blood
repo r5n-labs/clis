@@ -2,6 +2,8 @@ namespace argus
 
 priv const CHANGED_GODOT_PROJECTS: u64 = 24
 priv const CHANGED_TRANSLATION_PROJECTS: u64 = 16
+priv const SCENES_AROUND_THE_ROOM: u64 = 90
+priv const LARGEST_SCENE_NAME: u64 = 3750
 
 /// The files of `p` with its `project.godot`.
 priv fn godot_files(p: GodotSources) -> Vec<(str, str)> {
@@ -86,6 +88,33 @@ test "contexts: a translation comes with what TypeScript finds in catalogues, sc
         }
         let cases = provide { Child.Fixed(git_test_vars(home)) } { godot_cases(home, "thrown", after, before)? }
         assert_contexts(mut r, "thrown", home, cases)?
+        close_recording(r)?
+    }
+}
+
+test "contexts: a change leaves room for the scenes of a script to the byte" {
+    provide { std.sys.Host, FileMode.Live, clikit.Sys.Live, NativeTrees.Live, TreeSitter } {
+        let t = std.r#test.TempDir.with_prefix("argus-contexts")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let r = recording("context-room")?
+        let home = std.sys.Fs.resolve(t.path())?
+        let base: Vec<(str, str)> = [("a.gd", "func run():\n    return 1\n")]
+        for i in 0..SCENES_AROUND_THE_ROOM {
+            let name = repeated("n", LARGEST_SCENE_NAME - 3 * i)
+            base.push(("scenes/${100 + i}.tscn", "[gd_scene format=3]\n[ext_resource type=\"Script\" path=\"res://a.gd\" id=\"1\"]\n[node name=\"$name\"]\nscript = ExtResource(\"1\")\n"))
+        }
+        let current = base.clone()
+        current[0].1 = "func run():\n    return 2\n"
+        let more = "\"include\":[\"**/*.gd\",\"**/*.tscn\"],${sample_questions("{a.gd,${repeated("x", 1000)}}")}"
+        let config = provide { Child.Fixed(git_test_vars(home)) } { put_versions(home, more, base, current)? }
+        assert_contexts(mut r, "room", home, [ContextCase { title: "room", config: config.clone(), base: .Some("HEAD"), bytes: 6000, detail: .Targets, every: SCENES_AROUND_THE_ROOM + 3 }])?
+        provide { Child.Fixed(git_test_vars(home)) } {
+            let v = scan_project(load_config(.Some(config))?, .Some("HEAD"))?
+            let q = method_questions(["class"], v)[0]
+            let context = build_context(mut ContextBuilder { request_bytes: 6000 }, mut v, .Change(0), q, true)?
+            let shown = context.related.find_index({ entry => entry.path.starts_with("before:scenes/") })
+            assert shown is .Some(i) && context.related[i].path != "before:scenes/100.tscn"
+        }
         close_recording(r)?
     }
 }

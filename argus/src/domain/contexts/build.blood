@@ -151,7 +151,7 @@ priv fn finished_context(p: Project, path: str, language: str, e: ContextEvidenc
         source: e.source.clone(),
         related,
         unresolved: if e.unresolved is .Some(gaps) { if gaps.is_empty() { .None } else { .Some(gaps.clone()) } } else { .None },
-        reference_scope: if e.scope is .Some(scope) { if scope.is_empty() { .None } else { .Some(scope.clone()) } } else { .None },
+        reference_scope: e.scope.clone(),
         notes: if notes.is_empty() { .None } else { .Some(notes) },
     }
 }

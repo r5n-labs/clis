@@ -819,6 +819,12 @@ export function typed() { return translate("typed.title") + translate("effect.na
 [node name="Root" type="Label"]
 text = "effect.name"
 
+--- odd.tscn
+[gd_scene format=3]
+[ext_resource type="Script" path="res://ui.pl.po" id="1"]
+[node name="Odd"]
+script = ExtResource("1")
+
 --- hidden/ui.gd
 func hidden():
     return tr("nowhere")

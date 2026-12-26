@@ -1970,22 +1970,30 @@ resources:notes.tres references: context 21
 resources:notes.tres references +: context 21
 resources:notes.tres file: context 21
 resources:notes.tres file +: context 21
+resources:odd.tscn target: {"language":"Godot project data","path":"odd.tscn","source":"[gd_scene format=3]\n[ext_resource type=\"Script\" path=\"res://ui.pl.po\" id=\"1\"]\n[node name=\"Odd\"]\nscript = ExtResource(\"1\")\n","related":[]}
+resources:odd.tscn target +: 1 61e7a532d6ed7a82e41138d82d390a3877fea89f9d86bbedfd342d6a0791ebb1
+resources:odd.tscn class: {"language":"Godot project data","path":"odd.tscn","source":"[gd_scene format=3]\n[ext_resource type=\"Script\" path=\"res://ui.pl.po\" id=\"1\"]\n[node name=\"Odd\"]\nscript = ExtResource(\"1\")\n","related":[],"referenceScope":"Godot resource contract review: the complete resource only. Files it names through res:// paths are deliberately omitted at this context depth, so their absence is an extraction limit, not evidence about their contents."}
+resources:odd.tscn class +: 1 61e7a532d6ed7a82e41138d82d390a3877fea89f9d86bbedfd342d6a0791ebb1
+resources:odd.tscn references: 1 61e7a532d6ed7a82e41138d82d390a3877fea89f9d86bbedfd342d6a0791ebb1
+resources:odd.tscn references +: 1 61e7a532d6ed7a82e41138d82d390a3877fea89f9d86bbedfd342d6a0791ebb1
+resources:odd.tscn file: 1 61e7a532d6ed7a82e41138d82d390a3877fea89f9d86bbedfd342d6a0791ebb1
+resources:odd.tscn file +: 1 61e7a532d6ed7a82e41138d82d390a3877fea89f9d86bbedfd342d6a0791ebb1
 methods:typed.ts:function:typed.ts.typed target: {"language":"TypeScript","path":"typed.ts","source":"export function typed() { return translate(\"typed.title\") + translate(\"effect.name\"); }","related":[]}
 methods:typed.ts:function:typed.ts.typed target +: {"language":"TypeScript","path":"typed.ts","source":"export function typed() { return translate(\"typed.title\") + translate(\"effect.name\"); }","related":[],"unresolved":[{"path":"typed.ts","expressions":["Unresolved expression: translate(\"typed.title\")","Unresolved expression: translate(\"effect.name\")"]}],"referenceScope":"TypeScript static references: complete target, selected declarations, local helpers and inherited contracts. Relative imports and re-exports resolve only among included files. Package exports, tsconfig aliases, inferred generic/union types, dynamic dispatch and framework runtime behaviour are not resolved. Test fixtures are evidence, not proof of lifecycle ordering. Other implementations may be omitted by reference depth or byte allowance.","notes":["Usage sample: 0 of 0 statically resolved callers. Complete caller bodies show argument preparation and result use; examples do not establish all callers or runtime dispatch."]}
 methods:typed.ts:function:typed.ts.typed class: {"language":"TypeScript","path":"typed.ts","source":"export function typed() { return translate(\"typed.title\") + translate(\"effect.name\"); }","related":[],"unresolved":[{"path":"typed.ts","expressions":["Unresolved expression: translate(\"typed.title\")","Unresolved expression: translate(\"effect.name\")"]}],"referenceScope":"TypeScript static references: complete target, selected declarations, local helpers and inherited contracts. Relative imports and re-exports resolve only among included files. Package exports, tsconfig aliases, inferred generic/union types, dynamic dispatch and framework runtime behaviour are not resolved. Test fixtures are evidence, not proof of lifecycle ordering. Other implementations may be omitted by reference depth or byte allowance."}
-methods:typed.ts:function:typed.ts.typed class +: context 24
-methods:typed.ts:function:typed.ts.typed references: context 25
-methods:typed.ts:function:typed.ts.typed references +: context 24
+methods:typed.ts:function:typed.ts.typed class +: context 26
+methods:typed.ts:function:typed.ts.typed references: context 27
+methods:typed.ts:function:typed.ts.typed references +: context 26
 methods:typed.ts:function:typed.ts.typed file: {"language":"TypeScript","path":"typed.ts","source":"/** Typed. */\nexport interface Typed { title: string }\nexport function typed() { return translate(\"typed.title\") + translate(\"effect.name\"); }\n","related":[],"unresolved":[{"path":"typed.ts","expressions":["Unresolved expression: translate(\"typed.title\")","Unresolved expression: translate(\"effect.name\")"]}],"referenceScope":"TypeScript static references: complete target, selected declarations, local helpers and inherited contracts. Relative imports and re-exports resolve only among included files. Package exports, tsconfig aliases, inferred generic/union types, dynamic dispatch and framework runtime behaviour are not resolved. Test fixtures are evidence, not proof of lifecycle ordering. Other implementations may be omitted by reference depth or byte allowance."}
 methods:typed.ts:function:typed.ts.typed file +: {"language":"TypeScript","path":"typed.ts","source":"/** Typed. */\nexport interface Typed { title: string }\nexport function typed() { return translate(\"typed.title\") + translate(\"effect.name\"); }\n","related":[],"unresolved":[{"path":"typed.ts","expressions":["Unresolved expression: translate(\"typed.title\")","Unresolved expression: translate(\"effect.name\")"]}],"referenceScope":"TypeScript static references: complete target, selected declarations, local helpers and inherited contracts. Relative imports and re-exports resolve only among included files. Package exports, tsconfig aliases, inferred generic/union types, dynamic dispatch and framework runtime behaviour are not resolved. Test fixtures are evidence, not proof of lifecycle ordering. Other implementations may be omitted by reference depth or byte allowance.","notes":["Usage sample: 0 of 0 statically resolved callers. Complete caller bodies show argument preparation and result use; examples do not establish all callers or runtime dispatch."]}
 files:typed.ts target: {"language":"TypeScript","path":"typed.ts","source":"/** Typed. */\nexport interface Typed { title: string }\nexport function typed() { return translate(\"typed.title\") + translate(\"effect.name\"); }\n","related":[]}
-files:typed.ts target +: context 26
-files:typed.ts class: context 26
-files:typed.ts class +: context 26
-files:typed.ts references: context 26
-files:typed.ts references +: context 26
-files:typed.ts file: context 26
-files:typed.ts file +: context 26
+files:typed.ts target +: context 28
+files:typed.ts class: context 28
+files:typed.ts class +: context 28
+files:typed.ts references: context 28
+files:typed.ts references +: context 28
+files:typed.ts file: context 28
+files:typed.ts file +: context 28
 translations:["ui.de.po","","nowhere"] target: 1 d4572f4de2b79527a0a2a956dec1ae58e4a84f6f7cc4650e5b863d059e5981e5
 translations:["ui.de.po","","nowhere"] target +: 1 d4572f4de2b79527a0a2a956dec1ae58e4a84f6f7cc4650e5b863d059e5981e5
 translations:["ui.de.po","","nowhere"] class: 1 d4572f4de2b79527a0a2a956dec1ae58e4a84f6f7cc4650e5b863d059e5981e5
@@ -1995,11 +2003,11 @@ translations:["ui.de.po","","nowhere"] references +: 1 d4572f4de2b79527a0a2a956d
 translations:["ui.de.po","","nowhere"] file: 1 2a9e39c65579a89dde8449ed1e1ad63e7ddd68873d071b6a58250b0ab0c01a73
 translations:["ui.de.po","","nowhere"] file +: 1 2a9e39c65579a89dde8449ed1e1ad63e7ddd68873d071b6a58250b0ab0c01a73
 translations:["ui.en.po","","effect.name"] target: {"language":"GNU gettext catalogue","path":"ui.en.po","source":"Language: en\n\nmsgid \"effect.name\"\nmsgstr \"Guarded\"","related":[{"path":"a.tscn","source":"Literal translation-key usage (not proof of runtime localisation; selected resource records only):\n[node name=\"Root\" type=\"Label\"]\ntext = \"effect.name\""},{"path":"effect.gd","source":"Literal translation-key usage (not proof of runtime localisation; selected resource records only):\nfunc title():\n    return tr(\"ui.\\u0074itle\") + tr(\"effect.name\")\n\nLiteral translation-key usage (not proof of runtime localisation; selected resource records only):\nfunc same():\n    return tr(\"effect.name\") + tr(\"typed.title\")"},{"path":"ui.en.po","source":"Other text used by the same method/resource:\nLanguage: en\n\nmsgctxt \"menu\"\nmsgid \"effect.name\"\nmsgstr \"Guard\"\n\nOther text used by the same method/resource:\nLanguage: en\n\nmsgid \"typed.title\"\nmsgstr \"Typed\""},{"path":"ui.pl.po","source":"Parallel catalogue entry; the locale is described by its header, not assumed to be the source language:\nmsgid \"effect.name\"\nmsgstr \"Osłona\""}],"notes":["Translation usage: 3 of 5 literal-key sites supplied. Computed keys and runtime-selected contexts are not resolved; do not infer UI meaning from the identifier alone."]}
-translations:["ui.en.po","","effect.name"] target +: context 29
-translations:["ui.en.po","","effect.name"] class: context 29
-translations:["ui.en.po","","effect.name"] class +: context 29
-translations:["ui.en.po","","effect.name"] references: context 29
-translations:["ui.en.po","","effect.name"] references +: context 29
+translations:["ui.en.po","","effect.name"] target +: context 31
+translations:["ui.en.po","","effect.name"] class: context 31
+translations:["ui.en.po","","effect.name"] class +: context 31
+translations:["ui.en.po","","effect.name"] references: context 31
+translations:["ui.en.po","","effect.name"] references +: context 31
 translations:["ui.en.po","","effect.name"] file: 1 a8b65c1d2e34d7bd9cfd8b5e09c41c78eb771e0cfa31d78a76835e486234d48a
 translations:["ui.en.po","","effect.name"] file +: 1 a8b65c1d2e34d7bd9cfd8b5e09c41c78eb771e0cfa31d78a76835e486234d48a
 translations:["ui.en.po","","upgrade.description"] target: 1 b08b868d2970a8428daedaaff9300270192ffcb3a5b2f33d5df7718ee1dc9199
@@ -2011,13 +2019,13 @@ translations:["ui.en.po","","upgrade.description"] references +: 1 b08b868d2970a
 translations:["ui.en.po","","upgrade.description"] file: 1 b307bfa77428ba6345b28da0a127944fa6f685f187f3ef9c80b5e3d8defd6d8a
 translations:["ui.en.po","","upgrade.description"] file +: 1 b307bfa77428ba6345b28da0a127944fa6f685f187f3ef9c80b5e3d8defd6d8a
 translations:["ui.en.po","menu","effect.name"] target: {"language":"GNU gettext catalogue","path":"ui.en.po","source":"Language: en\n\nmsgctxt \"menu\"\nmsgid \"effect.name\"\nmsgstr \"Guard\"","related":[{"path":"a.tscn","source":"Literal translation-key usage (not proof of runtime localisation; selected resource records only):\n[node name=\"Root\" type=\"Label\"]\ntext = \"effect.name\""},{"path":"effect.gd","source":"Literal translation-key usage (not proof of runtime localisation; selected resource records only):\nfunc title():\n    return tr(\"ui.\\u0074itle\") + tr(\"effect.name\")\n\nLiteral translation-key usage (not proof of runtime localisation; selected resource records only):\nfunc same():\n    return tr(\"effect.name\") + tr(\"typed.title\")"},{"path":"ui.en.po","source":"Other text used by the same method/resource:\nLanguage: en\n\nmsgid \"effect.name\"\nmsgstr \"Guarded\"\n\nOther text used by the same method/resource:\nLanguage: en\n\nmsgid \"typed.title\"\nmsgstr \"Typed\""}],"notes":["Translation usage: 3 of 5 literal-key sites supplied. Computed keys and runtime-selected contexts are not resolved; do not infer UI meaning from the identifier alone."]}
-translations:["ui.en.po","menu","effect.name"] target +: context 30
-translations:["ui.en.po","menu","effect.name"] class: context 30
-translations:["ui.en.po","menu","effect.name"] class +: context 30
-translations:["ui.en.po","menu","effect.name"] references: context 30
-translations:["ui.en.po","menu","effect.name"] references +: context 30
+translations:["ui.en.po","menu","effect.name"] target +: context 32
+translations:["ui.en.po","menu","effect.name"] class: context 32
+translations:["ui.en.po","menu","effect.name"] class +: context 32
+translations:["ui.en.po","menu","effect.name"] references: context 32
+translations:["ui.en.po","menu","effect.name"] references +: context 32
 translations:["ui.en.po","menu","effect.name"] file: {"language":"GNU gettext catalogue","path":"ui.en.po","source":"msgid \"\"\nmsgstr \"Language: en\\n\"\n\nmsgid \"effect.name\"\nmsgstr \"Guarded\"\n\nmsgid \"upgrade.description\"\nmsgstr \"Grants protection.\"\n\nmsgctxt \"menu\"\nmsgid \"effect.name\"\nmsgstr \"Guard\"\n\nmsgid \"typed.title\"\nmsgstr \"Typed\"\n","related":[{"path":"a.tscn","source":"Literal translation-key usage (not proof of runtime localisation; selected resource records only):\n[node name=\"Root\" type=\"Label\"]\ntext = \"effect.name\""},{"path":"effect.gd","source":"Literal translation-key usage (not proof of runtime localisation; selected resource records only):\nfunc title():\n    return tr(\"ui.\\u0074itle\") + tr(\"effect.name\")\n\nLiteral translation-key usage (not proof of runtime localisation; selected resource records only):\nfunc same():\n    return tr(\"effect.name\") + tr(\"typed.title\")"},{"path":"ui.en.po","source":"Other text used by the same method/resource:\nLanguage: en\n\nmsgid \"effect.name\"\nmsgstr \"Guarded\"\n\nOther text used by the same method/resource:\nLanguage: en\n\nmsgid \"typed.title\"\nmsgstr \"Typed\""}],"notes":["Translation usage: 3 of 5 literal-key sites supplied. Computed keys and runtime-selected contexts are not resolved; do not infer UI meaning from the identifier alone."]}
-translations:["ui.en.po","menu","effect.name"] file +: context 31
+translations:["ui.en.po","menu","effect.name"] file +: context 33
 translations:["ui.en.po","","typed.title"] target: 1 37a471d27fdb43a2c92d58bfb131a0ff26dcec1d2a5a5720db873ef50a4c4ea0
 translations:["ui.en.po","","typed.title"] target +: 1 37a471d27fdb43a2c92d58bfb131a0ff26dcec1d2a5a5720db873ef50a4c4ea0
 translations:["ui.en.po","","typed.title"] class: 1 37a471d27fdb43a2c92d58bfb131a0ff26dcec1d2a5a5720db873ef50a4c4ea0
@@ -2027,53 +2035,53 @@ translations:["ui.en.po","","typed.title"] references +: 1 37a471d27fdb43a2c92d5
 translations:["ui.en.po","","typed.title"] file: 1 e14e5ca5144462fc5b9bfc409dd7fc6bbd9fb2868011f9003de71964599ba4d9
 translations:["ui.en.po","","typed.title"] file +: 1 e14e5ca5144462fc5b9bfc409dd7fc6bbd9fb2868011f9003de71964599ba4d9
 translations:["ui.pl.po","","effect.name"] target: {"language":"GNU gettext catalogue","path":"ui.pl.po","source":"msgid \"effect.name\"\nmsgstr \"Osłona\"","related":[{"path":"a.tscn","source":"Literal translation-key usage (not proof of runtime localisation; selected resource records only):\n[node name=\"Root\" type=\"Label\"]\ntext = \"effect.name\""},{"path":"effect.gd","source":"Literal translation-key usage (not proof of runtime localisation; selected resource records only):\nfunc title():\n    return tr(\"ui.\\u0074itle\") + tr(\"effect.name\")\n\nLiteral translation-key usage (not proof of runtime localisation; selected resource records only):\nfunc same():\n    return tr(\"effect.name\") + tr(\"typed.title\")"},{"path":"ui.en.po","source":"Parallel catalogue entry; the locale is described by its header, not assumed to be the source language:\nLanguage: en\n\nmsgid \"effect.name\"\nmsgstr \"Guarded\""},{"path":"ui.pl.po","source":"Other text used by the same method/resource:\nmsgid \"ui.title\"\nmsgstr \"Tytuł\"\n\nOther text used by the same method/resource:\nmsgid \"typed.title\"\nmsgstr \"Z typu\""}],"notes":["Translation usage: 3 of 5 literal-key sites supplied. Computed keys and runtime-selected contexts are not resolved; do not infer UI meaning from the identifier alone."]}
-translations:["ui.pl.po","","effect.name"] target +: context 32
-translations:["ui.pl.po","","effect.name"] class: context 32
-translations:["ui.pl.po","","effect.name"] class +: context 32
-translations:["ui.pl.po","","effect.name"] references: context 32
-translations:["ui.pl.po","","effect.name"] references +: context 32
-translations:["ui.pl.po","","effect.name"] file: 1 7849110b36aa14f32ba0baf775d853e032127c47fec2bd3fc7606d15a96eed43
-translations:["ui.pl.po","","effect.name"] file +: 1 7849110b36aa14f32ba0baf775d853e032127c47fec2bd3fc7606d15a96eed43
+translations:["ui.pl.po","","effect.name"] target +: {"language":"GNU gettext catalogue","path":"ui.pl.po","source":"msgid \"effect.name\"\nmsgstr \"Osłona\"","related":[{"path":"a.tscn","source":"Literal translation-key usage (not proof of runtime localisation; selected resource records only):\n[node name=\"Root\" type=\"Label\"]\ntext = \"effect.name\""},{"path":"effect.gd","source":"Literal translation-key usage (not proof of runtime localisation; selected resource records only):\nfunc title():\n    return tr(\"ui.\\u0074itle\") + tr(\"effect.name\")\n\nLiteral translation-key usage (not proof of runtime localisation; selected resource records only):\nfunc same():\n    return tr(\"effect.name\") + tr(\"typed.title\")"},{"path":"odd.tscn","source":"Scene wiring (subresource definitions omitted):\n[gd_scene format=3]\n\n[ext_resource type=\"Script\" path=\"res://ui.pl.po\" id=\"1\"]\n\n[node name=\"Odd\"]\nscript = ExtResource(\"1\")"},{"path":"ui.en.po","source":"Parallel catalogue entry; the locale is described by its header, not assumed to be the source language:\nLanguage: en\n\nmsgid \"effect.name\"\nmsgstr \"Guarded\""},{"path":"ui.pl.po","source":"Other text used by the same method/resource:\nmsgid \"ui.title\"\nmsgstr \"Tytuł\"\n\nOther text used by the same method/resource:\nmsgid \"typed.title\"\nmsgstr \"Z typu\""}],"notes":["Translation usage: 3 of 5 literal-key sites supplied. Computed keys and runtime-selected contexts are not resolved; do not infer UI meaning from the identifier alone."]}
+translations:["ui.pl.po","","effect.name"] class: context 34
+translations:["ui.pl.po","","effect.name"] class +: context 35
+translations:["ui.pl.po","","effect.name"] references: context 35
+translations:["ui.pl.po","","effect.name"] references +: context 35
+translations:["ui.pl.po","","effect.name"] file: 1 2054bb7b2aa8d608e2b224c141477e87a836ec89268870d9bd13800135c8e8d3
+translations:["ui.pl.po","","effect.name"] file +: 1 2054bb7b2aa8d608e2b224c141477e87a836ec89268870d9bd13800135c8e8d3
 translations:["ui.pl.po","","upgrade.description"] target: {"language":"GNU gettext catalogue","path":"ui.pl.po","source":"msgid \"upgrade.description\"\nmsgstr \"Zapewnia ochronę.\"","related":[{"path":"effect.gd","source":"Resource script declarations (method implementations omitted):\n\n## What an effect is.\n\n## What an effect is.\nclass_name Effect\n\nextends Resource\n\n@export var display_name = \"effect.name\""},{"path":"effects.tres","source":"Literal translation-key usage (not proof of runtime localisation; selected resource records only):\n[ext_resource type=\"Script\" path=\"res://effect.gd\" id=\"1\"]\n\n\n[ext_resource type=\"Script\" path=\"res://typed.ts\" id=\"2\"]\n\n\n[sub_resource type=\"Resource\" id=\"effect\"]\nscript = ExtResource(\"1\")\ndisplay_name = \"effect.name\"\n\n[sub_resource type=\"Resource\" id=\"upgrade\"]\nscript = ExtResource(\"2\")\ndescription = \"upgrade.description\"\neffect = SubResource(\"effect\")"},{"path":"typed.ts","source":"export interface Typed { title: string }"},{"path":"ui.en.po","source":"Parallel catalogue entry; the locale is described by its header, not assumed to be the source language:\nLanguage: en\n\nmsgid \"upgrade.description\"\nmsgstr \"Grants protection.\""},{"path":"ui.pl.po","source":"Other text used by the same method/resource:\nmsgid \"effect.name\"\nmsgstr \"Osłona\""}],"notes":["Translation usage: 1 of 1 literal-key sites supplied. Computed keys and runtime-selected contexts are not resolved; do not infer UI meaning from the identifier alone."]}
-translations:["ui.pl.po","","upgrade.description"] target +: context 33
-translations:["ui.pl.po","","upgrade.description"] class: context 33
-translations:["ui.pl.po","","upgrade.description"] class +: context 33
-translations:["ui.pl.po","","upgrade.description"] references: context 33
-translations:["ui.pl.po","","upgrade.description"] references +: context 33
-translations:["ui.pl.po","","upgrade.description"] file: 1 194803946cab7400117ca95a779a9182b3e527fc96f585b6299012609e212148
-translations:["ui.pl.po","","upgrade.description"] file +: 1 194803946cab7400117ca95a779a9182b3e527fc96f585b6299012609e212148
+translations:["ui.pl.po","","upgrade.description"] target +: 1 a1853d9b624dedca075e4aa18656e52f0fcdc7274d8eba54a777d9bb53cc8ebd
+translations:["ui.pl.po","","upgrade.description"] class: context 36
+translations:["ui.pl.po","","upgrade.description"] class +: 1 a1853d9b624dedca075e4aa18656e52f0fcdc7274d8eba54a777d9bb53cc8ebd
+translations:["ui.pl.po","","upgrade.description"] references: 1 a1853d9b624dedca075e4aa18656e52f0fcdc7274d8eba54a777d9bb53cc8ebd
+translations:["ui.pl.po","","upgrade.description"] references +: 1 a1853d9b624dedca075e4aa18656e52f0fcdc7274d8eba54a777d9bb53cc8ebd
+translations:["ui.pl.po","","upgrade.description"] file: 1 40305cb4a31138138b400ea833b1e7d70c3a6a3de46eacd67b35166305100280
+translations:["ui.pl.po","","upgrade.description"] file +: 1 40305cb4a31138138b400ea833b1e7d70c3a6a3de46eacd67b35166305100280
 translations:["ui.pl.po","","ui.title"] target: {"language":"GNU gettext catalogue","path":"ui.pl.po","source":"msgid \"ui.title\"\nmsgstr \"Tytuł\"","related":[{"path":"effect.gd","source":"Literal translation-key usage (not proof of runtime localisation; selected resource records only):\nfunc title():\n    return tr(\"ui.\\u0074itle\") + tr(\"effect.name\")"},{"path":"ui.pl.po","source":"Other text used by the same method/resource:\nmsgid \"effect.name\"\nmsgstr \"Osłona\""}],"notes":["Translation usage: 1 of 1 literal-key sites supplied. Computed keys and runtime-selected contexts are not resolved; do not infer UI meaning from the identifier alone."]}
-translations:["ui.pl.po","","ui.title"] target +: context 34
-translations:["ui.pl.po","","ui.title"] class: context 34
-translations:["ui.pl.po","","ui.title"] class +: context 34
-translations:["ui.pl.po","","ui.title"] references: context 34
-translations:["ui.pl.po","","ui.title"] references +: context 34
-translations:["ui.pl.po","","ui.title"] file: 1 6c58e3544cae33f9ece5f3d87d7ce23468330067a96bbd7316bd2243cf883f7a
-translations:["ui.pl.po","","ui.title"] file +: 1 6c58e3544cae33f9ece5f3d87d7ce23468330067a96bbd7316bd2243cf883f7a
+translations:["ui.pl.po","","ui.title"] target +: {"language":"GNU gettext catalogue","path":"ui.pl.po","source":"msgid \"ui.title\"\nmsgstr \"Tytuł\"","related":[{"path":"effect.gd","source":"Literal translation-key usage (not proof of runtime localisation; selected resource records only):\nfunc title():\n    return tr(\"ui.\\u0074itle\") + tr(\"effect.name\")"},{"path":"odd.tscn","source":"Scene wiring (subresource definitions omitted):\n[gd_scene format=3]\n\n[ext_resource type=\"Script\" path=\"res://ui.pl.po\" id=\"1\"]\n\n[node name=\"Odd\"]\nscript = ExtResource(\"1\")"},{"path":"ui.pl.po","source":"Other text used by the same method/resource:\nmsgid \"effect.name\"\nmsgstr \"Osłona\""}],"notes":["Translation usage: 1 of 1 literal-key sites supplied. Computed keys and runtime-selected contexts are not resolved; do not infer UI meaning from the identifier alone."]}
+translations:["ui.pl.po","","ui.title"] class: context 37
+translations:["ui.pl.po","","ui.title"] class +: context 38
+translations:["ui.pl.po","","ui.title"] references: context 38
+translations:["ui.pl.po","","ui.title"] references +: context 38
+translations:["ui.pl.po","","ui.title"] file: 1 81a7b6fb6532a1dca860e95e0bbdfc84def4c728d35004a15c663b097fdff31d
+translations:["ui.pl.po","","ui.title"] file +: 1 81a7b6fb6532a1dca860e95e0bbdfc84def4c728d35004a15c663b097fdff31d
 translations:["ui.pl.po","","typed.title"] target: {"language":"GNU gettext catalogue","path":"ui.pl.po","source":"msgid \"typed.title\"\nmsgstr \"Z typu\"","related":[{"path":"effect.gd","source":"Literal translation-key usage (not proof of runtime localisation; selected resource records only):\nfunc same():\n    return tr(\"effect.name\") + tr(\"typed.title\")"},{"path":"effects.tres","source":"Literal translation-key usage (not proof of runtime localisation; selected resource records only):\n[ext_resource type=\"Script\" path=\"res://missing.gd\" id=\"3\"]\n\n\n[ext_resource type=\"Script\" path=\"res://notes.tres\" id=\"4\"]\n\n\n[sub_resource type=\"Resource\" id=\"unrelated\"]\nscript = ExtResource(\"3\")\nother = ExtResource(\"4\")\ntext = \"typed.title\""},{"path":"notes.tres","source":"Literal translation-key usage (not proof of runtime localisation; selected resource records only):\n[resource]\ntext = \"typed.title\""},{"path":"ui.en.po","source":"Parallel catalogue entry; the locale is described by its header, not assumed to be the source language:\nLanguage: en\n\nmsgid \"typed.title\"\nmsgstr \"Typed\""},{"path":"ui.pl.po","source":"Other text used by the same method/resource:\nmsgid \"effect.name\"\nmsgstr \"Osłona\""}],"notes":["Translation usage: 3 of 4 literal-key sites supplied. Computed keys and runtime-selected contexts are not resolved; do not infer UI meaning from the identifier alone."]}
-translations:["ui.pl.po","","typed.title"] target +: context 35
-translations:["ui.pl.po","","typed.title"] class: context 35
-translations:["ui.pl.po","","typed.title"] class +: context 35
-translations:["ui.pl.po","","typed.title"] references: context 35
-translations:["ui.pl.po","","typed.title"] references +: context 35
-translations:["ui.pl.po","","typed.title"] file: 1 78b203a2ec9f67cc06c3ddd13a025e2833e2baddd540c66128af142fa540db4c
-translations:["ui.pl.po","","typed.title"] file +: 1 78b203a2ec9f67cc06c3ddd13a025e2833e2baddd540c66128af142fa540db4c
+translations:["ui.pl.po","","typed.title"] target +: 1 f96cffe0d97dc54df77ae07c35f1496a2562eb7db750410f77404ba6722c6904
+translations:["ui.pl.po","","typed.title"] class: context 39
+translations:["ui.pl.po","","typed.title"] class +: 1 f96cffe0d97dc54df77ae07c35f1496a2562eb7db750410f77404ba6722c6904
+translations:["ui.pl.po","","typed.title"] references: 1 f96cffe0d97dc54df77ae07c35f1496a2562eb7db750410f77404ba6722c6904
+translations:["ui.pl.po","","typed.title"] references +: 1 f96cffe0d97dc54df77ae07c35f1496a2562eb7db750410f77404ba6722c6904
+translations:["ui.pl.po","","typed.title"] file: 1 ea0e58841e9c1bc73b1a07dff1dde11a9a5ac9eb30b3eae54665cc8d8365d904
+translations:["ui.pl.po","","typed.title"] file +: 1 ea0e58841e9c1bc73b1a07dff1dde11a9a5ac9eb30b3eae54665cc8d8365d904
 translations:["ui.pl.po","","nowhere"] target: 1 32da2532fd7932a7870c9d189fef4d114f6bff6e52522c88bdd31dc0b106ba7c
-translations:["ui.pl.po","","nowhere"] target +: 1 32da2532fd7932a7870c9d189fef4d114f6bff6e52522c88bdd31dc0b106ba7c
+translations:["ui.pl.po","","nowhere"] target +: 1 20457f6a2f7db7bc355ab52c518d2956d20a9786c6faf8c2e8ab777d0d5f0e10
 translations:["ui.pl.po","","nowhere"] class: 1 32da2532fd7932a7870c9d189fef4d114f6bff6e52522c88bdd31dc0b106ba7c
-translations:["ui.pl.po","","nowhere"] class +: 1 32da2532fd7932a7870c9d189fef4d114f6bff6e52522c88bdd31dc0b106ba7c
-translations:["ui.pl.po","","nowhere"] references: 1 32da2532fd7932a7870c9d189fef4d114f6bff6e52522c88bdd31dc0b106ba7c
-translations:["ui.pl.po","","nowhere"] references +: 1 32da2532fd7932a7870c9d189fef4d114f6bff6e52522c88bdd31dc0b106ba7c
-translations:["ui.pl.po","","nowhere"] file: 1 58e45b496bc96d21e3256bfba432078d9811e547d54644373975e32eb88579ac
-translations:["ui.pl.po","","nowhere"] file +: 1 58e45b496bc96d21e3256bfba432078d9811e547d54644373975e32eb88579ac
+translations:["ui.pl.po","","nowhere"] class +: 1 20457f6a2f7db7bc355ab52c518d2956d20a9786c6faf8c2e8ab777d0d5f0e10
+translations:["ui.pl.po","","nowhere"] references: 1 20457f6a2f7db7bc355ab52c518d2956d20a9786c6faf8c2e8ab777d0d5f0e10
+translations:["ui.pl.po","","nowhere"] references +: 1 20457f6a2f7db7bc355ab52c518d2956d20a9786c6faf8c2e8ab777d0d5f0e10
+translations:["ui.pl.po","","nowhere"] file: 1 60d1e9ff8c1f41eb96965761ba23f0a09e8065d1828e71a674ef9eb7b154e209
+translations:["ui.pl.po","","nowhere"] file +: 1 60d1e9ff8c1f41eb96965761ba23f0a09e8065d1828e71a674ef9eb7b154e209
 translations:["ui.pl.po","","kkkkkkkkkkkkkkkkkkkk"] target: 1 7986c07911e641d2c2804c0bac6526bb91b35a9cac9a41c480a66addf426e1dc
-translations:["ui.pl.po","","kkkkkkkkkkkkkkkkkkkk"] target +: 1 7986c07911e641d2c2804c0bac6526bb91b35a9cac9a41c480a66addf426e1dc
+translations:["ui.pl.po","","kkkkkkkkkkkkkkkkkkkk"] target +: 1 89e9bf0ee4a1ae76e21dde93fe6201b14f1ee282a605e5d0b376af3d66e4dadc
 translations:["ui.pl.po","","kkkkkkkkkkkkkkkkkkkk"] class: 1 7986c07911e641d2c2804c0bac6526bb91b35a9cac9a41c480a66addf426e1dc
-translations:["ui.pl.po","","kkkkkkkkkkkkkkkkkkkk"] class +: 1 7986c07911e641d2c2804c0bac6526bb91b35a9cac9a41c480a66addf426e1dc
-translations:["ui.pl.po","","kkkkkkkkkkkkkkkkkkkk"] references: 1 7986c07911e641d2c2804c0bac6526bb91b35a9cac9a41c480a66addf426e1dc
-translations:["ui.pl.po","","kkkkkkkkkkkkkkkkkkkk"] references +: 1 7986c07911e641d2c2804c0bac6526bb91b35a9cac9a41c480a66addf426e1dc
-translations:["ui.pl.po","","kkkkkkkkkkkkkkkkkkkk"] file: 1 bf7ce642fc51895c81df0324c645c8d75a1c0fda8edcea3c69556a5a23d1832e
-translations:["ui.pl.po","","kkkkkkkkkkkkkkkkkkkk"] file +: 1 bf7ce642fc51895c81df0324c645c8d75a1c0fda8edcea3c69556a5a23d1832e
+translations:["ui.pl.po","","kkkkkkkkkkkkkkkkkkkk"] class +: 1 89e9bf0ee4a1ae76e21dde93fe6201b14f1ee282a605e5d0b376af3d66e4dadc
+translations:["ui.pl.po","","kkkkkkkkkkkkkkkkkkkk"] references: 1 89e9bf0ee4a1ae76e21dde93fe6201b14f1ee282a605e5d0b376af3d66e4dadc
+translations:["ui.pl.po","","kkkkkkkkkkkkkkkkkkkk"] references +: 1 89e9bf0ee4a1ae76e21dde93fe6201b14f1ee282a605e5d0b376af3d66e4dadc
+translations:["ui.pl.po","","kkkkkkkkkkkkkkkkkkkk"] file: 1 05096e9d0a5116a45bac1e321a24ca9b8eb5193a4f42daf9c4b74339e30c138a
+translations:["ui.pl.po","","kkkkkkkkkkkkkkkkkkkk"] file +: 1 05096e9d0a5116a45bac1e321a24ca9b8eb5193a4f42daf9c4b74339e30c138a
 ## modules and scripts that only questions name
 translations:["ui.po","","ui.title"] t: {"language":"GNU gettext catalogue","path":"ui.po","source":"msgid \"ui.title\"\nmsgstr \"Title\"","related":[{"path":"a.tres","source":"[gd_resource format=3]\n[resource]\ntitle = \"ui.title\"\n"},{"path":"b.ts","source":"export function first() { return \"ui.title\"; }\n"},{"path":"c.ts","source":"export function second() { return \"ui.title\"; }\nexport function second() { return \"ui.title\" + \"ui.other\"; }\n"},{"path":"d.gd","source":"func third():\n    return tr(\"ui.title\")\n"},{"path":"m.gd","source":"func fourth():\n    return tr(\"ui.title\")\n"},{"path":"ui.po","source":"Other text used by the same method/resource:\nmsgid \"ui.other\"\nmsgstr \"Other\""},{"path":"z.tres","source":"[gd_resource format=3]\n[resource]\ntitle = \"ui.title\"\n"}],"notes":["Translation usage: 3 of 5 literal-key sites supplied. Computed keys and runtime-selected contexts are not resolved; do not infer UI meaning from the identifier alone."]}
 translations:["ui.po","","ui.title"] t +: context 0
@@ -3008,6 +3016,7 @@ methods:effect.gd:Effect.same 8 600bb0308a1520cead58586c4ff3d62d909924abaaf01d2d
 files:effect.gd:Effect.effect.gd 8 a2c2e807c80797bcfa08237a9b2e8dd3890e1b6135be51a3425b9455c7aae6e8
 resources:effects.tres 8 c20d48d01937ba35f785e53e4842d5a3728dcd4a4618d40eb0bb69306a91715f
 resources:notes.tres 8 eda98682f6a3ae07e21671d9f7ea55d6dd11c5ea94085347aec6ed9673e31c93
+resources:odd.tscn 8 c13e8a3db37f3f43f3f04f336910c8df86eb1c8c51f9bd081309c52ab4735455
 methods:typed.ts:function:typed.ts.typed 8 1b0b9fd7f7925f0c2dbf35ec5d68268e5702fe062556db821f94c058264ec7aa
 files:typed.ts 8 58070f4959aea3b2115506b73efc7ed8710b4cfe62425ce5a7c244be9aaefcf7
 translations:["ui.de.po","","nowhere"] 8 3636d93870d87ac904faa465d107a2426de4987a268f5bbd0af6aaf384074921
@@ -3015,12 +3024,12 @@ translations:["ui.en.po","","effect.name"] 8 86e9374ab605439de9bf0695ed856f00992
 translations:["ui.en.po","","upgrade.description"] 8 8497ea43868496890f9e847fc494dd239359ae60f5f21f66fdf82afc295f6495
 translations:["ui.en.po","menu","effect.name"] 8 c24c070e90ce6c7d4d3c5825298bf14f20defda29f270f228ed14e9ee0ef8ef2
 translations:["ui.en.po","","typed.title"] 8 7897e7bcb6d0023e8788fc83caa2a5144d6d8ba4030f1c8f00db4013268732ce
-translations:["ui.pl.po","","effect.name"] 8 4040ccb20d63512deebf0c11d2a53930b3a010d44dea86995c7dd5b1f86db772
-translations:["ui.pl.po","","upgrade.description"] 8 17d987c4dbe9428ca772ddb1691487d49542b8582b146edc7243570bb54a4b5f
-translations:["ui.pl.po","","ui.title"] 8 5957b44263e0e65bc51607690e4efb98240a704667269820b6bd09742db85818
-translations:["ui.pl.po","","typed.title"] 8 a1a7c5b57f0a4d964c37bca79c21f3ef461e33a3823a6d5d37616a6721230749
-translations:["ui.pl.po","","nowhere"] 8 5a52ab2e7ec323e34754825de6dacfa89028172dcbc490ba787be52a839a39fa
-translations:["ui.pl.po","","kkkkkkkkkkkkkkkkkkkk"] 8 35923126c6e9c2df7fbd0da4303d867a3831183fd9429ab0c6834c1bf34398ca
+translations:["ui.pl.po","","effect.name"] 8 4a5ce77c4526861338ad34e12775c0af0997fb222b32ba361da61a7ccf417e32
+translations:["ui.pl.po","","upgrade.description"] 8 b1ee4fa6aced21c6c655ae56e97d9e460bc224a8dccd9295e9de0ae931a4877a
+translations:["ui.pl.po","","ui.title"] 8 cf1da29466f7bc74f9363cbbe908497e209570e106ad2b0468fade282b0d7b71
+translations:["ui.pl.po","","typed.title"] 8 1353106708726de6b855c692d91d90c829ec9794da4c65d131d57f20c4a8a7a3
+translations:["ui.pl.po","","nowhere"] 8 50c4e792435e6d5e024e472a1a39ed742bf98147ed271001176dfcd2dbbca3e5
+translations:["ui.pl.po","","kkkkkkkkkkkkkkkkkkkk"] 8 013fc370132cd9600dc643e24082b5fd1f0017a1f8dd721b404ef84515662a4b
 ## modules and scripts that only questions name
 methods:b.ts:function:b.ts.first 0 e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
 files:b.ts 0 e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
@@ -3369,6 +3378,7 @@ methods:effect.gd:Effect.same 8 600bb0308a1520cead58586c4ff3d62d909924abaaf01d2d
 files:effect.gd:Effect.effect.gd 8 a2c2e807c80797bcfa08237a9b2e8dd3890e1b6135be51a3425b9455c7aae6e8
 resources:effects.tres 8 c20d48d01937ba35f785e53e4842d5a3728dcd4a4618d40eb0bb69306a91715f
 resources:notes.tres 8 eda98682f6a3ae07e21671d9f7ea55d6dd11c5ea94085347aec6ed9673e31c93
+resources:odd.tscn 8 c13e8a3db37f3f43f3f04f336910c8df86eb1c8c51f9bd081309c52ab4735455
 methods:typed.ts:function:typed.ts.typed 8 1b0b9fd7f7925f0c2dbf35ec5d68268e5702fe062556db821f94c058264ec7aa
 files:typed.ts 8 58070f4959aea3b2115506b73efc7ed8710b4cfe62425ce5a7c244be9aaefcf7
 translations:["ui.de.po","","nowhere"] 8 3636d93870d87ac904faa465d107a2426de4987a268f5bbd0af6aaf384074921
@@ -3376,12 +3386,12 @@ translations:["ui.en.po","","effect.name"] 8 86e9374ab605439de9bf0695ed856f00992
 translations:["ui.en.po","","upgrade.description"] 8 8497ea43868496890f9e847fc494dd239359ae60f5f21f66fdf82afc295f6495
 translations:["ui.en.po","menu","effect.name"] 8 c24c070e90ce6c7d4d3c5825298bf14f20defda29f270f228ed14e9ee0ef8ef2
 translations:["ui.en.po","","typed.title"] 8 7897e7bcb6d0023e8788fc83caa2a5144d6d8ba4030f1c8f00db4013268732ce
-translations:["ui.pl.po","","effect.name"] 8 4040ccb20d63512deebf0c11d2a53930b3a010d44dea86995c7dd5b1f86db772
-translations:["ui.pl.po","","upgrade.description"] 8 17d987c4dbe9428ca772ddb1691487d49542b8582b146edc7243570bb54a4b5f
-translations:["ui.pl.po","","ui.title"] 8 5957b44263e0e65bc51607690e4efb98240a704667269820b6bd09742db85818
-translations:["ui.pl.po","","typed.title"] 8 a1a7c5b57f0a4d964c37bca79c21f3ef461e33a3823a6d5d37616a6721230749
-translations:["ui.pl.po","","nowhere"] 8 5a52ab2e7ec323e34754825de6dacfa89028172dcbc490ba787be52a839a39fa
-translations:["ui.pl.po","","kkkkkkkkkkkkkkkkkkkk"] 8 35923126c6e9c2df7fbd0da4303d867a3831183fd9429ab0c6834c1bf34398ca
+translations:["ui.pl.po","","effect.name"] 8 4a5ce77c4526861338ad34e12775c0af0997fb222b32ba361da61a7ccf417e32
+translations:["ui.pl.po","","upgrade.description"] 8 b1ee4fa6aced21c6c655ae56e97d9e460bc224a8dccd9295e9de0ae931a4877a
+translations:["ui.pl.po","","ui.title"] 8 cf1da29466f7bc74f9363cbbe908497e209570e106ad2b0468fade282b0d7b71
+translations:["ui.pl.po","","typed.title"] 8 1353106708726de6b855c692d91d90c829ec9794da4c65d131d57f20c4a8a7a3
+translations:["ui.pl.po","","nowhere"] 8 50c4e792435e6d5e024e472a1a39ed742bf98147ed271001176dfcd2dbbca3e5
+translations:["ui.pl.po","","kkkkkkkkkkkkkkkkkkkk"] 8 013fc370132cd9600dc643e24082b5fd1f0017a1f8dd721b404ef84515662a4b
 ## modules and scripts that only questions name
 methods:b.ts:function:b.ts.first 0 e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
 files:b.ts 0 e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
@@ -3730,6 +3740,7 @@ methods:effect.gd:Effect.same 8 600bb0308a1520cead58586c4ff3d62d909924abaaf01d2d
 files:effect.gd:Effect.effect.gd 8 a2c2e807c80797bcfa08237a9b2e8dd3890e1b6135be51a3425b9455c7aae6e8
 resources:effects.tres 8 c20d48d01937ba35f785e53e4842d5a3728dcd4a4618d40eb0bb69306a91715f
 resources:notes.tres 8 eda98682f6a3ae07e21671d9f7ea55d6dd11c5ea94085347aec6ed9673e31c93
+resources:odd.tscn 8 c13e8a3db37f3f43f3f04f336910c8df86eb1c8c51f9bd081309c52ab4735455
 methods:typed.ts:function:typed.ts.typed 8 1b0b9fd7f7925f0c2dbf35ec5d68268e5702fe062556db821f94c058264ec7aa
 files:typed.ts 8 58070f4959aea3b2115506b73efc7ed8710b4cfe62425ce5a7c244be9aaefcf7
 translations:["ui.de.po","","nowhere"] 8 3636d93870d87ac904faa465d107a2426de4987a268f5bbd0af6aaf384074921
@@ -3737,12 +3748,12 @@ translations:["ui.en.po","","effect.name"] 8 86e9374ab605439de9bf0695ed856f00992
 translations:["ui.en.po","","upgrade.description"] 8 8497ea43868496890f9e847fc494dd239359ae60f5f21f66fdf82afc295f6495
 translations:["ui.en.po","menu","effect.name"] 8 c24c070e90ce6c7d4d3c5825298bf14f20defda29f270f228ed14e9ee0ef8ef2
 translations:["ui.en.po","","typed.title"] 8 7897e7bcb6d0023e8788fc83caa2a5144d6d8ba4030f1c8f00db4013268732ce
-translations:["ui.pl.po","","effect.name"] 8 4040ccb20d63512deebf0c11d2a53930b3a010d44dea86995c7dd5b1f86db772
-translations:["ui.pl.po","","upgrade.description"] 8 17d987c4dbe9428ca772ddb1691487d49542b8582b146edc7243570bb54a4b5f
-translations:["ui.pl.po","","ui.title"] 8 5957b44263e0e65bc51607690e4efb98240a704667269820b6bd09742db85818
-translations:["ui.pl.po","","typed.title"] 8 a1a7c5b57f0a4d964c37bca79c21f3ef461e33a3823a6d5d37616a6721230749
-translations:["ui.pl.po","","nowhere"] 8 5a52ab2e7ec323e34754825de6dacfa89028172dcbc490ba787be52a839a39fa
-translations:["ui.pl.po","","kkkkkkkkkkkkkkkkkkkk"] 8 35923126c6e9c2df7fbd0da4303d867a3831183fd9429ab0c6834c1bf34398ca
+translations:["ui.pl.po","","effect.name"] 8 4a5ce77c4526861338ad34e12775c0af0997fb222b32ba361da61a7ccf417e32
+translations:["ui.pl.po","","upgrade.description"] 8 b1ee4fa6aced21c6c655ae56e97d9e460bc224a8dccd9295e9de0ae931a4877a
+translations:["ui.pl.po","","ui.title"] 8 cf1da29466f7bc74f9363cbbe908497e209570e106ad2b0468fade282b0d7b71
+translations:["ui.pl.po","","typed.title"] 8 1353106708726de6b855c692d91d90c829ec9794da4c65d131d57f20c4a8a7a3
+translations:["ui.pl.po","","nowhere"] 8 50c4e792435e6d5e024e472a1a39ed742bf98147ed271001176dfcd2dbbca3e5
+translations:["ui.pl.po","","kkkkkkkkkkkkkkkkkkkk"] 8 013fc370132cd9600dc643e24082b5fd1f0017a1f8dd721b404ef84515662a4b
 ## modules and scripts that only questions name
 methods:b.ts:function:b.ts.first 0 e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
 files:b.ts 0 e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
@@ -4091,6 +4102,7 @@ methods:effect.gd:Effect.same 8 600bb0308a1520cead58586c4ff3d62d909924abaaf01d2d
 files:effect.gd:Effect.effect.gd 8 a2c2e807c80797bcfa08237a9b2e8dd3890e1b6135be51a3425b9455c7aae6e8
 resources:effects.tres 8 c20d48d01937ba35f785e53e4842d5a3728dcd4a4618d40eb0bb69306a91715f
 resources:notes.tres 8 eda98682f6a3ae07e21671d9f7ea55d6dd11c5ea94085347aec6ed9673e31c93
+resources:odd.tscn 8 c13e8a3db37f3f43f3f04f336910c8df86eb1c8c51f9bd081309c52ab4735455
 methods:typed.ts:function:typed.ts.typed 8 1b0b9fd7f7925f0c2dbf35ec5d68268e5702fe062556db821f94c058264ec7aa
 files:typed.ts 8 58070f4959aea3b2115506b73efc7ed8710b4cfe62425ce5a7c244be9aaefcf7
 translations:["ui.de.po","","nowhere"] 8 353bf24b1d6fde4ba099bf68dfa1aa1e3a030638509f97a0cf62f61f98d84f00
@@ -4098,12 +4110,12 @@ translations:["ui.en.po","","effect.name"] 8 86e9374ab605439de9bf0695ed856f00992
 translations:["ui.en.po","","upgrade.description"] 8 8497ea43868496890f9e847fc494dd239359ae60f5f21f66fdf82afc295f6495
 translations:["ui.en.po","menu","effect.name"] 8 c24c070e90ce6c7d4d3c5825298bf14f20defda29f270f228ed14e9ee0ef8ef2
 translations:["ui.en.po","","typed.title"] 8 7897e7bcb6d0023e8788fc83caa2a5144d6d8ba4030f1c8f00db4013268732ce
-translations:["ui.pl.po","","effect.name"] 8 12d682d81fb06a95150f6f598d2cf0d7e5a954c9086f57d3ed77a52e1b818c92
-translations:["ui.pl.po","","upgrade.description"] 8 0c43b78228038da006d898f89bd5d3e78102326f734325814432cc3e741714e3
-translations:["ui.pl.po","","ui.title"] 8 c1d296542ef91dc987a90b82ab1516f8e665f6ee1beaee0fdb4763e9009c2ea0
-translations:["ui.pl.po","","typed.title"] 8 497c4ff6b31302c3c4a1e55d00ee6bc5e7842e8c45affab9c300d03fd350d3e5
-translations:["ui.pl.po","","nowhere"] 8 be76a0b0a4279f78c749aa56ea9081e42e7d13cf97f192b06662a4a216f4b705
-translations:["ui.pl.po","","kkkkkkkkkkkkkkkkkkkk"] 8 35923126c6e9c2df7fbd0da4303d867a3831183fd9429ab0c6834c1bf34398ca
+translations:["ui.pl.po","","effect.name"] 8 1d80fb38d33371c4e403545397e591d93811c69bf560e080901af80963e6acec
+translations:["ui.pl.po","","upgrade.description"] 8 a9a88581082811e8b63a01ef15e8564471f0d877b04a6e9ede7ef90004a82128
+translations:["ui.pl.po","","ui.title"] 8 1e1e5ae43cdefa201d8a50a43893bcd8c214278327743911c753adf9c354f7a6
+translations:["ui.pl.po","","typed.title"] 8 e064073ccd282903e8d78b416ec49c158daf5704fead0d4e40dbf37d14524290
+translations:["ui.pl.po","","nowhere"] 8 cdd8c59432501630c0e96760087e28d42c38395fd217bd55cb93359638d0d7de
+translations:["ui.pl.po","","kkkkkkkkkkkkkkkkkkkk"] 8 cda3eb00964a185e994257455522f47dd27ada881e19ce6056cd594db2359338
 ## modules and scripts that only questions name
 methods:b.ts:function:b.ts.first 0 e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
 files:b.ts 0 e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
@@ -4452,6 +4464,7 @@ methods:effect.gd:Effect.same 8 600bb0308a1520cead58586c4ff3d62d909924abaaf01d2d
 files:effect.gd:Effect.effect.gd 8 a2c2e807c80797bcfa08237a9b2e8dd3890e1b6135be51a3425b9455c7aae6e8
 resources:effects.tres 8 c20d48d01937ba35f785e53e4842d5a3728dcd4a4618d40eb0bb69306a91715f
 resources:notes.tres 8 eda98682f6a3ae07e21671d9f7ea55d6dd11c5ea94085347aec6ed9673e31c93
+resources:odd.tscn 8 c13e8a3db37f3f43f3f04f336910c8df86eb1c8c51f9bd081309c52ab4735455
 methods:typed.ts:function:typed.ts.typed 8 1b0b9fd7f7925f0c2dbf35ec5d68268e5702fe062556db821f94c058264ec7aa
 files:typed.ts 8 58070f4959aea3b2115506b73efc7ed8710b4cfe62425ce5a7c244be9aaefcf7
 translations:["ui.de.po","","nowhere"] 8 353bf24b1d6fde4ba099bf68dfa1aa1e3a030638509f97a0cf62f61f98d84f00
@@ -4459,12 +4472,12 @@ translations:["ui.en.po","","effect.name"] 8 88ea5a8ca9d1c8be38ce5247e60c6403ea1
 translations:["ui.en.po","","upgrade.description"] 8 ec4c21f093960c2c3a211f66177b4419c33348e2cbc06c344b1b6b3bf1200c48
 translations:["ui.en.po","menu","effect.name"] 8 0b2088148be9213b6a61ae3366da512002a365f1408bc9bb210b6c071c0699df
 translations:["ui.en.po","","typed.title"] 8 822a3e44dc4c54828db9a6f1b314c3d36905cc871c038a94ee7338f0fa4caa22
-translations:["ui.pl.po","","effect.name"] 8 d6de117e554465814ce094b7c1a42066e32614eba6b8919495584f5b723db312
-translations:["ui.pl.po","","upgrade.description"] 8 5ff2a48de0b447c086b77d71244eb3e1b598e8f3725fb8e16cd02a8ba5139332
-translations:["ui.pl.po","","ui.title"] 8 625111b31970283accc9f0499e42681079bd8e84b803076a5d0724a69403d67e
-translations:["ui.pl.po","","typed.title"] 8 a3208e787ae34822f581cc7090b954a51746bdede574bb9a766e6595fbed7d55
-translations:["ui.pl.po","","nowhere"] 8 23ec01c5e0d531f8c9fa59a949192b01449971df3b506e6127c85568857c674a
-translations:["ui.pl.po","","kkkkkkkkkkkkkkkkkkkk"] 8 35923126c6e9c2df7fbd0da4303d867a3831183fd9429ab0c6834c1bf34398ca
+translations:["ui.pl.po","","effect.name"] 8 ea1bb44c35b842676e1bc6af2ce0b2c2d771ea9025fc094cb471d13f480c9c3b
+translations:["ui.pl.po","","upgrade.description"] 8 3e189742a8a2f48b46b2bdd97b7f488940ed3f97d98196cec658db1d6fbafe4a
+translations:["ui.pl.po","","ui.title"] 8 5cc77776fb09f9b56f1f35317e62833c33f25ffafd1787cd313bbc2421e99bd3
+translations:["ui.pl.po","","typed.title"] 8 34730fac7cc3853c6f38a8889ebca36889c2f8675bce4b31274d7bf444b6c230
+translations:["ui.pl.po","","nowhere"] 8 8e83ba14bfe0ea5143494c5c29be6a03d587db419c5155b9881cfb24c65a8419
+translations:["ui.pl.po","","kkkkkkkkkkkkkkkkkkkk"] 8 cda3eb00964a185e994257455522f47dd27ada881e19ce6056cd594db2359338
 ## modules and scripts that only questions name
 methods:b.ts:function:b.ts.first 0 e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
 files:b.ts 0 e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
