@@ -1,0 +1,141 @@
+namespace ariadne
+
+/// More words than this are left alone, as in TypeScript.
+priv const MAX_BRACE_WORDS: u64 = 64
+priv const BRACE_RANGE: str = ".."
+
+/// A pair of braces of a word: where it opens and closes, and whether a comma stands directly in it.
+@derive(Copy)
+priv struct BracePair {
+    open: u64
+    close: Option<u64> = .None
+    comma: bool = false
+}
+
+/// What the braces between two places of a word stand for.
+priv enum BraceParts {
+    /// Nothing: the braces are characters of the word.
+    Literal,
+    /// More words than `MAX_BRACE_WORDS`.
+    TooMany,
+    Parts(Vec<str>),
+}
+
+/// `braceWords`: the words that bash makes of the braces in `word`, or `word` alone when it has none
+/// or stands for more than `MAX_BRACE_WORDS`.
+priv fn shell_brace_words(word: str) -> Vec<str> {
+    let out: Vec<str> = []
+    let waiting: Vec<(str, u64)> = [(word.clone(), 0)]
+    while waiting.try_pop() is .Some((own, from)) {
+        let opened = false
+        for pair in brace_pairs(own, from) {
+            let .Some(close) = pair.close else { continue }
+            if pair.open > 0 && own.byte(pair.open - 1) == '$' { continue }
+            match brace_parts(own[pair.open + 1..close], pair.comma) {
+                .Literal => continue,
+                .TooMany => return [word.clone()],
+                .Parts(parts) => {
+                    opened = true
+                    for i in 0..parts.len() { waiting.push(("${own[..pair.open]}${parts[parts.len() - 1 - i]}${own[close + 1..]}", pair.open)) }
+                },
+            }
+            break
+        }
+        if !opened { out.push(own) }
+        if out.len() + waiting.len() > MAX_BRACE_WORDS { return [word.clone()] }
+    }
+    out
+}
+
+/// The braces that `word` opens from `from` on, in their order.
+priv fn brace_pairs(word: str, from: u64) -> Vec<BracePair> {
+    let out: Vec<BracePair> = []
+    let open: Vec<u64> = []
+    for at in from..word.len() {
+        match word.byte(at) {
+            '{' => {
+                open.push(out.len())
+                out.push(BracePair { open: at })
+            },
+            ',' => { if !open.is_empty() { out[open[open.len() - 1]].comma = true } },
+            '}' => { if open.try_pop() is .Some(own) { out[own].close = .Some(at) } },
+            _ => {},
+        }
+    }
+    out
+}
+
+/// What `body`, the text between two braces, stands for.
+priv fn brace_parts(body: str, comma: bool) -> BraceParts {
+    if !comma { return brace_sequence(body) }
+    let parts: Vec<str> = []
+    let depth: u64 = 0
+    let start: u64 = 0
+    for at in 0..body.len() {
+        match body.byte(at) {
+            '{' => depth += 1,
+            '}' => depth -= 1,
+            ',' if depth == 0 => {
+                parts.push(body[start..at].clone())
+                start = at + 1
+            },
+            _ => {},
+        }
+    }
+    parts.push(body[start..].clone())
+    .Parts(parts)
+}
+
+/// A sequence of numbers or letters: `1..9`, `a..e` or `9..1..2`.
+priv fn brace_sequence(body: str) -> BraceParts {
+    let parts = body.split(BRACE_RANGE)
+    if parts.len() < 2 || parts.len() > 3 { return .Literal }
+    let step: f64 = 1.0
+    if parts.len() == 3 {
+        let .Some(own) = brace_number(parts[2]) else { return .Literal }
+        step = own.abs()
+        if step == 0.0 { step = 1.0 }
+    }
+    if brace_number(parts[0]) is .Some(first) {
+        let .Some(last) = brace_number(parts[1]) else { return .Literal }
+        let .Some(values) = brace_steps(first, last, step) else { return .TooMany }
+        let out: Vec<str> = []
+        for value in values { out.push(js_number(value)) }
+        return .Parts(out)
+    }
+    if !is_brace_letter(parts[0]) || !is_brace_letter(parts[1]) { return .Literal }
+    let .Some(values) = brace_steps(parts[0].byte(0).to_f64(), parts[1].byte(0).to_f64(), step) else { return .TooMany }
+    let out: Vec<str> = []
+    for value in values {
+        let letter = ""
+        letter.push_scalar(value.to_u32())
+        out.push(letter)
+    }
+    .Parts(out)
+}
+
+priv fn is_brace_letter(text: str) -> bool {
+    text.len() == 1 && is_letter(text.byte(0))
+}
+
+/// The number that `text` spells with digits and at most a hyphen in front of them.
+priv fn brace_number(text: str) -> Option<f64> {
+    let digits: u64 = if text.starts_with("-") { 1 } else { 0 }
+    if digits == text.len() || shell_digits_end(text, digits) != text.len() { return .None }
+    .Some(js_number_value(text))
+}
+
+/// The numbers from `first` to `last`, or none when they are too many. JavaScript counts in doubles:
+/// where one step changes nothing any more, TypeScript would never end, so that is too many as well.
+priv fn brace_steps(first: f64, last: f64, step: f64) -> Option<Vec<f64>> {
+    if ((last - first).abs() / step).floor() + 1.0 > MAX_BRACE_WORDS.to_f64() { return .None }
+    let direction = if last >= first { step } else { -step }
+    let out: Vec<f64> = []
+    let value = first
+    while if direction > 0.0 { value <= last } else { value >= last } {
+        if value + direction == value { return .None }
+        out.push(value)
+        value += direction
+    }
+    .Some(out)
+}

@@ -5,6 +5,7 @@ import { type Query, query } from "./reference-kit";
 import { markdownQueries } from "./reference-markdown";
 import { patternQueries } from "./reference-patterns";
 import { recordQueries } from "./reference-records";
+import { shellQueries } from "./reference-shell";
 import { textQueries } from "./reference-text";
 import { valueQueries } from "./reference-values";
 import { yamlQueries } from "./reference-yaml";
@@ -16,6 +17,7 @@ const queries: Record<string, Query> = {
   ...markdownQueries,
   ...patternQueries,
   ...recordQueries,
+  ...shellQueries,
   ...textQueries,
   ...valueQueries,
   ...yamlQueries,
