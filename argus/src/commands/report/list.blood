@@ -1,0 +1,9 @@
+namespace argus
+
+/// `argus report list`.
+priv fn run_report_list(call: Call) -> clikit.Outcome needs { std.sys.Fs, clikit.Sys } fails { clikit.Fault } {
+    let _page = whole_option(call, "page", 1.0, NO_LIMIT, "a positive integer")?
+    let _queue = selected_queue(call)?
+    let _loaded = open_saved(call)?
+    fail unfinished(call)
+}

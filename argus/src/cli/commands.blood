@@ -1,0 +1,234 @@
+namespace argus
+
+/// The program as a person types it.
+priv const PROGRAM: str = "argus"
+priv const DESCRIPTION: str = "Incremental, syntax-aware code reviews with decision models"
+
+/// What `argus config preset upgrade` stood for: the presets that took the place of two questions.
+priv const FOCUSED_PRESETS_COMMAND: str = "argus config preset comment-contradictions contract-explanations test-meaningfulness test-promises"
+
+priv const CONFIG_TEXT: str = "Path to config.json (otherwise discovered upwards)"
+priv const BASE_TEXT: str = "Git revision to compare with the working tree for change questions"
+priv const EDITED_CONFIG_TEXT: str = "Configuration file (defaults to discovered .argus/config.json)"
+
+priv fn help_option() -> OptionSpec {
+    OptionSpec { name: "help", short: "h", description: "Show help" }
+}
+
+priv fn json_option() -> OptionSpec {
+    OptionSpec { name: "json", short: "j", description: "Write one JSON document to stdout" }
+}
+
+/// The options that stand before a command.
+priv fn global_options() -> Vec<OptionSpec> {
+    [
+        help_option(),
+        OptionSpec { name: "interactive", short: "i", description: "Open interactive mode" },
+        OptionSpec { name: "version", short: "v", description: "Show version" },
+        json_option(),
+    ]
+}
+
+/// The global options that every command takes.
+priv fn shared_options() -> Vec<OptionSpec> {
+    [help_option(), json_option()]
+}
+
+priv fn text_option(name: str, description: str) -> OptionSpec {
+    OptionSpec { name: name.clone(), kind: .Text, description: description.clone() }
+}
+
+/// The options of a command that plans a review.
+priv fn review_options() -> Vec<OptionSpec> {
+    [text_option("config", CONFIG_TEXT), text_option("base", BASE_TEXT)]
+}
+
+/// The options of a command that plans a review of some files.
+priv fn scoped_options() -> Vec<OptionSpec> {
+    with_more(review_options(), [text_option("only", "Plan only files matching these project-relative globs, one per line; answers keep their identity")])
+}
+
+/// The options of a command that reads a saved snapshot.
+priv fn snapshot_options() -> Vec<OptionSpec> {
+    [text_option("config", "Path to Argus configuration"), text_option("snapshot", "Saved snapshot ID (defaults to latest)")]
+}
+
+/// The options that choose among the candidates of a snapshot.
+priv fn selection_options() -> Vec<OptionSpec> {
+    with_more(snapshot_options(), [
+        text_option("queue", "findings, context or documentation (default: all)"),
+        OptionSpec { name: "includeVerified", description: "Include candidates settled when this snapshot was created" },
+    ])
+}
+
+/// What Argus tells `clikit` about itself.
+priv fn argus_info() -> clikit.Info {
+    clikit.Info {
+        name: PROGRAM,
+        version: VERSION,
+        description: DESCRIPTION,
+        exit_codes: [("0", "success"), ("1", "failure"), ("2", "usage error")],
+        retired: [
+            clikit.Retired { path: "check", replacement: "argus run --dry-run" },
+            clikit.Retired { path: "verify", replacement: "argus report verify <verdicts.json>" },
+            clikit.Retired { path: "report evidence", replacement: "argus report show <evidence-id>" },
+            clikit.Retired { path: "report batch", replacement: "argus report export <number>" },
+            clikit.Retired { path: "report html", replacement: "argus report export --html [path]" },
+            clikit.Retired { path: "config show", replacement: "argus config --json" },
+            clikit.Retired { path: "config preset add", replacement: "argus config preset <names...>" },
+            clikit.Retired {
+                path: "config preset upgrade",
+                replacement: FOCUSED_PRESETS_COMMAND,
+                hint: "Remove methods/comment-accuracy and tests/test-quality with \"argus config question <group> <id> --remove\", then run \"$FOCUSED_PRESETS_COMMAND\".",
+            },
+            clikit.Retired { path: "config question add", replacement: "argus config question <group> --file <question.json>" },
+            clikit.Retired { path: "config question edit", replacement: "argus config question <group> <id> --file <patch.json>" },
+            clikit.Retired { path: "config question remove", replacement: "argus config question <group> <id> --remove" },
+        ],
+    }
+}
+
+/// Every command of Argus, in the order help lists them.
+priv fn argus_commands() -> Vec<CommandSpec> {
+    with_more(review_commands(), project_commands())
+}
+
+/// The commands that plan, run and hand over a review.
+priv fn review_commands() -> Vec<CommandSpec> {
+    [
+        CommandSpec {
+            path: "run",
+            description: "Evaluate the checks missing from the cache, or preview them with --dry-run",
+            prompts: true,
+            options: with_more(scoped_options(), [
+                OptionSpec { name: "dryRun", description: "Only plan: list pending checks and the request count, with no model call, credentials or writes" },
+                OptionSpec { name: "limit", kind: .Number, default: "0", description: "Maximum requests this run (0 means unlimited)" },
+                OptionSpec { name: "concurrency", kind: .Number, default: "8", description: "Maximum simultaneous requests (1–32)" },
+                OptionSpec { name: "retries", kind: .Number, default: "3", description: "Retries per failed request (0–10)" },
+                OptionSpec { name: "followUpLimit", kind: .Number, default: "10", description: "Maximum expanded-context requests this run (0 disables them); also counts towards --limit" },
+            ]),
+            examples: ["argus run --dry-run", "argus run --dry-run --base HEAD --json", "argus run --limit 5", "argus run --only 'src/**' --limit 5 --json"],
+        },
+        CommandSpec {
+            path: "report",
+            description: "Create review snapshots, read them, export their handoff and import verdicts",
+            runs: false,
+            json: false,
+        },
+        CommandSpec {
+            path: "report create",
+            description: "Create or refresh the review snapshot and candidate verdict template",
+            prompts: true,
+            options: with_more(scoped_options(), [
+                OptionSpec { name: "includeVerified", description: "Also put previously settled candidates in the verdict template that report export reads" },
+            ]),
+            examples: ["argus report create", "argus report create --base HEAD --json", "argus report create --include-verified"],
+        },
+        CommandSpec {
+            path: "report list",
+            description: "List review candidates without source evidence",
+            options: with_more(selection_options(), [
+                OptionSpec { name: "page", kind: .Number, default: "1", description: "Page number (50 checks per page)" },
+            ]),
+            examples: ["argus report list --queue findings", "argus report list --page 2 --json"],
+        },
+        CommandSpec {
+            path: "report show",
+            description: "Show a saved check by review ID, or a saved source fragment by evidence ID",
+            prompts: true,
+            options: snapshot_options(),
+            positionals: [PositionalSpec { name: "id", description: "Full review or evidence ID (omit to choose a candidate in a terminal)" }],
+            examples: ["argus report show <review-id> --snapshot <snapshot-id>", "argus report show <evidence-id> --snapshot <snapshot-id> --json"],
+        },
+        CommandSpec {
+            path: "report export",
+            description: "Print the LLM handoff of a saved snapshot (every part or one), or write its HTML viewer with --html",
+            options: with_more(selection_options(), [
+                OptionSpec { name: "html", description: "Write the standalone HTML viewer of every check instead; the argument is then its output path" },
+            ]),
+            positionals: [
+                PositionalSpec { name: "target", description: "Part number, starting at 1 (omit for every part); with --html, an unused output path (default <state>/reports/<timestamp>.html)" },
+            ],
+            examples: [
+                "argus report export",
+                "argus report export 2 --queue findings --snapshot <snapshot-id>",
+                "argus report export --json",
+                "argus report export --html review.html",
+            ],
+        },
+        CommandSpec {
+            path: "report verify",
+            description: "Import reviewed verdicts against current source and question fingerprints",
+            prompts: true,
+            options: review_options(),
+            positionals: [PositionalSpec { name: "file", description: "Verdict JSON file (omit to choose a saved template in a terminal)" }],
+            examples: ["argus report verify verdicts.json", "argus report verify verdicts.json --base HEAD --json"],
+        },
+    ]
+}
+
+/// The commands that write the configuration of a project.
+priv fn project_commands() -> Vec<CommandSpec> {
+    [
+        CommandSpec {
+            path: "init",
+            description: "Create an Argus project config",
+            tier: .Advanced,
+            options: [
+                text_option("config", "Where to create config.json"),
+                text_option("root", "Project to review (defaults to current directory)"),
+                OptionSpec { name: "preset", kind: .Text, default: "naming", description: "naming or all" },
+            ],
+            examples: ["argus init", "argus init --root ../game --config ../game-review/config.json --preset all"],
+        },
+        CommandSpec {
+            path: "config",
+            description: "Print the effective configuration, or edit it from a menu in a terminal",
+            tier: .Advanced,
+            prompts: true,
+            options: [text_option("config", EDITED_CONFIG_TEXT)],
+            examples: ["argus config", "argus config --json", "argus config set maxQuestions 16"],
+        },
+        CommandSpec {
+            path: "config preset",
+            description: "Add built-in review presets without overwriting customised questions",
+            json: false,
+            prompts: true,
+            options: [text_option("config", EDITED_CONFIG_TEXT)],
+            positionals: [
+                PositionalSpec { name: "names", variadic: true, description: "${joined(PRESET_NAMES, ", ")} or all (omit to choose in a terminal)" },
+            ],
+            examples: ["argus config preset naming architecture", FOCUSED_PRESETS_COMMAND],
+        },
+        CommandSpec {
+            path: "config question",
+            description: "Add a review question, or edit or remove one by ID",
+            json: false,
+            options: [
+                text_option("config", EDITED_CONFIG_TEXT),
+                text_option("file", "JSON question to add, or a JSON patch of an existing question (minConcernProbability: null disables it)"),
+                OptionSpec { name: "remove", description: "Remove the question; its cached answers are kept" },
+            ],
+            positionals: [
+                PositionalSpec { name: "group", required: true, description: "Target group, for example methods" },
+                PositionalSpec { name: "id", description: "Configured question ID (omit to add a question)" },
+            ],
+            examples: [
+                "argus config question methods --file question.json",
+                "argus config question methods naming-accuracy --file patch.json",
+                "argus config question methods naming-accuracy --remove",
+            ],
+        },
+        CommandSpec {
+            path: "config set",
+            description: "Save one project setting",
+            json: false,
+            options: [text_option("config", EDITED_CONFIG_TEXT)],
+            positionals: [
+                PositionalSpec { name: "key", required: true, description: "root, model, include, exclude, maxQuestions, maxRequestBytes, keepRunReports or keepRequestPayloads" },
+                PositionalSpec { name: "value", required: true, description: "New value; include and exclude take a quoted JSON array" },
+            ],
+            examples: ["argus config set maxQuestions 16", "argus config set include '[\"src/**\"]'"],
+        },
+    ]
+}

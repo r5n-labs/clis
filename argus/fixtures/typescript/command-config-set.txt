@@ -1,0 +1,2352 @@
+=== command-config-set
+$ argus ["init"]
+exit 0
+out:
+Created <dir>/.argus/config.json
+Preview the requests:
+argus run --dry-run --config <dir>/.argus/config.json
+$ argus ["config","set","maxQuestions","16"]
+exit 0
+out:
+Saved <dir>/.argus/config.json
+# .argus/config.json
+{
+  "version": 1,
+  "root": "..",
+  "model": "jev-1.13.0",
+  "include": [
+    "**/*.gd",
+    "**/*.tres",
+    "**/*.tscn",
+    "**/*.po",
+    "**/*.ts",
+    "**/*.tsx",
+    "**/*.mts",
+    "**/*.cts"
+  ],
+  "exclude": [
+    "**/.git/**",
+    "**/.godot/**",
+    "**/.argus/**",
+    "**/addons/**",
+    "**/node_modules/**",
+    "**/dist/**"
+  ],
+  "maxQuestions": 16,
+  "maxRequestBytes": 100000,
+  "keepRunReports": 20,
+  "keepRequestPayloads": false,
+  "questions": {
+    "methods": [
+      {
+        "id": "naming-accuracy",
+        "type": "choice",
+        "instructions": "Evaluate whether the method name makes sense from its local contract: its complete implementation, class purpose, relevant declarations, documentation and inherited interface. Judge semantic accuracy, not naming taste. Permit conventional hooks, deliberate base stubs, interface-compatible overrides and documented development exceptions. A name need not describe every internal detail. Comments explain intent but do not prove behaviour. Missing external implementations, callers or runtime wiring are extraction gaps: choose insufficient_context when essential, never needs_explanation merely because Argus omitted them.",
+        "criteria": {
+          "matches": "The name accurately conveys the primary behaviour or return value in its class context. It need not list every implementation detail or guard.",
+          "too_vague": "The name is compatible with the behaviour but fails to communicate its specific purpose, even with its class context. No concrete contradiction is present.",
+          "misleading": "The implementation materially contradicts the behaviour, return value, or side-effect expectations conveyed by the name.",
+          "insufficient_context": "The supplied source does not establish enough of the behaviour or naming contract to judge, for example an unresolved external implementation or ambiguous override contract.",
+          "needs_explanation": "Visible code relies on a specific non-obvious precondition or intentional exception to the naming contract that the supplied local documentation and inherited contract do not explain. The name can remain appropriate with a short contract comment. Identify this only from visible evidence, not missing dependencies."
+        },
+        "context": "class",
+        "contextFiles": [],
+        "include": [
+          "**"
+        ],
+        "hasComments": false,
+        "flag": [
+          "misleading",
+          "too_vague",
+          "needs_explanation"
+        ],
+        "minConfidence": 0,
+        "reviewQueues": {
+          "insufficient_context": "context",
+          "needs_explanation": "documentation"
+        }
+      }
+    ],
+    "classes": [],
+    "files": [],
+    "tests": [],
+    "resources": [],
+    "translations": [],
+    "changes": []
+  }
+}
+
+$ argus ["config","set","maxQuestions","0x10"]
+exit 0
+out:
+Saved <dir>/.argus/config.json
+# .argus/config.json
+{
+  "version": 1,
+  "root": "..",
+  "model": "jev-1.13.0",
+  "include": [
+    "**/*.gd",
+    "**/*.tres",
+    "**/*.tscn",
+    "**/*.po",
+    "**/*.ts",
+    "**/*.tsx",
+    "**/*.mts",
+    "**/*.cts"
+  ],
+  "exclude": [
+    "**/.git/**",
+    "**/.godot/**",
+    "**/.argus/**",
+    "**/addons/**",
+    "**/node_modules/**",
+    "**/dist/**"
+  ],
+  "maxQuestions": 16,
+  "maxRequestBytes": 100000,
+  "keepRunReports": 20,
+  "keepRequestPayloads": false,
+  "questions": {
+    "methods": [
+      {
+        "id": "naming-accuracy",
+        "type": "choice",
+        "instructions": "Evaluate whether the method name makes sense from its local contract: its complete implementation, class purpose, relevant declarations, documentation and inherited interface. Judge semantic accuracy, not naming taste. Permit conventional hooks, deliberate base stubs, interface-compatible overrides and documented development exceptions. A name need not describe every internal detail. Comments explain intent but do not prove behaviour. Missing external implementations, callers or runtime wiring are extraction gaps: choose insufficient_context when essential, never needs_explanation merely because Argus omitted them.",
+        "criteria": {
+          "matches": "The name accurately conveys the primary behaviour or return value in its class context. It need not list every implementation detail or guard.",
+          "too_vague": "The name is compatible with the behaviour but fails to communicate its specific purpose, even with its class context. No concrete contradiction is present.",
+          "misleading": "The implementation materially contradicts the behaviour, return value, or side-effect expectations conveyed by the name.",
+          "insufficient_context": "The supplied source does not establish enough of the behaviour or naming contract to judge, for example an unresolved external implementation or ambiguous override contract.",
+          "needs_explanation": "Visible code relies on a specific non-obvious precondition or intentional exception to the naming contract that the supplied local documentation and inherited contract do not explain. The name can remain appropriate with a short contract comment. Identify this only from visible evidence, not missing dependencies."
+        },
+        "context": "class",
+        "contextFiles": [],
+        "include": [
+          "**"
+        ],
+        "hasComments": false,
+        "flag": [
+          "misleading",
+          "too_vague",
+          "needs_explanation"
+        ],
+        "minConfidence": 0,
+        "reviewQueues": {
+          "insufficient_context": "context",
+          "needs_explanation": "documentation"
+        }
+      }
+    ],
+    "classes": [],
+    "files": [],
+    "tests": [],
+    "resources": [],
+    "translations": [],
+    "changes": []
+  }
+}
+
+$ argus ["config","set","maxQuestions"," 7 "]
+exit 0
+out:
+Saved <dir>/.argus/config.json
+# .argus/config.json
+{
+  "version": 1,
+  "root": "..",
+  "model": "jev-1.13.0",
+  "include": [
+    "**/*.gd",
+    "**/*.tres",
+    "**/*.tscn",
+    "**/*.po",
+    "**/*.ts",
+    "**/*.tsx",
+    "**/*.mts",
+    "**/*.cts"
+  ],
+  "exclude": [
+    "**/.git/**",
+    "**/.godot/**",
+    "**/.argus/**",
+    "**/addons/**",
+    "**/node_modules/**",
+    "**/dist/**"
+  ],
+  "maxQuestions": 7,
+  "maxRequestBytes": 100000,
+  "keepRunReports": 20,
+  "keepRequestPayloads": false,
+  "questions": {
+    "methods": [
+      {
+        "id": "naming-accuracy",
+        "type": "choice",
+        "instructions": "Evaluate whether the method name makes sense from its local contract: its complete implementation, class purpose, relevant declarations, documentation and inherited interface. Judge semantic accuracy, not naming taste. Permit conventional hooks, deliberate base stubs, interface-compatible overrides and documented development exceptions. A name need not describe every internal detail. Comments explain intent but do not prove behaviour. Missing external implementations, callers or runtime wiring are extraction gaps: choose insufficient_context when essential, never needs_explanation merely because Argus omitted them.",
+        "criteria": {
+          "matches": "The name accurately conveys the primary behaviour or return value in its class context. It need not list every implementation detail or guard.",
+          "too_vague": "The name is compatible with the behaviour but fails to communicate its specific purpose, even with its class context. No concrete contradiction is present.",
+          "misleading": "The implementation materially contradicts the behaviour, return value, or side-effect expectations conveyed by the name.",
+          "insufficient_context": "The supplied source does not establish enough of the behaviour or naming contract to judge, for example an unresolved external implementation or ambiguous override contract.",
+          "needs_explanation": "Visible code relies on a specific non-obvious precondition or intentional exception to the naming contract that the supplied local documentation and inherited contract do not explain. The name can remain appropriate with a short contract comment. Identify this only from visible evidence, not missing dependencies."
+        },
+        "context": "class",
+        "contextFiles": [],
+        "include": [
+          "**"
+        ],
+        "hasComments": false,
+        "flag": [
+          "misleading",
+          "too_vague",
+          "needs_explanation"
+        ],
+        "minConfidence": 0,
+        "reviewQueues": {
+          "insufficient_context": "context",
+          "needs_explanation": "documentation"
+        }
+      }
+    ],
+    "classes": [],
+    "files": [],
+    "tests": [],
+    "resources": [],
+    "translations": [],
+    "changes": []
+  }
+}
+
+$ argus ["config","set","maxQuestions","1e3"]
+exit 0
+out:
+Saved <dir>/.argus/config.json
+# .argus/config.json
+{
+  "version": 1,
+  "root": "..",
+  "model": "jev-1.13.0",
+  "include": [
+    "**/*.gd",
+    "**/*.tres",
+    "**/*.tscn",
+    "**/*.po",
+    "**/*.ts",
+    "**/*.tsx",
+    "**/*.mts",
+    "**/*.cts"
+  ],
+  "exclude": [
+    "**/.git/**",
+    "**/.godot/**",
+    "**/.argus/**",
+    "**/addons/**",
+    "**/node_modules/**",
+    "**/dist/**"
+  ],
+  "maxQuestions": 1000,
+  "maxRequestBytes": 100000,
+  "keepRunReports": 20,
+  "keepRequestPayloads": false,
+  "questions": {
+    "methods": [
+      {
+        "id": "naming-accuracy",
+        "type": "choice",
+        "instructions": "Evaluate whether the method name makes sense from its local contract: its complete implementation, class purpose, relevant declarations, documentation and inherited interface. Judge semantic accuracy, not naming taste. Permit conventional hooks, deliberate base stubs, interface-compatible overrides and documented development exceptions. A name need not describe every internal detail. Comments explain intent but do not prove behaviour. Missing external implementations, callers or runtime wiring are extraction gaps: choose insufficient_context when essential, never needs_explanation merely because Argus omitted them.",
+        "criteria": {
+          "matches": "The name accurately conveys the primary behaviour or return value in its class context. It need not list every implementation detail or guard.",
+          "too_vague": "The name is compatible with the behaviour but fails to communicate its specific purpose, even with its class context. No concrete contradiction is present.",
+          "misleading": "The implementation materially contradicts the behaviour, return value, or side-effect expectations conveyed by the name.",
+          "insufficient_context": "The supplied source does not establish enough of the behaviour or naming contract to judge, for example an unresolved external implementation or ambiguous override contract.",
+          "needs_explanation": "Visible code relies on a specific non-obvious precondition or intentional exception to the naming contract that the supplied local documentation and inherited contract do not explain. The name can remain appropriate with a short contract comment. Identify this only from visible evidence, not missing dependencies."
+        },
+        "context": "class",
+        "contextFiles": [],
+        "include": [
+          "**"
+        ],
+        "hasComments": false,
+        "flag": [
+          "misleading",
+          "too_vague",
+          "needs_explanation"
+        ],
+        "minConfidence": 0,
+        "reviewQueues": {
+          "insufficient_context": "context",
+          "needs_explanation": "documentation"
+        }
+      }
+    ],
+    "classes": [],
+    "files": [],
+    "tests": [],
+    "resources": [],
+    "translations": [],
+    "changes": []
+  }
+}
+
+$ argus ["config","set","maxRequestBytes","2048"]
+exit 0
+out:
+Saved <dir>/.argus/config.json
+# .argus/config.json
+{
+  "version": 1,
+  "root": "..",
+  "model": "jev-1.13.0",
+  "include": [
+    "**/*.gd",
+    "**/*.tres",
+    "**/*.tscn",
+    "**/*.po",
+    "**/*.ts",
+    "**/*.tsx",
+    "**/*.mts",
+    "**/*.cts"
+  ],
+  "exclude": [
+    "**/.git/**",
+    "**/.godot/**",
+    "**/.argus/**",
+    "**/addons/**",
+    "**/node_modules/**",
+    "**/dist/**"
+  ],
+  "maxQuestions": 1000,
+  "maxRequestBytes": 2048,
+  "keepRunReports": 20,
+  "keepRequestPayloads": false,
+  "questions": {
+    "methods": [
+      {
+        "id": "naming-accuracy",
+        "type": "choice",
+        "instructions": "Evaluate whether the method name makes sense from its local contract: its complete implementation, class purpose, relevant declarations, documentation and inherited interface. Judge semantic accuracy, not naming taste. Permit conventional hooks, deliberate base stubs, interface-compatible overrides and documented development exceptions. A name need not describe every internal detail. Comments explain intent but do not prove behaviour. Missing external implementations, callers or runtime wiring are extraction gaps: choose insufficient_context when essential, never needs_explanation merely because Argus omitted them.",
+        "criteria": {
+          "matches": "The name accurately conveys the primary behaviour or return value in its class context. It need not list every implementation detail or guard.",
+          "too_vague": "The name is compatible with the behaviour but fails to communicate its specific purpose, even with its class context. No concrete contradiction is present.",
+          "misleading": "The implementation materially contradicts the behaviour, return value, or side-effect expectations conveyed by the name.",
+          "insufficient_context": "The supplied source does not establish enough of the behaviour or naming contract to judge, for example an unresolved external implementation or ambiguous override contract.",
+          "needs_explanation": "Visible code relies on a specific non-obvious precondition or intentional exception to the naming contract that the supplied local documentation and inherited contract do not explain. The name can remain appropriate with a short contract comment. Identify this only from visible evidence, not missing dependencies."
+        },
+        "context": "class",
+        "contextFiles": [],
+        "include": [
+          "**"
+        ],
+        "hasComments": false,
+        "flag": [
+          "misleading",
+          "too_vague",
+          "needs_explanation"
+        ],
+        "minConfidence": 0,
+        "reviewQueues": {
+          "insufficient_context": "context",
+          "needs_explanation": "documentation"
+        }
+      }
+    ],
+    "classes": [],
+    "files": [],
+    "tests": [],
+    "resources": [],
+    "translations": [],
+    "changes": []
+  }
+}
+
+$ argus ["config","set","keepRunReports","50"]
+exit 0
+out:
+Saved <dir>/.argus/config.json
+# .argus/config.json
+{
+  "version": 1,
+  "root": "..",
+  "model": "jev-1.13.0",
+  "include": [
+    "**/*.gd",
+    "**/*.tres",
+    "**/*.tscn",
+    "**/*.po",
+    "**/*.ts",
+    "**/*.tsx",
+    "**/*.mts",
+    "**/*.cts"
+  ],
+  "exclude": [
+    "**/.git/**",
+    "**/.godot/**",
+    "**/.argus/**",
+    "**/addons/**",
+    "**/node_modules/**",
+    "**/dist/**"
+  ],
+  "maxQuestions": 1000,
+  "maxRequestBytes": 2048,
+  "keepRunReports": 50,
+  "keepRequestPayloads": false,
+  "questions": {
+    "methods": [
+      {
+        "id": "naming-accuracy",
+        "type": "choice",
+        "instructions": "Evaluate whether the method name makes sense from its local contract: its complete implementation, class purpose, relevant declarations, documentation and inherited interface. Judge semantic accuracy, not naming taste. Permit conventional hooks, deliberate base stubs, interface-compatible overrides and documented development exceptions. A name need not describe every internal detail. Comments explain intent but do not prove behaviour. Missing external implementations, callers or runtime wiring are extraction gaps: choose insufficient_context when essential, never needs_explanation merely because Argus omitted them.",
+        "criteria": {
+          "matches": "The name accurately conveys the primary behaviour or return value in its class context. It need not list every implementation detail or guard.",
+          "too_vague": "The name is compatible with the behaviour but fails to communicate its specific purpose, even with its class context. No concrete contradiction is present.",
+          "misleading": "The implementation materially contradicts the behaviour, return value, or side-effect expectations conveyed by the name.",
+          "insufficient_context": "The supplied source does not establish enough of the behaviour or naming contract to judge, for example an unresolved external implementation or ambiguous override contract.",
+          "needs_explanation": "Visible code relies on a specific non-obvious precondition or intentional exception to the naming contract that the supplied local documentation and inherited contract do not explain. The name can remain appropriate with a short contract comment. Identify this only from visible evidence, not missing dependencies."
+        },
+        "context": "class",
+        "contextFiles": [],
+        "include": [
+          "**"
+        ],
+        "hasComments": false,
+        "flag": [
+          "misleading",
+          "too_vague",
+          "needs_explanation"
+        ],
+        "minConfidence": 0,
+        "reviewQueues": {
+          "insufficient_context": "context",
+          "needs_explanation": "documentation"
+        }
+      }
+    ],
+    "classes": [],
+    "files": [],
+    "tests": [],
+    "resources": [],
+    "translations": [],
+    "changes": []
+  }
+}
+
+$ argus ["config","set","keepRunReports","1000"]
+exit 0
+out:
+Saved <dir>/.argus/config.json
+# .argus/config.json
+{
+  "version": 1,
+  "root": "..",
+  "model": "jev-1.13.0",
+  "include": [
+    "**/*.gd",
+    "**/*.tres",
+    "**/*.tscn",
+    "**/*.po",
+    "**/*.ts",
+    "**/*.tsx",
+    "**/*.mts",
+    "**/*.cts"
+  ],
+  "exclude": [
+    "**/.git/**",
+    "**/.godot/**",
+    "**/.argus/**",
+    "**/addons/**",
+    "**/node_modules/**",
+    "**/dist/**"
+  ],
+  "maxQuestions": 1000,
+  "maxRequestBytes": 2048,
+  "keepRunReports": 1000,
+  "keepRequestPayloads": false,
+  "questions": {
+    "methods": [
+      {
+        "id": "naming-accuracy",
+        "type": "choice",
+        "instructions": "Evaluate whether the method name makes sense from its local contract: its complete implementation, class purpose, relevant declarations, documentation and inherited interface. Judge semantic accuracy, not naming taste. Permit conventional hooks, deliberate base stubs, interface-compatible overrides and documented development exceptions. A name need not describe every internal detail. Comments explain intent but do not prove behaviour. Missing external implementations, callers or runtime wiring are extraction gaps: choose insufficient_context when essential, never needs_explanation merely because Argus omitted them.",
+        "criteria": {
+          "matches": "The name accurately conveys the primary behaviour or return value in its class context. It need not list every implementation detail or guard.",
+          "too_vague": "The name is compatible with the behaviour but fails to communicate its specific purpose, even with its class context. No concrete contradiction is present.",
+          "misleading": "The implementation materially contradicts the behaviour, return value, or side-effect expectations conveyed by the name.",
+          "insufficient_context": "The supplied source does not establish enough of the behaviour or naming contract to judge, for example an unresolved external implementation or ambiguous override contract.",
+          "needs_explanation": "Visible code relies on a specific non-obvious precondition or intentional exception to the naming contract that the supplied local documentation and inherited contract do not explain. The name can remain appropriate with a short contract comment. Identify this only from visible evidence, not missing dependencies."
+        },
+        "context": "class",
+        "contextFiles": [],
+        "include": [
+          "**"
+        ],
+        "hasComments": false,
+        "flag": [
+          "misleading",
+          "too_vague",
+          "needs_explanation"
+        ],
+        "minConfidence": 0,
+        "reviewQueues": {
+          "insufficient_context": "context",
+          "needs_explanation": "documentation"
+        }
+      }
+    ],
+    "classes": [],
+    "files": [],
+    "tests": [],
+    "resources": [],
+    "translations": [],
+    "changes": []
+  }
+}
+
+$ argus ["config","set","keepRequestPayloads","true"]
+exit 0
+out:
+Saved <dir>/.argus/config.json
+# .argus/config.json
+{
+  "version": 1,
+  "root": "..",
+  "model": "jev-1.13.0",
+  "include": [
+    "**/*.gd",
+    "**/*.tres",
+    "**/*.tscn",
+    "**/*.po",
+    "**/*.ts",
+    "**/*.tsx",
+    "**/*.mts",
+    "**/*.cts"
+  ],
+  "exclude": [
+    "**/.git/**",
+    "**/.godot/**",
+    "**/.argus/**",
+    "**/addons/**",
+    "**/node_modules/**",
+    "**/dist/**"
+  ],
+  "maxQuestions": 1000,
+  "maxRequestBytes": 2048,
+  "keepRunReports": 1000,
+  "keepRequestPayloads": true,
+  "questions": {
+    "methods": [
+      {
+        "id": "naming-accuracy",
+        "type": "choice",
+        "instructions": "Evaluate whether the method name makes sense from its local contract: its complete implementation, class purpose, relevant declarations, documentation and inherited interface. Judge semantic accuracy, not naming taste. Permit conventional hooks, deliberate base stubs, interface-compatible overrides and documented development exceptions. A name need not describe every internal detail. Comments explain intent but do not prove behaviour. Missing external implementations, callers or runtime wiring are extraction gaps: choose insufficient_context when essential, never needs_explanation merely because Argus omitted them.",
+        "criteria": {
+          "matches": "The name accurately conveys the primary behaviour or return value in its class context. It need not list every implementation detail or guard.",
+          "too_vague": "The name is compatible with the behaviour but fails to communicate its specific purpose, even with its class context. No concrete contradiction is present.",
+          "misleading": "The implementation materially contradicts the behaviour, return value, or side-effect expectations conveyed by the name.",
+          "insufficient_context": "The supplied source does not establish enough of the behaviour or naming contract to judge, for example an unresolved external implementation or ambiguous override contract.",
+          "needs_explanation": "Visible code relies on a specific non-obvious precondition or intentional exception to the naming contract that the supplied local documentation and inherited contract do not explain. The name can remain appropriate with a short contract comment. Identify this only from visible evidence, not missing dependencies."
+        },
+        "context": "class",
+        "contextFiles": [],
+        "include": [
+          "**"
+        ],
+        "hasComments": false,
+        "flag": [
+          "misleading",
+          "too_vague",
+          "needs_explanation"
+        ],
+        "minConfidence": 0,
+        "reviewQueues": {
+          "insufficient_context": "context",
+          "needs_explanation": "documentation"
+        }
+      }
+    ],
+    "classes": [],
+    "files": [],
+    "tests": [],
+    "resources": [],
+    "translations": [],
+    "changes": []
+  }
+}
+
+$ argus ["config","set","keepRequestPayloads","false"]
+exit 0
+out:
+Saved <dir>/.argus/config.json
+# .argus/config.json
+{
+  "version": 1,
+  "root": "..",
+  "model": "jev-1.13.0",
+  "include": [
+    "**/*.gd",
+    "**/*.tres",
+    "**/*.tscn",
+    "**/*.po",
+    "**/*.ts",
+    "**/*.tsx",
+    "**/*.mts",
+    "**/*.cts"
+  ],
+  "exclude": [
+    "**/.git/**",
+    "**/.godot/**",
+    "**/.argus/**",
+    "**/addons/**",
+    "**/node_modules/**",
+    "**/dist/**"
+  ],
+  "maxQuestions": 1000,
+  "maxRequestBytes": 2048,
+  "keepRunReports": 1000,
+  "keepRequestPayloads": false,
+  "questions": {
+    "methods": [
+      {
+        "id": "naming-accuracy",
+        "type": "choice",
+        "instructions": "Evaluate whether the method name makes sense from its local contract: its complete implementation, class purpose, relevant declarations, documentation and inherited interface. Judge semantic accuracy, not naming taste. Permit conventional hooks, deliberate base stubs, interface-compatible overrides and documented development exceptions. A name need not describe every internal detail. Comments explain intent but do not prove behaviour. Missing external implementations, callers or runtime wiring are extraction gaps: choose insufficient_context when essential, never needs_explanation merely because Argus omitted them.",
+        "criteria": {
+          "matches": "The name accurately conveys the primary behaviour or return value in its class context. It need not list every implementation detail or guard.",
+          "too_vague": "The name is compatible with the behaviour but fails to communicate its specific purpose, even with its class context. No concrete contradiction is present.",
+          "misleading": "The implementation materially contradicts the behaviour, return value, or side-effect expectations conveyed by the name.",
+          "insufficient_context": "The supplied source does not establish enough of the behaviour or naming contract to judge, for example an unresolved external implementation or ambiguous override contract.",
+          "needs_explanation": "Visible code relies on a specific non-obvious precondition or intentional exception to the naming contract that the supplied local documentation and inherited contract do not explain. The name can remain appropriate with a short contract comment. Identify this only from visible evidence, not missing dependencies."
+        },
+        "context": "class",
+        "contextFiles": [],
+        "include": [
+          "**"
+        ],
+        "hasComments": false,
+        "flag": [
+          "misleading",
+          "too_vague",
+          "needs_explanation"
+        ],
+        "minConfidence": 0,
+        "reviewQueues": {
+          "insufficient_context": "context",
+          "needs_explanation": "documentation"
+        }
+      }
+    ],
+    "classes": [],
+    "files": [],
+    "tests": [],
+    "resources": [],
+    "translations": [],
+    "changes": []
+  }
+}
+
+$ argus ["config","set","model","clef"]
+exit 0
+out:
+Saved <dir>/.argus/config.json
+# .argus/config.json
+{
+  "version": 1,
+  "root": "..",
+  "model": "clef",
+  "include": [
+    "**/*.gd",
+    "**/*.tres",
+    "**/*.tscn",
+    "**/*.po",
+    "**/*.ts",
+    "**/*.tsx",
+    "**/*.mts",
+    "**/*.cts"
+  ],
+  "exclude": [
+    "**/.git/**",
+    "**/.godot/**",
+    "**/.argus/**",
+    "**/addons/**",
+    "**/node_modules/**",
+    "**/dist/**"
+  ],
+  "maxQuestions": 1000,
+  "maxRequestBytes": 2048,
+  "keepRunReports": 1000,
+  "keepRequestPayloads": false,
+  "questions": {
+    "methods": [
+      {
+        "id": "naming-accuracy",
+        "type": "choice",
+        "instructions": "Evaluate whether the method name makes sense from its local contract: its complete implementation, class purpose, relevant declarations, documentation and inherited interface. Judge semantic accuracy, not naming taste. Permit conventional hooks, deliberate base stubs, interface-compatible overrides and documented development exceptions. A name need not describe every internal detail. Comments explain intent but do not prove behaviour. Missing external implementations, callers or runtime wiring are extraction gaps: choose insufficient_context when essential, never needs_explanation merely because Argus omitted them.",
+        "criteria": {
+          "matches": "The name accurately conveys the primary behaviour or return value in its class context. It need not list every implementation detail or guard.",
+          "too_vague": "The name is compatible with the behaviour but fails to communicate its specific purpose, even with its class context. No concrete contradiction is present.",
+          "misleading": "The implementation materially contradicts the behaviour, return value, or side-effect expectations conveyed by the name.",
+          "insufficient_context": "The supplied source does not establish enough of the behaviour or naming contract to judge, for example an unresolved external implementation or ambiguous override contract.",
+          "needs_explanation": "Visible code relies on a specific non-obvious precondition or intentional exception to the naming contract that the supplied local documentation and inherited contract do not explain. The name can remain appropriate with a short contract comment. Identify this only from visible evidence, not missing dependencies."
+        },
+        "context": "class",
+        "contextFiles": [],
+        "include": [
+          "**"
+        ],
+        "hasComments": false,
+        "flag": [
+          "misleading",
+          "too_vague",
+          "needs_explanation"
+        ],
+        "minConfidence": 0,
+        "reviewQueues": {
+          "insufficient_context": "context",
+          "needs_explanation": "documentation"
+        }
+      }
+    ],
+    "classes": [],
+    "files": [],
+    "tests": [],
+    "resources": [],
+    "translations": [],
+    "changes": []
+  }
+}
+
+$ argus ["config","set","model","jev-custom"]
+exit 0
+out:
+Saved <dir>/.argus/config.json
+# .argus/config.json
+{
+  "version": 1,
+  "root": "..",
+  "model": "jev-custom",
+  "include": [
+    "**/*.gd",
+    "**/*.tres",
+    "**/*.tscn",
+    "**/*.po",
+    "**/*.ts",
+    "**/*.tsx",
+    "**/*.mts",
+    "**/*.cts"
+  ],
+  "exclude": [
+    "**/.git/**",
+    "**/.godot/**",
+    "**/.argus/**",
+    "**/addons/**",
+    "**/node_modules/**",
+    "**/dist/**"
+  ],
+  "maxQuestions": 1000,
+  "maxRequestBytes": 2048,
+  "keepRunReports": 1000,
+  "keepRequestPayloads": false,
+  "questions": {
+    "methods": [
+      {
+        "id": "naming-accuracy",
+        "type": "choice",
+        "instructions": "Evaluate whether the method name makes sense from its local contract: its complete implementation, class purpose, relevant declarations, documentation and inherited interface. Judge semantic accuracy, not naming taste. Permit conventional hooks, deliberate base stubs, interface-compatible overrides and documented development exceptions. A name need not describe every internal detail. Comments explain intent but do not prove behaviour. Missing external implementations, callers or runtime wiring are extraction gaps: choose insufficient_context when essential, never needs_explanation merely because Argus omitted them.",
+        "criteria": {
+          "matches": "The name accurately conveys the primary behaviour or return value in its class context. It need not list every implementation detail or guard.",
+          "too_vague": "The name is compatible with the behaviour but fails to communicate its specific purpose, even with its class context. No concrete contradiction is present.",
+          "misleading": "The implementation materially contradicts the behaviour, return value, or side-effect expectations conveyed by the name.",
+          "insufficient_context": "The supplied source does not establish enough of the behaviour or naming contract to judge, for example an unresolved external implementation or ambiguous override contract.",
+          "needs_explanation": "Visible code relies on a specific non-obvious precondition or intentional exception to the naming contract that the supplied local documentation and inherited contract do not explain. The name can remain appropriate with a short contract comment. Identify this only from visible evidence, not missing dependencies."
+        },
+        "context": "class",
+        "contextFiles": [],
+        "include": [
+          "**"
+        ],
+        "hasComments": false,
+        "flag": [
+          "misleading",
+          "too_vague",
+          "needs_explanation"
+        ],
+        "minConfidence": 0,
+        "reviewQueues": {
+          "insufficient_context": "context",
+          "needs_explanation": "documentation"
+        }
+      }
+    ],
+    "classes": [],
+    "files": [],
+    "tests": [],
+    "resources": [],
+    "translations": [],
+    "changes": []
+  }
+}
+
+$ argus ["config","set","model","größe \"x\""]
+exit 0
+out:
+Saved <dir>/.argus/config.json
+# .argus/config.json
+{
+  "version": 1,
+  "root": "..",
+  "model": "größe \"x\"",
+  "include": [
+    "**/*.gd",
+    "**/*.tres",
+    "**/*.tscn",
+    "**/*.po",
+    "**/*.ts",
+    "**/*.tsx",
+    "**/*.mts",
+    "**/*.cts"
+  ],
+  "exclude": [
+    "**/.git/**",
+    "**/.godot/**",
+    "**/.argus/**",
+    "**/addons/**",
+    "**/node_modules/**",
+    "**/dist/**"
+  ],
+  "maxQuestions": 1000,
+  "maxRequestBytes": 2048,
+  "keepRunReports": 1000,
+  "keepRequestPayloads": false,
+  "questions": {
+    "methods": [
+      {
+        "id": "naming-accuracy",
+        "type": "choice",
+        "instructions": "Evaluate whether the method name makes sense from its local contract: its complete implementation, class purpose, relevant declarations, documentation and inherited interface. Judge semantic accuracy, not naming taste. Permit conventional hooks, deliberate base stubs, interface-compatible overrides and documented development exceptions. A name need not describe every internal detail. Comments explain intent but do not prove behaviour. Missing external implementations, callers or runtime wiring are extraction gaps: choose insufficient_context when essential, never needs_explanation merely because Argus omitted them.",
+        "criteria": {
+          "matches": "The name accurately conveys the primary behaviour or return value in its class context. It need not list every implementation detail or guard.",
+          "too_vague": "The name is compatible with the behaviour but fails to communicate its specific purpose, even with its class context. No concrete contradiction is present.",
+          "misleading": "The implementation materially contradicts the behaviour, return value, or side-effect expectations conveyed by the name.",
+          "insufficient_context": "The supplied source does not establish enough of the behaviour or naming contract to judge, for example an unresolved external implementation or ambiguous override contract.",
+          "needs_explanation": "Visible code relies on a specific non-obvious precondition or intentional exception to the naming contract that the supplied local documentation and inherited contract do not explain. The name can remain appropriate with a short contract comment. Identify this only from visible evidence, not missing dependencies."
+        },
+        "context": "class",
+        "contextFiles": [],
+        "include": [
+          "**"
+        ],
+        "hasComments": false,
+        "flag": [
+          "misleading",
+          "too_vague",
+          "needs_explanation"
+        ],
+        "minConfidence": 0,
+        "reviewQueues": {
+          "insufficient_context": "context",
+          "needs_explanation": "documentation"
+        }
+      }
+    ],
+    "classes": [],
+    "files": [],
+    "tests": [],
+    "resources": [],
+    "translations": [],
+    "changes": []
+  }
+}
+
+$ argus ["config","set","include","[\"**/{one,two}.gd\"]"]
+exit 0
+out:
+Saved <dir>/.argus/config.json
+# .argus/config.json
+{
+  "version": 1,
+  "root": "..",
+  "model": "größe \"x\"",
+  "include": [
+    "**/{one,two}.gd"
+  ],
+  "exclude": [
+    "**/.git/**",
+    "**/.godot/**",
+    "**/.argus/**",
+    "**/addons/**",
+    "**/node_modules/**",
+    "**/dist/**"
+  ],
+  "maxQuestions": 1000,
+  "maxRequestBytes": 2048,
+  "keepRunReports": 1000,
+  "keepRequestPayloads": false,
+  "questions": {
+    "methods": [
+      {
+        "id": "naming-accuracy",
+        "type": "choice",
+        "instructions": "Evaluate whether the method name makes sense from its local contract: its complete implementation, class purpose, relevant declarations, documentation and inherited interface. Judge semantic accuracy, not naming taste. Permit conventional hooks, deliberate base stubs, interface-compatible overrides and documented development exceptions. A name need not describe every internal detail. Comments explain intent but do not prove behaviour. Missing external implementations, callers or runtime wiring are extraction gaps: choose insufficient_context when essential, never needs_explanation merely because Argus omitted them.",
+        "criteria": {
+          "matches": "The name accurately conveys the primary behaviour or return value in its class context. It need not list every implementation detail or guard.",
+          "too_vague": "The name is compatible with the behaviour but fails to communicate its specific purpose, even with its class context. No concrete contradiction is present.",
+          "misleading": "The implementation materially contradicts the behaviour, return value, or side-effect expectations conveyed by the name.",
+          "insufficient_context": "The supplied source does not establish enough of the behaviour or naming contract to judge, for example an unresolved external implementation or ambiguous override contract.",
+          "needs_explanation": "Visible code relies on a specific non-obvious precondition or intentional exception to the naming contract that the supplied local documentation and inherited contract do not explain. The name can remain appropriate with a short contract comment. Identify this only from visible evidence, not missing dependencies."
+        },
+        "context": "class",
+        "contextFiles": [],
+        "include": [
+          "**"
+        ],
+        "hasComments": false,
+        "flag": [
+          "misleading",
+          "too_vague",
+          "needs_explanation"
+        ],
+        "minConfidence": 0,
+        "reviewQueues": {
+          "insufficient_context": "context",
+          "needs_explanation": "documentation"
+        }
+      }
+    ],
+    "classes": [],
+    "files": [],
+    "tests": [],
+    "resources": [],
+    "translations": [],
+    "changes": []
+  }
+}
+
+$ argus ["config","set","include"," [ \"a\" , \"a\" ] "]
+exit 0
+out:
+Saved <dir>/.argus/config.json
+# .argus/config.json
+{
+  "version": 1,
+  "root": "..",
+  "model": "größe \"x\"",
+  "include": [
+    "a",
+    "a"
+  ],
+  "exclude": [
+    "**/.git/**",
+    "**/.godot/**",
+    "**/.argus/**",
+    "**/addons/**",
+    "**/node_modules/**",
+    "**/dist/**"
+  ],
+  "maxQuestions": 1000,
+  "maxRequestBytes": 2048,
+  "keepRunReports": 1000,
+  "keepRequestPayloads": false,
+  "questions": {
+    "methods": [
+      {
+        "id": "naming-accuracy",
+        "type": "choice",
+        "instructions": "Evaluate whether the method name makes sense from its local contract: its complete implementation, class purpose, relevant declarations, documentation and inherited interface. Judge semantic accuracy, not naming taste. Permit conventional hooks, deliberate base stubs, interface-compatible overrides and documented development exceptions. A name need not describe every internal detail. Comments explain intent but do not prove behaviour. Missing external implementations, callers or runtime wiring are extraction gaps: choose insufficient_context when essential, never needs_explanation merely because Argus omitted them.",
+        "criteria": {
+          "matches": "The name accurately conveys the primary behaviour or return value in its class context. It need not list every implementation detail or guard.",
+          "too_vague": "The name is compatible with the behaviour but fails to communicate its specific purpose, even with its class context. No concrete contradiction is present.",
+          "misleading": "The implementation materially contradicts the behaviour, return value, or side-effect expectations conveyed by the name.",
+          "insufficient_context": "The supplied source does not establish enough of the behaviour or naming contract to judge, for example an unresolved external implementation or ambiguous override contract.",
+          "needs_explanation": "Visible code relies on a specific non-obvious precondition or intentional exception to the naming contract that the supplied local documentation and inherited contract do not explain. The name can remain appropriate with a short contract comment. Identify this only from visible evidence, not missing dependencies."
+        },
+        "context": "class",
+        "contextFiles": [],
+        "include": [
+          "**"
+        ],
+        "hasComments": false,
+        "flag": [
+          "misleading",
+          "too_vague",
+          "needs_explanation"
+        ],
+        "minConfidence": 0,
+        "reviewQueues": {
+          "insufficient_context": "context",
+          "needs_explanation": "documentation"
+        }
+      }
+    ],
+    "classes": [],
+    "files": [],
+    "tests": [],
+    "resources": [],
+    "translations": [],
+    "changes": []
+  }
+}
+
+$ argus ["config","set","exclude","[]"]
+exit 0
+out:
+Saved <dir>/.argus/config.json
+# .argus/config.json
+{
+  "version": 1,
+  "root": "..",
+  "model": "größe \"x\"",
+  "include": [
+    "a",
+    "a"
+  ],
+  "exclude": [],
+  "maxQuestions": 1000,
+  "maxRequestBytes": 2048,
+  "keepRunReports": 1000,
+  "keepRequestPayloads": false,
+  "questions": {
+    "methods": [
+      {
+        "id": "naming-accuracy",
+        "type": "choice",
+        "instructions": "Evaluate whether the method name makes sense from its local contract: its complete implementation, class purpose, relevant declarations, documentation and inherited interface. Judge semantic accuracy, not naming taste. Permit conventional hooks, deliberate base stubs, interface-compatible overrides and documented development exceptions. A name need not describe every internal detail. Comments explain intent but do not prove behaviour. Missing external implementations, callers or runtime wiring are extraction gaps: choose insufficient_context when essential, never needs_explanation merely because Argus omitted them.",
+        "criteria": {
+          "matches": "The name accurately conveys the primary behaviour or return value in its class context. It need not list every implementation detail or guard.",
+          "too_vague": "The name is compatible with the behaviour but fails to communicate its specific purpose, even with its class context. No concrete contradiction is present.",
+          "misleading": "The implementation materially contradicts the behaviour, return value, or side-effect expectations conveyed by the name.",
+          "insufficient_context": "The supplied source does not establish enough of the behaviour or naming contract to judge, for example an unresolved external implementation or ambiguous override contract.",
+          "needs_explanation": "Visible code relies on a specific non-obvious precondition or intentional exception to the naming contract that the supplied local documentation and inherited contract do not explain. The name can remain appropriate with a short contract comment. Identify this only from visible evidence, not missing dependencies."
+        },
+        "context": "class",
+        "contextFiles": [],
+        "include": [
+          "**"
+        ],
+        "hasComments": false,
+        "flag": [
+          "misleading",
+          "too_vague",
+          "needs_explanation"
+        ],
+        "minConfidence": 0,
+        "reviewQueues": {
+          "insufficient_context": "context",
+          "needs_explanation": "documentation"
+        }
+      }
+    ],
+    "classes": [],
+    "files": [],
+    "tests": [],
+    "resources": [],
+    "translations": [],
+    "changes": []
+  }
+}
+
+$ argus ["config","set","exclude","[\"b/**\"]"]
+exit 0
+out:
+Saved <dir>/.argus/config.json
+# .argus/config.json
+{
+  "version": 1,
+  "root": "..",
+  "model": "größe \"x\"",
+  "include": [
+    "a",
+    "a"
+  ],
+  "exclude": [
+    "b/**"
+  ],
+  "maxQuestions": 1000,
+  "maxRequestBytes": 2048,
+  "keepRunReports": 1000,
+  "keepRequestPayloads": false,
+  "questions": {
+    "methods": [
+      {
+        "id": "naming-accuracy",
+        "type": "choice",
+        "instructions": "Evaluate whether the method name makes sense from its local contract: its complete implementation, class purpose, relevant declarations, documentation and inherited interface. Judge semantic accuracy, not naming taste. Permit conventional hooks, deliberate base stubs, interface-compatible overrides and documented development exceptions. A name need not describe every internal detail. Comments explain intent but do not prove behaviour. Missing external implementations, callers or runtime wiring are extraction gaps: choose insufficient_context when essential, never needs_explanation merely because Argus omitted them.",
+        "criteria": {
+          "matches": "The name accurately conveys the primary behaviour or return value in its class context. It need not list every implementation detail or guard.",
+          "too_vague": "The name is compatible with the behaviour but fails to communicate its specific purpose, even with its class context. No concrete contradiction is present.",
+          "misleading": "The implementation materially contradicts the behaviour, return value, or side-effect expectations conveyed by the name.",
+          "insufficient_context": "The supplied source does not establish enough of the behaviour or naming contract to judge, for example an unresolved external implementation or ambiguous override contract.",
+          "needs_explanation": "Visible code relies on a specific non-obvious precondition or intentional exception to the naming contract that the supplied local documentation and inherited contract do not explain. The name can remain appropriate with a short contract comment. Identify this only from visible evidence, not missing dependencies."
+        },
+        "context": "class",
+        "contextFiles": [],
+        "include": [
+          "**"
+        ],
+        "hasComments": false,
+        "flag": [
+          "misleading",
+          "too_vague",
+          "needs_explanation"
+        ],
+        "minConfidence": 0,
+        "reviewQueues": {
+          "insufficient_context": "context",
+          "needs_explanation": "documentation"
+        }
+      }
+    ],
+    "classes": [],
+    "files": [],
+    "tests": [],
+    "resources": [],
+    "translations": [],
+    "changes": []
+  }
+}
+
+$ argus ["config","set","root","../project"]
+exit 0
+out:
+Saved <dir>/.argus/config.json
+# .argus/config.json
+{
+  "version": 1,
+  "root": "../project",
+  "model": "größe \"x\"",
+  "include": [
+    "a",
+    "a"
+  ],
+  "exclude": [
+    "b/**"
+  ],
+  "maxQuestions": 1000,
+  "maxRequestBytes": 2048,
+  "keepRunReports": 1000,
+  "keepRequestPayloads": false,
+  "questions": {
+    "methods": [
+      {
+        "id": "naming-accuracy",
+        "type": "choice",
+        "instructions": "Evaluate whether the method name makes sense from its local contract: its complete implementation, class purpose, relevant declarations, documentation and inherited interface. Judge semantic accuracy, not naming taste. Permit conventional hooks, deliberate base stubs, interface-compatible overrides and documented development exceptions. A name need not describe every internal detail. Comments explain intent but do not prove behaviour. Missing external implementations, callers or runtime wiring are extraction gaps: choose insufficient_context when essential, never needs_explanation merely because Argus omitted them.",
+        "criteria": {
+          "matches": "The name accurately conveys the primary behaviour or return value in its class context. It need not list every implementation detail or guard.",
+          "too_vague": "The name is compatible with the behaviour but fails to communicate its specific purpose, even with its class context. No concrete contradiction is present.",
+          "misleading": "The implementation materially contradicts the behaviour, return value, or side-effect expectations conveyed by the name.",
+          "insufficient_context": "The supplied source does not establish enough of the behaviour or naming contract to judge, for example an unresolved external implementation or ambiguous override contract.",
+          "needs_explanation": "Visible code relies on a specific non-obvious precondition or intentional exception to the naming contract that the supplied local documentation and inherited contract do not explain. The name can remain appropriate with a short contract comment. Identify this only from visible evidence, not missing dependencies."
+        },
+        "context": "class",
+        "contextFiles": [],
+        "include": [
+          "**"
+        ],
+        "hasComments": false,
+        "flag": [
+          "misleading",
+          "too_vague",
+          "needs_explanation"
+        ],
+        "minConfidence": 0,
+        "reviewQueues": {
+          "insufficient_context": "context",
+          "needs_explanation": "documentation"
+        }
+      }
+    ],
+    "classes": [],
+    "files": [],
+    "tests": [],
+    "resources": [],
+    "translations": [],
+    "changes": []
+  }
+}
+
+$ argus ["config","set","root","<dir>"]
+exit 0
+out:
+Saved <dir>/.argus/config.json
+# .argus/config.json
+{
+  "version": 1,
+  "root": "<dir>",
+  "model": "größe \"x\"",
+  "include": [
+    "a",
+    "a"
+  ],
+  "exclude": [
+    "b/**"
+  ],
+  "maxQuestions": 1000,
+  "maxRequestBytes": 2048,
+  "keepRunReports": 1000,
+  "keepRequestPayloads": false,
+  "questions": {
+    "methods": [
+      {
+        "id": "naming-accuracy",
+        "type": "choice",
+        "instructions": "Evaluate whether the method name makes sense from its local contract: its complete implementation, class purpose, relevant declarations, documentation and inherited interface. Judge semantic accuracy, not naming taste. Permit conventional hooks, deliberate base stubs, interface-compatible overrides and documented development exceptions. A name need not describe every internal detail. Comments explain intent but do not prove behaviour. Missing external implementations, callers or runtime wiring are extraction gaps: choose insufficient_context when essential, never needs_explanation merely because Argus omitted them.",
+        "criteria": {
+          "matches": "The name accurately conveys the primary behaviour or return value in its class context. It need not list every implementation detail or guard.",
+          "too_vague": "The name is compatible with the behaviour but fails to communicate its specific purpose, even with its class context. No concrete contradiction is present.",
+          "misleading": "The implementation materially contradicts the behaviour, return value, or side-effect expectations conveyed by the name.",
+          "insufficient_context": "The supplied source does not establish enough of the behaviour or naming contract to judge, for example an unresolved external implementation or ambiguous override contract.",
+          "needs_explanation": "Visible code relies on a specific non-obvious precondition or intentional exception to the naming contract that the supplied local documentation and inherited contract do not explain. The name can remain appropriate with a short contract comment. Identify this only from visible evidence, not missing dependencies."
+        },
+        "context": "class",
+        "contextFiles": [],
+        "include": [
+          "**"
+        ],
+        "hasComments": false,
+        "flag": [
+          "misleading",
+          "too_vague",
+          "needs_explanation"
+        ],
+        "minConfidence": 0,
+        "reviewQueues": {
+          "insufficient_context": "context",
+          "needs_explanation": "documentation"
+        }
+      }
+    ],
+    "classes": [],
+    "files": [],
+    "tests": [],
+    "resources": [],
+    "translations": [],
+    "changes": []
+  }
+}
+
+$ argus ["config","set","root",".."]
+exit 0
+out:
+Saved <dir>/.argus/config.json
+# .argus/config.json
+{
+  "version": 1,
+  "root": "..",
+  "model": "größe \"x\"",
+  "include": [
+    "a",
+    "a"
+  ],
+  "exclude": [
+    "b/**"
+  ],
+  "maxQuestions": 1000,
+  "maxRequestBytes": 2048,
+  "keepRunReports": 1000,
+  "keepRequestPayloads": false,
+  "questions": {
+    "methods": [
+      {
+        "id": "naming-accuracy",
+        "type": "choice",
+        "instructions": "Evaluate whether the method name makes sense from its local contract: its complete implementation, class purpose, relevant declarations, documentation and inherited interface. Judge semantic accuracy, not naming taste. Permit conventional hooks, deliberate base stubs, interface-compatible overrides and documented development exceptions. A name need not describe every internal detail. Comments explain intent but do not prove behaviour. Missing external implementations, callers or runtime wiring are extraction gaps: choose insufficient_context when essential, never needs_explanation merely because Argus omitted them.",
+        "criteria": {
+          "matches": "The name accurately conveys the primary behaviour or return value in its class context. It need not list every implementation detail or guard.",
+          "too_vague": "The name is compatible with the behaviour but fails to communicate its specific purpose, even with its class context. No concrete contradiction is present.",
+          "misleading": "The implementation materially contradicts the behaviour, return value, or side-effect expectations conveyed by the name.",
+          "insufficient_context": "The supplied source does not establish enough of the behaviour or naming contract to judge, for example an unresolved external implementation or ambiguous override contract.",
+          "needs_explanation": "Visible code relies on a specific non-obvious precondition or intentional exception to the naming contract that the supplied local documentation and inherited contract do not explain. The name can remain appropriate with a short contract comment. Identify this only from visible evidence, not missing dependencies."
+        },
+        "context": "class",
+        "contextFiles": [],
+        "include": [
+          "**"
+        ],
+        "hasComments": false,
+        "flag": [
+          "misleading",
+          "too_vague",
+          "needs_explanation"
+        ],
+        "minConfidence": 0,
+        "reviewQueues": {
+          "insufficient_context": "context",
+          "needs_explanation": "documentation"
+        }
+      }
+    ],
+    "classes": [],
+    "files": [],
+    "tests": [],
+    "resources": [],
+    "translations": [],
+    "changes": []
+  }
+}
+
+$ argus ["config","set","maxQuestions","9"]
+exit 1
+err:
+Invalid Argus config: <dir>/.argus/config.json
+Fix the field named below
+caused by: Unknown config field: extra
+# .argus/config.json
+{"$schema":"./schema.json","version":1,"root":"..","extra":{"b":1,"a":[2]},"questions":{}}
+$ argus ["init"]
+exit 0
+out:
+Created <dir>/.argus/config.json
+Preview the requests:
+argus run --dry-run --config <dir>/.argus/config.json
+$ argus ["config","set","maxQuestions","0"]
+exit 1
+err:
+maxQuestions: Expected a positive integer
+$ argus ["config","--json","set","maxQuestions","0"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "argus config set does not support --json",
+    "hint": "Run \"argus config set --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+argus config set does not support --json
+Run "argus config set --help" for usage.
+$ argus ["config","set","maxQuestions","-1"]
+exit 2
+err:
+Unknown option: -1
+Run "argus config set --help" for usage.
+$ argus ["config","--json","set","maxQuestions","-1"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown option: -1",
+    "hint": "Run \"argus config set --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+Unknown option: -1
+Run "argus config set --help" for usage.
+$ argus ["config","set","maxQuestions","1.5"]
+exit 1
+err:
+maxQuestions: Expected a positive integer
+$ argus ["config","--json","set","maxQuestions","1.5"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "argus config set does not support --json",
+    "hint": "Run \"argus config set --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+argus config set does not support --json
+Run "argus config set --help" for usage.
+$ argus ["config","set","maxQuestions","NaN"]
+exit 1
+err:
+maxQuestions: Expected a positive integer
+$ argus ["config","--json","set","maxQuestions","NaN"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "argus config set does not support --json",
+    "hint": "Run \"argus config set --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+argus config set does not support --json
+Run "argus config set --help" for usage.
+$ argus ["config","set","maxQuestions","zero"]
+exit 1
+err:
+maxQuestions: Expected a positive integer
+$ argus ["config","--json","set","maxQuestions","zero"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "argus config set does not support --json",
+    "hint": "Run \"argus config set --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+argus config set does not support --json
+Run "argus config set --help" for usage.
+$ argus ["config","set","maxQuestions",""]
+exit 2
+err:
+Missing required argument: <value>
+Run "argus config set --help" for usage.
+$ argus ["config","--json","set","maxQuestions",""]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "argus config set does not support --json",
+    "hint": "Run \"argus config set --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+argus config set does not support --json
+Run "argus config set --help" for usage.
+$ argus ["config","set","maxQuestions"," "]
+exit 1
+err:
+maxQuestions: Expected a positive integer
+$ argus ["config","--json","set","maxQuestions"," "]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "argus config set does not support --json",
+    "hint": "Run \"argus config set --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+argus config set does not support --json
+Run "argus config set --help" for usage.
+$ argus ["config","set","maxQuestions","9007199254740992"]
+exit 1
+err:
+maxQuestions: Expected a positive integer
+$ argus ["config","--json","set","maxQuestions","9007199254740992"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "argus config set does not support --json",
+    "hint": "Run \"argus config set --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+argus config set does not support --json
+Run "argus config set --help" for usage.
+$ argus ["config","set","maxQuestions","1e400"]
+exit 1
+err:
+maxQuestions: Expected a positive integer
+$ argus ["config","--json","set","maxQuestions","1e400"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "argus config set does not support --json",
+    "hint": "Run \"argus config set --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+argus config set does not support --json
+Run "argus config set --help" for usage.
+$ argus ["config","set","maxQuestions","1_000"]
+exit 1
+err:
+maxQuestions: Expected a positive integer
+$ argus ["config","--json","set","maxQuestions","1_000"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "argus config set does not support --json",
+    "hint": "Run \"argus config set --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+argus config set does not support --json
+Run "argus config set --help" for usage.
+$ argus ["config","set","maxRequestBytes","x"]
+exit 1
+err:
+maxRequestBytes: Expected a positive integer
+$ argus ["config","--json","set","maxRequestBytes","x"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "argus config set does not support --json",
+    "hint": "Run \"argus config set --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+argus config set does not support --json
+Run "argus config set --help" for usage.
+$ argus ["config","set","maxRequestBytes","0"]
+exit 1
+err:
+maxRequestBytes: Expected a positive integer
+$ argus ["config","--json","set","maxRequestBytes","0"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "argus config set does not support --json",
+    "hint": "Run \"argus config set --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+argus config set does not support --json
+Run "argus config set --help" for usage.
+$ argus ["config","set","keepRunReports","0"]
+exit 1
+err:
+keepRunReports must be an integer between 1 and 1000
+$ argus ["config","--json","set","keepRunReports","0"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "argus config set does not support --json",
+    "hint": "Run \"argus config set --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+argus config set does not support --json
+Run "argus config set --help" for usage.
+$ argus ["config","set","keepRunReports","1001"]
+exit 1
+err:
+keepRunReports must be an integer between 1 and 1000
+$ argus ["config","--json","set","keepRunReports","1001"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "argus config set does not support --json",
+    "hint": "Run \"argus config set --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+argus config set does not support --json
+Run "argus config set --help" for usage.
+$ argus ["config","set","keepRunReports","2.5"]
+exit 1
+err:
+keepRunReports must be an integer between 1 and 1000
+$ argus ["config","--json","set","keepRunReports","2.5"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "argus config set does not support --json",
+    "hint": "Run \"argus config set --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+argus config set does not support --json
+Run "argus config set --help" for usage.
+$ argus ["config","set","keepRunReports","x"]
+exit 1
+err:
+keepRunReports must be an integer between 1 and 1000
+$ argus ["config","--json","set","keepRunReports","x"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "argus config set does not support --json",
+    "hint": "Run \"argus config set --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+argus config set does not support --json
+Run "argus config set --help" for usage.
+$ argus ["config","set","keepRunReports",""]
+exit 2
+err:
+Missing required argument: <value>
+Run "argus config set --help" for usage.
+$ argus ["config","--json","set","keepRunReports",""]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "argus config set does not support --json",
+    "hint": "Run \"argus config set --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+argus config set does not support --json
+Run "argus config set --help" for usage.
+$ argus ["config","set","keepRequestPayloads","yes"]
+exit 1
+err:
+keepRequestPayloads must be true or false
+Example: argus config set keepRequestPayloads true
+$ argus ["config","--json","set","keepRequestPayloads","yes"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "argus config set does not support --json",
+    "hint": "Run \"argus config set --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+argus config set does not support --json
+Run "argus config set --help" for usage.
+$ argus ["config","set","keepRequestPayloads","TRUE"]
+exit 1
+err:
+keepRequestPayloads must be true or false
+Example: argus config set keepRequestPayloads true
+$ argus ["config","--json","set","keepRequestPayloads","TRUE"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "argus config set does not support --json",
+    "hint": "Run \"argus config set --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+argus config set does not support --json
+Run "argus config set --help" for usage.
+$ argus ["config","set","keepRequestPayloads",""]
+exit 2
+err:
+Missing required argument: <value>
+Run "argus config set --help" for usage.
+$ argus ["config","--json","set","keepRequestPayloads",""]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "argus config set does not support --json",
+    "hint": "Run \"argus config set --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+argus config set does not support --json
+Run "argus config set --help" for usage.
+$ argus ["config","set","include","not-json"]
+exit 1
+err:
+include must be a JSON array of glob patterns
+Example: argus config set include '["src/**"]'
+caused by: <not JSON>
+$ argus ["config","--json","set","include","not-json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "argus config set does not support --json",
+    "hint": "Run \"argus config set --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+argus config set does not support --json
+Run "argus config set --help" for usage.
+$ argus ["config","set","include",""]
+exit 2
+err:
+Missing required argument: <value>
+Run "argus config set --help" for usage.
+$ argus ["config","--json","set","include",""]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "argus config set does not support --json",
+    "hint": "Run \"argus config set --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+argus config set does not support --json
+Run "argus config set --help" for usage.
+$ argus ["config","set","include","{}"]
+exit 1
+err:
+Invalid configuration change
+Check the field types named below
+caused by: include: Expected an array of strings
+$ argus ["config","--json","set","include","{}"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "argus config set does not support --json",
+    "hint": "Run \"argus config set --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+argus config set does not support --json
+Run "argus config set --help" for usage.
+$ argus ["config","set","include","[\"src/**\", 1]"]
+exit 1
+err:
+Invalid configuration change
+Check the field types named below
+caused by: include: Expected a non-empty string
+$ argus ["config","--json","set","include","[\"src/**\", 1]"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "argus config set does not support --json",
+    "hint": "Run \"argus config set --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+argus config set does not support --json
+Run "argus config set --help" for usage.
+$ argus ["config","set","include","[\"\"]"]
+exit 1
+err:
+Invalid configuration change
+Check the field types named below
+caused by: include: Expected a non-empty string
+$ argus ["config","--json","set","include","[\"\"]"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "argus config set does not support --json",
+    "hint": "Run \"argus config set --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+argus config set does not support --json
+Run "argus config set --help" for usage.
+$ argus ["config","set","exclude","[1]"]
+exit 1
+err:
+Invalid configuration change
+Check the field types named below
+caused by: exclude: Expected a non-empty string
+$ argus ["config","--json","set","exclude","[1]"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "argus config set does not support --json",
+    "hint": "Run \"argus config set --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+argus config set does not support --json
+Run "argus config set --help" for usage.
+$ argus ["config","set","exclude","null"]
+exit 1
+err:
+Invalid configuration change
+Check the field types named below
+caused by: config.exclude cannot be null
+$ argus ["config","--json","set","exclude","null"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "argus config set does not support --json",
+    "hint": "Run \"argus config set --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+argus config set does not support --json
+Run "argus config set --help" for usage.
+$ argus ["config","set","exclude","[\"a\""]
+exit 1
+err:
+exclude must be a JSON array of glob patterns
+Example: argus config set exclude '["src/**"]'
+caused by: <not JSON>
+$ argus ["config","--json","set","exclude","[\"a\""]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "argus config set does not support --json",
+    "hint": "Run \"argus config set --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+argus config set does not support --json
+Run "argus config set --help" for usage.
+$ argus ["config","set","root","missing"]
+exit 1
+err:
+Project root must be an existing directory: <dir>/.argus/missing
+Use a root relative to the configuration file
+caused by: <system>
+$ argus ["config","--json","set","root","missing"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "argus config set does not support --json",
+    "hint": "Run \"argus config set --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+argus config set does not support --json
+Run "argus config set --help" for usage.
+$ argus ["config","set","root","../missing"]
+exit 1
+err:
+Project root must be an existing directory: <dir>/missing
+Use a root relative to the configuration file
+caused by: <system>
+$ argus ["config","--json","set","root","../missing"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "argus config set does not support --json",
+    "hint": "Run \"argus config set --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+argus config set does not support --json
+Run "argus config set --help" for usage.
+$ argus ["config","set","root",""]
+exit 2
+err:
+Missing required argument: <value>
+Run "argus config set --help" for usage.
+$ argus ["config","--json","set","root",""]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "argus config set does not support --json",
+    "hint": "Run \"argus config set --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+argus config set does not support --json
+Run "argus config set --help" for usage.
+$ argus ["config","set","root"," "]
+exit 1
+err:
+Invalid configuration change
+Check the field types named below
+caused by: root: Expected a non-empty string
+$ argus ["config","--json","set","root"," "]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "argus config set does not support --json",
+    "hint": "Run \"argus config set --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+argus config set does not support --json
+Run "argus config set --help" for usage.
+$ argus ["config","set","root","../.argus/config.json"]
+exit 1
+err:
+Project root must be an existing directory: <dir>/.argus/config.json
+Use a root relative to the configuration file
+$ argus ["config","--json","set","root","../.argus/config.json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "argus config set does not support --json",
+    "hint": "Run \"argus config set --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+argus config set does not support --json
+Run "argus config set --help" for usage.
+$ argus ["config","set","model",""]
+exit 2
+err:
+Missing required argument: <value>
+Run "argus config set --help" for usage.
+$ argus ["config","--json","set","model",""]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "argus config set does not support --json",
+    "hint": "Run \"argus config set --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+argus config set does not support --json
+Run "argus config set --help" for usage.
+$ argus ["config","set","model","  "]
+exit 1
+err:
+Invalid configuration change
+Check the field types named below
+caused by: model: Expected a non-empty string
+$ argus ["config","--json","set","model","  "]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "argus config set does not support --json",
+    "hint": "Run \"argus config set --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+argus config set does not support --json
+Run "argus config set --help" for usage.
+$ argus ["config","set","version","2"]
+exit 1
+err:
+Unknown setting: version
+Choose root, model, include, exclude, maxQuestions, maxRequestBytes, keepRunReports, keepRequestPayloads
+$ argus ["config","--json","set","version","2"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "argus config set does not support --json",
+    "hint": "Run \"argus config set --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+argus config set does not support --json
+Run "argus config set --help" for usage.
+$ argus ["config","set","questions","{}"]
+exit 1
+err:
+Unknown setting: questions
+Choose root, model, include, exclude, maxQuestions, maxRequestBytes, keepRunReports, keepRequestPayloads
+$ argus ["config","--json","set","questions","{}"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "argus config set does not support --json",
+    "hint": "Run \"argus config set --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+argus config set does not support --json
+Run "argus config set --help" for usage.
+$ argus ["config","set","maxquestions","1"]
+exit 1
+err:
+Unknown setting: maxquestions
+Choose root, model, include, exclude, maxQuestions, maxRequestBytes, keepRunReports, keepRequestPayloads
+$ argus ["config","--json","set","maxquestions","1"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "argus config set does not support --json",
+    "hint": "Run \"argus config set --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+argus config set does not support --json
+Run "argus config set --help" for usage.
+$ argus ["config","set","constructor","1"]
+exit 1
+err:
+Unknown setting: constructor
+Choose root, model, include, exclude, maxQuestions, maxRequestBytes, keepRunReports, keepRequestPayloads
+$ argus ["config","--json","set","constructor","1"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "argus config set does not support --json",
+    "hint": "Run \"argus config set --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+argus config set does not support --json
+Run "argus config set --help" for usage.
+$ argus ["config","set","","1"]
+exit 2
+err:
+Missing required argument: <key>
+Run "argus config set --help" for usage.
+$ argus ["config","--json","set","","1"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "argus config set does not support --json",
+    "hint": "Run \"argus config set --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+argus config set does not support --json
+Run "argus config set --help" for usage.
+$ argus ["config","set"]
+exit 2
+err:
+Missing required argument: <key>
+Run "argus config set --help" for usage.
+$ argus ["config","--json","set"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "argus config set does not support --json",
+    "hint": "Run \"argus config set --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+argus config set does not support --json
+Run "argus config set --help" for usage.
+$ argus ["config","set","maxQuestions"]
+exit 2
+err:
+Missing required argument: <value>
+Run "argus config set --help" for usage.
+$ argus ["config","--json","set","maxQuestions"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "argus config set does not support --json",
+    "hint": "Run \"argus config set --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+argus config set does not support --json
+Run "argus config set --help" for usage.
+$ argus ["config","set","maxQuestions","16","unexpected"]
+exit 2
+err:
+Unexpected argument: unexpected
+Run "argus config set --help" for usage.
+$ argus ["config","--json","set","maxQuestions","16","unexpected"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "argus config set does not support --json",
+    "hint": "Run \"argus config set --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+argus config set does not support --json
+Run "argus config set --help" for usage.
+$ argus ["config","set","maxQuestions","16","--typo"]
+exit 2
+err:
+Unknown option: --typo
+Run "argus config set --help" for usage.
+$ argus ["config","--json","set","maxQuestions","16","--typo"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown option: --typo",
+    "hint": "Run \"argus config set --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+Unknown option: --typo
+Run "argus config set --help" for usage.
+$ argus ["config","set","maxQuestions","16","--config",""]
+exit 2
+err:
+--config needs a value
+Use --config=<value>
+$ argus ["config","--json","set","maxQuestions","16","--config",""]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "argus config set does not support --json",
+    "hint": "Run \"argus config set --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+argus config set does not support --json
+Run "argus config set --help" for usage.
+$ argus ["config","set","nope","1","--config","missing.json"]
+exit 1
+err:
+Cannot read valid JSON from <dir>/missing.json
+caused by: <system>
+$ argus ["config","--json","set","nope","1","--config","missing.json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "argus config set does not support --json",
+    "hint": "Run \"argus config set --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+argus config set does not support --json
+Run "argus config set --help" for usage.
+$ argus ["config","set","maxQuestions","1","--config","missing.json"]
+exit 1
+err:
+Cannot read valid JSON from <dir>/missing.json
+caused by: <system>
+$ argus ["config","--json","set","maxQuestions","1","--config","missing.json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "argus config set does not support --json",
+    "hint": "Run \"argus config set --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+argus config set does not support --json
+Run "argus config set --help" for usage.
+# .argus
+--- config.json 644
+{
+  "version": 1,
+  "root": "..",
+  "model": "jev-1.13.0",
+  "include": [
+    "**/*.gd",
+    "**/*.tres",
+    "**/*.tscn",
+    "**/*.po",
+    "**/*.ts",
+    "**/*.tsx",
+    "**/*.mts",
+    "**/*.cts"
+  ],
+  "exclude": [
+    "**/.git/**",
+    "**/.godot/**",
+    "**/.argus/**",
+    "**/addons/**",
+    "**/node_modules/**",
+    "**/dist/**"
+  ],
+  "maxQuestions": 32,
+  "maxRequestBytes": 100000,
+  "keepRunReports": 20,
+  "keepRequestPayloads": false,
+  "questions": {
+    "methods": [
+      {
+        "id": "naming-accuracy",
+        "type": "choice",
+        "instructions": "Evaluate whether the method name makes sense from its local contract: its complete implementation, class purpose, relevant declarations, documentation and inherited interface. Judge semantic accuracy, not naming taste. Permit conventional hooks, deliberate base stubs, interface-compatible overrides and documented development exceptions. A name need not describe every internal detail. Comments explain intent but do not prove behaviour. Missing external implementations, callers or runtime wiring are extraction gaps: choose insufficient_context when essential, never needs_explanation merely because Argus omitted them.",
+        "criteria": {
+          "matches": "The name accurately conveys the primary behaviour or return value in its class context. It need not list every implementation detail or guard.",
+          "too_vague": "The name is compatible with the behaviour but fails to communicate its specific purpose, even with its class context. No concrete contradiction is present.",
+          "misleading": "The implementation materially contradicts the behaviour, return value, or side-effect expectations conveyed by the name.",
+          "insufficient_context": "The supplied source does not establish enough of the behaviour or naming contract to judge, for example an unresolved external implementation or ambiguous override contract.",
+          "needs_explanation": "Visible code relies on a specific non-obvious precondition or intentional exception to the naming contract that the supplied local documentation and inherited contract do not explain. The name can remain appropriate with a short contract comment. Identify this only from visible evidence, not missing dependencies."
+        },
+        "context": "class",
+        "contextFiles": [],
+        "include": [
+          "**"
+        ],
+        "hasComments": false,
+        "flag": [
+          "misleading",
+          "too_vague",
+          "needs_explanation"
+        ],
+        "minConfidence": 0,
+        "reviewQueues": {
+          "insufficient_context": "context",
+          "needs_explanation": "documentation"
+        }
+      }
+    ],
+    "classes": [],
+    "files": [],
+    "tests": [],
+    "resources": [],
+    "translations": [],
+    "changes": []
+  }
+}
+

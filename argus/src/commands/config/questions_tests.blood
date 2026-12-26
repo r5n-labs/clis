@@ -1,0 +1,141 @@
+namespace argus
+
+priv const ARROW_UP: str = "\u{1b}[A"
+priv const ERASE: str = "\u{7f}"
+/// Ctrl-C.
+priv const INTERRUPT: str = "\u{3}"
+priv const MAIN_MENU: str = "Argus configuration"
+
+/// The answer to the question `message`: pointer moves, or a text in place of `erased` characters.
+priv fn chooses(message: str, steps: i64) -> Vec<str> {
+    let out: Vec<str> = [message.clone()]
+    for _ in 0..steps.abs() { out.push(if steps < 0 { ARROW_UP.clone() } else { clikit.DOWN.clone() }) }
+    out.push(clikit.ENTER.clone())
+    out
+}
+
+priv fn types_in(message: str, erased: u64, text: str) -> Vec<str> {
+    let out: Vec<str> = [message.clone()]
+    for _ in 0..erased { out.push(ERASE.clone()) }
+    if !text.is_empty() { out.push(text.clone()) }
+    out.push(clikit.ENTER.clone())
+    out
+}
+
+@timeout(ms: 600000)
+test "command: the menu of argus config asks what TypeScript asks and leaves the same file" {
+    provide { std.sys.Host, Child.Live, FileMode.Live } {
+        let steps = [
+            runs(["init"]), visits(["config"], [[MAIN_MENU, clikit.ESCAPE]]), visits(["config"], [[MAIN_MENU, INTERRUPT]]), visits(["config"], [chooses(MAIN_MENU, 5), ["Setting", INTERRUPT]]), visits(["config"], [chooses(MAIN_MENU, -1)]), visits(["config"], [chooses(MAIN_MENU, 0), chooses(MAIN_MENU, -1)]), shows(".argus/config.json"),
+            visits(["config"], [chooses(MAIN_MENU, 1), ["Add presets", clikit.DOWN, " ", clikit.ENTER], chooses(MAIN_MENU, -2), chooses("Setting", -4), types_in("maxQuestions", 2, "16"), chooses(MAIN_MENU, -1)]), shows(".argus/config.json"),
+            visits(["config"], [chooses(MAIN_MENU, 1), ["Add presets", clikit.ENTER, " ", clikit.ENTER], chooses(MAIN_MENU, 1), ["Add presets", clikit.ESCAPE]]), shows(".argus/config.json"),
+            visits(["config"], [chooses(MAIN_MENU, 4), chooses("Question group", 2), chooses(MAIN_MENU, 3), chooses("Question group", 6), chooses(MAIN_MENU, -1)]),
+            visits(["config"], [chooses(MAIN_MENU, 4), chooses("Question group", 0), chooses("Question", 0), ["Remove methods/naming-accuracy? Cached answers will be kept.", "n"], chooses(MAIN_MENU, 4), chooses("Question group", 0), chooses("Question", 0), ["Remove methods/naming-accuracy? Cached answers will be kept.", clikit.ENTER], [MAIN_MENU, clikit.ESCAPE]]), shows(".argus/config.json"),
+            visits(["config"], [chooses(MAIN_MENU, 4), chooses("Question group", 1), chooses("Question", 0), ["Remove classes/architecture-ownership? Cached answers will be kept.", "y"], chooses(MAIN_MENU, -1)]), shows(".argus/config.json"),
+        ]
+        assert_course("command-questions", steps, false)?
+    }
+}
+
+/// `argus config` at a terminal, where a person picks the setting at `at` and makes `moves`.
+priv fn sets(at: i64, moves: Vec<Vec<str>>) -> ShellStep {
+    let all: Vec<Vec<str>> = [chooses(MAIN_MENU, 5), chooses("Setting", at)]
+    all.append_cloned(moves)
+    visits(["config"], all)
+}
+
+@timeout(ms: 600000)
+test "command: the questions about settings refuse, keep and save what TypeScript does" {
+    provide { std.sys.Host, Child.Live, FileMode.Live } {
+        let steps = [
+            makes_dir("project"), runs(["init"]),
+            sets(0, [types_in("Project root (relative to the config file)", 2, "../project"), chooses(MAIN_MENU, -1)]), sets(0, [types_in("Project root (relative to the config file)", 0, "x"), chooses(MAIN_MENU, -1)]), sets(0, [["Project root (relative to the config file)", clikit.ESCAPE]]), shows(".argus/config.json"),
+            sets(1, [types_in("Review model (jev-1.13.0, clef or clef-flash)", 10, ""), ["! Expected a non-empty string", "clef", clikit.ENTER], chooses(MAIN_MENU, -1)]), shows(".argus/config.json"),
+            sets(2, [chooses("include file patterns — select an entry to remove it", 0), chooses("include file patterns — select an entry to remove it", -2), types_in("Entry", 0, "src/**"), chooses("include file patterns — select an entry to remove it", -2), types_in("Entry", 0, "src/**"), chooses("include file patterns — select an entry to remove it", -1), chooses(MAIN_MENU, -1)]), shows(".argus/config.json"),
+            sets(3, [chooses("exclude file patterns — select an entry to remove it", -2), types_in("Entry", 0, " "), ["! Expected a non-empty string", ERASE, "gen/**", clikit.ENTER], chooses("exclude file patterns — select an entry to remove it", -1), chooses(MAIN_MENU, -1)]), shows(".argus/config.json"),
+            sets(4, [types_in("maxQuestions", 2, "0"), ["! Expected a positive integer", ERASE, "x", clikit.ENTER], ["! Expected a positive integer", ERASE, clikit.ENTER], ["! Expected a non-empty string", "0x10", clikit.ENTER], chooses(MAIN_MENU, -1)]),
+            sets(5, [types_in("maxRequestBytes", 0, ""), chooses(MAIN_MENU, -1)]), sets(6, [types_in("keepRunReports", 2, "1001"), ["! keepRunReports must be an integer between 1 and 1000", ERASE, clikit.ENTER], chooses(MAIN_MENU, -1)]),
+            sets(7, [["Keep raw request payloads after answers are saved?", "y"], chooses(MAIN_MENU, -1)]), shows(".argus/config.json"), sets(7, [["Keep raw request payloads after answers are saved?", clikit.ENTER], chooses(MAIN_MENU, -1)]), sets(7, [["Keep raw request payloads after answers are saved?", "n"], chooses(MAIN_MENU, -1)]), shows(".argus/config.json"),
+        ]
+        assert_course("command-questions-settings", steps, false)?
+    }
+}
+
+priv const CUSTOM: str = "{\"id\":\"custom\",\"type\":\"choice\",\"instructions\":\"Check this contract\",\"criteria\":{\"keep\":\"Retained concern\",\"drop\":\"Removed concern\",\"okay\":\"Established\"},\"flag\":[\"keep\",\"drop\"],\"reviewQueues\":{\"keep\":\"findings\",\"drop\":\"context\"}}"
+priv const CUSTOM_MENU: str = "Question: custom"
+priv const CONCERN: str = "Select ambiguous candidates using combined concern probability?"
+
+/// `argus config question methods custom` at a terminal: `moves`, then "Save question"; and the file.
+priv fn edits_custom(moves: Vec<Vec<str>>) -> Vec<ShellStep> {
+    let all = moves.clone()
+    all.push(chooses(CUSTOM_MENU, -1))
+    [visits(["config", "question", "methods", "custom"], all), shows(".argus/config.json")]
+}
+
+@timeout(ms: 600000)
+test "command: a person writes, renames, leaves and removes a question as in TypeScript" {
+    provide { std.sys.Host, Child.Live, FileMode.Live } {
+        let steps = [
+            runs(["init"]),
+            visits(["config", "question", "methods"], [
+                types_in("Question ID", 0, "mutation"), types_in("What should the model evaluate?", 0, "Does this mutate state?"),
+                chooses("Answer choices", 0), types_in("Choice key", 0, "yes"), types_in("What does this choice mean?", 0, "Mutates"), chooses("Answer choices", -1), ["! Add at least two answer choices"],
+                chooses("Answer choices", 1), types_in("Choice key", 0, "yes"), ["! That choice already exists", ERASE, ERASE, ERASE, "2", clikit.ENTER], types_in("What does this choice mean?", 0, "Read only"),
+                chooses("Answer choices", 2), types_in("Choice key", 0, " "), ["! Expected a non-empty string", ERASE, "1", clikit.ENTER], types_in("What does this choice mean?", 0, "Unclear"), chooses("Answer choices", -1), chooses("Question: mutation", -1),
+            ]), shows(".argus/config.json"),
+            visits(["config", "question", "methods", "mutation"], [chooses("Question: mutation", 0), types_in("Question ID", 0, "-changed"), ["Question: mutation-changed", clikit.ESCAPE]]),
+            visits(["config", "question", "methods", "mutation"], [chooses("Question: mutation", 0), types_in("Question ID", 8, "naming-accuracy"), chooses("Question: naming-accuracy", -1)]), shows(".argus/config.json"),
+            visits(["config"], [chooses(MAIN_MENU, 3), chooses("Question group", 0), chooses("Question", 1), chooses("Question: mutation", 0), types_in("Question ID", 8, "naming-accuracy"), chooses("Question: naming-accuracy", -1), chooses(MAIN_MENU, 3), chooses("Question group", 0), chooses("Question", 1), chooses("Question: mutation", 0), types_in("Question ID", 0, "s"), chooses("Question: mutations", -1), chooses(MAIN_MENU, -1)]), shows(".argus/config.json"),
+            visits(["config"], [chooses(MAIN_MENU, 2), chooses("Question group", 1), types_in("Question ID", 0, "left"), ["What should the model evaluate?", clikit.ESCAPE]]),
+            visits(["config"], [chooses(MAIN_MENU, 4), chooses("Question group", 0), chooses("Question", 1), ["Remove methods/mutations? Cached answers will be kept.", "y"], chooses(MAIN_MENU, -1)]), shows(".argus/config.json"),
+            visits(["config", "question", "methods", "absent"], []), visits(["config", "question", "nothing"], []), visits(["config", "preset"], [["Add presets", clikit.ESCAPE]]), shows(".argus/config.json"),
+        ]
+        assert_course("command-questions-guided", steps, false)?
+    }
+}
+
+@timeout(ms: 600000)
+test "command: every field of a question can be edited as in TypeScript" {
+    provide { std.sys.Host, Child.Live, FileMode.Live } {
+        let steps: Vec<ShellStep> = [runs(["init"]), puts("custom.json", CUSTOM), runs(["config", "question", "methods", "--file", "custom.json"]), visits(["config", "question", "methods", "custom"], [chooses(CUSTOM_MENU, -1)]), shows(".argus/config.json")]
+        let edits: Vec<Vec<Vec<str>>> = [
+            [chooses(CUSTOM_MENU, 1), types_in("Instructions", 0, " again")],
+            [chooses(CUSTOM_MENU, 3), chooses("Code context", 1)],
+            [chooses(CUSTOM_MENU, 4), chooses("Additional context file patterns — select an entry to remove it", 0), types_in("Entry", 0, "docs/**"), chooses("Additional context file patterns — select an entry to remove it", -1)],
+            [chooses(CUSTOM_MENU, 5), chooses("Target file patterns — select an entry to remove it", 0), chooses("Target file patterns — select an entry to remove it", 0), types_in("Entry", 0, "src/**"), chooses("Target file patterns — select an entry to remove it", 0), chooses("Target file patterns — select an entry to remove it", 0), types_in("Entry", 0, "lib/**"), chooses("Target file patterns — select an entry to remove it", -1)],
+            [chooses(CUSTOM_MENU, 6), ["Only targets with comments", "y"], chooses(CUSTOM_MENU, 6), ["Only targets with comments", clikit.ENTER]],
+            [chooses(CUSTOM_MENU, 7), ["Flagged answers", " ", clikit.ENTER], chooses(CUSTOM_MENU, 7), ["Flagged answers", clikit.DOWN, " ", clikit.ENTER], chooses(CUSTOM_MENU, 7), ["Flagged answers", ARROW_UP, " ", clikit.ENTER]],
+            [chooses(CUSTOM_MENU, 8), chooses("Review queue for keep", 1), chooses("Review queue for drop", 0), chooses("Review queue for okay", -1)],
+            [chooses(CUSTOM_MENU, 9), [CONCERN, clikit.ENTER], chooses(CUSTOM_MENU, 9), [CONCERN, "y"], types_in("Combined concern probability (0–1)", 0, "")],
+            [chooses(CUSTOM_MENU, 9), [CONCERN, clikit.ENTER], types_in("Combined concern probability (0–1)", 3, "1.5"), ["! Expected a probability between 0 and 1", ERASE, ERASE, ERASE, "x", clikit.ENTER], ["! Expected a probability between 0 and 1", ERASE, ".25", clikit.ENTER]],
+            [chooses(CUSTOM_MENU, 9), [CONCERN, "n"]],
+            [chooses(CUSTOM_MENU, 10), types_in("Minimum reporting confidence (0–1)", 0, ""), chooses(CUSTOM_MENU, 10), types_in("Minimum reporting confidence (0–1)", 1, "0.8")],
+            [chooses(CUSTOM_MENU, 2), chooses("Answer choices", 1), chooses("drop", 0), types_in("Description", 0, "!"), chooses("Answer choices", 1), chooses("drop", 2), chooses("Answer choices", -1)],
+            [chooses(CUSTOM_MENU, 7), ["Flagged answers", clikit.DOWN, " ", clikit.ENTER]],
+            [chooses(CUSTOM_MENU, 2), chooses("Answer choices", 1), chooses("drop", 1), chooses("Answer choices", -1)],
+        ]
+        for moves in edits { steps.append_cloned(edits_custom(moves)) }
+        assert_course("command-questions-fields", steps, false)?
+    }
+}
+
+test "command: flags that a person ticks anew follow in the order of the answer choices" {
+    provide { std.sys.Host, Child.Live, FileMode.Live } {
+        let t = std.r#test.TempDir.with_prefix("argus-flags")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let root = std.sys.Fs.resolve(t.path())?
+        let steps: Vec<ShellStep> = [runs(["init"]), puts("custom.json", CUSTOM.replace("[\"keep\",\"drop\"]", "[\"drop\"]")), runs(["config", "question", "methods", "--file", "custom.json"])]
+        steps.append_cloned(edits_custom([chooses(CUSTOM_MENU, 7), ["Flagged answers", ARROW_UP, " ", clikit.DOWN, " ", clikit.ENTER]]))
+        let said = blood_course(root, steps, false)?
+        assert said.contains("\"flag\": [\n          \"drop\",\n          \"keep\",\n          \"okay\"\n        ]")
+    }
+}
+
+test "command: argus config names what an empty choice of presets lacks" {
+    provide { std.sys.Host, Child.Live, FileMode.Live } {
+        let t = std.r#test.TempDir.with_prefix("argus-presets")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let steps = [runs(["init"]), visits(["config"], [chooses(MAIN_MENU, 1), ["Add presets", clikit.ENTER], ["~ Select at least one preset", clikit.ESCAPE]])]
+        assert blood_course(std.sys.Fs.resolve(t.path())?, steps, false)?.contains("exit 0")
+    }
+}

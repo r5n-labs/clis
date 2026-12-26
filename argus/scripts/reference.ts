@@ -1,3 +1,4 @@
+import { cliQueries } from "./reference-cli";
 import { configQueries } from "./reference-config";
 import { contextQueries } from "./reference-contexts";
 import { formatQueries } from "./reference-formats";
@@ -14,6 +15,7 @@ import { syntaxQueries } from "./reference-syntax";
 import { typescriptQueries } from "./reference-typescript";
 
 const queries: Record<string, Query> = {
+  ...cliQueries,
   ...configQueries,
   ...contextQueries,
   ...formatQueries,

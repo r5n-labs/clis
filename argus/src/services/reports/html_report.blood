@@ -13,7 +13,7 @@ priv fn write_html_report(r: Report, path: str) -> Written needs { std.sys.Fs, s
     let failure = fault("Cannot create report: $path", HTML_REPORT_HINT)
     let nonce = std.Uuid.v4() catch { _ => fail fault_because(failure.message, failure.hint, "No random bytes for the page") }
     make_state_dirs(parent_dir(path)) catch { e => fail io_fault(failure.message, failure.hint, e) }
-    let .Some(fd) = open_new_file(path, failure)? else { fail fault_because(failure.message, failure.hint, "$path: file already exists") }
+    let .Some(fd) = open_new_file(path, clikit.PRIVATE_MODE, failure)? else { fail fault_because(failure.message, failure.hint, "$path: file already exists") }
     let count = Written {}
     let written = try write_viewer_page(fd, r, "$nonce", mut count)
     finish_new_file(path, move fd, move written, failure)?

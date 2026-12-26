@@ -84,6 +84,15 @@ test "clikit: prompt questions return the answer and leave one line that records
     }
 }
 
+test "clikit: a prompt for several choices starts with the ticked ones" {
+    let q = SelectMany { message: "Which?", choices: [Choice { label: "a" }, Choice { label: "b" }, Choice { label: "c" }], ticked: [0, 2, 3], needed: "Pick one" }
+    provide { std.sys.Tty.Live, std.sys.Signals.Test, std.sys.Poll.Test, Scripted([.Keys { text: "\r" }], true) } {
+        assert ask_many(q)? == [0, 2]
+        assert ConsoleControl.seen().drawn.contains("✓ Which? a, c")
+    }
+    provide { std.sys.Tty.Live, std.sys.Signals.Test, std.sys.Poll.Test, Scripted([.Keys { text: " j \r" }], true) } { assert ask_many(q)? == [1, 2] }
+}
+
 test "clikit: prompt questions give the terminal back on every way out" {
     let endings: Vec<(Vec<Cue>, str)> = [
         ([.Keys { text: "\u{3}" }], "Cancel 0 true"),

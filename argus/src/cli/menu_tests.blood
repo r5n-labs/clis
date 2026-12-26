@@ -1,0 +1,20 @@
+namespace argus
+
+priv const FIRST_LEVEL: str = "What would you like to do?"
+priv const MORE_LEVEL: str = "More commands:"
+
+@timeout(ms: 600000)
+test "cli: argus -i leads through the commands, runs what a person picks and comes back as in TypeScript" {
+    provide { std.sys.Host, Child.Live, FileMode.Live } {
+        let steps = [
+            visits(["-i"], [[FIRST_LEVEL, clikit.ESCAPE]]), visits(["--interactive"], [chooses(FIRST_LEVEL, -1)]), visits(["-i", "--json"], []),
+            visits(["-i"], [chooses(FIRST_LEVEL, 0), chooses(FIRST_LEVEL, 1), chooses("report:", 1), chooses("report:", 1), ["report:", clikit.ESCAPE], chooses(FIRST_LEVEL, 1), chooses(MORE_LEVEL, -1), chooses(FIRST_LEVEL, 1)]),
+            visits(["-i"], [
+                chooses(FIRST_LEVEL, 2), chooses(MORE_LEVEL, 0), chooses(MORE_LEVEL, 0), chooses(MORE_LEVEL, 1), chooses("config:", 3), chooses("config:", -1), chooses("config:", -1), ["Add presets", clikit.ESCAPE],
+                chooses("config:", -1), chooses(MAIN_MENU, -1), chooses("config:", -1), chooses(MORE_LEVEL, 1), chooses(FIRST_LEVEL, 1),
+            ]), shows(".argus/config.json"),
+            visits(["config", "--json"], []), visits(["init"], []), visits(["init", "--json", "--preset", "nope"], []), visits(["config", "set", "maxQuestions"], []), visits(["config", "set", "maxQuestions", "7"], []), visits(["config", "preset", "naming"], []), visits(["help", "init"], []), visits(["--version"], []),
+        ]
+        assert_course("cli-menu", steps, false)?
+    }
+}

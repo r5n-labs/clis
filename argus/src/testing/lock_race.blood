@@ -1,6 +1,7 @@
 namespace argus
 
 priv const RACE_ARGUMENTS: u64 = 4
+priv const USAGE_EXIT: u8 = 2
 priv const RACE_POLL: std.time.Duration = std.time.Duration { ns: 10000000 }
 
 /// Takes part in the lock races of `run_lock_race_tests.blood`: waits for the time `start` (ms),

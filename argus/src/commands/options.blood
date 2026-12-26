@@ -1,0 +1,19 @@
+namespace argus
+
+/// Fails when one of the text options `names` was given with nothing but white space,
+/// `validateStringOptions` in commands/options.ts.
+priv fn refuse_blank_options(call: Call, names: [str]) fails { clikit.Fault } {
+    for name in names {
+        if text_for(call.words, name) is .Some(text) && is_js_blank(text) {
+            fail clikit.usage_error("--$name needs a value", "Use --$name=<value>")
+        }
+    }
+}
+
+/// The number of the option `name` when it is a safe integer from `least` to `most`; `rule` says
+/// what it has to be.
+priv fn whole_option(call: Call, name: str, least: f64, most: f64, rule: str) -> u64 fails { clikit.Fault } {
+    let x = number_option_of(call, name)
+    if !is_safe_integer(x) || x < least || x > most { fail clikit.usage_error("--${kebab(name)} must be $rule", "") }
+    x.to_u64()
+}

@@ -1,0 +1,214 @@
+=== command-config-files
+$ argus ["config"]
+exit 1
+err:
+No Argus config found
+Run 'argus init' or pass --config <path>
+$ argus ["config","--json"]
+exit 1
+out:
+{
+  "error": {
+    "_tag": "Exit",
+    "message": "No Argus config found",
+    "hint": "Run 'argus init' or pass --config <path>",
+    "exitCode": 1,
+    "causes": []
+  }
+}
+
+err:
+No Argus config found
+Run 'argus init' or pass --config <path>
+$ argus ["config","-i"]
+exit 2
+err:
+Unknown option: -i
+Run "argus config --help" for usage.
+$ argus ["config","-i","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown option: -i",
+    "hint": "Run \"argus config --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+Unknown option: -i
+Run "argus config --help" for usage.
+$ argus ["config","--config","missing.json"]
+exit 1
+err:
+Cannot read valid JSON from <dir>/missing.json
+caused by: <system>
+$ argus ["config","--config","missing.json","--json"]
+exit 1
+out:
+{
+  "error": {
+    "_tag": "Exit",
+    "message": "Cannot read valid JSON from <dir>/missing.json",
+    "exitCode": 1,
+    "causes": [
+      "<system>"
+    ]
+  }
+}
+
+err:
+Cannot read valid JSON from <dir>/missing.json
+caused by: <system>
+$ argus ["config","--config","nested"]
+exit 1
+err:
+Cannot read valid JSON from <dir>/nested
+caused by: <system>
+$ argus ["config","--config","nested","--json"]
+exit 1
+out:
+{
+  "error": {
+    "_tag": "Exit",
+    "message": "Cannot read valid JSON from <dir>/nested",
+    "exitCode": 1,
+    "causes": [
+      "<system>"
+    ]
+  }
+}
+
+err:
+Cannot read valid JSON from <dir>/nested
+caused by: <system>
+$ argus ["config","--config","broken.json"]
+exit 1
+err:
+Cannot read valid JSON from <dir>/broken.json
+caused by: <not JSON>
+$ argus ["config","--config","broken.json","--json"]
+exit 1
+out:
+{
+  "error": {
+    "_tag": "Exit",
+    "message": "Cannot read valid JSON from <dir>/broken.json",
+    "exitCode": 1,
+    "causes": [
+      "<not JSON>"
+    ]
+  }
+}
+
+err:
+Cannot read valid JSON from <dir>/broken.json
+caused by: <not JSON>
+$ argus ["config","--config","other.json"]
+exit 1
+err:
+Invalid Argus config: <dir>/other.json
+Fix the field named below
+caused by: config must be an object
+$ argus ["config","--config","other.json","--json"]
+exit 1
+out:
+{
+  "error": {
+    "_tag": "Exit",
+    "message": "Invalid Argus config: <dir>/other.json",
+    "hint": "Fix the field named below",
+    "exitCode": 1,
+    "causes": [
+      "config must be an object"
+    ]
+  }
+}
+
+err:
+Invalid Argus config: <dir>/other.json
+Fix the field named below
+caused by: config must be an object
+$ argus ["config","--config","lost.json"]
+exit 0
+out:
+{
+  "version": 1,
+  "root": "gone",
+  "model": "jev-1.13.0",
+  "include": [
+    "**/*.gd",
+    "**/*.tres",
+    "**/*.tscn",
+    "**/*.po",
+    "**/*.ts",
+    "**/*.tsx",
+    "**/*.mts",
+    "**/*.cts"
+  ],
+  "exclude": [
+    "**/.git/**",
+    "**/.godot/**",
+    "**/.argus/**",
+    "**/addons/**",
+    "**/node_modules/**",
+    "**/dist/**"
+  ],
+  "maxQuestions": 32,
+  "maxRequestBytes": 100000,
+  "keepRunReports": 20,
+  "keepRequestPayloads": false,
+  "questions": {
+    "methods": [],
+    "classes": [],
+    "files": [],
+    "tests": [],
+    "resources": [],
+    "translations": [],
+    "changes": []
+  }
+}
+
+$ argus ["config","--config","lost.json","--json"]
+exit 0
+out:
+{
+  "version": 1,
+  "root": "gone",
+  "model": "jev-1.13.0",
+  "include": [
+    "**/*.gd",
+    "**/*.tres",
+    "**/*.tscn",
+    "**/*.po",
+    "**/*.ts",
+    "**/*.tsx",
+    "**/*.mts",
+    "**/*.cts"
+  ],
+  "exclude": [
+    "**/.git/**",
+    "**/.godot/**",
+    "**/.argus/**",
+    "**/addons/**",
+    "**/node_modules/**",
+    "**/dist/**"
+  ],
+  "maxQuestions": 32,
+  "maxRequestBytes": 100000,
+  "keepRunReports": 20,
+  "keepRequestPayloads": false,
+  "questions": {
+    "methods": [],
+    "classes": [],
+    "files": [],
+    "tests": [],
+    "resources": [],
+    "translations": [],
+    "changes": []
+  }
+}
+

@@ -1,0 +1,120 @@
+=== suggest-lock
+$ argus ["init"]
+exit 0
+out:
+Created <dir>/.argus/config.json
+Preview the requests:
+argus run --dry-run --config <dir>/.argus/config.json
+? .
+[{"command":"argus run --dry-run","reason":"Another argus process (a run or a verdict import) holds cache/run.lock; a dry run takes no lock"}]
+Suggested:
+  argus run --dry-run  Another argus process (a run or a verdict import) holds cache/run.lock; a dry run takes no lock
+
+? .
+[{"command":"argus run","reason":"An earlier run was interrupted; run restores its saved answers and resumes; argus run needs TYPESAFE_API_KEY"},{"command":"argus run --dry-run","reason":"Nothing evaluated yet; preview the requests; argus run needs TYPESAFE_API_KEY"}]
+Suggested:
+  argus run            An earlier run was interrupted; run restores its saved answers and resumes; argus run needs TYPESAFE_API_KEY
+  argus run --dry-run  Nothing evaluated yet; preview the requests; argus run needs TYPESAFE_API_KEY
+
+? .
+[{"command":"argus run --dry-run","reason":"Another argus process (a run or a verdict import) holds cache/run.lock; a dry run takes no lock"}]
+Suggested:
+  argus run --dry-run  Another argus process (a run or a verdict import) holds cache/run.lock; a dry run takes no lock
+
+? .
+[{"command":"argus run --dry-run","reason":"Another argus process (a run or a verdict import) holds cache/run.lock; a dry run takes no lock"}]
+Suggested:
+  argus run --dry-run  Another argus process (a run or a verdict import) holds cache/run.lock; a dry run takes no lock
+
+? .
+[{"command":"argus run --dry-run","reason":"Another argus process (a run or a verdict import) holds cache/run.lock; a dry run takes no lock"}]
+Suggested:
+  argus run --dry-run  Another argus process (a run or a verdict import) holds cache/run.lock; a dry run takes no lock
+
+? .
+[{"command":"argus run --dry-run","reason":"Another argus process (a run or a verdict import) holds cache/run.lock; a dry run takes no lock"}]
+Suggested:
+  argus run --dry-run  Another argus process (a run or a verdict import) holds cache/run.lock; a dry run takes no lock
+
+? .
+[{"command":"argus run --dry-run","reason":"Another argus process (a run or a verdict import) holds cache/run.lock; a dry run takes no lock"}]
+Suggested:
+  argus run --dry-run  Another argus process (a run or a verdict import) holds cache/run.lock; a dry run takes no lock
+
+? .
+[{"command":"argus run --dry-run","reason":"Another argus process (a run or a verdict import) holds cache/run.lock; a dry run takes no lock"}]
+Suggested:
+  argus run --dry-run  Another argus process (a run or a verdict import) holds cache/run.lock; a dry run takes no lock
+
+? .
+[{"command":"argus run --dry-run","reason":"Another argus process (a run or a verdict import) holds cache/run.lock; a dry run takes no lock"}]
+Suggested:
+  argus run --dry-run  Another argus process (a run or a verdict import) holds cache/run.lock; a dry run takes no lock
+
+? .
+[{"command":"argus run --dry-run","reason":"Another argus process (a run or a verdict import) holds cache/run.lock; a dry run takes no lock"}]
+Suggested:
+  argus run --dry-run  Another argus process (a run or a verdict import) holds cache/run.lock; a dry run takes no lock
+
+? .
+[{"command":"argus run --dry-run","reason":"Nothing evaluated yet; preview the requests; argus run needs TYPESAFE_API_KEY"}]
+Suggested:
+  argus run --dry-run  Nothing evaluated yet; preview the requests; argus run needs TYPESAFE_API_KEY
+
+? .
+[{"command":"argus run --dry-run","reason":"Nothing evaluated yet; preview the requests; argus run needs TYPESAFE_API_KEY"}]
+Suggested:
+  argus run --dry-run  Nothing evaluated yet; preview the requests; argus run needs TYPESAFE_API_KEY
+
+? .
+[{"command":"argus run --dry-run","reason":"Another argus process is replacing a stale cache/run.lock, or an earlier one left cache/run.lock.reclaim behind (remove it only when no argus process is running); a dry run takes no lock"}]
+Suggested:
+  argus run --dry-run  Another argus process is replacing a stale cache/run.lock, or an earlier one left cache/run.lock.reclaim behind (remove it only when no argus process is running); a dry run takes no lock
+
+? .
+[{"command":"argus run --dry-run","reason":"Another argus process is replacing a stale cache/run.lock, or an earlier one left cache/run.lock.reclaim behind (remove it only when no argus process is running); a dry run takes no lock"}]
+Suggested:
+  argus run --dry-run  Another argus process is replacing a stale cache/run.lock, or an earlier one left cache/run.lock.reclaim behind (remove it only when no argus process is running); a dry run takes no lock
+
+? .
+[{"command":"argus run","reason":"An earlier run was interrupted; run restores its saved answers and resumes; argus run needs TYPESAFE_API_KEY"},{"command":"argus run --dry-run","reason":"Nothing evaluated yet; preview the requests; argus run needs TYPESAFE_API_KEY"}]
+Suggested:
+  argus run            An earlier run was interrupted; run restores its saved answers and resumes; argus run needs TYPESAFE_API_KEY
+  argus run --dry-run  Nothing evaluated yet; preview the requests; argus run needs TYPESAFE_API_KEY
+
+? .
+[{"command":"argus run --dry-run","reason":"Another argus process is replacing a stale cache/run.lock, or an earlier one left cache/run.lock.reclaim behind (remove it only when no argus process is running); a dry run takes no lock"}]
+Suggested:
+  argus run --dry-run  Another argus process is replacing a stale cache/run.lock, or an earlier one left cache/run.lock.reclaim behind (remove it only when no argus process is running); a dry run takes no lock
+
+? .
+[{"command":"argus run --dry-run","reason":"Another argus process is replacing a stale cache/run.lock, or an earlier one left cache/run.lock.reclaim behind (remove it only when no argus process is running); a dry run takes no lock"}]
+Suggested:
+  argus run --dry-run  Another argus process is replacing a stale cache/run.lock, or an earlier one left cache/run.lock.reclaim behind (remove it only when no argus process is running); a dry run takes no lock
+
+? .
+[{"command":"argus report list","reason":"Another argus process is replacing a stale cache/run.lock, or an earlier one left cache/run.lock.reclaim behind (remove it only when no argus process is running); read the latest snapshot meanwhile"}]
+Suggested:
+  argus report list  Another argus process is replacing a stale cache/run.lock, or an earlier one left cache/run.lock.reclaim behind (remove it only when no argus process is running); read the latest snapshot meanwhile
+
+? .
+[{"command":"argus report list","reason":"Another argus process (a run or a verdict import) holds cache/run.lock; read the latest snapshot meanwhile"}]
+Suggested:
+  argus report list  Another argus process (a run or a verdict import) holds cache/run.lock; read the latest snapshot meanwhile
+
+$ argus ["init","--preset","all"]
+exit 0
+out:
+Created <dir>/.argus/config.json
+Preview the requests:
+argus run --dry-run --config <dir>/.argus/config.json --base HEAD
+? .
+[{"command":"argus run --dry-run --base HEAD","reason":"Another argus process (a run or a verdict import) holds cache/run.lock; a dry run takes no lock"}]
+Suggested:
+  argus run --dry-run --base HEAD  Another argus process (a run or a verdict import) holds cache/run.lock; a dry run takes no lock
+
+? .
+[{"command":"argus run --dry-run --base HEAD","reason":"Nothing evaluated yet; preview the requests; argus run needs TYPESAFE_API_KEY"}]
+Suggested:
+  argus run --dry-run --base HEAD  Nothing evaluated yet; preview the requests; argus run needs TYPESAFE_API_KEY
+

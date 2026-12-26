@@ -1,0 +1,2629 @@
+=== cli-help
+$ argus []
+exit 0
+out:
+Argus v<version>
+Incremental, syntax-aware code reviews with decision models
+
+Suggested:
+  argus init  No .argus/config.json here or in a parent directory (or pass --config <path> to each command)
+
+Usage:
+  argus [command] [options]
+
+Commands:
+  run     Evaluate the checks missing from the cache, or preview them with --dry-run
+  report  Create review snapshots, read them, export their handoff and import verdicts
+
+More commands:
+  init    Create an Argus project config
+  config  Print the effective configuration, or edit it from a menu in a terminal
+
+Options:
+  -h, --help         Show help
+  -i, --interactive  Open interactive mode
+  -v, --version      Show version
+  -j, --json         Write one JSON document to stdout
+
+Exit codes:
+  0  success
+  1  failure
+  2  usage error
+
+Run argus <command> --help for command details.
+
+$ argus ["--help"]
+exit 0
+out:
+Argus v<version>
+Incremental, syntax-aware code reviews with decision models
+
+Suggested:
+  argus init  No .argus/config.json here or in a parent directory (or pass --config <path> to each command)
+
+Usage:
+  argus [command] [options]
+
+Commands:
+  run     Evaluate the checks missing from the cache, or preview them with --dry-run
+  report  Create review snapshots, read them, export their handoff and import verdicts
+
+More commands:
+  init    Create an Argus project config
+  config  Print the effective configuration, or edit it from a menu in a terminal
+
+Options:
+  -h, --help         Show help
+  -i, --interactive  Open interactive mode
+  -v, --version      Show version
+  -j, --json         Write one JSON document to stdout
+
+Exit codes:
+  0  success
+  1  failure
+  2  usage error
+
+Run argus <command> --help for command details.
+
+$ argus ["-h"]
+exit 0
+out:
+Argus v<version>
+Incremental, syntax-aware code reviews with decision models
+
+Suggested:
+  argus init  No .argus/config.json here or in a parent directory (or pass --config <path> to each command)
+
+Usage:
+  argus [command] [options]
+
+Commands:
+  run     Evaluate the checks missing from the cache, or preview them with --dry-run
+  report  Create review snapshots, read them, export their handoff and import verdicts
+
+More commands:
+  init    Create an Argus project config
+  config  Print the effective configuration, or edit it from a menu in a terminal
+
+Options:
+  -h, --help         Show help
+  -i, --interactive  Open interactive mode
+  -v, --version      Show version
+  -j, --json         Write one JSON document to stdout
+
+Exit codes:
+  0  success
+  1  failure
+  2  usage error
+
+Run argus <command> --help for command details.
+
+$ argus ["help"]
+exit 0
+out:
+Argus v<version>
+Incremental, syntax-aware code reviews with decision models
+
+Suggested:
+  argus init  No .argus/config.json here or in a parent directory (or pass --config <path> to each command)
+
+Usage:
+  argus [command] [options]
+
+Commands:
+  run     Evaluate the checks missing from the cache, or preview them with --dry-run
+  report  Create review snapshots, read them, export their handoff and import verdicts
+
+More commands:
+  init    Create an Argus project config
+  config  Print the effective configuration, or edit it from a menu in a terminal
+
+Options:
+  -h, --help         Show help
+  -i, --interactive  Open interactive mode
+  -v, --version      Show version
+  -j, --json         Write one JSON document to stdout
+
+Exit codes:
+  0  success
+  1  failure
+  2  usage error
+
+Run argus <command> --help for command details.
+
+$ argus ["help","--all"]
+exit 0
+out:
+Argus v<version>
+Incremental, syntax-aware code reviews with decision models
+
+Suggested:
+  argus init  No .argus/config.json here or in a parent directory (or pass --config <path> to each command)
+
+Usage:
+  argus [command] [options]
+
+Commands:
+  run     Evaluate the checks missing from the cache, or preview them with --dry-run
+  report  Create review snapshots, read them, export their handoff and import verdicts
+
+More commands:
+  init    Create an Argus project config
+  config  Print the effective configuration, or edit it from a menu in a terminal
+
+Options:
+  -h, --help         Show help
+  -i, --interactive  Open interactive mode
+  -v, --version      Show version
+  -j, --json         Write one JSON document to stdout
+
+Exit codes:
+  0  success
+  1  failure
+  2  usage error
+
+Run argus <command> --help for command details.
+
+$ argus ["--version"]
+exit 0
+out:
+Argus <version>
+
+$ argus ["-v"]
+exit 0
+out:
+Argus <version>
+
+$ argus ["--version","--help"]
+exit 0
+out:
+Argus v<version>
+Incremental, syntax-aware code reviews with decision models
+
+Suggested:
+  argus init  No .argus/config.json here or in a parent directory (or pass --config <path> to each command)
+
+Usage:
+  argus [command] [options]
+
+Commands:
+  run     Evaluate the checks missing from the cache, or preview them with --dry-run
+  report  Create review snapshots, read them, export their handoff and import verdicts
+
+More commands:
+  init    Create an Argus project config
+  config  Print the effective configuration, or edit it from a menu in a terminal
+
+Options:
+  -h, --help         Show help
+  -i, --interactive  Open interactive mode
+  -v, --version      Show version
+  -j, --json         Write one JSON document to stdout
+
+Exit codes:
+  0  success
+  1  failure
+  2  usage error
+
+Run argus <command> --help for command details.
+
+$ argus ["-hv"]
+exit 0
+out:
+Argus v<version>
+Incremental, syntax-aware code reviews with decision models
+
+Suggested:
+  argus init  No .argus/config.json here or in a parent directory (or pass --config <path> to each command)
+
+Usage:
+  argus [command] [options]
+
+Commands:
+  run     Evaluate the checks missing from the cache, or preview them with --dry-run
+  report  Create review snapshots, read them, export their handoff and import verdicts
+
+More commands:
+  init    Create an Argus project config
+  config  Print the effective configuration, or edit it from a menu in a terminal
+
+Options:
+  -h, --help         Show help
+  -i, --interactive  Open interactive mode
+  -v, --version      Show version
+  -j, --json         Write one JSON document to stdout
+
+Exit codes:
+  0  success
+  1  failure
+  2  usage error
+
+Run argus <command> --help for command details.
+
+$ argus ["report"]
+exit 0
+out:
+argus report
+Create review snapshots, read them, export their handoff and import verdicts
+
+Usage:
+  argus report <command> [options]
+
+Commands:
+  create  Create or refresh the review snapshot and candidate verdict template
+  list    List review candidates without source evidence
+  show    Show a saved check by review ID, or a saved source fragment by evidence ID
+  export  Print the LLM handoff of a saved snapshot (every part or one), or write its HTML viewer with --html
+  verify  Import reviewed verdicts against current source and question fingerprints
+
+Exit codes:
+  0  success
+  1  failure
+  2  usage error
+
+$ argus ["help","report"]
+exit 0
+out:
+argus report
+Create review snapshots, read them, export their handoff and import verdicts
+
+Usage:
+  argus report <command> [options]
+
+Commands:
+  create  Create or refresh the review snapshot and candidate verdict template
+  list    List review candidates without source evidence
+  show    Show a saved check by review ID, or a saved source fragment by evidence ID
+  export  Print the LLM handoff of a saved snapshot (every part or one), or write its HTML viewer with --html
+  verify  Import reviewed verdicts against current source and question fingerprints
+
+Exit codes:
+  0  success
+  1  failure
+  2  usage error
+
+$ argus ["help","report","create"]
+exit 0
+out:
+argus report create
+Create or refresh the review snapshot and candidate verdict template
+
+Usage:
+  argus report create [options]
+
+Options:
+      --config <value>    Path to config.json (otherwise discovered upwards)
+      --base <value>      Git revision to compare with the working tree for change questions
+      --only <value>      Plan only files matching these project-relative globs, one per line; answers keep their identity
+      --include-verified  Also put previously settled candidates in the verdict template that report export reads
+  -j, --json              Write one JSON document to stdout
+
+Examples:
+  argus report create
+  argus report create --base HEAD --json
+  argus report create --include-verified
+
+Exit codes:
+  0  success
+  1  failure
+  2  usage error
+
+$ argus ["report","create","--help"]
+exit 0
+out:
+argus report create
+Create or refresh the review snapshot and candidate verdict template
+
+Usage:
+  argus report create [options]
+
+Options:
+      --config <value>    Path to config.json (otherwise discovered upwards)
+      --base <value>      Git revision to compare with the working tree for change questions
+      --only <value>      Plan only files matching these project-relative globs, one per line; answers keep their identity
+      --include-verified  Also put previously settled candidates in the verdict template that report export reads
+  -j, --json              Write one JSON document to stdout
+
+Examples:
+  argus report create
+  argus report create --base HEAD --json
+  argus report create --include-verified
+
+Exit codes:
+  0  success
+  1  failure
+  2  usage error
+
+$ argus ["help","config","set"]
+exit 0
+out:
+argus config set
+Save one project setting
+
+Usage:
+  argus config set <key> <value> [options]
+
+Arguments:
+  key    root, model, include, exclude, maxQuestions, maxRequestBytes, keepRunReports or keepRequestPayloads
+  value  New value; include and exclude take a quoted JSON array
+
+Options:
+      --config <value>  Configuration file (defaults to discovered .argus/config.json)
+
+Examples:
+  argus config set maxQuestions 16
+  argus config set include '["src/**"]'
+
+Exit codes:
+  0  success
+  1  failure
+  2  usage error
+
+$ argus ["report","--help","list"]
+exit 0
+out:
+argus report list
+List review candidates without source evidence
+
+Usage:
+  argus report list [options]
+
+Options:
+      --config <value>    Path to Argus configuration
+      --snapshot <value>  Saved snapshot ID (defaults to latest)
+      --queue <value>     findings, context or documentation (default: all)
+      --include-verified  Include candidates settled when this snapshot was created
+      --page <number>     Page number (50 checks per page) (default: 1)
+  -j, --json              Write one JSON document to stdout
+
+Examples:
+  argus report list --queue findings
+  argus report list --page 2 --json
+
+Exit codes:
+  0  success
+  1  failure
+  2  usage error
+
+$ argus ["report","-h"]
+exit 0
+out:
+argus report
+Create review snapshots, read them, export their handoff and import verdicts
+
+Usage:
+  argus report <command> [options]
+
+Commands:
+  create  Create or refresh the review snapshot and candidate verdict template
+  list    List review candidates without source evidence
+  show    Show a saved check by review ID, or a saved source fragment by evidence ID
+  export  Print the LLM handoff of a saved snapshot (every part or one), or write its HTML viewer with --html
+  verify  Import reviewed verdicts against current source and question fingerprints
+
+Exit codes:
+  0  success
+  1  failure
+  2  usage error
+
+$ argus ["help","run"]
+exit 0
+out:
+argus run
+Evaluate the checks missing from the cache, or preview them with --dry-run
+
+Usage:
+  argus run [options]
+
+Options:
+      --config <value>            Path to config.json (otherwise discovered upwards)
+      --base <value>              Git revision to compare with the working tree for change questions
+      --only <value>              Plan only files matching these project-relative globs, one per line; answers keep their identity
+      --dry-run                   Only plan: list pending checks and the request count, with no model call, credentials or writes
+      --limit <number>            Maximum requests this run (0 means unlimited) (default: 0)
+      --concurrency <number>      Maximum simultaneous requests (1–32) (default: 8)
+      --retries <number>          Retries per failed request (0–10) (default: 3)
+      --follow-up-limit <number>  Maximum expanded-context requests this run (0 disables them); also counts towards --limit (default: 10)
+  -j, --json                      Write one JSON document to stdout
+
+Examples:
+  argus run --dry-run
+  argus run --dry-run --base HEAD --json
+  argus run --limit 5
+  argus run --only 'src/**' --limit 5 --json
+
+Exit codes:
+  0  success
+  1  failure
+  2  usage error
+
+$ argus ["run","--help"]
+exit 0
+out:
+argus run
+Evaluate the checks missing from the cache, or preview them with --dry-run
+
+Usage:
+  argus run [options]
+
+Options:
+      --config <value>            Path to config.json (otherwise discovered upwards)
+      --base <value>              Git revision to compare with the working tree for change questions
+      --only <value>              Plan only files matching these project-relative globs, one per line; answers keep their identity
+      --dry-run                   Only plan: list pending checks and the request count, with no model call, credentials or writes
+      --limit <number>            Maximum requests this run (0 means unlimited) (default: 0)
+      --concurrency <number>      Maximum simultaneous requests (1–32) (default: 8)
+      --retries <number>          Retries per failed request (0–10) (default: 3)
+      --follow-up-limit <number>  Maximum expanded-context requests this run (0 disables them); also counts towards --limit (default: 10)
+  -j, --json                      Write one JSON document to stdout
+
+Examples:
+  argus run --dry-run
+  argus run --dry-run --base HEAD --json
+  argus run --limit 5
+  argus run --only 'src/**' --limit 5 --json
+
+Exit codes:
+  0  success
+  1  failure
+  2  usage error
+
+$ argus ["help","report"]
+exit 0
+out:
+argus report
+Create review snapshots, read them, export their handoff and import verdicts
+
+Usage:
+  argus report <command> [options]
+
+Commands:
+  create  Create or refresh the review snapshot and candidate verdict template
+  list    List review candidates without source evidence
+  show    Show a saved check by review ID, or a saved source fragment by evidence ID
+  export  Print the LLM handoff of a saved snapshot (every part or one), or write its HTML viewer with --html
+  verify  Import reviewed verdicts against current source and question fingerprints
+
+Exit codes:
+  0  success
+  1  failure
+  2  usage error
+
+$ argus ["report","--help"]
+exit 0
+out:
+argus report
+Create review snapshots, read them, export their handoff and import verdicts
+
+Usage:
+  argus report <command> [options]
+
+Commands:
+  create  Create or refresh the review snapshot and candidate verdict template
+  list    List review candidates without source evidence
+  show    Show a saved check by review ID, or a saved source fragment by evidence ID
+  export  Print the LLM handoff of a saved snapshot (every part or one), or write its HTML viewer with --html
+  verify  Import reviewed verdicts against current source and question fingerprints
+
+Exit codes:
+  0  success
+  1  failure
+  2  usage error
+
+$ argus ["help","report","create"]
+exit 0
+out:
+argus report create
+Create or refresh the review snapshot and candidate verdict template
+
+Usage:
+  argus report create [options]
+
+Options:
+      --config <value>    Path to config.json (otherwise discovered upwards)
+      --base <value>      Git revision to compare with the working tree for change questions
+      --only <value>      Plan only files matching these project-relative globs, one per line; answers keep their identity
+      --include-verified  Also put previously settled candidates in the verdict template that report export reads
+  -j, --json              Write one JSON document to stdout
+
+Examples:
+  argus report create
+  argus report create --base HEAD --json
+  argus report create --include-verified
+
+Exit codes:
+  0  success
+  1  failure
+  2  usage error
+
+$ argus ["report","create","--help"]
+exit 0
+out:
+argus report create
+Create or refresh the review snapshot and candidate verdict template
+
+Usage:
+  argus report create [options]
+
+Options:
+      --config <value>    Path to config.json (otherwise discovered upwards)
+      --base <value>      Git revision to compare with the working tree for change questions
+      --only <value>      Plan only files matching these project-relative globs, one per line; answers keep their identity
+      --include-verified  Also put previously settled candidates in the verdict template that report export reads
+  -j, --json              Write one JSON document to stdout
+
+Examples:
+  argus report create
+  argus report create --base HEAD --json
+  argus report create --include-verified
+
+Exit codes:
+  0  success
+  1  failure
+  2  usage error
+
+$ argus ["help","report","list"]
+exit 0
+out:
+argus report list
+List review candidates without source evidence
+
+Usage:
+  argus report list [options]
+
+Options:
+      --config <value>    Path to Argus configuration
+      --snapshot <value>  Saved snapshot ID (defaults to latest)
+      --queue <value>     findings, context or documentation (default: all)
+      --include-verified  Include candidates settled when this snapshot was created
+      --page <number>     Page number (50 checks per page) (default: 1)
+  -j, --json              Write one JSON document to stdout
+
+Examples:
+  argus report list --queue findings
+  argus report list --page 2 --json
+
+Exit codes:
+  0  success
+  1  failure
+  2  usage error
+
+$ argus ["report","list","--help"]
+exit 0
+out:
+argus report list
+List review candidates without source evidence
+
+Usage:
+  argus report list [options]
+
+Options:
+      --config <value>    Path to Argus configuration
+      --snapshot <value>  Saved snapshot ID (defaults to latest)
+      --queue <value>     findings, context or documentation (default: all)
+      --include-verified  Include candidates settled when this snapshot was created
+      --page <number>     Page number (50 checks per page) (default: 1)
+  -j, --json              Write one JSON document to stdout
+
+Examples:
+  argus report list --queue findings
+  argus report list --page 2 --json
+
+Exit codes:
+  0  success
+  1  failure
+  2  usage error
+
+$ argus ["help","report","show"]
+exit 0
+out:
+argus report show
+Show a saved check by review ID, or a saved source fragment by evidence ID
+
+Usage:
+  argus report show [id] [options]
+  Omit positional arguments to run interactively.
+
+Arguments:
+  id  Full review or evidence ID (omit to choose a candidate in a terminal) (optional)
+
+Options:
+      --config <value>    Path to Argus configuration
+      --snapshot <value>  Saved snapshot ID (defaults to latest)
+  -j, --json              Write one JSON document to stdout
+
+Examples:
+  argus report show <review-id> --snapshot <snapshot-id>
+  argus report show <evidence-id> --snapshot <snapshot-id> --json
+
+Exit codes:
+  0  success
+  1  failure
+  2  usage error
+
+$ argus ["report","show","--help"]
+exit 0
+out:
+argus report show
+Show a saved check by review ID, or a saved source fragment by evidence ID
+
+Usage:
+  argus report show [id] [options]
+  Omit positional arguments to run interactively.
+
+Arguments:
+  id  Full review or evidence ID (omit to choose a candidate in a terminal) (optional)
+
+Options:
+      --config <value>    Path to Argus configuration
+      --snapshot <value>  Saved snapshot ID (defaults to latest)
+  -j, --json              Write one JSON document to stdout
+
+Examples:
+  argus report show <review-id> --snapshot <snapshot-id>
+  argus report show <evidence-id> --snapshot <snapshot-id> --json
+
+Exit codes:
+  0  success
+  1  failure
+  2  usage error
+
+$ argus ["help","report","export"]
+exit 0
+out:
+argus report export
+Print the LLM handoff of a saved snapshot (every part or one), or write its HTML viewer with --html
+
+Usage:
+  argus report export [target] [options]
+
+Arguments:
+  target  Part number, starting at 1 (omit for every part); with --html, an unused output path (default <state>/reports/<timestamp>.html) (optional)
+
+Options:
+      --config <value>    Path to Argus configuration
+      --snapshot <value>  Saved snapshot ID (defaults to latest)
+      --queue <value>     findings, context or documentation (default: all)
+      --include-verified  Include candidates settled when this snapshot was created
+      --html              Write the standalone HTML viewer of every check instead; the argument is then its output path
+  -j, --json              Write one JSON document to stdout
+
+Examples:
+  argus report export
+  argus report export 2 --queue findings --snapshot <snapshot-id>
+  argus report export --json
+  argus report export --html review.html
+
+Exit codes:
+  0  success
+  1  failure
+  2  usage error
+
+$ argus ["report","export","--help"]
+exit 0
+out:
+argus report export
+Print the LLM handoff of a saved snapshot (every part or one), or write its HTML viewer with --html
+
+Usage:
+  argus report export [target] [options]
+
+Arguments:
+  target  Part number, starting at 1 (omit for every part); with --html, an unused output path (default <state>/reports/<timestamp>.html) (optional)
+
+Options:
+      --config <value>    Path to Argus configuration
+      --snapshot <value>  Saved snapshot ID (defaults to latest)
+      --queue <value>     findings, context or documentation (default: all)
+      --include-verified  Include candidates settled when this snapshot was created
+      --html              Write the standalone HTML viewer of every check instead; the argument is then its output path
+  -j, --json              Write one JSON document to stdout
+
+Examples:
+  argus report export
+  argus report export 2 --queue findings --snapshot <snapshot-id>
+  argus report export --json
+  argus report export --html review.html
+
+Exit codes:
+  0  success
+  1  failure
+  2  usage error
+
+$ argus ["help","report","verify"]
+exit 0
+out:
+argus report verify
+Import reviewed verdicts against current source and question fingerprints
+
+Usage:
+  argus report verify [file] [options]
+  Omit positional arguments to run interactively.
+
+Arguments:
+  file  Verdict JSON file (omit to choose a saved template in a terminal) (optional)
+
+Options:
+      --config <value>  Path to config.json (otherwise discovered upwards)
+      --base <value>    Git revision to compare with the working tree for change questions
+  -j, --json            Write one JSON document to stdout
+
+Examples:
+  argus report verify verdicts.json
+  argus report verify verdicts.json --base HEAD --json
+
+Exit codes:
+  0  success
+  1  failure
+  2  usage error
+
+$ argus ["report","verify","--help"]
+exit 0
+out:
+argus report verify
+Import reviewed verdicts against current source and question fingerprints
+
+Usage:
+  argus report verify [file] [options]
+  Omit positional arguments to run interactively.
+
+Arguments:
+  file  Verdict JSON file (omit to choose a saved template in a terminal) (optional)
+
+Options:
+      --config <value>  Path to config.json (otherwise discovered upwards)
+      --base <value>    Git revision to compare with the working tree for change questions
+  -j, --json            Write one JSON document to stdout
+
+Examples:
+  argus report verify verdicts.json
+  argus report verify verdicts.json --base HEAD --json
+
+Exit codes:
+  0  success
+  1  failure
+  2  usage error
+
+$ argus ["help","init"]
+exit 0
+out:
+argus init
+Create an Argus project config
+
+Usage:
+  argus init [options]
+
+Options:
+      --config <value>  Where to create config.json
+      --root <value>    Project to review (defaults to current directory)
+      --preset <value>  naming or all (default: "naming")
+  -j, --json            Write one JSON document to stdout
+
+Examples:
+  argus init
+  argus init --root ../game --config ../game-review/config.json --preset all
+
+Exit codes:
+  0  success
+  1  failure
+  2  usage error
+
+$ argus ["init","--help"]
+exit 0
+out:
+argus init
+Create an Argus project config
+
+Usage:
+  argus init [options]
+
+Options:
+      --config <value>  Where to create config.json
+      --root <value>    Project to review (defaults to current directory)
+      --preset <value>  naming or all (default: "naming")
+  -j, --json            Write one JSON document to stdout
+
+Examples:
+  argus init
+  argus init --root ../game --config ../game-review/config.json --preset all
+
+Exit codes:
+  0  success
+  1  failure
+  2  usage error
+
+$ argus ["help","config"]
+exit 0
+out:
+argus config
+Print the effective configuration, or edit it from a menu in a terminal
+
+Usage:
+  argus config <command> [options]
+  argus config [options]
+
+Commands:
+  preset    Add built-in review presets without overwriting customised questions
+  question  Add a review question, or edit or remove one by ID
+  set       Save one project setting
+
+Options:
+      --config <value>  Configuration file (defaults to discovered .argus/config.json)
+  -j, --json            Write one JSON document to stdout
+
+Examples:
+  argus config
+  argus config --json
+  argus config set maxQuestions 16
+
+Exit codes:
+  0  success
+  1  failure
+  2  usage error
+
+$ argus ["config","--help"]
+exit 0
+out:
+argus config
+Print the effective configuration, or edit it from a menu in a terminal
+
+Usage:
+  argus config <command> [options]
+  argus config [options]
+
+Commands:
+  preset    Add built-in review presets without overwriting customised questions
+  question  Add a review question, or edit or remove one by ID
+  set       Save one project setting
+
+Options:
+      --config <value>  Configuration file (defaults to discovered .argus/config.json)
+  -j, --json            Write one JSON document to stdout
+
+Examples:
+  argus config
+  argus config --json
+  argus config set maxQuestions 16
+
+Exit codes:
+  0  success
+  1  failure
+  2  usage error
+
+$ argus ["help","config","preset"]
+exit 0
+out:
+argus config preset
+Add built-in review presets without overwriting customised questions
+
+Usage:
+  argus config preset [names...] [options]
+  Omit positional arguments to run interactively.
+
+Arguments:
+  names...  naming, architecture, translations, changes, comment-contradictions, contract-explanations, test-meaningfulness, test-promises or all (omit to choose in a terminal) (optional)
+
+Options:
+      --config <value>  Configuration file (defaults to discovered .argus/config.json)
+
+Examples:
+  argus config preset naming architecture
+  argus config preset comment-contradictions contract-explanations test-meaningfulness test-promises
+
+Exit codes:
+  0  success
+  1  failure
+  2  usage error
+
+$ argus ["config","preset","--help"]
+exit 0
+out:
+argus config preset
+Add built-in review presets without overwriting customised questions
+
+Usage:
+  argus config preset [names...] [options]
+  Omit positional arguments to run interactively.
+
+Arguments:
+  names...  naming, architecture, translations, changes, comment-contradictions, contract-explanations, test-meaningfulness, test-promises or all (omit to choose in a terminal) (optional)
+
+Options:
+      --config <value>  Configuration file (defaults to discovered .argus/config.json)
+
+Examples:
+  argus config preset naming architecture
+  argus config preset comment-contradictions contract-explanations test-meaningfulness test-promises
+
+Exit codes:
+  0  success
+  1  failure
+  2  usage error
+
+$ argus ["help","config","question"]
+exit 0
+out:
+argus config question
+Add a review question, or edit or remove one by ID
+
+Usage:
+  argus config question <group> [id] [options]
+
+Arguments:
+  group  Target group, for example methods
+  id     Configured question ID (omit to add a question) (optional)
+
+Options:
+      --config <value>  Configuration file (defaults to discovered .argus/config.json)
+      --file <value>    JSON question to add, or a JSON patch of an existing question (minConcernProbability: null disables it)
+      --remove          Remove the question; its cached answers are kept
+
+Examples:
+  argus config question methods --file question.json
+  argus config question methods naming-accuracy --file patch.json
+  argus config question methods naming-accuracy --remove
+
+Exit codes:
+  0  success
+  1  failure
+  2  usage error
+
+$ argus ["config","question","--help"]
+exit 0
+out:
+argus config question
+Add a review question, or edit or remove one by ID
+
+Usage:
+  argus config question <group> [id] [options]
+
+Arguments:
+  group  Target group, for example methods
+  id     Configured question ID (omit to add a question) (optional)
+
+Options:
+      --config <value>  Configuration file (defaults to discovered .argus/config.json)
+      --file <value>    JSON question to add, or a JSON patch of an existing question (minConcernProbability: null disables it)
+      --remove          Remove the question; its cached answers are kept
+
+Examples:
+  argus config question methods --file question.json
+  argus config question methods naming-accuracy --file patch.json
+  argus config question methods naming-accuracy --remove
+
+Exit codes:
+  0  success
+  1  failure
+  2  usage error
+
+$ argus ["help","config","set"]
+exit 0
+out:
+argus config set
+Save one project setting
+
+Usage:
+  argus config set <key> <value> [options]
+
+Arguments:
+  key    root, model, include, exclude, maxQuestions, maxRequestBytes, keepRunReports or keepRequestPayloads
+  value  New value; include and exclude take a quoted JSON array
+
+Options:
+      --config <value>  Configuration file (defaults to discovered .argus/config.json)
+
+Examples:
+  argus config set maxQuestions 16
+  argus config set include '["src/**"]'
+
+Exit codes:
+  0  success
+  1  failure
+  2  usage error
+
+$ argus ["config","set","--help"]
+exit 0
+out:
+argus config set
+Save one project setting
+
+Usage:
+  argus config set <key> <value> [options]
+
+Arguments:
+  key    root, model, include, exclude, maxQuestions, maxRequestBytes, keepRunReports or keepRequestPayloads
+  value  New value; include and exclude take a quoted JSON array
+
+Options:
+      --config <value>  Configuration file (defaults to discovered .argus/config.json)
+
+Examples:
+  argus config set maxQuestions 16
+  argus config set include '["src/**"]'
+
+Exit codes:
+  0  success
+  1  failure
+  2  usage error
+
+$ argus ["--version","--json"]
+exit 0
+out:
+{
+  "name": "Argus",
+  "bin": "argus",
+  "version": "<version>"
+}
+
+$ argus ["run","--help","--json"]
+exit 0
+out:
+{
+  "name": "run",
+  "path": "argus run",
+  "description": "Evaluate the checks missing from the cache, or preview them with --dry-run",
+  "tier": "primary",
+  "json": true,
+  "prompts": true,
+  "passthrough": false,
+  "positionals": [],
+  "options": [
+    {
+      "name": "config",
+      "flag": "--config",
+      "type": "string",
+      "description": "Path to config.json (otherwise discovered upwards)"
+    },
+    {
+      "name": "base",
+      "flag": "--base",
+      "type": "string",
+      "description": "Git revision to compare with the working tree for change questions"
+    },
+    {
+      "name": "only",
+      "flag": "--only",
+      "type": "string",
+      "description": "Plan only files matching these project-relative globs, one per line; answers keep their identity"
+    },
+    {
+      "name": "dryRun",
+      "flag": "--dry-run",
+      "type": "boolean",
+      "default": false,
+      "description": "Only plan: list pending checks and the request count, with no model call, credentials or writes"
+    },
+    {
+      "name": "limit",
+      "flag": "--limit",
+      "type": "number",
+      "default": 0,
+      "description": "Maximum requests this run (0 means unlimited)"
+    },
+    {
+      "name": "concurrency",
+      "flag": "--concurrency",
+      "type": "number",
+      "default": 8,
+      "description": "Maximum simultaneous requests (1–32)"
+    },
+    {
+      "name": "retries",
+      "flag": "--retries",
+      "type": "number",
+      "default": 3,
+      "description": "Retries per failed request (0–10)"
+    },
+    {
+      "name": "followUpLimit",
+      "flag": "--follow-up-limit",
+      "type": "number",
+      "default": 10,
+      "description": "Maximum expanded-context requests this run (0 disables them); also counts towards --limit"
+    }
+  ],
+  "examples": [
+    "argus run --dry-run",
+    "argus run --dry-run --base HEAD --json",
+    "argus run --limit 5",
+    "argus run --only 'src/**' --limit 5 --json"
+  ],
+  "commands": []
+}
+
+$ argus ["report","--help","--json"]
+exit 0
+out:
+{
+  "name": "report",
+  "path": "argus report",
+  "description": "Create review snapshots, read them, export their handoff and import verdicts",
+  "tier": "primary",
+  "json": false,
+  "prompts": false,
+  "passthrough": false,
+  "positionals": [],
+  "options": [],
+  "examples": [],
+  "commands": [
+    {
+      "name": "create",
+      "path": "argus report create",
+      "description": "Create or refresh the review snapshot and candidate verdict template",
+      "tier": "primary",
+      "json": true,
+      "prompts": true,
+      "passthrough": false,
+      "positionals": [],
+      "options": [
+        {
+          "name": "config",
+          "flag": "--config",
+          "type": "string",
+          "description": "Path to config.json (otherwise discovered upwards)"
+        },
+        {
+          "name": "base",
+          "flag": "--base",
+          "type": "string",
+          "description": "Git revision to compare with the working tree for change questions"
+        },
+        {
+          "name": "only",
+          "flag": "--only",
+          "type": "string",
+          "description": "Plan only files matching these project-relative globs, one per line; answers keep their identity"
+        },
+        {
+          "name": "includeVerified",
+          "flag": "--include-verified",
+          "type": "boolean",
+          "default": false,
+          "description": "Also put previously settled candidates in the verdict template that report export reads"
+        }
+      ],
+      "examples": [
+        "argus report create",
+        "argus report create --base HEAD --json",
+        "argus report create --include-verified"
+      ],
+      "commands": []
+    },
+    {
+      "name": "list",
+      "path": "argus report list",
+      "description": "List review candidates without source evidence",
+      "tier": "primary",
+      "json": true,
+      "prompts": false,
+      "passthrough": false,
+      "positionals": [],
+      "options": [
+        {
+          "name": "config",
+          "flag": "--config",
+          "type": "string",
+          "description": "Path to Argus configuration"
+        },
+        {
+          "name": "snapshot",
+          "flag": "--snapshot",
+          "type": "string",
+          "description": "Saved snapshot ID (defaults to latest)"
+        },
+        {
+          "name": "queue",
+          "flag": "--queue",
+          "type": "string",
+          "description": "findings, context or documentation (default: all)"
+        },
+        {
+          "name": "includeVerified",
+          "flag": "--include-verified",
+          "type": "boolean",
+          "default": false,
+          "description": "Include candidates settled when this snapshot was created"
+        },
+        {
+          "name": "page",
+          "flag": "--page",
+          "type": "number",
+          "default": 1,
+          "description": "Page number (50 checks per page)"
+        }
+      ],
+      "examples": [
+        "argus report list --queue findings",
+        "argus report list --page 2 --json"
+      ],
+      "commands": []
+    },
+    {
+      "name": "show",
+      "path": "argus report show",
+      "description": "Show a saved check by review ID, or a saved source fragment by evidence ID",
+      "tier": "primary",
+      "json": true,
+      "prompts": true,
+      "passthrough": false,
+      "positionals": [
+        {
+          "name": "id",
+          "required": false,
+          "variadic": false,
+          "description": "Full review or evidence ID (omit to choose a candidate in a terminal)"
+        }
+      ],
+      "options": [
+        {
+          "name": "config",
+          "flag": "--config",
+          "type": "string",
+          "description": "Path to Argus configuration"
+        },
+        {
+          "name": "snapshot",
+          "flag": "--snapshot",
+          "type": "string",
+          "description": "Saved snapshot ID (defaults to latest)"
+        }
+      ],
+      "examples": [
+        "argus report show <review-id> --snapshot <snapshot-id>",
+        "argus report show <evidence-id> --snapshot <snapshot-id> --json"
+      ],
+      "commands": []
+    },
+    {
+      "name": "export",
+      "path": "argus report export",
+      "description": "Print the LLM handoff of a saved snapshot (every part or one), or write its HTML viewer with --html",
+      "tier": "primary",
+      "json": true,
+      "prompts": false,
+      "passthrough": false,
+      "positionals": [
+        {
+          "name": "target",
+          "required": false,
+          "variadic": false,
+          "description": "Part number, starting at 1 (omit for every part); with --html, an unused output path (default <state>/reports/<timestamp>.html)"
+        }
+      ],
+      "options": [
+        {
+          "name": "config",
+          "flag": "--config",
+          "type": "string",
+          "description": "Path to Argus configuration"
+        },
+        {
+          "name": "snapshot",
+          "flag": "--snapshot",
+          "type": "string",
+          "description": "Saved snapshot ID (defaults to latest)"
+        },
+        {
+          "name": "queue",
+          "flag": "--queue",
+          "type": "string",
+          "description": "findings, context or documentation (default: all)"
+        },
+        {
+          "name": "includeVerified",
+          "flag": "--include-verified",
+          "type": "boolean",
+          "default": false,
+          "description": "Include candidates settled when this snapshot was created"
+        },
+        {
+          "name": "html",
+          "flag": "--html",
+          "type": "boolean",
+          "default": false,
+          "description": "Write the standalone HTML viewer of every check instead; the argument is then its output path"
+        }
+      ],
+      "examples": [
+        "argus report export",
+        "argus report export 2 --queue findings --snapshot <snapshot-id>",
+        "argus report export --json",
+        "argus report export --html review.html"
+      ],
+      "commands": []
+    },
+    {
+      "name": "verify",
+      "path": "argus report verify",
+      "description": "Import reviewed verdicts against current source and question fingerprints",
+      "tier": "primary",
+      "json": true,
+      "prompts": true,
+      "passthrough": false,
+      "positionals": [
+        {
+          "name": "file",
+          "required": false,
+          "variadic": false,
+          "description": "Verdict JSON file (omit to choose a saved template in a terminal)"
+        }
+      ],
+      "options": [
+        {
+          "name": "config",
+          "flag": "--config",
+          "type": "string",
+          "description": "Path to config.json (otherwise discovered upwards)"
+        },
+        {
+          "name": "base",
+          "flag": "--base",
+          "type": "string",
+          "description": "Git revision to compare with the working tree for change questions"
+        }
+      ],
+      "examples": [
+        "argus report verify verdicts.json",
+        "argus report verify verdicts.json --base HEAD --json"
+      ],
+      "commands": []
+    }
+  ]
+}
+
+$ argus ["config","-h","--json"]
+exit 0
+out:
+{
+  "name": "config",
+  "path": "argus config",
+  "description": "Print the effective configuration, or edit it from a menu in a terminal",
+  "tier": "advanced",
+  "json": true,
+  "prompts": true,
+  "passthrough": false,
+  "positionals": [],
+  "options": [
+    {
+      "name": "config",
+      "flag": "--config",
+      "type": "string",
+      "description": "Configuration file (defaults to discovered .argus/config.json)"
+    }
+  ],
+  "examples": [
+    "argus config",
+    "argus config --json",
+    "argus config set maxQuestions 16"
+  ],
+  "commands": [
+    {
+      "name": "preset",
+      "path": "argus config preset",
+      "description": "Add built-in review presets without overwriting customised questions",
+      "tier": "primary",
+      "json": false,
+      "prompts": true,
+      "passthrough": false,
+      "positionals": [
+        {
+          "name": "names",
+          "required": false,
+          "variadic": true,
+          "description": "naming, architecture, translations, changes, comment-contradictions, contract-explanations, test-meaningfulness, test-promises or all (omit to choose in a terminal)"
+        }
+      ],
+      "options": [
+        {
+          "name": "config",
+          "flag": "--config",
+          "type": "string",
+          "description": "Configuration file (defaults to discovered .argus/config.json)"
+        }
+      ],
+      "examples": [
+        "argus config preset naming architecture",
+        "argus config preset comment-contradictions contract-explanations test-meaningfulness test-promises"
+      ],
+      "commands": []
+    },
+    {
+      "name": "question",
+      "path": "argus config question",
+      "description": "Add a review question, or edit or remove one by ID",
+      "tier": "primary",
+      "json": false,
+      "prompts": false,
+      "passthrough": false,
+      "positionals": [
+        {
+          "name": "group",
+          "required": true,
+          "variadic": false,
+          "description": "Target group, for example methods"
+        },
+        {
+          "name": "id",
+          "required": false,
+          "variadic": false,
+          "description": "Configured question ID (omit to add a question)"
+        }
+      ],
+      "options": [
+        {
+          "name": "config",
+          "flag": "--config",
+          "type": "string",
+          "description": "Configuration file (defaults to discovered .argus/config.json)"
+        },
+        {
+          "name": "file",
+          "flag": "--file",
+          "type": "string",
+          "description": "JSON question to add, or a JSON patch of an existing question (minConcernProbability: null disables it)"
+        },
+        {
+          "name": "remove",
+          "flag": "--remove",
+          "type": "boolean",
+          "default": false,
+          "description": "Remove the question; its cached answers are kept"
+        }
+      ],
+      "examples": [
+        "argus config question methods --file question.json",
+        "argus config question methods naming-accuracy --file patch.json",
+        "argus config question methods naming-accuracy --remove"
+      ],
+      "commands": []
+    },
+    {
+      "name": "set",
+      "path": "argus config set",
+      "description": "Save one project setting",
+      "tier": "primary",
+      "json": false,
+      "prompts": false,
+      "passthrough": false,
+      "positionals": [
+        {
+          "name": "key",
+          "required": true,
+          "variadic": false,
+          "description": "root, model, include, exclude, maxQuestions, maxRequestBytes, keepRunReports or keepRequestPayloads"
+        },
+        {
+          "name": "value",
+          "required": true,
+          "variadic": false,
+          "description": "New value; include and exclude take a quoted JSON array"
+        }
+      ],
+      "options": [
+        {
+          "name": "config",
+          "flag": "--config",
+          "type": "string",
+          "description": "Configuration file (defaults to discovered .argus/config.json)"
+        }
+      ],
+      "examples": [
+        "argus config set maxQuestions 16",
+        "argus config set include '[\"src/**\"]'"
+      ],
+      "commands": []
+    }
+  ]
+}
+
+$ argus ["help","init","--json"]
+exit 0
+out:
+{
+  "name": "init",
+  "path": "argus init",
+  "description": "Create an Argus project config",
+  "tier": "advanced",
+  "json": true,
+  "prompts": false,
+  "passthrough": false,
+  "positionals": [],
+  "options": [
+    {
+      "name": "config",
+      "flag": "--config",
+      "type": "string",
+      "description": "Where to create config.json"
+    },
+    {
+      "name": "root",
+      "flag": "--root",
+      "type": "string",
+      "description": "Project to review (defaults to current directory)"
+    },
+    {
+      "name": "preset",
+      "flag": "--preset",
+      "type": "string",
+      "default": "naming",
+      "description": "naming or all"
+    }
+  ],
+  "examples": [
+    "argus init",
+    "argus init --root ../game --config ../game-review/config.json --preset all"
+  ],
+  "commands": []
+}
+
+$ argus ["help","config","question","--json"]
+exit 0
+out:
+{
+  "name": "question",
+  "path": "argus config question",
+  "description": "Add a review question, or edit or remove one by ID",
+  "tier": "primary",
+  "json": false,
+  "prompts": false,
+  "passthrough": false,
+  "positionals": [
+    {
+      "name": "group",
+      "required": true,
+      "variadic": false,
+      "description": "Target group, for example methods"
+    },
+    {
+      "name": "id",
+      "required": false,
+      "variadic": false,
+      "description": "Configured question ID (omit to add a question)"
+    }
+  ],
+  "options": [
+    {
+      "name": "config",
+      "flag": "--config",
+      "type": "string",
+      "description": "Configuration file (defaults to discovered .argus/config.json)"
+    },
+    {
+      "name": "file",
+      "flag": "--file",
+      "type": "string",
+      "description": "JSON question to add, or a JSON patch of an existing question (minConcernProbability: null disables it)"
+    },
+    {
+      "name": "remove",
+      "flag": "--remove",
+      "type": "boolean",
+      "default": false,
+      "description": "Remove the question; its cached answers are kept"
+    }
+  ],
+  "examples": [
+    "argus config question methods --file question.json",
+    "argus config question methods naming-accuracy --file patch.json",
+    "argus config question methods naming-accuracy --remove"
+  ],
+  "commands": []
+}
+
+$ argus ["-jh"]
+exit 0
+out:
+{
+  "name": "Argus",
+  "bin": "argus",
+  "version": "<version>",
+  "description": "Incremental, syntax-aware code reviews with decision models",
+  "suggestions": [
+    {
+      "command": "argus init",
+      "reason": "No .argus/config.json here or in a parent directory (or pass --config <path> to each command)"
+    }
+  ],
+  "exitCodes": {
+    "0": "success",
+    "1": "failure",
+    "2": "usage error"
+  },
+  "options": [
+    {
+      "name": "help",
+      "flag": "--help",
+      "alias": "-h",
+      "type": "boolean",
+      "description": "Show help"
+    },
+    {
+      "name": "interactive",
+      "flag": "--interactive",
+      "alias": "-i",
+      "type": "boolean",
+      "description": "Open interactive mode"
+    },
+    {
+      "name": "version",
+      "flag": "--version",
+      "alias": "-v",
+      "type": "boolean",
+      "description": "Show version"
+    },
+    {
+      "name": "json",
+      "flag": "--json",
+      "alias": "-j",
+      "type": "boolean",
+      "description": "Write one JSON document to stdout"
+    }
+  ],
+  "commands": [
+    {
+      "name": "run",
+      "path": "argus run",
+      "description": "Evaluate the checks missing from the cache, or preview them with --dry-run",
+      "tier": "primary",
+      "json": true,
+      "prompts": true,
+      "passthrough": false,
+      "positionals": [],
+      "options": [
+        {
+          "name": "config",
+          "flag": "--config",
+          "type": "string",
+          "description": "Path to config.json (otherwise discovered upwards)"
+        },
+        {
+          "name": "base",
+          "flag": "--base",
+          "type": "string",
+          "description": "Git revision to compare with the working tree for change questions"
+        },
+        {
+          "name": "only",
+          "flag": "--only",
+          "type": "string",
+          "description": "Plan only files matching these project-relative globs, one per line; answers keep their identity"
+        },
+        {
+          "name": "dryRun",
+          "flag": "--dry-run",
+          "type": "boolean",
+          "default": false,
+          "description": "Only plan: list pending checks and the request count, with no model call, credentials or writes"
+        },
+        {
+          "name": "limit",
+          "flag": "--limit",
+          "type": "number",
+          "default": 0,
+          "description": "Maximum requests this run (0 means unlimited)"
+        },
+        {
+          "name": "concurrency",
+          "flag": "--concurrency",
+          "type": "number",
+          "default": 8,
+          "description": "Maximum simultaneous requests (1–32)"
+        },
+        {
+          "name": "retries",
+          "flag": "--retries",
+          "type": "number",
+          "default": 3,
+          "description": "Retries per failed request (0–10)"
+        },
+        {
+          "name": "followUpLimit",
+          "flag": "--follow-up-limit",
+          "type": "number",
+          "default": 10,
+          "description": "Maximum expanded-context requests this run (0 disables them); also counts towards --limit"
+        }
+      ],
+      "examples": [
+        "argus run --dry-run",
+        "argus run --dry-run --base HEAD --json",
+        "argus run --limit 5",
+        "argus run --only 'src/**' --limit 5 --json"
+      ],
+      "commands": []
+    },
+    {
+      "name": "report",
+      "path": "argus report",
+      "description": "Create review snapshots, read them, export their handoff and import verdicts",
+      "tier": "primary",
+      "json": false,
+      "prompts": false,
+      "passthrough": false,
+      "positionals": [],
+      "options": [],
+      "examples": [],
+      "commands": [
+        {
+          "name": "create",
+          "path": "argus report create",
+          "description": "Create or refresh the review snapshot and candidate verdict template",
+          "tier": "primary",
+          "json": true,
+          "prompts": true,
+          "passthrough": false,
+          "positionals": [],
+          "options": [
+            {
+              "name": "config",
+              "flag": "--config",
+              "type": "string",
+              "description": "Path to config.json (otherwise discovered upwards)"
+            },
+            {
+              "name": "base",
+              "flag": "--base",
+              "type": "string",
+              "description": "Git revision to compare with the working tree for change questions"
+            },
+            {
+              "name": "only",
+              "flag": "--only",
+              "type": "string",
+              "description": "Plan only files matching these project-relative globs, one per line; answers keep their identity"
+            },
+            {
+              "name": "includeVerified",
+              "flag": "--include-verified",
+              "type": "boolean",
+              "default": false,
+              "description": "Also put previously settled candidates in the verdict template that report export reads"
+            }
+          ],
+          "examples": [
+            "argus report create",
+            "argus report create --base HEAD --json",
+            "argus report create --include-verified"
+          ],
+          "commands": []
+        },
+        {
+          "name": "list",
+          "path": "argus report list",
+          "description": "List review candidates without source evidence",
+          "tier": "primary",
+          "json": true,
+          "prompts": false,
+          "passthrough": false,
+          "positionals": [],
+          "options": [
+            {
+              "name": "config",
+              "flag": "--config",
+              "type": "string",
+              "description": "Path to Argus configuration"
+            },
+            {
+              "name": "snapshot",
+              "flag": "--snapshot",
+              "type": "string",
+              "description": "Saved snapshot ID (defaults to latest)"
+            },
+            {
+              "name": "queue",
+              "flag": "--queue",
+              "type": "string",
+              "description": "findings, context or documentation (default: all)"
+            },
+            {
+              "name": "includeVerified",
+              "flag": "--include-verified",
+              "type": "boolean",
+              "default": false,
+              "description": "Include candidates settled when this snapshot was created"
+            },
+            {
+              "name": "page",
+              "flag": "--page",
+              "type": "number",
+              "default": 1,
+              "description": "Page number (50 checks per page)"
+            }
+          ],
+          "examples": [
+            "argus report list --queue findings",
+            "argus report list --page 2 --json"
+          ],
+          "commands": []
+        },
+        {
+          "name": "show",
+          "path": "argus report show",
+          "description": "Show a saved check by review ID, or a saved source fragment by evidence ID",
+          "tier": "primary",
+          "json": true,
+          "prompts": true,
+          "passthrough": false,
+          "positionals": [
+            {
+              "name": "id",
+              "required": false,
+              "variadic": false,
+              "description": "Full review or evidence ID (omit to choose a candidate in a terminal)"
+            }
+          ],
+          "options": [
+            {
+              "name": "config",
+              "flag": "--config",
+              "type": "string",
+              "description": "Path to Argus configuration"
+            },
+            {
+              "name": "snapshot",
+              "flag": "--snapshot",
+              "type": "string",
+              "description": "Saved snapshot ID (defaults to latest)"
+            }
+          ],
+          "examples": [
+            "argus report show <review-id> --snapshot <snapshot-id>",
+            "argus report show <evidence-id> --snapshot <snapshot-id> --json"
+          ],
+          "commands": []
+        },
+        {
+          "name": "export",
+          "path": "argus report export",
+          "description": "Print the LLM handoff of a saved snapshot (every part or one), or write its HTML viewer with --html",
+          "tier": "primary",
+          "json": true,
+          "prompts": false,
+          "passthrough": false,
+          "positionals": [
+            {
+              "name": "target",
+              "required": false,
+              "variadic": false,
+              "description": "Part number, starting at 1 (omit for every part); with --html, an unused output path (default <state>/reports/<timestamp>.html)"
+            }
+          ],
+          "options": [
+            {
+              "name": "config",
+              "flag": "--config",
+              "type": "string",
+              "description": "Path to Argus configuration"
+            },
+            {
+              "name": "snapshot",
+              "flag": "--snapshot",
+              "type": "string",
+              "description": "Saved snapshot ID (defaults to latest)"
+            },
+            {
+              "name": "queue",
+              "flag": "--queue",
+              "type": "string",
+              "description": "findings, context or documentation (default: all)"
+            },
+            {
+              "name": "includeVerified",
+              "flag": "--include-verified",
+              "type": "boolean",
+              "default": false,
+              "description": "Include candidates settled when this snapshot was created"
+            },
+            {
+              "name": "html",
+              "flag": "--html",
+              "type": "boolean",
+              "default": false,
+              "description": "Write the standalone HTML viewer of every check instead; the argument is then its output path"
+            }
+          ],
+          "examples": [
+            "argus report export",
+            "argus report export 2 --queue findings --snapshot <snapshot-id>",
+            "argus report export --json",
+            "argus report export --html review.html"
+          ],
+          "commands": []
+        },
+        {
+          "name": "verify",
+          "path": "argus report verify",
+          "description": "Import reviewed verdicts against current source and question fingerprints",
+          "tier": "primary",
+          "json": true,
+          "prompts": true,
+          "passthrough": false,
+          "positionals": [
+            {
+              "name": "file",
+              "required": false,
+              "variadic": false,
+              "description": "Verdict JSON file (omit to choose a saved template in a terminal)"
+            }
+          ],
+          "options": [
+            {
+              "name": "config",
+              "flag": "--config",
+              "type": "string",
+              "description": "Path to config.json (otherwise discovered upwards)"
+            },
+            {
+              "name": "base",
+              "flag": "--base",
+              "type": "string",
+              "description": "Git revision to compare with the working tree for change questions"
+            }
+          ],
+          "examples": [
+            "argus report verify verdicts.json",
+            "argus report verify verdicts.json --base HEAD --json"
+          ],
+          "commands": []
+        }
+      ]
+    },
+    {
+      "name": "init",
+      "path": "argus init",
+      "description": "Create an Argus project config",
+      "tier": "advanced",
+      "json": true,
+      "prompts": false,
+      "passthrough": false,
+      "positionals": [],
+      "options": [
+        {
+          "name": "config",
+          "flag": "--config",
+          "type": "string",
+          "description": "Where to create config.json"
+        },
+        {
+          "name": "root",
+          "flag": "--root",
+          "type": "string",
+          "description": "Project to review (defaults to current directory)"
+        },
+        {
+          "name": "preset",
+          "flag": "--preset",
+          "type": "string",
+          "default": "naming",
+          "description": "naming or all"
+        }
+      ],
+      "examples": [
+        "argus init",
+        "argus init --root ../game --config ../game-review/config.json --preset all"
+      ],
+      "commands": []
+    },
+    {
+      "name": "config",
+      "path": "argus config",
+      "description": "Print the effective configuration, or edit it from a menu in a terminal",
+      "tier": "advanced",
+      "json": true,
+      "prompts": true,
+      "passthrough": false,
+      "positionals": [],
+      "options": [
+        {
+          "name": "config",
+          "flag": "--config",
+          "type": "string",
+          "description": "Configuration file (defaults to discovered .argus/config.json)"
+        }
+      ],
+      "examples": [
+        "argus config",
+        "argus config --json",
+        "argus config set maxQuestions 16"
+      ],
+      "commands": [
+        {
+          "name": "preset",
+          "path": "argus config preset",
+          "description": "Add built-in review presets without overwriting customised questions",
+          "tier": "primary",
+          "json": false,
+          "prompts": true,
+          "passthrough": false,
+          "positionals": [
+            {
+              "name": "names",
+              "required": false,
+              "variadic": true,
+              "description": "naming, architecture, translations, changes, comment-contradictions, contract-explanations, test-meaningfulness, test-promises or all (omit to choose in a terminal)"
+            }
+          ],
+          "options": [
+            {
+              "name": "config",
+              "flag": "--config",
+              "type": "string",
+              "description": "Configuration file (defaults to discovered .argus/config.json)"
+            }
+          ],
+          "examples": [
+            "argus config preset naming architecture",
+            "argus config preset comment-contradictions contract-explanations test-meaningfulness test-promises"
+          ],
+          "commands": []
+        },
+        {
+          "name": "question",
+          "path": "argus config question",
+          "description": "Add a review question, or edit or remove one by ID",
+          "tier": "primary",
+          "json": false,
+          "prompts": false,
+          "passthrough": false,
+          "positionals": [
+            {
+              "name": "group",
+              "required": true,
+              "variadic": false,
+              "description": "Target group, for example methods"
+            },
+            {
+              "name": "id",
+              "required": false,
+              "variadic": false,
+              "description": "Configured question ID (omit to add a question)"
+            }
+          ],
+          "options": [
+            {
+              "name": "config",
+              "flag": "--config",
+              "type": "string",
+              "description": "Configuration file (defaults to discovered .argus/config.json)"
+            },
+            {
+              "name": "file",
+              "flag": "--file",
+              "type": "string",
+              "description": "JSON question to add, or a JSON patch of an existing question (minConcernProbability: null disables it)"
+            },
+            {
+              "name": "remove",
+              "flag": "--remove",
+              "type": "boolean",
+              "default": false,
+              "description": "Remove the question; its cached answers are kept"
+            }
+          ],
+          "examples": [
+            "argus config question methods --file question.json",
+            "argus config question methods naming-accuracy --file patch.json",
+            "argus config question methods naming-accuracy --remove"
+          ],
+          "commands": []
+        },
+        {
+          "name": "set",
+          "path": "argus config set",
+          "description": "Save one project setting",
+          "tier": "primary",
+          "json": false,
+          "prompts": false,
+          "passthrough": false,
+          "positionals": [
+            {
+              "name": "key",
+              "required": true,
+              "variadic": false,
+              "description": "root, model, include, exclude, maxQuestions, maxRequestBytes, keepRunReports or keepRequestPayloads"
+            },
+            {
+              "name": "value",
+              "required": true,
+              "variadic": false,
+              "description": "New value; include and exclude take a quoted JSON array"
+            }
+          ],
+          "options": [
+            {
+              "name": "config",
+              "flag": "--config",
+              "type": "string",
+              "description": "Configuration file (defaults to discovered .argus/config.json)"
+            }
+          ],
+          "examples": [
+            "argus config set maxQuestions 16",
+            "argus config set include '[\"src/**\"]'"
+          ],
+          "commands": []
+        }
+      ]
+    }
+  ],
+  "retired": [
+    {
+      "path": "argus check",
+      "replacement": "argus run --dry-run"
+    },
+    {
+      "path": "argus verify",
+      "replacement": "argus report verify <verdicts.json>"
+    },
+    {
+      "path": "argus report evidence",
+      "replacement": "argus report show <evidence-id>"
+    },
+    {
+      "path": "argus report batch",
+      "replacement": "argus report export <number>"
+    },
+    {
+      "path": "argus report html",
+      "replacement": "argus report export --html [path]"
+    },
+    {
+      "path": "argus config show",
+      "replacement": "argus config --json"
+    },
+    {
+      "path": "argus config preset add",
+      "replacement": "argus config preset <names...>"
+    },
+    {
+      "path": "argus config preset upgrade",
+      "replacement": "argus config preset comment-contradictions contract-explanations test-meaningfulness test-promises",
+      "hint": "Remove methods/comment-accuracy and tests/test-quality with \"argus config question <group> <id> --remove\", then run \"argus config preset comment-contradictions contract-explanations test-meaningfulness test-promises\"."
+    },
+    {
+      "path": "argus config question add",
+      "replacement": "argus config question <group> --file <question.json>"
+    },
+    {
+      "path": "argus config question edit",
+      "replacement": "argus config question <group> <id> --file <patch.json>"
+    },
+    {
+      "path": "argus config question remove",
+      "replacement": "argus config question <group> <id> --remove"
+    }
+  ]
+}
+
+$ argus ["--json","--help","report"]
+exit 0
+out:
+{
+  "name": "report",
+  "path": "argus report",
+  "description": "Create review snapshots, read them, export their handoff and import verdicts",
+  "tier": "primary",
+  "json": false,
+  "prompts": false,
+  "passthrough": false,
+  "positionals": [],
+  "options": [],
+  "examples": [],
+  "commands": [
+    {
+      "name": "create",
+      "path": "argus report create",
+      "description": "Create or refresh the review snapshot and candidate verdict template",
+      "tier": "primary",
+      "json": true,
+      "prompts": true,
+      "passthrough": false,
+      "positionals": [],
+      "options": [
+        {
+          "name": "config",
+          "flag": "--config",
+          "type": "string",
+          "description": "Path to config.json (otherwise discovered upwards)"
+        },
+        {
+          "name": "base",
+          "flag": "--base",
+          "type": "string",
+          "description": "Git revision to compare with the working tree for change questions"
+        },
+        {
+          "name": "only",
+          "flag": "--only",
+          "type": "string",
+          "description": "Plan only files matching these project-relative globs, one per line; answers keep their identity"
+        },
+        {
+          "name": "includeVerified",
+          "flag": "--include-verified",
+          "type": "boolean",
+          "default": false,
+          "description": "Also put previously settled candidates in the verdict template that report export reads"
+        }
+      ],
+      "examples": [
+        "argus report create",
+        "argus report create --base HEAD --json",
+        "argus report create --include-verified"
+      ],
+      "commands": []
+    },
+    {
+      "name": "list",
+      "path": "argus report list",
+      "description": "List review candidates without source evidence",
+      "tier": "primary",
+      "json": true,
+      "prompts": false,
+      "passthrough": false,
+      "positionals": [],
+      "options": [
+        {
+          "name": "config",
+          "flag": "--config",
+          "type": "string",
+          "description": "Path to Argus configuration"
+        },
+        {
+          "name": "snapshot",
+          "flag": "--snapshot",
+          "type": "string",
+          "description": "Saved snapshot ID (defaults to latest)"
+        },
+        {
+          "name": "queue",
+          "flag": "--queue",
+          "type": "string",
+          "description": "findings, context or documentation (default: all)"
+        },
+        {
+          "name": "includeVerified",
+          "flag": "--include-verified",
+          "type": "boolean",
+          "default": false,
+          "description": "Include candidates settled when this snapshot was created"
+        },
+        {
+          "name": "page",
+          "flag": "--page",
+          "type": "number",
+          "default": 1,
+          "description": "Page number (50 checks per page)"
+        }
+      ],
+      "examples": [
+        "argus report list --queue findings",
+        "argus report list --page 2 --json"
+      ],
+      "commands": []
+    },
+    {
+      "name": "show",
+      "path": "argus report show",
+      "description": "Show a saved check by review ID, or a saved source fragment by evidence ID",
+      "tier": "primary",
+      "json": true,
+      "prompts": true,
+      "passthrough": false,
+      "positionals": [
+        {
+          "name": "id",
+          "required": false,
+          "variadic": false,
+          "description": "Full review or evidence ID (omit to choose a candidate in a terminal)"
+        }
+      ],
+      "options": [
+        {
+          "name": "config",
+          "flag": "--config",
+          "type": "string",
+          "description": "Path to Argus configuration"
+        },
+        {
+          "name": "snapshot",
+          "flag": "--snapshot",
+          "type": "string",
+          "description": "Saved snapshot ID (defaults to latest)"
+        }
+      ],
+      "examples": [
+        "argus report show <review-id> --snapshot <snapshot-id>",
+        "argus report show <evidence-id> --snapshot <snapshot-id> --json"
+      ],
+      "commands": []
+    },
+    {
+      "name": "export",
+      "path": "argus report export",
+      "description": "Print the LLM handoff of a saved snapshot (every part or one), or write its HTML viewer with --html",
+      "tier": "primary",
+      "json": true,
+      "prompts": false,
+      "passthrough": false,
+      "positionals": [
+        {
+          "name": "target",
+          "required": false,
+          "variadic": false,
+          "description": "Part number, starting at 1 (omit for every part); with --html, an unused output path (default <state>/reports/<timestamp>.html)"
+        }
+      ],
+      "options": [
+        {
+          "name": "config",
+          "flag": "--config",
+          "type": "string",
+          "description": "Path to Argus configuration"
+        },
+        {
+          "name": "snapshot",
+          "flag": "--snapshot",
+          "type": "string",
+          "description": "Saved snapshot ID (defaults to latest)"
+        },
+        {
+          "name": "queue",
+          "flag": "--queue",
+          "type": "string",
+          "description": "findings, context or documentation (default: all)"
+        },
+        {
+          "name": "includeVerified",
+          "flag": "--include-verified",
+          "type": "boolean",
+          "default": false,
+          "description": "Include candidates settled when this snapshot was created"
+        },
+        {
+          "name": "html",
+          "flag": "--html",
+          "type": "boolean",
+          "default": false,
+          "description": "Write the standalone HTML viewer of every check instead; the argument is then its output path"
+        }
+      ],
+      "examples": [
+        "argus report export",
+        "argus report export 2 --queue findings --snapshot <snapshot-id>",
+        "argus report export --json",
+        "argus report export --html review.html"
+      ],
+      "commands": []
+    },
+    {
+      "name": "verify",
+      "path": "argus report verify",
+      "description": "Import reviewed verdicts against current source and question fingerprints",
+      "tier": "primary",
+      "json": true,
+      "prompts": true,
+      "passthrough": false,
+      "positionals": [
+        {
+          "name": "file",
+          "required": false,
+          "variadic": false,
+          "description": "Verdict JSON file (omit to choose a saved template in a terminal)"
+        }
+      ],
+      "options": [
+        {
+          "name": "config",
+          "flag": "--config",
+          "type": "string",
+          "description": "Path to config.json (otherwise discovered upwards)"
+        },
+        {
+          "name": "base",
+          "flag": "--base",
+          "type": "string",
+          "description": "Git revision to compare with the working tree for change questions"
+        }
+      ],
+      "examples": [
+        "argus report verify verdicts.json",
+        "argus report verify verdicts.json --base HEAD --json"
+      ],
+      "commands": []
+    }
+  ]
+}
+
+$ argus ["run","--help=true","--json=true"]
+exit 0
+out:
+{
+  "name": "run",
+  "path": "argus run",
+  "description": "Evaluate the checks missing from the cache, or preview them with --dry-run",
+  "tier": "primary",
+  "json": true,
+  "prompts": true,
+  "passthrough": false,
+  "positionals": [],
+  "options": [
+    {
+      "name": "config",
+      "flag": "--config",
+      "type": "string",
+      "description": "Path to config.json (otherwise discovered upwards)"
+    },
+    {
+      "name": "base",
+      "flag": "--base",
+      "type": "string",
+      "description": "Git revision to compare with the working tree for change questions"
+    },
+    {
+      "name": "only",
+      "flag": "--only",
+      "type": "string",
+      "description": "Plan only files matching these project-relative globs, one per line; answers keep their identity"
+    },
+    {
+      "name": "dryRun",
+      "flag": "--dry-run",
+      "type": "boolean",
+      "default": false,
+      "description": "Only plan: list pending checks and the request count, with no model call, credentials or writes"
+    },
+    {
+      "name": "limit",
+      "flag": "--limit",
+      "type": "number",
+      "default": 0,
+      "description": "Maximum requests this run (0 means unlimited)"
+    },
+    {
+      "name": "concurrency",
+      "flag": "--concurrency",
+      "type": "number",
+      "default": 8,
+      "description": "Maximum simultaneous requests (1–32)"
+    },
+    {
+      "name": "retries",
+      "flag": "--retries",
+      "type": "number",
+      "default": 3,
+      "description": "Retries per failed request (0–10)"
+    },
+    {
+      "name": "followUpLimit",
+      "flag": "--follow-up-limit",
+      "type": "number",
+      "default": 10,
+      "description": "Maximum expanded-context requests this run (0 disables them); also counts towards --limit"
+    }
+  ],
+  "examples": [
+    "argus run --dry-run",
+    "argus run --dry-run --base HEAD --json",
+    "argus run --limit 5",
+    "argus run --only 'src/**' --limit 5 --json"
+  ],
+  "commands": []
+}
+
+$ argus ["run","--help","--no-json"]
+exit 0
+out:
+argus run
+Evaluate the checks missing from the cache, or preview them with --dry-run
+
+Usage:
+  argus run [options]
+
+Options:
+      --config <value>            Path to config.json (otherwise discovered upwards)
+      --base <value>              Git revision to compare with the working tree for change questions
+      --only <value>              Plan only files matching these project-relative globs, one per line; answers keep their identity
+      --dry-run                   Only plan: list pending checks and the request count, with no model call, credentials or writes
+      --limit <number>            Maximum requests this run (0 means unlimited) (default: 0)
+      --concurrency <number>      Maximum simultaneous requests (1–32) (default: 8)
+      --retries <number>          Retries per failed request (0–10) (default: 3)
+      --follow-up-limit <number>  Maximum expanded-context requests this run (0 disables them); also counts towards --limit (default: 10)
+  -j, --json                      Write one JSON document to stdout
+
+Examples:
+  argus run --dry-run
+  argus run --dry-run --base HEAD --json
+  argus run --limit 5
+  argus run --only 'src/**' --limit 5 --json
+
+Exit codes:
+  0  success
+  1  failure
+  2  usage error
+
+$ argus ["--version","-j"]
+exit 0
+out:
+{
+  "name": "Argus",
+  "bin": "argus",
+  "version": "<version>"
+}
+
+$ argus ["help","run","-j"]
+exit 0
+out:
+{
+  "name": "run",
+  "path": "argus run",
+  "description": "Evaluate the checks missing from the cache, or preview them with --dry-run",
+  "tier": "primary",
+  "json": true,
+  "prompts": true,
+  "passthrough": false,
+  "positionals": [],
+  "options": [
+    {
+      "name": "config",
+      "flag": "--config",
+      "type": "string",
+      "description": "Path to config.json (otherwise discovered upwards)"
+    },
+    {
+      "name": "base",
+      "flag": "--base",
+      "type": "string",
+      "description": "Git revision to compare with the working tree for change questions"
+    },
+    {
+      "name": "only",
+      "flag": "--only",
+      "type": "string",
+      "description": "Plan only files matching these project-relative globs, one per line; answers keep their identity"
+    },
+    {
+      "name": "dryRun",
+      "flag": "--dry-run",
+      "type": "boolean",
+      "default": false,
+      "description": "Only plan: list pending checks and the request count, with no model call, credentials or writes"
+    },
+    {
+      "name": "limit",
+      "flag": "--limit",
+      "type": "number",
+      "default": 0,
+      "description": "Maximum requests this run (0 means unlimited)"
+    },
+    {
+      "name": "concurrency",
+      "flag": "--concurrency",
+      "type": "number",
+      "default": 8,
+      "description": "Maximum simultaneous requests (1–32)"
+    },
+    {
+      "name": "retries",
+      "flag": "--retries",
+      "type": "number",
+      "default": 3,
+      "description": "Retries per failed request (0–10)"
+    },
+    {
+      "name": "followUpLimit",
+      "flag": "--follow-up-limit",
+      "type": "number",
+      "default": 10,
+      "description": "Maximum expanded-context requests this run (0 disables them); also counts towards --limit"
+    }
+  ],
+  "examples": [
+    "argus run --dry-run",
+    "argus run --dry-run --base HEAD --json",
+    "argus run --limit 5",
+    "argus run --only 'src/**' --limit 5 --json"
+  ],
+  "commands": []
+}
+

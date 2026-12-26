@@ -1,0 +1,16 @@
+namespace argus
+
+priv const VERIFY_USAGE: str = "Use argus report verify <verdicts.json>"
+
+/// `argus report verify`.
+priv fn run_report_verify(call: Call) -> clikit.Outcome needs { std.sys.Fs, clikit.Sys, clikit.Console } fails { clikit.Fault } {
+    let file = operand(call, 0)
+    if file is .Some(path) && is_js_blank(path) { fail clikit.usage_error("The verdict file needs a path", VERIFY_USAGE) }
+    if file.is_none() { refuse_unasked(call, VERIFY_USAGE)? }
+    let loaded = open_review(call)?
+    if file is .Some(path) {
+        let _verdicts = read_json(path)?
+        let _base = review_base(call, loaded, clikit.can_ask(call.json))?
+    }
+    fail unfinished(call)
+}

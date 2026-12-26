@@ -1,0 +1,18 @@
+namespace argus
+
+/// The configuration of a command that reads a saved snapshot.
+priv fn open_saved(call: Call) -> LoadedConfig needs { std.sys.Fs, clikit.Sys } fails { clikit.Fault } {
+    refuse_blank_options(call, ["config", "snapshot"])?
+    load_config(text_for(call.words, "config"))?
+}
+
+/// The queue that `--queue` names.
+priv fn selected_queue(call: Call) -> Option<str> fails { clikit.Fault } {
+    let .Some(name) = text_for(call.words, "queue") else { return .None }
+    .Some(review_queue(clikit.str_json(name)) catch { e => fail fault_of(e) })
+}
+
+/// Fails with `usage` when the argument that a command needs was left out where nobody can be asked.
+priv fn refuse_unasked(call: Call, usage: str) fails { clikit.Fault } {
+    if !call.interactive { fail clikit.usage_error(usage, "Supply the required input or run this command in a terminal") }
+}
