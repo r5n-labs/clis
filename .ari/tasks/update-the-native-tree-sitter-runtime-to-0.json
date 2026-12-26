@@ -3,7 +3,152 @@
   "attempts": 0,
   "base": "37f8357e939cbda229dfce9389e3c7d6bef30b8d",
   "contractHash": "4ed7da27c1ea5a3f26af3fd9a525396767e590d3a3c7a96a2227ecd8c720a5b6",
-  "evidence": [],
+  "evidence": [
+    {
+      "at": "2026-12-26T17:02:55.651Z",
+      "gates": [
+        {
+          "checks": [],
+          "details": [],
+          "gate": "criteria",
+          "ok": true,
+          "summary": "3 criteria bound to existing checks"
+        },
+        {
+          "checks": [
+            {
+              "command": "grep -q '\"web-tree-sitter\": \"0.27.3\"' package.json && grep -q '^RUNTIME=0.27.3$' argus/native/regenerate.sh && grep -q 'tree-sitter 0.27.3 runtime' argus/THIRD_PARTY_NOTICES.md",
+              "durationMs": 12,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "version",
+              "ok": true,
+              "outputSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "outputTail": "",
+              "timedOut": false
+            },
+            {
+              "command": "sh argus/native/verify.sh",
+              "durationMs": 35,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "vendored",
+              "ok": true,
+              "outputSha256": "cd2efade830b092bff7a693291462ed4c83b7bc51583efdb5b61a5461defdd9a",
+              "outputTail": "63 files match SHA256SUMS",
+              "timedOut": false
+            },
+            {
+              "command": "sh argus/scripts/test.sh -k syntax:",
+              "durationMs": 6070,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "syntax",
+              "ok": true,
+              "outputSha256": "7bf6deeef68528d261a0cf9b0a7b259ca774c216fd08e9aa91f1bc653533f22c",
+              "outputTail": "ok: built argus.main -> .build/argus\nok: built argus.lock_racer.main -> .build/lock-racer\nok listed=0 picked=18 executed=16 passed=18 failed=0 skipped=0 refused=0 cached=2",
+              "timedOut": false
+            },
+            {
+              "command": "sh argus/scripts/character-classes.sh",
+              "durationMs": 2195,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "classes",
+              "ok": true,
+              "outputSha256": "437979230a7657701eb6569119464af6664be748c4018ad3a8ebcc516b2752e8",
+              "outputTail": "Darwin arm64: 4 of 10 sources include <wctype.h>, all from native/include\nglibc x86_64: 4 of 10 sources include <wctype.h>, all from native/include\nglibc aarch64: 4 of 10 sources include <wctype.h>, all from native/include\nEvery code point has the classes of web-tree-sitter, in 1430 ranges",
+              "timedOut": false
+            },
+            {
+              "command": "sh argus/scripts/test.sh",
+              "durationMs": 54504,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "tests",
+              "ok": true,
+              "outputSha256": "d5bde7877d236788660f2799ddfb22be1e22fc964b09f6c236447f31b88146ef",
+              "outputTail": "ok: built argus.main -> .build/argus\nok: built argus.lock_racer.main -> .build/lock-racer\nok listed=0 picked=167 executed=146 passed=167 failed=0 skipped=0 refused=0 cached=21",
+              "timedOut": false
+            },
+            {
+              "command": "~/.blood/bin/blood check && ~/.blood/bin/blood lint",
+              "durationMs": 68,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "blood",
+              "ok": true,
+              "outputSha256": "cf5f7af56b1518784fd558f2590a5116bb10ba155c477f5245eb4365abc6b95b",
+              "outputTail": "ok: check\nok: 0 lint findings",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "checks",
+          "ok": true,
+          "summary": "6 of 6 checks passed"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun check",
+              "durationMs": 104,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[0]",
+              "ok": true,
+              "outputSha256": "735a15d8437ec5308b1d50ea7a9cc42a9d3479b2cb565512e07cc166a160cee8",
+              "outputTail": "note: tsconfig.json has no files of its own. Checked the projects it references, like tsc -b.\n✓ No type errors in 1,191 files across 4 projects [108.79ms]",
+              "timedOut": false
+            },
+            {
+              "command": "bun biome check",
+              "durationMs": 372,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[1]",
+              "ok": true,
+              "outputSha256": "8b443c5b09ff66b3bf3f81b1c1679020c353a4940a625b61dfd5af1dccc47d16",
+              "outputTail": "Checked 1243 files in 302ms. No fixes applied.",
+              "timedOut": false
+            },
+            {
+              "command": "bun run lint:size",
+              "durationMs": 103,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[2]",
+              "ok": true,
+              "outputSha256": "85c8e020a7be0d641027b3a96ebff6014c8a88a7ff27affb9efda6ce3dcc196d",
+              "outputTail": "$ bun tools/scripts/check-file-size.ts\nChecked 1116 tracked TypeScript files; none exceeds 1000 lines.",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "invariants",
+          "ok": true,
+          "summary": "3 of 3 invariants passed"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "28 changed files inside the scope"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "locked",
+          "ok": true,
+          "summary": "1835 locked files unchanged"
+        }
+      ],
+      "stage": "implement",
+      "testHashes": {},
+      "treeHash": "b131c2009e0863d8072491a63a8db47431dc6241"
+    }
+  ],
   "gatesHash": "bccc826a58c1f285945f56c5fde19a0c37d564ad948a69e30145b61dbbf58918",
   "history": [
     {
@@ -26,10 +171,23 @@
       "detail": "37f8357e939cbda229dfce9389e3c7d6bef30b8d",
       "stage": null,
       "type": "started"
+    },
+    {
+      "at": "2026-12-26T17:02:55.651Z",
+      "by": null,
+      "detail": null,
+      "stage": "implement",
+      "type": "done"
     }
   ],
   "id": "update-the-native-tree-sitter-runtime-to-0",
-  "journalStats": null,
+  "journalStats": {
+    "check": 1,
+    "done": 1,
+    "failedAttempts": 0,
+    "foldedDigest": 84784261779731,
+    "shell": 5
+  },
   "knowledgeUsed": [],
   "lastFailure": null,
   "lockHashes": {
@@ -1873,5 +2031,5 @@
   "question": null,
   "stage": 0,
   "stageTestHashes": {},
-  "status": "active"
+  "status": "done"
 }
