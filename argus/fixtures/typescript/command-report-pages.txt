@@ -1,0 +1,1821 @@
+=== command-report-pages
+$ argus ["report","list","--page","3"]
+exit 0
+out:
+Snapshot: 2acaeef195390b7e10f68f5d6549ca136fd30e18ad5c27d4815076d17b310f20
+138 candidates · page 3/3
+cc1b1de446a33ca0a0c2695c154db501afcf162df488701f8316d07b39df191d  [context] locale/pl.po:9  Sample.Hello "you" · contract: problem
+b61b7a7c48c72e14b97108de014d39f61d9732da0b90a77a64c83f25e4de8b74  [documentation] src/a.ts:3  Sample.first · contract: problem
+ce1395cbe44ea0ddc746e17aaf56af6259fcc4ba12cbfd34be59291ce94cd5d1  [findings] src/b.ts:1  Sample.żółć · contract: problem
+99e18dc856f6bcce6eab77f0bea7b36d005cf12506edbb1c9a4c2ff2683d46f5  [context] game/player.gd:40  Sample._ready · contract: problem
+5c9c97dbf74934eaa613daa881140995172dbd445f39d1c3c39a2be97571ac1c  [documentation] src/b.ts:1  Sample.File · contract: problem
+1c55ebd4c4a31cbfc69b082aa71d4d44e940b51ca0af82c1ee45a4e027ec49c2  [findings] locale/pl.po:9  Sample.Hello "you" · contract: problem
+6b3d747c717667734419817ed270e05634707b098d409d96592fe19bff55b9cd  [context] src/a.ts:3  Sample.first · contract: problem
+7aeee59ae4e7fb96ffd121e62edea3777bc4b78cac880add5be2eacdfe9848e4  [documentation] src/b.ts:1  Sample.żółć · contract: problem
+16698ca3758a93ceccb16e3ec30b82ddcb70de8ad995a24c8d4eacce92845f60  [findings] game/player.gd:40  Sample._ready · contract: problem
+2918a9f541661c2aa965bd0881c83a5761836f0d60f55568e735d4be20e826d4  [context] src/b.ts:1  Sample.File · contract: problem
+c78406a7601ef5785697b67d19f463b7bed97c4c5934679f68aba3d8ca301c46  [documentation] locale/pl.po:9  Sample.Hello "you" · contract: problem
+93f462eff644735c9d114d12e34f9f4f532a4ebd7ed9686d75f415a5a022e75c  [context] src/b.ts:1  Sample.żółć · contract: problem
+6c6fe6ccc2355efe8b4b5ef891435af7053c42ad3781fbdd9fd09a5e263f1ecd  [documentation] game/player.gd:40  Sample._ready · contract: problem
+d72fcddf9aa1412d22a0fd28463568f641ad2e9fb20b6f2fb52c6bc60d053e17  [findings] src/b.ts:1  Sample.File · contract: problem
+66c3436364ce7adb627be7e8b33391c84f89d3f24b2d522dcc22899bd10b6c61  [context] locale/pl.po:9  Sample.Hello "you" · contract: problem
+45b7b537b9cc4fd808080cf815a13b1e1b2ec9211530027109a606d326748fb2  [documentation] src/a.ts:3  Sample.first · contract: problem
+f434ee9a3cda049ce0a83a36b3e5af8cacc47fd96ccf0952e05049b07c9aa096  [findings] src/b.ts:1  Sample.żółć · contract: problem
+1e9c3549966a27608d859637f33aa2c9e95de56a783a984ec492ae197bc4f62d  [context] game/player.gd:40  Sample._ready · contract: problem
+92f4f84e4dd96b2e7c54868acd68900e6f3ef428b8f4dd31e7bb2a373ac2d2c3  [documentation] src/b.ts:1  Sample.File · contract: problem
+8f604a42ee1b8ce79e125b3bd40e5561f4851e56f4941aaa8ff96b27595dc7ba  [findings] locale/pl.po:9  Sample.Hello "you" · contract: problem
+3e63eee9db675827ed40fa4e17b4b7a11c1010f03a32246be5ed268decac600e  [documentation] src/b.ts:1  Sample.żółć · contract: problem
+5ffa5be2906cdfd8bfda205c792df43ed0a43d3812e263fbff277ad8f37a3cfe  [findings] game/player.gd:40  Sample._ready · contract: problem
+613c8ae2a8d49259e584c8c851c93eb2dde050d4493525ec8738b29487747f54  [context] src/b.ts:1  Sample.File · contract: problem
+479f2a8be4dcd8efb0f280a70c84cb8036c54750bc87c478ca563c2e9e1b59f8  [documentation] locale/pl.po:9  Sample.Hello "you" · contract: problem
+569f46ee9be2ce88d119c4926b5af0e45a0437f7f833e3e90c6f29e6f4300798  [findings] src/a.ts:3  Sample.first · contract: problem
+d28d9a7aa4d361ac22506487b3b581ec43f621d34f8e421bac8907a3877fc179  [context] src/b.ts:1  Sample.żółć · contract: problem
+806ceddb291e3db6d1695050e593929c16554748770e5f223bd1cc4b4ff498dc  [documentation] game/player.gd:40  Sample._ready · contract: problem
+7c2e2ba138a6c1d280c3c81873c21731270cead2dccf712cecc2386dd9e7f8f1  [findings] src/b.ts:1  Sample.File · contract: problem
+5765d9af500683546d87b525b4d3176af89ad96f9995b9db2cd3389ebb78a3d2  [context] locale/pl.po:9  Sample.Hello "you" · contract: problem
+1d2fb91967ae951577a273a85622aa9914f637caed71f23ca605723ded83b8f6  [findings] src/b.ts:1  Sample.żółć · contract: problem
+f3c3e8bf5bffe1ce24eefb93ab7aca494587eafe21fa4d73641dab9ba3d90797  [context] game/player.gd:40  Sample._ready · contract: problem
+70577b4f02d1b1877030e64d17680fb13339663f0184541657f8f2241658f374  [documentation] src/b.ts:1  Sample.File · contract: problem
+cda59cbc7ce462528d7f1351b99933baf1b95e022fe62bf2a4d33be569e8edd3  [findings] locale/pl.po:9  Sample.Hello "you" · contract: problem
+93ef926804c21f136443e023be1b635c5c4620cd704dbb8c17fe2cef6b348129  [context] src/a.ts:3  Sample.first · contract: problem
+51f5cbfa9b7b50ea5c58991f71a0073fac5ad2a946c560a42f8f0b00ba75dd00  [documentation] src/b.ts:1  Sample.żółć · contract: problem
+50508849605e41e9ec42ad18ec44be3cc838dda2a06f34e1157d828580d4c6fc  [findings] game/player.gd:40  Sample._ready · contract: problem
+d6aed1a07096b84858ae9ed410b7b5c9b316f40a4aeb008a586b9c22ccc7220f  [context] src/b.ts:1  Sample.File · contract: problem
+23467ff5ff74415aa5bf58ab5c2f593107f63f08e38d4d0d1c4abc64808d0885  [documentation] locale/pl.po:9  Sample.Hello "you" · contract: problem
+$ argus ["report","list","--page","3","--json"]
+exit 0
+out:
+{
+  "snapshotId": "2acaeef195390b7e10f68f5d6549ca136fd30e18ad5c27d4815076d17b310f20",
+  "page": 3,
+  "pages": 3,
+  "total": 138,
+  "entries": [
+    {
+      "reviewId": "cc1b1de446a33ca0a0c2695c154db501afcf162df488701f8316d07b39df191d",
+      "queue": "context",
+      "path": "locale/pl.po",
+      "line": 9,
+      "target": "Sample.Hello \"you\"",
+      "question": "contract",
+      "answer": "problem",
+      "confidence": 0.9,
+      "verification": null
+    },
+    {
+      "reviewId": "b61b7a7c48c72e14b97108de014d39f61d9732da0b90a77a64c83f25e4de8b74",
+      "queue": "documentation",
+      "path": "src/a.ts",
+      "line": 3,
+      "target": "Sample.first",
+      "question": "contract",
+      "answer": "problem",
+      "confidence": 0.9,
+      "verification": "uncertain"
+    },
+    {
+      "reviewId": "ce1395cbe44ea0ddc746e17aaf56af6259fcc4ba12cbfd34be59291ce94cd5d1",
+      "queue": "findings",
+      "path": "src/b.ts",
+      "line": 1,
+      "target": "Sample.żółć",
+      "question": "contract",
+      "answer": "problem",
+      "confidence": 0.9,
+      "verification": null
+    },
+    {
+      "reviewId": "99e18dc856f6bcce6eab77f0bea7b36d005cf12506edbb1c9a4c2ff2683d46f5",
+      "queue": "context",
+      "path": "game/player.gd",
+      "line": 40,
+      "target": "Sample._ready",
+      "question": "contract",
+      "answer": "problem",
+      "confidence": 0.9,
+      "verification": null
+    },
+    {
+      "reviewId": "5c9c97dbf74934eaa613daa881140995172dbd445f39d1c3c39a2be97571ac1c",
+      "queue": "documentation",
+      "path": "src/b.ts",
+      "line": 1,
+      "target": "Sample.File",
+      "question": "contract",
+      "answer": "problem",
+      "confidence": 0.9,
+      "verification": null
+    },
+    {
+      "reviewId": "1c55ebd4c4a31cbfc69b082aa71d4d44e940b51ca0af82c1ee45a4e027ec49c2",
+      "queue": "findings",
+      "path": "locale/pl.po",
+      "line": 9,
+      "target": "Sample.Hello \"you\"",
+      "question": "contract",
+      "answer": "problem",
+      "confidence": 0.9,
+      "verification": null
+    },
+    {
+      "reviewId": "6b3d747c717667734419817ed270e05634707b098d409d96592fe19bff55b9cd",
+      "queue": "context",
+      "path": "src/a.ts",
+      "line": 3,
+      "target": "Sample.first",
+      "question": "contract",
+      "answer": "problem",
+      "confidence": 0.9,
+      "verification": null
+    },
+    {
+      "reviewId": "7aeee59ae4e7fb96ffd121e62edea3777bc4b78cac880add5be2eacdfe9848e4",
+      "queue": "documentation",
+      "path": "src/b.ts",
+      "line": 1,
+      "target": "Sample.żółć",
+      "question": "contract",
+      "answer": "problem",
+      "confidence": 0.9,
+      "verification": null
+    },
+    {
+      "reviewId": "16698ca3758a93ceccb16e3ec30b82ddcb70de8ad995a24c8d4eacce92845f60",
+      "queue": "findings",
+      "path": "game/player.gd",
+      "line": 40,
+      "target": "Sample._ready",
+      "question": "contract",
+      "answer": "problem",
+      "confidence": 0.9,
+      "verification": null
+    },
+    {
+      "reviewId": "2918a9f541661c2aa965bd0881c83a5761836f0d60f55568e735d4be20e826d4",
+      "queue": "context",
+      "path": "src/b.ts",
+      "line": 1,
+      "target": "Sample.File",
+      "question": "contract",
+      "answer": "problem",
+      "confidence": 0.9,
+      "verification": null
+    },
+    {
+      "reviewId": "c78406a7601ef5785697b67d19f463b7bed97c4c5934679f68aba3d8ca301c46",
+      "queue": "documentation",
+      "path": "locale/pl.po",
+      "line": 9,
+      "target": "Sample.Hello \"you\"",
+      "question": "contract",
+      "answer": "problem",
+      "confidence": 0.9,
+      "verification": null
+    },
+    {
+      "reviewId": "93f462eff644735c9d114d12e34f9f4f532a4ebd7ed9686d75f415a5a022e75c",
+      "queue": "context",
+      "path": "src/b.ts",
+      "line": 1,
+      "target": "Sample.żółć",
+      "question": "contract",
+      "answer": "problem",
+      "confidence": 0.9,
+      "verification": null
+    },
+    {
+      "reviewId": "6c6fe6ccc2355efe8b4b5ef891435af7053c42ad3781fbdd9fd09a5e263f1ecd",
+      "queue": "documentation",
+      "path": "game/player.gd",
+      "line": 40,
+      "target": "Sample._ready",
+      "question": "contract",
+      "answer": "problem",
+      "confidence": 0.9,
+      "verification": null
+    },
+    {
+      "reviewId": "d72fcddf9aa1412d22a0fd28463568f641ad2e9fb20b6f2fb52c6bc60d053e17",
+      "queue": "findings",
+      "path": "src/b.ts",
+      "line": 1,
+      "target": "Sample.File",
+      "question": "contract",
+      "answer": "problem",
+      "confidence": 0.9,
+      "verification": null
+    },
+    {
+      "reviewId": "66c3436364ce7adb627be7e8b33391c84f89d3f24b2d522dcc22899bd10b6c61",
+      "queue": "context",
+      "path": "locale/pl.po",
+      "line": 9,
+      "target": "Sample.Hello \"you\"",
+      "question": "contract",
+      "answer": "problem",
+      "confidence": 0.9,
+      "verification": null
+    },
+    {
+      "reviewId": "45b7b537b9cc4fd808080cf815a13b1e1b2ec9211530027109a606d326748fb2",
+      "queue": "documentation",
+      "path": "src/a.ts",
+      "line": 3,
+      "target": "Sample.first",
+      "question": "contract",
+      "answer": "problem",
+      "confidence": 0.9,
+      "verification": null
+    },
+    {
+      "reviewId": "f434ee9a3cda049ce0a83a36b3e5af8cacc47fd96ccf0952e05049b07c9aa096",
+      "queue": "findings",
+      "path": "src/b.ts",
+      "line": 1,
+      "target": "Sample.żółć",
+      "question": "contract",
+      "answer": "problem",
+      "confidence": 0.9,
+      "verification": null
+    },
+    {
+      "reviewId": "1e9c3549966a27608d859637f33aa2c9e95de56a783a984ec492ae197bc4f62d",
+      "queue": "context",
+      "path": "game/player.gd",
+      "line": 40,
+      "target": "Sample._ready",
+      "question": "contract",
+      "answer": "problem",
+      "confidence": 0.9,
+      "verification": null
+    },
+    {
+      "reviewId": "92f4f84e4dd96b2e7c54868acd68900e6f3ef428b8f4dd31e7bb2a373ac2d2c3",
+      "queue": "documentation",
+      "path": "src/b.ts",
+      "line": 1,
+      "target": "Sample.File",
+      "question": "contract",
+      "answer": "problem",
+      "confidence": 0.9,
+      "verification": null
+    },
+    {
+      "reviewId": "8f604a42ee1b8ce79e125b3bd40e5561f4851e56f4941aaa8ff96b27595dc7ba",
+      "queue": "findings",
+      "path": "locale/pl.po",
+      "line": 9,
+      "target": "Sample.Hello \"you\"",
+      "question": "contract",
+      "answer": "problem",
+      "confidence": 0.9,
+      "verification": null
+    },
+    {
+      "reviewId": "3e63eee9db675827ed40fa4e17b4b7a11c1010f03a32246be5ed268decac600e",
+      "queue": "documentation",
+      "path": "src/b.ts",
+      "line": 1,
+      "target": "Sample.żółć",
+      "question": "contract",
+      "answer": "problem",
+      "confidence": 0.9,
+      "verification": null
+    },
+    {
+      "reviewId": "5ffa5be2906cdfd8bfda205c792df43ed0a43d3812e263fbff277ad8f37a3cfe",
+      "queue": "findings",
+      "path": "game/player.gd",
+      "line": 40,
+      "target": "Sample._ready",
+      "question": "contract",
+      "answer": "problem",
+      "confidence": 0.9,
+      "verification": null
+    },
+    {
+      "reviewId": "613c8ae2a8d49259e584c8c851c93eb2dde050d4493525ec8738b29487747f54",
+      "queue": "context",
+      "path": "src/b.ts",
+      "line": 1,
+      "target": "Sample.File",
+      "question": "contract",
+      "answer": "problem",
+      "confidence": 0.9,
+      "verification": null
+    },
+    {
+      "reviewId": "479f2a8be4dcd8efb0f280a70c84cb8036c54750bc87c478ca563c2e9e1b59f8",
+      "queue": "documentation",
+      "path": "locale/pl.po",
+      "line": 9,
+      "target": "Sample.Hello \"you\"",
+      "question": "contract",
+      "answer": "problem",
+      "confidence": 0.9,
+      "verification": null
+    },
+    {
+      "reviewId": "569f46ee9be2ce88d119c4926b5af0e45a0437f7f833e3e90c6f29e6f4300798",
+      "queue": "findings",
+      "path": "src/a.ts",
+      "line": 3,
+      "target": "Sample.first",
+      "question": "contract",
+      "answer": "problem",
+      "confidence": 0.9,
+      "verification": null
+    },
+    {
+      "reviewId": "d28d9a7aa4d361ac22506487b3b581ec43f621d34f8e421bac8907a3877fc179",
+      "queue": "context",
+      "path": "src/b.ts",
+      "line": 1,
+      "target": "Sample.żółć",
+      "question": "contract",
+      "answer": "problem",
+      "confidence": 0.9,
+      "verification": null
+    },
+    {
+      "reviewId": "806ceddb291e3db6d1695050e593929c16554748770e5f223bd1cc4b4ff498dc",
+      "queue": "documentation",
+      "path": "game/player.gd",
+      "line": 40,
+      "target": "Sample._ready",
+      "question": "contract",
+      "answer": "problem",
+      "confidence": 0.9,
+      "verification": null
+    },
+    {
+      "reviewId": "7c2e2ba138a6c1d280c3c81873c21731270cead2dccf712cecc2386dd9e7f8f1",
+      "queue": "findings",
+      "path": "src/b.ts",
+      "line": 1,
+      "target": "Sample.File",
+      "question": "contract",
+      "answer": "problem",
+      "confidence": 0.9,
+      "verification": null
+    },
+    {
+      "reviewId": "5765d9af500683546d87b525b4d3176af89ad96f9995b9db2cd3389ebb78a3d2",
+      "queue": "context",
+      "path": "locale/pl.po",
+      "line": 9,
+      "target": "Sample.Hello \"you\"",
+      "question": "contract",
+      "answer": "problem",
+      "confidence": 0.9,
+      "verification": null
+    },
+    {
+      "reviewId": "1d2fb91967ae951577a273a85622aa9914f637caed71f23ca605723ded83b8f6",
+      "queue": "findings",
+      "path": "src/b.ts",
+      "line": 1,
+      "target": "Sample.żółć",
+      "question": "contract",
+      "answer": "problem",
+      "confidence": 0.9,
+      "verification": null
+    },
+    {
+      "reviewId": "f3c3e8bf5bffe1ce24eefb93ab7aca494587eafe21fa4d73641dab9ba3d90797",
+      "queue": "context",
+      "path": "game/player.gd",
+      "line": 40,
+      "target": "Sample._ready",
+      "question": "contract",
+      "answer": "problem",
+      "confidence": 0.9,
+      "verification": null
+    },
+    {
+      "reviewId": "70577b4f02d1b1877030e64d17680fb13339663f0184541657f8f2241658f374",
+      "queue": "documentation",
+      "path": "src/b.ts",
+      "line": 1,
+      "target": "Sample.File",
+      "question": "contract",
+      "answer": "problem",
+      "confidence": 0.9,
+      "verification": null
+    },
+    {
+      "reviewId": "cda59cbc7ce462528d7f1351b99933baf1b95e022fe62bf2a4d33be569e8edd3",
+      "queue": "findings",
+      "path": "locale/pl.po",
+      "line": 9,
+      "target": "Sample.Hello \"you\"",
+      "question": "contract",
+      "answer": "problem",
+      "confidence": 0.9,
+      "verification": null
+    },
+    {
+      "reviewId": "93ef926804c21f136443e023be1b635c5c4620cd704dbb8c17fe2cef6b348129",
+      "queue": "context",
+      "path": "src/a.ts",
+      "line": 3,
+      "target": "Sample.first",
+      "question": "contract",
+      "answer": "problem",
+      "confidence": 0.9,
+      "verification": null
+    },
+    {
+      "reviewId": "51f5cbfa9b7b50ea5c58991f71a0073fac5ad2a946c560a42f8f0b00ba75dd00",
+      "queue": "documentation",
+      "path": "src/b.ts",
+      "line": 1,
+      "target": "Sample.żółć",
+      "question": "contract",
+      "answer": "problem",
+      "confidence": 0.9,
+      "verification": null
+    },
+    {
+      "reviewId": "50508849605e41e9ec42ad18ec44be3cc838dda2a06f34e1157d828580d4c6fc",
+      "queue": "findings",
+      "path": "game/player.gd",
+      "line": 40,
+      "target": "Sample._ready",
+      "question": "contract",
+      "answer": "problem",
+      "confidence": 0.9,
+      "verification": null
+    },
+    {
+      "reviewId": "d6aed1a07096b84858ae9ed410b7b5c9b316f40a4aeb008a586b9c22ccc7220f",
+      "queue": "context",
+      "path": "src/b.ts",
+      "line": 1,
+      "target": "Sample.File",
+      "question": "contract",
+      "answer": "problem",
+      "confidence": 0.9,
+      "verification": null
+    },
+    {
+      "reviewId": "23467ff5ff74415aa5bf58ab5c2f593107f63f08e38d4d0d1c4abc64808d0885",
+      "queue": "documentation",
+      "path": "locale/pl.po",
+      "line": 9,
+      "target": "Sample.Hello \"you\"",
+      "question": "contract",
+      "answer": "problem",
+      "confidence": 0.9,
+      "verification": null
+    }
+  ]
+}
+
+$ argus ["report","list","--page","4"]
+exit 1
+err:
+There are 3 pages
+$ argus ["report","list","--page","4","--json"]
+exit 1
+out:
+{
+  "error": {
+    "_tag": "Exit",
+    "message": "There are 3 pages",
+    "exitCode": 1,
+    "causes": []
+  }
+}
+
+err:
+There are 3 pages
+$ argus ["report","list","--queue","findings","--page","2"]
+exit 1
+err:
+There are 1 pages
+$ argus ["report","list","--queue","findings","--page","2","--json"]
+exit 1
+out:
+{
+  "error": {
+    "_tag": "Exit",
+    "message": "There are 1 pages",
+    "exitCode": 1,
+    "causes": []
+  }
+}
+
+err:
+There are 1 pages
+$ argus ["report","list","--queue","findings","--include-verified"]
+exit 0
+out:
+Snapshot: 2acaeef195390b7e10f68f5d6549ca136fd30e18ad5c27d4815076d17b310f20
+50 candidates · page 1/1
+14ebcbd4323234e5c966dfc9582410600641824acd9138d83d3590eda58be3f6  [findings] src/a.ts:3  Sample.first · contract: problem
+a9113a68fb27cfbac5ad408cc1ac9fe6988091cd30345b67b345c38fcf961749  [findings] src/b.ts:1  Sample.File · contract: problem
+1b401927f400e580097f7cb535f38261039765d8b43c7cc66ca0c695f71eab76  [findings] src/b.ts:1  Sample.żółć · contract: problem
+b4b0cb4f0e241f73127311847ef2761c0011e625bc7cc5fefad1eda2b075e56c  [findings] locale/pl.po:9  Sample.Hello "you" · contract: problem
+ac3d12818a9560d92829aac23bd628a24edabe1e336a66ca17b8ebcb4a9830bf  [findings] game/player.gd:40  Sample._ready · contract: problem
+08eaadea5c6d910c6c99269719a5627678be391e4c8095194b17063c065357b6  [findings] src/a.ts:3  Sample.first · contract: problem
+44b2731da70b1e3350a25f1f0a11af4a7993751a1bc8e37d21491168c9c19e66  [findings] src/b.ts:1  Sample.File · contract: problem
+e4913ce15a2b40a50d31fc5d91c397f785c44d5ff2b4b016d9eee0e22cfeed5c  [findings] src/b.ts:1  Sample.żółć · contract: problem
+86c9cfa5bb111f935020db77dc046a1c08836ef52fbe55b46fd716cb32515a31  [findings] locale/pl.po:9  Sample.Hello "you" · contract: problem
+6fbfca9bd8ccb3a33770f3a939258d3821c9fc3181726d4a3f15b6a799ec4ba3  [findings] game/player.gd:40  Sample._ready · contract: problem
+8411cbf2b664c9222fb2e94411f6e7dff68666046ac36f05e000474c7d132647  [findings] src/a.ts:3  Sample.first · contract: problem
+b46ec1f085a3db7bb7acc29d1ff5094f68f53d045a06ad728511ee6a89941bef  [findings] src/b.ts:1  Sample.File · contract: problem
+b736a4a9c89a5c7925e4848231710705bb9490ec45daf7174aad33e4cf65768c  [findings] src/b.ts:1  Sample.żółć · contract: problem
+a29c7000a1324325f4abb6357a249dd6c82ae8c5c988c7694e0a1f6c02f32abb  [findings] locale/pl.po:9  Sample.Hello "you" · contract: problem
+70577a1de3ad6a373104afa2c3ebeea0b88f1a2c35e17bf2571c097360651164  [findings] game/player.gd:40  Sample._ready · contract: problem
+96d52c2e57334d8bb8140fb355bddba5f3ac3155613be67737d80b25de1ac14a  [findings] src/a.ts:3  Sample.first · contract: problem
+e2d15f6ff5280d6ab110c3466fd3fe50430857b03958928cc0617767ac7b619c  [findings] src/b.ts:1  Sample.File · contract: problem
+69a87e2f89dea57f78a2fec881aa2038411e87ed74f773573cafed1a72741fc8  [findings] src/b.ts:1  Sample.żółć · contract: problem
+79c819cfd467db4c656fcffd785baef4b6b97d7313e842577a6ba1734dcfa036  [findings] locale/pl.po:9  Sample.Hello "you" · contract: problem
+2b5885b27cedb7f859c1ee08b6cbd4011472ec1e48599e669084df6571d2263a  [findings] game/player.gd:40  Sample._ready · contract: problem
+788f3178dc831365d59f0f387b4be507e31779cb776fef8ffe7e5590ede65d01  [findings] src/a.ts:3  Sample.first · contract: problem
+7ecf8982c6ebb9885ed051332026ba16e5f090f5c9207196f6c5a8ed675f0d1d  [findings] src/b.ts:1  Sample.File · contract: problem
+c5e4d3043f65076ce84648fde2501eac6307446d437a2f80b0818e831694c36e  [findings] src/b.ts:1  Sample.żółć · contract: problem
+c82b600ba26272b95649b64b7daed57aa5ae8a2a321ce5565303c77a725e42e4  [findings] locale/pl.po:9  Sample.Hello "you" · contract: problem
+ad707f412535f99acc06a5600d8e1c11cf2234e509641f6ca56f92c29438410d  [findings] game/player.gd:40  Sample._ready · contract: problem
+e776c60196abfe8dc29e3eb096dc5535db1250db487a75a343e372e4c08cba77  [findings] src/a.ts:3  Sample.first · contract: problem
+09581328660341e5ac111a0664e960c5bb78ec8018e4ba3b1d7125d350060a79  [findings] src/b.ts:1  Sample.File · contract: problem
+69cf149c31f7f9c9cedd4bb09b84589324f870e1f4f1cbb843ba8cd802c38846  [findings] src/b.ts:1  Sample.żółć · contract: problem
+500c09d2d53ebdca80cddabc19ed651d08be4b79852c02a1102e12479269f8ee  [findings] locale/pl.po:9  Sample.Hello "you" · contract: problem
+e2620695bbd0fa0189af62255a3ca728a21af28772b952b1dc91b6dbfc75f685  [findings] game/player.gd:40  Sample._ready · contract: problem
+35e53e70c9bfae251b4fe1bc4d96700df1825a1c0920082e5bb60de0cd742e47  [findings] src/a.ts:3  Sample.first · contract: problem
+59ad6281375fc8dd5d5eafb99d605c363695964bad9f52c1fb85224f963956da  [findings] src/b.ts:1  Sample.File · contract: problem
+848627f3b57506d67dc0abe08ab7e2a0911228688e27012a9a02389f25281c17  [findings] src/b.ts:1  Sample.żółć · contract: problem
+325468cbd641ee87f7b039bcae5a9f88112e665323dd9439d741e1b33a91e890  [findings] locale/pl.po:9  Sample.Hello "you" · contract: problem
+348a673b8605327db7d9ac53b55924e2ddad800aaaadd238ff910056b277479d  [findings] game/player.gd:40  Sample._ready · contract: problem
+cde0d8ab87787f0bd2c351760e12cc6ab035d1241eaefc8a109dab11ecf7a58f  [findings] src/a.ts:3  Sample.first · contract: problem
+3ba8fe0e635fa9a11d4b15f5561992c64534ab56e66add25b618a72ec7966377  [findings] src/b.ts:1  Sample.File · contract: problem
+ce1395cbe44ea0ddc746e17aaf56af6259fcc4ba12cbfd34be59291ce94cd5d1  [findings] src/b.ts:1  Sample.żółć · contract: problem
+1c55ebd4c4a31cbfc69b082aa71d4d44e940b51ca0af82c1ee45a4e027ec49c2  [findings] locale/pl.po:9  Sample.Hello "you" · contract: problem
+16698ca3758a93ceccb16e3ec30b82ddcb70de8ad995a24c8d4eacce92845f60  [findings] game/player.gd:40  Sample._ready · contract: problem
+b4207d0b0c75feaa6f9c4c7eca3588910077c214d25bbf02e403e9129db582c0  [findings] src/a.ts:3  Sample.first · contract: problem
+d72fcddf9aa1412d22a0fd28463568f641ad2e9fb20b6f2fb52c6bc60d053e17  [findings] src/b.ts:1  Sample.File · contract: problem
+f434ee9a3cda049ce0a83a36b3e5af8cacc47fd96ccf0952e05049b07c9aa096  [findings] src/b.ts:1  Sample.żółć · contract: problem
+8f604a42ee1b8ce79e125b3bd40e5561f4851e56f4941aaa8ff96b27595dc7ba  [findings] locale/pl.po:9  Sample.Hello "you" · contract: problem
+5ffa5be2906cdfd8bfda205c792df43ed0a43d3812e263fbff277ad8f37a3cfe  [findings] game/player.gd:40  Sample._ready · contract: problem
+569f46ee9be2ce88d119c4926b5af0e45a0437f7f833e3e90c6f29e6f4300798  [findings] src/a.ts:3  Sample.first · contract: problem
+7c2e2ba138a6c1d280c3c81873c21731270cead2dccf712cecc2386dd9e7f8f1  [findings] src/b.ts:1  Sample.File · contract: problem
+1d2fb91967ae951577a273a85622aa9914f637caed71f23ca605723ded83b8f6  [findings] src/b.ts:1  Sample.żółć · contract: problem
+cda59cbc7ce462528d7f1351b99933baf1b95e022fe62bf2a4d33be569e8edd3  [findings] locale/pl.po:9  Sample.Hello "you" · contract: problem
+50508849605e41e9ec42ad18ec44be3cc838dda2a06f34e1157d828580d4c6fc  [findings] game/player.gd:40  Sample._ready · contract: problem
+$ argus ["report","list","--queue","findings","--include-verified","--json"]
+exit 0
+out:
+{
+  "snapshotId": "2acaeef195390b7e10f68f5d6549ca136fd30e18ad5c27d4815076d17b310f20",
+  "page": 1,
+  "pages": 1,
+  "total": 50,
+  "entries": [
+    {
+      "reviewId": "14ebcbd4323234e5c966dfc9582410600641824acd9138d83d3590eda58be3f6",
+      "queue": "findings",
+      "path": "src/a.ts",
+      "line": 3,
+      "target": "Sample.first",
+      "question": "contract",
+      "answer": "problem",
+      "confidence": 0.9,
+      "verification": "confirmed"
+    },
+    {
+      "reviewId": "a9113a68fb27cfbac5ad408cc1ac9fe6988091cd30345b67b345c38fcf961749",
+      "queue": "findings",
+      "path": "src/b.ts",
+      "line": 1,
+      "target": "Sample.File",
+      "question": "contract",
+      "answer": "problem",
+      "confidence": 0.9,
+      "verification": null
+    },
+    {
+      "reviewId": "1b401927f400e580097f7cb535f38261039765d8b43c7cc66ca0c695f71eab76",
+      "queue": "findings",
+      "path": "src/b.ts",
+      "line": 1,
+      "target": "Sample.żółć",
+      "question": "contract",
+      "answer": "problem",
+      "confidence": 0.9,
+      "verification": null
+    },
+    {
+      "reviewId": "b4b0cb4f0e241f73127311847ef2761c0011e625bc7cc5fefad1eda2b075e56c",
+      "queue": "findings",
+      "path": "locale/pl.po",
+      "line": 9,
+      "target": "Sample.Hello \"you\"",
+      "question": "contract",
+      "answer": "problem",
+      "confidence": 0.9,
+      "verification": null
+    },
+    {
+      "reviewId": "ac3d12818a9560d92829aac23bd628a24edabe1e336a66ca17b8ebcb4a9830bf",
+      "queue": "findings",
+      "path": "game/player.gd",
+      "line": 40,
+      "target": "Sample._ready",
+      "question": "contract",
+      "answer": "problem",
+      "confidence": 0.9,
+      "verification": null
+    },
+    {
+      "reviewId": "08eaadea5c6d910c6c99269719a5627678be391e4c8095194b17063c065357b6",
+      "queue": "findings",
+      "path": "src/a.ts",
+      "line": 3,
+      "target": "Sample.first",
+      "question": "contract",
+      "answer": "problem",
+      "confidence": 0.9,
+      "verification": null
+    },
+    {
+      "reviewId": "44b2731da70b1e3350a25f1f0a11af4a7993751a1bc8e37d21491168c9c19e66",
+      "queue": "findings",
+      "path": "src/b.ts",
+      "line": 1,
+      "target": "Sample.File",
+      "question": "contract",
+      "answer": "problem",
+      "confidence": 0.9,
+      "verification": null
+    },
+    {
+      "reviewId": "e4913ce15a2b40a50d31fc5d91c397f785c44d5ff2b4b016d9eee0e22cfeed5c",
+      "queue": "findings",
+      "path": "src/b.ts",
+      "line": 1,
+      "target": "Sample.żółć",
+      "question": "contract",
+      "answer": "problem",
+      "confidence": 0.9,
+      "verification": null
+    },
+    {
+      "reviewId": "86c9cfa5bb111f935020db77dc046a1c08836ef52fbe55b46fd716cb32515a31",
+      "queue": "findings",
+      "path": "locale/pl.po",
+      "line": 9,
+      "target": "Sample.Hello \"you\"",
+      "question": "contract",
+      "answer": "problem",
+      "confidence": 0.9,
+      "verification": null
+    },
+    {
+      "reviewId": "6fbfca9bd8ccb3a33770f3a939258d3821c9fc3181726d4a3f15b6a799ec4ba3",
+      "queue": "findings",
+      "path": "game/player.gd",
+      "line": 40,
+      "target": "Sample._ready",
+      "question": "contract",
+      "answer": "problem",
+      "confidence": 0.9,
+      "verification": null
+    },
+    {
+      "reviewId": "8411cbf2b664c9222fb2e94411f6e7dff68666046ac36f05e000474c7d132647",
+      "queue": "findings",
+      "path": "src/a.ts",
+      "line": 3,
+      "target": "Sample.first",
+      "question": "contract",
+      "answer": "problem",
+      "confidence": 0.9,
+      "verification": "uncertain"
+    },
+    {
+      "reviewId": "b46ec1f085a3db7bb7acc29d1ff5094f68f53d045a06ad728511ee6a89941bef",
+      "queue": "findings",
+      "path": "src/b.ts",
+      "line": 1,
+      "target": "Sample.File",
+      "question": "contract",
+      "answer": "problem",
+      "confidence": 0.9,
+      "verification": null
+    },
+    {
+      "reviewId": "b736a4a9c89a5c7925e4848231710705bb9490ec45daf7174aad33e4cf65768c",
+      "queue": "findings",
+      "path": "src/b.ts",
+      "line": 1,
+      "target": "Sample.żółć",
+      "question": "contract",
+      "answer": "problem",
+      "confidence": 0.9,
+      "verification": null
+    },
+    {
+      "reviewId": "a29c7000a1324325f4abb6357a249dd6c82ae8c5c988c7694e0a1f6c02f32abb",
+      "queue": "findings",
+      "path": "locale/pl.po",
+      "line": 9,
+      "target": "Sample.Hello \"you\"",
+      "question": "contract",
+      "answer": "problem",
+      "confidence": 0.9,
+      "verification": null
+    },
+    {
+      "reviewId": "70577a1de3ad6a373104afa2c3ebeea0b88f1a2c35e17bf2571c097360651164",
+      "queue": "findings",
+      "path": "game/player.gd",
+      "line": 40,
+      "target": "Sample._ready",
+      "question": "contract",
+      "answer": "problem",
+      "confidence": 0.9,
+      "verification": null
+    },
+    {
+      "reviewId": "96d52c2e57334d8bb8140fb355bddba5f3ac3155613be67737d80b25de1ac14a",
+      "queue": "findings",
+      "path": "src/a.ts",
+      "line": 3,
+      "target": "Sample.first",
+      "question": "contract",
+      "answer": "problem",
+      "confidence": 0.9,
+      "verification": null
+    },
+    {
+      "reviewId": "e2d15f6ff5280d6ab110c3466fd3fe50430857b03958928cc0617767ac7b619c",
+      "queue": "findings",
+      "path": "src/b.ts",
+      "line": 1,
+      "target": "Sample.File",
+      "question": "contract",
+      "answer": "problem",
+      "confidence": 0.9,
+      "verification": null
+    },
+    {
+      "reviewId": "69a87e2f89dea57f78a2fec881aa2038411e87ed74f773573cafed1a72741fc8",
+      "queue": "findings",
+      "path": "src/b.ts",
+      "line": 1,
+      "target": "Sample.żółć",
+      "question": "contract",
+      "answer": "problem",
+      "confidence": 0.9,
+      "verification": null
+    },
+    {
+      "reviewId": "79c819cfd467db4c656fcffd785baef4b6b97d7313e842577a6ba1734dcfa036",
+      "queue": "findings",
+      "path": "locale/pl.po",
+      "line": 9,
+      "target": "Sample.Hello \"you\"",
+      "question": "contract",
+      "answer": "problem",
+      "confidence": 0.9,
+      "verification": null
+    },
+    {
+      "reviewId": "2b5885b27cedb7f859c1ee08b6cbd4011472ec1e48599e669084df6571d2263a",
+      "queue": "findings",
+      "path": "game/player.gd",
+      "line": 40,
+      "target": "Sample._ready",
+      "question": "contract",
+      "answer": "problem",
+      "confidence": 0.9,
+      "verification": null
+    },
+    {
+      "reviewId": "788f3178dc831365d59f0f387b4be507e31779cb776fef8ffe7e5590ede65d01",
+      "queue": "findings",
+      "path": "src/a.ts",
+      "line": 3,
+      "target": "Sample.first",
+      "question": "contract",
+      "answer": "problem",
+      "confidence": 0.9,
+      "verification": "deferred"
+    },
+    {
+      "reviewId": "7ecf8982c6ebb9885ed051332026ba16e5f090f5c9207196f6c5a8ed675f0d1d",
+      "queue": "findings",
+      "path": "src/b.ts",
+      "line": 1,
+      "target": "Sample.File",
+      "question": "contract",
+      "answer": "problem",
+      "confidence": 0.9,
+      "verification": null
+    },
+    {
+      "reviewId": "c5e4d3043f65076ce84648fde2501eac6307446d437a2f80b0818e831694c36e",
+      "queue": "findings",
+      "path": "src/b.ts",
+      "line": 1,
+      "target": "Sample.żółć",
+      "question": "contract",
+      "answer": "problem",
+      "confidence": 0.9,
+      "verification": null
+    },
+    {
+      "reviewId": "c82b600ba26272b95649b64b7daed57aa5ae8a2a321ce5565303c77a725e42e4",
+      "queue": "findings",
+      "path": "locale/pl.po",
+      "line": 9,
+      "target": "Sample.Hello \"you\"",
+      "question": "contract",
+      "answer": "problem",
+      "confidence": 0.9,
+      "verification": null
+    },
+    {
+      "reviewId": "ad707f412535f99acc06a5600d8e1c11cf2234e509641f6ca56f92c29438410d",
+      "queue": "findings",
+      "path": "game/player.gd",
+      "line": 40,
+      "target": "Sample._ready",
+      "question": "contract",
+      "answer": "problem",
+      "confidence": 0.9,
+      "verification": null
+    },
+    {
+      "reviewId": "e776c60196abfe8dc29e3eb096dc5535db1250db487a75a343e372e4c08cba77",
+      "queue": "findings",
+      "path": "src/a.ts",
+      "line": 3,
+      "target": "Sample.first",
+      "question": "contract",
+      "answer": "problem",
+      "confidence": 0.9,
+      "verification": null
+    },
+    {
+      "reviewId": "09581328660341e5ac111a0664e960c5bb78ec8018e4ba3b1d7125d350060a79",
+      "queue": "findings",
+      "path": "src/b.ts",
+      "line": 1,
+      "target": "Sample.File",
+      "question": "contract",
+      "answer": "problem",
+      "confidence": 0.9,
+      "verification": null
+    },
+    {
+      "reviewId": "69cf149c31f7f9c9cedd4bb09b84589324f870e1f4f1cbb843ba8cd802c38846",
+      "queue": "findings",
+      "path": "src/b.ts",
+      "line": 1,
+      "target": "Sample.żółć",
+      "question": "contract",
+      "answer": "problem",
+      "confidence": 0.9,
+      "verification": null
+    },
+    {
+      "reviewId": "500c09d2d53ebdca80cddabc19ed651d08be4b79852c02a1102e12479269f8ee",
+      "queue": "findings",
+      "path": "locale/pl.po",
+      "line": 9,
+      "target": "Sample.Hello \"you\"",
+      "question": "contract",
+      "answer": "problem",
+      "confidence": 0.9,
+      "verification": null
+    },
+    {
+      "reviewId": "e2620695bbd0fa0189af62255a3ca728a21af28772b952b1dc91b6dbfc75f685",
+      "queue": "findings",
+      "path": "game/player.gd",
+      "line": 40,
+      "target": "Sample._ready",
+      "question": "contract",
+      "answer": "problem",
+      "confidence": 0.9,
+      "verification": null
+    },
+    {
+      "reviewId": "35e53e70c9bfae251b4fe1bc4d96700df1825a1c0920082e5bb60de0cd742e47",
+      "queue": "findings",
+      "path": "src/a.ts",
+      "line": 3,
+      "target": "Sample.first",
+      "question": "contract",
+      "answer": "problem",
+      "confidence": 0.9,
+      "verification": "false_positive"
+    },
+    {
+      "reviewId": "59ad6281375fc8dd5d5eafb99d605c363695964bad9f52c1fb85224f963956da",
+      "queue": "findings",
+      "path": "src/b.ts",
+      "line": 1,
+      "target": "Sample.File",
+      "question": "contract",
+      "answer": "problem",
+      "confidence": 0.9,
+      "verification": null
+    },
+    {
+      "reviewId": "848627f3b57506d67dc0abe08ab7e2a0911228688e27012a9a02389f25281c17",
+      "queue": "findings",
+      "path": "src/b.ts",
+      "line": 1,
+      "target": "Sample.żółć",
+      "question": "contract",
+      "answer": "problem",
+      "confidence": 0.9,
+      "verification": null
+    },
+    {
+      "reviewId": "325468cbd641ee87f7b039bcae5a9f88112e665323dd9439d741e1b33a91e890",
+      "queue": "findings",
+      "path": "locale/pl.po",
+      "line": 9,
+      "target": "Sample.Hello \"you\"",
+      "question": "contract",
+      "answer": "problem",
+      "confidence": 0.9,
+      "verification": null
+    },
+    {
+      "reviewId": "348a673b8605327db7d9ac53b55924e2ddad800aaaadd238ff910056b277479d",
+      "queue": "findings",
+      "path": "game/player.gd",
+      "line": 40,
+      "target": "Sample._ready",
+      "question": "contract",
+      "answer": "problem",
+      "confidence": 0.9,
+      "verification": null
+    },
+    {
+      "reviewId": "cde0d8ab87787f0bd2c351760e12cc6ab035d1241eaefc8a109dab11ecf7a58f",
+      "queue": "findings",
+      "path": "src/a.ts",
+      "line": 3,
+      "target": "Sample.first",
+      "question": "contract",
+      "answer": "problem",
+      "confidence": 0.9,
+      "verification": null
+    },
+    {
+      "reviewId": "3ba8fe0e635fa9a11d4b15f5561992c64534ab56e66add25b618a72ec7966377",
+      "queue": "findings",
+      "path": "src/b.ts",
+      "line": 1,
+      "target": "Sample.File",
+      "question": "contract",
+      "answer": "problem",
+      "confidence": 0.9,
+      "verification": null
+    },
+    {
+      "reviewId": "ce1395cbe44ea0ddc746e17aaf56af6259fcc4ba12cbfd34be59291ce94cd5d1",
+      "queue": "findings",
+      "path": "src/b.ts",
+      "line": 1,
+      "target": "Sample.żółć",
+      "question": "contract",
+      "answer": "problem",
+      "confidence": 0.9,
+      "verification": null
+    },
+    {
+      "reviewId": "1c55ebd4c4a31cbfc69b082aa71d4d44e940b51ca0af82c1ee45a4e027ec49c2",
+      "queue": "findings",
+      "path": "locale/pl.po",
+      "line": 9,
+      "target": "Sample.Hello \"you\"",
+      "question": "contract",
+      "answer": "problem",
+      "confidence": 0.9,
+      "verification": null
+    },
+    {
+      "reviewId": "16698ca3758a93ceccb16e3ec30b82ddcb70de8ad995a24c8d4eacce92845f60",
+      "queue": "findings",
+      "path": "game/player.gd",
+      "line": 40,
+      "target": "Sample._ready",
+      "question": "contract",
+      "answer": "problem",
+      "confidence": 0.9,
+      "verification": null
+    },
+    {
+      "reviewId": "b4207d0b0c75feaa6f9c4c7eca3588910077c214d25bbf02e403e9129db582c0",
+      "queue": "findings",
+      "path": "src/a.ts",
+      "line": 3,
+      "target": "Sample.first",
+      "question": "contract",
+      "answer": "problem",
+      "confidence": 0.9,
+      "verification": "confirmed"
+    },
+    {
+      "reviewId": "d72fcddf9aa1412d22a0fd28463568f641ad2e9fb20b6f2fb52c6bc60d053e17",
+      "queue": "findings",
+      "path": "src/b.ts",
+      "line": 1,
+      "target": "Sample.File",
+      "question": "contract",
+      "answer": "problem",
+      "confidence": 0.9,
+      "verification": null
+    },
+    {
+      "reviewId": "f434ee9a3cda049ce0a83a36b3e5af8cacc47fd96ccf0952e05049b07c9aa096",
+      "queue": "findings",
+      "path": "src/b.ts",
+      "line": 1,
+      "target": "Sample.żółć",
+      "question": "contract",
+      "answer": "problem",
+      "confidence": 0.9,
+      "verification": null
+    },
+    {
+      "reviewId": "8f604a42ee1b8ce79e125b3bd40e5561f4851e56f4941aaa8ff96b27595dc7ba",
+      "queue": "findings",
+      "path": "locale/pl.po",
+      "line": 9,
+      "target": "Sample.Hello \"you\"",
+      "question": "contract",
+      "answer": "problem",
+      "confidence": 0.9,
+      "verification": null
+    },
+    {
+      "reviewId": "5ffa5be2906cdfd8bfda205c792df43ed0a43d3812e263fbff277ad8f37a3cfe",
+      "queue": "findings",
+      "path": "game/player.gd",
+      "line": 40,
+      "target": "Sample._ready",
+      "question": "contract",
+      "answer": "problem",
+      "confidence": 0.9,
+      "verification": null
+    },
+    {
+      "reviewId": "569f46ee9be2ce88d119c4926b5af0e45a0437f7f833e3e90c6f29e6f4300798",
+      "queue": "findings",
+      "path": "src/a.ts",
+      "line": 3,
+      "target": "Sample.first",
+      "question": "contract",
+      "answer": "problem",
+      "confidence": 0.9,
+      "verification": null
+    },
+    {
+      "reviewId": "7c2e2ba138a6c1d280c3c81873c21731270cead2dccf712cecc2386dd9e7f8f1",
+      "queue": "findings",
+      "path": "src/b.ts",
+      "line": 1,
+      "target": "Sample.File",
+      "question": "contract",
+      "answer": "problem",
+      "confidence": 0.9,
+      "verification": null
+    },
+    {
+      "reviewId": "1d2fb91967ae951577a273a85622aa9914f637caed71f23ca605723ded83b8f6",
+      "queue": "findings",
+      "path": "src/b.ts",
+      "line": 1,
+      "target": "Sample.żółć",
+      "question": "contract",
+      "answer": "problem",
+      "confidence": 0.9,
+      "verification": null
+    },
+    {
+      "reviewId": "cda59cbc7ce462528d7f1351b99933baf1b95e022fe62bf2a4d33be569e8edd3",
+      "queue": "findings",
+      "path": "locale/pl.po",
+      "line": 9,
+      "target": "Sample.Hello \"you\"",
+      "question": "contract",
+      "answer": "problem",
+      "confidence": 0.9,
+      "verification": null
+    },
+    {
+      "reviewId": "50508849605e41e9ec42ad18ec44be3cc838dda2a06f34e1157d828580d4c6fc",
+      "queue": "findings",
+      "path": "game/player.gd",
+      "line": 40,
+      "target": "Sample._ready",
+      "question": "contract",
+      "answer": "problem",
+      "confidence": 0.9,
+      "verification": null
+    }
+  ]
+}
+
+$ argus ["report","list","--queue","findings","--include-verified","--page","2"]
+exit 1
+err:
+There are 1 pages
+$ argus ["report","list","--queue","findings","--include-verified","--page","2","--json"]
+exit 1
+out:
+{
+  "error": {
+    "_tag": "Exit",
+    "message": "There are 1 pages",
+    "exitCode": 1,
+    "causes": []
+  }
+}
+
+err:
+There are 1 pages
+$ argus ["report","list"]
+exit 0
+out:
+Snapshot: 2acaeef195390b7e10f68f5d6549ca136fd30e18ad5c27d4815076d17b310f20
+138 candidates · page 1/3
+ba11cf131d5d3defde4e1109e7eca629c83fa81aab39a6ff28f682b42d2ff811  [context] src/b.ts:1  Sample.żółć · contract: problem
+89fa1dac4732ebfc05483384cb37523cdb93637ecbf81aeffa76807139824d8a  [documentation] game/player.gd:40  Sample._ready · contract: problem
+a9113a68fb27cfbac5ad408cc1ac9fe6988091cd30345b67b345c38fcf961749  [findings] src/b.ts:1  Sample.File · contract: problem
+801ee265c5fa98ffe85d8b370c196b20f85833f14c79fe1abd336124647dbba1  [context] locale/pl.po:9  Sample.Hello "you" · contract: problem
+a473fb460b52442924efb4a1e89a34d033bafd05bb4eb005fc01b4d49f7d4633  [documentation] src/a.ts:3  Sample.first · contract: problem
+1b401927f400e580097f7cb535f38261039765d8b43c7cc66ca0c695f71eab76  [findings] src/b.ts:1  Sample.żółć · contract: problem
+d9e173f2c20c0e4e7e1efcf8ad6db14b00e73054cabdf05536f7031d99f0d426  [context] game/player.gd:40  Sample._ready · contract: problem
+ada2828ae1ddf71ba2a87fe7a7073977ba10b099609219073ab550a33343c7db  [documentation] src/b.ts:1  Sample.File · contract: problem
+b4b0cb4f0e241f73127311847ef2761c0011e625bc7cc5fefad1eda2b075e56c  [findings] locale/pl.po:9  Sample.Hello "you" · contract: problem
+0e74473bffa3205e9b0d51cca43e2bf60b8d3449f9a3bd93b8d27329cad001d0  [documentation] src/b.ts:1  Sample.żółć · contract: problem
+ac3d12818a9560d92829aac23bd628a24edabe1e336a66ca17b8ebcb4a9830bf  [findings] game/player.gd:40  Sample._ready · contract: problem
+f5e5124e361410cbf382be225ff373e612b1ead21f221d64f677912f9036b3cb  [context] src/b.ts:1  Sample.File · contract: problem
+b5ba5a829a72dd424ab922a56f017d9ab36e7a1d624af60ea35e5a0f85b6eab1  [documentation] locale/pl.po:9  Sample.Hello "you" · contract: problem
+08eaadea5c6d910c6c99269719a5627678be391e4c8095194b17063c065357b6  [findings] src/a.ts:3  Sample.first · contract: problem
+ccd9c1b996f24a48907034d11cdcd6de9b92bde092cba3bea566ecc80cd37044  [context] src/b.ts:1  Sample.żółć · contract: problem
+3d30a9bd233b671169237bf60c57d29eedd83114fae050815cf57a22631d138d  [documentation] game/player.gd:40  Sample._ready · contract: problem
+44b2731da70b1e3350a25f1f0a11af4a7993751a1bc8e37d21491168c9c19e66  [findings] src/b.ts:1  Sample.File · contract: problem
+5a094b3d174e364922d128c42d049f2819bce54bedfeb08040e1131ea890cbd9  [context] locale/pl.po:9  Sample.Hello "you" · contract: problem
+e4913ce15a2b40a50d31fc5d91c397f785c44d5ff2b4b016d9eee0e22cfeed5c  [findings] src/b.ts:1  Sample.żółć · contract: problem
+23284c81f8a5c42df3682069554fa4e9c5d6865483cb0a7b6a2acfe14e911bb6  [context] game/player.gd:40  Sample._ready · contract: problem
+211f9c978458bf781a1788c49b17eb8f774d98fed6f0a500983047f2fc730d5c  [documentation] src/b.ts:1  Sample.File · contract: problem
+86c9cfa5bb111f935020db77dc046a1c08836ef52fbe55b46fd716cb32515a31  [findings] locale/pl.po:9  Sample.Hello "you" · contract: problem
+b29ab3dd7eca4e0110fa673006e21994132ef1ec18b1eea4ac3717c05092757f  [context] src/a.ts:3  Sample.first · contract: problem
+31ba1f17f270e8c9d65d1cecfa0053ed614cf5ece10a955f0ca4dc42147284d4  [documentation] src/b.ts:1  Sample.żółć · contract: problem
+6fbfca9bd8ccb3a33770f3a939258d3821c9fc3181726d4a3f15b6a799ec4ba3  [findings] game/player.gd:40  Sample._ready · contract: problem
+ce09e866e3d64e44a924b5b43dcccaaee09d74c91da22ab55e90821236f7830b  [context] src/b.ts:1  Sample.File · contract: problem
+63ed3e4cc899a35f25d20f8cea89d5da6e08b5ae6ba1f2285bbf804c938ded25  [documentation] locale/pl.po:9  Sample.Hello "you" · contract: problem
+8411cbf2b664c9222fb2e94411f6e7dff68666046ac36f05e000474c7d132647  [findings] src/a.ts:3  Sample.first · contract: problem
+4778c4062d659b86108102623db2e65af9d5e4c8677703372cf9f624d6ebb9ad  [context] src/b.ts:1  Sample.żółć · contract: problem
+a1b1d4c6d859c60a277f4515375cdb7aeb553b0bffdd875386bb7dbc2b56deb3  [documentation] game/player.gd:40  Sample._ready · contract: problem
+b46ec1f085a3db7bb7acc29d1ff5094f68f53d045a06ad728511ee6a89941bef  [findings] src/b.ts:1  Sample.File · contract: problem
+28d0ded8dafe423e263945d9bc882abb13cbf377b107a8b64397a2a1de73fe96  [context] locale/pl.po:9  Sample.Hello "you" · contract: problem
+a32e74d971df11f5087fa19bd582f226b6dd0d0eb314cfd1b3fd603910f73ee4  [documentation] src/a.ts:3  Sample.first · contract: problem
+b736a4a9c89a5c7925e4848231710705bb9490ec45daf7174aad33e4cf65768c  [findings] src/b.ts:1  Sample.żółć · contract: problem
+bfbad7da70bde60193711eb3eb0a72076cfa5efcfa2f9e7bc679ad7cf35f3ceb  [context] game/player.gd:40  Sample._ready · contract: problem
+f151e5f6c9a45944fe337e0f4f5e2adcdbb167c71600c5ccd45f659a0d6fd63b  [documentation] src/b.ts:1  Sample.File · contract: problem
+a29c7000a1324325f4abb6357a249dd6c82ae8c5c988c7694e0a1f6c02f32abb  [findings] locale/pl.po:9  Sample.Hello "you" · contract: problem
+ba668ce56e2b4c002793eff5ca51174c73eb7cdae68a6a4e1578b72027c384d2  [documentation] src/b.ts:1  Sample.żółć · contract: problem
+70577a1de3ad6a373104afa2c3ebeea0b88f1a2c35e17bf2571c097360651164  [findings] game/player.gd:40  Sample._ready · contract: problem
+4d29731067f644c7b85dae95853d5c63d5cdcad54a9557b68f2c06e63be4b81f  [context] src/b.ts:1  Sample.File · contract: problem
+a9f2730235fb58f005dbe109cc68fdddc8c8ee5cf1ee21a4c9011e23284b8a37  [documentation] locale/pl.po:9  Sample.Hello "you" · contract: problem
+96d52c2e57334d8bb8140fb355bddba5f3ac3155613be67737d80b25de1ac14a  [findings] src/a.ts:3  Sample.first · contract: problem
+d40c83411cc9fac1cbc9cc91e58026f9340c9dcf4edab0a53169b2ac61a2189a  [context] src/b.ts:1  Sample.żółć · contract: problem
+0ca72648ecb1a8f038f34616dd660bebb85649ba38d61bf36e96a7f82077b0b7  [documentation] game/player.gd:40  Sample._ready · contract: problem
+e2d15f6ff5280d6ab110c3466fd3fe50430857b03958928cc0617767ac7b619c  [findings] src/b.ts:1  Sample.File · contract: problem
+a355bc911c4b7da7e979e1fe75a593f85b6f84ead5f64040e50118edf71c8067  [context] locale/pl.po:9  Sample.Hello "you" · contract: problem
+69a87e2f89dea57f78a2fec881aa2038411e87ed74f773573cafed1a72741fc8  [findings] src/b.ts:1  Sample.żółć · contract: problem
+92fd54bd57ebadf7b696293e200f2857b156813900e75afe5ff4820d95bef2ab  [context] game/player.gd:40  Sample._ready · contract: problem
+cd6ed79127af087a2fdb3ae79e464a0489f82c5d7895bdfcc78d9f072fcd0e61  [documentation] src/b.ts:1  Sample.File · contract: problem
+79c819cfd467db4c656fcffd785baef4b6b97d7313e842577a6ba1734dcfa036  [findings] locale/pl.po:9  Sample.Hello "you" · contract: problem
+$ argus ["report","list","--page","2"]
+exit 0
+out:
+Snapshot: 2acaeef195390b7e10f68f5d6549ca136fd30e18ad5c27d4815076d17b310f20
+138 candidates · page 2/3
+b85844eef2a49afda0811f88207657787b7c20531d1fb993c3facbb14555bf60  [context] src/a.ts:3  Sample.first · contract: problem
+5853552e8d190684f198480f9cb32d8e3ad33b6e173198bd67993ad2dd2de05f  [documentation] src/b.ts:1  Sample.żółć · contract: problem
+2b5885b27cedb7f859c1ee08b6cbd4011472ec1e48599e669084df6571d2263a  [findings] game/player.gd:40  Sample._ready · contract: problem
+168e4b5d4c57dc175a69493a0a96257ef9ec1d61a56c8f019b63d0ad4c819963  [context] src/b.ts:1  Sample.File · contract: problem
+31b41bf4abc2a0b38a640b2fb3e868e7180f3be5e5db7f44a0850367e8457cc0  [documentation] locale/pl.po:9  Sample.Hello "you" · contract: problem
+d39e5e842205fefd0ce48ead0454e19938b1aa36e45831f118876d8aaf49a826  [context] src/b.ts:1  Sample.żółć · contract: problem
+aace7a171d1e7abbbddaa9d0763469a18e21419bdf259b2f75ee60d76b895ab4  [documentation] game/player.gd:40  Sample._ready · contract: problem
+7ecf8982c6ebb9885ed051332026ba16e5f090f5c9207196f6c5a8ed675f0d1d  [findings] src/b.ts:1  Sample.File · contract: problem
+4dd732d8325cd6d88dbbddaf26471c164730fd2c1da18386d8c94e45369cd23c  [context] locale/pl.po:9  Sample.Hello "you" · contract: problem
+e1dd94f9588b6c56f074e838de053cbba0590b7eed4a63d15fe20ee26ae2ba38  [documentation] src/a.ts:3  Sample.first · contract: problem
+c5e4d3043f65076ce84648fde2501eac6307446d437a2f80b0818e831694c36e  [findings] src/b.ts:1  Sample.żółć · contract: problem
+80f2673d8da6cd60ac3282a4a612040ebd7ee038d944f982c060b00622fc2489  [context] game/player.gd:40  Sample._ready · contract: problem
+aba3fec845cf36f97d42ed8214910c0cef04ddc34ac699f428384b5dd8877fc3  [documentation] src/b.ts:1  Sample.File · contract: problem
+c82b600ba26272b95649b64b7daed57aa5ae8a2a321ce5565303c77a725e42e4  [findings] locale/pl.po:9  Sample.Hello "you" · contract: problem
+225277cb136f3e0ae6978014f271457729a68a9751847c91c2b1b20e6db480d8  [context] src/a.ts:3  Sample.first · contract: problem
+f553745973e8de407c23c43f33cbaa3716d2069339ea17157e370559d99db370  [documentation] src/b.ts:1  Sample.żółć · contract: problem
+ad707f412535f99acc06a5600d8e1c11cf2234e509641f6ca56f92c29438410d  [findings] game/player.gd:40  Sample._ready · contract: problem
+dd4952c0c18a4e91588b4a6a7cad27dbd8bab194198eaebb6f59d8adaec04cd7  [context] src/b.ts:1  Sample.File · contract: problem
+f52949a1b7329ca4ce4825d2bda9c3574447c2f8fbc7144b3b891f95f68df5f2  [documentation] locale/pl.po:9  Sample.Hello "you" · contract: problem
+e776c60196abfe8dc29e3eb096dc5535db1250db487a75a343e372e4c08cba77  [findings] src/a.ts:3  Sample.first · contract: problem
+fc3aac3f53522882e70f24b0dac160d4975f1dd91cfdd1e3917c94c74277ed53  [context] src/b.ts:1  Sample.żółć · contract: problem
+2c2f246b19e3fe80dd380713c7a2657dee21945e0b931101608819676e62a7cd  [documentation] game/player.gd:40  Sample._ready · contract: problem
+09581328660341e5ac111a0664e960c5bb78ec8018e4ba3b1d7125d350060a79  [findings] src/b.ts:1  Sample.File · contract: problem
+d8566d24f0dccc314cebbc11ba9b0b222fdbd78c55c0c2e6bfa765ad3305e4eb  [context] locale/pl.po:9  Sample.Hello "you" · contract: problem
+69cf149c31f7f9c9cedd4bb09b84589324f870e1f4f1cbb843ba8cd802c38846  [findings] src/b.ts:1  Sample.żółć · contract: problem
+6f0c833640d59f068a26afba6e4987a484c92c814cec30cb04e2378bdf945022  [context] game/player.gd:40  Sample._ready · contract: problem
+7a5b00b5ea74f9ac3d4dc1c3c7d3b7faba143d1cbb24baced240370422fe4d26  [documentation] src/b.ts:1  Sample.File · contract: problem
+500c09d2d53ebdca80cddabc19ed651d08be4b79852c02a1102e12479269f8ee  [findings] locale/pl.po:9  Sample.Hello "you" · contract: problem
+59e47e1bb0466ad165f107c2857f5ad3d9f7135b2a4fada054be35b27fd8f38b  [context] src/a.ts:3  Sample.first · contract: problem
+16c5fd5eacae0838110b3433a9b79633fd255c62be7bd97ecf044e01561bb5dc  [documentation] src/b.ts:1  Sample.żółć · contract: problem
+e2620695bbd0fa0189af62255a3ca728a21af28772b952b1dc91b6dbfc75f685  [findings] game/player.gd:40  Sample._ready · contract: problem
+26fa0834e159ddfd2ca0e35dd0ed4415939744c4f4ae452f89658c474de8e0e2  [context] src/b.ts:1  Sample.File · contract: problem
+5f4e5ce02f0dd24c056bfd6b632694895884d151ab8857af8d3526bce7da8a90  [documentation] locale/pl.po:9  Sample.Hello "you" · contract: problem
+80e78fcf0085fb51297d108d20614ede648ef23c358adea03f8549541cd38696  [context] src/b.ts:1  Sample.żółć · contract: problem
+0d76dbfc802315109c5b9af96443e5565c609034a5aafde84044e9407a910b6e  [documentation] game/player.gd:40  Sample._ready · contract: problem
+59ad6281375fc8dd5d5eafb99d605c363695964bad9f52c1fb85224f963956da  [findings] src/b.ts:1  Sample.File · contract: problem
+1b950d30d3ffc5e4989754cb6337725999b4856c9c93688086fc90206bb94cd8  [context] locale/pl.po:9  Sample.Hello "you" · contract: problem
+fed793b3d8315b773f745a50ec0ac11dfe362f2ef95adc74fd836b6b61933709  [documentation] src/a.ts:3  Sample.first · contract: problem
+848627f3b57506d67dc0abe08ab7e2a0911228688e27012a9a02389f25281c17  [findings] src/b.ts:1  Sample.żółć · contract: problem
+b1fc986f6f88a762cdcebfacb7fc6154dd9f15653b38473ce92bf3412fe0ef86  [context] game/player.gd:40  Sample._ready · contract: problem
+bd1c6deeddaa7feb62fa962d125e0e719371377b27a321109045fd1c27907dfe  [documentation] src/b.ts:1  Sample.File · contract: problem
+325468cbd641ee87f7b039bcae5a9f88112e665323dd9439d741e1b33a91e890  [findings] locale/pl.po:9  Sample.Hello "you" · contract: problem
+d0d8d5d771959b6501f0ad8915cdb5e52657523efa7a74d087851506cdd8faea  [documentation] src/b.ts:1  Sample.żółć · contract: problem
+348a673b8605327db7d9ac53b55924e2ddad800aaaadd238ff910056b277479d  [findings] game/player.gd:40  Sample._ready · contract: problem
+f11bc4b5be3dc92442959df1726770380476cfa1cebbb72af1f224d2cba6e829  [context] src/b.ts:1  Sample.File · contract: problem
+1e1738cff72cac1ff2812053cc99bafe840b936d69daf719be234473d62d342b  [documentation] locale/pl.po:9  Sample.Hello "you" · contract: problem
+cde0d8ab87787f0bd2c351760e12cc6ab035d1241eaefc8a109dab11ecf7a58f  [findings] src/a.ts:3  Sample.first · contract: problem
+27b50ac2466fbbbe0d3f9483a20076f4e7569c94043f27e1ecbeab0ce48ac39a  [context] src/b.ts:1  Sample.żółć · contract: problem
+d7c55c29cc714a36baee2273f921da931c34f1a1d329ed757b9533d3ecdeec94  [documentation] game/player.gd:40  Sample._ready · contract: problem
+3ba8fe0e635fa9a11d4b15f5561992c64534ab56e66add25b618a72ec7966377  [findings] src/b.ts:1  Sample.File · contract: problem
+$ argus ["report","list","--include-verified","--page","3","--json"]
+exit 0
+out:
+{
+  "snapshotId": "2acaeef195390b7e10f68f5d6549ca136fd30e18ad5c27d4815076d17b310f20",
+  "page": 3,
+  "pages": 3,
+  "total": 150,
+  "entries": [
+    {
+      "reviewId": "1e34f63ad3146971e4aaeef448c55fb26ab39b9be046e8b9f367f361ded4be47",
+      "queue": "context",
+      "path": "src/a.ts",
+      "line": 3,
+      "target": "Sample.first",
+      "question": "contract",
+      "answer": "problem",
+      "confidence": 0.9,
+      "verification": "deferred"
+    },
+    {
+      "reviewId": "d0d8d5d771959b6501f0ad8915cdb5e52657523efa7a74d087851506cdd8faea",
+      "queue": "documentation",
+      "path": "src/b.ts",
+      "line": 1,
+      "target": "Sample.żółć",
+      "question": "contract",
+      "answer": "problem",
+      "confidence": 0.9,
+      "verification": null
+    },
+    {
+      "reviewId": "348a673b8605327db7d9ac53b55924e2ddad800aaaadd238ff910056b277479d",
+      "queue": "findings",
+      "path": "game/player.gd",
+      "line": 40,
+      "target": "Sample._ready",
+      "question": "contract",
+      "answer": "problem",
+      "confidence": 0.9,
+      "verification": null
+    },
+    {
+      "reviewId": "f11bc4b5be3dc92442959df1726770380476cfa1cebbb72af1f224d2cba6e829",
+      "queue": "context",
+      "path": "src/b.ts",
+      "line": 1,
+      "target": "Sample.File",
+      "question": "contract",
+      "answer": "problem",
+      "confidence": 0.9,
+      "verification": null
+    },
+    {
+      "reviewId": "1e1738cff72cac1ff2812053cc99bafe840b936d69daf719be234473d62d342b",
+      "queue": "documentation",
+      "path": "locale/pl.po",
+      "line": 9,
+      "target": "Sample.Hello \"you\"",
+      "question": "contract",
+      "answer": "problem",
+      "confidence": 0.9,
+      "verification": null
+    },
+    {
+      "reviewId": "cde0d8ab87787f0bd2c351760e12cc6ab035d1241eaefc8a109dab11ecf7a58f",
+      "queue": "findings",
+      "path": "src/a.ts",
+      "line": 3,
+      "target": "Sample.first",
+      "question": "contract",
+      "answer": "problem",
+      "confidence": 0.9,
+      "verification": null
+    },
+    {
+      "reviewId": "27b50ac2466fbbbe0d3f9483a20076f4e7569c94043f27e1ecbeab0ce48ac39a",
+      "queue": "context",
+      "path": "src/b.ts",
+      "line": 1,
+      "target": "Sample.żółć",
+      "question": "contract",
+      "answer": "problem",
+      "confidence": 0.9,
+      "verification": null
+    },
+    {
+      "reviewId": "d7c55c29cc714a36baee2273f921da931c34f1a1d329ed757b9533d3ecdeec94",
+      "queue": "documentation",
+      "path": "game/player.gd",
+      "line": 40,
+      "target": "Sample._ready",
+      "question": "contract",
+      "answer": "problem",
+      "confidence": 0.9,
+      "verification": null
+    },
+    {
+      "reviewId": "3ba8fe0e635fa9a11d4b15f5561992c64534ab56e66add25b618a72ec7966377",
+      "queue": "findings",
+      "path": "src/b.ts",
+      "line": 1,
+      "target": "Sample.File",
+      "question": "contract",
+      "answer": "problem",
+      "confidence": 0.9,
+      "verification": null
+    },
+    {
+      "reviewId": "cc1b1de446a33ca0a0c2695c154db501afcf162df488701f8316d07b39df191d",
+      "queue": "context",
+      "path": "locale/pl.po",
+      "line": 9,
+      "target": "Sample.Hello \"you\"",
+      "question": "contract",
+      "answer": "problem",
+      "confidence": 0.9,
+      "verification": null
+    },
+    {
+      "reviewId": "b61b7a7c48c72e14b97108de014d39f61d9732da0b90a77a64c83f25e4de8b74",
+      "queue": "documentation",
+      "path": "src/a.ts",
+      "line": 3,
+      "target": "Sample.first",
+      "question": "contract",
+      "answer": "problem",
+      "confidence": 0.9,
+      "verification": "uncertain"
+    },
+    {
+      "reviewId": "ce1395cbe44ea0ddc746e17aaf56af6259fcc4ba12cbfd34be59291ce94cd5d1",
+      "queue": "findings",
+      "path": "src/b.ts",
+      "line": 1,
+      "target": "Sample.żółć",
+      "question": "contract",
+      "answer": "problem",
+      "confidence": 0.9,
+      "verification": null
+    },
+    {
+      "reviewId": "99e18dc856f6bcce6eab77f0bea7b36d005cf12506edbb1c9a4c2ff2683d46f5",
+      "queue": "context",
+      "path": "game/player.gd",
+      "line": 40,
+      "target": "Sample._ready",
+      "question": "contract",
+      "answer": "problem",
+      "confidence": 0.9,
+      "verification": null
+    },
+    {
+      "reviewId": "5c9c97dbf74934eaa613daa881140995172dbd445f39d1c3c39a2be97571ac1c",
+      "queue": "documentation",
+      "path": "src/b.ts",
+      "line": 1,
+      "target": "Sample.File",
+      "question": "contract",
+      "answer": "problem",
+      "confidence": 0.9,
+      "verification": null
+    },
+    {
+      "reviewId": "1c55ebd4c4a31cbfc69b082aa71d4d44e940b51ca0af82c1ee45a4e027ec49c2",
+      "queue": "findings",
+      "path": "locale/pl.po",
+      "line": 9,
+      "target": "Sample.Hello \"you\"",
+      "question": "contract",
+      "answer": "problem",
+      "confidence": 0.9,
+      "verification": null
+    },
+    {
+      "reviewId": "6b3d747c717667734419817ed270e05634707b098d409d96592fe19bff55b9cd",
+      "queue": "context",
+      "path": "src/a.ts",
+      "line": 3,
+      "target": "Sample.first",
+      "question": "contract",
+      "answer": "problem",
+      "confidence": 0.9,
+      "verification": null
+    },
+    {
+      "reviewId": "7aeee59ae4e7fb96ffd121e62edea3777bc4b78cac880add5be2eacdfe9848e4",
+      "queue": "documentation",
+      "path": "src/b.ts",
+      "line": 1,
+      "target": "Sample.żółć",
+      "question": "contract",
+      "answer": "problem",
+      "confidence": 0.9,
+      "verification": null
+    },
+    {
+      "reviewId": "16698ca3758a93ceccb16e3ec30b82ddcb70de8ad995a24c8d4eacce92845f60",
+      "queue": "findings",
+      "path": "game/player.gd",
+      "line": 40,
+      "target": "Sample._ready",
+      "question": "contract",
+      "answer": "problem",
+      "confidence": 0.9,
+      "verification": null
+    },
+    {
+      "reviewId": "2918a9f541661c2aa965bd0881c83a5761836f0d60f55568e735d4be20e826d4",
+      "queue": "context",
+      "path": "src/b.ts",
+      "line": 1,
+      "target": "Sample.File",
+      "question": "contract",
+      "answer": "problem",
+      "confidence": 0.9,
+      "verification": null
+    },
+    {
+      "reviewId": "c78406a7601ef5785697b67d19f463b7bed97c4c5934679f68aba3d8ca301c46",
+      "queue": "documentation",
+      "path": "locale/pl.po",
+      "line": 9,
+      "target": "Sample.Hello \"you\"",
+      "question": "contract",
+      "answer": "problem",
+      "confidence": 0.9,
+      "verification": null
+    },
+    {
+      "reviewId": "b4207d0b0c75feaa6f9c4c7eca3588910077c214d25bbf02e403e9129db582c0",
+      "queue": "findings",
+      "path": "src/a.ts",
+      "line": 3,
+      "target": "Sample.first",
+      "question": "contract",
+      "answer": "problem",
+      "confidence": 0.9,
+      "verification": "confirmed"
+    },
+    {
+      "reviewId": "93f462eff644735c9d114d12e34f9f4f532a4ebd7ed9686d75f415a5a022e75c",
+      "queue": "context",
+      "path": "src/b.ts",
+      "line": 1,
+      "target": "Sample.żółć",
+      "question": "contract",
+      "answer": "problem",
+      "confidence": 0.9,
+      "verification": null
+    },
+    {
+      "reviewId": "6c6fe6ccc2355efe8b4b5ef891435af7053c42ad3781fbdd9fd09a5e263f1ecd",
+      "queue": "documentation",
+      "path": "game/player.gd",
+      "line": 40,
+      "target": "Sample._ready",
+      "question": "contract",
+      "answer": "problem",
+      "confidence": 0.9,
+      "verification": null
+    },
+    {
+      "reviewId": "d72fcddf9aa1412d22a0fd28463568f641ad2e9fb20b6f2fb52c6bc60d053e17",
+      "queue": "findings",
+      "path": "src/b.ts",
+      "line": 1,
+      "target": "Sample.File",
+      "question": "contract",
+      "answer": "problem",
+      "confidence": 0.9,
+      "verification": null
+    },
+    {
+      "reviewId": "66c3436364ce7adb627be7e8b33391c84f89d3f24b2d522dcc22899bd10b6c61",
+      "queue": "context",
+      "path": "locale/pl.po",
+      "line": 9,
+      "target": "Sample.Hello \"you\"",
+      "question": "contract",
+      "answer": "problem",
+      "confidence": 0.9,
+      "verification": null
+    },
+    {
+      "reviewId": "45b7b537b9cc4fd808080cf815a13b1e1b2ec9211530027109a606d326748fb2",
+      "queue": "documentation",
+      "path": "src/a.ts",
+      "line": 3,
+      "target": "Sample.first",
+      "question": "contract",
+      "answer": "problem",
+      "confidence": 0.9,
+      "verification": null
+    },
+    {
+      "reviewId": "f434ee9a3cda049ce0a83a36b3e5af8cacc47fd96ccf0952e05049b07c9aa096",
+      "queue": "findings",
+      "path": "src/b.ts",
+      "line": 1,
+      "target": "Sample.żółć",
+      "question": "contract",
+      "answer": "problem",
+      "confidence": 0.9,
+      "verification": null
+    },
+    {
+      "reviewId": "1e9c3549966a27608d859637f33aa2c9e95de56a783a984ec492ae197bc4f62d",
+      "queue": "context",
+      "path": "game/player.gd",
+      "line": 40,
+      "target": "Sample._ready",
+      "question": "contract",
+      "answer": "problem",
+      "confidence": 0.9,
+      "verification": null
+    },
+    {
+      "reviewId": "92f4f84e4dd96b2e7c54868acd68900e6f3ef428b8f4dd31e7bb2a373ac2d2c3",
+      "queue": "documentation",
+      "path": "src/b.ts",
+      "line": 1,
+      "target": "Sample.File",
+      "question": "contract",
+      "answer": "problem",
+      "confidence": 0.9,
+      "verification": null
+    },
+    {
+      "reviewId": "8f604a42ee1b8ce79e125b3bd40e5561f4851e56f4941aaa8ff96b27595dc7ba",
+      "queue": "findings",
+      "path": "locale/pl.po",
+      "line": 9,
+      "target": "Sample.Hello \"you\"",
+      "question": "contract",
+      "answer": "problem",
+      "confidence": 0.9,
+      "verification": null
+    },
+    {
+      "reviewId": "b35c8e6d529f2daf57ab11c123008be70c841b5cac799fee222c030aefd29e22",
+      "queue": "context",
+      "path": "src/a.ts",
+      "line": 3,
+      "target": "Sample.first",
+      "question": "contract",
+      "answer": "problem",
+      "confidence": 0.9,
+      "verification": "false_positive"
+    },
+    {
+      "reviewId": "3e63eee9db675827ed40fa4e17b4b7a11c1010f03a32246be5ed268decac600e",
+      "queue": "documentation",
+      "path": "src/b.ts",
+      "line": 1,
+      "target": "Sample.żółć",
+      "question": "contract",
+      "answer": "problem",
+      "confidence": 0.9,
+      "verification": null
+    },
+    {
+      "reviewId": "5ffa5be2906cdfd8bfda205c792df43ed0a43d3812e263fbff277ad8f37a3cfe",
+      "queue": "findings",
+      "path": "game/player.gd",
+      "line": 40,
+      "target": "Sample._ready",
+      "question": "contract",
+      "answer": "problem",
+      "confidence": 0.9,
+      "verification": null
+    },
+    {
+      "reviewId": "613c8ae2a8d49259e584c8c851c93eb2dde050d4493525ec8738b29487747f54",
+      "queue": "context",
+      "path": "src/b.ts",
+      "line": 1,
+      "target": "Sample.File",
+      "question": "contract",
+      "answer": "problem",
+      "confidence": 0.9,
+      "verification": null
+    },
+    {
+      "reviewId": "479f2a8be4dcd8efb0f280a70c84cb8036c54750bc87c478ca563c2e9e1b59f8",
+      "queue": "documentation",
+      "path": "locale/pl.po",
+      "line": 9,
+      "target": "Sample.Hello \"you\"",
+      "question": "contract",
+      "answer": "problem",
+      "confidence": 0.9,
+      "verification": null
+    },
+    {
+      "reviewId": "569f46ee9be2ce88d119c4926b5af0e45a0437f7f833e3e90c6f29e6f4300798",
+      "queue": "findings",
+      "path": "src/a.ts",
+      "line": 3,
+      "target": "Sample.first",
+      "question": "contract",
+      "answer": "problem",
+      "confidence": 0.9,
+      "verification": null
+    },
+    {
+      "reviewId": "d28d9a7aa4d361ac22506487b3b581ec43f621d34f8e421bac8907a3877fc179",
+      "queue": "context",
+      "path": "src/b.ts",
+      "line": 1,
+      "target": "Sample.żółć",
+      "question": "contract",
+      "answer": "problem",
+      "confidence": 0.9,
+      "verification": null
+    },
+    {
+      "reviewId": "806ceddb291e3db6d1695050e593929c16554748770e5f223bd1cc4b4ff498dc",
+      "queue": "documentation",
+      "path": "game/player.gd",
+      "line": 40,
+      "target": "Sample._ready",
+      "question": "contract",
+      "answer": "problem",
+      "confidence": 0.9,
+      "verification": null
+    },
+    {
+      "reviewId": "7c2e2ba138a6c1d280c3c81873c21731270cead2dccf712cecc2386dd9e7f8f1",
+      "queue": "findings",
+      "path": "src/b.ts",
+      "line": 1,
+      "target": "Sample.File",
+      "question": "contract",
+      "answer": "problem",
+      "confidence": 0.9,
+      "verification": null
+    },
+    {
+      "reviewId": "5765d9af500683546d87b525b4d3176af89ad96f9995b9db2cd3389ebb78a3d2",
+      "queue": "context",
+      "path": "locale/pl.po",
+      "line": 9,
+      "target": "Sample.Hello \"you\"",
+      "question": "contract",
+      "answer": "problem",
+      "confidence": 0.9,
+      "verification": null
+    },
+    {
+      "reviewId": "ff4ace4047d13b81e56575dc09b124ed1fec8f496d04cda853c76b9e71d8e138",
+      "queue": "documentation",
+      "path": "src/a.ts",
+      "line": 3,
+      "target": "Sample.first",
+      "question": "contract",
+      "answer": "problem",
+      "confidence": 0.9,
+      "verification": "deferred"
+    },
+    {
+      "reviewId": "1d2fb91967ae951577a273a85622aa9914f637caed71f23ca605723ded83b8f6",
+      "queue": "findings",
+      "path": "src/b.ts",
+      "line": 1,
+      "target": "Sample.żółć",
+      "question": "contract",
+      "answer": "problem",
+      "confidence": 0.9,
+      "verification": null
+    },
+    {
+      "reviewId": "f3c3e8bf5bffe1ce24eefb93ab7aca494587eafe21fa4d73641dab9ba3d90797",
+      "queue": "context",
+      "path": "game/player.gd",
+      "line": 40,
+      "target": "Sample._ready",
+      "question": "contract",
+      "answer": "problem",
+      "confidence": 0.9,
+      "verification": null
+    },
+    {
+      "reviewId": "70577b4f02d1b1877030e64d17680fb13339663f0184541657f8f2241658f374",
+      "queue": "documentation",
+      "path": "src/b.ts",
+      "line": 1,
+      "target": "Sample.File",
+      "question": "contract",
+      "answer": "problem",
+      "confidence": 0.9,
+      "verification": null
+    },
+    {
+      "reviewId": "cda59cbc7ce462528d7f1351b99933baf1b95e022fe62bf2a4d33be569e8edd3",
+      "queue": "findings",
+      "path": "locale/pl.po",
+      "line": 9,
+      "target": "Sample.Hello \"you\"",
+      "question": "contract",
+      "answer": "problem",
+      "confidence": 0.9,
+      "verification": null
+    },
+    {
+      "reviewId": "93ef926804c21f136443e023be1b635c5c4620cd704dbb8c17fe2cef6b348129",
+      "queue": "context",
+      "path": "src/a.ts",
+      "line": 3,
+      "target": "Sample.first",
+      "question": "contract",
+      "answer": "problem",
+      "confidence": 0.9,
+      "verification": null
+    },
+    {
+      "reviewId": "51f5cbfa9b7b50ea5c58991f71a0073fac5ad2a946c560a42f8f0b00ba75dd00",
+      "queue": "documentation",
+      "path": "src/b.ts",
+      "line": 1,
+      "target": "Sample.żółć",
+      "question": "contract",
+      "answer": "problem",
+      "confidence": 0.9,
+      "verification": null
+    },
+    {
+      "reviewId": "50508849605e41e9ec42ad18ec44be3cc838dda2a06f34e1157d828580d4c6fc",
+      "queue": "findings",
+      "path": "game/player.gd",
+      "line": 40,
+      "target": "Sample._ready",
+      "question": "contract",
+      "answer": "problem",
+      "confidence": 0.9,
+      "verification": null
+    },
+    {
+      "reviewId": "d6aed1a07096b84858ae9ed410b7b5c9b316f40a4aeb008a586b9c22ccc7220f",
+      "queue": "context",
+      "path": "src/b.ts",
+      "line": 1,
+      "target": "Sample.File",
+      "question": "contract",
+      "answer": "problem",
+      "confidence": 0.9,
+      "verification": null
+    },
+    {
+      "reviewId": "23467ff5ff74415aa5bf58ab5c2f593107f63f08e38d4d0d1c4abc64808d0885",
+      "queue": "documentation",
+      "path": "locale/pl.po",
+      "line": 9,
+      "target": "Sample.Hello \"you\"",
+      "question": "contract",
+      "answer": "problem",
+      "confidence": 0.9,
+      "verification": null
+    }
+  ]
+}
+
+$ argus ["report","list","--include-verified","--page","4"]
+exit 1
+err:
+There are 3 pages

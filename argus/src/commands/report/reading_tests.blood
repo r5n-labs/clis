@@ -1,0 +1,116 @@
+namespace argus
+
+/// Each of `lines` as text and as a document.
+priv fn runs_both(lines: [str]) -> Vec<ShellStep> {
+    let out: Vec<ShellStep> = []
+    for line in lines { out.append_cloned([runs_line(line), runs_line("$line --json")]) }
+    out
+}
+
+/// The id of the sample review `name` of the project at `/`.
+priv fn sample_id(name: str) -> str {
+    fingerprint(snapshot_identity_json(snapshot_identity(sample_review(name, "/"), sample_files())))
+}
+
+@timeout(ms: 600000)
+test "report-command: argus report list shows the candidates of a saved review as in TypeScript" {
+    provide { std.sys.Host, Child.Live, FileMode.Live } {
+        let steps: Vec<ShellStep> = [puts_portable_config(), saves("varied", [.Candidates]), saves("calm", [])]
+        steps.append_cloned(runs_both(["report list", "report list --include-verified", "report list --page 2"]))
+        let varied = "--snapshot ${sample_id("varied")}"
+        for more in ["", "--include-verified", "--queue findings", "--queue context", "--queue documentation", "--queue documentation --include-verified", "--page 1", "--page 2", "--config .argus/config.json"] {
+            steps.append_cloned(runs_both(["report list $varied $more"]))
+        }
+        steps.push(shows(".argus"))
+        assert_course("command-report-list", steps, false)?
+    }
+}
+
+@timeout(ms: 600000)
+test "report-command: the pages of argus report list hold 50 candidates as in TypeScript" {
+    provide { std.sys.Host, Child.Live, FileMode.Live } {
+        let steps: Vec<ShellStep> = [puts_portable_config(), saves("many", [])]
+        steps.append_cloned(runs_both(["report list --page 3", "report list --page 4", "report list --queue findings --page 2", "report list --queue findings --include-verified", "report list --queue findings --include-verified --page 2"]))
+        steps.append_cloned(runs_each(["report list", "report list --page 2", "report list --include-verified --page 3 --json", "report list --include-verified --page 4"]))
+        assert_course("command-report-pages", steps, false)?
+    }
+}
+
+@timeout(ms: 600000)
+test "report-command: argus report show finds a review and a piece of evidence by its id as in TypeScript" {
+    provide { std.sys.Host, Child.Live, FileMode.Live } {
+        let report = sample_review("varied", "/")
+        let evidence = share_evidence(report.contexts).fragments
+        let steps: Vec<ShellStep> = [puts_portable_config(), saves("varied", []), runs_line("report show ${report.results[0].review_id}"), saves("varied", [.AllCandidates]), runs_line("report show ${report.results[0].review_id}"), saves("varied", [.Candidates])]
+        for i in [0u64, 1, 3, 9, 13, 15] { steps.push(runs_line("report show ${report.results[i].review_id}")) }
+        for i in [0u64, 2] { steps.append_cloned(runs_both(["report show ${evidence[i].id}"])) }
+        steps.append_cloned(runs_both(["report show ${report.results[3].review_id}", "report show unknown", "report show constructor", "report show ${report.results[0].review_id.upper()}", "report show ${sample_id("varied")}"]))
+        steps.append_cloned([runs(["report", "show", " "]), runs(["report", "show", "", "--json"]), runs(["report", "show", "${report.results[0].review_id} "])])
+        steps.append_cloned([saves("calm", [.Candidates]), runs_line("report show ${report.results[3].review_id}"), runs_line("report show ${report.results[3].review_id} --snapshot ${sample_id("varied")}")])
+        assert_course("command-report-show", steps, false)?
+    }
+}
+
+@timeout(ms: 600000)
+test "report-command: argus report export gives every part or one as in TypeScript" {
+    provide { std.sys.Host, Child.Live, FileMode.Live } {
+        let steps: Vec<ShellStep> = [puts_portable_config(), saves("varied", []), runs_line("report export --queue findings"), saves("varied", [.Candidates])]
+        steps.append_cloned(runs_both(["report export --queue documentation", "report export 1 --queue context", "report export 2", "report export --include-verified --queue findings"]))
+        steps.append_cloned([runs_line("report export"), runs_line("report export 01"), saves("varied", [.AllCandidates]), runs_line("report export --include-verified --queue documentation")])
+        for name in ["calm", "settled", "long"] {
+            steps.push(saves(name, [.Candidates]))
+            steps.append_cloned(runs_both(["report export", "report export 1", "report export 2", "report export 3", "report export --include-verified"]))
+        }
+        assert_course("command-report-export", steps, false)?
+    }
+}
+
+/// Every command that reads a saved review, on what the steps before left.
+priv fn reads_all(review_id: str, more: str) -> Vec<ShellStep> {
+    runs_both(["report list $more", "report show $review_id $more", "report export --queue documentation $more", "report export --html pages/page.html $more"])
+}
+
+@timeout(ms: 900000)
+test "report-command: a saved review that is missing, damaged or of another project is refused as in TypeScript" {
+    provide { std.sys.Host, Child.Live, FileMode.Live } {
+        let report = sample_review("calm", "/")
+        let review = report.results[0].review_id.clone()
+        let id = sample_id("calm")
+        let index = ".argus/reviews/$id.index.json"
+        let steps: Vec<ShellStep> = [puts_portable_config()]
+        steps.append_cloned(reads_all(review, ""))
+        for latest in ["{", "{}", "[]", "{\"snapshotId\":7}", "{\"snapshotId\":\"../x\"}", "{\"snapshotId\":\"$id\"}"] {
+            steps.append_cloned([puts(".argus/reviews/latest.json", latest), runs_line("report list --json"), runs_line("report show $review"), runs_line("report export")])
+        }
+        steps.push(saves("calm", []))
+        for given in ["../outside", "${id.upper()}", HASH_A, "x"] { steps.append_cloned(reads_all(review, "--snapshot $given")) }
+        steps.push(removes(index))
+        steps.append_cloned(reads_all(review, ""))
+        steps.append_cloned(reads_all(review, "--snapshot $id"))
+        for text in ["{", "[]", "{\"version\":2,\"snapshotId\":\"$id\",\"root\":\"/\",\"protocol\":\"x\",\"candidates\":[]}", "{\"version\":1,\"extra\":true}", "{\"version\":1,\"snapshotId\":\"$HASH_A\",\"root\":\"/\",\"protocol\":\"$REVIEW_PROTOCOL\",\"candidates\":[]}", "{\"version\":1,\"snapshotId\":\"$id\",\"root\":\"/else\",\"protocol\":\"$REVIEW_PROTOCOL\",\"candidates\":[]}", "{\"version\":1,\"snapshotId\":\"$id\",\"root\":\"/\",\"protocol\":\"other\",\"candidates\":[]}"] {
+            steps.append_cloned([puts(index, text), runs_line("report list"), runs_line("report list --json")])
+        }
+        steps.append_cloned([sets_mode(index, "000"), runs_line("report list"), runs_line("report list --json"), removes(index)])
+        steps.append_cloned([saves("calm", []), puts(".argus/reviews/$id.json", "truncated")])
+        steps.append_cloned(reads_all(review, ""))
+        steps.push(puts(".argus/reviews/$id.json", "{\"identity\":{},\"report\":{},\"more\":1}"))
+        steps.append_cloned(reads_all(review, ""))
+        steps.append_cloned([removes(".argus/reviews"), saves("calm", []), puts("other/config.json", "{\"version\":1,\"root\":\".\",\"questions\":{}}"), links("other/reviews", "<dir>/.argus/reviews")])
+        steps.append_cloned(reads_all(review, "--config other/config.json"))
+        steps.append_cloned([shows_pages("pages"), shows(".argus/reviews/latest.json")])
+        assert_course("command-report-damage", steps, false)?
+    }
+}
+
+@timeout(ms: 600000)
+test "report-command: argus report export --html writes one new private page as in TypeScript" {
+    provide { std.sys.Host, Child.Live, FileMode.Live } {
+        let template = ".argus/reviews/<snapshot>.report-verdicts.json"
+        let steps: Vec<ShellStep> = [puts_portable_config(), saves("varied", []), runs_line("report export --html pages/varied.html"), saves("calm", [])]
+        steps.append_cloned([runs_line("report export --html"), shows(template), puts(template, "filled in"), runs(["report", "export", "--html", "pages/żółć page.html", "--json"]), shows(template), runs(["report", "export", "--html", "", "--json"])])
+        steps.append_cloned(runs_both(["report export --html pages/varied.html", "report export --html pages", "report export --html pages/varied.html/below.html", "report export --html --snapshot ${sample_id("varied")} pages/a/b/named.html"]))
+        steps.append_cloned([makes_dir("locked"), sets_mode("locked", "500"), runs_line("report export --html locked/page.html"), runs_line("report export --html locked/a/page.html --json"), sets_mode("locked", "700")])
+        steps.append_cloned([shows_pages("pages/a/b"), removes("pages/a"), shows_pages("pages"), removes(".argus/reports"), runs_line("report export --html"), shows_pages(".argus/reports"), shows("locked")])
+        assert_course("command-report-html", steps, false)?
+    }
+}

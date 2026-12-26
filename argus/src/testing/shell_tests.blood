@@ -5,6 +5,9 @@ priv struct ShellStep {
     action: str
     subject: str
     text: str = ""
+    /// The sample review of `saves` and `replans`, and the templates that are saved with it.
+    sample: str = ""
+    templates: Vec<TemplateSelection> = []
 }
 
 /// Runs `argus <words>`.
@@ -29,7 +32,8 @@ priv fn visits(words: [str], moves: [Vec<str>]) -> ShellStep {
 }
 
 /// Writes `text` to the file `path`. `<dir>` in it stands for the directory of the course, `<host>` for
-/// the name of this machine and `<pid>` for a process that runs.
+/// the name of this machine and `<pid>` for a process that runs. `<snapshot>`, which paths take too,
+/// stands for the id of the latest saved review.
 priv fn puts(path: str, text: str) -> ShellStep {
     ShellStep { action: "put", subject: path.clone(), text: text.clone() }
 }
@@ -82,6 +86,11 @@ priv fn course_json(steps: [ShellStep], exact: bool) -> str {
 /// both say, exit and leave the same. `exact` compares every space and empty line, for help pages.
 /// What differs is left in `.build/differing`, to be compared whole.
 priv fn assert_course(name: str, steps: [ShellStep], exact: bool) needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Stdio, Child, FileMode } fails { clikit.Fault, std.sys.IoError, std.Malformed } {
+    assert_course_as(name, steps, exact) { text => text.clone() }?
+}
+
+/// `assert_course` on what `shown` makes of both texts.
+priv fn assert_course_as(name: str, steps: [ShellStep], exact: bool, shown: str -> str) needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Stdio, Child, FileMode } fails { clikit.Fault, std.sys.IoError, std.Malformed } {
     let r = recording(name)?
     let texts: Vec<str> = []
     for blood in [false, true] {
@@ -97,12 +106,13 @@ priv fn assert_course(name: str, steps: [ShellStep], exact: bool) needs { std.sy
             fail f
         } })
     }
-    if texts[0] != texts[1] {
+    let (theirs, mine) = (shown(texts[0]), shown(texts[1]))
+    if theirs != mine {
         let differing = std.path.join(package_root()?, ".build/differing")
-        put(std.path.join(differing, "$name.typescript.txt"), texts[0])?
-        put(std.path.join(differing, "$name.blood.txt"), texts[1])?
+        put(std.path.join(differing, "$name.typescript.txt"), theirs)?
+        put(std.path.join(differing, "$name.blood.txt"), mine)?
     }
-    assert_same(name, texts[0], texts[1])
+    assert_same(name, theirs, mine)
     close_recording(r)?
 }
 
@@ -115,8 +125,17 @@ priv fn shell_vars(root: str) -> Vec<str> needs { std.sys.Env } {
 priv fn blood_course(root: str, steps: [ShellStep], exact: bool) -> str needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Stdio, Child, FileMode } fails { clikit.Fault, std.sys.IoError, std.Malformed } {
     let lines: Vec<str> = []
     for step in steps {
-        let path = std.path.join(root, step.subject)
+        let path = std.path.join(root, with_snapshot(step.subject, root))
         match step.action {
+            "save" => save_sample(path, step)?,
+            "date" => std.sys.Fs.set_times(path, .Omit, .At { value: std.time.parse_rfc3339(step.text) catch { _ => fail clikit.fault("Error", "Not a time: ${step.text}", "") } })?,
+            "pages" => lines.append_cloned(["# ${step.subject}", shown_pages(path, root)?]),
+            "replan" => {
+                lines.push("$$ argus ${step.subject}")
+                let args: Vec<str> = []
+                for word in course_texts(course_value(step.subject)?) { args.push(located(word, root)) }
+                lines.append_cloned(shell_replan(root, args, step)?)
+            },
             "put" => {
                 let is_new = !exists_following(path)
                 put(path, located(step.text, root))?
@@ -124,7 +143,7 @@ priv fn blood_course(root: str, steps: [ShellStep], exact: bool) -> str needs { 
             },
             "dir" => std.sys.Fs.make_dir_all(path)?,
             "link" => std.sys.Fs.symlink(located(step.text, root), path)?,
-            "remove" => std.sys.Fs.remove_tree(path)?,
+            "remove" => if is_directory(path)? { std.sys.Fs.remove_tree(path)? } else { std.sys.Fs.remove(path)? },
             "pad" => {
                 let text = std.sys.Fs.read_text(path)?
                 let size: u64 = std.text.parse_u64(step.text) ?? 0
@@ -152,12 +171,12 @@ priv fn blood_course(root: str, steps: [ShellStep], exact: bool) -> str needs { 
 }
 
 /// `text` with the placeholders of `puts` filled in for `root`.
-priv fn located(text: str, root: str) -> str needs { std.sys.Env, std.sys.Process } {
-    text.replace("<dir>", root).replace("<host>", this_host()).replace("<pid>", "${std.sys.Process.pid()}")
+priv fn located(text: str, root: str) -> str needs { std.sys.Fs, std.sys.Env, std.sys.Process } {
+    with_snapshot(text, root).replace("<dir>", root).replace("<host>", this_host()).replace("<pid>", "${std.sys.Process.pid()}")
 }
 
 /// `shell_vars` and the variables in the JSON object `text`.
-priv fn course_vars(root: str, text: str) -> Vec<str> needs { std.sys.Env, std.sys.Process } fails { clikit.Fault } {
+priv fn course_vars(root: str, text: str) -> Vec<str> needs { std.sys.Fs, std.sys.Env, std.sys.Process } fails { clikit.Fault } {
     let vars = shell_vars(root)
     if text.is_empty() { return vars }
     for v in js_members(course_value(located(text, root))?) {
@@ -215,7 +234,11 @@ priv fn shown_file(path: str) -> str needs { std.sys.Fs } fails { std.sys.IoErro
 }
 
 priv fn shell_run(root: str, args: [str], text: str, exact: bool) -> Vec<str> needs { std.sys.Fs, std.sys.Env, std.sys.Process, Child } fails { clikit.Fault, std.sys.IoError } {
-    let ran = run_command(child_command(built_argus()?, args, root, .Some(course_vars(root, text)?)))?
+    ran_lines(root, run_command(child_command(built_argus()?, args, root, .Some(course_vars(root, text)?)))?, exact)
+}
+
+/// How a program ended and what it wrote.
+priv fn ran_lines(root: str, move ran: Ran, exact: bool) -> Vec<str> {
     let out: Vec<str> = ["exit ${ran.code}"]
     for stream in [("out:", ran.stdout), ("err:", ran.stderr)] {
         let said = text_shown(stream.1, root, exact)
@@ -231,9 +254,9 @@ priv fn built_argus() -> str needs { std.sys.Env } fails { clikit.Fault } {
 /// `text` as the reference shows what a command wrote: without what differs between the programs by
 /// design, the version, the words that mark a failure, and how a system or a parser says no.
 priv fn text_shown(text: str, root: str, exact: bool) -> str {
-    let known = text.replace(root, "<dir>").replace(VERSION, "<version>")
-    if exact { return known }
-    if known.starts_with("{") { return with_named_causes(known) }
+    let known = with_named_pages(text.replace(root, "<dir>").replace(VERSION, "<version>"))
+    if exact { return counted_text(known) }
+    if known.starts_with("{") { return counted_text(with_named_causes(known)) }
     let lines: Vec<str> = []
     for line in known.split("\n") {
         let row = js_trimmed(line)
@@ -244,7 +267,7 @@ priv fn text_shown(text: str, root: str, exact: bool) -> str {
         if row.starts_with(CAUSE_MARK) { row = "$CAUSE_MARK${named_cause(row[CAUSE_MARK.len()..].clone())}" }
         lines.push(row)
     }
-    joined(lines, "\n")
+    counted_text(joined(lines, "\n"))
 }
 
 priv const CAUSE_MARK: str = "caused by: "
@@ -303,7 +326,7 @@ priv fn shell_visit(root: str, args: [str], text: str) -> Vec<str> needs { std.s
     let argv: Vec<str> = [built_argus()?]
     for arg in args { argv.push(arg.clone()) }
     let vars = shell_vars(root)
-    vars.push("TERM=xterm-256color")
+    vars.append_cloned(["TERM=xterm-256color", "TZ=America/New_York"])
     let session = clikit.run_on_terminal(clikit.Seat { columns: 1000 }, root, .Some(vars), argv, moves)?
     assert session.restored
     ["exit ${session.code}", text_shown(transcript_of(session.screen), root, false)]

@@ -1,0 +1,146 @@
+=== command-report-lock
+$ argus ["init","--config","naming.json"]
+exit 0
+out:
+Created <dir>/naming.json
+Preview the requests:
+argus run --dry-run --config <dir>/naming.json
+$ argus ["init","--config","all.json","--preset","all"]
+exit 0
+out:
+Created <dir>/all.json
+Preview the requests:
+argus run --dry-run --config <dir>/all.json --base HEAD
+$ argus ["report","verify","verdicts.json","--config","all.json"]
+exit 2
+err:
+Change questions require --base <git-revision>
+Supply a base revision or remove questions.changes from the config
+$ argus ["report","verify","verdicts.json","--config","all.json","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "Change questions require --base <git-revision>",
+    "hint": "Supply a base revision or remove questions.changes from the config",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+Change questions require --base <git-revision>
+Supply a base revision or remove questions.changes from the config
+# cache
+
+$ argus ["report","verify","verdicts.json","--config","all.json"]
+exit 1
+err:
+Argus cache is locked: <dir>/cache/run.lock
+If a previous run was terminated, verify it is no longer running before removing run.lock
+$ argus ["report","verify","verdicts.json","--config","all.json","--json"]
+exit 1
+out:
+{
+  "error": {
+    "_tag": "Exit",
+    "message": "Argus cache is locked: <dir>/cache/run.lock",
+    "hint": "If a previous run was terminated, verify it is no longer running before removing run.lock",
+    "exitCode": 1,
+    "causes": []
+  }
+}
+
+err:
+Argus cache is locked: <dir>/cache/run.lock
+If a previous run was terminated, verify it is no longer running before removing run.lock
+$ argus ["report","verify","verdicts.json","--config","all.json","--base","HEAD"]
+exit 1
+err:
+Argus cache is locked: <dir>/cache/run.lock
+If a previous run was terminated, verify it is no longer running before removing run.lock
+$ argus ["report","verify","verdicts.json","--config","all.json"]
+exit 1
+err:
+Argus cache is locked: <dir>/cache/run.lock
+If a previous run was terminated, verify it is no longer running before removing run.lock
+$ argus ["report","verify","verdicts.json","--config","all.json","--json"]
+exit 1
+out:
+{
+  "error": {
+    "_tag": "Exit",
+    "message": "Argus cache is locked: <dir>/cache/run.lock",
+    "hint": "If a previous run was terminated, verify it is no longer running before removing run.lock",
+    "exitCode": 1,
+    "causes": []
+  }
+}
+
+err:
+Argus cache is locked: <dir>/cache/run.lock
+If a previous run was terminated, verify it is no longer running before removing run.lock
+$ argus ["report","verify","verdicts.json","--config","all.json","--base","HEAD"]
+exit 1
+err:
+Argus cache is locked: <dir>/cache/run.lock
+If a previous run was terminated, verify it is no longer running before removing run.lock
+$ argus ["report","verify","verdicts.json","--config","all.json"]
+exit 1
+err:
+Argus cache is locked: <dir>/cache/run.lock
+If a previous run was terminated, verify it is no longer running before removing run.lock
+$ argus ["report","verify","verdicts.json","--config","all.json","--json"]
+exit 1
+out:
+{
+  "error": {
+    "_tag": "Exit",
+    "message": "Argus cache is locked: <dir>/cache/run.lock",
+    "hint": "If a previous run was terminated, verify it is no longer running before removing run.lock",
+    "exitCode": 1,
+    "causes": []
+  }
+}
+
+err:
+Argus cache is locked: <dir>/cache/run.lock
+If a previous run was terminated, verify it is no longer running before removing run.lock
+$ argus ["report","verify","verdicts.json","--config","all.json","--base","HEAD"]
+exit 1
+err:
+Argus cache is locked: <dir>/cache/run.lock
+If a previous run was terminated, verify it is no longer running before removing run.lock
+$ argus ["report","verify","verdicts.json","--config","all.json"]
+exit 2
+err:
+Removed stale Argus cache lock left by a terminated process: <dir>/cache/run.lock
+Change questions require --base <git-revision>
+Supply a base revision or remove questions.changes from the config
+$ argus ["report","verify","verdicts.json","--config","all.json","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "Change questions require --base <git-revision>",
+    "hint": "Supply a base revision or remove questions.changes from the config",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+Removed stale Argus cache lock left by a terminated process: <dir>/cache/run.lock
+Change questions require --base <git-revision>
+Supply a base revision or remove questions.changes from the config
+$ argus ["report","create","--config","all.json"]
+exit 2
+err:
+Change questions require --base <git-revision>
+Supply a base revision or remove questions.changes from the config
+# cache
+nothing
+# reviews
+nothing

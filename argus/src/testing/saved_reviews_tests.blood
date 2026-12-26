@@ -1,0 +1,222 @@
+namespace argus
+
+/// Where the reviews of a course are saved.
+priv const COURSE_STATE: str = ".argus"
+priv const PLANNED_CONFIG: str = "{\"version\":1,\"root\":\"../project\",\"questions\":{}}"
+priv const EPOCH: str = "1970-01-01T00:00:00.000Z"
+/// A longer text is compared by its length and its hash.
+priv const LONG_TEXT: u64 = 40000
+
+/// A project whose root is `/`, so its ids are the same in every directory: nothing that only reads a
+/// saved review looks at the files of its project.
+priv fn puts_portable_config() -> ShellStep {
+    puts(".argus/config.json", "{\"version\":1,\"root\":\"/\",\"questions\":{}}")
+}
+
+/// Saves the sample review `name` of the project at `/` with its `templates`, which each program does
+/// with its own code.
+priv fn saves(name: str, templates: [TemplateSelection]) -> ShellStep {
+    let report = sample_review(name, "/")
+    let names: Vec<str> = []
+    for t in templates { names.push(selection_name(t)) }
+    let text = "{\"plan\":${plan_text(sample_plan(name, "/"))},\"verdicts\":${verdicts_text(report)},\"files\":$SAMPLE_FILES,\"templates\":${query_texts(names)}}"
+    ShellStep { action: "save", subject: COURSE_STATE, text, sample: name.clone(), templates: templates.to_vec() }
+}
+
+/// The configuration of a project in `project`, beside its state.
+priv fn puts_planned_config() -> ShellStep {
+    puts(".argus/config.json", PLANNED_CONFIG)
+}
+
+/// Runs `argus <words>` as if the planner had given the sample plan `name` of the project `project`, whose
+/// configuration is that of `puts_planned_config`.
+priv fn replans(words: [str], name: str) -> ShellStep {
+    ShellStep { action: "replan", subject: query_texts(words), text: plan_text(sample_plan(name, "<dir>/project")), sample: name.clone() }
+}
+
+/// Says that `path` was last changed at `time`.
+priv fn dates(path: str, time: str) -> ShellStep {
+    ShellStep { action: "date", subject: path.clone(), text: time.clone() }
+}
+
+/// Shows the HTML pages in the directory `path` without the code of the viewer, which each program
+/// bundles itself, and without what is new in every page.
+priv fn shows_pages(path: str) -> ShellStep {
+    ShellStep { action: "pages", subject: path.clone() }
+}
+
+priv fn selection_name(selection: TemplateSelection) -> str {
+    match selection {
+        .Candidates => "candidates",
+        .AllCandidates => "all-candidates",
+        .AllChecks => "all-checks",
+    }
+}
+
+/// The plans that the courses work with: `varied` with every kind of result, `many` for pages, `long`
+/// for more than one part, `calm` without a candidate, `settled` with only settled ones, and `changed`,
+/// in which the first answer of `varied` is another one.
+priv fn sample_plan(name: str, root: str) -> ReviewPlan {
+    let plan = match name {
+        "varied" => varied_plan(),
+        "many" => many_plan(),
+        "long" => long_plan(),
+        "calm" => single_plan("okay", "problem"),
+        "settled" => single_plan("problem", "okay"),
+        _ => changed_plan(),
+    }
+    plan.root = root.clone()
+    plan
+}
+
+/// One result with the answer `choice`, and `other` far behind it.
+priv fn single_plan(choice: str, other: str) -> ReviewPlan {
+    let plan = varied_plan()
+    let item = plan.items[0].clone()
+    item.initial_evaluation = .None
+    item.evaluation = .Some(sample_answer(choice, 0.9, [(choice.clone(), 0.9), (other.clone(), 0.1)]))
+    plan.items = [item]
+    plan
+}
+
+priv fn changed_plan() -> ReviewPlan {
+    let plan = varied_plan()
+    plan.items[0].evaluation = .Some(sample_answer("problem", 0.95, [("problem", 0.95), ("okay", 0.05)]))
+    plan
+}
+
+/// 150 candidates, 50 in each queue.
+priv fn many_plan() -> ReviewPlan {
+    let plan = varied_plan()
+    let model = plan.items[6].clone()
+    let items: Vec<ReviewItem> = []
+    for i in 0..150 {
+        let item = model.clone()
+        item.question.review_queues = .Some([("problem", REVIEW_QUEUES[i % 3].clone())])
+        item.target = i % plan.targets.len()
+        item.input_hash = checksum("input $i")
+        item.initial_evaluation = .None
+        items.push(item)
+    }
+    plan.items = items
+    plan
+}
+
+/// Three candidates of which the first two fit into one part.
+priv fn long_plan() -> ReviewPlan {
+    let plan = varied_plan()
+    let items: Vec<ReviewItem> = []
+    let contexts: Vec<ReviewContext> = []
+    for length in [40000u64, 50000, 60000] {
+        let item = plan.items[0].clone()
+        item.context = contexts.len()
+        item.input_hash = checksum("input $length")
+        contexts.push(ReviewContext { language: "TypeScript", path: "src/$length.ts", source: "x".repeat(length) })
+        items.push(item)
+    }
+    plan.contexts = contexts
+    plan.items = items
+    plan
+}
+
+/// The report on the sample plan `name` with its verdicts: for `varied` one of each kind, for `many`
+/// on every tenth result and for `settled` on the only one.
+priv fn sample_review(name: str, root: str) -> Report {
+    let r = report_data(sample_plan(name, root), 7, REPORT_TIME)
+    let judged: Vec<(u64, str)> = []
+    match name {
+        "varied" => for i in 0..VERDICTS.len() { judged.push((i, VERDICTS[i].clone())) },
+        "many" => for i in 0..15 { judged.push((i * 10, VERDICTS[i % VERDICTS.len()].clone())) },
+        "settled" => judged.push((0, "confirmed")),
+        _ => (),
+    }
+    for entry in judged { r.results[entry.0].verification = .Some(sample_verification(r.results[entry.0].review_id, entry.1)) }
+    r.verification_summary = count_verdicts(r)
+    r
+}
+
+/// `saves` in `state` with the code of Blood.
+priv fn save_sample(state: str, step: ShellStep) needs { std.sys.Fs, FileMode } fails { clikit.Fault } {
+    let report = sample_review(step.sample, "/")
+    let s = ReviewSnapshots { root: report.root.clone(), directory: std.path.join(state, REVIEWS_DIRECTORY) }
+    save_snapshot(s, mut report, sample_files())?
+    for selection in step.templates { let _ = save_verdict_template(s, mut report, selection)? }
+}
+
+/// `replans` with the code of Blood: what the command does around the plan, on the plan itself.
+priv fn shell_replan(root: str, words: [str], step: ShellStep) -> Vec<str> needs { std.sys.Fs, FileMode } fails { std.Malformed } {
+    provide { std.sys.Stdio.Capture, std.sys.Clock.Fixed } {
+        let json = asks_for_json(words)
+        let done = try { planned_outcome(root, words, step)? }
+        let code: u8 = match done {
+            .Ok(outcome) => write_result(outcome, json),
+            .Err(f) => report_failure(f, json),
+        }
+        ran_lines(root, Ran { code: code.to_i64(), stdout: std.sys.Stdio.Capture.stdout_text()?, stderr: std.sys.Stdio.Capture.stderr_text()?, timed_out: false }, false)
+    }
+}
+
+priv fn planned_outcome(root: str, words: [str], step: ShellStep) -> clikit.Outcome needs { std.sys.Fs, std.sys.Clock, std.sys.Stdio, FileMode } fails { clikit.Fault } {
+    let (command, left) = find_command(words[0], words[1..].to_vec())?
+    let call = Call { words: parse_words(left, with_more(command.options, shared_options()))?, command, json: asks_for_json(words), interactive: false }
+    let document = course_value(PLANNED_CONFIG)?
+    let config = parse_config(document) catch { e => fail fault_of(e) }
+    let state_dir = std.path.join(root, COURSE_STATE)
+    let loaded = LoadedConfig { config, path: std.path.join(state_dir, CONFIG_FILE), root: "$root/project", state_dir }
+    let report = report_data(sample_plan(step.sample, "$root/project"), 7, EPOCH)
+    if call.command.path == "report create" { return save_review(call, loaded, text_for(call.words, "base"), capture_files(loaded)?, move report)? }
+    import_review(loaded, read_json(operand(call, 0) ?? "")?, move report)?
+}
+
+/// `text` with the id of the latest snapshot in `root` in the place of `<snapshot>`.
+priv fn with_snapshot(text: str, root: str) -> str needs { std.sys.Fs } {
+    if !text.contains("<snapshot>") { return text.clone() }
+    let s = ReviewSnapshots { root: root.clone(), directory: std.path.join(std.path.join(root, COURSE_STATE), REVIEWS_DIRECTORY) }
+    text.replace("<snapshot>", wanted_snapshot(s, .None) ?? "<snapshot>")
+}
+
+priv fn counted_text(text: str) -> str {
+    if text.len() <= LONG_TEXT { return text.clone() }
+    "<${text.len()} bytes ${checksum(std.bytes.of_str(text))}>"
+}
+
+/// `text` with `<time>` in the names of pages that were named after the time.
+priv fn with_named_pages(text: str) -> str {
+    let out = ""
+    let rest = text.clone()
+    while rest.contains("Z.html") {
+        let end: u64 = rest.find("Z.html") ?? 0
+        let from: u64 = if end >= 23 { rest.floor_char_boundary(end - 23) } else { 0 }
+        let is_time = end - from == 23 && rest[from + 4..from + 5] == "-" && rest[from + 10..from + 11] == "T" && rest[from + 19..from + 20] == "."
+        out.push(if is_time { rest[..from] } else { rest[..end + 1] })
+        out.push(if is_time { "<time>.html" } else { ".html" })
+        rest = rest[end + "Z.html".len()..].clone()
+    }
+    out.push(rest)
+    out
+}
+
+/// `pages` of scripts/reference-reviews.ts.
+priv fn shown_pages(path: str, root: str) -> str needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
+    if !exists_following(path) { return "nothing" }
+    let out: Vec<str> = [octal(std.sys.Fs.stat(path)?.mode % 512)]
+    let names: Vec<str> = []
+    for entry in std.sys.Fs.list(path)? { names.push(entry.name.clone()) }
+    for at in sorted_places(names) {
+        let page = std.path.join(path, names[at])
+        let text = std.sys.Fs.read_text(page)?.replace(root, "<dir>")
+        let nonce = between(text, "'nonce-", "'")
+        let shown = text.replace(nonce, "<nonce>").replace(between(text, "<style>", "</style>"), "")
+        let script = between(shown, "<script nonce=\"<nonce>\">", "</script>\n</body>")
+        out.push("--- ${with_named_pages(names[at])} ${octal(std.sys.Fs.stat(page)?.mode % 512)}\n${shown.replace(script, "")}")
+    }
+    joined(out, "\n")
+}
+
+/// What stands in `text` between the first `start` and the `end` after it.
+priv fn between(text: str, start: str, end: str) -> str {
+    let .Ok(at) = try text.find(start) else { return "<no $start>" }
+    let rest = text[at + start.len()..]
+    let .Ok(length) = try rest.find(end) else { return "<no $end>" }
+    rest[..length].clone()
+}
