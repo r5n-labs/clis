@@ -14,6 +14,8 @@ export const TRUSTED_PUBLISHER = {
 const PACKAGE_NAME = /^@r5n\/[a-z0-9][a-z0-9-]*$/;
 const NOT_FOUND = /\bE404\b/;
 const VIEW_FIELDS = ["name", "description", "deprecated"] as const;
+const VISIBILITY_POLL_MS = 2_000;
+const VISIBILITY_TIMEOUT_MS = 300_000;
 const INTERRUPTED_EXIT_CODE = 130;
 const USAGE_EXIT_CODE = 2;
 const DRY_RUN_FLAG = "--dry-run";
@@ -54,6 +56,8 @@ export function trustedPublisherSettings(name: string): string {
     `  Repository: ${TRUSTED_PUBLISHER.repository}`,
     `  Workflow filename: ${TRUSTED_PUBLISHER.workflow}`,
     `  Environment name: ${TRUSTED_PUBLISHER.environment}`,
+    "or run, with npm 11.15 or later:",
+    `  npm trust github ${name} --file ${TRUSTED_PUBLISHER.workflow} --repo ${TRUSTED_PUBLISHER.owner}/${TRUSTED_PUBLISHER.repository} --env ${TRUSTED_PUBLISHER.environment} --allow-publish`,
   ].join("\n");
 }
 
@@ -117,6 +121,21 @@ async function publishPlaceholder(name: string, dryRun: boolean): Promise<void> 
   }
 }
 
+async function waitUntilVisible(placeholder: string, name: string): Promise<void> {
+  const deadline = Date.now() + VISIBILITY_TIMEOUT_MS;
+  while (!(await viewPackage(placeholder))) {
+    if (Date.now() >= deadline) {
+      throw new BootstrapError(
+        [
+          `npm accepted ${placeholder} but does not show it yet; run this script again later to deprecate it`,
+          trustedPublisherSettings(name),
+        ].join("\n"),
+      );
+    }
+    await Bun.sleep(VISIBILITY_POLL_MS);
+  }
+}
+
 async function deprecatePlaceholder(name: string): Promise<void> {
   const args = ["deprecate", `${name}@${PLACEHOLDER_VERSION}`, deprecationMessage(name)];
   const exitCode = await runNpmOnTerminal(args);
@@ -141,6 +160,10 @@ export async function bootstrapPlaceholder(name: string, dryRun: boolean): Promi
     await publishPlaceholder(name, dryRun);
   }
   if (!dryRun) {
+    if (!published) {
+      console.log(`Waiting until npm shows ${placeholder}`);
+      await waitUntilVisible(placeholder, name);
+    }
     console.log(`Deprecating ${placeholder}`);
     await deprecatePlaceholder(name);
   }
