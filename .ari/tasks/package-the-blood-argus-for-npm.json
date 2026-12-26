@@ -1,9 +1,147 @@
 {
   "approvals": [],
-  "attempts": 0,
+  "attempts": 1,
   "base": "9fcc4fdbbfc61dd6bf2e29f14b2b6fa3f168f993",
   "contractHash": "f0728319d22cc1cc2c647b2ac6ae8e00f9e471ef67fbae9b3be1ecaf1b2427ef",
-  "evidence": [],
+  "evidence": [
+    {
+      "at": "2026-12-26T16:33:59.432Z",
+      "gates": [
+        {
+          "checks": [],
+          "details": [],
+          "gate": "criteria",
+          "ok": true,
+          "summary": "5 criteria bound to existing checks"
+        },
+        {
+          "checks": [
+            {
+              "command": "sh argus/scripts/launcher-test.sh",
+              "durationMs": 2752,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "launcher",
+              "ok": true,
+              "outputSha256": "b5e8b01ad42b0188c22ceab6572e70babf4050faa92cacc7116f0c119a748051",
+              "outputTail": "ok: built argus.main -> .build/argus\nlauncher-test: ok",
+              "timedOut": false
+            },
+            {
+              "command": "sh argus/scripts/pack.sh --dry-run",
+              "durationMs": 7190,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "pack",
+              "ok": true,
+              "outputSha256": "7f5b8b12ebabcba1820d3420cce2450485d401e0c103a0cdea9bf5adc733db6a",
+              "outputTail": "ok: built argus.main -> ~/Projects/R5N/oss/clis/.claude/worktrees/argus-godot/argus/.build/npm/binaries/argus-darwin-arm64\n~/Projects/R5N/oss/clis/.claude/worktrees/argus-godot/argus/.build/npm/binaries/argus-darwin-arm64: 851647 bytes (budget 8388608)\nwarning: no binary for linux-x64; skipping @r5n/argus-linux-x64\nwarning: no binary for linux-arm64; skipping @r5n/argus-linux-arm64\n@r5n/argus@0.8.0 (11547 bytes packed, 37594 unpacked)\n  0644     11333 LICENSE\n  0644     10262 README.md\n  0644     10135 THIRD_PARTY_NOTICES.md\n  0755      1672 bin/argus\n  0644       721 package.json\n  0644      3471 schema.json\n@r5n/argus-darwin-arm64@0.8.0 (492518 bytes packed, 873758 unpacked)\n  0644     11333 LICENSE\n  0644       184 README.md\n  0644     10135 THIRD_PARTY_NOTICES.md\n  0755    851647 bin/argus\n  0644       459 package.json\ndry run: nothing was packed or published",
+              "timedOut": false
+            },
+            {
+              "command": "sh argus/scripts/upgrade-test.sh",
+              "durationMs": 10406,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "upgrade",
+              "ok": true,
+              "outputSha256": "6935cf5bde9b128d115260b75cc66c283bff4522c4c5df6ebcd2a34b6c1cc31e",
+              "outputTail": "ok: built argus.main -> /var/folders/2r/wwv5746n76d079xwrrh8nvfm0000gn/T//argus upgrade.85aCdW/release/argus\n/var/folders/2r/wwv5746n76d079xwrrh8nvfm0000gn/T//argus upgrade.85aCdW/release/argus: 851634 bytes (budget 8388608)\nupgrade-test: bun done, from 0.7.0 to 0.8.0\nupgrade-test: npm done, from 0.7.0 to 0.8.0\nupgrade-test: ok",
+              "timedOut": false
+            },
+            {
+              "command": "sh atlas/scripts/pack.sh --dry-run && sh sisyphus/scripts/pack.sh --dry-run && sh hydra/scripts/pack.sh --dry-run",
+              "durationMs": 30374,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "others",
+              "ok": true,
+              "outputSha256": "2d7909ec7496a62f536b5747af73d45bb2a8e968b85f3e707001e41182313efa",
+              "outputTail": "ok: built atlas.main -> ~/Projects/R5N/oss/clis/.claude/worktrees/argus-godot/atlas/.build/npm/binaries/atlas-darwin-arm64\n~/Projects/R5N/oss/clis/.claude/worktrees/argus-godot/atlas/.build/npm/binaries/atlas-darwin-arm64: 736911 bytes (budget 1572864)\nwarning: no binary for linux-x64; skipping @r5n/atlas-linux-x64\nwarning: no binary for linux-arm64; skipping @r5n/atlas-linux-arm64\n@r5n/atlas@0.10.0 (11611 bytes packed, 31055 unpacked)\n  0644     11333 LICENSE\n  0644     17387 README.md\n  0755      1672 bin/atlas\n  0644       663 package.json\n@r5n/atlas-darwin-arm64@0.10.0 (421340 bytes packed, 748862 unpacked)\n  0644     11333 LICENSE\n  0644       184 README.md\n  0755    736911 bin/atlas\n  0644       434 package.json\ndry run: nothing was packed or published\nok: built sisyphus.main -> ~/Projects/R5N/oss/clis/.claude/worktrees/argus-godot/sisyphus/.build/npm/binaries/sisyphus-darwin-arm64\n~/Projects/R5N/oss/clis/.claude/worktrees/argus-godot/sisyphus/.build/npm/binaries/sisyphus-darwin-arm64: 2380018 bytes (budget 3145728)\nwarning: no binary for linux-x64; skipping @r5n/sisyphus-linux-x64\nwarning: no binary for linux-arm64; skipping @r5n/sisyphus-linux-arm64\n@r5n/sisyphus@0.18.0 (10415 bytes packed, 32565 unpacked)\n  0644     11333 LICENSE\n  0644      6732 README.md\n  0755      1693 bin/sisyphus\n  0644       723 package.json\n  0644     12084 schema.json\n@r5n/sisyphus-darwin-arm64@0.18.0 (1373635 bytes packed, 2391993 unpacked)\n  0644     11333 LICENSE\n  0644       196 README.md\n  0755   2380018 bin/sisyphus\n  0644       446 package.json\ndry run: nothing was packed or published\nok: built hydra.main -> ~/Projects/R5N/oss/clis/.claude/worktrees/argus-godot/hydra/.build/npm/binaries/hydra-darwin-arm64\n~/Projects/R5N/oss/clis/.claude/worktrees/argus-godot/hydra/.build/npm/binaries/hydra-darwin-arm64: 1385103 bytes (budget 2097152)\nwarning: no binary for linux-x64; skipping @r5n/hydra-linux-x64\nwarning: no binary for linux-arm64; skipping @r5n/hydra-linux-arm64\n@r5n/hydra@3.0.0 (11543 bytes packed, 34846 unpacked)\n  0644     11333 LICENSE\n  0644      8636 README.md\n  0755      1672 bin/hydra\n  0644      1185 dist/cli.js\n  0644       712 package.json\n  0644     11308 schema.json\n@r5n/hydra-darwin-arm64@3.0.0 (817912 bytes packed, 1397053 unpacked)\n  0644     11333 LICENSE\n  0644       184 README.md\n  0755   1385103 bin/hydra\n  0644       433 package.json\ndry run: nothing was packed or published",
+              "timedOut": false
+            },
+            {
+              "command": "bun test tools --parallel=4 --timeout 60000",
+              "durationMs": 47306,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "tools",
+              "ok": true,
+              "outputSha256": "d4d1f948bc791581f47b5bb7da2a35ee815193fcb17d53071279075bdaf428b4",
+              "outputTail": "Found 1 error in 1 file, checked 92 files [39.72ms]\n✓ No type errors in 91 files [39.14ms]\n✅ builder-fixture build successful (0.12 KB, 1 file)\n✓ No type errors in 91 files [38.85ms]\n✅ builder-fixture build successful (0.12 KB, 1 file)\n✓ No type errors in 92 files [39.77ms]\n✅ builder-fixture build successful (0.10 KB, 1 file)\n✓ No type errors in 91 files [37.69ms]\n✅ builder-fixture build successful (0.10 KB, 1 file)\n   ⏱️  builder-fixture --version: 8.5 ms, 18.5 MB peak RSS (best of 7; Bun alone 9.1 ms, budget 60000.0 ms)\n✓ No type errors in 91 files [39.36ms]\n✅ builder-fixture build successful (0.10 KB, 1 file)\n   ⏱️  builder-fixture --version: 8.5 ms, 18.5 MB peak RSS (best of 7; Bun alone 9.3 ms)\n✓ No type errors in 91 files [42.98ms]\n✅ builder-fixture build successful (0.22 KB, 1 file)\n   ⏱️  builder-fixture --version: 9.9 ms, 21.5 MB peak RSS (best of 7; Bun alone 8.8 ms, budget 150.0 ms)\n\ntools/scripts/package-artifact.test.ts:\n$ bun prepare.ts\n$ bun prepare.ts\nerror: script \"package:prepare\" exited with code 1\n$ bun prepare.ts\nerror: script \"package:prepare\" exited with code 1\n$ bun prepare.ts\n$ bun prepare.ts\n$ bun prepare.ts\n$ bun prepare.ts\n\ntools/builder/index.test.ts:\n✓ No type errors in 91 files [39.40ms]\n✅ builder-fixture build successful (0.22 KB, 1 file)\n   ⏱️  builder-fixture --version: 10.3 ms, 21.5 MB peak RSS (best of 14; Bun alone 9.0 ms, budget 150.0 ms)\n\ntools/scripts/package-artifact.test.ts:\n$ bun prepare.ts\n\ntools/builder/index.test.ts:\n✓ No type errors in 91 files [40.30ms]\n✅ builder-fixture build successful (0.17 KB, 1 file)\n   ⏱️  builder-fixture --version: 210.5 ms, 21.6 MB peak RSS (best of 35; Bun alone 8.7 ms, budget 40.0 ms)\n✓ No type errors in 91 files [38.59ms]\n✅ builder-fixture build successful (0.22 KB, 1 file)\n   ⏱️  builder-fixture --version: 263.2 ms, 22.2 MB peak RSS (best of 7; Bun alone 260.6 ms, budget 500.0 ms)\n✓ No type errors in 91 files [37.66ms]\n✅ builder-fixture build successful (0.10 KB, 1 file)\n✓ No type errors in 91 files [39.68ms]\n✅ builder-fixture build successful (0.10 KB, 1 file)\n   ⏱️  builder-fixture --version: 7.8 ms, 18.5 MB peak RSS (best of 35; Bun alone 8.1 ms, budget 0.0 ms)\n✓ No type errors in 91 files [39.68ms]\n✅ builder-fixture build successful (0.10 KB, 1 file)\n   ⏱️  builder-fixture --version: 7.8 ms, 18.5 MB peak RSS (best of 7; Bun alone 8.6 ms)\n✓ No type errors in 91 files [38.96ms]\n✅ builder-fixture build successful (0.12 KB, 1 file)\n✓ No type errors in 91 files [40.67ms]\n✅ builder-fixture build successful (0.11 KB, 1 file)\n\n 419 pass\n 0 fail\n 1330 expect() calls\nRan 419 tests across 28 files. [47.30s]",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "checks",
+          "ok": true,
+          "summary": "5 of 5 checks passed"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun check",
+              "durationMs": 102,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[0]",
+              "ok": true,
+              "outputSha256": "703808dc7f185c32b5f550722fcc9e26b4ecf6775c79cc39e821b4bf1a0ec2dc",
+              "outputTail": "note: tsconfig.json has no files of its own. Checked the projects it references, like tsc -b.\n✓ No type errors in 1,191 files across 4 projects [111.75ms]",
+              "timedOut": false
+            },
+            {
+              "command": "bun biome check",
+              "durationMs": 375,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[1]",
+              "ok": true,
+              "outputSha256": "523f5a530c3612a3345d360dd33a4c9d0a84ae90febb3b423dfe77b43320f65c",
+              "outputTail": "Checked 1243 files in 305ms. No fixes applied.",
+              "timedOut": false
+            },
+            {
+              "command": "bun run lint:size",
+              "durationMs": 103,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[2]",
+              "ok": true,
+              "outputSha256": "85c8e020a7be0d641027b3a96ebff6014c8a88a7ff27affb9efda6ce3dcc196d",
+              "outputTail": "$ bun tools/scripts/check-file-size.ts\nChecked 1116 tracked TypeScript files; none exceeds 1000 lines.",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "invariants",
+          "ok": true,
+          "summary": "3 of 3 invariants passed"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "23 changed files inside the scope"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "locked",
+          "ok": true,
+          "summary": "2021 locked files unchanged"
+        }
+      ],
+      "stage": "implement",
+      "testHashes": {
+        "argus/scripts/upgrade-test.ts": "18e2ecdb41d747a21fb500d83ef839bc154081dd6ef2fa65937a65018b178329",
+        "tools/scripts/blood-install.test.ts": "93eea0c904108d8092356f4516b58cef5eb1bdaa6b52f7b65199fb302c4c8bbe",
+        "tools/scripts/blood-packaging.test.ts": "64624f4c50d43635043adfcc5a13bcfce727f6329c13f3a30febbed9af398654"
+      },
+      "treeHash": "1f9d35b4bc619f5d95df62e896a103add6091686"
+    }
+  ],
   "gatesHash": "bccc826a58c1f285945f56c5fde19a0c37d564ad948a69e30145b61dbbf58918",
   "history": [
     {
@@ -26,10 +164,29 @@
       "detail": "9fcc4fdbbfc61dd6bf2e29f14b2b6fa3f168f993",
       "stage": null,
       "type": "started"
+    },
+    {
+      "at": "2026-12-26T16:31:09.228Z",
+      "by": null,
+      "detail": "attempt 1 of 3: checks",
+      "stage": "implement",
+      "type": "failed"
+    },
+    {
+      "at": "2026-12-26T16:33:59.432Z",
+      "by": null,
+      "detail": null,
+      "stage": "implement",
+      "type": "done"
     }
   ],
   "id": "package-the-blood-argus-for-npm",
-  "journalStats": null,
+  "journalStats": {
+    "check": 1,
+    "done": 2,
+    "failedAttempts": 1,
+    "foldedDigest": 63660985621612
+  },
   "knowledgeUsed": [],
   "lastFailure": null,
   "lockHashes": {
@@ -2059,8 +2216,9 @@
   "question": null,
   "stage": 0,
   "stageTestHashes": {
-    "tools/scripts/blood-install.test.ts": "cfa4715b3264e82fdd92f4a11d11c8516901aa32aa8a54cbf754d3796c45e585",
-    "tools/scripts/blood-packaging.test.ts": "86a1a0e98e779df77173287e656faaa4ea3bc5699781ad3ee41dbb2282186e94"
+    "argus/scripts/upgrade-test.ts": "18e2ecdb41d747a21fb500d83ef839bc154081dd6ef2fa65937a65018b178329",
+    "tools/scripts/blood-install.test.ts": "93eea0c904108d8092356f4516b58cef5eb1bdaa6b52f7b65199fb302c4c8bbe",
+    "tools/scripts/blood-packaging.test.ts": "64624f4c50d43635043adfcc5a13bcfce727f6329c13f3a30febbed9af398654"
   },
-  "status": "active"
+  "status": "done"
 }
