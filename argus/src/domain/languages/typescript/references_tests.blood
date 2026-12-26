@@ -182,6 +182,7 @@ test "ts-references: two versions of a project share the modules of their equal 
         let new = typescript_selection(mut newer, modules, target, ReferenceOptions {}).get()?
         assert old.related.len() == 1 && old.related[0].1.contains("BEFORE") && new.related.len() == 1 && new.related[0].1.contains("AFTER")
         assert typescript_usages(mut newer, modules, after.files, after.files.files[1].targets[0]) == [TargetPlace { file: 0, target: 0 }]
+        assert typescript_usages(mut newer, modules, after.files, SourceTarget { id: target.group.clone(), ..target.clone() }).is_empty()
         assert typescript_selection(mut newer, modules, SourceTarget { path: "gone.ts", ..target.clone() }, ReferenceOptions {}).is_none()
         assert typescript_declarations(newer, modules, "gone.ts").is_none() && typescript_declarations(newer, modules, "helper.ts") == .Some("")
     }

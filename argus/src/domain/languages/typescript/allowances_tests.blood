@@ -9,12 +9,11 @@ test "ts-references: a selection takes what fits to the byte and shows no part o
         defer std.r#test.TempDir.close_quiet(move t)
         let r = recording("typescript-allowances")?
         let files: Vec<(str, str)> = [
-            ("a.ts", "import { viaLow, viaTwo } from \"./b\";\nimport { high } from \"./c\";\nimport { one } from \"./d\";\nexport function run() { return [viaLow(), viaTwo(), high(), one()]; }\n"),
-            ("b.ts", "import { low } from \"./c\";\nimport { two } from \"./d\";\nexport function viaLow() { return low(); }\nexport function viaTwo() { return two(); }\n"),
-            ("c.ts", "export function low() { return \"low 🦊\"; }\n/** Is further down. */\nexport function high() { return \"high\"; }\n"),
-            ("d.ts", "export const one = () => \"1\", two = () => \"2\";\n"),
+            ("a.ts", "import { viaLow } from \"./b\";\nimport { high, higher, outer } from \"./c\";\nexport function run() { return [viaLow(), high()]; }\nexport function nested() { return outer(); }\nexport function again() { return [viaLow(), higher()]; }\n"),
+            ("b.ts", "import { low, two } from \"./c\";\nexport function viaLow() { return low(); }\nexport function viaTwo() { return two(); }\nexport function viaBoth() { return low() + two(); }\n"),
+            ("c.ts", "import { viaTwo } from \"./b\";\nexport function low() { return \"low 🦊\"; }\n/** Is further down. */\nexport function high() { return \"high\"; }\nexport function higher() { return viaTwo(); }\nexport const two = () => \"2\";\nexport const outer = () => function inner(left: number): number { return left ? inner(left - 1) : 0; }\n"),
         ]
-        for width in [54u64, 55, 56, 57] { files.push(("notes$width.ts", unknown_calls(width))) }
+        for width in [52u64, 53, 54] { files.push(("notes$width.ts", unknown_calls(width))) }
         let texts: Vec<str> = []
         for (path, source) in files { texts.push("[${js_string(path)},${js_string(source)}]") }
         let expected = answer(mut r, "every limit", t.path(), "typescript-allowances", ["[${std.text.join(texts, ",")}]", "$TS_LIMITS"])?
@@ -37,7 +36,7 @@ test "ts-references: a selection takes what fits to the byte and shows no part o
 }
 
 /// A function with more unknown calls, each of a name of `width` characters, than a list of notes
-/// holds: a hundred notes of 80 bytes fill it to the last one.
+/// holds. A name of 53 makes notes of 80 bytes, and a hundred of them fill the list exactly.
 priv fn unknown_calls(width: u64) -> str {
     let out = "export function lost() {\n"
     for i in 100u64..202 { out.push("  ${repeated("x", width - 3)}$i();\n") }
