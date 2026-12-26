@@ -124,3 +124,87 @@ test "planner: a question whose context another one's follow-up has too is asked
         close_recording(r)?
     }
 }
+
+priv const COUNTER: str = "export class Counter {\n  count = 0;\n  increment(): void {\n    this.count += 1;\n  }\n  read(): number {\n    return this.count;\n  }\n}\n"
+
+test "planner: only questions about what changed are asked again" {
+    provide { std.sys.Host, FileMode.Live, clikit.Sys.Live, NativeTrees.Live, TreeSitter } {
+        let r = recording("planner-reuse")?
+        let naming = owner_question("naming")
+        let effects = owner_question("effects")
+        let settled = effects.replace("\"include\"", "\"minConfidence\":0.9,\"flag\":[\"matches\"],\"include\"")
+        let twice = COUNTER.replace("  read()", "  twice(): void {\n    this.increment();\n    this.increment();\n  }\n  read()")
+        let sources: Vec<(str, str)> = [
+            (COUNTER, method_members([naming.clone()])),
+            (COUNTER, method_members([naming.clone()])),
+            (COUNTER, method_members([naming.clone(), effects.clone()])),
+            ("\n\n$COUNTER", method_members([settled.clone(), naming.clone()])),
+            (COUNTER, method_members([naming.clone(), effects.replace("Check effects", "Does it change anything?")])),
+            (twice.clone(), method_members([naming.clone()])),
+            (twice.replace("+= 1", "+= 2"), method_members([naming.clone()])),
+            (COUNTER.replace("count = 0", "count = 5"), method_members([naming])),
+        ]
+        let steps: Vec<SessionStep> = []
+        for (source, more) in sources { steps.push(SessionStep { files: [("owner.ts", source.clone())], more: more.clone() }) }
+        let marks: Vec<str> = []
+        for step in play_session(mut r, "changes", steps)? {
+            marks.push(item_marks(step.before))
+            assert !item_marks(step.after).contains("-") && step.left == 0
+        }
+        assert marks == ["- -", "matches matches", "matches - matches -", "matches matches matches matches", "matches - matches -", "matches - matches", "- - matches", "- -"]
+        close_recording(r)?
+    }
+}
+
+test "planner: questions share one context for each target, and a plan keeps no context that was replaced" {
+    provide { std.sys.Host, FileMode.Live, clikit.Sys.Live, NativeTrees.Live, TreeSitter } {
+        let methods: Vec<str> = []
+        for i in 0..40 { methods.push("answer$i") }
+        let files = owner_files("\"${repeated("x", 20000)}\"", methods)
+        let questions: Vec<str> = []
+        for id in ["first", "second", "third"] { questions.push(owner_question(id).replace("\"class\"", "\"target\"")) }
+        let more = method_members(questions)
+        let class = method_members(questions).replace("\"target\"", "\"class\"")
+        for (bytes, expanded) in [(100000u64, true), (10000, false)] {
+            let t = std.r#test.TempDir.with_prefix("argus-planner")?
+            defer std.r#test.TempDir.close_quiet(move t)
+            let home = std.sys.Fs.resolve(t.path())?
+            provide { Child.Fixed(git_test_vars(home)) } {
+                let cases = session_cases(home, [SessionStep { files: files.clone(), more: more.clone(), bytes }, SessionStep { files: files.clone(), more: class.clone(), bytes }])?
+                let (planner, plan, _) = planned_case(cases[0])?
+                assert plan.items.len() == 120 && plan.contexts.len() == 40 && planner.built == 120
+                for item in plan.items { save_evaluation(planner.store, missing_answer(plan, item))? }
+                refresh_plan(mut planner, mut plan)?
+                assert planner.built == 240 && plan.contexts.len() == if expanded { 80 } else { 40 }
+                refresh_plan(mut planner, mut plan)?
+                assert planner.built == 240
+                let (again, fresh, _) = planned_case(cases[0])?
+                assert again.built == 240 && fresh.contexts.len() == 40 && is_tidy(fresh)
+                assert fresh.items.all { item => item.expanded == expanded }
+                let (shared, _, _) = planned_case(cases[1])?
+                assert shared.builder.selected == 40 && shared.built == 120
+            }
+        }
+    }
+}
+
+/// An answer to `item` of `plan` that asks for more context.
+priv fn missing_answer(plan: ReviewPlan, item: ReviewItem) -> Evaluation {
+    Evaluation { target_id: plan.targets[item.target].id.clone(), question_id: item.question.id.clone(), answer: Answer { choice: ASKS_MORE, confidence: 1.0, probabilities: [("matches", 0.0), (ASKS_MORE, 1.0)] }, ..sample_evaluation(item.input_hash, item.question_hash) }
+}
+
+test "planner: the limit of a model holds, whatever the configuration allows" {
+    provide { std.sys.Host, FileMode.Live, clikit.Sys.Live, NativeTrees.Live, TreeSitter } {
+        let t = std.r#test.TempDir.with_prefix("argus-planner")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let home = std.sys.Fs.resolve(t.path())?
+        provide { Child.Fixed(git_test_vars(home)) } {
+            for (model, limit) in [("clef", CLOUDFLARE_MAX_REQUEST_BYTES), ("jev-1.13.0", 2 * CLOUDFLARE_MAX_REQUEST_BYTES)] {
+                let more = "\"model\":\"$model\",${method_members([owner_question("naming")])}"
+                let cases = session_cases(std.path.join(home, model), [SessionStep { files: owner_files("1", ["answer"]), more, bytes: 2 * CLOUDFLARE_MAX_REQUEST_BYTES }])?
+                let (planner, _, _) = planned_case(cases[0])?
+                assert planner.request_bytes == limit && planner.builder.request_bytes == limit
+            }
+        }
+    }
+}

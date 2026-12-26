@@ -489,3 +489,28 @@ test("T.ts:function:a.ts:function:a.ts.T.ts.same", () => {});
 --- a.ts:function:a.ts.T.ts
 export function same() { return 1; }
 
+=== a caller in the file of a dependency
+{"include":["**/*.ts"]}
+--- ring.ts
+import { helper } from "./helper";
+export function start(): number { return helper(); }
+
+--- helper.ts
+import { start } from "./ring";
+export function helper(): number { return 1; }
+export function again(): number { return start() + 1; }
+
+=== dependencies around the allowance of an expansion
+{"include":["**/*.ts"]}
+--- use.ts
+import { fits } from "./fits";
+import { over } from "./over";
+export function first(): string { return fits(); }
+export function second(): string { return over(); }
+
+--- fits.ts
+export function fits(): string { return "⟨f×84850⟩"; }
+
+--- over.ts
+export function over(): string { return "⟨o×85100⟩"; }
+

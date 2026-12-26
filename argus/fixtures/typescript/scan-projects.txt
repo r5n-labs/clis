@@ -112,3 +112,14 @@ base
 ["a.ts:function:a.ts.T.ts","typescript","TypeScript"]
 ["methods:a.ts:function:a.ts.T.ts:function:a.ts:function:a.ts.T.ts.same","tests:a.ts:function:a.ts.T.ts:function:a.ts:function:a.ts.T.ts.same","files:a.ts"]
 [[],[]]
+## a caller in the file of a dependency
+["helper.ts","typescript","TypeScript"]
+["ring.ts","typescript","TypeScript"]
+["methods:helper.ts:function:helper.ts.helper","methods:helper.ts:function:helper.ts.again","files:helper.ts","methods:ring.ts:function:ring.ts.start","files:ring.ts"]
+[[],[]]
+## dependencies around the allowance of an expansion
+["fits.ts","typescript","TypeScript"]
+["over.ts","typescript","TypeScript"]
+["use.ts","typescript","TypeScript"]
+["methods:fits.ts:function:fits.ts.fits","files:fits.ts","methods:over.ts:function:over.ts.over","files:over.ts","methods:use.ts:function:use.ts.first","methods:use.ts:function:use.ts.second","files:use.ts"]
+[[],[]]

@@ -1115,6 +1115,104 @@ files:a.ts file +: context 1
 ## one id beside what is only context
 methods:a.ts:function:a.ts.T.ts:function:a.ts:function:a.ts.T.ts.same m: {"language":"TypeScript","path":"a.ts","source":"test(\"T.ts:function:a.ts:function:a.ts.T.ts.same\", () => {});\n\nimport { test } from \"bun:test\";","related":[{"path":"a.ts:function:a.ts.T.ts","source":"export function same() { return 1; }\n"}],"unresolved":[{"path":"a.ts","expressions":["Unresolved expression: test(\"T.ts:function:a.ts:function:a.ts.T.ts.same\", () => {})"]}],"referenceScope":"TypeScript static references: complete target, selected declarations, local helpers and inherited contracts. Relative imports and re-exports resolve only among included files. Package exports, tsconfig aliases, inferred generic/union types, dynamic dispatch and framework runtime behaviour are not resolved. Test fixtures are evidence, not proof of lifecycle ordering. Other implementations may be omitted by reference depth or byte allowance."}
 methods:a.ts:function:a.ts.T.ts:function:a.ts:function:a.ts.T.ts.same m +: {"language":"TypeScript","path":"a.ts","source":"test(\"T.ts:function:a.ts:function:a.ts.T.ts.same\", () => {});\n\nimport { test } from \"bun:test\";","related":[{"path":"a.ts:function:a.ts.T.ts","source":"export function same() { return 1; }\n"}],"unresolved":[{"path":"a.ts","expressions":["Unresolved expression: test(\"T.ts:function:a.ts:function:a.ts.T.ts.same\", () => {})"]}],"referenceScope":"TypeScript static references: complete target, selected declarations, local helpers and inherited contracts. Relative imports and re-exports resolve only among included files. Package exports, tsconfig aliases, inferred generic/union types, dynamic dispatch and framework runtime behaviour are not resolved. Test fixtures are evidence, not proof of lifecycle ordering. Other implementations may be omitted by reference depth or byte allowance.","notes":["Usage sample: 0 of 0 statically resolved callers. Complete caller bodies show argument preparation and result use; examples do not establish all callers or runtime dispatch."]}
+## a caller in the file of a dependency
+methods:helper.ts:function:helper.ts.helper target: {"language":"TypeScript","path":"helper.ts","source":"export function helper(): number { return 1; }","related":[]}
+methods:helper.ts:function:helper.ts.helper target +: {"language":"TypeScript","path":"helper.ts","source":"export function helper(): number { return 1; }","related":[{"path":"ring.ts","source":"Usage example: ring.ts.start\nexport function start(): number { return helper(); }\n\nimport { helper } from \"./helper\";"}],"referenceScope":"TypeScript static references: complete target, selected declarations, local helpers and inherited contracts. Relative imports and re-exports resolve only among included files. Package exports, tsconfig aliases, inferred generic/union types, dynamic dispatch and framework runtime behaviour are not resolved. Test fixtures are evidence, not proof of lifecycle ordering. Other implementations may be omitted by reference depth or byte allowance.","notes":["Usage sample: 1 of 1 statically resolved callers. Complete caller bodies show argument preparation and result use; examples do not establish all callers or runtime dispatch."]}
+methods:helper.ts:function:helper.ts.helper class: {"language":"TypeScript","path":"helper.ts","source":"export function helper(): number { return 1; }","related":[],"referenceScope":"TypeScript static references: complete target, selected declarations, local helpers and inherited contracts. Relative imports and re-exports resolve only among included files. Package exports, tsconfig aliases, inferred generic/union types, dynamic dispatch and framework runtime behaviour are not resolved. Test fixtures are evidence, not proof of lifecycle ordering. Other implementations may be omitted by reference depth or byte allowance."}
+methods:helper.ts:function:helper.ts.helper class +: context 1
+methods:helper.ts:function:helper.ts.helper references: context 2
+methods:helper.ts:function:helper.ts.helper references +: context 1
+methods:helper.ts:function:helper.ts.helper file: {"language":"TypeScript","path":"helper.ts","source":"import { start } from \"./ring\";\nexport function helper(): number { return 1; }\nexport function again(): number { return start() + 1; }\n","related":[],"referenceScope":"TypeScript static references: complete target, selected declarations, local helpers and inherited contracts. Relative imports and re-exports resolve only among included files. Package exports, tsconfig aliases, inferred generic/union types, dynamic dispatch and framework runtime behaviour are not resolved. Test fixtures are evidence, not proof of lifecycle ordering. Other implementations may be omitted by reference depth or byte allowance."}
+methods:helper.ts:function:helper.ts.helper file +: {"language":"TypeScript","path":"helper.ts","source":"import { start } from \"./ring\";\nexport function helper(): number { return 1; }\nexport function again(): number { return start() + 1; }\n","related":[{"path":"ring.ts","source":"Usage example: ring.ts.start\nexport function start(): number { return helper(); }\n\nimport { helper } from \"./helper\";"}],"referenceScope":"TypeScript static references: complete target, selected declarations, local helpers and inherited contracts. Relative imports and re-exports resolve only among included files. Package exports, tsconfig aliases, inferred generic/union types, dynamic dispatch and framework runtime behaviour are not resolved. Test fixtures are evidence, not proof of lifecycle ordering. Other implementations may be omitted by reference depth or byte allowance.","notes":["Usage sample: 1 of 1 statically resolved callers. Complete caller bodies show argument preparation and result use; examples do not establish all callers or runtime dispatch."]}
+methods:helper.ts:function:helper.ts.again target: {"language":"TypeScript","path":"helper.ts","source":"export function again(): number { return start() + 1; }","related":[]}
+methods:helper.ts:function:helper.ts.again target +: {"language":"TypeScript","path":"helper.ts","source":"export function again(): number { return start() + 1; }\n\nimport { start } from \"./ring\";\n\nexport function helper(): number { return 1; }","related":[{"path":"ring.ts","source":"import { helper } from \"./helper\";\n\nexport function start(): number { return helper(); }"}],"referenceScope":"TypeScript static references: complete target, selected declarations, local helpers and inherited contracts. Relative imports and re-exports resolve only among included files. Package exports, tsconfig aliases, inferred generic/union types, dynamic dispatch and framework runtime behaviour are not resolved. Test fixtures are evidence, not proof of lifecycle ordering. Other implementations may be omitted by reference depth or byte allowance.","notes":["Usage sample: 0 of 0 statically resolved callers. Complete caller bodies show argument preparation and result use; examples do not establish all callers or runtime dispatch."]}
+methods:helper.ts:function:helper.ts.again class: {"language":"TypeScript","path":"helper.ts","source":"export function again(): number { return start() + 1; }\n\nimport { start } from \"./ring\";","related":[],"unresolved":[{"path":"helper.ts","expressions":["Dependency outside selected reference depth: ring.ts:start"]}],"referenceScope":"TypeScript static references: complete target, selected declarations, local helpers and inherited contracts. Relative imports and re-exports resolve only among included files. Package exports, tsconfig aliases, inferred generic/union types, dynamic dispatch and framework runtime behaviour are not resolved. Test fixtures are evidence, not proof of lifecycle ordering. Other implementations may be omitted by reference depth or byte allowance."}
+methods:helper.ts:function:helper.ts.again class +: context 6
+methods:helper.ts:function:helper.ts.again references: {"language":"TypeScript","path":"helper.ts","source":"export function again(): number { return start() + 1; }\n\nimport { start } from \"./ring\";","related":[{"path":"ring.ts","source":"import { helper } from \"./helper\";\n\nexport function start(): number { return helper(); }"}],"unresolved":[{"path":"helper.ts","expressions":["Dependency outside selected reference depth: helper.ts:helper"]}],"referenceScope":"TypeScript static references: complete target, selected declarations, local helpers and inherited contracts. Relative imports and re-exports resolve only among included files. Package exports, tsconfig aliases, inferred generic/union types, dynamic dispatch and framework runtime behaviour are not resolved. Test fixtures are evidence, not proof of lifecycle ordering. Other implementations may be omitted by reference depth or byte allowance."}
+methods:helper.ts:function:helper.ts.again references +: context 6
+methods:helper.ts:function:helper.ts.again file: {"language":"TypeScript","path":"helper.ts","source":"import { start } from \"./ring\";\nexport function helper(): number { return 1; }\nexport function again(): number { return start() + 1; }\n","related":[{"path":"ring.ts","source":"import { helper } from \"./helper\";\n\nexport function start(): number { return helper(); }"}],"unresolved":[{"path":"helper.ts","expressions":["Dependency outside selected reference depth: helper.ts:helper"]}],"referenceScope":"TypeScript static references: complete target, selected declarations, local helpers and inherited contracts. Relative imports and re-exports resolve only among included files. Package exports, tsconfig aliases, inferred generic/union types, dynamic dispatch and framework runtime behaviour are not resolved. Test fixtures are evidence, not proof of lifecycle ordering. Other implementations may be omitted by reference depth or byte allowance."}
+methods:helper.ts:function:helper.ts.again file +: {"language":"TypeScript","path":"helper.ts","source":"import { start } from \"./ring\";\nexport function helper(): number { return 1; }\nexport function again(): number { return start() + 1; }\n","related":[{"path":"ring.ts","source":"import { helper } from \"./helper\";\n\nexport function start(): number { return helper(); }"}],"referenceScope":"TypeScript static references: complete target, selected declarations, local helpers and inherited contracts. Relative imports and re-exports resolve only among included files. Package exports, tsconfig aliases, inferred generic/union types, dynamic dispatch and framework runtime behaviour are not resolved. Test fixtures are evidence, not proof of lifecycle ordering. Other implementations may be omitted by reference depth or byte allowance.","notes":["Usage sample: 0 of 0 statically resolved callers. Complete caller bodies show argument preparation and result use; examples do not establish all callers or runtime dispatch."]}
+files:helper.ts target: {"language":"TypeScript","path":"helper.ts","source":"import { start } from \"./ring\";\nexport function helper(): number { return 1; }\nexport function again(): number { return start() + 1; }\n","related":[]}
+files:helper.ts target +: {"language":"TypeScript","path":"helper.ts","source":"import { start } from \"./ring\";\nexport function helper(): number { return 1; }\nexport function again(): number { return start() + 1; }\n","related":[{"path":"ring.ts","source":"import { helper } from \"./helper\";\n\nexport function start(): number { return helper(); }"}],"referenceScope":"TypeScript static references: complete target, selected declarations, local helpers and inherited contracts. Relative imports and re-exports resolve only among included files. Package exports, tsconfig aliases, inferred generic/union types, dynamic dispatch and framework runtime behaviour are not resolved. Test fixtures are evidence, not proof of lifecycle ordering. Other implementations may be omitted by reference depth or byte allowance."}
+files:helper.ts class: {"language":"TypeScript","path":"helper.ts","source":"import { start } from \"./ring\";\nexport function helper(): number { return 1; }\nexport function again(): number { return start() + 1; }\n","related":[],"unresolved":[{"path":"helper.ts","expressions":["Dependency outside selected reference depth: ring.ts:start"]}],"referenceScope":"TypeScript static references: complete target, selected declarations, local helpers and inherited contracts. Relative imports and re-exports resolve only among included files. Package exports, tsconfig aliases, inferred generic/union types, dynamic dispatch and framework runtime behaviour are not resolved. Test fixtures are evidence, not proof of lifecycle ordering. Other implementations may be omitted by reference depth or byte allowance."}
+files:helper.ts class +: context 12
+files:helper.ts references: context 9
+files:helper.ts references +: context 12
+files:helper.ts file: context 9
+files:helper.ts file +: context 12
+methods:ring.ts:function:ring.ts.start target: {"language":"TypeScript","path":"ring.ts","source":"export function start(): number { return helper(); }","related":[]}
+methods:ring.ts:function:ring.ts.start target +: {"language":"TypeScript","path":"ring.ts","source":"export function start(): number { return helper(); }\n\nimport { helper } from \"./helper\";","related":[{"path":"helper.ts","source":"export function helper(): number { return 1; }\n\nUsage example: helper.ts.again\nexport function again(): number { return start() + 1; }\n\nimport { start } from \"./ring\";"}],"referenceScope":"TypeScript static references: complete target, selected declarations, local helpers and inherited contracts. Relative imports and re-exports resolve only among included files. Package exports, tsconfig aliases, inferred generic/union types, dynamic dispatch and framework runtime behaviour are not resolved. Test fixtures are evidence, not proof of lifecycle ordering. Other implementations may be omitted by reference depth or byte allowance.","notes":["Usage sample: 1 of 1 statically resolved callers. Complete caller bodies show argument preparation and result use; examples do not establish all callers or runtime dispatch."]}
+methods:ring.ts:function:ring.ts.start class: {"language":"TypeScript","path":"ring.ts","source":"export function start(): number { return helper(); }\n\nimport { helper } from \"./helper\";","related":[],"unresolved":[{"path":"ring.ts","expressions":["Dependency outside selected reference depth: helper.ts:helper"]}],"referenceScope":"TypeScript static references: complete target, selected declarations, local helpers and inherited contracts. Relative imports and re-exports resolve only among included files. Package exports, tsconfig aliases, inferred generic/union types, dynamic dispatch and framework runtime behaviour are not resolved. Test fixtures are evidence, not proof of lifecycle ordering. Other implementations may be omitted by reference depth or byte allowance."}
+methods:ring.ts:function:ring.ts.start class +: context 15
+methods:ring.ts:function:ring.ts.start references: {"language":"TypeScript","path":"ring.ts","source":"export function start(): number { return helper(); }\n\nimport { helper } from \"./helper\";","related":[{"path":"helper.ts","source":"export function helper(): number { return 1; }"}],"referenceScope":"TypeScript static references: complete target, selected declarations, local helpers and inherited contracts. Relative imports and re-exports resolve only among included files. Package exports, tsconfig aliases, inferred generic/union types, dynamic dispatch and framework runtime behaviour are not resolved. Test fixtures are evidence, not proof of lifecycle ordering. Other implementations may be omitted by reference depth or byte allowance."}
+methods:ring.ts:function:ring.ts.start references +: context 15
+methods:ring.ts:function:ring.ts.start file: {"language":"TypeScript","path":"ring.ts","source":"import { helper } from \"./helper\";\nexport function start(): number { return helper(); }\n","related":[{"path":"helper.ts","source":"export function helper(): number { return 1; }"}],"referenceScope":"TypeScript static references: complete target, selected declarations, local helpers and inherited contracts. Relative imports and re-exports resolve only among included files. Package exports, tsconfig aliases, inferred generic/union types, dynamic dispatch and framework runtime behaviour are not resolved. Test fixtures are evidence, not proof of lifecycle ordering. Other implementations may be omitted by reference depth or byte allowance."}
+methods:ring.ts:function:ring.ts.start file +: {"language":"TypeScript","path":"ring.ts","source":"import { helper } from \"./helper\";\nexport function start(): number { return helper(); }\n","related":[{"path":"helper.ts","source":"export function helper(): number { return 1; }\n\nUsage example: helper.ts.again\nexport function again(): number { return start() + 1; }\n\nimport { start } from \"./ring\";"}],"referenceScope":"TypeScript static references: complete target, selected declarations, local helpers and inherited contracts. Relative imports and re-exports resolve only among included files. Package exports, tsconfig aliases, inferred generic/union types, dynamic dispatch and framework runtime behaviour are not resolved. Test fixtures are evidence, not proof of lifecycle ordering. Other implementations may be omitted by reference depth or byte allowance.","notes":["Usage sample: 1 of 1 statically resolved callers. Complete caller bodies show argument preparation and result use; examples do not establish all callers or runtime dispatch."]}
+files:ring.ts target: {"language":"TypeScript","path":"ring.ts","source":"import { helper } from \"./helper\";\nexport function start(): number { return helper(); }\n","related":[]}
+files:ring.ts target +: context 18
+files:ring.ts class: {"language":"TypeScript","path":"ring.ts","source":"import { helper } from \"./helper\";\nexport function start(): number { return helper(); }\n","related":[],"unresolved":[{"path":"ring.ts","expressions":["Dependency outside selected reference depth: helper.ts:helper"]}],"referenceScope":"TypeScript static references: complete target, selected declarations, local helpers and inherited contracts. Relative imports and re-exports resolve only among included files. Package exports, tsconfig aliases, inferred generic/union types, dynamic dispatch and framework runtime behaviour are not resolved. Test fixtures are evidence, not proof of lifecycle ordering. Other implementations may be omitted by reference depth or byte allowance."}
+files:ring.ts class +: context 18
+files:ring.ts references: context 18
+files:ring.ts references +: context 18
+files:ring.ts file: context 18
+files:ring.ts file +: context 18
+## dependencies around the allowance of an expansion
+methods:fits.ts:function:fits.ts.fits target: 1 b936120e9d2f8f3e3f56b892a745c4422e096912bb7b79d649445489dc10a804
+methods:fits.ts:function:fits.ts.fits target +: 1 80b8adffc9304f0eaf92fd18a891495058b112ba5489d21ebf8ac509f388f068
+methods:fits.ts:function:fits.ts.fits class: 1 b027421f8392f311d1700295dadf96bc3d39d97f50fd4d1aa4a65849bf14a3e7
+methods:fits.ts:function:fits.ts.fits class +: 1 80b8adffc9304f0eaf92fd18a891495058b112ba5489d21ebf8ac509f388f068
+methods:fits.ts:function:fits.ts.fits references: 1 b027421f8392f311d1700295dadf96bc3d39d97f50fd4d1aa4a65849bf14a3e7
+methods:fits.ts:function:fits.ts.fits references +: 1 80b8adffc9304f0eaf92fd18a891495058b112ba5489d21ebf8ac509f388f068
+methods:fits.ts:function:fits.ts.fits file: 1 164017a738f5729d235e0d9925bb818aaefd7bd0c56ebccf6a7e52c084e81d75
+methods:fits.ts:function:fits.ts.fits file +: 1 57e18946cb964f74c0165ab7fb3474c24031663bf5d982531aa4a894a7e6411b
+files:fits.ts target: 1 d7a7fefb102fcdb0c421c827acfb96ba3be6a90e40d3cd113b35086ddc8e1b8d
+files:fits.ts target +: 1 164017a738f5729d235e0d9925bb818aaefd7bd0c56ebccf6a7e52c084e81d75
+files:fits.ts class: 1 164017a738f5729d235e0d9925bb818aaefd7bd0c56ebccf6a7e52c084e81d75
+files:fits.ts class +: 1 164017a738f5729d235e0d9925bb818aaefd7bd0c56ebccf6a7e52c084e81d75
+files:fits.ts references: 1 164017a738f5729d235e0d9925bb818aaefd7bd0c56ebccf6a7e52c084e81d75
+files:fits.ts references +: 1 164017a738f5729d235e0d9925bb818aaefd7bd0c56ebccf6a7e52c084e81d75
+files:fits.ts file: 1 164017a738f5729d235e0d9925bb818aaefd7bd0c56ebccf6a7e52c084e81d75
+files:fits.ts file +: 1 164017a738f5729d235e0d9925bb818aaefd7bd0c56ebccf6a7e52c084e81d75
+methods:over.ts:function:over.ts.over target: 1 26750eeb2112f42330f65840adf9011552b321b6e6cdba2ad040422d446364c0
+methods:over.ts:function:over.ts.over target +: 1 4dddcce4a858230c5873e920621cd3a376f29ea83710bc664214d641c5999c73
+methods:over.ts:function:over.ts.over class: 1 29953bf42ad105f55a31a9aea6f2655e91d5f0da5da3bbeb01e557050a374bd5
+methods:over.ts:function:over.ts.over class +: 1 4dddcce4a858230c5873e920621cd3a376f29ea83710bc664214d641c5999c73
+methods:over.ts:function:over.ts.over references: 1 29953bf42ad105f55a31a9aea6f2655e91d5f0da5da3bbeb01e557050a374bd5
+methods:over.ts:function:over.ts.over references +: 1 4dddcce4a858230c5873e920621cd3a376f29ea83710bc664214d641c5999c73
+methods:over.ts:function:over.ts.over file: 1 e79d64be2388aa65d9c0ea18e16050712adf7b571231d9c4b09faf47e066546d
+methods:over.ts:function:over.ts.over file +: 1 0026989ebfd4db13f68675e8409096b307ebebde0a0e0aedb6e40898635d4187
+files:over.ts target: 1 2e29126aa6cc94fc67b831a7c6683f5f4693a624246cb735f45be5da79d60587
+files:over.ts target +: 1 e79d64be2388aa65d9c0ea18e16050712adf7b571231d9c4b09faf47e066546d
+files:over.ts class: 1 e79d64be2388aa65d9c0ea18e16050712adf7b571231d9c4b09faf47e066546d
+files:over.ts class +: 1 e79d64be2388aa65d9c0ea18e16050712adf7b571231d9c4b09faf47e066546d
+files:over.ts references: 1 e79d64be2388aa65d9c0ea18e16050712adf7b571231d9c4b09faf47e066546d
+files:over.ts references +: 1 e79d64be2388aa65d9c0ea18e16050712adf7b571231d9c4b09faf47e066546d
+files:over.ts file: 1 e79d64be2388aa65d9c0ea18e16050712adf7b571231d9c4b09faf47e066546d
+files:over.ts file +: 1 e79d64be2388aa65d9c0ea18e16050712adf7b571231d9c4b09faf47e066546d
+methods:use.ts:function:use.ts.first target: {"language":"TypeScript","path":"use.ts","source":"export function first(): string { return fits(); }","related":[]}
+methods:use.ts:function:use.ts.first target +: 1 0b45d7b49813eccbecb32c5942fc0bff1ba9de1d19c741ac5531406dac82e684
+methods:use.ts:function:use.ts.first class: {"language":"TypeScript","path":"use.ts","source":"export function first(): string { return fits(); }\n\nimport { fits } from \"./fits\";","related":[],"unresolved":[{"path":"use.ts","expressions":["Dependency outside selected reference depth: fits.ts:fits"]}],"referenceScope":"TypeScript static references: complete target, selected declarations, local helpers and inherited contracts. Relative imports and re-exports resolve only among included files. Package exports, tsconfig aliases, inferred generic/union types, dynamic dispatch and framework runtime behaviour are not resolved. Test fixtures are evidence, not proof of lifecycle ordering. Other implementations may be omitted by reference depth or byte allowance."}
+methods:use.ts:function:use.ts.first class +: 1 0b45d7b49813eccbecb32c5942fc0bff1ba9de1d19c741ac5531406dac82e684
+methods:use.ts:function:use.ts.first references: {"language":"TypeScript","path":"use.ts","source":"export function first(): string { return fits(); }\n\nimport { fits } from \"./fits\";","related":[],"unresolved":[{"path":"use.ts","expressions":["Omitted by context allowance: fits.ts:fits"]}],"referenceScope":"TypeScript static references: complete target, selected declarations, local helpers and inherited contracts. Relative imports and re-exports resolve only among included files. Package exports, tsconfig aliases, inferred generic/union types, dynamic dispatch and framework runtime behaviour are not resolved. Test fixtures are evidence, not proof of lifecycle ordering. Other implementations may be omitted by reference depth or byte allowance."}
+methods:use.ts:function:use.ts.first references +: 1 0b45d7b49813eccbecb32c5942fc0bff1ba9de1d19c741ac5531406dac82e684
+methods:use.ts:function:use.ts.first file: {"language":"TypeScript","path":"use.ts","source":"import { fits } from \"./fits\";\nimport { over } from \"./over\";\nexport function first(): string { return fits(); }\nexport function second(): string { return over(); }\n","related":[],"unresolved":[{"path":"use.ts","expressions":["Omitted by context allowance: fits.ts:fits"]}],"referenceScope":"TypeScript static references: complete target, selected declarations, local helpers and inherited contracts. Relative imports and re-exports resolve only among included files. Package exports, tsconfig aliases, inferred generic/union types, dynamic dispatch and framework runtime behaviour are not resolved. Test fixtures are evidence, not proof of lifecycle ordering. Other implementations may be omitted by reference depth or byte allowance."}
+methods:use.ts:function:use.ts.first file +: 1 8d2b28189ffa77248095c2dd6ceec1978a86b0b4007864c9fcfe9419432f8f7a
+methods:use.ts:function:use.ts.second target: {"language":"TypeScript","path":"use.ts","source":"export function second(): string { return over(); }","related":[]}
+methods:use.ts:function:use.ts.second target +: {"language":"TypeScript","path":"use.ts","source":"export function second(): string { return over(); }\n\nimport { over } from \"./over\";","related":[],"unresolved":[{"path":"use.ts","expressions":["Omitted by context allowance: over.ts:over"]}],"referenceScope":"TypeScript static references: complete target, selected declarations, local helpers and inherited contracts. Relative imports and re-exports resolve only among included files. Package exports, tsconfig aliases, inferred generic/union types, dynamic dispatch and framework runtime behaviour are not resolved. Test fixtures are evidence, not proof of lifecycle ordering. Other implementations may be omitted by reference depth or byte allowance.","notes":["Usage sample: 0 of 0 statically resolved callers. Complete caller bodies show argument preparation and result use; examples do not establish all callers or runtime dispatch."]}
+methods:use.ts:function:use.ts.second class: {"language":"TypeScript","path":"use.ts","source":"export function second(): string { return over(); }\n\nimport { over } from \"./over\";","related":[],"unresolved":[{"path":"use.ts","expressions":["Dependency outside selected reference depth: over.ts:over"]}],"referenceScope":"TypeScript static references: complete target, selected declarations, local helpers and inherited contracts. Relative imports and re-exports resolve only among included files. Package exports, tsconfig aliases, inferred generic/union types, dynamic dispatch and framework runtime behaviour are not resolved. Test fixtures are evidence, not proof of lifecycle ordering. Other implementations may be omitted by reference depth or byte allowance."}
+methods:use.ts:function:use.ts.second class +: context 5
+methods:use.ts:function:use.ts.second references: {"language":"TypeScript","path":"use.ts","source":"export function second(): string { return over(); }\n\nimport { over } from \"./over\";","related":[],"unresolved":[{"path":"use.ts","expressions":["Omitted by context allowance: over.ts:over"]}],"referenceScope":"TypeScript static references: complete target, selected declarations, local helpers and inherited contracts. Relative imports and re-exports resolve only among included files. Package exports, tsconfig aliases, inferred generic/union types, dynamic dispatch and framework runtime behaviour are not resolved. Test fixtures are evidence, not proof of lifecycle ordering. Other implementations may be omitted by reference depth or byte allowance."}
+methods:use.ts:function:use.ts.second references +: context 5
+methods:use.ts:function:use.ts.second file: {"language":"TypeScript","path":"use.ts","source":"import { fits } from \"./fits\";\nimport { over } from \"./over\";\nexport function first(): string { return fits(); }\nexport function second(): string { return over(); }\n","related":[],"unresolved":[{"path":"use.ts","expressions":["Omitted by context allowance: over.ts:over"]}],"referenceScope":"TypeScript static references: complete target, selected declarations, local helpers and inherited contracts. Relative imports and re-exports resolve only among included files. Package exports, tsconfig aliases, inferred generic/union types, dynamic dispatch and framework runtime behaviour are not resolved. Test fixtures are evidence, not proof of lifecycle ordering. Other implementations may be omitted by reference depth or byte allowance."}
+methods:use.ts:function:use.ts.second file +: {"language":"TypeScript","path":"use.ts","source":"import { fits } from \"./fits\";\nimport { over } from \"./over\";\nexport function first(): string { return fits(); }\nexport function second(): string { return over(); }\n","related":[],"unresolved":[{"path":"use.ts","expressions":["Omitted by context allowance: over.ts:over"]}],"referenceScope":"TypeScript static references: complete target, selected declarations, local helpers and inherited contracts. Relative imports and re-exports resolve only among included files. Package exports, tsconfig aliases, inferred generic/union types, dynamic dispatch and framework runtime behaviour are not resolved. Test fixtures are evidence, not proof of lifecycle ordering. Other implementations may be omitted by reference depth or byte allowance.","notes":["Usage sample: 0 of 0 statically resolved callers. Complete caller bodies show argument preparation and result use; examples do not establish all callers or runtime dispatch."]}
+files:use.ts target: {"language":"TypeScript","path":"use.ts","source":"import { fits } from \"./fits\";\nimport { over } from \"./over\";\nexport function first(): string { return fits(); }\nexport function second(): string { return over(); }\n","related":[]}
+files:use.ts target +: {"language":"TypeScript","path":"use.ts","source":"import { fits } from \"./fits\";\nimport { over } from \"./over\";\nexport function first(): string { return fits(); }\nexport function second(): string { return over(); }\n","related":[],"unresolved":[{"path":"use.ts","expressions":["Omitted by context allowance: fits.ts:fits","Omitted by context allowance: over.ts:over"]}],"referenceScope":"TypeScript static references: complete target, selected declarations, local helpers and inherited contracts. Relative imports and re-exports resolve only among included files. Package exports, tsconfig aliases, inferred generic/union types, dynamic dispatch and framework runtime behaviour are not resolved. Test fixtures are evidence, not proof of lifecycle ordering. Other implementations may be omitted by reference depth or byte allowance."}
+files:use.ts class: {"language":"TypeScript","path":"use.ts","source":"import { fits } from \"./fits\";\nimport { over } from \"./over\";\nexport function first(): string { return fits(); }\nexport function second(): string { return over(); }\n","related":[],"unresolved":[{"path":"use.ts","expressions":["Dependency outside selected reference depth: fits.ts:fits","Dependency outside selected reference depth: over.ts:over"]}],"referenceScope":"TypeScript static references: complete target, selected declarations, local helpers and inherited contracts. Relative imports and re-exports resolve only among included files. Package exports, tsconfig aliases, inferred generic/union types, dynamic dispatch and framework runtime behaviour are not resolved. Test fixtures are evidence, not proof of lifecycle ordering. Other implementations may be omitted by reference depth or byte allowance."}
+files:use.ts class +: context 11
+files:use.ts references: context 11
+files:use.ts references +: context 11
+files:use.ts file: context 11
+files:use.ts file +: context 11
 === requests of 13631488 bytes
 ## modes
 files:empty.ts 8 f5ce803aaa96b94bad5325bb4cea4fbb300a69d61a3fcd2efac61c469274b038
@@ -1264,6 +1362,20 @@ files:a.ts 8 bf676908bbaf0681e1f2139b2ae767a5d5e73a7e0ac86b7cb4cbf70a989afa56
 methods:a.ts:function:a.ts.T.ts:function:a.ts:function:a.ts.T.ts.same 2 9f79fef6edb6a4f5b1e2a3bfd115ee654c7fb0d83050baf5d5a6f0abc3d8db5b
 tests:a.ts:function:a.ts.T.ts:function:a.ts:function:a.ts.T.ts.same 0 e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
 files:a.ts 0 e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+## a caller in the file of a dependency
+methods:helper.ts:function:helper.ts.helper 8 a770dcb50a261e20464bc0dfa80e956d17c5af0142913fcab4a2d0f625202e7e
+methods:helper.ts:function:helper.ts.again 8 03d66271a047515a4f5e3b8d08adc2f72c3bd3a5a4a96f0dd7a097cd408a7533
+files:helper.ts 8 845fa135e97e08d9a7ed269c7ac05d4c43546b786a81cf078dadd195eea5a2c0
+methods:ring.ts:function:ring.ts.start 8 ca4515b1c9ee11ded2d3459e9d231aacb94025ec49a00188f42d3e179ebfa116
+files:ring.ts 8 e6ada83710fba516591f45336af9bf8369e694984e68fff4489e17423488b6fe
+## dependencies around the allowance of an expansion
+methods:fits.ts:function:fits.ts.fits 8 3e62ab1b097d24e944fa3bf80a5237dd16c2d91fafbb465c9626faeb178b0eb8
+files:fits.ts 8 fd64b0ad442b20becf6efd0ab81b5506b292d2bcdca76a494810208eb95772b2
+methods:over.ts:function:over.ts.over 8 12542d633a461e0b631a1f8204d833175b34affd8c901ef52eb0935fd7bce75d
+files:over.ts 8 030aef0d1f9c652dd120f9a332b89f81467688d1260e7daad0b97738db822d56
+methods:use.ts:function:use.ts.first 8 4996e6659500a8e5955ad7845045d6c460ce08418f60425bf58d5475543a25ac
+methods:use.ts:function:use.ts.second 8 870a36a5c66fafdab8be209b126ed9161b9f7165a59b5250d9592ae8802f217c
+files:use.ts 8 484a637d4f4060cc15d2506d8b373c13a88b09e428c535cf06864790b0d002cb
 === requests of 100000 bytes
 ## modes
 files:empty.ts 8 f5ce803aaa96b94bad5325bb4cea4fbb300a69d61a3fcd2efac61c469274b038
@@ -1413,6 +1525,20 @@ files:a.ts 8 bf676908bbaf0681e1f2139b2ae767a5d5e73a7e0ac86b7cb4cbf70a989afa56
 methods:a.ts:function:a.ts.T.ts:function:a.ts:function:a.ts.T.ts.same 2 9f79fef6edb6a4f5b1e2a3bfd115ee654c7fb0d83050baf5d5a6f0abc3d8db5b
 tests:a.ts:function:a.ts.T.ts:function:a.ts:function:a.ts.T.ts.same 0 e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
 files:a.ts 0 e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+## a caller in the file of a dependency
+methods:helper.ts:function:helper.ts.helper 8 a770dcb50a261e20464bc0dfa80e956d17c5af0142913fcab4a2d0f625202e7e
+methods:helper.ts:function:helper.ts.again 8 03d66271a047515a4f5e3b8d08adc2f72c3bd3a5a4a96f0dd7a097cd408a7533
+files:helper.ts 8 845fa135e97e08d9a7ed269c7ac05d4c43546b786a81cf078dadd195eea5a2c0
+methods:ring.ts:function:ring.ts.start 8 ca4515b1c9ee11ded2d3459e9d231aacb94025ec49a00188f42d3e179ebfa116
+files:ring.ts 8 e6ada83710fba516591f45336af9bf8369e694984e68fff4489e17423488b6fe
+## dependencies around the allowance of an expansion
+methods:fits.ts:function:fits.ts.fits 8 3e62ab1b097d24e944fa3bf80a5237dd16c2d91fafbb465c9626faeb178b0eb8
+files:fits.ts 8 fd64b0ad442b20becf6efd0ab81b5506b292d2bcdca76a494810208eb95772b2
+methods:over.ts:function:over.ts.over 8 12542d633a461e0b631a1f8204d833175b34affd8c901ef52eb0935fd7bce75d
+files:over.ts 8 030aef0d1f9c652dd120f9a332b89f81467688d1260e7daad0b97738db822d56
+methods:use.ts:function:use.ts.first 8 4996e6659500a8e5955ad7845045d6c460ce08418f60425bf58d5475543a25ac
+methods:use.ts:function:use.ts.second 8 870a36a5c66fafdab8be209b126ed9161b9f7165a59b5250d9592ae8802f217c
+files:use.ts 8 484a637d4f4060cc15d2506d8b373c13a88b09e428c535cf06864790b0d002cb
 === requests of 30000 bytes
 ## modes
 files:empty.ts 8 f5ce803aaa96b94bad5325bb4cea4fbb300a69d61a3fcd2efac61c469274b038
@@ -1562,6 +1688,20 @@ files:a.ts 8 bf676908bbaf0681e1f2139b2ae767a5d5e73a7e0ac86b7cb4cbf70a989afa56
 methods:a.ts:function:a.ts.T.ts:function:a.ts:function:a.ts.T.ts.same 2 9f79fef6edb6a4f5b1e2a3bfd115ee654c7fb0d83050baf5d5a6f0abc3d8db5b
 tests:a.ts:function:a.ts.T.ts:function:a.ts:function:a.ts.T.ts.same 0 e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
 files:a.ts 0 e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+## a caller in the file of a dependency
+methods:helper.ts:function:helper.ts.helper 8 a770dcb50a261e20464bc0dfa80e956d17c5af0142913fcab4a2d0f625202e7e
+methods:helper.ts:function:helper.ts.again 8 03d66271a047515a4f5e3b8d08adc2f72c3bd3a5a4a96f0dd7a097cd408a7533
+files:helper.ts 8 845fa135e97e08d9a7ed269c7ac05d4c43546b786a81cf078dadd195eea5a2c0
+methods:ring.ts:function:ring.ts.start 8 ca4515b1c9ee11ded2d3459e9d231aacb94025ec49a00188f42d3e179ebfa116
+files:ring.ts 8 e6ada83710fba516591f45336af9bf8369e694984e68fff4489e17423488b6fe
+## dependencies around the allowance of an expansion
+methods:fits.ts:function:fits.ts.fits 8 c7685589ff237b67bb13e83896309650bdfa8dcbcc44412070fc4baa8fe37d31
+files:fits.ts 8 fd64b0ad442b20becf6efd0ab81b5506b292d2bcdca76a494810208eb95772b2
+methods:over.ts:function:over.ts.over 8 2a65f693bcb1f252fde25cfe94d4f490199a697a58a2cfc5647d7f1a143cb380
+files:over.ts 8 030aef0d1f9c652dd120f9a332b89f81467688d1260e7daad0b97738db822d56
+methods:use.ts:function:use.ts.first 8 4996e6659500a8e5955ad7845045d6c460ce08418f60425bf58d5475543a25ac
+methods:use.ts:function:use.ts.second 8 870a36a5c66fafdab8be209b126ed9161b9f7165a59b5250d9592ae8802f217c
+files:use.ts 8 484a637d4f4060cc15d2506d8b373c13a88b09e428c535cf06864790b0d002cb
 === requests of 6000 bytes
 ## modes
 files:empty.ts 8 f5ce803aaa96b94bad5325bb4cea4fbb300a69d61a3fcd2efac61c469274b038
@@ -1711,6 +1851,20 @@ files:a.ts 8 bf676908bbaf0681e1f2139b2ae767a5d5e73a7e0ac86b7cb4cbf70a989afa56
 methods:a.ts:function:a.ts.T.ts:function:a.ts:function:a.ts.T.ts.same 2 9f79fef6edb6a4f5b1e2a3bfd115ee654c7fb0d83050baf5d5a6f0abc3d8db5b
 tests:a.ts:function:a.ts.T.ts:function:a.ts:function:a.ts.T.ts.same 0 e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
 files:a.ts 0 e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+## a caller in the file of a dependency
+methods:helper.ts:function:helper.ts.helper 8 a770dcb50a261e20464bc0dfa80e956d17c5af0142913fcab4a2d0f625202e7e
+methods:helper.ts:function:helper.ts.again 8 03d66271a047515a4f5e3b8d08adc2f72c3bd3a5a4a96f0dd7a097cd408a7533
+files:helper.ts 8 845fa135e97e08d9a7ed269c7ac05d4c43546b786a81cf078dadd195eea5a2c0
+methods:ring.ts:function:ring.ts.start 8 ca4515b1c9ee11ded2d3459e9d231aacb94025ec49a00188f42d3e179ebfa116
+files:ring.ts 8 e6ada83710fba516591f45336af9bf8369e694984e68fff4489e17423488b6fe
+## dependencies around the allowance of an expansion
+methods:fits.ts:function:fits.ts.fits 8 c7685589ff237b67bb13e83896309650bdfa8dcbcc44412070fc4baa8fe37d31
+files:fits.ts 8 fd64b0ad442b20becf6efd0ab81b5506b292d2bcdca76a494810208eb95772b2
+methods:over.ts:function:over.ts.over 8 2a65f693bcb1f252fde25cfe94d4f490199a697a58a2cfc5647d7f1a143cb380
+files:over.ts 8 030aef0d1f9c652dd120f9a332b89f81467688d1260e7daad0b97738db822d56
+methods:use.ts:function:use.ts.first 8 4996e6659500a8e5955ad7845045d6c460ce08418f60425bf58d5475543a25ac
+methods:use.ts:function:use.ts.second 8 870a36a5c66fafdab8be209b126ed9161b9f7165a59b5250d9592ae8802f217c
+files:use.ts 8 484a637d4f4060cc15d2506d8b373c13a88b09e428c535cf06864790b0d002cb
 === requests of 2100 bytes
 ## modes
 files:empty.ts 8 f5ce803aaa96b94bad5325bb4cea4fbb300a69d61a3fcd2efac61c469274b038
@@ -1860,3 +2014,17 @@ files:a.ts 8 bf676908bbaf0681e1f2139b2ae767a5d5e73a7e0ac86b7cb4cbf70a989afa56
 methods:a.ts:function:a.ts.T.ts:function:a.ts:function:a.ts.T.ts.same 2 9f79fef6edb6a4f5b1e2a3bfd115ee654c7fb0d83050baf5d5a6f0abc3d8db5b
 tests:a.ts:function:a.ts.T.ts:function:a.ts:function:a.ts.T.ts.same 0 e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
 files:a.ts 0 e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+## a caller in the file of a dependency
+methods:helper.ts:function:helper.ts.helper 8 a7af5f3020701be7f4c6a616629ac5b53a82352b91df989f580376a244802c63
+methods:helper.ts:function:helper.ts.again 8 03d66271a047515a4f5e3b8d08adc2f72c3bd3a5a4a96f0dd7a097cd408a7533
+files:helper.ts 8 845fa135e97e08d9a7ed269c7ac05d4c43546b786a81cf078dadd195eea5a2c0
+methods:ring.ts:function:ring.ts.start 8 54b9ab2707641decba37e1463dfea4d9f37a8726ad1326a6278e03ff93d18a96
+files:ring.ts 8 e6ada83710fba516591f45336af9bf8369e694984e68fff4489e17423488b6fe
+## dependencies around the allowance of an expansion
+methods:fits.ts:function:fits.ts.fits 8 c7685589ff237b67bb13e83896309650bdfa8dcbcc44412070fc4baa8fe37d31
+files:fits.ts 8 fd64b0ad442b20becf6efd0ab81b5506b292d2bcdca76a494810208eb95772b2
+methods:over.ts:function:over.ts.over 8 2a65f693bcb1f252fde25cfe94d4f490199a697a58a2cfc5647d7f1a143cb380
+files:over.ts 8 030aef0d1f9c652dd120f9a332b89f81467688d1260e7daad0b97738db822d56
+methods:use.ts:function:use.ts.first 8 4996e6659500a8e5955ad7845045d6c460ce08418f60425bf58d5475543a25ac
+methods:use.ts:function:use.ts.second 8 870a36a5c66fafdab8be209b126ed9161b9f7165a59b5250d9592ae8802f217c
+files:use.ts 8 484a637d4f4060cc15d2506d8b373c13a88b09e428c535cf06864790b0d002cb
