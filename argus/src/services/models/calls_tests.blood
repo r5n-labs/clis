@@ -170,3 +170,30 @@ test "models: giving up the calls ends every request that runs" {
         }
     }
 }
+
+/// The wire of the test, on which a signal arrives in the first look for an answer at `ms` or later.
+priv layer SignalInLook(ms: f64): ModelWire needs { ModelWire, SignalNotes, std.sys.Clock } {
+    fn look(mut call: WireCall) -> Option<WireResult> {
+        let ended = SignalNotes.lines().any { l => l.contains(" ended, ") }
+        if !ended && request_clock_ms() >= ms { SignalNotes.send(0, std.time.Duration { ns: 0 }) }
+        ModelWire.look(mut call)
+    }
+    ..
+}
+
+test "models: no request starts after a signal that came while answers were looked for" {
+    provide { std.sys.Host } {
+        provide { std.sys.Clock.Test, ModelWire.Scripted([[good_step(500.0)], [good_step(100.0)]]), EndSignals.Noted([]) } {
+            provide { SignalInLook(REQUEST_INTERVAL_MS) } {
+                let plan = numbered_plan("jev-1.13.0", ["a", "b"])
+                let batches = single_batches(plan)
+                let calls = open_calls(sample_client()?)
+                for i in 0..2 { ask_model(mut calls, i, plan, batches[i]) ?? () }
+                assert next_call_event(mut calls) is .Some(.Answered { place: 1, .. })
+                end_calls(move calls)
+                assert SignalNotes.lines().contains("67 ended, there: ")
+                assert WireLog.lines() == ["0 send 0", "67.000001 send 1"]
+            }
+        }
+    }
+}
