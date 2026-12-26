@@ -1,0 +1,52 @@
+{
+  "commits": [
+    {
+      "body": "The native sisyphus 0.18.0 does not know the extended groups of glob\npatterns, such as `@(..)`, `!(..)` and `+(..)`, and says nothing about them:\n\n- With `\"!packages/@(skip)\"` in `workspaces`, the excluded package stays in\n  the list.\n- With `\"packages/!(skip)\"`, no package is found.\n\nBoth give the result of 0.17 again. The same matcher serves `ignore` and the\nbuild outputs, so they are fixed too.\n\nChecks:\n- Regression tests for both cases, which fail on 0.18.0.\n- 204,000 random workspace lists give the same packages as the scanner of\n  0.17. 1.02 million pairs of pattern and path with extended groups agree\n  with `Bun.Glob`.\n- 522 sisyphus tests pass.",
+      "hash": "cf57951",
+      "message": "read extended groups in glob patterns (#253)",
+      "packages": [
+        "@r5n/sisyphus"
+      ],
+      "scope": "sisyphus",
+      "subject": "fix(sisyphus): read extended groups in glob patterns (#253)",
+      "type": "fix"
+    },
+    {
+      "body": "The native binaries of atlas, sisyphus and hydra compile in parts of Blood's\nlibrary, which includes Unicode tables and code derived from other projects.\nTheir licences ask for a notice, and the packages shipped none.\n\n- Every platform package now holds `BLOOD_NOTICES.md` (30 KB): the licence\n  of Blood, its third-party notices and the Unicode licence.\n- `tools/blood/notices.sh` writes that file from the toolchain that\n  `workspace.blood` pins. The `Blood` job runs it with `--check`, so a new\n  toolchain cannot ship old notices.\n- `tools/blood/pack.sh` also takes a `notices` setting for a CLI that\n  compiles in C sources of others. Argus will use it.\n\nChecked locally: the three release binaries build within their budgets, and\nthe dry-run packs list the new file.",
+      "hash": "3db7812",
+      "message": "ship the licences of the Blood library with every binary (#251)",
+      "packages": [
+        "@r5n/atlas",
+        "@r5n/hydra",
+        "@r5n/sisyphus",
+        "@r5n/tools"
+      ],
+      "subject": "fix: ship the licences of the Blood library with every binary (#251)",
+      "type": "fix"
+    },
+    {
+      "body": "`npm publish` now answers 202 and npm shows the version some minutes later.\nThe script deprecated the placeholder at once, got a 404 and ended with an\nerror, although the name was reserved.\n\nIt now asks `npm view` every two seconds, for five minutes at most, and then\ndeprecates. If npm still does not show the version, it says so and prints\nthe settings; a second run only deprecates, as before.\n\nIt also prints the `npm trust github …` command (npm 11.15 or later), which\nsets the trusted publisher without the website. That is how the nine new\nnames were set up.\n\nA regression test hides the version from the first two views; without the\nwait it fails with the same E404.",
+      "hash": "0aca712",
+      "message": "wait until npm shows a placeholder before deprecating it (#249)",
+      "packages": [
+        "@r5n/tools"
+      ],
+      "scope": "tools",
+      "subject": "fix(tools): wait until npm shows a placeholder before deprecating it (#249)",
+      "type": "fix"
+    }
+  ],
+  "dependency": [
+    "@r5n/argus",
+    "@r5n/ariadne",
+    "@r5n/cli-core"
+  ],
+  "id": "0002-9b0fc7b7",
+  "message": "Bug fixes",
+  "patch": [
+    "@r5n/sisyphus",
+    "@r5n/atlas",
+    "@r5n/hydra",
+    "@r5n/tools"
+  ]
+}

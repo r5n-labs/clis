@@ -5,7 +5,7 @@
 #   sh argus/scripts/character-classes.sh <checkout>
 #
 # <checkout> is a checkout of a commit that still has packages/argus, such as the tag
-# @r5n/argus@0.7.5, with its dependencies installed. With Zig installed, the headers are also
+# @r5n/argus@0.7.6, with its dependencies installed. With Zig installed, the headers are also
 # checked against those of glibc, which Zig brings along.
 set -eu
 

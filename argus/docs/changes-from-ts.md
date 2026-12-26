@@ -1,6 +1,6 @@
 # Changes from the TypeScript Argus
 
-The Blood Argus keeps the features, file formats, `_tag`s and messages of the TypeScript one, `@r5n/argus` up to 0.7.5. This file lists every deliberate difference and why. A difference that is not listed here is a bug. What it means for someone who updates is in [upgrading](upgrading.md).
+The Blood Argus keeps the features, file formats, `_tag`s and messages of the TypeScript one, `@r5n/argus` up to 0.7.6. This file lists every deliberate difference and why. A difference that is not listed here is a bug. What it means for someone who updates is in [upgrading](upgrading.md).
 
 ## Release
 
