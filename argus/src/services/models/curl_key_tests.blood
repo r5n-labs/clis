@@ -1,0 +1,119 @@
+namespace argus
+
+/// Puts a stand-in `curl` into `home` that writes down its arguments, those of the shell that
+/// started it, its environment, its settings and the body, and then runs `script`.
+priv fn stand_in_curl(home: str, script: str) -> Vec<str> needs { std.sys.Fs, std.sys.Env, FileMode } fails { std.sys.IoError } {
+    let bin = std.path.join(home, "stand-in")
+    let path = std.path.join(bin, "curl")
+    put(path, "#!/bin/sh\nprintf '%s\\n' \"$$@\" > '$home/arguments'\nps -o args= -p $$PPID > '$home/shell'\nenv > '$home/environment'\ncat > '$home/settings'\ncat <&3 > '$home/body'\n$script\n")?
+    change_mode(path, 0o755)?
+    ["PATH=$bin:${std.sys.Env.var("PATH") ?? ""}", "HOME=$home", "TMPDIR=$home/tmp", "TYPESAFE_API_KEY=$MADE_UP_KEY", "CLOUDFLARE_API_TOKEN=$MADE_UP_KEY", "NOTE=$MADE_UP_KEY", "SSL_CERT_FILE=/certificates", "https_proxy=http://proxy.example"]
+}
+
+/// The files below `dir` whose names or bytes hold `text`.
+priv fn files_with(dir: str, text: str) -> Vec<str> needs { std.sys.Fs } fails { std.sys.IoError } {
+    let out: Vec<str> = []
+    for name in names_in(dir)? {
+        let path = std.path.join(dir, name)
+        if std.sys.Fs.stat(path)?.kind is .Dir {
+            for inner in files_with(path, text)? { out.push(inner.clone()) }
+        } else if name.contains(text) || std.text.from_utf8_lossy(std.sys.Fs.read(path)?).contains(text) {
+            out.push(path)
+        }
+    }
+    out
+}
+
+/// What a command says when the one request of `plan` fails with the made-up key.
+priv fn failure_with_key(plan: ReviewPlan) -> str needs { ModelWire, std.sys.Clock } fails { Invalid } {
+    let client = endpoint_model_client(resolve_model(plan.model)?, MADE_UP_KEY, "https://llm.example.com/v1")?
+    client.retries = 0
+    let calls = open_calls(client)
+    defer end_calls(move calls)
+    ask_model(mut calls, 0, plan, single_batches(plan)[0])?
+    match next_call_event(mut calls) {
+        .Some(.Failed { failure, .. }) => "${failure.tag} ${failure.message} ${failure.hint} ${std.text.join(failure.causes, " ")}",
+        _ => "",
+    }
+}
+
+test "models: the key is on the standard input of curl and nowhere else" {
+    provide { std.sys.Host, FileMode.Live } {
+        let dir = std.r#test.TempDir.with_prefix("argus-key-")?
+        defer dir.close()?
+        std.sys.Fs.make_dir_all(std.path.join(dir.path(), "tmp"))?
+        let settings_file = std.path.join(dir.path(), "settings")
+        let plan = numbered_plan("jev-1.13.0", ["the source"])
+        let cases: [(str, str); 5] = [
+            ("printf 'HTTP/1.1 401 ' ; cat '$settings_file'; printf '\\r\\n\\r\\n'", "RequestFailure TypeSafe HTTP 401 Check TYPESAFE_API_KEY; rerunning with the same credentials cannot succeed. $SAVED_WORK "),
+            ("printf 'HTTP/1.1 200 OK\\r\\n\\r\\n'; cat '$settings_file'", "RequestFailure TypeSafe returned an invalid response $SAVED_WORK Rerun to resume. The answer is not JSON"),
+            ("cat '$settings_file' >&2; exit 7", "RequestFailure TypeSafe request failed or timed out $SAVED_WORK Rerun to resume. No connection could be made"),
+            ("cat '$settings_file'; exit 99", "RequestFailure TypeSafe request failed or timed out $SAVED_WORK Rerun to resume. curl ended with the exit code 99"),
+            ("kill -9 $$$$", "RequestFailure TypeSafe request failed or timed out $SAVED_WORK Rerun to resume. curl ended with the exit code 137"),
+        ]
+        for (script, line) in cases {
+            let vars = stand_in_curl(dir.path(), script)?
+            provide { Child.Fixed(vars), ModelWire.Live } { assert failure_with_key(plan)? == line }
+            let settings = std.sys.Fs.read_text(settings_file)?
+            assert settings.contains(curl_quoted("Authorization: Bearer $MADE_UP_KEY"))
+            assert settings.contains("proxy = \"http://proxy.example\"")
+            assert std.sys.Fs.read_text(std.path.join(dir.path(), "body"))? == payload_text(plan, single_batches(plan)[0])?
+            assert std.sys.Fs.read_text(std.path.join(dir.path(), "arguments"))? == "--disable\n--config\n-\n"
+            assert std.sys.Fs.read_text(std.path.join(dir.path(), "shell"))?.contains("--disable --config -")
+            for variable in std.sys.Fs.read_text(std.path.join(dir.path(), "environment"))?.split("\n") {
+                let name = variable.split("=")[0].clone()
+                assert name.is_empty() || has_text(["PATH", "HOME", "TMPDIR", "SSL_CERT_FILE", "PWD", "SHLVL", "_", "OLDPWD"], name)
+            }
+            std.sys.Fs.remove(settings_file)?
+            assert files_with(dir.path(), "made-up")? == Vec.new<str>()
+        }
+    }
+}
+
+test "models: git is not given the keys for models" {
+    provide { std.sys.Host, FileMode.Live } {
+        let dir = std.r#test.TempDir.with_prefix("argus-key-")?
+        defer dir.close()?
+        let vars = stand_in_git(dir.path(), "env")?
+        for name in KEY_VARIABLES { vars.push("$name=$MADE_UP_KEY") }
+        vars.push("CLEF_API_URL=https://llm.example.com")
+        provide { Child.Fixed(vars) } {
+            let seen = git_text(dir.path(), ["status"], changes_failure())?
+            assert seen.contains("CLEF_API_URL=https://llm.example.com")
+            assert !seen.contains("made-up")
+            for name in KEY_VARIABLES { assert !seen.contains(name) }
+        }
+    }
+}
+
+test "models: a request without curl, and a key that no header can carry, fail like any other" {
+    provide { std.sys.Host } {
+        let dir = std.r#test.TempDir.with_prefix("argus-key-")?
+        defer dir.close()?
+        provide { Child.Fixed(["PATH=${dir.path()}"]), ModelWire.Live } {
+            let call = ModelWire.send(loopback_request(1, "{}"))
+            defer ModelWire.hang_up(move call)
+            assert result_line(ended(mut call)) == "unanswered: curl is not on PATH"
+            for key in ["é", "a\u{1}", "a\u{7f}"] {
+                let request = loopback_request(1, "{}")
+                request.key = key.clone()
+                let odd = ModelWire.send(request)
+                defer ModelWire.hang_up(move odd)
+                assert result_line(ended(mut odd)) == "unanswered: The API key holds a character that no HTTP header can carry"
+            }
+        }
+    }
+}
+
+test "models: an answer without end is cut off" {
+    provide { std.sys.Host, FileMode.Live } {
+        let dir = std.r#test.TempDir.with_prefix("argus-key-")?
+        defer dir.close()?
+        let vars = stand_in_curl(dir.path(), "printf 'HTTP/1.1 200 OK\\r\\n\\r\\n'; exec cat /dev/zero")?
+        provide { Child.Fixed(vars), ModelWire.Live } {
+            let call = ModelWire.send(loopback_request(1, "{}"))
+            defer ModelWire.hang_up(move call)
+            assert result_line(ended(mut call)) == "cut off: The answer is larger than $MAX_ANSWER_BYTES bytes"
+        }
+    }
+}
