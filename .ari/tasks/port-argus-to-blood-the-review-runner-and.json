@@ -3,7 +3,141 @@
   "attempts": 0,
   "base": "5efddf43cfbfb9bf94ffaac50584fa4b8d268813",
   "contractHash": "ef2aae28ac19f53cb41e90358c5c5346178ec038330128952e6857eebd2c0ecc",
-  "evidence": [],
+  "evidence": [
+    {
+      "at": "2026-12-26T13:25:29.705Z",
+      "gates": [
+        {
+          "checks": [],
+          "details": [],
+          "gate": "criteria",
+          "ok": true,
+          "summary": "8 criteria bound to existing checks"
+        },
+        {
+          "checks": [
+            {
+              "command": "~/.blood/bin/blood check && ~/.blood/bin/blood lint",
+              "durationMs": 97,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "blood",
+              "ok": true,
+              "outputSha256": "cf5f7af56b1518784fd558f2590a5116bb10ba155c477f5245eb4365abc6b95b",
+              "outputTail": "ok: check\nok: 0 lint findings",
+              "timedOut": false
+            },
+            {
+              "command": "sh argus/scripts/test.sh -k runner:",
+              "durationMs": 13065,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "runner",
+              "ok": true,
+              "outputSha256": "66db853c2eaa12876ca50f72608a834f052a240625d8b00c987ad6b3d86f68bf",
+              "outputTail": "ok: built argus.main -> .build/argus\nok: built argus.lock_racer.main -> .build/lock-racer\nok: built argus.signal_runner.main -> .build/signal-runner\nok listed=0 picked=15 executed=12 passed=15 failed=0 skipped=0 refused=0 cached=3",
+              "timedOut": false
+            },
+            {
+              "command": "sh argus/scripts/test.sh -k signals:",
+              "durationMs": 6658,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "signals",
+              "ok": true,
+              "outputSha256": "fc07cda129671b6d5189d24066f715845aaf6a4f647026c79b090d2b7a474867",
+              "outputTail": "ok: built argus.main -> .build/argus\nok: built argus.lock_racer.main -> .build/lock-racer\nok: built argus.signal_runner.main -> .build/signal-runner\nok listed=0 picked=5 executed=5 passed=5 failed=0 skipped=0 refused=0",
+              "timedOut": false
+            },
+            {
+              "command": "for name in runner-batches runner-receipts runner-runs runner-sessions runner-progress; do test -s argus/fixtures/typescript/$name.txt || exit 1; done; ! grep -rn 'packages/argus' argus/src --include=*_tests.blood",
+              "durationMs": 23,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "recordings",
+              "ok": true,
+              "outputSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "outputTail": "",
+              "timedOut": false
+            },
+            {
+              "command": "sh argus/scripts/test.sh",
+              "durationMs": 103648,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "all",
+              "ok": true,
+              "outputSha256": "2ba22a7bd4ceb4b4365a56957628455425a5708bb6a70ec68ecc8d8f80464053",
+              "outputTail": "ok: built argus.main -> .build/argus\nok: built argus.lock_racer.main -> .build/lock-racer\nok: built argus.signal_runner.main -> .build/signal-runner\nok listed=0 picked=124 executed=105 passed=124 failed=0 skipped=0 refused=0 cached=19",
+              "timedOut": false
+            },
+            {
+              "command": "grep -q '## Review runs' argus/AGENTS.md && ! grep -q 'For the model-runner slice' argus/AGENTS.md && ! grep -q 'Not finished yet: the cache lock' argus/docs/changes-from-ts.md",
+              "durationMs": 17,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "guides",
+              "ok": true,
+              "outputSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "outputTail": "",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "checks",
+          "ok": true,
+          "summary": "6 of 6 checks passed"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun run lint:size",
+              "durationMs": 211,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[0]",
+              "ok": true,
+              "outputSha256": "4f74d29340370a8ff2c67fe7866760f6c6260faf662ff34e19b25809a781a771",
+              "outputTail": "$ bun tools/scripts/check-file-size.ts\nChecked 1234 tracked TypeScript files; none exceeds 1000 lines.",
+              "timedOut": false
+            },
+            {
+              "command": "bun biome check",
+              "durationMs": 1515,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[1]",
+              "ok": true,
+              "outputSha256": "08f33e821451f35a6e677a1c0772dab4e3d476c5dad0a2ac047d135c72b73a53",
+              "outputTail": "Checked 1350 files in 1276ms. No fixes applied.",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "invariants",
+          "ok": true,
+          "summary": "2 of 2 invariants passed"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "46 changed files inside the scope"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "locked",
+          "ok": true,
+          "summary": "1680 locked files unchanged"
+        }
+      ],
+      "stage": "implement",
+      "testHashes": {},
+      "treeHash": "d3c72fec780dc995c5715a33ae90ef2921543f66"
+    }
+  ],
   "gatesHash": "bccc826a58c1f285945f56c5fde19a0c37d564ad948a69e30145b61dbbf58918",
   "history": [
     {
@@ -26,10 +160,22 @@
       "detail": "5efddf43cfbfb9bf94ffaac50584fa4b8d268813",
       "stage": null,
       "type": "started"
+    },
+    {
+      "at": "2026-12-26T13:25:29.705Z",
+      "by": null,
+      "detail": null,
+      "stage": "implement",
+      "type": "done"
     }
   ],
   "id": "port-argus-to-blood-the-review-runner-and",
-  "journalStats": null,
+  "journalStats": {
+    "check": 1,
+    "done": 1,
+    "failedAttempts": 0,
+    "foldedDigest": 247179577866230
+  },
   "knowledgeUsed": [],
   "lastFailure": null,
   "lockHashes": {
@@ -1718,5 +1864,5 @@
   "question": null,
   "stage": 0,
   "stageTestHashes": {},
-  "status": "active"
+  "status": "done"
 }
