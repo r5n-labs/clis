@@ -294,13 +294,14 @@ priv fn with_masked_times(text: str) -> str {
     with_masked_values(out, "durationMs", "<ms>")
 }
 
-/// `text` with `shown` for the number or the hash that follows each `name`.
+/// `text` with `shown` for the number or the hash that follows each `name`. A text that was masked
+/// before stays as it is.
 priv fn with_masked_values(text: str, name: str, shown: str) -> str {
     let pieces = text.split(name)
     let out = pieces[0].clone()
     for piece in pieces[1..] {
         let from: u64 = 0
-        while from < piece.len() && !is_hex_digit(piece.byte(from)) { from += 1 }
+        while from < piece.len() && !is_hex_digit(piece.byte(from)) && piece.byte(from) != '<' { from += 1 }
         let to = from
         while to < piece.len() && is_hex_digit(piece.byte(to)) { to += 1 }
         out.push("$name${piece[..from]}${if to > from { shown } else { "" }}${piece[to..]}")
