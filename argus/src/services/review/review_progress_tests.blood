@@ -26,6 +26,8 @@ priv layer UnreadStderr: std.sys.Stdio needs { std.sys.Stdio } {
 priv struct ShownRun {
     tty: bool = true
     columns: u16 = 80
+    /// Whether the terminal says how wide it is, even when that is 0.
+    sized: bool = true
     total: u64 = 4
     updates: Vec<RunUpdate>
     stopped: bool = false
@@ -82,6 +84,7 @@ test "runner: progress is drawn on a terminal and told elsewhere as in TypeScrip
         for columns in [0u16, 1u16, 20u16, 30u16, 34u16, 35u16, 36u16, 37u16, 45u16, 59u16, 60u16, 200u16] {
             shown.push(ShownRun { columns, total: 4805, updates: [saved_update(48, 4805), saved_update(4804, 4805)] })
         }
+        shown.push(ShownRun { columns: 0, sized: false, total: 4805, updates: [saved_update(48, 4805)] })
         let all: Vec<RunUpdate> = []
         for i in 0u64..101u64 { all.push(saved_update(i, 100)) }
         for i in 0u64..30u64 { all.push(saved_update(i, 29)) }
@@ -90,7 +93,7 @@ test "runner: progress is drawn on a terminal and told elsewhere as in TypeScrip
         let lines: Vec<str> = []
         for s in shown {
             input.push(shown_run_json(s))
-            provide { std.sys.Stdio.Capture, SizedTty(if s.columns == 0 { .None } else { .Some(s.columns) }) } { lines.push(js_string(shown_text(s)?)) }
+            provide { std.sys.Stdio.Capture, SizedTty(if s.sized { .Some(s.columns) } else { .None }) } { lines.push(js_string(shown_text(s)?)) }
         }
         let expected = answer(mut r, "displays", dir.path(), "runner-progress", [input_file(dir.path(), json_items(input))?])?
         assert_same("progress", expected, std.text.join(lines, "\n"))

@@ -190,7 +190,7 @@ priv fn random_cases(seed: u64, count: u64, session: bool) -> Vec<Vec<RunCase>> 
         for steps in first.answers { second.answers.push([steps[2].clone()]) }
         out.push([first, second])
     }
-    out.push([failing_run()?])
+    out.push([if session { capped_session()? } else { failing_run()? }])
     out
 }
 
@@ -228,6 +228,17 @@ test "runner: random runs and sessions send, save, resume, follow up and fail as
 priv fn failing_run() -> RunCase fails { Invalid } {
     let answers: Vec<Vec<WireStep>> = [[status_step(900.0, 400)], [status_step(500.0, 404)], [status_step(100.0, 422)], [status_step(300.0, 401)], [good_step(1.0)]]
     RunCase { plan: numbered_plan("jev-1.13.0", ["s0", "s1", "s2", "s3", "s4"]), follow_ups: [.None, .None, .None, .None, .None], config: limited_config(100, AMPLE_BYTES)?, width: 4, answers }
+}
+
+/// Three questions that all lead to a follow-up question, of which a limit of four requests leaves one.
+priv fn capped_session() -> RunCase fails { Invalid } {
+    let plan = numbered_plan("jev-1.13.0", ["s0", "s1", "s2", "s3", "s4", "s5"])
+    let follow_ups: Vec<Option<FollowUp>> = []
+    for i in 0u64..3u64 { follow_ups.push(.Some(FollowUp { context: 3 + i, input_hash: checksum(std.bytes.of_str("follow-up $i")) })) }
+    plan.items = plan.items.filter { item => item.context < 3 }
+    let answers: Vec<Vec<WireStep>> = []
+    for i in 0u64..6u64 { answers.push([WireStep { ms: 100.0, result: .Answered { status: 200, retry_after: .None, body: chosen_body(1, if i < 3 { "b" } else { "a" }) } }]) }
+    RunCase { plan, follow_ups, config: limited_config(100, AMPLE_BYTES)?, width: 2, quota: .Some(BatchQuota { requests: 4, follow_ups: 10 }), answers }
 }
 
 /// How many questions `plan` asks about its first context.
