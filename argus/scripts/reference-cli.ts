@@ -186,3 +186,5 @@ export const cliQueries: Record<string, Query> = {
     return lines.join("\n");
   },
 };
+
+export { shown, variables };

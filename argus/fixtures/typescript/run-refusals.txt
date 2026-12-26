@@ -1,0 +1,507 @@
+=== requests
+$ argus ["run"]
+exit 1
+err:
+Set TYPESAFE_API_KEY to a valid API key
+$ argus ["run","--dry-run"]
+exit 0
+out:
+4 files · 4 targets · 4 checks
+0 checked · 4 pending · 0 blocked · 4 requests needed · 0 flagged
+# .argus
+- .argus/cache/ 700
+- .argus/config.json 644 "{\"version\":1,\"root\":\"..\",\"include\":[\"**/*.{ts,gd}\"],\"questions\":{\"methods\":[{\"id\":\"naming\",\"type\":\"choice\",\"instructions\":\"Check naming\",\"criteria\":{\"fine\":\"Fine\",\"wrong\":\"Wrong\",\"insufficient_context\":\"Missing\"},\"flag\":[\"wrong\"],\"context\":\"class\"}]}}"
+$ argus ["run"]
+exit 1
+err:
+TYPESAFE_API_URL must use https unless it targets localhost, 127.0.0.0/8 or ::1
+Set TYPESAFE_API_URL to an https URL such as https://typesafe.example/v1/systemone, or unset it to use the default endpoint
+$ argus ["run","--dry-run"]
+exit 1
+err:
+TYPESAFE_API_URL must use https unless it targets localhost, 127.0.0.0/8 or ::1
+Set TYPESAFE_API_URL to an https URL such as https://typesafe.example/v1/systemone, or unset it to use the default endpoint
+$ argus ["run","--concurrency","1"]
+exit 1
+err:
+Reviewing 4 requests with jev-1.13.0…
+Stopped after saving 0/4 requests
+TypeSafe HTTP 400
+Completed evaluations are saved. No invalid answers were marked as checked. Rerun to resume.
+asked POST http://127.0.0.1:4010/v1/review Bearer fixture-key application/json 856f9f5380abcf1a
+$ argus ["run","--concurrency","1"]
+exit 1
+err:
+Reviewing 4 requests with jev-1.13.0…
+Stopped after saving 0/4 requests
+TypeSafe HTTP 401
+Check TYPESAFE_API_KEY; rerunning with the same credentials cannot succeed. Completed evaluations are saved. No invalid answers were marked as checked.
+asked POST http://127.0.0.1:4010/v1/review Bearer fixture-key application/json 856f9f5380abcf1a
+$ argus ["run","--concurrency","1"]
+exit 1
+err:
+Reviewing 4 requests with jev-1.13.0…
+Stopped after saving 0/4 requests
+TypeSafe HTTP 404
+Completed evaluations are saved. No invalid answers were marked as checked. Rerun to resume.
+asked POST http://127.0.0.1:4010/v1/review Bearer fixture-key application/json 856f9f5380abcf1a
+$ argus ["run","--concurrency","1","--retries","0"]
+exit 1
+err:
+Reviewing 4 requests with jev-1.13.0…
+Stopped after saving 0/4 requests
+TypeSafe HTTP 503
+Completed evaluations are saved. No invalid answers were marked as checked. Rerun to resume.
+asked POST http://127.0.0.1:4010/v1/review Bearer fixture-key application/json 856f9f5380abcf1a
+# .argus
+- .argus/cache/ 700
+- .argus/cache/requests/ 700
+- .argus/cache/requests/<id>.json 600 "{\n  \"requestId\": \"<id>\",\n  \"status\": \"pending\",\n  \"startedAt\": \"<time>\"\n}\n"
+- .argus/config.json 644 "{\"version\":1,\"root\":\"..\",\"include\":[\"**/*.{ts,gd}\"],\"questions\":{\"methods\":[{\"id\":\"naming\",\"type\":\"choice\",\"instructions\":\"Check naming\",\"criteria\":{\"fine\":\"Fine\",\"wrong\":\"Wrong\",\"insufficient_context\":\"Missing\"},\"flag\":[\"wrong\"],\"context\":\"class\"}]}}"
+$ argus ["run","--json"]
+exit 1
+out:
+{
+  "error": {
+    "_tag": "Exit",
+    "message": "Set TYPESAFE_API_KEY to a valid API key",
+    "exitCode": 1,
+    "causes": []
+  }
+}
+
+err:
+Set TYPESAFE_API_KEY to a valid API key
+$ argus ["run","--dry-run","--json"]
+exit 0
+out:
+{
+  "formatVersion": 2,
+  "snapshotId": null,
+  "verificationSummary": {
+    "confirmed": 0,
+    "deferred": 0,
+    "falsePositives": 0,
+    "uncertain": 0,
+    "total": 0,
+    "acceptanceRate": null
+  },
+  "root": "<dir>",
+  "model": "jev-1.13.0",
+  "generatedAt": "<time>",
+  "summary": {
+    "files": 4,
+    "targets": 4,
+    "questions": 4,
+    "checked": 0,
+    "pending": 4,
+    "blocked": 0,
+    "flagged": 0,
+    "requests": 4
+  },
+  "skipped": [],
+  "results": [
+    {
+      "reviewId": "<review>",
+      "definitionId": "<id>",
+      "verification": null,
+      "path": "counter.ts",
+      "line": 2,
+      "target": "counter.ts.value",
+      "group": "methods",
+      "question": "naming",
+      "inputHash": "<id>",
+      "questionHash": "<id>",
+      "contextId": "<id>",
+      "status": "pending",
+      "reason": null,
+      "flagged": false,
+      "concernProbability": 0,
+      "selectionReason": null,
+      "evaluation": null,
+      "initialEvaluation": null,
+      "contextReview": {
+        "expanded": false,
+        "note": null,
+        "notes": [],
+        "unresolvedCount": 0
+      }
+    },
+    {
+      "reviewId": "<review>",
+      "definitionId": "<id>",
+      "verification": null,
+      "path": "game/player.gd",
+      "line": 1,
+      "target": "player.walk",
+      "group": "methods",
+      "question": "naming",
+      "inputHash": "<id>",
+      "questionHash": "<id>",
+      "contextId": "<id>",
+      "status": "pending",
+      "reason": null,
+      "flagged": false,
+      "concernProbability": 0,
+      "selectionReason": null,
+      "evaluation": null,
+      "initialEvaluation": null,
+      "contextReview": {
+        "expanded": false,
+        "note": null,
+        "notes": [],
+        "unresolvedCount": 0
+      }
+    },
+    {
+      "reviewId": "<review>",
+      "definitionId": "<id>",
+      "verification": null,
+      "path": "other.ts",
+      "line": 1,
+      "target": "other.ts.other",
+      "group": "methods",
+      "question": "naming",
+      "inputHash": "<id>",
+      "questionHash": "<id>",
+      "contextId": "<id>",
+      "status": "pending",
+      "reason": null,
+      "flagged": false,
+      "concernProbability": 0,
+      "selectionReason": null,
+      "evaluation": null,
+      "initialEvaluation": null,
+      "contextReview": {
+        "expanded": false,
+        "note": null,
+        "notes": [],
+        "unresolvedCount": 0
+      }
+    },
+    {
+      "reviewId": "<review>",
+      "definitionId": "<id>",
+      "verification": null,
+      "path": "owner.ts",
+      "line": 2,
+      "target": "owner.ts.answer",
+      "group": "methods",
+      "question": "naming",
+      "inputHash": "<id>",
+      "questionHash": "<id>",
+      "contextId": "<id>",
+      "status": "pending",
+      "reason": null,
+      "flagged": false,
+      "concernProbability": 0,
+      "selectionReason": null,
+      "evaluation": null,
+      "initialEvaluation": null,
+      "contextReview": {
+        "expanded": false,
+        "note": null,
+        "notes": [],
+        "unresolvedCount": 1
+      }
+    }
+  ]
+}
+
+# .argus
+- .argus/cache/ 700
+- .argus/cache/requests/ 700
+- .argus/cache/requests/<id>.json 600 "{\n  \"requestId\": \"<id>\",\n  \"status\": \"pending\",\n  \"startedAt\": \"<time>\"\n}\n"
+- .argus/config.json 644 "{\"version\":1,\"root\":\"..\",\"include\":[\"**/*.{ts,gd}\"],\"questions\":{\"methods\":[{\"id\":\"naming\",\"type\":\"choice\",\"instructions\":\"Check naming\",\"criteria\":{\"fine\":\"Fine\",\"wrong\":\"Wrong\",\"insufficient_context\":\"Missing\"},\"flag\":[\"wrong\"],\"context\":\"class\"}]}}"
+$ argus ["run","--json"]
+exit 1
+out:
+{
+  "error": {
+    "_tag": "InvalidApiUrl",
+    "message": "TYPESAFE_API_URL must use https unless it targets localhost, 127.0.0.0/8 or ::1",
+    "hint": "Set TYPESAFE_API_URL to an https URL such as https://typesafe.example/v1/systemone, or unset it to use the default endpoint",
+    "exitCode": 1,
+    "causes": []
+  }
+}
+
+err:
+TYPESAFE_API_URL must use https unless it targets localhost, 127.0.0.0/8 or ::1
+Set TYPESAFE_API_URL to an https URL such as https://typesafe.example/v1/systemone, or unset it to use the default endpoint
+$ argus ["run","--dry-run","--json"]
+exit 1
+out:
+{
+  "error": {
+    "_tag": "InvalidApiUrl",
+    "message": "TYPESAFE_API_URL must use https unless it targets localhost, 127.0.0.0/8 or ::1",
+    "hint": "Set TYPESAFE_API_URL to an https URL such as https://typesafe.example/v1/systemone, or unset it to use the default endpoint",
+    "exitCode": 1,
+    "causes": []
+  }
+}
+
+err:
+TYPESAFE_API_URL must use https unless it targets localhost, 127.0.0.0/8 or ::1
+Set TYPESAFE_API_URL to an https URL such as https://typesafe.example/v1/systemone, or unset it to use the default endpoint
+$ argus ["run","--concurrency","1","--json"]
+exit 1
+out:
+{
+  "error": {
+    "_tag": "RequestFailure",
+    "message": "TypeSafe HTTP 400",
+    "hint": "Completed evaluations are saved. No invalid answers were marked as checked. Rerun to resume.",
+    "exitCode": 1,
+    "causes": []
+  }
+}
+
+err:
+Reviewing 4 requests with jev-1.13.0…
+Stopped after saving 0/4 requests
+TypeSafe HTTP 400
+Completed evaluations are saved. No invalid answers were marked as checked. Rerun to resume.
+asked POST http://127.0.0.1:4010/v1/review Bearer fixture-key application/json 856f9f5380abcf1a
+$ argus ["run","--concurrency","1","--json"]
+exit 1
+out:
+{
+  "error": {
+    "_tag": "RequestFailure",
+    "message": "TypeSafe HTTP 401",
+    "hint": "Check TYPESAFE_API_KEY; rerunning with the same credentials cannot succeed. Completed evaluations are saved. No invalid answers were marked as checked.",
+    "exitCode": 1,
+    "causes": []
+  }
+}
+
+err:
+Reviewing 4 requests with jev-1.13.0…
+Stopped after saving 0/4 requests
+TypeSafe HTTP 401
+Check TYPESAFE_API_KEY; rerunning with the same credentials cannot succeed. Completed evaluations are saved. No invalid answers were marked as checked.
+asked POST http://127.0.0.1:4010/v1/review Bearer fixture-key application/json 856f9f5380abcf1a
+$ argus ["run","--concurrency","1","--json"]
+exit 1
+out:
+{
+  "error": {
+    "_tag": "RequestFailure",
+    "message": "TypeSafe HTTP 404",
+    "hint": "Completed evaluations are saved. No invalid answers were marked as checked. Rerun to resume.",
+    "exitCode": 1,
+    "causes": []
+  }
+}
+
+err:
+Reviewing 4 requests with jev-1.13.0…
+Stopped after saving 0/4 requests
+TypeSafe HTTP 404
+Completed evaluations are saved. No invalid answers were marked as checked. Rerun to resume.
+asked POST http://127.0.0.1:4010/v1/review Bearer fixture-key application/json 856f9f5380abcf1a
+$ argus ["run","--concurrency","1","--retries","0","--json"]
+exit 1
+out:
+{
+  "error": {
+    "_tag": "RequestFailure",
+    "message": "TypeSafe HTTP 503",
+    "hint": "Completed evaluations are saved. No invalid answers were marked as checked. Rerun to resume.",
+    "exitCode": 1,
+    "causes": []
+  }
+}
+
+err:
+Reviewing 4 requests with jev-1.13.0…
+Stopped after saving 0/4 requests
+TypeSafe HTTP 503
+Completed evaluations are saved. No invalid answers were marked as checked. Rerun to resume.
+asked POST http://127.0.0.1:4010/v1/review Bearer fixture-key application/json 856f9f5380abcf1a
+# .argus
+- .argus/cache/ 700
+- .argus/cache/requests/ 700
+- .argus/cache/requests/<id>.json 600 "{\n  \"requestId\": \"<id>\",\n  \"status\": \"pending\",\n  \"startedAt\": \"<time>\"\n}\n"
+- .argus/config.json 644 "{\"version\":1,\"root\":\"..\",\"include\":[\"**/*.{ts,gd}\"],\"questions\":{\"methods\":[{\"id\":\"naming\",\"type\":\"choice\",\"instructions\":\"Check naming\",\"criteria\":{\"fine\":\"Fine\",\"wrong\":\"Wrong\",\"insufficient_context\":\"Missing\"},\"flag\":[\"wrong\"],\"context\":\"class\"}]}}"
+$ argus ["run","--concurrency","1","--retries","1"]
+exit 0
+out:
+4 files · 4 targets · 4 checks
+4 checked · 0 pending · 0 blocked · 0 requests needed · 0 flagged
+0 review candidates (unchanged settled verdicts excluded)
+Report: <dir>/.argus/reports/<time>.json
+Review queue: argus report create --config <dir>/.argus/config.json
+err:
+Reviewing 4 requests with jev-1.13.0…
+TypeSafe HTTP 429; retry 1/1 in at least 1s…
+Saved 4/4 requests
+asked POST http://127.0.0.1:4010/v1/review Bearer fixture-key application/json 1050b3c2760c7679
+asked POST http://127.0.0.1:4010/v1/review Bearer fixture-key application/json 54e176968d82fbb7
+asked POST http://127.0.0.1:4010/v1/review Bearer fixture-key application/json 856f9f5380abcf1a
+asked POST http://127.0.0.1:4010/v1/review Bearer fixture-key application/json 856f9f5380abcf1a
+asked POST http://127.0.0.1:4010/v1/review Bearer fixture-key application/json eb63681155ec0ed6
+# .argus
+- .argus/cache/ 700
+- .argus/cache/evaluations/ 700
+- .argus/cache/evaluations/<id>/ 700
+- .argus/cache/evaluations/<id>/ 700
+- .argus/cache/evaluations/<id>/ 700
+- .argus/cache/evaluations/<id>/ 700
+- .argus/cache/evaluations/<id>/<id>.json 600 "{\n  \"version\": 1,\n  \"inputHash\": \"<id>\",\n  \"questionHash\": \"<id>\",\n  \"targetId\": \"methods:counter.ts:function:counter.ts.value\",\n  \"questionId\": \"naming\",\n  \"answer\": {\n    \"type\": \"choice\",\n    \"choice\": \"fine\",\n    \"confidence\": 1,\n    \"probabilities\": {\n      \"fine\": 1,\n      \"wrong\": 0,\n      \"insufficient_context\": 0\n    }\n  },\n  \"model\": \"jev-1.13.0\",\n  \"evaluatedAt\": \"<time>\",\n  \"requestId\": \"<id>\"\n}\n"
+- .argus/cache/evaluations/<id>/<id>.json 600 "{\n  \"version\": 1,\n  \"inputHash\": \"<id>\",\n  \"questionHash\": \"<id>\",\n  \"targetId\": \"methods:game/player.gd:player.walk\",\n  \"questionId\": \"naming\",\n  \"answer\": {\n    \"type\": \"choice\",\n    \"choice\": \"fine\",\n    \"confidence\": 1,\n    \"probabilities\": {\n      \"fine\": 1,\n      \"wrong\": 0,\n      \"insufficient_context\": 0\n    }\n  },\n  \"model\": \"jev-1.13.0\",\n  \"evaluatedAt\": \"<time>\",\n  \"requestId\": \"<id>\"\n}\n"
+- .argus/cache/evaluations/<id>/<id>.json 600 "{\n  \"version\": 1,\n  \"inputHash\": \"<id>\",\n  \"questionHash\": \"<id>\",\n  \"targetId\": \"methods:other.ts:function:other.ts.other\",\n  \"questionId\": \"naming\",\n  \"answer\": {\n    \"type\": \"choice\",\n    \"choice\": \"fine\",\n    \"confidence\": 1,\n    \"probabilities\": {\n      \"fine\": 1,\n      \"wrong\": 0,\n      \"insufficient_context\": 0\n    }\n  },\n  \"model\": \"jev-1.13.0\",\n  \"evaluatedAt\": \"<time>\",\n  \"requestId\": \"<id>\"\n}\n"
+- .argus/cache/evaluations/<id>/<id>.json 600 "{\n  \"version\": 1,\n  \"inputHash\": \"<id>\",\n  \"questionHash\": \"<id>\",\n  \"targetId\": \"methods:owner.ts:function:owner.ts.answer\",\n  \"questionId\": \"naming\",\n  \"answer\": {\n    \"type\": \"choice\",\n    \"choice\": \"fine\",\n    \"confidence\": 1,\n    \"probabilities\": {\n      \"fine\": 1,\n      \"wrong\": 0,\n      \"insufficient_context\": 0\n    }\n  },\n  \"model\": \"jev-1.13.0\",\n  \"evaluatedAt\": \"<time>\",\n  \"requestId\": \"<id>\"\n}\n"
+- .argus/cache/pending/ 700
+- .argus/cache/requests/ 700
+- .argus/cache/requests/<id>.json 600 "{\n  \"requestId\": \"<id>\",\n  \"status\": \"saved\",\n  \"model\": \"jev-1.13.0\",\n  \"questions\": 1,\n  \"startedAt\": \"<time>\",\n  \"savedAt\": \"<time>\",\n  \"durationMs\": <ms>,\n  \"recovered\": false,\n  \"usage\": {\n    \"input_tokens\": 100,\n    \"output_tokens\": 10\n  }\n}\n"
+- .argus/cache/requests/<id>.json 600 "{\n  \"requestId\": \"<id>\",\n  \"status\": \"saved\",\n  \"model\": \"jev-1.13.0\",\n  \"questions\": 1,\n  \"startedAt\": \"<time>\",\n  \"savedAt\": \"<time>\",\n  \"durationMs\": <ms>,\n  \"recovered\": false,\n  \"usage\": {\n    \"input_tokens\": 100,\n    \"output_tokens\": 10\n  }\n}\n"
+- .argus/cache/requests/<id>.json 600 "{\n  \"requestId\": \"<id>\",\n  \"status\": \"saved\",\n  \"model\": \"jev-1.13.0\",\n  \"questions\": 1,\n  \"startedAt\": \"<time>\",\n  \"savedAt\": \"<time>\",\n  \"durationMs\": <ms>,\n  \"recovered\": false,\n  \"usage\": {\n    \"input_tokens\": 100,\n    \"output_tokens\": 10\n  }\n}\n"
+- .argus/cache/requests/<id>.json 600 "{\n  \"requestId\": \"<id>\",\n  \"status\": \"saved\",\n  \"model\": \"jev-1.13.0\",\n  \"questions\": 1,\n  \"startedAt\": \"<time>\",\n  \"savedAt\": \"<time>\",\n  \"durationMs\": <ms>,\n  \"recovered\": false,\n  \"usage\": {\n    \"input_tokens\": 100,\n    \"output_tokens\": 10\n  }\n}\n"
+- .argus/config.json 644 "{\"version\":1,\"root\":\"..\",\"include\":[\"**/*.{ts,gd}\"],\"questions\":{\"methods\":[{\"id\":\"naming\",\"type\":\"choice\",\"instructions\":\"Check naming\",\"criteria\":{\"fine\":\"Fine\",\"wrong\":\"Wrong\",\"insufficient_context\":\"Missing\"},\"flag\":[\"wrong\"],\"context\":\"class\"}]}}"
+- .argus/reports/ 700
+- .argus/reports/<time>.json 600 "{\"formatVersion\":2,\"snapshotId\":null,\"verificationSummary\":{\"confirmed\":0,\"deferred\":0,\"falsePositives\":0,\"uncertain\":0,\"total\":0,\"acceptanceRate\":null},\"root\":\"<dir>\",\"model\":\"jev-1.13.0\",\"generatedAt\":\"<time>\",\"summary\":{\"files\":4,\"targets\":4,\"questions\":4,\"checked\":4,\"pending\":0,\"blocked\":0,\"flagged\":0,\"requests\":0},\"skipped\":[],\"results\":[{\"reviewId\":\"<review>\",\"definitionId\":\"<id>\",\"verification\":null,\"path\":\"counter.ts\",\"line\":2,\"target\":\"counter.ts.value\",\"group\":\"methods\",\"question\":\"naming\",\"inputHash\":\"<id>\",\"questionHash\":\"<id>\",\"contextId\":\"<id>\",\"status\":\"checked\",\"reason\":null,\"flagged\":false,\"concernProbability\":0,\"selectionReason\":null,\"evaluation\":{\"version\":1,\"inputHash\":\"<id>\",\"questionHash\":\"<id>\",\"targetId\":\"methods:counter.ts:function:counter.ts.value\",\"questionId\":\"naming\",\"answer\":{\"type\":\"choice\",\"choice\":\"fine\",\"confidence\":1,\"probabilities\":{\"fine\":1,\"wrong\":0,\"insufficient_context\":0}},\"model\":\"jev-1.13.0\",\"evaluatedAt\":\"<time>\",\"requestId\":\"<id>\"},\"initialEvaluation\":null,\"contextReview\":{\"expanded\":false,\"note\":null,\"notes\":[],\"unresolvedCount\":0}},{\"reviewId\":\"<review>\",\"definitionId\":\"<id>\",\"verification\":null,\"path\":\"game/player.gd\",\"line\":1,\"target\":\"player.walk\",\"group\":\"methods\",\"question\":\"naming\",\"inputHash\":\"<id>\",\"questionHash\":\"<id>\",\"contextId\":\"<id>\",\"status\":\"checked\",\"reason\":null,\"flagged\":false,\"concernProbability\":0,\"selectionReason\":null,\"evaluation\":{\"version\":1,\"inputHash\":\"<id>\",\"questionHash\":\"<id>\",\"targetId\":\"methods:game/player.gd:player.walk\",\"questionId\":\"naming\",\"answer\":{\"type\":\"choice\",\"choice\":\"fine\",\"confidence\":1,\"probabilities\":{\"fine\":1,\"wrong\":0,\"insufficient_context\":0}},\"model\":\"jev-1.13.0\",\"evaluatedAt\":\"<time>\",\"requestId\":\"<id>\"},\"initialEvaluation\":null,\"contextReview\":{\"expanded\":false,\"note\":null,\"notes\":[],\"unresolvedCount\":0}},{\"reviewId\":\"<review>\",\"definitionId\":\"<id>\",\"verification\":null,\"path\":\"other.ts\",\"line\":1,\"target\":\"other.ts.other\",\"group\":\"methods\",\"question\":\"naming\",\"inputHash\":\"<id>\",\"questionHash\":\"<id>\",\"contextId\":\"<id>\",\"status\":\"checked\",\"reason\":null,\"flagged\":false,\"concernProbability\":0,\"selectionReason\":null,\"evaluation\":{\"version\":1,\"inputHash\":\"<id>\",\"questionHash\":\"<id>\",\"targetId\":\"methods:other.ts:function:other.ts.other\",\"questionId\":\"naming\",\"answer\":{\"type\":\"choice\",\"choice\":\"fine\",\"confidence\":1,\"probabilities\":{\"fine\":1,\"wrong\":0,\"insufficient_context\":0}},\"model\":\"jev-1.13.0\",\"evaluatedAt\":\"<time>\",\"requestId\":\"<id>\"},\"initialEvaluation\":null,\"contextReview\":{\"expanded\":false,\"note\":null,\"notes\":[],\"unresolvedCount\":0}},{\"reviewId\":\"<review>\",\"definitionId\":\"<id>\",\"verification\":null,\"path\":\"owner.ts\",\"line\":2,\"target\":\"owner.ts.answer\",\"group\":\"methods\",\"question\":\"naming\",\"inputHash\":\"<id>\",\"questionHash\":\"<id>\",\"contextId\":\"<id>\",\"status\":\"checked\",\"reason\":null,\"flagged\":false,\"concernProbability\":0,\"selectionReason\":null,\"evaluation\":{\"version\":1,\"inputHash\":\"<id>\",\"questionHash\":\"<id>\",\"targetId\":\"methods:owner.ts:function:owner.ts.answer\",\"questionId\":\"naming\",\"answer\":{\"type\":\"choice\",\"choice\":\"fine\",\"confidence\":1,\"probabilities\":{\"fine\":1,\"wrong\":0,\"insufficient_context\":0}},\"model\":\"jev-1.13.0\",\"evaluatedAt\":\"<time>\",\"requestId\":\"<id>\"},\"initialEvaluation\":null,\"contextReview\":{\"expanded\":false,\"note\":null,\"notes\":[],\"unresolvedCount\":1}}]}\n"
+=== locks and bases
+$ argus ["run"]
+exit 2
+err:
+Change questions require --base <git-revision>
+Supply a base revision or remove questions.changes from the config
+# .argus
+- .argus/cache/ 700
+- .argus/config.json 644 "{\"version\":1,\"root\":\"..\",\"include\":[\"**/*.ts\"],\"questions\":{\"changes\":[{\"id\":\"safe\",\"type\":\"choice\",\"instructions\":\"Check safe\",\"criteria\":{\"fine\":\"Fine\",\"wrong\":\"Wrong\",\"insufficient_context\":\"Missing\"},\"flag\":[\"wrong\"],\"context\":\"class\"}]}}"
+$ argus ["run","--base","missing"]
+exit 1
+err:
+Cannot resolve the base revision missing: git rev-parse --verify --end-of-options missing^{commit} exited with 128
+Pass --base a commit, branch or tag that exists in this repository, for example --base HEAD
+caused by: fatal: Needed a single revision
+$ argus ["run","--base","missing","--json"]
+exit 1
+out:
+{
+  "error": {
+    "_tag": "Exit",
+    "message": "Cannot resolve the base revision missing: git rev-parse --verify --end-of-options missing^{commit} exited with 128",
+    "hint": "Pass --base a commit, branch or tag that exists in this repository, for example --base HEAD",
+    "exitCode": 1,
+    "causes": [
+      "fatal: Needed a single revision"
+    ]
+  }
+}
+
+err:
+Cannot resolve the base revision missing: git rev-parse --verify --end-of-options missing^{commit} exited with 128
+Pass --base a commit, branch or tag that exists in this repository, for example --base HEAD
+caused by: fatal: Needed a single revision
+$ argus ["run","--dry-run","--base","missing"]
+exit 1
+err:
+Cannot resolve the base revision missing: git rev-parse --verify --end-of-options missing^{commit} exited with 128
+Pass --base a commit, branch or tag that exists in this repository, for example --base HEAD
+caused by: fatal: Needed a single revision
+# .argus
+- .argus/cache/ 700
+- .argus/config.json 644 "{\"version\":1,\"root\":\"..\",\"include\":[\"**/*.ts\"],\"questions\":{\"changes\":[{\"id\":\"safe\",\"type\":\"choice\",\"instructions\":\"Check safe\",\"criteria\":{\"fine\":\"Fine\",\"wrong\":\"Wrong\",\"insufficient_context\":\"Missing\"},\"flag\":[\"wrong\"],\"context\":\"class\"}]}}"
+$ argus ["run"]
+exit 1
+err:
+Argus cache is locked: <dir>/.argus/cache/run.lock
+If a previous run was terminated, verify it is no longer running before removing run.lock
+$ argus ["run","--json"]
+exit 1
+out:
+{
+  "error": {
+    "_tag": "Exit",
+    "message": "Argus cache is locked: <dir>/.argus/cache/run.lock",
+    "hint": "If a previous run was terminated, verify it is no longer running before removing run.lock",
+    "exitCode": 1,
+    "causes": []
+  }
+}
+
+err:
+Argus cache is locked: <dir>/.argus/cache/run.lock
+If a previous run was terminated, verify it is no longer running before removing run.lock
+$ argus ["run","--base","HEAD"]
+exit 1
+err:
+Argus cache is locked: <dir>/.argus/cache/run.lock
+If a previous run was terminated, verify it is no longer running before removing run.lock
+$ argus ["run","--dry-run"]
+exit 2
+err:
+Change questions require --base <git-revision>
+Supply a base revision or remove questions.changes from the config
+$ argus ["run","--dry-run","--base","HEAD"]
+exit 0
+out:
+3 files · 0 targets · 0 checks
+0 checked · 0 pending · 0 blocked · 0 requests needed · 0 flagged
+# .argus
+- .argus/cache/ 700
+- .argus/config.json 644 "{\"version\":1,\"root\":\"..\",\"include\":[\"**/*.ts\"],\"questions\":{\"changes\":[{\"id\":\"safe\",\"type\":\"choice\",\"instructions\":\"Check safe\",\"criteria\":{\"fine\":\"Fine\",\"wrong\":\"Wrong\",\"insufficient_context\":\"Missing\"},\"flag\":[\"wrong\"],\"context\":\"class\"}]}}"
+$ argus ["run","--base","HEAD"]
+exit 0
+out:
+3 files · 0 targets · 0 checks
+0 checked · 0 pending · 0 blocked · 0 requests needed · 0 flagged
+0 review candidates (unchanged settled verdicts excluded)
+Report: <dir>/.argus/reports/<time>.json
+Review queue: argus report create --config <dir>/.argus/config.json --base HEAD
+err:
+Removed stale Argus cache lock left by a terminated process: <dir>/.argus/cache/run.lock
+# .argus
+- .argus/cache/ 700
+- .argus/config.json 644 "{\"version\":1,\"root\":\"..\",\"include\":[\"**/*.ts\"],\"questions\":{\"changes\":[{\"id\":\"safe\",\"type\":\"choice\",\"instructions\":\"Check safe\",\"criteria\":{\"fine\":\"Fine\",\"wrong\":\"Wrong\",\"insufficient_context\":\"Missing\"},\"flag\":[\"wrong\"],\"context\":\"class\"}]}}"
+- .argus/reports/ 700
+- .argus/reports/<time>.json 600 "{\"formatVersion\":2,\"snapshotId\":null,\"verificationSummary\":{\"confirmed\":0,\"deferred\":0,\"falsePositives\":0,\"uncertain\":0,\"total\":0,\"acceptanceRate\":null},\"root\":\"<dir>\",\"model\":\"jev-1.13.0\",\"generatedAt\":\"<time>\",\"summary\":{\"files\":3,\"targets\":0,\"questions\":0,\"checked\":0,\"pending\":0,\"blocked\":0,\"flagged\":0,\"requests\":0},\"skipped\":[],\"results\":[]}\n"
+=== a broken project file
+$ argus ["run"]
+exit 1
+err:
+Godot resource syntax not understood: project.godot:1:10
+Fix invalid syntax, or exclude the file if it is valid code that Argus's Godot resource grammar does not support; Argus will not silently omit evidence
+$ argus ["run","--dry-run","--json"]
+exit 1
+out:
+{
+  "error": {
+    "_tag": "SyntaxNotUnderstood",
+    "message": "Godot resource syntax not understood: project.godot:1:10",
+    "hint": "Fix invalid syntax, or exclude the file if it is valid code that Argus's Godot resource grammar does not support; Argus will not silently omit evidence",
+    "exitCode": 1,
+    "causes": []
+  }
+}
+
+err:
+Godot resource syntax not understood: project.godot:1:10
+Fix invalid syntax, or exclude the file if it is valid code that Argus's Godot resource grammar does not support; Argus will not silently omit evidence
+$ argus ["run","--only","other.ts"]
+exit 0
+out:
+4 files · 1 targets · 1 checks
+1 checked · 0 pending · 0 blocked · 0 requests needed · 0 flagged
+0 review candidates (unchanged settled verdicts excluded)
+Report: <dir>/.argus/reports/<time>.json
+Review queue: argus report create --config <dir>/.argus/config.json
+err:
+Reviewing 1 requests with jev-1.13.0…
+Saved 1/1 requests
+asked POST http://127.0.0.1:4010/v1/review Bearer fixture-key application/json 1050b3c2760c7679
+# .argus
+- .argus/cache/ 700
+- .argus/cache/evaluations/ 700
+- .argus/cache/evaluations/<id>/ 700
+- .argus/cache/evaluations/<id>/<id>.json 600 "{\n  \"version\": 1,\n  \"inputHash\": \"<id>\",\n  \"questionHash\": \"<id>\",\n  \"targetId\": \"methods:other.ts:function:other.ts.other\",\n  \"questionId\": \"naming\",\n  \"answer\": {\n    \"type\": \"choice\",\n    \"choice\": \"fine\",\n    \"confidence\": 1,\n    \"probabilities\": {\n      \"fine\": 1,\n      \"wrong\": 0,\n      \"insufficient_context\": 0\n    }\n  },\n  \"model\": \"jev-1.13.0\",\n  \"evaluatedAt\": \"<time>\",\n  \"requestId\": \"<id>\"\n}\n"
+- .argus/cache/pending/ 700
+- .argus/cache/requests/ 700
+- .argus/cache/requests/<id>.json 600 "{\n  \"requestId\": \"<id>\",\n  \"status\": \"saved\",\n  \"model\": \"jev-1.13.0\",\n  \"questions\": 1,\n  \"startedAt\": \"<time>\",\n  \"savedAt\": \"<time>\",\n  \"durationMs\": <ms>,\n  \"recovered\": false,\n  \"usage\": {\n    \"input_tokens\": 100,\n    \"output_tokens\": 10\n  }\n}\n"
+- .argus/config.json 644 "{\"version\":1,\"root\":\"..\",\"include\":[\"**/*.{ts,gd}\"],\"questions\":{\"methods\":[{\"id\":\"naming\",\"type\":\"choice\",\"instructions\":\"Check naming\",\"criteria\":{\"fine\":\"Fine\",\"wrong\":\"Wrong\",\"insufficient_context\":\"Missing\"},\"flag\":[\"wrong\"],\"context\":\"class\"}]}}"
+- .argus/reports/ 700
+- .argus/reports/<time>.json 600 "{\"formatVersion\":2,\"snapshotId\":null,\"verificationSummary\":{\"confirmed\":0,\"deferred\":0,\"falsePositives\":0,\"uncertain\":0,\"total\":0,\"acceptanceRate\":null},\"root\":\"<dir>\",\"model\":\"jev-1.13.0\",\"generatedAt\":\"<time>\",\"summary\":{\"files\":4,\"targets\":1,\"questions\":1,\"checked\":1,\"pending\":0,\"blocked\":0,\"flagged\":0,\"requests\":0},\"skipped\":[],\"results\":[{\"reviewId\":\"<review>\",\"definitionId\":\"<id>\",\"verification\":null,\"path\":\"other.ts\",\"line\":1,\"target\":\"other.ts.other\",\"group\":\"methods\",\"question\":\"naming\",\"inputHash\":\"<id>\",\"questionHash\":\"<id>\",\"contextId\":\"<id>\",\"status\":\"checked\",\"reason\":null,\"flagged\":false,\"concernProbability\":0,\"selectionReason\":null,\"evaluation\":{\"version\":1,\"inputHash\":\"<id>\",\"questionHash\":\"<id>\",\"targetId\":\"methods:other.ts:function:other.ts.other\",\"questionId\":\"naming\",\"answer\":{\"type\":\"choice\",\"choice\":\"fine\",\"confidence\":1,\"probabilities\":{\"fine\":1,\"wrong\":0,\"insufficient_context\":0}},\"model\":\"jev-1.13.0\",\"evaluatedAt\":\"<time>\",\"requestId\":\"<id>\"},\"initialEvaluation\":null,\"contextReview\":{\"expanded\":false,\"note\":null,\"notes\":[],\"unresolvedCount\":0}}]}\n"

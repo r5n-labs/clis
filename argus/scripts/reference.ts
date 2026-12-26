@@ -9,6 +9,7 @@ import { modelQueries } from "./reference-models";
 import { plannerQueries } from "./reference-planner";
 import { projectQueries } from "./reference-project";
 import { reportQueries } from "./reference-reports";
+import { runQueries } from "./reference-run";
 import { runnerQueries } from "./reference-runner";
 import { stateQueries } from "./reference-state";
 import { syntaxQueries } from "./reference-syntax";
@@ -23,6 +24,7 @@ const queries: Record<string, Query> = {
   ...plannerQueries,
   ...projectQueries,
   ...reportQueries,
+  ...runQueries,
   ...runnerQueries,
   ...scriptQueries,
   ...godotQueries,

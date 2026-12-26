@@ -1,6 +1,6 @@
 namespace argus
 
 /// The executable: Argus on the machine's own file system, environment and terminal.
-pub fn main() -> u8 needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Stdio, clikit.Sys, clikit.Console, FileMode } {
+pub fn main() -> u8 needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Clock, std.sys.Random, std.sys.Stdio, std.sys.Tty, clikit.Sys, clikit.Console, FileMode, Child, NativeTrees, ModelWire, EndSignals } {
     exec(std.os.args())
 }

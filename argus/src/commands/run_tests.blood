@@ -1,0 +1,219 @@
+namespace argus
+
+priv const RUN_CONFIG: str = ".argus/config.json"
+priv const ASKING: str = "insufficient_context"
+
+/// A question that sees the class around its target.
+priv fn run_question(id: str, more: str = "") -> str {
+    "{\"id\":\"$id\",\"type\":\"choice\",\"instructions\":\"Check $id\",\"criteria\":{\"fine\":\"Fine\",\"wrong\":\"Wrong\",\"$ASKING\":\"Missing\"},\"flag\":[\"wrong\"],\"context\":\"class\"$more}"
+}
+
+priv fn asked_config(more: str, questions: [str]) -> RunStep {
+    puts_file(RUN_CONFIG, "{\"version\":1,\"root\":\"..\",\"include\":[\"**/*.{ts,gd}\"],$more\"questions\":{\"methods\":[${joined(questions, ",")}]}}")
+}
+
+/// Three methods in files of their own, of which the first rests on another file, and a script.
+priv fn run_sources() -> Vec<RunStep> {
+    [
+        puts_file("counter.ts", "export const STEP = 2;\nexport function value() {\n  return STEP;\n}\n"),
+        puts_file("owner.ts", "import { value } from \"./counter\";\nexport function answer() {\n  return value();\n}\n"),
+        puts_file("other.ts", "export function other() {\n  return \"other\";\n}\n"),
+        puts_file("game/player.gd", "func walk():\n    return 3\n"),
+    ]
+}
+
+/// `text` between `start` and the next `end`.
+priv fn part_of(text: str, start: str, end: str) -> str {
+    let from: u64 = text.find(start) ?? return ""
+    let rest = text[from + start.len()..].clone()
+    rest[..rest.find(end) ?? rest.len()].clone()
+}
+
+/// How many requests each run in `text` sent.
+priv fn requests_of(text: str) -> Vec<u64> {
+    let out: Vec<u64> = []
+    for piece in text.split("$$ argus ")[1..] { out.push(piece.split("\nasked POST ").len() - 1) }
+    out
+}
+
+@timeout(ms: 600000)
+test "command: argus run asks what is open, saves it and says so as TypeScript does" {
+    provide { std.sys.Host, Child.Live, FileMode.Live } {
+        let r = recording("run-answers")?
+        let plain = run_sources()
+        plain.push(asked_config("", [run_question("naming"), run_question("effects", ",\"include\":[\"owner.ts\"]")]))
+        plain.append_cloned([
+            asks("run --dry-run", []), asks("run --dry-run --json", []), states(".argus"),
+            asks("run", [ModelRule { has: "Check effects", choice: "wrong" }]), states(".argus"),
+            asks("run --json", []), asks("run --dry-run", []), drops(".argus/reports"), states(".argus"),
+            puts_file("other.ts", "export function other() {\n  return \"another\";\n}\n"), asks("run --json", []),
+        ])
+        let first = assert_run_course(mut r, "answers", plain)?
+        assert requests_of(first)[..2] == [0, 0] && requests_of(first)[2] > 0 && requests_of(first)[3..] == [0, 0, 1]
+
+        let follow = run_sources()
+        follow.push(asked_config("\"keepRequestPayloads\":true,\"keepRunReports\":2,", [run_question("naming")]))
+        follow.append_cloned([
+            asks("run --limit 1 --json", [ModelRule { has: "owner.answer", choice: ASKING }]),
+            asks("run --only owner.ts --follow-up-limit 0", [ModelRule { has: "\"owner.ts\"", choice: ASKING }]),
+            asks("run --dry-run --only owner.ts --json", []),
+            asks("run --only owner.ts --limit 1", []),
+            asks("run --only *.gd --concurrency 1", []),
+            asks("run --concurrency 32 --retries 0", []), asks("run", []), states(".argus"),
+        ])
+        let _ = assert_run_course(mut r, "limits and follow-ups", follow)?
+
+        let expands = run_sources()
+        expands.push(asked_config("", [run_question("naming")]))
+        expands.append_cloned([
+            asks("run --only owner.ts", [ModelRule { has: "\"owner.ts\"", choice: ASKING, times: 1 }]), states(".argus"),
+            asks("run --only owner.ts --json", []),
+        ])
+        let expanded = assert_run_course(mut r, "a follow-up in the same run", expands)?
+        assert requests_of(expanded) == [2, 0]
+
+        let small: Vec<RunStep> = [
+            asked_config("\"maxRequestBytes\":4096,", [run_question("naming")]),
+            puts_file("large.ts", "export function large() {\n  return \"${repeated("x", 8192)}\";\n}\n"),
+            puts_file("small.ts", "export function small() {\n  return 1;\n}\n"),
+            puts_file("broken.gd", "func broken(:\n"),
+            asks("run --dry-run", []), asks("run --dry-run --json", []), asks("run", []), asks("run --json", []), states(".argus"),
+        ]
+        let blocked = assert_run_course(mut r, "blocked and skipped", small)?
+        assert blocked.split("\nexit 1\n").len() == 5 && requests_of(blocked) == [0, 0, 1, 0]
+
+        let changes = run_sources()
+        changes.push(puts_file(RUN_CONFIG, "{\"version\":1,\"root\":\"..\",\"include\":[\"**/*.ts\"],\"questions\":{\"changes\":[${run_question("safe").replace("\"class\"", "\"references\"")}]}}"))
+        changes.append_cloned([
+            commits(), puts_file("counter.ts", "export const STEP = 3;\nexport function value() {\n  return STEP;\n}\n"), puts_file("new.ts", "export const added = 1;\n"), drops("other.ts"),
+            asks("run --dry-run --base HEAD", []), asks("run --base HEAD", []), asks("run --base HEAD --json", []), states(".argus"),
+        ])
+        let changed = assert_run_course(mut r, "changes", changes)?
+        assert changed.contains("argus report create --config <dir>/.argus/config.json --base HEAD")
+        close_recording(r)?
+    }
+}
+
+@timeout(ms: 600000)
+test "command: argus run refuses as TypeScript does, and leaves the cache unlocked" {
+    provide { std.sys.Host, Child.Live, FileMode.Live } {
+        let r = recording("run-refusals")?
+        let steps = run_sources()
+        steps.push(asked_config("", [run_question("naming")]))
+        for more in ["", " --json"] {
+            steps.append_cloned([
+                asks_with("run$more", [("TYPESAFE_API_KEY", "")], []), asks_with("run --dry-run$more", [("TYPESAFE_API_KEY", "")], []), states(".argus"),
+                asks_with("run$more", [("TYPESAFE_API_URL", "http://example.com/v1")], []), asks_with("run --dry-run$more", [("TYPESAFE_API_URL", "http://example.com/v1")], []),
+            ])
+            for status in [400u64, 401, 404] { steps.push(asks("run --concurrency 1$more", [ModelRule { has: "", status }])) }
+            steps.append_cloned([asks("run --concurrency 1 --retries 0$more", [ModelRule { has: "", status: 503 }]), states(".argus")])
+        }
+        steps.append_cloned([
+            asks("run --concurrency 1 --retries 1", [ModelRule { has: "", status: 429, headers: [("Retry-After", "0")], times: 1 }]), states(".argus"),
+        ])
+        let _ = assert_run_course(mut r, "requests", steps)?
+
+        let locks = run_sources()
+        locks.push(puts_file(RUN_CONFIG, "{\"version\":1,\"root\":\"..\",\"include\":[\"**/*.ts\"],\"questions\":{\"changes\":[${run_question("safe")}]}}"))
+        locks.append_cloned([
+            commits(), asks("run", []), states(".argus"), asks("run --base missing", []), asks("run --base missing --json", []), asks("run --dry-run --base missing", []), states(".argus"),
+            puts_file(".argus/cache/run.lock", "{\"pid\":<pid>,\"host\":\"<host>\",\"started\":\"2026-01-01T00:00:00.000Z\",\"token\":\"live\"}"),
+            asks("run", []), asks("run --json", []), asks("run --base HEAD", []), asks("run --dry-run", []), asks("run --dry-run --base HEAD", []), drops(".argus/cache/run.lock"), states(".argus"),
+            puts_file(".argus/cache/run.lock", "{\"pid\":99999999,\"host\":\"<host>\",\"started\":\"2026-01-01T00:00:00.000Z\",\"token\":\"dead\"}"),
+            asks("run --base HEAD", []), states(".argus"),
+        ])
+        let locked = assert_run_course(mut r, "locks and bases", locks)?
+        assert locked.contains("Argus cache is locked") && !locked.contains("- .argus/cache/run.lock")
+
+        let damaged = run_sources()
+        damaged.push(asked_config("", [run_question("naming")]))
+        damaged.append_cloned([
+            puts_file("project.godot", "[autoload\n"), asks("run", []), asks("run --dry-run --json", []), drops("project.godot"),
+            asks("run --only other.ts", []), states(".argus"),
+        ])
+        let _ = assert_run_course(mut r, "a broken project file", damaged)?
+        close_recording(r)?
+    }
+}
+
+@timeout(ms: 600000)
+test "command: a run that stopped early goes on with the requests that are left" {
+    provide { std.sys.Host, Child.Live, FileMode.Live } {
+        let r = recording("run-resumed")?
+        let steps = resumed_steps()
+        let text = assert_run_course(mut r, "resumed", steps)?
+        assert requests_of(text) == [1, 2, 1, 1, 0]
+        close_recording(r)?
+    }
+}
+
+/// Four runs: one with a limit, one whose second request is refused, one with a limit again, and the rest.
+priv fn resumed_steps() -> Vec<RunStep> {
+    let steps = run_sources()
+    steps.push(asked_config("", [run_question("naming")]))
+    steps.append_cloned([
+        asks("run --concurrency 1 --limit 1", []), states(".argus"),
+        asks("run --concurrency 1 --json", [ModelRule { has: "\"other.ts\"", status: 400 }]), states(".argus"),
+        asks("run --concurrency 1 --limit 1", []), states(".argus"),
+        asks("run --concurrency 1", []), states(".argus"), asks("run --json", []),
+    ])
+    steps
+}
+
+@timeout(ms: 600000)
+test "command: while recording, a run of either version goes on where the other stopped" {
+    provide { std.sys.Host, Child.Live, FileMode.Live } {
+        let r = recording("run-resumed")?
+        if !is_live(r) { return }
+        let t = std.r#test.TempDir.with_prefix("argus-run")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let root = std.path.join(std.sys.Fs.resolve(t.path())?, "project")
+        let texts: Vec<str> = []
+        let turns: Vec<Vec<Runner>> = [[.Blood], [.TypeScript], [.Blood, .TypeScript], [.TypeScript, .Blood]]
+        for runners in turns {
+            std.sys.Fs.make_dir_all(root)?
+            texts.push(timeless(blood_run_course(root, resumed_steps(), runners)?))
+            let reports: Vec<str> = []
+            for runner in [Runner.Blood, Runner.TypeScript] { reports.push(with_masked_times(blood_run_course(root, [asks("run --dry-run --json", [])], [runner])?)) }
+            assert reports[0].contains("\"reviewId\"") && !reports[0].contains("<review>")
+            assert_same("one cache", reports[1], reports[0])
+            std.sys.Fs.remove_tree(root)?
+        }
+        for text in texts[1..] { assert_same("resumed by turns", texts[0], text) }
+    }
+}
+
+@timeout(ms: 600000)
+test "command: a signal in the middle of argus run ends it and keeps what was saved" {
+    provide { std.sys.Host, Child.Live, FileMode.Live } {
+        let r = recording("run-signals")?
+        for signal in ["SIGINT", "SIGTERM"] {
+            let steps = run_sources()
+            steps.push(asked_config("", [run_question("naming")]))
+            steps.append_cloned([
+                asks("run --concurrency 1", [ModelRule { has: "\"owner.ts\"", signal: signal.clone() }]), states(".argus"),
+                asks("run --concurrency 1 --json", []), states(".argus"),
+            ])
+            let text = assert_run_course(mut r, signal, steps)?
+            assert text.contains("\nsignal $signal\n") && !text.contains("run.lock")
+            let sent = requests_of(text)
+            assert sent[0] > 1 && sent[0] - 1 + sent[1] == 4
+        }
+        close_recording(r)?
+    }
+}
+
+@timeout(ms: 600000)
+test "command: a run whose report cannot be saved keeps its answers and gives the lock back" {
+    provide { std.sys.Host, Child.Live, FileMode.Live } {
+        let t = std.r#test.TempDir.with_prefix("argus-run")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let steps = run_sources()
+        steps.push(asked_config("", [run_question("naming")]))
+        steps.append_cloned([puts_file(".argus/reports", "no directory"), asks("run", []), states(".argus"), drops(".argus/reports"), asks("run", []), states(".argus/reports")])
+        let text = timeless(blood_run_course(std.sys.Fs.resolve(t.path())?, steps, [.Blood])?)
+        assert text.contains("\nexit 1\n") && text.contains("Cannot save run report: <dir>/.argus/reports/<time>.json\nCheck permissions and free space in the state directory")
+        assert requests_of(text) == [4, 0] && !text.contains("run.lock")
+        assert part_of(text, "# .argus/reports\n", "\n").starts_with("- .argus/reports/<time>.json 600 ")
+    }
+}

@@ -64,10 +64,6 @@ test "command: at a terminal argus run asks for the base of the change questions
     }
 }
 
-test "command: argus run says after its arguments that it is not part of the Blood Argus yet" {
-    provide { std.sys.Host, Child.Live, FileMode.Live } { assert_unfinished("run --config all.json --base HEAD", "run")? }
-}
-
 /// Runs `words` in `review_project()`: it leaves every file as it is and says that `command` is not
 /// ported, in both forms.
 priv fn assert_unfinished(words: str, command: str) needs { std.sys.Host, Child, FileMode } fails { clikit.Fault, std.sys.IoError, std.Malformed } {

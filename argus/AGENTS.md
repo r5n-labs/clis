@@ -23,7 +23,7 @@ Sources live under `src/`, in the folders of [docs/blood-layout.md](../docs/bloo
 | Path | Holds |
 |------|-------|
 | `main.blood`, `cli/` | the entry point, the version and the command line: `cli/commands.blood` is the table of every command, option and removed path |
-| `commands/` | what the commands do (`commands/`): `init.blood`, `config/` with its menu and questions, `review.blood` with the arguments of `run` and of every command that plans, `report/` with a file for each `argus report` command, `unfinished.blood` |
+| `commands/` | what the commands do (`commands/`): `init.blood`, `config/` with its menu and questions, `review.blood` with the arguments and the plan of every command that reviews, `run.blood`, `report/` with a file for each `argus report` command, `unfinished.blood` |
 | `domain/json/` | JSON as JavaScript has it: number and string spelling, member order, key comparison, compact and pretty text, building and reading members, the size of a text as JSON (`analysis/json-bytes.ts`) |
 | `domain/config/` | the configuration (`config/types.ts`), questions, validation in the TypeScript order (`config/validation.ts`), review models (`providers/models.ts`), presets and the bundled questions with their upgrades and review queues (`presets/`); `preset_texts.blood` is generated from `packages/argus/src/presets/*.json` |
 | `domain/review/` | answers and evaluations (`schemas.ts`, `domain/evaluation.ts`), fingerprints (`storage/fingerprints.ts`), the types of a review plan (`domain/review-plan.ts`) |
@@ -65,10 +65,12 @@ Rules live in `domain/`, which reads at most; files, locks and processes live in
 
 - `cli/commands.blood` holds every text that help shows. Help, the menu of `argus -i`, `--help --json` and the parser all read that table, so a new option needs one line there and nothing else.
 - `run_command_line` in `cli/exec.blood` finds and parses a command, and `dispatch` calls its function, which gets a `Call` and returns a `clikit.Outcome` or fails. Text and document are written in one place, `write_result`, and failures in `report_failure`.
-- `argus run`, in `commands/review.blood`, and the commands in `commands/report/` check their arguments and then fail with `unfinished(call)`. Whoever ports one replaces that line, and the last one deletes `unfinished.blood` and `assert_unfinished` in `commands/review_tests.blood`.
+- `prepare_review` in `commands/review.blood` makes the plan of every command that reviews. `argus run`, in `commands/run.blood`, takes the lock before it checks the base and plans, and gives it back whatever happens; a dry run neither takes nor looks at it.
+- The commands in `commands/report/` check their arguments and then fail with `unfinished(call)`. Whoever ports one replaces that line, and the last one deletes `unfinished.blood` and `assert_unfinished` in `commands/review_tests.blood`.
 - Questions go through `clikit` and are drawn on stderr. `ask_checked` asks again with the refused answer in place. A cancelled question is a `quiet` failure that ends the command with exit 0; the menu of `argus config` must pass it on.
 - `cli/suggest.blood` holds the rules behind "Suggested" in the global help and in `argus -i`; `read_review_state` in `services/state/review_state.blood` reads what they need. Every global help page waits for both: local files only, none of more than 2 MiB, no program, no write. What is damaged counts as not there, and a project that cannot be read gets no suggestion. A reason names a variable, never its value.
 - A course in `testing/shell_tests.blood` runs the same steps with both programs and compares exit code, streams and files; at a terminal, `visits`, also each question with its choices. After a difference both texts lie whole in `.build/differing/`.
+- A course in `testing/run_course_tests.blood` does that for commands that ask a model. The model is a server on loopback that is reached as a proxy, so the address in every hash stays the same; `ModelRule` says which request it refuses, answers with another choice, or meets with a signal. While recording both programs work in the same directory, one after the other, and hashes and request bodies are compared as they are; the recording keeps `<id>` for them.
 
 ## State
 

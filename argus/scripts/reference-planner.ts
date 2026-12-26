@@ -111,7 +111,7 @@ function cacheFiles(cache: string): [string, string][] {
   return [...saved, ...pending].map((path) => [path, readFileSync(join(cache, path), "utf8")]);
 }
 
-function response(payload: Payload, selected: string) {
+export function response(payload: Payload, selected: string) {
   const entries = Object.entries(payload.questions).map(([key, { criteria }]) => {
     const choices = Object.keys(criteria);
     const choice = selected || choices[0];
