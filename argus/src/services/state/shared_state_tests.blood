@@ -2,8 +2,7 @@ namespace argus
 
 /// `text` with the UUID in a journal's name left out, as `tree` in scripts/reference-kit.ts does.
 priv fn plain_name(text: str) -> str {
-    let stem = text.len() - ".json".len()
-    if text.len() != 41 || text.byte(8) != '-' || text.byte(stem - 13) != '-' { return text.clone() }
+    if text.len() != 41 || text.byte(8) != '-' || text.byte(23) != '-' { return text.clone() }
     "<uuid>.json"
 }
 

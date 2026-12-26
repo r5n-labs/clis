@@ -1,0 +1,701 @@
+=== command-init-refusals
+$ argus ["init","--preset","nope"]
+exit 2
+err:
+Preset must be naming or all
+Use --preset naming or --preset all
+$ argus ["init","--json","--preset","nope"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "Preset must be naming or all",
+    "hint": "Use --preset naming or --preset all",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+Preset must be naming or all
+Use --preset naming or --preset all
+$ argus ["init","--preset",""]
+exit 2
+err:
+Preset must be naming or all
+Use --preset naming or --preset all
+$ argus ["init","--json","--preset",""]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "Preset must be naming or all",
+    "hint": "Use --preset naming or --preset all",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+Preset must be naming or all
+Use --preset naming or --preset all
+$ argus ["init","--preset","ALL"]
+exit 2
+err:
+Preset must be naming or all
+Use --preset naming or --preset all
+$ argus ["init","--json","--preset","ALL"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "Preset must be naming or all",
+    "hint": "Use --preset naming or --preset all",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+Preset must be naming or all
+Use --preset naming or --preset all
+$ argus ["init","--no-preset"]
+exit 2
+err:
+--preset needs a value
+Use --preset=<value>
+$ argus ["init","--json","--no-preset"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "--preset needs a value",
+    "hint": "Use --preset=<value>",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+--preset needs a value
+Use --preset=<value>
+$ argus ["init","--preset"," all"]
+exit 2
+err:
+Preset must be naming or all
+Use --preset naming or --preset all
+$ argus ["init","--json","--preset"," all"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "Preset must be naming or all",
+    "hint": "Use --preset naming or --preset all",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+Preset must be naming or all
+Use --preset naming or --preset all
+$ argus ["init","--config",""]
+exit 2
+err:
+--config needs a value
+Use --config=<value>
+$ argus ["init","--json","--config",""]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "--config needs a value",
+    "hint": "Use --config=<value>",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+--config needs a value
+Use --config=<value>
+$ argus ["init","--config","  "]
+exit 2
+err:
+--config needs a value
+Use --config=<value>
+$ argus ["init","--json","--config","  "]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "--config needs a value",
+    "hint": "Use --config=<value>",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+--config needs a value
+Use --config=<value>
+$ argus ["init","--config","\t"]
+exit 2
+err:
+--config needs a value
+Use --config=<value>
+$ argus ["init","--json","--config","\t"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "--config needs a value",
+    "hint": "Use --config=<value>",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+--config needs a value
+Use --config=<value>
+$ argus ["init","--no-config"]
+exit 2
+err:
+--config needs a value
+Use --config=<value>
+$ argus ["init","--json","--no-config"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "--config needs a value",
+    "hint": "Use --config=<value>",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+--config needs a value
+Use --config=<value>
+$ argus ["init","--root",""]
+exit 2
+err:
+--root needs a value
+Use --root=<value>
+$ argus ["init","--json","--root",""]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "--root needs a value",
+    "hint": "Use --root=<value>",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+--root needs a value
+Use --root=<value>
+$ argus ["init","--root"," "]
+exit 2
+err:
+--root needs a value
+Use --root=<value>
+$ argus ["init","--json","--root"," "]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "--root needs a value",
+    "hint": "Use --root=<value>",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+--root needs a value
+Use --root=<value>
+$ argus ["init","--no-root"]
+exit 2
+err:
+--root needs a value
+Use --root=<value>
+$ argus ["init","--json","--no-root"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "--root needs a value",
+    "hint": "Use --root=<value>",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+--root needs a value
+Use --root=<value>
+$ argus ["init","--root","","--config",""]
+exit 2
+err:
+--config needs a value
+Use --config=<value>
+$ argus ["init","--json","--root","","--config",""]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "--config needs a value",
+    "hint": "Use --config=<value>",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+--config needs a value
+Use --config=<value>
+$ argus ["init","--preset","nope","--root",""]
+exit 2
+err:
+--root needs a value
+Use --root=<value>
+$ argus ["init","--json","--preset","nope","--root",""]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "--root needs a value",
+    "hint": "Use --root=<value>",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+--root needs a value
+Use --root=<value>
+$ argus ["init","--preset","nope","--root","missing"]
+exit 2
+err:
+Preset must be naming or all
+Use --preset naming or --preset all
+$ argus ["init","--json","--preset","nope","--root","missing"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "Preset must be naming or all",
+    "hint": "Use --preset naming or --preset all",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+Preset must be naming or all
+Use --preset naming or --preset all
+$ argus ["init","--root","missing"]
+exit 1
+err:
+Project root must be an existing directory: <dir>/missing
+caused by: <system>
+$ argus ["init","--json","--root","missing"]
+exit 1
+out:
+{
+  "error": {
+    "_tag": "Exit",
+    "message": "Project root must be an existing directory: <dir>/missing",
+    "exitCode": 1,
+    "causes": [
+      "<system>"
+    ]
+  }
+}
+
+err:
+Project root must be an existing directory: <dir>/missing
+caused by: <system>
+$ argus ["init","--root","<dir>/missing/deep"]
+exit 1
+err:
+Project root must be an existing directory: <dir>/missing/deep
+caused by: <system>
+$ argus ["init","--json","--root","<dir>/missing/deep"]
+exit 1
+out:
+{
+  "error": {
+    "_tag": "Exit",
+    "message": "Project root must be an existing directory: <dir>/missing/deep",
+    "exitCode": 1,
+    "causes": [
+      "<system>"
+    ]
+  }
+}
+
+err:
+Project root must be an existing directory: <dir>/missing/deep
+caused by: <system>
+$ argus ["init","--root","plain"]
+exit 1
+err:
+Project root must be an existing directory: <dir>/plain
+$ argus ["init","--json","--root","plain"]
+exit 1
+out:
+{
+  "error": {
+    "_tag": "Exit",
+    "message": "Project root must be an existing directory: <dir>/plain",
+    "exitCode": 1,
+    "causes": []
+  }
+}
+
+err:
+Project root must be an existing directory: <dir>/plain
+$ argus ["init","--root","plain/below"]
+exit 1
+err:
+Project root must be an existing directory: <dir>/plain/below
+caused by: <system>
+$ argus ["init","--json","--root","plain/below"]
+exit 1
+out:
+{
+  "error": {
+    "_tag": "Exit",
+    "message": "Project root must be an existing directory: <dir>/plain/below",
+    "exitCode": 1,
+    "causes": [
+      "<system>"
+    ]
+  }
+}
+
+err:
+Project root must be an existing directory: <dir>/plain/below
+caused by: <system>
+$ argus ["init","--root","missing","--config","taken/config.json"]
+exit 1
+err:
+Project root must be an existing directory: <dir>/missing
+caused by: <system>
+$ argus ["init","--json","--root","missing","--config","taken/config.json"]
+exit 1
+out:
+{
+  "error": {
+    "_tag": "Exit",
+    "message": "Project root must be an existing directory: <dir>/missing",
+    "exitCode": 1,
+    "causes": [
+      "<system>"
+    ]
+  }
+}
+
+err:
+Project root must be an existing directory: <dir>/missing
+caused by: <system>
+$ argus ["init","--config","plain/config.json"]
+exit 1
+err:
+Cannot create the config directory: <dir>/plain
+Choose a config path whose parent directories can be created
+caused by: <system>
+$ argus ["init","--json","--config","plain/config.json"]
+exit 1
+out:
+{
+  "error": {
+    "_tag": "Exit",
+    "message": "Cannot create the config directory: <dir>/plain",
+    "hint": "Choose a config path whose parent directories can be created",
+    "exitCode": 1,
+    "causes": [
+      "<system>"
+    ]
+  }
+}
+
+err:
+Cannot create the config directory: <dir>/plain
+Choose a config path whose parent directories can be created
+caused by: <system>
+$ argus ["init","--config","plain/state/config.json"]
+exit 1
+err:
+Cannot create the config directory: <dir>/plain/state
+Choose a config path whose parent directories can be created
+caused by: <system>
+$ argus ["init","--json","--config","plain/state/config.json"]
+exit 1
+out:
+{
+  "error": {
+    "_tag": "Exit",
+    "message": "Cannot create the config directory: <dir>/plain/state",
+    "hint": "Choose a config path whose parent directories can be created",
+    "exitCode": 1,
+    "causes": [
+      "<system>"
+    ]
+  }
+}
+
+err:
+Cannot create the config directory: <dir>/plain/state
+Choose a config path whose parent directories can be created
+caused by: <system>
+$ argus ["init","--config","taken/config.json"]
+exit 1
+err:
+Cannot create <dir>/taken/config.json
+Choose a new config path; existing files are never overwritten
+caused by: <system>
+$ argus ["init","--json","--config","taken/config.json"]
+exit 1
+out:
+{
+  "error": {
+    "_tag": "Exit",
+    "message": "Cannot create <dir>/taken/config.json",
+    "hint": "Choose a new config path; existing files are never overwritten",
+    "exitCode": 1,
+    "causes": [
+      "<system>"
+    ]
+  }
+}
+
+err:
+Cannot create <dir>/taken/config.json
+Choose a new config path; existing files are never overwritten
+caused by: <system>
+$ argus ["init","--config","taken/directory"]
+exit 1
+err:
+Cannot create <dir>/taken/directory
+Choose a new config path; existing files are never overwritten
+caused by: <system>
+$ argus ["init","--json","--config","taken/directory"]
+exit 1
+out:
+{
+  "error": {
+    "_tag": "Exit",
+    "message": "Cannot create <dir>/taken/directory",
+    "hint": "Choose a new config path; existing files are never overwritten",
+    "exitCode": 1,
+    "causes": [
+      "<system>"
+    ]
+  }
+}
+
+err:
+Cannot create <dir>/taken/directory
+Choose a new config path; existing files are never overwritten
+caused by: <system>
+$ argus ["init","--config","taken/directory/"]
+exit 1
+err:
+Cannot create <dir>/taken/directory
+Choose a new config path; existing files are never overwritten
+caused by: <system>
+$ argus ["init","--json","--config","taken/directory/"]
+exit 1
+out:
+{
+  "error": {
+    "_tag": "Exit",
+    "message": "Cannot create <dir>/taken/directory",
+    "hint": "Choose a new config path; existing files are never overwritten",
+    "exitCode": 1,
+    "causes": [
+      "<system>"
+    ]
+  }
+}
+
+err:
+Cannot create <dir>/taken/directory
+Choose a new config path; existing files are never overwritten
+caused by: <system>
+$ argus ["init","--config","taken/loose.json"]
+exit 1
+err:
+Cannot create <dir>/taken/loose.json
+Choose a new config path; existing files are never overwritten
+caused by: <system>
+$ argus ["init","--json","--config","taken/loose.json"]
+exit 1
+out:
+{
+  "error": {
+    "_tag": "Exit",
+    "message": "Cannot create <dir>/taken/loose.json",
+    "hint": "Choose a new config path; existing files are never overwritten",
+    "exitCode": 1,
+    "causes": [
+      "<system>"
+    ]
+  }
+}
+
+err:
+Cannot create <dir>/taken/loose.json
+Choose a new config path; existing files are never overwritten
+caused by: <system>
+$ argus ["init","--config","."]
+exit 1
+err:
+Cannot create <dir>
+Choose a new config path; existing files are never overwritten
+caused by: <system>
+$ argus ["init","--json","--config","."]
+exit 1
+out:
+{
+  "error": {
+    "_tag": "Exit",
+    "message": "Cannot create <dir>",
+    "hint": "Choose a new config path; existing files are never overwritten",
+    "exitCode": 1,
+    "causes": [
+      "<system>"
+    ]
+  }
+}
+
+err:
+Cannot create <dir>
+Choose a new config path; existing files are never overwritten
+caused by: <system>
+$ argus ["init","--config","locked/config.json"]
+exit 1
+err:
+Cannot create <dir>/locked/config.json
+Check the path and the permissions of its directory
+caused by: <system>
+$ argus ["init","--json","--config","locked/config.json"]
+exit 1
+out:
+{
+  "error": {
+    "_tag": "Exit",
+    "message": "Cannot create <dir>/locked/config.json",
+    "hint": "Check the path and the permissions of its directory",
+    "exitCode": 1,
+    "causes": [
+      "<system>"
+    ]
+  }
+}
+
+err:
+Cannot create <dir>/locked/config.json
+Check the path and the permissions of its directory
+caused by: <system>
+$ argus ["init","--config","locked/state/config.json"]
+exit 1
+err:
+Cannot create the config directory: <dir>/locked/state
+Choose a config path whose parent directories can be created
+caused by: <system>
+$ argus ["init","--json","--config","locked/state/config.json"]
+exit 1
+out:
+{
+  "error": {
+    "_tag": "Exit",
+    "message": "Cannot create the config directory: <dir>/locked/state",
+    "hint": "Choose a config path whose parent directories can be created",
+    "exitCode": 1,
+    "causes": [
+      "<system>"
+    ]
+  }
+}
+
+err:
+Cannot create the config directory: <dir>/locked/state
+Choose a config path whose parent directories can be created
+caused by: <system>
+$ argus ["init","../other"]
+exit 2
+err:
+Unexpected argument: ../other
+Run "argus init --help" for usage.
+$ argus ["init","--json","../other"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unexpected argument: ../other",
+    "hint": "Run \"argus init --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+Unexpected argument: ../other
+Run "argus init --help" for usage.
+$ argus ["init","--force"]
+exit 2
+err:
+Unknown option: --force
+Run "argus init --help" for usage.
+$ argus ["init","--json","--force"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown option: --force",
+    "hint": "Run \"argus init --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+Unknown option: --force
+Run "argus init --help" for usage.
+# locked
+
+# taken/config.json
+mine
+# plain
+not a directory
+# .argus
+nothing
+# taken/nowhere
+nothing
+# missing
+nothing

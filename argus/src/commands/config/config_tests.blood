@@ -1,0 +1,126 @@
+namespace argus
+
+priv const SIDE_EFFECTS: str = "{\"id\":\"side-effects\",\"type\":\"choice\",\"context\":\"target\",\"instructions\":\"Does this method hide a side effect?\",\"criteria\":{\"hidden\":\"A side effect is hidden\",\"clear\":\"No hidden side effect\"},\"flag\":[\"hidden\"]}"
+
+/// `argus config` with `words`, and then the file that it edits.
+priv fn configures(words: [str]) -> Vec<ShellStep> {
+    [runs(with_more(["config"], words)), shows(".argus/config.json")]
+}
+
+/// `argus config` with each of `cases`, as text and as JSON, and then the file that must not have changed.
+priv fn config_refusals(cases: Vec<Vec<str>>) -> Vec<ShellStep> {
+    let out: Vec<ShellStep> = []
+    for words in cases { out.append_cloned([runs(with_more(["config"], words)), runs(with_more(["config", "--json"], words))]) }
+    out.push(shows(".argus"))
+    out
+}
+
+@timeout(ms: 600000)
+test "command: argus config prints the configuration that TypeScript prints, from wherever it finds the file" {
+    provide { std.sys.Host, Child.Live, FileMode.Live } {
+        let steps = [
+            runs(["init", "--preset", "all"]), runs(["config"]), runs(["config", "--json"]),
+            runs(["config", "--config", ".argus/config.json"]), runs(["config", "--config", "<dir>/.argus/../.argus/config.json", "--json"]), shows(".argus"),
+            puts("small.json", "{\"version\":1,\"root\":\".\",\"questions\":{\"methods\":[$SIDE_EFFECTS]}}"), runs(["config", "--config", "small.json"]), runs(["config", "--config", "small.json", "--json"]), shows("small.json"),
+        ]
+        assert_course("command-config-print", steps, true)?
+    }
+}
+
+@timeout(ms: 600000)
+test "command: argus config refuses a file that TypeScript cannot use" {
+    provide { std.sys.Host, Child.Live, FileMode.Live } {
+        let steps = [
+            runs(["config"]), runs(["config", "--json"]), runs(["config", "-i"]), runs(["config", "-i", "--json"]), makes_dir("nested/deep"),
+            runs(["config", "--config", "missing.json"]), runs(["config", "--config", "missing.json", "--json"]), runs(["config", "--config", "nested"]), runs(["config", "--config", "nested", "--json"]),
+            puts("broken.json", "{\"version\": 1,"), runs(["config", "--config", "broken.json"]), runs(["config", "--config", "broken.json", "--json"]),
+            puts("other.json", "[]"), runs(["config", "--config", "other.json"]), runs(["config", "--config", "other.json", "--json"]),
+            puts("lost.json", "{\"version\":1,\"root\":\"gone\",\"questions\":{}}"), runs(["config", "--config", "lost.json"]), runs(["config", "--config", "lost.json", "--json"]),
+        ]
+        assert_course("command-config-files", steps, false)?
+    }
+}
+
+@timeout(ms: 600000)
+test "command: argus config preset adds what TypeScript adds and refuses what it refuses" {
+    provide { std.sys.Host, Child.Live, FileMode.Live } {
+        let steps: Vec<ShellStep> = [runs(["init"])]
+        for words in [["architecture"], ["architecture"], ["naming"], ["changes"], ["changes"]] { steps.append_cloned(configures(with_more(["preset"], words))) }
+        steps.append_cloned(configures(["preset", "comment-contradictions", "contract-explanations"]))
+        steps.append_cloned(configures(["preset", "all", "--config", ".argus/config.json"]))
+        steps.append_cloned(configures(["preset", "all", "naming", "all"]))
+        steps.append_cloned([runs(["init", "--config", "own/config.json"]), puts("rubric.json", "{\"instructions\":\"My naming rubric\"}"), runs(["config", "question", "methods", "naming-accuracy", "--file", "rubric.json", "--config", "own/config.json"])])
+        for words in [["naming"], ["all"]] { steps.append_cloned([runs(with_more(["config", "preset", "--config", "own/config.json"], words)), shows("own/config.json")]) }
+        steps.append_cloned([runs(["config", "preset", "--config", "own/config.json", "architecture", "naming"]), shows("own/config.json")])
+        steps.append_cloned(config_refusals([
+            ["preset"], ["preset", "comments"], ["preset", "tests"], ["preset", "typo"], ["preset", "architecture", "typo"], ["preset", "Naming"], ["preset", "", "naming"], ["preset", " naming"], ["preset", "constructor"], ["preset", "add"], ["preset", "upgrade"],
+            ["preset", "--config", ""], ["preset", "--config", " ", "naming"], ["preset", "--no-config", "naming"], ["preset", "naming", "--config", "missing.json"], ["preset", "typo", "--config", "missing.json"],
+        ]))
+        assert_course("command-config-preset", steps, false)?
+    }
+}
+
+@timeout(ms: 600000)
+test "command: argus config question adds, patches, renames and removes as TypeScript does" {
+    provide { std.sys.Host, Child.Live, FileMode.Live } {
+        let steps: Vec<ShellStep> = [
+            runs(["init"]), puts("add.json", SIDE_EFFECTS), puts("patch.json", "{\"instructions\":\"Does it hide a write?\",\"minConfidence\":0.8}"), puts("rename.json", "{\"id\":\"writes\",\"minConcernProbability\":0.6,\"include\":[\"src/**\"]}"),
+            puts("disable.json", "{\"minConcernProbability\":null}"), puts("same-id.json", "{\"id\":\"naming-accuracy\"}"), puts("no-text.json", "{\"instructions\":null}"), puts("comments.json", "{\"id\":\"added\",\"type\":\"choice\",\"instructions\":\"x\",\"criteria\":{\"a\":\"b\",\"c\":\"d\"},\"hasComments\":\"yes\"}"),
+            puts("numbers.json", "{\"include\":[1]}"), puts("one-choice.json", "{\"criteria\":{\"only\":\"one\"}}"), puts("lost-flag.json", "{\"flag\":[\"nothing\"]}"), puts("list.json", "[]"), puts("text.json", "\"x\""), puts("broken.json", "{\"id\":"), puts("empty.json", ""), makes_dir("folder"),
+        ]
+        let changes: Vec<Vec<str>> = [
+            ["question", "methods", "--file", "add.json"], ["question", "methods", "--file", "add.json"], ["question", "classes", "--file", "<dir>/add.json"], ["question", "methods", "side-effects", "--file", "patch.json"], ["question", "methods", "side-effects", "--file", "rename.json"],
+            ["question", "methods", "writes", "--file", "disable.json"], ["question", "methods", "writes", "--file", "same-id.json"], ["question", "methods", "writes", "--remove"], ["question", "--remove", "classes", "side-effects"], ["question", "methods", "--remove", "naming-accuracy"], ["question", "methods", "naming-accuracy", "--remove"],
+        ]
+        for words in changes { steps.append_cloned(configures(words)) }
+        steps.push(runs(["config", "question", "methods", "--file", "add.json"]))
+        steps.append_cloned(config_refusals([
+            ["question", "methods"], ["question", "methods", "side-effects"], ["question", "methods", "absent"], ["question", "methods", "absent", "--remove"], ["question", "methods", "--remove"], ["question", "invalid", "--remove"], ["question", "invalid"], ["question", "invalid", "side-effects", "--remove"], ["question", "Methods", "--file", "add.json"],
+            ["question", "methods", "side-effects", "--remove", "--file", "patch.json"], ["question", "methods", "--remove", "--file", "patch.json"], ["question", "methods", "side-effects", "extra", "--remove"], ["question", "methods", "--no-remove"],
+            ["question", "methods", "--file", ""], ["question", "methods", "--file", "  "], ["question", "methods", "--no-file"], ["question", "invalid", "--file", " "], ["question", "methods", "--config", "", "--file", ""], ["question", "methods", "--file", "missing.json"], ["question", "methods", "--file", "folder"], ["question", "methods", "side-effects", "--file", "missing.json"], ["question", "methods", "absent", "--file", "missing.json"],
+            ["question", "methods", "--file", "broken.json"], ["question", "methods", "--file", "empty.json"], ["question", "methods", "--file", "list.json"], ["question", "methods", "--file", "text.json"], ["question", "methods", "--file", "comments.json"], ["question", "methods", "--file", "patch.json"], ["question", "methods", "side-effects", "--file", "numbers.json"],
+            ["question", "methods", "side-effects", "--file", "no-text.json"], ["question", "methods", "side-effects", "--file", "one-choice.json"], ["question", "methods", "side-effects", "--file", "lost-flag.json"], ["question", "methods", "side-effects", "--file", "list.json"], ["question", "classes", "side-effects", "--file", "patch.json"], ["question", "methods", "", "--remove"], ["question", "methods", "", "--file", "add.json"],
+            ["question", "methods", "--file", "add.json", "--config", "missing.json"], ["question", "methods", "--file", "missing.json", "--config", "missing-too.json"],
+        ]))
+        assert_course("command-config-question", steps, false)?
+    }
+}
+
+@timeout(ms: 600000)
+test "command: argus config set saves what TypeScript saves and refuses what it refuses" {
+    provide { std.sys.Host, Child.Live, FileMode.Live } {
+        let steps: Vec<ShellStep> = [makes_dir("project"), makes_dir("nested"), runs(["init"])]
+        for pair in [
+            ("maxQuestions", "16"), ("maxQuestions", "0x10"), ("maxQuestions", " 7 "), ("maxQuestions", "1e3"), ("maxRequestBytes", "2048"), ("keepRunReports", "50"), ("keepRunReports", "1000"), ("keepRequestPayloads", "true"), ("keepRequestPayloads", "false"),
+            ("model", "clef"), ("model", "jev-custom"), ("model", "größe \"x\""), ("include", "[\"**/{one,two}.gd\"]"), ("include", " [ \"a\" , \"a\" ] "), ("exclude", "[]"), ("exclude", "[\"b/**\"]"), ("root", "../project"), ("root", "<dir>"), ("root", ".."),
+        ] { steps.append_cloned(configures(["set", pair.0, pair.1])) }
+        steps.append_cloned([puts(".argus/config.json", "{\"$$schema\":\"./schema.json\",\"version\":1,\"root\":\"..\",\"extra\":{\"b\":1,\"a\":[2]},\"questions\":{}}")])
+        steps.append_cloned(configures(["set", "maxQuestions", "9"]))
+        let cases: Vec<Vec<str>> = []
+        for pair in [
+            ("maxQuestions", "0"), ("maxQuestions", "-1"), ("maxQuestions", "1.5"), ("maxQuestions", "NaN"), ("maxQuestions", "zero"), ("maxQuestions", ""), ("maxQuestions", " "), ("maxQuestions", "9007199254740992"), ("maxQuestions", "1e400"), ("maxQuestions", "1_000"), ("maxRequestBytes", "x"), ("maxRequestBytes", "0"),
+            ("keepRunReports", "0"), ("keepRunReports", "1001"), ("keepRunReports", "2.5"), ("keepRunReports", "x"), ("keepRunReports", ""), ("keepRequestPayloads", "yes"), ("keepRequestPayloads", "TRUE"), ("keepRequestPayloads", ""),
+            ("include", "not-json"), ("include", ""), ("include", "{}"), ("include", "[\"src/**\", 1]"), ("include", "[\"\"]"), ("exclude", "[1]"), ("exclude", "null"), ("exclude", "[\"a\""), ("root", "missing"), ("root", "../missing"), ("root", ""), ("root", " "), ("root", "../.argus/config.json"), ("model", ""), ("model", "  "),
+            ("version", "2"), ("questions", "{}"), ("maxquestions", "1"), ("constructor", "1"), ("", "1"),
+        ] { cases.push(["set", pair.0.clone(), pair.1.clone()]) }
+        cases.append_cloned([["set"], ["set", "maxQuestions"], ["set", "maxQuestions", "16", "unexpected"], ["set", "maxQuestions", "16", "--typo"], ["set", "maxQuestions", "16", "--config", ""], ["set", "nope", "1", "--config", "missing.json"], ["set", "maxQuestions", "1", "--config", "missing.json"]])
+        steps.append_cloned(config_refusals(cases))
+        assert_course("command-config-set", steps, false)?
+    }
+}
+
+@timeout(ms: 600000)
+test "command: argus config edits through a link, from a directory below and after the project moved as TypeScript does" {
+    provide { std.sys.Host, Child.Live, FileMode.Live } {
+        let steps = [
+            makes_dir("nested/alias"), makes_dir("nested/project"), makes_dir("project"), puts("state/config.json", "{\"version\":1,\"root\":\"../project\",\"questions\":{}}"), sets_mode("state/config.json", "640"), links("nested/alias/linked.json", "<dir>/state/config.json"),
+            runs(["config", "set", "maxQuestions", "7", "--config", "nested/alias/linked.json"]), runs(["config", "--config", "nested/alias/linked.json"]), shows("state"), shows("nested/alias/linked.json"),
+            runs(["config", "preset", "architecture", "--config", "nested/alias/linked.json"]), shows("state"),
+            links("loose.json", "nowhere.json"), runs(["config", "set", "maxQuestions", "7", "--config", "loose.json"]), runs(["config", "--config", "loose.json", "--json"]),
+            puts("moved/config.json", "{\"version\":1,\"root\":\"../gone\",\"questions\":{}}"), runs(["config", "set", "maxQuestions", "7", "--config", "moved/config.json"]), runs(["config", "set", "root", "../missing", "--config", "moved/config.json"]), shows("moved"),
+            runs(["config", "set", "root", "../project", "--config", "moved/config.json"]), shows("moved"),
+            makes_dir("locked"), puts("locked/config.json", "{\"version\":1,\"root\":\"..\",\"questions\":{}}"), sets_mode("locked", "500"), runs(["config", "set", "maxQuestions", "7", "--config", "locked/config.json"]), runs(["config", "preset", "naming", "--config", "locked/config.json"]), sets_mode("locked", "700"), shows("locked"),
+        ]
+        assert_course("command-config", steps, false)?
+    }
+}

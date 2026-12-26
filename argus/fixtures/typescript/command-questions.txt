@@ -1,0 +1,763 @@
+=== command-questions
+$ argus ["init"]
+exit 0
+out:
+Created <dir>/.argus/config.json
+Preview the requests:
+argus run --dry-run --config <dir>/.argus/config.json
+$ argus ["config"]
+exit 0
+? Argus configuration
+› Show configuration
+Add presets
+Add question
+Edit question
+Remove question
+Edit settings
+Done
+= cancelled
+$ argus ["config"]
+exit 0
+? Argus configuration
+› Show configuration
+Add presets
+Add question
+Edit question
+Remove question
+Edit settings
+Done
+= Done
+$ argus ["config"]
+exit 0
+? Argus configuration
+› Show configuration
+Add presets
+Add question
+Edit question
+Remove question
+Edit settings
+Done
+= Show configuration
+{
+"version": 1,
+"root": "..",
+"model": "jev-1.13.0",
+"include": [
+"**/*.gd",
+"**/*.tres",
+"**/*.tscn",
+"**/*.po",
+"**/*.ts",
+"**/*.tsx",
+"**/*.mts",
+"**/*.cts"
+],
+"exclude": [
+"**/.git/**",
+"**/.godot/**",
+"**/.argus/**",
+"**/addons/**",
+"**/node_modules/**",
+"**/dist/**"
+],
+"maxQuestions": 32,
+"maxRequestBytes": 100000,
+"keepRunReports": 20,
+"keepRequestPayloads": false,
+"questions": {
+"methods": [
+{
+"id": "naming-accuracy",
+"type": "choice",
+"instructions": "Evaluate whether the method name makes sense from its local contract: its complete implementation, class purpose, relevant declarations, documentation and inherited interface. Judge semantic accuracy, not naming taste. Permit conventional hooks, deliberate base stubs, interface-compatible overrides and documented development exceptions. A name need not describe every internal detail. Comments explain intent but do not prove behaviour. Missing external implementations, callers or runtime wiring are extraction gaps: choose insufficient_context when essential, never needs_explanation merely because Argus omitted them.",
+"criteria": {
+"matches": "The name accurately conveys the primary behaviour or return value in its class context. It need not list every implementation detail or guard.",
+"too_vague": "The name is compatible with the behaviour but fails to communicate its specific purpose, even with its class context. No concrete contradiction is present.",
+"misleading": "The implementation materially contradicts the behaviour, return value, or side-effect expectations conveyed by the name.",
+"insufficient_context": "The supplied source does not establish enough of the behaviour or naming contract to judge, for example an unresolved external implementation or ambiguous override contract.",
+"needs_explanation": "Visible code relies on a specific non-obvious precondition or intentional exception to the naming contract that the supplied local documentation and inherited contract do not explain. The name can remain appropriate with a short contract comment. Identify this only from visible evidence, not missing dependencies."
+},
+"context": "class",
+"contextFiles": [],
+"include": [
+"**"
+],
+"hasComments": false,
+"flag": [
+"misleading",
+"too_vague",
+"needs_explanation"
+],
+"minConfidence": 0,
+"reviewQueues": {
+"insufficient_context": "context",
+"needs_explanation": "documentation"
+}
+}
+],
+"classes": [],
+"files": [],
+"tests": [],
+"resources": [],
+"translations": [],
+"changes": []
+}
+}
+? Argus configuration
+› Show configuration
+Add presets
+Add question
+Edit question
+Remove question
+Edit settings
+Done
+= Done
+# .argus/config.json
+{
+  "version": 1,
+  "root": "..",
+  "model": "jev-1.13.0",
+  "include": [
+    "**/*.gd",
+    "**/*.tres",
+    "**/*.tscn",
+    "**/*.po",
+    "**/*.ts",
+    "**/*.tsx",
+    "**/*.mts",
+    "**/*.cts"
+  ],
+  "exclude": [
+    "**/.git/**",
+    "**/.godot/**",
+    "**/.argus/**",
+    "**/addons/**",
+    "**/node_modules/**",
+    "**/dist/**"
+  ],
+  "maxQuestions": 32,
+  "maxRequestBytes": 100000,
+  "keepRunReports": 20,
+  "keepRequestPayloads": false,
+  "questions": {
+    "methods": [
+      {
+        "id": "naming-accuracy",
+        "type": "choice",
+        "instructions": "Evaluate whether the method name makes sense from its local contract: its complete implementation, class purpose, relevant declarations, documentation and inherited interface. Judge semantic accuracy, not naming taste. Permit conventional hooks, deliberate base stubs, interface-compatible overrides and documented development exceptions. A name need not describe every internal detail. Comments explain intent but do not prove behaviour. Missing external implementations, callers or runtime wiring are extraction gaps: choose insufficient_context when essential, never needs_explanation merely because Argus omitted them.",
+        "criteria": {
+          "matches": "The name accurately conveys the primary behaviour or return value in its class context. It need not list every implementation detail or guard.",
+          "too_vague": "The name is compatible with the behaviour but fails to communicate its specific purpose, even with its class context. No concrete contradiction is present.",
+          "misleading": "The implementation materially contradicts the behaviour, return value, or side-effect expectations conveyed by the name.",
+          "insufficient_context": "The supplied source does not establish enough of the behaviour or naming contract to judge, for example an unresolved external implementation or ambiguous override contract.",
+          "needs_explanation": "Visible code relies on a specific non-obvious precondition or intentional exception to the naming contract that the supplied local documentation and inherited contract do not explain. The name can remain appropriate with a short contract comment. Identify this only from visible evidence, not missing dependencies."
+        },
+        "context": "class",
+        "contextFiles": [],
+        "include": [
+          "**"
+        ],
+        "hasComments": false,
+        "flag": [
+          "misleading",
+          "too_vague",
+          "needs_explanation"
+        ],
+        "minConfidence": 0,
+        "reviewQueues": {
+          "insufficient_context": "context",
+          "needs_explanation": "documentation"
+        }
+      }
+    ],
+    "classes": [],
+    "files": [],
+    "tests": [],
+    "resources": [],
+    "translations": [],
+    "changes": []
+  }
+}
+
+$ argus ["config"]
+exit 0
+? Argus configuration
+› Show configuration
+Add presets
+Add question
+Edit question
+Remove question
+Edit settings
+Done
+= Add presets
+? Add presets
+[ ] naming (methods: naming-accuracy)
+[ ] architecture
+[ ] translations
+[ ] changes
+[ ] comment-contradictions
+[ ] contract-explanations
+[ ] test-meaningfulness
+[ ] test-promises
+= architecture
+Saved <dir>/.argus/config.json
+? Argus configuration
+› Show configuration
+Add presets
+Add question
+Edit question
+Remove question
+Edit settings
+Done
+= Edit settings
+? Setting
+› root
+model
+include
+exclude
+maxQuestions
+maxRequestBytes
+keepRunReports
+keepRequestPayloads
+= maxQuestions
+? maxQuestions
+› 32
+= 16
+Saved <dir>/.argus/config.json
+? Argus configuration
+› Show configuration
+Add presets
+Add question
+Edit question
+Remove question
+Edit settings
+Done
+= Done
+# .argus/config.json
+{
+  "version": 1,
+  "root": "..",
+  "model": "jev-1.13.0",
+  "include": [
+    "**/*.gd",
+    "**/*.tres",
+    "**/*.tscn",
+    "**/*.po",
+    "**/*.ts",
+    "**/*.tsx",
+    "**/*.mts",
+    "**/*.cts"
+  ],
+  "exclude": [
+    "**/.git/**",
+    "**/.godot/**",
+    "**/.argus/**",
+    "**/addons/**",
+    "**/node_modules/**",
+    "**/dist/**"
+  ],
+  "maxQuestions": 16,
+  "maxRequestBytes": 100000,
+  "keepRunReports": 20,
+  "keepRequestPayloads": false,
+  "questions": {
+    "methods": [
+      {
+        "id": "naming-accuracy",
+        "type": "choice",
+        "instructions": "Evaluate whether the method name makes sense from its local contract: its complete implementation, class purpose, relevant declarations, documentation and inherited interface. Judge semantic accuracy, not naming taste. Permit conventional hooks, deliberate base stubs, interface-compatible overrides and documented development exceptions. A name need not describe every internal detail. Comments explain intent but do not prove behaviour. Missing external implementations, callers or runtime wiring are extraction gaps: choose insufficient_context when essential, never needs_explanation merely because Argus omitted them.",
+        "criteria": {
+          "matches": "The name accurately conveys the primary behaviour or return value in its class context. It need not list every implementation detail or guard.",
+          "too_vague": "The name is compatible with the behaviour but fails to communicate its specific purpose, even with its class context. No concrete contradiction is present.",
+          "misleading": "The implementation materially contradicts the behaviour, return value, or side-effect expectations conveyed by the name.",
+          "insufficient_context": "The supplied source does not establish enough of the behaviour or naming contract to judge, for example an unresolved external implementation or ambiguous override contract.",
+          "needs_explanation": "Visible code relies on a specific non-obvious precondition or intentional exception to the naming contract that the supplied local documentation and inherited contract do not explain. The name can remain appropriate with a short contract comment. Identify this only from visible evidence, not missing dependencies."
+        },
+        "context": "class",
+        "contextFiles": [],
+        "include": [
+          "**"
+        ],
+        "hasComments": false,
+        "flag": [
+          "misleading",
+          "too_vague",
+          "needs_explanation"
+        ],
+        "minConfidence": 0,
+        "reviewQueues": {
+          "insufficient_context": "context",
+          "needs_explanation": "documentation"
+        }
+      }
+    ],
+    "classes": [
+      {
+        "id": "architecture-ownership",
+        "type": "choice",
+        "instructions": "Does this class place behaviour with the component responsible for it? Infer ownership from the supplied contracts, collaborators and project rules. Coordinating collaborators and delegating implementation can be legitimate responsibilities. Prefer cohesive responsibilities, composition and explicit contracts; identify concrete misplaced behaviour rather than imposing a particular framework or application architecture. Treat omitted implementations as missing evidence, not as ownership violations.",
+        "criteria": {
+          "cohesive": "Responsibilities belong to this class or it coordinates its collaborators.",
+          "misplaced_behaviour": "Concrete domain behaviour is implemented by a coordinator or unrelated owner.",
+          "insufficient_context": "The ownership contract or collaborating components are missing."
+        },
+        "context": "references",
+        "contextFiles": [],
+        "include": [
+          "**"
+        ],
+        "hasComments": false,
+        "flag": [
+          "misplaced_behaviour"
+        ],
+        "minConfidence": 0,
+        "reviewQueues": {
+          "insufficient_context": "context"
+        }
+      }
+    ],
+    "files": [],
+    "tests": [],
+    "resources": [],
+    "translations": [],
+    "changes": []
+  }
+}
+
+$ argus ["config"]
+exit 0
+? Argus configuration
+› Show configuration
+Add presets
+Add question
+Edit question
+Remove question
+Edit settings
+Done
+= Add presets
+? Add presets
+[ ] naming (methods: naming-accuracy)
+[ ] architecture
+[ ] translations
+[ ] changes
+[ ] comment-contradictions
+[ ] contract-explanations
+[ ] test-meaningfulness
+[ ] test-promises
+= naming
+Selected presets are already configured
+? Argus configuration
+› Show configuration
+Add presets
+Add question
+Edit question
+Remove question
+Edit settings
+Done
+= Add presets
+? Add presets
+[ ] naming (methods: naming-accuracy)
+[ ] architecture
+[ ] translations
+[ ] changes
+[ ] comment-contradictions
+[ ] contract-explanations
+[ ] test-meaningfulness
+[ ] test-promises
+= cancelled
+# .argus/config.json
+{
+  "version": 1,
+  "root": "..",
+  "model": "jev-1.13.0",
+  "include": [
+    "**/*.gd",
+    "**/*.tres",
+    "**/*.tscn",
+    "**/*.po",
+    "**/*.ts",
+    "**/*.tsx",
+    "**/*.mts",
+    "**/*.cts"
+  ],
+  "exclude": [
+    "**/.git/**",
+    "**/.godot/**",
+    "**/.argus/**",
+    "**/addons/**",
+    "**/node_modules/**",
+    "**/dist/**"
+  ],
+  "maxQuestions": 16,
+  "maxRequestBytes": 100000,
+  "keepRunReports": 20,
+  "keepRequestPayloads": false,
+  "questions": {
+    "methods": [
+      {
+        "id": "naming-accuracy",
+        "type": "choice",
+        "instructions": "Evaluate whether the method name makes sense from its local contract: its complete implementation, class purpose, relevant declarations, documentation and inherited interface. Judge semantic accuracy, not naming taste. Permit conventional hooks, deliberate base stubs, interface-compatible overrides and documented development exceptions. A name need not describe every internal detail. Comments explain intent but do not prove behaviour. Missing external implementations, callers or runtime wiring are extraction gaps: choose insufficient_context when essential, never needs_explanation merely because Argus omitted them.",
+        "criteria": {
+          "matches": "The name accurately conveys the primary behaviour or return value in its class context. It need not list every implementation detail or guard.",
+          "too_vague": "The name is compatible with the behaviour but fails to communicate its specific purpose, even with its class context. No concrete contradiction is present.",
+          "misleading": "The implementation materially contradicts the behaviour, return value, or side-effect expectations conveyed by the name.",
+          "insufficient_context": "The supplied source does not establish enough of the behaviour or naming contract to judge, for example an unresolved external implementation or ambiguous override contract.",
+          "needs_explanation": "Visible code relies on a specific non-obvious precondition or intentional exception to the naming contract that the supplied local documentation and inherited contract do not explain. The name can remain appropriate with a short contract comment. Identify this only from visible evidence, not missing dependencies."
+        },
+        "context": "class",
+        "contextFiles": [],
+        "include": [
+          "**"
+        ],
+        "hasComments": false,
+        "flag": [
+          "misleading",
+          "too_vague",
+          "needs_explanation"
+        ],
+        "minConfidence": 0,
+        "reviewQueues": {
+          "insufficient_context": "context",
+          "needs_explanation": "documentation"
+        }
+      }
+    ],
+    "classes": [
+      {
+        "id": "architecture-ownership",
+        "type": "choice",
+        "instructions": "Does this class place behaviour with the component responsible for it? Infer ownership from the supplied contracts, collaborators and project rules. Coordinating collaborators and delegating implementation can be legitimate responsibilities. Prefer cohesive responsibilities, composition and explicit contracts; identify concrete misplaced behaviour rather than imposing a particular framework or application architecture. Treat omitted implementations as missing evidence, not as ownership violations.",
+        "criteria": {
+          "cohesive": "Responsibilities belong to this class or it coordinates its collaborators.",
+          "misplaced_behaviour": "Concrete domain behaviour is implemented by a coordinator or unrelated owner.",
+          "insufficient_context": "The ownership contract or collaborating components are missing."
+        },
+        "context": "references",
+        "contextFiles": [],
+        "include": [
+          "**"
+        ],
+        "hasComments": false,
+        "flag": [
+          "misplaced_behaviour"
+        ],
+        "minConfidence": 0,
+        "reviewQueues": {
+          "insufficient_context": "context"
+        }
+      }
+    ],
+    "files": [],
+    "tests": [],
+    "resources": [],
+    "translations": [],
+    "changes": []
+  }
+}
+
+$ argus ["config"]
+exit 0
+? Argus configuration
+› Show configuration
+Add presets
+Add question
+Edit question
+Remove question
+Edit settings
+Done
+= Remove question
+? Question group
+› methods
+classes
+files
+tests
+resources
+translations
+changes
+= files
+No questions configured in files
+? Argus configuration
+› Show configuration
+Add presets
+Add question
+Edit question
+Remove question
+Edit settings
+Done
+= Edit question
+? Question group
+› methods
+classes
+files
+tests
+resources
+translations
+changes
+= changes
+No questions configured in changes
+? Argus configuration
+› Show configuration
+Add presets
+Add question
+Edit question
+Remove question
+Edit settings
+Done
+= Done
+$ argus ["config"]
+exit 0
+? Argus configuration
+› Show configuration
+Add presets
+Add question
+Edit question
+Remove question
+Edit settings
+Done
+= Remove question
+? Question group
+› methods
+classes
+files
+tests
+resources
+translations
+changes
+= methods
+? Question
+› naming-accuracy (Evaluate whether the method name makes sense from its local contract: its complete implementation, class purpose, relevant declarations, documentation and inherited interface. Judge semantic accuracy, not naming taste. Permit conventional hooks, deliberate base stubs, interface-compatible overrides and documented development exceptions. A name need not describe every internal detail. Comments explain intent but do not prove behaviour. Missing external implementations, callers or runtime wiring are extraction gaps: choose insufficient_context when essential, never needs_explanation merely because Argus omitted them.)
+= naming-accuracy
+? Remove methods/naming-accuracy? Cached answers will be kept.
+Yes
+› No
+= No
+? Argus configuration
+› Show configuration
+Add presets
+Add question
+Edit question
+Remove question
+Edit settings
+Done
+= Remove question
+? Question group
+› methods
+classes
+files
+tests
+resources
+translations
+changes
+= methods
+? Question
+› naming-accuracy (Evaluate whether the method name makes sense from its local contract: its complete implementation, class purpose, relevant declarations, documentation and inherited interface. Judge semantic accuracy, not naming taste. Permit conventional hooks, deliberate base stubs, interface-compatible overrides and documented development exceptions. A name need not describe every internal detail. Comments explain intent but do not prove behaviour. Missing external implementations, callers or runtime wiring are extraction gaps: choose insufficient_context when essential, never needs_explanation merely because Argus omitted them.)
+= naming-accuracy
+? Remove methods/naming-accuracy? Cached answers will be kept.
+Yes
+› No
+= No
+? Argus configuration
+› Show configuration
+Add presets
+Add question
+Edit question
+Remove question
+Edit settings
+Done
+= cancelled
+# .argus/config.json
+{
+  "version": 1,
+  "root": "..",
+  "model": "jev-1.13.0",
+  "include": [
+    "**/*.gd",
+    "**/*.tres",
+    "**/*.tscn",
+    "**/*.po",
+    "**/*.ts",
+    "**/*.tsx",
+    "**/*.mts",
+    "**/*.cts"
+  ],
+  "exclude": [
+    "**/.git/**",
+    "**/.godot/**",
+    "**/.argus/**",
+    "**/addons/**",
+    "**/node_modules/**",
+    "**/dist/**"
+  ],
+  "maxQuestions": 16,
+  "maxRequestBytes": 100000,
+  "keepRunReports": 20,
+  "keepRequestPayloads": false,
+  "questions": {
+    "methods": [
+      {
+        "id": "naming-accuracy",
+        "type": "choice",
+        "instructions": "Evaluate whether the method name makes sense from its local contract: its complete implementation, class purpose, relevant declarations, documentation and inherited interface. Judge semantic accuracy, not naming taste. Permit conventional hooks, deliberate base stubs, interface-compatible overrides and documented development exceptions. A name need not describe every internal detail. Comments explain intent but do not prove behaviour. Missing external implementations, callers or runtime wiring are extraction gaps: choose insufficient_context when essential, never needs_explanation merely because Argus omitted them.",
+        "criteria": {
+          "matches": "The name accurately conveys the primary behaviour or return value in its class context. It need not list every implementation detail or guard.",
+          "too_vague": "The name is compatible with the behaviour but fails to communicate its specific purpose, even with its class context. No concrete contradiction is present.",
+          "misleading": "The implementation materially contradicts the behaviour, return value, or side-effect expectations conveyed by the name.",
+          "insufficient_context": "The supplied source does not establish enough of the behaviour or naming contract to judge, for example an unresolved external implementation or ambiguous override contract.",
+          "needs_explanation": "Visible code relies on a specific non-obvious precondition or intentional exception to the naming contract that the supplied local documentation and inherited contract do not explain. The name can remain appropriate with a short contract comment. Identify this only from visible evidence, not missing dependencies."
+        },
+        "context": "class",
+        "contextFiles": [],
+        "include": [
+          "**"
+        ],
+        "hasComments": false,
+        "flag": [
+          "misleading",
+          "too_vague",
+          "needs_explanation"
+        ],
+        "minConfidence": 0,
+        "reviewQueues": {
+          "insufficient_context": "context",
+          "needs_explanation": "documentation"
+        }
+      }
+    ],
+    "classes": [
+      {
+        "id": "architecture-ownership",
+        "type": "choice",
+        "instructions": "Does this class place behaviour with the component responsible for it? Infer ownership from the supplied contracts, collaborators and project rules. Coordinating collaborators and delegating implementation can be legitimate responsibilities. Prefer cohesive responsibilities, composition and explicit contracts; identify concrete misplaced behaviour rather than imposing a particular framework or application architecture. Treat omitted implementations as missing evidence, not as ownership violations.",
+        "criteria": {
+          "cohesive": "Responsibilities belong to this class or it coordinates its collaborators.",
+          "misplaced_behaviour": "Concrete domain behaviour is implemented by a coordinator or unrelated owner.",
+          "insufficient_context": "The ownership contract or collaborating components are missing."
+        },
+        "context": "references",
+        "contextFiles": [],
+        "include": [
+          "**"
+        ],
+        "hasComments": false,
+        "flag": [
+          "misplaced_behaviour"
+        ],
+        "minConfidence": 0,
+        "reviewQueues": {
+          "insufficient_context": "context"
+        }
+      }
+    ],
+    "files": [],
+    "tests": [],
+    "resources": [],
+    "translations": [],
+    "changes": []
+  }
+}
+
+$ argus ["config"]
+exit 0
+? Argus configuration
+› Show configuration
+Add presets
+Add question
+Edit question
+Remove question
+Edit settings
+Done
+= Remove question
+? Question group
+› methods
+classes
+files
+tests
+resources
+translations
+changes
+= classes
+? Question
+› architecture-ownership (Does this class place behaviour with the component responsible for it? Infer ownership from the supplied contracts, collaborators and project rules. Coordinating collaborators and delegating implementation can be legitimate responsibilities. Prefer cohesive responsibilities, composition and explicit contracts; identify concrete misplaced behaviour rather than imposing a particular framework or application architecture. Treat omitted implementations as missing evidence, not as ownership violations.)
+= architecture-ownership
+? Remove classes/architecture-ownership? Cached answers will be kept.
+Yes
+› No
+= Yes
+Saved <dir>/.argus/config.json
+? Argus configuration
+› Show configuration
+Add presets
+Add question
+Edit question
+Remove question
+Edit settings
+Done
+= Done
+# .argus/config.json
+{
+  "version": 1,
+  "root": "..",
+  "model": "jev-1.13.0",
+  "include": [
+    "**/*.gd",
+    "**/*.tres",
+    "**/*.tscn",
+    "**/*.po",
+    "**/*.ts",
+    "**/*.tsx",
+    "**/*.mts",
+    "**/*.cts"
+  ],
+  "exclude": [
+    "**/.git/**",
+    "**/.godot/**",
+    "**/.argus/**",
+    "**/addons/**",
+    "**/node_modules/**",
+    "**/dist/**"
+  ],
+  "maxQuestions": 16,
+  "maxRequestBytes": 100000,
+  "keepRunReports": 20,
+  "keepRequestPayloads": false,
+  "questions": {
+    "methods": [
+      {
+        "id": "naming-accuracy",
+        "type": "choice",
+        "instructions": "Evaluate whether the method name makes sense from its local contract: its complete implementation, class purpose, relevant declarations, documentation and inherited interface. Judge semantic accuracy, not naming taste. Permit conventional hooks, deliberate base stubs, interface-compatible overrides and documented development exceptions. A name need not describe every internal detail. Comments explain intent but do not prove behaviour. Missing external implementations, callers or runtime wiring are extraction gaps: choose insufficient_context when essential, never needs_explanation merely because Argus omitted them.",
+        "criteria": {
+          "matches": "The name accurately conveys the primary behaviour or return value in its class context. It need not list every implementation detail or guard.",
+          "too_vague": "The name is compatible with the behaviour but fails to communicate its specific purpose, even with its class context. No concrete contradiction is present.",
+          "misleading": "The implementation materially contradicts the behaviour, return value, or side-effect expectations conveyed by the name.",
+          "insufficient_context": "The supplied source does not establish enough of the behaviour or naming contract to judge, for example an unresolved external implementation or ambiguous override contract.",
+          "needs_explanation": "Visible code relies on a specific non-obvious precondition or intentional exception to the naming contract that the supplied local documentation and inherited contract do not explain. The name can remain appropriate with a short contract comment. Identify this only from visible evidence, not missing dependencies."
+        },
+        "context": "class",
+        "contextFiles": [],
+        "include": [
+          "**"
+        ],
+        "hasComments": false,
+        "flag": [
+          "misleading",
+          "too_vague",
+          "needs_explanation"
+        ],
+        "minConfidence": 0,
+        "reviewQueues": {
+          "insufficient_context": "context",
+          "needs_explanation": "documentation"
+        }
+      }
+    ],
+    "classes": [],
+    "files": [],
+    "tests": [],
+    "resources": [],
+    "translations": [],
+    "changes": []
+  }
+}
+

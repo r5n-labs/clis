@@ -77,7 +77,7 @@ priv fn assert_course(name: str, steps: [ShellStep], exact: bool) needs { std.sy
             continue
         }
         texts.push(answer(mut r, name, root, "cli-course", [course_json(steps, exact)]) catch { f => {
-            assert_same("$name, the reference", "an answer", f.message)
+            put(std.path.join(package_root()?, ".build/differing/$name.typescript.txt"), f.message)?
             fail f
         } })
     }
@@ -101,9 +101,13 @@ priv fn blood_course(root: str, steps: [ShellStep], exact: bool) -> str needs { 
     for step in steps {
         let path = std.path.join(root, step.subject)
         match step.action {
-            "put" => put(path, step.text.replace("<dir>", root))?,
+            "put" => {
+                let is_new = !exists_following(path)
+                put(path, step.text.replace("<dir>", root))?
+                if is_new { change_mode(path, 0o644)? }
+            },
             "dir" => std.sys.Fs.make_dir_all(path)?,
-            "link" => std.sys.Fs.symlink(step.text, path)?,
+            "link" => std.sys.Fs.symlink(step.text.replace("<dir>", root), path)?,
             "mode" => change_mode(path, mode_of(step.text))?,
             "show" => lines.append_cloned(["# ${step.subject}", shown_file(path)?.replace(root, "<dir>")]),
             _ => {
@@ -142,6 +146,7 @@ priv fn course_texts(v: std.json.Value) -> Vec<str> {
 }
 
 priv fn shown_file(path: str) -> str needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
+    if std.sys.Fs.exists(path)? && std.sys.Fs.stat(path)?.kind is .Symlink { return "-> ${std.sys.Fs.read_link(path)?}" }
     if !exists_following(path) { return "nothing" }
     if is_directory(path)? { tree_text(path)? } else { std.sys.Fs.read_text(path)? }
 }
@@ -217,10 +222,18 @@ priv fn shell_visit(root: str, args: [str], text: str) -> Vec<str> needs { std.s
     let .List { items } = course_value(text)? else { fail clikit.fault("Error", "Not moves: $text", "") }
     for i in 0..items.len() {
         let parts = course_texts(items[i])
-        let is_question = !parts[0].starts_with("! ")
-        if is_question && !asked.is_empty() { moves.push(clikit.typed("✓ $asked", "")) }
-        moves.push(clikit.typed(if is_question { "? ${parts[0]}" } else { parts[0].clone() }, joined(parts[1..], "")))
-        asked = if is_question { parts[0].clone() } else { "" }
+        let keys = joined(parts[1..], "")
+        if parts[0].starts_with("! ") {
+            let again = if keys.is_empty() { "" } else { asked.clone() }
+            if again.is_empty() { moves.push(clikit.typed("✓ $asked", "")) }
+            moves.push(clikit.typed(parts[0], ""))
+            if !again.is_empty() { moves.push(clikit.typed("? $asked", keys)) }
+            asked = again
+            continue
+        }
+        if !asked.is_empty() { moves.push(clikit.typed("✓ $asked", "")) }
+        asked = parts[0].clone()
+        moves.push(clikit.typed("? $asked", keys))
     }
     let argv: Vec<str> = [built_argus()?]
     for arg in args { argv.push(arg.clone()) }
@@ -278,7 +291,11 @@ priv fn transcript_of(screen: str) -> str {
             continue
         }
         if row.is_empty() { continue }
-        if row.starts_with("! ") && !last_text.is_empty() {
+        if row.starts_with("! ") && last_text.is_empty() {
+            lines.push(joined_words(row[2..].clone()))
+            continue
+        }
+        if row.starts_with("! ") {
             let _ = lines.try_pop()
             repeated_question = last_text.clone()
         }
@@ -295,19 +312,15 @@ priv fn joined_words(text: str) -> str {
     joined(words, " ")
 }
 
-/// The row of a choice or of a typed text: the hint of a choice only under the pointer, in brackets.
+/// The row of a choice or of a typed text: the hint of a choice only under the pointer
+/// or beside a tick, in brackets.
 priv fn choice_line(row: str) -> str {
+    if js_trimmed(row) == "›" { return "›" }
     let here = js_trimmed(row).starts_with("› ")
     let label = js_trimmed(row.replace("› ", "  "))
     let gap: u64 = label.find("  ") ?? label.len()
     let hint = js_trimmed(label[gap..])
-    let shown = if here && !hint.is_empty() { "${label[..gap]} (${hint})" } else { label[..gap].clone() }
+    let shown = if (here || label.starts_with("[x]")) && !hint.is_empty() { "${label[..gap]} (${hint})" } else { label[..gap].clone() }
     let many = shown.starts_with("[")
-    js_trimmed_end(if many { "  $shown" } else if here { "  › $shown" } else { "    $shown" })
-}
-
-priv fn js_trimmed_end(text: str) -> str {
-    let end = text.len()
-    while end > 0 && text.byte(end - 1) == ' ' { end -= 1 }
-    text[..end].clone()
+    if here && !many { "› $shown" } else { shown }
 }

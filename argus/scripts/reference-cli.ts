@@ -1,4 +1,14 @@
-import { chmodSync, existsSync, mkdirSync, readFileSync, statSync, symlinkSync, writeFileSync } from "node:fs";
+import {
+  chmodSync,
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  readFileSync,
+  readlinkSync,
+  statSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { dirname, join } from "node:path";
 import { checkout, input, plain, type Query, tree } from "./reference-kit";
 import { transcript } from "./reference-terminal";
@@ -80,7 +90,7 @@ async function visit(args: string[], moves: Move[]): Promise<string[]> {
         await Bun.sleep(POLL_INTERVAL_MS);
       }
       await Bun.sleep(KEY_DELAY_MS);
-      from = screen().length;
+      from = keys.length ? screen().length : screen().indexOf(mark, from) + mark.length;
       for (const key of keys) {
         terminal.write(key);
         await Bun.sleep(KEY_DELAY_MS);
@@ -98,13 +108,14 @@ async function visit(args: string[], moves: Move[]): Promise<string[]> {
 }
 
 function contents(path: string): string {
+  if (lstatSync(path, { throwIfNoEntry: false })?.isSymbolicLink()) return plain(`-> ${readlinkSync(path)}`);
   if (!existsSync(path)) return "nothing";
   return plain(statSync(path).isDirectory() ? tree(path) : readFileSync(path, "utf8"));
 }
 
 const preparations: Record<string, (path: string, text: string) => void> = {
   dir: (path) => mkdirSync(path, { recursive: true }),
-  link: (path, target) => symlinkSync(target, path),
+  link: (path, target) => symlinkSync(located(target), path),
   mode: (path, bits) => chmodSync(path, Number.parseInt(bits, OCTAL_RADIX)),
   put: (path, text) => {
     mkdirSync(dirname(path), { recursive: true });

@@ -2,7 +2,8 @@ namespace argus
 
 priv const CONFIG_ACTIONS: [str; 7] = ["Show configuration", "Add presets", "Add question", "Edit question", "Remove question", "Edit settings", "Done"]
 
-/// `argus config`: prints the configuration, or opens the menu for a person at a terminal.
+/// `argus config`: prints the configuration, or opens the menu for a person at a terminal. The menu
+/// tells of a failure without its causes, as TypeScript does.
 priv fn run_config(call: Call) -> clikit.Outcome needs { std.sys.Fs, std.sys.Stdio, clikit.Sys, clikit.Console, FileMode } fails { clikit.Fault } {
     let editor = edited_config(call)?
     if !clikit.can_ask(call.json) {
@@ -15,7 +16,7 @@ priv fn run_config(call: Call) -> clikit.Outcome needs { std.sys.Fs, std.sys.Std
         let acted = try act(call, picked)
         if acted is .Err(f) {
             if f.quiet { fail f.clone() }
-            let _ = report_failure(f, false)
+            let _ = report_failure(clikit.Fault { causes: [], ..f.clone() }, false)
         }
     }
 }
