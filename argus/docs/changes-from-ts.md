@@ -29,7 +29,7 @@ The Blood Argus in `argus/` replaces `packages/argus` once it ships. It keeps th
 | A cached or journalled answer that is not a JSON object is refused with `answer must be an object`. | The validation library of the TypeScript Argus ended in a `TypeError` of its own there. A person sees the same `Invalid evaluation cache` or `Invalid evaluation journal` as before. |
 | When releasing the cache lock after a failure itself fails, that release failure is added to the causes of the first failure. | A `finally` in the TypeScript lock let the release failure replace the failure that mattered. |
 | A run report that cannot be pruned is listed as `<path>: <reason>` with the operating system's description of the failure. | Blood has no Node error message to copy; the path and the reason are both still there. |
-| Not finished yet: the cache lock is not released when SIGINT or SIGTERM ends the process, so `run.lock` stays and the next run on the same host replaces it as stale. | No Blood command holds the lock so far. The slice that adds the first one releases it as the TypeScript Argus does (`argus/AGENTS.md`, State) and removes this row. |
+| SIGHUP and SIGQUIT release `run.lock` and end the running requests as SIGINT and SIGTERM do, unless they are ignored, as under `nohup`. | The TypeScript Argus handled only the other two, so closing the terminal left the lock behind. Requests are processes of their own now, which must not go on without Argus. |
 
 ## Project files and git
 
@@ -58,6 +58,14 @@ The Blood Argus in `argus/` replaces `packages/argus` once it ships. It keeps th
 | `Retry-After` with a date that names no zone is read as UTC. | JavaScript read it in the zone of the machine. HTTP dates are always in UTC. |
 | A SOCKS proxy in `ALL_PROXY` and its like is used. | `fetch` in Bun passed over it without a word and went to the provider directly, which a person who sets a proxy does not expect. curl supports it. |
 | git does not get `TYPESAFE_API_KEY`, `CLEF_API_KEY`, `CLEF_FLASH_API_KEY`, `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_AUTH_TOKEN`. | A filter or a pager that a repository configures has no use for the keys. |
+
+## Review runs
+
+| Change | Reason |
+| --- | --- |
+| A signal that arrives during a run first lets Argus save the answers that have arrived, then ends it. | The TypeScript Argus ended at once, and an answer that it had received but not written was asked for and paid for again. |
+| A receipt that cannot be written fails `Cannot save request receipt: <path>` with a hint. | A raw Node error reached the user as an unexpected crash. |
+| A process that is ended by SIGKILL can leave a request running, for 60 seconds at most. | The request is a `curl` process, and nothing can act on SIGKILL. Its answer is lost, as it was before. |
 
 ## Verification
 

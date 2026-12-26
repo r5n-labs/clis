@@ -6,7 +6,8 @@ WebAssembly. `package.blood` compiles the sources in this directory into the
 program, so a build needs clang and no network access.
 
 `syntax.c` is Argus's own file: the few calls that `src/domain/syntax/native.blood`
-makes. Everything else is copied from the origins below, in the layout it has
+makes. `signals.c` is Argus's own too and has nothing to do with syntax: it is the
+signal handler behind `src/platform/end_signals.blood`. Everything else is copied from the origins below, in the layout it has
 there, and only the files that the build reads. Never edit those files: change a
 patch or a version and generate them again.
 
