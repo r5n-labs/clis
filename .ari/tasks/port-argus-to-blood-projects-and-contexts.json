@@ -3,7 +3,139 @@
   "attempts": 0,
   "base": "9d9b4741171b8fcbf578d1618a0db9a6e5c31e2d",
   "contractHash": "44df2dcca7193c937b6cea75e5384dc26f5778d811b55f0593e15292f5ffe071",
-  "evidence": [],
+  "evidence": [
+    {
+      "at": "2026-12-26T13:42:26.105Z",
+      "gates": [
+        {
+          "checks": [],
+          "details": [],
+          "gate": "criteria",
+          "ok": true,
+          "summary": "5 criteria bound to existing checks"
+        },
+        {
+          "checks": [
+            {
+              "command": "~/.blood/bin/blood check && ~/.blood/bin/blood lint",
+              "durationMs": 66,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "blood",
+              "ok": true,
+              "outputSha256": "cf5f7af56b1518784fd558f2590a5116bb10ba155c477f5245eb4365abc6b95b",
+              "outputTail": "ok: check\nok: 0 lint findings",
+              "timedOut": false
+            },
+            {
+              "command": "sh argus/scripts/test.sh -k scan:",
+              "durationMs": 7369,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "scan",
+              "ok": true,
+              "outputSha256": "2800e099cb66b515e0cf491a09ddeec9999e3cd9aa0278de6bdbae33523870cf",
+              "outputTail": "ok: built argus.main -> .build/argus\nok: built argus.lock_racer.main -> .build/lock-racer\nok listed=0 picked=5 executed=5 passed=5 failed=0 skipped=0 refused=0",
+              "timedOut": false
+            },
+            {
+              "command": "sh argus/scripts/test.sh -k contexts:",
+              "durationMs": 20851,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "contexts",
+              "ok": true,
+              "outputSha256": "2800e099cb66b515e0cf491a09ddeec9999e3cd9aa0278de6bdbae33523870cf",
+              "outputTail": "ok: built argus.main -> .build/argus\nok: built argus.lock_racer.main -> .build/lock-racer\nok listed=0 picked=5 executed=5 passed=5 failed=0 skipped=0 refused=0",
+              "timedOut": false
+            },
+            {
+              "command": "for name in scan-projects context-projects context-changes context-random; do test -s argus/fixtures/typescript/$name.txt || exit 1; done; ! grep -rn 'packages/argus' argus/src --include=*_tests.blood",
+              "durationMs": 13,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "recordings",
+              "ok": true,
+              "outputSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "outputTail": "",
+              "timedOut": false
+            },
+            {
+              "command": "sh argus/scripts/test.sh",
+              "durationMs": 72510,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "all",
+              "ok": true,
+              "outputSha256": "41dae33fbea207bdc51dfd7e9b7bd2dbf80923aa1e4a203a180e84b52ce2d84d",
+              "outputTail": "ok: built argus.main -> .build/argus\nok: built argus.lock_racer.main -> .build/lock-racer\nok listed=0 picked=156 executed=134 passed=156 failed=0 skipped=0 refused=0 cached=22",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "checks",
+          "ok": true,
+          "summary": "5 of 5 checks passed"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun run lint:size",
+              "durationMs": 122,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[0]",
+              "ok": true,
+              "outputSha256": "ad6ac13468ec7a64a566da49185c87390f0cc94ef7d322a20a1e29eda0299c5e",
+              "outputTail": "$ bun tools/scripts/check-file-size.ts\nChecked 1268 tracked TypeScript files; none exceeds 1000 lines.",
+              "timedOut": false
+            },
+            {
+              "command": "bun biome check",
+              "durationMs": 528,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[1]",
+              "ok": true,
+              "outputSha256": "d250adab9a7747a3d0f6218846191df9fd31172f974528b1e47fdfc41de36bca",
+              "outputTail": "Checked 1387 files in 455ms. No fixes applied.",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "invariants",
+          "ok": true,
+          "summary": "2 of 2 invariants passed"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "25 changed files inside the scope"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "locked",
+          "ok": true,
+          "summary": "1716 locked files unchanged"
+        }
+      ],
+      "stage": "implement",
+      "testHashes": {
+        "argus/viewer/tests/assets.test.ts": "e52a9951758829c9802e98a8883e8bc5b14ac98a704b1ab341a6e91089baee2b",
+        "argus/viewer/tests/handoff.test.ts": "820bc95d6894d0a81069f508a6c682480df1cc6bc72c07c775a61a33fe3aec07",
+        "argus/viewer/tests/page.test.ts": "ac5e73e5daf5f6271b2d34d9997bba5fdc3231aeb7cf933685238d4b2416ffc9",
+        "argus/viewer/tests/recorded.ts": "6e6a766aad92a7750bea72a0bc598dfe6a4a4f04e59e73073335d6a1a106964b",
+        "argus/viewer/tests/render.test.tsx": "ee756a163f2a0b0197f1444c12becd63aaf5840877ab0813770afcbc1c958d1a",
+        "argus/viewer/tests/results.test.ts": "b66dad18389755aee3289aa1abaf0bdec7c6bd2d2f16abccff1e058779c10b11",
+        "argus/viewer/tests/source.test.tsx": "62880b8e8ad933b77aee27f8a00469fd542c229a14ece7b9fed444ddda7af536",
+        "argus/viewer/tests/until-switch.test.ts": "ac4986d65e973c30b19b1ad48ad9111e6c4f168d5aa7da079dad9fa99879d4ba"
+      },
+      "treeHash": "1507e3878b6071f3fd46160aacb2e6924df68434"
+    }
+  ],
   "gatesHash": "bccc826a58c1f285945f56c5fde19a0c37d564ad948a69e30145b61dbbf58918",
   "history": [
     {
@@ -26,11 +158,70 @@
       "detail": "9d9b4741171b8fcbf578d1618a0db9a6e5c31e2d",
       "stage": null,
       "type": "started"
+    },
+    {
+      "at": "2026-12-26T13:42:26.105Z",
+      "by": null,
+      "detail": null,
+      "stage": "implement",
+      "type": "done"
     }
   ],
   "id": "port-argus-to-blood-projects-and-contexts",
-  "journalStats": null,
-  "knowledgeUsed": [],
+  "journalStats": {
+    "check": 2,
+    "context": 1,
+    "done": 1,
+    "failedAttempts": 0,
+    "foldedDigest": 174255015000378,
+    "session": 1,
+    "shell": 66
+  },
+  "knowledgeUsed": [
+    "a-commit-outside-a-task-s",
+    "a-contract-scope-glob-such-as",
+    "a-markdown-list-item-s-content",
+    "a-merged-release-commit-whose-publish",
+    "a-new-ari-install-target-kind",
+    "a-test-that-fails-once-on",
+    "an-ari-note-or-commit-message",
+    "an-embedded-repository-without-a-commit",
+    "ari-check-json-does-not-refuse",
+    "ari-covers-the-run-loop-task",
+    "ari-freezes-contracthash-at-ari-task",
+    "ari-s-agent-hooks-refuse-an",
+    "ari-verify-base-and-all-report-2",
+    "ari-verify-base-full-commit-sha",
+    "biome-flags-inside-plain-strings-notemplatecurlyinstring",
+    "bun-resolves-a-relative-preload-in",
+    "commits-and-pull-requests-carry-no",
+    "git-diff-raw-abbreviates-object-ids",
+    "mutation-checks-of-git-or-release",
+    "never-check-out-an-older-commit",
+    "no-source-or-test-file-may",
+    "plain-ari-verify-local-mode-the",
+    "run-notify-de-duplicates-task-events",
+    "run-the-whole-ariadne-suite-with",
+    "sisyphus-releases-a-package-for-any",
+    "sisyphus-treats-a-commit-with-a",
+    "spend-agents-last-run-bun-check",
+    "ssh-keygen-y-verify-apple-openssh",
+    "tests-cli-privacy-local-copies-test",
+    "the-agent-shell-hook-refuses-every",
+    "the-claude-review-agent-sometimes-prints",
+    "the-command-drift-test-reads-every",
+    "the-decision-services-approvestage-resolvetask-amendtask",
+    "the-queue-agent-s-leader-file",
+    "the-test-preload-sets-protocol-file",
+    "to-kill-an-ari-run-between",
+    "to-pin-which-commands-ari-verify",
+    "to-prove-a-race-with-the",
+    "verify-forgery-test-ts-pins-the",
+    "when-a-piece-of-work-is",
+    "with-run-notify-set-ari-run",
+    "workflow-step-scripts-in-github-workflows",
+    "write-printable-non-ascii-characters-such"
+  ],
   "lastFailure": null,
   "lockHashes": {
     "argus/native/README.md": "3e1a1891da3163f436ca411ec72425464568488f3fa26fcfa708625ac72bb7bb",
@@ -1763,5 +1954,5 @@
     "argus/viewer/tests/source.test.tsx": "62880b8e8ad933b77aee27f8a00469fd542c229a14ece7b9fed444ddda7af536",
     "argus/viewer/tests/until-switch.test.ts": "ac4986d65e973c30b19b1ad48ad9111e6c4f168d5aa7da079dad9fa99879d4ba"
   },
-  "status": "active"
+  "status": "done"
 }
