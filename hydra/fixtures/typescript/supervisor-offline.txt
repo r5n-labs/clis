@@ -1,0 +1,32 @@
+=== supervisor-offline
+# pass 0
+GET /repos/example/repo/actions/runners?per_page=100
+GET /repos/example/repo/actions/runners?per_page=100
+main/r-1 was not running; started it (attempt 1)
+main/r-2 was not running; started it (attempt 1)
+main/r-3 was not running; started it (attempt 1)
+alert main/runner-down r-3: it was not running and was started again (attempt 1)
+r-1 up, r-2 up, r-3 up
+# pass 299999
+r-1 up, r-2 up, r-3 up
+# pass 300000
+GET /repos/example/repo/actions/runners?per_page=100
+r-1 up, r-2 up, r-3 up
+# pass 600000
+GET /repos/example/repo/actions/runners?per_page=100
+main/r-1: its process runs, but GitHub shows it offline since 2023-11-14T22:13:20.000Z; restarted it
+main/r-3: its process runs, but GitHub does not list it since 2023-11-14T22:13:20.000Z; it is running a job, so it is left alone
+alert main/runner-offline r-3: its process runs, but GitHub does not list it since 2023-11-14T22:13:20.000Z
+r-1 up, r-2 up, r-3 up
+# pass 900000
+GET /repos/example/repo/actions/runners?per_page=100
+main/r-3: its process runs, but GitHub does not list it since 2023-11-14T22:13:20.000Z; it is running a job, so it is left alone
+alert main/runner-offline r-3: its process runs, but GitHub does not list it since 2023-11-14T22:13:20.000Z
+r-1 up, r-2 up, r-3 up
+# pass 1200000
+GET /repos/example/repo/actions/runners?per_page=100
+cannot read the runners of repo:example/repo: List the runners of example/repo failed: GET /repos/example/repo/actions/runners?per_page=100 returned 404 (Not Found)
+r-1 up, r-2 up, r-3 up
+# pass 1500000
+GET /repos/example/repo/actions/runners?per_page=100
+r-1 up, r-2 up, r-3 up

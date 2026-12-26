@@ -1,0 +1,52 @@
+namespace hydra
+
+priv const READY_POLL_MS: i64 = 3_000
+priv const ONLINE_STATUS: str = "online"
+
+/// The longest time an option can mean, about thirty years: a deadline that far away can still be
+/// counted.
+priv const LONGEST_MS: i64 = 1_000_000_000_000
+
+/// `count` times `unit_ms`, or the longest time an option can mean.
+priv fn milliseconds(count: i64, unit_ms: i64) -> i64 {
+    if count > LONGEST_MS / unit_ms { LONGEST_MS } else { count * unit_ms }
+}
+
+/// The runners that GitHub shows online, and those it did not within the time limit.
+pub struct Readiness {
+    pub online: Vec<str>
+    pub pending: Vec<str>
+}
+
+priv fn readiness_json(r: Readiness) -> std.json.Value {
+    from_members([("online", jstrs(r.online)), ("pending", jstrs(r.pending))])
+}
+
+/// Asks GitHub until it has shown every runner in `ids` of `profile` online once, or until
+/// `limit_s` seconds are over. A runner is found by the name it was recorded with.
+priv fn await_online(config: Config, profile: Profile, mut github: GitHub, ids: [str], limit_s: u64) -> Readiness needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Clock, clikit.Sys, Child } fails { clikit.Fault } {
+    let target = profile_target(profile)?
+    let wanted: Vec<RunnerRecord> = []
+    for record in profile_runners(config, profile.key) {
+        if contains_str(ids, record.id) { wanted.push(record.clone()) }
+    }
+    let deadline = wall_ms() + milliseconds(limit_s.to_i64(), MS_PER_SECOND)
+    let online: Vec<str> = []
+    loop {
+        let listed: Vec<GitHubRunner> = list_runners(mut github, target) catch {
+            GitHubApiError { message, status } => fail api_fault(GitHubApiError { message, status }),
+            _ => ?,
+        }
+        for record in wanted {
+            let shown = listed.any(|r| r.status == ONLINE_STATUS && record.name == .Some(r.name.clone()))
+            if shown && !online.contains(record.id) { online.push(record.id.clone()) }
+        }
+        if online.len() == wanted.len() || wall_ms() >= deadline { break }
+        std.sys.Clock.sleep(std.time.millis(READY_POLL_MS))
+    }
+    let out = Readiness { online: [], pending: [] }
+    for id in ids {
+        if online.contains(id) { out.online.push(id.clone()) } else { out.pending.push(id.clone()) }
+    }
+    out
+}

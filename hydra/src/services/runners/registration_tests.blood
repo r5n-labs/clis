@@ -1,0 +1,266 @@
+namespace hydra
+
+priv const GROUP_SETTINGS: str = r#""labels":"arm, big one","runnerGroup":"the group","jobHooks":{"dns":{"enabled":true},"workspaceCleanup":{"enabled":true}}"#
+priv const NOT_REGISTERED: str = r#"{"defaultProfile":"main","profiles":{"main":{"directory":"<root>/runners","name":"r","numberOfMachines":1,"os":"linux","provider":"github","url":"https://github.com/example/repo"}},"runners":[{"directory":"<root>/runners/r-1","id":"r-1","name":"R-One","profile":"main","provider":"github","url":""}]}"#
+
+/// A course of commands in a home whose profile has `settings`.
+priv struct Course {
+    title: str
+    settings: str = ""
+    app: bool = false
+    steps: Vec<SiteStep>
+}
+
+priv fn step(action: str, subject: str) -> SiteStep {
+    SiteStep { action: action.clone(), subject: subject.clone() }
+}
+
+priv fn writes(subject: str, text: str) -> SiteStep {
+    SiteStep { action: "put", subject: subject.clone(), text: text.clone() }
+}
+
+priv fn courses() -> Vec<Course> {
+    let refusal = "Http response code: NotFound\nauthentication with $REGISTRATION_TOKEN and $REMOVAL_TOKEN failed\n"
+    [
+        Course {
+            title: "two runners, an update, a removal and a runner in its place",
+            steps: [step("create", "2"), step("update", "r-1"), step("remove", "r-1"), step("create", "2"), step("create", "2")],
+        },
+        Course {
+            title: "labels, a group, job hooks and a newer version",
+            settings: GROUP_SETTINGS,
+            steps: [step("create", "1"), writes("api/latest", r#"{"tag_name":"v2.3.10"}"#), step("update", "r-1")],
+        },
+        Course {
+            title: "a GitHub App without gh creates, updates and removes a runner",
+            app: true,
+            steps: [step("create", "1"), step("update", "r-1"), step("remove", "r-1")],
+        },
+        Course {
+            title: "a refused registration leaves nothing and can be repeated",
+            settings: GROUP_SETTINGS,
+            steps: [writes("config.fails", refusal), step("create", "1"), step("take", "config.fails"), step("create", "1")],
+        },
+        Course {
+            title: "a runner that is registered when config.sh fails is kept and recorded",
+            steps: [writes("config.fails", ""), writes("config.registers", ""), step("create", "1")],
+        },
+        Course {
+            title: "a directory in the way is left alone",
+            steps: [writes("runners/r-1/note", "mine"), step("create", "1")],
+        },
+        Course {
+            title: "a download that fails or is incomplete leaves no version and no staging directory",
+            steps: [
+                writes("curl.fails", "curl: (22) The requested URL returned error: 404\n"),
+                step("create", "1"),
+                step("take", "curl.fails"),
+                step("take", "release/run.sh"),
+                step("pack", ""),
+                step("create", "1"),
+            ],
+        },
+        Course {
+            title: "GitHub refuses the release, a tag, a token and an empty token",
+            steps: [
+                writes("api/latest", r#"{"tag_name":"nightly/../x"}"#),
+                step("create", "1"),
+                step("take", "api/latest"),
+                step("create", "1"),
+                writes("api/latest", r#"{"tag_name":"2.3.4"}"#),
+                writes("api/registration-token", r#"{"token":" "}"#),
+                step("create", "1"),
+                step("take", "api/registration-token"),
+                step("create", "1"),
+            ],
+        },
+        Course {
+            title: "a removal that config.sh or GitHub refuses keeps the files and the record",
+            steps: [
+                step("create", "1"),
+                writes("config.fails", refusal),
+                step("remove", "r-1"),
+                writes("config.fails", ""),
+                step("remove", "r-1"),
+                step("take", "api/remove-token"),
+                step("remove", "r-1"),
+            ],
+        },
+        Course {
+            title: "a runner without .runner is removed only once GitHub does not list it",
+            steps: [
+                step("create", "1"),
+                step("take", "runners/r-1/.runner"),
+                step("update", "r-1"),
+                writes("api/7", r#"{"id":7,"name":"r-1","status":"offline","busy":false}"#),
+                step("remove", "r-1"),
+                step("take", "api/7"),
+                step("remove", "r-1"),
+                step("update", "r-1"),
+            ],
+        },
+        Course {
+            title: "a runner recorded without its id is looked for by name",
+            steps: [
+                writes(".hydra/config.json", NOT_REGISTERED),
+                writes("runners/r-1/run.sh", ""),
+                writes("api/runners", r#"{"runners":[{"id":3,"name":"other","status":"offline","busy":false},{"id":9,"name":"r-ONE","status":"offline","busy":false}]}"#),
+                step("remove", "r-1"),
+                writes("api/runners", r#"{"runners":[{"id":3,"name":"other","status":"offline","busy":false}]}"#),
+                step("remove", "r-1"),
+            ],
+        },
+        Course {
+            title: "an update puts back missing files",
+            steps: [step("create", "1"), step("take", "runners/r-1/run.sh"), step("take", "runners/r-1/bin"), writes("runners/r-1/extra.sh", "old"), step("update", "r-1")],
+        },
+    ]
+}
+
+priv fn build_course(root: str, c: Course) needs { std.sys.Fs, std.sys.Process } fails { std.sys.IoError } {
+    build_site(root, c.settings)?
+    if !c.app { return }
+    use_app(root)?
+    link_tool(root, "openssl")?
+}
+
+test "runner: runners are created, updated and removed with the files, calls and records of TypeScript" {
+    provide { std.sys.Host, clikit.Sys.Live, Groups.Live } {
+        let r = recording("provision")?
+        for c in courses() {
+            let t = std.r#test.TempDir.with_prefix("hydra-provision")?
+            defer std.r#test.TempDir.close_quiet(move t)
+            let theirs = std.path.join(t.path(), "typescript")
+            let mine = std.path.join(t.path(), "blood")
+            if is_live(r) { build_course(theirs, c)? }
+            build_course(mine, c)?
+            let expected = answer(mut r, c.title, theirs, "provision", [steps_json(c.steps)])?
+            let done = provide { Child.Fixed(site_vars(mine)) } { run_site(mine, c.steps)? }
+            assert_same(c.title, expected, done)
+            assert !done.contains(TEST_TOKEN)
+        }
+        close_recording(r)?
+    }
+}
+
+/// Creates `r-1` in the site `root` as a worker thread does; the tag of the failure, or `created`.
+priv fn create_beside(root: str) -> str needs { std.sys.Fs, std.sys.Process, std.sys.Clock, std.sys.Random } {
+    provide { std.sys.Env.Fixed(std.sys.EnvMap.empty()), Child.Fixed(site_vars(root)), clikit.Sys.Fixed(root.clone(), 0, Map.new()) } {
+        let home = std.path.join(root, ".hydra")
+        let created = try {
+            let config = load_config(home)?
+            let github = connect_github(config)
+            let provider = new_provider(home, config.profiles[0])
+            provision_runner(home, mut provider, mut github, "r-1")?
+        }
+        if created.is_ok() { "created" } else { fault_of(created).tag }
+    }
+}
+
+test "runner: six commands that create one runner at once register it once" {
+    provide { std.sys.Host, clikit.Sys.Live, std.tasks.PoolTasks } {
+        let t = std.r#test.TempDir.with_prefix("hydra-provision")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let root = t.path().clone()
+        build_site(root, "")?
+        let results = std.tasks.par_map([1u64, 2, 3, 4, 5, 6]) { _n => create_beside(root) }
+        results.sort()
+        assert results == ["RunnerDirectoryExists", "RunnerDirectoryExists", "RunnerDirectoryExists", "RunnerDirectoryExists", "RunnerDirectoryExists", "created"]
+        let calls = text_at(std.path.join(root, "config.calls")).split("\n")
+        assert calls.len() == 2 && calls[0].contains("[r-1]")
+        assert load_config(std.path.join(root, ".hydra"))?.runners.len() == 1
+        assert names_in(std.path.join(root, ".hydra/shared"))? == ["github"]
+        assert names_in(std.path.join(root, ".hydra/shared/github"))? == ["2.3.4"]
+    }
+}
+
+test "runner: a removal asks for its token before it stops the runner" {
+    provide { std.sys.Host, clikit.Sys.Live, Groups.Live } {
+        let t = std.r#test.TempDir.with_prefix("hydra-provision")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let root = t.path()
+        let directory = std.path.join(root, "runners/r-1")
+        build_site(root, "")?
+        provide { Child.Fixed(site_vars(root)) } {
+            let _ = run_site(root, [step("create", "1"), step("take", "api/remove-token")])?
+            assert start_runner("r-1", directory) { true }? == .Started
+            let pid: u64 = read_pid(directory) ?? 0
+            let refused = fault_of(try site_command(root, step("remove", "r-1")))
+            let kept = is_listed(pid)?
+            put(std.path.join(root, "api/remove-token"), "{\"token\":\"$REMOVAL_TOKEN\"}")?
+            let removed = try site_command(root, step("remove", "r-1"))
+            let left = is_listed(pid)?
+            end_group(pid, root)?
+            assert refused.tag == "Exit" && kept
+            assert removed.is_ok() && !left
+        }
+        assert names_in(std.path.join(root, "runners"))? == []
+        assert recorded_runners(root) == "[]"
+    }
+}
+
+test "runner: job hooks that are invalid stop a creation before anything is made or asked" {
+    provide { std.sys.Host, clikit.Sys.Live, Groups.Live } {
+        let t = std.r#test.TempDir.with_prefix("hydra-provision")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        build_site(t.path(), r#""jobHooks":{"dns":{"hosts":[]}}"#)?
+        provide { Child.Fixed(site_vars(t.path())) } {
+            assert fault_of(try site_command(t.path(), step("create", "1"))).message == "Invalid jobHooks.dns.hosts: expected a non-empty list of hostnames"
+        }
+        assert site_calls(t.path())? == ""
+        assert tree(t.path(), ["runners", ".hydra/shared"])? == ""
+    }
+}
+
+test "runner: only an id that names a direct child of the runners directory is accepted" {
+    provide { std.sys.Host } {
+        let config = parse_config("/srv/.hydra", SITE_CONFIG_JSON.replace("<root>", "/srv/x").replace("<settings>", ""))?
+        let profile = config.profiles[0].clone()
+        assert runner_directory(profile, "r-1")? == "/srv/x/runners/r-1"
+        assert runner_directory(profile, "a/../r-2")? == "/srv/x/runners/r-2"
+        for id in ["", ".", "..", "../runners", "../other", "/etc", "a/b", "../../../../etc"] {
+            let refused = fault_of(try runner_directory(profile, id))
+            assert refused.tag == "RunnerIdInvalid" && refused.hint == "Repair config.json"
+            assert refused.message == "Runner id \"$id\" leaves the runners directory /srv/x/runners"
+        }
+        assert free_ids("r", ["r-1", "r-3", "x-2"], 3) == ["r-2", "r-4", "r-5"]
+    }
+}
+
+/// Asserts that `action` fails for a GitHub App whose host has no openssl or no curl, before it
+/// changes a file or asks GitHub anything.
+priv fn assert_needs_app_programs(action: SiteStep) needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Clock, std.sys.Random, clikit.Sys, Groups } fails { clikit.Fault, std.sys.IoError } {
+    for missing in [("sign for", "openssl"), ("reach GitHub for", "curl")] {
+        let t = std.r#test.TempDir.with_prefix("hydra-provision")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let root = t.path()
+        build_site(root, "")?
+        provide { Child.Fixed(site_vars(root)) } {
+            if action.action != "create" { let _ = run_site(root, [step("create", "1")])? }
+            use_app(root)?
+            if missing.1 == "curl" {
+                link_tool(root, "openssl")?
+                std.sys.Fs.remove(std.path.join(root, "bin/curl"))?
+            }
+            let before = "${text_at(std.path.join(root, ".hydra/config.json"))}\n${tree(root, ["runners", ".hydra"])?}"
+            let f = fault_of(try site_command(root, action))
+            assert f.tag == "GitHubCredentialsError"
+            assert f.message.starts_with("Cannot ${missing.0} the GitHub App: could not run ${missing.1}: ")
+            assert f.hint == "Install ${missing.1} and make sure it is on PATH"
+            assert "${text_at(std.path.join(root, ".hydra/config.json"))}\n${tree(root, ["runners", ".hydra"])?}" == before
+            assert site_calls(root)? == ""
+        }
+    }
+}
+
+test "runner: a creation for a GitHub App without openssl or curl changes nothing" {
+    provide { std.sys.Host, clikit.Sys.Live, Groups.Live } { assert_needs_app_programs(step("create", "1"))? }
+}
+
+test "runner: an update for a GitHub App without openssl or curl changes nothing" {
+    provide { std.sys.Host, clikit.Sys.Live, Groups.Live } { assert_needs_app_programs(step("update", "r-1"))? }
+}
+
+test "runner: a removal for a GitHub App without openssl or curl changes nothing" {
+    provide { std.sys.Host, clikit.Sys.Live, Groups.Live } { assert_needs_app_programs(step("remove", "r-1"))? }
+}

@@ -1,5 +1,30 @@
 # @r5n/atlas
 
+## ✨ 0.10.0 (2026-12-26)
+
+### 🪨 Features
+
+- [`49de0f4`](https://github.com/r5n-labs/clis/commit/49de0f4) feat(sisyphus): rewrite sisyphus in Blood (#212)
+  <details>
+  <summary>Details</summary>
+
+  Sisyphus, the monorepo versioning and release CLI, becomes a native binary
+  written in Blood at the repository root, following atlas. It keeps the
+  features, error tags, messages and JSON documents of the TypeScript version;
+  sisyphus/docs/changes-from-ts.md lists each deliberate difference.
+  
+  packages/sisyphus stays untouched and keeps releasing this repository. A
+  follow-up removes it and makes the Blood version a release unit.
+  
+  - The interactive prompts live in clikit, where the other Blood CLIs can use
+    them.
+  - atlas and sisyphus share the packaging scripts in tools/blood; each keeps
+    only a release.conf.
+  - The tests read recordings of the TypeScript output instead of its sources.
+  - CI tests, builds and dry-run packs sisyphus on macOS arm64, Linux x64 and
+    Linux arm64. Nothing publishes yet.
+  </details>
+
 ## 🐛 0.9.1 (2026-12-25)
 
 ### 🪨 Refactoring

@@ -1,0 +1,893 @@
+=== two runners, an update, a removal and a runner in its place
+# create 2: ["r-1","r-2"]
+GET /repos/actions/runner/releases/latest
+POST /repos/example/repo/actions/runners/registration-token
+POST /repos/example/repo/actions/runners/registration-token
+curl --fail --silent --show-error --location -o <root>/.hydra/shared/.github-2.3.4-<random>/actions-runner-linux-x64-2.3.4.tar.gz https://github.com/actions/runner/releases/download/v2.3.4/actions-runner-linux-x64-2.3.4.tar.gz
+config.sh [--url] [https://github.com/example/repo] [--name] [r-1] [--unattended] [--disableupdate] with fixture-registration-token
+config.sh [--url] [https://github.com/example/repo] [--name] [r-2] [--unattended] [--disableupdate] with fixture-registration-token
+[{"createdAt":"<time>","directory":"<root>/runners/r-1","id":"r-1","name":"r-1","profile":"main","provider":"github","url":"https://github.com/example/repo","agentId":7},{"createdAt":"<time>","directory":"<root>/runners/r-2","id":"r-2","name":"r-2","profile":"main","provider":"github","url":"https://github.com/example/repo","agentId":7}]
+755 runners/r-1/
+644 runners/r-1/.env x1 "LANG=C.UTF-8\nACTIONS_RUNNER_HOOK_JOB_STARTED=<root>/runners/r-1/hydra-hooks/job-started.sh\n"
+644 runners/r-1/.runner x1 "﻿{\"agentId\":7,\"agentName\":\"r-1\",\"gitHubUrl\":\"https://github.com/example/repo\"}"
+755 runners/r-1/bin/
+755 runners/r-1/bin/Runner.Listener x3 "listener"
+755 runners/r-1/bin/sub/
+644 runners/r-1/bin/sub/lib.txt x3 "lib"
+755 runners/r-1/config.sh x1 8094be36dc287e2f
+link runners/r-1/externals -> <root>/.hydra/shared/github/2.3.4/externals
+755 runners/r-1/hydra-hooks/
+755 runners/r-1/hydra-hooks/job-started.sh x1 2448f3e1af81971e
+644 runners/r-1/run-helper.sh.template x1 "template"
+755 runners/r-1/run.sh x1 "#!/bin/sh\n/usr/bin/env > runner.env\necho $$ >> starts\nn=0\nwhile [ -f run.sh ] && [ $n -lt 300 ]; do sleep 0.2; n=$((n + 1)); done\n"
+755 runners/r-2/
+644 runners/r-2/.env x1 "LANG=C.UTF-8\nACTIONS_RUNNER_HOOK_JOB_STARTED=<root>/runners/r-2/hydra-hooks/job-started.sh\n"
+644 runners/r-2/.runner x1 "﻿{\"agentId\":7,\"agentName\":\"r-2\",\"gitHubUrl\":\"https://github.com/example/repo\"}"
+755 runners/r-2/bin/
+755 runners/r-2/bin/Runner.Listener x3 "listener"
+755 runners/r-2/bin/sub/
+644 runners/r-2/bin/sub/lib.txt x3 "lib"
+755 runners/r-2/config.sh x1 8094be36dc287e2f
+link runners/r-2/externals -> <root>/.hydra/shared/github/2.3.4/externals
+755 runners/r-2/hydra-hooks/
+755 runners/r-2/hydra-hooks/job-started.sh x1 2448f3e1af81971e
+644 runners/r-2/run-helper.sh.template x1 "template"
+755 runners/r-2/run.sh x1 "#!/bin/sh\n/usr/bin/env > runner.env\necho $$ >> starts\nn=0\nwhile [ -f run.sh ] && [ $n -lt 300 ]; do sleep 0.2; n=$((n + 1)); done\n"
+755 .hydra/shared/github/
+700 .hydra/shared/github/2.3.4/
+644 .hydra/shared/github/2.3.4/.hidden.sh x1 "hidden"
+755 .hydra/shared/github/2.3.4/bin/
+755 .hydra/shared/github/2.3.4/bin/Runner.Listener x3 "listener"
+755 .hydra/shared/github/2.3.4/bin/sub/
+644 .hydra/shared/github/2.3.4/bin/sub/lib.txt x3 "lib"
+755 .hydra/shared/github/2.3.4/config.sh x1 8094be36dc287e2f
+755 .hydra/shared/github/2.3.4/externals/
+755 .hydra/shared/github/2.3.4/externals/node/
+755 .hydra/shared/github/2.3.4/externals/node/bin/
+755 .hydra/shared/github/2.3.4/externals/node/bin/node x1 "node"
+644 .hydra/shared/github/2.3.4/notes.txt x1 "notes"
+644 .hydra/shared/github/2.3.4/run-helper.sh.template x1 "template"
+755 .hydra/shared/github/2.3.4/run.sh x1 "#!/bin/sh\n/usr/bin/env > runner.env\necho $$ >> starts\nn=0\nwhile [ -f run.sh ] && [ $n -lt 300 ]; do sleep 0.2; n=$((n + 1)); done\n"
+# update r-1: "ok"
+GET /repos/actions/runner/releases/latest
+[{"createdAt":"<time>","directory":"<root>/runners/r-1","id":"r-1","name":"r-1","profile":"main","provider":"github","url":"https://github.com/example/repo","agentId":7},{"createdAt":"<time>","directory":"<root>/runners/r-2","id":"r-2","name":"r-2","profile":"main","provider":"github","url":"https://github.com/example/repo","agentId":7}]
+755 runners/r-1/
+644 runners/r-1/.env x1 "LANG=C.UTF-8\nACTIONS_RUNNER_HOOK_JOB_STARTED=<root>/runners/r-1/hydra-hooks/job-started.sh\n"
+644 runners/r-1/.runner x1 "﻿{\"agentId\":7,\"agentName\":\"r-1\",\"gitHubUrl\":\"https://github.com/example/repo\"}"
+755 runners/r-1/bin/
+755 runners/r-1/bin/Runner.Listener x3 "listener"
+755 runners/r-1/bin/sub/
+644 runners/r-1/bin/sub/lib.txt x3 "lib"
+755 runners/r-1/config.sh x1 8094be36dc287e2f
+link runners/r-1/externals -> <root>/.hydra/shared/github/2.3.4/externals
+755 runners/r-1/hydra-hooks/
+755 runners/r-1/hydra-hooks/job-started.sh x1 2448f3e1af81971e
+644 runners/r-1/run-helper.sh.template x1 "template"
+755 runners/r-1/run.sh x1 "#!/bin/sh\n/usr/bin/env > runner.env\necho $$ >> starts\nn=0\nwhile [ -f run.sh ] && [ $n -lt 300 ]; do sleep 0.2; n=$((n + 1)); done\n"
+755 runners/r-2/
+644 runners/r-2/.env x1 "LANG=C.UTF-8\nACTIONS_RUNNER_HOOK_JOB_STARTED=<root>/runners/r-2/hydra-hooks/job-started.sh\n"
+644 runners/r-2/.runner x1 "﻿{\"agentId\":7,\"agentName\":\"r-2\",\"gitHubUrl\":\"https://github.com/example/repo\"}"
+755 runners/r-2/bin/
+755 runners/r-2/bin/Runner.Listener x3 "listener"
+755 runners/r-2/bin/sub/
+644 runners/r-2/bin/sub/lib.txt x3 "lib"
+755 runners/r-2/config.sh x1 8094be36dc287e2f
+link runners/r-2/externals -> <root>/.hydra/shared/github/2.3.4/externals
+755 runners/r-2/hydra-hooks/
+755 runners/r-2/hydra-hooks/job-started.sh x1 2448f3e1af81971e
+644 runners/r-2/run-helper.sh.template x1 "template"
+755 runners/r-2/run.sh x1 "#!/bin/sh\n/usr/bin/env > runner.env\necho $$ >> starts\nn=0\nwhile [ -f run.sh ] && [ $n -lt 300 ]; do sleep 0.2; n=$((n + 1)); done\n"
+755 .hydra/shared/github/
+700 .hydra/shared/github/2.3.4/
+644 .hydra/shared/github/2.3.4/.hidden.sh x1 "hidden"
+755 .hydra/shared/github/2.3.4/bin/
+755 .hydra/shared/github/2.3.4/bin/Runner.Listener x3 "listener"
+755 .hydra/shared/github/2.3.4/bin/sub/
+644 .hydra/shared/github/2.3.4/bin/sub/lib.txt x3 "lib"
+755 .hydra/shared/github/2.3.4/config.sh x1 8094be36dc287e2f
+755 .hydra/shared/github/2.3.4/externals/
+755 .hydra/shared/github/2.3.4/externals/node/
+755 .hydra/shared/github/2.3.4/externals/node/bin/
+755 .hydra/shared/github/2.3.4/externals/node/bin/node x1 "node"
+644 .hydra/shared/github/2.3.4/notes.txt x1 "notes"
+644 .hydra/shared/github/2.3.4/run-helper.sh.template x1 "template"
+755 .hydra/shared/github/2.3.4/run.sh x1 "#!/bin/sh\n/usr/bin/env > runner.env\necho $$ >> starts\nn=0\nwhile [ -f run.sh ] && [ $n -lt 300 ]; do sleep 0.2; n=$((n + 1)); done\n"
+# remove r-1: "ok"
+POST /repos/example/repo/actions/runners/remove-token
+config.sh [remove] with fixture-removal-token
+[{"createdAt":"<time>","directory":"<root>/runners/r-2","id":"r-2","name":"r-2","profile":"main","provider":"github","url":"https://github.com/example/repo","agentId":7}]
+755 runners/r-2/
+644 runners/r-2/.env x1 "LANG=C.UTF-8\nACTIONS_RUNNER_HOOK_JOB_STARTED=<root>/runners/r-2/hydra-hooks/job-started.sh\n"
+644 runners/r-2/.runner x1 "﻿{\"agentId\":7,\"agentName\":\"r-2\",\"gitHubUrl\":\"https://github.com/example/repo\"}"
+755 runners/r-2/bin/
+755 runners/r-2/bin/Runner.Listener x2 "listener"
+755 runners/r-2/bin/sub/
+644 runners/r-2/bin/sub/lib.txt x2 "lib"
+755 runners/r-2/config.sh x1 8094be36dc287e2f
+link runners/r-2/externals -> <root>/.hydra/shared/github/2.3.4/externals
+755 runners/r-2/hydra-hooks/
+755 runners/r-2/hydra-hooks/job-started.sh x1 2448f3e1af81971e
+644 runners/r-2/run-helper.sh.template x1 "template"
+755 runners/r-2/run.sh x1 "#!/bin/sh\n/usr/bin/env > runner.env\necho $$ >> starts\nn=0\nwhile [ -f run.sh ] && [ $n -lt 300 ]; do sleep 0.2; n=$((n + 1)); done\n"
+755 .hydra/shared/github/
+700 .hydra/shared/github/2.3.4/
+644 .hydra/shared/github/2.3.4/.hidden.sh x1 "hidden"
+755 .hydra/shared/github/2.3.4/bin/
+755 .hydra/shared/github/2.3.4/bin/Runner.Listener x2 "listener"
+755 .hydra/shared/github/2.3.4/bin/sub/
+644 .hydra/shared/github/2.3.4/bin/sub/lib.txt x2 "lib"
+755 .hydra/shared/github/2.3.4/config.sh x1 8094be36dc287e2f
+755 .hydra/shared/github/2.3.4/externals/
+755 .hydra/shared/github/2.3.4/externals/node/
+755 .hydra/shared/github/2.3.4/externals/node/bin/
+755 .hydra/shared/github/2.3.4/externals/node/bin/node x1 "node"
+644 .hydra/shared/github/2.3.4/notes.txt x1 "notes"
+644 .hydra/shared/github/2.3.4/run-helper.sh.template x1 "template"
+755 .hydra/shared/github/2.3.4/run.sh x1 "#!/bin/sh\n/usr/bin/env > runner.env\necho $$ >> starts\nn=0\nwhile [ -f run.sh ] && [ $n -lt 300 ]; do sleep 0.2; n=$((n + 1)); done\n"
+# create 2: ["r-1"]
+GET /repos/actions/runner/releases/latest
+POST /repos/example/repo/actions/runners/registration-token
+config.sh [--url] [https://github.com/example/repo] [--name] [r-1] [--unattended] [--disableupdate] with fixture-registration-token
+[{"createdAt":"<time>","directory":"<root>/runners/r-2","id":"r-2","name":"r-2","profile":"main","provider":"github","url":"https://github.com/example/repo","agentId":7},{"createdAt":"<time>","directory":"<root>/runners/r-1","id":"r-1","name":"r-1","profile":"main","provider":"github","url":"https://github.com/example/repo","agentId":7}]
+755 runners/r-1/
+644 runners/r-1/.env x1 "LANG=C.UTF-8\nACTIONS_RUNNER_HOOK_JOB_STARTED=<root>/runners/r-1/hydra-hooks/job-started.sh\n"
+644 runners/r-1/.runner x1 "﻿{\"agentId\":7,\"agentName\":\"r-1\",\"gitHubUrl\":\"https://github.com/example/repo\"}"
+755 runners/r-1/bin/
+755 runners/r-1/bin/Runner.Listener x3 "listener"
+755 runners/r-1/bin/sub/
+644 runners/r-1/bin/sub/lib.txt x3 "lib"
+755 runners/r-1/config.sh x1 8094be36dc287e2f
+link runners/r-1/externals -> <root>/.hydra/shared/github/2.3.4/externals
+755 runners/r-1/hydra-hooks/
+755 runners/r-1/hydra-hooks/job-started.sh x1 2448f3e1af81971e
+644 runners/r-1/run-helper.sh.template x1 "template"
+755 runners/r-1/run.sh x1 "#!/bin/sh\n/usr/bin/env > runner.env\necho $$ >> starts\nn=0\nwhile [ -f run.sh ] && [ $n -lt 300 ]; do sleep 0.2; n=$((n + 1)); done\n"
+755 runners/r-2/
+644 runners/r-2/.env x1 "LANG=C.UTF-8\nACTIONS_RUNNER_HOOK_JOB_STARTED=<root>/runners/r-2/hydra-hooks/job-started.sh\n"
+644 runners/r-2/.runner x1 "﻿{\"agentId\":7,\"agentName\":\"r-2\",\"gitHubUrl\":\"https://github.com/example/repo\"}"
+755 runners/r-2/bin/
+755 runners/r-2/bin/Runner.Listener x3 "listener"
+755 runners/r-2/bin/sub/
+644 runners/r-2/bin/sub/lib.txt x3 "lib"
+755 runners/r-2/config.sh x1 8094be36dc287e2f
+link runners/r-2/externals -> <root>/.hydra/shared/github/2.3.4/externals
+755 runners/r-2/hydra-hooks/
+755 runners/r-2/hydra-hooks/job-started.sh x1 2448f3e1af81971e
+644 runners/r-2/run-helper.sh.template x1 "template"
+755 runners/r-2/run.sh x1 "#!/bin/sh\n/usr/bin/env > runner.env\necho $$ >> starts\nn=0\nwhile [ -f run.sh ] && [ $n -lt 300 ]; do sleep 0.2; n=$((n + 1)); done\n"
+755 .hydra/shared/github/
+700 .hydra/shared/github/2.3.4/
+644 .hydra/shared/github/2.3.4/.hidden.sh x1 "hidden"
+755 .hydra/shared/github/2.3.4/bin/
+755 .hydra/shared/github/2.3.4/bin/Runner.Listener x3 "listener"
+755 .hydra/shared/github/2.3.4/bin/sub/
+644 .hydra/shared/github/2.3.4/bin/sub/lib.txt x3 "lib"
+755 .hydra/shared/github/2.3.4/config.sh x1 8094be36dc287e2f
+755 .hydra/shared/github/2.3.4/externals/
+755 .hydra/shared/github/2.3.4/externals/node/
+755 .hydra/shared/github/2.3.4/externals/node/bin/
+755 .hydra/shared/github/2.3.4/externals/node/bin/node x1 "node"
+644 .hydra/shared/github/2.3.4/notes.txt x1 "notes"
+644 .hydra/shared/github/2.3.4/run-helper.sh.template x1 "template"
+755 .hydra/shared/github/2.3.4/run.sh x1 "#!/bin/sh\n/usr/bin/env > runner.env\necho $$ >> starts\nn=0\nwhile [ -f run.sh ] && [ $n -lt 300 ]; do sleep 0.2; n=$((n + 1)); done\n"
+# create 2: []
+[{"createdAt":"<time>","directory":"<root>/runners/r-2","id":"r-2","name":"r-2","profile":"main","provider":"github","url":"https://github.com/example/repo","agentId":7},{"createdAt":"<time>","directory":"<root>/runners/r-1","id":"r-1","name":"r-1","profile":"main","provider":"github","url":"https://github.com/example/repo","agentId":7}]
+755 runners/r-1/
+644 runners/r-1/.env x1 "LANG=C.UTF-8\nACTIONS_RUNNER_HOOK_JOB_STARTED=<root>/runners/r-1/hydra-hooks/job-started.sh\n"
+644 runners/r-1/.runner x1 "﻿{\"agentId\":7,\"agentName\":\"r-1\",\"gitHubUrl\":\"https://github.com/example/repo\"}"
+755 runners/r-1/bin/
+755 runners/r-1/bin/Runner.Listener x3 "listener"
+755 runners/r-1/bin/sub/
+644 runners/r-1/bin/sub/lib.txt x3 "lib"
+755 runners/r-1/config.sh x1 8094be36dc287e2f
+link runners/r-1/externals -> <root>/.hydra/shared/github/2.3.4/externals
+755 runners/r-1/hydra-hooks/
+755 runners/r-1/hydra-hooks/job-started.sh x1 2448f3e1af81971e
+644 runners/r-1/run-helper.sh.template x1 "template"
+755 runners/r-1/run.sh x1 "#!/bin/sh\n/usr/bin/env > runner.env\necho $$ >> starts\nn=0\nwhile [ -f run.sh ] && [ $n -lt 300 ]; do sleep 0.2; n=$((n + 1)); done\n"
+755 runners/r-2/
+644 runners/r-2/.env x1 "LANG=C.UTF-8\nACTIONS_RUNNER_HOOK_JOB_STARTED=<root>/runners/r-2/hydra-hooks/job-started.sh\n"
+644 runners/r-2/.runner x1 "﻿{\"agentId\":7,\"agentName\":\"r-2\",\"gitHubUrl\":\"https://github.com/example/repo\"}"
+755 runners/r-2/bin/
+755 runners/r-2/bin/Runner.Listener x3 "listener"
+755 runners/r-2/bin/sub/
+644 runners/r-2/bin/sub/lib.txt x3 "lib"
+755 runners/r-2/config.sh x1 8094be36dc287e2f
+link runners/r-2/externals -> <root>/.hydra/shared/github/2.3.4/externals
+755 runners/r-2/hydra-hooks/
+755 runners/r-2/hydra-hooks/job-started.sh x1 2448f3e1af81971e
+644 runners/r-2/run-helper.sh.template x1 "template"
+755 runners/r-2/run.sh x1 "#!/bin/sh\n/usr/bin/env > runner.env\necho $$ >> starts\nn=0\nwhile [ -f run.sh ] && [ $n -lt 300 ]; do sleep 0.2; n=$((n + 1)); done\n"
+755 .hydra/shared/github/
+700 .hydra/shared/github/2.3.4/
+644 .hydra/shared/github/2.3.4/.hidden.sh x1 "hidden"
+755 .hydra/shared/github/2.3.4/bin/
+755 .hydra/shared/github/2.3.4/bin/Runner.Listener x3 "listener"
+755 .hydra/shared/github/2.3.4/bin/sub/
+644 .hydra/shared/github/2.3.4/bin/sub/lib.txt x3 "lib"
+755 .hydra/shared/github/2.3.4/config.sh x1 8094be36dc287e2f
+755 .hydra/shared/github/2.3.4/externals/
+755 .hydra/shared/github/2.3.4/externals/node/
+755 .hydra/shared/github/2.3.4/externals/node/bin/
+755 .hydra/shared/github/2.3.4/externals/node/bin/node x1 "node"
+644 .hydra/shared/github/2.3.4/notes.txt x1 "notes"
+644 .hydra/shared/github/2.3.4/run-helper.sh.template x1 "template"
+755 .hydra/shared/github/2.3.4/run.sh x1 "#!/bin/sh\n/usr/bin/env > runner.env\necho $$ >> starts\nn=0\nwhile [ -f run.sh ] && [ $n -lt 300 ]; do sleep 0.2; n=$((n + 1)); done\n"
+=== labels, a group, job hooks and a newer version
+# create 1: ["r-1"]
+GET /repos/actions/runner/releases/latest
+POST /repos/example/repo/actions/runners/registration-token
+curl --fail --silent --show-error --location -o <root>/.hydra/shared/.github-2.3.4-<random>/actions-runner-linux-x64-2.3.4.tar.gz https://github.com/actions/runner/releases/download/v2.3.4/actions-runner-linux-x64-2.3.4.tar.gz
+config.sh [--url] [https://github.com/example/repo] [--name] [r-1] [--unattended] [--disableupdate] [--labels] [arm, big one] [--runnergroup] [the group] with fixture-registration-token
+[{"createdAt":"<time>","directory":"<root>/runners/r-1","id":"r-1","name":"r-1","profile":"main","provider":"github","url":"https://github.com/example/repo","agentId":7}]
+755 runners/r-1/
+644 runners/r-1/.env x1 "LANG=C.UTF-8\nACTIONS_RUNNER_HOOK_JOB_STARTED=<root>/runners/r-1/hydra-hooks/job-started.sh\nACTIONS_RUNNER_HOOK_JOB_COMPLETED=<root>/runners/r-1/hydra-hooks/job-completed.sh\n"
+644 runners/r-1/.runner x1 "﻿{\"agentId\":7,\"agentName\":\"r-1\",\"gitHubUrl\":\"https://github.com/example/repo\"}"
+755 runners/r-1/bin/
+755 runners/r-1/bin/Runner.Listener x2 "listener"
+755 runners/r-1/bin/sub/
+644 runners/r-1/bin/sub/lib.txt x2 "lib"
+755 runners/r-1/config.sh x1 8094be36dc287e2f
+link runners/r-1/externals -> <root>/.hydra/shared/github/2.3.4/externals
+755 runners/r-1/hydra-hooks/
+755 runners/r-1/hydra-hooks/job-completed.sh x1 102f97b11d428f53
+755 runners/r-1/hydra-hooks/job-started.sh x1 2448f3e1af81971e
+644 runners/r-1/run-helper.sh.template x1 "template"
+755 runners/r-1/run.sh x1 "#!/bin/sh\n/usr/bin/env > runner.env\necho $$ >> starts\nn=0\nwhile [ -f run.sh ] && [ $n -lt 300 ]; do sleep 0.2; n=$((n + 1)); done\n"
+755 .hydra/shared/github/
+700 .hydra/shared/github/2.3.4/
+644 .hydra/shared/github/2.3.4/.hidden.sh x1 "hidden"
+755 .hydra/shared/github/2.3.4/bin/
+755 .hydra/shared/github/2.3.4/bin/Runner.Listener x2 "listener"
+755 .hydra/shared/github/2.3.4/bin/sub/
+644 .hydra/shared/github/2.3.4/bin/sub/lib.txt x2 "lib"
+755 .hydra/shared/github/2.3.4/config.sh x1 8094be36dc287e2f
+755 .hydra/shared/github/2.3.4/externals/
+755 .hydra/shared/github/2.3.4/externals/node/
+755 .hydra/shared/github/2.3.4/externals/node/bin/
+755 .hydra/shared/github/2.3.4/externals/node/bin/node x1 "node"
+644 .hydra/shared/github/2.3.4/notes.txt x1 "notes"
+644 .hydra/shared/github/2.3.4/run-helper.sh.template x1 "template"
+755 .hydra/shared/github/2.3.4/run.sh x1 "#!/bin/sh\n/usr/bin/env > runner.env\necho $$ >> starts\nn=0\nwhile [ -f run.sh ] && [ $n -lt 300 ]; do sleep 0.2; n=$((n + 1)); done\n"
+# update r-1: "ok"
+GET /repos/actions/runner/releases/latest
+curl --fail --silent --show-error --location -o <root>/.hydra/shared/.github-2.3.10-<random>/actions-runner-linux-x64-2.3.10.tar.gz https://github.com/actions/runner/releases/download/v2.3.10/actions-runner-linux-x64-2.3.10.tar.gz
+[{"createdAt":"<time>","directory":"<root>/runners/r-1","id":"r-1","name":"r-1","profile":"main","provider":"github","url":"https://github.com/example/repo","agentId":7}]
+755 runners/r-1/
+644 runners/r-1/.env x1 "LANG=C.UTF-8\nACTIONS_RUNNER_HOOK_JOB_STARTED=<root>/runners/r-1/hydra-hooks/job-started.sh\nACTIONS_RUNNER_HOOK_JOB_COMPLETED=<root>/runners/r-1/hydra-hooks/job-completed.sh\n"
+644 runners/r-1/.runner x1 "﻿{\"agentId\":7,\"agentName\":\"r-1\",\"gitHubUrl\":\"https://github.com/example/repo\"}"
+755 runners/r-1/bin/
+755 runners/r-1/bin/Runner.Listener x2 "listener"
+755 runners/r-1/bin/sub/
+644 runners/r-1/bin/sub/lib.txt x2 "lib"
+755 runners/r-1/config.sh x1 8094be36dc287e2f
+link runners/r-1/externals -> <root>/.hydra/shared/github/2.3.10/externals
+755 runners/r-1/hydra-hooks/
+755 runners/r-1/hydra-hooks/job-completed.sh x1 102f97b11d428f53
+755 runners/r-1/hydra-hooks/job-started.sh x1 2448f3e1af81971e
+644 runners/r-1/run-helper.sh.template x1 "template"
+755 runners/r-1/run.sh x1 "#!/bin/sh\n/usr/bin/env > runner.env\necho $$ >> starts\nn=0\nwhile [ -f run.sh ] && [ $n -lt 300 ]; do sleep 0.2; n=$((n + 1)); done\n"
+755 .hydra/shared/github/
+700 .hydra/shared/github/2.3.10/
+644 .hydra/shared/github/2.3.10/.hidden.sh x1 "hidden"
+755 .hydra/shared/github/2.3.10/bin/
+755 .hydra/shared/github/2.3.10/bin/Runner.Listener x2 "listener"
+755 .hydra/shared/github/2.3.10/bin/sub/
+644 .hydra/shared/github/2.3.10/bin/sub/lib.txt x2 "lib"
+755 .hydra/shared/github/2.3.10/config.sh x1 8094be36dc287e2f
+755 .hydra/shared/github/2.3.10/externals/
+755 .hydra/shared/github/2.3.10/externals/node/
+755 .hydra/shared/github/2.3.10/externals/node/bin/
+755 .hydra/shared/github/2.3.10/externals/node/bin/node x1 "node"
+644 .hydra/shared/github/2.3.10/notes.txt x1 "notes"
+644 .hydra/shared/github/2.3.10/run-helper.sh.template x1 "template"
+755 .hydra/shared/github/2.3.10/run.sh x1 "#!/bin/sh\n/usr/bin/env > runner.env\necho $$ >> starts\nn=0\nwhile [ -f run.sh ] && [ $n -lt 300 ]; do sleep 0.2; n=$((n + 1)); done\n"
+700 .hydra/shared/github/2.3.4/
+644 .hydra/shared/github/2.3.4/.hidden.sh x1 "hidden"
+755 .hydra/shared/github/2.3.4/bin/
+755 .hydra/shared/github/2.3.4/bin/Runner.Listener x1 "listener"
+755 .hydra/shared/github/2.3.4/bin/sub/
+644 .hydra/shared/github/2.3.4/bin/sub/lib.txt x1 "lib"
+755 .hydra/shared/github/2.3.4/config.sh x1 8094be36dc287e2f
+755 .hydra/shared/github/2.3.4/externals/
+755 .hydra/shared/github/2.3.4/externals/node/
+755 .hydra/shared/github/2.3.4/externals/node/bin/
+755 .hydra/shared/github/2.3.4/externals/node/bin/node x1 "node"
+644 .hydra/shared/github/2.3.4/notes.txt x1 "notes"
+644 .hydra/shared/github/2.3.4/run-helper.sh.template x1 "template"
+755 .hydra/shared/github/2.3.4/run.sh x1 "#!/bin/sh\n/usr/bin/env > runner.env\necho $$ >> starts\nn=0\nwhile [ -f run.sh ] && [ $n -lt 300 ]; do sleep 0.2; n=$((n + 1)); done\n"
+=== a GitHub App without gh creates, updates and removes a runner
+# create 1: ["r-1"]
+POST /app/installations/34/access_tokens
+GET /repos/actions/runner/releases/latest
+POST /repos/example/repo/actions/runners/registration-token
+curl --fail --silent --show-error --location -o <root>/.hydra/shared/.github-2.3.4-<random>/actions-runner-linux-x64-2.3.4.tar.gz https://github.com/actions/runner/releases/download/v2.3.4/actions-runner-linux-x64-2.3.4.tar.gz
+config.sh [--url] [https://github.com/example/repo] [--name] [r-1] [--unattended] [--disableupdate] with fixture-registration-token
+[{"createdAt":"<time>","directory":"<root>/runners/r-1","id":"r-1","name":"r-1","profile":"main","provider":"github","url":"https://github.com/example/repo","agentId":7}]
+755 runners/r-1/
+644 runners/r-1/.env x1 "LANG=C.UTF-8\nACTIONS_RUNNER_HOOK_JOB_STARTED=<root>/runners/r-1/hydra-hooks/job-started.sh\n"
+644 runners/r-1/.runner x1 "﻿{\"agentId\":7,\"agentName\":\"r-1\",\"gitHubUrl\":\"https://github.com/example/repo\"}"
+755 runners/r-1/bin/
+755 runners/r-1/bin/Runner.Listener x2 "listener"
+755 runners/r-1/bin/sub/
+644 runners/r-1/bin/sub/lib.txt x2 "lib"
+755 runners/r-1/config.sh x1 8094be36dc287e2f
+link runners/r-1/externals -> <root>/.hydra/shared/github/2.3.4/externals
+755 runners/r-1/hydra-hooks/
+755 runners/r-1/hydra-hooks/job-started.sh x1 2448f3e1af81971e
+644 runners/r-1/run-helper.sh.template x1 "template"
+755 runners/r-1/run.sh x1 "#!/bin/sh\n/usr/bin/env > runner.env\necho $$ >> starts\nn=0\nwhile [ -f run.sh ] && [ $n -lt 300 ]; do sleep 0.2; n=$((n + 1)); done\n"
+755 .hydra/shared/github/
+700 .hydra/shared/github/2.3.4/
+644 .hydra/shared/github/2.3.4/.hidden.sh x1 "hidden"
+755 .hydra/shared/github/2.3.4/bin/
+755 .hydra/shared/github/2.3.4/bin/Runner.Listener x2 "listener"
+755 .hydra/shared/github/2.3.4/bin/sub/
+644 .hydra/shared/github/2.3.4/bin/sub/lib.txt x2 "lib"
+755 .hydra/shared/github/2.3.4/config.sh x1 8094be36dc287e2f
+755 .hydra/shared/github/2.3.4/externals/
+755 .hydra/shared/github/2.3.4/externals/node/
+755 .hydra/shared/github/2.3.4/externals/node/bin/
+755 .hydra/shared/github/2.3.4/externals/node/bin/node x1 "node"
+644 .hydra/shared/github/2.3.4/notes.txt x1 "notes"
+644 .hydra/shared/github/2.3.4/run-helper.sh.template x1 "template"
+755 .hydra/shared/github/2.3.4/run.sh x1 "#!/bin/sh\n/usr/bin/env > runner.env\necho $$ >> starts\nn=0\nwhile [ -f run.sh ] && [ $n -lt 300 ]; do sleep 0.2; n=$((n + 1)); done\n"
+# update r-1: "ok"
+POST /app/installations/34/access_tokens
+GET /repos/actions/runner/releases/latest
+[{"createdAt":"<time>","directory":"<root>/runners/r-1","id":"r-1","name":"r-1","profile":"main","provider":"github","url":"https://github.com/example/repo","agentId":7}]
+755 runners/r-1/
+644 runners/r-1/.env x1 "LANG=C.UTF-8\nACTIONS_RUNNER_HOOK_JOB_STARTED=<root>/runners/r-1/hydra-hooks/job-started.sh\n"
+644 runners/r-1/.runner x1 "﻿{\"agentId\":7,\"agentName\":\"r-1\",\"gitHubUrl\":\"https://github.com/example/repo\"}"
+755 runners/r-1/bin/
+755 runners/r-1/bin/Runner.Listener x2 "listener"
+755 runners/r-1/bin/sub/
+644 runners/r-1/bin/sub/lib.txt x2 "lib"
+755 runners/r-1/config.sh x1 8094be36dc287e2f
+link runners/r-1/externals -> <root>/.hydra/shared/github/2.3.4/externals
+755 runners/r-1/hydra-hooks/
+755 runners/r-1/hydra-hooks/job-started.sh x1 2448f3e1af81971e
+644 runners/r-1/run-helper.sh.template x1 "template"
+755 runners/r-1/run.sh x1 "#!/bin/sh\n/usr/bin/env > runner.env\necho $$ >> starts\nn=0\nwhile [ -f run.sh ] && [ $n -lt 300 ]; do sleep 0.2; n=$((n + 1)); done\n"
+755 .hydra/shared/github/
+700 .hydra/shared/github/2.3.4/
+644 .hydra/shared/github/2.3.4/.hidden.sh x1 "hidden"
+755 .hydra/shared/github/2.3.4/bin/
+755 .hydra/shared/github/2.3.4/bin/Runner.Listener x2 "listener"
+755 .hydra/shared/github/2.3.4/bin/sub/
+644 .hydra/shared/github/2.3.4/bin/sub/lib.txt x2 "lib"
+755 .hydra/shared/github/2.3.4/config.sh x1 8094be36dc287e2f
+755 .hydra/shared/github/2.3.4/externals/
+755 .hydra/shared/github/2.3.4/externals/node/
+755 .hydra/shared/github/2.3.4/externals/node/bin/
+755 .hydra/shared/github/2.3.4/externals/node/bin/node x1 "node"
+644 .hydra/shared/github/2.3.4/notes.txt x1 "notes"
+644 .hydra/shared/github/2.3.4/run-helper.sh.template x1 "template"
+755 .hydra/shared/github/2.3.4/run.sh x1 "#!/bin/sh\n/usr/bin/env > runner.env\necho $$ >> starts\nn=0\nwhile [ -f run.sh ] && [ $n -lt 300 ]; do sleep 0.2; n=$((n + 1)); done\n"
+# remove r-1: "ok"
+POST /app/installations/34/access_tokens
+POST /repos/example/repo/actions/runners/remove-token
+config.sh [remove] with fixture-removal-token
+[]
+755 .hydra/shared/github/
+700 .hydra/shared/github/2.3.4/
+644 .hydra/shared/github/2.3.4/.hidden.sh x1 "hidden"
+755 .hydra/shared/github/2.3.4/bin/
+755 .hydra/shared/github/2.3.4/bin/Runner.Listener x1 "listener"
+755 .hydra/shared/github/2.3.4/bin/sub/
+644 .hydra/shared/github/2.3.4/bin/sub/lib.txt x1 "lib"
+755 .hydra/shared/github/2.3.4/config.sh x1 8094be36dc287e2f
+755 .hydra/shared/github/2.3.4/externals/
+755 .hydra/shared/github/2.3.4/externals/node/
+755 .hydra/shared/github/2.3.4/externals/node/bin/
+755 .hydra/shared/github/2.3.4/externals/node/bin/node x1 "node"
+644 .hydra/shared/github/2.3.4/notes.txt x1 "notes"
+644 .hydra/shared/github/2.3.4/run-helper.sh.template x1 "template"
+755 .hydra/shared/github/2.3.4/run.sh x1 "#!/bin/sh\n/usr/bin/env > runner.env\necho $$ >> starts\nn=0\nwhile [ -f run.sh ] && [ $n -lt 300 ]; do sleep 0.2; n=$((n + 1)); done\n"
+=== a refused registration leaves nothing and can be repeated
+# create 1: ["RunnerRegistrationFailed","Failed to register runner r-1 with https://github.com/example/repo in runner group the group","Http response code: NotFound\nauthentication with [redacted] and fixture-removal-token failed\nThe partial runner directory was removed"]
+GET /repos/actions/runner/releases/latest
+POST /repos/example/repo/actions/runners/registration-token
+curl --fail --silent --show-error --location -o <root>/.hydra/shared/.github-2.3.4-<random>/actions-runner-linux-x64-2.3.4.tar.gz https://github.com/actions/runner/releases/download/v2.3.4/actions-runner-linux-x64-2.3.4.tar.gz
+config.sh [--url] [https://github.com/example/repo] [--name] [r-1] [--unattended] [--disableupdate] [--labels] [arm, big one] [--runnergroup] [the group] with fixture-registration-token
+[]
+755 .hydra/shared/github/
+700 .hydra/shared/github/2.3.4/
+644 .hydra/shared/github/2.3.4/.hidden.sh x1 "hidden"
+755 .hydra/shared/github/2.3.4/bin/
+755 .hydra/shared/github/2.3.4/bin/Runner.Listener x1 "listener"
+755 .hydra/shared/github/2.3.4/bin/sub/
+644 .hydra/shared/github/2.3.4/bin/sub/lib.txt x1 "lib"
+755 .hydra/shared/github/2.3.4/config.sh x1 8094be36dc287e2f
+755 .hydra/shared/github/2.3.4/externals/
+755 .hydra/shared/github/2.3.4/externals/node/
+755 .hydra/shared/github/2.3.4/externals/node/bin/
+755 .hydra/shared/github/2.3.4/externals/node/bin/node x1 "node"
+644 .hydra/shared/github/2.3.4/notes.txt x1 "notes"
+644 .hydra/shared/github/2.3.4/run-helper.sh.template x1 "template"
+755 .hydra/shared/github/2.3.4/run.sh x1 "#!/bin/sh\n/usr/bin/env > runner.env\necho $$ >> starts\nn=0\nwhile [ -f run.sh ] && [ $n -lt 300 ]; do sleep 0.2; n=$((n + 1)); done\n"
+# create 1: ["r-1"]
+GET /repos/actions/runner/releases/latest
+POST /repos/example/repo/actions/runners/registration-token
+config.sh [--url] [https://github.com/example/repo] [--name] [r-1] [--unattended] [--disableupdate] [--labels] [arm, big one] [--runnergroup] [the group] with fixture-registration-token
+[{"createdAt":"<time>","directory":"<root>/runners/r-1","id":"r-1","name":"r-1","profile":"main","provider":"github","url":"https://github.com/example/repo","agentId":7}]
+755 runners/r-1/
+644 runners/r-1/.env x1 "LANG=C.UTF-8\nACTIONS_RUNNER_HOOK_JOB_STARTED=<root>/runners/r-1/hydra-hooks/job-started.sh\nACTIONS_RUNNER_HOOK_JOB_COMPLETED=<root>/runners/r-1/hydra-hooks/job-completed.sh\n"
+644 runners/r-1/.runner x1 "﻿{\"agentId\":7,\"agentName\":\"r-1\",\"gitHubUrl\":\"https://github.com/example/repo\"}"
+755 runners/r-1/bin/
+755 runners/r-1/bin/Runner.Listener x2 "listener"
+755 runners/r-1/bin/sub/
+644 runners/r-1/bin/sub/lib.txt x2 "lib"
+755 runners/r-1/config.sh x1 8094be36dc287e2f
+link runners/r-1/externals -> <root>/.hydra/shared/github/2.3.4/externals
+755 runners/r-1/hydra-hooks/
+755 runners/r-1/hydra-hooks/job-completed.sh x1 102f97b11d428f53
+755 runners/r-1/hydra-hooks/job-started.sh x1 2448f3e1af81971e
+644 runners/r-1/run-helper.sh.template x1 "template"
+755 runners/r-1/run.sh x1 "#!/bin/sh\n/usr/bin/env > runner.env\necho $$ >> starts\nn=0\nwhile [ -f run.sh ] && [ $n -lt 300 ]; do sleep 0.2; n=$((n + 1)); done\n"
+755 .hydra/shared/github/
+700 .hydra/shared/github/2.3.4/
+644 .hydra/shared/github/2.3.4/.hidden.sh x1 "hidden"
+755 .hydra/shared/github/2.3.4/bin/
+755 .hydra/shared/github/2.3.4/bin/Runner.Listener x2 "listener"
+755 .hydra/shared/github/2.3.4/bin/sub/
+644 .hydra/shared/github/2.3.4/bin/sub/lib.txt x2 "lib"
+755 .hydra/shared/github/2.3.4/config.sh x1 8094be36dc287e2f
+755 .hydra/shared/github/2.3.4/externals/
+755 .hydra/shared/github/2.3.4/externals/node/
+755 .hydra/shared/github/2.3.4/externals/node/bin/
+755 .hydra/shared/github/2.3.4/externals/node/bin/node x1 "node"
+644 .hydra/shared/github/2.3.4/notes.txt x1 "notes"
+644 .hydra/shared/github/2.3.4/run-helper.sh.template x1 "template"
+755 .hydra/shared/github/2.3.4/run.sh x1 "#!/bin/sh\n/usr/bin/env > runner.env\necho $$ >> starts\nn=0\nwhile [ -f run.sh ] && [ $n -lt 300 ]; do sleep 0.2; n=$((n + 1)); done\n"
+=== a runner that is registered when config.sh fails is kept and recorded
+# create 1: ["RunnerRegistrationFailed","Failed to register runner r-1 with https://github.com/example/repo","The partial runner directory was removed"]
+GET /repos/actions/runner/releases/latest
+POST /repos/example/repo/actions/runners/registration-token
+curl --fail --silent --show-error --location -o <root>/.hydra/shared/.github-2.3.4-<random>/actions-runner-linux-x64-2.3.4.tar.gz https://github.com/actions/runner/releases/download/v2.3.4/actions-runner-linux-x64-2.3.4.tar.gz
+config.sh [--url] [https://github.com/example/repo] [--name] [r-1] [--unattended] [--disableupdate] with fixture-registration-token
+[{"createdAt":"<time>","directory":"<root>/runners/r-1","id":"r-1","name":"r-1","profile":"main","provider":"github","url":"https://github.com/example/repo","agentId":7}]
+755 runners/r-1/
+644 runners/r-1/.env x1 "LANG=C.UTF-8\n"
+644 runners/r-1/.runner x1 "﻿{\"agentId\":7,\"agentName\":\"r-1\",\"gitHubUrl\":\"https://github.com/example/repo\"}"
+755 runners/r-1/bin/
+755 runners/r-1/bin/Runner.Listener x2 "listener"
+755 runners/r-1/bin/sub/
+644 runners/r-1/bin/sub/lib.txt x2 "lib"
+755 runners/r-1/config.sh x1 8094be36dc287e2f
+link runners/r-1/externals -> <root>/.hydra/shared/github/2.3.4/externals
+644 runners/r-1/run-helper.sh.template x1 "template"
+755 runners/r-1/run.sh x1 "#!/bin/sh\n/usr/bin/env > runner.env\necho $$ >> starts\nn=0\nwhile [ -f run.sh ] && [ $n -lt 300 ]; do sleep 0.2; n=$((n + 1)); done\n"
+755 .hydra/shared/github/
+700 .hydra/shared/github/2.3.4/
+644 .hydra/shared/github/2.3.4/.hidden.sh x1 "hidden"
+755 .hydra/shared/github/2.3.4/bin/
+755 .hydra/shared/github/2.3.4/bin/Runner.Listener x2 "listener"
+755 .hydra/shared/github/2.3.4/bin/sub/
+644 .hydra/shared/github/2.3.4/bin/sub/lib.txt x2 "lib"
+755 .hydra/shared/github/2.3.4/config.sh x1 8094be36dc287e2f
+755 .hydra/shared/github/2.3.4/externals/
+755 .hydra/shared/github/2.3.4/externals/node/
+755 .hydra/shared/github/2.3.4/externals/node/bin/
+755 .hydra/shared/github/2.3.4/externals/node/bin/node x1 "node"
+644 .hydra/shared/github/2.3.4/notes.txt x1 "notes"
+644 .hydra/shared/github/2.3.4/run-helper.sh.template x1 "template"
+755 .hydra/shared/github/2.3.4/run.sh x1 "#!/bin/sh\n/usr/bin/env > runner.env\necho $$ >> starts\nn=0\nwhile [ -f run.sh ] && [ $n -lt 300 ]; do sleep 0.2; n=$((n + 1)); done\n"
+=== a directory in the way is left alone
+# create 1: ["RunnerDirectoryExists","Runner directory already exists: <root>/runners/r-1","Remove or recover this runner before creating it again"]
+GET /repos/actions/runner/releases/latest
+curl --fail --silent --show-error --location -o <root>/.hydra/shared/.github-2.3.4-<random>/actions-runner-linux-x64-2.3.4.tar.gz https://github.com/actions/runner/releases/download/v2.3.4/actions-runner-linux-x64-2.3.4.tar.gz
+[]
+755 runners/r-1/
+644 runners/r-1/note x1 "mine"
+755 .hydra/shared/github/
+700 .hydra/shared/github/2.3.4/
+644 .hydra/shared/github/2.3.4/.hidden.sh x1 "hidden"
+755 .hydra/shared/github/2.3.4/bin/
+755 .hydra/shared/github/2.3.4/bin/Runner.Listener x1 "listener"
+755 .hydra/shared/github/2.3.4/bin/sub/
+644 .hydra/shared/github/2.3.4/bin/sub/lib.txt x1 "lib"
+755 .hydra/shared/github/2.3.4/config.sh x1 8094be36dc287e2f
+755 .hydra/shared/github/2.3.4/externals/
+755 .hydra/shared/github/2.3.4/externals/node/
+755 .hydra/shared/github/2.3.4/externals/node/bin/
+755 .hydra/shared/github/2.3.4/externals/node/bin/node x1 "node"
+644 .hydra/shared/github/2.3.4/notes.txt x1 "notes"
+644 .hydra/shared/github/2.3.4/run-helper.sh.template x1 "template"
+755 .hydra/shared/github/2.3.4/run.sh x1 "#!/bin/sh\n/usr/bin/env > runner.env\necho $$ >> starts\nn=0\nwhile [ -f run.sh ] && [ $n -lt 300 ]; do sleep 0.2; n=$((n + 1)); done\n"
+=== a download that fails or is incomplete leaves no version and no staging directory
+# create 1: ["RunnerDownloadFailed","Download actions/runner v2.3.4 from https://github.com/actions/runner/releases/download/v2.3.4/actions-runner-linux-x64-2.3.4.tar.gz failed with exit code 22","curl: (22) The requested URL returned error: 404"]
+GET /repos/actions/runner/releases/latest
+curl --fail --silent --show-error --location -o <root>/.hydra/shared/.github-2.3.4-<random>/actions-runner-linux-x64-2.3.4.tar.gz https://github.com/actions/runner/releases/download/v2.3.4/actions-runner-linux-x64-2.3.4.tar.gz
+[]
+755 .hydra/shared/github/
+# create 1: ["Exit","Runner v2.3.4 archive is incomplete",""]
+GET /repos/actions/runner/releases/latest
+curl --fail --silent --show-error --location -o <root>/.hydra/shared/.github-2.3.4-<random>/actions-runner-linux-x64-2.3.4.tar.gz https://github.com/actions/runner/releases/download/v2.3.4/actions-runner-linux-x64-2.3.4.tar.gz
+[]
+755 .hydra/shared/github/
+=== GitHub refuses the release, a tag, a token and an empty token
+# create 1: ["Exit","The latest runner release has an unexpected tag: nightly/../x",""]
+GET /repos/actions/runner/releases/latest
+[]
+
+# create 1: ["Exit","Read the latest runner release failed: GET /repos/actions/runner/releases/latest returned 404 (Not Found)","Check the gh login with gh auth status"]
+GET /repos/actions/runner/releases/latest
+[]
+
+# create 1: ["Exit","Mint a runner registration token for example/repo failed: POST /repos/example/repo/actions/runners/registration-token returned 201 (the response has an unexpected shape)","gh needs admin access to the repository"]
+GET /repos/actions/runner/releases/latest
+POST /repos/example/repo/actions/runners/registration-token
+curl --fail --silent --show-error --location -o <root>/.hydra/shared/.github-2.3.4-<random>/actions-runner-linux-x64-2.3.4.tar.gz https://github.com/actions/runner/releases/download/v2.3.4/actions-runner-linux-x64-2.3.4.tar.gz
+[]
+755 .hydra/shared/github/
+700 .hydra/shared/github/2.3.4/
+644 .hydra/shared/github/2.3.4/.hidden.sh x1 "hidden"
+755 .hydra/shared/github/2.3.4/bin/
+755 .hydra/shared/github/2.3.4/bin/Runner.Listener x1 "listener"
+755 .hydra/shared/github/2.3.4/bin/sub/
+644 .hydra/shared/github/2.3.4/bin/sub/lib.txt x1 "lib"
+755 .hydra/shared/github/2.3.4/config.sh x1 8094be36dc287e2f
+755 .hydra/shared/github/2.3.4/externals/
+755 .hydra/shared/github/2.3.4/externals/node/
+755 .hydra/shared/github/2.3.4/externals/node/bin/
+755 .hydra/shared/github/2.3.4/externals/node/bin/node x1 "node"
+644 .hydra/shared/github/2.3.4/notes.txt x1 "notes"
+644 .hydra/shared/github/2.3.4/run-helper.sh.template x1 "template"
+755 .hydra/shared/github/2.3.4/run.sh x1 "#!/bin/sh\n/usr/bin/env > runner.env\necho $$ >> starts\nn=0\nwhile [ -f run.sh ] && [ $n -lt 300 ]; do sleep 0.2; n=$((n + 1)); done\n"
+# create 1: ["Exit","Mint a runner registration token for example/repo failed: POST /repos/example/repo/actions/runners/registration-token returned 404 (Not Found)","gh needs admin access to the repository"]
+GET /repos/actions/runner/releases/latest
+POST /repos/example/repo/actions/runners/registration-token
+[]
+755 .hydra/shared/github/
+700 .hydra/shared/github/2.3.4/
+644 .hydra/shared/github/2.3.4/.hidden.sh x1 "hidden"
+755 .hydra/shared/github/2.3.4/bin/
+755 .hydra/shared/github/2.3.4/bin/Runner.Listener x1 "listener"
+755 .hydra/shared/github/2.3.4/bin/sub/
+644 .hydra/shared/github/2.3.4/bin/sub/lib.txt x1 "lib"
+755 .hydra/shared/github/2.3.4/config.sh x1 8094be36dc287e2f
+755 .hydra/shared/github/2.3.4/externals/
+755 .hydra/shared/github/2.3.4/externals/node/
+755 .hydra/shared/github/2.3.4/externals/node/bin/
+755 .hydra/shared/github/2.3.4/externals/node/bin/node x1 "node"
+644 .hydra/shared/github/2.3.4/notes.txt x1 "notes"
+644 .hydra/shared/github/2.3.4/run-helper.sh.template x1 "template"
+755 .hydra/shared/github/2.3.4/run.sh x1 "#!/bin/sh\n/usr/bin/env > runner.env\necho $$ >> starts\nn=0\nwhile [ -f run.sh ] && [ $n -lt 300 ]; do sleep 0.2; n=$((n + 1)); done\n"
+=== a removal that config.sh or GitHub refuses keeps the files and the record
+# create 1: ["r-1"]
+GET /repos/actions/runner/releases/latest
+POST /repos/example/repo/actions/runners/registration-token
+curl --fail --silent --show-error --location -o <root>/.hydra/shared/.github-2.3.4-<random>/actions-runner-linux-x64-2.3.4.tar.gz https://github.com/actions/runner/releases/download/v2.3.4/actions-runner-linux-x64-2.3.4.tar.gz
+config.sh [--url] [https://github.com/example/repo] [--name] [r-1] [--unattended] [--disableupdate] with fixture-registration-token
+[{"createdAt":"<time>","directory":"<root>/runners/r-1","id":"r-1","name":"r-1","profile":"main","provider":"github","url":"https://github.com/example/repo","agentId":7}]
+755 runners/r-1/
+644 runners/r-1/.env x1 "LANG=C.UTF-8\nACTIONS_RUNNER_HOOK_JOB_STARTED=<root>/runners/r-1/hydra-hooks/job-started.sh\n"
+644 runners/r-1/.runner x1 "﻿{\"agentId\":7,\"agentName\":\"r-1\",\"gitHubUrl\":\"https://github.com/example/repo\"}"
+755 runners/r-1/bin/
+755 runners/r-1/bin/Runner.Listener x2 "listener"
+755 runners/r-1/bin/sub/
+644 runners/r-1/bin/sub/lib.txt x2 "lib"
+755 runners/r-1/config.sh x1 8094be36dc287e2f
+link runners/r-1/externals -> <root>/.hydra/shared/github/2.3.4/externals
+755 runners/r-1/hydra-hooks/
+755 runners/r-1/hydra-hooks/job-started.sh x1 2448f3e1af81971e
+644 runners/r-1/run-helper.sh.template x1 "template"
+755 runners/r-1/run.sh x1 "#!/bin/sh\n/usr/bin/env > runner.env\necho $$ >> starts\nn=0\nwhile [ -f run.sh ] && [ $n -lt 300 ]; do sleep 0.2; n=$((n + 1)); done\n"
+755 .hydra/shared/github/
+700 .hydra/shared/github/2.3.4/
+644 .hydra/shared/github/2.3.4/.hidden.sh x1 "hidden"
+755 .hydra/shared/github/2.3.4/bin/
+755 .hydra/shared/github/2.3.4/bin/Runner.Listener x2 "listener"
+755 .hydra/shared/github/2.3.4/bin/sub/
+644 .hydra/shared/github/2.3.4/bin/sub/lib.txt x2 "lib"
+755 .hydra/shared/github/2.3.4/config.sh x1 8094be36dc287e2f
+755 .hydra/shared/github/2.3.4/externals/
+755 .hydra/shared/github/2.3.4/externals/node/
+755 .hydra/shared/github/2.3.4/externals/node/bin/
+755 .hydra/shared/github/2.3.4/externals/node/bin/node x1 "node"
+644 .hydra/shared/github/2.3.4/notes.txt x1 "notes"
+644 .hydra/shared/github/2.3.4/run-helper.sh.template x1 "template"
+755 .hydra/shared/github/2.3.4/run.sh x1 "#!/bin/sh\n/usr/bin/env > runner.env\necho $$ >> starts\nn=0\nwhile [ -f run.sh ] && [ $n -lt 300 ]; do sleep 0.2; n=$((n + 1)); done\n"
+# remove r-1: ["RunnerDeregistrationFailed","Failed to deregister runner r-1","Http response code: NotFound\nauthentication with fixture-registration-token and [redacted] failed"]
+POST /repos/example/repo/actions/runners/remove-token
+config.sh [remove] with fixture-removal-token
+[{"createdAt":"<time>","directory":"<root>/runners/r-1","id":"r-1","name":"r-1","profile":"main","provider":"github","url":"https://github.com/example/repo","agentId":7,"desired":"stopped"}]
+755 runners/r-1/
+644 runners/r-1/.env x1 "LANG=C.UTF-8\nACTIONS_RUNNER_HOOK_JOB_STARTED=<root>/runners/r-1/hydra-hooks/job-started.sh\n"
+644 runners/r-1/.runner x1 "﻿{\"agentId\":7,\"agentName\":\"r-1\",\"gitHubUrl\":\"https://github.com/example/repo\"}"
+755 runners/r-1/bin/
+755 runners/r-1/bin/Runner.Listener x2 "listener"
+755 runners/r-1/bin/sub/
+644 runners/r-1/bin/sub/lib.txt x2 "lib"
+755 runners/r-1/config.sh x1 8094be36dc287e2f
+link runners/r-1/externals -> <root>/.hydra/shared/github/2.3.4/externals
+755 runners/r-1/hydra-hooks/
+755 runners/r-1/hydra-hooks/job-started.sh x1 2448f3e1af81971e
+644 runners/r-1/run-helper.sh.template x1 "template"
+755 runners/r-1/run.sh x1 "#!/bin/sh\n/usr/bin/env > runner.env\necho $$ >> starts\nn=0\nwhile [ -f run.sh ] && [ $n -lt 300 ]; do sleep 0.2; n=$((n + 1)); done\n"
+755 .hydra/shared/github/
+700 .hydra/shared/github/2.3.4/
+644 .hydra/shared/github/2.3.4/.hidden.sh x1 "hidden"
+755 .hydra/shared/github/2.3.4/bin/
+755 .hydra/shared/github/2.3.4/bin/Runner.Listener x2 "listener"
+755 .hydra/shared/github/2.3.4/bin/sub/
+644 .hydra/shared/github/2.3.4/bin/sub/lib.txt x2 "lib"
+755 .hydra/shared/github/2.3.4/config.sh x1 8094be36dc287e2f
+755 .hydra/shared/github/2.3.4/externals/
+755 .hydra/shared/github/2.3.4/externals/node/
+755 .hydra/shared/github/2.3.4/externals/node/bin/
+755 .hydra/shared/github/2.3.4/externals/node/bin/node x1 "node"
+644 .hydra/shared/github/2.3.4/notes.txt x1 "notes"
+644 .hydra/shared/github/2.3.4/run-helper.sh.template x1 "template"
+755 .hydra/shared/github/2.3.4/run.sh x1 "#!/bin/sh\n/usr/bin/env > runner.env\necho $$ >> starts\nn=0\nwhile [ -f run.sh ] && [ $n -lt 300 ]; do sleep 0.2; n=$((n + 1)); done\n"
+# remove r-1: ["RunnerDeregistrationFailed","Failed to deregister runner r-1","Runner files have been preserved; retry removal"]
+POST /repos/example/repo/actions/runners/remove-token
+config.sh [remove] with fixture-removal-token
+[{"createdAt":"<time>","directory":"<root>/runners/r-1","id":"r-1","name":"r-1","profile":"main","provider":"github","url":"https://github.com/example/repo","agentId":7,"desired":"stopped"}]
+755 runners/r-1/
+644 runners/r-1/.env x1 "LANG=C.UTF-8\nACTIONS_RUNNER_HOOK_JOB_STARTED=<root>/runners/r-1/hydra-hooks/job-started.sh\n"
+644 runners/r-1/.runner x1 "﻿{\"agentId\":7,\"agentName\":\"r-1\",\"gitHubUrl\":\"https://github.com/example/repo\"}"
+755 runners/r-1/bin/
+755 runners/r-1/bin/Runner.Listener x2 "listener"
+755 runners/r-1/bin/sub/
+644 runners/r-1/bin/sub/lib.txt x2 "lib"
+755 runners/r-1/config.sh x1 8094be36dc287e2f
+link runners/r-1/externals -> <root>/.hydra/shared/github/2.3.4/externals
+755 runners/r-1/hydra-hooks/
+755 runners/r-1/hydra-hooks/job-started.sh x1 2448f3e1af81971e
+644 runners/r-1/run-helper.sh.template x1 "template"
+755 runners/r-1/run.sh x1 "#!/bin/sh\n/usr/bin/env > runner.env\necho $$ >> starts\nn=0\nwhile [ -f run.sh ] && [ $n -lt 300 ]; do sleep 0.2; n=$((n + 1)); done\n"
+755 .hydra/shared/github/
+700 .hydra/shared/github/2.3.4/
+644 .hydra/shared/github/2.3.4/.hidden.sh x1 "hidden"
+755 .hydra/shared/github/2.3.4/bin/
+755 .hydra/shared/github/2.3.4/bin/Runner.Listener x2 "listener"
+755 .hydra/shared/github/2.3.4/bin/sub/
+644 .hydra/shared/github/2.3.4/bin/sub/lib.txt x2 "lib"
+755 .hydra/shared/github/2.3.4/config.sh x1 8094be36dc287e2f
+755 .hydra/shared/github/2.3.4/externals/
+755 .hydra/shared/github/2.3.4/externals/node/
+755 .hydra/shared/github/2.3.4/externals/node/bin/
+755 .hydra/shared/github/2.3.4/externals/node/bin/node x1 "node"
+644 .hydra/shared/github/2.3.4/notes.txt x1 "notes"
+644 .hydra/shared/github/2.3.4/run-helper.sh.template x1 "template"
+755 .hydra/shared/github/2.3.4/run.sh x1 "#!/bin/sh\n/usr/bin/env > runner.env\necho $$ >> starts\nn=0\nwhile [ -f run.sh ] && [ $n -lt 300 ]; do sleep 0.2; n=$((n + 1)); done\n"
+# remove r-1: ["Exit","Mint a runner removal token for example/repo failed: POST /repos/example/repo/actions/runners/remove-token returned 404 (Not Found)","gh needs admin access to the repository"]
+POST /repos/example/repo/actions/runners/remove-token
+[{"createdAt":"<time>","directory":"<root>/runners/r-1","id":"r-1","name":"r-1","profile":"main","provider":"github","url":"https://github.com/example/repo","agentId":7,"desired":"stopped"}]
+755 runners/r-1/
+644 runners/r-1/.env x1 "LANG=C.UTF-8\nACTIONS_RUNNER_HOOK_JOB_STARTED=<root>/runners/r-1/hydra-hooks/job-started.sh\n"
+644 runners/r-1/.runner x1 "﻿{\"agentId\":7,\"agentName\":\"r-1\",\"gitHubUrl\":\"https://github.com/example/repo\"}"
+755 runners/r-1/bin/
+755 runners/r-1/bin/Runner.Listener x2 "listener"
+755 runners/r-1/bin/sub/
+644 runners/r-1/bin/sub/lib.txt x2 "lib"
+755 runners/r-1/config.sh x1 8094be36dc287e2f
+link runners/r-1/externals -> <root>/.hydra/shared/github/2.3.4/externals
+755 runners/r-1/hydra-hooks/
+755 runners/r-1/hydra-hooks/job-started.sh x1 2448f3e1af81971e
+644 runners/r-1/run-helper.sh.template x1 "template"
+755 runners/r-1/run.sh x1 "#!/bin/sh\n/usr/bin/env > runner.env\necho $$ >> starts\nn=0\nwhile [ -f run.sh ] && [ $n -lt 300 ]; do sleep 0.2; n=$((n + 1)); done\n"
+755 .hydra/shared/github/
+700 .hydra/shared/github/2.3.4/
+644 .hydra/shared/github/2.3.4/.hidden.sh x1 "hidden"
+755 .hydra/shared/github/2.3.4/bin/
+755 .hydra/shared/github/2.3.4/bin/Runner.Listener x2 "listener"
+755 .hydra/shared/github/2.3.4/bin/sub/
+644 .hydra/shared/github/2.3.4/bin/sub/lib.txt x2 "lib"
+755 .hydra/shared/github/2.3.4/config.sh x1 8094be36dc287e2f
+755 .hydra/shared/github/2.3.4/externals/
+755 .hydra/shared/github/2.3.4/externals/node/
+755 .hydra/shared/github/2.3.4/externals/node/bin/
+755 .hydra/shared/github/2.3.4/externals/node/bin/node x1 "node"
+644 .hydra/shared/github/2.3.4/notes.txt x1 "notes"
+644 .hydra/shared/github/2.3.4/run-helper.sh.template x1 "template"
+755 .hydra/shared/github/2.3.4/run.sh x1 "#!/bin/sh\n/usr/bin/env > runner.env\necho $$ >> starts\nn=0\nwhile [ -f run.sh ] && [ $n -lt 300 ]; do sleep 0.2; n=$((n + 1)); done\n"
+=== a runner without .runner is removed only once GitHub does not list it
+# create 1: ["r-1"]
+GET /repos/actions/runner/releases/latest
+POST /repos/example/repo/actions/runners/registration-token
+curl --fail --silent --show-error --location -o <root>/.hydra/shared/.github-2.3.4-<random>/actions-runner-linux-x64-2.3.4.tar.gz https://github.com/actions/runner/releases/download/v2.3.4/actions-runner-linux-x64-2.3.4.tar.gz
+config.sh [--url] [https://github.com/example/repo] [--name] [r-1] [--unattended] [--disableupdate] with fixture-registration-token
+[{"createdAt":"<time>","directory":"<root>/runners/r-1","id":"r-1","name":"r-1","profile":"main","provider":"github","url":"https://github.com/example/repo","agentId":7}]
+755 runners/r-1/
+644 runners/r-1/.env x1 "LANG=C.UTF-8\nACTIONS_RUNNER_HOOK_JOB_STARTED=<root>/runners/r-1/hydra-hooks/job-started.sh\n"
+644 runners/r-1/.runner x1 "﻿{\"agentId\":7,\"agentName\":\"r-1\",\"gitHubUrl\":\"https://github.com/example/repo\"}"
+755 runners/r-1/bin/
+755 runners/r-1/bin/Runner.Listener x2 "listener"
+755 runners/r-1/bin/sub/
+644 runners/r-1/bin/sub/lib.txt x2 "lib"
+755 runners/r-1/config.sh x1 8094be36dc287e2f
+link runners/r-1/externals -> <root>/.hydra/shared/github/2.3.4/externals
+755 runners/r-1/hydra-hooks/
+755 runners/r-1/hydra-hooks/job-started.sh x1 2448f3e1af81971e
+644 runners/r-1/run-helper.sh.template x1 "template"
+755 runners/r-1/run.sh x1 "#!/bin/sh\n/usr/bin/env > runner.env\necho $$ >> starts\nn=0\nwhile [ -f run.sh ] && [ $n -lt 300 ]; do sleep 0.2; n=$((n + 1)); done\n"
+755 .hydra/shared/github/
+700 .hydra/shared/github/2.3.4/
+644 .hydra/shared/github/2.3.4/.hidden.sh x1 "hidden"
+755 .hydra/shared/github/2.3.4/bin/
+755 .hydra/shared/github/2.3.4/bin/Runner.Listener x2 "listener"
+755 .hydra/shared/github/2.3.4/bin/sub/
+644 .hydra/shared/github/2.3.4/bin/sub/lib.txt x2 "lib"
+755 .hydra/shared/github/2.3.4/config.sh x1 8094be36dc287e2f
+755 .hydra/shared/github/2.3.4/externals/
+755 .hydra/shared/github/2.3.4/externals/node/
+755 .hydra/shared/github/2.3.4/externals/node/bin/
+755 .hydra/shared/github/2.3.4/externals/node/bin/node x1 "node"
+644 .hydra/shared/github/2.3.4/notes.txt x1 "notes"
+644 .hydra/shared/github/2.3.4/run-helper.sh.template x1 "template"
+755 .hydra/shared/github/2.3.4/run.sh x1 "#!/bin/sh\n/usr/bin/env > runner.env\necho $$ >> starts\nn=0\nwhile [ -f run.sh ] && [ $n -lt 300 ]; do sleep 0.2; n=$((n + 1)); done\n"
+# update r-1: ["RunnerNotProvisioned","Cannot update runner r-1: it has no .runner file, so it is not registered (<root>/runners/r-1)","Drop its record with hydra remove <profile> r-1, then run hydra start <profile> --create; hydra cleanup --registrations deletes a leftover GitHub registration"]
+GET /repos/actions/runner/releases/latest
+[{"createdAt":"<time>","directory":"<root>/runners/r-1","id":"r-1","name":"r-1","profile":"main","provider":"github","url":"https://github.com/example/repo","agentId":7}]
+755 runners/r-1/
+644 runners/r-1/.env x1 "LANG=C.UTF-8\nACTIONS_RUNNER_HOOK_JOB_STARTED=<root>/runners/r-1/hydra-hooks/job-started.sh\n"
+755 runners/r-1/bin/
+755 runners/r-1/bin/Runner.Listener x2 "listener"
+755 runners/r-1/bin/sub/
+644 runners/r-1/bin/sub/lib.txt x2 "lib"
+755 runners/r-1/config.sh x1 8094be36dc287e2f
+link runners/r-1/externals -> <root>/.hydra/shared/github/2.3.4/externals
+755 runners/r-1/hydra-hooks/
+755 runners/r-1/hydra-hooks/job-started.sh x1 2448f3e1af81971e
+644 runners/r-1/run-helper.sh.template x1 "template"
+755 runners/r-1/run.sh x1 "#!/bin/sh\n/usr/bin/env > runner.env\necho $$ >> starts\nn=0\nwhile [ -f run.sh ] && [ $n -lt 300 ]; do sleep 0.2; n=$((n + 1)); done\n"
+755 .hydra/shared/github/
+700 .hydra/shared/github/2.3.4/
+644 .hydra/shared/github/2.3.4/.hidden.sh x1 "hidden"
+755 .hydra/shared/github/2.3.4/bin/
+755 .hydra/shared/github/2.3.4/bin/Runner.Listener x2 "listener"
+755 .hydra/shared/github/2.3.4/bin/sub/
+644 .hydra/shared/github/2.3.4/bin/sub/lib.txt x2 "lib"
+755 .hydra/shared/github/2.3.4/config.sh x1 8094be36dc287e2f
+755 .hydra/shared/github/2.3.4/externals/
+755 .hydra/shared/github/2.3.4/externals/node/
+755 .hydra/shared/github/2.3.4/externals/node/bin/
+755 .hydra/shared/github/2.3.4/externals/node/bin/node x1 "node"
+644 .hydra/shared/github/2.3.4/notes.txt x1 "notes"
+644 .hydra/shared/github/2.3.4/run-helper.sh.template x1 "template"
+755 .hydra/shared/github/2.3.4/run.sh x1 "#!/bin/sh\n/usr/bin/env > runner.env\necho $$ >> starts\nn=0\nwhile [ -f run.sh ] && [ $n -lt 300 ]; do sleep 0.2; n=$((n + 1)); done\n"
+# remove r-1: ["RunnerStillRegistered","Runner r-1 has no .runner file here, but GitHub still lists it as id 7","Its record is kept; run hydra cleanup --registrations to delete the registration once it is offline, then run hydra remove again"]
+GET /repos/example/repo/actions/runners/7
+[{"createdAt":"<time>","directory":"<root>/runners/r-1","id":"r-1","name":"r-1","profile":"main","provider":"github","url":"https://github.com/example/repo","agentId":7,"desired":"stopped"}]
+755 runners/r-1/
+644 runners/r-1/.env x1 "LANG=C.UTF-8\nACTIONS_RUNNER_HOOK_JOB_STARTED=<root>/runners/r-1/hydra-hooks/job-started.sh\n"
+755 runners/r-1/bin/
+755 runners/r-1/bin/Runner.Listener x2 "listener"
+755 runners/r-1/bin/sub/
+644 runners/r-1/bin/sub/lib.txt x2 "lib"
+755 runners/r-1/config.sh x1 8094be36dc287e2f
+link runners/r-1/externals -> <root>/.hydra/shared/github/2.3.4/externals
+755 runners/r-1/hydra-hooks/
+755 runners/r-1/hydra-hooks/job-started.sh x1 2448f3e1af81971e
+644 runners/r-1/run-helper.sh.template x1 "template"
+755 runners/r-1/run.sh x1 "#!/bin/sh\n/usr/bin/env > runner.env\necho $$ >> starts\nn=0\nwhile [ -f run.sh ] && [ $n -lt 300 ]; do sleep 0.2; n=$((n + 1)); done\n"
+755 .hydra/shared/github/
+700 .hydra/shared/github/2.3.4/
+644 .hydra/shared/github/2.3.4/.hidden.sh x1 "hidden"
+755 .hydra/shared/github/2.3.4/bin/
+755 .hydra/shared/github/2.3.4/bin/Runner.Listener x2 "listener"
+755 .hydra/shared/github/2.3.4/bin/sub/
+644 .hydra/shared/github/2.3.4/bin/sub/lib.txt x2 "lib"
+755 .hydra/shared/github/2.3.4/config.sh x1 8094be36dc287e2f
+755 .hydra/shared/github/2.3.4/externals/
+755 .hydra/shared/github/2.3.4/externals/node/
+755 .hydra/shared/github/2.3.4/externals/node/bin/
+755 .hydra/shared/github/2.3.4/externals/node/bin/node x1 "node"
+644 .hydra/shared/github/2.3.4/notes.txt x1 "notes"
+644 .hydra/shared/github/2.3.4/run-helper.sh.template x1 "template"
+755 .hydra/shared/github/2.3.4/run.sh x1 "#!/bin/sh\n/usr/bin/env > runner.env\necho $$ >> starts\nn=0\nwhile [ -f run.sh ] && [ $n -lt 300 ]; do sleep 0.2; n=$((n + 1)); done\n"
+# remove r-1: "ok"
+GET /repos/example/repo/actions/runners/7
+[]
+755 .hydra/shared/github/
+700 .hydra/shared/github/2.3.4/
+644 .hydra/shared/github/2.3.4/.hidden.sh x1 "hidden"
+755 .hydra/shared/github/2.3.4/bin/
+755 .hydra/shared/github/2.3.4/bin/Runner.Listener x1 "listener"
+755 .hydra/shared/github/2.3.4/bin/sub/
+644 .hydra/shared/github/2.3.4/bin/sub/lib.txt x1 "lib"
+755 .hydra/shared/github/2.3.4/config.sh x1 8094be36dc287e2f
+755 .hydra/shared/github/2.3.4/externals/
+755 .hydra/shared/github/2.3.4/externals/node/
+755 .hydra/shared/github/2.3.4/externals/node/bin/
+755 .hydra/shared/github/2.3.4/externals/node/bin/node x1 "node"
+644 .hydra/shared/github/2.3.4/notes.txt x1 "notes"
+644 .hydra/shared/github/2.3.4/run-helper.sh.template x1 "template"
+755 .hydra/shared/github/2.3.4/run.sh x1 "#!/bin/sh\n/usr/bin/env > runner.env\necho $$ >> starts\nn=0\nwhile [ -f run.sh ] && [ $n -lt 300 ]; do sleep 0.2; n=$((n + 1)); done\n"
+# update r-1: ["RunnerNotProvisioned","Cannot update runner r-1: its directory is missing (<root>/runners/r-1)","Drop its record with hydra remove <profile> r-1, then run hydra start <profile> --create; hydra cleanup --registrations deletes a leftover GitHub registration"]
+GET /repos/actions/runner/releases/latest
+[]
+755 .hydra/shared/github/
+700 .hydra/shared/github/2.3.4/
+644 .hydra/shared/github/2.3.4/.hidden.sh x1 "hidden"
+755 .hydra/shared/github/2.3.4/bin/
+755 .hydra/shared/github/2.3.4/bin/Runner.Listener x1 "listener"
+755 .hydra/shared/github/2.3.4/bin/sub/
+644 .hydra/shared/github/2.3.4/bin/sub/lib.txt x1 "lib"
+755 .hydra/shared/github/2.3.4/config.sh x1 8094be36dc287e2f
+755 .hydra/shared/github/2.3.4/externals/
+755 .hydra/shared/github/2.3.4/externals/node/
+755 .hydra/shared/github/2.3.4/externals/node/bin/
+755 .hydra/shared/github/2.3.4/externals/node/bin/node x1 "node"
+644 .hydra/shared/github/2.3.4/notes.txt x1 "notes"
+644 .hydra/shared/github/2.3.4/run-helper.sh.template x1 "template"
+755 .hydra/shared/github/2.3.4/run.sh x1 "#!/bin/sh\n/usr/bin/env > runner.env\necho $$ >> starts\nn=0\nwhile [ -f run.sh ] && [ $n -lt 300 ]; do sleep 0.2; n=$((n + 1)); done\n"
+=== a runner recorded without its id is looked for by name
+# remove r-1: ["RunnerStillRegistered","Runner r-1 has no .runner file here, but GitHub still lists it as id 9","Its record is kept; run hydra cleanup --registrations to delete the registration once it is offline, then run hydra remove again"]
+GET /repos/example/repo/actions/runners?per_page=100
+[{"directory":"<root>/runners/r-1","id":"r-1","name":"R-One","profile":"main","provider":"github","url":"","desired":"stopped"}]
+755 runners/r-1/
+644 runners/r-1/run.sh x1 ""
+# remove r-1: "ok"
+GET /repos/example/repo/actions/runners?per_page=100
+[]
+
+=== an update puts back missing files
+# create 1: ["r-1"]
+GET /repos/actions/runner/releases/latest
+POST /repos/example/repo/actions/runners/registration-token
+curl --fail --silent --show-error --location -o <root>/.hydra/shared/.github-2.3.4-<random>/actions-runner-linux-x64-2.3.4.tar.gz https://github.com/actions/runner/releases/download/v2.3.4/actions-runner-linux-x64-2.3.4.tar.gz
+config.sh [--url] [https://github.com/example/repo] [--name] [r-1] [--unattended] [--disableupdate] with fixture-registration-token
+[{"createdAt":"<time>","directory":"<root>/runners/r-1","id":"r-1","name":"r-1","profile":"main","provider":"github","url":"https://github.com/example/repo","agentId":7}]
+755 runners/r-1/
+644 runners/r-1/.env x1 "LANG=C.UTF-8\nACTIONS_RUNNER_HOOK_JOB_STARTED=<root>/runners/r-1/hydra-hooks/job-started.sh\n"
+644 runners/r-1/.runner x1 "﻿{\"agentId\":7,\"agentName\":\"r-1\",\"gitHubUrl\":\"https://github.com/example/repo\"}"
+755 runners/r-1/bin/
+755 runners/r-1/bin/Runner.Listener x2 "listener"
+755 runners/r-1/bin/sub/
+644 runners/r-1/bin/sub/lib.txt x2 "lib"
+755 runners/r-1/config.sh x1 8094be36dc287e2f
+link runners/r-1/externals -> <root>/.hydra/shared/github/2.3.4/externals
+755 runners/r-1/hydra-hooks/
+755 runners/r-1/hydra-hooks/job-started.sh x1 2448f3e1af81971e
+644 runners/r-1/run-helper.sh.template x1 "template"
+755 runners/r-1/run.sh x1 "#!/bin/sh\n/usr/bin/env > runner.env\necho $$ >> starts\nn=0\nwhile [ -f run.sh ] && [ $n -lt 300 ]; do sleep 0.2; n=$((n + 1)); done\n"
+755 .hydra/shared/github/
+700 .hydra/shared/github/2.3.4/
+644 .hydra/shared/github/2.3.4/.hidden.sh x1 "hidden"
+755 .hydra/shared/github/2.3.4/bin/
+755 .hydra/shared/github/2.3.4/bin/Runner.Listener x2 "listener"
+755 .hydra/shared/github/2.3.4/bin/sub/
+644 .hydra/shared/github/2.3.4/bin/sub/lib.txt x2 "lib"
+755 .hydra/shared/github/2.3.4/config.sh x1 8094be36dc287e2f
+755 .hydra/shared/github/2.3.4/externals/
+755 .hydra/shared/github/2.3.4/externals/node/
+755 .hydra/shared/github/2.3.4/externals/node/bin/
+755 .hydra/shared/github/2.3.4/externals/node/bin/node x1 "node"
+644 .hydra/shared/github/2.3.4/notes.txt x1 "notes"
+644 .hydra/shared/github/2.3.4/run-helper.sh.template x1 "template"
+755 .hydra/shared/github/2.3.4/run.sh x1 "#!/bin/sh\n/usr/bin/env > runner.env\necho $$ >> starts\nn=0\nwhile [ -f run.sh ] && [ $n -lt 300 ]; do sleep 0.2; n=$((n + 1)); done\n"
+# update r-1: "ok"
+GET /repos/actions/runner/releases/latest
+[{"createdAt":"<time>","directory":"<root>/runners/r-1","id":"r-1","name":"r-1","profile":"main","provider":"github","url":"https://github.com/example/repo","agentId":7}]
+755 runners/r-1/
+644 runners/r-1/.env x1 "LANG=C.UTF-8\nACTIONS_RUNNER_HOOK_JOB_STARTED=<root>/runners/r-1/hydra-hooks/job-started.sh\n"
+644 runners/r-1/.runner x1 "﻿{\"agentId\":7,\"agentName\":\"r-1\",\"gitHubUrl\":\"https://github.com/example/repo\"}"
+755 runners/r-1/bin/
+755 runners/r-1/bin/Runner.Listener x2 "listener"
+755 runners/r-1/bin/sub/
+644 runners/r-1/bin/sub/lib.txt x2 "lib"
+755 runners/r-1/config.sh x1 8094be36dc287e2f
+link runners/r-1/externals -> <root>/.hydra/shared/github/2.3.4/externals
+755 runners/r-1/hydra-hooks/
+755 runners/r-1/hydra-hooks/job-started.sh x1 2448f3e1af81971e
+644 runners/r-1/run-helper.sh.template x1 "template"
+755 runners/r-1/run.sh x1 "#!/bin/sh\n/usr/bin/env > runner.env\necho $$ >> starts\nn=0\nwhile [ -f run.sh ] && [ $n -lt 300 ]; do sleep 0.2; n=$((n + 1)); done\n"
+755 .hydra/shared/github/
+700 .hydra/shared/github/2.3.4/
+644 .hydra/shared/github/2.3.4/.hidden.sh x1 "hidden"
+755 .hydra/shared/github/2.3.4/bin/
+755 .hydra/shared/github/2.3.4/bin/Runner.Listener x2 "listener"
+755 .hydra/shared/github/2.3.4/bin/sub/
+644 .hydra/shared/github/2.3.4/bin/sub/lib.txt x2 "lib"
+755 .hydra/shared/github/2.3.4/config.sh x1 8094be36dc287e2f
+755 .hydra/shared/github/2.3.4/externals/
+755 .hydra/shared/github/2.3.4/externals/node/
+755 .hydra/shared/github/2.3.4/externals/node/bin/
+755 .hydra/shared/github/2.3.4/externals/node/bin/node x1 "node"
+644 .hydra/shared/github/2.3.4/notes.txt x1 "notes"
+644 .hydra/shared/github/2.3.4/run-helper.sh.template x1 "template"
+755 .hydra/shared/github/2.3.4/run.sh x1 "#!/bin/sh\n/usr/bin/env > runner.env\necho $$ >> starts\nn=0\nwhile [ -f run.sh ] && [ $n -lt 300 ]; do sleep 0.2; n=$((n + 1)); done\n"

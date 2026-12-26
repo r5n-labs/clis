@@ -10,9 +10,11 @@ The port lands one slice at a time. So far it holds:
 - the review state: fingerprints, state files, the evaluation cache and its journals, the `run.lock` protocol and run reports;
 - the syntax engine: tree-sitter with the TypeScript, TSX, GDScript and Godot resource grammars, compiled in from [`native/`](native/README.md);
 - the files of a project: glob patterns, the walk, reading and hashing files, and with a base revision the git snapshot, the files of the base commit and the diffs;
-- reading verdicts: submissions, the verdict template and saved verdicts.
+- reading verdicts: submissions, the verdict template and saved verdicts;
+- the command line with its help and its menu, `argus init` and `argus config`;
+- the npm packages, which CI builds and tests and nobody publishes yet.
 
-The executable answers only `argus --version`; the command line arrives with a later slice.
+`argus run` and `argus report` check their arguments and then say that they are not part of the Blood Argus yet.
 
 Both versions read and write the same `.argus/` files, and each refuses to run while the other holds the cache lock. Every deliberate difference from the TypeScript Argus is listed in [docs/changes-from-ts.md](docs/changes-from-ts.md).
 

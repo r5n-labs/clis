@@ -1,0 +1,158 @@
+namespace hydra
+
+priv const LARGEST_PLAIN: f64 = 1.0e15
+
+/// `value` as a JSON string.
+priv fn jstr(value: str) -> std.json.Value {
+    .Str { value: value.clone() }
+}
+
+/// `value` as a JSON boolean.
+priv fn jbool(value: bool) -> std.json.Value {
+    .Bool { value }
+}
+
+/// `value` as a JSON number.
+priv fn jnum(value: u64) -> std.json.Value {
+    std.json.Value.from_u64(value)
+}
+
+/// `value` as a JSON number, a whole one without a fraction.
+priv fn jfloat(value: f64) -> std.json.Value {
+    if is_plain_whole(value) { std.json.Value.from_i64(value.to_i64()) } else { std.json.Value.from_f64(value) }
+}
+
+/// `value` as JavaScript prints it, for the numbers options and headers hold.
+priv fn number_text(value: f64) -> str {
+    if is_plain_whole(value) { "${value.to_i64()}" } else { "$value" }
+}
+
+/// Whether `value` is a whole number that is printed digit by digit.
+priv fn is_plain_whole(value: f64) -> bool {
+    value.floor() == value && value.abs() < LARGEST_PLAIN
+}
+
+/// `value` as a JSON string, or `null` when it is `.None`.
+priv fn jopt(value: Option<str>) -> std.json.Value {
+    match value {
+        .Some(v) => jstr(v),
+        .None => .Null,
+    }
+}
+
+/// `items` as a JSON array of strings.
+priv fn jstrs(items: [str]) -> std.json.Value {
+    let out = std.buf.new<std.json.Value>()
+    for item in items {
+        out.push(jstr(item))
+    }
+    .List { items: move out }
+}
+
+/// `items` as a JSON array.
+priv fn jlist(move items: Vec<std.json.Value>) -> std.json.Value {
+    let out = std.buf.new<std.json.Value>()
+    for item in move items {
+        out.push(move item)
+    }
+    .List { items: move out }
+}
+
+/// An empty JSON object.
+priv fn jempty() -> std.json.Value {
+    std.json.object().finish()
+}
+
+/// Whether `v` is a JSON object.
+priv fn is_object(v: std.json.Value) -> bool {
+    v is .Object { .. }
+}
+
+/// The members of the object `v` in their order, a repeated key keeping its first position and
+/// its last value as `JSON.parse` does; empty when `v` is not an object.
+priv fn members(v: std.json.Value) -> Vec<(str, std.json.Value)> {
+    let out: Vec<(str, std.json.Value)> = []
+    let .Object { keys, values } = v else { return out }
+    for i in 0..keys.len() {
+        let key = keys[i].clone()
+        let value = values[i].clone()
+        let index = out.find_index { m => m.0 == key }
+        if index is .Some(at) {
+            std.mem.replace(mut out[at], (key, value))
+        } else {
+            out.push((key, value))
+        }
+    }
+    out
+}
+
+/// The keys of the object `v` in their order; empty when `v` is not an object.
+priv fn member_keys(v: std.json.Value) -> Vec<str> {
+    let out: Vec<str> = []
+    for m in members(v) {
+        out.push(m.0.clone())
+    }
+    out
+}
+
+/// The object holding `pairs` in order.
+priv fn from_members(pairs: Vec<(str, std.json.Value)>) -> std.json.Value {
+    let o = std.json.object()
+    for pair in pairs {
+        o.push(pair.0, pair.1)
+    }
+    o.finish()
+}
+
+/// The value at `key` of the object `v`, or `.None` when `v` has no such key.
+priv fn member(v: std.json.Value, key: str) -> Option<std.json.Value> {
+    for m in members(v) {
+        if m.0 == key { return .Some(m.1.clone()) }
+    }
+    .None
+}
+
+/// The items of the array `v`; empty when `v` is not an array.
+priv fn items_of(v: std.json.Value) -> Vec<std.json.Value> {
+    let out: Vec<std.json.Value> = []
+    let .List { items } = v else { return out }
+    for i in 0..items.len() {
+        out.push(items[i].clone())
+    }
+    out
+}
+
+/// `v` with `key` set to `value`: an existing key keeps its position, a new one goes last. A
+/// value that is not an object becomes one.
+priv fn with_key(v: std.json.Value, key: str, value: std.json.Value) -> std.json.Value {
+    let pairs = members(v)
+    let index = pairs.find_index { m => m.0 == key }
+    if index is .Some(at) {
+        std.mem.replace(mut pairs[at], (key.clone(), value.clone()))
+    } else {
+        pairs.push((key.clone(), value.clone()))
+    }
+    from_members(pairs)
+}
+
+/// `v` without `key`.
+priv fn without_key(v: std.json.Value, key: str) -> std.json.Value {
+    let kept: Vec<(str, std.json.Value)> = []
+    for m in members(v) {
+        if m.0 != key { kept.push(m.clone()) }
+    }
+    from_members(kept)
+}
+
+/// `v` as two-space indented JSON with a final newline, as `JSON.stringify(v, null, 2)` writes it.
+priv fn json_text(v: std.json.Value) -> str {
+    "${std.json.encode_pretty(v)}\n"
+}
+
+/// The JSON document in `text`, or `.None` when it is not JSON.
+priv fn parse_json(text: str) -> Option<std.json.Value> {
+    let parsed: std.json.Value = try { std.json.decode<std.json.Value>(text)? } catch {
+        std.json.Bad { .. } => return .None,
+    }
+    .Some(parsed)
+}

@@ -1,0 +1,110 @@
+=== command-stop
+$ hydra start main r-1 r-2 --concurrency 1
+exit 0
+out:
+▶ r-1
+▶ r-2
+Started 2 runner(s).
+r-1 running, r-2 running, r-3 -, r-4 - | r-1 up, r-2 up, r-3 down
+$ hydra stop main r-1 r-1
+exit 0
+out:
+■ r-1
+Stopped 1 runner(s).
+r-1 stopped, r-2 running, r-3 -, r-4 - | r-1 down, r-2 up, r-3 down
+$ hydra stop main r-2 r-3 r-1 --json --concurrency 1
+exit 0
+out:
+{
+  "failed": [],
+  "notRunning": [
+    "r-3",
+    "r-1"
+  ],
+  "profile": "main",
+  "stalePidFiles": [],
+  "stopped": [
+    "r-2"
+  ]
+}
+
+err:
+■ r-2
+● r-3 not running
+● r-1 not running
+Stopped 1 runner(s).
+r-1 stopped, r-2 stopped, r-3 stopped, r-4 - | r-1 down, r-2 down, r-3 down
+$ hydra stop --concurrency 1
+exit 1
+out:
+● r-1 not running
+● r-2 not running
+● r-3 not running
+✗ r-4 Runner r-4 is recorded in <root>/elsewhere/r-4, but profile "main" keeps its runners in <root>/runners
+Stopped 0 runner(s).
+err:
+Some runners did not stop: r-4
+Runner r-4 is recorded in <root>/elsewhere/r-4, but profile "main" keeps its runners in <root>/runners
+Restore the profile's directory in config.json, or move the runner directory to <root>/runners/r-4
+r-1 stopped, r-2 stopped, r-3 stopped, r-4 - | r-1 down, r-2 down, r-3 down
+$ hydra stop --json --concurrency 1
+exit 1
+out:
+{
+  "failed": [
+    {
+      "_tag": "RunnerDirectoryMoved",
+      "id": "r-4",
+      "message": "Runner r-4 is recorded in <root>/elsewhere/r-4, but profile \"main\" keeps its runners in <root>/runners",
+      "hint": "Restore the profile's directory in config.json, or move the runner directory to <root>/runners/r-4"
+    }
+  ],
+  "notRunning": [
+    "r-1",
+    "r-2",
+    "r-3"
+  ],
+  "profile": "main",
+  "stalePidFiles": [],
+  "stopped": []
+}
+
+err:
+● r-1 not running
+● r-2 not running
+● r-3 not running
+✗ r-4 Runner r-4 is recorded in <root>/elsewhere/r-4, but profile "main" keeps its runners in <root>/runners
+Stopped 0 runner(s).
+Some runners did not stop: r-4
+Runner r-4 is recorded in <root>/elsewhere/r-4, but profile "main" keeps its runners in <root>/runners
+Restore the profile's directory in config.json, or move the runner directory to <root>/runners/r-4
+r-1 stopped, r-2 stopped, r-3 stopped, r-4 - | r-1 down, r-2 down, r-3 down
+$ hydra stop main r-9
+exit 1
+err:
+Runner "r-9" not found
+Known runners: r-1, r-2, r-3, r-4
+r-1 stopped, r-2 stopped, r-3 stopped, r-4 - | r-1 down, r-2 down, r-3 down
+$ hydra stop other --json
+exit 1
+out:
+{
+  "error": {
+    "_tag": "Exit",
+    "message": "Profile \"other\" not found",
+    "hint": "Known profiles: main",
+    "exitCode": 1,
+    "causes": []
+  }
+}
+
+err:
+Profile "other" not found
+Known profiles: main
+r-1 stopped, r-2 stopped, r-3 stopped, r-4 - | r-1 down, r-2 down, r-3 down
+$ hydra stop
+exit 1
+err:
+No runners found for profile "main"
+Run hydra start --create to provision runners
+ | r-1 down, r-2 down, r-3 down

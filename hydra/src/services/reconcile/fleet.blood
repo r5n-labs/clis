@@ -1,0 +1,180 @@
+namespace hydra
+
+priv const LIST_HINT: str = "Nothing was changed; retry once GitHub answers"
+pub const DELETE_HINT: str = "Registrations reported as deleted stay deleted; run hydra cleanup --registrations again to finish"
+
+/// The HTTP statuses that mean the credentials lack a permission.
+priv const PERMISSION_STATUSES: [u64; 3] = [401, 403, 404]
+
+/// Where a command runs: its home, its working directory and the home directory of the user, which
+/// tell it where other Hydra homes are.
+pub struct Place {
+    pub home: str
+    pub cwd: str
+    pub user_home: str
+    /// The path Hydra was started from, or `""` when the system does not tell.
+    pub program: str = ""
+}
+
+/// A repository or organisation with the runners of this home in it.
+pub struct LocalScope {
+    pub key: str
+    pub target: GitHubTarget
+    pub local: Vec<LocalRunner> = []
+    pub prefixes: Vec<str> = []
+}
+
+/// A scope compared with GitHub.
+pub struct ScopeComparison {
+    pub key: str
+    pub target: GitHubTarget
+    pub local: Vec<LocalRunner>
+    pub rows: Vec<RunnerRow>
+}
+
+pub struct FleetComparison {
+    pub scopes: Vec<ScopeComparison>
+    pub unreadable_homes: Vec<str>
+}
+
+/// The scopes of a home, and the names of runners in its directories that no record names.
+priv struct HomeScopes {
+    scopes: Vec<LocalScope>
+    home_names: Vec<str>
+}
+
+/// Compares the runners of `config` with their registrations, one listing for each scope.
+priv fn compare_fleet(config: Config, place: Place, mut github: GitHub) -> FleetComparison needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Clock, clikit.Sys, Child } fails { clikit.Fault } {
+    let here = local_scopes(config)?
+    let elsewhere: Vec<str> = []
+    let unreadable: Vec<str> = []
+    for other in find_other_homes(place.home, place.cwd, place.user_home) {
+        match recorded_runner_names(other.path) {
+            .Some(names) => elsewhere.append_cloned(names),
+            .None => unreadable.push(other.path.clone()),
+        }
+    }
+    let scopes: Vec<ScopeComparison> = []
+    for scope in here.scopes {
+        let remote = list_runners(mut github, scope.target) catch {
+            GitHubApiError { message, status } => fail scope_fault(github, scope.target, message, status, LIST_HINT),
+            _ => ?,
+        }
+        let rows = compare_runners(ComparisonInput {
+            elsewhere: elsewhere.clone(),
+            elsewhere_unreadable: !unreadable.is_empty(),
+            github: remote,
+            local: scope.local.clone(),
+            prefixes: scope.prefixes.clone(),
+            protected_names: here.home_names.clone(),
+        })
+        scopes.push(ScopeComparison { key: scope.key.clone(), target: scope.target.clone(), local: scope.local.clone(), rows })
+    }
+    FleetComparison { scopes, unreadable_homes: unreadable }
+}
+
+/// The failure of a request about the runners of `target`, with the permission it needs as its hint
+/// when GitHub refused it.
+priv fn scope_fault(github: GitHub, target: GitHubTarget, message: str, status: Option<u64>, hint: str) -> clikit.Fault {
+    let refused = PERMISSION_STATUSES.any(|code| status == .Some(code))
+    clikit.fault(EXIT_TAG, message, if refused { runner_permission_hint(github, target) } else { hint.clone() })
+}
+
+/// The runners of `config` by scope: each record once, then the directories no record names, which
+/// belong to the scope they are registered in, or to every scope that shares their directory.
+priv fn local_scopes(config: Config) -> HomeScopes needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Clock, Child } fails { clikit.Fault } {
+    let scopes: Vec<LocalScope> = []
+    let profile_scopes: Vec<(str, u64)> = []
+    let directory_scopes: Vec<(str, u64)> = []
+    let found: Vec<RunnerInfo> = []
+    for profile in config.profiles {
+        let target = profile_target(profile)?
+        let key = scope_key(target)
+        let known: Option<u64> = scopes.find_index(|s| s.key == key)
+        let at = known ?? scopes.len()
+        if known.is_none() { scopes.push(LocalScope { key, target }) }
+        scopes[at].prefixes.push(profile.prefix.clone())
+        profile_scopes.push((profile.key.clone(), at))
+        let directory = absolute_path(profile.directory)
+        let listed = directory_scopes.any(|d| d.0 == directory)
+        if !directory_scopes.any(|d| d.0 == directory && d.1 == at) { directory_scopes.push((directory, at)) }
+        if !listed { found.append_cloned(list_profile_runners(profile)?) }
+    }
+
+    let recorded: Vec<str> = []
+    for record in config.runners {
+        let directory = absolute_path(record.directory)
+        let scope: Option<(str, u64)> = profile_scopes.find { s => s.0 == record.profile }
+        let .Some(owner) = scope else { continue }
+        if recorded.contains(directory) { continue }
+        let info: Option<RunnerInfo> = found.find { i => absolute_path(i.directory) == directory }
+        scopes[owner.1].local.push(local_runner(record.id, record.directory, info, .Some(record.clone())))
+        recorded.push(directory)
+    }
+
+    let home_names: Vec<str> = []
+    for info in found {
+        if recorded.contains(absolute_path(info.directory)) { continue }
+        let runner = local_runner(info.id, info.directory, .Some(info.clone()), .None)
+        home_names.append_cloned(runner.names)
+        for at in owning_scopes(info.directory, scopes, directory_scopes) {
+            scopes[at].local.push(runner.clone())
+        }
+    }
+    HomeScopes { scopes, home_names }
+}
+
+/// The scopes the unrecorded runner in `directory` counts for.
+priv fn owning_scopes(directory: str, scopes: [LocalScope], directory_scopes: [(str, u64)]) -> Vec<u64> needs { std.sys.Fs } {
+    if read_registration(directory).github_url is .Some(url) && url_scope_key(url) is .Some(key) {
+        let owner: Option<u64> = scopes.find_index(|s| s.key == key)
+        if owner is .Some(at) { return [at] }
+    }
+    let root = absolute_path(parent_of(directory))
+    let out: Vec<u64> = []
+    for d in directory_scopes {
+        if d.0 == root { out.push(d.1) }
+    }
+    out
+}
+
+/// The runner `id` in `directory` as its `info` and its `record` describe it.
+priv fn local_runner(id: str, directory: str, info: Option<RunnerInfo>, record: Option<RunnerRecord>) -> LocalRunner {
+    let registered: Option<str> = if info is .Some(i) && i.name != UNKNOWN_RUNNER_NAME { .Some(i.name.clone()) } else { .None }
+    let recorded: Option<str> = if record is .Some(r) { r.name.clone() } else { .None }
+    let status: RunnerStatus = if info is .Some(i) { i.status } else { .Unknown }
+    let running_id: Option<u64> = if info is .Some(i) { i.agent_id } else { .None }
+    let recorded_id: Option<u64> = if record is .Some(r) { r.agent_id } else { .None }
+    let names: Vec<str> = []
+    for name in [registered.clone() ?? "", recorded.clone() ?? "", id.clone()] {
+        if !name.is_empty() && !names.contains(name) { names.push(name.clone()) }
+    }
+    LocalRunner {
+        agent_id: if running_id.is_some() { running_id } else { recorded_id },
+        directory: directory.clone(),
+        id: id.clone(),
+        name: registered ?? recorded ?? id.clone(),
+        names,
+        orphaned: record.is_some() && status == .Unknown,
+        status,
+    }
+}
+
+priv fn profile_target(profile: Profile) -> GitHubTarget fails { clikit.Fault } {
+    parse_github_url(profile.url) catch {
+        clikit.Fault { message, .. } => fail clikit.fault(EXIT_TAG, "profiles.${profile.key}.url: $message", "Use a github.com repository or organisation URL"),
+    }
+}
+
+/// `target` as one word that tells scopes apart.
+priv fn scope_key(target: GitHubTarget) -> str {
+    match target {
+        .Repo { owner, repo } => "repo:$owner/$repo".lower(),
+        .Org { org } => "org:$org".lower(),
+    }
+}
+
+priv fn url_scope_key(url: str) -> Option<str> {
+    let target = try parse_github_url(url)
+    if target is .Ok(known) { .Some(scope_key(known)) } else { .None }
+}

@@ -1,0 +1,232 @@
+namespace hydra
+
+pub const NOT_PROVISIONED_TAG: str = "RunnerNotProvisioned"
+pub const UNTRACKED_TAG: str = "RunnerUntracked"
+pub const START_FAILED_TAG: str = "RunnerStartFailed"
+pub const STILL_STOPPING_TAG: str = "RunnerStillStopping"
+pub const SIGNAL_REFUSED_TAG: str = "RunnerSignalRefused"
+priv const SIGTERM: i32 = 15
+priv const STOP_TIMEOUT_NS: u64 = 30_000_000_000
+priv const STOP_POLL_MS: i64 = 200
+
+/// The variables a runner gets from Hydra's environment, besides `LC_*`: its jobs can read them all,
+/// so nothing else is passed on.
+priv const RUNNER_VARS: [str; 15] = ["HOME", "HTTPS_PROXY", "HTTP_PROXY", "LANG", "LOGNAME", "NO_PROXY", "PATH", "SHELL", "TERM", "TMPDIR", "TZ", "USER", "http_proxy", "https_proxy", "no_proxy"]
+
+@derive(std.Eq, Copy)
+pub enum StartResult {
+    Running,
+    Started,
+    /// The caller no longer wanted it once the lock was taken.
+    Unwanted,
+}
+
+@derive(std.Eq, Copy)
+pub enum StopResult {
+    NotRunning,
+    /// The pid file named a process that is not the runner's; the file is gone.
+    StalePid,
+    Stopped,
+}
+
+/// Why a runner's directory cannot be started or updated.
+@derive(std.Eq, Copy)
+pub enum ProvisioningProblem {
+    MissingDirectory,
+    Unregistered,
+    Incomplete,
+}
+
+priv fn provisioning_problem(directory: str) -> Option<ProvisioningProblem> needs { std.sys.Fs } {
+    if !(std.sys.Fs.exists(directory) ?? false) { return .Some(.MissingDirectory) }
+    if !is_registered(directory) { return .Some(.Unregistered) }
+    if !(std.sys.Fs.exists(std.path.join(directory, RUN_SCRIPT)) ?? false) { return .Some(.Incomplete) }
+    .None
+}
+
+priv fn not_provisioned(id: str, directory: str, problem: ProvisioningProblem, operation: str) -> clikit.Fault {
+    let why = match problem {
+        .Incomplete => "its runner files are incomplete (no run.sh)",
+        .MissingDirectory => "its directory is missing",
+        .Unregistered => "it has no .runner file, so it is not registered",
+    }
+    let hint: str = match problem {
+        .Incomplete => "Run hydra update to restore its runner files",
+        _ => "Drop its record with hydra remove <profile> $id, then run hydra start <profile> --create; hydra cleanup --registrations deletes a leftover GitHub registration",
+    }
+    clikit.fault(NOT_PROVISIONED_TAG, "Cannot $operation runner $id: $why ($directory)", hint)
+}
+
+/// The variables among `vars` a runner starts with.
+priv fn runner_vars(vars: [str]) -> Vec<str> {
+    let out: Vec<str> = []
+    for v in vars {
+        let at: u64 = v.find("=") ?? 0
+        if v.starts_with("LC_") || contains_str(RUNNER_VARS, v[..at]) { out.push(v.clone()) }
+    }
+    out
+}
+
+/// Starts the runner `id` in `directory` unless it runs already, and records its pid in `.pid`.
+/// `wanted` is asked while the lock is held, so a stop that came in between is seen.
+priv fn start_runner(id: str, directory: str, wanted: || -> bool) -> StartResult needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Clock, std.sys.Random, Child } fails { clikit.Fault } {
+    if provisioning_problem(directory) is .Some(problem) { fail not_provisioned(id, directory, problem, "start") }
+    let lock = acquire_runner_lock(id, directory)?
+    let result: Result<StartResult, clikit.Fault> = if wanted() { try start_locked(id, directory) } else { .Ok(.Unwanted) }
+    release_runner_lock(move lock)
+    result?
+}
+
+priv fn start_locked(id: str, directory: str) -> StartResult needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Clock, Child } fails { clikit.Fault } {
+    let list = list_processes()?
+    let state = pid_file_state(directory, list)
+    if state is .Alive { .. } { return .Running }
+    let groups = runner_groups(directory_names(directory), list)
+    if !groups.is_empty() {
+        adopt_runner(id, directory, groups, list)?
+        return .Running
+    }
+    if state is .Dead { pid } | .Recycled { pid } { remove_pid_file(directory, .Some(pid)) }
+    let pid = launch_runner(id, directory)?
+    write_pid_file(directory, pid.to_u64())?
+    .Started
+}
+
+/// Records the one process group of a runner whose pid file is missing or out of date.
+priv fn adopt_runner(id: str, directory: str, groups: [u64], list: ProcessList) needs { std.sys.Fs } fails { clikit.Fault } {
+    if groups.len == 1 && process_with(list, groups[0]).is_some() {
+        write_pid_file(directory, groups[0])?
+        return
+    }
+    fail clikit.fault(UNTRACKED_TAG, "Runner $id has Runner processes that Hydra does not track (process group ${joined_groups(groups)})", "Stop them with hydra stop <profile> $id, then start the runner again")
+}
+
+priv fn joined_groups(groups: [u64]) -> str {
+    let out: Vec<str> = []
+    for g in groups {
+        out.push("$g")
+    }
+    std.text.join(out, ", ")
+}
+
+/// Starts `run.sh` in a session of its own, so it outlives this process, and returns its pid.
+priv fn launch_runner(id: str, directory: str) -> u32 needs { std.sys.Fs, std.sys.Env, std.sys.Process, Child } fails { clikit.Fault } {
+    let root = absolute_path(directory)
+    let cmd = child_command("bash", [std.path.join(root, RUN_SCRIPT)], root, .Some(runner_vars(child_vars())))
+    let options = std.sys.SpawnOptions { stdin: .Null, stdout: .Null, stderr: .Null, own_group: false, reset_sigpipe: true, detached: true }
+    let failed = clikit.fault(START_FAILED_TAG, "Cannot start runner $id in $directory", "Check that bash is installed")
+    let child: std.sys.IoChild = std.sys.spawn_io(cmd, options) catch {
+        std.sys.IoError { kind, path } => {
+            failed.causes.push(io_text(kind, path))
+            fail failed
+        },
+    }
+    match move std.sys.IoChild.detach(move child) {
+        .Ok(pid) => pid,
+        .Err(refused) => {
+            let std.sys.IoDetachError { child: left, .. } = move refused
+            std.sys.IoChild.abort(move left)
+            fail failed
+        },
+    }
+}
+
+/// Stops the runner `id` in `directory`: asks every process group of it to end and waits until
+/// nothing of it is left. A group is only signalled as a whole, and a process that merely has the
+/// recorded pid by now is left alone.
+priv fn stop_runner(id: str, directory: str) -> StopResult needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Clock, std.sys.Random, Child, Groups } fails { clikit.Fault } {
+    if !(std.sys.Fs.exists(directory) ?? false) { return .NotRunning }
+    let lock = acquire_runner_lock(id, directory)?
+    let signalled = try signal_groups(id, directory)
+    release_runner_lock(move lock)
+    let sent: Signalled = match signalled? {
+        .Idle { result } => return result,
+        .Sent { sent } => sent.clone(),
+    }
+    if !wait_for_exit(directory, sent.tracked)? {
+        fail clikit.fault(STILL_STOPPING_TAG, "Runner $id is still shutting down", "Hydra sent SIGTERM to process group ${joined_groups(sent.groups)}, which cancels a running job; check it with hydra status and retry")
+    }
+    let again = acquire_runner_lock(id, directory)?
+    remove_pid_file(directory, sent.recorded)
+    release_runner_lock(move again)
+    .Stopped
+}
+
+/// The groups a stop signalled, the pid the pid file held, and the same pid when it was the runner's.
+priv struct Signalled {
+    groups: Vec<u64>
+    recorded: Option<u64>
+    tracked: Option<u64>
+}
+
+/// What a stop found: nothing to signal, or the groups it signalled.
+priv enum SignalOutcome {
+    Idle { result: StopResult },
+    Sent { sent: Signalled },
+}
+
+priv fn signal_groups(id: str, directory: str) -> SignalOutcome needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Clock, Child, Groups } fails { clikit.Fault } {
+    let list = list_processes()?
+    let state = pid_file_state(directory, list)
+    let tracked: Option<u64> = if state is .Alive { pid } { .Some(pid) } else { .None }
+    let recorded: Option<u64> = if state is .Alive { pid } | .Dead { pid } | .Recycled { pid } { .Some(pid) } else { .None }
+    let groups: Vec<u64> = []
+    if tracked is .Some(pid) { groups.push(pid) }
+    for g in runner_groups(directory_names(directory), list) {
+        if !groups.contains(g) { groups.push(g) }
+    }
+    if groups.is_empty() {
+        remove_pid_file(directory, recorded)
+        return .Idle { result: if state is .Recycled { .. } { .StalePid } else { .NotRunning } }
+    }
+    for g in groups {
+        signal_group(id, g, tracked == .Some(g))?
+    }
+    .Sent { sent: Signalled { groups, recorded, tracked } }
+}
+
+/// Sends SIGTERM to the process group `group` of the runner `id`; to the process alone when it is
+/// the `tracked` one and leads no group. A group that is gone already is fine.
+priv fn signal_group(id: str, group: u64, tracked: bool) needs { std.sys.Process, Groups } fails { clikit.Fault } {
+    let sent = try Groups.signal(group, SIGTERM)
+    let .Err(e) = sent else { return }
+    if e.code != std.os.ESRCH { fail signal_refused(id, group, e) }
+    if !tracked { return }
+    let alone = try std.sys.Process.kill(group, SIGTERM)
+    if alone is .Err(refused) && refused.code != std.os.ESRCH { fail signal_refused(id, group, refused) }
+}
+
+priv fn signal_refused(id: str, pid: u64, e: std.os.Errno) -> clikit.Fault {
+    let why: str = if e.code == std.os.EPERM { "EPERM" } else { "error ${e.code}" }
+    clikit.fault(SIGNAL_REFUSED_TAG, "Cannot signal runner $id (pid $pid): $why", "Nothing was stopped; check who owns that process")
+}
+
+/// Waits until no process of the runner in `directory` is left, the one with `pid` included;
+/// `false` when some still are after 30 seconds.
+priv fn wait_for_exit(directory: str, pid: Option<u64>) -> bool needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Clock, Child, Groups } fails { clikit.Fault } {
+    let names = directory_names(directory)
+    let deadline = std.sys.Clock.now() + STOP_TIMEOUT_NS
+    while std.sys.Clock.now() < deadline {
+        if has_exited(names, pid, list_processes()?) {
+            if pid is .Some(id) { Groups.reap(id) }
+            return true
+        }
+        std.sys.Clock.sleep(std.time.millis(STOP_POLL_MS))
+    }
+    false
+}
+
+/// The pid of the runner in `directory`, or `.None` when it does not run.
+priv fn running_pid(directory: str, list: ProcessList) -> Option<u64> needs { std.sys.Fs } {
+    if pid_file_state(directory, list) is .Alive { pid } { .Some(pid) } else { .None }
+}
+
+priv fn write_pid_file(directory: str, pid: u64) needs { std.sys.Fs } fails { clikit.Fault } {
+    write_file(std.path.join(directory, PID_FILE), "$pid")?
+}
+
+/// Removes the pid file of `directory` if it still holds `expected`: a start may have replaced it.
+priv fn remove_pid_file(directory: str, expected: Option<u64>) needs { std.sys.Fs } {
+    if expected.is_none() || read_pid(directory) != expected { return }
+    std.sys.Fs.remove(std.path.join(directory, PID_FILE)) ?? ()
+}

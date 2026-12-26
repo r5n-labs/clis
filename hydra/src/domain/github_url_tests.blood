@@ -1,0 +1,43 @@
+namespace hydra
+
+priv const URL_CASES: [str; 22] = [
+    "https://github.com/r5n-labs/clis",
+    "https://github.com/r5n-labs/clis.git",
+    "https://github.com/r5n-labs/clis/",
+    "https://GitHub.com//r5n-labs//clis",
+    "http://www.github.com/r5n-labs/clis?tab=readme#top",
+    "https://github.com:443/acme",
+    "https://github.com/acme.git",
+    "https://github.com/.git",
+    "https://github.com/acme/.git",
+    "https://github.com/a%20b/c!'()*d",
+    "https://github.com/żółw/repo",
+    "  https://github.com/acme/repo\n",
+    "https://github.com/acme/x/../repo",
+    "https://github.com",
+    "https://github.com/a/b/c",
+    "https://gitlab.com/acme/repo",
+    "https://github.com.example/acme/repo",
+    "ssh://git@github.com/acme/repo",
+    "git@github.com:acme/repo.git",
+    "github.com/acme/repo",
+    "",
+    "https://",
+]
+
+test "github: a URL names a repository or an organisation as in TypeScript" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("hydra-url")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let mine: Vec<str> = []
+        for url in URL_CASES {
+            mine.push(match (try parse_github_url(url)) {
+                .Ok(target) => std.json.encode(jstrs([describe_target(target), runners_path(target)])),
+                .Err(f) => fault_line(f),
+            })
+        }
+        let r = recording("github-targets")?
+        assert_same("targets", answer(mut r, "targets", t.path(), "github-targets", [cases_json(URL_CASES)])?, std.text.join(mine, "\n"))
+        close_recording(r)?
+    }
+}

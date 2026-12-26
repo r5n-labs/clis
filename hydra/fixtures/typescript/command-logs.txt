@@ -1,0 +1,149 @@
+=== command-logs
+$ hydra logs
+exit 2
+err:
+Multiple runners found
+Pass a runner id: hydra logs <id> (r-1, r-2)
+r-1 -, r-2 - | r-1 down
+$ hydra logs r-1
+exit 1
+err:
+No logs found for runner "r-1"
+Logs appear once the runner has started; run hydra start
+r-1 -, r-2 - | r-1 down
+$ hydra logs r-1
+exit 0
+out:
+No job (Worker) logs yet; showing the runner daemon log instead
+r-1 runner daemon log
+<root>/runners/r-1/_diag/Runner_20260101-000000-utc.log
+Last modified: <time>
+one
+two
+three
+r-1 -, r-2 - | r-1 down
+$ hydra logs r-1 --json
+exit 0
+out:
+{
+  "content": "one\ntwo\nthree",
+  "file": {
+    "mtime": "<time>",
+    "name": "Runner_20260101-000000-utc.log",
+    "path": "<root>/runners/r-1/_diag/Runner_20260101-000000-utc.log",
+    "size": 14,
+    "type": "runner"
+  },
+  "runner": "r-1"
+}
+
+err:
+No job (Worker) logs yet; showing the runner daemon log instead
+r-1 runner daemon log
+<root>/runners/r-1/_diag/Runner_20260101-000000-utc.log
+Last modified: <time>
+r-1 -, r-2 - | r-1 down
+$ hydra logs r-1 --lines 2
+exit 0
+out:
+r-1 job log
+<root>/runners/r-1/_diag/Worker_20260102-000000-utc.log
+Last modified: <time>
+]0;c
+d
+r-1 -, r-2 - | r-1 down
+$ hydra logs r-1 --lines 2 --json
+exit 0
+out:
+{
+  "content": "\u001b]0;c\u0007\nd",
+  "file": {
+    "mtime": "<time>",
+    "name": "Worker_20260102-000000-utc.log",
+    "path": "<root>/runners/r-1/_diag/Worker_20260102-000000-utc.log",
+    "size": 13,
+    "type": "worker"
+  },
+  "runner": "r-1"
+}
+
+err:
+r-1 job log
+<root>/runners/r-1/_diag/Worker_20260102-000000-utc.log
+Last modified: <time>
+r-1 -, r-2 - | r-1 down
+$ hydra logs r-1 --runner -n 1
+exit 0
+out:
+r-1 runner daemon log
+<root>/runners/r-1/_diag/Runner_20260101-000000-utc.log
+Last modified: <time>
+three
+r-1 -, r-2 - | r-1 down
+$ hydra logs r-1 --list
+exit 0
+out:
+r-1 <root>/runners/r-1
+worker Worker_20260102-000000-utc.log <time> · 13 B
+runner Runner_20260101-000000-utc.log <time> · 14 B
+r-1 -, r-2 - | r-1 down
+$ hydra logs r-1 --list --json
+exit 0
+out:
+{
+  "directory": "<root>/runners/r-1",
+  "files": [
+    {
+      "mtime": "<time>",
+      "name": "Worker_20260102-000000-utc.log",
+      "path": "<root>/runners/r-1/_diag/Worker_20260102-000000-utc.log",
+      "size": 13,
+      "type": "worker"
+    },
+    {
+      "mtime": "<time>",
+      "name": "Runner_20260101-000000-utc.log",
+      "path": "<root>/runners/r-1/_diag/Runner_20260101-000000-utc.log",
+      "size": 14,
+      "type": "runner"
+    }
+  ],
+  "runner": "r-1"
+}
+
+r-1 -, r-2 - | r-1 down
+$ hydra logs r-1 --runner
+exit 1
+err:
+No runner daemon logs found for "r-1"
+Start the runner first: hydra start
+r-1 -, r-2 - | r-1 down
+$ hydra logs r-2
+exit 1
+err:
+Runner directory not found: <root>/runners/r-2
+Drop its record with hydra remove main r-2, then run hydra start main --create
+r-1 -, r-2 - | r-1 down
+$ hydra logs r-9 --json
+exit 1
+out:
+{
+  "error": {
+    "_tag": "Exit",
+    "message": "Runner \"r-9\" not found",
+    "hint": "Known runners: r-1, r-2",
+    "exitCode": 1,
+    "causes": []
+  }
+}
+
+err:
+Runner "r-9" not found
+Known runners: r-1, r-2
+r-1 -, r-2 - | r-1 down
+$ hydra logs
+exit 1
+err:
+Profile "gone" not found for runner "r-1"
+Run hydra init to set it up
+r-1 - | r-1 down

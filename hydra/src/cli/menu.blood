@@ -1,0 +1,105 @@
+namespace hydra
+
+priv const MENU_QUESTION: str = "What do you need?"
+priv const MORE_LABEL: str = "More commands"
+priv const GOODBYE: str = "Heads down."
+/// Clears the terminal and puts the cursor at its top left corner.
+priv const CLEAR_SCREEN: str = "\u{1b}[H\u{1b}[2J"
+/// The highest exit code a command chooses itself; a shell reports the end by signal `n` as this plus `n`.
+priv const LAST_OWN_CODE: u8 = 128
+
+/// What a line of the menu does.
+priv enum MenuEntry {
+    Run { command: CommandSpec },
+    Open { command: CommandSpec },
+    More,
+    Leave,
+}
+
+/// One level of the menu: the root, its "More commands", or the commands below one of them.
+priv struct MenuLevel {
+    message: str
+    /// The path of the command it belongs to, or `""`.
+    path: str
+    is_advanced: bool
+}
+
+/// Names `level` among the levels, to remember where its pointer stood.
+priv fn level_key(level: MenuLevel) -> str {
+    if level.is_advanced { "${level.path} $MORE_LABEL" } else { level.path.clone() }
+}
+
+priv fn menu_entries(level: MenuLevel) -> Vec<(clikit.Choice, MenuEntry)> {
+    let out: Vec<(clikit.Choice, MenuEntry)> = []
+    let below = commands_below(level.path)
+    if !level.is_advanced && command_at(level.path) is .Some(owner) {
+        out.push((clikit.Choice { label: command_name(owner), hint: owner.description.clone() }, .Run { command: owner.clone() }))
+    }
+    for command in below {
+        if command.tier != (if level.is_advanced { Tier.Advanced } else { Tier.Primary }) { continue }
+        let choice = clikit.Choice { label: command_name(command), hint: command.description.clone() }
+        out.push((choice, if commands_below(command.path).is_empty() { .Run { command: command.clone() } } else { .Open { command: command.clone() } }))
+    }
+    if !level.is_advanced && below.any(|c| c.tier == .Advanced) {
+        out.push((clikit.Choice { label: MORE_LABEL, hint: "Show advanced commands" }, .More))
+    }
+    let is_root = level.path.is_empty() && !level.is_advanced
+    out.push((if is_root { clikit.Choice { label: "Exit", hint: "Close the CLI" } } else { clikit.Choice { label: "Back", hint: "Return to previous menu" } }, .Leave))
+    out
+}
+
+/// `hydra -i`: runs the commands the person picks, one after another, until they leave, and returns
+/// the exit code. A command that fails or is cancelled leads back to the menu; a signal ends it.
+priv fn run_menu(place: Place, json: bool, clears: bool) -> u8 needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Clock, std.sys.Random, std.sys.Stdio, std.sys.Signals, std.tasks.Tasks, clikit.Sys, clikit.Console, Child, Groups } fails { clikit.Fault } {
+    if json { fail clikit.usage_error("Interactive mode cannot be combined with --json", "Pass a command and its arguments instead") }
+    if !clikit.can_ask(false) { fail clikit.usage_error("Interactive mode requires a terminal", "Pass a command and its arguments to run non-interactively") }
+    let suggested = section("Suggested:", clikit.columns(suggestion_rows(suggest_for(place))))
+    show_on_terminal("${if clears { CLEAR_SCREEN } else { "" }}$TITLE v$VERSION\n${if suggested.is_empty() { "" } else { "\n$suggested\n" }}\n")
+    let pointers: Map<str, u64> = Map.new()
+    let levels: Vec<MenuLevel> = [MenuLevel { message: MENU_QUESTION, path: "", is_advanced: false }]
+    while !levels.is_empty() {
+        let level = levels[levels.len() - 1].clone()
+        let entries = menu_entries(level)
+        let choices: Vec<clikit.Choice> = []
+        for entry in entries {
+            choices.push(entry.0.clone())
+        }
+        let answer = try clikit.ask_select(clikit.Select { message: level.message.clone(), choices, initial: pointers.get(level_key(level)) ?? 0 })
+        let picked: u64 = match answer {
+            .Ok(at) => at,
+            .Err(f) => {
+                if !clikit.is_cancel(f) { fail f.clone() }
+                entries.len() - 1
+            },
+        }
+        pointers.insert(level_key(level), picked)
+        match entries[picked].1 {
+            .Run { command } => {
+                let code = run_from_menu(place, command)
+                if code > LAST_OWN_CODE { return code }
+            },
+            .Open { command } => levels.push(MenuLevel { message: "${command_name(command)}:", path: command.path.clone(), is_advanced: false }),
+            .More => levels.push(MenuLevel { message: "$MORE_LABEL:", path: level.path.clone(), is_advanced: true }),
+            .Leave => {
+                let _ = levels.try_remove(levels.len() - 1)
+            },
+        }
+    }
+    show_on_terminal("$GOODBYE\n")
+    0
+}
+
+/// Runs `command` as if it was called without arguments, and reports a failure where it happens.
+priv fn run_from_menu(place: Place, command: CommandSpec) -> u8 needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Clock, std.sys.Random, std.sys.Stdio, std.sys.Signals, std.tasks.Tasks, clikit.Sys, clikit.Console, Child, Groups } {
+    let ran = try run_command_line(place, command, [], false)
+    match ran {
+        .Ok(done) => report_finished(done, false),
+        .Err(f) => report_failure(f, false),
+    }
+}
+
+/// Writes what belongs to the menu itself where its questions are, so stdout stays the commands'.
+/// A terminal that went away is noticed by the question that follows.
+priv fn show_on_terminal(text: str) needs { clikit.Console } {
+    clikit.Console.draw(text) ?? ()
+}

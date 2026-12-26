@@ -1,0 +1,83 @@
+namespace hydra
+
+pub const DIRECTORY_EXISTS_TAG: str = "RunnerDirectoryExists"
+
+/// Makes the directory of a new runner, which nobody else can then make: whoever has it registers
+/// the runner.
+priv fn claim_runner_directory(directory: str) needs { std.sys.Fs } fails { clikit.Fault } {
+    let parent = try std.sys.Fs.make_dir_all(parent_of(directory))
+    if parent is .Err(e) { fail file_fault("create $directory", e) }
+    let claimed = try std.sys.Fs.create_dir(directory)
+    let .Err(e) = claimed else { return }
+    if !(e.kind is .Exists) { fail file_fault("create $directory", e) }
+    fail clikit.fault(DIRECTORY_EXISTS_TAG, "Runner directory already exists: $directory", "Remove or recover this runner before creating it again")
+}
+
+/// Puts the program files of the download at `version_dir` into the runner's `directory`: `bin` as
+/// hard links, `externals` as a symbolic link and the scripts as copies.
+priv fn place_runner_files(version_dir: str, directory: str) needs { std.sys.Fs } fails { clikit.Fault } {
+    let placed: Result<(), std.sys.IoError> = try {
+        link_tree(std.path.join(version_dir, "bin"), std.path.join(directory, "bin"))?
+        let externals = std.path.join(directory, "externals")
+        if !std.sys.Fs.exists(externals)? { std.sys.Fs.symlink(absolute_path(std.path.join(version_dir, "externals")), externals)? }
+        for name in runner_scripts(version_dir)? {
+            let _ = std.sys.Fs.copy_file(std.path.join(version_dir, name), std.path.join(directory, name))?
+        }
+    }
+    if placed is .Err(e) { fail file_fault("put the runner files into $directory", e) }
+}
+
+/// Makes the directory `to` with a hard link for every file beneath `from`.
+priv fn link_tree(from: str, to: str) needs { std.sys.Fs } fails { std.sys.IoError } {
+    std.sys.Fs.make_dir_all(to)?
+    for entry in std.sys.Fs.list(from)? {
+        let source = std.path.join(from, entry.name)
+        let target = std.path.join(to, entry.name)
+        if entry.kind is .Dir { link_tree(source, target)? } else { std.sys.Fs.link_os(std.path.OsPath.from_str(source), std.path.OsPath.from_str(target))? }
+    }
+}
+
+/// The names of the scripts, and of the templates of scripts, directly in `directory`.
+priv fn runner_scripts(directory: str) -> Vec<str> needs { std.sys.Fs } fails { std.sys.IoError } {
+    let out: Vec<str> = []
+    for entry in std.sys.Fs.list(directory)? {
+        let script = entry.name.ends_with(".sh") || entry.name.ends_with(".sh.template")
+        if script && entry.kind is .File && !entry.name.starts_with(".") { out.push(entry.name.clone()) }
+    }
+    out
+}
+
+/// Takes the program files out of the runner's `directory` again and leaves all else in it.
+priv fn remove_runner_files(directory: str) needs { std.sys.Fs } fails { clikit.Fault } {
+    let removed: Result<(), std.sys.IoError> = try {
+        remove_whole(std.path.join(directory, "bin"))?
+        remove_present(std.path.join(directory, "externals"))?
+        for name in runner_scripts(directory)? {
+            remove_present(std.path.join(directory, name))?
+        }
+    }
+    if removed is .Err(e) { fail file_fault("remove the old runner files from $directory", e) }
+}
+
+/// Replaces the program files of the runner `id` with those of the latest version and writes its job
+/// hooks again. Its registration and work stay.
+priv fn update_runner(mut provider: Provider, mut github: GitHub, id: str) needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Clock, std.sys.Random, clikit.Sys, Child } fails { clikit.Fault } {
+    let hooks = resolve_job_hooks(provider.profile.job_hooks)?
+    require_app_programs(github)?
+    let latest = ensure_downloaded(mut provider, mut github)?
+    let directory = runner_directory(provider.profile, id)?
+    let problem = provisioning_problem(directory)
+    if problem is .Some(found) && !(found is .Incomplete) { fail not_provisioned(id, directory, found, "update") }
+    remove_runner_files(directory)?
+    place_runner_files(latest.path, directory)?
+    let _ = write_job_hooks(directory, hooks)?
+}
+
+/// Writes the job hooks of the runner `id` again where the profile's settings changed them; nothing
+/// for a runner that is not registered.
+priv fn configure_job_hooks(profile: Profile, id: str) -> JobHookSync needs { std.sys.Fs } fails { clikit.Fault } {
+    let hooks = resolve_job_hooks(profile.job_hooks)?
+    let directory = runner_directory(profile, id)?
+    if !is_registered(directory) { return JobHookSync { env_changed: false, scripts_changed: false } }
+    write_job_hooks(directory, hooks)?
+}

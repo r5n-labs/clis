@@ -1,0 +1,79 @@
+namespace hydra
+
+priv fn sample_definition() -> ServiceDefinition {
+    ServiceDefinition {
+        arguments: ["/opt/bun/bin/bun", "/opt/hydra/cli.js", "supervise", "--home", "/Users/ci/my fleet/.hydra"],
+        environment: [("HOME", "/Users/ci"), ("LANG", "en_GB.UTF-8"), ("PATH", "/opt/bun/bin:/usr/bin")],
+        label: "org.r5nlabs.hydra",
+        log_path: "/Users/ci/.hydra/supervisor/supervisor.log",
+        user_name: "ci",
+    }
+}
+
+/// Every character that one of the two formats has to escape, and the names of the template's gaps.
+priv fn tricky_definition() -> ServiceDefinition {
+    ServiceDefinition {
+        arguments: [r#"/x/"y"\z"#, r#"$HOME/%h &amp; <log>"#, "<environment>", "", "ż'`"],
+        environment: [("HOME", r#"/a%b:$HOME"#), ("PATH", r#"/a&b:<c>:"d"\"#)],
+        label: "org.r5nlabs.hydra.0<user>",
+        log_path: "/srv/my %h/<program>/supervisor.log",
+        user_name: "a&b<c>",
+    }
+}
+
+priv fn definition_json(d: ServiceDefinition) -> str {
+    let environment: Vec<(str, std.json.Value)> = []
+    for v in d.environment {
+        environment.push((v.0.clone(), jstr(v.1)))
+    }
+    std.json.encode(from_members([("arguments", jstrs(d.arguments)), ("environment", from_members(environment)), ("label", jstr(d.label)), ("logPath", jstr(d.log_path)), ("userName", jstr(d.user_name))]))
+}
+
+test "service: the launchd and systemd definitions are byte for byte those of TypeScript" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("hydra-service")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let r = recording("service-definitions")?
+        for d in [sample_definition(), tricky_definition()] {
+            let expected = answer(mut r, d.label, t.path(), "service-definitions", [definition_json(d)])?
+            let texts: Vec<str> = []
+            for kind in [ServiceKind.Launchd, ServiceKind.Systemd] {
+                for daemon in [false, true] {
+                    texts.push(render_service(kind, d, daemon))
+                }
+            }
+            assert_same(d.label, expected, std.text.join(texts, "\n---\n"))
+        }
+        close_recording(r)?
+    }
+}
+
+test "service: the label, places, log and environment of a service are those of TypeScript" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("hydra-service")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let r = recording("service-places")?
+        let vars: Vec<Vec<str>> = [
+            [],
+            ["PATH=/a:/b", "LANG=en_GB.UTF-8", "HYDRA_GITHUB_API_URL=http://127.0.0.1:1", "SECRET_TOKEN=do-not-copy", "HOME=/elsewhere"],
+            ["PATH=", "LANG=", "HYDRA_DISCORD_API_URL=http://127.0.0.1:2"],
+        ]
+        for given in vars {
+            for home in ["/Users/ci/.hydra", "/srv/one/.hydra", "/srv/dwa ż/.hydra"] {
+                let env: Vec<(str, std.json.Value)> = []
+                for v in given {
+                    let at: u64 = v.find("=") ?? 0
+                    env.push((v[..at].clone(), jstr(v[at + 1..].clone())))
+                }
+                let expected = answer(mut r, "$home with ${given.len()}", t.path(), "service-places", [home.clone(), "/Users/ci", std.json.encode(from_members(env))])?
+                let label = service_label(home, "/Users/ci/.hydra")
+                let environment: Vec<std.json.Value> = []
+                for v in service_environment(given, "/Users/ci") {
+                    environment.push(jstrs([v.0.clone(), v.1.clone()]))
+                }
+                assert_same(home, expected, std.text.join([label.clone(), service_path(.Launchd, label, "/Users/ci"), service_path(.Systemd, label, "/Users/ci"), daemon_path(label), "${supervisor_directory(home)}/supervisor.log", std.json.encode(jlist(move environment))], "\n"))
+            }
+        }
+        close_recording(r)?
+    }
+}

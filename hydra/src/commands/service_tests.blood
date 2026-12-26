@@ -1,0 +1,109 @@
+namespace hydra
+
+/// The commands about the service in one course for the service manager of `platform`, whose
+/// definition is `file`; `gone` is how it answers that it knows no such service.
+priv fn service_command_course(name: str, platform: str, file: str, gone: SiteStep) -> ShellCourse {
+    let records = [record_text("r-1", 1, ""), record_text("r-2", 2, "stopped"), record_text("r-3", 3, "running")]
+    let steps: Vec<SiteStep> = [
+        gone.clone(),
+        hydra_line("service"),
+        hydra_line("service --json"),
+        hydra_line("service install --dry-run"),
+        hydra_line("service install --dry-run --json"),
+        hydra_line("service install --dry-run --daemon"),
+        hydra_line("service install --dry-run --daemon --json"),
+        hydra_line("service install"),
+        hydra_line("service install --json"),
+        hydra_line("service uninstall --yes"),
+        hydra_line("service uninstall --yes --json"),
+        hydra_line("start main r-1"),
+        step("take", "service"),
+        hydra_line("service install --yes"),
+        step("show", file),
+        hydra_line("service"),
+        hydra_line("service --json"),
+        hydra_line("service install --yes --json"),
+        hydra_line("service uninstall"),
+        hydra_line("service uninstall --dry-run"),
+        hydra_line("service uninstall --dry-run --json"),
+        hydra_line("service uninstall --yes"),
+        step("show", file),
+        step("hold", "r-1"),
+        hydra_line("service"),
+        hydra_line("service --json"),
+        hydra_line("service install"),
+        hydra_line("service install --yes"),
+        do_with("put", ".hydra/config.json", "{}"),
+        hydra_line("service"),
+        hydra_line("service install --yes"),
+        hydra_line("service uninstall --yes --json"),
+    ]
+    ShellCourse { name: name.clone(), steps, platform: platform.clone(), records: records.to_vec(), planted: ["r-1", "r-2"], watch: true }
+}
+
+test "command: service tells about, installs and removes the service of macOS" {
+    provide { std.sys.Host, clikit.Sys.Live, Groups.Live } {
+        assert_course(service_command_course("command-service-launchd", "darwin", "Library/LaunchAgents/org.r5nlabs.hydra.plist", answers_with("print", "113 Could not find service")))?
+    }
+}
+
+test "command: service tells about, installs and removes the service of Linux" {
+    provide { std.sys.Host, clikit.Sys.Live, Groups.Live } {
+        assert_course(service_command_course("command-service-systemd", "linux", ".config/systemd/user/org.r5nlabs.hydra.service", answers_with("is-active", "3")))?
+    }
+}
+
+test "command: supervise --once passes once over the runners and leaves them running" {
+    provide { std.sys.Host, clikit.Sys.Live, Groups.Live } {
+        assert_commands("supervise", [record_text("r-1", 1, "running"), record_text("r-2", 2, "stopped")], ["r-1", "r-2"], [
+            do_with("put", "runners/r-2/.runner", SECOND_RUNNER),
+            hydra_line("supervise --once"),
+            hydra_line("status"),
+            hydra_line("supervise --once --json"),
+            step("hold", "r-1"),
+            hydra_line("supervise --once"),
+        ])?
+    }
+}
+
+test "command: service and doctor tell that the installed definition is that of Hydra 2 or broken, until install renews it" {
+    provide { std.sys.Host, Child.Live } {
+        let t = std.r#test.TempDir.with_prefix("hydra-definition")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let root = std.sys.Fs.resolve(t.path())?
+        build_shell_site(root, ShellCourse { name: "", steps: [] })?
+        let vars = shell_vars(root)?
+        let kind = service_kind() ?? .Launchd
+        let path = service_path(kind, SERVICE_LABEL, root)
+        let script = "$root/node_modules/@r5n/hydra/dist/cli.js"
+        put("$root/bun", "")?
+        put(script, "")?
+        define(path, kind, ["$root/bun", script.clone(), "supervise", "--home", "$root/.hydra"])?
+
+        let former = "the definition $path is that of Hydra 2 and starts Hydra through Bun"
+        let told = "$SERVICE_LABEL: $former\n  Run hydra service install to renew it\n"
+        assert definition_member(run_hydra(["service", "--json"], root, vars)?) == "hydra-2"
+        let shown = run_hydra(["service"], root, vars)?
+        assert shown.code == 0 && "${shown.stdout}${shown.stderr}".ends_with(told)
+        let warned = run_hydra(["doctor", "--json"], root, vars)?
+        assert warned.code == 0 && check_lines(warned.stdout) == ["warn service:$SERVICE_LABEL: $former"].to_vec()
+        let advised = run_hydra(["doctor"], root, vars)?
+        assert advised.code == 0 && "${advised.stdout}${advised.stderr}".contains(told)
+
+        std.sys.Fs.remove("$root/bun")?
+        assert definition_member(run_hydra(["service", "--json"], root, vars)?) == "broken"
+        let failed = run_hydra(["doctor", "--json"], root, vars)?
+        assert failed.code == 1 && check_lines(failed.stdout) == ["fail service:$SERVICE_LABEL: the definition $path starts a program that is gone"].to_vec()
+
+        assert run_hydra(["service", "install", "--yes"], root, vars)?.code == 0
+        assert definition_member(run_hydra(["service", "--json"], root, vars)?) == "current"
+        assert check_lines(run_hydra(["doctor", "--json"], root, vars)?.stdout).is_empty()
+        let quiet = run_hydra(["service"], root, vars)?
+        assert !"${quiet.stdout}${quiet.stderr}".contains("definition")
+    }
+}
+
+/// What the document of `hydra service --json` says about the installed definition.
+priv fn definition_member(ran: Ran) -> str {
+    if member(parse_json(ran.stdout) ?? jempty(), "definition") is .Some(.Str(state)) { state.clone() } else { "" }
+}

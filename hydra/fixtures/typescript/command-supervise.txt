@@ -1,0 +1,43 @@
+=== command-supervise
+$ hydra supervise --once
+exit 0
+out:
+<time> supervising <root>/.hydra every 15s; runners keep running if this stops
+<time> main/r-1 was not running; started it (attempt 1)
+<time> cannot read the runners of repo:example/repo: List the runners of example/repo failed: GET /repos/example/repo/actions/runners?per_page=100 returned 404 (Not Found)
+<time> reconcile failed: List the runners of example/repo failed: GET /repos/example/repo/actions/runners?per_page=100 returned 404 (Not Found)
+<time> stopped
+GET /repos/example/repo/actions/runners?per_page=100
+GET /repos/example/repo/actions/runners?per_page=100
+r-1 running, r-2 stopped | r-1 up, r-2 down
+$ hydra status
+exit 0
+out:
+main https://github.com/example/repo
+● r-1 running (pid: <n>)
+● r-2 registered
+2 runner(s) total, 1 running
+r-1 running, r-2 stopped | r-1 up, r-2 down
+$ hydra supervise --once --json
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "hydra supervise does not support --json",
+    "hint": "Run \"hydra supervise --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+hydra supervise does not support --json
+Run "hydra supervise --help" for usage.
+r-1 running, r-2 stopped | r-1 up, r-2 down
+$ hydra supervise --once
+exit 1
+err:
+Another supervisor already runs for <root>/.hydra (pid <n>)
+Stop it first, or leave it running: one supervisor looks after every runner of a home
+r-1 running, r-2 stopped | r-1 up, r-2 down

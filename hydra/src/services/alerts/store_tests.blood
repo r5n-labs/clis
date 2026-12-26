@@ -1,0 +1,145 @@
+namespace hydra
+
+priv const EMPTY_PARTS: str = r#""reasons":{},"stopped":{},"version":2,"windows":{}"#
+priv const FULL_MESSAGE: str = r#"{"attempts":1,"createdAt":5,"error":"e","held":true,"id":"m","items":[{"count":2,"profile":"a","reason":"test"},{"count":1,"reason":"runner-down"}],"kind":"digest","nextAttemptAt":7.25,"sink":"command","text":"t"}"#
+
+/// Texts that `queue.json` may hold: `<message>` stands for a complete message.
+priv const QUEUE_TEXTS: [str; 38] = [
+    r#"{"messages":[],"reasons":{},"stopped":{},"version":2,"windows":{}}"#,
+    r#"{"messages":[<message>],"reasons":{"a/test":{"alert":{"detail":"d","profile":"a","reason":"test","runner":"r"},"firstRepeatAt":1.5,"repeats":3,"sentAt":1},"/test":{"alert":{"reason":"test"},"repeats":0,"sentAt":2}},"stopped":{"command":{"at":3,"detail":"x","signature":"{\"argv\":[\"/x\"]}","status":404},"discord":{"at":3,"detail":"x","signature":"\"s\"","status":401}},"version":2,"windows":{"discord":{"sent":4,"start":9},"command":{"sent":0,"start":-1}}}"#,
+    r#"{"more":1,"messages":[{"extra":[],"attempts":0,"createdAt":5,"held":false,"id":"","items":[],"kind":"alert","nextAttemptAt":5,"sink":"discord","text":""}],"reasons":{},"stopped":{"other":1},"version":2,"windows":{}}"#,
+    r#"{"version":1,"messages":"anything"}"#,
+    r#"{"version":1}"#,
+    r#"{"version":3,"messages":[],"reasons":{},"stopped":{},"windows":{}}"#,
+    r#"{"version":"2","messages":[],"reasons":{},"stopped":{},"windows":{}}"#,
+    r#"{"messages":[],"reasons":{},"stopped":{},"windows":{}}"#,
+    r#"{"messages":[],"reasons":{},"stopped":{},"version":2}"#,
+    r#"{"messages":[],"reasons":{},"version":2,"windows":{}}"#,
+    r#"{"messages":[],"stopped":{},"version":2,"windows":{}}"#,
+    r#"{"reasons":{},"stopped":{},"version":2,"windows":{}}"#,
+    r#"{"messages":{},"reasons":{},"stopped":{},"version":2,"windows":{}}"#,
+    r#"{"messages":[],"reasons":null,"stopped":{},"version":2,"windows":{}}"#,
+    r#"{"messages":[<message> "attempts":-1],"rest"}"#,
+    r#"{"messages":[<message> "attempts":1.5],"rest"}"#,
+    r#"{"messages":[<message> "attempts":"1"],"rest"}"#,
+    r#"{"messages":[<message> "createdAt":null],"rest"}"#,
+    r#"{"messages":[<message> "error":null],"rest"}"#,
+    r#"{"messages":[<message> "held":0],"rest"}"#,
+    r#"{"messages":[<message> "id":1],"rest"}"#,
+    r#"{"messages":[<message> "items":{}],"rest"}"#,
+    r#"{"messages":[<message> "items":[{"count":1}]],"rest"}"#,
+    r#"{"messages":[<message> "items":[{"count":1,"reason":"other"}]],"rest"}"#,
+    r#"{"messages":[<message> "items":[{"count":1,"profile":2,"reason":"test"}]],"rest"}"#,
+    r#"{"messages":[<message> "kind":"other"],"rest"}"#,
+    r#"{"messages":[<message> "nextAttemptAt":"7"],"rest"}"#,
+    r#"{"messages":[<message> "sink":"mail"],"rest"}"#,
+    r#"{"messages":[<message> "text":[]],"rest"}"#,
+    r#"{"messages":[],"reasons":{"a":{"alert":{"reason":"other"},"repeats":0,"sentAt":2}},"stopped":{},"version":2,"windows":{}}"#,
+    r#"{"messages":[],"reasons":{"a":{"alert":{"reason":"test","runner":null},"repeats":0,"sentAt":2}},"stopped":{},"version":2,"windows":{}}"#,
+    r#"{"messages":[],"reasons":{"a":{"alert":{"reason":"test"},"firstRepeatAt":"1","repeats":0,"sentAt":2}},"stopped":{},"version":2,"windows":{}}"#,
+    r#"{"messages":[],"reasons":{},"stopped":{"discord":{"at":1,"detail":"x","signature":"\"s\""}},"version":2,"windows":{}}"#,
+    r#"{"messages":[],"reasons":{},"stopped":{},"version":2,"windows":{"discord":{"sent":-1,"start":1}}}"#,
+    "",
+    "null",
+    "[]",
+    "{",
+]
+
+/// `text` with a complete message where it says so, and with one member of it replaced.
+priv fn full_queue(text: str) -> str {
+    let cut = text.find("<message> ") ?? text.len()
+    if cut == text.len() { return text.replace("<message>", FULL_MESSAGE) }
+    let changed = text[cut + 10..text.len() - 9]
+    let message: str = FULL_MESSAGE[..FULL_MESSAGE.len() - 1].clone()
+    "{\"messages\":[$message,$changed}],$EMPTY_PARTS}"
+}
+
+test "alert: a queue file is read, and refused when it is damaged, as in TypeScript" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("hydra-alerts")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let home = std.path.join(t.path(), ".hydra")
+        assert queue_text(std.json.encode(state_json(load_queue(home)?))) == r#"{"messages":[],"reasons":{},"stopped":{},"version":2,"windows":{}}"#
+        let texts: Vec<str> = []
+        let mine: Vec<str> = []
+        for q in QUEUE_TEXTS {
+            let text = full_queue(q)
+            put(alert_queue_path(home), text)?
+            mine.push(match (try load_queue(home)) {
+                .Ok(state) => queue_text(std.json.encode(state_json(state))),
+                .Err(f) => told(f, t.path()),
+            })
+            texts.push(text)
+        }
+        let r = recording("alert-queue-files")?
+        assert_same("files", answer(mut r, "files", t.path(), "alert-queue-file", [std.json.encode(jstrs(texts))])?, std.text.join(mine, "\n"))
+        close_recording(r)?
+        std.sys.Fs.remove(alert_queue_path(home))?
+        std.sys.Fs.create_dir(alert_queue_path(home))?
+        assert fault_of(try load_queue(home)).message == "Cannot read the alert queue ${alert_queue_path(home)}"
+    }
+}
+
+/// A course of which the second half begins with what the first left in the file: messages held and
+/// retried, repeats counted, a window begun.
+priv const FIRST_HALF: str = r##"{"answers":[],"steps":[["raise-many",11],["deliver"],["raise",{"profile":"p1","reason":"runner-down","detail":"again"}],["put","sink","#!/bin/sh\nexit 1\n"],["advance",600000],["raise",{"profile":"main","reason":"runner-offline","runner":"r-1"}],["deliver"]]}"##
+priv const SECOND_HALF: str = r#"{"answers":[],"steps":[["advance",630000],["deliver"],["advance",900000],["deliver"]]}"#
+
+test "alert: each version goes on with the queue that the other left" {
+    provide { std.sys.Host, clikit.Sys.Live } {
+        let t = std.r#test.TempDir.with_prefix("hydra-alerts")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let r = recording("alert-handover")?
+        let theirs = std.path.join(t.path(), "theirs")
+        let mine = std.path.join(t.path(), "mine")
+        let both = std.path.join(t.path(), "both")
+        build_alerts(theirs, COMMAND_ALERTS)?
+        build_alerts(mine, COMMAND_ALERTS)?
+        build_alerts(both, COMMAND_ALERTS)?
+        let left = answer(mut r, "the file after the first half", theirs, "alert-queue-left", [FIRST_HALF.clone()])?
+        build_alerts(theirs, COMMAND_ALERTS)?
+        put(alert_queue_path(std.path.join(theirs, ".hydra")), left)?
+        let expected = answer(mut r, "the second half", theirs, "alert-course", [SECOND_HALF.clone()])?
+        build_alerts(both, COMMAND_ALERTS)?
+        put(alert_queue_path(std.path.join(both, ".hydra")), left)?
+        assert_same("Blood after TypeScript", expected, run_alert_course(both, SECOND_HALF, [])?)
+        let _ = run_alert_course(mine, FIRST_HALF, [])?
+        let kept = text_at(alert_queue_path(std.path.join(mine, ".hydra")))
+        assert_same("the file", queue_text(left), queue_text(plain(kept, mine)))
+        if is_live(r) {
+            build_alerts(mine, COMMAND_ALERTS)?
+            assert_same("TypeScript after Blood", expected, reference_text(r, mine, "alert-course", [SECOND_HALF.clone()])?)
+        }
+        close_recording(r)?
+    }
+}
+
+test "alert: a sink that refused stays stopped for the other version, and the queue is private" {
+    provide { std.sys.Host, clikit.Sys.Live } {
+        let t = std.r#test.TempDir.with_prefix("hydra-alerts")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let again = r#"{"answers":[{"status":500,"headers":{},"body":""}],"steps":[["raise",{"reason":"runner-down"}],["deliver"]]}"#
+        let refused = "HTTP/1.1 404 Not Found\r\n\r\n"
+        for alerts in [WEBHOOK_ALERTS, BOT_ALERTS] {
+            let root = std.path.join(t.path(), if alerts == BOT_ALERTS { "bot-alerts" } else { "webhook-alerts" })
+            build_alerts(root, alerts)?
+            let said = run_alert_course(root, again, [refused.clone()])?
+            assert said.contains("\"stopped\",\"Discord refused")
+            let home = std.path.join(root, ".hydra")
+            assert mode_at(alert_queue_path(home)) == 0o600 && mode_at(std.path.join(home, "alerts")) == 0o700
+            forget_calls(root, "curl")?
+            std.sys.Fs.remove_tree(std.path.join(root, "bin"))?
+            let silent = run_alert_course(root, r#"{"steps":[["advance",60000],["deliver"]]}"#, [])?
+            assert call_count(root, "curl") == 0 && !silent.contains("\"failed\"")
+            let r = recording("alert-stopped")?
+            if is_live(r) {
+                let theirs = reference_text(r, root, "alert-course", [again.clone()])?
+                assert !theirs.contains("POST")
+            }
+        }
+        let bot = r#"[{"botTokenFile":"/b","channelId":"1"},"2:3"]"#
+        assert is_same_signature(bot, r#"[{"channelId":"1","botTokenFile":"/b"},"2:3"]"#)
+        assert !is_same_signature(bot, r#"[{"channelId":"1","botTokenFile":"/b"},"2:4"]"#)
+        assert !is_same_signature(bot, r#"[{"channelId":"2","botTokenFile":"/b"},"2:3"]"#)
+    }
+}

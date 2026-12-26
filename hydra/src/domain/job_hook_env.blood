@@ -1,0 +1,72 @@
+namespace hydra
+
+/// The two moments a runner calls a script of Hydra's.
+@derive(std.Eq, Copy)
+pub enum JobHookKind {
+    Started,
+    Completed,
+}
+
+priv const JOB_HOOK_KINDS: [JobHookKind; 2] = [.Started, .Completed]
+
+/// The variable of a runner's `.env` that names the script for `kind`.
+priv fn hook_env_key(kind: JobHookKind) -> str {
+    match kind {
+        .Started => "ACTIONS_RUNNER_HOOK_JOB_STARTED",
+        .Completed => "ACTIONS_RUNNER_HOOK_JOB_COMPLETED",
+    }
+}
+
+/// The script for `kind` of the runner in `directory`.
+priv fn hook_path(directory: str, kind: JobHookKind) -> str {
+    let file = match kind {
+        .Started => "job-started.sh",
+        .Completed => "job-completed.sh",
+    }
+    std.path.join(absolute_path(directory), "hydra-hooks/$file")
+}
+
+/// A line of `.env` that Hydra manages: `key` names `path`, or no line of Hydra's when not `set`.
+priv struct HookLine {
+    key: str
+    path: str
+    set: bool
+}
+
+/// The `.env` file `content` with `lines` applied: a managed key keeps its place and appears once, a
+/// new one goes last, and one that is not `set` loses only the line Hydra wrote. All else stays.
+priv fn merge_hook_env(content: str, lines: [HookLine]) -> str {
+    let out: Vec<str> = []
+    let written: Vec<str> = []
+    let old = content.split("\n")
+    if old[old.len() - 1].is_empty() { old = old.slice(0, old.len() - 1) }
+    for line in old {
+        let at: u64 = line.find("=") ?? 0
+        let managed: Option<HookLine> = if at > 0 { lines.to_vec().find { l => l.key == line[..at] } } else { .None }
+        let .Some(hook) = managed else {
+            out.push(line.clone())
+            continue
+        }
+        if !hook.set {
+            if line[at + 1..] != hook.path { out.push(line.clone()) }
+            continue
+        }
+        if written.contains(hook.key) { continue }
+        written.push(hook.key.clone())
+        out.push("${hook.key}=${hook.path}")
+    }
+    for l in lines {
+        if l.set && !written.contains(l.key) { out.push("${l.key}=${l.path}") }
+    }
+    if out.is_empty() { "" } else { "${std.text.join(out, "\n")}\n" }
+}
+
+/// The value of the last line that sets `key` in the `.env` file `content`.
+priv fn last_env_value(content: str, key: str) -> Option<str> {
+    let prefix = "$key="
+    let value: Option<str> = .None
+    for line in content.split("\n") {
+        if line.starts_with(prefix) { value = .Some(line[prefix.len()..].clone()) }
+    }
+    value
+}

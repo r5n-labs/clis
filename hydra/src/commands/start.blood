@@ -1,0 +1,98 @@
+namespace hydra
+
+priv const START_HINT: str = "Run \"hydra start --help\" for usage."
+
+/// `hydra start [profile] [ids...]`.
+priv fn run_start(call: Call) -> Finished needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Clock, std.sys.Random, std.sys.Stdio, std.tasks.Tasks, clikit.Sys, Child } fails { clikit.Fault } {
+    let requested = operands_from(call, 1)
+    let creates = has_flag(call, "create")
+    if number_option(call, "count").is_some() && !creates { fail clikit.usage_error("--count needs --create", START_HINT) }
+    if creates && !requested.is_empty() { fail clikit.usage_error("--create starts the whole profile, so it takes no runner ids", START_HINT) }
+    let profile = resolve_profile(call.config, operand(call, 0))?
+    let count: Option<u64> = if creates { .Some(wanted_count(call, profile)?) } else { .None }
+    let limit = concurrency_of(call)?
+    let limit_s = wait_seconds_of(call)?
+
+    let creation: Option<Creation> = match count {
+        .Some(n) => .Some(provision_runners(call, profile, n, limit)?),
+        .None => .None,
+    }
+    if creation is .Some(made) && !made.failed.is_empty() {
+        return ending_with(finished(start_json(profile.key, [], [], [], creation, .None)), .Some(batch_failure("Some runners were not created, so none was started", made.failed, "RunnersNotCreated")))
+    }
+    let config: Config = if creates { load_config(call.place.home)? } else { call.config.clone() }
+    let records = select_runners(requested, require_profile_runners(config, profile.key)?)?
+    let vars = child_vars()
+    let outcomes = std.tasks.for_n_bounded(records.len(), limit) { i =>
+        let started = start_apart(profile, records[i], vars)
+        say(call.json, start_line(records[i].id, started))
+        started
+    }
+    let failed: Vec<RunnerFailure> = []
+    let started: Vec<str> = []
+    let running: Vec<str> = []
+    for i in 0..records.len() {
+        let id = records[i].id.clone()
+        match outcomes[i] {
+            .Ok(.Running) => running.push(id),
+            .Ok(_) => started.push(id),
+            .Err(f) => failed.push(runner_failure(id, f)),
+        }
+    }
+    let up: Vec<str> = joined(started, running)
+    set_desired_state(call.place.home, profile.key, up, .Running)?
+    say(call.json, "Started ${started.len()} runner(s).")
+
+    let waiting: Option<Readiness> = .None
+    if has_flag(call, "wait") {
+        say(call.json, "Waiting for ${up.len()} runner(s) to show online on GitHub...")
+        let github = connect_github(config)
+        let ready = await_online(config, profile, mut github, up, limit_s)?
+        say(call.json, "Online ${ready.online.len()} of ${up.len()} runner(s).")
+        waiting = .Some(ready)
+    }
+    clean_up_when_due(call)
+    let fault: Option<clikit.Fault> = if !failed.is_empty() {
+        .Some(batch_failure("Some runners did not start", failed, "RunnersNotStarted"))
+    } else if waiting is .Some(ready) && !ready.pending.is_empty() {
+        .Some(clikit.fault("RunnersNotOnline", "Not online on GitHub after $limit_s seconds: ${std.text.join(ready.pending, ", ")}", "Check them with hydra status --github and hydra logs <id> --runner"))
+    } else {
+        .None
+    }
+    ending_with(finished(start_json(profile.key, failed, running, started, creation, waiting)), fault)
+}
+
+/// How many runners `profile` is to have: `--count`, else its `numberOfMachines`.
+priv fn wanted_count(call: Call, profile: Profile) -> u64 fails { clikit.Fault } {
+    let given: Option<u64> = match number_option(call, "count") {
+        .Some(n) => whole_value(n, 1),
+        .None => profile.count,
+    }
+    let .Some(count) = given else { fail clikit.usage_error(RUNNER_COUNT_ERROR, "") }
+    count
+}
+
+/// Starts the runner of `record` as a worker thread does.
+priv fn start_apart(profile: Profile, record: RunnerRecord, vars: Vec<str>) -> Result<StartResult, clikit.Fault> needs { std.sys.Fs, std.sys.Process, std.sys.Clock, std.sys.Random } {
+    provide { std.sys.Env.Fixed(std.sys.EnvMap.empty()), Child.Fixed(vars.clone()) } {
+        try {
+            assert_recorded_directory(profile, record)?
+            start_runner(record.id, record.directory, || true)?
+        }
+    }
+}
+
+priv fn start_line(id: str, started: Result<StartResult, clikit.Fault>) -> str {
+    match started {
+        .Ok(.Running) => "● $id already running",
+        .Ok(_) => "▶ $id",
+        .Err(f) => failure_line(runner_failure(id, f)),
+    }
+}
+
+priv fn start_json(profile: str, failed: [RunnerFailure], running: [str], started: [str], creation: Option<Creation>, waiting: Option<Readiness>) -> std.json.Value {
+    let out = [("failed", failures_json(failed)), ("profile", jstr(profile)), ("running", jstrs(running)), ("started", jstrs(started))].to_vec()
+    if creation is .Some(made) { out.push(("create", creation_json(made))) }
+    if waiting is .Some(ready) { out.push(("waiting", readiness_json(ready))) }
+    from_members(out)
+}

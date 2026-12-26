@@ -1,0 +1,38 @@
+=== supervisor-reconcile
+# pass 0
+GET /repos/example/repo/actions/runners?per_page=100
+GET /repos/example/repo/actions/runners/9
+DELETE /repos/example/repo/actions/runners/9
+GET /repos/example/repo/actions/runners/10
+GET /repos/example/repo/actions/runners/11
+GET /repos/example/repo/actions/runners/12
+GET /repos/example/repo/actions/runners/13
+DELETE /repos/example/repo/actions/runners/13
+r-9 · id 9 · deleted
+r-10 · id 10 · gone
+r-11 · id 11 · renamed
+r-12 · id 12 · changed
+r-13 · id 13 · busy
+r-1 down
+# pass 3599999
+r-1 down
+# pass 3600000
+GET /repos/example/repo/actions/runners?per_page=100
+GET /repos/example/repo/actions/runners/10
+GET /repos/example/repo/actions/runners/11
+GET /repos/example/repo/actions/runners/12
+GET /repos/example/repo/actions/runners/13
+DELETE /repos/example/repo/actions/runners/13
+r-10 · id 10 · gone
+r-11 · id 11 · renamed
+r-12 · id 12 · changed
+reconcile failed: Delete runner 13 of example/repo failed: DELETE /repos/example/repo/actions/runners/13 returned 403 (Refused)
+r-1 down
+# pass 7200000
+GET /repos/example/repo/actions/runners?per_page=100
+not deleting stale registrations: another Hydra home may record these runners
+r-1 down
+# pass 10800000
+GET /repos/example/repo/actions/runners?per_page=100
+reconcile failed: List the runners of example/repo failed: GET /repos/example/repo/actions/runners?per_page=100 returned 404 (Not Found)
+r-1 down

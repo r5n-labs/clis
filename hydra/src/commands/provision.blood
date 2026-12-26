@@ -1,0 +1,90 @@
+namespace hydra
+
+/// What `start --create` made.
+pub struct Creation {
+    pub created: Vec<str> = []
+    pub failed: Vec<RunnerFailure> = []
+    /// The version of the runner, unless there was nothing to create.
+    pub version: Option<str> = .None
+}
+
+priv fn creation_json(c: Creation) -> std.json.Value {
+    let out = [("created", jstrs(c.created)), ("failed", failures_json(c.failed))].to_vec()
+    if c.version is .Some(version) { out.push(("version", jstr(version))) }
+    from_members(out)
+}
+
+/// What a worker thread needs of this process's environment, which it cannot reach itself.
+priv struct Surroundings {
+    vars: Vec<str>
+    cwd: str
+    uid: u32
+    owners: Map<str, u32>
+}
+
+/// The surroundings of this process, with the owner of the private key of `config` if it names one.
+priv fn surroundings(config: Config) -> Surroundings needs { std.sys.Env, clikit.Sys, Child } {
+    let owners: Map<str, u32> = Map.new()
+    if config.credentials is .Some(.App { private_key_path, .. }) && (try clikit.Sys.owner(private_key_path)) is .Ok(uid) { owners.insert(private_key_path.clone(), uid) }
+    Surroundings { vars: child_vars(), cwd: clikit.Sys.cwd() ?? "/", uid: clikit.Sys.euid(), owners }
+}
+
+/// Creates runners until `profile` has `count`, at most `limit` at the same time. The runner is
+/// downloaded first, once for all. After a failure no further runner is begun.
+priv fn provision_runners(call: Call, profile: Profile, count: u64, limit: u64) -> Creation needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Clock, std.sys.Random, std.sys.Stdio, std.tasks.Tasks, clikit.Sys, Child } fails { clikit.Fault } {
+    let config = call.config
+    let existing = profile_runners(config, profile.key).len()
+    if count <= existing {
+        say(call.json, "Profile \"${profile.key}\" already has $existing runner(s); nothing to create.")
+        return Creation {}
+    }
+    let github = connect_github(config)
+    require_app_programs(github)?
+    let provider = new_provider(config.home, profile)
+    say(call.json, "Downloading runner binary...")
+    let download = ensure_downloaded(mut provider, mut github)?
+    say(call.json, "Runner v${download.version} ready")
+    let _ = github_token(mut github)?
+
+    let taken: Vec<str> = []
+    for record in config.runners {
+        taken.push(record.id.clone())
+    }
+    let ids = free_ids(profile.prefix, taken, count - existing)
+    let around = surroundings(config)
+    let halted = std.sync.Atomic.new(false)
+    let outcomes: Vec<Option<Result<RunnerRecord, clikit.Fault>>> = std.tasks.for_n_bounded(ids.len(), limit) { i =>
+        if halted.load(.Acquire) {
+            .None
+        } else {
+            let made = provision_beside(config.home, provider, github, ids[i], around)
+            match made {
+                .Ok(_) => say(call.json, "+ ${ids[i]}"),
+                .Err(f) => {
+                    halted.store(true, .Release)
+                    say(call.json, failure_line(runner_failure(ids[i], f)))
+                },
+            }
+            .Some(made)
+        }
+    }
+    let out = Creation { version: .Some(download.version.clone()) }
+    for i in 0..ids.len() {
+        match outcomes[i] {
+            .Some(.Ok(_)) => out.created.push(ids[i].clone()),
+            .Some(.Err(f)) => out.failed.push(runner_failure(ids[i], f)),
+            .None => {},
+        }
+    }
+    say(call.json, "Created ${out.created.len()} runner(s) for \"${profile.key}\".")
+    out
+}
+
+/// Creates one runner as a worker thread does, with a copy of the download and of the token.
+priv fn provision_beside(home: str, provider: Provider, github: GitHub, id: str, around: Surroundings) -> Result<RunnerRecord, clikit.Fault> needs { std.sys.Fs, std.sys.Process, std.sys.Clock, std.sys.Random } {
+    let own_provider = provider.clone()
+    let own_github = github.clone()
+    provide { std.sys.Env.Fixed(std.sys.EnvMap.empty()), Child.Fixed(around.vars.clone()), clikit.Sys.Fixed(around.cwd.clone(), around.uid, around.owners.clone()) } {
+        try provision_runner(home, mut own_provider, mut own_github, id)
+    }
+}

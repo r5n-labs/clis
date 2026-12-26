@@ -1,0 +1,120 @@
+namespace hydra
+
+/// Another program that makes itself the supervisor of the home `$ARGV[0]` as the reference does,
+/// until `$ARGV[1]` is gone again.
+priv const HOLDING_SUPERVISOR: str = r#"mkdir "$ARGV[0]/supervisor", 0700; open(F, ">$ARGV[0]/supervisor/.pid"); print F $$; close(F); open(F, ">$ARGV[1].new"); print F $$; close(F); rename("$ARGV[1].new", $ARGV[1]); for (1 .. 1500) { last unless -e $ARGV[1]; select(undef, undef, undef, 0.02); } unlink "$ARGV[0]/supervisor/.pid""#
+
+priv fn supervisor_pid_path(home: str) -> str {
+    std.path.join(supervisor_directory(home), PID_FILE)
+}
+
+/// Takes and releases the lock of the supervisor of `home`, in the words of the reference.
+priv fn take_supervisor_lock(root: str) -> str needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Clock, std.sys.Random, Child } fails { std.sys.IoError } {
+    let home = std.path.join(root, ".hydra")
+    let lock = acquire_supervisor_lock(home) catch {
+        clikit.Fault { tag, message, hint, .. } => return without_pid(told(clikit.Fault { tag, message, hint }, root)),
+    }
+    let own = text_at(supervisor_pid_path(home)) == "${std.sys.Process.pid()}"
+    let files = try names_in(supervisor_directory(home))
+    let mode = octal(mode_at(supervisor_directory(home)))
+    release_supervisor_lock(move lock)
+    "taken $own ${std.text.join(files?, ",")} ${mode[mode.len() - 3..]} ${std.sys.Fs.exists(supervisor_pid_path(home))?}"
+}
+
+/// `text` with the pid of another supervisor left out.
+priv fn without_pid(text: str) -> str {
+    let mark = "(pid "
+    let at: u64 = text.find(mark) ?? text.len()
+    if at == text.len() { return text.clone() }
+    let end: u64 = text.find_from(")", at) ?? text.len()
+    "${text[..at]}(pid <pid>${text[end..]}"
+}
+
+test "supervise: the pid file of a gone, recycled or unreadable supervisor is replaced as in TypeScript" {
+    provide { std.sys.Host, Child.Live } {
+        let t = std.r#test.TempDir.with_prefix("hydra-supervisor")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let path = supervisor_pid_path(std.path.join(t.path(), ".hydra"))
+        std.sys.Fs.create_dir(std.path.join(t.path(), ".hydra"))?
+        let r = recording("supervisor-locks")?
+        for title in ["none", "$NO_PID", "", "text", "1", "-5", "aged"] {
+            for blood in [false, true] {
+                if title != "none" {
+                    put(path, if title == "aged" { "${std.sys.Process.pid()}" } else { title })?
+                    chmod("0700", parent_of(path))?
+                }
+                if title == "aged" { age(path, 864_000)? }
+                if blood { continue }
+                let expected = answer(mut r, "`$title`", t.path(), "take-supervisor-lock", [])?
+                assert expected == "taken true .pid 700 false"
+            }
+            assert_same(title, "taken true .pid 700 false", take_supervisor_lock(t.path())?)
+            assert names_in(parent_of(path))? == []
+        }
+        close_recording(r)?
+    }
+}
+
+test "supervise: a pid file with this process's own pid was left by an earlier process" {
+    provide { std.sys.Host, Child.Live } {
+        let t = std.r#test.TempDir.with_prefix("hydra-supervisor")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        put(supervisor_pid_path(std.path.join(t.path(), ".hydra")), "${std.sys.Process.pid()}\n")?
+        chmod("0700", supervisor_directory(std.path.join(t.path(), ".hydra")))?
+        assert take_supervisor_lock(t.path())? == "taken true .pid 700 false"
+    }
+}
+
+test "supervise: a TypeScript supervisor refuses beside a Blood one, and a Blood one beside it" {
+    provide { std.sys.Host, Child.Live } {
+        let t = std.r#test.TempDir.with_prefix("hydra-supervisor")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let home = std.path.join(t.path(), ".hydra")
+        std.sys.Fs.create_dir(home)?
+        let r = recording("supervisor-beside")?
+
+        let lock = acquire_supervisor_lock(home)?
+        let theirs = try answer(mut r, "TypeScript beside Blood", t.path(), "take-supervisor-lock", [])
+        let kept = text_at(supervisor_pid_path(home)) == "${std.sys.Process.pid()}"
+        release_supervisor_lock(move lock)
+        let refused = theirs?
+        assert kept && refused.starts_with("[\"SupervisorRunning\",")
+
+        let held = std.path.join(t.path(), "held")
+        if is_live(r) {
+            spawn_background(t.path(), ["/usr/bin/env", "HOME=${t.path()}", "TMPDIR=${t.path()}", r.reference.clone(), "hold-supervisor-lock"])?
+        } else {
+            spawn_perl(HOLDING_SUPERVISOR, [home.clone(), held.clone()])?
+        }
+        assert appears(held)
+        let holder = text_at(held)
+        let mine = try take_supervisor_lock(t.path())
+        let theirs_kept = text_at(supervisor_pid_path(home)) == holder
+        std.sys.Fs.remove(held)?
+        assert_same("Blood beside TypeScript", refused, mine?)
+        assert theirs_kept
+        assert vanishes(supervisor_pid_path(home))
+        assert take_supervisor_lock(t.path())? == "taken true .pid 700 false"
+        close_recording(r)?
+    }
+}
+
+test "supervise: a pid file whose guard another process holds fails as contended after five looks" {
+    provide { std.sys.Host, Child.Live } {
+        let t = std.r#test.TempDir.with_prefix("hydra-supervisor")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let path = supervisor_pid_path(std.path.join(t.path(), ".hydra"))
+        put(path, "$NO_PID")?
+        let .Some(seen) = seen_lock(path) else { fail clikit.fault("Error", "no lock", "") }
+        put("$path.break-${lock_key(seen)}-0", "${std.sys.Process.pid()}\n$TS_OWNER\n")?
+        let r = recording("supervisor-contended")?
+        let expected = answer(mut r, "contended", t.path(), "take-supervisor-lock", [])?
+        let waited = provide { std.sys.Clock.Test } {
+            assert_same("contended", expected, take_supervisor_lock(t.path())?)
+            std.sys.Clock.Test.reading()
+        }
+        assert waited == 200_000_000
+        assert text_at(path) == "$NO_PID"
+        close_recording(r)?
+    }
+}

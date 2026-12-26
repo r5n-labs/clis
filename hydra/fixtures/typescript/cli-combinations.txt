@@ -1,0 +1,274 @@
+=== cli-combinations
+$ hydra logs a b
+exit 2
+err:
+Unexpected argument: b
+Run "hydra logs --help" for usage.
+$ hydra logs --tail 5
+exit 2
+err:
+Unknown option: --tail
+Run "hydra logs --help" for usage.
+$ hydra logs --list --runner
+exit 1
+err:
+No runners found
+Run hydra start --create to provision runners
+$ hydra remove --dry-run --yes
+exit 2
+err:
+Pass either --dry-run or --yes, not both
+$ hydra remove -ny
+exit 2
+err:
+Pass either --dry-run or --yes, not both
+$ hydra remove -n -y --json
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "Pass either --dry-run or --yes, not both",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+Pass either --dry-run or --yes, not both
+$ hydra remove --dryRun --yes
+exit 2
+err:
+Pass either --dry-run or --yes, not both
+$ hydra remove --yes=false
+exit 1
+err:
+No runners found for profile "main"
+Run hydra start --create to provision runners
+$ hydra remove --dry-run=no
+exit 2
+err:
+Invalid value for --dry-run: "no"
+Use --dry-run=true or --dry-run=false
+$ hydra cleanup extra
+exit 2
+err:
+Unexpected argument: extra
+Run "hydra cleanup --help" for usage.
+$ hydra cleanup --log
+exit 2
+err:
+Unknown option: --log
+Did you mean "--logs"? Run "hydra cleanup --help" for usage.
+$ hydra profile a b
+exit 2
+err:
+Unexpected argument: b
+Run "hydra profile --help" for usage.
+$ hydra profile --default
+exit 2
+err:
+--default needs a profile name
+Use hydra profile <name> --default
+$ hydra profile --remove
+exit 2
+err:
+--remove needs a profile name
+Use hydra profile <name> --remove
+$ hydra profile --default --remove
+exit 2
+err:
+Pass either --default or --remove, not both
+Run "hydra profile --help" for usage.
+$ hydra profile main --default --remove
+exit 2
+err:
+Pass either --default or --remove, not both
+Run "hydra profile --help" for usage.
+$ hydra profile --yes
+exit 2
+err:
+--yes needs --remove
+Run "hydra profile --help" for usage.
+$ hydra profile main --yes
+exit 2
+err:
+--yes needs --remove
+Run "hydra profile --help" for usage.
+$ hydra alerts bogus
+exit 2
+err:
+Unknown alert sink "bogus"
+Choose one of: discord, command
+$ hydra alerts discord
+exit 2
+err:
+Name a webhook or a bot
+Use --webhook-file <path>, or --bot-token-file <path> with --channel-id <id>
+$ hydra alerts discord --argv x
+exit 2
+err:
+--argv applies to the command sink
+Use --webhook-file <path>, or --bot-token-file <path> with --channel-id <id>
+$ hydra alerts command
+exit 2
+err:
+Name the command with --argv
+Use --argv '["/usr/local/bin/notify", "--from", "hydra"]'
+$ hydra alerts command --argv x
+exit 1
+err:
+--argv must be a JSON array: a list of 1 to 32 arguments without control characters, the first an absolute path to the program
+Use --argv '["/usr/local/bin/notify", "--from", "hydra"]'
+$ hydra alerts command --argv []
+exit 1
+err:
+--argv must be a JSON array: a list of 1 to 32 arguments without control characters, the first an absolute path to the program
+Use --argv '["/usr/local/bin/notify", "--from", "hydra"]'
+$ hydra alerts discord --bot-token-file /nonexistent
+exit 1
+err:
+alerts.discord.channelId is missing; expected a Discord channel id, as a string of digits
+Use --webhook-file <path>, or --bot-token-file <path> with --channel-id <id>
+$ hydra alerts discord --bot-token-file /nonexistent --channel-id 12
+exit 1
+err:
+alerts.discord.channelId must be a Discord channel id, as a string of digits
+Use --webhook-file <path>, or --bot-token-file <path> with --channel-id <id>
+$ hydra alerts discord --bot-token-file /nonexistent --channel-id 12345678901234567
+exit 1
+err:
+The Discord bot token file /nonexistent cannot be opened (ENOENT)
+Keep it as a regular file owned by the user running Hydra, with mode 0600
+$ hydra alerts discord --channel-id 12
+exit 2
+err:
+Name a webhook or a bot
+Use --webhook-file <path>, or --bot-token-file <path> with --channel-id <id>
+$ hydra alerts --sink discord
+exit 2
+err:
+--sink needs --test
+Run "hydra alerts --help" for usage.
+$ hydra alerts --test discord
+exit 2
+err:
+--test sends to the sinks already set; name no sink
+Run "hydra alerts --help" for usage.
+$ hydra alerts --test --sink bogus
+exit 2
+err:
+Unknown alert sink "bogus"
+Choose one of: discord, command
+$ hydra alerts --test
+exit 1
+err:
+No alert sink is configured
+Run hydra alerts discord --webhook-file <path>, or hydra alerts command --argv <json>
+$ hydra alerts --test --sink discord
+exit 1
+err:
+No alert sink is configured
+Run hydra alerts discord --webhook-file <path>, or hydra alerts command --argv <json>
+$ hydra alerts --argv x
+exit 2
+err:
+--argv needs a sink
+Use hydra alerts discord ... or hydra alerts command ...
+$ hydra alerts
+exit 0
+out:
+No alert sink is configured.
+Run hydra alerts discord --webhook-file <path>, or hydra alerts command --argv <json>
+$ hydra alerts --json
+exit 0
+out:
+{
+  "queued": [],
+  "sinks": [],
+  "stopped": []
+}
+
+$ hydra init
+exit 1
+err:
+Profile "main" already exists. Use --force to overwrite.
+$ hydra init --json
+exit 1
+out:
+{
+  "error": {
+    "_tag": "Exit",
+    "message": "Profile \"main\" already exists. Use --force to overwrite.",
+    "exitCode": 1,
+    "causes": []
+  }
+}
+
+err:
+Profile "main" already exists. Use --force to overwrite.
+$ hydra init nonsense
+exit 1
+err:
+Profile "main" already exists. Use --force to overwrite.
+$ hydra init https://gitlab.com/x/y
+exit 1
+err:
+Profile "main" already exists. Use --force to overwrite.
+$ hydra init ftp://github.com/x
+exit 1
+err:
+Profile "main" already exists. Use --force to overwrite.
+$ hydra init https://github.com/a/b/c
+exit 1
+err:
+Profile "main" already exists. Use --force to overwrite.
+$ hydra init https://github.com/o/r -n bad/name
+exit 1
+err:
+Profile "main" already exists. Use --force to overwrite.
+$ hydra init https://github.com/o/r -n -x
+exit 2
+err:
+--name needs a value
+Use --name=<value>
+$ hydra init https://github.com/o/r --name=-x
+exit 1
+err:
+Profile "main" already exists. Use --force to overwrite.
+$ hydra init https://github.com/o/r -p list
+exit 2
+err:
+The profile name "list" is reserved: hydra profile list names a removed command
+Pass --profile <name> other than list, remove, default
+$ hydra init https://github.com/o/r -p remove --json
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "The profile name \"remove\" is reserved: hydra profile remove names a removed command",
+    "hint": "Pass --profile <name> other than list, remove, default",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+The profile name "remove" is reserved: hydra profile remove names a removed command
+Pass --profile <name> other than list, remove, default
+$ hydra init https://github.com/o/r --profile=
+exit 2
+err:
+--profile needs a value
+Use --profile=<value>
+$ hydra init https://github.com/o/r --profile
+exit 2
+err:
+--profile needs a value
+Use --profile=<value>
+$ hydra init a b
+exit 2
+err:
+Unexpected argument: b
+Run "hydra init --help" for usage.

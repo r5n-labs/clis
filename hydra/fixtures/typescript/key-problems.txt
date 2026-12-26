@@ -1,0 +1,7 @@
+=== key-problems
+["Cannot open the GitHub App private key <dir>/missing.pem (ENOENT)","credentials.privateKeyPath must name a PEM file owned by the user running Hydra, with mode 0600",1]
+["The GitHub App private key <dir>/directory is not a regular file","credentials.privateKeyPath must name a PEM file owned by the user running Hydra, with mode 0600",1]
+["The GitHub App private key <dir>/open.pem is open to its group or others (mode 0640)","credentials.privateKeyPath must name a PEM file owned by the user running Hydra, with mode 0600",1]
+["The GitHub App private key <dir>/text.pem is not a PEM private key","credentials.privateKeyPath must name a PEM file owned by the user running Hydra, with mode 0600",1]
+["The GitHub App private key <dir>/ec.pem is not an RSA key","credentials.privateKeyPath must name a PEM file owned by the user running Hydra, with mode 0600",1]
+["The GitHub App private key <dir>/encrypted.pem is not a PEM private key","credentials.privateKeyPath must name a PEM file owned by the user running Hydra, with mode 0600",1]
