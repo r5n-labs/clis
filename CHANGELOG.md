@@ -1,5 +1,120 @@
 # Changelog
 
+## 2026-12-26 - @r5n/argus@0.7.5, @r5n/ariadne@0.17.1, @r5n/atlas@0.10.0, @r5n/cli-core@0.8.5, @r5n/hydra@3.0.0, @r5n/sisyphus@0.18.0, @r5n/tools@0.11.0
+
+**Packages**
+- 📦 `@r5n/argus` 0.7.4 → 0.7.5
+- 📦 `@r5n/ariadne` 0.17.0 → 0.17.1
+- ✨ `@r5n/atlas` 0.9.1 → 0.10.0
+- 📦 `@r5n/cli-core` 0.8.4 → 0.8.5
+- 🚨 `@r5n/hydra` 2.1.4 → 3.0.0
+- ✨ `@r5n/sisyphus` 0.17.1 → 0.18.0
+- ✨ `@r5n/tools` 0.10.0 → 0.11.0
+
+### 🪨 Breaking changes
+**Packages:** `@r5n/hydra`
+
+<details>
+<summary>Commits (1)</summary>
+
+- [`0ba1bc8`](https://github.com/r5n-labs/clis/commit/0ba1bc8) feat(hydra)!: rewrite hydra in Blood and release it as native binaries (#246)
+  <details>
+  <summary>Details</summary>
+
+  Rewrite hydra, the self-hosted runner manager, in Blood at the repository
+  root, retire the TypeScript packages/hydra and declare the Blood version as a
+  release unit, as #212 and #245 did for sisyphus. The next release publishes
+  @r5n/hydra as a small launcher with one binary package each for macOS arm64,
+  Linux x64 and Linux arm64.
+  
+  Commands, tags, messages and JSON documents stay the same, and a home that
+  hydra 2 created keeps working. hydra/docs/changes-from-ts.md lists every
+  deliberate difference. A runner archive is now unpacked only when it has the
+  SHA-256 that GitHub lists for it, and Linux arm64 gets the arm64 runner.
+  
+  BREAKING CHANGE: Intel Macs and musl-based Linux such as Alpine have no native binary and stay on @r5n/hydra 2. An installed service has to be renewed once with "hydra service install"; until then dist/cli.js keeps it running. A GitHub App login needs openssl and curl on PATH, and text output has no colours.
+  </details>
+
+</details>
+
+### 🪨 Smaller changes that came with the Blood hydra
+**Packages:** `@r5n/sisyphus` · `@r5n/tools`
+
+<details>
+<summary>Commits (2)</summary>
+
+#### Documentation
+
+- [`0ba1bc8`](https://github.com/r5n-labs/clis/commit/0ba1bc8) docs(sisyphus): mend two workflow links and a swallowed heading (#246)
+  <details>
+  <summary>Details</summary>
+
+  The guide moved up one directory with #245, so its links to the release
+  workflows had one ".." too many, and the heading "Pull request flow" had
+  been part of the paragraph before it.
+  </details>
+
+#### Build
+
+- [`0ba1bc8`](https://github.com/r5n-labs/clis/commit/0ba1bc8) build(tools): let a launcher package ship a file below its own directory (#246)
+  <details>
+  <summary>Details</summary>
+
+  The launcher package of hydra ships dist/cli.js for services that hydra 2
+  installed.
+  </details>
+
+</details>
+
+### 🪨 Features
+**Packages:** `@r5n/sisyphus` · `@r5n/tools` · `@r5n/atlas`
+
+<details>
+<summary>Commits (2)</summary>
+
+- [`b40ce83`](https://github.com/r5n-labs/clis/commit/b40ce83) feat(sisyphus): release sisyphus as native binaries (#245)
+  <details>
+  <summary>Details</summary>
+
+  Retire the TypeScript packages/sisyphus and declare the Blood sisyphus as a
+  release unit, as #227 did for atlas. The next release publishes
+  @r5n/sisyphus as a small launcher with one binary package each for macOS
+  arm64, Linux x64 and Linux arm64. Windows, Intel Macs and musl-based Linux
+  have no binary and stay on @r5n/sisyphus@0.17.
+  
+  - The repository releases itself with the published sisyphus at the exact
+    version in the root catalog, so a change to sisyphus cannot break the
+    release that ships it.
+  - packages/sisyphus/schema.json stays and refers to the new address, because
+    existing configs name it.
+  - The release jobs that build the binaries install the Bun and npm 11 that
+    the sisyphus tests start.
+  - The runner lock tests of hydra no longer wait for an exit event that Bun
+    can emit before the listener hears it, which hung them on macOS CI.
+  </details>
+- [`49de0f4`](https://github.com/r5n-labs/clis/commit/49de0f4) feat(sisyphus): rewrite sisyphus in Blood (#212)
+  <details>
+  <summary>Details</summary>
+
+  Sisyphus, the monorepo versioning and release CLI, becomes a native binary
+  written in Blood at the repository root, following atlas. It keeps the
+  features, error tags, messages and JSON documents of the TypeScript version;
+  sisyphus/docs/changes-from-ts.md lists each deliberate difference.
+  
+  packages/sisyphus stays untouched and keeps releasing this repository. A
+  follow-up removes it and makes the Blood version a release unit.
+  
+  - The interactive prompts live in clikit, where the other Blood CLIs can use
+    them.
+  - atlas and sisyphus share the packaging scripts in tools/blood; each keeps
+    only a release.conf.
+  - The tests read recordings of the TypeScript output instead of its sources.
+  - CI tests, builds and dry-run packs sisyphus on macOS arm64, Linux x64 and
+    Linux arm64. Nothing publishes yet.
+  </details>
+
+</details>
+
 ## 2026-12-25 - @r5n/argus@0.7.4, @r5n/ariadne@0.17.0, @r5n/atlas@0.9.1, @r5n/cli-core@0.8.4, @r5n/hydra@2.1.4, @r5n/sisyphus@0.17.1, @r5n/tools@0.10.0
 
 **Packages**

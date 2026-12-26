@@ -1,5 +1,11 @@
 # @r5n/ariadne
 
+## 📦 0.17.1 (2026-12-26)
+
+### Dependency updates
+- `@r5n/cli-core` 0.8.4 → 0.8.5
+- `@r5n/tools` 0.10.0 → 0.11.0
+
 ## ✨ 0.17.0 (2026-12-25)
 
 ### 🪨 Features
