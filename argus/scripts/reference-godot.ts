@@ -81,7 +81,7 @@ export const godotQueries: Record<string, Query> = {
               given.options.map((option) => selectionFields(references.select(target, optionFields(option)))),
               scopes,
             ),
-            references.usages(target).map((caller: Target) => caller.id),
+            references.usages(target).map((caller: Target) => `${caller.id}@${caller.line}`),
           ]),
         ),
         ...given.sources.map(([path]) => declarations(path) ?? null),

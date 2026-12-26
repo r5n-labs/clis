@@ -61,7 +61,7 @@ priv fn godot_project(p: GodotSources) -> GodotProject needs { NativeTrees } fai
 
 priv const GODOT_BUDGETS: [u64; 3] = [100000, 150, 0]
 priv const GODOT_NAMES: [str; 9] = ["Game", "App", "toString", "constructor", "__proto__", "hasOwnProperty", "Off", "Twice", "missing"]
-priv const GODOT_NODES: [str; 19] = [".", "Child", "Child/Deep", "%Unique", "%Child", "%odd", "%%odd", "%", "Twice", "Label", "Part", "undefined", "undefined/Root", "Root", "Child/Part", "./Child", "%Part", "Child/undefined", "0"]
+priv const GODOT_NODES: [str; 20] = [".", "Child", "Child/Deep", "%Unique", "%Child", "%odd", "%%odd", "%", "Twice", "Label", "Part", "undefined", "undefined/Root", "Root", "Child/Part", "./Child", "%Part", "Child/undefined", "0", ""]
 
 /// Every answer about `p` that `godot-runtimes` in scripts/reference-godot.ts gives.
 priv fn godot_runtime_lines(p: GodotSources, budget: u64) -> Vec<str> needs { NativeTrees } {

@@ -28,7 +28,7 @@ priv fn script_project_lines(p: ScriptProject, mut scopes: Vec<str>) -> Vec<str>
             let selections: Vec<Option<ReferenceSelection>> = []
             for o in p.options { selections.push(select_script(mut index, files, target, o)) }
             lines.push(compact_json(changed_selections_json(selections, mut scopes)))
-            lines.push(compact_json(target_ids_json(files, script_usages(mut index, files, target))))
+            lines.push(compact_json(target_places_json(files, script_usages(mut index, files, target))))
         }
     }
     for source in p.given.sources { lines.push(compact_json(optional_text(script_declarations(index, files, source.0)))) }
@@ -76,9 +76,9 @@ priv fn shown_scope(scope: str, former: [str], mut scopes: Vec<str>) -> std.json
     clikit.str_json(shown)
 }
 
-priv fn target_ids_json(files: SourceFiles, places: [TargetPlace]) -> std.json.Value {
+priv fn target_places_json(files: SourceFiles, places: [TargetPlace]) -> std.json.Value {
     let ids: Vec<str> = []
-    for place in places { ids.push(files.files[place.file].targets[place.target].id.clone()) }
+    for place in places { ids.push("${files.files[place.file].targets[place.target].id}@${files.files[place.file].targets[place.target].line}") }
     texts_json(ids)
 }
 
@@ -183,7 +183,7 @@ priv fn tight_script_projects() -> Vec<ScriptProject> {
     let few: Vec<ReferenceOptions> = []
     for bytes in [0u64, 300, 900, 1500] { few.push(ReferenceOptions { depth: .Some(0), source_bytes: .Some(bytes) }) }
     let every: Vec<ReferenceOptions> = []
-    for bytes in 0..SCRIPT_ALLOWANCES { every.push(ReferenceOptions { source_bytes: .Some(bytes) }) }
+    for bytes in 0..SCRIPT_ALLOWANCES { every.push(ReferenceOptions { depth: .Some(2), source_bytes: .Some(bytes) }) }
     let small: Vec<(str, str)> = [
         ("a.gd", "class_name A\nfunc run(b: B):\n\tb.go()\n\tb.end()\n\thelp()\n\tGame.x()\n\treturn load(\"res://n.txt\")\nfunc help():\n\treturn more()\nstatic func back():\n\tpass\nfunc more():\n\tpass\n"),
         ("b.gd", "class_name B\nvar one = 1\nvar two = one\nfunc go():\n\tA.back()\n\treturn two\n# end\nfunc end():\n\treturn far()\nfunc far():\n\treturn one\n"),
@@ -202,17 +202,23 @@ priv fn tight_script_projects() -> Vec<ScriptProject> {
         ("one.gd", "func show():\n\treturn 1\n"),
     ]
     let nearer: Vec<(str, str)> = [
-        ("t1.gd", "func run():\n\tH.touch()\n\tM.run()\n"),
-        ("t2.gd", "func run():\n\tP.go()\n\tM.run()\n"),
-        ("m.gd", "class_name M\nstatic func run():\n\tA.give().friend.hit()\n\tO.direct()\n\tG.give().friend.hit()\n"),
-        ("p.gd", "class_name P\nstatic func go():\n\tQ.give().direct()\n"),
-        ("q.gd", "class_name Q\nstatic func give() -> O:\n\treturn null\n"),
-        ("a.gd", "class_name A\nstatic func give() -> O:\n\treturn null\n"),
-        ("g.gd", "class_name G\nstatic func give() -> H:\n\treturn null\n"),
-        ("o.gd", "class_name O\nvar friend: F\nstatic func direct():\n\tpass\n"),
-        ("h.gd", "class_name H\nvar friend: I\nstatic func touch():\n\tpass\n"),
+        ("t1.gd", "func run():\n\tB3.touch()\n\tP.go()\n"),
+        ("t2.gd", "func run():\n\tB1.touch()\n\tP.go()\n"),
+        ("p.gd", "class_name P\nstatic func go():\n\tB2.mark()\n\tM.run()\n"),
+        ("m.gd", "class_name M\nextends B1\nstatic func run():\n\tprint(deep, near, far)\n"),
+        ("b1.gd", "class_name B1\nextends B2\nvar near = plain\nstatic func touch():\n\tpass\n"),
+        ("b2.gd", "class_name B2\nextends B3\nvar deep: F\nvar plain = 1\nstatic func mark():\n\tpass\n"),
+        ("b3.gd", "class_name B3\nvar far: I\nstatic func touch():\n\tpass\n"),
         ("f.gd", "class_name F\nfunc hit():\n\tpass\n"),
         ("i.gd", "class_name I\nfunc hit():\n\tpass\n"),
+    ]
+    let circular: Vec<(str, str)> = [
+        ("t.gd", "func run():\n\tB3.touch()\n\tP.go()\n"),
+        ("p.gd", "class_name P\nstatic func go():\n\tM.run()\n"),
+        ("m.gd", "class_name M\nextends B2\nstatic func run():\n\tvar mixed = 1\n\tself.mixed.get_node(\"Child\")\n"),
+        ("b2.gd", "class_name B2\nextends B3\nvar mixed: hop = F.make()\nvar lower: Node\n"),
+        ("b3.gd", "class_name B3\nextends B2\nvar hop = lower\nstatic func touch():\n\tpass\n"),
+        ("f.gd", "class_name F\nstatic func make():\n\tpass\n"),
     ]
     let coarse: Vec<ReferenceOptions> = []
     for step in 0..SCRIPT_ALLOWANCES / 20 { coarse.push(ReferenceOptions { source_bytes: .Some(step * 20), fixtures: true }) }
@@ -220,7 +226,8 @@ priv fn tight_script_projects() -> Vec<ScriptProject> {
     let notes = "func fits():\n\t${repeated("a", half)}()\n\t${repeated("b", half)}()\nfunc over():\n\t${repeated("a", half)}()\n\t${repeated("c", half + 1)}()\n\td()\nfunc none():\n\t${repeated("e", SCRIPT_UNRESOLVED_BYTES)}()\n"
     [
         ScriptProject { given: GodotSources { sources: [("notes.gd", notes)] }, options: [ReferenceOptions {}] },
-        ScriptProject { given: GodotSources { sources: nearer }, options: [ReferenceOptions { depth: .Some(3) }] },
+        ScriptProject { given: GodotSources { sources: nearer }, options: [ReferenceOptions { depth: .Some(2) }] },
+        ScriptProject { given: GodotSources { sources: circular }, options: [ReferenceOptions { depth: .Some(2) }] },
         ScriptProject { given: GodotSources { sources: candidates }, options: coarse },
         ScriptProject { given: GodotSources { sources: inherited }, options: fixtures },
         ScriptProject { given: GodotSources { sources: [("chain.gd", chain)] }, options: few },
@@ -232,17 +239,19 @@ priv fn tight_script_projects() -> Vec<ScriptProject> {
 priv fn written_script_projects() -> Vec<GodotSources> {
     let groups: Vec<Vec<(str, str)>> = [
         [("test.gd", "const ONE = preload(\"res://one.gd\")\nconst TWO = preload(\"res://two.gd\")\nfunc setup():\n\tprint(ONE, TWO)\nfunc test_one():\n\tONE.new().show()\n"), ("one.gd", "func show():\n\tpass\n"), ("two.gd", "func show():\n\tpass\n")],
-        [("x/a.gd", "var v = 1\nfunc f():\n\tpass\n"), ("y/a.gd", "class Inner:\n\tfunc g():\n\t\tmissing()\n"), ("z.gd", "class In:\n\tfunc a():\n\t\tpass\nclass Inner:\n\tfunc b():\n\t\tmissing()\n")],
+        [("x/a.gd", "var v = 1\nfunc f():\n\tpass\n"), ("y/a.gd", "class Inner:\n\tfunc g():\n\t\tmissing()\n\t\tFar.hit()\n"), ("far.gd", "class_name Far\nstatic func hit():\n\tpass\n"), ("z.gd", "class In:\n\tfunc a():\n\t\tpass\nclass Inner:\n\tfunc b():\n\t\tmissing()\n")],
         [("test.gd", "const HIDDEN = preload(\"res://hidden.gd\")\nconst EFFECT = preload(\"res://effect.gd\")\nconst BOTH = EFFECT\nfunc setup():\n\tvar HIDDEN = 1\n\tprint(HIDDEN, EFFECT, BOTH)\nfunc test_one(some):\n\tsome.show()\n\tsome.field\n"), ("hidden.gd", "func show():\n\tpass\n"), ("effect.gd", "func show():\n\tpass\nfunc field():\n\tpass\n")],
         [("a.gd", "class_name Outer\n## first\nclass A:\n\tfunc m():\n\t\treturn 1\n## second\nclass A extends Outer.A:\n\tfunc n():\n\t\treturn self.m()\n"), ("b.gd", "func run():\n\treturn Outer.A.new().m()\n")],
         [("a.gd", "var twice: Counter = first()\nvar twice: Counter = second()\nfunc run():\n\ttwice.value()\n"), ("counter.gd", "class_name Counter\nfunc value():\n\treturn 1\nfunc value():\n\treturn other()\nfunc other():\n\treturn 2\n")],
         [("a.gd", "class_name A\nfunc run():\n\tB.go()\n\thelp()\nfunc help():\n\tC.hit()\n"), ("b.gd", "class_name B\nstatic func go():\n\tC.hit()\n"), ("c.gd", "class_name C\nstatic func hit():\n\tD.end()\n"), ("d.gd", "class_name D\nstatic func end():\n\treturn E.none()\n"), ("e.gd", "class_name E\nstatic func none():\n\tpass\n")],
         [("a.gd", "class_name A\nextends B\nfunc go(x):\n\tsuper(x)\n\tsuper.go(x)\n\tsuper.other().end()\n"), ("b.gd", "class_name B\nfunc go(x):\n\treturn x\nfunc other() -> B:\n\treturn self\nfunc end():\n\tpass\n"), ("c.gd", "extends Missing\nfunc go(x):\n\tsuper.go(x)\n")],
         [
-            ("a.gd", "extends Node\n@onready var child = $$Child\nfunc run():\n\tget_node(\"Child\").hit()\n\tget_node_or_null(\"Child/Deep\").hit()\n\tself.get_node_or_null(\"Child\").hit()\n\t%Unique.hit()\n\t$$Child.hit()\n\tchild.hit()\n\tget_node(\"\").hit()\n\tget_node(\".\").run()\n\tget_node(path).hit()\n\tget_node().hit()\n\tget_node(\"Nothing\").hit()\nfunc local(get_node):\n\tget_node(\"Child\").hit()\n"),
+            ("a.gd", "extends Node\n@onready var child = $$Child\nfunc run():\n\tget_node(\"Child\").hit()\n\tget_node_or_null(\"Child/Deep\").hit()\n\tself.get_node_or_null(\"Child\").hit()\n\t%Unique.hit()\n\t$$Child.hit()\n\tchild.hit()\n\tget_node(\"\").hit()\n\tget_node(\".\").run()\n\tget_node(path).hit()\n\tget_node().hit()\n\tget_node(\"Nothing\").hit()\nfunc local(get_node):\n\tget_node(\"Child\").hit()\nfunc nameless():\n\tget_node(\"\").hit()\n"),
             ("b.gd", "extends Node\nfunc hit():\n\tpass\n"),
             ("c.gd", "extends Node\nfunc get_node(path):\n\treturn 1\nfunc run():\n\tget_node(\"Child\").hit()\n\tself.get_node(\"Child\").hit()\n"),
             ("a.tscn", "[gd_scene format=3]\n[ext_resource path=\"res://a.gd\" id=\"1\"]\n[ext_resource path=\"res://b.gd\" id=\"2\"]\n[node name=\"Root\"]\nscript = ExtResource(\"1\")\n[node name=\"Child\" parent=\".\"]\nscript = ExtResource(\"2\")\n[node name=\"Deep\" parent=\"Child\"]\nunique_name_in_owner = true\nscript = ExtResource(\"2\")\n[node name=\"Unique\" parent=\"Child\"]\nunique_name_in_owner = true\nscript = ExtResource(\"2\")\n[node name=\"\" parent=\".\"]\nscript = ExtResource(\"2\")\n"),
+            ("e.gd", "extends Node\nvar get_node\nfunc run():\n\tget_node(\"Child\").hit()\n\tself.get_node(\"Child\").hit()\n"),
+            ("e.tscn", "[gd_scene format=3]\n[ext_resource path=\"res://e.gd\" id=\"1\"]\n[ext_resource path=\"res://b.gd\" id=\"2\"]\n[node name=\"Root\"]\nscript = ExtResource(\"1\")\n[node name=\"Child\" parent=\".\"]\nscript = ExtResource(\"2\")\n"),
             ("d.gd", "func run():\n\tload(\"res://a.tscn\").instantiate().run()\n\tload(\"res://a.tscn\").run()\n\tpreload(\"res://a.tscn\").new().run()\n\tload(\"res://b.tres\").hit()\n\tload(\"res://b.tres\").new().hit()\n\tload(\"res://b.tres\").instantiate().hit()\n"),
             ("b.tres", "[gd_resource format=3]\n[ext_resource path=\"res://b.gd\" id=\"1\"]\n[resource]\nscript = ExtResource(\"1\")\n"),
             ("c.tscn", "[gd_scene format=3]\n[ext_resource path=\"res://c.gd\" id=\"1\"]\n[ext_resource path=\"res://b.gd\" id=\"2\"]\n[node name=\"Root\"]\nscript = ExtResource(\"1\")\n[node name=\"Child\" parent=\".\"]\nscript = ExtResource(\"2\")\n"),
