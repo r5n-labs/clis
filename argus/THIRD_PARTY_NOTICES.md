@@ -33,8 +33,8 @@ SOFTWARE.
 
 The headers in `native/tree-sitter/lib/src/unicode/` come from ICU,
 https://github.com/unicode-org/icu. The licences of the parts of ICU that
-tree-sitter does not use are left out here; the whole text is in
-`native/tree-sitter/lib/src/unicode/LICENSE`.
+tree-sitter does not use are left out here; the whole text is at
+https://github.com/r5n-labs/clis/blob/develop/argus/native/tree-sitter/lib/src/unicode/LICENSE.
 
 COPYRIGHT AND PERMISSION NOTICE (ICU 58 and later)
 
