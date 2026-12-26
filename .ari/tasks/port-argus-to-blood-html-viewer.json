@@ -3,7 +3,161 @@
   "attempts": 0,
   "base": "9b1ede6ce2a7aa8cca296643d05b3acee71798c7",
   "contractHash": "17f319cab2a625b7619ae3b391de39e6537a1f83ea9363b9af3738a89251aaee",
-  "evidence": [],
+  "evidence": [
+    {
+      "at": "2026-12-26T12:51:09.967Z",
+      "gates": [
+        {
+          "checks": [],
+          "details": [],
+          "gate": "criteria",
+          "ok": true,
+          "summary": "6 criteria bound to existing checks"
+        },
+        {
+          "checks": [
+            {
+              "command": "~/.blood/bin/blood check && ~/.blood/bin/blood lint",
+              "durationMs": 63,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "blood",
+              "ok": true,
+              "outputSha256": "cf5f7af56b1518784fd558f2590a5116bb10ba155c477f5245eb4365abc6b95b",
+              "outputTail": "ok: check\nok: 0 lint findings",
+              "timedOut": false
+            },
+            {
+              "command": "sh argus/scripts/test.sh -k viewer:",
+              "durationMs": 3222,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "viewer",
+              "ok": true,
+              "outputSha256": "2800e099cb66b515e0cf491a09ddeec9999e3cd9aa0278de6bdbae33523870cf",
+              "outputTail": "ok: built argus.main -> .build/argus\nok: built argus.lock_racer.main -> .build/lock-racer\nok listed=0 picked=5 executed=5 passed=5 failed=0 skipped=0 refused=0",
+              "timedOut": false
+            },
+            {
+              "command": "bun test argus/viewer --timeout 30000",
+              "durationMs": 103,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "components",
+              "ok": true,
+              "outputSha256": "6a6412dad0d5892b3e9e272729e5a47c82b0011b009775368d0f158fcacc8cb7",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n\n 37 pass\n 1 skip\n 0 fail\n 230 expect() calls\nRan 38 tests across 7 files. [90.00ms]",
+              "timedOut": false
+            },
+            {
+              "command": "for name in report-html report-html-files; do test -s argus/fixtures/typescript/$name.txt || exit 1; done; ! grep -rn 'packages/argus' argus/src --include=*_tests.blood",
+              "durationMs": 11,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "recordings",
+              "ok": true,
+              "outputSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "outputTail": "",
+              "timedOut": false
+            },
+            {
+              "command": "bun install --frozen-lockfile && bun check",
+              "durationMs": 169,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "workspace",
+              "ok": true,
+              "outputSha256": "bd6c4fd729cf776bed1da7ef72bfda0a353a4011766e7dccc34fa6d07fcbdaa3",
+              "outputTail": "bun install v1.5.0 (9749a871a)\nResolving dependencies\nResolved, downloaded and extracted [1]\nwarn: patches/<redacted email> no longer applies (gettext-parser is now 10.0.4)\n\nChecked 45 installs across 82 packages (no changes) [6.00ms]\nnote: tsconfig.json has no files of its own. Checked the projects it references, like tsc -b.\n✓ No type errors in 1,403 files across 6 projects [220.54ms]",
+              "timedOut": false
+            },
+            {
+              "command": "bun test tools --timeout 60000",
+              "durationMs": 151089,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "tools",
+              "ok": true,
+              "outputSha256": "6b2a7bb888e9a72d9917b56ab696d0de870c8700355974e034f752eb395e3364",
+              "outputTail": "✅ builder-fixture build successful (0.10 KB, 1 file)\n✓ No type errors in 91 files [48.31ms]\n✅ builder-fixture build successful (0.10 KB, 1 file)\n   ⏱️  builder-fixture --version: 8.2 ms, 18.4 MB peak RSS (best of 35; Bun alone 8.9 ms, budget 0.0 ms)\n✓ No type errors in 91 files [40.93ms]\n✅ builder-fixture build successful (0.10 KB, 1 file)\n   ⏱️  builder-fixture --version: 8.0 ms, 18.4 MB peak RSS (best of 7; Bun alone 8.5 ms)\n✓ No type errors in 91 files [40.18ms]\n✅ builder-fixture build successful (0.12 KB, 1 file)\n✓ No type errors in 91 files [39.44ms]\n✅ builder-fixture build successful (0.11 KB, 1 file)\nearly-cli build: ✓ No type errors in 91 files [39.69ms]\nearly-cli build: ✅ early-cli build successful (0.34 KB, 1 file)\nearly-cli build:    ⏱️  early-cli --version: timed once every package has built\nearly-cli build: Exited with code 0\nlate-cli build: ✓ No type errors in 91 files [69.40ms]\nlate-cli build: ✅ late-cli build successful (0.15 KB, 1 file)\nlate-cli build:    ⏱️  late-cli --version: timed once every package has built\nlate-cli build: Exited with code 0\n\ntools/builder/build-all.test.ts:\nMeasuring the startup of 2 CLIs now that every package has built\n   ⏱️  early-cli --version: 10.9 ms, 21.3 MB peak RSS (best of 7; Bun alone 9.5 ms, budget 60000.0 ms)\n   ⏱️  late-cli --version: 10.2 ms, 21.2 MB peak RSS (best of 7; Bun alone 11.9 ms, budget 71685.0 ms)\n✓ No type errors in 91 files [39.68ms]\n✅ first-cli build successful (0.33 KB, 1 file)\n   ⏱️  first-cli --version: timed once every package has built\n✓ No type errors in 91 files [41.99ms]\n✅ second-cli build successful (0.33 KB, 1 file)\n   ⏱️  second-cli --version: timed once every package has built\nMeasuring the startup of 2 CLIs now that every package has built\n   ⏱️  first-cli --version: 9.4 ms, 21.2 MB peak RSS (best of 7; Bun alone 8.9 ms, budget 60000.0 ms)\n   ⏱️  second-cli --version: 9.3 ms, 21.2 MB peak RSS (best of 7; Bun alone 8.9 ms, budget 60000.0 ms)\n✓ No type errors in 91 files [83.31ms]\n✅ broken-cli build successful (0.33 KB, 1 file)\n   ⏱️  broken-cli --version: timed once every package has built\n✓ No type errors in 91 files [42.47ms]\n✅ first-slow-cli build successful (0.33 KB, 1 file)\n   ⏱️  first-slow-cli --version: timed once every package has built\n✓ No type errors in 91 files [46.08ms]\n✅ second-slow-cli build successful (0.33 KB, 1 file)\n   ⏱️  second-slow-cli --version: timed once every package has built\nMeasuring the startup of 2 CLIs now that every package has built\n   ⏱️  first-slow-cli --version: 9.4 ms, 20.6 MB peak RSS (best of 35; Bun alone 8.7 ms, budget 0.0 ms)\n   ⏱️  second-slow-cli --version: 10.5 ms, 20.6 MB peak RSS (best of 35; Bun alone 9.8 ms, budget 0.0 ms)\n❌ first-slow-cli exceeds startup budget: startup 9.4 ms > 0.0 ms (0.001 ms where Bun starts in 10 ms; Bun started in 8.7 ms here)\n❌ second-slow-cli exceeds startup budget: startup 10.5 ms > 0.0 ms (0.001 ms where Bun starts in 10 ms; Bun started in 9.8 ms here)\n✓ No type errors in 91 files [42.41ms]\n✅ tidy-cli build successful (0.33 KB, 1 file)\n   ⏱️  tidy-cli --version: timed once every package has built\nMeasuring the startup of 1 CLIs now that every package has built\n   ⏱️  tidy-cli --version: 13.2 ms, 20.6 MB peak RSS (best of 7; Bun alone 10.6 ms, budget 63617.5 ms)\n✓ No type errors in 91 files [43.81ms]\n✅ tidy-cli build successful (0.33 KB, 1 file)\n   ⏱️  tidy-cli --version: timed once every package has built\n\n 369 pass\n 0 fail\n 1193 expect() calls\nRan 369 tests across 26 files. [151.07s]",
+              "timedOut": false
+            },
+            {
+              "command": "sh argus/scripts/test.sh",
+              "durationMs": 56426,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "all",
+              "ok": true,
+              "outputSha256": "92a8c7201962e8d884e7b44ac0a3b3de426c431c85046754ea451e3891b35b60",
+              "outputTail": "ok: built argus.main -> .build/argus\nok: built argus.lock_racer.main -> .build/lock-racer\nok listed=0 picked=98 executed=79 passed=98 failed=0 skipped=0 refused=0 cached=19",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "checks",
+          "ok": true,
+          "summary": "7 of 7 checks passed"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun run lint:size",
+              "durationMs": 191,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[0]",
+              "ok": true,
+              "outputSha256": "93f26224cb00a46a7800f1667b789f8fc6af8127f12724fc14e8f628b070a65b",
+              "outputTail": "$ bun tools/scripts/check-file-size.ts\nChecked 1264 tracked TypeScript files; none exceeds 1000 lines.",
+              "timedOut": false
+            },
+            {
+              "command": "bun biome check",
+              "durationMs": 933,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[1]",
+              "ok": true,
+              "outputSha256": "bd260f29aeda6d4fefcdde4d6c3474037b8efb77bf586308714ffa36e78b2096",
+              "outputTail": "Checked 1383 files in 797ms. No fixes applied.",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "invariants",
+          "ok": true,
+          "summary": "2 of 2 invariants passed"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "50 changed files inside the scope"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "locked",
+          "ok": true,
+          "summary": "1682 locked files unchanged"
+        }
+      ],
+      "stage": "implement",
+      "testHashes": {
+        "argus/viewer/tests/assets.test.ts": "e52a9951758829c9802e98a8883e8bc5b14ac98a704b1ab341a6e91089baee2b",
+        "argus/viewer/tests/handoff.test.ts": "820bc95d6894d0a81069f508a6c682480df1cc6bc72c07c775a61a33fe3aec07",
+        "argus/viewer/tests/page.test.ts": "ac5e73e5daf5f6271b2d34d9997bba5fdc3231aeb7cf933685238d4b2416ffc9",
+        "argus/viewer/tests/recorded.ts": "6e6a766aad92a7750bea72a0bc598dfe6a4a4f04e59e73073335d6a1a106964b",
+        "argus/viewer/tests/render.test.tsx": "ee756a163f2a0b0197f1444c12becd63aaf5840877ab0813770afcbc1c958d1a",
+        "argus/viewer/tests/results.test.ts": "b66dad18389755aee3289aa1abaf0bdec7c6bd2d2f16abccff1e058779c10b11",
+        "argus/viewer/tests/source.test.tsx": "62880b8e8ad933b77aee27f8a00469fd542c229a14ece7b9fed444ddda7af536",
+        "argus/viewer/tests/until-switch.test.ts": "ac4986d65e973c30b19b1ad48ad9111e6c4f168d5aa7da079dad9fa99879d4ba"
+      },
+      "treeHash": "b18b744a5b6f7e43fa9900b326b3b444d3bf60fe"
+    }
+  ],
   "gatesHash": "bccc826a58c1f285945f56c5fde19a0c37d564ad948a69e30145b61dbbf58918",
   "history": [
     {
@@ -26,11 +180,69 @@
       "detail": "9b1ede6ce2a7aa8cca296643d05b3acee71798c7",
       "stage": null,
       "type": "started"
+    },
+    {
+      "at": "2026-12-26T12:51:09.967Z",
+      "by": null,
+      "detail": null,
+      "stage": "implement",
+      "type": "done"
     }
   ],
   "id": "port-argus-to-blood-html-viewer",
-  "journalStats": null,
-  "knowledgeUsed": [],
+  "journalStats": {
+    "check": 1,
+    "context": 1,
+    "done": 1,
+    "failedAttempts": 0,
+    "foldedDigest": 23060895207327,
+    "session": 1,
+    "shell": 30
+  },
+  "knowledgeUsed": [
+    "a-commit-outside-a-task-s",
+    "a-contract-scope-glob-such-as",
+    "a-markdown-list-item-s-content",
+    "a-test-that-fails-once-on",
+    "a-test-that-sigkills-an-ari",
+    "an-ari-note-or-commit-message",
+    "an-interrupt-regression-test-for-ari",
+    "ari-check-json-does-not-refuse",
+    "ari-covers-the-run-loop-task",
+    "ari-freezes-contracthash-at-ari-task",
+    "ari-task-new-derives-the-id",
+    "ari-verify-base-and-all-report-2",
+    "before-merging-a-release-pr-check",
+    "bun-resolves-a-relative-preload-in",
+    "commits-and-pull-requests-carry-no",
+    "docs-cannot-backtick-the-ari-verify",
+    "git-diff-raw-abbreviates-object-ids",
+    "git-worktree-remove-refuses-a-locked",
+    "no-source-or-test-file-may",
+    "on-linux-bun-s-realpathsync-throws",
+    "plain-ari-verify-local-mode-the",
+    "presence-tests-fake-touch-id-only",
+    "run-notify-de-duplicates-task-events",
+    "run-the-whole-ariadne-suite-with",
+    "sisyphus-releases-a-package-for-any",
+    "sisyphus-treats-a-commit-with-a",
+    "spend-agents-last-run-bun-check",
+    "tests-cli-privacy-local-copies-test",
+    "the-agent-shell-hook-refuses-every",
+    "the-command-drift-test-reads-every",
+    "the-decision-services-approvestage-resolvetask-amendtask",
+    "the-interminal-helper-in-tests-helpers",
+    "the-queue-agent-s-leader-file",
+    "the-retired-check-now-excludes-tools",
+    "the-test-preload-sets-protocol-file",
+    "to-pin-which-commands-ari-verify",
+    "to-prove-a-race-with-the",
+    "verify-forgery-test-ts-pins-the",
+    "when-a-piece-of-work-is",
+    "with-run-notify-set-ari-run",
+    "workflow-step-scripts-in-github-workflows",
+    "write-printable-non-ascii-characters-such"
+  ],
   "lastFailure": null,
   "lockHashes": {
     "argus/native/README.md": "3e1a1891da3163f436ca411ec72425464568488f3fa26fcfa708625ac72bb7bb",
@@ -1719,6 +1931,15 @@
   "notes": [],
   "question": null,
   "stage": 0,
-  "stageTestHashes": {},
-  "status": "active"
+  "stageTestHashes": {
+    "argus/viewer/tests/assets.test.ts": "e52a9951758829c9802e98a8883e8bc5b14ac98a704b1ab341a6e91089baee2b",
+    "argus/viewer/tests/handoff.test.ts": "820bc95d6894d0a81069f508a6c682480df1cc6bc72c07c775a61a33fe3aec07",
+    "argus/viewer/tests/page.test.ts": "ac5e73e5daf5f6271b2d34d9997bba5fdc3231aeb7cf933685238d4b2416ffc9",
+    "argus/viewer/tests/recorded.ts": "6e6a766aad92a7750bea72a0bc598dfe6a4a4f04e59e73073335d6a1a106964b",
+    "argus/viewer/tests/render.test.tsx": "ee756a163f2a0b0197f1444c12becd63aaf5840877ab0813770afcbc1c958d1a",
+    "argus/viewer/tests/results.test.ts": "b66dad18389755aee3289aa1abaf0bdec7c6bd2d2f16abccff1e058779c10b11",
+    "argus/viewer/tests/source.test.tsx": "62880b8e8ad933b77aee27f8a00469fd542c229a14ece7b9fed444ddda7af536",
+    "argus/viewer/tests/until-switch.test.ts": "ac4986d65e973c30b19b1ad48ad9111e6c4f168d5aa7da079dad9fa99879d4ba"
+  },
+  "status": "done"
 }
