@@ -2169,3 +2169,31 @@ export function setup(value: number) { return "BEFORE" + value; }
 import { price } from "./price"; import { secret } from "./hidden/secret"; export function total() { return price() + secret(); }
 --- price/index.ts
 export function price() { return 10; }
+=== wrapped
+--- wrapped.ts
+type Maker = () => Widget;
+
+class Widget {
+  draw() {
+    return 1;
+  }
+}
+
+const cast = (() => new Widget()) as Maker;
+
+export function callsCast() {
+  return cast();
+}
+
+export function callsClass() {
+  // @ts-expect-error a class is made with new
+  return Widget().draw();
+}
+
+export function makesClass() {
+  return new Widget().draw();
+}
+
+export function inParentheses(widget: (Widget)) {
+  return widget.draw();
+}

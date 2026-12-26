@@ -280,7 +280,6 @@ priv fn ts_visit_type(mut x: TsExtraction, s: TsText, n: SyntaxNode, parent: u64
         parent
     }
     ts_bind_type_parameters(mut x.module, s, n, scope)
-    ts_note_scope(mut x, n, scope)
     ts_await_types(mut x, named_child_nodes(s.tree, n), scope)
 }
 
