@@ -41,3 +41,16 @@ priv fn js_trimmed_end(s: str) -> str {
     }
     s[..end].clone()
 }
+
+/// `s.replace(/\s+/g, " ")`: `s` with one space for each run of JavaScript white space.
+priv fn js_collapsed(s: str) -> str {
+    let out = std.text.with_capacity(s.len())
+    let in_space = false
+    for c in s.chars() {
+        let space = is_js_space(c)
+        if space && !in_space { out.push(" ") }
+        if !space { out.push_scalar(c) }
+        in_space = space
+    }
+    out
+}

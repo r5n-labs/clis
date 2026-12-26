@@ -1,0 +1,62 @@
+namespace ariadne
+
+/// Up to `most` of `pieces`, one after the other.
+priv fn thrown(mut g: std.rand.Rng, pieces: [str], most: u64) -> str {
+    let out = ""
+    for _ in 0..g.below(most + 1) { out.push(pieces[g.below(pieces.len)]) }
+    out
+}
+
+/// `count` texts of up to `most` of `pieces` each, the same for the same seed.
+priv fn thrown_texts(seed: u64, count: u64, pieces: [str], most: u64) -> Vec<str> {
+    let g = std.rand.seeded(seed)
+    let out: Vec<str> = []
+    for _ in 0..count { out.push(thrown(mut g, pieces, most)) }
+    out
+}
+
+/// Writes `v` where a query reads it with `inputFile`, and returns the path.
+priv fn given_json(dir: str, v: std.json.Value) -> str needs { std.sys.Fs } fails { std.sys.IoError } {
+    let path = "$dir/input.json"
+    put(path, compact_json(v))?
+    path
+}
+
+/// The array of `items`.
+priv fn list_json(move items: Vec<std.json.Value>) -> std.json.Value {
+    js_list(move items)
+}
+
+/// The object with `members`.
+priv fn members_json(members: [(str, std.json.Value)]) -> std.json.Value {
+    js_object(members.to_vec())
+}
+
+/// What a query of `scripts/reference-kit.ts` writes for a call that may fail: `ok` and the value,
+/// or `refused` and the message, without line breaks.
+priv fn outcome_line(outcome: Result<std.json.Value, ValidationError>) -> str {
+    match outcome {
+        .Ok(v) => "ok ${compact_json(v)}",
+        .Err(e) => "refused ${js_string(e.message)}",
+    }
+}
+
+/// The same for a failure that a person reads: the message, a bar and the hint.
+priv fn fault_line(outcome: Result<std.json.Value, clikit.Fault>) -> str {
+    match outcome {
+        .Ok(v) => "ok ${compact_json(v)}",
+        .Err(f) => "refused ${js_string(f.message)} | ${js_string(f.hint)}",
+    }
+}
+
+/// Shows the first of `inputs` whose line of `expected` and `given` differs, then asserts that all
+/// lines are the same.
+priv fn assert_same_lines(title: str, inputs: [str], expected: str, given: [str]) needs { std.sys.Stdio } {
+    let theirs = expected.split("\n")
+    for i in 0..std.num.min(inputs.len, std.num.min(theirs.len(), given.len)) {
+        if theirs[i] == given[i] { continue }
+        std.sys.Stdio.eprintln("$title: the input is ${js_string(excerpt(inputs[i], 0))}")
+        break
+    }
+    assert_same(title, expected, std.text.join(given.to_vec(), "\n"))
+}

@@ -1,0 +1,133 @@
+namespace ariadne
+
+priv const READER_NAMES: [str; 21] = [
+    "boolean", "count from 0", "count from 1", "enum", "file globs", "globs", "list", "map", "name", "nullable string", "number", "object", "optional",
+    "optional yaml", "ratio", "required", "string", "strings", "text", "written globs", "name",
+]
+priv const READ_VALUES: [str; 47] = [
+    "null", "true", "false", "0", "-0", "1", "-1", "2.5", "0.5", "1e-7", "1.0000000001", "9007199254740993", "1e400", "-1e400", "18446744073709549568", "\"\"", "\" \"", "\"\\ufeff\\n\"", "\"\\u200b\"", "\"fast\"", "\"Fast\"",
+    "\"a\"", "\"a-b1\"", "\"a--b\"", "\"-a\"", "\"a-\"", "\"1\"", "\"ż\"", "\"a\\n\"", "[]", "[1]", "[\"a\",\"b c\"]", "[\"src/**\",\"a/\"]", "[\"a\\nb\"]", "[\"/a\"]", "[null]", "{}", "{\"id\":1}", "{\"kind\":1,\"2\":null}",
+    "{\"max items\":[],\"ID\":0}", "{\"a b\":{},\"__proto__\":1}", "{\"toString\":1}", "{\"toLocaleString\":1}", "{\"$$a_1\":true,\"1a\":false,\"10\":null,\"ż\":0}", "{\"\\\"\":0}", "{\"constructor\":0}", "{\"valueof\":0}",
+]
+priv const READ_PATHS: [str; 4] = ["value", "", "stages[0].gates", "agents[\"a b\"]"]
+priv const SPEEDS: [(str, u8); 3] = [("fast", 1), ("slow", 2), ("manual", 3)]
+
+/// `v` read by what the query `value-readers` calls `reader`.
+priv fn read_as(reader: str, v: Option<view std.json.Value>, path: str) -> std.json.Value fails { ValidationError } {
+    match reader {
+        "boolean" => std.json.Value.Bool(read_boolean(v, path)?),
+        "count from 0" => count_json(read_non_negative_integer(v, path)?),
+        "count from 1" => count_json(read_positive_integer(v, path)?),
+        "enum" => clikit.str_json(name_of(SPEEDS, read_enum(SPEEDS, v, path)?)),
+        "file globs" => texts_json(read_file_glob_list(v, path)?),
+        "globs" => texts_json(read_glob_list(v, path)?),
+        "written globs" => texts_json(read_written_glob_list(v, path)?),
+        "strings" => texts_json(read_string_list(v, path)?),
+        "list" => list_json(read_list(v, path) { item, place => list_json([clikit.str_json(place), given_value(item)]) }?),
+        "map" => {
+            let out: Vec<std.json.Value> = []
+            let members = read_map(v, path) { item, place, key => list_json([clikit.str_json(key), clikit.str_json(place), given_value(item)]) }?
+            for entry in members {
+                out.push(list_json([clikit.str_json(entry.0), entry.1.clone()]))
+            }
+            list_json(out)
+        },
+        "name" => clikit.str_json(read_name(v, path)?),
+        "nullable string" => clikit.opt_json(read_nullable_string(v, path)?),
+        "number" => number_json(read_positive_number(v, path)?),
+        "ratio" => number_json(read_ratio(v, path)?),
+        "object" => copied(read_object(v, path, ["id", "max items", "kind"])?),
+        "optional" => clikit.str_json(read_optional(v, "fallback") { given => read_string(given, path)? }?),
+        "optional yaml" => clikit.str_json(read_optional_yaml(v, "fallback") { given => read_string(given, path)? }?),
+        "required" => clikit.str_json(read_string(required(v, path)?, path)?),
+        "string" => clikit.str_json(read_string(v, path)?),
+        _ => clikit.str_json(read_non_empty_string(v, path)?),
+    }
+}
+
+priv fn copied(v: std.json.Value) -> std.json.Value {
+    v.clone()
+}
+
+/// `v`, or `null` for nothing.
+priv fn given_value(v: Option<view std.json.Value>) -> std.json.Value {
+    match v {
+        .Some(value) => copied(value),
+        .None => .Null,
+    }
+}
+
+test "value: every reader takes the values that TypeScript takes and says the same about the others" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-values")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let r = recording("value-readers")?
+        let asked: Vec<std.json.Value> = []
+        let lines: Vec<str> = []
+        for reader in READER_NAMES {
+            for i in 0..READ_VALUES.len + 1 {
+                let path = READ_PATHS[i % READ_PATHS.len]
+                let value = if i < READ_VALUES.len { parse_js(READ_VALUES[i])? } else { std.json.Value.Null }
+                let members: Vec<(str, std.json.Value)> = [("reader", clikit.str_json(reader)), ("path", clikit.str_json(path))]
+                if i < READ_VALUES.len { members.push(("value", clikit.str_json(READ_VALUES[i]))) }
+                asked.push(members_json(members))
+                let given: Option<view std.json.Value> = if i < READ_VALUES.len { .Some(value) } else { .None }
+                lines.push(outcome_line(try read_as(reader, given, path)))
+            }
+        }
+        let shown: Vec<str> = []
+        for item in asked { shown.push(compact_json(item)) }
+        assert_same_lines("readers", shown, answer(mut r, "readers", t.path(), "value-readers", [given_json(t.path(), list_json(asked))?])?, lines)
+        close_recording(r)?
+    }
+}
+
+test "value: a count that does not fit into 64 bits is refused" {
+    let v = std.json.Value.Number(std.json.Number { text: "18446744073709552000" })
+    let e = refused(try with_validation("contract", "Fix it", try read_positive_integer(.Some(v), "attempts")))
+    assert e.message == "Invalid contract: attempts is too large: ari counts up to 18446744073709551615"
+    assert e.hint == "Fix it" && e.tag == "Exit"
+}
+
+test "value: a number that is not a number is refused by every reader of numbers" {
+    let v = std.json.Value.Number(std.json.Number { text: "NaN" })
+    for reader in ["count from 0", "count from 1", "number", "ratio"] { assert (try read_as(reader, .Some(v), "x")).is_err() }
+}
+
+test "value: the names of an enumeration stand for one value each" {
+    assert read_enum(SPEEDS, .Some(clikit.str_json("slow")), "x")? == 2
+    assert name_of(SPEEDS, 3u8) == "manual"
+}
+
+priv const SLUG_PIECES: [str; 40] = [
+    "a", "b", "Fix", " ", "-", "--", "the login", "Żółć", "ß", "ẞ", "æ", "Æ", "ø", "đ", "ı", "İ", "Σ", "ł", "œ", "þ", "é", "e\u{301}", "\u{301}", "ﬁ", "①", "½", "日本", "🦊", "0", "42", "_", "'", "Ａ", "\n", "\u{200D}", "한", "supercalifragilistic",
+    "expialidocious-", "\u{20DD}", "ħ",
+]
+
+test "value: an id is made of a title as TypeScript makes it" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-ids")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let r = recording("task-ids")?
+        let texts: Vec<str> = ["", "  ", "Fix the login!", "Zażółć gęślą jaźń", "Straße", repeated("a", 64), repeated("a", 65), "${repeated("a", 64)} b", "${repeated("a", 63)} b", "${repeated("ab-", 30)}", "x ${repeated("y", 70)}"]
+        for text in thrown_texts(5, 300, SLUG_PIECES, 9) { texts.push(text.clone()) }
+        let asked: Vec<std.json.Value> = []
+        let own: Vec<str> = []
+        for i in 0..texts.len() {
+            let words = 1 + i % 8
+            asked.push(list_json([clikit.str_json(texts[i]), count_json(words)]))
+            own.push(slugify(texts[i], words))
+        }
+        assert_same_lines("ids", texts, answer(mut r, "ids", t.path(), "slugs", [given_json(t.path(), list_json(asked))?])?, own)
+        let bases: [str; 6] = ["a", "a-2", "agents", "claude", "gemini", "b"]
+        let taken: Vec<str> = ["a", "a-2", "a-4", "a-2-2", "agents-2"]
+        let pairs: Vec<std.json.Value> = []
+        let named: Vec<str> = []
+        for base in bases {
+            pairs.push(list_json([clikit.str_json(base), texts_json(taken)]))
+            named.push(unique_id(base, taken))
+        }
+        assert_same("free ids", answer(mut r, "free ids", t.path(), "unique-ids", [given_json(t.path(), list_json(pairs))?])?, std.text.join(named, "\n"))
+        close_recording(r)?
+    }
+}

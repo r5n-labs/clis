@@ -1,0 +1,262 @@
+namespace ariadne
+
+/// Why a value that a person or another program wrote is refused, `ValidationError` of validate.ts.
+@derive(std.Eq, std.Show)
+priv struct ValidationError {
+    message: str
+}
+
+/// The smallest double that a `u64` cannot hold.
+priv const COUNT_END: f64 = 18_446_744_073_709_551_616.0
+priv const NAME_EXPECTATION: str = "must be lower-case letters and digits separated by single hyphens"
+
+/// The names that every object of JavaScript answers to. A map that a person writes may not use them.
+priv const RESERVED_NAMES: [str; 12] = [
+    "constructor", "__defineGetter__", "__defineSetter__", "hasOwnProperty", "__lookupGetter__", "__lookupSetter__",
+    "isPrototypeOf", "propertyIsEnumerable", "toString", "valueOf", "toLocaleString", "__proto__",
+]
+
+priv fn invalid(message: str) -> ValidationError {
+    ValidationError { message: message.clone() }
+}
+
+/// What `read` gave, or the failure `Invalid <subject>: ...` with `hint`.
+priv fn with_validation<T>(subject: str, hint: str, move read: Result<T, ValidationError>) -> T fails { clikit.Fault } {
+    match move read {
+        .Ok(value) => value,
+        .Err(e) => fail clikit.fault("Exit", "Invalid $subject: ${e.message}", hint),
+    }
+}
+
+/// Whether `text` is a name such as `fix-login`: `/^[a-z0-9]+(?:-[a-z0-9]+)*$/`.
+priv fn is_name(text: str) -> bool {
+    let after_word = false
+    for i in 0..text.len() {
+        let b = text.byte(i)
+        let word = is_lower_letter(b) || is_digit(b)
+        if !word && (b != '-' || !after_word) { return false }
+        after_word = word
+    }
+    after_word
+}
+
+priv fn is_digit(b: u8) -> bool {
+    b >= '0' && b <= '9'
+}
+
+priv fn is_lower_letter(b: u8) -> bool {
+    b >= 'a' && b <= 'z'
+}
+
+priv fn is_letter(b: u8) -> bool {
+    is_lower_letter(b) || (b >= 'A' && b <= 'Z')
+}
+
+/// Whether `text` can stand behind a dot in a path: `/^[A-Za-z_$][A-Za-z0-9_$]*$/`.
+priv fn is_identifier(text: str) -> bool {
+    for i in 0..text.len() {
+        let b = text.byte(i)
+        if !is_letter(b) && b != '_' && b != '$' && (i == 0 || !is_digit(b)) { return false }
+    }
+    !text.is_empty()
+}
+
+/// The path of the member `key` below `parent`: `parent.key`, or `parent["a key"]`.
+priv fn child_path(parent: str, key: str) -> str {
+    if !is_identifier(key) { return "$parent[${js_string(key)}]" }
+    if parent.is_empty() { key.clone() } else { "$parent.$key" }
+}
+
+/// The path of the item `index` of the list `parent`.
+priv fn item_path(parent: str, index: u64) -> str {
+    "$parent[$index]"
+}
+
+/// The member `key` of the object `v`.
+priv fn field(v: std.json.Value, key: str) -> Option<view std.json.Value> from { v } {
+    v.get_view(key)
+}
+
+/// `requireRecord`: refuses everything but an object.
+priv fn require_object(v: Option<view std.json.Value>, path: str) -> view std.json.Value from { v } fails { ValidationError } {
+    let .Some(value) = v else { fail invalid("$path must be an object") }
+    if !value.is_object() { fail invalid("$path must be an object") }
+    value
+}
+
+/// `readObject`: an object whose keys are all among `keys`.
+priv fn read_object(v: Option<view std.json.Value>, path: str, keys: [str]) -> view std.json.Value from { v } fails { ValidationError } {
+    let value = require_object(v, path)?
+    for name in object_keys(value) {
+        if !keys.any({ known => known == name }) { fail invalid("$path has unknown key ${js_string(name)}; expected ${std.text.join(keys.to_vec(), ", ")}") }
+    }
+    value
+}
+
+/// The keys of the object `v`, none when it is no object.
+priv fn object_keys(v: std.json.Value) -> Vec<str> {
+    let out: Vec<str> = []
+    if v is .Object { keys, .. } {
+        for i in 0..keys.len() { out.push(keys[i].clone()) }
+    }
+    out
+}
+
+/// `readMap`: the members of an object whose keys are not known, with `read` called for each value,
+/// its path and its key.
+priv fn read_map<T>(v: Option<view std.json.Value>, path: str, read: (Option<view std.json.Value>, str, str) -> T fails E) -> Vec<(str, T)> fails { ValidationError, E } {
+    let value = require_object(v, path)?
+    let out: Vec<(str, T)> = []
+    for key in object_keys(value) {
+        let place = child_path(path, key)
+        if RESERVED_NAMES.any({ name => name == key }) { fail invalid("$place uses a reserved name") }
+        out.push((key.clone(), read(field(value, key), place, key)?))
+    }
+    out
+}
+
+/// `readList`: the items of an array, with `read` called for each and its path.
+priv fn read_list<T>(v: Option<view std.json.Value>, path: str, read: (Option<view std.json.Value>, str) -> T fails E) -> Vec<T> fails { ValidationError, E } {
+    let .Some(value) = v else { fail invalid("$path must be a list") }
+    let .List { items } = value else { fail invalid("$path must be a list") }
+    let out: Vec<T> = Vec.with_capacity(items.len())
+    for i in 0..items.len() { out.push(read(value.at_view(i), item_path(path, i))?) }
+    out
+}
+
+/// `readOptional`: `fallback` for a member that is absent. In JSON `null` is a value.
+priv fn read_optional<T>(v: Option<view std.json.Value>, move fallback: T, read: Option<view std.json.Value> -> T fails E) -> T fails E {
+    if v.is_none() { fallback } else { read(v)? }
+}
+
+/// `readOptionalYaml`: `fallback` for a member that is absent or `null`.
+priv fn read_optional_yaml<T>(v: Option<view std.json.Value>, move fallback: T, read: Option<view std.json.Value> -> T fails E) -> T fails E {
+    if is_missing(v) { fallback } else { read(v)? }
+}
+
+/// Whether `v` is absent or `null`.
+priv fn is_missing(v: Option<view std.json.Value>) -> bool {
+    match v {
+        .Some(value) => value.is_null(),
+        .None => true,
+    }
+}
+
+/// `readRequired` without the reading: refuses a value that is absent or `null`.
+priv fn required(v: Option<view std.json.Value>, path: str) -> Option<view std.json.Value> from { v } fails { ValidationError } {
+    if is_missing(v) { fail invalid("$path is required") }
+    v
+}
+
+priv fn read_string(v: Option<view std.json.Value>, path: str) -> str fails { ValidationError } {
+    let .Some(value) = v else { fail invalid("$path must be a string") }
+    let .Str(text) = value else { fail invalid("$path must be a string") }
+    text.clone()
+}
+
+/// A string that is more than white space, as it stands.
+priv fn read_non_empty_string(v: Option<view std.json.Value>, path: str) -> str fails { ValidationError } {
+    let text = read_string(v, path)?
+    if is_js_blank(text) { fail invalid("$path must not be empty") }
+    text
+}
+
+priv fn read_nullable_string(v: Option<view std.json.Value>, path: str) -> Option<str> fails { ValidationError } {
+    let .Some(value) = v else { fail invalid("$path must be a string or null") }
+    match value {
+        .Str(text) => .Some(text.clone()),
+        .Null => .None,
+        _ => fail invalid("$path must be a string or null"),
+    }
+}
+
+priv fn read_name(v: Option<view std.json.Value>, path: str) -> str fails { ValidationError } {
+    let name = read_string(v, path)?
+    if !is_name(name) { fail invalid("$path $NAME_EXPECTATION, got ${js_string(name)}") }
+    name
+}
+
+priv fn read_boolean(v: Option<view std.json.Value>, path: str) -> bool fails { ValidationError } {
+    let .Some(value) = v else { fail invalid("$path must be true or false") }
+    let .Bool(answer) = value else { fail invalid("$path must be true or false") }
+    answer
+}
+
+/// The number `v`, or the failure `<path> <expectation>`.
+priv fn given_number(v: Option<view std.json.Value>, path: str, expectation: str) -> f64 fails { ValidationError } {
+    let .Some(value) = v else { fail invalid("$path $expectation") }
+    let .Number(number) = value else { fail invalid("$path $expectation") }
+    js_number_value(number.text)
+}
+
+priv fn read_positive_integer(v: Option<view std.json.Value>, path: str) -> u64 fails { ValidationError } {
+    given_integer(v, path, 1.0, "must be a positive integer")?
+}
+
+priv fn read_non_negative_integer(v: Option<view std.json.Value>, path: str) -> u64 fails { ValidationError } {
+    given_integer(v, path, 0.0, "must be a non-negative integer")?
+}
+
+/// An integer from `least` on. TypeScript takes every integer that a double can be; one that does
+/// not fit into 64 bits is refused here with a text of its own.
+priv fn given_integer(v: Option<view std.json.Value>, path: str, least: f64, expectation: str) -> u64 fails { ValidationError } {
+    let x = given_number(v, path, expectation)?
+    if !x.is_finite() || x.trunc() != x || x < least { fail invalid("$path $expectation") }
+    if x >= COUNT_END { fail invalid("$path is too large: ari counts up to 18446744073709551615") }
+    x.to_u64()
+}
+
+priv fn read_positive_number(v: Option<view std.json.Value>, path: str) -> f64 fails { ValidationError } {
+    let x = given_number(v, path, "must be a positive number")?
+    if !x.is_finite() || x <= 0.0 { fail invalid("$path must be a positive number") }
+    x
+}
+
+priv fn read_ratio(v: Option<view std.json.Value>, path: str) -> f64 fails { ValidationError } {
+    let x = given_number(v, path, "must be a number greater than 0 and at most 1")?
+    if x > 0.0 && x <= 1.0 { x } else { fail invalid("$path must be a number greater than 0 and at most 1") }
+}
+
+/// `readEnum`: one of `names`, each with the value that it stands for.
+priv fn read_enum<T: std.Copy>(names: [(str, T)], v: Option<view std.json.Value>, path: str) -> T fails { ValidationError } {
+    if v is .Some(value) {
+        if value is .Str(text) {
+            for entry in names { if entry.0 == text { return entry.1 } }
+        }
+    }
+    let known: Vec<str> = []
+    for entry in names { known.push(entry.0.clone()) }
+    fail invalid("$path must be one of ${std.text.join(known, ", ")}")
+}
+
+/// The name of `x` among `names`, which hold every value of its type.
+priv fn name_of<T: std.Copy + std.Eq>(names: [(str, T)], x: T) -> str {
+    let at: u64 = 0
+    while names[at].1 != x { at += 1 }
+    names[at].0.clone()
+}
+
+priv fn read_string_list(v: Option<view std.json.Value>, path: str) -> Vec<str> fails { ValidationError } {
+    read_list(v, path, read_string)?
+}
+
+/// Globs that may match any path in the repository.
+priv fn read_glob_list(v: Option<view std.json.Value>, path: str) -> Vec<str> fails { ValidationError } {
+    read_list(v, path) { item, place => read_glob(item, place) { glob => glob_problem(glob) }? }?
+}
+
+/// The same for globs that ari writes on a line of their own.
+priv fn read_written_glob_list(v: Option<view std.json.Value>, path: str) -> Vec<str> fails { ValidationError } {
+    read_list(v, path) { item, place => read_glob(item, place) { glob => written_glob_problem(glob) }? }?
+}
+
+/// Globs that have to match files.
+priv fn read_file_glob_list(v: Option<view std.json.Value>, path: str) -> Vec<str> fails { ValidationError } {
+    read_list(v, path) { item, place => read_glob(item, place) { glob => file_glob_problem(glob) }? }?
+}
+
+priv fn read_glob(v: Option<view std.json.Value>, path: str, problem_of: str -> Option<str>) -> str fails { ValidationError } {
+    let glob = read_string(v, path)?
+    if problem_of(glob) is .Some(problem) { fail invalid("$path $problem") }
+    glob
+}

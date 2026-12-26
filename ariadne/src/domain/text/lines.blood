@@ -1,0 +1,54 @@
+namespace ariadne
+
+priv const BYTE_ORDER_MARK: str = "\u{FEFF}"
+priv const NEXT_LINE: u32 = 0x85
+priv const LINE_SEPARATOR: u32 = 0x2028
+priv const PARAGRAPH_SEPARATOR: u32 = 0x2029
+priv const VERTICAL_TAB: u32 = 0x0B
+priv const FORM_FEED: u32 = 0x0C
+priv const DELETE: u32 = 0x7F
+priv const LAST_CONTROL: u32 = 0x9F
+
+/// `text` without byte order marks at its start and with `\n` for `\r\n` and `\r`.
+priv fn normalise_line_endings(text: str) -> str {
+    let from: u64 = 0
+    while text[from..].starts_with(BYTE_ORDER_MARK) { from += BYTE_ORDER_MARK.len() }
+    let rest: str = text[from..].clone()
+    if rest.contains("\r") { rest.replace("\r\n", "\n").replace("\r", "\n") } else { rest }
+}
+
+/// Whether `c` ends a line for a reader of Markdown or a terminal.
+priv fn is_line_break(c: u32) -> bool {
+    c == '\n' || c == '\r' || c == VERTICAL_TAB || c == FORM_FEED || c == NEXT_LINE || is_line_separator(c)
+}
+
+priv fn is_line_separator(c: u32) -> bool {
+    c == LINE_SEPARATOR || c == PARAGRAPH_SEPARATOR
+}
+
+/// Whether `c` is a control character, `\p{Cc}`.
+priv fn is_control(c: u32) -> bool {
+    c < 0x20 || (c >= DELETE && c <= LAST_CONTROL)
+}
+
+priv fn has_line_break(text: str) -> bool {
+    for c in text.chars() { if is_line_break(c) { return true } }
+    false
+}
+
+priv fn has_line_break_or_control(text: str) -> bool {
+    for c in text.chars() { if is_control(c) || is_line_separator(c) { return true } }
+    false
+}
+
+/// `asLines` of quote.ts: `text` with `\n` for every kind of line break.
+priv fn as_lines(text: str) -> str {
+    if !has_line_break(text) { return text.clone() }
+    let out = std.text.with_capacity(text.len())
+    let after_return = false
+    for c in text.chars() {
+        if !(after_return && c == '\n') { out.push_scalar(if is_line_break(c) { '\n' } else { c }) }
+        after_return = c == '\r'
+    }
+    out
+}

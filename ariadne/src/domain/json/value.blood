@@ -1,0 +1,108 @@
+namespace ariadne
+
+priv const MAX_INDEX_DIGITS: u64 = 10
+priv const MAX_ARRAY_INDEX: u64 = 4_294_967_295
+
+/// The value of `key` when JavaScript treats it as an array index (`0` to `2^32 - 2` written
+/// without leading zeros), which an object lists before its other keys in numeric order.
+priv fn array_index(key: str) -> Option<u64> {
+    if key.is_empty() || key.len() > MAX_INDEX_DIGITS || (key.len() > 1 && key.byte(0) == '0') { return .None }
+    let n: u64 = 0
+    for i in 0..key.len() {
+        let b = key.byte(i)
+        if b < '0' || b > '9' { return .None }
+        n = n * 10 + (b - '0').to_u64()
+    }
+    if n >= MAX_ARRAY_INDEX { .None } else { .Some(n) }
+}
+
+/// The places of `keys` in the order in which a JavaScript object lists them: the ones that look
+/// like an array index first, by number, and the others as they came.
+priv fn js_key_order(keys: [str]) -> Vec<u64> {
+    let indexed: Vec<(u64, u64)> = []
+    let rest: Vec<u64> = []
+    for i in 0..keys.len {
+        match array_index(keys[i]) {
+            .Some(n) => indexed.push((n, i)),
+            .None => rest.push(i),
+        }
+    }
+    if indexed.is_empty() { return rest }
+    indexed.sort_by { a, b => a.0.cmp(b.0) }
+    let out: Vec<u64> = []
+    for entry in indexed { out.push(entry.1) }
+    for i in rest { out.push(i) }
+    out
+}
+
+/// `v` as JavaScript holds it after `JSON.parse`, at every depth: a repeated key keeps its first
+/// place and its last value, the keys that look like an array index come first, and a number is
+/// spelled as `JSON.stringify` spells it. This is "JavaScript's shape", which every function here
+/// that reads or writes a value expects.
+priv fn js_value(move v: std.json.Value) -> std.json.Value {
+    match move v {
+        .Number(n) => std.json.Value.Number(std.json.Number { text: js_number_text(n.text) }),
+        .List { items } => {
+            let out = std.buf.new<std.json.Value>()
+            for i in 0..items.len() { out.push(js_value(std.mem.replace(mut items[i], .Null))) }
+            .List { items: move out }
+        },
+        .Object { keys, values } => {
+            let pairs: Vec<(str, std.json.Value)> = []
+            let places: Map<str, u64> = Map.new()
+            for i in 0..keys.len() {
+                let value = js_value(std.mem.replace(mut values[i], .Null))
+                match places.lookup(keys[i]) {
+                    .Some(at) => { pairs[at].1 = move value },
+                    .None => {
+                        places.insert(keys[i].clone(), pairs.len())
+                        pairs.push((keys[i].clone(), move value))
+                    },
+                }
+            }
+            js_object(move pairs)
+        },
+        other => other,
+    }
+}
+
+/// The object with the members `pairs`, whose keys differ, in the order of JavaScript.
+priv fn js_object(move pairs: Vec<(str, std.json.Value)>) -> std.json.Value {
+    let names: Vec<str> = []
+    for pair in pairs { names.push(pair.0.clone()) }
+    let o = std.json.object()
+    for i in js_key_order(names) {
+        o.keys.push(std.mem.take(mut pairs[i].0))
+        o.values.push(std.mem.replace(mut pairs[i].1, .Null))
+    }
+    o.finish()
+}
+
+/// The array with `items`.
+priv fn js_list(move items: Vec<std.json.Value>) -> std.json.Value {
+    let out = std.buf.new<std.json.Value>()
+    for item in move items { out.push(move item) }
+    .List { items: move out }
+}
+
+/// `JSON.parse(text)` in JavaScript's shape. A text with half a surrogate pair, which JavaScript
+/// can hold, is refused like one that is not JSON.
+priv fn parse_js(text: str) -> std.json.Value fails { std.json.Bad } {
+    let doc = std.json.Doc.parse_with(text, std.json.ParseOptions { surrogates: .Reject })?
+    js_value(doc.to_value())
+}
+
+priv fn number_json(x: f64) -> std.json.Value {
+    std.json.Value.Number(std.json.Number { text: js_number(x) })
+}
+
+/// `n` as the double that JavaScript holds.
+priv fn count_json(n: u64) -> std.json.Value {
+    if n <= MAX_SAFE_INTEGER { std.json.Value.from_u64(n) } else { number_json(n.to_f64()) }
+}
+
+priv fn texts_json(items: [str]) -> std.json.Value {
+    let out: Vec<std.json.Value> = []
+    for item in items { out.push(clikit.str_json(item)) }
+    js_list(move out)
+}

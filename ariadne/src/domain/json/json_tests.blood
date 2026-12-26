@@ -1,0 +1,117 @@
+namespace ariadne
+
+priv const JSON_LETTERS: [str; 42] = [
+    "{", "}", "[", "]", ",", ":", "\"", "\"a\"", "\"b\":", "\"10\":", "\"2\":", "\"ż\":", "\"🦊\":", "\"\\ud83e\\udd8a\"", "\"\\ud800\"", "\"\\u00e9\"", "\"\\x\"", "\"\\/\"", "\"\t\"",
+    "0", "-0", "01", "1", "-", "+1", "1.", ".5", "1.5", "1e3", "1E+400", "1e-7", "12345678901234567890", "true", "false", "null", "nul", "NaN", " ", "\n", "\u{FEFF}", "\u{A0}", "// x",
+]
+priv const JSON_TEXTS: u64 = 1500
+priv const LIVE_JSON_TEXTS: u64 = 150_000
+
+/// A JSON value of at most `depth` levels, thrown together from what tells orders and spellings apart.
+priv fn thrown_json(mut g: std.rand.Rng, depth: u64) -> str {
+    let scalars: [str; 24] = [
+        "0", "-0", "1.0", "0.1", "-2.5", "1e21", "5e-7", "1e2", "123456789012345680000", "9007199254740993", "5e-324", "1e400", "100", "true", "false", "null",
+        "\"\"", "\"a\"", "\"\\\"\\\\\\b\\f\\n\\r\\t\\u0001\\u007f\\u2028\"", "\"é\"", "\"\\ud83e\\udd8a\"", "\"/\"", "\"\\/\"", "\"</script>\"",
+    ]
+    let keys: [str; 20] = ["a", "b", "B", "_", "aa", "", "0", "1", "2", "10", "01", "-1", "1.5", "4294967294", "4294967295", "ż", "ｚ", "🦊", "__proto__", "a b"]
+    if depth == 0 || g.below(3) == 0 { return scalars[g.below(scalars.len)].clone() }
+    let parts: Vec<str> = []
+    let list = g.below(3) == 0
+    for _ in 0..g.below(7) {
+        let own = thrown_json(mut g, depth - 1)
+        parts.push(if list { own } else { "${js_string(keys[g.below(keys.len)])}:$own" })
+    }
+    let inside = std.text.join(parts, if g.below(2) == 0 { "," } else { " ,\n" })
+    if list { "[$inside]" } else { "{$inside}" }
+}
+
+priv fn thrown_documents(seed: u64, count: u64) -> Vec<str> {
+    let g = std.rand.seeded(seed)
+    let out: Vec<str> = []
+    for _ in 0..count { out.push(thrown_json(mut g, 4)) }
+    out
+}
+
+/// What the query `json-texts` writes for the document `text`.
+priv fn json_forms(text: str) -> str fails { std.json.Bad } {
+    let v = parse_js(text)?
+    let stable = stable_stringify(v)
+    "${compact_json(v)}\n${stable_line(v)}$stable${sha256_hex(stable)}"
+}
+
+test "json: documents are written as TypeScript writes them, with sorted keys and their hash" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-json")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let r = recording("json-texts")?
+        let texts: Vec<str> = [
+            r#"{"b":1,"2":"two","a":{"z":[],"y":{}},"10":true,"b":3,"1":null,"s":"q\"\\\b\f\n\r\t\u0001\u007f \/ é 🦊 \ud83e\udd8a \u2028"}"#,
+            r#"[1e400,-1e400,{"a":1e400}]"#,
+            r#"[0.1,-2.5,1e21,5e-7,1.0,-0,1e2,123456789012345680000,0.000001,1e-7,9007199254740993,1.7976931348623157e308,5e-324,123.456e5,-0.0001234,100,0.1e-6,12345678901234567890123]"#,
+            r#"{"4294967294":1,"4294967295":2,"01":3,"0":4,"-1":5,"":6}"#,
+            r#"[[],{},[[]],[{}],"",null,true,false]"#,
+            r#"{"😀":1,"\uff5e":2,"Z":3,"a":4,"10":5,"9":6}"#,
+            "\"plain\"",
+        ]
+        for text in thrown_documents(1, 50) { texts.push(text.clone()) }
+        let forms: Vec<str> = []
+        for text in texts { forms.push(json_forms(text)?) }
+        assert_same("texts", answer(mut r, "texts", t.path(), "json-texts", [given_json(t.path(), texts_json(texts))?])?, std.text.join(forms, "\n"))
+        if is_live(r) {
+            let more = thrown_documents(2, live_rounds(LIVE_JSON_TEXTS) / 10)
+            let own: Vec<str> = []
+            for text in more { own.push(json_forms(text)?) }
+            assert_same("more texts", reference_text(r, t.path(), "json-texts", [given_json(t.path(), texts_json(more))?])?, std.text.join(own, "\n"))
+        }
+        close_recording(r)?
+    }
+}
+
+/// What `JSON.parse` makes of `text`, as the query `json-parsed` writes it.
+priv fn parsed_line(text: str) -> str {
+    try { "ok ${compact_json(parse_js(text)?)}" } catch { std.json.Bad { .. } => "refused" }
+}
+
+/// Texts that are almost JSON. None holds half a surrogate pair, which Blood refuses on purpose.
+priv fn almost_json(seed: u64, count: u64) -> Vec<str> {
+    let out: Vec<str> = []
+    for text in thrown_texts(seed, count, JSON_LETTERS, 7) { if !text.contains("\\ud800") { out.push(text.clone()) } }
+    out
+}
+
+test "json: a text is JSON when JSON.parse takes it" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-json")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let r = recording("json-parsed")?
+        let texts: Vec<str> = ["", " ", "{}", "{} {}", "[1,]", "{\"a\":1,}", "{'a':1}", "\u{FEFF}{}", "{}\u{FEFF}", "\"\u{7F}\"", "\"a\nb\"", "\"\u{2028}\"", "\u{B}1", "\r\n1\t", "1 2", "-", "--1", "0x1", "1e", "1e+", "\"\\u12\"", "\"\\u12G4\"", "tru", "True"]
+        for text in almost_json(3, JSON_TEXTS) { texts.push(text.clone()) }
+        let lines: Vec<str> = []
+        for text in texts { lines.push(parsed_line(text)) }
+        assert_same_lines("texts", texts, answer(mut r, "texts", t.path(), "json-parsed", [given_json(t.path(), texts_json(texts))?])?, lines)
+        if is_live(r) {
+            let more = almost_json(4, live_rounds(LIVE_JSON_TEXTS))
+            let own: Vec<str> = []
+            for text in more { own.push(parsed_line(text)) }
+            assert_same_lines("more texts", more, reference_text(r, t.path(), "json-parsed", [given_json(t.path(), texts_json(more))?])?, own)
+        }
+        close_recording(r)?
+    }
+}
+
+test "json: half a surrogate pair is refused" {
+    assert parsed_line("\"\\ud800\"") == "refused"
+    assert parsed_line("\"\\udc00\\ud800\"") == "refused"
+}
+
+test "json: a count above 2^53 is written like the double that JavaScript holds" {
+    assert compact_json(count_json(9_007_199_254_740_991)) == "9007199254740991"
+    assert compact_json(count_json(9_007_199_254_740_993)) == "9007199254740992"
+    assert compact_json(count_json(18_446_744_073_709_551_615)) == "18446744073709552000"
+}
+
+test "json: a document of 128 levels is read and a deeper one is refused" {
+    let deepest = "${repeated("[", 128)}${repeated("]", 128)}"
+    assert parsed_line(deepest) == "ok $deepest"
+    assert parsed_line("[$deepest]") == "refused"
+}

@@ -17,7 +17,7 @@ priv fn read_escape(mut r: PatternReader) -> u64 fails { PatternRefused } {
     if c == 'k' && r.has_names {
         r.at += 1
         if !passes(mut r, "<") { fail invalid_pattern(r, "\\k without a group name") }
-        let name = read_name(mut r)?
+        let name = read_group_name(mut r)?
         let .Some(group) = group_named(r, name) else { fail untranslated_pattern(r, "a reference to a group that is not open before it") }
         return add_node(mut r, PatternNode.Same { group }, first)
     }

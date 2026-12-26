@@ -1,0 +1,101 @@
+namespace ariadne
+
+priv const UNWRITABLE_GLOB: str = "holds a line break or control character"
+
+/// `matchesAny` of glob.ts: whether `path` matches one of `globs`. Take `globs_of` and
+/// `any_glob_matches` for many paths.
+priv fn matches_any(path: str, globs: [str]) -> bool {
+    globs.any { glob => glob_matches(glob_of(glob), path) }
+}
+
+/// `glob` as a message quotes it.
+priv fn shown_glob(glob: str) -> str {
+    escape_hidden(js_string(glob))
+}
+
+/// What is wrong with `glob` in a file where ari gives it a line of its own.
+priv fn written_glob_problem(glob: str) -> Option<str> {
+    if has_line_break_or_control(glob) { .Some(UNWRITABLE_GLOB.clone()) } else { glob_problem(glob) }
+}
+
+/// The same for a glob that has to match files.
+priv fn written_file_glob_problem(glob: str) -> Option<str> {
+    if has_line_break_or_control(glob) { .Some(UNWRITABLE_GLOB.clone()) } else { file_glob_problem(glob) }
+}
+
+/// `globProblem`: what is wrong with `glob`, as the end of a sentence about it.
+priv fn glob_problem(glob: str) -> Option<str> {
+    if is_js_blank(glob) { return .Some("is empty") }
+    if js_trimmed(glob) != glob { return .Some("has leading or trailing white space") }
+    if glob.contains("\0") { return .Some("contains a NUL character") }
+    if glob.starts_with("!") { return .Some("must not be negated with a leading !") }
+    if glob.starts_with("/") || starts_with_drive(glob) { return .Some("must be relative to the repository root") }
+    if glob.starts_with("./") { return .Some("must not start with ./") }
+    if glob.split("/").contains("..") { return .Some("must not contain a .. segment") }
+    if bracket_problem(glob) is .Some(problem) { return .Some(problem) }
+    if is_doubtful(glob_parts(glob, 0, glob.len(), true, glob.len()), false) { .Some("repeats a !(..) that has an empty alternative, which ari cannot match") } else { .None }
+}
+
+/// Whether `parts` hold a `!(..)` that may leave out the empty text, within a repetition or `repeated`
+/// themselves. What such a pattern matches depends in `Bun.Glob` on the order in which it tries things.
+priv fn is_doubtful(parts: [GlobPart], repeated: bool) -> bool {
+    for part in parts {
+        let .Group { kind, branches } = part else { continue }
+        if repeated && kind == '!' && branches.any({ branch => can_be_empty(branch) }) { return true }
+        let within = repeated || kind == '*' || kind == '+'
+        if branches.any({ branch => is_doubtful(branch, within) }) { return true }
+    }
+    false
+}
+
+/// Whether `parts` go with the empty text.
+priv fn can_be_empty(parts: [GlobPart]) -> bool {
+    for part in parts {
+        let empty = match part {
+            .Byte(_) | .AnyChar | .Class(_) => false,
+            .Star | .Globstar { .. } => true,
+            .Group { kind, branches } => kind == '*' || kind == '?' || kind == '!' || branches.any({ branch => can_be_empty(branch) }),
+        }
+        if !empty { return false }
+    }
+    true
+}
+
+/// `fileGlobProblem`: the same for a glob that has to match files.
+priv fn file_glob_problem(glob: str) -> Option<str> {
+    if glob_problem(glob) is .Some(problem) { return .Some(problem) }
+    if glob.ends_with("/") { return .Some("ends with /, so it matches no file; use a pattern such as dir/**") }
+    if glob.split("/").contains("") { .Some("has an empty path segment, so it matches no file") } else { .None }
+}
+
+/// Whether `glob` starts like `C:\` or `C:/`.
+priv fn starts_with_drive(glob: str) -> bool {
+    glob.len() > 2 && is_letter(glob.byte(0)) && glob.byte(1) == ':' && (glob.byte(2) == '\\' || glob.byte(2) == '/')
+}
+
+priv fn bracket_problem(glob: str) -> Option<str> {
+    let braces: u64 = 0
+    let in_class = false
+    let at: u64 = 0
+    while at < glob.len() {
+        let b = glob.byte(at)
+        at += 1
+        if b == GLOB_ESCAPE {
+            if at == glob.len() { return .Some("ends with a lone backslash") }
+            at += 1
+            continue
+        }
+        if in_class {
+            in_class = b != ']'
+            continue
+        }
+        if b == '[' { in_class = true }
+        if b == '{' { braces += 1 }
+        if b == '}' {
+            if braces == 0 { return .Some("has an unmatched }") }
+            braces -= 1
+        }
+    }
+    if in_class { return .Some("has an unclosed [") }
+    if braces > 0 { .Some("has an unclosed {") } else { .None }
+}

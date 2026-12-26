@@ -1,0 +1,16 @@
+namespace ariadne
+
+/// `count` of plural.ts: `1 task` or `3 tasks`.
+priv fn counted(amount: u64, noun: str) -> str {
+    counted_as(amount, noun, "${noun}s")
+}
+
+/// `count` of plural.ts with a plural of its own: `1 entry` or `3 entries`.
+priv fn counted_as(amount: u64, one: str, many: str) -> str {
+    "$amount ${plural(amount, one, many)}"
+}
+
+/// `plural` of evidence.ts: the word for `amount` things.
+priv fn plural(amount: u64, one: str, many: str) -> str {
+    if amount == 1 { one.clone() } else { many.clone() }
+}

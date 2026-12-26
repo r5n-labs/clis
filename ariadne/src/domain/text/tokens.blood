@@ -1,0 +1,8 @@
+namespace ariadne
+
+priv const BYTES_PER_TOKEN: u64 = 4
+
+/// `estimateTokens` of tokens.ts: about how many tokens a model needs for `text`.
+priv fn estimate_tokens(text: str) -> u64 {
+    (text.len() + BYTES_PER_TOKEN - 1) / BYTES_PER_TOKEN
+}

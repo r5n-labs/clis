@@ -223,7 +223,7 @@ priv fn read_group(mut r: PatternReader) -> u64 fails { PatternRefused } {
         index = r.tree.groups
         if unit_at(r, r.at) == '?' {
             if !passes(mut r, "?<") { fail read_modifier(r) }
-            let name = read_name(mut r)?
+            let name = read_group_name(mut r)?
             if r.tree.names.any(|n| n.0 == name) { fail untranslated_pattern(r, "two groups with the name $name") }
             r.tree.names.push((name, index))
         }
@@ -247,7 +247,7 @@ priv fn read_modifier(r: PatternReader) -> PatternRefused {
 }
 
 /// Reads the name of a group and the `>` behind it.
-priv fn read_name(mut r: PatternReader) -> str fails { PatternRefused } {
+priv fn read_group_name(mut r: PatternReader) -> str fails { PatternRefused } {
     let name = ""
     while r.at < r.units.len() && r.units[r.at] != '>' {
         let c = r.units[r.at]
