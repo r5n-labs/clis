@@ -1,5 +1,50 @@
 # @r5n/sisyphus
 
+## 🐛 0.18.1 (2026-12-26)
+
+### 🪨 Bug fixes
+
+- [`cf57951`](https://github.com/r5n-labs/clis/commit/cf57951) fix(sisyphus): read extended groups in glob patterns (#253)
+  <details>
+  <summary>Details</summary>
+
+  The native sisyphus 0.18.0 does not know the extended groups of glob
+  patterns, such as `@(..)`, `!(..)` and `+(..)`, and says nothing about them:
+  
+  - With `"!packages/@(skip)"` in `workspaces`, the excluded package stays in
+    the list.
+  - With `"packages/!(skip)"`, no package is found.
+  
+  Both give the result of 0.17 again. The same matcher serves `ignore` and the
+  build outputs, so they are fixed too.
+  
+  Checks:
+  - Regression tests for both cases, which fail on 0.18.0.
+  - 204,000 random workspace lists give the same packages as the scanner of
+    0.17. 1.02 million pairs of pattern and path with extended groups agree
+    with `Bun.Glob`.
+  - 522 sisyphus tests pass.
+  </details>
+- [`3db7812`](https://github.com/r5n-labs/clis/commit/3db7812) fix: ship the licences of the Blood library with every binary (#251)
+  <details>
+  <summary>Details</summary>
+
+  The native binaries of atlas, sisyphus and hydra compile in parts of Blood's
+  library, which includes Unicode tables and code derived from other projects.
+  Their licences ask for a notice, and the packages shipped none.
+  
+  - Every platform package now holds `BLOOD_NOTICES.md` (30 KB): the licence
+    of Blood, its third-party notices and the Unicode licence.
+  - `tools/blood/notices.sh` writes that file from the toolchain that
+    `workspace.blood` pins. The `Blood` job runs it with `--check`, so a new
+    toolchain cannot ship old notices.
+  - `tools/blood/pack.sh` also takes a `notices` setting for a CLI that
+    compiles in C sources of others. Argus will use it.
+  
+  Checked locally: the three release binaries build within their budgets, and
+  the dry-run packs list the new file.
+  </details>
+
 ## ✨ 0.18.0 (2026-12-26)
 
 ### 🪨 Smaller changes that came with the Blood hydra
