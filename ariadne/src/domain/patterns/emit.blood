@@ -189,7 +189,7 @@ priv fn write_part(mut w: PatternWriter, tree: PatternTree, at: u64, known: [u64
 
 /// Writes one character of `ranges`.
 priv fn write_chars(mut w: PatternWriter, ranges: [u32]) {
-    let shown = engine_ranges(ranges)
+    let shown = engine_ranges(ranges, w.flags.whole)
     if shown.is_empty() {
         w.out.push("(?!)")
         return
@@ -222,8 +222,8 @@ priv fn push_code(mut out: str, c: u32) {
 }
 
 /// `ranges` as the engine sees them: half a character stands `HALF_SHIFT` higher, where a rewritten
-/// text holds it. No other text holds one.
-priv fn engine_ranges(ranges: [u32]) -> Vec<u32> {
+/// text holds it. Under the flag `u` no text is rewritten and none holds a half, so the halves go.
+priv fn engine_ranges(ranges: [u32], whole: bool) -> Vec<u32> {
     let halves = (HIGH_SURROGATE_BASE, LOW_SURROGATE_BASE + LOW_SURROGATE_BITS)
     let out: Vec<u32> = []
     let moved: Vec<u32> = []
@@ -231,7 +231,7 @@ priv fn engine_ranges(ranges: [u32]) -> Vec<u32> {
         let (first, last) = (ranges[2 * i], ranges[2 * i + 1])
         if first < halves.0 { out.append_copy([first, std.num.min(last, halves.0 - 1)]) }
         if last > halves.1 { out.append_copy([std.num.max(first, halves.1 + 1), last]) }
-        if first <= halves.1 && last >= halves.0 { moved.append_copy([std.num.max(first, halves.0) + HALF_SHIFT, std.num.min(last, halves.1) + HALF_SHIFT]) }
+        if !whole && first <= halves.1 && last >= halves.0 { moved.append_copy([std.num.max(first, halves.0) + HALF_SHIFT, std.num.min(last, halves.1) + HALF_SHIFT]) }
     }
     out.append_copy(moved)
     merged_ranges(out)

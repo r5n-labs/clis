@@ -71,7 +71,8 @@ priv fn read_escaped(mut r: PatternReader, in_class: bool) -> Escaped fails { Pa
     }
     if r.flags.whole {
         if c == 'p' || c == 'P' { return .Many(read_property(mut r, c == 'P')?) }
-        let sign = c < ASCII_LIMIT && "^$$\\.*+?()[]{}|/".contains(std.text.from_scalar(c))
+        if c >= ASCII_LIMIT { fail untranslated_pattern(r, "an escape of a character outside ASCII") }
+        let sign = "^$$\\.*+?()[]{}|/".contains(std.text.from_scalar(c))
         if !sign && !(in_class && c == '-') { fail invalid_pattern(r, "an escape of a sign that needs none") }
         return .One(c)
     }

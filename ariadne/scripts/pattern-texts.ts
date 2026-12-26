@@ -7,7 +7,7 @@ const TELLING = [
   ..."éÉßẞſKİıσςΣǅ",
   ..."\u0085\u00a0\u1680\u2003\u2028\u2029\u3000\ufeff\u200b\u200d\u2060\u202e",
   ..."\u0301\u0345\ufe0f\u00ad٣０Ａª中\ue000\uffff\ufffd“”’‘–…",
-  ..."😀𝒜𝟘\u{e0001}\u{e0100}\u{10ffff}",
+  ..."😀𝒜𝟘\u{e0001}\u{e0100}\u{10d83d}\u{10ffff}",
 ];
 const POOL = [...ASCII, ...TELLING];
 const WORDS = [
