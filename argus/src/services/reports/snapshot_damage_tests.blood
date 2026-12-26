@@ -103,6 +103,8 @@ test "snapshot: a snapshot or an index that was changed is refused as in TypeScr
             asked.push(moved_list([clikit.str_json(c.0), clikit.str_json(PLAN_ROOT), if latest { .Null } else { clikit.str_json(c.1) }]))
             shown.push("${c.0}\n${read_answer(snapshots_in(std.path.join(dir, c.0)), if latest { .None } else { .Some(c.1.clone()) }, dir)}")
         }
+        asked.push(moved_list([clikit.str_json("whole"), clikit.str_json("/work/other"), clikit.str_json(id)]))
+        shown.push("whole\n${read_answer(ReviewSnapshots { root: "/work/other", directory: whole.directory.clone() }, .Some(id.clone()), dir)}")
         put(std.path.join(dir, "cases"), compact_json(moved_list(asked)))?
         let r = recording("report-damage")?
         assert_same("damage", answer(mut r, "damage", dir, "report-read-hashes", ["cases"])?, hashed_documents(std.text.join(shown, "\n")))

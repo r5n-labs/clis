@@ -44,7 +44,7 @@ priv fn drawn_question(mut d: Dice, id: str) -> Question {
         if choice != "2" { criteria.push((choice.clone(), "Means $choice")) }
     }
     Question {
-        id: id.clone(), instructions: "Question ${drawn_text(mut d, 6)}?", criteria, flag: drawn_some(mut d, CHOICES), include: ["**"], min_confidence: CHANCES[roll(mut d, CHANCES.len())],
+        id: id.clone(), instructions: "Question ${drawn_text(mut d, 6)}?", criteria, flag: if roll(mut d, 4) == 0 { [] } else { drawn_some(mut d, CHOICES) }, include: ["**"], min_confidence: CHANCES[roll(mut d, CHANCES.len())],
         min_concern_probability: if roll(mut d, 2) == 0 { .Some(CHANCES[roll(mut d, CHANCES.len())]) } else { .None }, review_queues: if roll(mut d, 3) > 0 { .Some(queues) } else { .None },
     }
 }
