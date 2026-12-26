@@ -18,7 +18,7 @@ const DOCS = [
   join(PACKAGE, "docs/design.md"),
   join(PACKAGE, "AGENTS.md"),
   join(REPOSITORY, "SECURITY.md"),
-  join(REPOSITORY, "packages/argus/docs/ariadne.md"),
+  join(REPOSITORY, "argus/docs/ariadne.md"),
 ];
 const BINARIES = ["ari", "ariadne"];
 const HELP_COMMAND: Described = { commands: [], name: "help", options: [{ flag: "--all" }] };
