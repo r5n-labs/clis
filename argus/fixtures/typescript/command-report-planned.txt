@@ -1025,7 +1025,7 @@ Verdict template: <dir>/.argus/reviews/<id 1>.all-verdicts.json
 $ argus ["report","verify","<dir>/verdicts.json","--config","<dir>/.argus/config.json"]
 exit 0
 out:
-Saved 3 verification verdicts · 8 candidates remaining · 1 uncertain
+Saved 4 verification verdicts · 8 candidates remaining · 2 uncertain
 
 # .argus/verifications
 --- 11926e8537290cd33e6b458e9c2d606350c7b0a4ae24ea7896461d7d066677a9.json 600
@@ -1073,6 +1073,26 @@ Saved 3 verification verdicts · 8 candidates remaining · 1 uncertain
   }
 }
 
+--- 3fa7a75e62ae8f7b24651c247bdafa657b60bd81c46bebb448c9973d9cf6594f.json 600
+{
+  "verifiedAt": "1970-01-01T00:00:00.000Z",
+  "review": {
+    "version": 1,
+    "reviewer": {
+      "model": "unknown",
+      "promptVersion": "argus-handoff-v1"
+    },
+    "verdicts": [
+      {
+        "reviewId": "3fa7a75e62ae8f7b24651c247bdafa657b60bd81c46bebb448c9973d9cf6594f",
+        "verdict": "uncertain",
+        "rationale": "Read it",
+        "evidence": []
+      }
+    ]
+  }
+}
+
 --- 74256a28f490086b6059d0611f653fe46b286329f94104b03a2192a7e8dd5696.json 600
 {
   "verifiedAt": "1970-01-01T00:00:00.000Z",
@@ -1106,9 +1126,9 @@ $ argus ["report","verify","<dir>/verdicts.json","--config","<dir>/.argus/config
 exit 0
 out:
 {
-  "imported": 3,
+  "imported": 4,
   "remaining": 8,
-  "uncertain": 1
+  "uncertain": 2
 }
 
 $ argus ["report","list","--include-verified"]
@@ -1381,6 +1401,26 @@ Regenerate the LLM handoff before verifying changed evidence
   }
 }
 
+--- 3fa7a75e62ae8f7b24651c247bdafa657b60bd81c46bebb448c9973d9cf6594f.json 600
+{
+  "verifiedAt": "1970-01-01T00:00:00.000Z",
+  "review": {
+    "version": 1,
+    "reviewer": {
+      "model": "unknown",
+      "promptVersion": "argus-handoff-v1"
+    },
+    "verdicts": [
+      {
+        "reviewId": "3fa7a75e62ae8f7b24651c247bdafa657b60bd81c46bebb448c9973d9cf6594f",
+        "verdict": "uncertain",
+        "rationale": "Read it",
+        "evidence": []
+      }
+    ]
+  }
+}
+
 --- 74256a28f490086b6059d0611f653fe46b286329f94104b03a2192a7e8dd5696.json 600
 {
   "verifiedAt": "1970-01-01T00:00:00.000Z",
@@ -1431,7 +1471,7 @@ Review evidence changed or cannot be read: src/b.ts
 $ argus ["report","verify","<dir>/verdicts.json","--config","<dir>/.argus/config.json"]
 exit 0
 out:
-Saved 1 verification verdicts · 10 candidates remaining · 1 uncertain
+Saved 1 verification verdicts · 10 candidates remaining · 2 uncertain
 
 # .argus/verifications
 --- 11926e8537290cd33e6b458e9c2d606350c7b0a4ae24ea7896461d7d066677a9.json 600
@@ -1474,6 +1514,26 @@ Saved 1 verification verdicts · 10 candidates remaining · 1 uncertain
             "sha256": "037ecd1db38c230c248787e60fd7bfc0cb0101b187b59535b6e7483be762d350"
           }
         ]
+      }
+    ]
+  }
+}
+
+--- 3fa7a75e62ae8f7b24651c247bdafa657b60bd81c46bebb448c9973d9cf6594f.json 600
+{
+  "verifiedAt": "1970-01-01T00:00:00.000Z",
+  "review": {
+    "version": 1,
+    "reviewer": {
+      "model": "unknown",
+      "promptVersion": "argus-handoff-v1"
+    },
+    "verdicts": [
+      {
+        "reviewId": "3fa7a75e62ae8f7b24651c247bdafa657b60bd81c46bebb448c9973d9cf6594f",
+        "verdict": "uncertain",
+        "rationale": "Read it",
+        "evidence": []
       }
     ]
   }
