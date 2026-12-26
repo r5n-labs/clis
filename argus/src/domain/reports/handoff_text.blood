@@ -37,10 +37,8 @@ priv fn handoff_part_text(c: ReviewCatalogue, batches: [HandoffBatch], at: u64) 
     out
 }
 
-/// The part `number`, counted from one, of the candidates in `queue`, `part` in
-/// reports/ReviewCatalogue.ts.
-priv fn handoff_part(c: ReviewCatalogue, number: u64, queue: Option<str>) -> str fails { Invalid } {
-    let parts = handoff_batches(c, queue)?
-    if number == 0 || number > parts.batches.len() { fail invalid("There are ${parts.batches.len()} handoff parts") }
-    handoff_part_text(c, parts.batches, number - 1)?
+/// The part `number` of `batches`, counted from one, `part` in reports/ReviewCatalogue.ts.
+priv fn handoff_part(c: ReviewCatalogue, batches: [HandoffBatch], number: u64) -> str fails { Invalid } {
+    if number == 0 || number > batches.len() { fail invalid("There are ${batches.len()} handoff parts") }
+    handoff_part_text(c, batches, number - 1)?
 }
