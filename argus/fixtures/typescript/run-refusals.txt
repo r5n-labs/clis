@@ -505,3 +505,176 @@ asked POST http://127.0.0.1:4010/v1/review Bearer fixture-key application/json 1
 - .argus/config.json 644 "{\"version\":1,\"root\":\"..\",\"include\":[\"**/*.{ts,gd}\"],\"questions\":{\"methods\":[{\"id\":\"naming\",\"type\":\"choice\",\"instructions\":\"Check naming\",\"criteria\":{\"fine\":\"Fine\",\"wrong\":\"Wrong\",\"insufficient_context\":\"Missing\"},\"flag\":[\"wrong\"],\"context\":\"class\"}]}}"
 - .argus/reports/ 700
 - .argus/reports/<time>.json 600 "{\"formatVersion\":2,\"snapshotId\":null,\"verificationSummary\":{\"confirmed\":0,\"deferred\":0,\"falsePositives\":0,\"uncertain\":0,\"total\":0,\"acceptanceRate\":null},\"root\":\"<dir>\",\"model\":\"jev-1.13.0\",\"generatedAt\":\"<time>\",\"summary\":{\"files\":4,\"targets\":1,\"questions\":1,\"checked\":1,\"pending\":0,\"blocked\":0,\"flagged\":0,\"requests\":0},\"skipped\":[],\"results\":[{\"reviewId\":\"<review>\",\"definitionId\":\"<id>\",\"verification\":null,\"path\":\"other.ts\",\"line\":1,\"target\":\"other.ts.other\",\"group\":\"methods\",\"question\":\"naming\",\"inputHash\":\"<id>\",\"questionHash\":\"<id>\",\"contextId\":\"<id>\",\"status\":\"checked\",\"reason\":null,\"flagged\":false,\"concernProbability\":0,\"selectionReason\":null,\"evaluation\":{\"version\":1,\"inputHash\":\"<id>\",\"questionHash\":\"<id>\",\"targetId\":\"methods:other.ts:function:other.ts.other\",\"questionId\":\"naming\",\"answer\":{\"type\":\"choice\",\"choice\":\"fine\",\"confidence\":1,\"probabilities\":{\"fine\":1,\"wrong\":0,\"insufficient_context\":0}},\"model\":\"jev-1.13.0\",\"evaluatedAt\":\"<time>\",\"requestId\":\"<id>\"},\"initialEvaluation\":null,\"contextReview\":{\"expanded\":false,\"note\":null,\"notes\":[],\"unresolvedCount\":0}}]}\n"
+=== a base that no question needs
+$ argus ["run","--dry-run","--base","missing"]
+exit 0
+out:
+4 files · 4 targets · 4 checks
+0 checked · 4 pending · 0 blocked · 4 requests needed · 0 flagged
+$ argus ["run","--only","other.ts","--base","missing"]
+exit 0
+out:
+4 files · 1 targets · 1 checks
+1 checked · 0 pending · 0 blocked · 0 requests needed · 0 flagged
+0 review candidates (unchanged settled verdicts excluded)
+Report: <dir>/.argus/reports/<time>.json
+Review queue: argus report create --config <dir>/.argus/config.json --base missing
+err:
+Reviewing 1 requests with jev-1.13.0…
+Saved 1/1 requests
+asked POST http://127.0.0.1:4010/v1/review Bearer fixture-key application/json 1050b3c2760c7679
+$ argus ["run","--dry-run","--base","missing","--json"]
+exit 0
+out:
+{
+  "formatVersion": 2,
+  "snapshotId": null,
+  "verificationSummary": {
+    "confirmed": 0,
+    "deferred": 0,
+    "falsePositives": 0,
+    "uncertain": 0,
+    "total": 0,
+    "acceptanceRate": null
+  },
+  "root": "<dir>",
+  "model": "jev-1.13.0",
+  "generatedAt": "<time>",
+  "summary": {
+    "files": 4,
+    "targets": 4,
+    "questions": 4,
+    "checked": 1,
+    "pending": 3,
+    "blocked": 0,
+    "flagged": 0,
+    "requests": 3
+  },
+  "skipped": [],
+  "results": [
+    {
+      "reviewId": "<review>",
+      "definitionId": "<id>",
+      "verification": null,
+      "path": "counter.ts",
+      "line": 2,
+      "target": "counter.ts.value",
+      "group": "methods",
+      "question": "naming",
+      "inputHash": "<id>",
+      "questionHash": "<id>",
+      "contextId": "<id>",
+      "status": "pending",
+      "reason": null,
+      "flagged": false,
+      "concernProbability": 0,
+      "selectionReason": null,
+      "evaluation": null,
+      "initialEvaluation": null,
+      "contextReview": {
+        "expanded": false,
+        "note": null,
+        "notes": [],
+        "unresolvedCount": 0
+      }
+    },
+    {
+      "reviewId": "<review>",
+      "definitionId": "<id>",
+      "verification": null,
+      "path": "game/player.gd",
+      "line": 1,
+      "target": "player.walk",
+      "group": "methods",
+      "question": "naming",
+      "inputHash": "<id>",
+      "questionHash": "<id>",
+      "contextId": "<id>",
+      "status": "pending",
+      "reason": null,
+      "flagged": false,
+      "concernProbability": 0,
+      "selectionReason": null,
+      "evaluation": null,
+      "initialEvaluation": null,
+      "contextReview": {
+        "expanded": false,
+        "note": null,
+        "notes": [],
+        "unresolvedCount": 0
+      }
+    },
+    {
+      "reviewId": "<review>",
+      "definitionId": "<id>",
+      "verification": null,
+      "path": "other.ts",
+      "line": 1,
+      "target": "other.ts.other",
+      "group": "methods",
+      "question": "naming",
+      "inputHash": "<id>",
+      "questionHash": "<id>",
+      "contextId": "<id>",
+      "status": "checked",
+      "reason": null,
+      "flagged": false,
+      "concernProbability": 0,
+      "selectionReason": null,
+      "evaluation": {
+        "version": 1,
+        "inputHash": "<id>",
+        "questionHash": "<id>",
+        "targetId": "methods:other.ts:function:other.ts.other",
+        "questionId": "naming",
+        "answer": {
+          "type": "choice",
+          "choice": "fine",
+          "confidence": 1,
+          "probabilities": {
+            "fine": 1,
+            "wrong": 0,
+            "insufficient_context": 0
+          }
+        },
+        "model": "jev-1.13.0",
+        "evaluatedAt": "<time>",
+        "requestId": "<id>"
+      },
+      "initialEvaluation": null,
+      "contextReview": {
+        "expanded": false,
+        "note": null,
+        "notes": [],
+        "unresolvedCount": 0
+      }
+    },
+    {
+      "reviewId": "<review>",
+      "definitionId": "<id>",
+      "verification": null,
+      "path": "owner.ts",
+      "line": 2,
+      "target": "owner.ts.answer",
+      "group": "methods",
+      "question": "naming",
+      "inputHash": "<id>",
+      "questionHash": "<id>",
+      "contextId": "<id>",
+      "status": "pending",
+      "reason": null,
+      "flagged": false,
+      "concernProbability": 0,
+      "selectionReason": null,
+      "evaluation": null,
+      "initialEvaluation": null,
+      "contextReview": {
+        "expanded": false,
+        "note": null,
+        "notes": [],
+        "unresolvedCount": 1
+      }
+    }
+  ]
+}
+

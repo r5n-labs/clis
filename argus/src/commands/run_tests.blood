@@ -57,12 +57,14 @@ test "command: argus run asks what is open, saves it and says so as TypeScript d
             asks("run --limit 1 --json", [ModelRule { has: "owner.answer", choice: ASKING }]),
             asks("run --only owner.ts --follow-up-limit 0", [ModelRule { has: "\"owner.ts\"", choice: ASKING }]),
             asks("run --dry-run --only owner.ts --json", []),
+            asks("run --only owner.ts --follow-up-limit 0", []),
             asks("run --only owner.ts --limit 1", []),
             asks("run --only *.gd --concurrency 1", []),
-            asks("run --limit 0", []), asks("run --limit 0 --json", []),
+            asks("run --limit 0 --json", []),
             asks("run --concurrency 32 --retries 0", []), asks("run", []), states(".argus"),
         ])
-        let _ = assert_run_course(mut r, "limits and follow-ups", follow)?
+        let followed = assert_run_course(mut r, "limits and follow-ups", follow)?
+        assert requests_of(followed)[3] == 0 && followed.split("$$ argus ")[4].contains(" · 1 requests needed · ")
 
         let expands = run_sources()
         expands.push(asked_config("", [run_question("naming")]))
@@ -133,6 +135,12 @@ test "command: argus run refuses as TypeScript does, and leaves the cache unlock
             asks("run --only other.ts", []), states(".argus"),
         ])
         let _ = assert_run_course(mut r, "a broken project file", damaged)?
+
+        let unused = run_sources()
+        unused.push(asked_config("", [run_question("naming")]))
+        unused.append_cloned([asks("run --dry-run --base missing", []), asks("run --only other.ts --base missing", []), asks("run --dry-run --base missing --json", [])])
+        let planned = assert_run_course(mut r, "a base that no question needs", unused)?
+        assert planned.split("\nexit 0\n").len() == 4
         close_recording(r)?
     }
 }
@@ -216,5 +224,20 @@ test "command: a run whose report cannot be saved keeps its answers and gives th
         assert text.contains("\nexit 1\n") && text.contains("Cannot save run report: <dir>/.argus/reports/<time>.json\nCheck permissions and free space in the state directory")
         assert requests_of(text) == [4, 0] && !text.contains("run.lock")
         assert part_of(text, "# .argus/reports\n", "\n").starts_with("- .argus/reports/<time>.json 600 ")
+    }
+}
+
+@timeout(ms: 600000)
+test "command: a run report that cannot be pruned is named and does not stop the run" {
+    provide { std.sys.Host, Child.Live, FileMode.Live } {
+        let t = std.r#test.TempDir.with_prefix("argus-run")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let stuck = ".argus/reports/2020-01-01T00-00-00.000Z.json"
+        let steps = run_sources()
+        steps.push(asked_config("\"keepRunReports\":1,", [run_question("naming")]))
+        steps.append_cloned([puts_file("$stuck/inside", "a directory"), asks("run", [])])
+        let text = blood_run_course(std.sys.Fs.resolve(t.path())?, steps, [.Blood])?
+        assert text.contains("\nexit 0\n") && text.contains("\nCannot prune old run report <dir>/$stuck: ")
+        assert !text.contains("Pruned ")
     }
 }

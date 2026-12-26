@@ -1003,6 +1003,16 @@ out:
   ]
 }
 
+$ argus ["run","--only","owner.ts","--follow-up-limit","0"]
+exit 0
+out:
+4 files · 1 targets · 1 checks
+0 checked · 1 pending · 0 blocked · 1 requests needed · 0 flagged
+1 review candidates (unchanged settled verdicts excluded)
+Report: <dir>/.argus/reports/<time>.json
+Review queue: argus report create --config <dir>/.argus/config.json
+err:
+Pruned 1 old run report (keepRunReports: 2)
 $ argus ["run","--only","owner.ts","--limit","1"]
 exit 0
 out:
@@ -1026,20 +1036,6 @@ Report: <dir>/.argus/reports/<time>.json
 Review queue: argus report create --config <dir>/.argus/config.json
 err:
 Pruned 1 old run report (keepRunReports: 2)
-$ argus ["run","--limit","0"]
-exit 0
-out:
-4 files · 4 targets · 4 checks
-4 checked · 0 pending · 0 blocked · 0 requests needed · 0 flagged
-0 review candidates (unchanged settled verdicts excluded)
-Report: <dir>/.argus/reports/<time>.json
-Review queue: argus report create --config <dir>/.argus/config.json
-err:
-Reviewing 2 requests with jev-1.13.0…
-Saved 2/2 requests
-Pruned 1 old run report (keepRunReports: 2)
-asked POST http://127.0.0.1:4010/v1/review Bearer fixture-key application/json 1050b3c2760c7679
-asked POST http://127.0.0.1:4010/v1/review Bearer fixture-key application/json 54e176968d82fbb7
 $ argus ["run","--limit","0","--json"]
 exit 0
 out:
@@ -1257,7 +1253,11 @@ out:
 }
 
 err:
+Reviewing 2 requests with jev-1.13.0…
+Saved 2/2 requests
 Pruned 1 old run report (keepRunReports: 2)
+asked POST http://127.0.0.1:4010/v1/review Bearer fixture-key application/json 1050b3c2760c7679
+asked POST http://127.0.0.1:4010/v1/review Bearer fixture-key application/json 54e176968d82fbb7
 $ argus ["run","--concurrency","32","--retries","0"]
 exit 0
 out:
