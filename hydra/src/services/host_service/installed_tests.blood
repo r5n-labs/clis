@@ -90,6 +90,8 @@ test "service: a service starts the launcher of the npm package, wherever the pr
         put("$root/project/$own/bin/hydra", "")?
         assert lasting_program("$root/project/build/hydra") == "$root/project/build/hydra"
         assert lasting_program("$root/bare/$other") == "$root/bare/$other"
+        let neighbour = "$root/project/node_modules/@r5n/other/bin/hydra"
+        assert lasting_program(neighbour) == neighbour
         assert lasting_program("$root/project/nested/$other") == "$root/project/$own/bin/hydra"
         put("$root/project/nested/$own/bin/hydra", "")?
         assert lasting_program("$root/project/nested/$other") == "$root/project/nested/$own/bin/hydra"
