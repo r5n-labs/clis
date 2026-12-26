@@ -25,6 +25,11 @@ Sources live under `src/`, in the folders of [docs/blood-layout.md](../docs/bloo
 | `main.blood`, `cli/` | the entry point, the version, the help of the program itself, and the refusal of every command that is not ported |
 | `domain/text/` | JavaScript's rules for text: UTF-16 units (`units.blood`), white space (`space.blood`), case (`case.blood`), the four normal forms (`normal.blood`), and the generated Unicode tables (`*_tables.blood`) |
 | `domain/patterns/` | JavaScript's regular expressions: the reader of their syntax (`parse.blood`, `escapes.blood`, `tree.blood`), the writer for Blood's engine (`emit.blood`, `ranges.blood`), and test, match, replace and split (`matching.blood`) |
+| `domain/json/` | JSON as JavaScript holds and writes it: reading (`value.blood`), numbers (`number.blood`), strings (`string.blood`), the compact and the stable layout (`write.blood`), SHA-256 (`hash.blood`) |
+| `domain/values/` | the readers that check a value from a file (`readers.blood`) |
+| `domain/files/` | globs: matching (`glob.blood`) and what is wrong with one (`glob_problems.blood`) |
+| `domain/markdown/` | quoting (`quote.blood`) and the sections of a document (`sections.blood`) |
+| `domain/ids.blood` | ids made of titles |
 | `testing/` | shared test helpers and the recordings |
 | `docs/changes-from-ts.md` | every difference from the TypeScript Ariadne |
 
@@ -75,6 +80,35 @@ let value = group_text(m, line, 2) ?? ""
 - Building a pattern takes about 10 microseconds, and at most 300 for one with `\p{L}`. Build it outside a loop and pass it on.
 - The queries of `scripts/reference-patterns.ts` collect every pattern of the TypeScript sources, the ones that are built while the program runs included, make texts for each, and give test, all matches with their groups, a match from a random place, replace and split. `ARIADNE_ROUNDS=<count>` sets how many texts for each pattern a recording compares beyond the ones it keeps. The texts stand in the recordings as hexadecimal digits, because some of them look like tokens.
 
+## Values
+
+An unknown value is a `std.json.Value` in **JavaScript's shape**: a repeated key keeps its first place and its last value, keys that look like an array index come first by number, and a number is spelt as `JSON.stringify` spells it. `parse_js` gives this shape, `js_object` and `js_list` build it, and every function here expects it. A member that is absent is `.None`, where TypeScript has `undefined`; `.Null` is `null`. An optional field that is absent stays absent when it is written: push a member only when it is there.
+
+| TypeScript | Here |
+|------------|------|
+| `JSON.parse(text)` | `parse_js(text)` fails with `std.json.Bad` |
+| `JSON.stringify(v)`, `stableStringify(v)`, `stableLine(v)` | `compact_json(v)`, `stable_stringify(v)`, `stable_line(v)` |
+| `JSON.stringify(text)` in a message | `js_string(text)` |
+| numbers, lists and objects to write | `count_json(u64)`, `number_json(f64)`, `texts_json([str])`, `js_list(items)`, `js_object(pairs)`, `clikit.str_json(text)` |
+| `sha256Hex(data)` | `sha256_hex(data)` |
+| `withValidation(subject, hint, () => read(v))` | `with_validation(subject, hint, try read(v))` |
+| `value.key`, `value[key]` | `field(value, key)` |
+| `readObject`, `readMap`, `readList`, `readOptional`, `readOptionalYaml` | `read_object`, `read_map`, `read_list`, `read_optional`, `read_optional_yaml`, with a closure for the parts |
+| `readRequired(v, path, read)` | `read(required(v, path)?, path)?` |
+| `readString`, `readName`, `readPositiveInteger` and the other readers | the same names in snake case |
+| `readEnum(names, v, path)` | `read_enum(TABLE, v, path)`, where `TABLE` pairs each name with its value, and `name_of(TABLE, x)` back |
+| `throw new ValidationError(message)` | `fail invalid(message)` |
+| `slugify`, `uniqueId`, `count(n, noun)`, `estimateTokens`, `diffLines` | `slugify`, `unique_id`, `counted`, `estimate_tokens`, `diff_lines` |
+| `matchesAny(path, globs)` | `matches_any(path, globs)`; for many paths `globs_of(globs)` once and `any_glob_matches` |
+| `globProblem`, `fileGlobProblem`, `writtenGlobProblem`, `writtenFileGlobProblem`, `shownGlob` | `glob_problem`, `file_glob_problem`, `written_glob_problem`, `written_file_glob_problem`, `shown_glob` |
+| `code`, `fenced`, `indent`, `quoted`, `itemText` and the rest of `quote.ts` | `code_span`, `fenced`, `indented`, `quoted`, `item_text`; the margin is always given |
+| `escapeHidden`, `oneLine`, `asLines`, `normaliseLineEndings` | `escape_hidden`, `one_line`, `as_lines`, `normalise_line_endings` |
+| `readSections`, `headingKey`, `openingFence`, `closesFence` | `read_sections`, `heading_key`, `opening_fence`, `closes_fence` |
+
+- `domain/json/{number,string,value}.blood` and `domain/files/glob.blood` were taken over from argus at 0d2cc454 (its `domain/json/` and `domain/files/glob.blood`). They move to `clikit` with the other shared code.
+- The matcher of globs differs from the one in argus in one rule. Bun walks up to the first group of a pattern as if there were none, and tries every length of each star only when the start of a branch goes with the path there (`head` of `Glob`). The rule was found by comparing, not in Bun's sources: with it 12 million pairs of star-heavy patterns and paths gave no difference, and without it 34 of 2 million did.
+- A test that only looks at the characters of a word is a loop here, not a `js_pattern`: a loop has no budget to run out of.
+
 ## Recordings
 
 Expected results come from the TypeScript Ariadne, never from a hand or from the Blood binary. A test opens a `recording(name)`, asks it a query of `scripts/reference.ts` for each step with `answer`, compares with `assert_same` and ends with `close_recording`.
@@ -86,6 +120,6 @@ Expected results come from the TypeScript Ariadne, never from a hand or from the
 
 ## Tests
 
-- Name every test with its area prefix, because the ari checks select areas with `-k`: `cli:` for what the program answers itself and for the recordings, `text:` for case, white space, order and normal forms, `pattern:` for regular expressions.
+- Name every test with its area prefix, because the ari checks select areas with `-k`: `cli:` for what the program answers itself and for the recordings, `text:` for case, white space, order and normal forms, `pattern:` for regular expressions, `json:`, `value:` for readers and ids, `glob:`, `quote:`, `markdown:` for sections and line differences.
 - Test services in a `std.r#test.TempDir` under `std.sys.Host`. Never read the real home directory, network or user configuration.
 - Pin every bug fix with a test that fails without it.
