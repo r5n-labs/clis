@@ -1,0 +1,123 @@
+namespace argus
+
+/// The ids of a plan's contexts by their places, so that each context is encoded and hashed once,
+/// however many questions share it and however often a plan is batched. `hashed` counts them.
+priv struct BatchMemory {
+    context_ids: Map<u64, str> = Map.new()
+    hashed: u64 = 0
+}
+
+/// What one request may hold at most.
+@derive(Copy)
+priv struct BatchLimits {
+    questions: u64
+    bytes: u64
+}
+
+/// The fingerprint of the context at `place`, `contextFingerprint` in storage/fingerprints.ts.
+priv fn batch_context_id(plan: ReviewPlan, place: u64, mut memory: BatchMemory) -> str {
+    if memory.context_ids.get_cloned(place) is .Some(id) { return id }
+    let id = fingerprint(payload_state_json(plan.contexts[place]))
+    memory.context_ids.insert(place, id.clone())
+    memory.hashed += 1
+    id
+}
+
+/// The requests for the questions of `plan` that have no answer yet, `batches` in
+/// services/RequestBatcher.ts. Questions share a request when they are about the same context and
+/// both are, or neither is, a follow-up.
+priv fn request_batches(plan: ReviewPlan, config: Config, mut memory: BatchMemory) -> Vec<RequestBatch> fails { clikit.Fault } {
+    let model = resolve_model(plan.model) catch { e => fail fault_of(e) }
+    let limits = BatchLimits {
+        questions: std.num.min(config.max_questions, model.max_questions ?? config.max_questions),
+        bytes: std.num.min(config.max_request_bytes, model.max_request_bytes ?? config.max_request_bytes),
+    }
+    let out: Vec<RequestBatch> = []
+    for group in batch_groups(plan, mut memory) { split_batch_group(plan, model.id, group, limits, mut out)? }
+    out
+}
+
+/// The places of the items that wait for an answer, by what their requests share, in the order in
+/// which the plan names each group first. A question that the plan asks twice is asked once.
+priv fn batch_groups(plan: ReviewPlan, mut memory: BatchMemory) -> Vec<Vec<u64>> {
+    let groups: Vec<Vec<u64>> = []
+    let places: Map<str, u64> = Map.new()
+    let seen: Set<str> = Set.new()
+    for i in 0..plan.items.len() {
+        let item = plan.items[i].clone()
+        if item.evaluation.is_some() || item.blocked.is_some() { continue }
+        let phase = if item.expanded { "expanded" } else { "initial" }
+        let key = "$phase:${batch_context_id(plan, item.context, mut memory)}"
+        let place: u64 = places.lookup(key) ?? groups.len()
+        if place == groups.len() {
+            places.insert(key.clone(), place)
+            groups.push([])
+        }
+        if seen.insert("$key:${item.input_hash}:${item.question_hash}") { groups[place].push(i) }
+    }
+    groups
+}
+
+/// Fills requests with the questions at `items` in their order, `splitGroup` in
+/// services/RequestBatcher.ts. A question that does not fit begins the next request.
+priv fn split_batch_group(plan: ReviewPlan, model: str, items: [u64], limits: BatchLimits, mut out: Vec<RequestBatch>) fails { clikit.Fault } {
+    let context = plan.items[items[0]].context
+    let envelope = payload_envelope_bytes(model, plan.contexts[context]) catch { e => fail fault_of(e) }
+    let current: Vec<u64> = []
+    let bytes = envelope
+    for i in items {
+        let item = plan.items[i].clone()
+        let body = payload_question_body_bytes(item)
+        if !current.is_empty() && (current.len() + 1 > limits.questions || bytes + payload_question_bytes(current.len(), body) > limits.bytes) {
+            out.push(RequestBatch { model: model.clone(), context, items: current })
+            current = []
+            bytes = envelope
+        }
+        bytes += payload_question_bytes(current.len(), body)
+        current.push(i)
+        if bytes > limits.bytes {
+            fail fault("Context too large: ${plan.targets[item.target].path} / ${item.question.id}", "Narrow contextFiles or choose a smaller context mode; Argus never truncates source")
+        }
+    }
+    out.push(RequestBatch { model: model.clone(), context, items: current })
+}
+
+/// The id of the request for `batch`, under which its receipt is kept: the fingerprint of what it
+/// asks, in which the id of the context stands for the context.
+priv fn batch_request_id(plan: ReviewPlan, batch: RequestBatch, mut memory: BatchMemory) -> str {
+    let o = std.json.object()
+    o.push("model", clikit.str_json(batch.model))
+    o.push("questions", payload_questions_json(plan, batch))
+    o.push("state", clikit.str_json(batch_context_id(plan, batch.context, mut memory)))
+    let url: str = plan.endpoint ?? ""
+    if !url.is_empty() { o.push("endpoint", clikit.str_json(url)) }
+    fingerprint(o.finish())
+}
+
+/// Whether `batch` asks a follow-up question, `isFollowUp` in services/ReviewSession.ts.
+priv fn is_follow_up_batch(plan: ReviewPlan, batch: RequestBatch) -> bool {
+    batch.items.any { i => plan.items[i].expanded }
+}
+
+/// How many requests a session may send; no `requests` means any number.
+@derive(Copy)
+priv struct BatchQuota {
+    requests: u64 = 0
+    follow_ups: u64 = 10
+}
+
+/// The first of `batches` that `quota` allows, `selectRequests` in services/ReviewSession.ts.
+/// Follow-up requests over their limit are passed over.
+priv fn select_batches(plan: ReviewPlan, batches: [RequestBatch], quota: BatchQuota) -> Vec<RequestBatch> {
+    let out: Vec<RequestBatch> = []
+    let follow_ups: u64 = 0
+    for batch in batches {
+        if quota.requests > 0 && out.len() >= quota.requests { break }
+        if is_follow_up_batch(plan, batch) {
+            if follow_ups >= quota.follow_ups { continue }
+            follow_ups += 1
+        }
+        out.push(batch.clone())
+    }
+    out
+}

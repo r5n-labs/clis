@@ -1,0 +1,212 @@
+namespace argus
+
+/// One run of argus on a plan: the answers that the provider gives about each context, and the
+/// batches whose answer an earlier run left in a receipt, by their places.
+priv struct RunCase {
+    plan: ReviewPlan
+    follow_ups: Vec<Option<FollowUp>> = []
+    config: Config
+    width: u64
+    keep: bool = false
+    retries: u64 = 3
+    quota: Option<BatchQuota> = .None
+    answers: Vec<Vec<WireStep>>
+    kept: Vec<(u64, str)> = []
+}
+
+priv fn run_case_json(c: RunCase) -> std.json.Value {
+    let answers: Vec<std.json.Value> = []
+    for steps in c.answers {
+        let attempts: Vec<std.json.Value> = []
+        for step in steps { attempts.push(run_step_json(step)) }
+        answers.push(json_items(attempts))
+    }
+    let kept: Vec<std.json.Value> = []
+    for k in c.kept { kept.push(object_of([("place", count_json(k.0)), ("body", clikit.str_json(k.1))])) }
+    let o = std.json.object()
+    o.push("plan", plan_json(c.plan, c.follow_ups))
+    o.push("limits", limits_json(c.config))
+    o.push("width", count_json(c.width))
+    o.push("keep", .Bool(c.keep))
+    o.push("retries", count_json(c.retries))
+    if c.quota is .Some(q) { o.push("quota", quota_json(q)) }
+    o.push("answers", json_items(answers))
+    o.push("kept", json_items(kept))
+    o.finish()
+}
+
+/// `step` with its whole body.
+priv fn run_step_json(step: WireStep) -> std.json.Value {
+    let .Answered { status, retry_after, body } = step.result else {
+        return object_of([("ms", number_json(step.ms)), ("status", count_json(0)), ("fault", .Bool(true))])
+    }
+    let o = std.json.object()
+    o.push("ms", number_json(step.ms))
+    o.push("status", count_json(status))
+    if retry_after is .Some(text) { o.push("retryAfter", clikit.str_json(text)) }
+    o.push("body", clikit.str_json(body))
+    o.finish()
+}
+
+/// The first letters of the states of the receipts in `cache`, and how many evaluations it holds.
+priv fn cache_states(cache: str) -> str needs { std.sys.Fs } fails { std.sys.IoError, clikit.Fault } {
+    let states = ""
+    let requests = std.path.join(cache, REQUESTS_DIRECTORY)
+    if std.sys.Fs.exists(requests)? {
+        for name in names_in(requests)? {
+            let saved = js_members(read_json(std.path.join(requests, name))?)
+            if member(saved, "status") is .Some(.Str(text)) { states.push(text[0..1]) }
+        }
+    }
+    let count: u64 = 0
+    let evaluations = std.path.join(cache, EVALUATIONS_DIRECTORY)
+    if std.sys.Fs.exists(evaluations)? {
+        for name in names_in(evaluations)? { count += names_in(std.path.join(evaluations, name))?.len() }
+    }
+    "$states $count"
+}
+
+/// Gives the plan of `c` its answers and turns every question that `b` answered into its follow-up.
+priv fn refresh_case(c: RunCase, store: EvaluationStore, mut plan: ReviewPlan) needs { std.sys.Fs } fails { clikit.Fault } {
+    find_evaluations(store, mut plan)?
+    for i in 0..plan.items.len() {
+        if plan.items[i].expanded || !(plan.items[i].evaluation is .Some(e) && e.answer.choice == "b") { continue }
+        let .Some(next) = c.follow_ups[i] else { continue }
+        plan.items[i].context = next.context
+        plan.items[i].input_hash = next.input_hash.clone()
+        plan.items[i].expanded = true
+        let item = plan.items[i].clone()
+        plan.items[i].evaluation = find_evaluation(store, item.input_hash, item.question_hash, item.question.criteria)?
+    }
+}
+
+priv fn note_update(u: RunUpdate, cache: str) needs { WireLog, std.sys.Fs } {
+    let line: str = match u {
+        .Saved { completed, total } => "saved $completed/$total ${cache_states(cache) ?? "broken"}",
+        .Retrying { notice } => "retry ${notice_text(notice)}",
+    }
+    WireLog.note(line)
+}
+
+/// Plays `c` in `cache` and gives what happened when, in the words of the query `runner-runs`.
+priv fn played_run(c: RunCase, cache: str, dir: str) -> Vec<str> needs { ModelWire, WireLog, EndSignals, SignalNotes, std.sys.Fs, FileMode, std.sys.Clock, std.sys.Random } fails { clikit.Fault, Invalid, std.json.Bad } {
+    let store = EvaluationStore { directory: cache.clone() }
+    let runner = review_runner(store, c.width, c.keep)?
+    let calls = open_calls(sample_client(c.retries)?)
+    errdefer end_calls(move calls)
+    let plan = c.plan.clone()
+    let memory = BatchMemory {}
+    let batches = request_batches(plan, c.config, mut memory)?
+    for (place, body) in c.kept {
+        let batch = batches[place].clone()
+        let asked: Vec<Vec<(str, str)>> = []
+        for i in batch.items { asked.push(plan.items[i].question.criteria.clone()) }
+        let answered = AnsweredRequest { response: parse_model_response(.Some(parse_js(body)?), asked)?, started_at: RECEIPT_STARTED_AT.clone(), duration_ms: .Some(1234.0) }
+        receipt_answered(runner.receipts, batch_request_id(plan, batch, mut memory), plan, batch, answered)?
+    }
+    let ended: Result<str, clikit.Fault> = match c.quota {
+        .Some(q) => try {
+            let left = run_session(runner, mut calls, mut plan, c.config, q, batches, mut memory, { u => note_update(u, cache) }, { p => try refresh_case(c, store, mut p) })?
+            "${left.len()}"
+        },
+        .None => try {
+            run_requests(runner, mut calls, mut plan, batches, mut memory, { u => note_update(u, cache) }, { p => try find_evaluations(store, mut p) })?
+            ""
+        },
+    }
+    match ended {
+        .Ok(left) => WireLog.note("done $left"),
+        .Err(f) => WireLog.note("fail ${failure_line(f, dir)}"),
+    }
+    let choices = ""
+    for item in plan.items { choices.push(if item.evaluation is .Some(e) { e.answer.choice.clone() } else { "-" }) }
+    WireLog.note(choices)
+    end_calls(move calls)
+    assert SignalNotes.left() == (0, 0, 0)
+    assert WireLog.open_requests() == 0
+    assert WireLog.most_at_once() <= c.width
+    WireLog.lines()
+}
+
+/// Between one and three questions about each of a few contexts. The provider mostly answers, in any
+/// order; `trouble` in a hundred attempts fail. An answer `b` leads to a follow-up question where the
+/// context has one, which is about a context of its own.
+priv fn thrown_run(mut d: Dice, trouble: u64, session: bool) -> RunCase fails { Invalid } {
+    let count = 1 + roll(mut d, 7)
+    let keep = roll(mut d, 5) == 0
+    let sources: Vec<str> = []
+    for i in 0..2 * count { sources.push("source $i ${repeated("x", if !keep && roll(mut d, 12) == 0 { 250000 } else { roll(mut d, 400) })}") }
+    let plan = numbered_plan("jev-1.13.0", sources)
+    plan.items = []
+    let follow_ups: Vec<Option<FollowUp>> = []
+    let answers: Vec<Vec<WireStep>> = []
+    let later: Vec<Vec<WireStep>> = []
+    for place in 0..count {
+        let asked = 1 + roll(mut d, 3)
+        let followed = session && roll(mut d, 2) == 0
+        for i in 0..asked {
+            let number = 10 * place + i
+            plan.items.push(numbered_item(number, place, "Question $i?"))
+            follow_ups.push(if followed { .Some(FollowUp { context: count + place, input_hash: checksum(std.bytes.of_str("follow-up $number")) }) } else { .None })
+        }
+        answers.push(thrown_answers(mut d, trouble, asked))
+        later.push(thrown_answers(mut d, trouble, asked))
+    }
+    for steps in later { answers.push(steps.clone()) }
+    let c = RunCase { plan, follow_ups, config: limited_config(100, AMPLE_BYTES)?, width: 1 + roll(mut d, 4), keep, retries: roll(mut d, 3), answers }
+    if session { c.quota = .Some(BatchQuota { requests: roll(mut d, 7), follow_ups: roll(mut d, 5) }) }
+    c
+}
+
+/// Up to three attempts at a request with `asked` questions, of which the last may succeed.
+priv fn thrown_answers(mut d: Dice, trouble: u64, asked: u64) -> Vec<WireStep> {
+    let body = chosen_body(asked, if roll(mut d, 2) == 0 { "a" } else { "b" })
+    let out: Vec<WireStep> = []
+    for _ in 0..3 {
+        let ms = 1.0 + roll(mut d, 3000).to_f64()
+        let step = thrown_step(mut d, trouble)
+        if step.result is .Answered { status, .. } && status == 200 { step.result = .Answered { status: 200, retry_after: .None, body: body.clone() } }
+        step.ms = ms
+        out.push(step)
+    }
+    out
+}
+
+test "runner: random runs and sessions send, save, resume and fail as in TypeScript" {
+    provide { std.sys.Host, FileMode.Live } {
+        let r = recording("runner-runs")?
+        let dir = std.r#test.TempDir.with_prefix("argus-runs-")?
+        defer dir.close()?
+        let d = Dice { state: 4711 }
+        let input: Vec<std.json.Value> = []
+        let lines: Vec<str> = []
+        provide { std.sys.Clock.Test } {
+            for place in 0u64..40u64 {
+                let first = thrown_run(mut d, if place % 3 == 0 { 0 } else { 25 }, place % 2 == 0)?
+                if place % 5 == 0 { first.kept = [(0, chosen_body(asked_first(first.plan)))] }
+                let second = first.clone()
+                second.width = 1 + roll(mut d, 4)
+                second.kept = []
+                second.answers = []
+                for steps in first.answers { second.answers.push([steps[2].clone()]) }
+                input.push(json_items([run_case_json(first), run_case_json(second)]))
+                let cache = std.path.join(dir.path(), "blood/$place")
+                make_state_dirs(cache)?
+                for c in [first, second] {
+                    provide { ModelWire.Scripted(c.answers.clone()), EndSignals.Noted([]) } {
+                        for line in played_run(c, cache, dir.path())? { lines.push(line.clone()) }
+                    }
+                }
+                lines.push(tree_text(cache)?)
+            }
+        }
+        let expected = answer(mut r, "random runs", dir.path(), "runner-runs", [input_file(dir.path(), json_items(input))?])?
+        assert_same("runs", expected, std.text.join(lines, "\n"))
+        close_recording(r)?
+    }
+}
+
+/// How many questions `plan` asks about its first context.
+priv fn asked_first(plan: ReviewPlan) -> u64 {
+    plan.items.count { item => item.context == 0 }
+}

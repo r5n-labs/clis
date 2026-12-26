@@ -1,6 +1,6 @@
 namespace argus
 
-priv fn lock_refusal(mut store: EvaluationStore) -> (str, str) needs { std.sys.Fs, FileMode, std.sys.Env, std.sys.Process, std.sys.Clock, std.sys.Random, std.sys.Stdio } {
+priv fn lock_refusal(mut store: EvaluationStore) -> (str, str) needs { EndSignals, std.sys.Fs, FileMode, std.sys.Env, std.sys.Process, std.sys.Clock, std.sys.Random, std.sys.Stdio } {
     let taken = try lock_cache(mut store)
     match taken {
         .Ok(lock) => {
@@ -12,7 +12,7 @@ priv fn lock_refusal(mut store: EvaluationStore) -> (str, str) needs { std.sys.F
 }
 
 test "state: a held lock refuses a second holder and is removed only by its owner" {
-    provide { std.sys.Host, FileMode.Live } {
+    provide { std.sys.Host, FileMode.Live, EndSignals.Noted([]) } {
         let t = std.r#test.TempDir.with_prefix("argus-lock")?
         defer std.r#test.TempDir.close_quiet(move t)
         let store = EvaluationStore { directory: t.path() }
@@ -31,7 +31,7 @@ test "state: a held lock refuses a second holder and is removed only by its owne
 }
 
 test "state: a lock left by a terminated process on this host is overwritten in place and reported" {
-    provide { std.sys.Host, FileMode.Live } {
+    provide { std.sys.Host, FileMode.Live, EndSignals.Noted([]) } {
         let t = std.r#test.TempDir.with_prefix("argus-lock")?
         defer std.r#test.TempDir.close_quiet(move t)
         let store = EvaluationStore { directory: t.path() }
@@ -55,7 +55,7 @@ test "state: a lock left by a terminated process on this host is overwritten in 
 }
 
 test "state: only a dead process of this host makes a lock stale" {
-    provide { std.sys.Host, FileMode.Live } {
+    provide { std.sys.Host, FileMode.Live, EndSignals.Noted([]) } {
         let t = std.r#test.TempDir.with_prefix("argus-lock")?
         defer std.r#test.TempDir.close_quiet(move t)
         let store = EvaluationStore { directory: t.path() }
@@ -70,7 +70,7 @@ test "state: only a dead process of this host makes a lock stale" {
 }
 
 test "state: a live reclaim file blocks replacing a stale lock, and stale reclaim files are replaced up to two levels" {
-    provide { std.sys.Host, FileMode.Live } {
+    provide { std.sys.Host, FileMode.Live, EndSignals.Noted([]) } {
         let t = std.r#test.TempDir.with_prefix("argus-lock")?
         defer std.r#test.TempDir.close_quiet(move t)
         let store = EvaluationStore { directory: t.path() }
@@ -100,7 +100,7 @@ test "state: a live reclaim file blocks replacing a stale lock, and stale reclai
 }
 
 test "state: a lock that cannot be created or replaced fails with its path" {
-    provide { std.sys.Host, FileMode.Live } {
+    provide { std.sys.Host, FileMode.Live, EndSignals.Noted([]) } {
         let t = std.r#test.TempDir.with_prefix("argus-lock")?
         defer std.r#test.TempDir.close_quiet(move t)
         put(std.path.join(t.path(), "file"), "")?

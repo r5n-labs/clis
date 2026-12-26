@@ -1,0 +1,70 @@
+namespace argus
+
+priv struct SignalState {
+    watches: u32 = 0
+    watching: u64 = 0
+    held: u64 = 0
+    children: Vec<u32> = []
+    lines: Vec<str> = []
+    /// How many more times a signal is asked about before it waits.
+    asked: Option<u64> = .None
+}
+
+/// Lets a test see what signals were told, and send one.
+priv service SignalNotes {
+    fn lines() -> Vec<str>;
+    /// How many watches, holds and children there are now.
+    fn left() -> (u64, u64, u64);
+    /// Lets a signal arrive just before it is asked about for the `after`-th time from now.
+    fn send(after: u64);
+}
+
+/// Signals that never end the test: they write down what they were told and what they would have
+/// ended. `files` are looked for when a watch begins.
+pub layer EndSignals.Noted(files: Vec<str>): EndSignals, SignalNotes needs { std.sys.Fs } {
+    let state: std.sync.Shared<std.sync.Mutex<SignalState>> = std.sync.Shared.new_mutex<SignalState>(SignalState {})
+    fn watch(path: str, owner: str) -> u32 {
+        let there: Vec<str> = []
+        for f in files {
+            if std.sys.Fs.exists(f) ?? true { there.push(f.clone()) }
+        }
+        let line = if path.is_empty() { "watch requests" } else { "watch a lock of ${owner.len() > 0}, there: ${there.len()}" }
+        std.sync.Shared.with_mutex<SignalState, u32>(state, |mut s: SignalState| -> u32 {
+            s.lines.push(line)
+            s.watching += 1
+            s.watches += 1
+            s.watches
+        })
+    }
+    fn unwatch(number: u32) {
+        std.sync.Shared.with_mutex<SignalState, ()>(state, |mut s: SignalState| {
+            assert number > 0 && number <= s.watches
+            s.watching -= 1
+            s.lines.push("unwatch $number")
+        })
+    }
+    fn hold() { std.sync.Shared.with_mutex<SignalState, ()>(state, |mut s: SignalState| { s.held += 1 }) }
+    fn release() { std.sync.Shared.with_mutex<SignalState, ()>(state, |mut s: SignalState| { s.held -= 1 }) }
+    fn is_waiting() -> bool {
+        std.sync.Shared.with_mutex<SignalState, bool>(state, |mut s: SignalState| -> bool {
+            let .Some(left) = s.asked else { return false }
+            if left > 0 { s.asked = .Some(left - 1) }
+            left == 0
+        })
+    }
+    fn let_in() {
+        std.sync.Shared.with_mutex<SignalState, ()>(state, |mut s: SignalState| {
+            if s.asked is .Some(0) { s.lines.push("ended with ${s.children.len()} children") }
+        })
+    }
+    fn child(group: u32, runs: bool) {
+        std.sync.Shared.with_mutex<SignalState, ()>(state, |mut s: SignalState| {
+            if runs { return s.children.push(group) }
+            assert s.children.contains(group)
+            s.children = s.children.filter { c => c != group }
+        })
+    }
+    fn lines() -> Vec<str> { std.sync.Shared.with_mutex<SignalState, Vec<str>>(state, |mut s: SignalState| -> Vec<str> { s.lines.clone() }) }
+    fn left() -> (u64, u64, u64) { std.sync.Shared.with_mutex<SignalState, (u64, u64, u64)>(state, |mut s: SignalState| -> (u64, u64, u64) { (s.watching, s.held, s.children.len()) }) }
+    fn send(after: u64) { std.sync.Shared.with_mutex<SignalState, ()>(state, |mut s: SignalState| { s.asked = .Some(after) }) }
+}

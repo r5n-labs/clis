@@ -33,7 +33,7 @@ priv fn scenario_scripts(s: Scenario) -> Vec<Vec<WireStep>> {
 }
 
 /// Plays `s` on a wire that follows its scripts and gives the lines of what happened when.
-priv fn played(s: Scenario) -> Vec<str> needs { ModelWire, WireLog, std.sys.Clock } fails { Invalid } {
+priv fn played(s: Scenario) -> Vec<str> needs { EndSignals, ModelWire, WireLog, std.sys.Clock } fails { Invalid } {
     let plan = scenario_plan(s)?
     let calls = open_calls(sample_client(s.retries)?)
     let next: u64 = 0
@@ -147,7 +147,7 @@ test "models: requests start, wait, repeat and end at the times of TypeScript" {
         let lines: Vec<str> = []
         for s in scenarios {
             input.push(scenario_json(s))
-            provide { std.sys.Clock.Test, ModelWire.Scripted(scenario_scripts(s)) } { lines.push(std.text.join(played(s)?, "\n")) }
+            provide { std.sys.Clock.Test, ModelWire.Scripted(scenario_scripts(s)), EndSignals.Noted([]) } { lines.push(std.text.join(played(s)?, "\n")) }
         }
         let file = std.path.join(dir.path(), "scenarios.json")
         put(file, compact_json(json_items(input)))?
@@ -158,7 +158,7 @@ test "models: requests start, wait, repeat and end at the times of TypeScript" {
 
 test "models: giving up the calls ends every request that runs" {
     provide { std.sys.Host } {
-        provide { std.sys.Clock.Test, ModelWire.Scripted([[good_step(5000.0)], [good_step(100.0)], [good_step(5000.0)]]) } {
+        provide { std.sys.Clock.Test, ModelWire.Scripted([[good_step(5000.0)], [good_step(100.0)], [good_step(5000.0)]]), EndSignals.Noted([]) } {
             let plan = numbered_plan("jev-1.13.0", ["a", "b", "c"])
             let batches = single_batches(plan)
             let calls = open_calls(sample_client()?)

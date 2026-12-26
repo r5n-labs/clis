@@ -2,6 +2,7 @@ import { configQueries } from "./reference-config";
 import { type Query, query } from "./reference-kit";
 import { modelQueries } from "./reference-models";
 import { projectQueries } from "./reference-project";
+import { runnerQueries } from "./reference-runner";
 import { stateQueries } from "./reference-state";
 import { syntaxQueries } from "./reference-syntax";
 
@@ -9,6 +10,7 @@ const queries: Record<string, Query> = {
   ...configQueries,
   ...modelQueries,
   ...projectQueries,
+  ...runnerQueries,
   ...stateQueries,
   ...syntaxQueries,
 };
