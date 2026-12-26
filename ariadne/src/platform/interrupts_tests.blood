@@ -17,3 +17,37 @@ test "wait: a signal ends the wait it arrives in and every later one" {
         }
     }
 }
+
+test "wait: a time limit ends every wait like a signal does, and lets a signal through" {
+    provide { std.sys.Host } {
+        provide { std.sys.Clock.Test, Interrupts.Unheard } {
+            let began = std.sys.Clock.now()
+            provide { Interrupts.Until(began + 5000 * NS_PER_MS) } {
+                pause(1000)?
+                stop_if_interrupted()?
+                assert !Interrupts.hears_signals()
+                let f = refused(try pause(60_000))
+                assert f.tag == LATE_TAG && is_interruption(f)
+                assert std.sys.Clock.now() - began == 5000 * NS_PER_MS
+                assert refused(try stop_if_interrupted()).tag == LATE_TAG
+            }
+        }
+        provide { Interrupts.Live } {
+            provide { Interrupts.Until(std.u64.MAX) } {
+                assert Interrupts.hears_signals()
+                signal_self(std.os.SIGHUP)
+                assert refused(try pause(60_000)).code == 129
+            }
+        }
+    }
+}
+
+test "wait: a program that a signal reached exits with it, whatever it made of it" {
+    provide { std.sys.Host } {
+        provide { Interrupts.Live } {
+            assert finished(.Ok(7), false) == 7
+            signal_self(std.os.SIGINT)
+            assert finished(.Ok(0), false) == 130
+        }
+    }
+}

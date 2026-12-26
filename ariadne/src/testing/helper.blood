@@ -9,6 +9,7 @@ priv const HELPER_LOOKS: u64 = 12_000
 /// - `lock-race <lock> <counter> <rounds>` adds one to the number in the file `<counter>` under the lock.
 /// - `record-race <root> <state> <task> <rounds>` adds one to the attempts of a task under its lock.
 /// - `read <most> [<mark>]` makes the file `<mark>` and tells how many bytes its standard input gave.
+/// - `pipe` tells how a program ends that gets SIGPIPE.
 /// - `clean <directory>` holds everything that ari cleans up, and waits.
 pub fn run_helper(args: [str]) -> u8 needs { Store, std.sys.Stdio, std.os.Libc } {
     finished(try help(args), false)
@@ -23,6 +24,7 @@ priv fn help(args: [str]) -> u8 needs { Store, std.sys.Stdio, std.os.Libc } fail
             if args.len > 2 { write_text(args[2], "")? }
             std.sys.Stdio.eprintln("${read_input(std.num.parse_u64(args[1]) ?? 0)?.len()}")
         },
+        "pipe" => std.sys.Stdio.eprintln("${exit_number(run_program(Program { argv: ["sh", "-c", "kill -PIPE $$$$; exit 1"] })?.exit)}"),
         "clean" => clean_up_after(args[1])?,
         _ => fail plain_fault("No helper ${args[0]}"),
     }

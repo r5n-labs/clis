@@ -53,10 +53,14 @@ priv fn run_command(command: str, cwd: str, seconds: f64) -> CommandOutcome need
         command: command.clone(),
         exit_code: if exit is .Code { code } { .Some(code.to_u64()) } else { .None },
         timed_out,
-        duration_ms: (elapsed + NS_PER_MS / 2) / NS_PER_MS,
+        duration_ms: rounded_ms(elapsed),
         output_sha256: std.enc.hex_32(capture.hasher.finish()),
         output_tail: lines_tail(capture.window, TAIL_LINES),
     }
+}
+
+priv fn rounded_ms(ns: u64) -> u64 {
+    (ns + NS_PER_MS / 2) / NS_PER_MS
 }
 
 /// Reads what `child` writes until its output ends, at most a second past its own end, and gives that
