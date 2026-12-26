@@ -1,0 +1,41 @@
+namespace ariadne
+
+/// Process groups, and processes by their number.
+pub service Groups default Groups.Live {
+    /// `kill(2)`: a `target` below zero is the group of that number, and signal 0 only asks.
+    fn signal(target: i32, sig: i32) fails { std.os.Errno };
+}
+
+pub layer Groups.Live: Groups needs { std.sys.ProcSys } {
+    fn signal(target: i32, sig: i32) fails { std.os.Errno } {
+        let _ = std.sys.ProcSys.send_signal(target, sig)?
+    }
+}
+
+/// The target of a signal for the group that `leader` leads. 0 would be ari's own group and 1 every
+/// process of the user, so neither is ever a leader.
+priv fn group_target(leader: u32) -> i32 {
+    assert leader > 1 && leader <= std.i32.MAX.to_u32()
+    0 - leader.to_i32()
+}
+
+/// Sends `sig` to the group that `leader` leads. One that is gone, or that holds only processes which
+/// have ended or belong to someone else, needs none.
+priv fn signal_group(leader: u32, sig: i32) needs { Groups } fails { clikit.Fault } {
+    let sent = try Groups.signal(group_target(leader), sig)
+    if sent is .Err(e) && e.code != std.os.ESRCH && e.code != std.os.EPERM { fail plain_fault("Cannot signal the process group $leader: ${std.sys.io_of(e.code, "").kind.message()}") }
+}
+
+/// Whether the group that `leader` leads has a process left.
+priv fn group_alive(leader: u32) -> bool needs { Groups } {
+    let asked = try Groups.signal(group_target(leader), 0)
+    !(asked is .Err(e) && e.code == std.os.ESRCH)
+}
+
+/// Whether the process `pid` exists, also when it belongs to someone else. A number that no process can
+/// have counts as alive, as in TypeScript, where asking for it fails in another way.
+priv fn process_alive(pid: i64) -> bool needs { Groups } {
+    if pid < std.i32.MIN.to_i64() || pid > std.i32.MAX.to_i64() { return true }
+    let asked = try Groups.signal(pid.to_i32(), 0)
+    !(asked is .Err(e) && e.code == std.os.ESRCH)
+}

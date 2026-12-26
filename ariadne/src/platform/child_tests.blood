@@ -1,0 +1,187 @@
+namespace ariadne
+
+/// Whether the process whose number is in the file `path` is gone, or soon will be.
+priv fn ends_soon(path: str) -> bool needs { std.sys.Fs, std.sys.Clock, Groups } {
+    let pid: i64 = std.num.parse_i64(js_trimmed(std.sys.Fs.read_text(path) ?? "")) ?? 0
+    if pid <= 1 { return false }
+    for _ in 0..200 {
+        if !process_alive(pid) { return true }
+        std.sys.Clock.sleep(std.time.millis(10))
+    }
+    false
+}
+
+priv fn shell(script: str, dir: str) -> Program {
+    Program { argv: ["sh", "-c", script.clone(), "sh"], cwd: dir.clone() }
+}
+
+test "child: a program gets its input, directory and variables, and its outputs stay apart" {
+    provide { std.sys.Host, Groups.Live, Interrupts.Unheard } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-child")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let p = shell("basename \"$$PWD\"; cat; echo \"$$ADDED|$${LANG-gone}|$$KEPT\" >&2; exit 7", t.path())
+        p.input = .Some("text é\nmore")
+        p.vars = [("ADDED", .Some("a=b c")), ("LANG", .None), ("MISSING", .None)]
+        provide { std.sys.Env.Fixed(fixture_env(t.path(), [("LANG", "x"), ("KEPT", "k"), ("ADDED", "old")])?) } {
+            let ran = run_program(p)?
+            assert exit_number(ran.exit) == 7 && !ran.timed_out
+            assert decoded(ran.stdout.view_of()) == "${std.path.file_name(t.path())?}\ntext é\nmore"
+            assert decoded(ran.stderr.view_of()) == "a=b c|gone|k\n"
+        }
+    }
+}
+
+test "child: input and output larger than a pipe pass each other" {
+    provide { std.sys.Host, Groups.Live, Interrupts.Unheard } {
+        let big = std.text.repeat("0123456789abcde\n", 40_000)
+        let p = shell("tee /dev/stderr", "")
+        p.input = .Some(big.clone())
+        let ran = run_program(p)?
+        assert decoded(ran.stdout.view_of()) == big
+        assert decoded(ran.stderr.view_of()) == big
+        let deaf = shell("exec <&-; echo done", "")
+        deaf.input = .Some(big)
+        assert decoded(run_program(deaf)?.stdout.view_of()) == "done\n"
+    }
+}
+
+test "child: a program without input reads the end at once" {
+    provide { std.sys.Host, Groups.Live, Interrupts.Unheard } {
+        assert exit_number(run_program(shell("read -r x", ""))?.exit) == 1
+    }
+}
+
+test "child: a program that cannot start says which and why" {
+    provide { std.sys.Host, Groups.Live, Interrupts.Unheard } {
+        let missing = refused(try run_program(Program { argv: ["no-such-program-of-ari", "a b"], cwd: "/" }))
+        assert missing.message == "Could not run no-such-program-of-ari a b in /"
+        assert missing.tag == ERROR_TAG && missing.causes == ["Executable not found in $$PATH: \"no-such-program-of-ari\""]
+        let nowhere = refused(try run_program(Program { argv: ["sh"], cwd: "/no/such/directory" }))
+        assert nowhere.message == "Could not run sh in /no/such/directory" && nowhere.causes.len() == 1
+    }
+}
+
+test "child: a program is looked up in absolute directories only" {
+    provide { std.sys.Host, Groups.Live, Interrupts.Unheard, FileMode.Live } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-lookup")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let bin = std.path.join(t.path(), "bin")
+        put(std.path.join(bin, "ari-tool"), "#!/bin/sh\necho found\n")?
+        put(std.path.join(bin, "ari-text"), "no program\n")?
+        change_mode(std.path.join(bin, "ari-tool"), 0o755)?
+        provide { std.sys.Env.Fixed(std.sys.EnvMap.from([("PATH", "bin::.:relative/bin:$bin:/usr/bin:/bin")])?) } {
+            assert absolute_entries("bin::.:relative/bin:$bin:/usr/bin") == "$bin:/usr/bin"
+            assert absolute_program("ari-tool") == .Some(std.path.join(bin, "ari-tool"))
+            assert absolute_program("ari-text").is_none()
+            assert decoded(run_program(Program { argv: ["ari-tool"], cwd: t.path().clone() })?.stdout.view_of()) == "found\n"
+        }
+        provide { std.sys.Env.Fixed(std.sys.EnvMap.from([("PATH", "bin:.")])?) } {
+            assert refused(try run_program(Program { argv: ["ari-tool"], cwd: t.path().clone() })).tag == ERROR_TAG
+        }
+        provide { std.sys.Env.Empty } { assert absolute_program("sh").is_none() }
+    }
+}
+
+test "child: a program that takes too long is killed, with its whole session when it has one" {
+    provide { std.sys.Host, Groups.Live, Interrupts.Unheard } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-late")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let began = std.sys.Clock.now()
+        let p = shell("trap '' TERM; echo early; sleep 30 & echo $$! >pid; wait", t.path())
+        p.apart = true
+        p.limit_ms = 300
+        let ran = run_program(p)?
+        assert ran.timed_out && ran.exit is .Signal { number: 9 }
+        assert decoded(ran.stdout.view_of()) == "early\n"
+        assert ends_soon(std.path.join(t.path(), "pid"))
+        let alone = shell("exec sleep 30", "")
+        alone.limit_ms = 200
+        assert run_program(alone)?.timed_out
+        assert std.sys.Clock.now() - began < 10_000_000_000
+    }
+}
+
+test "child: a command leaves nothing running, whatever it did with its output" {
+    provide { std.sys.Host, Groups.Live, Interrupts.Unheard } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-left")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let pid = std.path.join(t.path(), "pid")
+        let began = std.sys.Clock.now()
+        for script in ["sleep 30 & echo $$! >pid; echo out", "sleep 30 >/dev/null 2>&1 & echo $$! >pid; echo out"] {
+            let o = run_command(script, t.path(), 20.0)?
+            assert o.exit_code == .Some(0) && !o.timed_out && o.output_tail == "out"
+            assert ends_soon(pid)
+        }
+        assert std.sys.Clock.now() - began < 10_000_000_000
+        let p = shell("sleep 30 >/dev/null 2>&1 & echo $$! >pid", t.path())
+        p.apart = true
+        assert exit_number(run_program(p)?.exit) == 0
+        assert ends_soon(pid)
+    }
+}
+
+/// A shell script that sends the signal `sig` to the test and then runs on for longer than any test.
+priv fn signalling(sig: i32, rest: str) -> str needs { std.sys.Process } {
+    "echo $$$$ >pid; kill -$sig ${std.sys.Process.pid()}; $rest"
+}
+
+test "wait: a signal ends the wait for a child, and the child has ended before the clean-up" {
+    provide { std.sys.Host, Groups.Live } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-signal")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = t.path().clone()
+        let began = std.sys.Clock.now()
+        let signals: [i32; 3] = [std.os.SIGHUP, std.os.SIGINT, std.os.SIGTERM]
+        for sig in signals {
+            provide { Interrupts.Live } {
+                let f = refused(try run_program(shell(signalling(sig, "exec sleep 30"), dir)))
+                assert f.tag == clikit.SIGNAL_TAG && f.code.to_i64() == 128 + sig.to_i64()
+                assert !process_alive(std.num.parse_i64(js_trimmed(std.sys.Fs.read_text(std.path.join(dir, "pid"))?))?)
+                assert is_interruption(refused(try run_program(shell("touch after", dir))))
+                assert is_interruption(refused(try run_command("touch after", dir, 5.0)))
+                provide { Interrupts.Unheard } { let _ = run_program(shell("touch cleaned", dir))? }
+            }
+        }
+        assert !std.sys.Fs.exists(std.path.join(dir, "after"))? && std.sys.Fs.exists(std.path.join(dir, "cleaned"))?
+        assert std.sys.Clock.now() - began < 10_000_000_000
+    }
+}
+
+test "wait: a signal kills a command that is deaf to it, and what it started" {
+    provide { std.sys.Host, Groups.Live } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-deaf")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        provide { Interrupts.Live } {
+            let began = std.sys.Clock.now()
+            let script = "trap '' HUP INT TERM; sleep 30 & echo $$! >pid; kill -TERM ${std.sys.Process.pid()}; wait"
+            assert refused(try run_command(script, t.path(), 60.0)).code == 143
+            assert ends_soon(std.path.join(t.path(), "pid"))
+            assert std.sys.Clock.now() - began < 2_000_000_000
+        }
+        provide { Interrupts.Live } {
+            let deaf = shell("trap '' HUP INT TERM; sleep 30 & echo $$! >pid; kill -TERM ${std.sys.Process.pid()}; wait", t.path())
+            deaf.apart = true
+            assert refused(try run_program(deaf)).code == 143
+            assert ends_soon(std.path.join(t.path(), "pid"))
+        }
+    }
+}
+
+test "wait: a child that ends by the signal first does not hide it" {
+    provide { std.sys.Host, Groups.Live } {
+        provide { Interrupts.Live } {
+            let parent = std.sys.Process.pid()
+            let f = refused(try run_program(shell("(sleep 0.2; kill -INT $parent) >/dev/null 2>&1 & exit 130", "")))
+            assert f.code == 130 && is_interruption(f)
+        }
+        provide { Interrupts.Live } {
+            let began = std.sys.Clock.now()
+            assert exit_number(run_program(shell("exit 1", ""))?.exit) == 1
+            let apart = shell("exit 130", "")
+            apart.apart = true
+            assert exit_number(run_program(apart)?.exit) == 130
+            assert std.sys.Clock.now() - began < 1_500_000_000
+        }
+        provide { Interrupts.Unheard } { assert exit_number(run_program(shell("exit 130", ""))?.exit) == 130 }
+    }
+}

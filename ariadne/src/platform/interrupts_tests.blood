@@ -1,0 +1,19 @@
+namespace ariadne
+
+/// Sends `sig` to the process of this test, whose watcher holds it back.
+priv fn signal_self(sig: i32) needs { std.sys.Process } {
+    std.sys.Process.kill(std.sys.Process.pid().to_u64(), sig) ?? ()
+}
+
+test "wait: a signal ends the wait it arrives in and every later one" {
+    provide { std.sys.Host } {
+        provide { Interrupts.Live } {
+            pause(1)?
+            signal_self(std.os.SIGTERM)
+            let f = refused(try pause(60_000))
+            assert f.tag == clikit.SIGNAL_TAG && f.code == 143 && f.quiet
+            assert is_interruption(refused(try stop_if_interrupted()))
+            provide { Interrupts.Unheard } { stop_if_interrupted()? }
+        }
+    }
+}

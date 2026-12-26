@@ -1,0 +1,125 @@
+namespace ariadne
+
+/// Commands that show how a shell, its outputs, its end and its environment reach the outcome.
+priv const COMMANDS: [str; 23] = [
+    "trap",
+    "yes | head -1",
+    "kill -PIPE $$$$; echo alive",
+    "basename \"$$PWD\"; echo err >&2; exit 3",
+    "echo one; echo two >&2; echo three; echo four >&2",
+    "",
+    "exit 0",
+    "exit 126",
+    "exit 127",
+    "exit 128",
+    "exit 143",
+    "exit 159",
+    "exit 160",
+    "exit 255",
+    "kill -KILL $$$$",
+    "kill -TERM $$$$",
+    "kill -HUP $$$$",
+    "echo \"$$0|$$#\"; echo $${GIT_DIR-no dir} $${GIT_PREFIX-no prefix} $${KEPT-lost}",
+    "seq 1 100",
+    "printf 'a\\n\\n\\n'",
+    "printf '\\357\\273\\277marked'",
+    "printf 'half \\303'",
+    "read -r line; echo \"read $$? <$$line>\"",
+]
+
+/// Commands that the shell itself refuses, in words of its own that differ between systems.
+priv const REFUSED_COMMANDS: [str; 4] = ["no-such-program-of-ari one two", "if then", "./missing", "exit 1; done"]
+
+/// The environment of a user whose home is `dir`, and nothing of the one that runs the tests but `PATH`.
+priv fn fixture_env(dir: str, more: [(str, str)]) -> std.sys.EnvMap needs { std.sys.Env } fails { std.Malformed } {
+    let vars: Vec<(str, str)> = [("HOME", dir.clone()), ("PATH", std.sys.Env.var("PATH") ?? ""), ("TMPDIR", dir.clone()), ("GIT_CONFIG_NOSYSTEM", "1"), ("GIT_CEILING_DIRECTORIES", dir.clone())]
+    for m in more { vars.push(m.clone()) }
+    std.sys.EnvMap.from(vars)?
+}
+
+priv fn outcome_json(o: CommandOutcome) -> std.json.Value {
+    let code: std.json.Value = if o.exit_code is .Some(n) { count_json(n) } else { .Null }
+    js_object([("command", clikit.str_json(o.command)), ("exitCode", code), ("outputSha256", clikit.str_json(o.output_sha256)), ("outputTail", clikit.str_json(o.output_tail)), ("timedOut", .Bool(o.timed_out))])
+}
+
+/// What `run_command` gives for each of `asked`, as the query `commands` writes it.
+priv fn outcome_lines(asked: [(str, f64)], dir: str) -> Vec<str> needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Clock, Interrupts, Groups } fails { clikit.Fault } {
+    let lines: Vec<str> = []
+    for a in asked {
+        let o = run_command(a.0, dir, a.1)?
+        lines.push("${compact_json(outcome_json(o))} ${command_passed(o)} ${command_failed(o)} ${command_killed(o)} ${command_unrunnable(o)} true")
+    }
+    lines
+}
+
+priv fn asked_commands(asked: [(str, f64)]) -> str {
+    let questions: Vec<std.json.Value> = []
+    for a in asked { questions.push(js_list([clikit.str_json(a.0), number_json(a.1)])) }
+    compact_json(js_list(questions))
+}
+
+test "child: a command gives the outcome that TypeScript gives" {
+    provide { std.sys.Host, Groups.Live, Interrupts.Unheard } {
+        let r = recording("command-outcomes")?
+        let t = std.r#test.TempDir.with_prefix("ariadne-commands")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = std.path.join(t.path(), "here")
+        put(std.path.join(dir, "wide.txt"), "${std.text.repeat("é", 5000)}a")?
+        put(std.path.join(dir, "wide-lines.txt"), std.text.repeat("${std.text.repeat("ü", 99)}\n", 300))?
+        let asked: Vec<(str, f64)> = []
+        for c in COMMANDS { asked.push((c.clone(), 10.0)) }
+        for c in ["cat wide.txt", "cat wide-lines.txt", "cat wide-lines.txt wide.txt", "sleep 0.1; echo late"] { asked.push((c.clone(), 3_000_000.0)) }
+        for c in ["echo before; sleep 30", "trap '' TERM; echo deaf; sleep 30 & wait; echo after"] { asked.push((c.clone(), 0.4)) }
+        let refused_ones: Vec<(str, f64)> = []
+        for c in REFUSED_COMMANDS { refused_ones.push((c.clone(), 10.0)) }
+        provide { std.sys.Env.Fixed(fixture_env(dir, [("GIT_DIR", "/elsewhere"), ("GIT_PREFIX", "x")])?) } {
+            let titles: Vec<str> = []
+            for a in asked { titles.push(a.0.clone()) }
+            let expected = answer(mut r, "commands", dir, "commands", [asked_commands(asked)])?
+            assert_same_lines("commands", titles, expected, outcome_lines(asked, dir)?)
+            provide { Interrupts.Live } { assert_same_lines("commands of an ari that hears signals", titles, expected, outcome_lines(asked, dir)?) }
+            if is_live(r) {
+                assert_same_lines("refused commands", REFUSED_COMMANDS, reference_text(r, dir, "commands", [asked_commands(refused_ones)])?, outcome_lines(refused_ones, dir)?)
+            }
+        }
+        close_recording(r)?
+    }
+}
+
+test "child: the tail of an output is cut as in TypeScript" {
+    provide { std.sys.Host } {
+        let r = recording("output-tails")?
+        let t = std.r#test.TempDir.with_prefix("ariadne-tails")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let kept = tail_cases(1, 300)
+        assert_same_lines("tails", kept.0, answer(mut r, "tails", t.path(), "output-tails", [given_json(t.path(), kept.1)?])?, kept.2)
+        if is_live(r) {
+            let more = tail_cases(2, live_rounds(4000))
+            assert_same_lines("more tails", more.0, reference_text(r, t.path(), "output-tails", [given_json(t.path(), more.1)?])?, more.2)
+        }
+        close_recording(r)?
+    }
+}
+
+/// Whole and broken characters, marks and line ends.
+priv const TAIL_PIECES: [str; 16] = ["61", "0a", "0a", "0d0a", "c3a9", "c3", "a9", "efbbbf", "e282ac", "e282", "f09f988c", "f09f98", "eda080", "c0af", "f4908080", "ff"]
+
+/// `count` outputs in hexadecimal digits with a number of lines, the question about them, and what
+/// Blood gives. A few are longer than the window of a tail.
+priv fn tail_cases(seed: u64, count: u64) -> (Vec<str>, std.json.Value, Vec<str>) {
+    let g = std.rand.seeded(seed)
+    let shown: Vec<str> = []
+    let asked: Vec<std.json.Value> = []
+    let lines: Vec<str> = []
+    for i in 0..count {
+        let text = thrown(mut g, TAIL_PIECES, 12)
+        let hex = if i % 20 == 19 { std.text.repeat("${text}c3a90a", 8193 / (text.len() / 2 + 3) + g.below(900)) } else { text }
+        let limit = g.below(5)
+        let bytes: Vec<u8> = []
+        let _ = bytes.push_hex_decoded(hex) ?? 0
+        shown.push("$limit lines of $hex")
+        asked.push(js_list([clikit.str_json(hex), count_json(limit)]))
+        lines.push(compact_json(js_list([clikit.str_json(decoded(bytes)), clikit.str_json(lines_tail(bytes, limit))])))
+    }
+    (shown, js_list(asked), lines)
+}

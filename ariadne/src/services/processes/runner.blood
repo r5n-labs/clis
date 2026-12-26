@@ -1,0 +1,130 @@
+namespace ariadne
+
+/// The variables that tell git which repository to use. A command of a contract finds its own.
+priv const LOCATION_VARIABLES: [str; 7] = ["GIT_ALTERNATE_OBJECT_DIRECTORIES", "GIT_COMMON_DIR", "GIT_DIR", "GIT_INDEX_FILE", "GIT_OBJECT_DIRECTORY", "GIT_PREFIX", "GIT_WORK_TREE"]
+
+priv const MS_PER_SECOND: f64 = 1000.0
+/// The longest time a timer of JavaScript takes.
+priv const MAX_TIMER_MS: f64 = 2147483647.0
+pub const TAIL_LINES: u64 = 60
+priv const TAIL_MAX_BYTES: u64 = 8192
+pub const TAIL_WINDOW_BYTES: u64 = TAIL_MAX_BYTES * 2
+/// How long the outputs may stay open after the end of a command, held by something it left running.
+pub const OUTPUT_GRACE_MS: u64 = 1000
+priv const MERGE_STDERR_INTO_STDOUT: str = "exec 2>&1\n"
+priv const LAST_SIGNAL: u64 = 31
+priv const UNRUNNABLE_EXITS: [u64; 2] = [126, 127]
+
+/// `DETACHED_GIT_ENVIRONMENT`: ari's environment without the place of a repository.
+priv fn without_git_location() -> Vec<(str, Option<str>)> {
+    let out: Vec<(str, Option<str>)> = []
+    for name in LOCATION_VARIABLES { out.push((name.clone(), .None)) }
+    out
+}
+
+/// What a command has written so far: a hash of all of it, and its last bytes.
+priv struct Capture {
+    hasher: std.crypto.Sha256
+    window: Vec<u8> = []
+}
+
+priv fn capture_bytes(mut c: Capture, bytes: [u8]) {
+    c.hasher.update(bytes)
+    for b in bytes { c.window.push(b) }
+    if c.window.len() > TAIL_WINDOW_BYTES * 2 { c.window = c.window[c.window.len() - TAIL_WINDOW_BYTES..].to_vec() }
+}
+
+/// `runCommand`: runs the shell command `command` in the directory `cwd` for at most `seconds`, in a
+/// session of its own. Nothing that it started runs on when this returns.
+priv fn run_command(command: str, cwd: str, seconds: f64) -> CommandOutcome needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Clock, Interrupts, Groups } fails { clikit.Fault } {
+    let started = std.sys.Clock.now()
+    let limit: f64 = if seconds * MS_PER_SECOND < MAX_TIMER_MS { seconds * MS_PER_SECOND } else { MAX_TIMER_MS }
+    let p = Program { argv: ["sh", "-c", "$MERGE_STDERR_INTO_STDOUT$command", "sh"], cwd: cwd.clone(), vars: without_git_location(), apart: true }
+    let child = start_child(p)?
+    let pid = child.pid()
+    let capture = Capture { hasher: std.crypto.Sha256.new() }
+    let deadline = started + (limit * NS_PER_MS.to_f64()).to_u64()
+    let timed_out = false
+    let ended = try follow_command(mut child, pid, deadline, mut capture, mut timed_out)
+    stop_child(move child, pid, true, 0)
+    let exit = ended?
+    let elapsed = std.sys.Clock.now() - started
+    CommandOutcome {
+        command: command.clone(),
+        exit_code: if exit is .Code { code } { .Some(code.to_u64()) } else { .None },
+        timed_out,
+        duration_ms: (elapsed + NS_PER_MS / 2) / NS_PER_MS,
+        output_sha256: std.enc.hex_32(capture.hasher.finish()),
+        output_tail: lines_tail(capture.window, TAIL_LINES),
+    }
+}
+
+/// Reads what `child` writes until its output ends, at most a second past its own end, and gives that
+/// end. It is killed with everything it started once `deadline` has passed.
+priv fn follow_command(mut child: std.sys.IoChild, pid: u32, deadline: u64, mut capture: Capture, mut timed_out: bool) -> std.sys.Exit needs { std.sys.Clock, Interrupts, Groups } fails { clikit.Fault } {
+    let open = true
+    let exit: Option<std.sys.Exit> = .None
+    let grace_over: u64 = 0
+    let look = SHORT_LOOK_NS
+    let chunk = std.bytes.Bytes.new()
+    loop {
+        if exit.is_none() {
+            kill_when_late(pid, true, deadline, mut timed_out)?
+            exit = child.try_wait() catch { e => fail child_fault(e) }
+            if exit.is_some() { grace_over = std.sys.Clock.now() + OUTPUT_GRACE_MS * NS_PER_MS }
+        }
+        if exit is .Some(end) && (!open || std.sys.Clock.now() >= grace_over) { return end }
+        if open {
+            chunk.clear()
+            open = look_at(mut child, .Stdout, mut chunk)?
+            capture_bytes(mut capture, chunk.view_of())
+            continue
+        }
+        if Interrupts.wait(look) is .Some(why) { fail interruption_fault(why) }
+        look = if look * 2 < LOOK_NS { look * 2 } else { LOOK_NS }
+    }
+}
+
+/// `commandPassed`.
+priv fn command_passed(outcome: CommandOutcome) -> bool {
+    outcome.exit_code == .Some(SUCCESS) && !outcome.timed_out
+}
+
+/// `commandFailed`: whether the command itself said no, and was neither killed nor impossible to run.
+priv fn command_failed(outcome: CommandOutcome) -> bool {
+    outcome.exit_code != .Some(SUCCESS) && !outcome.timed_out && !command_killed(outcome) && !command_unrunnable(outcome)
+}
+
+/// `commandKilled`.
+priv fn command_killed(outcome: CommandOutcome) -> bool {
+    let .Some(code) = outcome.exit_code else { return true }
+    code > SIGNAL_CODE_BASE && code <= SIGNAL_CODE_BASE + LAST_SIGNAL
+}
+
+/// `commandUnrunnable`.
+priv fn command_unrunnable(outcome: CommandOutcome) -> bool {
+    let .Some(code) = outcome.exit_code else { return false }
+    !outcome.timed_out && UNRUNNABLE_EXITS.any({ x => x == code })
+}
+
+/// `textTail`: the last lines of `text`, as evidence keeps them.
+priv fn text_tail(text: str) -> str {
+    lines_tail(std.bytes.of_str(text), TAIL_LINES)
+}
+
+/// `linesTail`: at most the last `count` lines and 8,192 bytes of `window`, from a whole character on.
+/// As with `slice(-0)` in TypeScript, a `count` of 0 leaves every line.
+priv fn lines_tail(window: [u8], count: u64) -> str {
+    let lines = decoded(window[whole_from(window, TAIL_WINDOW_BYTES)..]).split("\n")
+    if lines[lines.len() - 1].is_empty() { lines.truncate(lines.len() - 1) }
+    let from: u64 = if count > 0 && lines.len() > count { lines.len() - count } else { 0 }
+    let tail = std.bytes.of_str(std.text.join(lines[from..].to_vec(), "\n"))
+    decoded(tail[whole_from(tail, TAIL_MAX_BYTES)..])
+}
+
+/// Where the last `limit` bytes of `bytes` begin, past the rest of a character that they cut.
+priv fn whole_from(bytes: [u8], limit: u64) -> u64 {
+    let from: u64 = if bytes.len() <= limit { 0 } else { bytes.len() - limit }
+    while from < bytes.len() && (bytes[from] & 0xc0) == 0x80 { from += 1 }
+    from
+}

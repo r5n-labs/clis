@@ -1,8 +1,11 @@
 namespace ariadne
 
-/// Runs Ariadne on the command-line words `args` and returns the exit code.
-priv fn exec(args: [str]) -> u8 needs { std.sys.Stdio } {
-    match try route(args) {
+/// Runs Ariadne on the command-line words `args` and returns the exit code: 129, 130 or 143 once SIGHUP,
+/// SIGINT or SIGTERM has arrived, whatever the command made of it.
+priv fn exec(args: [str]) -> u8 needs { std.sys.Stdio, Interrupts } {
+    let ran = try route(args)
+    if Interrupts.wait(0) is .Some(.Signal { number }) { return signal_code(number) }
+    match move ran {
         .Ok(code) => code,
         .Err(f) => clikit.report_fault(f, asks(args, "--json", "-j")),
     }
