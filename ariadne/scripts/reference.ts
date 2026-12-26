@@ -1,4 +1,5 @@
 import { cliQueries } from "./reference-cli";
+import { decisionQueries } from "./reference-decisions";
 import { formatQueries } from "./reference-formats";
 import { type Query, query } from "./reference-kit";
 import { markdownQueries } from "./reference-markdown";
@@ -10,6 +11,7 @@ import { yamlQueries } from "./reference-yaml";
 
 const queries: Record<string, Query> = {
   ...cliQueries,
+  ...decisionQueries,
   ...formatQueries,
   ...markdownQueries,
   ...patternQueries,
