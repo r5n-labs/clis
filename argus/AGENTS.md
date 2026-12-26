@@ -23,14 +23,15 @@ Sources live under `src/`, in the folders of [docs/blood-layout.md](../docs/bloo
 | Path | Holds |
 |------|-------|
 | `main.blood`, `cli/` | the entry point, the version and the command line |
-| `domain/json/` | JSON as JavaScript has it: number and string spelling, member order, key comparison, compact and pretty text, building and reading members |
+| `domain/json/` | JSON as JavaScript has it: number and string spelling, member order, key comparison, compact and pretty text, building and reading members, the size of a text as JSON (`analysis/json-bytes.ts`) |
 | `domain/config/` | the configuration (`config/types.ts`), questions, validation in the TypeScript order (`config/validation.ts`), review models (`providers/models.ts`), presets and the bundled questions with their upgrades and review queues (`presets/`); `preset_texts.blood` is generated from `packages/argus/src/presets/*.json` |
 | `domain/review/` | answers and evaluations (`schemas.ts`, `domain/evaluation.ts`), fingerprints (`storage/fingerprints.ts`), the types of a review plan (`domain/review-plan.ts`) |
-| `domain/source/` | targets and parsed files (`domain/source-target.ts`), the evidence that languages and frameworks give (`analysis/contracts.ts`, `contexts/SupportingContext.ts`) |
+| `domain/source/` | targets and parsed files (`domain/source-target.ts`), the files of a project by path, the evidence that languages and frameworks give (`analysis/contracts.ts`, `contexts/SupportingContext.ts`) |
 | `domain/syntax/` | the syntax engine: trees and their navigation, groups of nodes, positions and syntax failures (`syntax/`) |
+| `domain/formats/` | files that are no programs (`formats/`): plain text, `gettext/` catalogues, `godot_resource/` for scenes, resources and `project.godot` |
 | `domain/files/` | glob patterns, what a configuration selects, the order of names, a file with its mode (`project-files.ts`) |
 | `domain/verification/` | verdicts, submissions and the verdict template (`verification/schema.ts`, `submission.ts`, `template.ts`) |
-| `domain/text.blood`, `domain/iso_time.blood`, `domain/invalid.blood` | JavaScript white space, ISO times, the failure of a value that breaks a rule |
+| `domain/text.blood`, `domain/code_units.blood`, `domain/iso_time.blood`, `domain/invalid.blood` | JavaScript white space, text put together from UTF-16 code units, ISO times, the failure of a value that breaks a rule |
 | `services/config/` | finding and loading the configuration (`config/loader.ts`), the editor (`ConfigEditor.ts`) |
 | `services/state/` | atomic state files, the evaluation cache, its journals, `run.lock` (all `EvaluationStore.ts`), run reports (`RunReports.ts`) |
 | `services/project/` | the walk of a project, reading and hashing one file (`project-files.ts`), the selected sources (`ProjectScanner.ts`) |
@@ -86,6 +87,23 @@ This API is what the TypeScript and GDScript extractors are written against. It 
 - The sources in `native/` are third-party code: never edit them; `native/README.md` says how to change a patch or a version. `syntax.c` is ours and treats its input as hostile: it refuses a handle that is no tree, a table that is too small and a source over 2 GiB. `NativeTree` in `native.blood` is linear, so the compiler refuses code that forgets to close a tree or uses one afterwards.
 - Whoever changes `native/`, `native.blood` or `tree.blood` compares real files too: `ARGUS_SYNTAX_CORPUS=<list> sh argus/scripts/record.sh "$PWD" -k syntax:`, where each line of the list is a language (`TypeScript`, `TSX`, `GDScript` or `Godot resource`), a tab and an absolute path. Every node of every file, each of its fields included, must be the one that web-tree-sitter gives.
 
+## Formats
+
+Each format has one function that reads a file into a `SourceFile` or fails `SyntaxNotUnderstood`. An index over the files of a project holds places in `SourceFiles`, never copies, and is built once.
+
+| For | Call |
+|-----|------|
+| A file that no language claims, or a base file that does not parse | `plain_text_file(path, move source)`, which cannot fail |
+| `*.po` | `parse_catalogue_file(path, move source)`: a target for each message that a catalogue translates |
+| `*.tscn`, `*.tres` | `parse_resource_file(path, move source)`: the `SourceFile` with one target, and its sections; `parse_resource` reads the sections of `project.godot` |
+| Every resource of a project | `resource_index(files, move sections, included)`, where `sections` holds the sections by path and `included` says which files the configuration includes; only these show how a literal is used |
+| References of a resource | `select_resource(index, files, target, options)` |
+| Uses of a literal in resources | `resource_usages(index, literal)`, then `resource_usage(index, files, place, literal, declarations)` for each one that is shown; `declarations` gives what the script at a path declares |
+
+- `gettext/` follows gettext-parser 10.0.4 with and without `validation`, its messages and line numbers included. A text that is already decoded has no character set, so the one that a header names plays no part, as in the TypeScript Argus.
+- The spans of a section point into `file.source`; take their text with `span_text`.
+- Strings are decoded through `UnitText` in `code_units.blood`: two escapes can spell one character.
+
 ## Project files and git
 
 A review reads the project once, and everything later works on what was read. The order of the calls is the order of `ProjectScanner.scan` and `collectChanges`:
@@ -111,11 +129,11 @@ Expected documents, messages, hints and files come from the TypeScript Argus, ne
 - `scripts/test.sh` reads the answers from `fixtures/typescript/<name>.txt`, so the tests need neither Bun nor `packages/argus`.
 - `scripts/record.sh <checkout>` lets the TypeScript code in `<checkout>` answer, asserts that Blood agrees, and then writes the answers. Read the diff of the fixtures before you commit it.
 - A query runs with a temporary directory as its working directory and home, and with no other variables than `HOME`, `PATH`, `TMPDIR` and two that keep git from settings and repositories outside that directory; `scripts/reference-network.ts` makes every `fetch` fail. Never add a query that calls a model.
-- `scripts/reference-config.ts`, `scripts/reference-state.ts`, `scripts/reference-syntax.ts` and `scripts/reference-project.ts` hold the queries by area; `scripts/reference-kit.ts` holds what they share.
+- `scripts/reference-config.ts`, `scripts/reference-state.ts`, `scripts/reference-syntax.ts`, `scripts/reference-project.ts` and `scripts/reference-formats.ts` hold the queries by area; `scripts/reference-kit.ts` holds what they share.
 
 ## Tests
 
-- Name every test with its area prefix, because the ari checks select areas with `-k`: `config:` for configuration, validation, models and presets, `state:` for JSON spelling, fingerprints, answers, state files, the cache, the lock and run reports, `syntax:` for trees, positions and syntax failures, `project:` for globs, the walk and reading files, `git:` for snapshots, base files and changes, `verification:` for verdicts and captured files.
+- Name every test with its area prefix, because the ari checks select areas with `-k`: `config:` for configuration, validation, models and presets, `state:` for JSON spelling, fingerprints, answers, state files, the cache, the lock and run reports, `syntax:` for trees, positions and syntax failures, `project:` for globs, the walk and reading files, `git:` for snapshots, base files and changes, `verification:` for verdicts and captured files, `source:` for the files of a project by path, `text:`, `gettext:` and `resource:` for the formats.
 - A test that needs a repository runs git under `provide { Child.Fixed(git_test_vars(home)) }`: no settings of the machine, and a fixed author and time, so a commit has the same id in every run. `stand_in_git` puts a script in the place of git.
 - Test services in a `std.r#test.TempDir` under `std.sys.Host`. Never read the real home directory, network or user configuration.
 - To act between two steps of a protocol, or to make a write fail, wrap a std service in a test layer (`Meanwhile`, `Untouched`, `FullDisk`, `LateLink`) instead of adding a seam to the source.
