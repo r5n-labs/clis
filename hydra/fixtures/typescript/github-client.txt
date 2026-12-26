@@ -2,7 +2,7 @@
 [{"code":0,"stderr":"","stdout":"HTTP/1.1 200 OK\nContent-Length: 21\r\nContent-Type: text/plain;charset=utf-8\r\n\r\n{\"id\":7,\"extra\":true}"}]
 [{"code":0,"stderr":"","stdout":"HTTP/1.1 200 OK\nContent-Length: 8\r\nContent-Type: text/plain;charset=utf-8\r\n\r\n{\"id\":7}"}]
 [{"code":0,"stderr":"","stdout":"HTTP/1.1 204 No Content\n\r\n"}]
-[{"code":1,"stderr":"gh: HTTP 401\n","stdout":"HTTP/1.1 401 Unauthorized\nContent-Length: 94\r\nContent-Type: text/plain;charset=utf-8\r\n\r\n{\"message\":\"Bearer fixture-token-value refused; ghs_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa too\"}"}]
+[{"code":1,"stderr":"gh: HTTP 401\n","stdout":"HTTP/1.1 401 Unauthorized\nContent-Length: 94\r\nContent-Type: text/plain;charset=utf-8\r\n\r\n{\"message\":\"Bearer fixture-token-value refused; <ghs>aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa too\"}"}]
 [{"code":1,"stderr":"gh: HTTP 404\n","stdout":"HTTP/1.1 404 Not Found\nContent-Length: 23\r\nContent-Type: text/plain;charset=utf-8\r\n\r\n{\"message\":\"Not Found\"}"}]
 [{"code":1,"stderr":"gh: HTTP 422\n","stdout":"HTTP/1.1 422 Unprocessable Entity\nContent-Length: 12\r\nContent-Type: text/plain;charset=utf-8\r\n\r\nno json here"}]
 [{"code":1,"stderr":"gh: HTTP 502\n","stdout":"HTTP/1.1 502 Bad Gateway\nContent-Length: 4\r\nContent-Type: text/plain;charset=utf-8\r\n\r\ndown"},{"code":0,"stderr":"","stdout":"HTTP/1.1 200 OK\nContent-Length: 8\r\nContent-Type: text/plain;charset=utf-8\r\n\r\n{\"id\":1}"}]

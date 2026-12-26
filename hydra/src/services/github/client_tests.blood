@@ -147,13 +147,14 @@ priv fn scenario_outcome(root: str, vars: [str], connection: GitHub, s: std.json
     std.json.encode(from_members([("requests", jstrs(sent_requests(root, program))), ("results", jlist(move results)), ("waited", jnum(waited))]))
 }
 
+/// A recording holds nothing in the shape of a GitHub token, so the scripts write its prefix as `<ghs>`.
 test "github: the client answers, fails, repeats and waits as the TypeScript one" {
     provide { std.sys.Host, clikit.Sys.Live } {
         let t = std.r#test.TempDir.with_prefix("hydra-client")?
         defer std.r#test.TempDir.close_quiet(move t)
         let r = recording("github-client")?
         let asked = "[${std.text.join(SCENARIOS.to_vec(), ",")}]"
-        let printed = answer(mut r, "what gh prints", t.path(), "gh-answers", [asked.clone()])?.split("\n")
+        let printed = answer(mut r, "what gh prints", t.path(), "gh-answers", [asked.clone()])?.replace("<ghs>", "ghs_").split("\n")
         let expected = answer(mut r, "what the client does", t.path(), "github-client", [asked])?
         let vars = stand_in_programs(t.path())?
         let mine: Vec<str> = []
@@ -177,7 +178,7 @@ test "github: a GitHub App gets the same answers through curl, follows no redire
         let scenarios = SCENARIOS.to_vec()
         scenarios.push(REDIRECT.clone())
         let asked = "[${std.text.join(scenarios, ",")}]"
-        let printed = answer(mut r, "what curl prints", t.path(), "curl-answers", [asked.clone()])?.split("\n")
+        let printed = answer(mut r, "what curl prints", t.path(), "curl-answers", [asked.clone()])?.replace("<ghs>", "ghs_").split("\n")
         let expected = answer(mut r, "what the client does", t.path(), "github-client", [asked])?
         let vars = stand_in_programs(t.path())?
         let mine: Vec<str> = []

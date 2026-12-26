@@ -17,6 +17,7 @@ const NO_ANSWER_LEFT = 599;
 const APP_JWT = /^Bearer eyJ[\w-]+\.[\w-]+\.[\w-]+$/;
 const PRIVATE_MODE = 0o600;
 const DATE_HEADER = /^Date: .*\r\n/m;
+const TOKEN_PREFIX = /ghs_/g;
 const USER_AGENT = "r5n-hydra";
 
 type Answer = { body: string; headers: Record<string, string>; status: number };
@@ -170,7 +171,7 @@ async function printedAnswers(ask: typeof askWithGh): Promise<string> {
     await server.stop();
     recorded.push(JSON.parse(JSON.stringify(said).replaceAll(server.url, DEFAULT_ROOT)));
   }
-  return recorded.map((said) => JSON.stringify(said)).join("\n");
+  return recorded.map((said) => JSON.stringify(said).replace(TOKEN_PREFIX, "<ghs>")).join("\n");
 }
 
 const queries: Record<string, Query> = {
