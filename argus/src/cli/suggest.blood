@@ -1,0 +1,9 @@
+namespace argus
+
+/// The commands that fit the project of the working directory, for the help page and the menu. Only
+/// files are read for it.
+priv fn suggest_for() -> Vec<Suggestion> needs { std.sys.Fs, clikit.Sys } {
+    let .Ok(cwd) = try clikit.Sys.cwd() else { return [] }
+    if find_config(cwd).is_some() { return [] }
+    [Suggestion { command: "argus init", reason: "No .argus/config.json here or in a parent directory (or pass --config <path> to each command)" }]
+}

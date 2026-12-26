@@ -1,0 +1,129 @@
+namespace argus
+
+priv const DEFAULT_CONCERN_PROBABILITY: f64 = 0.5
+
+/// What a person can edit of a question, in the order of the menu; "Save question" comes last.
+priv const QUESTION_FIELDS: [str; 11] = [
+    "Question ID",
+    "Instructions",
+    "Answer choices",
+    "Code context",
+    "Additional context file patterns",
+    "Target file patterns",
+    "Only targets with comments",
+    "Flagged answers",
+    "Review queue for each answer",
+    "Combined concern probability threshold",
+    "Minimum reporting confidence",
+]
+
+/// Lets a person write a question, or change `existing`, `promptQuestion` in question-prompts.ts.
+priv fn ask_question(existing: Option<Question>) -> Question needs { clikit.Console } fails { clikit.Fault } {
+    let draft = match existing {
+        .Some(question) => question.clone(),
+        .None => ask_new_question()?,
+    }
+    loop {
+        let picked = ask_name("Question: ${draft.id}", with_more(QUESTION_FIELDS, ["Save question"]), "")?
+        if picked < QUESTION_FIELDS.len() {
+            edit_field(mut draft, picked)?
+            continue
+        }
+        match try parse_question(.Some(question_json(draft))) {
+            .Ok(question) => return question,
+            .Err(e) => complain(e.message),
+        }
+    }
+}
+
+priv fn ask_new_question() -> Question needs { clikit.Console } fails { clikit.Fault } {
+    let id = ask_needed_text("Question ID", "")?
+    let instructions = ask_needed_text("What should the model evaluate?", "")?
+    let raw = object_of([
+        ("id", clikit.str_json(id)),
+        ("type", clikit.str_json("choice")),
+        ("instructions", clikit.str_json(instructions)),
+        ("criteria", pairs_json(ask_criteria([])?)),
+    ])
+    parse_question(.Some(raw)) catch { e => fail fault_of(e) }
+}
+
+/// Asks for the field of `draft` at `at` in `QUESTION_FIELDS`.
+priv fn edit_field(mut draft: Question, at: u64) needs { clikit.Console } fails { clikit.Fault } {
+    let label = QUESTION_FIELDS[at].clone()
+    match at {
+        0 => { draft.id = ask_needed_text(label, draft.id)? },
+        1 => { draft.instructions = ask_needed_text(label, draft.instructions)? },
+        2 => {
+            draft.criteria = ask_criteria(draft.criteria)?
+            drop_lost_choices(mut draft)
+        },
+        3 => { draft.context = CONTEXT_MODES[ask_name(label, CONTEXT_MODES, draft.context)?].clone() },
+        4 => { draft.context_files = ask_list(label, draft.context_files)? },
+        5 => { draft.include = ask_list(label, draft.include)? },
+        6 => { draft.has_comments = clikit.ask_confirm(clikit.Confirm { message: label, initial: draft.has_comments })? },
+        7 => { draft.flag = ask_flags(label, draft)? },
+        8 => { draft.review_queues = .Some(ask_queues(draft)?) },
+        9 => { draft.min_concern_probability = ask_concern_threshold(draft.min_concern_probability)? },
+        _ => { draft.min_confidence = ask_probability("Minimum reporting confidence (0–1)", draft.min_confidence)? },
+    }
+}
+
+/// Takes the flags and the queues away whose answer choice is gone.
+priv fn drop_lost_choices(mut draft: Question) {
+    let criteria = draft.criteria.clone()
+    draft.flag.retain(|key| criteria.any(|entry| entry.0 == key))
+    let .Some(queues) = draft.review_queues.clone() else { return }
+    queues.retain(|queue| criteria.any(|entry| entry.0 == queue.0))
+    draft.review_queues = .Some(queues)
+}
+
+/// Asks which answers are flagged. The flags that stay keep their order, so that a question nobody
+/// changed is saved as it was; new ones follow in the order of the choices.
+priv fn ask_flags(label: str, draft: Question) -> Vec<str> needs { clikit.Console } fails { clikit.Fault } {
+    let choices: Vec<clikit.Choice> = []
+    let ticked: Vec<u64> = []
+    for i in 0..draft.criteria.len() {
+        let (key, meaning) = draft.criteria[i].clone()
+        if draft.flag.contains(key) { ticked.push(i) }
+        choices.push(clikit.Choice { label: key, hint: meaning })
+    }
+    let picked: Vec<str> = []
+    for i in clikit.ask_many(clikit.SelectMany { message: label.clone(), choices, ticked })? { picked.push(draft.criteria[i].0.clone()) }
+    let flags = draft.flag.clone()
+    flags.retain(|key| picked.contains(key))
+    for key in picked {
+        if !flags.contains(key) { flags.push(key.clone()) }
+    }
+    flags
+}
+
+/// Asks for the review queue of each answer choice.
+priv fn ask_queues(draft: Question) -> Vec<(str, str)> needs { clikit.Console } fails { clikit.Fault } {
+    let known: Vec<(str, str)> = draft.review_queues.clone() ?? []
+    let out: Vec<(str, str)> = []
+    for entry in draft.criteria {
+        let initial: str = match known.find(|queue| queue.0 == entry.0) {
+            .Some(queue) => queue.1.clone(),
+            .None => "findings",
+        }
+        out.push((entry.0.clone(), REVIEW_QUEUES[ask_name("Review queue for ${entry.0}", REVIEW_QUEUES, initial)?].clone()))
+    }
+    out
+}
+
+priv fn ask_concern_threshold(current: Option<f64>) -> Option<f64> needs { clikit.Console } fails { clikit.Fault } {
+    let wanted = clikit.ask_confirm(clikit.Confirm { message: "Select ambiguous candidates using combined concern probability?", initial: current.is_some() })?
+    if !wanted { return .None }
+    .Some(ask_probability("Combined concern probability (0–1)", current ?? DEFAULT_CONCERN_PROBABILITY)?)
+}
+
+priv fn ask_probability(message: str, initial: f64) -> f64 needs { clikit.Console } fails { clikit.Fault } {
+    let value = ask_number(message, js_number(initial)) { given =>
+        match try probability(.Some(given.clone())) {
+            .Ok(_) => .None,
+            .Err(e) => .Some(e.message),
+        }
+    }?
+    number_of(.Some(value)) ?? initial
+}

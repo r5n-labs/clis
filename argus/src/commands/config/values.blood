@@ -1,0 +1,128 @@
+namespace argus
+
+/// Fails where nobody can be asked; `hint` says how to do without.
+priv fn require_prompt(asks: bool, hint: str) fails { clikit.Fault } {
+    if !asks { fail clikit.usage_error("Interactive configuration requires a terminal", hint) }
+}
+
+/// Tells the person who answers questions what is wrong with an answer.
+priv fn complain(problem: str) needs { clikit.Console } {
+    show_on_terminal("! ${clikit.sanitise(problem, true)}\n")
+}
+
+/// Asks `question` until `problem_of` finds nothing wrong with the answer, which stays to be
+/// corrected.
+priv fn ask_checked(question: clikit.Text, problem_of: str -> Option<str>) -> str needs { clikit.Console } fails { clikit.Fault } {
+    let asked = question.clone()
+    loop {
+        let answer = clikit.ask_text(asked)?
+        let .Some(problem) = problem_of(answer) else { return answer }
+        complain(problem)
+        asked.initial = answer
+    }
+}
+
+/// Why `text` cannot stand where a text is needed.
+priv fn text_problem(text: str) -> Option<str> {
+    match try text_value(.Some(clikit.str_json(text))) {
+        .Ok(_) => .None,
+        .Err(e) => .Some(e.message),
+    }
+}
+
+priv fn ask_needed_text(message: str, initial: str) -> str needs { clikit.Console } fails { clikit.Fault } {
+    ask_checked(clikit.Text { message: message.clone(), initial: initial.clone() }, text_problem)?
+}
+
+/// The JSON number that `text` spells, `null` when it spells none.
+priv fn spelled_number(text: str) -> std.json.Value {
+    match js_to_number(text) {
+        .Some(x) => number_json(x),
+        .None => .Null,
+    }
+}
+
+/// Asks for a number that `problem_of` accepts, as the JSON value it becomes.
+priv fn ask_number(message: str, initial: str, problem_of: std.json.Value -> Option<str>) -> std.json.Value needs { clikit.Console } fails { clikit.Fault } {
+    let answer = ask_checked(clikit.Text { message: message.clone(), initial: initial.clone() }) { text =>
+        if text_problem(text) is .Some(problem) { .Some(problem) } else { problem_of(spelled_number(text)) }
+    }?
+    spelled_number(answer)
+}
+
+/// Asks for one of `names` under `message`, the pointer on `initial` at first; gives its place.
+priv fn ask_name(message: str, names: [str], initial: str) -> u64 needs { clikit.Console } fails { clikit.Fault } {
+    let choices: Vec<clikit.Choice> = []
+    for name in names { choices.push(clikit.Choice { label: name.clone() }) }
+    clikit.ask_select(clikit.Select { message: message.clone(), choices, initial: names.find_index(|name| name == initial) ?? 0 })?
+}
+
+/// Lets a person add entries to `initial` and take entries out of it.
+priv fn ask_list(message: str, initial: [str]) -> Vec<str> needs { clikit.Console } fails { clikit.Fault } {
+    let values = initial.to_vec()
+    loop {
+        let names = with_more(values, ["Add entry", "Done"])
+        let picked = ask_name("$message — select an entry to remove it", names, "")?
+        if picked == values.len() + 1 { return values }
+        if picked < values.len() {
+            let _ = values.try_remove(picked)
+            continue
+        }
+        let entry = ask_needed_text("Entry", "")?
+        if !values.contains(entry) { values.push(entry) }
+    }
+}
+
+/// `pairs` in the order in which a JavaScript object lists its keys.
+priv fn in_key_order(pairs: [(str, str)]) -> Vec<(str, str)> {
+    let out: Vec<(str, str)> = []
+    for entry in js_members(pairs_json(pairs)) {
+        if entry.1 is .Str(text) { out.push((entry.0.clone(), text.clone())) }
+    }
+    out
+}
+
+/// Lets a person edit the answer choices of a question: each a key and what it means.
+priv fn ask_criteria(initial: [(str, str)]) -> Vec<(str, str)> needs { clikit.Console } fails { clikit.Fault } {
+    let criteria = initial.to_vec()
+    loop {
+        let choices: Vec<clikit.Choice> = []
+        for entry in criteria { choices.push(clikit.Choice { label: entry.0.clone(), hint: entry.1.clone() }) }
+        choices.append_cloned([clikit.Choice { label: "Add choice" }, clikit.Choice { label: "Done" }])
+        let picked = clikit.ask_select(clikit.Select { message: "Answer choices", choices })?
+        if picked < criteria.len() {
+            edit_choice(mut criteria, picked)?
+        } else if picked == criteria.len() {
+            criteria.push(ask_choice(criteria)?)
+            criteria = in_key_order(criteria)
+        } else if criteria.len() >= MIN_CHOICES {
+            return criteria
+        } else {
+            complain("Add at least two answer choices")
+        }
+    }
+}
+
+/// Asks for an answer choice that is not among `criteria` yet.
+priv fn ask_choice(criteria: [(str, str)]) -> (str, str) needs { clikit.Console } fails { clikit.Fault } {
+    let key = ask_checked(clikit.Text { message: "Choice key" }) { text =>
+        if text_problem(text) is .Some(problem) { return .Some(problem) }
+        if criteria.any(|entry| entry.0 == text) { .Some("That choice already exists") } else { .None }
+    }?
+    (key, ask_needed_text("What does this choice mean?", "")?)
+}
+
+/// Lets a person describe the choice at `at` anew or take it out.
+priv fn edit_choice(mut criteria: Vec<(str, str)>, at: u64) needs { clikit.Console } fails { clikit.Fault } {
+    let (key, meaning) = criteria[at].clone()
+    match ask_name(key, ["Edit description", "Remove choice", "Back"], "")? {
+        0 => {
+            let described = ask_needed_text("Description", meaning)?
+            criteria[at] = (key, described)
+        },
+        1 => {
+            let _ = criteria.try_remove(at)
+        },
+        _ => (),
+    }
+}

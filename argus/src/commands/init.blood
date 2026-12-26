@@ -1,0 +1,60 @@
+namespace argus
+
+/// The mode of a new configuration, less what the umask of the person takes away.
+priv const SHARED_MODE: u32 = 0o666
+
+/// The way from the directory `from` to `to`, both absolute and normalised, `""` when they are the
+/// same: `path.relative`.
+priv fn relative_path(from: str, to: str) -> str {
+    let start = path_names(from)
+    let end = path_names(to)
+    let same: u64 = 0
+    while same < start.len() && same < end.len() && start[same] == end[same] { same += 1 }
+    let out: Vec<str> = []
+    for _ in same..start.len() { out.push("..") }
+    for i in same..end.len() { out.push(end[i].clone()) }
+    joined(out, "/")
+}
+
+/// The names between the slashes of `path`.
+priv fn path_names(path: str) -> Vec<str> {
+    let names = path.split("/")
+    names.retain(|name| !name.is_empty())
+    names
+}
+
+priv fn require_directory(root: str) needs { std.sys.Fs } fails { clikit.Fault } {
+    let message = "Project root must be an existing directory: $root"
+    let found = is_directory(root) catch { e => fail io_fault(message, "", e) }
+    if !found { fail fault(message, "") }
+}
+
+/// Writes `source` to a new file at `path` and makes the directories above it.
+priv fn write_new_config(path: str, source: str) needs { std.sys.Fs } fails { clikit.Fault } {
+    let directory = parent_dir(path)
+    std.sys.Fs.make_dir_all(directory) catch {
+        e => fail io_fault("Cannot create the config directory: $directory", "Choose a config path whose parent directories can be created", e)
+    }
+    let created = create_file(path, source, SHARED_MODE, fault("Cannot create $path", "Check the path and the permissions of its directory"))?
+    if !created { fail fault_because("Cannot create $path", "Choose a new config path; existing files are never overwritten", "File exists: $path") }
+}
+
+/// `argus init`.
+priv fn run_init(call: Call) -> clikit.Outcome needs { std.sys.Fs, clikit.Sys } fails { clikit.Fault } {
+    refuse_blank_options(call, ["config", "root"])?
+    let preset: str = text_option_of(call, "preset") ?? ""
+    if preset != "naming" && preset != "all" { fail clikit.usage_error("Preset must be naming or all", "Use --preset naming or --preset all") }
+    let path = absolute(text_for(call.words, "config") ?? std.path.join(ARGUS_DIR, CONFIG_FILE))?
+    let root = absolute(text_for(call.words, "root") ?? ".")?
+    require_directory(root)?
+    let way = relative_path(parent_dir(path), root)
+    let config = default_config(if way.is_empty() { "." } else { way }, preset) catch { e => fail fault_of(e) }
+    write_new_config(path, document_text(config_json(config)))?
+    let words: Vec<str> = [PROGRAM.clone(), "run", "--dry-run", "--config", path.clone()]
+    if group_index(CHANGES_GROUP) is .Some(at) && !config.questions[at].is_empty() { words.append_cloned(["--base", "HEAD"]) }
+    let next = shell_command(words)
+    clikit.Outcome {
+        doc: pairs_json([("config", path.clone()), ("root", root.clone()), ("preset", preset.clone()), ("next", next.clone())]),
+        text: "Created $path\nPreview the requests:\n$next",
+    }
+}

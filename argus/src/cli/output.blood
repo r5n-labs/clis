@@ -1,0 +1,51 @@
+namespace argus
+
+/// The result of a command that has told the person everything and writes no document.
+priv fn told() -> clikit.Outcome {
+    clikit.Outcome { doc: .Null, text: "", raw: true }
+}
+
+/// Tells the person in text mode what happened, on stdout.
+priv fn say(text: str) needs { std.sys.Stdio } {
+    let _ = clikit.write_stdout("$text\n")
+}
+
+/// `v` as the JSON document of a command.
+priv fn document_text(v: std.json.Value) -> str {
+    "${pretty_json(v)}\n"
+}
+
+/// `f` with `clean` applied to its message, its hint and each cause.
+priv fn with_clean_text(f: clikit.Fault, clean: str -> str) -> clikit.Fault {
+    let causes: Vec<str> = []
+    for cause in f.causes {
+        causes.push(clean(cause))
+    }
+    clikit.Fault { message: clean(f.message), hint: clean(f.hint), causes, ..f.clone() }
+}
+
+/// The JSON document of the failure `f`, without control sequences; one without a hint has no `hint`.
+priv fn failure_document(f: clikit.Fault) -> std.json.Value {
+    let doc = clikit.fault_json(with_clean_text(f) { text => clikit.strip_vt(text) })
+    if !f.hint.is_empty() { return doc }
+    let error = js_members(member(js_members(doc), "error") ?? .Null)
+    error.retain(|entry| entry.0 != "hint")
+    object_of([("error", object_of(error))])
+}
+
+/// Writes `f` for people on stderr with its control characters escaped and, in JSON mode, its
+/// document on stdout unless the command has written its own; returns the exit code. Nothing is
+/// written about a quiet one, such as a cancelled question.
+priv fn report_failure(f: clikit.Fault, json: bool) -> u8 needs { std.sys.Stdio } {
+    if f.quiet { return f.code }
+    if json && !f.reported { let _ = clikit.write_stdout(document_text(failure_document(f))) }
+    clikit.write_fault(with_clean_text(f) { text => clikit.sanitise(text, true) })
+    f.code
+}
+
+/// Writes the result of a command and returns the exit code.
+priv fn write_result(done: clikit.Outcome, json: bool) -> u8 needs { std.sys.Stdio } {
+    if !json { return clikit.report_outcome(done, false) }
+    let written = clikit.write_stdout(document_text(done.doc))
+    if written != 0 { written } else { done.code }
+}

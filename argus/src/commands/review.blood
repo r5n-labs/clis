@@ -1,0 +1,143 @@
+namespace argus
+
+priv const CHANGES_GROUP: str = "changes"
+priv const MAX_REQUESTS_AT_ONCE: f64 = 32.0
+priv const VERIFY_USAGE: str = "Use argus report verify <verdicts.json>"
+priv const NATURAL: str = "a non-negative integer"
+priv const NO_LIMIT: f64 = MAX_SAFE_INTEGER
+
+/// The limits of `argus run`.
+@derive(Copy)
+priv struct RunLimits {
+    requests: u64
+    follow_ups: u64
+    concurrency: u64
+    retries: u64
+}
+
+priv fn run_limits(call: Call) -> RunLimits fails { clikit.Fault } {
+    let retries = MAX_RETRIES.to_f64()
+    RunLimits {
+        requests: whole_option(call, "limit", 0.0, NO_LIMIT, NATURAL)?,
+        follow_ups: whole_option(call, "followUpLimit", 0.0, NO_LIMIT, NATURAL)?,
+        concurrency: whole_option(call, "concurrency", 1.0, MAX_REQUESTS_AT_ONCE, "an integer between 1 and 32")?,
+        retries: whole_option(call, "retries", 0.0, retries, "an integer between 0 and $MAX_RETRIES")?,
+    }
+}
+
+/// The configuration of a command that plans a review.
+priv fn open_review(call: Call) -> LoadedConfig needs { std.sys.Fs, clikit.Sys } fails { clikit.Fault } {
+    refuse_blank_options(call, ["config", "base", "only"])?
+    load_config(text_for(call.words, "config"))?
+}
+
+/// The globs of `--only`, one on each line that is not blank.
+priv fn only_globs(call: Call) -> Option<Vec<str>> {
+    let .Some(text) = text_for(call.words, "only") else { return .None }
+    let globs: Vec<str> = []
+    for line in text.split("\n") {
+        if !is_js_blank(line) { globs.push(if line.ends_with("\r") { line[..line.len() - 1].clone() } else { line.clone() }) }
+    }
+    .Some(globs)
+}
+
+/// The revision that change questions compare with: the one of `--base`, or at a terminal the
+/// person's answer. Fails when the configuration has change questions and there is none.
+priv fn review_base(call: Call, loaded: LoadedConfig, asks: bool) -> Option<str> needs { clikit.Console } fails { clikit.Fault } {
+    let given = text_for(call.words, "base")
+    let has_changes = group_index(CHANGES_GROUP) is .Some(at) && !loaded.config.questions[at].is_empty()
+    if given.is_some() || !has_changes { return given }
+    if !asks { fail clikit.usage_error("Change questions require --base <git-revision>", "Supply a base revision or remove questions.changes from the config") }
+    let answer = clikit.ask_text(clikit.Text {
+        message: "Git base revision for change questions",
+        placeholder: "HEAD",
+        needed: "Enter the revision to compare against",
+    })?
+    .Some(js_trimmed(answer))
+}
+
+/// `argus run`.
+priv fn run_review(call: Call) -> clikit.Outcome needs { std.sys.Fs, clikit.Sys, clikit.Console } fails { clikit.Fault } {
+    let _limits = run_limits(call)?
+    let loaded = open_review(call)?
+    let _only = only_globs(call)
+    let _base = review_base(call, loaded, call.interactive)?
+    fail unfinished(call)
+}
+
+/// `argus report create`.
+priv fn run_report_create(call: Call) -> clikit.Outcome needs { std.sys.Fs, clikit.Sys, clikit.Console } fails { clikit.Fault } {
+    let loaded = open_review(call)?
+    let _only = only_globs(call)
+    let _base = review_base(call, loaded, call.interactive)?
+    fail unfinished(call)
+}
+
+/// The queue that `--queue` names.
+priv fn selected_queue(call: Call) -> Option<str> fails { clikit.Fault } {
+    let .Some(name) = text_for(call.words, "queue") else { return .None }
+    .Some(review_queue(clikit.str_json(name)) catch { e => fail fault_of(e) })
+}
+
+/// The configuration of a command that reads a saved snapshot.
+priv fn open_saved(call: Call) -> LoadedConfig needs { std.sys.Fs, clikit.Sys } fails { clikit.Fault } {
+    refuse_blank_options(call, ["config", "snapshot"])?
+    load_config(text_for(call.words, "config"))?
+}
+
+/// `argus report list`.
+priv fn run_report_list(call: Call) -> clikit.Outcome needs { std.sys.Fs, clikit.Sys } fails { clikit.Fault } {
+    let _page = whole_option(call, "page", 1.0, NO_LIMIT, "a positive integer")?
+    let _queue = selected_queue(call)?
+    let _loaded = open_saved(call)?
+    fail unfinished(call)
+}
+
+/// Fails with `usage` when the argument that a command needs was left out where nobody can be asked.
+priv fn refuse_unasked(call: Call, usage: str) fails { clikit.Fault } {
+    if !call.interactive { fail clikit.usage_error(usage, "Supply the required input or run this command in a terminal") }
+}
+
+/// `argus report show`.
+priv fn run_report_show(call: Call) -> clikit.Outcome needs { std.sys.Fs, clikit.Sys } fails { clikit.Fault } {
+    let id: str = operand(call, 0) ?? ""
+    if id.is_empty() { refuse_unasked(call, "Use argus report show <review-id or evidence-id>")? }
+    let _loaded = open_saved(call)?
+    fail unfinished(call)
+}
+
+/// The number of a handoff part that `text` spells in decimal digits.
+priv fn part_number(text: str) -> u64 fails { clikit.Fault } {
+    let x: f64 = js_to_number(text) ?? 0.0
+    if digits_from(text, 0) != text.len() || !is_safe_integer(x) || x < 1.0 {
+        fail clikit.usage_error("Part number must be a positive integer", "Use argus report export <number>, or --html <path>")
+    }
+    x.to_u64()
+}
+
+/// `argus report export`.
+priv fn run_report_export(call: Call) -> clikit.Outcome needs { std.sys.Fs, clikit.Sys } fails { clikit.Fault } {
+    if has_flag(call, "html") {
+        if text_for(call.words, "queue").is_some() || has_flag(call, "includeVerified") {
+            fail clikit.usage_error("--html writes every check and takes neither --queue nor --include-verified", "Filter checks inside the viewer instead")
+        }
+    } else {
+        if operand(call, 0) is .Some(target) { let _part = part_number(target)? }
+        let _queue = selected_queue(call)?
+    }
+    let _loaded = open_saved(call)?
+    fail unfinished(call)
+}
+
+/// `argus report verify`.
+priv fn run_report_verify(call: Call) -> clikit.Outcome needs { std.sys.Fs, clikit.Sys, clikit.Console } fails { clikit.Fault } {
+    let file = operand(call, 0)
+    if file is .Some(path) && is_js_blank(path) { fail clikit.usage_error("The verdict file needs a path", VERIFY_USAGE) }
+    if file.is_none() { refuse_unasked(call, VERIFY_USAGE)? }
+    let loaded = open_review(call)?
+    if file is .Some(path) {
+        let _verdicts = read_json(path)?
+        let _base = review_base(call, loaded, clikit.can_ask(call.json))?
+    }
+    fail unfinished(call)
+}

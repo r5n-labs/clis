@@ -1,0 +1,122 @@
+namespace argus
+
+/// What an option takes.
+@derive(std.Eq, Copy)
+priv enum OptionKind {
+    Flag,
+    Number,
+    Text,
+}
+
+/// How prominent a command is: help lists `Primary` ones first, and leaves out `Internal` ones,
+/// which machines call.
+@derive(std.Eq, Copy)
+priv enum Tier {
+    Primary,
+    Advanced,
+    Internal,
+}
+
+/// One option. `name` is what JSON documents call it: `dryRun` is `--dry-run`, and `--dryRun` too.
+priv struct OptionSpec {
+    name: str
+    /// The letter of its short form, or `""`.
+    short: str = ""
+    kind: OptionKind = .Flag
+    /// What a number or a text that is left out stands for, or `""`.
+    default: str = ""
+    description: str
+}
+
+/// One positional argument. A `variadic` one takes all the rest.
+priv struct PositionalSpec {
+    name: str
+    required: bool = false
+    variadic: bool = false
+    description: str
+}
+
+/// One command, the only description of it: the parser, the help pages and `--help --json` all read
+/// this table, so none can disagree with another. `path` holds its words, `config preset`.
+priv struct CommandSpec {
+    path: str
+    description: str
+    tier: Tier = .Primary
+    /// Whether it does something itself; a group that does not shows its help.
+    runs: bool = true
+    json: bool = true
+    /// Whether it asks for what the command line leaves out.
+    prompts: bool = false
+    options: Vec<OptionSpec> = []
+    positionals: Vec<PositionalSpec> = []
+    examples: Vec<str> = []
+}
+
+/// The tiers in the order help lists them.
+priv const TIERS: [Tier; 3] = [.Primary, .Advanced, .Internal]
+
+priv fn tier_name(tier: Tier) -> str {
+    match tier {
+        .Primary => "primary",
+        .Advanced => "advanced",
+        .Internal => "internal",
+    }
+}
+
+priv fn kind_name(kind: OptionKind) -> str {
+    match kind {
+        .Flag => "boolean",
+        .Number => "number",
+        .Text => "string",
+    }
+}
+
+/// The last word of the path of `command`.
+priv fn command_name(command: CommandSpec) -> str {
+    let words = command.path.split(" ")
+    words[words.len() - 1].clone()
+}
+
+/// The commands directly below `path`; those of the first level for `""`.
+priv fn commands_below(path: str) -> Vec<CommandSpec> {
+    let prefix: str = if path.is_empty() { "" } else { "$path " }
+    let out: Vec<CommandSpec> = []
+    for command in argus_commands() {
+        if command.path.starts_with(prefix) && !command.path[prefix.len()..].contains(" ") { out.push(command.clone()) }
+    }
+    out
+}
+
+priv fn command_at(path: str) -> Option<CommandSpec> {
+    argus_commands().find { command => command.path == path }
+}
+
+/// The long spelling of an option: `dryRun` is `dry-run`.
+priv fn kebab(name: str) -> str {
+    let out = ""
+    for i in 0..name.len() {
+        let b = name.byte(i)
+        if b >= 'A' && b <= 'Z' && i > 0 { out.push("-") }
+        out.push(name[i..i + 1])
+    }
+    out.lower()
+}
+
+priv fn long_flag(option: OptionSpec) -> str {
+    "--${kebab(option.name)}"
+}
+
+/// The option that `spelling`, without its dashes, names in `options`.
+priv fn option_spelled(options: [OptionSpec], spelling: str) -> Option<OptionSpec> {
+    for option in options {
+        if option.name == spelling || kebab(option.name) == spelling || (!spelling.is_empty() && option.short == spelling) { return .Some(option.clone()) }
+    }
+    .None
+}
+
+/// The items of `first`, then those of `more`.
+priv fn with_more<T: Clone>(first: [T], more: [T]) -> Vec<T> {
+    let out = first.to_vec()
+    for item in more { out.push(item.clone()) }
+    out
+}

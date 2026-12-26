@@ -1,0 +1,90 @@
+namespace argus
+
+/// A command that fits the project, and why.
+priv struct Suggestion {
+    command: str
+    reason: str
+}
+
+/// `option` as `--help --json` describes it. Only the options of a command have defaults.
+priv fn option_document(option: OptionSpec, of_command: bool) -> std.json.Value {
+    let o = std.json.object()
+    o.push("name", clikit.str_json(option.name))
+    o.push("flag", clikit.str_json(long_flag(option)))
+    if !option.short.is_empty() { o.push("alias", clikit.str_json("-${option.short}")) }
+    o.push("type", clikit.str_json(kind_name(option.kind)))
+    if of_command && option.kind == .Flag { o.push("default", std.json.Value.Bool { value: false }) }
+    if !option.default.is_empty() { o.push("default", if option.kind == .Text { clikit.str_json(option.default) } else { number_json(js_to_number(option.default) ?? 0.0) }) }
+    o.push("description", clikit.str_json(option.description))
+    o.finish()
+}
+
+priv fn positional_document(p: PositionalSpec) -> std.json.Value {
+    object_of([("name", clikit.str_json(p.name)), ("required", std.json.Value.Bool { value: p.required }), ("variadic", std.json.Value.Bool { value: p.variadic }), ("description", clikit.str_json(p.description))])
+}
+
+/// `command`, and the ones below it, as `<command> --help --json` describes them.
+priv fn command_document(command: CommandSpec) -> std.json.Value {
+    let positionals: Vec<std.json.Value> = []
+    for p in command.positionals {
+        positionals.push(positional_document(p))
+    }
+    let options: Vec<std.json.Value> = []
+    for option in command.options {
+        options.push(option_document(option, true))
+    }
+    let below: Vec<std.json.Value> = []
+    for sub in commands_below(command.path) {
+        below.push(command_document(sub))
+    }
+    object_of([
+        ("name", clikit.str_json(command_name(command))),
+        ("path", clikit.str_json("$PROGRAM ${command.path}")),
+        ("description", clikit.str_json(command.description)),
+        ("tier", clikit.str_json(tier_name(command.tier))),
+        ("json", std.json.Value.Bool { value: command.json }),
+        ("prompts", std.json.Value.Bool { value: command.prompts }),
+        ("passthrough", std.json.Value.Bool { value: false }),
+        ("positionals", moved_list(move positionals)),
+        ("options", moved_list(move options)),
+        ("examples", texts_json(command.examples)),
+        ("commands", moved_list(move below)),
+    ])
+}
+
+/// The whole command line as `--help --json` describes it, with `suggestions` for the project.
+priv fn root_document(suggestions: [Suggestion]) -> std.json.Value {
+    let info = argus_info()
+    let suggested: Vec<std.json.Value> = []
+    for s in suggestions {
+        suggested.push(object_of([("command", clikit.str_json(s.command)), ("reason", clikit.str_json(s.reason))]))
+    }
+    let options: Vec<std.json.Value> = []
+    for option in global_options() {
+        options.push(option_document(option, false))
+    }
+    let commands: Vec<std.json.Value> = []
+    for command in commands_below("") {
+        commands.push(command_document(command))
+    }
+    let retired: Vec<std.json.Value> = []
+    for r in info.retired {
+        retired.push(clikit.retired_json(info, r))
+    }
+    object_of([
+        ("name", clikit.str_json(NAME)),
+        ("bin", clikit.str_json(PROGRAM)),
+        ("version", clikit.str_json(VERSION)),
+        ("description", clikit.str_json(info.description)),
+        ("suggestions", moved_list(move suggested)),
+        ("exitCodes", clikit.exit_codes_json(info)),
+        ("options", moved_list(move options)),
+        ("commands", moved_list(move commands)),
+        ("retired", moved_list(move retired)),
+    ])
+}
+
+/// The version as `--version --json` gives it.
+priv fn version_document() -> std.json.Value {
+    object_of([("name", clikit.str_json(NAME)), ("bin", clikit.str_json(PROGRAM)), ("version", clikit.str_json(VERSION))])
+}

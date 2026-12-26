@@ -1,0 +1,52 @@
+namespace argus
+
+/// `name` when it is a setting that `argus config set` can change.
+priv fn setting_name(name: str) -> str fails { clikit.Fault } {
+    if !has_text(SETTINGS, name) { fail fault("Unknown setting: $name", "Choose ${joined(SETTINGS, ", ")}") }
+    name.clone()
+}
+
+/// The value of the setting `key` that `text` spells on a command line, `parseSettingValue` in
+/// config/settings.ts.
+priv fn setting_value(key: str, text: str) -> std.json.Value fails { clikit.Fault } {
+    match key {
+        "include" | "exclude" => parse_js(text) catch {
+            e => fail fault_because("$key must be a JSON array of glob patterns", "Example: argus config set $key '[\"src/**\"]'", e.format_in(std.bytes.of_str(text)))
+        },
+        "maxQuestions" | "maxRequestBytes" => count_json(positive_integer(.Some(spelled_number(text))) catch { e => fail fault_of(labelled_invalid(key, e)) }),
+        "keepRunReports" => count_json(run_report_limit(.Some(spelled_number(text))) catch { e => fail fault_of(e) }),
+        "keepRequestPayloads" => {
+            if text != "true" && text != "false" { fail fault("$key must be true or false", "Example: argus config set $key true") }
+            std.json.Value.Bool { value: text == "true" }
+        },
+        _ => clikit.str_json(text),
+    }
+}
+
+/// Asks which setting to change and for its value, `promptSetting` in config/settings.ts.
+priv fn ask_setting(config: Config) -> (str, std.json.Value) needs { clikit.Console } fails { clikit.Fault } {
+    let key = SETTINGS[ask_name("Setting", SETTINGS, "")?].clone()
+    let value: std.json.Value = match key {
+        "root" => clikit.str_json(ask_needed_text("Project root (relative to the config file)", config.root)?),
+        "model" => clikit.str_json(ask_needed_text("Review model (jev-1.13.0, clef or clef-flash)", config.model)?),
+        "include" => texts_json(ask_list("include file patterns", config.include)?),
+        "exclude" => texts_json(ask_list("exclude file patterns", config.exclude)?),
+        "maxQuestions" => ask_positive(key, config.max_questions)?,
+        "maxRequestBytes" => ask_positive(key, config.max_request_bytes)?,
+        "keepRunReports" => ask_number(key, "${config.keep_run_reports}") { given => problem_in(try run_report_limit(.Some(given.clone()))) }?,
+        _ => std.json.Value.Bool { value: clikit.ask_confirm(clikit.Confirm { message: "Keep raw request payloads after answers are saved?", initial: config.keep_request_payloads })? },
+    }
+    (key, value)
+}
+
+priv fn ask_positive(key: str, current: u64) -> std.json.Value needs { clikit.Console } fails { clikit.Fault } {
+    ask_number(key, "$current") { given => problem_in(try positive_integer(.Some(given.clone()))) }?
+}
+
+/// What was wrong with a value that a rule looked at.
+priv fn problem_in(looked: Result<u64, Invalid>) -> Option<str> {
+    match looked {
+        .Ok(_) => .None,
+        .Err(e) => .Some(e.message),
+    }
+}

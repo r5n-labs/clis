@@ -1,0 +1,74 @@
+namespace argus
+
+priv const CONFIG_ACTIONS: [str; 7] = ["Show configuration", "Add presets", "Add question", "Edit question", "Remove question", "Edit settings", "Done"]
+
+/// `argus config`: prints the configuration, or opens the menu for a person at a terminal.
+priv fn run_config(call: Call) -> clikit.Outcome needs { std.sys.Fs, std.sys.Stdio, clikit.Sys, clikit.Console, FileMode } fails { clikit.Fault } {
+    let editor = edited_config(call)?
+    if !clikit.can_ask(call.json) {
+        let doc = config_json(editor_config(mut editor)?)
+        return clikit.Outcome { doc: doc.clone(), text: pretty_json(doc) }
+    }
+    loop {
+        let picked = ask_name("Argus configuration", CONFIG_ACTIONS, "")?
+        if picked + 1 == CONFIG_ACTIONS.len() { return told() }
+        let acted = try act(call, picked)
+        if acted is .Err(f) {
+            if f.quiet { fail f.clone() }
+            let _ = report_failure(f, false)
+        }
+    }
+}
+
+/// Does what stands at `at` in the menu, on the configuration as it is now.
+priv fn act(call: Call, at: u64) needs { std.sys.Fs, std.sys.Stdio, clikit.Sys, clikit.Console, FileMode } fails { clikit.Fault } {
+    let e = edited_config(call)?
+    match at {
+        0 => say(pretty_json(config_json(editor_config(mut e)?))),
+        1 => act_add_presets(mut e, [], true)?,
+        2 => act_add_question(mut e, .None, .None, true)?,
+        3 => act_edit_question(mut e, .None, .None, .None, true)?,
+        4 => act_remove_question(mut e, .None, .None, true)?,
+        _ => {
+            let (key, value) = ask_setting(editor_config(mut e)?)?
+            set_setting(mut e, key, value)?
+            say_saved(e)
+        },
+    }
+}
+
+/// `argus config preset`.
+priv fn run_config_preset(call: Call) -> clikit.Outcome needs { std.sys.Fs, std.sys.Stdio, clikit.Sys, clikit.Console, FileMode } fails { clikit.Fault } {
+    let e = edited_config(call)?
+    act_add_presets(mut e, call.words.operands, clikit.can_ask(call.json))?
+    told()
+}
+
+/// `argus config question`.
+priv fn run_config_question(call: Call) -> clikit.Outcome needs { std.sys.Fs, std.sys.Stdio, clikit.Sys, clikit.Console, FileMode } fails { clikit.Fault } {
+    let group = operand(call, 0)
+    let id = operand(call, 1)
+    let file = text_for(call.words, "file")
+    let removes = has_flag(call, "remove")
+    if removes && id.is_none() { fail clikit.usage_error("--remove needs a question ID", "Use argus config question <group> <id> --remove") }
+    if removes && file.is_some() { fail clikit.usage_error("Choose either --remove or --file", "") }
+    let e = edited_config(call)?
+    let asks = clikit.can_ask(call.json)
+    if id.is_none() {
+        act_add_question(mut e, group, file, asks)?
+    } else if removes {
+        act_remove_question(mut e, group, id, asks)?
+    } else {
+        act_edit_question(mut e, group, id, file, asks)?
+    }
+    told()
+}
+
+/// `argus config set`.
+priv fn run_config_set(call: Call) -> clikit.Outcome needs { std.sys.Fs, std.sys.Stdio, clikit.Sys, FileMode } fails { clikit.Fault } {
+    let e = edited_config(call)?
+    let key = setting_name(operand(call, 0) ?? "")?
+    set_setting(mut e, key, setting_value(key, operand(call, 1) ?? "")?)?
+    say_saved(e)
+    told()
+}

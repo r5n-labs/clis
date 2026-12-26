@@ -1,0 +1,8 @@
+namespace argus
+
+/// The failure of a command that goes no further than its arguments: what `argus run` and
+/// `argus report` do after that is not ported yet. Each call of this function marks the place where
+/// the work of its command goes on.
+priv fn unfinished(call: Call) -> clikit.Fault {
+    fault("$PROGRAM ${call.command.path} is not part of the Blood Argus yet", "Use the released Argus for reviews and reports")
+}
