@@ -89,7 +89,7 @@ priv fn assert_course(name: str, steps: [ShellStep], exact: bool) needs { std.sy
     assert_course_as(name, steps, exact) { text => text.clone() }?
 }
 
-/// `assert_course` on what `shown` makes of both texts.
+/// `assert_course` on what `shown` makes of both texts, which is also what the recording keeps.
 priv fn assert_course_as(name: str, steps: [ShellStep], exact: bool, shown: str -> str) needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Stdio, Child, FileMode } fails { clikit.Fault, std.sys.IoError, std.Malformed } {
     let r = recording(name)?
     let texts: Vec<str> = []
@@ -113,6 +113,7 @@ priv fn assert_course_as(name: str, steps: [ShellStep], exact: bool, shown: str 
         put(std.path.join(differing, "$name.blood.txt"), mine)?
     }
     assert_same(name, theirs, mine)
+    if is_live(r) { r.entries = [(name.clone(), theirs)] }
     close_recording(r)?
 }
 

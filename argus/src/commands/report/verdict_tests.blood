@@ -3,7 +3,8 @@ namespace argus
 priv const VERDICT_QUESTION: str = "Verdict file to import"
 priv const PATH_QUESTION: str = "Verdict JSON path"
 priv const CANDIDATE_QUESTION: str = "Review candidate"
-priv const UP: str = "\u{1b}[A"
+priv const REPORT_LEVEL: str = "report:"
+priv const CHANGES_AT_ROOT: str = "{\"version\":1,\"root\":\"/\",\"questions\":{\"changes\":[{\"id\":\"a\",\"type\":\"choice\",\"instructions\":\"x\",\"criteria\":{\"a\":\"b\",\"c\":\"d\"}}]}}"
 
 /// The verdicts of `submitted`, for the review of `sample_review("varied", ..)` at each place.
 priv fn submission_of(verdicts: [(u64, str, str)]) -> str {
@@ -32,9 +33,8 @@ priv fn with_named_reviews(text: str) -> str {
 @timeout(ms: 600000)
 test "report-command: at a terminal argus report show and verify offer what TypeScript offers" {
     provide { std.sys.Host, Child.Live, FileMode.Live } {
-        let changes = "{\"version\":1,\"root\":\"/\",\"questions\":{\"changes\":[{\"id\":\"a\",\"type\":\"choice\",\"instructions\":\"x\",\"criteria\":{\"a\":\"b\",\"c\":\"d\"}}]}}"
-        let steps: Vec<ShellStep> = [puts(".argus/config.json", changes), visits(["report", "verify"], [[VERDICT_QUESTION, clikit.ESCAPE]]), saves("varied", [])]
-        steps.append_cloned([visits(["report", "show"], [[CANDIDATE_QUESTION, clikit.DOWN, clikit.DOWN, clikit.ENTER]]), visits(["report", "show"], [[CANDIDATE_QUESTION, clikit.ESCAPE]]), visits(["report", "show", "--json"], [])])
+        let steps: Vec<ShellStep> = [puts(".argus/config.json", CHANGES_AT_ROOT), visits(["report", "verify"], [[VERDICT_QUESTION, clikit.ESCAPE]]), saves("varied", [])]
+        steps.append_cloned([visits(["report", "show"], [chooses(CANDIDATE_QUESTION, 2)]), visits(["report", "show"], [[CANDIDATE_QUESTION, clikit.ESCAPE]]), visits(["report", "show", "--json"], [])])
         for name in ["settled", "calm"] { steps.append_cloned([saves(name, []), visits(["report", "show"], [])]) }
         steps.append_cloned([visits(["report", "show", "--snapshot", "x"], []), saves("varied", [.Candidates, .AllCandidates, .AllChecks])])
         let reviews = ".argus/reviews"
@@ -42,13 +42,29 @@ test "report-command: at a terminal argus report show and verify offer what Type
         steps.append_cloned([dates("$reviews/<snapshot>.verdicts.json", "2026-01-02T03:04:05.678Z"), dates("$reviews/<snapshot>.all-verdicts.json", "2026-07-08T21:10:11.999Z"), dates("$reviews/<snapshot>.report-verdicts.json", "2025-12-31T23:59:59.000Z"), dates("$reviews/old.verdicts.json", "2026-01-02T03:04:05.678Z"), dates("$reviews/other.verdicts.json", "1999-11-30T04:59:59.000Z")])
         steps.append_cloned([
             visits(["report", "verify"], [[VERDICT_QUESTION, clikit.ENTER], [BASE_QUESTION, clikit.ESCAPE]]),
-            visits(["report", "verify"], [[VERDICT_QUESTION, clikit.DOWN, clikit.DOWN, clikit.ENTER]]),
-            visits(["report", "verify"], [[VERDICT_QUESTION, UP, clikit.ENTER], [PATH_QUESTION, clikit.ENTER], ["~ Enter a file path", " missing.json ", clikit.ENTER]]),
-            visits(["report", "verify"], [[VERDICT_QUESTION, UP, clikit.ENTER], [PATH_QUESTION, "  ", clikit.ENTER], ["~ Enter a file path", clikit.ESCAPE]]),
-            visits(["report", "verify"], [[VERDICT_QUESTION, UP, clikit.ENTER], [PATH_QUESTION, clikit.ESCAPE]]),
+            visits(["report", "verify"], [chooses(VERDICT_QUESTION, 2)]),
+            visits(["report", "verify"], [chooses(VERDICT_QUESTION, -1), [PATH_QUESTION, clikit.ENTER], ["~ Enter a file path", " missing.json ", clikit.ENTER]]),
+            visits(["report", "verify"], [chooses(VERDICT_QUESTION, -1), [PATH_QUESTION, "  ", clikit.ENTER], ["~ Enter a file path", clikit.ESCAPE]]),
+            visits(["report", "verify"], [chooses(VERDICT_QUESTION, -1), [PATH_QUESTION, clikit.ESCAPE]]),
             visits(["report", "verify", "--json"], []),
         ])
         assert_course("command-report-pickers", steps, false)?
+    }
+}
+
+@timeout(ms: 600000)
+test "report-command: the menu of argus -i works on a saved review and keeps its place as in TypeScript" {
+    provide { std.sys.Host, Child.Live, FileMode.Live } {
+        let steps = [
+            puts_portable_config(), saves("varied", [.Candidates]), dates(".argus/reviews/<snapshot>.verdicts.json", "2026-01-02T03:04:05.678Z"),
+            visits(["-i"], [
+                chooses(FIRST_LEVEL, 1), chooses(REPORT_LEVEL, 2), [CANDIDATE_QUESTION, clikit.ESCAPE], chooses(REPORT_LEVEL, 0), chooses(CANDIDATE_QUESTION, 1),
+                chooses(REPORT_LEVEL, 1), chooses(REPORT_LEVEL, 1), [VERDICT_QUESTION, clikit.ESCAPE], chooses(REPORT_LEVEL, -3), [REPORT_LEVEL, clikit.ESCAPE], [FIRST_LEVEL, clikit.ESCAPE],
+            ]),
+            saves("calm", []), visits(["-i"], [chooses(FIRST_LEVEL, 1), chooses(REPORT_LEVEL, 2), chooses(REPORT_LEVEL, 1), [REPORT_LEVEL, clikit.ESCAPE], [FIRST_LEVEL, clikit.ESCAPE]]),
+            puts(".argus/config.json", CHANGES_AT_ROOT), visits(["-i"], [chooses(FIRST_LEVEL, 1), chooses(REPORT_LEVEL, 0), [BASE_QUESTION, clikit.ESCAPE], [REPORT_LEVEL, clikit.ESCAPE], [FIRST_LEVEL, clikit.ESCAPE]]),
+        ]
+        assert_course("command-report-menu", steps, false)?
     }
 }
 

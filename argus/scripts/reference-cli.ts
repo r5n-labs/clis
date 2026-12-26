@@ -114,10 +114,11 @@ async function suggest(directory: string, text: string): Promise<string[]> {
 async function visit(args: string[], moves: Move[]): Promise<string[]> {
   let raw = "";
   let from = 0;
+  const decoder = new TextDecoder();
   const terminal = new Bun.Terminal({
     ...SEAT,
     data(_terminal, data) {
-      raw += new TextDecoder().decode(data);
+      raw += decoder.decode(data, { stream: true });
     },
   });
   const child = Bun.spawn(command(args), { env: { ...variables(), TERM: "xterm-256color", TZ: ZONE }, terminal });
