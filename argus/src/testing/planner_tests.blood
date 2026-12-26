@@ -75,12 +75,9 @@ priv fn plan_lines(plan: ReviewPlan, detail: CaseDetail) -> Vec<str> {
 
 /// The ids of the contexts of `plan`, of which each is that of its context and there only once.
 priv fn context_ids(plan: ReviewPlan) -> Vec<str> {
-    let ids: Vec<str> = []
-    for (id, context) in plan.contexts {
-        assert fingerprint(payload_state_json(context)) == id && !ids.contains(id)
-        ids.push(id.clone())
-    }
-    ids
+    let ids: Set<str> = Set.new()
+    for (id, context) in plan.contexts { assert ids.insert(id.clone()) && fingerprint(payload_state_json(context)) == id }
+    ids.items()
 }
 
 /// Whether an item asks about every context of `plan`.
@@ -108,24 +105,29 @@ priv fn answer_in_turn(store: EvaluationStore, plan: ReviewPlan, round: u64) nee
     }
 }
 
-/// What the query `plans` prints for `c`: its plan, the plan after two rounds of answers and refreshes,
-/// and a new plan from the same cache.
+/// What the query `plans` prints for `c`: its plan, the plan after two rounds of answers, a new plan
+/// from the same cache, and that one after a round.
 priv fn plan_rounds(c: PlannerCase) -> Vec<str> needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Random, FileMode, Child, clikit.Sys, NativeTrees } fails { clikit.Fault } {
     let (planner, plan, _) = planned_case(c)?
     assert is_tidy(plan)
     let out = plan_lines(plan, c.project.detail)
-    for round in 0..ANSWER_ROUNDS {
-        answer_in_turn(planner.store, plan, round)?
-        let before = context_ids(plan)
-        refresh_plan(mut planner, mut plan)?
-        assert context_ids(plan)[..before.len()] == before[..]
-        out.push("round $round")
-        out.append_move(plan_lines(plan, c.project.detail))
-    }
-    let (_, again, _) = planned_case(c)?
+    for round in 0..ANSWER_ROUNDS { out.append_move(answered_round(mut planner, mut plan, round, c.project.detail)?) }
+    let (later, again, _) = planned_case(c)?
     assert is_tidy(again)
     out.push("again")
     out.append_move(plan_lines(again, c.project.detail))
+    out.append_move(answered_round(mut later, mut again, ANSWER_ROUNDS, c.project.detail)?)
+    out
+}
+
+/// Answers some open questions of `plan` and refreshes it, which leaves its contexts where they are.
+priv fn answered_round(mut planner: ReviewPlanner, mut plan: ReviewPlan, round: u64, detail: CaseDetail) -> Vec<str> needs { std.sys.Fs, FileMode } fails { clikit.Fault } {
+    answer_in_turn(planner.store, plan, round)?
+    let before = context_ids(plan)
+    refresh_plan(mut planner, mut plan)?
+    assert context_ids(plan)[..before.len()] == before[..]
+    let out: Vec<str> = ["round $round"]
+    out.append_move(plan_lines(plan, detail))
     out
 }
 

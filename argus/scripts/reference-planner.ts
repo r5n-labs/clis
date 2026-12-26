@@ -130,12 +130,16 @@ export const plannerQueries: Record<string, Query> = {
       const { store, plan } = await planner(entry);
       const running = plan();
       const lines = await shownPlan(running, entry.detail);
-      for (let round = 0; round < ROUNDS; round++) {
-        for (const evaluation of answers(running, round, true)) store.save(evaluation);
-        running.refresh();
-        lines.push(`round ${round}`, ...(await shownPlan(running, entry.detail)));
-      }
-      return [...lines, "again", ...(await shownPlan(plan(), entry.detail))];
+      const answerRound = async (asked: Plan, round: number) => {
+        for (const evaluation of answers(asked, round, true)) store.save(evaluation);
+        asked.refresh();
+        lines.push(`round ${round}`, ...(await shownPlan(asked, entry.detail)));
+      };
+      for (let round = 0; round < ROUNDS; round++) await answerRound(running, round);
+      const again = plan();
+      lines.push("again", ...(await shownPlan(again, entry.detail)));
+      await answerRound(again, ROUNDS);
+      return lines;
     }),
   "planner-cache": () =>
     sections(async (entry: PlannerCase) => {
