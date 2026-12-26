@@ -1,0 +1,100 @@
+namespace ariadne
+
+priv const CHUNK_BYTES: u64 = 65_536
+priv const BATCH_EVENTS: u64 = 1000
+
+/// `journalTail`: the last `count` events of the task `id`, the oldest first. Lines that hold none are
+/// passed over, and only as much of the file is read as that takes.
+priv fn journal_tail(state: str, id: str, count: u64) -> Vec<JournalEvent> needs { std.sys.Fs } fails { clikit.Fault } {
+    let events: Vec<JournalEvent> = []
+    if count == 0 { return events }
+    let path = journal_path(state, id)?
+    let .Some(file) = open_journal(path)? else { return events }
+    defer std.sys.Fs.close_quiet(move file)
+    let found = collect_tail(file, id, count) catch { e => fail plain_fault("${system_words(e.kind)}, read") }
+    for i in 0..found.len() { events.push(found[found.len() - 1 - i].clone()) }
+    events
+}
+
+/// `journalBatches`: hands `use` the events of the task `id` from the first one on, up to a thousand at a
+/// time, so that a long journal never stands in memory as a whole.
+priv fn each_journal_batch(state: str, id: str, use: [JournalEvent] -> () fails E) needs { std.sys.Fs } fails { clikit.Fault, E } {
+    let .Some(file) = open_journal(journal_path(state, id)?)? else { return }
+    defer std.sys.Fs.close_quiet(move file)
+    let size = journal_size(file)?
+    let batch: Vec<JournalEvent> = []
+    let pending = std.bytes.Bytes.new()
+    let at: u64 = 0
+    while at < size {
+        let chunk = journal_chunk(file, at, if size - at < CHUNK_BYTES { size - at } else { CHUNK_BYTES })?
+        if chunk.is_empty() { break }
+        at += chunk.len()
+        let from: u64 = 0
+        for end in 0..chunk.len() {
+            if chunk.view_of()[end] != NEWLINE { continue }
+            pending.push_bytes(chunk.view_of()[from..end])
+            if journal_event_of(pending.view_of(), id) is .Some(event) { batch.push(event.clone()) }
+            pending.clear()
+            from = end + 1
+            if batch.len() < BATCH_EVENTS { continue }
+            use(batch)?
+            batch = []
+        }
+        pending.push_bytes(chunk.view_of()[from..])
+    }
+    if journal_event_of(pending.view_of(), id) is .Some(event) { batch.push(event.clone()) }
+    if !batch.is_empty() { use(batch)? }
+}
+
+/// The last `count` events in the open journal `file`, the newest first.
+priv fn collect_tail(file: std.os.Fd, id: str, count: u64) -> Vec<JournalEvent> needs { std.sys.Fs } fails { std.sys.IoError } {
+    let events: Vec<JournalEvent> = []
+    let rest: Vec<u8> = []
+    let until = std.sys.Fs.stat_fd(file)?.len
+    while until > 0 {
+        let length: u64 = if until < CHUNK_BYTES { until } else { CHUNK_BYTES }
+        until -= length
+        let chunk = std.bytes.Bytes.new()
+        let _ = std.sys.Fs.read_at(file, until, length, mut chunk)?
+        let end = chunk.len()
+        for back in 0..chunk.len() {
+            let i = chunk.len() - 1 - back
+            if chunk.view_of()[i] != NEWLINE { continue }
+            let line = chunk.view_of()[i + 1..end].to_vec()
+            for b in rest { line.push(b) }
+            rest = []
+            end = i
+            if journal_event_of(line, id) is .Some(event) { events.push(event.clone()) }
+            if events.len() == count { return events }
+        }
+        let line = chunk.view_of()[..end].to_vec()
+        for b in rest { line.push(b) }
+        rest = line
+    }
+    if journal_event_of(rest, id) is .Some(event) { events.push(event.clone()) }
+    events
+}
+
+/// The event of the task `id` that the line `line` holds. Half of a surrogate pair, which the TypeScript
+/// Ariadne can write, is read as U+FFFD, because an event that nobody sees would change what is counted.
+priv fn journal_event_of(line: [u8], id: str) -> Option<JournalEvent> {
+    let .Some(value) = parse_js_loosely(std.text.from_utf8_lossy(line)) else { return .None }
+    let read = try parse_journal_event(.Some(value))
+    let .Ok(event) = read else { return .None }
+    if event.task == id { .Some(event.clone()) } else { .None }
+}
+
+priv fn open_journal(path: str) -> Option<std.os.Fd> needs { std.sys.Fs } fails { clikit.Fault } {
+    if !exists_at(path) { return .None }
+    .Some(std.sys.Fs.open(path, .Read) catch { e => fail file_fault("open", path, e) })
+}
+
+priv fn journal_size(file: std.os.Fd) -> u64 needs { std.sys.Fs } fails { clikit.Fault } {
+    (std.sys.Fs.stat_fd(file) catch { e => fail plain_fault("${system_words(e.kind)}, fstat") }).len
+}
+
+priv fn journal_chunk(file: std.os.Fd, at: u64, length: u64) -> std.bytes.Bytes needs { std.sys.Fs } fails { clikit.Fault } {
+    let chunk = std.bytes.Bytes.new()
+    let _ = std.sys.Fs.read_at(file, at, length, mut chunk) catch { e => fail plain_fault("${system_words(e.kind)}, read") }
+    chunk
+}

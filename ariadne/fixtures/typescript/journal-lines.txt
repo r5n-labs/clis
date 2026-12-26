@@ -1,0 +1,263 @@
+=== kept
+parser 0
+ok "0   37517e5f3dc66819"
+ok ["5 2026-01-05T10:00:00.000Z 2026-01-05T10:00:04.000Z e07578af8dda5741"]
+parser 1
+ok "1 2026-01-05T10:00:04.000Z 2026-01-05T10:00:04.000Z 4b8758b7206b552f"
+ok ["5 2026-01-05T10:00:00.000Z 2026-01-05T10:00:04.000Z e07578af8dda5741"]
+parser 2
+ok "2 3 2026-01-05T10:00:04.000Z a98873e968bbea0f"
+ok ["5 2026-01-05T10:00:00.000Z 2026-01-05T10:00:04.000Z e07578af8dda5741"]
+parser 7
+ok "5 2026-01-05T10:00:00.000Z 2026-01-05T10:00:04.000Z e07578af8dda5741"
+ok ["5 2026-01-05T10:00:00.000Z 2026-01-05T10:00:04.000Z e07578af8dda5741"]
+parser 999
+ok "5 2026-01-05T10:00:00.000Z 2026-01-05T10:00:04.000Z e07578af8dda5741"
+ok ["5 2026-01-05T10:00:00.000Z 2026-01-05T10:00:04.000Z e07578af8dda5741"]
+parser 1000
+ok "5 2026-01-05T10:00:00.000Z 2026-01-05T10:00:04.000Z e07578af8dda5741"
+ok ["5 2026-01-05T10:00:00.000Z 2026-01-05T10:00:04.000Z e07578af8dda5741"]
+parser 100000
+ok "5 2026-01-05T10:00:00.000Z 2026-01-05T10:00:04.000Z e07578af8dda5741"
+ok ["5 2026-01-05T10:00:00.000Z 2026-01-05T10:00:04.000Z e07578af8dda5741"]
+empty 0
+ok "0   37517e5f3dc66819"
+ok []
+empty 1
+ok "0   37517e5f3dc66819"
+ok []
+empty 2
+ok "0   37517e5f3dc66819"
+ok []
+empty 7
+ok "0   37517e5f3dc66819"
+ok []
+empty 999
+ok "0   37517e5f3dc66819"
+ok []
+empty 1000
+ok "0   37517e5f3dc66819"
+ok []
+empty 100000
+ok "0   37517e5f3dc66819"
+ok []
+line-end 0
+ok "0   37517e5f3dc66819"
+ok []
+line-end 1
+ok "0   37517e5f3dc66819"
+ok []
+line-end 2
+ok "0   37517e5f3dc66819"
+ok []
+line-end 7
+ok "0   37517e5f3dc66819"
+ok []
+line-end 999
+ok "0   37517e5f3dc66819"
+ok []
+line-end 1000
+ok "0   37517e5f3dc66819"
+ok []
+line-end 100000
+ok "0   37517e5f3dc66819"
+ok []
+cut-0 0
+ok "0   37517e5f3dc66819"
+ok ["4 0 2026-01-05T10:00:00.000Z 8e85e02678ff78b3"]
+cut-0 1
+ok "1 2026-01-05T10:00:00.000Z 2026-01-05T10:00:00.000Z b579fe4ecb9c1098"
+ok ["4 0 2026-01-05T10:00:00.000Z 8e85e02678ff78b3"]
+cut-0 2
+ok "2 2 2026-01-05T10:00:00.000Z 149ee2863cf8c628"
+ok ["4 0 2026-01-05T10:00:00.000Z 8e85e02678ff78b3"]
+cut-0 7
+ok "4 0 2026-01-05T10:00:00.000Z 8e85e02678ff78b3"
+ok ["4 0 2026-01-05T10:00:00.000Z 8e85e02678ff78b3"]
+cut-0 999
+ok "4 0 2026-01-05T10:00:00.000Z 8e85e02678ff78b3"
+ok ["4 0 2026-01-05T10:00:00.000Z 8e85e02678ff78b3"]
+cut-0 1000
+ok "4 0 2026-01-05T10:00:00.000Z 8e85e02678ff78b3"
+ok ["4 0 2026-01-05T10:00:00.000Z 8e85e02678ff78b3"]
+cut-0 100000
+ok "4 0 2026-01-05T10:00:00.000Z 8e85e02678ff78b3"
+ok ["4 0 2026-01-05T10:00:00.000Z 8e85e02678ff78b3"]
+cut-1 0
+ok "0   37517e5f3dc66819"
+ok ["4 0 2026-01-05T10:00:00.000Z 0e9ea02e2334a227"]
+cut-1 1
+ok "1 2026-01-05T10:00:00.000Z 2026-01-05T10:00:00.000Z 2a71db16be7b491f"
+ok ["4 0 2026-01-05T10:00:00.000Z 0e9ea02e2334a227"]
+cut-1 2
+ok "2 2 2026-01-05T10:00:00.000Z a31953b4484fb466"
+ok ["4 0 2026-01-05T10:00:00.000Z 0e9ea02e2334a227"]
+cut-1 7
+ok "4 0 2026-01-05T10:00:00.000Z 0e9ea02e2334a227"
+ok ["4 0 2026-01-05T10:00:00.000Z 0e9ea02e2334a227"]
+cut-1 999
+ok "4 0 2026-01-05T10:00:00.000Z 0e9ea02e2334a227"
+ok ["4 0 2026-01-05T10:00:00.000Z 0e9ea02e2334a227"]
+cut-1 1000
+ok "4 0 2026-01-05T10:00:00.000Z 0e9ea02e2334a227"
+ok ["4 0 2026-01-05T10:00:00.000Z 0e9ea02e2334a227"]
+cut-1 100000
+ok "4 0 2026-01-05T10:00:00.000Z 0e9ea02e2334a227"
+ok ["4 0 2026-01-05T10:00:00.000Z 0e9ea02e2334a227"]
+cut-2 0
+ok "0   37517e5f3dc66819"
+ok ["4 0 2026-01-05T10:00:00.000Z 8b0c44bb1f1aa117"]
+cut-2 1
+ok "1 2026-01-05T10:00:00.000Z 2026-01-05T10:00:00.000Z 7483ca96dde5a1e5"
+ok ["4 0 2026-01-05T10:00:00.000Z 8b0c44bb1f1aa117"]
+cut-2 2
+ok "2 2 2026-01-05T10:00:00.000Z 4321f323a8486184"
+ok ["4 0 2026-01-05T10:00:00.000Z 8b0c44bb1f1aa117"]
+cut-2 7
+ok "4 0 2026-01-05T10:00:00.000Z 8b0c44bb1f1aa117"
+ok ["4 0 2026-01-05T10:00:00.000Z 8b0c44bb1f1aa117"]
+cut-2 999
+ok "4 0 2026-01-05T10:00:00.000Z 8b0c44bb1f1aa117"
+ok ["4 0 2026-01-05T10:00:00.000Z 8b0c44bb1f1aa117"]
+cut-2 1000
+ok "4 0 2026-01-05T10:00:00.000Z 8b0c44bb1f1aa117"
+ok ["4 0 2026-01-05T10:00:00.000Z 8b0c44bb1f1aa117"]
+cut-2 100000
+ok "4 0 2026-01-05T10:00:00.000Z 8b0c44bb1f1aa117"
+ok ["4 0 2026-01-05T10:00:00.000Z 8b0c44bb1f1aa117"]
+thrown-0 0
+ok "0   37517e5f3dc66819"
+ok []
+thrown-0 1
+ok "0   37517e5f3dc66819"
+ok []
+thrown-0 2
+ok "0   37517e5f3dc66819"
+ok []
+thrown-0 7
+ok "0   37517e5f3dc66819"
+ok []
+thrown-0 999
+ok "0   37517e5f3dc66819"
+ok []
+thrown-0 1000
+ok "0   37517e5f3dc66819"
+ok []
+thrown-0 100000
+ok "0   37517e5f3dc66819"
+ok []
+thrown-1 0
+ok "0   37517e5f3dc66819"
+ok []
+thrown-1 1
+ok "0   37517e5f3dc66819"
+ok []
+thrown-1 2
+ok "0   37517e5f3dc66819"
+ok []
+thrown-1 7
+ok "0   37517e5f3dc66819"
+ok []
+thrown-1 999
+ok "0   37517e5f3dc66819"
+ok []
+thrown-1 1000
+ok "0   37517e5f3dc66819"
+ok []
+thrown-1 100000
+ok "0   37517e5f3dc66819"
+ok []
+thrown-2 0
+ok "0   37517e5f3dc66819"
+ok []
+thrown-2 1
+ok "0   37517e5f3dc66819"
+ok []
+thrown-2 2
+ok "0   37517e5f3dc66819"
+ok []
+thrown-2 7
+ok "0   37517e5f3dc66819"
+ok []
+thrown-2 999
+ok "0   37517e5f3dc66819"
+ok []
+thrown-2 1000
+ok "0   37517e5f3dc66819"
+ok []
+thrown-2 100000
+ok "0   37517e5f3dc66819"
+ok []
+thrown-3 0
+ok "0   37517e5f3dc66819"
+ok []
+thrown-3 1
+ok "0   37517e5f3dc66819"
+ok []
+thrown-3 2
+ok "0   37517e5f3dc66819"
+ok []
+thrown-3 7
+ok "0   37517e5f3dc66819"
+ok []
+thrown-3 999
+ok "0   37517e5f3dc66819"
+ok []
+thrown-3 1000
+ok "0   37517e5f3dc66819"
+ok []
+thrown-3 100000
+ok "0   37517e5f3dc66819"
+ok []
+thrown-4 0
+ok "0   37517e5f3dc66819"
+ok []
+thrown-4 1
+ok "0   37517e5f3dc66819"
+ok []
+thrown-4 2
+ok "0   37517e5f3dc66819"
+ok []
+thrown-4 7
+ok "0   37517e5f3dc66819"
+ok []
+thrown-4 999
+ok "0   37517e5f3dc66819"
+ok []
+thrown-4 1000
+ok "0   37517e5f3dc66819"
+ok []
+thrown-4 100000
+ok "0   37517e5f3dc66819"
+ok []
+thrown-5 0
+ok "0   37517e5f3dc66819"
+ok []
+thrown-5 1
+ok "0   37517e5f3dc66819"
+ok []
+thrown-5 2
+ok "0   37517e5f3dc66819"
+ok []
+thrown-5 7
+ok "0   37517e5f3dc66819"
+ok []
+thrown-5 999
+ok "0   37517e5f3dc66819"
+ok []
+thrown-5 1000
+ok "0   37517e5f3dc66819"
+ok []
+thrown-5 100000
+ok "0   37517e5f3dc66819"
+ok []
+=== odd
+none 5
+ok "0   37517e5f3dc66819"
+ok []
+folder 5
+refused "EISDIR: illegal operation on a directory, read"
+refused "EISDIR: illegal operation on a directory, read"
+No Id 5
+refused "\"No Id\" is not a task id" | "Task ids are lower-case words joined by hyphens; run 'ari task'"
+refused "\"No Id\" is not a task id" | "Task ids are lower-case words joined by hyphens; run 'ari task'"
