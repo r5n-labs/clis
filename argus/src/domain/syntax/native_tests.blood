@@ -166,8 +166,9 @@ priv fn character_samples() -> Vec<Sample> {
     out.push(ts("before comments", "let a = 1\n\u{3000}// b\n\u{2003}/* c */\u{3000}let d = 2\n"))
     out.push(ts("before an HTML comment", "let a = 1\n\u{3000}--> b\nlet c = 2\n"))
     out.push(ts("around question marks", "const a = b\u{3000}? c : d;\nfunction f(a?\u{3000}: number) {}\n"))
-    out.push(ts("a digit after a question mark", "a = b ?.5 : 1;\n"))
-    out.push(ts("an Arabic digit after a question mark", "a = b ?.٣ : 1;\n"))
+    for digit in ["0", "5", "9", "٣", "c"] {
+        out.push(ts("a question mark and $digit", "a = b ?.$digit : 1;\nfunction f(d? .$digit) {}\ne = b ? .$digit : 1;\n"))
+    }
     out.push(tsx("JSX", "const ż = (\n  <p>\u{3000}b {c}\u{3000}\n\u{2003}<b />\n\u{A0}\n\u{3000}\n</p>\u{3000}\n)\nindeksé(ż)\n"))
     out.push(tres("Godot resource", "[gd_resource type=\u{3000}\"Theme\" format=3]\n\n[resource]\na = {\u{2003}\"k\":\u{3000}\"v\" }\nb = [\u{A0}\"c\"]\n"))
     out
