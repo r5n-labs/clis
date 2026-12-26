@@ -31,6 +31,7 @@ Sources live under `src/`, in the folders of [docs/blood-layout.md](../docs/bloo
 | `domain/markdown/` | quoting (`quote.blood`) and the sections of a document (`sections.blood`) |
 | `domain/yaml/` | YAML as `Bun.YAML` reads it (`value.blood`), repeated and unreadable keys (`keys.blood`, `flow.blood`), front matter (`front_matter.blood`) |
 | `domain/formats/` | the types and the files of ari: contracts, configuration, packs, records, the journal and knowledge entries |
+| `domain/privacy/` | what may not get into a commit: secrets and private data (`scan.blood`, `rules.blood`, `values.blood`, `keys.blood`) and copies of local entries (`echo.blood`, `echo_index.blood`, `echo_tokens.blood`, `echo_words.blood`) |
 | `domain/ids.blood` | ids made of titles |
 | `testing/` | shared test helpers and the recordings |
 | `docs/changes-from-ts.md` | every difference from the TypeScript Ariadne |
@@ -143,10 +144,35 @@ The files of `.ari/` and the values that every part passes on. A type has the na
 
 - Signatures and hashes of other files cover the bytes of a record, a contract and a knowledge entry. Each type has a builder `<type>_json` that puts the members in the order of the TypeScript objects and leaves an absent optional one out; write a value only through it.
 - `gates_hash` of a record is `None` for a file without the member and for one with `null`, and ari writes `null`, as TypeScript does. Hash the bytes of the file, never a record that was read and written again.
-- A step of a record takes the record and gives a new one. Steps that keep the output of commands or the text of a person take `redact`, a function from text to text that may fail: pass `without_local_ids`, or the one of the privacy scan where TypeScript calls `withPrivateRedaction`. There is no default, so that no caller forgets it.
+- A step of a record takes the record and gives a new one. Steps that keep the output of commands or the text of a person take `redact`, a function from text to text that may fail: pass `without_local_ids`, or `redact_committed` where TypeScript calls `withPrivateRedaction`. There is no default, so that no caller forgets it.
 - `BUILTIN_PACKS` is the function `builtin_packs()`. Records hold the hash of the gates of a pack, so no character of a pack may change; `PACK_HASHES` in the tests pins each of them.
 - Never change the order of a table of names: refusals list the names in it.
 - The tests change valid files at random places and compare what both versions say (`mangled_texts`). The test `corpus:` compares every record, contract and knowledge entry of this repository; its recording holds only hashes, and files that came later are passed over.
+
+## Secrets, private data and local notes
+
+What ari commits must hold no secret, no private data and nothing of a local entry. A miss is the worst error that this code can make. The rules are those of `privacy.ts`, `privacy-rules.ts`, `privacy-values.ts` and `local-echo.ts`.
+
+| TypeScript | Here |
+|------------|------|
+| `scanPrivacy(text, "commit")` | `scan_privacy(p, text, .Commit)`, `.Import` for texts that a person is about to take over; there is no default |
+| `describeFlag(flag)`, `isFlagDescription(text)` | `describe_flag(flag)`, `is_flag_description(text)` |
+| `redactPrivate(text)` | `redact_private(p, text)` |
+| `localIndex(entries, committed)` | `local_index(e, entries, committed)` |
+| `findLocal(text, index, own)` | `find_local(text, index, own)`; `own` is `.None` for `NO_OWN_SOURCE` |
+| `localEchoes`, `wholeCopies`, `citedLocalIds` | `.echoes`, `.copies` and `unique_ids(found.cited)` of what `find_local` gives |
+| `addedFindings(found, before)`, `redactFound(found)` | `added_findings(found, before)`, `redact_found(found)` |
+| `committedRedaction(root)`, a closure | `CommittedRedaction { patterns, index }` with `redact_committed(redaction, text)`; a closure cannot be returned |
+
+- Build `p = privacy_patterns()` and `e = echo_patterns()` once for each command and pass them on.
+- `scan_privacy`, `redact_private`, `redact_committed` and `local_index` fail with `PrivacySearchStopped` when a search gives up. That is a refusal of the text: hand it on, and never catch it to go on as if nothing was found. The message has the length of the line or the id of the entry, and never the text itself.
+- Give `CommittedRedaction` `index: .None` in a clone without local entries, never an index of none: that one folds a text with the id of a local entry, which TypeScript leaves as it stands.
+- A step of a record takes the redaction as `record_failure(record, attempt, budget) { text => redact_committed(redaction, text)? }`.
+- Spans are bytes of the folded text (`folded_line`: NFKC without the characters that nobody sees), not of the text that was given.
+- A text without a match keeps every byte. One with a match is written in its folded form, but for the lines of `redact_private` that hold nothing.
+- Lines of private keys and runs of characters are found by loops, because a pattern that looks for them takes too many steps in a long text. A new rule must hold for a line of any length: use a loop, or a pattern whose search `privacy: a text of any length` still gets through.
+- Never put a sample that looks like a secret into a file in one piece. `samples_tests.blood` marks where it is cut with `·`, and `sample` puts it together; `scripts/privacy-texts.ts` does so with `glued`. Recordings hold digests and hexadecimal digits instead of generated texts.
+- `scripts/privacy-texts.ts` makes texts with each kind of secret and private data whole, cut, in quotes, over line ends, in look-alikes and in other normal forms, and keys with their lines cut or shifted; `scripts/echo-texts.ts` makes local entries, committed texts and copies of them. `ARIADNE_ROUNDS=<count>` sets how many a recording compares beyond the ones it keeps, and is the seed as well.
 
 ## Recordings
 
@@ -159,6 +185,6 @@ Expected results come from the TypeScript Ariadne, never from a hand or from the
 
 ## Tests
 
-- Name every test with its area prefix, because the ari checks select areas with `-k`: `cli:` for what the program answers itself and for the recordings, `text:` for case, white space, order and normal forms, `pattern:` for regular expressions, `json:`, `value:` for readers and ids, `glob:`, `quote:`, `markdown:` for sections and line differences, `yaml:` for front matter, `contract:` for contracts, priorities and dependencies, `config:`, `pack:`, `record:` for records and the journal, `knowledge:`, `corpus:` for the files of this repository.
+- Name every test with its area prefix, because the ari checks select areas with `-k`: `cli:` for what the program answers itself and for the recordings, `text:` for case, white space, order and normal forms, `pattern:` for regular expressions, `json:`, `value:` for readers and ids, `glob:`, `quote:`, `markdown:` for sections and line differences, `yaml:` for front matter, `contract:` for contracts, priorities and dependencies, `config:`, `pack:`, `record:` for records and the journal, `knowledge:`, `corpus:` for the files of this repository, `privacy:` for secrets, private data and the redaction of records, `echo:` for copies of local entries.
 - Test services in a `std.r#test.TempDir` under `std.sys.Host`. Never read the real home directory, network or user configuration.
 - Pin every bug fix with a test that fails without it.
