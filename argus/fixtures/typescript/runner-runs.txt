@@ -4275,3 +4275,38 @@
   }
 }
 
+171076 send 0
+171143 send 1
+171210 send 2
+171277 send 3
+171976 fail ["RequestFailure","TypeSafe HTTP 422","Completed evaluations are saved. No invalid answers were marked as checked. Rerun to resume."]
+171976 -----
+--- requests/ 700
+--- requests/8ef77afcf892f5553690276ed7cb6d04f6d7e2cd5c279da074a07de510c2aed9.json 600
+{
+  "requestId": "8ef77afcf892f5553690276ed7cb6d04f6d7e2cd5c279da074a07de510c2aed9",
+  "status": "pending",
+  "startedAt": "1970-01-01T00:02:51.076Z"
+}
+
+--- requests/bba644364365570055097d5329497884b67e58f76bf93ea6223f84ba35fcd6e7.json 600
+{
+  "requestId": "bba644364365570055097d5329497884b67e58f76bf93ea6223f84ba35fcd6e7",
+  "status": "pending",
+  "startedAt": "1970-01-01T00:02:51.076Z"
+}
+
+--- requests/c8bcf02118ad281f167b2de0a8c6f0e1353ee70aa65529b19ea46d5514fa1cc7.json 600
+{
+  "requestId": "c8bcf02118ad281f167b2de0a8c6f0e1353ee70aa65529b19ea46d5514fa1cc7",
+  "status": "pending",
+  "startedAt": "1970-01-01T00:02:51.076Z"
+}
+
+--- requests/cba9cf966e1401080287c7ed717f44a9e23a6a4760d389927d5498be0e564d8d.json 600
+{
+  "requestId": "cba9cf966e1401080287c7ed717f44a9e23a6a4760d389927d5498be0e564d8d",
+  "status": "pending",
+  "startedAt": "1970-01-01T00:02:51.076Z"
+}
+
