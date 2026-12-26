@@ -36,7 +36,7 @@ priv fn capture_bytes(mut c: Capture, bytes: [u8]) {
 
 /// `runCommand`: runs the shell command `command` in the directory `cwd` for at most `seconds`, in a
 /// session of its own. Nothing that it started runs on when this returns.
-priv fn run_command(command: str, cwd: str, seconds: f64) -> CommandOutcome needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Clock, Interrupts, Groups } fails { clikit.Fault } {
+priv fn run_command(command: str, cwd: str, seconds: f64) -> CommandOutcome needs { Programs } fails { clikit.Fault } {
     let started = std.sys.Clock.now()
     let limit: f64 = if seconds * MS_PER_SECOND < MAX_TIMER_MS { seconds * MS_PER_SECOND } else { MAX_TIMER_MS }
     let p = Program { argv: ["sh", "-c", "$MERGE_STDERR_INTO_STDOUT$command", "sh"], cwd: cwd.clone(), vars: without_git_location(), apart: true }

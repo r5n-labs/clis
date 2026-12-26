@@ -1,5 +1,6 @@
 import { cliQueries } from "./reference-cli";
 import { formatQueries } from "./reference-formats";
+import { gitQueries } from "./reference-git";
 import { type Query, query } from "./reference-kit";
 import { markdownQueries } from "./reference-markdown";
 import { patternQueries } from "./reference-patterns";
@@ -12,6 +13,7 @@ import { yamlQueries } from "./reference-yaml";
 const queries: Record<string, Query> = {
   ...cliQueries,
   ...formatQueries,
+  ...gitQueries,
   ...markdownQueries,
   ...patternQueries,
   ...processQueries,

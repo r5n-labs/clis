@@ -1,0 +1,899 @@
+=== answers
+changes repositoryRoot []
+ok "<dir>/changes"
+<dir>/changes git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--show-toplevel> |
+
+changes changedFilesSince ["base"]
+ok ["deleted.txt","staged.txt","unstaged.txt","untracked/new.txt"]
+<dir>/changes git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <-c> <core.hooksPath=/dev/null> <rev-parse> <--git-path> <index> |
+<dir>/changes git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <ls-files> <-v> <-z> |
+<dir>/changes git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <diff> <--name-only> <--no-renames> <--ignore-submodules=untracked> <-z> <base> <--> own index|
+<dir>/changes git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <diff> <--name-only> <--no-renames> <--ignore-submodules=untracked> <-z> <--cached> <base> <--> |
+<dir>/changes git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <ls-files> <--others> <--exclude-standard> <-z> |
+
+changes changedFilesBetween ["base","HEAD"]
+ok []
+<dir>/changes git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <diff> <--name-only> <--no-renames> <--ignore-submodules=untracked> <-z> <base> <HEAD> <--> |
+
+changes treeHash [[]]
+ok "24d703eb7b7d6c0cfdead7c1ce7ecf7a18937954"
+<dir>/changes git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <-c> <core.hooksPath=/dev/null> <rev-parse> <--git-path> <index> |
+<dir>/changes git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <-c> <core.hooksPath=/dev/null> <ls-files> <-v> <-z> |
+<dir>/changes git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <-c> <core.hooksPath=/dev/null> <add> <--all> <--sparse> <--> <.> own index|
+<dir>/changes git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <-c> <core.hooksPath=/dev/null> <write-tree> own index|
+
+changes treeHash [["*.txt"]]
+ok "1288429f3c85a604ac7d9eb5969f04ff4987e32a"
+<dir>/changes git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <-c> <core.hooksPath=/dev/null> <rev-parse> <--git-path> <index> |
+<dir>/changes git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <-c> <core.hooksPath=/dev/null> <ls-files> <-v> <-z> |
+<dir>/changes git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <-c> <core.hooksPath=/dev/null> <add> <--all> <--sparse> <--> <.> own index|
+<dir>/changes git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <-c> <core.hooksPath=/dev/null> <rm> <--cached> <-r> <-q> <--sparse> <--ignore-unmatch> <--> <:(glob)*.txt> own index|
+<dir>/changes git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <-c> <core.hooksPath=/dev/null> <write-tree> own index|
+
+changes treeHash [["**/*.txt","nothing/**"]]
+ok "b96d1e23d44fd6623a23ed1a8918264d0fec663e"
+<dir>/changes git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <-c> <core.hooksPath=/dev/null> <rev-parse> <--git-path> <index> |
+<dir>/changes git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <-c> <core.hooksPath=/dev/null> <ls-files> <-v> <-z> |
+<dir>/changes git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <-c> <core.hooksPath=/dev/null> <add> <--all> <--sparse> <--> <.> own index|
+<dir>/changes git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <-c> <core.hooksPath=/dev/null> <rm> <--cached> <-r> <-q> <--sparse> <--ignore-unmatch> <--> <:(glob)**/*.txt> <:(glob)nothing/**> own index|
+<dir>/changes git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <-c> <core.hooksPath=/dev/null> <write-tree> own index|
+
+changes fileHashes [["**"]]
+ok [[".gitignore","7d8bf54db0e090506421e6057a4020f598538b9ecc134a87376e4596309634b8"],["same.txt","2c8b08da5ce60398e1f19af0e5dccc744df274b826abe585eaba68c525434806"],["staged.txt","27dd8ed44a83ff94d557f9fd0412ed5a8cbca69ea04922d88c01184a07300a5a"],["unstaged.txt","27dd8ed44a83ff94d557f9fd0412ed5a8cbca69ea04922d88c01184a07300a5a"],["untracked/new.txt","7aa7a5359173d05b63cfd682e3c38487f3cb4f7f1d60659fe59fab1505977d4c"]]
+<dir>/changes git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+
+changes fileHashes [[]]
+ok []
+
+changes fileHashes [["untracked/**","!x"]]
+ok [[".gitignore","7d8bf54db0e090506421e6057a4020f598538b9ecc134a87376e4596309634b8"],["same.txt","2c8b08da5ce60398e1f19af0e5dccc744df274b826abe585eaba68c525434806"],["staged.txt","27dd8ed44a83ff94d557f9fd0412ed5a8cbca69ea04922d88c01184a07300a5a"],["unstaged.txt","27dd8ed44a83ff94d557f9fd0412ed5a8cbca69ea04922d88c01184a07300a5a"],["untracked/new.txt","7aa7a5359173d05b63cfd682e3c38487f3cb4f7f1d60659fe59fab1505977d4c"]]
+<dir>/changes git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+
+changes isIgnored ["ignored.txt"]
+ok true
+<dir>/changes git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <check-ignore> <--quiet> <--> <ignored.txt> |
+
+changes isIgnored ["same.txt"]
+ok false
+<dir>/changes git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <check-ignore> <--quiet> <--> <same.txt> |
+
+changes ignoredByRules ["ignored.txt"]
+ok true
+<dir>/changes git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <check-ignore> <--quiet> <--no-index> <--> <ignored.txt> |
+
+changes ignoredByRules ["same.txt"]
+ok false
+<dir>/changes git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <check-ignore> <--quiet> <--no-index> <--> <same.txt> |
+
+changes gitUserName []
+ok "Ari Tester"
+<dir>/changes git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <config> <user.name> |
+
+changes headCommit []
+ok "935f78e0ab051acb6ea34835a1d7692f278e45e7"
+<dir>/changes git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--verify> <--quiet> <HEAD^{commit}> |
+
+changes gitPath ["index"]
+ok "<dir>/changes/.git/index"
+<dir>/changes git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <index> |
+
+changes gitPath ["ari"]
+ok "<dir>/changes/.git/ari"
+<dir>/changes git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <ari> |
+
+changes commonGitPath ["ari/locks/tasks.claim.lock"]
+ok "<dir>/changes/.git/ari/locks/tasks.claim.lock"
+<dir>/changes git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-common-dir> |
+
+changes commonDirectory []
+ok "<dir>/changes/.git"
+<dir>/changes git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-common-dir> |
+
+changes hiddenFiles []
+ok []
+<dir>/changes git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <ls-files> <-v> <-z> |
+
+changes unpushedBoundary []
+ok null
+<dir>/changes git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <for-each-ref> <--count=1> <--format=%(refname)> <refs/remotes> |
+
+changes listedRoots []
+ok ["<dir>/changes"]
+<dir>/changes git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <worktree> <list> <--porcelain> <-z> |
+
+changes gitLocations []
+ok [["common","<dir>/changes/.git"],["mainCheckout","<dir>/changes"],["state","<dir>/changes/.git/ari"]]
+
+changes repositoryDirectory []
+ok "<dir>/changes/.git"
+
+changes linkedRoots []
+ok ["<dir>/changes"]
+
+changes changedLines [["rev-parse","--abbrev-ref","HEAD"],[0]]
+ok [["exitCode",0],["stderr",""],["stdout","main\n"]]
+<dir>/changes git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--abbrev-ref> <HEAD> |
+
+changes changedLines [["diff","--quiet"],[0,1]]
+ok [["exitCode",1],["stderr",""],["stdout",""]]
+<dir>/changes git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <diff> <--quiet> |
+
+changes changedLines [["hash-object","--stdin"],[0],"text é\n"]
+ok [["exitCode",0],["stderr",""],["stdout","f8a2ae57e1bf861069570545d8395f8991625ec7\n"]]
+<dir>/changes git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <hash-object> <--stdin> |
+
+renames changedFilesSince ["base"]
+ok ["docs/plan.md","docs/spec.md","src/plan.md","src/spec.md"]
+<dir>/renames git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <-c> <core.hooksPath=/dev/null> <rev-parse> <--git-path> <index> |
+<dir>/renames git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <ls-files> <-v> <-z> |
+<dir>/renames git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <diff> <--name-only> <--no-renames> <--ignore-submodules=untracked> <-z> <base> <--> own index|
+<dir>/renames git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <diff> <--name-only> <--no-renames> <--ignore-submodules=untracked> <-z> <--cached> <base> <--> |
+<dir>/renames git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <ls-files> <--others> <--exclude-standard> <-z> |
+
+renames changedFilesBetween ["base","HEAD"]
+ok ["docs/spec.md","src/spec.md"]
+<dir>/renames git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <diff> <--name-only> <--no-renames> <--ignore-submodules=untracked> <-z> <base> <HEAD> <--> |
+
+renames treeHash [["docs/**"]]
+ok "217fe4216a3203eb57e6ab3cd344fdda5f0c0c87"
+<dir>/renames git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <-c> <core.hooksPath=/dev/null> <rev-parse> <--git-path> <index> |
+<dir>/renames git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <-c> <core.hooksPath=/dev/null> <ls-files> <-v> <-z> |
+<dir>/renames git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <-c> <core.hooksPath=/dev/null> <add> <--all> <--sparse> <--> <.> own index|
+<dir>/renames git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <-c> <core.hooksPath=/dev/null> <rm> <--cached> <-r> <-q> <--sparse> <--ignore-unmatch> <--> <:(glob)docs/**> own index|
+<dir>/renames git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <-c> <core.hooksPath=/dev/null> <write-tree> own index|
+
+skipped hiddenFiles []
+ok ["docs/plan.md","docs/rules.md"]
+<dir>/skipped git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <ls-files> <-v> <-z> |
+<dir>/skipped git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <config> <--type=bool> <core.sparseCheckout> |
+
+skipped changedFilesSince ["base"]
+ok ["docs/plan.md","docs/rules.md"]
+<dir>/skipped git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <-c> <core.hooksPath=/dev/null> <rev-parse> <--git-path> <index> |
+<dir>/skipped git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <ls-files> <-v> <-z> |
+<dir>/skipped git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <config> <--type=bool> <core.sparseCheckout> |
+<dir>/skipped git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <-c> <core.hooksPath=/dev/null> <update-index> <--no-assume-unchanged> <-z> <--stdin> own index|
+<dir>/skipped git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <-c> <core.hooksPath=/dev/null> <update-index> <--no-skip-worktree> <-z> <--stdin> own index|
+<dir>/skipped git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <diff> <--name-only> <--no-renames> <--ignore-submodules=untracked> <-z> <base> <--> own index|
+<dir>/skipped git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <diff> <--name-only> <--no-renames> <--ignore-submodules=untracked> <-z> <--cached> <base> <--> |
+<dir>/skipped git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <ls-files> <--others> <--exclude-standard> <-z> |
+
+skipped treeHash [[]]
+ok "2e67d63d8de70c86ddf98ff1749a9bbc29dd25fb"
+<dir>/skipped git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <-c> <core.hooksPath=/dev/null> <rev-parse> <--git-path> <index> |
+<dir>/skipped git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <-c> <core.hooksPath=/dev/null> <ls-files> <-v> <-z> |
+<dir>/skipped git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <-c> <core.hooksPath=/dev/null> <config> <--type=bool> <core.sparseCheckout> |
+<dir>/skipped git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <-c> <core.hooksPath=/dev/null> <update-index> <--no-assume-unchanged> <-z> <--stdin> own index|
+<dir>/skipped git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <-c> <core.hooksPath=/dev/null> <update-index> <--no-skip-worktree> <-z> <--stdin> own index|
+<dir>/skipped git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <-c> <core.hooksPath=/dev/null> <add> <--all> <--sparse> <--> <.> own index|
+<dir>/skipped git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <-c> <core.hooksPath=/dev/null> <write-tree> own index|
+
+skipped treeHash [["docs/plan.md"]]
+ok "7dc530c042d2c9c8c2cbd06dc2c5874456981d11"
+<dir>/skipped git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <-c> <core.hooksPath=/dev/null> <rev-parse> <--git-path> <index> |
+<dir>/skipped git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <-c> <core.hooksPath=/dev/null> <ls-files> <-v> <-z> |
+<dir>/skipped git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <-c> <core.hooksPath=/dev/null> <config> <--type=bool> <core.sparseCheckout> |
+<dir>/skipped git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <-c> <core.hooksPath=/dev/null> <update-index> <--no-assume-unchanged> <-z> <--stdin> own index|
+<dir>/skipped git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <-c> <core.hooksPath=/dev/null> <update-index> <--no-skip-worktree> <-z> <--stdin> own index|
+<dir>/skipped git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <-c> <core.hooksPath=/dev/null> <add> <--all> <--sparse> <--> <.> own index|
+<dir>/skipped git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <-c> <core.hooksPath=/dev/null> <rm> <--cached> <-r> <-q> <--sparse> <--ignore-unmatch> <--> <:(glob)docs/plan.md> own index|
+<dir>/skipped git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <-c> <core.hooksPath=/dev/null> <write-tree> own index|
+
+assumed hiddenFiles []
+ok ["docs/plan.md","docs/rules.md"]
+<dir>/assumed git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <ls-files> <-v> <-z> |
+<dir>/assumed git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <config> <--type=bool> <core.sparseCheckout> |
+
+assumed changedFilesSince ["base"]
+ok ["docs/plan.md","docs/rules.md"]
+<dir>/assumed git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <-c> <core.hooksPath=/dev/null> <rev-parse> <--git-path> <index> |
+<dir>/assumed git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <ls-files> <-v> <-z> |
+<dir>/assumed git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <config> <--type=bool> <core.sparseCheckout> |
+<dir>/assumed git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <-c> <core.hooksPath=/dev/null> <update-index> <--no-assume-unchanged> <-z> <--stdin> own index|
+<dir>/assumed git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <-c> <core.hooksPath=/dev/null> <update-index> <--no-skip-worktree> <-z> <--stdin> own index|
+<dir>/assumed git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <diff> <--name-only> <--no-renames> <--ignore-submodules=untracked> <-z> <base> <--> own index|
+<dir>/assumed git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <diff> <--name-only> <--no-renames> <--ignore-submodules=untracked> <-z> <--cached> <base> <--> |
+<dir>/assumed git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <ls-files> <--others> <--exclude-standard> <-z> |
+
+assumed treeHash [[]]
+ok "2e67d63d8de70c86ddf98ff1749a9bbc29dd25fb"
+<dir>/assumed git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <-c> <core.hooksPath=/dev/null> <rev-parse> <--git-path> <index> |
+<dir>/assumed git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <-c> <core.hooksPath=/dev/null> <ls-files> <-v> <-z> |
+<dir>/assumed git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <-c> <core.hooksPath=/dev/null> <config> <--type=bool> <core.sparseCheckout> |
+<dir>/assumed git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <-c> <core.hooksPath=/dev/null> <update-index> <--no-assume-unchanged> <-z> <--stdin> own index|
+<dir>/assumed git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <-c> <core.hooksPath=/dev/null> <update-index> <--no-skip-worktree> <-z> <--stdin> own index|
+<dir>/assumed git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <-c> <core.hooksPath=/dev/null> <add> <--all> <--sparse> <--> <.> own index|
+<dir>/assumed git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <-c> <core.hooksPath=/dev/null> <write-tree> own index|
+
+sparse hiddenFiles []
+ok []
+<dir>/sparse git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <ls-files> <-v> <-z> |
+<dir>/sparse git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <config> <--type=bool> <core.sparseCheckout> |
+
+sparse changedFilesSince ["base"]
+ok []
+<dir>/sparse git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <-c> <core.hooksPath=/dev/null> <rev-parse> <--git-path> <index> |
+<dir>/sparse git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <ls-files> <-v> <-z> |
+<dir>/sparse git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <config> <--type=bool> <core.sparseCheckout> |
+<dir>/sparse git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <diff> <--name-only> <--no-renames> <--ignore-submodules=untracked> <-z> <base> <--> own index|
+<dir>/sparse git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <diff> <--name-only> <--no-renames> <--ignore-submodules=untracked> <-z> <--cached> <base> <--> |
+<dir>/sparse git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <ls-files> <--others> <--exclude-standard> <-z> |
+
+sparse treeHash [[]]
+ok "569413ae33786ec7f6ffe0a1133f2385765a39e6"
+<dir>/sparse git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <-c> <core.hooksPath=/dev/null> <rev-parse> <--git-path> <index> |
+<dir>/sparse git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <-c> <core.hooksPath=/dev/null> <ls-files> <-v> <-z> |
+<dir>/sparse git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <-c> <core.hooksPath=/dev/null> <config> <--type=bool> <core.sparseCheckout> |
+<dir>/sparse git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <-c> <core.hooksPath=/dev/null> <add> <--all> <--sparse> <--> <.> own index|
+<dir>/sparse git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <-c> <core.hooksPath=/dev/null> <write-tree> own index|
+
+sparse-changed hiddenFiles []
+ok ["kept/a.txt"]
+<dir>/sparse-changed git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <ls-files> <-v> <-z> |
+<dir>/sparse-changed git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <config> <--type=bool> <core.sparseCheckout> |
+
+sparse-changed changedFilesSince ["base"]
+ok ["kept/a.txt","left-out/b.txt","left-out/new.txt"]
+<dir>/sparse-changed git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <-c> <core.hooksPath=/dev/null> <rev-parse> <--git-path> <index> |
+<dir>/sparse-changed git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <ls-files> <-v> <-z> |
+<dir>/sparse-changed git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <config> <--type=bool> <core.sparseCheckout> |
+<dir>/sparse-changed git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <-c> <core.hooksPath=/dev/null> <update-index> <--no-assume-unchanged> <-z> <--stdin> own index|
+<dir>/sparse-changed git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <-c> <core.hooksPath=/dev/null> <update-index> <--no-skip-worktree> <-z> <--stdin> own index|
+<dir>/sparse-changed git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <diff> <--name-only> <--no-renames> <--ignore-submodules=untracked> <-z> <base> <--> own index|
+<dir>/sparse-changed git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <diff> <--name-only> <--no-renames> <--ignore-submodules=untracked> <-z> <--cached> <base> <--> |
+<dir>/sparse-changed git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <ls-files> <--others> <--exclude-standard> <-z> |
+
+sparse-changed treeHash [[]]
+ok "3c3709945bdab46eda3578dcb59e80e1a1e9fc3a"
+<dir>/sparse-changed git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <-c> <core.hooksPath=/dev/null> <rev-parse> <--git-path> <index> |
+<dir>/sparse-changed git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <-c> <core.hooksPath=/dev/null> <ls-files> <-v> <-z> |
+<dir>/sparse-changed git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <-c> <core.hooksPath=/dev/null> <config> <--type=bool> <core.sparseCheckout> |
+<dir>/sparse-changed git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <-c> <core.hooksPath=/dev/null> <update-index> <--no-assume-unchanged> <-z> <--stdin> own index|
+<dir>/sparse-changed git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <-c> <core.hooksPath=/dev/null> <update-index> <--no-skip-worktree> <-z> <--stdin> own index|
+<dir>/sparse-changed git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <-c> <core.hooksPath=/dev/null> <add> <--all> <--sparse> <--> <.> own index|
+<dir>/sparse-changed git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <-c> <core.hooksPath=/dev/null> <write-tree> own index|
+
+sparse-changed fileHashes [["left-out/**"]]
+ok [["left-out/b.txt","7f8b1dfc466b6249f06cbe55c9174df2578e7754da793fded244ef5cba2a38f1"],["left-out/new.txt","7aa7a5359173d05b63cfd682e3c38487f3cb4f7f1d60659fe59fab1505977d4c"]]
+<dir>/sparse-changed git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+
+same-second changedFilesSince ["base"]
+ok ["a.txt"]
+<dir>/same-second git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <-c> <core.hooksPath=/dev/null> <rev-parse> <--git-path> <index> |
+<dir>/same-second git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <ls-files> <-v> <-z> |
+<dir>/same-second git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <diff> <--name-only> <--no-renames> <--ignore-submodules=untracked> <-z> <base> <--> own index|
+<dir>/same-second git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <diff> <--name-only> <--no-renames> <--ignore-submodules=untracked> <-z> <--cached> <base> <--> |
+<dir>/same-second git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <ls-files> <--others> <--exclude-standard> <-z> |
+
+same-second treeHash [[]]
+ok "313eba2d168cdf6ede5f9caa87c9f1b5f7c3d304"
+<dir>/same-second git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <-c> <core.hooksPath=/dev/null> <rev-parse> <--git-path> <index> |
+<dir>/same-second git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <-c> <core.hooksPath=/dev/null> <ls-files> <-v> <-z> |
+<dir>/same-second git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <-c> <core.hooksPath=/dev/null> <add> <--all> <--sparse> <--> <.> own index|
+<dir>/same-second git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <-c> <core.hooksPath=/dev/null> <write-tree> own index|
+
+monitored changedFilesSince ["base"]
+ok ["a.txt"]
+<dir>/monitored git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <-c> <core.hooksPath=/dev/null> <rev-parse> <--git-path> <index> |
+<dir>/monitored git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <ls-files> <-v> <-z> |
+<dir>/monitored git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <diff> <--name-only> <--no-renames> <--ignore-submodules=untracked> <-z> <base> <--> own index|
+<dir>/monitored git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <diff> <--name-only> <--no-renames> <--ignore-submodules=untracked> <-z> <--cached> <base> <--> |
+<dir>/monitored git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <ls-files> <--others> <--exclude-standard> <-z> |
+
+monitored treeHash [[]]
+ok "ce884a633b9b1ea9dabdcce24c6973dbd9babb8d"
+<dir>/monitored git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <-c> <core.hooksPath=/dev/null> <rev-parse> <--git-path> <index> |
+<dir>/monitored git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <-c> <core.hooksPath=/dev/null> <ls-files> <-v> <-z> |
+<dir>/monitored git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <-c> <core.hooksPath=/dev/null> <add> <--all> <--sparse> <--> <.> own index|
+<dir>/monitored git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <-c> <core.hooksPath=/dev/null> <write-tree> own index|
+
+replaced changedFilesSince ["base"]
+ok ["a.txt"]
+<dir>/replaced git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <-c> <core.hooksPath=/dev/null> <rev-parse> <--git-path> <index> |
+<dir>/replaced git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <ls-files> <-v> <-z> |
+<dir>/replaced git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <diff> <--name-only> <--no-renames> <--ignore-submodules=untracked> <-z> <base> <--> own index|
+<dir>/replaced git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <diff> <--name-only> <--no-renames> <--ignore-submodules=untracked> <-z> <--cached> <base> <--> |
+<dir>/replaced git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <ls-files> <--others> <--exclude-standard> <-z> |
+
+replaced changedFilesBetween ["base","HEAD"]
+ok ["a.txt"]
+<dir>/replaced git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <diff> <--name-only> <--no-renames> <--ignore-submodules=untracked> <-z> <base> <HEAD> <--> |
+
+replaced treeEntries ["base"]
+ok [["a.txt","5626abf0f72e58d7a153368ba57db4c673c0e171"]]
+<dir>/replaced git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <ls-tree> <-r> <-z> <--full-tree> <base> |
+
+submodule/main changedFilesSince ["base"]
+ok ["lib"]
+<dir>/submodule/main git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <-c> <core.hooksPath=/dev/null> <rev-parse> <--git-path> <index> |
+<dir>/submodule/main git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <ls-files> <-v> <-z> |
+<dir>/submodule/main git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <diff> <--name-only> <--no-renames> <--ignore-submodules=untracked> <-z> <base> <--> own index|
+<dir>/submodule/main git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <diff> <--name-only> <--no-renames> <--ignore-submodules=untracked> <-z> <--cached> <base> <--> |
+<dir>/submodule/main git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <ls-files> <--others> <--exclude-standard> <-z> |
+
+submodule/main treeHash [[]]
+ok "e8a1492ad61d120efdceb18ab5de03918170138c"
+<dir>/submodule/main git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <-c> <core.hooksPath=/dev/null> <rev-parse> <--git-path> <index> |
+<dir>/submodule/main git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <-c> <core.hooksPath=/dev/null> <ls-files> <-v> <-z> |
+<dir>/submodule/main git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <-c> <core.hooksPath=/dev/null> <add> <--all> <--sparse> <--> <.> own index|
+<dir>/submodule/main git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <-c> <core.hooksPath=/dev/null> <write-tree> own index|
+
+submodule/main treeEntries ["base"]
+ok [[".gitmodules","d88b405064523a01468d016b90b3c3ef6c62ec64"]]
+<dir>/submodule/main git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <ls-tree> <-r> <-z> <--full-tree> <base> |
+
+submodule/main fileHashes [["**"]]
+ok [[".gitmodules","922b2ee1b454d80d327ac931142ce4000e9142d7253fc3216f7b24c9eee2400c"]]
+<dir>/submodule/main git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+
+submodule/main listedRoots []
+ok ["<dir>/submodule/main"]
+<dir>/submodule/main git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <worktree> <list> <--porcelain> <-z> |
+
+submodule/main/lib repositoryRoot []
+ok "<dir>/submodule/main/lib"
+<dir>/submodule/main/lib git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--show-toplevel> |
+
+submodule/main/lib gitLocations []
+ok [["common","<dir>/submodule/main/.git/modules/lib"],["mainCheckout","<dir>/submodule/main/lib"],["state","<dir>/submodule/main/.git/modules/lib/ari"]]
+
+submodule/main/lib repositoryDirectory []
+ok "<dir>/submodule/main/.git/modules/lib"
+
+submodule/main/lib commonDirectory []
+ok "<dir>/submodule/main/.git/modules/lib"
+<dir>/submodule/main/lib git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-common-dir> |
+
+submodule/main/lib gitPath ["ari"]
+ok "<dir>/submodule/main/.git/modules/lib/ari"
+<dir>/submodule/main/lib git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <ari> |
+
+submodule/main/lib changedFilesBetween ["HEAD~1","HEAD"]
+ok ["lib.txt"]
+<dir>/submodule/main/lib git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <diff> <--name-only> <--no-renames> <--ignore-submodules=untracked> <-z> <HEAD~1> <HEAD> <--> |
+
+submodule/main/../main changedFilesBetween ["base","HEAD"]
+ok ["lib"]
+<dir>/submodule/main git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <diff> <--name-only> <--no-renames> <--ignore-submodules=untracked> <-z> <base> <HEAD> <--> |
+
+submodule/main/../main treeBlobs ["HEAD",["**"]]
+ok [[".gitmodules","d88b405064523a01468d016b90b3c3ef6c62ec64"]]
+<dir>/submodule/main git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <ls-tree> <-r> <-z> <--full-tree> <HEAD> |
+
+links fileHashes [["tests/**"]]
+ok []
+<dir>/links git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+
+links fileHashes [["old/**","old"]]
+ok [["old","8b911a8716b94442f9ca3dff20584048536e4c2f47b8b5bb9096cbd43c3432d5"]]
+<dir>/links git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+
+links fileHashes [["*.snap"]]
+ok [["app.snap","symlink:8f8bed80f91223f9689ccac66e31b0fcc46ecfa9dd24362d782d6cae23420b10"],["dangling.snap","symlink:ffa63583dfa6706b87d284b86b0d693a161e4840aad2c5cf6b5d27c3b9621f7d"],["real.snap","2c8b08da5ce60398e1f19af0e5dccc744df274b826abe585eaba68c525434806"]]
+<dir>/links git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+
+links fileHashes [["**"]]
+ok [["app.snap","symlink:8f8bed80f91223f9689ccac66e31b0fcc46ecfa9dd24362d782d6cae23420b10"],["dangling.snap","symlink:ffa63583dfa6706b87d284b86b0d693a161e4840aad2c5cf6b5d27c3b9621f7d"],["linked","symlink:59830ebc3a4184110566bf1a290d08473dfdcbd492ce498b14cd1a5e2fa2e441"],["old","8b911a8716b94442f9ca3dff20584048536e4c2f47b8b5bb9096cbd43c3432d5"],["real.snap","2c8b08da5ce60398e1f19af0e5dccc744df274b826abe585eaba68c525434806"],["tests","symlink:8e74fdccef150f6f07e495cc0a9f0c3d50825976563861d7e49931903eecdd4c"]]
+<dir>/links git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+
+links treeBlobs ["base",["*.snap","linked"]]
+ok [["app.snap","symlink 401123544321705e7bf83f38d43e089b49e399dc"],["dangling.snap","symlink 6eab79a6ce25b19851f591e3e974e192c6858cf6"],["linked","symlink 3598c3003fd48a614bd5497a5133ad42f7467081"],["real.snap","5626abf0f72e58d7a153368ba57db4c673c0e171"]]
+<dir>/links git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <ls-tree> <-r> <-z> <--full-tree> <base> |
+
+links treeHash [[]]
+ok "d0fc117a79234644059f3b00e18874e0df8129e5"
+<dir>/links git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <-c> <core.hooksPath=/dev/null> <rev-parse> <--git-path> <index> |
+<dir>/links git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <-c> <core.hooksPath=/dev/null> <ls-files> <-v> <-z> |
+<dir>/links git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <-c> <core.hooksPath=/dev/null> <add> <--all> <--sparse> <--> <.> own index|
+<dir>/links git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <-c> <core.hooksPath=/dev/null> <write-tree> own index|
+
+links changedFilesSince ["base"]
+ok ["old","old/y.ts","tests","tests/app.test.ts"]
+<dir>/links git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <-c> <core.hooksPath=/dev/null> <rev-parse> <--git-path> <index> |
+<dir>/links git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <ls-files> <-v> <-z> |
+<dir>/links git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <diff> <--name-only> <--no-renames> <--ignore-submodules=untracked> <-z> <base> <--> own index|
+<dir>/links git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <diff> <--name-only> <--no-renames> <--ignore-submodules=untracked> <-z> <--cached> <base> <--> |
+<dir>/links git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <ls-files> <--others> <--exclude-standard> <-z> |
+
+deep-links fileHashes [["**"]]
+ok [["a/b","symlink:832ae03e1832607dde8036bf208384febbb0afe912fbb8e64363b8f176c2690f"],["a/f.txt","1121cfccd5913f0a63fec40a6ffd44ea64f9dc135c66634ba001d10bcf4302a2"]]
+<dir>/deep-links git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+
+blobs treeBlobs ["base",["config/*.json"]]
+ok [["config/app.json","0967ef424bce6791893e9a57bb952f80fd536e93"],["config/link.json","symlink 25829d17531e4e6795ebc27325f45c30f19dab15"]]
+<dir>/blobs git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <ls-tree> <-r> <-z> <--full-tree> <base> |
+
+blobs treeBlobs ["HEAD",["config/*.json"]]
+ok [["config/app.json","0967ef424bce6791893e9a57bb952f80fd536e93"],["config/link.json","symlink 25829d17531e4e6795ebc27325f45c30f19dab15"]]
+<dir>/blobs git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <ls-tree> <-r> <-z> <--full-tree> <HEAD> |
+
+blobs treeBlobs ["HEAD",[]]
+ok []
+
+blobs treeEntries ["HEAD"]
+ok [["config/app.json","0967ef424bce6791893e9a57bb952f80fd536e93"],["config/link.json","symlink 25829d17531e4e6795ebc27325f45c30f19dab15"],["config/other.txt","587be6b4c3f93f93c489c0111bba5596147a26cb"],["src/app.ts","01b2d72fa7adf9c144566181bb3a2715edb834b1"],["src/bytes.bin","a5823cc74ef76503978f2e7f9601eb03fcc14625"],["src/empty.txt","e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"],["src/marked.txt","8161e805dc82c3f910c7f0abcbca913aa90548d5"],["src/open.txt","d514c78b7520813632e783961fe3647f1e889fa8"]]
+<dir>/blobs git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <ls-tree> <-r> <-z> <--full-tree> <HEAD> |
+
+blobs resolvedBlobs [["HEAD:src/open.txt","HEAD:src/empty.txt","HEAD:src/bytes.bin","HEAD:src/marked.txt","HEAD:config/link.json","HEAD:src/open.txt"]]
+ok ["no end","","a\u0000b�\n﻿c","marked\n","app.json","no end"]
+<dir>/blobs git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <HEAD:src/open.txt> <HEAD:src/empty.txt> <HEAD:src/bytes.bin> <HEAD:src/marked.txt> <HEAD:config/link.json> <HEAD:src/open.txt> |
+<dir>/blobs git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <cat-file> <--batch> |
+
+blobs readBlobs [[]]
+ok []
+
+blobs readBlobs [["0123456789012345678901234567890123456789"]]
+refused "git cat-file --batch could not read 0123456789012345678901234567890123456789 in <dir>/blobs"
+<dir>/blobs git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <cat-file> <--batch> |
+
+blobs checkoutHash ["src/bytes.bin","HEAD:src/bytes.bin"]
+ok "41ae25bcb4028a0b5e2c73f085d0fea0d28ced284223c576777b5a07e0cf4d1f"
+<dir>/blobs git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <cat-file> <--filters> <--path=src/bytes.bin> <HEAD:src/bytes.bin> |
+
+blobs checkoutHash ["config/link.json","symlink HEAD:config/link.json"]
+ok "symlink:96677aa35debfefd031d9d34d9c70369754ee3acb2d9a9d4090e98612efee6f5"
+<dir>/blobs git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <cat-file> <blob> <HEAD:config/link.json> |
+
+filters checkoutHash ["a.txt","HEAD:a.txt"]
+ok "6f4792b265fe72790b344fd3ef5294701d9d087bed9fce815c0f4bbad6d2ed87"
+<dir>/filters git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <cat-file> <--filters> <--path=a.txt> <HEAD:a.txt> |
+
+filters checkoutHash ["b.id","HEAD:b.id"]
+ok "49eb4f3278c1cf50ec65f70f37ac7ada8ae9ad94d3afb79f694f2d43b2d815a9"
+<dir>/filters git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <cat-file> <--filters> <--path=b.id> <HEAD:b.id> |
+
+filters checkoutHash ["c.up","HEAD:c.up"]
+ok "1c466e6bbe4bcf7b957c9860a4a8ac5ed0edf7a2b62f0c29e6d769ad365dbc89"
+<dir>/filters git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <cat-file> <--filters> <--path=c.up> <HEAD:c.up> |
+
+filters checkoutHash ["d.md","HEAD:d.md"]
+ok "dacf36547c7774a0a170806363b5d412991fbc0d6260b2c00b1d3a80a816c23f"
+<dir>/filters git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <cat-file> <--filters> <--path=d.md> <HEAD:d.md> |
+
+filters fileHashes [["*.txt","*.id","*.up","*.md"]]
+ok [["a.txt","6f4792b265fe72790b344fd3ef5294701d9d087bed9fce815c0f4bbad6d2ed87"],["b.id","49eb4f3278c1cf50ec65f70f37ac7ada8ae9ad94d3afb79f694f2d43b2d815a9"],["c.up","1c466e6bbe4bcf7b957c9860a4a8ac5ed0edf7a2b62f0c29e6d769ad365dbc89"],["d.md","dacf36547c7774a0a170806363b5d412991fbc0d6260b2c00b1d3a80a816c23f"]]
+<dir>/filters git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+
+filters treeHash [[]]
+ok "f77c411ca74241c6d8cbb0be6cfab60e5e129e24"
+<dir>/filters git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <-c> <core.hooksPath=/dev/null> <rev-parse> <--git-path> <index> |
+<dir>/filters git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <-c> <core.hooksPath=/dev/null> <ls-files> <-v> <-z> |
+<dir>/filters git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <-c> <core.hooksPath=/dev/null> <add> <--all> <--sparse> <--> <.> own index|
+<dir>/filters git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <-c> <core.hooksPath=/dev/null> <write-tree> own index|
+
+filters copyHash [[["core.hooksPath","/dev/null"],["filter.up.clean",""],["filter.up.smudge",""]],[]]
+ok "78fbe7ec924dae9bdec8e083f9efd83f16885167"
+<dir>/filters git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <-c> <core.hooksPath=/dev/null> <-c> <filter.up.clean=> <-c> <filter.up.smudge=> <rev-parse> <--git-path> <index> |<dir>/filters
+<dir>/filters git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <-c> <core.hooksPath=/dev/null> <-c> <filter.up.clean=> <-c> <filter.up.smudge=> <ls-files> <-v> <-z> |<dir>/filters
+<dir>/filters git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <-c> <core.hooksPath=/dev/null> <-c> <filter.up.clean=> <-c> <filter.up.smudge=> <add> <--all> <--sparse> <--> <.> own index|<dir>/filters
+<dir>/filters git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <-c> <core.hooksPath=/dev/null> <-c> <filter.up.clean=> <-c> <filter.up.smudge=> <write-tree> own index|<dir>/filters
+
+filters copyHash [[],["*.md"]]
+ok "0e8bbcdf57f7af29d4ad4d80b4b484c77c1d304e"
+<dir>/filters git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <index> |<dir>/filters
+<dir>/filters git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <ls-files> <-v> <-z> |<dir>/filters
+<dir>/filters git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <add> <--all> <--sparse> <--> <.> own index|<dir>/filters
+<dir>/filters git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rm> <--cached> <-r> <-q> <--sparse> <--ignore-unmatch> <--> <:(glob)*.md> own index|<dir>/filters
+<dir>/filters git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <write-tree> own index|<dir>/filters
+
+vendored treeBlobs ["HEAD",["vendor/**"]]
+ok [["vendor/readme.md","110ed9b99bc169eb3a675b6a9c7d4c739184cefc"]]
+<dir>/vendored git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <ls-tree> <-r> <-z> <--full-tree> <HEAD> |
+
+vendored changedFilesSince ["HEAD"]
+ok ["vendor/inner"]
+<dir>/vendored git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <-c> <core.hooksPath=/dev/null> <rev-parse> <--git-path> <index> |
+<dir>/vendored git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <ls-files> <-v> <-z> |
+<dir>/vendored git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <diff> <--name-only> <--no-renames> <--ignore-submodules=untracked> <-z> <HEAD> <--> own index|
+<dir>/vendored git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <diff> <--name-only> <--no-renames> <--ignore-submodules=untracked> <-z> <--cached> <HEAD> <--> |
+<dir>/vendored git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <ls-files> <--others> <--exclude-standard> <-z> |
+
+unpushed unpushedBoundary []
+ok null
+<dir>/unpushed git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <for-each-ref> <--count=1> <--format=%(refname)> <refs/remotes> |
+<dir>/unpushed git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-list> <--boundary> <HEAD> <--not> <--remotes> |
+
+unpushed unpushedBoundary ["pushed"]
+ok null
+<dir>/unpushed git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <for-each-ref> <--count=1> <--format=%(refname)> <refs/remotes> |
+<dir>/unpushed git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-list> <--boundary> <pushed> <--not> <--remotes> |
+
+unpushed-more unpushedBoundary []
+ok ["2348a6712d2f96c20ef9b852d710be9001f41e61"]
+<dir>/unpushed-more git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <for-each-ref> <--count=1> <--format=%(refname)> <refs/remotes> |
+<dir>/unpushed-more git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-list> <--boundary> <HEAD> <--not> <--remotes> |
+
+unpushed-more unpushedBoundary ["unrelated"]
+ok []
+<dir>/unpushed-more git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <for-each-ref> <--count=1> <--format=%(refname)> <refs/remotes> |
+<dir>/unpushed-more git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-list> <--boundary> <unrelated> <--not> <--remotes> |
+
+unpushed-more unpushedBoundary ["side"]
+ok ["2348a6712d2f96c20ef9b852d710be9001f41e61"]
+<dir>/unpushed-more git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <for-each-ref> <--count=1> <--format=%(refname)> <refs/remotes> |
+<dir>/unpushed-more git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-list> <--boundary> <side> <--not> <--remotes> |
+
+unpushed-more unpushedBoundary ["pushed"]
+ok null
+<dir>/unpushed-more git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <for-each-ref> <--count=1> <--format=%(refname)> <refs/remotes> |
+<dir>/unpushed-more git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-list> <--boundary> <pushed> <--not> <--remotes> |
+
+unpushed-more mergeBase ["main","side"]
+ok "5f3a17ff6a3ef068b159697fef229947f9e4f511"
+<dir>/unpushed-more git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <merge-base> <main> <side> |
+
+unpushed-more mergeBase ["main","unrelated"]
+refused "main and unrelated share no history" | "Pass a ref that the current branch was integrated with"
+<dir>/unpushed-more git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <merge-base> <main> <unrelated> |
+
+unpushed-more resolveCommit ["side"]
+ok "5f3a17ff6a3ef068b159697fef229947f9e4f511"
+<dir>/unpushed-more git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--verify> <--quiet> <--end-of-options> <side^{commit}> |
+
+unpushed-more resolveCommit ["HEAD~1"]
+ok "968002fc1a1312735ed47fe7f2951d89bbc5e115"
+<dir>/unpushed-more git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--verify> <--quiet> <--end-of-options> <HEAD~1^{commit}> |
+
+unpushed-more resolveCommit ["nope"]
+refused "\"nope\" does not name a commit" | "Pass a branch, tag or commit that this repository has"
+<dir>/unpushed-more git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--verify> <--quiet> <--end-of-options> <nope^{commit}> |
+
+unpushed-more resolveCommit ["--help"]
+refused "\"--help\" does not name a commit" | "Pass a branch, tag or commit that this repository has"
+<dir>/unpushed-more git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--verify> <--quiet> <--end-of-options> <--help^{commit}> |
+
+unpushed-more resolveCommit [""]
+refused "\"\" does not name a commit" | "Pass a branch, tag or commit that this repository has"
+<dir>/unpushed-more git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--verify> <--quiet> <--end-of-options> <^{commit}> |
+
+unpushed-more resolveCommit ["HEAD:a.txt"]
+refused "\"HEAD:a.txt\" does not name a commit" | "Pass a branch, tag or commit that this repository has"
+<dir>/unpushed-more git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--verify> <--quiet> <--end-of-options> <HEAD:a.txt^{commit}> |
+
+unpushed-more repositoryDirectory []
+ok "<dir>/unpushed-more/.git"
+
+hooked treeHash [[]]
+ok "38188ae6e63ed5e7bbaf54de5fc788b5b09cb783"
+<dir>/hooked git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <-c> <core.hooksPath=/dev/null> <rev-parse> <--git-path> <index> |
+<dir>/hooked git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <-c> <core.hooksPath=/dev/null> <ls-files> <-v> <-z> |
+<dir>/hooked git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <-c> <core.hooksPath=/dev/null> <config> <--type=bool> <core.sparseCheckout> |
+<dir>/hooked git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <-c> <core.hooksPath=/dev/null> <update-index> <--no-assume-unchanged> <-z> <--stdin> own index|
+<dir>/hooked git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <-c> <core.hooksPath=/dev/null> <update-index> <--no-skip-worktree> <-z> <--stdin> own index|
+<dir>/hooked git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <-c> <core.hooksPath=/dev/null> <add> <--all> <--sparse> <--> <.> own index|
+<dir>/hooked git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <-c> <core.hooksPath=/dev/null> <write-tree> own index|
+
+hooked changedFilesSince ["base"]
+ok ["untracked.txt"]
+<dir>/hooked git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <-c> <core.hooksPath=/dev/null> <rev-parse> <--git-path> <index> |
+<dir>/hooked git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <ls-files> <-v> <-z> |
+<dir>/hooked git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <config> <--type=bool> <core.sparseCheckout> |
+<dir>/hooked git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <-c> <core.hooksPath=/dev/null> <update-index> <--no-assume-unchanged> <-z> <--stdin> own index|
+<dir>/hooked git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <-c> <core.hooksPath=/dev/null> <update-index> <--no-skip-worktree> <-z> <--stdin> own index|
+<dir>/hooked git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <diff> <--name-only> <--no-renames> <--ignore-submodules=untracked> <-z> <base> <--> own index|
+<dir>/hooked git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <diff> <--name-only> <--no-renames> <--ignore-submodules=untracked> <-z> <--cached> <base> <--> |
+<dir>/hooked git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <ls-files> <--others> <--exclude-standard> <-z> |
+
+names changedFilesSince ["base"]
+ok ["*","10","9",":(top)y","[x]","a b/c d.txt","new\nline","quote\"d","tab\there","ü/é.txt","𝄞"]
+<dir>/names git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <-c> <core.hooksPath=/dev/null> <rev-parse> <--git-path> <index> |
+<dir>/names git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <ls-files> <-v> <-z> |
+<dir>/names git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <-c> <core.hooksPath=/dev/null> <update-index> <--no-assume-unchanged> <-z> <--stdin> own index|
+<dir>/names git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <-c> <core.hooksPath=/dev/null> <update-index> <--no-skip-worktree> <-z> <--stdin> own index|
+<dir>/names git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <diff> <--name-only> <--no-renames> <--ignore-submodules=untracked> <-z> <base> <--> own index|
+<dir>/names git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <diff> <--name-only> <--no-renames> <--ignore-submodules=untracked> <-z> <--cached> <base> <--> |
+<dir>/names git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <ls-files> <--others> <--exclude-standard> <-z> |
+
+names changedFilesBetween ["base","HEAD"]
+ok []
+<dir>/names git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <diff> <--name-only> <--no-renames> <--ignore-submodules=untracked> <-z> <base> <HEAD> <--> |
+
+names treeEntries ["base"]
+ok [["*","7f8f011eb73d6043d2e6db9d2c101195ae2801f2"],["10","b4de3947675361a7770d29b8982c407b0ec6b2a0"],["9","48082f72f087ce7e6fa75b9c41d7387daecd447b"],[":(top)y","45a4fb75db864000d01701c0f7a51864bd4daabf"],["[x]","1e8b314962144c26d5e0e50fd29d2ca327864913"],["a b/c d.txt","d00491fd7e5bb6fa28c517a0bb32b8b506539d4d"],["new\nline","b8626c4cff2849624fb67f87cd0ad72b163671ad"],["quote\"d","00750edc07d6415dcc07ae0351e9397b0222b7ba"],["tab\there","7ed6ff82de6bcc2a78243fc9c54d3ef5ac14da69"],["ü/é.txt","0cfbf08886fca9a91cb753ec8734c84fcbe52c9f"],["𝄞","ec635144f60048986bc560c5576355344005e6e7"],["","9a037142aa3c1b4c490e1a38251620f113465330"]]
+<dir>/names git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <ls-tree> <-r> <-z> <--full-tree> <base> |
+
+names fileHashes [["**"]]
+ok [["*","47142668fdda4bb94e8841d361921d163384a9f8924e69972e1b561940fee9ed"],["10","a213a2b5a63ef3f837d52bf5ac74c0c63fab03d6ff45c736946e1ca08b611794"],["9","784c97b3f1ed7236528cd868533059711b6ea2c7ac4c5a63d0766871069fe7ef"],[":(top)y","433dfe7fe24e4f26abafdd909b7cfd539c3b559fa3a2e2726cf5a7d9264be57b"],["[x]","703a4878184ef579d0c50883d2c92459012a459e2d0eec5c5049dc90105b7243"],["a b/c d.txt","5dd6d6764ef05ff8946c8f3cf264d1e307c92892911910b1a6b29750c5c1067c"],["new\nline","941d513560a04c8f629b923892716d23feeea80817f7a42cdb2e2c3f9293794b"],["quote\"d","8c185dc1276c0d7ba3e37dd268d1fe7a61729f525ef8ef59864aa4c614cfacde"],["tab\there","cb16262586d49e0a542674a479a346cd14aef05601e257a2c70f6b089d4334ff"],["ü/é.txt","5d681a4f9479125d0f10d3f43c5c250b8d49682774752266bcd83b480e7e11f5"],["𝄞","85e737b82f2824edc965d570080e0b2561491531c883926cce09e63336ac544a"],["","4a44dc15364204a80fe80e9039455cc1608281820fe2b24f1e5233ade6af1dd5"]]
+<dir>/names git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+
+names fileHashes [["\\[x\\]","ü/*"]]
+ok [["[x]","703a4878184ef579d0c50883d2c92459012a459e2d0eec5c5049dc90105b7243"],["ü/é.txt","5d681a4f9479125d0f10d3f43c5c250b8d49682774752266bcd83b480e7e11f5"]]
+<dir>/names git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+
+names treeHash [[]]
+ok "2ae2936c4d3c9232e62fe2ddadfd622e249ebe3c"
+<dir>/names git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <-c> <core.hooksPath=/dev/null> <rev-parse> <--git-path> <index> |
+<dir>/names git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <-c> <core.hooksPath=/dev/null> <ls-files> <-v> <-z> |
+<dir>/names git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <-c> <core.hooksPath=/dev/null> <update-index> <--no-assume-unchanged> <-z> <--stdin> own index|
+<dir>/names git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <-c> <core.hooksPath=/dev/null> <update-index> <--no-skip-worktree> <-z> <--stdin> own index|
+<dir>/names git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <-c> <core.hooksPath=/dev/null> <add> <--all> <--sparse> <--> <.> own index|
+<dir>/names git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <-c> <core.hooksPath=/dev/null> <write-tree> own index|
+
+names treeHash [["\\[x\\]","ü/*","a b/**"]]
+ok "67dbe6b43caf404db371432db4edffd33be537df"
+<dir>/names git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <-c> <core.hooksPath=/dev/null> <rev-parse> <--git-path> <index> |
+<dir>/names git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <-c> <core.hooksPath=/dev/null> <ls-files> <-v> <-z> |
+<dir>/names git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <-c> <core.hooksPath=/dev/null> <update-index> <--no-assume-unchanged> <-z> <--stdin> own index|
+<dir>/names git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <-c> <core.hooksPath=/dev/null> <update-index> <--no-skip-worktree> <-z> <--stdin> own index|
+<dir>/names git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <-c> <core.hooksPath=/dev/null> <add> <--all> <--sparse> <--> <.> own index|
+<dir>/names git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <-c> <core.hooksPath=/dev/null> <rm> <--cached> <-r> <-q> <--sparse> <--ignore-unmatch> <--> <:(glob)\[x\]> <:(glob)ü/*> <:(glob)a b/**> own index|
+<dir>/names git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <-c> <core.hooksPath=/dev/null> <write-tree> own index|
+
+names hiddenFiles []
+ok ["new\nline","𝄞"]
+<dir>/names git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <ls-files> <-v> <-z> |
+
+names isIgnored [":(top)y"]
+ok false
+<dir>/names git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <check-ignore> <--quiet> <--> <:(top)y> |
+
+settings gitUserName []
+ok "Ada"
+<dir>/settings git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <config> <user.name> |
+
+settings gitConfigEntry ["user.name"]
+ok [["scope","local"],["value","  Ada  "]]
+<dir>/settings git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <config> <--show-scope> <--get> <user.name> |
+
+settings gitConfigEntry ["user.email"]
+ok [["scope","global"],["value","ari@example.test"]]
+<dir>/settings git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <config> <--show-scope> <--get> <user.email> |
+
+settings gitConfigEntry ["ari.empty"]
+ok [["scope","local"],["value",""]]
+<dir>/settings git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <config> <--show-scope> <--get> <ari.empty> |
+
+settings gitConfigEntry ["ari.tab"]
+ok [["scope","local"],["value","a\tb"]]
+<dir>/settings git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <config> <--show-scope> <--get> <ari.tab> |
+
+settings gitConfigEntry ["ari.lines"]
+ok [["scope","local"],["value","a\nb\n\nx"]]
+<dir>/settings git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <config> <--show-scope> <--get> <ari.lines> |
+
+settings gitConfigEntry ["ari.end"]
+ok [["scope","local"],["value","a"]]
+<dir>/settings git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <config> <--show-scope> <--get> <ari.end> |
+
+settings gitConfigEntry ["ari.many"]
+ok [["scope","local"],["value","two"]]
+<dir>/settings git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <config> <--show-scope> <--get> <ari.many> |
+
+settings gitConfigEntry ["ari.none"]
+ok null
+<dir>/settings git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <config> <--show-scope> <--get> <ari.none> |
+
+settings headCommit []
+refused "The repository has no commits yet" | "Make a first commit, then run the command again"
+<dir>/settings git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--verify> <--quiet> <HEAD^{commit}> |
+
+settings treeHash [[]]
+ok "4b825dc642cb6eb9a060e54bf8d69288fbee4904"
+<dir>/settings git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <-c> <core.hooksPath=/dev/null> <rev-parse> <--git-path> <index> |
+<dir>/settings git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <-c> <core.hooksPath=/dev/null> <ls-files> <-v> <-z> |
+<dir>/settings git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <-c> <core.hooksPath=/dev/null> <add> <--all> <--sparse> <--> <.> own index|
+<dir>/settings git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <-c> <core.hooksPath=/dev/null> <write-tree> own index|
+
+settings fileHashes [["**"]]
+ok []
+<dir>/settings git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+
+settings unpushedBoundary []
+ok null
+<dir>/settings git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <for-each-ref> <--count=1> <--format=%(refname)> <refs/remotes> |
+
+settings changedLines [["config","--get","ari.many"],[0,1]]
+ok [["exitCode",0],["stderr",""],["stdout","two\n"]]
+<dir>/settings git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <config> <--get> <ari.many> |
+
+nameless gitUserName []
+ok null
+<dir>/nameless git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <config> <user.name> |
+
+nameless gitConfigEntry ["ari.x"]
+ok [["scope","local"],["value"," "]]
+<dir>/nameless git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <config> <--show-scope> <--get> <ari.x> |
+
+worktrees repositoryRoot []
+refused "<dir>/worktrees is not inside a git working tree" | "Run ari from inside a git repository"
+<dir>/worktrees git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--show-toplevel> |
+
+worktrees gitLocations []
+refused "ENOENT: no such file or directory, stat '<dir>/worktrees/.git'"
+
+worktrees repositoryDirectory []
+ok null
+
+worktrees/main listedRoots []
+ok ["<dir>/worktrees/main","<dir>/worktrees/detached","<dir>/worktrees/linked"]
+<dir>/worktrees/main git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <worktree> <list> <--porcelain> <-z> |
+
+worktrees/main linkedRoots []
+ok ["<dir>/worktrees/detached","<dir>/worktrees/linked","<dir>/worktrees/main","<dir>/worktrees/missing"]
+
+worktrees/main gitLocations []
+ok [["common","<dir>/worktrees/main/.git"],["mainCheckout","<dir>/worktrees/main"],["state","<dir>/worktrees/main/.git/ari"]]
+
+worktrees/main repositoryDirectory []
+ok "<dir>/worktrees/main/.git"
+
+worktrees/linked listedRoots []
+ok ["<dir>/worktrees/main","<dir>/worktrees/detached","<dir>/worktrees/linked"]
+<dir>/worktrees/linked git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <worktree> <list> <--porcelain> <-z> |
+
+worktrees/linked linkedRoots []
+ok ["<dir>/worktrees/detached","<dir>/worktrees/linked","<dir>/worktrees/main","<dir>/worktrees/missing"]
+
+worktrees/linked gitLocations []
+ok [["common","<dir>/worktrees/main/.git"],["mainCheckout","<dir>/worktrees/main"],["state","<dir>/worktrees/main/.git/worktrees/linked/ari"]]
+
+worktrees/linked repositoryDirectory []
+ok "<dir>/worktrees/main/.git"
+
+worktrees/linked gitPath ["ari"]
+ok "<dir>/worktrees/main/.git/worktrees/linked/ari"
+<dir>/worktrees/linked git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <ari> |
+
+worktrees/linked commonGitPath ["ari"]
+ok "<dir>/worktrees/main/.git/ari"
+<dir>/worktrees/linked git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-common-dir> |
+
+worktrees/linked commonDirectory []
+ok "<dir>/worktrees/main/.git"
+<dir>/worktrees/linked git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-common-dir> |
+
+worktrees/linked changedFilesSince ["HEAD"]
+ok ["b.txt"]
+<dir>/worktrees/linked git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <-c> <core.hooksPath=/dev/null> <rev-parse> <--git-path> <index> |
+<dir>/worktrees/linked git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <ls-files> <-v> <-z> |
+<dir>/worktrees/linked git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <diff> <--name-only> <--no-renames> <--ignore-submodules=untracked> <-z> <HEAD> <--> own index|
+<dir>/worktrees/linked git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <diff> <--name-only> <--no-renames> <--ignore-submodules=untracked> <-z> <--cached> <HEAD> <--> |
+<dir>/worktrees/linked git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <ls-files> <--others> <--exclude-standard> <-z> |
+
+worktrees/linked treeHash [[]]
+ok "f4b354863caa9cea99b95422c9dab70465757d87"
+<dir>/worktrees/linked git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <-c> <core.hooksPath=/dev/null> <rev-parse> <--git-path> <index> |
+<dir>/worktrees/linked git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <-c> <core.hooksPath=/dev/null> <ls-files> <-v> <-z> |
+<dir>/worktrees/linked git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <-c> <core.hooksPath=/dev/null> <add> <--all> <--sparse> <--> <.> own index|
+<dir>/worktrees/linked git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <-c> <core.hooksPath=/dev/null> <write-tree> own index|
+
+worktrees/linked/deep repositoryRoot []
+ok "<dir>/worktrees/linked"
+<dir>/worktrees/linked/deep git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--show-toplevel> |
+
+worktrees/linked/deep gitPath ["index"]
+ok "<dir>/worktrees/main/.git/worktrees/linked/index"
+<dir>/worktrees/linked/deep git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <index> |
+
+worktrees/linked/deep commonDirectory []
+ok "<dir>/worktrees/main/.git"
+<dir>/worktrees/linked/deep git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-common-dir> |
+
+worktrees/linked/deep changedFilesSince ["HEAD"]
+ok []
+<dir>/worktrees/linked/deep git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <-c> <core.hooksPath=/dev/null> <rev-parse> <--git-path> <index> |
+<dir>/worktrees/linked/deep git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <ls-files> <-v> <-z> |
+<dir>/worktrees/linked/deep git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <diff> <--name-only> <--no-renames> <--ignore-submodules=untracked> <-z> <HEAD> <--> own index|
+<dir>/worktrees/linked/deep git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <diff> <--name-only> <--no-renames> <--ignore-submodules=untracked> <-z> <--cached> <HEAD> <--> |
+<dir>/worktrees/linked/deep git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <ls-files> <--others> <--exclude-standard> <-z> |
+
+worktrees/linked/deep gitLocations []
+refused "ENOENT: no such file or directory, stat '<dir>/worktrees/linked/deep/.git'"
+
+worktrees/intruder gitLocations []
+ok [["common","<dir>/worktrees/main/.git"],["mainCheckout","<dir>/worktrees/main"],["state","<dir>/worktrees/main/.git/worktrees/linked/ari"]]
+
+worktrees/intruder repositoryDirectory []
+ok null
+
+worktrees/claimed gitLocations []
+ok [["common","<dir>/worktrees/main/.git"],["mainCheckout","<dir>/worktrees/main"],["state","<dir>/worktrees/main/.git/ari"]]
+
+worktrees/claimed repositoryDirectory []
+ok null
+
+worktrees/spaced gitLocations []
+ok [["common","<dir>/worktrees/main/.git"],["mainCheckout","<dir>/worktrees/main"],["state","<dir>/worktrees/main/.git/worktrees/linked/ari"]]
+
+worktrees/spaced repositoryDirectory []
+ok null
+
+worktrees/pointer gitLocations []
+refused "<dir>/worktrees/pointer/.git does not name a git directory"
+
+worktrees/pointer repositoryDirectory []
+ok null
+
+worktrees/lost gitLocations []
+ok [["common","<dir>/worktrees/nowhere"],["mainCheckout","<dir>/worktrees/lost"],["state","<dir>/worktrees/nowhere/ari"]]
+
+worktrees/lost repositoryDirectory []
+ok null
+
+worktrees/long gitLocations []
+refused "<dir>/worktrees/long/.git is larger than 4096 bytes"
+
+worktrees/long repositoryDirectory []
+ok null
+
+worktrees/exact gitLocations []
+ok [["common","/"],["mainCheckout","<dir>/worktrees/exact"],["state","/ari"]]
+
+worktrees/exact repositoryDirectory []
+ok "/"
+
+worktrees/written gitLocations []
+ok [["common","<dir>/worktrees/store"],["mainCheckout","<dir>/worktrees/written"],["state","<dir>/worktrees/store/worktrees/side/ari"]]
+
+worktrees/written repositoryDirectory []
+ok "<dir>/worktrees/store"
+
+worktrees/written linkedRoots []
+ok ["<dir>/worktrees/written"]
+
+worktrees/linked-entry gitLocations []
+ok [["common","<dir>/worktrees/linked-entry/.git"],["mainCheckout","<dir>/worktrees/linked-entry"],["state","<dir>/worktrees/linked-entry/.git/ari"]]
+
+worktrees/linked-entry repositoryDirectory []
+ok "<dir>/worktrees/main/.git"
+
+worktrees/linked-entry commonDirectory []
+ok "<dir>/worktrees/linked-entry/.git"
+<dir>/worktrees/linked-entry git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-common-dir> |
+
+worktrees/linked-entry repositoryRoot []
+ok "<dir>/worktrees/linked-entry"
+<dir>/worktrees/linked-entry git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--show-toplevel> |
+
+bare.git listedRoots []
+ok ["<dir>/bare-tree"]
+<dir>/bare.git git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <worktree> <list> <--porcelain> <-z> |
+
+bare.git linkedRoots []
+ok ["<dir>/bare-tree"]
+
+bare-tree listedRoots []
+ok ["<dir>/bare-tree"]
+<dir>/bare-tree git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <worktree> <list> <--porcelain> <-z> |
+
+bare-tree gitLocations []
+ok [["common","<dir>/bare.git"],["mainCheckout","<dir>/bare-tree"],["state","<dir>/bare.git/worktrees/bare-tree/ari"]]
+
+bare-tree repositoryDirectory []
+ok "<dir>/bare.git"
+
+bare-tree linkedRoots []
+ok ["<dir>/bare-tree"]
+
+bare-tree commonDirectory []
+ok "<dir>/bare.git"
+<dir>/bare-tree git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-common-dir> |
+
+outside repositoryRoot []
+refused "<dir>/outside is not inside a git working tree" | "Run ari from inside a git repository"
+<dir>/outside git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--show-toplevel> |
+
+outside repositoryDirectory []
+ok null
+
+outside gitLocations []
+refused "ENOENT: no such file or directory, stat '<dir>/outside/.git'"
+
+outside gitErrors [""]
+ok "no output"
+
+outside gitErrors ["warning: a\n error: b\n\nfatal: error: c\nhint: d"]
+ok "b; error: c"
+
+outside gitErrors [" one \n\n two"]
+ok "one; two"
+
+outside gitErrors ["error:x"]
+ok "error:x"
+
+outside indexDirectoryPrefix ["/"]
+ok "ari-index-8a5edab28263-"
+
+outside indexDirectoryPrefix ["/no/such/place"]
+ok "ari-index-19d2e6097cf8-"
+

@@ -15,13 +15,17 @@ priv const SIGNAL_CODE_BASE: u64 = 128
 priv const SIGNALLED_EXITS: [u64; 3] = [129, 130, 143]
 priv const PATH_VARIABLE: str = "PATH"
 
+/// What running a program takes. A function that calls one writes `needs { Programs }`.
+pub bundle Programs = { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Clock, Interrupts, Groups }
+
 /// A program to run.
 pub struct Program {
     /// Its name or path, then its arguments.
     argv: Vec<str>
     /// The directory it runs in; ari's own when empty.
     cwd: str = ""
-    /// What differs from ari's environment: a new value, or none for a variable that it must not get.
+    /// What differs from ari's environment: a new value, or none for a variable that it must not get. The
+    /// last word about a name counts.
     vars: Vec<(str, Option<str>)> = []
     /// Its standard input; `/dev/null` when there is none.
     input: Option<str> = .None
@@ -64,10 +68,17 @@ priv fn child_vars(changes: [(str, Option<str>)]) -> Vec<str> needs { std.sys.En
         let name = std.text.from_utf8_lossy(e.key.view_of())
         if !changes.any({ c => c.0 == name }) { out.push("$name=${std.text.from_utf8_lossy(e.value.view_of())}") }
     }
-    for c in changes {
-        if c.1 is .Some(value) { out.push("${c.0}=$value") }
+    for i in 0..changes.len {
+        let (name, value) = changes[i]
+        if value is .Some(text) && !changes[i + 1..].any({ later => later.0 == name }) { out.push("$name=$text") }
     }
     out
+}
+
+/// `absolutePathEnvironment`: the change that leaves only the absolute entries of the search path.
+priv fn absolute_path_vars() -> Vec<(str, Option<str>)> needs { std.sys.Env } {
+    let .Some(path) = std.sys.Env.var(PATH_VARIABLE) else { return [] }
+    [(PATH_VARIABLE.clone(), .Some(absolute_entries(path)))]
 }
 
 /// The entries of the search path `path` that are absolute. The other ones depend on the working
@@ -119,7 +130,7 @@ priv fn send_to_child(pid: u32, apart: bool, sig: i32) needs { Groups } {
 
 /// Runs `p` and waits for its end and the end of its outputs. When something interrupts ari, the program
 /// is told to end, and the wait fails once it has.
-priv fn run_program(p: Program) -> Ran needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Clock, Interrupts, Groups } fails { clikit.Fault } {
+priv fn run_program(p: Program) -> Ran needs { Programs } fails { clikit.Fault } {
     let child = start_child(p)?
     let pid = child.pid()
     let ran = try tend_child(mut child, pid, p)
@@ -216,5 +227,5 @@ priv fn feed_child(mut child: std.sys.IoChild, text: str, mut ran: Ran) needs { 
 }
 
 priv fn child_fault(e: std.sys.IoError) -> clikit.Fault {
-    system_fault("wait for a program", e)
+    plain_fault("Cannot wait for a program: ${system_words(e.kind)}")
 }

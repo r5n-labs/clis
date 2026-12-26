@@ -30,20 +30,13 @@ priv const COMMANDS: [str; 23] = [
 /// Commands that the shell itself refuses, in words of its own that differ between systems.
 priv const REFUSED_COMMANDS: [str; 4] = ["no-such-program-of-ari one two", "if then", "./missing", "exit 1; done"]
 
-/// The environment of a user whose home is `dir`, and nothing of the one that runs the tests but `PATH`.
-priv fn fixture_env(dir: str, more: [(str, str)]) -> std.sys.EnvMap needs { std.sys.Env } fails { std.Malformed } {
-    let vars: Vec<(str, str)> = [("HOME", dir.clone()), ("PATH", std.sys.Env.var("PATH") ?? ""), ("TMPDIR", dir.clone()), ("GIT_CONFIG_NOSYSTEM", "1"), ("GIT_CEILING_DIRECTORIES", dir.clone())]
-    for m in more { vars.push(m.clone()) }
-    std.sys.EnvMap.from(vars)?
-}
-
 priv fn outcome_json(o: CommandOutcome) -> std.json.Value {
     let code: std.json.Value = if o.exit_code is .Some(n) { count_json(n) } else { .Null }
     js_object([("command", clikit.str_json(o.command)), ("exitCode", code), ("outputSha256", clikit.str_json(o.output_sha256)), ("outputTail", clikit.str_json(o.output_tail)), ("timedOut", .Bool(o.timed_out))])
 }
 
 /// What `run_command` gives for each of `asked`, as the query `commands` writes it.
-priv fn outcome_lines(asked: [(str, f64)], dir: str) -> Vec<str> needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Clock, Interrupts, Groups } fails { clikit.Fault } {
+priv fn outcome_lines(asked: [(str, f64)], dir: str) -> Vec<str> needs { Programs } fails { clikit.Fault } {
     let lines: Vec<str> = []
     for a in asked {
         let o = run_command(a.0, dir, a.1)?

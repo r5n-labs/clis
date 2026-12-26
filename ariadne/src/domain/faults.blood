@@ -14,11 +14,6 @@ priv fn plain_fault(message: str) -> clikit.Fault {
     clikit.fault(ERROR_TAG, message, "")
 }
 
-/// A failure of the operating system, met while ari wanted to `act`.
-priv fn system_fault(act: str, e: std.sys.IoError) -> clikit.Fault {
-    plain_fault("Cannot $act: ${clikit.describe_io(e)}")
-}
-
 /// `error instanceof Exit`. Code that turns a failure into an answer asks this first and hands on every
 /// other one, above all the end of an interrupted wait.
 priv fn is_exit(f: clikit.Fault) -> bool {
