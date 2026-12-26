@@ -1,0 +1,177 @@
+namespace argus
+
+priv const SCRIPT_ADAPTER_ID: str = "gdscript"
+priv const SCRIPT_EXTENSION: str = ".gd"
+priv const SCRIPT_TEST_PREFIX: str = "test_"
+
+/// A script and what its classes declare and call.
+priv struct ScriptFile {
+    file: SourceFile
+    symbols: ScriptSymbols
+}
+
+/// What is read once for a script: its tree, the groups of its nodes and its lines.
+priv struct ScriptSource {
+    path: str
+    t: SyntaxTree
+    groups: NodeGroups
+    lines: Vec<(u64, u64)>
+}
+
+/// The declarations of a class: their sources, what they name, and the symbols of each.
+priv struct ScriptScopeDeclarations {
+    sources: Vec<str>
+    references: Vec<str>
+    symbols: Vec<ScriptDeclaration>
+}
+
+/// A class whose members are being read, up to the child `next`.
+priv struct OpenScriptClass {
+    owner: str
+    declared: ScriptScopeDeclarations
+    children: Vec<SyntaxNode>
+    next: u64 = 0
+}
+
+/// The script at `path`, `GDScriptAdapter.ts`: a target for each class, method and test, and one
+/// for the file.
+priv fn parse_script_file(path: str, move source: str) -> ScriptFile needs { NativeTrees } fails { clikit.Fault } {
+    let t = parse_syntax(.GDScript, path, move source)?
+    script_file(mut t, path)?
+}
+
+/// The script in a tree, which is searched once however many methods it has.
+priv fn script_file(mut t: SyntaxTree, path: str) -> ScriptFile fails { clikit.Fault } {
+    let groups = script_groups(mut t)
+    let s = ScriptSource { path: path.clone(), lines: text_line_spans(t.source), groups, t: t.clone() }
+    let root = tree_root(s.t)
+    let name = script_file_name(path)
+    let owner: str = if name.len() > SCRIPT_EXTENSION.len() && name.ends_with(SCRIPT_EXTENSION) { name[..name.len() - SCRIPT_EXTENSION.len()].clone() } else { name.clone() }
+    if child_of_kind(s.t, named_child_nodes(s.t, root), "class_name_statement") is .Some(n) {
+        if script_field_text(s.t, n, "name") is .Some(global) { owner = global }
+    }
+    let reader = script_reader(s.t, path)
+    let classes: Vec<ScriptClass> = []
+    let targets: Vec<SourceTarget> = []
+    let open: Vec<OpenScriptClass> = [open_script_class(mut reader, mut classes, mut targets, s, root, .None, owner, [])?]
+    while !open.is_empty() {
+        let last = open.len() - 1
+        if open[last].next == open[last].children.len() {
+            open.truncate(last)
+            continue
+        }
+        let n = open[last].children[open[last].next]
+        open[last].next += 1
+        let kind = node_kind(s.t, n)
+        if is_script_method_kind(kind) {
+            add_script_method(mut targets, s, open[last], n)?
+            continue
+        }
+        if kind != "class_definition" { continue }
+        let inner: str = script_field_text(s.t, n, "name") ?? ""
+        let .Some(body) = child_by_field(s.t, n, "body") else { continue }
+        if inner.is_empty() { continue }
+        let header = js_trimmed_end(s.t.source[node_start(s.t, n)..node_start(s.t, body)]).to_owned()
+        let child = open_script_class(mut reader, mut classes, mut targets, s, body, .Some(n), "${open[last].owner}.$inner", [header])?
+        open.push(move child)
+    }
+    let whole = script_target(s, root, "files", owner, name)?
+    whole.source = s.t.source.clone()
+    let file = SourceFile { adapter_id: SCRIPT_ADAPTER_ID, language: "GDScript (Godot 4)", path: path.clone(), source: s.t.source.clone(), references: whole.references.clone() }
+    targets.push(move whole)
+    file.targets = targets
+    ScriptFile { file, symbols: ScriptSymbols { expressions: reader.expressions.known.keys(), classes } }
+}
+
+/// Reads the class whose members are the children of `scope`: adds its symbols and its target.
+priv fn open_script_class(mut reader: ScriptReader, mut classes: Vec<ScriptClass>, mut targets: Vec<SourceTarget>, s: ScriptSource, scope: SyntaxNode, definition: Option<SyntaxNode>, owner: str, headers: [str]) -> OpenScriptClass fails { clikit.Fault } {
+    let children = named_child_nodes(s.t, scope)
+    let declared = script_scope_declarations(s, children, headers)?
+    classes.push(script_class_symbols(mut reader, s.t, scope, definition, owner, std.mem.take(mut declared.symbols))?)
+    let target = script_target(s, definition ?? scope, "classes", owner, owner)?
+    target.declarations = declared.sources.clone()
+    target.documentation = .Some(script_documentation(s.t, children, definition))
+    targets.push(move target)
+    OpenScriptClass { owner: owner.clone(), declared, children }
+}
+
+/// What a class says about itself: the comments before its statement, and those before its first
+/// member.
+priv fn script_documentation(t: SyntaxTree, children: [SyntaxNode], definition: Option<SyntaxNode>) -> str {
+    let out: Vec<str> = if definition is .Some(n) { leading_script_comments(t, n) } else { [] }
+    for n in children {
+        let kind = node_kind(t, n)
+        if is_script_method_kind(kind) || is_script_binding_kind(kind) || kind == "class_definition" || kind == "signal_statement" { break }
+        if kind == "comment" { out.push(node_text(t, n).to_owned()) }
+    }
+    std.text.join(out, "\n")
+}
+
+/// The statements among `children` that are no method, class, comment or annotation of a member,
+/// after the `headers` of the class.
+priv fn script_scope_declarations(s: ScriptSource, children: [SyntaxNode], headers: [str]) -> ScriptScopeDeclarations fails { clikit.Fault } {
+    let out = ScriptScopeDeclarations { sources: [], references: [], symbols: [] }
+    for header in headers { out.symbols.push(ScriptDeclaration { source: header.clone() }) }
+    let statements: Vec<SyntaxNode> = []
+    for n in children {
+        let kind = node_kind(s.t, n)
+        if is_script_method_kind(kind) || kind == "class_definition" || kind == "comment" || is_script_member_annotation(s.t, n) { continue }
+        statements.push(n)
+        out.symbols.push(ScriptDeclaration {
+            source: script_declaration_source(s.t, n),
+            binding: if is_script_binding_kind(kind) { script_field_text(s.t, n, "name") } else { .None },
+            uses: script_names_within(s.t, s.groups, n),
+        })
+    }
+    for symbol in out.symbols { out.sources.push(symbol.source.clone()) }
+    let seen: Set<str> = Set.new()
+    for n in statements {
+        for reference in script_facts(s.t, s.groups, s.path, n)?.references { seen.insert(reference.clone()) }
+    }
+    out.references = seen.items()
+    out
+}
+
+/// Adds the target of the method `n`, and a second one when it is a test.
+priv fn add_script_method(mut targets: Vec<SourceTarget>, s: ScriptSource, around: OpenScriptClass, n: SyntaxNode) fails { clikit.Fault } {
+    let name: str = script_method_name(s.t, n) ?? ""
+    if name.is_empty() { return }
+    let target = script_target(s, n, "methods", around.owner, name)?
+    target.declarations = around.declared.sources.clone()
+    let references: Set<str> = Set.new()
+    for reference in target.references { references.insert(reference.clone()) }
+    for reference in around.declared.references { references.insert(reference.clone()) }
+    target.references = references.items()
+    let as_test: Option<SourceTarget> = if name.starts_with(SCRIPT_TEST_PREFIX) { .Some(SourceTarget { group: "tests", id: "tests:${s.path}:${around.owner}.$name", ..target.clone() }) } else { .None }
+    targets.push(move target)
+    if as_test is .Some(second) { targets.push(second.clone()) }
+}
+
+/// The target `name` of `owner` that the node `n` is, with its annotations and leading comments.
+priv fn script_target(s: ScriptSource, n: SyntaxNode, group: str, owner: str, name: str) -> SourceTarget fails { clikit.Fault } {
+    let start = node_start_row(s.t, first_script_annotation(s.t, n))
+    let end_line = node_start_row(s.t, n) + js_trimmed_end(node_text(s.t, n)).count("\n") + 1
+    let facts = script_facts(s.t, s.groups, s.path, n)?
+    let comments = leading_script_comments(s.t, n)
+    for comment in facts.comments { comments.push(comment.clone()) }
+    SourceTarget {
+        id: "$group:${s.path}:$owner.$name",
+        group: group.clone(),
+        path: s.path.clone(),
+        owner: owner.clone(),
+        name: name.clone(),
+        line: start + 1,
+        end_line,
+        source: js_trimmed_end(s.t.source[s.lines[start].0..s.lines[end_line - 1].1]).to_owned(),
+        comments: std.text.join(comments, "\n"),
+        references: facts.references,
+        calls: facts.calls,
+        strings: .Some(facts.strings),
+    }
+}
+
+/// The last part of `path`.
+priv fn script_file_name(path: str) -> str {
+    let slash = (try path.rfind("/")).ok()
+    if slash is .Some(at) { path[at + 1..].clone() } else { path.clone() }
+}

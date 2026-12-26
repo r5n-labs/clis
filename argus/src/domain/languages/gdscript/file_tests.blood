@@ -1,0 +1,247 @@
+namespace argus
+
+priv const SCRIPT_THROWS: u64 = 40
+priv const DEEP_SCRIPT: u64 = 100000
+
+/// Literals that TypeScript's tests pin, and others at the edges of the escapes.
+priv fn written_script_literals() -> Vec<str> {
+    [
+        "&\"ui.title\"", "\"\"\"ui.title\"\"\"", "'''ui.title'''", "\"Hello\\nworld\"", "\"ui.\\u0074itle\"", "\"\\U01F600\"", "\"\\uD83D\\uDE00\"", "\"\\a\\b\\f\\r\\t\\v\"", "\"\\\"\\'\\\\\"",
+        "\"ui.\\\ntitle\"", "\"ui.\\\r\ntitle\"", "\"\"\"Hello\nworld\"\"\"", "r\"ui.\\ntitle\"", "r\"\"\"ui.\\ntitle\"\"\"", "r\"quote\\\"\"", "\"\\q\"", "\"\\U110000\"", "\"\\U10FFFF\"", "\"\\u12\"", "\"\\u12G4\"",
+        "\"\\uD83D\"", "\"\\uDE00\\uD83D\"", "\"\\uD83D\\\n\\uDE00\"", "\"ż🦊\\ż\"", "\"\\🦊\"", "&'name'", "&\"\"\"name\"\"\"", "^\"path/to\"", "''", "\"\"", "\"it's\"", "'say \"hi\"'", "\"\"\"a \"quoted\" word\"\"\"", "r'\\'",
+        "[\"a\", \"b\", \"a\", \"res://a.gd\"]", "{\"k\": \"v\", k2 = \"w\"}", "\"tab\there\"", "\"\\\r\"", "r\"\\u0074\"", "\"\\x41\"", "\"\\0\"",
+    ]
+}
+
+/// Scripts that were written to show one rule each. The first ones are those of TypeScript's tests.
+priv fn written_scripts() -> Vec<(str, str)> {
+    let out: Vec<(str, str)> = [
+        ("example.gd", "class_name Example\nextends Node\nvar text = \"func fake(): pass\"\n## Computes a value.\nstatic func value(\n    input: int,\n) -> int:\n    var callback = func(): return input\n    return callback.call()\n\nclass Inner:\n    func test_inner() -> void:\n        assert(true)\n"),
+        ("broken.gd", "func broken(\n"),
+        ("init.gd", "extends Node\nfunc _init():\n    pass\nclass Inner:\n    func _init(value):\n        print(value)\n"),
+        ("outer.gd", "class_name Outer\nextends Node\nvar outer_state = 1\nclass Inner extends RefCounted:\n    var inner_state = 2\n    func value():\n        return inner_state\n"),
+        ("mover.gd", "var speed = 10 # PIXELS_PER_SECOND\nfunc move():\n\tpass\n\nvar limit = 3 # LIMIT_NOTE\nvar other = 4\n"),
+        ("sync.gd", "@tool\nextends Node\n## SYNC_DOC\n@rpc(\"any_peer\")\nfunc sync_state():\n\tpass\n\n## RANGE_DOC\n@export_range(0, 10)\nvar strength = 1\n\n## INNER_DOC\n@warning_ignore(\"unused\")\nclass Inner:\n\tvar value = 1\n"),
+        ("empty.gd", ""),
+        ("blank.gd", "\n\n"),
+        ("comment.gd", "# only a comment"),
+        ("dir/.gd", "var x = 1\n"),
+        ("a/b.gd/c.gd", "func f(): pass"),
+        ("comments.gd", "# first\n## doc\nextends Node # why\n# before\nclass_name Commented\n## member doc\nvar a = 1\n# loose\n\n# near\n# nearer\n@export\n@onready\nvar b = 2 # tail\n# after tail\nsignal done # s\n# s2\nenum Kind { A, B } # e\n# e2\nfunc f(): # inside\n\t# deep\n\tpass # end\n\t# last\n# outside\n"),
+        ("annotations.gd", "@icon(\"res://icon.svg\") class_name A\n@tool\n@static_unload\n@toolbox\nextends Node\n@export var a: int = 1\n@export_group(\"G\", \"g_\")\n@export var b := 2\n@warning_ignore(\"x\") @warning_ignore(\"y\")\nfunc f():\n\tpass\n@abstract\nclass Inner:\n\t@export var c = 3\n\t## doc\n\t@rpc\n\tfunc g():\n\t\tpass\n"),
+        ("names.gd", "class_name\n"),
+        ("scopes.gd", "var member = Base.new()\nvar typed: Node = Base.new()\nvar plain\nconst LIMIT: int = 3\nconst PATH = preload(\"res://a.gd\")\nvar twice = 1\nvar twice = 2\nstatic var shared := load(\"res://b.tscn\")\nfunc f(a, b: int, c := 1, d: Node = null, member = 2):\n\tvar a = 1\n\tvar e = a\n\tif a:\n\t\tvar e = b\n\t\tprint(e)\n\t\te = 2\n\telse:\n\t\tvar e: Node = c\n\t\te = d\n\tprint(e)\n\tfor i in 3:\n\t\tvar i = 2\n\t\tprint(i)\n\tfor j: int in [1, 2]:\n\t\tprint(j)\n\tplain = 1\n\ttyped = null\n\tself.member = 2\n\tself.plain.x = 1\n\ttwice += 1\n\tmember.x = 3\n\twhile true:\n\t\tvar w = 1\n\t\tw -= 1\n"),
+        ("patterns.gd", "func f(x):\n\tmatch x:\n\t\t1, 2:\n\t\t\tprint(x)\n\t\tvar y when y > 1:\n\t\t\tprint(y)\n\t\t[var a, var b, ..]:\n\t\t\tprint(a, b)\n\t\t{\"k\": var v, ..}:\n\t\t\tprint(v)\n\t\t_:\n\t\t\tvar z = 1\n\t\t\tprint(z)\n"),
+        ("calls.gd", "extends Base\nfunc f(node):\n\tsuper()\n\tsuper.f(node)\n\tself.g()\n\tg().h(1, \"a\").i\n\tnode.a.b.c()\n\t(node).x()\n\t((g()))\n\t(node as Base).run()\n\tvar t = node as Base\n\tvar u = node is Base\n\tvar v = node if t else u\n\tawait node.done\n\tawait g()\n\tnode[0].run()\n\tnode[\"k\"]()\n\t[1, g()].map(func(q): return g(q))\n\t{\"a\": g()}.get(\"a\")\n\tnot node.x()\n\t-node.y()\n\tnode.x() + node.y()\n\tprint(\"a\" % [node.z()])\n\tCallable(self, \"g\").call()\n\tNode.new().queue_free()\n\tInner.new(1).run()\n"),
+        ("nodes.gd", "@onready var a = $$A/B\n@onready var b = %Unique\n@onready var c = $$\"With space/B\"\n@onready var d = %\"Odd name\"\n@onready var e = $$A.run()\nfunc f():\n\t$$A/B.show()\n\t%Unique.hide()\n\tget_node(\"A\").run()\n\tget_node_or_null(\"B\")\n\t$$\"../Up\".x = 1\n\t$$A/B/C\n"),
+        ("loads.gd", "const A = preload(\"res://a.gd\")\nvar b = load(\"res://b.gd\").new()\nvar c = load(path)\nvar d = preload(\"relative.gd\")\nvar e = load(\"res://odd\\\\path.gd\")\nvar f = load(\"user://x.gd\")\nvar g = ResourceLoader.load(\"res://a.gd\")\nvar h = load(\"res://a.gd\", \"\", 1)\nvar i = load()\nfunc f():\n\tvar x = preload(\"res://a.gd\").instantiate()\n\tpreload(\"res://a.gd\").go(load(\"res://b.gd\"))\n"),
+        ("base-string.gd", "extends \"res://base.gd\"\nclass A extends \"res://a.gd\":\n\tpass\nclass B extends \"res://b.gd\".Inner:\n\tpass\nclass C extends Outer.Inner.Deep:\n\tpass\nclass D extends \"other.gd\":\n\tvar x\n"),
+        ("base-named.gd", "class_name Named extends Base.Inner\nfunc f(): return 1\n"),
+        ("base-twice.gd", "class_name Named extends First\nextends Second\n"),
+        ("types.gd", "var a: Array[Node]\nvar b: Dictionary[String, Base]\nvar c: Base.Inner = null\nvar d: Variant\nfunc f(x: Array[Base]) -> Base.Inner:\n\treturn x[0]\nfunc g() -> void:\n\tpass\nfunc h() -> Array[Node]:\n\treturn []\n"),
+        ("properties.gd", "var a = 1:\n\tset(value):\n\t\ta = value\n\t\tchanged.emit()\n\tget:\n\t\treturn a\nvar b: int: get = _get_b, set = _set_b\nfunc _get_b(): return 1\nfunc _set_b(value): b = value\nsignal changed(value: int)\n"),
+        ("statements.gd", "enum { A, B = 3 }\nenum Named { C }\nfunc f():\n\tassert(true, \"no\")\n\tbreakpoint\n\treturn\nfunc g(): pass; pass\nstatic func _static_init():\n\tpass\n"),
+        ("nested.gd", "class A:\n\tclass B:\n\t\t## deep\n\t\tvar x = 1\n\t\tfunc test_b():\n\t\t\treturn x\n\t\tclass C extends A.B:\n\t\t\tpass\n\tfunc a():\n\t\treturn B.new()\n\tfunc a():\n\t\treturn 2\nclass A:\n\tfunc a():\n\t\treturn 3\n"),
+        ("lambdas.gd", "var on = func named(x):\n\tvar inner = x\n\treturn inner.run()\nfunc f():\n\tvar go = func(a, b := 1) -> int:\n\t\tvar deep = a\n\t\tdeep = 2\n\t\tgo2.call(deep)\n\t\treturn b\n\tgo.call(func(): return self.f())\n\tcallbacks.map(func(c): return c.id)\n"),
+        ("wide.gd", "# żółw 🦊\nvar name = \"🦊\" # ż\nfunc first(a):\n\tvar b = [\"🦊\", a] # 🦊\n\treturn b.go(\"ż\", self)\n## 🦊\nfunc second(): return first(\"🦊\") # ż\nfunc third(c): return c\n"),
+        ("spaces.gd", "func a():\n\tpass  \n\t\n\n\nfunc b():\n\tpass # why\u{A0}\n   \nvar c = 1   \n# end  \u{3000}\n"),
+        ("continued.gd", "func f(a, \\\n\t\tb):\n\tvar x = a + \\\n\t\tb.run()\n\treturn [\n\t\tx,\n\t\tb,\n\t]\n"),
+        ("invalid-order.gd", "var a = \"\\q1\"\nfunc f():\n\tprint(\"\\q2\")\n"),
+        ("invalid-later.gd", "var ok = 1\nfunc f():\n\tprint(\"fine\")\n\tprint(\"\\q\")\nclass A:\n\tvar b = \"\\w\"\n"),
+        ("invalid-base.gd", "extends \"\\q\"\n"),
+        ("invalid-node.gd", "func f():\n\treturn $$\"\\q\"\n"),
+        ("invalid-wide.gd", "func f():\n\tprint(\"🦊\", \"\\q\")\n"),
+        ("unknown-long.gd", "func f(a):\n\trun(a + ${repeated("a + ", 80)}1, a + ${repeated("a + ", 80)}1)\n"),
+    ]
+    let literals = written_script_literals()
+    for i in 0..literals.len() { out.push(("literal$i.gd", "func label():\n    return tr(${literals[i]})\n")) }
+    let endings: Vec<(str, str)> = []
+    for c in out { if c.1.contains("\n") && !c.1.contains("\r") { endings.push(("crlf/${c.0}", c.1.replace("\n", "\r\n"))) } }
+    for c in endings { out.push((c.0.clone(), c.1.clone())) }
+    out
+}
+
+/// What one can say in a thrown script. Every name may be a member, a local name or a class.
+priv const SCRIPT_NAMES: [str; 16] = ["a", "b", "c", "self", "Alpha", "Beta", "Gamma", "Game", "Inner", "m0", "m1", "m2", "v0", "v1", "missing", "x"]
+priv const SCRIPT_TYPES: [str; 9] = ["int", "Alpha", "Beta", "Gamma", "Inner", "Alpha.Inner", "Node", "Array[Beta]", "Beta.Inner"]
+priv const SCRIPT_MEMBERS: [str; 13] = ["v0", "v1", "v2", "a", "Inner", "missing", "m0", "m1", "x", "get_node", "CONSTANT", "m2", "instance"]
+priv const SCRIPT_METHODS: [str; 14] = ["m0", "m1", "m2", "m3", "new", "new", "instantiate", "missing", "_init", "setup", "get_node_or_null", "test_one", "run", "call"]
+priv const SCRIPT_REFERENCES: [str; 9] = ["res://alpha.gd", "res://beta.gd", "res://sub/gamma.gd", "res://plain.gd", "res://main.tscn", "res://part.tscn", "res://data.tres", "res://notes.txt", "res://missing.gd"]
+priv const SCRIPT_NODES: [str; 7] = ["Child", "Child/Deep", "%Unique", "Label", "Part", ".", "Nothing"]
+
+priv fn thrown_piece(mut d: Dice, pieces: [str]) -> str {
+    pieces[roll(mut d, pieces.len())].clone()
+}
+
+priv fn thrown_arguments(mut d: Dice, depth: u64) -> str {
+    let out: Vec<str> = []
+    for _ in 0..roll(mut d, 3) { out.push(thrown_script_expression(mut d, depth)) }
+    std.text.join(out, ", ")
+}
+
+/// An expression up to `depth` levels deep.
+priv fn thrown_script_expression(mut d: Dice, depth: u64) -> str {
+    if depth == 0 { return thrown_piece(mut d, SCRIPT_NAMES) }
+    match roll(mut d, 16) {
+        0 | 1 => thrown_piece(mut d, SCRIPT_NAMES),
+        2 | 3 | 4 => "${thrown_script_expression(mut d, depth - 1)}.${thrown_piece(mut d, SCRIPT_METHODS)}(${thrown_arguments(mut d, depth - 1)})",
+        5 | 6 => "${thrown_script_expression(mut d, depth - 1)}.${thrown_piece(mut d, SCRIPT_MEMBERS)}",
+        7 | 8 => "${thrown_piece(mut d, SCRIPT_METHODS)}(${thrown_arguments(mut d, depth - 1)})",
+        9 => "preload(\"${thrown_piece(mut d, SCRIPT_REFERENCES)}\")",
+        10 => "preload(\"${thrown_piece(mut d, SCRIPT_REFERENCES)}\").new()",
+        11 => "get_node(\"${thrown_piece(mut d, SCRIPT_NODES)}\").${thrown_piece(mut d, SCRIPT_METHODS)}()",
+        12 => "$$\"${thrown_piece(mut d, SCRIPT_NODES)}\"",
+        13 => "(${thrown_script_expression(mut d, depth - 1)} as ${thrown_piece(mut d, SCRIPT_TYPES)})",
+        14 => "\"${thrown_piece(mut d, ["ui.title", "żółw 🦊", "res://alpha.gd", "", "ui.other"])}\"",
+        _ => "${thrown_script_expression(mut d, depth - 1)} + 1",
+    }
+}
+
+priv fn thrown_binding(mut d: Dice, name: str) -> str {
+    match roll(mut d, 6) {
+        0 | 1 => "var $name = ${thrown_script_expression(mut d, 2)}",
+        2 => "var $name: ${thrown_piece(mut d, SCRIPT_TYPES)}",
+        3 | 4 => "var $name: ${thrown_piece(mut d, SCRIPT_TYPES)} = ${thrown_script_expression(mut d, 2)}",
+        _ => "const $name = ${thrown_script_expression(mut d, 1)}",
+    }
+}
+
+/// The statements of a method, each line after `indent`.
+priv fn thrown_statements(mut d: Dice, indent: str, depth: u64) -> str {
+    let out = ""
+    for _ in 0..1 + roll(mut d, 3) {
+        let name = thrown_piece(mut d, ["a", "b", "x", "v0"])
+        match roll(mut d, if depth == 0 { 7 } else { 9 }) {
+            0 | 1 => out.push("$indent${thrown_binding(mut d, name)}\n"),
+            2 => out.push("$indent${thrown_piece(mut d, ["", "self."])}$name = ${thrown_script_expression(mut d, 2)}\n"),
+            3 | 4 | 5 => out.push("$indent${thrown_script_expression(mut d, 3)}\n"),
+            6 => out.push("${indent}return ${thrown_script_expression(mut d, 2)} # note\n"),
+            7 => out.push("${indent}for $name in ${thrown_script_expression(mut d, 1)}:\n${thrown_statements(mut d, "$indent\t", depth - 1)}"),
+            _ => out.push("${indent}if ${thrown_script_expression(mut d, 1)}:\n${thrown_statements(mut d, "$indent\t", depth - 1)}"),
+        }
+    }
+    out
+}
+
+/// The members of a class, each line after `indent`.
+priv fn thrown_members(mut d: Dice, indent: str, depth: u64) -> str {
+    let out = ""
+    for _ in 0..1 + roll(mut d, 6) {
+        if roll(mut d, 4) == 0 { out.push("$indent## doc ${roll(mut d, 9)}\n") }
+        match roll(mut d, if depth == 0 { 7 } else { 8 }) {
+            0 | 1 => {
+                let name = thrown_piece(mut d, SCRIPT_MEMBERS)
+                out.push("$indent${thrown_binding(mut d, name)}\n")
+            },
+            2 => out.push("${indent}signal done\n"),
+            7 => out.push("${indent}class ${thrown_piece(mut d, ["Inner", "Inner", "Deep"])}${thrown_piece(mut d, ["", " extends Alpha", " extends Beta.Inner"])}:\n${thrown_members(mut d, "$indent\t", depth - 1)}"),
+            _ => {
+                let returns = if roll(mut d, 3) == 0 { " -> ${thrown_piece(mut d, SCRIPT_TYPES)}" } else { "" }
+                out.push("${indent}func ${thrown_piece(mut d, SCRIPT_METHODS).replace("new", "m1")}(${thrown_piece(mut d, ["", "a", "a: Alpha", "b: Beta = null, x = 1"])})$returns:\n")
+                out.push(thrown_statements(mut d, "$indent\t", 2))
+            },
+        }
+    }
+    out
+}
+
+/// A script that begins with `header`.
+priv fn thrown_script(mut d: Dice, header: str) -> str {
+    "$header${thrown_members(mut d, "", 1)}"
+}
+
+priv fn thrown_scripts(count: u64) -> Vec<(str, str)> {
+    let d = Dice { state: 362436069362436069 }
+    let out: Vec<(str, str)> = []
+    for i in 0..count { out.push(("$i.gd", thrown_script(mut d, "extends Node\n"))) }
+    out
+}
+
+/// The expression `number` as `expressionFields` in scripts/reference-gdscript.ts writes it.
+priv fn script_expression_json(f: ScriptFile, units: Utf16Index, number: u64) -> std.json.Value {
+    match f.symbols.expressions[number] {
+        .Name { name, position } => list_json([clikit.str_json("name"), clikit.str_json(name), count_json(utf16_offset(units, f.file.source, position))]),
+        .Path { path } => texts_json(["path", path.clone()]),
+        .Member { receiver, name } => list_json([clikit.str_json("member"), script_expression_json(f, units, receiver), clikit.str_json(name)]),
+        .Call { callee, arguments } => list_json([clikit.str_json("call"), script_expression_json(f, units, callee), script_expressions_json(f, units, arguments)]),
+        .Value { text } => list_json([clikit.str_json("value"), if text is .Some(s) { clikit.str_json(s) } else { .Null }]),
+        .Unknown { .. } => texts_json(["unknown"]),
+    }
+}
+
+priv fn script_expressions_json(f: ScriptFile, units: Utf16Index, numbers: [u64]) -> std.json.Value {
+    let out: Vec<std.json.Value> = []
+    for number in numbers { out.push(script_expression_json(f, units, number)) }
+    list_json(out)
+}
+
+priv fn optional_script_expression(f: ScriptFile, units: Utf16Index, number: Option<u64>) -> std.json.Value {
+    if number is .Some(known) { script_expression_json(f, units, known) } else { .Null }
+}
+
+priv fn optional_text(text: Option<str>) -> std.json.Value {
+    if text is .Some(s) { clikit.str_json(s) } else { .Null }
+}
+
+priv fn script_bindings_json(f: ScriptFile, units: Utf16Index, bindings: [ScriptBinding]) -> std.json.Value {
+    let out: Vec<std.json.Value> = []
+    for b in bindings {
+        let scope: std.json.Value = .Null
+        if b.scope is .Some(s) {
+            let at: Vec<std.json.Value> = []
+            for place in [s.start, s.end, s.available] { at.push(count_json(utf16_offset(units, f.file.source, place))) }
+            scope = list_json(at)
+        }
+        out.push(list_json([clikit.str_json(b.name), script_expression_json(f, units, b.value), .Bool { value: b.typed }, optional_script_expression(f, units, b.initialiser), scope]))
+    }
+    list_json(out)
+}
+
+priv fn script_class_json(f: ScriptFile, units: Utf16Index, c: ScriptClass) -> std.json.Value {
+    let declarations: Vec<std.json.Value> = []
+    for declaration in c.declarations { declarations.push(list_json([clikit.str_json(declaration.source), optional_text(declaration.binding), texts_json(declaration.uses)])) }
+    let methods: Vec<std.json.Value> = []
+    for m in c.methods {
+        let uses: Vec<u64> = []
+        for use in m.uses { uses.push(use.expression) }
+        methods.push(list_json([clikit.str_json(m.name), script_bindings_json(f, units, m.bindings), script_expressions_json(f, units, m.operations), script_expressions_json(f, units, uses), optional_script_expression(f, units, m.return_type)]))
+    }
+    list_json([
+        clikit.str_json(c.owner),
+        optional_text(c.global_name),
+        optional_script_expression(f, units, c.base),
+        list_json(declarations),
+        script_bindings_json(f, units, c.bindings),
+        script_expressions_json(f, units, c.operations),
+        list_json(methods),
+    ])
+}
+
+/// One line for the outcome of reading each of `sources` as a script.
+priv fn scripts_text(sources: [(str, str)]) -> str needs { NativeTrees } {
+    let lines: Vec<str> = []
+    for source in sources {
+        lines.push(match try parse_script_file(source.0, source.1.clone()) {
+            .Ok(f) => {
+                let units = utf16_index(f.file.source)
+                let classes: Vec<std.json.Value> = []
+                for c in f.symbols.classes { classes.push(script_class_json(f, units, c)) }
+                compact_json(list_json([file_json(f.file), list_json(classes)]))
+            },
+            .Err(f) => failure_line(f, "<dir>"),
+        })
+    }
+    std.text.join(lines, "\n")
+}
+
+test "gdscript: a script gives the targets and symbols of TypeScript, and a malformed one its message and place" {
+    provide { std.sys.Host, NativeTrees.Live, TreeSitter } {
+        let t = std.r#test.TempDir.with_prefix("argus-gdscript")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let r = recording("script-files")?
+        for group in [("written", written_scripts()), ("thrown", thrown_scripts(SCRIPT_THROWS))] {
+            assert_same(group.0, answer(mut r, group.0, t.path(), "script-files", [sources_file(t.path(), group.1)?])?, scripts_text(group.1))
+        }
+        close_recording(r)?
+    }
+}
