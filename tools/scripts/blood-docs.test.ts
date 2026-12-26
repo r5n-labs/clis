@@ -6,7 +6,7 @@ type Link = { line: number; target: string };
 
 const REPOSITORY_ROOT = resolve(import.meta.dir, "../..");
 const REPOSITORY_PREFIX = "https://github.com/r5n-labs/clis/blob/develop/";
-const CLIS = ["atlas", "hydra"];
+const CLIS = ["atlas", "hydra", "sisyphus"];
 const DOCUMENTS = CLIS.flatMap((cli) => [
   `${cli}/README.md`,
   `${cli}/AGENTS.md`,
@@ -88,7 +88,7 @@ function brokenLinks(document: string): string[] {
   });
 }
 
-describe("links in the documents of atlas and hydra", () => {
+describe("links in the documents of the Blood CLIs", () => {
   test.each(DOCUMENTS)("%s links only to files and headings that exist", (document) => {
     expect(brokenLinks(document)).toEqual([]);
   });
