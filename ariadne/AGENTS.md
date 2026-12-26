@@ -24,6 +24,7 @@ Sources live under `src/`, in the folders of [docs/blood-layout.md](../docs/bloo
 |------|-------|
 | `main.blood`, `cli/` | the entry point, the version, the help of the program itself, and the refusal of every command that is not ported |
 | `domain/text/` | JavaScript's rules for text: UTF-16 units (`units.blood`), white space (`space.blood`), case (`case.blood`), the four normal forms (`normal.blood`), and the generated Unicode tables (`*_tables.blood`) |
+| `domain/patterns/` | JavaScript's regular expressions: the reader of their syntax (`parse.blood`, `escapes.blood`, `tree.blood`), the writer for Blood's engine (`emit.blood`, `ranges.blood`), and test, match, replace and split (`matching.blood`) |
 | `testing/` | shared test helpers and the recordings |
 | `docs/changes-from-ts.md` | every difference from the TypeScript Ariadne |
 
@@ -46,6 +47,34 @@ ari compares and changes text by JavaScript's rules, and Blood's own differ. Nev
 - `scripts/unicode-tables.ts` writes the tables from the Unicode data of the Bun that runs it, 17.0 with Bun 1.5.0. Never edit them: `bun test ariadne/scripts` compares their digest, and makes them again when Bun has the same Unicode version. To move to a Bun with another Unicode version, run `bun ariadne/scripts/unicode-tables.ts` and record again.
 - The tests compare every code point by a digest for each block of 4,096, and random sequences one by one. A recording compares 20,000 more sequences that it does not keep; `ARIADNE_ROUNDS=<count>` sets another number.
 
+## Patterns
+
+Never give a pattern of the TypeScript version to `regex` directly: the engine follows PCRE and reads `\w`, `\s`, `\b`, `.`, `$`, the flag `i`, characters above U+FFFF and the groups of a loop in another way. Copy the source and the flags into `js_pattern`, in a raw string:
+
+```blood
+let key = js_pattern(r"^(\w+)[ \t]*=\s*(.*)$", "")
+let .Some(m) = js_match(key, line, 0)? else { return .None }
+let value = group_text(m, line, 2) ?? ""
+```
+
+| TypeScript | Here |
+|------------|------|
+| `/a/g`, `new RegExp(source, flags)` with a source from the code | `js_pattern(source, flags)` |
+| `new RegExp(source, flags)` with a source from the user | `try_js_pattern(source, flags)` |
+| `p.test(s)`, `p.exec(s)` with `lastIndex` | `js_test(p, s)`, `js_match(p, s, from)` |
+| `[...s.matchAll(p)]`, `s.match(p)` with `g` | `js_matches(p, s)` |
+| `m[1]`, `m.groups.name`, `m.indices[1]` | `group_text(m, s, 1)`, `named_text(p, m, s, "name")`, `m.spans[1]` |
+| `s.replace(p, "$1")`, `s.replace(p, (m) => ...)` | `js_replaced(p, s, "$$1")`, `js_replaced_by(p, s) { m => ... }` |
+| `s.split(p)` | `js_split(p, s)` |
+
+- Places are bytes of the text, not UTF-16 units.
+- `js_pattern` stops the program when the pattern is refused, so every pattern needs a test that builds it. `try_js_pattern` fails with `PatternRefused`: `Invalid` when JavaScript throws a `SyntaxError` too, `Untranslated` when only the translation cannot take it. Code that catches the `SyntaxError` in TypeScript may do the same for `Invalid`; `Untranslated` must reach the user or count as the stricter answer.
+- Refused are, among others: a repeated part that can match nothing (`(?:a*)*`), a reference to a group that may not be set, groups and references inside a lookbehind, a lookbehind without a longest match, references under the flag `i`, `i` together with `u`, octal escapes, and properties without a table. `REFUSED_PATTERNS` in the tests lists them. A new property goes into `scripts/unicode-tables.ts`.
+- Every search can fail with `PatternStopped`, and that never means "no match". `Budget`: one start took more than the 10 million steps of the engine, or the whole search took too many in a text of more than 65,536 bytes. `HalfCharacter`: without the flag `u`, JavaScript's match ends inside a character above U+FFFF, where no text of Blood can be cut. A guard that decides about secrets or shell commands takes the stricter answer; everything else hands on `pattern_fault(e)`.
+- Six patterns of ari can end inside a character. `NON_TIMESTAMP_CHARACTERS`, `NON_ALPHANUMERIC` and `NOT_LINE_BREAK` are only used to replace, which works: each half is replaced, as in JavaScript. Give the token pattern of `shell-words.ts`, its part `escaped` and its `ESCAPE` the flag `u` as well, or a backslash before an emoji is a failure; the words that the token pattern gives are the same, and the recordings compare all three with `u`, too.
+- Building a pattern takes about 10 microseconds, and at most 300 for one with `\p{L}`. Build it outside a loop and pass it on.
+- The queries of `scripts/reference-patterns.ts` collect every pattern of the TypeScript sources, the ones that are built while the program runs included, make texts for each, and give test, all matches with their groups, a match from a random place, replace and split. `ARIADNE_ROUNDS=<count>` sets how many texts for each pattern a recording compares beyond the ones it keeps. The texts stand in the recordings as hexadecimal digits, because some of them look like tokens.
+
 ## Recordings
 
 Expected results come from the TypeScript Ariadne, never from a hand or from the Blood binary. A test opens a `recording(name)`, asks it a query of `scripts/reference.ts` for each step with `answer`, compares with `assert_same` and ends with `close_recording`.
@@ -57,6 +86,6 @@ Expected results come from the TypeScript Ariadne, never from a hand or from the
 
 ## Tests
 
-- Name every test with its area prefix, because the ari checks select areas with `-k`: `cli:` for what the program answers itself and for the recordings, `text:` for case, white space, order and normal forms.
+- Name every test with its area prefix, because the ari checks select areas with `-k`: `cli:` for what the program answers itself and for the recordings, `text:` for case, white space, order and normal forms, `pattern:` for regular expressions.
 - Test services in a `std.r#test.TempDir` under `std.sys.Host`. Never read the real home directory, network or user configuration.
 - Pin every bug fix with a test that fails without it.

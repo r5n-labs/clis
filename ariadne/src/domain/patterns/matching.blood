@@ -1,12 +1,16 @@
 namespace ariadne
 
 priv const FOUR_BYTES: u64 = 4
+/// The longest text that is searched start by start.
+priv const LONGEST_STEPPED: u64 = 65_536
 
 /// A regular expression of JavaScript, compiled for Blood's engine. Build it once and pass it on.
 priv struct JsPattern {
     source: str
     flags: PatternFlags
     matcher: regex.PcreMatcher
+    /// The pattern in the engine's syntax.
+    written: str
     places: Vec<GroupPlace>
     names: Vec<(str, u64)>
 }
@@ -49,7 +53,7 @@ priv fn try_js_pattern(source: str, flags: str) -> JsPattern fails { PatternRefu
     let matcher = regex.compile_pcre(written) catch {
         regex.Refused { why, .. } => fail PatternRefused.Untranslated { source: source.clone(), why: "the engine refuses it: $why" },
     }
-    JsPattern { source: source.clone(), flags: read, matcher, places, names: tree.names.clone() }
+    JsPattern { source: source.clone(), flags: read, matcher, written, places, names: tree.names.clone() }
 }
 
 /// The same for a pattern that stands in the code: one that is refused is a bug and stops the
@@ -135,8 +139,8 @@ priv fn rewritten_place(s: SearchText, at: u64) -> u64 {
 
 /// The next match at or after `from`, with places of the text that the engine reads.
 priv fn next_match(p: JsPattern, s: SearchText, from: u64, mut scratch: regex.PcreScratch) -> Option<JsMatch> fails { PatternStopped } {
-    let found = p.matcher.try_captures_at_scratch(s.text, from, mut scratch) catch {
-        regex.MatchLimitExceeded {} => fail PatternStopped.Budget { source: p.source.clone() },
+    let found = try { p.matcher.try_captures_at_scratch(s.text, from, mut scratch)? } catch {
+        regex.MatchLimitExceeded {} => stepped_search(p, s.text, from)?,
     }
     let .Some(spans) = found else { return .None }
     let out: Vec<Option<(u64, u64)>> = [engine_span(spans, 0)]
@@ -150,6 +154,26 @@ priv fn next_match(p: JsPattern, s: SearchText, from: u64, mut scratch: regex.Pc
         out.push(if current { .Some(own) } else { .None })
     }
     .Some(JsMatch { spans: out })
+}
+
+/// The search from `from` on, start by start. The engine limits the steps of a whole search as well as
+/// those of one start, and a long run of equal characters spends the first although no start needs
+/// many. Here each start has a budget of its own.
+priv fn stepped_search(p: JsPattern, text: str, from: u64) -> Option<Vec<Option<regex.Span>>> fails { PatternStopped } {
+    if p.flags.sticky || text.len() - from > LONGEST_STEPPED { fail PatternStopped.Budget { source: p.source.clone() } }
+    let here = regex.compile_pcre("\\G(?:${p.written})") catch {
+        regex.Refused { .. } => fail PatternStopped.Budget { source: p.source.clone() },
+    }
+    let scratch = here.scratch()
+    let at = from
+    while at <= text.len() {
+        let found = here.try_captures_at_scratch(text, at, mut scratch) catch {
+            regex.MatchLimitExceeded {} => fail PatternStopped.Budget { source: p.source.clone() },
+        }
+        if found.is_some() { return found }
+        at = after_character(text, at)
+    }
+    .None
 }
 
 priv fn engine_span(spans: [Option<regex.Span>], index: u64) -> Option<(u64, u64)> {
@@ -202,8 +226,8 @@ priv fn after_character(text: str, at: u64) -> u64 {
 /// `pattern.test(text)`, from the start of the text.
 priv fn js_test(p: JsPattern, text: str) -> bool fails { PatternStopped } {
     let s = search_text(p, text)
-    p.matcher.try_is_match(s.text) catch {
-        regex.MatchLimitExceeded {} => fail PatternStopped.Budget { source: p.source.clone() },
+    try { p.matcher.try_is_match(s.text)? } catch {
+        regex.MatchLimitExceeded {} => stepped_search(p, s.text, 0)?.is_some(),
     }
 }
 

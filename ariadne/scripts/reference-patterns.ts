@@ -6,6 +6,7 @@ import { inputFile, inputs, loadSource, type Query, sourceRoot } from "./referen
 
 type Places = readonly (number | null)[];
 
+const ESCAPED_CHARACTER = /^\\\\(?:\(\?<escaped>)?\[\\s\\S\]|\|\\\\\(\?<escaped>/;
 const TEMPLATE = "[$&|$1|$2|$$]";
 const HALF = "half";
 const NONE = "none";
@@ -44,6 +45,12 @@ async function builtWhileRunning(): Promise<void> {
     await homeShellProblem(projects, `rm -rf ~/${glob}/x`, process.cwd());
   }
   for (const principal of PRINCIPALS) listsPrincipal(`${principal} ${KEY}`, "someone@example.com");
+}
+
+async function listed(): Promise<Pattern[]> {
+  const patterns = await ariPatterns(sourceRoot, builtWhileRunning);
+  const whole = patterns.filter(({ source }) => ESCAPED_CHARACTER.test(source));
+  return [...patterns, ...whole.map(({ flags, source }) => ({ flags: `${flags}u`, source }))];
 }
 
 const hex = (text: string) => Buffer.from(text).toString("hex");
@@ -163,10 +170,18 @@ const seeded = () => random(Number(inputs[0]));
 const count = () => Number(inputs[1]);
 
 export const patternQueries: Record<string, Query> = {
-  "pattern-ari": async () => cases(await ariPatterns(sourceRoot, builtWhileRunning), seeded(), count()),
+  "pattern-ari": async () => cases(await listed(), seeded(), count()),
   "pattern-classes": () => classes(given(0)),
   "pattern-folds": folds,
   "pattern-given": () => cases(given(2), seeded(), count()),
+  "pattern-long": () =>
+    rows(0)
+      .map(([source = "", flags = "", unit = "", count = "", tail = ""]) => {
+        const text = unit.repeat(Number(count)) + tail;
+        const places = bytePlaces(text);
+        return [...text.matchAll(withFlags({ flags, source }, "gd"))].map((match) => spansOf(match, places)).join(";");
+      })
+      .join("\n"),
   "pattern-made": () => {
     const next = seeded();
     const patterns = Array.from({ length: Number(inputs[2]) }, () => madePattern(next));

@@ -270,7 +270,7 @@ test "pattern: a template of replace means what it means in JavaScript" {
 }
 
 /// Patterns with syntax that ari does not use now, or hardly.
-priv const CHOSEN_PATTERNS: [(str, str); 51] = [
+priv const CHOSEN_PATTERNS: [(str, str); 52] = [
     ("(?:(a)|(b)|c)+", "g"),
     ("(?:(a)|b)*?c", ""),
     ("(?:(a)|(?:(b)|c){2})+", "g"),
@@ -304,6 +304,7 @@ priv const CHOSEN_PATTERNS: [(str, str); 51] = [
     ("[^]", "g"),
     ("[\\b]", ""),
     ("[a-\\d]", "g"),
+    ("[^\\0-\\ufffe]", "g"),
     ("\\cJ\\0\\x41\\v\\f", ""),
     ("^\\.ar[z-a]$", "i"),
     ("(", ""),
@@ -413,6 +414,29 @@ test "pattern: a search that spends its budget is a failure and never an answer"
     assert stopped_text(try js_replaced_by(p, text) { _ => "" }) == SPENT_ANSWER
     assert stopped_text(try split_digest(p, text)) == SPENT_ANSWER
     assert pattern_fault(PatternStopped.Budget { source: "a" }).message.contains("too many steps")
+}
+
+test "pattern: a long run of equal characters is searched start by start" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-patterns")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let r = recording("pattern-long")?
+        let rows: Vec<Vec<str>> = [
+            ["\\d+(?:\\.\\d+)+", "g", "0", "15000", " 1.25 3.5"],
+        ]
+        let lines: Vec<str> = []
+        for row in rows {
+            let text = row[2].repeat(std.num.parse_u64(row[3])?)
+            text.push(row[4])
+            let p = js_pattern(row[0], row[1])
+            assert js_test(p, text)?
+            lines.push(all_spans(p, text)?)
+        }
+        assert_same("long", answer(mut r, "long", t.path(), "pattern-long", [given_rows(t.path(), rows)?])?, std.text.join(lines, "\n"))
+        close_recording(r)?
+    }
+    let endless = "0".repeat(LONGEST_STEPPED + 1)
+    assert stopped_text(try tested(js_pattern("\\d+(?:\\.\\d+)+", ""), endless)) == SPENT_ANSWER
 }
 
 test "pattern: the texts of groups are found by number and by name" {
