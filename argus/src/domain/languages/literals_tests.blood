@@ -1,0 +1,78 @@
+namespace argus
+
+/// A target of the file `path` whose strings are `strings`, or that has none.
+priv fn literal_target(path: str, group: str, name: str, move strings: Option<Vec<str>>) -> SourceTarget {
+    SourceTarget {
+        id: "$group:$path:$name",
+        group: group.clone(),
+        path: path.clone(),
+        owner: "",
+        name: name.clone(),
+        line: 1,
+        end_line: 1,
+        source: "source of $name",
+        strings,
+    }
+}
+
+priv fn literal_file(adapter: str, path: str, move targets: Vec<SourceTarget>) -> SourceFile {
+    SourceFile { adapter_id: adapter.clone(), language: "", path: path.clone(), source: "", targets }
+}
+
+priv fn literal_files() -> Vec<SourceFile> {
+    [
+        literal_file("typescript", "a.ts", [
+            literal_target("a.ts", "methods", "twice", .Some(["zażółć 🦊", "b", "zażółć 🦊", ""])),
+            literal_target("a.ts", "tests", "twice", .Some(["zażółć 🦊"])),
+            literal_target("a.ts", "methods", "none", .None),
+            literal_target("a.ts", "methods", "again", .Some(["b", "constructor"])),
+        ]),
+        literal_file("gdscript", "b.gd", [literal_target("b.gd", "methods", "other", .Some(["b"]))]),
+        literal_file("typescript", "c.ts", [
+            literal_target("c.ts", "files", "c.ts", .Some(["b"])),
+            literal_target("c.ts", "methods", "last", .Some(["\n", "b", "zażółć 🦊"])),
+        ]),
+    ]
+}
+
+/// `files` as the queries of `scripts/reference-typescript.ts` take them.
+priv fn literal_files_json(files: [SourceFile]) -> str {
+    let lines: Vec<str> = []
+    for file in files {
+        let targets: Vec<str> = []
+        for t in file.targets {
+            let strings: str = match t.strings {
+                .Some(items) => query_texts(items),
+                .None => "null",
+            }
+            targets.push("[${query_texts([t.id.clone(), t.group.clone(), t.source.clone()])},$strings]")
+        }
+        lines.push("[${js_string(file.adapter_id)},[${std.text.join(targets, ",")}]]")
+    }
+    "[${std.text.join(lines, ",")}]"
+}
+
+test "literals: a literal finds the methods that write it, each once and in the order of the project" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("argus-literals")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let r = recording("literal-usages")?
+        let files = literal_files()
+        let literals: Vec<str> = ["zażółć 🦊", "b", "", "\n", "constructor", "toString", "missing"]
+        for adapter in ["typescript", "gdscript", "text"] {
+            let index = literal_index(files[0..], { file => file.adapter_id == adapter })
+            let lines: Vec<str> = []
+            for literal in literals {
+                let usages: Vec<str> = []
+                for place in literal_usages(index, literal) {
+                    let target = files[place.file].targets[place.target].clone()
+                    let e = method_evidence(target)
+                    usages.push("[${js_string(target.id)},${js_string(e.source)},${query_texts(e.strings)},${compact_json(pairs_text(e.related))}]")
+                }
+                lines.push("[${std.text.join(usages, ",")}]")
+            }
+            assert_same(adapter, answer(mut r, adapter, t.path(), "literal-usages", [literal_files_json(files), adapter.clone(), query_texts(literals)])?, std.text.join(lines, "\n"))
+        }
+        close_recording(r)?
+    }
+}
