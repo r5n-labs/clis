@@ -1,8 +1,8 @@
 # Hydra (Blood) - Agent Guidelines
 
-Hydra written in Blood: one package, namespace `hydra`, built to one native executable, laid out as [docs/blood-layout.md](../docs/blood-layout.md) says. The root [AGENTS.md](../AGENTS.md) still applies; this guide covers what differs from the TypeScript packages.
+Hydra, the fleet manager for self-hosted GitHub Actions runners, written in Blood: one package, namespace `hydra`, built to one native executable, laid out as [docs/blood-layout.md](../docs/blood-layout.md) says. The root [AGENTS.md](../AGENTS.md) still applies; this guide covers what differs from the TypeScript packages. User-facing behaviour belongs in [README.md](README.md) and [docs/](docs).
 
-`packages/hydra` stays the released Hydra until this one ships. Its code, tests, README and [docs/reference.md](../packages/hydra/docs/reference.md) are the specification: keep the features, `_tag`s, messages and JSON documents unless [docs/changes-from-ts.md](docs/changes-from-ts.md) lists the difference with its reason. Never change `packages/hydra` from this directory's tasks.
+It replaced a TypeScript package of the same name (up to 2.1.4), whose sources are in the history of `packages/hydra`. A home, a script and a service may still be used by both, so keep the features, `_tag`s, messages, JSON documents and files on disk; [docs/changes-from-ts.md](docs/changes-from-ts.md) lists every deliberate difference with its reason.
 
 ## Toolchain
 
@@ -55,7 +55,7 @@ A home may be used by the TypeScript Hydra and by this one at the same time, so 
 
 - Every request is one process, made by `github_request` or `github_list` over one `GitHub` value, which reads the API root and the token once. Make one per home and command and pass it on as `mut`. With the gh login it is `gh api --include` (`ask_with_gh`), with a GitHub App `curl` (`ask_with_curl`), so a host with an App needs no `gh`, and one with the gh login needs no `openssl`. Keep it so: a test runs each mode on a `PATH` without the other's programs.
 - `require_app_programs` fails when a GitHub App lacks `openssl` or `curl`. Call it before a command changes a file or asks GitHub anything.
-- For packaging: the requirements in the README must say that a GitHub App needs `openssl` and `curl` on `PATH` (tested with OpenSSL 3.5 and 4.1 and the LibreSSL 3.3 of macOS), and the gh login `gh` and, for the runner download and Discord alerts, `curl`.
+- The README lists what each login needs on `PATH`; keep it true. The signing was tested with OpenSSL 3.5 and 4.1 and the LibreSSL 3.3 of macOS.
 - A request can fail with `GitHubApiError { message, status }` as well as with a `clikit.Fault`. Give the first a hint where the operation is known, or turn it into a fault with `api_fault`.
 - A token reaches a process through its environment or standard input only, never through an argument: `ps` shows arguments to every user. Text from GitHub or gh goes through `scrub` before it is part of a message.
 - `ask_with_curl` never follows a redirect and reads no `.curlrc`; its headers, the token among them, are lines on its standard input.
@@ -77,7 +77,8 @@ A home may be used by the TypeScript Hydra and by this one at the same time, so 
 - A pass never fails the loop: what goes wrong is a line of the log, and the next pass tries again. The supervisor reads `config.json` afresh in every pass, and once more under the runner's lock before it starts a runner, so that a stop recorded meanwhile wins.
 - Runners are sessions of their own and outlive the supervisor. Keep it so: `AbandonProcessGroup` and `KillMode=process` in the definitions say the same to launchd and systemd.
 - `restart_policy` and `runner_comparison` are pure, and `supervise_pass` is one pass, so a test drives a supervisor pass by pass under the virtual clock.
-- For packaging: a definition names the path of the running program (`std.os.self_path()`), so an update must leave Hydra at that path. Definitions that the TypeScript Hydra installed name Bun and its `cli.js` until `hydra service install` writes them again.
+- A definition names the launcher of the npm package (`lasting_program`), not the program that runs, because an update leaves the launcher at its path: see [Packaging](#packaging). `installed_definitions` reads the installed ones back, and `hydra service` and `hydra doctor` speak of one that Hydra 2 wrote or whose program is gone.
+- `hydra service install` replaces a supervisor only when `is_run_by_service` proves that the installed service started it: the service manager names the supervisor's pid or, for a definition of Hydra 2, that of its parent. It refuses beside any other. Between stopping and loading it waits for the old supervisor, or launchd refuses the new definition.
 - `launchctl` and `systemctl` are called by `ask_service_manager` alone, which looks them up on the `PATH` of the children. `scripts/test.sh` puts programs of these names that only fail first on `PATH`, and `scripts/reference-kit.ts` refuses to run without them; a service test takes its environment from `service_vars`, whose `guarded` refuses a `PATH` or `HOME` outside the directory for temporary files. Never call either program from a test or by hand, and never write below the real `~/Library/LaunchAgents` or `~/.config/systemd`.
 - `std.tasks.for_n_bounded` runs up to 64 tasks at once, whatever the number of processors, because a waiting task gives its place away. Its tasks reach shareable services only (`Groups` is one); `stop_beside` shows how one gets its environment.
 
@@ -114,8 +115,21 @@ A home may be used by the TypeScript Hydra and by this one at the same time, so 
 - Threads (`std.tasks.par_map`) cannot use `std.sys.Env`, `Child` or `clikit.Sys` of the test: provide `std.sys.Env.Fixed`, `Child.Fixed` and `clikit.Sys.Fixed` inside.
 - What the stand-in `gh` prints for a scenario is a recording of the real one, which `scripts/record.sh` asks against a server on the loopback interface with an empty home; recording needs `gh`, `curl` and `openssl`.
 - Pure rules are tested directly. File-system tests run under `provide { std.sys.Host }` in a `std.r#test.TempDir`; never read the real home, config or network. Lock timeouts run under `std.sys.Clock.Test`, whose `sleep` advances the clock at once, so a 10-second wait costs nothing; `hold` in `testing/harness_tests.blood` takes a lock as another command would. The virtual clock starts in 1970, so a file must be aged with `age` under that clock to look old. A test that needs a real other process holding a lock starts one with `spawn_perl` and waits for the file it writes with `appears`; `perl` must be on PATH. `appears` says that a file is there, not that it is complete: before a test reads such a file, wait for its last line, or let the writer rename it into place.
-- Behaviour that TypeScript defines is compared with a recording: `answer` in `testing/recording_tests.blood` returns what a query of `scripts/reference.ts`, `scripts/reference-runners.ts`, `scripts/reference-supervisor.ts`, `scripts/reference-alerts.ts` or `scripts/reference-cli.ts` printed when `scripts/record.sh` last ran, so tests never need `packages/hydra`. Never edit a recording by hand and never record what the Blood code gave.
+- Behaviour that TypeScript defines is compared with a recording: `answer` in `testing/recording_tests.blood` returns what a query of `scripts/reference.ts`, `scripts/reference-runners.ts`, `scripts/reference-supervisor.ts`, `scripts/reference-alerts.ts` or `scripts/reference-cli.ts` printed when `scripts/record.sh` last ran, so tests need no TypeScript code. Never edit a recording by hand and never record what the Blood code gave.
 - Pin every bug fix with a test that fails without it.
+
+- **Record** with `sh hydra/scripts/record.sh <checkout> [-k <area>:]`, where `<checkout>` is a checkout of a commit that still has the TypeScript `packages/hydra`, such as the tag `@r5n/hydra@2.1.4`, with its dependencies installed. Read the diff of `fixtures/typescript` before you commit it.
+
+## Packaging
+
+`npm/` holds the four npm packages, as [atlas](../atlas/AGENTS.md#packaging) has them: `npm/hydra` (`@r5n/hydra`, a POSIX `sh` launcher) and `npm/hydra-<platform>` for `darwin-arm64`, `linux-x64` and `linux-arm64`. `scripts/build-release.sh`, `scripts/launcher-test.sh` and `scripts/pack.sh` call the shared scripts in `tools/blood/` with the settings in `release.conf`; the release binary has a budget of 2 MB (2,097,152 bytes). They are the members of the `hydra` release unit in `.sisyphus/config.json`, and [atlas's release guide](../atlas/docs/release.md) covers what the Blood CLIs share: the packages, the binaries and the publication. Nobody publishes them by hand.
+
+- `npm/hydra/service-entry.js` ships as `dist/cli.js`, the path that every service definition of Hydra 2 starts with Bun. Never drop or move it: without it an update leaves those runners without a supervisor, and nobody is told. It has no dependencies, runs on every Bun that 2.x supported (1.2.20 and later) and on Node.js, and only starts the launcher, passes signals on and ends as Hydra ended. `sh scripts/entry-test.sh <runtime>...` tests it with a stand-in.
+- `sh scripts/upgrade-test.sh [<release binary>]` packs the packages, serves them from a registry on the loopback address, and updates a stand-in for Hydra 2 to them with `bun add -g` and with `npm install -g`. It then starts the supervisor by the definition that TypeScript wrote (the recording), stops it with `SIGTERM`, renews the service and starts it by the new definition, while a stand-in runner keeps running. Stand-ins take the place of the service managers, `gh` and `curl`.
+- The launcher's path stays valid over updates, that of the platform package need not: npm nests it, Bun hoists it, and pnpm has the version in it. The launcher `exec`s the program, so the service manager's pid is the supervisor's.
+- The version is in `package.blood`, `src/cli/version.blood` and every manifest under `npm/`. Sisyphus writes it on release; never change it by hand. When another file starts to record it, add the file to `versionFiles` in the same change: `tools/scripts/repository-units.test.ts` fails until you do.
+- `CHANGELOG.md` is Hydra's changelog for `@r5n/hydra`; the entries up to 2.1.4 describe the TypeScript package. Every commit that touches a file in this directory releases the unit, with the bump that the commit's type gives.
+- `packages/hydra/schema.json` stays and refers to `schema.json` here, because configs name that address.
 
 ## Blood notes
 

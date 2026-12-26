@@ -15,8 +15,8 @@ type Manifest = {
 
 const REPOSITORY_ROOT = join(import.meta.dir, "../..");
 const REFERENCE = "atlas";
-const UNITS = ["atlas", "sisyphus"];
-const BINS: Record<string, string[]> = { atlas: ["atlas"], sisyphus: ["sis", "sisyphus"] };
+const UNITS = ["atlas", "hydra", "sisyphus"];
+const BINS: Record<string, string[]> = { atlas: ["atlas"], hydra: ["hydra"], sisyphus: ["sis", "sisyphus"] };
 const PLATFORMS = [
   { cpu: ["arm64"], os: ["darwin"], platform: "darwin-arm64" },
   { cpu: ["arm64"], libc: ["glibc"], os: ["linux"], platform: "linux-arm64" },

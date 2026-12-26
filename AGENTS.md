@@ -1,15 +1,14 @@
 # R5N CLI Monorepo - Agent Guidelines
 
-Monorepo of zero-dependency, single-file CLIs: Bun + TypeScript on one private framework, and native binaries written in Blood: atlas and sisyphus, with hydra being ported.
+Monorepo of zero-dependency, single-file CLIs: Bun + TypeScript on one private framework, and native binaries written in Blood: atlas, sisyphus and hydra.
 
 This file holds what every change needs. **Before changing a directory listed here, read its own guide:**
 
 | Directory | Guide covers |
 |-----------|--------------|
-| [`packages/hydra`](packages/hydra/AGENTS.md) | runner lifecycle, supervisor and release tests |
 | [`packages/argus`](packages/argus/AGENTS.md) | review state, performance tests, grammars |
 | [`packages/ariadne`](packages/ariadne/AGENTS.md) | contracts, gates, memory |
-| [`atlas`](atlas/AGENTS.md), [`sisyphus`](sisyphus/AGENTS.md), [`hydra`](hydra/AGENTS.md) | the Blood CLIs: toolchain, layout, tests, packaging; for sisyphus also the release path, ledger and providers |
+| [`atlas`](atlas/AGENTS.md), [`sisyphus`](sisyphus/AGENTS.md), [`hydra`](hydra/AGENTS.md) | the Blood CLIs: toolchain, layout, tests, packaging; for sisyphus also the release path, ledger and providers, for hydra the runner lifecycle and supervisor |
 | [`packages/core`](packages/core/README.md) | the cli-core v1 contract |
 | [`tools`](tools/AGENTS.md) | builder, publish scripts, shared config |
 | [`.github`](.github/AGENTS.md) | CI, releases, npm publishing |
@@ -21,17 +20,17 @@ Keep this file under 150 lines. Detail that only one package needs belongs in th
 | Task | Command |
 |------|---------|
 | Build all CLIs (startup timed after every package has built) | `bun run build` |
-| Build one package | `bun --filter @r5n/hydra build` |
+| Build one package | `bun --filter @r5n/argus build` |
 | Lint and format (writes), or read-only | `bun lint`, `bun biome check` |
 | Check file sizes | `bun run lint:size` |
 | Preview a diff's argus checks (no model call) | `bun argus run --dry-run --base <rev>` |
 | Type check every workspace | `bun check` |
 | Run all tests (parallel worker processes) | `bun run test` |
-| Run some tests, or tests by name | `bun test packages/hydra/tests --timeout 30000`, `bun test -t "pattern"` |
+| Run some tests, or tests by name | `bun test packages/argus/tests --timeout 30000`, `bun test -t "pattern"` |
 | Test the Blood CLIs and `clikit` | `sh clikit/scripts/test.sh`; `sh atlas/scripts/test.sh` (builds `atlas/.build/atlas`, then `blood test atlas`; `-k export:` for one area); `sh sisyphus/scripts/test.sh`; `sh hydra/scripts/test.sh`. Run `blood pkg fetch` once per checkout, and one `blood` command at a time |
 | Lint workflows | `actionlint` |
 | Clean and reinstall | `bun clean` |
-| Run or debug a CLI from source | `bun hydra <command>`, `bun hydra:dbg <command>` (also `argus`, `ari`) |
+| Run or debug a CLI from source | `bun argus <command>`, `bun argus:dbg <command>` (also `ari`) |
 | Run the sisyphus that releases this repository | `bun sis <command>`: the published version that the catalog pins, not the sources in `sisyphus/` |
 | Describe a CLI for tools | `bun ari --help --json` (`<command> --help --json` for one command) |
 
@@ -51,12 +50,11 @@ Keep this file under 150 lines. Detail that only one package needs belongs in th
 ```
 packages/
   core/      @r5n/cli-core  private framework v1: defineCli, defineCommand, strict args, JSON output contract, prompts, ConfigManager, Exit
-  hydra/     @r5n/hydra     published: self-hosted GitHub Actions runner fleet manager
   argus/     @r5n/argus     published: incremental syntax-aware reviews with decision models
   ariadne/   @r5n/ariadne   published: task contracts, CLI-evaluated gates and tiered memory for coding agents (bins: ari, ariadne)
 atlas/       @r5n/atlas     published: profile-based env composition, one native Blood binary per platform (see atlas/AGENTS.md)
 sisyphus/    @r5n/sisyphus  published: monorepo versioning and releases via "stones", one native Blood binary per platform (bins: sis, sisyphus)
-hydra/       the port of packages/hydra to Blood, not released yet (see hydra/AGENTS.md)
+hydra/       @r5n/hydra     published: self-hosted GitHub Actions runner fleet manager, one native Blood binary per platform
 clikit/      Blood library: the CLI shell every Blood CLI shares; workspace.blood lists the members (docs/blood-layout.md)
 tools/       @r5n/tools     private: bunPackageBuilder, publish scripts, packaging of the Blood CLIs, shared tsconfig/biome, CI composite actions (Bun setup, Blood install)
 ```

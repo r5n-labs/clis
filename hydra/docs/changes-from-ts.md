@@ -1,6 +1,6 @@
 # Changes from the TypeScript Hydra
 
-The Blood Hydra keeps the features, `_tag`s, messages and JSON documents of the TypeScript one (`packages/hydra`) unless a row below says otherwise. Each row gives the difference and why it was made.
+The Blood Hydra keeps the features, `_tag`s, messages and JSON documents of the TypeScript one, `@r5n/hydra` up to 2.1.4, unless a row below says otherwise. Each row gives the difference and why it was made.
 
 ## Home and configuration
 
@@ -69,5 +69,11 @@ The Blood Hydra keeps the features, `_tag`s, messages and JSON documents of the 
 | `updated`, `refreshed` and `skipped` in the document of `hydra update --batch <n>` come in the order of the runners. TypeScript gave them in the order in which the runners of a batch were done. | The same command gives the same document. |
 | `hydra doctor` has two more checks when `config.json` names a GitHub App: `program:openssl` and `program:curl` fail when that program is not on `PATH`, and the text says to install it. | A GitHub App needs both programs here (see GitHub), so their absence would first show when a command needs them. |
 | A file that is not JSON is called `not valid JSON`, and a damaged `alerts/queue.json` has no `causes`. TypeScript passed on what the JavaScript parser or its own checker said, such as `"bad banditype" is not a function`. | Those texts belong to an engine that is gone. The message names the file and what to do, as before. |
-| `hydra --version` gives the version of this package. | It is another program with its own releases. |
 | `hydra -- --help` fails with `Unknown command: --help`. | What follows `--` is no option. TypeScript meant the same, but Bun took the first `--` away before Hydra saw it. |
+
+## Package
+
+| Difference | Reason |
+| --- | --- |
+| Hydra is a native binary for macOS on arm64 and for Linux with glibc on x64 and arm64. `@r5n/hydra` holds a launcher and installs the binary of the machine as an optional dependency. On another system it exits 1 and names these platforms, where the TypeScript package ran wherever Bun does. | A binary needs no Bun and no Node. Hydra never worked on Windows. On Intel Macs and musl-based Linux `@r5n/hydra@2` still runs. |
+| `dist/cli.js` is no longer the program. It starts the launcher with the same arguments, streams and environment, passes `SIGHUP`, `SIGINT` and `SIGTERM` on and ends as Hydra ended. | The service definitions of TypeScript start that file with Bun, so an update without it would leave the runners without a supervisor. |

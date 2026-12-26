@@ -1,0 +1,3 @@
+# @r5n/hydra-linux-x64
+
+The Linux x64 (glibc) binary of Hydra. Install [`@r5n/hydra`](https://www.npmjs.com/package/@r5n/hydra), which depends on this package on Linux x64 (glibc) and runs it.

@@ -158,9 +158,6 @@ jobs:
 
       - name: Verify CLI executables
         run: |
-          # Verify Hydra
-          ./packages/hydra/dist/cli.js --version
-
           ./packages/argus/dist/cli.js --version
 
           ./packages/ariadne/dist/cli.js --version
@@ -199,12 +196,6 @@ jobs:
       - name: Build all packages
         run: bun run build
 
-      - name: Test Hydra CLI
-        run: |
-          chmod +x packages/hydra/dist/cli.js
-          ./packages/hydra/dist/cli.js --help
-          ./packages/hydra/dist/cli.js --version
-
       - name: Test Ariadne CLI
         run: |
           chmod +x packages/ariadne/dist/cli.js
@@ -217,7 +208,7 @@ jobs:
       - name: Check CLI self-descriptions
         run: |
           set -euo pipefail
-          for cli in hydra argus ariadne; do
+          for cli in argus ariadne; do
             echo "Checking $cli --help --json"
             "./packages/$cli/dist/cli.js" --help --json | jq -e .commands > /dev/null
           done
@@ -251,7 +242,7 @@ jobs:
             oven/bun:1.4.5@sha256:3aa040e5445efa09d75bb428a64ba50db13e2b3ac9b6b0c7f145615f62b2ee18
         run: |
           set -euo pipefail
-          clis="argus ariadne hydra"
+          clis="argus ariadne"
           probe="$(mktemp -d)"
           mkdir "$probe/project"
           printf 'R5N_PROBE=env-file\n' > "$probe/project/.env"
@@ -276,6 +267,7 @@ jobs:
               [ "$seen" = "untouched" ] || { echo "::error::launcher check failed for $cli on $image"; exit 1; }
               docker run --rm --network none --volume "$PWD:/repo:ro" --entrypoint "/repo/packages/$cli/dist/cli.js" "$image" --version
             done
+            docker run --rm --init --network none --volume "$PWD:/repo:ro" --entrypoint sh "$image" /repo/hydra/scripts/entry-test.sh bun
           done
 
   blood:
@@ -335,6 +327,9 @@ jobs:
 
       - name: Test the npm launcher of sisyphus
         run: sh sisyphus/scripts/launcher-test.sh
+
+      - name: Test the npm launcher of hydra
+        run: sh hydra/scripts/launcher-test.sh
 
       - name: Check that the launcher refuses Alpine
         if: runner.os == 'Linux'
@@ -397,10 +392,27 @@ jobs:
             qemu-x86_64 -cpu qemu64 "$binary" --version
           fi
 
+      - name: Build the release binary of hydra
+        env:
+          PLATFORM: ${{ steps.release.outputs.platform }}
+        run: |
+          binary="$RUNNER_TEMP/hydra-release/hydra-$PLATFORM"
+          report="$(sh hydra/scripts/build-release.sh "$binary" | tee /dev/stderr | tail -n 1)"
+          echo "\`hydra-$PLATFORM\`: ${report#"$binary: "}" >> "$GITHUB_STEP_SUMMARY"
+          if [ "$PLATFORM" = linux-x64 ]; then
+            qemu-x86_64 -cpu qemu64 "$binary" --version
+          fi
+
+      - name: Update a service of Hydra 2 to the packed packages
+        env:
+          PLATFORM: ${{ steps.release.outputs.platform }}
+        run: sh hydra/scripts/upgrade-test.sh "$RUNNER_TEMP/hydra-release/hydra-$PLATFORM"
+
       - name: Dry-run the npm packages
         run: |
           sh atlas/scripts/pack.sh --binaries "$RUNNER_TEMP/atlas-release" --dry-run
           sh sisyphus/scripts/pack.sh --binaries "$RUNNER_TEMP/sisyphus-release" --dry-run
+          sh hydra/scripts/pack.sh --binaries "$RUNNER_TEMP/hydra-release" --dry-run
 
       - name: Upload the release binary
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -416,6 +428,14 @@ jobs:
           if-no-files-found: error
           name: sisyphus-${{ steps.release.outputs.platform }}
           path: ${{ runner.temp }}/sisyphus-release/sisyphus-${{ steps.release.outputs.platform }}
+          retention-days: 7
+
+      - name: Upload the release binary of hydra
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          if-no-files-found: error
+          name: hydra-${{ steps.release.outputs.platform }}
+          path: ${{ runner.temp }}/hydra-release/hydra-${{ steps.release.outputs.platform }}
           retention-days: 7
 
   release-check:

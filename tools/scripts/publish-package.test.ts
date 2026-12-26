@@ -9,7 +9,7 @@ const fakeRegistry = fakeRegistryFactory();
 const PUBLISH_SCRIPT = join(import.meta.dir, "publish-package.ts");
 const PACKAGE_NAME = "@fixture/publish-wrapper";
 const JSON_INDENT = 2;
-const USAGE_PATTERN = /Usage: bun \.\/publish-package\.ts \.\/packages\/hydra \[--dry-run\]/;
+const USAGE_PATTERN = /Usage: bun \.\/publish-package\.ts \.\/packages\/argus \[--dry-run\]/;
 
 afterEach(() => {
   for (const root of roots.splice(0)) rmSync(root, { force: true, recursive: true });

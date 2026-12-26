@@ -3,8 +3,8 @@
 #
 #   sh hydra/scripts/record.sh <checkout> [arguments of scripts/test.sh]
 #
-# <checkout> is a checkout of this repository that still has packages/hydra and its installed
-# dependencies. Every test that has a recording asks the TypeScript code, asserts that Blood agrees,
+# <checkout> is a checkout of a commit that still has packages/hydra, such as the tag
+# @r5n/hydra@2.1.4, with its dependencies installed. Every test that has a recording asks the TypeScript code, asserts that Blood agrees,
 # and writes what TypeScript gave to fixtures/typescript. The queries run with a temporary directory
 # as their home, start no runner and reach no network.
 set -eu
