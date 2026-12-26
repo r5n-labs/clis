@@ -218,7 +218,7 @@ priv fn shell_run(root: str, args: [str], text: str, exact: bool) -> Vec<str> ne
     let ran = run_command(child_command(built_argus()?, args, root, .Some(course_vars(root, text)?)))?
     let out: Vec<str> = ["exit ${ran.code}"]
     for stream in [("out:", ran.stdout), ("err:", ran.stderr)] {
-        let said = shown_text(stream.1, root, exact)
+        let said = text_shown(stream.1, root, exact)
         if !said.is_empty() { out.append_cloned([stream.0.clone(), said]) }
     }
     out
@@ -230,7 +230,7 @@ priv fn built_argus() -> str needs { std.sys.Env } fails { clikit.Fault } {
 
 /// `text` as the reference shows what a command wrote: without what differs between the programs by
 /// design, the version, the words that mark a failure, and how a system or a parser says no.
-priv fn shown_text(text: str, root: str, exact: bool) -> str {
+priv fn text_shown(text: str, root: str, exact: bool) -> str {
     let known = text.replace(root, "<dir>").replace(VERSION, "<version>")
     if exact { return known }
     if known.starts_with("{") { return with_named_causes(known) }
@@ -306,7 +306,7 @@ priv fn shell_visit(root: str, args: [str], text: str) -> Vec<str> needs { std.s
     vars.push("TERM=xterm-256color")
     let session = clikit.run_on_terminal(clikit.Seat { columns: 1000 }, root, .Some(vars), argv, moves)?
     assert session.restored
-    ["exit ${session.code}", shown_text(transcript_of(session.screen), root, false)]
+    ["exit ${session.code}", text_shown(transcript_of(session.screen), root, false)]
 }
 
 /// A question on the screen that a transcript is made of.

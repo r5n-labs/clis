@@ -1,7 +1,7 @@
 namespace argus
 
 priv const QUESTION_FILE_HINT: str = "Pass --file <json-path> to 'argus config question'"
-priv const CHANGES_NOTE: str = "Change checks require --base <revision> on run, run --dry-run and report create (for example --base HEAD)"
+priv const BASE_NOTE: str = "Change checks require --base <revision> on run, run --dry-run and report create (for example --base HEAD)"
 
 /// The configuration that a command edits, read anew for each action. `asks` says whether a person
 /// can be asked for what is left out.
@@ -19,7 +19,7 @@ priv fn act_add_presets(mut e: ConfigEditor, names: [str], asks: bool) needs { s
     let selected = if names.is_empty() { pick_presets(mut e, asks)? } else { names.to_vec() }
     let changed = add_presets(mut e, selected)?
     if changed { say_saved(e) } else { say("Selected presets are already configured") }
-    if selected.any(|name| name == CHANGES_GROUP || name == "all") { say(CHANGES_NOTE) }
+    if selected.any(|name| name == CHANGES_GROUP || name == "all") { say(BASE_NOTE) }
 }
 
 priv fn pick_presets(mut e: ConfigEditor, asks: bool) -> Vec<str> needs { clikit.Console } fails { clikit.Fault } {
