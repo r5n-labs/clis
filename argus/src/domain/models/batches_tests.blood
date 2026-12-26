@@ -48,6 +48,25 @@ priv fn batch_line(plan: ReviewPlan, batch: RequestBatch, mut memory: BatchMemor
     compact_json(json_items([clikit.str_json(batch_request_id(plan, batch, mut memory)), clikit.str_json(batch.model), json_items(places)]))
 }
 
+/// Plans at the edge of a limit: two questions whose request has exactly as many bytes as allowed, or
+/// one more, the same for a single question, and more questions than some models take at once.
+priv fn edge_plans(model: str) -> Vec<(ReviewPlan, Config)> fails { Invalid } {
+    let out: Vec<(ReviewPlan, Config)> = []
+    for count in [2u64, 1u64] {
+        let plan = numbered_plan(model, ["return \"Cześć 👋\""])
+        plan.items = []
+        for i in 0..count { plan.items.push(numbered_item(i, 0, "Question $i?")) }
+        let all: Vec<u64> = if count == 2 { [0, 1] } else { [0] }
+        let exact = payload_text(plan, RequestBatch { model: resolve_model(model)?.id, context: 0, items: all })?.len()
+        for bytes in [exact, exact - 1] { out.push((plan.clone(), limited_config(count, bytes)?)) }
+    }
+    let many = numbered_plan(model, ["one"])
+    many.items = []
+    for i in 0u64..70u64 { many.items.push(numbered_item(i, 0, "Question $i?")) }
+    out.push((many, limited_config(100, AMPLE_BYTES)?))
+    out
+}
+
 test "runner: questions are packed into the requests of TypeScript, with its ids" {
     provide { std.sys.Host } {
         let r = recording("runner-batches")?
@@ -56,9 +75,15 @@ test "runner: questions are packed into the requests of TypeScript, with its ids
         let d = Dice { state: 20261 }
         let input: Vec<std.json.Value> = []
         let lines: Vec<str> = []
+        let asked_for: Vec<(ReviewPlan, Config)> = []
         for _ in 0..150 {
             let plan = thrown_plan(mut d, 14)
-            let config = limited_config(1 + roll(mut d, 6), if roll(mut d, 3) == 0 { AMPLE_BYTES } else { 250 + roll(mut d, 700) })?
+            asked_for.push((plan, limited_config(1 + roll(mut d, 6), if roll(mut d, 3) == 0 { AMPLE_BYTES } else { 250 + roll(mut d, 700) })?))
+        }
+        for model in ["jev-1.13.0", "clef"] {
+            for edge in edge_plans(model)? { asked_for.push(edge.clone()) }
+        }
+        for (plan, config) in asked_for {
             input.push(object_of([("plan", plan_json(plan, [])), ("limits", limits_json(config))]))
             let memory = BatchMemory {}
             let made = try request_batches(plan, config, mut memory)
@@ -99,6 +124,16 @@ test "runner: a context is hashed once, and a plan is batched without an id" {
     assert memory.hashed == 2
     plan.contexts[0].source = "three"
     assert first != batch_request_id(plan, batches[0], mut BatchMemory {})
+}
+
+test "runner: a request is never larger than its model takes, whatever the configuration allows" {
+    let source = repeated("x", CLOUDFLARE_MAX_REQUEST_BYTES)
+    let config = limited_config(1, 2 * CLOUDFLARE_MAX_REQUEST_BYTES)?
+    for (model, fits) in [("jev-1.13.0", true), ("clef", false)] {
+        let made = try request_batches(numbered_plan(model, [source.clone()]), config, mut BatchMemory {})
+        assert made.is_ok() == fits
+        if made is .Err(f) { assert f.message == "Context too large: src/0.ts / question-0" }
+    }
 }
 
 test "runner: a session chooses the requests of TypeScript within its limits" {
