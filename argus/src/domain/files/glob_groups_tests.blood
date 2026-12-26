@@ -88,11 +88,11 @@ test "project: an extended group of a glob matches the paths that Bun.Glob match
 
 test "project: a glob looks at each place of a path once for each part of the pattern" {
     let path = "${repeated("a", 200)}/${repeated("ab", 100)}b"
-    for pattern in ["*(*(*(a)|a)|a)c", "!(!(!(!(*a)*)*)*)c", "+(+(a|aa)+(a|b)|a*)/c", "{a,{a,{a,a}*}*}*c", "**/@(*a*|*b*)*(a|b|*)c", "*a*a*a*a*a*a*c", "**/*a/**/*a/**/*c"] {
+    for pattern in ["*(*(*(a)|a)|a)c", "*(*(*(*(*(*(*(*(a)|b)|c)|d)|e)|f)|g)|h)c", "+(+(+(+(+(+(+(+(|a)|b)|)|d)|e)|)|g)|h)c", "+(!(+(!(+(!(+(!(a|b))|b))|a))|b))c", "!(!(!(!(*a)*)*)*)c", "+(+(a|aa)+(a|b)|a*)/c", "{a,{a,{a,a}*}*}*c", "**/@(*a*|*b*)*(a|b|*)c", "*a*a*a*a*a*a*c", "**/*a/**/*a/**/*c"] {
         let g = glob_of(pattern)
         let walk = glob_walk(g, path)
         assert !(go_on(g, path, mut walk, g.start, 0) is .Matches)
-        assert walk.steps < 60 * g.nodes.len() * path.len()
+        assert walk.steps < 4 * g.nodes.len() * path.len()
     }
 }
 

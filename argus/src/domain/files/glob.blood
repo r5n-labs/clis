@@ -272,10 +272,13 @@ priv fn glob_walk(g: Glob, path: str) -> GlobWalk {
 /// itself without having taken anything fails there; what rests on that is not kept.
 priv fn go_on(g: Glob, path: str, mut walk: GlobWalk, at: u64, p: u64) -> GlobEnd {
     if at == 0 { return if p == path.len() { .Matches } else { .Fails } }
+    if !g.grouped {
+        walk.steps += 1
+        return walk_part(g, path, mut walk, at, p)
+    }
     let place = at * (path.len() + 1) + p
-    if g.grouped && walk.ends[place] is .Some(known) { return known }
+    if walk.ends[place] is .Some(known) { return known }
     walk.steps += 1
-    if !g.grouped { return walk_part(g, path, mut walk, at, p) }
     let depth = walk.trying.len()
     let repeats = g.nodes[at].repeats
     if repeats {
