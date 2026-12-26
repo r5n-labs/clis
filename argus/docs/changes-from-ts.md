@@ -31,6 +31,26 @@ The Blood Argus in `argus/` replaces `packages/argus` once it ships. It keeps th
 | A run report that cannot be pruned is listed as `<path>: <reason>` with the operating system's description of the failure. | Blood has no Node error message to copy; the path and the reason are both still there. |
 | Not finished yet: the cache lock is not released when SIGINT or SIGTERM ends the process, so `run.lock` stays and the next run on the same host replaces it as stale. | No Blood command holds the lock so far. The slice that adds the first one releases it as the TypeScript Argus does (`argus/AGENTS.md`, State) and removes this row. |
 
+## Project files and git
+
+| Change | Reason |
+| --- | --- |
+| A machine without git, or one where it cannot be started, fails `Cannot resolve the base revision <base>: git could not be run` with the hint `Install git and make sure it is on PATH`. | The TypeScript Argus let the runtime's raw error escape. |
+| A project file or directory that cannot be read for another reason than permission, for example because it was removed during the scan, fails `Cannot read project file: <path>` or `Cannot read project directory: <path>` with the operating system's reason. | A raw `ENOENT` or `EIO` reached the user as an unexpected crash. The tags `UnreadableFile` and `UnreadableDirectory` and their hint about `exclude` still mean missing permission only. |
+| A symbolic link that takes the place of a file between its check and its opening fails `Source escapes project or is a symlink: <path>`. | The TypeScript Argus refused it too, with a raw `ELOOP`. |
+| A verdict that names a pipe as evidence is dropped at once. | The TypeScript Argus opened the pipe and waited until something wrote to it. |
+| A file whose name is not UTF-8 is listed with U+FFFD in the place of the invalid bytes, and fails by that name when the configuration selects it. | Blood strings are always valid UTF-8. The file is not passed over in silence, and one that nothing selects does no harm. |
+| Names that differ in a letter outside the Latin alphabets of Europe, or in a symbol outside ASCII such as an emoji, are sorted by the code of that character, after all others. | `localeCompare` uses the Unicode collation tables, which Blood does not have. ASCII and the accented letters of Europe sort as before, whatever the language of the machine. The order decides where a file stands in a list and in the context of a question, so a question whose context holds two such files can be asked once more instead of being answered from the cache. |
+| A few patterns in which `**` touches a group, such as `{**}**/**/` or `*{**/}`, decide some paths differently from `Bun.Glob`. | `Bun.Glob` treats such patterns in ways that follow from its implementation and from no rule. In 2.4 million random pairs of a pattern and a path 90 differed, and every one was of this kind; ordinary groups such as `{src,test}/**/*.ts` do not. |
+| When several git commands of a snapshot fail, the first in a fixed order is reported. | The TypeScript Argus reported whichever ended first. |
+| When the temporary directory of the diffs cannot be made, filled or removed, the failure names it: `Cannot create a temporary directory in <path>`, `Cannot collect changes: <path> could not be copied for its diff`, `Cannot collect changes: <path> could not be removed`. | Raw Node errors escaped. |
+
+## Verification
+
+| Change | Reason |
+| --- | --- |
+| A submission whose rationale is missing or no text is refused with `rationale must be a string`. | The validation library of the TypeScript Argus ended in a `TypeError` of its own there. |
+
 ## Syntax
 
 | Change | Reason |

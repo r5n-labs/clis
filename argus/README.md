@@ -4,7 +4,15 @@ This directory holds Argus written in Blood: one native executable with no runti
 
 ## Status
 
-The port lands one slice at a time. So far it holds the configuration (discovery, loading, validation, presets, models and edits) and the review state (fingerprints, state files, the evaluation cache and its journals, the `run.lock` protocol and run reports), and the syntax engine: tree-sitter with the TypeScript, TSX, GDScript and Godot resource grammars, compiled in from [`native/`](native/README.md). The executable answers only `argus --version`; the command line arrives with a later slice.
+The port lands one slice at a time. So far it holds:
+
+- the configuration: discovery, loading, validation, presets, models and edits;
+- the review state: fingerprints, state files, the evaluation cache and its journals, the `run.lock` protocol and run reports;
+- the syntax engine: tree-sitter with the TypeScript, TSX, GDScript and Godot resource grammars, compiled in from [`native/`](native/README.md);
+- the files of a project: glob patterns, the walk, reading and hashing files, and with a base revision the git snapshot, the files of the base commit and the diffs;
+- reading verdicts: submissions, the verdict template and saved verdicts.
+
+The executable answers only `argus --version`; the command line arrives with a later slice.
 
 Both versions read and write the same `.argus/` files, and each refuses to run while the other holds the cache lock. Every deliberate difference from the TypeScript Argus is listed in [docs/changes-from-ts.md](docs/changes-from-ts.md).
 
@@ -15,7 +23,7 @@ Argus needs the Blood toolchain pinned in the repository's `workspace.blood` and
 ```sh
 ~/.blood/bin/blood pkg fetch       # once per checkout
 sh argus/scripts/test.sh           # build .build/argus and run every test
-sh argus/scripts/test.sh -k state: # one area: config:, state: or syntax:
+sh argus/scripts/test.sh -k state: # one area: config:, state:, syntax:, project:, git: or verification:
 ```
 
 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) holds the licences of the code that is compiled in.
