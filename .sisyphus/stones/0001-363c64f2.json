@@ -1,0 +1,20 @@
+{
+  "commits": [
+    {
+      "body": "Rewrite hydra, the self-hosted runner manager, in Blood at the repository\nroot, retire the TypeScript packages/hydra and declare the Blood version as a\nrelease unit, as #212 and #245 did for sisyphus. The next release publishes\n@r5n/hydra as a small launcher with one binary package each for macOS arm64,\nLinux x64 and Linux arm64.\n\nCommands, tags, messages and JSON documents stay the same, and a home that\nhydra 2 created keeps working. hydra/docs/changes-from-ts.md lists every\ndeliberate difference. A runner archive is now unpacked only when it has the\nSHA-256 that GitHub lists for it, and Linux arm64 gets the arm64 runner.\n\nBREAKING CHANGE: Intel Macs and musl-based Linux such as Alpine have no native binary and stay on @r5n/hydra 2. An installed service has to be renewed once with \"hydra service install\"; until then dist/cli.js keeps it running. A GitHub App login needs openssl and curl on PATH, and text output has no colours.",
+      "hash": "0ba1bc8",
+      "message": "rewrite hydra in Blood and release it as native binaries (#246)",
+      "packages": [
+        "@r5n/hydra"
+      ],
+      "scope": "hydra",
+      "subject": "feat(hydra)!: rewrite hydra in Blood and release it as native binaries (#246)",
+      "type": "feat"
+    }
+  ],
+  "id": "0001-363c64f2",
+  "major": [
+    "@r5n/hydra"
+  ],
+  "message": "Breaking changes"
+}
