@@ -49,10 +49,11 @@ priv const PLACE_SAMPLES: [str; 34] = [
 ]
 
 /// Lines that stand before the last line of a key, one text for each. `<end>` is that line.
-priv const KEY_EDGES: [str; 29] = [
+priv const KEY_EDGES: [str; 35] = [
     "aaaaaaaaaaaaaaaa\naaaaaaaaaaaaaaaa\n<end>", "aaaaaaaaaaaaaaa\naaaaaaaaaaaaaaa\n<end>", "aaaaaaaaaaaaaaaa\nshort\n<end>", "words here\nshort\n<end>", "two words\n<end>",
     "=Ab12\n<end>", "aaaaaaaaaaaaaaaa==\n==\n<end>", "a b <end>", "a b c <end>", "a b aaaaaaaaaaaaaaaa <end>", "x: a <end>", "x: aaaaaaaaaaaaaaaa <end>", "x: aaaaaaaaaaaaaaa <end>", "x:aaaaaaaaaaaaaaaa b <end>", "a b\\n<end>", "ab\\r\\n<end>", "ab\\t<end>",
     "log 1.5 aaaaaaaaaaaaaaaa\nlog 2 <end>", "log 1,5 aaaaaaaaaaaaaaaa\nlog 2 <end>", "log 1:5 aaaaaaaaaaaaaaaa\nlog 2 <end>", "log 1;5 aaaaaaaaaaaaaaaa\nlog 2 <end>", "log  1  aaaaaaaaaaaaaaaa\nlog 2 <end>", "log aaaaaaaaaaaaaaaa\nblog <end>",
+    "log 1.5: aaaaaaaaaaaaaaaa\nlog 2: <end>", "log 1,5: aaaaaaaaaaaaaaaa\nlog 2: <end>", "log 1:5: aaaaaaaaaaaaaaaa\nlog 2: <end>", "log 1;5: aaaaaaaaaaaaaaaa\nlog 2: <end>", "log  1:  aaaaaaaaaaaaaaaa\nlog 2: <end>", "log 1.: aaaaaaaaaaaaaaaa\nlog 2: <end>",
     "aaaaaaaaaaaaaaaa  \n<end>", "<end> aaaaaaaaaaaaaaaa <end>", "<end> a <end> b", "x <begin> a\nb", "<begin>\na\n<end> b <begin>", "-<begin>\na\n<end>-",
 ]
 

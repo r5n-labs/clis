@@ -9,6 +9,7 @@
 [] | cited - copies - echoes - | - | "x aaaaaa bbbbbb cccccc dddddd eeeeee ffffff gggggg y" | -
 [] | cited - copies - echoes local:111111111111:text/-[text/-@0-36] | - | "<local text> ας ασα i̇x ßy ⱥz" | -
 [] | cited local:0123456789ab-10@0-12,local:0123456789ab-2@13-27,local:0123456789ab-10@28-43,local:0123456789ab-10@44-56,local:0123456789ab-10@59-71,local:0123456789ab-2@73-93,local:abc@94-97 copies - echoes - | local:0123456789ab-10,local:0123456789ab-2,local:abc | "<local id> <local id> <local id> <local id>-3 <local id>- <local id> <local id>" | -
+[] | cited local:0123456789ab@0-12,local:0123456789ab-2@13-27,local:0123456789ab@28-40 copies - echoes - | local:0123456789ab,local:0123456789ab-2 | "<local id> <local id> <local id>-3" | -
 [] | cited local:0123456789ab@1-19,local:0123456789ab-2@21-41 copies - echoes - | local:0123456789ab,local:0123456789ab-2 | "X<local id>c <local id>X local:0123456789a" | -
 [] | cited local:aaaaaaaaaaaa@14-26,local:aaaaaaaaaaaa@28-40 copies - echoes - | local:aaaaaaaaaaaa | "aaaaaaaaaaaaa <local id> g<local id>g" | -
 [] | cited local:ababababab@0-12,local:ababababab@14-26,local:ababababab@43-58 copies - echoes - | local:ababababab | "<local id> x<local id> ababababab🦊1 <local id>a" | -
@@ -22,6 +23,9 @@
 [] | cited - copies - echoes local:abcdefabcdef:words/-[words/-@7-50,words/-@11-57,words/-@15-62] | - | "Always <local text>." | -
 ["host db7.lan"] | cited local:bbbbbbbbbbbb@16-34 copies - echoes build:token/host[token/host@4-11] local:aaaaaaaaaaaa:token/host[token/host@4-11] local:bbbbbbbbbbbb:token/host[token/host@4-11] | local:bbbbbbbbbbbb | "see <local text> and <local id>" | cited local:bbbbbbbbbbbb@16-34 copies - echoes -
 ["email x@nas.lan","host nas.lan"] | cited - copies local:2 echoes local:1:token/host[token/host@2-9] local:2:token/email[token/email@0-9,token/host@2-9] | - | "<local text>" | cited - copies local:2 echoes local:2:token/email[token/email@0-9]
+["host a-b.lan","host a.b.lan"] | cited - copies - echoes local:1:token/host[token/host@4-11] local:2:token/host[token/host@16-23] | - | "see <local text> and <local text>" | cited - copies - echoes local:2:token/host[token/host@16-23]
+[] | cited local:0123456789ab@8-26 copies - echoes local:555555555555:text/-[text/-@4-38] | local:0123456789ab | "Now <local text>." | -
+[] | cited local:0123456789ab-10@0-12,local:0123456789ab-2@12-32,local:0123456789ab-10@32-53 copies - echoes - | local:0123456789ab-10,local:0123456789ab-2 | "<local id><local id><local id>" | -
 ["url https://db7.lan/x","url db7.lan/x","host db7.lan","host 555555555555db7.lan"] | cited local:555555555555@1-19,local:555555555555@48-66 copies - echoes local:555555555555:token/url[token/url@20-37,token/url@28-37,token/url@38-47,token/host@28-35,token/host@38-45] | local:555555555555 | "0<local id> <local text> <local text> <local id>db7.lan" | -
 ["email a@nas.lan","url nas.lan/abc","host nas.lan"] | cited - copies - echoes local:555555555555:token/email[token/email@0-9,token/email@14-23,token/url@2-13,token/url@24-35,token/host@2-9,token/host@16-23,token/host@24-31] | - | "<local text> <local text> <local text>" | -
 ["host db7.lan"] | cited - copies - echoes local:555555555555:token/host[token/host@14-21] | - | "é é🦊 A <local text> 🦊" | -
