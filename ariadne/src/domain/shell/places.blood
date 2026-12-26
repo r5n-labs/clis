@@ -62,7 +62,6 @@ priv fn shell_plain_names(text: str) -> str {
             out.push(text[from..at + 1])
             out.push(text[at + 2..end])
             from = end + 1
-            at = end
         }
         at = shell_find(text, at + 1, '$')
     }
