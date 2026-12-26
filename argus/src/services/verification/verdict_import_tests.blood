@@ -127,3 +127,16 @@ test "snapshot: verdict templates are made once, kept, and listed newest first" 
         close_recording(r)?
     }
 }
+
+test "snapshot: a file that somebody else made first is kept" {
+    provide { std.sys.Host, FileMode.Live } {
+        let t = std.r#test.TempDir.with_prefix("argus-first")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let path = std.path.join(t.path(), "template.json")
+        assert create_private_file(path, "first", fault("Cannot create", ""))?
+        assert !create_private_file(path, "second", fault("Cannot create", ""))?
+        assert std.sys.Fs.read_text(path)? == "first"
+        let below = refused(try create_private_file(std.path.join(path, "x"), "", fault("Cannot create", "")))
+        assert below.message == "Cannot create" && below.causes.len() == 1
+    }
+}
