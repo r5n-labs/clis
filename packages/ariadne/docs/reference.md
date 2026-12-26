@@ -4,7 +4,7 @@
 
 Every command runs inside a git working tree and finds the repository root itself. Commands other than `install`, `uninstall`, `doctor`, `update` and `hook` need `.ari/` (run `ari install` first). `ari doctor`, `ari update`, `ari install --scope user` and `ari uninstall --scope user` also work outside a repository.
 
-`ari --help` lists `next`, `task`, `check`, `done` and `approve` first, then the other commands under "More commands". `hook` and `scope`, which agents and git hooks call, are internal: `ari help --all` lists them, and `ari --help --json` gives every command with its `tier` (`primary`, `advanced` or `internal`).
+`ari --help` lists `next`, `task`, `check`, `done`, `approve` and `propose` first, then the other commands under "More commands". `hook` and `scope`, which agents and git hooks call, are internal: `ari help --all` lists them, and `ari --help --json` gives every command with its `tier` (`primary`, `advanced` or `internal`).
 
 ## Global options and exit codes
 
@@ -502,7 +502,7 @@ The result has no `sleep` key: `ari done` writes no knowledge file and no sleep 
 
 ### `ari approve [<id>] [--answer <text> | --contract --reason <text> [--onto <ref>] | --config [--yes | --revoke]]` (JSON)
 
-The command for every decision that only a person makes. Agent hooks refuse it in every mode. The other people-only commands are `ari memory --restore` and [`ari install --signing`](#requiring-signed-decisions---signing), which chooses whose signatures CI trusts; agent hooks refuse them too. `--config` takes no id and every other mode needs one; `--answer` and `--contract` conflict; `--contract` needs `--reason`, and `--reason` and `--onto` need `--contract`; `--yes` and `--revoke` need `--config` and conflict with each other. Any other combination is a usage error (exit 2) whose hint shows the right form.
+The command for every decision that only a person makes. Agent hooks refuse it in every mode. The other people-only commands are `ari memory --restore` and [`ari install --signing`](#requiring-signed-decisions---signing), which chooses whose signatures CI trusts; agent hooks refuse them too. Without an id and without `--answer`, `--contract` or `--config` it lists the decisions that wait for a person ([below](#the-approvals-inbox)). `--config` takes no id and every other mode needs one; `--answer` and `--contract` conflict; `--contract` needs `--reason`, and `--reason` and `--onto` need `--contract`; `--yes` and `--revoke` need `--config` and conflict with each other. Any other combination is a usage error (exit 2) whose hint shows the right form.
 
 **A person confirms the decision.** `ari approve <id>`, `--answer`, `--contract` and `--config --revoke` record a decision, or forget the trust record, only after a person confirms it with a security key, with Touch ID or with one key at a terminal:
 
@@ -577,6 +577,52 @@ On a done task `--contract` accepts a change of the contract's `checks`, `invari
 ```
 
 `ari approve --config [--yes | --revoke]` shows, grants or revokes the [trust](#trust) in the commands that `.ari/` starts; a person confirms a revoke as above, and the other two forms ask for no such confirmation. It is never signed.
+
+#### The approvals inbox
+
+`ari approve` with no id and none of `--answer`, `--contract` and `--config` lists every decision that waits for a person, across all worktrees of the repository, and exits 0. It needs no terminal, reads nothing from stdin, asks nothing and records nothing: no task record, trust record, knowledge entry or file under the git directory's `ari/` state changes (hashing a waiting stage's working tree may add loose objects to git's object store, as `ari check` does). Inside an unattended run it fails with `InsideRun`, like every mode. The items, in this order:
+
+- `config`: the commands that `.ari/` starts are `untrusted` or `changed` in some worktree ([Trust](#trust)); one item per hash of commands, first, with the commands and the worktrees that use them. None while `ARI_TRUST_CONFIG=1`.
+- `contract`: an active or blocked task whose contract text or gates differ from the frozen hashes, or a done task whose contract text was edited; it needs a reason (`needs: "reason"`).
+- `answer`: a blocked task; its question, and whether `ari run` asked it; it needs an answer (`needs: "answer"`).
+- `stage`: an active task whose stage waits for a person, with the git `user.name` of its worktree that would approve it; when the task also has a contract item, the line `accept the changed contract first: an approval needs the frozen contract and gates`.
+
+The tasks follow in id order, each with its contract, answer and stage items. Each task is listed once, from the worktree that holds it: the first worktree, in the order of `git worktree list`, whose active pointer names it while its copy of the record there is active or blocked or cannot be read; otherwise the first active or blocked copy; otherwise a done copy whose contract was edited; otherwise, for a task with a [proposal](#ari-propose-id---answer-text----contract---reason-text---onto-ref----withdraw-json), its first copy. A task held by a worktree where its record cannot be read is not listed, and stderr says `Task "<id>" is held by the worktree at <path>, where it cannot be read`. Worktrees without `.ari/` and ari's own temporary worktrees (`ari-base-*`, and any worktree whose git common directory is not this repository's) are skipped; a worktree whose configuration, packs or tasks cannot be read is skipped with `Skipped the worktree at <path>: <message>` on stderr, and an active or blocked task whose contract cannot be parsed with `Task "<id>" in <path> cannot be listed: <problem>`.
+
+Every item that can be decided has a `code`: 8 characters of Crockford base32 (`0-9` and `A-Z` without `I`, `L`, `O` and `U`), the first 40 bits of the SHA-256 of a canonical view of the item: its kind, task, stage, the real path of the worktree that holds it, the approver, the record's status, stage, question and the time of its last `blocked` event, what the decision would hold (as the confirmation above takes it: the contract text, the stage's artifacts and the working tree, or the gates, locked files and scoped tests) and, for `config`, the hash of the commands. The same state gives the same code wherever the inbox is listed from, and a change to any of these gives a new one; the code binds what was shown, and is no cryptographic proof. An item whose decision the task's status rules out, a done task whose contract changed in more than its checks, invariants and criteria, and an item whose approver has no git `user.name`, or whose files cannot be read is listed with `acceptable: false`, the refusal in `reason` and no code.
+
+```json
+{ "items": [{ "code": "7KQ2MXHD", "kind": "answer", "task": "add-profile-inheritance", "stage": "design", "worktree": "/path/to/repo", "source": "state", "acceptable": true, "needs": "answer", "reason": null, "lines": ["question: Should child profiles inherit secrets?"], "proposal": null }] }
+```
+
+An item without a proposal has `source: "state"` and `proposal: null`: it comes from the records and the trust state. A contract or answer item that an agent's [proposal](#ari-propose-id---answer-text----contract---reason-text---onto-ref----withdraw-json) backs has `source: "proposal"`, `needs: null` and `proposal: { "author", "proposedAt" }`, and its lines add `answer: <text>`, or `reason: <text>` and, with `--onto`, `move the base to the merge base of HEAD and <ref>`, then `proposed by <author> at <time>`. A contract proposal makes a contract item also when the contract did not change. Its code also covers the SHA-256 of the proposed text and the `--onto` ref with its merge base, so a new text or ref gives a new code. A proposal whose basis no longer matches the holder's record, because an event was added to its history since, is listed as stale: `acceptable: false`, no code and the reason `the proposal is stale: the task changed after <author> proposed it at <time>; propose again or withdraw it`. A proposal file that cannot be read, is not a regular file, is larger than 65536 bytes, has another `v`, an unknown key or a name that does not match its task and kind is skipped with `Skipped the proposal file <path>: <reason>` on stderr, and a proposals directory that cannot be read with `Skipped the proposals in <path>: <reason>`; a proposal for a task that no worktree holds is ignored. The listing never writes, removes or rewrites a proposal. The text lists `Nothing waits for a person.`, or a heading such as `2 decisions wait for a person:` (`, 1 cannot be decided as it is` when some are refused) and each item as `<code> <kind> <task> at stage <stage> in <worktree>` (`--------` for an item without a code, `commands` for a config item), its lines, what it needs and, for a refused item, `refused: <reason>`; control and format characters appear as `\uXXXX` escapes, and JSON keeps the raw text. Recording an item still takes the matching mode above.
+
+### `ari propose <id> [--answer <text> | --contract --reason <text> [--onto <ref>] | --withdraw]` (JSON)
+
+The command for agents: it files the text of a decision that only a person makes as a proposal, which the [approvals inbox](#the-approvals-inbox) shows. A proposal is untrusted input and records nothing: no task record, knowledge entry or trust state changes, `ari verify` and the records never read it, and the person still decides.
+
+- `--answer <text>`: proposes the answer to a blocked task's question.
+- `--contract --reason <text> [--onto <ref>]`: proposes accepting the task's changed contract, or moving its base to the merge base of `HEAD` and `<ref>`.
+- `--withdraw`: removes every proposal of the task and prints `{ "task", "withdrawn": ["answer", "contract"] }` with the kinds that it removed.
+
+Exactly one mode and an id are required. No mode, two modes, a missing id, an empty `--answer` or `--reason`, `--reason` or `--onto` without `--contract`, `--contract` without `--reason` and an empty `--onto` are usage errors (exit 2). Before it writes, it takes the task from the worktree that holds it, as the inbox does (`Task "<id>" does not exist in any worktree` otherwise, or, when a worktree or task could not be read, `Task "<id>" was not found in any worktree that ari could read` after the inbox's warnings on stderr), and checks the proposal as early feedback, with the rules that the recording applies again later:
+
+| Refusal | `_tag` |
+| --- | --- |
+| The task's status rules out the decision: an answer for a task that is not blocked, `--onto` for a task that is not active or blocked, or for a done task a contract that did not change or changed in more than its checks, invariants and criteria; the message is that rule's | `ProposalNotApplicable` |
+| An answer longer than `knowledge.maxEntryBytes` (unless `ari run` asked the question), a reason longer than 4096 bytes, in UTF-8 bytes, or a proposal file that would be larger than the 65536 bytes that the inbox reads | `ProposalTooLong` |
+| The text repeats local knowledge or holds a secret or personal data ([Secrets and personal data](#secrets-and-personal-data)) | `LocalCopyRefused`, `PrivateDataRefused` |
+| `--onto` names no commit in the holder worktree | `Exit` |
+
+A proposal is stored as `<git-common-dir>/ari/proposals/<task>.<kind>.json` (`kind` is `answer` or `contract`), shared by every worktree and outside the working tree, written atomically with mode `0600` under the lock `<git-common-dir>/ari/locks/proposals.lock`. Proposing the same kind again replaces it. The file has closed keys:
+
+```json
+{ "v": 1, "task": "add-profile-inheritance", "kind": "contract", "worktree": "/path/to/repo", "author": "agent", "reason": "The loader needs a second file", "onto": "main", "basis": { "historyLength": 7, "lastEventAt": "2026-12-22T10:00:00.000Z" }, "proposedAt": "2026-12-22T10:05:00.000Z" }
+```
+
+An answer proposal holds `answer` instead of `reason` and `onto`. `author` is `run` while `ARI_RUN` is set (`ari propose` is allowed inside an unattended run) and `agent` otherwise; it is shown for information and proves nothing. `basis` is the length of the record's history and the time of its last event when the proposal was made; once either changes the inbox lists the proposal as stale. A proposal stays until it is withdrawn or proposed again; a proposal of a task that went done is listed as refused or stale.
+
+It prints `{ "task", "kind", "worktree", "code" }`, where `code` is the inbox code of the item that the proposal makes (`null` when the item cannot be decided as it is), and the text `Proposed an answer for "<id>" (code <code>); a person sees it with 'ari approve'`.
 
 ### Signed decisions
 

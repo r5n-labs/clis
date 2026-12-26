@@ -187,6 +187,7 @@ describe("what cannot change the choice", () => {
 
   test("no test starts a recording approve through the plain entry, which would show a real dialog", async () => {
     for (const argv of [
+      ["approve"],
       ["approve", "x"],
       ["approve", "x", "--answer", "y"],
       ["approve", "x", "--contract", "--reason", "y"],

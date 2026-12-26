@@ -7,11 +7,12 @@ import { trustKey } from "../services/trust/record";
 import { amendTask, approveStage, resolveTask } from "../services/workflow";
 import { holderOf } from "../services/worktrees";
 import { confirmRevoke, confirmTaskDecision, type DecisionPlace } from "./approve-confirm";
+import { listInbox } from "./approve-inbox";
 import { recordedText } from "./approve-screen";
 import { projectRoot, requireOutsideRun } from "./shared";
 import { renderRevoke, revokeTrust, showOrGrantTrust } from "./trust-mode";
 
-type ApproveMode = "stage" | "answer" | "contract" | "config";
+type ApproveMode = "inbox" | "stage" | "answer" | "contract" | "config";
 type ApproveFlags = {
   answer?: string;
   config: boolean;
@@ -56,8 +57,10 @@ export const approve = defineCommand({
       type: "boolean",
     },
   }),
-  description: "Record a person's decision: approve a stage, answer a blocked task, accept a contract, trust commands",
+  description:
+    "List the decisions that wait for a person, or record one: approve a stage, answer a blocked task, accept a contract, trust commands",
   examples: [
+    "ari approve",
     "ari approve add-profile-inheritance",
     'ari approve add-profile-inheritance --answer "No; secrets stay per profile"',
     'ari approve add-profile-inheritance --contract --reason "Widen scope to the loader"',
@@ -67,13 +70,19 @@ export const approve = defineCommand({
   ],
   json: true,
   name: "approve",
-  positionals: positionals({ id: { description: "Task id (not with --config)" } }),
+  positionals: positionals({
+    id: { description: "Task id (not with --config); without one and without a mode, list what waits for a person" },
+  }),
   run: async (ctx) => {
     requireOutsideRun("ari approve");
     const flags: ApproveFlags = ctx.args;
     const { id } = ctx.positionals;
     const mode = approveMode(flags, id);
     const here = await projectRoot();
+    if (mode === "inbox") {
+      await listInbox(ctx.output, here);
+      return undefined;
+    }
     const target = id ?? "";
     const root = mode === "config" ? here : await holderOf(here, target);
     const place: DecisionPlace = { here, root };
@@ -178,6 +187,7 @@ function approveMode(flags: ApproveFlags, id: string | undefined): ApproveMode {
     if (flags.yes && flags.revoke) throw new UsageError("--yes and --revoke conflict", `Run '${CONFIG_FORM}'`);
     return "config";
   }
+  if (id === undefined && flags.answer === undefined && !flags.contract) return "inbox";
   const form = flags.answer !== undefined ? ANSWER_FORM : flags.contract ? CONTRACT_FORM : STAGE_FORM;
   if (id === undefined) throw new UsageError("ari approve needs a task id", `Run '${form}', or '${CONFIG_FORM}'`);
   if (flags.answer !== undefined) {

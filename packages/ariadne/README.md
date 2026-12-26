@@ -92,6 +92,10 @@ After a failed `ari done` the task keeps its attempt; when the attempt budget (3
 
 `ari approve` is the command for every decision that only a person makes: a stage approval, an answer to a blocked task (`--answer`), an accepted contract change (`--contract --reason`) and trust in the commands that `.ari/` starts (`--config`). Agents never run it, and their hooks refuse it. A done task stays done, but when one of its checks pins something that later work legitimately changed, a person can accept a change of its checks, invariants and criteria with `--contract --reason`; any other change needs a follow-up task, and `ari verify` re-runs the accepted checks.
 
+Run without an id or mode, `ari approve` is the approvals inbox: it lists every decision that waits for you across all worktrees of the repository (untrusted commands, changed contracts, blocked questions and stages that wait for an approval), each with a short code that binds what you would decide, and it writes nothing and needs no terminal.
+
+Agents write the texts of these decisions with `ari propose`: `ari propose <id> --answer <text>` for a blocked question, `ari propose <id> --contract --reason <text> [--onto <ref>]` for a changed contract, and `ari propose <id> --withdraw` to take them back. A proposal records nothing; it waits in the git directory, shared by every worktree, and the inbox shows its text with a code that changes with every change to the text. It is untrusted: `ari verify` never reads it, a proposal of a task that changed since is listed as stale, and you still decide. [The reference](docs/reference.md#ari-propose-id---answer-text----contract---reason-text---onto-ref----withdraw-json) has the details.
+
 Every mode but `--config` and `--config --yes` asks you to confirm before it records anything. It shows on stderr what it is about to record (the decision, the task's title and id, and the text of the question, answer or reason), then takes the strongest confirmation that this machine offers:
 
 - **A security key**, when your global git config signs with an `sk-` key: touch it once.

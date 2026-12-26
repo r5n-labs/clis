@@ -163,7 +163,6 @@ describe("ari approve", () => {
   });
 
   test.each([
-    ["no id and no mode", ["approve"], "ari approve needs a task id"],
     [
       "--answer and --contract",
       ["approve", "x", "--answer", "A", "--contract"],
@@ -179,6 +178,7 @@ describe("ari approve", () => {
     ["--yes with --revoke", ["approve", "--config", "--yes", "--revoke"], "--yes and --revoke conflict"],
     ["an empty answer", ["approve", "x", "--answer", " "], "--answer needs a non-empty text"],
     ["a missing id for --answer", ["approve", "--answer", "A"], "ari approve needs a task id"],
+    ["a missing id for --contract", ["approve", "--contract", "--reason", "Why"], "ari approve needs a task id"],
   ])("%s is a usage error with a hint", async (_name, args, message) => {
     expect((await usageError(args)).message).toContain(message);
   });
