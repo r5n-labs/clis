@@ -33,7 +33,7 @@ const COLOUR = new RegExp(`${String.fromCharCode(27)}\\[[0-9;?]*[A-Za-z]`, "g");
 const FRAMED = /^[│◇●▲■◆└] {2}/;
 const FRAME_ONLY = /^[│└\s]*$/;
 const ERRNO_CAUSE = /E[A-Z]+: [^,"]+, \w+(?: '[^']*')?(?: -> '[^']*')?/g;
-const PARSER_CAUSE = /JSON Parse error: (?:[^"\n\\]|\\.)*/g;
+const PARSER_CAUSE = /(?<=caused by:[^"\n]*)JSON Parse error: .*|JSON Parse error: (?:[^"\n\\]|\\.)*/g;
 const VERSION: string = JSON.parse(readFileSync(join(checkout, "packages/argus/package.json"), "utf8")).version;
 
 const keptByBun = (args: string[]) => (args[0] === END_OF_OPTIONS ? [END_OF_OPTIONS, ...args] : args);

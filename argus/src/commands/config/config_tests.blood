@@ -96,6 +96,7 @@ test "command: argus config set saves what TypeScript saves and refuses what it 
         ] { steps.append_cloned(configures(["set", pair.0, pair.1])) }
         steps.append_cloned([puts(".argus/config.json", "{\"$$schema\":\"./schema.json\",\"version\":1,\"root\":\"..\",\"extra\":{\"b\":1,\"a\":[2]},\"questions\":{}}")])
         steps.append_cloned(configures(["set", "maxQuestions", "9"]))
+        steps.append_cloned([removes(".argus/config.json"), runs(["init"])])
         let cases: Vec<Vec<str>> = []
         for pair in [
             ("maxQuestions", "0"), ("maxQuestions", "-1"), ("maxQuestions", "1.5"), ("maxQuestions", "NaN"), ("maxQuestions", "zero"), ("maxQuestions", ""), ("maxQuestions", " "), ("maxQuestions", "9007199254740992"), ("maxQuestions", "1e400"), ("maxQuestions", "1_000"), ("maxRequestBytes", "x"), ("maxRequestBytes", "0"),
