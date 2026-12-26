@@ -25,8 +25,10 @@ cat "$HOME/answers/$place"
 "#
 
 /// Starts `.build/signal-runner` through `/bin/sh -c <script>`, which finds its command in `$$@`, in
-/// the directory `home` with a curl that waits.
-priv fn started_run(home: str, count: str, width: u64, script: str) -> std.sys.IoChild needs { std.sys.Fs, FileMode, std.sys.Env, std.sys.Process, Child } fails { std.sys.IoError, clikit.Fault } {
+/// the directory `home` with a curl that waits. Under `nohup`, or in the background of a script, the
+/// tests inherit signals that are ignored, which argus respects; it starts here without them.
+priv fn started_run(home: str, count: str, width: u64, script: str) -> std.sys.IoChild needs { std.sys.Fs, FileMode, std.sys.Env, std.sys.Process, std.sys.ProcSys, Child } fails { std.sys.IoError, clikit.Fault } {
+    for number in [std.os.SIGHUP, std.os.SIGQUIT] { let _ = std.sys.ProcSys.signal(number, std.os.SIG_DFL) }
     for name in ["running", "answers", "ended", "tmp"] { std.sys.Fs.make_dir_all(std.path.join(home, name))? }
     let curl = std.path.join(home, "bin/curl")
     put(curl, WAITING_CURL)?
@@ -76,7 +78,7 @@ priv fn await_no_requests(home: str) needs { std.sys.Fs, std.sys.Process, std.sy
 }
 
 /// Does `steps` with a run of `count` requests, `width` at a time, and gives how the run ended.
-priv fn run_with_steps(home: str, count: str, width: u64, script: str, steps: std.sys.IoChild -> Result<(), std.sys.IoError>) -> str needs { std.sys.Fs, FileMode, std.sys.Env, std.sys.Process, Child } fails { std.sys.IoError, clikit.Fault } {
+priv fn run_with_steps(home: str, count: str, width: u64, script: str, steps: std.sys.IoChild -> Result<(), std.sys.IoError>) -> str needs { std.sys.Fs, FileMode, std.sys.Env, std.sys.Process, std.sys.ProcSys, Child } fails { std.sys.IoError, clikit.Fault } {
     let child = started_run(home, count, width, script)?
     if steps(child) is .Err(e) {
         std.sys.IoChild.abort(move child)
@@ -86,7 +88,7 @@ priv fn run_with_steps(home: str, count: str, width: u64, script: str, steps: st
 }
 
 test "signals: a signal ends the run, its requests and its lock, and says nothing" {
-    provide { std.sys.Host, FileMode.Live, Child.Live } {
+    provide { std.sys.Host, std.sys.ProcSys, FileMode.Live, Child.Live } {
         for number in [std.os.SIGINT, std.os.SIGTERM, std.os.SIGHUP, std.os.SIGQUIT] {
             let dir = std.r#test.TempDir.with_prefix("argus-signals-")?
             defer dir.close()?
@@ -112,7 +114,7 @@ test "signals: a signal ends the run, its requests and its lock, and says nothin
 }
 
 test "signals: answers that have arrived are saved before a signal ends the run" {
-    provide { std.sys.Host, FileMode.Live, Child.Live } {
+    provide { std.sys.Host, std.sys.ProcSys, FileMode.Live, Child.Live } {
         let dir = std.r#test.TempDir.with_prefix("argus-signals-")?
         defer dir.close()?
         let home = dir.path().clone()
@@ -135,7 +137,7 @@ test "signals: answers that have arrived are saved before a signal ends the run"
 }
 
 test "signals: a process that only holds the lock releases it, unless it is another's by then" {
-    provide { std.sys.Host, FileMode.Live, Child.Live } {
+    provide { std.sys.Host, std.sys.ProcSys, FileMode.Live, Child.Live } {
         for theirs in [false, true] {
             let dir = std.r#test.TempDir.with_prefix("argus-signals-")?
             defer dir.close()?
@@ -165,7 +167,7 @@ priv fn whole_owner(lock: str) -> str needs { std.sys.Fs, std.sys.Clock } fails 
 }
 
 test "signals: a run that ignores the end of its terminal goes on without it" {
-    provide { std.sys.Host, FileMode.Live, Child.Live } {
+    provide { std.sys.Host, std.sys.ProcSys, FileMode.Live, Child.Live } {
         let dir = std.r#test.TempDir.with_prefix("argus-signals-")?
         defer dir.close()?
         let home = dir.path().clone()
@@ -184,7 +186,7 @@ test "signals: a run that ignores the end of its terminal goes on without it" {
 }
 
 test "signals: a signal that arrives while signals are held ends the process at the last release" {
-    provide { std.sys.Host, FileMode.Live, Child.Live } {
+    provide { std.sys.Host, std.sys.ProcSys, FileMode.Live, Child.Live } {
         let dir = std.r#test.TempDir.with_prefix("argus-signals-")?
         defer dir.close()?
         let home = dir.path().clone()

@@ -16,7 +16,7 @@ pub fn run_until_signal(args: [str]) -> u8 needs { ModelWire, EndSignals, std.sy
     let width: u64 = std.num.parse_u64(args[2]) ?? 1
     let ran = if args[1] == "held" { try held_run(args[0]) } else { try locked_run(args[0], count, width) }
     if ran is .Err(f) {
-        std.sys.Stdio.eprintln("${f.message}: ${f.hint}")
+        std.sys.Stdio.eprintln("${f.message}: ${std.text.join(f.causes, "; ")}")
         return 1
     }
     0
