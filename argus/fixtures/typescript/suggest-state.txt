@@ -96,6 +96,12 @@ Suggested:
   argus report create                   Answers are cached but no snapshot exists
 
 ? .
+[{"command":"argus run","reason":"1 checks were still pending after the last run; argus run needs TYPESAFE_API_KEY"},{"command":"argus report create","reason":"Answers are cached but no snapshot exists"}]
+Suggested:
+  argus run            1 checks were still pending after the last run; argus run needs TYPESAFE_API_KEY
+  argus report create  Answers are cached but no snapshot exists
+
+? .
 [{"command":"argus run","reason":"3 checks were still pending after the last run; argus run needs TYPESAFE_API_KEY"},{"command":"argus config set maxRequestBytes <n>","reason":"4 checks were blocked by the request limit; raise it or narrow contextFiles"},{"command":"argus report create","reason":"Answers are cached but no snapshot exists"}]
 Suggested:
   argus run                             3 checks were still pending after the last run; argus run needs TYPESAFE_API_KEY

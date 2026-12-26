@@ -45,7 +45,7 @@ test "suggest: a project without answers, with an interrupted run or with a run 
             reports_run("2026-01-01T00-00-00.000Z.json", "{\"pending\":9,\"blocked\":9}"), suggests(), reports_run("2026-01-02T00-00-00.000Z.json", "{\"pending\":2,\"blocked\":0}"), suggests(), reports_run(newest, "{\"pending\":0,\"blocked\":1}"), suggests(),
             reports_run("2026-01-04.json", "{\"pending\":7}"), reports_run("latest.json", "{\"pending\":7}"), reports_run("2026-01-05T00-00-00.000Z.json.tmp", "{\"pending\":7}"), suggests(),
         ]
-        for summary in ["{\"pending\":3,\"blocked\":4}", "{\"pending\":\"3\",\"blocked\":true}", "{\"pending\":1.5,\"blocked\":-1}", "{\"pending\":1e300,\"blocked\":9007199254740991}", "{}", "null", "[]", "3"] { steps.append_cloned([reports_run(newest, summary), suggests()]) }
+        for summary in ["{\"pending\":1,\"blocked\":0}", "{\"pending\":3,\"blocked\":4}", "{\"pending\":\"3\",\"blocked\":true}", "{\"pending\":1.5,\"blocked\":-1}", "{\"pending\":1e300,\"blocked\":9007199254740991}", "{}", "null", "[]", "3"] { steps.append_cloned([reports_run(newest, summary), suggests()]) }
         steps.append_cloned([
             puts(".argus/reports/$newest", "[]"), suggests(), puts(".argus/reports/$newest", "{"), suggests(), removes(".argus/reports/$newest"), makes_dir(".argus/reports/$newest"), suggests(), removes(".argus/reports/$newest"),
             reports_run(newest, "{\"pending\":5}"), pads(".argus/reports/$newest", 2097152), suggests(), pads(".argus/reports/$newest", 2097153), suggests(),
@@ -82,8 +82,9 @@ test "suggest: saved snapshots, their open candidates and filled templates give 
         steps.append_cloned([fills_template("rejected", "x"), pads(template, 2097153), suggests(), fills_template("rejected", "x"), reports_run("2026-01-03T00-00-00.000Z.json", "{\"pending\":5,\"blocked\":1}"), suggests(), removes(index), suggests()])
         for latest in ["{\"snapshotId\":\"${SNAPSHOT_ID.upper()}\"}", "{\"snapshotId\":\"../$SNAPSHOT_ID\"}", "{\"snapshotId\":7}", "{}", "[]", "", "null"] { steps.append_cloned([puts(".argus/reviews/latest.json", latest), suggests()]) }
         steps.append_cloned([removes(".argus/reviews/latest.json"), makes_dir(".argus/reviews/latest.json"), suggests()])
-        let odd = "it's a \\\"project\\\" $$(x)"
-        steps.append_cloned([runs(["init", "--root", ".", "--config", "$odd/.argus/config.json"]), makes_dir("$odd/.argus/cache/evaluations"), puts("$odd/.argus/reviews/latest.json", "{\"snapshotId\":\"$SNAPSHOT_ID\"}"), puts("$odd/$template", "{\"version\":2,\"snapshotId\":\"$SNAPSHOT_ID\",\"verdicts\":[{\"reviewId\":\"$SNAPSHOT_ID\",\"verdict\":\"confirmed\",\"rationale\":\"r\",\"evidence\":[]}]}"), suggests_in(odd, [])])
+        for odd in ["it's a \\\"project\\\" $$(x)", "red\u{1b}[31m\ntwo\tlines"] {
+            steps.append_cloned([puts("$odd/.argus/config.json", "{\"version\":1,\"root\":\"..\",\"questions\":{}}"), makes_dir("$odd/.argus/cache/evaluations"), puts("$odd/.argus/reviews/latest.json", "{\"snapshotId\":\"$SNAPSHOT_ID\"}"), puts("$odd/$template", "{\"version\":2,\"snapshotId\":\"$SNAPSHOT_ID\",\"verdicts\":[{\"reviewId\":\"$SNAPSHOT_ID\",\"verdict\":\"confirmed\",\"rationale\":\"r\",\"evidence\":[]}]}"), suggests_in(odd, [])])
+        }
         assert_course("suggest-reviews", steps, false)?
     }
 }

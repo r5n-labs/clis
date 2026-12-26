@@ -4,9 +4,9 @@ namespace argus
 priv struct Call {
     command: CommandSpec
     words: Words
-    json: bool = false
+    json: bool
     /// Whether it asks for what the command line leaves out.
-    interactive: bool = false
+    interactive: bool
 }
 
 /// Whether the flag `name` of the call is on.

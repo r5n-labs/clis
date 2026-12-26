@@ -25,7 +25,6 @@ priv fn open_words(words: [str], options: [OptionSpec], after: [OptionSpec]) -> 
     for option in read_words(rest, after).given {
         if option.known { flags.given.push(option.clone()) }
     }
-    refuse_bad_numbers(flags, options)?
     Opening { command: if at < words.len { .Some(words[at].clone()) } else { .None }, flags, rest }
 }
 
@@ -126,7 +125,7 @@ priv fn unknown_command(word: str, path: str) -> clikit.Fault {
     clikit.usage_error("Unknown command: $word", "${did_you_mean(matches)}Run \"$shown --help\" for usage.")
 }
 
-/// What `hydra help <words>` asks for.
+/// What `argus help <words>` asks for.
 priv struct HelpRequest {
     /// Whether internal commands are to be listed.
     all: bool

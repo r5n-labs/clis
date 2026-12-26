@@ -139,14 +139,14 @@ Suggested:
   argus run                             5 checks were still pending after the last run; argus run needs TYPESAFE_API_KEY
   argus config set maxRequestBytes <n>  1 checks were blocked by the request limit; raise it or narrow contextFiles
 
-$ argus ["init","--root",".","--config","it's a \\\"project\\\" $(x)/.argus/config.json"]
-exit 0
-out:
-Created <dir>/it's a \"project\" $(x)/.argus/config.json
-Preview the requests:
-argus run --dry-run --config '<dir>/it'\''s a \"project\" $(x)/.argus/config.json'
 ? it's a \"project\" $(x)
 [{"command":"argus report verify '<dir>/it'\\''s a \\\"project\\\" $(x)/.argus/reviews/0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef.verdicts.json'","reason":"Filled verdicts are waiting to be imported"}]
 Suggested:
 argus report verify '<dir>/it'\''s a \"project\" $(x)/.argus/reviews/0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef.verdicts.json' Filled verdicts are waiting to be imported
+
+? red[31m
+two	lines
+[{"command":"argus report verify '<dir>/red\\u000atwo\\u0009lines/.argus/reviews/0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef.verdicts.json'","reason":"Filled verdicts are waiting to be imported"}]
+Suggested:
+argus report verify '<dir>/red\u000atwo\u0009lines/.argus/reviews/0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef.verdicts.json' Filled verdicts are waiting to be imported
 

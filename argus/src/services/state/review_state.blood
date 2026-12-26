@@ -77,7 +77,6 @@ priv fn newest_run_counts(directory: str) -> (u64, u64) needs { std.sys.Fs } {
     for name in names_below(directory) {
         if is_run_report_name(name) && name > newest { newest = name.clone() }
     }
-    if newest.is_empty() { return (0, 0) }
     let summary = js_members(member(js_members(small_json(std.path.join(directory, newest))), "summary") ?? .Null)
     (positive_count(member(summary, "pending")), positive_count(member(summary, "blocked")))
 }

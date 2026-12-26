@@ -1131,6 +1131,572 @@ out:
 
 err:
 --json can only be provided once
+$ argus ["run","--json=true","--bogus"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown option: --bogus",
+    "hint": "Run \"argus run --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+Unknown option: --bogus
+Run "argus run --help" for usage.
+$ argus ["run","--json=true","--bogus","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "--json can only be provided once",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+--json can only be provided once
+$ argus ["run","-j=true","--bogus"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown option: --bogus",
+    "hint": "Run \"argus run --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+Unknown option: --bogus
+Run "argus run --help" for usage.
+$ argus ["run","-j=true","--bogus","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "--json can only be provided once",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+--json can only be provided once
+$ argus ["run","-ij=true","--bogus"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown option: -i",
+    "hint": "Run \"argus run --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+Unknown option: -i
+Run "argus run --help" for usage.
+$ argus ["run","-ij=true","--bogus","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "--json can only be provided once",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+--json can only be provided once
+$ argus ["config","--json=maybe","show"]
+exit 2
+err:
+Invalid value for --json: "maybe"
+Use --json=true or --json=false
+$ argus ["config","--json=maybe","show","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "--json can only be provided once",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+--json can only be provided once
+$ argus ["config","--help=1","show"]
+exit 0
+out:
+argus config
+Print the effective configuration, or edit it from a menu in a terminal
+Usage:
+argus config <command> [options]
+argus config [options]
+Commands:
+preset    Add built-in review presets without overwriting customised questions
+question  Add a review question, or edit or remove one by ID
+set       Save one project setting
+Options:
+--config <value>  Configuration file (defaults to discovered .argus/config.json)
+-j, --json            Write one JSON document to stdout
+Examples:
+argus config
+argus config --json
+argus config set maxQuestions 16
+Exit codes:
+0  success
+1  failure
+2  usage error
+$ argus ["config","--help=1","show","--json"]
+exit 0
+out:
+{
+  "name": "config",
+  "path": "argus config",
+  "description": "Print the effective configuration, or edit it from a menu in a terminal",
+  "tier": "advanced",
+  "json": true,
+  "prompts": true,
+  "passthrough": false,
+  "positionals": [],
+  "options": [
+    {
+      "name": "config",
+      "flag": "--config",
+      "type": "string",
+      "description": "Configuration file (defaults to discovered .argus/config.json)"
+    }
+  ],
+  "examples": [
+    "argus config",
+    "argus config --json",
+    "argus config set maxQuestions 16"
+  ],
+  "commands": [
+    {
+      "name": "preset",
+      "path": "argus config preset",
+      "description": "Add built-in review presets without overwriting customised questions",
+      "tier": "primary",
+      "json": false,
+      "prompts": true,
+      "passthrough": false,
+      "positionals": [
+        {
+          "name": "names",
+          "required": false,
+          "variadic": true,
+          "description": "naming, architecture, translations, changes, comment-contradictions, contract-explanations, test-meaningfulness, test-promises or all (omit to choose in a terminal)"
+        }
+      ],
+      "options": [
+        {
+          "name": "config",
+          "flag": "--config",
+          "type": "string",
+          "description": "Configuration file (defaults to discovered .argus/config.json)"
+        }
+      ],
+      "examples": [
+        "argus config preset naming architecture",
+        "argus config preset comment-contradictions contract-explanations test-meaningfulness test-promises"
+      ],
+      "commands": []
+    },
+    {
+      "name": "question",
+      "path": "argus config question",
+      "description": "Add a review question, or edit or remove one by ID",
+      "tier": "primary",
+      "json": false,
+      "prompts": false,
+      "passthrough": false,
+      "positionals": [
+        {
+          "name": "group",
+          "required": true,
+          "variadic": false,
+          "description": "Target group, for example methods"
+        },
+        {
+          "name": "id",
+          "required": false,
+          "variadic": false,
+          "description": "Configured question ID (omit to add a question)"
+        }
+      ],
+      "options": [
+        {
+          "name": "config",
+          "flag": "--config",
+          "type": "string",
+          "description": "Configuration file (defaults to discovered .argus/config.json)"
+        },
+        {
+          "name": "file",
+          "flag": "--file",
+          "type": "string",
+          "description": "JSON question to add, or a JSON patch of an existing question (minConcernProbability: null disables it)"
+        },
+        {
+          "name": "remove",
+          "flag": "--remove",
+          "type": "boolean",
+          "default": false,
+          "description": "Remove the question; its cached answers are kept"
+        }
+      ],
+      "examples": [
+        "argus config question methods --file question.json",
+        "argus config question methods naming-accuracy --file patch.json",
+        "argus config question methods naming-accuracy --remove"
+      ],
+      "commands": []
+    },
+    {
+      "name": "set",
+      "path": "argus config set",
+      "description": "Save one project setting",
+      "tier": "primary",
+      "json": false,
+      "prompts": false,
+      "passthrough": false,
+      "positionals": [
+        {
+          "name": "key",
+          "required": true,
+          "variadic": false,
+          "description": "root, model, include, exclude, maxQuestions, maxRequestBytes, keepRunReports or keepRequestPayloads"
+        },
+        {
+          "name": "value",
+          "required": true,
+          "variadic": false,
+          "description": "New value; include and exclude take a quoted JSON array"
+        }
+      ],
+      "options": [
+        {
+          "name": "config",
+          "flag": "--config",
+          "type": "string",
+          "description": "Configuration file (defaults to discovered .argus/config.json)"
+        }
+      ],
+      "examples": [
+        "argus config set maxQuestions 16",
+        "argus config set include '[\"src/**\"]'"
+      ],
+      "commands": []
+    }
+  ]
+}
+
+$ argus ["config","--json=false","show"]
+exit 2
+err:
+"argus config show" was removed
+Run "argus config --json" instead.
+$ argus ["config","--json=false","show","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "--json can only be provided once",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+--json can only be provided once
+$ argus ["config","--no-help","show"]
+exit 2
+err:
+"argus config show" was removed
+Run "argus config --json" instead.
+$ argus ["config","--no-help","show","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "RetiredCommand",
+    "message": "\"argus config show\" was removed",
+    "hint": "Run \"argus config --json\" instead.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+"argus config show" was removed
+Run "argus config --json" instead.
+$ argus ["config","-hj","show"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "RetiredCommand",
+    "message": "\"argus config show\" was removed",
+    "hint": "Run \"argus config --json\" instead.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+"argus config show" was removed
+Run "argus config --json" instead.
+$ argus ["config","-hj","show","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "--json can only be provided once",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+--json can only be provided once
+$ argus ["config","-jh=true","show"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "RetiredCommand",
+    "message": "\"argus config show\" was removed",
+    "hint": "Run \"argus config --json\" instead.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+"argus config show" was removed
+Run "argus config --json" instead.
+$ argus ["config","-jh=true","show","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "--json can only be provided once",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+--json can only be provided once
+$ argus ["config","-jx","show"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown option: -x",
+    "hint": "Run \"argus config --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+Unknown option: -x
+Run "argus config --help" for usage.
+$ argus ["config","-jx","show","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "--json can only be provided once",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+--json can only be provided once
+$ argus ["config","-xj","show"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown option: -x",
+    "hint": "Run \"argus config --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+Unknown option: -x
+Run "argus config --help" for usage.
+$ argus ["config","-xj","show","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "--json can only be provided once",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+--json can only be provided once
+$ argus ["config","-","show"]
+exit 2
+err:
+Unexpected argument: -
+Run "argus config --help" for usage.
+$ argus ["config","-","show","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unexpected argument: -",
+    "hint": "Run \"argus config --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+Unexpected argument: -
+Run "argus config --help" for usage.
+$ argus ["report","-j","batch"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "RetiredCommand",
+    "message": "\"argus report batch\" was removed",
+    "hint": "Run \"argus report export <number>\" instead.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+"argus report batch" was removed
+Run "argus report export <number>" instead.
+$ argus ["report","-j","batch","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "--json can only be provided once",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+--json can only be provided once
+$ argus ["config","preset","-j","add"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "RetiredCommand",
+    "message": "\"argus config preset add\" was removed",
+    "hint": "Run \"argus config preset <names...>\" instead.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+"argus config preset add" was removed
+Run "argus config preset <names...>" instead.
+$ argus ["config","preset","-j","add","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "--json can only be provided once",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+--json can only be provided once
+$ argus ["config","-hj","preset","-x","add"]
+exit 0
+out:
+{
+  "name": "preset",
+  "path": "argus config preset",
+  "description": "Add built-in review presets without overwriting customised questions",
+  "tier": "primary",
+  "json": false,
+  "prompts": true,
+  "passthrough": false,
+  "positionals": [
+    {
+      "name": "names",
+      "required": false,
+      "variadic": true,
+      "description": "naming, architecture, translations, changes, comment-contradictions, contract-explanations, test-meaningfulness, test-promises or all (omit to choose in a terminal)"
+    }
+  ],
+  "options": [
+    {
+      "name": "config",
+      "flag": "--config",
+      "type": "string",
+      "description": "Configuration file (defaults to discovered .argus/config.json)"
+    }
+  ],
+  "examples": [
+    "argus config preset naming architecture",
+    "argus config preset comment-contradictions contract-explanations test-meaningfulness test-promises"
+  ],
+  "commands": []
+}
+
+$ argus ["config","-hj","preset","-x","add","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "--json can only be provided once",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+--json can only be provided once
 $ argus ["config","set","a","b","c"]
 exit 2
 err:
