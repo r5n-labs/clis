@@ -46,6 +46,7 @@ test "report-command: at a terminal argus report show and verify offer what Type
             visits(["report", "verify"], [chooses(VERDICT_QUESTION, -1), [PATH_QUESTION, clikit.ENTER], ["~ Enter a file path", " missing.json ", clikit.ENTER]]),
             visits(["report", "verify"], [chooses(VERDICT_QUESTION, -1), [PATH_QUESTION, "  ", clikit.ENTER], ["~ Enter a file path", clikit.ESCAPE]]),
             visits(["report", "verify"], [chooses(VERDICT_QUESTION, -1), [PATH_QUESTION, clikit.ESCAPE]]),
+            puts("mine.json", "{}"), visits(["report", "verify"], [chooses(VERDICT_QUESTION, -1), [PATH_QUESTION, " mine.json ", clikit.ENTER], [BASE_QUESTION, clikit.ESCAPE]]),
             visits(["report", "verify", "--json"], []),
         ])
         assert_course("command-report-pickers", steps, false)?

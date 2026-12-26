@@ -218,6 +218,22 @@ Enter a file path
 ? Verdict JSON path
 ›
 = cancelled
+$ argus ["report","verify"]
+exit 0
+? Verdict file to import
+› Modified 08/07/2026, 17:10:11 · 2/3 completed (b93f56761437ff032d07822d23b6a4a95623d7cb714435c1eb5809b83ef39fc1.all-verdicts.json)
+Modified 01/01/2026, 22:04:05 · 0/9 completed
+Modified 01/01/2026, 22:04:05 · Invalid or incomplete template
+Modified 31/12/2025, 18:59:59 · 0/17 completed
+Modified 29/11/1999, 23:59:59 · Invalid or incomplete template
+Enter a file path
+= Enter a file path
+? Verdict JSON path
+›
+=  mine.json
+? Git base revision for change questions
+› HEAD
+= cancelled
 $ argus ["report","verify","--json"]
 exit 2
 Use argus report verify <verdicts.json>

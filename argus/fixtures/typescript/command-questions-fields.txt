@@ -5,10 +5,12 @@ out:
 Created <dir>/.argus/config.json
 Preview the requests:
 argus run --dry-run --config <dir>/.argus/config.json
+
 $ argus ["config","question","methods","--file","custom.json"]
 exit 0
 out:
 Saved <dir>/.argus/config.json
+
 $ argus ["config","question","methods","custom"]
 exit 0
 ? Question: custom

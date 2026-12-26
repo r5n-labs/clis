@@ -5,6 +5,7 @@ out:
 Created <dir>/.argus/config.json
 Preview the requests:
 argus run --dry-run --config <dir>/.argus/config.json
+
 # .argus
 --- config.json 644
 {
@@ -250,6 +251,7 @@ out:
 Created <dir>/all/config.json
 Preview the requests:
 argus run --dry-run --config <dir>/all/config.json --base HEAD
+
 $ argus ["init","--preset","all","--config","all-json/config.json","--json"]
 exit 0
 out:
@@ -734,6 +736,7 @@ out:
 Created <dir>/game-review/config.json
 Preview the requests:
 argus run --dry-run --config <dir>/game-review/config.json
+
 # game-review
 --- config.json 644
 {
@@ -808,18 +811,21 @@ out:
 Created <dir>/game/config.json
 Preview the requests:
 argus run --dry-run --config <dir>/game/config.json
+
 $ argus ["init","--root","game","--config","game/same.json"]
 exit 0
 out:
 Created <dir>/game/same.json
 Preview the requests:
 argus run --dry-run --config <dir>/game/same.json
+
 $ argus ["init","--root",".","--config","game/src/deep/er/config.json"]
 exit 0
 out:
 Created <dir>/game/src/deep/er/config.json
 Preview the requests:
 argus run --dry-run --config <dir>/game/src/deep/er/config.json
+
 # game
 --- config.json 644
 {
@@ -1031,6 +1037,7 @@ out:
 Created <dir>/absolute.json
 Preview the requests:
 argus run --dry-run --config <dir>/absolute.json
+
 # absolute.json
 {
   "version": 1,
@@ -1104,6 +1111,7 @@ out:
 Created <dir>/a/plain.json
 Preview the requests:
 argus run --dry-run --config <dir>/a/plain.json
+
 # a
 --- plain.json 644
 {
@@ -1178,6 +1186,7 @@ out:
 Created <dir>/reviewer's state $(false)/config.json
 Preview the requests:
 argus run --dry-run --config '<dir>/reviewer'\''s state $(false)/config.json'
+
 $ argus ["init","--config","sp ace/größe & \"so\".json","--json"]
 exit 0
 out:
@@ -1330,6 +1339,7 @@ out:
 Created <dir>/linked/link.json
 Preview the requests:
 argus run --dry-run --config <dir>/linked/link.json
+
 # game/link.json
 {
   "version": 1,
@@ -1403,6 +1413,7 @@ out:
 Created <dir>/-dash.json
 Preview the requests:
 argus run --dry-run --config <dir>/-dash.json
+
 # -dash.json
 {
   "version": 1,

@@ -1578,24 +1578,30 @@ exit 0
 out:
 argus config
 Print the effective configuration, or edit it from a menu in a terminal
+
 Usage:
-argus config <command> [options]
-argus config [options]
+  argus config <command> [options]
+  argus config [options]
+
 Commands:
-preset    Add built-in review presets without overwriting customised questions
-question  Add a review question, or edit or remove one by ID
-set       Save one project setting
+  preset    Add built-in review presets without overwriting customised questions
+  question  Add a review question, or edit or remove one by ID
+  set       Save one project setting
+
 Options:
---config <value>  Configuration file (defaults to discovered .argus/config.json)
--j, --json            Write one JSON document to stdout
+      --config <value>  Configuration file (defaults to discovered .argus/config.json)
+  -j, --json            Write one JSON document to stdout
+
 Examples:
-argus config
-argus config --json
-argus config set maxQuestions 16
+  argus config
+  argus config --json
+  argus config set maxQuestions 16
+
 Exit codes:
-0  success
-1  failure
-2  usage error
+  0  success
+  1  failure
+  2  usage error
+
 $ argus ["config","--help=1","show","--json"]
 exit 0
 out:
@@ -2245,18 +2251,22 @@ exit 0
 out:
 argus report
 Create review snapshots, read them, export their handoff and import verdicts
+
 Usage:
-argus report <command> [options]
+  argus report <command> [options]
+
 Commands:
-create  Create or refresh the review snapshot and candidate verdict template
-list    List review candidates without source evidence
-show    Show a saved check by review ID, or a saved source fragment by evidence ID
-export  Print the LLM handoff of a saved snapshot (every part or one), or write its HTML viewer with --html
-verify  Import reviewed verdicts against current source and question fingerprints
+  create  Create or refresh the review snapshot and candidate verdict template
+  list    List review candidates without source evidence
+  show    Show a saved check by review ID, or a saved source fragment by evidence ID
+  export  Print the LLM handoff of a saved snapshot (every part or one), or write its HTML viewer with --html
+  verify  Import reviewed verdicts against current source and question fingerprints
+
 Exit codes:
-0  success
-1  failure
-2  usage error
+  0  success
+  1  failure
+  2  usage error
+
 $ argus ["report","--json"]
 exit 2
 out:
@@ -2278,18 +2288,22 @@ exit 0
 out:
 argus report
 Create review snapshots, read them, export their handoff and import verdicts
+
 Usage:
-argus report <command> [options]
+  argus report <command> [options]
+
 Commands:
-create  Create or refresh the review snapshot and candidate verdict template
-list    List review candidates without source evidence
-show    Show a saved check by review ID, or a saved source fragment by evidence ID
-export  Print the LLM handoff of a saved snapshot (every part or one), or write its HTML viewer with --html
-verify  Import reviewed verdicts against current source and question fingerprints
+  create  Create or refresh the review snapshot and candidate verdict template
+  list    List review candidates without source evidence
+  show    Show a saved check by review ID, or a saved source fragment by evidence ID
+  export  Print the LLM handoff of a saved snapshot (every part or one), or write its HTML viewer with --html
+  verify  Import reviewed verdicts against current source and question fingerprints
+
 Exit codes:
-0  success
-1  failure
-2  usage error
+  0  success
+  1  failure
+  2  usage error
+
 $ argus ["report","-h","--json"]
 exit 0
 out:

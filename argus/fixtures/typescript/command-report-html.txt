@@ -3,12 +3,14 @@ $ argus ["report","export","--html","pages/varied.html"]
 exit 0
 out:
 Report: <dir>/pages/varied.html
+
 err:
 Verdict template: <dir>/.argus/reviews/b93f56761437ff032d07822d23b6a4a95623d7cb714435c1eb5809b83ef39fc1.report-verdicts.json
 $ argus ["report","export","--html"]
 exit 0
 out:
 Report: <dir>/.argus/reports/<time>.html
+
 err:
 Verdict template: <dir>/.argus/reviews/83bc3cbda6d1e5017757881f947c5868d397076435be3f07ac1d45a9498f2ae0.report-verdicts.json
 # .argus/reviews/<snapshot>.report-verdicts.json
@@ -129,6 +131,7 @@ $ argus ["report","export","--html","--snapshot","b93f56761437ff032d07822d23b6a4
 exit 0
 out:
 Report: <dir>/pages/a/b/named.html
+
 err:
 Verdict template: <dir>/.argus/reviews/b93f56761437ff032d07822d23b6a4a95623d7cb714435c1eb5809b83ef39fc1.report-verdicts.json
 $ argus ["report","export","--html","--snapshot","b93f56761437ff032d07822d23b6a4a95623d7cb714435c1eb5809b83ef39fc1","pages/a/b/named.html","--json"]
@@ -235,6 +238,7 @@ $ argus ["report","export","--html"]
 exit 0
 out:
 Report: <dir>/.argus/reports/<time>.html
+
 err:
 Verdict template: <dir>/.argus/reviews/83bc3cbda6d1e5017757881f947c5868d397076435be3f07ac1d45a9498f2ae0.report-verdicts.json
 # .argus/reports

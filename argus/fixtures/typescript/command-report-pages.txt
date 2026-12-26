@@ -42,6 +42,7 @@ cda59cbc7ce462528d7f1351b99933baf1b95e022fe62bf2a4d33be569e8edd3  [findings] loc
 50508849605e41e9ec42ad18ec44be3cc838dda2a06f34e1157d828580d4c6fc  [findings] game/player.gd:40  Sample._ready · contract: problem
 d6aed1a07096b84858ae9ed410b7b5c9b316f40a4aeb008a586b9c22ccc7220f  [context] src/b.ts:1  Sample.File · contract: problem
 23467ff5ff74415aa5bf58ab5c2f593107f63f08e38d4d0d1c4abc64808d0885  [documentation] locale/pl.po:9  Sample.Hello "you" · contract: problem
+
 $ argus ["report","list","--page","3","--json"]
 exit 0
 out:
@@ -563,6 +564,7 @@ f434ee9a3cda049ce0a83a36b3e5af8cacc47fd96ccf0952e05049b07c9aa096  [findings] src
 1d2fb91967ae951577a273a85622aa9914f637caed71f23ca605723ded83b8f6  [findings] src/b.ts:1  Sample.żółć · contract: problem
 cda59cbc7ce462528d7f1351b99933baf1b95e022fe62bf2a4d33be569e8edd3  [findings] locale/pl.po:9  Sample.Hello "you" · contract: problem
 50508849605e41e9ec42ad18ec44be3cc838dda2a06f34e1157d828580d4c6fc  [findings] game/player.gd:40  Sample._ready · contract: problem
+
 $ argus ["report","list","--queue","findings","--include-verified","--json"]
 exit 0
 out:
@@ -1198,6 +1200,7 @@ a355bc911c4b7da7e979e1fe75a593f85b6f84ead5f64040e50118edf71c8067  [context] loca
 92fd54bd57ebadf7b696293e200f2857b156813900e75afe5ff4820d95bef2ab  [context] game/player.gd:40  Sample._ready · contract: problem
 cd6ed79127af087a2fdb3ae79e464a0489f82c5d7895bdfcc78d9f072fcd0e61  [documentation] src/b.ts:1  Sample.File · contract: problem
 79c819cfd467db4c656fcffd785baef4b6b97d7313e842577a6ba1734dcfa036  [findings] locale/pl.po:9  Sample.Hello "you" · contract: problem
+
 $ argus ["report","list","--page","2"]
 exit 0
 out:
@@ -1253,6 +1256,7 @@ cde0d8ab87787f0bd2c351760e12cc6ab035d1241eaefc8a109dab11ecf7a58f  [findings] src
 27b50ac2466fbbbe0d3f9483a20076f4e7569c94043f27e1ecbeab0ce48ac39a  [context] src/b.ts:1  Sample.żółć · contract: problem
 d7c55c29cc714a36baee2273f921da931c34f1a1d329ed757b9533d3ecdeec94  [documentation] game/player.gd:40  Sample._ready · contract: problem
 3ba8fe0e635fa9a11d4b15f5561992c64534ab56e66add25b618a72ec7966377  [findings] src/b.ts:1  Sample.File · contract: problem
+
 $ argus ["report","list","--include-verified","--page","3","--json"]
 exit 0
 out:

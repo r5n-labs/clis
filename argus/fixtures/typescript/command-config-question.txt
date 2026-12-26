@@ -5,10 +5,12 @@ out:
 Created <dir>/.argus/config.json
 Preview the requests:
 argus run --dry-run --config <dir>/.argus/config.json
+
 $ argus ["config","question","methods","--file","add.json"]
 exit 0
 out:
 Saved <dir>/.argus/config.json
+
 # .argus/config.json
 {
   "version": 1,
@@ -190,6 +192,7 @@ $ argus ["config","question","classes","--file","<dir>/add.json"]
 exit 0
 out:
 Saved <dir>/.argus/config.json
+
 # .argus/config.json
 {
   "version": 1,
@@ -300,6 +303,7 @@ $ argus ["config","question","methods","side-effects","--file","patch.json"]
 exit 0
 out:
 Saved <dir>/.argus/config.json
+
 # .argus/config.json
 {
   "version": 1,
@@ -410,6 +414,7 @@ $ argus ["config","question","methods","side-effects","--file","rename.json"]
 exit 0
 out:
 Saved <dir>/.argus/config.json
+
 # .argus/config.json
 {
   "version": 1,
@@ -521,6 +526,7 @@ $ argus ["config","question","methods","writes","--file","disable.json"]
 exit 0
 out:
 Saved <dir>/.argus/config.json
+
 # .argus/config.json
 {
   "version": 1,
@@ -743,6 +749,7 @@ $ argus ["config","question","methods","writes","--remove"]
 exit 0
 out:
 Saved <dir>/.argus/config.json
+
 # .argus/config.json
 {
   "version": 1,
@@ -834,6 +841,7 @@ $ argus ["config","question","--remove","classes","side-effects"]
 exit 0
 out:
 Saved <dir>/.argus/config.json
+
 # .argus/config.json
 {
   "version": 1,
@@ -905,6 +913,7 @@ $ argus ["config","question","methods","--remove","naming-accuracy"]
 exit 0
 out:
 Saved <dir>/.argus/config.json
+
 # .argus/config.json
 {
   "version": 1,
@@ -989,6 +998,7 @@ $ argus ["config","question","methods","--file","add.json"]
 exit 0
 out:
 Saved <dir>/.argus/config.json
+
 $ argus ["config","question","methods"]
 exit 2
 err:

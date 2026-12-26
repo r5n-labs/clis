@@ -4,6 +4,7 @@ exit 0
 out:
 Snapshot: 83bc3cbda6d1e5017757881f947c5868d397076435be3f07ac1d45a9498f2ae0
 0 candidates · page 1/1
+
 $ argus ["report","list","--json"]
 exit 0
 out:
@@ -20,6 +21,7 @@ exit 0
 out:
 Snapshot: 83bc3cbda6d1e5017757881f947c5868d397076435be3f07ac1d45a9498f2ae0
 0 candidates · page 1/1
+
 $ argus ["report","list","--include-verified","--json"]
 exit 0
 out:
@@ -63,6 +65,7 @@ e87c1ee24f9fd6d2edfaa5680269a90ef5c6a9de32f51ad38d9c8a5da3d85707  [findings] loc
 81cc9c95386fbc40bb61cdf4f92b538ca3b4f1ea31b93cff77cd9ef0d179ce62  [context] locale/pl.po:9  Sample.Hello "you" · members: toString
 ca8e5a305c715f3c13d55d69b4b59020803ce959e79008be4d50565f79c562ad  [context] src/a.ts:3  Sample.first · doubt: pending
 3dffc674017f6351a30c7dc93df33108c43c86ec574ad879e86859160f5c36bd  [context] src/b.ts:1  Sample.File · contract: blocked
+
 $ argus ["report","list","--snapshot","b93f56761437ff032d07822d23b6a4a95623d7cb714435c1eb5809b83ef39fc1","--json"]
 exit 0
 out:
@@ -189,6 +192,7 @@ e87c1ee24f9fd6d2edfaa5680269a90ef5c6a9de32f51ad38d9c8a5da3d85707  [findings] loc
 81cc9c95386fbc40bb61cdf4f92b538ca3b4f1ea31b93cff77cd9ef0d179ce62  [context] locale/pl.po:9  Sample.Hello "you" · members: toString
 ca8e5a305c715f3c13d55d69b4b59020803ce959e79008be4d50565f79c562ad  [context] src/a.ts:3  Sample.first · doubt: pending
 3dffc674017f6351a30c7dc93df33108c43c86ec574ad879e86859160f5c36bd  [context] src/b.ts:1  Sample.File · contract: blocked
+
 $ argus ["report","list","--snapshot","b93f56761437ff032d07822d23b6a4a95623d7cb714435c1eb5809b83ef39fc1","--include-verified","--json"]
 exit 0
 out:
@@ -320,6 +324,7 @@ Snapshot: b93f56761437ff032d07822d23b6a4a95623d7cb714435c1eb5809b83ef39fc1
 74256a28f490086b6059d0611f653fe46b286329f94104b03a2192a7e8dd5696  [findings] src/b.ts:1  Sample.żółć · doubt: okay
 ae7527dbd0d9000be82de88180a347ae9de8af60ff479d3e04d5f1cd51a644be  [findings] game/player.gd:40  Sample._ready · contract: insufficient_context
 e87c1ee24f9fd6d2edfaa5680269a90ef5c6a9de32f51ad38d9c8a5da3d85707  [findings] locale/pl.po:9  Sample.Hello "you" · members: constructor
+
 $ argus ["report","list","--snapshot","b93f56761437ff032d07822d23b6a4a95623d7cb714435c1eb5809b83ef39fc1","--queue","findings","--json"]
 exit 0
 out:
@@ -385,6 +390,7 @@ ff20c8b30c5926be133128b1aca82f9e3e1a86d4de63d9bb6663577e2ec728ec  [context] game
 81cc9c95386fbc40bb61cdf4f92b538ca3b4f1ea31b93cff77cd9ef0d179ce62  [context] locale/pl.po:9  Sample.Hello "you" · members: toString
 ca8e5a305c715f3c13d55d69b4b59020803ce959e79008be4d50565f79c562ad  [context] src/a.ts:3  Sample.first · doubt: pending
 3dffc674017f6351a30c7dc93df33108c43c86ec574ad879e86859160f5c36bd  [context] src/b.ts:1  Sample.File · contract: blocked
+
 $ argus ["report","list","--snapshot","b93f56761437ff032d07822d23b6a4a95623d7cb714435c1eb5809b83ef39fc1","--queue","context","--json"]
 exit 0
 out:
@@ -447,6 +453,7 @@ out:
 Snapshot: b93f56761437ff032d07822d23b6a4a95623d7cb714435c1eb5809b83ef39fc1
 1 candidates · page 1/1
 1b401927f400e580097f7cb535f38261039765d8b43c7cc66ca0c695f71eab76  [documentation] game/player.gd:40  Sample._ready · contract: problem
+
 $ argus ["report","list","--snapshot","b93f56761437ff032d07822d23b6a4a95623d7cb714435c1eb5809b83ef39fc1","--queue","documentation","--json"]
 exit 0
 out:
@@ -476,6 +483,7 @@ out:
 Snapshot: b93f56761437ff032d07822d23b6a4a95623d7cb714435c1eb5809b83ef39fc1
 1 candidates · page 1/1
 1b401927f400e580097f7cb535f38261039765d8b43c7cc66ca0c695f71eab76  [documentation] game/player.gd:40  Sample._ready · contract: problem
+
 $ argus ["report","list","--snapshot","b93f56761437ff032d07822d23b6a4a95623d7cb714435c1eb5809b83ef39fc1","--queue","documentation","--include-verified","--json"]
 exit 0
 out:
@@ -513,6 +521,7 @@ e87c1ee24f9fd6d2edfaa5680269a90ef5c6a9de32f51ad38d9c8a5da3d85707  [findings] loc
 81cc9c95386fbc40bb61cdf4f92b538ca3b4f1ea31b93cff77cd9ef0d179ce62  [context] locale/pl.po:9  Sample.Hello "you" · members: toString
 ca8e5a305c715f3c13d55d69b4b59020803ce959e79008be4d50565f79c562ad  [context] src/a.ts:3  Sample.first · doubt: pending
 3dffc674017f6351a30c7dc93df33108c43c86ec574ad879e86859160f5c36bd  [context] src/b.ts:1  Sample.File · contract: blocked
+
 $ argus ["report","list","--snapshot","b93f56761437ff032d07822d23b6a4a95623d7cb714435c1eb5809b83ef39fc1","--page","1","--json"]
 exit 0
 out:
@@ -656,6 +665,7 @@ e87c1ee24f9fd6d2edfaa5680269a90ef5c6a9de32f51ad38d9c8a5da3d85707  [findings] loc
 81cc9c95386fbc40bb61cdf4f92b538ca3b4f1ea31b93cff77cd9ef0d179ce62  [context] locale/pl.po:9  Sample.Hello "you" · members: toString
 ca8e5a305c715f3c13d55d69b4b59020803ce959e79008be4d50565f79c562ad  [context] src/a.ts:3  Sample.first · doubt: pending
 3dffc674017f6351a30c7dc93df33108c43c86ec574ad879e86859160f5c36bd  [context] src/b.ts:1  Sample.File · contract: blocked
+
 $ argus ["report","list","--snapshot","b93f56761437ff032d07822d23b6a4a95623d7cb714435c1eb5809b83ef39fc1","--config",".argus/config.json","--json"]
 exit 0
 out:

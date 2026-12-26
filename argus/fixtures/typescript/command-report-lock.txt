@@ -5,12 +5,14 @@ out:
 Created <dir>/naming.json
 Preview the requests:
 argus run --dry-run --config <dir>/naming.json
+
 $ argus ["init","--config","all.json","--preset","all"]
 exit 0
 out:
 Created <dir>/all.json
 Preview the requests:
 argus run --dry-run --config <dir>/all.json --base HEAD
+
 $ argus ["report","verify","verdicts.json","--config","all.json"]
 exit 2
 err:

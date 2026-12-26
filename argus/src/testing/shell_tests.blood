@@ -144,7 +144,7 @@ priv fn blood_course(root: str, steps: [ShellStep], exact: bool) -> str needs { 
             },
             "dir" => std.sys.Fs.make_dir_all(path)?,
             "link" => std.sys.Fs.symlink(located(step.text, root), path)?,
-            "remove" => if is_directory(path)? { std.sys.Fs.remove_tree(path)? } else { std.sys.Fs.remove(path)? },
+            "remove" => if std.sys.Fs.stat(path)?.kind is .Dir { std.sys.Fs.remove_tree(path)? } else { std.sys.Fs.remove(path)? },
             "pad" => {
                 let text = std.sys.Fs.read_text(path)?
                 let size: u64 = std.text.parse_u64(step.text) ?? 0
@@ -241,8 +241,8 @@ priv fn shell_run(root: str, args: [str], text: str, exact: bool) -> Vec<str> ne
 /// How a program ended and what it wrote.
 priv fn ran_lines(root: str, move ran: Ran, exact: bool) -> Vec<str> {
     let out: Vec<str> = ["exit ${ran.code}"]
-    for stream in [("out:", ran.stdout), ("err:", ran.stderr)] {
-        let said = text_shown(stream.1, root, exact)
+    for stream in [("out:", ran.stdout, true), ("err:", ran.stderr, false)] {
+        let said = text_shown(stream.1, root, exact, stream.2)
         if !said.is_empty() { out.append_cloned([stream.0.clone(), said]) }
     }
     out
@@ -253,18 +253,19 @@ priv fn built_argus() -> str needs { std.sys.Env } fails { clikit.Fault } {
 }
 
 /// `text` as the reference shows what a command wrote: without what differs between the programs by
-/// design, the version, the words that mark a failure, and how a system or a parser says no.
-priv fn text_shown(text: str, root: str, exact: bool) -> str {
+/// design, the version, the words that mark a failure, and how a system or a parser says no. The empty
+/// lines and the blanks around a line stay when it is `spaced`.
+priv fn text_shown(text: str, root: str, exact: bool, spaced: bool) -> str {
     let known = with_named_pages(text.replace(root, "<dir>").replace(VERSION, "<version>"))
     if exact { return counted_text(known) }
     if known.starts_with("{") { return counted_text(with_named_causes(known)) }
     let lines: Vec<str> = []
     for line in known.split("\n") {
-        let row = js_trimmed(line)
+        let row = if spaced { line.clone() } else { js_trimmed(line) }
         for mark in ["error: ", "hint: "] {
             if row.starts_with(mark) { row = row[mark.len()..].clone() }
         }
-        if row.is_empty() { continue }
+        if row.is_empty() && !spaced { continue }
         if row.starts_with(CAUSE_MARK) { row = "$CAUSE_MARK${named_cause(row[CAUSE_MARK.len()..].clone())}" }
         lines.push(row)
     }
@@ -330,7 +331,7 @@ priv fn shell_visit(root: str, args: [str], text: str) -> Vec<str> needs { std.s
     vars.append_cloned(["TERM=xterm-256color", "TZ=America/New_York"])
     let session = clikit.run_on_terminal(clikit.Seat { columns: 1000 }, root, .Some(vars), argv, moves)?
     assert session.restored
-    ["exit ${session.code}", text_shown(transcript_of(session.screen), root, false)]
+    ["exit ${session.code}", text_shown(transcript_of(session.screen), root, false, false)]
 }
 
 /// A question on the screen that a transcript is made of.

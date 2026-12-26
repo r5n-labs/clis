@@ -74,14 +74,14 @@ function lasting(text: string): string {
     .replaceAll(PARSER_CAUSE, "<not JSON>");
 }
 
-function shown(text: string, exact: boolean): string {
+function shown(text: string, exact: boolean, spaced = false): string {
   const known = lasting(text);
   if (exact || known.startsWith("{")) return counted(known);
   const lines = known
     .replaceAll(COLOUR, "")
     .split("\n")
-    .filter((line) => !FRAME_ONLY.test(line))
-    .map((line) => line.replace(FRAMED, "").trim())
+    .filter((line) => (spaced && line.trim() === "") || !FRAME_ONLY.test(line))
+    .map((line) => (spaced ? line.replace(FRAMED, "") : line.replace(FRAMED, "").trim()))
     .join("\n");
   return counted(lines);
 }
@@ -92,7 +92,7 @@ async function run(args: string[], { env, options }: Launch, exact: boolean): Pr
   const child = Bun.spawn(command(args, options), { env, stdin: "ignore", stdout: "pipe", stderr: "pipe" });
   const [stdout, stderr] = await Promise.all([new Response(child.stdout).text(), new Response(child.stderr).text()]);
   const streams = [
-    ["out:", shown(stdout, exact)],
+    ["out:", shown(stdout, exact, true)],
     ["err:", shown(stderr, exact)],
   ];
   return [`exit ${await child.exited}`, ...streams.filter(([, said]) => said !== "").flat()] as string[];
