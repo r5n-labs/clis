@@ -98,8 +98,7 @@ test "gdscript: a source of any depth is read, and a long chain of lookups ends 
             let p = scripts_project([("deep.gd", given.0.clone())])?
             let .Some(s) = selected_script_method(mut p, "deep.gd", "run", ReferenceOptions { source_bytes: .Some(1000) }) else { fail std.NotFound {} }
             let .Some(unresolved) = s.unresolved else { fail std.NotFound {} }
-            let followed = unresolved.find_index({ entry => entry.expressions.find_index({ note => note.contains("additional unresolved") || note.starts_with("v0") }).is_some() }).is_some()
-            assert followed == given.1
+            assert unresolved.is_empty() != given.1
         }
     }
 }

@@ -50,6 +50,7 @@ priv fn written_scripts() -> Vec<(str, str)> {
         ("two-comments.gd", "extends Node\n# one\n# two\nfunc f():\n\tpass\n# three\n\n# four\n@warning_ignore(\"x\")\nclass Inner:\n\t# five\n\t# six\n\tfunc g():\n\t\tpass\n"),
         ("property-end.gd", "var a = 1:\n\tget:\n\t\treturn 1\n\t\n\n\t# inside\n\n\nvar b = 2:\n\tset(v): b = v\n\n"),
         ("base-both.gd", "class Inner extends First:\n\tclass_name Odd extends Second\n\tvar x\n"),
+        ("headers.gd", "class One: # note\n\tvar x = 1\nclass Two:   \n\n\tvar y\nclass Three: var z\nclass Four extends One :\n\tpass\n"),
         ("invalid-order.gd", "var a = \"\\q1\"\nfunc f():\n\tprint(\"\\q2\")\n"),
         ("invalid-later.gd", "var ok = 1\nfunc f():\n\tprint(\"fine\")\n\tprint(\"\\q\")\nclass A:\n\tvar b = \"\\w\"\n"),
         ("invalid-base.gd", "extends \"\\q\"\n"),

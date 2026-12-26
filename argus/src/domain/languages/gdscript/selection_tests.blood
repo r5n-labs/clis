@@ -195,6 +195,26 @@ priv fn tight_script_projects() -> Vec<ScriptProject> {
     ]
 }
 
+/// Projects that show one rule each that no test of TypeScript pins.
+priv fn written_script_projects() -> Vec<GodotSources> {
+    let groups: Vec<Vec<(str, str)>> = [
+        [("a.gd", "class_name Outer\n## first\nclass A:\n\tfunc m():\n\t\treturn 1\n## second\nclass A extends Outer.A:\n\tfunc n():\n\t\treturn self.m()\n"), ("b.gd", "func run():\n\treturn Outer.A.new().m()\n")],
+        [("a.gd", "var twice: Counter = first()\nvar twice: Counter = second()\nfunc run():\n\ttwice.value()\n"), ("counter.gd", "class_name Counter\nfunc value():\n\treturn 1\nfunc value():\n\treturn other()\nfunc other():\n\treturn 2\n")],
+        [("a.gd", "class_name A\nfunc run():\n\tB.go()\n\thelp()\nfunc help():\n\tC.hit()\n"), ("b.gd", "class_name B\nstatic func go():\n\tC.hit()\n"), ("c.gd", "class_name C\nstatic func hit():\n\tD.end()\n"), ("d.gd", "class_name D\nstatic func end():\n\treturn E.none()\n"), ("e.gd", "class_name E\nstatic func none():\n\tpass\n")],
+        [("a.gd", "class_name A\nextends B\nfunc go(x):\n\tsuper(x)\n\tsuper.go(x)\n\tsuper.other().end()\n"), ("b.gd", "class_name B\nfunc go(x):\n\treturn x\nfunc other() -> B:\n\treturn self\nfunc end():\n\tpass\n"), ("c.gd", "extends Missing\nfunc go(x):\n\tsuper.go(x)\n")],
+        [
+            ("a.gd", "extends Node\n@onready var child = $$Child\nfunc run():\n\tget_node(\"Child\").hit()\n\tget_node_or_null(\"Child/Deep\").hit()\n\tself.get_node_or_null(\"Child\").hit()\n\t%Unique.hit()\n\t$$Child.hit()\n\tchild.hit()\n\tget_node(\"\").hit()\n\tget_node(\".\").run()\n\tget_node(path).hit()\n\tget_node().hit()\n\tget_node(\"Nothing\").hit()\nfunc local(get_node):\n\tget_node(\"Child\").hit()\n"),
+            ("b.gd", "extends Node\nfunc hit():\n\tpass\n"),
+            ("c.gd", "extends Node\nfunc get_node(path):\n\treturn 1\nfunc run():\n\tget_node(\"Child\").hit()\n\tself.get_node(\"Child\").hit()\n"),
+            ("a.tscn", "[gd_scene format=3]\n[ext_resource path=\"res://a.gd\" id=\"1\"]\n[ext_resource path=\"res://b.gd\" id=\"2\"]\n[node name=\"Root\"]\nscript = ExtResource(\"1\")\n[node name=\"Child\" parent=\".\"]\nscript = ExtResource(\"2\")\n[node name=\"Deep\" parent=\"Child\"]\nunique_name_in_owner = true\nscript = ExtResource(\"2\")\n[node name=\"Unique\" parent=\"Child\"]\nunique_name_in_owner = true\nscript = ExtResource(\"2\")\n"),
+            ("c.tscn", "[gd_scene format=3]\n[ext_resource path=\"res://c.gd\" id=\"1\"]\n[ext_resource path=\"res://b.gd\" id=\"2\"]\n[node name=\"Root\"]\nscript = ExtResource(\"1\")\n[node name=\"Child\" parent=\".\"]\nscript = ExtResource(\"2\")\n"),
+        ],
+    ]
+    let out: Vec<GodotSources> = []
+    for group in groups { out.push(GodotSources { sources: group.clone() }) }
+    out
+}
+
 /// What a script of a thrown project begins with.
 priv fn thrown_script_header(mut d: Dice, name: str) -> str {
     let base = thrown_piece(mut d, ["Node", "Alpha", "Beta", "Gamma", "Alpha.Inner", "\"res://plain.gd\"", "\"res://beta.gd\"", "Missing"])
@@ -234,6 +254,9 @@ test "gdscript: selections, callers, declarations and uses of literals are those
         let pinned: Vec<ScriptProject> = []
         for given in pinned_script_projects() { pinned.push(ScriptProject { given: given.clone(), options: every_script_depth() }) }
         assert_script_projects(mut r, "pinned", t.path(), pinned)?
+        let written: Vec<ScriptProject> = []
+        for given in written_script_projects() { written.push(ScriptProject { given: given.clone(), options: every_script_depth() }) }
+        assert_script_projects(mut r, "written", t.path(), written)?
         assert_script_projects(mut r, "tight", t.path(), tight_script_projects())?
         let d = Dice { state: 123456789362436069 }
         let thrown = thrown_script_projects(mut d, SCRIPT_PROJECT_THROWS)
