@@ -1,0 +1,141 @@
+namespace argus
+
+/// The distinct names in `n`, `references` in source-facts.ts.
+priv fn ts_references(s: TsText, n: SyntaxNode) -> Vec<str> {
+    let names: Set<str> = Set.new()
+    for entry in grouped_within(s.groups, s.tree, "uses", n) {
+        if ts_is_identifier(node_kind(s.tree, entry)) { names.insert(node_text(s.tree, entry).to_owned()) }
+    }
+    names.items()
+}
+
+/// What the calls in `n` call, as it is written, `calls` in source-facts.ts.
+priv fn ts_calls(s: TsText, n: SyntaxNode) -> Vec<str> {
+    let calls: Vec<str> = []
+    for entry in grouped_within(s.groups, s.tree, "uses", n) {
+        if !ts_is_call(node_kind(s.tree, entry)) { continue }
+        calls.push(match ts_child_in_either(s.tree, entry, s.fields.function, s.fields.constructor) {
+            .Some(callee) => node_text(s.tree, callee).to_owned(),
+            .None => "<dynamic>",
+        })
+    }
+    calls
+}
+
+/// The strings in `n` whose value is known, `strings` in source-facts.ts.
+priv fn ts_strings(s: TsText, n: SyntaxNode) -> Vec<str> {
+    let strings: Vec<str> = []
+    for entry in grouped_within(s.groups, s.tree, "strings", n) {
+        if ts_literal(s.tree, .Some(entry)) is .Some(value) { strings.push(value) }
+    }
+    strings
+}
+
+/// All comments of a unit as one text: those that lead to it, those in it and those that trail it.
+priv fn ts_comments(x: TsExtraction, s: TsText, unit: u64) -> str {
+    let whole = ts_whole_declaration(s.tree, x.nodes[unit])
+    let texts: Vec<str> = []
+    if !x.module.units[unit].documentation.is_empty() { texts.push(x.module.units[unit].documentation.clone()) }
+    let nodes: Vec<SyntaxNode> = x.decorators.lookup(unit) ?? []
+    nodes.push(whole)
+    for n in nodes {
+        for comment in grouped_within(s.groups, s.tree, "comments", n) { texts.push(node_text(s.tree, comment).to_owned()) }
+    }
+    for comment in ts_trailing_comments(s.tree, whole) { texts.push(node_text(s.tree, comment).to_owned()) }
+    std.text.join(texts, "\n")
+}
+
+/// The target of the group `group` that reviews the unit, `target` in TypeScriptExtractor.ts.
+/// `declared` holds the declarations of each scope.
+priv fn ts_target(x: TsExtraction, s: TsText, unit: u64, group: str, declared: Map<u64, Vec<u64>>) -> SourceTarget {
+    let u = x.module.units[unit].clone()
+    let n = x.nodes[unit]
+    let documentation: Option<str> = match x.module.scopes[u.scope].owner {
+        .Some(owner) => if x.module.units[owner].kind == .Class { .Some(x.module.units[owner].documentation.clone()) } else { .None },
+        .None => .None,
+    }
+    let declarations: Vec<str> = []
+    if u.kind == .Class && u.members is .Some(members) {
+        declarations.push(ts_unit_header(x.module, unit).to_owned())
+        for inner in declared.lookup(members) ?? [] { declarations.push(ts_unit_source(x.module, inner).to_owned()) }
+    }
+    SourceTarget {
+        id: "$group:${u.id}",
+        group: group[0..].clone(),
+        path: s.path.clone(),
+        owner: x.module.scopes[u.scope].name.clone(),
+        name: u.name.clone(),
+        line: u.line,
+        end_line: u.end_line,
+        source: ts_unit_source(x.module, unit).to_owned(),
+        comments: ts_comments(x, s, unit),
+        leading_comments: .Some(u.documentation.clone()),
+        declarations,
+        references: ts_references(s, n),
+        calls: ts_calls(s, n),
+        documentation,
+        strings: .Some(ts_strings(s, n)),
+    }
+}
+
+/// The targets of every class and function, a test twice, `collectTarget` in TypeScriptExtractor.ts.
+priv fn ts_collect_targets(mut x: TsExtraction, s: TsText) {
+    let declared: Map<u64, Vec<u64>> = Map.new()
+    for unit in 0..x.module.units.len() {
+        if x.module.units[unit].kind == .Declaration { declared.push_entry(x.module.units[unit].scope, unit) }
+    }
+    for unit in 0..x.module.units.len() {
+        let kind = x.module.units[unit].kind
+        let role = x.module.units[unit].role
+        if kind != .Class && kind != .Function || role == .Some(.Fixture) || role == .Some(.Suite) { continue }
+        let target = ts_target(x, s, unit, if kind == .Class { "classes" } else { "methods" }, declared)
+        let again: Option<SourceTarget> = if role == .Some(.Test) { .Some(SourceTarget { id: "tests:${x.module.units[unit].id}", group: "tests", ..target.clone() }) } else { .None }
+        x.module.units[unit].target = .Some(x.targets.len())
+        x.targets.push(move target)
+        if again is .Some(second) { x.targets.push(second.clone()) }
+    }
+}
+
+/// Adds what runs when the module is loaded, as the last unit, with the target of the whole file:
+/// it uses what no other unit covers.
+priv fn ts_add_execution(mut x: TsExtraction, s: TsText) {
+    let order: Vec<u64> = Vec.from_fn(x.module.units.len(), { i => i })
+    order.sort_by { a, b => x.module.units[a].start.cmp(x.module.units[b].start) }
+    let next: u64 = 0
+    let covered: u64 = 0
+    let uncovered: Vec<SyntaxNode> = []
+    for child in named_child_nodes(s.tree, tree_root(s.tree)) {
+        while next < order.len() && x.module.units[order[next]].start <= node_start(s.tree, child) {
+            covered = std.num.max(covered, x.module.units[order[next]].end)
+            next += 1
+        }
+        if covered < node_end(s.tree, child) && node_kind(s.tree, child) != "import_statement" { uncovered.push(child) }
+    }
+    let unit = x.module.units.len()
+    let uses = ts_uses(mut x, s, uncovered, unit, 0)
+    let name = ts_file_name(s.path)
+    let end_line = ts_line_count(s.tree.source)
+    let end = s.tree.source.len()
+    x.module.units.push(TsUnit { id: s.path.clone(), name: name.clone(), kind: .Declaration, scope: 0, start: 0, end, header_end: 0, line: 1, end_line, uses })
+    x.targets.push(SourceTarget {
+        id: "files:${s.path}",
+        group: "files",
+        path: s.path.clone(),
+        owner: name.clone(),
+        name,
+        line: 1,
+        end_line,
+        source: s.tree.source.clone(),
+        leading_comments: .Some(""),
+        strings: .Some([]),
+    })
+}
+
+/// How many lines `text` has, `text.split("\n").length`.
+priv fn ts_line_count(text: str) -> u64 {
+    let lines: u64 = 1
+    for i in 0..text.len() {
+        if text.byte(i) == '\n' { lines += 1 }
+    }
+    lines
+}

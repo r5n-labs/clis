@@ -1,0 +1,182 @@
+namespace argus
+
+/// What a name can stand for in a module, `Expression` in languages/typescript/symbols.ts. A
+/// receiver or a callee is the place of another expression of the module.
+priv enum TsExpression {
+    Unknown
+    Name { name: str, in_type: bool }
+    Member { receiver: u64, name: str }
+    Call { callee: u64 }
+    New { callee: u64 }
+}
+
+@derive(Copy, Eq)
+priv enum TsUnitKind {
+    Function
+    Class
+    Declaration
+    Import
+}
+
+
+/// One meaning of a name, `Binding` in symbols.ts. `imported` is a module and the name that it
+/// exports; the other references are places in the lists of the module.
+priv struct TsBinding {
+    name: str
+    scope: u64 = 0
+    evaluation_scope: Option<u64> = .None
+    unit: Option<u64> = .None
+    value: Option<u64> = .None
+    annotation: Option<u64> = .None
+    imported: Option<(str, str)> = .None
+    reassigned: bool = false
+    reserved: bool = false
+    member: bool = false
+    overload_signature: bool = false
+    type_parameter: bool = false
+}
+
+/// A region in which names have a meaning, `Scope` in symbols.ts. `names` is the place of its table
+/// in the module: the heading of a class shares the table of its body.
+priv struct TsScope {
+    name: str
+    names: u64
+    parent: Option<u64> = .None
+    owner: Option<u64> = .None
+    this_boundary: bool = false
+    this_owner: Option<u64> = .None
+    declaration_boundary: bool = false
+}
+
+/// A name or a call that a unit rests on, `Use` in symbols.ts. `unresolved` is how a report calls
+/// it when it leads nowhere.
+priv struct TsUse {
+    expression: u64
+    scope: u64
+    unresolved: Option<str>
+}
+
+/// A declaration of a module, `Unit` in symbols.ts. `start`, `end` and `header_end` are bytes of the
+/// source of the module; the lines are counted from 1.
+priv struct TsUnit {
+    id: str
+    name: str
+    kind: TsUnitKind
+    scope: u64
+    members: Option<u64> = .None
+    documentation: str = ""
+    start: u64
+    end: u64
+    header_end: u64
+    line: u64
+    end_line: u64
+    uses: Vec<u64> = []
+    bases: Vec<u64> = []
+    return_type: Option<u64> = .None
+    return_scope: Option<u64> = .None
+    target: Option<u64> = .None
+    role: Option<TestCallRole> = .None
+}
+
+/// What a module exports under `name`, `ExportBinding` in symbols.ts.
+priv struct TsExport {
+    name: str
+    local: Option<str> = .None
+    from: Option<str> = .None
+    imported: Option<str> = .None
+    unit: Option<u64> = .None
+}
+
+/// The symbols of one TypeScript file, `ModuleSymbols` in symbols.ts, a plain value: scopes, units,
+/// bindings, expressions and uses are lists, and refer to each other by place. Scope 0 is that of
+/// the module and expression 0 is `Unknown`. The last unit is what runs when the module is loaded,
+/// `execution` in symbols.ts; `ts_declared` leaves it out. The target of a unit is a place in the
+/// targets of the file.
+priv struct TsModule {
+    path: str
+    source: str
+    scopes: Vec<TsScope> = []
+    tables: Vec<Map<str, Vec<u64>>> = []
+    bindings: Vec<TsBinding> = []
+    units: Vec<TsUnit> = []
+    expressions: Vec<TsExpression> = []
+    uses: Vec<TsUse> = []
+    exports: Vec<TsExport> = []
+    stars: Vec<(str, u64)> = []
+}
+
+/// The units that the module declares, without its execution.
+priv fn ts_declared(m: TsModule) -> [TsUnit] from { m } {
+    m.units[0..m.units.len() - 1]
+}
+
+/// The whole text of the unit.
+priv fn ts_unit_source(m: TsModule, unit: u64) -> view str from { m } {
+    m.source[m.units[unit].start..m.units[unit].end]
+}
+
+/// The text of the unit before its body.
+priv fn ts_unit_header(m: TsModule, unit: u64) -> view str from { m } {
+    m.source[m.units[unit].start..m.units[unit].header_end]
+}
+
+/// Adds a scope with a table of its own and gives its place.
+priv fn ts_open_scope(mut m: TsModule, move scope: TsScope) -> u64 {
+    m.tables.push(Map.new())
+    m.scopes.push(TsScope { names: m.tables.len() - 1, ..move scope })
+    m.scopes.len() - 1
+}
+
+/// Whether the scope has a meaning of its own for `name`, `scope.bindings.has(name)`.
+priv fn ts_has_name(m: TsModule, scope: u64, name: str) -> bool {
+    m.tables[m.scopes[scope].names].contains(name)
+}
+
+/// Gives the name of `binding` that meaning in `scope`, `bind` in symbols.ts. It takes the place of
+/// a reservation, which stands alone, because a name is reserved only while it has no meaning.
+priv fn ts_bind(mut m: TsModule, scope: u64, move binding: TsBinding) {
+    let table = m.scopes[scope].names
+    let place = m.bindings.len()
+    let known = m.tables[table].index_of_opt(binding.name)
+    let replaces: bool = if known is .Some(at) { m.bindings[m.tables[table].values_view()[at][0]].reserved } else { false }
+    let name = binding.name.clone()
+    m.bindings.push(TsBinding { scope, ..move binding })
+    if replaces {
+        m.tables[table].insert(move name, [place])
+    } else {
+        m.tables[table].push_entry(move name, place)
+    }
+}
+
+/// `ts_bind` for a declaration, which is a member when `scope` holds the members of its owner.
+priv fn ts_bind_declaration(mut m: TsModule, scope: u64, move binding: TsBinding) {
+    let member: bool = match m.scopes[scope].owner {
+        .Some(owner) => m.units[owner].members == .Some(scope),
+        .None => false,
+    }
+    ts_bind(mut m, scope, TsBinding { member, ..move binding })
+}
+
+/// The bindings that `name` has in `scope` or the nearest scope around it, empty when there is none,
+/// `lookup` in symbols.ts. Members need a receiver, and type parameters have a meaning only where a
+/// type stands.
+priv fn ts_lookup(m: TsModule, scope: u64, name: str, in_type: bool) -> Vec<u64> {
+    loop (at: Option<u64> = .Some(scope)) {
+        let .Some(here) = at else { break [] }
+        let found: Vec<u64> = []
+        let parameters: Vec<u64> = []
+        if m.tables[m.scopes[here].names].index_of_opt(name) is .Some(at) {
+            for place in m.tables[m.scopes[here].names].values_view()[at] {
+                if m.bindings[place].member { continue }
+                if !m.bindings[place].type_parameter {
+                    found.push(place)
+                } else if in_type {
+                    parameters.push(place)
+                }
+            }
+        }
+        if !parameters.is_empty() { break parameters }
+        if !found.is_empty() { break found }
+        continue(m.scopes[here].parent)
+    }
+}

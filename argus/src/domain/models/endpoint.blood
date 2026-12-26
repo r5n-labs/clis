@@ -1,0 +1,89 @@
+namespace argus
+
+priv const INVALID_URL_TAG: str = "InvalidApiUrl"
+priv const DEFAULT_ENDPOINT_EXAMPLE: str = "https://typesafe.example/v1/systemone"
+priv const SELF_HOSTED_EXAMPLE: str = "https://clef.example/v1/systemone"
+priv const LOOPBACK_IPV4_PREFIX: str = "127."
+priv const DELETE: u32 = 0x7F
+priv const LAST_C1_CONTROL: u32 = 0x9F
+
+/// The endpoint that the variable `variable` with the value `value` sets for a model,
+/// `resolveEndpoint` in providers/endpoint.ts: `.None` when it is empty or names the default. No
+/// failure repeats the value, which may hold a password.
+priv fn model_endpoint(variable: str, value: str, default_url: Option<str>) -> Option<str> fails { clikit.Fault } {
+    let text = js_trimmed(value)
+    if text.is_empty() { return .None }
+    let href = checked_model_url(text) catch {
+        Invalid { message, .. } => fail clikit.fault(INVALID_URL_TAG, "$variable $message", endpoint_hint(variable, default_url)),
+    }
+    if default_url is .Some(url) && url == href { .None } else { .Some(href) }
+}
+
+priv fn endpoint_hint(variable: str, default_url: Option<str>) -> str {
+    match default_url {
+        .Some(_) => "Set $variable to an https URL such as $DEFAULT_ENDPOINT_EXAMPLE, or unset it to use the default endpoint",
+        .None => "Set $variable to an https URL such as $SELF_HOSTED_EXAMPLE, or unset it to send the model to Cloudflare Workers AI",
+    }
+}
+
+/// `text` as a URL that a key may be sent to. The message of the failure says which rule it breaks.
+priv fn checked_model_url(text: str) -> str fails { Invalid } {
+    if has_space_or_control(text) { fail invalid("must not contain whitespace or control characters") }
+    let url = std.url.parse(text) catch { std.Malformed { .. } => fail invalid("must be an absolute URL") }
+    if !url.userinfo.is_empty() || url_authority(text).contains("@") { fail invalid("must not contain a username or password") }
+    if text.contains("#") { fail invalid("must not contain a fragment") }
+    if text.contains("?") { fail invalid("must not contain a query string") }
+    if url.scheme != "https" && url.scheme != "http" { fail invalid("must use https") }
+    if url.scheme == "http" && !is_loopback_host(url.host) {
+        fail invalid("must use https unless it targets localhost, 127.0.0.0/8 or ::1")
+    }
+    url.text.clone()
+}
+
+priv fn has_space_or_control(text: str) -> bool {
+    for c in text.chars() {
+        if is_js_space(c) || c < SPACE || (c >= DELETE && c <= LAST_C1_CONTROL) { return true }
+    }
+    false
+}
+
+/// What stands between `://` and the path in `text` as it was written, or `""`.
+priv fn url_authority(text: str) -> str {
+    let colon = text.find(":") ?? 0
+    let end = authority_end(text, 0)
+    if colon == 0 || colon > end || !text[colon..].starts_with("://") { return "" }
+    let from = colon + "://".len()
+    text[from..authority_end(text, from)].clone()
+}
+
+/// Where the first `/`, `?` or `#` of `text` from `from` on stands, or its end.
+priv fn authority_end(text: str, from: u64) -> u64 {
+    for i in from..text.len() {
+        let b = text.byte(i)
+        if b == '/' || b == '?' || b == '#' { return i }
+    }
+    text.len()
+}
+
+/// Whether the host of a parsed URL is this machine.
+priv fn is_loopback_host(host: str) -> bool {
+    host == "localhost" || host == "[::1]" || (host.starts_with(LOOPBACK_IPV4_PREFIX) && is_ipv4(host))
+}
+
+/// Whether `host` is an IPv4 address as a parsed URL spells it.
+priv fn is_ipv4(host: str) -> bool {
+    ipv4_bits(host).is_some()
+}
+
+/// The 32 bits of the dotted decimal address `text`.
+priv fn ipv4_bits(text: str) -> Option<u64> {
+    let parts = text.split(".")
+    if parts.len() != 4 { return .None }
+    let bits: u64 = 0
+    for part in parts {
+        let n: u64 = std.num.parse_u64(part) ?? 256
+        if part.is_empty() || part.len() > 3 || n > 255 { return .None }
+        bits = bits * 256 + n
+    }
+    .Some(bits)
+}

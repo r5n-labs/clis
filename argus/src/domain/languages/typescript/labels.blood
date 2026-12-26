@@ -1,0 +1,199 @@
+namespace argus
+
+priv const TS_LABEL_UNITS: u64 = 120
+priv const TS_LABEL_HEAD: u64 = 80
+priv const TS_ELLIPSIS: str = "…"
+priv const TS_LABEL_TAIL: u64 = 39
+priv const TS_START_WINDOW: u64 = 160
+priv const TS_END_WINDOW: u64 = 64
+priv const TS_WINDOW_FACTOR: u64 = 4
+priv const TS_WIDEST_UNIT: u64 = 3
+priv const TS_UNSETTLED_END: u64 = 2
+
+/// The argument lists of the calls of a file, by their start and by their end, `elidedExcerpts` in
+/// expression-label.ts.
+priv struct TsArguments {
+    by_start: Vec<SyntaxNode>
+    by_end: Vec<SyntaxNode>
+}
+
+priv fn ts_arguments(t: SyntaxTree, f: TsFields, uses: [SyntaxNode]) -> TsArguments {
+    let by_start: Vec<SyntaxNode> = []
+    for n in uses {
+        if !ts_is_call(node_kind(t, n)) { continue }
+        if child_in_field(t, n, f.arguments) is .Some(list) { by_start.push(list) }
+    }
+    let by_end = by_start.clone()
+    by_start.sort_by { a, b => node_start(t, a).cmp(node_start(t, b)) }
+    by_end.sort_by { a, b => node_end(t, a).cmp(node_end(t, b)) }
+    TsArguments { by_start, by_end }
+}
+
+priv fn ts_is_call(kind: str) -> bool {
+    match kind {
+        "call_expression" | "new_expression" => true,
+        _ => false,
+    }
+}
+
+/// How a report names the expression `n`: its text when that is short and on one line, otherwise
+/// one line without the arguments of its calls and, where that is still long, without its middle.
+/// `expressionLabels` in expression-label.ts. A chain of calls asks this for every link, so it reads
+/// no more of the source than the label needs.
+priv fn ts_label(t: SyntaxTree, lists: TsArguments, n: SyntaxNode) -> str {
+    let text = node_text(t, n)
+    let is_short = text.len() <= TS_LABEL_UNITS * TS_WIDEST_UNIT && utf16_len(text) <= TS_LABEL_UNITS
+    if is_short && !text.contains("\n") && !text.contains("\r") { return text.to_owned() }
+    let start = ts_label_start(t, lists, n)
+    if utf16_len(start) <= TS_LABEL_UNITS { return start }
+    "${utf16_prefix(start, TS_LABEL_HEAD)}$TS_ELLIPSIS${utf16_suffix(ts_label_end(t, lists, n), TS_LABEL_TAIL)}"
+}
+
+/// The line of `n` without arguments, whole or at least as far as a label can show it.
+priv fn ts_label_start(t: SyntaxTree, lists: TsArguments, n: SyntaxNode) -> str {
+    loop (window: u64 = TS_START_WINDOW) {
+        let (text, whole) = ts_forwards(t, lists, n, window)
+        let line = ts_one_line(text[..ts_text_end(text)])
+        if whole || utf16_len(line) > TS_LABEL_UNITS + TS_UNSETTLED_END { break line }
+        continue(window * TS_WINDOW_FACTOR)
+    }
+}
+
+/// The end of the line of `n` without arguments, at least as much as a label can show.
+priv fn ts_label_end(t: SyntaxTree, lists: TsArguments, n: SyntaxNode) -> str {
+    loop (window: u64 = TS_END_WINDOW) {
+        let (text, whole) = ts_backwards(t, lists, n, window)
+        let line = ts_one_line(ts_trimmed_start(text))
+        if whole || utf16_len(line) >= TS_LABEL_TAIL { break line }
+        continue(window * TS_WINDOW_FACTOR)
+    }
+}
+
+/// About `length` bytes from the start of `n` with each argument list elided, and whether that is
+/// all.
+priv fn ts_forwards(t: SyntaxTree, lists: TsArguments, n: SyntaxNode, length: u64) -> (str, bool) {
+    let end = node_end(t, n)
+    let out = ""
+    let at = node_start(t, n)
+    while at < end && out.len() < length {
+        let next = first_from(lists.by_start, t, at)
+        let list: Option<SyntaxNode> = if next < lists.by_start.len() && node_start(t, lists.by_start[next]) < end { .Some(lists.by_start[next]) } else { .None }
+        let limit: u64 = match list {
+            .Some(l) => node_start(t, l),
+            .None => end,
+        }
+        let stop = if limit <= at + length { limit } else { ts_char_floor(t.source, at + length) }
+        out.push(t.source[at..stop])
+        at = stop
+        if list is .Some(l) && at == limit {
+            ts_push_elided(mut out, t, l)
+            at = node_end(t, l)
+        }
+    }
+    (out, at == end)
+}
+
+/// `ts_forwards` from the end of `n`.
+priv fn ts_backwards(t: SyntaxTree, lists: TsArguments, n: SyntaxNode, length: u64) -> (str, bool) {
+    let start = node_start(t, n)
+    let pieces: Vec<str> = []
+    let held: u64 = 0
+    let at = node_end(t, n)
+    while at > start && held < length {
+        let after = ts_first_ending_after(t, lists.by_end, at)
+        let list: Option<SyntaxNode> = if after > 0 && node_start(t, lists.by_end[after - 1]) > start { .Some(lists.by_end[after - 1]) } else { .None }
+        let limit: u64 = match list {
+            .Some(l) => node_end(t, l),
+            .None => start,
+        }
+        let stop = if at <= limit + length { limit } else { ts_char_floor(t.source, at - length) }
+        pieces.push(t.source[stop..at].clone())
+        held += at - stop
+        at = stop
+        if list is .Some(l) && at == limit {
+            let elided = ""
+            ts_push_elided(mut elided, t, l)
+            held += elided.len()
+            pieces.push(elided)
+            at = node_start(t, l)
+        }
+    }
+    pieces.reverse()
+    (std.text.join(pieces, ""), at == start)
+}
+
+/// The place of the first of `lists`, which are in the order of their ends, that ends after `at`.
+priv fn ts_first_ending_after(t: SyntaxTree, lists: [SyntaxNode], at: u64) -> u64 {
+    loop (low: u64 = 0, high: u64 = lists.len()) {
+        if low >= high { break low }
+        let middle = low + (high - low) / 2
+        if node_end(t, lists[middle]) <= at { continue(middle + 1, high) }
+        continue(low, middle)
+    }
+}
+
+/// The argument list with an ellipsis for what is in it.
+priv fn ts_push_elided(mut out: str, t: SyntaxTree, list: SyntaxNode) {
+    let text = node_text(t, list)
+    out.push(text[..1])
+    if ts_first_named(t, list).is_some() { out.push(TS_ELLIPSIS) }
+    out.push(text[text.len() - 1..])
+}
+
+/// `at`, or the start of the character that it lies in.
+priv fn ts_char_floor(text: str, at: u64) -> u64 {
+    loop (floor: u64 = at) {
+        if floor == 0 || floor >= text.len() || units_of_byte(text.byte(floor)) != 0 { break floor }
+        continue(floor - 1)
+    }
+}
+
+/// `text` on one line: white space with a line break in it is one space, or nothing before a member.
+priv fn ts_one_line(text: str) -> str {
+    let out = ""
+    let at: u64 = 0
+    while at < text.len() {
+        let (c, width) = char_at(text, at)
+        if !is_js_space(c) {
+            out.push(text[at..at + width])
+            at += width
+            continue
+        }
+        let end = at
+        let breaks = false
+        while end < text.len() {
+            let (space, space_width) = char_at(text, end)
+            if !is_js_space(space) { break }
+            if space == 10 || space == 13 { breaks = true }
+            end += space_width
+        }
+        if !breaks {
+            out.push(text[at..end])
+        } else if !text[end..].starts_with(".") && !text[end..].starts_with("?.") {
+            out.push(" ")
+        }
+        at = end
+    }
+    out
+}
+
+/// Where the white space at the end of `s` starts, the length of `s.trimEnd()`.
+priv fn ts_text_end(s: str) -> u64 {
+    loop (end: u64 = s.len()) {
+        if end == 0 { break 0 }
+        let last = ts_char_floor(s, end - 1)
+        let (c, _) = char_at(s, last)
+        if !is_js_space(c) { break end }
+        continue(last)
+    }
+}
+
+/// `s.trimStart()`.
+priv fn ts_trimmed_start(s: str) -> str {
+    loop (at: u64 = 0) {
+        if at >= s.len() { break "" }
+        let (c, width) = char_at(s, at)
+        if !is_js_space(c) { break s[at..].clone() }
+        continue(at + width)
+    }
+}

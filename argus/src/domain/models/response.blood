@@ -1,0 +1,53 @@
+namespace argus
+
+/// A checked answer of a provider, `ApiResponse` in systemone/schemas.ts.
+priv struct ModelResponse {
+    model: str
+    answers: Vec<(str, Answer)>
+    input_tokens: f64
+    output_tokens: f64
+}
+
+/// The answer `v` to a request that asked questions with the criteria `asked`, in their order,
+/// `parseResponse` in systemone/schemas.ts.
+priv fn parse_model_response(v: Option<std.json.Value>, asked: [Vec<(str, str)>]) -> ModelResponse fails { Invalid } {
+    let raw = record_of(v, "API response")?
+    let given = record_of(member(raw, "answers"), "answers")?
+    if !answers_all(given, asked.len) { fail invalid("Response question IDs do not match the request") }
+    let usage = record_of(member(raw, "usage"), "usage")?
+    let model = text_value(member(raw, "model"))?
+    let answers: Vec<(str, Answer)> = []
+    for m in given {
+        let index: u64 = payload_question_index(m.0) ?? 0
+        answers.push((m.0.clone(), parse_answer(.Some(m.1.clone()), .Some(asked[index].clone()))?))
+    }
+    ModelResponse { model, answers, input_tokens: token_count(member(usage, "input_tokens"))?, output_tokens: token_count(member(usage, "output_tokens"))? }
+}
+
+/// Whether the names in `given`, which has none twice, are those of `count` questions.
+priv fn answers_all(given: [(str, std.json.Value)], count: u64) -> bool {
+    if given.len != count { return false }
+    for m in given {
+        let .Some(index) = payload_question_index(m.0) else { return false }
+        if index >= count { return false }
+    }
+    true
+}
+
+priv fn token_count(v: Option<std.json.Value>) -> f64 fails { Invalid } {
+    let .Some(n) = number_of(v) else { fail invalid("Invalid API token usage") }
+    if !is_safe_integer(n) || n < 0.0 { fail invalid("Invalid API token usage") }
+    n
+}
+
+/// The usage of `r` as a receipt keeps it.
+priv fn model_usage_json(r: ModelResponse) -> std.json.Value {
+    object_of([("input_tokens", number_json(r.input_tokens)), ("output_tokens", number_json(r.output_tokens))])
+}
+
+/// `r` as `JSON.stringify` writes the TypeScript response.
+priv fn model_response_json(r: ModelResponse) -> std.json.Value {
+    let answers = std.json.object()
+    for pair in r.answers { answers.push(pair.0, answer_json(pair.1)) }
+    object_of([("model", clikit.str_json(r.model)), ("answers", answers.finish()), ("usage", model_usage_json(r))])
+}

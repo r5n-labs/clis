@@ -1,0 +1,130 @@
+namespace argus
+
+/// A request with everything that its attempts need: its number `place` for whoever asked, the
+/// criteria of its questions, and how often it was tried.
+priv struct ModelCall {
+    place: u64
+    request: ModelRequest
+    asked: Vec<Vec<(str, str)>>
+    attempt: u64 = 0
+}
+
+priv linear struct RunningCall {
+    call: ModelCall
+    wire: WireCall
+}
+
+/// The requests of one run: those that wait for their turn, in the order in which they asked, and
+/// those that are under way. `end_calls` gives it up.
+priv linear struct ModelCalls {
+    client: ModelClient
+    schedule: RequestSchedule
+    waiting: Vec<ModelCall>
+    running: Vec<RunningCall>
+}
+
+/// What happened to a request. Only `Retrying` leaves it in the queue.
+priv enum CallEvent {
+    Retrying { notice: RetryNotice }
+    Answered { place: u64, response: ModelResponse }
+    Failed { place: u64, failure: clikit.Fault }
+}
+
+priv fn open_calls(client: ModelClient) -> ModelCalls {
+    ModelCalls { client: client.clone(), schedule: RequestSchedule {}, waiting: [], running: Vec.new_linear<RunningCall>() }
+}
+
+/// Puts the request of `batch` into the queue under the number `place`.
+priv fn ask_model(mut calls: ModelCalls, place: u64, plan: ReviewPlan, batch: RequestBatch) fails { Invalid } {
+    let url = model_request_url(calls.client, batch.model)?
+    let asked: Vec<Vec<(str, str)>> = []
+    for i in batch.items { asked.push(plan.items[i].question.criteria.clone()) }
+    let request = ModelRequest { url, key: calls.client.key.clone(), body: payload_text(plan, batch)? }
+    calls.waiting.push(ModelCall { place, request, asked })
+}
+
+/// The time in milliseconds on a clock that is never set back.
+priv fn request_clock_ms() -> f64 needs { std.sys.Clock } {
+    std.sys.Clock.now().to_f64() / NANOS_PER_MS
+}
+
+/// Starts requests as the schedule allows and waits for the next thing that happens to one of them;
+/// `.None` when there is no request left. Everything runs in this one loop, so whoever handles an
+/// event is not interrupted by another request.
+priv fn next_call_event(mut calls: ModelCalls) -> Option<CallEvent> needs { ModelWire, std.sys.Clock } {
+    loop {
+        if ended_call(mut calls) is .Some(event) { return .Some(event) }
+        if calls.waiting.is_empty() && calls.running.is_empty_linear() { return .None }
+        let until_turn = start_next(mut calls)
+        if until_turn is .Some(ms) && ms <= 0.0 { continue }
+        ModelWire.rest(until_turn)
+    }
+}
+
+/// Starts the first request that waits when its turn has come, and gives the time until then
+/// otherwise; `.None` when none waits.
+priv fn start_next(mut calls: ModelCalls) -> Option<f64> needs { ModelWire, std.sys.Clock } {
+    if calls.waiting.is_empty() { return .None }
+    let now = request_clock_ms()
+    let bytes = calls.waiting[0].request.body.len()
+    let wait = request_wait(mut calls.schedule, now, bytes)
+    if wait > 0.0 { return .Some(wait) }
+    let call = calls.waiting.remove(0) ?? return .None
+    request_started(mut calls.schedule, now, bytes)
+    let wire = ModelWire.send(call.request)
+    calls.running.push_linear(RunningCall { call, wire })
+    .Some(0.0)
+}
+
+/// The end of the first running request that has ended.
+priv fn ended_call(mut calls: ModelCalls) -> Option<CallEvent> needs { ModelWire, std.sys.Clock } {
+    for i in 0..calls.running.len_linear() {
+        let .Some(result) = ModelWire.look(mut calls.running[i].wire) else { continue }
+        let taken = try calls.running.remove(i)
+        let .Ok(ended) = move taken else { return .None }
+        let RunningCall { call, wire } = move ended
+        ModelWire.hang_up(move wire)
+        return .Some(settled_call(mut calls, call, result))
+    }
+    .None
+}
+
+/// What the end `result` of an attempt means for `call`, which goes back into the queue when another
+/// attempt may help, `evaluate` in systemone/SystemOneClient.ts.
+priv fn settled_call(mut calls: ModelCalls, move call: ModelCall, result: WireResult) -> CallEvent needs { std.sys.Clock } {
+    let read = try wire_response(calls.client, call.asked, result)
+    let failure = match read {
+        .Ok(response) => return .Answered { place: call.place, response },
+        .Err(f) => f,
+    }
+    if !failure.retryable || call.attempt >= calls.client.retries {
+        return .Failed { place: call.place, failure: request_fault(failure, calls.client.credentials) }
+    }
+    let delay_ms = request_retry_delay(call.attempt, failure)
+    pause_requests(mut calls.schedule, request_clock_ms(), delay_ms)
+    call.attempt += 1
+    let notice = RetryNotice { reason: failure.message.clone(), retry: call.attempt, retries: calls.client.retries, delay_ms }
+    calls.waiting.push(call)
+    .Retrying { notice }
+}
+
+/// The answer in `result`, or why there is none.
+priv fn wire_response(client: ModelClient, asked: [Vec<(str, str)>], result: WireResult) -> ModelResponse needs { std.sys.Clock } fails { RequestFailure } {
+    match result {
+        .Answered { status, retry_after, body } => {
+            if !is_success(status) { fail http_request_failure(status, retry_after, epoch_ms(std.sys.Clock.wall()), client.name) }
+            read_model_answer(client, body, asked)?
+        },
+        .Unanswered { cause } => fail unanswered_request(client, cause),
+        .CutOff { cause } => fail unreadable_answer(client, cause),
+    }
+}
+
+/// Ends the requests that still run.
+priv fn end_calls(move calls: ModelCalls) needs { ModelWire } {
+    let ModelCalls { client: _, schedule: _, waiting: _, running } = move calls
+    running.drain_with { move r =>
+        let RunningCall { call: _, wire } = move r
+        ModelWire.hang_up(move wire)
+    }
+}

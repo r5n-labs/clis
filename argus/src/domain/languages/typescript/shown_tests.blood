@@ -1,0 +1,182 @@
+namespace argus
+
+/// The lines that show the symbols of a module, `showSymbols` in scripts/reference-typescript.ts.
+/// Scopes, tables, expressions and uses get their numbers as they are met, because only what refers
+/// to what is the same in both versions.
+priv struct TsShown {
+    lines: Vec<str> = []
+    scopes: Vec<u64> = []
+    scope_numbers: Map<u64, u64>
+    table_numbers: Map<u64, u64>
+    expressions: Map<u64, u64>
+    uses: Map<u64, u64>
+    units: Utf16Index
+}
+
+priv fn ts_text_or_null(text: Option<str>) -> str {
+    match text {
+        .Some(t) => js_string(t),
+        .None => "null",
+    }
+}
+
+priv fn ts_count_or_null(count: Option<u64>) -> str {
+    match count {
+        .Some(n) => "$n",
+        .None => "null",
+    }
+}
+
+priv fn ts_counts(counts: [u64]) -> str {
+    let items: Vec<str> = []
+    for n in counts { items.push("$n") }
+    "[${std.text.join(items, ",")}]"
+}
+
+priv fn ts_bit(flag: bool) -> str {
+    if flag { "1" } else { "0" }
+}
+
+/// `t` as `showTarget` in scripts/reference-typescript.ts writes it.
+priv fn ts_target_line(t: SourceTarget) -> str {
+    let strings: str = match t.strings {
+        .Some(items) => query_texts(items),
+        .None => "null",
+    }
+    let head = query_texts([t.id.clone(), t.group.clone(), t.path.clone(), t.owner.clone(), t.name.clone()])
+    let texts = "${js_string(t.source)},${js_string(t.comments)},${ts_text_or_null(t.leading_comments)}"
+    "${head[..head.len() - 1]},${t.line},${t.end_line},$texts,${query_texts(t.declarations)},${query_texts(t.references)},${query_texts(t.calls)},${ts_text_or_null(t.documentation)},$strings]"
+}
+
+priv fn ts_scope_number(mut d: TsShown, scope: Option<u64>) -> Option<u64> {
+    let .Some(s) = scope else { return .None }
+    if d.scope_numbers.lookup(s) is .Some(known) { return .Some(known) }
+    d.scopes.push(s)
+    d.scope_numbers.insert(s, d.scopes.len() - 1)
+    .Some(d.scopes.len() - 1)
+}
+
+priv fn ts_expression_number(mut d: TsShown, m: TsModule, expression: Option<u64>) -> Option<u64> {
+    let .Some(whole) = expression else { return .None }
+    let chain: Vec<u64> = []
+    loop (at: Option<u64> = .Some(whole)) {
+        let .Some(e) = at else { break }
+        if d.expressions.contains(e) { break }
+        chain.push(e)
+        let inner: Option<u64> = match m.expressions[e] {
+            .Member { receiver, .. } => .Some(receiver),
+            .Call(callee) => .Some(callee),
+            .New(callee) => .Some(callee),
+            _ => .None,
+        }
+        continue(inner)
+    }
+    while chain.try_pop() is .Some(e) {
+        let line: str = match m.expressions[e] {
+            .Unknown => "[\"unknown\"]",
+            .Name { name, in_type } => "[\"name\",${js_string(name)},$in_type]",
+            .Member { receiver, name } => "[\"member\",${ts_count_or_null(d.expressions.lookup(receiver))},${js_string(name)}]",
+            .Call(callee) => "[\"call\",${ts_count_or_null(d.expressions.lookup(callee))}]",
+            .New(callee) => "[\"new\",${ts_count_or_null(d.expressions.lookup(callee))}]",
+        }
+        d.expressions.insert(e, d.expressions.len())
+        d.lines.push("expression $line")
+    }
+    d.expressions.lookup(whole)
+}
+
+priv fn ts_use_number(mut d: TsShown, m: TsModule, use: u64) -> u64 {
+    if d.uses.lookup(use) is .Some(known) { return known }
+    let number = d.uses.len()
+    d.uses.insert(use, number)
+    let expression = ts_expression_number(mut d, m, .Some(m.uses[use].expression))
+    let scope = ts_scope_number(mut d, .Some(m.uses[use].scope))
+    d.lines.push("use [${ts_count_or_null(expression)},${ts_count_or_null(scope)},${ts_text_or_null(m.uses[use].unresolved)}]")
+    number
+}
+
+priv fn ts_role_label(role: Option<TestCallRole>) -> str {
+    match role {
+        .Some(.Test) => "\"test\"",
+        .Some(.Suite) => "\"suite\"",
+        .Some(.Fixture) => "\"fixture\"",
+        .None => "null",
+    }
+}
+
+priv fn ts_show_unit(mut d: TsShown, m: TsModule, file: SourceFile, unit: u64) {
+    let u = m.units[unit].clone()
+    let names = query_texts([u.id.clone(), u.name.clone(), ts_unit_kind_label(u.kind), ts_unit_source(m, unit).to_owned(), ts_unit_header(m, unit).to_owned(), u.documentation.clone()])
+    d.lines.push("unit ${names[..names.len() - 1]},${u.line},${u.end_line}]")
+    let scope = ts_scope_number(mut d, .Some(u.scope))
+    let members = ts_scope_number(mut d, u.members)
+    d.lines.push("at [${utf16_offset(d.units, m.source, u.start)},${utf16_offset(d.units, m.source, u.end)},${ts_count_or_null(scope)},${ts_count_or_null(members)},${ts_role_label(u.role)}]")
+    let uses: Vec<u64> = []
+    for use in u.uses { uses.push(ts_use_number(mut d, m, use)) }
+    let bases: Vec<u64> = []
+    for base in u.bases { bases.push(ts_expression_number(mut d, m, .Some(base)) ?? 0) }
+    d.lines.push("rests on [${ts_counts(uses)},${ts_counts(bases)}]")
+    let gives = ts_expression_number(mut d, m, u.return_type)
+    let returns = ts_scope_number(mut d, u.return_scope)
+    let target: str = match u.target {
+        .Some(t) => js_string(file.targets[t].id),
+        .None => "null",
+    }
+    d.lines.push("gives [${ts_count_or_null(gives)},${ts_count_or_null(returns)},$target]")
+}
+
+priv fn ts_binding_text(mut d: TsShown, m: TsModule, binding: u64) -> str {
+    let b = m.bindings[binding].clone()
+    let scope = ts_scope_number(mut d, .Some(b.scope))
+    let evaluated = ts_scope_number(mut d, b.evaluation_scope)
+    let value = ts_expression_number(mut d, m, b.value)
+    let annotation = ts_expression_number(mut d, m, b.annotation)
+    let imported: str = match b.imported {
+        .Some((module, name)) => query_texts([module.clone(), name.clone()]),
+        .None => "null",
+    }
+    let flags = "${ts_bit(b.reassigned)}${ts_bit(b.reserved)}${ts_bit(b.member)}${ts_bit(b.overload_signature)}${ts_bit(b.type_parameter)}"
+    "[${js_string(b.name)},${ts_count_or_null(scope)},${ts_count_or_null(evaluated)},${ts_count_or_null(b.unit)},${ts_count_or_null(value)},${ts_count_or_null(annotation)},$imported,\"$flags\"]"
+}
+
+priv fn ts_show_scope(mut d: TsShown, m: TsModule, scope: u64) {
+    let s = m.scopes[scope].clone()
+    let parent = ts_scope_number(mut d, s.parent)
+    d.lines.push("scope [${js_string(s.name)},${ts_count_or_null(parent)},${ts_count_or_null(s.owner)},${ts_count_or_null(s.this_owner)},\"${ts_bit(s.this_boundary)}${ts_bit(s.declaration_boundary)}\"]")
+    if d.table_numbers.lookup(s.names) is .Some(known) {
+        d.lines.push("table of [$known]")
+        return
+    }
+    d.table_numbers.insert(s.names, d.table_numbers.len())
+    for i in 0..m.tables[s.names].len() {
+        let bindings: Vec<str> = []
+        for binding in m.tables[s.names].values_view()[i] { bindings.push(ts_binding_text(mut d, m, binding)) }
+        d.lines.push("name [${js_string(m.tables[s.names].keys_view()[i])},${std.text.join(bindings, ",")}]")
+    }
+}
+
+/// A parsed file as `showParsed` in scripts/reference-typescript.ts writes it.
+priv fn ts_parsed_lines(file: SourceFile, m: TsModule) -> Vec<str> {
+    let d = TsShown { scope_numbers: Map.new(), table_numbers: Map.new(), expressions: Map.new(), uses: Map.new(), units: utf16_index(m.source) }
+    let head = query_texts([file.adapter_id.clone(), file.language.clone(), file.path.clone()])
+    d.lines.push("${head[..head.len() - 1]},${query_texts(file.references)}]")
+    for t in file.targets { d.lines.push(ts_target_line(t)) }
+    ts_scope_number(mut d, .Some(0))
+    for unit in 0..m.units.len() { ts_show_unit(mut d, m, file, unit) }
+    for e in m.exports { d.lines.push("export [${js_string(e.name)},${ts_text_or_null(e.local)},${ts_text_or_null(e.from)},${ts_text_or_null(e.imported)},${ts_count_or_null(e.unit)}]") }
+    for star in m.stars { d.lines.push("star [${js_string(star.0)},${star.1}]") }
+    let next: u64 = 0
+    while next < d.scopes.len() {
+        ts_show_scope(mut d, m, d.scopes[next])
+        next += 1
+    }
+    d.lines
+}
+
+/// What the file `path` with the text `source` gives, or how it fails.
+priv fn typescript_lines(path: str, source: str) -> Vec<str> needs { NativeTrees } {
+    match try parse_typescript(path, source[0..].clone()) {
+        .Ok((file, module)) => ts_parsed_lines(file, module),
+        .Err(f) => [failure_line(f, "<none>")],
+    }
+}

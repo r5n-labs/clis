@@ -1,0 +1,68 @@
+namespace argus
+
+priv const PAYLOAD_PIECES: [str; 14] = ["a", " ", "\n", "\"", "\\", "\t", "\u{1}", "\u{7f}", "ż", "\u{2028}", "🦊", "</script>", "func ready():", "é"]
+
+/// A context whose texts hold everything that JSON writes in a way of its own.
+priv fn thrown_context(mut d: Dice) -> ReviewContext {
+    let related: Vec<RelatedSource> = []
+    for _ in 0..roll(mut d, 3) { related.push(RelatedSource { path: thrown(mut d, PAYLOAD_PIECES, 3), source: thrown(mut d, PAYLOAD_PIECES, 9) }) }
+    let gaps: Vec<Unresolved> = []
+    for _ in 0..roll(mut d, 3) { gaps.push(Unresolved { path: thrown(mut d, PAYLOAD_PIECES, 3), expressions: [thrown(mut d, PAYLOAD_PIECES, 3), "x"] }) }
+    ReviewContext {
+        language: thrown(mut d, PAYLOAD_PIECES, 2),
+        path: thrown(mut d, PAYLOAD_PIECES, 3),
+        source: thrown(mut d, PAYLOAD_PIECES, 30),
+        related,
+        unresolved: if roll(mut d, 2) == 0 { .None } else { .Some(gaps) },
+        reference_scope: if roll(mut d, 2) == 0 { .None } else { .Some(thrown(mut d, PAYLOAD_PIECES, 4)) },
+        notes: if roll(mut d, 2) == 0 { .None } else { .Some([thrown(mut d, PAYLOAD_PIECES, 4), "note"]) },
+    }
+}
+
+test "models: a request is the text of TypeScript, and its size is known without writing it" {
+    provide { std.sys.Host } {
+        let r = recording("model-payloads")?
+        let dir = std.r#test.TempDir.with_prefix("argus-payloads-")?
+        defer dir.close()?
+        let d = Dice { state: 20261226 }
+        let cases = std.buf.new<std.json.Value>()
+        let lines: Vec<str> = []
+        for model in ["jev-1.13.0", "clef", "@cf/cloudflare/clef-flash"] {
+            for count in [0u64, 1, 2, 12] {
+                for _ in 0..4 {
+                    let plan = ReviewPlan { root: "/p", model: model.clone(), contexts: [thrown_context(mut d)] }
+                    let bytes = payload_envelope_bytes(model, plan.contexts[0])?
+                    lines.push("")
+                    for i in 0..count {
+                        let item = numbered_item(i, 0, thrown(mut d, PAYLOAD_PIECES, 20))
+                        item.question.criteria = [("7", thrown(mut d, PAYLOAD_PIECES, 5)), ("${thrown(mut d, PAYLOAD_PIECES, 2)}z", "")]
+                        bytes += payload_question_bytes(i, payload_question_body_bytes(item))
+                        plan.items.push(item)
+                    }
+                    let batch = RequestBatch { id: "", model: model.clone(), context: 0, items: range_of(count) }
+                    let text = payload_text(plan, batch)?
+                    assert text.len() == bytes
+                    lines[lines.len() - 1] = "$text\n$bytes\n${payload_envelope_bytes(model, plan.contexts[0])?}\n${fingerprint(payload_state_json(plan.contexts[0]))}"
+                    cases.push(payload_json(plan, batch, model))
+                }
+            }
+        }
+        let input = std.path.join(dir.path(), "payloads.json")
+        put(input, compact_json(.List { items: move cases }))?
+        assert_same("payloads", answer(mut r, "random contexts and questions", dir.path(), "model-payloads", [input])?, std.text.join(lines, "\n"))
+        close_recording(r)?
+    }
+}
+
+/// The numbers below `count`.
+priv fn range_of(count: u64) -> Vec<u64> {
+    let out: Vec<u64> = []
+    for i in 0..count { out.push(i) }
+    out
+}
+
+test "models: a question is found by its name only when the name is spelled as a request spells it" {
+    assert payload_question_index("q0") == .Some(0)
+    assert payload_question_index("q12") == .Some(12)
+    for name in ["", "q", "q01", "q+1", "q-1", "0", "Q0", "q1 ", "q99999999999999999999999"] { assert payload_question_index(name).is_none() }
+}

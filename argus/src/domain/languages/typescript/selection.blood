@@ -1,0 +1,124 @@
+namespace argus
+
+priv const TS_SOURCE_BYTES: u64 = 65000
+priv const TS_NOTE_BYTES: u64 = 8000
+priv const TS_DEPTH: u64 = 1
+priv const TS_SELECTION_SCOPE: str = "TypeScript static references: complete target, selected declarations, local helpers and inherited contracts. Relative imports and re-exports resolve only among included files. Package exports, tsconfig aliases, inferred generic/union types, dynamic dispatch and framework runtime behaviour are not resolved. Test fixtures are evidence, not proof of lifecycle ordering. Other implementations may be omitted by reference depth or byte allowance."
+
+/// One selection while it is made, the fields of `ReferenceSelection` in ReferenceSelection.ts.
+/// `notes` holds a path and places of notes.
+priv struct TsSelection {
+    number: u64
+    path: str
+    limit: u64
+    selected: Vec<u64> = []
+    pending: Vec<u64> = []
+    notes: Map<str, Vec<u64>>
+}
+
+/// The source of `target` with the declarations that it rests on, `select` in
+/// TypeScriptReferences.ts; none when its file is no module of the project. A target that is no
+/// class or function of the file stands for the whole of it.
+priv fn typescript_selection(mut p: TsProject, modules: [TsModule], target: SourceTarget, options: ReferenceOptions) -> Option<ReferenceSelection> {
+    let .Some(m) = p.paths.lookup(target.path) else { return .None }
+    p.selections += 1
+    let s = TsSelection { number: p.selections, path: target.path.clone(), limit: options.depth ?? TS_DEPTH, notes: Map.new() }
+    let root: Option<u64> = if target.id.starts_with("${target.group}:") { ts_unit_with_target(mut p, modules, m, target.id[target.group.len() + 1..]) } else { .None }
+    if root is .Some(unit) {
+        ts_select_unit(mut s, mut p, modules, m, unit, options.fixtures)
+    } else {
+        for unit in 0..modules[m].units.len() { ts_add(mut s, mut p, modules, ts_record(p, m, unit), 0, true, false) }
+    }
+    let cursor: u64 = 0
+    while cursor < s.pending.len() {
+        ts_go_on(mut s, mut p, modules, s.pending[cursor])
+        cursor += 1
+    }
+    .Some(ts_rendered(mut s, mut p, modules, m, root, target, options.source_bytes ?? TS_SOURCE_BYTES))
+}
+
+/// Selects a class or a function with its class, what it inherits and its fixtures.
+priv fn ts_select_unit(mut s: TsSelection, mut p: TsProject, modules: [TsModule], m: u64, unit: u64, fixtures: bool) {
+    ts_add(mut s, mut p, modules, ts_record(p, m, unit), 0, true, false)
+    let scope = modules[m].units[unit].scope
+    if modules[m].scopes[scope].owner is .Some(owner) {
+        if modules[m].units[owner].kind == .Class {
+            ts_add(mut s, mut p, modules, ts_record(p, m, owner), 0, false, false)
+            ts_add_contracts(mut s, mut p, modules, m, unit, owner)
+        }
+    }
+    if !fixtures || p.fixtures[m].is_empty() { return }
+    let around: Set<u64> = Set.new()
+    loop (at: Option<u64> = .Some(scope)) {
+        let .Some(here) = at else { break }
+        around.insert(here)
+        continue(modules[m].scopes[here].parent)
+    }
+    for fixture in p.fixtures[m].clone() {
+        if around.contains(modules[m].units[fixture].scope) { ts_add(mut s, mut p, modules, ts_record(p, m, fixture), 0, true, false) }
+    }
+}
+
+/// Adds a unit that is `depth` files away, `add` in ReferenceSelection.ts. A `contract` is added at
+/// any depth.
+priv fn ts_add(mut s: TsSelection, mut p: TsProject, modules: [TsModule], record: u64, depth: u64, full: bool, contract: bool) {
+    if !contract && depth > s.limit {
+        let note = ts_outside_note(mut p, modules, record)
+        ts_add_note(mut s, mut p, s.path, note)
+        return
+    }
+    let known = p.records[record].selection == s.number
+    if known && (p.records[record].full || !full) && p.records[record].depth <= depth { return }
+    if known {
+        p.records[record].depth = std.num.min(p.records[record].depth, depth)
+        p.records[record].full = p.records[record].full || full
+    } else {
+        p.records[record].selection = s.number
+        p.records[record].depth = depth
+        p.records[record].full = full
+        s.selected.push(record)
+    }
+    if full { s.pending.push(record) }
+}
+
+/// Whether a unit that is found on the way is selected as a whole: a class is its heading only.
+priv fn ts_is_whole(p: TsProject, modules: [TsModule], record: u64) -> bool {
+    modules[p.records[record].module].units[p.records[record].unit].kind != .Class
+}
+
+/// Adds what the uses of a unit lead to, `follow` in ReferenceSelection.ts.
+priv fn ts_go_on(mut s: TsSelection, mut p: TsProject, modules: [TsModule], record: u64) {
+    let m = p.records[record].module
+    let depth = p.records[record].depth
+    for link in ts_links(mut p, modules, record) {
+        match link {
+            .Note(note) => ts_add_note(mut s, mut p, modules[m].path, note),
+            .Unit(next) => ts_add(mut s, mut p, modules, next, if p.records[next].module == m { depth } else { depth + 1 }, ts_is_whole(p, modules, next), false),
+        }
+    }
+}
+
+/// Adds what the method `unit` of the class `owner` must agree with in the bases, `contracts` in
+/// ReferenceSelection.ts.
+priv fn ts_add_contracts(mut s: TsSelection, mut p: TsProject, modules: [TsModule], m: u64, unit: u64, owner: u64) {
+    let name = modules[m].units[unit].name.clone()
+    let member: str = if name.starts_with("get ") || name.starts_with("set ") { name[4..].clone() } else { name.clone() }
+    for base in modules[m].units[owner].bases {
+        let answer = ts_answer(mut p, modules, m, base, modules[m].units[owner].scope)
+        let found = ts_taken(mut p, answer, p.records.len() + s.number)
+        if p.answers[answer].resolved is .Some(receiver) {
+            let (_, included) = ts_follow(mut p, modules, .Member { receiver, name: member.clone() })
+            found.append_move(included)
+        } else {
+            let note = ts_note(mut p, m, "Unresolved inherited contract for ${modules[m].units[owner].name}.$name")
+            ts_add_note(mut s, mut p, s.path, note)
+        }
+        for record in found { ts_add(mut s, mut p, modules, record, 0, ts_is_whole(p, modules, record), true) }
+    }
+}
+
+priv fn ts_add_note(mut s: TsSelection, mut p: TsProject, path: str, note: u64) {
+    if p.notes[note].selection == s.number { return }
+    p.notes[note].selection = s.number
+    s.notes.push_entry(path[0..].clone(), note)
+}

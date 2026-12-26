@@ -1,0 +1,42 @@
+namespace argus
+
+/// 2026-01-02T03:04:05.678Z in milliseconds since 1970.
+priv const SAMPLE_NOW: f64 = 1767323045678.0
+
+/// What the HTTP failure of `status` says, as the query `model-retry-after` writes it.
+priv fn http_failure_line(status: u64, header: Option<str>) -> str {
+    let f = http_request_failure(status, header, SAMPLE_NOW, "Clef endpoint")
+    let delays = std.buf.new<std.json.Value>()
+    for attempt in [0u64, 1, 2, 3, 4, 5, 9] { delays.push(number_json(request_retry_delay(attempt, f))) }
+    compact_json(json_items([clikit.str_json(f.message), .Bool { value: f.retryable }, number_json(f.retry_after_ms), clikit.str_json(request_failure_hint(f, "CLEF_API_KEY")), .List { items: move delays }]))
+}
+
+test "models: an HTTP failure waits, repeats and explains itself as in TypeScript" {
+    provide { std.sys.Host } {
+        let r = recording("model-retries")?
+        let dir = std.r#test.TempDir.with_prefix("argus-models-")?
+        defer dir.close()?
+        let headers: Vec<str> = [
+            "", " ", "0", "5", " 5 ", "1.5", ".5", "5.", "+7", "-3", "1e2", "1E+2", "2e-3", "1e400", "Infinity", "NaN", "0x10", "0b101", "0o17", "0xg", "0x", "+0x10", "1_000", "5s", "5, 7", "12 34", "300", "300.0001", "301", "86400", "1e12",
+            "Fri, 02 Jan 2026 03:04:35 GMT", "Fri, 02 Jan 2026 03:04:05 GMT", "Fri, 02 Jan 2026 03:04:06 GMT", "Fri, 02 Jan 2026 03:14:35 GMT", "Thu, 01 Jan 1970 00:00:05 GMT", "Thu, 01 Jan 2099 00:00:00 GMT",
+            "Friday, 02-Jan-26 03:04:35 GMT", "Friday, 02-Jan-94 03:04:35 GMT", "Fri Jan  2 03:04:35 2026", "Fri Jan 02 03:04:35 2026", "02 Jan 2026 03:04:35 GMT", "Fri, 2 January 2026 03:05 UTC", "fri, 02 jan 2026 03:04:35 gmt",
+            "Fri, 02 Jan 2026 04:04:35 +0100", "Fri, 02 Jan 2026 02:04:35 -0100", "2026-01-02T03:04:35Z", "2026-01-02T03:04:35.250Z", "2026-01-02T04:04:35+01:00", "Fri, 02 Foo 2026 03:04:35 GMT", "Fri, 32 Jan 2026 03:04:35 GMT", "Fri, 02 Jan 2026 25:04:35 GMT", "Fri, 02 Jan 2026 03:61:35 GMT",
+            "soon", "tomorrow", "Fri", "Fri,", "Jan", "dé", "-", "+", ".", "e5",
+        ]
+        let cases = std.buf.new<std.json.Value>()
+        let lines: Vec<str> = []
+        for header in headers {
+            cases.push(json_items([count_json(429), clikit.str_json(header)]))
+            lines.push(http_failure_line(429, .Some(header.clone())))
+        }
+        for status in [300u64, 304, 305, 400, 401, 402, 403, 404, 408, 409, 422, 425, 429, 500, 501, 502, 503, 504, 505, 520, 521, 529, 530, 599] {
+            cases.push(json_items([count_json(status), std.json.Value.Null]))
+            lines.push(http_failure_line(status, .None))
+            cases.push(json_items([count_json(status), clikit.str_json("400")]))
+            lines.push(http_failure_line(status, .Some("400")))
+        }
+        let expected = answer(mut r, "statuses and Retry-After headers", dir.path(), "model-retry-after", [compact_json(.List { items: move cases }), js_number(SAMPLE_NOW)])?
+        assert_same("Retry-After", expected, std.text.join(lines, "\n"))
+        close_recording(r)?
+    }
+}

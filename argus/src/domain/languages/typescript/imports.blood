@@ -1,0 +1,113 @@
+namespace argus
+
+/// The import statements of the file and the names they bind, `collectImports` in
+/// module-symbols.ts.
+priv fn ts_collect_imports(mut x: TsExtraction, s: TsText) {
+    for n in named_child_nodes(s.tree, tree_root(s.tree)) {
+        if node_kind(s.tree, n) != "import_statement" { continue }
+        let required = ts_named_of_kind(s.tree, n, "import_require_clause")
+        let path = ts_literal(s.tree, child_in_field(s.tree, required ?? n, s.fields.source))
+        let unit = ts_add_unit(mut x, s, n, "import:${path.clone() ?? "${node_utf16_start(s.tree, n)}"}", .Import, 0)
+        let .Some(module) = ts_given(path) else { continue }
+        if required is .Some(clause) {
+            if ts_named_of_kind(s.tree, clause, "identifier") is .Some(name) { ts_bind_import(mut x.module, node_text(s.tree, name).to_owned(), module, "export=", unit) }
+        }
+        let .Some(clause) = ts_named_of_kind(s.tree, n, "import_clause") else { continue }
+        for child in named_child_nodes(s.tree, clause) {
+            match node_kind(s.tree, child) {
+                "identifier" => ts_bind_import(mut x.module, node_text(s.tree, child).to_owned(), module, "default", unit),
+                "namespace_import" => {
+                    if ts_named_of_kind(s.tree, child, "identifier") is .Some(name) { ts_bind_import(mut x.module, node_text(s.tree, name).to_owned(), module, "*", unit) }
+                }
+                "named_imports" => {
+                    for specifier in named_child_nodes(s.tree, child) {
+                        let .Some(name) = ts_given(ts_literal_or_text(s.tree, child_in_field(s.tree, specifier, s.fields.name))) else { continue }
+                        ts_bind_import(mut x.module, ts_field_text(s, specifier, s.fields.alias) ?? name.clone(), module, name, unit)
+                    }
+                }
+                _ => {}
+            }
+        }
+    }
+}
+
+priv fn ts_bind_import(mut m: TsModule, name: str, module: str, exported: str, unit: u64) {
+    ts_bind(mut m, 0, TsBinding { name: name.clone(), imported: .Some((module.clone(), exported.clone())), unit: .Some(unit) })
+}
+
+/// What the export statements of the file export, `collectExports` in module-symbols.ts.
+priv fn ts_collect_exports(mut x: TsExtraction, s: TsText) {
+    for n in named_child_nodes(s.tree, tree_root(s.tree)) {
+        if node_kind(s.tree, n) == "export_statement" { ts_collect_export(mut x, s, n) }
+    }
+}
+
+priv fn ts_collect_export(mut x: TsExtraction, s: TsText, n: SyntaxNode) {
+    if ts_has_child(s.tree, n, "=") {
+        let .Some(name) = ts_named_of_kind(s.tree, n, "identifier") else { return }
+        let unit = ts_add_unit(mut x, s, n, "export=", .Import, 0)
+        x.module.exports.push(TsExport { name: "export=", local: .Some(node_text(s.tree, name).to_owned()), unit: .Some(unit) })
+        return
+    }
+    let from = ts_given(ts_literal(s.tree, child_in_field(s.tree, n, s.fields.source)))
+    if ts_named_of_kind(s.tree, n, "export_clause") is .Some(clause) {
+        let unit = ts_add_unit(mut x, s, n, "export:${node_utf16_start(s.tree, n)}", .Import, 0)
+        for specifier in named_child_nodes(s.tree, clause) { ts_export_specifier(mut x.module, s, specifier, from, unit) }
+        return
+    }
+    if from is .Some(module) {
+        let unit = ts_add_unit(mut x, s, n, "export:${node_utf16_start(s.tree, n)}", .Import, 0)
+        let alias: Option<SyntaxNode> = match ts_named_of_kind(s.tree, n, "namespace_export") {
+            .Some(namespace_) => ts_last_named(s.tree, namespace_),
+            .None => .None,
+        }
+        if ts_given(ts_literal_or_text(s.tree, alias)) is .Some(name) {
+            x.module.exports.push(TsExport { name, imported: .Some("*"), from: .Some(module.clone()), unit: .Some(unit) })
+        } else {
+            x.module.stars.push((module.clone(), unit))
+        }
+        return
+    }
+    let declaration = child_in_field(s.tree, n, s.fields.declaration)
+    if ts_has_child(s.tree, n, "default") { return ts_export_default(mut x, s, n, declaration) }
+    let .Some(declared) = declaration else { return }
+    if ts_field_text(s, declared, s.fields.name) is .Some(name) { ts_export_local(mut x.module, name) }
+    for variable in named_child_nodes(s.tree, declared) {
+        if node_kind(s.tree, variable) != "variable_declarator" { continue }
+        for name in ts_pattern_names(s.tree, s.fields, child_in_field(s.tree, variable, s.fields.name)) { ts_export_local(mut x.module, name) }
+    }
+}
+
+/// `name` or `name as alias` in the braces of an export.
+priv fn ts_export_specifier(mut m: TsModule, s: TsText, specifier: SyntaxNode, from: Option<str>, unit: u64) {
+    let .Some(original) = ts_literal_or_text(s.tree, child_in_field(s.tree, specifier, s.fields.name)) else { return }
+    let alias = ts_literal_or_text(s.tree, child_in_field(s.tree, specifier, s.fields.alias))
+    let .Some(name) = ts_given(.Some(alias ?? original.clone())) else { return }
+    let made: TsExport = if from is .Some(module) {
+        TsExport { name, imported: .Some(original), from: .Some(module.clone()), unit: .Some(unit) }
+    } else {
+        TsExport { name, local: .Some(original), unit: .Some(unit) }
+    }
+    m.exports.push(move made)
+}
+
+priv fn ts_export_default(mut x: TsExtraction, s: TsText, n: SyntaxNode, declaration: Option<SyntaxNode>) {
+    let local: Option<str> = match declaration {
+        .Some(declared) => ts_field_text(s, declared, s.fields.name),
+        .None => .None,
+    }
+    if local.is_none() && child_in_field(s.tree, n, s.fields.value) is .Some(value) {
+        if node_kind(s.tree, value) == "identifier" { local = .Some(node_text(s.tree, value).to_owned()) }
+    }
+    let start = node_start(s.tree, n)
+    let first = x.module.units.find_index { u => u.start == start }
+    let unit: u64 = match first {
+        .Some(known) => known,
+        .None => ts_add_unit(mut x, s, n, "default", .Declaration, 0),
+    }
+    x.module.exports.push(TsExport { name: "default", local, unit: .Some(unit) })
+}
+
+priv fn ts_export_local(mut m: TsModule, name: str) {
+    m.exports.push(TsExport { name: name.clone(), local: .Some(name.clone()) })
+}

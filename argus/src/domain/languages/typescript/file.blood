@@ -1,0 +1,60 @@
+namespace argus
+
+priv const TYPESCRIPT_ID: str = "typescript"
+priv const TYPESCRIPT_LABEL: str = "TypeScript"
+
+/// Whether `path` is a TypeScript file, `supports` in TypeScriptAdapter.ts.
+priv fn is_typescript_path(path: str) -> bool {
+    for extension in [".ts", ".tsx", ".mts", ".cts"] {
+        if path.ends_with(extension) { return true }
+    }
+    false
+}
+
+/// Parses the TypeScript file `path` into its targets and its symbols, `parse` in
+/// TypeScriptAdapter.ts. Syntax that is not understood fails `SyntaxNotUnderstood`.
+priv fn parse_typescript(path: str, move source: str) -> (SourceFile, TsModule) needs { NativeTrees } fails { clikit.Fault } {
+    let language: SyntaxLanguage = if path.ends_with(".tsx") { .Tsx } else { .TypeScript }
+    typescript_file(ts_text(path, parse_syntax(language, path, move source)?))
+}
+
+/// The targets and symbols of a file that is parsed, `extract` in TypeScriptExtractor.ts.
+priv fn typescript_file(s: TsText) -> (SourceFile, TsModule) {
+    let x = ts_extraction(s)
+    ts_collect_imports(mut x, s)
+    ts_hoist_variables(mut x, s, tree_root(s.tree), 0)
+    ts_walk(mut x, s, tree_root(s.tree))
+    ts_collect_exports(mut x, s)
+    ts_mark_assignments(mut x, s)
+    ts_collect_uses(mut x, s)
+    ts_collect_targets(mut x, s)
+    ts_add_execution(mut x, s)
+    let TsExtraction { module, reader, targets, .. } = move x
+    let TsReader { expressions, .. } = move reader
+    module.expressions = move expressions
+    let file = SourceFile {
+        adapter_id: TYPESCRIPT_ID,
+        language: TYPESCRIPT_LABEL,
+        path: s.path.clone(),
+        source: s.tree.source.clone(),
+        references: ts_modules_named(module),
+        targets,
+    }
+    (file, module)
+}
+
+/// The modules that the file names: what it imports in the order of the names, then what it exports
+/// from elsewhere.
+priv fn ts_modules_named(m: TsModule) -> Vec<str> {
+    let names: Set<str> = Set.new()
+    for bindings in m.tables[0].values_view() {
+        for binding in bindings {
+            if m.bindings[binding].imported is .Some((module, _)) { names.insert(module.clone()) }
+        }
+    }
+    for entry in m.exports {
+        if entry.from is .Some(module) { names.insert(module.clone()) }
+    }
+    for star in m.stars { names.insert(star.0.clone()) }
+    names.items()
+}

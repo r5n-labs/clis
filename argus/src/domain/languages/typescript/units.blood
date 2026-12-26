@@ -1,0 +1,79 @@
+namespace argus
+
+priv fn ts_unit_kind_label(kind: TsUnitKind) -> str {
+    match kind {
+        .Function => "function",
+        .Class => "class",
+        .Declaration => "declaration",
+        .Import => "import",
+    }
+}
+
+/// The node with all that belongs to the declaration `n`: its variable or property, the statement
+/// that holds nothing else, the export around it.
+priv fn ts_whole_declaration(t: SyntaxTree, n: SyntaxNode) -> SyntaxNode {
+    let whole = ts_wrapper(t, n)
+    if node_parent(t, whole) is .Some(parent) {
+        let kind = node_kind(t, parent)
+        if ts_is_variable(kind) || kind == "pair" { whole = parent }
+    }
+    if node_parent(t, whole) is .Some(parent) {
+        let kind = node_kind(t, parent)
+        if (kind == "lexical_declaration" || kind == "variable_declaration") && ts_has_one_named(t, parent) { whole = parent }
+    }
+    if node_parent(t, whole) is .Some(parent) {
+        if node_kind(t, parent) == "export_statement" { whole = parent }
+    }
+    if node_parent(t, whole) is .Some(parent) {
+        if node_kind(t, whole) == "call_expression" && node_kind(t, parent) == "expression_statement" && ts_has_one_named(t, parent) { whole = parent }
+    }
+    whole
+}
+
+/// Adds the unit that `n` declares under `name` in `scope` and gives its place, `unit` in
+/// TypeScriptExtractor.ts. An id that is taken gets the first free number.
+priv fn ts_add_unit(mut x: TsExtraction, s: TsText, n: SyntaxNode, name: str, kind: TsUnitKind, scope: u64) -> u64 {
+    let whole = ts_whole_declaration(s.tree, n)
+    let decorators = ts_decorators(s.tree, whole)
+    let first = if decorators.is_empty() { whole } else { decorators[0] }
+    let trailing = ts_trailing_comments(s.tree, whole)
+    let last = if trailing.is_empty() { whole } else { trailing[trailing.len() - 1] }
+    let start = node_start(s.tree, first)
+    let header_end: u64 = match child_in_field(s.tree, n, s.fields.body) {
+        .Some(body) => node_start(s.tree, body),
+        .None => node_end(s.tree, whole),
+    }
+    let (id, unique) = ts_unique_id(mut x, "${s.path}:${ts_unit_kind_label(kind)}:${x.module.scopes[scope].name}", name)
+    x.module.units.push(TsUnit {
+        id,
+        name: unique,
+        kind,
+        scope,
+        documentation: ts_leading_comments(s.tree, first),
+        start,
+        end: node_end(s.tree, last),
+        header_end: start + ts_text_end(s.tree.source[start..std.num.max(start, header_end)]),
+        line: node_start_row(s.tree, first) + 1,
+        end_line: node_end_row(s.tree, last) + 1,
+    })
+    let unit = x.module.units.len() - 1
+    x.nodes.push(n)
+    if !decorators.is_empty() { x.decorators.insert(unit, decorators) }
+    unit
+}
+
+/// The id `<prefix>.<name>`, with ` #2` and so on for one that is taken, and the name with that
+/// number.
+priv fn ts_unique_id(mut x: TsExtraction, prefix: str, name: str) -> (str, str) {
+    let key = "$prefix.$name"
+    let occurrence: u64 = (x.occurrences.lookup(key) ?? 0) + 1
+    let unique: str = if occurrence == 1 { name[0..].clone() } else { "$name #$occurrence" }
+    while x.ids.contains("$prefix.$unique") {
+        occurrence += 1
+        unique = "$name #$occurrence"
+    }
+    x.occurrences.insert(move key, occurrence)
+    let id = "$prefix.$unique"
+    x.ids.insert(id.clone())
+    (id, unique)
+}

@@ -1,0 +1,200 @@
+namespace argus
+
+priv const REQUEST_TIMEOUT_S: u64 = 60
+priv const NANOS_PER_SECOND: u64 = 1000000000
+/// How often the running requests are looked at: `std.sys.IoChild` gives nothing to wait on.
+priv const LOOK_INTERVAL_MS: f64 = 10.0
+/// The most that is kept of one answer.
+priv const MAX_ANSWER_BYTES: u64 = 64 * 1024 * 1024
+priv const REDIRECT_STATUSES: [u64; 5] = [301, 302, 303, 307, 308]
+priv const CURL_NOT_FOUND: i64 = 127
+
+/// The variables that curl may need. It gets no others, so none that holds a key.
+priv const CURL_VARIABLES: [str; 8] = ["PATH", "HOME", "TMPDIR", "SSL_CERT_FILE", "SSL_CERT_DIR", "CURL_CA_BUNDLE", "NIX_SSL_CERT_FILE", "LD_LIBRARY_PATH"]
+
+/// Hands the first `$1` lines of its input to curl as its settings and leaves the rest to it as the
+/// descriptor 3. `read` takes no byte more than the lines, `printf` is part of the shell, and the
+/// variable is not exported, so nothing of the settings becomes an argument, a variable or a file.
+priv const CURL_SCRIPT: str = """
+    n=$$1 settings=
+    while [ "$$n" -gt 0 ]; do
+        IFS= read -r line || exit 2
+        settings="$$settings$$line
+    "
+        n=$$((n - 1))
+    done
+    exec 3<&0
+    printf '%s' "$$settings" | "$$2" --disable --config -
+    """
+
+/// Every request is a `curl` child process of its own.
+pub layer ModelWire.Live: ModelWire needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Clock, Child } {
+    fn send(request: ModelRequest) -> WireCall { send_with_curl(request) }
+    fn look(mut call: WireCall) -> Option<WireResult> { look_at_curl(mut call) }
+    fn hang_up(move call: WireCall) { hang_up_curl(move call) }
+    fn rest(until_turn: Option<f64>) {
+        std.sys.Clock.sleep(std.time.Duration { ns: (std.f64.min(until_turn ?? LOOK_INTERVAL_MS, LOOK_INTERVAL_MS) * NANOS_PER_MS).ceil().to_i64() })
+    }
+}
+
+priv fn send_with_curl(request: ModelRequest) -> WireCall needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Clock, Child } {
+    let vars: Vec<str> = Child.env() ?? inherited_env()
+    let settings = curl_settings(request, vars) catch { Invalid { message, .. } => return refused_call(message) }
+    let args: Vec<str> = ["-c", CURL_SCRIPT.clone(), "sh", "${settings.len()}", program_path("curl")]
+    let cmd = child_command("/bin/sh", args, "", .Some(kept_vars(vars, CURL_VARIABLES)))
+    cmd.timeout_ns = REQUEST_TIMEOUT_S * NANOS_PER_SECOND
+    let options = std.sys.SpawnOptions { stdin: .Pipe, stdout: .Capture, stderr: .Null, own_group: true, reset_sigpipe: true }
+    let spawned = try std.sys.spawn_io(cmd, options)
+    let child = match move spawned {
+        .Ok(c) => c,
+        .Err(e) => return refused_call("curl could not be started: ${e.kind.message()}"),
+    }
+    let input = std.bytes.Bytes.new()
+    for line in settings { input.push_str("$line\n") }
+    input.push_str(request.body)
+    let written = try child.write_all(input)
+    if written is .Err(e) && !(e.kind is .BrokenPipe) {
+        std.sys.IoChild.abort(move child)
+        return refused_call("curl did not take the request: ${e.kind.message()}")
+    }
+    child.close_stdin()
+    let call = refused_call("")
+    call.children.push_linear(child)
+    call.since = std.sys.Clock.now()
+    call
+}
+
+/// A call that ended before it began, because of `refusal`.
+priv fn refused_call(refusal: str) -> WireCall {
+    WireCall { children: Vec.new_linear<std.sys.IoChild>(), refusal: refusal.clone(), received: std.bytes.Bytes.new() }
+}
+
+/// The words of `vars` whose names are among `names`.
+priv fn kept_vars(vars: [str], names: [str]) -> Vec<str> {
+    let out: Vec<str> = []
+    for name in names {
+        if var_in(vars, name) is .Some(value) { out.push("$name=$value") }
+    }
+    out
+}
+
+/// The settings of curl for `request`, one in a line. No redirect is followed, so the key reaches no
+/// other host, and the certificate of the provider is always checked.
+priv fn curl_settings(request: ModelRequest, vars: [str]) -> Vec<str> fails { Invalid } {
+    if !is_header_text(request.key) { fail invalid("The API key holds a character that no HTTP header can carry") }
+    let url = std.url.parse(request.url) catch { std.Malformed { .. } => fail invalid("The address of the provider is no URL") }
+    let proxy: str = match request_proxy(url, vars) {
+        .Some(address) => "proxy = ${curl_quoted(address)}",
+        .None => "noproxy = \"*\"",
+    }
+    [
+        "silent",
+        "include",
+        "no-buffer",
+        "globoff",
+        "http1.1",
+        "suppress-connect-headers",
+        "proto = \"=http,https\"",
+        "max-time = $REQUEST_TIMEOUT_S",
+        proxy,
+        "url = ${curl_quoted(url.text)}",
+        "request = \"POST\"",
+        "user-agent = \"argus/$VERSION\"",
+        "header = ${curl_quoted("Authorization: Bearer ${request.key}")}",
+        "header = \"Content-Type: application/json\"",
+        "header = \"Expect:\"",
+        "data-binary = \"@/dev/fd/3\"",
+    ]
+}
+
+/// Whether `text` holds visible ASCII characters only.
+priv fn is_header_text(text: str) -> bool {
+    for i in 0..text.len() {
+        if text.byte(i) <= ' ' || text.byte(i) > '~' { return false }
+    }
+    true
+}
+
+/// `text` as a value among curl's settings.
+priv fn curl_quoted(text: str) -> str {
+    "\"${text.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", "\\n").replace("\r", "\\r")}\""
+}
+
+priv fn look_at_curl(mut call: WireCall) -> Option<WireResult> needs { std.sys.Process, std.sys.Clock } {
+    if call.children.is_empty_linear() { return .Some(.Unanswered { cause: call.refusal.clone() }) }
+    let ended = read_from_curl(mut call)
+    if call.head is .None { call.head = http_head(call.received) }
+    if ended is .Some(cause) { return .Some(finished_answer(call, cause)) }
+    if call.head is .Some(head) && !is_success(head.status) { return .Some(finished_answer(call, "")) }
+    if call.received.len() > MAX_ANSWER_BYTES { return .Some(finished_answer(call, "The answer is larger than $MAX_ANSWER_BYTES bytes")) }
+    if std.sys.Clock.now() - call.since > REQUEST_TIMEOUT_S * NANOS_PER_SECOND { return .Some(finished_answer(call, curl_cause(CURL_TIMED_OUT))) }
+    .None
+}
+
+/// Takes in what has arrived. `.None` while curl runs, and at its end what went wrong, `""` when
+/// nothing did.
+priv fn read_from_curl(mut call: WireCall) -> Option<str> needs { std.sys.Process } {
+    let broken = ""
+    while broken.is_empty() {
+        if call.received.len() > MAX_ANSWER_BYTES { return .None }
+        let got = try call.children[0].read_stdout_within(mut call.received, 0)
+        match got {
+            .Ok(n) => if n == 0 { break },
+            .Err(e) => {
+                if e.kind is .TimedOut { return .None }
+                broken = "The answer of curl could not be read: ${e.kind.message()}"
+            },
+        }
+    }
+    let taken = try call.children.pop_linear()
+    let .Ok(child) = move taken else { return .Some(broken) }
+    if !broken.is_empty() {
+        std.sys.IoChild.abort(move child)
+        return .Some(broken)
+    }
+    let ended = try std.sys.IoChild.close_exit(move child)
+    match ended {
+        .Ok(status) => .Some(curl_cause(exit_code(status))),
+        .Err(e) => .Some("curl gave no exit code: ${e.kind.message()}"),
+    }
+}
+
+priv const CURL_TIMED_OUT: i64 = 28
+
+/// How `call` ended when `cause` went wrong, or nothing did.
+priv fn finished_answer(call: WireCall, cause: str) -> WireResult {
+    let .Some(head) = call.head else { return .Unanswered { cause: if cause.is_empty() { "The answer is not HTTP" } else { cause.clone() } } }
+    if has_status(REDIRECT_STATUSES, head.status) { return .Unanswered { cause: "The provider answered with a redirect, which Argus does not follow" } }
+    if !is_success(head.status) { return .Answered { status: head.status, retry_after: head.retry_after.clone(), body: "" } }
+    if !cause.is_empty() { return .CutOff { cause: cause.clone() } }
+    .Answered { status: head.status, retry_after: .None, body: std.text.from_utf8_lossy(call.received.view_of()[head.body_at..]) }
+}
+
+priv fn is_success(status: u64) -> bool {
+    status >= 200 && status < 300
+}
+
+/// What the exit code `code` of curl means, `""` for success. curl's own words may repeat an
+/// address with a password, so they are not passed on.
+priv fn curl_cause(code: i64) -> str {
+    match code {
+        0 => "",
+        5 => "The proxy could not be found",
+        6 => "The host could not be found",
+        7 => "No connection could be made",
+        CURL_TIMED_OUT => "There was no whole answer within $REQUEST_TIMEOUT_S seconds",
+        18 => "The connection ended in the middle of the answer",
+        35 => "The TLS handshake failed",
+        52 => "The connection ended without an answer",
+        55 | 56 => "The connection broke",
+        58 | 59 | 60 | 77 | 83 | 90 | 91 => "The TLS certificate of the provider could not be verified",
+        97 => "The proxy refused the connection",
+        CURL_NOT_FOUND => "curl is not on PATH",
+        _ => "curl ended with the exit code $code",
+    }
+}
+
+priv fn hang_up_curl(move call: WireCall) needs { std.sys.Process } {
+    let WireCall { children, number: _, refusal: _, received: _, head: _, since: _ } = move call
+    children.drain_with { move running => std.sys.IoChild.abort(move running) }
+}

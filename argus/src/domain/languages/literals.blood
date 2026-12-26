@@ -1,0 +1,55 @@
+namespace argus
+
+/// One target of a project: the target number `target` of the file at the place `file`.
+@derive(Copy, Eq, Hash)
+priv struct TargetPlace {
+    file: u64
+    target: u64
+}
+
+/// Where the methods of a language write each literal, `targetLiteralUsages` in
+/// analysis/literal-index.ts. Build it once for a project and ask it for every literal.
+priv struct LiteralIndex {
+    methods: Map<str, Vec<TargetPlace>>
+}
+
+/// What a use of a literal shows, `LiteralEvidence` in analysis/contracts.ts: the source around it,
+/// every string of that source once, and the paths and texts that belong to it.
+priv struct LiteralEvidence {
+    source: str
+    strings: Vec<str>
+    related: Vec<(str, str)> = []
+}
+
+/// The index over the methods of those `files` that `wanted` accepts.
+priv fn literal_index(files: [SourceFile], wanted: |SourceFile| -> bool) -> LiteralIndex {
+    let methods: Map<str, Vec<TargetPlace>> = Map.new()
+    for file in 0..files.len() {
+        if !wanted(files[file]) { continue }
+        for target in 0..files[file].targets.len() {
+            if files[file].targets[target].group != "methods" { continue }
+            let place = TargetPlace { file, target }
+            for literal in distinct_strings(files[file].targets[target]) { methods.push_entry(literal.clone(), place) }
+        }
+    }
+    LiteralIndex { methods }
+}
+
+/// The methods that write `literal`, each once, in the order of the project.
+priv fn literal_usages(index: LiteralIndex, literal: str) -> Vec<TargetPlace> {
+    index.methods.lookup(literal) ?? []
+}
+
+/// What a use of any literal in the method `t` shows.
+priv fn method_evidence(t: SourceTarget) -> LiteralEvidence {
+    LiteralEvidence { source: t.source.clone(), strings: distinct_strings(t) }
+}
+
+/// The strings of `t`, each once, in the order in which they first come.
+priv fn distinct_strings(t: SourceTarget) -> Vec<str> {
+    let seen: Set<str> = Set.new()
+    if t.strings is .Some(strings) {
+        for s in strings { seen.insert(s.clone()) }
+    }
+    seen.items()
+}

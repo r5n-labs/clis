@@ -1,0 +1,43 @@
+namespace argus
+
+/// What one attempt sends.
+priv struct ModelRequest {
+    url: str
+    key: str
+    body: str
+}
+
+/// How an attempt ended.
+priv enum WireResult {
+    /// The provider answered. The body of an answer that is no success is not read.
+    Answered { status: u64, retry_after: Option<str>, body: str }
+    /// There is no answer, because of `cause`.
+    Unanswered { cause: str }
+    /// An answer began and never became whole, because of `cause`.
+    CutOff { cause: str }
+}
+
+/// An attempt on its way. The compiler refuses code that forgets one: `ModelWire.hang_up` ends it.
+priv linear struct WireCall {
+    /// The process of the live wire while it runs, at most one.
+    children: Vec<std.sys.IoChild>
+    /// Which call this is, for a stand-in.
+    number: u64 = 0
+    /// Why there never was a process.
+    refusal: str = ""
+    received: std.bytes.Bytes
+    head: Option<HttpHead> = .None
+    since: u64 = 0
+}
+
+/// The connection to the providers; tests substitute it. Nothing here waits, except `rest`.
+priv service ModelWire default ModelWire.Live {
+    fn send(request: ModelRequest) -> WireCall;
+    /// How `call` ended, `.None` while it is under way.
+    fn look(mut call: WireCall) -> Option<WireResult>;
+    /// Gives up `call`, with its request when that is still running.
+    fn hang_up(move call: WireCall);
+    /// Waits until there may be something to look at. The next request may start in `until_turn`
+    /// milliseconds, when one is waiting for its turn.
+    fn rest(until_turn: Option<f64>);
+}

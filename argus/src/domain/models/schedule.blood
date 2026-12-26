@@ -1,0 +1,42 @@
+namespace argus
+
+priv const SECOND_MS: f64 = 1000.0
+/// The least time between two requests: 15 a second, rounded up to whole milliseconds.
+priv const REQUEST_INTERVAL_MS: f64 = 67.0
+priv const INPUT_BYTES_PER_SECOND: u64 = 200000
+
+/// When the next request may start, `RequestScheduler` in providers/RequestScheduler.ts. Times are
+/// milliseconds of one clock.
+priv struct RequestSchedule {
+    available_at: f64 = 0.0
+    recent: Vec<(f64, u64)> = []
+}
+
+/// How long a request of `bytes` has to wait at the time `now`; zero when it may start.
+priv fn request_wait(mut s: RequestSchedule, now: f64, bytes: u64) -> f64 {
+    let kept: Vec<(f64, u64)> = []
+    let used: u64 = 0
+    for entry in s.recent {
+        if entry.0 + SECOND_MS > now {
+            kept.push(entry)
+            used += entry.1
+        }
+    }
+    s.recent = kept
+    let budget_wait: f64 = if !s.recent.is_empty() && used + bytes > INPUT_BYTES_PER_SECOND { s.recent[0].0 + SECOND_MS - now } else { 0.0 }
+    std.f64.max(0.0, std.f64.max(s.available_at - now, budget_wait))
+}
+
+/// Notes that a request of `bytes` started at `now`. One that is larger than the bytes of a second
+/// holds the next one back for as many seconds as it fills.
+priv fn request_started(mut s: RequestSchedule, now: f64, bytes: u64) {
+    s.recent.push((now, bytes))
+    let filled: u64 = (bytes + INPUT_BYTES_PER_SECOND - 1) / INPUT_BYTES_PER_SECOND
+    let oversized: f64 = if bytes > INPUT_BYTES_PER_SECOND { filled.to_f64() * SECOND_MS } else { 0.0 }
+    s.available_at = now + std.f64.max(REQUEST_INTERVAL_MS, oversized)
+}
+
+/// Lets no request start for `ms` milliseconds from `now`.
+priv fn pause_requests(mut s: RequestSchedule, now: f64, ms: f64) {
+    s.available_at = std.f64.max(s.available_at, now + ms)
+}

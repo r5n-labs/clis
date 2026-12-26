@@ -1,0 +1,189 @@
+namespace argus
+
+/// The numbers of the fields that the extraction asks for, so that no question looks up a name.
+priv struct TsFields {
+    alias: u32
+    argument: u32
+    arguments: u32
+    body: u32
+    constructor: u32
+    declaration: u32
+    function: u32
+    index: u32
+    key: u32
+    kind: u32
+    left: u32
+    module: u32
+    name: u32
+    object: u32
+    parameter: u32
+    parameters: u32
+    pattern: u32
+    property: u32
+    return_type: u32
+    source: u32
+    type_: u32
+    type_parameters: u32
+    value: u32
+}
+
+priv fn ts_fields(t: SyntaxTree) -> TsFields {
+    TsFields {
+        alias: field_number(t, "alias"),
+        argument: field_number(t, "argument"),
+        arguments: field_number(t, "arguments"),
+        body: field_number(t, "body"),
+        constructor: field_number(t, "constructor"),
+        declaration: field_number(t, "declaration"),
+        function: field_number(t, "function"),
+        index: field_number(t, "index"),
+        key: field_number(t, "key"),
+        kind: field_number(t, "kind"),
+        left: field_number(t, "left"),
+        module: field_number(t, "module"),
+        name: field_number(t, "name"),
+        object: field_number(t, "object"),
+        parameter: field_number(t, "parameter"),
+        parameters: field_number(t, "parameters"),
+        pattern: field_number(t, "pattern"),
+        property: field_number(t, "property"),
+        return_type: field_number(t, "return_type"),
+        source: field_number(t, "source"),
+        type_: field_number(t, "type"),
+        type_parameters: field_number(t, "type_parameters"),
+        value: field_number(t, "value"),
+    }
+}
+
+/// Whether nodes of the kind `kind` are functions, `FUNCTIONS` in languages/typescript/syntax.ts.
+priv fn ts_is_function(kind: str) -> bool {
+    match kind {
+        "function_declaration" | "generator_function_declaration" | "function_expression" | "generator_function" | "arrow_function" | "method_definition" => true,
+        _ => false,
+    }
+}
+
+priv fn ts_is_class(kind: str) -> bool {
+    match kind {
+        "class_declaration" | "abstract_class_declaration" | "class" => true,
+        _ => false,
+    }
+}
+
+priv fn ts_is_variable(kind: str) -> bool {
+    match kind {
+        "variable_declarator" | "public_field_definition" => true,
+        _ => false,
+    }
+}
+
+priv fn ts_is_namespace(kind: str) -> bool {
+    match kind {
+        "internal_module" | "module" => true,
+        _ => false,
+    }
+}
+
+priv fn ts_is_overload(kind: str) -> bool {
+    match kind {
+        "function_signature" | "method_signature" | "abstract_method_signature" => true,
+        _ => false,
+    }
+}
+
+/// Whether nodes of the kind `kind` declare a name without running code, `DECLARATIONS` in
+/// TypeScriptExtractor.ts.
+priv fn ts_is_declaration(kind: str) -> bool {
+    match kind {
+        "interface_declaration" | "type_alias_declaration" | "enum_declaration" => true,
+        _ => ts_is_overload(kind),
+    }
+}
+
+/// Whether nodes of the kind `kind` change nothing about the value inside, `VALUE_WRAPPERS` in
+/// syntax.ts.
+priv fn ts_is_wrapper(kind: str) -> bool {
+    match kind {
+        "parenthesized_expression" | "as_expression" | "satisfies_expression" | "type_assertion" | "non_null_expression" => true,
+        _ => false,
+    }
+}
+
+priv fn ts_first_named(t: SyntaxTree, n: SyntaxNode) -> Option<SyntaxNode> {
+    let .Some(first) = node_first_child(t, n) else { return .None }
+    if node_is_named(t, first) { .Some(first) } else { node_next_named_sibling(t, first) }
+}
+
+priv fn ts_last_named(t: SyntaxTree, n: SyntaxNode) -> Option<SyntaxNode> {
+    let named = named_child_nodes(t, n)
+    if named.is_empty() { .None } else { .Some(named[named.len() - 1]) }
+}
+
+/// Whether `n` has one named child and no more, `node.namedChildCount === 1`. It stops at the
+/// second: a list of declarations asks this once for each.
+priv fn ts_has_one_named(t: SyntaxTree, n: SyntaxNode) -> bool {
+    match ts_first_named(t, n) {
+        .Some(first) => node_next_named_sibling(t, first).is_none(),
+        .None => false,
+    }
+}
+
+/// The child of `n` in the field `first`, or the one in the field `second`.
+priv fn ts_child_in_either(t: SyntaxTree, n: SyntaxNode, first: u32, second: u32) -> Option<SyntaxNode> {
+    let found = child_in_field(t, n, first)
+    if found.is_some() { found } else { child_in_field(t, n, second) }
+}
+
+/// The first named child of `n` of the kind `kind`.
+priv fn ts_named_of_kind(t: SyntaxTree, n: SyntaxNode, kind: str) -> Option<SyntaxNode> {
+    loop (at: Option<SyntaxNode> = ts_first_named(t, n)) {
+        let .Some(child) = at else { break .None }
+        if node_kind(t, child) == kind { break .Some(child) }
+        continue(node_next_named_sibling(t, child))
+    }
+}
+
+/// Whether `n` has a child of the kind `kind`, a keyword or punctuation too.
+priv fn ts_has_child(t: SyntaxTree, n: SyntaxNode, kind: str) -> bool {
+    loop (at: Option<SyntaxNode> = node_first_child(t, n)) {
+        let .Some(child) = at else { break false }
+        if node_kind(t, child) == kind { break true }
+        continue(node_next_sibling(t, child))
+    }
+}
+
+/// The value inside parentheses, assertions and `satisfies`, `unwrapValue` in syntax.ts.
+priv fn ts_unwrapped(t: SyntaxTree, n: SyntaxNode) -> SyntaxNode {
+    loop (at: SyntaxNode = n) {
+        if !ts_is_wrapper(node_kind(t, at)) { break at }
+        let inner = if node_kind(t, at) == "type_assertion" { ts_last_named(t, at) } else { ts_first_named(t, at) }
+        let .Some(value) = inner else { break at }
+        continue(value)
+    }
+}
+
+/// The outermost node that wraps the value `n`, `valueWrapper` in syntax.ts.
+priv fn ts_wrapper(t: SyntaxTree, n: SyntaxNode) -> SyntaxNode {
+    loop (at: SyntaxNode = n) {
+        let .Some(parent) = node_parent(t, at) else { break at }
+        if !ts_is_wrapper(node_kind(t, parent)) { break at }
+        continue(parent)
+    }
+}
+
+/// The value of a string, or of a template without substitutions, `literal` in syntax.ts.
+priv fn ts_literal(t: SyntaxTree, at: Option<SyntaxNode>) -> Option<str> {
+    let .Some(n) = at else { return .None }
+    let kind = node_kind(t, n)
+    if kind != "string" && kind != "template_string" { return .None }
+    if ts_named_of_kind(t, n, "template_substitution").is_some() { return .None }
+    let value = ts_unescaped(t.source[node_start(t, n) + 1..node_end(t, n) - 1])
+    .Some(value)
+}
+
+/// `ts_literal(t, at)`, or the text of the node when it is no literal.
+priv fn ts_literal_or_text(t: SyntaxTree, at: Option<SyntaxNode>) -> Option<str> {
+    let .Some(n) = at else { return .None }
+    let .Some(value) = ts_literal(t, at) else { return .Some(node_text(t, n).to_owned()) }
+    .Some(value)
+}
