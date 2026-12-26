@@ -14,10 +14,10 @@ priv const NAME_PIECES: [str; 34] = [
 ]
 priv const NAME_VALUES: [str; 6] = ["", "v", "$$x", "/abs", "$${y}", "a b"]
 priv const PLACE_DIRECTORIES: [str; 6] = ["/", "/a", "/a/b", "/a b/ż", "/ari-work/repo", "/x/y/z"]
-priv const PROGRAM_WORDS: [str; 103] = [
+priv const PROGRAM_WORDS: [str; 110] = [
     "a=1", "a+=1", "a", "1a=2", "=", "_x=", "ż=1", "sudo", "env", "!", "{", "while", "time", "exec", "then", "bash", "/bin/sh", "zsh", "dash", "ksh", "sh", "bun1", "deno2", "node22", "perl", "php8.3", "ruby3", "ts-node1", "fish", "ash", "node", "python3.12", "python3x", "bun", "deno", "ts-node", "tsx", "tsx4", "perl5", "eval", "timeout", "xargs", "nice", "/usr/bin/flock", "5",
     "-c", "-lc", "-Lc", "-c1", "-", "--", "-x", "run", "test", "build.ts", "a/b", "a/", "/", "", "git", "-C", "dir", "--git-dir", "--git-dir=.g", "--git-dirs", "--work-tree", "--work-tree=w", "--exec-path", "--namespace", "status", "checkout", "log", "push", "tag",
-    "find", "-delete", "-exec", "-name", "-fls", "sed", "-n", "-e", "-ne", "-E", "-f", "-i", "-i.bak", "--in-place=x", "--expression", "--expression=p", "--file=x", "-l", ".bak", ".b", ".", ".b-c", "cat", "rg", "ls", "cd", "popd", "tee", "wc",
+    "find", "-delete", "-exec", "-name", "-fls", "sed", "-n", "-e", "-ne", "-E", "-f", "-i", "-i.bak", "--in-place=x", "--expression", "--expression=p", "--file=x", "-Af", "-Ei", "-Ai", "-Ae", "-n1f", "-n1i", "-_f", "-l", ".bak", ".b", ".", ".b-c", "cat", "rg", "ls", "cd", "popd", "tee", "wc",
 ]
 priv const SED_SCRIPT_PIECES: [str; 30] = ["s", "s", "/", "/", "/", "|", ",", "a", "b", "g", "p", "p", "d", "=", "w x", "e", "I", "2", "1", "$$", "\\", "\\/", "\\n", "\n", "ż", "🧵", "\r", "\u{2028}", "q", ";"]
 priv const SED_LINES: [str; 51] = [
@@ -32,10 +32,10 @@ priv const FLOW_COMMANDS: [str; 72] = [
 /// Commands that write a file, each of them under another name of it.
 priv const FLOW_WRITERS: [str; 3] = ["echo a > x.sh", "echo a | tee ./y.sh", "echo a > $$F"]
 priv const FLOW_JOINS: [str; 18] = ["; ", "; ", "\n", " && ", " || ", " | ", " | ", " | ", " |& ", " & ", " > >(", " <(", ") ", "; (", "); ", " ) | ", "; $$(", " `"]
-priv const FLOW_LINES: [str; 35] = [
+priv const FLOW_LINES: [str; 38] = [
     "", "cat x | tee y | tee z | bash", "cat x | tee y > z; bash y", "for f in a; do echo $$f; done | bash", "for f in a; do echo $$f; done | tee x.sh; sh x.sh", "{ echo a; echo b; } | tee x.sh | cat; ./x.sh", "while read l; do cat $$l; done > x.sh; bash x.sh", "if true; then echo a; fi | sh", "(echo a) | bash", "(echo a > x.sh); bash x.sh", "echo a > >(bash)", "echo a > x.sh; bash < x.sh", "bash x.sh; echo a > x.sh", "echo a > x.sh; cat x.sh | bash",
     "echo a > x.sh; bash $$(cat x.sh)", "echo a > x.sh; bash \"$$(cat x.sh)\"", "echo a > sub/x.sh; cd sub; bash x.sh", "echo a > sub/x.sh; cd $$D; bash x.sh", "cd $$D; echo a > x.sh; cd /ari-other; bash x.sh", "cd $$D; echo a > /x.sh; bash x.sh", "F=x.sh; echo a > $$F; bash $${F}", "echo a > $$F; bash $${F}", "echo a > x.sh; bun test x.sh", "echo a > x.sh; bun run test x.sh", "echo a > x.sh; foo sh x.sh", "for a in 1; do for b in 2; do echo a; done | cat; done | bash",
-    "echo a > x.sh; cd sub; bash x.sh", "echo a > $$G; cd sub; bash $$G", "echo a > x.sh; deno test x.sh", "echo a > x.sh; deno run test x.sh", "echo a > x.sh; node test x.sh", "echo a > x.sh; bun -x test x.sh", "echo a > a/x.sh; cd $$D; bash b/x.sh", "echo a > x.sh; cd $$D; bash /x.sh", "cd $$D; echo a > a/x.sh; cd $$E; bash b/x.sh",
+    "echo a > x.sh; cd sub; bash x.sh", "echo a > x.sh; xargs -a x.sh", "echo a > x.sh; xargs --arg-file=x.sh", "echo a > x.sh; xargs --arg-file x.sh", "echo a > $$G; cd sub; bash $$G", "echo a > x.sh; deno test x.sh", "echo a > x.sh; deno run test x.sh", "echo a > x.sh; node test x.sh", "echo a > x.sh; bun -x test x.sh", "echo a > a/x.sh; cd $$D; bash b/x.sh", "echo a > x.sh; cd $$D; bash /x.sh", "cd $$D; echo a > a/x.sh; cd $$E; bash b/x.sh",
 ]
 
 /// Each of `writers` in front of every command, so that one way to read a file decides alone, and each

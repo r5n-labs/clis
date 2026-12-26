@@ -296,10 +296,7 @@ priv fn shell_feeding_reads(placed: ShellPlaced, passes_on: bool) -> Vec<str> {
     if !words.is_empty() && words[0] == SHELL_XARGS { out.append_move(xargs_files(words[1..])) }
     out.append_cloned(placed.command.inputs)
     for text in placed.command.expanded { push_part_values(mut out, text) }
-    if is_shell_reader(placed.command) && (placed.nested || passes_on) {
-        out.append_cloned(placed.command.words)
-        out.append_cloned(placed.command.inputs)
-    }
+    if is_shell_reader(placed.command) && (placed.nested || passes_on) { out.append_cloned(placed.command.words) }
     out
 }
 
