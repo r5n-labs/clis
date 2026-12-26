@@ -3,8 +3,8 @@ export const SESSION_RULES = [
   "- Change only files inside the active task's scope.",
   "- Read ari's state with 'ari task <id> --json', 'ari next --json', 'ari context', cat or jq, and change files with your editor tool: the shell hook stops a command that can write and names ari's own files under .ari/.",
   "- Run 'ari check' before 'ari done', and fix what it reports.",
-  "- Never run 'ari approve' or 'ari memory --restore': people run them.",
-  `- When you are stuck, run 'ari task <id> --block "<question>"' and stop.`,
+  "- Only people decide: never run 'ari approve' or 'ari memory --restore'.",
+  `- When you are stuck, run 'ari task <id> --block "<question>"'. File the answer that you suggest, or the reason for a changed contract, with 'ari propose', tell the person the one command that it prints, and stop.`,
 ];
 
 export const SESSION_MEMORY = [
@@ -28,7 +28,7 @@ export const AGENTS_BLOCK = [
   "",
   "ari is this project's memory: record what you learn with `ari note \"<text>\"` (`--global` for the whole project) and reload a task's context with `ari context`. Never record tokens or credentials, and record private host names and personal data only with `ari note --local`, which stays in this clone: `.ari/tasks/` and `.ari/knowledge/` are committed.",
   "Before you ask a person to approve a design, run `ari memory --snapshot`.",
-  'If you are stuck, ask a person with `ari task <id> --block "<question>"` and stop. Only people run `ari approve` and `ari memory --restore`.',
+  'If you are stuck, run `ari task <id> --block "<question>"`, file the answer that you suggest, or the reason for a changed contract, with `ari propose`, tell the person the one command that it prints, and stop. Only people decide: never run `ari memory --restore`, and start `ari approve` only when the session start says that you may.',
   "Under `.ari/`, edit only the active task's design (`.ari/designs/<id>.md`), and its contract (`.ari/tasks/<id>.md`) only when the stage asks for it. `ari --help --json` describes every command.",
   "<!-- ari:end -->",
 ].join("\n");

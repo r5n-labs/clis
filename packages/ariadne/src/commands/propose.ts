@@ -19,6 +19,7 @@ import {
   withdrawProposals,
   writeProposal,
 } from "../services/approvals/proposals";
+import { agentsMayOpenDialog } from "../services/presence/agents";
 import { requireCommittable } from "../services/privacy-guard";
 import { resolveCommit } from "../services/repo";
 import { insideRun } from "../services/run-marker";
@@ -27,10 +28,20 @@ import { projectRoot } from "./shared";
 
 type ProposeMode = "answer" | "contract" | "withdraw";
 type ProposeFlags = { answer?: string; contract: boolean; onto?: string; reason?: string; withdraw: boolean };
-type Proposed = { task: string; kind: ProposalKind; worktree: string; code: string | null; command: string | null };
+type Proposed = {
+  task: string;
+  kind: ProposalKind;
+  worktree: string;
+  code: string | null;
+  command: string | null;
+  agentsMayStart: boolean;
+};
 type Withdrawn = { task: string; withdrawn: ProposalKind[] };
 
 export const MAX_REASON_BYTES = 4096;
+
+const MAY_START =
+  "On this machine an agent may start it: show the person the decision, run exactly this command and wait for their touch";
 
 const ANSWER_FORM = "ari propose <id> --answer <text>";
 const CONTRACT_FORM = "ari propose <id> --contract --reason <text> [--onto <ref>]";
@@ -87,7 +98,14 @@ export const propose = defineCommand({
     await writeProposal(root, proposal);
     const code = await codeOf(root, task, mode);
     const command = code === null ? null : commandFor([code]);
-    const result: Proposed = { code, command, kind: mode, task, worktree: held.root };
+    const result: Proposed = {
+      agentsMayStart: agentsMayOpenDialog(),
+      code,
+      command,
+      kind: mode,
+      task,
+      worktree: held.root,
+    };
     ctx.output.result(result, renderProposed);
     return undefined;
   },
@@ -195,9 +213,10 @@ async function codeOf(root: string, id: string, kind: ProposalKind): Promise<str
   return candidates.find(({ item }) => item.kind === kind && item.source === "proposal")?.item.code ?? null;
 }
 
-function renderProposed({ command, kind, task }: Proposed): string {
+function renderProposed({ agentsMayStart, command, kind, task }: Proposed): string {
   const filed = `Proposed ${KIND_TEXT[kind]} for "${task}", which records nothing`;
-  return command === null ? filed : `${filed}. ${ASK_FOR}\n  ${command}`;
+  if (command === null) return filed;
+  return [`${filed}. ${ASK_FOR}`, `  ${command}`, ...(agentsMayStart ? [MAY_START] : [])].join("\n");
 }
 
 function renderWithdrawn({ task, withdrawn }: Withdrawn): string {

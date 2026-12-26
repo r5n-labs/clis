@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { Exit } from "@r5n/cli-core";
-import { confirmationReason } from "../../src/commands/approve-sections";
+import { confirmationReason } from "../../src/commands/approve-reason";
 import type { TaskRecord } from "../../src/domain/types";
 import { type Choice, choiceOf } from "../../src/services/approvals/choices";
 import { displayedSigner, type PendingDecision } from "../../src/services/approvals/displayed";

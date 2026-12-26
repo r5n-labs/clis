@@ -1,5 +1,6 @@
 import { canPrompt, FAILURE_EXIT_CODE, type Output } from "@r5n/cli-core";
 import { escapeHidden } from "../domain/visible-text";
+import { agentVariable } from "../services/agent-marker";
 import { type Choice, candidatesWith, chosen, requireComplete, requireContracts } from "../services/approvals/choices";
 import { collectInbox, type Inbox } from "../services/approvals/inbox";
 import type { Candidate } from "../services/approvals/items";
@@ -12,7 +13,7 @@ type Exited = number | undefined;
 export async function decideFromList(output: Output, here: string, json: boolean): Promise<Exited> {
   const { candidates, command } = await warnedInbox(here);
   const open = candidates.filter(({ item }) => item.acceptable);
-  if (open.length === 0 || !canPrompt({ json })) {
+  if (open.length === 0 || !canPrompt({ json }) || agentVariable() !== null) {
     output.result({ command, items: itemsOf(candidates) }, renderInbox);
     return undefined;
   }

@@ -17,14 +17,17 @@ import { settleProposal } from "../services/approvals/proposals";
 import { type RecordedTask, recordDecision, rehearseDecision } from "../services/approvals/record";
 import { requireSameBasis, requireSameState } from "../services/approvals/state";
 import { type DecisionSigner, decisionSigner } from "../services/decisions/recording";
+import { agentsMayStart } from "../services/presence/agents";
 import { confirmPresence } from "../services/presence/confirm";
-import { resolvePresence } from "../services/presence/method";
+import { requirePinnedKeys, resolvePresence } from "../services/presence/method";
+import { pinnedSigner } from "../services/presence/pinned-key";
 import { oneTouchAtATime } from "../services/presence/turn";
 import { NOTHING_RECORDED, type PresenceChoice } from "../services/presence/types";
 import { readConfig } from "../services/store";
 import { grantTrust, type TrustStatus, trustStatus } from "../services/trust/status";
+import { dialogReason } from "./approve-reason";
 import { type ScreenEnding, screenText } from "./approve-screen";
-import { confirmationReason, decisionScreen, revokeScreen } from "./approve-sections";
+import { decisionScreen, revokeScreen } from "./approve-sections";
 
 export type RecordedTrust = { kind: "config"; trust: TrustStatus };
 export type Recorded = RecordedTask | RecordedTrust;
@@ -48,6 +51,10 @@ export async function decideTogether(here: string, picked: readonly Choice[]): P
   const [first] = choices;
   if (first === undefined) return [];
   const presence = await resolvePresence(rootOf(first));
+  await requirePinnedKeys(
+    presence,
+    prepared.filter(({ signer }) => signer !== null).map(({ choice }) => rootOf(choice)),
+  );
   return oneTouchAtATime(presence.method, async () => {
     await confirmAll(here, prepared, presence);
     return recordAll(prepared, presence);
@@ -96,7 +103,8 @@ async function confirmAll(here: string, prepared: readonly Prepared[], presence:
     return;
   }
   const digest = decisionsDigest(choices);
-  await confirmPresence(presence, { digest, kept: NOTHING_RECORDED, reason: confirmationReason(choices), screen });
+  const reason = dialogReason(choices, method === "touch-id" && agentsMayStart());
+  await confirmPresence(presence, { digest, kept: NOTHING_RECORDED, reason, screen });
   for (const choice of choices) await requireAsShown(choice, recordOf(choice));
 }
 
@@ -156,7 +164,10 @@ function guarded(
   kept: string | undefined,
 ): DecisionSigner | null {
   if (signer === null) return null;
-  const present = presence.method === "key" ? presenceSigner(signer, presence.requireVerified, kept) : signer;
+  const present =
+    presence.method === "key"
+      ? pinnedSigner(presenceSigner(signer, presence.requireVerified, kept), presence.pinned, kept)
+      : signer;
   return displayedSigner(present, { decision, frozen, record, stage }, kept);
 }
 

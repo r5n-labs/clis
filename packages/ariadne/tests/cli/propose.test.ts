@@ -8,7 +8,14 @@ import { featureContract, featureTask } from "../helpers/run";
 import { type ContractFields, contractText } from "../helpers/tasks";
 import { contractPath, finishedTask, SEED, sourceTask } from "../helpers/verify";
 
-type Proposed = { task: string; kind: string; worktree: string; code: string | null; command: string | null };
+type Proposed = {
+  agentsMayStart: boolean;
+  task: string;
+  kind: string;
+  worktree: string;
+  code: string | null;
+  command: string | null;
+};
 type Item = { kind: string; task: string | null; code: string | null; source: string; lines: string[] };
 type Failure = { error: { _tag: string; message: string; hint: string } };
 type HistoryEvent = { at: string; type: string; by?: string | null };
@@ -97,6 +104,7 @@ describe("ari propose", () => {
     const items = await inboxItems();
 
     expect(proposed).toEqual({
+      agentsMayStart: false,
       code: expect.stringMatching(CODE),
       command: accepting(proposed.code),
       kind: "answer",
@@ -270,6 +278,7 @@ describe("what ari propose refuses before it writes", () => {
     expect(unchanged.message).toContain("there is no change to accept");
     expect(widened.message).toContain("may alter only its checks, invariants and criteria");
     expect(proposed).toEqual({
+      agentsMayStart: false,
       code: expect.stringMatching(CODE),
       command: accepting(proposed.code),
       kind: "contract",

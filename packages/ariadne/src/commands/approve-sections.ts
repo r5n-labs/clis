@@ -27,12 +27,6 @@ export function revokeScreen(root: string): DecisionScreen {
   };
 }
 
-export function confirmationReason(choices: readonly Choice[]): string {
-  const [first] = choices;
-  if (first !== undefined && choices.length === 1) return reasonOf(first);
-  return `record ${choices.length} ari decisions: ${choices.map(shortReason).join(", ")}`;
-}
-
 export function subjectOf(choice: Choice): string {
   if (choice.subject === "trust") return "the configured commands";
   const { id, kind } = choice.decision;
@@ -118,25 +112,6 @@ function decisionRows(decision: PendingDecision, question: string | null): Scree
           : [{ label: "Base", text: `moves to the merge base of HEAD and ${decision.onto}` }]),
       ];
   }
-}
-
-function reasonOf(choice: Choice): string {
-  if (choice.subject === "trust") return `trust the commands that ari would run in ${choice.status.root}`;
-  const { id, kind } = choice.decision;
-  switch (kind) {
-    case "stage":
-      return `approve the ${choice.stage ?? ""} stage of ari task "${id}"`;
-    case "answer":
-      return `answer the question of ari task "${id}"`;
-    case "contract":
-      return `accept the changed contract of ari task "${id}"`;
-  }
-}
-
-function shortReason(choice: Choice): string {
-  return choice.subject === "trust"
-    ? "trust commands"
-    : `${choice.stage ?? choice.decision.kind} "${choice.decision.id}"`;
 }
 
 function onOneLine(text: string): string {

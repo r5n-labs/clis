@@ -1,7 +1,7 @@
 import { join } from "node:path";
 import { Exit, FAILURE_EXIT_CODE } from "@r5n/cli-core";
 import { withLockNow } from "../record-lock";
-import { userStateDirectory } from "./preference";
+import { userStateDirectory } from "./home-file";
 import { NOTHING_RECORDED, type PresenceMethod, presenceUnavailable } from "./types";
 
 const LOCK_FILE = "confirm.lock";

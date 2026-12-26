@@ -28,6 +28,7 @@ import { pendingImport } from "../services/memory-import/candidates";
 import { carryTrust } from "../services/trust/carry";
 import { type InstallContext, installArgs } from "./install-args";
 import { planDrift } from "./install-check";
+import { allowAgents } from "./install-presence";
 import { promptAnswers } from "./install-prompts";
 import {
   checksText,
@@ -61,6 +62,7 @@ export const install = defineCommand({
     "ari install --git-hooks",
     "ari install --agent claude,codex --yes --check",
     "ari install --signing",
+    "ari install --presence",
     'ari install --run-setup "bun install"',
     "ari install --dry-run --json",
     "ari install --scope user --dry-run",
@@ -74,6 +76,10 @@ export const install = defineCommand({
 });
 
 async function runInstall(ctx: InstallContext): Promise<number> {
+  if (ctx.args.presence === true) {
+    await allowAgents(ctx.output, ctx.args);
+    return 0;
+  }
   if (requireScope(ctx.args.scope) === "user") return runUserInstall(ctx);
   if (ctx.args.runSetup !== undefined) requireOutsideRun(RUN_SETUP_COMMAND);
   if (ctx.args.signing === true) requireOutsideRun(SIGNING_COMMAND);

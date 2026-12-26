@@ -1,5 +1,3 @@
-import { readFileSync } from "node:fs";
-import { homedir } from "node:os";
 import { join } from "node:path";
 import {
   readBoolean,
@@ -10,6 +8,7 @@ import {
   readRequired,
   ValidationError,
 } from "../../domain/validate";
+import { type HomeFileRead, readHomeFile, userStateDirectory } from "./home-file";
 import { STORED_PRESENCE_METHODS, type StoredPresenceMethod } from "./types";
 
 export type PresencePreference = {
@@ -19,42 +18,19 @@ export type PresencePreference = {
   requireVerified: boolean;
   setAt: string;
 };
-export type PreferenceRead =
-  { status: "absent" } | { status: "valid"; preference: PresencePreference } | { status: "invalid"; reason: string };
 
 export const PREFERENCE_VERSION = 1;
 
-const USER_STATE = ".ari";
 const PREFERENCE_FILE = "confirm.json";
 const PREFERENCE_KEYS = ["v", "method", "publicKey", "requireVerified", "setAt"] as const;
-const MISSING = "ENOENT";
-
-export function userStateDirectory(): string {
-  const home = process.env.HOME;
-  return join(home === undefined || home === "" ? homedir() : home, USER_STATE);
-}
+const PREFERENCE_NAME = "presence setting";
 
 export function presencePreferencePath(): string {
   return join(userStateDirectory(), PREFERENCE_FILE);
 }
 
-export function readPresencePreference(): PreferenceRead {
-  const path = presencePreferencePath();
-  let text: string;
-  try {
-    text = readFileSync(path, "utf8");
-  } catch (error) {
-    if (isMissing(error)) return { status: "absent" };
-    return { reason: `${path} cannot be read: ${String(error)}`, status: "invalid" };
-  }
-  try {
-    return { preference: parsePreference(JSON.parse(text)), status: "valid" };
-  } catch (error) {
-    if (error instanceof ValidationError || error instanceof SyntaxError) {
-      return { reason: `${path} is not a valid presence setting: ${error.message}`, status: "invalid" };
-    }
-    throw error;
-  }
+export function readPresencePreference(): HomeFileRead<PresencePreference> {
+  return readHomeFile(presencePreferencePath(), PREFERENCE_NAME, parsePreference);
 }
 
 export function parsePreference(value: unknown): PresencePreference {
@@ -69,8 +45,4 @@ export function parsePreference(value: unknown): PresencePreference {
     setAt: readRequired(record.setAt, "confirm.setAt", readNonEmptyString),
     v: PREFERENCE_VERSION,
   };
-}
-
-function isMissing(error: unknown): boolean {
-  return error instanceof Error && "code" in error && error.code === MISSING;
 }
