@@ -1,0 +1,177 @@
+namespace argus
+
+priv const DEFAULT_CONCURRENCY: u64 = 8
+priv const MAX_CONCURRENCY: u64 = 32
+
+/// Has the requests of a plan answered and saves every answer, `ReviewRunner` in
+/// services/ReviewRunner.ts.
+priv struct ReviewRunner {
+    store: EvaluationStore
+    concurrency: u64
+    receipts: RequestReceipts
+}
+
+/// What a person may want to see of a run.
+priv enum RunUpdate {
+    Saved { completed: u64, total: u64 }
+    Retrying { notice: RetryNotice }
+}
+
+/// A batch that a run has taken: the id of its request and when it was taken.
+priv struct RunRequest {
+    id: str
+    started_at: str
+    started_ms: f64
+}
+
+/// How far a run has come. `asked` holds the batches that it has taken, which it does in their order,
+/// so that they have the same places there. `settled` holds, in their order, the batches that need no answer from a
+/// provider any more: their answer was in a receipt, or they failed before they were sent. The first
+/// `finished` of them are done with.
+priv struct RunState {
+    next: u64 = 0
+    completed: u64 = 0
+    failure: Option<clikit.Fault> = .None
+    settled: Vec<(u64, Result<AnsweredRequest, clikit.Fault>)> = []
+    finished: u64 = 0
+    asked: Vec<RunRequest> = []
+}
+
+priv fn review_runner(store: EvaluationStore, concurrency: u64, keep_payloads: bool) -> ReviewRunner fails { clikit.Fault } {
+    if concurrency < 1 || concurrency > MAX_CONCURRENCY { fail fault("--concurrency must be an integer between 1 and $MAX_CONCURRENCY", "") }
+    ReviewRunner {
+        store: store.clone(),
+        concurrency,
+        receipts: RequestReceipts { directory: store.directory.clone(), keep_payloads },
+    }
+}
+
+/// Has `batches` answered, as many at a time as the runner allows, tells `tell` about each that is
+/// saved, and refreshes the plan with `refresh`, `run` in services/ReviewRunner.ts. After the first
+/// failure no further batch is taken, those under way are still finished and saved, and the run then
+/// fails with it. `calls` has no request before and after; every run of a session gets the same one,
+/// because what the provider allows is counted there.
+priv fn run_requests(runner: ReviewRunner, mut calls: ModelCalls, mut plan: ReviewPlan, batches: [RequestBatch], mut memory: BatchMemory, tell: RunUpdate -> (), refresh: (mut ReviewPlan) -> Result<(), clikit.Fault>) needs { ModelWire, EndSignals, std.sys.Fs, FileMode, std.sys.Clock, std.sys.Random } fails { clikit.Fault } {
+    let state = RunState {}
+    answer_batches(runner, mut calls, plan, batches, mut memory, mut state, tell)
+    if state.failure is .Some(f) { fail f.clone() }
+    refresh(mut plan)?
+}
+
+/// Signals are held all the while: one ends argus only in `next_call_event`, between two answers and
+/// never between an answer and its evaluations. No batch is taken once one waits.
+priv fn answer_batches(runner: ReviewRunner, mut calls: ModelCalls, plan: ReviewPlan, batches: [RequestBatch], mut memory: BatchMemory, mut state: RunState, tell: RunUpdate -> ()) needs { ModelWire, EndSignals, std.sys.Fs, FileMode, std.sys.Clock, std.sys.Random } {
+    EndSignals.hold()
+    defer EndSignals.release()
+    for _ in 0..std.num.min(runner.concurrency, batches.len) { take_batch(runner, plan, batches, mut memory, mut state, mut calls) }
+    loop {
+        if EndSignals.is_waiting() { state.next = batches.len }
+        if state.finished < state.settled.len() {
+            let (place, result) = state.settled[state.finished].clone()
+            state.finished += 1
+            finish_batch(runner, plan, batches, mut state, place, result, tell)
+        } else {
+            let .Some(event) = next_call_event(mut calls) else { return }
+            if !handle_call_event(runner, plan, batches, mut state, event, tell) { continue }
+        }
+        take_batch(runner, plan, batches, mut memory, mut state, mut calls)
+    }
+}
+
+/// Begins with the next batch, unless there is none or the run has failed: takes its answer from the
+/// receipt of an earlier run, or puts its request into the queue.
+priv fn take_batch(runner: ReviewRunner, plan: ReviewPlan, batches: [RequestBatch], mut memory: BatchMemory, mut state: RunState, mut calls: ModelCalls) needs { std.sys.Fs, FileMode, std.sys.Clock } {
+    if state.failure.is_some() || state.next >= batches.len { return }
+    let place = state.next
+    state.next += 1
+    let batch = batches[place].clone()
+    let asked = RunRequest { id: batch_request_id(plan, batch, mut memory), started_at: iso_time(std.sys.Clock.wall()), started_ms: request_clock_ms() }
+    state.asked.push(asked.clone())
+    let begun = try begin_request(runner, plan, batch, asked, place, mut calls)
+    match begun {
+        .Ok(.Some(recovered)) => state.settled.push((place, .Ok(recovered))),
+        .Ok(.None) => {},
+        .Err(f) => state.settled.push((place, .Err(f))),
+    }
+}
+
+/// The answer in the receipt of `asked`, or `.None` once its request is in the queue.
+priv fn begin_request(runner: ReviewRunner, plan: ReviewPlan, batch: RequestBatch, asked: RunRequest, place: u64, mut calls: ModelCalls) -> Option<AnsweredRequest> needs { std.sys.Fs, FileMode, std.sys.Clock } fails { clikit.Fault } {
+    let recovered = recover_request(runner.receipts, asked.id, plan, batch)?
+    if recovered.is_some() { return recovered }
+    receipt_started(runner.receipts, asked.id, plan, batch, asked.started_at)?
+    ask_model(mut calls, place, plan, batch) catch { e => fail fault_of(e) }
+    .None
+}
+
+/// Does what `event` asks for and says whether a batch has come to its end with it.
+priv fn handle_call_event(runner: ReviewRunner, plan: ReviewPlan, batches: [RequestBatch], mut state: RunState, event: CallEvent, tell: RunUpdate -> ()) -> bool needs { std.sys.Fs, FileMode, std.sys.Clock, std.sys.Random } {
+    match event {
+        .Retrying { notice } => {
+            tell(.Retrying { notice: notice.clone() })
+            return false
+        },
+        .Failed { place, failure } => finish_batch(runner, plan, batches, mut state, place, .Err(failure.clone()), tell),
+        .Answered { place, response } => {
+            let kept = try keep_answer(runner, plan, batches[place], state, place, response)
+            finish_batch(runner, plan, batches, mut state, place, kept, tell)
+        },
+    }
+    true
+}
+
+/// Writes the answer to the request at `place` into its receipt.
+priv fn keep_answer(runner: ReviewRunner, plan: ReviewPlan, batch: RequestBatch, state: RunState, place: u64, response: ModelResponse) -> AnsweredRequest needs { std.sys.Fs, FileMode, std.sys.Clock } fails { clikit.Fault } {
+    let asked = state.asked[place].clone()
+    let duration = (request_clock_ms() - asked.started_ms + 0.5).floor()
+    let answered = AnsweredRequest { response: response.clone(), started_at: asked.started_at, duration_ms: .Some(duration) }
+    receipt_answered(runner.receipts, asked.id, plan, batch, answered)?
+    answered
+}
+
+/// Saves the evaluations of the batch at `place`, or notes why it has none.
+priv fn finish_batch(runner: ReviewRunner, plan: ReviewPlan, batches: [RequestBatch], mut state: RunState, place: u64, result: Result<AnsweredRequest, clikit.Fault>, tell: RunUpdate -> ()) needs { std.sys.Fs, FileMode, std.sys.Clock, std.sys.Random } {
+    let id = state.asked[place].id.clone()
+    let saved = try {
+        let answered = result.clone()?
+        save_batch(runner.store, batch_evaluations(plan, batches[place], id, answered)?)?
+        receipt_saved(runner.receipts, id, plan, batches[place], answered)?
+    }
+    if saved is .Err(f) {
+        if state.failure.is_none() { state.failure = .Some(f) }
+        return
+    }
+    state.completed += 1
+    tell(.Saved { completed: state.completed, total: batches.len })
+}
+
+/// The evaluations that `answered` gives for the questions of `batch`.
+priv fn batch_evaluations(plan: ReviewPlan, batch: RequestBatch, id: str, answered: AnsweredRequest) -> Vec<Evaluation> fails { clikit.Fault } {
+    let answers: Map<str, Answer> = Map.new()
+    for pair in answered.response.answers { answers.insert(pair.0.clone(), pair.1.clone()) }
+    let out: Vec<Evaluation> = []
+    for i in 0..batch.items.len() {
+        let .Some(answer) = answers.get_cloned(payload_question_key(i)) else { fail fault("Validated answer is missing", "") }
+        let item = plan.items[batch.items[i]].clone()
+        out.push(Evaluation {
+            input_hash: item.input_hash,
+            question_hash: item.question_hash,
+            target_id: plan.targets[item.target].id.clone(),
+            question_id: item.question.id,
+            answer,
+            model: answered.response.model.clone(),
+            evaluated_at: answered.started_at.clone(),
+            request_id: id.clone(),
+        })
+    }
+    out
+}
+
+/// Gives every item of `plan` its evaluation from the cache, which is all that a plan needs whose
+/// answers lead to no further question.
+priv fn find_evaluations(store: EvaluationStore, mut plan: ReviewPlan) needs { std.sys.Fs } fails { clikit.Fault } {
+    for i in 0..plan.items.len() {
+        let item = plan.items[i].clone()
+        plan.items[i].evaluation = find_evaluation(store, item.input_hash, item.question_hash, item.question.criteria)?
+    }
+}

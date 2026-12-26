@@ -5,6 +5,7 @@ import { type Query, query } from "./reference-kit";
 import { modelQueries } from "./reference-models";
 import { projectQueries } from "./reference-project";
 import { reportQueries } from "./reference-reports";
+import { runnerQueries } from "./reference-runner";
 import { stateQueries } from "./reference-state";
 import { syntaxQueries } from "./reference-syntax";
 import { typescriptQueries } from "./reference-typescript";
@@ -16,6 +17,7 @@ const queries: Record<string, Query> = {
   ...modelQueries,
   ...projectQueries,
   ...reportQueries,
+  ...runnerQueries,
   ...stateQueries,
   ...syntaxQueries,
   ...typescriptQueries,

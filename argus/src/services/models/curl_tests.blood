@@ -35,7 +35,7 @@ priv fn result_of(text: str) -> str needs { ModelWire, std.sys.Net, std.sys.Cloc
 }
 
 test "models: a request reaches the provider whole, with its key and its body as they are" {
-    provide { std.sys.Host, Child.Live, ModelWire.Live } {
+    provide { std.sys.Host, Child.Live, ModelWire.Live, EndSignals.Noted([]) } {
         for size in [0u64, 70000, 3000000] {
             let server = open_loopback()?
             defer close_loopback(move server)
@@ -58,7 +58,7 @@ test "models: a request reaches the provider whole, with its key and its body as
 }
 
 test "models: every way in which an answer can end is told apart" {
-    provide { std.sys.Host, Child.Live, ModelWire.Live } {
+    provide { std.sys.Host, Child.Live, ModelWire.Live, EndSignals.Noted([]) } {
         assert result_of(http_text("201 Created", [], "made"))? == "answered 201 - made"
         assert result_of(http_text("200 OK", [], ""))? == "answered 200 - "
         assert result_of("HTTP/1.1 103 Early Hints\r\nRetry-After: 9\r\n\r\n${http_text("200 OK", [], "late")}")? == "answered 200 - late"
@@ -76,7 +76,7 @@ test "models: every way in which an answer can end is told apart" {
 }
 
 test "models: a redirect does not take the key to another host" {
-    provide { std.sys.Host, Child.Live, ModelWire.Live } {
+    provide { std.sys.Host, Child.Live, ModelWire.Live, EndSignals.Noted([]) } {
         let elsewhere = open_loopback()?
         defer close_loopback(move elsewhere)
         for status in REDIRECT_STATUSES {
@@ -88,7 +88,7 @@ test "models: a redirect does not take the key to another host" {
 }
 
 test "models: a refusal is known from its head, before its body has come" {
-    provide { std.sys.Host, Child.Live, ModelWire.Live } {
+    provide { std.sys.Host, Child.Live, ModelWire.Live, EndSignals.Noted([]) } {
         let server = open_loopback()?
         defer close_loopback(move server)
         let call = ModelWire.send(loopback_request(server.port, "{}"))
@@ -103,7 +103,7 @@ test "models: a refusal is known from its head, before its body has come" {
 
 /// Waits until `count` bytes of the answer have come, on a clock of its own that stands still for the
 /// call.
-priv fn await_bytes(mut call: WireCall, count: u64) needs { std.sys.Process, std.sys.Clock } {
+priv fn await_bytes(mut call: WireCall, count: u64) needs { EndSignals, std.sys.Process, std.sys.Clock } {
     for _ in 0..LOOPBACK_WAITS {
         if call.received.len() >= count { return }
         provide { std.sys.Clock.Test } { assert look_at_curl(mut call).is_none() }
@@ -113,7 +113,7 @@ priv fn await_bytes(mut call: WireCall, count: u64) needs { std.sys.Process, std
 }
 
 test "models: a provider that says nothing, or stops halfway, is given up after a minute" {
-    provide { std.sys.Host, Child.Live } {
+    provide { std.sys.Host, Child.Live, EndSignals.Noted([]) } {
         for (head, line) in [("", "unanswered: There was no whole answer within 60 seconds"), ("HTTP/1.1 200 OK\r\nContent-Length: 9\r\n\r\nhalf", "cut off: There was no whole answer within 60 seconds")] {
             let server = open_loopback()?
             defer close_loopback(move server)
@@ -139,12 +139,14 @@ test "models: a provider that says nothing, or stops halfway, is given up after 
 }
 
 test "models: hanging up ends the request" {
-    provide { std.sys.Host, Child.Live, ModelWire.Live } {
+    provide { std.sys.Host, Child.Live, ModelWire.Live, EndSignals.Noted([]) } {
         let server = open_loopback()?
         defer close_loopback(move server)
+        let before = std.sys.Clock.now()
         let fd = abandoned_connection(server)?
         defer std.sys.Net.close_quiet(move fd)
         assert heard_request(fd)? == ""
+        assert std.sys.Clock.now() - before < REQUEST_TIMEOUT_S * NANOS_PER_SECOND / 2
     }
 }
 
@@ -168,7 +170,7 @@ priv fn closed_port() -> u16 needs { std.sys.Net } fails { std.sys.IoError } {
 }
 
 test "models: a host that is closed or speaks no TLS is named without its address" {
-    provide { std.sys.Host, Child.Live, ModelWire.Live } {
+    provide { std.sys.Host, Child.Live, ModelWire.Live, EndSignals.Noted([]) } {
         let server = open_loopback()?
         defer close_loopback(move server)
         let request = loopback_request(server.port, "{}")
@@ -191,7 +193,7 @@ test "models: a proxy for a TLS host never sees the key" {
         let proxy = open_loopback()?
         defer close_loopback(move proxy)
         let vars: Vec<str> = ["PATH=${std.sys.Env.var("PATH") ?? ""}", "HTTPS_PROXY=http://user:p%40ss@127.0.0.1:${proxy.port}"]
-        provide { Child.Fixed(vars), ModelWire.Live } {
+        provide { Child.Fixed(vars), ModelWire.Live, EndSignals.Noted([]) } {
             let request = loopback_request(1, "{}")
             request.url = "https://llm.example.com/v1"
             let call = ModelWire.send(request)
@@ -208,7 +210,7 @@ test "models: a proxy for a TLS host never sees the key" {
 }
 
 test "models: eight requests run side by side, and a slow one holds none up" {
-    provide { std.sys.Host, Child.Live, ModelWire.Live } {
+    provide { std.sys.Host, Child.Live, ModelWire.Live, EndSignals.Noted([]) } {
         let server = open_loopback()?
         defer close_loopback(move server)
         let sources: Vec<str> = []

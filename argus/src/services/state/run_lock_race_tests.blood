@@ -153,7 +153,7 @@ test "state: of many processes that race for a free, a stale or a doubly stale l
 }
 
 test "state: a live lock that took the place of a stale one is refused, never moved, and stays the only one" {
-    provide { std.sys.Host, FileMode.Live } {
+    provide { std.sys.Host, FileMode.Live, EndSignals.Noted([]) } {
         let t = std.r#test.TempDir.with_prefix("argus-race")?
         defer std.r#test.TempDir.close_quiet(move t)
         let cache = std.path.join(t.path(), "cache")
@@ -172,7 +172,7 @@ test "state: a live lock that took the place of a stale one is refused, never mo
 }
 
 test "state: a stale lock that a person removes before or while it is replaced is created afresh for one run" {
-    provide { std.sys.Host, FileMode.Live } {
+    provide { std.sys.Host, FileMode.Live, EndSignals.Noted([]) } {
         let t = std.r#test.TempDir.with_prefix("argus-race")?
         defer std.r#test.TempDir.close_quiet(move t)
         for guarded in [false, true] {
@@ -191,7 +191,7 @@ test "state: a stale lock that a person removes before or while it is replaced i
 }
 
 test "state: a reclaim file that disappears while it is in use does not fail the run that took the lock" {
-    provide { std.sys.Host, FileMode.Live } {
+    provide { std.sys.Host, FileMode.Live, EndSignals.Noted([]) } {
         let t = std.r#test.TempDir.with_prefix("argus-race")?
         defer std.r#test.TempDir.close_quiet(move t)
         let cache = std.path.join(t.path(), "cache")
@@ -207,7 +207,7 @@ test "state: a reclaim file that disappears while it is in use does not fail the
 }
 
 test "state: a live reclaim file that took the place of a dead one is never moved and keeps the lock as it is" {
-    provide { std.sys.Host, FileMode.Live } {
+    provide { std.sys.Host, FileMode.Live, EndSignals.Noted([]) } {
         let t = std.r#test.TempDir.with_prefix("argus-race")?
         defer std.r#test.TempDir.close_quiet(move t)
         let cache = std.path.join(t.path(), "cache")
@@ -230,7 +230,7 @@ test "state: a live reclaim file that took the place of a dead one is never move
 }
 
 test "state: a second run is refused while the first one replaces the stale lock or its dead reclaim file" {
-    provide { std.sys.Host, FileMode.Live } {
+    provide { std.sys.Host, FileMode.Live, EndSignals.Noted([]) } {
         let t = std.r#test.TempDir.with_prefix("argus-race")?
         defer std.r#test.TempDir.close_quiet(move t)
         for dead_guard in [false, true] {
@@ -251,7 +251,7 @@ test "state: a second run is refused while the first one replaces the stale lock
 }
 
 test "state: a lock whose owner cannot be written is not left behind" {
-    provide { std.sys.Host, FileMode.Live } {
+    provide { std.sys.Host, FileMode.Live, EndSignals.Noted([]) } {
         let t = std.r#test.TempDir.with_prefix("argus-race")?
         defer std.r#test.TempDir.close_quiet(move t)
         let store = EvaluationStore { directory: t.path() }

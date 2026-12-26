@@ -4,9 +4,10 @@ Package {
     entry: "argus.main"
     src: "src"
     ffi: Ffi {
-        symbols: ["argus_syntax_*"]
+        symbols: ["argus_syntax_*", "argus_signal_*"]
         common: Link {
             c_sources: [
+                "native/signals.c",
                 "native/syntax.c",
                 "native/tree-sitter/lib/src/lib.c",
                 "native/tree-sitter-typescript/typescript/src/parser.c",

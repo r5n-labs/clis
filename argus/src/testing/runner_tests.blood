@@ -1,0 +1,59 @@
+namespace argus
+
+/// What a plan is after an answer that asks for more: the context that a question then gets, and the
+/// hash of the new input.
+priv struct FollowUp {
+    context: u64
+    input_hash: str
+}
+
+priv fn follow_up_json(f: FollowUp) -> std.json.Value {
+    object_of([("context", count_json(f.context)), ("inputHash", clikit.str_json(f.input_hash))])
+}
+
+/// `plan` as the queries of scripts/reference-runner.ts take it. The item at a place gets the
+/// follow-up question at that place.
+priv fn plan_json(plan: ReviewPlan, follow_ups: [Option<FollowUp>]) -> std.json.Value {
+    let contexts: Vec<std.json.Value> = []
+    for c in plan.contexts { contexts.push(payload_state_json(c)) }
+    let items: Vec<std.json.Value> = []
+    for i in 0..plan.items.len() {
+        let item = plan.items[i].clone()
+        let target = plan.targets[item.target].clone()
+        let o = std.json.object()
+        o.push("target", pairs_json([("id", target.id), ("path", target.path)]))
+        o.push("question", object_of([("id", clikit.str_json(item.question.id)), ("instructions", clikit.str_json(item.instructions)), ("criteria", pairs_json(item.question.criteria))]))
+        o.push("context", count_json(item.context))
+        o.push("inputHash", clikit.str_json(item.input_hash))
+        o.push("questionHash", clikit.str_json(item.question_hash))
+        if item.evaluation.is_some() { o.push("answered", .Bool(true)) }
+        if item.blocked is .Some(reason) { o.push("blocked", clikit.str_json(reason)) }
+        if item.expanded { o.push("expanded", .Bool(true)) }
+        if i < follow_ups.len && follow_ups[i] is .Some(f) { o.push("followUp", follow_up_json(f)) }
+        items.push(o.finish())
+    }
+    let o = std.json.object()
+    o.push("root", clikit.str_json(plan.root))
+    o.push("model", clikit.str_json(plan.model))
+    if plan.endpoint is .Some(url) { o.push("endpoint", clikit.str_json(url)) }
+    o.push("contexts", json_items(contexts))
+    o.push("items", json_items(items))
+    o.finish()
+}
+
+/// A configuration with these limits.
+priv fn limited_config(max_questions: u64, max_request_bytes: u64) -> Config fails { Invalid } {
+    let config = default_config("/project", "naming")?
+    config.max_questions = max_questions
+    config.max_request_bytes = max_request_bytes
+    config
+}
+
+priv fn limits_json(config: Config) -> std.json.Value {
+    object_of([("maxQuestions", count_json(config.max_questions)), ("maxRequestBytes", count_json(config.max_request_bytes))])
+}
+
+/// An evaluation that stands for any answer.
+priv fn any_evaluation() -> Evaluation {
+    Evaluation { input_hash: "", question_hash: "", target_id: "", question_id: "", answer: Answer { choice: "", confidence: 1.0, probabilities: [] }, model: "", evaluated_at: "", request_id: "" }
+}

@@ -39,7 +39,7 @@ test "models: a request is the text of TypeScript, and its size is known without
                         bytes += payload_question_bytes(i, payload_question_body_bytes(item))
                         plan.items.push(item)
                     }
-                    let batch = RequestBatch { id: "", model: model.clone(), context: 0, items: range_of(count) }
+                    let batch = RequestBatch { model: model.clone(), context: 0, items: range_of(count) }
                     let text = payload_text(plan, batch)?
                     assert text.len() == bytes
                     lines[lines.len() - 1] = "$text\n$bytes\n${payload_envelope_bytes(model, plan.contexts[0])?}\n${fingerprint(payload_state_json(plan.contexts[0]))}"

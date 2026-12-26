@@ -1,0 +1,81 @@
+namespace argus
+
+priv const SIGNAL_RUN_ARGUMENTS: u64 = 3
+priv const SIGNAL_RUN_KEY: str = "a-made-up-key"
+/// How often a run that only holds the lock looks whether it may end, a minute's worth.
+priv const SIGNAL_RUN_LOOKS: u64 = 12000
+priv const SIGNAL_RUN_PAUSE: std.time.Duration = std.time.Duration { ns: 5000000 }
+
+/// Holds the cache lock in `directory` and has `count` questions answered by the curl on `PATH`, `width`
+/// at a time, or only holds the lock when there are none, until the file `<directory>.done` exists or a
+/// minute has passed. `args` are these three, in this order. With `held` for `count` it sends itself
+/// SIGTERM while it holds signals. `end_signals_tests.blood` ends it by signals.
+pub fn run_until_signal(args: [str]) -> u8 needs { ModelWire, EndSignals, std.sys.Fs, FileMode, std.sys.Env, std.sys.Process, std.sys.Clock, std.sys.Random, std.sys.Stdio } {
+    if args.len() != SIGNAL_RUN_ARGUMENTS { return USAGE_EXIT }
+    let count: u64 = std.num.parse_u64(args[1]) ?? 0
+    let width: u64 = std.num.parse_u64(args[2]) ?? 1
+    let ran = if args[1] == "held" { try held_run(args[0]) } else { try locked_run(args[0], count, width) }
+    if ran is .Err(f) {
+        std.sys.Stdio.eprintln("${f.message}: ${std.text.join(f.causes, "; ")}")
+        return 1
+    }
+    0
+}
+
+priv fn locked_run(directory: str, count: u64, width: u64) needs { ModelWire, EndSignals, std.sys.Fs, FileMode, std.sys.Env, std.sys.Process, std.sys.Clock, std.sys.Random, std.sys.Stdio } fails { clikit.Fault } {
+    let store = EvaluationStore { directory: directory.clone() }
+    let lock = lock_cache(mut store)?
+    let ran = try answer_signal_plan(store, count, width)
+    for _ in 0..SIGNAL_RUN_LOOKS {
+        if std.sys.Fs.exists("$directory.done") ?? true { break }
+        std.sys.Clock.sleep(SIGNAL_RUN_PAUSE)
+    }
+    if ran is .Err(f) { fail released_after(lock, f) }
+    unlock_cache(lock)?
+}
+
+priv fn held_run(directory: str) needs { EndSignals, std.sys.Fs, FileMode, std.sys.Env, std.sys.Process, std.sys.Clock, std.sys.Random, std.sys.Stdio } fails { clikit.Fault } {
+    let store = EvaluationStore { directory: directory.clone() }
+    let lock = lock_cache(mut store)?
+    EndSignals.hold()
+    EndSignals.hold()
+    let sent = try std.sys.Process.kill(std.sys.Process.pid().to_u64(), std.os.SIGTERM)
+    if sent.is_err() || !EndSignals.is_waiting() { std.sys.Stdio.eprintln("not waiting") }
+    EndSignals.release()
+    std.sys.Stdio.eprintln("still here")
+    EndSignals.release()
+    std.sys.Stdio.eprintln("and too long")
+    unlock_cache(lock)?
+}
+
+priv fn answer_signal_plan(store: EvaluationStore, count: u64, width: u64) needs { ModelWire, EndSignals, std.sys.Fs, FileMode, std.sys.Clock, std.sys.Random } fails { clikit.Fault } {
+    if count == 0 { return }
+    let plan = signal_plan(count)
+    let model = resolve_model(plan.model) catch { e => fail fault_of(e) }
+    let client = endpoint_model_client(model, SIGNAL_RUN_KEY, "http://127.0.0.1:1/v1") catch { e => fail fault_of(e) }
+    client.retries = 0
+    let calls = open_calls(client)
+    defer end_calls(move calls)
+    let runner = review_runner(store, width, false)?
+    let batches: Vec<RequestBatch> = []
+    for i in 0..count { batches.push(RequestBatch { model: plan.model.clone(), context: i, items: [i] }) }
+    run_requests(runner, mut calls, mut plan, batches, mut BatchMemory {}, { _ => {} }, { p => try find_evaluations(store, mut p) })?
+}
+
+/// A question about each of `count` contexts, whose paths are their numbers.
+priv fn signal_plan(count: u64) -> ReviewPlan {
+    let plan = ReviewPlan { root: "/project", model: "jev-1.13.0" }
+    for i in 0..count {
+        plan.targets.push(SourceTarget { id: "methods:$i", group: "methods", path: "$i", owner: "", name: "value", line: 1, end_line: 1, source: "" })
+        plan.contexts.push(ReviewContext { language: "TypeScript", path: "$i", source: "" })
+        plan.items.push(ReviewItem {
+            target: i,
+            question: Question { id: "asked", instructions: "Is it?", criteria: [("a", "A"), ("b", "B")] },
+            instructions: "Is it?",
+            context: i,
+            input_hash: checksum(std.bytes.of_str("input $i")),
+            question_hash: checksum(std.bytes.of_str("question")),
+        })
+    }
+    plan
+}
