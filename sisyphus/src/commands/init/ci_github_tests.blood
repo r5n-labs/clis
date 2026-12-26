@@ -1,0 +1,181 @@
+namespace sisyphus
+
+priv const ENTERPRISE_URL: str = "https://github.example.com"
+priv const ENTERPRISE_HOST: str = "github.example.com"
+priv const ACTIONS_TOKEN: str = "synthetic-actions-token"
+
+/// The concurrency group of `job` for an event with the values `context`.
+priv fn queue_of(w: GeneratedFile, job: str, context: [(str, str)]) -> str fails { clikit.Fault } {
+    let group = node_text(w.doc, ["jobs", job.clone(), "concurrency", "group"])
+    evaluated(if group.is_empty() { node_text(w.doc, ["concurrency", "group"]) } else { group }, context)?
+}
+
+test "ci: GitHub queues every release pull request update of a base branch in one group" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("sis-ci-queue")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let (stone, release) = github_workflows(t.path())?
+        let merged = queue_of(stone, "release-pr", [("github.event.pull_request.base.ref", "main")])?
+        assert !merged.is_empty() && merged == queue_of(stone, "handle-push", [("github.ref_name", "main")])?
+        assert merged != queue_of(release, "release", [])?
+        for job in ["release-pr", "handle-push"] {
+            assert node(stone.doc, ["jobs", job.clone(), "concurrency", "cancel-in-progress"]) == std.json.Value.Bool { value: false }
+        }
+    }
+}
+
+test "ci: GitHub never queues stone creation, where a newer merge could cancel it" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("sis-ci-create")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let stone = github_workflows(t.path())?.0
+        assert value_at(stone.doc, ["concurrency"]).is_none() && value_at(stone.doc, ["jobs", "handle-merge", "concurrency"]).is_none()
+        let steps = steps_of(stone, "handle-merge")
+        assert steps.len() > 1 && (try step_with(steps, "run", "roll --pr")) is .Err(_)
+    }
+}
+
+test "ci: GitHub updates the release pull request only after the stone reached the base branch" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("sis-ci-after")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let stone = github_workflows(t.path())?.0
+        assert node_text(stone.doc, ["jobs", "release-pr", "needs"]) == "handle-merge"
+        assert node_text(stone.doc, ["jobs", "release-pr", "if"]) == "needs.handle-merge.outputs.status == 'created'"
+        let steps = steps_of(stone, "release-pr")
+        assert str_field(steps[steps.len() - 1], "run") == "sis roll --pr"
+    }
+}
+
+test "ci: no job that creates stones installs project dependencies, which could change the lockfile" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("sis-ci-install")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let stone = github_workflows("${t.path()}/github")?.0
+        for job in ["handle-merge", "release-pr", "handle-push"] {
+            let steps = steps_of(stone, job)
+            assert !steps.is_empty()
+            for s in steps {
+                assert js_trim(str_field(s, "run")) != "bun install"
+            }
+        }
+        let gitlab = gitlab_workflow("${t.path()}/gitlab")?
+        for job in ["handle-merge", "handle-push"] {
+            let lines = strs_of(jlist(items_at(gitlab.doc, [job.clone(), "script"])))
+            for line in strs_of(jlist(items_at(gitlab.doc, [job.clone(), "before_script"]))) {
+                lines.push(line.clone())
+            }
+            assert lines.len() > 1 && !contains_str(lines, "bun install")
+        }
+    }
+}
+
+test "ci: stones are created with version --from-pr, and release pull requests with roll --pr" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("sis-ci-commands")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let (stone, release) = github_workflows("${t.path()}/github")?
+        let gitlab = gitlab_workflow("${t.path()}/gitlab")?
+        for w in [stone.clone(), gitlab.clone()] {
+            assert w.text.contains("sis version --from-pr --url \"") && w.text.contains("--yes --json")
+            assert w.text.contains("sis roll --pr") && !w.text.contains("roll --pr --yes")
+        }
+        for w in [stone, release, gitlab] {
+            for retired in ["pr", "actions", "migrate", "stone list", "stone show", "stone delete", "stone edit", "stone merge"] {
+                for end in [" ", "\n", "\"", ")"] {
+                    assert !w.text.contains("sis $retired$end")
+                }
+            }
+        }
+    }
+}
+
+test "ci: GitHub rebases a stone onto a base branch that moved after the checkout" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("sis-ci-rebase")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = t.path()
+        let (_, step) = step_with(steps_of(github_workflows(dir)?.0, "handle-merge"), "name", "Commit and push stone")?
+        provide { Child.Fixed(git_test_env()) } {
+            let remote = bare_remote("$dir/remote.git")?
+            let seed = "$dir/seed"
+            put("$seed/README.md", "seed\n")?
+            init_repo(seed)?
+            let _ = tgit(seed, ["add", "-A"])?
+            let _ = tgit(seed, ["commit", "-q", "-m", "seed"])?
+            let _ = tgit(seed, ["push", "-q", remote.clone(), "HEAD:main"])?
+            for name in ["job", "other"] {
+                let _ = tgit(dir, ["clone", "-q", "--branch", "main", remote.clone(), "$dir/$name"])?
+                init_repo("$dir/$name")?
+            }
+            let _ = tgit("$dir/job", ["checkout", "-q", "--detach"])?
+            put("$dir/job/.sisyphus/stones/0002-second.json", "{\"id\":\"0002-second\"}\n")?
+            commit_file("$dir/other", ".sisyphus/stones/0001-first.json", "{\"id\":\"0001-first\"}\n", "chore: add stone from PR #1")?
+            let _ = tgit("$dir/other", ["push", "-q", "origin", "HEAD:main"])?
+            let vars: Vec<str> = []
+            for v in members(node(step, ["env"])) {
+                vars.push("${v.0}=${evaluated(node_text(step, ["env", v.0.clone()]), [("github.event.pull_request.base.ref", "main"), ("github.event.pull_request.number", "2")])?}")
+            }
+            assert vars == ["BASE_REF=main", "PR_NUMBER=2"]
+            assert run_script(str_field(step, "run"), "$dir/job", vars)?.code == 0
+            assert tgit(remote, ["log", "--format=%s", "main"])? == "chore: add stone from PR #2\nchore: add stone from PR #1\nseed"
+            assert tgit(remote, ["ls-tree", "-r", "--name-only", "main"])? == ".sisyphus/stones/0001-first.json\n.sisyphus/stones/0002-second.json\nREADME.md"
+        }
+    }
+}
+
+/// A `gh` in `bin` that, as the real one, takes `GH_ENTERPRISE_TOKEN` for any host but github.com,
+/// and hands a call it has a token for to the stand-in of `f`.
+priv fn put_authenticating_gh(bin: str, f: ProviderFakes) needs { std.sys.Fs, std.sys.Process } fails { std.sys.IoError } {
+    put_script("$bin/gh", "#!/bin/sh\nhost=$${GH_HOST:-github.com}\nprevious=\nfor arg in \"$$@\"; do\n  case \"$$previous\" in\n    --hostname) host=$$arg ;;\n    --repo) case \"$$arg\" in */*/*) host=$${arg%%/*} ;; esac ;;\n  esac\n  previous=$$arg\ndone\ncase \"$$host\" in\n  github.com|*.ghe.com|github.localhost) token=$${GH_TOKEN:-$$GITHUB_TOKEN} ;;\n  *) token=$${GH_ENTERPRISE_TOKEN:-$$GITHUB_ENTERPRISE_TOKEN} ;;\nesac\nif [ -z \"$$token\" ]; then echo \"You are not logged into any accounts on $$host\" >&2; exit 4; fi\nexec '${f.bin}/gh' \"$$@\"\n")?
+}
+
+test "ci: GitHub authenticates gh for the Enterprise server the job runs on" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("sis-ci-enterprise")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = t.path()
+        let (_, step) = step_with(steps_of(github_workflows(dir)?.0, "handle-merge"), "name", "Create stone from PR")?
+        let f = provider_fakes("$dir/fakes", "exit 1")?
+        let bin = "$dir/bin"
+        put_authenticating_gh(bin, f)?
+        put_script("$bin/sis", "#!/bin/sh\nexec '${sis_bin()?}' \"$$@\"\n")?
+        let pull = rest_pr(7, "feat: add a thing", [], "feature", false, "").replace("github.com/acme/tools", "$ENTERPRISE_HOST/current/project")
+        gh_answers(f, [("--version", "gh version 2.0.0\n", "", 0), ("auth status", "", "", 0), ("api repos/current/project/pulls/7", pull, "", 0)])?
+        provide { Child.Fixed(cli_env(dir)) } {
+            let root = "$dir/repo"
+            let _ = pr_repo(root)?
+            let _ = tgit(root, ["remote", "set-url", "origin", "$ENTERPRISE_URL/current/project.git"])?
+            let context = [("github.event.pull_request.html_url", "$ENTERPRISE_URL/current/project/pull/7"), ("secrets.GITHUB_TOKEN", ACTIONS_TOKEN)]
+            let vars: Vec<str> = [path_with(bin), "GITHUB_ACTIONS=true", "GITHUB_OUTPUT=$dir/output", "GITHUB_SERVER_URL=$ENTERPRISE_URL"]
+            for v in members(node(step, ["env"])) {
+                vars.push("${v.0}=${evaluated(node_text(step, ["env", v.0.clone()]), context)?}")
+            }
+            let run = run_script(str_field(step, "run"), root, vars)?
+            if run.code != 0 { std.sys.Stdio.eprintln(run_line(run)) }
+            assert run.code == 0 && file_text("$dir/output") == "status=created\n"
+            assert saved_stones(root)?.len() == 1
+            assert contains_str(gh_calls(f), "api repos/current/project/pulls/7 --hostname $ENTERPRISE_HOST")
+        }
+    }
+}
+
+test "ci: every GitHub step that runs sis hands the Actions token to gh for Enterprise servers" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("sis-ci-token")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let (stone, release) = github_workflows(t.path())?
+        for (w, jobs) in [(stone, ["handle-merge", "release-pr", "handle-push"].to_vec()), (release, ["release"].to_vec())] {
+            let runs: u64 = 0
+            for job in jobs {
+                for s in steps_of(w, job) {
+                    let script = " ${str_field(s, "run").replace("\n", " ").replace("(", " ")}"
+                    if !script.contains(" sis ") { continue }
+                    runs += 1
+                    assert node_text(s, ["env", "GH_ENTERPRISE_TOKEN"]) == "$${{ secrets.GITHUB_TOKEN }}"
+                }
+            }
+            assert runs >= jobs.len()
+        }
+    }
+}

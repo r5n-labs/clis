@@ -1,0 +1,172 @@
+namespace sisyphus
+
+/// A repository at `root` with packages `a`, `b` (depending on `a`) and `c`, a Sisyphus config
+/// holding `config`, and one commit; its head commit.
+priv fn version_repo(root: str, config: str) -> str needs { std.sys.Fs, std.sys.Process, Child } fails { clikit.Fault, std.sys.IoError } {
+    std.sys.Fs.make_dir_all(root)?
+    init_repo(root)?
+    write_workspace(root, [("a", []), ("b", [("dependencies", "a")]), ("c", [])])?
+    put("$root/.sisyphus/config.json", config)?
+    let _ = tgit(root, ["add", "-A"])?
+    let _ = tgit(root, ["commit", "-q", "-m", "init"])?
+    js_trim(tgit(root, ["rev-parse", "HEAD"])?)
+}
+
+/// Commits `text` to `path` in `root` with `message`.
+priv fn commit_file(root: str, path: str, text: str, message: str) needs { std.sys.Fs, std.sys.Process, Child } fails { clikit.Fault, std.sys.IoError } {
+    put("$root/$path", text)?
+    let _ = tgit(root, ["add", "-A"])?
+    let _ = tgit(root, ["commit", "-q", "-m", message.clone()])?
+}
+
+/// The pending stones of `root` as JSON, without their ids.
+priv fn saved_stones(root: str) -> Vec<str> needs { std.sys.Fs } fails { clikit.Fault } {
+    let config = load_config(root)?
+    let out: Vec<str> = []
+    for s in list_stones(root, config)? {
+        out.push(without_keys(stone_json(s), ["id"]))
+    }
+    out
+}
+
+@timeout(ms: 600000)
+test "cli: version previews manual stones as TypeScript does" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("sis-cli-version-preview")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        provide { Child.Fixed(cli_env(t.path())) } {
+            let r = recording("version-preview")?
+            let root = "${t.path()}/repo"
+            let _ = version_repo(root, "{ \"ignore\": [\"c\"] }\n")?
+            let cases: Vec<Vec<str>> = [
+                ["version", "--minor", "a", "--message", "feat: x", "--dry-run"],
+                ["version", "feat: positional", "  some details  ", "--major", "b", "--patch", "a", "--tag", "beta", "--dry-run"],
+                ["version", "--bump", "minor", "--yes", "--filter", "b", "--message", "m", "--dry-run"],
+                ["version", "-M", "a,b", "-m", "", "--message", "m", "--dry-run"],
+            ]
+            for args in cases {
+                let _ = assert_recorded_json(mut r, root, args)?
+            }
+            let text = sis(root, ["version", "--minor", "a", "--message", "feat: x", "--dry-run"])?
+            assert text.code == 0
+            assert text.stdout == "[dry-run]\nStone: feat: x\n  a@1.0.0 => 1.1.0 ✨\n  b@1.0.0 => 1.0.1 📦\n"
+            let all = sis(root, ["version", "--bump", "patch", "--all", "--message", "fix: y", "--dry-run", "--json"])?
+            assert all.code == 0 && std.json.encode(stdout_doc(all)) == "{\"dryRun\":true,\"stones\":[{\"message\":\"fix: y\",\"patch\":[\"a\",\"b\"]}]}"
+            assert saved_stones(root)?.is_empty()
+            close_recording(r)?
+        }
+    }
+}
+
+@timeout(ms: 600000)
+test "cli: version writes the manual stone TypeScript writes" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("sis-cli-version-write")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        provide { Child.Fixed(cli_env(t.path())) } {
+            let r = recording("version-manual")?
+            let args: Vec<Vec<str>> = [
+                ["version", "--minor", "a", "--message", "feat: x", "--json"],
+                ["version", "fix: y", "why", "--patch", "b", "--tag", "rc", "--json"],
+            ]
+            for side in sides(r) {
+                let root = "${t.path()}/${side_name(side)}"
+                let _ = version_repo(root, "{}\n")?
+                for a in args {
+                    assert step(mut r, side, root, a)?.code == 0
+                }
+                settle(mut r, side, "the stones", join(saved_stones(root)?, "\n"))?
+            }
+            close_recording(r)?
+            let ours_root = "${t.path()}/blood"
+            let config = load_config(ours_root)?
+            assert stone_ids(ours_root, config)?.len() == 2
+            let text = sis(ours_root, ["version", "--patch", "a", "--message", "fix: z"])?
+            assert text.code == 0
+            let lines = text.stdout.split("\n")
+            assert lines[0] == "Stone: fix: z" && lines[1] == "  a@1.0.0 => 1.0.1 🐛"
+            assert lines[2] == "  b@1.0.0 => 1.0.1 📦"
+            assert lines[3].starts_with("Stone 0003-") && lines[3].ends_with(" created")
+            assert lines[4] == "Run sis roll to release packages"
+        }
+    }
+}
+
+@timeout(ms: 600000)
+test "cli: version refuses what TypeScript refuses" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("sis-cli-version-refuse")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        provide { Child.Fixed(cli_env(t.path())) } {
+            let r = recording("version-refusals")?
+            let root = "${t.path()}/repo"
+            let _ = version_repo(root, "{ \"ignore\": [\"c\"] }\n")?
+            let refusals: Vec<Vec<str>> = [
+                ["version", "--url", "https://github.com/acme/tools/pull/1"],
+                ["version", "--packages", "a", "--url", "x"],
+                ["version", "--from-pr", "--all", "--minor", "a", "pos"],
+                ["version", "--from-pr", "--bump", "huge"],
+                ["version", "--from-pr", "--packages", "a,,b"],
+                ["version", "--from-pr", "--message", "  "],
+                ["version", "pos", "--message", "m", "--minor", "a"],
+                ["version", "--major", "a", "--minor", "b,a", "--message", "m"],
+                ["version", "--bump", "  ", "--all"],
+                ["version", "--tag", "1x", "--minor", "a", "--message", "m"],
+                ["version", "--tag", "", "--minor", "a", "--message", "m"],
+                ["version", "--from-commits", "--all"],
+                ["version", "--from-commits", "--message", "m"],
+                ["version", "--from-commits"],
+                ["version", "--all", "--message", "m"],
+                ["version", "--bump", "minor", "--minor", "a", "--message", "m"],
+                ["version", "--bump", "huge", "--all", "--message", "m"],
+                ["version", "--bump", "dependency", "--all", "--message", "m"],
+                ["version", "--minor", "a"],
+                ["version", "--message", "m"],
+                ["version", "--bump", "minor", "--message", "m"],
+                ["version", "--minor", "zzz,a", "--message", "m"],
+                ["version", "--minor", "c", "--message", "m"],
+                ["version", "--minor", "a", "--filter", "b", "--message", "m"],
+                ["version", "--filter", "nothing", "--minor", "a", "--message", "m"],
+                ["version", "--minor", "a,,b", "--message", "m"],
+                ["version", "--minor", "a", "--message", "  "],
+                ["version", "--minor", "a", "--filter", " ", "--message", "m"],
+            ]
+            for args in refusals {
+                let _ = assert_recorded_json(mut r, root, args)?
+            }
+            assert saved_stones(root)?.is_empty()
+            close_recording(r)?
+        }
+    }
+}
+
+@timeout(ms: 600000)
+test "cli: version --from-commits writes the commit stones TypeScript writes" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("sis-cli-version-commits")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        provide { Child.Fixed(cli_env(t.path())) } {
+            let root = "${t.path()}/blood"
+            let base = version_repo(root, "{}\n")?
+            put("$root/.sisyphus/config.json", "{ \"lastStone\": { \"commit\": ${quote(base)}, \"date\": \"\" } }\n")?
+            let _ = tgit(root, ["add", "-A"])?
+            let _ = tgit(root, ["commit", "-q", "-m", "chore: record the baseline"])?
+            commit_file(root, "packages/a/src.ts", "export const a = 1;\n", "feat(a): add a")?
+            commit_file(root, "packages/b/src.ts", "export const b = 1;\n", "fix: repair b")?
+            commit_file(root, "packages/c/src.ts", "export const c = 1;\n", "feat!: break c\n\nBREAKING CHANGE: c changed")?
+            commit_file(root, "README.md", "readme\n", "docs: explain")?
+            let r = recording("version-from-commits")?
+            if is_live(r) { let _ = tgit(t.path(), ["clone", "-q", root.clone(), "${t.path()}/typescript"])? }
+            let _ = assert_recorded_json(mut r, root, ["version", "--from-commits", "--dry-run"])?
+            let _ = assert_recorded_json(mut r, root, ["version", "--from-commits", "--dry-run", "--filter", "a", "--tag", "beta"])?
+            for side in sides(r) {
+                let own_root = "${t.path()}/${side_name(side)}"
+                assert step(mut r, side, own_root, ["version", "--from-commits", "--json"])?.code == 0
+                settle(mut r, side, "the stones", normalised(join(saved_stones(own_root)?, "\n"), own_root))?
+            }
+            assert saved_stones(root)?.len() == 3
+            let _ = assert_recorded_json(mut r, root, ["version", "--from-commits", "--dry-run"])?
+            close_recording(r)?
+        }
+    }
+}

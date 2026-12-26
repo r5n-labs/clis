@@ -1,0 +1,336 @@
+namespace sisyphus
+
+pub const SUBJECT_MAX_PACKAGES: u64 = 3
+priv const REASON_MAX_DEPENDENCIES: u64 = 3
+priv const MAX_SCOPE_PACKAGES: u64 = 3
+priv const NOTE_MAX_UNITS: u64 = 240
+priv const ELLIPSIS: str = "…"
+priv const BREAKING_KEY: str = "breaking"
+priv const PRIVATE_RANK: u64 = 10
+priv const NO_BUMP_RANK: u64 = 5
+
+/// A package as a release describes it: its manifest, the bump it gets (none for a prepared
+/// package) and the version it moves to.
+pub struct Released {
+    pub pkg: Package
+    pub bump: Option<Bump> = .None
+    pub new_version: Option<str> = .None
+}
+
+/// One change of a release: a commit, or a stone written by hand.
+pub struct ReleaseChange {
+    pub hash: Option<str> = .None
+    pub scope: Option<str> = .None
+    pub message: str
+    pub packages: Vec<str> = []
+    pub notes: Vec<str> = []
+}
+
+pub struct ReleaseChangeGroup {
+    pub heading: str
+    pub breaking: bool
+    pub changes: Vec<ReleaseChange> = []
+}
+
+/// A released package with the reason it is released.
+pub struct ReleasePackage {
+    pub name: str
+    pub from: str
+    pub to: str
+    pub bump: Option<Bump> = .None
+    pub private: bool
+    pub reason: str
+}
+
+pub struct ReleaseDigest {
+    pub packages: Vec<ReleasePackage> = []
+    pub groups: Vec<ReleaseChangeGroup> = []
+}
+
+priv fn released_of(b: Bumped) -> Released {
+    Released { pkg: b.pkg.clone(), bump: .Some(b.bump), new_version: .Some(b.new_version.clone()) }
+}
+
+priv fn released_all(bumped: [Bumped]) -> Vec<Released> {
+    let out: Vec<Released> = []
+    for b in bumped {
+        out.push(released_of(b))
+    }
+    out
+}
+
+priv fn display_rank(r: Released) -> u64 {
+    let bump: u64 = match r.bump {
+        .Some(b) => bump_rank(b),
+        .None => NO_BUMP_RANK,
+    }
+    (if r.pkg.private { PRIVATE_RANK } else { 0 }) + bump
+}
+
+/// Public packages before private ones, each by bump, keeping the release order inside a tier.
+priv fn display_order(packages: [Released]) -> Vec<Released> {
+    let out: Vec<Released> = []
+    for p in packages {
+        let rank = display_rank(p)
+        let at: u64 = out.find_index(|o| display_rank(o) > rank) ?? out.len()
+        out.insert(at, p.clone()) ?? ()
+    }
+    out
+}
+
+priv fn to_version(r: Released) -> str {
+    r.new_version.clone() ?? r.pkg.version.clone()
+}
+
+/// `name@version` of each package in display order, at most `limit`, then `+N more`.
+priv fn format_version_list(packages: [Released], limit: u64) -> str {
+    let shown: Vec<str> = []
+    let ordered = display_order(packages)
+    for p in ordered {
+        if shown.len() < limit { shown.push("${p.pkg.name}@${to_version(p)}") }
+    }
+    let hidden = ordered.len() - shown.len()
+    let more: str = if hidden > 0 { " +$hidden more" } else { "" }
+    "${join(shown, ", ")}$more"
+}
+
+/// A subject template with its first `{message}`, then `{packages}`, then `{versions}` filled in.
+priv fn expand_subject_template(template: str, message: str, packages: [Released]) -> str {
+    let names: Vec<str> = []
+    for p in packages {
+        names.push(p.pkg.name.clone())
+    }
+    let a = replace_first(template, "{message}", message)
+    let b = replace_first(a, "{packages}", join(names, ", "))
+    replace_first(b, "{versions}", format_version_list(packages, SUBJECT_MAX_PACKAGES))
+}
+
+/// `<prefix> <version list>`, the title of a release pull request.
+priv fn build_release_pr_title(prefix: str, packages: [Released]) -> str {
+    "$prefix ${format_version_list(packages, SUBJECT_MAX_PACKAGES)}"
+}
+
+priv fn is_released(released: [Released], name: str) -> bool {
+    released.find_index(|r| r.pkg.name == name).is_some()
+}
+
+/// Each commit of the stones once, with the released packages of every stone that names it.
+priv fn collect_commits(stones: [Stone], released: [Released]) -> Vec<StoneCommit> {
+    let out: Vec<StoneCommit> = []
+    for s in stones {
+        for c in s.commits {
+            let touched: Vec<str> = []
+            for name in c.packages {
+                if is_released(released, name) { touched.push(name.clone()) }
+            }
+            if touched.is_empty() { continue }
+            let at: Option<u64> = out.find_index(|o| o.hash == c.hash)
+            match at {
+                .Some(i) => {
+                    for name in touched {
+                        push_unique(mut out[i].packages, name)
+                    }
+                },
+                .None => {
+                    let merged = c.clone()
+                    merged.packages = []
+                    for name in touched {
+                        push_unique(mut merged.packages, name)
+                    }
+                    out.push(merged)
+                },
+            }
+        }
+    }
+    out
+}
+
+priv fn direct_packages(s: Stone) -> Vec<str> {
+    let out: Vec<str> = []
+    for list in [s.major.clone(), s.minor.clone(), s.patch.clone()] {
+        for name in list {
+            out.push(name.clone())
+        }
+    }
+    out
+}
+
+priv fn collect_manual_changes(stones: [Stone], released: [Released]) -> Vec<ReleaseChange> {
+    let out: Vec<ReleaseChange> = []
+    for s in stones {
+        if !s.commits.is_empty() { continue }
+        let direct: Vec<str> = []
+        for name in direct_packages(s) {
+            if is_released(released, name) { direct.push(name.clone()) }
+        }
+        if !direct.is_empty() { out.push(ReleaseChange { message: s.message.clone(), packages: direct }) }
+    }
+    out
+}
+
+priv fn section_heading(sections: [(str, str)], key: str) -> str {
+    let at: Option<u64> = sections.find_index(|s| s.0 == key)
+    match at {
+        .Some(i) => sections[i].1.clone(),
+        .None => "$key changes",
+    }
+}
+
+priv fn type_rank(key: str) -> u64 {
+    if key == BREAKING_KEY { 0 } else { commit_type_order(key) + 1 }
+}
+
+/// A breaking note cut to 240 UTF-16 code units with an ellipsis, as `truncateNote` cuts it.
+priv fn truncate_note(note: str) -> str {
+    if utf16_len(note) <= NOTE_MAX_UNITS { return note.clone() }
+    let kept = utf16_prefix(note, NOTE_MAX_UNITS - utf16_len(ELLIPSIS))
+    "${trim_end_js(kept)}$ELLIPSIS"
+}
+
+priv fn trim_end_js(s: str) -> str {
+    let end = js_content_end(s)
+    s[..end].clone()
+}
+
+priv fn is_breaking_info(c: StoneCommit) -> bool {
+    is_breaking_commit(c.subject, c.body)
+}
+
+priv fn to_change(c: StoneCommit, breaking: bool) -> ReleaseChange {
+    let notes: Vec<str> = []
+    if breaking {
+        for n in breaking_notes(c.body) {
+            notes.push(truncate_note(n))
+        }
+    }
+    let scope: Option<str> = c.scope.clone()
+    ReleaseChange { hash: .Some(c.hash.clone()), scope, message: c.message.clone(), packages: c.packages.clone(), notes }
+}
+
+/// The commits grouped by type, breaking changes in a group of their own, ordered as the
+/// changelog orders types.
+priv fn group_commits(commits: [StoneCommit], sections: [(str, str)]) -> Vec<ReleaseChangeGroup> {
+    let keys: Vec<str> = []
+    let groups: Vec<ReleaseChangeGroup> = []
+    for c in commits {
+        let breaking = is_breaking_info(c)
+        let key: str = if breaking { BREAKING_KEY } else { c.kind.clone() }
+        let at: Option<u64> = keys.find_index(|k| k == key)
+        let i: u64 = match at {
+            .Some(i) => i,
+            .None => {
+                keys.push(key.clone())
+                let heading: str = if breaking { section_heading(sections, BREAKING_KEY) } else { section_heading(sections, c.kind) }
+                groups.push(ReleaseChangeGroup { heading, breaking })
+                groups.len() - 1
+            },
+        }
+        groups[i].changes.push(to_change(c, breaking))
+    }
+    let order: Vec<u64> = []
+    for i in 0..keys.len() {
+        let rank = type_rank(keys[i])
+        let at: u64 = order.find_index(|o| type_rank(keys[o]) > rank) ?? order.len()
+        order.insert(at, i) ?? ()
+    }
+    let out: Vec<ReleaseChangeGroup> = []
+    for i in order {
+        out.push(groups[i].clone())
+    }
+    out
+}
+
+priv fn describe_direct(count: u64, breaking: u64) -> str {
+    let changes: str = if count == 1 { "1 change" } else { "$count changes" }
+    if breaking > 0 { "$changes, $breaking breaking" } else { changes }
+}
+
+priv fn describe_dependencies(names: [str]) -> str {
+    let shown: Vec<str> = []
+    for n in names {
+        if shown.len() < REASON_MAX_DEPENDENCIES { shown.push(n.clone()) }
+    }
+    let hidden = names.len() - shown.len()
+    let more: str = if hidden > 0 { " +$hidden more" } else { "" }
+    "updated ${join(shown, ", ")}$more"
+}
+
+priv fn describe_reason(r: Released, stones: [Stone], commits: [StoneCommit], released: [Released]) -> str {
+    let name = r.pkg.name
+    let own: u64 = 0
+    let breaking: u64 = 0
+    for c in commits {
+        if !contains_str(c.packages, name) { continue }
+        own = own + 1
+        if is_breaking_info(c) { breaking = breaking + 1 }
+    }
+    let manual: u64 = 0
+    for s in stones {
+        if s.commits.is_empty() && contains_str(direct_packages(s), name) { manual = manual + 1 }
+    }
+    if own + manual > 0 { return describe_direct(own + manual, breaking) }
+    let deps: Vec<str> = []
+    for d in r.pkg.deps {
+        if is_released(released, d.name) { push_unique(mut deps, d.name) }
+    }
+    if deps.is_empty() { "dependency bump" } else { describe_dependencies(deps) }
+}
+
+/// What a release changes, grouped for its commit message and pull request, and why each
+/// package is released.
+priv fn release_digest(stones: [Stone], packages: [Released], sections: [(str, str)]) -> ReleaseDigest {
+    let commits = collect_commits(stones, packages)
+    let groups = group_commits(commits, sections)
+    let manual = collect_manual_changes(stones, packages)
+    if !manual.is_empty() {
+        groups.push(ReleaseChangeGroup { heading: section_heading(sections, OTHER_COMMIT_TYPE), breaking: false, changes: manual })
+    }
+    let described: Vec<ReleasePackage> = []
+    for p in display_order(packages) {
+        described.push(ReleasePackage { name: p.pkg.name.clone(), from: p.pkg.version.clone(), to: to_version(p), bump: p.bump, private: p.pkg.private, reason: describe_reason(p, stones, commits, packages) })
+    }
+    ReleaseDigest { packages: described, groups }
+}
+
+/// The name of a package without its `@scope/`.
+priv fn short_package_name(name: str) -> str {
+    if !name.starts_with("@") { return name.clone() }
+    let i: u64 = name.find("/") ?? 0
+    if i <= 1 { return name.clone() }
+    let short: str = name[i + 1..].clone()
+    short
+}
+
+/// `scope: message`, or the message followed by the short names of up to three packages.
+priv fn format_change_line(change: ReleaseChange) -> str {
+    let scope: str = change.scope.clone() ?? ""
+    if !scope.is_empty() { return "$scope: ${change.message}" }
+    let names: Vec<str> = []
+    for p in change.packages {
+        if names.len() < MAX_SCOPE_PACKAGES { names.push(short_package_name(p)) }
+    }
+    if names.is_empty() { return change.message.clone() }
+    let hidden = change.packages.len() - names.len()
+    let more: str = if hidden > 0 { " +$hidden" } else { "" }
+    "${change.message} [${join(names, ", ")}$more]"
+}
+
+/// The body of a release commit: the released versions, then each group of changes.
+priv fn release_commit_body(digest: ReleaseDigest) -> str {
+    let versions: Vec<str> = []
+    for p in digest.packages {
+        versions.push("- ${p.name}@${p.to}")
+    }
+    let parts: Vec<str> = [join(versions, "\n")]
+    for g in digest.groups {
+        let lines: Vec<str> = [g.heading.clone()]
+        for c in g.changes {
+            lines.push("- ${format_change_line(c)}")
+            for n in c.notes {
+                lines.push("  $n")
+            }
+        }
+        parts.push(join(lines, "\n"))
+    }
+    join(parts, "\n\n")
+}

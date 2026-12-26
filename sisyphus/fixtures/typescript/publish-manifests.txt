@@ -1,0 +1,99 @@
+=== "{\n\t\"name\": \"@fixture/app\",\n\t\"version\": \"1.0.0\",\n\t\"bin\": {\"app\": \"./bin.js\"},\n\t\"dependencies\": {\"zod\": \"catalog:\", \"react\": \"catalog:named\", \"@fixture/core\": \"workspace:*\", \"plain\": \"^1.0.0\"},\n\t\"devDependencies\": {\"@fixture/priv\": \"workspace:*\"},\n\t\"peerDependencies\": {\"@fixture/core\": \"workspace:^\"},\n\t\"optionalDependencies\": {\"@fixture/core\": \"workspace:~\", \"b\": \"catalog:default\"},\n\t\"files\": [\"dist\", \"bin.js\"],\n\t\"meta\": {\"b\": 1, \"10\": true, \"2\": null, \"a\": [], \"o\": {}}\n}\n"
+{
+	"name": "@fixture/app",
+	"version": "1.0.0",
+	"bin": {
+		"app": "./bin.js"
+	},
+	"dependencies": {
+		"zod": "^3.0.0",
+		"react": "19.0.0",
+		"@fixture/core": "1.2.3",
+		"plain": "^1.0.0"
+	},
+	"peerDependencies": {
+		"@fixture/core": "^1.2.3"
+	},
+	"optionalDependencies": {
+		"@fixture/core": "~1.2.3",
+		"b": "2.0.0"
+	},
+	"files": [
+		"dist",
+		"bin.js"
+	],
+	"meta": {
+		"2": null,
+		"10": true,
+		"b": 1,
+		"a": [],
+		"o": {}
+	}
+}
+
+=== "{\n    \"name\": \"@fixture/four\",\n    \"dependencies\": {\n        \"@fixture/core\": \"workspace:>=1.0.0 <2\"\n    }\n}\n"
+{
+    "name": "@fixture/four",
+    "dependencies": {
+        "@fixture/core": ">=1.0.0 <2"
+    }
+}
+
+=== "{\"name\":\"@fixture/compact\",\"dependencies\":null,\"peerDependencies\":{},\"optionalDependencies\":\"\"}"
+{
+  "name": "@fixture/compact",
+  "dependencies": null,
+  "peerDependencies": {},
+  "optionalDependencies": ""
+}
+
+=== "{\n            \"name\": \"@fixture/wide\",\n            \"dependencies\": {\"x\": \"catalog:other\"}\n}\n"
+{
+          "name": "@fixture/wide",
+          "dependencies": {
+                    "x": "1"
+          }
+}
+
+=== "{\r\n  \"name\": \"@fixture/crlf\",\r\n  \"devDependencies\": {\"a\": \"catalog:\"}\r\n}\r\n"
+{
+  "name": "@fixture/crlf"
+}
+
+=== "{\n  \"name\": \"@fixture/err\",\n  \"dependencies\": {\"vue\": \"catalog:named\"}\n}\n"
+error: Catalog "named" has no entry for "vue" (required by @fixture/err)|Add the entry to the root package.json catalog before publishing
+=== "{\n  \"name\": \"@fixture/err\",\n  \"dependencies\": {\"x\": \"catalog:nope\"}\n}\n"
+error: Catalog "nope" has no entry for "x" (required by @fixture/err)|Add the entry to the root package.json catalog before publishing
+=== "{\n  \"name\": \"@fixture/err\",\n  \"dependencies\": {\"a\": \"catalog:\", \"zz\": \"catalog:\"}\n}\n"
+error: Catalog "default" has no entry for "zz" (required by @fixture/err)|Add the entry to the root package.json catalog before publishing
+=== "{\n  \"name\": \"@fixture/err\",\n  \"dependencies\": {\"@fixture/ghost\": \"workspace:*\"}\n}\n"
+error: Workspace package "@fixture/ghost" (required by @fixture/err) was not found in the workspace|Check the dependency name against your workspaces globs
+=== "{\n  \"name\": \"@fixture/err\",\n  \"dependencies\": {\"@fixture/priv\": \"workspace:*\"}\n}\n"
+error: "@fixture/err" depends on private workspace package "@fixture/priv", which is not published to the registry|Move "@fixture/priv" to devDependencies (bundled CLIs do not need it at runtime) or publish it first
+=== "{\n  \"name\": \"@fixture/err\",\n  \"dependencies\": {\"@fixture/nover\": \"workspace:^\"}\n}\n"
+error: Workspace package "@fixture/nover" (required by @fixture/err) has no version in its package.json|Add a version field before publishing
+=== "{\n  \"name\": \"@fixture/err\",\n  \"dependencies\": {\"@fixture/core\": \"workspace:\"}\n}\n"
+error: Invalid workspace specifier "workspace:" for "@fixture/core" (required by @fixture/err)|Use workspace:*, workspace:^, workspace:~, or workspace:<range>
+=== "{\n  \"name\": \"@fixture/err\",\n  \"dependencies\": {\"@fixture/nover\": \"workspace:1.x\"}\n}\n"
+{
+  "name": "@fixture/err",
+  "dependencies": {
+    "@fixture/nover": "1.x"
+  }
+}
+
+=== "{\n  \"name\": \"@fixture/numbers\",\n  \"config\": { \"10\": 1.0, \"2\": [1e3, 1E21, -0, 1e-7], \"b\": 12345678901234567890 }\n}\n"
+{
+  "name": "@fixture/numbers",
+  "config": {
+    "2": [
+      1000,
+      1e+21,
+      0,
+      1e-7
+    ],
+    "10": 1,
+    "b": 12345678901234567000
+  }
+}
+

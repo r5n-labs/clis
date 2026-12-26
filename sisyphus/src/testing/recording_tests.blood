@@ -1,0 +1,366 @@
+namespace sisyphus
+
+/// The shortest text a report carries as the content of a workflow.
+priv const WORKFLOW_BYTES: u64 = 500
+
+/// How many hex digits of a workflow's SHA-256 a recording keeps: too few to be taken for a hash
+/// that changes between runs.
+priv const DIGEST_START: u64 = 16
+
+/// Who takes a step of a recorded scenario: the built executable, or the reference command, which
+/// runs the TypeScript code and takes part only while recording.
+@derive(Copy)
+priv enum Side {
+    Blood,
+    TypeScript,
+}
+
+/// What the TypeScript code gave one test, as titled texts in the order the test asks for them.
+/// They are read from `fixtures/typescript/<name>.txt`. When `SIS_REFERENCE` names a reference
+/// command, `scripts/record.sh` is recording: the TypeScript side then runs beside the Blood side,
+/// both must agree, and `close_recording` writes what TypeScript gave.
+priv struct Recording {
+    path: str
+    reference: str
+    entries: Vec<(str, str)>
+    at: u64 = 0
+}
+
+/// The directory of this package, from `SIS_BIN` (`<package>/.build/sisyphus`).
+priv fn package_root() -> str needs { std.sys.Env } fails { clikit.Fault } {
+    let build: str = std.path.parent(sis_bin()?) ?? ""
+    std.path.parent(build) ?? ""
+}
+
+/// Opens the recording `name`.
+priv fn recording(name: str) -> Recording needs { std.sys.Fs, std.sys.Env } fails { clikit.Fault } {
+    let path = "${package_root()?}/fixtures/typescript/$name.txt"
+    let reference: str = std.sys.Env.var("SIS_REFERENCE") ?? ""
+    let entries: Vec<(str, str)> = if reference.is_empty() { recorded_entries(file_text(path)) } else { [] }
+    Recording { path, reference, entries }
+}
+
+/// Whether the TypeScript side runs.
+priv fn is_live(r: Recording) -> bool {
+    !r.reference.is_empty()
+}
+
+/// The sides a scenario runs for, TypeScript first, because the Blood side is compared with it.
+priv fn sides(r: Recording) -> Vec<Side> {
+    if is_live(r) { [Side.TypeScript, Side.Blood] } else { [Side.Blood] }
+}
+
+/// The name of the directory a side works in.
+priv fn side_name(side: Side) -> str {
+    match side {
+        .Blood => "blood",
+        .TypeScript => "typescript",
+    }
+}
+
+/// The entries of a recording: a line `=== <title>`, then the text and one line end.
+priv fn recorded_entries(file: str) -> Vec<(str, str)> {
+    let out: Vec<(str, str)> = []
+    let title = ""
+    let body: Vec<str> = []
+    for line in file.split("\n") {
+        if !line.starts_with("=== ") {
+            body.push(line.clone())
+            continue
+        }
+        if !title.is_empty() { out.push((title, join(body, "\n"))) }
+        title = line[4..].clone()
+        body = []
+    }
+    let last = join(body, "\n")
+    if !title.is_empty() { out.push((title, if last.ends_with("\n") { last[..last.len() - 1].clone() } else { last })) }
+    out
+}
+
+/// The text of the next entry, which must have `title`.
+priv fn next_entry(mut r: Recording, title: str) -> str fails { clikit.Fault } {
+    let hint = "Record the test again with scripts/record.sh when its steps changed"
+    if r.at >= r.entries.len() { fail clikit.fault("Recording", "${r.path} ends before `$title`", hint) }
+    let e = r.entries[r.at].clone()
+    if e.0 != title { fail clikit.fault("Recording", "${r.path} has `${e.0}` where the test asks for `$title`", hint) }
+    r.at += 1
+    e.1
+}
+
+/// Records `text` under `title` for the TypeScript side, and asserts for the Blood side that it is
+/// what TypeScript gave there.
+priv fn settle(mut r: Recording, side: Side, title: str, text: str) needs { std.sys.Stdio } fails { clikit.Fault } {
+    if side is .TypeScript {
+        if "\n$text".contains("\n=== ") || title.contains("\n") { fail clikit.fault("Recording", "`$title` cannot be told from an entry line", "") }
+        r.entries.push((title.clone(), text.clone()))
+        return
+    }
+    let expected = next_entry(mut r, title)?
+    if text != expected { std.sys.Stdio.eprintln("${r.path}: $title\n--- TypeScript\n$expected\n--- Blood\n$text") }
+    assert text == expected
+}
+
+/// Ends the test's use of `r`: every entry was asked for, and a new recording is written.
+priv fn close_recording(r: Recording) needs { std.sys.Fs } fails { clikit.Fault } {
+    if r.at != r.entries.len() || r.at == 0 { fail clikit.fault("Recording", "${r.path} has ${r.entries.len()} entries and the test asked for ${r.at}", "Record it with scripts/record.sh") }
+    if !is_live(r) { return }
+    let text = ""
+    for e in r.entries {
+        text.push("=== ${e.0}\n${e.1}\n")
+    }
+    put(r.path, text) catch {
+        std.sys.IoError { kind, .. } => fail clikit.fault("Recording", "Could not write ${r.path}: ${kind.message()}", ""),
+    }
+}
+
+/// `sis <args>` as a title, with the arguments a shell would split or drop in quotes.
+priv fn command_title(args: [str]) -> str {
+    let words: Vec<str> = ["sis"]
+    for a in args {
+        let plain = !a.is_empty()
+        for i in 0..a.len() {
+            let b = a.byte(i)
+            if !is_alnum(b) && !"_@/.,:=+-".contains(std.text.from_utf8_lossy(std.bytes.of_str(a)[i..i + 1])) { plain = false }
+        }
+        words.push(if plain { a.clone() } else { quote(a) })
+    }
+    join(words, " ")
+}
+
+/// Runs `sis <args>` of `side` in `cwd` under the `Child` environment.
+priv fn run_side(r: Recording, side: Side, cwd: str, args: [str]) -> GitResult needs { std.sys.Fs, std.sys.Process, std.sys.Env, Child } fails { clikit.Fault } {
+    match side {
+        .Blood => sis(cwd, args)?,
+        .TypeScript => reference_run(r, cwd, "sis", args)?,
+    }
+}
+
+/// `run_side`, and settles its exit code and stdout, normalised against `dir`.
+priv fn step_in(mut r: Recording, side: Side, cwd: str, args: [str], dir: str) -> GitResult needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Stdio, Child } fails { clikit.Fault } {
+    let result = run_side(r, side, cwd, args)?
+    settle(mut r, side, command_title(args), "exit ${result.code}\n${normalised(result.stdout, dir)}")?
+    result
+}
+
+/// `step_in` with `cwd` as the directory that differs between the sides.
+priv fn step(mut r: Recording, side: Side, cwd: str, args: [str]) -> GitResult needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Stdio, Child } fails { clikit.Fault } {
+    step_in(mut r, side, cwd, args, cwd)?
+}
+
+/// Asserts that `sis <args>` in `root` exits and writes stdout as TypeScript does in the same
+/// place, and returns the Blood run. For commands that change nothing in `root`.
+priv fn assert_recorded(mut r: Recording, root: str, args: [str]) -> GitResult needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Stdio, Child } fails { clikit.Fault } {
+    if is_live(r) { let _ = step(mut r, .TypeScript, root, args)? }
+    step(mut r, .Blood, root, args)?
+}
+
+/// Runs the reference command in `cwd`: `sis` with its arguments, or a query of
+/// `scripts/reference.ts` with its inputs.
+priv fn reference_run(r: Recording, cwd: str, query: str, inputs: [str]) -> GitResult needs { std.sys.Fs, std.sys.Process, Child } fails { clikit.Fault } {
+    let args: Vec<str> = [query.clone()]
+    for i in inputs {
+        args.push(i.clone())
+    }
+    command_run(r.reference, args, cwd)?
+}
+
+/// What a query of `scripts/reference.ts` prints in `cwd`; only for a live recording.
+priv fn reference_text(r: Recording, cwd: str, query: str, inputs: [str]) -> str needs { std.sys.Fs, std.sys.Process, Child } fails { clikit.Fault } {
+    let run = reference_run(r, cwd, query, inputs)?
+    if run.code != 0 { fail clikit.fault("Recording", "The query $query failed: ${js_trim(run.stderr)}", "") }
+    run.stdout
+}
+
+/// What the TypeScript code answers to `query` in `cwd`, exactly as it printed it. `title` tells
+/// several uses of one query apart.
+priv fn answer(mut r: Recording, title: str, cwd: str, query: str, inputs: [str]) -> str needs { std.sys.Fs, std.sys.Process, std.sys.Stdio, Child } fails { clikit.Fault } {
+    if is_live(r) { settle(mut r, .TypeScript, title, reference_text(r, cwd, query, inputs)?)? }
+    next_entry(mut r, title)?
+}
+
+/// The SHA-256 of `text` in hexadecimal digits.
+priv fn text_digest(text: str) -> str {
+    hex_digest(std.crypto.sha256(std.bytes.of_str(text).view_of()))
+}
+
+/// The JSON document in the text `step_in` settles: what follows the exit code.
+priv fn recorded_doc(text: str) -> std.json.Value {
+    let at: u64 = text.find("\n") ?? 0
+    clikit.doc_of(text[at..])
+}
+
+/// Whether the word at `at` in `text` has `shape`, where `9` stands for a digit, `x` for a hexadecimal
+/// digit, `*` for any separator and every other byte for itself.
+priv fn has_shape(text: str, at: u64, shape: str) -> bool {
+    let end = at + shape.len()
+    if end > text.len() || (end < text.len() && is_alnum(text.byte(end))) { return false }
+    for i in 0..shape.len() {
+        let b = text.byte(at + i)
+        let fits = match shape.byte(i) {
+            '9' => std.text.is_ascii_digit(b),
+            'x' => is_hex(b),
+            '*' => !is_alnum(b),
+            c => b == c,
+        }
+        if !fits { return false }
+    }
+    true
+}
+
+/// Whether the bytes of `text` before `at` are `marker`.
+priv fn follows(text: str, at: u64, marker: str) -> bool {
+    if marker.len() > at { return false }
+    for i in 0..marker.len() {
+        if text.byte(at - marker.len() + i) != marker.byte(i) { return false }
+    }
+    true
+}
+
+/// How many bytes from `at` in `text` are hexadecimal digits, or decimal ones for `decimal`.
+priv fn hex_length(text: str, at: u64, decimal: bool) -> u64 {
+    let n: u64 = 0
+    while at + n < text.len() && (std.text.is_ascii_digit(text.byte(at + n)) || (!decimal && is_hex(text.byte(at + n)))) { n += 1 }
+    n
+}
+
+/// How many bytes from `at` in `text` are Base64 digits.
+priv fn base64_length(text: str, at: u64) -> u64 {
+    let n: u64 = 0
+    while at + n < text.len() && (is_alnum(text.byte(at + n)) || "+/=".contains(text[at + n..at + n + 1])) { n += 1 }
+    n
+}
+
+/// Whether the 8 digits after a stone's number are one repeated letter, as fixtures write them.
+priv fn is_fixture_id(text: str, at: u64) -> bool {
+    for i in 1..8 {
+        if text.byte(at + 5 + i) != text.byte(at + 5) { return false }
+    }
+    true
+}
+
+/// The length of the variable word at `at` in `text` and the name that stands for it, or a length
+/// of 0.
+priv fn variable_at(text: str, at: u64) -> (u64, str) {
+    if has_shape(text, at, "9999-99-99T99*99*99*999Z") { return (24, "<time>") }
+    if has_shape(text, at, "9999-99-99") { return (10, "<date>") }
+    if has_shape(text, at, "99999999999999") { return (14, "<stamp>") }
+    if has_shape(text, at, "xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx") { return (36, "<uuid>") }
+    if has_shape(text, at, "9999-xxxxxxxx") && !is_fixture_id(text, at) { return (13, "${text[at..at + 4]}-<id>") }
+    if text[at..].starts_with("sha512-") { return (7 + base64_length(text, at + 7), "<integrity>") }
+    if follows(text, at, "127.0.0.1:") { return (hex_length(text, at, true), "<port>") }
+    (0, "")
+}
+
+/// `text` with its hashes numbered, and times and paths as they are.
+priv fn numbered_hashes(text: str) -> str {
+    replaced_words(text, true)
+}
+
+/// The length of the hash at `at` in `text` and its number in `hashes`, or a length of 0.
+priv fn hash_at(text: str, at: u64, mut hashes: Vec<str>) -> (u64, str) {
+    let length = hex_length(text, at, false)
+    let short = length == 7 && (follows(text, at, "\"hash\": \"") || follows(text, at, "\"hash\":\""))
+    if (length != 40 && length != 64 && !short) || (at + length < text.len() && is_alnum(text.byte(at + length))) { return (0, "") }
+    let hash = text[at..at + length].clone()
+    if !contains_str(hashes, hash) { hashes.push(hash.clone()) }
+    let known: u64 = hashes.find_index(|h| h == hash) ?? 0
+    (length, "<hash ${known + 1}>")
+}
+
+/// `text` with the version of sisyphus left out of what names it.
+priv fn without_versions(text: str) -> str {
+    let out: str = text.clone()
+    for marker in ["@r5n/sisyphus@", "SISYPHUS v", "Sisyphus v", "\"sisyphusVersion\": \""] {
+        let parts = out.split(marker)
+        let kept: Vec<str> = [parts[0].clone()]
+        for i in 1..parts.len() {
+            let part = parts[i].clone()
+            let n: u64 = 0
+            while n < part.len() && (is_alnum(part.byte(n)) || part.byte(n) == '.' || part.byte(n) == '-') { n += 1 }
+            kept.push(if n > 0 && std.text.is_ascii_digit(part.byte(0)) { "<version>${part[n..]}" } else { part })
+        }
+        out = join(kept, marker)
+    }
+    out
+}
+
+/// `line` with what git or npm printed, quoted in a failure up to the end of the string, left out,
+/// because it depends on their version; and with the text of a workflow replaced by the start of its SHA-256.
+priv fn without_quoted_texts(line: str) -> str {
+    let last: u64 = line.rfind("\"") ?? 0
+    let content = "      \"content\": \""
+    if line.starts_with(content) && last >= content.len() + WORKFLOW_BYTES {
+        return "$content<workflow ${text_digest(line[content.len()..last])[..DIGEST_START]}>${line[last..]}"
+    }
+    for marker in ["Failed to atomically push release refs: ", ": npm "] {
+        let at: u64 = line.find(marker) ?? line.len()
+        if at + marker.len() < last { return "${line[..at]}${marker[..marker.len() - 1]}<output>${line[last..]}" }
+    }
+    line.clone()
+}
+
+/// `text` with everything that changes from one run or machine to the next replaced by a name: the
+/// directory `dir`, the version of sisyphus, times, ports, generated ids, hashes and the output of
+/// git and npm. Every hash keeps its number within the text, so that different ones stay different.
+priv fn normalised(text: str, dir: str) -> str {
+    let bare: str = if dir.starts_with("/private/") { dir[8..].clone() } else { dir.clone() }
+    let placed = if bare.is_empty() { text.clone() } else { text.replace("/private$bare", "<dir>").replace(bare, "<dir>") }
+    let lines: Vec<str> = []
+    for line in without_versions(placed).split("\n") {
+        lines.push(without_quoted_texts(line))
+    }
+    replaced_words(join(lines, "\n"), false)
+}
+
+/// `named` with its hashes numbered and, unless `only_hashes`, its other variable words named.
+priv fn replaced_words(named: str, only_hashes: bool) -> str {
+    let hashes: Vec<str> = []
+    let out = ""
+    let from: u64 = 0
+    let at: u64 = 0
+    while at < named.len() {
+        let starts = is_alnum(named.byte(at)) && (at == 0 || !is_alnum(named.byte(at - 1)))
+        let found: (u64, str) = if starts && !only_hashes { variable_at(named, at) } else { (0, "") }
+        if starts && found.0 == 0 { found = hash_at(named, at, mut hashes) }
+        if found.0 == 0 {
+            at += 1
+            continue
+        }
+        out.push(named[from..at])
+        out.push(found.1)
+        at += found.0
+        from = at
+    }
+    out.push(named[from..])
+    out
+}
+
+test "cli: a recording keeps each text exactly, and refuses another order or a missing step" {
+    let r = Recording { path: "x.txt", reference: "", entries: recorded_entries("=== sis check\nexit 0\n{}\n\n=== empty\n\n=== last\nno line end\n") }
+    assert r.entries == [("sis check", "exit 0\n{}\n"), ("empty", ""), ("last", "no line end")]
+    assert fault_of(try next_entry(mut r, "last")).message == "x.txt has `sis check` where the test asks for `last`"
+    assert next_entry(mut r, "sis check")? == "exit 0\n{}\n" && next_entry(mut r, "empty")? == ""
+    provide { std.sys.Host } {
+        assert fault_of(try close_recording(r)).message == "x.txt has 3 entries and the test asked for 2"
+    }
+    assert next_entry(mut r, "last")? == "no line end"
+    assert fault_of(try next_entry(mut r, "more")).message == "x.txt ends before `more`"
+}
+
+test "cli: what changes between runs is normalised, and fixture values are not" {
+    let a = "0123456789012345678901234567890123456789"
+    let b = "abcdefabcdefabcdefabcdefabcdefabcdefabcd"
+    let run = "/private/tmp/t/repo at 2026-07-21T12:34:56.789Z, _logs/2026-07-21T12_34_56_789Z-debug-0.log ($a $b $a) http://127.0.0.1:4242/ 0001-1a2b3c4d"
+    assert normalised(run, "/tmp/t") == "<dir>/repo at <time>, _logs/<time>-debug-0.log (<hash 1> <hash 2> <hash 1>) http://127.0.0.1:<port>/ 0001-<id>"
+    assert normalised("## 1.1.0 (2026-07-21)\n0.0.0-nightly-20260721123456", "/tmp/t") == "## 1.1.0 (<date>)\n0.0.0-nightly-<stamp>"
+    assert normalised("@r5n/sisyphus@0.16.0; SISYPHUS v0.1.0\n", "") == "@r5n/sisyphus@<version>; SISYPHUS v<version>\n"
+    let failure = "  \"Failed to publish a: npm notice\\nnpm error code E409\","
+    assert normalised("$failure\n\"hash\": \"67614f7\", \"hash\":\"a97d262\", \"integrity\": \"sha512-aB+/==\"", "") == "  \"Failed to publish a: npm<output>\",\n\"hash\": \"<hash 1>\", \"hash\":\"<hash 2>\", \"integrity\": \"<integrity>\""
+    let long = "x".repeat(WORKFLOW_BYTES)
+    let workflow = "      \"content\": \"run: npm ci $long\","
+    let named = normalised(workflow, "")
+    assert named.starts_with("      \"content\": \"<workflow ") && named.ends_with(">\",") && named.len() < 60
+    assert named == normalised(workflow, "") && named != normalised(workflow.replace("npm ci", "npm i"), "")
+    let kept = "0001-aaaaaaaa a@1.1.0 deadbeef żółw 😀 0001-testtest"
+    assert normalised(kept, "/tmp/t") == kept
+}

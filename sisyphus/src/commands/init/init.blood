@@ -1,0 +1,140 @@
+namespace sisyphus
+
+priv const CONFIG_EXISTS_TAG: str = "ConfigExists"
+
+/// The options of `sis init`; a setting is `.None` when the command line leaves it out.
+pub struct InitArgs {
+    pub changelog: Option<bool> = .None
+    pub ci: Option<str> = .None
+    pub commit_author: Option<str> = .None
+    pub commit_email: Option<str> = .None
+    pub commit_message: Option<str> = .None
+    pub create_release: Option<bool> = .None
+    pub default: bool = false
+    pub dry_run: bool = false
+    pub force: bool = false
+    pub npm: Option<bool> = .None
+    pub push: Option<bool> = .None
+    pub root_changelog: Option<bool> = .None
+    pub single: Option<bool> = .None
+    pub tag: Option<str> = .None
+    pub tags: Option<bool> = .None
+    pub yes: bool = false
+}
+
+priv fn toggle_json(value: Option<bool>) -> Option<std.json.Value> {
+    match value {
+        .Some(v) => .Some(jbool(v)),
+        .None => .None,
+    }
+}
+
+priv fn text_json(value: Option<str>) -> Option<std.json.Value> {
+    match value {
+        .Some(v) => .Some(clikit.str_json(v)),
+        .None => .None,
+    }
+}
+
+/// The settings `a` gives, each with its flag and the change it makes, in the order TypeScript
+/// names them.
+priv fn init_settings(a: InitArgs) -> Vec<(str, ConfigChange)> {
+    let table: Vec<(str, Vec<str>, Option<std.json.Value>)> = [
+        ("--changelog", ["changelog", "generate"], toggle_json(a.changelog)),
+        ("--commit-author", ["commit", "author"], text_json(a.commit_author)),
+        ("--commit-email", ["commit", "email"], text_json(a.commit_email)),
+        ("--commit-message", ["commit", "message"], text_json(a.commit_message)),
+        ("--create-release", ["release", "createRelease"], toggle_json(a.create_release)),
+        ("--npm", ["release", "npm"], toggle_json(a.npm)),
+        ("--push", ["release", "push"], toggle_json(a.push)),
+        ("--root-changelog", ["changelog", "root"], toggle_json(a.root_changelog)),
+        ("--single", ["single"], toggle_json(a.single)),
+        ("--tag", ["tag"], text_json(a.tag)),
+        ("--tags", ["release", "tags"], toggle_json(a.tags)),
+    ]
+    let out: Vec<(str, ConfigChange)> = []
+    for row in table {
+        if row.2.is_some() { out.push((row.0.clone(), ConfigChange { path: row.1.clone(), value: row.2.clone() })) }
+    }
+    out
+}
+
+/// `sis init` in the project at `cwd`, writing its progress lines to `log`. A run that names no
+/// setting asks for them when it is `interactive`, also when the config exists.
+priv fn run_init(cwd: str, a: InitArgs, interactive: bool, mut log: Vec<str>) -> clikit.Outcome needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Clock, std.sys.Stdio, clikit.Console, Child } fails { clikit.Fault } {
+    let flags: Vec<str> = []
+    for setting in init_settings(a) { flags.push(setting.0.clone()) }
+    if a.ci is .Some(value) {
+        if a.force { flags.push("--force") }
+        if a.default { flags.push("--default") }
+        if !flags.is_empty() { fail clikit.usage_error("--ci cannot be combined with ${join(flags, ", ")}", "Install the workflows and edit the config in separate runs") }
+        return run_init_ci(cwd, parse_ci_selection(value)?, a.dry_run, a.yes, interactive, mut log)?
+    }
+    if a.dry_run || a.yes { fail clikit.usage_error("${if a.dry_run { "--dry-run" } else { "--yes" }} requires --ci", "Pass --ci all|create-stone|release") }
+    if a.default && !flags.is_empty() { fail clikit.usage_error("--default cannot be combined with setting flags", "Reset first, then apply the settings") }
+    let exists = config_exists(cwd)
+    if exists && !a.force {
+        if a.default { fail config_exists_fault(cwd, "Pass --default --force to reset it") }
+        if !flags.is_empty() { fail config_exists_fault(cwd, "Pass --force to merge these values into it") }
+    }
+    let config = load_config(cwd)?
+    let asks = interactive && flags.is_empty() && !a.default
+    let changes: Vec<ConfigChange> = []
+    for setting in init_settings(if asks { ask_init_settings(config)? } else { a }) { changes.push(setting.1.clone()) }
+    let (last_stone, recorded) = resolve_baseline(cwd, config.last_stone, mut log)
+    if exists && !a.force && !asks && !recorded { return init_outcome(cwd, "unchanged", last_stone) }
+    if recorded { changes.push(ConfigChange { path: ["lastStone"], value: .Some(last_stone_json(last_stone)) }) }
+    if a.default { reset_config(cwd, changes)? } else { save_config(cwd, changes)? }
+    let status: str = if !exists { "created" } else if a.default { "reset" } else { "updated" }
+    init_outcome(cwd, status, last_stone)
+}
+
+priv fn config_exists_fault(cwd: str, hint: str) -> clikit.Fault {
+    clikit.fault(CONFIG_EXISTS_TAG, "Config already exists at ${config_path(cwd)}", hint)
+}
+
+priv fn last_stone_json(l: LastStone) -> std.json.Value {
+    jstr_map([("commit", l.commit.clone()), ("date", l.date.clone())])
+}
+
+/// The commit `HEAD` names, or why it does not resolve.
+priv fn resolve_head(cwd: str) -> Result<str, str> needs { std.sys.Fs, std.sys.Process, Child } {
+    let run = try git_run(cwd, ["rev-parse", "--verify", "HEAD"])
+    match run {
+        .Err(f) => .Err(f.message.clone()),
+        .Ok(r) => {
+            let commit = js_trim(r.stdout)
+            if r.ok && !commit.is_empty() { return .Ok(commit) }
+            let stderr = js_trim(r.stderr)
+            .Err(if stderr.is_empty() { "git exited with ${r.code}" } else { stderr })
+        },
+    }
+}
+
+/// The baseline of the project and whether it is new: the recorded one, or `HEAD` now. A `HEAD`
+/// that does not resolve leaves it unrecorded, with a warning in `log`.
+priv fn resolve_baseline(cwd: str, recorded: LastStone, mut log: Vec<str>) -> (LastStone, bool) needs { std.sys.Fs, std.sys.Process, std.sys.Clock, Child } {
+    if !recorded.commit.is_empty() { return (recorded.clone(), false) }
+    match resolve_head(cwd) {
+        .Ok(commit) => (LastStone { commit: commit.clone(), date: iso_now() }, true),
+        .Err(reason) => {
+            log.push("No release baseline recorded: HEAD does not resolve (${clikit.sanitise(reason, true)}). Run '$CLI_BIN init' again after the first commit.")
+            (recorded.clone(), false)
+        },
+    }
+}
+
+/// What `sis init` reports: the baseline, the config path and what happened to the config.
+priv fn init_outcome(cwd: str, status: str, last_stone: LastStone) -> clikit.Outcome {
+    let path = config_path(cwd)
+    let doc = std.json.object()
+    doc.push("lastStone", last_stone_json(last_stone))
+    doc.push("path", clikit.str_json(path))
+    doc.push("status", clikit.str_json(status))
+    let text: str = if status == "unchanged" {
+        "Config already exists at $path. Pass setting flags with --force to change it, or use -i to edit it."
+    } else {
+        "Sisyphus v$VERSION is set up to roll stones.\n\nYou can now start by creating a new stone by running $CLI_BIN version\nand following the prompts.\n\nAfter you finished, you can release it by running $CLI_BIN roll"
+    }
+    clikit.Outcome { doc: doc.finish(), text }
+}

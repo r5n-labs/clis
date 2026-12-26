@@ -1,0 +1,159 @@
+namespace sisyphus
+
+priv const PROBE_NS_PER_MS: u64 = 1000000
+priv const PROBE_MS_PER_SECOND: u64 = 1000
+priv const POLL_INTERVAL_MS: u64 = 5000
+priv const MIN_PROBE_TIMEOUT_MS: u64 = 5000
+priv const NOT_FOUND_CODE: str = "E404"
+priv const MAX_SAFE_NUMBER: f64 = 9007199254740991.0
+
+/// Where one published package stands on its registry.
+@derive(Copy)
+pub enum VisibilityState { Error, Mismatch, Pending, Visible }
+
+/// The registry visibility of one published package.
+pub struct NpmVisibility {
+    pub name: str
+    pub registry: str
+    pub state: VisibilityState
+    pub version: str
+    pub detail: Option<str> = .None
+}
+
+/// The visibility of every published package, and how many rounds of probes it took.
+pub struct VisibilityReport {
+    pub results: Vec<NpmVisibility> = []
+    pub rounds: u64 = 0
+}
+
+/// A package to look for: where to run npm, the integrity it must have, and its registry.
+priv struct VisibilityTarget {
+    cwd: str
+    integrity: str
+    name: str
+    registry: str
+    version: str
+}
+
+priv fn visibility_state_name(s: VisibilityState) -> str {
+    match s {
+        .Error => "error",
+        .Mismatch => "mismatch",
+        .Pending => "pending",
+        .Visible => "visible",
+    }
+}
+
+/// `release.npmVisibilityTimeout` as whole seconds; anything else is refused.
+priv fn resolve_npm_visibility_timeout(value: f64) -> u64 fails { clikit.Fault } {
+    let whole = value.floor() == value && value.abs() <= MAX_SAFE_NUMBER
+    if whole && value >= 0.0 { return value.to_i64().to_u64() }
+    fail clikit.fault(EXIT_TAG, "Invalid release.npmVisibilityTimeout: ${js_number_text(value)}", "Use a whole number of seconds, or 0 to skip the registry visibility check")
+}
+
+priv fn lookup_artifact(data: LedgerData, name: str) -> Option<Artifact> {
+    let .Some(i) = data.artifacts.find_index(|a| a.0 == name) else { return .None }
+    .Some(data.artifacts[i].1.clone())
+}
+
+priv fn lookup_registry(data: LedgerData, name: str) -> Option<str> {
+    let .Some(i) = data.npm_registries.find_index(|r| r.0 == name) else { return .None }
+    .Some(data.npm_registries[i].1.clone())
+}
+
+priv fn npm_completed(data: LedgerData, name: str) -> bool {
+    let .Some(i) = data.npm.find_index(|o| o.0 == name) else { return false }
+    data.npm[i].1.state is .Completed
+}
+
+/// The packages of `data` that were published, with an artifact and a registry recorded.
+priv fn visibility_targets(root: str, data: LedgerData) -> Vec<VisibilityTarget> {
+    let out: Vec<VisibilityTarget> = []
+    for p in data.packages {
+        let .Some(artifact) = lookup_artifact(data, p.name) else { continue }
+        let .Some(registry) = lookup_registry(data, p.name) else { continue }
+        if !npm_completed(data, p.name) { continue }
+        out.push(VisibilityTarget { cwd: std.path.join(root, dir_of(p.file)), integrity: artifact.integrity.clone(), name: p.name.clone(), registry, version: p.new_version.clone() })
+    }
+    out
+}
+
+/// One `npm view` of `target`, bounded by the time left before `deadline_ns` but at least five
+/// seconds.
+priv fn probe_visibility(target: VisibilityTarget, deadline_ns: u64) -> (VisibilityState, Option<str>) needs { std.sys.Process, std.sys.Fs, std.sys.Clock, Child } fails { clikit.Fault } {
+    let now = std.sys.Clock.now()
+    let left_ms: u64 = if deadline_ns > now { (deadline_ns - now) / PROBE_NS_PER_MS } else { 0 }
+    let timeout_ms: u64 = if left_ms > MIN_PROBE_TIMEOUT_MS { left_ms } else { MIN_PROBE_TIMEOUT_MS }
+    let args: Vec<str> = ["view", "${target.name}@${target.version}", "--json", "--prefer-online", "--registry", target.registry.clone()]
+    for a in scope_registry_args(target.name, target.registry) {
+        args.push(a.clone())
+    }
+    args.push("--fetch-timeout=$timeout_ms")
+    args.push("--fetch-retries=0")
+    let cmd = child_command("npm", args, target.cwd)
+    cmd.timeout_ns = timeout_ms * PROBE_NS_PER_MS
+    let out: std.sys.Output = try { std.sys.Process.run_status(cmd)? } catch {
+        std.sys.IoError { kind, .. } => {
+            if kind is .TimedOut { return (.Pending, .None) }
+            fail clikit.fault(ERROR_TAG, "Could not run npm view ${target.name}@${target.version}: ${kind.message()}", "Install npm and make sure it is on PATH")
+        },
+    }
+    if out.timed_out || out.status is .Signal { .. } { return (.Pending, .None) }
+    let code = exit_code(out.status)
+    if code != 0 && "${out.stdout}${out.stderr}".contains(NOT_FOUND_CODE) { return (.Pending, .None) }
+    if code != 0 {
+        let first: str = js_trim(out.stderr).split("\n")[0].clone()
+        return (.Error, .Some(if first.is_empty() { "exit $code" } else { first }))
+    }
+    let .Some(doc) = parse_json(out.stdout) else { return (.Pending, .None) }
+    let .Some(published) = read_published_package(doc) else { return (.Pending, .None) }
+    if published.name != target.name || published.version != target.version { return (.Pending, .None) }
+    (if published.integrity == target.integrity { .Visible } else { .Mismatch }, .None)
+}
+
+/// Probes every published package of `data` until each is visible, failed or mismatched, or
+/// until `timeout_seconds` pass, probing pending packages again every five seconds.
+priv fn await_npm_visibility(root: str, data: LedgerData, timeout_seconds: u64) -> VisibilityReport needs { std.sys.Process, std.sys.Fs, std.sys.Clock, Child } fails { clikit.Fault } {
+    let targets: Vec<VisibilityTarget> = if timeout_seconds > 0 { visibility_targets(root, data) } else { [] }
+    if targets.is_empty() { return VisibilityReport {} }
+    let deadline = std.sys.Clock.now() + timeout_seconds * PROBE_MS_PER_SECOND * PROBE_NS_PER_MS
+    let states: Vec<(VisibilityState, Option<str>)> = []
+    for _ in targets {
+        states.push((.Pending, .None))
+    }
+    let rounds: u64 = 0
+    loop {
+        rounds = rounds + 1
+        for i in 0..targets.len() {
+            if !(states[i].0 is .Pending) { continue }
+            std.mem.replace(mut states[i], probe_visibility(targets[i], deadline)?)
+        }
+        let pending = states.find_index(|s| s.0 is .Pending).is_some()
+        let now = std.sys.Clock.now()
+        if !pending || now >= deadline { break }
+        let left_ms = (deadline - now) / PROBE_NS_PER_MS
+        let wait_ms: u64 = if left_ms < POLL_INTERVAL_MS { left_ms } else { POLL_INTERVAL_MS }
+        std.sys.Clock.sleep(std.time.Duration { ns: (wait_ms * PROBE_NS_PER_MS).to_i64() })
+    }
+    let results: Vec<NpmVisibility> = []
+    for i in 0..targets.len() {
+        let t = targets[i].clone()
+        results.push(NpmVisibility { name: t.name, registry: t.registry, state: states[i].0, version: t.version, detail: states[i].1.clone() })
+    }
+    VisibilityReport { results, rounds }
+}
+
+/// The warnings for the packages that are not visible.
+priv fn describe_npm_visibility(results: [NpmVisibility], timeout_seconds: u64) -> Vec<str> {
+    let out: Vec<str> = []
+    for r in results {
+        let spec = "${r.name}@${r.version}"
+        match r.state {
+            .Visible => continue,
+            .Mismatch => out.push("$spec on ${r.registry} does not match the integrity of the published artifact"),
+            .Error => out.push("$spec could not be checked on ${r.registry}: ${js_string_of(match r.detail { .Some(d) => .Some(clikit.str_json(d)), .None => .None })}"),
+            .Pending => out.push("$spec is not visible on ${r.registry} after ${timeout_seconds}s; npm may still be processing or holding it"),
+        }
+    }
+    out
+}

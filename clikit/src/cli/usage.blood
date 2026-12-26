@@ -1,7 +1,7 @@
 namespace clikit
 
-/// The options of the root command line, which every command accepts.
-priv const GLOBAL_FLAGS: [str; 7] = ["--json", "-j", "--help", "-h", "--help-all", "--version", "-V"]
+/// The option `std.cli` adds beside `--help`, which no table lists.
+priv const HELP_ALL_FLAG: str = "--help-all"
 
 /// Whether `name` is spelled like an option rather than like a value: `--` and lowercase letters,
 /// digits and dashes starting with a letter, or `-` and one letter.
@@ -21,18 +21,18 @@ priv fn is_option_shaped(name: str) -> bool {
     true
 }
 
-priv fn is_global_flag(name: str) -> bool {
-    for flag in GLOBAL_FLAGS {
-        if flag == name { return true }
+priv fn is_global_flag(info: Info, name: str) -> bool {
+    for o in info.globals {
+        if o.flag == name || o.short == name { return true }
     }
-    false
+    name == HELP_ALL_FLAG
 }
 
 /// `flag` when the CLI itself defines an option of that name, so naming it repeats nothing the
 /// user typed that could be a value.
 priv fn shown_flag(info: Info, flag: str) -> Option<str> {
     let name = flag_name(flag)
-    if is_global_flag(name) { return .Some(name) }
+    if is_global_flag(info, name) { return .Some(name) }
     for doc in info.commands {
         for o in doc.options {
             if o.flag == name || o.short == name { return .Some(name) }
@@ -41,14 +41,16 @@ priv fn shown_flag(info: Info, flag: str) -> Option<str> {
     .None
 }
 
-priv fn flag_name(flag: str) -> str {
+/// The option name of a spelled `flag`, without any `=value`.
+pub fn flag_name(flag: str) -> str {
     match (try flag.find("=")) {
         .Ok(at) => flag[..at].clone(),
         .Err(_) => flag.clone(),
     }
 }
 
-priv fn long_of(s: cli.Spec, arg: cli.ArgId) -> str {
+/// The long spelling of the argument `arg` of `s`, as `std.cli` derives it from the field.
+pub fn option_flag(s: cli.Spec, arg: cli.ArgId) -> str {
     let field: str = s.field(arg).to_owned()
     "--${field.replace("_", "-")}"
 }
@@ -74,18 +76,18 @@ pub fn parse_fault(info: Info, s: cli.Spec, err: cli.ParseError) -> Fault {
             .None => "An option takes no value",
         },
         .MissingValue { arg, flag, .. } => match arg {
-            .Some(id) => "${long_of(s, id)} needs a value",
+            .Some(id) => "${option_flag(s, id)} needs a value",
             .None => match shown_flag(info, flag) {
                 .Some(name) => "$name needs a value",
                 .None => "An option needs a value",
             },
         },
-        .InvalidValue { arg, .. } => "${long_of(s, arg)} has an invalid value",
-        .Duplicate { arg, .. } => "${long_of(s, arg)} was given more than once",
+        .InvalidValue { arg, .. } => "${option_flag(s, arg)} has an invalid value",
+        .Duplicate { arg, .. } => "${option_flag(s, arg)} was given more than once",
         .MissingRequired { .. } => "$command is missing a required argument",
         .MissingSubcommand { .. } => "Missing command",
-        .Conflict { first, second, .. } => "${long_of(s, first)} conflicts with ${long_of(s, second)}",
-        .MissingDependency { arg, required, .. } => "${long_of(s, arg)} needs ${long_of(s, required)}",
+        .Conflict { first, second, .. } => "${option_flag(s, first)} conflicts with ${option_flag(s, second)}",
+        .MissingDependency { arg, required, .. } => "${option_flag(s, arg)} needs ${option_flag(s, required)}",
         .Custom { .. } => "Invalid command line",
     }
     usage_error(message, hint)

@@ -1,0 +1,142 @@
+namespace sisyphus
+
+/// What starting a release run gave: `ok` (the lock given back again), or `<tag>|<message>|<hint>`.
+priv fn try_run(root: str, own: OwnProcess) -> str needs { std.sys.Fs, std.sys.Process, std.sys.Random, std.sys.Clock, Child } {
+    let r = try begin_release_run(root, own)
+    match r {
+        .Ok(lock) => {
+            let warning = end_release_run(lock)
+            match warning {
+                .Some(w) => "warning: $w",
+                .None => "ok",
+            }
+        },
+        .Err(f) => "${f.tag}|${f.message}|${f.hint}",
+    }
+}
+
+priv fn fixture_repo(dir: str) -> str needs { std.sys.Fs, std.sys.Process, Child } fails { clikit.Fault } {
+    init_repo(dir)?
+    tgit(dir, ["rev-parse", "--show-toplevel"])?
+}
+
+test "lock: the run lock refuses a second release with ReleaseInProgress and is given back" {
+    provide { std.sys.Host } {
+        provide { Child.Fixed(git_test_env()) } {
+            let t = std.r#test.TempDir.with_prefix("sis-runlock")?
+            defer std.r#test.TempDir.close_quiet(move t)
+            let root = fixture_repo(t.path())?
+            let own = own_process()?
+            let lock_path = run_lock_path(root)?
+            assert lock_path == "$root/.git/sisyphus/release-run.lock"
+            let lock = begin_release_run(root, own)?
+            let refused = try_run(root, own)
+            assert refused.starts_with("ReleaseInProgress|Another release is running in this repository|Wait for the other sis roll to finish, then run this command again.")
+            assert refused.contains("until you remove $lock_path and its sidecar files")
+            assert end_release_run(lock).is_none() && !(std.sys.Fs.exists(lock_path)?)
+            assert try_run(root, own) == "ok"
+        }
+    }
+}
+
+test "lock: a run lock that cannot be given back is a warning" {
+    provide { std.sys.Host } {
+        provide { Child.Fixed(git_test_env()) } {
+            let t = std.r#test.TempDir.with_prefix("sis-runlock-warn")?
+            defer std.r#test.TempDir.close_quiet(move t)
+            let root = fixture_repo(t.path())?
+            let own = own_process()?
+            let lock = begin_release_run(root, own)?
+            std.sys.Fs.remove(lock.lock_path)?
+            assert end_release_run(lock) == .Some("Could not release the release run lock at ${lock.lock_path}: Failed to release the release run lock: ownership record is missing")
+        }
+    }
+}
+
+test "lock: a recorded push that may still run refuses the release and gives the lock back" {
+    provide { std.sys.Host } {
+        provide { Child.Fixed(git_test_env()) } {
+            let t = std.r#test.TempDir.with_prefix("sis-runlock-push")?
+            defer std.r#test.TempDir.close_quiet(move t)
+            let root = fixture_repo(t.path())?
+            let own = own_process()?
+            let record = push_record_path(root)?
+            std.sys.Fs.make_dir_all(std.path.parent(record) ?? root)?
+            record_release_push(root, own.pid, own)?
+            assert (std.sys.Fs.stat(record)?.mode & 511) == 384
+            let text = file_text(record)
+            assert text == "{\"hostname\":${quote(own.hostname)},\"pid\":${own.pid},\"processStartedAt\":${quote(own.started_at ?? "")}}\n"
+            let remove_hint = "remove $record and run this command again"
+            assert try_run(root, own) == "ReleaseInProgress|A release push started by an earlier run is still running|Wait for git push (pid ${own.pid}) to finish, then run this command again"
+            assert !(std.sys.Fs.exists(run_lock_path(root)?)?)
+            put(record, "{\"hostname\":\"other.example\",\"pid\":4242,\"processStartedAt\":\"ps:x\"}")?
+            assert try_run(root, own) == "ReleaseInProgress|A release push started on another host may still be running|Once git push (pid 4242) on other.example has stopped, $remove_hint"
+            put(record, "not json")?
+            assert try_run(root, own) == "ReleaseInProgress|The record of an earlier release push is unreadable|Make sure no git push of the release is still running, then $remove_hint"
+            let started: str = own.started_at ?? ""
+            let other_kind: str = if started.starts_with("ps:") { "windows:1" } else { "ps:x" }
+            put(record, "{\"hostname\":${quote(own.hostname)},\"pid\":${own.pid},\"processStartedAt\":\"$other_kind\",\"extra\":true}")?
+            assert try_run(root, own) == "ReleaseInProgress|A release push started by an earlier run is still running|Cannot tell whether git push (pid ${own.pid}) is still running; once it has stopped, $remove_hint"
+            put(record, "{\"hostname\":${quote(own.hostname)},\"pid\":${dead_pid()?},\"processStartedAt\":\"$FAKE_START\"}")?
+            assert try_run(root, own) == "ok" && !(std.sys.Fs.exists(record)?)
+            record_release_push(root, own.pid, own)?
+            clear_release_push(root)?
+            assert !(std.sys.Fs.exists(record)?)
+            record_release_push(root, dead_pid()?, own)?
+            assert !(std.sys.Fs.exists(record)?)
+        }
+    }
+}
+
+test "lock: ledger paths fail outside a repository naming the directory" {
+    provide { std.sys.Host } {
+        provide { Child.Fixed(git_test_env()) } {
+            let t = std.r#test.TempDir.with_prefix("sis-runlock-norepo")?
+            defer std.r#test.TempDir.close_quiet(move t)
+            let f = fault_of(try ledger_paths(t.path()))
+            assert f.tag == "ReleaseLedgerError" && f.message.starts_with("Failed to resolve repository root from ${t.path()}: ")
+        }
+    }
+}
+
+test "lock: a run lock that cannot be given back after a refused run is named in the failure" {
+    provide { std.sys.Host } {
+        provide { Child.Fixed(git_test_env()) } {
+            let t = std.r#test.TempDir.with_prefix("sis-runlock-refused")?
+            defer std.r#test.TempDir.close_quiet(move t)
+            let root = fixture_repo(t.path())?
+            let own = own_process()?
+            let push = in_progress("A release push started by an earlier run is still running", "Wait")
+            let kept = refused_run(begin_release_run(root, own)?, push)
+            assert kept.message == push.message && kept.causes.is_empty()
+            let lock = begin_release_run(root, own)?
+            std.sys.Fs.remove(lock.lock_path)?
+            let path = lock.lock_path.clone()
+            let warned = refused_run(lock, push)
+            assert warned.tag == "ReleaseInProgress" && warned.causes == ["Could not release the release run lock at $path: Failed to release the release run lock: ownership record is missing"]
+        }
+    }
+}
+
+test "lock: a push record that cannot be removed fails naming it, and a missing one is already cleared" {
+    provide { std.sys.Host } {
+        provide { Child.Fixed(git_test_env()) } {
+            let t = std.r#test.TempDir.with_prefix("sis-runlock-remove")?
+            defer std.r#test.TempDir.close_quiet(move t)
+            let root = fixture_repo(t.path())?
+            let own = own_process()?
+            let record = push_record_path(root)?
+            let dir: str = std.path.parent(record) ?? root
+            clear_release_push(root)?
+            put(record, "{\"hostname\":${quote(own.hostname)},\"pid\":${dead_pid()?},\"processStartedAt\":\"$FAKE_START\"}")?
+            chmod("555", dir)?
+            let dead = try assert_no_live_push(root, own)
+            let cleared = try clear_release_push(root)
+            chmod("755", dir)?
+            assert fault_of(dead).message.starts_with("Failed to remove the release push record at $record: ")
+            assert fault_of(cleared).message.starts_with("Failed to remove the release push record at $record: ")
+            assert std.sys.Fs.exists(record)?
+            assert try_run(root, own) == "ok" && !(std.sys.Fs.exists(record)?)
+        }
+    }
+}

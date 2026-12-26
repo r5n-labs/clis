@@ -1,0 +1,11 @@
+Package {
+    name: "sisyphus"
+    version: "0.1.0"
+    entry: "sisyphus.main"
+    src: "src"
+    ffi: Ffi {}
+    deps: [
+        Dep { name: "clikit", source: .Path { path: "../clikit" }, allow_ffi: true }
+        Dep { name: "regex", source: .Blood }
+    ]
+}

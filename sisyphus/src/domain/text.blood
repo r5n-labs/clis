@@ -1,0 +1,139 @@
+namespace sisyphus
+
+const NBSP: u32 = 0xA0
+const OGHAM_SPACE: u32 = 0x1680
+const EN_QUAD: u32 = 0x2000
+const HAIR_SPACE: u32 = 0x200A
+const LINE_SEPARATOR: u32 = 0x2028
+const PARAGRAPH_SEPARATOR: u32 = 0x2029
+const NARROW_NBSP: u32 = 0x202F
+const MEDIUM_MATH_SPACE: u32 = 0x205F
+const IDEOGRAPHIC_SPACE: u32 = 0x3000
+const BYTE_ORDER_MARK: u32 = 0xFEFF
+const TAB: u32 = 9
+const CARRIAGE_RETURN: u32 = 13
+const SPACE: u32 = 32
+
+/// Whether `c` is white space to JavaScript's `trim` and `\s`.
+priv fn is_js_space(c: u32) -> bool {
+    if c >= TAB && c <= CARRIAGE_RETURN { return true }
+    if c == SPACE || c == NBSP || c == OGHAM_SPACE { return true }
+    if c >= EN_QUAD && c <= HAIR_SPACE { return true }
+    c == LINE_SEPARATOR || c == PARAGRAPH_SEPARATOR || c == NARROW_NBSP || c == MEDIUM_MATH_SPACE || c == IDEOGRAPHIC_SPACE || c == BYTE_ORDER_MARK
+}
+
+priv fn char_at(s: str, at: u64) -> (u32, u64) {
+    let d = std.text.decode_char_bounded(s, at, s.len())
+    let width: u64 = if d.len == 0 { 1 } else { d.len }
+    let code: u32 = d.c
+    (code, width)
+}
+
+/// The byte offset of the first character of `s` at or after `from` that is not white space.
+priv fn skip_js_space(s: str, from: u64) -> u64 {
+    loop (at: u64 = from) {
+        if at >= s.len() { break at }
+        let (c, width) = char_at(s, at)
+        if !is_js_space(c) { break at }
+        continue(at + width)
+    }
+}
+
+/// The byte offset just past the last character of `s` that is not white space.
+priv fn js_content_end(s: str) -> u64 {
+    loop (at: u64 = 0, end: u64 = 0) {
+        if at >= s.len() { break end }
+        let (c, width) = char_at(s, at)
+        let next_end: u64 = if is_js_space(c) { end } else { at + width }
+        continue(at + width, next_end)
+    }
+}
+
+/// `s` without leading and trailing white space, as JavaScript's `trim` gives it.
+priv fn js_trim(s: str) -> str {
+    let start = skip_js_space(s, 0)
+    let end = js_content_end(s)
+    if start >= end { return "" }
+    s[start..end].clone()
+}
+
+/// `items` joined with `sep`.
+priv fn join(items: [str], sep: str) -> str {
+    let out = ""
+    for i in 0..items.len() {
+        if i > 0 { out.push(sep) }
+        out.push(items[i])
+    }
+    out
+}
+
+/// Whether `items` holds `item`.
+priv fn contains_str(items: [str], item: str) -> bool {
+    for x in items {
+        if x == item { return true }
+    }
+    false
+}
+
+const ASTRAL_START: u32 = 0x10000
+const HIGH_SURROGATE: u32 = 0xD800
+const SURROGATE_SHIFT: u32 = 10
+
+/// The UTF-16 code unit `c` begins with, as JavaScript stores it.
+priv fn first_code_unit(c: u32) -> u32 {
+    if c < ASTRAL_START { c } else { HIGH_SURROGATE + ((c - ASTRAL_START) >> SURROGATE_SHIFT) }
+}
+
+/// `a` against `b` by UTF-16 code units, as JavaScript's `<` and default `sort` compare strings.
+priv fn utf16_cmp(a: str, b: str) -> std.Ordering {
+    loop (i: u64 = 0, j: u64 = 0) {
+        if i >= a.len() || j >= b.len() {
+            break if i >= a.len() && j >= b.len() { std.Ordering.Equal } else if i >= a.len() { std.Ordering.Less } else { std.Ordering.Greater }
+        }
+        let (x, wx) = char_at(a, i)
+        let (y, wy) = char_at(b, j)
+        if x != y {
+            let ux = first_code_unit(x)
+            let uy = first_code_unit(y)
+            let less: bool = if ux != uy { ux < uy } else { x < y }
+            break if less { std.Ordering.Less } else { std.Ordering.Greater }
+        }
+        continue(i + wx, j + wy)
+    }
+}
+
+/// Whether `a` sorts before `b` by UTF-16 code units.
+priv fn utf16_before(a: str, b: str) -> bool {
+    utf16_cmp(a, b) is .Less
+}
+
+/// `items` sorted by UTF-16 code units, keeping equal strings in their order.
+priv fn utf16_sorted(items: [str]) -> Vec<str> {
+    let out: Vec<str> = []
+    for item in items {
+        out.push(item.clone())
+    }
+    out.sort_by(|a, b| utf16_cmp(a, b))
+    out
+}
+
+/// How many UTF-16 code units `s` takes, as JavaScript's `length` counts them.
+priv fn utf16_len(s: str) -> u64 {
+    loop (at: u64 = 0, units: u64 = 0) {
+        if at >= s.len() { break units }
+        let (c, width) = char_at(s, at)
+        continue(at + width, units + (if c >= ASTRAL_START { 2 } else { 1 }))
+    }
+}
+
+/// The longest prefix of `s` of at most `units` UTF-16 code units that ends between characters.
+priv fn utf16_prefix(s: str, units: u64) -> str {
+    let end = loop (at: u64 = 0, used: u64 = 0) {
+        if at >= s.len() { break at }
+        let (c, width) = char_at(s, at)
+        let next = used + (if c >= ASTRAL_START { 2 } else { 1 })
+        if next > units { break at }
+        continue(at + width, next)
+    }
+    s[..end].clone()
+}

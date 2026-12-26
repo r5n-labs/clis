@@ -1,0 +1,142 @@
+namespace sisyphus
+
+priv const RELEASE_TAG_PATH: str = "%40fixture%2Fpublic%401.0.1"
+
+/// A `gh pr list` / `gh pr view` record of pull request 7.
+priv fn gh_cli_record() -> str {
+    "{\"number\": 7, \"url\": \"https://github.com/acme/tools/pull/7\", \"title\": \"Release\", \"body\": null, \"labels\": [{\"name\": \"release\"}], \"author\": {\"login\": \"bot\"}, \"headRefName\": \"sisyphus/release\", \"baseRefName\": \"develop\", \"mergeCommit\": null, \"state\": \"OPEN\"}"
+}
+
+/// A REST record of pull request 7, merged.
+priv fn gh_rest_record() -> str {
+    "{\"number\": 7, \"html_url\": \"https://github.com/acme/tools/pull/7\", \"title\": \"Release\", \"body\": \"notes\", \"merged\": true, \"merge_commit_sha\": \"abc123\", \"user\": {\"login\": \"bot\"}, \"base\": {\"ref\": \"main\"}, \"head\": {\"ref\": \"sisyphus/release\"}, \"labels\": [{\"name\": \"release\"}]}"
+}
+
+/// What a `Vec<str>` call gave, comma-joined, or the failure.
+priv fn list_outcome(r: Result<Vec<str>, clikit.Fault>) -> str {
+    match r {
+        .Ok(items) => join(items, ","),
+        .Err(f) => "${f.tag}: ${f.message} | ${f.hint}",
+    }
+}
+
+/// What a release lookup gave.
+priv fn release_outcome(r: Result<Option<GitRelease>, clikit.Fault>) -> str {
+    match r {
+        .Ok(.Some(rel)) => "${rel.draft} ${rel.tag} [${rel.title}] ${rel.notes}",
+        .Ok(.None) => "none",
+        .Err(f) => "${f.tag}: ${f.message} | ${f.hint}",
+    }
+}
+
+/// A files response with `count` modified files.
+priv fn gh_many_files(count: u64) -> str {
+    let items: Vec<str> = []
+    for i in 0..count {
+        items.push("{\"filename\": \"f$i.ts\", \"status\": \"modified\"}")
+    }
+    "[[${join(items, ",")}]]"
+}
+
+@timeout(ms: 300000)
+test "provider: reads pull requests through gh with the TypeScript arguments" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("sis-provider-gh-read")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let f = provider_fakes(t.path(), "exit 1")?
+        provide { Child.Fixed(provider_env(f)) } {
+            let root = provider_repo(t.path(), "https://github.com/acme/tools.git")?
+            let p = github_at(root, "github.com")
+            let ghe = github_at(root, "ghe.example.com")
+            gh_answers(f, [("api repos/acme/tools --jq", "\n", "", 0), ("api repos/acme/tools --hostname", "trunk\n", "", 0)])?
+            assert provider_default_branch(p)? == "main" && provider_default_branch(ghe)? == "trunk"
+            assert gh_calls(f) == ["api repos/acme/tools --jq .default_branch", "api repos/acme/tools --hostname ghe.example.com --jq .default_branch"]
+            gh_answers(f, [("api repos/acme/tools --jq", "", "HTTP 502", 1), ("api repos/acme/tools --hostname", "", "", 1)])?
+            assert provider_outcome(try { let _ = provider_default_branch(p)? }) == "$PROVIDER_REQUEST_FAILED: Failed to read the default branch on acme/tools: HTTP 502 | Check gh access and retry"
+            assert provider_outcome(try { let _ = provider_default_branch(ghe)? }) == "$PROVIDER_REQUEST_FAILED: Failed to read the default branch on ghe.example.com/acme/tools: Failed with exit code 1 | Check gh access and retry"
+            let _ = gh_calls(f)
+            gh_answers(f, [("pr list --repo acme/tools --json $GH_PR_FIELDS --limit 1 --head sisyphus/release", "[${gh_cli_record()}]", "", 0), ("pr list", "[]", "", 0), ("api repos/acme/tools/pulls/7/commits", "a1\nb2\n", "", 0), ("api repos/acme/tools/pulls/7/files", "[[{\"filename\": \"a.ts\", \"status\": \"modified\"}, {\"filename\": \"b.ts\", \"previous_filename\": \"old.ts\", \"status\": \"renamed\"}], [{\"filename\": \"a.ts\", \"status\": \"modified\"}]]", "", 0), ("api repos/acme/tools/pulls/7", gh_rest_record(), "", 0), ("pr view main", gh_cli_record(), "", 0)])?
+            let .Some(found) = provider_find_pr(p, "sisyphus/release", "release")? else { fail clikit.fault("Expected", "a pull request", "") }
+            assert found.number == 7 && found.labels == ["release"] && found.author == "bot" && found.body == "" && !found.merged
+            assert found.base_branch == "develop" && found.head_branch == "sisyphus/release" && found.merge_commit_sha.is_none()
+            assert provider_find_pr(p, "", "")?.is_none()
+            let rest = provider_get_pr(p, 7)?
+            assert rest.merged && rest.merge_commit_sha == .Some("abc123") && rest.body == "notes" && rest.base_branch == "main"
+            assert provider_pr_from_branch(p)?.url == "https://github.com/acme/tools/pull/7"
+            assert provider_pr_commits(p, 7)? == ["a1", "b2"]
+            assert provider_pr_files(p, 7)? == ["a.ts", "old.ts", "b.ts"]
+            assert gh_calls(f) == [
+                "pr list --repo acme/tools --json $GH_PR_FIELDS --limit 1 --head sisyphus/release --label release",
+                "pr list --repo acme/tools --json $GH_PR_FIELDS --limit 1",
+                "api repos/acme/tools/pulls/7",
+                "pr view main --repo acme/tools --json $GH_VIEW_FIELDS",
+                "api repos/acme/tools/pulls/7/commits --paginate --jq .[].sha",
+                "api repos/acme/tools/pulls/7/files --paginate --slurp",
+            ]
+            gh_answers(f, [("api repos/acme/tools/pulls/8/files", "[[{\"filename\": \"b.ts\", \"status\": \"renamed\"}]]", "", 0), ("api repos/acme/tools/pulls/9/files", "[[{\"filename\": \"\", \"status\": \"added\"}]]", "", 0), ("api repos/acme/tools/pulls/10/files", gh_many_files(GITHUB_FILE_LIMIT), "", 0), ("api repos/acme/tools/pulls/11/files", gh_many_files(GITHUB_FILE_LIMIT - 1), "", 0)])?
+            for n in [8u64, 9u64] {
+                assert list_outcome(try provider_pr_files(p, n)) == "$PROVIDER_REQUEST_FAILED: Failed to fetch PR #$n files on acme/tools: unexpected gh api response | Check GitHub access and retry the analysis"
+            }
+            assert list_outcome(try provider_pr_files(p, 10)) == "Exit: PR #10 reaches the GitHub file limit | The complete changed file list cannot be established; create the stone from a complete local checkout"
+            assert provider_pr_files(p, 11)?.len() == GITHUB_FILE_LIMIT - 1
+            assert provider_outcome(try { let _ = provider_get_pr(p, 12)? }) == "$PROVIDER_REQUEST_FAILED: Failed to fetch PR #12 | Make sure the PR exists and you have access"
+            let _ = tgit(root, ["checkout", "-q", "-b", "feature"])?
+            assert provider_outcome(try { let _ = provider_pr_from_branch(p)? }) == "$PROVIDER_REQUEST_FAILED: No PR found for current branch | Make sure you have an open PR or provide a URL with --url"
+            assert list_outcome(try provider_pr_commits(p, 12)) == "$PROVIDER_REQUEST_FAILED: Failed to fetch PR #12 commits on acme/tools: unexpected gh call: api repos/acme/tools/pulls/12/commits --paginate --jq .[].sha | Check gh access and retry"
+        }
+    }
+}
+
+@timeout(ms: 300000)
+test "provider: writes through gh and reads releases as GitHubProvider does" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("sis-provider-gh-write")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let f = provider_fakes(t.path(), "exit 1")?
+        provide { Child.Fixed(provider_env(f)) } {
+            let root = provider_repo(t.path(), "https://github.com/acme/tools.git")?
+            let p = github_at(root, "github.com")
+            let ghe = github_at(root, "ghe.example.com")
+            gh_answers(f, [("api repos/acme/tools/pulls --hostname ghe.example.com --method", "{\"number\": 7}", "", 0), ("api repos/acme/tools/issues/7/labels", "", "", 0), ("api repos/acme/tools/pulls/7", gh_rest_record(), "", 0), ("pr edit", "", "", 0), ("label create", "", "label failed", 1), ("release create bad", "", "boom", 1), ("release create", "", "", 0)])?
+            let created = provider_create_pr(ghe, PrRequest { base: "main", head: "sisyphus/release", title: "T", body: "B", labels: ["release", "auto"] })?
+            assert created.number == 7
+            provider_update_pr(p, 7, "", "B")?
+            provider_ensure_label(p, "release", "", "Release PR")
+            provider_create_release(p, ReleaseRequest { tag: "v1", title: "T", notes: "N" })?
+            provider_create_release(ghe, ReleaseRequest { tag: "v2", title: "T", notes: "N", prerelease: true })?
+            assert gh_calls(f) == [
+                "api repos/acme/tools/pulls --hostname ghe.example.com --method POST -f head=sisyphus/release -f base=main -f title=T -f body=B",
+                "api repos/acme/tools/issues/7/labels --hostname ghe.example.com --method POST -f labels[]=release -f labels[]=auto",
+                "api repos/acme/tools/pulls/7 --hostname ghe.example.com",
+                "pr edit 7 --repo acme/tools --body B",
+                "label create release --repo acme/tools --description Release PR --force",
+                "release create v1 --repo acme/tools --title T --notes N --verify-tag",
+                "release create v2 --repo ghe.example.com/acme/tools --title T --notes N --verify-tag --prerelease",
+            ]
+            assert provider_outcome(try provider_create_release(p, ReleaseRequest { tag: "bad", title: "T", notes: "N" })) == "$PROVIDER_REQUEST_FAILED: Failed to create release bad on acme/tools: boom | Check gh access and retry"
+            let _ = gh_calls(f)
+            let path = "api repos/acme/tools/releases/tags"
+            let ok = "{\"tag_name\": \"@fixture/public@1.0.1\", \"name\": null, \"body\": \"notes\", \"draft\": false}"
+            gh_answers(f, [("$path/$RELEASE_TAG_PATH", "HTTP/2.0 200 OK\r\nContent-Type: application/json\r\n\r\n$ok", "", 0), ("$path/missing", "HTTP/2.0 404 Not Found\r\n\r\n{}", "", 1), ("$path/broken", "HTTP/2.0 500 Internal Server Error\r\n\r\n{}", "", 1), ("$path/offline", "", "connect failed", 1), ("$path/created", "HTTP/2.0 201 Created\r\n\r\n$ok", "", 0), ("$path/bare", "", "", 0), ("$path/text", "HTTP/2.0 200 OK\r\n\r\nnot json", "", 0), ("$path/shape", "HTTP/2.0 200 OK\r\n\r\n{\"tag_name\": \"x\", \"name\": 1, \"body\": null, \"draft\": false}", "", 0)])?
+            assert release_outcome(try provider_get_release(p, "@fixture/public@1.0.1")) == "false @fixture/public@1.0.1 [] notes"
+            assert gh_calls(f) == ["$path/$RELEASE_TAG_PATH --include"]
+            assert release_outcome(try provider_get_release(p, "missing")) == "none"
+            let failed = "Error: Failed to fetch GitHub release"
+            assert release_outcome(try provider_get_release(p, "broken")) == "$failed \"broken\" from acme/tools: GitHub API returned HTTP 500 | "
+            assert release_outcome(try provider_get_release(p, "offline")) == "$failed \"offline\" from acme/tools: gh api failed with exit code 1; check authentication and network connectivity | "
+            assert release_outcome(try provider_get_release(p, "created")) == "$failed \"created\" from acme/tools: GitHub API returned HTTP 201 | "
+            assert release_outcome(try provider_get_release(p, "bare")) == "$failed \"bare\" from acme/tools: missing HTTP status | "
+            assert release_outcome(try provider_get_release(p, "text")) == "$failed \"text\" from acme/tools: response was not valid JSON | "
+            assert release_outcome(try provider_get_release(p, "shape")) == "$failed \"shape\" from acme/tools: response did not contain tag_name, name, and body | "
+            assert uri_component("a b!*'()/@") == "a%20b!*'()%2F%40"
+        }
+        provide { Child.Fixed(git_only_env(f, provider_env(f))?) } {
+            let p = github_at(std.path.join(t.path(), "repo"), "github.com")
+            let missing = value_outcome(try provider_default_branch(p))
+            assert missing.starts_with("$PROVIDER_REQUEST_FAILED: Failed to read the default branch on acme/tools: gh could not be started: ") && missing.ends_with(" | Check gh access and retry")
+            let hidden = provider_outcome(try { let _ = provider_create_pr(p, PrRequest { base: "main", head: "h", title: "T", body: "body-text-placeholder" })? })
+            assert hidden.starts_with("$PROVIDER_REQUEST_FAILED: Failed to create a pull request on acme/tools: gh could not be started: ") && !hidden.contains("body-text-placeholder")
+            assert provider_outcome(try { let _ = provider_get_pr(p, 7)? }) == "$PROVIDER_REQUEST_FAILED: Failed to fetch PR #7 | Make sure the PR exists and you have access"
+        }
+    }
+}

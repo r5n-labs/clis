@@ -1,0 +1,135 @@
+=== sis stone 0001-aaaaaaaa --message --delete -j
+exit 2
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "--message needs a value",
+    "hint": "Use --message=<value>",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+=== sis stone 0001-aaaaaaaa -m -j
+exit 2
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "--message needs a value",
+    "hint": "Use --message=<value>",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+=== sis stone 0001-aaaaaaaa --message= -j
+exit 2
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "--message needs a value",
+    "hint": "Use --message=<value>",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+=== sis stone 0001-aaaaaaaa -m= -j
+exit 2
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "--message needs a value",
+    "hint": "Use --message=<value>",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+=== sis stone 0001-aaaaaaaa -mj text
+exit 2
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "--message needs a value",
+    "hint": "Use --message=<value>",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+=== sis version --message --yes --json
+exit 2
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "--message needs a value",
+    "hint": "Use --message=<value>",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+=== sis version --url -- --json
+exit 2
+
+=== sis version -y --fromPr --url= -j
+exit 2
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "--url needs a value",
+    "hint": "Use --url=<value>",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+=== sis init --commitAuthor --no-npm -j
+exit 2
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "--commit-author needs a value",
+    "hint": "Use --commit-author=<value>",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+=== sis init --ci -j
+exit 2
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "--ci needs a value",
+    "hint": "Use --ci=<value>",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+=== the stone file after sis stone 0001-aaaaaaaa "-m=fix: one"
+{
+  "id": "0001-aaaaaaaa",
+  "message": "fix: one",
+  "minor": [
+    "a"
+  ]
+}
+=== the stone file after sis stone 0001-aaaaaaaa -m=-
+{
+  "id": "0001-aaaaaaaa",
+  "message": "-",
+  "minor": [
+    "a"
+  ]
+}
+=== the stone file after sis stone 0001-aaaaaaaa -m=--x=y
+{
+  "id": "0001-aaaaaaaa",
+  "message": "--x=y",
+  "minor": [
+    "a"
+  ]
+}

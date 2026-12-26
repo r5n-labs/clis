@@ -1,0 +1,134 @@
+namespace sisyphus
+
+/// `text` updated to the JSON document `value`.
+priv fn updated_text(text: str, value: str) -> str {
+    update_json(text, clikit.doc_of(value)) ?? "refused"
+}
+
+test "writer: updateJson retains the layout after structural edits" {
+    let cases: Vec<(str, str, str)> = [
+        ("{ \"items\": [1, 2] }\n", "{\"items\":[3,4]}", "{ \"items\": [3, 4] }\n"),
+        ("{ \"items\": [1, 2] }\n", "{\"items\":[1,2,3]}", "{ \"items\": [1, 2, 3] }\n"),
+        ("{ \"items\": [1, 2] }\n", "{\"items\":[2]}", "{ \"items\": [2] }\n"),
+        ("{ \"items\": [1, 2] }\n", "{\"items\":[]}", "{ \"items\": [] }\n"),
+        ("{ \"items\": [] }\n", "{\"items\":[\"a\"]}", "{ \"items\": [\"a\"] }\n"),
+        ("{ \"items\": [] }\n", "{\"items\":[\"a\",\"b\"]}", "{ \"items\": [\"a\", \"b\"] }\n"),
+        ("{ \"items\": [\"a\"] }\n", "{\"items\":[\"a\",\"b\"]}", "{ \"items\": [\"a\", \"b\"] }\n"),
+        ("{\"items\":[\"a\"]}", "{\"items\":[\"a\",\"b\"]}", "{\"items\":[\"a\",\"b\"]}"),
+        ("{ \"nested\": {} }", "{\"nested\":{\"items\":[1,2]}}", "{ \"nested\": { \"items\": [1, 2] } }"),
+        ("{ \"nested\": { \"a\": 1, \"b\": 2 } }", "{\"nested\":{\"b\":3}}", "{ \"nested\": { \"b\": 3 } }"),
+        ("{ \"nested\": { \"a\": 1, \"b\": 2 } }", "{\"nested\":{}}", "{ \"nested\": {} }"),
+        ("{ \"a\": 1 }", "{\"a\":1,\"b\":2}", "{ \"a\": 1, \"b\": 2 }"),
+        ("{\"a\":1}", "{\"a\":1,\"b\":2}", "{\"a\":1,\"b\":2}"),
+        ("{\n\t\"a\": true\n}\n", "{\"a\":true,\"b\":{\"c\":false}}", "{\n\t\"a\": true,\n\t\"b\": {\n\t\t\"c\": false\n\t}\n}\n"),
+        ("{\r\n\t\"a\": true\r\n}\r\n", "{\"b\":[1]}", "{\r\n\t\"b\": [\r\n\t\t1\r\n\t]\r\n}\r\n"),
+    ]
+    for c in cases {
+        let updated = updated_text(c.0, c.1)
+        assert updated == c.2
+        assert js_text(clikit.doc_of(updated)) == c.1
+    }
+}
+
+test "writer: updateJson keeps valid JSON when it replaces a value with one of another kind" {
+    let cases: Vec<(str, str)> = [
+        ("{\"value\":null}", "{\"value\":{\"nested\":[true,false]}}"),
+        ("{\"value\":{\"nested\":true}}", "{\"value\":[1,null]}"),
+        ("{\"value\":[1,2]}", "{\"value\":{\"nested\":\"after\"}}"),
+        ("{\"value\":{\"nested\":true}}", "{\"value\":null}"),
+        ("{\"value\":{}}", "{\"value\":{\"added\":true}}"),
+        ("{\"value\":true,\"value\":false}", "{\"value\":true}"),
+    ]
+    for c in cases {
+        assert js_text(clikit.doc_of(updated_text(c.0, c.1))) == c.1
+    }
+}
+
+test "writer: updateJson rejects invalid source JSON instead of replacing it" {
+    for text in ["{\"value\": true,}", "", "{\"value\": true", "// note\n{}", "{} {}"] {
+        assert (try update_json(text, clikit.doc_of("{\"value\":false}"))) is .Err(std.json.Bad { .. })
+    }
+}
+
+/// Documents in many layouts, for the comparison with the TypeScript function.
+priv fn parity_texts() -> Vec<str> {
+    [
+        "{}",
+        "{ }\n",
+        "{\n}\n",
+        "  {\n  }",
+        "[]",
+        "[1,2]",
+        "[ 1, [2, 3] ]\n",
+        "7",
+        "null\n",
+        "{\"a\":1,\"b\":{\"c\":[1,2],\"d\":{}}}",
+        "{ \"a\": 1, \"b\": { \"c\": [1, 2], \"d\": {} } }\n",
+        "{\"a\": 1, \"b\": {\"c\": [1, 2], \"d\": {}}}\n",
+        "{\n  \"a\": 1,\n  \"b\": {\n    \"c\": [\n      1,\n      2\n    ],\n    \"d\": {}\n  }\n}\n",
+        "{\n  \"a\": 1,\n  \"b\": { \"c\": [1, 2], \"d\": {} },\n  \"list\": [\"x\", \"y\"]\n}\n",
+        "{\n\t\"a\" : 1,\n\t\"b\" : {\"c\" : [ 1 , 2 ]}\n}",
+        "{\r\n    \"a\": 1,\r\n    \"b\": {\r\n        \"c\": [1, 2]\r\n    }\r\n}\r\n",
+        "{\n            \"a\": 1,\n            \"list\": [\n                        \"x\"\n            ]\n}\n",
+        "{\"a\":1,\n \"b\":{\"c\":[],\n  \"d\":\n null}}",
+        "{ \"a\": 1, \"a\": 2, \"b\": { \"c\": 1, \"c\": [1, 2] } }",
+        "{\n  \"b\": { \"d\": 1, \"c\": 0, \"\\u0064\": 2 },\n  \"\\u0061\": 1\n}\n",
+        "{ \"10\": 1, \"2\": 2, \"b\": { \"7\": true, \"01\": 0, \"1\": false }, \"a\": 1 }",
+        "{ \"a\": 1.0, \"list\": [1e3, 1E21, 0.000001, 1e-7, -0, -0.0, 1e400, 12345678901234567890, 5e-324, 0.1, 150.250], \"b\": 1 }\n",
+        "{ \"a\": \"x: y, {z} [\\\"q\\\"] \\\\\", \"b:c\": \"\\u00e9\\n\\u007f\", \"list\": [\"\u{e9}\", \"\u{1F600}\"] }\n",
+        "\n\n  { \"a\": { \"b\": { \"c\": { \"d\": [ { \"e\": 1 }, { \"e\": 2 } ] } } } }  \n\n",
+        "{\n  \"a\": [\n    { \"e\": 1 },\n    { \"e\": 2 }\n  ],\n\n  \"b\": 1,\n  \"list\": [\n  ]\n}\n",
+    ]
+}
+
+/// The documents each of `parity_texts` is changed to.
+priv fn parity_values() -> Vec<str> {
+    [
+        "{}",
+        "[]",
+        "null",
+        "[1,2,3]",
+        "[2,[3]]",
+        "{\"a\":1}",
+        "{\"a\":2}",
+        "{\"b\":1,\"a\":1}",
+        "{\"a\":1,\"b\":{\"c\":[1,2],\"d\":{}}}",
+        "{\"a\":1,\"b\":{\"c\":[1,2,{\"e\":[]}],\"d\":{\"f\":[],\"g\":{}}}}",
+        "{\"a\":1,\"b\":{\"d\":2,\"c\":0},\"new\":{\"x\":[1,{\"y\":null}],\"z\":\"\\n\\\"\"}}",
+        "{\"a\":[1,2],\"b\":{\"c\":{\"0\":1,\"1\":2}}}",
+        "{\"a\":{\"b\":{\"c\":{\"d\":[{\"e\":1},{\"e\":3},{\"e\":4}]}}}}",
+        "{\"a\":[{\"e\":1}],\"b\":1,\"list\":[\"x\",\"y\",\"z\"]}",
+        "{\"a\":[{\"e\":2},{\"e\":2,\"f\":[1]}],\"list\":[\"y\"]}",
+        "{\"3\":0,\"10\":1,\"2\":2,\"b\":{\"1\":false,\"7\":true,\"01\":0,\"5\":{\"9\":1,\"8\":2}},\"a\":1}",
+        "{\"a\":1,\"list\":[1000,1e21,1e-6,0.0000001,0,0,null,12345678901234567000,5E-324,0.10,150.25],\"b\":1.0}",
+        "{\"a\":1e21,\"b\":[1.5e-10,-1.25e25,123456789012345680000,-0.00012,100.0,1.7976931348623157e308],\"list\":-0}",
+        "{\"a\":\"x\",\"b:c\":\"\\u00e9\\n\\u007f\",\"list\":[\"\\u00e9\",\"\\ud83d\\ude00\",\"\\u2028\\u0001\"]}",
+    ]
+}
+
+@timeout(ms: 600000)
+test "writer: updateJson gives the TypeScript text for every pair of many layouts and values" {
+    let texts = parity_texts()
+    let values = parity_values()
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("sis-update-json")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        provide { Child.Fixed(bun_env(t.path())) } {
+            let r = recording("json-updates")?
+            let differing: u64 = 0
+            for text in texts {
+                let lines = answer(mut r, quote(text), t.path(), "update-json", [text.clone(), std.json.encode(jstrs(values))])?
+                let expected = strs_of(clikit.doc_of("[${join(lines.split("\n"), ",")}]"))
+                assert expected.len() == values.len()
+                for i in 0..values.len() {
+                    let ours = updated_text(text, values[i])
+                    if ours == expected[i] { continue }
+                    differing += 1
+                    std.sys.Stdio.eprintln("${quote(text)} to ${values[i]}\nTypeScript: ${quote(expected[i])}\n     Blood: ${quote(ours)}")
+                }
+            }
+            assert differing == 0
+            close_recording(r)?
+        }
+    }
+}

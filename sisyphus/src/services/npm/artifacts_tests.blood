@@ -1,0 +1,237 @@
+namespace sisyphus
+
+/// `prepare_npm_artifacts` with a ledger conflict reported as a fault.
+priv fn prepare_step(mut s: ReleaseSession, packages: [Bumped]) needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Random, std.sys.Clock, Child } fails { clikit.Fault } {
+    prepare_npm_artifacts(mut s, packages) catch {
+        LedgerConflict { message } => fail no_conflict(LedgerConflict { message }),
+        _ => ?,
+    }
+}
+
+/// `ok`, or the label and failure of an I/O step.
+priv fn io_ok(label: str, r: Result<(), std.sys.IoError>) -> str {
+    match r {
+        .Ok(_) => "ok",
+        .Err(e) => "$label: ${e.kind.message()}",
+    }
+}
+
+/// The paths inside the gzip tarball at `path`.
+priv fn tar_listing(path: str) -> str needs { std.sys.Process, std.sys.Fs, Child } fails { clikit.Fault } {
+    let r = command_run("tar", ["-tzf", path.clone()], "")?
+    join(utf16_sorted(non_empty_lines(r.stdout)), ",")
+}
+
+test "publish: reads the npm access of a manifest as npm-access does" {
+    assert resolve_npm_access("{}")? == "public"
+    assert resolve_npm_access("{\"publishConfig\": {}}")? == "public"
+    assert resolve_npm_access("{\"publishConfig\": {\"access\": \"restricted\"}}")? == "restricted"
+    assert resolve_npm_access("{\"publishConfig\": {\"access\": \"public\", \"tag\": \"next\"}}")? == "public"
+    for text in ["null", "[]", "not json", "{\"publishConfig\": null}", "{\"publishConfig\": \"public\"}", "{\"publishConfig\": {\"access\": \"private\"}}", "{\"publishConfig\": {\"access\": 1}}"] {
+        assert step_outcome(try { let _ = resolve_npm_access(text)? }) == "Invalid publishConfig.access: expected public or restricted | "
+    }
+    assert has_word("npm error code E404", "E404") && has_word("E404", "E404")
+    assert !has_word("XE404", "E404") && !has_word("E4045", "E404") && !has_word("E404_", "E404")
+    assert is_publish_conflict("Failed to publish x: You cannot publish over the previously published versions")
+    assert is_publish_conflict("npm error code EPUBLISHCONFLICT") && !is_publish_conflict("npm error code E403")
+}
+
+@timeout(ms: 600000)
+test "publish: prepares one artifact per public package from the release commit" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("sis-artifacts")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        provide { Child.Fixed(git_test_env()) } {
+            let (registry, server) = start_publish_registry(t.path(), "publish", "{}")?
+            defer stop_fake_registry(move server)
+            provide { Child.Fixed(npm_publish_env(t.path(), registry.url)?) } {
+                let root = publish_workspace(t.path())?
+                let own = own_process()?
+                let s = npm_release(root, BuildConfig {}, own)?
+                let temp = std.path.join(t.path(), "tmp")
+                std.sys.Fs.make_dir_all(temp)?
+                let vars = std.sys.EnvMap.from([("TMPDIR", temp.clone())])?
+                provide { std.sys.Env.Fixed(vars) } {
+                    prepare_step(mut s, release_packages())?
+                    assert temp_entries(PUBLISH_PREFIX).is_empty()
+                    assert temp_entries("sisyphus-package-stage-").is_empty()
+                }
+                assert entries_in(temp).is_empty()
+                assert s.npm.prepared.len() == 1
+                let prepared = s.npm.prepared[0].clone()
+                assert prepared.pkg.pkg.name == PUBLIC_PKG
+                let .Some(artifact) = artifact_of(active_ledger(root, own, false)?, PUBLIC_PKG) else { fail clikit.fault("Missing", "Expected a recorded artifact", "") }
+                assert prepared.artifact_path == resolve_artifact_path(s.ledger, PUBLIC_PKG)?
+                assert integrity_of(prepared.artifact_path)? == artifact.integrity
+                assert artifact_of(s.ledger, PRIVATE_PKG).is_none()
+                let manifest = read_packed_manifest(prepared.artifact_path)?
+                assert manifest.contains("\"version\": \"1.0.1\"")
+                assert manifest.contains("\"left-pad\": \"1.3.0\"")
+                assert tar_listing(prepared.artifact_path)? == "package/index.js,package/package.json"
+                put(std.path.join(root, "$PUBLIC_DIR/index.js"), "export const value = 2;\n")?
+                prepare_step(mut s, release_packages())?
+                assert s.npm.prepared.len() == 1
+                assert uploads(registry) == ""
+                assert !has_crossed_irreversible_boundary(s)
+                let dry = publish_session(root, ReleaseOptions { npm: true, dry_run: true }, BuildConfig {}, own)
+                prepare_step(mut dry, release_packages())?
+                assert dry.npm.prepared.is_empty()
+            }
+        }
+    }
+}
+
+@timeout(ms: 600000)
+test "publish: runs the root build once, cleaning stale outputs and packing the declared ones" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("sis-artifacts-root")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        provide { Child.Fixed(git_test_env()) } {
+            let (registry, server) = start_publish_registry(t.path(), "publish", "{}")?
+            defer stop_fake_registry(move server)
+            provide { Child.Fixed(npm_publish_env(t.path(), registry.url)?) } {
+                let root = publish_workspace(t.path())?
+                assert io_ok("manifest", try put(std.path.join(root, "$PUBLIC_DIR/package.json"), member_manifest(PUBLIC_PKG, false, ",\n  \"files\": [\"dist\", \"index.js\"]"))) == "ok"
+                assert io_ok("ignore outputs", try put(std.path.join(root, ".gitignore"), "node_modules\ndist\nroot-build.log\nargs.txt\n")) == "ok"
+                let _ = tgit(root, ["commit", "-q", "--no-verify", "-am", "ignore outputs"])?
+                assert io_ok("stale output", try put(std.path.join(root, "$PUBLIC_DIR/dist/stale.js"), "stale\n")) == "ok"
+                let own = own_process()?
+                let build = BuildConfig {
+                    root: [["sh", "-c", "mkdir -p packages/public/dist && echo built > packages/public/dist/out.js && echo run >> root-build.log"]],
+                    command: ["sh", "-c", "echo \"$1\" > args.txt", "build", "--flag=a b"],
+                    outputs: ["packages/*/dist/**", "root-build.log", "packages/public/args.txt"],
+                }
+                let s = npm_release(root, build, own)?
+                assert step_outcome(try prepare_step(mut s, release_packages())) == "ok"
+                assert file_text(std.path.join(root, "root-build.log")) == "run\n"
+                assert !std.sys.Fs.exists(std.path.join(root, "$PUBLIC_DIR/dist/stale.js"))?
+                assert file_text(std.path.join(root, "$PUBLIC_DIR/args.txt")) == "--flag=a b\n"
+                assert tar_listing(s.npm.prepared[0].artifact_path)? == "package/dist/out.js,package/index.js,package/package.json"
+                forget_prepared(mut s)
+                assert step_outcome(try prepare_step(mut s, release_packages())) == "ok"
+                assert file_text(std.path.join(root, "root-build.log")) == "run\n"
+            }
+        }
+    }
+}
+
+/// A finalised npm release in `dir/<name>` with `build`, prepared; the outcome of preparing.
+priv fn prepare_case(dir: str, name: str, build: BuildConfig, setup: str, temp_dir: str) -> str needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Random, std.sys.Clock, Child } fails { clikit.Fault } {
+    let case_dir = std.path.join(dir, name)
+    let root = publish_workspace(case_dir) catch {
+        std.sys.IoError { kind, .. } => fail clikit.fault("Error", kind.message(), ""),
+        _ => ?,
+    }
+    if !setup.is_empty() {
+        let r = command_run("sh", ["-c", setup.clone()], root)?
+        if !r.ok { fail clikit.fault("Error", "setup failed: ${r.stderr}", "") }
+    }
+    let own = own_process()?
+    let s = npm_release(root, build, own)?
+    let release = tgit(root, ["rev-parse", "HEAD"])?
+    let outcome = if temp_dir.is_empty() {
+        step_outcome(try prepare_step(mut s, release_packages()))
+    } else {
+        let vars = std.sys.EnvMap.from([("TMPDIR", temp_dir.clone())]) catch {
+            std.Malformed { .. } => fail clikit.fault("Error", "Invalid TMPDIR $temp_dir", ""),
+        }
+        provide { std.sys.Env.Fixed(vars) } { step_outcome(try prepare_step(mut s, release_packages())) }
+    }
+    let recorded = artifact_of(active_ledger(root, own, false)?, PUBLIC_PKG).is_some()
+    let crossed = has_crossed_irreversible_boundary(s)
+    let recorded_mark = if recorded { " [recorded]" } else { "" }
+    let crossed_mark = if crossed { " [crossed]" } else { "" }
+    "${outcome.replace(release, "<release>").replace(s.ledger.value.id, "<id>")}$recorded_mark$crossed_mark"
+}
+
+/// `prepare_case`, with a failure to set the case up shown as `setup: <message>`.
+priv fn prepare_report(dir: str, name: str, build: BuildConfig, setup: str, temp_dir: str) -> str needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Random, std.sys.Clock, Child } {
+    let r = try prepare_case(dir, name, build, setup, temp_dir)
+    match r {
+        .Ok(outcome) => outcome,
+        .Err(f) => "setup: ${f.message}",
+    }
+}
+
+@timeout(ms: 600000)
+test "publish: refuses source changes while an artifact is built or packed, and a moved HEAD" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("sis-artifacts-refuse")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        provide { Child.Fixed(git_test_env()) } {
+            let (registry, server) = start_publish_registry(t.path(), "publish", "{}")?
+            defer stop_fake_registry(move server)
+            provide { Child.Fixed(npm_publish_env(t.path(), registry.url)?) } {
+                let dir = t.path()
+                assert prepare_case(dir, "build", BuildConfig { command: ["sh", "-c", "echo changed > index.js"] }, "", "")?.starts_with("Failed to prepare $PUBLIC_PKG: Release source path differs from the Git index: $PUBLIC_DIR/index.js | ")
+                assert prepare_case(dir, "untracked", BuildConfig { command: ["sh", "-c", "echo new > generated.js"] }, "", "")? == "Failed to prepare $PUBLIC_PKG: Package build changed repository source files for $PUBLIC_PKG | This package was not packed and nothing was published; restore the build changes before retrying"
+                assert prepare_case(dir, "head", BuildConfig { command: ["git", "commit", "-q", "--allow-empty", "--no-verify", "-m", "build moved head"] }, "", "")? == "Failed to prepare $PUBLIC_PKG: Publish source does not match the recorded release commit for <id> | Check out <release> before publishing"
+                assert prepare_case(dir, "root", BuildConfig { root: [["sh", "-c", "exit 3"]] }, "", "")?.starts_with("Failed to run release root build command 0: ")
+                assert prepare_case(dir, "tracked", BuildConfig { command: ["true"], outputs: ["packages/public/index.js"] }, "", "")?== "Declared build output packages/public/index.js is tracked by Git | Add it to .gitignore, or narrow release.build.outputs so it excludes committed files"
+                assert prepare_case(dir, "ignored", BuildConfig {}, "mkdir -p packages/public/vendor && echo x > packages/public/vendor/ignored.js && echo vendor > packages/public/.gitignore && git add packages/public/.gitignore && git commit -q --no-verify -m ignore", "")?.starts_with("Repository contains 1 ignored build input(s) outside node_modules | ")
+                let packing = std.path.join(dir, "pack/repo/$PUBLIC_DIR/index.js")
+                npm_stand_in(dir, "case \"$*\" in *--dry-run*) ;; pack*) echo changed > ${quote(packing)} ;; esac")?
+                assert prepare_case(dir, "pack", BuildConfig {}, "", "")?.starts_with("Failed to prepare $PUBLIC_PKG: Release source path differs from the Git index: $PUBLIC_DIR/index.js")
+                let manifest = std.path.join(dir, "manifest/repo/$PUBLIC_DIR/package.json")
+                npm_stand_in(dir, "case \"$*\" in *--dry-run*) ;; pack*) echo '{}' > ${quote(manifest)} ;; esac")?
+                assert prepare_case(dir, "manifest", BuildConfig {}, "", "")?.starts_with("Failed to prepare $PUBLIC_PKG: Release source path differs from the Git index: $PUBLIC_DIR/package.json")
+                assert uploads(registry) == ""
+            }
+        }
+    }
+}
+
+@timeout(ms: 600000)
+test "publish: refuses a version the registry holds with another artifact before publishing" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("sis-artifacts-taken")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        provide { Child.Fixed(git_test_env()) } {
+            let docs = "{${quote(PUBLIC_PKG)}: ${packument(PUBLIC_PKG, "1.0.1", "sha512-other")}}"
+            let (registry, server) = start_publish_registry(t.path(), "publish", docs)?
+            defer stop_fake_registry(move server)
+            provide { Child.Fixed(npm_publish_env(t.path(), registry.url)?) } {
+                let root = publish_workspace(t.path())?
+                let own = own_process()?
+                let s = npm_release(root, BuildConfig {}, own)?
+                assert step_outcome(try publish_step(mut s, release_packages())) == "$PUBLIC_PKG@1.0.1 is already published on ${registry.url} with a different artifact | "
+                assert uploads(registry) == ""
+                assert npm_state(root, own, PUBLIC_PKG)? == "pending"
+                assert !has_crossed_irreversible_boundary(s)
+            }
+        }
+    }
+}
+
+@timeout(ms: 600000)
+test "publish: refuses a wrong identity or access, untracked build or pack files, and removes its private directories" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("sis-artifacts-identity")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        provide { Child.Fixed(git_test_env()) } {
+            let (registry, server) = start_publish_registry(t.path(), "publish", "{}")?
+            defer stop_fake_registry(move server)
+            provide { Child.Fixed(npm_publish_env(t.path(), registry.url)?) } {
+                let dir = t.path()
+                let temp = std.path.join(dir, "tmp")
+                std.sys.Fs.make_dir_all(temp)?
+                {
+                    let rename = "sed -i.bak 's#\"@fixture/public\"#\"@fixture/wrong\"#' packages/public/package.json && rm packages/public/package.json.bak && git commit -q --no-verify -am wrong"
+                    assert prepare_report(dir, "wrong", BuildConfig {}, rename, temp) == "Failed to prepare $PUBLIC_PKG: Packed manifest identity mismatch for $PUBLIC_PKG: expected $PUBLIC_PKG@1.0.1, found @fixture/wrong@1.0.1 | "
+                    let access = "sed -i.bak 's#\"license\": \"MIT\"#\"license\": \"MIT\", \"publishConfig\": { \"access\": \"private\" }#' packages/public/package.json && rm packages/public/package.json.bak && git commit -q --no-verify -am access"
+                    assert prepare_report(dir, "access", BuildConfig {}, access, temp) == "Failed to prepare $PUBLIC_PKG: Invalid publishConfig.access: expected public or restricted | "
+                    assert prepare_report(dir, "rootfile", BuildConfig { root: [["sh", "-c", "echo x > stray.txt"]] }, "", temp) == "Root build changed repository source files | No package was packed and nothing was published; restore the build changes before retrying"
+                    let extra = std.path.join(dir, "packfile/repo/$PUBLIC_DIR/extra.js")
+                    npm_stand_in(dir, "case \"$*\" in *--dry-run*) ;; pack*) echo x > ${quote(extra)} ;; esac")?
+                    assert prepare_report(dir, "packfile", BuildConfig {}, "", temp) == "Failed to prepare $PUBLIC_PKG: Package packing changed repository source files for $PUBLIC_PKG | This package was not recorded and nothing was published; restore the changes before retrying"
+                    npm_stand_in(dir, "case \"$*\" in *--dry-run*) ;; pack*) sed -i.bak 's#\"license\": \"MIT\"#\"license\": \"ISC\"#' package.json && rm package.json.bak ;; esac")?
+                    assert prepare_report(dir, "packedmanifest", BuildConfig {}, "", temp) == "Failed to prepare $PUBLIC_PKG: Packed manifest does not match the prepared manifest for $PUBLIC_PKG | This package was not recorded and nothing was published"
+                    npm_stand_in(dir, "case \"$*\" in *--dry-run*) ;; pack*) sed -i.bak 's#\"@fixture/public\"#\"@fixture/wrong\"#' package.json && rm package.json.bak ;; esac")?
+                    assert prepare_report(dir, "packedname", BuildConfig {}, "", temp) == "Failed to prepare $PUBLIC_PKG: Packed artifact identity mismatch for $PUBLIC_PKG: found @fixture/wrong@1.0.1 | This package was not recorded and nothing was published"
+                }
+                assert entries_in(temp).is_empty()
+                assert uploads(registry) == ""
+            }
+        }
+    }
+}

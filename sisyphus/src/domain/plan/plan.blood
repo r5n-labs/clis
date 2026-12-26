@@ -1,0 +1,70 @@
+namespace sisyphus
+
+/// Pending stones with the ignored packages taken out, and the names removed.
+pub struct StonePlan {
+    pub stones: Vec<Stone> = []
+    pub skipped: Vec<str> = []
+}
+
+/// Why a release of pending stones has nothing to publish.
+pub enum EmptyReason {
+    IgnoredOnly,
+    UnknownPackages(Vec<str>),
+}
+
+/// The versions a stone would give, or why it cannot be released.
+pub enum Prediction {
+    Planned(Vec<Bumped>),
+    Invalid(str),
+}
+
+priv fn strip_ignored_from_stones(stones: [Stone], ignore: [str]) -> StonePlan {
+    let plan = StonePlan {}
+    let skipped: Vec<str> = []
+    for s in stones {
+        let (stripped, removed) = exclude_ignored_from_stone(s, ignore)
+        plan.stones.push(stripped)
+        for name in removed {
+            skipped.push(name.clone())
+        }
+    }
+    plan.skipped = unique_sorted(skipped)
+    plan
+}
+
+priv fn explain_empty_release(merged: Stone, packages: [Package], ignore: [str]) -> EmptyReason {
+    let unknown: Vec<str> = []
+    for name in all_packages(merged) {
+        if !known_package(packages, name) && !is_ignored_package(name, ignore) { unknown.push(name.clone()) }
+    }
+    if unknown.is_empty() { return .IgnoredOnly }
+    .UnknownPackages(unique_sorted(unknown))
+}
+
+priv fn predict_stone_versions(s: Stone, packages: [Package], ignore: [str], kinds: [str]) -> Prediction needs { std.sys.Clock } fails { clikit.Fault } {
+    let (stripped, _) = exclude_ignored_from_stone(s, ignore)
+    if explain_empty_release(stripped, packages, ignore) is .UnknownPackages(names) {
+        return .Invalid("Pending stones reference unknown packages: ${join(names, ", ")}")
+    }
+    let r = try apply_stone(stripped, packages, kinds)
+    match r {
+        .Ok(bumped) => .Planned(bumped),
+        .Err(f) => {
+            if f.tag != EXIT_TAG { fail f }
+            .Invalid(f.message.clone())
+        },
+    }
+}
+
+/// The stone data of a commit group: its packages under its bump, its commits, the dependents
+/// the release drags along, its message and the release tag. `create_stone` gives it an id.
+priv fn group_stone(group: CommitGroup, packages: [Package], opts: DependentsOptions) -> Stone needs { std.sys.Clock } fails { clikit.Fault } {
+    let seeds: Vec<(str, Bump)> = []
+    for name in group.packages {
+        seeds.push((name.clone(), group.bump))
+    }
+    let s = Stone { id: "", message: group.message.clone(), tag: opts.tag.clone(), commits: group.commits.clone() }
+    s = with_packages(s, group.bump, group.packages.clone())
+    s.dependency = collect_dependents(seeds, packages, opts)?
+    s
+}

@@ -1,0 +1,71 @@
+=== sis roll --yes --json
+exit 0
+{
+  "baseCommit": null,
+  "command": "roll",
+  "mode": "release",
+  "operations": {
+    "npmTag": "latest",
+    "providerReleases": false,
+    "pushed": false
+  },
+  "packages": [
+    {
+      "integrity": null,
+      "name": "a",
+      "newVersion": "1.1.0",
+      "oldVersion": "1.0.0",
+      "private": true,
+      "published": false,
+      "registry": null,
+      "tag": null,
+      "visible": null
+    },
+    {
+      "integrity": null,
+      "name": "c",
+      "newVersion": "1.0.1",
+      "oldVersion": "1.0.0",
+      "private": true,
+      "published": false,
+      "registry": null,
+      "tag": null,
+      "visible": null
+    }
+  ],
+  "published": false,
+  "publishedPackages": [],
+  "releaseCommit": "<hash 1>",
+  "releaseId": null,
+  "schemaVersion": 1,
+  "status": "completed",
+  "stones": [
+    "first",
+    "second"
+  ],
+  "tags": [
+    "a@1.1.0",
+    "c@1.0.1"
+  ],
+  "warnings": []
+}
+
+=== the config file
+{
+  "$schema": "https://raw.githubusercontent.com/r5n-labs/clis/refs/heads/develop/packages/sisyphus/schema.json",
+  "changelog": { "append": false, "filename": "CHANGELOG.md", "generate": true, "packageHeader": "{emoji} {version} ({date})", "root": false, "rootHeader": "{date} - {packages}", "sections": { "breaking": "Breaking changes", "build": "Build", "chore": "Chores", "ci": "CI", "dependencies": "Dependency updates", "docs": "Documentation", "feat": "Features", "fix": "Bug fixes", "other": "Other changes", "perf": "Performance", "refactor": "Refactoring", "style": "Styling", "test": "Tests" } },
+  "commit": { "author": "r5n-bot", "email": "r5n-bot@users.noreply.github.com", "message": "chore(release): {versions}" },
+  "commits": { "skip": { "authors": ["r5n-bot[bot]"], "messagePatterns": ["^chore\\(release\\):", "^chore: add stone"] } },
+  "dependents": { "kinds": ["dependencies", "devDependencies", "optionalDependencies", "peerDependencies"], "updateInternal": "always" },
+  "ignore": [],
+  "lastStone": { "commit": "<hash 1>", "date": "<time>" },
+  "pr": { "labelMapping": { "breaking": "major", "breaking-change": "major", "bug": "patch", "chore": "patch", "docs": "patch", "enhancement": "minor", "feature": "minor", "fix": "patch" }, "skip": { "authors": ["r5n-bot[bot]"], "labels": ["sisyphus-release", "skip-stone"], "titlePatterns": ["^chore\\(release\\):"] } },
+  "release": { "build": { "command": ["bun", "run", "build"], "outputs": [], "root": [] }, "createRelease": false, "npm": false, "npmVisibilityTimeout": 0, "push": false, "tags": true },
+  "single": false,
+  "sisyphusDir": ".sisyphus",
+  "tag": "latest",
+  "plugins": [],
+  "stones": [],
+  "scripts": { "post": {}, "pre": {} }
+}
+

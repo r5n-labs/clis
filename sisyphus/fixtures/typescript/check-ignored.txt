@@ -1,0 +1,86 @@
+=== sis check --json
+{
+  "packages": [
+    {
+      "name": "a",
+      "version": "1.0.0"
+    }
+  ],
+  "release": {
+    "errors": [],
+    "packages": [],
+    "releasable": false
+  },
+  "root": {
+    "name": "fixture-root",
+    "version": "0.0.0"
+  },
+  "stones": [
+    {
+      "id": "0001-aaaaaaaa",
+      "message": "fix: b",
+      "packages": []
+    }
+  ]
+}
+
+=== sis check
+Root package: fixture-root@0.0.0
+
+Packages:
+ • a@1.0.0
+
+Stones:
+
+Stone: 0001-aaaaaaaa
+Message: fix: b
+Packages:
+
+Combined release:
+  No releasable packages
+
+Sisyphus check complete.
+
+=== sis check --json
+{
+  "packages": [
+    {
+      "name": "a",
+      "version": "1.0.0"
+    }
+  ],
+  "release": {
+    "errors": [],
+    "packages": [],
+    "releasable": false
+  },
+  "root": {
+    "name": "",
+    "version": "0.0.0"
+  },
+  "stones": [
+    {
+      "id": "0001-aaaaaaaa",
+      "message": "fix: b",
+      "packages": []
+    }
+  ]
+}
+
+=== sis check
+Root package: @0.0.0
+
+Packages:
+ • a@1.0.0
+
+Stones:
+
+Stone: 0001-aaaaaaaa
+Message: fix: b
+Packages:
+
+Combined release:
+  No releasable packages
+
+Sisyphus check complete.
+

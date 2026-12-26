@@ -1,0 +1,169 @@
+=== .sisyphus/config.json
+{
+  "commit": {
+    "author": "Sisyphus Test",
+    "email": "sisyphus@test.local",
+    "message": "chore(release): {versions}"
+  },
+  "currentRelease": {
+    "packages": {
+      "@fixture/foo": {
+        "newVersion": "1.0.2",
+        "oldVersion": "1.0.1"
+      }
+    },
+    "sourceHash": "a928d061e64165f72274ec82e69e4fa0442a4d86e94a7133b435a4a363063db1",
+    "stoneIds": [
+      "0001-testtest"
+    ],
+    "timestamp": "2026-08-05T12-34-56-789Z",
+    "planHash": "24246e589ab6fd900ad0232b93f6aeb92e08b4c18471006b35fc68df9ca6eb4d"
+  },
+  "lastStone": {
+    "commit": "ef612fc1af6f64e90d432ed44b6656367aa4ae0e",
+    "date": "2026-08-05T12:34:56.789Z"
+  },
+  "$schema": "https://raw.githubusercontent.com/r5n-labs/clis/refs/heads/develop/packages/sisyphus/schema.json",
+  "changelog": {
+    "append": false,
+    "filename": "CHANGELOG.md",
+    "generate": true,
+    "packageHeader": "{emoji} {version} ({date})",
+    "root": false,
+    "rootHeader": "{date} - {packages}",
+    "sections": {
+      "breaking": "Breaking changes",
+      "build": "Build",
+      "chore": "Chores",
+      "ci": "CI",
+      "dependencies": "Dependency updates",
+      "docs": "Documentation",
+      "feat": "Features",
+      "fix": "Bug fixes",
+      "other": "Other changes",
+      "perf": "Performance",
+      "refactor": "Refactoring",
+      "style": "Styling",
+      "test": "Tests"
+    }
+  },
+  "commits": {
+    "skip": {
+      "authors": [
+        "r5n-bot[bot]"
+      ],
+      "messagePatterns": [
+        "^chore\\(release\\):",
+        "^chore: add stone"
+      ]
+    }
+  },
+  "dependents": {
+    "kinds": [
+      "dependencies",
+      "devDependencies",
+      "optionalDependencies",
+      "peerDependencies"
+    ],
+    "updateInternal": "always"
+  },
+  "ignore": [],
+  "plugins": [],
+  "pr": {
+    "labelMapping": {
+      "breaking": "major",
+      "breaking-change": "major",
+      "bug": "patch",
+      "chore": "patch",
+      "docs": "patch",
+      "enhancement": "minor",
+      "feature": "minor",
+      "fix": "patch"
+    },
+    "skip": {
+      "authors": [
+        "r5n-bot[bot]"
+      ],
+      "labels": [
+        "sisyphus-release",
+        "skip-stone"
+      ],
+      "titlePatterns": [
+        "^chore\\(release\\):"
+      ]
+    }
+  },
+  "release": {
+    "build": {
+      "command": [
+        "bun",
+        "run",
+        "build"
+      ],
+      "outputs": [],
+      "root": []
+    },
+    "createRelease": false,
+    "npm": false,
+    "npmVisibilityTimeout": 0,
+    "push": false,
+    "tags": false
+  },
+  "scripts": {
+    "post": {},
+    "pre": {}
+  },
+  "single": false,
+  "sisyphusDir": ".sisyphus",
+  "stones": [],
+  "tag": "latest"
+}
+
+=== .sisyphus/released/2026-08-04T12-34-56-789Z/0001-testtest.json
+{
+  "id": "0001-testtest",
+  "message": "pending",
+  "patch": [
+    "@fixture/foo"
+  ]
+}
+=== .sisyphus/released/2026-08-05T12-34-56-789Z/0001-testtest.json
+{
+  "id": "0001-testtest",
+  "message": "pending",
+  "patch": [
+    "@fixture/foo"
+  ]
+}
+=== package.json
+{
+  "name": "release-fixture",
+  "private": true,
+  "workspaces": [
+    "packages/*"
+  ]
+}
+
+=== packages/foo/CHANGELOG.md
+# @fixture/foo
+
+## 🐛 1.0.2 (2026-08-05)
+
+### 🪨 pending
+
+
+
+## 🐛 1.0.1 (2026-08-04)
+
+### 🪨 pending
+
+=== packages/foo/package.json
+{
+  "name": "@fixture/foo",
+  "private": true,
+  "version": "1.0.2"
+}
+
+=== unrelated.txt
+changed after the cut
+

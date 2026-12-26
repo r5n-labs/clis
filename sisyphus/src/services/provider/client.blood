@@ -1,0 +1,242 @@
+namespace sisyphus
+
+pub const PROVIDER_REQUEST_FAILED: str = "ProviderRequestFailed"
+priv const DEFAULT_BRANCH: str = "main"
+priv const UNKNOWN_AUTHOR: str = "unknown"
+priv const PROVIDER_HINT: str = "Set \"provider\": { \"type\": \"github\" or \"gitlab\", \"host\": \"<web host>\" } in .sisyphus/config.json for GitHub Enterprise, self-managed GitLab or an SSH host alias"
+
+/// A pull or merge request as a provider reports it.
+pub struct ProviderPr {
+    pub number: u64
+    pub url: str
+    pub title: str
+    pub body: str
+    pub labels: Vec<str> = []
+    pub author: str
+    pub head_branch: str
+    pub base_branch: str
+    pub merged: bool = false
+    pub merge_commit_sha: Option<str> = .None
+}
+
+/// A release a provider holds for a tag.
+pub struct GitRelease {
+    pub draft: bool
+    pub tag: str
+    pub title: str
+    pub notes: str
+}
+
+/// A release to create: its tag, title and notes, and whether it is a prerelease.
+pub struct ReleaseRequest {
+    pub tag: str
+    pub title: str
+    pub notes: str
+    pub prerelease: bool = false
+}
+
+/// A git host Sisyphus talks to: GitHub through `gh`, GitLab through `curl`. `auth` holds the
+/// GitLab header line curl reads from its standard input; it is never printed.
+pub struct GitProvider {
+    pub info: RemoteInfo
+    pub root: str
+    pub api_url: str = ""
+    priv auth: str = ""
+}
+
+/// The provider of `info`, or of the `origin` remote of `root` when `info` is `.None`, with its
+/// tool checked and its credentials resolved, as `createGitProvider` does.
+priv fn create_git_provider(root: str, info: Option<RemoteInfo>, settings: Option<ProviderConfig>) -> GitProvider needs { std.sys.Fs, std.sys.Process, std.sys.Env, Child } fails { clikit.Fault } {
+    let resolved: RemoteInfo = match info {
+        .Some(given) => with_provider_settings(given, settings),
+        .None => require_remote_info(root, settings)?,
+    }
+    match resolved.provider {
+        "github" => {
+            let p = GitProvider { info: resolved.clone(), root: root.clone() }
+            ensure_gh_available(p)?
+            p
+        },
+        "gitlab" => gitlab_provider(root, resolved)?,
+        "bitbucket" => fail clikit.Fault { tag: EXIT_TAG, message: "Bitbucket is not supported yet", hint: "Bitbucket support is coming soon" },
+        _ => fail clikit.Fault { tag: EXIT_TAG, message: "Unsupported provider: ${resolved.provider}" },
+    }
+}
+
+/// The hosted repository of the `origin` remote of `root`, refusing a missing or unrecognised one.
+priv fn require_remote_info(root: str, settings: Option<ProviderConfig>) -> RemoteInfo needs { std.sys.Fs, std.sys.Process, std.sys.Env, Child } fails { clikit.Fault } {
+    let .Some(url) = origin_url(root) else {
+        fail clikit.Fault { tag: PROVIDER_NOT_DETECTED, message: "Could not detect git provider", hint: "Make sure you have a git remote configured (origin)" }
+    }
+    if parse_remote_url(url, settings) is .Some(info) { return info }
+    let message = if remote_location(url) is .Some(loc) { "Could not detect the git provider for origin host ${loc.hostname}" } else { "Could not parse the origin remote URL" }
+    fail clikit.Fault { tag: PROVIDER_NOT_DETECTED, message, hint: PROVIDER_HINT }
+}
+
+/// The provider kind of the `origin` remote of `root`, as `detectProvider` reads it.
+priv fn detect_provider(root: str, settings: Option<ProviderConfig>) -> str needs { std.sys.Fs, std.sys.Process, std.sys.Env, Child } fails { clikit.Fault } {
+    require_remote_info(root, settings)?.provider
+}
+
+/// The `owner/repo` path of `p`.
+priv fn provider_slug(p: GitProvider) -> str {
+    "${p.info.owner}/${p.info.repo}"
+}
+
+/// A request failure of `p` while doing `operation`, tagged `ProviderRequestFailed`: on the
+/// repository as `gh` names it, or `owner/repo` on GitLab, with `cause` the message of the
+/// failure underneath as TypeScript chains it.
+priv fn request_failed(p: GitProvider, operation: str, detail: str, cause: str) -> clikit.Fault {
+    let gitlab = p.info.provider == "gitlab"
+    let on: str = if gitlab { provider_slug(p) } else { gh_repository(p) }
+    let hint: str = if gitlab { "Check GitLab access and retry" } else { "Check gh access and retry" }
+    clikit.Fault { tag: PROVIDER_REQUEST_FAILED, message: "Failed to $operation on $on: $detail", hint, causes: [cause.clone()] }
+}
+
+/// The default branch of the repository, `main` when the provider reports none.
+priv fn provider_default_branch(p: GitProvider) -> str needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Random, Child } fails { clikit.Fault } {
+    if p.info.provider == "gitlab" { return gitlab_default_branch(p)? }
+    gh_default_branch(p)?
+}
+
+/// The first open pull request from `head` carrying `label`; an empty filter is left out.
+priv fn provider_find_pr(p: GitProvider, head: str, label: str) -> Option<ProviderPr> needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Random, Child } fails { clikit.Fault } {
+    if p.info.provider == "gitlab" { return gitlab_find_pr(p, head, label)? }
+    gh_find_pr(p, head, label)?
+}
+
+/// Opens a pull request.
+priv fn provider_create_pr(p: GitProvider, request: PrRequest) -> ProviderPr needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Random, Child } fails { clikit.Fault } {
+    if p.info.provider == "gitlab" { return gitlab_create_pr(p, request)? }
+    gh_create_pr(p, request)?
+}
+
+/// Sets the title and body of pull request `number`; an empty value is left unchanged.
+priv fn provider_update_pr(p: GitProvider, number: u64, title: str, body: str) needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Random, Child } fails { clikit.Fault } {
+    if p.info.provider == "gitlab" {
+        gitlab_update_pr(p, number, title, body)?
+        return
+    }
+    gh_update_pr(p, number, title, body)?
+}
+
+/// Pull request `number`.
+priv fn provider_get_pr(p: GitProvider, number: u64) -> ProviderPr needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Random, Child } fails { clikit.Fault } {
+    if p.info.provider == "gitlab" { return gitlab_get_pr(p, number)? }
+    gh_get_pr(p, number)?
+}
+
+/// The open pull request of the checked-out branch.
+priv fn provider_pr_from_branch(p: GitProvider) -> ProviderPr needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Random, Child } fails { clikit.Fault } {
+    if p.info.provider == "gitlab" { return gitlab_pr_from_branch(p)? }
+    gh_pr_from_branch(p)?
+}
+
+/// The commit hashes of pull request `number`.
+priv fn provider_pr_commits(p: GitProvider, number: u64) -> Vec<str> needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Random, Child } fails { clikit.Fault } {
+    if p.info.provider == "gitlab" { return gitlab_pr_commits(p, number) }
+    gh_pr_commits(p, number)?
+}
+
+/// The paths pull request `number` changes, a rename giving both paths.
+priv fn provider_pr_files(p: GitProvider, number: u64) -> Vec<str> needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Random, Child } fails { clikit.Fault } {
+    if p.info.provider == "gitlab" { return gitlab_pr_files(p, number)? }
+    gh_pr_files(p, number)?
+}
+
+/// Creates the label `name` unless it exists; a failure is ignored, as the TypeScript does.
+priv fn provider_ensure_label(p: GitProvider, name: str, color: str, description: str) needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Random, Child } {
+    if p.info.provider == "gitlab" {
+        gitlab_ensure_label(p, name, color, description)
+        return
+    }
+    gh_ensure_label(p, name, color, description)
+}
+
+/// The release of `tag`, `.None` when the provider has none.
+priv fn provider_get_release(p: GitProvider, tag: str) -> Option<GitRelease> needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Random, Child } fails { clikit.Fault } {
+    if p.info.provider == "gitlab" { return gitlab_get_release(p, tag)? }
+    gh_get_release(p, tag)?
+}
+
+/// Creates the release of `request`.
+priv fn provider_create_release(p: GitProvider, request: ReleaseRequest) needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Random, Child } fails { clikit.Fault } {
+    if p.info.provider == "gitlab" {
+        gitlab_create_release(p, request)?
+        return
+    }
+    gh_create_release(p, request)?
+}
+
+/// The labels of a JSON list of `{ name }` objects.
+priv fn label_names(v: Option<std.json.Value>) -> Vec<str> {
+    let out: Vec<str> = []
+    let .Some(.List { items }) = v else { return out }
+    for i in 0..items.len() {
+        let name = str_field(items[i], "name")
+        if !name.is_empty() { out.push(name) }
+    }
+    out
+}
+
+/// The number at `key` of `v`, or 0.
+priv fn number_field(v: std.json.Value, key: str) -> u64 {
+    let .Some(.Number(n)) = field(v, key) else { return 0 }
+    std.text.parse_u64(n.text) ?? 0
+}
+
+/// The string at `key` of the object at `outer` of `v`, or `.None`.
+priv fn nested_str(v: std.json.Value, outer: str, key: str) -> Option<str> {
+    let .Some(o) = field(v, outer) else { return .None }
+    if !is_object(o) { return .None }
+    let .Some(.Str(s)) = field(o, key) else { return .None }
+    .Some(s.clone())
+}
+
+/// The string at `key` of `v`, `.None` when it is missing or not a string.
+priv fn opt_str(v: std.json.Value, key: str) -> Option<str> {
+    let .Some(.Str(s)) = field(v, key) else { return .None }
+    .Some(s.clone())
+}
+
+/// The bool at `key` of `v`, or `false`.
+priv fn bool_field(v: std.json.Value, key: str) -> bool {
+    let .Some(.Bool(b)) = field(v, key) else { return false }
+    b
+}
+
+/// Where `pattern` first starts in `text`, or `.None`.
+priv fn find_at(text: str, pattern: str) -> Option<u64> {
+    let at: u64 = text.find(pattern) ?? std.u64.MAX
+    if at == std.u64.MAX { .None } else { .Some(at) }
+}
+
+/// The decimal number `text`, or `.None`.
+priv fn parse_number(text: str) -> Option<u64> {
+    let n: Option<u64> = try std.text.parse_u64(text)
+    n
+}
+
+/// `items` without repeats, in first-seen order.
+priv fn unique_strs(items: [str]) -> Vec<str> {
+    let out: Vec<str> = []
+    for s in items {
+        if !contains_str(out, s) { out.push(s.clone()) }
+    }
+    out
+}
+
+/// A git host for release pull requests, backed by the real provider `p`.
+pub layer Forge.Live(move p: GitProvider): Forge needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Random, Child } {
+    fn default_branch() -> str fails { clikit.Fault } { provider_default_branch(p)? }
+    fn find_pr(head: str, label: str) -> Option<PullRequest> fails { clikit.Fault } {
+        let .Some(found) = provider_find_pr(p, head, label)? else { return .None }
+        .Some(PullRequest { number: found.number, url: found.url.clone() })
+    }
+    fn update_pr(number: u64, title: str, body: str) fails { clikit.Fault } { provider_update_pr(p, number, title, body)? }
+    fn ensure_label(name: str, color: str, description: str) fails { clikit.Fault } { provider_ensure_label(p, name, color, description) }
+    fn create_pr(request: PrRequest) -> PullRequest fails { clikit.Fault } {
+        let created = provider_create_pr(p, request)?
+        PullRequest { number: created.number, url: created.url.clone() }
+    }
+}

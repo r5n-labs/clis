@@ -1,0 +1,29 @@
+namespace sisyphus
+
+priv const ENTER: str = clikit.ENTER
+priv const ESCAPE: str = clikit.ESCAPE
+priv const DOWN: str = clikit.DOWN
+priv const CLEAR_LINE: str = clikit.CLEAR_LINE
+
+/// The person types `keys` once `wait` is on the screen.
+priv fn typed(wait: str, keys: str) -> clikit.Move {
+    clikit.typed(wait, keys)
+}
+
+/// Runs the built executable with `args` in `cwd` on a wide terminal under the `Child`
+/// environment, where a person makes `moves`.
+priv fn at_terminal(cwd: str, args: [str], moves: [clikit.Move]) -> clikit.Session needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Stdio, Child } fails { clikit.Fault, std.sys.IoError } {
+    at_seat(clikit.Seat {}, cwd, args, moves)?
+}
+
+/// `at_terminal` on the terminal `seat` describes.
+priv fn at_seat(seat: clikit.Seat, cwd: str, args: [str], moves: [clikit.Move]) -> clikit.Session needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Stdio, Child } fails { clikit.Fault, std.sys.IoError } {
+    let argv: Vec<str> = [sis_bin()?]
+    for a in args { argv.push(a.clone()) }
+    clikit.run_on_terminal(seat, cwd, Child.env(), argv, moves)?
+}
+
+/// Everything in the repository `root` that differs from its last commit, that commit and the tags.
+priv fn changes_in(root: str) -> str needs { std.sys.Fs, std.sys.Process, Child } fails { clikit.Fault } {
+    "${tgit(root, ["rev-parse", "HEAD"])?}\n${tgit(root, ["status", "--porcelain", "-uall"])?}\n${tgit(root, ["tag"])?}"
+}

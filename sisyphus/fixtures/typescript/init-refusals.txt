@@ -1,0 +1,225 @@
+=== sis init --ci everything --json
+exit 2
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "Invalid --ci value \"everything\"",
+    "hint": "Use one of all, create-stone, release",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+=== sis init --ci all --tags --npm --tag x --commitAuthor a --commit-message m --no-push --changelog -s --default -f --root-changelog --create-release --commit-email e --json
+exit 2
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "--ci cannot be combined with --changelog, --commit-author, --commit-email, --commit-message, --create-release, --npm, --push, --root-changelog, --single, --tag, --tags, --force, --default",
+    "hint": "Install the workflows and edit the config in separate runs",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+=== sis init --ci all --force --json
+exit 2
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "--ci cannot be combined with --force",
+    "hint": "Install the workflows and edit the config in separate runs",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+=== sis init --ci everything --default --json
+exit 2
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "--ci cannot be combined with --default",
+    "hint": "Install the workflows and edit the config in separate runs",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+=== sis init --dry-run --json
+exit 2
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "--dry-run requires --ci",
+    "hint": "Pass --ci all|create-stone|release",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+=== sis init --yes --json
+exit 2
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "--yes requires --ci",
+    "hint": "Pass --ci all|create-stone|release",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+=== sis init -dy --default --npm --json
+exit 2
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "--dry-run requires --ci",
+    "hint": "Pass --ci all|create-stone|release",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+=== sis init -d --json
+exit 2
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "--dry-run requires --ci",
+    "hint": "Pass --ci all|create-stone|release",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+=== sis init --default --npm --json
+exit 2
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "--default cannot be combined with setting flags",
+    "hint": "Reset first, then apply the settings",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+=== sis init --default --force --no-single --json
+exit 2
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "--default cannot be combined with setting flags",
+    "hint": "Reset first, then apply the settings",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+=== sis init --tag --no-npm --json
+exit 2
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "--tag needs a value",
+    "hint": "Use --tag=<value>",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+=== sis init --tag= --json
+exit 2
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "--tag needs a value",
+    "hint": "Use --tag=<value>",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+=== sis init --npm --no-npm --json
+exit 2
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "--npm can only be provided once",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+=== sis init --json
+exit 1
+{
+  "error": {
+    "_tag": "ConfigError",
+    "message": "Cannot read config at <dir>/.sisyphus/config.json: single must be a boolean",
+    "hint": "Repair the file and try again",
+    "exitCode": 1,
+    "causes": [
+      "single must be a boolean"
+    ]
+  }
+}
+
+=== sis init --force --npm --json
+exit 1
+{
+  "error": {
+    "_tag": "ConfigError",
+    "message": "Cannot read config at <dir>/.sisyphus/config.json: single must be a boolean",
+    "hint": "Repair the file and try again",
+    "exitCode": 1,
+    "causes": [
+      "single must be a boolean"
+    ]
+  }
+}
+
+=== sis init --default --force --json
+exit 1
+{
+  "error": {
+    "_tag": "ConfigError",
+    "message": "Cannot read config at <dir>/.sisyphus/config.json: single must be a boolean",
+    "hint": "Repair the file and try again",
+    "exitCode": 1,
+    "causes": [
+      "single must be a boolean"
+    ]
+  }
+}
+
+=== sis init --ci all --json
+exit 1
+{
+  "error": {
+    "_tag": "ConfigError",
+    "message": "Cannot read config at <dir>/.sisyphus/config.json: single must be a boolean",
+    "hint": "Repair the file and try again",
+    "exitCode": 1,
+    "causes": [
+      "single must be a boolean"
+    ]
+  }
+}
+
+=== sis init --force --json
+exit 1
+{
+  "error": {
+    "_tag": "ConfigError",
+    "message": "Cannot read config at <dir>/.sisyphus/config.json: JSON Parse error: Unexpected EOF",
+    "hint": "Repair the file and try again",
+    "exitCode": 1,
+    "causes": [
+      "JSON Parse error: Unexpected EOF"
+    ]
+  }
+}
+

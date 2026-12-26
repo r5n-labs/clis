@@ -14,14 +14,68 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { runProcess } from "./test-support";
 
+type Step = {
+  env?: Record<string, string>;
+  name?: string;
+  run?: string;
+  uses?: string;
+  with?: Record<string, string>;
+  "working-directory"?: string;
+};
+type Job = {
+  name?: string;
+  "runs-on"?: string;
+  steps: Step[];
+  strategy?: { "fail-fast"?: boolean; matrix?: Record<string, unknown> };
+  "timeout-minutes"?: number;
+};
+
 const EXECUTABLE_MODE = 0o755;
 const REPOSITORY_ROOT = join(import.meta.dir, "../..");
 const INSTALL_SCRIPT = join(REPOSITORY_ROOT, "tools/github/blood/install.sh");
 const PINNED_TOOLCHAIN = /^ *toolchain: *"(.*)" *$/m;
-const PINNED_VERSION = PINNED_TOOLCHAIN.exec(readFileSync(join(REPOSITORY_ROOT, "workspace.blood"), "utf8"))?.[1];
+const WORKSPACE = readFileSync(join(REPOSITORY_ROOT, "workspace.blood"), "utf8");
+const PINNED_VERSION = PINNED_TOOLCHAIN.exec(WORKSPACE)?.[1];
+const PINNED_ARCHIVE = /^ {2}"([^"]+)"\)$/gm;
+const PINNED_HOSTS = ["Darwin arm64", "Linux x86_64", "Linux aarch64"];
+const LOCKED_REF = /^ *ref: "(.*)"$/gm;
+const QUOTED = /"([^"]+)"/g;
+const MEMBERS = [...(/^ *members: \[(.*)\]$/m.exec(WORKSPACE)?.[1] ?? "").matchAll(QUOTED)].map(
+  (match) => match[1] ?? "",
+);
 const UNPINNED_VERSION = "0.0.1";
 const SHA256_HEX = /[0-9a-f]{64}/;
 const uname = (flag: string) => Bun.spawnSync(["uname", flag]).stdout.toString().trim();
+const readYaml = (path: string) => Bun.YAML.parse(readFileSync(join(REPOSITORY_ROOT, path), "utf8"));
+const ciJobs = (readYaml(".github/workflows/ci.yml") as { jobs: Record<string, Job> }).jobs;
+const bloodAction = readYaml("tools/github/blood/action.yml") as { runs: { steps: Step[] } };
+const ariVerifySteps = ciJobs["ari-verify"]?.steps ?? [];
+const linuxTestSteps = ciJobs["linux-test"]?.steps ?? [];
+const BLOOD_ACTION = "./tools/github/blood";
+const SETUP_ACTION = "./tools/github/setup";
+const FETCH_STEP = "Fetch the Blood dependencies of sisyphus";
+const NPM_STEP = "Install npm 11";
+const BLOOD_RUNNERS = ["macos-15", "ubuntu-24.04", "ubuntu-24.04-arm"];
+const BLOOD_COMMANDS = [
+  "sh clikit/scripts/test.sh",
+  "sh atlas/scripts/test.sh",
+  "sh sisyphus/scripts/test.sh",
+  "sh atlas/scripts/launcher-test.sh",
+  "sh sisyphus/scripts/launcher-test.sh",
+  "sh atlas/scripts/build-release.sh",
+  "sh sisyphus/scripts/build-release.sh",
+  "sh atlas/scripts/pack.sh --binaries",
+  "sh sisyphus/scripts/pack.sh --binaries",
+];
+const bloodJob = ciJobs.blood;
+const bloodSteps = bloodJob?.steps ?? [];
+const EXPRESSION_OPENING = "$" + "{{";
+const expression = (body: string) => `\${{ ${body} }}`;
+function findStep(steps: Step[], name: string): Step {
+  const step = steps.find((candidate) => candidate.name === name);
+  if (step === undefined) throw new Error(`Missing step ${name}`);
+  return step;
+}
 const HOST = `${uname("-s")} ${uname("-m")}`;
 
 let fixture: string;
@@ -95,6 +149,27 @@ async function install(version: string, archive: string) {
 describe("tools/github/blood/install.sh", () => {
   if (PINNED_VERSION === undefined) throw new Error("workspace.blood pins no toolchain");
 
+  test("pins the archives of the workspace's toolchain and of no other release", () => {
+    const pinned = [...readFileSync(INSTALL_SCRIPT, "utf8").matchAll(PINNED_ARCHIVE)].map((match) => match[1]);
+    expect(pinned).toEqual(PINNED_HOSTS.map((host) => `${PINNED_VERSION} ${host}`));
+  });
+
+  test("no workspace member pins a toolchain or locks packages of its own", () => {
+    expect(MEMBERS).toContain("sisyphus");
+    for (const member of MEMBERS) {
+      const manifest = readFileSync(join(REPOSITORY_ROOT, member, "package.blood"), "utf8");
+      expect(manifest, member).not.toMatch(PINNED_TOOLCHAIN);
+      expect(existsSync(join(REPOSITORY_ROOT, member, "package.lock")), member).toBe(false);
+    }
+  });
+
+  test("the workspace locks Blood's own packages at the tag of its toolchain", () => {
+    const lock = readFileSync(join(REPOSITORY_ROOT, "package.lock"), "utf8");
+    const refs = [...lock.matchAll(LOCKED_REF)].map((match) => match[1]);
+    expect(refs.length).toBeGreaterThan(0);
+    expect(new Set(refs)).toEqual(new Set([`refs/tags/v${PINNED_VERSION}`]));
+  });
+
   test("refuses an archive whose SHA-256 is not the committed pin, and extracts nothing", async () => {
     const result = await install(PINNED_VERSION, await fakeArchive(PINNED_VERSION));
 
@@ -142,5 +217,60 @@ describe("tools/github/blood/install.sh", () => {
     expect(result.stderr).toContain(`no pinned Blood archive for ${UNPINNED_VERSION}`);
     expect(result.stderr).toContain("tools/github/blood/install.sh");
     expect(result.calls).toBe("");
+  });
+});
+
+describe("repository Blood job", () => {
+  test("runs on macOS arm64, Linux x64 and Linux arm64, each to the end, within a time limit", () => {
+    expect(bloodJob?.name).toBe(`Blood (${expression("matrix.os")})`);
+    expect(bloodJob?.["runs-on"]).toBe(expression("matrix.os"));
+    expect(bloodJob?.strategy).toEqual({ "fail-fast": false, matrix: { os: BLOOD_RUNNERS } });
+    expect(Number.isInteger(bloodJob?.["timeout-minutes"])).toBe(true);
+  });
+
+  test("installs Blood, fetches its dependencies, checks every member at the root, then tests clikit and the CLIs, builds the release binary and dry-runs the npm packages in order", () => {
+    const install = bloodSteps.findIndex((step) => step.uses === BLOOD_ACTION);
+    const fetch = bloodSteps.findIndex((step) => step.name === FETCH_STEP);
+    const check = bloodSteps.findIndex((step) => step.run?.includes("blood check"));
+    expect(install).toBeGreaterThan(0);
+    expect(fetch).toBeGreaterThan(install);
+    expect(bloodSteps[fetch]).toEqual(findStep(ariVerifySteps, FETCH_STEP));
+    expect(check).toBeGreaterThan(fetch);
+    expect(bloodSteps[check]).not.toHaveProperty("working-directory");
+    expect(bloodSteps[check]?.run?.split("\n").filter(Boolean)).toEqual(["blood check", "blood lint"]);
+    const positions = BLOOD_COMMANDS.map((command) => bloodSteps.findIndex((step) => step.run?.includes(command)));
+    expect(positions.every((position) => position > check)).toBe(true);
+    expect(positions).toEqual([...positions].sort((a, b) => a - b));
+    expect(bloodSteps.at(-1)?.uses?.startsWith("actions/upload-artifact@")).toBe(true);
+  });
+
+  test("gives the sisyphus tests the workspace and the npm that Linux Tests uses", () => {
+    const setup = bloodSteps.findIndex((step) => step.uses === SETUP_ACTION);
+    const npm = bloodSteps.findIndex((step) => step.name === NPM_STEP);
+    const tests = bloodSteps.findIndex((step) => step.run?.includes("sh sisyphus/scripts/test.sh"));
+    expect(setup).toBeGreaterThan(0);
+    expect(npm).toBeGreaterThan(setup);
+    expect(tests).toBeGreaterThan(npm);
+    expect(bloodSteps[npm]).toEqual(findStep(linuxTestSteps, NPM_STEP));
+  });
+});
+
+describe("Blood installation in the blood action", () => {
+  const cache = bloodAction.runs.steps.find((step) => step.uses?.startsWith("actions/cache@"));
+  const install = findStep(bloodAction.runs.steps, "Install Blood");
+
+  test("caches ~/.blood under the pinned version and the runner's platform with the GitHub-owned cache action", () => {
+    const uses = bloodAction.runs.steps.flatMap((step) => (step.uses ? [step.uses.split("@")[0]] : []));
+    expect(uses).toEqual(["actions/cache"]);
+    expect(cache?.with?.path).toBe("~/.blood");
+    for (const part of ["steps.pin.outputs.version", "runner.os", "runner.arch"]) {
+      expect(cache?.with?.key).toContain(expression(part));
+    }
+  });
+
+  test("runs the committed install script with the pinned version passed through env", () => {
+    expect(install?.env?.BLOOD_VERSION).toBe(expression("steps.pin.outputs.version"));
+    expect(install?.run).toBe('sh "$GITHUB_ACTION_PATH/install.sh"');
+    for (const step of bloodAction.runs.steps) expect(step.run ?? "", step.name).not.toContain(EXPRESSION_OPENING);
   });
 });

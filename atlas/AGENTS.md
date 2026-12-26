@@ -13,7 +13,7 @@ Atlas written in Blood: one package, namespace `atlas`, built to one native exec
 | Run one area | `sh scripts/test.sh -k export:` |
 | Syntax and std reference | `blood guide`, `blood guide std`, `blood guide list` |
 
-- Atlas is a member of the repository's Blood workspace, beside the shared `clikit` library ([docs/blood-layout.md](../docs/blood-layout.md)). Blood finds the root `workspace.blood` from any member directory, so `blood check` and `blood lint` here cover every member.
+- Atlas is a member of the repository's Blood workspace, beside the shared `clikit` library ([docs/blood-layout.md](../docs/blood-layout.md)). Blood finds the root `workspace.blood` from any member directory, so `blood check` and `blood lint` here cover every member. Run `blood pkg fetch` once per checkout: atlas has no packages of its own, but every build reads the workspace's `package.lock`.
 - The root `workspace.blood` pins `toolchain: "0.0.23"`; Blood refuses the field in a member's `package.blood`. Install exactly that release, and move the pin, this guide and the archive digests in `tools/github/blood/install.sh` together: CI's `Blood` job (macOS arm64, Linux x64, Linux arm64) and `Ariadne Verify` install Blood through that action.
 - `ffi: Ffi {}` wires std's own extern services (`std.sys.FsSys` and friends). Atlas declares no C symbols of its own.
 - `scripts/test.sh` builds `.build/atlas` and runs `blood test` with `ATLAS_BIN` naming it, passing its arguments on; set `BLOOD` to use another compiler path. Command tests spawn that binary, so always run tests through the script. It names `atlas`, because a bare `blood test` covers the whole workspace; clikit's own tests run with `sh ../clikit/scripts/test.sh`.
@@ -40,7 +40,7 @@ Atlas written in Blood: one package, namespace `atlas`, built to one native exec
 | `src/**/*_tests.blood` | tests, beside what they test; `src/testing/harness_tests.blood` holds atlas's shared helpers and `src/testing/signal_harness_tests.blood` the signal ones |
 | `npm/`, `scripts/`, `docs/release.md` | npm packages and launcher, build, test and pack scripts, how a release works |
 
-The pieces that every Blood CLI shares come from `clikit`: `Fault` and `Outcome` and how both are printed in text and JSON mode, the `Sys` service (working directory, euid, file owner, `fchmod`), the scan for `--json` and retired paths, usage error messages, the help and version documents, and the generic test helpers (`env_with`, `captured`, `spawn`, `doc_of`). Use them qualified, as in `clikit.fault(...)`, and never copy one into atlas.
+The pieces that every Blood CLI shares come from `clikit`: `Fault` and `Outcome` and how both are printed in text and JSON mode, the `Sys` service (working directory, euid, file owner, `fchmod`), the scan for `--json` and retired paths, usage error messages, the option tables (`Info`, `CommandDoc`, `OptionDoc`), the help and version documents, and the generic test helpers (`env_with`, `captured`, `spawn`, `doc_of`). Use them qualified, as in `clikit.fault(...)`, and never copy one into atlas.
 
 Keep every file under 1000 lines. Commands return an `Outcome` or fail with a `Fault` carrying a specific `_tag`; only `exec` turns them into output and an exit code, and `main` returns that code. Messages and hints never include a configured value, a secret, or an operand the user typed, with two deliberate exceptions in `atlas run`: its start failures name the program (the command's first word, as typed), and an unknown option before the command is named when it is spelled like an option (`--watch`), never with a value.
 
@@ -61,9 +61,11 @@ Keep every file under 1000 lines. Commands return an `Outcome` or fail with a `F
 - `CHANGELOG.md` here is sisyphus's changelog for `@r5n/atlas`; the entries up to the 0.8 line describe the TypeScript package that this one replaced.
 - Every commit that touches a file in this directory releases the unit, with the bump that the commit's type gives.
 
+The three scripts below are one-line calls of `tools/blood/`, which every Blood CLI shares; `release.conf` here holds what they need to know about Atlas (its name, its budget and the files its launcher package takes from elsewhere).
+
 | Script | Does |
 | --- | --- |
-| `sh scripts/build-release.sh <out>` | builds the release binary for the host with the pinned Blood (`--release --opt z --lto full`; on Linux x64 with `BLOOD_CPU=generic`, for every x86-64 CPU) and fails above the 1.5 MB budget (1,572,864 bytes) |
+| `sh scripts/build-release.sh <out>` | builds the release binary for the host with the pinned Blood (`--release --opt z --lto full`; on Linux x64 with `BLOOD_CPU=generic`, for every x86-64 CPU) and fails above the `budget` of `release.conf`, 1.5 MB (1,572,864 bytes) |
 | `sh scripts/launcher-test.sh` | tests the launcher in npm, Bun and pnpm-like layouts with linked bins, and its errors for unsupported systems and a missing glibc loader or package |
 | `sh scripts/pack.sh --dry-run` | stages the packages under `.build/npm/` from a host build and lists what `npm pack` would ship |
 | `sh scripts/pack.sh --binaries <dir> [--dry-run]` | the same from `atlas-<platform>` binaries; without `--dry-run` writes tarballs to `.build/npm/tarballs/` and needs all three |

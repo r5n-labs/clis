@@ -1,0 +1,329 @@
+=== sis roll --yes --json --npm --no-push --no-tags --no-create-release --no-changelog
+exit 1
+{
+  "baseCommit": "<hash 1>",
+  "command": "roll",
+  "mode": "release",
+  "operations": {
+    "npmTag": "latest",
+    "providerReleases": false,
+    "pushed": false
+  },
+  "packages": [
+    {
+      "integrity": "<integrity>",
+      "name": "@fixture/atlas-darwin-arm64",
+      "newVersion": "0.9.1",
+      "oldVersion": "0.9.0",
+      "private": false,
+      "published": true,
+      "registry": "http://127.0.0.1:<port>/",
+      "tag": null,
+      "visible": null
+    },
+    {
+      "integrity": "<integrity>",
+      "name": "@fixture/atlas-linux-x64",
+      "newVersion": "0.9.1",
+      "oldVersion": "0.9.0",
+      "private": false,
+      "published": false,
+      "registry": "http://127.0.0.1:<port>/",
+      "tag": null,
+      "visible": null
+    },
+    {
+      "integrity": "<integrity>",
+      "name": "@fixture/atlas",
+      "newVersion": "0.9.1",
+      "oldVersion": "0.9.0",
+      "private": false,
+      "published": false,
+      "registry": "http://127.0.0.1:<port>/",
+      "tag": null,
+      "visible": null
+    },
+    {
+      "integrity": null,
+      "name": "@fixture/private",
+      "newVersion": "1.0.1",
+      "oldVersion": "1.0.0",
+      "private": true,
+      "published": false,
+      "registry": null,
+      "tag": null,
+      "visible": null
+    },
+    {
+      "integrity": "<integrity>",
+      "name": "@fixture/public",
+      "newVersion": "1.0.1",
+      "oldVersion": "1.0.0",
+      "private": false,
+      "published": false,
+      "registry": "http://127.0.0.1:<port>/",
+      "tag": null,
+      "visible": null
+    }
+  ],
+  "published": true,
+  "publishedPackages": [
+    {
+      "name": "@fixture/atlas-darwin-arm64",
+      "version": "0.9.1"
+    }
+  ],
+  "releaseCommit": "<hash 2>",
+  "releaseId": "<hash 3>",
+  "schemaVersion": 1,
+  "status": "failed",
+  "stones": [
+    "0001-release",
+    "0002-atlas"
+  ],
+  "tags": [],
+  "warnings": [],
+  "error": {
+    "_tag": "Exit",
+    "causes": [
+      "Failed to publish @fixture/atlas-linux-x64: npm<output>",
+      "Failed with exit code 1"
+    ],
+    "hint": "Local state preserved; run sis roll --resume to reconcile and continue.",
+    "message": "Release incomplete after npm publication began"
+  }
+}
+
+=== the lane
+chore(release): @fixture/atlas@0.9.1, @fixture/public@1.0.1, @fixture/private@1.0.1
+add the atlas unit
+build nothing
+init
+--
+
+--
+refs/heads/main
+--
+{
+  "name": "@fixture/public",
+  "version": "1.0.1",
+  "license": "MIT",
+  "dependencies": { "left-pad": "catalog:" }
+}
+
+--
+{
+  "name": "@fixture/private",
+  "private": true,
+  "version": "1.0.1",
+  "license": "MIT"
+}
+
+--
+@fixture/atlas-darwin-arm64
+--
+
+--
+{
+  "name": "@fixture/atlas-darwin-arm64",
+  "os": ["darwin"],
+  "version": "0.9.1"
+}
+
+--
+{
+  "name": "@fixture/atlas-linux-x64",
+  "os": ["linux"],
+  "private": false,
+  "version": "0.9.1"
+}
+
+--
+{
+  "name": "@fixture/atlas",
+  "optionalDependencies": {
+    "@fixture/atlas-darwin-arm64": "0.9.1",
+    "@fixture/atlas-linux-x64": "0.9.1"
+  },
+  "version": "0.9.1"
+}
+
+--
+Package {
+    version: "0.9.1"
+}
+
+--
+
+--
+
+--
+builds: root,public
+--
+pack runs: 1
+=== sis roll --resume --json
+exit 0
+{
+  "baseCommit": "<hash 1>",
+  "command": "roll",
+  "mode": "resume",
+  "operations": {
+    "npmTag": "latest",
+    "providerReleases": false,
+    "pushed": false
+  },
+  "packages": [
+    {
+      "integrity": "<integrity>",
+      "name": "@fixture/atlas-darwin-arm64",
+      "newVersion": "0.9.1",
+      "oldVersion": "0.9.0",
+      "private": false,
+      "published": true,
+      "registry": "http://127.0.0.1:<port>/",
+      "tag": null,
+      "visible": null
+    },
+    {
+      "integrity": "<integrity>",
+      "name": "@fixture/atlas-linux-x64",
+      "newVersion": "0.9.1",
+      "oldVersion": "0.9.0",
+      "private": false,
+      "published": true,
+      "registry": "http://127.0.0.1:<port>/",
+      "tag": null,
+      "visible": null
+    },
+    {
+      "integrity": "<integrity>",
+      "name": "@fixture/atlas",
+      "newVersion": "0.9.1",
+      "oldVersion": "0.9.0",
+      "private": false,
+      "published": true,
+      "registry": "http://127.0.0.1:<port>/",
+      "tag": null,
+      "visible": null
+    },
+    {
+      "integrity": null,
+      "name": "@fixture/private",
+      "newVersion": "1.0.1",
+      "oldVersion": "1.0.0",
+      "private": true,
+      "published": false,
+      "registry": null,
+      "tag": null,
+      "visible": null
+    },
+    {
+      "integrity": "<integrity>",
+      "name": "@fixture/public",
+      "newVersion": "1.0.1",
+      "oldVersion": "1.0.0",
+      "private": false,
+      "published": true,
+      "registry": "http://127.0.0.1:<port>/",
+      "tag": null,
+      "visible": null
+    }
+  ],
+  "published": true,
+  "publishedPackages": [
+    {
+      "name": "@fixture/atlas-darwin-arm64",
+      "version": "0.9.1"
+    },
+    {
+      "name": "@fixture/atlas-linux-x64",
+      "version": "0.9.1"
+    },
+    {
+      "name": "@fixture/atlas",
+      "version": "0.9.1"
+    },
+    {
+      "name": "@fixture/public",
+      "version": "1.0.1"
+    }
+  ],
+  "releaseCommit": "<hash 2>",
+  "releaseId": "<hash 3>",
+  "schemaVersion": 1,
+  "status": "completed",
+  "stones": [
+    "0001-release",
+    "0002-atlas"
+  ],
+  "tags": [],
+  "warnings": []
+}
+
+=== the lane
+chore(release): @fixture/atlas@0.9.1, @fixture/public@1.0.1, @fixture/private@1.0.1
+add the atlas unit
+build nothing
+init
+--
+
+--
+refs/heads/main
+--
+{
+  "name": "@fixture/public",
+  "version": "1.0.1",
+  "license": "MIT",
+  "dependencies": { "left-pad": "catalog:" }
+}
+
+--
+{
+  "name": "@fixture/private",
+  "private": true,
+  "version": "1.0.1",
+  "license": "MIT"
+}
+
+--
+@fixture/atlas-darwin-arm64,@fixture/atlas-linux-x64,@fixture/atlas,@fixture/public
+--
+
+--
+{
+  "name": "@fixture/atlas-darwin-arm64",
+  "os": ["darwin"],
+  "version": "0.9.1"
+}
+
+--
+{
+  "name": "@fixture/atlas-linux-x64",
+  "os": ["linux"],
+  "private": false,
+  "version": "0.9.1"
+}
+
+--
+{
+  "name": "@fixture/atlas",
+  "optionalDependencies": {
+    "@fixture/atlas-darwin-arm64": "0.9.1",
+    "@fixture/atlas-linux-x64": "0.9.1"
+  },
+  "version": "0.9.1"
+}
+
+--
+Package {
+    version: "0.9.1"
+}
+
+--
+
+--
+
+--
+builds: root,public
+--
+pack runs: 1

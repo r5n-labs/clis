@@ -1,0 +1,157 @@
+namespace sisyphus
+
+priv fn tag_package(name: str, version: str, private: bool) -> Bumped {
+    Bumped { pkg: Package { name: name.clone(), version: "1.0.0", file: "packages/$name/package.json", private }, bump: .Patch, new_version: version.clone() }
+}
+
+/// What resolving the dist-tag of `packages` gives: the tag or `<message>|<hint>`.
+priv fn npm_tag_outcome(packages: [Bumped], configured: str) -> str {
+    let r = try resolve_release_npm_tag(packages, configured)
+    match r {
+        .Ok(tag) => tag,
+        .Err(f) => "${f.message}|${f.hint}",
+    }
+}
+
+test "npm: accepts named dist-tags and refuses versions, ranges and invalid names" {
+    for tag in ["latest", "next", "beta-1", "release_2026", "v1beta"] {
+        let r = try get_npm_tag(tag)
+        assert r is .Ok(_)
+    }
+    for tag in ["1.2.3", "v1", "v1.2", "v1.2.x", "V1.2.3-rc.1+build", "x", "X", "bad tag", "@beta"] {
+        let r = try get_npm_tag(tag)
+        assert fault_text(fault_of(move r)) == "Exit|Invalid npm dist-tag \"$tag\"|Use a non-semver tag containing only letters, numbers, dots, underscores, or hyphens"
+    }
+    assert get_npm_tag("")? == "latest" && get_npm_tag("  next ")? == "next"
+}
+
+test "npm: derives one dist-tag from the release versions" {
+    assert npm_tag_outcome([tag_package("a", "1.1.0", false)], "latest") == "latest"
+    assert npm_tag_outcome([tag_package("a", "1.1.0-beta.0", false)], "latest") == "beta"
+    assert npm_tag_outcome([tag_package("a", "0.0.0-nightly-20260805120000", false)], "latest") == "nightly"
+    assert npm_tag_outcome([tag_package("a", "1.1.0-rc.0", false), tag_package("b", "2.0.0-rc.3", false)], "latest") == "rc"
+    assert npm_tag_outcome([tag_package("a", "1.1.0", false), tag_package("b", "2.0.0-beta.0", false)], "latest") == "Release mixes npm dist-tags (beta, latest)|Roll stable and prerelease packages separately, or give every prerelease the same tag"
+    assert npm_tag_outcome([tag_package("a", "1.1.0", false), tag_package("b", "2.0.0-beta.0", true)], "latest") == "latest"
+    assert npm_tag_outcome([tag_package("a", "1.1.0-beta.0", true)], "next") == "next"
+    assert npm_tag_outcome([tag_package("a", "1.0.0", false)], "1.0") == "Invalid npm dist-tag \"1.0\"|Use a non-semver tag containing only letters, numbers, dots, underscores, or hyphens"
+}
+
+test "npm: reads the prerelease channel the way npm-tag.ts infers it" {
+    assert npm_tag_outcome([tag_package("a", "1.0.0-next-major.0", false)], "latest") == "next-major"
+    assert npm_tag_outcome([tag_package("a", "1.0.0-next-major.0", false), tag_package("b", "1.0.0-next-minor.0", false)], "latest").starts_with("Release mixes npm dist-tags")
+    let invalid = "|Use a prerelease identifier that is a valid npm dist-tag (e.g. beta, rc)"
+    assert npm_tag_outcome([tag_package("a", "2.0.0-v2.0", false)], "latest") == "Cannot derive an npm dist-tag for a@2.0.0-v2.0$invalid"
+    assert npm_tag_outcome([tag_package("a", "1.0.0-nightly-20260805120000.1", false)], "latest") == "nightly-20260805120000"
+    for version in ["1.0.0-0", "1.0.0-0.beta", "1.0.0--20260805120000"] {
+        assert npm_tag_outcome([tag_package("a", version, false)], "latest") == "Cannot derive an npm dist-tag for a@$version$invalid"
+    }
+    assert npm_tag_outcome([tag_package("a", "not-a-version", false)], "latest") == "Cannot derive an npm dist-tag for a@not-a-version|The version is not valid SemVer; fix it before publishing"
+    assert infer_npm_prerelease_tag("1.0.0-alpha-123.1+build-20260805120000") == .Some("alpha-123")
+    assert infer_npm_prerelease_tag("1.0.0+build").is_none()
+}
+
+test "npm: reads the published version npm 11 and npm 12 report and nothing ambiguous" {
+    let published = "{\"dist\": {\"integrity\": \"sha512-abc\"}, \"name\": \"@fixture/public\", \"version\": \"1.0.1\"}"
+    let one = read_published_package(clikit.doc_of(published)) ?? PublishedPackage { integrity: "", name: "", version: "" }
+    assert one.integrity == "sha512-abc" && one.name == "@fixture/public" && one.version == "1.0.1"
+    assert read_published_package(clikit.doc_of("[$published]")).is_some()
+    assert read_published_package(clikit.doc_of("[$published, $published]")).is_none()
+    assert read_published_package(clikit.doc_of("[]")).is_none()
+    assert read_published_package(clikit.doc_of("null")).is_none()
+    assert read_published_package(clikit.doc_of("{\"name\": \"@fixture/public\", \"version\": \"1.0.1\"}")).is_none()
+    assert read_published_package(clikit.doc_of("{\"dist\": {\"integrity\": 1}, \"name\": \"@fixture/public\", \"version\": \"1.0.1\"}")).is_none()
+    assert scope_registry_args("@fixture/public", "https://r.example/") == ["--@fixture:registry=https://r.example/"]
+    assert scope_registry_args("plain", "https://r.example/").is_empty()
+}
+
+/// The environment of `npm_test_env` without `NPM_CONFIG_REGISTRY`, or with it set to `registry`.
+priv fn registry_env(home: str, registry: Option<str>) -> Vec<str> needs { std.sys.Process, std.sys.Env } fails { clikit.Fault } {
+    let out: Vec<str> = []
+    for v in npm_test_env(home, registry ?? "")? {
+        if v.starts_with("NPM_CONFIG_REGISTRY=") && registry.is_none() { continue }
+        out.push(v.clone())
+    }
+    out
+}
+
+/// What resolving the registry of `pkg` gives: the URL or `<_tag>|<message>|<hint>`.
+priv fn registry_resolution(root: str, pkg: Package) -> str needs { std.sys.Process, std.sys.Fs, std.sys.Env, Child } {
+    let r = try resolve_npm_registry(root, pkg)
+    match r {
+        .Ok(url) => url,
+        .Err(f) => fault_text(f),
+    }
+}
+
+@timeout(ms: 600000)
+test "npm: resolves the registry from the scope, publishConfig, the environment and npm's config" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("sis-npm-registry")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let root = t.path()
+        let home = std.path.join(root, "home")
+        std.sys.Fs.make_dir_all(home)?
+        let scoped = npm_pkg("@fixture/public", "packages/public")
+        let plain = npm_pkg("plain", "packages/plain")
+        let _ = npm_package(root, "packages/public", "{\"name\": \"@fixture/public\"}")?
+        let _ = npm_package(root, "packages/plain", "{\"name\": \"plain\"}")?
+        put("$home/.npmrc", "@fixture:registry=https://Scoped.Example:443/npm\nregistry=https://user.example\n")?
+        provide { Child.Fixed(registry_env(home, .Some("https://env.example"))?) } {
+            assert registry_resolution(root, scoped) == "https://scoped.example/npm"
+            assert registry_resolution(root, plain) == "https://env.example/"
+        }
+        provide { Child.Fixed(registry_env(home, .None)?) } {
+            assert registry_resolution(root, plain) == "https://user.example/"
+        }
+        put("$home/.npmrc", "@fixture:registry=ftp://scoped.example/\n")?
+        provide { Child.Fixed(registry_env(home, .Some("https://env.example"))?) } {
+            assert registry_resolution(root, scoped) == "Exit|Invalid @fixture:registry for @fixture/public|Registry must be a credential-free HTTP or HTTPS URL"
+            put("$home/.npmrc", "@fixture:registry=https://user:pw@scoped.example/\n")?
+            let protected = registry_resolution(root, scoped)
+            assert protected == "https://env.example/" || protected.starts_with("Exit|Invalid @fixture:registry for @fixture/public|")
+        }
+        put("$home/.npmrc", "")?
+        provide { Child.Fixed(registry_env(home, .Some("https://env.example"))?) } {
+            assert registry_resolution(root, scoped) == "https://env.example/"
+            let _ = npm_package(root, "packages/plain", "{\"name\": \"plain\", \"publishConfig\": {\"registry\": \"https://pc.example/r\"}}")?
+            assert registry_resolution(root, plain) == "https://pc.example/r"
+            let _ = npm_package(root, "packages/plain", "{\"name\": \"plain\", \"publishConfig\": \"x\"}")?
+            assert registry_resolution(root, plain) == "Exit|Invalid publishConfig in plain|publishConfig must be an object"
+            let _ = npm_package(root, "packages/plain", "{\"name\": \"plain\", \"publishConfig\": {\"registry\": 5}}")?
+            assert registry_resolution(root, plain) == "Exit|Invalid publishConfig.registry in plain|Registry must be an HTTP or HTTPS URL"
+            let _ = npm_package(root, "packages/plain", "{\"name\": \"plain\", \"publishConfig\": {\"registry\": \"ftp://pc.example/\"}}")?
+            assert registry_resolution(root, plain) == "Exit|Invalid publishConfig.registry in plain|Registry must be a credential-free HTTP or HTTPS URL"
+            let _ = npm_package(root, "packages/plain", "{\"name\": \"plain\"}")?
+        }
+        provide { Child.Fixed(registry_env(home, .Some("https://user:pw@env.example/"))?) } {
+            assert registry_resolution(root, plain) == "Exit|Cannot resolve a credential-free npm registry for plain|Configure registry or @scope:registry as an HTTP or HTTPS URL without embedded credentials"
+        }
+        provide { Child.Fixed(registry_env(home, .None)?) } {
+            std.sys.Fs.remove("$root/packages/plain/package.json")?
+            put("$home/.npmrc", "registry=https://user.example\n")?
+            assert registry_resolution(root, plain) == "Error|Failed to read plain: ENOENT: no such file or directory, open 'packages/plain/package.json'|"
+        }
+    }
+}
+
+test "npm: reads which packages are publishable from their manifests" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("sis-npm-publishable")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let root = t.path()
+        let _ = npm_package(root, "a", "{\"name\": \"a\"}")?
+        let _ = npm_package(root, "b", "{\"name\": \"b\", \"private\": true}")?
+        let _ = npm_package(root, "c", "{\"name\": \"c\", \"private\": false}")?
+        let kept = publishable_packages(root, [npm_pkg("a", "a"), npm_pkg("b", "b"), npm_pkg("c", "c")])?
+        assert kept.len() == 2 && kept[0].name == "a" && kept[1].name == "c"
+        let _ = npm_package(root, "d", "{\"name\": \"d\", \"private\": \"yes\"}")?
+        let refused = try publishable_packages(root, [npm_pkg("d", "d")])
+        assert fault_of(move refused).message == "Failed to validate d manifest: \"private\" must be a boolean"
+        let _ = npm_package(root, "e", "[1]")?
+        let shape = try publishable_packages(root, [npm_pkg("e", "e")])
+        assert fault_of(move shape).message == "Invalid e manifest object"
+        let _ = npm_package(root, "f", "{")?
+        let parse = try publishable_packages(root, [npm_pkg("f", "f")])
+        assert fault_of(move parse).message == "Failed to parse f: not valid JSON"
+    }
+}

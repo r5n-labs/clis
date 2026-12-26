@@ -1,0 +1,82 @@
+=== the body of the release pull request
+## Release plan
+
+| Package | Version | Bump | Why |
+| --- | --- | --- | --- |
+| `@app/core` | 1.0.0 → 2.0.0 | major | 3 changes, 1 breaking |
+| `@app/cli` | 1.0.0 → 1.0.1 | patch | 2 changes |
+| `@app/web` | 3.0.0 → 3.0.1 | patch | 2 changes |
+| `@app/docs` | 0.0.1 → 0.0.2 | none | 1 change |
+| `@app/tools` (private) | 0.1.0 → 0.1.1 | dependency | updated @app/cli |
+
+## Unpublished release carried forward
+
+`0123456` merged release `2026-07-21T12-34-56-789Z` (`@app/core@1.0.0`), which can never be published: publish-only refuses it with `ReleaseSourceChanged`.
+Those versions stay unpublished, and their changes are released here under the new versions.
+
+## Breaking changes
+
+- core: move the config — `aaaaaaa`
+  - the config file moved to a new folder.
+
+## Features
+
+- add retries ✨ [core, cli, web +1] — `bbbbbbb`
+
+## Bug fixes
+
+- core: close the socket — `ccccccc`
+
+## Performance
+
+- faster [web] — `ddddddd`
+
+## Other changes
+
+- Tidy the readme [cli]
+
+## When this merges
+
+The merge starts the release workflow. It does not add commits to the base branch.
+
+Prepared from `main` at `fedcba9`. Merge it only while that is still the tip of `main`: a release merged after the base moved cannot be published, and the next `sis roll --pr` carries it into a new release PR.
+
+- Every released package is tagged at the merge commit as `name@version`.
+- Public packages are built, packed and published to npm in dependency order; private packages are tagged but never published.
+
+<details>
+<summary>Stones (3)</summary>
+
+- `0001-aaaaaaaa`: Breaking changes
+- `0002-bbbbbbbb`: Bug fixes
+- `0003-cccccccc`: Tidy the readme
+
+</details>
+
+---
+*This PR was automatically created by [Sisyphus](https://github.com/r5n-labs/clis).*
+*Merging this PR will trigger the release workflow.*
+=== the message of the release commit
+chore(release): @app/core@2.0.0, @app/cli@1.0.1, @app/web@3.0.1 +2 more
+
+- @app/core@2.0.0
+- @app/cli@1.0.1
+- @app/web@3.0.1
+- @app/docs@0.0.2
+- @app/tools@0.1.1
+
+Breaking changes
+- core: move the config
+  the config file moved to a new folder.
+
+Features
+- add retries ✨ [core, cli, web +1]
+
+Bug fixes
+- core: close the socket
+
+Performance
+- faster [web]
+
+Other changes
+- Tidy the readme [cli]

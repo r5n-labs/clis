@@ -1,0 +1,102 @@
+=== sis init --ci create-stone --json
+exit 0
+{
+  "dryRun": false,
+  "files": [
+    {
+      "content": "<workflow 249a3c2060bae868>",
+      "path": ".gitlab-ci-sisyphus.yml",
+      "exists": false
+    }
+  ],
+  "nextSteps": [
+    "Add the include and the sisyphus stage to your .gitlab-ci.yml (append sisyphus to an existing stages list):\nstages:\n  - build\n  - test\n  - deploy\n  - sisyphus\n\ninclude:\n  - local: '.gitlab-ci-sisyphus.yml'",
+    "Add a GITLAB_TOKEN CI/CD variable (Personal Access Token with api + write_repository scopes); it is required for creating release merge requests. Settings → CI/CD → Variables",
+    "Commit and push these files to enable the workflows."
+  ],
+  "provider": "gitlab",
+  "sisyphusVersion": "<version>"
+}
+
+=== the workflow files
+85132a8e7c5485e6221ae610cfdc9f64c248645bf5f30a41269c24cef6f2b88f  .gitlab-ci-sisyphus.yml
+=== sis init --ci release --yes --json
+exit 0
+{
+  "dryRun": false,
+  "files": [
+    {
+      "content": "<workflow 23127c6a35452064>",
+      "path": ".gitlab-ci-sisyphus.yml",
+      "exists": true
+    }
+  ],
+  "nextSteps": [
+    "Add the include and the sisyphus stage to your .gitlab-ci.yml (append sisyphus to an existing stages list):\nstages:\n  - build\n  - test\n  - deploy\n  - sisyphus\n\ninclude:\n  - local: '.gitlab-ci-sisyphus.yml'",
+    "Add a GITLAB_TOKEN CI/CD variable (Personal Access Token with api + write_repository scopes); it is required for creating release merge requests. Settings → CI/CD → Variables",
+    "Commit and push these files to enable the workflows."
+  ],
+  "provider": "gitlab",
+  "sisyphusVersion": "<version>"
+}
+
+=== the workflow files
+8cb9af726445f6e37ba3fe99658c10b29c4728dd22406c23d8af6a304e7cba10  .gitlab-ci-sisyphus.yml
+=== sis init --ci create-stone --json
+exit 1
+{
+  "error": {
+    "_tag": "WorkflowsExist",
+    "message": "Workflows already exist: .gitlab-ci-sisyphus.yml",
+    "hint": "Use --yes to overwrite existing workflows, or --dry-run to preview them",
+    "exitCode": 1,
+    "causes": []
+  }
+}
+
+=== the workflow files
+8cb9af726445f6e37ba3fe99658c10b29c4728dd22406c23d8af6a304e7cba10  .gitlab-ci-sisyphus.yml
+=== sis init --ci create-stone --yes --json
+exit 0
+{
+  "dryRun": false,
+  "files": [
+    {
+      "content": "<workflow 23127c6a35452064>",
+      "path": ".gitlab-ci-sisyphus.yml",
+      "exists": true
+    }
+  ],
+  "nextSteps": [
+    "Add the include and the sisyphus stage to your .gitlab-ci.yml (append sisyphus to an existing stages list):\nstages:\n  - build\n  - test\n  - deploy\n  - sisyphus\n\ninclude:\n  - local: '.gitlab-ci-sisyphus.yml'",
+    "Add a GITLAB_TOKEN CI/CD variable (Personal Access Token with api + write_repository scopes); it is required for creating release merge requests. Settings → CI/CD → Variables",
+    "Commit and push these files to enable the workflows."
+  ],
+  "provider": "gitlab",
+  "sisyphusVersion": "<version>"
+}
+
+=== the workflow files
+8cb9af726445f6e37ba3fe99658c10b29c4728dd22406c23d8af6a304e7cba10  .gitlab-ci-sisyphus.yml
+=== sis init --ci all --yes --json
+exit 0
+{
+  "dryRun": false,
+  "files": [
+    {
+      "content": "<workflow 23127c6a35452064>",
+      "path": ".gitlab-ci-sisyphus.yml",
+      "exists": true
+    }
+  ],
+  "nextSteps": [
+    "Add the include and the sisyphus stage to your .gitlab-ci.yml (append sisyphus to an existing stages list):\nstages:\n  - build\n  - test\n  - deploy\n  - sisyphus\n\ninclude:\n  - local: '.gitlab-ci-sisyphus.yml'",
+    "Add a GITLAB_TOKEN CI/CD variable (Personal Access Token with api + write_repository scopes); it is required for creating release merge requests. Settings → CI/CD → Variables",
+    "Commit and push these files to enable the workflows."
+  ],
+  "provider": "gitlab",
+  "sisyphusVersion": "<version>"
+}
+
+=== the workflow files
+8cb9af726445f6e37ba3fe99658c10b29c4728dd22406c23d8af6a304e7cba10  .gitlab-ci-sisyphus.yml

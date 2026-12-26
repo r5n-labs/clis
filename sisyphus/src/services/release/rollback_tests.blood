@@ -1,0 +1,158 @@
+namespace sisyphus
+
+priv const ROLLBACK_LOCK_PREFIX: str = ".write.lock"
+
+/// The local steps of a release through the session: versions, changelogs, commit and tags.
+priv fn local_release_run(mut s: ReleaseSession) needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Random, std.sys.Clock, Child } fails { clikit.Fault } {
+    let stones = release_stones()
+    update_package_versions(mut s, release_packages())?
+    generate_release_changelogs(mut s, stones, release_packages())?
+    create_session_commit(mut s, stones[0].clone(), release_packages(), stones)?
+    create_session_tags(mut s, release_packages())?
+}
+
+/// What `rollback_release` did: `rolled back`, `kept`, or `<tag>: <message> | <hint>`.
+priv fn rollback_outcome(mut s: ReleaseSession) -> str needs { std.sys.Fs, std.sys.Process, std.sys.Random, std.sys.Clock, Child } {
+    try { if rollback_release(mut s, true)? { "rolled back" } else { "kept" } } catch {
+        clikit.Fault { tag, message, hint, .. } => "$tag: $message | $hint",
+        LedgerConflict { message } => "conflict: $message",
+    }
+}
+
+/// The release tags in `root`, one per line.
+priv fn tag_list(root: str) -> str needs { std.sys.Fs, std.sys.Process, Child } fails { clikit.Fault } {
+    tgit(root, ["tag", "--list"])?
+}
+
+/// A session with a ledger whose local release is committed, tagged and finalised.
+priv fn ledger_release_run(root: str, own: OwnProcess) -> ReleaseSession needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Random, std.sys.Clock, Child } fails { clikit.Fault } {
+    let s = publish_session(root, ReleaseOptions { changelog: true, npm: true }, BuildConfig {}, own)
+    initialize_step(mut s, false)?
+    local_release_run(mut s)?
+    finalize_step(mut s, release_packages())?
+    s
+}
+
+/// Removes every ledger lock file planted in the release directory of `l`.
+priv fn clear_ledger_locks(l: Ledger) needs { std.sys.Fs } fails { std.sys.IoError } {
+    for e in entries_in(l.paths.release_dir) {
+        if e.starts_with(ROLLBACK_LOCK_PREFIX) { std.sys.Fs.remove(std.path.join(l.paths.release_dir, e))? }
+    }
+}
+
+@timeout(ms: 600000)
+test "resume: rolls a local release back to its base, with and without a ledger" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("sis-rollback")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        provide { Child.Fixed(npm_publish_env(t.path(), UNUSED_REGISTRY)?) } {
+            let root = publish_workspace(t.path())?
+            let own = own_process()?
+            let base = tgit(root, ["rev-parse", "HEAD"])?
+            let manifest = std.path.join(root, "$PUBLIC_DIR/package.json")
+            let original = file_text(manifest)
+            let s = publish_session(root, ReleaseOptions { changelog: true }, BuildConfig {}, own)
+            local_release_run(mut s)?
+            assert tgit(root, ["rev-parse", "HEAD"])? != base
+            assert tag_list(root)? == "$PRIVATE_PKG@1.0.1\n$PUBLIC_PKG@1.0.1"
+            assert !s.changelog_originals.is_empty() && s.manifest_originals.len() == 2
+            assert rollback_outcome(mut s) == "rolled back"
+            assert tgit(root, ["rev-parse", "HEAD"])? == base
+            assert tgit(root, ["status", "--porcelain", "--untracked-files=all"])? == ""
+            assert tag_list(root)? == "" && file_text(manifest) == original
+            assert !s.local.commit_created && s.local.created_tags.is_empty() && s.manifest_originals.is_empty()
+            let l = ledger_release_run(root, own)?
+            assert l.ledger.value.tags_ready
+            assert rollback_outcome(mut l) == "rolled back"
+            assert tgit(root, ["rev-parse", "HEAD"])? == base
+            assert tgit(root, ["status", "--porcelain", "--untracked-files=all"])? == ""
+            assert tag_list(root)? == ""
+            assert load_active_ledger(root, own, false)?.is_none() && !l.has_ledger
+        }
+    }
+}
+
+@timeout(ms: 600000)
+test "resume: refuses a rollback it cannot prove, keeping files, tags and the ledger" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("sis-rollback-refused")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        provide { Child.Fixed(npm_publish_env(t.path(), UNUSED_REGISTRY)?) } {
+            let root = publish_workspace(t.path())?
+            let own = own_process()?
+            let base = tgit(root, ["rev-parse", "HEAD"])?
+            let s = ledger_release_run(root, own)?
+            let release = tgit(root, ["rev-parse", "HEAD"])?
+            let id = s.ledger.value.id.clone()
+            let kept = "Local release state and the recovery ledger were preserved"
+            s.local.rollback_blocked = .Some("release-owned files changed while commit hooks ran")
+            assert rollback_outcome(mut s) == "Exit: Cannot roll back release because release-owned files changed while commit hooks ran | $kept"
+            s.local.rollback_blocked = .None
+            let created = s.local.created_commit.clone()
+            s.local.created_commit = .None
+            assert rollback_outcome(mut s) == "Exit: Cannot identify the release commit for rollback | $kept"
+            s.local.created_commit = created
+            let manifest = std.path.join(root, "$PUBLIC_DIR/package.json")
+            put(manifest, file_text(manifest).replace("\"license\": \"MIT\"", "\"license\": \"ISC\""))?
+            assert rollback_outcome(mut s) == "Exit: Cannot roll back release because release-owned files changed after commit creation | $kept"
+            let _ = tgit(root, ["checkout", "-q", "--", "$PUBLIC_DIR/package.json"])?
+            let _ = tgit(root, ["tag", "-f", "$PUBLIC_PKG@1.0.1", base.clone()])?
+            assert rollback_outcome(mut s) == "Exit: Cannot roll back release because tag $PUBLIC_PKG@1.0.1 changed after creation | $kept"
+            let _ = tgit(root, ["tag", "-f", "$PUBLIC_PKG@1.0.1", release.clone()])?
+            let _ = tgit(root, ["commit", "-q", "--allow-empty", "--no-verify", "-m", "later"])?
+            assert rollback_outcome(mut s) == "Exit: Cannot roll back release commit because HEAD changed from $release | $kept"
+            let _ = tgit(root, ["reset", "-q", "--soft", release.clone()])?
+            s.irreversible = .Some("remote push")
+            assert rollback_outcome(mut s) == "kept"
+            s.irreversible = .None
+            let other = active_ledger(root, own, false)?
+            claim(mut other) catch {
+                LedgerConflict { message } => fail no_conflict(LedgerConflict { message }),
+                _ => ?,
+            }
+            let changed = "$RELEASE_LEDGER_CHANGED: Cannot roll back release $id: another process changed its recovery ledger | $kept"
+            assert rollback_outcome(mut s) == changed
+            s.ledger = active_ledger(root, own, false)?
+            let started: str = own.started_at ?? ""
+            plant_lock(ledger_lock_path(s.ledger), metadata_of(own.pid, own.hostname, started))?
+            assert rollback_outcome(mut s) == changed
+            assert tgit(root, ["rev-parse", "HEAD"])? == release
+            assert tag_list(root)? == "$PRIVATE_PKG@1.0.1\n$PUBLIC_PKG@1.0.1"
+            assert load_active_ledger(root, own, false)?.is_some()
+            assert file_text(manifest).contains("\"version\": \"1.0.1\"")
+            clear_ledger_locks(s.ledger)?
+            assert rollback_outcome(mut s) == "rolled back"
+            assert tgit(root, ["rev-parse", "HEAD"])? == base && tag_list(root)? == ""
+        }
+    }
+}
+
+@timeout(ms: 600000)
+test "resume: keeps the session's ledger handle current through a failed commit" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("sis-rollback-hook")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        provide { Child.Fixed(npm_publish_env(t.path(), UNUSED_REGISTRY)?) } {
+            let root = publish_workspace(t.path())?
+            let own = own_process()?
+            let base = tgit(root, ["rev-parse", "HEAD"])?
+            let _ = tgit(root, ["config", "core.hooksPath", "$root/.git/no-hooks"])?
+            install_hook(root, "pre-commit", "exit 1")?
+            let s = publish_session(root, ReleaseOptions { changelog: true, npm: true }, BuildConfig {}, own)
+            initialize_step(mut s, false)?
+            let stones = release_stones()
+            update_package_versions(mut s, release_packages())?
+            generate_release_changelogs(mut s, stones, release_packages())?
+            let r = try create_session_commit(mut s, stones[0].clone(), release_packages(), stones)
+            assert step_outcome(r) == "Failed to create commit: Failed with exit code 1 | "
+            let stored = active_ledger(root, own, false)?.value
+            assert s.ledger.value.expected_release_tree.is_some()
+            assert s.ledger.value.updated_at == stored.updated_at
+            assert s.ledger.value.expected_release_tree == stored.expected_release_tree
+            assert rollback_outcome(mut s) == "rolled back"
+            assert tgit(root, ["rev-parse", "HEAD"])? == base
+            assert tgit(root, ["status", "--porcelain", "--untracked-files=all"])? == ""
+            assert load_active_ledger(root, own, false)?.is_none()
+        }
+    }
+}

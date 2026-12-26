@@ -1,0 +1,90 @@
+namespace sisyphus
+
+priv const FORM_CONFIG: str = "{\"commit\":{\"author\":\"me\",\"email\":\"me@example.com\",\"message\":\"chore: x\"},\"release\":{\"npm\":true,\"tags\":true},\"tag\":\"beta\"}\n"
+
+/// The settings a config file holds, without the schema and the recorded baseline.
+priv fn form_result(root: str) -> str needs { std.sys.Fs } {
+    without_keys(clikit.doc_of(file_text("$root/.sisyphus/config.json")), ["$$schema", "lastStone"])
+}
+
+@timeout(ms: 600000)
+test "terminal: init asks for every setting and saves the answers" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("sis-terminal-init")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        provide { Child.Fixed(cli_env(t.path())) } {
+            let root = "${t.path()}/repo"
+            cli_repo(root, "")?
+            let s = at_terminal(root, ["init"], [
+                typed("? Generate changelog for release?", ENTER),
+                typed("? Configure commit for release? Default commit message is `release: <packageName@version>`", "y"),
+                typed("? Commit author", "${CLEAR_LINE}bot$ENTER"),
+                typed("? Commit author email", ENTER),
+                typed("? Commit message", "$CLEAR_LINE$ENTER"),
+                typed("? Create a release on git provider when releasing packages?", "y"),
+                typed("? Publish packages to NPM when releasing packages?", "y"),
+                typed("? Should `roll` command push commits and tags to remote?", "y"),
+                typed("? Generate combined changelog for monorepo?", "y"),
+                typed("? Setup Sisyphus for only root package?", ENTER),
+                typed("? Tag used when versioning packages. Leave `latest` if you are not sure.", "${CLEAR_LINE}next$ENTER"),
+                typed("? Create tags for the release?", "y"),
+                typed("and following the prompts.", ""),
+            ])?
+            assert s.code == 0 && s.restored
+            assert form_result(root) == "{\"changelog\":{\"root\":true},\"commit\":{\"author\":\"bot\",\"message\":\"\"},\"release\":{\"createRelease\":true,\"npm\":true,\"push\":true,\"tags\":true},\"tag\":\"next\"}"
+        }
+    }
+}
+
+@timeout(ms: 600000)
+test "terminal: init edits an existing config, asks no follow-up question for what is off, and a cancel saves nothing" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("sis-terminal-init-edit")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        provide { Child.Fixed(cli_env(t.path())) } {
+            let root = "${t.path()}/repo"
+            cli_repo(root, FORM_CONFIG)?
+            let before = changes_in(root)?
+            let cancelled = at_terminal(root, ["init"], [typed("? Generate changelog", "n"), typed("? Configure commit", ESCAPE)])?
+            assert cancelled.code == 0 && cancelled.restored
+            assert !cancelled.screen.contains("error:")
+            assert changes_in(root)? == before
+            let s = at_terminal(root, ["init"], [
+                typed("? Generate changelog", "n"),
+                typed("? Configure commit", "n"),
+                typed("? Create a release", ENTER),
+                typed("? Publish packages", "n"),
+                typed("? Should `roll`", ENTER),
+                typed("? Setup Sisyphus", ENTER),
+                typed("? Tag used", ENTER),
+                typed("? Create tags", ENTER),
+            ])?
+            assert s.code == 0 && s.restored
+            assert !s.screen.contains("Generate combined changelog") && !s.screen.contains("? Commit author")
+            assert form_result(root) == "{\"commit\":{\"author\":\"me\",\"email\":\"me@example.com\",\"message\":\"chore: x\"},\"release\":{\"npm\":false,\"tags\":true,\"createRelease\":false,\"push\":false},\"tag\":\"beta\",\"changelog\":{\"generate\":false},\"single\":false}"
+        }
+    }
+}
+
+@timeout(ms: 600000)
+test "terminal: init --ci overwrites existing workflows only after a yes" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("sis-terminal-init-ci")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        provide { Child.Fixed(cli_env(t.path())) } {
+            let root = "${t.path()}/repo"
+            cli_repo(root, "{}\n")?
+            let _ = tgit(root, ["remote", "add", "origin", "https://github.com/acme/tools.git"])?
+            let workflow = "$root/.github/workflows/sis-release.yml"
+            put(workflow, "old\n")?
+            for keys in [ENTER, "n", ESCAPE] {
+                let kept = at_terminal(root, ["init", "--ci", "release"], [typed("The following files already exist:", ""), typed("  .github/workflows/sis-release.yml", ""), typed("? Overwrite existing files?", keys)])?
+                assert kept.code == 0 && kept.restored
+                assert file_text(workflow) == "old\n"
+            }
+            let written = at_terminal(root, ["init", "--ci", "release"], [typed("? Overwrite existing files?", "y"), typed("CI workflows created", "")])?
+            assert written.code == 0 && written.restored
+            assert file_text(workflow).contains("name: Release")
+        }
+    }
+}

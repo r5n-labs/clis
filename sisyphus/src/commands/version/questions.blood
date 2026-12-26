@@ -1,0 +1,51 @@
+namespace sisyphus
+
+/// The packages of `w` the person picks for a major, a minor and a patch bump in turn. A package
+/// picked once is not offered again.
+priv fn ask_packages(w: Workspace, tag: Option<str>) -> PackageSelection needs { std.sys.Clock, clikit.Console } fails { clikit.Fault } {
+    let selection = PackageSelection {}
+    let left: Vec<str> = w.names.clone()
+    let bumps: Vec<Bump> = [.Major, .Minor, .Patch]
+    for bump in bumps {
+        if left.is_empty() { break }
+        let choices: Vec<clikit.Choice> = []
+        for name in left { choices.push(clikit.Choice { label: package_label(w, name, bump, tag) }) }
+        let picked = clikit.ask_many(clikit.SelectMany { message: "Select packages for ${bump_name(bump)} bump", choices })?
+        let chosen: Vec<str> = []
+        let rest: Vec<str> = []
+        for i in 0..left.len() {
+            if picked.contains(i) { chosen.push(left[i].clone()) } else { rest.push(left[i].clone()) }
+        }
+        left = rest
+        match bump {
+            .Major => selection.major = chosen,
+            .Minor => selection.minor = chosen,
+            _ => selection.patch = chosen,
+        }
+    }
+    if left.len() == w.names.len() { fail clikit.fault(EXIT_TAG, "No packages selected", "") }
+    selection
+}
+
+/// `name` with the version `bump` moves it to, or `name` alone when that cannot be computed.
+priv fn package_label(w: Workspace, name: str, bump: Bump, tag: Option<str>) -> str needs { std.sys.Clock } {
+    let .Some(p) = find_package(w, name) else { return name.clone() }
+    format_label(p.name, p.version, bump, tag, .None) ?? name.clone()
+}
+
+priv fn ask_version_message() -> str needs { clikit.Console } fails { clikit.Fault } {
+    js_trim(clikit.ask_text(clikit.Text { message: "Stone message (used as commit message)", placeholder: "feat: add new feature", needed: "Message is required" })?)
+}
+
+priv fn ask_description() -> Option<str> needs { clikit.Console } fails { clikit.Fault } {
+    let text = js_trim(clikit.ask_text(clikit.Text { message: "Description (optional, press enter to skip)", placeholder: "Additional details about this change..." })?)
+    if text.is_empty() { .None } else { .Some(text) }
+}
+
+/// Whether the previewed stone may be written: with `yes`, without a person to ask, or when the
+/// person agrees.
+priv fn may_create_stone(yes: bool, interactive: bool, mut log: Vec<str>) -> bool needs { std.sys.Stdio, clikit.Console } fails { clikit.Fault } {
+    if yes || !interactive { return true }
+    show_log(mut log)
+    clikit.ask_confirm(clikit.Confirm { message: "Create this stone?" })?
+}

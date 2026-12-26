@@ -1,0 +1,135 @@
+namespace clikit
+
+priv const CTRL_A: u8 = 1
+priv const CTRL_C: u8 = 3
+priv const CTRL_D: u8 = 4
+priv const CTRL_E: u8 = 5
+priv const CTRL_H: u8 = 8
+priv const LINE_FEED: u8 = 10
+priv const CARRIAGE_RETURN: u8 = 13
+priv const CTRL_U: u8 = 21
+priv const CTRL_W: u8 = 23
+priv const CSI_FINAL_FIRST: u8 = 64
+priv const CSI_FINAL_LAST: u8 = 126
+/// Where the final byte of `ESC [ <digit> ~` stands.
+priv const TILDE_AT: u64 = 3
+priv const UTF8_LEAD: u8 = 192
+priv const UTF8_LEAD_THREE: u8 = 224
+priv const UTF8_LEAD_FOUR: u8 = 240
+
+/// One key press as a question reads it. `Interrupt` is Ctrl-C and `End` Ctrl-D: raw mode hands
+/// both over as plain bytes.
+@derive(std.Eq, std.Show)
+priv enum Key {
+    Typed { text: str },
+    Enter,
+    Escape,
+    Interrupt,
+    End,
+    Up,
+    Down,
+    Left,
+    Right,
+    LineStart,
+    LineEnd,
+    Backspace,
+    Delete,
+    ClearLine,
+    ClearWord,
+}
+
+/// What stands at the front of the typed bytes: a key or nothing known, `length` bytes long, or a
+/// sequence whose end has not arrived.
+priv enum Front {
+    Whole { key: Option<Key>, length: u64 },
+    Partial,
+}
+
+/// Takes every whole key from the front of `typed`. An escape sequence or a character cut short
+/// stays there for the next read, unless `settled` says nothing more is coming: then a lone ESC
+/// is the Esc key and any other fragment is dropped.
+priv fn take_keys(mut typed: Vec<u8>, settled: bool) -> Vec<Key> {
+    let keys: Vec<Key> = []
+    let at: u64 = 0
+    while at < typed.len() {
+        match front_key(typed.view_range(at, typed.len())) {
+            .Whole { key, length } => {
+                if key is .Some(k) { keys.push(k) }
+                at += length
+            },
+            .Partial => {
+                if !settled { break }
+                if typed[at] == ESCAPE_BYTE && at + 1 == typed.len() { keys.push(.Escape) }
+                at = typed.len()
+            },
+        }
+    }
+    typed.consume(at)
+    keys
+}
+
+priv fn front_key(bytes: [u8]) -> Front {
+    let b = bytes[0]
+    if b == ESCAPE_BYTE { return front_escape(bytes) }
+    if b >= C1_FIRST_BYTE { return front_wide(bytes) }
+    let key: Option<Key> = match b {
+        CTRL_A => .Some(.LineStart),
+        CTRL_C => .Some(.Interrupt),
+        CTRL_D => .Some(.End),
+        CTRL_E => .Some(.LineEnd),
+        CTRL_H | DELETE_BYTE => .Some(.Backspace),
+        LINE_FEED | CARRIAGE_RETURN => .Some(.Enter),
+        CTRL_U => .Some(.ClearLine),
+        CTRL_W => .Some(.ClearWord),
+        _ => if b < ' ' { .None } else { .Some(.Typed { text: std.text.from_utf8_lossy(bytes[..1]) }) },
+    }
+    .Whole { key, length: 1 }
+}
+
+/// The key of an escape sequence: a cursor or editing key, or nothing for one no question uses. A
+/// second ESC ends the first, which was the Esc key.
+priv fn front_escape(bytes: [u8]) -> Front {
+    if bytes.len() == 1 { return .Partial }
+    let lead = bytes[1]
+    if lead == ESCAPE_BYTE { return .Whole { key: .Some(.Escape), length: 1 } }
+    if lead != '[' && lead != 'O' { return .Whole { key: .None, length: 2 } }
+    let end: u64 = 2
+    if lead == '[' {
+        while end < bytes.len() && (bytes[end] < CSI_FINAL_FIRST || bytes[end] > CSI_FINAL_LAST) { end += 1 }
+    }
+    if end >= bytes.len() { return .Partial }
+    let key: Option<Key> = match bytes[end] {
+        'A' => .Some(.Up),
+        'B' => .Some(.Down),
+        'C' => .Some(.Right),
+        'D' => .Some(.Left),
+        'H' => .Some(.LineStart),
+        'F' => .Some(.LineEnd),
+        '~' => if end == TILDE_AT { tilde_key(bytes[2]) } else { .None },
+        _ => .None,
+    }
+    .Whole { key, length: end + 1 }
+}
+
+/// The key of `ESC [ <digit> ~`.
+priv fn tilde_key(digit: u8) -> Option<Key> {
+    match digit {
+        '1' | '7' => .Some(.LineStart),
+        '3' => .Some(.Delete),
+        '4' | '8' => .Some(.LineEnd),
+        _ => .None,
+    }
+}
+
+/// The character of more than one byte at the front; bytes that are no character are skipped one
+/// by one, and so are the C1 controls.
+priv fn front_wide(bytes: [u8]) -> Front {
+    let lead = bytes[0]
+    if lead < UTF8_LEAD { return .Whole { key: .None, length: 1 } }
+    let length: u64 = if lead < UTF8_LEAD_THREE { 2 } else if lead < UTF8_LEAD_FOUR { 3 } else { 4 }
+    if bytes.len() < length { return .Partial }
+    let read: Option<str> = try { .Some(std.text.from_utf8_slice(bytes[..length])?) } catch { std.Malformed { .. } => .None }
+    let .Some(text) = read else { return .Whole { key: .None, length: 1 } }
+    let control = lead == C1_LEAD_BYTE && bytes[1] <= C1_LAST_BYTE
+    .Whole { key: if control { .None } else { .Some(.Typed { text }) }, length }
+}

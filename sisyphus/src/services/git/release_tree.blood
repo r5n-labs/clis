@@ -1,0 +1,140 @@
+namespace sisyphus
+
+priv const INDEX_PREFIX: str = "sisyphus-index-"
+
+priv fn release_label(release_id: Option<str>) -> str {
+    let .Some(id) = release_id else { return "" }
+    " for release $id"
+}
+
+/// The standard output of `git <args>` in `root` with the environment assignments `vars` added,
+/// worded as `runInContext` words a failure.
+priv fn git_env_in_context(root: str, vars: [str], args: [str], context: str) -> str needs { std.sys.Fs, std.sys.Process, Child } fails { clikit.Fault } {
+    if vars.is_empty() { return git_in_context(root, args, context)? }
+    let words: Vec<str> = []
+    for v in vars {
+        words.push(v.clone())
+    }
+    words.push("git")
+    for a in args {
+        words.push(a.clone())
+    }
+    let r = command_run("env", words, root)?
+    if !r.ok { fail in_context(context, r) }
+    r.stdout
+}
+
+priv fn literal_pathspecs(paths: [str]) -> Vec<str> {
+    let out: Vec<str> = []
+    for p in paths {
+        out.push(literal_pathspec(p))
+    }
+    out
+}
+
+priv fn write_tree_with_index(root: str, index: str, base: str, paths: [str]) -> str needs { std.sys.Fs, std.sys.Process, Child } fails { clikit.Fault } {
+    let vars = ["GIT_INDEX_FILE=$index"]
+    let _ = git_env_in_context(root, vars, ["read-tree", base.clone()], "Failed to initialize release tree")?
+    let add: Vec<str> = ["add", "-A", "--"]
+    for p in literal_pathspecs(paths) {
+        add.push(p.clone())
+    }
+    let _ = git_env_in_context(root, vars, add, "Failed to build release tree")?
+    let tree = js_trim(git_env_in_context(root, vars, ["write-tree"], "Failed to write release tree")?)
+    if tree.is_empty() { fail clikit.Fault { tag: "Error", message: "Git returned an empty release tree object ID" } }
+    tree
+}
+
+/// The tree the release commit must have: `base` with the working-tree state of `paths`, built
+/// in a private temporary index so the real index is untouched.
+priv fn write_expected_release_tree(root: str, base: str, paths: [str]) -> str needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Random, Child } fails { clikit.Fault } {
+    let dir = make_private_temp_dir(INDEX_PREFIX)?
+    let written = try write_tree_with_index(root, std.path.join(dir, "index"), base, paths)
+    let removed = try std.sys.Fs.remove_tree(dir)
+    let .Ok(tree) = written else {
+        if written is .Err(f) { fail f }
+        fail clikit.Fault { tag: "Error", message: "Failed to write release tree" }
+    }
+    if removed is .Err(e) { fail clikit.Fault { tag: "Error", message: node_error(e.kind, "rm", dir) } }
+    tree.clone()
+}
+
+/// The tree of `commit`.
+priv fn release_commit_tree(root: str, commit: str) -> str needs { std.sys.Fs, std.sys.Process, Child } fails { clikit.Fault } {
+    let tree = js_trim(git_in_context(root, ["rev-parse", "$commit^{tree}"], "Failed to resolve release commit tree")?)
+    if tree.is_empty() { fail clikit.Fault { tag: "Error", message: "Git returned an empty tree object ID for $commit" } }
+    tree
+}
+
+/// Refuses `commit` unless its only parent is `parent`.
+priv fn validate_commit_parent(root: str, commit: str, parent: str, release_id: Option<str>) needs { std.sys.Fs, std.sys.Process, Child } fails { clikit.Fault } {
+    let out = git_in_context(root, ["rev-list", "--parents", "-n", "1", commit.clone()], "Failed to resolve release commit parent")?
+    let words = std.text.split_whitespace(js_trim(out))
+    if words.len() == 2 && words[0] == commit && words[1] == parent { return }
+    fail clikit.Fault {
+        tag: EXIT_TAG,
+        message: "Release commit parent${release_label(release_id)} does not match $parent",
+        hint: "No external operation was attempted; inspect the release commit ancestry",
+    }
+}
+
+/// Refuses `commit` unless its tree is `expected`.
+priv fn validate_commit_tree(root: str, commit: str, expected: str, release_id: Option<str>) needs { std.sys.Fs, std.sys.Process, Child } fails { clikit.Fault } {
+    let actual = release_commit_tree(root, commit)?
+    if actual == expected { return }
+    fail clikit.Fault {
+        tag: EXIT_TAG,
+        message: "Release commit tree${release_label(release_id)} is $actual, expected $expected",
+        hint: "No external operation was attempted; inspect the release commit for unrelated tracked changes",
+    }
+}
+
+/// Refuses `candidate` as the commit of the recorded release unless it is the base (publish-only)
+/// or a child of the base, and has the expected release tree.
+priv fn validate_release_commit_candidate(root: str, data: LedgerData, candidate: str) needs { std.sys.Fs, std.sys.Process, Child } fails { clikit.Fault } {
+    let .Some(tree) = data.expected_release_tree.clone() else {
+        fail clikit.Fault { tag: EXIT_TAG, message: "Release ${data.id} has no recorded expected release tree", hint: "No external operation was attempted; inspect the release state manually" }
+    }
+    if data.options.publish_only {
+        if candidate != data.base_commit {
+            fail clikit.Fault { tag: EXIT_TAG, message: "Publish-only release ${data.id} must use commit ${data.base_commit}, found $candidate", hint: "Check out ${data.base_commit} before resuming" }
+        }
+    } else {
+        validate_commit_parent(root, candidate, data.base_commit, .Some(data.id.clone()))?
+    }
+    validate_commit_tree(root, candidate, tree, .Some(data.id.clone()))?
+}
+
+/// Refuses to resume the recorded release unless `HEAD` is its recorded commit and that commit
+/// validates.
+priv fn validate_release_commit(root: str, data: LedgerData) needs { std.sys.Fs, std.sys.Process, Child } fails { clikit.Fault } {
+    let .Some(release) = data.release_commit.clone() else {
+        fail clikit.Fault { tag: EXIT_TAG, message: "Release ${data.id} has no recorded source commit", hint: "No external operation will be retried; inspect the local release state manually" }
+    }
+    let head = head_commit(root)?
+    if head != release {
+        fail clikit.Fault { tag: EXIT_TAG, message: "Release ${data.id} was prepared from $release, but HEAD is $head", hint: "Check out $release before resuming" }
+    }
+    if data.expected_release_tree.is_none() {
+        fail clikit.Fault { tag: EXIT_TAG, message: "Release ${data.id} has no recorded expected release tree", hint: "No external operation will be retried; inspect the release ledger manually" }
+    }
+    validate_release_commit_candidate(root, data, head)?
+}
+
+/// Whether no tracked file differs from `HEAD`.
+priv fn has_clean_tracked_files(root: str) -> bool needs { std.sys.Fs, std.sys.Process, Child } fails { clikit.Fault } {
+    let out = git_in_context(root, ["status", "--porcelain=v1", "-z", "--untracked-files=no", "--ignore-submodules=none"], "Failed to inspect tracked files before resuming")?
+    out.is_empty()
+}
+
+/// Checks out the recorded release commit when the run stopped back on its base: only when `HEAD`
+/// is the base, the commit exists here, tracked files are clean and the commit validates.
+priv fn checkout_release_commit_from_base(root: str, data: LedgerData) needs { std.sys.Fs, std.sys.Process, Child } fails { clikit.Fault } {
+    let .Some(release) = data.release_commit.clone() else { return }
+    let base = data.base_commit.clone()
+    if release == base { return }
+    if head_commit(root)? != base { return }
+    if !has_commit(root, release)? || !has_clean_tracked_files(root)? { return }
+    validate_release_commit_candidate(root, data, release)?
+    let _ = git_in_context(root, ["checkout", "--quiet", "--detach", release.clone()], "Failed to check out release commit $release from base commit $base")?
+}

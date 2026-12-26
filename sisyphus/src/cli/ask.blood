@@ -1,0 +1,21 @@
+namespace sisyphus
+
+/// Writes the lines logged so far, so that they stand above the question that comes next. Only a
+/// command that may ask calls it, and that is never one in JSON mode.
+priv fn show_log(mut log: Vec<str>) needs { std.sys.Stdio } {
+    for line in log {
+        let _ = clikit.write_stdout("$line\n")
+    }
+    log.clear()
+}
+
+/// The result of a command whose question was answered with no: nothing happened, and nothing is
+/// written about it.
+priv fn declined_outcome() -> clikit.Outcome {
+    clikit.Outcome { doc: .Null, text: "", raw: true }
+}
+
+/// A question about something that is hard to undo: no is the answer Enter gives.
+priv fn ask_careful(message: str) -> bool needs { clikit.Console } fails { clikit.Fault } {
+    clikit.ask_confirm(clikit.Confirm { message: message.clone(), initial: false })?
+}

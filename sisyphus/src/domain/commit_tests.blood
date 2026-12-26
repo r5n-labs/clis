@@ -1,0 +1,79 @@
+namespace sisyphus
+
+priv const TEST_HASH: str = "abc1234567890def"
+
+test "commits: conventional subjects give type, scope, message and the breaking mark" {
+    let feat = parse_git_commit(TEST_HASH, "feat: add feature", "a")
+    assert feat.kind == "feat" && feat.message == "add feature" && feat.scope.is_none() && !feat.breaking && feat.files.is_empty()
+    let scoped = parse_git_commit(TEST_HASH, "feat(api): add endpoint", "a")
+    assert scoped.scope == .Some("api") && scoped.message == "add endpoint" && !scoped.breaking
+    let bang = parse_git_commit(TEST_HASH, "feat!: breaking change", "a")
+    assert bang.breaking && bang.message == "breaking change" && bang.kind == "feat"
+    let both = parse_git_commit(TEST_HASH, "feat(api)!: break it", "a")
+    assert both.breaking && both.scope == .Some("api") && both.message == "break it"
+    for kind in KNOWN_COMMIT_TYPES {
+        let c = parse_git_commit(TEST_HASH, "$kind: some message", "a")
+        assert c.kind == kind && c.message == "some message"
+    }
+    let mixed = parse_git_commit(TEST_HASH, "FeAt(Api): add endpoint", "a")
+    assert mixed.kind == "feat" && mixed.scope == .Some("Api")
+}
+
+test "commits: other subjects fall back to the other type with the whole subject" {
+    let unknown = parse_git_commit(TEST_HASH, "unknown: something", "a")
+    assert unknown.kind == OTHER_COMMIT_TYPE && unknown.message == "unknown: something" && unknown.scope.is_none()
+    let plain = parse_git_commit(TEST_HASH, "just a message", "a")
+    assert plain.kind == OTHER_COMMIT_TYPE && plain.message == "just a message" && plain.subject == "just a message"
+    let empty = parse_git_commit(TEST_HASH, "", "a")
+    assert empty.kind == OTHER_COMMIT_TYPE && empty.message == "" && !empty.breaking
+    assert parse_git_commit(TEST_HASH, "custom!: replace API", "a").breaking
+    assert !parse_git_commit(TEST_HASH, "feat(): x", "a").breaking && parse_git_commit(TEST_HASH, "feat(): x", "a").kind == OTHER_COMMIT_TYPE
+    assert parse_git_commit(TEST_HASH, "feat: ", "a").kind == OTHER_COMMIT_TYPE
+}
+
+test "commits: a body's breaking footer is recomputed whenever the body changes" {
+    let original = parse_git_commit(TEST_HASH, "fix: change API", "a")
+    let breaking = with_body(original, .Some("Details\n\nBREAKING CHANGE: remove the old API"))
+    assert breaking.breaking && !original.breaking
+    assert !with_body(breaking, .None).breaking && with_body(breaking, .None).body.is_none()
+    assert !with_body(breaking, .Some("Compatible replacement")).breaking
+    assert with_body(parse_git_commit(TEST_HASH, "fix!: change API", "a"), .None).breaking
+    assert with_body(original, .Some("Refs: #123\nBREAKING-CHANGE: remove the old API")).breaking
+    for body in ["The words BREAKING CHANGE: in prose are not a footer", "breaking change: lowercase marker", "BREAKING CHANGE:", "BREAKING CHANGE:   ", "BREAKING-CHANGE:no separator", "BREAKING CHANGE:\t\n x"] {
+        assert !with_body(original, .Some(body.clone())).breaking
+    }
+    assert is_breaking_commit("feat!: ", .None) && is_breaking_commit("fix: x", .Some("a\rBREAKING CHANGE: y"))
+}
+
+test "commits: breaking notes run to the next blank line with white space collapsed" {
+    assert breaking_notes(.None).is_empty()
+    assert breaking_notes(.Some("Details\n\nBREAKING CHANGE: remove\n  the old   API\n\nMore")) == ["remove the old API"]
+    assert breaking_notes(.Some("BREAKING CHANGE: a\nBREAKING-CHANGE: b")) == ["a BREAKING-CHANGE: b"]
+    assert breaking_notes(.Some("BREAKING CHANGE: first\n \t\nBREAKING-CHANGE:\tsecond")) == ["first", "second"]
+    assert breaking_notes(.Some("BREAKING CHANGE:none")).is_empty()
+}
+
+test "commits: a stone record keeps the short hash, body, scope and packages in toInfo order" {
+    let c = with_body(parse_git_commit(TEST_HASH, "feat(api): add endpoint", "a"), .Some("some body"))
+    let info = commit_info(c, ["@org/api"])
+    assert info.hash == "abc1234" && info.body == .Some("some body") && info.scope == .Some("api")
+    assert std.json.encode(commit_json(info)) == "{\"body\":\"some body\",\"hash\":\"abc1234\",\"message\":\"add endpoint\",\"packages\":[\"@org/api\"],\"scope\":\"api\",\"subject\":\"feat(api): add endpoint\",\"type\":\"feat\"}"
+    let plain = commit_info(parse_git_commit(TEST_HASH, "just a message", "a"), [])
+    assert std.json.encode(commit_json(plain)) == "{\"hash\":\"abc1234\",\"message\":\"just a message\",\"packages\":[],\"subject\":\"just a message\",\"type\":\"other\"}"
+}
+
+test "commits: release subjects match the template with at least one character per placeholder" {
+    assert template_literals("chore(release): {versions}") == ["chore(release): ", ""]
+    assert matches_release_subject("chore(release): {versions}", "chore(release): a@1.0.0")
+    assert !matches_release_subject("chore(release): {versions}", "chore(release): ")
+    assert matches_release_subject("{message}", "feat: ship it") && !matches_release_subject("{message}", "")
+    assert matches_release_subject("ship {packages} as {versions} as x", "ship a as b as c as x")
+    assert !matches_release_subject("ship {packages} as {versions}", "ship a as ")
+    assert matches_release_subject("no placeholder", "no placeholder") && !matches_release_subject("no placeholder", "no placeholder!")
+    assert matches_release_subject("v{versions}.{message}", "v1.0.0.done")
+    assert is_release_body("- @fixture/foo@1.1.0\n- @fixture/bar@1.1.0")
+    assert is_release_body("- @fixture/foo@1.1.0\n\nFeatures\n- add retries [foo]")
+    assert !is_release_body("Features\n- add retries") && !is_release_body("")
+    assert !is_release_body("- a@b c") && !is_release_body("- @foo") && !is_release_body("- foo@")
+    assert !is_release_body("- a@b\nnotes")
+}

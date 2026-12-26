@@ -1,0 +1,282 @@
+=== sis version --from-pr --url https://github.com/acme/tools/pull/21 --dry-run --json
+exit 0
+{
+  "pr": {
+    "number": 21,
+    "title": "feat: add m",
+    "url": "https://github.com/acme/tools/pull/21"
+  },
+  "status": "dry-run",
+  "stone": {
+    "commits": [
+      {
+        "hash": "<hash 1>",
+        "message": "add m",
+        "packages": [
+          "a"
+        ],
+        "subject": "feat: add m",
+        "type": "feat"
+      }
+    ],
+    "message": "feat: add m ([#21](https://github.com/acme/tools/pull/21))",
+    "minor": [
+      "a"
+    ],
+    "dependency": [
+      "b"
+    ]
+  }
+}
+
+=== sis version --from-pr --url https://github.com/acme/tools/pull/22 --dry-run --json
+exit 0
+{
+  "pr": {
+    "number": 22,
+    "title": "fix: land l",
+    "url": "https://github.com/acme/tools/pull/22"
+  },
+  "status": "dry-run",
+  "stone": {
+    "commits": [
+      {
+        "hash": "<hash 1>",
+        "message": "land l",
+        "packages": [
+          "b"
+        ],
+        "subject": "fix: land l",
+        "type": "fix"
+      }
+    ],
+    "message": "fix: land l ([#22](https://github.com/acme/tools/pull/22))",
+    "patch": [
+      "b"
+    ]
+  }
+}
+
+=== sis version --from-pr --url https://github.com/acme/tools/pull/23 --dry-run --json
+exit 0
+{
+  "pr": {
+    "number": 23,
+    "title": "feat: rebase r",
+    "url": "https://github.com/acme/tools/pull/23"
+  },
+  "status": "dry-run",
+  "stone": {
+    "commits": [
+      {
+        "hash": "<hash 1>",
+        "message": "add r1",
+        "packages": [
+          "a"
+        ],
+        "subject": "feat: add r1",
+        "type": "feat"
+      },
+      {
+        "hash": "<hash 2>",
+        "message": "add r2",
+        "packages": [
+          "b"
+        ],
+        "subject": "fix: add r2",
+        "type": "fix"
+      }
+    ],
+    "message": "feat: rebase r ([#23](https://github.com/acme/tools/pull/23))",
+    "minor": [
+      "a",
+      "b"
+    ]
+  }
+}
+
+=== sis version --from-pr --url https://github.com/acme/tools/pull/24 --dry-run --json
+exit 0
+{
+  "pr": {
+    "number": 24,
+    "title": "feat(a)!: rework x",
+    "url": "https://github.com/acme/tools/pull/24"
+  },
+  "status": "dry-run",
+  "stone": {
+    "commits": [
+      {
+        "hash": "<hash 1>",
+        "message": "feat(a)!: rework x",
+        "packages": [
+          "a"
+        ],
+        "subject": "feat(a)!: rework x",
+        "type": "feat"
+      }
+    ],
+    "message": "feat(a)!: rework x ([#24](https://github.com/acme/tools/pull/24))",
+    "major": [
+      "a"
+    ],
+    "dependency": [
+      "b"
+    ]
+  }
+}
+
+=== sis version --from-pr --url https://github.com/acme/tools/pull/25 --dry-run --json
+exit 0
+{
+  "pr": {
+    "number": 25,
+    "title": "chore: tidy",
+    "url": "https://github.com/acme/tools/pull/25"
+  },
+  "status": "dry-run",
+  "stone": {
+    "commits": [
+      {
+        "hash": "<hash 1>",
+        "message": "add r2",
+        "packages": [
+          "b"
+        ],
+        "subject": "fix: add r2",
+        "type": "fix"
+      },
+      {
+        "hash": "<hash 2>",
+        "message": "add r1",
+        "packages": [
+          "a"
+        ],
+        "subject": "feat: add r1",
+        "type": "feat"
+      }
+    ],
+    "message": "chore: tidy ([#25](https://github.com/acme/tools/pull/25))",
+    "minor": [
+      "b",
+      "a"
+    ]
+  }
+}
+
+=== sis version --from-pr --url https://github.com/acme/tools/pull/26 --packages a --dry-run --json
+exit 0
+{
+  "pr": {
+    "number": 26,
+    "title": "feat: r",
+    "url": "https://github.com/acme/tools/pull/26"
+  },
+  "status": "dry-run",
+  "stone": {
+    "commits": [
+      {
+        "hash": "<hash 1>",
+        "message": "add r1",
+        "packages": [
+          "a"
+        ],
+        "subject": "feat: add r1",
+        "type": "feat"
+      }
+    ],
+    "message": "feat: r ([#26](https://github.com/acme/tools/pull/26))",
+    "minor": [
+      "a"
+    ],
+    "dependency": [
+      "b"
+    ]
+  }
+}
+
+=== sis version --from-pr --url https://github.com/acme/tools/pull/27 --packages c --json
+exit 1
+{
+  "error": {
+    "_tag": "Exit",
+    "message": "Packages are excluded by config.ignore: c",
+    "hint": "Remove them from ignore before releasing them",
+    "exitCode": 1,
+    "causes": []
+  }
+}
+
+=== sis version --from-pr --url https://github.com/acme/tools/pull/27 --dry-run --json
+exit 0
+{
+  "pr": {
+    "number": 27,
+    "title": "feat: cb",
+    "url": "https://github.com/acme/tools/pull/27"
+  },
+  "status": "dry-run",
+  "stone": {
+    "commits": [
+      {
+        "hash": "<hash 1>",
+        "message": "touch a",
+        "packages": [
+          "a"
+        ],
+        "subject": "feat: touch a",
+        "type": "feat"
+      }
+    ],
+    "message": "feat: cb ([#27](https://github.com/acme/tools/pull/27))",
+    "minor": [
+      "a"
+    ],
+    "dependency": [
+      "b"
+    ]
+  }
+}
+
+=== sis version --from-pr --url https://github.com/acme/tools/pull/28 --dry-run --json
+exit 0
+{
+  "pr": {
+    "number": 28,
+    "title": "feat: only c",
+    "url": "https://github.com/acme/tools/pull/28"
+  },
+  "reason": {
+    "code": "ignored-only",
+    "message": "every affected package is excluded by config.ignore"
+  },
+  "status": "skipped"
+}
+
+=== sis version --from-pr --url https://github.com/acme/tools/pull/29 --dry-run --json
+exit 0
+{
+  "pr": {
+    "number": 29,
+    "title": "feat: by a bot",
+    "url": "https://github.com/acme/tools/pull/29"
+  },
+  "reason": {
+    "code": "skip-author",
+    "message": "author \"bot\" is in skip list"
+  },
+  "status": "skipped"
+}
+
+=== sis version --from-pr --url https://github.com/acme/tools/pull/30 --dry-run --json
+exit 1
+{
+  "error": {
+    "_tag": "Exit",
+    "message": "No packages affected by this PR",
+    "hint": "The PR only modifies root files or files outside packages",
+    "exitCode": 1,
+    "causes": []
+  }
+}
+

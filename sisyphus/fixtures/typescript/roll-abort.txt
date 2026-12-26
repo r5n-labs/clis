@@ -1,0 +1,141 @@
+=== sis roll --yes --json --npm --push --tags --create-release --no-changelog
+exit 1
+{
+  "baseCommit": "<hash 1>",
+  "command": "roll",
+  "mode": "release",
+  "operations": {
+    "npmTag": "latest",
+    "providerReleases": false,
+    "pushed": false
+  },
+  "packages": [
+    {
+      "integrity": null,
+      "name": "@fixture/private",
+      "newVersion": "1.0.1",
+      "oldVersion": "1.0.0",
+      "private": true,
+      "published": false,
+      "registry": null,
+      "tag": "@fixture/private@1.0.1",
+      "visible": null
+    },
+    {
+      "integrity": "<integrity>",
+      "name": "@fixture/public",
+      "newVersion": "1.0.1",
+      "oldVersion": "1.0.0",
+      "private": false,
+      "published": false,
+      "registry": "http://127.0.0.1:<port>/",
+      "tag": "@fixture/public@1.0.1",
+      "visible": null
+    }
+  ],
+  "published": false,
+  "publishedPackages": [],
+  "releaseCommit": "<hash 2>",
+  "releaseId": "<hash 3>",
+  "schemaVersion": 1,
+  "status": "failed",
+  "stones": [
+    "0001-release"
+  ],
+  "tags": [
+    "@fixture/private@1.0.1",
+    "@fixture/public@1.0.1"
+  ],
+  "warnings": [],
+  "error": {
+    "_tag": "ReleasePushNotApplied",
+    "causes": [
+      "Failed to atomically push release refs:<output>"
+    ],
+    "hint": "No release ref reached the remote. Run sis roll --abort to discard the release commit and tags, update the branch and roll again; or fix the remote and run sis roll --resume to retry the push",
+    "message": "Remote origin rejected the release push; no release ref reached origin"
+  }
+}
+
+=== sis roll --abort --json
+exit 0
+{
+  "baseCommit": "<hash 1>",
+  "command": "roll",
+  "mode": "abort",
+  "operations": {
+    "npmTag": "latest",
+    "providerReleases": false,
+    "pushed": false
+  },
+  "packages": [
+    {
+      "integrity": null,
+      "name": "@fixture/private",
+      "newVersion": "1.0.1",
+      "oldVersion": "1.0.0",
+      "private": true,
+      "published": false,
+      "registry": null,
+      "tag": "@fixture/private@1.0.1",
+      "visible": null
+    },
+    {
+      "integrity": "<integrity>",
+      "name": "@fixture/public",
+      "newVersion": "1.0.1",
+      "oldVersion": "1.0.0",
+      "private": false,
+      "published": false,
+      "registry": "http://127.0.0.1:<port>/",
+      "tag": "@fixture/public@1.0.1",
+      "visible": null
+    }
+  ],
+  "published": false,
+  "publishedPackages": [],
+  "releaseCommit": null,
+  "releaseId": "<hash 2>",
+  "schemaVersion": 1,
+  "status": "aborted",
+  "stones": [
+    "0001-release"
+  ],
+  "tags": [],
+  "warnings": [],
+  "abort": {
+    "commitDiscarded": true,
+    "deletedTags": [
+      "@fixture/private@1.0.1",
+      "@fixture/public@1.0.1"
+    ]
+  }
+}
+
+=== the lane
+build nothing
+init
+--
+
+--
+refs/heads/main
+--
+{
+  "name": "@fixture/public",
+  "version": "1.0.0",
+  "license": "MIT",
+  "dependencies": { "left-pad": "catalog:" }
+}
+
+--
+{
+  "name": "@fixture/private",
+  "private": true,
+  "version": "1.0.0",
+  "license": "MIT"
+}
+
+--
+
+--
+auth status --hostname github.com

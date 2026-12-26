@@ -1,0 +1,157 @@
+=== sis init --json
+exit 0
+{
+  "lastStone": {
+    "commit": "<hash 1>",
+    "date": "<time>"
+  },
+  "path": "<dir>/.sisyphus/config.json",
+  "status": "created"
+}
+
+=== the settings
+{"lastStone":{"commit":"<hash 1>","date":"<time>"}}
+=== sis init --json
+exit 0
+{
+  "lastStone": {
+    "commit": "<hash 1>",
+    "date": "<time>"
+  },
+  "path": "<dir>/.sisyphus/config.json",
+  "status": "unchanged"
+}
+
+=== the settings
+{"lastStone":{"commit":"<hash 1>","date":"<time>"}}
+=== sis init --npm --json
+exit 1
+{
+  "error": {
+    "_tag": "ConfigExists",
+    "message": "Config already exists at <dir>/.sisyphus/config.json",
+    "hint": "Pass --force to merge these values into it",
+    "exitCode": 1,
+    "causes": []
+  }
+}
+
+=== the settings
+{"lastStone":{"commit":"<hash 1>","date":"<time>"}}
+=== sis init --force --npm --json
+exit 0
+{
+  "lastStone": {
+    "commit": "<hash 1>",
+    "date": "<time>"
+  },
+  "path": "<dir>/.sisyphus/config.json",
+  "status": "updated"
+}
+
+=== the settings
+{"lastStone":{"commit":"<hash 1>","date":"<time>"},"release":{"build":{"command":["bun","run","build"],"outputs":[],"root":[]},"createRelease":false,"npm":true,"npmVisibilityTimeout":0,"push":false,"tags":false}}
+=== sis init --force --no-npm --tags --push --create-release --json
+exit 0
+{
+  "lastStone": {
+    "commit": "<hash 1>",
+    "date": "<time>"
+  },
+  "path": "<dir>/.sisyphus/config.json",
+  "status": "updated"
+}
+
+=== the settings
+{"lastStone":{"commit":"<hash 1>","date":"<time>"},"release":{"build":{"command":["bun","run","build"],"outputs":[],"root":[]},"createRelease":true,"npm":false,"npmVisibilityTimeout":0,"push":true,"tags":true}}
+=== sis init --force --no-tags --no-push --no-createRelease --json
+exit 0
+{
+  "lastStone": {
+    "commit": "<hash 1>",
+    "date": "<time>"
+  },
+  "path": "<dir>/.sisyphus/config.json",
+  "status": "updated"
+}
+
+=== the settings
+{"lastStone":{"commit":"<hash 1>","date":"<time>"}}
+=== sis init --force --no-changelog --rootChangelog --json
+exit 0
+{
+  "lastStone": {
+    "commit": "<hash 1>",
+    "date": "<time>"
+  },
+  "path": "<dir>/.sisyphus/config.json",
+  "status": "updated"
+}
+
+=== the settings
+{"changelog":{"append":false,"filename":"CHANGELOG.md","generate":false,"packageHeader":"{emoji} {version} ({date})","root":true,"rootHeader":"{date} - {packages}","sections":{"breaking":"Breaking changes","build":"Build","chore":"Chores","ci":"CI","dependencies":"Dependency updates","docs":"Documentation","feat":"Features","fix":"Bug fixes","other":"Other changes","perf":"Performance","refactor":"Refactoring","style":"Styling","test":"Tests"}},"lastStone":{"commit":"<hash 1>","date":"<time>"}}
+=== sis init --force --changelog --no-root-changelog --json
+exit 0
+{
+  "lastStone": {
+    "commit": "<hash 1>",
+    "date": "<time>"
+  },
+  "path": "<dir>/.sisyphus/config.json",
+  "status": "updated"
+}
+
+=== the settings
+{"lastStone":{"commit":"<hash 1>","date":"<time>"}}
+=== sis init --force -s --json
+exit 0
+{
+  "lastStone": {
+    "commit": "<hash 1>",
+    "date": "<time>"
+  },
+  "path": "<dir>/.sisyphus/config.json",
+  "status": "updated"
+}
+
+=== the settings
+{"lastStone":{"commit":"<hash 1>","date":"<time>"},"single":true}
+=== sis init --force --no-single -t next --json
+exit 0
+{
+  "lastStone": {
+    "commit": "<hash 1>",
+    "date": "<time>"
+  },
+  "path": "<dir>/.sisyphus/config.json",
+  "status": "updated"
+}
+
+=== the settings
+{"lastStone":{"commit":"<hash 1>","date":"<time>"},"tag":"next"}
+=== sis init --force --commit-author "Rel Bot" --commitEmail bot@example.invalid "--commit-message=chore: {versions}" --json
+exit 0
+{
+  "lastStone": {
+    "commit": "<hash 1>",
+    "date": "<time>"
+  },
+  "path": "<dir>/.sisyphus/config.json",
+  "status": "updated"
+}
+
+=== the settings
+{"commit":{"author":"Rel Bot","email":"bot@example.invalid","message":"chore: {versions}"},"lastStone":{"commit":"<hash 1>","date":"<time>"},"tag":"next"}
+=== sis init --force --json
+exit 0
+{
+  "lastStone": {
+    "commit": "<hash 1>",
+    "date": "<time>"
+  },
+  "path": "<dir>/.sisyphus/config.json",
+  "status": "updated"
+}
+
+=== the settings
+{"commit":{"author":"Rel Bot","email":"bot@example.invalid","message":"chore: {versions}"},"lastStone":{"commit":"<hash 1>","date":"<time>"},"tag":"next"}

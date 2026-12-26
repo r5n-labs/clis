@@ -1,0 +1,92 @@
+namespace sisyphus
+
+/// The suggestions of `sis --help --json` in `cwd`, as `command | reason` lines.
+priv fn suggestion_lines(r: GitResult) -> Vec<str> {
+    let out: Vec<str> = []
+    let .Some(list) = field(stdout_doc(r), "suggestions") else { return out }
+    let .List { items } = list else { return out }
+    for i in 0..items.len() {
+        out.push("${str_field(items[i], "command")} | ${str_field(items[i], "reason")}")
+    }
+    out
+}
+
+/// Asserts that this build suggests in `cwd` what TypeScript suggests there, `state` naming what the
+/// directory holds, and returns it. `dir` is the temporary directory of the test.
+priv fn same_suggestions(mut r: Recording, state: str, cwd: str, dir: str) -> Vec<str> needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Stdio, Child } fails { clikit.Fault } {
+    let ours = suggestion_lines(sis(cwd, ["--help", "--json"])?)
+    if is_live(r) { settle(mut r, .TypeScript, state, normalised(join(suggestion_lines(reference_run(r, cwd, "sis", ["--help", "--json"])?), "\n"), dir))? }
+    settle(mut r, .Blood, state, normalised(join(ours, "\n"), dir))?
+    ours
+}
+
+@timeout(ms: 600000)
+test "cli: help suggests the next commands from the repository state as TypeScript does" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("sis-cli-suggest")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        provide { Child.Fixed(cli_env(t.path())) } {
+            let r = recording("cli-suggestions")?
+            let bare = "${t.path()}/bare"
+            std.sys.Fs.make_dir_all(bare)?
+            assert same_suggestions(mut r, "an empty directory", bare, t.path())? == ["git init | Sisyphus releases from Git commits", "sis init | Versioning is not set up here"]
+            put("$bare/package.json", "{\"name\":\"solo\",\"version\":\"1.0.0\"}\n")?
+            assert same_suggestions(mut r, "a package.json", bare, t.path())?[1] == "sis init --single | Versioning is not set up here"
+            let root = "${t.path()}/repo"
+            cli_repo(root, "{}\n")?
+            assert same_suggestions(mut r, "a package of the workspace", "$root/packages/a", t.path())? == ["cd ../.. | Sisyphus reads .sisyphus/config.json from the current directory"]
+            assert same_suggestions(mut r, "a config without a baseline", root, t.path())?[0] == "sis init | Records HEAD as the release baseline that version --from-commits needs, once the repository has a commit"
+            put("$root/.sisyphus/config.json", "{\n  \"lastStone\": { \"commit\": \"abc\", \"date\": \"2026-01-01\" }\n}\n")?
+            assert same_suggestions(mut r, "a baseline", root, t.path())? == [
+                "sis version | Record a change as a stone",
+                "sis version --from-commits --dry-run | Preview stones from conventional commits since the baseline",
+                "sis init --ci all --dry-run | Preview workflows that create stones and release through a pull request",
+            ]
+            put("$root/.github/workflows/ci.yml", "jobs:\n  release:\n    steps:\n      - run: sis roll --yes\n")?
+            assert same_suggestions(mut r, "a release workflow", root, t.path())?.len() == 2
+            put_cli_stone(root, "0001-aaaaaaaa", "feat: a", ["a"], [], [])?
+            assert same_suggestions(mut r, "one pending stone", root, t.path())? == ["sis check | 1 pending stone: preview the versions it produces", "sis roll --dry-run | Check the release before rolling"]
+            put_cli_stone(root, "0002-bbbbbbbb", "fix: b", [], ["b"], [])?
+            assert same_suggestions(mut r, "two pending stones", root, t.path())?[0] == "sis check | 2 pending stones: preview the versions they produce"
+            put("$root/.git/sisyphus/release/active.json", "{}\n")?
+            let resume = same_suggestions(mut r, "an interrupted release", root, t.path())?
+            assert resume.len() == 3 && resume[0].starts_with("sis roll --resume | An interrupted release is recorded in ") && resume[1] == "sis roll --abort | Discards the interrupted release while nothing external has happened"
+            put("$root/.sisyphus/config.json", "{\n  \"single\": \"yes\"\n}\n")?
+            let broken = same_suggestions(mut r, "a config that does not match the schema", root, t.path())?
+            assert broken[0].starts_with("sis check | The config at ") && broken[0].ends_with("/.sisyphus/config.json does not parse or match the schema; check names the problem")
+            close_recording(r)?
+        }
+    }
+}
+
+@timeout(ms: 600000)
+test "cli: help suggests reinstalling workflows that pin another version, and reads no git from the environment" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("sis-cli-suggest-ci")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let env = cli_env(t.path())
+        provide { Child.Fixed(env.clone()) } {
+            let root = "${t.path()}/repo"
+            cli_repo(root, "{\n  \"lastStone\": { \"commit\": \"abc\", \"date\": \"2026-01-01\" }\n}\n")?
+            put("$root/.github/workflows/sis-release.yml", "steps:\n  - run: bunx @r5n/sisyphus@0.15.0 roll\n")?
+            let lines = suggestion_lines(sis(root, ["--help", "--json"])?)
+            assert lines[2] == "sis init --ci release --yes | The workflows pin @r5n/sisyphus@0.15.0; this is $VERSION"
+            put("$root/.gitlab-ci-sisyphus.yml", "handle-merge:\n  script: sis version\nrelease:\n  script: sis roll\n")?
+            assert suggestion_lines(sis(root, ["--help", "--json"])?)[2].starts_with("sis init --ci all --yes | ")
+            assert sis(root, ["--help"])?.stdout.contains("Suggested:\n  sis version                           Record a change as a stone\n")
+            put("$root/.gitlab-ci-sisyphus.yml", "handle-merge:\n  script: bunx @r5n/sisyphus@$VERSION version\nrelease:\n  script: bunx @r5n/sisyphus@$VERSION roll\n")?
+            put("$root/.github/workflows/sis-release.yml", "steps:\n  - run: bunx @r5n/sisyphus@ roll\n  - run: bunx @r5n/sisyphus@$VERSION roll\n  - run: bunx @r5n/sisyphus@0.15.0 roll\n")?
+            put("$root/.github/workflows/sis-create-stone.yml", "steps:\n  - run: bunx @r5n/sisyphus@$VERSION version\n")?
+            assert !sis(root, ["--help", "--json"])?.stdout.contains("The workflows pin")
+        }
+        let bare = "${t.path()}/bare"
+        std.sys.Fs.make_dir_all(bare)?
+        let with_git_dir = env.clone()
+        with_git_dir.push("GIT_DIR=$bare")
+        provide { Child.Fixed(with_git_dir) } {
+            let r = recording("cli-suggestions-git-dir")?
+            assert same_suggestions(mut r, "a GIT_DIR in the environment", bare, t.path())? == ["sis init | Versioning is not set up here"]
+            close_recording(r)?
+        }
+    }
+}

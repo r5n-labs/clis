@@ -1,13 +1,17 @@
 namespace clikit
 
 /// Every expected failure of a CLI: a `tag` that names it, a `message` and `hint` for people,
-/// the process exit `code`, and the `causes` behind it, outermost first.
+/// the process exit `code`, and the `causes` behind it, outermost first. `reported` marks a
+/// failure whose command already wrote its JSON document, so JSON mode writes no second one.
+/// `quiet` marks an ending the person at the terminal chose, which nothing is written about.
 pub struct Fault {
     pub tag: str
     pub message: str
     pub hint: str = ""
     pub code: u8 = 1
     pub causes: Vec<str> = []
+    pub reported: bool = false
+    pub quiet: bool = false
 }
 
 pub const USAGE_TAG: str = "UsageError"

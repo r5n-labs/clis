@@ -1,0 +1,219 @@
+namespace sisyphus
+
+priv const RELEASE_QUESTION: str = "? Proceed with release?"
+
+/// A committed project whose release only commits and tags.
+priv fn consent_repo(root: str) needs { std.sys.Fs, std.sys.Process, Child } fails { clikit.Fault, std.sys.IoError } {
+    roll_repo(root, ROLL_CONFIG)?
+}
+
+/// Whether the repository `root` holds no lock and no ledger of a release.
+priv fn is_idle(root: str) -> bool needs { std.sys.Fs } {
+    let left = names_of("$root/.git/sisyphus/release")
+    for name in names_of("$root/.git/sisyphus") {
+        if name.contains("lock") { left.push(name.clone()) }
+    }
+    left.is_empty()
+}
+
+@timeout(ms: 900000)
+test "terminal: roll changes nothing after a no or a cancel, and releases after a yes" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("sis-terminal-roll")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        provide { Child.Fixed(cli_env(t.path())) } {
+            let root = "${t.path()}/repo"
+            consent_repo(root)?
+            let before = changes_in(root)?
+            for keys in ["n", "$DOWN$ENTER", ESCAPE, "\u{3}"] {
+                let s = at_terminal(root, ["roll"], [typed("a@1.0.0", ""), typed(RELEASE_QUESTION, keys)])?
+                assert s.code == 0 && s.restored
+                assert !s.screen.contains("error:")
+                assert changes_in(root)? == before
+                assert is_idle(root)
+            }
+            let s = at_terminal(root, ["roll"], [typed(RELEASE_QUESTION, ENTER), typed("Release complete", "")])?
+            assert s.code == 0 && s.restored
+            assert changes_in(root)?.contains("a@1.1.0")
+        }
+    }
+}
+
+/// Publishes the prepared release of `l` at a terminal: once refused with a no, once agreed to.
+priv fn publish_twice(l: RollLane) -> (str, str, str) needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Stdio } fails { clikit.Fault, std.sys.IoError } {
+    let env = l.env.clone()
+    env.push("NO_COLOR=1")
+    provide { Child.Fixed(env) } {
+        prepare_lane(l)?
+        let args: Vec<str> = ["roll", "--publish-only", "--tags", "--no-npm", "--no-create-release"]
+        let before = changes_in(l.root)?
+        let refused = at_terminal(l.root, args, [typed("Packages to publish:", ""), typed("? Proceed with publishing?", "n")])?
+        let kept = changes_in(l.root)?
+        let agreed = at_terminal(l.root, args, [typed("? Proceed with publishing?", ENTER)])?
+        if agreed.code != 0 { std.sys.Stdio.eprintln(agreed.screen) }
+        ("${refused.code} ${refused.restored} ${kept == before}", "${agreed.code} ${agreed.restored}", tgit(l.root, ["ls-remote", "--tags", "origin"])?)
+    }
+}
+
+@timeout(ms: 1200000)
+test "terminal: roll --publish-only publishes only after a yes" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("sis-terminal-publish")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        provide { Child.Fixed(git_test_env()) } {
+            let (lane, registry) = roll_lane(t.path(), "serve")?
+            let r: Option<(str, str, str)> = try publish_twice(lane)
+            stop_fake_registry(move registry)
+            assert r is .Some(_)
+            let (refused, agreed, tags) = r ?? ("", "", "")
+            assert refused == "0 true true"
+            assert agreed == "0 true"
+            assert tags.contains("refs/tags/$PUBLIC_PKG@1.0.1")
+        }
+    }
+}
+
+@timeout(ms: 900000)
+test "terminal: keys typed before the consent question do not answer it" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("sis-terminal-ahead")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        provide { Child.Fixed(cli_env(t.path())) } {
+            let root = "${t.path()}/repo"
+            consent_repo(root)?
+            let before = changes_in(root)?
+            let s = at_seat(clikit.Seat { gated: true }, root, ["roll"], [
+                typed("[waiting]", "yyy$ENTER$ENTER"),
+                clikit.Move { wait: "yyy", starts: true },
+                typed(RELEASE_QUESTION, ESCAPE),
+                typed("✗ Proceed with release?", ""),
+            ])?
+            assert s.code == 0 && s.restored
+            assert changes_in(root)? == before
+        }
+    }
+}
+
+@timeout(ms: 900000)
+test "terminal: a signal at the consent question restores the terminal, frees the lock and exits with its code" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("sis-terminal-signal")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        provide { Child.Fixed(cli_env(t.path())) } {
+            let root = "${t.path()}/repo"
+            consent_repo(root)?
+            let before = changes_in(root)?
+            for (name, code) in [("INT", 130u64), ("TERM", 143), ("HUP", 129)] {
+                let s = at_terminal(root, ["roll"], [clikit.Move { wait: RELEASE_QUESTION, signal: name.clone() }])?
+                assert s.code == code && s.restored
+                assert changes_in(root)? == before
+                assert is_idle(root)
+            }
+        }
+    }
+}
+
+@timeout(ms: 900000)
+test "terminal: roll ends without a release when its terminal goes away, and the next one is not held up" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("sis-terminal-gone")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        provide { Child.Fixed(cli_env(t.path())) } {
+            let root = "${t.path()}/repo"
+            consent_repo(root)?
+            let before = changes_in(root)?
+            let s = at_terminal(root, ["roll"], [clikit.Move { wait: RELEASE_QUESTION, leaves: true }])?
+            assert s.code == 0
+            assert changes_in(root)? == before
+            let again = at_terminal(root, ["roll"], [typed(RELEASE_QUESTION, ESCAPE)])?
+            assert again.code == 0 && again.restored
+            assert !names_of("$root/.git/sisyphus").contains("release-run.lock")
+        }
+    }
+}
+
+/// The `ssh` stand-in `script` that asks for a passphrase at the terminal once, unless git runs it
+/// in batch mode, and then hands over to the stand-in `next`.
+priv fn put_asking_ssh(script: str, next: str) needs { std.sys.Fs, std.sys.Process } fails { std.sys.IoError } {
+    put_script(script, "#!/bin/sh\ncase \"$$*\" in *BatchMode=yes*) ;; *)\n  if [ ! -e '$script.unlocked' ]; then\n    printf 'Passphrase: ' > /dev/tty; read -r word < /dev/tty\n    [ \"$$word\" = open ] || exit 255\n    : > '$script.unlocked'\n  fi ;;\nesac\nexec '$next' \"$$@\"\n")?
+}
+
+/// Routes origin through a recording `ssh` that asks for a passphrase; the log of its calls.
+priv fn route_through_asking_ssh(root: str, remote: str) -> str needs { std.sys.Fs, std.sys.Process, Child } fails { clikit.Fault, std.sys.IoError } {
+    let log = route_through_recording_ssh(root, remote)?
+    let script = "$root/.git/asking-ssh"
+    put_asking_ssh(script, "$root/.git/recording-ssh")?
+    let _ = tgit(root, ["config", "core.sshCommand", script])?
+    log
+}
+
+/// Whether git could ask in the calls `log` holds: `asks` when each could, `never` when none could.
+priv fn asking_in(log: str) -> str needs { std.sys.Fs } {
+    let calls = non_empty_lines(file_text(log))
+    let quiet: u64 = 0
+    for c in calls {
+        if c.contains("BatchMode=yes") && c.ends_with(" prompt=0 gcm=never") { quiet += 1 }
+    }
+    if calls.is_empty() { "no calls" } else if quiet == calls.len() { "never" } else if quiet == 0 { "asks" } else { "mixed" }
+}
+
+@timeout(ms: 1200000)
+test "terminal: git may ask for credentials when the person agrees by hand, not with --yes or under CI" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("sis-terminal-credentials")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let env = cli_env(t.path())
+        let ci = cli_env(t.path())
+        ci.push("CI=true")
+        let off = cli_env(t.path())
+        off.push("CI=False")
+        let release: Vec<str> = ["roll", "--push", "--no-npm"]
+        let agreed: Vec<str> = ["roll", "--push", "--no-npm", "--yes"]
+        let by_hand = typed(RELEASE_QUESTION, ENTER)
+        let asked: Vec<clikit.Move> = [by_hand.clone(), typed("Passphrase: ", "open$ENTER")]
+        let cases: Vec<(str, Vec<str>, Vec<str>, Vec<clikit.Move>, str)> = [
+            ("hand", env.clone(), release.clone(), asked.clone(), "asks"),
+            ("ci-off", off, release.clone(), asked.clone(), "asks"),
+            ("ci", ci, release.clone(), [by_hand.clone()], "never"),
+            ("yes", env.clone(), agreed, [], "never"),
+        ]
+        for (name, vars, args, moves, expected) in cases {
+            provide { Child.Fixed(vars.clone()) } {
+                let dir = "${t.path()}/$name"
+                let root = release_fixture(dir)?
+                let log = route_through_asking_ssh(root, "$dir/remote.git")?
+                let s = at_terminal(root, args, moves)?
+                if s.code != 0 { std.sys.Stdio.eprintln("$name: ${s.screen}") }
+                assert s.code == 0
+                assert s.restored
+                assert asking_in(log) == expected
+                assert tgit(root, ["--git-dir", "$dir/remote.git", "rev-parse", "main"])? == tgit(root, ["rev-parse", "HEAD"])?
+            }
+        }
+    }
+}
+
+@timeout(ms: 1200000)
+test "terminal: git may ask for credentials while a release pull request is prepared" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("sis-terminal-pr-credentials")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = t.path().clone()
+        let f = provider_fakes(dir, "exit 1")?
+        let asking = std.path.join(dir, "asking-ssh")
+        put_asking_ssh(asking, std.path.join(dir, "fake-ssh"))?
+        gh_answers(f, [("--version", "gh version 2.0.0\n", "", 0), ("auth status", "", "", 0), ("api repos/acme/tools --jq .default_branch", "main\n", "", 0), ("pr list", "[]\n", "", 0)])?
+        let root = provide { Child.Fixed(ssh_routed_env(f)?) } { ssh_routed_workspace(dir, "github.com")? }
+        let env: Vec<str> = ["NO_COLOR=1"]
+        for v in ssh_routed_env(f)? { env.push(if v.starts_with("GIT_SSH_COMMAND=") { "GIT_SSH_COMMAND=$asking" } else { v.clone() }) }
+        let args: Vec<str> = ["roll", "--pr", "--dry-run"]
+        provide { Child.Fixed(env) } {
+            let s = at_terminal(root, args, [typed("Passphrase: ", "open$ENTER")])?
+            if s.code != 0 { std.sys.Stdio.eprintln(s.screen) }
+            assert s.code == 0 && s.restored
+            std.sys.Fs.remove("$asking.unlocked")?
+            let batch = sis(root, args)?
+            assert batch.code == 0 && !std.sys.Fs.exists("$asking.unlocked")?
+        }
+    }
+}

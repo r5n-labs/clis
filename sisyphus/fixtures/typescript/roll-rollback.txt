@@ -1,0 +1,107 @@
+=== sis roll --yes --json --npm --push --tags --create-release --no-changelog
+exit 1
+{
+  "baseCommit": null,
+  "command": "roll",
+  "mode": "release",
+  "operations": {
+    "npmTag": "latest",
+    "providerReleases": false,
+    "pushed": false
+  },
+  "packages": [
+    {
+      "integrity": null,
+      "name": "@fixture/private",
+      "newVersion": "1.0.1",
+      "oldVersion": "1.0.0",
+      "private": true,
+      "published": false,
+      "registry": null,
+      "tag": null,
+      "visible": null
+    },
+    {
+      "integrity": null,
+      "name": "@fixture/public",
+      "newVersion": "1.0.1",
+      "oldVersion": "1.0.0",
+      "private": false,
+      "published": false,
+      "registry": null,
+      "tag": null,
+      "visible": null
+    }
+  ],
+  "published": false,
+  "publishedPackages": [],
+  "releaseCommit": null,
+  "releaseId": null,
+  "schemaVersion": 1,
+  "status": "failed",
+  "stones": [
+    "0001-release"
+  ],
+  "tags": [
+    "@fixture/private@1.0.1",
+    "@fixture/public@1.0.1"
+  ],
+  "warnings": [],
+  "error": {
+    "_tag": "Error",
+    "causes": [
+      "Failed with exit code 1"
+    ],
+    "message": "Failed to create commit: hook says no"
+  }
+}
+
+=== the lane
+build nothing
+init
+--
+
+--
+refs/heads/main
+--
+{
+  "name": "@fixture/public",
+  "version": "1.0.0",
+  "license": "MIT",
+  "dependencies": { "left-pad": "catalog:" }
+}
+
+--
+{
+  "name": "@fixture/private",
+  "private": true,
+  "version": "1.0.0",
+  "license": "MIT"
+}
+
+--
+
+--
+auth status --hostname github.com
+=== sis roll --pr --dry-run --json
+exit 0
+{
+  "packages": [
+    {
+      "name": "@fixture/private",
+      "newVersion": "1.0.1",
+      "version": "1.0.0"
+    },
+    {
+      "name": "@fixture/public",
+      "newVersion": "1.0.1",
+      "version": "1.0.0"
+    }
+  ],
+  "stones": [
+    "0001-release"
+  ],
+  "title": "chore(release): @fixture/public@1.0.1, @fixture/private@1.0.1",
+  "status": "dry-run"
+}
+

@@ -1,0 +1,114 @@
+namespace sisyphus
+
+/// The commands of Sisyphus, with the options and positionals of the TypeScript commands. A flag that the
+/// TypeScript version leaves unset when absent is negatable, and the shell reads whether it was given.
+/// Help describes them from the tables of `cli_info`, so no help text is given here.
+@derive(cli.Command)
+pub enum Cmd {
+    Check {},
+    Init {
+        @cli.Command(negatable: true)
+        changelog: bool,
+        ci: Option<str>,
+        @cli.Command(alias: "commitAuthor")
+        commit_author: Option<str>,
+        @cli.Command(alias: "commitEmail")
+        commit_email: Option<str>,
+        @cli.Command(alias: "commitMessage")
+        commit_message: Option<str>,
+        @cli.Command(negatable: true, alias: "createRelease")
+        create_release: bool,
+        default: bool,
+        @cli.Command(short: "d", alias: "dryRun")
+        dry_run: bool,
+        @cli.Command(short: "f")
+        force: bool,
+        @cli.Command(negatable: true)
+        npm: bool,
+        @cli.Command(negatable: true)
+        push: bool,
+        @cli.Command(negatable: true, alias: "rootChangelog")
+        root_changelog: bool,
+        @cli.Command(short: "s", negatable: true)
+        single: bool,
+        @cli.Command(short: "t")
+        tag: Option<str>,
+        @cli.Command(negatable: true)
+        tags: bool,
+        @cli.Command(short: "y")
+        yes: bool,
+    },
+    Roll {
+        abort: bool,
+        @cli.Command(short: "c", negatable: true)
+        changelog: bool,
+        @cli.Command(short: "r", negatable: true, alias: "createRelease")
+        create_release: bool,
+        @cli.Command(short: "d", negatable: true, alias: "dryRun")
+        dry_run: bool,
+        @cli.Command(short: "n", negatable: true)
+        npm: bool,
+        pr: bool,
+        @cli.Command(alias: "publishOnly")
+        publish_only: bool,
+        @cli.Command(short: "p", negatable: true)
+        push: bool,
+        resume: bool,
+        @cli.Command(short: "t", negatable: true)
+        tags: bool,
+        @cli.Command(short: "y")
+        yes: bool,
+    },
+    Stone {
+        @cli.Command(positional: true)
+        ids: Vec<str>,
+        delete: bool,
+        merge: bool,
+        @cli.Command(short: "m")
+        message: Option<str>,
+        verbose: bool,
+    },
+    Version {
+        @cli.Command(positional: true)
+        message_arg: Option<str>,
+        @cli.Command(positional: true)
+        description_arg: Option<str>,
+        @cli.Command(short: "a")
+        all: bool,
+        @cli.Command(short: "b")
+        bump: Option<str>,
+        @cli.Command(short: "d", alias: "dryRun")
+        dry_run: bool,
+        @cli.Command(short: "f")
+        filter: Option<str>,
+        @cli.Command(alias: "fromCommits")
+        from_commits: bool,
+        @cli.Command(alias: "fromPr")
+        from_pr: bool,
+        @cli.Command(short: "M")
+        major: Option<str>,
+        message: Option<str>,
+        @cli.Command(short: "m")
+        minor: Option<str>,
+        packages: Option<str>,
+        @cli.Command(short: "p")
+        patch: Option<str>,
+        @cli.Command(short: "t")
+        tag: Option<str>,
+        url: Option<str>,
+        @cli.Command(short: "y")
+        yes: bool,
+    },
+}
+
+/// The command line of Sisyphus: the global flags, accepted before or after the command, and the command.
+@derive(cli.Command)
+pub struct Cli {
+    @cli.Command(short: "i")
+    pub interactive: bool,
+    @cli.Command(short: "v")
+    pub version: bool,
+    @cli.Command(short: "j")
+    pub json: bool,
+    pub cmd: Cmd,
+}

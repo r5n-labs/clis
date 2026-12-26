@@ -1,0 +1,277 @@
+namespace sisyphus
+
+priv const LEDGER_LOCK_FILE: str = ".write.lock"
+priv const ACTIVE_FILE: str = "active.json"
+priv const REMOVING_FILE: str = "removing.json"
+priv const HISTORY_DIR: str = "history"
+priv const ARTIFACTS_DIR: str = "artifacts"
+priv const LEDGER_FILE_MODE: u32 = 384
+priv const AGGREGATE_TAG: str = "AggregateError"
+priv const CHANGED_MESSAGE: str = "Active release ledger changed in another process"
+
+/// A write the ledger refused because another process holds its lock or changed it meanwhile:
+/// the TypeScript `LockHeldError` and `LedgerChangedError`.
+pub struct LedgerConflict {
+    pub message: str
+}
+
+/// `c` as the `ReleaseLedgerError` fault callers report.
+priv fn conflict_fault(c: LedgerConflict) -> clikit.Fault {
+    ledger_fault(c.message)
+}
+
+priv fn ledger_changed() -> LedgerConflict {
+    LedgerConflict { message: CHANGED_MESSAGE.clone() }
+}
+
+priv fn active_path(paths: LedgerPaths) -> str {
+    std.path.join(paths.release_dir, ACTIVE_FILE)
+}
+
+priv fn removing_path(paths: LedgerPaths) -> str {
+    std.path.join(paths.release_dir, REMOVING_FILE)
+}
+
+priv fn history_dir(paths: LedgerPaths) -> str {
+    std.path.join(paths.release_dir, HISTORY_DIR)
+}
+
+priv fn artifacts_root(paths: LedgerPaths) -> str {
+    std.path.join(paths.release_dir, ARTIFACTS_DIR)
+}
+
+priv fn artifacts_dir(paths: LedgerPaths, id: str) -> str fails { clikit.Fault } {
+    if !is_release_id(id) { fail invalid_at("id", "invalid release ID $id") }
+    std.path.join(artifacts_root(paths), id)
+}
+
+priv fn history_path(paths: LedgerPaths, id: str) -> str fails { clikit.Fault } {
+    if !is_release_id(id) { fail invalid_at("id", "invalid release ID $id") }
+    std.path.join(history_dir(paths), "$id.json")
+}
+
+/// The code and text Node gives an error of `kind`, as in `ENOENT: no such file or directory`.
+priv fn node_code(kind: std.sys.IoKind) -> (str, str) {
+    match kind {
+        .NotFound => ("ENOENT", "no such file or directory"),
+        .Denied => ("EACCES", "permission denied"),
+        .Exists => ("EEXIST", "file already exists"),
+        .NotDir => ("ENOTDIR", "not a directory"),
+        .IsDir => ("EISDIR", "illegal operation on a directory"),
+        .NotEmpty => ("ENOTEMPTY", "directory not empty"),
+        .Invalid => ("EINVAL", "invalid argument"),
+        .Other { code } => ((std.os.Errno { code }).name(), (std.os.Errno { code }).message().lower()),
+        _ => ("EIO", kind.message().lower()),
+    }
+}
+
+/// The message Node writes for a failed `syscall` on `path`.
+priv fn node_error(kind: std.sys.IoKind, syscall: str, path: str) -> str {
+    let (code, text) = node_code(kind)
+    "$code: $text, $syscall '$path'"
+}
+
+/// Whether `path` exists, a link counting as itself.
+priv fn path_exists(path: str) -> bool needs { std.sys.Fs } fails { clikit.Fault } {
+    let r = try std.sys.Fs.stat(path)
+    match r {
+        .Ok(_) => true,
+        .Err(e) => if e.kind is .NotFound { false } else { fail clikit.fault("Error", node_error(e.kind, "lstat", path), "") },
+    }
+}
+
+/// Refuses `path` unless it is a real directory (`dir`) or a regular file, as `assertPathKind`.
+priv fn assert_path_kind(path: str, label: str, dir: bool, shown: str) needs { std.sys.Fs } fails { clikit.Fault } {
+    let st = std.sys.Fs.stat(path) catch {
+        std.sys.IoError { kind, .. } => fail ledger_fault("Invalid $label at $shown: ${node_error(kind, "lstat", path)}"),
+    }
+    let ok = if dir { st.kind is .Dir } else { st.kind is .File }
+    if !ok { fail ledger_fault("Invalid $label at $shown: expected a ${if dir { "real directory" } else { "regular file" }}") }
+}
+
+priv fn real_path(path: str) -> str needs { std.sys.Fs } fails { clikit.Fault } {
+    std.sys.Fs.resolve(path) catch {
+        std.sys.IoError { kind, .. } => fail ledger_fault(node_error(kind, "realpath", path)),
+    }
+}
+
+priv fn assert_contained(base: str, candidate: str, message: str) fails { clikit.Fault } {
+    let relative = std.path.relative(base, candidate)
+    if relative.is_empty() || relative == "." || is_escaping_path(relative) { fail ledger_fault(message) }
+}
+
+priv fn make_dir(path: str) needs { std.sys.Fs } fails { clikit.Fault } {
+    std.sys.Fs.make_dir_all(path) catch {
+        std.sys.IoError { kind, .. } => fail clikit.fault("Error", node_error(kind, "mkdir", path), ""),
+    }
+}
+
+/// Syncs the directory `path` so a rename or link in it is durable.
+priv fn sync_path(path: str) needs { std.sys.Fs } fails { clikit.Fault } {
+    sync_dir(path) catch {
+        std.sys.IoError { kind, .. } => fail clikit.fault("Error", node_error(kind, "fsync", path), ""),
+    }
+}
+
+/// The real path of release `id`'s artifacts directory, every level checked as `assertArtifactStorage`.
+priv fn assert_artifact_storage(paths: LedgerPaths, id: str) -> str needs { std.sys.Fs } fails { clikit.Fault } {
+    let dir = artifacts_dir(paths, id)?
+    assert_path_kind(paths.release_dir, "release directory", true, paths.release_dir)?
+    assert_path_kind(artifacts_root(paths), "artifacts root", true, artifacts_root(paths))?
+    assert_path_kind(dir, "artifacts directory for release $id", true, dir)?
+    let real_release = real_path(paths.release_dir)?
+    let real_root = real_path(artifacts_root(paths))?
+    let real_artifacts = real_path(dir)?
+    assert_contained(real_release, real_root, "Artifacts root escapes the release directory")?
+    assert_contained(real_root, real_artifacts, "Artifacts directory for release $id escapes the artifacts root")?
+    real_artifacts
+}
+
+/// Creates the release directory and release `id`'s artifacts directory, as `ensureLedgerStorage`.
+priv fn ensure_ledger_storage(paths: LedgerPaths, id: str) needs { std.sys.Fs } fails { clikit.Fault } {
+    make_dir(paths.release_dir)?
+    assert_path_kind(paths.release_dir, "release directory", true, paths.release_dir)?
+    make_dir(artifacts_root(paths))?
+    assert_path_kind(artifacts_root(paths), "artifacts root", true, artifacts_root(paths))?
+    make_dir(artifacts_dir(paths, id)?)?
+    let _ = assert_artifact_storage(paths, id)?
+}
+
+priv fn ensure_history_directory(paths: LedgerPaths) needs { std.sys.Fs } fails { clikit.Fault } {
+    assert_path_kind(paths.release_dir, "release directory", true, paths.release_dir)?
+    make_dir(history_dir(paths))?
+    assert_path_kind(history_dir(paths), "history directory", true, history_dir(paths))?
+    assert_contained(real_path(paths.release_dir)?, real_path(history_dir(paths))?, "History directory escapes the release directory")?
+}
+
+/// Refuses an artifact path that is not a regular file inside release `id`'s artifacts directory.
+priv fn assert_artifact_path_safe(paths: LedgerPaths, id: str, path: str) needs { std.sys.Fs } fails { clikit.Fault } {
+    let real_artifacts = assert_artifact_storage(paths, id)?
+    assert_path_kind(path, "release artifact", false, path)?
+    assert_contained(real_artifacts, real_path(path)?, "Release artifact escapes artifacts directory: $path")?
+}
+
+/// The sha512 SRI of the file at `path`.
+priv fn integrity_of(path: str) -> str needs { std.sys.Fs } fails { clikit.Fault } {
+    let bytes = std.sys.Fs.read(path) catch {
+        std.sys.IoError { kind, .. } => fail ledger_fault("Failed to read release artifact at $path: ${node_error(kind, "open", path)}"),
+    }
+    "$SRI_PREFIX${std.enc.base64_str(std.crypto.sha512(bytes.view_of()), std.enc.Base64.Standard)}"
+}
+
+/// Checks an artifact's place and sha512 SRI, hashing it once.
+priv fn validate_artifact_file(paths: LedgerPaths, id: str, name: str, artifact: Artifact) needs { std.sys.Fs } fails { clikit.Fault } {
+    let path = resolve_from(paths.release_dir, artifact.path)
+    assert_artifact_path_safe(paths, id, path)?
+    if integrity_of(path)? != artifact.integrity { fail ledger_fault("Invalid release ledger artifact for $name: sha512 integrity mismatch") }
+}
+
+/// Refuses a package manifest that is not a regular file inside the repository.
+priv fn validate_package_files(data: LedgerData, paths: LedgerPaths) needs { std.sys.Fs } fails { clikit.Fault } {
+    let real_root = real_path(paths.root)?
+    for pkg in data.packages {
+        let path = resolve_from(paths.root, pkg.file)
+        assert_path_kind(path, "package manifest for ${pkg.name}", false, pkg.file)?
+        assert_contained(real_root, real_path(path)?, "Package manifest for ${pkg.name} escapes the repository: ${pkg.file}")?
+    }
+}
+
+/// The tree of `commit`, as `resolveCommitTree` reads it.
+priv fn commit_tree(root: str, commit: str) -> str needs { std.sys.Fs, std.sys.Process, Child } fails { clikit.Fault } {
+    let r = git_run(root, ["rev-parse", "$commit^{tree}"])?
+    let tree = js_trim(r.stdout)
+    if !r.ok || !is_full_oid(tree) { fail ledger_fault("Cannot resolve release tree for commit $commit") }
+    tree
+}
+
+priv fn ledger_lock_subject() -> LockSubject {
+    LockSubject { held_by: "Release ledger is locked by another process", name: "release ledger lock" }
+}
+
+/// Takes the ledger write lock of the directory `dir`.
+priv fn lock_ledger(dir: str, own: OwnProcess) -> FileLock needs { std.sys.Fs, std.sys.Process, std.sys.Random, std.sys.Clock, Child } fails { clikit.Fault, LedgerConflict } {
+    acquire_file_lock(std.path.join(dir, LEDGER_LOCK_FILE), ledger_lock_subject(), own) catch {
+        LockHeld { message } => fail LedgerConflict { message: message.clone() },
+        _ => ?,
+    }
+}
+
+/// Removes the temporary file `path` after `failure`; a failed removal joins it in an `AggregateError`.
+priv fn cleanup_after_failure(path: str, failure: clikit.Fault, message: str) -> clikit.Fault needs { std.sys.Fs } {
+    let removed = try std.sys.Fs.remove(path)
+    let .Err(e) = removed else { return failure.clone() }
+    if e.kind is .NotFound { return failure.clone() }
+    clikit.Fault { tag: AGGREGATE_TAG, message: message.clone(), hint: "", causes: [failure.message.clone(), node_error(e.kind, "rm", path)] }
+}
+
+priv fn read_updated_at(path: str) -> Option<str> needs { std.sys.Fs } fails { clikit.Fault } {
+    let text = std.sys.Fs.read_text(path) catch {
+        std.sys.IoError { kind, .. } => fail ledger_fault("Failed to read active release ledger at $path before writing: ${node_error(kind, "open", path)}"),
+        _ => fail ledger_fault("Failed to read active release ledger at $path before writing: invalid UTF-8"),
+    }
+    let parsed = try std.json.Value.parse(text)
+    let .Ok(doc) = parsed else { fail ledger_fault("Failed to read active release ledger at $path before writing: not valid JSON") }
+    match field(doc, "updatedAt") {
+        .Some(.Str(s)) => .Some(s.clone()),
+        _ => .None,
+    }
+}
+
+priv fn write_new_file(path: str, content: str) needs { std.sys.Fs } fails { clikit.Fault } {
+    let fd: std.os.Fd = std.sys.Fs.open_mode_os(std.path.OsPath.from_str(path), .CreateNew, LEDGER_FILE_MODE) catch {
+        std.sys.IoError { kind, .. } => fail clikit.fault("Error", node_error(kind, "open", path), ""),
+    }
+    let written = try {
+        std.sys.Fs.write_all(fd, std.bytes.of_str(content))?
+        std.sys.Fs.sync(fd, .Ordered)?
+    }
+    std.sys.Fs.close_quiet(move fd)
+    if written is .Err(e) { fail clikit.fault("Error", node_error(e.kind, "write", path), "") }
+}
+
+/// The locked part of `atomic_write_ledger`; `.Some` when the ledger changed meanwhile.
+priv fn write_under_lock(path: str, temp: str, content: str, overwrite: bool, expected: Option<str>) -> Option<LedgerConflict> needs { std.sys.Fs } fails { clikit.Fault } {
+    let dir: str = std.path.parent(path) ?? "."
+    assert_path_kind(dir, "release directory", true, dir)?
+    if overwrite {
+        assert_path_kind(path, "active release ledger", false, path)?
+        if read_updated_at(path)? != expected { return .Some(ledger_changed()) }
+    }
+    write_new_file(temp, content)?
+    if overwrite {
+        std.sys.Fs.rename(temp, path) catch {
+            std.sys.IoError { kind, .. } => fail clikit.fault("Error", node_error(kind, "rename", temp), ""),
+        }
+    } else {
+        std.sys.Fs.link_os(std.path.OsPath.from_str(temp), std.path.OsPath.from_str(path)) catch {
+            std.sys.IoError { kind, .. } => {
+                if kind is .Exists { fail ledger_fault("Cannot create release ledger: active ledger already exists at $path") }
+                fail clikit.fault("Error", node_error(kind, "link", temp), "")
+            },
+        }
+        std.sys.Fs.remove(temp) catch {
+            std.sys.IoError { kind, .. } => fail clikit.fault("Error", node_error(kind, "unlink", temp), ""),
+        }
+    }
+    sync_path(dir)?
+    .None
+}
+
+/// Writes `data` to `path` under the ledger write lock, as `atomicWriteJson` does: an overwrite
+/// only while the file still has `expected` as its `updatedAt`, a new file only where none is.
+priv fn atomic_write_ledger(path: str, data: LedgerData, overwrite: bool, expected: Option<str>, own: OwnProcess) needs { std.sys.Fs, std.sys.Process, std.sys.Random, std.sys.Clock, Child } fails { clikit.Fault, LedgerConflict } {
+    let dir: str = std.path.parent(path) ?? "."
+    let temp = std.path.join(dir, ".${new_owner_id()?}.json.tmp")
+    let lock = lock_ledger(dir, own)?
+    let r = try write_under_lock(path, temp, ledger_text(data), overwrite, expected)
+    let failure: Option<clikit.Fault> = match r {
+        .Ok(c) => match c {
+            .Some(conflict) => .Some(cleanup_after_failure(temp, conflict_fault(conflict), "Failed to clean temporary ledger file at $temp")),
+            .None => .None,
+        },
+        .Err(f) => .Some(cleanup_after_failure(temp, f, "Failed to clean temporary ledger file at $temp")),
+    }
+    release_file_lock(lock)?
+    if r is .Ok(.Some(conflict)) && failure is .Some(f) && f.tag != AGGREGATE_TAG { fail conflict }
+    if failure is .Some(f) { fail f }
+}

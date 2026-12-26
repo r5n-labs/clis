@@ -1,0 +1,320 @@
+namespace sisyphus
+
+priv const REPORT_SCHEMA_VERSION: u64 = 1
+
+/// The mode of a roll report, as `ReleaseReportMode` names it.
+@derive(Copy)
+pub enum ReportMode { Abort, DryRun, PublishOnly, Release, Resume }
+
+/// The status of a roll report, as `ReleaseReportStatus` names it.
+@derive(Copy)
+pub enum ReportStatus { Aborted, Blocked, Completed, Failed, Planned }
+
+/// A package a release plans, before the ledger records it.
+pub struct PlannedPackage {
+    pub name: str
+    pub old_version: str
+    pub new_version: str
+    pub private: bool
+}
+
+/// A changelog entry a dry run shows.
+pub struct ReportChangelog {
+    pub file: str
+    pub entry: str
+}
+
+/// What an abort discarded.
+pub struct ReportAbort {
+    pub commit_discarded: bool
+    pub deleted_tags: Vec<str>
+}
+
+/// What a roll knows when it reports, as `ReportContext` and `RollState` hold it: the ledger once
+/// one exists, the planned packages and stones, the warnings so far and whether the one document
+/// was written.
+pub struct RollReport {
+    pub mode: ReportMode = .Release
+    pub ledger: Option<LedgerData> = .None
+    pub release_commit: Option<str> = .None
+    pub npm_tag: str = DEFAULT_NPM_TAG
+    pub visibility: Vec<NpmVisibility> = []
+    pub packages: Vec<PlannedPackage> = []
+    pub stones: Vec<str> = []
+    pub tags_enabled: Option<bool> = .None
+    pub warnings: Vec<str> = []
+}
+
+/// What a single report adds: the abort outcome, the blockers, the changelogs or the failure.
+pub struct ReportExtra {
+    pub abort: Option<ReportAbort> = .None
+    pub blockers: Option<Vec<PreflightIssue>> = .None
+    pub changelogs: Option<Vec<ReportChangelog>> = .None
+    pub error: Option<clikit.Fault> = .None
+}
+
+priv fn report_mode_name(m: ReportMode) -> str {
+    match m {
+        .Abort => "abort",
+        .DryRun => "dry-run",
+        .PublishOnly => "publish-only",
+        .Release => "release",
+        .Resume => "resume",
+    }
+}
+
+priv fn report_status_name(s: ReportStatus) -> str {
+    match s {
+        .Aborted => "aborted",
+        .Blocked => "blocked",
+        .Completed => "completed",
+        .Failed => "failed",
+        .Planned => "planned",
+    }
+}
+
+priv fn planned_from_bumped(packages: [Bumped]) -> Vec<PlannedPackage> {
+    let out: Vec<PlannedPackage> = []
+    for b in release_members(packages) {
+        out.push(PlannedPackage { name: b.pkg.name.clone(), old_version: b.pkg.version.clone(), new_version: b.new_version.clone(), private: b.pkg.private })
+    }
+    out
+}
+
+priv fn planned_from_released(packages: [Released]) -> Vec<PlannedPackage> {
+    let out: Vec<PlannedPackage> = []
+    for r in packages {
+        let version: str = r.new_version.clone() ?? r.pkg.version.clone()
+        out.push(PlannedPackage { name: r.pkg.name.clone(), old_version: r.pkg.version.clone(), new_version: version, private: r.pkg.private })
+    }
+    out
+}
+
+priv fn report_stone_ids(stones: [Stone]) -> Vec<str> {
+    let ids: Vec<str> = []
+    for s in stones {
+        ids.push(s.id.clone())
+    }
+    ids
+}
+
+priv fn pair_value(pairs: [(str, str)], key: str) -> Option<str> {
+    for p in pairs {
+        if p.0 == key { return .Some(p.1.clone()) }
+    }
+    .None
+}
+
+priv fn op_completed(op: Option<Operation>) -> bool {
+    match op {
+        .Some(o) => o.state is .Completed,
+        .None => false,
+    }
+}
+
+priv fn npm_op(data: LedgerData, name: str) -> Option<Operation> {
+    for p in data.npm {
+        if p.0 == name { return .Some(p.1.clone()) }
+    }
+    .None
+}
+
+priv fn artifact_integrity(data: LedgerData, name: str) -> Option<str> {
+    for p in data.artifacts {
+        if p.0 == name { return .Some(p.1.integrity.clone()) }
+    }
+    .None
+}
+
+priv fn visibility_json(visibility: [NpmVisibility], name: str) -> std.json.Value {
+    for v in visibility {
+        if v.name == name { return jbool(v.state is .Visible) }
+    }
+    std.json.Value.Null
+}
+
+priv fn report_package_json(name: str, old_version: str, new_version: str, private: bool, published: bool, registry: Option<str>, tag: Option<str>, integrity: Option<str>, visible: std.json.Value) -> std.json.Value {
+    let o = std.json.object()
+    o.push("integrity", clikit.opt_json(integrity))
+    o.push("name", clikit.str_json(name))
+    o.push("newVersion", clikit.str_json(new_version))
+    o.push("oldVersion", clikit.str_json(old_version))
+    o.push("private", jbool(private))
+    o.push("published", jbool(published))
+    o.push("registry", clikit.opt_json(registry))
+    o.push("tag", clikit.opt_json(tag))
+    o.push("visible", visible)
+    o.finish()
+}
+
+/// The report packages of `data`, as `fromLedger` lists them.
+priv fn ledger_report_packages(data: LedgerData, visibility: [NpmVisibility]) -> Vec<(str, std.json.Value, bool)> {
+    let out: Vec<(str, std.json.Value, bool)> = []
+    for p in data.packages {
+        let tag_name = release_tag(p.name, p.new_version)
+        let tag: Option<str> = if data.tags_ready && data.release_tags.contains(tag_name) { .Some(tag_name) } else { .None }
+        let published = op_completed(npm_op(data, p.name))
+        let doc = report_package_json(p.name, p.old_version, p.new_version, p.is_private, published, pair_value(data.npm_registries, p.name), tag, artifact_integrity(data, p.name), visibility_json(visibility, p.name))
+        out.push((p.new_version.clone(), doc, published))
+    }
+    out
+}
+
+priv fn plan_report_packages(packages: [PlannedPackage]) -> Vec<(str, std.json.Value, bool)> {
+    let out: Vec<(str, std.json.Value, bool)> = []
+    for p in packages {
+        out.push((p.new_version.clone(), report_package_json(p.name, p.old_version, p.new_version, p.private, false, .None, .None, .None, std.json.Value.Null), false))
+    }
+    out
+}
+
+priv fn predicted_tags(packages: [PlannedPackage], enabled: bool) -> Vec<str> {
+    if !enabled { return [] }
+    let tags: Vec<str> = []
+    for p in packages {
+        tags.push(release_tag(p.name, p.new_version))
+    }
+    utf16_sorted(tags)
+}
+
+priv fn provider_releases_done(data: Option<LedgerData>) -> bool {
+    let .Some(d) = data else { return false }
+    if d.provider_releases.is_empty() { return false }
+    for r in d.provider_releases {
+        if !(r.1.op.state is .Completed) { return false }
+    }
+    true
+}
+
+priv fn push_done(data: Option<LedgerData>) -> bool {
+    let .Some(d) = data else { return false }
+    match d.push {
+        .Some(p) => p.op.state is .Completed,
+        .None => false,
+    }
+}
+
+priv fn issue_json(issue: PreflightIssue) -> std.json.Value {
+    let o = std.json.object()
+    if !issue.hint.is_empty() { o.push("hint", clikit.str_json(issue.hint)) }
+    o.push("message", clikit.str_json(issue.message))
+    o.finish()
+}
+
+/// The failure of a report as `describeError` writes it: tag, causes, hint and message.
+priv fn report_error_json(f: clikit.Fault) -> std.json.Value {
+    let o = std.json.object()
+    o.push("_tag", clikit.str_json(f.tag))
+    if !f.causes.is_empty() { o.push("causes", jstrs(f.causes)) }
+    if !f.hint.is_empty() { o.push("hint", clikit.str_json(f.hint)) }
+    o.push("message", clikit.str_json(f.message))
+    o.finish()
+}
+
+/// The release report of `r` with `status`, as `buildReleaseReport` writes it. `tags_default` is
+/// what tags are when nothing set them: the flag, else the config.
+priv fn release_report_json(r: RollReport, status: ReportStatus, extra: ReportExtra, tags_default: bool) -> std.json.Value {
+    let rows = match r.ledger {
+        .Some(d) => ledger_report_packages(d, r.visibility),
+        .None => plan_report_packages(r.packages),
+    }
+    let packages: Vec<std.json.Value> = []
+    let published: Vec<std.json.Value> = []
+    for i in 0..rows.len() {
+        packages.push(rows[i].1.clone())
+        if !rows[i].2 { continue }
+        let o = std.json.object()
+        o.push("name", clikit.str_json(str_field(rows[i].1, "name")))
+        o.push("version", clikit.str_json(rows[i].0))
+        published.push(o.finish())
+    }
+    let discarded = match extra.abort {
+        .Some(a) => a.commit_discarded,
+        .None => false,
+    }
+    let release_commit: Option<str> = if discarded { .None } else {
+        match r.ledger {
+            .Some(d) => if d.release_commit.is_some() { d.release_commit.clone() } else { r.release_commit.clone() },
+            .None => r.release_commit.clone(),
+        }
+    }
+    let tags_all: Vec<str> = match r.ledger {
+        .Some(d) => if d.tags_ready { d.release_tags.clone() } else { [] },
+        .None => predicted_tags(r.packages, r.tags_enabled ?? tags_default),
+    }
+    let tags: Vec<str> = []
+    for t in tags_all {
+        let deleted = match extra.abort {
+            .Some(a) => a.deleted_tags.contains(t),
+            .None => false,
+        }
+        if !deleted { tags.push(t.clone()) }
+    }
+    let stones: Vec<str> = match r.ledger {
+        .Some(d) => ledger_stone_ids(d),
+        .None => r.stones.clone(),
+    }
+    let operations = std.json.object()
+    let npm_tag: str = match r.ledger {
+        .Some(d) => d.options.npm_tag.clone(),
+        .None => r.npm_tag.clone(),
+    }
+    operations.push("npmTag", clikit.str_json(npm_tag))
+    operations.push("providerReleases", jbool(provider_releases_done(r.ledger)))
+    operations.push("pushed", jbool(push_done(r.ledger)))
+    let doc = std.json.object()
+    doc.push("baseCommit", match r.ledger {
+        .Some(d) => clikit.str_json(d.base_commit),
+        .None => std.json.Value.Null,
+    })
+    doc.push("command", clikit.str_json("roll"))
+    doc.push("mode", clikit.str_json(report_mode_name(r.mode)))
+    doc.push("operations", operations.finish())
+    doc.push("packages", jlist(packages))
+    doc.push("published", jbool(!published.is_empty()))
+    doc.push("publishedPackages", jlist(published))
+    doc.push("releaseCommit", clikit.opt_json(release_commit))
+    doc.push("releaseId", match r.ledger {
+        .Some(d) => clikit.str_json(d.id),
+        .None => std.json.Value.Null,
+    })
+    doc.push("schemaVersion", .Number { value: std.json.Number { text: "$REPORT_SCHEMA_VERSION" } })
+    doc.push("status", clikit.str_json(report_status_name(status)))
+    doc.push("stones", jstrs(stones))
+    doc.push("tags", jstrs(tags))
+    doc.push("warnings", jstrs(r.warnings))
+    if extra.abort is .Some(a) {
+        let o = std.json.object()
+        o.push("commitDiscarded", jbool(a.commit_discarded))
+        o.push("deletedTags", jstrs(a.deleted_tags))
+        doc.push("abort", o.finish())
+    }
+    if extra.blockers is .Some(list) {
+        let items: Vec<std.json.Value> = []
+        for issue in list {
+            items.push(issue_json(issue))
+        }
+        doc.push("blockers", jlist(items))
+    }
+    if extra.changelogs is .Some(list) {
+        let items: Vec<std.json.Value> = []
+        for c in list {
+            let o = std.json.object()
+            o.push("entry", clikit.str_json(c.entry))
+            o.push("file", clikit.str_json(c.file))
+            items.push(o.finish())
+        }
+        doc.push("changelogs", jlist(items))
+    }
+    if extra.error is .Some(f) { doc.push("error", report_error_json(f)) }
+    doc.finish()
+}
+
+/// The ids of the stones `data` records.
+priv fn ledger_stone_ids(data: LedgerData) -> Vec<str> {
+    let ids: Vec<str> = []
+    for s in data.stones {
+        ids.push(str_field(s, "id"))
+    }
+    ids
+}

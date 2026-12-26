@@ -1,0 +1,184 @@
+namespace sisyphus
+
+priv const CHANGELOG_FILE: str = "packages/public/CHANGELOG.md"
+priv const ODD_FILE: str = "docs/a*b:c.md"
+priv const ODD_MATCH: str = "docs/aXb:c.md"
+
+/// A repository for release commits: the fixture package, a notes file and a file whose name a
+/// glob pathspec `a*b:c.md` would also match, committed with hooks pointed into the fixture.
+priv fn commit_repo(dir: str) -> str needs { std.sys.Fs, std.sys.Process, Child } fails { clikit.Fault, std.sys.IoError } {
+    let root = ledger_repo(dir)?
+    let _ = tgit(root, ["config", "core.hooksPath", "$root/.git/no-hooks"])?
+    put("$root/notes.txt", "notes\n")?
+    put("$root/$ODD_MATCH", "unrelated\n")?
+    let _ = tgit(root, ["add", "-A"])?
+    let _ = tgit(root, ["commit", "-q", "-m", "fixture files"])?
+    root
+}
+
+/// Writes the release changes (version, changelog, the odd file) and unrelated edits.
+priv fn write_release_changes(root: str) needs { std.sys.Fs } fails { std.sys.IoError } {
+    put("$root/$LEDGER_PKG_FILE", "{\n  \"name\": \"$LEDGER_PKG\",\n  \"version\": \"1.0.1\"\n}\n")?
+    put("$root/$CHANGELOG_FILE", "# 1.0.1\n")?
+    put("$root/$ODD_FILE", "release notes\n")?
+    put("$root/notes.txt", "edited outside the release\n")?
+    put("$root/$ODD_MATCH", "edited outside the release\n")?
+}
+
+priv fn commit_plan(root: str, commit: CommitConfig) -> ReleaseCommitPlan {
+    ReleaseCommitPlan { root: root.clone(), paths: [LEDGER_PKG_FILE, CHANGELOG_FILE, ODD_FILE], message: "chore(release): ship", commit: commit.clone() }
+}
+
+/// The staged paths of `root`, one per line.
+priv fn staged_paths(root: str) -> str needs { std.sys.Fs, std.sys.Process, Child } fails { clikit.Fault } {
+    tgit(root, ["diff", "--cached", "--name-only"])?
+}
+
+test "push: validates the release author as the TypeScript pattern does" {
+    assert commit_author_args(CommitConfig {})? == []
+    assert commit_author_args(CommitConfig { author: " Bot ", email: .Some(" bot@example.com ") })? == ["--author", "Bot <bot@example.com>"]
+    for email in ["bad", "a@b", "a@.b", "a@b.", "a b@c.d", "a@b@c.d", "<a@b.c>", "@b.c"] {
+        let r = try commit_author_args(CommitConfig { author: "Bot", email: .Some(email.clone()) })
+        let f = fault_of(move r)
+        if f.message != "Invalid release commit author" { fail clikit.fault("Mismatch", "$email was accepted", "") }
+        assert f.hint == "Set valid commit.author and commit.email"
+    }
+    assert commit_author_args(CommitConfig { author: "Bot", email: .Some("a.b@c.d.e") })? == ["--author", "Bot <a.b@c.d.e>"]
+    let only_email = try commit_author_args(CommitConfig { email: .Some("bot@example.com") })
+    assert fault_of(move only_email).message == "Invalid release commit author"
+    assert committer_overrides(CommitConfig { author: "Bot", email: .Some("bot@example.com") }) == ["GIT_COMMITTER_NAME=Bot", "GIT_COMMITTER_EMAIL=bot@example.com"]
+    assert committer_overrides(CommitConfig { author: "Bot", email: .Some("") }) == ["GIT_COMMITTER_NAME=Bot"]
+    assert committer_overrides(CommitConfig { email: .Some("bot@example.com") }) == []
+    assert release_tag("@scope/pkg", "1.2.3") == "@scope/pkg@1.2.3"
+}
+
+@timeout(ms: 300000)
+test "push: commits only the release-owned paths with the configured author and records the expected tree" {
+    provide { std.sys.Host } {
+        provide { Child.Fixed(git_test_env()) } {
+            let t = std.r#test.TempDir.with_prefix("sis-release-commit")?
+            defer std.r#test.TempDir.close_quiet(move t)
+            let root = commit_repo(t.path())?
+            let own = own_process()?
+            let base = tgit(root, ["rev-parse", "HEAD"])?
+            let l = new_ledger(ledger_input(false, false, false), root, own)?
+            write_release_changes(root)?
+            let local = LocalReleaseState {}
+            let ledger = l
+            let has_ledger = true
+            let config = CommitConfig { author: "Release Bot", email: .Some("bot@example.com"), message: "unused" }
+            create_release_commit(commit_plan(root, config), mut local, mut ledger, has_ledger)?
+            let oid = tgit(root, ["rev-parse", "HEAD"])?
+            assert local.commit_created
+            let .Some(created) = local.created_commit.clone() else { fail clikit.fault("Missing", "Expected the created commit", "") }
+            assert created.base == base && created.oid == oid && created.reference == .Some("refs/heads/main")
+            assert tgit(root, ["show", "--name-only", "--format=", "HEAD"])? == "$ODD_FILE\n$CHANGELOG_FILE\n$LEDGER_PKG_FILE"
+            assert tgit(root, ["log", "-1", "--format=%an|%ae|%cn|%ce|%s"])? == "Release Bot|bot@example.com|Release Bot|bot@example.com|chore(release): ship"
+            assert tgit(root, ["status", "--porcelain"])? == "M $ODD_MATCH\n M notes.txt"
+            let tree = tgit(root, ["rev-parse", "HEAD^{tree}"])?
+            let recorded = ledger
+            assert recorded.value.expected_release_tree == .Some(tree.clone())
+            assert active_ledger(root, own, false)?.value.expected_release_tree == .Some(tree)
+        }
+    }
+}
+
+@timeout(ms: 300000)
+test "push: refuses an invalid author and a moved base without leaving release paths staged" {
+    provide { std.sys.Host } {
+        provide { Child.Fixed(git_test_env()) } {
+            let t = std.r#test.TempDir.with_prefix("sis-release-refuse")?
+            defer std.r#test.TempDir.close_quiet(move t)
+            let root = commit_repo(t.path())?
+            let own = own_process()?
+            let l = new_ledger(ledger_input(false, false, false), root, own)?
+            write_release_changes(root)?
+            let local = LocalReleaseState {}
+            let ledger = l
+            let has_ledger = true
+            let invalid = try create_release_commit(commit_plan(root, CommitConfig { author: "Bot", email: .Some("bad") }), mut local, mut ledger, has_ledger)
+            assert fault_of(move invalid).message == "Invalid release commit author"
+            assert staged_paths(root)? == ""
+            put("$root/other.txt", "moves HEAD\n")?
+            let _ = tgit(root, ["add", "other.txt"])?
+            let _ = tgit(root, ["commit", "-q", "-m", "moved"])?
+            let moved = try create_release_commit(commit_plan(root, CommitConfig {}), mut local, mut ledger, has_ledger)
+            let f = fault_of(move moved)
+            assert f.message == "Release base commit changed before commit creation" && f.hint == "Restart the release from the intended branch"
+            assert staged_paths(root)? == "" && !local.commit_created && local.rollback_blocked.is_none()
+        }
+    }
+}
+
+@timeout(ms: 300000)
+test "push: unstages only release-owned paths when a commit hook fails silently" {
+    provide { std.sys.Host } {
+        provide { Child.Fixed(git_test_env()) } {
+            let t = std.r#test.TempDir.with_prefix("sis-release-hook")?
+            defer std.r#test.TempDir.close_quiet(move t)
+            let root = commit_repo(t.path())?
+            let base = tgit(root, ["rev-parse", "HEAD"])?
+            write_release_changes(root)?
+            let _ = tgit(root, ["add", "notes.txt"])?
+            install_hook(root, "pre-commit", "exit 1")?
+            let local = LocalReleaseState {}
+            let ledger = no_ledger(own_process()?)
+            let has_ledger = false
+            let r = try create_release_commit(commit_plan(root, CommitConfig {}), mut local, mut ledger, has_ledger)
+            let f = fault_of(move r)
+            assert f.message == "Failed to create commit: Failed with exit code 1"
+            assert staged_paths(root)? == "notes.txt"
+            assert tgit(root, ["rev-parse", "HEAD"])? == base && !local.commit_created && local.rollback_blocked.is_none()
+        }
+    }
+}
+
+@timeout(ms: 300000)
+test "push: blocks rollback when a commit hook changes a release-owned file" {
+    provide { std.sys.Host } {
+        provide { Child.Fixed(git_test_env()) } {
+            let t = std.r#test.TempDir.with_prefix("sis-release-hook-edit")?
+            defer std.r#test.TempDir.close_quiet(move t)
+            let root = commit_repo(t.path())?
+            write_release_changes(root)?
+            install_hook(root, "pre-commit", "echo hook >> '$root/$LEDGER_PKG_FILE'\necho 'hook says no' >&2\nexit 1")?
+            let local = LocalReleaseState {}
+            let ledger = no_ledger(own_process()?)
+            let has_ledger = false
+            let r = try create_release_commit(commit_plan(root, CommitConfig {}), mut local, mut ledger, has_ledger)
+            let f = fault_of(move r)
+            assert f.tag == "AggregateError" && f.message == "Commit failed after a hook changed release-owned files"
+            assert f.causes == ["Failed to create commit: hook says no"]
+            assert local.rollback_blocked == .Some("release-owned files changed while commit hooks ran")
+            assert staged_paths(root)?.contains(LEDGER_PKG_FILE)
+        }
+    }
+}
+
+@timeout(ms: 300000)
+test "push: commits without a ledger and creates lightweight tags even when tag signing is on" {
+    provide { std.sys.Host } {
+        provide { Child.Fixed(git_test_env()) } {
+            let t = std.r#test.TempDir.with_prefix("sis-release-tags")?
+            defer std.r#test.TempDir.close_quiet(move t)
+            let root = commit_repo(t.path())?
+            let base = tgit(root, ["rev-parse", "HEAD"])?
+            write_release_changes(root)?
+            let local = LocalReleaseState {}
+            let ledger = no_ledger(own_process()?)
+            let has_ledger = false
+            create_release_commit(commit_plan(root, CommitConfig {}), mut local, mut ledger, has_ledger)?
+            assert tgit(root, ["log", "-1", "--format=%an|%P"])? == "Fixture|$base"
+            let _ = tgit(root, ["config", "tag.gpgSign", "true"])?
+            let _ = tgit(root, ["config", "tag.forceSignAnnotated", "true"])?
+            let oid = tgit(root, ["rev-parse", "HEAD"])?
+            create_release_tags(root, ["$LEDGER_PKG@1.0.1", "other@2.0.0"], mut local)?
+            assert tgit(root, ["cat-file", "-t", "refs/tags/$LEDGER_PKG@1.0.1"])? == "commit"
+            assert tgit(root, ["rev-parse", "refs/tags/other@2.0.0"])? == oid
+            assert local.created_tags == ["$LEDGER_PKG@1.0.1", "other@2.0.0"]
+            assert local.tag_targets == [("$LEDGER_PKG@1.0.1", oid.clone()), ("other@2.0.0", oid.clone())]
+            let again = try create_release_tags(root, ["other@2.0.0"], mut local)
+            assert fault_of(move again).message.starts_with("Failed to create tag other@2.0.0: ")
+        }
+    }
+}

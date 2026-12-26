@@ -1,0 +1,12 @@
+=== sis check --json
+exit 1
+{
+  "error": {
+    "_tag": "Exit",
+    "message": "Could not read package.json",
+    "hint": "Ensure you're in a project root directory.",
+    "exitCode": 1,
+    "causes": []
+  }
+}
+

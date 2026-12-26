@@ -1,0 +1,108 @@
+namespace sisyphus
+
+priv const UNIT_NEXT_VERSION: str = "0.9.1"
+priv const UNIT_TARBALLS: str = "atlas/.build/npm/tarballs"
+priv const UNIT_FILES: [str; 4] = [UNIT_DARWIN_FILE, UNIT_LINUX_FILE, UNIT_LAUNCHER_FILE, "atlas/package.blood"]
+
+/// The prebuilt command of the fixture unit: it packs every member with `npm pack`, the platform
+/// members with their binary from `SIS_PREBUILT_DIR`, and misbehaves as the file `mode` there says.
+priv const UNIT_PACK_SCRIPT: str = "#!/bin/sh
+set -eu
+mode=$$(cat \"$$SIS_PREBUILT_DIR/mode\")
+echo run >> .git/pack-runs
+if [ \"$$mode\" = fail ]; then echo \"pack failed on purpose\" >&2; exit 3; fi
+if [ \"$$mode\" = dirty ]; then echo changed >> atlas/src/main.blood; fi
+out=atlas/.build/npm
+mkdir -p \"$$out/tarballs\"
+for dir in atlas/npm/*/; do
+  name=$$(basename \"$$dir\")
+  if [ \"$$mode\" = skip-linux ] && [ \"$$name\" = atlas-linux-x64 ]; then continue; fi
+  rm -rf \"$$out/stage-$$name\"
+  cp -R \"$$dir\" \"$$out/stage-$$name\"
+  if [ \"$$name\" != atlas ]; then
+    mkdir -p \"$$out/stage-$$name/bin\"
+    cp \"$$SIS_PREBUILT_DIR/$$name\" \"$$out/stage-$$name/bin/atlas\"
+  fi
+  if [ \"$$mode\" = stale-pin ] && [ \"$$name\" = atlas ]; then
+    sed 's|linux-x64\": \"0.9.1\"|linux-x64\": \"0.9.0\"|' \"$$dir/package.json\" > \"$$out/stage-$$name/package.json\"
+  fi
+  (cd \"$$out/stage-$$name\" && npm pack --ignore-scripts --pack-destination ../tarballs > /dev/null)
+done
+if [ \"$$mode\" = duplicate-linux ]; then
+  cp \"$$out/tarballs/fixture-atlas-linux-x64-0.9.1.tgz\" \"$$out/tarballs/copy-of-linux.tgz\"
+fi
+if [ \"$$mode\" = stray ]; then
+  mkdir -p \"$$out/stage-other\"
+  printf '{\"name\":\"@fixture/other\",\"version\":\"0.9.1\"}' > \"$$out/stage-other/package.json\"
+  (cd \"$$out/stage-other\" && npm pack --ignore-scripts --pack-destination ../tarballs > /dev/null)
+fi
+"
+
+/// The lane's directory of prebuilt binaries.
+priv fn prebuilt_dir(l: RollLane) -> str {
+    std.path.join(l.fakes.dir, "prebuilt")
+}
+
+/// Makes the lane's next pack runs behave as `mode`; `ok` packs every member once.
+priv fn set_pack_mode(l: RollLane, mode: str) needs { std.sys.Fs } fails { clikit.Fault } {
+    put(std.path.join(prebuilt_dir(l), "mode"), mode) catch {
+        std.sys.IoError { kind, .. } => fail clikit.fault("Error", "Could not set the pack mode: ${kind.message()}", ""),
+    }
+}
+
+/// Adds the atlas unit, its pack script and a patch stone for the launcher to the lane's
+/// workspace and pushes them; the lane with `SIS_PREBUILT_DIR` set. The root build and the
+/// package builds are logged under `.git`.
+priv fn with_unit(l: RollLane) -> RollLane needs { std.sys.Fs, std.sys.Process } fails { clikit.Fault } {
+    let out = l.clone()
+    out.env.push("SIS_PREBUILT_DIR=${prebuilt_dir(l)}")
+    provide { Child.Fixed(out.env.clone()) } {
+        write_unit_lane(out) catch {
+            std.sys.IoError { kind, .. } => fail clikit.fault("Error", "Could not add the unit to ${l.root}: ${kind.message()}", ""),
+            _ => ?,
+        }
+    }
+    out
+}
+
+priv fn write_unit_lane(l: RollLane) needs { std.sys.Fs, std.sys.Process, Child } fails { clikit.Fault, std.sys.IoError } {
+    for name in ["atlas-darwin-arm64", "atlas-linux-x64"] {
+        put(std.path.join(prebuilt_dir(l), name), "binary for $name\n")?
+    }
+    set_pack_mode(l, "ok")?
+    write_atlas(l.root, UNIT_VERSION)?
+    put("${l.root}/atlas/scripts/pack.sh", UNIT_PACK_SCRIPT)?
+    put("${l.root}/.gitignore", "node_modules\natlas/.build/\n")?
+    let unit = atlas_unit("").replace("\"tarballs\": ${quote(UNIT_TARBALLS)}", "\"tarballs\": ${quote(UNIT_TARBALLS)}, \"outputs\": [\"atlas/.build/**\"]")
+    let build = "\"root\": [[\"sh\", \"-c\", \"echo root >> .git/builds\"]], \"command\": [\"sh\", \"-c\", ${quote("basename \"$$PWD\" >> \"$$(git rev-parse --git-common-dir)/builds\"")}]"
+    put("${l.root}/.sisyphus/config.json", "{ \"units\": { $unit }, \"release\": { \"build\": { $build } } }\n")?
+    put("${l.root}/.sisyphus/stones/0002-atlas.json", "{\"id\": \"0002-atlas\", \"message\": \"Fix atlas\", \"patch\": [${quote(UNIT_LAUNCHER)}]}\n")?
+    let _ = tgit(l.root, ["add", "-A"])?
+    let _ = tgit(l.root, ["commit", "-q", "--no-verify", "-m", "add the atlas unit"])?
+    let _ = tgit(l.root, ["push", "-q", "origin", "main"])?
+}
+
+/// `lane_state` with the unit's files, the commit of each tag relative to `HEAD`, and the builds
+/// and pack runs so far.
+priv fn unit_lane_state(l: RollLane) -> str needs { std.sys.Fs, std.sys.Process, Child } fails { clikit.Fault } {
+    let parts: Vec<str> = [lane_state(l)?]
+    for f in UNIT_FILES {
+        parts.push(file_text("${l.root}/$f"))
+    }
+    let head = tgit(l.root, ["rev-parse", "HEAD"])?
+    parts.push(tgit(l.root, ["for-each-ref", "--format=%(refname:strip=2) %(objectname)", "refs/tags"])?.replace(head, "HEAD"))
+    parts.push(tgit(l.root, ["status", "--porcelain"])?)
+    parts.push("builds: ${join(non_empty_lines(file_text("${l.root}/.git/builds")), ",")}")
+    parts.push("pack runs: ${pack_runs(l)}")
+    join(parts, "\n--\n")
+}
+
+/// How often the prebuilt command ran in the lane.
+priv fn pack_runs(l: RollLane) -> u64 needs { std.sys.Fs } {
+    non_empty_lines(file_text("${l.root}/.git/pack-runs")).len()
+}
+
+/// The tag of every member of the unit at the next version, in configured order.
+priv fn unit_tags() -> Vec<str> {
+    ["$UNIT_DARWIN@$UNIT_NEXT_VERSION", "$UNIT_LINUX@$UNIT_NEXT_VERSION", "$UNIT_LAUNCHER@$UNIT_NEXT_VERSION"]
+}

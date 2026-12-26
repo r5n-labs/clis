@@ -90,7 +90,7 @@ pub fn command_docs() -> Vec<clikit.CommandDoc> {
             name: "profiles",
             description: "List Atlas profiles, or show one profile and its source",
             options: [cwd_doc()],
-            positionals: [("PROFILE", "Profile to show; omit it to list every profile")],
+            positionals: [clikit.PositionalDoc { name: "PROFILE", description: "Profile to show; omit it to list every profile" }],
         },
         clikit.CommandDoc {
             name: "export",
@@ -107,14 +107,17 @@ pub fn command_docs() -> Vec<clikit.CommandDoc> {
             description: "Run a command with resolved Atlas env; Atlas options go before the command",
             json: false,
             options: [cwd_doc(), profile_doc()],
-            positionals: [("COMMAND", "Command and its arguments, passed on unchanged")],
+            positionals: [clikit.PositionalDoc { name: "COMMAND", variadic: true, description: "Command and its arguments, passed on unchanged" }],
         },
     ]
 }
 
 /// The retired command paths and the commands that replace them.
-pub fn retired_paths() -> Vec<(str, str)> {
-    [("profiles list", "atlas profiles"), ("profiles show", "atlas profiles <profile>")]
+pub fn retired_paths() -> Vec<clikit.Retired> {
+    [
+        clikit.Retired { path: "profiles list", replacement: "atlas profiles" },
+        clikit.Retired { path: "profiles show", replacement: "atlas profiles <profile>" },
+    ]
 }
 
 /// The command whose operands, from the first on, belong to the program it starts.
@@ -126,6 +129,7 @@ pub fn info() -> clikit.Info {
         name: NAME.clone(),
         version: VERSION.clone(),
         description: DESCRIPTION.clone(),
+        globals: clikit.standard_globals(),
         commands: command_docs(),
         exit_codes: exit_codes(),
         retired: retired_paths(),

@@ -1,0 +1,75 @@
+namespace clikit
+
+/// How a question ended.
+@derive(Copy)
+priv enum Ending {
+    Answered,
+    Cancelled,
+    Signal { number: i32 },
+}
+
+/// The person at the terminal gave up on a question: the command ends with exit 0 and prints
+/// nothing more.
+pub fn cancelled() -> Fault {
+    Fault { tag: CANCEL_TAG, message: "Operation cancelled", code: 0, quiet: true }
+}
+
+pub fn is_cancel(f: Fault) -> bool {
+    f.tag == CANCEL_TAG
+}
+
+/// A signal ended a question: the command ends as a shell reports it, with 128 plus its number.
+priv fn interrupted(number: i32) -> Fault {
+    Fault { tag: SIGNAL_TAG, message: "Interrupted by signal $number", code: (SIGNAL_CODE_BASE + number).to_u8(), quiet: true }
+}
+
+/// Asks `a` until it is answered, and gives the terminal back however it ends. Every question
+/// starts from an empty input queue, so no key typed before it can answer it.
+priv fn converse(mut a: Asked) needs { Console } fails { Fault } {
+    let what = sanitise(a.message, false)
+    if !Console.attended() { fail usage_error("Cannot prompt for $what without a terminal", "Pass the value as an argument or option instead") }
+    let raw = try { Console.open()? } catch { std.sys.IoError { path, kind } => fail terminal_fault(what, std.sys.IoError { path, kind }) }
+    let ended = try converse_on(mut raw, mut a)
+    let closed = try Console.close(move raw)
+    match ended {
+        .Ok(.Signal { number }) => fail interrupted(number),
+        .Ok(.Cancelled) => fail cancelled(),
+        .Err(e) => fail terminal_fault(what, e),
+        .Ok(.Answered) => if closed is .Err(e) { fail terminal_fault(what, e) },
+    }
+}
+
+priv fn terminal_fault(what: str, e: std.sys.IoError) -> Fault {
+    io_fault("Error", "Could not ask for $what on this terminal", "Pass the value as an argument or option instead", e)
+}
+
+priv fn converse_on(mut raw: RawConsole, mut a: Asked) -> Ending needs { Console } fails { std.sys.IoError } {
+    let colour = Console.colour()
+    let drawn = Drawn {}
+    let typed: Vec<u8> = []
+    loop {
+        let (rows, columns) = Console.size()
+        let look = Look { width: columns - 1, height: rows, colour }
+        Console.draw(repaint(mut drawn, frame_of(a, look), columns))?
+        let step: Step = .Stay
+        let settled = false
+        let signal: Option<i32> = .None
+        match Console.hear(mut raw, if typed.is_empty() { .None } else { .Some(ESCAPE_WAIT_NS) })? {
+            .Typed { bytes } => typed.append_copy(bytes),
+            .Quiet => settled = true,
+            .Closed => step = .Cancelled,
+            .Signal { number } => { signal = .Some(number); step = .Cancelled },
+        }
+        for key in take_keys(mut typed, settled) {
+            step = if a.choices.is_empty() { step_line(mut a.line, key) } else { step_list(mut a.list, key) }
+            if !(step is .Stay) { break }
+        }
+        if step is .Stay { continue }
+        let last = Frame { rows: [record_row(a, step, look)] }
+        let recorded = try Console.draw("${repaint(mut drawn, last, columns)}\r\n$SHOW_CURSOR")
+        if signal is .Some(number) { return .Signal { number } }
+        if step is .Cancelled { return .Cancelled }
+        recorded?
+        return .Answered
+    }
+}

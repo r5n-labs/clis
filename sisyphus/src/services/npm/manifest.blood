@@ -1,0 +1,214 @@
+namespace sisyphus
+
+priv const CATALOG_PREFIX: str = "catalog:"
+priv const DEFAULT_CATALOG: str = "default"
+priv const DEFAULT_MANIFEST_INDENT: str = "  "
+priv const PUBLISHED_SECTIONS: [str; 3] = ["dependencies", "optionalDependencies", "peerDependencies"]
+priv const DEV_DEPENDENCIES: str = "devDependencies"
+priv const TYPE_ERROR_TAG: str = "TypeError"
+priv const SYNTAX_ERROR_TAG: str = "SyntaxError"
+
+/// A named catalog: dependency names and the specifiers they resolve to.
+pub struct Catalog {
+    pub name: str
+    pub entries: Vec<(str, std.json.Value)>
+}
+
+/// A workspace package as a publish manifest sees it: its version, if any, and whether it is
+/// private.
+pub struct WorkspaceVersion {
+    pub name: str
+    pub version: Option<str>
+    pub private: bool
+}
+
+/// The pairs of `v` with `over` laid on top, as an object spread of both does: a key `over`
+/// repeats keeps its first position and takes `over`'s value.
+priv fn spread_members(base: Vec<(str, std.json.Value)>, over: std.json.Value) -> Vec<(str, std.json.Value)> {
+    let out = base.clone()
+    for m in js_members(over) {
+        let key = m.0.clone()
+        let at = out.find_index(|e| e.0 == key)
+        if at is .Some(i) { std.mem.replace(mut out[i], m.clone()) } else { out.push(m.clone()) }
+    }
+    out
+}
+
+/// The `workspaces` object of a root manifest, or `.None` when it is absent or a list.
+priv fn workspaces_object(root: std.json.Value) -> Option<std.json.Value> {
+    let .Some(w) = field(root, "workspaces") else { return .None }
+    if is_object(w) { .Some(w) } else { .None }
+}
+
+/// Lays the named catalogs of the object `named` over `catalogs`, a repeated name replacing the
+/// whole catalog in place.
+priv fn add_catalogs(catalogs: Vec<Catalog>, named: Option<std.json.Value>) -> Vec<Catalog> {
+    let out = catalogs.clone()
+    let .Some(v) = named else { return out }
+    for m in js_members(v) {
+        let name = m.0.clone()
+        let catalog = Catalog { name: name.clone(), entries: js_members(m.1) }
+        let at = out.find_index(|c| c.name == name)
+        if at is .Some(i) { std.mem.replace(mut out[i], catalog) } else { out.push(catalog) }
+    }
+    out
+}
+
+/// The catalogs of a root manifest as `extractCatalogs` builds them: `default` from `catalog`
+/// and `workspaces.catalog`, then `catalogs` and `workspaces.catalogs`, later entries winning.
+priv fn extract_catalogs(root: std.json.Value) -> Vec<Catalog> {
+    let workspaces = workspaces_object(root)
+    let defaults = spread_members([], field(root, "catalog") ?? jempty())
+    if workspaces is .Some(w) { defaults = spread_members(defaults, field(w, "catalog") ?? jempty()) }
+    let catalogs: Vec<Catalog> = [Catalog { name: DEFAULT_CATALOG.clone(), entries: defaults }]
+    catalogs = add_catalogs(catalogs, field(root, "catalogs"))
+    if workspaces is .Some(w) { catalogs = add_catalogs(catalogs, field(w, "catalogs")) }
+    catalogs
+}
+
+/// The workspace versions of `packages`, an empty version read as none.
+priv fn workspace_versions_from_packages(packages: [Package]) -> Vec<WorkspaceVersion> {
+    let out: Vec<WorkspaceVersion> = []
+    for p in packages {
+        let version: Option<str> = if p.version.is_empty() { .None } else { .Some(p.version.clone()) }
+        let name = p.name.clone()
+        let entry = WorkspaceVersion { name: name.clone(), version, private: p.private }
+        let at = out.find_index(|e| e.name == name)
+        if at is .Some(i) { std.mem.replace(mut out[i], entry) } else { out.push(entry) }
+    }
+    out
+}
+
+/// Whether the JSON number `text` is zero: no digit of its mantissa is other than `0`.
+priv fn is_zero_number(text: str) -> bool {
+    for i in 0..text.len() {
+        let b = text.byte(i)
+        if b == 101 || b == 69 { return true }
+        if b >= 49 && b <= 57 { return false }
+    }
+    true
+}
+
+/// Whether `v` is falsy in JavaScript.
+priv fn is_falsy(v: std.json.Value) -> bool {
+    match v {
+        .Null => true,
+        .Bool(b) => !b,
+        .Number(n) => is_zero_number(n.text),
+        .Str(s) => s.is_empty(),
+        _ => false,
+    }
+}
+
+priv fn resolve_catalog_version(name: str, specifier: str, catalogs: [Catalog], package_name: str) -> std.json.Value fails { clikit.Fault } {
+    let rest: str = specifier[CATALOG_PREFIX.len()..].clone()
+    let catalog_name: str = if rest.is_empty() { DEFAULT_CATALOG.clone() } else { rest }
+    let missing = clikit.fault(EXIT_TAG, "Catalog \"$catalog_name\" has no entry for \"$name\" (required by $package_name)", "Add the entry to the root package.json catalog before publishing")
+    let .Some(ci) = catalogs.find_index(|c| c.name == catalog_name) else { fail missing }
+    let .Some(version) = member(catalogs[ci].entries, name) else { fail missing }
+    if is_falsy(version) { fail missing }
+    version
+}
+
+priv fn resolve_workspace_version(name: str, specifier: str, versions: [WorkspaceVersion], package_name: str) -> str fails { clikit.Fault } {
+    let range: str = specifier[WORKSPACE_PREFIX.len()..].clone()
+    let .Some(ei) = versions.find_index(|e| e.name == name) else {
+        fail clikit.fault(EXIT_TAG, "Workspace package \"$name\" (required by $package_name) was not found in the workspace", "Check the dependency name against your workspaces globs")
+    }
+    let entry = versions[ei].clone()
+    if entry.private {
+        fail clikit.fault(EXIT_TAG, "\"$package_name\" depends on private workspace package \"$name\", which is not published to the registry", "Move \"$name\" to devDependencies (bundled CLIs do not need it at runtime) or publish it first")
+    }
+    if range != "*" && range != "^" && range != "~" {
+        if range.is_empty() {
+            fail clikit.fault(EXIT_TAG, "Invalid workspace specifier \"$specifier\" for \"$name\" (required by $package_name)", "Use workspace:*, workspace:^, workspace:~, or workspace:<range>")
+        }
+        return range
+    }
+    let .Some(version) = entry.version else {
+        fail clikit.fault(EXIT_TAG, "Workspace package \"$name\" (required by $package_name) has no version in its package.json", "Add a version field before publishing")
+    }
+    if range == "*" { version } else { "$range$version" }
+}
+
+/// The section `key` of a manifest with every `catalog:` and `workspace:` specifier resolved.
+priv fn resolve_dependencies(key: str, deps: std.json.Value, catalogs: [Catalog], versions: [WorkspaceVersion], package_name: str) -> std.json.Value fails { clikit.Fault } {
+    if !is_object(deps) {
+        fail clikit.fault(TYPE_ERROR_TAG, "Invalid $key in $package_name: expected an object of dependency specifiers", "Write $key as an object that maps package names to version specifiers")
+    }
+    let out: Vec<(str, std.json.Value)> = []
+    for m in js_members(deps) {
+        let name = m.0.clone()
+        let .Str(specifier) = m.1 else {
+            fail clikit.fault(TYPE_ERROR_TAG, "Invalid $key specifier for \"$name\" in $package_name: expected a string", "Write each dependency version as a string specifier")
+        }
+        let resolved: std.json.Value = if specifier.starts_with(CATALOG_PREFIX) {
+            resolve_catalog_version(name, specifier, catalogs, package_name)?
+        } else if specifier.starts_with(WORKSPACE_PREFIX) {
+            clikit.str_json(resolve_workspace_version(name, specifier, versions, package_name)?)
+        } else {
+            clikit.str_json(specifier)
+        }
+        out.push((name, resolved))
+    }
+    from_members(out)
+}
+
+/// The indentation `JSON.stringify` gets in `renderPublishManifest`: the first run of spaces and
+/// tabs that starts a line, cut to ten characters, or two spaces when no line is indented.
+priv fn manifest_indent(text: str) -> str {
+    let at_line_start = true
+    for i in 0..text.len() {
+        let b = text.byte(i)
+        if at_line_start && (b == 32 || b == 9) {
+            let end = i
+            while end < text.len() && (text.byte(end) == 32 || text.byte(end) == 9) {
+                end = end + 1
+            }
+            let length: u64 = if end - i > MAX_JSON_INDENT { MAX_JSON_INDENT } else { end - i }
+            return text[i..i + length].clone()
+        }
+        at_line_start = b == 10
+    }
+    DEFAULT_MANIFEST_INDENT.clone()
+}
+
+/// `v` with the members of every object in the order JavaScript lists them.
+priv fn js_ordered(v: std.json.Value) -> std.json.Value {
+    match v {
+        .List { items } => {
+            let out: Vec<std.json.Value> = []
+            for i in 0..items.len() {
+                out.push(js_ordered(items[i]))
+            }
+            jlist(out)
+        },
+        .Object { .. } => {
+            let out: Vec<(str, std.json.Value)> = []
+            for m in js_members(v) {
+                out.push((m.0.clone(), js_ordered(m.1)))
+            }
+            from_members(out)
+        },
+        _ => v.clone(),
+    }
+}
+
+/// The manifest `npm publish` gets for `original_text`: `catalog:` and `workspace:` specifiers
+/// resolved in the published sections, `devDependencies` removed, the key order and indentation
+/// kept and a final newline.
+priv fn render_publish_manifest(original_text: str, catalogs: [Catalog], versions: [WorkspaceVersion]) -> str fails { clikit.Fault } {
+    let parsed = try std.json.Value.parse(original_text)
+    let .Ok(manifest) = parsed else { fail clikit.fault(SYNTAX_ERROR_TAG, "Package manifest is not valid JSON", "") }
+    if !is_object(manifest) { fail clikit.fault(TYPE_ERROR_TAG, "Package manifest must be a JSON object", "") }
+    let package_name = js_string_of(field(manifest, "name"))
+    let out: Vec<(str, std.json.Value)> = []
+    for m in js_members(manifest) {
+        if m.0 == DEV_DEPENDENCIES { continue }
+        let key = m.0.clone()
+        let published = PUBLISHED_SECTIONS.find_index(|s| s == key).is_some()
+        let value: std.json.Value = if published && !is_falsy(m.1) { resolve_dependencies(key, m.1, catalogs, versions, package_name)? } else { js_ordered(m.1) }
+        out.push((key, value))
+    }
+    "${js_stringify(from_members(out), "", manifest_indent(original_text))}\n"
+}

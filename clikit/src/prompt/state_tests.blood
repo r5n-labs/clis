@@ -1,0 +1,94 @@
+namespace clikit
+
+/// What `text`, typed at once, does to a list: the last step and where the pointer is.
+priv fn on_list(mut s: ListState, text: str) -> Step {
+    let last: Step = .Stay
+    for key in keys_in(text) { last = step_list(mut s, key) }
+    last
+}
+
+priv fn on_line(mut s: LineState, text: str) -> Step {
+    let last: Step = .Stay
+    for key in keys_in(text) { last = step_line(mut s, key) }
+    last
+}
+
+test "clikit: prompt lists move with arrows, k, j, Home and End and wrap around" {
+    let s = ListState { count: 3 }
+    assert on_list(mut s, "\u{1b}[B") == .Stay && s.at == 1
+    assert on_list(mut s, "jj") == .Stay && s.at == 0
+    assert on_list(mut s, "\u{1b}[A") == .Stay && s.at == 2
+    assert on_list(mut s, "k") == .Stay && s.at == 1
+    assert on_list(mut s, "\u{1b}[H") == .Stay && s.at == 0
+    assert on_list(mut s, "\u{1b}[F") == .Stay && s.at == 2
+    assert on_list(mut s, " ayx") == .Stay && s.at == 2
+    assert on_list(mut s, "\r") == .Answered
+}
+
+test "clikit: prompt questions are cancelled by Esc, Ctrl-C and Ctrl-D" {
+    for key in ["\u{1b}", "\u{3}", "\u{4}"] {
+        let list = ListState { count: 2 }
+        assert on_list(mut list, key) == .Cancelled
+        let line = LineState {}
+        assert on_line(mut line, key) == .Cancelled
+    }
+    let typed = LineState { text: "abc", at: 1 }
+    assert on_line(mut typed, "\u{4}") == .Stay && typed.text == "ac"
+}
+
+test "clikit: prompt confirmations answer to y and n at once, other lists do not" {
+    let s = ListState { count: 2, yes_no: true }
+    assert on_list(mut s, "n") == .Answered && s.at == 1
+    assert on_list(mut s, "Y") == .Answered && s.at == 0
+    assert on_list(mut s, "x") == .Stay && s.at == 0
+}
+
+test "clikit: prompt lists of several choices tick with space and all with a, and may need one" {
+    let s = ListState { count: 3, many: true, ticked: [false, false, false], needed: "Pick one" }
+    assert on_list(mut s, "\r") == .Stay && s.complaint == "Pick one"
+    assert on_list(mut s, "j ") == .Stay && s.complaint.is_empty() && s.ticked == [false, true, false]
+    assert on_list(mut s, "a") == .Stay && s.ticked == [true, true, true]
+    assert on_list(mut s, "a") == .Stay && s.ticked == [false, false, false]
+    assert on_list(mut s, "  \r") == .Stay
+    assert on_list(mut s, " \r") == .Answered
+    let free = ListState { count: 1, many: true, ticked: [false] }
+    assert on_list(mut free, "\r") == .Answered
+}
+
+test "clikit: prompt lines are edited by whole characters" {
+    let s = LineState {}
+    assert on_line(mut s, "feat: ż\u{1f1f5}\u{1f1f1}!") == .Stay && s.text == "feat: ż\u{1f1f5}\u{1f1f1}!"
+    let _ = on_line(mut s, "\u{1b}[D\u{7f}")
+    assert s.text == "feat: ż!"
+    let _ = on_line(mut s, "\u{1b}[Hx\u{1b}[C\u{1b}[3~")
+    assert s.text == "xfat: ż!" && s.at == 2
+    let _ = on_line(mut s, "\u{5}\u{17}")
+    assert s.text == "xfat: "
+    let _ = on_line(mut s, "one two  \u{17}")
+    assert s.text == "xfat: one "
+    let _ = on_line(mut s, "\u{1b}[D\u{15}")
+    assert s.text == " " && s.at == 0
+    let _ = on_line(mut s, "\u{7f}\u{1b}[D\u{1b}[A\u{1b}[B")
+    assert s.text == " " && s.at == 0
+}
+
+test "clikit: prompt lines that need an answer refuse a blank one" {
+    let s = LineState { needed: "Message is required" }
+    assert on_line(mut s, "  \r") == .Stay && s.complaint == "Message is required"
+    assert on_line(mut s, "x") == .Stay && s.complaint.is_empty()
+    assert on_line(mut s, "\r") == .Answered
+    let free = LineState {}
+    assert on_line(mut free, "\r") == .Answered
+}
+
+test "clikit: prompt windows keep the pointer in sight and are always full" {
+    for count in 1..12 {
+        for room in 1..8 {
+            for at in 0..count {
+                let start = window_start(count, at, room)
+                assert start <= at && at < start + room
+                assert start == 0 || start + room <= count
+            }
+        }
+    }
+}

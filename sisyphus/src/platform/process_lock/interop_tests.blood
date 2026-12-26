@@ -1,0 +1,131 @@
+namespace sisyphus
+
+priv const RECORDED_OWNER: str = "0f8fad5b-d9cb-469f-a165-70867728950e"
+
+/// The text of a lock file with its holder and time left out, for the comparison of two holders.
+priv fn lock_shape(text: str) -> str fails { clikit.Fault } {
+    let .Some(m) = parse_metadata(text) else { fail clikit.fault("Error", "Not the text of a lock file", "") }
+    text.replace(quote(m.hostname), quote("<host>")).replace("\"pid\":${m.pid},", "\"pid\":<pid>,").replace(quote(m.process_started_at), quote("<started>")).replace(m.owner_id, "<owner>").replace(m.acquired_at, "<time>")
+}
+
+/// The files beside `lock_path` that belong to it, without their owner's id.
+priv fn lock_files(lock_path: str) -> str needs { std.sys.Fs } {
+    let name = std.path.file_name(lock_path) ?? ""
+    let out: Vec<str> = []
+    for file in names_of(std.path.parent(lock_path) ?? "") {
+        if !file.starts_with(name) { continue }
+        let words: Vec<str> = []
+        for word in file.split(".") {
+            words.push(if is_owner_id(word) { "<owner>" } else { word.clone() })
+        }
+        out.push(join(words, "."))
+    }
+    join(out, "\n")
+}
+
+/// Settles the lock that stands at `lock_path`.
+priv fn settle_lock(mut r: Recording, side: Side, lock_path: str) needs { std.sys.Fs, std.sys.Stdio } fails { clikit.Fault } {
+    settle(mut r, side, "the lock", lock_shape(file_text(lock_path))?)?
+    settle(mut r, side, "its files", lock_files(lock_path))?
+}
+
+/// The recorded lock of TypeScript, as `query` of `scripts/reference.ts` leaves it at `lock_path`:
+/// recorded in `theirs`, a repository of its own, and the same as Blood's lock `mine`.
+priv fn assert_same_lock(mut r: Recording, query: str, theirs: str, their_path: str, mine: str) needs { std.sys.Fs, std.sys.Process, std.sys.Stdio, Child } fails { clikit.Fault } {
+    if is_live(r) {
+        let printed = reference_text(r, theirs, query, [])?
+        assert printed == file_text(their_path)
+        settle_lock(mut r, .TypeScript, their_path)?
+    }
+    settle_lock(mut r, .Blood, mine)?
+}
+
+/// Leaves the lock of `shape`, recorded from TypeScript, at `lock_path`, as held by the process
+/// `pid` of this host that started at `started`.
+priv fn plant_recorded_lock(lock_path: str, shape: str, pid: u64, hostname: str, started: str) needs { std.sys.Fs } fails { std.sys.IoError } {
+    let owner = "$lock_path.$RECORDED_OWNER.owner"
+    put(owner, shape.replace(quote("<host>"), quote(hostname)).replace("<pid>", "$pid").replace(quote("<started>"), quote(started)).replace("<owner>", RECORDED_OWNER).replace("<time>", "2026-01-01T00:00:00.000Z"))?
+    std.sys.Fs.link_os(os_path(owner), os_path(lock_path))?
+}
+
+/// `plant_recorded_lock` with a new process as the holder, which lives until `end_holder`.
+priv fn plant_live_lock(lock_path: str, shape: str, hostname: str) -> std.sys.PipeChild needs { std.sys.Fs, std.sys.Process, Child } fails { std.sys.IoError } {
+    let cmd = std.sys.command("cat")
+    cmd.env = Child.env()
+    let holder = std.sys.spawn_stdin(cmd)?
+    let pid = holder.pid().to_u64()
+    let planted = try plant_recorded_lock(lock_path, shape, pid, hostname, process_started_at(pid) ?? "")
+    if planted is .Err(e) {
+        end_holder(move holder)
+        fail e
+    }
+    holder
+}
+
+priv fn end_holder(move holder: std.sys.PipeChild) needs { std.sys.Process } {
+    holder.close_stdin()
+    let ended = try std.sys.PipeChild.close(move holder)
+    assert ended is .Ok(_)
+}
+
+test "lock: Node and Blood name this host alike" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("sis-interop-host")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        provide { Child.Fixed(bun_env(t.path())) } {
+            assert bun_eval(t.path(), "console.log(require(\"node:os\").hostname())")? == std.sys.Env.hostname()?
+        }
+    }
+}
+
+test "lock: Blood holds the run lock as TypeScript does, and each refuses while the other holds it" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("sis-interop-run")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        for side in ["blood", "typescript"] {
+            std.sys.Fs.make_dir_all("${t.path()}/$side")?
+        }
+        provide { Child.Fixed(bun_env(t.path())) } {
+            let r = recording("lock-run")?
+            let root = fixture_repo("${t.path()}/blood")?
+            let theirs = fixture_repo("${t.path()}/typescript")?
+            let own = own_process()?
+            let lock = begin_release_run(root, own)?
+            assert_same_lock(mut r, "hold-run-lock", theirs, run_lock_path(theirs)?, lock.lock_path)?
+            let refused = answer(mut r, "TypeScript while Blood holds the lock", root, "try-run-lock", [])?
+            assert refused == "ReleaseInProgress|Another release is running in this repository"
+            assert try_run(root, own).starts_with("$refused|")
+            assert end_release_run(lock).is_none()
+            assert answer(mut r, "TypeScript once Blood gave it back", root, "try-run-lock", [])? == "ran"
+            close_recording(r)?
+            let holder = plant_live_lock(lock.lock_path, r.entries[0].1, own.hostname)?
+            let while_held = try_run(root, own)
+            end_holder(move holder)
+            assert while_held.starts_with("$refused|") && !lock_files(lock.lock_path).is_empty()
+            assert try_run(root, own) == "ok" && lock_files(lock.lock_path).is_empty()
+        }
+    }
+}
+
+test "lock: Blood recovers the run lock of a TypeScript process that exited" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("sis-interop-dead")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        std.sys.Fs.make_dir_all("${t.path()}/repo")?
+        provide { Child.Fixed(bun_env(t.path())) } {
+            let r = recording("lock-run-left")?
+            let root = fixture_repo("${t.path()}/repo")?
+            let own = own_process()?
+            let lock_path = run_lock_path(root)?
+            if is_live(r) {
+                let _ = reference_text(r, root, "hold-run-lock", [])?
+                settle_lock(mut r, .TypeScript, lock_path)?
+                assert try_run(root, own) == "ok" && lock_files(lock_path).is_empty()
+            }
+            plant_recorded_lock(lock_path, next_entry(mut r, "the lock")?, dead_pid()?, own.hostname, FAKE_START)?
+            assert lock_files(lock_path) == next_entry(mut r, "its files")?
+            assert try_run(root, own) == "ok" && lock_files(lock_path).is_empty()
+            close_recording(r)?
+        }
+    }
+}

@@ -65,7 +65,6 @@ const findStep = (steps: WorkflowStep[], name: string) => steps.find((step) => s
 const setupAction = Bun.YAML.parse(
   readFileSync(join(REPOSITORY_ROOT, "tools/github/setup/action.yml"), "utf8"),
 ) as SetupAction;
-const bloodAction = readYaml("tools/github/blood/action.yml") as SetupAction;
 const ARI_VERIFY_JOB = "ari-verify";
 const ariVerify = ciWorkflow.jobs[ARI_VERIFY_JOB];
 const ariVerifySteps = ariVerify?.steps ?? [];
@@ -99,6 +98,7 @@ const WORKFLOW_EXPRESSION = /\$\{\{\s*(.+?)\s*\}\}/g;
 const EXPRESSION_OPENING = "$" + "{{";
 const GIT_IDENTITY = ["-c", "user.name=Test", "-c", "user.email=test@example.com", "-c", "commit.gpgsign=false"];
 const BLOOD_ACTION = "./tools/github/blood";
+const BLOOD_FETCH_STEP = "Fetch the Blood dependencies of sisyphus";
 const CI_ACTIONS = [
   BLOOD_ACTION,
   SETUP_ACTION,
@@ -106,17 +106,6 @@ const CI_ACTIONS = [
   "actions/download-artifact",
   "actions/upload-artifact",
 ];
-const BLOOD_JOB = "blood";
-const BLOOD_RUNNERS = ["macos-15", "ubuntu-24.04", "ubuntu-24.04-arm"];
-const BLOOD_COMMANDS = [
-  "sh clikit/scripts/test.sh",
-  "sh atlas/scripts/test.sh",
-  "sh atlas/scripts/launcher-test.sh",
-  "sh atlas/scripts/build-release.sh",
-  "sh atlas/scripts/pack.sh --binaries",
-];
-const bloodJob = ciWorkflow.jobs[BLOOD_JOB];
-const bloodSteps = bloodJob?.steps ?? [];
 const RELEASE_PR_STEP = "Create or update the release PR";
 const DISPATCH_STEP = "Run CI on the release PR's head commit";
 const DISPATCH_CONDITION =
@@ -767,10 +756,14 @@ describe("repository CI workflow", () => {
       expect([...new Set(workflowUses)].sort()).toEqual(CI_ACTIONS);
     });
 
-    test("installs Blood after the workspace and before the base commit, for the atlas tasks' checks", () => {
-      const install = ariVerifySteps.findIndex((step) => step.uses === BLOOD_ACTION);
-      expect(install).toBeGreaterThan(stepIndex("Setup workspace"));
-      expect(install).toBeLessThan(stepIndex(FETCH_STEP));
+    test("installs one Blood, the workspace's, and fetches its dependencies before the base commit", () => {
+      const order = ["Setup workspace", "Install Blood", BLOOD_FETCH_STEP, FETCH_STEP];
+      expect(ariVerifySteps.map((step) => step.name ?? "").filter((name) => order.includes(name))).toEqual(order);
+      expect(ariVerifySteps.filter((step) => step.uses === BLOOD_ACTION)).toEqual([
+        { name: "Install Blood", uses: BLOOD_ACTION },
+      ]);
+      expect(findStep(ariVerifySteps, BLOOD_FETCH_STEP)?.["working-directory"]).toBe("sisyphus");
+      expect(findStep(ariVerifySteps, BLOOD_FETCH_STEP)?.run).toBe("~/.blood/bin/blood pkg fetch");
     });
 
     test("hands the base commit to its scripts only through env, as the verifier's source and as --base", () => {
@@ -903,48 +896,6 @@ describe("repository CI workflow", () => {
       expect(result.exitCode).toBe(exitCode);
       expect(verifierReport(result.stdout)).toMatchObject({ source: "base" });
     });
-  });
-});
-
-describe("repository Blood job", () => {
-  test("runs on macOS arm64, Linux x64 and Linux arm64, each to the end, within a time limit", () => {
-    expect(bloodJob?.name).toBe(`Blood (${expression("matrix.os")})`);
-    expect(bloodJob?.["runs-on"]).toBe(expression("matrix.os"));
-    expect(bloodJob?.strategy).toEqual({ "fail-fast": false, matrix: { os: BLOOD_RUNNERS } });
-    expect(Number.isInteger(bloodJob?.["timeout-minutes"])).toBe(true);
-  });
-
-  test("installs Blood, checks every member at the root, then tests clikit and atlas, builds the release binary and dry-runs the npm packages in order", () => {
-    const install = bloodSteps.findIndex((step) => step.uses === BLOOD_ACTION);
-    const check = bloodSteps.findIndex((step) => step.run?.includes("blood check"));
-    expect(install).toBeGreaterThan(0);
-    expect(check).toBeGreaterThan(install);
-    expect(bloodSteps[check]).not.toHaveProperty("working-directory");
-    expect(bloodSteps[check]?.run?.split("\n").filter(Boolean)).toEqual(["blood check", "blood lint"]);
-    const positions = BLOOD_COMMANDS.map((command) => bloodSteps.findIndex((step) => step.run?.includes(command)));
-    expect(positions.every((position) => position > check)).toBe(true);
-    expect(positions).toEqual([...positions].sort((a, b) => a - b));
-    expect(bloodSteps.at(-1)?.uses?.startsWith("actions/upload-artifact@")).toBe(true);
-  });
-});
-
-describe("Blood installation in the blood action", () => {
-  const cache = bloodAction.runs.steps.find((step) => step.uses?.startsWith("actions/cache@"));
-  const install = findStep(bloodAction.runs.steps, "Install Blood");
-
-  test("caches ~/.blood under the pinned version and the runner's platform with the GitHub-owned cache action", () => {
-    const uses = bloodAction.runs.steps.flatMap((step) => (step.uses ? [step.uses.split("@")[0]] : []));
-    expect(uses).toEqual(["actions/cache"]);
-    expect(cache?.with?.path).toBe("~/.blood");
-    for (const part of ["steps.pin.outputs.version", "runner.os", "runner.arch"]) {
-      expect(cache?.with?.key).toContain(expression(part));
-    }
-  });
-
-  test("runs the committed install script with the pinned version passed through env", () => {
-    expect(install?.env?.BLOOD_VERSION).toBe(expression("steps.pin.outputs.version"));
-    expect(install?.run).toBe('sh "$GITHUB_ACTION_PATH/install.sh"');
-    for (const step of bloodAction.runs.steps) expect(step.run ?? "", step.name).not.toContain(EXPRESSION_OPENING);
   });
 });
 

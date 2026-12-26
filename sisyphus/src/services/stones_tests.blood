@@ -1,0 +1,161 @@
+namespace sisyphus
+
+priv const MEM_STONES: str = "/work/repo/.sisyphus/stones"
+
+priv fn store_test_config() -> Config needs { std.sys.Fs } fails { clikit.Fault } {
+    load_config(MEM_ROOT)?
+}
+
+test "stones: listing refuses an unsafe file name before reading any stone" {
+    provide { std.sys.MemFs } {
+        put("$MEM_STONES/...json", "{}\n")?
+        let f = fault_of(try list_stones(MEM_ROOT, store_test_config()?))
+        assert f.message == "Invalid stone ID \"..\" from stone file ...json in .sisyphus/stones"
+        assert f.hint.starts_with("Remove or rename the file")
+    }
+}
+
+test "stones: get and delete refuse traversal ids without touching outside files" {
+    provide { std.sys.MemFs } {
+        let c = store_test_config()?
+        put("/work/repo/.sisyphus/outside.json", "{\"id\":\"outside\",\"message\":\"outside\"}\n")?
+        assert fault_of(try get_stone(MEM_ROOT, c, "../outside")).message == "Invalid stone ID \"../outside\""
+        assert fault_of(try delete_stone(MEM_ROOT, c, "../outside")).message == "Invalid stone ID \"../outside\""
+        assert file_text("/work/repo/.sisyphus/outside.json").contains("outside")
+    }
+}
+
+test "stones: unreadable stone files are named in the failure" {
+    provide { std.sys.MemFs } {
+        let c = store_test_config()?
+        put("$MEM_STONES/0001-broken.json", "{not json\n")?
+        let broken = fault_of(try get_stone(MEM_ROOT, c, "0001-broken"))
+        assert broken.message == "Failed to parse stone file $MEM_STONES/0001-broken.json" && broken.hint == "Remove or fix the file"
+        put("$MEM_STONES/0001-null.json", "null\n")?
+        assert fault_of(try get_stone(MEM_ROOT, c, "0001-null")).message == "Stone file $MEM_STONES/0001-null.json is not a JSON object"
+        put("$MEM_STONES/0001-safe.json", "{\"id\":\"0002-other\",\"message\":\"mismatch\"}\n")?
+        let mismatch = fault_of(try get_stone(MEM_ROOT, c, "0001-safe"))
+        assert mismatch.message == "Stone file ID mismatch: expected \"0001-safe\", found \"0002-other\""
+        assert mismatch.hint == "Fix $MEM_STONES/0001-safe.json"
+        put("$MEM_STONES/0001-safe.json", "{\"id\":7,\"message\":\"mismatch\"}\n")?
+        assert fault_of(try get_stone(MEM_ROOT, c, "0001-safe")).message == "Stone file ID mismatch: expected \"0001-safe\", found \"7\""
+        put("$MEM_STONES/0001-safe.json", "{\"message\":\"mismatch\"}\n")?
+        std.sys.Fs.remove("$MEM_STONES/0001-broken.json")?
+        std.sys.Fs.remove("$MEM_STONES/0001-null.json")?
+        assert fault_of(try list_stones(MEM_ROOT, c)).message.contains("Stone file ID mismatch")
+    }
+}
+
+test "stones: archived stones are read against the exact expected ids" {
+    provide { std.sys.MemFs } {
+        let c = store_test_config()?
+        let ts = "2026-07-21T12-34-56-789Z"
+        let archive = "/work/repo/.sisyphus/released/$ts"
+        put("$archive/0001-safe.json", "{broken\n")?
+        let warnings: Vec<str> = []
+        let f = fault_of(try released_stones(MEM_ROOT, c, ts, .Some(["0001-safe"]), mut warnings))
+        assert f.message == "Failed to parse stone file $archive/0001-safe.json"
+        let loose = released_stones(MEM_ROOT, c, ts, .None, mut warnings)?
+        assert loose.is_empty() && warnings == ["Failed to parse stone \"0001-safe.json\": Failed to parse stone file $archive/0001-safe.json"]
+        put("$archive/0001-safe.json", "{\"id\":\"0001-safe\",\"message\":\"safe\"}\n")?
+        put("$archive/0002-extra.json", "{\"id\":\"0002-extra\",\"message\":\"extra\"}\n")?
+        let extra = fault_of(try released_stones(MEM_ROOT, c, ts, .Some(["0001-safe"]), mut warnings))
+        assert extra.message == "Released stone archive $ts does not match currentRelease: expected 0001-safe.json, found 0001-safe.json, 0002-extra.json"
+        assert released_stones(MEM_ROOT, c, ts, .Some(["0002-extra", "0001-safe"]), mut warnings)?.len() == 2
+        assert fault_of(try released_stones(MEM_ROOT, c, "../../outside", .None, mut warnings)).message == "Invalid released stone timestamp \"../../outside\""
+        assert released_stones(MEM_ROOT, c, "2026-07-21T12-34-56-000Z", .None, mut warnings)?.is_empty()
+    }
+}
+
+test "stones: a commit with no package list is refused before analysis reads it" {
+    provide { std.sys.MemFs } {
+        put("$MEM_STONES/0001-partial.json", "{\"commits\":[{\"hash\":\"abc1234\",\"message\":\"x\",\"subject\":\"fix: x\",\"type\":\"fix\"}],\"id\":\"0001-partial\",\"message\":\"Bug fixes\",\"patch\":[\"@fixture/foo\"]}")?
+        assert fault_of(try tracked_commit_packages(MEM_ROOT, store_test_config()?)).message == "Invalid commits in stone 0001-partial"
+    }
+}
+
+test "stones: tracked commit packages merge coverage per hash across pending stones" {
+    provide { std.sys.MemFs } {
+        let c = store_test_config()?
+        let foo = stone_commit("abc1234", "fix: update both", .None, "fix", .None, "update both", ["@fixture/foo"])
+        let bar = stone_commit("abc1234", "fix: update both", .None, "fix", .None, "update both", ["@fixture/bar"])
+        save_stone(MEM_ROOT, c, Stone { id: "0001-aaaa1111", message: "Bug fixes", patch: ["@fixture/foo"], commits: [foo] })?
+        save_stone(MEM_ROOT, c, Stone { id: "0002-bbbb2222", message: "Bug fixes", patch: ["@fixture/bar"], commits: [bar] })?
+        let tracked = tracked_commit_packages(MEM_ROOT, c)?
+        assert tracked.len() == 1 && tracked[0].0 == "abc1234"
+        assert covered_packages(tracked, "abc1234") == ["@fixture/foo", "@fixture/bar"]
+        assert covered_packages(tracked, "fffffff").is_empty()
+    }
+}
+
+test "stones: listing without a stones directory creates nothing, and new stones are numbered" {
+    provide { std.sys.MemFs, std.sys.Random.Fixed } {
+        let c = store_test_config()?
+        assert list_stones(MEM_ROOT, c)?.is_empty() && stone_ids(MEM_ROOT, c)?.is_empty()
+        assert !(std.sys.Fs.exists(MEM_STONES) ?? true)
+        let first = add_stone(MEM_ROOT, c, Stone { id: "", message: "Bug fixes", patch: ["@fixture/foo"] })?
+        let second = add_stone(MEM_ROOT, c, Stone { id: "", message: "Features", minor: ["@fixture/bar"] })?
+        assert first.id.starts_with("0001-") && second.id.starts_with("0002-")
+        assert stone_ids(MEM_ROOT, c)? == [first.id.clone(), second.id.clone()]
+        assert file_text("$MEM_STONES/${first.id}.json") == stone_text(first)
+        delete_stone(MEM_ROOT, c, first.id)?
+        delete_stone(MEM_ROOT, c, "0001-gone")?
+        assert stone_ids(MEM_ROOT, c)? == [second.id.clone()]
+    }
+}
+
+test "stones: custom sisyphusDir and stonesPath move the storage" {
+    provide { std.sys.MemFs, FixedWall(TEST_WALL_NS) } {
+        put(config_path(MEM_ROOT), "{\"sisyphusDir\":\".release\",\"stonesPath\":\"meta/stones\"}")?
+        let c = store_test_config()?
+        save_stone(MEM_ROOT, c, Stone { id: "0001-abcdabcd", message: "m", patch: ["a"] })?
+        assert std.sys.Fs.exists("/work/repo/meta/stones/0001-abcdabcd.json") ?? false
+        let ts = archive_stones(MEM_ROOT, c, [Stone { id: "0001-abcdabcd", message: "m", patch: ["a"] }])?
+        assert std.sys.Fs.exists("/work/repo/.release/released/$ts/0001-abcdabcd.json") ?? false
+    }
+}
+
+test "stones: archiving writes the planned stone rather than the bytes left on disk" {
+    provide { std.sys.MemFs, FixedWall(TEST_WALL_NS) } {
+        let c = store_test_config()?
+        let pending = Stone { id: "0001-abcdabcd", message: "fix: x", dependency: ["@internal/playground"], patch: ["@app/core"] }
+        save_stone(MEM_ROOT, c, pending)?
+        let planned = with_packages(pending, .Dependency, [])
+        let ts = archive_stones(MEM_ROOT, c, [planned.clone(), Stone { id: "0009-notsaved", message: "m" }])?
+        assert ts == "2026-08-05T12-34-56-789Z"
+        let warnings: Vec<str> = []
+        let archived = released_stones(MEM_ROOT, c, ts, .Some([planned.id.clone()]), mut warnings)?
+        assert archived.len() == 1 && stone_text(archived[0]) == stone_text(planned)
+        assert all_packages(archived[0]) == ["@app/core"]
+        assert !(std.sys.Fs.exists("$MEM_STONES/0001-abcdabcd.json") ?? true)
+        assert archive_stones(MEM_ROOT, c, [])? == ""
+    }
+}
+
+test "stones: storing, deleting and archiving stones leaves the config file untouched" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("sis-stones")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let root = t.path()
+        save_config(root, [ConfigChange { path: ["tag"], value: .Some(clikit.str_json("latest")) }])?
+        let before = file_text(config_path(root))
+        let c = load_config(root)?
+        let first = add_stone(root, c, Stone { id: "", message: "Bug fixes", patch: ["@fixture/foo"] })?
+        let second = add_stone(root, c, Stone { id: "", message: "Features", minor: ["@fixture/bar"] })?
+        delete_stone(root, c, first.id)?
+        let _ = archive_stones(root, c, [second])?
+        assert file_text(config_path(root)) == before
+    }
+}
+
+test "stones: deleting fails with the cause when the stone path is not a file" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("sis-stones-del")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let root = t.path()
+        let c = load_config(root)?
+        std.sys.Fs.make_dir_all(std.path.join(root, ".sisyphus/stones/0001-safe.json/inner"))?
+        let f = fault_of(try delete_stone(root, c, "0001-safe"))
+        assert f.tag == "StoneStorage" && f.message.starts_with("Could not delete ")
+    }
+}

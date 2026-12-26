@@ -1,0 +1,198 @@
+namespace sisyphus
+
+priv const LISTED_CHANGES_LIMIT: u64 = 20
+priv const RELEASE_TAG_EXISTS: str = "ReleaseTagExists"
+
+/// Whether preflight checks a publish-only release, which changes no files.
+@derive(Copy)
+pub struct PreflightScope {
+    pub publish_only: bool = false
+}
+
+/// One refusal found by `inspect_preflight`.
+pub struct PreflightIssue {
+    pub message: str
+    pub hint: str = ""
+}
+
+/// The checks of a release, each run only when the release needs it.
+@derive(Copy)
+priv enum PreflightCheck {
+    NoActiveRelease,
+    RepositoryRoot,
+    CommitAuthor,
+    NpmConfig,
+    OwnedPathsClean,
+    ReleaseTagsAvailable,
+    PushDestination,
+    NpmPublishable,
+    DeclaredOutputsUntracked,
+    NoIgnoredBuildInputs,
+    UnitsInLockstep,
+    PrebuiltDirectories,
+}
+
+/// Refuses to start a release while another is incomplete.
+priv fn assert_no_active_release(cwd: str, own: OwnProcess) needs { std.sys.Fs, std.sys.Process, Child } fails { clikit.Fault } {
+    let .Some(active) = load_active_ledger(cwd, own, false)? else { return }
+    fail clikit.Fault { tag: EXIT_TAG, message: "Release ${active.value.id} is incomplete", hint: "Run sis roll --resume before starting another release" }
+}
+
+/// The checks for `scope`, in the order they run.
+priv fn preflight_checks(options: ReleaseOptions, scope: PreflightScope) -> Vec<PreflightCheck> {
+    let changes_files = !scope.publish_only
+    let pushes = if scope.publish_only { options.tags } else { options.push }
+    let checks: Vec<PreflightCheck> = [.NoActiveRelease, .RepositoryRoot]
+    if changes_files && options.commit { checks.push(.CommitAuthor) }
+    if options.npm { checks.push(.NpmConfig) }
+    if changes_files {
+        checks.push(.UnitsInLockstep)
+        checks.push(.OwnedPathsClean)
+    }
+    if options.tags { checks.push(.ReleaseTagsAvailable) }
+    if pushes { checks.push(.PushDestination) }
+    if options.npm {
+        checks.push(.NpmPublishable)
+        checks.push(.DeclaredOutputsUntracked)
+        checks.push(.NoIgnoredBuildInputs)
+        checks.push(.PrebuiltDirectories)
+    }
+    checks
+}
+
+priv fn run_preflight_check(mut s: ReleaseSession, check: PreflightCheck, packages: [Bumped], stones: [Stone], scope: PreflightScope) needs { std.sys.Fs, std.sys.Process, std.sys.Env, Child } fails { clikit.Fault } {
+    match check {
+        .NoActiveRelease => assert_no_active_release(s.cwd, s.own)?,
+        .RepositoryRoot => assert_running_from_repository_root(mut s)?,
+        .CommitAuthor => { let _ = commit_author_args(s.config.commit)? },
+        .NpmConfig => {
+            let _ = resolve_release_npm_tag(packages, s.config.tag)?
+            let _ = session_build_config(mut s)?
+        },
+        .OwnedPathsClean => assert_owned_paths_clean(mut s, packages, stones)?,
+        .ReleaseTagsAvailable => assert_release_tags_available(mut s, packages)?,
+        .PushDestination => assert_push_destination(mut s, scope)?,
+        .NpmPublishable => assert_npm_publishable(mut s, packages, stones, scope)?,
+        .DeclaredOutputsUntracked => {
+            let .Some(m) = packed_build_matcher(mut s, packages)? else { return }
+            assert_build_outputs_untracked(session_root(mut s)?, m)?
+        },
+        .NoIgnoredBuildInputs => {
+            let .Some(m) = packed_build_matcher(mut s, packages)? else { return }
+            validate_repository_ignored_inputs(session_root(mut s)?, "", m)?
+        },
+        .UnitsInLockstep => {
+            let root = session_root(mut s)?
+            for b in packages {
+                if b.pkg.unit is .Some(u) { assert_unit_lockstep(root, u, b.pkg.version)? }
+            }
+        },
+        .PrebuiltDirectories => assert_prebuilt_directories(mut s, packages)?,
+    }
+}
+
+/// Runs the checks for `scope` and fails on the first refusal.
+priv fn run_preflight(mut s: ReleaseSession, packages: [Bumped], stones: [Stone], scope: PreflightScope) needs { std.sys.Fs, std.sys.Process, std.sys.Env, Child } fails { clikit.Fault } {
+    for check in preflight_checks(s.options, scope) {
+        run_preflight_check(mut s, check, packages, stones, scope)?
+    }
+}
+
+/// Runs every check for `scope`; each distinct refusal once.
+priv fn inspect_preflight(mut s: ReleaseSession, packages: [Bumped], stones: [Stone], scope: PreflightScope) -> Vec<PreflightIssue> needs { std.sys.Fs, std.sys.Process, std.sys.Env, Child } {
+    let issues: Vec<PreflightIssue> = []
+    for check in preflight_checks(s.options, scope) {
+        let r = try run_preflight_check(mut s, check, packages, stones, scope)
+        let .Err(f) = r else { continue }
+        if issues.find_index(|known| known.message == f.message && known.hint == f.hint).is_some() { continue }
+        issues.push(PreflightIssue { message: f.message.clone(), hint: f.hint.clone() })
+    }
+    issues
+}
+
+priv fn assert_owned_paths_clean(mut s: ReleaseSession, packages: [Bumped], stones: [Stone]) needs { std.sys.Fs, std.sys.Process, Child } fails { clikit.Fault } {
+    let owned = release_owned_paths(mut s, packages, stones)?
+    let root = session_root(mut s)?
+    validate_owned_paths(owned, root)?
+    let args: Vec<str> = ["status", "--porcelain=v1", "-z", "--untracked-files=all", "--"]
+    for p in owned {
+        args.push(literal_pathspec(p))
+    }
+    let out = git_in_context(root, args, "Failed to inspect release files")?
+    if out.is_empty() { return }
+    fail clikit.Fault { tag: EXIT_TAG, message: "Release files have uncommitted changes", hint: "Commit or stash these files:\n${join(owned, "\n")}" }
+}
+
+priv fn assert_release_tags_available(mut s: ReleaseSession, packages: [Bumped]) needs { std.sys.Fs, std.sys.Process, Child } fails { clikit.Fault } {
+    let root = session_root(mut s)?
+    let existing: Vec<str> = []
+    for b in release_members(packages) {
+        let tag = release_tag(b.pkg.name, b.new_version)
+        if resolve_ref(root, "refs/tags/$tag")?.is_some() { existing.push(tag) }
+    }
+    if existing.is_empty() { return }
+    fail clikit.Fault {
+        tag: RELEASE_TAG_EXISTS,
+        message: "Release tags already exist: ${join(existing, ", ")}",
+        hint: "Delete the stale tags or bump to versions that have not been released",
+    }
+}
+
+priv fn assert_push_destination(mut s: ReleaseSession, scope: PreflightScope) needs { std.sys.Fs, std.sys.Process, std.sys.Env, Child } fails { clikit.Fault } {
+    let root = session_root(mut s)?
+    let remote = if scope.publish_only { resolve_push_remote(root, current_branch_name(root)?)? } else { resolve_push_target(root)?.remote }
+    let settings = s.config.provider.clone()
+    let destination = resolve_remote_destination(single_push_url(root, remote)?, root, settings)?
+    validate_provider_destination(s, destination)?
+    if !s.options.create_release || s.provider.is_some() { return }
+    s.provider = .Some(create_git_provider(root, destination_provider(destination, settings), settings)?)
+}
+
+/// The packages of a release as the workspace scan names them.
+priv fn bumped_packages(packages: [Bumped]) -> Vec<Package> {
+    let out: Vec<Package> = []
+    for b in packages {
+        out.push(b.pkg.clone())
+    }
+    out
+}
+
+priv fn assert_npm_publishable(mut s: ReleaseSession, packages: [Bumped], stones: [Stone], scope: PreflightScope) needs { std.sys.Fs, std.sys.Process, std.sys.Env, Child } fails { clikit.Fault } {
+    let root = session_root(mut s)?
+    for pkg in publishable_packages(root, bumped_packages(release_members(packages)))? {
+        let _ = resolve_npm_registry(root, pkg)?
+    }
+    let release_files: Vec<str> = if scope.publish_only { [] } else { release_owned_paths(mut s, packages, stones)? }
+    validate_release_checkout(root)?
+    let changes = list_uncommitted_sources(root, release_files)?
+    if changes.is_empty() { return }
+    let listed: Vec<str> = []
+    for c in changes {
+        if listed.len() == LISTED_CHANGES_LIMIT { break }
+        listed.push(c.clone())
+    }
+    let more = if changes.len() > LISTED_CHANGES_LIMIT { "\n...and ${changes.len() - LISTED_CHANGES_LIMIT} more" } else { "" }
+    fail clikit.Fault {
+        tag: EXIT_TAG,
+        message: "Repository has uncommitted changes outside the release files",
+        hint: "Npm releases pack committed source only; commit or stash these files first:\n${join(listed, "\n")}$more",
+    }
+}
+
+/// The matcher of declared build outputs, when the release packs any package.
+priv fn packed_build_matcher(mut s: ReleaseSession, packages: [Bumped]) -> Option<BuildOutputMatcher> needs { std.sys.Fs, std.sys.Process, Child } fails { clikit.Fault } {
+    let root = session_root(mut s)?
+    if publishable_packages(root, bumped_packages(release_members(packages)))?.is_empty() { return .None }
+    .Some(session_build_config(mut s)?.matcher)
+}
+
+/// Refuses an npm release of a unit with a publishable member while `SIS_PREBUILT_DIR` names no
+/// directory, as `assertPrebuiltDirectories` does.
+priv fn assert_prebuilt_directories(mut s: ReleaseSession, packages: [Bumped]) needs { std.sys.Fs, std.sys.Env, std.sys.Process, Child } fails { clikit.Fault } {
+    let root = session_root(mut s)?
+    for b in packages {
+        let .Some(unit) = b.pkg.unit else { continue }
+        if publishable_packages(root, bumped_packages(release_members([b.clone()])))?.is_empty() { continue }
+        let _ = require_prebuilt_directory(s.cwd, unit)?
+    }
+}

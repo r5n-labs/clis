@@ -1,0 +1,106 @@
+namespace sisyphus
+
+priv const NO_STONES_TEXT: str = "No pending stones found"
+
+/// What the stone picker was opened for: anything, or what a flag without stone ids names.
+@derive(std.Eq, Copy)
+pub enum PickAction { Any, Delete, Edit, Merge }
+
+/// What a person can do with the stone they picked.
+@derive(Copy)
+priv enum StoneAction { Show, Edit, Merge, Delete }
+
+priv fn stone_action_label(action: StoneAction) -> str {
+    match action {
+        .Show => "Show it",
+        .Edit => "Edit its message",
+        .Merge => "Merge it with other stones",
+        .Delete => "Delete it",
+    }
+}
+
+/// `sis stone` without ids at a terminal: the person picks the stones, as `picker.ts` lets them.
+priv fn run_stone_picker(cwd: str, config: Config, action: PickAction, message: Option<str>, delete: bool, mut log: Vec<str>) -> clikit.Outcome needs { std.sys.Fs, std.sys.Clock, clikit.Console } fails { clikit.Fault } {
+    let stones = list_stones(cwd, config)?
+    if stones.is_empty() {
+        if action == .Any { return stone_list_outcome(cwd, config, stones, false)? }
+        fail clikit.fault(EXIT_TAG, NO_STONES_TEXT, "Create one with '$CLI_BIN version'")
+    }
+    match action {
+        .Any => pick_any_action(cwd, config, stones, mut log)?,
+        .Delete => pick_delete(cwd, config, stones, mut log)?,
+        .Edit => {
+            let stone = pick_stone(stones, "Select a stone to edit")?
+            let text: str = match message { .Some(m) => m.clone(), .None => ask_stone_message(stone.message)? }
+            edit_stone(cwd, config, stone, text, mut log)?
+        },
+        .Merge => pick_merge(cwd, config, pick_merge_stones(stones)?, message, delete, mut log)?,
+    }
+}
+
+priv fn pick_any_action(cwd: str, config: Config, stones: [Stone], mut log: Vec<str>) -> clikit.Outcome needs { std.sys.Fs, std.sys.Clock, clikit.Console } fails { clikit.Fault } {
+    let stone = pick_stone(stones, "Select a stone")?
+    let actions: Vec<StoneAction> = if stones.len() >= MINIMUM_MERGE_COUNT { [.Show, .Edit, .Merge, .Delete] } else { [.Show, .Edit, .Delete] }
+    let choices: Vec<clikit.Choice> = []
+    for a in actions { choices.push(clikit.Choice { label: stone_action_label(a) }) }
+    let picked = clikit.ask_select(clikit.Select { message: "What should happen to ${stone.id}?", choices })?
+    match actions[picked] {
+        .Show => show_stone(cwd, config, stone)?,
+        .Edit => edit_stone(cwd, config, stone, ask_stone_message(stone.message)?, mut log)?,
+        .Merge => {
+            let others: Vec<Stone> = []
+            for s in stones {
+                if s.id != stone.id { others.push(s.clone()) }
+            }
+            let merged: Vec<Stone> = [stone.clone()]
+            for s in pick_stones(others, "Select the stones to merge into ${stone.id}")? { merged.push(s.clone()) }
+            pick_merge(cwd, config, merged, .None, false, mut log)?
+        },
+        .Delete => pick_delete(cwd, config, [stone], mut log)?,
+    }
+}
+
+priv fn pick_delete(cwd: str, config: Config, stones: [Stone], mut log: Vec<str>) -> clikit.Outcome needs { std.sys.Fs, clikit.Console } fails { clikit.Fault } {
+    let selected: Vec<Stone> = if stones.len() == 1 { stones.to_vec() } else { pick_stones(stones, "Select the stones to delete")? }
+    if !ask_careful("Delete ${join(ids_of(selected), ", ")}?")? { return declined_outcome() }
+    delete_stones(cwd, config, selected, mut log)?
+}
+
+priv fn pick_merge_stones(stones: [Stone]) -> Vec<Stone> needs { clikit.Console } fails { clikit.Fault } {
+    if stones.len() < MINIMUM_MERGE_COUNT { fail clikit.fault(EXIT_TAG, "Need at least $MINIMUM_MERGE_COUNT pending stones to merge", "Create another with '$CLI_BIN version'") }
+    let selected = pick_stones(stones, "Select the stones to merge (at least $MINIMUM_MERGE_COUNT)")?
+    if selected.len() < MINIMUM_MERGE_COUNT { fail clikit.fault(EXIT_TAG, "Select at least $MINIMUM_MERGE_COUNT stones to merge", "") }
+    selected
+}
+
+/// Merges `stones` under `message`, asking for what is not given: the message, and whether the
+/// originals go.
+priv fn pick_merge(cwd: str, config: Config, stones: [Stone], message: Option<str>, delete: bool, mut log: Vec<str>) -> clikit.Outcome needs { std.sys.Fs, std.sys.Clock, clikit.Console } fails { clikit.Fault } {
+    let text: str = match message { .Some(m) => m.clone(), .None => ask_stone_message("")? }
+    let originals = delete || ask_careful("Delete the original stones?")?
+    merge_stone_files(cwd, config, stones, text, originals, mut log)?
+}
+
+priv fn stone_choices(stones: [Stone]) -> Vec<clikit.Choice> {
+    let out: Vec<clikit.Choice> = []
+    for s in stones { out.push(clikit.Choice { label: "${s.id} - ${s.message}" }) }
+    out
+}
+
+priv fn pick_stone(stones: [Stone], message: str) -> Stone needs { clikit.Console } fails { clikit.Fault } {
+    let at = clikit.ask_select(clikit.Select { message: message.clone(), choices: stone_choices(stones) })?
+    stones[at].clone()
+}
+
+priv fn pick_stones(stones: [Stone], message: str) -> Vec<Stone> needs { clikit.Console } fails { clikit.Fault } {
+    let picked = clikit.ask_many(clikit.SelectMany { message: message.clone(), choices: stone_choices(stones), needed: "Select at least one stone" })?
+    let out: Vec<Stone> = []
+    for at in picked { out.push(stones[at].clone()) }
+    out
+}
+
+/// The message a person types for a stone whose message is `current`.
+priv fn ask_stone_message(current: str) -> str needs { clikit.Console } fails { clikit.Fault } {
+    let placeholder: str = if current.is_empty() { "feat: combined changes" } else { current.clone() }
+    js_trim(clikit.ask_text(clikit.Text { message: "Stone message", initial: current.clone(), placeholder, needed: "The message cannot be blank" })?)
+}

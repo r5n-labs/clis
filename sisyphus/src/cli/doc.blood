@@ -1,0 +1,132 @@
+namespace sisyphus
+
+/// The parser spec of the Sisyphus command line.
+priv fn cli_spec() -> cli.Spec {
+    cli.describe<Cli>(CLI_BIN)
+}
+
+/// The id of the command `name`.
+priv fn command_id(s: cli.Spec, name: str) -> cli.CmdId {
+    s.find_child(cli.ROOT_CMD, name) ?? cli.ROOT_CMD
+}
+
+/// The long option `flag` as the TypeScript option name: `--dry-run` is `dryRun`.
+priv fn camel_name(flag: str) -> str {
+    let body: str = flag[2..].clone()
+    let parts = body.split("-")
+    let out = parts[0].clone()
+    for i in 1..parts.len() {
+        if parts[i].is_empty() { continue }
+        let head: str = parts[i][..1].clone()
+        let tail: str = parts[i][1..].clone()
+        out.push(std.text.ascii_upper_str(head))
+        out.push(tail)
+    }
+    out
+}
+
+/// How a failure names the argument `arg` of `cmd` or of the root: an option by its long spelling,
+/// a positional by its field.
+priv fn arg_label(s: cli.Spec, cmd: cli.CmdId, arg: cli.ArgId) -> str {
+    let flag = clikit.option_flag(s, arg)
+    if s.find_option(cmd, flag).is_some() || s.find_option(cli.ROOT_CMD, flag).is_some() { flag } else { s.field(arg).to_owned() }
+}
+
+priv fn global_json(g: clikit.OptionDoc) -> std.json.Value {
+    let o = std.json.object()
+    o.push("name", clikit.str_json(camel_name(g.flag)))
+    o.push("flag", clikit.str_json(g.flag))
+    o.push("alias", clikit.str_json(g.short))
+    o.push("type", clikit.str_json("boolean"))
+    o.push("description", clikit.str_json(g.description))
+    o.finish()
+}
+
+/// The positional `p` of a command as `--help --json` lists it.
+priv fn positional_json(p: clikit.PositionalDoc) -> std.json.Value {
+    let o = std.json.object()
+    o.push("name", clikit.str_json(p.name))
+    o.push("required", .Bool { value: p.required })
+    o.push("variadic", .Bool { value: p.variadic })
+    o.push("description", clikit.str_json(p.description))
+    o.finish()
+}
+
+/// The option `d` of a command as `--help --json` lists it.
+priv fn option_json(d: clikit.OptionDoc) -> std.json.Value {
+    let is_flag = d.value.is_empty()
+    let o = std.json.object()
+    o.push("name", clikit.str_json(camel_name(d.flag)))
+    o.push("flag", clikit.str_json(d.flag))
+    if !d.short.is_empty() { o.push("alias", clikit.str_json(d.short)) }
+    o.push("type", clikit.str_json(if is_flag { "boolean" } else { "string" }))
+    if is_flag && !d.negatable { o.push("default", .Bool { value: false }) }
+    o.push("description", clikit.str_json(d.description))
+    o.finish()
+}
+
+/// The command `doc` as `<command> --help --json` describes it.
+priv fn command_doc_json(doc: clikit.CommandDoc) -> std.json.Value {
+    let positionals = std.buf.new<std.json.Value>()
+    for p in doc.positionals {
+        positionals.push(positional_json(p))
+    }
+    let options = std.buf.new<std.json.Value>()
+    for d in doc.options {
+        options.push(option_json(d))
+    }
+    let o = std.json.object()
+    o.push("name", clikit.str_json(doc.name))
+    o.push("path", clikit.str_json("$CLI_BIN ${doc.name}"))
+    o.push("description", clikit.str_json(doc.description))
+    o.push("tier", clikit.str_json(doc.tier))
+    o.push("json", .Bool { value: doc.json })
+    o.push("prompts", .Bool { value: doc.prompts })
+    o.push("passthrough", .Bool { value: false })
+    o.push("positionals", .List { items: move positionals })
+    o.push("options", .List { items: move options })
+    o.push("examples", jstrs(doc.examples))
+    o.push("commands", jstrs([]))
+    o.finish()
+}
+
+/// A suggested next command and why.
+pub struct Suggestion {
+    pub command: str
+    pub reason: str
+}
+
+/// The whole command line as `--help --json` describes it, with `suggestions` for this directory.
+priv fn root_doc_json(suggestions: [Suggestion]) -> std.json.Value {
+    let info = cli_info()
+    let rows = std.buf.new<std.json.Value>()
+    for row in suggestions {
+        let r = std.json.object()
+        r.push("command", clikit.str_json(clikit.sanitise(row.command, false)))
+        r.push("reason", clikit.str_json(clikit.sanitise(row.reason, false)))
+        rows.push(r.finish())
+    }
+    let globals = std.buf.new<std.json.Value>()
+    for g in info.globals {
+        globals.push(global_json(g))
+    }
+    let commands = std.buf.new<std.json.Value>()
+    for doc in info.commands {
+        commands.push(command_doc_json(doc))
+    }
+    let retired = std.buf.new<std.json.Value>()
+    for r in info.retired {
+        retired.push(clikit.retired_json(info, r))
+    }
+    let o = std.json.object()
+    o.push("name", clikit.str_json(CLI_TITLE))
+    o.push("bin", clikit.str_json(CLI_BIN))
+    o.push("version", clikit.str_json(VERSION))
+    o.push("description", clikit.str_json(CLI_DESCRIPTION))
+    o.push("suggestions", .List { items: move rows })
+    o.push("exitCodes", clikit.exit_codes_json(info))
+    o.push("options", .List { items: move globals })
+    o.push("commands", .List { items: move commands })
+    o.push("retired", .List { items: move retired })
+    o.finish()
+}

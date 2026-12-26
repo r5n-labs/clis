@@ -59,18 +59,27 @@ pub fn scan(info: Info, args: [str]) -> Scan {
     found
 }
 
-/// The retired path the first two operands name, with its replacement.
-pub fn retired_match(info: Info, found: Scan) -> Option<(str, str)> {
-    if found.operands.len() < 2 { return .None }
-    let path = "${found.operands[0]} ${found.operands[1]}"
-    for pair in info.retired {
-        if pair.0 == path { return .Some(pair.clone()) }
+/// The retired path of `info` that starts `operands`, the longest when several do.
+pub fn retired_match(info: Info, operands: [str]) -> Option<Retired> {
+    let best: Option<Retired> = .None
+    let best_len: u64 = 0
+    for r in info.retired {
+        let words = r.path.split(" ")
+        if words.len() > operands.len() || words.len() <= best_len { continue }
+        let same = for i in 0..words.len() {
+            if words[i] != operands[i] { break false }
+        } else { true }
+        if same {
+            best = .Some(r.clone())
+            best_len = words.len()
+        }
     }
-    .None
+    best
 }
 
-/// The failure of a retired command `path`: exit 2 with `_tag` `RetiredCommand`, naming its
-/// `replacement`.
-pub fn retired_fault(info: Info, path: str, replacement: str) -> Fault {
-    Fault { tag: "RetiredCommand", message: "\"${info.name} $path\" was removed", hint: "Run \"$replacement\" instead.", code: USAGE_CODE }
+/// The failure of the retired path `r`: exit 2 with `_tag` `RetiredCommand`, naming its
+/// replacement unless `r` has a hint of its own.
+pub fn retired_fault(info: Info, r: Retired) -> Fault {
+    let hint: str = if r.hint.is_empty() { "Run \"${r.replacement}\" instead." } else { r.hint.clone() }
+    Fault { tag: "RetiredCommand", message: "\"${info.name} ${r.path}\" was removed", hint, code: USAGE_CODE }
 }

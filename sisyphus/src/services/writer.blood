@@ -1,0 +1,78 @@
+namespace sisyphus
+
+priv const NOT_JSON: str = "it is not valid JSON"
+priv const VERSION_KEY: str = "version"
+priv const WRITER_TAG: str = "PackageUpdateFailed"
+
+/// What a manifest held before this run wrote a new version into it.
+pub struct ManifestOriginal {
+    pub file: str
+    pub text: str
+}
+
+/// `text` with the top-level `version` set to `version`, every other byte kept.
+priv fn set_version(text: str, version: str) -> str fails { std.json.Bad } {
+    let doc: std.json.Value = std.json.Value.parse(text)?
+    update_json(text, with_key(doc, VERSION_KEY, clikit.str_json(version)))?
+}
+
+/// `text` with every existing `<kind>.<name>` entry of the top-level objects `kinds` set to the
+/// string `version` for each name of `names`, every other byte kept. A text that is not JSON has
+/// no entries and stays as it is.
+priv fn set_member_pins(text: str, kinds: [str], names: [str], version: str) -> str {
+    try {
+        let doc: std.json.Value = std.json.Value.parse(text)?
+        for section in members(doc) {
+            if !contains_str(kinds, section.0) { continue }
+            let pinned = section.1.clone()
+            for pin in members(section.1) {
+                if contains_str(names, pin.0) { pinned = with_key(pinned, pin.0, clikit.str_json(version)) }
+            }
+            doc = with_key(doc, section.0, pinned)
+        }
+        update_json(text, doc)?
+    } catch {
+        std.json.Bad { .. } => text.clone(),
+    }
+}
+
+priv fn writer_fault(action: str, file: str, cause: str) -> clikit.Fault {
+    clikit.Fault { tag: WRITER_TAG, message: "Could not $action $file: $cause", hint: "Check the package manifest and run the release again", causes: [cause.clone()] }
+}
+
+/// Writes the new version of each package into its manifest under `root`, recording the
+/// original bytes of each file the first time so `rollback_versions` can restore them.
+priv fn write_versions(root: str, packages: [Bumped], mut originals: Vec<ManifestOriginal>) needs { std.sys.Fs } fails { clikit.Fault } {
+    for b in packages {
+        require_semver(b.new_version, "write the new version of ${b.pkg.name}")?
+        if b.pkg.unit is .Some(unit) {
+            write_unit_version(root, unit, b.pkg.version, b.new_version, mut originals)?
+            continue
+        }
+        let path = std.path.join(root, b.pkg.file)
+        let text: str = std.sys.Fs.read_text(path) catch {
+            std.sys.IoError { kind, .. } => fail writer_fault("read", b.pkg.file, kind.message()),
+            std.Malformed { .. } => fail writer_fault("read", b.pkg.file, "it is not UTF-8 text"),
+        }
+        let doc: std.json.Value = std.json.Value.parse(text) catch {
+            std.json.Bad { .. } => fail writer_fault("update", b.pkg.file, NOT_JSON),
+        }
+        if !is_object(doc) { fail writer_fault("update", b.pkg.file, "it is not a JSON object") }
+        if originals.find_index(|o| o.file == path).is_none() { originals.push(ManifestOriginal { file: path.clone(), text: text.clone() }) }
+        let next: str = set_version(text, b.new_version) catch {
+            std.json.Bad { .. } => fail writer_fault("update", b.pkg.file, NOT_JSON),
+        }
+        std.sys.Fs.write(path, std.bytes.of_str(next)) catch {
+            std.sys.IoError { kind, .. } => fail writer_fault("write", b.pkg.file, kind.message()),
+        }
+    }
+}
+
+/// Puts every manifest in `originals` back as it was.
+priv fn rollback_versions(originals: [ManifestOriginal]) needs { std.sys.Fs } fails { clikit.Fault } {
+    for o in originals {
+        std.sys.Fs.write(o.file, std.bytes.of_str(o.text)) catch {
+            std.sys.IoError { kind, .. } => fail writer_fault("restore", o.file, kind.message()),
+        }
+    }
+}

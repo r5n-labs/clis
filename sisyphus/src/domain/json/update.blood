@@ -1,0 +1,283 @@
+namespace sisyphus
+
+priv const DEFAULT_JSON_INDENT: str = "  "
+
+/// A token of a JSON text: `{`, `}`, `[`, `]`, `,`, `:`, a string (`"`) or a bare literal (`v`).
+@derive(Copy)
+priv struct JsonToken {
+    start: u64
+    end: u64
+    kind: u8
+}
+
+/// Where a value of a JSON text starts and ends, and its members or items in their order, which
+/// is the order of the parsed value's.
+priv struct JsonSpan {
+    start: u64
+    end: u64
+    entries: Vec<JsonEntry> = []
+}
+
+/// A member or item of a container: where it starts, at its key in an object, and its value.
+priv struct JsonEntry {
+    start: u64
+    node: JsonSpan
+}
+
+/// A JSON text being changed and the style new values take from it: the indentation, the line
+/// ending and the space inside inline containers.
+priv struct JsonSource {
+    text: str
+    indent: str
+    newline: str
+    space: str
+}
+
+priv fn is_json_punct(c: u8) -> bool {
+    c == '{' || c == '}' || c == '[' || c == ']' || c == ',' || c == ':'
+}
+
+priv fn next_token(text: str, from: u64) -> Option<JsonToken> {
+    let at = skip_js_space(text, from)
+    if at >= text.len() { return .None }
+    let c = text.byte(at)
+    if is_json_punct(c) { return .Some(JsonToken { start: at, end: at + 1, kind: c }) }
+    if c == '"' {
+        let end = loop (i: u64 = at + 1) {
+            if i >= text.len() { break i }
+            let b = text.byte(i)
+            if b == '\\' { continue(i + 2) }
+            if b == '"' { break i + 1 }
+            continue(i + 1)
+        }
+        return .Some(JsonToken { start: at, end, kind: '"' })
+    }
+    let end = loop (i: u64 = at) {
+        if i >= text.len() { break i }
+        let (ch, width) = char_at(text, i)
+        if is_js_space(ch) || is_json_punct(text.byte(i)) { break i }
+        continue(i + width)
+    }
+    .Some(JsonToken { start: at, end, kind: 'v' })
+}
+
+/// The first token of the value of the member whose key is `key`.
+priv fn member_value(text: str, key: JsonToken) -> Option<JsonToken> {
+    let colon = next_token(text, key.end)?
+    next_token(text, colon.end)
+}
+
+/// The span of the value that starts with `first` in `text`, which is valid JSON.
+priv fn scan_json(text: str, first: JsonToken) -> JsonSpan {
+    let span = JsonSpan { start: first.start, end: first.end }
+    if first.kind != '{' && first.kind != '[' { return span }
+    let at = first.end
+    loop {
+        let .Some(t) = next_token(text, at) else { return span }
+        at = t.end
+        if t.kind == ',' { continue }
+        if t.kind == '}' || t.kind == ']' {
+            span.end = t.end
+            return span
+        }
+        let value: Option<JsonToken> = if first.kind == '{' { member_value(text, t) } else { .Some(t) }
+        let .Some(start) = value else { return span }
+        let node = scan_json(text, start)
+        at = node.end
+        span.entries.push(JsonEntry { start: t.start, node })
+    }
+}
+
+/// The first line's leading tabs or spaces before other text, cut as `JSON.stringify` cuts its
+/// indentation.
+priv fn json_indent(text: str) -> str {
+    for p in line_starts(text) {
+        let end = blanks_end(text, p, text.len())
+        if end == p || end >= text.len() { continue }
+        let (c, _) = char_at(text, end)
+        if !is_js_space(c) { return text[p..std.num.min(end, p + MAX_JSON_INDENT)].clone() }
+    }
+    DEFAULT_JSON_INDENT.clone()
+}
+
+/// The end of the tabs and spaces of `text` from `from`, at most `limit`.
+priv fn blanks_end(text: str, from: u64, limit: u64) -> u64 {
+    loop (i: u64 = from) {
+        if i >= limit || (text.byte(i) != ' ' && text.byte(i) != '\t') { break i }
+        continue(i + 1)
+    }
+}
+
+/// The tabs and spaces that start the line of the offset `at`.
+priv fn line_prefix(text: str, at: u64) -> str {
+    let start = loop (i: u64 = at) {
+        if i == 0 || text.byte(i - 1) == '\n' { break i }
+        continue(i - 1)
+    }
+    text[start..blanks_end(text, start, at)].clone()
+}
+
+/// The colon of the member `e` with the white space after it, or `.None` for an item.
+priv fn colon_of(text: str, e: JsonEntry) -> Option<str> {
+    let between: str = text[e.start..e.node.start].clone()
+    let colon: u64 = between.rfind(":") ?? between.len()
+    if colon == between.len() { .None } else { .Some(between[colon..].clone()) }
+}
+
+/// The style of `text`, whose value is at `root`.
+priv fn json_source(text: str, root: JsonSpan) -> JsonSource {
+    let spaced = root.start + 1 < text.len() && is_js_space(char_at(text, root.start + 1).0)
+    for e in root.entries {
+        if colon_of(text, e) is .Some(colon) && colon.len() > 1 { spaced = true }
+    }
+    JsonSource {
+        text: text.clone(),
+        indent: json_indent(text),
+        newline: if text.contains("\r\n") { "\r\n" } else { "\n" },
+        space: if spaced { " " } else { "" },
+    }
+}
+
+/// The members of an object, or the items of an array under their indices, as they are written:
+/// a repeated key stays.
+priv fn written_entries(v: std.json.Value) -> Vec<(str, std.json.Value)> {
+    let out: Vec<(str, std.json.Value)> = []
+    match v {
+        .Object { keys, values } => {
+            for i in 0..keys.len() {
+                out.push((keys[i].clone(), values[i].clone()))
+            }
+        },
+        .List { items } => {
+            for i in 0..items.len() {
+                out.push(("$i", items[i].clone()))
+            }
+        },
+        _ => {},
+    }
+    out
+}
+
+/// `v` on one line, with `space` after separators and inside braces.
+priv fn inline_json(v: std.json.Value, space: str) -> str {
+    let parts: Vec<str> = []
+    match v {
+        .List { items } => {
+            for i in 0..items.len() {
+                parts.push(inline_json(items[i], space))
+            }
+            "[${join(parts, ",$space")}]"
+        },
+        .Object { .. } => {
+            for m in js_members(v) {
+                parts.push("${js_json_string(m.0)}:$space${inline_json(m.1, space)}")
+            }
+            if parts.is_empty() { return "{}" }
+            "{$space${join(parts, ",$space")}$space}"
+        },
+        _ => js_text(v),
+    }
+}
+
+/// `v` as a value that `src` does not hold yet, at the offset `at`: on one line, or indented like
+/// the line of `at` when `multiline`.
+priv fn new_json(src: JsonSource, v: std.json.Value, at: u64, multiline: bool) -> str {
+    if !multiline { return inline_json(v, src.space) }
+    js_stringify(v, line_prefix(src.text, at), src.indent).replace("\n", src.newline)
+}
+
+/// The value of `key` in `entries`.
+priv fn entry_value(entries: [(str, std.json.Value)], key: str) -> std.json.Value {
+    for e in entries {
+        if e.0 == key { return e.1.clone() }
+    }
+    .Null
+}
+
+/// The index of the last entry of `entries` under `key`, their length when there is none.
+priv fn last_entry(entries: [(str, std.json.Value)], key: str) -> u64 {
+    let found = entries.len()
+    for i in 0..entries.len() {
+        if entries[i].0 == key { found = i }
+    }
+    found
+}
+
+/// The text of the value `current` at `span` of `src` once it is `updated`.
+priv fn updated_json(src: JsonSource, span: JsonSpan, current: std.json.Value, updated: std.json.Value) -> str {
+    let text = src.text
+    let original: str = text[span.start..span.end].clone()
+    if js_text(current) == js_text(updated) { return original }
+    let is_list = updated is .List { .. }
+    let same_kind: bool = if is_list { current is .List { .. } } else { is_object(updated) && is_object(current) }
+    if !same_kind { return new_json(src, updated, span.start, original.contains("\n")) }
+    let next: Vec<(str, std.json.Value)> = if is_list { written_entries(updated) } else { js_members(updated) }
+    if next.is_empty() { return if is_list { "[]" } else { "{}" } }
+    if span.entries.is_empty() { return new_json(src, updated, span.start, original.contains("\n")) }
+    let old = written_entries(current)
+    let keys: Vec<str> = []
+    for e in old {
+        if next.find_index(|n| n.0 == e.0).is_some() { push_unique(mut keys, e.0) }
+    }
+    for n in next {
+        push_unique(mut keys, n.0)
+    }
+    let in_place = keys.len() == old.len()
+    for i in 0..keys.len() {
+        if in_place && keys[i] != old[i].0 { in_place = false }
+    }
+    if in_place { return updated_in_place(src, span, old, next) }
+    rebuilt_json(src, span, old, next, keys, is_list)
+}
+
+/// The container at `span` with the same keys in the same order, only its values changed.
+priv fn updated_in_place(src: JsonSource, span: JsonSpan, old: [(str, std.json.Value)], next: [(str, std.json.Value)]) -> str {
+    let out = ""
+    let cursor = span.start
+    for i in 0..old.len() {
+        let node = span.entries[i].node
+        out.push(src.text[cursor..node.start])
+        out.push(updated_json(src, node, old[i].1, entry_value(next, old[i].0)))
+        cursor = node.end
+    }
+    out.push(src.text[cursor..span.end])
+    out
+}
+
+/// The container at `span` written again with `keys`: a kept entry keeps its text, a repeated key
+/// its last one, and the white space and separators are those around the first entries.
+priv fn rebuilt_json(src: JsonSource, span: JsonSpan, old: [(str, std.json.Value)], next: [(str, std.json.Value)], keys: [str], is_list: bool) -> str {
+    let text = src.text
+    let first = span.entries[0]
+    let last = span.entries[span.entries.len() - 1]
+    let leading: str = text[span.start + 1..first.start].clone()
+    let trailing: str = text[last.node.end..span.end - 1].clone()
+    let multiline = leading.contains("\n")
+    let separator: str = if span.entries.len() > 1 { text[first.node.end..span.entries[1].start].clone() } else if multiline { ",$leading" } else { ",${src.space}" }
+    let colon: str = colon_of(text, first) ?? ": "
+    let parts: Vec<str> = []
+    for key in keys {
+        let value = entry_value(next, key)
+        let at = last_entry(old, key)
+        if at == old.len() {
+            let name: str = if is_list { "" } else { "${js_json_string(key)}$colon" }
+            parts.push("$name${new_json(src, value, first.start, multiline)}")
+            continue
+        }
+        let e = span.entries[at]
+        parts.push("${text[e.start..e.node.start]}${updated_json(src, e.node, old[at].1, value)}")
+    }
+    let body = "$leading${join(parts, separator)}$trailing"
+    if is_list { "[$body]" } else { "{$body}" }
+}
+
+/// `text` with its JSON value changed to `value`, as cli-core's `updateJson` writes it: every
+/// value that stays keeps its bytes, and new ones follow the layout around them. Fails when
+/// `text` is not valid JSON.
+priv fn update_json(text: str, value: std.json.Value) -> str fails { std.json.Bad } {
+    let current: std.json.Value = std.json.Value.parse(text)?
+    let .Some(first) = next_token(text, 0) else { return text.clone() }
+    let root = scan_json(text, first)
+    let src = json_source(text, root)
+    "${text[..root.start]}${updated_json(src, root, current, value)}${text[root.end..]}"
+}

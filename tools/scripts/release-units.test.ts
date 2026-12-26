@@ -39,6 +39,7 @@ function writeManifest(directory: string, name: string): string {
 function writeConfig(release: Record<string, string>, members = ATLAS_MEMBERS): void {
   const manifests = members.map((directory) => writeManifest(directory, `@r5n/${directory.split("/").at(-1)}`));
   writeManifest("packages/sisyphus", "@r5n/sisyphus");
+  write("atlas/release.conf", `bin=atlas\nbudget=${BUDGET}\n`);
   const packages = Object.fromEntries(Object.entries(release).map(([name, newVersion]) => [name, { newVersion }]));
   write(
     ".sisyphus/config.json",
@@ -93,7 +94,7 @@ describe("release-units.ts plan", () => {
     expect(result.exitCode, result.stderr).toBe(0);
     expect(result.outputs.released).toBe("true");
     expect(JSON.parse(result.outputs.units ?? "")).toEqual([
-      { launcher: "@r5n/atlas", platforms: PLATFORMS, root: "atlas", unit: "atlas", version: "0.9.1" },
+      { budget: BUDGET, launcher: "@r5n/atlas", platforms: PLATFORMS, root: "atlas", unit: "atlas", version: "0.9.1" },
     ]);
     expect(JSON.parse(result.outputs.binaries ?? "")).toEqual([
       { budget: BUDGET, platform: "darwin-arm64", root: "atlas", runner: "macos-15", unit: "atlas" },
@@ -119,6 +120,21 @@ describe("release-units.ts plan", () => {
 
     expect(result.exitCode).toBe(1);
     expect(result.stderr).toContain("Release unit atlas member @r5n/atlas-windows-x64 is not @r5n/atlas-<platform>");
+  });
+});
+
+describe("the size budget of a release unit", () => {
+  test.each([
+    ["has no line for it", "bin=atlas\n"],
+    ["names no number", "budget=1.5MB\n"],
+    ["is empty", ""],
+  ])("stops the plan when release.conf %s", async (_, settings) => {
+    writeConfig({ "@r5n/atlas": "0.9.1" });
+    write("atlas/release.conf", settings);
+    const result = await plan();
+
+    expect(result.exitCode).toBe(1);
+    expect(result.stderr).toContain("Release unit atlas has no line budget=<bytes> in atlas/release.conf");
   });
 });
 

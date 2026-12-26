@@ -1,0 +1,191 @@
+namespace sisyphus
+
+priv fn released_pkg(name: str, file: str, bump: Bump, version: str, next: str, deps: [str]) -> Bumped {
+    let list: Vec<WorkspaceDep> = []
+    for d in deps {
+        list.push(WorkspaceDep { name: d.clone(), kind: "dependencies", specifier: "workspace:*" })
+    }
+    Bumped { pkg: Package { name: name.clone(), version: version.clone(), file: file.clone(), deps: list }, bump, new_version: next.clone() }
+}
+
+priv fn changelog_config() -> Config {
+    provide { std.sys.MemFs } {
+        let r = try load_config("/nowhere")
+        match r {
+            .Ok(c) => c,
+            .Err(_) => Config {},
+        }
+    }
+}
+
+priv fn github_link() -> Option<RemoteInfo> {
+    .Some(RemoteInfo { provider: "github", owner: "owner", repo: "repo", host: .Some("github.com") })
+}
+
+test "changelog: a package entry has the header, the stone's description and its commits by type" {
+    provide { FixedWall(TEST_WALL_NS) } {
+        let c = changelog_config()
+        let a = stone_commit("aaaaaaa", "feat: a", .Some("line1\nline2"), "feat", .None, "a", ["x"])
+        let b = stone_commit("bbbbbbb", "fix: b", .None, "fix", .None, "b", ["x"])
+        let y = stone_commit("ccccccc", "fix: c", .None, "fix", .None, "c", ["y"])
+        let s = Stone { id: "s", message: "release", description: .Some("## Why\nBecause"), commits: [b, a, y], patch: ["x", "y"] }
+        let x = released_pkg("x", "packages/x/package.json", .Patch, "1.0.0", "1.0.1", [])
+        let entries = plan_changelogs(c, [s], [x], github_link())
+        assert entries.len() == 1 && entries[0].file == "packages/x/CHANGELOG.md" && entries[0].title == "x"
+        let desc = "<details>\n<summary>Description</summary>\n\n  **Why**\n  Because\n</details>"
+        let feats = "#### Features\n\n- [`aaaaaaa`](https://github.com/owner/repo/commit/aaaaaaa) feat: a\n  <details>\n  <summary>Details</summary>\n\n  line1\n  line2\n  </details>"
+        let fixes = "#### Bug fixes\n\n- [`bbbbbbb`](https://github.com/owner/repo/commit/bbbbbbb) fix: b"
+        assert entries[0].entry == "## 🐛 1.0.1 (2026-08-05)\n\n### 🪨 release\n\n$desc\n\n$feats\n\n$fixes"
+    }
+}
+
+test "changelog: a section-named stone lists its commits without type headings and unlinked without a remote" {
+    provide { FixedWall(TEST_WALL_NS) } {
+        let c = changelog_config()
+        let a = stone_commit("aaaaaaa", "feat: a", .None, "feat", .None, "a", ["x"])
+        let s = Stone { id: "s", message: "Features", commits: [a], minor: ["x"] }
+        let other = Stone { id: "t", message: "only y", patch: ["y"] }
+        let x = released_pkg("x", "x/package.json", .Minor, "1.0.0", "1.1.0", [])
+        let entries = plan_changelogs(c, [s, other], [x], .None)
+        assert entries[0].entry == "## ✨ 1.1.0 (2026-08-05)\n\n### 🪨 Features\n\n- `aaaaaaa` feat: a"
+    }
+}
+
+test "changelog: package entries list only their own bumped dependencies of the configured kinds" {
+    provide { FixedWall(TEST_WALL_NS) } {
+        let c = changelog_config()
+        let s = Stone { id: "0001-testtest", message: "fix", dependency: ["c", "d"], patch: ["a", "b"] }
+        let pkgs = [
+            released_pkg("a", "a/package.json", .Patch, "1.0.0", "1.0.1", []),
+            released_pkg("b", "b/package.json", .Patch, "1.0.0", "1.0.1", []),
+            released_pkg("c", "c/package.json", .Dependency, "1.0.0", "1.0.1", ["a"]),
+            released_pkg("d", "d/package.json", .Dependency, "1.0.0", "1.0.1", ["c"]),
+        ]
+        let entries = plan_changelogs(c, [s.clone()], pkgs, .None)
+        assert entries[2].entry == "## 📦 1.0.1 (2026-08-05)\n\n### Dependency updates\n- `a` 1.0.0 → 1.0.1"
+        assert entries[3].entry == "## 📦 1.0.1 (2026-08-05)\n\n### Dependency updates\n- `c` 1.0.0 → 1.0.1"
+        c.dependents.kinds = ["peerDependencies"]
+        assert !plan_changelogs(c, [s], pkgs, .None)[2].entry.contains("Dependency updates")
+    }
+}
+
+test "changelog: the root entry lists packages, stones, their direct packages and commits" {
+    provide { FixedWall(TEST_WALL_NS) } {
+        let c = changelog_config()
+        c.changelog.root = true
+        let a = stone_commit("aaaaaaa", "fix: a", .None, "fix", .None, "a", ["x"])
+        let s = Stone { id: "s", message: "ship it", commits: [a], patch: ["x"], dependency: ["y"] }
+        let pkgs = [released_pkg("x", "x/package.json", .Patch, "1.0.0", "1.0.1", []), released_pkg("y", "y/package.json", .Dependency, "2.0.0", "2.0.1", ["x"])]
+        let entries = plan_changelogs(c, [s], pkgs, .Some(RemoteInfo { provider: "gitlab", owner: "g/sub", repo: "r", host: .Some("gitlab.example.com:8443") }))
+        assert entries.len() == 3 && entries[2].file == "CHANGELOG.md" && entries[2].title == "Changelog"
+        let commits = "<details>\n<summary>Commits (1)</summary>\n\n#### Bug fixes\n\n- [`aaaaaaa`](https://gitlab.example.com:8443/g/sub/r/-/commit/aaaaaaa) fix: a\n\n</details>"
+        assert entries[2].entry == "## 2026-08-05 - x@1.0.1, y@2.0.1\n\n**Packages**\n- 🐛 `x` 1.0.0 → 1.0.1\n- 📦 `y` 2.0.0 → 2.0.1\n\n### 🪨 ship it\n**Packages:** `x`\n\n$commits"
+    }
+}
+
+test "changelog: headers replace only the first placeholder and headings in descriptions become bold" {
+    assert replace_first("{version} {version}", "{version}", "1.0.0") == "1.0.0 {version}"
+    assert bold_headings("# A\ntext\n###### B c\n####### seven\n#nospace") == "**A**\ntext\n**B c**\n####### seven\n#nospace"
+    assert bold_headings("#  ") == "** **"
+    assert bold_headings("#\n\nfoo") == "**foo**"
+}
+
+test "changelog: existing titles are kept, release headings are not titles and CRLF is dropped" {
+    for existing in ["## 1.0.0\n\n- old fix\n", "# [1.0.0](https://example.com/compare) (2026-01-01)\n\n- old fix\n", "## [1.0.0](https://example.com/compare) (2026-01-01)\n\n- old fix\n", "# v1.0.0\n\n- old fix\n"] {
+        let out = changelog_text(existing, "## 1.0.1", "fixture", false)
+        assert out.starts_with("# fixture\n\n## 1.0.1\n") && out.contains(js_trim(existing))
+    }
+    let titled = changelog_text("# @scope/fixture\n\n## 1.0.0\n\n- old fix\n", "## 1.0.1", "fixture", false)
+    assert titled == "# @scope/fixture\n\n## 1.0.1\n\n## 1.0.0\n\n- old fix\n"
+    let notes = changelog_text("Some notes\n", "## 1.0.1", "fixture", false)
+    assert notes.starts_with("# fixture\n\n## 1.0.1\n") && notes.ends_with("Some notes\n")
+    assert changelog_text("# Changelog\r\n\r\n## 1.0.0\r\n", "## 1.0.1", "fixture", false).starts_with("# Changelog\n\n## 1.0.1\n")
+    assert changelog_text("", "## 1.0.1", "fixture", false) == "# fixture\n\n## 1.0.1\n"
+}
+
+test "changelog: entries go newest first unless append, in package and root changelogs" {
+    provide { std.sys.MemFs, FixedWall(TEST_WALL_NS) } {
+        let existing = "# Changelog\n\n## 1.0.0\n\n- first release\n"
+        for append in [false, true] {
+            put("$MEM_ROOT/CHANGELOG.md", existing)?
+            put("$MEM_ROOT/pkg/CHANGELOG.md", existing)?
+            let c = changelog_config()
+            c.changelog.append = append
+            c.changelog.package_header = "{version}"
+            c.changelog.root = true
+            let pkg = released_pkg("fixture", "pkg/package.json", .Patch, "1.0.0", "1.0.1", [])
+            let originals: Vec<ChangelogOriginal> = []
+            write_changelogs(MEM_ROOT, c, plan_changelogs(c, [Stone { id: "0001-testtest", message: "ship it", patch: ["fixture"] }], [pkg], .None), mut originals)?
+            let pkg_text = file_text("$MEM_ROOT/pkg/CHANGELOG.md")
+            let root_text = file_text("$MEM_ROOT/CHANGELOG.md")
+            if append {
+                assert pkg_text.starts_with("# Changelog\n\n## 1.0.0\n\n- first release\n\n## 1.0.1\n") && pkg_text.ends_with("\n")
+                assert root_text.starts_with("# Changelog\n\n## 1.0.0\n\n- first release\n\n## ")
+                assert (root_text.find("## 1.0.0") ?? 0) < (root_text.find("fixture@1.0.1") ?? 0)
+            } else {
+                assert pkg_text.starts_with("# Changelog\n\n## 1.0.1\n") && pkg_text.ends_with("## 1.0.0\n\n- first release\n")
+                assert (root_text.find("fixture@1.0.1") ?? 0) < (root_text.find("## 1.0.0") ?? 0)
+            }
+        }
+    }
+}
+
+test "changelog: rollback restores the first snapshot of a file written twice and removes new files" {
+    provide { std.sys.MemFs, FixedWall(TEST_WALL_NS) } {
+        let original = "# Changelog\n\nExisting release\n"
+        put("$MEM_ROOT/CHANGELOG.md", original)?
+        let c = changelog_config()
+        c.changelog.root = true
+        let root_pkg = released_pkg("fixture", "package.json", .Patch, "1.0.0", "1.0.1", [])
+        let fresh = released_pkg("other", "other/package.json", .Patch, "1.0.0", "1.0.1", [])
+        let s = Stone { id: "0001-testtest", message: "ship it", patch: ["fixture", "other"] }
+        let originals: Vec<ChangelogOriginal> = []
+        write_changelogs(MEM_ROOT, c, plan_changelogs(c, [s], [root_pkg, fresh], .None), mut originals)?
+        assert file_text("$MEM_ROOT/CHANGELOG.md") != original && originals.len() == 2
+        assert std.sys.Fs.exists("$MEM_ROOT/other/CHANGELOG.md") ?? false
+        rollback_changelogs(originals)?
+        assert file_text("$MEM_ROOT/CHANGELOG.md") == original
+        assert !(std.sys.Fs.exists("$MEM_ROOT/other/CHANGELOG.md") ?? true)
+    }
+}
+
+test "changelog: an unreadable changelog fails before anything is recorded or changed" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("sis-changelog")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let root = t.path()
+        let original = "# Changelog\n\nExisting release\n"
+        put("$root/CHANGELOG.md", original)?
+        chmod("200", "$root/CHANGELOG.md")?
+        let c = changelog_config()
+        let pkg = released_pkg("fixture", "package.json", .Patch, "1.0.0", "1.0.1", [])
+        let originals: Vec<ChangelogOriginal> = []
+        let f = fault_of(try write_changelogs(root, c, plan_changelogs(c, [Stone { id: "0001-testtest", message: "ship it", patch: ["fixture"] }], [pkg], .None), mut originals))
+        assert f.tag == "ChangelogFailed" && f.message.starts_with("Could not read ")
+        rollback_changelogs(originals)?
+        chmod("600", "$root/CHANGELOG.md")?
+        assert file_text("$root/CHANGELOG.md") == original
+    }
+}
+
+test "changelog: commit links come from origin with one git call" {
+    provide { std.sys.Host } {
+        let env = git_test_env()
+        provide { Child.Fixed(env) } {
+            let t = std.r#test.TempDir.with_prefix("sis-changelog-links")?
+            defer std.r#test.TempDir.close_quiet(move t)
+            let root = t.path()
+            init_repo(root)?
+            assert detect_remote_info(root, .None).is_none()
+            let _ = tgit(root, ["remote", "add", "origin", "git@github.com:owner/repo.git"])?
+            let info = detect_remote_info(root, .None) ?? RemoteInfo { provider: "", owner: "", repo: "" }
+            assert commit_url(info, "abc123") == "https://github.com/owner/repo/commit/abc123"
+            let c = changelog_config()
+            let originals: Vec<ChangelogOriginal> = []
+            let pkg = released_pkg("fixture", "package.json", .Patch, "1.0.0", "1.0.1", [])
+            let a = stone_commit("abc1234", "fix: a", .None, "fix", .None, "a", ["fixture"])
+            generate_changelogs(root, c, [Stone { id: "s", message: "ship", patch: ["fixture"], commits: [a] }], [pkg], mut originals)?
+            assert file_text("$root/CHANGELOG.md").contains("[`abc1234`](https://github.com/owner/repo/commit/abc1234) fix: a")
+        }
+    }
+}

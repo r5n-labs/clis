@@ -1,0 +1,246 @@
+namespace clikit
+
+priv const ELLIPSIS: str = "…"
+priv const INDENT: str = "  "
+priv const CSI: str = "\u{1b}["
+priv const SHOW_CURSOR: str = "\u{1b}[?25h"
+priv const HIDE_CURSOR: str = "\u{1b}[?25l"
+/// The rows a frame needs besides the question itself: a choice and the key hint.
+priv const ROWS_BELOW_QUESTION: u64 = 2
+
+@derive(Copy)
+priv enum Paint {
+    Plain,
+    Strong,
+    Dim,
+    Accent,
+    Good,
+    Bad,
+}
+
+/// What a frame has to fit: the cells of a row, the rows of the terminal, and whether colour is on.
+@derive(Copy)
+priv struct Look {
+    width: u64
+    height: u64
+    colour: bool
+}
+
+/// One drawn row: its text with any colour, and the cells it takes.
+priv struct Row {
+    text: str = ""
+    cells: u64 = 0
+}
+
+/// The rows of a question, and the row and cell of the cursor when it takes text.
+priv struct Frame {
+    rows: Vec<Row>
+    cursor: Option<(u64, u64)> = .None
+}
+
+/// A question as it is drawn and answered: `list` moves when it has choices, `line` otherwise.
+priv struct Asked {
+    message: str
+    keys: str
+    placeholder: str = ""
+    choices: Vec<Choice> = []
+    list: ListState = ListState { count: 0 }
+    line: LineState = LineState {}
+}
+
+/// `text` cut to `room` cells, ending in an ellipsis when something is missing.
+priv fn cut(text: str, room: u64) -> str {
+    if std.text.str_width(text) <= room { return text.clone() }
+    if room == 0 { return "" }
+    "${text[..fitting(text, room - 1)].trim_end()}$ELLIPSIS"
+}
+
+/// The bytes at the front of `text` that fit in `room` cells.
+priv fn fitting(text: str, room: u64) -> u64 {
+    let at: u64 = 0
+    let cells: u64 = 0
+    while at < text.len() {
+        let next = std.text.next_grapheme(text, at)
+        cells += std.text.grapheme_width(text[at..next])
+        if cells > room { break }
+        at = next
+    }
+    at
+}
+
+/// `text` in rows of at most `width` cells, broken between words where it can be, and at most
+/// `most` rows: the last one is cut.
+priv fn wrap(text: str, width: u64, most: u64) -> Vec<str> {
+    let rows: Vec<str> = []
+    let row = ""
+    for word in text.split(" ") {
+        let joined: str = if row.is_empty() { word.clone() } else { "$row $word" }
+        if row.is_empty() || std.text.str_width(joined) <= width {
+            row = joined
+            continue
+        }
+        rows.push(row)
+        row = word.clone()
+    }
+    rows.push(row)
+    if rows.len() > most {
+        let rest = rows[most - 1..].to_vec()
+        rows.truncate(most - 1)
+        rows.push(std.text.join(rest, " "))
+    }
+    let out: Vec<str> = []
+    for r in rows { out.push(cut(r, width)) }
+    out
+}
+
+/// Adds `text` to `row`, cut to what is left of it. Every text a question shows passes here, so
+/// control characters in it are always escaped.
+priv fn add(mut row: Row, look: Look, paint: Paint, text: str) {
+    let shown = cut(sanitise(text, false), if look.width > row.cells { look.width - row.cells } else { 0 })
+    row.cells += std.text.str_width(shown)
+    let code: str = match paint {
+        .Plain => "",
+        .Strong => "1",
+        .Dim => "2",
+        .Accent => "36",
+        .Good => "32",
+        .Bad => "31",
+    }
+    row.text.push(if code.is_empty() || !look.colour || shown.is_empty() { shown } else { "$CSI${code}m$shown${CSI}0m" })
+}
+
+priv fn question_rows(message: str, look: Look) -> Vec<Row> {
+    let width = if look.width > INDENT.len() { look.width - INDENT.len() } else { 1 }
+    let most = if look.height > ROWS_BELOW_QUESTION { look.height - ROWS_BELOW_QUESTION } else { 1 }
+    let rows: Vec<Row> = []
+    for part in wrap(sanitise(message, false), width, most) {
+        let row = Row {}
+        add(mut row, look, .Accent, if rows.is_empty() { "? " } else { INDENT })
+        add(mut row, look, .Strong, part)
+        rows.push(row)
+    }
+    rows
+}
+
+/// The question, its choices or its line of text, a complaint about the last answer, and the keys
+/// that work, in at most the rows and cells `look` has.
+priv fn frame_of(a: Asked, look: Look) -> Frame {
+    let rows = question_rows(a.message, look)
+    let complaint: str = if a.choices.is_empty() { a.line.complaint.clone() } else { a.list.complaint.clone() }
+    let cursor: Option<(u64, u64)> = .None
+    let place = ""
+    if a.choices.is_empty() {
+        let (row, cell) = text_row(a, look)
+        cursor = .Some((rows.len(), cell))
+        rows.push(row)
+    } else {
+        let taken = rows.len() + (if complaint.is_empty() { 1 } else { 2 })
+        let room: u64 = if look.height > taken { look.height - taken } else { 1 }
+        if a.choices.len() > room { place = "${a.list.at + 1} of ${a.choices.len()} · " }
+        let start = window_start(a.choices.len(), a.list.at, room)
+        for i in start..std.num.min(start + room, a.choices.len()) { rows.push(choice_row(a, i, look)) }
+    }
+    if !complaint.is_empty() {
+        let row = Row {}
+        add(mut row, look, .Bad, "$INDENT! $complaint")
+        rows.push(row)
+    }
+    let keys = Row {}
+    add(mut keys, look, .Dim, "$INDENT$place${a.keys}")
+    rows.push(keys)
+    Frame { rows, cursor }
+}
+
+priv fn choice_row(a: Asked, i: u64, look: Look) -> Row {
+    let here = i == a.list.at
+    let row = Row {}
+    add(mut row, look, .Accent, if here { "$INDENT› " } else { "$INDENT$INDENT" })
+    if a.list.many { add(mut row, look, if a.list.ticked[i] { .Good } else { .Plain }, if a.list.ticked[i] { "[x] " } else { "[ ] " }) }
+    let choice = a.choices[i]
+    add(mut row, look, if here { .Accent } else { .Plain }, choice.label)
+    if choice.hint.is_empty() { return row }
+    let widest: u64 = 0
+    for c in a.choices { widest = std.num.max(widest, std.text.str_width(sanitise(c.label, false))) }
+    let gap = INDENT.clone()
+    for _ in std.text.str_width(sanitise(choice.label, false))..widest { gap.push(" ") }
+    add(mut row, look, .Dim, "$gap${choice.hint}")
+    row
+}
+
+/// The row a text is typed in, and the cell of the cursor. A long text scrolls so that the cursor
+/// stays in sight; an empty one shows the example.
+priv fn text_row(a: Asked, look: Look) -> (Row, u64) {
+    let row = Row {}
+    add(mut row, look, .Accent, "$INDENT› ")
+    let left = row.cells
+    if a.line.text.is_empty() {
+        if !a.placeholder.is_empty() { add(mut row, look, .Dim, "(${a.placeholder})") }
+        return (row, left)
+    }
+    let room: u64 = if look.width > left { look.width - left } else { 1 }
+    let start: u64 = 0
+    while start < a.line.at && std.text.str_width(sanitise(a.line.text[start..a.line.at], false)) >= room {
+        start = std.text.next_grapheme(a.line.text, start)
+    }
+    let shown = sanitise(a.line.text[start..], false)
+    add(mut row, look, .Plain, shown[..fitting(shown, room)])
+    (row, left + std.text.str_width(sanitise(a.line.text[start..a.line.at], false)))
+}
+
+/// The one row that stays when a question is over: what was asked and what was answered.
+priv fn record_row(a: Asked, step: Step, look: Look) -> Row {
+    let row = Row {}
+    let given = step is .Answered
+    add(mut row, look, if given { .Good } else { .Bad }, if given { "✓ " } else { "✗ " })
+    add(mut row, look, .Plain, if a.message.ends_with("?") || a.message.ends_with(":") { "${a.message} " } else { "${a.message}: " })
+    add(mut row, look, if given { .Accent } else { .Dim }, if given { answer_words(a) } else { "cancelled" })
+    row
+}
+
+priv fn answer_words(a: Asked) -> str {
+    if a.choices.is_empty() { return if a.line.text.trim().is_empty() { "none" } else { a.line.text.clone() } }
+    if !a.list.many { return a.choices[a.list.at].label.clone() }
+    let names: Vec<str> = []
+    for i in 0..a.choices.len() {
+        if a.list.ticked[i] { names.push(a.choices[i].label.clone()) }
+    }
+    if names.is_empty() { "none" } else { std.text.join(names, ", ") }
+}
+
+/// What is on the terminal: the cells of every row drawn, and the row the cursor is on.
+priv struct Drawn {
+    cells: Vec<u64> = []
+    row: u64 = 0
+}
+
+/// The rows of a terminal `columns` wide that rows of `cells` take, which is more than one each
+/// after the window was made narrower.
+priv fn rows_taken(cells: [u64], columns: u64) -> u64 {
+    let taken: u64 = 0
+    for c in cells { taken += if c <= columns { 1 } else { (c + columns - 1) / columns } }
+    taken
+}
+
+/// The text that replaces what is `drawn` with `f`. Raw mode does not turn a line feed into a new
+/// line, so every row ends with a carriage return as well.
+priv fn repaint(mut drawn: Drawn, f: Frame, columns: u64) -> str {
+    let out = "\r"
+    let up = rows_taken(drawn.cells[..drawn.row], columns)
+    if up > 0 { out.push("$CSI${up}A") }
+    out.push("${CSI}J$HIDE_CURSOR")
+    let cells: Vec<u64> = []
+    for r in f.rows {
+        if !cells.is_empty() { out.push("\r\n") }
+        out.push(r.text)
+        cells.push(r.cells)
+    }
+    drawn = Drawn { row: cells.len() - 1, cells }
+    let .Some((row, cell)) = f.cursor else { return out }
+    let back = drawn.row - row
+    if back > 0 { out.push("$CSI${back}A") }
+    out.push("\r")
+    if cell > 0 { out.push("$CSI${cell}C") }
+    out.push(SHOW_CURSOR)
+    drawn.row = row
+    out
+}

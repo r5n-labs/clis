@@ -1,0 +1,223 @@
+namespace sisyphus
+
+priv fn semver_of(text: str) -> Semver {
+    parse_semver(text) ?? Semver { major: 999, minor: 999, patch: 999 }
+}
+
+priv fn bumped(version: str, bump: Bump, tag: Option<str>) -> str {
+    provide { FixedWall(TEST_WALL_NS) } {
+        let r = try bump_version(version, bump, tag, false)
+        match r {
+            .Ok(v) => v,
+            .Err(f) => "error: ${f.message}",
+        }
+    }
+}
+
+priv fn graduated(version: str) -> str {
+    provide { FixedWall(TEST_WALL_NS) } {
+        let r = try bump_version(version, .Dependency, .None, true)
+        match r {
+            .Ok(v) => v,
+            .Err(f) => "error: ${f.message}",
+        }
+    }
+}
+
+test "versions: parseSemver reads core, numeric and text prerelease identifiers and build metadata" {
+    assert parse_semver("1.2.3") == .Some(Semver { major: 1, minor: 2, patch: 3 })
+    assert parse_semver("0.0.0") == .Some(Semver { major: 0, minor: 0, patch: 0 })
+    assert parse_semver("1.0.0-beta.1") == .Some(Semver { major: 1, minor: 0, patch: 0, pre: [Ident.Text("beta"), Ident.Num(1)] })
+    assert parse_semver("1.2.3+build.5") == .Some(Semver { major: 1, minor: 2, patch: 3, build: ["build", "5"] })
+    assert parse_semver("1.2.3-rc.1+meta") == .Some(Semver { major: 1, minor: 2, patch: 3, pre: [Ident.Text("rc"), Ident.Num(1)], build: ["meta"] })
+    assert parse_semver("1.0.0-0a.x-y--z") == .Some(Semver { major: 1, minor: 0, patch: 0, pre: [Ident.Text("0a"), Ident.Text("x-y--z")] })
+}
+
+test "versions: parseSemver rejects malformed versions and numbers beyond 2^53-1" {
+    for bad in ["", "invalid", "1.x.0", "v1.2.3", "1.2", "1.2.3.4", "01.2.3", "1.2.3-", "1.2.3-beta..0", " 1.2.3", "1.2.3-01", "1.2.3+", "1.2.3+a..b", "1.2.3-be_ta", "9007199254740992.0.0", "1.0.0-rc.9007199254740992", "99999999999999999999.0.0"] {
+        assert parse_semver(bad).is_none()
+    }
+    assert parse_semver("9007199254740991.0.0").is_some()
+}
+
+test "versions: formatSemver round-trips and requireSemver names the operation" {
+    for v in ["1.2.3", "1.0.0-beta.1", "1.2.3+build.5", "1.2.3-rc.1+meta"] {
+        assert format_semver(semver_of(v)) == v
+    }
+    let f = fault_of(try require_semver("nope", "apply a patch bump"))
+    assert f.tag == "Exit"
+    assert f.message == "Cannot apply a patch bump: \"nope\" is not a valid version"
+    assert f.hint == "Set the package version to MAJOR.MINOR.PATCH (no leading \"v\") before releasing"
+}
+
+test "versions: incrementSemver keeps a prerelease core that is already the target" {
+    let cases: [(str, Release, str); 10] = [
+        ("1.2.3", Release.Major, "2.0.0"),
+        ("1.2.3", Release.Minor, "1.3.0"),
+        ("1.2.3", Release.Patch, "1.2.4"),
+        ("1.1.0-beta.0", Release.Patch, "1.1.0"),
+        ("1.1.0-beta.0", Release.Minor, "1.1.0"),
+        ("1.1.0-beta.0", Release.Major, "2.0.0"),
+        ("2.0.0-beta.0", Release.Major, "2.0.0"),
+        ("2.0.0-beta.0", Release.Minor, "2.0.0"),
+        ("1.2.3-beta.0", Release.Minor, "1.3.0"),
+        ("1.2.3+build", Release.Patch, "1.2.4"),
+    ]
+    for c in cases {
+        assert format_semver(increment(semver_of(c.0), c.1)) == c.2
+    }
+}
+
+test "versions: prerelease helpers read only canonical tag.number prereleases" {
+    assert prerelease_tag(semver_of("1.0.0-beta.3")) == .Some("beta")
+    assert prerelease_counter(semver_of("1.0.0-beta.3")) == .Some(3)
+    assert prerelease_tag(semver_of("1.0.0-alpha.beta.1")).is_none()
+    assert prerelease_counter(semver_of("1.0.0-alpha")).is_none()
+    assert prerelease_tag(semver_of("1.0.0")).is_none()
+    assert format_semver(with_prerelease(semver_of("1.2.3+build"), "beta", 0)) == "1.2.3-beta.0"
+    assert is_prerelease(semver_of("1.0.0-beta.0")) && !is_prerelease(semver_of("1.0.0"))
+    assert same_core(semver_of("1.0.0-beta.0"), semver_of("1.0.0")) && !same_core(semver_of("1.1.0"), semver_of("1.0.0"))
+}
+
+test "versions: precedence follows semver 2.0.0 and ignores build metadata" {
+    let ordered = ["1.0.0-alpha", "1.0.0-alpha.1", "1.0.0-alpha.beta", "1.0.0-beta", "1.0.0-beta.2", "1.0.0-beta.11", "1.0.0-rc.1", "1.0.0", "1.0.1", "1.1.0", "2.0.0"]
+    for i in 0..ordered.len() - 1 {
+        assert compare_semver(semver_of(ordered[i]), semver_of(ordered[i + 1])) == -1
+        assert compare_semver(semver_of(ordered[i + 1]), semver_of(ordered[i])) == 1
+    }
+    assert compare_semver(semver_of("1.2.3+a"), semver_of("1.2.3+b")) == 0
+}
+
+test "versions: higherBump outranks in either order and keeps a tie" {
+    for i in 0..BUMP_ORDER.len() - 1 {
+        assert higher_bump(BUMP_ORDER[i], BUMP_ORDER[i + 1]) == BUMP_ORDER[i]
+        assert higher_bump(BUMP_ORDER[i + 1], BUMP_ORDER[i]) == BUMP_ORDER[i]
+    }
+    for b in BUMP_ORDER {
+        assert higher_bump(b, b) == b
+    }
+}
+
+test "versions: major, minor, patch and dependency bumps" {
+    assert bumped("1.2.3", .Major, .None) == "2.0.0"
+    assert bumped("1.2.3", .Minor, .None) == "1.3.0"
+    assert bumped("1.2.3", .Patch, .None) == "1.2.4"
+    assert bumped("1.2.3", .Dependency, .None) == "1.2.4"
+    assert bumped("0.1.0", .Major, .None) == "1.0.0"
+    assert bumped("1.2.3+build.5", .Patch, .None) == "1.2.4"
+}
+
+test "versions: prerelease channels enter, continue, escalate, switch and leave" {
+    assert bumped("1.0.0", .Minor, .Some("alpha")) == "1.1.0-alpha.0"
+    assert bumped("1.1.0-alpha.0", .Minor, .Some("alpha")) == "1.1.0-alpha.1"
+    assert bumped("1.0.0-alpha.1", .Patch, .Some("alpha")) == "1.0.0-alpha.2"
+    assert bumped("1.1.0-alpha.1", .Major, .Some("alpha")) == "2.0.0-alpha.0"
+    assert bumped("1.0.0-alpha.3", .Minor, .Some("beta")) == "1.0.0-beta.0"
+    assert bumped("1.1.0-beta.1", .Patch, .None) == "1.1.0"
+    assert bumped("1.1.0-beta.1", .Minor, .None) == "1.1.0"
+    assert bumped("1.0.0-rc.3", .Patch, .Some("alpha")) == "error: A patch bump would move 1.0.0-rc.3 to 1.0.0-alpha.0, which is not a later version"
+    assert bumped("1.0.0-alpha.beta.1", .Patch, .Some("alpha")) == "error: Cannot continue the \"alpha\" prerelease from 1.0.0-alpha.beta.1"
+}
+
+test "versions: dependency bumps continue a channel unless the release graduates" {
+    assert bumped("1.0.0-rc.2", .Dependency, .Some("rc")) == "1.0.0-rc.3"
+    assert bumped("1.0.0-rc.2", .Dependency, .None) == "1.0.0-rc.3"
+    assert graduated("1.0.0-rc.2") == "1.0.0"
+    for v in ["1.0.0-alpha", "1.0.0-alpha.beta.1"] {
+        assert bumped(v, .Dependency, .None) == "error: Cannot continue the prerelease of $v"
+    }
+    assert graduated("1.0.0-alpha") == "1.0.0"
+}
+
+test "versions: snapshots take the tag and the UTC time of the clock" {
+    assert bumped("1.2.3", .Snapshot, .None) == "0.0.0-nightly-20260805123456"
+    assert bumped("1.2.3", .Snapshot, .Some("canary")) == "0.0.0-canary-20260805123456"
+    assert bumped("0.0.0-nightly-20260805120000", .Patch, .None) == "error: Cannot apply a patch bump to snapshot version 0.0.0-nightly-20260805120000"
+    assert is_snapshot_version("0.0.0-a.b-c-20260805120000123")
+    assert !is_snapshot_version("0.0.0-nightly-2026080512000")
+    assert !is_snapshot_version("0.0.0--20260805120000")
+}
+
+test "versions: malformed versions, unknown bumps and bad tags are refused" {
+    for v in ["invalid", "", "1.x.0", "v1.2.3", "1.2"] {
+        assert bumped(v, .Patch, .None).contains("is not a valid version")
+    }
+    let unknown = fault_of(try parse_bump("unknown"))
+    assert unknown.message == "Unknown bump type \"unknown\""
+    assert unknown.hint == "Use major, minor, patch, dependency, or snapshot"
+    for tag in ["beta.4", "", "with space", "beta/rc", "0", "01", "12", "beta-test"] {
+        assert bumped("1.0.0", .Minor, .Some(tag.clone())) == "error: Invalid prerelease tag"
+        assert bumped("1.0.0", .Snapshot, .Some(tag.clone())) == "error: Invalid prerelease tag"
+    }
+}
+
+test "versions: labels show both versions and the bump's emoji" {
+    provide { FixedWall(TEST_WALL_NS) } {
+        assert format_label("my-pkg", "1.2.3", .Minor, .None, .None)? == "my-pkg@1.2.3 => 1.3.0 ✨"
+        assert format_label("core", "0.5.0", .Major, .None, .None)? == "core@0.5.0 => 1.0.0 🚨"
+        assert format_label("utils", "3.1.0", .Patch, .None, .None)? == "utils@3.1.0 => 3.1.1 🐛"
+        assert format_label("lib", "1.0.0", .Dependency, .None, .None)? == "lib@1.0.0 => 1.0.1 📦"
+        assert format_label("app", "1.0.0", .Snapshot, .None, .None)? == "app@1.0.0 => 0.0.0-nightly-20260805123456 📸"
+        assert format_label("pkg", "2.0.0", .Minor, .Some("beta"), .None)? == "pkg@2.0.0 => 2.1.0-beta.0 ✨"
+        assert format_label("pkg", "2.0.0", .Minor, .None, .Some("9.9.9"))? == "pkg@2.0.0 => 9.9.9 ✨"
+    }
+}
+
+priv fn pkg_at(name: str, version: str, deps: [(str, str)]) -> Package {
+    let list: Vec<WorkspaceDep> = []
+    for d in deps {
+        list.push(WorkspaceDep { name: d.1.clone(), kind: d.0.clone(), specifier: "workspace:*" })
+    }
+    Package { name: name.clone(), version: version.clone(), file: "packages/$name/package.json", deps: list }
+}
+
+priv fn applied(s: Stone, packages: [Package], kinds: [str]) -> Vec<(str, str)> {
+    provide { FixedWall(TEST_WALL_NS) } {
+        let out: Vec<(str, str)> = []
+        let r = try apply_stone(s, packages, kinds)
+        match r {
+            .Ok(list) => {
+                for b in list {
+                    out.push((b.pkg.name.clone(), "${bump_name(b.bump)} ${b.new_version}"))
+                }
+            },
+            .Err(f) => out.push(("error", f.message.clone())),
+        }
+        out
+    }
+}
+
+test "versions: applying a stone bumps only known selected packages, each once at its highest bump" {
+    let pkgs = [pkg_at("@app/core", "1.0.0", []), pkg_at("@app/unrelated", "3.0.0", []), pkg_at("@app/utils", "2.0.0", [])]
+    let s = Stone { id: "s", message: "release", major: ["@app/core", "@app/missing"], minor: ["@app/utils"] }
+    assert applied(s, pkgs, DEPENDENCY_KINDS) == [("@app/core", "major 2.0.0"), ("@app/utils", "minor 2.1.0")]
+    let twice = Stone { id: "s", message: "release", major: ["@app/core", "@app/core"], minor: ["@app/core"], patch: ["@app/core"] }
+    assert applied(twice, [pkg_at("@app/core", "1.0.0", [])], DEPENDENCY_KINDS) == [("@app/core", "major 2.0.0")]
+}
+
+test "versions: an untagged release graduates bumped prerelease packages and their prerelease dependents" {
+    let s = Stone { id: "s", message: "ship", dependency: ["@app/cli"], patch: ["@app/core"] }
+    let pkgs = [pkg_at("@app/core", "2.0.0-beta.0", []), pkg_at("@app/cli", "1.0.2-beta.3", [("dependencies", "@app/core")])]
+    assert applied(s, pkgs, DEPENDENCY_KINDS) == [("@app/core", "patch 2.0.0"), ("@app/cli", "dependency 1.0.2")]
+    let t = Stone { id: "t", message: "ship", dependency: ["@app/b", "@app/c"], minor: ["@app/a"] }
+    let chain = [pkg_at("@app/a", "1.1.0-beta.2", []), pkg_at("@app/b", "2.0.0-beta.5", [("dependencies", "@app/a")]), pkg_at("@app/c", "3.0.0-rc.1", [("dependencies", "@app/b")])]
+    assert applied(t, chain, DEPENDENCY_KINDS) == [("@app/a", "minor 1.1.0"), ("@app/b", "dependency 2.0.0"), ("@app/c", "dependency 3.0.0")]
+}
+
+test "versions: graduation follows only configured edges from packages that graduate" {
+    let s = Stone { id: "s", message: "ship", dependency: ["@app/ui-z"], major: ["@app/lib-x"], patch: ["@app/app-y"] }
+    let pkgs = [pkg_at("@app/lib-x", "2.0.0-beta.3", []), pkg_at("@app/app-y", "1.0.0", []), pkg_at("@app/ui-z", "4.0.0-alpha.1", [("dependencies", "@app/app-y")])]
+    assert applied(s, pkgs, DEPENDENCY_KINDS) == [("@app/lib-x", "major 2.0.0"), ("@app/app-y", "patch 1.0.1"), ("@app/ui-z", "dependency 4.0.0-alpha.2")]
+    let dev = Stone { id: "d", message: "ship", dependency: ["@app/cli"], patch: ["@app/core", "@app/tools"] }
+    let tools = [pkg_at("@app/core", "1.0.0", []), pkg_at("@app/tools", "1.0.0-beta.2", []), pkg_at("@app/cli", "2.0.0-beta.3", [("dependencies", "@app/core"), ("devDependencies", "@app/tools")])]
+    let kinds = ["dependencies", "optionalDependencies", "peerDependencies"]
+    assert applied(dev, tools, kinds)[2] == ("@app/cli", "dependency 2.0.0-beta.4")
+    let plain = Stone { id: "p", message: "ship", dependency: ["@app/cli"], patch: ["@app/core"] }
+    assert applied(plain, [pkg_at("@app/cli", "2.0.0-rc.3", []), pkg_at("@app/core", "1.0.0", [])], DEPENDENCY_KINDS) == [("@app/core", "patch 1.0.1"), ("@app/cli", "dependency 2.0.0-rc.4")]
+}
+
+test "versions: a tagged release puts every package on the channel" {
+    let s = Stone { id: "s", message: "ship", dependency: ["@app/cli"], minor: ["@app/api"], patch: ["@app/core"], tag: .Some("beta") }
+    let pkgs = [pkg_at("@app/api", "1.0.0", []), pkg_at("@app/cli", "1.0.1", []), pkg_at("@app/core", "1.0.0", [])]
+    assert applied(s, pkgs, DEPENDENCY_KINDS) == [("@app/api", "minor 1.1.0-beta.0"), ("@app/core", "patch 1.0.1-beta.0"), ("@app/cli", "dependency 1.0.2-beta.0")]
+}

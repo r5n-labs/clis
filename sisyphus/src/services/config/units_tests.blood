@@ -1,0 +1,81 @@
+namespace sisyphus
+
+priv const UNIT_VERSION_PATTERN: str = "^\\s*version:\\s*\"([^\"]+)\""
+
+/// The atlas unit with `key` set to the JSON text `value`.
+priv fn unit_with(key: str, value: str) -> str {
+    let base = "\"root\": \"atlas\", \"members\": [${quote(UNIT_DARWIN_FILE)}, ${quote(UNIT_LINUX_FILE)}, ${quote(UNIT_LAUNCHER_FILE)}], \"versionFiles\": [{ \"path\": \"atlas/package.blood\", \"pattern\": ${quote(UNIT_VERSION_PATTERN)} }], \"prebuilt\": { \"command\": [\"sh\", \"atlas/scripts/pack.sh\"], \"tarballs\": \"atlas/.build/npm/tarballs\" }"
+    let doc = clikit.doc_of("{ $base }")
+    let pairs: Vec<(str, std.json.Value)> = []
+    for m in members(doc) {
+        if m.0 != key { pairs.push(m.clone()) }
+    }
+    if !value.is_empty() { pairs.push((key.clone(), clikit.doc_of(value))) }
+    "\"atlas\": ${std.json.encode(from_members(pairs))}"
+}
+
+@timeout(ms: 900000)
+test "units: the config parses and refuses units as config.ts does" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("sis-units-config")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        provide { Child.Fixed(cli_env(t.path())) } {
+            let r = recording("units-config-refusals")?
+            let root = "${t.path()}/repo"
+            unit_repo(root, unit_config(atlas_unit("")))?
+            let prebuilt_with = "{ \"command\": [\"sh\", \"atlas/scripts/pack.sh\"], \"tarballs\": \"atlas/.build/npm/tarballs\", \"outputs\": [\"atlas/.build/**\"] }"
+            let cases: Vec<str> = [
+                "{ \"units\": [] }",
+                "{ \"units\": null }",
+                "{ \"units\": { \"Atlas\": {} } }",
+                "{ \"units\": { \"atlas-\": {} } }",
+                "{ \"units\": { \"atlas\": [] } }",
+                unit_config(unit_with("root", "\"/atlas\"")),
+                unit_config(unit_with("root", "\"atlas/../..\"")),
+                unit_config(unit_with("root", "\"atlas\\\\npm\"")),
+                unit_config(unit_with("root", "\"atlas/\"")),
+                unit_config(unit_with("root", "")),
+                unit_config(unit_with("members", "[]")),
+                unit_config(unit_with("members", "[\"packages/atlas/package.json\"]")),
+                unit_config(unit_with("members", "[\"atlas/npm/atlas/bin/atlas\"]")),
+                unit_config(unit_with("members", "[${quote(UNIT_LAUNCHER_FILE)}, ${quote(UNIT_LAUNCHER_FILE)}]")),
+                unit_config(unit_with("versionFiles", "{}")),
+                unit_config(unit_with("versionFiles", "[1]")),
+                unit_config(unit_with("versionFiles", "[{ \"path\": \"package.blood\", \"pattern\": ${quote(UNIT_VERSION_PATTERN)} }]")),
+                unit_config(unit_with("versionFiles", "[{ \"path\": \"atlas/package.blood\", \"pattern\": \"version\" }]")),
+                unit_config(unit_with("versionFiles", "[{ \"path\": \"atlas/package.blood\", \"pattern\": \"(version): (.*)\" }]")),
+                unit_config(unit_with("versionFiles", "[{ \"path\": \"atlas/package.blood\", \"pattern\": \"version: ((\" }]")),
+                unit_config(unit_with("prebuilt", "")),
+                unit_config(unit_with("prebuilt", "{ \"command\": [], \"tarballs\": \"atlas/out\" }")),
+                unit_config(unit_with("prebuilt", "{ \"command\": [\"\"], \"tarballs\": \"atlas/out\" }")),
+                unit_config(unit_with("prebuilt", "{ \"command\": [\"sh\"], \"tarballs\": \"out\" }")),
+                unit_config(unit_with("prebuilt", "{ \"command\": [\"sh\"], \"tarballs\": \"atlas/out\", \"outputs\": [\"dist/**\"] }")),
+                unit_config(unit_with("prebuilt", prebuilt_with)),
+            ]
+            for config in cases {
+                put("$root/.sisyphus/config.json", config)?
+                let _ = assert_recorded(mut r, root, ["check", "--json"])?
+            }
+            close_recording(r)?
+            put("$root/.sisyphus/config.json", unit_config(unit_with("prebuilt", prebuilt_with)))?
+            let config = load_config(root)?
+            assert config.units.len() == 1 && config.units[0].1.prebuilt.outputs == .Some(["atlas/.build/**"])
+            assert prebuilt_outputs(config.units[0].1.prebuilt) == ["atlas/.build/**"]
+            put("$root/.sisyphus/config.json", unit_config(atlas_unit("")))?
+            let plain = load_config(root)?
+            assert plain.units[0].1.prebuilt.outputs.is_none() && prebuilt_outputs(plain.units[0].1.prebuilt) == ["atlas/.build/npm/tarballs/**"]
+            put("$root/.sisyphus/config.json", "{}\n")?
+            assert load_config(root)?.units.is_empty()
+        }
+    }
+}
+
+test "units: a version pattern counts its capture groups as countCaptureGroups does" {
+    assert count_capture_groups(UNIT_VERSION_PATTERN) == 1
+    assert count_capture_groups("version") == 0
+    assert count_capture_groups("(a)(b)") == 2
+    assert count_capture_groups("(?:a)(b)") == 1
+    assert count_capture_groups("version: ((") == -1
+    assert is_unit_id("atlas") && is_unit_id("atlas-2") && !is_unit_id("Atlas") && !is_unit_id("a--b") && !is_unit_id("-a") && !is_unit_id("")
+    assert is_unit_path("atlas/package.blood", "atlas") && !is_unit_path("atlas", "atlas") && !is_unit_path("atlas/./x", "atlas") && !is_unit_path("atlasx/y", "atlas")
+}

@@ -1,0 +1,110 @@
+namespace sisyphus
+
+/// The built executable under test, from `SIS_BIN`.
+priv fn sis_bin() -> str needs { std.sys.Env } fails { clikit.Fault } {
+    let .Some(bin) = std.sys.Env.var("SIS_BIN") else { fail clikit.fault("Error", "SIS_BIN is not set: run the tests through scripts/test.sh", "") }
+    bin
+}
+
+/// The environment of `bun` in tests: the test Git isolation and a private home.
+priv fn bun_env(home: str) -> Vec<str> needs { std.sys.Env } {
+    let env: Vec<str> = ["HOME=$home"]
+    for v in git_test_env() {
+        if !v.starts_with("HOME=") { env.push(v.clone()) }
+    }
+    env
+}
+
+priv fn bun_command(cwd: str, args: [str]) -> std.sys.Command needs { Child } {
+    let cmd = std.sys.command("bun")
+    for a in args {
+        cmd.args.push(a.clone())
+    }
+    cmd.cwd = cwd.clone()
+    cmd.env = Child.env()
+    cmd
+}
+
+/// Runs `bun --eval script` in `cwd` and returns its trimmed standard output.
+priv fn bun_eval(cwd: str, script: str) -> str needs { std.sys.Process, Child } fails { clikit.Fault } {
+    let out = std.sys.Process.run_status(bun_command(cwd, ["--eval", script.clone()])) catch {
+        std.sys.IoError { kind, .. } => fail clikit.fault("Error", "Could not run bun: ${kind.message()}", "Install bun"),
+    }
+    if exit_code(out.status) != 0 { fail clikit.fault("Error", "bun failed: ${js_trim(out.stderr)}", "") }
+    js_trim(out.stdout)
+}
+
+/// `bun_env`, with one date for every commit, so that a fixture has the same commits each time.
+priv fn dated_env(home: str) -> Vec<str> needs { std.sys.Env } {
+    let env = bun_env(home)
+    for name in ["GIT_AUTHOR_DATE", "GIT_COMMITTER_DATE"] {
+        env.push("$name=2026-08-05T12:34:56Z")
+    }
+    env
+}
+
+/// The environment of the executable in CLI tests: the test Git isolation, a private home and no
+/// colour.
+priv fn cli_env(home: str) -> Vec<str> needs { std.sys.Env } {
+    let env = bun_env(home)
+    env.push("NO_COLOR=1")
+    env
+}
+
+/// Runs the built executable with `args` in `cwd` under the `Child` environment.
+priv fn sis(cwd: str, args: [str]) -> GitResult needs { std.sys.Fs, std.sys.Process, std.sys.Env, Child } fails { clikit.Fault } {
+    command_run(sis_bin()?, args, cwd)?
+}
+
+/// `code | stdout | stderr` of a run, for assertions that name all three.
+priv fn run_line(r: GitResult) -> str {
+    "${r.code} | ${r.stdout} | ${r.stderr}"
+}
+
+/// The JSON document a run wrote to stdout, `null` when stdout holds anything else.
+priv fn stdout_doc(r: GitResult) -> std.json.Value {
+    clikit.doc_of(r.stdout)
+}
+
+/// The `error` object of a JSON-mode failure: `_tag`, `message`, `hint` (or `-`) and `exitCode`.
+priv fn error_line(r: GitResult) -> str {
+    let doc = stdout_doc(r)
+    let e: std.json.Value = field(doc, "error") ?? std.json.Value.Null
+    let hint: str = match field(e, "hint") {
+        .Some(h) => h.as_str() ?? "-",
+        .None => "-",
+    }
+    let code: u64 = (field(e, "exitCode") ?? std.json.Value.Null).as_u64() ?? 0
+    "${r.code} ${str_field(e, "_tag")}: ${str_field(e, "message")} | $hint | $code"
+}
+
+/// The text failure of a run: its exit code and the `error:` and `hint:` lines of stderr.
+priv fn text_error(r: GitResult) -> str {
+    "${r.code} ${js_trim(r.stderr)}"
+}
+
+/// `v` encoded with the keys of `drop` removed from the top object, for comparing documents.
+priv fn without_keys(v: std.json.Value, drop: [str]) -> str {
+    let kept: Vec<(str, std.json.Value)> = []
+    for m in members(v) {
+        if !contains_str(drop, m.0) { kept.push(m.clone()) }
+    }
+    std.json.encode(from_members(kept))
+}
+
+/// A repository at `root` with workspace packages `a` and `b` (b depends on a), a Sisyphus
+/// config holding `config`, and one commit.
+priv fn cli_repo(root: str, config: str) needs { std.sys.Fs, std.sys.Process, Child } fails { clikit.Fault, std.sys.IoError } {
+    std.sys.Fs.make_dir_all(root)?
+    init_repo(root)?
+    write_workspace(root, [("a", []), ("b", [("dependencies", "a")])])?
+    if !config.is_empty() { put("$root/.sisyphus/config.json", config)? }
+    let _ = tgit(root, ["add", "-A"])?
+    let _ = tgit(root, ["commit", "-q", "-m", "init"])?
+}
+
+/// Writes a pending stone `id` with `message` and the packages of each bump into `root`.
+priv fn put_cli_stone(root: str, id: str, message: str, minor: [str], patch: [str], snapshot: [str]) needs { std.sys.Fs } fails { clikit.Fault } {
+    let config = load_config(root)?
+    save_stone(root, config, Stone { id: id.clone(), message: message.clone(), minor: minor.to_vec(), patch: patch.to_vec(), snapshot: snapshot.to_vec() })?
+}
