@@ -1,0 +1,9 @@
+namespace argus
+
+/// `argus report create`.
+priv fn run_report_create(call: Call) -> clikit.Outcome needs { std.sys.Fs, clikit.Sys, clikit.Console } fails { clikit.Fault } {
+    let loaded = open_review(call)?
+    let _only = only_globs(call)
+    let _base = review_base(call, loaded, call.interactive)?
+    fail unfinished(call)
+}

@@ -1,0 +1,9 @@
+namespace argus
+
+/// `argus report show`.
+priv fn run_report_show(call: Call) -> clikit.Outcome needs { std.sys.Fs, clikit.Sys } fails { clikit.Fault } {
+    let id: str = operand(call, 0) ?? ""
+    if id.is_empty() { refuse_unasked(call, "Use argus report show <review-id or evidence-id>")? }
+    let _loaded = open_saved(call)?
+    fail unfinished(call)
+}

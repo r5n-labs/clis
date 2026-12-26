@@ -1,0 +1,24 @@
+namespace argus
+
+/// The number of a handoff part that `text` spells in decimal digits.
+priv fn part_number(text: str) -> u64 fails { clikit.Fault } {
+    let x: f64 = js_to_number(text) ?? 0.0
+    if digits_from(text, 0) != text.len() || !is_safe_integer(x) || x < 1.0 {
+        fail clikit.usage_error("Part number must be a positive integer", "Use argus report export <number>, or --html <path>")
+    }
+    x.to_u64()
+}
+
+/// `argus report export`.
+priv fn run_report_export(call: Call) -> clikit.Outcome needs { std.sys.Fs, clikit.Sys } fails { clikit.Fault } {
+    if has_flag(call, "html") {
+        if text_for(call.words, "queue").is_some() || has_flag(call, "includeVerified") {
+            fail clikit.usage_error("--html writes every check and takes neither --queue nor --include-verified", "Filter checks inside the viewer instead")
+        }
+    } else {
+        if operand(call, 0) is .Some(target) { let _part = part_number(target)? }
+        let _queue = selected_queue(call)?
+    }
+    let _loaded = open_saved(call)?
+    fail unfinished(call)
+}

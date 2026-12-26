@@ -1,4 +1,4 @@
-=== command-review-questions
+=== command-run-questions
 $ argus ["init","--config","naming.json"]
 exit 0
 out:
@@ -17,16 +17,6 @@ exit 0
 › HEAD
 = cancelled
 $ argus ["run","--dry-run","--config","all.json"]
-exit 0
-? Git base revision for change questions
-› HEAD
-= cancelled
-$ argus ["report","create","--config","all.json"]
-exit 0
-? Git base revision for change questions
-› HEAD
-= cancelled
-$ argus ["report","verify","verdicts.json","--config","all.json"]
 exit 0
 ? Git base revision for change questions
 › HEAD
@@ -50,15 +40,3 @@ Supply a base revision or remove questions.changes from the config
 "causes": []
 }
 }
-$ argus ["report","show","--config","missing.json"]
-exit 1
-Cannot read valid JSON from <dir>/missing.json
-caused by: <system>
-$ argus ["report","verify","--config","missing.json"]
-exit 1
-Cannot read valid JSON from <dir>/missing.json
-caused by: <system>
-$ argus ["report","verify","broken.json","--config","all.json"]
-exit 1
-Cannot read valid JSON from broken.json
-caused by: <not JSON>
