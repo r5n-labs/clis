@@ -2,12 +2,14 @@ namespace ariadne
 
 /// Process groups, and processes by their number.
 pub service Groups default Groups.Live {
-    /// `kill(2)`: a `target` below zero is the group of that number, and signal 0 only asks.
+    /// `kill(2)`: a `target` below zero is the group of that number, and signal 0 only asks. Any other
+    /// signal to 0, ari's own group, or to -1, every process of the user, is refused.
     fn signal(target: i32, sig: i32) fails { std.os.Errno };
 }
 
 pub layer Groups.Live: Groups needs { std.sys.ProcSys } {
     fn signal(target: i32, sig: i32) fails { std.os.Errno } {
+        if sig != 0 && (target == 0 || target == -1) { fail std.os.Errno { code: std.os.EINVAL } }
         let _ = std.sys.ProcSys.send_signal(target, sig)?
     }
 }

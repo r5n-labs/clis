@@ -1,5 +1,13 @@
 namespace ariadne
 
+/// Stops the test before a signal can reach the test's own group or every process of the user.
+priv layer Groups.Guarded: Groups needs { Groups } {
+    fn signal(target: i32, sig: i32) fails { std.os.Errno } {
+        assert sig == 0 || target > 1 || target < -1
+        Groups.signal(target, sig)?
+    }
+}
+
 /// The groups that `group_state` is asked about: the process and the group, and which start it was
 /// recorded with.
 priv const RECORDED_STARTS: [str; 3] = ["own", "other", "none"]
@@ -72,7 +80,7 @@ test "child: a recorded group is ended only while its first process is the recor
         let start = start_token(pid)?
         assert start.is_some()
         for wrong in [GroupIdentity { pid, pgid, start: .Some("x") }, GroupIdentity { pid, pgid, start: .None }, GroupIdentity { pid, pgid: 1, start: start.clone() }, GroupIdentity { pid, pgid: 0, start: start.clone() }, GroupIdentity { pid: 99999999, pgid, start: start.clone() }] {
-            assert !stop_proven_group(wrong)?
+            provide { Groups.Guarded } { assert !stop_proven_group(wrong)? }
         }
         assert process_alive(pid) && !exists_at(std.path.join(control, "group"))
         assert stop_proven_group(GroupIdentity { pid, pgid, start: start.clone() })?

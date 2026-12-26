@@ -62,8 +62,8 @@ priv fn decoded(bytes: [u8]) -> str {
     std.text.from_utf8_lossy(if marked { bytes[3..] } else { bytes })
 }
 
-/// Ari's environment, or with `bare` none, with `changes` made to it, as `KEY=VALUE` words. Bytes that are not UTF-8 become
-/// U+FFFD, as when Bun hands its environment on.
+/// Ari's environment, or with `bare` none, with `changes` made to it, as `KEY=VALUE` words. Bytes that
+/// are not UTF-8 become U+FFFD, as when Bun hands its environment on.
 priv fn child_vars(changes: [(str, Option<str>)], bare: bool) -> Vec<str> needs { std.sys.Env } {
     let out: Vec<str> = []
     for e in std.sys.EnvMap.entries_bytes(if bare { std.sys.EnvMap.empty() } else { std.sys.Env.snapshot() }) {
