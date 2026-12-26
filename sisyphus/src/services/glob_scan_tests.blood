@@ -166,21 +166,25 @@ test "glob: while recording, as many more pairs and scans as SIS_GLOB_ROUNDS say
             let root = "${t.path()}/tree"
             plant_tree(root)?
             let wrong: u64 = 0
-            for kind in ["plain", "groups", "!(..) in repetitions"] {
+            for kind in ["plain", "groups", "stars", "!(..) in repetitions"] {
                 let matching: u64 = 0
                 let different: u64 = 0
                 for round in 0..rounds {
                     let seed = 7919 * (round + 1)
-                    let pairs = if kind == "plain" { glob_pairs(seed) } else { group_pairs(seed, kind != "groups") }
+                    let pairs = match kind {
+                        "plain" => glob_pairs(seed),
+                        "stars" => star_pairs(seed),
+                        _ => group_pairs(seed, kind != "groups"),
+                    }
                     let theirs = asked_globs(mut r, "$kind $round", t.path(), [], [], pairs)?[0].clone()
                     for i in 0..pairs.len() {
                         if theirs.byte(i) == '1' { matching += 1 }
                         if mark(glob_matches(glob_of(pairs[i].0), pairs[i].1)).byte(0) == theirs.byte(i) { continue }
                         different += 1
                         let known = match kind {
-                            "plain" => pairs[i].0.contains("*") && pairs[i].0.contains("{"),
-                            "groups" => false,
-                            _ => pairs[i].0.contains("!("),
+                            "stars" => pairs[i].0.contains("{[!"),
+                            "!(..) in repetitions" => pairs[i].0.contains("!("),
+                            _ => false,
                         }
                         if known { continue }
                         wrong += 1

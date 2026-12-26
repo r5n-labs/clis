@@ -34,21 +34,27 @@ priv struct GlobNode {
 /// and each `!` at the start turns the answer round. A name that starts with a dot is like any other.
 priv struct Glob {
     negated: bool
-    /// Node 0 is the end of the pattern.
+    /// Node 0 is the end of the pattern, and node 1 stands for anything.
     nodes: Vec<GlobNode>
     start: u64
-    /// Whether it has a group. `Bun.Glob` then tries every length of each star.
-    grouped: bool
+    /// The start of the pattern once more, up to the first group and with anything after that, none
+    /// without a group. `Bun.Glob` walks up to the first group as in a pattern without groups. Only when
+    /// a branch goes with the path there, it tries every length of each star of the whole pattern.
+    head: Option<u64>
 }
+
+priv const PATTERN_END: u64 = 0
+priv const ANYTHING: u64 = 1
 
 priv fn glob_of(pattern: str) -> Glob {
     let start: u64 = 0
     while start < pattern.len() && pattern.byte(start) == '!' && !opens_group(pattern, start) { start += 1 }
     let parts = glob_parts(pattern, start, pattern.len(), true, pattern.len())
-    let nodes: Vec<GlobNode> = [GlobNode { part: .Star, next: 0 }]
-    let first = linked_parts(parts, 0, mut nodes)
-    let grouped = nodes.find_index(|node| node.part is .Group { .. }).is_some()
-    Glob { negated: start % 2 == 1, nodes, start: first, grouped }
+    let nodes: Vec<GlobNode> = [GlobNode { part: .Star, next: PATTERN_END }, GlobNode { part: .Star, next: ANYTHING }]
+    let first = linked_parts(parts, PATTERN_END, mut nodes)
+    let head: Option<u64> = .None
+    if parts.find_index(|part| part is .Group { .. }) is .Some(at) { head = .Some(linked_head(parts[..at + 1], mut nodes)) }
+    Glob { negated: start % 2 == 1, nodes, start: first, head }
 }
 
 priv fn globs_of(patterns: [str]) -> Vec<Glob> {
@@ -68,7 +74,13 @@ priv fn any_glob_matches(globs: [Glob], path: str) -> bool {
 /// Whether `path` matches `g`, `Bun.Glob.match`.
 priv fn glob_matches(g: Glob, path: str) -> bool {
     let walk = glob_walk(g, path)
-    (go_on(g, path, mut walk, g.start, 0) is .Matches) != g.negated
+    let from = g.head ?? g.start
+    let found = go_on(g, path, mut walk, from, 0) is .Matches
+    if found && g.head.is_some() {
+        walk.within = true
+        found = go_on(g, path, mut walk, g.start, 0) is .Matches
+    }
+    found != g.negated
 }
 
 /// Whether one of `?*+@!` stands before a bracket at `at`.
@@ -233,6 +245,22 @@ priv fn linked_parts(parts: [GlobPart], end: u64, mut nodes: Vec<GlobNode>) -> u
     next
 }
 
+/// Adds the nodes of `parts`, which end with the first group, with anything after them, and gives the
+/// first. Of each branch only the characters at its start count, or the class there.
+priv fn linked_head(parts: [GlobPart], mut nodes: Vec<GlobNode>) -> u64 {
+    let last = parts.len() - 1
+    let .Group { kind, branches } = parts[last] else { return ANYTHING }
+    let node = GlobNode { part: .Group { kind, branches: [] }, next: ANYTHING }
+    for branch in branches {
+        let end: u64 = 0
+        while end < branch.len() && (branch[end] is .Byte(b) && b != SEPARATOR) { end += 1 }
+        if !branch.is_empty() && branch[0] is .Class(_) { end = 1 }
+        node.starts.push(linked_parts(branch[..end], ANYTHING, mut nodes))
+    }
+    nodes.push(node)
+    linked_parts(parts[..last], nodes.len() - 1, mut nodes)
+}
+
 /// The node after the separator that follows the groups which end at the node `end`.
 priv fn after_separator(nodes: [GlobNode], end: u64) -> u64 {
     let at = end
@@ -240,8 +268,8 @@ priv fn after_separator(nodes: [GlobNode], end: u64) -> u64 {
     nodes[at].next
 }
 
-/// How a walk from one place ended. In a pattern without groups a star takes more only after `Fails`:
-/// once a later star was reached, only a `**` before it can, and after a later `**` nothing.
+/// How a walk from one place ended. In front of the first group a star takes more only after `Fails`:
+/// once a separator or a later star was reached, only a `**` before it can, and after a later `**` nothing.
 @derive(Copy)
 priv enum GlobEnd {
     Fails,
@@ -257,22 +285,30 @@ priv struct GlobWalk {
     trying: Vec<(u64, u64)> = []
     /// The first of `trying` that the last walk came back to.
     leans_on: u64 = NO_REPETITION
+    /// Whether every length of each star is tried.
+    within: bool = false
     steps: u64 = 0
 }
 
 priv const NO_REPETITION: u64 = 0xFFFF_FFFF
 
 priv fn glob_walk(g: Glob, path: str) -> GlobWalk {
-    GlobWalk { ends: Vec.filled(if g.grouped { g.nodes.len() * (path.len() + 1) } else { 0 }, .None) }
+    GlobWalk { ends: Vec.filled(if g.head.is_some() { g.nodes.len() * (path.len() + 1) } else { 0 }, .None) }
 }
 
 /// How the pattern from the node `at` on goes with `path` from `p` on. A repetition that comes back to
 /// itself without having taken anything fails there; what rests on that is not kept.
 priv fn go_on(g: Glob, path: str, mut walk: GlobWalk, at: u64, p: u64) -> GlobEnd {
-    if at == 0 { return if p == path.len() { .Matches } else { .Fails } }
-    if !g.grouped {
+    if at == PATTERN_END { return if p == path.len() { .Matches } else { .Fails } }
+    if at == ANYTHING { return .Matches }
+    if !walk.within {
         walk.steps += 1
-        return walk_part(g, path, mut walk, at, p)
+        let .Group { kind, .. } = g.nodes[at].part else { return walk_part(g, path, mut walk, at, p) }
+        if kind == '!' { return .Matches }
+        walk.within = true
+        let ended = go_on(g, path, mut walk, at, p)
+        walk.within = false
+        return ended
     }
     let place = at * (path.len() + 1) + p
     if walk.ends[place] is .Some(known) { return known }
@@ -303,7 +339,11 @@ priv fn walk_part(g: Glob, path: str, mut walk: GlobWalk, at: u64, p: u64) -> Gl
     let next = g.nodes[at].next
     let ended = p >= path.len()
     match g.nodes[at].part {
-        .Byte(b) => if ended || path.byte(p) != b { .Fails } else { go_on(g, path, mut walk, next, p + 1) },
+        .Byte(b) => {
+            if ended || path.byte(p) != b { return .Fails }
+            let rest = go_on(g, path, mut walk, next, p + 1)
+            if b == SEPARATOR && rest is .Fails { .StarsSettled } else { rest }
+        },
         .AnyChar => if ended || path.byte(p) == SEPARATOR { .Fails } else { go_on(g, path, mut walk, next, next_char(path, p)) },
         .Class(class) => if ended || !class_holds(class, path, p) { .Fails } else { go_on(g, path, mut walk, next, next_char(path, p)) },
         .Star => {

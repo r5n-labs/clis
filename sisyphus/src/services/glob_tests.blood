@@ -79,6 +79,24 @@ priv fn group_pairs(seed: u64, anywhere: bool) -> Vec<(str, str)> {
     out
 }
 
+/// Patterns with several stars, and paths where it matters which of them `Bun.Glob` tries again.
+priv fn star_samples() -> (Vec<str>, Vec<str>) {
+    let patterns: Vec<str> = [
+        "*[!a]*{a,b/**}", "*[!a]/{a,b}", "*[!a]/{[ab],c}", "*[!a]/@([ab]*|c)", "****/**/b{a,b/**}", "*[!a]/", "*[!a]", "*b*/a", "*b/a", "**/*b/a", "*b/*{a,b}", "*b*{a,b}", "**/b*{a,b}", "*[!a]*@(a|b)", "*[!a]/@(a|b)", "*[!a]*!(a)", "*[!a]*+(a|b/)", "*b*?(a)", "*b*{*,a}", "*b*{/a,b}", "*b*{[ab],c}", "*[!a]*[!b]/{a,b}/*[!a]/a",
+    ]
+    (patterns, ["b/b/aab/", "b//a", "aaba", "b//", "b/", "bb/", "b/a", "bb/a", "ab/a", "bab/a", "b/b/a", "ba", "bba", "bab", "ab/ba", "ab/bab", "a/b/ba", "b/a/b/a", "bb", "abab", "ab/b/bb/a"])
+}
+
+/// Pairs whose patterns have several stars, mostly before a group, and paths that they nearly match.
+priv fn star_pairs(seed: u64) -> Vec<(str, str)> {
+    let pieces: Vec<str> = ["*", "*", "**", "**/", "/**", "/**/", "****/", "a", "b", "/", "?", "[!a]", "[ab]", "{a,b}", "{a,b/**}", "{,a}", "{/a,b}", "{*a,b}", "{[!a],b}", "@(a|b)", "!(a)", "+(a|b)", "*(a|b/)", "?(b)", "@(ab|*)"]
+    let parts: Vec<str> = ["a", "b", "a", "b", "/", "ab", "/b", "a/"]
+    let d = Dice { state: seed }
+    let out: Vec<(str, str)> = []
+    for _ in 0..GLOB_PAIRS { out.push((thrown(mut d, pieces, 7), thrown(mut d, parts, 7))) }
+    out
+}
+
 priv fn mark(answer: bool) -> str {
     if answer { "1" } else { "0" }
 }
@@ -130,6 +148,7 @@ test "glob: a pattern matches the paths that Bun.Glob matches" {
             let r = recording("glob-matches")?
             assert_globs(mut r, "patterns", t.path(), glob_samples(), glob_pairs(2463534242))?
             assert_globs(mut r, "extended groups", t.path(), group_samples(), group_pairs(88172645, false))?
+            assert_globs(mut r, "several stars", t.path(), star_samples(), star_pairs(521288629))?
             close_recording(r)?
         }
     }
@@ -198,9 +217,13 @@ test "glob: ignore and the build outputs read each pattern as TypeScript does" {
 /// place.
 priv fn assert_few_steps(pattern: str, path: str) {
     let g = glob_of(pattern)
-    let walk = glob_walk(g, path)
-    assert !(go_on(g, path, mut walk, g.start, 0) is .Matches)
-    assert walk.steps < 4 * g.nodes.len() * path.len()
+    assert !glob_matches(g, path)
+    let head = glob_walk(g, path)
+    let _ = go_on(g, path, mut head, g.head ?? g.start, 0)
+    let whole = glob_walk(g, path)
+    whole.within = g.head.is_some()
+    assert !(go_on(g, path, mut whole, g.start, 0) is .Matches)
+    assert head.steps + whole.steps < 4 * g.nodes.len() * path.len()
 }
 
 test "glob: a pattern looks at each place of a path a few times at most for each of its parts" {
