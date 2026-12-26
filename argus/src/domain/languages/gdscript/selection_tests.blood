@@ -19,6 +19,7 @@ priv fn script_project_lines(p: ScriptProject, mut scopes: Vec<str>) -> Vec<str>
     }
     let files = project.files
     let index = project.scripts
+    if files.files.find_index({ f => f.adapter_id == SCRIPT_ADAPTER_ID }).is_none() { return ["\"no scripts\""] }
     let lines: Vec<str> = []
     for file in files.files {
         if file.adapter_id != SCRIPT_ADAPTER_ID { continue }

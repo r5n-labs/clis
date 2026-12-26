@@ -72,6 +72,7 @@ export const godotQueries: Record<string, Query> = {
     return eachProject<ScriptProject>(async (given) => {
       const project = await projectOf(given);
       const scripts = [...project.files.values()].filter((file) => file.adapterId === SCRIPT);
+      if (scripts.length === 0) return ["no scripts"];
       const { references, literalUsages, declarations } = project.analysis.context(project, scripts[0]?.path ?? "");
       return [
         ...scripts.flatMap((file) =>
