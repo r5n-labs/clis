@@ -47,7 +47,7 @@ test "knowledge: an entry is read, written and refused as in TypeScript" {
         let t = std.r#test.TempDir.with_prefix("ariadne-entry")?
         defer std.r#test.TempDir.close_quiet(move t)
         let r = recording("entry-texts")?
-        let texts: Vec<str> = ["", "---\nkind: fact\n", "---\nkind: constraint\nscope: [\"packages/atlas/src/**\"]\nsources: [\"add-profile-inheritance\"]\nstatus: active\nsupersedes: []\ncreated: \"2026-11-29\"\n---\nText\n", "---\nkind: fact\ncreated: 2026-11-29\n---\nText\n"]
+        let texts: Vec<str> = ["", "---\nkind: fact\n", "---\nkind: fact\ncreated: 2026x11-29\n---\nText\n", "---\nkind: fact\ncreated: 2026-11.29\n---\nText\n", "---\nkind: constraint\nscope: [\"packages/atlas/src/**\"]\nsources: [\"add-profile-inheritance\"]\nstatus: active\nsupersedes: []\ncreated: \"2026-11-29\"\n---\nText\n", "---\nkind: fact\ncreated: 2026-11-29\n---\nText\n"]
         for body in ENTRY_BODIES {
             for base in ENTRY_BASES { texts.push(front_matter_text(base, body)) }
         }

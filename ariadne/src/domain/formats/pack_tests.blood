@@ -1,6 +1,6 @@
 namespace ariadne
 
-priv const RECORDED_PACKS: u64 = 400
+priv const RECORDED_PACKS: u64 = 300
 priv const LIVE_PACKS: u64 = 30_000
 
 /// For each built-in pack the hash of its gates with the default configuration, as `packs.test.ts` pins
@@ -59,6 +59,13 @@ priv const PACK_YAMLS: [str; 6] = [
     "name: [x", "- name: x", "", "name: x\nstages: [{name: a, instruction: b, gates: [{kind: artifact, path: a.md, traceable: yes}]}]", "name: x\nname: y\nstages: []",
 ]
 
+/// Gates at the edge of each rule; `[]` stands for a stage without one.
+priv const GATE_EDGES: [str; 22] = [
+    "", "{kind: tests-unchanged}", "{kind: tests-unchanged}, {kind: scope}", "{kind: scope, run: x}", "{kind: checks, run: x}", "{kind: command, run: \"\\u00a0\"}", "{kind: command, run: x, path: y}", "{kind: artifact}", "{kind: artifact, path: /a.md}", "{kind: artifact, path: a/..}", "{kind: artifact, path: ..}",
+    "{kind: artifact, path: a..b}", "{kind: artifact, path: a, minBytes: 0}", "{kind: artifact, path: a, sections: []}", "{kind: artifact, path: a, sections: [\"\"]}", "{kind: artifact, path: a, sections: [\" x \", X]}", "{kind: artifact, path: a, sections: [\"a  b\", \"A b\"]}", "{kind: artifact, path: a, sections: [\"a\\nb\"]}",
+    "{kind: artifact, path: a, sections: [\"a\\rb\"]}", "{kind: artifact, path: a, sections: [\"# a\"]}", "{kind: artifact, path: a, sections: [\"acceptance criteria\"], traceable: true}", "{kind: artifact, path: a, sections: [Other], traceable: true}",
+]
+
 priv fn pack_lines(texts: [str]) -> Vec<str> {
     let out: Vec<str> = []
     for text in texts { out.push(without_parser_words(fault_line(try { pack_json(parse_pack(text, "pack .ari/packs/x.yaml")?) }))) }
@@ -72,6 +79,7 @@ test "pack: the file of a pack is read or refused as in TypeScript" {
         let r = recording("pack-texts")?
         let texts: Vec<str> = PACK_YAMLS.to_vec()
         for base in PACK_BASES { texts.push(base.clone()) }
+        for gates in GATE_EDGES { texts.push("name: x\nstages: [{name: a, instruction: b, gates: [$gates]}]") }
         texts.append_move(mangled_texts(51, RECORDED_PACKS, PACK_BASES, PACK_POOL, PACK_NAMES)?)
         assert_same_lines("packs", texts, without_parser_words(answer(mut r, "packs", t.path(), "pack-texts", [given_json(t.path(), texts_json(texts))?])?), pack_lines(texts))
         if is_live(r) {
@@ -152,6 +160,8 @@ test "pack: a stage and an artifact name the task" {
     assert artifact_file(".ari/designs/{id}.md", "add-it") == ".ari/designs/add-it.md"
     let task = Task { contract: Contract { id: "add-it", title: "T", pack: "hotfix", scope: [] }, record: new_record("add-it", "") }
     assert current_stage(task, pack)?.name == "fix"
+    task.record.stage = 1
+    assert current_stage(task, pack)?.name == "next"
     task.record.stage = 2
     let e = refused(try current_stage(task, pack))
     assert e.message == "Task \"add-it\" is at stage 2, but pack \"hotfix\" has 2" && e.hint == "Restore the stages of pack \"hotfix\", or amend the task's pack"

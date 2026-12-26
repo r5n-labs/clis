@@ -1,6 +1,6 @@
 namespace ariadne
 
-priv const RECORDED_CONFIGS: u64 = 500
+priv const RECORDED_CONFIGS: u64 = 400
 priv const LIVE_CONFIGS: u64 = 40_000
 
 /// Configurations with every member at least once.
@@ -67,6 +67,37 @@ priv const CONFIG_TEXTS: [str; 64] = [
     "{\"later\":1,\"requireTask\":true,\"decisions\":{\"signing\":\"off\"}}", "{\"agents\":{\"constructor\":{\"command\":[\"a\"]}}}",
 ]
 
+/// Members of a configuration, and values on both sides of each limit.
+priv const CONFIG_EDGES: [(str, str); 31] = [
+    ("checkTimeoutSeconds", "0 0.001 -1 1e400"), ("pack", "\"\" \"a_b\" \"A\" \"a.b\""), ("testGlobs", "[] [\"src/\"] [\"\"] [\"/a\"]"), ("regression.setup", "[\"\"] [\"\\u00a0\"] [1]"), ("context.budget", "0 1"), ("context.journalTail", "-1 0"), ("context.briefBytes", "0 1"),
+    ("knowledge.mergeSimilarity", "0 0.8 0.85 0.9 0.91 1 1.1 -0.1"), ("knowledge.duplicateSimilarity", "0 0.6 0.7 1 1.01"), ("knowledge.maxBytes", "1 1999 2000 2001 8000"), ("knowledge.maxEntryBytes", "0 64000 65535 65536 65537 131072 200000"), ("knowledge.rehearsalTasks", "0 -1"), ("snapshots.keep", "0 1"),
+    ("review.command", "\"\" \"\\u00a0\" \"x\" null"), ("review.argus", "{\"config\":\"\"} {\"config\":\"a\",\"limit\":0} {\"config\":\"a\",\"limit\":1000} {\"config\":\"a\",\"limit\":1001} {\"config\":\"a\",\"maxBytes\":20000} {\"config\":\"a\",\"maxBytes\":20001} {\"config\":\"a\",\"command\":[\"\"]}"),
+    ("run.retries", "0 10 11"), ("run.workers", "0 1 8 9"), ("run.watchIntervalSeconds", "4 5 3600 3601"), ("run.retryDelaySeconds", "0 -1"), ("run.turnTimeoutSeconds", "0 1"), ("run.copy", "[\"src/\"] [\"a\"] [\"/a\"]"), ("run.worktrees", "\"\" \"\\u00a0\" \"a\""), ("run.setup", "[[]] [[\"\"]] [[\"a\",\"b\"]]"),
+    ("run.notify", "{\"command\":[\"x\"],\"timeoutSeconds\":0} {\"command\":[\"x\"],\"timeoutSeconds\":60} {\"command\":[\"x\"],\"timeoutSeconds\":61} {\"command\":[\"\"]}"), ("run.branch", "\"a..b\" \"\" \"ari/task\""), ("run.usage", "{\"ghost\":\"claude-json\"} {\"ghost\":\"x\"}"),
+    ("agents.a", "{\"command\":[\"\"]} {\"command\":[\"a\"],\"modelFlag\":\"-\"} {\"command\":[\"a\"],\"modelFlag\":\"-m\"} {\"command\":[\"a\"],\"modelFlag\":\"-m\\u00a0\"} {\"command\":[\"a\"],\"modelFlag\":\"\\n-m\"} {\"command\":[\"a\"],\"timeoutSeconds\":0} {\"command\":[\"a\"],\"model\":\"-\"}"),
+    ("agents.a", "{\"command\":[\"a\"],\"env\":[\"A\",\"B\",\"A\"]} {\"command\":[\"a\"],\"env\":[\"1A\"]} {\"command\":[\"a\"],\"env\":[\"_1\",\"a_B9\"]} {\"command\":[\"a\"],\"env\":[\"\"]} {\"command\":[\"a\"],\"env\":[\"A-B\"]} {\"command\":[\"a\"],\"env\":[\"\\u017b\"]} {\"command\":[\"a\"],\"roles\":[\"task\",\"review\",\"task\"]}"),
+    ("routing.default", "\"ghost\" \"ghost:m\" \":m\" \"a:b:c\" \"\""), ("routing.stages.red", "\"ghost\" {\"agent\":\"ghost\"} {\"model\":\"m\"}"), ("decisions.signing", "null \"off\" \"\""),
+]
+
+/// The variables that a notifier must not name, and one that it may.
+priv const NOTIFY_VARIABLES: [str; 9] = ["ARI_RUN", "GIT_ALTERNATE_OBJECT_DIRECTORIES", "GIT_COMMON_DIR", "GIT_DIR", "GIT_INDEX_FILE", "GIT_OBJECT_DIRECTORY", "GIT_PREFIX", "GIT_WORK_TREE", "GIT_DIRS"]
+
+/// A configuration that holds `value` at `path`.
+priv fn config_with(path: str, value: str) -> str {
+    let out = value.clone()
+    let names = path.split(".")
+    names.reverse()
+    for name in names { out = "{${js_string(name)}:$out}" }
+    out
+}
+
+priv fn config_edges() -> Vec<str> {
+    let out: Vec<str> = ["{\"routing\":{\"default\":\"ghost\"},\"run\":{\"usage\":{\"ghost\":\"claude-json\"}}}", "{\"routing\":{\"default\":\"ghost\"},\"review\":{\"agent\":\"ghost\"}}"]
+    for edge in CONFIG_EDGES { for value in edge.1.split(" ") { out.push(config_with(edge.0, value)) } }
+    for name in NOTIFY_VARIABLES { out.push(config_with("run.notify", "{\"command\":[\"x\"],\"env\":[${js_string(name)}]}")) }
+    out
+}
+
 test "config: every value is read, defaulted or refused as in TypeScript" {
     provide { std.sys.Host } {
         let t = std.r#test.TempDir.with_prefix("ariadne-config")?
@@ -74,6 +105,7 @@ test "config: every value is read, defaulted or refused as in TypeScript" {
         let r = recording("config-values")?
         let texts: Vec<str> = CONFIG_TEXTS.to_vec()
         for base in CONFIG_BASES { texts.push(base.clone()) }
+        texts.append_move(config_edges())
         texts.append_move(mangled_texts(31, RECORDED_CONFIGS, CONFIG_BASES, CONFIG_POOL, CONFIG_NAMES)?)
         assert_same_lines("values", texts, answer(mut r, "values", t.path(), "config-values", [given_json(t.path(), texts_json(texts))?])?, config_lines(texts)?)
         if is_live(r) {

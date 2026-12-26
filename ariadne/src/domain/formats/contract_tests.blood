@@ -17,7 +17,8 @@ priv const CONTRACT_POOL: [str; 44] = [
 ]
 priv const CONTRACT_NAMES: [str; 17] = ["title", "pack", "priority", "labels", "scope", "lock", "depends", "criteria", "checks", "invariants", "budget", "expect", "timeout", "1", "a b", "unit-2", "toString"]
 /// The packs of a project that the contracts may name.
-priv const CONTRACT_PACKS: [str; 2] = [
+priv const CONTRACT_PACKS: [str; 3] = [
+    "name: spike\nstages: [{name: try, instruction: Try it, gates: [{kind: checks}]}]",
     "name: prove\nstages: [{name: prove, instruction: Prove it, gates: [{kind: checks, select: \"expect:fail\", expect: fail}, {kind: checks, select: \"expect:pass\"}, {kind: scope}]}]",
     "name: refactor\nstages: [{name: only, instruction: Do it, gates: [{kind: regression}, {kind: checks, select: criteria}]}]",
 ]
@@ -83,7 +84,12 @@ priv fn without_parser_words(text: str) -> str {
 }
 
 /// The cases of `contract.test.ts` and `priority.test.ts` that are not made of the bases.
-priv const CONTRACT_YAMLS: [str; 32] = [
+priv const CONTRACT_YAMLS: [str; 48] = [
+    "title: T\npack: spike\nscope: [a]", "title: T\npack: spike\nscope: [a]\nchecks: {u: {run: x}}", "title: T\npack: spike\nscope: [a]", "title: T\npack: spike\nscope: [a]\nlock: [b]", "title: T\npack: bugfix\nscope: [a]\ncriteria: [{id: A, text: t, checks: [u]}]\nchecks: {u: {run: x}}",
+    "title: \"\\u00a0\"\nscope: [src/, a//b, \"[b-a]\"]\nlock: [src/, ../x, /a]\ncriteria: [{id: \" \", text: \"\"}, {id: \"\", text: t}, {id: \"\\u00a0\", text: t}]", "title: \" \"\nscope: []\ncriteria: [{id: A, text: \"\\u00a0 \", checks: [u]}, {id: A, text: t, checks: [u, ghost]}, {id: B, text: \"\"}, {id: A, text: t}]\nchecks: {u: {run: \"\\u00a0\"}, v: {run: \"\"}}",
+    "title: T\nscope: [a]\ndepends: [\"\\u00a0\", \"\", task, other, task]\ninvariants: [\"\\u00a0\", x]\nlabels: [a, a, a]", "title: T\npack: tdd\nscope: [a]\ncriteria: [{id: A, text: t}]", "title: T\npack: prove\nscope: [a]\ncriteria: [{id: A, text: t}]\nchecks: {u: {run: x}}", "title: T\npack: prove\nscope: [a]\ncriteria: [{id: A, text: t}]\nchecks: {u: {run: x}}",
+    "title: T\npack: prove\nscope: [a]\ncriteria: [{id: A, text: t}]\nchecks: {u: {run: x}}",
+    "title: T\nscope: [a]\nchecks:\n  a.b: {run: x}\n  a_b: {run: y}\n  Z-9: {run: z}", "title: T\nscope: [a]\nchecks:\n  .a: {run: x}", "title: T\nscope: [a]\nchecks:\n  _a: {run: x}", "title: T\nscope: [a]\nchecks:\n  a b: {run: x}",
     "title: Minimal\nscope: [src/**]\nlock:\nchecks:\n  unit:\n    run: bun test",
     "title: T\nscope: [a]\nchecks:\n  zeta: {run: z}\n  alpha: {run: a}\n  mid-1: {run: m}",
     "title: T\nscope: [a]\ncriteria:\n  - id: A\n    text: \"The output is\n      run: one\n      run: two\"\n    checks: [first]\n  - id: B\n    text:\n      |\n      run: one\n      run: two\n    checks: [second]\nchecks:\n  first:\n    run: |\n      echo run: one\n      run: two\n      run: three\n  second:\n    run: x # run: y\n  third: &shared {run: \"{run: 1, run: 2}\", expect: pass}\ninvariants:\n  - |\n    run: one\n    run: two\n",

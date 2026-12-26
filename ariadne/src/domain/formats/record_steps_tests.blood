@@ -160,6 +160,23 @@ priv fn take_step(mut g: std.rand.Rng, record: TaskRecord, journal: [JournalEven
     }
 }
 
+/// The record that a task starts with: mostly a new one, else one with a past that no step gives, such as a
+/// file that was changed by hand.
+priv fn first_record(mut g: std.rand.Rng) -> TaskRecord {
+    let record = new_record("x", "2026-01-05T10:00:00.000Z")
+    if g.below(3) > 0 { return record }
+    record.status = TASK_STATUSES[g.below(TASK_STATUSES.len)].1
+    record.attempts = g.below(4)
+    record.stage = g.below(3)
+    if g.below(2) == 0 { record.base = .Some(step_hash(mut g, 40)) }
+    for i in 0..g.below(6) {
+        let type_ = [HistoryType.Done, .Amended, .Amended, .Failed, .Blocked, .Started][g.below(6)]
+        record.history.push(HistoryEvent { at: "t$i", type_, detail: .Some("event $i") })
+    }
+    for i in 0..g.below(4) { record.notes.push(Note { at: "t$i", text: "note $i", promoted: g.below(2) == 0 }) }
+    record
+}
+
 /// `count` tasks, each taken through some steps: what TypeScript is asked and what Blood makes of it, in
 /// the form of the query `record-steps`.
 priv fn stepped_tasks(seed: u64, count: u64) -> (Vec<std.json.Value>, Vec<str>) {
@@ -167,7 +184,8 @@ priv fn stepped_tasks(seed: u64, count: u64) -> (Vec<std.json.Value>, Vec<str>) 
     let asked: Vec<std.json.Value> = []
     let lines: Vec<str> = []
     for _ in 0..count {
-        let record = new_record("x", "2026-01-05T10:00:00.000Z")
+        let record = first_record(mut g)
+        let start = record_json(record)
         let journal = step_events(mut g, "2026-01-05T10:00:01.000Z")
         let steps: Vec<std.json.Value> = []
         for i in 0..2 + g.below(14) {
@@ -181,8 +199,10 @@ priv fn stepped_tasks(seed: u64, count: u64) -> (Vec<std.json.Value>, Vec<str>) 
                 .Err(e) => lines.push(if e.hint.is_empty() { "refused ${js_string(e.message)}" } else { "refused ${js_string(e.message)} | ${js_string(e.hint)}" }),
             }
         }
-        lines.push("${is_untouched(record)} ${blocked_by_run(record)} ${changes_after_done(record).len()} ${sha256_hex(std.bytes.of_str(stable_stringify(record_json(record))))}")
-        asked.push(members_json([("at", clikit.str_json("2026-01-05T10:00:00.000Z")), ("id", clikit.str_json("x")), ("steps", js_list(move steps))]))
+        let changes: Vec<std.json.Value> = []
+        for event in changes_after_done(record) { changes.push(history_event_json(event)) }
+        lines.push("${is_untouched(record)} ${blocked_by_run(record)} ${compact_json(js_list(changes))} ${sha256_hex(std.bytes.of_str(stable_stringify(record_json(record))))}")
+        asked.push(members_json([("record", start), ("steps", js_list(move steps))]))
     }
     (asked, lines)
 }

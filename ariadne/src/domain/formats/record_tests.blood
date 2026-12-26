@@ -34,7 +34,7 @@ test "record: a record of any version is read or refused as in TypeScript" {
         let t = std.r#test.TempDir.with_prefix("ariadne-record")?
         defer std.r#test.TempDir.close_quiet(move t)
         let r = recording("record-values")?
-        let texts: Vec<str> = ["null", "[]", "{}", "{\"id\":\"y\"}", RECORD_BASES[0].replace("\"id\":\"x\"", "\"id\":\"y\"")]
+        let texts: Vec<str> = ["null", "[]", "{}", "{\"id\":\"y\"}", RECORD_BASES[0].replace("\"id\":\"x\"", "\"id\":\"y\""), RECORD_BASES[0].replace("\"gate\":\"checks\"", "\"gate\":\"vibes\"")]
         for base in RECORD_BASES { texts.push(base.clone()) }
         for old in ["\"gatesHash\":\"gg\",", "\"question\":\"q\",", "\"journalStats\":null,", "\"lastFailure\":null,", "\"artifactHashes\":{},", ",\"treeHash\":null", "\"exitCode\":null,", "\"by\":\"run\",", "\"detail\":null,", "\"base\":null,"] {
             for base in RECORD_BASES { if base.contains(old) { texts.push(base.replace(old, "")) } }
@@ -136,6 +136,8 @@ test "record: the hashes in the detail of an amendment are found as in TypeScrip
         defer std.r#test.TempDir.close_quiet(move t)
         let r = recording("amended-details")?
         let events: Vec<HistoryEvent> = [HistoryEvent { at: "", type_: .Amended }]
+        let hash = repeated("a", DIGEST_DIGITS)
+        for base in ["0f", "0g", "0F", "g", "", "null"] { events.push(HistoryEvent { at: "", type_: .Amended, detail: .Some("why (contract $hash, locks $hash, tests $hash, base $base -> 0f)") }) }
         for detail in amended_details(300) { events.push(HistoryEvent { at: "", type_: .Amended, detail: .Some(detail.clone()) }) }
         events.push(HistoryEvent { at: "", type_: .Blocked, detail: events[1].detail.clone() })
         let asked: Vec<std.json.Value> = []

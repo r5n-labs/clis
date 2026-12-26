@@ -4,6 +4,7 @@ refused "Invalid task record \"x\": record must be an object" | "Restore .ari/ta
 refused "Invalid task record \"x\": approvals must be a list" | "Restore .ari/tasks/x.json from git; only ari writes it"
 refused "Invalid task record \"x\": approvals must be a list" | "Restore .ari/tasks/x.json from git; only ari writes it"
 refused "Invalid task record \"x\": id is \"y\" but the file belongs to task \"x\"" | "Restore .ari/tasks/x.json from git; only ari writes it"
+refused "Invalid task record \"x\": evidence[0].gates[0].gate must be one of criteria, checks, invariants, scope, locked, tests-unchanged, regression, artifact, approval, review, command" | "Restore .ari/tasks/x.json from git; only ari writes it"
 ok "71e3f9915185b1fe655dca0516a7e64732287cd65c315a38f2b7689758e2e6e1"
 ok "307192325f39bea418091f5fbeab1957f4185e8e03c963b727abba4a4cfa28ac"
 ok "6e07453e4399675a918e834e168312c80d3eab670ba688ce54734f16354b4e15"

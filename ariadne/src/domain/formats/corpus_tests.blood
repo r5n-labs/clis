@@ -2,6 +2,8 @@ namespace ariadne
 
 /// The files of the corpus that have to be compared at least. Those of finished tasks do not change.
 priv const LEAST_COMPARED: u64 = 300
+/// The records whose contract has to have the hash at least. A contract that is being written has none.
+priv const LEAST_SAME_CONTRACTS: u64 = 150
 
 /// The records, the contracts and the knowledge of the repository that holds this package.
 priv fn corpus_files() -> Vec<str> needs { std.sys.Env, std.sys.Fs } fails { clikit.Fault, std.sys.IoError } {
@@ -56,5 +58,19 @@ test "corpus: the records, contracts and knowledge of this repository read as in
         }
         assert compared >= LEAST_COMPARED
         close_recording(r)?
+    }
+}
+
+/// The hashes come from the ari that kept the records.
+test "corpus: the hash of a contract is the one that its record holds" {
+    provide { std.sys.Host } {
+        let same: u64 = 0
+        for path in corpus_files()? {
+            if !path.ends_with(".json") { continue }
+            let v = parse_js(std.sys.Fs.read_text(path)?)?
+            let text = std.sys.Fs.read_text("${path[..path.len() - 5]}.md")?
+            if field(v, "contractHash") is .Some(hash) && compact_json(hash) == js_string(hash_contract(text)) { same += 1 }
+        }
+        assert same >= LEAST_SAME_CONTRACTS
     }
 }

@@ -4,7 +4,7 @@ import { inputLines, loadSource, outcome, type Query } from "./reference-kit";
 
 type Json = Record<string, unknown>;
 type Step = { args: unknown[]; name: string };
-type Asked = { at: string; id: string; steps: Step[] };
+type Asked = { record: Json; steps: Step[] };
 type Move = (record: Json, ...args: unknown[]) => Json;
 
 const LOCAL_ID = "local:0123456789ab";
@@ -149,12 +149,12 @@ export const recordQueries: Record<string, Query> = {
     return inputLines((text: string) => outcome(() => parseJournalEvent(JSON.parse(text))));
   },
   "record-steps": async () => {
-    const { blockedByRun, changesAfterDone, isUntouched, newRecord } = await record();
+    const { blockedByRun, changesAfterDone, isUntouched } = await record();
     const { stableStringify } = await json();
     const sha256Hex = await hash();
     const known = await moves();
-    return inputLines(({ at, id, steps }: Asked) => {
-      let current = newRecord(id, at);
+    return inputLines(({ record: given, steps }: Asked) => {
+      let current = given;
       const lines = steps.map(({ args, name }) => {
         const before = current;
         return outcome(() => {
@@ -162,7 +162,7 @@ export const recordQueries: Record<string, Query> = {
           return changes(before, current);
         });
       });
-      const facts = [isUntouched(current), blockedByRun(current), changesAfterDone(current).length].join(" ");
+      const facts = [isUntouched(current), blockedByRun(current), JSON.stringify(changesAfterDone(current))].join(" ");
       return `${lines.join("\n")}\n${facts} ${sha256Hex(stableStringify(current))}`;
     });
   },
