@@ -1,0 +1,3062 @@
+=== command-review
+$ argus ["init","--config","naming.json"]
+exit 0
+out:
+Created <dir>/naming.json
+Preview the requests:
+argus run --dry-run --config <dir>/naming.json
+$ argus ["init","--config","all.json","--preset","all"]
+exit 0
+out:
+Created <dir>/all.json
+Preview the requests:
+argus run --dry-run --config <dir>/all.json --base HEAD
+$ argus ["run","--config",""]
+exit 2
+err:
+--config needs a value
+Use --config=<value>
+$ argus ["run","--config","","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "--config needs a value",
+    "hint": "Use --config=<value>",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+--config needs a value
+Use --config=<value>
+$ argus ["run","--config","  "]
+exit 2
+err:
+--config needs a value
+Use --config=<value>
+$ argus ["run","--config","  ","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "--config needs a value",
+    "hint": "Use --config=<value>",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+--config needs a value
+Use --config=<value>
+$ argus ["run","--config","missing.json"]
+exit 1
+err:
+Cannot read valid JSON from <dir>/missing.json
+caused by: <system>
+$ argus ["run","--config","missing.json","--json"]
+exit 1
+out:
+{
+  "error": {
+    "_tag": "Exit",
+    "message": "Cannot read valid JSON from <dir>/missing.json",
+    "exitCode": 1,
+    "causes": [
+      "<system>"
+    ]
+  }
+}
+
+err:
+Cannot read valid JSON from <dir>/missing.json
+caused by: <system>
+$ argus ["run","--config","broken.json"]
+exit 1
+err:
+Cannot read valid JSON from <dir>/broken.json
+caused by: <not JSON>
+$ argus ["run","--config","broken.json","--json"]
+exit 1
+out:
+{
+  "error": {
+    "_tag": "Exit",
+    "message": "Cannot read valid JSON from <dir>/broken.json",
+    "exitCode": 1,
+    "causes": [
+      "<not JSON>"
+    ]
+  }
+}
+
+err:
+Cannot read valid JSON from <dir>/broken.json
+caused by: <not JSON>
+$ argus ["run","--config","other.json"]
+exit 1
+err:
+Invalid Argus config: <dir>/other.json
+Fix the field named below
+caused by: include: Expected a non-empty string
+$ argus ["run","--config","other.json","--json"]
+exit 1
+out:
+{
+  "error": {
+    "_tag": "Exit",
+    "message": "Invalid Argus config: <dir>/other.json",
+    "hint": "Fix the field named below",
+    "exitCode": 1,
+    "causes": [
+      "include: Expected a non-empty string"
+    ]
+  }
+}
+
+err:
+Invalid Argus config: <dir>/other.json
+Fix the field named below
+caused by: include: Expected a non-empty string
+$ argus ["run","--config","lost.json"]
+exit 1
+err:
+Project root does not exist: <dir>/gone
+Set root in the config to an existing directory, relative to the config file
+caused by: <system>
+$ argus ["run","--config","lost.json","--json"]
+exit 1
+out:
+{
+  "error": {
+    "_tag": "Exit",
+    "message": "Project root does not exist: <dir>/gone",
+    "hint": "Set root in the config to an existing directory, relative to the config file",
+    "exitCode": 1,
+    "causes": [
+      "<system>"
+    ]
+  }
+}
+
+err:
+Project root does not exist: <dir>/gone
+Set root in the config to an existing directory, relative to the config file
+caused by: <system>
+$ argus ["run","--config","odd.json"]
+exit 1
+err:
+Invalid Argus config: <dir>/odd.json
+Fix the field named below
+caused by: questions.methods[0]: minConfidence: Expected a probability between 0 and 1
+$ argus ["run","--config","odd.json","--json"]
+exit 1
+out:
+{
+  "error": {
+    "_tag": "Exit",
+    "message": "Invalid Argus config: <dir>/odd.json",
+    "hint": "Fix the field named below",
+    "exitCode": 1,
+    "causes": [
+      "questions.methods[0]: minConfidence: Expected a probability between 0 and 1"
+    ]
+  }
+}
+
+err:
+Invalid Argus config: <dir>/odd.json
+Fix the field named below
+caused by: questions.methods[0]: minConfidence: Expected a probability between 0 and 1
+$ argus ["run"]
+exit 1
+err:
+No Argus config found
+Run 'argus init' or pass --config <path>
+$ argus ["run","--json"]
+exit 1
+out:
+{
+  "error": {
+    "_tag": "Exit",
+    "message": "No Argus config found",
+    "hint": "Run 'argus init' or pass --config <path>",
+    "exitCode": 1,
+    "causes": []
+  }
+}
+
+err:
+No Argus config found
+Run 'argus init' or pass --config <path>
+$ argus ["run","--no-config"]
+exit 2
+err:
+--config needs a value
+Use --config=<value>
+$ argus ["run","--no-config","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "--config needs a value",
+    "hint": "Use --config=<value>",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+--config needs a value
+Use --config=<value>
+$ argus ["run","--dry-run","--config",""]
+exit 2
+err:
+--config needs a value
+Use --config=<value>
+$ argus ["run","--dry-run","--config","","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "--config needs a value",
+    "hint": "Use --config=<value>",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+--config needs a value
+Use --config=<value>
+$ argus ["run","--dry-run","--config","  "]
+exit 2
+err:
+--config needs a value
+Use --config=<value>
+$ argus ["run","--dry-run","--config","  ","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "--config needs a value",
+    "hint": "Use --config=<value>",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+--config needs a value
+Use --config=<value>
+$ argus ["run","--dry-run","--config","missing.json"]
+exit 1
+err:
+Cannot read valid JSON from <dir>/missing.json
+caused by: <system>
+$ argus ["run","--dry-run","--config","missing.json","--json"]
+exit 1
+out:
+{
+  "error": {
+    "_tag": "Exit",
+    "message": "Cannot read valid JSON from <dir>/missing.json",
+    "exitCode": 1,
+    "causes": [
+      "<system>"
+    ]
+  }
+}
+
+err:
+Cannot read valid JSON from <dir>/missing.json
+caused by: <system>
+$ argus ["run","--dry-run","--config","broken.json"]
+exit 1
+err:
+Cannot read valid JSON from <dir>/broken.json
+caused by: <not JSON>
+$ argus ["run","--dry-run","--config","broken.json","--json"]
+exit 1
+out:
+{
+  "error": {
+    "_tag": "Exit",
+    "message": "Cannot read valid JSON from <dir>/broken.json",
+    "exitCode": 1,
+    "causes": [
+      "<not JSON>"
+    ]
+  }
+}
+
+err:
+Cannot read valid JSON from <dir>/broken.json
+caused by: <not JSON>
+$ argus ["run","--dry-run","--config","other.json"]
+exit 1
+err:
+Invalid Argus config: <dir>/other.json
+Fix the field named below
+caused by: include: Expected a non-empty string
+$ argus ["run","--dry-run","--config","other.json","--json"]
+exit 1
+out:
+{
+  "error": {
+    "_tag": "Exit",
+    "message": "Invalid Argus config: <dir>/other.json",
+    "hint": "Fix the field named below",
+    "exitCode": 1,
+    "causes": [
+      "include: Expected a non-empty string"
+    ]
+  }
+}
+
+err:
+Invalid Argus config: <dir>/other.json
+Fix the field named below
+caused by: include: Expected a non-empty string
+$ argus ["run","--dry-run","--config","lost.json"]
+exit 1
+err:
+Project root does not exist: <dir>/gone
+Set root in the config to an existing directory, relative to the config file
+caused by: <system>
+$ argus ["run","--dry-run","--config","lost.json","--json"]
+exit 1
+out:
+{
+  "error": {
+    "_tag": "Exit",
+    "message": "Project root does not exist: <dir>/gone",
+    "hint": "Set root in the config to an existing directory, relative to the config file",
+    "exitCode": 1,
+    "causes": [
+      "<system>"
+    ]
+  }
+}
+
+err:
+Project root does not exist: <dir>/gone
+Set root in the config to an existing directory, relative to the config file
+caused by: <system>
+$ argus ["run","--dry-run","--config","odd.json"]
+exit 1
+err:
+Invalid Argus config: <dir>/odd.json
+Fix the field named below
+caused by: questions.methods[0]: minConfidence: Expected a probability between 0 and 1
+$ argus ["run","--dry-run","--config","odd.json","--json"]
+exit 1
+out:
+{
+  "error": {
+    "_tag": "Exit",
+    "message": "Invalid Argus config: <dir>/odd.json",
+    "hint": "Fix the field named below",
+    "exitCode": 1,
+    "causes": [
+      "questions.methods[0]: minConfidence: Expected a probability between 0 and 1"
+    ]
+  }
+}
+
+err:
+Invalid Argus config: <dir>/odd.json
+Fix the field named below
+caused by: questions.methods[0]: minConfidence: Expected a probability between 0 and 1
+$ argus ["run","--dry-run"]
+exit 1
+err:
+No Argus config found
+Run 'argus init' or pass --config <path>
+$ argus ["run","--dry-run","--json"]
+exit 1
+out:
+{
+  "error": {
+    "_tag": "Exit",
+    "message": "No Argus config found",
+    "hint": "Run 'argus init' or pass --config <path>",
+    "exitCode": 1,
+    "causes": []
+  }
+}
+
+err:
+No Argus config found
+Run 'argus init' or pass --config <path>
+$ argus ["run","--dry-run","--no-config"]
+exit 2
+err:
+--config needs a value
+Use --config=<value>
+$ argus ["run","--dry-run","--no-config","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "--config needs a value",
+    "hint": "Use --config=<value>",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+--config needs a value
+Use --config=<value>
+$ argus ["report","create","--config",""]
+exit 2
+err:
+--config needs a value
+Use --config=<value>
+$ argus ["report","create","--config","","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "--config needs a value",
+    "hint": "Use --config=<value>",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+--config needs a value
+Use --config=<value>
+$ argus ["report","create","--config","  "]
+exit 2
+err:
+--config needs a value
+Use --config=<value>
+$ argus ["report","create","--config","  ","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "--config needs a value",
+    "hint": "Use --config=<value>",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+--config needs a value
+Use --config=<value>
+$ argus ["report","create","--config","missing.json"]
+exit 1
+err:
+Cannot read valid JSON from <dir>/missing.json
+caused by: <system>
+$ argus ["report","create","--config","missing.json","--json"]
+exit 1
+out:
+{
+  "error": {
+    "_tag": "Exit",
+    "message": "Cannot read valid JSON from <dir>/missing.json",
+    "exitCode": 1,
+    "causes": [
+      "<system>"
+    ]
+  }
+}
+
+err:
+Cannot read valid JSON from <dir>/missing.json
+caused by: <system>
+$ argus ["report","create","--config","broken.json"]
+exit 1
+err:
+Cannot read valid JSON from <dir>/broken.json
+caused by: <not JSON>
+$ argus ["report","create","--config","broken.json","--json"]
+exit 1
+out:
+{
+  "error": {
+    "_tag": "Exit",
+    "message": "Cannot read valid JSON from <dir>/broken.json",
+    "exitCode": 1,
+    "causes": [
+      "<not JSON>"
+    ]
+  }
+}
+
+err:
+Cannot read valid JSON from <dir>/broken.json
+caused by: <not JSON>
+$ argus ["report","create","--config","other.json"]
+exit 1
+err:
+Invalid Argus config: <dir>/other.json
+Fix the field named below
+caused by: include: Expected a non-empty string
+$ argus ["report","create","--config","other.json","--json"]
+exit 1
+out:
+{
+  "error": {
+    "_tag": "Exit",
+    "message": "Invalid Argus config: <dir>/other.json",
+    "hint": "Fix the field named below",
+    "exitCode": 1,
+    "causes": [
+      "include: Expected a non-empty string"
+    ]
+  }
+}
+
+err:
+Invalid Argus config: <dir>/other.json
+Fix the field named below
+caused by: include: Expected a non-empty string
+$ argus ["report","create","--config","lost.json"]
+exit 1
+err:
+Project root does not exist: <dir>/gone
+Set root in the config to an existing directory, relative to the config file
+caused by: <system>
+$ argus ["report","create","--config","lost.json","--json"]
+exit 1
+out:
+{
+  "error": {
+    "_tag": "Exit",
+    "message": "Project root does not exist: <dir>/gone",
+    "hint": "Set root in the config to an existing directory, relative to the config file",
+    "exitCode": 1,
+    "causes": [
+      "<system>"
+    ]
+  }
+}
+
+err:
+Project root does not exist: <dir>/gone
+Set root in the config to an existing directory, relative to the config file
+caused by: <system>
+$ argus ["report","create","--config","odd.json"]
+exit 1
+err:
+Invalid Argus config: <dir>/odd.json
+Fix the field named below
+caused by: questions.methods[0]: minConfidence: Expected a probability between 0 and 1
+$ argus ["report","create","--config","odd.json","--json"]
+exit 1
+out:
+{
+  "error": {
+    "_tag": "Exit",
+    "message": "Invalid Argus config: <dir>/odd.json",
+    "hint": "Fix the field named below",
+    "exitCode": 1,
+    "causes": [
+      "questions.methods[0]: minConfidence: Expected a probability between 0 and 1"
+    ]
+  }
+}
+
+err:
+Invalid Argus config: <dir>/odd.json
+Fix the field named below
+caused by: questions.methods[0]: minConfidence: Expected a probability between 0 and 1
+$ argus ["report","create"]
+exit 1
+err:
+No Argus config found
+Run 'argus init' or pass --config <path>
+$ argus ["report","create","--json"]
+exit 1
+out:
+{
+  "error": {
+    "_tag": "Exit",
+    "message": "No Argus config found",
+    "hint": "Run 'argus init' or pass --config <path>",
+    "exitCode": 1,
+    "causes": []
+  }
+}
+
+err:
+No Argus config found
+Run 'argus init' or pass --config <path>
+$ argus ["report","create","--no-config"]
+exit 2
+err:
+--config needs a value
+Use --config=<value>
+$ argus ["report","create","--no-config","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "--config needs a value",
+    "hint": "Use --config=<value>",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+--config needs a value
+Use --config=<value>
+$ argus ["report","list","--config",""]
+exit 2
+err:
+--config needs a value
+Use --config=<value>
+$ argus ["report","list","--config","","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "--config needs a value",
+    "hint": "Use --config=<value>",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+--config needs a value
+Use --config=<value>
+$ argus ["report","list","--config","  "]
+exit 2
+err:
+--config needs a value
+Use --config=<value>
+$ argus ["report","list","--config","  ","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "--config needs a value",
+    "hint": "Use --config=<value>",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+--config needs a value
+Use --config=<value>
+$ argus ["report","list","--config","missing.json"]
+exit 1
+err:
+Cannot read valid JSON from <dir>/missing.json
+caused by: <system>
+$ argus ["report","list","--config","missing.json","--json"]
+exit 1
+out:
+{
+  "error": {
+    "_tag": "Exit",
+    "message": "Cannot read valid JSON from <dir>/missing.json",
+    "exitCode": 1,
+    "causes": [
+      "<system>"
+    ]
+  }
+}
+
+err:
+Cannot read valid JSON from <dir>/missing.json
+caused by: <system>
+$ argus ["report","list","--config","broken.json"]
+exit 1
+err:
+Cannot read valid JSON from <dir>/broken.json
+caused by: <not JSON>
+$ argus ["report","list","--config","broken.json","--json"]
+exit 1
+out:
+{
+  "error": {
+    "_tag": "Exit",
+    "message": "Cannot read valid JSON from <dir>/broken.json",
+    "exitCode": 1,
+    "causes": [
+      "<not JSON>"
+    ]
+  }
+}
+
+err:
+Cannot read valid JSON from <dir>/broken.json
+caused by: <not JSON>
+$ argus ["report","list","--config","other.json"]
+exit 1
+err:
+Invalid Argus config: <dir>/other.json
+Fix the field named below
+caused by: include: Expected a non-empty string
+$ argus ["report","list","--config","other.json","--json"]
+exit 1
+out:
+{
+  "error": {
+    "_tag": "Exit",
+    "message": "Invalid Argus config: <dir>/other.json",
+    "hint": "Fix the field named below",
+    "exitCode": 1,
+    "causes": [
+      "include: Expected a non-empty string"
+    ]
+  }
+}
+
+err:
+Invalid Argus config: <dir>/other.json
+Fix the field named below
+caused by: include: Expected a non-empty string
+$ argus ["report","list","--config","lost.json"]
+exit 1
+err:
+Project root does not exist: <dir>/gone
+Set root in the config to an existing directory, relative to the config file
+caused by: <system>
+$ argus ["report","list","--config","lost.json","--json"]
+exit 1
+out:
+{
+  "error": {
+    "_tag": "Exit",
+    "message": "Project root does not exist: <dir>/gone",
+    "hint": "Set root in the config to an existing directory, relative to the config file",
+    "exitCode": 1,
+    "causes": [
+      "<system>"
+    ]
+  }
+}
+
+err:
+Project root does not exist: <dir>/gone
+Set root in the config to an existing directory, relative to the config file
+caused by: <system>
+$ argus ["report","list","--config","odd.json"]
+exit 1
+err:
+Invalid Argus config: <dir>/odd.json
+Fix the field named below
+caused by: questions.methods[0]: minConfidence: Expected a probability between 0 and 1
+$ argus ["report","list","--config","odd.json","--json"]
+exit 1
+out:
+{
+  "error": {
+    "_tag": "Exit",
+    "message": "Invalid Argus config: <dir>/odd.json",
+    "hint": "Fix the field named below",
+    "exitCode": 1,
+    "causes": [
+      "questions.methods[0]: minConfidence: Expected a probability between 0 and 1"
+    ]
+  }
+}
+
+err:
+Invalid Argus config: <dir>/odd.json
+Fix the field named below
+caused by: questions.methods[0]: minConfidence: Expected a probability between 0 and 1
+$ argus ["report","list"]
+exit 1
+err:
+No Argus config found
+Run 'argus init' or pass --config <path>
+$ argus ["report","list","--json"]
+exit 1
+out:
+{
+  "error": {
+    "_tag": "Exit",
+    "message": "No Argus config found",
+    "hint": "Run 'argus init' or pass --config <path>",
+    "exitCode": 1,
+    "causes": []
+  }
+}
+
+err:
+No Argus config found
+Run 'argus init' or pass --config <path>
+$ argus ["report","list","--no-config"]
+exit 2
+err:
+--config needs a value
+Use --config=<value>
+$ argus ["report","list","--no-config","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "--config needs a value",
+    "hint": "Use --config=<value>",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+--config needs a value
+Use --config=<value>
+$ argus ["report","show","abc","--config",""]
+exit 2
+err:
+--config needs a value
+Use --config=<value>
+$ argus ["report","show","abc","--config","","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "--config needs a value",
+    "hint": "Use --config=<value>",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+--config needs a value
+Use --config=<value>
+$ argus ["report","show","abc","--config","  "]
+exit 2
+err:
+--config needs a value
+Use --config=<value>
+$ argus ["report","show","abc","--config","  ","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "--config needs a value",
+    "hint": "Use --config=<value>",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+--config needs a value
+Use --config=<value>
+$ argus ["report","show","abc","--config","missing.json"]
+exit 1
+err:
+Cannot read valid JSON from <dir>/missing.json
+caused by: <system>
+$ argus ["report","show","abc","--config","missing.json","--json"]
+exit 1
+out:
+{
+  "error": {
+    "_tag": "Exit",
+    "message": "Cannot read valid JSON from <dir>/missing.json",
+    "exitCode": 1,
+    "causes": [
+      "<system>"
+    ]
+  }
+}
+
+err:
+Cannot read valid JSON from <dir>/missing.json
+caused by: <system>
+$ argus ["report","show","abc","--config","broken.json"]
+exit 1
+err:
+Cannot read valid JSON from <dir>/broken.json
+caused by: <not JSON>
+$ argus ["report","show","abc","--config","broken.json","--json"]
+exit 1
+out:
+{
+  "error": {
+    "_tag": "Exit",
+    "message": "Cannot read valid JSON from <dir>/broken.json",
+    "exitCode": 1,
+    "causes": [
+      "<not JSON>"
+    ]
+  }
+}
+
+err:
+Cannot read valid JSON from <dir>/broken.json
+caused by: <not JSON>
+$ argus ["report","show","abc","--config","other.json"]
+exit 1
+err:
+Invalid Argus config: <dir>/other.json
+Fix the field named below
+caused by: include: Expected a non-empty string
+$ argus ["report","show","abc","--config","other.json","--json"]
+exit 1
+out:
+{
+  "error": {
+    "_tag": "Exit",
+    "message": "Invalid Argus config: <dir>/other.json",
+    "hint": "Fix the field named below",
+    "exitCode": 1,
+    "causes": [
+      "include: Expected a non-empty string"
+    ]
+  }
+}
+
+err:
+Invalid Argus config: <dir>/other.json
+Fix the field named below
+caused by: include: Expected a non-empty string
+$ argus ["report","show","abc","--config","lost.json"]
+exit 1
+err:
+Project root does not exist: <dir>/gone
+Set root in the config to an existing directory, relative to the config file
+caused by: <system>
+$ argus ["report","show","abc","--config","lost.json","--json"]
+exit 1
+out:
+{
+  "error": {
+    "_tag": "Exit",
+    "message": "Project root does not exist: <dir>/gone",
+    "hint": "Set root in the config to an existing directory, relative to the config file",
+    "exitCode": 1,
+    "causes": [
+      "<system>"
+    ]
+  }
+}
+
+err:
+Project root does not exist: <dir>/gone
+Set root in the config to an existing directory, relative to the config file
+caused by: <system>
+$ argus ["report","show","abc","--config","odd.json"]
+exit 1
+err:
+Invalid Argus config: <dir>/odd.json
+Fix the field named below
+caused by: questions.methods[0]: minConfidence: Expected a probability between 0 and 1
+$ argus ["report","show","abc","--config","odd.json","--json"]
+exit 1
+out:
+{
+  "error": {
+    "_tag": "Exit",
+    "message": "Invalid Argus config: <dir>/odd.json",
+    "hint": "Fix the field named below",
+    "exitCode": 1,
+    "causes": [
+      "questions.methods[0]: minConfidence: Expected a probability between 0 and 1"
+    ]
+  }
+}
+
+err:
+Invalid Argus config: <dir>/odd.json
+Fix the field named below
+caused by: questions.methods[0]: minConfidence: Expected a probability between 0 and 1
+$ argus ["report","show","abc"]
+exit 1
+err:
+No Argus config found
+Run 'argus init' or pass --config <path>
+$ argus ["report","show","abc","--json"]
+exit 1
+out:
+{
+  "error": {
+    "_tag": "Exit",
+    "message": "No Argus config found",
+    "hint": "Run 'argus init' or pass --config <path>",
+    "exitCode": 1,
+    "causes": []
+  }
+}
+
+err:
+No Argus config found
+Run 'argus init' or pass --config <path>
+$ argus ["report","show","abc","--no-config"]
+exit 2
+err:
+--config needs a value
+Use --config=<value>
+$ argus ["report","show","abc","--no-config","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "--config needs a value",
+    "hint": "Use --config=<value>",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+--config needs a value
+Use --config=<value>
+$ argus ["report","export","--config",""]
+exit 2
+err:
+--config needs a value
+Use --config=<value>
+$ argus ["report","export","--config","","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "--config needs a value",
+    "hint": "Use --config=<value>",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+--config needs a value
+Use --config=<value>
+$ argus ["report","export","--config","  "]
+exit 2
+err:
+--config needs a value
+Use --config=<value>
+$ argus ["report","export","--config","  ","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "--config needs a value",
+    "hint": "Use --config=<value>",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+--config needs a value
+Use --config=<value>
+$ argus ["report","export","--config","missing.json"]
+exit 1
+err:
+Cannot read valid JSON from <dir>/missing.json
+caused by: <system>
+$ argus ["report","export","--config","missing.json","--json"]
+exit 1
+out:
+{
+  "error": {
+    "_tag": "Exit",
+    "message": "Cannot read valid JSON from <dir>/missing.json",
+    "exitCode": 1,
+    "causes": [
+      "<system>"
+    ]
+  }
+}
+
+err:
+Cannot read valid JSON from <dir>/missing.json
+caused by: <system>
+$ argus ["report","export","--config","broken.json"]
+exit 1
+err:
+Cannot read valid JSON from <dir>/broken.json
+caused by: <not JSON>
+$ argus ["report","export","--config","broken.json","--json"]
+exit 1
+out:
+{
+  "error": {
+    "_tag": "Exit",
+    "message": "Cannot read valid JSON from <dir>/broken.json",
+    "exitCode": 1,
+    "causes": [
+      "<not JSON>"
+    ]
+  }
+}
+
+err:
+Cannot read valid JSON from <dir>/broken.json
+caused by: <not JSON>
+$ argus ["report","export","--config","other.json"]
+exit 1
+err:
+Invalid Argus config: <dir>/other.json
+Fix the field named below
+caused by: include: Expected a non-empty string
+$ argus ["report","export","--config","other.json","--json"]
+exit 1
+out:
+{
+  "error": {
+    "_tag": "Exit",
+    "message": "Invalid Argus config: <dir>/other.json",
+    "hint": "Fix the field named below",
+    "exitCode": 1,
+    "causes": [
+      "include: Expected a non-empty string"
+    ]
+  }
+}
+
+err:
+Invalid Argus config: <dir>/other.json
+Fix the field named below
+caused by: include: Expected a non-empty string
+$ argus ["report","export","--config","lost.json"]
+exit 1
+err:
+Project root does not exist: <dir>/gone
+Set root in the config to an existing directory, relative to the config file
+caused by: <system>
+$ argus ["report","export","--config","lost.json","--json"]
+exit 1
+out:
+{
+  "error": {
+    "_tag": "Exit",
+    "message": "Project root does not exist: <dir>/gone",
+    "hint": "Set root in the config to an existing directory, relative to the config file",
+    "exitCode": 1,
+    "causes": [
+      "<system>"
+    ]
+  }
+}
+
+err:
+Project root does not exist: <dir>/gone
+Set root in the config to an existing directory, relative to the config file
+caused by: <system>
+$ argus ["report","export","--config","odd.json"]
+exit 1
+err:
+Invalid Argus config: <dir>/odd.json
+Fix the field named below
+caused by: questions.methods[0]: minConfidence: Expected a probability between 0 and 1
+$ argus ["report","export","--config","odd.json","--json"]
+exit 1
+out:
+{
+  "error": {
+    "_tag": "Exit",
+    "message": "Invalid Argus config: <dir>/odd.json",
+    "hint": "Fix the field named below",
+    "exitCode": 1,
+    "causes": [
+      "questions.methods[0]: minConfidence: Expected a probability between 0 and 1"
+    ]
+  }
+}
+
+err:
+Invalid Argus config: <dir>/odd.json
+Fix the field named below
+caused by: questions.methods[0]: minConfidence: Expected a probability between 0 and 1
+$ argus ["report","export"]
+exit 1
+err:
+No Argus config found
+Run 'argus init' or pass --config <path>
+$ argus ["report","export","--json"]
+exit 1
+out:
+{
+  "error": {
+    "_tag": "Exit",
+    "message": "No Argus config found",
+    "hint": "Run 'argus init' or pass --config <path>",
+    "exitCode": 1,
+    "causes": []
+  }
+}
+
+err:
+No Argus config found
+Run 'argus init' or pass --config <path>
+$ argus ["report","export","--no-config"]
+exit 2
+err:
+--config needs a value
+Use --config=<value>
+$ argus ["report","export","--no-config","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "--config needs a value",
+    "hint": "Use --config=<value>",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+--config needs a value
+Use --config=<value>
+$ argus ["report","export","--html","--config",""]
+exit 2
+err:
+--config needs a value
+Use --config=<value>
+$ argus ["report","export","--html","--config","","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "--config needs a value",
+    "hint": "Use --config=<value>",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+--config needs a value
+Use --config=<value>
+$ argus ["report","export","--html","--config","  "]
+exit 2
+err:
+--config needs a value
+Use --config=<value>
+$ argus ["report","export","--html","--config","  ","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "--config needs a value",
+    "hint": "Use --config=<value>",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+--config needs a value
+Use --config=<value>
+$ argus ["report","export","--html","--config","missing.json"]
+exit 1
+err:
+Cannot read valid JSON from <dir>/missing.json
+caused by: <system>
+$ argus ["report","export","--html","--config","missing.json","--json"]
+exit 1
+out:
+{
+  "error": {
+    "_tag": "Exit",
+    "message": "Cannot read valid JSON from <dir>/missing.json",
+    "exitCode": 1,
+    "causes": [
+      "<system>"
+    ]
+  }
+}
+
+err:
+Cannot read valid JSON from <dir>/missing.json
+caused by: <system>
+$ argus ["report","export","--html","--config","broken.json"]
+exit 1
+err:
+Cannot read valid JSON from <dir>/broken.json
+caused by: <not JSON>
+$ argus ["report","export","--html","--config","broken.json","--json"]
+exit 1
+out:
+{
+  "error": {
+    "_tag": "Exit",
+    "message": "Cannot read valid JSON from <dir>/broken.json",
+    "exitCode": 1,
+    "causes": [
+      "<not JSON>"
+    ]
+  }
+}
+
+err:
+Cannot read valid JSON from <dir>/broken.json
+caused by: <not JSON>
+$ argus ["report","export","--html","--config","other.json"]
+exit 1
+err:
+Invalid Argus config: <dir>/other.json
+Fix the field named below
+caused by: include: Expected a non-empty string
+$ argus ["report","export","--html","--config","other.json","--json"]
+exit 1
+out:
+{
+  "error": {
+    "_tag": "Exit",
+    "message": "Invalid Argus config: <dir>/other.json",
+    "hint": "Fix the field named below",
+    "exitCode": 1,
+    "causes": [
+      "include: Expected a non-empty string"
+    ]
+  }
+}
+
+err:
+Invalid Argus config: <dir>/other.json
+Fix the field named below
+caused by: include: Expected a non-empty string
+$ argus ["report","export","--html","--config","lost.json"]
+exit 1
+err:
+Project root does not exist: <dir>/gone
+Set root in the config to an existing directory, relative to the config file
+caused by: <system>
+$ argus ["report","export","--html","--config","lost.json","--json"]
+exit 1
+out:
+{
+  "error": {
+    "_tag": "Exit",
+    "message": "Project root does not exist: <dir>/gone",
+    "hint": "Set root in the config to an existing directory, relative to the config file",
+    "exitCode": 1,
+    "causes": [
+      "<system>"
+    ]
+  }
+}
+
+err:
+Project root does not exist: <dir>/gone
+Set root in the config to an existing directory, relative to the config file
+caused by: <system>
+$ argus ["report","export","--html","--config","odd.json"]
+exit 1
+err:
+Invalid Argus config: <dir>/odd.json
+Fix the field named below
+caused by: questions.methods[0]: minConfidence: Expected a probability between 0 and 1
+$ argus ["report","export","--html","--config","odd.json","--json"]
+exit 1
+out:
+{
+  "error": {
+    "_tag": "Exit",
+    "message": "Invalid Argus config: <dir>/odd.json",
+    "hint": "Fix the field named below",
+    "exitCode": 1,
+    "causes": [
+      "questions.methods[0]: minConfidence: Expected a probability between 0 and 1"
+    ]
+  }
+}
+
+err:
+Invalid Argus config: <dir>/odd.json
+Fix the field named below
+caused by: questions.methods[0]: minConfidence: Expected a probability between 0 and 1
+$ argus ["report","export","--html"]
+exit 1
+err:
+No Argus config found
+Run 'argus init' or pass --config <path>
+$ argus ["report","export","--html","--json"]
+exit 1
+out:
+{
+  "error": {
+    "_tag": "Exit",
+    "message": "No Argus config found",
+    "hint": "Run 'argus init' or pass --config <path>",
+    "exitCode": 1,
+    "causes": []
+  }
+}
+
+err:
+No Argus config found
+Run 'argus init' or pass --config <path>
+$ argus ["report","export","--html","--no-config"]
+exit 2
+err:
+--config needs a value
+Use --config=<value>
+$ argus ["report","export","--html","--no-config","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "--config needs a value",
+    "hint": "Use --config=<value>",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+--config needs a value
+Use --config=<value>
+$ argus ["report","verify","verdicts.json","--config",""]
+exit 2
+err:
+--config needs a value
+Use --config=<value>
+$ argus ["report","verify","verdicts.json","--config","","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "--config needs a value",
+    "hint": "Use --config=<value>",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+--config needs a value
+Use --config=<value>
+$ argus ["report","verify","verdicts.json","--config","  "]
+exit 2
+err:
+--config needs a value
+Use --config=<value>
+$ argus ["report","verify","verdicts.json","--config","  ","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "--config needs a value",
+    "hint": "Use --config=<value>",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+--config needs a value
+Use --config=<value>
+$ argus ["report","verify","verdicts.json","--config","missing.json"]
+exit 1
+err:
+Cannot read valid JSON from <dir>/missing.json
+caused by: <system>
+$ argus ["report","verify","verdicts.json","--config","missing.json","--json"]
+exit 1
+out:
+{
+  "error": {
+    "_tag": "Exit",
+    "message": "Cannot read valid JSON from <dir>/missing.json",
+    "exitCode": 1,
+    "causes": [
+      "<system>"
+    ]
+  }
+}
+
+err:
+Cannot read valid JSON from <dir>/missing.json
+caused by: <system>
+$ argus ["report","verify","verdicts.json","--config","broken.json"]
+exit 1
+err:
+Cannot read valid JSON from <dir>/broken.json
+caused by: <not JSON>
+$ argus ["report","verify","verdicts.json","--config","broken.json","--json"]
+exit 1
+out:
+{
+  "error": {
+    "_tag": "Exit",
+    "message": "Cannot read valid JSON from <dir>/broken.json",
+    "exitCode": 1,
+    "causes": [
+      "<not JSON>"
+    ]
+  }
+}
+
+err:
+Cannot read valid JSON from <dir>/broken.json
+caused by: <not JSON>
+$ argus ["report","verify","verdicts.json","--config","other.json"]
+exit 1
+err:
+Invalid Argus config: <dir>/other.json
+Fix the field named below
+caused by: include: Expected a non-empty string
+$ argus ["report","verify","verdicts.json","--config","other.json","--json"]
+exit 1
+out:
+{
+  "error": {
+    "_tag": "Exit",
+    "message": "Invalid Argus config: <dir>/other.json",
+    "hint": "Fix the field named below",
+    "exitCode": 1,
+    "causes": [
+      "include: Expected a non-empty string"
+    ]
+  }
+}
+
+err:
+Invalid Argus config: <dir>/other.json
+Fix the field named below
+caused by: include: Expected a non-empty string
+$ argus ["report","verify","verdicts.json","--config","lost.json"]
+exit 1
+err:
+Project root does not exist: <dir>/gone
+Set root in the config to an existing directory, relative to the config file
+caused by: <system>
+$ argus ["report","verify","verdicts.json","--config","lost.json","--json"]
+exit 1
+out:
+{
+  "error": {
+    "_tag": "Exit",
+    "message": "Project root does not exist: <dir>/gone",
+    "hint": "Set root in the config to an existing directory, relative to the config file",
+    "exitCode": 1,
+    "causes": [
+      "<system>"
+    ]
+  }
+}
+
+err:
+Project root does not exist: <dir>/gone
+Set root in the config to an existing directory, relative to the config file
+caused by: <system>
+$ argus ["report","verify","verdicts.json","--config","odd.json"]
+exit 1
+err:
+Invalid Argus config: <dir>/odd.json
+Fix the field named below
+caused by: questions.methods[0]: minConfidence: Expected a probability between 0 and 1
+$ argus ["report","verify","verdicts.json","--config","odd.json","--json"]
+exit 1
+out:
+{
+  "error": {
+    "_tag": "Exit",
+    "message": "Invalid Argus config: <dir>/odd.json",
+    "hint": "Fix the field named below",
+    "exitCode": 1,
+    "causes": [
+      "questions.methods[0]: minConfidence: Expected a probability between 0 and 1"
+    ]
+  }
+}
+
+err:
+Invalid Argus config: <dir>/odd.json
+Fix the field named below
+caused by: questions.methods[0]: minConfidence: Expected a probability between 0 and 1
+$ argus ["report","verify","verdicts.json"]
+exit 1
+err:
+No Argus config found
+Run 'argus init' or pass --config <path>
+$ argus ["report","verify","verdicts.json","--json"]
+exit 1
+out:
+{
+  "error": {
+    "_tag": "Exit",
+    "message": "No Argus config found",
+    "hint": "Run 'argus init' or pass --config <path>",
+    "exitCode": 1,
+    "causes": []
+  }
+}
+
+err:
+No Argus config found
+Run 'argus init' or pass --config <path>
+$ argus ["report","verify","verdicts.json","--no-config"]
+exit 2
+err:
+--config needs a value
+Use --config=<value>
+$ argus ["report","verify","verdicts.json","--no-config","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "--config needs a value",
+    "hint": "Use --config=<value>",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+--config needs a value
+Use --config=<value>
+$ argus ["run","--config","all.json","--only",""]
+exit 2
+err:
+--only needs a value
+Use --only=<value>
+$ argus ["run","--config","all.json","--only","","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "--only needs a value",
+    "hint": "Use --only=<value>",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+--only needs a value
+Use --only=<value>
+$ argus ["run","--config","all.json","--only"," \n "]
+exit 2
+err:
+--only needs a value
+Use --only=<value>
+$ argus ["run","--config","all.json","--only"," \n ","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "--only needs a value",
+    "hint": "Use --only=<value>",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+--only needs a value
+Use --only=<value>
+$ argus ["run","--config","all.json","--base",""]
+exit 2
+err:
+--base needs a value
+Use --base=<value>
+$ argus ["run","--config","all.json","--base","","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "--base needs a value",
+    "hint": "Use --base=<value>",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+--base needs a value
+Use --base=<value>
+$ argus ["run","--config","all.json","--base","  "]
+exit 2
+err:
+--base needs a value
+Use --base=<value>
+$ argus ["run","--config","all.json","--base","  ","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "--base needs a value",
+    "hint": "Use --base=<value>",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+--base needs a value
+Use --base=<value>
+$ argus ["run","--no-only"]
+exit 2
+err:
+--only needs a value
+Use --only=<value>
+$ argus ["run","--no-only","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "--only needs a value",
+    "hint": "Use --only=<value>",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+--only needs a value
+Use --only=<value>
+$ argus ["run","--no-base"]
+exit 2
+err:
+--base needs a value
+Use --base=<value>
+$ argus ["run","--no-base","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "--base needs a value",
+    "hint": "Use --base=<value>",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+--base needs a value
+Use --base=<value>
+$ argus ["run","--config=all.json"]
+exit 2
+err:
+Change questions require --base <git-revision>
+Supply a base revision or remove questions.changes from the config
+$ argus ["run","--config=all.json","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "Change questions require --base <git-revision>",
+    "hint": "Supply a base revision or remove questions.changes from the config",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+Change questions require --base <git-revision>
+Supply a base revision or remove questions.changes from the config
+$ argus ["run","--config=missing.json"]
+exit 1
+err:
+Cannot read valid JSON from <dir>/missing.json
+caused by: <system>
+$ argus ["run","--config=missing.json","--json"]
+exit 1
+out:
+{
+  "error": {
+    "_tag": "Exit",
+    "message": "Cannot read valid JSON from <dir>/missing.json",
+    "exitCode": 1,
+    "causes": [
+      "<system>"
+    ]
+  }
+}
+
+err:
+Cannot read valid JSON from <dir>/missing.json
+caused by: <system>
+$ argus ["run","--dry-run","--config","all.json","--only",""]
+exit 2
+err:
+--only needs a value
+Use --only=<value>
+$ argus ["run","--dry-run","--config","all.json","--only","","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "--only needs a value",
+    "hint": "Use --only=<value>",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+--only needs a value
+Use --only=<value>
+$ argus ["run","--dry-run","--config","all.json","--only"," \n "]
+exit 2
+err:
+--only needs a value
+Use --only=<value>
+$ argus ["run","--dry-run","--config","all.json","--only"," \n ","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "--only needs a value",
+    "hint": "Use --only=<value>",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+--only needs a value
+Use --only=<value>
+$ argus ["run","--dry-run","--config","all.json","--base",""]
+exit 2
+err:
+--base needs a value
+Use --base=<value>
+$ argus ["run","--dry-run","--config","all.json","--base","","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "--base needs a value",
+    "hint": "Use --base=<value>",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+--base needs a value
+Use --base=<value>
+$ argus ["run","--dry-run","--config","all.json","--base","  "]
+exit 2
+err:
+--base needs a value
+Use --base=<value>
+$ argus ["run","--dry-run","--config","all.json","--base","  ","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "--base needs a value",
+    "hint": "Use --base=<value>",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+--base needs a value
+Use --base=<value>
+$ argus ["run","--dry-run","--no-only"]
+exit 2
+err:
+--only needs a value
+Use --only=<value>
+$ argus ["run","--dry-run","--no-only","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "--only needs a value",
+    "hint": "Use --only=<value>",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+--only needs a value
+Use --only=<value>
+$ argus ["run","--dry-run","--no-base"]
+exit 2
+err:
+--base needs a value
+Use --base=<value>
+$ argus ["run","--dry-run","--no-base","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "--base needs a value",
+    "hint": "Use --base=<value>",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+--base needs a value
+Use --base=<value>
+$ argus ["run","--dry-run","--config=all.json"]
+exit 2
+err:
+Change questions require --base <git-revision>
+Supply a base revision or remove questions.changes from the config
+$ argus ["run","--dry-run","--config=all.json","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "Change questions require --base <git-revision>",
+    "hint": "Supply a base revision or remove questions.changes from the config",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+Change questions require --base <git-revision>
+Supply a base revision or remove questions.changes from the config
+$ argus ["run","--dry-run","--config=missing.json"]
+exit 1
+err:
+Cannot read valid JSON from <dir>/missing.json
+caused by: <system>
+$ argus ["run","--dry-run","--config=missing.json","--json"]
+exit 1
+out:
+{
+  "error": {
+    "_tag": "Exit",
+    "message": "Cannot read valid JSON from <dir>/missing.json",
+    "exitCode": 1,
+    "causes": [
+      "<system>"
+    ]
+  }
+}
+
+err:
+Cannot read valid JSON from <dir>/missing.json
+caused by: <system>
+$ argus ["report","create","--config","all.json","--only",""]
+exit 2
+err:
+--only needs a value
+Use --only=<value>
+$ argus ["report","create","--config","all.json","--only","","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "--only needs a value",
+    "hint": "Use --only=<value>",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+--only needs a value
+Use --only=<value>
+$ argus ["report","create","--config","all.json","--only"," \n "]
+exit 2
+err:
+--only needs a value
+Use --only=<value>
+$ argus ["report","create","--config","all.json","--only"," \n ","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "--only needs a value",
+    "hint": "Use --only=<value>",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+--only needs a value
+Use --only=<value>
+$ argus ["report","create","--config","all.json","--base",""]
+exit 2
+err:
+--base needs a value
+Use --base=<value>
+$ argus ["report","create","--config","all.json","--base","","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "--base needs a value",
+    "hint": "Use --base=<value>",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+--base needs a value
+Use --base=<value>
+$ argus ["report","create","--config","all.json","--base","  "]
+exit 2
+err:
+--base needs a value
+Use --base=<value>
+$ argus ["report","create","--config","all.json","--base","  ","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "--base needs a value",
+    "hint": "Use --base=<value>",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+--base needs a value
+Use --base=<value>
+$ argus ["report","create","--no-only"]
+exit 2
+err:
+--only needs a value
+Use --only=<value>
+$ argus ["report","create","--no-only","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "--only needs a value",
+    "hint": "Use --only=<value>",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+--only needs a value
+Use --only=<value>
+$ argus ["report","create","--no-base"]
+exit 2
+err:
+--base needs a value
+Use --base=<value>
+$ argus ["report","create","--no-base","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "--base needs a value",
+    "hint": "Use --base=<value>",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+--base needs a value
+Use --base=<value>
+$ argus ["report","create","--config=all.json"]
+exit 2
+err:
+Change questions require --base <git-revision>
+Supply a base revision or remove questions.changes from the config
+$ argus ["report","create","--config=all.json","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "Change questions require --base <git-revision>",
+    "hint": "Supply a base revision or remove questions.changes from the config",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+Change questions require --base <git-revision>
+Supply a base revision or remove questions.changes from the config
+$ argus ["report","create","--config=missing.json"]
+exit 1
+err:
+Cannot read valid JSON from <dir>/missing.json
+caused by: <system>
+$ argus ["report","create","--config=missing.json","--json"]
+exit 1
+out:
+{
+  "error": {
+    "_tag": "Exit",
+    "message": "Cannot read valid JSON from <dir>/missing.json",
+    "exitCode": 1,
+    "causes": [
+      "<system>"
+    ]
+  }
+}
+
+err:
+Cannot read valid JSON from <dir>/missing.json
+caused by: <system>
+$ argus ["run","--limit","x","--config","missing.json"]
+exit 2
+err:
+Invalid number for --limit: "x"
+Use --limit=<number> with a finite numeric value
+$ argus ["run","--limit","x","--config","missing.json","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "Invalid number for --limit: \"x\"",
+    "hint": "Use --limit=<number> with a finite numeric value",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+Invalid number for --limit: "x"
+Use --limit=<number> with a finite numeric value
+$ argus ["run","--limit=-1","--follow-up-limit=-1","--concurrency","0","--retries","99"]
+exit 2
+err:
+--limit must be a non-negative integer
+$ argus ["run","--limit=-1","--follow-up-limit=-1","--concurrency","0","--retries","99","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "--limit must be a non-negative integer",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+--limit must be a non-negative integer
+$ argus ["run","--retries=-1","--concurrency","33"]
+exit 2
+err:
+--concurrency must be an integer between 1 and 32
+$ argus ["run","--retries=-1","--concurrency","33","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "--concurrency must be an integer between 1 and 32",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+--concurrency must be an integer between 1 and 32
+$ argus ["run","--concurrency","0","--config",""]
+exit 2
+err:
+--concurrency must be an integer between 1 and 32
+$ argus ["run","--concurrency","0","--config","","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "--concurrency must be an integer between 1 and 32",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+--concurrency must be an integer between 1 and 32
+$ argus ["run","--follow-up-limit","1.5","--config","missing.json"]
+exit 2
+err:
+--follow-up-limit must be a non-negative integer
+$ argus ["run","--follow-up-limit","1.5","--config","missing.json","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "--follow-up-limit must be a non-negative integer",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+--follow-up-limit must be a non-negative integer
+$ argus ["report","list","--page","0","--queue","nope","--snapshot",""]
+exit 2
+err:
+--page must be a positive integer
+$ argus ["report","list","--page","0","--queue","nope","--snapshot","","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "--page must be a positive integer",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+--page must be a positive integer
+$ argus ["report","list","--queue","nope","--snapshot",""]
+exit 1
+err:
+Unknown review queue: nope
+Choose findings, context, documentation
+$ argus ["report","list","--queue","nope","--snapshot","","--json"]
+exit 1
+out:
+{
+  "error": {
+    "_tag": "Exit",
+    "message": "Unknown review queue: nope",
+    "hint": "Choose findings, context, documentation",
+    "exitCode": 1,
+    "causes": []
+  }
+}
+
+err:
+Unknown review queue: nope
+Choose findings, context, documentation
+$ argus ["report","list","--queue","","--config","naming.json"]
+exit 1
+err:
+Unknown review queue:
+Choose findings, context, documentation
+$ argus ["report","list","--queue","","--config","naming.json","--json"]
+exit 1
+out:
+{
+  "error": {
+    "_tag": "Exit",
+    "message": "Unknown review queue: ",
+    "hint": "Choose findings, context, documentation",
+    "exitCode": 1,
+    "causes": []
+  }
+}
+
+err:
+Unknown review queue:
+Choose findings, context, documentation
+$ argus ["report","list","--queue","Findings"]
+exit 1
+err:
+Unknown review queue: Findings
+Choose findings, context, documentation
+$ argus ["report","list","--queue","Findings","--json"]
+exit 1
+out:
+{
+  "error": {
+    "_tag": "Exit",
+    "message": "Unknown review queue: Findings",
+    "hint": "Choose findings, context, documentation",
+    "exitCode": 1,
+    "causes": []
+  }
+}
+
+err:
+Unknown review queue: Findings
+Choose findings, context, documentation
+$ argus ["report","list","--config","naming.json","--snapshot"," "]
+exit 2
+err:
+--snapshot needs a value
+Use --snapshot=<value>
+$ argus ["report","list","--config","naming.json","--snapshot"," ","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "--snapshot needs a value",
+    "hint": "Use --snapshot=<value>",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+--snapshot needs a value
+Use --snapshot=<value>
+$ argus ["report","list","--no-snapshot"]
+exit 2
+err:
+--snapshot needs a value
+Use --snapshot=<value>
+$ argus ["report","list","--no-snapshot","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "--snapshot needs a value",
+    "hint": "Use --snapshot=<value>",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+--snapshot needs a value
+Use --snapshot=<value>
+$ argus ["report","show"]
+exit 2
+err:
+Use argus report show <review-id or evidence-id>
+Supply the required input or run this command in a terminal
+$ argus ["report","show","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "Use argus report show <review-id or evidence-id>",
+    "hint": "Supply the required input or run this command in a terminal",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+Use argus report show <review-id or evidence-id>
+Supply the required input or run this command in a terminal
+$ argus ["report","show",""]
+exit 2
+err:
+Use argus report show <review-id or evidence-id>
+Supply the required input or run this command in a terminal
+$ argus ["report","show","","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "Use argus report show <review-id or evidence-id>",
+    "hint": "Supply the required input or run this command in a terminal",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+Use argus report show <review-id or evidence-id>
+Supply the required input or run this command in a terminal
+$ argus ["report","show","--config","missing.json"]
+exit 2
+err:
+Use argus report show <review-id or evidence-id>
+Supply the required input or run this command in a terminal
+$ argus ["report","show","--config","missing.json","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "Use argus report show <review-id or evidence-id>",
+    "hint": "Supply the required input or run this command in a terminal",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+Use argus report show <review-id or evidence-id>
+Supply the required input or run this command in a terminal
+$ argus ["report","show","abc","--snapshot",""]
+exit 2
+err:
+--snapshot needs a value
+Use --snapshot=<value>
+$ argus ["report","show","abc","--snapshot","","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "--snapshot needs a value",
+    "hint": "Use --snapshot=<value>",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+--snapshot needs a value
+Use --snapshot=<value>
+$ argus ["report","export","0"]
+exit 2
+err:
+Part number must be a positive integer
+Use argus report export <number>, or --html <path>
+$ argus ["report","export","0","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "Part number must be a positive integer",
+    "hint": "Use argus report export <number>, or --html <path>",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+Part number must be a positive integer
+Use argus report export <number>, or --html <path>
+$ argus ["report","export","x"]
+exit 2
+err:
+Part number must be a positive integer
+Use argus report export <number>, or --html <path>
+$ argus ["report","export","x","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "Part number must be a positive integer",
+    "hint": "Use argus report export <number>, or --html <path>",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+Part number must be a positive integer
+Use argus report export <number>, or --html <path>
+$ argus ["report","export","1.5"]
+exit 2
+err:
+Part number must be a positive integer
+Use argus report export <number>, or --html <path>
+$ argus ["report","export","1.5","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "Part number must be a positive integer",
+    "hint": "Use argus report export <number>, or --html <path>",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+Part number must be a positive integer
+Use argus report export <number>, or --html <path>
+$ argus ["report","export","+1"]
+exit 2
+err:
+Part number must be a positive integer
+Use argus report export <number>, or --html <path>
+$ argus ["report","export","+1","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "Part number must be a positive integer",
+    "hint": "Use argus report export <number>, or --html <path>",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+Part number must be a positive integer
+Use argus report export <number>, or --html <path>
+$ argus ["report","export"," 1"]
+exit 2
+err:
+Part number must be a positive integer
+Use argus report export <number>, or --html <path>
+$ argus ["report","export"," 1","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "Part number must be a positive integer",
+    "hint": "Use argus report export <number>, or --html <path>",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+Part number must be a positive integer
+Use argus report export <number>, or --html <path>
+$ argus ["report","export","1 "]
+exit 2
+err:
+Part number must be a positive integer
+Use argus report export <number>, or --html <path>
+$ argus ["report","export","1 ","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "Part number must be a positive integer",
+    "hint": "Use argus report export <number>, or --html <path>",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+Part number must be a positive integer
+Use argus report export <number>, or --html <path>
+$ argus ["report","export","1e3"]
+exit 2
+err:
+Part number must be a positive integer
+Use argus report export <number>, or --html <path>
+$ argus ["report","export","1e3","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "Part number must be a positive integer",
+    "hint": "Use argus report export <number>, or --html <path>",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+Part number must be a positive integer
+Use argus report export <number>, or --html <path>
+$ argus ["report","export","-1"]
+exit 2
+err:
+Unknown option: -1
+Run "argus report export --help" for usage.
+$ argus ["report","export","-1","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown option: -1",
+    "hint": "Run \"argus report export --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+Unknown option: -1
+Run "argus report export --help" for usage.
+$ argus ["report","export","00"]
+exit 2
+err:
+Part number must be a positive integer
+Use argus report export <number>, or --html <path>
+$ argus ["report","export","00","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "Part number must be a positive integer",
+    "hint": "Use argus report export <number>, or --html <path>",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+Part number must be a positive integer
+Use argus report export <number>, or --html <path>
+$ argus ["report","export","９"]
+exit 2
+err:
+Part number must be a positive integer
+Use argus report export <number>, or --html <path>
+$ argus ["report","export","９","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "Part number must be a positive integer",
+    "hint": "Use argus report export <number>, or --html <path>",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+Part number must be a positive integer
+Use argus report export <number>, or --html <path>
+$ argus ["report","export","9007199254740992"]
+exit 2
+err:
+Part number must be a positive integer
+Use argus report export <number>, or --html <path>
+$ argus ["report","export","9007199254740992","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "Part number must be a positive integer",
+    "hint": "Use argus report export <number>, or --html <path>",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+Part number must be a positive integer
+Use argus report export <number>, or --html <path>
+$ argus ["report","export",""]
+exit 2
+err:
+Part number must be a positive integer
+Use argus report export <number>, or --html <path>
+$ argus ["report","export","","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "Part number must be a positive integer",
+    "hint": "Use argus report export <number>, or --html <path>",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+Part number must be a positive integer
+Use argus report export <number>, or --html <path>
+$ argus ["report","export","0","--queue","nope"]
+exit 2
+err:
+Part number must be a positive integer
+Use argus report export <number>, or --html <path>
+$ argus ["report","export","0","--queue","nope","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "Part number must be a positive integer",
+    "hint": "Use argus report export <number>, or --html <path>",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+Part number must be a positive integer
+Use argus report export <number>, or --html <path>
+$ argus ["report","export","1","--queue","nope"]
+exit 1
+err:
+Unknown review queue: nope
+Choose findings, context, documentation
+$ argus ["report","export","1","--queue","nope","--json"]
+exit 1
+out:
+{
+  "error": {
+    "_tag": "Exit",
+    "message": "Unknown review queue: nope",
+    "hint": "Choose findings, context, documentation",
+    "exitCode": 1,
+    "causes": []
+  }
+}
+
+err:
+Unknown review queue: nope
+Choose findings, context, documentation
+$ argus ["report","export","--html","--queue","findings"]
+exit 2
+err:
+--html writes every check and takes neither --queue nor --include-verified
+Filter checks inside the viewer instead
+$ argus ["report","export","--html","--queue","findings","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "--html writes every check and takes neither --queue nor --include-verified",
+    "hint": "Filter checks inside the viewer instead",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+--html writes every check and takes neither --queue nor --include-verified
+Filter checks inside the viewer instead
+$ argus ["report","export","--html","--queue","nope"]
+exit 2
+err:
+--html writes every check and takes neither --queue nor --include-verified
+Filter checks inside the viewer instead
+$ argus ["report","export","--html","--queue","nope","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "--html writes every check and takes neither --queue nor --include-verified",
+    "hint": "Filter checks inside the viewer instead",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+--html writes every check and takes neither --queue nor --include-verified
+Filter checks inside the viewer instead
+$ argus ["report","export","--html","--include-verified"]
+exit 2
+err:
+--html writes every check and takes neither --queue nor --include-verified
+Filter checks inside the viewer instead
+$ argus ["report","export","--html","--include-verified","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "--html writes every check and takes neither --queue nor --include-verified",
+    "hint": "Filter checks inside the viewer instead",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+--html writes every check and takes neither --queue nor --include-verified
+Filter checks inside the viewer instead
+$ argus ["report","export","--html","out.html","--queue",""]
+exit 2
+err:
+--html writes every check and takes neither --queue nor --include-verified
+Filter checks inside the viewer instead
+$ argus ["report","export","--html","out.html","--queue","","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "--html writes every check and takes neither --queue nor --include-verified",
+    "hint": "Filter checks inside the viewer instead",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+--html writes every check and takes neither --queue nor --include-verified
+Filter checks inside the viewer instead
+$ argus ["report","export","--html","--no-include-verified","--snapshot",""]
+exit 2
+err:
+--snapshot needs a value
+Use --snapshot=<value>
+$ argus ["report","export","--html","--no-include-verified","--snapshot","","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "--snapshot needs a value",
+    "hint": "Use --snapshot=<value>",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+--snapshot needs a value
+Use --snapshot=<value>
+$ argus ["report","export","--include-verified","--snapshot"," "]
+exit 2
+err:
+--snapshot needs a value
+Use --snapshot=<value>
+$ argus ["report","export","--include-verified","--snapshot"," ","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "--snapshot needs a value",
+    "hint": "Use --snapshot=<value>",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+--snapshot needs a value
+Use --snapshot=<value>
+$ argus ["report","verify"]
+exit 2
+err:
+Use argus report verify <verdicts.json>
+Supply the required input or run this command in a terminal
+$ argus ["report","verify","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "Use argus report verify <verdicts.json>",
+    "hint": "Supply the required input or run this command in a terminal",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+Use argus report verify <verdicts.json>
+Supply the required input or run this command in a terminal
+$ argus ["report","verify","--config","missing.json"]
+exit 2
+err:
+Use argus report verify <verdicts.json>
+Supply the required input or run this command in a terminal
+$ argus ["report","verify","--config","missing.json","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "Use argus report verify <verdicts.json>",
+    "hint": "Supply the required input or run this command in a terminal",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+Use argus report verify <verdicts.json>
+Supply the required input or run this command in a terminal
+$ argus ["report","verify",""]
+exit 2
+err:
+The verdict file needs a path
+Use argus report verify <verdicts.json>
+$ argus ["report","verify","","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "The verdict file needs a path",
+    "hint": "Use argus report verify <verdicts.json>",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+The verdict file needs a path
+Use argus report verify <verdicts.json>
+$ argus ["report","verify","  "]
+exit 2
+err:
+The verdict file needs a path
+Use argus report verify <verdicts.json>
+$ argus ["report","verify","  ","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "The verdict file needs a path",
+    "hint": "Use argus report verify <verdicts.json>",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+The verdict file needs a path
+Use argus report verify <verdicts.json>
+$ argus ["report","verify","missing.json","--config","naming.json"]
+exit 1
+err:
+Cannot read valid JSON from missing.json
+caused by: <system>
+$ argus ["report","verify","missing.json","--config","naming.json","--json"]
+exit 1
+out:
+{
+  "error": {
+    "_tag": "Exit",
+    "message": "Cannot read valid JSON from missing.json",
+    "exitCode": 1,
+    "causes": [
+      "<system>"
+    ]
+  }
+}
+
+err:
+Cannot read valid JSON from missing.json
+caused by: <system>
+$ argus ["report","verify","broken.json","--config","naming.json"]
+exit 1
+err:
+Cannot read valid JSON from broken.json
+caused by: <not JSON>
+$ argus ["report","verify","broken.json","--config","naming.json","--json"]
+exit 1
+out:
+{
+  "error": {
+    "_tag": "Exit",
+    "message": "Cannot read valid JSON from broken.json",
+    "exitCode": 1,
+    "causes": [
+      "<not JSON>"
+    ]
+  }
+}
+
+err:
+Cannot read valid JSON from broken.json
+caused by: <not JSON>
+$ argus ["report","verify","broken.json","--config","all.json"]
+exit 1
+err:
+Cannot read valid JSON from broken.json
+caused by: <not JSON>
+$ argus ["report","verify","broken.json","--config","all.json","--json"]
+exit 1
+out:
+{
+  "error": {
+    "_tag": "Exit",
+    "message": "Cannot read valid JSON from broken.json",
+    "exitCode": 1,
+    "causes": [
+      "<not JSON>"
+    ]
+  }
+}
+
+err:
+Cannot read valid JSON from broken.json
+caused by: <not JSON>
+$ argus ["report","verify","verdicts.json","--config","all.json"]
+exit 2
+err:
+Change questions require --base <git-revision>
+Supply a base revision or remove questions.changes from the config
+$ argus ["report","verify","verdicts.json","--config","all.json","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "Change questions require --base <git-revision>",
+    "hint": "Supply a base revision or remove questions.changes from the config",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+Change questions require --base <git-revision>
+Supply a base revision or remove questions.changes from the config
+$ argus ["report","verify","missing.json","--config","all.json","--base"," "]
+exit 2
+err:
+--base needs a value
+Use --base=<value>
+$ argus ["report","verify","missing.json","--config","all.json","--base"," ","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "--base needs a value",
+    "hint": "Use --base=<value>",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+--base needs a value
+Use --base=<value>
+# reports
+nothing
+# reviews
+nothing
+# runs
+nothing

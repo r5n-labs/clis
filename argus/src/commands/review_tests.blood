@@ -1,0 +1,79 @@
+namespace argus
+
+priv const BASE_QUESTION: str = "Git base revision for change questions"
+
+/// A project with the configuration `naming.json`, and `all.json` whose change questions need a base.
+priv fn review_project() -> Vec<ShellStep> {
+    [
+        runs(["init", "--config", "naming.json"]), runs(["init", "--config", "all.json", "--preset", "all"]), puts("verdicts.json", "{\"version\":1,\"verdicts\":[]}"), puts("broken.json", "{"),
+        puts("other.json", "{\"version\":1,\"root\":\".\",\"include\":[1],\"questions\":{}}"), puts("lost.json", "{\"version\":1,\"root\":\"gone\",\"questions\":{}}"), puts("odd.json", "{\"version\":1,\"root\":\".\",\"questions\":{\"methods\":[{\"id\":\"a\",\"type\":\"choice\",\"instructions\":\"x\",\"criteria\":{\"a\":\"b\",\"c\":\"d\"},\"minConfidence\":2}]}}"),
+    ]
+}
+
+@timeout(ms: 600000)
+test "command: argus run and argus report refuse the arguments that TypeScript refuses before a review is planned" {
+    provide { std.sys.Host, Child.Live, FileMode.Live } {
+        let steps = review_project()
+        let cases: Vec<Vec<str>> = []
+        for command in ["run", "run --dry-run", "report create", "report list", "report show abc", "report export", "report export --html", "report verify verdicts.json"] {
+            for more in [["--config", ""], ["--config", "  "], ["--config", "missing.json"], ["--config", "broken.json"], ["--config", "other.json"], ["--config", "lost.json"], ["--config", "odd.json"]] {
+                cases.push(with_more(command.split(" "), more))
+            }
+            cases.append_cloned([command.split(" "), "$command --no-config".split(" ")])
+        }
+        for command in ["run", "run --dry-run", "report create"] {
+            for more in [["--only", ""], ["--only", " \n "], ["--base", ""], ["--base", "  "]] { cases.push(with_more(with_more(command.split(" "), ["--config", "all.json"]), more)) }
+            for more in ["--no-only", "--no-base", "--config=all.json", "--config=missing.json"] { cases.push(with_more(command.split(" "), [more.clone()])) }
+        }
+        cases.append_cloned([
+            ["run", "--limit", "x", "--config", "missing.json"], ["run", "--limit=-1", "--follow-up-limit=-1", "--concurrency", "0", "--retries", "99"], ["run", "--retries=-1", "--concurrency", "33"], ["run", "--concurrency", "0", "--config", ""], ["run", "--follow-up-limit", "1.5", "--config", "missing.json"],
+            ["report", "list", "--page", "0", "--queue", "nope", "--snapshot", ""], ["report", "list", "--queue", "nope", "--snapshot", ""], ["report", "list", "--queue", "", "--config", "naming.json"], ["report", "list", "--queue", "Findings"], ["report", "list", "--config", "naming.json", "--snapshot", " "], ["report", "list", "--no-snapshot"],
+            ["report", "show"], ["report", "show", ""], ["report", "show", "--config", "missing.json"], ["report", "show", "abc", "--snapshot", ""],
+            ["report", "export", "0"], ["report", "export", "x"], ["report", "export", "1.5"], ["report", "export", "+1"], ["report", "export", " 1"], ["report", "export", "1 "], ["report", "export", "1e3"], ["report", "export", "-1"], ["report", "export", "00"], ["report", "export", "９"], ["report", "export", "9007199254740992"], ["report", "export", ""], ["report", "export", "0", "--queue", "nope"], ["report", "export", "1", "--queue", "nope"],
+            ["report", "export", "--html", "--queue", "findings"], ["report", "export", "--html", "--queue", "nope"], ["report", "export", "--html", "--include-verified"], ["report", "export", "--html", "out.html", "--queue", ""], ["report", "export", "--html", "--no-include-verified", "--snapshot", ""], ["report", "export", "--include-verified", "--snapshot", " "],
+            ["report", "verify"], ["report", "verify", "--config", "missing.json"], ["report", "verify", ""], ["report", "verify", "  "], ["report", "verify", "missing.json", "--config", "naming.json"], ["report", "verify", "broken.json", "--config", "naming.json"], ["report", "verify", "broken.json", "--config", "all.json"], ["report", "verify", "verdicts.json", "--config", "all.json"], ["report", "verify", "missing.json", "--config", "all.json", "--base", " "],
+        ])
+        for words in cases { steps.append_cloned([runs(words), runs(with_more(words, ["--json"]))]) }
+        steps.append_cloned([shows("reports"), shows("reviews"), shows("runs")])
+        assert_course("command-review", steps, false)?
+    }
+}
+
+@timeout(ms: 600000)
+test "command: at a terminal the change questions ask for their base as in TypeScript" {
+    provide { std.sys.Host, Child.Live, FileMode.Live } {
+        let steps = review_project()
+        for command in ["run", "run --dry-run", "report create", "report verify verdicts.json"] {
+            steps.push(visits(with_more(command.split(" "), ["--config", "all.json"]), [[BASE_QUESTION, clikit.ESCAPE]]))
+        }
+        steps.append_cloned([
+            visits(["run", "--dry-run", "--config", "all.json"], [[BASE_QUESTION, " ", clikit.ENTER], ["~ Enter the revision to compare against", clikit.ESCAPE]]),
+            visits(["run", "--dry-run", "--config", "all.json", "--json"], []), visits(["report", "show", "--config", "missing.json"], []), visits(["report", "verify", "--config", "missing.json"], []), visits(["report", "verify", "broken.json", "--config", "all.json"], []),
+        ])
+        assert_course("command-review-questions", steps, false)?
+    }
+}
+
+test "command: argus run and argus report say after their arguments that they are not part of the Blood Argus yet" {
+    provide { std.sys.Host, Child.Live, FileMode.Live } {
+        let t = std.r#test.TempDir.with_prefix("argus-unfinished")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let root = std.sys.Fs.resolve(t.path())?
+        let _ = blood_course(root, review_project(), false)?
+        let before = tree_text(root)?
+        for command in ["run", "report create", "report list", "report show", "report export", "report verify"] {
+            let words = "$command${if command == "report show" { " abc" } else if command == "report verify" { " verdicts.json" } else { "" }} --config all.json"
+            if !has_text(["report list", "report show", "report export"], command) { words.push(" --base HEAD") }
+            let said = "argus $command is not part of the Blood Argus yet\nUse the released Argus for reviews and reports"
+            assert blood_course(root, [runs_line(words)], false)? == "$$ argus ${query_texts(words.split(" "))}\nexit 1\nerr:\n$said"
+            let ran = run_command(child_command(built_argus()?, "$words --json".split(" "), root, .Some(shell_vars(root))))?
+            let error = member(js_members(course_value(ran.stdout)?), "error") ?? .Null
+            assert ran.code == 1 && js_display(member(js_members(error), "message") ?? .Null) == said.split("\n")[0]
+        }
+        assert tree_text(root)? == before
+        let asked = blood_course(root, [visits(["report", "verify", "verdicts.json", "--config", "all.json"], [[BASE_QUESTION, " HEAD ", clikit.ENTER]])], false)?
+let words = query_texts(["report", "verify", "verdicts.json", "--config", "all.json"])
+        let answered = "? $BASE_QUESTION\n› HEAD\n=  HEAD"
+        assert_same("asked", "$$ argus $words\nexit 1\n$answered\nargus report verify is not part of the Blood Argus yet\nUse the released Argus for reviews and reports", asked)
+    }
+}

@@ -28,13 +28,13 @@ priv fn failure_document(f: clikit.Fault) -> std.json.Value {
     object_of([("error", object_of(error))])
 }
 
-/// Writes `f` for people on stderr with its control characters escaped and, in JSON mode, its
-/// document on stdout unless the command has written its own; returns the exit code. Nothing is
+/// Writes `f` for people on stderr with its control characters escaped and then, in JSON
+/// mode, its document on stdout unless the command has written its own; returns the exit code. Nothing is
 /// written about a quiet one, such as a cancelled question.
 priv fn report_failure(f: clikit.Fault, json: bool) -> u8 needs { std.sys.Stdio } {
     if f.quiet { return f.code }
-    if json && !f.reported { let _ = clikit.write_stdout(pretty_json(failure_document(f))) }
     clikit.write_fault(with_clean_text(f) { text => clikit.sanitise(text, true) })
+    if json && !f.reported { let _ = clikit.write_stdout(pretty_json(failure_document(f))) }
     f.code
 }
 

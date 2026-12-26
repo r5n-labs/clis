@@ -1,0 +1,272 @@
+=== cli-menu
+$ argus ["-i"]
+exit 0
+Argus v<version>
+Suggested:
+argus init No .argus/config.json here or in a parent directory (or pass --config <path> to each command)
+? What would you like to do?
+› run (Evaluate the checks missing from the cache, or preview them with --dry-run)
+report
+More commands
+Exit
+= cancelled
+Goodbye!
+$ argus ["--interactive"]
+exit 0
+Argus v<version>
+Suggested:
+argus init No .argus/config.json here or in a parent directory (or pass --config <path> to each command)
+? What would you like to do?
+› run (Evaluate the checks missing from the cache, or preview them with --dry-run)
+report
+More commands
+Exit
+= Exit
+Goodbye!
+$ argus ["-i","--json"]
+exit 2
+Interactive mode cannot be combined with --json
+Pass a command and its arguments instead
+{
+"error": {
+"_tag": "UsageError",
+"message": "Interactive mode cannot be combined with --json",
+"hint": "Pass a command and its arguments instead",
+"exitCode": 2,
+"causes": []
+}
+}
+$ argus ["-i"]
+exit 0
+Argus v<version>
+Suggested:
+argus init No .argus/config.json here or in a parent directory (or pass --config <path> to each command)
+? What would you like to do?
+› run (Evaluate the checks missing from the cache, or preview them with --dry-run)
+report
+More commands
+Exit
+= run
+No Argus config found
+Run 'argus init' or pass --config <path>
+? What would you like to do?
+› run (Evaluate the checks missing from the cache, or preview them with --dry-run)
+report
+More commands
+Exit
+= report
+? report:
+› create (Create or refresh the review snapshot and candidate verdict template)
+list
+show
+export
+verify
+Back
+= list
+No Argus config found
+Run 'argus init' or pass --config <path>
+? report:
+create
+› list (List review candidates without source evidence)
+show
+export
+verify
+Back
+= show
+No Argus config found
+Run 'argus init' or pass --config <path>
+? report:
+create
+list
+› show (Show a saved check by review ID, or a saved source fragment by evidence ID)
+export
+verify
+Back
+= cancelled
+? What would you like to do?
+run
+› report (Create review snapshots, read them, export their handoff and import verdicts)
+More commands
+Exit
+= More commands
+? More commands:
+› init (Create an Argus project config)
+config
+Back
+= Back
+? What would you like to do?
+run
+report
+› More commands (Show advanced commands)
+Exit
+= Exit
+Goodbye!
+$ argus ["-i"]
+exit 0
+Argus v<version>
+Suggested:
+argus init No .argus/config.json here or in a parent directory (or pass --config <path> to each command)
+? What would you like to do?
+› run (Evaluate the checks missing from the cache, or preview them with --dry-run)
+report
+More commands
+Exit
+= More commands
+? More commands:
+› init (Create an Argus project config)
+config
+Back
+= init
+Created <dir>/.argus/config.json
+Preview the requests:
+argus run --dry-run --config <dir>/.argus/config.json
+? More commands:
+› init (Create an Argus project config)
+config
+Back
+= init
+Cannot create <dir>/.argus/config.json
+Choose a new config path; existing files are never overwritten
+caused by: <system>
+? More commands:
+› init (Create an Argus project config)
+config
+Back
+= config
+? config:
+› config (Print the effective configuration, or edit it from a menu in a terminal)
+preset
+question
+set
+Back
+= set
+Missing required argument: <key>
+Run "argus config set --help" for usage.
+? config:
+config
+preset
+question
+› set (Save one project setting)
+Back
+= question
+Missing required argument: <group>
+Run "argus config question --help" for usage.
+? config:
+config
+preset
+› question (Add a review question, or edit or remove one by ID)
+set
+Back
+= preset
+? Add presets
+[ ] naming (methods: naming-accuracy)
+[ ] architecture
+[ ] translations
+[ ] changes
+[ ] comment-contradictions
+[ ] contract-explanations
+[ ] test-meaningfulness
+[ ] test-promises
+= cancelled
+? config:
+config
+› preset (Add built-in review presets without overwriting customised questions)
+question
+set
+Back
+= config
+? Argus configuration
+› Show configuration
+Add presets
+Add question
+Edit question
+Remove question
+Edit settings
+Done
+= Done
+? config:
+› config (Print the effective configuration, or edit it from a menu in a terminal)
+preset
+question
+set
+Back
+= Back
+? More commands:
+init
+› config (Print the effective configuration, or edit it from a menu in a terminal)
+Back
+= Back
+? What would you like to do?
+run
+report
+› More commands (Show advanced commands)
+Exit
+= Exit
+Goodbye!
+# .argus/config.json
+{
+  "version": 1,
+  "root": "..",
+  "model": "jev-1.13.0",
+  "include": [
+    "**/*.gd",
+    "**/*.tres",
+    "**/*.tscn",
+    "**/*.po",
+    "**/*.ts",
+    "**/*.tsx",
+    "**/*.mts",
+    "**/*.cts"
+  ],
+  "exclude": [
+    "**/.git/**",
+    "**/.godot/**",
+    "**/.argus/**",
+    "**/addons/**",
+    "**/node_modules/**",
+    "**/dist/**"
+  ],
+  "maxQuestions": 32,
+  "maxRequestBytes": 100000,
+  "keepRunReports": 20,
+  "keepRequestPayloads": false,
+  "questions": {
+    "methods": [
+      {
+        "id": "naming-accuracy",
+        "type": "choice",
+        "instructions": "Evaluate whether the method name makes sense from its local contract: its complete implementation, class purpose, relevant declarations, documentation and inherited interface. Judge semantic accuracy, not naming taste. Permit conventional hooks, deliberate base stubs, interface-compatible overrides and documented development exceptions. A name need not describe every internal detail. Comments explain intent but do not prove behaviour. Missing external implementations, callers or runtime wiring are extraction gaps: choose insufficient_context when essential, never needs_explanation merely because Argus omitted them.",
+        "criteria": {
+          "matches": "The name accurately conveys the primary behaviour or return value in its class context. It need not list every implementation detail or guard.",
+          "too_vague": "The name is compatible with the behaviour but fails to communicate its specific purpose, even with its class context. No concrete contradiction is present.",
+          "misleading": "The implementation materially contradicts the behaviour, return value, or side-effect expectations conveyed by the name.",
+          "insufficient_context": "The supplied source does not establish enough of the behaviour or naming contract to judge, for example an unresolved external implementation or ambiguous override contract.",
+          "needs_explanation": "Visible code relies on a specific non-obvious precondition or intentional exception to the naming contract that the supplied local documentation and inherited contract do not explain. The name can remain appropriate with a short contract comment. Identify this only from visible evidence, not missing dependencies."
+        },
+        "context": "class",
+        "contextFiles": [],
+        "include": [
+          "**"
+        ],
+        "hasComments": false,
+        "flag": [
+          "misleading",
+          "too_vague",
+          "needs_explanation"
+        ],
+        "minConfidence": 0,
+        "reviewQueues": {
+          "insufficient_context": "context",
+          "needs_explanation": "documentation"
+        }
+      }
+    ],
+    "classes": [],
+    "files": [],
+    "tests": [],
+    "resources": [],
+    "translations": [],
+    "changes": []
+  }
+}
+

@@ -25,7 +25,7 @@ const KEY_DELAY_MS = 25;
 const POLL_INTERVAL_MS = 5;
 const PROMPT_TIMEOUT_MS = 20_000;
 const SEAT = { cols: 1000, rows: 50 };
-const COMPLAINT = "! ";
+const COMPLAINT = /^[!~] /;
 const COLOUR = new RegExp(`${String.fromCharCode(27)}\\[[0-9;?]*[A-Za-z]`, "g");
 const FRAMED = /^[│◇●▲■◆└] {2}/;
 const FRAME_ONLY = /^[│└\s]*$/;
@@ -82,7 +82,7 @@ async function visit(args: string[], moves: Move[]): Promise<string[]> {
   const screen = () => Bun.stripANSI(raw);
   try {
     for (const [wait, ...keys] of moves) {
-      const mark = wait.startsWith(COMPLAINT) ? wait.slice(COMPLAINT.length) : `◆  ${wait}`;
+      const mark = COMPLAINT.test(wait) ? wait.replace(COMPLAINT, "") : `◆  ${wait}`;
       const deadline = Date.now() + PROMPT_TIMEOUT_MS;
       while (!screen().slice(from).includes(mark)) {
         if (Date.now() > deadline || child.exitCode !== null)

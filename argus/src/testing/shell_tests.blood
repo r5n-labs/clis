@@ -19,8 +19,9 @@ priv fn runs_line(line: str) -> ShellStep {
     runs(words)
 }
 
-/// Runs `argus <words>` at a terminal. Each of `moves` is the question a person waits for, or `! ` and
-/// a complaint, and then the keys that they press.
+/// Runs `argus <words>` at a terminal. Each of `moves` is what a person waits for and then the keys
+/// that they press. They wait for a question, for `! ` and a complaint after which the question is asked
+/// anew, or for `~ ` and one that clikit shows within the question.
 priv fn visits(words: [str], moves: [Vec<str>]) -> ShellStep {
     let told = std.buf.new<std.json.Value>()
     for move_ in moves { told.push(texts_json(move_)) }
@@ -219,10 +220,15 @@ priv fn with_named_causes(text: str) -> str {
 priv fn shell_visit(root: str, args: [str], text: str) -> Vec<str> needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Stdio } fails { clikit.Fault, std.sys.IoError } {
     let moves: Vec<clikit.Move> = []
     let asked = ""
+    let left = false
     let .List { items } = course_value(text)? else { fail clikit.fault("Error", "Not moves: $text", "") }
     for i in 0..items.len() {
         let parts = course_texts(items[i])
         let keys = joined(parts[1..], "")
+        if parts[0].starts_with("~ ") {
+            moves.push(clikit.typed("! ${parts[0][2..]}", keys))
+            continue
+        }
         if parts[0].starts_with("! ") {
             let again = if keys.is_empty() { "" } else { asked.clone() }
             if again.is_empty() { moves.push(clikit.typed("✓ $asked", "")) }
@@ -231,8 +237,9 @@ priv fn shell_visit(root: str, args: [str], text: str) -> Vec<str> needs { std.s
             asked = again
             continue
         }
-        if !asked.is_empty() { moves.push(clikit.typed("✓ $asked", "")) }
+        if !asked.is_empty() { moves.push(clikit.typed(if left { "✗ $asked" } else { "✓ $asked" }, "")) }
         asked = parts[0].clone()
+        left = keys.ends_with(clikit.ESCAPE)
         moves.push(clikit.typed("? $asked", keys))
     }
     let argv: Vec<str> = [built_argus()?]
@@ -283,6 +290,7 @@ priv fn transcript_of(screen: str) -> str {
                     next.rows.push(choice_line(line))
                 }
             }
+            if question.is_text && row.starts_with("! ") && !question.rows.contains(row) { next.rows.push(row) }
             open = .Some(next)
             continue
         }
@@ -312,10 +320,12 @@ priv fn joined_words(text: str) -> str {
     joined(words, " ")
 }
 
-/// The row of a choice or of a typed text: the hint of a choice only under the pointer
+/// The row of a choice or of a typed text, a placeholder without its brackets: the hint of a choice only under the pointer
 /// or beside a tick, in brackets.
 priv fn choice_line(row: str) -> str {
-    if js_trimmed(row) == "›" { return "›" }
+    let typed = js_trimmed(row)
+    if typed == "›" { return "›" }
+    if typed.starts_with("› (") && typed.ends_with(")") { return "› ${typed[5..typed.len() - 1]}" }
     let here = js_trimmed(row).starts_with("› ")
     let label = js_trimmed(row.replace("› ", "  "))
     let gap: u64 = label.find("  ") ?? label.len()
