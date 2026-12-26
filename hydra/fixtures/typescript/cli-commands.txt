@@ -1,0 +1,520 @@
+=== cli-commands
+$ hydra bogus
+exit 2
+err:
+Unknown command: bogus
+Did you mean "logs"? Run "hydra --help" for usage.
+$ hydra statsu
+exit 2
+err:
+Unknown command: statsu
+Did you mean "status"? Run "hydra --help" for usage.
+$ hydra stat
+exit 2
+err:
+Unknown command: stat
+Did you mean "status", "start" or "stop"? Run "hydra --help" for usage.
+$ hydra profile list
+exit 2
+err:
+"hydra profile list" was removed
+Run "hydra profile" instead.
+$ hydra profile list --json
+exit 2
+out:
+{
+  "error": {
+    "_tag": "RetiredCommand",
+    "message": "\"hydra profile list\" was removed",
+    "hint": "Run \"hydra profile\" instead.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+"hydra profile list" was removed
+Run "hydra profile" instead.
+$ hydra profile default main
+exit 2
+err:
+"hydra profile default" was removed
+Run "hydra profile <name> --default" instead.
+$ hydra profile default
+exit 2
+err:
+"hydra profile default" was removed
+Run "hydra profile <name> --default" instead.
+$ hydra profile remove main
+exit 2
+err:
+"hydra profile remove" was removed
+Run "hydra profile <name> --remove" instead.
+$ hydra profile remove --yes main
+exit 2
+err:
+"hydra profile remove" was removed
+Run "hydra profile <name> --remove" instead.
+$ hydra profile --json list
+exit 2
+out:
+{
+  "error": {
+    "_tag": "RetiredCommand",
+    "message": "\"hydra profile list\" was removed",
+    "hint": "Run \"hydra profile\" instead.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+"hydra profile list" was removed
+Run "hydra profile" instead.
+$ hydra service status
+exit 2
+err:
+"hydra service status" was removed
+Run "hydra service" instead.
+$ hydra service print
+exit 2
+err:
+"hydra service print" was removed
+Run "hydra service install --dry-run" instead.
+$ hydra service statu
+exit 2
+err:
+Unknown command: statu
+Run "hydra service --help" for usage.
+$ hydra service bogus
+exit 2
+err:
+Unknown command: bogus
+Run "hydra service --help" for usage.
+$ hydra service instal
+exit 2
+err:
+Unknown command: instal
+Did you mean "install"? Run "hydra service --help" for usage.
+$ hydra service install extra
+exit 2
+err:
+Unexpected argument: extra
+Run "hydra service install --help" for usage.
+$ hydra service install --daemon
+exit 2
+err:
+--daemon needs --dry-run
+Run "hydra service install --help" for usage.
+$ hydra service install --dry-run --yes
+exit 2
+err:
+Pass either --dry-run or --yes, not both
+$ hydra service --dry-run
+exit 2
+err:
+Unknown option: --dry-run
+Run "hydra service --help" for usage.
+$ hydra service uninstall --dry-run --yes
+exit 2
+err:
+Pass either --dry-run or --yes, not both
+$ hydra service --json bogus
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown command: bogus",
+    "hint": "Run \"hydra service --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+Unknown command: bogus
+Run "hydra service --help" for usage.
+$ hydra service -- install
+exit 2
+err:
+Unexpected argument: install
+Run "hydra service --help" for usage.
+$ hydra service --json install --daemon
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "--daemon needs --dry-run",
+    "hint": "Run \"hydra service install --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+--daemon needs --dry-run
+Run "hydra service install --help" for usage.
+$ hydra create
+exit 2
+err:
+"hydra create" was removed
+Run "hydra start --create" instead.
+$ hydra create --json
+exit 2
+out:
+{
+  "error": {
+    "_tag": "RetiredCommand",
+    "message": "\"hydra create\" was removed",
+    "hint": "Run \"hydra start --create\" instead.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+"hydra create" was removed
+Run "hydra start --create" instead.
+$ hydra reconcile
+exit 2
+err:
+"hydra reconcile" was removed
+Run "hydra cleanup --registrations" instead.
+$ hydra reconcile --json
+exit 2
+out:
+{
+  "error": {
+    "_tag": "RetiredCommand",
+    "message": "\"hydra reconcile\" was removed",
+    "hint": "Run \"hydra cleanup --registrations\" instead.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+"hydra reconcile" was removed
+Run "hydra cleanup --registrations" instead.
+$ hydra reconcile --help
+exit 2
+err:
+"hydra reconcile" was removed
+Run "hydra cleanup --registrations" instead.
+$ hydra help create
+exit 2
+err:
+"hydra create" was removed
+Run "hydra start --create" instead.
+$ hydra help create --json
+exit 2
+out:
+{
+  "error": {
+    "_tag": "RetiredCommand",
+    "message": "\"hydra create\" was removed",
+    "hint": "Run \"hydra start --create\" instead.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+"hydra create" was removed
+Run "hydra start --create" instead.
+$ hydra help bogus
+exit 2
+err:
+Unknown command: bogus
+Did you mean "logs"? Run "hydra --help" for usage.
+$ hydra help statsu
+exit 2
+err:
+Unknown command: statsu
+Did you mean "status"? Run "hydra --help" for usage.
+$ hydra help service bogus
+exit 2
+err:
+Unknown command: bogus
+Run "hydra service --help" for usage.
+$ hydra help service install extra
+exit 0
+out:
+hydra service install
+Install the supervisor as a service of your own account, so runners come back after a reboot
+Usage:
+hydra service install [options]
+Options:
+-n, --dry-run List what would change, change nothing
+-y, --yes Go ahead without a confirmation prompt
+--daemon With --dry-run, print a macOS LaunchDaemon that starts at boot, for you to install as root
+-j, --json Write one JSON document to stdout
+Examples:
+hydra service install --dry-run
+hydra service install --yes
+hydra service install --dry-run --daemon > org.r5nlabs.hydra.plist
+Exit codes:
+0 success
+1 failure
+2 usage error
+$ hydra help service install
+exit 0
+out:
+hydra service install
+Install the supervisor as a service of your own account, so runners come back after a reboot
+Usage:
+hydra service install [options]
+Options:
+-n, --dry-run List what would change, change nothing
+-y, --yes Go ahead without a confirmation prompt
+--daemon With --dry-run, print a macOS LaunchDaemon that starts at boot, for you to install as root
+-j, --json Write one JSON document to stdout
+Examples:
+hydra service install --dry-run
+hydra service install --yes
+hydra service install --dry-run --daemon > org.r5nlabs.hydra.plist
+Exit codes:
+0 success
+1 failure
+2 usage error
+$ hydra help --all service
+exit 0
+out:
+hydra service
+Show whether the supervisor service is installed and runs, and which wanted runners are down
+Usage:
+hydra service <command> [options]
+hydra service [options]
+More commands:
+install Install the supervisor as a service of your own account, so runners come back after a reboot
+uninstall Remove the supervisor service; runners that are running keep running
+Options:
+-j, --json Write one JSON document to stdout
+Examples:
+hydra service
+hydra service --json
+hydra service install --dry-run
+Exit codes:
+0 success
+1 failure
+2 usage error
+$ hydra help --all=false service
+exit 0
+out:
+hydra service
+Show whether the supervisor service is installed and runs, and which wanted runners are down
+Usage:
+hydra service <command> [options]
+hydra service [options]
+More commands:
+install Install the supervisor as a service of your own account, so runners come back after a reboot
+uninstall Remove the supervisor service; runners that are running keep running
+Options:
+-j, --json Write one JSON document to stdout
+Examples:
+hydra service
+hydra service --json
+hydra service install --dry-run
+Exit codes:
+0 success
+1 failure
+2 usage error
+$ hydra help --no-all
+exit 0
+out:
+HYDRA v<version>
+Run a fleet of self-hosted CI runners on this machine. --home <absolute path> (or HYDRA_HOME) selects the state directory, ~/.hydra by default.
+Suggested:
+hydra start --create profile main has 0 of 1 runners
+Usage:
+hydra [command] [options]
+Commands:
+init Set up a runner profile
+start Start runners in the background; --create registers the profile's runners first. Exits 1 when any runner could not start
+stop Stop runners at once, without waiting for a running job, and wait for their processes to exit
+status Show status across profiles
+logs Show recent runner logs
+More commands:
+update Update runner binaries and job hooks; restarts idle running runners, skips busy ones
+remove Stop, deregister and delete runners; removing every runner of a profile needs --yes or a prompt
+cleanup Remove logs, workspaces and old runner versions; --registrations deletes stale GitHub registrations
+profile List the profiles, show one, make one the default or remove one
+service Show whether the supervisor service is installed and runs, and which wanted runners are down
+alerts Show where Hydra sends alerts, set a sink, or send a test alert
+doctor Check the home, credentials and alert sinks, and each runner's DNS and job hooks; exits 1 when a check fails
+Options:
+-h, --help Show help
+-i, --interactive Open interactive mode
+-v, --version Show version
+-j, --json Write one JSON document to stdout
+Exit codes:
+0 success
+1 failure
+2 usage error
+Run hydra <command> --help for command details.
+Run hydra help --all to also list 1 internal command.
+$ hydra help --bogus
+exit 2
+err:
+Unknown option: --bogus
+Run "hydra help [command]" for usage.
+$ hydra help --json=false
+exit 0
+out:
+HYDRA v<version>
+Run a fleet of self-hosted CI runners on this machine. --home <absolute path> (or HYDRA_HOME) selects the state directory, ~/.hydra by default.
+Suggested:
+hydra start --create profile main has 0 of 1 runners
+Usage:
+hydra [command] [options]
+Commands:
+init Set up a runner profile
+start Start runners in the background; --create registers the profile's runners first. Exits 1 when any runner could not start
+stop Stop runners at once, without waiting for a running job, and wait for their processes to exit
+status Show status across profiles
+logs Show recent runner logs
+More commands:
+update Update runner binaries and job hooks; restarts idle running runners, skips busy ones
+remove Stop, deregister and delete runners; removing every runner of a profile needs --yes or a prompt
+cleanup Remove logs, workspaces and old runner versions; --registrations deletes stale GitHub registrations
+profile List the profiles, show one, make one the default or remove one
+service Show whether the supervisor service is installed and runs, and which wanted runners are down
+alerts Show where Hydra sends alerts, set a sink, or send a test alert
+doctor Check the home, credentials and alert sinks, and each runner's DNS and job hooks; exits 1 when a check fails
+Options:
+-h, --help Show help
+-i, --interactive Open interactive mode
+-v, --version Show version
+-j, --json Write one JSON document to stdout
+Exit codes:
+0 success
+1 failure
+2 usage error
+Run hydra <command> --help for command details.
+Run hydra help --all to also list 1 internal command.
+$ hydra help -h
+exit 0
+out:
+HYDRA v<version>
+Run a fleet of self-hosted CI runners on this machine. --home <absolute path> (or HYDRA_HOME) selects the state directory, ~/.hydra by default.
+Suggested:
+hydra start --create profile main has 0 of 1 runners
+Usage:
+hydra [command] [options]
+Commands:
+init Set up a runner profile
+start Start runners in the background; --create registers the profile's runners first. Exits 1 when any runner could not start
+stop Stop runners at once, without waiting for a running job, and wait for their processes to exit
+status Show status across profiles
+logs Show recent runner logs
+More commands:
+update Update runner binaries and job hooks; restarts idle running runners, skips busy ones
+remove Stop, deregister and delete runners; removing every runner of a profile needs --yes or a prompt
+cleanup Remove logs, workspaces and old runner versions; --registrations deletes stale GitHub registrations
+profile List the profiles, show one, make one the default or remove one
+service Show whether the supervisor service is installed and runs, and which wanted runners are down
+alerts Show where Hydra sends alerts, set a sink, or send a test alert
+doctor Check the home, credentials and alert sinks, and each runner's DNS and job hooks; exits 1 when a check fails
+Options:
+-h, --help Show help
+-i, --interactive Open interactive mode
+-v, --version Show version
+-j, --json Write one JSON document to stdout
+Exit codes:
+0 success
+1 failure
+2 usage error
+Run hydra <command> --help for command details.
+Run hydra help --all to also list 1 internal command.
+$ hydra help help
+exit 2
+err:
+Unknown command: help
+Run "hydra --help" for usage.
+$ hydra help help --json
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown command: help",
+    "hint": "Run \"hydra --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+Unknown command: help
+Run "hydra --help" for usage.
+$ hydra help -- status
+exit 0
+out:
+hydra status
+Show status across profiles
+Usage:
+hydra status [options]
+Options:
+-g, --github Compare with the runners registered on GitHub
+-j, --json Write one JSON document to stdout
+Examples:
+hydra status
+hydra status --github --json
+Exit codes:
+0 success
+1 failure
+2 usage error
+$ hydra alerts set
+exit 2
+err:
+"hydra alerts set" was removed
+Run "hydra alerts <discord|command>" instead.
+$ hydra alerts set discord
+exit 2
+err:
+"hydra alerts set" was removed
+Run "hydra alerts <discord|command>" instead.
+$ hydra alerts test
+exit 2
+err:
+"hydra alerts test" was removed
+Run "hydra alerts --test" instead.
+$ hydra alerts test --json
+exit 2
+out:
+{
+  "error": {
+    "_tag": "RetiredCommand",
+    "message": "\"hydra alerts test\" was removed",
+    "hint": "Run \"hydra alerts --test\" instead.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+"hydra alerts test" was removed
+Run "hydra alerts --test" instead.
+$ hydra service install --home relative --json
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "--home must be an absolute path: relative",
+    "hint": "Pass --home <absolute path> or set HYDRA_HOME",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+--home must be an absolute path: relative
+Pass --home <absolute path> or set HYDRA_HOME
+$ hydra STATUS
+exit 2
+err:
+Unknown command: STATUS
+Run "hydra --help" for usage.

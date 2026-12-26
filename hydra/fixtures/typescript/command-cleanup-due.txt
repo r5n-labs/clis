@@ -1,0 +1,37 @@
+=== command-cleanup-due
+$ hydra start
+exit 0
+out:
+▶ r-1
+Started 1 runner(s).
+Auto cleanup freed 42 B
+r-1 running | r-1 up
+$ hydra start
+exit 0
+out:
+● r-1 already running
+Started 0 runner(s).
+r-1 running | r-1 up
+$ hydra start
+exit 0
+out:
+● r-1 already running
+Started 0 runner(s).
+r-1 running | r-1 up
+$ hydra start --json
+exit 0
+out:
+{
+  "failed": [],
+  "profile": "main",
+  "running": [
+    "r-1"
+  ],
+  "started": []
+}
+
+err:
+● r-1 already running
+Started 0 runner(s).
+Auto cleanup freed 42 B
+r-1 running | r-1 up

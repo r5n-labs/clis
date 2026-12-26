@@ -1,0 +1,79 @@
+namespace hydra
+
+/// A profile `key` keeping its runners in `directory`.
+priv fn rule_profile(key: str, directory: str) -> Profile {
+    Profile { key: key.clone(), url: "u", prefix: key.clone(), directory: directory.clone(), os: "osx", labels: .None, runner_group: .None, count: .None, job_hooks: .None, raw: jempty() }
+}
+
+/// A config of the home `/srv/h` holding `profiles` and `default_profile`.
+priv fn rule_config(profiles: Vec<Profile>, default_profile: Option<str>) -> Config {
+    Config { home: "/srv/h", path: "/srv/h/config.json", doc: jempty(), profiles: profiles.clone(), default_profile: default_profile.clone() }
+}
+
+/// The failure `f` gives, or an empty fault.
+priv fn rule_fault(r: Result<Profile, clikit.Fault>) -> clikit.Fault {
+    match r {
+        .Ok(_) => clikit.Fault { tag: "", message: "" },
+        .Err(f) => f.clone(),
+    }
+}
+
+test "config: a runner name prefix starts with a letter or digit" {
+    assert runner_prefix_problem("web-1.a_b").is_none()
+    assert runner_prefix_problem("9lives").is_none()
+    assert runner_prefix_problem("").is_some()
+    assert runner_prefix_problem("-web").is_some()
+    assert runner_prefix_problem("web/1").is_some()
+    assert runner_prefix_problem("wéb").is_some()
+    let .Err(f) = (try parse_runner_prefix("a b")) else { assert false; return }
+    assert f.code == 2
+    assert f.message == "Runner name prefix must start with a letter or digit and use only letters, digits, '.', '_' and '-'"
+    assert f.hint == "Got \"a b\""
+}
+
+test "config: a runner count is a positive safe integer, read as Number reads it" {
+    assert parse_runner_count("3")? == 3
+    assert parse_runner_count(" 4 ")? == 4
+    assert parse_runner_count("2.0")? == 2
+    assert parse_runner_count("1e1")? == 10
+    assert parse_runner_count("0x10")? == 16
+    assert parse_runner_count("+5")? == 5
+    for bad in ["0", "", "1.5", "-1", "abc", "1e", "Infinity", "9007199254740992", "0x", "1_000"] {
+        assert runner_count_problem(bad) == .Some("Runner count must be a positive safe integer")
+    }
+    let .Err(f) = (try parse_runner_count("0")) else { assert false; return }
+    assert f.code == 2
+    assert f.tag == "UsageError"
+}
+
+test "config: a profile resolves from its name, then defaultProfile, then default" {
+    let profiles: Vec<Profile> = [rule_profile("default", "/r/d"), rule_profile("web", "/r/w")]
+    assert resolve_profile(rule_config(profiles, .None), .None)?.key == "default"
+    assert resolve_profile(rule_config(profiles, .Some("web")), .None)?.key == "web"
+    assert resolve_profile(rule_config(profiles, .Some("web")), .Some("default"))?.key == "default"
+    let missing = rule_fault(try resolve_profile(rule_config(profiles, .None), .Some("ci")))
+    assert missing.message == "Profile \"ci\" not found"
+    assert missing.hint == "Known profiles: default, web"
+    let none = rule_fault(try resolve_profile(rule_config([], .None), .None))
+    assert none.message == "No profiles configured"
+    assert none.hint == "Run hydra init to set up a profile"
+}
+
+test "config: runner ids resolve to every runner, or to the named ones once each" {
+    assert resolve_runner_ids([], ["a", "b"])? == ["a", "b"]
+    assert resolve_runner_ids(["b", "a", "b"], ["a", "b"])? == ["b", "a"]
+    let .Err(f) = (try resolve_runner_ids(["c"], ["a", "b"])) else { assert false; return }
+    assert f.message == "Runner \"c\" not found"
+    assert f.hint == "Known runners: a, b"
+}
+
+test "config: a record outside its profile's directory is a moved runner" {
+    let p = rule_profile("web", "/srv/runners")
+    let record = RunnerRecord { id: "web-1", profile: "web", directory: "/srv/runners/./web-1/", name: .None, url: .None, created_at: .None, agent_id: .None, desired: .None, raw: jempty() }
+    assert (try assert_recorded_directory(p, record)) is .Ok(_)
+    let moved = RunnerRecord { id: "web-1", profile: "web", directory: "/old/web-1", name: .None, url: .None, created_at: .None, agent_id: .None, desired: .None, raw: jempty() }
+    let .Err(f) = (try assert_recorded_directory(p, moved)) else { assert false; return }
+    assert f.tag == "RunnerDirectoryMoved"
+    assert f.message == "Runner web-1 is recorded in /old/web-1, but profile \"web\" keeps its runners in /srv/runners"
+    assert f.hint == "Restore the profile's directory in config.json, or move the runner directory to /srv/runners/web-1"
+}

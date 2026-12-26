@@ -59,13 +59,18 @@ const BLOOD_RUNNERS = ["macos-15", "ubuntu-24.04", "ubuntu-24.04-arm"];
 const BLOOD_COMMANDS = [
   "sh clikit/scripts/test.sh",
   "sh atlas/scripts/test.sh",
+  "sh hydra/scripts/test.sh",
   "sh sisyphus/scripts/test.sh",
   "sh atlas/scripts/launcher-test.sh",
   "sh sisyphus/scripts/launcher-test.sh",
+  "sh hydra/scripts/launcher-test.sh",
   "sh atlas/scripts/build-release.sh",
   "sh sisyphus/scripts/build-release.sh",
+  "sh hydra/scripts/build-release.sh",
+  "sh hydra/scripts/upgrade-test.sh",
   "sh atlas/scripts/pack.sh --binaries",
   "sh sisyphus/scripts/pack.sh --binaries",
+  "sh hydra/scripts/pack.sh --binaries",
 ];
 const bloodJob = ciJobs.blood;
 const bloodSteps = bloodJob?.steps ?? [];

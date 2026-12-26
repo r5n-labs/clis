@@ -18,11 +18,11 @@ clikit/                    shared library: the CLI shell every Blood CLI uses
     prompt/                questions at a terminal: confirm, text, select and multiselect, and the Console service they talk through
     platform/              the Sys service: working directory, euid, file owner, fchmod
     testing/               harness helpers for in-process, spawned-binary and pseudo-terminal tests, and the check that the tables match the parser
-<cli>/                     one directory per CLI: atlas/, sisyphus/, ...
+<cli>/                     one directory per CLI: atlas/, sisyphus/, hydra/
   package.blood            Package { name, version, entry: "<cli>.main", src: "src", deps: [clikit with allow_ffi] }
   AGENTS.md  README.md
   docs/  npm/  scripts/    release notes, npm packages and launcher, build/test/pack scripts
-  fixtures/                files that tests read, such as recorded output (sisyphus only)
+  fixtures/                files that tests read, such as recorded output (sisyphus and hydra)
   src/
     main.blood             <cli>.main: provides the live services and calls exec
     cli/                   argument spec, help, routing (exec and dispatch), suggestions
@@ -43,7 +43,7 @@ The folders named above exist from their first file: atlas's `services/` and `pl
 
 ```blood
 Workspace {
-    members: ["clikit", "atlas", "sisyphus"]
+    members: ["clikit", "atlas", "sisyphus", "hydra"]
     toolchain: "0.0.23"
 }
 ```

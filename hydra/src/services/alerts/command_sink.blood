@@ -1,0 +1,73 @@
+namespace hydra
+
+/// The whole `PATH` of an alert command: it does not depend on who started Hydra.
+pub const COMMAND_PATH: str = "/usr/bin:/bin:/usr/sbin:/sbin"
+pub const COMMAND_TIMEOUT_S: u64 = 30
+/// How long Hydra still listens once the command has ended, to a process that it left behind.
+priv const DRAIN_GRACE_NS: u64 = 1_000_000_000
+priv const MAX_COMMAND_STDERR: u64 = 200
+
+priv fn describe_command(argv: [str]) -> str {
+    let rest = argv.len - 1
+    if rest == 0 { return "command ${argv[0]}" }
+    "command ${argv[0]} with $rest ${if rest == 1 { "argument" } else { "arguments" }}"
+}
+
+/// Runs `argv` without a shell, for at most `limit_s` seconds, and gives it `text` on its standard
+/// input.
+priv fn send_to_command(argv: [str], text: str, limit_s: u64) -> Delivery needs { std.sys.Env, std.sys.Process, std.sys.Clock, Child } {
+    let program = argv[0].clone()
+    let cmd = std.sys.command(program)
+    cmd.args = argv[1..].to_vec()
+    cmd.env = .Some(["HOME=${child_var("HOME") ?? "/"}", "PATH=$COMMAND_PATH"])
+    let options = std.sys.SpawnOptions { stdin: .Pipe, stdout: .Null, stderr: .Capture, own_group: false, reset_sigpipe: true }
+    let child: std.sys.IoChild = std.sys.spawn_io(cmd, options) catch {
+        std.sys.IoError { kind, .. } => return command_failure("Cannot start $program (${errno_name(kind)})"),
+    }
+    child.write_all(std.bytes.of_str(text)) ?? ()
+    std.sys.IoChild.close_stdin(mut child)
+    let ended: Option<std.sys.Exit> = child.wait_within(limit_s * NS_PER_S) ?? .None
+    let said = if ended is .Some(.Code { code }) && code != 0 { last_words(mut child) } else { "" }
+    std.sys.IoChild.abort(move child)
+    match ended {
+        .Some(.Code { code: 0 }) => .Delivered { exit_code: .Some(0), message_id: .None, status: .None },
+        .Some(.Code { code }) => command_failure("$program exited with $code${if said.is_empty() { "" } else { ": $said" }}"),
+        .Some(.Signal { number }) => command_failure("$program was stopped by ${signal_name(number)} after at most $limit_s s"),
+        _ => command_failure("$program was stopped by SIGKILL after at most $limit_s s"),
+    }
+}
+
+priv fn command_failure(detail: str) -> Delivery {
+    .Failed { detail: detail.clone(), retry_after_ms: 0, status: .None }
+}
+
+/// What the ended `child` wrote on its standard error, in one line. A process it left behind may
+/// still hold the stream open, so this waits a moment only.
+priv fn last_words(mut child: std.sys.IoChild) -> str needs { std.sys.Clock } {
+    let heard = std.bytes.Bytes.new()
+    let deadline = std.sys.Clock.now() + DRAIN_GRACE_NS
+    loop {
+        let left = std.u64.saturating_sub(deadline, std.sys.Clock.now())
+        let got: u64 = child.read_stderr_within(mut heard, left) ?? 0
+        if got == 0 || left == 0 { break }
+    }
+    utf16_prefix(single_spaced(std.text.from_utf8_lossy(heard.view_of())), MAX_COMMAND_STDERR)
+}
+
+/// The name of the signal `number`, where it is one that commonly ends a program.
+priv fn signal_name(number: u8) -> str {
+    match number {
+        1 => "SIGHUP",
+        2 => "SIGINT",
+        3 => "SIGQUIT",
+        4 => "SIGILL",
+        6 => "SIGABRT",
+        8 => "SIGFPE",
+        9 => "SIGKILL",
+        11 => "SIGSEGV",
+        13 => "SIGPIPE",
+        14 => "SIGALRM",
+        15 => "SIGTERM",
+        _ => "signal $number",
+    }
+}

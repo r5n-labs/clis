@@ -1,0 +1,165 @@
+namespace hydra
+
+/// A supervisor that runs as a process of its own, as the installed service starts it.
+priv struct RunningSupervisor {
+    pid: u64
+    log: str
+}
+
+/// Runs the Hydra `$0` as the supervisor of the home `$1` with the log `$2`; its pid is in `$2.pid`
+/// from the start, and its exit code in `$2.code` once it has ended.
+priv const RUN_SUPERVISOR: str = r#"/bin/sh -c 'echo $$ > "$2.new"; /bin/mv "$2.new" "$2.pid"; exec "$0" supervise --home "$1" > "$2" 2>&1' "$0" "$1" "$2"
+echo $? > "$2.new"; /bin/mv "$2.new" "$2.code""#
+
+/// Starts the built `hydra supervise --home <home>` for the site `root` and waits for its pid file.
+priv fn spawn_supervisor(root: str) -> RunningSupervisor needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Clock } fails { clikit.Fault, std.sys.IoError } {
+    let log = std.path.join(root, "supervisor.log")
+    let pid_path = supervisor_pid_path(std.path.join(root, ".hydra"))
+    std.sys.Fs.remove("$log.pid") ?? ()
+    std.sys.Fs.remove("$log.code") ?? ()
+    let words: Vec<str> = ["/usr/bin/env", "-i"]
+    for v in site_vars(root) {
+        words.push(v.clone())
+    }
+    words.append_cloned(["/bin/sh", "-c", RUN_SUPERVISOR, hydra_bin()?, std.path.join(root, ".hydra"), log.clone()])
+    spawn_background(root, words)?
+    let _ = appears("$log.pid") && appears(pid_path)
+    RunningSupervisor { pid: std.num.parse_u64(js_trim(text_at("$log.pid"))) ?? 0, log }
+}
+
+priv fn hydra_bin() -> str needs { std.sys.Env } fails { clikit.Fault } {
+    let .Some(bin) = std.sys.Env.var("HYDRA_BIN") else { fail clikit.fault("Error", "HYDRA_BIN is not set", "Run the tests with scripts/test.sh") }
+    bin
+}
+
+/// Sends `sig` to the supervisor, a process this test started: only while its command still names
+/// the home below `root`.
+priv fn signal_supervisor(s: RunningSupervisor, root: str, sig: i32) needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Clock, Child } fails { clikit.Fault } {
+    let .Some(process) = process_with(list_processes()?, s.pid) else { return }
+    if process.command.contains("supervise --home $root/.hydra") { std.sys.Process.kill(s.pid, sig) ?? () }
+}
+
+/// Waits until the log of `s` has the text `line`.
+priv fn has_logged(s: RunningSupervisor, line: str) -> bool needs { std.sys.Fs, std.sys.Clock } {
+    let deadline = std.sys.Clock.now() + HELPER_WAIT_NS
+    while std.sys.Clock.now() < deadline {
+        if text_at(s.log).contains(line) { return true }
+        std.sys.Clock.sleep(std.time.millis(HELPER_POLL_MS))
+    }
+    false
+}
+
+test "supervise: the service's command starts the runners, ends on SIGTERM and SIGINT, and leaves them running" {
+    provide { std.sys.Host, clikit.Sys.Live, Groups.Live } {
+        let t = std.r#test.TempDir.with_prefix("hydra-supervise")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let root = std.sys.Fs.resolve(t.path())?
+        build_supervised(root, [record_text("r-1", 1, "running")], ["r-1"])?
+        put(std.path.join(root, "api/runners"), listing_text([(1, "r-1", "online", false)]))?
+        provide { Child.Fixed(site_vars(root)) } {
+            let directory = std.path.join(root, "runners/r-1")
+            let first = spawn_supervisor(root)?
+            let started = has_logged(first, "main/r-1 was not running; started it (attempt 1)")
+            let runner: u64 = read_pid(directory) ?? 0
+            let refused = fault_of(try acquire_and_release(root))
+            signal_supervisor(first, root, SIGTERM)?
+            let ended = appears("${first.log}.code")
+            let first_log = text_at(first.log)
+            let first_left = names_in(supervisor_directory(std.path.join(root, ".hydra")))?
+            let kept = is_listed(runner)?
+
+            let second = spawn_supervisor(root)?
+            let quiet = has_logged(second, "supervising $root/.hydra every 15s; runners keep running if this stops")
+            signal_supervisor(second, root, 2)?
+            let interrupted = appears("${second.log}.code")
+            let second_log = text_at(second.log)
+            let same = read_pid(directory) == .Some(runner) && is_listed(runner)?
+            end_group(runner, root)?
+            signal_supervisor(first, root, SIGKILL)?
+            signal_supervisor(second, root, SIGKILL)?
+
+            assert started && runner > 1
+            assert refused.tag == "SupervisorRunning" && refused.message == "Another supervisor already runs for $root/.hydra (pid ${first.pid})"
+            assert ended && text_at("${first.log}.code") == "0\n"
+            assert without_times(first_log) == "supervising $root/.hydra every 15s; runners keep running if this stops\nmain/r-1 was not running; started it (attempt 1)\nstopped\n"
+            assert is_iso_time(first_log[..ISO_LENGTH])
+            assert first_left == []
+            assert kept && quiet && interrupted && same
+            assert without_times(second_log) == "supervising $root/.hydra every 15s; runners keep running if this stops\nstopped\n"
+        }
+    }
+}
+
+priv fn acquire_and_release(root: str) needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Clock, std.sys.Random, Child } fails { clikit.Fault } {
+    release_supervisor_lock(move acquire_supervisor_lock(std.path.join(root, ".hydra"))?)
+}
+
+priv fn is_iso_time(text: str) -> bool {
+    text.len() == ISO_LENGTH && text.ends_with("Z") && text.byte(10) == 'T' && text.byte(19) == '.' && is_digits(text[..4])
+}
+
+test "supervise: runners outlive a supervisor that is killed, and the next one takes over its home" {
+    provide { std.sys.Host, clikit.Sys.Live, Groups.Live } {
+        let t = std.r#test.TempDir.with_prefix("hydra-supervise")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let root = std.sys.Fs.resolve(t.path())?
+        build_supervised(root, [record_text("r-1", 1, "running")], ["r-1"])?
+        put(std.path.join(root, "api/runners"), listing_text([(1, "r-1", "online", false)]))?
+        provide { Child.Fixed(site_vars(root)) } {
+            let directory = std.path.join(root, "runners/r-1")
+            let pid_path = supervisor_pid_path(std.path.join(root, ".hydra"))
+            let first = spawn_supervisor(root)?
+            let started = has_logged(first, "started it (attempt 1)")
+            let runner: u64 = read_pid(directory) ?? 0
+            signal_supervisor(first, root, SIGKILL)?
+            let killed = appears("${first.log}.code")
+            let kept = is_listed(runner)?
+            let left = text_at(pid_path)
+            let taken = take_supervisor_lock(root)?
+            put(pid_path, left)?
+            let second = spawn_supervisor(root)?
+            let running = has_logged(second, "supervising")
+            let changed = appears_with(pid_path, left)
+            signal_supervisor(second, root, SIGTERM)?
+            let ended = appears("${second.log}.code")
+            signal_supervisor(second, root, SIGKILL)?
+            let same = read_pid(directory) == .Some(runner) && is_listed(runner)?
+            end_group(runner, root)?
+            assert started && killed && kept && left == "${first.pid}"
+            assert taken.starts_with("taken true .pid ")
+            assert running && changed && ended && same
+            assert !text_at(second.log).contains("r-1")
+        }
+    }
+}
+
+/// Whether the file at `path` gets another content than `old`.
+priv fn appears_with(path: str, old: str) -> bool needs { std.sys.Fs, std.sys.Clock } {
+    let deadline = std.sys.Clock.now() + HELPER_WAIT_NS
+    while std.sys.Clock.now() < deadline {
+        let now = text_at(path)
+        if now != old && now != "<missing>" { return true }
+        std.sys.Clock.sleep(std.time.millis(HELPER_POLL_MS))
+    }
+    false
+}
+
+test "supervise: the service's command refuses a home without profiles or with a damaged config" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("hydra-supervise")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let home = std.path.join(t.path(), ".hydra")
+        std.sys.Fs.create_dir(home)?
+        for text in ["{}", "{\"profiles\":{\"main\":{}}}"] {
+            put(std.path.join(home, "config.json"), text)?
+            let cmd = std.sys.command(hydra_bin()?)
+            for a in ["supervise", "--home", home.clone()] {
+                cmd.args.push(a.clone())
+            }
+            cmd.env = .Some(site_vars(t.path()))
+            let ran = run_command(cmd)?
+            assert ran.code == 1 && ran.stdout == "" && !ran.stderr.is_empty()
+            assert names_in(home)? == ["config.json"]
+        }
+    }
+}

@@ -1,0 +1,216 @@
+namespace hydra
+
+/// A pid no process has: the largest one a system gives is far below.
+priv const NO_PID: u64 = 2_000_000_000
+
+priv fn runner_lock_path(directory: str) -> str {
+    std.path.join(directory, RUNNER_LOCK_FILE)
+}
+
+/// Whether the lock of the runner in `directory` can be taken before the wait is over; it is given
+/// back at once.
+priv fn can_take_runner(directory: str) -> bool needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Clock, std.sys.Random, Child } fails { clikit.Fault } {
+    let lock = acquire_runner_lock("r-1", directory) catch {
+        clikit.Fault { tag, .. } if tag == RUNNER_LOCKED_TAG => return false,
+        _ => ?,
+    }
+    release_runner_lock(move lock)
+    true
+}
+
+test "lock: a runner's lock names its holder, is complete when it is seen and is gone once released" {
+    provide { std.sys.Host, Child.Live } {
+        let t = std.r#test.TempDir.with_prefix("hydra-runner-lock")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let lock = acquire_runner_lock("r-1", t.path())?
+        let words = text_at(runner_lock_path(t.path())).split("\n")
+        let listed = try names_in(t.path())
+        release_runner_lock(move lock)
+        assert listed? == [".hydra.lock"]
+        assert words.len() == 3 && words[0] == "${std.sys.Process.pid()}" && words[2] == ""
+        assert (try std.Uuid.parse(words[1])).is_ok()
+        assert names_in(t.path())? == []
+    }
+}
+
+test "lock: a runner's lock with a living holder is waited for and then fails as RunnerLocked" {
+    provide { std.sys.Host, Child.Live } {
+        let t = std.r#test.TempDir.with_prefix("hydra-runner-lock")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let held = acquire_runner_lock("r-1", t.path())?
+        let before = text_at(runner_lock_path(t.path()))
+        let refused = provide { std.sys.Clock.Test } {
+            let f = fault_of(try can_take_or_fail(t.path()))
+            (f.tag, f.message, f.hint, std.sys.Clock.Test.reading())
+        }
+        let after = text_at(runner_lock_path(t.path()))
+        release_runner_lock(move held)
+        assert refused.0 == "RunnerLocked"
+        assert refused.1 == "Another Hydra process holds the lock of runner r-1 (${runner_lock_path(t.path())})"
+        assert refused.2 == "Retry once it finishes; delete the lock file only when no Hydra command or supervisor is running"
+        assert refused.3 >= 15_000_000_000 && refused.3 < 15_200_000_000
+        assert after == before
+        assert names_in(t.path())? == []
+    }
+}
+
+priv fn can_take_or_fail(directory: str) needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Clock, std.sys.Random, Child } fails { clikit.Fault } {
+    release_runner_lock(move acquire_runner_lock("r-1", directory)?)
+}
+
+test "lock: a runner's lock whose holder is gone or unreadable is broken at once" {
+    provide { std.sys.Host, Child.Live } {
+        let t = std.r#test.TempDir.with_prefix("hydra-runner-lock")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        for content in ["$NO_PID\n$TS_OWNER\n", "", "text\n", "1\n$TS_OWNER\n", "-5\n", "0\n"] {
+            put(runner_lock_path(t.path()), content)?
+            let started = std.sys.Clock.now()
+            assert can_take_runner(t.path())?
+            assert std.sys.Clock.now() - started < 10_000_000_000
+            assert names_in(t.path())? == []
+        }
+    }
+}
+
+test "lock: a runner's lock whose holder's pid was given to a later process is broken" {
+    provide { std.sys.Host, Child.Live } {
+        let t = std.r#test.TempDir.with_prefix("hydra-runner-lock")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let path = runner_lock_path(t.path())
+        put(path, "${std.sys.Process.pid()}\n$TS_OWNER\n")?
+        age(path, 864_000)?
+        assert can_take_runner(t.path())?
+        assert names_in(t.path())? == []
+    }
+}
+
+test "lock: a release leaves a runner's lock that another process holds by then" {
+    provide { std.sys.Host, Child.Live } {
+        let t = std.r#test.TempDir.with_prefix("hydra-runner-lock")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let path = runner_lock_path(t.path())
+        let lock = acquire_runner_lock("r-1", t.path())?
+        let other = "${std.sys.Process.pid()}\n$TS_OWNER\n"
+        let replaced = try put(path, other)
+        release_runner_lock(move lock)
+        assert replaced.is_ok() && text_at(path) == other
+    }
+}
+
+test "lock: the guard of a runner's abandoned lock carries the name TypeScript gives it" {
+    provide { std.sys.Host, Child.Live } {
+        let t = std.r#test.TempDir.with_prefix("hydra-runner-lock")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let r = recording("runner-lock-guards")?
+        for content in ["$NO_PID\n$TS_OWNER\n", "", "12\nä\n"] {
+            let said = answer(mut r, std.json.encode(jstr(content)), t.path(), "runner-lock-guard", [content.clone()])?.split(" ")
+            let seen = SeenLock { content: content.clone(), inode: std.num.parse_u64(said[0])?, modified_ns: std.num.parse_i64(said[1])?, flocked: false }
+            assert said[2] == ".hydra.lock.break-${lock_key(seen)}-0"
+        }
+        close_recording(r)?
+    }
+}
+
+test "lock: a guard with a living holder keeps a runner's abandoned lock, a dead one is passed and collected" {
+    provide { std.sys.Host, Child.Live } {
+        let t = std.r#test.TempDir.with_prefix("hydra-runner-lock")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let path = runner_lock_path(t.path())
+        let abandoned = "$NO_PID\n$TS_OWNER\n"
+        put(path, abandoned)?
+        let .Some(seen) = seen_lock(path) else { fail clikit.fault("Error", "no lock", "") }
+        let guard = "$path.break-${lock_key(seen)}-0"
+        put(guard, "${std.sys.Process.pid()}\n$TS_OWNER\n")?
+        let taken = provide { std.sys.Clock.Test } { can_take_runner(t.path())? }
+        assert !taken
+        assert text_at(path) == abandoned
+        put(guard, abandoned)?
+        assert can_take_runner(t.path())?
+        assert names_in(t.path())? == []
+    }
+}
+
+test "lock: a runner's lock that was replaced after it was judged is not removed" {
+    provide { std.sys.Host, Child.Live } {
+        let t = std.r#test.TempDir.with_prefix("hydra-runner-lock")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let path = runner_lock_path(t.path())
+        put(path, "$NO_PID\n$TS_OWNER\n")?
+        let .Some(judged) = seen_lock(path) else { fail clikit.fault("Error", "no lock", "") }
+        std.sys.Fs.remove(path)?
+        let fresh = "${std.sys.Process.pid()}\n$TS_OWNER\n"
+        put(path, fresh)?
+        let judge = HolderJudge {}
+        assert remove_abandoned(path, judged, mut judge)?
+        assert text_at(path) == fresh
+    }
+}
+
+test "lock: eight takers of one runner's abandoned lock never hold it together" {
+    provide { std.sys.Host, Child.Live, std.tasks.PoolTasks } {
+        let t = std.r#test.TempDir.with_prefix("hydra-runner-lock")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        put(runner_lock_path(t.path()), "$NO_PID\n$TS_OWNER\n")?
+        let root = t.path().clone()
+        let vars = child_vars()
+        let turns = std.tasks.par_map([1u64, 2, 3, 4, 5, 6, 7, 8]) { _n => alone_in_turn(root, vars) }
+        assert turns == [true, true, true, true, true, true, true, true]
+        assert names_in(root)? == []
+    }
+}
+
+/// Takes the lock of the runner in `root` and tells whether nobody else held it at the same time: the
+/// directory `inside` exists only while one does.
+priv fn alone_in_turn(root: str, vars: Vec<str>) -> bool needs { std.sys.Fs, std.sys.Process, std.sys.Clock, std.sys.Random } {
+    provide { std.sys.Env.Fixed(std.sys.EnvMap.empty()), Child.Fixed(vars.clone()) } {
+        let taken = try acquire_runner_lock("r-1", root)
+        match move taken {
+            .Ok(lock) => {
+                let inside = std.path.join(root, "inside")
+                let alone = (try std.sys.Fs.create_dir(inside)).is_ok()
+                std.sys.Clock.sleep(std.time.millis(20))
+                let left = (try std.sys.Fs.remove_tree(inside)).is_ok()
+                release_runner_lock(move lock)
+                alone && left
+            },
+            .Err(_) => false,
+        }
+    }
+}
+
+test "lock: a TypeScript Hydra waits for the runner's lock Blood holds and takes it afterwards" {
+    provide { std.sys.Host, Child.Live } {
+        let t = std.r#test.TempDir.with_prefix("hydra-runner-lock")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let r = recording("runner-lock-turns")?
+        let lock = acquire_runner_lock("r-1", t.path())?
+        let held = try answer(mut r, "held by Blood", t.path(), "try-runner-lock", [])
+        release_runner_lock(move lock)
+        assert held? == "held"
+        assert answer(mut r, "released", t.path(), "try-runner-lock", [])? == "taken"
+        close_recording(r)?
+        assert text_at(runner_lock_path(t.path())) == "<missing>"
+    }
+}
+
+test "lock: the lock directory of a download is waited for, never broken, and removed on release" {
+    provide { std.sys.Host, Child.Live } {
+        let t = std.r#test.TempDir.with_prefix("hydra-download-lock")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let lock = acquire_download_lock(t.path(), "2.3.4")?
+        let refused = provide { std.sys.Clock.Test } {
+            let f = fault_of(try take_download_lock(t.path()))
+            (f.message, std.sys.Clock.Test.reading())
+        }
+        let listed = try names_in(t.path())
+        release_download_lock(move lock)
+        assert refused.0 == "Runner download is locked: ${t.path()}/.github-2.3.4.lock"
+        assert refused.1 >= 5_000_000_000 && refused.1 < 5_200_000_000
+        assert listed? == [".github-2.3.4.lock"]
+        assert names_in(t.path())? == []
+    }
+}
+
+priv fn take_download_lock(shared: str) needs { std.sys.Fs, std.sys.Clock } fails { clikit.Fault } {
+    release_download_lock(move acquire_download_lock(shared, "2.3.4")?)
+}

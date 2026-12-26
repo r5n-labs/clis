@@ -1,0 +1,143 @@
+namespace hydra
+
+priv const LOCAL_TARGETS: [str; 3] = ["logs", "work", "shared"]
+priv const WORK_TARGET: str = "work"
+
+/// `hydra cleanup`.
+priv fn run_cleanup(call: Call) -> Finished needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Clock, std.sys.Random, std.sys.Stdio, clikit.Sys, clikit.Console, Child } fails { clikit.Fault } {
+    let _ = require_profiles(call.config)?
+    let settings = cleanup_plan(call.config.cleanup)
+    let dry = has_flag(call, "dryRun")
+    let on_github = has_flag(call, "registrations")
+    let targets: Vec<str> = []
+    for target in LOCAL_TARGETS {
+        if has_flag(call, target) { targets.push(target.clone()) }
+    }
+    if targets.is_empty() && !on_github { targets = settings.targets.clone() }
+    let plan: Option<RegistrationPlan> = if on_github { .Some(plan_registrations(call)?) } else { .None }
+    let given: f64 = number_option(call, "days") ?? 0.0
+    let days = if given > 0.0 { given } else { settings.older_than_days }
+    if targets.contains(WORK_TARGET) && !dry {
+        let agreed = has_consent(
+            call,
+            "Delete _work contents (checkouts and caches) of stopped runners?",
+            "Clearing workspaces requires confirmation",
+            "Pass --yes to clear them, or --dry-run to preview what would be removed",
+        )?
+        if !agreed { targets.retain(|t| t != WORK_TARGET) }
+    }
+    let deletes = plan is .Some(found) && !dry && !found.stale.is_empty() && has_consent(call, "Delete ${found.stale.len()} registration(s) from GitHub?", "Deleting registrations requires confirmation", CONSENT_HINT)?
+
+    let outcomes = clean_up(call.config, targets, days, dry)?
+    if !dry && !targets.is_empty() { note_cleanup(call.place.home)? }
+    let deleted: Vec<RegistrationDeletion> = if plan is .Some(found) && deletes { delete_registrations(call, found)? } else { [] }
+
+    let members = [
+        ("dryRun", jbool(dry)),
+        ("freedBytes", jnum(freed_bytes(outcomes))),
+        ("olderThanDays", jfloat(days)),
+        ("report", report_json(outcomes)),
+        ("targets", jstrs(targets)),
+    ].to_vec()
+    let lines: Vec<str> = []
+    if targets.is_empty() == false || plan.is_none() { lines.append_cloned(outcome_lines(outcomes, dry)) }
+    if plan is .Some(found) {
+        members.push(("registrations", registrations_json(found, deleted)))
+        lines.push(registration_summary(found.stale.len(), deleted, dry))
+    }
+    let kept: Option<str> = shared_error(outcomes)
+    let fault: Option<clikit.Fault> = match kept {
+        .Some(error) => .Some(clikit.fault("SharedCleanupSkipped", "Kept every runner version: $error", "Fix the access problem and run hydra cleanup --shared again")),
+        .None => .None,
+    }
+    ending_with(finished_with(from_members(members), std.text.join(lines, "\n")), fault)
+}
+
+/// Runs the cleanup of `config` when it is turned on and due. Nothing that goes wrong with it fails
+/// the command it follows.
+priv fn clean_up_when_due(call: Call) needs { std.sys.Fs, std.sys.Process, std.sys.Clock, std.sys.Random, std.sys.Stdio } {
+    let cleaned = try {
+        let config = load_config(call.place.home)?
+        let plan = cleanup_plan(config.cleanup)
+        if !plan.auto || !is_cleanup_due(plan, wall_ms()) { return }
+        let outcomes = clean_up(config, plan.targets, plan.older_than_days, false)?
+        note_cleanup(call.place.home)?
+        outcomes
+    }
+    match cleaned {
+        .Ok(outcomes) => {
+            let freed = freed_bytes(outcomes)
+            if freed > 0 { say(call.json, "Auto cleanup freed ${format_file_size(freed)}") }
+            if shared_error(outcomes) is .Some(error) { say(call.json, "Auto cleanup kept every runner version: $error") }
+        },
+        .Err(f) => say(call.json, "Auto cleanup failed: ${f.message}"),
+    }
+}
+
+priv fn clean_up(config: Config, targets: Vec<str>, days: f64, dry: bool) -> Vec<CleanupOutcome> needs { std.sys.Fs, std.sys.Process, std.sys.Clock } fails { clikit.Fault } {
+    let directories: Vec<str> = []
+    for profile in config.profiles {
+        directories.push(profile.directory.clone())
+    }
+    perform_cleanup(CleanupRequest {
+        dry_run: dry,
+        runners: config.runners.clone(),
+        now_ms: wall_ms(),
+        older_than_days: days,
+        profile_directories: directories,
+        shared: state_paths(config.home).shared,
+        targets: targets.clone(),
+    })?
+}
+
+/// Records that the home was cleaned just now, beside the settings of the cleanup.
+priv fn note_cleanup(home: str) needs { std.sys.Fs, std.sys.Clock, std.sys.Random } fails { clikit.Fault } {
+    let doc = load_config(home)?.doc
+    let settings: std.json.Value = member(doc, "cleanup") ?? jempty()
+    set_config_key(home, "cleanup", with_key(settings, "lastRun", jstr(iso_ms(wall_ms()))))?
+}
+
+/// Why the downloads were all kept, if they were.
+priv fn shared_error(outcomes: [CleanupOutcome]) -> Option<str> {
+    for outcome in outcomes {
+        if outcome.target == "shared" { return outcome.error.clone() }
+    }
+    .None
+}
+
+priv fn report_json(outcomes: [CleanupOutcome]) -> std.json.Value {
+    let out: Vec<(str, std.json.Value)> = []
+    for outcome in outcomes {
+        let members = [("freedBytes", jnum(outcome.freed_bytes)), ("removed", jnum(outcome.removed)), ("skipped", jstrs(outcome.skipped))].to_vec()
+        if outcome.error is .Some(error) { members.push(("error", jstr(error))) }
+        out.push((outcome.target.clone(), from_members(members)))
+    }
+    from_members(out)
+}
+
+priv fn outcome_lines(outcomes: [CleanupOutcome], dry: bool) -> Vec<str> {
+    if outcomes.is_empty() { return ["Nothing to clean."] }
+    let lines: Vec<str> = []
+    for outcome in outcomes {
+        if outcome.error is .Some(error) {
+            lines.push("${outcome.target}: skipped, $error")
+            continue
+        }
+        let unit = match outcome.target {
+            "logs" => "file(s)",
+            "shared" => "version(s)",
+            _ => "item(s)",
+        }
+        let size = format_file_size(outcome.freed_bytes)
+        lines.push(if outcome.removed == 0 {
+            "${outcome.target}: nothing to do"
+        } else if dry {
+            "${outcome.target}: would remove ${outcome.removed} $unit, $size"
+        } else {
+            "${outcome.target}: removed ${outcome.removed} $unit, freed $size"
+        })
+        if !outcome.skipped.is_empty() { lines.push("  skipped running runner(s): ${std.text.join(outcome.skipped, ", ")}") }
+    }
+    lines.push("${if dry { "Would free" } else { "Freed" }} ${format_file_size(freed_bytes(outcomes))} total")
+    lines
+}

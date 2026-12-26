@@ -1,0 +1,234 @@
+namespace hydra
+
+priv const QUEUE_FILE: str = "queue.json"
+priv const QUEUE_VERSION: u64 = 2
+/// The version whose queues named runner pools, which are gone: such a queue counts as empty.
+priv const POOL_ERA_VERSION: u64 = 1
+priv const QUEUE_FILE_MODE: u32 = 0o600
+
+/// A message that waits for its sink.
+pub struct QueuedMessage {
+    pub attempts: u64 = 0
+    pub created_at: i64
+    /// What went wrong at the last attempt.
+    pub error: Option<str> = .None
+    /// Whether the sink had its messages for now, so that this one goes into a digest.
+    pub held: bool = false
+    pub id: str
+    pub items: Vec<DigestItem>
+    pub is_digest: bool = false
+    pub next_attempt_at: i64
+    pub sink: SinkName
+    pub text: str
+}
+
+/// Why a sink gets no messages, and the settings that led to it.
+pub struct SinkStop {
+    pub at: i64
+    pub detail: str
+    pub signature: str
+    pub status: u64
+}
+
+/// What `queue.json` holds. Both versions of Hydra read and write it.
+pub struct QueueState {
+    pub messages: Vec<QueuedMessage> = []
+    /// By `reason_key`, in the order they were made.
+    pub reasons: Vec<(str, ReasonEntry)> = []
+    pub stopped: Vec<(SinkName, SinkStop)> = []
+    pub windows: Vec<(SinkName, SinkWindow)> = []
+}
+
+/// The file that keeps the alerts of `home`.
+priv fn alert_queue_path(home: str) -> str {
+    std.path.join(std.path.join(home, ALERTS_SUBDIR), QUEUE_FILE)
+}
+
+/// The alerts of `home`; none when there is no file yet.
+priv fn load_queue(home: str) -> QueueState needs { std.sys.Fs } fails { clikit.Fault } {
+    let path = alert_queue_path(home)
+    let bytes: Vec<u8> = std.sys.Fs.read(path) catch {
+        std.sys.IoError { kind, path: p } => {
+            if kind is .NotFound { return QueueState {} }
+            let unread = clikit.fault(ERROR_TAG, "Cannot read the alert queue $path", "")
+            unread.causes.push(io_text(kind, p))
+            fail unread
+        },
+    }
+    let doc = parse_json(std.text.from_utf8_lossy(bytes))
+    let found: Option<QueueState> = if doc is .Some(v) { state_in(v) } else { .None }
+    let .Some(state) = found else { fail clikit.fault(ERROR_TAG, "The alert queue $path is damaged; move it aside to start an empty queue", "") }
+    state
+}
+
+/// Replaces the file that keeps the alerts of `home`; only the user can read it.
+priv fn save_queue(home: str, state: QueueState) needs { std.sys.Fs } fails { clikit.Fault } {
+    make_private_directory(std.path.join(home, ALERTS_SUBDIR))?
+    let path = alert_queue_path(home)
+    write_file_mode(path, "${std.json.encode(state_json(state))}\n", QUEUE_FILE_MODE) catch {
+        std.sys.IoError { kind, path: p } => fail file_fault("write $path", std.sys.io(kind, p)),
+    }
+}
+
+/// The queue that `v` holds, or `.None` when a part of it is missing or of another kind.
+priv fn state_in(v: std.json.Value) -> Option<QueueState> {
+    if number_at(v, "version") == .Some(POOL_ERA_VERSION.to_f64()) { return .Some(QueueState {}) }
+    let sound = number_at(v, "version") == .Some(QUEUE_VERSION.to_f64()) && is_list_at(v, "messages") && is_object_at(v, "reasons") && is_object_at(v, "stopped") && is_object_at(v, "windows")
+    if !sound { return .None }
+    let state = QueueState {}
+    for item in items_of(member(v, "messages") ?? jempty()) {
+        let .Some(message) = message_in(item) else { return .None }
+        state.messages.push(message)
+    }
+    for m in members(member(v, "reasons") ?? jempty()) {
+        let .Some(entry) = reason_entry_in(m.1) else { return .None }
+        state.reasons.push((m.0.clone(), entry))
+    }
+    for sink in SINK_NAMES {
+        if member(member(v, "stopped") ?? jempty(), sink_name(sink)) is .Some(s) {
+            let .Some(stop) = stop_in(s) else { return .None }
+            state.stopped.push((sink, stop))
+        }
+        if member(member(v, "windows") ?? jempty(), sink_name(sink)) is .Some(w) {
+            let .Some(sent) = whole_at(w, "sent") else { return .None }
+            let .Some(start) = time_at(w, "start") else { return .None }
+            state.windows.push((sink, SinkWindow { sent, start }))
+        }
+    }
+    .Some(state)
+}
+
+priv fn message_in(v: std.json.Value) -> Option<QueuedMessage> {
+    let .Some(attempts) = whole_at(v, "attempts") else { return .None }
+    let .Some(created_at) = time_at(v, "createdAt") else { return .None }
+    let .Some(id) = text_member(v, "id") else { return .None }
+    let .Some(kind) = text_member(v, "kind") else { return .None }
+    let .Some(next_attempt_at) = time_at(v, "nextAttemptAt") else { return .None }
+    let .Some(sink) = sink_named(text_member(v, "sink") ?? "") else { return .None }
+    let .Some(text) = text_member(v, "text") else { return .None }
+    let held = member(v, "held") ?? jbool(false)
+    if (kind != "alert" && kind != "digest") || held.as_bool().is_none() || !is_text_or_absent(v, "error") || !is_list_at(v, "items") { return .None }
+    let items: Vec<DigestItem> = []
+    for item in items_of(member(v, "items") ?? jempty()) {
+        let .Some(count) = whole_at(item, "count") else { return .None }
+        let .Some(reason) = reason_named(text_member(item, "reason") ?? "") else { return .None }
+        if !is_text_or_absent(item, "profile") { return .None }
+        items.push(DigestItem { count, profile: text_member(item, "profile") ?? "", reason })
+    }
+    .Some(QueuedMessage { attempts, created_at, error: text_member(v, "error"), held: held == jbool(true), id, items, is_digest: kind == "digest", next_attempt_at, sink, text })
+}
+
+priv fn reason_entry_in(v: std.json.Value) -> Option<ReasonEntry> {
+    let .Some(a) = member(v, "alert") else { return .None }
+    let .Some(reason) = reason_named(text_member(a, "reason") ?? "") else { return .None }
+    let .Some(repeats) = whole_at(v, "repeats") else { return .None }
+    let .Some(sent_at) = time_at(v, "sentAt") else { return .None }
+    let first_repeat_at = time_at(v, "firstRepeatAt")
+    let sound = is_text_or_absent(a, "detail") && is_text_or_absent(a, "profile") && is_text_or_absent(a, "runner") && (first_repeat_at.is_some() || member(v, "firstRepeatAt").is_none())
+    if !sound { return .None }
+    let alert = Alert { reason, detail: text_member(a, "detail") ?? "", profile: text_member(a, "profile") ?? "", runner: text_member(a, "runner") ?? "" }
+    .Some(ReasonEntry { alert, first_repeat_at, repeats, sent_at })
+}
+
+priv fn stop_in(v: std.json.Value) -> Option<SinkStop> {
+    let .Some(at) = time_at(v, "at") else { return .None }
+    let .Some(detail) = text_member(v, "detail") else { return .None }
+    let .Some(signature) = text_member(v, "signature") else { return .None }
+    let .Some(status) = whole_at(v, "status") else { return .None }
+    .Some(SinkStop { at, detail, signature, status })
+}
+
+priv fn state_json(state: QueueState) -> std.json.Value {
+    let messages: Vec<std.json.Value> = []
+    for m in state.messages {
+        messages.push(message_json(m))
+    }
+    let reasons: Vec<(str, std.json.Value)> = []
+    for r in state.reasons {
+        reasons.push((r.0.clone(), reason_entry_json(r.1)))
+    }
+    let stopped: Vec<(str, std.json.Value)> = []
+    for s in state.stopped {
+        stopped.push((sink_name(s.0), from_members([("at", jtime(s.1.at)), ("detail", jstr(s.1.detail)), ("signature", jstr(s.1.signature)), ("status", jnum(s.1.status))])))
+    }
+    let windows: Vec<(str, std.json.Value)> = []
+    for w in state.windows {
+        windows.push((sink_name(w.0), from_members([("sent", jnum(w.1.sent)), ("start", jtime(w.1.start))])))
+    }
+    from_members([("messages", jlist(move messages)), ("reasons", from_members(reasons)), ("stopped", from_members(stopped)), ("version", jnum(QUEUE_VERSION)), ("windows", from_members(windows))])
+}
+
+priv fn message_json(m: QueuedMessage) -> std.json.Value {
+    let items: Vec<std.json.Value> = []
+    for item in m.items {
+        let of: Vec<(str, std.json.Value)> = [("count", jnum(item.count))]
+        push_text(mut of, "profile", item.profile)
+        of.push(("reason", jstr(reason_name(item.reason))))
+        items.push(from_members(of))
+    }
+    let of: Vec<(str, std.json.Value)> = [("attempts", jnum(m.attempts)), ("createdAt", jtime(m.created_at))]
+    if m.error is .Some(error) { of.push(("error", jstr(error))) }
+    if m.held { of.push(("held", jbool(true))) }
+    of.push(("id", jstr(m.id)))
+    of.push(("items", jlist(move items)))
+    of.push(("kind", jstr(if m.is_digest { "digest" } else { "alert" })))
+    of.push(("nextAttemptAt", jtime(m.next_attempt_at)))
+    of.push(("sink", jstr(sink_name(m.sink))))
+    of.push(("text", jstr(m.text)))
+    from_members(of)
+}
+
+priv fn reason_entry_json(entry: ReasonEntry) -> std.json.Value {
+    let alert: Vec<(str, std.json.Value)> = []
+    push_text(mut alert, "detail", entry.alert.detail)
+    push_text(mut alert, "profile", entry.alert.profile)
+    alert.push(("reason", jstr(reason_name(entry.alert.reason))))
+    push_text(mut alert, "runner", entry.alert.runner)
+    let of: Vec<(str, std.json.Value)> = [("alert", from_members(alert))]
+    if entry.first_repeat_at is .Some(at) { of.push(("firstRepeatAt", jtime(at))) }
+    of.push(("repeats", jnum(entry.repeats)))
+    of.push(("sentAt", jtime(entry.sent_at)))
+    from_members(of)
+}
+
+/// Adds `value` at `key`, unless it is empty and so absent.
+priv fn push_text(mut pairs: Vec<(str, std.json.Value)>, key: str, value: str) {
+    if !value.is_empty() { pairs.push((key.clone(), jstr(value))) }
+}
+
+priv fn jtime(ms: i64) -> std.json.Value {
+    std.json.Value.from_i64(ms)
+}
+
+priv fn number_at(v: std.json.Value, key: str) -> Option<f64> {
+    let .Some(found) = member(v, key) else { return .None }
+    found.as_f64()
+}
+
+/// The time at `key`, which JavaScript may have written with a fraction of a millisecond.
+priv fn time_at(v: std.json.Value, key: str) -> Option<i64> {
+    let .Some(ms) = number_at(v, key) else { return .None }
+    .Some(std.f64.to_i64(std.f64.ceil(ms)))
+}
+
+priv fn whole_at(v: std.json.Value, key: str) -> Option<u64> {
+    let .Some(found) = member(v, key) else { return .None }
+    safe_integer(found)
+}
+
+priv fn text_member(v: std.json.Value, key: str) -> Option<str> {
+    let .Some(found) = member(v, key) else { return .None }
+    found.as_str()
+}
+
+priv fn is_text_or_absent(v: std.json.Value, key: str) -> bool {
+    if member(v, key) is .Some(found) { found.as_str().is_some() } else { true }
+}
+
+priv fn is_object_at(v: std.json.Value, key: str) -> bool {
+    if member(v, key) is .Some(found) { is_object(found) } else { false }
+}
+
+priv fn is_list_at(v: std.json.Value, key: str) -> bool {
+    if member(v, key) is .Some(found) { found is .List { .. } } else { false }
+}

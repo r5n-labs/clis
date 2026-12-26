@@ -1,0 +1,54 @@
+namespace hydra
+
+/// The definition of a service that this machine has installed for a home.
+pub struct InstalledDefinition {
+    pub label: str
+    pub path: str
+    pub state: DefinitionState
+    /// Whether root installed it by hand, as `hydra service install --dry-run --daemon` prints it.
+    pub is_daemon: bool
+}
+
+/// The definitions that are installed for the home of `place`, that of a launchd daemon among
+/// them when `daemons` has one that names this home.
+priv fn installed_definitions(target: ServiceTarget, place: Place, daemons: str) -> Vec<InstalledDefinition> needs { std.sys.Fs } {
+    let out: Vec<InstalledDefinition> = []
+    let own: Option<str> = try std.sys.Fs.read_text(target.path)
+    if own is .Some(text) {
+        out.push(InstalledDefinition { label: target.label.clone(), path: target.path.clone(), state: definition_state(definition_arguments(target.kind, text)), is_daemon: false })
+    }
+    if target.kind != .Launchd { return out }
+    let path = std.path.join(daemons, "${target.label}.plist")
+    let daemon: Option<str> = try std.sys.Fs.read_text(path)
+    if daemon is .Some(text) {
+        let arguments = definition_arguments(target.kind, text)
+        if arguments.contains(place.home) { out.push(InstalledDefinition { label: target.label.clone(), path, state: definition_state(arguments), is_daemon: true }) }
+    }
+    out
+}
+
+/// What a definition that starts `arguments` is. One without a program that can be looked for is
+/// left to whoever wrote it.
+priv fn definition_state(arguments: [str]) -> DefinitionState needs { std.sys.Fs } {
+    if arguments.is_empty() || !arguments[0].starts_with("/") { return .Current }
+    let is_former = arguments.len() > 1 && arguments[1].ends_with(FORMER_SCRIPT)
+    let programs: u64 = if is_former { 2 } else { 1 }
+    for path in arguments[..programs] {
+        if !(std.sys.Fs.exists(path) ?? true) { return .Broken }
+    }
+    if is_former { .Former } else { .Current }
+}
+
+/// What is wrong with `definition`, or `""`.
+priv fn definition_problem(definition: InstalledDefinition) -> str {
+    match definition.state {
+        .Current => "",
+        .Former => "the definition ${definition.path} is that of Hydra 2 and starts Hydra through Bun",
+        .Broken => "the definition ${definition.path} starts a program that is gone",
+    }
+}
+
+/// How a person gets a new definition in the place of `definition`.
+priv fn definition_advice(definition: InstalledDefinition) -> str {
+    if definition.is_daemon { "Run hydra service install --dry-run --daemon, and install what it prints in its place" } else { "Run hydra service install to renew it" }
+}

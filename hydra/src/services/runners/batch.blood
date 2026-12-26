@@ -1,0 +1,12 @@
+namespace hydra
+
+/// A runner that a command handles together with others.
+pub struct BatchRunner {
+    pub id: str
+    pub directory: str
+}
+
+/// Stops one runner as a worker thread does, which has no environment of its own.
+priv fn stop_beside(runner: BatchRunner, vars: Vec<str>) -> Result<StopResult, clikit.Fault> needs { std.sys.Fs, std.sys.Process, std.sys.Clock, std.sys.Random, Groups } {
+    provide { std.sys.Env.Fixed(std.sys.EnvMap.empty()), Child.Fixed(vars.clone()) } { try stop_runner(runner.id, runner.directory) }
+}

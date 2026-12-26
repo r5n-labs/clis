@@ -1,0 +1,24 @@
+namespace hydra
+
+/// The `_tag` of a TypeScript `Exit` that names none, and of any other error.
+pub const EXIT_TAG: str = "Exit"
+pub const ERROR_TAG: str = "Error"
+
+/// The name of the system error behind `kind`, as Node's `error.code` gives it.
+priv fn errno_name(kind: std.sys.IoKind) -> str {
+    match kind {
+        .NotFound => "ENOENT",
+        .Denied => "EACCES",
+        .NotDir => "ENOTDIR",
+        .IsDir => "EISDIR",
+        .Exists => "EEXIST",
+        .NotEmpty => "ENOTEMPTY",
+        .Invalid => "EINVAL",
+        _ => kind.message(),
+    }
+}
+
+/// A file system failure: `what` could not be done, because of `e`.
+priv fn file_fault(what: str, e: std.sys.IoError) -> clikit.Fault {
+    clikit.fault(ERROR_TAG, "Cannot $what: ${io_text(e.kind, e.path)}", "")
+}

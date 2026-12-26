@@ -1,0 +1,169 @@
+namespace hydra
+
+/// The profile a command uses when none is named and `defaultProfile` is not set.
+pub const DEFAULT_PROFILE: str = "default"
+/// The profile `hydra init` creates when none is named.
+pub const INIT_PROFILE: str = "main"
+pub const DIRECTORY_MOVED_TAG: str = "RunnerDirectoryMoved"
+
+priv const RUNNER_COUNT_ERROR: str = "Runner count must be a positive safe integer"
+priv const RUNNER_NAME_ERROR: str = "Runner name prefix must start with a letter or digit and use only letters, digits, '.', '_' and '-'"
+priv const HEX_RADIX: u64 = 16
+priv const OCTAL_RADIX: u64 = 8
+priv const BINARY_RADIX: u64 = 2
+priv const DECIMAL_RADIX: u64 = 10
+
+/// Why `value` cannot be a runner name prefix, or `.None` when it can: it starts with a letter
+/// or digit and holds only letters, digits, `.`, `_` and `-`.
+priv fn runner_prefix_problem(value: str) -> Option<str> {
+    if value.is_empty() || !is_alnum(value.byte(0)) { return .Some(RUNNER_NAME_ERROR) }
+    for i in 0..value.len() {
+        let b = value.byte(i)
+        if !is_alnum(b) && b != '.' && b != '_' && b != '-' { return .Some(RUNNER_NAME_ERROR) }
+    }
+    .None
+}
+
+/// `value` as a runner name prefix, or the usage failure naming it.
+priv fn parse_runner_prefix(value: str) -> str fails { clikit.Fault } {
+    if runner_prefix_problem(value) is .Some(problem) {
+        fail clikit.usage_error(problem, "Got ${std.json.encode(jstr(value))}")
+    }
+    value.clone()
+}
+
+/// The runner count `text` names, read as JavaScript's `Number` reads a string, when it is a
+/// safe integer of at least 1.
+priv fn parse_runner_count(text: str) -> u64 fails { clikit.Fault } {
+    let .Some(n) = js_number(text) else { fail clikit.usage_error(RUNNER_COUNT_ERROR, "") }
+    if n < 1.0 || n > MAX_SAFE_INTEGER.to_f64() || n.to_u64().to_f64() != n { fail clikit.usage_error(RUNNER_COUNT_ERROR, "") }
+    n.to_u64()
+}
+
+/// Why `text` cannot be a runner count, or `.None` when it can.
+priv fn runner_count_problem(text: str) -> Option<str> {
+    match (try parse_runner_count(text)) {
+        .Ok(_) => .None,
+        .Err(_) => .Some(RUNNER_COUNT_ERROR),
+    }
+}
+
+/// The finite number JavaScript's `Number(text)` gives, or `.None` for `NaN` and the infinities.
+priv fn js_number(text: str) -> Option<f64> {
+    let s = js_trim(text)
+    if s.is_empty() { return .Some(0.0) }
+    if s.len() > 2 && s.byte(0) == '0' {
+        let radix: u64 = match s.byte(1) {
+            'x' | 'X' => HEX_RADIX,
+            'o' | 'O' => OCTAL_RADIX,
+            'b' | 'B' => BINARY_RADIX,
+            _ => 0,
+        }
+        if radix != 0 { return radix_number(s[2..s.len()].clone(), radix) }
+    }
+    if !is_decimal_literal(s) { return .None }
+    let f: f64 = try { std.num.parse_f64(s)? } catch {
+        std.Malformed { .. } => return .None,
+    }
+    .Some(f)
+}
+
+/// The digits `digits` in `radix` as a number, or `.None` when one is not a digit of it.
+priv fn radix_number(digits: str, radix: u64) -> Option<f64> {
+    let n: f64 = 0.0
+    for i in 0..digits.len() {
+        let b = digits.byte(i)
+        let d: u64 = if b >= '0' && b <= '9' { (b - '0').to_u64() } else if b >= 'a' && b <= 'f' { (b - 'a').to_u64() + DECIMAL_RADIX } else if b >= 'A' && b <= 'F' { (b - 'A').to_u64() + DECIMAL_RADIX } else { radix }
+        if d >= radix { return .None }
+        n = n * radix.to_f64() + d.to_f64()
+    }
+    .Some(n)
+}
+
+/// Whether `s` is a JavaScript decimal number: an optional sign, digits with an optional
+/// fraction (or a fraction alone), and an optional exponent.
+priv fn is_decimal_literal(s: str) -> bool {
+    let at: u64 = if s.byte(0) == '+' || s.byte(0) == '-' { 1 } else { 0 }
+    let whole = digits_from(s, at)
+    at = at + whole
+    let fraction: u64 = 0
+    if at < s.len() && s.byte(at) == '.' {
+        fraction = digits_from(s, at + 1)
+        at = at + 1 + fraction
+    }
+    if whole == 0 && fraction == 0 { return false }
+    if at < s.len() && (s.byte(at) == 'e' || s.byte(at) == 'E') {
+        at = at + 1
+        if at < s.len() && (s.byte(at) == '+' || s.byte(at) == '-') { at = at + 1 }
+        let exponent = digits_from(s, at)
+        if exponent == 0 { return false }
+        at = at + exponent
+    }
+    at == s.len()
+}
+
+/// The number of ASCII digits in `s` from `at`.
+priv fn digits_from(s: str, at: u64) -> u64 {
+    let n: u64 = 0
+    loop (i: u64 = at) {
+        if i >= s.len() || s.byte(i) < '0' || s.byte(i) > '9' { break }
+        n += 1
+        continue(i + 1)
+    }
+    n
+}
+
+/// The profiles of `config`, or the failure that tells a person to run `hydra init`.
+priv fn require_profiles(config: Config) -> Vec<Profile> fails { clikit.Fault } {
+    if config.profiles.is_empty() { fail clikit.fault("NoProfiles", "No profiles configured", "Run hydra init to set up a profile") }
+    config.profiles.clone()
+}
+
+/// The profile `positional` names, else `defaultProfile`, else `default`.
+priv fn resolve_profile(config: Config, positional: Option<str>) -> Profile fails { clikit.Fault } {
+    let profiles = require_profiles(config)?
+    let name: str = positional ?? (config.default_profile ?? DEFAULT_PROFILE)
+    for p in profiles {
+        if p.key == name { return p.clone() }
+    }
+    let known: Vec<str> = []
+    for p in profiles {
+        known.push(p.key.clone())
+    }
+    fail clikit.fault("ProfileNotFound", "Profile \"$name\" not found", "Known profiles: ${std.text.join(known, ", ")}")
+}
+
+/// The runner ids `input` names among `available`, each once; every one when `input` is empty.
+priv fn resolve_runner_ids(input: [str], available: [str]) -> Vec<str> fails { clikit.Fault } {
+    let out: Vec<str> = []
+    if input.is_empty() {
+        for id in available {
+            out.push(id.clone())
+        }
+        return out
+    }
+    for id in input {
+        if !contains_str(available, id) {
+            let known: Vec<str> = []
+            for a in available {
+                known.push(a.clone())
+            }
+            fail clikit.fault("RunnerNotFound", "Runner \"$id\" not found", "Known runners: ${std.text.join(known, ", ")}")
+        }
+    }
+    for id in input {
+        if !contains_str(out, id) { out.push(id.clone()) }
+    }
+    out
+}
+
+/// Fails `RunnerDirectoryMoved` unless `record` lives in `<profile directory>/<id>`.
+priv fn assert_recorded_directory(profile: Profile, record: RunnerRecord) fails { clikit.Fault } {
+    let expected = absolute_path("${profile.directory}/${record.id}")
+    if absolute_path(record.directory) == expected { return }
+    fail clikit.fault(
+        DIRECTORY_MOVED_TAG,
+        "Runner ${record.id} is recorded in ${record.directory}, but profile \"${record.profile}\" keeps its runners in ${profile.directory}",
+        "Restore the profile's directory in config.json, or move the runner directory to $expected",
+    )
+}

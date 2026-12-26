@@ -1,0 +1,41 @@
+namespace hydra
+
+pub const DEFAULT_API_ROOT: str = "https://api.github.com"
+pub const API_ROOT_ENV: str = "HYDRA_GITHUB_API_URL"
+priv const API_ROOT_HINT: str = "Use an https URL, or http on 127.0.0.1 or [::1], with no credentials, query or fragment"
+
+pub const DISCORD_API_ROOT: str = "https://discord.com/api/v10"
+pub const DISCORD_API_ENV: str = "HYDRA_DISCORD_API_URL"
+
+/// The root of the GitHub API: `value` of `HYDRA_GITHUB_API_URL`, or GitHub's own.
+priv fn resolve_api_root(value: Option<str>) -> str fails { clikit.Fault } {
+    secret_api_root(API_ROOT_ENV, value, DEFAULT_API_ROOT, "tokens")?
+}
+
+/// The root of the Discord API: `value` of `HYDRA_DISCORD_API_URL`, or Discord's own.
+priv fn resolve_discord_root(value: Option<str>) -> str fails { clikit.Fault } {
+    secret_api_root(DISCORD_API_ENV, value, DISCORD_API_ROOT, "its Discord secrets")?
+}
+
+/// The API root to send `secrets` to: the `value` of the variable `name` without its last slashes, or
+/// `usual` when it is not set. Only https is accepted, or http on the loopback interface.
+priv fn secret_api_root(name: str, value: Option<str>, usual: str, secrets: str) -> str fails { clikit.Fault } {
+    let given: str = value ?? ""
+    if given.is_empty() { return usual.clone() }
+    let read = try std.url.parse(given)
+    let .Ok(url) = read else { fail clikit.fault(EXIT_TAG, "$name is not a URL", API_ROOT_HINT) }
+    let secure = url.scheme == "https" || (url.scheme == "http" && (url.host == "127.0.0.1" || url.host == "[::1]"))
+    let plain = is_bare_userinfo(url.userinfo) && (url.query ?? "").is_empty() && (url.fragment ?? "").is_empty()
+    if !secure || !plain { fail clikit.fault(EXIT_TAG, "$name is not an API root Hydra may send $secrets to", API_ROOT_HINT) }
+    without_last_slashes(url.href())
+}
+
+priv fn is_bare_userinfo(userinfo: str) -> bool {
+    userinfo.is_empty() || userinfo == ":"
+}
+
+priv fn without_last_slashes(text: str) -> str {
+    let end = text.len()
+    while end > 0 && text.byte(end - 1) == '/' { end -= 1 }
+    text[..end].clone()
+}

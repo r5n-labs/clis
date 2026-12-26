@@ -1,0 +1,99 @@
+namespace hydra
+
+/// Writes the definition that starts `arguments` to `path`.
+priv fn define(path: str, kind: ServiceKind, arguments: [str]) needs { std.sys.Fs } fails { std.sys.IoError } {
+    let d = sample_definition()
+    d.arguments = arguments.to_vec()
+    put(path, render_service(kind, d, false))?
+}
+
+test "service: an installed definition is current, that of Hydra 2 or broken by what it starts" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("hydra-installed")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let root = t.path()
+        let place = Place { home: "$root/.hydra", cwd: root.clone(), user_home: root.clone() }
+        for file in ["bun", "bin/hydra", "dist/cli.js"] {
+            put(std.path.join(root, file), "")?
+        }
+        let rest: Vec<str> = ["supervise", "--home", place.home.clone()]
+        let cases: Vec<(Vec<str>, DefinitionState)> = [
+            (["$root/bin/hydra"], .Current),
+            (["$root/bun", "$root/dist/cli.js"], .Former),
+            (["$root/gone/hydra"], .Broken),
+            (["$root/gone/bun", "$root/dist/cli.js"], .Broken),
+            (["$root/bun", "$root/gone/dist/cli.js"], .Broken),
+            (["hydra"], .Current),
+        ]
+        for kind in [ServiceKind.Launchd, ServiceKind.Systemd] {
+            let target = service_target(kind, place, 501)
+            assert installed_definitions(target, place, root).is_empty()
+            for c in cases {
+                let arguments = c.0.clone()
+                arguments.append_cloned(rest)
+                define(target.path, kind, arguments)?
+                let found = installed_definitions(target, place, root)
+                assert found.len() == 1 && found[0].state == c.1 && !found[0].is_daemon && found[0].path == target.path
+            }
+        }
+    }
+}
+
+test "service: a launchd daemon counts when it names this home, and has its own way to be renewed" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("hydra-installed")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let root = t.path()
+        let place = Place { home: "$root/.hydra", cwd: root.clone(), user_home: root.clone() }
+        let target = service_target(.Launchd, place, 501)
+        let daemon = "$root/daemons/$SERVICE_LABEL.plist"
+        put("$root/bun", "")?
+        put("$root/dist/cli.js", "")?
+        define(daemon, .Launchd, ["$root/bun", "$root/dist/cli.js", "supervise", "--home", "/Users/someone/.hydra"])?
+        assert installed_definitions(target, place, "$root/daemons").is_empty()
+
+        define(daemon, .Launchd, ["$root/bun", "$root/dist/cli.js", "supervise", "--home", place.home.clone()])?
+        let found = installed_definitions(target, place, "$root/daemons")
+        assert found.len() == 1 && found[0].state == .Former && found[0].is_daemon
+        assert definition_lines(found) == [
+            "$SERVICE_LABEL: the definition $daemon is that of Hydra 2 and starts Hydra through Bun",
+            "  Run hydra service install --dry-run --daemon, and install what it prints in its place",
+        ].to_vec()
+        assert installed_definitions(service_target(.Systemd, place, 501), place, "$root/daemons").is_empty()
+    }
+}
+
+test "service: a service starts the launcher of the npm package, wherever the program stands" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("hydra-program")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let root = std.sys.Fs.resolve(t.path())?
+        let own = "node_modules/@r5n/hydra"
+        let other = "node_modules/@r5n/hydra-linux-x64/bin/hydra"
+
+        put("$root/npm/lib/$own/bin/hydra", "")?
+        assert lasting_program("$root/npm/lib/$own/$other") == "$root/npm/lib/$own/bin/hydra"
+
+        put("$root/bun/$own/bin/hydra", "")?
+        assert lasting_program("$root/bun/$other") == "$root/bun/$own/bin/hydra"
+
+        let store = "$root/pnpm/node_modules/.pnpm"
+        put("$store/@r5n+hydra@3.0.0/$own/bin/hydra", "")?
+        std.sys.Fs.make_dir_all("$root/pnpm/node_modules/@r5n")?
+        std.sys.Fs.make_dir_all("$store/node_modules/@r5n")?
+        std.sys.Fs.symlink("$store/@r5n+hydra@3.0.0/$own", "$root/pnpm/$own")?
+        std.sys.Fs.symlink("$store/@r5n+hydra@3.0.0/$own", "$store/$own")?
+        for program in ["$store/@r5n+hydra@3.0.0/$other", "$store/@r5n+hydra-linux-x64@3.0.0/$other"] {
+            assert lasting_program(program) == "$root/pnpm/$own/bin/hydra"
+        }
+
+        put("$root/project/$own/bin/hydra", "")?
+        assert lasting_program("$root/project/build/hydra") == "$root/project/build/hydra"
+        assert lasting_program("$root/bare/$other") == "$root/bare/$other"
+        let neighbour = "$root/project/node_modules/@r5n/other/bin/hydra"
+        assert lasting_program(neighbour) == neighbour
+        assert lasting_program("$root/project/nested/$other") == "$root/project/$own/bin/hydra"
+        put("$root/project/nested/$own/bin/hydra", "")?
+        assert lasting_program("$root/project/nested/$other") == "$root/project/nested/$own/bin/hydra"
+    }
+}

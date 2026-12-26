@@ -1,0 +1,125 @@
+namespace hydra
+
+/// What the TypeScript code gave one test, as titled texts in the order the test asks for them,
+/// read from `fixtures/typescript/<name>.txt`. When `HYDRA_REFERENCE` names a reference command,
+/// `scripts/record.sh` is recording: the TypeScript code then answers, and `close_recording` writes
+/// the answers once the Blood side has agreed with every one of them.
+priv struct Recording {
+    path: str
+    reference: str
+    entries: Vec<(str, str)>
+    at: u64 = 0
+}
+
+/// The directory of this package, from `HYDRA_BIN` (`<package>/.build/hydra`).
+priv fn package_root() -> str needs { std.sys.Env } fails { clikit.Fault } {
+    let .Some(bin) = std.sys.Env.var("HYDRA_BIN") else { fail clikit.fault("Error", "HYDRA_BIN is not set", "Run the tests with scripts/test.sh") }
+    parent_of(parent_of(bin))
+}
+
+/// Opens the recording `name`.
+priv fn recording(name: str) -> Recording needs { std.sys.Fs, std.sys.Env } fails { clikit.Fault } {
+    let path = "${package_root()?}/fixtures/typescript/$name.txt"
+    let reference: str = std.sys.Env.var("HYDRA_REFERENCE") ?? ""
+    let entries: Vec<(str, str)> = if reference.is_empty() { recorded_entries(text_at(path)) } else { [] }
+    Recording { path, reference, entries }
+}
+
+/// Whether the TypeScript code answers itself.
+priv fn is_live(r: Recording) -> bool {
+    !r.reference.is_empty()
+}
+
+/// The entries of a recording: a line `=== <title>`, then the text and one line end.
+priv fn recorded_entries(file: str) -> Vec<(str, str)> {
+    let out: Vec<(str, str)> = []
+    let title = ""
+    let body: Vec<str> = []
+    for line in file.split("\n") {
+        if !line.starts_with("=== ") {
+            body.push(line.clone())
+            continue
+        }
+        if !title.is_empty() { out.push((title, std.text.join(body, "\n"))) }
+        title = line[4..].clone()
+        body = []
+    }
+    let last = std.text.join(body, "\n")
+    if !title.is_empty() { out.push((title, if last.ends_with("\n") { last[..last.len() - 1].clone() } else { last })) }
+    out
+}
+
+/// What the TypeScript code answers to `query` of `scripts/reference.ts` with `inputs`, run in
+/// `cwd`. `title` tells several uses of one query apart.
+priv fn answer(mut r: Recording, title: str, cwd: str, query: str, inputs: [str]) -> str needs { std.sys.Fs, std.sys.Env, std.sys.Process } fails { clikit.Fault } {
+    let hint = "Record the test again with scripts/record.sh when its steps changed"
+    if is_live(r) { r.entries.push((title.clone(), reference_text(r, cwd, query, inputs)?)) }
+    if r.at >= r.entries.len() { fail clikit.fault("Recording", "${r.path} ends before `$title`", hint) }
+    let e = r.entries[r.at].clone()
+    if e.0 != title { fail clikit.fault("Recording", "${r.path} has `${e.0}` where the test asks for `$title`", hint) }
+    r.at += 1
+    e.1
+}
+
+/// What a query of `scripts/reference.ts` prints in `cwd`, a temporary directory that is also the
+/// user's home for it.
+priv fn reference_text(r: Recording, cwd: str, query: str, inputs: [str]) -> str needs { std.sys.Fs, std.sys.Env, std.sys.Process } fails { clikit.Fault } {
+    let args: Vec<str> = [query.clone()]
+    for i in inputs {
+        args.push(i.clone())
+    }
+    let vars: Vec<str> = ["HOME=$cwd", "PATH=${std.sys.Env.var("PATH") ?? ""}", "TMPDIR=$cwd"]
+    let ran: Ran = provide { Child.Live } {
+        try { run_command(child_command(r.reference, args, cwd, .Some(vars)))? } catch {
+            std.sys.IoError { kind, .. } => fail clikit.fault("Recording", "Could not run ${r.reference}: ${kind.message()}", ""),
+        }
+    }
+    if ran.code != 0 { fail clikit.fault("Recording", "The query $query failed: ${js_trim(ran.stderr)}", "") }
+    let printed = "\n${ran.stdout}"
+    if printed.contains("\n=== ") || query.contains("\n") { fail clikit.fault("Recording", "The answer to $query cannot be told from an entry line", "") }
+    ran.stdout
+}
+
+/// Asserts that Blood gave `text` for the entry `title` that TypeScript answered with `expected`,
+/// and shows the first line that differs.
+priv fn assert_same(title: str, expected: str, text: str) needs { std.sys.Stdio } {
+    if text != expected {
+        let theirs = expected.split("\n")
+        let mine = text.split("\n")
+        for i in 0..std.num.max(theirs.len(), mine.len()) {
+            let a: str = theirs.get_cloned(i) ?? "<no line>"
+            let b: str = mine.get_cloned(i) ?? "<no line>"
+            if a != b {
+                std.sys.Stdio.eprintln("$title, line ${i + 1}\n  TypeScript: $a\n  Blood:      $b")
+                break
+            }
+        }
+    }
+    assert text == expected
+}
+
+/// Ends the test's use of `r`: every entry was asked for, and a new recording is written.
+priv fn close_recording(r: Recording) needs { std.sys.Fs } fails { clikit.Fault } {
+    if r.at != r.entries.len() || r.at == 0 { fail clikit.fault("Recording", "${r.path} has ${r.entries.len()} entries and the test asked for ${r.at}", "Record it with scripts/record.sh") }
+    if !is_live(r) { return }
+    let text = ""
+    for e in r.entries {
+        text.push("=== ${e.0}\n${e.1}\n")
+    }
+    put(r.path, text) catch {
+        std.sys.IoError { kind, .. } => fail clikit.fault("Recording", "Could not write ${r.path}: ${kind.message()}", ""),
+    }
+}
+
+test "config: a recording keeps each text exactly, and refuses another order or a missing step" {
+    provide { std.sys.Host } {
+        let r = Recording { path: "x.txt", reference: "", entries: recorded_entries("=== a\nexit 0\n{}\n\n=== empty\n\n=== last\nno line end\n") }
+        assert r.entries == [("a", "exit 0\n{}\n"), ("empty", ""), ("last", "no line end")]
+        assert fault_of(try answer(mut r, "last", "", "q", [])).message == "x.txt has `a` where the test asks for `last`"
+        assert answer(mut r, "a", "", "q", [])? == "exit 0\n{}\n"
+        assert answer(mut r, "empty", "", "q", [])? == ""
+        assert fault_of(try close_recording(r)).message == "x.txt has 3 entries and the test asked for 2"
+        assert answer(mut r, "last", "", "q", [])? == "no line end"
+        assert fault_of(try answer(mut r, "more", "", "q", [])).message == "x.txt ends before `more`"
+    }
+}

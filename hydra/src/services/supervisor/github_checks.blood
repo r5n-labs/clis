@@ -1,0 +1,91 @@
+namespace hydra
+
+priv const ONLINE: str = "online"
+
+/// Asks GitHub about the runners in `alive`, and restarts those it has not shown online for the
+/// allowed time, unless they run a job.
+priv fn check_offline(mut s: Supervisor, config: Config, mut github: GitHub, alive: [str], mut queue: AlertQueue) needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Clock, std.sys.Random, std.sys.Stdio, clikit.Sys, Child, Groups } fails { clikit.Fault } {
+    let wanted: Vec<RunnerRecord> = []
+    for r in wanted_runners(config) {
+        if contains_str(alive, runner_key(r.profile, r.id)) { wanted.push(r.clone()) }
+    }
+    let seen: Vec<str> = []
+    for profile in profiles_of(wanted, config) {
+        let target = profile_target(profile)?
+        let .Some(listed) = list_scope(mut github, target) else { continue }
+        for record in wanted {
+            if record.profile != profile.key { continue }
+            let key = runner_key(profile.key, record.id)
+            seen.push(key.clone())
+            let shown = last_named(listed, record.name)
+            if shown is .Some(r) && r.status == ONLINE {
+                let _ = s.offline_since.remove(key)
+                continue
+            }
+            let since = s.offline_since.get_cloned(key) ?? wall_ms()
+            s.offline_since.insert(key.clone(), since)
+            if wall_ms() - since < s.options.offline_after_ms { continue }
+            recover_runner(mut s, profile, record, shown, since, mut queue)?
+        }
+    }
+    for key in s.offline_since.keys() {
+        if !seen.contains(key) { let _ = s.offline_since.remove(key) }
+    }
+}
+
+/// The last of the runners in `listed` with the name `name`.
+priv fn last_named(listed: [GitHubRunner], name: Option<str>) -> Option<GitHubRunner> {
+    let out: Option<GitHubRunner> = .None
+    for r in listed {
+        if name == .Some(r.name.clone()) { out = .Some(r.clone()) }
+    }
+    out
+}
+
+/// The runners GitHub lists in `target`, or `.None` once it has said why they cannot be read.
+priv fn list_scope(mut github: GitHub, target: GitHubTarget) -> Option<Vec<GitHubRunner>> needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Clock, std.sys.Stdio, clikit.Sys, Child } {
+    let why: str = try { return .Some(list_runners(mut github, target)?) } catch {
+        GitHubApiError { message, .. } => message.clone(),
+        clikit.Fault { message, .. } => message.clone(),
+    }
+    emit_line("cannot read the runners of ${scope_key(target)}: $why")
+    .None
+}
+
+/// Restarts a runner that runs here and has not been online on GitHub `since`.
+priv fn recover_runner(mut s: Supervisor, profile: Profile, record: RunnerRecord, shown: Option<GitHubRunner>, since: i64, mut queue: AlertQueue) needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Clock, std.sys.Random, std.sys.Stdio, Child, Groups } fails { clikit.Fault } {
+    let key = runner_key(profile.key, record.id)
+    let state: str = if shown is .Some(r) { "shows it ${r.status}" } else { "does not list it" }
+    let detail = "its process runs, but GitHub $state since ${iso_ms(since)}"
+    raise_alert(mut queue, Alert { reason: .RunnerOffline, detail: detail.clone(), profile: profile.key.clone(), runner: record.id.clone() })?
+    let end = match (try restart_idle(mut s, profile, record.id)) {
+        .Ok(.None) => "it is running a job, so it is left alone",
+        .Ok(.Some(.Unwanted)) => "it was stopped meanwhile, so it is left stopped",
+        .Ok(.Some(_)) => "restarted it",
+        .Err(f) => "could not restart it: ${f.message}",
+    }
+    emit_line("$key: $detail; $end")
+}
+
+/// Stops the runner `id` and starts it again, or gives `.None` when it runs a job.
+priv fn restart_idle(mut s: Supervisor, profile: Profile, id: str) -> Option<StartResult> needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Clock, std.sys.Random, Child, Groups } fails { clikit.Fault } {
+    let directory = runner_directory(profile, id)?
+    if is_runner_busy(directory)? { return .None }
+    let _ = stop_runner(id, directory)?
+    let result = start_wanted(mut s, profile, id)?
+    let _ = s.offline_since.remove(runner_key(profile.key, id))
+    .Some(result)
+}
+
+/// Deletes the registrations that this home recorded and whose runners are gone.
+priv fn reconcile_registrations(place: Place, config: Config, mut github: GitHub) needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Clock, std.sys.Stdio, clikit.Sys, Child } fails { clikit.Fault } {
+    let fleet = compare_fleet(config, place, mut github)?
+    if any_blocked(fleet.scopes) || !fleet.unreadable_homes.is_empty() {
+        emit_line("not deleting stale registrations: another Hydra home may record these runners")
+        return
+    }
+    for stale in stale_registrations(fleet.scopes) {
+        let outcome = delete_stale_registration(mut github, stale)?
+        emit_line("${stale.github.name} · id ${stale.github.id} · ${stale_outcome_name(outcome)}")
+    }
+}

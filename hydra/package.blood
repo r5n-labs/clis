@@ -1,0 +1,8 @@
+Package {
+    name: "hydra"
+    version: "2.1.4"
+    entry: "hydra.main"
+    src: "src"
+    ffi: Ffi {}
+    deps: [Dep { name: "clikit", source: .Path { path: "../clikit" }, allow_ffi: true }]
+}

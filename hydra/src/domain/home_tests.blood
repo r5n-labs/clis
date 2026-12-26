@@ -1,0 +1,102 @@
+namespace hydra
+
+/// The home `args` and `env_home` select under the user home `/home/ada`, or the failure.
+priv fn home_of(args: [str], env_home: Option<str>) -> Result<HomeResolution, clikit.Fault> {
+    try resolve_home(args, env_home, "/home/ada")
+}
+
+/// The failure `args` and `env_home` give, or an empty fault when they select a home.
+priv fn home_fault(args: [str], env_home: Option<str>) -> clikit.Fault {
+    match home_of(args, env_home) {
+        .Ok(_) => clikit.Fault { tag: "", message: "" },
+        .Err(f) => f,
+    }
+}
+
+test "home: defaults to .hydra under the user's home and keeps every word" {
+    let r = home_of(["status", "--json"], .None)?
+    assert r.home == "/home/ada/.hydra"
+    assert r.source == .Default
+    assert r.args == ["status", "--json"]
+}
+
+test "home: an empty HYDRA_HOME is ignored" {
+    let r = home_of(["status"], .Some(""))?
+    assert r.source == .Default
+}
+
+test "home: HYDRA_HOME selects the home and is normalised" {
+    let r = home_of(["status"], .Some("/srv/fleet/./hydra/../hydra/"))?
+    assert r.home == "/srv/fleet/hydra"
+    assert r.source == .Environment
+}
+
+test "home: --home wins over HYDRA_HOME and is taken out of the words" {
+    let r = home_of(["start", "--home", "/srv/a", "web"], .Some("/srv/b"))?
+    assert r.home == "/srv/a"
+    assert r.source == .Flag
+    assert r.args == ["start", "web"]
+    let inline = home_of(["--home=/srv/c", "status"], .None)?
+    assert inline.home == "/srv/c"
+    assert inline.args == ["status"]
+}
+
+test "home: words after -- are left alone, --home among them too" {
+    let r = home_of(["run", "--", "--home", "/srv/x"], .None)?
+    assert r.source == .Default
+    assert r.args == ["run", "--", "--home", "/srv/x"]
+}
+
+test "home: a second --home is a usage error" {
+    let f = home_fault(["--home", "/a", "--home=/b"], .None)
+    assert f.tag == "UsageError"
+    assert f.code == 2
+    assert f.message == "--home can only be provided once"
+}
+
+test "home: --home without a directory is a usage error" {
+    let cases: Vec<Vec<str>> = [["--home"], ["--home="], ["--home", "--json"]]
+    for args in cases {
+        let f = home_fault(args, .None)
+        assert f.code == 2
+        assert f.message == "--home needs a directory"
+        assert f.hint == "Use --home <absolute path>"
+    }
+    let inline_dash = home_of(["--home=-odd"], .None)
+    assert inline_dash is .Err(_)
+}
+
+test "home: a relative home is refused, from the flag or the environment" {
+    let flag = home_fault(["--home", "rel/dir"], .None)
+    assert flag.code == 2
+    assert flag.message == "--home must be an absolute path: rel/dir"
+    assert flag.hint == "Pass --home <absolute path> or set HYDRA_HOME"
+    let env = home_fault(["status"], .Some("./here"))
+    assert env.message == "HYDRA_HOME must be an absolute path: ./here"
+}
+
+test "home: state paths sit inside the home" {
+    let p = state_paths("/srv/h")
+    assert p.config == "/srv/h/config.json"
+    assert p.runners == "/srv/h/runners"
+    assert p.shared == "/srv/h/shared"
+    assert p.supervisor == "/srv/h/supervisor"
+    assert p.alerts == "/srv/h/alerts"
+}
+
+test "config: relative directories resolve beside a .hydra home and inside any other" {
+    assert resolve_state_path("/work/app/.hydra", "runners/web") == "/work/app/runners/web"
+    assert resolve_state_path("/srv/fleet", "runners/web") == "/srv/fleet/runners/web"
+    assert resolve_state_path("/srv/fleet", "../other/./x") == "/srv/other/x"
+    assert resolve_state_path("/srv/fleet", "/abs/dir/") == "/abs/dir/"
+    assert resolve_state_path("/.hydra", "r") == "/r"
+}
+
+test "home: absolute paths fold dots and keep the root" {
+    assert absolute_path("/") == "/"
+    assert absolute_path("/..") == "/"
+    assert absolute_path("//a//b/") == "/a/b"
+    assert parent_of("/a/b") == "/a"
+    assert parent_of("/a") == "/"
+    assert base_name("/a/b/") == "b"
+}

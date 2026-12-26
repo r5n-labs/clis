@@ -1,0 +1,290 @@
+namespace hydra
+
+priv const NEGATION: str = "no-"
+
+/// What the command line gives for an option.
+pub enum Given {
+    /// A flag, on or negated. `--no-<name>` gives this for an option of any kind.
+    Switch { on: bool },
+    Text { text: str },
+}
+
+/// One option of a command line: under the name its table gives it, or as it is spelled when the
+/// table has none like it.
+pub struct GivenOption {
+    pub name: str
+    pub known: bool
+    pub value: Given
+    /// How a failure names it when it is unknown.
+    pub typed: str
+}
+
+/// The words of a command line, read with a table of options.
+pub struct Words {
+    pub given: Vec<GivenOption>
+    pub operands: Vec<str>
+    /// The position of the first operand among the words that were read.
+    pub first_operand: Option<u64>
+}
+
+/// One word that is an option: its spellings without dashes, several for a cluster such as `-ab`,
+/// and what follows `=`.
+priv struct OptionWord {
+    names: Vec<str>
+    inline: Option<str>
+    long: bool
+}
+
+priv fn is_option_word(word: str) -> bool {
+    word.len() > 1 && word.starts_with("-")
+}
+
+/// Whether `word` is an option that names nothing, whatever the table: `---x`, `-no-x`, `-_`, or a
+/// cluster with `_`.
+priv fn is_malformed(word: str) -> bool {
+    if word.starts_with("---") || word.starts_with("-no-") || word.starts_with("-_") { return true }
+    if word.starts_with("--") || word.starts_with("-=") { return false }
+    for at in 2..equals_after(word, 1) {
+        if word.byte(at) == '_' { return true }
+    }
+    false
+}
+
+/// The position of the `=` in `word` after the first letter of its name, which starts at `start`,
+/// or the length of the word.
+priv fn equals_after(word: str, start: u64) -> u64 {
+    loop (at: u64 = start + 1) {
+        if at >= word.len() { break word.len() }
+        if word.byte(at) == '=' { break at }
+        continue(at + 1)
+    }
+}
+
+/// `word` as an option, or `.None` for a malformed one.
+priv fn option_word(word: str) -> Option<OptionWord> {
+    if is_malformed(word) { return .None }
+    let long = word.starts_with("--")
+    let start: u64 = if long { 2 } else { 1 }
+    let end = equals_after(word, start)
+    let name = word[start..end]
+    let names: Vec<str> = []
+    if long {
+        names.push(name.clone())
+    } else {
+        for c in name.chars() {
+            let letter = ""
+            std.text.push_char(mut letter, c)
+            names.push(letter)
+        }
+    }
+    .Some(OptionWord { names, inline: if end < word.len() { .Some(word[end + 1..].clone()) } else { .None }, long })
+}
+
+/// Whether `next` can be the value of the option before it.
+priv fn is_value(next: Option<str>) -> bool {
+    match next {
+        .Some(word) => word == "-" || !word.starts_with("-"),
+        .None => false,
+    }
+}
+
+priv fn word_after(words: [str], at: u64) -> Option<str> {
+    if at + 1 < words.len { .Some(words[at + 1].clone()) } else { .None }
+}
+
+/// The words before `--`, which ends the options.
+priv fn before_end(words: [str]) -> Vec<str> {
+    let end: u64 = words.find_index(|w| w == "--") ?? words.len
+    words[..end].to_vec()
+}
+
+/// Reads `words` with the table `options` and refuses nothing. An option that takes a value, or that
+/// the table does not have, takes the next word unless that is an option itself.
+priv fn read_words(words: [str], options: [OptionSpec]) -> Words {
+    let out = Words { given: [], operands: [], first_operand: .None }
+    let ended = false
+    let at: u64 = 0
+    while at < words.len {
+        let word = words[at].clone()
+        at += 1
+        if !ended && word == "--" {
+            ended = true
+            continue
+        }
+        if ended || !is_option_word(word) {
+            if out.first_operand.is_none() { out.first_operand = .Some(at - 1) }
+            out.operands.push(word)
+            continue
+        }
+        let next = word_after(words, at - 1)
+        if word.starts_with("--$NEGATION") {
+            let name = word[2 + NEGATION.len()..].clone()
+            let end = equals_after(word, 2)
+            out.given.push(given_option(options, name, "--${word[2..end]}", .Switch { on: false }))
+            continue
+        }
+        let .Some(read) = option_word(word) else {
+            let end = equals_after(word, 1)
+            if end == word.len() && is_value(next) { at += 1 }
+            out.given.push(GivenOption { name: word[..end].clone(), known: false, value: .Switch { on: true }, typed: word[..end].clone() })
+            continue
+        }
+        for i in 0..read.names.len() {
+            let name = read.names[i]
+            let typed: str = if read.long { "--$name" } else { "-$name" }
+            let last = i + 1 == read.names.len()
+            let found = option_spelled(options, name)
+            let flag = found is .Some(option) && option.kind == .Flag
+            let value: Given = if !last {
+                .Switch { on: true }
+            } else if read.inline is .Some(text) {
+                if flag { .Switch { on: text != "false" } } else { .Text { text: text.clone() } }
+            } else if !flag && is_value(next) {
+                at += 1
+                .Text { text: next.clone() ?? "" }
+            } else {
+                .Switch { on: true }
+            }
+            out.given.push(given_option(options, name, typed, value))
+        }
+    }
+    out
+}
+
+priv fn given_option(options: [OptionSpec], spelling: str, typed: str, value: Given) -> GivenOption {
+    match option_spelled(options, spelling) {
+        .Some(option) => GivenOption { name: option.name.clone(), known: true, value: value.clone(), typed: typed.clone() },
+        .None => GivenOption { name: spelling.clone(), known: false, value: value.clone(), typed: typed.clone() },
+    }
+}
+
+/// What `words` give for the option `name`.
+priv fn given_for(words: Words, name: str) -> Option<Given> {
+    for option in words.given {
+        if option.known && option.name == name { return .Some(option.value.clone()) }
+    }
+    .None
+}
+
+/// Whether the flag `name` is on.
+priv fn is_on(words: Words, name: str) -> bool {
+    given_for(words, name) is .Some(.Switch { on }) && on
+}
+
+/// The text given for the option `name`.
+priv fn text_for(words: Words, name: str) -> Option<str> {
+    if given_for(words, name) is .Some(.Text { text }) { .Some(text.clone()) } else { .None }
+}
+
+/// Fails when an option before `--` is given twice, in whatever spelling. With `known_only` the
+/// options that `options` lacks are left to a later look.
+priv fn refuse_repeated(words: [str], options: [OptionSpec], known_only: bool) fails { clikit.Fault } {
+    let seen: Vec<str> = []
+    for word in before_end(words) {
+        if !is_option_word(word) || is_malformed(word) { continue }
+        let names: Vec<str> = if word.starts_with("--$NEGATION") {
+            [word[2 + NEGATION.len()..].clone()]
+        } else {
+            match option_word(word) {
+                .Some(read) => read.names.clone(),
+                .None => [],
+            }
+        }
+        for name in names {
+            let found = option_spelled(options, name)
+            if known_only && found.is_none() { continue }
+            let key: str = match found {
+                .Some(option) => long_flag(option),
+                .None => if utf16_len(name) == 1 { "-$name" } else { "--$name" },
+            }
+            if seen.contains(key) { fail clikit.usage_error("$key can only be provided once", "") }
+            seen.push(key)
+        }
+    }
+}
+
+/// Fails when an option before `--` lacks its value, or a flag is given one that is not `true` or
+/// `false`.
+priv fn refuse_bad_values(words: [str], options: [OptionSpec]) fails { clikit.Fault } {
+    let end: u64 = words.find_index(|w| w == "--") ?? words.len
+    for at in 0..end {
+        let word = words[at].clone()
+        if !is_option_word(word) || word.starts_with("--$NEGATION") || word.starts_with("--=") || word.starts_with("-=") { continue }
+        let .Some(read) = option_word(word) else { continue }
+        for i in 0..read.names.len() {
+            let .Some(option) = option_spelled(options, read.names[i]) else { continue }
+            let flag = long_flag(option)
+            let last = i + 1 == read.names.len()
+            let absent = !last || (read.inline.is_none() && !takes_next(option.kind, word_after(words, at)))
+            match option.kind {
+                .Text => if absent || read.inline == .Some("") { fail clikit.usage_error("$flag needs a value", "Use $flag=<value>") },
+                .Number => if absent { fail clikit.usage_error("$flag needs a value", "Use $flag=<number>") },
+                .Flag => if last && read.inline is .Some(text) && text != "true" && text != "false" {
+                    fail clikit.usage_error("Invalid value for $flag: \"$text\"", "Use $flag=true or $flag=false")
+                },
+            }
+        }
+    }
+}
+
+/// Whether `next` can be the value of an option of `kind`: `-` is a text, not a number.
+priv fn takes_next(kind: OptionKind, next: Option<str>) -> bool {
+    is_value(next) && (kind == .Text || next != .Some("-"))
+}
+
+/// Fails when a text option was negated, or a number is none.
+priv fn refuse_bad_numbers(words: Words, options: [OptionSpec]) fails { clikit.Fault } {
+    for option in options {
+        let .Some(value) = given_for(words, option.name) else { continue }
+        let flag = long_flag(option)
+        match option.kind {
+            .Flag => continue,
+            .Text => if value is .Switch { .. } { fail clikit.usage_error("$flag needs a value", "Use $flag=<value>") },
+            .Number => {
+                let shown: str = match value {
+                    .Switch { on } => if on { "true" } else { "false" },
+                    .Text { text } => text.clone(),
+                }
+                let number = value is .Text { .. } && !js_trim(shown).is_empty() && js_number(shown).is_some()
+                if !number { fail clikit.usage_error("Invalid number for $flag: \"$shown\"", "Use $flag=<number> with a finite numeric value") }
+            },
+        }
+    }
+}
+
+/// Fails for the first option the table did not have, with the close ones among `offered`.
+priv fn refuse_unknown(words: Words, offered: [OptionSpec], hint: str) fails { clikit.Fault } {
+    let .Some(unknown) = words.given.find { option => !option.known } else { return }
+    let matches: Vec<str> = []
+    if unknown.typed.starts_with("--") && unknown.typed.len() > 2 && !unknown.typed.starts_with("---") {
+        let flags: Vec<str> = []
+        for option in offered {
+            flags.push(kebab(option.name))
+        }
+        for close in close_matches(unknown.typed[2..], flags) {
+            matches.push("--$close")
+        }
+    }
+    fail clikit.usage_error("Unknown option: ${unknown.typed}", "${did_you_mean(matches)}$hint")
+}
+
+/// Reads the words of a command that takes `options`, refusing what they get wrong. `offered` are the
+/// options a failure may suggest.
+priv fn parse_words(words: [str], options: [OptionSpec]) -> Words fails { clikit.Fault } {
+    refuse_repeated(words, options, false)?
+    refuse_bad_values(words, options)?
+    let read = read_words(words, options)
+    refuse_bad_numbers(read, options)?
+    read
+}
+
+/// The number given for `option`, or its default. `parse_words` has made sure that it is one.
+priv fn number_for(words: Words, option: OptionSpec) -> Option<f64> {
+    match text_for(words, option.name) {
+        .Some(text) => js_number(text),
+        .None => match option.default {
+            .Some(n) => .Some(n.to_f64()),
+            .None => .None,
+        },
+    }
+}

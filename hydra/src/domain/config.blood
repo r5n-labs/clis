@@ -1,0 +1,281 @@
+namespace hydra
+
+pub const CONFIG_ERROR_TAG: str = "ConfigError"
+
+priv const OS_EXPECTED: str = "osx or linux; Hydra supports only github on osx and linux"
+priv const PROVIDER_EXPECTED: str = "github; Hydra supports only github on osx and linux"
+priv const APP_KEYS: [str; 4] = ["mode", "appId", "installationId", "privateKeyPath"]
+priv const GH_KEYS: [str; 1] = ["mode"]
+
+/// The state a runner should be kept in: written by start, stop, remove and service install.
+@derive(std.Eq, Copy)
+pub enum Desired {
+    Running,
+    Stopped,
+}
+
+/// One profile of `config.json`: the settings its runners share.
+pub struct Profile {
+    /// The key of the profile in `profiles`.
+    pub key: str
+    pub url: str
+    /// The runner name prefix (`name`).
+    pub prefix: str
+    /// The directory the runners live in, absolute.
+    pub directory: str
+    pub os: str
+    pub labels: Option<str>
+    pub runner_group: Option<str>
+    /// `numberOfMachines`.
+    pub count: Option<u64>
+    /// The `jobHooks` object as the file holds it.
+    pub job_hooks: Option<std.json.Value>
+    /// The profile object as the file holds it, unknown keys included.
+    pub raw: std.json.Value
+}
+
+/// One record of `runners`: a runner Hydra created.
+pub struct RunnerRecord {
+    pub id: str
+    pub profile: str
+    /// The runner's directory, absolute.
+    pub directory: str
+    pub name: Option<str>
+    pub url: Option<str>
+    pub created_at: Option<str>
+    pub agent_id: Option<u64>
+    pub desired: Option<Desired>
+    /// The record as the file holds it, unknown keys included.
+    pub raw: std.json.Value
+}
+
+/// The `cleanup` section; every setting is optional.
+pub struct CleanupSettings {
+    pub auto: Option<bool> = .None
+    pub interval_hours: Option<f64> = .None
+    pub older_than_days: Option<f64> = .None
+    pub targets: Option<Vec<str>> = .None
+    pub last_run: Option<str> = .None
+}
+
+/// How Hydra authenticates to GitHub.
+pub enum Credentials {
+    /// A GitHub App installation, signed with the private key at `private_key_path`.
+    App { app_id: u64, installation_id: u64, private_key_path: str },
+    /// The GitHub CLI's own login.
+    Gh,
+}
+
+/// `config.json` of one home, validated, with the document it was read from.
+pub struct Config {
+    pub home: str
+    pub path: str
+    /// The document as the file holds it; `{}` for a missing file.
+    pub doc: std.json.Value
+    pub default_profile: Option<str> = .None
+    pub profiles: Vec<Profile> = []
+    pub runners: Vec<RunnerRecord> = []
+    pub cleanup: CleanupSettings = CleanupSettings {}
+    pub credentials: Option<Credentials> = .None
+    pub alerts: Option<AlertsConfig> = .None
+}
+
+/// The empty configuration of `home`, as a missing `config.json` reads.
+priv fn empty_config(home: str) -> Config {
+    Config { home: home.clone(), path: state_paths(home).config, doc: jempty() }
+}
+
+/// The failure for a `config.json` at `path` that cannot be used, `detail` saying why.
+priv fn config_fault(path: str, detail: str) -> clikit.Fault {
+    clikit.Fault {
+        tag: CONFIG_ERROR_TAG,
+        message: "Cannot read config at $path: $detail",
+        hint: "Repair $path or select another home with --home; hydra doctor lists the homes it finds",
+    }
+}
+
+/// The configuration of `home` that the text of its `config.json` holds, checked in the order
+/// of the TypeScript Hydra so the first broken setting is the one it names.
+priv fn parse_config(home: str, text: str) -> Config fails { clikit.Fault } {
+    let path = state_paths(home).config
+    let .Some(doc) = parse_json(text) else { fail config_fault(path, "not valid JSON") }
+    let config: Config = try { check_config(home, doc)? } catch {
+        Invalid { detail } => fail config_fault(path, detail),
+    }
+    config
+}
+
+/// The configuration the document `doc` of `home` holds.
+priv fn check_config(home: str, doc: std.json.Value) -> Config fails { Invalid } {
+    if !is_object(doc) { fail Invalid { detail: "Config must be an object" } }
+    let fields = members(doc)
+    optional(field_of(fields, "defaultProfile"), .Text, "defaultProfile", "a string")?
+    let cleanup = check_cleanup(field_of(fields, "cleanup"))?
+    let credentials = check_credentials(field_of(fields, "credentials"))?
+    let alerts = check_alerts(field_of(fields, "alerts"))?
+    let profiles_value: std.json.Value = field_of(fields, "profiles") ?? jempty()
+    let profiles: Vec<Profile> = []
+    for entry in as_fields(profiles_value, "profiles")? {
+        profiles.push(check_profile(entry.0, entry.1, home)?)
+    }
+    let runners: Vec<RunnerRecord> = match field_of(fields, "runners") {
+        .Some(v) => check_runners(v, home)?,
+        .None => [],
+    }
+    let default_profile: Option<str> = match field_of(fields, "defaultProfile") {
+        .Some(v) => v.as_str(),
+        .None => .None,
+    }
+    Config {
+        home: home.clone(),
+        path: state_paths(home).config,
+        doc: doc.clone(),
+        default_profile,
+        profiles,
+        runners,
+        cleanup,
+        credentials,
+        alerts,
+    }
+}
+
+priv fn check_profile(key: str, value: std.json.Value, home: str) -> Profile fails { Invalid } {
+    let label = "profiles.$key"
+    let p = as_fields(value, label)?
+    required(field_of(p, "url"), .NonEmpty, "$label.url", "a URL")?
+    required(field_of(p, "name"), .Segment, "$label.name", "a runner name prefix without path separators")?
+    required(field_of(p, "directory"), .NonEmpty, "$label.directory", "a directory")?
+    required(field_of(p, "os"), .Os, "$label.os", OS_EXPECTED)?
+    required(field_of(p, "provider"), .Provider, "$label.provider", PROVIDER_EXPECTED)?
+    optional(field_of(p, "labels"), .Text, "$label.labels", "a comma-separated string")?
+    optional(field_of(p, "runnerGroup"), .Text, "$label.runnerGroup", "a string")?
+    optional(field_of(p, "numberOfMachines"), .Positive, "$label.numberOfMachines", "a positive safe integer")?
+    optional(field_of(p, "overwrite"), .Flag, "$label.overwrite", "a boolean")?
+    optional(field_of(p, "run"), .Flag, "$label.run", "a boolean")?
+    let hooks = field_of(p, "jobHooks")
+    if hooks is .Some(h) { let _ = as_fields(h, "$label.jobHooks")? }
+    Profile {
+        key: key.clone(),
+        url: text_of(p, "url"),
+        prefix: text_of(p, "name"),
+        directory: resolve_state_path(home, text_of(p, "directory")),
+        os: text_of(p, "os"),
+        labels: opt_text_of(p, "labels"),
+        runner_group: opt_text_of(p, "runnerGroup"),
+        count: match field_of(p, "numberOfMachines") {
+            .Some(v) => safe_integer(v),
+            .None => .None,
+        },
+        job_hooks: hooks,
+        raw: value.clone(),
+    }
+}
+
+priv fn check_runners(value: std.json.Value, home: str) -> Vec<RunnerRecord> fails { Invalid } {
+    if !(value is .List { .. }) { fail Invalid { detail: "runners must be a list" } }
+    let out: Vec<RunnerRecord> = []
+    let items = items_of(value)
+    for index in 0..items.len() {
+        out.push(check_runner(items[index], "runners[$index]", home)?)
+    }
+    out
+}
+
+priv fn check_runner(item: std.json.Value, label: str, home: str) -> RunnerRecord fails { Invalid } {
+    let r = as_fields(item, label)?
+    required(field_of(r, "id"), .Segment, "$label.id", "a runner id without path separators")?
+    required(field_of(r, "profile"), .NonEmpty, "$label.profile", "a profile name")?
+    required(field_of(r, "directory"), .NonEmpty, "$label.directory", "a directory")?
+    for key in ["name", "url", "createdAt"] {
+        optional(field_of(r, key), .Text, "$label.$key", "a string")?
+    }
+    optional(field_of(r, "provider"), .Provider, "$label.provider", PROVIDER_EXPECTED)?
+    optional(field_of(r, "agentId"), .Positive, "$label.agentId", "a positive GitHub runner id")?
+    optional(field_of(r, "desired"), .Desired, "$label.desired", "running or stopped")?
+    RunnerRecord {
+        id: text_of(r, "id"),
+        profile: text_of(r, "profile"),
+        directory: resolve_state_path(home, text_of(r, "directory")),
+        name: opt_text_of(r, "name"),
+        url: opt_text_of(r, "url"),
+        created_at: opt_text_of(r, "createdAt"),
+        agent_id: match field_of(r, "agentId") {
+            .Some(v) => safe_integer(v),
+            .None => .None,
+        },
+        desired: match opt_text_of(r, "desired") {
+            .Some(s) => if s == "running" { .Some(.Running) } else { .Some(.Stopped) },
+            .None => .None,
+        },
+        raw: item.clone(),
+    }
+}
+
+priv fn check_cleanup(value: Option<std.json.Value>) -> CleanupSettings fails { Invalid } {
+    let .Some(v) = value else { return CleanupSettings {} }
+    let c = as_fields(v, "cleanup")?
+    optional(field_of(c, "auto"), .Flag, "cleanup.auto", "a boolean")?
+    optional(field_of(c, "intervalHours"), .Number, "cleanup.intervalHours", "a number of hours")?
+    optional(field_of(c, "olderThanDays"), .Number, "cleanup.olderThanDays", "a number of days")?
+    optional(field_of(c, "targets"), .Targets, "cleanup.targets", "a list of logs, work and shared")?
+    optional(field_of(c, "lastRun"), .Text, "cleanup.lastRun", "a timestamp")?
+    CleanupSettings {
+        auto: match field_of(c, "auto") {
+            .Some(b) => b.as_bool(),
+            .None => .None,
+        },
+        interval_hours: number_of(c, "intervalHours"),
+        older_than_days: number_of(c, "olderThanDays"),
+        targets: match field_of(c, "targets") {
+            .Some(t) => .Some(texts_of(t)),
+            .None => .None,
+        },
+        last_run: opt_text_of(c, "lastRun"),
+    }
+}
+
+priv fn check_credentials(value: Option<std.json.Value>) -> Option<Credentials> fails { Invalid } {
+    let .Some(v) = value else { return .None }
+    let c = as_fields(v, "credentials")?
+    required(field_of(c, "mode"), .Mode, "credentials.mode", "app or gh")?
+    let mode = text_of(c, "mode")
+    if mode == "gh" {
+        only_keys(c, GH_KEYS, "credentials", "the gh mode")?
+        return .Some(.Gh)
+    }
+    only_keys(c, APP_KEYS, "credentials", "the app mode")?
+    required(field_of(c, "appId"), .Positive, "credentials.appId", "a GitHub App id")?
+    required(field_of(c, "installationId"), .Positive, "credentials.installationId", "an installation id")?
+    required(field_of(c, "privateKeyPath"), .Absolute, "credentials.privateKeyPath", "an absolute path")?
+    .Some(.App {
+        app_id: safe_integer(field_of(c, "appId") ?? .Null) ?? 0,
+        installation_id: safe_integer(field_of(c, "installationId") ?? .Null) ?? 0,
+        private_key_path: text_of(c, "privateKeyPath"),
+    })
+}
+
+/// The string at `key` of `fields`, or `""`.
+priv fn text_of(fields: [(str, std.json.Value)], key: str) -> str {
+    opt_text_of(fields, key) ?? ""
+}
+
+/// The string at `key` of `fields`, or `.None` when it is absent or not a string.
+priv fn opt_text_of(fields: [(str, std.json.Value)], key: str) -> Option<str> {
+    let .Some(v) = field_of(fields, key) else { return .None }
+    v.as_str()
+}
+
+/// The number at `key` of `fields`, or `.None`.
+priv fn number_of(fields: [(str, std.json.Value)], key: str) -> Option<f64> {
+    let .Some(v) = field_of(fields, key) else { return .None }
+    v.as_f64()
+}
+
+/// The strings of the list `v`; items that are not strings are skipped.
+priv fn texts_of(v: std.json.Value) -> Vec<str> {
+    let out: Vec<str> = []
+    for item in items_of(v) {
+        if item.as_str() is .Some(s) { out.push(s) }
+    }
+    out
+}

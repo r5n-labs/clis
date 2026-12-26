@@ -1,0 +1,162 @@
+namespace hydra
+
+priv const INSTALL_HINT: str = "Run \"hydra service install --help\" for usage."
+
+/// The service of this home as this process would install it. `user_name` is needed by a boot
+/// service only.
+priv fn planned_service(place: Place, user_name: str) -> ServicePlan needs { std.sys.Fs, std.sys.Env, clikit.Sys, Child } fails { clikit.Fault } {
+    let .Some(kind) = service_kind() else { fail clikit.fault(SERVICE_UNSUPPORTED_TAG, "Hydra installs a service on macOS and Linux only", "Run hydra supervise under your own process manager") }
+    plan_service(kind, place, lasting_program(place.program), child_vars(), clikit.Sys.euid(), user_name)?
+}
+
+/// The definitions installed for the home of `place`, on a platform whose service manager Hydra knows.
+priv fn definitions_of(place: Place) -> Vec<InstalledDefinition> needs { std.sys.Fs, clikit.Sys } {
+    let .Some(kind) = service_kind() else { return [] }
+    installed_definitions(service_target(kind, place, clikit.Sys.euid()), place, LAUNCH_DAEMONS)
+}
+
+/// `hydra service`.
+priv fn run_service(call: Call) -> Finished needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Clock, std.sys.Stdio, clikit.Sys, Child } fails { clikit.Fault } {
+    let profiles = require_profiles(call.config)?
+    let plan = planned_service(call.place, "")?
+    let state = pid_file_state(supervisor_directory(plan.home), list_processes()?)
+    let supervisor: Option<u64> = if state is .Alive { pid } { .Some(pid) } else { .None }
+    let installed = std.sys.Fs.exists(plan.target.path) ?? false
+    let loaded = is_service_loaded(plan.target)?
+    let stopped: u64 = 0
+    let undecided: u64 = 0
+    for record in call.config.runners {
+        if record.desired.is_none() { undecided += 1 }
+        if record.desired == .Some(.Stopped) { stopped += 1 }
+    }
+    let up: u64 = 0
+    let down: Vec<str> = []
+    for profile in profiles {
+        let wanted = profile_runners(call.config, profile.key)
+        wanted.retain(|r| r.desired == .Some(.Running))
+        if wanted.is_empty() { continue }
+        let runners = list_profile_runners(profile)?
+        for record in wanted {
+            if runners.any(|r| r.id == record.id && r.status == .Running) { up += 1 } else { down.push("${profile.key}/${record.id}") }
+        }
+    }
+    let kind = service_kind_name(plan.target.kind)
+    let definitions = definitions_of(call.place)
+    let own: Option<InstalledDefinition> = definitions.find { d => !d.is_daemon }
+    let names: str = if down.is_empty() { "" } else { " (${std.text.join(down, ", ")})" }
+    let lines: Vec<str> = [
+        "Service ${plan.target.label} ($kind) ${if installed { "installed" } else { "not installed" }}, ${if loaded { "loaded" } else { "not loaded" }}",
+        if supervisor is .Some(pid) { "Supervisor running, pid $pid" } else { "Supervisor not running" },
+        "Runners $up up, ${down.len()} down$names, $stopped stopped on purpose, $undecided never started",
+    ]
+    lines.append_cloned(definition_lines(definitions))
+    say_text(call.json, std.text.join(lines, "\n"))
+    finished(from_members([
+        ("definition", if own is .Some(found) { jstr(definition_state_name(found.state)) } else { std.json.Value.Null }),
+        ("installed", jbool(installed)),
+        ("kind", jstr(kind)),
+        ("label", jstr(plan.target.label)),
+        ("loaded", jbool(loaded)),
+        ("path", jstr(plan.target.path)),
+        ("runners", from_members([("down", jstrs(down)), ("stopped", jnum(stopped)), ("undecided", jnum(undecided)), ("up", jnum(up))])),
+        ("supervisor", from_members(if supervisor is .Some(pid) { [("pid", jnum(pid)), ("running", jbool(true))] } else { [("running", jbool(false))] })),
+    ]))
+}
+
+/// What is wrong with each of `definitions` and what to do about it.
+priv fn definition_lines(definitions: [InstalledDefinition]) -> Vec<str> {
+    let lines: Vec<str> = []
+    for definition in definitions {
+        let problem = definition_problem(definition)
+        if problem.is_empty() { continue }
+        lines.append_cloned(["${definition.label}: $problem", "  ${definition_advice(definition)}"])
+    }
+    lines
+}
+
+/// `hydra service install`.
+priv fn run_service_install(call: Call) -> Finished needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Clock, std.sys.Random, std.sys.Stdio, clikit.Sys, clikit.Console, Child } fails { clikit.Fault } {
+    refuse_both_consents(call)?
+    let dry = has_flag(call, "dryRun")
+    let daemon = has_flag(call, "daemon")
+    if daemon && !dry { fail clikit.usage_error("--daemon needs --dry-run", INSTALL_HINT) }
+    let _ = require_profiles(call.config)?
+    let plan = planned_service(call.place, if daemon { login_name()? } else { "" })?
+    let target = plan.target
+    if daemon && target.kind != .Launchd { fail clikit.usage_error("--daemon prints a macOS LaunchDaemon", "On Linux, hydra service install writes a systemd user unit") }
+    let content = render_service(target.kind, plan.definition, daemon)
+    let path: str = if daemon { daemon_path(target.label) } else { target.path.clone() }
+    if dry {
+        clikit.write_stderr(clikit.sanitise("Would write $path${if daemon { "" } else { " and load it" }}", true))
+        return finished_with(install_json([], content, dry, false, target, path), trimmed_end(content))
+    }
+    let _ = supervisor_to_replace(plan)?
+    if !has_consent(call, "Install $path and start the supervisor?", CONSENT_REFUSAL, CONSENT_HINT)? { return finished(install_json([], content, dry, false, target, path)) }
+    let adopted = install_service(plan, call.config)?
+    let lines: Vec<str> = ["Installed $path"]
+    if !adopted.is_empty() { lines.push("The supervisor now keeps ${adopted.len()} runner(s) running that were already running.") }
+    lines.push(if target.kind == .Systemd {
+        "To start at boot without a login, run once as root: loginctl enable-linger <user>"
+    } else {
+        "It starts when this account logs in; for boot without a login use hydra service install --dry-run --daemon."
+    })
+    say_text(call.json, std.text.join(lines, "\n"))
+    finished(install_json(adopted, content, dry, true, target, path))
+}
+
+priv fn install_json(adopted: [AdoptedRunner], content: str, dry: bool, installed: bool, target: ServiceTarget, path: str) -> std.json.Value {
+    let runners: Vec<std.json.Value> = []
+    for runner in adopted {
+        runners.push(from_members([("id", jstr(runner.id)), ("profile", jstr(runner.profile))]))
+    }
+    from_members([
+        ("adopted", jlist(runners)),
+        ("content", jstr(content)),
+        ("dryRun", jbool(dry)),
+        ("installed", jbool(installed)),
+        ("kind", jstr(service_kind_name(target.kind))),
+        ("label", jstr(target.label)),
+        ("path", jstr(path)),
+    ])
+}
+
+/// The name of the account this process runs as.
+priv fn login_name() -> str needs { std.sys.Fs, std.sys.Process, Child } fails { clikit.Fault } {
+    let ran: Ran = run_command(child_command("id", ["-un"], "", .None)) catch {
+        std.sys.IoError { kind, path } => fail clikit.fault(ERROR_TAG, "Cannot tell which account this is", io_text(kind, path)),
+    }
+    let name = js_trim(ran.stdout)
+    if ran.code != 0 || name.is_empty() { fail clikit.fault(ERROR_TAG, "Cannot tell which account this is", js_trim(ran.stderr)) }
+    name
+}
+
+/// `text` without the white space at its end.
+priv fn trimmed_end(text: str) -> str {
+    let marked = js_trim("|$text")
+    marked[1..].clone()
+}
+
+/// `hydra service uninstall`.
+priv fn run_service_uninstall(call: Call) -> Finished needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Stdio, clikit.Sys, clikit.Console, Child } fails { clikit.Fault } {
+    refuse_both_consents(call)?
+    let _ = require_profiles(call.config)?
+    let plan = planned_service(call.place, "")?
+    let path = plan.target.path
+    let dry = has_flag(call, "dryRun")
+    if !is_service_present(plan)? {
+        say(call.json, "No service is installed for this home.")
+        return finished(uninstall_json(dry, plan.target, false))
+    }
+    if dry {
+        say(call.json, "Would unload and remove $path. Run hydra service uninstall --yes to do it.")
+        return finished(uninstall_json(dry, plan.target, false))
+    }
+    if !has_consent(call, "Remove $path?", CONSENT_REFUSAL, CONSENT_HINT)? { return finished(uninstall_json(dry, plan.target, false)) }
+    let removal = uninstall_service(plan)
+    if removal.fault.is_none() { say_text(call.json, "Removed $path. Runners that were running keep running.") }
+    ending_with(finished(uninstall_json(dry, plan.target, removal.removed)), removal.fault)
+}
+
+priv fn uninstall_json(dry: bool, target: ServiceTarget, removed: bool) -> std.json.Value {
+    from_members([("dryRun", jbool(dry)), ("label", jstr(target.label)), ("path", jstr(target.path)), ("removed", jbool(removed))])
+}

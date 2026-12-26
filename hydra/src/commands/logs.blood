@@ -1,0 +1,89 @@
+namespace hydra
+
+/// `hydra logs [id]`.
+priv fn run_logs(call: Call) -> Finished needs { std.sys.Fs, std.sys.Stdio } fails { clikit.Fault } {
+    let given: f64 = number_option(call, "lines") ?? 0.0
+    let .Some(count) = whole_value(given, 1) else { fail clikit.usage_error("--lines must be a positive whole number, not ${number_text(given)}", "Run \"hydra logs --help\" for usage.") }
+    let config = call.config
+    if config.runners.is_empty() { fail clikit.fault(EXIT_TAG, "No runners found", NO_RUNNERS_HINT) }
+    let record = named_runner(config.runners, operand(call, 0))?
+    let id = record.id
+    let name: str = record.name.clone() ?? "undefined"
+    if !config.profiles.any(|p| p.key == record.profile) {
+        fail clikit.fault(EXIT_TAG, "Profile \"${record.profile}\" not found for runner \"$id\"", "Run hydra init to set it up")
+    }
+    if !(std.sys.Fs.exists(record.directory) ?? false) {
+        fail clikit.fault(EXIT_TAG, "Runner directory not found: ${record.directory}", "Drop its record with hydra remove ${record.profile} $id, then run hydra start ${record.profile} --create")
+    }
+    let files = runner_log_files(record.directory)?
+    if files.is_empty() { fail no_logs(id) }
+    if has_flag(call, "list") {
+        let lines: Vec<str> = ["$name ${record.directory}"]
+        let documents: Vec<std.json.Value> = []
+        for file in files {
+            lines.push("  ${log_kind_name(file.kind)} ${file.name} ${iso_ms(file.modified_ms)} · ${format_file_size(file.size)}")
+            documents.push(log_file_json(file))
+        }
+        return finished_with(from_members([("directory", jstr(record.directory)), ("files", jlist(documents)), ("runner", jstr(id))]), std.text.join(lines, "\n"))
+    }
+    let file = chosen_log(call, id, files)?
+    let read = try std.sys.Fs.read(file.path)
+    let content: str = match read {
+        .Ok(bytes) => tail_lines(std.text.from_utf8_lossy(bytes), count),
+        .Err(e) => fail file_fault("read ${file.path}", e),
+    }
+    let label = if file.kind == .Worker { "job log" } else { "runner daemon log" }
+    say(call.json, "$name $label\n${file.path}\nLast modified: ${iso_ms(file.modified_ms)}")
+    finished_with(from_members([("content", jstr(content)), ("file", log_file_json(file)), ("runner", jstr(id))]), content)
+}
+
+/// The recorded runner `id`, or the only one when none is named.
+priv fn named_runner(records: Vec<RunnerRecord>, id: Option<str>) -> RunnerRecord fails { clikit.Fault } {
+    let ids: Vec<str> = []
+    for record in records {
+        ids.push(record.id.clone())
+    }
+    let known = std.text.join(ids, ", ")
+    let wanted: str = id ?? ""
+    if wanted.is_empty() {
+        if records.len() == 1 { return records[0].clone() }
+        fail clikit.usage_error("Multiple runners found", "Pass a runner id: hydra logs <id> ($known)")
+    }
+    let found: Option<RunnerRecord> = records.find { r => r.id == wanted }
+    let .Some(record) = found else { fail clikit.fault("RunnerNotFound", "Runner \"$wanted\" not found", "Known runners: $known") }
+    record.clone()
+}
+
+/// The newest log of the kind the call asks for; the log of the runner itself where there is no job
+/// log yet.
+priv fn chosen_log(call: Call, id: str, files: Vec<RunnerLogFile>) -> RunnerLogFile needs { std.sys.Stdio } fails { clikit.Fault } {
+    if has_flag(call, "runner") {
+        let own: Option<RunnerLogFile> = files.find { f => f.kind == .Runner }
+        let .Some(file) = own else { fail clikit.fault(EXIT_TAG, "No runner daemon logs found for \"$id\"", "Start the runner first: hydra start") }
+        return file.clone()
+    }
+    let .Some((file, fallback)) = pick_log_file(files, .Worker) else { fail no_logs(id) }
+    if fallback { say(call.json, "No job (Worker) logs yet; showing the runner daemon log instead") }
+    file.clone()
+}
+
+priv fn no_logs(id: str) -> clikit.Fault {
+    clikit.fault(EXIT_TAG, "No logs found for runner \"$id\"", "Logs appear once the runner has started; run hydra start")
+}
+
+priv fn log_kind_name(kind: LogKind) -> str {
+    match kind {
+        .Worker => "worker",
+        .Runner => "runner",
+    }
+}
+
+priv fn log_file_json(file: RunnerLogFile) -> std.json.Value {
+    from_members([
+        ("mtime", jstr(iso_ms(file.modified_ms))),
+        ("name", jstr(file.name)),
+        ("path", jstr(file.path)),
+        ("size", jnum(file.size)),
+        ("type", jstr(log_kind_name(file.kind))),
+    ])
+}

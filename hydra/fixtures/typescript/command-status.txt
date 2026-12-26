@@ -1,0 +1,314 @@
+=== command-status
+$ hydra status
+exit 0
+out:
+main https://github.com/example/repo
+● r-1 registered
+● r-2 registered
+2 runner(s) total, 0 running
+r-1 running, r-2 stopped, r-3 -, r-10 - | r-1 down, r-2 down
+$ hydra status --json
+exit 0
+out:
+{
+  "profiles": [
+    {
+      "name": "main",
+      "runners": [
+        {
+          "id": "r-1",
+          "name": "r-1",
+          "status": "registered"
+        },
+        {
+          "id": "r-2",
+          "name": "r-2",
+          "status": "registered"
+        }
+      ],
+      "url": "https://github.com/example/repo"
+    }
+  ],
+  "running": 0,
+  "total": 2
+}
+
+r-1 running, r-2 stopped, r-3 -, r-10 - | r-1 down, r-2 down
+$ hydra start main r-1
+exit 0
+out:
+▶ r-1
+Started 1 runner(s).
+r-1 running, r-2 stopped, r-3 -, r-10 - | r-1 up, r-2 down
+$ hydra status
+exit 0
+out:
+main https://github.com/example/repo
+● r-1 running (pid: <n>)
+● r-2 registered
+2 runner(s) total, 1 running
+r-1 running, r-2 stopped, r-3 -, r-10 - | r-1 up, r-2 down
+$ hydra status --json
+exit 0
+out:
+{
+  "profiles": [
+    {
+      "name": "main",
+      "runners": [
+        {
+          "id": "r-1",
+          "name": "r-1",
+          "status": "running",
+          "pid": <n>
+        },
+        {
+          "id": "r-2",
+          "name": "r-2",
+          "status": "registered"
+        }
+      ],
+      "url": "https://github.com/example/repo"
+    }
+  ],
+  "running": 1,
+  "total": 2
+}
+
+r-1 running, r-2 stopped, r-3 -, r-10 - | r-1 up, r-2 down
+$ hydra status --github
+exit 1
+out:
+main https://github.com/example/repo
+● r-1 running (pid: <n>)
+● r-2 registered
+2 runner(s) total, 1 running
+err:
+List the runners of example/repo failed: GET /repos/example/repo/actions/runners?per_page=100 returned 404 (Not Found)
+gh needs admin access to the repository
+GET /repos/example/repo/actions/runners?per_page=100
+r-1 running, r-2 stopped, r-3 -, r-10 - | r-1 up, r-2 down
+$ hydra status --github
+exit 0
+out:
+main https://github.com/example/repo
+● r-1 running (pid: <n>)
+● r-2 registered
+2 runner(s) total, 1 running
+example/repo on GitHub
+elsewhere-1 not in this home · online, idle · id 9 · left alone: not recorded in this home, name not managed here
+r-1 not in this home · online, busy · id 1 · left alone: not recorded in this home, name used by a runner in this home
+r-1 running · not on GitHub
+r-2 registered · offline, idle · id 2
+r-3 recorded, no runner here · offline, idle · id 3 · stale
+r-8 not in this home · offline, idle · id 8 · left alone: not recorded in this home
+r-10 recorded, no runner here · not on GitHub
+5 on GitHub, 4 in this home: 1 in both, 1 recorded without a runner, 2 only here, 3 only on GitHub, 1 stale
+Run hydra cleanup --registrations --dry-run to review 1 stale registration(s).
+GET /repos/example/repo/actions/runners?per_page=100
+r-1 running, r-2 stopped, r-3 -, r-10 - | r-1 up, r-2 down
+$ hydra status --github --json
+exit 0
+out:
+{
+  "profiles": [
+    {
+      "name": "main",
+      "runners": [
+        {
+          "id": "r-1",
+          "name": "r-1",
+          "status": "running",
+          "pid": <n>
+        },
+        {
+          "id": "r-2",
+          "name": "r-2",
+          "status": "registered"
+        }
+      ],
+      "url": "https://github.com/example/repo"
+    }
+  ],
+  "running": 1,
+  "total": 2,
+  "github": {
+    "scopes": [
+      {
+        "rows": [
+          {
+            "github": {
+              "busy": false,
+              "id": 9,
+              "name": "elsewhere-1",
+              "status": "online"
+            },
+            "keep": [
+              "unrecorded",
+              "foreign"
+            ],
+            "name": "elsewhere-1",
+            "placement": "github",
+            "stale": false
+          },
+          {
+            "github": {
+              "busy": true,
+              "id": 1,
+              "name": "r-1",
+              "status": "online"
+            },
+            "keep": [
+              "unrecorded",
+              "local"
+            ],
+            "name": "r-1",
+            "placement": "github",
+            "stale": false
+          },
+          {
+            "local": {
+              "directory": "<root>/runners/r-1",
+              "id": "r-1",
+              "status": "running"
+            },
+            "name": "r-1",
+            "placement": "local",
+            "stale": false
+          },
+          {
+            "github": {
+              "busy": false,
+              "id": 2,
+              "name": "r-2",
+              "status": "offline"
+            },
+            "local": {
+              "directory": "<root>/runners/r-2",
+              "id": "r-2",
+              "status": "registered"
+            },
+            "name": "r-2",
+            "placement": "both",
+            "stale": false
+          },
+          {
+            "github": {
+              "busy": false,
+              "id": 3,
+              "name": "r-3",
+              "status": "offline"
+            },
+            "keep": [],
+            "local": {
+              "directory": "<root>/runners/r-3",
+              "id": "r-3",
+              "status": "recorded, no runner here"
+            },
+            "name": "r-3",
+            "placement": "recorded",
+            "stale": true
+          },
+          {
+            "github": {
+              "busy": false,
+              "id": 8,
+              "name": "r-8",
+              "status": "offline"
+            },
+            "keep": [
+              "unrecorded"
+            ],
+            "name": "r-8",
+            "placement": "github",
+            "stale": false
+          },
+          {
+            "local": {
+              "directory": "<root>/runners/r-10",
+              "id": "r-10",
+              "status": "recorded, no runner here"
+            },
+            "name": "r-10",
+            "placement": "local",
+            "stale": false
+          }
+        ],
+        "scope": "example/repo"
+      }
+    ],
+    "stale": 1,
+    "unreadableHomes": []
+  }
+}
+
+GET /repos/example/repo/actions/runners?per_page=100
+r-1 running, r-2 stopped, r-3 -, r-10 - | r-1 up, r-2 down
+$ hydra status
+exit 0
+out:
+main https://github.com/example/repo
+No runners.
+0 runner(s) total, 0 running
+ | r-1 up, r-2 down
+$ hydra status --github
+exit 0
+out:
+main https://github.com/example/repo
+No runners.
+0 runner(s) total, 0 running
+example/repo on GitHub
+elsewhere-1 not in this home · online, idle · id 9 · left alone: not recorded in this home, name not managed here
+r-1 not in this home · online, busy · id 1 · left alone: not recorded in this home, name used by a runner in this home
+r-1 running · not on GitHub
+r-2 registered · offline, idle · id 2
+r-3 not in this home · offline, idle · id 3 · left alone: not recorded in this home
+r-8 not in this home · offline, idle · id 8 · left alone: not recorded in this home
+5 on GitHub, 2 in this home: 1 in both, 0 recorded without a runner, 1 only here, 4 only on GitHub, 0 stale
+GET /repos/example/repo/actions/runners?per_page=100
+ | r-1 up, r-2 down
+$ hydra status --json
+exit 0
+out:
+{
+  "profiles": [
+    {
+      "name": "main",
+      "runners": [],
+      "url": "https://github.com/example/repo"
+    }
+  ],
+  "running": 0,
+  "total": 0
+}
+
+ | r-1 up, r-2 down
+$ hydra status
+exit 1
+err:
+No profiles configured
+Run hydra init to set up a profile
+ | r-1 up, r-2 down
+$ hydra status --json
+exit 1
+out:
+{
+  "error": {
+    "_tag": "Exit",
+    "message": "No profiles configured",
+    "hint": "Run hydra init to set up a profile",
+    "exitCode": 1,
+    "causes": []
+  }
+}
+
+err:
+No profiles configured
+Run hydra init to set up a profile
+ | r-1 up, r-2 down
+$ hydra status --github
+exit 1
+err:
+No profiles configured
+Run hydra init to set up a profile
+ | r-1 up, r-2 down

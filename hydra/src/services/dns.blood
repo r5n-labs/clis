@@ -1,0 +1,108 @@
+namespace hydra
+
+priv const LOOKUP_TIMEOUT_NS: u64 = 10_000_000_000
+priv const RESOLV_CONF: str = "/etc/resolv.conf"
+
+/// What this machine answered when it was asked for the addresses of a host.
+pub struct HostLookup {
+    pub host: str
+    pub addresses: Vec<str>
+    pub duration_ms: u64
+    pub timed_out: bool
+}
+
+/// The program that looks hosts up the way every other program here does, or `.None`.
+priv fn lookup_program() -> Option<str> needs { std.sys.Fs, std.sys.Env, Child } {
+    if has_program("dscacheutil") { return .Some("dscacheutil") }
+    if has_program("getent") { .Some("getent") } else { .None }
+}
+
+/// The DNS servers this machine asks, each once.
+priv fn list_dns_servers() -> Vec<str> needs { std.sys.Fs, std.sys.Env, std.sys.Process, Child } {
+    if has_program("scutil") { return dns_servers_in(captured("scutil", ["--dns"]).output, true) }
+    dns_servers_in(std.sys.Fs.read_text(RESOLV_CONF) ?? "", false)
+}
+
+/// The servers that `text` names: the lines `nameserver[0] : <address>` of scutil, or
+/// `nameserver <address>` of `resolv.conf`.
+priv fn dns_servers_in(text: str, from_scutil: bool) -> Vec<str> {
+    let out: Vec<str> = []
+    for line in text.split("\n") {
+        let trimmed = js_trim(line)
+        if !trimmed.starts_with("nameserver") { continue }
+        let rest = trimmed["nameserver".len()..].clone()
+        if from_scutil {
+            let at: u64 = rest.find("]") ?? 0
+            if at < 2 || !rest.starts_with("[") || !is_digits(rest[1..at]) { continue }
+            let value = js_trim(rest[at + 1..])
+            if !value.starts_with(":") { continue }
+            push_new(mut out, first_word(value[1..]))
+        } else if !rest.is_empty() && is_js_space(rest.byte(0).to_u32()) {
+            push_new(mut out, first_word(rest))
+        }
+    }
+    out
+}
+
+/// The addresses in what `program` printed for a host.
+priv fn addresses_in(program: str, text: str) -> Vec<str> {
+    let out: Vec<str> = []
+    for line in text.split("\n") {
+        if program == "getent" {
+            if !line.is_empty() && !is_js_space(line.byte(0).to_u32()) && js_trim(line) != first_word(line) { push_new(mut out, first_word(line)) }
+            continue
+        }
+        for key in ["ip_address:", "ipv6_address:"] {
+            if line.starts_with(key) { push_new(mut out, first_word(line[key.len()..])) }
+        }
+    }
+    out
+}
+
+priv fn first_word(text: str) -> str {
+    let trimmed = js_trim(text)
+    let word = ""
+    for c in trimmed.chars() {
+        if is_js_space(c) { break }
+        std.text.push_char(mut word, c)
+    }
+    word
+}
+
+priv fn push_new(mut items: Vec<str>, item: str) {
+    if !item.is_empty() && !items.contains(item) { items.push(item.clone()) }
+}
+
+/// Looks up every host of `hosts` once, all at the same time, with `program`.
+priv fn lookup_hosts(program: str, hosts: [str]) -> Vec<HostLookup> needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Clock, std.tasks.Tasks, Child } {
+    let names: Vec<str> = []
+    for host in hosts {
+        push_new(mut names, host)
+    }
+    let vars = child_vars()
+    if names.is_empty() { return [] }
+    std.tasks.for_n_bounded(names.len(), names.len()) { i => lookup_beside(program, names[i], vars) }
+}
+
+priv fn lookup_beside(program: str, host: str, vars: Vec<str>) -> HostLookup needs { std.sys.Fs, std.sys.Process, std.sys.Clock } {
+    let started = std.sys.Clock.now()
+    let args: Vec<str> = if program == "getent" { ["hosts", host.clone()] } else { ["-q", "host", "-a", "name", host.clone()] }
+    let ran = provide { std.sys.Env.Fixed(std.sys.EnvMap.empty()), Child.Fixed(vars.clone()) } { captured(program, args) }
+    let duration_ms = (std.sys.Clock.now() - started + 500_000) / 1_000_000
+    HostLookup { host: host.clone(), addresses: addresses_in(program, ran.output), duration_ms, timed_out: ran.timed_out }
+}
+
+priv struct Captured {
+    output: str
+    timed_out: bool
+}
+
+/// What `program` prints within ten seconds; nothing when it cannot be run.
+priv fn captured(program: str, args: [str]) -> Captured needs { std.sys.Fs, std.sys.Process, Child } {
+    let cmd = child_command(program, args, "", .None)
+    cmd.timeout_ns = LOOKUP_TIMEOUT_NS
+    match (try run_command(cmd)) {
+        .Ok(ran) => Captured { output: ran.stdout.clone(), timed_out: ran.timed_out },
+        .Err(e) => Captured { output: "", timed_out: e.kind is .TimedOut },
+    }
+}

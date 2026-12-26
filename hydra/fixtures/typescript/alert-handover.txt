@@ -1,0 +1,24 @@
+=== the file after the first half
+{"messages":[{"attempts":1,"createdAt":1700000000000,"id":"171cd357-67f5-4e84-8e3c-bf5bcfe9b89c","items":[{"count":1,"profile":"p10","reason":"runner-down"}],"kind":"digest","nextAttemptAt":1700000630000,"sink":"command","text":"[hydra] digest: 1 alert held back from 2023-11-14T22:13:20Z to 2023-11-14T22:23:20Z\nhost box\n1 × runner-down · profile p10\ntime 2023-11-14T22:23:20Z","error":"<root>/sink exited with 1"},{"attempts":0,"createdAt":1700000600000,"id":"c3649b5d-8f67-442e-8061-46b241980fd2","items":[{"count":1,"profile":"main","reason":"runner-offline"}],"kind":"alert","nextAttemptAt":1700000600000,"sink":"command","text":"[hydra] runner-offline: a runner process is running but GitHub shows it offline\nhost box · profile main · runner r-1\ntime 2023-11-14T22:23:20Z"}],"reasons":{"p0/runner-down":{"alert":{"profile":"p0","reason":"runner-down"},"repeats":0,"sentAt":1700000000000},"p1/runner-down":{"alert":{"profile":"p1","reason":"runner-down","detail":"again"},"repeats":1,"sentAt":1700000000000,"firstRepeatAt":1700000000000},"p2/runner-down":{"alert":{"profile":"p2","reason":"runner-down"},"repeats":0,"sentAt":1700000000000},"p3/runner-down":{"alert":{"profile":"p3","reason":"runner-down"},"repeats":0,"sentAt":1700000000000},"p4/runner-down":{"alert":{"profile":"p4","reason":"runner-down"},"repeats":0,"sentAt":1700000000000},"p5/runner-down":{"alert":{"profile":"p5","reason":"runner-down"},"repeats":0,"sentAt":1700000000000},"p6/runner-down":{"alert":{"profile":"p6","reason":"runner-down"},"repeats":0,"sentAt":1700000000000},"p7/runner-down":{"alert":{"profile":"p7","reason":"runner-down"},"repeats":0,"sentAt":1700000000000},"p8/runner-down":{"alert":{"profile":"p8","reason":"runner-down"},"repeats":0,"sentAt":1700000000000},"p9/runner-down":{"alert":{"profile":"p9","reason":"runner-down"},"repeats":0,"sentAt":1700000000000},"p10/runner-down":{"alert":{"profile":"p10","reason":"runner-down"},"repeats":0,"sentAt":1700000000000},"main/runner-offline":{"alert":{"profile":"main","reason":"runner-offline","runner":"r-1"},"repeats":0,"sentAt":1700000600000}},"stopped":{},"version":2,"windows":{}}
+
+=== the second half
+# deliver at 630000
+["command","digest","delivered","","","0",""]
+["command","alert","delivered","","","0",""]
+[hydra] digest: 1 alert held back from 2023-11-14T22:13:20Z to 2023-11-14T22:23:20Z
+host box
+1 × runner-down · profile p10
+time 2023-11-14T22:23:20Z
+[hydra] runner-offline: a runner process is running but GitHub shows it offline
+host box · profile main · runner r-1
+time 2023-11-14T22:23:20Z
+
+{"messages":[],"reasons":{"main/runner-offline":{"alert":{"profile":"main","reason":"runner-offline","runner":"r-1"},"repeats":0,"sentAt":1700000600000},"p0/runner-down":{"alert":{"profile":"p0","reason":"runner-down"},"repeats":0,"sentAt":1700000000000},"p1/runner-down":{"alert":{"detail":"again","profile":"p1","reason":"runner-down"},"firstRepeatAt":1700000000000,"repeats":1,"sentAt":1700000000000},"p10/runner-down":{"alert":{"profile":"p10","reason":"runner-down"},"repeats":0,"sentAt":1700000000000},"p2/runner-down":{"alert":{"profile":"p2","reason":"runner-down"},"repeats":0,"sentAt":1700000000000},"p3/runner-down":{"alert":{"profile":"p3","reason":"runner-down"},"repeats":0,"sentAt":1700000000000},"p4/runner-down":{"alert":{"profile":"p4","reason":"runner-down"},"repeats":0,"sentAt":1700000000000},"p5/runner-down":{"alert":{"profile":"p5","reason":"runner-down"},"repeats":0,"sentAt":1700000000000},"p6/runner-down":{"alert":{"profile":"p6","reason":"runner-down"},"repeats":0,"sentAt":1700000000000},"p7/runner-down":{"alert":{"profile":"p7","reason":"runner-down"},"repeats":0,"sentAt":1700000000000},"p8/runner-down":{"alert":{"profile":"p8","reason":"runner-down"},"repeats":0,"sentAt":1700000000000},"p9/runner-down":{"alert":{"profile":"p9","reason":"runner-down"},"repeats":0,"sentAt":1700000000000}},"stopped":{},"version":2,"windows":{"command":{"sent":2,"start":1700000630000}}}
+# deliver at 1530000
+["command","alert","delivered","","","0",""]
+[hydra] runner-down: a runner that should be running was not, and Hydra tried to start it again
+host box · profile p1
+detail again
+time 2023-11-14T22:38:50Z
+
+{"messages":[],"reasons":{"p1/runner-down":{"alert":{"detail":"again","profile":"p1","reason":"runner-down"},"repeats":0,"sentAt":1700001530000}},"stopped":{},"version":2,"windows":{"command":{"sent":1,"start":1700001530000}}}

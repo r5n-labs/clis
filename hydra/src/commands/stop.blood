@@ -1,0 +1,60 @@
+namespace hydra
+
+/// `hydra stop [profile] [ids...]`.
+priv fn run_stop(call: Call) -> Finished needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Clock, std.sys.Random, std.sys.Stdio, std.tasks.Tasks, Child, Groups } fails { clikit.Fault } {
+    let profile = resolve_profile(call.config, operand(call, 0))?
+    let records = select_runners(operands_from(call, 1), require_profile_runners(call.config, profile.key)?)?
+    let limit = concurrency_of(call)?
+    let refusals: Vec<Option<clikit.Fault>> = []
+    let intended: Vec<str> = []
+    for record in records {
+        let checked = try assert_recorded_directory(profile, record)
+        if checked is .Err(f) {
+            refusals.push(.Some(f.clone()))
+            continue
+        }
+        refusals.push(.None)
+        intended.push(record.id.clone())
+    }
+    set_desired_state(call.place.home, profile.key, intended, .Stopped)?
+    let vars = child_vars()
+    let outcomes: Vec<Result<StopResult, clikit.Fault>> = std.tasks.for_n_bounded(records.len(), limit) { i =>
+        let stopped: Result<StopResult, clikit.Fault> = match refusals[i] {
+            .Some(f) => .Err(f.clone()),
+            .None => stop_beside(BatchRunner { id: records[i].id.clone(), directory: records[i].directory.clone() }, vars),
+        }
+        say(call.json, stop_line(records[i].id, stopped))
+        stopped
+    }
+    let failed: Vec<RunnerFailure> = []
+    let idle: Vec<str> = []
+    let stale: Vec<str> = []
+    let stopped: Vec<str> = []
+    for i in 0..records.len() {
+        let id = records[i].id.clone()
+        match outcomes[i] {
+            .Ok(.NotRunning) => idle.push(id),
+            .Ok(.StalePid) => stale.push(id),
+            .Ok(.Stopped) => stopped.push(id),
+            .Err(f) => failed.push(runner_failure(id, f)),
+        }
+    }
+    say(call.json, "Stopped ${stopped.len()} runner(s).")
+    let doc = from_members([
+        ("failed", failures_json(failed)),
+        ("notRunning", jstrs(idle)),
+        ("profile", jstr(profile.key)),
+        ("stalePidFiles", jstrs(stale)),
+        ("stopped", jstrs(stopped)),
+    ])
+    ending_with(finished(doc), failed_batch("Some runners did not stop", failed, "RunnersNotStopped"))
+}
+
+priv fn stop_line(id: str, stopped: Result<StopResult, clikit.Fault>) -> str {
+    match stopped {
+        .Ok(.NotRunning) => "● $id not running",
+        .Ok(.StalePid) => "● $id not running; removed a .pid file naming another process",
+        .Ok(.Stopped) => "■ $id",
+        .Err(f) => failure_line(runner_failure(id, f)),
+    }
+}

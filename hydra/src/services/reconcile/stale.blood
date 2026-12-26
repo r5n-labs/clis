@@ -1,0 +1,72 @@
+namespace hydra
+
+/// A registration that this home recorded and whose runner is gone.
+pub struct StaleRegistration {
+    pub local: LocalRunner
+    pub github: GitHubRunner
+    pub target: GitHubTarget
+}
+
+/// What became of a stale registration.
+@derive(std.Eq, Copy)
+pub enum StaleOutcome {
+    Busy,
+    /// It came online, or runs a job, since it was listed.
+    Changed,
+    Deleted,
+    Gone,
+    Renamed,
+    /// The runner is back in its directory.
+    Returned,
+}
+
+priv fn stale_outcome_name(outcome: StaleOutcome) -> str {
+    match outcome {
+        .Busy => "busy",
+        .Changed => "changed",
+        .Deleted => "deleted",
+        .Gone => "gone",
+        .Renamed => "renamed",
+        .Returned => "returned",
+    }
+}
+
+priv fn stale_registrations(scopes: [ScopeComparison]) -> Vec<StaleRegistration> {
+    let out: Vec<StaleRegistration> = []
+    for scope in scopes {
+        for row in scope.rows {
+            if !is_stale(row) { continue }
+            if row.local is .Some(local) && row.github is .Some(github) {
+                out.push(StaleRegistration { local: local.clone(), github: github.clone(), target: scope.target.clone() })
+            }
+        }
+    }
+    out
+}
+
+/// Whether some registration cannot be judged because another home is unreadable.
+priv fn any_blocked(scopes: [ScopeComparison]) -> bool {
+    scopes.any(|scope| scope.rows.any(|row| is_blocked(row)))
+}
+
+/// Deletes the registration `stale`, unless its runner came back here or GitHub shows it changed
+/// since it was listed.
+priv fn delete_stale_registration(mut github: GitHub, stale: StaleRegistration) -> StaleOutcome needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Clock, clikit.Sys, Child } fails { clikit.Fault } {
+    if is_registered(stale.local.directory) { return .Returned }
+    delete_unchanged(mut github, stale) catch {
+        GitHubApiError { message, status } => fail scope_fault(github, stale.target, message, status, DELETE_HINT),
+        _ => ?,
+    }
+}
+
+priv fn delete_unchanged(mut github: GitHub, stale: StaleRegistration) -> StaleOutcome needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Clock, clikit.Sys, Child } fails { GitHubApiError, clikit.Fault } {
+    let id = stale.github.id
+    let .Some(current) = get_runner(mut github, stale.target, id)? else { return .Gone }
+    if current.name != stale.github.name { return .Renamed }
+    if !is_offline(current) || current.busy { return .Changed }
+    match delete_runner(mut github, stale.target, id)? {
+        .Busy => .Busy,
+        .Deleted => .Deleted,
+        .Gone => .Gone,
+    }
+}

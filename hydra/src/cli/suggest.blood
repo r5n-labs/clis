@@ -1,0 +1,133 @@
+namespace hydra
+
+priv const MAX_SUGGESTIONS: u64 = 3
+
+/// What the files of a home say about one recorded runner.
+pub struct RunnerGlance {
+    pub id: str
+    pub profile: str
+    pub desired: Option<Desired> = .None
+    pub is_alive: bool = false
+    pub is_registered: bool = false
+}
+
+/// What the suggestions are made from: only files are read for it, and no process is started.
+pub struct HomeGlance {
+    pub home: str
+    /// Another home in the working directory.
+    pub other_home: Option<str> = .None
+    pub is_broken: bool = false
+    pub default_profile: str = DEFAULT_PROFILE
+    /// The profiles and how many runners each should have.
+    pub profiles: Vec<(str, Option<u64>)> = []
+    pub runners: Vec<RunnerGlance> = []
+    pub can_have_service: bool = false
+    pub has_service: bool = false
+    pub sinks: Vec<str> = []
+    pub stopped_sinks: Vec<str> = []
+    pub is_supervised: bool = false
+    /// Whether a supervisor ever ran for this home.
+    pub was_supervised: bool = false
+}
+
+priv fn start_command(home: HomeGlance, profile: str) -> str {
+    if profile == home.default_profile { "hydra start" } else { "hydra start $profile" }
+}
+
+priv fn suggestion(command: str, reason: str) -> Suggestion {
+    Suggestion { command: clikit.sanitise(command, false), reason: clikit.sanitise(reason, false) }
+}
+
+/// At most three commands that fit `home`, the most pressing first.
+priv fn suggest_commands(home: HomeGlance) -> Vec<Suggestion> {
+    let out: Vec<Suggestion> = []
+    if home.is_broken { out.push(suggestion("hydra doctor", "config.json cannot be read; doctor names the problem and the other homes")) }
+    if home.other_home is .Some(other) { out.push(suggestion("hydra --home $other status", "this directory holds another Hydra home")) }
+    if home.is_broken { return out }
+
+    if home.profiles.is_empty() { out.push(suggestion("hydra init <url>", "no runner profile in ${home.home} yet")) }
+    for (name, wanted) in home.profiles {
+        let count: u64 = 0
+        for runner in home.runners {
+            if runner.profile == name { count += 1 }
+        }
+        if wanted is .Some(n) && count < n {
+            out.push(suggestion("${start_command(home, name)} --create", "profile $name has $count of $n runners"))
+            break
+        }
+    }
+    let gone: Option<RunnerGlance> = home.runners.find { r => !r.is_registered }
+    if gone is .Some(missing) {
+        out.push(suggestion("hydra remove ${missing.profile} ${missing.id}", "${missing.id} is recorded but its directory holds no runner"))
+    }
+    let idle: Vec<RunnerGlance> = home.runners.clone()
+    idle.retain(|r| r.desired.is_none() && !r.is_alive)
+    if !idle.is_empty() {
+        let profile = idle[0].profile.clone()
+        idle.retain(|r| r.profile == profile)
+        out.push(suggestion(start_command(home, profile), "${idle.len()} runner(s) of $profile were never started"))
+    }
+    if home.can_have_service && !home.has_service && !home.was_supervised && home.runners.any(|r| r.desired == .Some(.Running)) {
+        out.push(suggestion("hydra service install --dry-run", "nothing restarts runners after a reboot or crash"))
+    }
+    if home.has_service && !home.is_supervised {
+        out.push(suggestion("hydra service", "the service is installed but no supervisor runs; see ${home.home}/supervisor/supervisor.log"))
+    }
+    if !home.stopped_sinks.is_empty() {
+        let sink = home.stopped_sinks[0]
+        out.push(suggestion("hydra alerts --test --sink $sink", "the $sink sink stopped and alerts are queued"))
+    }
+    if (home.has_service || home.was_supervised) && home.sinks.is_empty() {
+        out.push(suggestion("hydra alerts discord --webhook-file <path>", "nobody hears about restarts or crash loops"))
+    }
+    if out.is_empty() && !home.runners.is_empty() { return [suggestion("hydra status", "see the fleet")] }
+    out.truncate(MAX_SUGGESTIONS)
+    out
+}
+
+/// Whether the pid file in `directory` names a process that exists.
+priv fn answers_in(directory: str) -> bool needs { std.sys.Fs, std.sys.Process } {
+    match read_pid(directory) {
+        .Some(pid) => pid_answers(pid),
+        .None => false,
+    }
+}
+
+/// Whether a definition of the service of `place` exists, that of a boot service among them.
+priv fn has_service_file(kind: ServiceKind, place: Place) -> bool needs { std.sys.Fs } {
+    let label = service_label(place.home, default_home(place.user_home))
+    let is_there = std.sys.Fs.exists(service_path(kind, label, place.user_home)) ?? false
+    is_there || (kind == .Launchd && (std.sys.Fs.exists(daemon_path(label)) ?? false))
+}
+
+/// Looks at the home of `place` for `suggest_commands`.
+priv fn glance_at(place: Place) -> HomeGlance needs { std.sys.Fs, std.sys.Process } {
+    let kind = service_kind()
+    let seen = HomeGlance { home: place.home.clone(), other_home: working_directory_home(place.home, place.cwd), can_have_service: kind.is_some() }
+    let loaded = try load_config(place.home)
+    let .Ok(config) = loaded else {
+        seen.is_broken = true
+        return seen
+    }
+    seen.default_profile = config.default_profile ?? DEFAULT_PROFILE
+    for profile in config.profiles {
+        seen.profiles.push((profile.key.clone(), profile.count))
+    }
+    for record in config.runners {
+        seen.runners.push(RunnerGlance { id: record.id.clone(), profile: record.profile.clone(), desired: record.desired, is_alive: answers_in(record.directory), is_registered: is_registered(record.directory) })
+    }
+    if kind is .Some(found) { seen.has_service = has_service_file(found, place) }
+    let queue = try load_queue(place.home)
+    for sink in configured_names(config.alerts) {
+        seen.sinks.push(sink_name(sink))
+        if queue is .Ok(state) && stopped_sink(state, sink).is_some() { seen.stopped_sinks.push(sink_name(sink)) }
+    }
+    let supervisor = supervisor_directory(place.home)
+    seen.is_supervised = answers_in(supervisor)
+    seen.was_supervised = std.sys.Fs.exists(supervisor) ?? false
+    seen
+}
+
+priv fn suggest_for(place: Place) -> Vec<Suggestion> needs { std.sys.Fs, std.sys.Process } {
+    suggest_commands(glance_at(place))
+}

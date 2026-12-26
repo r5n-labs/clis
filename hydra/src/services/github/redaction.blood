@@ -1,0 +1,108 @@
+namespace hydra
+
+priv const REDACTED: str = "[redacted]"
+priv const MAX_DETAIL_LENGTH: u64 = 200
+priv const MIN_TOKEN_LENGTH: u64 = 20
+
+/// `text` as the detail of a failure: without `token` or anything that looks like a GitHub token
+/// or a JWT, on one line, and at most 200 UTF-16 units long.
+priv fn scrub(text: str, token: str) -> str {
+    let bare = without_token_shapes(if token.is_empty() { text.clone() } else { text.replace(token, REDACTED) })
+    let out = ""
+    let length: u64 = 0
+    let gap = false
+    for c in bare.chars() {
+        if is_control_or_format(c) || is_js_space(c) {
+            gap = !out.is_empty()
+            continue
+        }
+        if gap {
+            if length + 1 > MAX_DETAIL_LENGTH { break }
+            out.push(" ")
+            length += 1
+            gap = false
+        }
+        let units: u64 = if c > 0xffff { 2 } else { 1 }
+        if length + units > MAX_DETAIL_LENGTH { break }
+        std.text.push_char(mut out, c)
+        length += units
+    }
+    out
+}
+
+/// `text` with every GitHub token (`ghs_…`, `github_pat_…`) and JWT in it replaced.
+priv fn without_token_shapes(text: str) -> str {
+    let out = ""
+    let from: u64 = 0
+    let at: u64 = 0
+    while at < text.len() {
+        let starts = at == 0 || !is_word(text.byte(at - 1))
+        let length: u64 = if starts { token_length(text, at) } else { 0 }
+        if length == 0 {
+            at += 1
+            continue
+        }
+        out.push(text[from..at])
+        out.push(REDACTED)
+        at += length
+        from = at
+    }
+    out.push(text[from..])
+    out
+}
+
+/// The length of the token that starts at `at` in `text`, or 0.
+priv fn token_length(text: str, at: u64) -> u64 {
+    if text.byte(at) != 'g' && text.byte(at) != 'e' { return 0 }
+    let rest = text[at..]
+    if rest.starts_with("github_pat_") {
+        let n = run_length(rest, 11, .Word)
+        return if n >= MIN_TOKEN_LENGTH { 11 + n } else { 0 }
+    }
+    if rest.starts_with("eyJ") {
+        let end: u64 = 3
+        for part in 0..3 {
+            if part > 0 {
+                if end >= rest.len() || rest.byte(end) != '.' { return 0 }
+                end += 1
+            }
+            let n = run_length(rest, end, .Base64Url)
+            if n == 0 { return 0 }
+            end += n
+        }
+        return end
+    }
+    let is_prefixed = rest.len() > 4 && rest.starts_with("gh") && std.bytes.of_str("opsur").contains(rest.byte(2)) && rest.byte(3) == '_'
+    if !is_prefixed { return 0 }
+    let n = run_length(rest, 4, .Alphanumeric)
+    let ends = 4 + n == rest.len() || rest.byte(4 + n) != '_'
+    if n >= MIN_TOKEN_LENGTH && ends { 4 + n } else { 0 }
+}
+
+/// The bytes a run in a token may hold.
+@derive(Copy)
+priv enum TokenBytes {
+    Alphanumeric,
+    Word,
+    Base64Url,
+}
+
+/// How many bytes from `at` in `text` are among `bytes`.
+priv fn run_length(text: str, at: u64, bytes: TokenBytes) -> u64 {
+    let n: u64 = 0
+    while at + n < text.len() {
+        let b = text.byte(at + n)
+        let fits = match bytes {
+            .Alphanumeric => is_alnum(b),
+            .Word => is_word(b),
+            .Base64Url => is_word(b) || b == '-',
+        }
+        if !fits { return n }
+        n += 1
+    }
+    n
+}
+
+priv fn is_word(b: u8) -> bool {
+    is_alnum(b) || b == '_'
+}

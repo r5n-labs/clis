@@ -1,0 +1,14 @@
+=== at most 30 s
+["command <root>/sink with 2 arguments","delivered","","0","the text\nof two lines"]
+["command <root>/vars with 2 arguments","delivered","","0","HOME=<root>\nPATH=/usr/bin:/bin:/usr/sbin:/sbin\n2: one|two words; $(x)\n"]
+["command <root>/silent with 2 arguments","failed","<root>/silent exited with 3","",""]
+["command <root>/loud with 2 arguments","failed","<root>/loud exited with 65: no route [31mto <root> host","",""]
+["command <root>/long with 2 arguments","failed","<root>/long exited with 1: word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word ","",""]
+["command <root>/printing with 2 arguments","delivered","","0",""]
+["command <root>/ended with 2 arguments","failed","<root>/ended was stopped by SIGTERM after at most 30 s","",""]
+["command <root>/plain with 2 arguments","failed","Cannot start <root>/plain (EACCES)","",""]
+["command <root>/sink","delivered","","0","the text\nof two lines"]
+["command <root>/absent with 1 argument","failed","Cannot start <root>/absent (ENOENT)","",""]
+["command <root>","failed","Cannot start <root> (EACCES)","",""]
+=== at most 1 s
+["command <root>/stuck with 2 arguments","failed","<root>/stuck was stopped by SIGKILL after at most 1 s","",""]

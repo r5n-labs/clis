@@ -1,0 +1,18 @@
+{
+  "author": "@ice-chillios",
+  "bin": { "hydra": "bin/hydra" },
+  "description": "Self-hosted GitHub Actions runners managed as one fleet on your own machine",
+  "files": ["bin", "schema.json", "dist/cli.js"],
+  "keywords": ["github", "runner", "self-hosted", "ci", "cd", "automation"],
+  "license": "Apache-2.0",
+  "name": "@r5n/hydra",
+  "optionalDependencies": {
+    "@r5n/hydra-darwin-arm64": "2.1.4",
+    "@r5n/hydra-linux-arm64": "2.1.4",
+    "@r5n/hydra-linux-x64": "2.1.4"
+  },
+  "os": ["darwin", "linux"],
+  "publishConfig": { "access": "public", "registry": "https://registry.npmjs.org/" },
+  "repository": { "type": "git", "url": "git+https://github.com/r5n-labs/clis.git" },
+  "version": "2.1.4"
+}

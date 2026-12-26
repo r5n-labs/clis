@@ -1,0 +1,143 @@
+namespace hydra
+
+pub const JOB_HOOKS_TAG: str = "JobHooksInvalid"
+
+priv const MAX_HOSTNAME_LENGTH: u64 = 253
+priv const JOB_HOOKS_HINT: str = "Fix the profile's jobHooks in config.json in the Hydra home; see the Hydra reference for the allowed values"
+priv const HOOK_SECTIONS: [str; 2] = ["dns", "workspaceCleanup"]
+priv const DNS_KEYS: [str; 3] = ["enabled", "hosts", "timeoutSeconds"]
+priv const CLEANUP_KEYS: [str; 2] = ["enabled", "keepToolCache"]
+
+/// The hosts the DNS hook waits for unless a profile names its own.
+pub const DEFAULT_DNS_HOSTS: [str; 4] = ["github.com", "api.github.com", "objects.githubusercontent.com", "pipelines.actions.githubusercontent.com"]
+pub const DEFAULT_DNS_TIMEOUT_SECONDS: u64 = 120
+
+/// The DNS hook, run when a job starts: it waits until GitHub's hosts resolve.
+pub struct DnsHook {
+    pub enabled: bool = true
+    pub hosts: Vec<str> = []
+    pub timeout_seconds: u64 = DEFAULT_DNS_TIMEOUT_SECONDS
+}
+
+/// The workspace cleanup hook, run when a job completes.
+@derive(Copy)
+pub struct CleanupHook {
+    pub enabled: bool = false
+    pub keep_tool_cache: bool = true
+}
+
+/// The job hooks of one profile, every setting resolved.
+pub struct JobHooks {
+    pub dns: DnsHook
+    pub workspace_cleanup: CleanupHook
+}
+
+/// The job hooks a profile gets when it names none.
+priv fn default_job_hooks() -> JobHooks {
+    let hosts: Vec<str> = []
+    for h in DEFAULT_DNS_HOSTS {
+        hosts.push(h.clone())
+    }
+    JobHooks { dns: DnsHook { hosts }, workspace_cleanup: CleanupHook {} }
+}
+
+/// The job hooks `hydra init` writes for a new profile: the defaults with workspace cleanup on.
+priv fn new_profile_job_hooks() -> JobHooks {
+    let hooks = default_job_hooks()
+    JobHooks { dns: hooks.dns, workspace_cleanup: CleanupHook { enabled: true } }
+}
+
+/// `hooks` as the `jobHooks` object of `config.json`.
+priv fn job_hooks_json(hooks: JobHooks) -> std.json.Value {
+    let dns = std.json.object()
+    dns.push("enabled", jbool(hooks.dns.enabled))
+    dns.push("hosts", jstrs(hooks.dns.hosts))
+    dns.push("timeoutSeconds", jnum(hooks.dns.timeout_seconds))
+    let cleanup = std.json.object()
+    cleanup.push("enabled", jbool(hooks.workspace_cleanup.enabled))
+    cleanup.push("keepToolCache", jbool(hooks.workspace_cleanup.keep_tool_cache))
+    let o = std.json.object()
+    o.push("dns", dns.finish())
+    o.push("workspaceCleanup", cleanup.finish())
+    o.finish()
+}
+
+/// The job hooks the `jobHooks` setting `settings` of a profile selects, each missing setting
+/// at its default.
+priv fn resolve_job_hooks(settings: Option<std.json.Value>) -> JobHooks fails { clikit.Fault } {
+    let defaults = default_job_hooks()
+    let raw = hook_section(settings, "jobHooks", HOOK_SECTIONS)?
+    let dns = hook_section(field_of(raw, "dns"), "jobHooks.dns", DNS_KEYS)?
+    let cleanup = hook_section(field_of(raw, "workspaceCleanup"), "jobHooks.workspaceCleanup", CLEANUP_KEYS)?
+    JobHooks {
+        dns: DnsHook {
+            enabled: hook_flag(field_of(dns, "enabled"), defaults.dns.enabled, "jobHooks.dns.enabled")?,
+            hosts: hook_hosts(field_of(dns, "hosts"), defaults.dns.hosts)?,
+            timeout_seconds: hook_seconds(field_of(dns, "timeoutSeconds"), defaults.dns.timeout_seconds)?,
+        },
+        workspace_cleanup: CleanupHook {
+            enabled: hook_flag(field_of(cleanup, "enabled"), defaults.workspace_cleanup.enabled, "jobHooks.workspaceCleanup.enabled")?,
+            keep_tool_cache: hook_flag(field_of(cleanup, "keepToolCache"), defaults.workspace_cleanup.keep_tool_cache, "jobHooks.workspaceCleanup.keepToolCache")?,
+        },
+    }
+}
+
+/// The failure for a job hook setting `label` that is not `expected`.
+priv fn hook_fault(message: str) -> clikit.Fault {
+    clikit.Fault { tag: JOB_HOOKS_TAG, message: message.clone(), hint: JOB_HOOKS_HINT }
+}
+
+/// The fields of the section `value` of the job hooks, empty when it is absent.
+priv fn hook_section(value: Option<std.json.Value>, label: str, keys: [str]) -> Vec<(str, std.json.Value)> fails { clikit.Fault } {
+    let .Some(v) = value else { return [] }
+    if !is_object(v) { fail hook_fault("Invalid $label: expected an object") }
+    let fields = members(v)
+    for f in fields {
+        if !contains_str(keys, f.0) { fail hook_fault("Unknown $label setting: ${f.0}") }
+    }
+    fields
+}
+
+priv fn hook_flag(value: Option<std.json.Value>, fallback: bool, label: str) -> bool fails { clikit.Fault } {
+    let .Some(v) = value else { return fallback }
+    let .Some(b) = v.as_bool() else { fail hook_fault("Invalid $label: expected a boolean") }
+    b
+}
+
+priv fn hook_hosts(value: Option<std.json.Value>, fallback: Vec<str>) -> Vec<str> fails { clikit.Fault } {
+    let .Some(v) = value else { return fallback.clone() }
+    let bad = hook_fault("Invalid jobHooks.dns.hosts: expected a non-empty list of hostnames")
+    if !(v is .List { .. }) { fail bad }
+    let hosts: Vec<str> = []
+    for item in items_of(v) {
+        let .Some(h) = item.as_str() else { fail bad }
+        if !is_hostname(h) { fail bad }
+        hosts.push(h)
+    }
+    if hosts.is_empty() { fail bad }
+    hosts
+}
+
+priv fn hook_seconds(value: Option<std.json.Value>, fallback: u64) -> u64 fails { clikit.Fault } {
+    let .Some(v) = value else { return fallback }
+    let .Some(n) = safe_integer(v) else { fail hook_fault("Invalid jobHooks.dns.timeoutSeconds: expected a positive whole number of seconds") }
+    if n < 1 { fail hook_fault("Invalid jobHooks.dns.timeoutSeconds: expected a positive whole number of seconds") }
+    n
+}
+
+/// Whether `h` is at most 253 characters of ASCII letters, digits, `.` and `-`, starting and
+/// ending with a letter or digit.
+priv fn is_hostname(h: str) -> bool {
+    if h.is_empty() || h.len() > MAX_HOSTNAME_LENGTH { return false }
+    for i in 0..h.len() {
+        let b = h.byte(i)
+        let edge = i == 0 || i == h.len() - 1
+        if !is_alnum(b) && (edge || (b != '.' && b != '-')) { return false }
+    }
+    true
+}
+
+/// Whether `b` is an ASCII letter or digit.
+priv fn is_alnum(b: u8) -> bool {
+    (b >= '0' && b <= '9') || (b >= 'a' && b <= 'z') || (b >= 'A' && b <= 'Z')
+}

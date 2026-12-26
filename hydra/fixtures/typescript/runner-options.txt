@@ -1,0 +1,35 @@
+=== prefixes
+"web-1.a_b"
+"9lives"
+["Runner name prefix must start with a letter or digit and use only letters, digits, '.', '_' and '-'","Got \"\"",2]
+["Runner name prefix must start with a letter or digit and use only letters, digits, '.', '_' and '-'","Got \"-web\"",2]
+["Runner name prefix must start with a letter or digit and use only letters, digits, '.', '_' and '-'","Got \".web\"",2]
+["Runner name prefix must start with a letter or digit and use only letters, digits, '.', '_' and '-'","Got \"a b\"",2]
+["Runner name prefix must start with a letter or digit and use only letters, digits, '.', '_' and '-'","Got \"web/1\"",2]
+["Runner name prefix must start with a letter or digit and use only letters, digits, '.', '_' and '-'","Got \"wéb\"",2]
+["Runner name prefix must start with a letter or digit and use only letters, digits, '.', '_' and '-'","Got \"a\\n\"",2]
+=== counts
+3
+4
+2
+10
+16
+3
+15
+5
+6
+["Runner count must be a positive safe integer","",2]
+["Runner count must be a positive safe integer","",2]
+["Runner count must be a positive safe integer","",2]
+["Runner count must be a positive safe integer","",2]
+["Runner count must be a positive safe integer","",2]
+["Runner count must be a positive safe integer","",2]
+["Runner count must be a positive safe integer","",2]
+["Runner count must be a positive safe integer","",2]
+9007199254740991
+["Runner count must be a positive safe integer","",2]
+["Runner count must be a positive safe integer","",2]
+["Runner count must be a positive safe integer","",2]
+["Runner count must be a positive safe integer","",2]
+5
+5

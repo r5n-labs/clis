@@ -1,0 +1,121 @@
+namespace hydra
+
+/// What an option takes.
+@derive(std.Eq, Copy)
+pub enum OptionKind {
+    Flag,
+    Number,
+    Text,
+}
+
+/// How prominent a command is: help lists `Primary` ones first, and leaves out `Internal` ones,
+/// which machines call.
+@derive(std.Eq, Copy)
+pub enum Tier {
+    Primary,
+    Advanced,
+    Internal,
+}
+
+/// One option. `name` is what JSON documents call it: `dryRun` is `--dry-run`, and `--dryRun` too.
+pub struct OptionSpec {
+    pub name: str
+    /// The letter of its short form, or `""`.
+    pub short: str = ""
+    pub kind: OptionKind = .Flag
+    /// The value of a number that is left out.
+    pub default: Option<u64> = .None
+    /// What help names as the default instead of `default`.
+    pub shown_default: str = ""
+    pub description: str
+}
+
+/// One positional argument; Hydra has none that is required. A `variadic` one takes all the rest.
+pub struct PositionalSpec {
+    pub name: str
+    pub variadic: bool = false
+    pub description: str
+}
+
+/// One command, the only description of it: the parser, the help pages and `--help --json` all read
+/// this table, so none can disagree with another. `path` holds its words, `service install`.
+pub struct CommandSpec {
+    pub path: str
+    pub description: str
+    pub tier: Tier = .Primary
+    pub json: bool = true
+    /// Whether it asks for what the command line leaves out.
+    pub prompts: bool = false
+    pub options: Vec<OptionSpec> = []
+    pub positionals: Vec<PositionalSpec> = []
+    pub examples: Vec<str> = []
+}
+
+/// The tiers in the order help lists them.
+priv const TIERS: [Tier; 3] = [.Primary, .Advanced, .Internal]
+
+priv fn tier_name(tier: Tier) -> str {
+    match tier {
+        .Primary => "primary",
+        .Advanced => "advanced",
+        .Internal => "internal",
+    }
+}
+
+priv fn kind_name(kind: OptionKind) -> str {
+    match kind {
+        .Flag => "boolean",
+        .Number => "number",
+        .Text => "string",
+    }
+}
+
+/// The last word of the path of `command`.
+priv fn command_name(command: CommandSpec) -> str {
+    let words = command.path.split(" ")
+    words[words.len() - 1].clone()
+}
+
+/// The commands directly below `path`; those of the first level for `""`.
+priv fn commands_below(path: str) -> Vec<CommandSpec> {
+    let prefix: str = if path.is_empty() { "" } else { "$path " }
+    let out: Vec<CommandSpec> = []
+    for command in hydra_commands() {
+        if command.path.starts_with(prefix) && !command.path[prefix.len()..].contains(" ") { out.push(command.clone()) }
+    }
+    out
+}
+
+priv fn command_at(path: str) -> Option<CommandSpec> {
+    hydra_commands().find { command => command.path == path }
+}
+
+/// The long spelling of an option: `dryRun` is `dry-run`.
+priv fn kebab(name: str) -> str {
+    let out = ""
+    for i in 0..name.len() {
+        let b = name.byte(i)
+        if b >= 'A' && b <= 'Z' && i > 0 { out.push("-") }
+        out.push(name[i..i + 1])
+    }
+    out.lower()
+}
+
+priv fn long_flag(option: OptionSpec) -> str {
+    "--${kebab(option.name)}"
+}
+
+/// The option that `spelling`, without its dashes, names in `options`.
+priv fn option_spelled(options: [OptionSpec], spelling: str) -> Option<OptionSpec> {
+    for option in options {
+        if option.name == spelling || kebab(option.name) == spelling || (!spelling.is_empty() && option.short == spelling) { return .Some(option.clone()) }
+    }
+    .None
+}
+
+/// The items of `first`, then those of `more`.
+priv fn joined<T: Clone>(first: Vec<T>, more: Vec<T>) -> Vec<T> {
+    let out = first.clone()
+    out.append_cloned(more)
+    out
+}

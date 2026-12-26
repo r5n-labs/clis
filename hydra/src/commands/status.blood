@@ -1,0 +1,57 @@
+namespace hydra
+
+/// `hydra status`.
+priv fn run_status(call: Call) -> Finished needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Clock, std.sys.Stdio, clikit.Sys, Child } fails { clikit.Fault } {
+    let lines: Vec<str> = []
+    let documents: Vec<std.json.Value> = []
+    let total: u64 = 0
+    let running: u64 = 0
+    for profile in require_profiles(call.config)? {
+        let recorded = profile_runners(call.config, profile.key)
+        let runners = list_profile_runners(profile)?
+        runners.retain(|r| recorded.any(|record| record.id == r.id))
+        runners.sort_by { a, b => compare_names(a.name, b.name) }
+        if !lines.is_empty() { lines.push("") }
+        lines.push("${profile.key} ${profile.url}")
+        if runners.is_empty() { lines.push("  No runners.") }
+        let shown: Vec<std.json.Value> = []
+        for runner in runners {
+            let status = runner_status_name(runner.status)
+            let pid: str = if runner.pid is .Some(pid) { " (pid: $pid)" } else { "" }
+            lines.push("  ● ${runner.name} $status$pid")
+            let members = [("id", jstr(runner.id)), ("name", jstr(runner.name)), ("status", jstr(status))].to_vec()
+            if runner.pid is .Some(pid) { members.push(("pid", jnum(pid))) }
+            shown.push(from_members(members))
+            if runner.status == .Running { running += 1 }
+        }
+        total += runners.len()
+        documents.push(from_members([("name", jstr(profile.key)), ("runners", jlist(shown)), ("url", jstr(profile.url))]))
+    }
+    lines.push("")
+    lines.push("$total runner(s) total, $running running")
+    say_text(call.json, std.text.join(lines, "\n"))
+    let out = [("profiles", jlist(documents)), ("running", jnum(running)), ("total", jnum(total))].to_vec()
+    if has_flag(call, "github") { out.push(("github", show_comparison(call)?)) }
+    finished(from_members(out))
+}
+
+/// Shows the runners here beside those GitHub lists, and gives the comparison as a document.
+priv fn show_comparison(call: Call) -> std.json.Value needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Clock, std.sys.Stdio, clikit.Sys, Child } fails { clikit.Fault } {
+    let github = connect_github(call.config)
+    let compared = compare_fleet(call.config, call.place, mut github)?
+    let lines: Vec<str> = []
+    let stale: u64 = 0
+    for scope in compared.scopes {
+        if !lines.is_empty() { lines.push("") }
+        lines.append_cloned(comparison_lines(scope))
+        stale += count_stale(scope.rows)
+    }
+    if compared.scopes.is_empty() {
+        say_text(call.json, "No GitHub profiles to compare.")
+    } else {
+        if stale > 0 { lines.append_cloned(["", "Run hydra cleanup --registrations --dry-run to review $stale stale registration(s)."]) }
+        say_text(call.json, std.text.join(lines, "\n"))
+        warn_unreadable_homes(call.json, compared.unreadable_homes)
+    }
+    from_members([("scopes", scopes_json(compared.scopes)), ("stale", jnum(stale)), ("unreadableHomes", jstrs(compared.unreadable_homes))])
+}

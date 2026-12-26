@@ -1,0 +1,163 @@
+namespace hydra
+
+/// What a command gets from the shell.
+pub struct Call {
+    pub place: Place
+    pub config: Config
+    pub command: CommandSpec
+    pub words: Words
+    pub json: bool = false
+    /// Whether it asks for what the command line leaves out.
+    pub interactive: bool = false
+}
+
+/// Whether the flag `name` of the call is on.
+priv fn has_flag(call: Call, name: str) -> bool {
+    is_on(call.words, name)
+}
+
+/// The number given for the option `name`, or its default.
+priv fn number_option(call: Call, name: str) -> Option<f64> {
+    match option_spelled(call.command.options, name) {
+        .Some(option) => number_for(call.words, option),
+        .None => .None,
+    }
+}
+
+/// The number of the option `name` when it is a safe integer of at least `least`, or the usage
+/// failure `message`.
+priv fn whole_option(call: Call, name: str, least: u64, message: str) -> u64 fails { clikit.Fault } {
+    let given: f64 = number_option(call, name) ?? -1.0
+    if whole_value(given, least) is .Some(n) { return n }
+    fail clikit.usage_error(message, "")
+}
+
+/// `value` when it is a safe integer of at least `least`.
+priv fn whole_value(value: f64, least: u64) -> Option<u64> {
+    if value < least.to_f64() || value > MAX_SAFE_INTEGER.to_f64() || value.to_u64().to_f64() != value { return .None }
+    .Some(value.to_u64())
+}
+
+/// The operand at `at`.
+priv fn operand(call: Call, at: u64) -> Option<str> {
+    if at < call.words.operands.len() { .Some(call.words.operands[at].clone()) } else { .None }
+}
+
+/// Every operand from `at` on.
+priv fn operands_from(call: Call, at: u64) -> Vec<str> {
+    if at < call.words.operands.len() { call.words.operands[at..].to_vec() } else { [] }
+}
+
+/// Runs Hydra on the command-line words `args` and returns the exit code. `program` is the path it was
+/// started from, which a service has to call.
+pub fn exec(args: Vec<str>, program: str) -> u8 needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Clock, std.sys.Random, std.sys.Stdio, std.sys.Signals, std.tasks.Tasks, clikit.Sys, clikit.Console, Child, Groups } {
+    let ran = try exec_words(args, program)
+    match ran {
+        .Ok(code) => code,
+        .Err(f) => report_failure(f, asks_for_json(args)),
+    }
+}
+
+/// Chooses the home, looks what the request does with it, and hands it on.
+priv fn exec_words(args: Vec<str>, program: str) -> u8 needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Clock, std.sys.Random, std.sys.Stdio, std.sys.Signals, std.tasks.Tasks, clikit.Sys, clikit.Console, Child, Groups } fails { clikit.Fault } {
+    let user_home: str = child_var("HOME") ?? "/"
+    let chosen = resolve_home(args, child_var(HOME_ENV), user_home)?
+    let place = Place { home: chosen.home.clone(), cwd: clikit.Sys.cwd() ?? "/", user_home, program: program.clone() }
+    let kind = request_kind(chosen.args)
+    let ignored = ignored_home(chosen, kind, place.cwd)?
+    if ignored is .Some(other) {
+        clikit.write_stderr("warning: ${clikit.sanitise("Ignoring $other: Hydra keeps its state in ${place.home}", true)}")
+        clikit.write_stderr("hint: ${clikit.sanitise("To manage that fleet, pass $HOME_FLAG $other or set $HOME_ENV=$other", true)}")
+    }
+    if kind == .Read || kind == .Write { let _ = load_config(place.home)? }
+    route(place, chosen.args, ignored.is_none())?
+}
+
+/// The home in the working directory that this request does not use, if there is one. A command that
+/// changes something fails when nobody chose between the two.
+priv fn ignored_home(chosen: HomeResolution, kind: RequestKind, cwd: str) -> Option<str> needs { std.sys.Fs } fails { clikit.Fault } {
+    if kind == .Help || kind == .Diagnose { return .None }
+    let .Some(other) = working_directory_home(chosen.home, cwd) else { return .None }
+    if chosen.source != .Default || kind != .Write { return .Some(other) }
+    fail clikit.fault(EXIT_TAG, "This directory holds the Hydra home $other, but no home was selected, so this command would act on ${chosen.home}", "Pass $HOME_FLAG <path> or set $HOME_ENV to choose $other or ${chosen.home}")
+}
+
+/// Runs the request `words` for the home of `place`; `clears` says whether the menu may clear the
+/// terminal first.
+priv fn route(place: Place, words: Vec<str>, clears: bool) -> u8 needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Clock, std.sys.Random, std.sys.Stdio, std.sys.Signals, std.tasks.Tasks, clikit.Sys, clikit.Console, Child, Groups } fails { clikit.Fault } {
+    let opening = open_words(words, global_options(), shared_options())?
+    let json = is_on(opening.flags, "json")
+    let help = is_on(opening.flags, "help")
+    let version = is_on(opening.flags, "version")
+    let menu = is_on(opening.flags, "interactive")
+    let .Some(name) = opening.command else {
+        if menu && !help && !version { return run_menu(place, json, clears)? }
+        if version && !help { return clikit.write_stdout(if json { json_text(version_document()) } else { "$TITLE $VERSION\n" }) }
+        return show_root_help(place, json, false)
+    }
+    if menu || version {
+        let misplaced = if menu { "--interactive" } else { "--version" }
+        fail clikit.usage_error("$misplaced cannot be combined with a command", "Run \"$NAME $misplaced\" on its own.")
+    }
+    if name == HELP_COMMAND {
+        let asked = help_request(opening.rest)?
+        if asked.words.is_empty() { return show_root_help(place, json, asked.all) }
+        refuse_retired(asked.words)?
+        let (command, _) = find_command(asked.words[0], asked.words[1..].to_vec())?
+        return show_command_help(command, json, asked.all)
+    }
+    refuse_retired(joined([name.clone()], leading_words(opening.rest)))?
+    let (command, left) = find_command(name, opening.rest)?
+    if help { return show_command_help(command, json, false) }
+    let done = run_command_line(place, command, left, json)?
+    report_finished(done, json)
+}
+
+priv fn refuse_retired(words: Vec<str>) fails { clikit.Fault } {
+    let info = hydra_info()
+    if clikit.retired_match(info, words) is .Some(r) { fail clikit.retired_fault(info, r) }
+}
+
+priv fn show_root_help(place: Place, json: bool, all: bool) -> u8 needs { std.sys.Fs, std.sys.Process, std.sys.Stdio } {
+    let suggestions = suggest_for(place)
+    clikit.write_stdout(if json { json_text(root_document(suggestions)) } else { "${root_help(suggestions, all)}\n" })
+}
+
+priv fn show_command_help(command: CommandSpec, json: bool, all: bool) -> u8 needs { std.sys.Stdio } {
+    clikit.write_stdout(if json { json_text(command_document(command)) } else { "${command_help(command, all)}\n" })
+}
+
+/// Parses the `words` of `command` and runs it.
+priv fn run_command_line(place: Place, command: CommandSpec, words: [str], json: bool) -> Finished needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Clock, std.sys.Random, std.sys.Stdio, std.sys.Signals, std.tasks.Tasks, clikit.Sys, clikit.Console, Child, Groups } fails { clikit.Fault } {
+    let hint = "Run \"$NAME ${command.path} --help\" for usage."
+    let options: Vec<OptionSpec> = joined(command.options, shared_options())
+    let read = parse_words(words, options)?
+    refuse_unknown(read, if command.json { options } else { joined(command.options, [help_option()]) }, hint)?
+    if json && !command.json { fail clikit.usage_error("$NAME ${command.path} does not support --json", hint) }
+    let takes = command.positionals.len()
+    let variadic = command.positionals.any(|p| p.variadic)
+    if !variadic && read.operands.len() > takes { fail clikit.usage_error("Unexpected argument: ${read.operands[takes]}", hint) }
+    let interactive = command.prompts && read.operands.is_empty() && clikit.can_ask(json)
+    let config = if command.path == "doctor" { empty_config(place.home) } else { load_config(place.home)? }
+    dispatch(Call { place: place.clone(), config, command: command.clone(), words: read, json, interactive })?
+}
+
+priv fn dispatch(call: Call) -> Finished needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Clock, std.sys.Random, std.sys.Stdio, std.sys.Signals, std.tasks.Tasks, clikit.Sys, clikit.Console, Child, Groups } fails { clikit.Fault } {
+    match call.command.path {
+        "init" => run_init(call)?,
+        "start" => run_start(call)?,
+        "stop" => run_stop(call)?,
+        "status" => run_status(call)?,
+        "logs" => run_logs(call)?,
+        "update" => run_update(call)?,
+        "remove" => run_remove(call)?,
+        "cleanup" => run_cleanup(call)?,
+        "profile" => run_profile(call)?,
+        "service" => run_service(call)?,
+        "service install" => run_service_install(call)?,
+        "service uninstall" => run_service_uninstall(call)?,
+        "alerts" => run_alerts(call)?,
+        "doctor" => run_doctor(call)?,
+        _ => run_supervise(call)?,
+    }
+}

@@ -1,0 +1,104 @@
+namespace hydra
+
+pub const CONFIG_LOCKED_TAG: str = "ConfigLocked"
+priv const RECORDS_LOCK: LockPolicy = LockPolicy { stale_ms: 60_000, guard_stale_ms: 5_000, poll_ms: 50 }
+
+/// One change to the runner records of a home.
+pub enum RecordChange {
+    /// Adds `record`, replacing the record of the same profile and id.
+    Record { record: RunnerRecord },
+    /// Sets the desired state of the records `ids` of `profile`.
+    SetDesired { profile: str, ids: Vec<str>, desired: Desired },
+    /// Drops the records `ids` of `profile`.
+    Drop { profile: str, ids: Vec<str> },
+}
+
+/// Applies `change` to the runner records of `home` and returns them: while it holds the lock
+/// file `runner-records.lock` it reads `config.json` again, so a record another command wrote
+/// meanwhile is kept, and saves `runners`. A fresh read that fails writes nothing. A lock another
+/// command still holds after the wait fails `ConfigLocked`; a lock file that cannot be created or
+/// read fails `ConfigError`, because retrying does not help.
+priv fn update_records(home: str, change: RecordChange) -> Vec<RunnerRecord> needs { std.sys.Fs, std.sys.Clock, std.sys.Random } fails { clikit.Fault } {
+    let lock_path = records_lock_path(home)
+    let held: Option<HeldLock> = try { acquire_lock(lock_path, RECORDS_LOCK)? } catch {
+        std.sys.IoError { kind, path: p } => fail clikit.Fault {
+            tag: CONFIG_ERROR_TAG,
+            message: "Cannot take the config lock $lock_path: ${io_text(kind, p)}",
+            hint: "Check that $home exists and is writable, and that $lock_path, if it exists, is a readable file",
+        },
+    }
+    let .Some(lock) = held else {
+        fail clikit.Fault { tag: CONFIG_LOCKED_TAG, message: "Another Hydra command holds the config lock $lock_path", hint: "Retry once it finishes; delete the lock only when no Hydra command is running" }
+    }
+    let result = try update_locked(home, change)
+    release_lock(move lock)
+    result?
+}
+
+/// Records `record` in `home`, replacing the record of the same profile and id.
+priv fn record_runner(home: str, record: RunnerRecord) needs { std.sys.Fs, std.sys.Clock, std.sys.Random } fails { clikit.Fault } {
+    let _ = update_records(home, .Record { record: record.clone() })?
+}
+
+/// Sets the desired state of the records `ids` of `profile` in `home`; nothing when `ids` is
+/// empty.
+priv fn set_desired_state(home: str, profile: str, ids: [str], desired: Desired) needs { std.sys.Fs, std.sys.Clock, std.sys.Random } fails { clikit.Fault } {
+    if ids.is_empty() { return }
+    let _ = update_records(home, .SetDesired { profile: profile.clone(), ids: ids.to_vec(), desired })?
+}
+
+/// Drops the records `ids` of `profile` from `home`.
+priv fn drop_runner_records(home: str, profile: str, ids: [str]) needs { std.sys.Fs, std.sys.Clock, std.sys.Random } fails { clikit.Fault } {
+    let _ = update_records(home, .Drop { profile: profile.clone(), ids: ids.to_vec() })?
+}
+
+priv fn update_locked(home: str, change: RecordChange) -> Vec<RunnerRecord> needs { std.sys.Fs, std.sys.Clock, std.sys.Random } fails { clikit.Fault } {
+    let fresh = load_config(home)?
+    let next = changed_records(fresh.runners, change)
+    let entries: Vec<std.json.Value> = []
+    for r in next {
+        entries.push(record_json(r))
+    }
+    set_config_key(home, "runners", jlist(move entries))?
+    next
+}
+
+/// `current` with `change` applied.
+priv fn changed_records(current: [RunnerRecord], change: RecordChange) -> Vec<RunnerRecord> {
+    let out: Vec<RunnerRecord> = []
+    match change {
+        .Record { record } => {
+            for r in current {
+                if !(r.profile == record.profile && r.id == record.id) { out.push(r.clone()) }
+            }
+            out.push(record.clone())
+        },
+        .SetDesired { profile, ids, desired } => {
+            for r in current {
+                let named = r.profile == profile && contains_str(ids, r.id)
+                out.push(if named { with_desired(r, desired) } else { r.clone() })
+            }
+        },
+        .Drop { profile, ids } => {
+            for r in current {
+                if r.profile != profile || !contains_str(ids, r.id) { out.push(r.clone()) }
+            }
+        },
+    }
+    out
+}
+
+/// `r` with the desired state `desired`.
+priv fn with_desired(r: RunnerRecord, desired: Desired) -> RunnerRecord {
+    RunnerRecord {
+        id: r.id.clone(),
+        profile: r.profile.clone(),
+        directory: r.directory.clone(),
+        name: r.name.clone(),
+        url: r.url.clone(),
+        created_at: r.created_at.clone(),
+        agent_id: r.agent_id,
+        desired: .Some(desired),
+        raw: r.raw.clone(),
+    }
+}

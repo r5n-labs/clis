@@ -1,0 +1,49 @@
+namespace hydra
+
+/// The settings of a course, and the course: what Discord answers and what happens in order.
+priv const COURSES: [(str, str, str); 14] = [
+    ("repeats of one kind", BOTH_ALERTS, r#"{"answers":[{"status":200,"headers":{},"body":"{\"id\":\"900\"}"},{"status":204,"headers":{},"body":""},{"status":200,"headers":{},"body":"[]"}],"steps":[["raise",{"profile":"main","reason":"runner-down","runner":"r-1","detail":"first"}],["deliver"],["advance",1000],["raise",{"profile":"main","reason":"runner-down","runner":"r-1","detail":"second"}],["raise",{"profile":"main","reason":"runner-down","runner":"r-2","detail":"third"}],["reopen"],["deliver"],["advance",899000],["deliver"],["advance",900000],["deliver"],["raise",{"profile":"main","reason":"runner-down","runner":"r-1","detail":"later"}],["deliver"]]}"#),
+    ("repeats counted into the next", COMMAND_ALERTS, r#"{"answers":[],"steps":[["raise",{"reason":"test"}],["advance",60000],["raise",{"reason":"test","detail":"again"}],["raise",{"reason":"test"}],["advance",840000],["raise",{"reason":"test","detail":"new"}],["deliver"]]}"#),
+    ("more than a sink takes", COMMAND_ALERTS, r#"{"answers":[],"steps":[["raise-many",13],["deliver"],["advance",300000],["raise",{"profile":"main","reason":"runner-offline","runner":"r-1"}],["reopen"],["deliver"],["advance",299999],["deliver"],["advance",1],["deliver"],["deliver"]]}"#),
+    ("a flush", COMMAND_ALERTS, r#"{"answers":[],"steps":[["raise-many",12],["flush"],["raise",{"profile":"p1","reason":"runner-crash-loop"}],["flush"],["flush"]]}"#),
+    ("retries", WEBHOOK_ALERTS, r#"{"answers":[{"status":500,"headers":{},"body":"no"},{"status":502,"headers":{},"body":""},{"status":302,"headers":{"location":"/elsewhere"},"body":""},{"status":500,"headers":{},"body":""},{"status":500,"headers":{},"body":""},{"status":500,"headers":{},"body":""},{"status":500,"headers":{},"body":""},{"status":500,"headers":{},"body":""},{"status":200,"headers":{},"body":"{\"id\":\"1\"}"},{"status":200,"headers":{},"body":"{\"id\":\"2\"}"},{"status":200,"headers":{},"body":"{\"id\":\"3\"}"}],"steps":[["raise",{"profile":"main","reason":"runner-down"}],["deliver"],["advance",29999],["deliver"],["advance",1],["deliver"],["raise",{"profile":"other","reason":"runner-down"}],["reopen"],["deliver"],["advance",60000],["deliver"],["advance",120000],["deliver"],["advance",240000],["deliver"],["advance",480000],["deliver"],["advance",960000],["deliver"],["advance",1799999],["deliver"],["advance",1],["deliver"],["advance",1800000],["deliver"]]}"#),
+    ("rate limits", WEBHOOK_ALERTS, r#"{"answers":[{"status":429,"headers":{},"body":"{\"retry_after\":1.5}"},{"status":200,"headers":{"x-ratelimit-remaining":"0","x-ratelimit-reset-after":"12.5"},"body":"{\"id\":\"1\"}"},{"status":200,"headers":{"x-ratelimit-remaining":"1","x-ratelimit-reset-after":"50"},"body":"{\"id\":\"2\"}"},{"status":429,"headers":{"retry-after":"2"},"body":"{\"retry_after\":\"x\"}"},{"status":429,"headers":{"retry-after":"abc"},"body":""},{"status":429,"headers":{"retry-after":"-3"},"body":""},{"status":429,"headers":{},"body":"{\"retry_after\":64.5}"},{"status":200,"headers":{"x-ratelimit-remaining":"0"},"body":"{\"id\":\"3\"}"}],"steps":[["raise",{"profile":"a","reason":"runner-down"}],["raise",{"profile":"b","reason":"runner-down"}],["deliver"],["raise",{"profile":"c","reason":"runner-down"}],["deliver"],["advance",30000],["deliver"],["advance",60000],["deliver"],["advance",64500],["deliver"]]}"#),
+    ("a refused webhook", BOTH_ALERTS, r#"{"answers":[{"status":404,"headers":{},"body":"{\"message\":\"Unknown Webhook\"}"},{"status":200,"headers":{},"body":"{\"id\":\"1\"}"},{"status":200,"headers":{},"body":"{\"id\":\"2\"}"}],"steps":[["raise",{"profile":"main","reason":"runner-down"}],["deliver"],["raise",{"profile":"other","reason":"runner-down"}],["reopen"],["deliver"],["put","webhook","https://discord.com/api/webhooks/12345678901234567/fixture-webhook-token-2"],["reopen"],["deliver"]]}"#),
+    ("a refused bot", BOT_ALERTS, r#"{"answers":[{"status":200,"headers":{},"body":"{\"id\":\"7\"}"},{"status":403,"headers":{},"body":"{}"}],"steps":[["raise",{"profile":"main","reason":"runner-down"}],["deliver"],["raise",{"profile":"other","reason":"runner-down"}],["deliver"],["deliver"]]}"#),
+    ("a bot whose token is refused", BOT_ALERTS, r#"{"answers":[{"status":401,"headers":{},"body":""}],"steps":[["raise",{"profile":"main","reason":"runner-down"}],["deliver"]]}"#),
+    ("an hour without delivery", BOTH_ALERTS, r#"{"answers":[],"steps":[["put","webhook",""],["raise",{"profile":"main","reason":"runner-down"}],["deliver"],["advance",3599999],["deliver"],["advance",1],["deliver"],["raise",{"profile":"other","reason":"runner-down"}],["advance",900000],["deliver"],["advance",3600000],["deliver"]]}"#),
+    ("a command that fails", BOTH_ALERTS, r##"{"answers":[{"status":200,"headers":{},"body":"{\"id\":\"1\"}"},{"status":200,"headers":{},"body":"{\"id\":\"2\"}"}],"steps":[["put","sink","#!/bin/sh\necho 'no  route' >&2\nexit 7\n"],["raise",{"profile":"main","reason":"runner-down"}],["deliver"],["advance",3600000],["deliver"],["deliver"]]}"##),
+    ("a queue that overflows", COMMAND_ALERTS, r##"{"answers":[],"steps":[["put","sink","#!/bin/sh\nexit 1\n"],["raise-many",60],["deliver"],["raise-many",101],["raise",{"profile":"last","reason":"runner-crash-loop","runner":"r-1"}],["deliver"],["put","sink","#!/bin/sh\n/bin/cat >> '<root>/sent'\necho >> '<root>/sent'\n"],["advance",30000],["deliver"]]}"##),
+    ("the end of fifteen minutes", COMMAND_ALERTS, r#"{"answers":[],"steps":[["raise",{"reason":"test"}],["advance",899999],["raise",{"reason":"test","detail":"inside"}],["deliver"],["advance",1],["raise",{"reason":"test","detail":"after"}],["advance",1000],["deliver"]]}"#),
+    ("the file between two messages", COMMAND_ALERTS, r##"{"answers":[],"steps":[["put","sink","#!/bin/sh\ncat > /dev/null\necho \"messages left: $(($(grep -o '\"id\"' '<root>/.hydra/alerts/queue.json' | wc -l)))\" >> '<root>/sent'\n"],["raise-many",3],["deliver"]]}"##),
+]
+
+/// What the real curl prints for the answers in `course`, one text for each.
+priv fn printed_answers(mut r: Recording, title: str, cwd: str, course: str) -> Vec<str> needs { std.sys.Fs, std.sys.Env, std.sys.Process } fails { clikit.Fault } {
+    let answers: std.json.Value = member(parse_json(course) ?? .Null, "answers") ?? .Null
+    let out: Vec<str> = []
+    if items_of(answers).is_empty() { return out }
+    for line in answer(mut r, "$title: what curl prints", cwd, "discord-prints", [std.json.encode(answers)])?.split("\n") {
+        out.push((parse_json(line) ?? .Null).as_str() ?? "")
+    }
+    out
+}
+
+test "alert: a queue delivers, repeats, holds back and retries as in TypeScript" {
+    provide { std.sys.Host, clikit.Sys.Live } {
+        let t = std.r#test.TempDir.with_prefix("hydra-alerts")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let r = recording("alert-courses")?
+        for i in 0..COURSES.len {
+            let (title, alerts, course) = COURSES[i]
+            let theirs = std.path.join(t.path(), "theirs-$i")
+            let mine = std.path.join(t.path(), "mine-$i")
+            build_alerts(theirs, alerts)?
+            build_alerts(mine, alerts)?
+            let printed = printed_answers(mut r, title, theirs, course)?
+            let expected = answer(mut r, title, theirs, "alert-course", [course.clone()])?
+            assert_same(title, expected, run_alert_course(mine, course, printed)?)
+        }
+        close_recording(r)?
+    }
+}

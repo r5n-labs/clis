@@ -1,0 +1,140 @@
+namespace hydra
+
+/// Both service managers for one service whose process is in `<root>/service.main`: they tell it, end
+/// it, and note when they were to start the next supervisor while the last one still ran.
+priv const MANAGER_STAND_IN: str = r#"#!/bin/sh
+root='<root>'
+echo "${0##*/} $*" >> "$root/service.calls"
+read -r main < "$root/service.main" || main=
+case " $* " in
+  *" print "*)
+    [ -n "$main" ] || exit 113
+    printf 'gui/501/hydra = {\n\tstate = running\n\targuments = {\n\t\tsupervise\n\t}\n\n\tpid = %s\n\tforks = 0\n}\n' "$main"
+    ;;
+  *" show "*) echo "${main:-0}" ;;
+  *" is-active "*) [ -n "$main" ] || exit 3 ;;
+  *" bootout "* | *" stop "*)
+    [ -n "$main" ] || exit 3
+    kill -TERM "$main"
+    : > "$root/service.main"
+    ;;
+  *" bootstrap "* | *" --now "*) if [ -f "$root/.hydra/supervisor/.pid" ]; then echo "a supervisor still ran" >> "$root/service.calls"; fi ;;
+esac
+"#
+
+/// A supervisor that needs half a second for its last pass. With `parent` it is the child of the
+/// process that the service manager knows, which passes SIGTERM on, as Bun is in a service of Hydra 2.
+priv const SUPERVISOR_STAND_IN: str = r#"
+my ($title, $root, $parent) = @ARGV;
+setpgrp(0, 0);
+$0 = $title;
+sub note { my ($path, $text) = @_; open(my $f, '>', "$path.new"); print $f $text; close($f); rename("$path.new", $path) }
+if ($parent) {
+  my $child = fork;
+  if ($child) { $SIG{TERM} = sub { kill 'TERM', $child }; note("$root/service.main", "$$\n"); while (waitpid($child, 0) != $child) {} exit 0 }
+}
+$SIG{TERM} = sub { select(undef, undef, undef, 0.5); unlink "$root/.hydra/supervisor/.pid"; exit 0 };
+note("$root/service.main", "$$\n") unless $parent;
+note("$root/.hydra/supervisor/.pid", $$);
+for (1 .. 600) { select(undef, undef, undef, 0.1); exit 0 unless -d $root }
+"#
+
+/// What installing the service of `kind` does beside a supervisor that the installed one started, itself
+/// or through a `parent`.
+priv fn assert_renewed(kind: ServiceKind, parent: bool, calls: [str]) needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Clock, std.sys.Random, clikit.Sys, Groups } fails { clikit.Fault, std.sys.IoError } {
+    let t = std.r#test.TempDir.with_prefix("hydra-renewal")?
+    defer std.r#test.TempDir.close_quiet(move t)
+    let root = std.sys.Fs.resolve(t.path())?
+    provide { Child.Fixed(renewal_vars(root)?) } {
+        let plan = renewal_plan(root, kind)?
+        put(plan.target.path, "the former definition")?
+        let pid = start_supervisor(root, parent)?
+        let adopted = try install_service(plan, load_config(plan.home)?)
+        let gone = !pid_answers(pid)
+        end_group(read_pid(std.path.join(root, ".hydra/supervisor")) ?? 0, root)?
+        assert adopted is .Ok(_)
+        assert gone
+        assert text_at(plan.target.path) == render_service(kind, plan.definition, false)
+        assert service_calls(root)?.replace("gui/${clikit.Sys.euid()}", "gui/<uid>") == "${std.text.join(calls.to_vec(), "\n")}\n"
+    }
+}
+
+priv fn renewal_vars(root: str) -> Vec<str> needs { std.sys.Fs, std.sys.Env, std.sys.Process } fails { clikit.Fault, std.sys.IoError } {
+    build_supervised(root, [], [])?
+    let vars = service_vars(root)?
+    for tool in [LAUNCHCTL, SYSTEMCTL] {
+        put_mode(root, "bin/$tool", "0755", MANAGER_STAND_IN.replace("<root>", root))?
+    }
+    put(std.path.join(root, "service.main"), "")?
+    std.sys.Fs.make_dir_all(std.path.join(root, ".hydra/supervisor"))?
+    vars
+}
+
+priv fn renewal_plan(root: str, kind: ServiceKind) -> ServicePlan needs { std.sys.Env, clikit.Sys, Child } fails { clikit.Fault } {
+    let place = Place { home: std.path.join(root, ".hydra"), cwd: root.clone(), user_home: root.clone() }
+    plan_service(kind, place, "/opt/hydra", child_vars(), clikit.Sys.euid(), "")?
+}
+
+/// Starts `SUPERVISOR_STAND_IN` and returns the pid of the supervisor.
+priv fn start_supervisor(root: str, parent: bool) -> u64 needs { std.sys.Fs, std.sys.Process, std.sys.Clock } fails { std.sys.IoError } {
+    spawn_perl(SUPERVISOR_STAND_IN, ["$root/supervisor stand-in", root.clone(), if parent { "1" } else { "" }])?
+    let directory = std.path.join(root, ".hydra/supervisor")
+    let _ = appears(std.path.join(directory, PID_FILE))
+    while text_at(std.path.join(root, "service.main")).is_empty() { std.sys.Clock.sleep(std.time.millis(HELPER_POLL_MS)) }
+    read_pid(directory) ?? 0
+}
+
+test "service: install renews the definition of a launchd service and starts its supervisor again" {
+    provide { std.sys.Host, clikit.Sys.Live, Groups.Live } {
+        for parent in [false, true] {
+            assert_renewed(.Launchd, parent, [
+                "launchctl print gui/<uid>/org.r5nlabs.hydra",
+                "launchctl bootout gui/<uid>/org.r5nlabs.hydra",
+                "launchctl print gui/<uid>/org.r5nlabs.hydra",
+                "launchctl bootout gui/<uid>/org.r5nlabs.hydra",
+                "launchctl bootstrap gui/<uid> <root>/Library/LaunchAgents/org.r5nlabs.hydra.plist",
+                "launchctl enable gui/<uid>/org.r5nlabs.hydra",
+            ])?
+        }
+    }
+}
+
+test "service: install renews the definition of a systemd service and starts its supervisor again" {
+    provide { std.sys.Host, clikit.Sys.Live, Groups.Live } {
+        for parent in [false, true] {
+            assert_renewed(.Systemd, parent, [
+                "systemctl --user show --property MainPID --value org.r5nlabs.hydra.service",
+                "systemctl --user stop org.r5nlabs.hydra.service",
+                "systemctl --user is-active --quiet org.r5nlabs.hydra.service",
+                "systemctl --user daemon-reload",
+                "systemctl --user enable --now org.r5nlabs.hydra.service",
+            ])?
+        }
+    }
+}
+
+test "service: install refuses beside a supervisor that a person started, and changes nothing" {
+    provide { std.sys.Host, clikit.Sys.Live, Groups.Live } {
+        for kind in [ServiceKind.Launchd, ServiceKind.Systemd] {
+            for case in ["another process", "no process", "no definition"] {
+                let t = std.r#test.TempDir.with_prefix("hydra-renewal")?
+                defer std.r#test.TempDir.close_quiet(move t)
+                let root = std.sys.Fs.resolve(t.path())?
+                provide { Child.Fixed(renewal_vars(root)?) } {
+                    let plan = renewal_plan(root, kind)?
+                    if case != "no definition" { put(plan.target.path, "the former definition")? }
+                    let pid = start_supervisor(root, false)?
+                    if case == "another process" { put(std.path.join(root, "service.main"), "99999999\n")? }
+                    if case == "no process" { put(std.path.join(root, "service.main"), "")? }
+                    let refused = fault_of(try install_service(plan, load_config(plan.home)?))
+                    let survived = pid_answers(pid)
+                    end_group(pid, root)?
+                    assert refused.tag == SUPERVISOR_RUNNING_TAG && refused.message == "A supervisor already runs for ${plan.home} (pid $pid)"
+                    assert survived
+                    assert text_at(plan.target.path) == if case == "no definition" { "<missing>" } else { "the former definition" }
+                    assert !service_calls(root)?.contains("bootout") && !text_at(std.path.join(root, "service.calls")).contains("stop")
+                }
+            }
+        }
+    }
+}

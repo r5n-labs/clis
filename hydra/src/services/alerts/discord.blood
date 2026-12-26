@@ -1,0 +1,172 @@
+namespace hydra
+
+priv const WEBHOOK_HOSTS: [str; 4] = ["discord.com", "discordapp.com", "canary.discord.com", "ptb.discord.com"]
+priv const MIN_WEBHOOK_DIGITS: u64 = 16
+priv const MAX_WEBHOOK_DIGITS: u64 = 20
+priv const MAX_WEBHOOK_TOKEN: u64 = 128
+priv const MAX_BOT_TOKEN: u64 = 256
+priv const DISCORD_TIMEOUT_S: u64 = 15
+priv const DISCORD_ATTEMPTS: u64 = 3
+priv const MAX_DISCORD_WAIT_MS: i64 = 30_000
+priv const DEFAULT_RETRY_S: f64 = 1.0
+priv const MAX_RETRY_S: f64 = 1_000_000_000.0
+priv const TOO_MANY_REQUESTS: u64 = 429
+/// The answers after which Discord accepts nothing more with these settings.
+priv const STOP_STATUSES: [u64; 3] = [401, 403, 404]
+priv const DISCORD_AGENT: str = "DiscordBot (https://www.npmjs.com/package/@r5n/hydra, $VERSION)"
+
+/// Where a message is posted and as whom. Both texts can be secret: they only ever reach curl's
+/// standard input.
+priv struct DiscordTarget {
+    path: str
+    authorization: str = ""
+}
+
+priv fn describe_discord(config: DiscordSink) -> str {
+    match config {
+        .Webhook { file } => "Discord webhook from $file",
+        .Bot { token_file, channel } => "Discord channel $channel as the bot in $token_file",
+    }
+}
+
+/// The file that holds the secret of `config`.
+priv fn discord_file(config: DiscordSink) -> str {
+    match config {
+        .Webhook { file } => file.clone(),
+        .Bot { token_file, .. } => token_file.clone(),
+    }
+}
+
+/// Reads the secret of `config` and gives where to post with it.
+priv fn discord_target(config: DiscordSink) -> DiscordTarget needs { std.sys.Fs, clikit.Sys } fails { clikit.Fault } {
+    match config {
+        .Webhook { file } => {
+            let .Some(path) = webhook_path(read_secret_file(file, "Discord webhook file")?) else {
+                fail clikit.fault(ERROR_TAG, "The Discord webhook file $file does not hold a https://discord.com/api/webhooks/<id>/<token> URL", "")
+            }
+            DiscordTarget { path: "$path?wait=true" }
+        },
+        .Bot { token_file, channel } => {
+            let token = read_secret_file(token_file, "Discord bot token file")?
+            if !is_token(token, true, MAX_BOT_TOKEN) { fail clikit.fault(ERROR_TAG, "The Discord bot token file $token_file does not hold a bot token", "") }
+            DiscordTarget { path: "/channels/$channel/messages", authorization: "Bot $token" }
+        },
+    }
+}
+
+/// The path of the webhook that `text` is the URL of, below the root of the API; `.None` for any
+/// other text.
+priv fn webhook_path(text: str) -> Option<str> {
+    let read = try std.url.parse(text)
+    let .Ok(url) = read else { return .None }
+    let plain = is_bare_userinfo(url.userinfo) && (url.query ?? "").is_empty() && (url.fragment ?? "").is_empty()
+    if url.scheme != "https" || !contains_str(WEBHOOK_HOSTS, url.host) || url.port.is_some() || !plain { return .None }
+    let parts = url.path.split("/")
+    let versioned = parts.len() == 6 && parts[2].starts_with("v") && is_digits(parts[2][1..])
+    if parts.len() != 5 && !versioned { return .None }
+    let id = parts[parts.len() - 2]
+    let token = parts[parts.len() - 1]
+    let known = parts[0].is_empty() && parts[1] == "api" && parts[parts.len() - 3] == "webhooks"
+    if !known || !is_digits(id) || id.len() < MIN_WEBHOOK_DIGITS || id.len() > MAX_WEBHOOK_DIGITS { return .None }
+    if !is_token(token, false, MAX_WEBHOOK_TOKEN) { return .None }
+    .Some("/webhooks/$id/$token")
+}
+
+/// Whether `text` is 1 to `limit` letters, digits, `_` or `-`, or dots where `has_dots` allows them.
+priv fn is_token(text: str, has_dots: bool, limit: u64) -> bool {
+    if text.is_empty() || text.len() > limit { return false }
+    for i in 0..text.len() {
+        let b = text.byte(i)
+        if !is_word(b) && b != '-' && !(has_dots && b == '.') { return false }
+    }
+    true
+}
+
+/// Posts `text` to Discord, waiting out short rate limits; `blocked_until` keeps the time Discord
+/// asked to be left alone until.
+priv fn send_to_discord(mut blocked_until: i64, config: DiscordSink, api: str, text: str) -> Delivery needs { std.sys.Fs, std.sys.Process, std.sys.Clock, clikit.Sys, Child } {
+    let ready = try discord_target(config)
+    let target: DiscordTarget = match ready {
+        .Ok(found) => found.clone(),
+        .Err(f) => return .Failed { detail: f.message.clone(), retry_after_ms: 0, status: .None },
+    }
+    for _ in 0..DISCORD_ATTEMPTS {
+        let wait = blocked_until - wall_ms()
+        if wait > MAX_DISCORD_WAIT_MS { return .Failed { detail: "Discord asked Hydra to wait", retry_after_ms: wait, status: .None } }
+        if wait > 0 { std.sys.Clock.sleep(std.time.millis(wait)) }
+        let posted = try post_message(target, api, text)
+        let answer: HttpAnswer = match posted {
+            .Ok(found) => found.clone(),
+            .Err(e) => return .Failed { detail: "Discord did not answer (${e.detail})", retry_after_ms: 0, status: .None },
+        }
+        if header(answer, "x-ratelimit-remaining") == .Some("0") { hold_off(mut blocked_until, header_seconds(answer, "x-ratelimit-reset-after")) }
+        if answer.status >= 200 && answer.status < 300 { return .Delivered { exit_code: .None, message_id: message_id(answer.body), status: .Some(answer.status) } }
+        if answer.status == TOO_MANY_REQUESTS {
+            let told = retry_seconds(answer.body)
+            hold_off(mut blocked_until, if told.is_some() { told } else { header_seconds(answer, "retry-after") })
+            continue
+        }
+        if STOP_STATUSES.any(|s| s == answer.status) { return .Stopped { detail: "Discord refused the ${refused_part(config)}", status: answer.status } }
+        return .Failed { detail: "Discord returned ${answer.status}", retry_after_ms: 0, status: .Some(answer.status) }
+    }
+    .Failed { detail: "Discord kept answering 429", retry_after_ms: std.num.max(blocked_until - wall_ms(), 0), status: .Some(TOO_MANY_REQUESTS) }
+}
+
+priv fn refused_part(config: DiscordSink) -> str {
+    match config {
+        .Webhook { .. } => "webhook",
+        .Bot { channel, .. } => "bot token for channel $channel",
+    }
+}
+
+/// Moves `blocked_until` to `seconds` from now, unless it is later already. What is no usable number
+/// counts as one second.
+priv fn hold_off(mut blocked_until: i64, seconds: Option<f64>) needs { std.sys.Clock } {
+    let given: f64 = seconds ?? DEFAULT_RETRY_S
+    let wait: f64 = if given < 0.0 { DEFAULT_RETRY_S } else if given > MAX_RETRY_S { MAX_RETRY_S } else { given }
+    blocked_until = std.num.max(blocked_until, wall_ms() + std.f64.to_i64(std.f64.ceil(wait * MS_PER_SECOND.to_f64())))
+}
+
+priv fn header_seconds(answer: HttpAnswer, name: str) -> Option<f64> {
+    let .Some(value) = header(answer, name) else { return .None }
+    if js_trim(value).is_empty() { .None } else { js_number(value) }
+}
+
+priv fn retry_seconds(body: str) -> Option<f64> {
+    let .Some(doc) = parse_json(body) else { return .None }
+    let .Some(value) = member(doc, "retry_after") else { return .None }
+    value.as_f64()
+}
+
+priv fn message_id(body: str) -> Option<str> {
+    let .Some(doc) = parse_json(body) else { return .None }
+    let .Some(id) = member(doc, "id") else { return .None }
+    id.as_str()
+}
+
+/// Posts one message through curl. Its URL, the bot token and the text are lines on curl's standard
+/// input, because every user of the machine can read arguments, and what curl itself says is never
+/// passed on: it can repeat them.
+priv fn post_message(target: DiscordTarget, api: str, text: str) -> HttpAnswer needs { std.sys.Fs, std.sys.Process, Child } fails { Unanswered } {
+    let args: Vec<str> = ["--disable", "--silent", "--globoff", "--proto", "=http,https", "--include", "--suppress-connect-headers", "--max-time", "$DISCORD_TIMEOUT_S", "--config", "-"]
+    let body = std.json.encode(from_members([("allowed_mentions", from_members([("parse", jlist([]))])), ("content", jstr("```\n$text\n```"))]))
+    let lines: Vec<str> = ["url = ${curl_quote("$api${target.path}")}", "request = \"POST\"", "user-agent = ${curl_quote(DISCORD_AGENT)}", "header = \"Content-Type: application/json\"", "header = \"Expect:\"", "data-raw = ${curl_quote(body)}"]
+    if !target.authorization.is_empty() { lines.push("header = ${curl_quote("Authorization: ${target.authorization}")}") }
+    let ran: Ran = run_with_input(child_command("curl", args, "", .None), "${std.text.join(lines, "\n")}\n") catch {
+        std.sys.IoError { kind, .. } => fail not_run("curl", kind),
+    }
+    if ran.code == 0 && parse_http_answer(ran.stdout) is .Some(answer) { return answer }
+    fail Unanswered { detail: curl_failure(ran.code) }
+}
+
+/// What the exit code of curl means, in words of Hydra's own.
+priv fn curl_failure(code: i64) -> str {
+    match code {
+        5 | 6 => "the host was not found",
+        7 => "ECONNREFUSED",
+        28 => "timed out after $DISCORD_TIMEOUT_S s",
+        35 | 51 | 58 | 60 => "no secure connection",
+        52 | 56 => "the connection was closed",
+        _ => "curl exited with $code",
+    }
+}

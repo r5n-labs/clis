@@ -1,0 +1,148 @@
+namespace hydra
+
+priv const NEW_FILE_MODE: u32 = 0o666
+priv const PERMISSION_BITS: u32 = 0o7777
+priv const REPAIR_HINT: str = "Repair the file and try again"
+priv const SAVE_LOCK: LockPolicy = LockPolicy { stale_ms: 5_000, guard_stale_ms: 5_000, poll_ms: 10 }
+
+/// The configuration of `home`: the empty one when `config.json` is missing, else the file
+/// checked strictly.
+priv fn load_config(home: str) -> Config needs { std.sys.Fs } fails { clikit.Fault } {
+    let path = state_paths(home).config
+    let text: str = try { std.sys.Fs.read_text(path)? } catch {
+        std.sys.IoError { kind, path: p } => {
+            if kind is .NotFound { return empty_config(home) }
+            fail config_fault(path, io_text(kind, p))
+        },
+        std.Malformed { .. } => fail config_fault(path, "not valid UTF-8"),
+    }
+    parse_config(home, text)?
+}
+
+/// The operating system's words for `kind`, with the `path` it names.
+priv fn io_text(kind: std.sys.IoKind, path: str) -> str {
+    clikit.describe_io(std.sys.IoError { kind, path: path.clone() })
+}
+
+/// Saves `value` as the top-level `key` of the `config.json` of `home`, as cli-core's
+/// `ConfigManager.set` does: while it holds the lock file `<file>.lock` it reads the file again,
+/// keeps every other key where it is, adds `profiles` when the file has none and `key` last when
+/// it is new, and writes two-space JSON through a temporary file renamed over the end of the
+/// file's symbolic links, keeping its permission bits.
+priv fn set_config_key(home: str, key: str, value: std.json.Value) needs { std.sys.Fs, std.sys.Clock, std.sys.Random } fails { clikit.Fault } {
+    change_config_key(home, key, .Some(value.clone()))?
+}
+
+/// Saves the `config.json` of `home` without the top-level `key`.
+priv fn drop_config_key(home: str, key: str) needs { std.sys.Fs, std.sys.Clock, std.sys.Random } fails { clikit.Fault } {
+    change_config_key(home, key, .None)?
+}
+
+priv fn change_config_key(home: str, key: str, value: Option<std.json.Value>) needs { std.sys.Fs, std.sys.Clock, std.sys.Random } fails { clikit.Fault } {
+    let path = state_paths(home).config
+    let target = save_target(path)
+    let lock_path = config_lock_path(target)
+    let held: Option<HeldLock> = try {
+        std.sys.Fs.make_dir_all(parent_of(target))?
+        acquire_lock(lock_path, SAVE_LOCK)?
+    } catch {
+        std.sys.IoError { kind, path: p } => fail save_failure(path, io_text(kind, p)),
+    }
+    let .Some(lock) = held else { fail save_failure(path, "timed out waiting for $lock_path, which another process holds") }
+    let result = try save_locked(path, target, key, value)
+    release_lock(move lock)
+    result?
+}
+
+/// The file a save of `path` writes: `path` with every symbolic link resolved, also when the
+/// file at the end does not exist yet.
+priv fn save_target(path: str) -> str needs { std.sys.Fs } {
+    std.sys.Fs.resolve(path) ?? path.clone()
+}
+
+priv fn save_locked(path: str, target: str, key: str, value: Option<std.json.Value>) needs { std.sys.Fs } fails { clikit.Fault } {
+    let existing: Option<std.json.Value> = read_stored(path, target)?
+    let doc: std.json.Value = existing ?? jempty()
+    if member(doc, "profiles").is_none() { doc = with_key(doc, "profiles", jempty()) }
+    doc = if value is .Some(v) { with_key(doc, key, v) } else { without_key(doc, key) }
+    let mode: u32 = match existing {
+        .Some(_) => match (try std.sys.Fs.stat(target)) {
+            .Ok(st) => st.mode.to_u32() & PERMISSION_BITS,
+            .Err(_) => NEW_FILE_MODE,
+        },
+        .None => NEW_FILE_MODE,
+    }
+    try { write_file_mode(target, json_text(doc), mode)? } catch {
+        std.sys.IoError { kind, path: p } => fail save_failure(path, io_text(kind, p)),
+    }
+}
+
+/// Writes `text` at `path` through a temporary sibling created with `mode` (less the umask)
+/// and renamed over it; a failed write leaves the old file and no temporary one.
+priv fn write_file_mode(path: str, text: str, mode: u32) needs { std.sys.Fs } fails { std.sys.IoError } {
+    let f = std.sys.AtomicFile.create(path, mode)?
+    let wrote = try f.write_all(std.bytes.of_str(text))
+    match wrote {
+        .Ok(_) => std.sys.AtomicFile.commit(move f)?,
+        .Err(e) => {
+            std.sys.AtomicFile.abort(move f)
+            fail e.clone()
+        },
+    }
+}
+
+/// The document the file at `target` holds, `.None` when it is missing, or the failure that
+/// refuses to overwrite a file that cannot be read as a JSON object.
+priv fn read_stored(path: str, target: str) -> Option<std.json.Value> needs { std.sys.Fs } fails { clikit.Fault } {
+    let unreadable = clikit.Fault { tag: CONFIG_ERROR_TAG, message: "Cannot overwrite unreadable config at $path", hint: REPAIR_HINT }
+    let text: str = try { std.sys.Fs.read_text(target)? } catch {
+        std.sys.IoError { kind, .. } => {
+            if kind is .NotFound { return .None }
+            fail unreadable
+        },
+        std.Malformed { .. } => fail unreadable,
+    }
+    let .Some(doc) = parse_json(text) else { fail unreadable }
+    if !is_object(doc) { fail unreadable }
+    .Some(doc)
+}
+
+priv fn save_failure(path: str, cause: str) -> clikit.Fault {
+    clikit.Fault {
+        tag: CONFIG_ERROR_TAG,
+        message: "Cannot save config at $path: $cause",
+        hint: "Check that ${parent_of(path)} is writable and that no other process is saving the file",
+    }
+}
+
+/// `profiles` as the `profiles` object of `config.json`: each profile as the file held it, its
+/// directory written absolute.
+priv fn profiles_json(profiles: [Profile]) -> std.json.Value {
+    let o = std.json.object()
+    for p in profiles {
+        o.push(p.key, with_key(p.raw, "directory", jstr(p.directory)))
+    }
+    o.finish()
+}
+
+/// `record` as an entry of `runners`: the record as the file held it with every known field
+/// set from `record`, the directory absolute.
+priv fn record_json(record: RunnerRecord) -> std.json.Value {
+    let v = with_key(record.raw, "id", jstr(record.id))
+    v = with_key(v, "profile", jstr(record.profile))
+    v = with_key(v, "directory", jstr(record.directory))
+    if record.name is .Some(name) { v = with_key(v, "name", jstr(name)) }
+    if record.url is .Some(url) { v = with_key(v, "url", jstr(url)) }
+    if record.created_at is .Some(at) { v = with_key(v, "createdAt", jstr(at)) }
+    if record.agent_id is .Some(id) { v = with_key(v, "agentId", jnum(id)) }
+    if record.desired is .Some(d) { v = with_key(v, "desired", jstr(desired_text(d))) }
+    v
+}
+
+/// `d` as `config.json` writes it.
+priv fn desired_text(d: Desired) -> str {
+    match d {
+        .Running => "running",
+        .Stopped => "stopped",
+    }
+}

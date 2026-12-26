@@ -1,0 +1,115 @@
+namespace hydra
+
+pub const DEFAULT_INTERVAL_MS: i64 = 15_000
+pub const DEFAULT_CHECK_INTERVAL_MS: i64 = 5 * MS_PER_MINUTE
+pub const DEFAULT_OFFLINE_AFTER_MS: i64 = 10 * MS_PER_MINUTE
+pub const DEFAULT_RECONCILE_INTERVAL_MS: i64 = 60 * MS_PER_MINUTE
+
+/// How often a supervisor does what; an interval of 0 turns a check off.
+@derive(Copy)
+pub struct SuperviseOptions {
+    pub interval_ms: i64 = DEFAULT_INTERVAL_MS
+    pub check_interval_ms: i64 = DEFAULT_CHECK_INTERVAL_MS
+    /// How long GitHub may show a running runner offline before it is restarted.
+    pub offline_after_ms: i64 = DEFAULT_OFFLINE_AFTER_MS
+    pub reconcile_interval_ms: i64 = DEFAULT_RECONCILE_INTERVAL_MS
+    /// Makes one pass that does everything, and ends.
+    pub once: bool = false
+}
+
+/// The supervisor of one home, and what it remembers between its passes.
+pub struct Supervisor {
+    pub place: Place
+    pub options: SuperviseOptions
+    priv tracks: Map<str, Track>
+    priv offline_since: Map<str, i64>
+    priv check_due: i64 = 0
+    priv reconcile_due: i64 = 0
+    /// The runners it started as its own children, which it has to reap.
+    priv children: Vec<u64> = []
+}
+
+priv fn new_supervisor(place: Place, options: SuperviseOptions) -> Supervisor {
+    Supervisor { place: place.clone(), options, tracks: Map.new(), offline_since: Map.new() }
+}
+
+/// Writes `text` as one line of the supervisor's log, after the time.
+priv fn emit_line(text: str) needs { std.sys.Stdio, std.sys.Clock } {
+    let _ = clikit.write_stdout("${iso_ms(wall_ms())} $text\n")
+}
+
+/// Keeps the runners of a home alive until SIGTERM or SIGINT, as the one supervisor of that home.
+/// The runners are sessions of their own, so they go on running when it ends.
+priv fn supervise(place: Place, options: SuperviseOptions) needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Clock, std.sys.Random, std.sys.Stdio, std.sys.Signals, clikit.Sys, Child, Groups } fails { clikit.Fault } {
+    let lock = acquire_supervisor_lock(place.home)?
+    let ended = try supervise_locked(place, options)
+    release_supervisor_lock(move lock)
+    ended?
+}
+
+priv fn supervise_locked(place: Place, options: SuperviseOptions) needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Clock, std.sys.Random, std.sys.Stdio, std.sys.Signals, clikit.Sys, Child, Groups } fails { clikit.Fault } {
+    let watcher = try { std.sys.Signals.open([.Term, .Int])? } catch {
+        std.sys.IoError { kind, path } => fail clikit.fault(ERROR_TAG, "Cannot wait for signals: ${io_text(kind, path)}", ""),
+    }
+    emit_line("supervising ${place.home} every ${options.interval_ms / MS_PER_SECOND}s; runners keep running if this stops")
+    let s = new_supervisor(place, options)
+    loop {
+        supervise_pass(mut s)
+        if options.once || is_told_to_stop(watcher, options.interval_ms) { break }
+    }
+    emit_line("stopped")
+    std.sys.Signals.close(move watcher) ?? ()
+}
+
+/// Waits `limit_ms` for a signal to stop; `true` as soon as one has arrived.
+priv fn is_told_to_stop(watcher: std.sys.SignalWatcher, limit_ms: i64) -> bool needs { std.sys.Clock, std.sys.Signals } {
+    let deadline = std.sys.Clock.now() + limit_ms.to_u64() * NS_PER_MS.to_u64()
+    loop {
+        let left = std.u64.saturating_sub(deadline, std.sys.Clock.now())
+        let heard = try std.sys.Signals.wait(watcher, .Some(left))
+        if heard is .Ok(.Some(_)) { return true }
+        if std.sys.Clock.now() >= deadline { return false }
+    }
+}
+
+/// One look at everything; whatever goes wrong is a line in the log, and the next pass tries again.
+priv fn supervise_pass(mut s: Supervisor) needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Clock, std.sys.Random, std.sys.Stdio, clikit.Sys, Child, Groups } {
+    reap_children(mut s)
+    let loaded = try load_config(s.place.home)
+    match loaded {
+        .Ok(config) => {
+            let done = try run_pass(mut s, config)
+            if done is .Err(f) { emit_line("pass failed: ${f.message}") }
+        },
+        .Err(f) => emit_line("cannot read the config: ${f.message}"),
+    }
+}
+
+priv fn run_pass(mut s: Supervisor, config: Config) needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Clock, std.sys.Random, std.sys.Stdio, clikit.Sys, Child, Groups } fails { clikit.Fault } {
+    let queue = open_alert_queue(s.place.home, config.alerts)?
+    let alive = supervise_runners(mut s, config, mut queue)?
+    let github = connect_github(config)
+    let now = wall_ms()
+    if s.options.check_interval_ms > 0 && (s.options.once || now >= s.check_due) {
+        s.check_due = now + s.options.check_interval_ms
+        let checked = try check_offline(mut s, config, mut github, alive, mut queue)
+        if checked is .Err(f) { emit_line("offline check failed: ${f.message}") }
+    }
+    if s.options.reconcile_interval_ms > 0 && (s.options.once || now >= s.reconcile_due) {
+        s.reconcile_due = now + s.options.reconcile_interval_ms
+        let reconciled = try reconcile_registrations(s.place, config, mut github)
+        if reconciled is .Err(f) { emit_line("reconcile failed: ${f.message}") }
+    }
+    let delivered = try deliver_alerts(mut queue, false)
+    if delivered is .Err(f) { emit_line("alert delivery failed: ${f.message}") }
+}
+
+/// Lets the system forget the runners this process started that have exited.
+priv fn reap_children(mut s: Supervisor) needs { std.sys.Process, Groups } {
+    let left: Vec<u64> = []
+    for pid in s.children {
+        Groups.reap(pid)
+        if pid_answers(pid) { left.push(pid) }
+    }
+    s.children = left
+}

@@ -1,0 +1,254 @@
+namespace hydra
+
+pub const UNDELIVERED_AFTER_MS: i64 = 60 * MS_PER_MINUTE
+pub const MAX_QUEUED_PER_SINK: u64 = 100
+priv const BASE_RETRY_MS: i64 = 30_000
+priv const MAX_RETRY_MS: i64 = 30 * MS_PER_MINUTE
+
+/// The alerts of a home and the sinks they go to, for one command or one pass of the supervisor.
+pub struct AlertQueue {
+    pub home: str
+    pub host: str
+    pub sinks: Vec<AlertSink>
+    pub state: QueueState
+    /// What came of each message sent, in order.
+    pub events: Vec<DeliveryEvent> = []
+}
+
+/// What came of one message for `sink`.
+pub struct DeliveryEvent {
+    pub sink: SinkName
+    pub is_digest: bool
+    pub delivery: Delivery
+}
+
+/// The alerts that wait too long for one sink.
+pub struct Undelivered {
+    pub sink: SinkName
+    pub count: u64
+    pub oldest: i64
+    pub error: Option<str>
+}
+
+/// The queue that `home` keeps, for the sinks that `alerts` names.
+priv fn open_alert_queue(home: str, alerts: Option<AlertsConfig>) -> AlertQueue needs { std.sys.Fs, std.sys.Env, Child } fails { clikit.Fault } {
+    let sinks = configured_sinks(alerts, .None)?
+    AlertQueue { home: home.clone(), host: std.sys.Env.hostname() ?? "", sinks, state: load_queue(home)? }
+}
+
+/// Queues `alert` for every sink, or counts it when one of its kind was sent lately.
+priv fn raise_alert(mut queue: AlertQueue, alert: Alert) needs { std.sys.Fs, std.sys.Clock, std.sys.Random } fails { clikit.Fault } {
+    raise_beside(mut queue, alert, .None)?
+    save_queue(queue.home, queue.state)?
+}
+
+/// Sends what is due, sink after sink. With `flush` it does not wait for the time of a digest.
+priv fn deliver_alerts(mut queue: AlertQueue, flush: bool) needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Clock, std.sys.Random, clikit.Sys, Child } fails { clikit.Fault } {
+    for admitted in due_repeats(mut queue.state.reasons, wall_ms()) {
+        enqueue_alert(mut queue, admitted, .None)?
+    }
+    save_queue(queue.home, queue.state)?
+    for at in 0..queue.sinks.len() {
+        deliver_to_sink(mut queue, at, flush)?
+    }
+    raise_undelivered(mut queue)?
+    save_queue(queue.home, queue.state)?
+}
+
+/// The time to wait after the `attempts`th attempt that failed.
+priv fn retry_delay(attempts: u64) -> i64 {
+    let delay = BASE_RETRY_MS
+    for _ in 1..attempts {
+        delay = std.num.min(delay * 2, MAX_RETRY_MS)
+    }
+    delay
+}
+
+/// The alerts of `state` that have waited an hour at `now` for one of `sinks`.
+priv fn undelivered_alerts(state: QueueState, now: i64, sinks: [SinkName]) -> Vec<Undelivered> {
+    let waiting: Vec<Undelivered> = []
+    for m in state.messages {
+        if !sinks.any(|s| s == m.sink) { continue }
+        let known: Option<u64> = waiting.find_index(|w| w.sink == m.sink)
+        let .Some(at) = known else {
+            waiting.push(Undelivered { sink: m.sink, count: 1, oldest: m.created_at, error: m.error.clone() })
+            continue
+        }
+        waiting[at].count += 1
+        waiting[at].oldest = std.num.min(waiting[at].oldest, m.created_at)
+        if m.error.is_some() { waiting[at].error = m.error.clone() }
+    }
+    waiting.retain(|w| now - w.oldest >= UNDELIVERED_AFTER_MS)
+    waiting
+}
+
+/// `raise_alert` for every sink but `exclude`, without saving.
+priv fn raise_beside(mut queue: AlertQueue, alert: Alert, exclude: Option<SinkName>) needs { std.sys.Clock, std.sys.Random } fails { clikit.Fault } {
+    if admit_alert(mut queue.state.reasons, alert, wall_ms()) is .Some(admitted) { enqueue_alert(mut queue, admitted, exclude)? }
+}
+
+priv fn enqueue_alert(mut queue: AlertQueue, admitted: Admitted, exclude: Option<SinkName>) needs { std.sys.Clock, std.sys.Random } fails { clikit.Fault } {
+    let now = wall_ms()
+    let text = render_alert(admitted.alert, now, admitted.count, admitted.since, queue.host)
+    let item = DigestItem { count: admitted.count, profile: admitted.alert.profile.clone(), reason: admitted.alert.reason }
+    for at in 0..queue.sinks.len() {
+        let sink = name_of_sink(queue.sinks[at])
+        if exclude == .Some(sink) { continue }
+        if messages_for(queue.state, sink).len() >= MAX_QUEUED_PER_SINK { let _ = fold_messages(mut queue, sink, false)? }
+        queue.state.messages.push(QueuedMessage { created_at: now, id: new_message_id()?, items: [item.clone()], next_attempt_at: now, sink, text: text.clone() })
+    }
+}
+
+priv fn new_message_id() -> str needs { std.sys.Random } fails { clikit.Fault } {
+    let id = std.Uuid.v4() catch {
+        std.os.Errno { .. } => fail clikit.fault(ERROR_TAG, "Cannot make an id for an alert", ""),
+    }
+    id.text()
+}
+
+/// The messages that wait for `sink`, in their order.
+priv fn messages_for(state: QueueState, sink: SinkName) -> Vec<QueuedMessage> {
+    let out: Vec<QueuedMessage> = []
+    for m in state.messages {
+        if m.sink == sink { out.push(m.clone()) }
+    }
+    out
+}
+
+/// Puts one digest in the place of all messages for `sink`, or of those `only_held`, and returns its
+/// id; `.None` when there are none.
+priv fn fold_messages(mut queue: AlertQueue, sink: SinkName, only_held: bool) -> Option<str> needs { std.sys.Clock, std.sys.Random } fails { clikit.Fault } {
+    let now = wall_ms()
+    let digest = QueuedMessage { created_at: now, id: new_message_id()?, items: [], is_digest: true, next_attempt_at: now, sink, text: "" }
+    let place: Option<u64> = .None
+    let rest: Vec<QueuedMessage> = []
+    for i in 0..queue.state.messages.len() {
+        let m = queue.state.messages[i].clone()
+        if m.sink != sink || (only_held && !m.held) {
+            rest.push(m)
+            continue
+        }
+        if place.is_none() { place = .Some(i) }
+        digest.attempts = std.num.max(digest.attempts, m.attempts)
+        digest.created_at = std.num.min(digest.created_at, m.created_at)
+        digest.next_attempt_at = std.num.max(digest.next_attempt_at, m.next_attempt_at)
+        if m.error.is_some() { digest.error = m.error.clone() }
+        digest.items.append_cloned(m.items)
+    }
+    let .Some(first) = place else { return .None }
+    digest.items = merge_items(digest.items)
+    digest.text = render_digest(digest.items, now, digest.created_at, queue.host)
+    let id = digest.id.clone()
+    rest.insert(std.num.min(first, rest.len()), digest) ?? ()
+    queue.state.messages = rest
+    .Some(id)
+}
+
+/// Why `sink` gets no messages, when it refused one.
+priv fn stopped_sink(state: QueueState, sink: SinkName) -> Option<SinkStop> {
+    for (name, stop) in state.stopped {
+        if name == sink { return .Some(stop.clone()) }
+    }
+    .None
+}
+
+/// Whether the sink at `at` refused a message and still has the same settings. When they changed, it
+/// is tried again at once.
+priv fn is_sink_stopped(mut queue: AlertQueue, at: u64) -> bool needs { std.sys.Fs, std.sys.Clock } {
+    let sink = name_of_sink(queue.sinks[at])
+    let known: Option<u64> = queue.state.stopped.find_index(|s| s.0 == sink)
+    let .Some(index) = known else { return false }
+    if is_same_signature(queue.state.stopped[index].1.signature, sink_signature(queue.sinks[at])) { return true }
+    let _ = queue.state.stopped.try_remove(index)
+    let now = wall_ms()
+    for i in 0..queue.state.messages.len() {
+        if queue.state.messages[i].sink == sink { queue.state.messages[i].next_attempt_at = std.num.min(queue.state.messages[i].next_attempt_at, now) }
+    }
+    false
+}
+
+priv fn window_of(state: QueueState, sink: SinkName) -> Option<SinkWindow> {
+    for w in state.windows {
+        if w.0 == sink { return .Some(w.1) }
+    }
+    .None
+}
+
+priv fn deliver_to_sink(mut queue: AlertQueue, at: u64, flush: bool) needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Clock, std.sys.Random, clikit.Sys, Child } fails { clikit.Fault } {
+    let sink = name_of_sink(queue.sinks[at])
+    if is_sink_stopped(mut queue, at) { return }
+    if has_window_ended(window_of(queue.state, sink), wall_ms()) {
+        let _ = fold_messages(mut queue, sink, true)?
+        queue.state.windows.retain(|w| w.0 != sink)
+    }
+    let now = wall_ms()
+    let queued = messages_for(queue.state, sink)
+    if queued.any(|m| m.attempts > 0 && m.next_attempt_at > now) { return }
+    for m in queued {
+        if m.held || m.next_attempt_at > now { continue }
+        if is_window_full(window_of(queue.state, sink)) {
+            if index_of_message(queue.state, m.id) is .Some(i) { queue.state.messages[i].held = true }
+            continue
+        }
+        if !send_message(mut queue, at, m.id)? { return }
+    }
+    save_queue(queue.home, queue.state)?
+    if !flush { return }
+    if fold_messages(mut queue, sink, true)? is .Some(digest) { let _ = send_message(mut queue, at, digest)? }
+}
+
+priv fn index_of_message(state: QueueState, id: str) -> Option<u64> {
+    state.messages.find_index(|m| m.id == id)
+}
+
+/// Sends the message `id` to the sink at `at` and keeps what came of it; `true` when it arrived.
+priv fn send_message(mut queue: AlertQueue, at: u64, id: str) -> bool needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Clock, std.sys.Random, clikit.Sys, Child } fails { clikit.Fault } {
+    let .Some(i) = index_of_message(queue.state, id) else { return true }
+    let sink = name_of_sink(queue.sinks[at])
+    let delivery = send_alert(mut queue.sinks[at], queue.state.messages[i].text)
+    let now = wall_ms()
+    queue.events.push(DeliveryEvent { sink, is_digest: queue.state.messages[i].is_digest, delivery: delivery.clone() })
+    let delivered = match delivery {
+        .Delivered { .. } => {
+            let _ = queue.state.messages.try_remove(i)
+            count_sent(mut queue.state, sink, now)
+            true
+        },
+        .Failed { detail, retry_after_ms, .. } => {
+            queue.state.messages[i].attempts += 1
+            queue.state.messages[i].error = .Some(detail.clone())
+            queue.state.messages[i].next_attempt_at = now + std.num.max(retry_delay(queue.state.messages[i].attempts), retry_after_ms)
+            false
+        },
+        .Stopped { detail, status } => {
+            queue.state.messages[i].error = .Some(detail.clone())
+            queue.state.stopped.retain(|s| s.0 != sink)
+            queue.state.stopped.push((sink, SinkStop { at: now, detail: detail.clone(), signature: sink_signature(queue.sinks[at]), status }))
+            raise_beside(mut queue, Alert { reason: .SinkStopped, detail: "${describe_sink(queue.sinks[at])}: $detail (HTTP $status)" }, .Some(sink))?
+            false
+        },
+    }
+    save_queue(queue.home, queue.state)?
+    delivered
+}
+
+priv fn count_sent(mut state: QueueState, sink: SinkName, now: i64) {
+    let known: Option<u64> = state.windows.find_index(|w| w.0 == sink)
+    let .Some(at) = known else {
+        state.windows.push((sink, SinkWindow { sent: 1, start: now }))
+        return
+    }
+    state.windows[at].1.sent += 1
+}
+
+/// Tells the other sinks about alerts that one sink has not taken for an hour.
+priv fn raise_undelivered(mut queue: AlertQueue) needs { std.sys.Clock, std.sys.Random } fails { clikit.Fault } {
+    let names: Vec<SinkName> = []
+    for sink in queue.sinks {
+        names.push(name_of_sink(sink))
+    }
+    for w in undelivered_alerts(queue.state, wall_ms(), names) {
+        let alerts = if w.count == 1 { "1 alert" } else { "${w.count} alerts" }
+        raise_beside(mut queue, Alert { reason: .AlertUndelivered, detail: "$alerts for the ${sink_name(w.sink)} sink, the oldest from ${iso_seconds(w.oldest)}" }, .Some(w.sink))?
+    }
+}

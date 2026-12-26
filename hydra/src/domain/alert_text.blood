@@ -1,0 +1,127 @@
+namespace hydra
+
+pub const MAX_ALERT_LENGTH: u64 = 1500
+priv const MAX_ALERT_NAME: u64 = 64
+priv const MAX_ALERT_DETAIL: u64 = 300
+priv const FIELD_SEPARATOR: str = " · "
+priv const ELLIPSIS: str = "…"
+
+/// How many alerts of one reason, for one profile or none, a message stands for.
+pub struct DigestItem {
+    pub count: u64
+    /// Empty when the alerts name no profile.
+    pub profile: str = ""
+    pub reason: AlertReason
+}
+
+/// The text of the message about `alert`: raised at `at` on the host `host`, and `count` times since
+/// `since`. The format is fixed, and names and details keep to safe characters.
+priv fn render_alert(alert: Alert, at: i64, count: u64, since: Option<i64>, host: str) -> str {
+    let places: Vec<str> = []
+    if !host.is_empty() { places.push("host ${safe_name(host)}") }
+    if !alert.profile.is_empty() { places.push("profile ${safe_name(alert.profile)}") }
+    if !alert.runner.is_empty() { places.push("runner ${safe_name(alert.runner)}") }
+    let lines: Vec<str> = ["[hydra] ${reason_name(alert.reason)}: ${reason_text(alert.reason)}"]
+    if !places.is_empty() { lines.push(std.text.join(places, FIELD_SEPARATOR)) }
+    if !alert.detail.is_empty() { lines.push("detail ${safe_detail(alert.detail)}") }
+    if count > 1 { lines.push(if since is .Some(ms) { "count $count since ${iso_seconds(ms)}" } else { "count $count" }) }
+    lines.push("time ${iso_seconds(at)}")
+    clip_lines(lines)
+}
+
+/// The text of the message that stands for the alerts `items`, held back since `from`.
+priv fn render_digest(items: [DigestItem], at: i64, from: i64, host: str) -> str {
+    let total: u64 = 0
+    for item in items {
+        total += item.count
+    }
+    let lines: Vec<str> = ["[hydra] digest: $total ${if total == 1 { "alert" } else { "alerts" }} held back from ${iso_seconds(from)} to ${iso_seconds(at)}"]
+    if !host.is_empty() { lines.push("host ${safe_name(host)}") }
+    for item in merge_items(items) {
+        lines.push("${item.count} × ${reason_name(item.reason)}${if item.profile.is_empty() { "" } else { "${FIELD_SEPARATOR}profile ${safe_name(item.profile)}" }}")
+    }
+    lines.push("time ${iso_seconds(at)}")
+    clip_lines(lines)
+}
+
+/// `items` with those of one reason and profile counted together, the largest counts first.
+priv fn merge_items(items: [DigestItem]) -> Vec<DigestItem> {
+    let merged: Vec<DigestItem> = []
+    for item in items {
+        let known: Option<u64> = merged.find_index(|m| m.reason == item.reason && m.profile == item.profile)
+        if known is .Some(at) { merged[at].count += item.count } else { merged.push(item.clone()) }
+    }
+    merged.sort_by(|a, b| b.count.cmp(a.count))
+    merged
+}
+
+/// `ms` in UTC to the second, as alerts name times.
+priv fn iso_seconds(ms: i64) -> str {
+    let text = iso_ms(ms)
+    "${text[..text.len() - 5]}Z"
+}
+
+/// `text` without control characters, backticks and repeated spaces, and not too long.
+priv fn safe_detail(text: str) -> str {
+    shortened(single_spaced(text.replace("`", " ")), MAX_ALERT_DETAIL)
+}
+
+/// `text` with every run of spaces, control and format characters as one space, and none at its ends.
+priv fn single_spaced(text: str) -> str {
+    let out = ""
+    let gap = false
+    for c in text.chars() {
+        if is_js_space(c) || is_control_or_format(c) {
+            gap = true
+            continue
+        }
+        if gap && !out.is_empty() { out.push(" ") }
+        gap = false
+        std.text.push_char(mut out, c)
+    }
+    out
+}
+
+priv fn safe_name(name: str) -> str {
+    let out = ""
+    for c in name.chars() {
+        let safe = c < 0x80 && (is_word(c.to_u8()) || c == 0x2D || c == 0x2E)
+        if safe { std.text.push_char(mut out, c) } else { out.push(if c > BMP_LIMIT { "__" } else { "_" }) }
+    }
+    shortened(out, MAX_ALERT_NAME)
+}
+
+/// `text`, or as much of it as `limit` UTF-16 units hold together with an ellipsis.
+priv fn shortened(text: str, limit: u64) -> str {
+    if utf16_len(text) <= limit { text.clone() } else { "${utf16_prefix(text, limit - 1)}$ELLIPSIS" }
+}
+
+/// The first `limit` UTF-16 units of `text`, without half of a character.
+priv fn utf16_prefix(text: str, limit: u64) -> str {
+    let out = ""
+    let used: u64 = 0
+    for c in text.chars() {
+        used += if c > BMP_LIMIT { 2 } else { 1 }
+        if used > limit { break }
+        std.text.push_char(mut out, c)
+    }
+    out
+}
+
+/// `lines` as one text of at most `MAX_ALERT_LENGTH`; what does not fit is counted in a last line.
+priv fn clip_lines(lines: [str]) -> str {
+    let kept: Vec<str> = []
+    let length: u64 = 0
+    for i in 0..lines.len {
+        let rest = lines.len - i - 1
+        let more = "$ELLIPSIS ${rest + 1} more ${if rest == 0 { "line" } else { "lines" }}"
+        let reserved = if rest > 0 { utf16_len(more) + 1 } else { 0 }
+        if length + utf16_len(lines[i]) + 1 + reserved > MAX_ALERT_LENGTH {
+            kept.push(more)
+            break
+        }
+        kept.push(lines[i].clone())
+        length += utf16_len(lines[i]) + 1
+    }
+    utf16_prefix(std.text.join(kept, "\n"), MAX_ALERT_LENGTH)
+}

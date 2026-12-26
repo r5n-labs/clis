@@ -1,0 +1,26 @@
+=== alert-passes
+# pass 0
+GET /repos/example/repo/actions/runners?per_page=100
+GET /repos/example/repo/actions/runners?per_page=100
+main/r-1 was not running; started it (attempt 1)
+main/r-2 was not running; started it (attempt 1)
+alert main/runner-down r-2: it was not running and was started again (attempt 1)
+[hydra] runner-down: a runner that should be running was not, and Hydra tried to start it again
+host <host> · profile main · runner r-1
+detail it was not running and was started again (attempt 1)
+time <time>
+r-1 up, r-2 up
+# pass 15000
+r-1 up, r-2 up
+# pass 30000
+pass failed: The alert queue <root>/.hydra/alerts/queue.json is damaged; move it aside to start an empty queue
+the queue is damaged
+r-1 down, r-2 up
+# pass 45000
+main/r-1 was not running; started it (attempt 2)
+alert main/runner-down r-1: it was not running and was started again (attempt 2)
+[hydra] runner-down: a runner that should be running was not, and Hydra tried to start it again
+host <host> · profile main · runner r-1
+detail it was not running and was started again (attempt 2)
+time <time>
+r-1 up, r-2 up

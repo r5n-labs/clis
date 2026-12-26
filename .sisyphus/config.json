@@ -90,6 +90,24 @@
         "outputs": ["atlas/.build/**"]
       }
     },
+    "hydra": {
+      "root": "hydra",
+      "members": [
+        "hydra/npm/hydra-darwin-arm64/package.json",
+        "hydra/npm/hydra-linux-x64/package.json",
+        "hydra/npm/hydra-linux-arm64/package.json",
+        "hydra/npm/hydra/package.json"
+      ],
+      "versionFiles": [
+        { "path": "hydra/package.blood", "pattern": "^\\s*version:\\s*\"([^\"]+)\"" },
+        { "path": "hydra/src/cli/version.blood", "pattern": "^pub const VERSION: str = \"([^\"]+)\"$" }
+      ],
+      "prebuilt": {
+        "command": ["sh", "-c", "sh hydra/scripts/pack.sh --binaries \"$SIS_PREBUILT_DIR\""],
+        "tarballs": "hydra/.build/npm/tarballs",
+        "outputs": ["hydra/.build/**"]
+      }
+    },
     "sisyphus": {
       "root": "sisyphus",
       "members": [

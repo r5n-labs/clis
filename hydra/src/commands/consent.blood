@@ -1,0 +1,16 @@
+namespace hydra
+
+priv const CONSENT_HINT: str = "Pass --yes to go ahead, or --dry-run to only list what it would do"
+priv const CONSENT_REFUSAL: str = "This step requires confirmation"
+
+priv fn refuse_both_consents(call: Call) fails { clikit.Fault } {
+    if has_flag(call, "dryRun") && has_flag(call, "yes") { fail clikit.usage_error("Pass either --dry-run or --yes, not both", "") }
+}
+
+/// Whether the person agrees to `question`: `--yes` says so, else they are asked, and where nobody
+/// can be asked the command fails with `refusal`.
+priv fn has_consent(call: Call, question: str, refusal: str, hint: str) -> bool needs { clikit.Console } fails { clikit.Fault } {
+    if has_flag(call, "yes") { return true }
+    if !clikit.can_ask(call.json) { fail clikit.usage_error(refusal, hint) }
+    clikit.ask_confirm(clikit.Confirm { message: question.clone(), initial: false })?
+}

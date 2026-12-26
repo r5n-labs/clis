@@ -1,0 +1,180 @@
+namespace hydra
+
+pub const DOWNLOAD_FAILED_TAG: str = "RunnerDownloadFailed"
+priv const RUNNER_REPO: str = "actions/runner"
+priv const DIGEST_PREFIX: str = "sha256:"
+priv const STAGING_MODE: u32 = 0o700
+priv const HASH_CHUNK: u64 = 1_048_576
+priv const RELEASE_DIRS: [str; 2] = ["bin", "externals"]
+priv const RELEASE_FILES: [str; 2] = ["config.sh", "run.sh"]
+
+/// The latest release of the runner: its version, and the SHA-256 GitHub lists for each file.
+priv struct Release {
+    version: str
+    digests: Vec<(str, str)>
+}
+
+/// The download of the latest runner version, made by this command or found in the shared directory.
+priv fn ensure_downloaded(mut provider: Provider, mut github: GitHub) -> Download needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Clock, std.sys.Random, clikit.Sys, Child } fails { clikit.Fault } {
+    if provider.downloaded is .Some(known) { return known.clone() }
+    let found = download_runner(provider.profile.os, provider.shared, mut github)?
+    provider.downloaded = .Some(found.clone())
+    found
+}
+
+/// Puts the latest runner for `os` into `<shared>/github/<version>` and returns it; a complete one is
+/// used as it stands. The archive is unpacked and checked in a staging directory that is renamed at
+/// the end, so a version directory is complete or not there.
+priv fn download_runner(os: str, shared: str, mut github: GitHub) -> Download needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Clock, std.sys.Random, clikit.Sys, Child } fails { clikit.Fault } {
+    let release = latest_release(mut github)?
+    let version = release.version
+    let found = Download { version: version.clone(), path: std.path.join(shared, "github/$version") }
+    if is_complete_download(found.path)? { return found }
+    let staging = make_staging(shared, version)?
+    let fetched = try fetch_release(os, release, staging)
+    let published: Result<(), clikit.Fault> = if fetched.is_ok() { try publish_download(shared, staging, found) } else { .Ok(()) }
+    let removed = try remove_whole(staging)
+    fetched?
+    published?
+    if removed is .Err(e) { fail file_fault("remove $staging", e) }
+    found
+}
+
+priv fn latest_release(mut github: GitHub) -> Release needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Clock, clikit.Sys, Child } fails { clikit.Fault } {
+    let hint = if github.credentials is .App { .. } { APP_CREDENTIALS_HINT } else { "Check the gh login with gh auth status" }
+    let request = GitHubRequest { operation: "Read the latest runner release", path: "/repos/$RUNNER_REPO/releases/latest" }
+    let answer: (str, Vec<(str, str)>) = github_request(mut github, request, .Connection, |doc| read_release(doc)) catch {
+        GitHubApiError { message, .. } => fail clikit.fault(EXIT_TAG, message, hint),
+        _ => ?,
+    }
+    let tag = answer.0
+    let version: str = if tag.starts_with("v") { tag[1..].clone() } else { tag.clone() }
+    if !is_release_version(version) { fail clikit.fault(EXIT_TAG, "The latest runner release has an unexpected tag: $tag", "") }
+    Release { version, digests: answer.1 }
+}
+
+/// The tag of the release in `doc` with the digests of its files, as far as GitHub lists them.
+priv fn read_release(doc: Option<std.json.Value>) -> Option<(str, Vec<(str, str)>)> {
+    let .Some(answer) = doc else { return .None }
+    let .Some(.Str(tag)) = member(answer, "tag_name") else { return .None }
+    let digests: Vec<(str, str)> = []
+    for asset in items_of(member(answer, "assets") ?? jempty()) {
+        if member(asset, "name") is .Some(.Str(name)) && member(asset, "digest") is .Some(.Str(digest)) && digest.starts_with(DIGEST_PREFIX) {
+            digests.push((name.clone(), std.text.ascii_lower_str(digest.replace(DIGEST_PREFIX, ""))))
+        }
+    }
+    .Some((tag.clone(), digests))
+}
+
+/// Whether `version` is three numbers with dots between them; it becomes the name of a directory.
+priv fn is_release_version(version: str) -> bool {
+    let parts = version.split(".")
+    parts.len() == 3 && parts.all { p => is_digits(p) }
+}
+
+/// Whether `directory` holds every part of an unpacked runner.
+priv fn is_complete_download(directory: str) -> bool needs { std.sys.Fs } fails { clikit.Fault } {
+    for name in RELEASE_DIRS {
+        if !has_kind(std.path.join(directory, name), .Dir)? { return false }
+    }
+    for name in RELEASE_FILES {
+        if !has_kind(std.path.join(directory, name), .File)? { return false }
+    }
+    true
+}
+
+priv fn has_kind(path: str, kind: std.sys.FileKind) -> bool needs { std.sys.Fs } fails { clikit.Fault } {
+    match (try std.sys.Fs.stat(path)) {
+        .Ok(st) => st.kind == kind,
+        .Err(e) => if e.kind is .NotFound { false } else { fail file_fault("read $path", e) },
+    }
+}
+
+/// A new directory beside the downloads that only this user can enter.
+priv fn make_staging(shared: str, version: str) -> str needs { std.sys.Fs, std.sys.Random } fails { clikit.Fault } {
+    let made: Result<str, std.sys.IoError> = try {
+        std.sys.Fs.make_dir_all(std.path.join(shared, "github"))?
+        let path = std.path.join(shared, ".github-$version-${new_owner(shared)?[..8]}")
+        std.sys.Fs.create_dir_mode(path, STAGING_MODE)?
+        path
+    }
+    match made {
+        .Ok(path) => path.clone(),
+        .Err(e) => fail file_fault("prepare the runner download", e),
+    }
+}
+
+/// The platform in the name of GitHub's archive for a runner of `os` on a host with `cpu`.
+priv fn runner_platform(os: str, cpu: Option<std.os.CpuArch>) -> str {
+    if os != "linux" { return "osx-arm64" }
+    if cpu is .Some(.Aarch64) { "linux-arm64" } else { "linux-x64" }
+}
+
+/// The platform of the archive for a runner of `os` on this host.
+priv fn platform_here(os: str) -> str needs { std.sys.Env } {
+    runner_platform(os, if std.os.target() is .Linux { std.os.host_arch() } else { .None })
+}
+
+/// Downloads the archive of `release` for `os`, checks it and unpacks it into `staging`.
+priv fn fetch_release(os: str, release: Release, staging: str) needs { std.sys.Fs, std.sys.Env, std.sys.Process, Child } fails { clikit.Fault } {
+    let version = release.version
+    let platform = platform_here(os)
+    let tarball = "actions-runner-$platform-$version.tar.gz"
+    let archive = std.path.join(staging, tarball)
+    let url = "https://github.com/$RUNNER_REPO/releases/download/v$version/$tarball"
+    let fetch = "Download actions/runner v$version from $url"
+    run_download_step(child_command("curl", ["--fail", "--silent", "--show-error", "--location", "-o", archive.clone(), url], "", .None), fetch)?
+    let listed: Option<(str, str)> = release.digests.find { d => d.0 == tarball }
+    if listed is .Some(digest) { check_digest(archive, digest.1, tarball)? }
+    run_download_step(child_command("tar", ["xzf", archive.clone(), "-C", staging.clone()], "", .None), "Unpack $tarball")?
+    let removed = try std.sys.Fs.remove(archive)
+    if removed is .Err(e) { fail file_fault("remove $archive", e) }
+    if !is_complete_download(staging)? { fail clikit.fault(EXIT_TAG, "Runner v$version archive is incomplete", "") }
+}
+
+priv fn run_download_step(cmd: std.sys.Command, operation: str) needs { std.sys.Process } fails { clikit.Fault } {
+    let ran = run_step(cmd)
+    if ran.code == 0 { return }
+    fail clikit.fault(DOWNLOAD_FAILED_TAG, "$operation failed with exit code ${ran.code}", output_tail(ran, "") ?? "")
+}
+
+/// Refuses the file at `archive` unless its SHA-256 is `expected`.
+priv fn check_digest(archive: str, expected: str, tarball: str) needs { std.sys.Fs } fails { clikit.Fault } {
+    let hashed = try file_sha256(archive)
+    let actual: str = match hashed {
+        .Ok(digest) => digest.clone(),
+        .Err(e) => fail file_fault("read $archive", e),
+    }
+    if actual == expected { return }
+    fail clikit.fault(DOWNLOAD_FAILED_TAG, "The download of $tarball does not have the SHA-256 GitHub lists for it", "Expected $expected, got $actual; nothing was unpacked. Retry, and do not trust the network path if it happens again")
+}
+
+/// The SHA-256 of the file at `path` in hexadecimal digits, read piece by piece.
+priv fn file_sha256(path: str) -> str needs { std.sys.Fs } fails { std.sys.IoError } {
+    let fd = std.sys.Fs.open(path, .Read)?
+    defer std.sys.Fs.close_quiet(move fd)
+    let hash = std.crypto.Sha256.new()
+    let chunk = std.bytes.Bytes.with_capacity(HASH_CHUNK)
+    while std.sys.Fs.read_some(fd, mut chunk)? > 0 {
+        hash.update(chunk.view_of())
+        chunk.clear()
+    }
+    std.enc.hex_32(hash.finish())
+}
+
+/// Moves the unpacked `staging` to where `found` belongs, unless another command was faster.
+priv fn publish_download(shared: str, staging: str, found: Download) needs { std.sys.Fs, std.sys.Clock } fails { clikit.Fault } {
+    let lock = acquire_download_lock(shared, found.version)?
+    let published = try replace_download(staging, found.path)
+    release_download_lock(move lock)
+    published?
+}
+
+priv fn replace_download(staging: str, path: str) needs { std.sys.Fs } fails { clikit.Fault } {
+    if is_complete_download(path)? { return }
+    let moved: Result<(), std.sys.IoError> = try {
+        remove_whole(path)?
+        std.sys.Fs.rename(staging, path)?
+    }
+    if moved is .Err(e) { fail file_fault("publish $path", e) }
+}

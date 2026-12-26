@@ -1,0 +1,96 @@
+namespace hydra
+
+priv const DEFINITION_MODE: u32 = 0o644
+priv const HALT_LIMIT_NS: u64 = 60_000_000_000
+priv const HALT_POLL_MS: i64 = 200
+
+/// A runner that ran already when the service was installed, and that it keeps running from now on.
+pub struct AdoptedRunner {
+    pub id: str
+    pub profile: str
+}
+
+/// The supervisor of the plan's home that its installed service runs, which a new definition replaces,
+/// or `.None` when no supervisor runs. Fails for one that somebody started: the service could not
+/// start its own beside it.
+priv fn supervisor_to_replace(plan: ServicePlan) -> Option<u64> needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Clock, Child } fails { clikit.Fault } {
+    let directory = supervisor_directory(plan.home)
+    let state = pid_file_state(directory, list_processes()?)
+    let .Alive { pid } = state else { return .None }
+    if is_run_by_service(plan.target, pid)? { return .Some(pid) }
+    fail clikit.fault(SUPERVISOR_RUNNING_TAG, "A supervisor already runs for ${plan.home} (pid $pid)", "Stop it, then run hydra service install again; its $PID_FILE file is in $directory")
+}
+
+/// Whether the installed service `target` started the supervisor `pid`. A definition of Hydra 2 starts
+/// Bun, and the supervisor is its child.
+priv fn is_run_by_service(target: ServiceTarget, pid: u64) -> bool needs { std.sys.Fs, std.sys.Env, std.sys.Process, Child } fails { clikit.Fault } {
+    if !(std.sys.Fs.exists(target.path) ?? false) { return false }
+    let .Some(started) = service_pid(target)? else { return false }
+    started == pid || parent_pid(pid) == .Some(started)
+}
+
+/// Stops the service with its supervisor `pid` and waits until both are gone, so that the next
+/// supervisor finds the home free. One that takes longer still ends after its pass, and until then the
+/// service manager starts the next one again and again.
+priv fn end_supervisor(target: ServiceTarget, pid: u64) needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Clock, Child } fails { clikit.Fault } {
+    halt_service(target)?
+    let deadline = std.sys.Clock.now() + HALT_LIMIT_NS
+    while pid_answers(pid) || is_service_loaded(target)? {
+        if std.sys.Clock.now() >= deadline { return }
+        std.sys.Clock.sleep(std.time.millis(HALT_POLL_MS))
+    }
+}
+
+/// Writes the definition of `plan`, records the runners that run as wanted, and loads the service, in
+/// place of the one that is installed.
+priv fn install_service(plan: ServicePlan, config: Config) -> Vec<AdoptedRunner> needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Clock, std.sys.Random, Child } fails { clikit.Fault } {
+    let replaced = supervisor_to_replace(plan)?
+    make_private_directory(supervisor_directory(plan.home))?
+    let path = plan.target.path
+    let made = try std.sys.Fs.make_dir_all(parent_of(path))
+    if made is .Err(e) { fail file_fault("make ${parent_of(path)}", e) }
+    write_new_as(path, render_service(plan.target.kind, plan.definition, false), DEFINITION_MODE)?
+    let adopted = adopt_running(config)?
+    if replaced is .Some(pid) { end_supervisor(plan.target, pid)? }
+    load_service(plan.target)?
+    adopted
+}
+
+/// Records every runner that runs and was never started or stopped by a command as one that should
+/// run.
+priv fn adopt_running(config: Config) -> Vec<AdoptedRunner> needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Clock, std.sys.Random, Child } fails { clikit.Fault } {
+    let out: Vec<AdoptedRunner> = []
+    for profile in config.profiles {
+        let running: Vec<str> = []
+        for info in list_profile_runners(profile)? {
+            let undecided = config.runners.any(|r| r.profile == profile.key && r.id == info.id && r.desired.is_none())
+            if info.status == .Running && undecided { running.push(info.id.clone()) }
+        }
+        set_desired_state(config.home, profile.key, running, .Running)?
+        for id in running {
+            out.push(AdoptedRunner { id: id.clone(), profile: profile.key.clone() })
+        }
+    }
+    out
+}
+
+/// Whether the service of `plan` is installed or loaded.
+priv fn is_service_present(plan: ServicePlan) -> bool needs { std.sys.Fs, std.sys.Env, std.sys.Process, Child } fails { clikit.Fault } {
+    (std.sys.Fs.exists(plan.target.path) ?? false) || is_service_loaded(plan.target)?
+}
+
+/// How far the removal of a service came: a definition can be gone although a later step failed.
+pub struct ServiceRemoval {
+    pub removed: bool
+    pub fault: Option<clikit.Fault>
+}
+
+/// Unloads the service of `plan` and removes its definition.
+priv fn uninstall_service(plan: ServicePlan) -> ServiceRemoval needs { std.sys.Fs, std.sys.Env, std.sys.Process, Child } {
+    let unloaded = try unload_service(plan.target)
+    if unloaded is .Err(f) { return ServiceRemoval { removed: false, fault: .Some(f.clone()) } }
+    let removed = try remove_present(plan.target.path)
+    if removed is .Err(e) { return ServiceRemoval { removed: false, fault: .Some(file_fault("remove ${plan.target.path}", e)) } }
+    let reloaded = try reload_after_removal(plan.target)
+    ServiceRemoval { removed: true, fault: if reloaded is .Err(f) { .Some(f.clone()) } else { .None } }
+}

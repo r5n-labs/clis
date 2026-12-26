@@ -1,0 +1,242 @@
+=== cli-values
+$ hydra start --count
+exit 2
+err:
+--count needs a value
+Use --count=<number>
+$ hydra start --count 2
+exit 2
+err:
+--count needs --create
+Run "hydra start --help" for usage.
+$ hydra start --count=2
+exit 2
+err:
+--count needs --create
+Run "hydra start --help" for usage.
+$ hydra start --count x --create
+exit 2
+err:
+Invalid number for --count: "x"
+Use --count=<number> with a finite numeric value
+$ hydra start --count= --create
+exit 2
+err:
+Invalid number for --count: ""
+Use --count=<number> with a finite numeric value
+$ hydra start --count -1 --create
+exit 2
+err:
+--count needs a value
+Use --count=<number>
+$ hydra start --count 1.5 --create
+exit 2
+err:
+Runner count must be a positive safe integer
+$ hydra start --count 0x2 --create --concurrency 1
+exit 0
+out:
+Downloading runner binary...
+Runner v2.3.4 ready
++ r-1
++ r-2
+Created 2 runner(s) for "main".
+▶ r-1
+▶ r-2
+Started 2 runner(s).
+$ hydra start --concurrency 0
+exit 2
+err:
+--concurrency must be a positive whole number
+$ hydra start --concurrency 1.5
+exit 2
+err:
+--concurrency must be a positive whole number
+$ hydra start --concurrency abc
+exit 2
+err:
+Invalid number for --concurrency: "abc"
+Use --concurrency=<number> with a finite numeric value
+$ hydra start --concurrency
+exit 2
+err:
+--concurrency needs a value
+Use --concurrency=<number>
+$ hydra start --concurrency --wait
+exit 2
+err:
+--concurrency needs a value
+Use --concurrency=<number>
+$ hydra start --timeout 0
+exit 2
+err:
+--timeout must be a positive whole number of seconds
+$ hydra start --timeout x
+exit 2
+err:
+Invalid number for --timeout: "x"
+Use --timeout=<number> with a finite numeric value
+$ hydra start --timeout 1e3 --concurrency 1
+exit 0
+out:
+● r-1 already running
+● r-2 already running
+Started 0 runner(s).
+$ hydra start --timeout=5 --concurrency 1
+exit 0
+out:
+● r-1 already running
+● r-2 already running
+Started 0 runner(s).
+$ hydra start -w=5
+exit 2
+err:
+Invalid value for --wait: "5"
+Use --wait=true or --wait=false
+$ hydra start -wc 2
+exit 2
+err:
+Unknown option: -c
+Run "hydra start --help" for usage.
+$ hydra start --no-wait --concurrency 1
+exit 0
+out:
+● r-1 already running
+● r-2 already running
+Started 0 runner(s).
+$ hydra stop --concurrency 0
+exit 2
+err:
+--concurrency must be a positive whole number
+$ hydra stop --concurrency 2 --concurrency 3
+exit 2
+err:
+--concurrency can only be provided once
+$ hydra logs --lines 0
+exit 2
+err:
+--lines must be a positive whole number, not 0
+Run "hydra logs --help" for usage.
+$ hydra logs --lines 1.5
+exit 2
+err:
+--lines must be a positive whole number, not 1.5
+Run "hydra logs --help" for usage.
+$ hydra logs -n 0
+exit 2
+err:
+--lines must be a positive whole number, not 0
+Run "hydra logs --help" for usage.
+$ hydra logs --lines x
+exit 2
+err:
+Invalid number for --lines: "x"
+Use --lines=<number> with a finite numeric value
+$ hydra logs --lines
+exit 2
+err:
+--lines needs a value
+Use --lines=<number>
+$ hydra update --batch 0
+exit 2
+err:
+--batch must be a positive whole number
+$ hydra update --batch x
+exit 2
+err:
+Invalid number for --batch: "x"
+Use --batch=<number> with a finite numeric value
+$ hydra update --timeout 0
+exit 2
+err:
+--timeout must be a positive whole number of seconds
+$ hydra cleanup --days
+exit 2
+err:
+--days needs a value
+Use --days=<number>
+$ hydra cleanup --days x
+exit 2
+err:
+Invalid number for --days: "x"
+Use --days=<number> with a finite numeric value
+$ hydra cleanup --days -5
+exit 2
+err:
+--days needs a value
+Use --days=<number>
+$ hydra alerts command --webhook-file x
+exit 2
+err:
+--webhook-file, --bot-token-file and --channel-id apply to the discord sink
+Use --argv '["/usr/local/bin/notify", "--from", "hydra"]'
+$ hydra alerts discord --webhook-file x --bot-token-file y
+exit 2
+err:
+Choose a webhook or a bot, not both
+Use --webhook-file <path>, or --bot-token-file <path> with --channel-id <id>
+$ hydra alerts discord --webhook-file relative
+exit 1
+err:
+alerts.discord.webhookFile must be an absolute path
+Use --webhook-file <path>, or --bot-token-file <path> with --channel-id <id>
+$ hydra alerts discord --webhook-file /nonexistent
+exit 1
+err:
+The Discord webhook file /nonexistent cannot be opened (ENOENT)
+Keep it as a regular file owned by the user running Hydra, with mode 0600
+$ hydra alerts --webhook-file x
+exit 2
+err:
+--webhook-file needs a sink
+Use hydra alerts discord ... or hydra alerts command ...
+$ hydra alerts --webhook-file
+exit 2
+err:
+--webhook-file needs a value
+Use --webhook-file=<value>
+$ hydra supervise --interval 0
+exit 2
+err:
+--interval must be a positive whole number
+$ hydra supervise --interval x
+exit 2
+err:
+Invalid number for --interval: "x"
+Use --interval=<number> with a finite numeric value
+$ hydra supervise --check-interval -1
+exit 2
+err:
+--check-interval needs a value
+Use --check-interval=<number>
+$ hydra supervise --check-interval 1.5
+exit 2
+err:
+--check-interval must be a non-negative whole number
+$ hydra supervise --offline-after 0
+exit 2
+err:
+--offline-after must be a positive whole number
+$ hydra supervise --reconcile-interval -1
+exit 2
+err:
+--reconcile-interval needs a value
+Use --reconcile-interval=<number>
+$ hydra init https://github.com/o/r -c 0
+exit 1
+err:
+Profile "main" already exists. Use --force to overwrite.
+$ hydra init https://github.com/o/r -c 1.5
+exit 1
+err:
+Profile "main" already exists. Use --force to overwrite.
+$ hydra init https://github.com/o/r -c x
+exit 2
+err:
+Invalid number for --runners: "x"
+Use --runners=<number> with a finite numeric value
+$ hydra init https://github.com/o/r --runners
+exit 2
+err:
+--runners needs a value
+Use --runners=<number>

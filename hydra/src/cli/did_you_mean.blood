@@ -1,0 +1,66 @@
+namespace hydra
+
+priv const MIN_EDIT_LIMIT: u64 = 2
+priv const CHARACTERS_PER_EDIT: u64 = 3
+priv const MAX_MATCHES: u64 = 3
+
+priv struct CloseMatch {
+    text: str
+    is_prefixed: bool
+    edits: u64
+}
+
+/// At most three of `candidates` that are like `word`: first those it starts, then those within two
+/// edits, or a third of its length, the fewest edits first.
+priv fn close_matches(word: str, candidates: [str]) -> Vec<str> {
+    if word.is_empty() { return [] }
+    let limit = std.num.max(MIN_EDIT_LIMIT, utf16_len(word) / CHARACTERS_PER_EDIT)
+    let found: Vec<CloseMatch> = []
+    for candidate in candidates {
+        let edits = edit_distance(word, candidate)
+        let is_prefixed = candidate.starts_with(word)
+        if is_prefixed || edits <= limit { found.push(CloseMatch { text: candidate.clone(), is_prefixed, edits }) }
+    }
+    found.sort_by(|a, b| if a.is_prefixed != b.is_prefixed { if a.is_prefixed { std.Ordering.Less } else { std.Ordering.Greater } } else { a.edits.cmp(b.edits) })
+    let out: Vec<str> = []
+    for match_ in found {
+        if out.len() < MAX_MATCHES { out.push(match_.text.clone()) }
+    }
+    out
+}
+
+/// How many characters have to be added, removed or replaced to make `b` of `a`.
+priv fn edit_distance(a: str, b: str) -> u64 {
+    let target: Vec<u32> = []
+    for c: u32 in b.chars() {
+        target.push(c)
+    }
+    let row: Vec<u64> = []
+    for i in 0..target.len() + 1 {
+        row.push(i)
+    }
+    let line: u64 = 0
+    for c: u32 in a.chars() {
+        line += 1
+        let diagonal = row[0]
+        row[0] = line
+        for i in 0..target.len() {
+            let replaced = if target[i] == c { diagonal } else { diagonal + 1 }
+            diagonal = row[i + 1]
+            row[i + 1] = std.num.min(replaced, std.num.min(row[i], row[i + 1]) + 1)
+        }
+    }
+    row[target.len()]
+}
+
+/// `Did you mean "a", "b" or "c"? `, or nothing without `matches`.
+priv fn did_you_mean(matches: [str]) -> str {
+    let quoted: Vec<str> = []
+    for text in matches {
+        quoted.push("\"$text\"")
+    }
+    if quoted.is_empty() { return "" }
+    let last = quoted[quoted.len() - 1].clone()
+    if quoted.len() == 1 { return "Did you mean $last? " }
+    "Did you mean ${std.text.join(quoted[..quoted.len() - 1].to_vec(), ", ")} or $last? "
+}

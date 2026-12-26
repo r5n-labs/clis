@@ -1,0 +1,76 @@
+=== command-update-fails
+$ hydra start --create --count 2 --concurrency 1
+exit 0
+out:
+Downloading runner binary...
+Runner v2.3.4 ready
++ r-1
++ r-2
+Created 2 runner(s) for "main".
+▶ r-1
+▶ r-2
+Started 2 runner(s).
+GET /repos/actions/runner/releases/latest
+POST /repos/example/repo/actions/runners/registration-token
+POST /repos/example/repo/actions/runners/registration-token
+curl --fail --silent --show-error --location -o <root>/.hydra/shared/.github-2.3.4-<random>/actions-runner-linux-x64-2.3.4.tar.gz https://github.com/actions/runner/releases/download/v2.3.4/actions-runner-linux-x64-2.3.4.tar.gz
+config.sh [--url] [https://github.com/example/repo] [--name] [r-1] [--unattended] [--disableupdate] with fixture-registration-token
+config.sh [--url] [https://github.com/example/repo] [--name] [r-2] [--unattended] [--disableupdate] with fixture-registration-token
+r-1 running, r-2 running | r-1 up, r-2 up
+$ hydra update
+exit 1
+out:
+Checking for updates for "main"...
+Latest: v2.3.5
+Updating r-1...
+✗ r-1 Runner r-1 is recorded in <root>/elsewhere/r-1, but profile "main" keeps its runners in <root>/runners
+Updating r-2...
+✓ r-2 (restarted)
+Updated 1 runner(s).
+err:
+Some runners were not updated: r-1
+Runner r-1 is recorded in <root>/elsewhere/r-1, but profile "main" keeps its runners in <root>/runners
+Restore the profile's directory in config.json, or move the runner directory to <root>/runners/r-1
+GET /repos/actions/runner/releases/latest
+curl --fail --silent --show-error --location -o <root>/.hydra/shared/.github-2.3.5-<random>/actions-runner-linux-x64-2.3.5.tar.gz https://github.com/actions/runner/releases/download/v2.3.5/actions-runner-linux-x64-2.3.5.tar.gz
+r-1 -, r-2 - | r-1 up, r-2 up
+$ hydra update --json
+exit 1
+out:
+{
+  "failed": [
+    {
+      "_tag": "RunnerDirectoryMoved",
+      "id": "r-1",
+      "message": "Runner r-1 is recorded in <root>/elsewhere/r-1, but profile \"main\" keeps its runners in <root>/runners",
+      "hint": "Restore the profile's directory in config.json, or move the runner directory to <root>/runners/r-1",
+      "profile": "main"
+    }
+  ],
+  "refreshed": [],
+  "restartNeeded": [],
+  "skipped": [],
+  "updated": [
+    {
+      "id": "r-2",
+      "profile": "main",
+      "restarted": true,
+      "version": "2.3.6"
+    }
+  ]
+}
+
+err:
+Checking for updates for "main"...
+Latest: v2.3.6
+Updating r-1...
+✗ r-1 Runner r-1 is recorded in <root>/elsewhere/r-1, but profile "main" keeps its runners in <root>/runners
+Updating r-2...
+✓ r-2 (restarted)
+Updated 1 runner(s).
+Some runners were not updated: r-1
+Runner r-1 is recorded in <root>/elsewhere/r-1, but profile "main" keeps its runners in <root>/runners
+Restore the profile's directory in config.json, or move the runner directory to <root>/runners/r-1
+GET /repos/actions/runner/releases/latest
+curl --fail --silent --show-error --location -o <root>/.hydra/shared/.github-2.3.6-<random>/actions-runner-linux-x64-2.3.6.tar.gz https://github.com/actions/runner/releases/download/v2.3.6/actions-runner-linux-x64-2.3.6.tar.gz
+r-1 -, r-2 - | r-1 up, r-2 up

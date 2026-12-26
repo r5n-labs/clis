@@ -1,0 +1,113 @@
+namespace hydra
+
+/// The runners of `config` that should run, in the order of their records.
+priv fn wanted_runners(config: Config) -> Vec<RunnerRecord> {
+    let out: Vec<RunnerRecord> = []
+    for r in config.runners {
+        if r.desired == .Some(.Running) { out.push(r.clone()) }
+    }
+    out
+}
+
+/// The profiles of `records`, each once, with its settings.
+priv fn profiles_of(records: [RunnerRecord], config: Config) -> Vec<Profile> {
+    let out: Vec<Profile> = []
+    for r in records {
+        if out.any(|p| p.key == r.profile) { continue }
+        let known: Option<Profile> = config.profiles.find { p => p.key == r.profile }
+        if known is .Some(profile) { out.push(profile.clone()) }
+    }
+    out
+}
+
+/// A runner as the messages and the memory of the supervisor name it.
+priv fn runner_key(profile: str, id: str) -> str {
+    "$profile/$id"
+}
+
+/// Whether the records of `home` say, at this moment, that the runner should run. A config that
+/// cannot be read wants nothing.
+priv fn is_recorded_running(home: str, profile: str, id: str) -> bool needs { std.sys.Fs } {
+    let fresh = try load_config(home)
+    let .Ok(config) = fresh else { return false }
+    config.runners.any(|r| r.profile == profile && r.id == id && r.desired == .Some(.Running))
+}
+
+/// Looks at the processes of the runners that should run, starts those that are down as the restart
+/// policy allows, and returns the keys of those that run.
+priv fn supervise_runners(mut s: Supervisor, config: Config, mut queue: AlertQueue) -> Vec<str> needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Clock, std.sys.Random, std.sys.Stdio, Child } fails { clikit.Fault } {
+    let alive: Vec<str> = []
+    let wanted = wanted_runners(config)
+    let settings = default_restart()
+    for profile in profiles_of(wanted, config) {
+        let running: Vec<str> = []
+        for info in list_profile_runners(profile)? {
+            if info.status == .Running { running.push(info.id.clone()) }
+        }
+        for record in wanted {
+            if record.profile != profile.key { continue }
+            let key = runner_key(profile.key, record.id)
+            let known = s.tracks.get_cloned(key) ?? Track {}
+            let (track, verdict) = observe(known, running.contains(record.id), wall_ms(), settings)
+            s.tracks.insert(key.clone(), track.clone())
+            match verdict {
+                .Healthy => alive.push(key),
+                .Restart => if restart_runner(mut s, profile, record, track.failures, mut queue)? { alive.push(key) },
+                .CrashLoop => leave_crash_looping(profile, record, track, settings, mut queue)?,
+                .Cooling | .Wait => {},
+            }
+        }
+    }
+    for key in s.tracks.keys() {
+        if !wanted.any(|r| runner_key(r.profile, r.id) == key) { let _ = s.tracks.remove(key) }
+    }
+    alive
+}
+
+priv fn leave_crash_looping(profile: Profile, record: RunnerRecord, track: Track, settings: RestartSettings, mut queue: AlertQueue) needs { std.sys.Fs, std.sys.Clock, std.sys.Random, std.sys.Stdio } fails { clikit.Fault } {
+    let minutes = settings.window_ms / MS_PER_MINUTE
+    let until = iso_ms(track.crash_loop_until ?? wall_ms())
+    emit_line("${runner_key(profile.key, record.id)} kept exiting: ${settings.max_restarts} restarts in $minutes minutes; leaving it until $until")
+    raise_alert(mut queue, Alert { reason: .RunnerCrashLoop, detail: "${settings.max_restarts} restarts in $minutes minutes; left alone until $until", profile: profile.key.clone(), runner: record.id.clone() })?
+}
+
+/// Starts the runner of `record`, which is down, for the `attempt`th time in a row; `true` when it
+/// runs now.
+priv fn restart_runner(mut s: Supervisor, profile: Profile, record: RunnerRecord, attempt: u64, mut queue: AlertQueue) -> bool needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Clock, std.sys.Random, std.sys.Stdio, Child } fails { clikit.Fault } {
+    let key = runner_key(profile.key, record.id)
+    match (try start_recorded(mut s, profile, record)) {
+        .Ok(.Unwanted) => {
+            emit_line("$key was stopped meanwhile; left it stopped")
+            false
+        },
+        .Ok(.Running) => {
+            emit_line("$key was running already; recorded its process")
+            true
+        },
+        .Ok(.Started) => {
+            emit_line("$key was not running; started it (attempt $attempt)")
+            raise_alert(mut queue, Alert { reason: .RunnerDown, detail: "it was not running and was started again (attempt $attempt)", profile: profile.key.clone(), runner: record.id.clone() })?
+            true
+        },
+        .Err(f) => {
+            emit_line("$key was not running and could not be started: ${f.message}")
+            raise_alert(mut queue, Alert { reason: .RunnerDown, detail: f.message.clone(), profile: profile.key.clone(), runner: record.id.clone() })?
+            false
+        },
+    }
+}
+
+priv fn start_recorded(mut s: Supervisor, profile: Profile, record: RunnerRecord) -> StartResult needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Clock, std.sys.Random, Child } fails { clikit.Fault } {
+    assert_recorded_directory(profile, record)?
+    start_wanted(mut s, profile, record.id)?
+}
+
+/// Starts the runner `id` if its record still wants that once its lock is taken, and remembers the
+/// child it became.
+priv fn start_wanted(mut s: Supervisor, profile: Profile, id: str) -> StartResult needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Clock, std.sys.Random, Child } fails { clikit.Fault } {
+    let directory = runner_directory(profile, id)?
+    let home = s.place.home.clone()
+    let result = start_runner(id, directory, || is_recorded_running(home, profile.key, id))?
+    if result == .Started && read_pid(directory) is .Some(pid) { s.children.push(pid) }
+    result
+}
