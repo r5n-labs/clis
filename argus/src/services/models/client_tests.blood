@@ -1,0 +1,185 @@
+namespace argus
+
+priv const SAMPLE_ACCOUNT: str = "0123456789abcdef0123456789abcdef"
+
+/// The variables of one case, and the model that a request then names.
+priv struct ClientCase {
+    model: str
+    vars: Vec<(str, str)>
+    asked: str = ""
+}
+
+/// What the variables of `c` make of its model, as the query `model-clients` writes it.
+priv fn client_lines(c: ClientCase, dir: str) -> Vec<str> needs { std.sys.Fs, Child } fails { std.Malformed } {
+    let vars = std.sys.EnvMap.from(c.vars)?
+    provide { std.sys.Env.Fixed(vars) } {
+        let identity = try model_endpoint_identity(c.model)
+        let missing = try missing_model_credentials(c.model)
+        let lines: Vec<str> = [
+            match identity {
+                .Ok(.Some(url)) => js_string(url),
+                .Ok(.None) => "null",
+                .Err(f) => failure_line(f, dir),
+            },
+            match missing {
+                .Ok(names) => query_texts(names),
+                .Err(f) => failure_line(f, dir),
+            },
+        ]
+        let made = try model_client(c.model)
+        let client = match made {
+            .Ok(m) => m,
+            .Err(f) => {
+                lines.push(failure_line(f, dir))
+                return lines
+            },
+        }
+        lines.push(query_texts([client.name.clone(), client.credentials.clone()]))
+        let url = try model_request_url(client, c.asked)
+        lines.push(match url {
+            .Ok(text) => js_string(text),
+            .Err(e) => failure_line(fault_of(e), dir),
+        })
+        lines
+    }
+}
+
+test "models: the variables of a model choose its endpoint, its key and its failures as in TypeScript" {
+    provide { std.sys.Host } {
+        let r = recording("model-clients")?
+        let dir = std.r#test.TempDir.with_prefix("argus-models-")?
+        defer dir.close()?
+        let own = "https://llm.example.com/v1"
+        let cases: Vec<ClientCase> = [
+            ClientCase { model: "jev-1.13.0", vars: [] },
+            ClientCase { model: "jev-1.13.0", vars: [("TYPESAFE_API_KEY", " key ")], asked: "jev-next" },
+            ClientCase { model: "jev-1.13.0", vars: [("TYPESAFE_API_KEY", "key"), ("TYPESAFE_API_URL", own.clone())], asked: "jev-next" },
+            ClientCase { model: "jev-1.13.0", vars: [("TYPESAFE_API_KEY", "key"), ("TYPESAFE_API_URL", own.clone())], asked: "clef" },
+            ClientCase { model: "jev-1.13.0", vars: [("TYPESAFE_API_KEY", "key"), ("TYPESAFE_API_URL", "http://hunter2@x.example/")] },
+            ClientCase { model: "jev-1.13.0", vars: [("TYPESAFE_API_KEY", "two words")] },
+            ClientCase { model: "jev-1.13.0", vars: [("TYPESAFE_API_KEY", "tab\tbed"), ("CLEF_API_KEY", "key")] },
+            ClientCase { model: "jev-1.13.0", vars: [("TYPESAFE_API_KEY", "key"), ("TYPESAFE_API_URL", "  ")], asked: "@cf/cloudflare/clef" },
+            ClientCase { model: "clef", vars: [] },
+            ClientCase { model: "clef", vars: [("CLOUDFLARE_ACCOUNT_ID", SAMPLE_ACCOUNT.clone())] },
+            ClientCase { model: "clef", vars: [("CLOUDFLARE_API_TOKEN", "token")] },
+            ClientCase { model: "clef", vars: [("CLOUDFLARE_ACCOUNT_ID", "short"), ("CLOUDFLARE_API_TOKEN", "token")] },
+            ClientCase { model: "clef", vars: [("CLOUDFLARE_ACCOUNT_ID", "0123456789ABCDEF0123456789abcdeg"), ("CLOUDFLARE_API_TOKEN", "token")] },
+            ClientCase { model: "clef", vars: [("CLOUDFLARE_ACCOUNT_ID", "0123456789ABCDEF0123456789ABCDEF"), ("CLOUDFLARE_API_TOKEN", "token")], asked: "clef" },
+            ClientCase { model: "clef", vars: [("CLOUDFLARE_ACCOUNT_ID", SAMPLE_ACCOUNT.clone()), ("CLOUDFLARE_API_TOKEN", "")] },
+            ClientCase { model: "clef", vars: [("CLOUDFLARE_ACCOUNT_ID", SAMPLE_ACCOUNT.clone()), ("CLOUDFLARE_API_TOKEN", "  "), ("CLOUDFLARE_AUTH_TOKEN", "fallback")], asked: "@cf/cloudflare/clef" },
+            ClientCase { model: "clef", vars: [("CLOUDFLARE_ACCOUNT_ID", SAMPLE_ACCOUNT.clone()), ("CLOUDFLARE_AUTH_TOKEN", "fallback")], asked: "jev-1.13.0" },
+            ClientCase { model: "clef", vars: [("CLOUDFLARE_ACCOUNT_ID", SAMPLE_ACCOUNT.clone()), ("CLOUDFLARE_API_TOKEN", "a b"), ("CLOUDFLARE_AUTH_TOKEN", "fallback")] },
+            ClientCase { model: "clef-flash", vars: [("CLOUDFLARE_ACCOUNT_ID", SAMPLE_ACCOUNT.clone()), ("CLOUDFLARE_API_TOKEN", "token")], asked: "@cf/cloudflare/clef-flash" },
+            ClientCase { model: "clef", vars: [("CLEF_API_URL", own.clone())] },
+            ClientCase { model: "clef", vars: [("CLEF_API_URL", own.clone()), ("CLOUDFLARE_API_TOKEN", "token"), ("TYPESAFE_API_KEY", "key")] },
+            ClientCase { model: "@cf/cloudflare/clef", vars: [("CLEF_API_URL", own.clone()), ("CLEF_API_KEY", "key")], asked: "clef" },
+            ClientCase { model: "clef", vars: [("CLEF_API_URL", own.clone()), ("CLEF_API_KEY", "key")], asked: "clef-flash" },
+            ClientCase { model: "clef-flash", vars: [("CLEF_FLASH_API_URL", own.clone()), ("CLEF_FLASH_API_KEY", "key")], asked: "clef-flash" },
+            ClientCase { model: "clef-flash", vars: [("CLEF_API_URL", own.clone()), ("CLEF_API_KEY", "key")] },
+            ClientCase { model: "clef", vars: [("CLEF_API_URL", "ftp://llm.example.com"), ("CLEF_API_KEY", "key")] },
+            ClientCase { model: "@cf/meta/llama", vars: [] },
+        ]
+        let input: Vec<std.json.Value> = []
+        let lines: Vec<str> = []
+        for c in cases {
+            input.push(object_of([("model", clikit.str_json(c.model)), ("env", pairs_json(c.vars)), ("asked", clikit.str_json(c.asked))]))
+            provide { Child.Fixed(["PATH=${std.sys.Env.var("PATH") ?? ""}"]) } { lines.push(std.text.join(client_lines(c, dir.path())?, "\n")) }
+        }
+        let expected = answer(mut r, "variables of every model", dir.path(), "model-clients", [compact_json(json_items(input))])?
+        assert_same("clients", expected, std.text.join(lines, "\n"))
+        close_recording(r)?
+    }
+}
+
+test "models: more than ten retries are refused" {
+    provide { std.sys.Host } {
+        let children: Vec<str> = ["PATH=${std.sys.Env.var("PATH") ?? ""}"]
+        provide { Child.Fixed(children), std.sys.Env.Fixed(std.sys.EnvMap.from([("TYPESAFE_API_KEY", "key")])?) } {
+            assert model_client("jev-1.13.0", 10)?.retries == 10
+            assert model_client("jev-1.13.0")?.retries == DEFAULT_RETRIES
+            assert refused(try model_client("jev-1.13.0", 11)).message == "--retries must be an integer between 0 and 10"
+        }
+    }
+}
+
+test "models: a machine without curl is told so before anything is asked" {
+    provide { std.sys.Host } {
+        for key in ["key", ""] {
+            provide { Child.Live, std.sys.Env.Fixed(std.sys.EnvMap.from([("TYPESAFE_API_KEY", key.clone()), ("PATH", "/nowhere")])?) } {
+                let said = refused(try model_client("jev-1.13.0"))
+                if key.is_empty() {
+                    assert said.message == "Set TYPESAFE_API_KEY to a valid API key"
+                } else {
+                    assert said.message == "Cannot find curl, which sends the requests to the model" && said.hint == "Install curl and make sure it is on PATH"
+                }
+            }
+        }
+    }
+}
+
+/// The answer of a provider whose first choice is `choice`.
+priv fn answer_text(choice: str, probabilities: str) -> str {
+    "{\"model\":\"m\",\"answers\":{\"q0\":{\"type\":\"choice\",\"choice\":\"$choice\",\"confidence\":0.5,\"probabilities\":$probabilities}},\"usage\":{\"input_tokens\":1,\"output_tokens\":2}}"
+}
+
+test "models: an answer is accepted or refused for the reason that TypeScript gives" {
+    provide { std.sys.Host } {
+        let r = recording("model-answers")?
+        let dir = std.r#test.TempDir.with_prefix("argus-models-")?
+        defer dir.close()?
+        let good = answer_text("a", "{\"a\":0.7,\"b\":0.3}")
+        let usage = "\"usage\":{\"input_tokens\":1,\"output_tokens\":2}"
+        let plain: Vec<str> = [
+            good.clone(), "\u{feff}$good", " $good\n", " ", "null", "[]", "1", "not json", "{", "$good x", "{}",
+            "{\"model\":\"m\",\"answers\":{},$usage}", "{\"model\":\"m\",\"answers\":[],$usage}", "{\"model\":\"m\",\"answers\":{\"q1\":{}},$usage}", "{\"model\":\"m\",\"answers\":{\"q0\":{},\"q1\":{}},$usage}",
+            "{\"model\":\"m\",\"answers\":{\"q0\":null},$usage}", "{\"model\":\"m\",\"answers\":{\"q0\":{}},$usage}", "{\"answers\":{\"q0\":{}},$usage}", "{\"model\":\" \",\"answers\":{\"q0\":{}},$usage}", "{\"model\":\"m\",\"answers\":{\"q0\":{}}}",
+            answer_text("c", "{\"a\":0.7,\"b\":0.3}"), answer_text("b", "{\"a\":0.7,\"b\":0.3}"), answer_text("a", "{\"a\":1}"), answer_text("a", "{\"a\":0.7,\"b\":0.2}"), answer_text("a", "{\"a\":0.7,\"b\":0.29}"), answer_text("a", "{\"b\":0.3,\"a\":0.7}"),
+            answer_text("constructor", "{\"a\":0.7,\"b\":0.3}"), answer_text("__proto__", "{\"a\":0.7,\"b\":0.3}"), answer_text("toString", "{\"a\":0.7,\"b\":0.3}"), answer_text("a", "{\"a\":1.5,\"b\":0}"), answer_text("a", "[]"),
+            good.replace("\"input_tokens\":1", "\"input_tokens\":-1"), good.replace("\"input_tokens\":1", "\"input_tokens\":1.5"), good.replace("\"input_tokens\":1", "\"input_tokens\":\"1\""), good.replace("\"input_tokens\":1", "\"input_tokens\":9007199254740992"), good.replace("\"input_tokens\":1", "\"input_tokens\":1e3"), good.replace("\"input_tokens\":1", "\"input_tokens\":-0"), good.replace(",\"output_tokens\":2", ""),
+            good.replace("{\"model\"", "{\"extra\":[1],\"model\""), good.replace("\"m\"", "\"other\""), "{\"success\":true,\"result\":$good}",
+        ]
+        let asked: Vec<(str, str)> = [("a", "A"), ("b", "B")]
+        let input: Vec<std.json.Value> = []
+        let lines: Vec<str> = []
+        let questions = object_of([("q0", object_of([("criteria", pairs_json(asked))]))])
+        let typesafe = endpoint_model_client(resolve_model("jev-1.13.0")?, "key", TYPESAFE_URL)?
+        for body in plain {
+            input.push(object_of([("model", clikit.str_json("jev-1.13.0")), ("env", pairs_json([("TYPESAFE_API_KEY", "key")])), ("questions", questions.clone()), ("body", clikit.str_json(body))]))
+            lines.push(answer_line(typesafe, body, asked))
+        }
+        let inner = good.replace("\"m\"", "\"clef\"")
+        let enveloped: Vec<str> = [
+            "{\"success\":true,\"result\":$inner,\"errors\":[]}", "{\"success\":true,\"result\":${good.replace("\"m\"", "\"@cf/cloudflare/clef\"")}}", "{\"success\":false,\"result\":$inner,\"errors\":[{\"message\":\"sensitive\"}]}", "{\"success\":false}",
+            inner, "{\"success\":true}", "{\"success\":true,\"result\":null}", "{\"success\":true,\"result\":[]}", "{\"success\":true,\"result\":{}}", "{\"success\":true,\"result\":${good.replace("\"m\"", "\"clef-flash\"")}}", "{\"success\":true,\"result\":$good}", "{\"success\":true,\"result\":${good.replace("\"m\"", "\"@cf/meta/llama\"")}}",
+            "{\"success\":\"true\",\"result\":$inner}", "{\"success\":1,\"result\":$inner}", "[]", "nothing",
+        ]
+        let vars: Vec<(str, str)> = [("CLOUDFLARE_ACCOUNT_ID", SAMPLE_ACCOUNT.clone()), ("CLOUDFLARE_API_TOKEN", "token")]
+        let cloudflare = cloudflare_model_client(resolve_model("clef")?, SAMPLE_ACCOUNT, "token")?
+        for body in enveloped {
+            input.push(object_of([("model", clikit.str_json("clef")), ("env", pairs_json(vars)), ("questions", questions.clone()), ("body", clikit.str_json(body))]))
+            lines.push(answer_line(cloudflare, body, asked))
+        }
+        let expected = answer(mut r, "bodies of a plain answer and of one in an envelope", dir.path(), "model-answers", [compact_json(json_items(input))])?
+        assert_same("answers", expected, std.text.join(lines, "\n"))
+        close_recording(r)?
+    }
+}
+
+/// What `body` answers to one question with the criteria `asked`, as the query `model-answers`
+/// writes it. Where TypeScript passes on an error of JavaScript, Argus has words of its own.
+priv fn answer_line(client: ModelClient, body: str, asked: Vec<(str, str)>) -> str {
+    let read = try read_model_answer(client, body, [asked.clone()])
+    match read {
+        .Ok(response) => compact_json(model_response_json(response)),
+        .Err(e) => {
+            let f = request_fault(e, client.credentials)
+            let cause: str = f.causes.get_cloned(0) ?? ""
+            let shown = match cause {
+                "The answer is not JSON" => "<SyntaxError>",
+                "answer must be an object" | "The answer does not say whether it succeeded" => "<TypeError>",
+                _ => cause,
+            }
+            compact_json(texts_json([f.tag.clone(), f.message.clone(), f.hint.clone(), shown]))
+        },
+    }
+}

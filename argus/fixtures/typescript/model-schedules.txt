@@ -1,0 +1,790 @@
+=== requests of several workers
+0 send 0
+67 send 1
+134 send 2
+157 answer 1
+201 send 3
+268 send 4
+269 answer 4
+278 answer 3
+435 answer 2
+500 answer 0
+--
+0 send 0
+5 answer 0
+67 send 1
+72 answer 1
+1000 send 2
+1005 answer 2
+2000 send 3
+2005 answer 3
+4000 send 4
+4005 answer 4
+--
+0 send 0
+3 retry {"reason":"TypeSafe HTTP 520","retry":1,"retries":10,"delayMs":1000}
+1003 send 0
+1006 retry {"reason":"TypeSafe HTTP 520","retry":2,"retries":10,"delayMs":2000}
+3006 send 0
+3009 retry {"reason":"TypeSafe HTTP 520","retry":3,"retries":10,"delayMs":4000}
+7009 send 0
+7012 retry {"reason":"TypeSafe HTTP 520","retry":4,"retries":10,"delayMs":8000}
+15012 send 0
+15015 retry {"reason":"TypeSafe HTTP 520","retry":5,"retries":10,"delayMs":16000}
+31015 send 0
+31018 retry {"reason":"TypeSafe HTTP 520","retry":6,"retries":10,"delayMs":30000}
+61018 send 0
+61021 retry {"reason":"TypeSafe HTTP 520","retry":7,"retries":10,"delayMs":30000}
+91021 send 0
+91024 retry {"reason":"TypeSafe HTTP 520","retry":8,"retries":10,"delayMs":30000}
+121024 send 0
+121027 retry {"reason":"TypeSafe HTTP 520","retry":9,"retries":10,"delayMs":30000}
+151027 send 0
+151030 retry {"reason":"TypeSafe HTTP 520","retry":10,"retries":10,"delayMs":30000}
+181030 send 0
+181033 fail 0 ["RequestFailure","TypeSafe HTTP 520","Completed evaluations are saved. No invalid answers were marked as checked. Rerun to resume."]
+--
+0 send 0
+67 send 1
+134 send 2
+137 fail 2 ["RequestFailure","TypeSafe HTTP 429 asked to retry after 86400s","The provider asked to wait 86400s before retrying. Completed evaluations are saved. No invalid answers were marked as checked. Rerun after that wait to resume."]
+200 retry {"reason":"TypeSafe HTTP 429","retry":1,"retries":3,"delayMs":300000}
+967 answer 1
+300200 send 0
+300203 answer 0
+--
+0 send 0
+1525 fail 0 ["RequestFailure","TypeSafe HTTP 401","Check TYPESAFE_API_KEY; rerunning with the same credentials cannot succeed. Completed evaluations are saved. No invalid answers were marked as checked."]
+1525 send 1
+3096 answer 1
+3096 send 2
+3204 answer 2
+3204 send 3
+7035 retry {"reason":"TypeSafe request failed or timed out","retry":1,"retries":3,"delayMs":1000}
+8035 send 3
+9240 answer 3
+9240 send 4
+9442 answer 4
+9442 send 5
+10177 answer 5
+10177 send 6
+13431 answer 6
+13431 send 7
+14112 answer 7
+14112 send 8
+17579 answer 8
+17579 send 9
+18901 answer 9
+18901 send 10
+19012 answer 10
+19012 send 11
+22524 retry {"reason":"TypeSafe HTTP 500","retry":1,"retries":3,"delayMs":1000}
+23524 send 11
+26539 retry {"reason":"TypeSafe HTTP 500","retry":2,"retries":3,"delayMs":2000}
+28539 send 11
+29338 retry {"reason":"TypeSafe request failed or timed out","retry":3,"retries":3,"delayMs":4000}
+33338 send 11
+36872 answer 11
+36872 send 12
+39644 answer 12
+39644 send 13
+40182 answer 13
+40182 send 14
+40768 answer 14
+40768 send 15
+42105 answer 15
+42105 send 16
+42979 answer 16
+42979 send 17
+44551 answer 17
+44551 send 18
+48145 answer 18
+48145 send 19
+51491 answer 19
+51491 send 20
+54447 answer 20
+54447 send 21
+55522 answer 21
+55522 send 22
+55594 retry {"reason":"TypeSafe HTTP 429","retry":1,"retries":3,"delayMs":18000}
+73594 send 22
+74482 answer 22
+74482 send 23
+77469 answer 23
+77469 send 24
+80685 answer 24
+80685 send 25
+84136 answer 25
+84136 send 26
+84849 retry {"reason":"TypeSafe request failed or timed out","retry":1,"retries":3,"delayMs":1000}
+85849 send 26
+89277 answer 26
+89277 send 27
+91339 answer 27
+91339 send 28
+93267 answer 28
+93267 send 29
+95464 answer 29
+95464 send 30
+96076 answer 30
+96076 send 31
+97664 retry {"reason":"TypeSafe HTTP 529","retry":1,"retries":3,"delayMs":1000}
+98664 send 31
+99117 answer 31
+99117 send 32
+102274 answer 32
+102274 send 33
+102564 answer 33
+102564 send 34
+102711 answer 34
+102711 send 35
+104491 retry {"reason":"TypeSafe request failed or timed out","retry":1,"retries":3,"delayMs":1000}
+105491 send 35
+106842 answer 35
+106842 send 36
+109512 answer 36
+109512 send 37
+109939 answer 37
+109939 send 38
+113490 answer 38
+113490 send 39
+115382 fail 39 ["RequestFailure","TypeSafe HTTP 401","Check TYPESAFE_API_KEY; rerunning with the same credentials cannot succeed. Completed evaluations are saved. No invalid answers were marked as checked."]
+--
+0 send 0
+456 answer 0
+456 send 1
+2096 answer 1
+2096 send 2
+4404 answer 2
+4404 send 3
+5469 retry {"reason":"TypeSafe HTTP 529","retry":1,"retries":3,"delayMs":1000}
+6469 send 3
+10142 answer 3
+10142 send 4
+10221 answer 4
+10221 send 5
+12878 answer 5
+12878 send 6
+15922 answer 6
+15922 send 7
+18214 answer 7
+18214 send 8
+21065 answer 8
+21065 send 9
+22213 answer 9
+22213 send 10
+25992 answer 10
+25992 send 11
+26184 answer 11
+26184 send 12
+28476 answer 12
+28476 send 13
+30655 answer 13
+30655 send 14
+34016 retry {"reason":"TypeSafe returned an invalid response","retry":1,"retries":3,"delayMs":1000}
+35016 send 14
+38402 answer 14
+38402 send 15
+41255 answer 15
+41255 send 16
+42694 retry {"reason":"TypeSafe HTTP 429","retry":1,"retries":3,"delayMs":16306}
+59000 send 16
+61674 answer 16
+61674 send 17
+64056 answer 17
+64056 send 18
+64146 answer 18
+64146 send 19
+67352 answer 19
+67352 send 20
+71165 answer 20
+71165 send 21
+73061 answer 21
+73061 send 22
+77014 answer 22
+77014 send 23
+79353 answer 23
+79353 send 24
+83160 answer 24
+--
+0 send 0
+2898 retry {"reason":"TypeSafe request failed or timed out","retry":1,"retries":3,"delayMs":1000}
+3898 send 0
+5703 fail 0 ["RequestFailure","TypeSafe HTTP 401","Check TYPESAFE_API_KEY; rerunning with the same credentials cannot succeed. Completed evaluations are saved. No invalid answers were marked as checked."]
+5898 send 1
+6593 answer 1
+6898 send 2
+6939 retry {"reason":"TypeSafe HTTP 429","retry":1,"retries":3,"delayMs":4000}
+10939 send 2
+14538 retry {"reason":"TypeSafe returned an invalid response","retry":2,"retries":3,"delayMs":2000}
+16538 send 2
+17377 retry {"reason":"TypeSafe HTTP 429","retry":3,"retries":3,"delayMs":4000}
+21377 send 2
+24709 answer 2
+24709 send 3
+27920 retry {"reason":"TypeSafe HTTP 429","retry":1,"retries":3,"delayMs":38000}
+65920 send 3
+67121 answer 3
+68920 send 4
+72418 retry {"reason":"TypeSafe HTTP 529","retry":1,"retries":3,"delayMs":1000}
+73418 send 4
+75532 answer 4
+75532 send 5
+78728 answer 5
+78728 send 6
+82704 retry {"reason":"TypeSafe request failed or timed out","retry":1,"retries":3,"delayMs":1000}
+83704 send 6
+86082 retry {"reason":"TypeSafe HTTP 429","retry":2,"retries":3,"delayMs":2000}
+88082 send 6
+89970 answer 6
+90082 send 7
+93951 answer 7
+93951 send 8
+94808 answer 8
+95951 send 9
+98583 answer 9
+98951 send 10
+102867 retry {"reason":"TypeSafe HTTP 429","retry":1,"retries":3,"delayMs":3000}
+105867 send 10
+107203 retry {"reason":"TypeSafe request failed or timed out","retry":2,"retries":3,"delayMs":2000}
+109203 send 10
+109766 answer 10
+112203 send 11
+115290 answer 11
+--
+0 send 0
+67 send 1
+1656 answer 1
+1656 send 2
+3838 retry {"reason":"TypeSafe HTTP 429","retry":1,"retries":3,"delayMs":25000}
+5020 answer 2
+28838 send 0
+28905 send 3
+29960 answer 0
+29960 send 4
+30793 answer 3
+30793 send 5
+30946 answer 4
+30946 send 6
+32697 answer 6
+32697 send 7
+33940 answer 5
+33940 send 8
+35469 answer 7
+35469 send 9
+36057 answer 8
+36057 send 10
+37104 answer 9
+37104 send 11
+37488 answer 10
+37488 send 12
+37807 retry {"reason":"TypeSafe HTTP 429","retry":1,"retries":3,"delayMs":34000}
+39026 answer 12
+71807 send 11
+71874 send 13
+72664 answer 13
+72664 send 14
+73172 answer 11
+73172 send 15
+75795 answer 14
+75795 send 16
+76535 answer 15
+76535 send 17
+76706 answer 17
+76706 send 18
+76979 answer 16
+76979 send 19
+79646 retry {"reason":"TypeSafe request failed or timed out","retry":1,"retries":3,"delayMs":1000}
+80646 send 19
+80686 retry {"reason":"TypeSafe HTTP 429","retry":1,"retries":3,"delayMs":1000}
+81686 send 18
+81750 answer 19
+81753 send 20
+81760 answer 18
+81820 send 21
+82030 answer 20
+82030 send 22
+84625 answer 22
+84625 send 23
+85205 retry {"reason":"TypeSafe returned an invalid response","retry":1,"retries":3,"delayMs":1000}
+85591 answer 21
+86205 send 23
+86272 send 24
+89014 retry {"reason":"TypeSafe HTTP 500","retry":2,"retries":3,"delayMs":2000}
+90205 answer 24
+91014 send 23
+91081 send 25
+92101 retry {"reason":"TypeSafe HTTP 529","retry":1,"retries":3,"delayMs":1000}
+92573 retry {"reason":"TypeSafe HTTP 429","retry":3,"retries":3,"delayMs":35000}
+127573 send 25
+127640 send 23
+129057 answer 23
+129057 send 26
+129594 answer 26
+129594 send 27
+130145 answer 25
+130145 send 28
+133339 answer 27
+133339 send 29
+133583 answer 28
+133583 send 30
+136273 answer 30
+136273 send 31
+136348 retry {"reason":"TypeSafe HTTP 500","retry":1,"retries":3,"delayMs":1000}
+137348 send 29
+138632 answer 29
+138632 send 32
+140024 answer 31
+140024 send 33
+140355 retry {"reason":"TypeSafe HTTP 429","retry":1,"retries":3,"delayMs":1000}
+141355 send 32
+143412 answer 33
+143412 send 34
+144194 answer 32
+144194 send 35
+146601 answer 34
+146601 send 36
+147504 retry {"reason":"TypeSafe HTTP 429","retry":1,"retries":3,"delayMs":18000}
+150400 fail 36 ["RequestFailure","TypeSafe HTTP 401","Check TYPESAFE_API_KEY; rerunning with the same credentials cannot succeed. Completed evaluations are saved. No invalid answers were marked as checked."]
+165504 send 35
+165571 send 37
+167553 retry {"reason":"TypeSafe request failed or timed out","retry":1,"retries":3,"delayMs":1000}
+167800 answer 35
+168553 send 37
+168620 send 38
+168894 answer 37
+168894 send 39
+170695 answer 39
+171854 answer 38
+--
+0 send 0
+67 send 1
+1462 answer 0
+1462 send 2
+1928 answer 1
+1928 send 3
+4952 retry {"reason":"TypeSafe HTTP 429","retry":1,"retries":1,"delayMs":1000}
+5282 answer 3
+5952 send 2
+6019 send 4
+7484 answer 2
+7484 send 5
+9938 answer 4
+9938 send 6
+10013 answer 5
+10013 send 7
+11252 answer 6
+11252 send 8
+11470 answer 8
+11470 send 9
+11678 retry {"reason":"TypeSafe HTTP 503","retry":1,"retries":1,"delayMs":1000}
+12678 send 9
+13685 answer 7
+13685 send 10
+15441 fail 9 ["RequestFailure","TypeSafe HTTP 429","Completed evaluations are saved. No invalid answers were marked as checked. Rerun to resume."]
+15441 send 11
+16499 answer 10
+16499 send 12
+16987 answer 11
+16987 send 13
+19288 answer 13
+19288 send 14
+19441 answer 12
+19441 send 15
+20820 answer 14
+20820 send 16
+22435 answer 15
+22435 send 17
+22464 answer 16
+22502 send 18
+24526 answer 18
+24526 send 19
+26036 answer 17
+26036 send 20
+28217 answer 19
+28217 send 21
+28653 answer 20
+28653 send 22
+28830 answer 22
+28830 send 23
+28904 answer 23
+28904 send 24
+30834 answer 24
+31410 answer 21
+--
+0 send 0
+1000 send 1
+3787 retry {"reason":"TypeSafe HTTP 429","retry":1,"retries":1,"delayMs":23000}
+4298 retry {"reason":"TypeSafe HTTP 429","retry":1,"retries":1,"delayMs":1000}
+26787 send 0
+27523 answer 0
+27787 send 1
+28576 fail 1 ["RequestFailure","TypeSafe HTTP 429","Completed evaluations are saved. No invalid answers were marked as checked. Rerun to resume."]
+29787 send 2
+32220 retry {"reason":"TypeSafe HTTP 429","retry":1,"retries":1,"delayMs":1000}
+33220 send 3
+34220 send 2
+34533 retry {"reason":"TypeSafe HTTP 429","retry":1,"retries":1,"delayMs":4467}
+36610 answer 2
+39000 send 3
+39075 fail 3 ["RequestFailure","TypeSafe HTTP 429","Completed evaluations are saved. No invalid answers were marked as checked. Rerun to resume."]
+40000 send 4
+42000 send 5
+42275 answer 5
+42325 answer 4
+44000 send 6
+46000 send 7
+46532 retry {"reason":"TypeSafe HTTP 500","retry":1,"retries":1,"delayMs":1000}
+47255 answer 6
+48000 send 7
+50000 send 8
+51037 answer 7
+51037 send 9
+53394 answer 8
+53394 send 10
+54431 retry {"reason":"TypeSafe HTTP 500","retry":1,"retries":1,"delayMs":1000}
+54882 answer 10
+55431 send 9
+57431 send 11
+57516 fail 9 ["RequestFailure","TypeSafe HTTP 529","Completed evaluations are saved. No invalid answers were marked as checked. Rerun to resume."]
+59494 answer 11
+--
+0 send 0
+67 send 1
+134 send 2
+201 send 3
+268 send 4
+335 send 5
+402 send 6
+469 send 7
+548 answer 3
+548 send 8
+647 answer 0
+647 send 9
+759 answer 6
+759 send 10
+1004 answer 8
+1004 send 11
+1240 fail 7 ["RequestFailure","TypeSafe HTTP 429","Completed evaluations are saved. No invalid answers were marked as checked. Rerun to resume."]
+1240 send 12
+1699 answer 9
+1699 send 13
+1810 answer 10
+1810 send 14
+1931 answer 5
+1931 send 15
+1932 answer 13
+1998 send 16
+2403 answer 2
+2403 send 17
+3067 answer 1
+3067 send 18
+3105 answer 4
+3128 answer 12
+3134 send 19
+3201 send 20
+3423 answer 18
+3423 send 21
+4019 answer 14
+4019 send 22
+4446 answer 21
+4446 send 23
+4676 answer 17
+4676 send 24
+4808 answer 20
+4808 send 25
+4868 fail 11 ["RequestFailure","TypeSafe HTTP 429","Completed evaluations are saved. No invalid answers were marked as checked. Rerun to resume."]
+4875 send 26
+4886 answer 24
+4942 send 27
+5161 answer 19
+5161 send 28
+5323 answer 22
+5323 send 29
+5566 answer 16
+5566 send 30
+5915 answer 15
+5915 send 31
+6089 fail 29 ["RequestFailure","TypeSafe HTTP 529","Completed evaluations are saved. No invalid answers were marked as checked. Rerun to resume."]
+6089 send 32
+6311 answer 26
+6311 send 33
+6546 answer 32
+6546 send 34
+7372 answer 28
+7372 send 35
+7413 answer 23
+7439 send 36
+8194 answer 34
+8194 send 37
+8338 fail 30 ["RequestFailure","TypeSafe HTTP 401","Check TYPESAFE_API_KEY; rerunning with the same credentials cannot succeed. Completed evaluations are saved. No invalid answers were marked as checked."]
+8338 send 38
+8474 answer 35
+8474 send 39
+8516 answer 27
+8683 fail 25 ["RequestFailure","TypeSafe HTTP 429","Completed evaluations are saved. No invalid answers were marked as checked. Rerun to resume."]
+9009 answer 33
+9395 answer 31
+9609 answer 38
+10594 answer 36
+11141 answer 37
+12414 answer 39
+--
+0 send 0
+67 send 1
+134 send 2
+201 send 3
+268 send 4
+335 send 5
+603 answer 1
+866 answer 0
+1134 send 6
+1153 answer 2
+1201 send 7
+1268 send 8
+1335 send 9
+1402 send 10
+1438 answer 5
+2134 send 11
+2588 fail 8 ["RequestFailure","TypeSafe request failed or timed out","Completed evaluations are saved. No invalid answers were marked as checked. Rerun to resume."]
+2588 send 12
+2780 answer 9
+2780 send 13
+3173 answer 4
+3173 send 14
+3211 answer 6
+3240 send 15
+3604 answer 11
+3604 send 16
+3822 answer 3
+3822 send 17
+4226 answer 13
+4604 send 18
+4702 answer 10
+4709 answer 7
+4822 send 19
+5043 answer 15
+5405 answer 12
+5411 answer 14
+5604 send 20
+5671 send 21
+5822 send 22
+5892 answer 19
+6270 answer 17
+6671 send 23
+6822 send 24
+7001 answer 16
+8224 answer 21
+8247 answer 18
+9321 answer 20
+9327 answer 22
+9861 answer 23
+10752 answer 24
+--
+0 send 0
+2000 send 1
+2010 retry {"reason":"TypeSafe HTTP 529","retry":1,"retries":1,"delayMs":1000}
+2421 answer 1
+5000 send 2
+6000 send 3
+7415 retry {"reason":"TypeSafe HTTP 529","retry":1,"retries":1,"delayMs":1000}
+8415 send 4
+8470 retry {"reason":"TypeSafe HTTP 429","retry":1,"retries":1,"delayMs":16530}
+8777 answer 3
+25000 send 5
+26000 send 6
+27000 send 7
+27723 fail 7 ["RequestFailure","TypeSafe HTTP 401","Check TYPESAFE_API_KEY; rerunning with the same credentials cannot succeed. Completed evaluations are saved. No invalid answers were marked as checked."]
+28296 retry {"reason":"TypeSafe HTTP 503","retry":1,"retries":1,"delayMs":1000}
+28967 retry {"reason":"TypeSafe request failed or timed out","retry":1,"retries":1,"delayMs":1000}
+29967 send 0
+30753 fail 0 ["RequestFailure","TypeSafe HTTP 429","Completed evaluations are saved. No invalid answers were marked as checked. Rerun to resume."]
+31967 send 8
+32034 send 2
+33034 send 4
+34034 send 9
+34085 answer 8
+34858 fail 4 ["RequestFailure","TypeSafe HTTP 429","Completed evaluations are saved. No invalid answers were marked as checked. Rerun to resume."]
+34964 fail 2 ["RequestFailure","TypeSafe HTTP 429","Completed evaluations are saved. No invalid answers were marked as checked. Rerun to resume."]
+35034 send 10
+35465 answer 9
+37034 send 5
+38034 send 6
+38127 answer 10
+39034 send 11
+39800 answer 6
+40905 answer 5
+41535 retry {"reason":"TypeSafe HTTP 503","retry":1,"retries":1,"delayMs":1000}
+42535 send 11
+45806 answer 11
+--
+0 send 0
+67 send 1
+134 send 2
+201 send 3
+268 send 4
+335 send 5
+402 send 6
+469 send 7
+536 send 8
+603 send 9
+670 send 10
+737 send 11
+804 send 12
+871 send 13
+938 send 14
+1005 send 15
+1072 send 16
+1080 answer 8
+1139 send 17
+1206 send 18
+1237 answer 18
+1273 send 19
+1320 fail 4 ["RequestFailure","TypeSafe HTTP 503","Completed evaluations are saved. No invalid answers were marked as checked. Rerun to resume."]
+1340 send 20
+1358 answer 5
+1407 send 21
+1474 send 22
+1541 send 23
+1608 send 24
+1675 send 25
+1742 send 26
+1809 send 27
+1876 send 28
+1943 send 29
+1966 answer 23
+2010 send 30
+2035 answer 12
+2077 send 31
+2144 send 32
+2174 fail 20 ["RequestFailure","TypeSafe HTTP 503","Completed evaluations are saved. No invalid answers were marked as checked. Rerun to resume."]
+2211 send 33
+2265 answer 14
+2278 send 34
+2345 send 35
+2412 send 36
+2479 send 37
+2512 answer 27
+2527 answer 32
+2538 answer 13
+2546 send 38
+2585 answer 0
+2613 send 39
+2708 answer 38
+2763 answer 2
+3006 answer 15
+3074 answer 26
+3291 fail 39 ["RequestFailure","TypeSafe HTTP 500","Completed evaluations are saved. No invalid answers were marked as checked. Rerun to resume."]
+3324 fail 34 ["RequestFailure","TypeSafe HTTP 500","Completed evaluations are saved. No invalid answers were marked as checked. Rerun to resume."]
+3427 fail 25 ["RequestFailure","TypeSafe HTTP 429","Completed evaluations are saved. No invalid answers were marked as checked. Rerun to resume."]
+3442 answer 3
+3690 fail 7 ["RequestFailure","TypeSafe request failed or timed out","Completed evaluations are saved. No invalid answers were marked as checked. Rerun to resume."]
+3734 answer 37
+3806 answer 6
+3814 answer 11
+4016 answer 1
+4016 answer 17
+4118 answer 33
+4276 answer 10
+4343 answer 9
+4401 answer 21
+4447 answer 16
+4470 answer 31
+4785 answer 19
+4928 answer 24
+5020 answer 22
+5136 answer 35
+5185 answer 29
+5232 answer 36
+5402 answer 30
+5679 answer 28
+--
+0 send 0
+67 send 1
+134 send 2
+284 answer 0
+998 answer 1
+1000 send 3
+1067 send 4
+1134 send 5
+1500 answer 5
+2000 send 6
+2067 send 7
+2134 send 8
+2201 send 9
+2372 answer 2
+2576 answer 4
+2621 answer 3
+3000 send 10
+3067 send 11
+3134 send 12
+3674 answer 12
+3746 answer 9
+3869 answer 7
+4000 send 13
+4067 send 14
+4854 answer 6
+5000 send 15
+5067 send 16
+5134 send 17
+5201 send 18
+5609 answer 8
+5848 answer 16
+6000 send 19
+6067 send 20
+6134 send 21
+6201 send 22
+6268 send 23
+6455 answer 11
+6463 answer 10
+6845 answer 15
+7043 retry {"reason":"TypeSafe HTTP 500","retry":1,"retries":3,"delayMs":1000}
+7060 answer 18
+7176 retry {"reason":"TypeSafe request failed or timed out","retry":1,"retries":3,"delayMs":1000}
+7947 answer 21
+8061 answer 14
+8176 send 24
+8229 retry {"reason":"TypeSafe HTTP 500","retry":1,"retries":3,"delayMs":1000}
+8449 answer 17
+8587 answer 22
+9229 send 23
+9296 send 13
+9348 answer 20
+9363 send 19
+9936 answer 24
+11118 answer 23
+11781 answer 13
+12850 answer 19
+--
+0 send 0
+3000 send 1
+3522 answer 0
+3596 answer 1
+4000 send 2
+6000 send 3
+7472 answer 3
+7800 retry {"reason":"TypeSafe request failed or timed out","retry":1,"retries":1,"delayMs":1000}
+8800 send 4
+10678 retry {"reason":"TypeSafe HTTP 429","retry":1,"retries":1,"delayMs":34000}
+44678 send 5
+46250 answer 5
+46678 send 6
+48678 send 7
+49110 answer 7
+49124 answer 6
+49678 send 8
+51678 send 9
+52035 retry {"reason":"TypeSafe request failed or timed out","retry":1,"retries":1,"delayMs":1000}
+52257 fail 9 ["RequestFailure","TypeSafe HTTP 401","Check TYPESAFE_API_KEY; rerunning with the same credentials cannot succeed. Completed evaluations are saved. No invalid answers were marked as checked."]
+54678 send 10
+56678 send 11
+56813 answer 10
+57001 retry {"reason":"TypeSafe HTTP 429","retry":1,"retries":1,"delayMs":1000}
+58001 send 2
+60001 send 4
+60640 fail 2 ["RequestFailure","TypeSafe HTTP 429","Completed evaluations are saved. No invalid answers were marked as checked. Rerun to resume."]
+62097 fail 4 ["RequestFailure","TypeSafe request failed or timed out","Completed evaluations are saved. No invalid answers were marked as checked. Rerun to resume."]
+63001 send 8
+63706 fail 8 ["RequestFailure","TypeSafe HTTP 529","Completed evaluations are saved. No invalid answers were marked as checked. Rerun to resume."]
+65001 send 11
+67283 fail 11 ["RequestFailure","TypeSafe returned an invalid response","Completed evaluations are saved. No invalid answers were marked as checked. Rerun to resume."]

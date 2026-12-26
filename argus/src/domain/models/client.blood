@@ -1,0 +1,117 @@
+namespace argus
+
+priv const CLOUDFLARE_API: str = "https://api.cloudflare.com/client/v4/accounts"
+priv const ACCOUNT_ID_LENGTH: u64 = 32
+priv const BYTE_ORDER_MARK_TEXT: str = "\u{feff}"
+
+/// Where the requests to one model go and what signs them, `Provider` in
+/// systemone/SystemOneClient.ts. `name` and `credentials` are how messages call the provider and
+/// the variables that hold its key; the key itself is in no message.
+priv struct ModelClient {
+    model: ReviewModel
+    name: str
+    credentials: str
+    key: str
+    url: str
+    /// Whether an answer comes in the envelope of Workers AI.
+    enveloped: bool = false
+    retries: u64 = 3
+}
+
+/// The client of an endpoint that answers without an envelope, `EndpointClient` in
+/// systemone/EndpointClient.ts.
+priv fn endpoint_model_client(model: ReviewModel, key: str, url: str) -> ModelClient fails { Invalid } {
+    if !is_model_key(key) { fail invalid("Set ${model.key_variable} to a valid API key") }
+    ModelClient { model: model.clone(), name: model.endpoint_name.clone(), credentials: model.key_variable.clone(), key: key.clone(), url: url.clone() }
+}
+
+/// The client of Workers AI, `CloudflareClient` in cloudflare/CloudflareClient.ts.
+priv fn cloudflare_model_client(model: ReviewModel, account: str, key: str) -> ModelClient fails { Invalid } {
+    if account.len() != ACCOUNT_ID_LENGTH || !is_hex(account) { fail invalid("Set CLOUDFLARE_ACCOUNT_ID to a valid account ID") }
+    if !is_model_key(key) { fail invalid("Set CLOUDFLARE_API_TOKEN (or CLOUDFLARE_AUTH_TOKEN) to a valid Workers AI API token") }
+    ModelClient {
+        model: model.clone(),
+        name: "Cloudflare",
+        credentials: "CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN (or CLOUDFLARE_AUTH_TOKEN)",
+        key: key.clone(),
+        url: "$CLOUDFLARE_API/$account/ai/run/${model.id}",
+        enveloped: true,
+    }
+}
+
+/// Whether `key` can be one: neither empty nor with white space.
+priv fn is_model_key(key: str) -> bool {
+    if key.is_empty() { return false }
+    for c in key.chars() {
+        if is_js_space(c) { return false }
+    }
+    true
+}
+
+priv fn is_hex(text: str) -> bool {
+    for i in 0..text.len() {
+        if digit_value(text.byte(i)) >= 16 { return false }
+    }
+    true
+}
+
+/// Where `client` sends a request to `model`; one of another provider is refused.
+priv fn model_request_url(client: ModelClient, model: str) -> str fails { Invalid } {
+    if resolve_model(model)?.url_variable != client.model.url_variable {
+        fail invalid(if client.enveloped { "Expected a Cloudflare model" } else { "Expected a ${client.name} model" })
+    }
+    client.url.clone()
+}
+
+/// The answer whose body is `body` to a request that asked questions with the criteria `asked`. A
+/// body that is no answer is worth another attempt, while a provider that says that it failed is
+/// not asked again.
+priv fn read_model_answer(client: ModelClient, body: str, asked: [Vec<(str, str)>]) -> ModelResponse fails { RequestFailure } {
+    let document = try answer_document(body)
+    let value: std.json.Value = match document {
+        .Ok(v) => v,
+        .Err(e) => fail unreadable_answer(client, e.message),
+    }
+    let result: std.json.Value = if client.enveloped { cloudflare_result(client, value)? } else { value }
+    parse_model_response(.Some(result), asked) catch {
+        Invalid { message, .. } => fail unreadable_answer(client, message),
+    }
+}
+
+/// `body` as JSON. An empty one is `null`, as `Response.json` gives it.
+priv fn answer_document(body: str) -> std.json.Value fails { Invalid } {
+    let text: str = if body.starts_with(BYTE_ORDER_MARK_TEXT) { body[BYTE_ORDER_MARK_TEXT.len()..].clone() } else { body.clone() }
+    if text.is_empty() { return .Null }
+    parse_js(text) catch { std.json.Bad { .. } => fail invalid("The answer is not JSON") }
+}
+
+/// The failure of an answer that cannot be used, because of `cause`.
+priv fn unreadable_answer(client: ModelClient, cause: str) -> RequestFailure {
+    RequestFailure { message: "${client.name} returned an invalid response", retryable: true, causes: [cause.clone()] }
+}
+
+/// The failure of a request that got no answer, because of `cause`.
+priv fn unanswered_request(client: ModelClient, cause: str) -> RequestFailure {
+    RequestFailure { message: "${client.name} request failed or timed out", retryable: true, causes: [cause.clone()] }
+}
+
+/// What the envelope `value` of Workers AI holds.
+priv fn cloudflare_result(client: ModelClient, value: std.json.Value) -> std.json.Value fails { RequestFailure } {
+    let opened = try opened_envelope(client, value)
+    match opened {
+        .Ok(.Some(result)) => result,
+        .Ok(.None) => fail RequestFailure { message: "Cloudflare reported an unsuccessful inference", retryable: false },
+        .Err(e) => fail unreadable_answer(client, e.message),
+    }
+}
+
+/// The result inside the envelope `value`, `.None` when it says that the inference failed.
+priv fn opened_envelope(client: ModelClient, value: std.json.Value) -> Option<std.json.Value> fails { Invalid } {
+    let envelope = record_of(.Some(value.clone()), "Cloudflare response")?
+    let .Some(.Bool(success)) = member(envelope, "success") else { fail invalid("The answer does not say whether it succeeded") }
+    if !success { return .None }
+    let result = member(envelope, "result")
+    let answered = resolve_model(text_value(member(record_of(result, "Cloudflare result")?, "model"))?)?
+    if answered.id != client.model.id { fail invalid("Cloudflare response model does not match the request") }
+    result
+}

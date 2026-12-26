@@ -45,6 +45,20 @@ The Blood Argus in `argus/` replaces `packages/argus` once it ships. It keeps th
 | When several git commands of a snapshot fail, the first in a fixed order is reported. | The TypeScript Argus reported whichever ended first. |
 | When the temporary directory of the diffs cannot be made, filled or removed, the failure names it: `Cannot create a temporary directory in <path>`, `Cannot collect changes: <path> could not be copied for its diff`, `Cannot collect changes: <path> could not be removed`. | Raw Node errors escaped. |
 
+## Model calls
+
+| Change | Reason |
+| --- | --- |
+| Requests go through a `curl` child process, so curl has to be on `PATH`. Without it a review fails `Cannot find curl, which sends the requests to the model` before anything is asked. | Blood's own TLS is young, and a review sends sources and a key. curl is part of macOS and of nearly every Linux image, and it brings the certificates and proxies of the machine. |
+| The certificates that curl trusts decide, with `SSL_CERT_FILE`, `SSL_CERT_DIR` and `CURL_CA_BUNDLE`. `NODE_EXTRA_CA_CERTS` has no effect, and `NODE_TLS_REJECT_UNAUTHORIZED=0` no longer turns the check off. | The first two are variables of a runtime that is gone. Nothing should send a key to a host whose certificate is not checked. |
+| The user agent is `argus/<version>` instead of `Bun/<version>`. | There is no Bun. |
+| An answer of more than 64 MiB is cut off and fails like one that is no JSON. | `fetch` had no limit, so a broken provider could fill the memory. |
+| The reason behind `<provider> request failed or timed out` and `<provider> returned an invalid response` is in Argus's own words. | The TypeScript Argus passed on the text of `fetch`, of the JSON parser or a `TypeError` of its validation library. The messages, hints, tags and exit codes are unchanged, and curl's own text is left out because it can repeat an address with a password. |
+| A key with a character outside visible ASCII fails without a request. | `fetch` refused some of these characters and sent others, which the provider then refused. |
+| `Retry-After` with a date that names no zone is read as UTC. | JavaScript read it in the zone of the machine. HTTP dates are always in UTC. |
+| A SOCKS proxy in `ALL_PROXY` and its like is used. | `fetch` in Bun passed over it without a word and went to the provider directly, which a person who sets a proxy does not expect. curl supports it. |
+| git does not get `TYPESAFE_API_KEY`, `CLEF_API_KEY`, `CLEF_FLASH_API_KEY`, `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_AUTH_TOKEN`. | A filter or a pager that a repository configures has no use for the keys. |
+
 ## Verification
 
 | Change | Reason |

@@ -1,0 +1,84 @@
+namespace argus
+
+priv const LOOPBACK_WAITS: u64 = 5000
+
+/// A server of this machine that a test plays by hand, one connection after the other.
+priv linear struct Loopback {
+    listener: std.os.Fd
+    port: u16
+}
+
+priv fn open_loopback() -> Loopback needs { std.sys.Net } fails { std.sys.IoError } {
+    let listener = std.sys.Net.listen(std.sys.SocketAddr.localhost(0), std.sys.ListenOptions {})?
+    errdefer std.sys.Net.close_quiet(move listener)
+    std.sys.Net.set_nonblocking(listener, true)?
+    let port = std.sys.Net.local_port(listener)?
+    Loopback { listener, port }
+}
+
+priv fn close_loopback(move l: Loopback) needs { std.sys.Net } {
+    let Loopback { listener, port: _ } = move l
+    std.sys.Net.close_quiet(move listener)
+}
+
+/// The next connection. It fails when none comes within a few seconds.
+priv fn accepted(l: Loopback) -> std.os.Fd needs { std.sys.Net, std.sys.Clock } fails { std.sys.IoError } {
+    for _ in 0..LOOPBACK_WAITS {
+        let got = try std.sys.Net.accept_nonblocking(l.listener)
+        match move got {
+            .Ok(fd) => return fd,
+            .Err(e) => if !(e.kind is .WouldBlock) { fail e },
+        }
+        std.sys.Clock.sleep(std.time.Duration { ns: 2000000 })
+    }
+    fail std.sys.io(.TimedOut, "no connection")
+}
+
+/// Whether a connection waits.
+priv fn is_called(l: Loopback) -> bool needs { std.sys.Net } {
+    let got = try std.sys.Net.accept_nonblocking(l.listener)
+    match move got {
+        .Ok(fd) => {
+            std.sys.Net.close_quiet(move fd)
+            true
+        },
+        .Err(_) => false,
+    }
+}
+
+/// The request on `fd`, read up to the end of its body.
+priv fn heard_request(fd: std.os.Fd) -> str needs { std.sys.Net, std.sys.Clock } fails { std.sys.IoError } {
+    let bytes = std.bytes.Bytes.new()
+    for _ in 0..LOOPBACK_WAITS {
+        let got = try std.sys.Net.recv(fd, mut bytes)
+        if got is .Err(e) && !(e.kind is .WouldBlock) { fail e.clone() }
+        if is_whole_request(bytes) || got is .Ok(0) { return std.text.from_utf8_lossy(bytes.view_of()) }
+        if got is .Err(_) { std.sys.Clock.sleep(std.time.Duration { ns: 2000000 }) }
+    }
+    fail std.sys.io(.TimedOut, "no whole request")
+}
+
+priv fn is_whole_request(bytes: [u8]) -> bool {
+    let .Some(body_at) = head_end(bytes, 0) else { return false }
+    let lines = std.text.from_utf8_lossy(bytes[..body_at]).split("\n")
+    let length: str = header_value(lines, "content-length") ?? "0"
+    bytes.len - body_at >= (std.num.parse_u64(length) ?? 0)
+}
+
+/// Answers the next request with `text` as it is and ends the connection. Gives the request.
+priv fn serve_text(l: Loopback, text: str) -> str needs { std.sys.Net, std.sys.Clock } fails { std.sys.IoError } {
+    let fd = accepted(l)?
+    defer std.sys.Net.close_quiet(move fd)
+    let request = heard_request(fd)?
+    std.sys.Net.set_nonblocking(fd, false)?
+    std.sys.Net.send(fd, std.bytes.of_str(text))?
+    request
+}
+
+/// An answer with the status line `status`, the headers `headers` and the body `body`.
+priv fn http_text(status: str, headers: [str], body: str) -> str {
+    let out = "HTTP/1.1 $status\r\n"
+    for h in headers { out.push("$h\r\n") }
+    out.push("Content-Length: ${body.len()}\r\nConnection: close\r\n\r\n$body")
+    out
+}

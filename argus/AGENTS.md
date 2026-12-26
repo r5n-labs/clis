@@ -32,12 +32,14 @@ Sources live under `src/`, in the folders of [docs/blood-layout.md](../docs/bloo
 | `domain/languages/typescript/` | targets, symbols and expression labels of TypeScript and TSX files, and the references between them (`languages/typescript/`) |
 | `domain/frameworks/test_runners.blood` | the calls of bun:test, vitest and jest (`frameworks/test-runners/`) |
 | `domain/files/` | glob patterns, what a configuration selects, the order of names, a file with its mode (`project-files.ts`) |
+| `domain/models/` | what a request to a decision model needs: endpoints and their keys (`providers/endpoint.ts`, the clients), the choice of a proxy, request bodies (`systemone/`), the shared schedule (`RequestScheduler.ts`), failures and retries (`retries.ts`), reading an answer |
 | `domain/verification/` | verdicts, submissions and the verdict template (`verification/schema.ts`, `submission.ts`, `template.ts`) |
 | `domain/text.blood`, `domain/iso_time.blood`, `domain/invalid.blood` | JavaScript white space, ISO times, the failure of a value that breaks a rule |
 | `services/config/` | finding and loading the configuration (`config/loader.ts`), the editor (`ConfigEditor.ts`) |
 | `services/state/` | atomic state files, the evaluation cache, its journals, `run.lock` (all `EvaluationStore.ts`), run reports (`RunReports.ts`) |
 | `services/project/` | the walk of a project, reading and hashing one file (`project-files.ts`), the selected sources (`ProjectScanner.ts`) |
 | `services/git/` | git commands, the snapshot and the base commit's files (`git-snapshot.ts`), diffs (`change-diff.ts`), the change set (`ChangeContextBuilder.ts`) |
+| `services/models/` | the client that the environment gives (`create-evaluator.ts`), the loop over running requests, the curl child of a request |
 | `services/verification/` | the hashes a review snapshot keeps (`ReviewSnapshotStore.ts`), saved verdicts (`VerificationStore.ts`) |
 | `services/fault.blood` | failures as `clikit.Fault` |
 | `platform/` | `child.blood`, the processes Argus starts; `file_mode.blood`, permission bits of an open file |
@@ -58,7 +60,6 @@ Rules live in `domain/`, which reads at most; files, locks and processes live in
 - One parse of a configuration reads each bundled question at most once. Pass the `Bundled` of the operation on instead of making another; `Bundled.parses` counts the reads and the tests bound it.
 - `run.lock` is overwritten in place, never moved, and only under `run.lock.reclaim`. Whoever changes `run_lock.blood` runs `record.sh "$PWD" -k state:`, whose races mix Blood with TypeScript processes.
 - For the model-runner slice: the TypeScript Argus releases `run.lock` on SIGINT and SIGTERM, and the Blood one must too before a command holds the lock (`run` and `report verify` do). `EvaluationStore.lock` registers both handlers before the lock file exists, and removes them when the lock is released or refused. A signal deletes the lock, only if it still names this process's owner, and then the process sends itself the same signal: it ends by that signal (143 for SIGTERM in a shell) and prints nothing of its own. Nothing handles SIGHUP, so that and SIGKILL leave the lock, which the next run replaces as stale. Three tests in `packages/argus/tests/services/cache-lock.test.ts` pin this: "signal handlers are registered before the lock exists", "a held lock refuses a second holder in the same process and the refusal leaves no signal handlers behind" and "a terminating signal releases the cache lock".
-- Model calls go through `curl` subprocesses with the key on stdin, never on the command line, and never through Blood's own TLS.
 
 ## Syntax
 
@@ -118,18 +119,29 @@ A review reads the project once, and everything later works on what was read. Th
 - A diff compares two private copies in a temporary directory of mode 0700, so neither the attributes nor the settings of the project change it. The copies are removed on every path.
 - `find_verification` gives a saved verdict only while every file it names as evidence still has the same hash. `capture_files` gives the hashes that a review snapshot stores. For the report slices remain: writing snapshots and their index, importing and saving verdicts, listing the open templates, and joining verdicts to a report.
 
+## Model calls
+
+`model_client(model, retries)` reads the environment once and fails before anything is asked. `open_calls(client)` starts a queue, `ask_model(mut calls, place, plan, batch)` puts a request into it, and `next_call_event(mut calls)` waits for the next thing that happens: a retry, an answer or a failure, each with the `place` that the caller gave. `end_calls` hangs up whatever still runs; the compiler refuses code that forgets it.
+
+- One loop in one thread looks after all requests. Whoever handles an event is not interrupted by another request, so the schedule, the receipts and the cache need no lock. Never add a thread for a request.
+- Each attempt is a `curl` process in a process group of its own, started through `/bin/sh` by `curl.blood`. Blood's own TLS is not used.
+- The key and the body reach curl on standard input: the script puts the settings, the key among them, into a shell variable that is not exported, and pipes it to `curl --config -`. Never put a key into an argument, a variable, a file, a message or a debug text, and never pass on what curl prints as an error, which may repeat an address with a password. `curl_key_tests.blood` looks for a made-up key in all of these places.
+- A child gets the variables it needs and no others: curl those of `CURL_VARIABLES`, git everything but `KEY_VARIABLES`. A new variable that holds a key goes into that list.
+- Redirects are refused, so a key never goes to another host, and nothing turns the check of certificates off.
+- A test of the loop runs under `ModelWire.Scripted` and `std.sys.Clock.Test`, so no time passes. A test of curl itself plays a server of this machine with `testing/loopback_tests.blood`. Neither ever names a real provider.
+
 ## Recordings
 
 Expected documents, messages, hints and files come from the TypeScript Argus, never from a hand or from the Blood binary. A test opens a `recording(name)`, asks it a query of `scripts/reference.ts` for each step with `answer`, compares with `assert_same` and ends with `close_recording`.
 
 - `scripts/test.sh` reads the answers from `fixtures/typescript/<name>.txt`, so the tests need neither Bun nor `packages/argus`.
 - `scripts/record.sh <checkout>` lets the TypeScript code in `<checkout>` answer, asserts that Blood agrees, and then writes the answers. Read the diff of the fixtures before you commit it.
-- A query runs with a temporary directory as its working directory and home, and with no other variables than `HOME`, `PATH`, `TMPDIR` and two that keep git from settings and repositories outside that directory; `scripts/reference-network.ts` makes every `fetch` fail. Never add a query that calls a model.
-- `scripts/reference-config.ts`, `scripts/reference-state.ts`, `scripts/reference-syntax.ts`, `scripts/reference-typescript.ts` and `scripts/reference-project.ts` hold the queries by area; `scripts/reference-kit.ts` holds what they share.
+- A query runs with a temporary directory as its working directory and home, and with no other variables than `HOME`, `PATH`, `TMPDIR` and two that keep git from settings and repositories outside that directory; `scripts/reference-network.ts` makes every `fetch` fail. Never add a query that calls a model. `model-proxies` alone starts a second Bun that may `fetch`, from addresses of this machine only.
+- `scripts/reference-config.ts`, `scripts/reference-state.ts`, `scripts/reference-syntax.ts`, `scripts/reference-typescript.ts`, `scripts/reference-project.ts` and `scripts/reference-models.ts` hold the queries by area; `scripts/reference-kit.ts` holds what they share.
 
 ## Tests
 
-- Name every test with its area prefix, because the ari checks select areas with `-k`: `config:` for configuration, validation, models and presets, `state:` for JSON spelling, fingerprints, answers, state files, the cache, the lock and run reports, `syntax:` for trees, positions and syntax failures, `typescript:` for what a TypeScript file holds, `ts-references:` for what its names mean in a project, `literals:` for the methods that write a literal, `project:` for globs, the walk and reading files, `git:` for snapshots, base files and changes, `verification:` for verdicts and captured files.
+- Name every test with its area prefix, because the ari checks select areas with `-k`: `config:` for configuration, validation, models and presets, `state:` for JSON spelling, fingerprints, answers, state files, the cache, the lock and run reports, `syntax:` for trees, positions and syntax failures, `typescript:` for what a TypeScript file holds, `ts-references:` for what its names mean in a project, `literals:` for the methods that write a literal, `project:` for globs, the walk and reading files, `git:` for snapshots, base files and changes, `verification:` for verdicts and captured files, `models:` for the calls to decision models.
 - A test that needs a repository runs git under `provide { Child.Fixed(git_test_vars(home)) }`: no settings of the machine, and a fixed author and time, so a commit has the same id in every run. `stand_in_git` puts a script in the place of git.
 - Test services in a `std.r#test.TempDir` under `std.sys.Host`. Never read the real home directory, network or user configuration.
 - To act between two steps of a protocol, or to make a write fail, wrap a std service in a test layer (`Meanwhile`, `Untouched`, `FullDisk`, `LateLink`) instead of adding a seam to the source.

@@ -1,0 +1,189 @@
+namespace argus
+
+priv const NANOS_PER_MS: f64 = 1000000.0
+priv const MS_PER_MINUTE: f64 = 60000.0
+priv const MS_PER_HOUR: f64 = 3600000.0
+priv const MS_PER_DAY: f64 = 86400000.0
+priv const MONTH_NAMES: [str; 12] = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"]
+priv const FIRST_OF_LAST_CENTURY: i64 = 50
+
+/// `t` in whole milliseconds since 1970, `Date.now()`.
+priv fn epoch_ms(t: std.time.Timestamp) -> f64 {
+    (t.ns / NANOS_PER_MS.to_i64()).to_f64()
+}
+
+/// How long the header `Retry-After: <text>` asks to wait at the time `now`, both in milliseconds:
+/// a number of seconds or an HTTP date, and zero for anything else.
+priv fn retry_after_ms(text: str, now: f64) -> f64 {
+    let wait: f64 = match js_to_number(text) {
+        .Some(seconds) => seconds * SECOND_MS,
+        .None => (http_date_ms(text) ?? now) - now,
+    }
+    if wait.is_finite() { std.f64.max(0.0, wait) } else { 0.0 }
+}
+
+/// The finite number that JavaScript's `Number(text)` gives; `.None` for blank text too.
+priv fn js_to_number(text: str) -> Option<f64> {
+    let t = js_trimmed(text)
+    if t.is_empty() { return .None }
+    if t.len() > 2 && t.byte(0) == '0' {
+        let digits = t[2..].clone()
+        match t.byte(1) {
+            'x' | 'X' => return radix_number(digits, 16),
+            'o' | 'O' => return radix_number(digits, 8),
+            'b' | 'B' => return radix_number(digits, 2),
+            _ => {},
+        }
+    }
+    if !is_js_decimal(t) { return .None }
+    let unsigned: str = if t.starts_with("+") { t[1..].clone() } else { t }
+    let x: f64 = std.num.parse_f64(unsigned) ?? std.f64.NAN
+    if x.is_finite() { .Some(x) } else { .None }
+}
+
+priv fn radix_number(digits: str, radix: u64) -> Option<f64> {
+    let x: f64 = 0.0
+    for i in 0..digits.len() {
+        let value = digit_value(digits.byte(i))
+        if value >= radix { return .None }
+        x = x * radix.to_f64() + value.to_f64()
+    }
+    if x.is_finite() { .Some(x) } else { .None }
+}
+
+/// The value of the digit `b` in a base up to 36, or 36 for anything else.
+priv fn digit_value(b: u8) -> u64 {
+    if b >= '0' && b <= '9' { return (b - '0').to_u64() }
+    if b >= 'a' && b <= 'z' { return (b - 'a').to_u64() + 10 }
+    if b >= 'A' && b <= 'Z' { return (b - 'A').to_u64() + 10 }
+    36
+}
+
+/// Whether `t` is a decimal number as JavaScript writes one: `1`, `1.`, `.5`, `-1.5e+3`.
+priv fn is_js_decimal(t: str) -> bool {
+    let at: u64 = if t.starts_with("+") || t.starts_with("-") { 1 } else { 0 }
+    let whole = digits_from(t, at)
+    at += whole
+    let fraction: u64 = 0
+    if at < t.len() && t.byte(at) == '.' {
+        fraction = digits_from(t, at + 1)
+        at += 1 + fraction
+    }
+    if whole + fraction == 0 { return false }
+    if at == t.len() { return true }
+    if t.byte(at) != 'e' && t.byte(at) != 'E' { return false }
+    at += 1
+    if at < t.len() && (t.byte(at) == '+' || t.byte(at) == '-') { at += 1 }
+    let exponent = digits_from(t, at)
+    exponent > 0 && at + exponent == t.len()
+}
+
+/// How many decimal digits follow each other in `t` from `at` on.
+priv fn digits_from(t: str, at: u64) -> u64 {
+    let n: u64 = 0
+    while at + n < t.len() && t.byte(at + n) >= '0' && t.byte(at + n) <= '9' { n += 1 }
+    n
+}
+
+/// The date `text` in milliseconds since 1970, in one of the forms that HTTP allows
+/// (`Sun, 06 Nov 1994 08:49:37 GMT`, `Sunday, 06-Nov-94 08:49:37 GMT`,
+/// `Sun Nov  6 08:49:37 1994`) or as in RFC 3339.
+priv fn http_date_ms(text: str) -> Option<f64> {
+    let stamp = try std.time.parse_rfc3339(js_trimmed(text))
+    if stamp is .Ok(t) { return .Some(epoch_ms(t)) }
+    let words = date_words(text)
+    if words.len() >= 1 && is_weekday(words[0]) { words = words[1..].to_vec() }
+    if words.len() < 4 { return .None }
+    let day_first = digits_from(words[0], 0) == words[0].len()
+    let clock: u64 = if day_first { 3 } else { 2 }
+    let day = date_number(words[if day_first { 0 } else { 1 }])
+    let month = month_of(words[if day_first { 1 } else { 0 }])
+    let year = full_year(words[if day_first { 2 } else { 3 }])
+    let date = days_since_epoch(year, month, day) ?? return .None
+    let time = clock_ms(words[clock]) ?? return .None
+    let zone: f64 = if day_first { zone_ms(words[4..]) ?? return .None } else { 0.0 }
+    .Some(date * MS_PER_DAY + time - zone)
+}
+
+/// The words of a date, split at spaces and commas, and a date with hyphens at those.
+priv fn date_words(text: str) -> Vec<str> {
+    let out: Vec<str> = []
+    for word in js_trimmed(text).replace(",", " ").split(" ") {
+        if word.is_empty() { continue }
+        let parts = word.split("-")
+        if parts.len() == 3 {
+            for part in parts { out.push(part.clone()) }
+        } else {
+            out.push(word.clone())
+        }
+    }
+    out
+}
+
+priv fn is_weekday(word: str) -> bool {
+    let names: [str; 7] = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"]
+    has_text(names, short_name(word))
+}
+
+/// The first three letters of `word` in lower case, by which days and months are told apart.
+priv fn short_name(word: str) -> str {
+    if word.len() < 3 || !word.is_char_boundary(3) { return "" }
+    std.text.ascii_lower_str(word[..3].clone())
+}
+
+/// The number of the month `word` names, 0 when it names none.
+priv fn month_of(word: str) -> u64 {
+    let name = short_name(word)
+    let at = MONTH_NAMES.find_index { month => month == name }
+    match at {
+        .Some(i) => i + 1,
+        .None => 0,
+    }
+}
+
+priv fn date_number(word: str) -> u64 {
+    std.num.parse_u64(word) ?? 0
+}
+
+/// The year `word`; two digits mean the years from 1950 to 2049.
+priv fn full_year(word: str) -> i64 {
+    let n: i64 = std.num.parse_i64(word) ?? -1
+    if word.len() > 2 || n < 0 { return n }
+    if n >= FIRST_OF_LAST_CENTURY { n + 1900 } else { n + 2000 }
+}
+
+/// The days from 1970 to a date, `.None` for one that no calendar has.
+priv fn days_since_epoch(year: i64, month: u64, day: u64) -> Option<f64> {
+    if year < 1 || year > 9999 || day == 0 || day > 31 { return .None }
+    let .Some(named) = std.time.Month.check(month.to_u8()) else { return .None }
+    let first = std.time.days_from_civil(std.time.Date { year: year.to_i32(), month: named, day: 1 })
+    .Some(first.to_f64() + day.to_f64() - 1.0)
+}
+
+/// `hh:mm` or `hh:mm:ss` in milliseconds.
+priv fn clock_ms(word: str) -> Option<f64> {
+    let parts = word.split(":")
+    if parts.len() < 2 || parts.len() > 3 { return .None }
+    let limits: [u64; 3] = [24, 59, 59]
+    let sum: u64 = 0
+    for i in 0..3 {
+        let part: str = parts.get_cloned(i) ?? "0"
+        let n: u64 = std.num.parse_u64(part) ?? 60
+        if n > limits[i] { return .None }
+        sum = sum * 60 + n
+    }
+    .Some(sum.to_f64() * SECOND_MS)
+}
+
+/// The offset of the time zone `words` from UTC in milliseconds.
+priv fn zone_ms(words: [str]) -> Option<f64> {
+    if words.len() != 1 { return .None }
+    let zone = std.text.ascii_lower_str(words[0])
+    if zone == "gmt" || zone == "utc" || zone == "ut" || zone == "z" { return .Some(0.0) }
+    let signed = zone.starts_with("+") || zone.starts_with("-")
+    if !signed || zone.len() != 5 || digits_from(zone, 1) != 4 { return .None }
+    let hours: u64 = std.num.parse_u64(zone[1..3]) ?? 0
+    let minutes: u64 = std.num.parse_u64(zone[3..]) ?? 0
+    let offset = hours.to_f64() * MS_PER_HOUR + minutes.to_f64() * MS_PER_MINUTE
+    .Some(if zone.starts_with("-") { -offset } else { offset })
+}

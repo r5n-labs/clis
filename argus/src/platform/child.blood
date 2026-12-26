@@ -35,13 +35,17 @@ priv fn var_in(vars: [str], name: str) -> Option<str> {
     .None
 }
 
-/// The children's environment with `vars` set in it: the `Child` one, or this process's own when they
-/// inherit it.
+/// The variables that hold a key for a model. No child gets them: curl is handed the key another way.
+priv const KEY_VARIABLES: [str; 5] = ["TYPESAFE_API_KEY", "CLEF_API_KEY", "CLEF_FLASH_API_KEY", "CLOUDFLARE_API_TOKEN", "CLOUDFLARE_AUTH_TOKEN"]
+
+/// The children's environment with `vars` set in it and without the keys for models: the `Child` one,
+/// or this process's own when they inherit it.
 priv fn child_env_with(vars: [(str, str)]) -> Vec<str> needs { std.sys.Env, Child } {
     let out: Vec<str> = []
     for word in Child.env() ?? inherited_env() {
-        let replaced = vars.find_index { set => word.starts_with("${set.0}=") }
-        if replaced.is_none() { out.push(word.clone()) }
+        let name = word.split("=")[0].clone()
+        let replaced = vars.find_index { set => set.0 == name }
+        if replaced.is_none() && !has_text(KEY_VARIABLES, name) { out.push(word.clone()) }
     }
     for set in vars { out.push("${set.0}=${set.1}") }
     out
@@ -69,6 +73,12 @@ priv fn program_path(program: str) -> str needs { std.sys.Fs, Child } {
         std.sys.which_for(std.path.PathFlavor.Posix, program, std.sys.WhichMode.BinaryOnly)
     }
     found ?? std.path.join(MISSING_PATH_DIR, program)
+}
+
+/// Whether a child finds `program` on its `PATH`.
+priv fn is_installed(program: str) -> bool needs { std.sys.Fs, std.sys.Env, Child } {
+    if Child.env().is_none() { return std.sys.which_for(std.path.PathFlavor.Posix, program, std.sys.WhichMode.BinaryOnly).is_some() }
+    !program_path(program).starts_with(MISSING_PATH_DIR)
 }
 
 /// The command `program <args>` in `cwd` with the environment `vars`, or the children's own when

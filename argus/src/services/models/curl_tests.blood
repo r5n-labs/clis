@@ -1,0 +1,241 @@
+namespace argus
+
+priv const MADE_UP_KEY: str = "made-up-\"key\"\\with$$quotes'0123456789"
+
+priv fn loopback_request(port: u16, body: str) -> ModelRequest {
+    ModelRequest { url: "http://127.0.0.1:$port/v1/systemone", key: MADE_UP_KEY.clone(), body: body.clone() }
+}
+
+/// How `call` ends, looked at as the call loop does.
+priv fn ended(mut call: WireCall) -> WireResult needs { ModelWire } {
+    for _ in 0..LOOPBACK_WAITS {
+        if ModelWire.look(mut call) is .Some(result) { return result }
+        ModelWire.rest(.None)
+    }
+    .Unanswered { cause: "the test gave up" }
+}
+
+/// `r` in one line.
+priv fn result_line(r: WireResult) -> str {
+    match r {
+        .Answered { status, retry_after, body } => "answered $status ${retry_after ?? "-"} $body",
+        .Unanswered { cause } => "unanswered: $cause",
+        .CutOff { cause } => "cut off: $cause",
+    }
+}
+
+/// What a request gives when the server answers it with `text`.
+priv fn result_of(text: str) -> str needs { ModelWire, std.sys.Net, std.sys.Clock } fails { std.sys.IoError } {
+    let server = open_loopback()?
+    defer close_loopback(move server)
+    let call = ModelWire.send(loopback_request(server.port, "{}"))
+    defer ModelWire.hang_up(move call)
+    let _ = serve_text(server, text)?
+    result_line(ended(mut call))
+}
+
+test "models: a request reaches the provider whole, with its key and its body as they are" {
+    provide { std.sys.Host, Child.Live, ModelWire.Live } {
+        for size in [0u64, 70000, 3000000] {
+            let server = open_loopback()?
+            defer close_loopback(move server)
+            let body = "{\"text\":\"zażółć \\\" \\\\ %s $$HOME 'x' ${repeated("ab\\n", size / 4)}\"}"
+            let call = ModelWire.send(loopback_request(server.port, body))
+            defer ModelWire.hang_up(move call)
+            let request = serve_text(server, http_text("200 OK", [], "{\"ok\":\"é\"}"))?
+            assert result_line(ended(mut call)) == "answered 200 - {\"ok\":\"é\"}"
+            let at = (request.find("\r\n\r\n") ?? 0) + 4
+            assert request[at..] == body
+            let head = request[..at].clone().split("\r\n")
+            assert head[0] == "POST /v1/systemone HTTP/1.1"
+            assert header_value(head, "authorization") == .Some("Bearer $MADE_UP_KEY")
+            assert header_value(head, "content-type") == .Some("application/json")
+            assert header_value(head, "content-length") == .Some("${body.len()}")
+            assert header_value(head, "user-agent") == .Some("argus/$VERSION")
+            assert header_value(head, "expect").is_none()
+        }
+    }
+}
+
+test "models: every way in which an answer can end is told apart" {
+    provide { std.sys.Host, Child.Live, ModelWire.Live } {
+        assert result_of(http_text("201 Created", [], "made"))? == "answered 201 - made"
+        assert result_of(http_text("200 OK", [], ""))? == "answered 200 - "
+        assert result_of("HTTP/1.1 103 Early Hints\r\nRetry-After: 9\r\n\r\n${http_text("200 OK", [], "late")}")? == "answered 200 - late"
+        assert result_of("HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n4\r\npart\r\n2\r\ns!\r\n0\r\n\r\n")? == "answered 200 - parts!"
+        assert result_of(http_text("429 Too Many", ["retry-after:  7 "], "sensitive"))? == "answered 429 7 "
+        assert result_of(http_text("503 No", ["Retry-After: 5", "RETRY-AFTER: 7"], ""))? == "answered 503 5, 7 "
+        assert result_of(http_text("304 Same", [], ""))? == "answered 304 - "
+        for status in REDIRECT_STATUSES {
+            assert result_of(http_text("$status Moved", ["Location: http://127.0.0.1:1/"], ""))? == "unanswered: The provider answered with a redirect, which Argus does not follow"
+        }
+        assert result_of("HTTP/1.1 200 OK\r\nContent-Length: 100\r\n\r\n{\"half\":")? == "cut off: The connection ended in the middle of the answer"
+        assert result_of("")? == "unanswered: The connection ended without an answer"
+        assert result_of("what is this\n")?.starts_with("unanswered: ")
+    }
+}
+
+test "models: a redirect does not take the key to another host" {
+    provide { std.sys.Host, Child.Live, ModelWire.Live } {
+        let elsewhere = open_loopback()?
+        defer close_loopback(move elsewhere)
+        for status in REDIRECT_STATUSES {
+            let line = result_of(http_text("$status Moved", ["Location: http://127.0.0.1:${elsewhere.port}/v1"], ""))?
+            assert line.starts_with("unanswered: ")
+        }
+        assert !is_called(elsewhere)
+    }
+}
+
+test "models: a refusal is known from its head, before its body has come" {
+    provide { std.sys.Host, Child.Live, ModelWire.Live } {
+        let server = open_loopback()?
+        defer close_loopback(move server)
+        let call = ModelWire.send(loopback_request(server.port, "{}"))
+        defer ModelWire.hang_up(move call)
+        let fd = accepted(server)?
+        defer std.sys.Net.close_quiet(move fd)
+        let _ = heard_request(fd)?
+        std.sys.Net.send(fd, std.bytes.of_str("HTTP/1.1 500 Broken\r\nContent-Length: 1000\r\nRetry-After: 3\r\n\r\nhalf"))?
+        assert result_line(ended(mut call)) == "answered 500 3 "
+    }
+}
+
+/// Waits until `count` bytes of the answer have come, on a clock of its own that stands still for the
+/// call.
+priv fn await_bytes(mut call: WireCall, count: u64) needs { std.sys.Process, std.sys.Clock } {
+    for _ in 0..LOOPBACK_WAITS {
+        if call.received.len() >= count { return }
+        provide { std.sys.Clock.Test } { assert look_at_curl(mut call).is_none() }
+        std.sys.Clock.sleep(std.time.Duration { ns: 1000000 })
+    }
+    assert call.received.len() >= count
+}
+
+test "models: a provider that says nothing, or stops halfway, is given up after a minute" {
+    provide { std.sys.Host, Child.Live } {
+        for (head, line) in [("", "unanswered: There was no whole answer within 60 seconds"), ("HTTP/1.1 200 OK\r\nContent-Length: 9\r\n\r\nhalf", "cut off: There was no whole answer within 60 seconds")] {
+            let server = open_loopback()?
+            defer close_loopback(move server)
+            let call: WireCall = provide { std.sys.Clock.Test } { send_with_curl(loopback_request(server.port, "{}")) }
+            defer hang_up_curl(move call)
+            let fd = accepted(server)?
+            defer std.sys.Net.close_quiet(move fd)
+            let _ = heard_request(fd)?
+            std.sys.Net.send(fd, std.bytes.of_str(head))?
+            await_bytes(mut call, head.len())
+            let early: Option<WireResult> = provide { std.sys.Clock.Test } {
+                std.sys.Clock.Test.advance(std.time.Duration { ns: 60000000000 })
+                look_at_curl(mut call)
+            }
+            assert early.is_none()
+            let late: Option<WireResult> = provide { std.sys.Clock.Test } {
+                std.sys.Clock.Test.advance(std.time.Duration { ns: 60001000000 })
+                look_at_curl(mut call)
+            }
+            assert late is .Some(result) && result_line(result) == line
+        }
+    }
+}
+
+test "models: hanging up ends the request" {
+    provide { std.sys.Host, Child.Live, ModelWire.Live } {
+        let server = open_loopback()?
+        defer close_loopback(move server)
+        let fd = abandoned_connection(server)?
+        defer std.sys.Net.close_quiet(move fd)
+        assert heard_request(fd)? == ""
+    }
+}
+
+/// The connection of a request that was given up after the server had heard it.
+priv fn abandoned_connection(server: Loopback) -> std.os.Fd needs { ModelWire, std.sys.Net, std.sys.Clock } fails { std.sys.IoError } {
+    let call = ModelWire.send(loopback_request(server.port, "{}"))
+    defer ModelWire.hang_up(move call)
+    let fd = accepted(server)?
+    errdefer std.sys.Net.close_quiet(move fd)
+    let _ = heard_request(fd)?
+    assert ModelWire.look(mut call).is_none()
+    fd
+}
+
+/// A port of this machine at which nothing listens.
+priv fn closed_port() -> u16 needs { std.sys.Net } fails { std.sys.IoError } {
+    let server = open_loopback()?
+    let port = server.port
+    close_loopback(move server)
+    port
+}
+
+test "models: a host that is closed or speaks no TLS is named without its address" {
+    provide { std.sys.Host, Child.Live, ModelWire.Live } {
+        let server = open_loopback()?
+        defer close_loopback(move server)
+        let request = loopback_request(server.port, "{}")
+        request.url = "https://127.0.0.1:${server.port}/v1"
+        let call = ModelWire.send(request)
+        defer ModelWire.hang_up(move call)
+        let fd = accepted(server)?
+        defer std.sys.Net.close_quiet(move fd)
+        std.sys.Net.set_nonblocking(fd, false)?
+        std.sys.Net.send(fd, std.bytes.of_str("no TLS here\n"))?
+        assert result_line(ended(mut call)) == "unanswered: The TLS handshake failed"
+        let refused_connection = ModelWire.send(loopback_request(closed_port()?, "{}"))
+        defer ModelWire.hang_up(move refused_connection)
+        assert result_line(ended(mut refused_connection)) == "unanswered: No connection could be made"
+    }
+}
+
+test "models: a proxy for a TLS host never sees the key" {
+    provide { std.sys.Host } {
+        let proxy = open_loopback()?
+        defer close_loopback(move proxy)
+        let vars: Vec<str> = ["PATH=${std.sys.Env.var("PATH") ?? ""}", "HTTPS_PROXY=http://user:p%40ss@127.0.0.1:${proxy.port}"]
+        provide { Child.Fixed(vars), ModelWire.Live } {
+            let request = loopback_request(1, "{}")
+            request.url = "https://llm.example.com/v1"
+            let call = ModelWire.send(request)
+            defer ModelWire.hang_up(move call)
+            let heard = serve_text(proxy, http_text("407 No", [], ""))?
+            assert result_line(ended(mut call)).starts_with("unanswered: ")
+            let head = heard.split("\r\n")
+            assert head[0] == "CONNECT llm.example.com:443 HTTP/1.1"
+            assert header_value(head, "proxy-authorization") == .Some("Basic dXNlcjpwQHNz")
+            assert header_value(head, "authorization").is_none()
+            assert !heard.contains("made-up")
+        }
+    }
+}
+
+test "models: eight requests run side by side, and a slow one holds none up" {
+    provide { std.sys.Host, Child.Live, ModelWire.Live } {
+        let server = open_loopback()?
+        defer close_loopback(move server)
+        let sources: Vec<str> = []
+        for _ in 0..8 { sources.push(repeated("line\n", 4000)) }
+        let plan = numbered_plan("jev-1.13.0", sources)
+        let batches = single_batches(plan)
+        let client = sample_client(0)?
+        client.url = "http://127.0.0.1:${server.port}/v1"
+        let calls = open_calls(client)
+        defer end_calls(move calls)
+        for i in 0..8 { ask_model(mut calls, i, plan, batches[i])? }
+        let open = Vec.new_linear<std.os.Fd>()
+        defer open.drain_with { move fd => std.sys.Net.close_quiet(move fd) }
+        let places: Vec<u64> = []
+        while places.len() < 8 {
+            while start_next(mut calls) is .Some(ms) && ms > 0.0 { ModelWire.rest(.Some(ms)) }
+            open.push_linear(accepted(server)?)
+            places.push(scripted_place(heard_request(open[open.len_linear() - 1])?))
+        }
+        assert calls.running.len_linear() == 8
+        for i in 0..8 {
+            let last = 7 - i
+            std.sys.Net.set_nonblocking(open[last], false)?
+            std.sys.Net.send(open[last], std.bytes.of_str(http_text("200 OK", [], chosen_body(1))))?
+            let event = next_call_event(mut calls)
+            assert event is .Some(.Answered { place, .. }) && place == places[last]
+        }
+        assert next_call_event(mut calls).is_none()
+    }
+}

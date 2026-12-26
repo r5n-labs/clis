@@ -1,0 +1,76 @@
+namespace argus
+
+/// The proxy that a request to `url` goes through, as Bun's `fetch` chooses it from the
+/// environment `vars`; `.None` when it goes to its host directly.
+priv fn request_proxy(url: std.url.Url, vars: [str]) -> Option<str> {
+    let https = url.scheme == "https"
+    let own = named_proxy(vars, if https { ["https_proxy", "HTTPS_PROXY"] } else { ["http_proxy", "HTTP_PROXY"] })
+    let chosen: Option<str> = if own.is_some() { own } else { named_proxy(vars, ["all_proxy", "ALL_PROXY"]) }
+    let .Some(proxy) = chosen else { return .None }
+    let exempt: str = first_set(vars, ["no_proxy", "NO_PROXY"]) ?? ""
+    let default_port: u16 = if https { 443 } else { 80 }
+    if skips_proxy(exempt, url.host, url.port ?? default_port) { .None } else { .Some(proxy) }
+}
+
+/// The proxy that the first of the variables `names` with a value names. A pair of quotes is a value
+/// that names none.
+priv fn named_proxy(vars: [str], names: [str]) -> Option<str> {
+    let .Some(value) = first_set(vars, names) else { return .None }
+    if value == "\"\"" || value == "''" { .None } else { .Some(value) }
+}
+
+/// The first of the variables `names` that is set in `vars` and not empty.
+priv fn first_set(vars: [str], names: [str]) -> Option<str> {
+    for name in names {
+        let value: str = var_in(vars, name) ?? ""
+        if !value.is_empty() { return .Some(value) }
+    }
+    .None
+}
+
+/// Whether the list `exempt` of `NO_PROXY`, separated by commas or spaces, holds the host `host`
+/// with the port `port`.
+priv fn skips_proxy(exempt: str, host: str, port: u16) -> bool {
+    for entry in exempt.replace("\t", ",").replace(" ", ",").split(",") {
+        let item = std.text.ascii_lower_str(entry.trim())
+        if !item.is_empty() && (item == "*" || exempts(item, host, port)) { return true }
+    }
+    false
+}
+
+/// Whether the entry `item` of `NO_PROXY` stands for `host`: a host with everything below it, an
+/// address or a range of addresses, each with a port or without one.
+priv fn exempts(item: str, host: str, port: u16) -> bool {
+    if in_ipv4_range(item, host) { return true }
+    let (name, item_port) = split_port(item)
+    if item_port is .Some(p) && p != port.to_u64() { return false }
+    let bare = host.replace("[", "").replace("]", "")
+    if name == host || name == bare { return true }
+    if is_ipv4(host) || host.starts_with("[") { return false }
+    let start: u64 = if name.starts_with("*.") { 2 } else if name.starts_with(".") { 1 } else { 0 }
+    let end: u64 = if name.ends_with(".") && name.len() > start { name.len() - 1 } else { name.len() }
+    let domain = name[start..end].clone()
+    !domain.is_empty() && (host == domain || host.ends_with(".$domain"))
+}
+
+/// `host:port` as its parts. The colons of a bare IPv6 address separate no port.
+priv fn split_port(item: str) -> (str, Option<u64>) {
+    let parts = item.split(":")
+    let bracketed = item.starts_with("[")
+    if (!bracketed && parts.len() != 2) || item.ends_with("]") { return (item.clone(), .None) }
+    let last = parts[parts.len() - 1].clone()
+    let n: u64 = std.num.parse_u64(last) ?? return (item.clone(), .None)
+    (item[..item.len() - last.len() - 1].clone(), .Some(n))
+}
+
+/// Whether `item` is a range such as `10.0.0.0/8` that holds the address `host`.
+priv fn in_ipv4_range(item: str, host: str) -> bool {
+    let parts = item.split("/")
+    if parts.len() != 2 { return false }
+    let bits: u64 = std.num.parse_u64(parts[1]) ?? return false
+    let .Some(range) = ipv4_bits(parts[0]) else { return false }
+    let .Some(address) = ipv4_bits(host) else { return false }
+    if bits > 32 { return false }
+    let shift = 32 - bits
+    (range >> shift) == (address >> shift)
+}
