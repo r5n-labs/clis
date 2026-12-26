@@ -260,6 +260,15 @@ export function crlf() {
 
 ;;
 
+--- more.ts
+work()
+/* far
+*/ ; // leads after a statement
+function led() {}
+class Both { @first() @second("x") decorated() {} @only plain = 1; #hidden = () => this.#hidden; "text" = () => 1; }
+export function* generated() { yield generated; } generated();
+async function* streamed() { yield* streamed(); }
+
 === widths
 --- widths.ts
 export function run(input) {
