@@ -135,6 +135,8 @@ test "typescript: the escapes of a string are replaced as TypeScript replaces th
         let r = recording("typescript-escapes")?
         let pieces: Vec<str> = ["\\", "\\", "\\\\", "u", "x", "{", "}", "0", "9", "a", "f", "A", "F", "g", "n", "r", "t", "b", "v", "\n", "\r", "\r\n", "\u{2028}", "\u{2029}", "ż", "🦊", "'", "\\uD83E", "\\uDD8A", "\\uD800", "\\uDBFF", "\\uDC00", "\\uDFFF", "\\uE000", "\\uD7FF", "\\u{1f98A}", "\\u{10FFFF}", "\\u{110000}", "\\u{", "\\u{41", "\\u004", "\\x4", "\\xaF", "\\x09"]
         let texts: Vec<str> = pieces.clone()
+        let breaks: Vec<str> = ["\\\r", "\\\rx", "a\\\r\r", "\\\r\n", "\\\r\nx", "\\\n", "\\\nx"]
+        texts.append_move(breaks)
         let seed: u64 = 7
         for _ in 0..600 {
             let text = ""
