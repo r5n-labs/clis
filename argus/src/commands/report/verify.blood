@@ -20,13 +20,16 @@ priv fn run_report_verify(call: Call) -> clikit.Outcome needs { std.sys.Fs, std.
     given_back(lock, move imported, call.json)?
 }
 
-/// `done` once `lock` is released. When it cannot be, that is the failure of the command, after the
-/// result it had.
+/// `done` once `lock` is released. A lock that cannot be released fails the command, after the result
+/// that it had, and is one more cause of a failure.
 priv fn given_back(lock: CacheLock, move done: Result<clikit.Outcome, clikit.Fault>, json: bool) -> clikit.Outcome needs { std.sys.Fs, std.sys.Stdio } fails { clikit.Fault } {
-    let released = try unlock_cache(lock)
-    let .Err(e) = released else { return done? }
-    if done is .Ok(outcome) { let _ = write_result(outcome, json) }
-    fail clikit.Fault { reported: done.is_ok(), ..e }
+    if done is .Err(failure) { fail released_after(lock, failure) }
+    let outcome = done?
+    unlock_cache(lock) catch { e => {
+        let _ = write_result(outcome, json)
+        fail clikit.Fault { reported: true, ..e }
+    } }
+    outcome
 }
 
 /// Saves the verdicts in the document `verdicts` on `r`, which was planned from the project as it is.

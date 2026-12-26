@@ -136,7 +136,7 @@ test "report-command: a state directory that cannot be written is named with the
     }
 }
 
-test "report-command: a lock that cannot be given back is the failure, after the result" {
+test "report-command: a lock that cannot be given back is the failure after a result, and a cause after a failure" {
     provide { std.sys.Host, FileMode.Live } {
         let t = std.r#test.TempDir.with_prefix("argus-release")?
         defer std.r#test.TempDir.close_quiet(move t)
@@ -156,7 +156,7 @@ test "report-command: a lock that cannot be given back is the failure, after the
             }
             assert std.sys.Stdio.Capture.stdout_text()? == "Saved\n3\n"
             let refused = try given_back(lock, move .Err(fault("No plan", "")), true)
-            assert refused is .Err(e) && !e.reported && e.message == "Cannot read Argus cache lock: ${lock.path}"
+            assert refused is .Err(e) && !e.reported && e.message == "No plan" && e.causes == ["Cannot read Argus cache lock: ${lock.path}"]
             assert std.sys.Stdio.Capture.stdout_text()? == "Saved\n3\n"
         }
     }
