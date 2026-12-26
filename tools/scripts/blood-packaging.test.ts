@@ -96,7 +96,7 @@ describe.each(UNITS)("the npm packaging of %s", (unit) => {
       const member = manifest(`${unit}/npm/${unit}-${platform}`);
       expect([member.name, member.version]).toEqual([`@r5n/${unit}-${platform}`, version]);
       expect([member.os, member.cpu, member.libc]).toEqual([os, cpu, libc]);
-      expect(member.files).toEqual([`bin/${unit}`]);
+      expect(member.files).toEqual([`bin/${unit}`, "BLOOD_NOTICES.md"]);
       expect(member.bin).toBeUndefined();
     }
   });
