@@ -8,7 +8,7 @@ import { createRepo, perTestRepo, seededRepo, type TestRepo } from "../helpers/g
 import { SESSION_MEMORY, SESSION_RULES } from "../helpers/session-text";
 import type { ContractFields } from "../helpers/tasks";
 
-type Next = { action: string; instruction: string; commands: string[] };
+type Next = { action: string; instruction: string; commands: string[]; task?: string | null };
 
 const RULES = SESSION_RULES.join("\n");
 const MEMORY = SESSION_MEMORY.join("\n");
@@ -52,7 +52,7 @@ async function contextOf(agent: string, payload: object = {}): Promise<{ text: s
 function actionLines(next: Next): string {
   const run =
     next.action === "resolve"
-      ? `Wait: a person answers with '${next.commands[0] ?? ""}'.`
+      ? `Wait: a person answers. Suggest an answer with 'ari propose ${next.task ?? ""} --answer "<text>"', and tell them the one command that it prints.`
       : `Run: ${next.commands.join(", ")}`;
   return `Next: ${next.instruction}\n${run}`;
 }
@@ -123,7 +123,7 @@ describe("session-start in an initialised repository", () => {
     }
   });
 
-  test("a blocked task gets the wait line, which names the person's command, instead of a run line", async () => {
+  test("a blocked task gets the wait line, which names the proposal, instead of a run line", async () => {
     const id = await startedTask(repo, TASK);
     await expectOk(repo, ["task", id, "--block", "Which format?"]);
 
@@ -131,7 +131,7 @@ describe("session-start in an initialised repository", () => {
 
     expect(linesStarting(text, "Run:")).toEqual([]);
     expect(linesStarting(text, "Wait:")).toEqual([
-      `Wait: a person answers with 'ari approve ${id} --answer "<answer>"'.`,
+      `Wait: a person answers. Suggest an answer with 'ari propose ${id} --answer "<text>"', and tell them the one command that it prints.`,
     ]);
     expect(text).toEndWith(FIXED);
     expectNoPeopleOnlyCommand(text);

@@ -19,6 +19,7 @@ import { executeUninstall } from "../services/uninstall/execute";
 import { keptByUninstall } from "../services/uninstall/kept";
 import { planUninstall, requireScopeFits, uninstallBases } from "../services/uninstall/plan";
 import type { UninstallKind, UninstallRow, UninstallSelection } from "../services/uninstall/types";
+import { disallowAgents } from "./install-presence";
 import { projectRoot, requireOutsideRun, requireTerminal } from "./shared";
 import { countsText, keptText, planText, renderUninstall, type UninstallReport } from "./uninstall-render";
 
@@ -34,6 +35,10 @@ const uninstallArgs = args({
     type: "boolean",
   },
   mcp: { description: "Remove the MCP server entries that ari 0.7 registered", type: "boolean" },
+  presence: {
+    description: "Undo 'ari install --presence': agents may no longer start the approval dialog; takes no other option",
+    type: "boolean",
+  },
   scope: {
     description:
       "Where to remove from: project (default), or user, your home directory, which holds ari's user hooks and guidance and what ari 0.7 put there",
@@ -56,6 +61,7 @@ export const uninstall = defineCommand({
     "ari uninstall --agent claude --yes",
     "ari uninstall --mcp --skills --scope user --yes",
     "ari uninstall --scope user --dry-run",
+    "ari uninstall --presence",
   ],
   json: true,
   name: "uninstall",
@@ -67,6 +73,10 @@ export const uninstall = defineCommand({
 type UninstallContext = CommandContext<AriadneState, typeof uninstallArgs>;
 
 async function runUninstall(ctx: UninstallContext): Promise<number> {
+  if (ctx.args.presence === true) {
+    disallowAgents(ctx.output, ctx.args);
+    return 0;
+  }
   requireOutsideRun("ari uninstall");
   const selection = selectionOf(ctx.args);
   const dryRun = ctx.args.dryRun === true;

@@ -177,6 +177,7 @@ if [ "$dry_run" = false ]; then
   done
 fi
 
+blood_notices=BLOOD_NOTICES.md
 licences=LICENSE
 if [ -n "$notices" ]; then
   licences="$licences,$(basename -- "$notices")"
@@ -218,6 +219,7 @@ for platform in $platforms; do
   mkdir -p "$dir/bin"
   cp "$here/npm/$bin-$platform/package.json" "$here/npm/$bin-$platform/README.md" "$dir/"
   copy_licences "$dir"
+  cp "$repository/tools/blood/$blood_notices" "$dir/"
   cp "$stage/binaries/$bin-$platform" "$dir/bin/$bin"
   chmod 755 "$dir/bin/$bin"
   packages="$packages $bin-$platform"
@@ -260,6 +262,8 @@ for package in $packages; do
   expected="$licences,README.md,bin/$bin,package.json"
   if [ "$package" = "$bin" ]; then
     expected="$expected$launcher_files"
+  else
+    expected="$expected,$blood_notices"
   fi
   describe "$report" "$expected" "bin/$bin"
 done

@@ -25,9 +25,9 @@ export function unattendedBlock(id: string): string {
   return [
     "This run is unattended: no person reads this session or answers questions in it.",
     `- Work only inside the scope of task "${id}". Under .ari/, edit only the task's design, and its contract only when the stage asks for it.`,
-    `- If you need a decision, or a contract change that the stage does not ask for, run 'ari task ${id} --block "<question>"' and stop.`,
+    `- If you need a decision, or a contract change that the stage does not ask for, run 'ari task ${id} --block "<question>"', file the answer that you suggest with 'ari propose ${id} --answer "<text>"', or the reason for the change with 'ari propose ${id} --contract --reason "<text>"', put the one command that it prints into your final message for the person, and stop.`,
     "- When the stage needs a person's approval, finish its work and stop; ari tells the person.",
-    "- Never run 'ari approve', 'ari memory --restore' or 'ari uninstall'; they refuse during this run.",
+    "- Only people decide: never run 'ari approve', 'ari memory --restore' or 'ari uninstall'; they refuse during this run.",
     "- Do not push, merge, rebase or switch branches; ari handles the task's branch.",
     "- When the stage's work is complete, stop. Ariadne then runs 'ari done' and sends you any failures.",
   ].join("\n");

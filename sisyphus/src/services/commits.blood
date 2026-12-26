@@ -221,7 +221,7 @@ priv fn should_skip(c: GitCommit, rules: SkipRules) -> bool {
 /// Whether `name` is ignored by one of `patterns`, exactly or as a glob.
 priv fn is_ignored_package(name: str, patterns: [str]) -> bool {
     for p in patterns {
-        if p == name || glob_match(p, name, false) { return true }
+        if p == name || glob_matches(glob_of(p), name) { return true }
     }
     false
 }

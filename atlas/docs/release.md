@@ -9,9 +9,9 @@
 | Package | Directory | Selected by | Payload |
 | --- | --- | --- | --- |
 | `@r5n/atlas` | `atlas/npm/atlas` | `os` darwin or linux | `bin/atlas`, a POSIX `sh` launcher; README, LICENSE |
-| `@r5n/atlas-darwin-arm64` | `atlas/npm/atlas-darwin-arm64` | darwin, arm64 | `bin/atlas`, the macOS arm64 binary; README, LICENSE |
-| `@r5n/atlas-linux-x64` | `atlas/npm/atlas-linux-x64` | linux, x64, glibc | `bin/atlas`, the Linux x64 binary; README, LICENSE |
-| `@r5n/atlas-linux-arm64` | `atlas/npm/atlas-linux-arm64` | linux, arm64, glibc | `bin/atlas`, the Linux arm64 binary; README, LICENSE |
+| `@r5n/atlas-darwin-arm64` | `atlas/npm/atlas-darwin-arm64` | darwin, arm64 | `bin/atlas`, the macOS arm64 binary; README, LICENSE, BLOOD_NOTICES.md |
+| `@r5n/atlas-linux-x64` | `atlas/npm/atlas-linux-x64` | linux, x64, glibc | `bin/atlas`, the Linux x64 binary; README, LICENSE, BLOOD_NOTICES.md |
+| `@r5n/atlas-linux-arm64` | `atlas/npm/atlas-linux-arm64` | linux, arm64, glibc | `bin/atlas`, the Linux arm64 binary; README, LICENSE, BLOOD_NOTICES.md |
 
 The launcher resolves its own path through symbolic links, maps `uname -s` and `uname -m` to a platform (a shell that Rosetta translates reports `x86_64`, and `sysctl.proc_translated` tells it from an Intel Mac), checks on Linux that the glibc loader which the binary names as its interpreter exists, finds that package's `bin/atlas` in the nearest `node_modules/@r5n/` from its own directory up to the root, as Node resolves a package and where an installer may hoist it, and `exec`s it. After `exec` the binary has the launcher's PID, so callers, process groups, signals and exit codes reach Atlas directly, which `atlas run`'s signal forwarding needs. On a system without a binary, Alpine included, it exits 1 and names the supported platforms. There is no postinstall script: `bun add -g` does not run an untrusted package's lifecycle scripts.
 

@@ -12,6 +12,7 @@ import { createRepo, perTestRepo, type TestRepo } from "../helpers/git-repo";
 import {
   fakeTouchId,
   rejectedWith,
+  setTestAccountHome,
   TEST_CANCELLED,
   TEST_PRESENCE_VARIABLE,
   type TestPresence,
@@ -23,7 +24,7 @@ const PACKAGE = join(import.meta.dir, "..", "..");
 const SOURCE = join(PACKAGE, "src");
 const TESTS = join(PACKAGE, "tests");
 const HELPERS = join(TESTS, "helpers");
-const REAL_TOUCH_ID = PRESENCE_PROVIDERS.touchId;
+const REAL_PROVIDERS = { ...PRESENCE_PROVIDERS };
 const SET_AT = "2026-12-21T10:00:00.000Z";
 const HOME_VARIABLE = "HOME";
 const SAVED_HOME = process.env[HOME_VARIABLE];
@@ -40,10 +41,11 @@ const repo = perTestRepo(() => createRepo());
 
 beforeEach(() => {
   process.env[HOME_VARIABLE] = join(repo.parent, "home");
+  setTestAccountHome();
 });
 
 afterEach(() => {
-  PRESENCE_PROVIDERS.touchId = REAL_TOUCH_ID;
+  Object.assign(PRESENCE_PROVIDERS, REAL_PROVIDERS);
   for (const variable of Object.keys(STRAY_VARIABLES)) delete process.env[variable];
   if (SAVED_HOME === undefined) delete process.env[HOME_VARIABLE];
   else process.env[HOME_VARIABLE] = SAVED_HOME;
@@ -178,20 +180,26 @@ describe("what cannot change the choice", () => {
       for await (const path of new Glob("**/*.ts").scan(base)) {
         const text = readFileSync(join(base, path), "utf8");
         if (text.includes("ARI_TEST_PRESENCE")) readers.push(`${prefix}/${path}`);
-        if (text.includes("PRESENCE_PROVIDERS.touchId =")) replacers.push(`${prefix}/${path}`);
+        if (/PRESENCE_PROVIDERS\.\w+ =/.test(text)) replacers.push(`${prefix}/${path}`);
       }
     }
     expect(readers).toEqual(["tests/helpers/presence.ts"]);
     expect(replacers).toEqual(["tests/helpers/presence.ts"]);
   });
 
-  test("no test starts a recording approve through the plain entry, which would show a real dialog", async () => {
+  test("no test starts a form that asks for presence through the plain entry, which would show a real dialog", async () => {
     for (const argv of [
+      ["approve"],
+      ["approve", "--json"],
+      ["approve", "--accept", "x"],
       ["approve", "x"],
       ["approve", "x", "--answer", "y"],
       ["approve", "x", "--contract", "--reason", "y"],
       ["approve", "--config", "--revoke"],
       ["--json", "approve", "x"],
+      ["install", "--presence"],
+      ["uninstall", "--presence"],
+      ["--json", "install", "--presence"],
     ]) {
       expect([argv, entryOf(argv)]).toEqual([argv, PRESENCE_ENTRY]);
     }
@@ -199,7 +207,7 @@ describe("what cannot change the choice", () => {
     const direct: string[] = [];
     for await (const path of new Glob("**/*.test.ts").scan(TESTS)) {
       const text = readFileSync(join(TESTS, path), "utf8");
-      if (/\bCLI_ENTRY\b[^\n]*\bapprove\b/.test(text)) direct.push(path);
+      if (/\bCLI_ENTRY\b[^\n]*(?:\bapprove\b|--presence\b)/.test(text)) direct.push(path);
     }
     expect(direct).toEqual([]);
   });
