@@ -126,26 +126,22 @@ priv fn manifest_pattern(pattern: str) -> str {
 }
 
 /// The `package.json` files the patterns name, sorted by path: `<pattern>/package.json` for each
-/// pattern, minus every file whose directory or path a `!pattern` matches.
+/// pattern, minus every file whose directory or path a `!pattern` matches. Every pattern that starts
+/// with `!` leaves packages out, `!(..)` too, as in the TypeScript scanner.
 priv fn workspace_files(root: str, patterns: [str]) -> Vec<str> needs { std.sys.Fs } fails { clikit.Fault } {
-    let exclusions: Vec<str> = []
+    let exclusions: Vec<Glob> = []
     for p in patterns {
         if p.starts_with("!") {
             let rest: str = p[1..].clone()
             let clean = clean_pattern(rest)
-            exclusions.push(if clean.is_empty() { "." } else { clean })
+            exclusions.push(glob_of(if clean.is_empty() { "." } else { clean }))
         }
     }
     let files: Vec<str> = []
     for p in patterns {
         if p.starts_with("!") { continue }
         for file in glob_files(root, manifest_pattern(p))? {
-            let dir = dir_of(file)
-            let excluded = loop (i: u64 = 0) {
-                if i >= exclusions.len() { break false }
-                if glob_match(exclusions[i], dir, true) || glob_match(exclusions[i], file, true) { break true }
-                continue(i + 1)
-            }
+            let excluded = any_glob_matches(exclusions, dir_of(file)) || any_glob_matches(exclusions, file)
             if !excluded && !files.contains(file) { files.push(file.clone()) }
         }
     }

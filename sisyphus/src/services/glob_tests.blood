@@ -1,0 +1,212 @@
+namespace sisyphus
+
+priv const GLOB_PAIRS: u64 = 6000
+/// The characters before the bracket of a group. The last one is left out within a repetition.
+priv const GROUP_KINDS: str = "@?+*!"
+
+priv fn glob_samples() -> (Vec<str>, Vec<str>) {
+    let patterns: Vec<str> = [
+        "**/*.ts", "*.ts", "src/**", "src/**/*", "**", "*", "**/*", "**/node_modules/**", ".git", "**/.git/**", "dist/**", "a?c", "?", "a/*", "a/**/b", "**/a", "a/", "*/", "",
+        "[a-c].ts", "[!a-c].ts", "[^a-c].ts", "[]a]", "[a-]", "[\\]]", "[ż]", "[b-a]", "[", "[a", "a[/]b", "[!]a]",
+        "{a,b}.ts", "{a,{b,c}}.ts", "*.{ts,tsx}", "{src,test}/**/*.ts", "{src/**,test/**}", "{**/*.ts,b}", "src/{a,**}/x.ts", "{**}/x.ts", "{,a}.ts", "{a,b", "a{}b", "{b,[}]c}", "{a/,b/}**/*.ts",
+        "!*.ts", "!!a.ts", "\\*.ts", "\\!a", "a\\", "\\n", "ż?.ts", "ż*", "a**b", "**.ts", "***", "**/**", "a/**/**/b", "./a.ts", "/a", "a//b", "**/x/*",
+        "*[!a]*", "****/**/", "*[!a]", "**[!a]**", "*a/b*", "{,*}**/**/", "{,}*[!a]*", "{/a,*[!a]}*", "**{*.ts,**/}", "*{**/}", "{*[!a]**,x}",
+    ]
+    let paths: Vec<str> = [
+        "a.ts", "b.ts", "d.ts", "src/a.ts", "src/x/y.ts", "test/a/b.ts", "src", "src/", ".git", ".git/config", "x/.git/y", "node_modules", "node_modules/", "x/node_modules/y/z", "dist/a",
+        "abc", "a/c", "ab", "a/b", "a/x/b", "a/x/y/b", "aXb", "aX/b", "a", "a/", "a//b", "*.ts", "[", "[a", "{a,b", "]", "-", "./a.ts", "/a", "", "żó.ts", "ż", "ż🦊", "🦊", ".hidden.ts", "a.tsx",
+        "src/b/c/x.ts", "src/x.ts", "x.ts", "a/x.ts", "!a", "a\\", "\n", "}c", "x/a/", "deep/x/a",
+    ]
+    (patterns, paths)
+}
+
+/// Patterns with extended groups, one after the other for each rule, and paths that tell them apart.
+priv fn group_samples() -> (Vec<str>, Vec<str>) {
+    let patterns: Vec<str> = [
+        "!(*.test).ts", "**/!(*.test).ts", "src/**/!(*.test).ts", "src/**/!(*.test|*.d).{ts,tsx}", "!(src)/**", "!(src|test)/**", "**/!(a|b)/*.ts", "src/!(x)/y.ts", "src/!(x)", "a!(b)c", "!(a)b", "!(a)!(b)", "!()", "!(|a)", "!(!(a))", "!(a/b)", "!(*)", "!(**)",
+        "@(a|b)", "@(a|b).ts", "@()", "@(|a)", "a@(b)c", "@(src|test)/**/*.ts", "@(a/b|c)/x.ts", "src/@(a|**)/x.ts", "@(@(a)|b)", "?(a)b", "?(a|b)", "a?(/x)/b", "+(a|b)", "+(a|b)/x.ts", "*(a|b)", "*(a|b).ts", "*(a)*(b)", "src/*(**)/x.ts", "+(ab|c)", "+(?)", "*(*)", "+(*/)a.ts",
+        "@(**/)a.ts", "a@(/**)", "@(**)/a.ts", "@(src/**|test/**)", "**@(a)", "**(a)", "***(a)", "?(a)?", "??(a)", "**/@(a|b)/**", "*@(.ts)", "*!(.ts)", "*[!a]*", "*[!_]*.ts", "src*[!x]a*",
+        "{@(a|b),x}", "{!(a),a}/b", "@({a,b})", "@({a|b,x})", "{a@(,)b,x}", "{a(,)b,x}", "@([ab]|x)", "@([|]|a)", "@([)]a|b)", "[!a]@(b)", "@(\\*|a)", "@(a\\|b)", "@(a\\)|b)", "\\@(a)", "\\!(a)", "@\\(a)", "a|b", "(a)", "(a|b)",
+        "@(a", "*(!(a))", "+(!(a|b))", "*(!(a)b)", "+(!(*.test).ts|x)/*", "*(@(a|b)|+(c))", "+(+(**))/x.ts", "*[!a]*?()",
+        "*(!())", "+(!())", "*(|!())", "*(*!())", "*+(!())", "b+(*!(+()))", "a{**,b}/x", "a@(**)/x", "a{b/{**},c}/x", "{**}/*", "@(**)/*", "@(a|**)/*", "{@(a,b},c)", "!(a", "!(", "*(a", "?(a|b", "@(a|{b)", "@(a|{b)}", "{@(a,b}", "{a,@(b}", "@({a}|b)", "@(@(a)", "@([a|b)", "@((|))", "@(a(|)b)", "!!(a)", "!!!(a)", "!@(a|b)", "!!@(a|b)", "!*.ts", "!{a,b}", "@(ż|🦊)", "!(ż)", "+(🦊)",
+    ]
+    let paths: Vec<str> = [
+        "", "a", "b", "c", "x", "aa", "ab", "ba", "abc", "adc", "ac", "aab", "a.ts", "b.ts", "x.ts", "ab.ts", ".ts", "a.test.ts", "a.d.ts", "b.tsx", "a/b", "a/a.ts", "a/x.ts", "a/b/x.ts", "a/x/b", "c/x.ts", "a/", "/b", "a//b",
+        "src", "src/", "src/x", "src/a.ts", "src/a.test.ts", "src/a.d.ts", "src/x/y.ts", "src/z/y.ts", "src/x/y.test.ts", "src/x.ts", "src/a/b/x.ts", "test/a.ts", "test/a/b.ts", "x/a", "x/a/y", "_a/b.ts", "_a.ts", "src/xa",
+        "!a", "a!c", "@a", "a|b", "(a)", "()", "(", ")", "@(a", "!(a", "!(a)", "!(", "*(a", "b(a", "x(a|b", "@(b", "{b", "a}", "@(a,b", "a)", ")a", "|", "*", "a(", ")b", "[a", "b)", "bab", "cb", "ab/c/x", "a/c/x", "ab/b/x", "ab/b/c/x", "a/b/c", "@(a,b,c)", "a,b},c,c)", "ż", "🦊", "🦊🦊", "aż",
+    ]
+    (patterns, paths)
+}
+
+/// Pairs of a pattern and a path thrown together from what people write.
+priv fn glob_pairs(seed: u64) -> Vec<(str, str)> {
+    let pieces: Vec<str> = ["a", "b", "/", "*", "**", "**/", "/**/", "/**", "?", "ż", ".", "a.ts", "*.ts", "[ab]", "[!a]", "[a-c]", "{a,b}", "{a,b/**}", "{a/b,ż}", ",", "\\*", "{,*}", "{**/,a}", "{/**,[!a]}"]
+    let parts: Vec<str> = ["a", "b", "/", "ż", ".", "ab", "a.ts", "🦊", "/a", "/b", "*", ","]
+    let d = Dice { state: seed }
+    let out: Vec<(str, str)> = []
+    for _ in 0..GLOB_PAIRS { out.push((thrown(mut d, pieces, 6), thrown(mut d, parts, 6))) }
+    out
+}
+
+/// A pattern of at most `most` pieces. With `negated` false it has no `!(..)`, and none stands within a
+/// repetition unless `anywhere`: which paths match there can depend on the order in which Bun tries
+/// things, see docs/changes-from-ts.md.
+priv fn thrown_pattern(mut d: Dice, most: u64, depth: u64, negated: bool, anywhere: bool) -> str {
+    let pieces: Vec<str> = ["a", "b", "/", "*", "**/", "/**", "?", "ż", "a.ts", "[ab]", "[!a]", ".", ",", "|", "\\*", "\\|", "(", ")", "{"]
+    let out = ""
+    for _ in 0..1 + rolled(mut d, most) {
+        if depth < 3 && rolled(mut d, 3) == 0 {
+            let braces = rolled(mut d, 5) == 0
+            let kind = rolled(mut d, if negated { GROUP_KINDS.len() } else { GROUP_KINDS.len() - 1 })
+            let repeats = !braces && (GROUP_KINDS.byte(kind) == '+' || GROUP_KINDS.byte(kind) == '*')
+            let within = negated && (anywhere || !repeats)
+            let branches: Vec<str> = []
+            for _ in 0..1 + rolled(mut d, 3) { branches.push(thrown_pattern(mut d, 2, depth + 1, within, anywhere)) }
+            out.push(if braces { "{${join(branches, ",")}}" } else { "${GROUP_KINDS[kind..kind + 1]}(${join(branches, "|")})" })
+        } else {
+            out.push(pieces[rolled(mut d, pieces.len())])
+        }
+    }
+    out
+}
+
+/// Pairs of a pattern and a path, `anywhere` as `thrown_pattern` takes it.
+priv fn group_pairs(seed: u64, anywhere: bool) -> Vec<(str, str)> {
+    let parts: Vec<str> = ["a", "b", "/", "ż", ".", "ab", "a.ts", "🦊", "/a", "/b", "*", ",", "|", "(", ")"]
+    let d = Dice { state: seed }
+    let out: Vec<(str, str)> = []
+    for _ in 0..GLOB_PAIRS { out.push((thrown_pattern(mut d, 4, 0, true, anywhere), thrown(mut d, parts, 5))) }
+    out
+}
+
+priv fn mark(answer: bool) -> str {
+    if answer { "1" } else { "0" }
+}
+
+/// Writes `v` to the file `name` in `dir`, for a query of `scripts/reference.ts` whose input is too long
+/// for an argument, and gives its path.
+priv fn query_file(dir: str, name: str, v: std.json.Value) -> str needs { std.sys.Fs } fails { std.sys.IoError } {
+    let path = "$dir/$name.json"
+    put(path, std.json.encode(v))?
+    path
+}
+
+/// What `Bun.Glob` says to each of `patterns` with each of `paths`, one line for a pattern, and to `pairs`
+/// in a last line, as the query `glob-matches` gives it.
+priv fn asked_globs(mut r: Recording, title: str, dir: str, patterns: [str], paths: [str], pairs: [(str, str)]) -> Vec<str> needs { std.sys.Fs, std.sys.Process, std.sys.Stdio, Child } fails { clikit.Fault, std.sys.IoError } {
+    let thrown_pairs: Vec<std.json.Value> = []
+    for pair in pairs { thrown_pairs.push(jstrs([pair.0.clone(), pair.1.clone()])) }
+    let asked = query_file(dir, "globs", from_members([("patterns", jstrs(patterns)), ("paths", jstrs(paths)), ("pairs", jlist(move thrown_pairs))]))?
+    let theirs: Vec<str> = answer(mut r, title, dir, "glob-matches", [asked])?.split("\n")
+    assert theirs.len() == patterns.len() + 1 && theirs[patterns.len()].len() == pairs.len()
+    theirs
+}
+
+/// Compares what this build and `Bun.Glob` say to a table of patterns and paths, and to thrown pairs.
+priv fn assert_globs(mut r: Recording, title: str, dir: str, samples: (Vec<str>, Vec<str>), pairs: [(str, str)]) needs { std.sys.Fs, std.sys.Process, std.sys.Stdio, Child } fails { clikit.Fault, std.sys.IoError } {
+    let (patterns, paths) = samples
+    let theirs = asked_globs(mut r, title, dir, patterns, paths, pairs)?
+    let wrong: Vec<str> = []
+    for i in 0..patterns.len() {
+        let g = glob_of(patterns[i])
+        for at in 0..paths.len() {
+            if mark(glob_matches(g, paths[at])).byte(0) != theirs[i].byte(at) { wrong.push("${patterns[i]} and '${paths[at]}'") }
+        }
+    }
+    for i in 0..pairs.len() {
+        if mark(glob_matches(glob_of(pairs[i].0), pairs[i].1)).byte(0) != theirs[patterns.len()].byte(i) { wrong.push("thrown: ${pairs[i].0} and '${pairs[i].1}'") }
+    }
+    for w in wrong { std.sys.Stdio.eprintln(w) }
+    assert wrong.is_empty()
+    assert std.text.count(theirs[patterns.len()], "1") > pairs.len() / 40
+}
+
+@timeout(ms: 600000)
+test "glob: a pattern matches the paths that Bun.Glob matches" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("sis-glob")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        provide { Child.Fixed(cli_env(t.path())) } {
+            let r = recording("glob-matches")?
+            assert_globs(mut r, "patterns", t.path(), glob_samples(), glob_pairs(2463534242))?
+            assert_globs(mut r, "extended groups", t.path(), group_samples(), group_pairs(88172645, false))?
+            close_recording(r)?
+        }
+    }
+}
+
+/// Names of packages and patterns for `ignore`, one after the other for each rule.
+priv fn ignore_samples() -> (Vec<str>, Vec<str>) {
+    let patterns: Vec<str> = [
+        "@app/a", "@app/*", "*", "**", "@internal/*", "@app/@(a|b)", "@app/!(a)", "@app/!(a|b*)", "@(@app|@internal)/*", "!@app/a", "!@app/*", "!!@app/a", "!(plain)", "+(plain)", "?(@app/)plain", "@app/{a,b}", "\\@app/a", "@app/[ab]", "@app/?",
+        "@app/@(a", "@app/a/", "./@app/a", "", "@*/.*", "*/*", "@app/*-@(ios|android)", "@app/!(*-ios)", "plain/**",
+    ]
+    (patterns, ["@app/a", "@app/b", "@app/bc", "@app/.a", "@app/a-ios", "@app/a-android", "@app/@(a", "@internal/a", "plain", "plainplain", "!@app/a", ".plain", "a"])
+}
+
+/// Paths of files and patterns for `release.build.outputs`, one after the other for each rule.
+priv fn output_samples() -> (Vec<str>, Vec<str>) {
+    let patterns: Vec<str> = [
+        "packages/*/dist", "packages/*/dist/", "packages/*/dist/**", "packages/!(a)/dist", "packages/!(a)/dist/**", "packages/@(a|b)/dist/", "packages/*/+(dist|lib)", "packages/*/@(dist|lib)/**", "packages/*/!(src)", "packages/*/!(src)/**", "packages/a/dist/*.@(js|d.ts)", "packages/a/dist/!(*.map)",
+        "!packages/a/dist", "!packages/a/**", "!!packages/a/dist", "**/dist", "**/@(dist)", "**", "packages/@(a/dist|b/lib)", "packages/a/dis\\t", "packages/a/{dist,lib}", "packages/?(a)", "packages/@(a", "packages/[ab]/dist", "packages/.*/dist", "packages/*/.cache",
+    ]
+    let paths: Vec<str> = [
+        "packages/a/dist/index.js", "packages/a/dist/index.d.ts", "packages/a/dist/index.js.map", "packages/a/dist/sub/x.js", "packages/a/dist", "packages/a/lib/x.js", "packages/a/src/x.ts", "packages/b/dist/x.js", "packages/b/lib/x.js", "packages/b/src/x.ts",
+        "packages/.a/dist/x.js", "packages/a/.cache/x", "dist/x", "packages/a", "packages/@(a/x", "package.json",
+    ]
+    (patterns, paths)
+}
+
+/// Compares lines for `patterns` with what TypeScript gives, and names the patterns that differ.
+priv fn assert_lines(patterns: [str], lines: [str], theirs: str) needs { std.sys.Stdio } {
+    let expected = theirs.split("\n")
+    assert expected.len() == lines.len()
+    let wrong: u64 = 0
+    for i in 0..lines.len() {
+        if lines[i] == expected[i] { continue }
+        wrong += 1
+        std.sys.Stdio.eprintln("${patterns[i]}\n  TypeScript ${expected[i]}\n  Blood      ${lines[i]}")
+    }
+    assert wrong == 0
+}
+
+test "glob: ignore and the build outputs read each pattern as TypeScript does" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("sis-glob-callers")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        provide { Child.Fixed(cli_env(t.path())) } {
+            let r = recording("glob-callers")?
+            for query in ["ignored-packages", "build-outputs"] {
+                let ignores = query == "ignored-packages"
+                let (patterns, texts) = if ignores { ignore_samples() } else { output_samples() }
+                let lines: Vec<str> = []
+                for pattern in patterns {
+                    let outputs = build_output_matcher([pattern.clone()])
+                    let line = ""
+                    for text in texts { line.push(mark(if ignores { is_ignored_package(text, [pattern.clone()]) } else { is_build_output(outputs, text) })) }
+                    lines.push(line)
+                }
+                let theirs = answer(mut r, query, t.path(), query, [std.json.encode(jstrs(patterns)), std.json.encode(jstrs(texts))])?
+                assert_lines(patterns, lines, theirs)
+            }
+            close_recording(r)?
+        }
+    }
+}
+
+/// Checks that a walk over `path`, which `pattern` does not match, stays near one step for each part and
+/// place.
+priv fn assert_few_steps(pattern: str, path: str) {
+    let g = glob_of(pattern)
+    let walk = glob_walk(g, path)
+    assert !(go_on(g, path, mut walk, g.start, 0) is .Matches)
+    assert walk.steps < 4 * g.nodes.len() * path.len()
+}
+
+test "glob: a pattern looks at each place of a path a few times at most for each of its parts" {
+    let long = "${"a".repeat(200)}/${"ab".repeat(100)}b"
+    for pattern in ["*(*(*(a)|a)|a)c", "*(*(*(*(*(*(*(*(a)|b)|c)|d)|e)|f)|g)|h)c", "+(+(+(+(+(+(+(+(|a)|b)|)|d)|e)|)|g)|h)c", "+(!(+(!(+(!(+(!(a|b))|b))|a))|b))c", "!(!(!(!(*a)*)*)*)c", "+(+(a|aa)+(a|b)|a*)/c", "{a,{a,{a,a}*}*}*c", "**/@(*a*|*b*)*(a|b|*)c", "*a*a*a*a*a*a*c", "**/*a/**/*a/**/*c"] { assert_few_steps(pattern, long) }
+    for pattern in ["**/a/**/a/**/a/**/a/**/c", "**/*a/**/*a/**/*a/**/*c", "**/@(a|b)/**/!(b)/**/a/**/c"] { assert_few_steps(pattern, "a/".repeat(100)) }
+    let many = glob_of("{a,b}".repeat(40))
+    assert glob_matches(many, "b".repeat(40)) && !glob_matches(many, "a".repeat(41))
+}

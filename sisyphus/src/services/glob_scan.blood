@@ -1,0 +1,147 @@
+namespace sisyphus
+
+/// The directory every file walk skips.
+pub const NODE_MODULES: str = "node_modules"
+priv const GLOBSTAR: str = "**"
+
+/// One part of a pattern between two `/`, as `Bun.Glob.scanSync` reads it. The cut is made before
+/// anything else, so a group that holds a `/` is text in two parts.
+priv struct ScanPart {
+    text: str
+    /// `**` before another part: any number of directories.
+    sweeps: bool
+    /// Whether a `**` stands before it. The part then looks at what a directory lists, also when it is
+    /// plain text, and so never follows a link.
+    swept: bool
+    /// What it matches one name against, none for plain text.
+    glob: Option<Glob>
+}
+
+/// A scan going on: its pattern and the files found so far.
+priv struct GlobScan {
+    root: str
+    parts: Vec<ScanPart>
+    found: Vec<str> = []
+}
+
+/// Whether `Bun.Glob.scanSync` takes `part` for a pattern. A `\` does not make it one.
+priv fn is_pattern_part(part: str) -> bool {
+    for i in 0..part.len() {
+        match part.byte(i) {
+            '*' | '?' | '[' | '{' | '!' => { return true },
+            '@' | '+' => if opens_group(part, i) { return true },
+            _ => {},
+        }
+    }
+    false
+}
+
+priv fn scan_parts(pattern: str) -> Vec<ScanPart> {
+    let texts = pattern.split("/")
+    let out: Vec<ScanPart> = []
+    for i in 0..texts.len() {
+        let text: str = texts[i].clone()
+        let sweeps = text == GLOBSTAR && i + 1 < texts.len()
+        let glob: Option<Glob> = if is_pattern_part(text) { .Some(glob_of(text)) } else { .None }
+        out.push(ScanPart { text, sweeps, swept: i > 0 && out[i - 1].sweeps, glob })
+    }
+    out
+}
+
+/// Whether the part takes the listed `name`. A name with a leading dot needs a part with one.
+priv fn takes_name(part: ScanPart, name: str) -> bool {
+    if name.starts_with(".") && !part.text.starts_with(".") { return false }
+    match part.glob {
+        .Some(g) => part.sweeps || glob_matches(g, name),
+        .None => part.text == name,
+    }
+}
+
+/// The files under `root` that `Bun.Glob.scanSync` finds for `pattern`, sorted by path, without those
+/// in a `node_modules` directory, which the scan never enters. Plain text names a file or directory and
+/// follows links; every other part, and every part after a `**`, goes by what a directory lists, where
+/// a link is neither. A directory that cannot be listed fails, unless it is missing.
+priv fn glob_files(root: str, pattern: str) -> Vec<str> needs { std.sys.Fs } fails { clikit.Fault } {
+    let scan = GlobScan { root: root.clone(), parts: scan_parts(pattern) }
+    scan_directory(mut scan, "", [0])?
+    scan.found.sort()
+    scan.found
+}
+
+/// Looks in the directory `dir` for the parts at `places` of the pattern, each directory once.
+priv fn scan_directory(mut scan: GlobScan, dir: str, places: [u64]) needs { std.sys.Fs } fails { clikit.Fault } {
+    let named: Vec<u64> = []
+    let listed: Vec<u64> = []
+    for place in places {
+        let at = place
+        while scan.parts[at].sweeps {
+            push_place(mut listed, at)
+            at += 1
+        }
+        if scan.parts[at].glob.is_some() || scan.parts[at].swept { push_place(mut listed, at) } else { push_place(mut named, at) }
+    }
+    let below: Vec<(str, Vec<u64>)> = []
+    for at in named {
+        let name: str = scan.parts[at].text.clone()
+        if name == NODE_MODULES { continue }
+        let path = path_below(dir, name)
+        if kind_at(scan.root, path)? is .Some(kind) { step_into(mut scan, mut below, at, name, path, kind) }
+    }
+    if !listed.is_empty() {
+        for entry in directory_entries(scan.root, dir)? {
+            if entry.name == NODE_MODULES { continue }
+            for at in listed {
+                if !takes_name(scan.parts[at], entry.name) { continue }
+                step_into(mut scan, mut below, at, entry.name, path_below(dir, entry.name), entry.kind)
+            }
+        }
+    }
+    for b in below { scan_directory(mut scan, path_below(dir, b.0), b.1)? }
+}
+
+/// Goes on after the part `at` took `name`: a file is found by the last part, and a directory is
+/// looked into for the next one, or for the same one if that sweeps.
+priv fn step_into(mut scan: GlobScan, mut below: Vec<(str, Vec<u64>)>, at: u64, name: str, path: str, kind: std.sys.FileKind) {
+    if at + 1 == scan.parts.len() {
+        if kind is .File && !scan.found.contains(path) { scan.found.push(path.clone()) }
+        return
+    }
+    if !(kind is .Dir) { return }
+    let next = if scan.parts[at].sweeps { at } else { at + 1 }
+    let known: u64 = below.find_index(|b| b.0 == name) ?? below.len()
+    if known == below.len() { below.push((name.clone(), [])) }
+    push_place(mut below[known].1, next)
+}
+
+priv fn push_place(mut places: Vec<u64>, place: u64) {
+    if !places.contains(place) { places.push(place) }
+}
+
+priv fn path_below(dir: str, name: str) -> str {
+    if dir.is_empty() { name.clone() } else { "$dir/$name" }
+}
+
+/// What is at `path`, seen through links, none when nothing is.
+priv fn kind_at(root: str, path: str) -> Option<std.sys.FileKind> needs { std.sys.Fs } fails { clikit.Fault } {
+    let st: std.sys.Stat = try { std.sys.Fs.stat_follow_os(std.path.OsPath.from_str(std.path.join(root, path)))? } catch {
+        std.sys.IoError { kind, .. } => {
+            if kind is .NotFound | .NotDir { return .None }
+            fail unreadable(path, kind)
+        },
+    }
+    .Some(st.kind)
+}
+
+priv fn directory_entries(root: str, dir: str) -> Vec<std.sys.DirEntry> needs { std.sys.Fs } fails { clikit.Fault } {
+    let path: str = if dir.is_empty() { root.clone() } else { std.path.join(root, dir) }
+    try { std.sys.Fs.list(path)? } catch {
+        std.sys.IoError { kind, .. } => {
+            if kind is .NotFound | .NotDir { return [] }
+            fail unreadable(if dir.is_empty() { "." } else { dir }, kind)
+        },
+    }
+}
+
+priv fn unreadable(path: str, kind: std.sys.IoKind) -> clikit.Fault {
+    clikit.Fault { tag: "WorkspaceUnreadable", message: "Could not list $path: ${kind.message()}", hint: "Make the workspace directories readable", causes: [kind.message()] }
+}

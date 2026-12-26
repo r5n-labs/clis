@@ -1,0 +1,209 @@
+namespace sisyphus
+
+priv const SCANNED_LISTS: u64 = 1200
+
+/// The directories that hold a package in the tree of the scans, under each link too: with their files, all
+/// that a scan can find there.
+priv fn planted_dirs() -> Vec<str> {
+    [
+        "", "packages", "packages/a", "packages/a/x", "packages/a/x/y", "packages/b", "packages/ab", "packages/skip", "packages/.a", "packages/.a/x", "packages/ża", "packages/node_modules/a", "packages/node_modules/a/x", "packages/@s", "packages/@s/a",
+        "apps/a", "apps/b", "apps/b/x", "apps/b/.a", "apps/b/.a/x", "apps/skip/x", ".dot", ".dot/a", "a", "a/a", "a/b/a", "odd/!a", "odd/@(a", "odd/{a", "odd/\\a", "odd/a(b)", "odd/[a]", "odd/*",
+    ]
+}
+
+/// Links and what they point to: two to directories in the middle of the tree, one at its root, one to the
+/// manifest of another package, and one that leads nowhere.
+priv fn planted_links() -> Vec<(str, str)> {
+    [("packages/l", "a"), ("apps/b/l", "../../packages/a"), ("l", "packages"), ("packages/lf/package.json", "../a/package.json"), ("apps/lost", "gone")]
+}
+
+/// Puts the tree of the scans under `root`. `odd/dir/package.json` is a directory.
+priv fn plant_tree(root: str) needs { std.sys.Fs } fails { std.sys.IoError } {
+    for dir in planted_dirs() { put(std.path.join(root, path_below(dir, PACKAGE_JSON)), "{}")? }
+    std.sys.Fs.make_dir_all("$root/odd/dir/$PACKAGE_JSON")?
+    std.sys.Fs.make_dir_all("$root/packages/lf")?
+    for link in planted_links() { std.sys.Fs.symlink(link.1, "$root/${link.0}")? }
+}
+
+/// Lists of workspace patterns, one after the other for each rule.
+priv fn workspace_samples() -> Vec<Vec<str>> {
+    let out: Vec<Vec<str>> = []
+    for pattern in [
+        "packages/*", "packages/!(skip)", "packages/@(a|skip)", "packages/!(a|skip)", "packages/+(a|b)", "packages/*(a|b)", "packages/?(a)b", "packages/@(a|b)/@(x)", "@(packages|apps)/*", "{packages,apps}/!(a)", "packages/{a,b}", "packages/!(a)/**", "**/!(x)", "**/@(a|x)", "packages/@(a)*",
+        "packages/@(a/x|b)", "{packages/a,apps/b}", "packages/{a/x,b}", "+(packages/|a/)x", "packages[/]a", "packages/@(**)", "packages/{a,**}", "packages/**", "**", "**/**/x", "**/*", "packages/**/x", "packages/**/**", "*/*", "*/*/*", "packages/a**", "packages/***",
+        "packages/.*", "packages/.a", "packages/.a/*", "packages/@(.a)", "packages/{.a,b}", "packages/!(.a)", "packages/.!(b)", "packages/[.]a", ".dot/*", ".*", "**/.a", "**/.a/x", "*/.a", "**/.*", "**/x",
+        "l/*", "l/a", "packages/l", "packages/l/x", "packages/l*", "*/l", "*/l/x", "**/l", "apps/b/l/*", "packages/lf", "packages/lf*", "packages/**/lf", "**/lf", "apps/lost", "apps/lost/*",
+        "odd/!a", "odd/!!a", "odd/!(a)", "odd/!", "odd/@(a", "odd/{a", "odd/\\a", "odd/\\*", "odd/a(b)", "odd/a\\(b\\)", "odd/[a]", "odd/[a", "odd/*a", "odd/?a", "odd/[!a]", "odd/[^a]a", "odd/dir", "odd/*",
+        "packages/ż*", "packages/?a", "packages/node_modules/*", "node_modules", "packages/*/a", "packages/@s/*", "packages/@s", "packages/@*/*", ".", "./packages/a", "packages/a/", "packages//a", "packages/a/x/../../b", "*/../a", "**/../a", "!(apps)/*", "!packages/a", "PACKAGES.JSON",
+    ] { out.push([pattern.clone()]) }
+    for exclusion in [
+        "packages/@(skip)", "packages/!(a)", "packages/!(a|b)", "packages/?(a)b", "packages/*(a|b)", "packages/{skip,b}", "packages/skip", "./packages/skip", "packages/skip/package.json", "packages/@(skip)/package.json", "packages/skip/*", "packages/*/x", "packages/**", "packages/@(a|b)/**", "**/@(x|skip)", "**/a",
+        "packages/@(a/x|b)", "@(packages/a|packages/b)", "packages[/]a", "!packages/a", "!!packages/a", "!packages/@(a)", "(packages)/a", "(skip)", "packages/.*", "packages/.a", "packages/[!a]", "packages/\\a", "packages/@(a", "packages/{a", "*", "**", ".", "", "package.json", "l/a", "l/@(a|b)", "packages/ż?", "packages/?a", "packages/a**",
+    ] { out.push(["packages/**", "l/*", "packages/.a", "!$exclusion"]) }
+    out.push(["packages/@(a|b)", "apps/!(b)", "**/x", "!packages/a/**", "!**/!(x)"])
+    out.push(["!packages/a", "packages/*", "!packages/@(b)", "packages/a"])
+    out
+}
+
+/// One part of a workspace pattern.
+priv fn thrown_part(mut d: Dice) -> str {
+    let texts: Vec<str> = ["a", "b", "x", "ab", "skip", "*", "?", "**", ".*", ".a", "@s", "[ab]", "[!a]", "a*", "*b", "l", "l*", "!a", "a(b)", "node_modules", "\\a", "@(a", "{a", "*", "**", "*"]
+    if rolled(mut d, 5) < 2 { return texts[rolled(mut d, texts.len())].clone() }
+    let branches: Vec<str> = []
+    for _ in 0..1 + rolled(mut d, 3) {
+        let inner: Vec<str> = ["a", "b", "x", "ab", "skip", "*", "?", "a*", "", ".a", "@s", "!(a)", "[ab]", "**", "a/b", "l"]
+        branches.push(inner[rolled(mut d, inner.len())].clone())
+    }
+    let kind = rolled(mut d, GROUP_KINDS.len() + 1)
+    let group: str = if kind == GROUP_KINDS.len() { "{${join(branches, ",")}}" } else { "${GROUP_KINDS[kind..kind + 1]}(${join(branches, "|")})" }
+    let before: Vec<str> = ["", "", "", "", "a", "*", "."]
+    let after: Vec<str> = ["", "", "", "", "b", "*", "@(b|)"]
+    "${before[rolled(mut d, before.len())]}$group${after[rolled(mut d, after.len())]}"
+}
+
+priv fn thrown_workspace(mut d: Dice) -> str {
+    let tops: Vec<str> = ["packages", "packages", "packages", "apps", "*", "{apps,packages}", "@(packages|a)", "**", "l", ".dot", "a", "odd", "@(!(apps))"]
+    let parts: Vec<str> = [tops[rolled(mut d, tops.len())].clone()]
+    for _ in 0..1 + rolled(mut d, 3) { parts.push(thrown_part(mut d)) }
+    join(parts, "/")
+}
+
+/// Lists of one or two patterns and up to two exclusions.
+priv fn workspace_lists(seed: u64) -> Vec<Vec<str>> {
+    let d = Dice { state: seed }
+    let out: Vec<Vec<str>> = []
+    for _ in 0..SCANNED_LISTS {
+        let list: Vec<str> = []
+        for _ in 0..1 + rolled(mut d, 2) { list.push(thrown_workspace(mut d)) }
+        for _ in 0..rolled(mut d, 3) { list.push("!${thrown_workspace(mut d)}") }
+        out.push(list)
+    }
+    out
+}
+
+/// What the TypeScript scanner finds in `root` for each of `lists`, a line for each. With `short` a file is
+/// written as the place of its directory in `planted_dirs`.
+priv fn asked_scans(mut r: Recording, title: str, dir: str, root: str, lists: [Vec<str>], short: bool) -> str needs { std.sys.Fs, std.sys.Process, std.sys.Stdio, Child } fails { clikit.Fault, std.sys.IoError } {
+    let asked: Vec<std.json.Value> = []
+    for list in lists { asked.push(jstrs(list)) }
+    let names: Vec<(str, str)> = if short { short_names() } else { [] }
+    let input = query_file(dir, "scans", from_members([("lists", jlist(move asked)), ("names", jstr_map(names))]))?
+    answer(mut r, title, root, "workspace-files", [input])?
+}
+
+priv fn short_names() -> Vec<(str, str)> {
+    let dirs = planted_dirs()
+    let out: Vec<(str, str)> = []
+    for i in 0..dirs.len() { out.push((path_below(dirs[i], PACKAGE_JSON), "$i")) }
+    out
+}
+
+/// What this build finds in `root` for each of `lists`, as `asked_scans` writes it.
+priv fn found_lines(root: str, lists: [Vec<str>], short: bool) -> Vec<str> needs { std.sys.Fs } fails { clikit.Fault } {
+    let names: Vec<(str, str)> = if short { short_names() } else { [] }
+    let out: Vec<str> = []
+    for list in lists {
+        let found: Vec<str> = []
+        for file in workspace_files(root, list)? { found.push(owner_of(names, file) ?? file.clone()) }
+        out.push(join(found, " "))
+    }
+    out
+}
+
+priv fn list_titles(lists: [Vec<str>]) -> Vec<str> {
+    let out: Vec<str> = []
+    for list in lists { out.push(join(list, "  ")) }
+    out
+}
+
+@timeout(ms: 600000)
+test "glob: a scan finds the packages that the TypeScript scanner finds with Bun.Glob" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("sis-glob-scan")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        provide { Child.Fixed(cli_env(t.path())) } {
+            let r = recording("glob-scans")?
+            let root = "${t.path()}/tree"
+            plant_tree(root)?
+            let samples = workspace_samples()
+            assert_lines(list_titles(samples), found_lines(root, samples, false)?, asked_scans(mut r, "samples", t.path(), root, samples, false)?)
+            let lists = workspace_lists(362436069)
+            let theirs = asked_scans(mut r, "thrown lists", t.path(), root, lists, true)?
+            assert_lines(list_titles(lists), found_lines(root, lists, true)?, theirs)
+            let finding: u64 = 0
+            for line in theirs.split("\n") { if !line.is_empty() { finding += 1 } }
+            assert finding > SCANNED_LISTS / 4
+            close_recording(r)?
+        }
+    }
+}
+
+test "glob: a scan never opens a directory that no pattern reaches, and fails on one that it cannot list" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("sis-glob-pruned")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let root = t.path()
+        for dir in ["packages/a", "packages/skip", "packages/skip/deep", "packages/node_modules/m", "other/x"] { put("$root/$dir/package.json", "{}")? }
+        for closed in ["packages/skip/deep", "packages/node_modules", "other"] { chmod("000", "$root/$closed")? }
+        let found = try workspace_files(root, ["packages/!(skip)", "packages/@(a|skip)", "packages/{a,b}/*"])
+        let reached = try workspace_files(root, ["packages/**"])
+        for closed in ["packages/skip/deep", "packages/node_modules", "other"] { chmod("755", "$root/$closed")? }
+        assert found? == ["packages/a/package.json", "packages/skip/package.json"]
+        assert fault_of(move reached).message.starts_with("Could not list packages/skip/deep: ")
+    }
+}
+
+/// The pairs that may differ are those of docs/changes-from-ts.md.
+@timeout(ms: 600000)
+test "glob: while recording, as many more pairs and scans as SIS_GLOB_ROUNDS says give what Bun.Glob gives" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("sis-glob-rounds")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let rounds = std.num.parse_u64(std.sys.Env.var("SIS_GLOB_ROUNDS") ?? "0")?
+        let r = Recording { path: "", reference: std.sys.Env.var("SIS_REFERENCE") ?? "", entries: [] }
+        if rounds == 0 || !is_live(r) { return }
+        provide { Child.Fixed(cli_env(t.path())) } {
+            let root = "${t.path()}/tree"
+            plant_tree(root)?
+            let wrong: u64 = 0
+            for kind in ["plain", "groups", "!(..) in repetitions"] {
+                let matching: u64 = 0
+                let different: u64 = 0
+                for round in 0..rounds {
+                    let seed = 7919 * (round + 1)
+                    let pairs = if kind == "plain" { glob_pairs(seed) } else { group_pairs(seed, kind != "groups") }
+                    let theirs = asked_globs(mut r, "$kind $round", t.path(), [], [], pairs)?[0].clone()
+                    for i in 0..pairs.len() {
+                        if theirs.byte(i) == '1' { matching += 1 }
+                        if mark(glob_matches(glob_of(pairs[i].0), pairs[i].1)).byte(0) == theirs.byte(i) { continue }
+                        different += 1
+                        let known = match kind {
+                            "plain" => pairs[i].0.contains("*") && pairs[i].0.contains("{"),
+                            "groups" => false,
+                            _ => pairs[i].0.contains("!("),
+                        }
+                        if known { continue }
+                        wrong += 1
+                        std.sys.Stdio.eprintln("${pairs[i].0} and '${pairs[i].1}'")
+                    }
+                }
+                std.sys.Stdio.eprintln("$kind: ${rounds * GLOB_PAIRS} pairs, $matching match, $different differ")
+            }
+            let finding: u64 = 0
+            let unlike: u64 = 0
+            for round in 0..rounds {
+                let lists = workspace_lists(104729 * (round + 1))
+                let theirs = asked_scans(mut r, "scans $round", t.path(), root, lists, true)?.split("\n")
+                let ours = found_lines(root, lists, true)?
+                for i in 0..lists.len() {
+                    if !theirs[i].is_empty() { finding += 1 }
+                    if theirs[i] == ours[i] { continue }
+                    unlike += 1
+                    std.sys.Stdio.eprintln("${join(lists[i], "  ")}\n  TypeScript ${theirs[i]}\n  Blood      ${ours[i]}")
+                }
+            }
+            std.sys.Stdio.eprintln("scans: ${rounds * SCANNED_LISTS} lists, $finding find something, $unlike differ")
+            assert wrong + unlike == 0
+        }
+    }
+}
