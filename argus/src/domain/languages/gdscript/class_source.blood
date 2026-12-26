@@ -6,7 +6,7 @@ priv const SCRIPT_SEPARATOR_BYTES: u64 = 4
 
 /// What a class takes when it is shown, `ClassSource` in gdscript/class-source.ts. Declarations are
 /// places in the class: `bound` by the name that they bind, and `unbound` those that bind none.
-/// `measured` counts the texts that were measured.
+/// `measured` counts the texts that were measured and the methods whose names were read.
 priv struct ScriptClassSource {
     bound: Map<str, Vec<u64>>
     unbound: Vec<u64>
@@ -67,7 +67,6 @@ priv fn script_class_text(index: ScriptIndex, files: SourceFiles, class: u64, me
     for name in methods {
         for place in index.classes[class].targets.get_cloned(name) ?? [] { places.push(place) }
     }
-    places.sort_by { a, b => source.targets[a].line.cmp(source.targets[b].line) }
     let names: Vec<str> = []
     for place in places { names.push(source.targets[place].name.clone()) }
     for at in sorted_places(names) {
@@ -140,6 +139,7 @@ priv fn latest_script_method_bytes(mut c: ScriptClassSource, index: ScriptIndex,
 /// The declared names that the method `method` uses, those left out that it binds itself.
 priv fn script_method_uses(mut c: ScriptClassSource, own: ScriptClass, method: u64) -> Vec<str> {
     if c.uses.get_cloned(method) is .Some(known) { return known }
+    c.measured += 1
     let names: Set<str> = Set.new()
     for use in own.methods[method].uses {
         if !c.bound.contains(use.name) || names.contains(use.name) || script_local_binding(own.methods[method], use.name, use.position).is_some() { continue }

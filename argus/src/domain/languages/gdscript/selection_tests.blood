@@ -189,7 +189,14 @@ priv fn tight_script_projects() -> Vec<ScriptProject> {
         ("b.gd", "class_name B\nvar one = 1\nvar two = one\nfunc go():\n\treturn two\n# end\nfunc end():\n\treturn far()\nfunc far():\n\treturn one\n"),
         ("n.txt", "a \"note\"\n"),
     ]
+    let fixtures: Vec<ReferenceOptions> = []
+    for bytes in 0..SCRIPT_ALLOWANCES { fixtures.push(ReferenceOptions { source_bytes: .Some(bytes), fixtures: true }) }
+    let inherited: Vec<(str, str)> = [
+        ("t.gd", "extends Base\nfunc test_one():\n\thelp()\n# a\nfunc help():\n\tpass\n# much longer\nfunc help():\n\treturn far()\nfunc far():\n\tpass\n"),
+        ("base.gd", "class_name Base\nvar unused = 1\nvar held = first\nvar first = 2\nfunc setup():\n\theld = 3\n# x\nfunc teardown():\n\tfirst = 1\n"),
+    ]
     [
+        ScriptProject { given: GodotSources { sources: inherited }, options: fixtures },
         ScriptProject { given: GodotSources { sources: [("chain.gd", chain)] }, options: few },
         ScriptProject { given: GodotSources { sources: small, configuration: "[autoload]\nGame=\"*res://n.txt\"\n" }, options: every },
     ]
@@ -206,7 +213,9 @@ priv fn written_script_projects() -> Vec<GodotSources> {
             ("a.gd", "extends Node\n@onready var child = $$Child\nfunc run():\n\tget_node(\"Child\").hit()\n\tget_node_or_null(\"Child/Deep\").hit()\n\tself.get_node_or_null(\"Child\").hit()\n\t%Unique.hit()\n\t$$Child.hit()\n\tchild.hit()\n\tget_node(\"\").hit()\n\tget_node(\".\").run()\n\tget_node(path).hit()\n\tget_node().hit()\n\tget_node(\"Nothing\").hit()\nfunc local(get_node):\n\tget_node(\"Child\").hit()\n"),
             ("b.gd", "extends Node\nfunc hit():\n\tpass\n"),
             ("c.gd", "extends Node\nfunc get_node(path):\n\treturn 1\nfunc run():\n\tget_node(\"Child\").hit()\n\tself.get_node(\"Child\").hit()\n"),
-            ("a.tscn", "[gd_scene format=3]\n[ext_resource path=\"res://a.gd\" id=\"1\"]\n[ext_resource path=\"res://b.gd\" id=\"2\"]\n[node name=\"Root\"]\nscript = ExtResource(\"1\")\n[node name=\"Child\" parent=\".\"]\nscript = ExtResource(\"2\")\n[node name=\"Deep\" parent=\"Child\"]\nunique_name_in_owner = true\nscript = ExtResource(\"2\")\n[node name=\"Unique\" parent=\"Child\"]\nunique_name_in_owner = true\nscript = ExtResource(\"2\")\n"),
+            ("a.tscn", "[gd_scene format=3]\n[ext_resource path=\"res://a.gd\" id=\"1\"]\n[ext_resource path=\"res://b.gd\" id=\"2\"]\n[node name=\"Root\"]\nscript = ExtResource(\"1\")\n[node name=\"Child\" parent=\".\"]\nscript = ExtResource(\"2\")\n[node name=\"Deep\" parent=\"Child\"]\nunique_name_in_owner = true\nscript = ExtResource(\"2\")\n[node name=\"Unique\" parent=\"Child\"]\nunique_name_in_owner = true\nscript = ExtResource(\"2\")\n[node name=\"\" parent=\".\"]\nscript = ExtResource(\"2\")\n"),
+            ("d.gd", "func run():\n\tload(\"res://a.tscn\").instantiate().run()\n\tload(\"res://a.tscn\").run()\n\tpreload(\"res://a.tscn\").new().run()\n\tload(\"res://b.tres\").hit()\n\tload(\"res://b.tres\").new().hit()\n\tload(\"res://b.tres\").instantiate().hit()\n"),
+            ("b.tres", "[gd_resource format=3]\n[ext_resource path=\"res://b.gd\" id=\"1\"]\n[resource]\nscript = ExtResource(\"1\")\n"),
             ("c.tscn", "[gd_scene format=3]\n[ext_resource path=\"res://c.gd\" id=\"1\"]\n[ext_resource path=\"res://b.gd\" id=\"2\"]\n[node name=\"Root\"]\nscript = ExtResource(\"1\")\n[node name=\"Child\" parent=\".\"]\nscript = ExtResource(\"2\")\n"),
         ],
     ]
