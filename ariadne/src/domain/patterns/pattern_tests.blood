@@ -434,7 +434,7 @@ test "pattern: a long run of equal characters is searched start by start" {
         defer std.r#test.TempDir.close_quiet(move t)
         let r = recording("pattern-long")?
         let rows: Vec<Vec<str>> = [
-            ["\\d+(?:\\.\\d+)+", "g", "0", "15000", " 1.25 3.5"],
+            ["\\d+(?:\\.\\d+)+", "g", "0", "20000", " 1.25 3.5"],
         ]
         let lines: Vec<str> = []
         for row in rows {
