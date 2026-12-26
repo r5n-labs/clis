@@ -104,10 +104,13 @@ priv fn update_profile(call: Call, profile: Profile, size: u64, limit_s: u64, mu
         at = end
         say(call.json, "Updating ${std.text.join(record_ids(batch), ", ")}...")
         let outcomes = std.tasks.for_n_bounded(batch.len(), std.num.min(batch.len(), MOST_AT_ONCE)) { i =>
-            let done = update_beside(provider, github, batch[i], latest, contains_str(running, batch[i].id), around)
-            say(call.json, update_line(batch[i].id, done))
-            done
+            update_beside(provider, github, batch[i], latest, contains_str(running, batch[i].id), around)
         }
+        let lines: Vec<str> = []
+        for i in 0..batch.len() {
+            lines.push(update_line(batch[i].id, outcomes[i]))
+        }
+        say(call.json, std.text.join(lines, "\n"))
         let restarted: Vec<str> = []
         for i in 0..batch.len() {
             let id = batch[i].id.clone()

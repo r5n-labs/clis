@@ -59,7 +59,7 @@ priv fn discord_settings(call: Call) -> (std.json.Value, str) needs { std.sys.Fs
         Invalid { detail } => fail clikit.fault(EXIT_TAG, detail, DISCORD_USAGE),
     }
     let _ = discord_target(config) catch {
-        clikit.Fault { tag, message, .. } => fail clikit.fault(tag, message, if tag == SECRET_FILE_TAG { SECRET_FILE_HINT } else { DISCORD_USAGE }),
+        clikit.Fault { tag, message, .. } => fail clikit.fault(EXIT_TAG, message, if tag == SECRET_FILE_TAG { SECRET_FILE_HINT } else { DISCORD_USAGE }),
     }
     (settings, describe_discord(config))
 }

@@ -21,7 +21,8 @@ test "runner: runners stopped at once each have 30 seconds of their own, and a s
                 pids.push(read_pid(r.directory) ?? 0)
             }
             let (outcomes, waited) = provide { std.sys.Clock.Test } {
-                let done = stop_runners(batch, 8)
+                let vars = child_vars()
+                let done = std.tasks.for_n_bounded(batch.len(), 8) { i => stop_beside(batch[i], vars) }
                 (done, std.sys.Clock.Test.reading())
             }
             let alive: Vec<bool> = []
