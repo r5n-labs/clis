@@ -1,0 +1,49 @@
+namespace argus
+
+priv const DEAD_PID: u64 = 99999999
+priv const HASH_A: str = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+priv const HASH_B: str = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+priv const HASH_C: str = "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+
+/// Writes `text` at `path`, making its directory first.
+priv fn put(path: str, text: str) needs { std.sys.Fs } fails { std.sys.IoError } {
+    std.sys.Fs.make_dir_all(parent_dir(path))?
+    std.sys.Fs.write(path, std.bytes.of_str(text))?
+}
+
+/// The permission bits of the file `path` names, following links.
+priv fn mode_bits(path: str) -> u32 needs { std.sys.Fs } fails { std.sys.IoError } {
+    let st = std.sys.Fs.stat_follow_os(std.path.OsPath.from_str(path))?
+    (st.mode & 0o777).to_u32()
+}
+
+/// An evaluation of `input` and `question` that chose `a` of the criteria `a` and `b`.
+priv fn sample_evaluation(input: str, question: str) -> Evaluation {
+    Evaluation {
+        input_hash: input.clone(),
+        question_hash: question.clone(),
+        target_id: "methods:src/a.ts:a",
+        question_id: "naming",
+        answer: Answer { choice: "a", confidence: 0.9, probabilities: [("a", 0.9), ("b", 0.1)] },
+        model: "jev-1.13.0",
+        evaluated_at: "2026-01-01T00:00:00.000Z",
+        request_id: "request",
+    }
+}
+
+priv fn sample_criteria() -> Vec<(str, str)> {
+    [("a", "A"), ("b", "B")]
+}
+
+/// The lock owner text of a process `pid` on `host`.
+priv fn owner_text(pid: u64, host: str) -> str {
+    "{\"pid\":$pid,\"host\":${js_string(host)},\"started\":\"2026-01-01T00:00:00.000Z\",\"token\":\"t\"}"
+}
+
+/// The message and hint of the failure `f` raises, or `("OK", "")`.
+priv fn fault_parts(r: Result<(), clikit.Fault>) -> (str, str) {
+    match r {
+        .Ok(_) => ("OK", ""),
+        .Err(f) => (f.message.clone(), f.hint.clone()),
+    }
+}

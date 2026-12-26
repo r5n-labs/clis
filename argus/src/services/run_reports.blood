@@ -1,0 +1,55 @@
+namespace argus
+
+priv const REPORTS_DIRECTORY: str = "reports"
+priv const RUN_REPORT_SHAPE: str = "dddd-dd-ddTdd-dd-dd.dddZ.json"
+
+/// A saved run report: its path, the older reports removed, and the removals that failed.
+priv struct SavedRunReport {
+    path: str
+    pruned: Vec<str>
+    failures: Vec<str>
+}
+
+/// Whether `name` is a run report name, `RUN_REPORT_NAME` in RunReports.ts:
+/// `2026-01-02T03-04-05.678Z.json`, where every `d` of `RUN_REPORT_SHAPE` is a digit.
+priv fn is_run_report_name(name: str) -> bool {
+    if name.len() != RUN_REPORT_SHAPE.len() { return false }
+    for i in 0..name.len() {
+        let want = RUN_REPORT_SHAPE.byte(i)
+        let got = name.byte(i)
+        let ok = if want == 'd' { got >= '0' && got <= '9' } else { got == want }
+        if !ok { return false }
+    }
+    true
+}
+
+/// The path of a run report made at `now`, `runReportPath` in RunReports.ts.
+priv fn run_report_path(state_dir: str, now: std.time.Timestamp) -> str {
+    std.path.join(std.path.join(state_dir, REPORTS_DIRECTORY), "${iso_time(now).replace(":", "-")}.json")
+}
+
+/// Writes `report` to `path` as compact JSON and removes the oldest run reports beside it, so
+/// `keep` remain, `saveRunReport` in RunReports.ts.
+priv fn save_run_report(path: str, report: std.json.Value, keep: u64) -> SavedRunReport needs { std.sys.Fs, std.sys.Random, std.sys.Process, std.sys.Stdio, clikit.Sys } fails { clikit.Fault } {
+    write_json(path, report, true) catch { e => fail fault_because("Cannot save run report: $path", "Check permissions and free space in the state directory", describe_io(e)) }
+    let directory = parent_dir(path)
+    let entries = std.sys.Fs.list(directory) catch { e => fail fault_because("Cannot read run reports: $directory", "Check permissions on the state directory", describe_io(e)) }
+    let older: Vec<str> = []
+    for entry in entries {
+        if is_run_report_name(entry.name) && std.path.join(directory, entry.name) != path { older.push(entry.name.clone()) }
+    }
+    older.sort_by { a, b => utf16_cmp(a, b) }
+    let kept_older: u64 = if keep > 0 { keep - 1 } else { 0 }
+    let expired: u64 = if older.len() > kept_older { older.len() - kept_older } else { 0 }
+    let pruned: Vec<str> = []
+    let failures: Vec<str> = []
+    for i in 0..expired {
+        let old = std.path.join(directory, older[i])
+        let removed = try std.sys.Fs.remove(old)
+        match removed {
+            .Ok(_) => pruned.push(old),
+            .Err(e) => failures.push("$old: ${e.kind.message()}"),
+        }
+    }
+    SavedRunReport { path: path.clone(), pruned, failures }
+}

@@ -1,0 +1,42 @@
+namespace argus
+
+test "state: state files are written atomically as pretty or compact JSON with private modes" {
+    provide { std.sys.Host, clikit.Sys.Live } {
+        let t = std.r#test.TempDir.with_prefix("argus-state")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let pretty = std.path.join(t.path(), "cache/one/two/value.json")
+        let v = parse_js(r#"{"b":[1,{}],"a":"ż"}"#)?
+        write_json(pretty, v, false)?
+        assert std.sys.Fs.read_text(pretty)? == "{\n  \"b\": [\n    1,\n    {}\n  ],\n  \"a\": \"ż\"\n}\n"
+        assert mode_bits(pretty)? == 0o600
+        assert mode_bits(std.path.join(t.path(), "cache/one"))? == 0o700
+        assert mode_bits(std.path.join(t.path(), "cache/one/two"))? == 0o700
+        let compact = std.path.join(t.path(), "cache/compact.json")
+        write_json(compact, v, true)?
+        assert std.sys.Fs.read_text(compact)? == "{\"b\":[1,{}],\"a\":\"ż\"}\n"
+        let names: Vec<str> = []
+        for entry in std.sys.Fs.list(std.path.join(t.path(), "cache"))? { names.push(entry.name.clone()) }
+        assert same_texts(names, ["compact.json", "one"])
+    }
+}
+
+test "state: a file that is not JSON fails with its path" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("argus-state")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let path = std.path.join(t.path(), "broken.json")
+        put(path, "{")?
+        let r = try read_json(path)
+        let refused: str = match r {
+            .Ok(_) => "accepted",
+            .Err(f) => f.message.clone(),
+        }
+        assert refused == "Cannot read valid JSON from $path"
+    }
+}
+
+test "state: the root directory is its own parent" {
+    assert parent_dir("/") == "/"
+    assert parent_dir("/a") == "/"
+    assert parent_dir("/a/b.json") == "/a"
+}

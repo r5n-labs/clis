@@ -1,0 +1,14 @@
+namespace argus
+
+priv const USAGE_EXIT: u8 = 2
+
+/// Runs Argus on the command line `args` and returns the exit status. This slice answers only
+/// `--version`; the command-shell slice replaces the rest.
+priv fn exec(args: [str]) -> u8 needs { std.sys.Stdio } {
+    if args.len() == 1 && (args[0] == "--version" || args[0] == "-v") {
+        let written = try std.sys.Stdio.write_out(std.bytes.of_str("$NAME $VERSION\n"))
+        return if written.is_ok() { 0 } else { 1 }
+    }
+    std.sys.Stdio.eprintln("The Blood Argus answers only --version so far; use the released Argus for reviews")
+    USAGE_EXIT
+}

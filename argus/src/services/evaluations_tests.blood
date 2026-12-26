@@ -1,0 +1,65 @@
+namespace argus
+
+test "state: evaluations are saved under their fingerprints and found again" {
+    provide { std.sys.Host, clikit.Sys.Live } {
+        let t = std.r#test.TempDir.with_prefix("argus-cache")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let store = EvaluationStore { directory: t.path() }
+        assert find_evaluation(store, HASH_A, HASH_B, sample_criteria())?.is_none()
+        save_evaluation(store, sample_evaluation(HASH_A, HASH_B))?
+        let path = std.path.join(t.path(), "evaluations/$HASH_A/$HASH_B.json")
+        assert mode_bits(path)? == 0o600
+        let found = find_evaluation(store, HASH_A, HASH_B, sample_criteria())?
+        assert found is .Some(e) && e.answer.choice == "a" && e.request_id == "request"
+        assert fault_parts(try { let _ = find_evaluation(store, "ABC", HASH_B, sample_criteria())? }).0 == "Invalid cache fingerprint"
+        let other: Vec<(str, str)> = [("a", "A"), ("c", "C")]
+        let (message, hint) = fault_parts(try { let _ = find_evaluation(store, HASH_A, HASH_B, other)? })
+        assert message == "Invalid evaluation cache: $path"
+        assert hint == "Restore or remove the damaged entry before continuing"
+        put(std.path.join(t.path(), "evaluations/$HASH_A/$HASH_C.json"), compact_json(evaluation_json(sample_evaluation(HASH_A, HASH_B))))?
+        assert fault_parts(try { let _ = find_evaluation(store, HASH_A, HASH_C, sample_criteria())? }).0 == "Invalid evaluation cache: ${std.path.join(t.path(), "evaluations/$HASH_A/$HASH_C.json")}"
+    }
+}
+
+test "state: a batch is journalled first, recovered from its journal and restored when the lock is taken" {
+    provide { std.sys.Host, clikit.Sys.Live } {
+        let t = std.r#test.TempDir.with_prefix("argus-cache")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let store = EvaluationStore { directory: t.path() }
+        save_batch(store, [sample_evaluation(HASH_A, HASH_B), sample_evaluation(HASH_A, HASH_C)])?
+        assert std.sys.Fs.list(std.path.join(t.path(), "pending"))?.is_empty()
+        assert find_evaluation(store, HASH_A, HASH_C, sample_criteria())?.is_some()
+
+        let items = std.buf.new<std.json.Value>()
+        items.push(evaluation_json(sample_evaluation(HASH_B, HASH_C)))
+        let journal = std.path.join(t.path(), "pending/0001.json")
+        put(journal, compact_json(.List { items: move items }))?
+        assert find_evaluation(store, HASH_B, HASH_C, sample_criteria())?.is_none()
+        recover_journals(mut store)?
+        assert find_evaluation(store, HASH_B, HASH_C, sample_criteria())?.is_some()
+        assert !std.sys.Fs.exists(std.path.join(t.path(), "evaluations/$HASH_B/$HASH_C.json"))?
+        let lock = lock_cache(mut store)?
+        assert std.sys.Fs.exists(std.path.join(t.path(), "evaluations/$HASH_B/$HASH_C.json"))?
+        assert !std.sys.Fs.exists(journal)?
+        unlock_cache(lock)?
+        assert !std.sys.Fs.exists(std.path.join(t.path(), "run.lock"))?
+    }
+}
+
+test "state: a damaged journal is refused and one that disappears while it is read is skipped" {
+    provide { std.sys.Host, clikit.Sys.Live } {
+        let t = std.r#test.TempDir.with_prefix("argus-cache")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let store = EvaluationStore { directory: t.path() }
+        let pending = std.path.join(t.path(), "pending")
+        std.sys.Fs.make_dir_all(pending)?
+        std.sys.Fs.symlink(std.path.join(t.path(), "gone.json"), std.path.join(pending, "0000.json"))?
+        recover_journals(mut store)?
+        assert store.recovered.len() == 0
+        let damaged = std.path.join(pending, "0001.json")
+        put(damaged, "[{\"version\":1}]")?
+        let (message, hint) = fault_parts(try recover_journals(mut store))
+        assert message == "Invalid evaluation journal: $damaged"
+        assert hint == "Restore or remove the damaged entry before continuing"
+    }
+}

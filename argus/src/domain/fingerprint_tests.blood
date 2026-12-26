@@ -1,0 +1,109 @@
+namespace argus
+
+priv fn repeated(piece: str, times: u64) -> str {
+    let out = ""
+    for _ in 0..times { out.push(piece) }
+    out
+}
+
+test "state: fingerprints keep the digests that name persisted cache entries" {
+    let mixed = parse_js(r#"{"z":[1,-2.5,true,null,"žółć 🦊","quote \" backslash \\ tab\t control\u0001"],"a":{"nested":{"b":1,"a":"x"},"empty":{},"list":[]},"text":"line\nline"}"#)?
+    assert fingerprint(mixed) == "69ba39e926096d3072464590bf9f3189b77231de677576be553b66a79fbb903d"
+
+    let inner = std.json.object()
+    inner.push("k", text_json(repeated("🦊", 3)))
+    let third = std.buf.new<std.json.Value>()
+    third.push(text_json(repeated("é", 40000)))
+    third.push(text_json(repeated("ż", 40000)))
+    third.push(inner.finish())
+    let large = std.json.object()
+    large.push("first", text_json(repeated("a", 65535)))
+    large.push("second", text_json(repeated("🦊", 10)))
+    large.push("third", .List { items: move third })
+    assert fingerprint(large.finish()) == "44973726aa099d7cf83b3dddd6ea54649aebad4edd36ba3bcf106d731514541b"
+}
+
+test "state: a context identity yields the same input hash and context ID as separate fingerprints" {
+    let related = std.json.object()
+    related.push("path", text_json("src/b.ts"))
+    related.push("source", text_json(repeated("y", 70000)))
+    let related_list = std.buf.new<std.json.Value>()
+    related_list.push(related.finish())
+    let notes = std.buf.new<std.json.Value>()
+    notes.push(text_json("note"))
+    let source = repeated("x", 70000)
+    source.push(" ż 🦊")
+    let context = std.json.object()
+    context.push("language", text_json("TypeScript"))
+    context.push("path", text_json("src/a.ts"))
+    context.push("source", text_json(source))
+    context.push("related", .List { items: move related_list })
+    context.push("notes", .List { items: move notes })
+    let value = context.finish()
+    let identity = context_identity("/work/project", "methods:src/a.ts:a", value)
+    assert identity.context_id == "e423193b7480ecbca25a445a3a84138ede890680b064b3b85f564be1bb80bc1b"
+    assert identity.input_hash == "ad0e941247c53ada4d6a02ba1765007b2be47930cf861b991c894b9d156c6e94"
+    assert fingerprint(value) == identity.context_id
+}
+
+test "state: fingerprints hash large values in bounded chunks" {
+    let parts = std.buf.new<std.json.Value>()
+    for _ in 0..40 { parts.push(text_json(repeated("x", 10000))) }
+    let o = std.json.object()
+    o.push("parts", .List { items: move parts })
+    let (_, d) = fingerprint_digest(o.finish())
+    assert d.chunks > 1
+    assert d.longest <= 65536 + 10000 + 16
+}
+
+test "state: checksum is the SHA-256 of the bytes" {
+    assert checksum(std.bytes.of_str("abc")) == "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+}
+
+/// The question `LEGACY_QUESTION` of packages/argus/tests/services/custom-endpoint.test.ts.
+priv fn legacy_question() -> Question {
+    Question {
+        id: "naming",
+        instructions: "Does the name describe what the code does?",
+        criteria: [("misleading", "The name suggests different behaviour"), ("clear", "The name describes the behaviour")],
+        context: "target",
+        include: ["**"],
+        flag: ["misleading"],
+        min_confidence: 0.5,
+    }
+}
+
+test "state: question fingerprints keep the digests of the TypeScript cache keys" {
+    let q = legacy_question()
+    let cases: [(str, Option<str>, str)] = [
+        ("clef", .None, "fe25cb008c4f8c2cc3668f0aaee4a80a4fc9c270360f392a9e9fb63684772a78"),
+        ("@cf/cloudflare/clef", .None, "fe25cb008c4f8c2cc3668f0aaee4a80a4fc9c270360f392a9e9fb63684772a78"),
+        ("clef", .Some(""), "fe25cb008c4f8c2cc3668f0aaee4a80a4fc9c270360f392a9e9fb63684772a78"),
+        ("clef-flash", .None, "6aafe6a0ef7fac14f89f067dcac4bb751912dcb99038621082bfe76008c6cdfb"),
+        ("clef", .Some("http://127.0.0.1:8080/v1"), "9eee624ba4b7405bd6c574e4131f740b9c471c4a761729eeba9693b1b902b0ea"),
+        ("jev-1.13.0", .None, "646906322e8e5d9cd2e2c2add283dde4c7749b4c264a2648be3dec93a209f7a0"),
+        ("jev-1.13.0", .Some("http://127.0.0.1:8080/v1"), "cd8c006862f889dfd504b70fea03803b38ef954fd4dbe1fe2afad372da5939c8"),
+    ]
+    for c in cases {
+        assert question_fingerprint(q, c.0, c.1)? == c.2
+    }
+    let refused = try question_fingerprint(q, "@cf/meta/llama", .None)
+    assert refused.is_err()
+}
+
+test "state: an upgraded bundled question gets the fingerprint of its current text" {
+    let pairs: [(str, str, str)] = [
+        (PRESET_NAMING_V1, "6c5b316eb686dc37e7835dce1967829520bcf09d26eabc08038d3da6730f68b4", "d7b1616117d70677b9e4e75e672455837bb456eaf7247e997eabab8fdc67f77f"),
+        (PRESET_ARCHITECTURE_V1, "16632a50dfa7ce513c815e8487a2a3696fa1e9c66551d60c8db176cf46dafa41", "9502528b6f588a7ea7674d72fee5f99aff5b8829e92e3a86727dd1fce1c43c2a"),
+    ]
+    for pair in pairs {
+        let previous = bundled_question(pair.0)?
+        assert question_fingerprint(previous, "jev-1.13.0", .None)? == pair.1
+        assert question_fingerprint(upgrade_bundled_question(previous)?, "jev-1.13.0", .None)? == pair.2
+    }
+}
+
+test "state: fingerprints spell numbers too large for a double as null" {
+    assert fingerprint(parse_js(r#"[1e400,-1e400,{"a":1e400}]"#)?) == "cfe7b84b7ef3c7bd1cc227f789f9f8c75889af2a1806b95cba72366e53284f45"
+    assert fingerprint(parse_js(r#"[null,null,{"a":null}]"#)?) == "cfe7b84b7ef3c7bd1cc227f789f9f8c75889af2a1806b95cba72366e53284f45"
+}
