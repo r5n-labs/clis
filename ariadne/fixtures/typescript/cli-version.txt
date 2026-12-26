@@ -1,0 +1,28 @@
+=== --version
+exit 0
+Ariadne 0.17.1
+--- stderr
+
+=== -v
+exit 0
+Ariadne 0.17.1
+--- stderr
+
+=== --version --json
+exit 0
+{
+  "name": "Ariadne",
+  "bin": "ari",
+  "version": "0.17.1"
+}
+--- stderr
+
+=== -j -v
+exit 0
+{
+  "name": "Ariadne",
+  "bin": "ari",
+  "version": "0.17.1"
+}
+--- stderr
+

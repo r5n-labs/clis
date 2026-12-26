@@ -161,7 +161,7 @@ describe("tools/github/blood/install.sh", () => {
   });
 
   test("no workspace member pins a toolchain or locks packages of its own", () => {
-    expect(MEMBERS).toEqual(["clikit", "atlas", "sisyphus", "hydra", "argus"]);
+    expect(MEMBERS).toEqual(["clikit", "atlas", "sisyphus", "hydra", "argus", "ariadne"]);
     for (const member of MEMBERS) {
       const manifest = readFileSync(join(REPOSITORY_ROOT, member, "package.blood"), "utf8");
       expect(manifest, member).not.toMatch(PINNED_TOOLCHAIN);

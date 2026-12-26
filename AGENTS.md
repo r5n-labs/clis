@@ -1,6 +1,6 @@
 # R5N CLI Monorepo - Agent Guidelines
 
-Monorepo of zero-dependency, single-file CLIs: Bun + TypeScript on one private framework, and native binaries written in Blood: atlas, sisyphus, hydra and the unreleased port of argus.
+Monorepo of zero-dependency, single-file CLIs: Bun + TypeScript on one private framework, and native binaries written in Blood: atlas, sisyphus, hydra and the unreleased ports of argus and ariadne.
 
 This file holds what every change needs. **Before changing a directory listed here, read its own guide:**
 
@@ -8,7 +8,7 @@ This file holds what every change needs. **Before changing a directory listed he
 |-----------|--------------|
 | [`packages/argus`](packages/argus/AGENTS.md) | review state, performance tests, grammars |
 | [`packages/ariadne`](packages/ariadne/AGENTS.md) | contracts, gates, memory |
-| [`atlas`](atlas/AGENTS.md), [`sisyphus`](sisyphus/AGENTS.md), [`hydra`](hydra/AGENTS.md), [`argus`](argus/AGENTS.md) | the Blood CLIs: toolchain, layout, tests, packaging; for sisyphus also the release path, ledger and providers, for hydra the runner lifecycle and supervisor, for argus, the port of `packages/argus`, its shared state files and recordings |
+| [`atlas`](atlas/AGENTS.md), [`sisyphus`](sisyphus/AGENTS.md), [`hydra`](hydra/AGENTS.md), [`argus`](argus/AGENTS.md), [`ariadne`](ariadne/AGENTS.md) | the Blood CLIs: toolchain, layout, tests, packaging; for sisyphus also the release path, ledger and providers, for hydra the runner lifecycle and supervisor, for argus and ariadne, the ports of `packages/argus` and `packages/ariadne`, their state files and recordings |
 | [`packages/core`](packages/core/README.md) | the cli-core v1 contract |
 | [`tools`](tools/AGENTS.md) | builder, publish scripts, shared config |
 | [`.github`](.github/AGENTS.md) | CI, releases, npm publishing |
@@ -27,7 +27,7 @@ Keep this file under 150 lines. Detail that only one package needs belongs in th
 | Type check every workspace | `bun check` |
 | Run all tests (parallel worker processes) | `bun run test` |
 | Run some tests, or tests by name | `bun test packages/argus/tests --timeout 30000`, `bun test -t "pattern"` |
-| Test the Blood CLIs and `clikit` | `sh clikit/scripts/test.sh`; `sh atlas/scripts/test.sh` (builds `atlas/.build/atlas`, then `blood test atlas`; `-k export:` for one area); `sh sisyphus/scripts/test.sh`; `sh hydra/scripts/test.sh`; `sh argus/scripts/test.sh`. Run `blood pkg fetch` once per checkout, and one `blood` command at a time |
+| Test the Blood CLIs and `clikit` | `sh clikit/scripts/test.sh`; `sh atlas/scripts/test.sh` (builds `atlas/.build/atlas`, then `blood test atlas`; `-k export:` for one area); `sh sisyphus/scripts/test.sh`; `sh hydra/scripts/test.sh`; `sh argus/scripts/test.sh`; `sh ariadne/scripts/test.sh`. Run `blood pkg fetch` once per checkout, and one `blood` command at a time |
 | Lint workflows | `actionlint` |
 | Clean and reinstall | `bun clean` |
 | Run or debug a CLI from source | `bun argus <command>`, `bun argus:dbg <command>` (also `ari`) |
@@ -56,13 +56,14 @@ atlas/       @r5n/atlas     published: profile-based env composition, one native
 sisyphus/    @r5n/sisyphus  published: monorepo versioning and releases via "stones", one native Blood binary per platform (bins: sis, sisyphus)
 hydra/       @r5n/hydra     published: self-hosted GitHub Actions runner fleet manager, one native Blood binary per platform
 argus/       the Blood port of @r5n/argus, unpublished until it replaces packages/argus
+ariadne/     the Blood port of @r5n/ariadne, unpublished until it replaces packages/ariadne
 clikit/      Blood library: the CLI shell every Blood CLI shares; workspace.blood lists the members (docs/blood-layout.md)
 tools/       @r5n/tools     private: bunPackageBuilder, publish scripts, packaging of the Blood CLIs, shared tsconfig/biome, CI composite actions (Bun setup, Blood install)
 ```
 
 - Every CLI under `packages/` has the scripts `dev`, `build`, `package:prepare`, `package:dryRun` and `package:publish`. The last three run `tools/scripts/*` inside the package or through `bun --filter <name> <script>`.
 - Type checking needs no package script: `bun check` uses the package's `tsconfig.json`, and at the root every project in the root `references`, so add a new workspace there. Never name a script `check`; it shadows Bun's built-in.
-- Tests live in `packages/<name>/tests/`, except the Blood members (`atlas/src/**/*_tests.blood`, and the same in `clikit/`, `sisyphus/`, `hydra/` and `argus/`) and tools (beside the scripts). The `.gitmodules` entry is historical and inert.
+- Tests live in `packages/<name>/tests/`, except the Blood members (`atlas/src/**/*_tests.blood`, and the same in `clikit/`, `sisyphus/`, `hydra/`, `argus/` and `ariadne/`) and tools (beside the scripts). The `.gitmodules` entry is historical and inert.
 
 ## Versions and Pins
 

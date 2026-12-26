@@ -1,0 +1,68 @@
+namespace ariadne
+
+/// The usage line of a program without commands, and that of the TypeScript program.
+priv const OWN_USAGE: str = "ari [options]"
+priv const THEIR_USAGE: str = "ari [command] [options]"
+priv const VERSION_CALLS: [str; 4] = ["--version", "-v", "--version --json", "-j -v"]
+
+test "cli: ari prints its version exactly as the TypeScript program does" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-cli")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let r = recording("cli-version")?
+        for call in VERSION_CALLS {
+            let words = call.split(" ")
+            let expected = answer(mut r, call, t.path(), "cli", words)?
+            assert_same(call, expected, ari_transcript(words, t.path())?)
+        }
+        close_recording(r)?
+    }
+}
+
+/// The lines of `text` that are not empty, without the blanks that line up a column of options.
+priv fn filled_lines(text: str) -> Vec<str> {
+    let out: Vec<str> = []
+    for line in text.split("\n") {
+        let words = line.trim().split(" ").filter { word => !word.is_empty() }
+        if !words.is_empty() { out.push(std.text.join(words, " ")) }
+    }
+    out
+}
+
+test "cli: every line of the help is one of the TypeScript help, in its order" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-cli")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let r = recording("cli-help")?
+        for call in ["--help", "--help --json"] {
+            let words = call.split(" ")
+            let theirs = filled_lines(answer(mut r, call, t.path(), "cli", words)?)
+            let at: u64 = 0
+            for line in filled_lines(ari_transcript(words, t.path())?) {
+                let wanted: str = if line == OWN_USAGE { THEIR_USAGE } else { line.clone() }
+                while at < theirs.len() && theirs[at] != wanted && theirs[at] != "$wanted," { at += 1 }
+                if at == theirs.len() { std.sys.Stdio.eprintln("TypeScript has no `$line` there") }
+                assert at < theirs.len()
+                at += 1
+            }
+        }
+        close_recording(r)?
+    }
+}
+
+test "cli: a command is refused with exit 1 and never answered as if it were done" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-cli")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let text = ari_transcript(["verify"], t.path())?
+        assert text.starts_with("exit 1\n--- stderr\nerror: This build of ari cannot answer \"verify\"")
+        let document = ari_transcript(["verify", "--version", "--json"], t.path())?
+        assert document.starts_with("exit 1\n{\n  \"error\": {\n    \"_tag\": \"Exit\",")
+    }
+}
+
+test "cli: the program and its manifest name the same version" {
+    provide { std.sys.Host } {
+        assert std.sys.Fs.read_text("${package_root()?}/package.blood")?.contains("version: \"$VERSION\"")
+    }
+}

@@ -1,0 +1,31 @@
+namespace ariadne
+
+/// Runs Ariadne on the command-line words `args` and returns the exit code.
+priv fn exec(args: [str]) -> u8 needs { std.sys.Stdio } {
+    match try route(args) {
+        .Ok(code) => code,
+        .Err(f) => clikit.report_fault(f, asks(args, "--json", "-j")),
+    }
+}
+
+/// Whether `args` hold an option in its long or its short form.
+priv fn asks(args: [str], long: str, short: str) -> bool {
+    args.any(|a| a == long || a == short)
+}
+
+/// Answers for the program itself, and refuses every command, because this build has none.
+priv fn route(args: [str]) -> u8 needs { std.sys.Stdio } fails { clikit.Fault } {
+    let json = asks(args, "--json", "-j")
+    let help = asks(args, "--help", "-h")
+    let version = asks(args, "--version", "-v")
+    for a in args {
+        if !asks(["--json", "-j", "--help", "-h", "--version", "-v"], a, a) { fail unported(a) }
+    }
+    if version && !help { return clikit.write_stdout(if json { clikit.pretty(version_document()) } else { "$NAME $VERSION\n" }) }
+    clikit.write_stdout(if json { clikit.pretty(root_document()) } else { root_help() })
+}
+
+/// The refusal of `word`, which the TypeScript Ariadne may well understand.
+priv fn unported(word: str) -> clikit.Fault {
+    clikit.fault("Exit", "This build of $PROGRAM cannot answer \"$word\": it has only --help and --version", "Use the released Ariadne; the port to Blood is not finished.")
+}

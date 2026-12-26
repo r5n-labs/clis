@@ -1,0 +1,11 @@
+Package {
+    name: "ariadne"
+    version: "0.17.1"
+    entry: "ariadne.main"
+    src: "src"
+    ffi: Ffi {}
+    deps: [
+        Dep { name: "clikit", source: .Path { path: "../clikit" }, allow_ffi: true }
+        Dep { name: "regex", source: .Blood }
+    ]
+}

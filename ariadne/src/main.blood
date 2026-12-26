@@ -1,0 +1,6 @@
+namespace ariadne
+
+/// The executable: Ariadne on the machine's own terminal.
+pub fn main() -> u8 needs { std.sys.Env, std.sys.Stdio } {
+    exec(std.os.args())
+}

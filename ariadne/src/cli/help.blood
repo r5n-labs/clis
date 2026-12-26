@@ -1,0 +1,47 @@
+namespace ariadne
+
+/// The help page of Ariadne. It names no command, because this build has none.
+priv fn root_help() -> str {
+    let info = ari_info()
+    let options: Vec<(str, str)> = []
+    for o in info.globals {
+        options.push(("${o.short}, ${o.flag}", o.description.clone()))
+    }
+    let shown = std.text.join(clikit.columns(options), "\n")
+    "$NAME v$VERSION\n$DESCRIPTION\n\nUsage:\n  $PROGRAM [options]\n\nOptions:\n$shown\n\n${clikit.exit_codes_text(info)}\n"
+}
+
+/// `ari --help --json`, as far as this build goes.
+priv fn root_document() -> std.json.Value {
+    let info = ari_info()
+    let options = std.buf.new<std.json.Value>()
+    for o in info.globals {
+        let option = std.json.object()
+        option.push("name", clikit.str_json(o.flag[2..].clone()))
+        option.push("flag", clikit.str_json(o.flag))
+        option.push("alias", clikit.str_json(o.short))
+        option.push("type", clikit.str_json("boolean"))
+        option.push("description", clikit.str_json(o.description))
+        options.push(option.finish())
+    }
+    let doc = named_document()
+    doc.push("description", clikit.str_json(DESCRIPTION))
+    doc.push("exitCodes", clikit.exit_codes_json(info))
+    doc.push("options", .List { items: move options })
+    doc.finish()
+}
+
+/// The version as `--version --json` gives it.
+priv fn version_document() -> std.json.Value {
+    let doc = named_document()
+    doc.finish()
+}
+
+/// The members that every document of the program itself starts with.
+priv fn named_document() -> std.json.ObjectBuilder {
+    let doc = std.json.object()
+    doc.push("name", clikit.str_json(NAME))
+    doc.push("bin", clikit.str_json(PROGRAM))
+    doc.push("version", clikit.str_json(VERSION))
+    doc
+}
