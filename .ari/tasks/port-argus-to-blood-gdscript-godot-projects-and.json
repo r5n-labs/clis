@@ -3,7 +3,152 @@
   "attempts": 0,
   "base": "0c382752860de2d9086ffc5fdad5c1240f7da9e5",
   "contractHash": "a79515af84ebf4a9183d10483fc2baf8b87a5b10c9655c958b9880297d5f20ec",
-  "evidence": [],
+  "evidence": [
+    {
+      "at": "2026-12-26T14:09:15.000Z",
+      "gates": [
+        {
+          "checks": [],
+          "details": [],
+          "gate": "criteria",
+          "ok": true,
+          "summary": "9 criteria bound to existing checks"
+        },
+        {
+          "checks": [
+            {
+              "command": "~/.blood/bin/blood check && ~/.blood/bin/blood lint",
+              "durationMs": 64,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "blood",
+              "ok": true,
+              "outputSha256": "cf5f7af56b1518784fd558f2590a5116bb10ba155c477f5245eb4365abc6b95b",
+              "outputTail": "ok: check\nok: 0 lint findings",
+              "timedOut": false
+            },
+            {
+              "command": "sh argus/scripts/test.sh -k gdscript:",
+              "durationMs": 13188,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "gdscript",
+              "ok": true,
+              "outputSha256": "b0ba57419cf43b749ff68d0ab331613f149c9378a79c0af596929aaa8c99c2d9",
+              "outputTail": "ok: built argus.main -> .build/argus\nok: built argus.lock_racer.main -> .build/lock-racer\nok listed=0 picked=6 executed=6 passed=6 failed=0 skipped=0 refused=0",
+              "timedOut": false
+            },
+            {
+              "command": "sh argus/scripts/test.sh -k godot:",
+              "durationMs": 3982,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "godot",
+              "ok": true,
+              "outputSha256": "5e4b254f86173c0d8e05e648186392bb36cc8696d905e0fe161c8e221254ba97",
+              "outputTail": "ok: built argus.main -> .build/argus\nok: built argus.lock_racer.main -> .build/lock-racer\nok listed=0 picked=1 executed=1 passed=1 failed=0 skipped=0 refused=0",
+              "timedOut": false
+            },
+            {
+              "command": "sh argus/scripts/test.sh -k translation:",
+              "durationMs": 3724,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "translation",
+              "ok": true,
+              "outputSha256": "5e4b254f86173c0d8e05e648186392bb36cc8696d905e0fe161c8e221254ba97",
+              "outputTail": "ok: built argus.main -> .build/argus\nok: built argus.lock_racer.main -> .build/lock-racer\nok listed=0 picked=1 executed=1 passed=1 failed=0 skipped=0 refused=0",
+              "timedOut": false
+            },
+            {
+              "command": "for name in script-files script-selections godot-projects translation-evidence; do test -s argus/fixtures/typescript/$name.txt || exit 1; done; ! grep -rn 'packages/argus' argus/src --include=*_tests.blood",
+              "durationMs": 15,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "recordings",
+              "ok": true,
+              "outputSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "outputTail": "",
+              "timedOut": false
+            },
+            {
+              "command": "sh argus/scripts/test.sh",
+              "durationMs": 56828,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "all",
+              "ok": true,
+              "outputSha256": "f63fefbdc5a54b87bca45880a51974409e75935becf18665109294d770853975",
+              "outputTail": "ok: built argus.main -> .build/argus\nok: built argus.lock_racer.main -> .build/lock-racer\nok listed=0 picked=91 executed=77 passed=91 failed=0 skipped=0 refused=0 cached=14",
+              "timedOut": false
+            },
+            {
+              "command": "grep -q '## GDScript' argus/AGENTS.md && grep -q '## GDScript' argus/docs/changes-from-ts.md",
+              "durationMs": 11,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "guides",
+              "ok": true,
+              "outputSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "outputTail": "",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "checks",
+          "ok": true,
+          "summary": "7 of 7 checks passed"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun run lint:size",
+              "durationMs": 173,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[0]",
+              "ok": true,
+              "outputSha256": "260f09bbb5b999cca3affb46195b3465587967595a51b49f62b181ebf29eecd2",
+              "outputTail": "$ bun tools/scripts/check-file-size.ts\nChecked 1236 tracked TypeScript files; none exceeds 1000 lines.",
+              "timedOut": false
+            },
+            {
+              "command": "bun biome check",
+              "durationMs": 630,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[1]",
+              "ok": true,
+              "outputSha256": "e08b1c5c1fe06c557f4968bcfac636b3cef4847328241e077fae2ebd2abe7f38",
+              "outputTail": "Checked 1352 files in 535ms. No fixes applied.",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "invariants",
+          "ok": true,
+          "summary": "2 of 2 invariants passed"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "35 changed files inside the scope"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "locked",
+          "ok": true,
+          "summary": "1689 locked files unchanged"
+        }
+      ],
+      "stage": "implement",
+      "testHashes": {},
+      "treeHash": "106057069ae7da79a5c1d1ea2426553493ce58da"
+    }
+  ],
   "gatesHash": "bccc826a58c1f285945f56c5fde19a0c37d564ad948a69e30145b61dbbf58918",
   "history": [
     {
@@ -26,10 +171,22 @@
       "detail": "0c382752860de2d9086ffc5fdad5c1240f7da9e5",
       "stage": null,
       "type": "started"
+    },
+    {
+      "at": "2026-12-26T14:09:15.000Z",
+      "by": null,
+      "detail": null,
+      "stage": "implement",
+      "type": "done"
     }
   ],
   "id": "port-argus-to-blood-gdscript-godot-projects-and",
-  "journalStats": null,
+  "journalStats": {
+    "check": 1,
+    "done": 1,
+    "failedAttempts": 0,
+    "foldedDigest": 118384189294269
+  },
   "knowledgeUsed": [],
   "lastFailure": null,
   "lockHashes": {
@@ -1727,5 +1884,5 @@
   "question": null,
   "stage": 0,
   "stageTestHashes": {},
-  "status": "active"
+  "status": "done"
 }
