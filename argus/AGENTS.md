@@ -23,19 +23,20 @@ Sources live under `src/`, in the folders of [docs/blood-layout.md](../docs/bloo
 | Path | Holds |
 |------|-------|
 | `main.blood`, `cli/` | the entry point, the version and the command line |
-| `domain/json/` | JSON as JavaScript has it: number and string spelling, member order, key comparison, compact and pretty text, building and reading members |
+| `domain/json/` | JSON as JavaScript has it: number and string spelling, member order, key comparison, compact and pretty text, building and reading members, the size of a text as JSON (`analysis/json-bytes.ts`) |
 | `domain/config/` | the configuration (`config/types.ts`), questions, validation in the TypeScript order (`config/validation.ts`), review models (`providers/models.ts`), presets and the bundled questions with their upgrades and review queues (`presets/`); `preset_texts.blood` is generated from `packages/argus/src/presets/*.json` |
 | `domain/review/` | answers and evaluations (`schemas.ts`, `domain/evaluation.ts`), fingerprints (`storage/fingerprints.ts`), the types of a review plan (`domain/review-plan.ts`) |
-| `domain/source/` | targets and parsed files (`domain/source-target.ts`), the evidence that languages and frameworks give (`analysis/contracts.ts`, `contexts/SupportingContext.ts`) |
+| `domain/source/` | targets and parsed files (`domain/source-target.ts`), the files of a project by path, the evidence that languages and frameworks give (`analysis/contracts.ts`, `contexts/SupportingContext.ts`) |
 | `domain/syntax/` | the syntax engine: trees and their navigation, groups of nodes, positions and syntax failures (`syntax/`) |
 | `domain/languages/literals.blood` | the methods whose strings hold a literal, for every language (`analysis/literal-index.ts`) |
 | `domain/languages/typescript/` | targets, symbols and expression labels of TypeScript and TSX files, and the references between them (`languages/typescript/`) |
 | `domain/frameworks/test_runners.blood` | the calls of bun:test, vitest and jest (`frameworks/test-runners/`) |
+| `domain/formats/` | files that are no programs (`formats/`): plain text, `gettext/` catalogues, `godot_resource/` for scenes, resources and `project.godot` |
 | `domain/files/` | glob patterns, what a configuration selects, the order of names, a file with its mode (`project-files.ts`) |
 | `domain/models/` | what a request to a decision model needs: endpoints and their keys (`providers/endpoint.ts`, the clients), the choice of a proxy, request bodies (`systemone/`), the shared schedule (`RequestScheduler.ts`), failures and retries (`retries.ts`), reading an answer |
 | `domain/reports/` | the report on a review plan, its ids and documents (`reports/report-data.ts`, `report-index.ts`), which answers are candidates and their queues (`selection.ts`, `candidates.ts`, `queues.ts`), evidence that contexts share (`SharedEvidence.ts`), a report read from a snapshot (`schema.ts`), the handoff for agents (`ReviewCatalogue.ts`, `llm.ts`), the texts that `run` and `report create` print (`terminal.ts`, `snapshot-summary.ts`), the page of the HTML viewer (`html.ts`) and its generated bundle |
 | `domain/verification/` | verdicts, submissions and the verdict template (`verification/schema.ts`, `submission.ts`, `template.ts`), the identity and the index of a snapshot (`snapshot-index.ts`) |
-| `domain/text.blood`, `domain/iso_time.blood`, `domain/invalid.blood` | JavaScript white space, ISO times, the failure of a value that breaks a rule |
+| `domain/text.blood`, `domain/code_units.blood`, `domain/iso_time.blood`, `domain/invalid.blood` | JavaScript white space, text put together from UTF-16 code units, ISO times, the failure of a value that breaks a rule |
 | `services/config/` | finding and loading the configuration (`config/loader.ts`), the editor (`ConfigEditor.ts`) |
 | `services/state/` | atomic state files, the evaluation cache, its journals, `run.lock` (all `EvaluationStore.ts`), run reports (`RunReports.ts`) |
 | `services/project/` | the walk of a project, reading and hashing one file (`project-files.ts`), the selected sources (`ProjectScanner.ts`) |
@@ -103,6 +104,23 @@ This API is what the TypeScript and GDScript extractors are written against. It 
 - `fixtures/typescript-projects.txt` holds the samples: a line `=== <title>` for each project and `--- <path>` for each file. `scripts/reference-typescript.ts` parses them with TypeScript, `shown_tests.blood` writes the same text from Blood. Add a sample for every rule you change and record again.
 - Whoever changes the extraction compares real files too: `ARGUS_TYPESCRIPT_CORPUS=<list> sh argus/scripts/record.sh "$PWD" -k typescript:`, where each line of the list is an absolute path. `ARGUS_TYPESCRIPT_SHOW=<directory>` keeps what Blood gave for each file. Whoever changes the references compares a whole project with `ARGUS_TYPESCRIPT_PROJECT=<root>` beside it, a list of paths below that root and `-k ts-references:`; `ARGUS_TYPESCRIPT_TARGETS=<count>` says above how many targets each takes one set of options in turn. Never copy a file of another project into the samples.
 
+## Formats
+
+Each format has one function that reads a file into a `SourceFile` or fails `SyntaxNotUnderstood`. An index over the files of a project holds places in `SourceFiles`, never copies, and is built once.
+
+| For | Call |
+|-----|------|
+| A file that no language claims, or a base file that does not parse | `plain_text_file(path, move source)`, which cannot fail |
+| `*.po` | `parse_catalogue_file(path, move source)`: a target for each message that a catalogue translates |
+| `*.tscn`, `*.tres` | `parse_resource_file(path, move source)`: the `SourceFile` with one target, and its sections; `parse_resource` reads the sections of `project.godot` |
+| Every resource of a project | `resource_index(files, move sections, included)`, where `sections` holds the sections by path and `included` says which files the configuration includes; only these show how a literal is used |
+| References of a resource | `select_resource(index, files, target, options)` |
+| Uses of a literal in resources | `resource_usages(index, literal)`, then `resource_usage(index, files, place, literal, declarations)` for each one that is shown; `declarations` gives what the script at a path declares |
+
+- `gettext/` follows gettext-parser 10.0.4 with and without `validation`, its messages and line numbers included. A text that is already decoded has no character set, so the one that a header names plays no part, as in the TypeScript Argus.
+- The spans of a section point into `file.source`; take their text with `span_text`.
+- Strings are decoded through `UnitText` in `code_units.blood`: two escapes can spell one character.
+
 ## Project files and git
 
 A review reads the project once, and everything later works on what was read. The order of the calls is the order of `ProjectScanner.scan` and `collectChanges`:
@@ -158,11 +176,11 @@ Expected documents, messages, hints and files come from the TypeScript Argus, ne
 - `scripts/test.sh` reads the answers from `fixtures/typescript/<name>.txt`, so the tests need neither Bun nor `packages/argus`.
 - `scripts/record.sh <checkout>` lets the TypeScript code in `<checkout>` answer, asserts that Blood agrees, and then writes the answers. Read the diff of the fixtures before you commit it.
 - A query runs with a temporary directory as its working directory and home, and with no other variables than `HOME`, `PATH`, `TMPDIR` and two that keep git from settings and repositories outside that directory; `scripts/reference-network.ts` makes every `fetch` fail. Never add a query that calls a model. `model-proxies` alone starts a second Bun that may `fetch`, from addresses of this machine only.
-- `scripts/reference-config.ts`, `scripts/reference-state.ts`, `scripts/reference-syntax.ts`, `scripts/reference-typescript.ts`, `scripts/reference-project.ts`, `scripts/reference-models.ts` and `scripts/reference-reports.ts` hold the queries by area; `scripts/reference-kit.ts` holds what they share.
+- `scripts/reference-config.ts`, `scripts/reference-state.ts`, `scripts/reference-syntax.ts`, `scripts/reference-typescript.ts`, `scripts/reference-formats.ts`, `scripts/reference-project.ts`, `scripts/reference-models.ts` and `scripts/reference-reports.ts` hold the queries by area; `scripts/reference-kit.ts` holds what they share.
 
 ## Tests
 
-- Name every test with its area prefix, because the ari checks select areas with `-k`: `config:` for configuration, validation, models and presets, `state:` for JSON spelling, fingerprints, answers, state files, the cache, the lock and run reports, `syntax:` for trees, positions and syntax failures, `typescript:` for what a TypeScript file holds, `ts-references:` for what its names mean in a project, `literals:` for the methods that write a literal, `project:` for globs, the walk and reading files, `git:` for snapshots, base files and changes, `verification:` for verdicts and captured files, `models:` for the calls to decision models, `report:` for reports, candidates, shared evidence and the printed texts, `handoff:` for the parts that agents get, `viewer:` for the HTML page, `snapshot:` for saved reviews, templates and imports.
+- Name every test with its area prefix, because the ari checks select areas with `-k`: `config:` for configuration, validation, models and presets, `state:` for JSON spelling, fingerprints, answers, state files, the cache, the lock and run reports, `syntax:` for trees, positions and syntax failures, `typescript:` for what a TypeScript file holds, `ts-references:` for what its names mean in a project, `literals:` for the methods that write a literal, `source:` for the files of a project by path, `gettext:` and `resource:` for the formats, `project:` for globs, the walk and reading files, `git:` for snapshots, base files and changes, `verification:` for verdicts and captured files, `models:` for the calls to decision models, `report:` for reports, candidates, shared evidence and the printed texts, `handoff:` for the parts that agents get, `viewer:` for the HTML page, `snapshot:` for saved reviews, templates and imports.
 - A test that needs a repository runs git under `provide { Child.Fixed(git_test_vars(home)) }`: no settings of the machine, and a fixed author and time, so a commit has the same id in every run. `stand_in_git` puts a script in the place of git.
 - Test services in a `std.r#test.TempDir` under `std.sys.Host`. Never read the real home directory, network or user configuration.
 - To act between two steps of a protocol, or to make a write fail, wrap a std service in a test layer (`Meanwhile`, `Untouched`, `FullDisk`, `LateLink`) instead of adding a seam to the source.

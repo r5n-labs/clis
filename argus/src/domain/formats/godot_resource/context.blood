@@ -1,0 +1,110 @@
+namespace argus
+
+priv const RESOURCE_SOURCE_BYTES: u64 = 65000
+priv const SCENE_EXTENSION: str = ".tscn"
+priv const LOCAL_RESOURCE_SCOPE: str = "Godot resource contract review: the complete resource only. Files it names through res:// paths are deliberately omitted at this context depth, so their absence is an extraction limit, not evidence about their contents."
+priv const RESOURCE_SCOPE: str = "Godot resource references: the complete resource plus each res:// file it names, attached whole while it fits the context allowance. A scene that does not fit is narrowed to its wiring (ext_resource, node and connection records); anything still too large, and anything outside the reviewed project, is listed as omitted. Scripts and resources loaded at runtime from computed paths are not resolved."
+
+/// What the resources of a project hold: the sections of the file at each place, none for one of
+/// another kind, and the places of the resources that write a literal. Build it once for a project.
+priv struct ResourceIndex {
+    sections: Vec<Vec<ResourceSection>>
+    literals: Map<str, Vec<u64>>
+}
+
+/// What a use of a literal in a resource shows: the source of the sections around it, each of their
+/// strings once, and the declarations of the scripts that they name.
+priv struct ResourceUsage {
+    source: str
+    strings: Vec<str>
+    related: Vec<(str, str)>
+}
+
+/// The index over the resources of `files`, whose `sections` are given by path. `included` says
+/// which files give targets of their own; another one is evidence only.
+priv fn resource_index(files: SourceFiles, move sections: Map<str, Vec<ResourceSection>>, included: |SourceFile| -> bool) -> ResourceIndex {
+    let index = ResourceIndex { sections: [], literals: Map.new() }
+    for place in 0..files.files.len() {
+        index.sections.push(sections.take_or_default(files.files[place].path))
+        if files.files[place].adapter_id != RESOURCE_ADAPTER_ID || !included(files.files[place]) { continue }
+        let seen: Set<str> = Set.new()
+        for section in index.sections[place] {
+            for s in section.strings {
+                if seen.insert(s.clone()) { index.literals.push_entry(s.clone(), place) }
+            }
+        }
+    }
+    index
+}
+
+/// The resource `target` with the files that it names, `select` in GodotResourceContext.ts.
+priv fn select_resource(index: ResourceIndex, files: SourceFiles, target: SourceTarget, options: ReferenceOptions) -> ReferenceSelection {
+    if options.depth == .Some(0) { return ReferenceSelection { source: target.source.clone(), scope: .Some(LOCAL_RESOURCE_SCOPE) } }
+    let related: Vec<(str, str)> = []
+    let seen: Set<str> = Set.new()
+    let notes: Vec<str> = []
+    let own = json_bytes(target.source)
+    let allowance: u64 = options.source_bytes ?? RESOURCE_SOURCE_BYTES
+    let remaining: u64 = if allowance > own { allowance - own } else { 0 }
+    for reference in target.references {
+        let .Some(path) = project_path(reference) else { continue }
+        let .Some(place) = file_place(files, path) else {
+            notes.push("Not in the reviewed project: $reference")
+            continue
+        }
+        if path == target.path || seen.contains(path) { continue }
+        let whole = json_bytes(files.files[place].source)
+        if whole <= remaining {
+            remaining -= whole
+            related.push((path.clone(), files.files[place].source.clone()))
+            seen.insert(path.clone())
+            continue
+        }
+        let wiring = narrowed_scene(files.files[place], index.sections[place])
+        let bytes = json_bytes(wiring)
+        if wiring.is_empty() || bytes > remaining {
+            notes.push("Omitted by context allowance: $path")
+            continue
+        }
+        remaining -= bytes
+        notes.push("Narrowed to scene wiring by context allowance: $path")
+        related.push((path.clone(), move wiring))
+        seen.insert(path.clone())
+    }
+    ReferenceSelection {
+        source: target.source.clone(),
+        related,
+        unresolved: if notes.is_empty() { .None } else { .Some([Unresolved { path: target.path.clone(), expressions: notes }]) },
+        scope: .Some(RESOURCE_SCOPE),
+    }
+}
+
+/// What stands for the scene `file` when the whole of it is too much, `""` for any other file.
+priv fn narrowed_scene(file: SourceFile, sections: [ResourceSection]) -> str {
+    if file.adapter_id != RESOURCE_ADAPTER_ID || !file.path.ends_with(SCENE_EXTENSION) { return "" }
+    "Scene wiring only; sub-resource definitions and node properties outside the wiring records are omitted:\n${scene_wiring(file.source, sections)}"
+}
+
+/// The places of the resources that write `literal`, in the order of the project.
+priv fn resource_usages(index: ResourceIndex, literal: str) -> Vec<u64> {
+    index.literals.lookup(literal) ?? []
+}
+
+/// What the use of `literal` in the resource at `place` shows. `declarations` gives what the script at a
+/// path declares, if there is one.
+priv fn resource_usage(index: ResourceIndex, files: SourceFiles, place: u64, literal: str, declarations: |str| -> Option<str>) -> ResourceUsage {
+    let sections = index.sections[place][0..]
+    let source: view str = files.files[place].source
+    let sources: Vec<str> = []
+    let strings: Set<str> = Set.new()
+    let related: Vec<(str, str)> = []
+    for i in resource_evidence(sections, literal) {
+        sources.push("${span_text(source, sections[i].header)}\n${span_text(source, sections[i].body)}")
+        for s in sections[i].strings { strings.insert(s.clone()) }
+        if sections[i].kind != "ext_resource" || section_attribute(sections[i], "type") != .Some("Script") { continue }
+        let .Some(path) = project_path(section_attribute(sections[i], "path") ?? "") else { continue }
+        let schema: str = declarations(path) ?? ""
+        if !schema.is_empty() { related.push((move path, move schema)) }
+    }
+    ResourceUsage { source: std.text.join(sources, "\n\n"), strings: strings.items(), related }
+}

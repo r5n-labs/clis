@@ -1,4 +1,5 @@
 import { configQueries } from "./reference-config";
+import { formatQueries } from "./reference-formats";
 import { type Query, query } from "./reference-kit";
 import { modelQueries } from "./reference-models";
 import { projectQueries } from "./reference-project";
@@ -9,6 +10,7 @@ import { typescriptQueries } from "./reference-typescript";
 
 const queries: Record<string, Query> = {
   ...configQueries,
+  ...formatQueries,
   ...modelQueries,
   ...projectQueries,
   ...reportQueries,

@@ -1,0 +1,213 @@
+namespace argus
+
+priv const RESOURCE_PROJECT_THROWS: u64 = 12
+
+/// A project of resources and other files as `ResourceCase` in scripts/reference-formats.ts takes it.
+/// The files `context` give evidence only, and `declarations` stand for what scripts declare.
+priv struct ResourceProject {
+    sources: Vec<(str, str)>
+    context: Vec<str> = []
+    declarations: Vec<(str, str)> = []
+    options: Vec<ReferenceOptions>
+    literals: Vec<str> = []
+}
+
+priv fn optional_count(n: Option<u64>) -> std.json.Value {
+    if n is .Some(count) { count_json(count) } else { .Null }
+}
+
+/// `options` as `Options` in scripts/reference-formats.ts.
+priv fn options_json(options: [ReferenceOptions]) -> std.json.Value {
+    let out: Vec<std.json.Value> = []
+    for o in options { out.push(list_json([optional_count(o.depth), .Bool { value: o.fixtures }, optional_count(o.source_bytes)])) }
+    list_json(out)
+}
+
+priv fn resource_project_json(p: ResourceProject) -> std.json.Value {
+    object_of([
+        ("sources", pairs_text(p.sources)),
+        ("context", texts_json(p.context)),
+        ("declarations", pairs_text(p.declarations)),
+        ("options", options_json(p.options)),
+        ("literals", texts_json(p.literals)),
+    ])
+}
+
+/// `s` as `selectionFields` in scripts/reference-formats.ts writes it.
+priv fn selection_json(s: ReferenceSelection) -> std.json.Value {
+    let unresolved: std.json.Value = .Null
+    if s.unresolved is .Some(entries) {
+        let out: Vec<std.json.Value> = []
+        for entry in entries { out.push(list_json([clikit.str_json(entry.path), texts_json(entry.expressions)])) }
+        unresolved = list_json(out)
+    }
+    let scope: std.json.Value = if s.scope is .Some(text) { clikit.str_json(text) } else { .Null }
+    list_json([clikit.str_json(s.source), pairs_text(s.related), unresolved, scope])
+}
+
+/// The files of `p`, those that are no resource as plain text, and the index over them.
+priv fn resource_project(p: ResourceProject) -> (SourceFiles, ResourceIndex) needs { NativeTrees } fails { clikit.Fault } {
+    let files: Vec<SourceFile> = []
+    let sections: Map<str, Vec<ResourceSection>> = Map.new()
+    for source in p.sources {
+        if !source.0.ends_with(".tscn") && !source.0.ends_with(".tres") {
+            files.push(plain_text_file(source.0, source.1.clone()))
+            continue
+        }
+        let ResourceFile { file, sections: own } = parse_resource_file(source.0, source.1.clone())?
+        files.push(file)
+        sections.insert(source.0.clone(), own)
+    }
+    let all = source_files(files)
+    let index = resource_index(all, move sections) { f => !has_text(p.context, f.path) }
+    (all, index)
+}
+
+/// Every selection and every usage in `p`, a line each.
+priv fn resource_project_lines(p: ResourceProject) -> Vec<str> needs { NativeTrees } fails { clikit.Fault } {
+    let (files, index) = resource_project(p)?
+    let lines: Vec<str> = []
+    for file in files.files {
+        for target in file.targets {
+            for o in p.options { lines.push(compact_json(selection_json(select_resource(index, files, target, o)))) }
+        }
+    }
+    for literal in p.literals {
+        let usages: Vec<std.json.Value> = []
+        for place in resource_usages(index, literal) {
+            let usage = resource_usage(index, files, place, literal) { path =>
+                let found = p.declarations.find_index { pair => pair.0 == path }
+                if found is .Some(i) { .Some(p.declarations[i].1.clone()) } else { .None }
+            }
+            usages.push(list_json([clikit.str_json(files.files[place].targets[0].id), clikit.str_json(usage.source), texts_json(usage.strings), pairs_text(usage.related)]))
+        }
+        lines.push(compact_json(list_json(usages)))
+    }
+    lines
+}
+
+priv fn every_depth(bytes: [Option<u64>]) -> Vec<ReferenceOptions> {
+    let out: Vec<ReferenceOptions> = []
+    for source_bytes in bytes {
+        for depth in [Option<u64>.None, .Some(0), .Some(1), .Some(2)] { out.push(ReferenceOptions { depth, source_bytes }) }
+    }
+    out
+}
+
+/// Projects that were written to show one rule each, with what TypeScript's tests pin.
+priv fn written_resource_projects() -> Vec<ResourceProject> {
+    let long = repeated("x", 70000)
+    let plain = every_depth([.None])
+    [
+        ResourceProject {
+            sources: [
+                ("small.tres", "[gd_resource format=3]\n[resource]\nname = \"small\"\n"),
+                ("big.tres", "[gd_resource format=3]\n[resource]\ndata = \"$long\"\n"),
+                ("scene.tscn", "[gd_scene format=3]\n[ext_resource path=\"res://big.tres\" type=\"Resource\" id=\"1\"]\n[ext_resource path=\"res://small.tres\" type=\"Resource\" id=\"2\"]\n[ext_resource path=\"res://addons/excluded.tres\" type=\"Resource\" id=\"3\"]\n[node name=\"Root\" type=\"Node\"]\n"),
+            ],
+            options: [ReferenceOptions { depth: .Some(1) }],
+            literals: ["small", "1"],
+        },
+        ResourceProject {
+            sources: [
+                ("hero.gd", "extends Node\n"),
+                ("big.tscn", "[gd_scene format=3]\n[ext_resource type=\"Script\" path=\"res://hero.gd\" id=\"1\"]\n[sub_resource type=\"ArrayMesh\" id=\"mesh\"]\ndata = \"$long\"\n[node name=\"Hero\" type=\"Node\"]\nscript = ExtResource(\"1\")\n[connection signal=\"ready\" from=\".\" to=\".\" method=\"start\"]\n"),
+                ("level.tscn", "[gd_scene format=3]\n[ext_resource type=\"PackedScene\" path=\"res://big.tscn\" id=\"1\"]\n[node name=\"Level\" type=\"Node\"]\n[node name=\"Hero\" parent=\".\" instance=ExtResource(\"1\")]\n"),
+            ],
+            options: [ReferenceOptions { depth: .Some(1) }],
+        },
+        ResourceProject {
+            sources: [("empty.gd", ""), ("menu.tscn", "[gd_scene format=3]\n[ext_resource type=\"Script\" path=\"res://empty.gd\" id=\"1\"]\n[node name=\"Menu\" type=\"Node\"]\nscript = ExtResource(\"1\")\n")],
+            options: every_depth([.None, .Some(0)]),
+            literals: ["1", "res://empty.gd"],
+        },
+        ResourceProject {
+            sources: [("data.tres", "[gd_resource format=3]\n[sub_resource type=\"Resource\" id=\"effect\"]\nname = \"ui.\\u0074itle\"\n[sub_resource type=\"Resource\" id=\"owner\"]\nchild = SubResource( \"effect\" )\n[sub_resource type=\"Resource\" id=\"grandparent\"]\nchild = SubResource(\"owner\")\n[resource]\n; text = \"ui.title\"\ntext = \"prefix ui.title suffix\"\n")],
+            options: plain.clone(),
+            literals: ["ui.title", "effect", "title", ""],
+        },
+        ResourceProject {
+            sources: [
+                ("root.gd", "extends Node\n"),
+                ("scene.tscn", "[gd_scene format=3]\n[ext_resource id=\"script\" path=\"res://root.gd\" type=\"Script\"]\n[ext_resource id=\"none\" path=\"res://none.gd\" type=\"Script\"]\n[ext_resource id=\"odd\" path=\"root.gd\" type=\"Script\"]\n[ext_resource id=\"scene\" path=\"res://root.gd\" type=\"PackedScene\"]\n[node name=\"Root\" type=\"Node\"]\nscript = ExtResource( ; a dependency\n \"script\" )\ntext = \"ui.title\"\nall = [ExtResource(\"none\"), ExtResource(\"odd\"), ExtResource(\"scene\")]\n"),
+            ],
+            declarations: [("root.gd", "extends Node\nfunc value():"), ("empty.gd", "")],
+            options: plain.clone(),
+            literals: ["ui.title"],
+        },
+        ResourceProject {
+            sources: [("ids.tres", "[gd_resource format=3]\n[sub_resource type=\"Resource\" id=\"\"]\ntext = \"ui.title\"\n[sub_resource type=\"Resource\" id=\"1\"]\ntext = \"ui.title\"\n[sub_resource type=\"Resource\" id=\"2\"]\nempty = SubResource(\"\")\n[sub_resource type=\"Resource\" id=\"3\"]\nother = ExtResource(\"1\")\n[sub_resource type=\"Resource\" id=\"4\"]\nsame = SubResource(\"1\")\n[sub_resource type=\"Script\" path=\"res://inner.gd\" id=\"5\"]\ntext = \"ui.title\"\n")],
+            declarations: [("inner.gd", "extends Node")],
+            options: plain.clone(),
+            literals: ["ui.title"],
+        },
+        ResourceProject {
+            sources: [
+                ("used.tres", "[resource]\nname = \"ui.title\"\nagain = \"ui.title\"\n"),
+                ("context.tres", "[resource]\nname = \"ui.title\"\nself = \"res://context.tres\"\n"),
+                ("last.tres", "[resource]\nother = {\"ui.title\": \"res://used.tres\"}\n"),
+            ],
+            context: ["context.tres"],
+            options: plain,
+            literals: ["ui.title"],
+        },
+    ]
+}
+
+/// A scene that names a resource, a scene that fits only as its wiring, and another resource, with
+/// allowances at which each of them just fits, or just does not.
+priv fn tight_resource_project() -> ResourceProject {
+    let long = repeated("x", 400)
+    let main = "[gd_scene format=3]\n[ext_resource path=\"res://a.tres\" type=\"Resource\" id=\"1\"]\n[ext_resource path=\"res://b.tscn\" type=\"PackedScene\" id=\"2\"]\n[ext_resource path=\"res://c.tres\" type=\"Resource\" id=\"3\"]\n"
+    let first = "[resource]\nname = \"first\"\n"
+    let wiring = "[gd_scene format=3]\n\n[node name=\"B\" type=\"Node\"]"
+    let last = "[resource]\nname = \"last\"\n"
+    let note = "Scene wiring only; sub-resource definitions and node properties outside the wiring records are omitted:\n"
+    let options: Vec<ReferenceOptions> = []
+    let sum = json_bytes(main)
+    for part in [first.clone(), "$note$wiring", last.clone()] {
+        sum += json_bytes(part)
+        for bytes in [sum - 1, sum] { options.push(ReferenceOptions { source_bytes: .Some(bytes) }) }
+    }
+    ResourceProject {
+        sources: [("main.tscn", main), ("a.tres", first), ("b.tscn", "[gd_scene format=3]\n[sub_resource type=\"Theme\" id=\"1\"]\ndata = \"$long\"\n[node name=\"B\" type=\"Node\"]\n"), ("c.tres", last)],
+        options,
+    }
+}
+
+/// Projects of random resources that name each other, with allowances around the size of a file.
+priv fn thrown_resource_projects(count: u64) -> Vec<ResourceProject> {
+    let d = Dice { state: 777767777676767 }
+    let out: Vec<ResourceProject> = []
+    for _ in 0..count {
+        let sources: Vec<(str, str)> = [("c.gd", "extends Node\n"), ("d.txt", "zażółć \"🦊\"\n")]
+        for path in ["a.tscn", "b.tres", "e.tscn"] { sources.push((path.clone(), thrown_resource(mut d))) }
+        out.push(ResourceProject {
+            sources,
+            context: if roll(mut d, 3) == 0 { ["b.tres"] } else { [] },
+            declarations: [("c.gd", "extends Node")],
+            options: [ReferenceOptions { depth: .Some(1 + roll(mut d, 2)), source_bytes: .Some(200 + roll(mut d, 3000)) }, ReferenceOptions { source_bytes: .Some(200 + roll(mut d, 3000)) }],
+            literals: ["ui.title", "żółw 🦊", "", "1", "missing", "res://c.gd"],
+        })
+    }
+    out
+}
+
+test "resource: references are selected, and uses of a literal shown, as TypeScript does" {
+    provide { std.sys.Host, NativeTrees.Live, TreeSitter } {
+        let t = std.r#test.TempDir.with_prefix("argus-resources")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let r = recording("resource-selections")?
+        for group in [("written", written_resource_projects()), ("tight", [tight_resource_project()]), ("thrown", thrown_resource_projects(RESOURCE_PROJECT_THROWS))] {
+            let given: Vec<std.json.Value> = []
+            let lines: Vec<str> = []
+            for p in group.1 {
+                given.push(resource_project_json(p))
+                for line in resource_project_lines(p)? { lines.push(line.clone()) }
+            }
+            let file = input_file(t.path(), list_json(given))?
+            assert_same(group.0, answer(mut r, group.0, t.path(), "resource-projects", [file])?, std.text.join(lines, "\n"))
+        }
+        close_recording(r)?
+    }
+}
