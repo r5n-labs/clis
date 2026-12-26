@@ -56,6 +56,7 @@ The Blood Argus in `argus/` replaces `packages/argus` once it ships. It keeps th
 | Change | Reason |
 | --- | --- |
 | A source of more than 2 GiB fails `Cannot parse <path>`, with the cause `The source is longer than tree-sitter can address`. | tree-sitter counts bytes in 32 bits. The TypeScript Argus cannot hold such a file in a string and ends in a raw error of the runtime while it reads the file. |
+| `syntax not understood` can name another place in a file with a syntax error, usually one nearer to it. The same files are refused. | tree-sitter weighs the ways out of an error by the bytes they skip. The TypeScript Argus hands it UTF-16, in which every character of ASCII takes two; the same C sources give either place for either encoding. |
 
 ## TypeScript
 

@@ -263,10 +263,13 @@ export const typescriptQueries: Record<string, Query> = {
   "typescript-corpus": async () => {
     const read = await typescriptReader();
     const answers: string[] = [];
-    for (const path of readFileSync(inputs[0] ?? "", "utf8")
+    const paths = readFileSync(inputs[0] ?? "", "utf8")
       .trimEnd()
-      .split("\n"))
-      answers.push(`${path} ${digest(await parsedLines(read, path, readFileSync(path, "utf8")))}`);
+      .split("\n");
+    for (const path of paths) {
+      const lines = await parsedLines(read, path, readFileSync(path, "utf8"));
+      answers.push(`${path} ${lines.length === 1 ? "refused" : digest(lines)}`);
+    }
     return answers.join("\n");
   },
   "typescript-modules": async () => {

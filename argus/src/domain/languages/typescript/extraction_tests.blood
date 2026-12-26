@@ -40,7 +40,12 @@ test "typescript: while recording, the files of ARGUS_TYPESCRIPT_CORPUS give the
         let r = Recording { path: "", reference: std.sys.Env.var("ARGUS_REFERENCE") ?? "", entries: [] }
         if list.is_empty() || !is_live(r) { return }
         let shown: Vec<str> = []
-        for path in std.sys.Fs.read_text(list)?.trim_end().split("\n") { shown.push("$path ${lines_digest(typescript_lines(path, std.sys.Fs.read_text(path)?))}") }
+        let show: str = std.sys.Env.var("ARGUS_TYPESCRIPT_SHOW") ?? ""
+        for path in std.sys.Fs.read_text(list)?.trim_end().split("\n") {
+            let lines = typescript_lines(path, std.sys.Fs.read_text(path)?)
+            if !show.is_empty() { std.sys.write_text("$show/${shown.len()}.txt", std.text.join(lines, "\n"))? }
+            shown.push(if lines.len() == 1 { "$path refused" } else { "$path ${lines_digest(lines)}" })
+        }
         assert_same("files", answer(mut r, "files", t.path(), "typescript-corpus", [list])?, std.text.join(shown, "\n"))
     }
 }
