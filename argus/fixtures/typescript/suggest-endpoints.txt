@@ -243,3 +243,24 @@ Suggested:
   argus run --base HEAD            An earlier run was interrupted; run restores its saved answers and resumes; argus run needs TYPESAFE_API_KEY
   argus report create --base HEAD  Answers are cached but no snapshot exists
 
+? . {"TYPESAFE_API_URL":"ftp://user:hidden-password@example.invalid/v1"}
+[{"command":"argus run --dry-run --base HEAD","reason":"Fix or unset TYPESAFE_API_URL"},{"command":"argus run --base HEAD","reason":"An earlier run was interrupted; run restores its saved answers and resumes; argus run needs TYPESAFE_API_KEY"},{"command":"argus config set maxRequestBytes <n>","reason":"1 checks were blocked by the request limit; raise it or narrow contextFiles"}]
+Suggested:
+  argus run --dry-run --base HEAD       Fix or unset TYPESAFE_API_URL
+  argus run --base HEAD                 An earlier run was interrupted; run restores its saved answers and resumes; argus run needs TYPESAFE_API_KEY
+  argus config set maxRequestBytes <n>  1 checks were blocked by the request limit; raise it or narrow contextFiles
+
+? . {"TYPESAFE_API_URL":"ftp://user:hidden-password@example.invalid/v1"}
+[{"command":"argus run --dry-run --base HEAD","reason":"Fix or unset TYPESAFE_API_URL"},{"command":"argus run --base HEAD","reason":"An earlier run was interrupted; run restores its saved answers and resumes; argus run needs TYPESAFE_API_KEY"},{"command":"argus config set maxRequestBytes <n>","reason":"1 checks were blocked by the request limit; raise it or narrow contextFiles"}]
+Suggested:
+  argus run --dry-run --base HEAD       Fix or unset TYPESAFE_API_URL
+  argus run --base HEAD                 An earlier run was interrupted; run restores its saved answers and resumes; argus run needs TYPESAFE_API_KEY
+  argus config set maxRequestBytes <n>  1 checks were blocked by the request limit; raise it or narrow contextFiles
+
+? .
+[{"command":"argus run --base HEAD","reason":"An earlier run was interrupted; run restores its saved answers and resumes; argus run needs TYPESAFE_API_KEY"},{"command":"argus run --dry-run --base HEAD","reason":"Nothing evaluated yet; preview the requests; argus run needs TYPESAFE_API_KEY"},{"command":"argus config set maxRequestBytes <n>","reason":"1 checks were blocked by the request limit; raise it or narrow contextFiles"}]
+Suggested:
+  argus run --base HEAD                 An earlier run was interrupted; run restores its saved answers and resumes; argus run needs TYPESAFE_API_KEY
+  argus run --dry-run --base HEAD       Nothing evaluated yet; preview the requests; argus run needs TYPESAFE_API_KEY
+  argus config set maxRequestBytes <n>  1 checks were blocked by the request limit; raise it or narrow contextFiles
+

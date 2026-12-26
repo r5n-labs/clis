@@ -106,6 +106,8 @@ test "suggest: missing keys and an endpoint that cannot be used are named as in 
             ])
         }
         steps.append_cloned([makes_dir(".argus/cache/evaluations"), puts(".argus/cache/pending/a.json", "x"), suggests(), suggests_in(".", [("TYPESAFE_API_URL", bad.clone())]), removes(".argus/config.json"), runs(["init", "--preset", "all"]), suggests_in(".", [("TYPESAFE_API_URL", bad.clone())])])
+        let everything: Vec<ShellStep> = [reports_run("2026-01-03T00-00-00.000Z.json", "{\"pending\":5,\"blocked\":1}"), saves_latest(), indexes(["null"]), fills_template("confirmed", "It returns a constant."), suggests_in(".", [("TYPESAFE_API_URL", bad.clone())]), removes(".argus/cache/evaluations"), suggests_in(".", [("TYPESAFE_API_URL", bad.clone())]), suggests()]
+        steps.append_cloned(everything)
         assert_course("suggest-endpoints", steps, false)?
         let t = std.r#test.TempDir.with_prefix("argus-secrets")?
         defer std.r#test.TempDir.close_quiet(move t)
