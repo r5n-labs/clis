@@ -3,7 +3,154 @@
   "attempts": 0,
   "base": "99d16f3398731da091a9d45efd10e648c9415541",
   "contractHash": "b54d73c3a307bc468b0c77542b585c30ecb252bfeffa284b2e6714c6b61e5712",
-  "evidence": [],
+  "evidence": [
+    {
+      "at": "2026-12-26T16:57:03.773Z",
+      "gates": [
+        {
+          "checks": [],
+          "details": [],
+          "gate": "criteria",
+          "ok": true,
+          "summary": "5 criteria bound to existing checks"
+        },
+        {
+          "checks": [
+            {
+              "command": "sh argus/scripts/character-classes.sh",
+              "durationMs": 2464,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "classes",
+              "ok": true,
+              "outputSha256": "437979230a7657701eb6569119464af6664be748c4018ad3a8ebcc516b2752e8",
+              "outputTail": "Darwin arm64: 4 of 10 sources include <wctype.h>, all from native/include\nglibc x86_64: 4 of 10 sources include <wctype.h>, all from native/include\nglibc aarch64: 4 of 10 sources include <wctype.h>, all from native/include\nEvery code point has the classes of web-tree-sitter, in 1430 ranges",
+              "timedOut": false
+            },
+            {
+              "command": "sh argus/scripts/test.sh -k syntax:",
+              "durationMs": 4451,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "syntax",
+              "ok": true,
+              "outputSha256": "7bf6deeef68528d261a0cf9b0a7b259ca774c216fd08e9aa91f1bc653533f22c",
+              "outputTail": "ok: built argus.main -> .build/argus\nok: built argus.lock_racer.main -> .build/lock-racer\nok listed=0 picked=18 executed=16 passed=18 failed=0 skipped=0 refused=0 cached=2",
+              "timedOut": false
+            },
+            {
+              "command": "sh argus/scripts/test.sh",
+              "durationMs": 56693,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "tests",
+              "ok": true,
+              "outputSha256": "d5bde7877d236788660f2799ddfb22be1e22fc964b09f6c236447f31b88146ef",
+              "outputTail": "ok: built argus.main -> .build/argus\nok: built argus.lock_racer.main -> .build/lock-racer\nok listed=0 picked=167 executed=146 passed=167 failed=0 skipped=0 refused=0 cached=21",
+              "timedOut": false
+            },
+            {
+              "command": "sh argus/native/verify.sh",
+              "durationMs": 220,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "vendored",
+              "ok": true,
+              "outputSha256": "cd2efade830b092bff7a693291462ed4c83b7bc51583efdb5b61a5461defdd9a",
+              "outputTail": "63 files match SHA256SUMS",
+              "timedOut": false
+            },
+            {
+              "command": "grep -q 'Copyright © 2005-2020 Rich Felker, et al.' argus/THIRD_PARTY_NOTICES.md",
+              "durationMs": 9,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "notice",
+              "ok": true,
+              "outputSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "outputTail": "",
+              "timedOut": false
+            },
+            {
+              "command": "~/.blood/bin/blood check && ~/.blood/bin/blood lint",
+              "durationMs": 66,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "blood",
+              "ok": true,
+              "outputSha256": "cf5f7af56b1518784fd558f2590a5116bb10ba155c477f5245eb4365abc6b95b",
+              "outputTail": "ok: check\nok: 0 lint findings",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "checks",
+          "ok": true,
+          "summary": "6 of 6 checks passed"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun check",
+              "durationMs": 125,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[0]",
+              "ok": true,
+              "outputSha256": "ee51729869ec6445304cd4b5662a878ce87e97b6c5c44d9725d68df1e4614884",
+              "outputTail": "note: tsconfig.json has no files of its own. Checked the projects it references, like tsc -b.\n✓ No type errors in 1,191 files across 4 projects [117.55ms]",
+              "timedOut": false
+            },
+            {
+              "command": "bun biome check",
+              "durationMs": 424,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[1]",
+              "ok": true,
+              "outputSha256": "d8d73b30a1afb8f70bbb0a9dd63f2330042e53c694615256054731896b10d495",
+              "outputTail": "Checked 1243 files in 342ms. No fixes applied.",
+              "timedOut": false
+            },
+            {
+              "command": "bun run lint:size",
+              "durationMs": 106,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[2]",
+              "ok": true,
+              "outputSha256": "85c8e020a7be0d641027b3a96ebff6014c8a88a7ff27affb9efda6ce3dcc196d",
+              "outputTail": "$ bun tools/scripts/check-file-size.ts\nChecked 1116 tracked TypeScript files; none exceeds 1000 lines.",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "invariants",
+          "ok": true,
+          "summary": "3 of 3 invariants passed"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "15 changed files inside the scope"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "locked",
+          "ok": true,
+          "summary": "1876 locked files unchanged"
+        }
+      ],
+      "stage": "implement",
+      "testHashes": {
+        "argus/scripts/upgrade-test.ts": "18e2ecdb41d747a21fb500d83ef839bc154081dd6ef2fa65937a65018b178329"
+      },
+      "treeHash": "2868768672ab43d9894cef6de7e981d577cffba1"
+    }
+  ],
   "gatesHash": "bccc826a58c1f285945f56c5fde19a0c37d564ad948a69e30145b61dbbf58918",
   "history": [
     {
@@ -26,10 +173,25 @@
       "detail": "99d16f3398731da091a9d45efd10e648c9415541",
       "stage": null,
       "type": "started"
+    },
+    {
+      "at": "2026-12-26T16:57:03.773Z",
+      "by": null,
+      "detail": null,
+      "stage": "implement",
+      "type": "done"
     }
   ],
   "id": "give-the-native-grammars-the-character-classes-of",
-  "journalStats": null,
+  "journalStats": {
+    "check": 1,
+    "done": 1,
+    "edit": 2,
+    "failedAttempts": 0,
+    "foldedDigest": 160417394231181,
+    "shell": 44,
+    "tool": 5
+  },
   "knowledgeUsed": [],
   "lastFailure": null,
   "lockHashes": {
@@ -1910,11 +2072,17 @@
     "tools/typescript/base.json": "a461f07c33e000b8dc4a0ddf9f58e7b1095b96908ae388aeb492f10a309c7c77",
     "tools/typescript/typings.d.ts": "08c39ae3250fe968859bbc2d7c9bc9c3147ff213909ed506bd569e75d9dd0c94"
   },
-  "notes": [],
+  "notes": [
+    {
+      "at": "2026-12-26T16:55:57.816Z",
+      "promoted": false,
+      "text": "Blood searches a package's include_dirs before the system's headers and hashes every header a C source includes, so a <wctype.h> of our own in include_dirs replaces libc's, and an edit of it recompiles the sources."
+    }
+  ],
   "question": null,
   "stage": 0,
   "stageTestHashes": {
     "argus/scripts/upgrade-test.ts": "18e2ecdb41d747a21fb500d83ef839bc154081dd6ef2fa65937a65018b178329"
   },
-  "status": "active"
+  "status": "done"
 }
