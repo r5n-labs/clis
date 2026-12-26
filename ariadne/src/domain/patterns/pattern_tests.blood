@@ -261,8 +261,14 @@ test "pattern: a template of replace means what it means in JavaScript" {
                 rows.push(["(((((((((((a)))))))))))", "g", text.clone(), template.clone()])
             }
         }
+        rows.push([r"\ude00", "", "x😀", ""])
+        rows.push([r"\ud83d", "", "😀x", ""])
+        rows.push([r"\ud83d", "", "😀😀", "\u{1F64F}$$&"])
         let lines: Vec<str> = []
-        for row in rows { lines.push(std.json.encode(js_replaced(js_pattern(row[0], row[1]), row[2], row[3])?)) }
+        for row in rows {
+            let p = js_pattern(row[0], row[1])
+            lines.push(std.json.encode(stopped_text(try js_replaced(p, row[2], row[3]))))
+        }
         let path = given_rows(t.path(), rows)?
         assert_same("templates", answer(mut r, "templates", t.path(), "pattern-templates", [path])?, std.text.join(lines, "\n"))
         close_recording(r)?
@@ -345,7 +351,7 @@ test "pattern: loops, references, lookbehinds and broken patterns are JavaScript
 }
 
 /// Patterns that JavaScript takes and the translation refuses, with a part of the reason.
-priv const REFUSED_PATTERNS: [(str, str, str); 37] = [
+priv const REFUSED_PATTERNS: [(str, str, str); 39] = [
     ("a", "iu", "the flags i and u"),
     ("a", "v", "the flag v"),
     ("(?:a*)*", "", "can match nothing"),
@@ -355,6 +361,7 @@ priv const REFUSED_PATTERNS: [(str, str, str); 37] = [
     ("(?:a??)?", "", "can match nothing"),
     ("(?=a)*", "", "a repeated lookahead"),
     ("(?<=(a))b", "", "a group inside a lookbehind"),
+    ("(?<=(?<=a)(b))c", "", "a group inside a lookbehind"),
     ("(?<=a+)b", "", "without a longest match"),
     ("(?<=a{1,300})b", "", "the engine refuses it"),
     ("(a)(?<=\\1)b", "", "without a longest match"),
@@ -362,6 +369,7 @@ priv const REFUSED_PATTERNS: [(str, str, str); 37] = [
     ("(a)\\1", "i", "under the flag i"),
     ("(?:(a)|b)\\1", "", "may not be set"),
     ("(a)?\\1", "", "may not be set"),
+    ("(?!(a))\\1", "", "may not be set"),
     ("\\1(a)", "", "may not be set"),
     ("(a\\1)", "", "may not be set"),
     ("\\k<n>(?<n>a)", "", "not open before it"),
@@ -448,6 +456,7 @@ test "pattern: half a character is found in a text of halves and nowhere else" {
     assert !js_test(js_pattern(halves, "u"), "\u{10D83D}")?
     assert !js_test(js_pattern(halves, "u"), "😀")?
     assert js_test(js_pattern(halves, ""), "😀")?
+    assert js_test(js_pattern(r"^\ud83d\ude00$", "u"), "😀")?
     assert !js_test(js_pattern(halves, ""), "\u{E000}")?
 }
 

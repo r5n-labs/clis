@@ -42,6 +42,50 @@ Run ari <command> --help for command details.
 Run ari help --all to also list 2 internal commands.
 --- stderr
 
+=== --version --help
+exit 0
+Ariadne v0.17.1
+Task contracts, CLI-evaluated gates and tiered memory for coding agents
+
+Usage:
+  ari [command] [options]
+
+Commands:
+  next       Print the one next action
+  task       List, show, create, ready, start and block tasks
+  check      Evaluate the active task's current stage without recording an attempt
+  done       Evaluate the current stage's gates, record evidence and advance; waiting for a person or for a reviewer's verdict spends no attempt
+  approve    Decide what waits for a person: pick from the list, or approve a stage, answer a blocked task, accept a contract, trust commands
+  propose    Propose an answer or a contract change that a person may accept; a proposal records nothing
+
+More commands:
+  note       Add a note to the active task, a project knowledge entry with --global, or a local one that stays in this clone with --local
+  context    Print the context pack of a task within a token budget
+  memory     Search, show, filter and archive knowledge, browse memory, read task notes, save and show snapshots, run the sleep pass and import Claude Code's auto memory
+  install    Set up ari here: configuration, the AGENTS.md block, agent hooks, git hooks, agent routing and decision signing, in one guided step
+  uninstall  Remove what 'ari install' put here, agent and git hooks, and the MCP server entries and skills of ari 0.7, giving every file back as it was
+  doctor     Check the setup without changing anything: ari, configuration, trust, integrations, tasks and memory
+  update     Check for a newer ari, or update it with --apply
+  verify     Check tasks against git history: recompute the gates git can prove, list the rest as attested and fail changes that no task covers; or replay checks with --replay
+  run        Drive a task headlessly with agents until it is done, blocked, waiting for a person or unavailable; --all runs every ready task in its own worktree, --watch keeps it running as new work arrives, --report shows the last such run
+  review     Have a review agent judge a task's change in a temporary copy; any doubt fails the review
+  agents     Configure the agents that 'ari run' and 'ari review' start
+
+Options:
+  -h, --help         Show help
+  -i, --interactive  Open interactive mode
+  -v, --version      Show version
+  -j, --json         Write one JSON document to stdout
+
+Exit codes:
+  0  success
+  1  failure
+  2  usage error
+
+Run ari <command> --help for command details.
+Run ari help --all to also list 2 internal commands.
+--- stderr
+
 === --help --json
 exit 0
 {

@@ -34,11 +34,14 @@ test "cli: every line of the help is one of the TypeScript help, in its order" {
         let t = std.r#test.TempDir.with_prefix("ariadne-cli")?
         defer std.r#test.TempDir.close_quiet(move t)
         let r = recording("cli-help")?
-        for call in ["--help", "--help --json"] {
+        for call in ["--help", "--version --help", "--help --json"] {
             let words = call.split(" ")
             let theirs = filled_lines(answer(mut r, call, t.path(), "cli", words)?)
             let at: u64 = 0
-            for line in filled_lines(ari_transcript(words, t.path())?) {
+            let mine = ari_transcript(words, t.path())?
+            let parts: Vec<str> = if call.contains("--json") { ["\"exitCodes\"", "\"options\"", "\"alias\": \"-j\""] } else { ["Usage:", "--json", "Exit codes"] }
+            for part in parts { assert mine.contains(part) }
+            for line in filled_lines(mine) {
                 let wanted: str = if line == OWN_USAGE { THEIR_USAGE } else { line.clone() }
                 while at < theirs.len() && theirs[at] != wanted && theirs[at] != "$wanted," { at += 1 }
                 if at == theirs.len() { std.sys.Stdio.eprintln("TypeScript has no `$line` there") }
