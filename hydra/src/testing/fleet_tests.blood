@@ -67,9 +67,10 @@ priv fn told(fault: clikit.Fault, root: str) -> str needs { std.sys.Fs } {
     plain(std.json.encode(jstrs([fault.tag.clone(), fault.message.clone(), fault.hint.clone()])), root)
 }
 
-/// `text` with the directory `root` named `<root>`, also where its symbolic links are resolved.
+/// `text` with the directory `root` named `<root>`, also where its symbolic links are resolved, and
+/// with the Linux archive that TypeScript took on every CPU.
 priv fn plain(text: str, root: str) -> str needs { std.sys.Fs } {
-    text.replace(std.sys.Fs.resolve(root) ?? root.clone(), "<root>").replace(root, "<root>")
+    text.replace(std.sys.Fs.resolve(root) ?? root.clone(), "<root>").replace(root, "<root>").replace("-linux-arm64-", "-linux-x64-")
 }
 
 /// Every path beneath the `directories` of `root` with its mode, links and content, in the format of

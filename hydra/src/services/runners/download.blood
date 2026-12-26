@@ -104,10 +104,21 @@ priv fn make_staging(shared: str, version: str) -> str needs { std.sys.Fs, std.s
     }
 }
 
+/// The platform in the name of GitHub's archive for a runner of `os` on a host with `cpu`.
+priv fn runner_platform(os: str, cpu: Option<std.os.CpuArch>) -> str {
+    if os != "linux" { return "osx-arm64" }
+    if cpu is .Some(.Aarch64) { "linux-arm64" } else { "linux-x64" }
+}
+
+/// The platform of the archive for a runner of `os` on this host.
+priv fn platform_here(os: str) -> str needs { std.sys.Env } {
+    runner_platform(os, if std.os.target() is .Linux { std.os.host_arch() } else { .None })
+}
+
 /// Downloads the archive of `release` for `os`, checks it and unpacks it into `staging`.
-priv fn fetch_release(os: str, release: Release, staging: str) needs { std.sys.Fs, std.sys.Process, Child } fails { clikit.Fault } {
+priv fn fetch_release(os: str, release: Release, staging: str) needs { std.sys.Fs, std.sys.Env, std.sys.Process, Child } fails { clikit.Fault } {
     let version = release.version
-    let platform = if os == "linux" { "linux-x64" } else { "osx-arm64" }
+    let platform = platform_here(os)
     let tarball = "actions-runner-$platform-$version.tar.gz"
     let archive = std.path.join(staging, tarball)
     let url = "https://github.com/$RUNNER_REPO/releases/download/v$version/$tarball"
