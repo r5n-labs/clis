@@ -25,7 +25,7 @@ priv fn check_offline(mut s: Supervisor, config: Config, mut github: GitHub, ali
             let since = s.offline_since.get_cloned(key) ?? wall_ms()
             s.offline_since.insert(key.clone(), since)
             if wall_ms() - since < s.options.offline_after_ms { continue }
-            recover_runner(mut s, profile, record, shown, since, mut queue)
+            recover_runner(mut s, profile, record, shown, since, mut queue)?
         }
     }
     for key in s.offline_since.keys() {
@@ -53,11 +53,11 @@ priv fn list_scope(mut github: GitHub, target: GitHubTarget) -> Option<Vec<GitHu
 }
 
 /// Restarts a runner that runs here and has not been online on GitHub `since`.
-priv fn recover_runner(mut s: Supervisor, profile: Profile, record: RunnerRecord, shown: Option<GitHubRunner>, since: i64, mut queue: AlertQueue) needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Clock, std.sys.Random, std.sys.Stdio, Child, Groups } {
+priv fn recover_runner(mut s: Supervisor, profile: Profile, record: RunnerRecord, shown: Option<GitHubRunner>, since: i64, mut queue: AlertQueue) needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Clock, std.sys.Random, std.sys.Stdio, Child, Groups } fails { clikit.Fault } {
     let key = runner_key(profile.key, record.id)
     let state: str = if shown is .Some(r) { "shows it ${r.status}" } else { "does not list it" }
     let detail = "its process runs, but GitHub $state since ${iso_ms(since)}"
-    raise_alert(mut queue, Alert { reason: .RunnerOffline, detail: detail.clone(), profile: profile.key.clone(), runner: record.id.clone() })
+    raise_alert(mut queue, Alert { reason: .RunnerOffline, detail: detail.clone(), profile: profile.key.clone(), runner: record.id.clone() })?
     let end = match (try restart_idle(mut s, profile, record.id)) {
         .Ok(.None) => "it is running a job, so it is left alone",
         .Ok(.Some(.Unwanted)) => "it was stopped meanwhile, so it is left stopped",

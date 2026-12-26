@@ -36,7 +36,8 @@ priv fn registration_text(id: u64, name: str, status: str, busy: bool) -> str {
 }
 
 /// What a supervisor of the site `root` does in `steps`: after each pass the requests it made, the
-/// lines it wrote without their times, the last alert of each kind, and which runners run.
+/// lines it wrote without their times, the last alert of each kind, what the command sink got, and
+/// which runners run.
 priv fn run_passes(root: str, options: SuperviseOptions, steps: [SiteStep]) -> str needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Clock, std.sys.Random, clikit.Sys, Child, Groups } fails { clikit.Fault, std.sys.IoError } {
     let place = Place { home: std.path.join(root, ".hydra"), cwd: root.clone(), user_home: root.clone() }
     let s = new_supervisor(place, options)
@@ -48,14 +49,13 @@ priv fn run_passes(root: str, options: SuperviseOptions, steps: [SiteStep]) -> s
         }
         let offset = std.num.parse_i64(step.subject) ?? 0
         if options.once { s = new_supervisor(s.place, options) }
-        let queue = AlertQueue {}
         let said: str = provide { std.sys.Clock.Test, std.sys.Stdio.Capture } {
             std.sys.Clock.Test.advance(std.time.millis(PASSES_START_MS + offset))
-            supervise_pass(mut s, mut queue)
+            supervise_pass(mut s)
             std.sys.Stdio.Capture.stdout_text() ?? "not UTF-8"
         }
         lines.push("# pass $offset")
-        lines.push("${plain(without_requests(root)?, root)}${plain("${without_times(said)}${alerts_text(queue)}", root)}${fleet_text(root)?}")
+        lines.push("${plain(without_requests(root)?, root)}${plain("${without_times(said)}${alerts_text(s.place.home)?}${sent_text(root)?}", root)}${fleet_text(root)?}")
     }
     for id in names_in(std.path.join(root, "runners"))? {
         end_group(read_pid(std.path.join(root, "runners/$id")) ?? 0, root)?
@@ -121,19 +121,27 @@ priv fn without_times(said: str) -> str {
 
 priv const ISO_LENGTH: u64 = 24
 
-/// The last alert of each profile and reason in `queue`.
-priv fn alerts_text(queue: AlertQueue) -> str {
-    let last: Vec<(str, str)> = []
-    for a in queue.raised {
-        let key = "${a.profile}/${reason_name(a.reason)}"
-        let text = "alert $key ${a.runner}: ${a.detail}\n"
-        let known: Option<u64> = last.find_index(|l| l.0 == key)
-        if known is .Some(at) { last[at] = (key, text) } else { last.push((key, text)) }
+/// What the command sink of the site `root` got, without the name of this machine and the times.
+priv fn sent_text(root: str) -> str needs { std.sys.Fs } fails { std.sys.IoError } {
+    let lines: Vec<str> = []
+    for line in taken_text(std.path.join(root, "sent"))?.split("\n") {
+        let words = line.split(" ")
+        lines.push(if line.starts_with("host ") { line.replace("host ${words[1]}", "host <host>") } else if line.starts_with("time ") { "time <time>" } else { line.clone() })
+    }
+    std.text.join(lines, "\n")
+}
+
+/// The last alert of each profile and reason in the queue of `home`, which is emptied.
+priv fn alerts_text(home: str) -> str needs { std.sys.Fs } fails { clikit.Fault } {
+    if text_at(alert_queue_path(home)) == "damaged" {
+        std.sys.Fs.remove_tree(alert_queue_path(home)) ?? ()
+        return "the queue is damaged\n"
     }
     let out = ""
-    for l in last {
-        out.push(l.1)
+    for r in load_queue(home)?.reasons {
+        out.push("alert ${r.0} ${r.1.alert.runner}: ${r.1.alert.detail}\n")
     }
+    std.sys.Fs.remove_tree(alert_queue_path(home)) ?? ()
     out
 }
 

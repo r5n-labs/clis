@@ -1,0 +1,75 @@
+namespace hydra
+
+pub const REASON_WINDOW_MS: i64 = 15 * MS_PER_MINUTE
+pub const SINK_WINDOW_MS: i64 = 10 * MS_PER_MINUTE
+pub const SINK_WINDOW_LIMIT: u64 = 10
+
+/// The last alert of one profile and reason, and how often it was raised since it was sent.
+pub struct ReasonEntry {
+    pub alert: Alert
+    pub first_repeat_at: Option<i64> = .None
+    pub repeats: u64 = 0
+    pub sent_at: i64
+}
+
+/// How many messages a sink got since `start`.
+@derive(std.Eq, Copy)
+pub struct SinkWindow {
+    pub sent: u64
+    pub start: i64
+}
+
+/// An alert that may be sent now, for `count` that were raised since `since`.
+pub struct Admitted {
+    pub alert: Alert
+    pub count: u64
+    pub since: Option<i64>
+}
+
+priv fn reason_key(alert: Alert) -> str {
+    "${alert.profile}/${reason_name(alert.reason)}"
+}
+
+/// `alert` when it may be sent at `now`; `.None` when one of its kind was sent within the window, in
+/// which case it is counted. `entries` go by `reason_key`, in the order they were made.
+priv fn admit_alert(mut entries: Vec<(str, ReasonEntry)>, alert: Alert, now: i64) -> Option<Admitted> {
+    let key = reason_key(alert)
+    let known: Option<u64> = entries.find_index(|e| e.0 == key)
+    let .Some(at) = known else {
+        entries.push((key, ReasonEntry { alert: alert.clone(), sent_at: now }))
+        return .Some(Admitted { alert: alert.clone(), count: 1, since: .None })
+    }
+    let entry = entries[at].1.clone()
+    if now < entry.sent_at + REASON_WINDOW_MS {
+        entries[at] = (key, ReasonEntry { alert: alert.clone(), first_repeat_at: .Some(entry.first_repeat_at ?? now), repeats: entry.repeats + 1, sent_at: entry.sent_at })
+        return .None
+    }
+    entries[at] = (key, ReasonEntry { alert: alert.clone(), sent_at: now })
+    .Some(Admitted { alert: alert.clone(), count: entry.repeats + 1, since: if entry.repeats > 0 { entry.first_repeat_at } else { .None } })
+}
+
+/// The repeats whose window has ended at `now`; kinds without a repeat are forgotten.
+priv fn due_repeats(mut entries: Vec<(str, ReasonEntry)>, now: i64) -> Vec<Admitted> {
+    let due: Vec<Admitted> = []
+    let left: Vec<(str, ReasonEntry)> = []
+    for e in entries {
+        let entry = e.1
+        if now < entry.sent_at + REASON_WINDOW_MS {
+            left.push(e.clone())
+            continue
+        }
+        if entry.repeats == 0 { continue }
+        due.push(Admitted { alert: entry.alert.clone(), count: entry.repeats, since: entry.first_repeat_at })
+        left.push((e.0.clone(), ReasonEntry { alert: entry.alert.clone(), sent_at: now }))
+    }
+    entries = left
+    due
+}
+
+priv fn has_window_ended(window: Option<SinkWindow>, now: i64) -> bool {
+    if window is .Some(w) { now >= w.start + SINK_WINDOW_MS } else { false }
+}
+
+priv fn is_window_full(window: Option<SinkWindow>) -> bool {
+    if window is .Some(w) { w.sent >= SINK_WINDOW_LIMIT } else { false }
+}

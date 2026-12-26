@@ -52,8 +52,8 @@ priv fn supervise_runners(mut s: Supervisor, config: Config, mut queue: AlertQue
             s.tracks.insert(key.clone(), track.clone())
             match verdict {
                 .Healthy => alive.push(key),
-                .Restart => if restart_runner(mut s, profile, record, track.failures, mut queue) { alive.push(key) },
-                .CrashLoop => leave_crash_looping(profile, record, track, settings, mut queue),
+                .Restart => if restart_runner(mut s, profile, record, track.failures, mut queue)? { alive.push(key) },
+                .CrashLoop => leave_crash_looping(profile, record, track, settings, mut queue)?,
                 .Cooling | .Wait => {},
             }
         }
@@ -64,16 +64,16 @@ priv fn supervise_runners(mut s: Supervisor, config: Config, mut queue: AlertQue
     alive
 }
 
-priv fn leave_crash_looping(profile: Profile, record: RunnerRecord, track: Track, settings: RestartSettings, mut queue: AlertQueue) needs { std.sys.Clock, std.sys.Stdio } {
+priv fn leave_crash_looping(profile: Profile, record: RunnerRecord, track: Track, settings: RestartSettings, mut queue: AlertQueue) needs { std.sys.Fs, std.sys.Clock, std.sys.Random, std.sys.Stdio } fails { clikit.Fault } {
     let minutes = settings.window_ms / MS_PER_MINUTE
     let until = iso_ms(track.crash_loop_until ?? wall_ms())
     emit_line("${runner_key(profile.key, record.id)} kept exiting: ${settings.max_restarts} restarts in $minutes minutes; leaving it until $until")
-    raise_alert(mut queue, Alert { reason: .RunnerCrashLoop, detail: "${settings.max_restarts} restarts in $minutes minutes; left alone until $until", profile: profile.key.clone(), runner: record.id.clone() })
+    raise_alert(mut queue, Alert { reason: .RunnerCrashLoop, detail: "${settings.max_restarts} restarts in $minutes minutes; left alone until $until", profile: profile.key.clone(), runner: record.id.clone() })?
 }
 
 /// Starts the runner of `record`, which is down, for the `attempt`th time in a row; `true` when it
 /// runs now.
-priv fn restart_runner(mut s: Supervisor, profile: Profile, record: RunnerRecord, attempt: u64, mut queue: AlertQueue) -> bool needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Clock, std.sys.Random, std.sys.Stdio, Child } {
+priv fn restart_runner(mut s: Supervisor, profile: Profile, record: RunnerRecord, attempt: u64, mut queue: AlertQueue) -> bool needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Clock, std.sys.Random, std.sys.Stdio, Child } fails { clikit.Fault } {
     let key = runner_key(profile.key, record.id)
     match (try start_recorded(mut s, profile, record)) {
         .Ok(.Unwanted) => {
@@ -86,12 +86,12 @@ priv fn restart_runner(mut s: Supervisor, profile: Profile, record: RunnerRecord
         },
         .Ok(.Started) => {
             emit_line("$key was not running; started it (attempt $attempt)")
-            raise_alert(mut queue, Alert { reason: .RunnerDown, detail: "it was not running and was started again (attempt $attempt)", profile: profile.key.clone(), runner: record.id.clone() })
+            raise_alert(mut queue, Alert { reason: .RunnerDown, detail: "it was not running and was started again (attempt $attempt)", profile: profile.key.clone(), runner: record.id.clone() })?
             true
         },
         .Err(f) => {
             emit_line("$key was not running and could not be started: ${f.message}")
-            raise_alert(mut queue, Alert { reason: .RunnerDown, detail: f.message.clone(), profile: profile.key.clone(), runner: record.id.clone() })
+            raise_alert(mut queue, Alert { reason: .RunnerDown, detail: f.message.clone(), profile: profile.key.clone(), runner: record.id.clone() })?
             false
         },
     }

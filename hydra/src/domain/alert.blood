@@ -30,3 +30,25 @@ priv fn reason_name(reason: AlertReason) -> str {
         .Test => "test",
     }
 }
+
+priv const ALERT_REASONS: [AlertReason; 6] = [.AlertUndelivered, .RunnerCrashLoop, .RunnerDown, .RunnerOffline, .SinkStopped, .Test]
+
+/// The reason that `name` stands for in a state file.
+priv fn reason_named(name: str) -> Option<AlertReason> {
+    for reason in ALERT_REASONS {
+        if reason_name(reason) == name { return .Some(reason) }
+    }
+    .None
+}
+
+/// What `reason` means, in the words of a message.
+priv fn reason_text(reason: AlertReason) -> str {
+    match reason {
+        .AlertUndelivered => "an alert waited over an hour for a sink",
+        .RunnerCrashLoop => "a runner kept exiting and Hydra stopped restarting it",
+        .RunnerDown => "a runner that should be running was not, and Hydra tried to start it again",
+        .RunnerOffline => "a runner process is running but GitHub shows it offline",
+        .SinkStopped => "an alert sink stopped after a refusal",
+        .Test => "a test alert",
+    }
+}

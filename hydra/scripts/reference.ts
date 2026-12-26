@@ -1,6 +1,7 @@
 import { generateKeyPairSync } from "node:crypto";
 import fs from "node:fs";
 import { join } from "node:path";
+import { alertQueries } from "./reference-alerts";
 import { input, inputs, load, loadSource, type Query, query } from "./reference-kit";
 import { runnerQueries } from "./reference-runners";
 import { supervisorQueries } from "./reference-supervisor";
@@ -173,6 +174,7 @@ async function printedAnswers(ask: typeof askWithGh): Promise<string> {
 }
 
 const queries: Record<string, Query> = {
+  ...alertQueries,
   ...runnerQueries,
   ...supervisorQueries,
   "config-loads": async () => {

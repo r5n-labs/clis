@@ -1,0 +1,191 @@
+namespace hydra
+
+/// The time an alert course counts from, as `scripts/reference-alerts.ts` has it.
+priv const COURSE_START_MS: i64 = 1_700_000_000_000
+priv const COURSE_HOST: str = "box"
+priv const WEBHOOK_SECRET: str = "fixture-webhook-token"
+priv const WEBHOOK_TEXT: str = "https://discord.com/api/webhooks/12345678901234567/$WEBHOOK_SECRET"
+priv const BOT_SECRET: str = "fixture.bot-token"
+priv const COURSE_CONFIG: str = r#"{"alerts":<alerts>,"defaultProfile":"main","profiles":{"main":{"directory":"<root>/runners","name":"r","numberOfMachines":1,"os":"linux","provider":"github","url":"https://github.com/example/repo"}}}"#
+/// A command sink that keeps every text it gets.
+priv const KEEPING_SINK: str = "#!/bin/sh\n/bin/cat >> '<root>/sent'\necho >> '<root>/sent'\n"
+
+priv const WEBHOOK_ALERTS: str = r#"{"discord":{"webhookFile":"<root>/webhook"}}"#
+priv const COMMAND_ALERTS: str = r#"{"command":{"argv":["<root>/sink"]}}"#
+priv const BOTH_ALERTS: str = r#"{"command":{"argv":["<root>/sink"]},"discord":{"webhookFile":"<root>/webhook"}}"#
+priv const BOT_ALERTS: str = r#"{"discord":{"botTokenFile":"<root>/bot","channelId":"12345678901234567"}}"#
+
+/// A home in `root` whose settings hold `alerts`, with a command sink and made-up secrets.
+priv fn build_alerts(root: str, alerts: str) needs { std.sys.Fs, std.sys.Process } fails { std.sys.IoError } {
+    put(std.path.join(root, ".hydra/config.json"), COURSE_CONFIG.replace("<alerts>", alerts).replace("<root>", root))?
+    put_mode(root, "sink", "0755", KEEPING_SINK.replace("<root>", root))?
+    put_mode(root, "webhook", "0600", "$WEBHOOK_TEXT\n")?
+    put_mode(root, "bot", "0600", BOT_SECRET)?
+}
+
+/// The environment in which only stand-ins for gh and curl exist, and Discord is one of them.
+priv fn alert_vars(root: str) -> Vec<str> needs { std.sys.Fs, std.sys.Env, std.sys.Process } fails { std.sys.IoError } {
+    let vars = stand_in_programs(root)?
+    vars.push("$DISCORD_API_ENV=http://127.0.0.1:1")
+    vars
+}
+
+priv fn open_course_queue(root: str) -> AlertQueue needs { std.sys.Fs, std.sys.Env, Child } fails { clikit.Fault } {
+    let home = std.path.join(root, ".hydra")
+    let queue = open_alert_queue(home, load_config(home)?.alerts)?
+    queue.host = COURSE_HOST
+    queue
+}
+
+/// What the queue of the home in `root` does in the steps of `course`, when curl prints `printed`:
+/// after each delivery the requests, what came of them, what the command sink got and what the file
+/// of the queue holds.
+priv fn run_alert_course(root: str, course: str, printed: [str]) -> str needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Random, clikit.Sys } fails { clikit.Fault, std.sys.IoError } {
+    let doc: std.json.Value = parse_json(course) ?? .Null
+    let vars = alert_vars(root)?
+    for i in 0..printed.len {
+        answer_with(root, "curl", i + 1, 0, printed[i], "")?
+    }
+    let lines: Vec<str> = []
+    let asked: u64 = 0
+    provide { Child.Fixed(vars), std.sys.Clock.Test } {
+        std.sys.Clock.Test.advance(std.time.millis(COURSE_START_MS))
+        let queue = open_course_queue(root)?
+        for step in items_of(member(doc, "steps") ?? .Null) {
+            let words = items_of(step)
+            let action: str = words[0].as_str() ?? ""
+            match action {
+                "advance" => std.sys.Clock.Test.advance(std.time.millis(words[1].as_i64() ?? 0)),
+                "put" => put(std.path.join(root, words[1].as_str() ?? ""), (words[2].as_str() ?? "").replace("<root>", root))?,
+                "raise" => raise_alert(mut queue, alert_in(words[1]))?,
+                "raise-many" => {
+                    for n in 0..(words[1].as_u64() ?? 0) {
+                        raise_alert(mut queue, Alert { reason: .RunnerDown, profile: "p$n" })?
+                    }
+                },
+                "reopen" => { queue = open_course_queue(root)? },
+                _ => {
+                    deliver_alerts(mut queue, action == "flush")?
+                    lines.push("# $action at ${wall_ms() - COURSE_START_MS}")
+                    while asked < call_count(root, "curl") {
+                        asked += 1
+                        lines.push(request_text(text_at(std.path.join(root, "curl.$asked.input"))))
+                    }
+                    for e in queue.events {
+                        lines.push(event_text(e))
+                    }
+                    queue.events = []
+                    lines.push(plain(taken_text(std.path.join(root, "sent"))?, root))
+                    lines.push(queue_text(text_at(alert_queue_path(std.path.join(root, ".hydra")))))
+                },
+            }
+        }
+    }
+    hidden(plain(std.text.join(lines, "\n"), root))
+}
+
+/// The alert that a step of a course writes as JSON.
+priv fn alert_in(v: std.json.Value) -> Alert {
+    Alert { reason: reason_named(text_member(v, "reason") ?? "") ?? .Test, detail: text_member(v, "detail") ?? "", profile: text_member(v, "profile") ?? "", runner: text_member(v, "runner") ?? "" }
+}
+
+/// The text at `path`, which is removed; empty when it is missing.
+priv fn taken_text(path: str) -> str needs { std.sys.Fs } fails { std.sys.IoError } {
+    if !std.sys.Fs.exists(path)? { return "" }
+    let text = text_at(path)
+    std.sys.Fs.remove(path)?
+    text
+}
+
+/// The request that the curl config `input` makes, as the server of the reference notes one.
+priv fn request_text(input: str) -> str {
+    let url = ""
+    let method = ""
+    let agent = ""
+    let body = ""
+    let kind = ""
+    let authorization = ""
+    for line in input.split("\n") {
+        let at = line.find(" = ") ?? line.len()
+        if at == line.len() { continue }
+        let value = curl_value(line[at + 3..])
+        match line[..at] {
+            "url" => url = value,
+            "request" => method = value,
+            "user-agent" => agent = value,
+            "data-raw" => body = value,
+            _ => if value.starts_with("Content-Type: ") { kind = value[14..].clone() } else if value.starts_with("Authorization: ") { authorization = value[15..].clone() },
+        }
+    }
+    let path: str = if url.starts_with("http://127.0.0.1:1/") { url[18..].clone() } else { url }
+    std.json.encode(jstrs([method, path, kind, agent.replace(VERSION, "<version>"), authorization, body]))
+}
+
+priv const BACKSLASH: u32 = 0x5C
+priv const LETTER_N: u32 = 0x6E
+
+/// The text that `quoted`, a value of a curl config file, stands for.
+priv fn curl_value(quoted: str) -> str {
+    let out = ""
+    let escaped = false
+    for c in quoted[1..quoted.len() - 1].chars() {
+        if !escaped && c == BACKSLASH {
+            escaped = true
+            continue
+        }
+        if escaped && c == LETTER_N { out.push("\n") } else { std.text.push_char(mut out, c) }
+        escaped = false
+    }
+    out
+}
+
+priv fn event_text(e: DeliveryEvent) -> str {
+    let kind = if e.is_digest { "digest" } else { "alert" }
+    let sink = sink_name(e.sink)
+    std.json.encode(jstrs(match e.delivery {
+        .Delivered { exit_code, message_id, status } => [sink, kind, "delivered", "", if status is .Some(s) { "$s" } else { "" }, if exit_code is .Some(c) { "$c" } else { "" }, message_id.clone() ?? ""],
+        .Failed { detail, status, .. } => [sink, kind, "failed", detail.clone(), if status is .Some(s) { "$s" } else { "" }, "", ""],
+        .Stopped { detail, status } => [sink, kind, "stopped", detail.clone(), "$status", "", ""],
+    }))
+}
+
+/// The queue file `text` with its keys in order and without what differs between two runs.
+priv fn queue_text(text: str) -> str {
+    let .Some(doc) = parse_json(text) else { return text.clone() }
+    std.json.encode(sorted_json(doc))
+}
+
+priv fn sorted_json(v: std.json.Value) -> std.json.Value {
+    if v is .List { .. } {
+        let out: Vec<std.json.Value> = []
+        for item in items_of(v) {
+            out.push(sorted_json(item))
+        }
+        return jlist(move out)
+    }
+    if !is_object(v) { return v.clone() }
+    let keys = member_keys(v)
+    keys.sort()
+    let out: Vec<(str, std.json.Value)> = []
+    for key in keys {
+        let value: std.json.Value = member(v, key) ?? .Null
+        let shown: std.json.Value = match key {
+            "id" => jstr("<id>"),
+            "signature" => jstr(without_stamp(value.as_str() ?? "")),
+            _ => sorted_json(value),
+        }
+        out.push((key.clone(), shown))
+    }
+    from_members(out)
+}
+
+priv fn without_stamp(signature: str) -> str {
+    let parts = items_of(parse_json(signature) ?? .Null)
+    if parts.len() != 2 { return signature.clone() }
+    std.json.encode(jlist([parts[0].clone(), jstr(if parts[1] == jstr("missing") { "missing" } else { "<stamp>" })]))
+}
+
+/// `text` with the made-up secrets named and not shown, as recordings hold them.
+priv fn hidden(text: str) -> str {
+    text.replace("webhooks/12345678901234567/", "webhooks/<webhook-id>/").replace("$WEBHOOK_SECRET-2", "<webhook-token>").replace(WEBHOOK_SECRET, "<webhook-token>").replace(BOT_SECRET, "<bot-token>")
+}

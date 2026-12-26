@@ -1,0 +1,103 @@
+namespace hydra
+
+/// The kinds of sinks.
+@derive(std.Eq, Copy)
+pub enum SinkName {
+    Discord,
+    Command,
+}
+
+priv const SINK_NAMES: [SinkName; 2] = [.Command, .Discord]
+
+/// `sink` as settings, state files and messages name it.
+priv fn sink_name(sink: SinkName) -> str {
+    match sink {
+        .Discord => "discord",
+        .Command => "command",
+    }
+}
+
+priv fn sink_named(name: str) -> Option<SinkName> {
+    for sink in SINK_NAMES {
+        if sink_name(sink) == name { return .Some(sink) }
+    }
+    .None
+}
+
+/// Where a sink sends its messages.
+pub enum SinkTarget {
+    Discord { config: DiscordSink, api: str },
+    Command { argv: Vec<str> },
+}
+
+/// A sink that alerts are delivered to, and until when Discord asked to be left alone.
+pub struct AlertSink {
+    pub target: SinkTarget
+    priv blocked_until: i64 = 0
+}
+
+/// What came of sending one message.
+pub enum Delivery {
+    Delivered { exit_code: Option<i64>, message_id: Option<str>, status: Option<u64> },
+    /// The message may be sent again, after `retry_after_ms` at the earliest.
+    Failed { detail: str, retry_after_ms: i64, status: Option<u64> },
+    /// The sink refuses every message until its settings change.
+    Stopped { detail: str, status: u64 },
+}
+
+/// The sinks that `alerts` names, all of them or `only` one.
+priv fn configured_sinks(alerts: Option<AlertsConfig>, only: Option<SinkName>) -> Vec<AlertSink> needs { std.sys.Env, Child } fails { clikit.Fault } {
+    let out: Vec<AlertSink> = []
+    let .Some(config) = alerts else { return out }
+    if config.discord is .Some(discord) && only != .Some(.Command) {
+        out.push(AlertSink { target: .Discord { config: discord.clone(), api: resolve_discord_root(child_var(DISCORD_API_ENV))? } })
+    }
+    if config.command is .Some(argv) && only != .Some(.Discord) {
+        out.push(AlertSink { target: .Command { argv: argv.clone() } })
+    }
+    out
+}
+
+priv fn name_of_sink(sink: AlertSink) -> SinkName {
+    match sink.target {
+        .Discord { .. } => .Discord,
+        .Command { .. } => .Command,
+    }
+}
+
+/// Where `sink` sends, without anything secret.
+priv fn describe_sink(sink: AlertSink) -> str {
+    match sink.target {
+        .Discord { config, .. } => describe_discord(config),
+        .Command { argv } => describe_command(argv),
+    }
+}
+
+/// The settings of `sink` and the state of its secret file: a sink that stopped goes on once they
+/// change. The text is the TypeScript one, because both versions keep it in the queue file.
+priv fn sink_signature(sink: AlertSink) -> str needs { std.sys.Fs } {
+    match sink.target {
+        .Discord { config: .Webhook { file }, .. } => std.json.encode(jlist([from_members([("webhookFile", jstr(file))]), jstr(file_stamp(file))])),
+        .Discord { config: .Bot { token_file, channel }, .. } => std.json.encode(jlist([from_members([("botTokenFile", jstr(token_file)), ("channelId", jstr(channel))]), jstr(file_stamp(token_file))])),
+        .Command { argv } => std.json.encode(from_members([("argv", jstrs(argv))])),
+    }
+}
+
+/// Whether two signatures name the same settings and file. The TypeScript Hydra writes the settings in
+/// the order of `config.json`, which does not count.
+priv fn is_same_signature(a: str, b: str) -> bool {
+    if a == b { return true }
+    let one = items_of(parse_json(a) ?? .Null)
+    let other = items_of(parse_json(b) ?? .Null)
+    if one.len() != 2 || other.len() != 2 || one[1] != other[1] { return false }
+    let settings = members(one[0])
+    settings.len() == members(other[0]).len() && !settings.any(|m| member(other[0], m.0) != .Some(m.1.clone()))
+}
+
+/// Sends `text` to `sink`. Whatever goes wrong is part of the delivery, without anything secret.
+priv fn send_alert(mut sink: AlertSink, text: str) -> Delivery needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Clock, clikit.Sys, Child } {
+    match sink.target.clone() {
+        .Discord { config, api } => send_to_discord(mut sink.blocked_until, config, api, text),
+        .Command { argv } => send_to_command(argv, text, COMMAND_TIMEOUT_S),
+    }
+}

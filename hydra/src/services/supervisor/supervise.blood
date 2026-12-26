@@ -54,8 +54,7 @@ priv fn supervise_locked(place: Place, options: SuperviseOptions) needs { std.sy
     emit_line("supervising ${place.home} every ${options.interval_ms / MS_PER_SECOND}s; runners keep running if this stops")
     let s = new_supervisor(place, options)
     loop {
-        let queue = AlertQueue {}
-        supervise_pass(mut s, mut queue)
+        supervise_pass(mut s)
         if options.once || is_told_to_stop(watcher, options.interval_ms) { break }
     }
     emit_line("stopped")
@@ -74,19 +73,20 @@ priv fn is_told_to_stop(watcher: std.sys.SignalWatcher, limit_ms: i64) -> bool n
 }
 
 /// One look at everything; whatever goes wrong is a line in the log, and the next pass tries again.
-priv fn supervise_pass(mut s: Supervisor, mut queue: AlertQueue) needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Clock, std.sys.Random, std.sys.Stdio, clikit.Sys, Child, Groups } {
+priv fn supervise_pass(mut s: Supervisor) needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Clock, std.sys.Random, std.sys.Stdio, clikit.Sys, Child, Groups } {
     reap_children(mut s)
     let loaded = try load_config(s.place.home)
     match loaded {
         .Ok(config) => {
-            let done = try run_pass(mut s, config, mut queue)
+            let done = try run_pass(mut s, config)
             if done is .Err(f) { emit_line("pass failed: ${f.message}") }
         },
         .Err(f) => emit_line("cannot read the config: ${f.message}"),
     }
 }
 
-priv fn run_pass(mut s: Supervisor, config: Config, mut queue: AlertQueue) needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Clock, std.sys.Random, std.sys.Stdio, clikit.Sys, Child, Groups } fails { clikit.Fault } {
+priv fn run_pass(mut s: Supervisor, config: Config) needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Clock, std.sys.Random, std.sys.Stdio, clikit.Sys, Child, Groups } fails { clikit.Fault } {
+    let queue = open_alert_queue(s.place.home, config.alerts)?
     let alive = supervise_runners(mut s, config, mut queue)?
     let github = connect_github(config)
     let now = wall_ms()
@@ -100,6 +100,8 @@ priv fn run_pass(mut s: Supervisor, config: Config, mut queue: AlertQueue) needs
         let reconciled = try reconcile_registrations(s.place, config, mut github)
         if reconciled is .Err(f) { emit_line("reconcile failed: ${f.message}") }
     }
+    let delivered = try deliver_alerts(mut queue, false)
+    if delivered is .Err(f) { emit_line("alert delivery failed: ${f.message}") }
 }
 
 /// Lets the system forget the runners this process started that have exited.

@@ -36,6 +36,9 @@ const UID = 501;
 const LABEL = "org.r5nlabs.hydra.0123abcd";
 const HOME_DIR = ".hydra";
 const ALERT_QUEUE = join(HOME_DIR, "alerts/queue.json");
+const DAMAGED = "damaged";
+const HOST_LINE = /^host \S+/gm;
+const TIME_LINE = /^time .*$/gm;
 const RUNNERS = "runners";
 const PROGRAMS = [
   `<string>${process.execPath}</string>\n    <string>${CLI_ENTRY}</string>`,
@@ -100,9 +103,12 @@ const preparations: Record<string, (subject: string, text: string) => Promise<vo
 
 function raisedAlerts(): string[] {
   const text = takeText(ALERT_QUEUE);
+  if (text === DAMAGED) return ["the queue is damaged"];
   const reasons: Reasons = text === "" ? {} : JSON.parse(text).reasons;
   return Object.entries(reasons).map(([key, { alert }]) => `alert ${key} ${alert.runner ?? ""}: ${alert.detail ?? ""}`);
 }
+
+const sentTexts = () => takeText("sent").replaceAll(HOST_LINE, "host <host>").replaceAll(TIME_LINE, "time <time>");
 
 function fleet(): string {
   const ids = fs.existsSync(join(here(), RUNNERS)) ? fs.readdirSync(join(here(), RUNNERS)).sort() : [];
@@ -172,7 +178,7 @@ export const supervisorQueries: Record<string, Query> = {
     };
     const report = (): void => {
       const seen = [...said.splice(0).map(plain), ...raisedAlerts()].map((line) => `${line}\n`).join("");
-      lines.push(`${takeText("requests")}${seen}${fleet()}`);
+      lines.push(`${takeText("requests")}${seen}${sentTexts()}${fleet()}`);
     };
     await advance();
     while (!controller.signal.aborted) {
