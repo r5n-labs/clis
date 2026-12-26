@@ -115,9 +115,9 @@ function orphanedListener(directory: string): void {
 }
 
 async function exitedPid(): Promise<number> {
-  const gone = spawn("true", [], { stdio: "ignore" });
-  await new Promise((resolve) => gone.once("exit", resolve));
-  return gone.pid as number;
+  const gone = Bun.spawn(["true"], { stdio: ["ignore", "ignore", "ignore"] });
+  await gone.exited;
+  return gone.pid;
 }
 
 function gatedPs(gate: string, arrivals: string, released: string): string {
