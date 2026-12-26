@@ -85,6 +85,16 @@ test "lock: the lock of an earlier process with the same number is taken over, a
     }
 }
 
+/// Waits by the clock between two looks at a lock, and not at all for a child, so that a clock that only
+/// waits move tells how long the lock was waited for, however slow the machine is.
+priv layer Interrupts.OnlyLocks: Interrupts needs { std.sys.Clock } {
+    fn wait(limit_ns: u64) -> Option<Interruption> {
+        if limit_ns == LOCK_POLL_MS * NS_PER_MS { std.sys.Clock.sleep(std.time.Duration { ns: limit_ns.to_i64() }) }
+        .None
+    }
+    fn hears_signals() -> bool { false }
+}
+
 test "lock: who waits ten seconds for a held lock is told whose it is" {
     provide { std.sys.Host, FileMode.Live, Groups.Live } {
         let t = std.r#test.TempDir.with_prefix("ariadne-lock")?
@@ -94,13 +104,13 @@ test "lock: who waits ten seconds for a held lock is told whose it is" {
         put(f.lock, own)?
         let bin = counting_ps(t.path())?
         provide { std.sys.Env.Fixed(fixture_env(t.path(), [("PATH", bin)])?), std.sys.Clock.Test } {
-            provide { Interrupts.Unheard } {
+            provide { Interrupts.OnlyLocks } {
                 let began = std.sys.Clock.now()
                 let e = refused(try with_record_lock(f.lock, "x") { => put(std.path.join(f.control, "in"), "") ?? () })
                 assert e.message == "Another ari process is still changing task \"x\"" && e.tag == EXIT_TAG
                 assert e.hint == "Run the command again once it finishes; if no ari process is running, delete ${f.lock}"
                 let waited = std.sys.Clock.now() - began
-                assert waited >= 10_000_000_000 && waited < 11_000_000_000
+                assert waited >= 10_000_000_000 && waited < 10_100_000_000
                 assert refused(try with_lock_now(f.lock, exit_fault("held", "now"), { cause => exit_fault(cause, "") }) { => "in" }).hint == "now"
             }
         }
