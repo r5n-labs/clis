@@ -63,7 +63,11 @@ export const processQueries: Record<string, Query> = {
     });
   },
   identities,
-  "identity-states": async () => (await identities()).split("\n").slice(1).map(stateOf).join("\n"),
+  "identity-states": async () => {
+    const { PROCESS_SPACE_PREFIX } = await loadSource("services/process-space.ts");
+    const states = (await identities()).split("\n").slice(1).map(stateOf);
+    return [JSON.stringify(PROCESS_SPACE_PREFIX), ...states].join("\n");
+  },
   "lock-failures": async () => {
     const lines: string[] = [];
     for (const place of input(0) as string[]) {

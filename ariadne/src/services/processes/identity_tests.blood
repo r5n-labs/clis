@@ -60,7 +60,7 @@ test "child: processes and groups are told apart as in TypeScript" {
             let lines = identity_lines(pids, groups)?
             assert lines[0].len() == 70 && !lines[1].contains("null") && lines[4] == "99999999 null | null | false false false false"
             let asked = js_list([js_list(pids.map({ pid => number_json(pid.to_f64()) })), js_list(groups.map({ g => js_list([number_json(g.0.to_f64()), number_json(g.1.to_f64())]) }))])
-            let states: Vec<str> = []
+            let states: Vec<str> = [compact_json(clikit.str_json(PROCESS_SPACE_PREFIX))]
             for line in lines[1..] { states.push(state_of(line)) }
             assert_same("states", answer(mut r, "states", control, "identity-states", [compact_json(asked)])?, std.text.join(states, "\n"))
             if is_live(r) { assert_same("identities", reference_text(r, control, "identities", [compact_json(asked)])?, std.text.join(lines, "\n")) }
