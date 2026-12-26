@@ -1,0 +1,218 @@
+namespace argus
+
+priv const SCRIPT_PROJECT_THROWS: u64 = 10
+priv const SCRIPT_LITERALS: [str; 6] = ["ui.title", "żółw 🦊", "", "res://alpha.gd", "missing", "Child"]
+
+/// A Godot project with the options of each selection.
+priv struct ScriptProject {
+    given: GodotSources
+    options: Vec<ReferenceOptions>
+}
+
+/// Every selection, caller, declaration and use of a literal in `p`, a line each, as
+/// `script-projects` in scripts/reference-godot.ts gives them. `scopes` holds the texts of a scope
+/// that came before, which are numbers from then on.
+priv fn script_project_lines(p: ScriptProject, mut scopes: Vec<str>) -> Vec<str> needs { NativeTrees } {
+    let project = match try godot_project(p.given) {
+        .Ok(read) => read,
+        .Err(f) => return [failure_line(f, "<dir>")],
+    }
+    let files = project.files
+    let index = project.scripts
+    let lines: Vec<str> = []
+    for file in files.files {
+        if file.adapter_id != SCRIPT_ADAPTER_ID { continue }
+        for target in file.targets {
+            let selections: Vec<Option<ReferenceSelection>> = []
+            for o in p.options { selections.push(select_script(mut index, files, target, o)) }
+            lines.push(compact_json(changed_selections_json(selections, mut scopes)))
+            lines.push(compact_json(target_ids_json(files, script_usages(mut index, files, target))))
+        }
+    }
+    for source in p.given.sources { lines.push(compact_json(optional_text(script_declarations(index, files, source.0)))) }
+    let literals = literal_index(files.files[0..], { f => f.adapter_id == SCRIPT_ADAPTER_ID && !has_text(p.given.context, f.path) })
+    for literal in SCRIPT_LITERALS {
+        let usages: Vec<std.json.Value> = []
+        for place in literal_usages(literals, literal) {
+            let target = files.files[place.file].targets[place.target].clone()
+            let evidence = method_evidence(target)
+            usages.push(list_json([clikit.str_json(target.id), clikit.str_json(evidence.source), texts_json(evidence.strings), pairs_text(evidence.related)]))
+        }
+        lines.push(compact_json(list_json(usages)))
+    }
+    lines
+}
+
+/// The fields of each selection, those left out that are the ones of the selection before,
+/// `changedFields` in scripts/reference-godot.ts.
+priv fn changed_selections_json(selections: [Option<ReferenceSelection>], mut scopes: Vec<str>) -> std.json.Value {
+    let out: Vec<std.json.Value> = []
+    let former: Vec<str> = []
+    for selection in selections {
+        let texts: Vec<str> = []
+        let changed: Vec<std.json.Value> = []
+        if selection is .Some(s) {
+            for field in selection_fields(s)[0..3] {
+                let text = compact_json(field)
+                changed.push(if texts.len() < former.len() && former[texts.len()] == text { clikit.str_json("=") } else { field.clone() })
+                texts.push(move text)
+            }
+            let scope: str = s.scope.clone() ?? ""
+            changed.push(shown_scope(scope, former, mut scopes))
+            texts.push(move scope)
+        }
+        out.push(if selection.is_some() { list_json(changed) } else { .Null })
+        former = texts
+    }
+    list_json(out)
+}
+
+priv fn shown_scope(scope: str, former: [str], mut scopes: Vec<str>) -> std.json.Value {
+    let shown: str = if former.len() == 4 && former[3] == scope { "=" } else { scope }
+    if scopes.find_index({ known => known == shown }) is .Some(at) { return count_json(at) }
+    scopes.push(shown.clone())
+    clikit.str_json(shown)
+}
+
+priv fn target_ids_json(files: SourceFiles, places: [TargetPlace]) -> std.json.Value {
+    let ids: Vec<str> = []
+    for place in places { ids.push(files.files[place.file].targets[place.target].id.clone()) }
+    texts_json(ids)
+}
+
+/// What `script-projects` answers about `projects` and what this version does.
+priv fn assert_script_projects(mut r: Recording, title: str, cwd: str, projects: [ScriptProject]) needs { std.sys.Host, NativeTrees } fails { std.sys.IoError, clikit.Fault } {
+    let given: Vec<std.json.Value> = []
+    let lines: Vec<str> = []
+    let scopes: Vec<str> = ["="]
+    for p in projects {
+        given.push(godot_sources_json(p.given, [("options", options_json(p.options)), ("literals", texts_json(SCRIPT_LITERALS))]))
+        for line in script_project_lines(p, mut scopes) { lines.push(line.clone()) }
+    }
+    assert_same(title, answer(mut r, title, cwd, "script-projects", [input_file(cwd, list_json(given))?])?, std.text.join(lines, "\n"))
+}
+
+/// Each depth, with and without fixtures.
+priv fn every_script_depth() -> Vec<ReferenceOptions> {
+    let out: Vec<ReferenceOptions> = []
+    for fixtures in [false, true] {
+        for depth in [Option<u64>.None, .Some(1), .Some(2)] { out.push(ReferenceOptions { depth, fixtures }) }
+    }
+    for fixtures in [false, true] { out.push(ReferenceOptions { depth: .Some(0), fixtures }) }
+    out
+}
+
+/// The projects of TypeScript's tests: references, inheritance, singletons and scaling.
+priv fn pinned_script_projects() -> Vec<GodotSources> {
+    let counter = "class_name Counter\nstatic func value():\n    return \"before\"\n"
+    let other = "class_name Other\nstatic func value():\n    return \"other\"\n"
+    let out: Vec<GodotSources> = []
+    let groups: Vec<Vec<(str, str)>> = [
+        [("test.gd", "const EFFECT = preload(\"res://effect.gd\")\nconst UNUSED = preload(\"res://unused.gd\")\nvar effect: Variant\nfunc setup():\n    effect = track(EFFECT.new())\nfunc teardown():\n    effect = null\nfunc test_echo():\n    effect.show_echo()\n    assert(effect.get_child_count() == 1)\n"), ("effect.gd", "extends Node2D\nfunc show_echo():\n    add_echo()\nfunc add_echo():\n    add_child(Sprite2D.new())\nfunc unrelated():\n    pass\n"), ("unused.gd", "func show_echo():\n    pass\n")],
+        [("test.gd", "func test_value():\n    var counter = Counter.new()\n    assert(counter.value() == 1)\n"), ("counter.gd", "class_name Counter\nvar count = 0\nfunc _init():\n    count = 1\nfunc value():\n    return self.helper()\nfunc helper():\n    return tail()\nfunc tail():\n    return count\nfunc unrelated():\n    return 999\n")],
+        [("test.gd", "const Maker = preload(\"res://factory.gd\")\nfunc test_value(input: Counter):\n    var alias = input\n    var casted = find_something() as Counter\n    var created = Maker.create()\n    alias.value()\n    casted.value()\n    created.value()\n"), ("factory.gd", "func create() -> Counter:\n    return Counter.new()\nfunc unrelated():\n    return \"omit\"\n"), ("counter.gd", "class_name Counter\nfunc value():\n    return 1\nfunc unrelated():\n    pass\n")],
+        [("test.gd", "func test_value():\n    assert(helper() == 1)\nfunc helper():\n    var owner = Owner.new()\n    return owner.counter.value()\nfunc ignored():\n    pass\n"), ("owner.gd", "class_name Owner\nvar counter: Counter\nfunc ignored():\n    pass\n"), ("counter.gd", "class_name Counter\nfunc value():\n    return 1\n")],
+        [("test.gd", "func test_value():\n    var receiver = Counter.new()\n    receiver = mystery()\n    receiver.value()\n    dynamic.call(\"value\")\n"), ("counter.gd", "class_name Counter\nfunc value():\n    return 1\n")],
+        [("test.gd", "func test_value(Counter):\n    Counter.value()\n    Duplicate.value()\n"), ("counter.gd", counter.clone()), ("first.gd", "class_name Duplicate\nstatic func value():\n    return 1\n"), ("second.gd", "class_name Duplicate\nstatic func value():\n    return 2\n")],
+        [("test.gd", "func test_value():\n    var derived = Derived.new()\n    derived.value()\n"), ("derived.gd", "class_name Derived\nextends Base\nfunc unused():\n    pass\n"), ("base.gd", "class_name Base\nfunc value():\n    return helper()\nfunc helper():\n    return value()\n")],
+        [("test.gd", "func test_value():\n    var inner = Outer.Inner.new()\n    inner.value()\n"), ("outer.gd", "class_name Outer\nvar outer_only = 1\nclass Inner extends Base:\n    var inner_only = 2\n    func unused():\n        pass\n"), ("base.gd", "class_name Base\nfunc value():\n    return 1\n")],
+        [("test.gd", "class_name Coordinator\nfunc first():\n    return Counter.value()\nfunc second():\n    return 2\n"), ("counter.gd", "$counter\nfunc unrelated():\n    pass\n")],
+        [("test.gd", "const DATA = preload(\"res://data.tres\")\nfunc test_value():\n    assert(DATA != null)\n    Counter.value()\n"), ("data.tres", "[gd_resource type=\"Resource\" format=3]\n[resource]\nvalue = 5\n"), ("counter.gd", "$counter\nfunc unrelated():\n    pass\n")],
+        [("test.gd", "func test_value():\n    # Counter.value()\n    var text = \"Counter.value()\"\n    pass\n"), ("counter.gd", counter.clone())],
+        [("test.gd", "func test_value():\n    First.value()\n"), ("first.gd", "class_name First\nstatic func value():\n    return helper()\nstatic func helper():\n    return Second.value()\n"), ("second.gd", "class_name Second\nstatic func value():\n    return 1\n")],
+        [("test.gd", "const UNUSED = preload(\"res://unused.gd\")\nconst DATA = preload(\"res://scene.tscn\")\nfunc test_value():\n    Counter.value()\n"), ("unused.gd", "func unused():\n    pass\n"), ("scene.tscn", "[gd_scene format=3]\n[node name=\"Root\" type=\"Node\"]\n"), ("counter.gd", counter.clone())],
+        [("test.gd", "const PATH = \"res://counter.gd\"\nfunc test_value():\n    PATH.value()\n"), ("counter.gd", counter.clone())],
+        [("test.gd", "var counter: Counter = Counter.new()\nfunc test_value():\n    counter.value()\n"), ("counter.gd", "class_name Counter\nvar number = 0\nfunc _init():\n    number = 1\nfunc value():\n    return number\n")],
+        [("test.gd", "const CounterScript: GDScript = preload(\"res://counter.gd\")\nfunc test_value():\n    var counter = CounterScript.new()\n    counter.value()\n"), ("counter.gd", "func value():\n    return 1\nfunc unrelated():\n    pass\n")],
+        [("test.gd", "var counter: Counter = get_unknown_counter()\nfunc test_value():\n    counter.value()\n"), ("counter.gd", "class_name Counter\nfunc value():\n    return 1\n")],
+        [("chain.gd", "extends Node\nfunc start():\n\treturn step0()\n\nfunc step0():\n\treturn step1()\n\nfunc step1():\n\treturn 0\n")],
+        [("base.gd", "class_name Base\nextends Node\nvar helper: Helper\nfunc near(value: Middle):\n\treturn value.work(1)\n"), ("middle.gd", "class_name Middle\nextends Base\nfunc work(value):\n\treturn helper.run(value)\n"), ("helper.gd", "class_name Helper\nextends Node\nfunc run(value):\n\treturn value\n"), ("far.gd", "extends Node\nfunc far(value: Middle):\n\treturn value.work(1)\n")],
+        [("root.gd", "class_name Root\nextends Node\nvar service = Maker.new().make()\nfunc direct(caller: Caller):\n\tcaller.go(1)\nfunc lowered(other: Other, caller: Caller):\n\tother.lower()\n\tcaller.go(1)\n"), ("outer.gd", "class_name Outer\nextends Root\nvar late: Late\nfunc lower():\n\tpass\n"), ("inner.gd", "class_name Inner\nextends Outer\nvar early: Early\nfunc make():\n\treturn 1\n"), ("caller.gd", "class_name Caller\nextends Inner\nfunc go(early):\n\tself.early.run()\n\tservice.use()\n\tself.late.run()\n"), ("maker.gd", "class_name Maker\nextends Inner\nfunc _init():\n\tpass\n"), ("other.gd", "class_name Other\nextends Outer\n"), ("early.gd", "class_name Early\nextends Node\nfunc run():\n\tpass\n"), ("late.gd", "class_name Late\nextends Node\nfunc run():\n\tpass\n")],
+    ]
+    for group in groups { out.push(GodotSources { sources: group.clone() }) }
+    for literal in ["\"res://co\\u0075nter.gd\"", "\"\"\"res://counter.gd\"\"\"", "r\"res://counter.gd\""] {
+        out.push(GodotSources { sources: [("test.gd", "const CounterScript = preload($literal)\nfunc test_value():\n    CounterScript.new().value()\n"), ("counter.gd", "func value():\n    return 42\n")] })
+    }
+    for source in [
+        "func test_value(input):\n    match input:\n        var Counter:\n            Counter.value()\n",
+        "func test_value(input):\n    match input:\n        var Counter when Counter.value():\n            pass\n",
+        "var receiver: Counter\nfunc test_value(condition):\n    if condition:\n        var receiver: Other\n        receiver.value()\n    return receiver.value()\n",
+        "var receiver: Counter\nfunc test_value():\n    receiver.value()\n    var receiver: Other\n    return receiver.value()\n",
+        "func test_value(condition):\n    if condition:\n        var Counter: Other\n        Counter.value()\n    return Counter.value()\n",
+        "func test_value(items):\n    for Counter in items:\n        Counter.value()\n    return Counter.value()\n",
+        "func test_value(input):\n    match input:\n        var Counter:\n            Counter.value()\n    return Counter.value()\n",
+        "func test_value(input):\n    match input:\n        var Counter when false:\n            pass\n        _ when Counter.value():\n            pass\n",
+        "var receiver: Counter\nfunc test_value():\n    var alias = receiver\n    var receiver: Other\n    receiver.value()\n    return alias.value()\n",
+        "var receiver = Counter.new()\nfunc test_value(condition):\n    if condition:\n        var receiver = Other.new()\n        receiver = mystery()\n        receiver.value()\n    return receiver.value()\n",
+    ] { out.push(GodotSources { sources: [("test.gd", source.clone()), ("other.gd", other.clone()), ("counter.gd", counter.clone())] }) }
+    for group in [
+        ("func enabled():\n    return flag\n", "class_name Base\nconst DEFAULT_FLAG = true\nvar flag = DEFAULT_FLAG\nvar irrelevant = false\n"),
+        ("func enabled(flag):\n    return flag\n", "class_name Base\nvar flag = true\n"),
+        ("func enabled():\n    var flag = false\n    return flag\n", "class_name Base\nvar flag = true\n"),
+        ("var flag = false\nfunc enabled():\n    return flag\n", "class_name Base\nvar flag = true\n"),
+        ("func enabled():\n    return flag\n", "class_name Base\nextends Derived\nvar flag = true\n"),
+        ("func enabled():\n    return self.absent_flag\n", "class_name Base\nextends Derived\nvar flag = true\n"),
+        ("func enabled():\n    return flag\n", "class_name Base\nvar flag = External.value()\n"),
+        ("func enabled(condition):\n    if condition:\n        var flag = false\n        print(flag)\n    return flag\n", "class_name Base\nvar flag = true\n"),
+    ] {
+        out.push(GodotSources { sources: [("derived.gd", "class_name Derived\nextends Intermediate\n${group.0}"), ("intermediate.gd", "class_name Intermediate\nextends Base\n"), ("base.gd", group.1.clone()), ("external.gd", "class_name External\nstatic func value():\n    return Further.value()\n"), ("further.gd", "class_name Further\nstatic func value():\n    return true\n")] })
+    }
+    for header in ["class_name Derived extends Base", "class_name Derived extends \"res://base.gd\"", "class_name Derived\nextends Base", "class_name Derived\nextends \"res://base.gd\""] {
+        out.push(GodotSources { sources: [("derived.gd", "$header\nfunc enabled():\n    return flag\n"), ("base.gd", "class_name Base\nvar flag = true\n")] })
+    }
+    for name in ["toString", "constructor", "__proto__", "Service"] {
+        let target = ("target.gd", "func value():\n    return $name.value()\n")
+        let global = ("global.gd", "class_name $name\nstatic func value():\n    return 42\n")
+        let single = ("singleton.gd", "extends Node\nfunc value():\n    return 7\n")
+        out.push(GodotSources { sources: [target.clone(), global.clone()] })
+        out.push(GodotSources { sources: [target.clone()] })
+        out.push(GodotSources { sources: [target, global, single], configuration: "[autoload]\n$name=\"*res://singleton.gd\"\n" })
+    }
+    out
+}
+
+/// What a script of a thrown project begins with.
+priv fn thrown_script_header(mut d: Dice, name: str) -> str {
+    let base = thrown_piece(mut d, ["Node", "Alpha", "Beta", "Gamma", "Alpha.Inner", "\"res://plain.gd\"", "\"res://beta.gd\"", "Missing"])
+    if name.is_empty() { "extends $base\n" } else { "class_name $name\nextends $base\n" }
+}
+
+/// Projects of thrown scripts, scenes and resources that name each other.
+priv fn thrown_script_projects(mut d: Dice, count: u64) -> Vec<ScriptProject> {
+    let out: Vec<ScriptProject> = []
+    for _ in 0..count {
+        let sources: Vec<(str, str)> = []
+        for script in [("alpha.gd", "Alpha"), ("beta.gd", "Beta"), ("sub/gamma.gd", if roll(mut d, 6) == 0 { "Beta" } else { "Gamma" }), ("plain.gd", "")] {
+            let header = thrown_script_header(mut d, script.1)
+            sources.push((script.0.clone(), thrown_script(mut d, header)))
+        }
+        for path in ["main.tscn", "part.tscn"] { sources.push((path.clone(), thrown_scene(mut d, "scene"))) }
+        sources.push(("data.tres", thrown_scene(mut d, "resource")))
+        sources.push(("notes.txt", "zażółć \"🦊\"\n"))
+        let configuration = match roll(mut d, 3) {
+            0 => "",
+            1 => "[autoload]\nGame=\"*${thrown_piece(mut d, SCRIPT_REFERENCES)}\"\n",
+            _ => "[autoload]\nGame=\"*res://plain.gd\"\nBeta=\"*${thrown_piece(mut d, SCRIPT_REFERENCES)}\"\n",
+        }
+        let context: Vec<str> = if roll(mut d, 3) == 0 { ["beta.gd"] } else { [] }
+        let options: Vec<ReferenceOptions> = []
+        for depth in [Option<u64>.None, .Some(1), .Some(2), .Some(0)] { options.push(ReferenceOptions { depth, fixtures: roll(mut d, 2) == 0, source_bytes: if roll(mut d, 2) == 0 { .None } else { .Some(roll(mut d, 2500)) } }) }
+        out.push(ScriptProject { given: GodotSources { sources, context, configuration }, options })
+    }
+    out
+}
+
+test "gdscript: selections, callers, declarations and uses of literals are those of TypeScript" {
+    provide { std.sys.Host, NativeTrees.Live, TreeSitter } {
+        let t = std.r#test.TempDir.with_prefix("argus-scripts")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let r = recording("script-selections")?
+        let pinned: Vec<ScriptProject> = []
+        for given in pinned_script_projects() { pinned.push(ScriptProject { given: given.clone(), options: every_script_depth() }) }
+        assert_script_projects(mut r, "pinned", t.path(), pinned)?
+        let d = Dice { state: 123456789362436069 }
+        let thrown = thrown_script_projects(mut d, SCRIPT_PROJECT_THROWS)
+        assert_script_projects(mut r, "thrown", t.path(), thrown)?
+        close_recording(r)?
+    }
+}

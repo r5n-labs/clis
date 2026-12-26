@@ -33,8 +33,12 @@ priv fn resource_project_json(p: ResourceProject) -> std.json.Value {
     ])
 }
 
-/// `s` as `selectionFields` in scripts/reference-formats.ts writes it.
 priv fn selection_json(s: ReferenceSelection) -> std.json.Value {
+    list_json(selection_fields(s))
+}
+
+/// The fields of `s` as `selectionFields` in scripts/reference-formats.ts writes them.
+priv fn selection_fields(s: ReferenceSelection) -> Vec<std.json.Value> {
     let unresolved: std.json.Value = .Null
     if s.unresolved is .Some(entries) {
         let out: Vec<std.json.Value> = []
@@ -42,7 +46,7 @@ priv fn selection_json(s: ReferenceSelection) -> std.json.Value {
         unresolved = list_json(out)
     }
     let scope: std.json.Value = if s.scope is .Some(text) { clikit.str_json(text) } else { .Null }
-    list_json([clikit.str_json(s.source), pairs_text(s.related), unresolved, scope])
+    [clikit.str_json(s.source), pairs_text(s.related), unresolved, scope]
 }
 
 /// The files of `p`, those that are no resource as plain text, and the index over them.

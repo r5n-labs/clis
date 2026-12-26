@@ -16,6 +16,7 @@ type Usage = {
 
 const SCRIPT = "gdscript";
 const PROJECT_FILE = "project.godot";
+const SAME = "=";
 
 async function projectOf({ sources, context, configuration }: Given) {
   const { createAnalysis } = await loadSource("composition/analysis.ts");
@@ -31,6 +32,20 @@ const usageFields = (usage: Usage) => {
   const { source, strings, related } = usage.evidence();
   return [usage.target.id, source, [...strings], related.map((entry) => [entry.path, entry.source])];
 };
+
+function changedFields(selections: readonly (readonly unknown[] | undefined)[], scopes: unknown[]): unknown[] {
+  let former: string[] = [];
+  return selections.map((selection) => {
+    const fields = selection?.map((field) => JSON.stringify(field)) ?? [];
+    const changed = selection?.map((field, index) => (fields[index] === former[index] ? SAME : field)) ?? null;
+    former = fields;
+    if (!changed) return null;
+    const scope = changed.pop();
+    const known = scopes.indexOf(scope);
+    if (known < 0) scopes.push(scope);
+    return [...changed, known < 0 ? scope : known];
+  });
+}
 
 async function eachProject<T extends Given>(run: (given: T) => Promise<unknown[]>): Promise<string> {
   const lines: string[] = [];
@@ -52,22 +67,27 @@ async function sinkOf(budget: number) {
 }
 
 export const godotQueries: Record<string, Query> = {
-  "script-projects": () =>
-    eachProject<ScriptProject>(async (given) => {
+  "script-projects": () => {
+    const scopes: unknown[] = [SAME];
+    return eachProject<ScriptProject>(async (given) => {
       const project = await projectOf(given);
       const scripts = [...project.files.values()].filter((file) => file.adapterId === SCRIPT);
       const { references, literalUsages, declarations } = project.analysis.context(project, scripts[0]?.path ?? "");
       return [
         ...scripts.flatMap((file) =>
           file.targets.flatMap((target) => [
-            ...given.options.map((option) => selectionFields(references.select(target, optionFields(option)))),
+            changedFields(
+              given.options.map((option) => selectionFields(references.select(target, optionFields(option)))),
+              scopes,
+            ),
             references.usages(target).map((caller: Target) => caller.id),
           ]),
         ),
         ...given.sources.map(([path]) => declarations(path) ?? null),
         ...given.literals.map((literal) => literalUsages(literal).map(usageFields)),
       ];
-    }),
+    });
+  },
   "godot-runtimes": () =>
     eachProject<RuntimeProject>(async (given) => {
       const project = await projectOf(given);
