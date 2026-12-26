@@ -210,11 +210,6 @@ priv fn rate_limit_detail(answer: HttpAnswer) -> str {
 /// The last whole second a nanosecond timestamp can hold.
 priv const MAX_ISO_SECONDS: f64 = 9_223_372_036.0
 
-/// `n` as JavaScript prints it, for the numbers a header holds.
-priv fn number_text(n: f64) -> str {
-    if n == n.floor() && n < 1.0e15 { "${n.to_u64()}" } else { "$n" }
-}
-
 /// The `message` of the JSON document `body`, or `""`.
 priv fn answer_message(body: str) -> str {
     let .Some(doc) = parse_json(body) else { return "" }

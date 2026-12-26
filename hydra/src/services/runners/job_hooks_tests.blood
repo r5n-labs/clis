@@ -37,16 +37,6 @@ priv struct HookCase {
     settings: Vec<str> = []
 }
 
-priv fn hook_state_name(s: JobHookState) -> str {
-    match s {
-        .Configured => "configured",
-        .Outdated => "outdated",
-        .Missing => "missing",
-        .Foreign => "foreign",
-        .Off => "off",
-    }
-}
-
 priv fn hook_states(seen: JobHookInspection) -> std.json.Value {
     jstr("${hook_state_name(seen.started)} ${hook_state_name(seen.completed)}")
 }

@@ -30,6 +30,15 @@ priv fn io_text(kind: std.sys.IoKind, path: str) -> str {
 /// it is new, and writes two-space JSON through a temporary file renamed over the end of the
 /// file's symbolic links, keeping its permission bits.
 priv fn set_config_key(home: str, key: str, value: std.json.Value) needs { std.sys.Fs, std.sys.Clock, std.sys.Random } fails { clikit.Fault } {
+    change_config_key(home, key, .Some(value.clone()))?
+}
+
+/// Saves the `config.json` of `home` without the top-level `key`.
+priv fn drop_config_key(home: str, key: str) needs { std.sys.Fs, std.sys.Clock, std.sys.Random } fails { clikit.Fault } {
+    change_config_key(home, key, .None)?
+}
+
+priv fn change_config_key(home: str, key: str, value: Option<std.json.Value>) needs { std.sys.Fs, std.sys.Clock, std.sys.Random } fails { clikit.Fault } {
     let path = state_paths(home).config
     let target = save_target(path)
     let lock_path = config_lock_path(target)
@@ -51,11 +60,11 @@ priv fn save_target(path: str) -> str needs { std.sys.Fs } {
     std.sys.Fs.resolve(path) ?? path.clone()
 }
 
-priv fn save_locked(path: str, target: str, key: str, value: std.json.Value) needs { std.sys.Fs } fails { clikit.Fault } {
+priv fn save_locked(path: str, target: str, key: str, value: Option<std.json.Value>) needs { std.sys.Fs } fails { clikit.Fault } {
     let existing: Option<std.json.Value> = read_stored(path, target)?
     let doc: std.json.Value = existing ?? jempty()
     if member(doc, "profiles").is_none() { doc = with_key(doc, "profiles", jempty()) }
-    doc = with_key(doc, key, value)
+    doc = if value is .Some(v) { with_key(doc, key, v) } else { without_key(doc, key) }
     let mode: u32 = match existing {
         .Some(_) => match (try std.sys.Fs.stat(target)) {
             .Ok(st) => st.mode.to_u32() & PERMISSION_BITS,

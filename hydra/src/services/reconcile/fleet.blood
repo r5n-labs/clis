@@ -12,6 +12,8 @@ pub struct Place {
     pub home: str
     pub cwd: str
     pub user_home: str
+    /// The path Hydra was started from, or `""` when the system does not tell.
+    pub program: str = ""
 }
 
 /// A repository or organisation with the runners of this home in it.

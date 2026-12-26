@@ -1,0 +1,100 @@
+namespace hydra
+
+priv const PROFILE_HINT: str = "Run \"hydra profile --help\" for usage."
+
+/// `hydra profile [name]`, with `--default` and `--remove`.
+priv fn run_profile(call: Call) -> Finished needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Clock, std.sys.Random, std.sys.Stdio, clikit.Sys, clikit.Console, Child, Groups } fails { clikit.Fault } {
+    let name = operand(call, 0)
+    let makes_default = has_flag(call, "default")
+    let removes = has_flag(call, "remove")
+    if makes_default && removes { fail clikit.usage_error("Pass either --default or --remove, not both", PROFILE_HINT) }
+    if has_flag(call, "yes") && !removes { fail clikit.usage_error("--yes needs --remove", PROFILE_HINT) }
+    if name.is_none() && (makes_default || removes) {
+        let mode = if makes_default { "--default" } else { "--remove" }
+        fail clikit.usage_error("$mode needs a profile name", "Use hydra profile <name> $mode")
+    }
+    if makes_default { return set_default_profile(call, name)? }
+    if removes { return remove_profile(call, name)? }
+    list_profiles(call, name)?
+}
+
+priv fn list_profiles(call: Call, only: Option<str>) -> Finished needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Clock, std.sys.Stdio, Child } fails { clikit.Fault } {
+    let profiles: Vec<Profile> = if only.is_none() { require_profiles(call.config)? } else { [resolve_profile(call.config, only)?] }
+    let documents: Vec<std.json.Value> = []
+    let texts: Vec<str> = []
+    for profile in profiles {
+        let running: Vec<str> = []
+        for info in list_profile_runners(profile)? {
+            if info.status == .Running { running.push(info.id.clone()) }
+        }
+        let own = profile_runners(call.config, profile.key)
+        let up: u64 = 0
+        for record in own {
+            if running.contains(record.id) { up += 1 }
+        }
+        let is_default = call.config.default_profile == .Some(profile.key.clone())
+        let labels: str = profile.labels.clone() ?? ""
+        let members = [("default", jbool(is_default)), ("name", jstr(profile.key)), ("namePrefix", jstr(profile.prefix))].to_vec()
+        if profile.count is .Some(count) { members.push(("numberOfMachines", jnum(count))) }
+        members.append_cloned([("os", jstr(profile.os)), ("provider", jstr("github")), ("runners", jnum(own.len())), ("running", jnum(up)), ("url", jstr(profile.url))])
+        if !labels.is_empty() { members.push(("labels", jstr(labels))) }
+        documents.push(from_members(members))
+
+        let wanted: str = if profile.count is .Some(count) { "$count" } else { "undefined" }
+        let lines: Vec<str> = [
+            if is_default { "${profile.key} (default)" } else { profile.key.clone() },
+            "  URL:      ${profile.url}",
+            "  Provider: github",
+            "  OS:       ${profile.os}",
+            "  Name:     ${profile.prefix}",
+            "  Runners:  ${own.len()}/$wanted created, $up running",
+        ]
+        if !labels.is_empty() { lines.push("  Labels:   $labels") }
+        texts.push(std.text.join(lines, "\n"))
+    }
+    if only.is_none() { texts.push("${profiles.len()} profile(s)") }
+    let out: Vec<(str, std.json.Value)> = []
+    if call.config.default_profile is .Some(key) { out.push(("defaultProfile", jstr(key))) }
+    out.push(("profiles", jlist(documents)))
+    say_text(call.json, std.text.join(texts, "\n\n"))
+    finished(from_members(out))
+}
+
+priv fn set_default_profile(call: Call, name: Option<str>) -> Finished needs { std.sys.Fs, std.sys.Clock, std.sys.Random, std.sys.Stdio } fails { clikit.Fault } {
+    let key = resolve_profile(call.config, name)?.key
+    let changed = call.config.default_profile != .Some(key.clone())
+    if changed { set_config_key(call.place.home, "defaultProfile", jstr(key))? }
+    say_text(call.json, if changed { "Default profile set to \"$key\"." } else { "\"$key\" is already the default profile." })
+    finished(from_members([("changed", jbool(changed)), ("defaultProfile", jstr(key))]))
+}
+
+priv fn remove_profile(call: Call, name: Option<str>) -> Finished needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Clock, std.sys.Random, std.sys.Stdio, clikit.Sys, clikit.Console, Child, Groups } fails { clikit.Fault } {
+    let profile = resolve_profile(call.config, name)?
+    let key = profile.key.clone()
+    let own = profile_runners(call.config, key)
+    for record in own {
+        assert_recorded_directory(profile, record)?
+    }
+    let agreed = own.is_empty() || has_consent(
+        call,
+        "This will stop and remove ${own.len()} runner(s). Continue?",
+        "Runner removal requires confirmation",
+        "Pass --yes to remove the profile and its runners without a prompt: hydra profile --remove $key --yes",
+    )?
+    if !agreed { return finished(profile_removal_json(key, false, [])) }
+    let removed = remove_all(call, profile, own)?
+
+    let config = load_config(call.place.home)?
+    let left = config.profiles.clone()
+    left.retain(|p| p.key != key)
+    set_config_key(call.place.home, "profiles", profiles_json(left))?
+    if config.default_profile == .Some(key.clone()) {
+        if left.is_empty() { drop_config_key(call.place.home, "defaultProfile")? } else { set_config_key(call.place.home, "defaultProfile", jstr(left[0].key))? }
+    }
+    say_text(call.json, "Removed profile \"$key\".")
+    finished(profile_removal_json(key, true, removed))
+}
+
+priv fn profile_removal_json(key: str, removed: bool, runners: [str]) -> std.json.Value {
+    from_members([("profile", jstr(key)), ("removed", jbool(removed)), ("runners", jstrs(runners))])
+}

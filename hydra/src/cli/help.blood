@@ -1,0 +1,128 @@
+namespace hydra
+
+/// `lines` under `title`, or nothing without lines.
+priv fn section(title: str, lines: [str]) -> str {
+    if lines.is_empty() { "" } else { "$title\n${std.text.join(lines.to_vec(), "\n")}" }
+}
+
+/// The sections that hold something, with an empty line between them.
+priv fn join_sections(sections: [str]) -> str {
+    let kept: Vec<str> = []
+    for s in sections {
+        if !s.is_empty() { kept.push(s.clone()) }
+    }
+    std.text.join(kept, "\n\n")
+}
+
+/// One section for each tier of `commands` that has any; the names line up across them.
+priv fn command_sections(commands: [CommandSpec], all: bool) -> Vec<str> {
+    let shown: Vec<CommandSpec> = []
+    let rows: Vec<(str, str)> = []
+    for command in commands {
+        if command.tier == .Internal && !all { continue }
+        shown.push(command.clone())
+        rows.push((command_name(command), command.description.clone()))
+    }
+    let lines = clikit.columns(rows)
+    let out: Vec<str> = []
+    for tier in TIERS {
+        let of_tier: Vec<str> = []
+        for i in 0..shown.len() {
+            if shown[i].tier == tier { of_tier.push(lines[i].clone()) }
+        }
+        let title: str = match tier {
+            .Primary => "Commands:",
+            .Advanced => "More commands:",
+            .Internal => "Internal commands:",
+        }
+        out.push(section(title, of_tier))
+    }
+    out
+}
+
+/// Where to find the commands that `command_sections` left out.
+priv fn hidden_note(commands: [CommandSpec], all: bool, path: str) -> str {
+    let hidden: u64 = 0
+    for command in commands {
+        if command.tier == .Internal { hidden += 1 }
+    }
+    if all || hidden == 0 { return "" }
+    let words: str = if path.is_empty() { "" } else { " $path" }
+    "Run $NAME $HELP_COMMAND --all$words to also list $hidden internal ${if hidden == 1 { "command" } else { "commands" }}."
+}
+
+priv fn option_rows(options: [OptionSpec]) -> Vec<(str, str)> {
+    let rows: Vec<(str, str)> = []
+    for option in options {
+        let short: str = if option.short.is_empty() { "    " } else { "-${option.short}, " }
+        let value = match option.kind {
+            .Flag => "",
+            .Number => " <number>",
+            .Text => " <value>",
+        }
+        let default: str = if !option.shown_default.is_empty() {
+            " (default: ${option.shown_default})"
+        } else if option.default is .Some(n) {
+            " (default: $n)"
+        } else {
+            ""
+        }
+        rows.push(("$short${long_flag(option)}$value", "${option.description}$default"))
+    }
+    rows
+}
+
+priv fn suggestion_rows(suggestions: [Suggestion]) -> Vec<(str, str)> {
+    let rows: Vec<(str, str)> = []
+    for s in suggestions {
+        rows.push((s.command.clone(), s.reason.clone()))
+    }
+    rows
+}
+
+/// The help page of Hydra, with `suggestions` for the home and, with `all`, its internal commands.
+priv fn root_help(suggestions: [Suggestion], all: bool) -> str {
+    let info = hydra_info()
+    let commands = commands_below("")
+    let note = hidden_note(commands, all, "")
+    let sections: Vec<str> = [
+        "$TITLE v$VERSION\n${info.description}",
+        section("Suggested:", clikit.columns(suggestion_rows(suggestions))),
+        "Usage:\n  $NAME [command] [options]",
+    ]
+    sections.append_cloned(command_sections(commands, all))
+    sections.push(section("Options:", clikit.columns(option_rows(global_options()))))
+    sections.push(clikit.exit_codes_text(info))
+    sections.push("Run $NAME <command> --help for command details.${if note.is_empty() { "" } else { "\n$note" }}")
+    join_sections(sections)
+}
+
+/// The help page of `command`.
+priv fn command_help(command: CommandSpec, all: bool) -> str {
+    let below = commands_below(command.path)
+    let usage = "$NAME ${command.path}"
+    let arguments: Vec<(str, str)> = []
+    for p in command.positionals {
+        let name: str = if p.variadic { "${p.name}..." } else { p.name.clone() }
+        usage.push(" [$name]")
+        arguments.push((name, "${p.description} (optional)"))
+    }
+    let lines: Vec<str> = []
+    if !below.is_empty() { lines.push("  $NAME ${command.path} <command> [options]") }
+    lines.push("  $usage [options]")
+    if command.prompts { lines.push("  Omit positional arguments to run interactively.") }
+    let options = command.options.clone()
+    if command.json { options.push(json_option()) }
+    let examples: Vec<str> = []
+    for example in command.examples {
+        examples.push("  $example")
+    }
+    let sections: Vec<str> = ["$NAME ${command.path}\n${command.description}", section("Usage:", lines)]
+    sections.append_cloned(command_sections(below, all))
+    sections.push(section("Arguments:", clikit.columns(arguments)))
+    sections.push(section("Options:", clikit.columns(option_rows(options))))
+    sections.push(section("Examples:", examples))
+    sections.push(clikit.exit_codes_text(hydra_info()))
+    sections.push(hidden_note(below, all, command.path))
+    join_sections(sections)
+}

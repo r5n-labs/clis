@@ -144,6 +144,14 @@ priv fn fold_messages(mut queue: AlertQueue, sink: SinkName, only_held: bool) ->
     .Some(id)
 }
 
+/// Why `sink` gets no messages, when it refused one.
+priv fn stopped_sink(state: QueueState, sink: SinkName) -> Option<SinkStop> {
+    for (name, stop) in state.stopped {
+        if name == sink { return .Some(stop.clone()) }
+    }
+    .None
+}
+
 /// Whether the sink at `at` refused a message and still has the same settings. When they changed, it
 /// is tried again at once.
 priv fn is_sink_stopped(mut queue: AlertQueue, at: u64) -> bool needs { std.sys.Fs, std.sys.Clock } {

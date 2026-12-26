@@ -1,0 +1,271 @@
+namespace hydra
+
+/// Why `update` left a runner on its version.
+@derive(std.Eq, Copy)
+pub enum SkipReason {
+    Busy,
+    NotRegistered,
+    RolloutHalted,
+}
+
+/// What `update` did with one runner.
+@derive(Copy)
+priv enum Updated {
+    Current,
+    /// Its version was the latest; its job hooks were not.
+    Refreshed { needs_restart: bool },
+    Skipped { reason: SkipReason },
+    Replaced { restarted: bool },
+}
+
+/// The runners of one profile that read their new job hook settings only when they start again.
+priv struct RestartNeeded {
+    profile: str
+    ids: Vec<str>
+    total: u64
+}
+
+/// A rollout that stopped because a restarted batch did not show online.
+priv struct Halt {
+    profile: str
+    pending: Vec<str>
+    reason: str
+}
+
+/// What `update` did, with the profile each runner belongs to.
+priv struct UpdateReport {
+    failed: Vec<(str, RunnerFailure)> = []
+    refreshed: Vec<str> = []
+    restarts: Vec<RestartNeeded> = []
+    skipped: Vec<(str, str, SkipReason)> = []
+    updated: Vec<(str, str, bool, str)> = []
+    halt: Option<Halt> = .None
+}
+
+priv fn skip_name(reason: SkipReason) -> str {
+    match reason {
+        .Busy => "busy",
+        .NotRegistered => "not-registered",
+        .RolloutHalted => "rollout-halted",
+    }
+}
+
+priv fn skip_text(reason: SkipReason) -> str {
+    match reason {
+        .Busy => "running a job; left on its current version until it is idle",
+        .NotRegistered => "no registered runner in its directory; drop the record with hydra remove",
+        .RolloutHalted => "left on its current version because the previous batch did not come back online",
+    }
+}
+
+/// `hydra update`.
+priv fn run_update(call: Call) -> Finished needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Clock, std.sys.Random, std.sys.Stdio, std.tasks.Tasks, clikit.Sys, Child, Groups } fails { clikit.Fault } {
+    let size = whole_option(call, "batch", 1, "--batch must be a positive whole number")?
+    let limit_s = wait_seconds_of(call)?
+    let config = call.config
+    if config.runners.is_empty() { fail clikit.fault(EXIT_TAG, "No runners found", NO_RUNNERS_HINT) }
+    let profiles: Vec<Profile> = []
+    for record in config.runners {
+        if profiles.any(|p| p.key == record.profile) { continue }
+        let found: Option<Profile> = config.profiles.find { p => p.key == record.profile }
+        if found is .Some(profile) {
+            let _ = resolve_job_hooks(profile.job_hooks)?
+            profiles.push(profile.clone())
+        }
+    }
+    let github = connect_github(config)
+    require_app_programs(github)?
+    let report = UpdateReport {}
+    for profile in profiles {
+        update_profile(call, profile, size, limit_s, mut github, mut report)?
+    }
+    say(call.json, update_summary(report))
+    clean_up_when_due(call)
+    ending_with(finished(update_json(report)), update_fault(report))
+}
+
+/// Updates the runners of `profile`, `size` at a time.
+priv fn update_profile(call: Call, profile: Profile, size: u64, limit_s: u64, mut github: GitHub, mut report: UpdateReport) needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Clock, std.sys.Random, std.sys.Stdio, std.tasks.Tasks, clikit.Sys, Child, Groups } fails { clikit.Fault } {
+    let records = profile_runners(call.config, profile.key)
+    let provider = new_provider(call.place.home, profile)
+    say(call.json, "Checking for updates for \"${profile.key}\"...")
+    let latest = ensure_downloaded(mut provider, mut github)?.version
+    say(call.json, "Latest: v$latest")
+    let running: Vec<str> = []
+    for info in list_profile_runners(profile)? {
+        if info.status == .Running { running.push(info.id.clone()) }
+    }
+    let around = surroundings(call.config)
+    let restarts: Vec<str> = []
+    let at: u64 = 0
+    while at < records.len() {
+        let end = at + std.num.min(size, records.len() - at)
+        let batch: Vec<RunnerRecord> = records[at..end].to_vec()
+        at = end
+        say(call.json, "Updating ${std.text.join(record_ids(batch), ", ")}...")
+        let outcomes = std.tasks.for_n_bounded(batch.len(), std.num.min(batch.len(), MOST_AT_ONCE)) { i =>
+            let done = update_beside(provider, github, batch[i], latest, contains_str(running, batch[i].id), around)
+            say(call.json, update_line(batch[i].id, done))
+            done
+        }
+        let restarted: Vec<str> = []
+        for i in 0..batch.len() {
+            let id = batch[i].id.clone()
+            match outcomes[i] {
+                .Ok(.Current) => {},
+                .Ok(.Refreshed { needs_restart }) => {
+                    report.refreshed.push(id.clone())
+                    if needs_restart { restarts.push(id) }
+                },
+                .Ok(.Skipped { reason }) => report.skipped.push((id, profile.key.clone(), reason)),
+                .Ok(.Replaced { restarted: again }) => {
+                    if again { restarted.push(id.clone()) }
+                    report.updated.push((id, profile.key.clone(), again, latest.clone()))
+                },
+                .Err(f) => report.failed.push((profile.key.clone(), runner_failure(id, f))),
+            }
+        }
+        if !has_flag(call, "wait") || restarted.is_empty() { continue }
+        let halt = wait_for_batch(call, profile, mut github, restarted, limit_s)
+        if halt.is_none() { continue }
+        report.halt = halt
+        for left in records[at..] {
+            report.skipped.push((left.id.clone(), profile.key.clone(), .RolloutHalted))
+        }
+        break
+    }
+    if !restarts.is_empty() { report.restarts.push(RestartNeeded { profile: profile.key.clone(), ids: restarts, total: records.len() }) }
+}
+
+priv fn record_ids(records: [RunnerRecord]) -> Vec<str> {
+    let out: Vec<str> = []
+    for record in records {
+        out.push(record.id.clone())
+    }
+    out
+}
+
+/// Updates one runner as a worker thread does, with a copy of the download and of the token.
+priv fn update_beside(provider: Provider, github: GitHub, record: RunnerRecord, latest: str, was_running: bool, around: Surroundings) -> Result<Updated, clikit.Fault> needs { std.sys.Fs, std.sys.Process, std.sys.Clock, std.sys.Random, Groups } {
+    let own_provider = provider.clone()
+    let own_github = github.clone()
+    provide { std.sys.Env.Fixed(std.sys.EnvMap.empty()), Child.Fixed(around.vars.clone()), clikit.Sys.Fixed(around.cwd.clone(), around.uid, around.owners.clone()) } {
+        try update_recorded(mut own_provider, mut own_github, record, latest, was_running)
+    }
+}
+
+priv fn update_recorded(mut provider: Provider, mut github: GitHub, record: RunnerRecord, latest: str, was_running: bool) -> Updated needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Clock, std.sys.Random, clikit.Sys, Child, Groups } fails { clikit.Fault } {
+    let profile = provider.profile.clone()
+    assert_recorded_directory(profile, record)?
+    let directory = runner_directory(profile, record.id)?
+    if !is_registered(directory) { return .Skipped { reason: .NotRegistered } }
+    if runner_version(directory) == .Some(latest.clone()) {
+        let sync = configure_job_hooks(profile, record.id)?
+        if !sync.env_changed && !sync.scripts_changed { return .Current }
+        return .Refreshed { needs_restart: sync.env_changed && was_running }
+    }
+    if was_running && is_runner_busy(directory)? { return .Skipped { reason: .Busy } }
+    if was_running { let _ = stop_runner(record.id, directory)? }
+    update_runner(mut provider, mut github, record.id)?
+    if was_running { let _ = start_runner(record.id, directory, || true)? }
+    .Replaced { restarted: was_running }
+}
+
+priv fn update_line(id: str, done: Result<Updated, clikit.Fault>) -> str {
+    match done {
+        .Ok(.Current) => "● $id up to date",
+        .Ok(.Refreshed { .. }) => "✓ $id (job hooks)",
+        .Ok(.Skipped { reason }) => "! $id ${skip_text(reason)}",
+        .Ok(.Replaced { restarted }) => if restarted { "✓ $id (restarted)" } else { "✓ $id" },
+        .Err(f) => failure_line(runner_failure(id, f)),
+    }
+}
+
+/// Waits until GitHub shows the runners `ids` online, or says why the rollout stops here.
+priv fn wait_for_batch(call: Call, profile: Profile, mut github: GitHub, ids: Vec<str>, limit_s: u64) -> Option<Halt> needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Clock, std.sys.Stdio, clikit.Sys, Child } {
+    let names = std.text.join(ids, ", ")
+    say(call.json, "Waiting for $names to show online on GitHub...")
+    let waited = try await_online(call.config, profile, mut github, ids, limit_s)
+    match waited {
+        .Ok(ready) => {
+            let pending = std.text.join(ready.pending.clone(), ", ")
+            if pending.is_empty() {
+                say(call.json, "✓ ${std.text.join(ready.online.clone(), ", ")} online")
+                return .None
+            }
+            say(call.json, "✗ $pending not online")
+            .Some(Halt { profile: profile.key.clone(), pending: ready.pending.clone(), reason: "$pending not online after ${limit_s}s" })
+        },
+        .Err(f) => {
+            let reason = "cannot confirm that $names came back online: ${f.message}"
+            say(call.json, "✗ $reason")
+            .Some(Halt { profile: profile.key.clone(), pending: ids.clone(), reason })
+        },
+    }
+}
+
+priv fn update_summary(report: UpdateReport) -> str {
+    let touched = report.updated.len() + report.skipped.len() + report.failed.len()
+    let lines: Vec<str> = [if touched > 0 { "Updated ${report.updated.len()} runner(s)." } else { "All runners are already on the latest version." }]
+    if !report.refreshed.is_empty() { lines.push("Refreshed job hooks on ${report.refreshed.len()} runner(s).") }
+    if !report.restarts.is_empty() { lines.push("Running runners load job hook settings only when they start. Restart them once they are idle:") }
+    for restart in report.restarts {
+        let target: str = if restart.ids.len() == restart.total { restart.profile.clone() } else { "${restart.profile} ${std.text.join(restart.ids, " ")}" }
+        lines.push("  hydra stop $target && hydra start $target")
+    }
+    std.text.join(lines, "\n")
+}
+
+priv fn update_json(report: UpdateReport) -> std.json.Value {
+    let failed: Vec<std.json.Value> = []
+    for (profile, failure) in report.failed {
+        let members = failure_members(failure)
+        members.push(("profile", jstr(profile)))
+        failed.push(from_members(members))
+    }
+    let restarts: Vec<std.json.Value> = []
+    for restart in report.restarts {
+        restarts.push(from_members([("ids", jstrs(restart.ids)), ("profile", jstr(restart.profile)), ("total", jnum(restart.total))]))
+    }
+    let skipped: Vec<std.json.Value> = []
+    for (id, profile, reason) in report.skipped {
+        skipped.push(from_members([("id", jstr(id)), ("profile", jstr(profile)), ("reason", jstr(skip_name(reason)))]))
+    }
+    let updated: Vec<std.json.Value> = []
+    for (id, profile, restarted, version) in report.updated {
+        updated.push(from_members([("id", jstr(id)), ("profile", jstr(profile)), ("restarted", jbool(restarted)), ("version", jstr(version))]))
+    }
+    let out = [
+        ("failed", jlist(failed)),
+        ("refreshed", jstrs(report.refreshed)),
+        ("restartNeeded", jlist(restarts)),
+        ("skipped", jlist(skipped)),
+        ("updated", jlist(updated)),
+    ].to_vec()
+    if report.halt is .Some(halt) {
+        out.push(("halted", from_members([("pending", jstrs(halt.pending)), ("profile", jstr(halt.profile)), ("reason", jstr(halt.reason))])))
+    }
+    from_members(out)
+}
+
+/// The failure `update` ends with when some runner did not get the latest version.
+priv fn update_fault(report: UpdateReport) -> Option<clikit.Fault> {
+    if !report.failed.is_empty() {
+        let failures: Vec<RunnerFailure> = []
+        for (_, failure) in report.failed {
+            failures.push(failure.clone())
+        }
+        return .Some(batch_failure("Some runners were not updated", failures, "RunnersNotUpdated"))
+    }
+    if report.halt is .Some(halt) {
+        return .Some(clikit.fault("RolloutHalted", "Rollout stopped: ${halt.reason}", "${std.text.join(halt.pending, ", ")} did not come back online; the other runners keep their current version. Fix them, then run hydra update again."))
+    }
+    if report.skipped.is_empty() { return .None }
+    let ids: Vec<str> = []
+    let lines: Vec<str> = []
+    for (id, _, reason) in report.skipped {
+        ids.push(id.clone())
+        lines.push("$id: ${skip_text(reason)}")
+    }
+    .Some(clikit.fault("RunnersNotUpdated", "${ids.len()} runner(s) were not updated: ${std.text.join(ids, ", ")}", std.text.join(lines, "\n")))
+}

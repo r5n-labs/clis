@@ -1,0 +1,95 @@
+namespace hydra
+
+/// The most tasks `std.tasks` runs at the same time.
+priv const MOST_AT_ONCE: u64 = 64
+priv const NO_RUNNERS_HINT: str = "Run hydra start --create to provision runners"
+
+/// A runner that a command could not handle, while it went on with the others.
+pub struct RunnerFailure {
+    pub id: str
+    pub tag: str
+    pub message: str
+    pub hint: str
+}
+
+priv fn runner_failure(id: str, f: clikit.Fault) -> RunnerFailure {
+    RunnerFailure { id: id.clone(), tag: f.tag.clone(), message: f.message.clone(), hint: f.hint.clone() }
+}
+
+priv fn failure_line(failure: RunnerFailure) -> str {
+    "✗ ${failure.id} ${failure.message}"
+}
+
+priv fn failure_members(failure: RunnerFailure) -> Vec<(str, std.json.Value)> {
+    let out = [("_tag", jstr(failure.tag)), ("id", jstr(failure.id)), ("message", jstr(failure.message))].to_vec()
+    if !failure.hint.is_empty() { out.push(("hint", jstr(failure.hint))) }
+    out
+}
+
+priv fn failures_json(failures: [RunnerFailure]) -> std.json.Value {
+    let out: Vec<std.json.Value> = []
+    for failure in failures {
+        out.push(from_members(failure_members(failure)))
+    }
+    jlist(out)
+}
+
+/// The failure of a command that could not handle the runners in `failures`: `summary` and their
+/// ids, with each message and each hint once as what to look at.
+priv fn batch_failure(summary: str, failures: [RunnerFailure], tag: str) -> clikit.Fault {
+    let ids: Vec<str> = []
+    let lines: Vec<str> = []
+    let hints: Vec<str> = []
+    for failure in failures {
+        ids.push(failure.id.clone())
+        lines.push(failure.message.clone())
+        if !failure.hint.is_empty() && !hints.contains(failure.hint) { hints.push(failure.hint.clone()) }
+    }
+    lines.append_cloned(hints)
+    clikit.fault(tag, "$summary: ${std.text.join(ids, ", ")}", std.text.join(lines, "\n"))
+}
+
+/// `batch_failure`, or `.None` when every runner was handled.
+priv fn failed_batch(summary: str, failures: [RunnerFailure], tag: str) -> Option<clikit.Fault> {
+    if failures.is_empty() { .None } else { .Some(batch_failure(summary, failures, tag)) }
+}
+
+/// The runners of the profile `key` in the order they were recorded; fails when it has none.
+priv fn require_profile_runners(config: Config, key: str) -> Vec<RunnerRecord> fails { clikit.Fault } {
+    let out = profile_runners(config, key)
+    if out.is_empty() { fail clikit.fault(EXIT_TAG, "No runners found for profile \"$key\"", NO_RUNNERS_HINT) }
+    out
+}
+
+priv fn profile_runners(config: Config, key: str) -> Vec<RunnerRecord> {
+    let out: Vec<RunnerRecord> = []
+    for record in config.runners {
+        if record.profile == key { out.push(record.clone()) }
+    }
+    out
+}
+
+/// The records among `records` that the ids in `requested` name, each once; all when none is named.
+priv fn select_runners(requested: [str], records: Vec<RunnerRecord>) -> Vec<RunnerRecord> fails { clikit.Fault } {
+    let ids: Vec<str> = []
+    for record in records {
+        ids.push(record.id.clone())
+    }
+    let out: Vec<RunnerRecord> = []
+    for id in resolve_runner_ids(requested, ids)? {
+        let found: Option<RunnerRecord> = records.find { r => r.id == id }
+        if found is .Some(record) { out.push(record.clone()) }
+    }
+    out
+}
+
+/// How many runners a command handles at the same time.
+priv fn concurrency_of(call: Call) -> u64 fails { clikit.Fault } {
+    let given = whole_option(call, "concurrency", 1, "--concurrency must be a positive whole number")?
+    std.num.min(given, MOST_AT_ONCE)
+}
+
+/// How long `--wait` waits.
+priv fn wait_seconds_of(call: Call) -> u64 fails { clikit.Fault } {
+    whole_option(call, "timeout", 1, "--timeout must be a positive whole number of seconds")?
+}

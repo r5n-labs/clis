@@ -1,5 +1,7 @@
 namespace hydra
 
+priv const LARGEST_PLAIN: f64 = 1.0e15
+
 /// `value` as a JSON string.
 priv fn jstr(value: str) -> std.json.Value {
     .Str { value: value.clone() }
@@ -13,6 +15,21 @@ priv fn jbool(value: bool) -> std.json.Value {
 /// `value` as a JSON number.
 priv fn jnum(value: u64) -> std.json.Value {
     std.json.Value.from_u64(value)
+}
+
+/// `value` as a JSON number, a whole one without a fraction.
+priv fn jfloat(value: f64) -> std.json.Value {
+    if is_plain_whole(value) { std.json.Value.from_i64(value.to_i64()) } else { std.json.Value.from_f64(value) }
+}
+
+/// `value` as JavaScript prints it, for the numbers options and headers hold.
+priv fn number_text(value: f64) -> str {
+    if is_plain_whole(value) { "${value.to_i64()}" } else { "$value" }
+}
+
+/// Whether `value` is a whole number that is printed digit by digit.
+priv fn is_plain_whole(value: f64) -> bool {
+    value.floor() == value && value.abs() < LARGEST_PLAIN
 }
 
 /// `value` as a JSON string, or `null` when it is `.None`.

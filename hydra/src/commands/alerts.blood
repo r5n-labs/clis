@@ -1,0 +1,252 @@
+namespace hydra
+
+priv const ALERTS_HINT: str = "Run \"hydra alerts --help\" for usage."
+priv const NO_SINK_HINT: str = "Run hydra alerts discord --webhook-file <path>, or hydra alerts command --argv <json>"
+priv const SINK_CHOICES: str = "Choose one of: discord, command"
+priv const DISCORD_USAGE: str = "Use --webhook-file <path>, or --bot-token-file <path> with --channel-id <id>"
+priv const COMMAND_USAGE: str = r#"Use --argv '["/usr/local/bin/notify", "--from", "hydra"]'"#
+/// The options that say how a sink is set.
+priv const SINK_OPTIONS: [str; 4] = ["argv", "botTokenFile", "channelId", "webhookFile"]
+priv const EXECUTE_BITS: u32 = 0o111
+
+/// `hydra alerts [sink]`, with `--test`.
+priv fn run_alerts(call: Call) -> Finished needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Clock, std.sys.Random, std.sys.Stdio, clikit.Sys, Child } fails { clikit.Fault } {
+    let tests = has_flag(call, "test")
+    let named = operand(call, 0)
+    let sink: Option<SinkName> = if named is .Some(name) { .Some(known_sink(name)?) } else { .None }
+    if tests && sink.is_some() { fail clikit.usage_error("--test sends to the sinks already set; name no sink", ALERTS_HINT) }
+    if text_for(call.words, "sink").is_some() && !tests { fail clikit.usage_error("--sink needs --test", ALERTS_HINT) }
+    if sink is .Some(name) { return set_sink(call, name)? }
+    for option in SINK_OPTIONS {
+        if text_for(call.words, option).is_some() { fail clikit.usage_error("--${kebab(option)} needs a sink", "Use hydra alerts discord ... or hydra alerts command ...") }
+    }
+    if tests { return test_sinks(call)? }
+    show_sinks(call)?
+}
+
+priv fn known_sink(name: str) -> SinkName fails { clikit.Fault } {
+    let .Some(sink) = sink_named(name) else { fail clikit.usage_error("Unknown alert sink \"$name\"", SINK_CHOICES) }
+    sink
+}
+
+/// Checks the settings given for `sink` and saves them beside those of the other one.
+priv fn set_sink(call: Call, sink: SinkName) -> Finished needs { std.sys.Fs, std.sys.Clock, std.sys.Random, std.sys.Stdio, clikit.Sys } fails { clikit.Fault } {
+    let (settings, description) = match sink {
+        .Command => command_settings(call)?,
+        .Discord => discord_settings(call)?,
+    }
+    let alerts: std.json.Value = member(load_config(call.place.home)?.doc, "alerts") ?? jempty()
+    let name = sink_name(sink)
+    set_config_key(call.place.home, "alerts", with_key(alerts, name, settings))?
+    say_text(call.json, "Alerts go to the $description\nRun hydra alerts --test --sink $name to send a test message")
+    finished(from_members([("description", jstr(description)), ("sink", jstr(name))]))
+}
+
+/// The settings of the Discord sink that the options give, once its secret file proved good.
+priv fn discord_settings(call: Call) -> (std.json.Value, str) needs { std.sys.Fs, clikit.Sys } fails { clikit.Fault } {
+    if text_for(call.words, "argv").is_some() { fail clikit.usage_error("--argv applies to the command sink", DISCORD_USAGE) }
+    let webhook = text_for(call.words, "webhookFile")
+    let token = text_for(call.words, "botTokenFile")
+    let channel = text_for(call.words, "channelId")
+    if webhook.is_some() && (token.is_some() || channel.is_some()) { fail clikit.usage_error("Choose a webhook or a bot, not both", DISCORD_USAGE) }
+    if webhook.is_none() && token.is_none() { fail clikit.usage_error("Name a webhook or a bot", DISCORD_USAGE) }
+    let members: Vec<(str, std.json.Value)> = []
+    for given in [("webhookFile", webhook), ("botTokenFile", token), ("channelId", channel)] {
+        if given.1 is .Some(text) { members.push((given.0.clone(), jstr(text))) }
+    }
+    let settings = from_members(members)
+    let config: DiscordSink = check_discord(settings) catch {
+        Invalid { detail } => fail clikit.fault(EXIT_TAG, detail, DISCORD_USAGE),
+    }
+    let _ = discord_target(config) catch {
+        clikit.Fault { tag, message, .. } => fail clikit.fault(tag, message, if tag == SECRET_FILE_TAG { SECRET_FILE_HINT } else { DISCORD_USAGE }),
+    }
+    (settings, describe_discord(config))
+}
+
+/// The settings of the command sink that the options give, once its program proved to be one.
+priv fn command_settings(call: Call) -> (std.json.Value, str) needs { std.sys.Fs } fails { clikit.Fault } {
+    if ["webhookFile", "botTokenFile", "channelId"].any(|option| text_for(call.words, option).is_some()) {
+        fail clikit.usage_error("--webhook-file, --bot-token-file and --channel-id apply to the discord sink", COMMAND_USAGE)
+    }
+    let .Some(text) = text_for(call.words, "argv") else { fail clikit.usage_error("Name the command with --argv", COMMAND_USAGE) }
+    let .Some(argv) = argv_words(parse_json(text) ?? .Null) else { fail clikit.fault(EXIT_TAG, "--argv must be a JSON array: $ARGV_EXPECTED", COMMAND_USAGE) }
+    if !is_executable(argv[0]) { fail clikit.fault(EXIT_TAG, "${argv[0]} is not an executable file", "Hydra runs the command directly, without a shell") }
+    (from_members([("argv", jstrs(argv))]), describe_command(argv))
+}
+
+priv fn is_executable(path: str) -> bool needs { std.sys.Fs } {
+    match (try std.sys.Fs.stat(path)) {
+        .Ok(st) => st.kind is .File && st.mode.to_u32() & EXECUTE_BITS != 0,
+        .Err(_) => false,
+    }
+}
+
+/// Sends a test alert to the sinks that are set, or to the one `--sink` names, past the queue.
+priv fn test_sinks(call: Call) -> Finished needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Clock, std.sys.Stdio, clikit.Sys, Child } fails { clikit.Fault } {
+    let named = text_for(call.words, "sink")
+    let only: Option<SinkName> = if named is .Some(name) { .Some(known_sink(name)?) } else { .None }
+    if configured_names(call.config.alerts).is_empty() { fail clikit.fault(EXIT_TAG, "No alert sink is configured", NO_SINK_HINT) }
+    if only is .Some(name) && !configured_names(call.config.alerts).contains(name) { fail clikit.fault(EXIT_TAG, "The ${sink_name(name)} sink is not configured", NO_SINK_HINT) }
+    let text = render_alert(Alert { reason: .Test, detail: "hydra alerts --test" }, wall_ms(), 1, .None, std.sys.Env.hostname() ?? "")
+    let documents: Vec<std.json.Value> = []
+    let lines: Vec<str> = []
+    let failures: u64 = 0
+    for sink in configured_sinks(call.config.alerts, only)? {
+        let name = sink_name(name_of_sink(sink))
+        let target = sink.clone()
+        let delivery = send_alert(mut target, text)
+        if !(delivery is .Delivered { .. }) { failures += 1 }
+        documents.push(delivery_json(name, delivery))
+        lines.push(delivery_line(name, delivery))
+    }
+    say_text(call.json, std.text.join(lines, "\n"))
+    let fault: Option<clikit.Fault> = if failures == 0 {
+        .None
+    } else {
+        .Some(clikit.fault("AlertTestFailed", "$failures test ${if failures == 1 { "delivery" } else { "deliveries" }} failed", "Each line names what the sink answered"))
+    }
+    ending_with(finished(from_members([("deliveries", jlist(documents))])), fault)
+}
+
+priv fn delivery_json(sink: str, delivery: Delivery) -> std.json.Value {
+    let out: Vec<(str, std.json.Value)> = []
+    match delivery {
+        .Delivered { exit_code, message_id, status } => {
+            out.push(("outcome", jstr("delivered")))
+            out.push(("sink", jstr(sink)))
+            if status is .Some(s) { out.push(("status", jnum(s))) }
+            if exit_code is .Some(c) { out.push(("exitCode", std.json.Value.from_i64(c))) }
+            if message_id is .Some(id) { out.push(("messageId", jstr(id))) }
+        },
+        .Failed { detail, status, .. } => {
+            out.push(("outcome", jstr("failed")))
+            out.push(("sink", jstr(sink)))
+            if status is .Some(s) { out.push(("status", jnum(s))) }
+            out.push(("detail", jstr(detail)))
+        },
+        .Stopped { detail, status } => {
+            out.append_cloned([("outcome", jstr("stopped")), ("sink", jstr(sink)), ("status", jnum(status)), ("detail", jstr(detail))])
+        },
+    }
+    from_members(out)
+}
+
+priv fn delivery_line(sink: str, delivery: Delivery) -> str {
+    let parts: Vec<str> = []
+    let mark = if delivery is .Delivered { .. } { "✓" } else { "✗" }
+    match delivery {
+        .Delivered { exit_code, message_id, status } => {
+            if status is .Some(s) { parts.push("HTTP $s") }
+            if exit_code is .Some(c) { parts.push("exit $c") }
+            if message_id is .Some(id) { parts.push("message $id") }
+        },
+        .Failed { detail, status, .. } => {
+            if status is .Some(s) { parts.push("HTTP $s") }
+            parts.push("failed: $detail")
+        },
+        .Stopped { detail, status } => parts.append_cloned(["HTTP $status", "stopped: $detail"]),
+    }
+    "$mark $sink  test alert  ${std.text.join(parts, " · ")}"
+}
+
+/// `hydra alerts` alone: the sinks, what is wrong with their secret files, and what waits.
+priv fn show_sinks(call: Call) -> Finished needs { std.sys.Fs, std.sys.Stdio, clikit.Sys } fails { clikit.Fault } {
+    let state = load_queue(call.place.home)?
+    let sinks: Vec<std.json.Value> = []
+    let queued: Vec<std.json.Value> = []
+    let stopped: Vec<std.json.Value> = []
+    let sink_lines: Vec<str> = []
+    let stop_lines: Vec<str> = []
+    let queue_lines: Vec<str> = []
+    for sink in configured_names(call.config.alerts) {
+        let name = sink_name(sink)
+        let (description, problem) = described_sink(call.config.alerts, sink)
+        let members = [("description", jstr(description)), ("name", jstr(name))].to_vec()
+        sink_lines.push("$name: $description")
+        if problem is .Some(text) {
+            members.push(("problem", jstr("The file $text")))
+            sink_lines.push("  The file $text")
+        }
+        sinks.push(from_members(members))
+        if stopped_sink(state, sink) is .Some(stop) {
+            stopped.push(from_members([("at", std.json.Value.from_i64(stop.at)), ("detail", jstr(stop.detail)), ("sink", jstr(name)), ("status", jnum(stop.status))]))
+            stop_lines.push("$name stopped at ${iso_seconds(stop.at)} after HTTP ${stop.status}: ${stop.detail}; change its settings to resume")
+        }
+        let count = messages_for(state, sink).len()
+        if count > 0 {
+            queued.push(from_members([("count", jnum(count)), ("sink", jstr(name))]))
+            queue_lines.push("$count ${alerts_word(count)} queued for $name")
+        }
+    }
+    if sinks.is_empty() { sink_lines.append_cloned(["No alert sink is configured.", NO_SINK_HINT]) }
+    sink_lines.append_cloned(stop_lines)
+    sink_lines.append_cloned(queue_lines)
+    say_text(call.json, std.text.join(sink_lines, "\n"))
+    finished(from_members([("queued", jlist(queued)), ("sinks", jlist(sinks)), ("stopped", jlist(stopped))]))
+}
+
+priv fn alerts_word(count: u64) -> str {
+    if count == 1 { "alert" } else { "alerts" }
+}
+
+/// The sinks that `alerts` sets, Discord first, whatever the environment says.
+priv fn configured_names(alerts: Option<AlertsConfig>) -> Vec<SinkName> {
+    let out: Vec<SinkName> = []
+    let .Some(config) = alerts else { return out }
+    if config.discord.is_some() { out.push(.Discord) }
+    if config.command.is_some() { out.push(.Command) }
+    out
+}
+
+/// Where `sink` of `alerts` sends, and what is wrong with its secret file.
+priv fn described_sink(alerts: Option<AlertsConfig>, sink: SinkName) -> (str, Option<str>) needs { std.sys.Fs, clikit.Sys } {
+    let config: AlertsConfig = alerts.clone() ?? AlertsConfig {}
+    match sink {
+        .Command => (describe_command(config.command.clone() ?? []), .None),
+        .Discord => match config.discord {
+            .Some(discord) => (describe_discord(discord), secret_file_problem(discord_file(discord))),
+            .None => ("", .None),
+        },
+    }
+}
+
+/// The alerts of a home as `hydra doctor` tells about them; nothing when none are sent anywhere.
+priv fn alert_report(alerts: Option<AlertsConfig>, home: str) -> Vec<str> needs { std.sys.Fs, std.sys.Env, std.sys.Clock, clikit.Sys, Child } {
+    let sinks = configured_names(alerts)
+    if sinks.is_empty() { return [] }
+    let lines: Vec<str> = ["Alerts"]
+    for sink in sinks {
+        let (description, problem) = described_sink(alerts, sink)
+        lines.push("  ${sink_name(sink)}: $description")
+        if problem is .Some(text) { lines.push("    The file $text") }
+        if sink == .Discord { lines.append_cloned(discord_root_lines()) }
+    }
+    let loaded = try load_queue(home)
+    let state: QueueState = match loaded {
+        .Ok(found) => found.clone(),
+        .Err(f) => {
+            lines.push("  ${f.message}")
+            return lines
+        },
+    }
+    for sink in sinks {
+        if stopped_sink(state, sink) is .Some(stop) {
+            lines.push("  ${sink_name(sink)} stopped at ${iso_seconds(stop.at)} after HTTP ${stop.status}: ${stop.detail}; change its settings or its file to resume")
+        }
+    }
+    for left in undelivered_alerts(state, wall_ms(), sinks) {
+        let error: str = if left.error is .Some(text) { ": $text" } else { "" }
+        lines.push("  ${left.count} ${alerts_word(left.count)} for ${sink_name(left.sink)} undelivered since ${iso_seconds(left.oldest)}$error")
+    }
+    lines
+}
+
+priv fn discord_root_lines() -> Vec<str> needs { std.sys.Env, Child } {
+    let value: str = child_var(DISCORD_API_ENV) ?? ""
+    if value.is_empty() { return [] }
+    match (try resolve_discord_root(.Some(value))) {
+        .Ok(root) => ["    API $root (from $DISCORD_API_ENV; Hydra sends the webhook or bot token there)"],
+        .Err(f) => if f.hint.is_empty() { ["    ${f.message}"] } else { ["    ${f.message}", "    ${f.hint}"] },
+    }
+}

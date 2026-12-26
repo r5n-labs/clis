@@ -1,0 +1,55 @@
+namespace hydra
+
+/// `hydra remove [profile] [ids...]`.
+priv fn run_remove(call: Call) -> Finished needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Clock, std.sys.Random, std.sys.Stdio, clikit.Sys, clikit.Console, Child, Groups } fails { clikit.Fault } {
+    refuse_both_consents(call)?
+    let profile = resolve_profile(call.config, operand(call, 0))?
+    let requested = operands_from(call, 1)
+    let records = select_runners(requested, require_profile_runners(call.config, profile.key)?)?
+    let dry = has_flag(call, "dryRun")
+    let plan: Vec<std.json.Value> = []
+    let lines: Vec<str> = []
+    for record in records {
+        assert_recorded_directory(profile, record)?
+        let registered = is_registered(record.directory)
+        plan.push(from_members([("directory", jstr(record.directory)), ("id", jstr(record.id)), ("registered", jbool(registered))]))
+        let action = if registered { "stop, deregister from GitHub and delete" } else { "stop and delete" }
+        lines.push("${if dry { "would remove" } else { "remove" }} ${record.id} · $action ${record.directory}")
+    }
+    say_text(call.json, std.text.join(lines, "\n"))
+    if dry { return finished(removal_json(dry, plan, profile.key, [])) }
+    if requested.is_empty() {
+        let count = records.len()
+        let agreed = has_consent(
+            call,
+            "Stop, deregister and delete all $count runner(s) of \"${profile.key}\"?",
+            "Removing every runner of profile \"${profile.key}\" requires confirmation",
+            "Pass --yes to remove all $count, --dry-run to list them, or name the runner ids",
+        )?
+        if !agreed { return finished(removal_json(dry, plan, profile.key, [])) }
+    }
+    let removed = remove_all(call, profile, records)?
+    say_text(call.json, "Removed ${removed.len()} runner(s).")
+    finished(removal_json(dry, plan, profile.key, removed))
+}
+
+priv fn removal_json(dry: bool, plan: Vec<std.json.Value>, profile: str, removed: [str]) -> std.json.Value {
+    from_members([("dryRun", jbool(dry)), ("plan", jlist(plan.clone())), ("profile", jstr(profile)), ("removed", jstrs(removed))])
+}
+
+/// Removes the runners of `records` one after another, and stops at the first that fails.
+priv fn remove_all(call: Call, profile: Profile, records: [RunnerRecord]) -> Vec<str> needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Clock, std.sys.Random, std.sys.Stdio, clikit.Sys, Child, Groups } fails { clikit.Fault } {
+    let github = connect_github(call.config)
+    let removed: Vec<str> = []
+    for record in records {
+        say(call.json, "Stopping and removing ${record.id}...")
+        let gone = try remove_runner(call.place.home, profile, mut github, record)
+        if gone is .Err(f) {
+            say(call.json, "✗ ${record.id}")
+            fail f.clone()
+        }
+        say(call.json, "- ${record.id}")
+        removed.push(record.id.clone())
+    }
+    removed
+}
