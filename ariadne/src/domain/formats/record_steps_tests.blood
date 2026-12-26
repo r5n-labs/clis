@@ -173,6 +173,10 @@ priv fn first_record(mut g: std.rand.Rng) -> TaskRecord {
         let type_ = [HistoryType.Done, .Amended, .Amended, .Failed, .Blocked, .Started][g.below(6)]
         record.history.push(HistoryEvent { at: "t$i", type_, detail: .Some("event $i") })
     }
+    if g.below(3) == 0 {
+        record.status = .Done
+        for type_ in [HistoryType.Done, .Amended, .Approved, .Amended] { record.history.push(HistoryEvent { at: "u${record.history.len()}", type_ }) }
+    }
     for i in 0..g.below(4) { record.notes.push(Note { at: "t$i", text: "note $i", promoted: g.below(2) == 0 }) }
     record
 }
