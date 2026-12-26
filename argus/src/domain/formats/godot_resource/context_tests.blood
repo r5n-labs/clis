@@ -75,11 +75,11 @@ priv fn resource_project_lines(p: ResourceProject) -> Vec<str> needs { NativeTre
     for literal in p.literals {
         let usages: Vec<std.json.Value> = []
         for place in resource_usages(index, literal) {
-            let usage = resource_usage(index, files, place, literal) { path =>
+            let usage = resource_usage(index, files, place.file, literal) { path =>
                 let found = p.declarations.find_index { pair => pair.0 == path }
                 if found is .Some(i) { .Some(p.declarations[i].1.clone()) } else { .None }
             }
-            usages.push(list_json([clikit.str_json(files.files[place].targets[0].id), clikit.str_json(usage.source), texts_json(usage.strings), pairs_text(usage.related)]))
+            usages.push(list_json([clikit.str_json(files.files[place.file].targets[place.target].id), clikit.str_json(usage.source), texts_json(usage.strings), pairs_text(usage.related)]))
         }
         lines.push(compact_json(list_json(usages)))
     }
