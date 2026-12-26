@@ -60,7 +60,7 @@ priv fn played(s: Scenario) -> Vec<str> needs { ModelWire, WireLog, std.sys.Cloc
 
 /// Asks for the source at `place` without a question, so that only its size counts.
 priv fn ask_about(mut calls: ModelCalls, plan: ReviewPlan, place: u64) {
-    let asked = try ask_model(mut calls, place, plan, RequestBatch { id: "", model: plan.model.clone(), context: place, items: [] })
+    let asked = try ask_model(mut calls, place, plan, RequestBatch { model: plan.model.clone(), context: place, items: [] })
     assert asked.is_ok()
 }
 

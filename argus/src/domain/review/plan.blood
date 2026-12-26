@@ -36,6 +36,9 @@ priv struct ReviewItem {
 
 /// What a run asks, `ReviewPlan` in domain/review-plan.ts. `file_count` and `target_count` are its
 /// `files` and `targets`: the files of the project, and the targets that have an item.
+///
+/// A step that refreshes a plan may append to `contexts` and replace `items`, but it never changes a
+/// context at a place that exists: the ids and sizes of contexts are remembered by their place.
 priv struct ReviewPlan {
     root: str
     model: str
@@ -49,10 +52,9 @@ priv struct ReviewPlan {
 }
 
 /// One request, `RequestBatch` in domain/review-plan.ts: the items at the places `items` of the
-/// plan, which share the context at the place `context`. The payload is made from the plan when it
-/// is sent.
+/// plan, which share the context at the place `context`. The payload and the id of the request are
+/// made from the plan when it is sent.
 priv struct RequestBatch {
-    id: str
     model: str
     context: u64
     items: Vec<u64>

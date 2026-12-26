@@ -142,7 +142,7 @@ priv fn numbered_item(number: u64, context: u64, instructions: str) -> ReviewIte
 /// A request for every item of `plan`.
 priv fn single_batches(plan: ReviewPlan) -> Vec<RequestBatch> {
     let out: Vec<RequestBatch> = []
-    for i in 0..plan.items.len() { out.push(RequestBatch { id: "", model: plan.model.clone(), context: plan.items[i].context, items: [i] }) }
+    for i in 0..plan.items.len() { out.push(RequestBatch { model: plan.model.clone(), context: plan.items[i].context, items: [i] }) }
     out
 }
 
