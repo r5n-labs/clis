@@ -7,6 +7,7 @@ import { markdownQueries } from "./reference-markdown";
 import { patternQueries } from "./reference-patterns";
 import { processQueries } from "./reference-processes";
 import { recordQueries } from "./reference-records";
+import { storeQueries } from "./reference-store";
 import { textQueries } from "./reference-text";
 import { valueQueries } from "./reference-values";
 import { yamlQueries } from "./reference-yaml";
@@ -20,6 +21,7 @@ const queries: Record<string, Query> = {
   ...patternQueries,
   ...processQueries,
   ...recordQueries,
+  ...storeQueries,
   ...textQueries,
   ...valueQueries,
   ...yamlQueries,

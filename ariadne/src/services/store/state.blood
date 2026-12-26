@@ -1,0 +1,37 @@
+namespace ariadne
+
+/// `readActive`: the task that this working tree works on.
+priv fn read_active(state: str) -> Option<ActivePointer> needs { std.sys.Fs } fails { clikit.Fault } {
+    let path = join_path(state, ACTIVE_FILE)
+    if !exists_at(path) { return .None }
+    let hint = "Delete $path, then run 'ari next', which offers to adopt the task again"
+    .Some(with_validation("active task pointer", hint, try read_pointer_value(read_json(path, path, hint)?))?)
+}
+
+priv fn read_pointer_value(v: std.json.Value) -> ActivePointer fails { ValidationError } {
+    let raw = read_object(.Some(v), "pointer", ["since", "task"])?
+    let since = read_string(field(raw, "since"), "since")?
+    ActivePointer { since, task: read_string(field(raw, "task"), "task")? }
+}
+
+/// `writeActive`.
+priv fn write_active(state: str, pointer: ActivePointer) needs { std.sys.Fs, FileMode, std.sys.Process, std.sys.Random } fails { clikit.Fault } {
+    write_atomically(join_path(state, ACTIVE_FILE), std.bytes.of_str(stable_stringify(active_pointer_json(pointer))))?
+}
+
+/// `clearActive`: forgets the active task when it is `id`.
+priv fn clear_active(state: str, id: str) needs { std.sys.Fs } fails { clikit.Fault } {
+    if read_active(state)? is .Some(pointer) && pointer.task == id { remove_file(join_path(state, ACTIVE_FILE))? }
+}
+
+/// `appendJournal`: adds `event` to the journal of its task, which only the user can read.
+priv fn append_journal(state: str, event: JournalEvent) needs { std.sys.Fs, FileMode } fails { clikit.Fault } {
+    let path = journal_path(state, event.task)?
+    restrict_directory(dir_name(path))?
+    append_privately(path, stable_line(journal_event_json(event)))?
+}
+
+/// `removeJournal`.
+priv fn remove_journal(state: str, id: str) needs { std.sys.Fs } fails { clikit.Fault } {
+    remove_file(journal_path(state, id)?)?
+}

@@ -1,0 +1,120 @@
+=== append
+ok nothing
+refused "ENOTDIR: not a directory, open '<dir>/file/below'"
+refused "EISDIR: illegal operation on a directory, open '<dir>/folder'"
+refused "ENOENT: no such file or directory, open '<dir>/missing/below'"
+refused "EACCES: permission denied, open '<dir>/closed/file'"
+refused "EACCES: permission denied, open '<dir>/closed/new/deep'"
+refused "ELOOP: too many symbolic links encountered, open '<dir>/loop'"
+ok nothing
+refused "ELOOP: too many symbolic links encountered, open '<dir>/loop/below'"
+=== entry
+ok true
+ok false
+ok true
+ok false
+refused "EACCES: permission denied, lstat '<dir>/closed/file'"
+refused "EACCES: permission denied, lstat '<dir>/closed/new/deep'"
+ok true
+ok true
+ok false
+=== exclusive
+refused "exists"
+refused "EEXIST: file already exists, mkdir '<dir>/file'"
+refused "exists"
+ok nothing
+refused "EACCES: permission denied, rm '<dir>/closed/<temporary>'"
+refused "EACCES: permission denied, mkdir '<dir>/closed/new'"
+refused "exists"
+refused "exists"
+refused "EEXIST: file already exists, mkdir '<dir>/loop'"
+=== list
+refused "ENOTDIR: not a directory, scandir '<dir>/file'"
+refused "ENOTDIR: not a directory, scandir '<dir>/file/below'"
+ok 1
+ok 0
+refused "EACCES: permission denied, scandir '<dir>/closed/file'"
+refused "EACCES: permission denied, scandir '<dir>/closed/new/deep'"
+refused "ELOOP: too many symbolic links encountered, scandir '<dir>/loop'"
+ok 0
+refused "ELOOP: too many symbolic links encountered, scandir '<dir>/loop/below'"
+=== make
+refused "EEXIST: file already exists, mkdir '<dir>/file'"
+refused "ENOTDIR: not a directory, mkdir '<dir>/file/below'"
+ok nothing
+ok nothing
+refused "EACCES: permission denied, mkdir '<dir>/closed/file'"
+refused "EACCES: permission denied, mkdir '<dir>/closed/new/deep'"
+refused "EEXIST: file already exists, mkdir '<dir>/loop'"
+refused "EEXIST: file already exists, mkdir '<dir>/dangling'"
+refused "ELOOP: too many symbolic links encountered, mkdir '<dir>/loop/below'"
+=== read
+ok "text"
+refused "ENOTDIR: not a directory, open '<dir>/file/below'"
+refused "EISDIR: illegal operation on a directory, read"
+refused "ENOENT: no such file or directory, open '<dir>/missing/below'"
+refused "EACCES: permission denied, open '<dir>/closed/file'"
+refused "EACCES: permission denied, open '<dir>/closed/new/deep'"
+refused "ELOOP: too many symbolic links encountered, open '<dir>/loop'"
+refused "ENOENT: no such file or directory, open '<dir>/dangling'"
+refused "ELOOP: too many symbolic links encountered, open '<dir>/loop/below'"
+=== real
+ok "<dir>/file"
+refused "ENOTDIR: not a directory, lstat '<dir>/file/below'"
+ok "<dir>/folder"
+refused "ENOENT: no such file or directory, lstat '<dir>/missing/below'"
+refused "EACCES: permission denied, lstat '<dir>/closed/file'"
+refused "EACCES: permission denied, lstat '<dir>/closed/new/deep'"
+refused "ELOOP: too many symbolic links encountered, lstat '<dir>/loop'"
+refused "ENOENT: no such file or directory, lstat '<dir>/dangling'"
+refused "ELOOP: too many symbolic links encountered, lstat '<dir>/loop/below'"
+=== remove
+ok nothing
+ok nothing
+refused "Path is a directory: rm returned EISDIR (is a directory) <dir>/folder"
+ok nothing
+refused "EACCES: permission denied, rm '<dir>/closed/file'"
+refused "EACCES: permission denied, rm '<dir>/closed/new/deep'"
+ok nothing
+ok nothing
+ok nothing
+=== restrict
+refused "EEXIST: file already exists, mkdir '<dir>/file'"
+refused "ENOTDIR: not a directory, mkdir '<dir>/file/below'"
+ok nothing
+ok nothing
+refused "EACCES: permission denied, mkdir '<dir>/closed/file'"
+refused "EACCES: permission denied, mkdir '<dir>/closed/new/deep'"
+refused "EEXIST: file already exists, mkdir '<dir>/loop'"
+refused "EEXIST: file already exists, mkdir '<dir>/dangling'"
+refused "ELOOP: too many symbolic links encountered, mkdir '<dir>/loop/below'"
+=== target
+ok true
+ok false
+ok true
+ok false
+refused "EACCES: permission denied, stat '<dir>/closed/file'"
+refused "EACCES: permission denied, stat '<dir>/closed/new/deep'"
+ok false
+ok false
+ok false
+=== temporary
+ok nothing
+refused "ENOTDIR: not a directory, mkdtemp '<dir>/file/belowXXXXXX'"
+ok nothing
+refused "ENOENT: no such file or directory, mkdtemp '<dir>/missing/belowXXXXXX'"
+refused "EACCES: permission denied, mkdtemp '<dir>/closed/fileXXXXXX'"
+refused "EACCES: permission denied, mkdtemp '<dir>/closed/new/deepXXXXXX'"
+ok nothing
+ok nothing
+refused "ELOOP: too many symbolic links encountered, mkdtemp '<dir>/loop/belowXXXXXX'"
+=== write
+ok nothing
+refused "EEXIST: file already exists, mkdir '<dir>/file'"
+refused "EISDIR: illegal operation on a directory, rename '<dir>/<temporary>' -> '<dir>/folder'"
+ok nothing
+refused "EACCES: permission denied, rm '<dir>/closed/<temporary>'"
+refused "EACCES: permission denied, mkdir '<dir>/closed/new'"
+ok nothing
+ok nothing
+refused "EEXIST: file already exists, mkdir '<dir>/loop'"

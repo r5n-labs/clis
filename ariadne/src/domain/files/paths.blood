@@ -20,23 +20,32 @@ priv fn resolve_path(base: str, path: str) -> str {
     std.path.normalize(if path.starts_with(SEPARATOR) { path.clone() } else { "$base/$path" })
 }
 
-/// `dirname`.
+/// `dirname`: like Node, it takes one slash away before the last name, so `a//b` gives `a/`.
 priv fn dir_name(path: str) -> str {
-    let end = path.len()
-    while end > 1 && path.byte(end - 1) == SLASH { end -= 1 }
-    let at = end
-    while at > 0 && path.byte(at - 1) != SLASH { at -= 1 }
-    if at == 0 { return if path.starts_with(SEPARATOR) { SEPARATOR.clone() } else { "." } }
-    while at > 1 && path.byte(at - 1) == SLASH { at -= 1 }
-    path[..at].clone()
+    let at = path.len()
+    let named = false
+    while at > 1 {
+        at -= 1
+        if path.byte(at) != SLASH {
+            named = true
+            continue
+        }
+        if named { return if at == 1 && path.byte(0) == SLASH { "//" } else { path[..at].clone() } }
+    }
+    if path.starts_with(SEPARATOR) { SEPARATOR.clone() } else { "." }
 }
 
-/// `basename(path, extension)`: the last name of `path`, without `extension` unless that is all of it.
+/// `basename(path, extension)`: the last name of `path`, without `extension` unless that is all of the
+/// name. A path that is nothing but the extension has no name, and when `path` ends with slashes and the
+/// name is a part of the extension, Node leaves the slashes.
 priv fn base_name(path: str, extension: str) -> str {
     let end = path.len()
     while end > 0 && path.byte(end - 1) == SLASH { end -= 1 }
-    let at = end
-    while at > 0 && path.byte(at - 1) != SLASH { at -= 1 }
-    let name = path[at..end]
-    if !extension.is_empty() && name.len() > extension.len() && name.ends_with(extension) { name[..name.len() - extension.len()].clone() } else { name.clone() }
+    let start = end
+    while start > 0 && path.byte(start - 1) != SLASH { start -= 1 }
+    let name = path[start..end]
+    if extension.is_empty() || utf16_len(extension) > utf16_len(path) { return name.clone() }
+    if path == extension { return "" }
+    if name.len() < extension.len() && extension.ends_with(name) { return path[start..].clone() }
+    if name.len() > extension.len() && name.ends_with(extension) { name[..name.len() - extension.len()].clone() } else { name.clone() }
 }

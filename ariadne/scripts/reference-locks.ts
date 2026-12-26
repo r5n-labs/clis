@@ -62,4 +62,12 @@ export const lockQueries: Record<string, Query> = {
     }
     return "";
   },
+  "record-race": async () => {
+    const [root = "", state = "", id = "", rounds = ""] = inputs;
+    const { updateRecord } = await loadSource("services/store.ts");
+    for (let round = 0; round < Number(rounds); round += 1) {
+      updateRecord(root, state, id, (record: { attempts: number }) => ({ ...record, attempts: record.attempts + 1 }));
+    }
+    return "";
+  },
 };

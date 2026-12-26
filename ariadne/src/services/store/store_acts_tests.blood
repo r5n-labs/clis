@@ -1,0 +1,165 @@
+namespace ariadne
+
+/// What Blood gives for the operation `name` of the query `store` in the project `root`; `.None` when
+/// TypeScript returns nothing.
+priv fn store_act(root: str, name: str, args: [std.json.Value]) -> Option<std.json.Value> needs { Store } fails { clikit.Fault } {
+    let state = join_path(root, ".git/ari")
+    let (a, b, c) = (text_at(args, 0), text_at(args, 1), text_at(args, 2))
+    match name {
+        "appendJournal" => {
+            let event = with_validation("event", "", try parse_journal_event(.Some(args[0])))?
+            append_journal(state, event)?
+        },
+        "clearActive" => clear_active(state, a)?,
+        "createTaskFiles" => create_task_files(root, state, new_record(a, b), c)?,
+        "failUpdate" => {
+            let _ = update_record(root, state, a) { _ => fail plain_fault(b) }?
+        },
+        "link" => std.sys.Fs.symlink(a, join_path(root, b)) ?? (),
+        "makeDirectory" => {
+            make_dirs(join_path(root, a), DIRECTORY_MODE)?
+            change_mode(join_path(root, a), (args[1].as_u64() ?? 0).to_u32()) ?? ()
+        },
+        "put" => {
+            make_dirs(dir_name(join_path(root, a)), DIRECTORY_MODE)?
+            let fd = std.sys.Fs.open_mode_os(std.path.OsPath.from_str(join_path(root, a)), .Truncate, NEW_FILE_MODE) catch { e => fail file_fault("open", a, e) }
+            std.sys.Fs.write_all(fd, std.bytes.of_str(b)) ?? ()
+            std.sys.Fs.close_quiet(move fd)
+        },
+        "remove" => std.sys.Fs.remove_tree(join_path(root, a)) ?? (),
+        "removeJournal" => remove_journal(state, a)?,
+        "writeActive" => write_active(state, ActivePointer { task: a.clone(), since: b.clone() })?,
+        "writeEntry" => {
+            let entry = parse_entry(b, c)?
+            entry.id = a.clone()
+            write_knowledge_entry(root, entry)?
+        },
+        "writeRecord" => write_record(root, new_record(a, b))?,
+        _ => return .Some(store_answer(root, state, name, args)?),
+    }
+    .None
+}
+
+/// The operations that only answer, and `note`.
+priv fn store_answer(root: str, state: str, name: str, args: [std.json.Value]) -> std.json.Value needs { Store } fails { clikit.Fault } {
+    let (a, b, c) = (text_at(args, 0), text_at(args, 1), text_at(args, 2))
+    match name {
+        "contractFile" => clikit.str_json(contract_file(a)?),
+        "defaultConfigText" => clikit.str_json(default_config_text()?),
+        "designArtifacts" => {
+            let pack: Option<Pack> = if args[0] is .Null { .None } else { .Some(resolve_pack(a, list_project_packs(root)?)?) }
+            texts_json(design_artifacts(pack, b))
+        },
+        "holdsAriState" => .Bool(holds_ari_state(a, texts_of(args[1]))),
+        "isAriConfigPath" => .Bool(is_ari_config_path(a)),
+        "isAriPath" => .Bool(is_ari_path(a)),
+        "isAriStatePath" => .Bool(is_ari_state_path(a, texts_of(args[1]))),
+        "knowledgeIds" => texts_json(knowledge_ids(root)?),
+        "listKnowledge" => {
+            let out: Vec<std.json.Value> = []
+            for entry in list_knowledge(root)? { out.push(entry_json(entry)) }
+            js_list(out)
+        },
+        "listProjectPacks" => {
+            let out: Vec<std.json.Value> = []
+            for pack in list_project_packs(root)? { out.push(pack_json(pack)) }
+            js_list(out)
+        },
+        "listTasks" => {
+            let listing = list_tasks(root, read_ari_config(root)?)?
+            let tasks: Vec<std.json.Value> = []
+            for t in listing.tasks { tasks.push(task_json(t)) }
+            let invalid: Vec<std.json.Value> = []
+            for i in listing.invalid { invalid.push(js_object([("hint", clikit.str_json(i.hint)), ("id", clikit.str_json(i.id)), ("problem", clikit.str_json(i.problem))])) }
+            js_object([("invalid", js_list(invalid)), ("tasks", js_list(tasks))])
+        },
+        "note" => record_json(update_record(root, state, a) { record => add_note(record, b, c, .None)? }?),
+        "outsideAri" => texts_json(outside_ari(texts_of(args[0]))),
+        "packFile" => clikit.str_json(pack_file(a)),
+        "projectPackNames" => texts_json(project_pack_names(root)?),
+        "readActive" => if read_active(state)? is .Some(pointer) { active_pointer_json(pointer) } else { .Null },
+        "readConfig" => config_json(read_ari_config(root)?),
+        "readProjectPack" => pack_json(read_project_pack(root, a)?),
+        "readRecord" => record_json(read_task_record(root, a)?),
+        "readTask" => {
+            let stored = read_task(root, a, read_ari_config(root)?)?
+            js_object([("contractText", clikit.str_json(stored.contract_text)), ("task", task_json(stored.task))])
+        },
+        "recordFile" => clikit.str_json(record_file(a)?),
+        "recordIds" => texts_json(record_ids(root)?),
+        "scopedPaths" => texts_json(scoped_paths(texts_of(args[0]), texts_of(args[1]))),
+        "strayAriPaths" => texts_json(stray_ari_paths(texts_of(args[0]), texts_of(args[1]))),
+        "takenTaskIds" => texts_json(taken_task_ids(root)?),
+        "taskIds" => texts_json(task_ids(root)?),
+        _ => fail plain_fault("No operation $name"),
+    }
+}
+
+priv fn task_json(t: Task) -> std.json.Value {
+    js_object([("contract", contract_json(t.contract)), ("record", record_json(t.record))])
+}
+
+/// The lines of the query `store` for `acts`, without the files.
+priv fn store_lines(root: str, acts: [std.json.Value]) -> Vec<str> needs { Store } {
+    let lines: Vec<str> = []
+    for act in acts {
+        let words = items_of(act)
+        let name = words[0].as_str() ?? ""
+        let args = words[1..].to_vec()
+        lines.push("$name ${compact_json(js_list(args.clone()))}")
+        let line: str = match (try store_act(root, name, args)) {
+            .Ok(value) => if value is .Some(v) { "ok ${js_trimmed_end(stable_line(v))}" } else { "ok nothing" },
+            .Err(f) => thrown_line(.Err(f.clone())),
+        }
+        lines.push(without_reasons(line))
+    }
+    lines
+}
+
+/// Replaces what the parsers of JSON and YAML say about a text, which differs between Bun and Blood.
+priv fn without_reasons(line: str) -> str {
+    without_reason(without_reason(line, "is not valid JSON ("), "is not valid YAML (")
+}
+
+priv fn without_reason(line: str, mark: str) -> str {
+    let out = ""
+    let rest = line.clone()
+    loop {
+        let .Ok(at) = try rest.find(mark) else { return "$out$rest" }
+        let from = at + mark.len()
+        let end = from
+        while end < rest.len() && !rest[end..].starts_with(")\"") && !rest[end..].starts_with(")\\\"") { end = next_char(rest, end) }
+        out.push("${rest[..from]}<reason>")
+        rest = rest[end..].clone()
+    }
+}
+
+/// `files_under` for what a project of ari holds; Bun may put its cache beside it.
+priv fn project_files(root: str) -> Vec<str> needs { std.sys.Fs } fails { clikit.Fault, std.sys.IoError } {
+    let out: Vec<str> = []
+    for directory in [".ari", ".git"] {
+        if !exists_at(join_path(root, directory)) { continue }
+        for file in files_under(root, directory)? { out.push(file.clone()) }
+    }
+    out
+}
+
+/// Every file under `path` of `root`, whether others can reach it, and what it holds.
+priv fn files_under(root: str, path: str) -> Vec<str> needs { std.sys.Fs } fails { clikit.Fault, std.sys.IoError } {
+    let out: Vec<str> = []
+    for name in names_in(join_path(root, path))? {
+        let file = "$path/$name"
+        let place = join_path(root, file)
+        let stats = std.sys.Fs.lstat(place)?
+        let access = if (stats.mode & 0o077) == 0 { "private" } else { "open" }
+        match stats.kind {
+            .Symlink => { out.push("$file link ${std.sys.Fs.read_link(place)?}") },
+            .Dir => {
+                out.push("$file $access directory")
+                for inner in files_under(root, file)? { out.push(inner.clone()) }
+            },
+            _ => { out.push("$file $access ${js_string(read_file(place)?)}") },
+        }
+    }
+    out
+}

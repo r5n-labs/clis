@@ -8,7 +8,11 @@ priv const OLDEST_INDEX_NS: i64 = 1_000_000_000
 priv const TAG_LENGTH: u64 = 2
 priv const REVEAL_FLAGS: [str; 2] = ["--no-assume-unchanged", "--no-skip-worktree"]
 priv const SYMLINK_HASH_PREFIX: str = "symlink:"
+/// How the names of ari's temporary directories begin: a copy of an index, a worktree of an earlier commit
+/// and the verdicts of a review.
 pub const INDEX_DIRECTORY_PREFIX: str = "ari-index-"
+pub const BASE_WORKTREE_PREFIX: str = "ari-base-"
+pub const VERDICTS_DIRECTORY_PREFIX: str = "ari-verdicts-"
 priv const REPOSITORY_TAG_LENGTH: u64 = 12
 
 /// `changedFilesSince`: the paths that differ between the commit `base` and the working tree or the

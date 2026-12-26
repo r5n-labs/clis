@@ -81,8 +81,8 @@ priv fn through_link(root: str, path: str, mut known: Map<str, bool>) -> bool ne
 
 /// `realpathSync`: `path` without links; fails when nothing stands there.
 priv fn real_path(path: str) -> str needs { std.sys.Fs } fails { clikit.Fault } {
-    let _ = std.sys.Fs.stat_follow_os(std.path.OsPath.from_str(path)) catch { e => fail file_fault("realpath", path, e) }
-    std.sys.Fs.resolve(path) catch { e => fail file_fault("realpath", path, e) }
+    let _ = std.sys.Fs.stat_follow_os(std.path.OsPath.from_str(path)) catch { e => fail file_fault("lstat", path, e) }
+    std.sys.Fs.resolve(path) catch { e => fail file_fault("lstat", path, e) }
 }
 
 /// `readFileSync(path)`.
@@ -116,12 +116,15 @@ priv fn make_dirs(path: str, mode: u32) needs { std.sys.Fs } fails { clikit.Faul
         std.sys.Fs.create_dir_mode(path, mode) catch { again => if !(again.kind is .Exists) { fail file_fault("mkdir", path, again) } }
         return
     }
-    let standing = target_at(path)?
+    let standing: Option<std.sys.Stat> = target_at(path) ?? .None
     if !(standing is .Some(s) && s.kind is .Dir) { fail file_fault("mkdir", path, e) }
 }
 
-/// `rmSync(path, { force: true })`.
+/// `rmSync(path, { force: true })`: removes a file or a link. A directory stays, also an empty one.
 priv fn remove_file(path: str) needs { std.sys.Fs } fails { clikit.Fault } {
+    let here: Option<std.sys.Stat> = entry_at(path) ?? .None
+    let directory = here is .Some(s) && s.kind is .Dir
+    if directory { fail plain_fault("Path is a directory: rm returned EISDIR (is a directory) $path") }
     std.sys.Fs.remove(path) catch { e => if !(e.kind is .NotFound || e.kind is .NotDir) { fail file_fault("rm", path, e) } }
 }
 

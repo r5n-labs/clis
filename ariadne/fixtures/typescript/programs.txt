@@ -1,0 +1,9 @@
+=== programs
+["<dir>/one:<dir>/two","<dir>/one/both","<dir>/one/first","<dir>/two/second",null,null,"<dir>/one/linked",null,null,"<dir>/one/first",null]
+["<dir>/two:<dir>/one","<dir>/two/both","<dir>/one/first","<dir>/two/second",null,null,"<dir>/one/linked",null,null,"<dir>/one/first",null]
+["<dir>/two","<dir>/two/both",null,"<dir>/two/second",null,null,null,null,null,"<dir>/one/first",null]
+["",null,null,null,null,null,null,null,null,"<dir>/one/first",null]
+["",null,null,null,null,null,null,null,null,"<dir>/one/first",null]
+["<dir>/none",null,null,null,null,null,null,null,null,"<dir>/one/first",null]
+["<dir>/none",null,null,null,null,null,null,null,null,"<dir>/one/first",null]
+["<dir>/two/:<dir>/one/../one","<dir>/two/both","<dir>/one/../one/first","<dir>/two/second",null,null,"<dir>/one/../one/linked",null,null,"<dir>/one/first",null]
