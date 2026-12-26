@@ -225,3 +225,18 @@ test "path: a failure of the file system reads as in TypeScript" {
         close_recording(r)?
     }
 }
+
+/// Fails for every change of a mode.
+priv layer FileMode.Fixed: FileMode needs {} {
+    fn set(fd: std.os.BorrowedFd, mode: u32) fails { std.sys.IoError } { fail std.sys.io(.Denied, "mode") }
+}
+
+test "path: a private file is private before anything can change its mode" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-private")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let path = std.path.join(t.path(), "journal")
+        provide { FileMode.Fixed } { append_privately(path, "x")? }
+        assert clikit.mode_bits(path)? == PRIVATE_FILE_MODE
+    }
+}

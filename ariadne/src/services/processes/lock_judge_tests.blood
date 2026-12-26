@@ -133,3 +133,29 @@ test "lock: a lock file that took the place of the judged one is left alone, aba
         assert remove_judged(lock, judged, mut judge)?
     }
 }
+
+test "lock: that a holder still runs is known for the text that was asked about, and for no other" {
+    provide { std.sys.Host, Groups.Live, Interrupts.Unheard } {
+        let seen = SeenLock { content: "1\nThu Jan  1 00:00:00 1970", inode: 1, modified_ns: std.sys.Clock.wall().ns }
+        let same = HolderJudge { confirmed: seen.content.clone(), at_ns: std.sys.Clock.now() }
+        assert !is_stale(seen, mut same)?
+        let other = HolderJudge { confirmed: "1\n", at_ns: std.sys.Clock.now() }
+        assert is_stale(seen, mut other)?
+    }
+}
+
+test "lock: a signal while a lock is taken is no reason to call the lock unusable" {
+    provide { std.sys.Host, Groups.Live, Interrupts.Unheard } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-signalled")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let lock = std.path.join(t.path(), "task.lock")
+        provide { Interrupts.Until(0) } {
+            assert is_interruption(refused(try pause(LOCK_POLL_MS)))
+            if std.os.target() is .MacOs {
+                let f = refused(try with_lock_now(lock, exit_fault("held", ""), { cause => exit_fault("unusable: $cause", "") }) { => "taken" })
+                assert is_interruption(f)
+            }
+        }
+        assert !exists_at(lock)
+    }
+}

@@ -45,6 +45,14 @@ async function identities(): Promise<string> {
 const stateOf = (line: string): string => line.replace(IDENTITY, "");
 
 export const processQueries: Record<string, Query> = {
+  "command-verdicts": async () => {
+    const { commandFailed, commandKilled, commandPassed, commandUnrunnable } = await runner();
+    const verdicts = [commandPassed, commandFailed, commandKilled, commandUnrunnable];
+    const outcomes = input(0) as [number | null, boolean][];
+    return outcomes
+      .map(([exitCode, timedOut]) => verdicts.map((verdict) => verdict({ exitCode, timedOut })).join(" "))
+      .join("\n");
+  },
   commands: async () => {
     const { commandFailed, commandKilled, commandPassed, commandUnrunnable, runCommand } = await runner();
     const lines: string[] = [];

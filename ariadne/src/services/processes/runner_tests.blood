@@ -116,3 +116,26 @@ priv fn tail_cases(seed: u64, count: u64) -> (Vec<str>, std.json.Value, Vec<str>
     }
     (shown, js_list(asked), lines)
 }
+
+test "child: an outcome passes, fails, was killed or could not run as in TypeScript" {
+    provide { std.sys.Host } {
+        let r = recording("command-verdicts")?
+        let t = std.r#test.TempDir.with_prefix("ariadne-verdicts")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let codes: Vec<Option<u64>> = [.None, .Some(0), .Some(1), .Some(125), .Some(126), .Some(127), .Some(128), .Some(129), .Some(159), .Some(160), .Some(255)]
+        let asked: Vec<std.json.Value> = []
+        let titles: Vec<str> = []
+        let lines: Vec<str> = []
+        for code in codes {
+            for timed_out in [false, true] {
+                asked.push(js_list([if code is .Some(n) { count_json(n) } else { .Null }, .Bool(timed_out)]))
+                titles.push("${code ?? 999} $timed_out")
+                let o = CommandOutcome { command: "", exit_code: code, timed_out, duration_ms: 0, output_sha256: "", output_tail: "" }
+                lines.push("${command_passed(o)} ${command_failed(o)} ${command_killed(o)} ${command_unrunnable(o)}")
+            }
+        }
+        let expected = answer(mut r, "verdicts", t.path().clone(), "command-verdicts", [compact_json(js_list(asked))])?
+        assert_same_lines("verdicts", titles, expected, lines)
+        close_recording(r)?
+    }
+}
