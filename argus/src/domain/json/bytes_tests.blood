@@ -1,0 +1,12 @@
+namespace argus
+
+test "state: the bytes of a JSON string are counted as JSON.stringify writes them" {
+    for c in 0..0x100u32 {
+        let text = "a"
+        std.text.push_char(mut text, std.text.Char(c))
+        assert json_bytes(text) == js_string(text).len()
+    }
+    for text in ["", "\"", "\\", "żółw 🦊\n\t\u{2028}\u{7F}", repeated("a\r\n\"ż🦊\0\u{1F}", 500)] {
+        assert json_bytes(text) == js_string(text).len()
+    }
+}
