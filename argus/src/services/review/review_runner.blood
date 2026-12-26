@@ -58,14 +58,14 @@ priv fn run_requests(runner: ReviewRunner, mut calls: ModelCalls, mut plan: Revi
     refresh(mut plan)?
 }
 
-/// Signals are held all the while: one ends argus only between two answers, never between an answer
-/// and its evaluations.
+/// Signals are held all the while: one ends argus only in `next_call_event`, between two answers and
+/// never between an answer and its evaluations. No batch is taken once one waits.
 priv fn answer_batches(runner: ReviewRunner, mut calls: ModelCalls, plan: ReviewPlan, batches: [RequestBatch], mut memory: BatchMemory, mut state: RunState, tell: RunUpdate -> ()) needs { ModelWire, EndSignals, std.sys.Fs, FileMode, std.sys.Clock, std.sys.Random } {
     EndSignals.hold()
     defer EndSignals.release()
     for _ in 0..std.num.min(runner.concurrency, batches.len) { take_batch(runner, plan, batches, mut memory, mut state, mut calls) }
     loop {
-        if EndSignals.is_waiting() { end_run(runner, plan, batches, mut state, mut calls, tell) }
+        if EndSignals.is_waiting() { state.next = batches.len }
         if state.finished < state.settled.len() {
             let (place, result) = state.settled[state.finished].clone()
             state.finished += 1
@@ -165,14 +165,6 @@ priv fn batch_evaluations(plan: ReviewPlan, batch: RequestBatch, id: str, answer
         })
     }
     out
-}
-
-/// Saves the answers that have arrived when a signal waits, and lets it end argus. Batches that were
-/// not taken stay as they are.
-priv fn end_run(runner: ReviewRunner, plan: ReviewPlan, batches: [RequestBatch], mut state: RunState, mut calls: ModelCalls, tell: RunUpdate -> ()) needs { ModelWire, EndSignals, std.sys.Fs, FileMode, std.sys.Clock, std.sys.Random } {
-    state.next = batches.len
-    while ended_call(mut calls) is .Some(event) { let _ = handle_call_event(runner, plan, batches, mut state, event, tell) }
-    EndSignals.let_in()
 }
 
 /// Gives every item of `plan` its evaluation from the cache, which is all that a plan needs whose

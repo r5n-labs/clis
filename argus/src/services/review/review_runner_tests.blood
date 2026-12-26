@@ -172,41 +172,203 @@ priv fn thrown_answers(mut d: Dice, trouble: u64, asked: u64) -> Vec<WireStep> {
     out
 }
 
-test "runner: random runs and sessions send, save, resume and fail as in TypeScript" {
+/// `count` random cases, each with a second run that resumes the first.
+priv fn random_cases(seed: u64, count: u64, session: bool) -> Vec<Vec<RunCase>> fails { Invalid } {
+    let d = Dice { state: seed }
+    let out: Vec<Vec<RunCase>> = []
+    for place in 0..count {
+        let first = thrown_run(mut d, if place % 3 == 0 { 0 } else { 25 }, session)?
+        if place % 5 == 0 { first.kept = [(0, chosen_body(asked_first(first.plan)))] }
+        let second = first.clone()
+        second.width = 1 + roll(mut d, 4)
+        second.kept = []
+        second.answers = []
+        for steps in first.answers { second.answers.push([steps[2].clone()]) }
+        out.push([first, second])
+    }
+    out
+}
+
+test "runner: random runs and sessions send, save, resume, follow up and fail as in TypeScript" {
     provide { std.sys.Host, FileMode.Live } {
-        let r = recording("runner-runs")?
-        let dir = std.r#test.TempDir.with_prefix("argus-runs-")?
-        defer dir.close()?
-        let d = Dice { state: 4711 }
-        let input: Vec<std.json.Value> = []
-        let lines: Vec<str> = []
-        provide { std.sys.Clock.Test } {
-            for place in 0u64..40u64 {
-                let first = thrown_run(mut d, if place % 3 == 0 { 0 } else { 25 }, place % 2 == 0)?
-                if place % 5 == 0 { first.kept = [(0, chosen_body(asked_first(first.plan)))] }
-                let second = first.clone()
-                second.width = 1 + roll(mut d, 4)
-                second.kept = []
-                second.answers = []
-                for steps in first.answers { second.answers.push([steps[2].clone()]) }
-                input.push(json_items([run_case_json(first), run_case_json(second)]))
-                let cache = std.path.join(dir.path(), "blood/$place")
-                make_state_dirs(cache)?
-                for c in [first, second] {
-                    provide { ModelWire.Scripted(c.answers.clone()), EndSignals.Noted([]) } {
-                        for line in played_run(c, cache, dir.path())? { lines.push(line.clone()) }
+        for (name, cases) in [("runner-runs", random_cases(4711, 20, false)?), ("runner-sessions", random_cases(1742, 24, true)?)] {
+            let r = recording(name)?
+            let dir = std.r#test.TempDir.with_prefix("argus-runs-")?
+            defer dir.close()?
+            let input: Vec<std.json.Value> = []
+            let lines: Vec<str> = []
+            provide { std.sys.Clock.Test } {
+                for place in 0..cases.len() {
+                    let cache = std.path.join(dir.path(), "blood/$place")
+                    make_state_dirs(cache)?
+                    let played: Vec<std.json.Value> = []
+                    for c in cases[place] {
+                        played.push(run_case_json(c))
+                        provide { ModelWire.Scripted(c.answers.clone()), EndSignals.Noted([]) } {
+                            for line in played_run(c, cache, dir.path())? { lines.push(line.clone()) }
+                        }
                     }
+                    input.push(json_items(played))
+                    lines.push(tree_text(cache)?)
                 }
-                lines.push(tree_text(cache)?)
             }
+            let expected = answer(mut r, "random cases", dir.path(), "runner-runs", [input_file(dir.path(), json_items(input))?])?
+            assert_same(name, expected, std.text.join(lines, "\n"))
+            close_recording(r)?
         }
-        let expected = answer(mut r, "random runs", dir.path(), "runner-runs", [input_file(dir.path(), json_items(input))?])?
-        assert_same("runs", expected, std.text.join(lines, "\n"))
-        close_recording(r)?
     }
 }
 
 /// How many questions `plan` asks about its first context.
 priv fn asked_first(plan: ReviewPlan) -> u64 {
     plan.items.count { item => item.context == 0 }
+}
+
+/// The evaluation files of the items of `plan` in `cache`, in their order.
+priv fn evaluation_files(plan: ReviewPlan, cache: str) -> Vec<str> {
+    let out: Vec<str> = []
+    for item in plan.items { out.push("$cache/$EVALUATIONS_DIRECTORY/${item.input_hash}/${item.question_hash}.json") }
+    out
+}
+
+test "runner: every answer that arrived before a signal is saved, wherever the run stands then" {
+    provide { std.sys.Host, FileMode.Live } {
+        let ended: u64 = 0
+        for after in 0u64..60u64 {
+            let dir = std.r#test.TempDir.with_prefix("argus-runs-")?
+            defer dir.close()?
+            let cache = dir.path().clone()
+            make_state_dirs(cache)?
+            let times: Vec<f64> = [40.0, 10.0, 70.0, 20.0, 30.0, 10.0, 500.0, 20.0]
+            let plan = numbered_plan("jev-1.13.0", ["s0", "s1", "s2", "s3", "s4", "s5", "s6", "s7"])
+            let script: Vec<Vec<WireStep>> = []
+            for ms in times { script.push([good_step(ms)]) }
+            provide { std.sys.Clock.Test } {
+                provide { ModelWire.Scripted(script), EndSignals.Noted(evaluation_files(plan, cache)) } {
+                    let runner = review_runner(EvaluationStore { directory: cache.clone() }, 3, false)?
+                    let calls = open_calls(sample_client()?)
+                    SignalNotes.send(after, std.time.Duration { ns: 100000000 })
+                    let ran = try run_requests(runner, mut calls, mut plan, single_batches(plan), mut BatchMemory {}, { _ => {} }, { _ => .Ok(()) })
+                    end_calls(move calls)
+                    assert ran.is_ok()
+                    let .Some(line) = SignalNotes.lines().find { l => l.contains(" ended, there:") } else { continue }
+                    ended += 1
+                    let end: f64 = std.num.parse_f64(line.split(" ")[0]) ?? 0.0
+                    let arrived: Vec<str> = []
+                    for i in 0..times.len() {
+                        let sent = WireLog.lines().find { l => l.ends_with(" send $i") }
+                        let .Some(text) = sent else { continue }
+                        let at: f64 = std.num.parse_f64(text.split(" ")[0]) ?? 0.0
+                        if at > end { continue }
+                        assert at <= end - 100.0
+                        if at + times[i] <= end { arrived.push("$i") }
+                    }
+                    assert line == "${js_number(end)} ended, there: ${std.text.join(arrived, " ")}"
+                }
+            }
+        }
+        assert ended > 20
+    }
+}
+
+/// Runs `batches` of `plan` in `cache`, `width` at a time, with the provider that the test has, and
+/// gives why it failed, `""` when it did not.
+priv fn run_failure(mut plan: ReviewPlan, batches: [RequestBatch], cache: str, width: u64) -> str needs { ModelWire, WireLog, EndSignals, std.sys.Fs, FileMode, std.sys.Clock, std.sys.Random } fails { clikit.Fault, Invalid } {
+    let store = EvaluationStore { directory: cache.clone() }
+    let calls = open_calls(sample_client(0)?)
+    defer end_calls(move calls)
+    let runner = review_runner(store, width, false)?
+    let ran = try run_requests(runner, mut calls, mut plan, batches, mut BatchMemory {}, { u => note_update(u, cache) }, { p => try find_evaluations(store, mut p) })
+    if ran is .Err(f) { f.message.clone() } else { "" }
+}
+
+test "runner: as many requests run as are allowed, and each answer is saved when it arrives" {
+    provide { std.sys.Host, FileMode.Live } {
+        let cases: Vec<(u64, Vec<str>)> = [
+            (2, ["0 send 0", "67 send 1", "167 saved 1/5 ps 1", "167 send 2", "367 saved 2/5 pss 2", "367 send 3", "467 saved 3/5 psss 3", "467 send 4", "500 saved 4/5 pssss 4", "667 saved 5/5 sssss 5"]),
+            (1, ["0 send 0", "500 saved 1/5 s 1", "500 send 1", "600 saved 2/5 ss 2", "600 send 2", "800 saved 3/5 sss 3", "800 send 3", "900 saved 4/5 ssss 4", "900 send 4", "1100 saved 5/5 sssss 5"]),
+        ]
+        for (width, wanted) in cases {
+            let dir = std.r#test.TempDir.with_prefix("argus-runs-")?
+            defer dir.close()?
+            make_state_dirs(dir.path())?
+            provide { std.sys.Clock.Test } {
+                provide { ModelWire.Scripted([[good_step(500.0)], [good_step(100.0)], [good_step(200.0)], [good_step(100.0)], [good_step(200.0)]]), EndSignals.Noted([]) } {
+                    let plan = numbered_plan("jev-1.13.0", ["s0", "s1", "s2", "s3", "s4"])
+                    assert run_failure(mut plan, single_batches(plan), dir.path(), width)? == ""
+                    assert WireLog.most_at_once() == width
+                    assert WireLog.lines().map { l => sorted_letters(l) } == wanted
+                    assert plan.items.all { item => item.evaluation.is_some() }
+                }
+            }
+        }
+    }
+}
+
+/// `line` with the states of its receipts in alphabetical order: the names of receipts are hashes.
+priv fn sorted_letters(line: str) -> str {
+    let words = line.split(" ")
+    if words.len() != 5 { return line.clone() }
+    let pending = words[3].len() - words[3].replace("p", "").len()
+    "${words[0]} ${words[1]} ${words[2]} ${repeated("p", pending)}${words[3].replace("p", "")} ${words[4]}"
+}
+
+test "runner: the first failure starts nothing more, saves what still runs, and the next run asks only for the rest" {
+    provide { std.sys.Host, FileMode.Live } {
+        let dir = std.r#test.TempDir.with_prefix("argus-runs-")?
+        defer dir.close()?
+        make_state_dirs(dir.path())?
+        let plan = numbered_plan("jev-1.13.0", ["s0", "s1", "s2", "s3", "s4"])
+        provide { std.sys.Clock.Test } {
+            provide { ModelWire.Scripted([[status_step(100.0, 400)], [good_step(200.0)], [], [], []]), EndSignals.Noted([]) } {
+                assert run_failure(mut plan, single_batches(plan), dir.path(), 2)? == "TypeSafe HTTP 400"
+                let lines = WireLog.lines()
+                assert lines.len() == 3 && lines[2].starts_with("267 saved 1/5 ")
+            }
+            find_evaluations(EvaluationStore { directory: dir.path().clone() }, mut plan)?
+            assert plan.items.count { item => item.evaluation.is_some() } == 1 && plan.items[1].evaluation.is_some()
+            let left = single_batches(plan).filter { b => plan.items[b.items[0]].evaluation.is_none() }
+            provide { ModelWire.Scripted([[good_step(1.0)], [], [good_step(1.0)], [good_step(1.0)], [good_step(1.0)]]), EndSignals.Noted([]) } {
+                assert run_failure(mut plan, left, dir.path(), 2)? == ""
+                assert WireLog.lines().count { l => l.contains(" send ") } == 4
+            }
+        }
+    }
+}
+
+test "runner: an answer whose evaluations could not be saved is taken from its receipt, never asked for again" {
+    provide { std.sys.Host, FileMode.Live } {
+        for lost in ["pending", EVALUATIONS_DIRECTORY] {
+            let dir = std.r#test.TempDir.with_prefix("argus-runs-")?
+            defer dir.close()?
+            make_state_dirs(dir.path())?
+            let plan = numbered_plan("jev-1.13.0", ["s0"])
+            plan.items.push(numbered_item(1, 0, "Is it so?"))
+            let batches = [RequestBatch { model: plan.model.clone(), context: 0, items: [0, 1] }]
+            let blocked = std.path.join(dir.path(), lost)
+            put(blocked, "")?
+            provide { std.sys.Clock.Test } {
+                provide { ModelWire.Scripted([[WireStep { ms: 5.0, result: .Answered { status: 200, retry_after: .None, body: chosen_body(2, "b") } }]]), EndSignals.Noted([]) } {
+                    assert run_failure(mut plan, batches, dir.path(), 1)? != ""
+                    assert WireLog.lines().len() == 1
+                }
+                std.sys.Fs.remove(blocked)?
+                assert cache_states(dir.path())? == "a 0"
+                provide { ModelWire.Scripted([]), EndSignals.Noted([]) } {
+                    assert run_failure(mut plan, batches, dir.path(), 1)? == ""
+                    assert WireLog.lines().len() == 1 && WireLog.lines()[0].ends_with(" saved 1/1 s 2")
+                }
+                for item in plan.items { assert item.evaluation is .Some(e) && e.answer.choice == "b" }
+            }
+        }
+    }
+}
+
+test "runner: between 1 and 32 requests may run at once" {
+    let store = EvaluationStore { directory: "/cache" }
+    for (width, fits) in [(0u64, false), (1u64, true), (32u64, true), (33u64, false)] {
+        let made = try review_runner(store, width, false)
+        assert made.is_ok() == fits
+        if made is .Err(f) { assert f.message == "--concurrency must be an integer between 1 and 32" && f.hint == "" }
+    }
 }

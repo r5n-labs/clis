@@ -30,6 +30,23 @@ test "state: a held lock refuses a second holder and is removed only by its owne
     }
 }
 
+test "state: signals are watched before there is a lock, and a refused or released one is not watched" {
+    provide { std.sys.Host, FileMode.Live } {
+        let t = std.r#test.TempDir.with_prefix("argus-lock")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        provide { EndSignals.Noted([std.path.join(t.path(), "run.lock")]) } {
+            let store = EvaluationStore { directory: t.path() }
+            let lock = lock_cache(mut store)?
+            assert SignalNotes.lines() == ["watch a lock of true, there: 0"]
+            assert SignalNotes.left() == (1, 0, 0)
+            assert lock_refusal(mut store).0.starts_with("Argus cache is locked: ")
+            assert SignalNotes.left() == (1, 0, 0)
+            unlock_cache(lock)?
+            assert SignalNotes.left() == (0, 0, 0)
+        }
+    }
+}
+
 test "state: a lock left by a terminated process on this host is overwritten in place and reported" {
     provide { std.sys.Host, FileMode.Live, EndSignals.Noted([]) } {
         let t = std.r#test.TempDir.with_prefix("argus-lock")?

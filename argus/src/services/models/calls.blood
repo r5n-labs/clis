@@ -53,13 +53,16 @@ priv fn request_clock_ms() -> f64 needs { std.sys.Clock } {
 
 /// Starts requests as the schedule allows and waits for the next thing that happens to one of them;
 /// `.None` when there is no request left. Everything runs in this one loop, so whoever handles an
-/// event is not interrupted by another request. A signal that waits ends argus here, once every
-/// answer that has arrived was handed over and before another request starts.
+/// event is not interrupted by another request. A signal that waits ends argus here, before another
+/// request starts, but only when no answer was found after the signal was noticed: one that arrives
+/// after a look for answers may come after an answer that the look missed.
 priv fn next_call_event(mut calls: ModelCalls) -> Option<CallEvent> needs { ModelWire, EndSignals, std.sys.Clock } {
     loop {
+        let ending = EndSignals.is_waiting()
         if ended_call(mut calls) is .Some(event) { return .Some(event) }
-        EndSignals.let_in()
+        if ending { EndSignals.let_in() }
         if calls.waiting.is_empty() && calls.running.is_empty_linear() { return .None }
+        if EndSignals.is_waiting() { continue }
         let until_turn = start_next(mut calls)
         if until_turn is .Some(ms) && ms <= 0.0 { continue }
         ModelWire.rest(until_turn)
