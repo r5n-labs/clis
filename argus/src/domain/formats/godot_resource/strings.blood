@@ -1,0 +1,69 @@
+namespace argus
+
+priv const MAX_CODE_POINT: u32 = 0x10FFFF
+priv const SHORT_ESCAPE_DIGITS: u64 = 4
+priv const LONG_ESCAPE_DIGITS: u64 = 6
+
+/// The text that the string or StringName `n` of a Godot resource stands for, `stringValue` in
+/// godot-resource/parser.ts: escapes are read as Godot's VariantParser reads them.
+priv fn resource_string(t: SyntaxTree, path: str, n: SyntaxNode) -> str fails { clikit.Fault } {
+    let literal = n
+    if node_kind(t, n) == "string_name" {
+        let .Some(inner) = child_of_kind(t, child_nodes(t, n), "string") else { fail syntax_not_understood("Incomplete Godot resource string", path, node_position(t, n)) }
+        literal = inner
+    }
+    let quoted = node_text(t, literal)
+    let text: view str = quoted[1..quoted.len() - 1]
+    let out = UnitText {}
+    let at: u64 = 0
+    while at < text.len() {
+        let end = std.text.skip_bytes(text, at) { b => b != '\\' }
+        push_plain(mut out, text[at..end])
+        if end == text.len() { break }
+        let (c, width) = char_at(text, end + 1)
+        at = end + 1 + width
+        if c != 'u' && c != 'U' {
+            push_plain(mut out, resource_escape(c))
+            continue
+        }
+        let digits: u64 = if c == 'u' { SHORT_ESCAPE_DIGITS } else { LONG_ESCAPE_DIGITS }
+        let code = hex_number(text, at, digits)
+        if code.is_some() { at += digits }
+        let unit: u32 = code ?? MAX_CODE_POINT + 1
+        if unit > MAX_CODE_POINT { fail syntax_not_understood("Malformed Godot string escape \\${text[end + 1..at]}", path, node_position(t, literal)) }
+        push_unit(mut out, unit)
+    }
+    unit_text(move out)
+}
+
+/// What a backslash and `c` stand for; a character without a meaning of its own stands for itself.
+priv fn resource_escape(c: u32) -> str {
+    match c {
+        'b' => "\u{8}",
+        'f' => "\u{C}",
+        'n' => "\n",
+        'r' => "\r",
+        't' => "\t",
+        _ => std.text.from_scalar(c),
+    }
+}
+
+/// The number that the `digits` hexadecimal digits of `text` from `at` on spell, if all are there.
+priv fn hex_number(text: str, at: u64, digits: u64) -> Option<u32> {
+    if at + digits > text.len() { return .None }
+    let value: u32 = 0
+    for i in at..at + digits {
+        let b = text.byte(i)
+        if !std.text.is_ascii_hexdigit(b) { return .None }
+        value = value * 16 + (if b <= '9' { b - '0' } else { std.text.ascii_lower(b) - 'a' + 10 }).to_u32()
+    }
+    .Some(value)
+}
+
+/// The first of `nodes` whose kind is `kind`.
+priv fn child_of_kind(t: SyntaxTree, nodes: [SyntaxNode], kind: str) -> Option<SyntaxNode> {
+    for n in nodes {
+        if node_kind(t, n) == kind { return .Some(n) }
+    }
+    .None
+}
