@@ -1,0 +1,90 @@
+namespace hydra
+
+priv fn released(version: str) -> SiteStep {
+    do_with("put", "api/latest", "{\"tag_name\":\"v$version\"}")
+}
+
+/// `PASSES_CONFIG` as it stands after `count` runners were created, with the profile's extra
+/// `settings` first.
+priv fn set_profile(settings: str) -> SiteStep {
+    do_with("put", ".hydra/config.json", PASSES_CONFIG.replace("<records>", std.text.join([record_text("r-1", 1, "running"), record_text("r-2", 2, "running"), record_text("r-3", 3, "stopped")], ",")).replace("\"directory\":\"<root>/runners\",\"name\":\"r\"", "$settings,\"directory\":\"<root>/runners\",\"name\":\"r\""))
+}
+
+test "command: update replaces outdated runners, restarts what ran, leaves a busy one and says who is left" {
+    provide { std.sys.Host, clikit.Sys.Live, Groups.Live } {
+        assert_commands("update", [], [], [
+            hydra_line("update"),
+            hydra_line("update --json"),
+            hydra_line("start --create --count 3 --concurrency 1"),
+            hydra_line("stop main r-3"),
+            hydra_line("update"),
+            hydra_line("update --json"),
+            released("2.3.5"),
+            step("busy", "r-2"),
+            hydra_line("update --batch 1"),
+            hydra_line("update --json"),
+            step("idle", "r-2"),
+            hydra_line("update --batch 3 --json"),
+            released("2.3.6"),
+            step("take", "runners/r-1/.runner"),
+            hydra_line("update"),
+            step("take", "api/latest"),
+            hydra_line("update"),
+            released("2.3.7"),
+            do_with("put", "curl.fails", "curl: (22) The requested URL returned error: 503\n"),
+            hydra_line("update --json"),
+        ])?
+    }
+}
+
+test "command: update writes changed job hooks and names the runners that load them only when they start again" {
+    provide { std.sys.Host, clikit.Sys.Live, Groups.Live } {
+        assert_commands("update-hooks", [], [], [
+            hydra_line("start --create --count 3 --concurrency 1"),
+            hydra_line("stop main r-3"),
+            set_profile(r#""jobHooks":{"dns":{"enabled":true,"hosts":["github.com"],"timeoutSeconds":5}}"#),
+            hydra_line("update"),
+            hydra_line("update"),
+            set_profile(r#""jobHooks":{"dns":{"enabled":false},"workspaceCleanup":{"enabled":true}}"#),
+            step("take", "runners/r-1/.runner"),
+            hydra_line("update --json"),
+            set_profile(r#""jobHooks":{"dns":{"timeoutSeconds":0}}"#),
+            hydra_line("update"),
+            hydra_line("update --json"),
+        ])?
+    }
+}
+
+test "command: update --wait stops the rollout when a batch does not come back online" {
+    provide { std.sys.Host, clikit.Sys.Live, Groups.Live } {
+        assert_commands("update-wait", [], [], [
+            hydra_line("start --create --count 3 --concurrency 1"),
+            released("2.3.5"),
+            listed_states([(true, false), (false, false), (true, false)]),
+            hydra_line("update --wait --timeout 1"),
+            hydra_line("update --wait --timeout 1 --json"),
+            released("2.3.6"),
+            hydra_line("update --wait --timeout 1 --json"),
+            step("take", "api/runners"),
+            hydra_line("update --wait --timeout 1"),
+            released("2.3.7"),
+            hydra_line("update --wait --timeout 1 --json"),
+            hydra_line("stop --concurrency 1"),
+            hydra_line("update --wait --json"),
+        ])?
+    }
+}
+
+test "command: a runner that cannot be updated does not keep the others from it" {
+    provide { std.sys.Host, clikit.Sys.Live, Groups.Live } {
+        let moved = PASSES_CONFIG.replace("<records>", std.text.join([record_text("r-1", 1, "").replace("<root>/runners/r-1", "<root>/elsewhere/r-1"), record_text("r-2", 2, "")], ","))
+        assert_commands("update-fails", [], [], [
+            hydra_line("start --create --count 2 --concurrency 1"),
+            released("2.3.5"),
+            do_with("put", ".hydra/config.json", moved),
+            hydra_line("update"),
+            released("2.3.6"),
+            hydra_line("update --json"),
+        ])?
+    }
+}

@@ -21,7 +21,11 @@ priv fn service_vars(root: str) -> Vec<str> needs { std.sys.Fs, std.sys.Env, std
     for tool in [LAUNCHCTL, SYSTEMCTL] {
         put_mode(root, "bin/$tool", "0755", SERVICE_STAND_IN.replace("<root>", root))?
     }
-    guarded(site_vars(root))?
+    let vars = guarded(site_vars(root))?
+    for name in [API_ROOT_ENV, DISCORD_API_ENV] {
+        vars = with_var(vars, name, UNREACHABLE_API)
+    }
+    vars
 }
 
 /// `vars`, unless a command with this environment could reach a service manager or a home outside

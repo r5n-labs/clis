@@ -1,0 +1,324 @@
+=== command-service-systemd
+$ hydra service
+exit 0
+out:
+Service org.r5nlabs.hydra (systemd) not installed, not loaded
+Supervisor not running
+Runners 0 up, 1 down (main/r-3), 1 stopped on purpose, 1 never started
+systemctl --user is-active --quiet org.r5nlabs.hydra.service
+r-1 -, r-2 stopped, r-3 running | r-1 down, r-2 down
+$ hydra service --json
+exit 0
+out:
+{
+  "installed": false,
+  "kind": "systemd",
+  "label": "org.r5nlabs.hydra",
+  "loaded": false,
+  "path": "<root>/.config/systemd/user/org.r5nlabs.hydra.service",
+  "runners": {
+    "down": [
+      "main/r-3"
+    ],
+    "stopped": 1,
+    "undecided": 1,
+    "up": 0
+  },
+  "supervisor": {
+    "running": false
+  }
+}
+
+systemctl --user is-active --quiet org.r5nlabs.hydra.service
+r-1 -, r-2 stopped, r-3 running | r-1 down, r-2 down
+$ hydra service install --dry-run
+exit 0
+out:
+[Unit]
+Description=Hydra runner supervisor (org.r5nlabs.hydra)
+After=network-online.target
+Wants=network-online.target
+[Service]
+Type=simple
+ExecStart=<program> "supervise" "--home" "<root>/.hydra"
+Environment="HOME=<root>"
+Environment="HYDRA_DISCORD_API_URL=<api>"
+Environment="HYDRA_GITHUB_API_URL=<api>"
+Environment="PATH=<path>"
+Restart=always
+RestartSec=10
+KillMode=process
+StandardOutput=append:<root>/.hydra/supervisor/supervisor.log
+StandardError=append:<root>/.hydra/supervisor/supervisor.log
+[Install]
+WantedBy=default.target
+err:
+Would write <root>/.config/systemd/user/org.r5nlabs.hydra.service and load it
+r-1 -, r-2 stopped, r-3 running | r-1 down, r-2 down
+$ hydra service install --dry-run --json
+exit 0
+out:
+{
+  "adopted": [],
+  "content": "[Unit]\nDescription=Hydra runner supervisor (org.r5nlabs.hydra)\nAfter=network-online.target\nWants=network-online.target\n\n[Service]\nType=simple\nExecStart=<program> \"supervise\" \"--home\" \"<root>/.hydra\"\nEnvironment=\"HOME=<root>\"\nEnvironment=\"HYDRA_DISCORD_API_URL=<api>\"\nEnvironment=\"HYDRA_GITHUB_API_URL=<api>\"\nEnvironment=\"PATH=<path>\"\nRestart=always\nRestartSec=10\nKillMode=process\nStandardOutput=append:<root>/.hydra/supervisor/supervisor.log\nStandardError=append:<root>/.hydra/supervisor/supervisor.log\n\n[Install]\nWantedBy=default.target\n",
+  "dryRun": true,
+  "installed": false,
+  "kind": "systemd",
+  "label": "org.r5nlabs.hydra",
+  "path": "<root>/.config/systemd/user/org.r5nlabs.hydra.service"
+}
+
+err:
+Would write <root>/.config/systemd/user/org.r5nlabs.hydra.service and load it
+r-1 -, r-2 stopped, r-3 running | r-1 down, r-2 down
+$ hydra service install --dry-run --daemon
+exit 2
+err:
+--daemon prints a macOS LaunchDaemon
+On Linux, hydra service install writes a systemd user unit
+r-1 -, r-2 stopped, r-3 running | r-1 down, r-2 down
+$ hydra service install --dry-run --daemon --json
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "--daemon prints a macOS LaunchDaemon",
+    "hint": "On Linux, hydra service install writes a systemd user unit",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+--daemon prints a macOS LaunchDaemon
+On Linux, hydra service install writes a systemd user unit
+r-1 -, r-2 stopped, r-3 running | r-1 down, r-2 down
+$ hydra service install
+exit 2
+err:
+This step requires confirmation
+Pass --yes to go ahead, or --dry-run to only list what it would do
+r-1 -, r-2 stopped, r-3 running | r-1 down, r-2 down
+$ hydra service install --json
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "This step requires confirmation",
+    "hint": "Pass --yes to go ahead, or --dry-run to only list what it would do",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+This step requires confirmation
+Pass --yes to go ahead, or --dry-run to only list what it would do
+r-1 -, r-2 stopped, r-3 running | r-1 down, r-2 down
+$ hydra service uninstall --yes
+exit 0
+out:
+No service is installed for this home.
+systemctl --user is-active --quiet org.r5nlabs.hydra.service
+r-1 -, r-2 stopped, r-3 running | r-1 down, r-2 down
+$ hydra service uninstall --yes --json
+exit 0
+out:
+{
+  "dryRun": false,
+  "label": "org.r5nlabs.hydra",
+  "path": "<root>/.config/systemd/user/org.r5nlabs.hydra.service",
+  "removed": false
+}
+
+err:
+No service is installed for this home.
+systemctl --user is-active --quiet org.r5nlabs.hydra.service
+r-1 -, r-2 stopped, r-3 running | r-1 down, r-2 down
+$ hydra start main r-1
+exit 0
+out:
+▶ r-1
+Started 1 runner(s).
+r-1 running, r-2 stopped, r-3 running | r-1 up, r-2 down
+$ hydra service install --yes
+exit 0
+out:
+Installed <root>/.config/systemd/user/org.r5nlabs.hydra.service
+To start at boot without a login, run once as root: loginctl enable-linger <user>
+systemctl --user daemon-reload
+systemctl --user enable --now org.r5nlabs.hydra.service
+r-1 running, r-2 stopped, r-3 running | r-1 up, r-2 down
+# .config/systemd/user/org.r5nlabs.hydra.service
+[Unit]
+Description=Hydra runner supervisor (org.r5nlabs.hydra)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+ExecStart=<program> "supervise" "--home" "<root>/.hydra"
+Environment="HOME=<root>"
+Environment="HYDRA_DISCORD_API_URL=<api>"
+Environment="HYDRA_GITHUB_API_URL=<api>"
+Environment="PATH=<path>"
+Restart=always
+RestartSec=10
+KillMode=process
+StandardOutput=append:<root>/.hydra/supervisor/supervisor.log
+StandardError=append:<root>/.hydra/supervisor/supervisor.log
+
+[Install]
+WantedBy=default.target
+
+$ hydra service
+exit 0
+out:
+Service org.r5nlabs.hydra (systemd) installed, loaded
+Supervisor not running
+Runners 1 up, 1 down (main/r-3), 1 stopped on purpose, 0 never started
+systemctl --user is-active --quiet org.r5nlabs.hydra.service
+r-1 running, r-2 stopped, r-3 running | r-1 up, r-2 down
+$ hydra service --json
+exit 0
+out:
+{
+  "installed": true,
+  "kind": "systemd",
+  "label": "org.r5nlabs.hydra",
+  "loaded": true,
+  "path": "<root>/.config/systemd/user/org.r5nlabs.hydra.service",
+  "runners": {
+    "down": [
+      "main/r-3"
+    ],
+    "stopped": 1,
+    "undecided": 0,
+    "up": 1
+  },
+  "supervisor": {
+    "running": false
+  }
+}
+
+systemctl --user is-active --quiet org.r5nlabs.hydra.service
+r-1 running, r-2 stopped, r-3 running | r-1 up, r-2 down
+$ hydra service install --yes --json
+exit 0
+out:
+{
+  "adopted": [],
+  "content": "[Unit]\nDescription=Hydra runner supervisor (org.r5nlabs.hydra)\nAfter=network-online.target\nWants=network-online.target\n\n[Service]\nType=simple\nExecStart=<program> \"supervise\" \"--home\" \"<root>/.hydra\"\nEnvironment=\"HOME=<root>\"\nEnvironment=\"HYDRA_DISCORD_API_URL=<api>\"\nEnvironment=\"HYDRA_GITHUB_API_URL=<api>\"\nEnvironment=\"PATH=<path>\"\nRestart=always\nRestartSec=10\nKillMode=process\nStandardOutput=append:<root>/.hydra/supervisor/supervisor.log\nStandardError=append:<root>/.hydra/supervisor/supervisor.log\n\n[Install]\nWantedBy=default.target\n",
+  "dryRun": false,
+  "installed": true,
+  "kind": "systemd",
+  "label": "org.r5nlabs.hydra",
+  "path": "<root>/.config/systemd/user/org.r5nlabs.hydra.service"
+}
+
+systemctl --user daemon-reload
+systemctl --user enable --now org.r5nlabs.hydra.service
+r-1 running, r-2 stopped, r-3 running | r-1 up, r-2 down
+$ hydra service uninstall
+exit 2
+err:
+This step requires confirmation
+Pass --yes to go ahead, or --dry-run to only list what it would do
+r-1 running, r-2 stopped, r-3 running | r-1 up, r-2 down
+$ hydra service uninstall --dry-run
+exit 0
+out:
+Would unload and remove <root>/.config/systemd/user/org.r5nlabs.hydra.service. Run hydra service uninstall --yes to do it.
+r-1 running, r-2 stopped, r-3 running | r-1 up, r-2 down
+$ hydra service uninstall --dry-run --json
+exit 0
+out:
+{
+  "dryRun": true,
+  "label": "org.r5nlabs.hydra",
+  "path": "<root>/.config/systemd/user/org.r5nlabs.hydra.service",
+  "removed": false
+}
+
+err:
+Would unload and remove <root>/.config/systemd/user/org.r5nlabs.hydra.service. Run hydra service uninstall --yes to do it.
+r-1 running, r-2 stopped, r-3 running | r-1 up, r-2 down
+$ hydra service uninstall --yes
+exit 0
+out:
+Removed <root>/.config/systemd/user/org.r5nlabs.hydra.service. Runners that were running keep running.
+systemctl --user disable --now org.r5nlabs.hydra.service
+systemctl --user daemon-reload
+r-1 running, r-2 stopped, r-3 running | r-1 up, r-2 down
+# .config/systemd/user/org.r5nlabs.hydra.service
+nothing
+$ hydra service
+exit 0
+out:
+Service org.r5nlabs.hydra (systemd) not installed, loaded
+Supervisor running, pid <n>
+Runners 1 up, 1 down (main/r-3), 1 stopped on purpose, 0 never started
+systemctl --user is-active --quiet org.r5nlabs.hydra.service
+r-1 running, r-2 stopped, r-3 running | r-1 up, r-2 down
+$ hydra service --json
+exit 0
+out:
+{
+  "installed": false,
+  "kind": "systemd",
+  "label": "org.r5nlabs.hydra",
+  "loaded": true,
+  "path": "<root>/.config/systemd/user/org.r5nlabs.hydra.service",
+  "runners": {
+    "down": [
+      "main/r-3"
+    ],
+    "stopped": 1,
+    "undecided": 0,
+    "up": 1
+  },
+  "supervisor": {
+    "pid": <n>,
+    "running": true
+  }
+}
+
+systemctl --user is-active --quiet org.r5nlabs.hydra.service
+r-1 running, r-2 stopped, r-3 running | r-1 up, r-2 down
+$ hydra service install --yes
+exit 1
+err:
+A supervisor already runs for <root>/.hydra (pid <n>)
+Stop it, then run hydra service install again; its .pid file is in <root>/.hydra/supervisor
+r-1 running, r-2 stopped, r-3 running | r-1 up, r-2 down
+$ hydra service
+exit 1
+err:
+No profiles configured
+Run hydra init to set up a profile
+ | r-1 up, r-2 down
+$ hydra service install --yes
+exit 1
+err:
+No profiles configured
+Run hydra init to set up a profile
+ | r-1 up, r-2 down
+$ hydra service uninstall --yes --json
+exit 1
+out:
+{
+  "error": {
+    "_tag": "Exit",
+    "message": "No profiles configured",
+    "hint": "Run hydra init to set up a profile",
+    "exitCode": 1,
+    "causes": []
+  }
+}
+
+err:
+No profiles configured
+Run hydra init to set up a profile
+ | r-1 up, r-2 down

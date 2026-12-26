@@ -1,0 +1,352 @@
+=== command-doctor
+$ hydra doctor
+exit 0
+out:
+Home <root>/.hydra
+GitHub credentials the gh login (gh auth token)
+GitHub API <api> (from HYDRA_GITHUB_API_URL; Hydra sends its tokens there)
+DNS servers 192.0.2.53, 2001:db8::53
+main https://github.com/example/repo
+DNS wait: on, up to 120 s
+✓ github.com <n> ms · 2001:db8::7, 192.0.2.7
+✓ api.github.com <n> ms · 2001:db8::7, 192.0.2.7
+✓ objects.githubusercontent.com <n> ms · 2001:db8::7, 192.0.2.7
+✓ pipelines.actions.githubusercontent.com <n> ms · 2001:db8::7, 192.0.2.7
+Workspace cleanup: off
+No runners.
+ | 
+$ hydra start --create --count 3 --concurrency 1
+exit 0
+out:
+Downloading runner binary...
+Runner v2.3.4 ready
++ r-1
++ r-2
++ r-3
+Created 3 runner(s) for "main".
+▶ r-1
+▶ r-2
+▶ r-3
+Started 3 runner(s).
+GET /repos/actions/runner/releases/latest
+POST /repos/example/repo/actions/runners/registration-token
+POST /repos/example/repo/actions/runners/registration-token
+POST /repos/example/repo/actions/runners/registration-token
+curl --fail --silent --show-error --location -o <root>/.hydra/shared/.github-2.3.4-<random>/actions-runner-linux-x64-2.3.4.tar.gz https://github.com/actions/runner/releases/download/v2.3.4/actions-runner-linux-x64-2.3.4.tar.gz
+config.sh [--url] [https://github.com/example/repo] [--name] [r-1] [--unattended] [--disableupdate] with fixture-registration-token
+config.sh [--url] [https://github.com/example/repo] [--name] [r-2] [--unattended] [--disableupdate] with fixture-registration-token
+config.sh [--url] [https://github.com/example/repo] [--name] [r-3] [--unattended] [--disableupdate] with fixture-registration-token
+r-1 running, r-2 running, r-3 running | r-1 up, r-2 up, r-3 up
+$ hydra doctor
+exit 0
+out:
+Home <root>/.hydra
+GitHub credentials the gh login (gh auth token)
+GitHub API <api> (from HYDRA_GITHUB_API_URL; Hydra sends its tokens there)
+DNS servers 192.0.2.53, 2001:db8::53
+main https://github.com/example/repo
+DNS wait: on, up to 120 s
+✓ github.com <n> ms · 2001:db8::7, 192.0.2.7
+✓ api.github.com <n> ms · 2001:db8::7, 192.0.2.7
+✓ objects.githubusercontent.com <n> ms · 2001:db8::7, 192.0.2.7
+✓ pipelines.actions.githubusercontent.com <n> ms · 2001:db8::7, 192.0.2.7
+Workspace cleanup: off
+r-1 running DNS wait configured cleanup off
+r-2 running DNS wait configured cleanup off
+r-3 running DNS wait configured cleanup off
+r-1 running, r-2 running, r-3 running | r-1 up, r-2 up, r-3 up
+$ hydra doctor --json
+exit 1
+out:
+{
+  "checks": [
+    {
+      "detail": "gone.invalid did not resolve",
+      "id": "dns:main:gone.invalid",
+      "status": "fail"
+    },
+    {
+      "detail": "r-1 has missing or outdated job hooks",
+      "id": "runner:main:r-1",
+      "status": "fail"
+    },
+    {
+      "detail": "r-2 has missing or outdated job hooks",
+      "id": "runner:main:r-2",
+      "status": "fail"
+    },
+    {
+      "detail": "r-3 has missing or outdated job hooks",
+      "id": "runner:main:r-3",
+      "status": "fail"
+    }
+  ],
+  "dnsServers": [
+    "192.0.2.53",
+    "2001:db8::53"
+  ],
+  "home": "<root>/.hydra",
+  "ok": false,
+  "profiles": [
+    {
+      "dns": {
+        "enabled": true,
+        "lookups": [
+          {
+            "addresses": [
+              "2001:db8::7",
+              "192.0.2.7"
+            ],
+            "durationMs": <n>,
+            "host": "github.com",
+            "timedOut": false
+          },
+          {
+            "addresses": [],
+            "durationMs": <n>,
+            "host": "gone.invalid",
+            "timedOut": false
+          }
+        ],
+        "timeoutSeconds": 5
+      },
+      "name": "main",
+      "runners": [
+        {
+          "hooks": {
+            "completed": "missing",
+            "started": "outdated"
+          },
+          "id": "r-1",
+          "restart": false,
+          "status": "running"
+        },
+        {
+          "hooks": {
+            "completed": "missing",
+            "started": "outdated"
+          },
+          "id": "r-2",
+          "restart": false,
+          "status": "running"
+        },
+        {
+          "hooks": {
+            "completed": "missing",
+            "started": "outdated"
+          },
+          "id": "r-3",
+          "restart": false,
+          "status": "running"
+        }
+      ],
+      "url": "https://github.com/example/repo",
+      "workspaceCleanup": {
+        "enabled": true,
+        "keepToolCache": true
+      }
+    }
+  ]
+}
+
+err:
+Home <root>/.hydra
+GitHub credentials the gh login (gh auth token)
+GitHub API <api> (from HYDRA_GITHUB_API_URL; Hydra sends its tokens there)
+Doctor found 4 problem(s): gone.invalid did not resolve; r-1 has missing or outdated job hooks; r-2 has missing or outdated job hooks; r-3 has missing or outdated job hooks
+r-1 running, r-2 running, r-3 stopped | r-1 up, r-2 up, r-3 up
+$ hydra update
+exit 0
+out:
+Checking for updates for "main"...
+Latest: v2.3.4
+Updating r-1...
+✓ r-1 (job hooks)
+Updating r-2...
+✓ r-2 (job hooks)
+Updating r-3...
+✓ r-3 (job hooks)
+All runners are already on the latest version.
+Refreshed job hooks on 3 runner(s).
+Running runners load job hook settings only when they start. Restart them once they are idle:
+hydra stop main && hydra start main
+GET /repos/actions/runner/releases/latest
+r-1 running, r-2 running, r-3 stopped | r-1 up, r-2 up, r-3 up
+$ hydra doctor
+exit 1
+out:
+Home <root>/.hydra
+GitHub credentials the gh login (gh auth token)
+GitHub API <api> (from HYDRA_GITHUB_API_URL; Hydra sends its tokens there)
+DNS servers 192.0.2.53, 2001:db8::53
+main https://github.com/example/repo
+DNS wait: on, up to 5 s
+✓ github.com <n> ms · 2001:db8::7, 192.0.2.7
+✗ gone.invalid no address after <n> ms
+Workspace cleanup: on, keeps _tool
+r-1 running DNS wait configured cleanup configured restart
+r-2 running DNS wait configured cleanup configured restart
+r-3 running DNS wait configured cleanup configured restart
+Restart runners marked "restart" once they are idle: hydra stop <profile> && hydra start <profile>
+Doctor found 1 problem(s): gone.invalid did not resolve
+r-1 running, r-2 running, r-3 stopped | r-1 up, r-2 up, r-3 up
+$ hydra doctor
+exit 1
+out:
+Home <root>/.hydra
+GitHub credentials the gh login (gh auth token)
+GitHub API <api> (from HYDRA_GITHUB_API_URL; Hydra sends its tokens there)
+DNS servers 192.0.2.53, 2001:db8::53
+main https://github.com/example/repo
+DNS wait: on, up to 5 s
+✓ github.com <n> ms · 2001:db8::7, 192.0.2.7
+✗ gone.invalid no address after <n> ms
+Workspace cleanup: on, keeps _tool
+r-1 running DNS wait configured cleanup configured restart
+r-2 running DNS wait set to another script cleanup missing restart
+r-3 no runner here
+Run hydra update to write the missing hooks.
+Drop records marked "no runner here" with hydra remove <profile> <id>.
+Restart runners marked "restart" once they are idle: hydra stop <profile> && hydra start <profile>
+Doctor found 2 problem(s): gone.invalid did not resolve; r-2 has missing or outdated job hooks
+r-1 running, r-2 running, r-3 stopped | r-1 up, r-2 up, r-3 up
+$ hydra doctor --json
+exit 1
+out:
+{
+  "checks": [
+    {
+      "detail": "gone.invalid did not resolve",
+      "id": "dns:main:gone.invalid",
+      "status": "warn"
+    },
+    {
+      "detail": "r-1 has missing or outdated job hooks",
+      "id": "runner:main:r-1",
+      "status": "fail"
+    },
+    {
+      "detail": "r-1 needs a restart to load its job hooks",
+      "id": "runner:main:r-1",
+      "status": "warn"
+    },
+    {
+      "detail": "r-2 runs another job hook script",
+      "id": "runner:main:r-2",
+      "status": "warn"
+    },
+    {
+      "detail": "r-2 needs a restart to load its job hooks",
+      "id": "runner:main:r-2",
+      "status": "warn"
+    },
+    {
+      "detail": "r-3 is recorded, but no runner is registered in its directory",
+      "id": "runner:main:r-3",
+      "status": "warn"
+    }
+  ],
+  "dnsServers": [
+    "192.0.2.53",
+    "2001:db8::53"
+  ],
+  "home": "<root>/.hydra",
+  "ok": false,
+  "profiles": [
+    {
+      "dns": {
+        "enabled": false,
+        "lookups": [
+          {
+            "addresses": [],
+            "durationMs": <n>,
+            "host": "gone.invalid",
+            "timedOut": false
+          }
+        ],
+        "timeoutSeconds": 120
+      },
+      "name": "main",
+      "runners": [
+        {
+          "hooks": {
+            "completed": "outdated",
+            "started": "outdated"
+          },
+          "id": "r-1",
+          "restart": true,
+          "status": "running"
+        },
+        {
+          "hooks": {
+            "completed": "off",
+            "started": "foreign"
+          },
+          "id": "r-2",
+          "restart": true,
+          "status": "running"
+        },
+        {
+          "id": "r-3",
+          "restart": false,
+          "status": "running"
+        }
+      ],
+      "url": "https://github.com/example/repo",
+      "workspaceCleanup": {
+        "enabled": false,
+        "keepToolCache": true
+      }
+    }
+  ]
+}
+
+err:
+Home <root>/.hydra
+GitHub credentials the gh login (gh auth token)
+GitHub API <api> (from HYDRA_GITHUB_API_URL; Hydra sends its tokens there)
+Doctor found 1 problem(s): r-1 has missing or outdated job hooks
+r-1 running, r-2 running, r-3 stopped | r-1 up, r-2 up, r-3 up
+$ hydra doctor --home <root>/.hydra
+exit 1
+out:
+Home <root>/.hydra
+Other Hydra homes, not used by this run:
+<root>/project/.hydra unreadable config
+Manage one with --home <path> or HYDRA_HOME=<path>
+GitHub credentials the gh login (gh auth token)
+GitHub API <api> (from HYDRA_GITHUB_API_URL; Hydra sends its tokens there)
+DNS servers 192.0.2.53, 2001:db8::53
+main https://github.com/example/repo
+DNS wait: off
+✗ gone.invalid no address after <n> ms
+Workspace cleanup: off
+r-1 running DNS wait outdated cleanup outdated restart
+r-2 running DNS wait set to another script cleanup off restart
+r-3 no runner here
+Run hydra update to write the missing hooks.
+Drop records marked "no runner here" with hydra remove <profile> <id>.
+Restart runners marked "restart" once they are idle: hydra stop <profile> && hydra start <profile>
+Doctor found 1 problem(s): r-1 has missing or outdated job hooks
+r-1 running, r-2 running, r-3 stopped | r-1 up, r-2 up, r-3 up
+$ hydra doctor --home <root>/project/.hydra --json
+exit 1
+out:
+{
+  "error": {
+    "_tag": "Exit",
+    "message": "Cannot read config at <root>/project/.hydra/config.json: not valid JSON",
+    "hint": "Repair <root>/project/.hydra/config.json or select another home with --home; hydra doctor lists the homes it finds",
+    "exitCode": 1,
+    "causes": []
+  }
+}
+
+err:
+Home <root>/project/.hydra
+Other Hydra homes, not used by this run:
+<root>/.hydra 1 profile, 3 runners
+Manage one with --home <path> or HYDRA_HOME=<path>
+Cannot read config at <root>/project/.hydra/config.json: not valid JSON
+Repair <root>/project/.hydra/config.json or select another home with --home; hydra doctor lists the homes it finds
+r-1 running, r-2 running, r-3 stopped | r-1 up, r-2 up, r-3 up

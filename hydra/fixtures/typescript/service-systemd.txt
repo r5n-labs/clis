@@ -17,6 +17,8 @@ Wants=network-online.target
 Type=simple
 ExecStart=<program> "supervise" "--home" "<root>/.hydra"
 Environment="HOME=<root>"
+Environment="HYDRA_DISCORD_API_URL=http://127.0.0.1:9"
+Environment="HYDRA_GITHUB_API_URL=http://127.0.0.1:9"
 Environment="PATH=<path>"
 Restart=always
 RestartSec=10
@@ -42,6 +44,8 @@ Wants=network-online.target
 Type=simple
 ExecStart=<program> "supervise" "--home" "<root>/.hydra"
 Environment="HOME=<root>"
+Environment="HYDRA_DISCORD_API_URL=http://127.0.0.1:9"
+Environment="HYDRA_GITHUB_API_URL=http://127.0.0.1:9"
 Environment="PATH=<path>"
 Restart=always
 RestartSec=10
@@ -68,6 +72,8 @@ Wants=network-online.target
 Type=simple
 ExecStart=<program> "supervise" "--home" "<root>/.hydra"
 Environment="HOME=<root>"
+Environment="HYDRA_DISCORD_API_URL=http://127.0.0.1:9"
+Environment="HYDRA_GITHUB_API_URL=http://127.0.0.1:9"
 Environment="PATH=<path>"
 Restart=always
 RestartSec=10
@@ -99,6 +105,8 @@ Wants=network-online.target
 Type=simple
 ExecStart=<program> "supervise" "--home" "<root>/.hydra"
 Environment="HOME=<root>"
+Environment="HYDRA_DISCORD_API_URL=http://127.0.0.1:9"
+Environment="HYDRA_GITHUB_API_URL=http://127.0.0.1:9"
 Environment="PATH=<path>"
 Restart=always
 RestartSec=10
@@ -124,6 +132,8 @@ Wants=network-online.target
 Type=simple
 ExecStart=<program> "supervise" "--home" "<root>/.hydra"
 Environment="HOME=<root>"
+Environment="HYDRA_DISCORD_API_URL=http://127.0.0.1:9"
+Environment="HYDRA_GITHUB_API_URL=http://127.0.0.1:9"
 Environment="PATH=<path>"
 Restart=always
 RestartSec=10

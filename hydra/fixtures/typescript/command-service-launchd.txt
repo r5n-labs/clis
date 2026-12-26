@@ -1,0 +1,409 @@
+=== command-service-launchd
+$ hydra service
+exit 0
+out:
+Service org.r5nlabs.hydra (launchd) not installed, not loaded
+Supervisor not running
+Runners 0 up, 1 down (main/r-3), 1 stopped on purpose, 1 never started
+launchctl print gui/<uid>/org.r5nlabs.hydra
+r-1 -, r-2 stopped, r-3 running | r-1 down, r-2 down
+$ hydra service --json
+exit 0
+out:
+{
+  "installed": false,
+  "kind": "launchd",
+  "label": "org.r5nlabs.hydra",
+  "loaded": false,
+  "path": "<root>/Library/LaunchAgents/org.r5nlabs.hydra.plist",
+  "runners": {
+    "down": [
+      "main/r-3"
+    ],
+    "stopped": 1,
+    "undecided": 1,
+    "up": 0
+  },
+  "supervisor": {
+    "running": false
+  }
+}
+
+launchctl print gui/<uid>/org.r5nlabs.hydra
+r-1 -, r-2 stopped, r-3 running | r-1 down, r-2 down
+$ hydra service install --dry-run
+exit 0
+out:
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+<key>Label</key>
+<string>org.r5nlabs.hydra</string>
+<key>ProgramArguments</key>
+<array>
+<program>
+<string>supervise</string>
+<string>--home</string>
+<string><root>/.hydra</string>
+</array>
+<key>EnvironmentVariables</key>
+<dict>
+<key>HOME</key>
+<string><root></string>
+<key>HYDRA_DISCORD_API_URL</key>
+<string><api></string>
+<key>HYDRA_GITHUB_API_URL</key>
+<string><api></string>
+<key>PATH</key>
+<string><path></string>
+</dict>
+<key>RunAtLoad</key>
+<true/>
+<key>KeepAlive</key>
+<true/>
+<key>ThrottleInterval</key>
+<integer>10</integer>
+<key>AbandonProcessGroup</key>
+<true/>
+<key>ProcessType</key>
+<string>Background</string>
+<key>StandardOutPath</key>
+<string><root>/.hydra/supervisor/supervisor.log</string>
+<key>StandardErrorPath</key>
+<string><root>/.hydra/supervisor/supervisor.log</string>
+</dict>
+</plist>
+err:
+Would write <root>/Library/LaunchAgents/org.r5nlabs.hydra.plist and load it
+r-1 -, r-2 stopped, r-3 running | r-1 down, r-2 down
+$ hydra service install --dry-run --json
+exit 0
+out:
+{
+  "adopted": [],
+  "content": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\n<plist version=\"1.0\">\n<dict>\n  <key>Label</key>\n  <string>org.r5nlabs.hydra</string>\n  <key>ProgramArguments</key>\n  <array>\n    <program>\n    <string>supervise</string>\n    <string>--home</string>\n    <string><root>/.hydra</string>\n  </array>\n  <key>EnvironmentVariables</key>\n  <dict>\n    <key>HOME</key>\n    <string><root></string>\n    <key>HYDRA_DISCORD_API_URL</key>\n    <string><api></string>\n    <key>HYDRA_GITHUB_API_URL</key>\n    <string><api></string>\n    <key>PATH</key>\n    <string><path></string>\n  </dict>\n  <key>RunAtLoad</key>\n  <true/>\n  <key>KeepAlive</key>\n  <true/>\n  <key>ThrottleInterval</key>\n  <integer>10</integer>\n  <key>AbandonProcessGroup</key>\n  <true/>\n  <key>ProcessType</key>\n  <string>Background</string>\n  <key>StandardOutPath</key>\n  <string><root>/.hydra/supervisor/supervisor.log</string>\n  <key>StandardErrorPath</key>\n  <string><root>/.hydra/supervisor/supervisor.log</string>\n</dict>\n</plist>\n",
+  "dryRun": true,
+  "installed": false,
+  "kind": "launchd",
+  "label": "org.r5nlabs.hydra",
+  "path": "<root>/Library/LaunchAgents/org.r5nlabs.hydra.plist"
+}
+
+err:
+Would write <root>/Library/LaunchAgents/org.r5nlabs.hydra.plist and load it
+r-1 -, r-2 stopped, r-3 running | r-1 down, r-2 down
+$ hydra service install --dry-run --daemon
+exit 0
+out:
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+<key>Label</key>
+<string>org.r5nlabs.hydra</string>
+<key>UserName</key>
+<string>fixture-account</string>
+<key>ProgramArguments</key>
+<array>
+<program>
+<string>supervise</string>
+<string>--home</string>
+<string><root>/.hydra</string>
+</array>
+<key>EnvironmentVariables</key>
+<dict>
+<key>HOME</key>
+<string><root></string>
+<key>HYDRA_DISCORD_API_URL</key>
+<string><api></string>
+<key>HYDRA_GITHUB_API_URL</key>
+<string><api></string>
+<key>PATH</key>
+<string><path></string>
+</dict>
+<key>RunAtLoad</key>
+<true/>
+<key>KeepAlive</key>
+<true/>
+<key>ThrottleInterval</key>
+<integer>10</integer>
+<key>AbandonProcessGroup</key>
+<true/>
+<key>ProcessType</key>
+<string>Background</string>
+<key>StandardOutPath</key>
+<string><root>/.hydra/supervisor/supervisor.log</string>
+<key>StandardErrorPath</key>
+<string><root>/.hydra/supervisor/supervisor.log</string>
+</dict>
+</plist>
+err:
+Would write /Library/LaunchDaemons/org.r5nlabs.hydra.plist
+r-1 -, r-2 stopped, r-3 running | r-1 down, r-2 down
+$ hydra service install --dry-run --daemon --json
+exit 0
+out:
+{
+  "adopted": [],
+  "content": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\n<plist version=\"1.0\">\n<dict>\n  <key>Label</key>\n  <string>org.r5nlabs.hydra</string>\n  <key>UserName</key>\n  <string>fixture-account</string>\n  <key>ProgramArguments</key>\n  <array>\n    <program>\n    <string>supervise</string>\n    <string>--home</string>\n    <string><root>/.hydra</string>\n  </array>\n  <key>EnvironmentVariables</key>\n  <dict>\n    <key>HOME</key>\n    <string><root></string>\n    <key>HYDRA_DISCORD_API_URL</key>\n    <string><api></string>\n    <key>HYDRA_GITHUB_API_URL</key>\n    <string><api></string>\n    <key>PATH</key>\n    <string><path></string>\n  </dict>\n  <key>RunAtLoad</key>\n  <true/>\n  <key>KeepAlive</key>\n  <true/>\n  <key>ThrottleInterval</key>\n  <integer>10</integer>\n  <key>AbandonProcessGroup</key>\n  <true/>\n  <key>ProcessType</key>\n  <string>Background</string>\n  <key>StandardOutPath</key>\n  <string><root>/.hydra/supervisor/supervisor.log</string>\n  <key>StandardErrorPath</key>\n  <string><root>/.hydra/supervisor/supervisor.log</string>\n</dict>\n</plist>\n",
+  "dryRun": true,
+  "installed": false,
+  "kind": "launchd",
+  "label": "org.r5nlabs.hydra",
+  "path": "/Library/LaunchDaemons/org.r5nlabs.hydra.plist"
+}
+
+err:
+Would write /Library/LaunchDaemons/org.r5nlabs.hydra.plist
+r-1 -, r-2 stopped, r-3 running | r-1 down, r-2 down
+$ hydra service install
+exit 2
+err:
+This step requires confirmation
+Pass --yes to go ahead, or --dry-run to only list what it would do
+r-1 -, r-2 stopped, r-3 running | r-1 down, r-2 down
+$ hydra service install --json
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "This step requires confirmation",
+    "hint": "Pass --yes to go ahead, or --dry-run to only list what it would do",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+This step requires confirmation
+Pass --yes to go ahead, or --dry-run to only list what it would do
+r-1 -, r-2 stopped, r-3 running | r-1 down, r-2 down
+$ hydra service uninstall --yes
+exit 0
+out:
+No service is installed for this home.
+launchctl print gui/<uid>/org.r5nlabs.hydra
+r-1 -, r-2 stopped, r-3 running | r-1 down, r-2 down
+$ hydra service uninstall --yes --json
+exit 0
+out:
+{
+  "dryRun": false,
+  "label": "org.r5nlabs.hydra",
+  "path": "<root>/Library/LaunchAgents/org.r5nlabs.hydra.plist",
+  "removed": false
+}
+
+err:
+No service is installed for this home.
+launchctl print gui/<uid>/org.r5nlabs.hydra
+r-1 -, r-2 stopped, r-3 running | r-1 down, r-2 down
+$ hydra start main r-1
+exit 0
+out:
+▶ r-1
+Started 1 runner(s).
+r-1 running, r-2 stopped, r-3 running | r-1 up, r-2 down
+$ hydra service install --yes
+exit 0
+out:
+Installed <root>/Library/LaunchAgents/org.r5nlabs.hydra.plist
+It starts when this account logs in; for boot without a login use hydra service install --dry-run --daemon.
+launchctl bootout gui/<uid>/org.r5nlabs.hydra
+launchctl bootstrap gui/<uid> <root>/Library/LaunchAgents/org.r5nlabs.hydra.plist
+launchctl enable gui/<uid>/org.r5nlabs.hydra
+r-1 running, r-2 stopped, r-3 running | r-1 up, r-2 down
+# Library/LaunchAgents/org.r5nlabs.hydra.plist
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>org.r5nlabs.hydra</string>
+  <key>ProgramArguments</key>
+  <array>
+    <program>
+    <string>supervise</string>
+    <string>--home</string>
+    <string><root>/.hydra</string>
+  </array>
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>HOME</key>
+    <string><root></string>
+    <key>HYDRA_DISCORD_API_URL</key>
+    <string><api></string>
+    <key>HYDRA_GITHUB_API_URL</key>
+    <string><api></string>
+    <key>PATH</key>
+    <string><path></string>
+  </dict>
+  <key>RunAtLoad</key>
+  <true/>
+  <key>KeepAlive</key>
+  <true/>
+  <key>ThrottleInterval</key>
+  <integer>10</integer>
+  <key>AbandonProcessGroup</key>
+  <true/>
+  <key>ProcessType</key>
+  <string>Background</string>
+  <key>StandardOutPath</key>
+  <string><root>/.hydra/supervisor/supervisor.log</string>
+  <key>StandardErrorPath</key>
+  <string><root>/.hydra/supervisor/supervisor.log</string>
+</dict>
+</plist>
+
+$ hydra service
+exit 0
+out:
+Service org.r5nlabs.hydra (launchd) installed, loaded
+Supervisor not running
+Runners 1 up, 1 down (main/r-3), 1 stopped on purpose, 0 never started
+launchctl print gui/<uid>/org.r5nlabs.hydra
+r-1 running, r-2 stopped, r-3 running | r-1 up, r-2 down
+$ hydra service --json
+exit 0
+out:
+{
+  "installed": true,
+  "kind": "launchd",
+  "label": "org.r5nlabs.hydra",
+  "loaded": true,
+  "path": "<root>/Library/LaunchAgents/org.r5nlabs.hydra.plist",
+  "runners": {
+    "down": [
+      "main/r-3"
+    ],
+    "stopped": 1,
+    "undecided": 0,
+    "up": 1
+  },
+  "supervisor": {
+    "running": false
+  }
+}
+
+launchctl print gui/<uid>/org.r5nlabs.hydra
+r-1 running, r-2 stopped, r-3 running | r-1 up, r-2 down
+$ hydra service install --yes --json
+exit 0
+out:
+{
+  "adopted": [],
+  "content": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\n<plist version=\"1.0\">\n<dict>\n  <key>Label</key>\n  <string>org.r5nlabs.hydra</string>\n  <key>ProgramArguments</key>\n  <array>\n    <program>\n    <string>supervise</string>\n    <string>--home</string>\n    <string><root>/.hydra</string>\n  </array>\n  <key>EnvironmentVariables</key>\n  <dict>\n    <key>HOME</key>\n    <string><root></string>\n    <key>HYDRA_DISCORD_API_URL</key>\n    <string><api></string>\n    <key>HYDRA_GITHUB_API_URL</key>\n    <string><api></string>\n    <key>PATH</key>\n    <string><path></string>\n  </dict>\n  <key>RunAtLoad</key>\n  <true/>\n  <key>KeepAlive</key>\n  <true/>\n  <key>ThrottleInterval</key>\n  <integer>10</integer>\n  <key>AbandonProcessGroup</key>\n  <true/>\n  <key>ProcessType</key>\n  <string>Background</string>\n  <key>StandardOutPath</key>\n  <string><root>/.hydra/supervisor/supervisor.log</string>\n  <key>StandardErrorPath</key>\n  <string><root>/.hydra/supervisor/supervisor.log</string>\n</dict>\n</plist>\n",
+  "dryRun": false,
+  "installed": true,
+  "kind": "launchd",
+  "label": "org.r5nlabs.hydra",
+  "path": "<root>/Library/LaunchAgents/org.r5nlabs.hydra.plist"
+}
+
+launchctl bootout gui/<uid>/org.r5nlabs.hydra
+launchctl bootstrap gui/<uid> <root>/Library/LaunchAgents/org.r5nlabs.hydra.plist
+launchctl enable gui/<uid>/org.r5nlabs.hydra
+r-1 running, r-2 stopped, r-3 running | r-1 up, r-2 down
+$ hydra service uninstall
+exit 2
+err:
+This step requires confirmation
+Pass --yes to go ahead, or --dry-run to only list what it would do
+r-1 running, r-2 stopped, r-3 running | r-1 up, r-2 down
+$ hydra service uninstall --dry-run
+exit 0
+out:
+Would unload and remove <root>/Library/LaunchAgents/org.r5nlabs.hydra.plist. Run hydra service uninstall --yes to do it.
+r-1 running, r-2 stopped, r-3 running | r-1 up, r-2 down
+$ hydra service uninstall --dry-run --json
+exit 0
+out:
+{
+  "dryRun": true,
+  "label": "org.r5nlabs.hydra",
+  "path": "<root>/Library/LaunchAgents/org.r5nlabs.hydra.plist",
+  "removed": false
+}
+
+err:
+Would unload and remove <root>/Library/LaunchAgents/org.r5nlabs.hydra.plist. Run hydra service uninstall --yes to do it.
+r-1 running, r-2 stopped, r-3 running | r-1 up, r-2 down
+$ hydra service uninstall --yes
+exit 0
+out:
+Removed <root>/Library/LaunchAgents/org.r5nlabs.hydra.plist. Runners that were running keep running.
+launchctl print gui/<uid>/org.r5nlabs.hydra
+launchctl bootout gui/<uid>/org.r5nlabs.hydra
+r-1 running, r-2 stopped, r-3 running | r-1 up, r-2 down
+# Library/LaunchAgents/org.r5nlabs.hydra.plist
+nothing
+$ hydra service
+exit 0
+out:
+Service org.r5nlabs.hydra (launchd) not installed, loaded
+Supervisor running, pid <n>
+Runners 1 up, 1 down (main/r-3), 1 stopped on purpose, 0 never started
+launchctl print gui/<uid>/org.r5nlabs.hydra
+r-1 running, r-2 stopped, r-3 running | r-1 up, r-2 down
+$ hydra service --json
+exit 0
+out:
+{
+  "installed": false,
+  "kind": "launchd",
+  "label": "org.r5nlabs.hydra",
+  "loaded": true,
+  "path": "<root>/Library/LaunchAgents/org.r5nlabs.hydra.plist",
+  "runners": {
+    "down": [
+      "main/r-3"
+    ],
+    "stopped": 1,
+    "undecided": 0,
+    "up": 1
+  },
+  "supervisor": {
+    "pid": <n>,
+    "running": true
+  }
+}
+
+launchctl print gui/<uid>/org.r5nlabs.hydra
+r-1 running, r-2 stopped, r-3 running | r-1 up, r-2 down
+$ hydra service install --yes
+exit 1
+err:
+A supervisor already runs for <root>/.hydra (pid <n>)
+Stop it, then run hydra service install again; its .pid file is in <root>/.hydra/supervisor
+r-1 running, r-2 stopped, r-3 running | r-1 up, r-2 down
+$ hydra service
+exit 1
+err:
+No profiles configured
+Run hydra init to set up a profile
+ | r-1 up, r-2 down
+$ hydra service install --yes
+exit 1
+err:
+No profiles configured
+Run hydra init to set up a profile
+ | r-1 up, r-2 down
+$ hydra service uninstall --yes --json
+exit 1
+out:
+{
+  "error": {
+    "_tag": "Exit",
+    "message": "No profiles configured",
+    "hint": "Run hydra init to set up a profile",
+    "exitCode": 1,
+    "causes": []
+  }
+}
+
+err:
+No profiles configured
+Run hydra init to set up a profile
+ | r-1 up, r-2 down

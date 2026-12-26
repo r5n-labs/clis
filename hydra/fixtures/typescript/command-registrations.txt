@@ -1,0 +1,579 @@
+=== command-registrations
+$ hydra cleanup --registrations --dry-run
+exit 0
+out:
+example/repo on GitHub
+keep r-1 · id 1 · not recorded in this home, name used by a runner in this home
+r-1 is in this home but not registered on GitHub
+would delete r-2 · id 2 · offline, idle
+keep r-3 · id 3 · busy
+keep r-4 · id 4 · online
+r-5 is in this home but not registered on GitHub
+keep r-8 · id 8 · not recorded in this home
+Would delete 1 registration(s). Run hydra cleanup --registrations --yes to delete them.
+GET /repos/example/repo/actions/runners?per_page=100
+r-1 -, r-2 -, r-3 -, r-4 -, r-5 - | r-1 down
+$ hydra cleanup --registrations --dry-run --json
+exit 0
+out:
+{
+  "dryRun": true,
+  "freedBytes": 0,
+  "olderThanDays": 7,
+  "report": {},
+  "targets": [],
+  "registrations": {
+    "deleted": [],
+    "scopes": [
+      {
+        "rows": [
+          {
+            "github": {
+              "busy": false,
+              "id": 1,
+              "name": "r-1",
+              "status": "offline"
+            },
+            "keep": [
+              "unrecorded",
+              "local"
+            ],
+            "name": "r-1",
+            "placement": "github",
+            "stale": false
+          },
+          {
+            "local": {
+              "directory": "<root>/runners/r-1",
+              "id": "r-1",
+              "status": "registered"
+            },
+            "name": "r-1",
+            "placement": "local",
+            "stale": false
+          },
+          {
+            "github": {
+              "busy": false,
+              "id": 2,
+              "name": "r-2",
+              "status": "offline"
+            },
+            "keep": [],
+            "local": {
+              "directory": "<root>/runners/r-2",
+              "id": "r-2",
+              "status": "recorded, no runner here"
+            },
+            "name": "r-2",
+            "placement": "recorded",
+            "stale": true
+          },
+          {
+            "github": {
+              "busy": true,
+              "id": 3,
+              "name": "r-3",
+              "status": "offline"
+            },
+            "keep": [
+              "busy"
+            ],
+            "local": {
+              "directory": "<root>/runners/r-3",
+              "id": "r-3",
+              "status": "recorded, no runner here"
+            },
+            "name": "r-3",
+            "placement": "recorded",
+            "stale": false
+          },
+          {
+            "github": {
+              "busy": false,
+              "id": 4,
+              "name": "r-4",
+              "status": "online"
+            },
+            "keep": [
+              "online"
+            ],
+            "local": {
+              "directory": "<root>/runners/r-4",
+              "id": "r-4",
+              "status": "recorded, no runner here"
+            },
+            "name": "r-4",
+            "placement": "recorded",
+            "stale": false
+          },
+          {
+            "local": {
+              "directory": "<root>/runners/r-5",
+              "id": "r-5",
+              "status": "recorded, no runner here"
+            },
+            "name": "r-5",
+            "placement": "local",
+            "stale": false
+          },
+          {
+            "github": {
+              "busy": false,
+              "id": 8,
+              "name": "r-8",
+              "status": "offline"
+            },
+            "keep": [
+              "unrecorded"
+            ],
+            "name": "r-8",
+            "placement": "github",
+            "stale": false
+          }
+        ],
+        "scope": "example/repo"
+      }
+    ],
+    "stale": 1
+  }
+}
+
+GET /repos/example/repo/actions/runners?per_page=100
+r-1 -, r-2 -, r-3 -, r-4 -, r-5 - | r-1 down
+$ hydra cleanup --registrations
+exit 2
+out:
+example/repo on GitHub
+keep r-1 · id 1 · not recorded in this home, name used by a runner in this home
+r-1 is in this home but not registered on GitHub
+delete r-2 · id 2 · offline, idle
+keep r-3 · id 3 · busy
+keep r-4 · id 4 · online
+r-5 is in this home but not registered on GitHub
+keep r-8 · id 8 · not recorded in this home
+err:
+Deleting registrations requires confirmation
+Pass --yes to go ahead, or --dry-run to only list what it would do
+GET /repos/example/repo/actions/runners?per_page=100
+r-1 -, r-2 -, r-3 -, r-4 -, r-5 - | r-1 down
+$ hydra cleanup --registrations --json
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "Deleting registrations requires confirmation",
+    "hint": "Pass --yes to go ahead, or --dry-run to only list what it would do",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+Deleting registrations requires confirmation
+Pass --yes to go ahead, or --dry-run to only list what it would do
+GET /repos/example/repo/actions/runners?per_page=100
+r-1 -, r-2 -, r-3 -, r-4 -, r-5 - | r-1 down
+$ hydra cleanup --registrations --yes
+exit 0
+out:
+example/repo on GitHub
+keep r-1 · id 1 · not recorded in this home, name used by a runner in this home
+r-1 is in this home but not registered on GitHub
+delete r-2 · id 2 · offline, idle
+keep r-3 · id 3 · busy
+keep r-4 · id 4 · online
+r-5 is in this home but not registered on GitHub
+keep r-8 · id 8 · not recorded in this home
+r-2 · id 2 · kept: GitHub reports it busy
+Deleted 0 of 1 registration(s).
+GET /repos/example/repo/actions/runners?per_page=100
+GET /repos/example/repo/actions/runners/2
+DELETE /repos/example/repo/actions/runners/2
+r-1 -, r-2 -, r-3 -, r-4 -, r-5 - | r-1 down
+$ hydra cleanup --registrations --yes
+exit 0
+out:
+example/repo on GitHub
+keep r-1 · id 1 · not recorded in this home, name used by a runner in this home
+r-1 is in this home but not registered on GitHub
+delete r-2 · id 2 · offline, idle
+keep r-3 · id 3 · busy
+keep r-4 · id 4 · online
+r-5 is in this home but not registered on GitHub
+keep r-8 · id 8 · not recorded in this home
+r-2 · id 2 · deleted
+Deleted 1 of 1 registration(s).
+GET /repos/example/repo/actions/runners?per_page=100
+GET /repos/example/repo/actions/runners/2
+DELETE /repos/example/repo/actions/runners/2
+r-1 -, r-2 -, r-3 -, r-4 -, r-5 - | r-1 down
+$ hydra cleanup --registrations --yes --json
+exit 0
+out:
+{
+  "dryRun": false,
+  "freedBytes": 0,
+  "olderThanDays": 7,
+  "report": {},
+  "targets": [],
+  "registrations": {
+    "deleted": [
+      {
+        "id": 2,
+        "name": "r-2",
+        "outcome": "deleted"
+      }
+    ],
+    "scopes": [
+      {
+        "rows": [
+          {
+            "github": {
+              "busy": false,
+              "id": 1,
+              "name": "r-1",
+              "status": "offline"
+            },
+            "keep": [
+              "unrecorded",
+              "local"
+            ],
+            "name": "r-1",
+            "placement": "github",
+            "stale": false
+          },
+          {
+            "local": {
+              "directory": "<root>/runners/r-1",
+              "id": "r-1",
+              "status": "registered"
+            },
+            "name": "r-1",
+            "placement": "local",
+            "stale": false
+          },
+          {
+            "github": {
+              "busy": false,
+              "id": 2,
+              "name": "r-2",
+              "status": "offline"
+            },
+            "keep": [],
+            "local": {
+              "directory": "<root>/runners/r-2",
+              "id": "r-2",
+              "status": "recorded, no runner here"
+            },
+            "name": "r-2",
+            "placement": "recorded",
+            "stale": true
+          },
+          {
+            "github": {
+              "busy": true,
+              "id": 3,
+              "name": "r-3",
+              "status": "offline"
+            },
+            "keep": [
+              "busy"
+            ],
+            "local": {
+              "directory": "<root>/runners/r-3",
+              "id": "r-3",
+              "status": "recorded, no runner here"
+            },
+            "name": "r-3",
+            "placement": "recorded",
+            "stale": false
+          },
+          {
+            "github": {
+              "busy": false,
+              "id": 4,
+              "name": "r-4",
+              "status": "online"
+            },
+            "keep": [
+              "online"
+            ],
+            "local": {
+              "directory": "<root>/runners/r-4",
+              "id": "r-4",
+              "status": "recorded, no runner here"
+            },
+            "name": "r-4",
+            "placement": "recorded",
+            "stale": false
+          },
+          {
+            "local": {
+              "directory": "<root>/runners/r-5",
+              "id": "r-5",
+              "status": "recorded, no runner here"
+            },
+            "name": "r-5",
+            "placement": "local",
+            "stale": false
+          },
+          {
+            "github": {
+              "busy": false,
+              "id": 8,
+              "name": "r-8",
+              "status": "offline"
+            },
+            "keep": [
+              "unrecorded"
+            ],
+            "name": "r-8",
+            "placement": "github",
+            "stale": false
+          }
+        ],
+        "scope": "example/repo"
+      }
+    ],
+    "stale": 1
+  }
+}
+
+GET /repos/example/repo/actions/runners?per_page=100
+GET /repos/example/repo/actions/runners/2
+DELETE /repos/example/repo/actions/runners/2
+r-1 -, r-2 -, r-3 -, r-4 -, r-5 - | r-1 down
+$ hydra cleanup --registrations --yes --json
+exit 0
+out:
+{
+  "dryRun": false,
+  "freedBytes": 0,
+  "olderThanDays": 7,
+  "report": {},
+  "targets": [],
+  "registrations": {
+    "deleted": [
+      {
+        "id": 2,
+        "name": "r-2",
+        "outcome": "changed"
+      }
+    ],
+    "scopes": [
+      {
+        "rows": [
+          {
+            "github": {
+              "busy": false,
+              "id": 1,
+              "name": "r-1",
+              "status": "offline"
+            },
+            "keep": [
+              "unrecorded",
+              "local"
+            ],
+            "name": "r-1",
+            "placement": "github",
+            "stale": false
+          },
+          {
+            "local": {
+              "directory": "<root>/runners/r-1",
+              "id": "r-1",
+              "status": "registered"
+            },
+            "name": "r-1",
+            "placement": "local",
+            "stale": false
+          },
+          {
+            "github": {
+              "busy": false,
+              "id": 2,
+              "name": "r-2",
+              "status": "offline"
+            },
+            "keep": [],
+            "local": {
+              "directory": "<root>/runners/r-2",
+              "id": "r-2",
+              "status": "recorded, no runner here"
+            },
+            "name": "r-2",
+            "placement": "recorded",
+            "stale": true
+          },
+          {
+            "github": {
+              "busy": true,
+              "id": 3,
+              "name": "r-3",
+              "status": "offline"
+            },
+            "keep": [
+              "busy"
+            ],
+            "local": {
+              "directory": "<root>/runners/r-3",
+              "id": "r-3",
+              "status": "recorded, no runner here"
+            },
+            "name": "r-3",
+            "placement": "recorded",
+            "stale": false
+          },
+          {
+            "github": {
+              "busy": false,
+              "id": 4,
+              "name": "r-4",
+              "status": "online"
+            },
+            "keep": [
+              "online"
+            ],
+            "local": {
+              "directory": "<root>/runners/r-4",
+              "id": "r-4",
+              "status": "recorded, no runner here"
+            },
+            "name": "r-4",
+            "placement": "recorded",
+            "stale": false
+          },
+          {
+            "local": {
+              "directory": "<root>/runners/r-5",
+              "id": "r-5",
+              "status": "recorded, no runner here"
+            },
+            "name": "r-5",
+            "placement": "local",
+            "stale": false
+          },
+          {
+            "github": {
+              "busy": false,
+              "id": 8,
+              "name": "r-8",
+              "status": "offline"
+            },
+            "keep": [
+              "unrecorded"
+            ],
+            "name": "r-8",
+            "placement": "github",
+            "stale": false
+          }
+        ],
+        "scope": "example/repo"
+      }
+    ],
+    "stale": 1
+  }
+}
+
+GET /repos/example/repo/actions/runners?per_page=100
+GET /repos/example/repo/actions/runners/2
+r-1 -, r-2 -, r-3 -, r-4 -, r-5 - | r-1 down
+$ hydra cleanup --registrations --logs --yes
+exit 0
+out:
+example/repo on GitHub
+keep r-1 · id 1 · not recorded in this home, name used by a runner in this home
+r-1 is in this home but not registered on GitHub
+delete r-2 · id 2 · offline, idle
+keep r-3 · id 3 · busy
+keep r-4 · id 4 · online
+r-5 is in this home but not registered on GitHub
+keep r-8 · id 8 · not recorded in this home
+r-2 · id 2 · kept: it is no longer offline and idle
+logs: nothing to do
+Freed 0 B total
+Deleted 0 of 1 registration(s).
+GET /repos/example/repo/actions/runners?per_page=100
+GET /repos/example/repo/actions/runners/2
+r-1 -, r-2 -, r-3 -, r-4 -, r-5 - | r-1 down
+$ hydra cleanup --registrations
+exit 0
+out:
+example/repo on GitHub
+keep r-1 · id 1 · not recorded in this home, name used by a runner in this home
+r-1 is in this home but not registered on GitHub
+r-2 is in this home but not registered on GitHub
+r-3 is in this home but not registered on GitHub
+r-4 is in this home but not registered on GitHub
+r-5 is in this home but not registered on GitHub
+Nothing to delete.
+GET /repos/example/repo/actions/runners?per_page=100
+r-1 -, r-2 -, r-3 -, r-4 -, r-5 - | r-1 down
+$ hydra cleanup --registrations --yes --home <root>/.hydra
+exit 0
+out:
+example/repo on GitHub
+keep r-1 · id 1 · not recorded in this home, name used by a runner in this home
+r-1 is in this home but not registered on GitHub
+Cannot read the runner records of <root>/project/.hydra
+Nothing to delete.
+err:
+Ignoring <root>/project/.hydra: Hydra keeps its state in <root>/.hydra
+To manage that fleet, pass --home <root>/project/.hydra or set HYDRA_HOME=<root>/project/.hydra
+GET /repos/example/repo/actions/runners?per_page=100
+ | r-1 down
+$ hydra cleanup --registrations --yes --home <root>/.hydra --json
+exit 0
+out:
+{
+  "dryRun": false,
+  "freedBytes": 0,
+  "olderThanDays": 7,
+  "report": {},
+  "targets": [],
+  "registrations": {
+    "deleted": [],
+    "scopes": [
+      {
+        "rows": [
+          {
+            "github": {
+              "busy": false,
+              "id": 1,
+              "name": "r-1",
+              "status": "offline"
+            },
+            "keep": [
+              "unrecorded",
+              "local"
+            ],
+            "name": "r-1",
+            "placement": "github",
+            "stale": false
+          },
+          {
+            "local": {
+              "directory": "<root>/runners/r-1",
+              "id": "r-1",
+              "status": "registered"
+            },
+            "name": "r-1",
+            "placement": "local",
+            "stale": false
+          }
+        ],
+        "scope": "example/repo"
+      }
+    ],
+    "stale": 0
+  }
+}
+
+err:
+Ignoring <root>/project/.hydra: Hydra keeps its state in <root>/.hydra
+To manage that fleet, pass --home <root>/project/.hydra or set HYDRA_HOME=<root>/project/.hydra
+Cannot read the runner records of <root>/project/.hydra
+GET /repos/example/repo/actions/runners?per_page=100
+ | r-1 down

@@ -78,6 +78,15 @@ priv fn prepare_pass(root: str, step: SiteStep, mut place: Place) needs { std.sy
         "idle" => end_and_wait(std.num.parse_u64(text_at(std.path.join(root, "worker.${step.subject}"))) ?? 0, root)?,
         "kill" => end_and_wait(read_pid(directory) ?? 0, root)?,
         "put" => put_plain(std.path.join(root, step.subject), step.text.replace("<root>", root))?,
+        "old" => {
+            let cmd = std.sys.command("/usr/bin/touch")
+            cmd.args.append_cloned(["-t", "202001010000", std.path.join(root, step.subject)])
+            let _ = std.sys.Process.run_status(cmd)?
+        },
+        "secret" => {
+            put(std.path.join(root, step.subject), step.text)?
+            chmod("0600", std.path.join(root, step.subject))?
+        },
         "take" => std.sys.Fs.remove_tree(std.path.join(root, step.subject)) ?? (),
         "tool" => put_mode(root, step.subject, "0755", step.text.replace("<root>", root))?,
         _ => fail clikit.fault("Error", "Unknown step ${step.action}", ""),

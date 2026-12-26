@@ -1,0 +1,157 @@
+=== command-init
+$ hydra init not-a-url
+exit 2
+err:
+Invalid GitHub URL: not-a-url
+Expected https://github.com/<owner>/<repo> or https://github.com/<org>
+ | 
+# .hydra
+nothing
+$ hydra init https://github.com/example/repo
+exit 0
+out:
+Hydra initialized
+Profile: main
+URL: https://github.com/example/repo
+Runners: 1
+Name: runner
+Run hydra start --create to provision and start runners.
+ | 
+# .hydra
+config.json 644
+runners 755
+shared 755
+# .hydra/config.json
+{"profiles":{"main":{"directory":"<root>/.hydra/runners","jobHooks":{"dns":{"enabled":true,"hosts":["github.com","api.github.com","objects.githubusercontent.com","pipelines.actions.githubusercontent.com"],"timeoutSeconds":120},"workspaceCleanup":{"enabled":true,"keepToolCache":true}},"name":"runner","numberOfMachines":1,"os":"<os>","provider":"github","url":"https://github.com/example/repo"}},"defaultProfile":"main"}
+$ hydra init https://github.com/example/repo
+exit 1
+err:
+Profile "main" already exists. Use --force to overwrite.
+ | 
+$ hydra init https://github.com/example/other --force --name o --runners 3 --json
+exit 0
+out:
+{
+  "created": false,
+  "profile": "main",
+  "settings": {
+    "directory": "<root>/.hydra/runners",
+    "jobHooks": {
+      "dns": {
+        "enabled": true,
+        "hosts": [
+          "github.com",
+          "api.github.com",
+          "objects.githubusercontent.com",
+          "pipelines.actions.githubusercontent.com"
+        ],
+        "timeoutSeconds": 120
+      },
+      "workspaceCleanup": {
+        "enabled": true,
+        "keepToolCache": true
+      }
+    },
+    "name": "o",
+    "numberOfMachines": 3,
+    "os": "<os>",
+    "provider": "github",
+    "url": "https://github.com/example/other"
+  }
+}
+
+err:
+Profile "main" added
+Profile: main
+URL: https://github.com/example/other
+Runners: 3
+Name: o
+Run hydra start --create to provision and start runners.
+ | 
+$ hydra init https://github.com/example --profile team --labels gpu,big
+exit 0
+out:
+Profile "team" added
+Profile: team
+URL: https://github.com/example
+Runners: 1
+Name: runner
+Labels: gpu,big
+Run hydra start team --create to provision and start runners.
+ | 
+# .hydra/config.json
+{"profiles":{"main":{"directory":"<root>/.hydra/runners","jobHooks":{"dns":{"enabled":true,"hosts":["github.com","api.github.com","objects.githubusercontent.com","pipelines.actions.githubusercontent.com"],"timeoutSeconds":120},"workspaceCleanup":{"enabled":true,"keepToolCache":true}},"name":"o","numberOfMachines":3,"os":"<os>","provider":"github","url":"https://github.com/example/other"},"team":{"directory":"<root>/.hydra/runners","jobHooks":{"dns":{"enabled":true,"hosts":["github.com","api.github.com","objects.githubusercontent.com","pipelines.actions.githubusercontent.com"],"timeoutSeconds":120},"workspaceCleanup":{"enabled":true,"keepToolCache":true}},"labels":"gpu,big","name":"runner","numberOfMachines":1,"os":"<os>","provider":"github","url":"https://github.com/example"}},"defaultProfile":"main"}
+$ hydra init https://github.com/example --profile team --json
+exit 1
+out:
+{
+  "error": {
+    "_tag": "Exit",
+    "message": "Profile \"team\" already exists. Use --force to overwrite.",
+    "exitCode": 1,
+    "causes": []
+  }
+}
+
+err:
+Profile "team" already exists. Use --force to overwrite.
+ | 
+$ hydra profile team --default
+exit 0
+out:
+Default profile set to "team".
+ | 
+$ hydra init https://github.com/example --profile team --force
+exit 0
+out:
+Profile "team" added
+Profile: team
+URL: https://github.com/example
+Runners: 1
+Name: runner
+Run hydra start --create to provision and start runners.
+ | 
+# .hydra/config.json
+{"profiles":{"main":{"directory":"<root>/.hydra/runners","jobHooks":{"dns":{"enabled":true,"hosts":["github.com","api.github.com","objects.githubusercontent.com","pipelines.actions.githubusercontent.com"],"timeoutSeconds":120},"workspaceCleanup":{"enabled":true,"keepToolCache":true}},"name":"o","numberOfMachines":3,"os":"<os>","provider":"github","url":"https://github.com/example/other"},"team":{"directory":"<root>/.hydra/runners","jobHooks":{"dns":{"enabled":true,"hosts":["github.com","api.github.com","objects.githubusercontent.com","pipelines.actions.githubusercontent.com"],"timeoutSeconds":120},"workspaceCleanup":{"enabled":true,"keepToolCache":true}},"name":"runner","numberOfMachines":1,"os":"<os>","provider":"github","url":"https://github.com/example"}},"defaultProfile":"team"}
+$ hydra init https://github.com/example/repo --profile first --json
+exit 0
+out:
+{
+  "created": true,
+  "profile": "first",
+  "settings": {
+    "directory": "<root>/.hydra/runners",
+    "jobHooks": {
+      "dns": {
+        "enabled": true,
+        "hosts": [
+          "github.com",
+          "api.github.com",
+          "objects.githubusercontent.com",
+          "pipelines.actions.githubusercontent.com"
+        ],
+        "timeoutSeconds": 120
+      },
+      "workspaceCleanup": {
+        "enabled": true,
+        "keepToolCache": true
+      }
+    },
+    "name": "runner",
+    "numberOfMachines": 1,
+    "os": "<os>",
+    "provider": "github",
+    "url": "https://github.com/example/repo"
+  }
+}
+
+err:
+Hydra initialized
+Profile: first
+URL: https://github.com/example/repo
+Runners: 1
+Name: runner
+Run hydra start --create to provision and start runners.
+ | 
+# .hydra/config.json
+{"profiles":{"first":{"directory":"<root>/.hydra/runners","jobHooks":{"dns":{"enabled":true,"hosts":["github.com","api.github.com","objects.githubusercontent.com","pipelines.actions.githubusercontent.com"],"timeoutSeconds":120},"workspaceCleanup":{"enabled":true,"keepToolCache":true}},"name":"runner","numberOfMachines":1,"os":"<os>","provider":"github","url":"https://github.com/example/repo"}},"defaultProfile":"first"}

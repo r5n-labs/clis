@@ -1,0 +1,184 @@
+namespace hydra
+
+priv const MENU_LINE: str = "? $MENU_QUESTION"
+priv const MORE_LINE: str = "? $MORE_LABEL:"
+/// What `sh` needs around a command on a terminal.
+priv const TERMINAL_TOOLS: [str; 3] = ["mv", "sh", "stty"]
+
+/// Runs the built Hydra with `args` in the site `root` on a wide terminal, where a person makes
+/// `moves`.
+priv fn at_terminal(root: str, args: [str], moves: [clikit.Move]) -> clikit.Session needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Stdio } fails { clikit.Fault, std.sys.IoError } {
+    let argv: Vec<str> = [hydra_bin()?]
+    for a in args {
+        argv.push(a.clone())
+    }
+    clikit.run_on_terminal(clikit.Seat {}, root, .Some(shell_vars(root)?), argv, moves)?
+}
+
+/// A site in `root` for commands on a terminal, with `count` created runners.
+priv fn build_terminal_site(root: str, count: u64) needs { std.sys.Fs, std.sys.Env, std.sys.Process } fails { clikit.Fault, std.sys.IoError } {
+    build_shell_site(root, ShellCourse { name: "", steps: [] })?
+    for tool in TERMINAL_TOOLS {
+        link_tool(root, tool)?
+    }
+    if count == 0 { return }
+    let made = run_hydra(["start", "--create", "--count", "$count"], root, shell_vars(root)?)?
+    assert made.code == 0
+    let ended = run_hydra(["stop"], root, shell_vars(root)?)?
+    assert ended.code == 0
+    let _ = site_calls(root)?
+}
+
+/// What a question must leave alone until it is answered: the records, the runners, the workspaces,
+/// the services and what GitHub was asked.
+priv fn untouched(root: str) -> str needs { std.sys.Fs } fails { std.sys.IoError } {
+    let calls = std.path.join(root, "service.calls")
+    std.sys.Fs.remove(calls) ?? ()
+    "${text_at(std.path.join(root, ".hydra/config.json"))}\n${tree(root, ["runners", "Library", ".config"])?}\n${site_calls(root)?}"
+}
+
+@timeout(ms: 600000)
+test "command: a question on a terminal changes nothing after a no or a cancel, and goes ahead after a yes" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("hydra-questions")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let root = std.sys.Fs.resolve(t.path())?
+        build_terminal_site(root, 2)?
+        put(std.path.join(root, "runners/r-1/_work/repo/file"), "a checkout\n")?
+        let questions: Vec<(Vec<str>, str, str)> = [
+            (["cleanup", "--work"], "? Delete _work contents (checkouts and caches) of stopped runners?", "work: removed 1 item(s)"),
+            (["service", "install"], "? Install", "Installed "),
+            (["service", "uninstall"], "? Remove", "Removed "),
+            (["remove"], "? Stop, deregister and delete all 2 runner(s) of \"main\"?", "Removed 2 runner(s)."),
+        ]
+        for q in questions {
+            let before = untouched(root)?
+            for keys in ["n", clikit.ENTER, clikit.ESCAPE, "\u{3}"] {
+                let s = at_terminal(root, q.0, [clikit.typed(q.1, keys)])?
+                assert s.code == 0 && s.restored
+                assert !s.screen.contains("error:") && !s.screen.contains(q.2)
+                let after = untouched(root)?
+                assert without_last_run(after) == without_last_run(before)
+            }
+            let agreed = at_terminal(root, q.0, [clikit.typed(q.1, "y"), clikit.typed(q.2, "")])?
+            assert agreed.code == 0 && agreed.restored
+            assert untouched(root)? != before
+        }
+    }
+}
+
+/// `text` without the settings of the cleanup, which note when it ran last.
+priv fn without_last_run(text: str) -> str {
+    let at: u64 = text.find("\"cleanup\"") ?? text.len()
+    let end: u64 = text.find_from("}", at) ?? text.len()
+    "${text[..at]}${text[end..]}"
+}
+
+@timeout(ms: 600000)
+test "command: profile --remove and cleanup --registrations ask before they reach GitHub" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("hydra-questions")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let root = std.sys.Fs.resolve(t.path())?
+        build_terminal_site(root, 1)?
+        put(std.path.join(root, ".hydra/config.json"), PASSES_CONFIG.replace("<records>", "${record_text("r-1", 1, "")},${record_text("r-2", 2, "")}").replace("<root>", root))?
+        put(std.path.join(root, "api/runners"), listing_text([(2, "r-2", "offline", false)]))?
+        put(std.path.join(root, "api/2"), registration_text(2, "r-2", "offline", false))?
+        let kept = at_terminal(root, ["cleanup", "--registrations"], [clikit.typed("? Delete 1 registration(s) from GitHub?", "n"), clikit.typed("Deleted 0 of 1", "")])?
+        assert kept.code == 0 && !site_calls(root)?.contains("DELETE")
+        let deleted = at_terminal(root, ["cleanup", "--registrations"], [clikit.typed("? Delete 1 registration(s) from GitHub?", "y"), clikit.typed("Deleted 1 of 1", "")])?
+        assert deleted.code == 0 && site_calls(root)?.contains("DELETE /repos/example/repo/actions/runners/2\n")
+
+        put(std.path.join(root, "api/runners"), listing_text([]))?
+        std.sys.Fs.remove(std.path.join(root, "api/2"))?
+        let question = "? This will stop and remove 2 runner(s). Continue?"
+        let before = untouched(root)?
+        let refused = at_terminal(root, ["profile", "main", "--remove"], [clikit.typed(question, clikit.ESCAPE)])?
+        assert refused.code == 0 && untouched(root)? == before
+        let agreed = at_terminal(root, ["profile", "main", "--remove"], [clikit.typed(question, "y"), clikit.typed("Removed profile \"main\".", "")])?
+        assert agreed.code == 0 && names_in(std.path.join(root, "runners"))?.is_empty()
+    }
+}
+
+@timeout(ms: 600000)
+test "command: init asks for a profile, again after an answer that will not do, and a cancel writes nothing" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("hydra-questions")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let root = std.sys.Fs.resolve(t.path())?
+        build_terminal_site(root, 0)?
+        std.sys.Fs.remove_tree(std.path.join(root, ".hydra"))?
+        let enter = clikit.ENTER
+        let clear = clikit.CLEAR_LINE
+        let cancelled = at_terminal(root, ["init"], [clikit.typed("? Profile name", enter), clikit.typed("? GitHub repository or organisation URL", clikit.ESCAPE)])?
+        assert cancelled.code == 0 && cancelled.restored
+        assert !std.sys.Fs.exists(std.path.join(root, ".hydra"))?
+
+        let s = at_terminal(root, ["init"], [
+            clikit.typed("? Profile name", "${clear}list$enter"),
+            clikit.typed("The profile name \"list\" is reserved", ""),
+            clikit.typed("? Profile name", "${clear}team$enter"),
+            clikit.typed("? GitHub repository or organisation URL", "nowhere$enter"),
+            clikit.typed("Must be a GitHub repository or organisation URL", ""),
+            clikit.typed("? GitHub repository or organisation URL", "${clear}https://github.com/example$enter"),
+            clikit.typed("? Base name for runners", "${clear}box$enter"),
+            clikit.typed("? Number of runners", "${clear}0$enter"),
+            clikit.typed("? Number of runners", "${clear}3$enter"),
+            clikit.typed("? Additional labels", "gpu$enter"),
+            clikit.typed("Hydra initialized", ""),
+        ])?
+        assert s.code == 0 && s.restored
+        let saved = without_varying(plain(json_text(member(parse_json(text_at(std.path.join(root, ".hydra/config.json"))) ?? jempty(), "profiles") ?? jempty()), root))
+        assert saved.contains("\"team\"") && saved.contains("\"name\": \"box\"") && saved.contains("\"numberOfMachines\": 3")
+        assert saved.contains("\"labels\": \"gpu\"") && saved.contains("\"url\": \"https://github.com/example\"")
+
+        let before = untouched(root)?
+        let kept = at_terminal(root, ["init", "--profile", "team"], [clikit.typed("? Profile name", enter), clikit.typed("? Profile \"team\" already exists. Overwrite?", "n")])?
+        assert kept.code == 0 && untouched(root)? == before
+    }
+}
+
+@timeout(ms: 600000)
+test "command: hydra -i runs what the person picks, shows a failure and goes on, and Esc leads back and out" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("hydra-menu")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let root = std.sys.Fs.resolve(t.path())?
+        build_terminal_site(root, 1)?
+        let (down, enter) = (clikit.DOWN, clikit.ENTER)
+        let s = at_terminal(root, ["-i"], [
+            clikit.typed("Suggested:", ""),
+            clikit.typed(MENU_LINE, "$down$down$down$enter"),
+            clikit.typed("1 runner(s) total, 0 running", ""),
+            clikit.typed(MENU_LINE, "$down$enter"),
+            clikit.typed("No logs found for runner \"r-1\"", ""),
+            clikit.typed(MENU_LINE, "$down$enter"),
+            clikit.typed(MORE_LINE, "$down$down$down$down$enter"),
+            clikit.typed("? service:", enter),
+            clikit.typed("Supervisor not running", ""),
+            clikit.typed("? service:", clikit.ESCAPE),
+            clikit.typed(MORE_LINE, clikit.ESCAPE),
+            clikit.typed(MENU_LINE, clikit.ESCAPE),
+            clikit.typed(GOODBYE, ""),
+        ])?
+        assert s.code == 0 && s.restored
+        assert s.screen.contains("$TITLE v$VERSION")
+        assert site_calls(root)?.is_empty()
+    }
+}
+
+@timeout(ms: 600000)
+test "command: a signal ends the menu with its exit code, and -i needs a terminal and no --json" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("hydra-menu")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let root = std.sys.Fs.resolve(t.path())?
+        build_terminal_site(root, 0)?
+        let ended = at_terminal(root, ["-i"], [clikit.Move { wait: MENU_LINE, signal: "TERM" }])?
+        assert ended.code == 143 && ended.restored
+        let json = at_terminal(root, ["-i", "--json"], [])?
+        assert json.code == 2 && !json.screen.contains(MENU_LINE)
+        let asked = at_terminal(root, ["service", "install", "--json"], [])?
+        assert asked.code == 2 && asked.screen.contains("This step requires confirmation") && !asked.screen.contains("? Install")
+    }
+}

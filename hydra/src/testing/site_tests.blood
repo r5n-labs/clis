@@ -6,6 +6,7 @@ namespace hydra
 priv const SITE_API: str = r#"root='<root>'
 answer() {
   path=${2#https://api.github.com}
+  path=${path#http://127.0.0.1:9}
   echo "$1 $path" >> "$root/requests"
   name=${path##*/}
   file="$root/api/${name%%\?*}"
@@ -57,13 +58,13 @@ done
 "#
 
 /// The runner's config.sh: it notes its arguments and token, and registers or removes the runner, or
-/// fails with what `config.fails` holds, after the registration when `config.registers` exists.
+/// fails with what `config.fails` holds, after the registration when `config.registers` exists. The
+/// script `config.before` has its say first.
 priv const SITE_CONFIG: str = r#"#!/bin/sh
-{
-  printf 'config.sh'
-  for a in "$@"; do printf ' [%s]' "$a"; done
-  printf ' with %s\n' "${ACTIONS_RUNNER_INPUT_TOKEN:-no token}"
-} >> "$HOME/config.calls"
+call='config.sh'
+for a in "$@"; do call="$call [$a]"; done
+printf '%s with %s\n' "$call" "${ACTIONS_RUNNER_INPUT_TOKEN:-no token}" >> "$HOME/config.calls"
+if [ -f "$HOME/config.before" ]; then . "$HOME/config.before"; fi
 register() {
   printf '\357\273\277{"agentId":7,"agentName":"%s","gitHubUrl":"https://github.com/example/repo"}' "$1" > .runner
   echo 'LANG=C.UTF-8' > .env

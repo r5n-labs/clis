@@ -1,0 +1,176 @@
+=== cli-broken-config
+$ hydra status
+exit 1
+err:
+Cannot read config at <root>/.hydra/config.json: profiles.main.url is missing; expected a URL
+Repair <root>/.hydra/config.json or select another home with --home; hydra doctor lists the homes it finds
+$ hydra status --json
+exit 1
+out:
+{
+  "error": {
+    "_tag": "Exit",
+    "message": "Cannot read config at <root>/.hydra/config.json: profiles.main.url is missing; expected a URL",
+    "hint": "Repair <root>/.hydra/config.json or select another home with --home; hydra doctor lists the homes it finds",
+    "exitCode": 1,
+    "causes": []
+  }
+}
+
+err:
+Cannot read config at <root>/.hydra/config.json: profiles.main.url is missing; expected a URL
+Repair <root>/.hydra/config.json or select another home with --home; hydra doctor lists the homes it finds
+$ hydra start --create
+exit 1
+err:
+Cannot read config at <root>/.hydra/config.json: profiles.main.url is missing; expected a URL
+Repair <root>/.hydra/config.json or select another home with --home; hydra doctor lists the homes it finds
+$ hydra stop
+exit 1
+err:
+Cannot read config at <root>/.hydra/config.json: profiles.main.url is missing; expected a URL
+Repair <root>/.hydra/config.json or select another home with --home; hydra doctor lists the homes it finds
+$ hydra logs
+exit 1
+err:
+Cannot read config at <root>/.hydra/config.json: profiles.main.url is missing; expected a URL
+Repair <root>/.hydra/config.json or select another home with --home; hydra doctor lists the homes it finds
+$ hydra update
+exit 1
+err:
+Cannot read config at <root>/.hydra/config.json: profiles.main.url is missing; expected a URL
+Repair <root>/.hydra/config.json or select another home with --home; hydra doctor lists the homes it finds
+$ hydra remove
+exit 1
+err:
+Cannot read config at <root>/.hydra/config.json: profiles.main.url is missing; expected a URL
+Repair <root>/.hydra/config.json or select another home with --home; hydra doctor lists the homes it finds
+$ hydra cleanup
+exit 1
+err:
+Cannot read config at <root>/.hydra/config.json: profiles.main.url is missing; expected a URL
+Repair <root>/.hydra/config.json or select another home with --home; hydra doctor lists the homes it finds
+$ hydra profile
+exit 1
+err:
+Cannot read config at <root>/.hydra/config.json: profiles.main.url is missing; expected a URL
+Repair <root>/.hydra/config.json or select another home with --home; hydra doctor lists the homes it finds
+$ hydra service
+exit 1
+err:
+Cannot read config at <root>/.hydra/config.json: profiles.main.url is missing; expected a URL
+Repair <root>/.hydra/config.json or select another home with --home; hydra doctor lists the homes it finds
+$ hydra service install
+exit 1
+err:
+Cannot read config at <root>/.hydra/config.json: profiles.main.url is missing; expected a URL
+Repair <root>/.hydra/config.json or select another home with --home; hydra doctor lists the homes it finds
+$ hydra alerts
+exit 1
+err:
+Cannot read config at <root>/.hydra/config.json: profiles.main.url is missing; expected a URL
+Repair <root>/.hydra/config.json or select another home with --home; hydra doctor lists the homes it finds
+$ hydra supervise --once
+exit 1
+err:
+Cannot read config at <root>/.hydra/config.json: profiles.main.url is missing; expected a URL
+Repair <root>/.hydra/config.json or select another home with --home; hydra doctor lists the homes it finds
+$ hydra init https://github.com/example/repo
+exit 1
+err:
+Cannot read config at <root>/.hydra/config.json: profiles.main.url is missing; expected a URL
+Repair <root>/.hydra/config.json or select another home with --home; hydra doctor lists the homes it finds
+$ hydra --help
+exit 0
+out:
+HYDRA v<version>
+Run a fleet of self-hosted CI runners on this machine. --home <absolute path> (or HYDRA_HOME) selects the state directory, ~/.hydra by default.
+Suggested:
+hydra doctor config.json cannot be read; doctor names the problem and the other homes
+Usage:
+hydra [command] [options]
+Commands:
+init Set up a runner profile
+start Start runners in the background; --create registers the profile's runners first. Exits 1 when any runner could not start
+stop Stop runners at once, without waiting for a running job, and wait for their processes to exit
+status Show status across profiles
+logs Show recent runner logs
+More commands:
+update Update runner binaries and job hooks; restarts idle running runners, skips busy ones
+remove Stop, deregister and delete runners; removing every runner of a profile needs --yes or a prompt
+cleanup Remove logs, workspaces and old runner versions; --registrations deletes stale GitHub registrations
+profile List the profiles, show one, make one the default or remove one
+service Show whether the supervisor service is installed and runs, and which wanted runners are down
+alerts Show where Hydra sends alerts, set a sink, or send a test alert
+doctor Check the home, credentials and alert sinks, and each runner's DNS and job hooks; exits 1 when a check fails
+Options:
+-h, --help Show help
+-i, --interactive Open interactive mode
+-v, --version Show version
+-j, --json Write one JSON document to stdout
+Exit codes:
+0 success
+1 failure
+2 usage error
+Run hydra <command> --help for command details.
+Run hydra help --all to also list 1 internal command.
+$ hydra status --help
+exit 0
+out:
+hydra status
+Show status across profiles
+Usage:
+hydra status [options]
+Options:
+-g, --github Compare with the runners registered on GitHub
+-j, --json Write one JSON document to stdout
+Examples:
+hydra status
+hydra status --github --json
+Exit codes:
+0 success
+1 failure
+2 usage error
+$ hydra --version
+exit 0
+out:
+HYDRA <version>
+$ hydra create
+exit 2
+err:
+"hydra create" was removed
+Run "hydra start --create" instead.
+$ hydra bogus
+exit 2
+err:
+Unknown command: bogus
+Did you mean "logs"? Run "hydra --help" for usage.
+$ hydra doctor
+exit 1
+out:
+Home <root>/.hydra
+err:
+Cannot read config at <root>/.hydra/config.json: profiles.main.url is missing; expected a URL
+Repair <root>/.hydra/config.json or select another home with --home; hydra doctor lists the homes it finds
+$ hydra doctor --json
+exit 1
+out:
+{
+  "error": {
+    "_tag": "Exit",
+    "message": "Cannot read config at <root>/.hydra/config.json: profiles.main.url is missing; expected a URL",
+    "hint": "Repair <root>/.hydra/config.json or select another home with --home; hydra doctor lists the homes it finds",
+    "exitCode": 1,
+    "causes": []
+  }
+}
+
+err:
+Home <root>/.hydra
+Cannot read config at <root>/.hydra/config.json: profiles.main.url is missing; expected a URL
+Repair <root>/.hydra/config.json or select another home with --home; hydra doctor lists the homes it finds
+$ hydra -i
+exit 1
+err:
+Cannot read config at <root>/.hydra/config.json: profiles.main.url is missing; expected a URL
+Repair <root>/.hydra/config.json or select another home with --home; hydra doctor lists the homes it finds

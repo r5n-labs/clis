@@ -1,12 +1,14 @@
 import fs from "node:fs";
 import { homedir } from "node:os";
 import { basename, join } from "node:path";
+import "./reference-network";
 
 const HYDRA_SOURCE = "packages/hydra/src";
 const STAGING_SUFFIX = /(\.github-[\d.]+-)\w+/g;
 const CREATED = 201;
 const NO_CONTENT = 204;
 const NOT_FOUND = 404;
+const UNREACHABLE = { HYDRA_DISCORD_API_URL: "http://127.0.0.1:9", HYDRA_GITHUB_API_URL: "http://127.0.0.1:9" };
 const root = process.cwd();
 const [checkout = "", asked = "", ...given] = process.argv.slice(2);
 
@@ -36,13 +38,19 @@ export function takeText(path: string): string {
   return plain(text);
 }
 
+const guard = join(import.meta.dir, "../.build/guard");
+
 export function fixturePath(): string {
-  const guard = join(import.meta.dir, "../.build/guard");
   for (const tool of ["launchctl", "systemctl"]) {
     if (!fs.existsSync(join(guard, tool))) throw new Error(`No stand-in for ${tool} in ${guard}`);
   }
   if (fs.realpathSync(homedir()) !== fs.realpathSync(root)) throw new Error("HOME is not the directory of the test");
   return `${join(root, "bin")}:${guard}:${TOOLS_PATH}`;
+}
+
+export function guardedPath(): string {
+  fixturePath();
+  return `${join(root, "bin")}:${guard}:${join(root, "tools")}`;
 }
 
 export function useStandIns(port: number | undefined): void {
@@ -51,10 +59,11 @@ export function useStandIns(port: number | undefined): void {
 }
 
 export async function runCli(args: readonly string[], env: Record<string, string> = {}): Promise<CliRun> {
-  const preload = env.HYDRA_REFERENCE_PLATFORM ? ["--preload", join(import.meta.dir, "reference-platform.ts")] : [];
+  const guards = ["reference-network.ts", ...(env.HYDRA_REFERENCE_PLATFORM ? ["reference-platform.ts"] : [])];
+  const preload = guards.flatMap((name) => ["--preload", join(import.meta.dir, name)]);
   const child = Bun.spawn([process.execPath, "--no-env-file", "--config=/dev/null", ...preload, CLI_ENTRY, ...args], {
     cwd: process.cwd(),
-    env: { HOME: root, PATH: fixturePath(), ...env },
+    env: { HOME: root, PATH: fixturePath(), ...UNREACHABLE, ...env },
     stderr: "pipe",
     stdin: "ignore",
     stdout: "pipe",

@@ -1,0 +1,340 @@
+namespace hydra
+
+/// A course of command lines in one site, as `cli-course` of `scripts/reference-cli.ts` takes it.
+priv struct ShellCourse {
+    name: str
+    steps: Vec<SiteStep>
+    /// Compares every space and blank line, for help pages.
+    exact: bool = false
+    /// Shows after each command the requests, calls, records and runners too.
+    watch: bool = false
+    /// Compares lines without their order, for runners that are handled at the same time.
+    unordered: bool = false
+    /// The platform that the TypeScript commands take this machine for, or `""` for its own.
+    platform: str = ""
+    /// The recorded runners of the home, and those whose directory holds a registered runner.
+    records: Vec<str> = []
+    planted: Vec<str> = []
+}
+
+/// What a stand-in gives a command in confidence, and no command may write anywhere.
+priv const FIXTURE_SECRETS: [str; 5] = [TEST_TOKEN, REGISTRATION_TOKEN, REMOVAL_TOKEN, WEBHOOK_SECRET, BOT_SECRET]
+
+/// Look-ups that find an address for every host but those that end in `.invalid`, and that do not end
+/// for those that begin with `slow.`.
+priv const LOOKUP_STAND_IN: str = r#"#!/bin/sh
+case "$5" in
+  *.invalid) exit 0 ;;
+  slow.*) exec sleep 60 ;;
+esac
+echo "name: $5"
+echo "ipv6_address: 2001:db8::7"
+echo "ip_address: 192.0.2.7"
+"#
+
+priv const SCUTIL_STAND_IN: str = r#"#!/bin/sh
+echo "resolver #1"
+echo "  nameserver[0] : 192.0.2.53"
+echo "  nameserver[1] : 2001:db8::53"
+echo "resolver #2"
+echo "  nameserver[0] : 192.0.2.53"
+"#
+
+/// Builds the site of the course `c` in `root`: a home with its runners, a release, and stand-ins for
+/// every program that could reach a network or a service manager.
+priv fn build_shell_site(root: str, c: ShellCourse) needs { std.sys.Fs, std.sys.Process } fails { std.sys.IoError } {
+    build_supervised(root, c.records, c.planted)?
+    for tool in [LAUNCHCTL, SYSTEMCTL] {
+        put_mode(root, "bin/$tool", "0755", SERVICE_STAND_IN.replace("<root>", root))?
+    }
+    put_mode(root, "bin/dscacheutil", "0755", LOOKUP_STAND_IN)?
+    put_mode(root, "bin/scutil", "0755", SCUTIL_STAND_IN)?
+    put_mode(root, "bin/id", "0755", "#!/bin/sh\necho fixture-account\n")?
+}
+
+/// The failures that TypeScript tags `Exit` and Blood names.
+priv const NAMED_FAILURES: [str; 5] = ["NoProfiles", "ProfileNotFound", "RunnerNotFound", "ConfigError", "JobHooksInvalid"]
+
+/// The command line `line`, its words apart by one space.
+priv fn hydra_line(line: str) -> SiteStep {
+    hydra_words(line.split(" "), [])
+}
+
+/// The command line `words` with the variables `env` of the form `KEY=VALUE` added.
+priv fn hydra_words(words: [str], env: [str]) -> SiteStep {
+    let vars: Vec<(str, std.json.Value)> = []
+    for v in env {
+        let at: u64 = v.find("=") ?? v.len()
+        vars.push((v[..at].clone(), jstr(v[at + 1..].clone())))
+    }
+    do_with("run", std.json.encode(jstrs(words)), std.json.encode(from_members(vars)))
+}
+
+priv fn hydra_lines(lines: [str]) -> Vec<SiteStep> {
+    let out: Vec<SiteStep> = []
+    for line in lines {
+        out.push(hydra_line(line))
+    }
+    out
+}
+
+priv fn course_json(c: ShellCourse) -> str {
+    let doc = from_members([("exact", jbool(c.exact)), ("watch", jbool(c.watch)), ("unordered", jbool(c.unordered)), ("steps", parse_json(steps_json(c.steps)) ?? jempty())])
+    std.json.encode(if c.platform.is_empty() { doc } else { with_key(doc, "platform", jstr(c.platform)) })
+}
+
+/// An API root that no server listens at; the stand-ins for gh and curl answer in its place.
+priv const UNREACHABLE_API: str = "http://127.0.0.1:9"
+
+/// The environment in which the built Hydra finds only the stand-ins and tools of the site `root`.
+priv fn shell_vars(root: str) -> Vec<str> needs { std.sys.Fs, std.sys.Env } fails { clikit.Fault } {
+    let _ = guarded(site_vars(root))?
+    let guard = std.path.join(package_root()?, ".build/guard")
+    ["PATH=$root/bin:$guard:$root/tools", "HOME=$root", "$API_ROOT_ENV=$UNREACHABLE_API", "$DISCORD_API_ENV=$UNREACHABLE_API"]
+}
+
+/// Runs the built `hydra <args>` in `cwd` with exactly the variables `vars`.
+priv fn run_hydra(args: [str], cwd: str, vars: Vec<str>) -> Ran needs { std.sys.Env, std.sys.Process } fails { clikit.Fault, std.sys.IoError } {
+    let cmd = std.sys.command(hydra_bin()?)
+    for a in args {
+        cmd.args.push(a.clone())
+    }
+    cmd.cwd = cwd.clone()
+    cmd.env = .Some(vars.clone())
+    run_command(cmd)?
+}
+
+/// What Blood does for the course `c` in the site `root`, in the words of the reference.
+priv fn run_shell_course(root: str, c: ShellCourse) -> str needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Clock, clikit.Sys, Child, Groups } fails { clikit.Fault, std.sys.IoError } {
+    let place = Place { home: std.path.join(root, ".hydra"), cwd: root.clone(), user_home: root.clone() }
+    let vars = shell_vars(root)?
+    let lines: Vec<str> = []
+    for step in c.steps {
+        if step.action == "show" {
+            lines.append_cloned(["# ${step.subject}", contents_of(root, step.subject)?])
+            continue
+        }
+        if step.action != "run" {
+            prepare_pass(root, step, mut place)?
+            continue
+        }
+        let words: Vec<str> = texts_of(parse_json(step.subject) ?? jempty())
+        let args: Vec<str> = []
+        for word in words {
+            args.push(word.replace("<root>", root))
+        }
+        let own = vars.clone()
+        for v in members(parse_json(step.text) ?? jempty()) {
+            own = with_var(own, v.0, (v.1.as_str() ?? "").replace("<root>", root))
+        }
+        let ran = run_hydra(args, place.cwd, own)?
+        for secret in FIXTURE_SECRETS {
+            assert !ran.stdout.contains(secret) && !ran.stderr.contains(secret)
+        }
+        if c.watch && words.contains("--json") { assert parse_json(ran.stdout).is_some() }
+        lines.append_cloned(["$$ hydra ${std.text.join(words, " ")}", "exit ${ran.code}"])
+        for stream in [("out:", ran.stdout), ("err:", ran.stderr)] {
+            let text = shown_text(stream.1, root, c.exact)?
+            if !text.is_empty() { lines.append_cloned([stream.0.clone(), arranged(c, text)]) }
+        }
+        if !c.watch { continue }
+        for text in [arranged(c, trimmed_end(without_webhooks("${site_calls(root)?}${service_calls(root)?}"))), trimmed_end(sent_text(root)?), "${states_in(c, recorded_states(root))} | ${fleet_text(root)?}"] {
+            if !text.is_empty() { lines.push(text.clone()) }
+        }
+    }
+    std.text.join(lines, "\n").replace("gui/${clikit.Sys.euid()}", "gui/<uid>")
+}
+
+/// The lines of `text` in an order that does not depend on which runner was done first.
+priv fn arranged(c: ShellCourse, text: str) -> str {
+    if !c.unordered || text.starts_with("{") { return text.clone() }
+    let lines: Vec<str> = []
+    for line in text.split("\n") {
+        lines.push(line.clone())
+    }
+    lines.sort()
+    std.text.join(lines, "\n")
+}
+
+/// The records in `text`, which are in the order in which the runners were created.
+priv fn states_in(c: ShellCourse, text: str) -> str {
+    if !c.unordered { return text.clone() }
+    let states: Vec<str> = []
+    for state in text.split(", ") {
+        states.push(state.clone())
+    }
+    states.sort()
+    std.text.join(states, ", ")
+}
+
+/// What the file `path` of the site `root` holds, a JSON document without its layout.
+priv fn contents_of(root: str, path: str) -> str needs { std.sys.Fs, std.sys.Env } fails { clikit.Fault, std.sys.IoError } {
+    let full = std.path.join(root, path)
+    if !std.sys.Fs.exists(full)? { return "nothing" }
+    if std.sys.Fs.stat(full)?.kind is .Dir {
+        let names: Vec<str> = []
+        for name in names_in(full)? {
+            let mode = octal(mode_at(std.path.join(full, name)))
+            names.push("$name ${mode[mode.len() - 3..]}")
+        }
+        return std.text.join(names, "\n")
+    }
+    let text = text_at(full)
+    shown_text(if text.starts_with("{") { std.json.encode(parse_json(text) ?? jempty()) } else { text }, root, true)?
+}
+
+/// `calls` without the secret that the path of a webhook is.
+priv fn without_webhooks(calls: str) -> str {
+    let parts = calls.split("/webhooks/")
+    let out = parts[0].clone()
+    for part in parts[1..] {
+        let end: u64 = part.find("?") ?? part.find("\n") ?? part.len()
+        out.push("/webhooks/<secret>${part[end..]}")
+    }
+    out
+}
+
+/// `text` as the reference shows what a command wrote: without what differs from run to run and,
+/// for people's text, without its layout and the words that mark a failure.
+priv fn shown_text(text: str, root: str, exact: bool) -> str needs { std.sys.Fs, std.sys.Env } fails { clikit.Fault } {
+    let guard = std.path.join(package_root()?, ".build/guard")
+    let bin = hydra_bin()?
+    let known = text.replace("<string>$bin</string>", "<program>").replace("\"$bin\"", "<program>").replace("\\\"$bin\\\"", "<program>").replace("$root/bin:$guard:$root/tools", "<path>").replace(UNREACHABLE_API, "<api>")
+    let lasting = without_varying(plain(known, root)).replace(VERSION, "<version>")
+    for name in NAMED_FAILURES {
+        lasting = lasting.replace("\"_tag\": \"$name\"", "\"_tag\": \"Exit\"")
+    }
+    if exact || lasting.starts_with("{") { return lasting }
+    let lines: Vec<str> = []
+    for line in lasting.split("\n") {
+        let trimmed = js_trim(line)
+        for mark in ["error: ", "hint: ", "warning: "] {
+            if trimmed.starts_with(mark) { trimmed = trimmed[mark.len()..].clone() }
+        }
+        if !trimmed.is_empty() { lines.push(one_spaced(trimmed)) }
+    }
+    std.text.join(lines, "\n")
+}
+
+/// `text` with one space for each run of them, as the width of a column follows the paths in it.
+priv fn one_spaced(text: str) -> str {
+    let words: Vec<str> = []
+    for word in text.split(" ") {
+        if !word.is_empty() { words.push(word.clone()) }
+    }
+    std.text.join(words, " ")
+}
+
+/// `text` with the times, pids and measured durations in it named.
+priv fn without_varying(text: str) -> str {
+    let out = without_iso_times(text)
+    for mark in ["pid: ", "pid ", "\"pid\": ", "\"durationMs\": "] {
+        out = numbers_after(out, mark)
+    }
+    durations_named(out).replace("\"os\": \"osx\"", "\"os\": \"<os>\"").replace("\"os\": \"linux\"", "\"os\": \"<os>\"").replace("\"os\":\"osx\"", "\"os\":\"<os>\"").replace("\"os\":\"linux\"", "\"os\":\"<os>\"")
+}
+
+/// `text` with `<n>` for every number that follows `mark`.
+priv fn numbers_after(text: str, mark: str) -> str {
+    let parts = text.split(mark)
+    let out = parts[0].clone()
+    for part in parts[1..] {
+        let digits = digits_from(part, 0)
+        out.push(mark)
+        out.push(if digits == 0 { part.clone() } else { "<n>${part[digits..]}" })
+    }
+    out
+}
+
+/// `text` with `<n> ms` for every whole number of milliseconds.
+priv fn durations_named(text: str) -> str {
+    let parts = text.split(" ms")
+    let out = ""
+    for i in 0..parts.len() {
+        let part = parts[i].clone()
+        if i + 1 == parts.len() {
+            out.push(part)
+            break
+        }
+        let end = part.len()
+        while end > 0 && part.byte(end - 1) >= '0' && part.byte(end - 1) <= '9' { end -= 1 }
+        out.push(if end == part.len() { part.clone() } else { "${part[..end]}<n>" })
+        out.push(" ms")
+    }
+    out
+}
+
+/// `text` with `<time>` for every time that `toISOString()` writes, also without milliseconds.
+priv fn without_iso_times(text: str) -> str {
+    let parts = text.split("Z")
+    let out = ""
+    for i in 0..parts.len() {
+        let part = parts[i]
+        if i + 1 == parts.len() {
+            out.push(part)
+            break
+        }
+        let length: u64 = if part.len() >= 23 && is_time_text(part[part.len() - 23..]) { 23 } else if part.len() >= 19 && is_time_text(part[part.len() - 19..]) { 19 } else { 0 }
+        out.push(if length == 0 { "${part}Z" } else { "${part[..part.len() - length]}<time>" })
+    }
+    out
+}
+
+priv fn is_time_text(text: str) -> bool {
+    for i in 0..text.len() {
+        let b = text.byte(i)
+        let wanted: u8 = match i {
+            4 | 7 => '-',
+            10 => 'T',
+            13 | 16 => ':',
+            19 => '.',
+            _ => '0',
+        }
+        if wanted == '0' && (b < '0' || b > '9') { return false }
+        if wanted != '0' && b != wanted { return false }
+    }
+    true
+}
+
+/// Runs the course `c` in one site with TypeScript and in an equal one with Blood, and asserts that
+/// both say and do the same. What differs is left in `.build/differing`, to be compared whole. On
+/// another platform than that of the course only the recording is read.
+priv fn assert_course(c: ShellCourse) needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Clock, std.sys.Stdio, clikit.Sys, Groups } fails { clikit.Fault, std.sys.IoError } {
+    let r = recording(c.name)?
+    let is_elsewhere = !c.platform.is_empty() && (c.platform == "darwin") != (host_os()? == "osx")
+    let texts: Vec<str> = []
+    for blood in [false, true] {
+        if blood && is_elsewhere { continue }
+        let t = std.r#test.TempDir.with_prefix("hydra-shell")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let root = std.sys.Fs.resolve(t.path())?
+        build_shell_site(root, c)?
+        provide { Child.Fixed(shell_vars(root)?) } {
+            let ran: Result<str, clikit.Fault> = if blood {
+                let mine: Option<str> = try run_shell_course(root, c)
+                match mine {
+                    .Some(text) => .Ok(text.clone()),
+                    .None => .Err(clikit.fault("Error", "The course ${c.name} could not be run", "")),
+                }
+            } else {
+                try answer(mut r, c.name, root, "cli-course", [course_json(c)])
+            }
+            for id in names_in(std.path.join(root, "runners")) ?? [] {
+                end_group(read_pid(std.path.join(root, "runners/$id")) ?? 0, root)?
+            }
+            if ran is .Err(f) { std.sys.Stdio.eprintln("${f.message}: ${f.hint}") }
+            texts.push(ran?)
+        }
+    }
+    if is_elsewhere {
+        close_recording(r)?
+        return
+    }
+    if texts[0] != texts[1] {
+        let differing = std.path.join(package_root()?, ".build/differing")
+        put(std.path.join(differing, "${c.name}.typescript.txt"), texts[0])?
+        put(std.path.join(differing, "${c.name}.blood.txt"), texts[1])?
+    }
+    assert_same(c.name, texts[0], texts[1])
+    close_recording(r)?
+}

@@ -18,7 +18,7 @@ import {
   useStandIns,
 } from "./reference-kit";
 
-type Step = [action: string, subject: string, text?: string];
+export type Step = [action: string, subject: string, text?: string];
 type PolicyCase = { settings: unknown; steps: [alive: boolean, at: number][] };
 type PassCase = { offlineAfterMs: number; once: boolean; steps: Step[] };
 type Definition = { arguments: string[]; environment: Record<string, string>; label: string; logPath: string };
@@ -37,6 +37,7 @@ const LABEL = "org.r5nlabs.hydra.0123abcd";
 const HOME_DIR = ".hydra";
 const ALERT_QUEUE = join(HOME_DIR, "alerts/queue.json");
 const DAMAGED = "damaged";
+const LONG_AGO = 1_577_900_000;
 const HOST_LINE = /^host \S+/gm;
 const TIME_LINE = /^time .*$/gm;
 const RUNNERS = "runners";
@@ -56,9 +57,9 @@ function commandOf(pid: number): string {
     .trim();
 }
 
-function pidOf(id: string): number {
-  const path = join(RUNNERS, id, ".pid");
-  return isPresent(path) ? Number(fs.readFileSync(path, "utf8")) : 0;
+export function pidOf(id: string): number {
+  const path = join(here(), RUNNERS, id, ".pid");
+  return fs.existsSync(path) ? Number(fs.readFileSync(path, "utf8")) : 0;
 }
 
 function runs(id: string): boolean {
@@ -66,7 +67,7 @@ function runs(id: string): boolean {
   return pid > 0 && commandOf(pid).includes(here());
 }
 
-async function endGroup(pid: number): Promise<void> {
+export async function endGroup(pid: number): Promise<void> {
   if (pid <= 0 || !commandOf(pid).includes(here())) return;
   process.kill(-pid, "SIGKILL");
   while (commandOf(pid).includes(here())) await Bun.sleep(POLL_MS);
@@ -86,16 +87,25 @@ function setDesired(id: string, desired: string): void {
   fs.writeFileSync(configPath(), JSON.stringify(config));
 }
 
-const preparations: Record<string, (subject: string, text: string) => Promise<void> | void> = {
+export const preparations: Record<string, (subject: string, text: string) => Promise<void> | void> = {
   busy: startWorker,
   cwd: (subject) => process.chdir(join(here(), subject)),
   desire: setDesired,
-  hold: (id) => fs.writeFileSync(join(here(), HOME_DIR, "supervisor/.pid"), String(pidOf(id))),
+  hold: (id) => {
+    fs.mkdirSync(join(here(), HOME_DIR, "supervisor"), { recursive: true });
+    fs.writeFileSync(join(here(), HOME_DIR, "supervisor/.pid"), String(pidOf(id)));
+  },
   idle: async (id) => endGroup(Number(fs.readFileSync(join(here(), `worker.${id}`), "utf8"))),
   kill: async (id) => endGroup(pidOf(id)),
   put: (subject, text) => {
     fs.mkdirSync(join(here(), subject, ".."), { recursive: true });
     fs.writeFileSync(join(here(), subject), text.replaceAll("<root>", here()));
+  },
+  old: (subject) => fs.utimesSync(join(here(), subject), LONG_AGO, LONG_AGO),
+  secret: (subject, text) => {
+    fs.mkdirSync(join(here(), subject, ".."), { recursive: true });
+    fs.writeFileSync(join(here(), subject), text);
+    fs.chmodSync(join(here(), subject), 0o600);
   },
   take: (subject) => fs.rmSync(join(here(), subject), { force: true, recursive: true }),
   tool: (subject, text) => fs.writeFileSync(join(here(), subject), text.replaceAll("<root>", here()), { mode: 0o755 }),
@@ -108,9 +118,10 @@ function raisedAlerts(): string[] {
   return Object.entries(reasons).map(([key, { alert }]) => `alert ${key} ${alert.runner ?? ""}: ${alert.detail ?? ""}`);
 }
 
-const sentTexts = () => takeText("sent").replaceAll(HOST_LINE, "host <host>").replaceAll(TIME_LINE, "time <time>");
+export const sentTexts = () =>
+  takeText("sent").replaceAll(HOST_LINE, "host <host>").replaceAll(TIME_LINE, "time <time>");
 
-function fleet(): string {
+export function fleet(): string {
   const ids = fs.existsSync(join(here(), RUNNERS)) ? fs.readdirSync(join(here(), RUNNERS)).sort() : [];
   return ids.map((id) => `${id} ${runs(id) ? "up" : "down"}`).join(", ");
 }
@@ -136,8 +147,9 @@ function serviceFiles(): string {
     .join("");
 }
 
-function recordedStates(): string {
-  const { runners } = JSON.parse(fs.readFileSync(configPath(), "utf8"));
+export function recordedStates(): string {
+  if (!fs.existsSync(configPath())) return "";
+  const { runners = [] } = JSON.parse(fs.readFileSync(configPath(), "utf8"));
   return runners.map(({ desired, id }: { desired?: string; id: string }) => `${id} ${desired ?? "-"}`).join(", ");
 }
 

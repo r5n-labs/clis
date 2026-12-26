@@ -1,0 +1,118 @@
+namespace hydra
+
+priv const HOOKED_HOSTS: str = r#""jobHooks":{"dns":{"hosts":["github.com","gone.invalid"],"timeoutSeconds":5},"workspaceCleanup":{"enabled":true}}"#
+
+test "command: doctor looks up the hosts, names what is wrong with each runner and fails for what stops jobs" {
+    provide { std.sys.Host, clikit.Sys.Live, Groups.Live } {
+        let foreign = "ACTIONS_RUNNER_HOOK_JOB_STARTED=/opt/other.sh\n"
+        assert_commands("doctor", [], [], [
+            hydra_line("doctor"),
+            hydra_line("start --create --count 3 --concurrency 1"),
+            hydra_line("doctor"),
+            set_profile(HOOKED_HOSTS),
+            hydra_line("doctor --json"),
+            hydra_line("update"),
+            hydra_line("doctor"),
+            do_with("put", "runners/r-2/.env", foreign),
+            step("take", "runners/r-3/.runner"),
+            hydra_line("doctor"),
+            set_profile(r#""jobHooks":{"dns":{"enabled":false,"hosts":["gone.invalid"]}}"#),
+            hydra_line("doctor --json"),
+            do_with("put", "project/.hydra/config.json", "{damaged"),
+            step("cwd", "project"),
+            hydra_line("doctor --home <root>/.hydra"),
+            hydra_line("doctor --home <root>/project/.hydra --json"),
+        ])?
+    }
+}
+
+/// The checks of the JSON document `text`, `<status> <id>: <detail>` each.
+priv fn check_lines(text: str) -> Vec<str> {
+    let out: Vec<str> = []
+    for c in items_of(member(parse_json(text) ?? jempty(), "checks") ?? jempty()) {
+        let words: Vec<str> = []
+        for name in ["status", "id", "detail"] {
+            words.push(if member(c, name) is .Some(.Str(word)) { word.clone() } else { "?" })
+        }
+        out.push("${words[0]} ${words[1]}: ${words[2]}")
+    }
+    out
+}
+
+test "command: doctor names a program that App mode needs and this machine lacks, and gh mode needs none" {
+    provide { std.sys.Host, Child.Live } {
+        let t = std.r#test.TempDir.with_prefix("hydra-doctor")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let root = std.sys.Fs.resolve(t.path())?
+        build_shell_site(root, ShellCourse { name: "", steps: [] })?
+        let vars = shell_vars(root)?
+        std.sys.Fs.remove(std.path.join(root, "bin/curl"))?
+        let by_gh = run_hydra(["doctor", "--json"], root, vars)?
+        assert by_gh.code == 0 && check_lines(by_gh.stdout).is_empty()
+
+        use_app(root)?
+        let bare = run_hydra(["doctor", "--json"], root, vars)?
+        assert bare.code == 1
+        assert check_lines(bare.stdout) == [
+            "fail program:openssl: openssl is not on PATH, and Hydra needs it to sign for the GitHub App",
+            "fail program:curl: curl is not on PATH, and Hydra needs it to reach GitHub for the GitHub App",
+        ].to_vec()
+        let told = run_hydra(["doctor"], root, vars)?
+        assert told.code == 1 && told.stdout.contains("  Install openssl and make sure it is on PATH\n") && told.stdout.contains("  Install curl and make sure it is on PATH\n")
+
+        link_tool(root, "openssl")?
+        put_mode(root, "bin/curl", "0755", "#!/bin/sh\nexit 1\n")?
+        let whole = run_hydra(["doctor", "--json"], root, vars)?
+        assert whole.code == 0 && check_lines(whole.stdout).is_empty()
+    }
+}
+
+test "command: a host that is not looked up within ten seconds is told apart from one without an address" {
+    provide { std.sys.Host, clikit.Sys.Live, Groups.Live } {
+        assert_commands("doctor-slow", [], [], [
+            set_profile(r#""jobHooks":{"dns":{"hosts":["slow.example","gone.invalid","slow.example.org"]}}"#),
+            hydra_line("doctor"),
+        ])?
+    }
+}
+
+test "command: doctor uses getent where there is no dscacheutil, and warns where there is neither" {
+    provide { std.sys.Host, clikit.Sys.Live, Groups.Live } {
+        let getent = "#!/bin/sh\ncase \"$$2\" in *.invalid) exit 2 ;; esac\necho \"192.0.2.9      $$2\"\necho \"2001:db8::9    $$2 alias\"\n"
+        assert_commands("doctor-getent", [], [], [
+            set_profile(r#""jobHooks":{"dns":{"hosts":["github.com","gone.invalid"]}}"#),
+            step("take", "bin/dscacheutil"),
+            do_with("tool", "bin/getent", getent),
+            hydra_line("doctor"),
+            hydra_line("doctor --json"),
+            step("take", "bin/getent"),
+            do_with("tool", "bin/scutil", "#!/bin/sh\nexit 1\n"),
+            hydra_line("doctor"),
+            hydra_line("doctor --json"),
+        ])?
+    }
+}
+
+test "command: doctor tells which credentials, API root and home it finds, and what is wrong with them" {
+    provide { std.sys.Host, clikit.Sys.Live, Groups.Live } {
+        let app = "\"credentials\":$SITE_APP"
+        assert_commands("doctor-credentials", [], [], [
+            hydra_words(["doctor"], ["HYDRA_GITHUB_API_URL=https://ghe.example/api/v3/"]),
+            hydra_words(["doctor"], ["HYDRA_GITHUB_API_URL=http://ghe.example"]),
+            hydra_words(["doctor", "--json"], ["HYDRA_GITHUB_API_URL=not a url"]),
+            do_with("tool", "bin/openssl", "#!/bin/sh\nexit 1\n"),
+            home_with(1, [], app),
+            hydra_line("doctor"),
+            do_with("put", "app.pem", "not read by doctor"),
+            hydra_line("doctor"),
+            do_with("secret", "app.pem", "not read by doctor"),
+            step("take", "app.pem"),
+            do_with("secret", "app.pem", "not read by doctor"),
+            hydra_line("doctor --json"),
+            do_with("put", ".hydra/config.json", "{}"),
+            hydra_line("doctor"),
+            step("take", ".hydra"),
+            hydra_line("doctor --json"),
+        ])?
+    }
+}

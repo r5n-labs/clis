@@ -1,0 +1,5293 @@
+=== cli-help
+$ hydra --help
+exit 0
+out:
+HYDRA v<version>
+Run a fleet of self-hosted CI runners on this machine. --home <absolute path> (or HYDRA_HOME) selects the state directory, ~/.hydra by default.
+
+Suggested:
+  hydra start --create  profile main has 0 of 1 runners
+
+Usage:
+  hydra [command] [options]
+
+Commands:
+  init     Set up a runner profile
+  start    Start runners in the background; --create registers the profile's runners first. Exits 1 when any runner could not start
+  stop     Stop runners at once, without waiting for a running job, and wait for their processes to exit
+  status   Show status across profiles
+  logs     Show recent runner logs
+
+More commands:
+  update   Update runner binaries and job hooks; restarts idle running runners, skips busy ones
+  remove   Stop, deregister and delete runners; removing every runner of a profile needs --yes or a prompt
+  cleanup  Remove logs, workspaces and old runner versions; --registrations deletes stale GitHub registrations
+  profile  List the profiles, show one, make one the default or remove one
+  service  Show whether the supervisor service is installed and runs, and which wanted runners are down
+  alerts   Show where Hydra sends alerts, set a sink, or send a test alert
+  doctor   Check the home, credentials and alert sinks, and each runner's DNS and job hooks; exits 1 when a check fails
+
+Options:
+  -h, --help         Show help
+  -i, --interactive  Open interactive mode
+  -v, --version      Show version
+  -j, --json         Write one JSON document to stdout
+
+Exit codes:
+  0  success
+  1  failure
+  2  usage error
+
+Run hydra <command> --help for command details.
+Run hydra help --all to also list 1 internal command.
+
+$ hydra help
+exit 0
+out:
+HYDRA v<version>
+Run a fleet of self-hosted CI runners on this machine. --home <absolute path> (or HYDRA_HOME) selects the state directory, ~/.hydra by default.
+
+Suggested:
+  hydra start --create  profile main has 0 of 1 runners
+
+Usage:
+  hydra [command] [options]
+
+Commands:
+  init     Set up a runner profile
+  start    Start runners in the background; --create registers the profile's runners first. Exits 1 when any runner could not start
+  stop     Stop runners at once, without waiting for a running job, and wait for their processes to exit
+  status   Show status across profiles
+  logs     Show recent runner logs
+
+More commands:
+  update   Update runner binaries and job hooks; restarts idle running runners, skips busy ones
+  remove   Stop, deregister and delete runners; removing every runner of a profile needs --yes or a prompt
+  cleanup  Remove logs, workspaces and old runner versions; --registrations deletes stale GitHub registrations
+  profile  List the profiles, show one, make one the default or remove one
+  service  Show whether the supervisor service is installed and runs, and which wanted runners are down
+  alerts   Show where Hydra sends alerts, set a sink, or send a test alert
+  doctor   Check the home, credentials and alert sinks, and each runner's DNS and job hooks; exits 1 when a check fails
+
+Options:
+  -h, --help         Show help
+  -i, --interactive  Open interactive mode
+  -v, --version      Show version
+  -j, --json         Write one JSON document to stdout
+
+Exit codes:
+  0  success
+  1  failure
+  2  usage error
+
+Run hydra <command> --help for command details.
+Run hydra help --all to also list 1 internal command.
+
+$ hydra help --all
+exit 0
+out:
+HYDRA v<version>
+Run a fleet of self-hosted CI runners on this machine. --home <absolute path> (or HYDRA_HOME) selects the state directory, ~/.hydra by default.
+
+Suggested:
+  hydra start --create  profile main has 0 of 1 runners
+
+Usage:
+  hydra [command] [options]
+
+Commands:
+  init       Set up a runner profile
+  start      Start runners in the background; --create registers the profile's runners first. Exits 1 when any runner could not start
+  stop       Stop runners at once, without waiting for a running job, and wait for their processes to exit
+  status     Show status across profiles
+  logs       Show recent runner logs
+
+More commands:
+  update     Update runner binaries and job hooks; restarts idle running runners, skips busy ones
+  remove     Stop, deregister and delete runners; removing every runner of a profile needs --yes or a prompt
+  cleanup    Remove logs, workspaces and old runner versions; --registrations deletes stale GitHub registrations
+  profile    List the profiles, show one, make one the default or remove one
+  service    Show whether the supervisor service is installed and runs, and which wanted runners are down
+  alerts     Show where Hydra sends alerts, set a sink, or send a test alert
+  doctor     Check the home, credentials and alert sinks, and each runner's DNS and job hooks; exits 1 when a check fails
+
+Internal commands:
+  supervise  Keep the runners that should be running alive, and watch them on GitHub, until stopped
+
+Options:
+  -h, --help         Show help
+  -i, --interactive  Open interactive mode
+  -v, --version      Show version
+  -j, --json         Write one JSON document to stdout
+
+Exit codes:
+  0  success
+  1  failure
+  2  usage error
+
+Run hydra <command> --help for command details.
+
+$ hydra --help --json
+exit 0
+out:
+{
+  "name": "HYDRA",
+  "bin": "hydra",
+  "version": "<version>",
+  "description": "Run a fleet of self-hosted CI runners on this machine. --home <absolute path> (or HYDRA_HOME) selects the state directory, ~/.hydra by default.",
+  "suggestions": [
+    {
+      "command": "hydra start --create",
+      "reason": "profile main has 0 of 1 runners"
+    }
+  ],
+  "exitCodes": {
+    "0": "success",
+    "1": "failure",
+    "2": "usage error"
+  },
+  "options": [
+    {
+      "name": "help",
+      "flag": "--help",
+      "alias": "-h",
+      "type": "boolean",
+      "description": "Show help"
+    },
+    {
+      "name": "interactive",
+      "flag": "--interactive",
+      "alias": "-i",
+      "type": "boolean",
+      "description": "Open interactive mode"
+    },
+    {
+      "name": "version",
+      "flag": "--version",
+      "alias": "-v",
+      "type": "boolean",
+      "description": "Show version"
+    },
+    {
+      "name": "json",
+      "flag": "--json",
+      "alias": "-j",
+      "type": "boolean",
+      "description": "Write one JSON document to stdout"
+    }
+  ],
+  "commands": [
+    {
+      "name": "init",
+      "path": "hydra init",
+      "description": "Set up a runner profile",
+      "tier": "primary",
+      "json": true,
+      "prompts": true,
+      "passthrough": false,
+      "positionals": [
+        {
+          "name": "url",
+          "required": false,
+          "variadic": false,
+          "description": "GitHub repository or organisation URL"
+        }
+      ],
+      "options": [
+        {
+          "name": "force",
+          "flag": "--force",
+          "alias": "-f",
+          "type": "boolean",
+          "default": false,
+          "description": "Overwrite an existing profile"
+        },
+        {
+          "name": "labels",
+          "flag": "--labels",
+          "alias": "-l",
+          "type": "string",
+          "description": "Set comma-separated runner labels"
+        },
+        {
+          "name": "name",
+          "flag": "--name",
+          "alias": "-n",
+          "type": "string",
+          "displayDefault": "runner",
+          "description": "Set the runner name prefix"
+        },
+        {
+          "name": "profile",
+          "flag": "--profile",
+          "alias": "-p",
+          "type": "string",
+          "displayDefault": "main",
+          "description": "Set the profile name"
+        },
+        {
+          "name": "runners",
+          "flag": "--runners",
+          "alias": "-c",
+          "type": "number",
+          "displayDefault": "1",
+          "description": "Set the runner count"
+        }
+      ],
+      "examples": [
+        "hydra init https://github.com/owner/repo -c 2",
+        "hydra init https://github.com/org --profile org"
+      ],
+      "commands": []
+    },
+    {
+      "name": "start",
+      "path": "hydra start",
+      "description": "Start runners in the background; --create registers the profile's runners first. Exits 1 when any runner could not start",
+      "tier": "primary",
+      "json": true,
+      "prompts": false,
+      "passthrough": false,
+      "positionals": [
+        {
+          "name": "profile",
+          "required": false,
+          "variadic": false,
+          "description": "Profile to use"
+        },
+        {
+          "name": "ids",
+          "required": false,
+          "variadic": true,
+          "description": "Runner IDs (all by default)"
+        }
+      ],
+      "options": [
+        {
+          "name": "concurrency",
+          "flag": "--concurrency",
+          "type": "number",
+          "default": 8,
+          "description": "Runners to handle at the same time"
+        },
+        {
+          "name": "count",
+          "flag": "--count",
+          "type": "number",
+          "displayDefault": "numberOfMachines",
+          "description": "With --create, register up to this many runners"
+        },
+        {
+          "name": "create",
+          "flag": "--create",
+          "type": "boolean",
+          "default": false,
+          "description": "Download and register runners up to the profile's count, then start them all"
+        },
+        {
+          "name": "timeout",
+          "flag": "--timeout",
+          "type": "number",
+          "default": 120,
+          "description": "Seconds --wait allows for every runner to show online on GitHub"
+        },
+        {
+          "name": "wait",
+          "flag": "--wait",
+          "alias": "-w",
+          "type": "boolean",
+          "default": false,
+          "description": "Wait until GitHub shows every runner online"
+        }
+      ],
+      "examples": [
+        "hydra start",
+        "hydra start --create",
+        "hydra start main --create --count 32 --concurrency 8",
+        "hydra start main runner-1",
+        "hydra start --wait --timeout 180"
+      ],
+      "commands": []
+    },
+    {
+      "name": "stop",
+      "path": "hydra stop",
+      "description": "Stop runners at once, without waiting for a running job, and wait for their processes to exit",
+      "tier": "primary",
+      "json": true,
+      "prompts": false,
+      "passthrough": false,
+      "positionals": [
+        {
+          "name": "profile",
+          "required": false,
+          "variadic": false,
+          "description": "Profile to use"
+        },
+        {
+          "name": "ids",
+          "required": false,
+          "variadic": true,
+          "description": "Runner IDs (all by default)"
+        }
+      ],
+      "options": [
+        {
+          "name": "concurrency",
+          "flag": "--concurrency",
+          "type": "number",
+          "default": 8,
+          "description": "Runners to handle at the same time"
+        }
+      ],
+      "examples": [
+        "hydra stop",
+        "hydra stop default runner-1"
+      ],
+      "commands": []
+    },
+    {
+      "name": "status",
+      "path": "hydra status",
+      "description": "Show status across profiles",
+      "tier": "primary",
+      "json": true,
+      "prompts": false,
+      "passthrough": false,
+      "positionals": [],
+      "options": [
+        {
+          "name": "github",
+          "flag": "--github",
+          "alias": "-g",
+          "type": "boolean",
+          "default": false,
+          "description": "Compare with the runners registered on GitHub"
+        }
+      ],
+      "examples": [
+        "hydra status",
+        "hydra status --github --json"
+      ],
+      "commands": []
+    },
+    {
+      "name": "logs",
+      "path": "hydra logs",
+      "description": "Show recent runner logs",
+      "tier": "primary",
+      "json": true,
+      "prompts": false,
+      "passthrough": false,
+      "positionals": [
+        {
+          "name": "id",
+          "required": false,
+          "variadic": false,
+          "description": "Runner ID"
+        }
+      ],
+      "options": [
+        {
+          "name": "lines",
+          "flag": "--lines",
+          "alias": "-n",
+          "type": "number",
+          "default": 100,
+          "description": "Number of lines to show"
+        },
+        {
+          "name": "list",
+          "flag": "--list",
+          "alias": "-l",
+          "type": "boolean",
+          "default": false,
+          "description": "List log files instead of showing one"
+        },
+        {
+          "name": "runner",
+          "flag": "--runner",
+          "alias": "-r",
+          "type": "boolean",
+          "default": false,
+          "description": "Show the runner log instead of a job log"
+        }
+      ],
+      "examples": [
+        "hydra logs runner-1",
+        "hydra logs runner-1 --list",
+        "hydra logs runner-1 --runner -n 50"
+      ],
+      "commands": []
+    },
+    {
+      "name": "update",
+      "path": "hydra update",
+      "description": "Update runner binaries and job hooks; restarts idle running runners, skips busy ones",
+      "tier": "advanced",
+      "json": true,
+      "prompts": false,
+      "passthrough": false,
+      "positionals": [],
+      "options": [
+        {
+          "name": "batch",
+          "flag": "--batch",
+          "type": "number",
+          "default": 1,
+          "description": "Idle running runners to restart at the same time; the rest keep taking jobs"
+        },
+        {
+          "name": "timeout",
+          "flag": "--timeout",
+          "type": "number",
+          "default": 120,
+          "description": "Seconds --wait allows for a restarted batch to show online on GitHub"
+        },
+        {
+          "name": "wait",
+          "flag": "--wait",
+          "alias": "-w",
+          "type": "boolean",
+          "default": false,
+          "description": "After each batch wait until GitHub shows it online; stop the rollout if it does not"
+        }
+      ],
+      "examples": [
+        "hydra update",
+        "hydra update --batch 4 --wait",
+        "hydra update --json"
+      ],
+      "commands": []
+    },
+    {
+      "name": "remove",
+      "path": "hydra remove",
+      "description": "Stop, deregister and delete runners; removing every runner of a profile needs --yes or a prompt",
+      "tier": "advanced",
+      "json": true,
+      "prompts": false,
+      "passthrough": false,
+      "positionals": [
+        {
+          "name": "profile",
+          "required": false,
+          "variadic": false,
+          "description": "Profile to use"
+        },
+        {
+          "name": "ids",
+          "required": false,
+          "variadic": true,
+          "description": "Runner IDs (all by default)"
+        }
+      ],
+      "options": [
+        {
+          "name": "dryRun",
+          "flag": "--dry-run",
+          "alias": "-n",
+          "type": "boolean",
+          "default": false,
+          "description": "List what would change, change nothing"
+        },
+        {
+          "name": "yes",
+          "flag": "--yes",
+          "alias": "-y",
+          "type": "boolean",
+          "default": false,
+          "description": "Go ahead without a confirmation prompt"
+        }
+      ],
+      "examples": [
+        "hydra remove default runner-2",
+        "hydra remove default --dry-run",
+        "hydra remove default --yes"
+      ],
+      "commands": []
+    },
+    {
+      "name": "cleanup",
+      "path": "hydra cleanup",
+      "description": "Remove logs, workspaces and old runner versions; --registrations deletes stale GitHub registrations",
+      "tier": "advanced",
+      "json": true,
+      "prompts": false,
+      "passthrough": false,
+      "positionals": [],
+      "options": [
+        {
+          "name": "days",
+          "flag": "--days",
+          "alias": "-d",
+          "type": "number",
+          "default": 0,
+          "displayDefault": "config or 7 days",
+          "description": "Override log retention"
+        },
+        {
+          "name": "dryRun",
+          "flag": "--dry-run",
+          "alias": "-n",
+          "type": "boolean",
+          "default": false,
+          "description": "Preview cleanup without deleting"
+        },
+        {
+          "name": "logs",
+          "flag": "--logs",
+          "alias": "-l",
+          "type": "boolean",
+          "default": false,
+          "description": "Remove old diagnostic logs"
+        },
+        {
+          "name": "registrations",
+          "flag": "--registrations",
+          "alias": "-r",
+          "type": "boolean",
+          "default": false,
+          "description": "Delete GitHub registrations of runners this home records but no longer has"
+        },
+        {
+          "name": "shared",
+          "flag": "--shared",
+          "alias": "-s",
+          "type": "boolean",
+          "default": false,
+          "description": "Remove unused runner versions"
+        },
+        {
+          "name": "work",
+          "flag": "--work",
+          "alias": "-w",
+          "type": "boolean",
+          "default": false,
+          "description": "Clear stopped runners' workspaces"
+        },
+        {
+          "name": "yes",
+          "flag": "--yes",
+          "alias": "-y",
+          "type": "boolean",
+          "default": false,
+          "description": "Clear workspaces and delete registrations without a confirmation prompt"
+        }
+      ],
+      "examples": [
+        "hydra cleanup --dry-run",
+        "hydra cleanup --work --yes",
+        "hydra cleanup --registrations --dry-run",
+        "hydra cleanup --registrations --yes --json"
+      ],
+      "commands": []
+    },
+    {
+      "name": "profile",
+      "path": "hydra profile",
+      "description": "List the profiles, show one, make one the default or remove one",
+      "tier": "advanced",
+      "json": true,
+      "prompts": false,
+      "passthrough": false,
+      "positionals": [
+        {
+          "name": "name",
+          "required": false,
+          "variadic": false,
+          "description": "Profile to show, make the default or remove"
+        }
+      ],
+      "options": [
+        {
+          "name": "default",
+          "flag": "--default",
+          "type": "boolean",
+          "default": false,
+          "description": "Make the named profile the default"
+        },
+        {
+          "name": "remove",
+          "flag": "--remove",
+          "type": "boolean",
+          "default": false,
+          "description": "Delete the named profile and its runners"
+        },
+        {
+          "name": "yes",
+          "flag": "--yes",
+          "alias": "-y",
+          "type": "boolean",
+          "default": false,
+          "description": "With --remove, go ahead without a prompt"
+        }
+      ],
+      "examples": [
+        "hydra profile",
+        "hydra profile org --json",
+        "hydra profile org --default",
+        "hydra profile org --remove"
+      ],
+      "commands": []
+    },
+    {
+      "name": "service",
+      "path": "hydra service",
+      "description": "Show whether the supervisor service is installed and runs, and which wanted runners are down",
+      "tier": "advanced",
+      "json": true,
+      "prompts": false,
+      "passthrough": false,
+      "positionals": [],
+      "options": [],
+      "examples": [
+        "hydra service",
+        "hydra service --json",
+        "hydra service install --dry-run"
+      ],
+      "commands": [
+        {
+          "name": "install",
+          "path": "hydra service install",
+          "description": "Install the supervisor as a service of your own account, so runners come back after a reboot",
+          "tier": "advanced",
+          "json": true,
+          "prompts": false,
+          "passthrough": false,
+          "positionals": [],
+          "options": [
+            {
+              "name": "dryRun",
+              "flag": "--dry-run",
+              "alias": "-n",
+              "type": "boolean",
+              "default": false,
+              "description": "List what would change, change nothing"
+            },
+            {
+              "name": "yes",
+              "flag": "--yes",
+              "alias": "-y",
+              "type": "boolean",
+              "default": false,
+              "description": "Go ahead without a confirmation prompt"
+            },
+            {
+              "name": "daemon",
+              "flag": "--daemon",
+              "type": "boolean",
+              "default": false,
+              "description": "With --dry-run, print a macOS LaunchDaemon that starts at boot, for you to install as root"
+            }
+          ],
+          "examples": [
+            "hydra service install --dry-run",
+            "hydra service install --yes",
+            "hydra service install --dry-run --daemon > org.r5nlabs.hydra.plist"
+          ],
+          "commands": []
+        },
+        {
+          "name": "uninstall",
+          "path": "hydra service uninstall",
+          "description": "Remove the supervisor service; runners that are running keep running",
+          "tier": "advanced",
+          "json": true,
+          "prompts": false,
+          "passthrough": false,
+          "positionals": [],
+          "options": [
+            {
+              "name": "dryRun",
+              "flag": "--dry-run",
+              "alias": "-n",
+              "type": "boolean",
+              "default": false,
+              "description": "List what would change, change nothing"
+            },
+            {
+              "name": "yes",
+              "flag": "--yes",
+              "alias": "-y",
+              "type": "boolean",
+              "default": false,
+              "description": "Go ahead without a confirmation prompt"
+            }
+          ],
+          "examples": [
+            "hydra service uninstall --yes"
+          ],
+          "commands": []
+        }
+      ]
+    },
+    {
+      "name": "alerts",
+      "path": "hydra alerts",
+      "description": "Show where Hydra sends alerts, set a sink, or send a test alert",
+      "tier": "advanced",
+      "json": true,
+      "prompts": false,
+      "passthrough": false,
+      "positionals": [
+        {
+          "name": "sink",
+          "required": false,
+          "variadic": false,
+          "description": "Sink to set: discord or command"
+        }
+      ],
+      "options": [
+        {
+          "name": "argv",
+          "flag": "--argv",
+          "type": "string",
+          "description": "The command sink's program and arguments, as a JSON array"
+        },
+        {
+          "name": "botTokenFile",
+          "flag": "--bot-token-file",
+          "type": "string",
+          "description": "Absolute path of a 0600 file holding a Discord bot token"
+        },
+        {
+          "name": "channelId",
+          "flag": "--channel-id",
+          "type": "string",
+          "description": "The Discord channel the bot posts to"
+        },
+        {
+          "name": "sink",
+          "flag": "--sink",
+          "type": "string",
+          "description": "With --test, test only this sink: discord or command"
+        },
+        {
+          "name": "test",
+          "flag": "--test",
+          "type": "boolean",
+          "default": false,
+          "description": "Send a test alert to each sink and print what it answered"
+        },
+        {
+          "name": "webhookFile",
+          "flag": "--webhook-file",
+          "type": "string",
+          "description": "Absolute path of a 0600 file holding a Discord webhook URL"
+        }
+      ],
+      "examples": [
+        "hydra alerts",
+        "hydra alerts discord --webhook-file ~/.hydra/credentials/discord-webhook",
+        "hydra alerts command --argv '[\"/usr/local/bin/notify\", \"--from\", \"hydra\"]'",
+        "hydra alerts --test --sink discord"
+      ],
+      "commands": []
+    },
+    {
+      "name": "doctor",
+      "path": "hydra doctor",
+      "description": "Check the home, credentials and alert sinks, and each runner's DNS and job hooks; exits 1 when a check fails",
+      "tier": "advanced",
+      "json": true,
+      "prompts": false,
+      "passthrough": false,
+      "positionals": [],
+      "options": [],
+      "examples": [
+        "hydra doctor",
+        "hydra doctor --json"
+      ],
+      "commands": []
+    },
+    {
+      "name": "supervise",
+      "path": "hydra supervise",
+      "description": "Keep the runners that should be running alive, and watch them on GitHub, until stopped",
+      "tier": "internal",
+      "json": false,
+      "prompts": false,
+      "passthrough": false,
+      "positionals": [],
+      "options": [
+        {
+          "name": "checkInterval",
+          "flag": "--check-interval",
+          "type": "number",
+          "default": 5,
+          "description": "Minutes between checks of what GitHub shows for each runner; 0 turns them off"
+        },
+        {
+          "name": "interval",
+          "flag": "--interval",
+          "type": "number",
+          "default": 15,
+          "description": "Seconds between looks at the runner processes"
+        },
+        {
+          "name": "offlineAfter",
+          "flag": "--offline-after",
+          "type": "number",
+          "default": 10,
+          "description": "Minutes a running runner may show offline on GitHub before it is restarted"
+        },
+        {
+          "name": "once",
+          "flag": "--once",
+          "type": "boolean",
+          "default": false,
+          "description": "Look once, act, and exit"
+        },
+        {
+          "name": "reconcileInterval",
+          "flag": "--reconcile-interval",
+          "type": "number",
+          "default": 60,
+          "description": "Minutes between deletions of stale registrations; 0 turns them off"
+        }
+      ],
+      "examples": [
+        "hydra supervise",
+        "hydra supervise --interval 30 --reconcile-interval 0",
+        "hydra supervise --once"
+      ],
+      "commands": []
+    }
+  ],
+  "retired": [
+    {
+      "path": "hydra create",
+      "replacement": "hydra start --create"
+    },
+    {
+      "path": "hydra reconcile",
+      "replacement": "hydra cleanup --registrations"
+    },
+    {
+      "path": "hydra service status",
+      "replacement": "hydra service"
+    },
+    {
+      "path": "hydra service print",
+      "replacement": "hydra service install --dry-run"
+    },
+    {
+      "path": "hydra profile list",
+      "replacement": "hydra profile"
+    },
+    {
+      "path": "hydra profile default",
+      "replacement": "hydra profile <name> --default"
+    },
+    {
+      "path": "hydra profile remove",
+      "replacement": "hydra profile <name> --remove"
+    },
+    {
+      "path": "hydra alerts set",
+      "replacement": "hydra alerts <discord|command>"
+    },
+    {
+      "path": "hydra alerts test",
+      "replacement": "hydra alerts --test"
+    }
+  ]
+}
+
+$ hydra help --json
+exit 0
+out:
+{
+  "name": "HYDRA",
+  "bin": "hydra",
+  "version": "<version>",
+  "description": "Run a fleet of self-hosted CI runners on this machine. --home <absolute path> (or HYDRA_HOME) selects the state directory, ~/.hydra by default.",
+  "suggestions": [
+    {
+      "command": "hydra start --create",
+      "reason": "profile main has 0 of 1 runners"
+    }
+  ],
+  "exitCodes": {
+    "0": "success",
+    "1": "failure",
+    "2": "usage error"
+  },
+  "options": [
+    {
+      "name": "help",
+      "flag": "--help",
+      "alias": "-h",
+      "type": "boolean",
+      "description": "Show help"
+    },
+    {
+      "name": "interactive",
+      "flag": "--interactive",
+      "alias": "-i",
+      "type": "boolean",
+      "description": "Open interactive mode"
+    },
+    {
+      "name": "version",
+      "flag": "--version",
+      "alias": "-v",
+      "type": "boolean",
+      "description": "Show version"
+    },
+    {
+      "name": "json",
+      "flag": "--json",
+      "alias": "-j",
+      "type": "boolean",
+      "description": "Write one JSON document to stdout"
+    }
+  ],
+  "commands": [
+    {
+      "name": "init",
+      "path": "hydra init",
+      "description": "Set up a runner profile",
+      "tier": "primary",
+      "json": true,
+      "prompts": true,
+      "passthrough": false,
+      "positionals": [
+        {
+          "name": "url",
+          "required": false,
+          "variadic": false,
+          "description": "GitHub repository or organisation URL"
+        }
+      ],
+      "options": [
+        {
+          "name": "force",
+          "flag": "--force",
+          "alias": "-f",
+          "type": "boolean",
+          "default": false,
+          "description": "Overwrite an existing profile"
+        },
+        {
+          "name": "labels",
+          "flag": "--labels",
+          "alias": "-l",
+          "type": "string",
+          "description": "Set comma-separated runner labels"
+        },
+        {
+          "name": "name",
+          "flag": "--name",
+          "alias": "-n",
+          "type": "string",
+          "displayDefault": "runner",
+          "description": "Set the runner name prefix"
+        },
+        {
+          "name": "profile",
+          "flag": "--profile",
+          "alias": "-p",
+          "type": "string",
+          "displayDefault": "main",
+          "description": "Set the profile name"
+        },
+        {
+          "name": "runners",
+          "flag": "--runners",
+          "alias": "-c",
+          "type": "number",
+          "displayDefault": "1",
+          "description": "Set the runner count"
+        }
+      ],
+      "examples": [
+        "hydra init https://github.com/owner/repo -c 2",
+        "hydra init https://github.com/org --profile org"
+      ],
+      "commands": []
+    },
+    {
+      "name": "start",
+      "path": "hydra start",
+      "description": "Start runners in the background; --create registers the profile's runners first. Exits 1 when any runner could not start",
+      "tier": "primary",
+      "json": true,
+      "prompts": false,
+      "passthrough": false,
+      "positionals": [
+        {
+          "name": "profile",
+          "required": false,
+          "variadic": false,
+          "description": "Profile to use"
+        },
+        {
+          "name": "ids",
+          "required": false,
+          "variadic": true,
+          "description": "Runner IDs (all by default)"
+        }
+      ],
+      "options": [
+        {
+          "name": "concurrency",
+          "flag": "--concurrency",
+          "type": "number",
+          "default": 8,
+          "description": "Runners to handle at the same time"
+        },
+        {
+          "name": "count",
+          "flag": "--count",
+          "type": "number",
+          "displayDefault": "numberOfMachines",
+          "description": "With --create, register up to this many runners"
+        },
+        {
+          "name": "create",
+          "flag": "--create",
+          "type": "boolean",
+          "default": false,
+          "description": "Download and register runners up to the profile's count, then start them all"
+        },
+        {
+          "name": "timeout",
+          "flag": "--timeout",
+          "type": "number",
+          "default": 120,
+          "description": "Seconds --wait allows for every runner to show online on GitHub"
+        },
+        {
+          "name": "wait",
+          "flag": "--wait",
+          "alias": "-w",
+          "type": "boolean",
+          "default": false,
+          "description": "Wait until GitHub shows every runner online"
+        }
+      ],
+      "examples": [
+        "hydra start",
+        "hydra start --create",
+        "hydra start main --create --count 32 --concurrency 8",
+        "hydra start main runner-1",
+        "hydra start --wait --timeout 180"
+      ],
+      "commands": []
+    },
+    {
+      "name": "stop",
+      "path": "hydra stop",
+      "description": "Stop runners at once, without waiting for a running job, and wait for their processes to exit",
+      "tier": "primary",
+      "json": true,
+      "prompts": false,
+      "passthrough": false,
+      "positionals": [
+        {
+          "name": "profile",
+          "required": false,
+          "variadic": false,
+          "description": "Profile to use"
+        },
+        {
+          "name": "ids",
+          "required": false,
+          "variadic": true,
+          "description": "Runner IDs (all by default)"
+        }
+      ],
+      "options": [
+        {
+          "name": "concurrency",
+          "flag": "--concurrency",
+          "type": "number",
+          "default": 8,
+          "description": "Runners to handle at the same time"
+        }
+      ],
+      "examples": [
+        "hydra stop",
+        "hydra stop default runner-1"
+      ],
+      "commands": []
+    },
+    {
+      "name": "status",
+      "path": "hydra status",
+      "description": "Show status across profiles",
+      "tier": "primary",
+      "json": true,
+      "prompts": false,
+      "passthrough": false,
+      "positionals": [],
+      "options": [
+        {
+          "name": "github",
+          "flag": "--github",
+          "alias": "-g",
+          "type": "boolean",
+          "default": false,
+          "description": "Compare with the runners registered on GitHub"
+        }
+      ],
+      "examples": [
+        "hydra status",
+        "hydra status --github --json"
+      ],
+      "commands": []
+    },
+    {
+      "name": "logs",
+      "path": "hydra logs",
+      "description": "Show recent runner logs",
+      "tier": "primary",
+      "json": true,
+      "prompts": false,
+      "passthrough": false,
+      "positionals": [
+        {
+          "name": "id",
+          "required": false,
+          "variadic": false,
+          "description": "Runner ID"
+        }
+      ],
+      "options": [
+        {
+          "name": "lines",
+          "flag": "--lines",
+          "alias": "-n",
+          "type": "number",
+          "default": 100,
+          "description": "Number of lines to show"
+        },
+        {
+          "name": "list",
+          "flag": "--list",
+          "alias": "-l",
+          "type": "boolean",
+          "default": false,
+          "description": "List log files instead of showing one"
+        },
+        {
+          "name": "runner",
+          "flag": "--runner",
+          "alias": "-r",
+          "type": "boolean",
+          "default": false,
+          "description": "Show the runner log instead of a job log"
+        }
+      ],
+      "examples": [
+        "hydra logs runner-1",
+        "hydra logs runner-1 --list",
+        "hydra logs runner-1 --runner -n 50"
+      ],
+      "commands": []
+    },
+    {
+      "name": "update",
+      "path": "hydra update",
+      "description": "Update runner binaries and job hooks; restarts idle running runners, skips busy ones",
+      "tier": "advanced",
+      "json": true,
+      "prompts": false,
+      "passthrough": false,
+      "positionals": [],
+      "options": [
+        {
+          "name": "batch",
+          "flag": "--batch",
+          "type": "number",
+          "default": 1,
+          "description": "Idle running runners to restart at the same time; the rest keep taking jobs"
+        },
+        {
+          "name": "timeout",
+          "flag": "--timeout",
+          "type": "number",
+          "default": 120,
+          "description": "Seconds --wait allows for a restarted batch to show online on GitHub"
+        },
+        {
+          "name": "wait",
+          "flag": "--wait",
+          "alias": "-w",
+          "type": "boolean",
+          "default": false,
+          "description": "After each batch wait until GitHub shows it online; stop the rollout if it does not"
+        }
+      ],
+      "examples": [
+        "hydra update",
+        "hydra update --batch 4 --wait",
+        "hydra update --json"
+      ],
+      "commands": []
+    },
+    {
+      "name": "remove",
+      "path": "hydra remove",
+      "description": "Stop, deregister and delete runners; removing every runner of a profile needs --yes or a prompt",
+      "tier": "advanced",
+      "json": true,
+      "prompts": false,
+      "passthrough": false,
+      "positionals": [
+        {
+          "name": "profile",
+          "required": false,
+          "variadic": false,
+          "description": "Profile to use"
+        },
+        {
+          "name": "ids",
+          "required": false,
+          "variadic": true,
+          "description": "Runner IDs (all by default)"
+        }
+      ],
+      "options": [
+        {
+          "name": "dryRun",
+          "flag": "--dry-run",
+          "alias": "-n",
+          "type": "boolean",
+          "default": false,
+          "description": "List what would change, change nothing"
+        },
+        {
+          "name": "yes",
+          "flag": "--yes",
+          "alias": "-y",
+          "type": "boolean",
+          "default": false,
+          "description": "Go ahead without a confirmation prompt"
+        }
+      ],
+      "examples": [
+        "hydra remove default runner-2",
+        "hydra remove default --dry-run",
+        "hydra remove default --yes"
+      ],
+      "commands": []
+    },
+    {
+      "name": "cleanup",
+      "path": "hydra cleanup",
+      "description": "Remove logs, workspaces and old runner versions; --registrations deletes stale GitHub registrations",
+      "tier": "advanced",
+      "json": true,
+      "prompts": false,
+      "passthrough": false,
+      "positionals": [],
+      "options": [
+        {
+          "name": "days",
+          "flag": "--days",
+          "alias": "-d",
+          "type": "number",
+          "default": 0,
+          "displayDefault": "config or 7 days",
+          "description": "Override log retention"
+        },
+        {
+          "name": "dryRun",
+          "flag": "--dry-run",
+          "alias": "-n",
+          "type": "boolean",
+          "default": false,
+          "description": "Preview cleanup without deleting"
+        },
+        {
+          "name": "logs",
+          "flag": "--logs",
+          "alias": "-l",
+          "type": "boolean",
+          "default": false,
+          "description": "Remove old diagnostic logs"
+        },
+        {
+          "name": "registrations",
+          "flag": "--registrations",
+          "alias": "-r",
+          "type": "boolean",
+          "default": false,
+          "description": "Delete GitHub registrations of runners this home records but no longer has"
+        },
+        {
+          "name": "shared",
+          "flag": "--shared",
+          "alias": "-s",
+          "type": "boolean",
+          "default": false,
+          "description": "Remove unused runner versions"
+        },
+        {
+          "name": "work",
+          "flag": "--work",
+          "alias": "-w",
+          "type": "boolean",
+          "default": false,
+          "description": "Clear stopped runners' workspaces"
+        },
+        {
+          "name": "yes",
+          "flag": "--yes",
+          "alias": "-y",
+          "type": "boolean",
+          "default": false,
+          "description": "Clear workspaces and delete registrations without a confirmation prompt"
+        }
+      ],
+      "examples": [
+        "hydra cleanup --dry-run",
+        "hydra cleanup --work --yes",
+        "hydra cleanup --registrations --dry-run",
+        "hydra cleanup --registrations --yes --json"
+      ],
+      "commands": []
+    },
+    {
+      "name": "profile",
+      "path": "hydra profile",
+      "description": "List the profiles, show one, make one the default or remove one",
+      "tier": "advanced",
+      "json": true,
+      "prompts": false,
+      "passthrough": false,
+      "positionals": [
+        {
+          "name": "name",
+          "required": false,
+          "variadic": false,
+          "description": "Profile to show, make the default or remove"
+        }
+      ],
+      "options": [
+        {
+          "name": "default",
+          "flag": "--default",
+          "type": "boolean",
+          "default": false,
+          "description": "Make the named profile the default"
+        },
+        {
+          "name": "remove",
+          "flag": "--remove",
+          "type": "boolean",
+          "default": false,
+          "description": "Delete the named profile and its runners"
+        },
+        {
+          "name": "yes",
+          "flag": "--yes",
+          "alias": "-y",
+          "type": "boolean",
+          "default": false,
+          "description": "With --remove, go ahead without a prompt"
+        }
+      ],
+      "examples": [
+        "hydra profile",
+        "hydra profile org --json",
+        "hydra profile org --default",
+        "hydra profile org --remove"
+      ],
+      "commands": []
+    },
+    {
+      "name": "service",
+      "path": "hydra service",
+      "description": "Show whether the supervisor service is installed and runs, and which wanted runners are down",
+      "tier": "advanced",
+      "json": true,
+      "prompts": false,
+      "passthrough": false,
+      "positionals": [],
+      "options": [],
+      "examples": [
+        "hydra service",
+        "hydra service --json",
+        "hydra service install --dry-run"
+      ],
+      "commands": [
+        {
+          "name": "install",
+          "path": "hydra service install",
+          "description": "Install the supervisor as a service of your own account, so runners come back after a reboot",
+          "tier": "advanced",
+          "json": true,
+          "prompts": false,
+          "passthrough": false,
+          "positionals": [],
+          "options": [
+            {
+              "name": "dryRun",
+              "flag": "--dry-run",
+              "alias": "-n",
+              "type": "boolean",
+              "default": false,
+              "description": "List what would change, change nothing"
+            },
+            {
+              "name": "yes",
+              "flag": "--yes",
+              "alias": "-y",
+              "type": "boolean",
+              "default": false,
+              "description": "Go ahead without a confirmation prompt"
+            },
+            {
+              "name": "daemon",
+              "flag": "--daemon",
+              "type": "boolean",
+              "default": false,
+              "description": "With --dry-run, print a macOS LaunchDaemon that starts at boot, for you to install as root"
+            }
+          ],
+          "examples": [
+            "hydra service install --dry-run",
+            "hydra service install --yes",
+            "hydra service install --dry-run --daemon > org.r5nlabs.hydra.plist"
+          ],
+          "commands": []
+        },
+        {
+          "name": "uninstall",
+          "path": "hydra service uninstall",
+          "description": "Remove the supervisor service; runners that are running keep running",
+          "tier": "advanced",
+          "json": true,
+          "prompts": false,
+          "passthrough": false,
+          "positionals": [],
+          "options": [
+            {
+              "name": "dryRun",
+              "flag": "--dry-run",
+              "alias": "-n",
+              "type": "boolean",
+              "default": false,
+              "description": "List what would change, change nothing"
+            },
+            {
+              "name": "yes",
+              "flag": "--yes",
+              "alias": "-y",
+              "type": "boolean",
+              "default": false,
+              "description": "Go ahead without a confirmation prompt"
+            }
+          ],
+          "examples": [
+            "hydra service uninstall --yes"
+          ],
+          "commands": []
+        }
+      ]
+    },
+    {
+      "name": "alerts",
+      "path": "hydra alerts",
+      "description": "Show where Hydra sends alerts, set a sink, or send a test alert",
+      "tier": "advanced",
+      "json": true,
+      "prompts": false,
+      "passthrough": false,
+      "positionals": [
+        {
+          "name": "sink",
+          "required": false,
+          "variadic": false,
+          "description": "Sink to set: discord or command"
+        }
+      ],
+      "options": [
+        {
+          "name": "argv",
+          "flag": "--argv",
+          "type": "string",
+          "description": "The command sink's program and arguments, as a JSON array"
+        },
+        {
+          "name": "botTokenFile",
+          "flag": "--bot-token-file",
+          "type": "string",
+          "description": "Absolute path of a 0600 file holding a Discord bot token"
+        },
+        {
+          "name": "channelId",
+          "flag": "--channel-id",
+          "type": "string",
+          "description": "The Discord channel the bot posts to"
+        },
+        {
+          "name": "sink",
+          "flag": "--sink",
+          "type": "string",
+          "description": "With --test, test only this sink: discord or command"
+        },
+        {
+          "name": "test",
+          "flag": "--test",
+          "type": "boolean",
+          "default": false,
+          "description": "Send a test alert to each sink and print what it answered"
+        },
+        {
+          "name": "webhookFile",
+          "flag": "--webhook-file",
+          "type": "string",
+          "description": "Absolute path of a 0600 file holding a Discord webhook URL"
+        }
+      ],
+      "examples": [
+        "hydra alerts",
+        "hydra alerts discord --webhook-file ~/.hydra/credentials/discord-webhook",
+        "hydra alerts command --argv '[\"/usr/local/bin/notify\", \"--from\", \"hydra\"]'",
+        "hydra alerts --test --sink discord"
+      ],
+      "commands": []
+    },
+    {
+      "name": "doctor",
+      "path": "hydra doctor",
+      "description": "Check the home, credentials and alert sinks, and each runner's DNS and job hooks; exits 1 when a check fails",
+      "tier": "advanced",
+      "json": true,
+      "prompts": false,
+      "passthrough": false,
+      "positionals": [],
+      "options": [],
+      "examples": [
+        "hydra doctor",
+        "hydra doctor --json"
+      ],
+      "commands": []
+    },
+    {
+      "name": "supervise",
+      "path": "hydra supervise",
+      "description": "Keep the runners that should be running alive, and watch them on GitHub, until stopped",
+      "tier": "internal",
+      "json": false,
+      "prompts": false,
+      "passthrough": false,
+      "positionals": [],
+      "options": [
+        {
+          "name": "checkInterval",
+          "flag": "--check-interval",
+          "type": "number",
+          "default": 5,
+          "description": "Minutes between checks of what GitHub shows for each runner; 0 turns them off"
+        },
+        {
+          "name": "interval",
+          "flag": "--interval",
+          "type": "number",
+          "default": 15,
+          "description": "Seconds between looks at the runner processes"
+        },
+        {
+          "name": "offlineAfter",
+          "flag": "--offline-after",
+          "type": "number",
+          "default": 10,
+          "description": "Minutes a running runner may show offline on GitHub before it is restarted"
+        },
+        {
+          "name": "once",
+          "flag": "--once",
+          "type": "boolean",
+          "default": false,
+          "description": "Look once, act, and exit"
+        },
+        {
+          "name": "reconcileInterval",
+          "flag": "--reconcile-interval",
+          "type": "number",
+          "default": 60,
+          "description": "Minutes between deletions of stale registrations; 0 turns them off"
+        }
+      ],
+      "examples": [
+        "hydra supervise",
+        "hydra supervise --interval 30 --reconcile-interval 0",
+        "hydra supervise --once"
+      ],
+      "commands": []
+    }
+  ],
+  "retired": [
+    {
+      "path": "hydra create",
+      "replacement": "hydra start --create"
+    },
+    {
+      "path": "hydra reconcile",
+      "replacement": "hydra cleanup --registrations"
+    },
+    {
+      "path": "hydra service status",
+      "replacement": "hydra service"
+    },
+    {
+      "path": "hydra service print",
+      "replacement": "hydra service install --dry-run"
+    },
+    {
+      "path": "hydra profile list",
+      "replacement": "hydra profile"
+    },
+    {
+      "path": "hydra profile default",
+      "replacement": "hydra profile <name> --default"
+    },
+    {
+      "path": "hydra profile remove",
+      "replacement": "hydra profile <name> --remove"
+    },
+    {
+      "path": "hydra alerts set",
+      "replacement": "hydra alerts <discord|command>"
+    },
+    {
+      "path": "hydra alerts test",
+      "replacement": "hydra alerts --test"
+    }
+  ]
+}
+
+$ hydra help --all --json
+exit 0
+out:
+{
+  "name": "HYDRA",
+  "bin": "hydra",
+  "version": "<version>",
+  "description": "Run a fleet of self-hosted CI runners on this machine. --home <absolute path> (or HYDRA_HOME) selects the state directory, ~/.hydra by default.",
+  "suggestions": [
+    {
+      "command": "hydra start --create",
+      "reason": "profile main has 0 of 1 runners"
+    }
+  ],
+  "exitCodes": {
+    "0": "success",
+    "1": "failure",
+    "2": "usage error"
+  },
+  "options": [
+    {
+      "name": "help",
+      "flag": "--help",
+      "alias": "-h",
+      "type": "boolean",
+      "description": "Show help"
+    },
+    {
+      "name": "interactive",
+      "flag": "--interactive",
+      "alias": "-i",
+      "type": "boolean",
+      "description": "Open interactive mode"
+    },
+    {
+      "name": "version",
+      "flag": "--version",
+      "alias": "-v",
+      "type": "boolean",
+      "description": "Show version"
+    },
+    {
+      "name": "json",
+      "flag": "--json",
+      "alias": "-j",
+      "type": "boolean",
+      "description": "Write one JSON document to stdout"
+    }
+  ],
+  "commands": [
+    {
+      "name": "init",
+      "path": "hydra init",
+      "description": "Set up a runner profile",
+      "tier": "primary",
+      "json": true,
+      "prompts": true,
+      "passthrough": false,
+      "positionals": [
+        {
+          "name": "url",
+          "required": false,
+          "variadic": false,
+          "description": "GitHub repository or organisation URL"
+        }
+      ],
+      "options": [
+        {
+          "name": "force",
+          "flag": "--force",
+          "alias": "-f",
+          "type": "boolean",
+          "default": false,
+          "description": "Overwrite an existing profile"
+        },
+        {
+          "name": "labels",
+          "flag": "--labels",
+          "alias": "-l",
+          "type": "string",
+          "description": "Set comma-separated runner labels"
+        },
+        {
+          "name": "name",
+          "flag": "--name",
+          "alias": "-n",
+          "type": "string",
+          "displayDefault": "runner",
+          "description": "Set the runner name prefix"
+        },
+        {
+          "name": "profile",
+          "flag": "--profile",
+          "alias": "-p",
+          "type": "string",
+          "displayDefault": "main",
+          "description": "Set the profile name"
+        },
+        {
+          "name": "runners",
+          "flag": "--runners",
+          "alias": "-c",
+          "type": "number",
+          "displayDefault": "1",
+          "description": "Set the runner count"
+        }
+      ],
+      "examples": [
+        "hydra init https://github.com/owner/repo -c 2",
+        "hydra init https://github.com/org --profile org"
+      ],
+      "commands": []
+    },
+    {
+      "name": "start",
+      "path": "hydra start",
+      "description": "Start runners in the background; --create registers the profile's runners first. Exits 1 when any runner could not start",
+      "tier": "primary",
+      "json": true,
+      "prompts": false,
+      "passthrough": false,
+      "positionals": [
+        {
+          "name": "profile",
+          "required": false,
+          "variadic": false,
+          "description": "Profile to use"
+        },
+        {
+          "name": "ids",
+          "required": false,
+          "variadic": true,
+          "description": "Runner IDs (all by default)"
+        }
+      ],
+      "options": [
+        {
+          "name": "concurrency",
+          "flag": "--concurrency",
+          "type": "number",
+          "default": 8,
+          "description": "Runners to handle at the same time"
+        },
+        {
+          "name": "count",
+          "flag": "--count",
+          "type": "number",
+          "displayDefault": "numberOfMachines",
+          "description": "With --create, register up to this many runners"
+        },
+        {
+          "name": "create",
+          "flag": "--create",
+          "type": "boolean",
+          "default": false,
+          "description": "Download and register runners up to the profile's count, then start them all"
+        },
+        {
+          "name": "timeout",
+          "flag": "--timeout",
+          "type": "number",
+          "default": 120,
+          "description": "Seconds --wait allows for every runner to show online on GitHub"
+        },
+        {
+          "name": "wait",
+          "flag": "--wait",
+          "alias": "-w",
+          "type": "boolean",
+          "default": false,
+          "description": "Wait until GitHub shows every runner online"
+        }
+      ],
+      "examples": [
+        "hydra start",
+        "hydra start --create",
+        "hydra start main --create --count 32 --concurrency 8",
+        "hydra start main runner-1",
+        "hydra start --wait --timeout 180"
+      ],
+      "commands": []
+    },
+    {
+      "name": "stop",
+      "path": "hydra stop",
+      "description": "Stop runners at once, without waiting for a running job, and wait for their processes to exit",
+      "tier": "primary",
+      "json": true,
+      "prompts": false,
+      "passthrough": false,
+      "positionals": [
+        {
+          "name": "profile",
+          "required": false,
+          "variadic": false,
+          "description": "Profile to use"
+        },
+        {
+          "name": "ids",
+          "required": false,
+          "variadic": true,
+          "description": "Runner IDs (all by default)"
+        }
+      ],
+      "options": [
+        {
+          "name": "concurrency",
+          "flag": "--concurrency",
+          "type": "number",
+          "default": 8,
+          "description": "Runners to handle at the same time"
+        }
+      ],
+      "examples": [
+        "hydra stop",
+        "hydra stop default runner-1"
+      ],
+      "commands": []
+    },
+    {
+      "name": "status",
+      "path": "hydra status",
+      "description": "Show status across profiles",
+      "tier": "primary",
+      "json": true,
+      "prompts": false,
+      "passthrough": false,
+      "positionals": [],
+      "options": [
+        {
+          "name": "github",
+          "flag": "--github",
+          "alias": "-g",
+          "type": "boolean",
+          "default": false,
+          "description": "Compare with the runners registered on GitHub"
+        }
+      ],
+      "examples": [
+        "hydra status",
+        "hydra status --github --json"
+      ],
+      "commands": []
+    },
+    {
+      "name": "logs",
+      "path": "hydra logs",
+      "description": "Show recent runner logs",
+      "tier": "primary",
+      "json": true,
+      "prompts": false,
+      "passthrough": false,
+      "positionals": [
+        {
+          "name": "id",
+          "required": false,
+          "variadic": false,
+          "description": "Runner ID"
+        }
+      ],
+      "options": [
+        {
+          "name": "lines",
+          "flag": "--lines",
+          "alias": "-n",
+          "type": "number",
+          "default": 100,
+          "description": "Number of lines to show"
+        },
+        {
+          "name": "list",
+          "flag": "--list",
+          "alias": "-l",
+          "type": "boolean",
+          "default": false,
+          "description": "List log files instead of showing one"
+        },
+        {
+          "name": "runner",
+          "flag": "--runner",
+          "alias": "-r",
+          "type": "boolean",
+          "default": false,
+          "description": "Show the runner log instead of a job log"
+        }
+      ],
+      "examples": [
+        "hydra logs runner-1",
+        "hydra logs runner-1 --list",
+        "hydra logs runner-1 --runner -n 50"
+      ],
+      "commands": []
+    },
+    {
+      "name": "update",
+      "path": "hydra update",
+      "description": "Update runner binaries and job hooks; restarts idle running runners, skips busy ones",
+      "tier": "advanced",
+      "json": true,
+      "prompts": false,
+      "passthrough": false,
+      "positionals": [],
+      "options": [
+        {
+          "name": "batch",
+          "flag": "--batch",
+          "type": "number",
+          "default": 1,
+          "description": "Idle running runners to restart at the same time; the rest keep taking jobs"
+        },
+        {
+          "name": "timeout",
+          "flag": "--timeout",
+          "type": "number",
+          "default": 120,
+          "description": "Seconds --wait allows for a restarted batch to show online on GitHub"
+        },
+        {
+          "name": "wait",
+          "flag": "--wait",
+          "alias": "-w",
+          "type": "boolean",
+          "default": false,
+          "description": "After each batch wait until GitHub shows it online; stop the rollout if it does not"
+        }
+      ],
+      "examples": [
+        "hydra update",
+        "hydra update --batch 4 --wait",
+        "hydra update --json"
+      ],
+      "commands": []
+    },
+    {
+      "name": "remove",
+      "path": "hydra remove",
+      "description": "Stop, deregister and delete runners; removing every runner of a profile needs --yes or a prompt",
+      "tier": "advanced",
+      "json": true,
+      "prompts": false,
+      "passthrough": false,
+      "positionals": [
+        {
+          "name": "profile",
+          "required": false,
+          "variadic": false,
+          "description": "Profile to use"
+        },
+        {
+          "name": "ids",
+          "required": false,
+          "variadic": true,
+          "description": "Runner IDs (all by default)"
+        }
+      ],
+      "options": [
+        {
+          "name": "dryRun",
+          "flag": "--dry-run",
+          "alias": "-n",
+          "type": "boolean",
+          "default": false,
+          "description": "List what would change, change nothing"
+        },
+        {
+          "name": "yes",
+          "flag": "--yes",
+          "alias": "-y",
+          "type": "boolean",
+          "default": false,
+          "description": "Go ahead without a confirmation prompt"
+        }
+      ],
+      "examples": [
+        "hydra remove default runner-2",
+        "hydra remove default --dry-run",
+        "hydra remove default --yes"
+      ],
+      "commands": []
+    },
+    {
+      "name": "cleanup",
+      "path": "hydra cleanup",
+      "description": "Remove logs, workspaces and old runner versions; --registrations deletes stale GitHub registrations",
+      "tier": "advanced",
+      "json": true,
+      "prompts": false,
+      "passthrough": false,
+      "positionals": [],
+      "options": [
+        {
+          "name": "days",
+          "flag": "--days",
+          "alias": "-d",
+          "type": "number",
+          "default": 0,
+          "displayDefault": "config or 7 days",
+          "description": "Override log retention"
+        },
+        {
+          "name": "dryRun",
+          "flag": "--dry-run",
+          "alias": "-n",
+          "type": "boolean",
+          "default": false,
+          "description": "Preview cleanup without deleting"
+        },
+        {
+          "name": "logs",
+          "flag": "--logs",
+          "alias": "-l",
+          "type": "boolean",
+          "default": false,
+          "description": "Remove old diagnostic logs"
+        },
+        {
+          "name": "registrations",
+          "flag": "--registrations",
+          "alias": "-r",
+          "type": "boolean",
+          "default": false,
+          "description": "Delete GitHub registrations of runners this home records but no longer has"
+        },
+        {
+          "name": "shared",
+          "flag": "--shared",
+          "alias": "-s",
+          "type": "boolean",
+          "default": false,
+          "description": "Remove unused runner versions"
+        },
+        {
+          "name": "work",
+          "flag": "--work",
+          "alias": "-w",
+          "type": "boolean",
+          "default": false,
+          "description": "Clear stopped runners' workspaces"
+        },
+        {
+          "name": "yes",
+          "flag": "--yes",
+          "alias": "-y",
+          "type": "boolean",
+          "default": false,
+          "description": "Clear workspaces and delete registrations without a confirmation prompt"
+        }
+      ],
+      "examples": [
+        "hydra cleanup --dry-run",
+        "hydra cleanup --work --yes",
+        "hydra cleanup --registrations --dry-run",
+        "hydra cleanup --registrations --yes --json"
+      ],
+      "commands": []
+    },
+    {
+      "name": "profile",
+      "path": "hydra profile",
+      "description": "List the profiles, show one, make one the default or remove one",
+      "tier": "advanced",
+      "json": true,
+      "prompts": false,
+      "passthrough": false,
+      "positionals": [
+        {
+          "name": "name",
+          "required": false,
+          "variadic": false,
+          "description": "Profile to show, make the default or remove"
+        }
+      ],
+      "options": [
+        {
+          "name": "default",
+          "flag": "--default",
+          "type": "boolean",
+          "default": false,
+          "description": "Make the named profile the default"
+        },
+        {
+          "name": "remove",
+          "flag": "--remove",
+          "type": "boolean",
+          "default": false,
+          "description": "Delete the named profile and its runners"
+        },
+        {
+          "name": "yes",
+          "flag": "--yes",
+          "alias": "-y",
+          "type": "boolean",
+          "default": false,
+          "description": "With --remove, go ahead without a prompt"
+        }
+      ],
+      "examples": [
+        "hydra profile",
+        "hydra profile org --json",
+        "hydra profile org --default",
+        "hydra profile org --remove"
+      ],
+      "commands": []
+    },
+    {
+      "name": "service",
+      "path": "hydra service",
+      "description": "Show whether the supervisor service is installed and runs, and which wanted runners are down",
+      "tier": "advanced",
+      "json": true,
+      "prompts": false,
+      "passthrough": false,
+      "positionals": [],
+      "options": [],
+      "examples": [
+        "hydra service",
+        "hydra service --json",
+        "hydra service install --dry-run"
+      ],
+      "commands": [
+        {
+          "name": "install",
+          "path": "hydra service install",
+          "description": "Install the supervisor as a service of your own account, so runners come back after a reboot",
+          "tier": "advanced",
+          "json": true,
+          "prompts": false,
+          "passthrough": false,
+          "positionals": [],
+          "options": [
+            {
+              "name": "dryRun",
+              "flag": "--dry-run",
+              "alias": "-n",
+              "type": "boolean",
+              "default": false,
+              "description": "List what would change, change nothing"
+            },
+            {
+              "name": "yes",
+              "flag": "--yes",
+              "alias": "-y",
+              "type": "boolean",
+              "default": false,
+              "description": "Go ahead without a confirmation prompt"
+            },
+            {
+              "name": "daemon",
+              "flag": "--daemon",
+              "type": "boolean",
+              "default": false,
+              "description": "With --dry-run, print a macOS LaunchDaemon that starts at boot, for you to install as root"
+            }
+          ],
+          "examples": [
+            "hydra service install --dry-run",
+            "hydra service install --yes",
+            "hydra service install --dry-run --daemon > org.r5nlabs.hydra.plist"
+          ],
+          "commands": []
+        },
+        {
+          "name": "uninstall",
+          "path": "hydra service uninstall",
+          "description": "Remove the supervisor service; runners that are running keep running",
+          "tier": "advanced",
+          "json": true,
+          "prompts": false,
+          "passthrough": false,
+          "positionals": [],
+          "options": [
+            {
+              "name": "dryRun",
+              "flag": "--dry-run",
+              "alias": "-n",
+              "type": "boolean",
+              "default": false,
+              "description": "List what would change, change nothing"
+            },
+            {
+              "name": "yes",
+              "flag": "--yes",
+              "alias": "-y",
+              "type": "boolean",
+              "default": false,
+              "description": "Go ahead without a confirmation prompt"
+            }
+          ],
+          "examples": [
+            "hydra service uninstall --yes"
+          ],
+          "commands": []
+        }
+      ]
+    },
+    {
+      "name": "alerts",
+      "path": "hydra alerts",
+      "description": "Show where Hydra sends alerts, set a sink, or send a test alert",
+      "tier": "advanced",
+      "json": true,
+      "prompts": false,
+      "passthrough": false,
+      "positionals": [
+        {
+          "name": "sink",
+          "required": false,
+          "variadic": false,
+          "description": "Sink to set: discord or command"
+        }
+      ],
+      "options": [
+        {
+          "name": "argv",
+          "flag": "--argv",
+          "type": "string",
+          "description": "The command sink's program and arguments, as a JSON array"
+        },
+        {
+          "name": "botTokenFile",
+          "flag": "--bot-token-file",
+          "type": "string",
+          "description": "Absolute path of a 0600 file holding a Discord bot token"
+        },
+        {
+          "name": "channelId",
+          "flag": "--channel-id",
+          "type": "string",
+          "description": "The Discord channel the bot posts to"
+        },
+        {
+          "name": "sink",
+          "flag": "--sink",
+          "type": "string",
+          "description": "With --test, test only this sink: discord or command"
+        },
+        {
+          "name": "test",
+          "flag": "--test",
+          "type": "boolean",
+          "default": false,
+          "description": "Send a test alert to each sink and print what it answered"
+        },
+        {
+          "name": "webhookFile",
+          "flag": "--webhook-file",
+          "type": "string",
+          "description": "Absolute path of a 0600 file holding a Discord webhook URL"
+        }
+      ],
+      "examples": [
+        "hydra alerts",
+        "hydra alerts discord --webhook-file ~/.hydra/credentials/discord-webhook",
+        "hydra alerts command --argv '[\"/usr/local/bin/notify\", \"--from\", \"hydra\"]'",
+        "hydra alerts --test --sink discord"
+      ],
+      "commands": []
+    },
+    {
+      "name": "doctor",
+      "path": "hydra doctor",
+      "description": "Check the home, credentials and alert sinks, and each runner's DNS and job hooks; exits 1 when a check fails",
+      "tier": "advanced",
+      "json": true,
+      "prompts": false,
+      "passthrough": false,
+      "positionals": [],
+      "options": [],
+      "examples": [
+        "hydra doctor",
+        "hydra doctor --json"
+      ],
+      "commands": []
+    },
+    {
+      "name": "supervise",
+      "path": "hydra supervise",
+      "description": "Keep the runners that should be running alive, and watch them on GitHub, until stopped",
+      "tier": "internal",
+      "json": false,
+      "prompts": false,
+      "passthrough": false,
+      "positionals": [],
+      "options": [
+        {
+          "name": "checkInterval",
+          "flag": "--check-interval",
+          "type": "number",
+          "default": 5,
+          "description": "Minutes between checks of what GitHub shows for each runner; 0 turns them off"
+        },
+        {
+          "name": "interval",
+          "flag": "--interval",
+          "type": "number",
+          "default": 15,
+          "description": "Seconds between looks at the runner processes"
+        },
+        {
+          "name": "offlineAfter",
+          "flag": "--offline-after",
+          "type": "number",
+          "default": 10,
+          "description": "Minutes a running runner may show offline on GitHub before it is restarted"
+        },
+        {
+          "name": "once",
+          "flag": "--once",
+          "type": "boolean",
+          "default": false,
+          "description": "Look once, act, and exit"
+        },
+        {
+          "name": "reconcileInterval",
+          "flag": "--reconcile-interval",
+          "type": "number",
+          "default": 60,
+          "description": "Minutes between deletions of stale registrations; 0 turns them off"
+        }
+      ],
+      "examples": [
+        "hydra supervise",
+        "hydra supervise --interval 30 --reconcile-interval 0",
+        "hydra supervise --once"
+      ],
+      "commands": []
+    }
+  ],
+  "retired": [
+    {
+      "path": "hydra create",
+      "replacement": "hydra start --create"
+    },
+    {
+      "path": "hydra reconcile",
+      "replacement": "hydra cleanup --registrations"
+    },
+    {
+      "path": "hydra service status",
+      "replacement": "hydra service"
+    },
+    {
+      "path": "hydra service print",
+      "replacement": "hydra service install --dry-run"
+    },
+    {
+      "path": "hydra profile list",
+      "replacement": "hydra profile"
+    },
+    {
+      "path": "hydra profile default",
+      "replacement": "hydra profile <name> --default"
+    },
+    {
+      "path": "hydra profile remove",
+      "replacement": "hydra profile <name> --remove"
+    },
+    {
+      "path": "hydra alerts set",
+      "replacement": "hydra alerts <discord|command>"
+    },
+    {
+      "path": "hydra alerts test",
+      "replacement": "hydra alerts --test"
+    }
+  ]
+}
+
+$ hydra --version
+exit 0
+out:
+HYDRA <version>
+
+$ hydra -v
+exit 0
+out:
+HYDRA <version>
+
+$ hydra --version --json
+exit 0
+out:
+{
+  "name": "HYDRA",
+  "bin": "hydra",
+  "version": "<version>"
+}
+
+$ hydra -j
+exit 0
+out:
+{
+  "name": "HYDRA",
+  "bin": "hydra",
+  "version": "<version>",
+  "description": "Run a fleet of self-hosted CI runners on this machine. --home <absolute path> (or HYDRA_HOME) selects the state directory, ~/.hydra by default.",
+  "suggestions": [
+    {
+      "command": "hydra start --create",
+      "reason": "profile main has 0 of 1 runners"
+    }
+  ],
+  "exitCodes": {
+    "0": "success",
+    "1": "failure",
+    "2": "usage error"
+  },
+  "options": [
+    {
+      "name": "help",
+      "flag": "--help",
+      "alias": "-h",
+      "type": "boolean",
+      "description": "Show help"
+    },
+    {
+      "name": "interactive",
+      "flag": "--interactive",
+      "alias": "-i",
+      "type": "boolean",
+      "description": "Open interactive mode"
+    },
+    {
+      "name": "version",
+      "flag": "--version",
+      "alias": "-v",
+      "type": "boolean",
+      "description": "Show version"
+    },
+    {
+      "name": "json",
+      "flag": "--json",
+      "alias": "-j",
+      "type": "boolean",
+      "description": "Write one JSON document to stdout"
+    }
+  ],
+  "commands": [
+    {
+      "name": "init",
+      "path": "hydra init",
+      "description": "Set up a runner profile",
+      "tier": "primary",
+      "json": true,
+      "prompts": true,
+      "passthrough": false,
+      "positionals": [
+        {
+          "name": "url",
+          "required": false,
+          "variadic": false,
+          "description": "GitHub repository or organisation URL"
+        }
+      ],
+      "options": [
+        {
+          "name": "force",
+          "flag": "--force",
+          "alias": "-f",
+          "type": "boolean",
+          "default": false,
+          "description": "Overwrite an existing profile"
+        },
+        {
+          "name": "labels",
+          "flag": "--labels",
+          "alias": "-l",
+          "type": "string",
+          "description": "Set comma-separated runner labels"
+        },
+        {
+          "name": "name",
+          "flag": "--name",
+          "alias": "-n",
+          "type": "string",
+          "displayDefault": "runner",
+          "description": "Set the runner name prefix"
+        },
+        {
+          "name": "profile",
+          "flag": "--profile",
+          "alias": "-p",
+          "type": "string",
+          "displayDefault": "main",
+          "description": "Set the profile name"
+        },
+        {
+          "name": "runners",
+          "flag": "--runners",
+          "alias": "-c",
+          "type": "number",
+          "displayDefault": "1",
+          "description": "Set the runner count"
+        }
+      ],
+      "examples": [
+        "hydra init https://github.com/owner/repo -c 2",
+        "hydra init https://github.com/org --profile org"
+      ],
+      "commands": []
+    },
+    {
+      "name": "start",
+      "path": "hydra start",
+      "description": "Start runners in the background; --create registers the profile's runners first. Exits 1 when any runner could not start",
+      "tier": "primary",
+      "json": true,
+      "prompts": false,
+      "passthrough": false,
+      "positionals": [
+        {
+          "name": "profile",
+          "required": false,
+          "variadic": false,
+          "description": "Profile to use"
+        },
+        {
+          "name": "ids",
+          "required": false,
+          "variadic": true,
+          "description": "Runner IDs (all by default)"
+        }
+      ],
+      "options": [
+        {
+          "name": "concurrency",
+          "flag": "--concurrency",
+          "type": "number",
+          "default": 8,
+          "description": "Runners to handle at the same time"
+        },
+        {
+          "name": "count",
+          "flag": "--count",
+          "type": "number",
+          "displayDefault": "numberOfMachines",
+          "description": "With --create, register up to this many runners"
+        },
+        {
+          "name": "create",
+          "flag": "--create",
+          "type": "boolean",
+          "default": false,
+          "description": "Download and register runners up to the profile's count, then start them all"
+        },
+        {
+          "name": "timeout",
+          "flag": "--timeout",
+          "type": "number",
+          "default": 120,
+          "description": "Seconds --wait allows for every runner to show online on GitHub"
+        },
+        {
+          "name": "wait",
+          "flag": "--wait",
+          "alias": "-w",
+          "type": "boolean",
+          "default": false,
+          "description": "Wait until GitHub shows every runner online"
+        }
+      ],
+      "examples": [
+        "hydra start",
+        "hydra start --create",
+        "hydra start main --create --count 32 --concurrency 8",
+        "hydra start main runner-1",
+        "hydra start --wait --timeout 180"
+      ],
+      "commands": []
+    },
+    {
+      "name": "stop",
+      "path": "hydra stop",
+      "description": "Stop runners at once, without waiting for a running job, and wait for their processes to exit",
+      "tier": "primary",
+      "json": true,
+      "prompts": false,
+      "passthrough": false,
+      "positionals": [
+        {
+          "name": "profile",
+          "required": false,
+          "variadic": false,
+          "description": "Profile to use"
+        },
+        {
+          "name": "ids",
+          "required": false,
+          "variadic": true,
+          "description": "Runner IDs (all by default)"
+        }
+      ],
+      "options": [
+        {
+          "name": "concurrency",
+          "flag": "--concurrency",
+          "type": "number",
+          "default": 8,
+          "description": "Runners to handle at the same time"
+        }
+      ],
+      "examples": [
+        "hydra stop",
+        "hydra stop default runner-1"
+      ],
+      "commands": []
+    },
+    {
+      "name": "status",
+      "path": "hydra status",
+      "description": "Show status across profiles",
+      "tier": "primary",
+      "json": true,
+      "prompts": false,
+      "passthrough": false,
+      "positionals": [],
+      "options": [
+        {
+          "name": "github",
+          "flag": "--github",
+          "alias": "-g",
+          "type": "boolean",
+          "default": false,
+          "description": "Compare with the runners registered on GitHub"
+        }
+      ],
+      "examples": [
+        "hydra status",
+        "hydra status --github --json"
+      ],
+      "commands": []
+    },
+    {
+      "name": "logs",
+      "path": "hydra logs",
+      "description": "Show recent runner logs",
+      "tier": "primary",
+      "json": true,
+      "prompts": false,
+      "passthrough": false,
+      "positionals": [
+        {
+          "name": "id",
+          "required": false,
+          "variadic": false,
+          "description": "Runner ID"
+        }
+      ],
+      "options": [
+        {
+          "name": "lines",
+          "flag": "--lines",
+          "alias": "-n",
+          "type": "number",
+          "default": 100,
+          "description": "Number of lines to show"
+        },
+        {
+          "name": "list",
+          "flag": "--list",
+          "alias": "-l",
+          "type": "boolean",
+          "default": false,
+          "description": "List log files instead of showing one"
+        },
+        {
+          "name": "runner",
+          "flag": "--runner",
+          "alias": "-r",
+          "type": "boolean",
+          "default": false,
+          "description": "Show the runner log instead of a job log"
+        }
+      ],
+      "examples": [
+        "hydra logs runner-1",
+        "hydra logs runner-1 --list",
+        "hydra logs runner-1 --runner -n 50"
+      ],
+      "commands": []
+    },
+    {
+      "name": "update",
+      "path": "hydra update",
+      "description": "Update runner binaries and job hooks; restarts idle running runners, skips busy ones",
+      "tier": "advanced",
+      "json": true,
+      "prompts": false,
+      "passthrough": false,
+      "positionals": [],
+      "options": [
+        {
+          "name": "batch",
+          "flag": "--batch",
+          "type": "number",
+          "default": 1,
+          "description": "Idle running runners to restart at the same time; the rest keep taking jobs"
+        },
+        {
+          "name": "timeout",
+          "flag": "--timeout",
+          "type": "number",
+          "default": 120,
+          "description": "Seconds --wait allows for a restarted batch to show online on GitHub"
+        },
+        {
+          "name": "wait",
+          "flag": "--wait",
+          "alias": "-w",
+          "type": "boolean",
+          "default": false,
+          "description": "After each batch wait until GitHub shows it online; stop the rollout if it does not"
+        }
+      ],
+      "examples": [
+        "hydra update",
+        "hydra update --batch 4 --wait",
+        "hydra update --json"
+      ],
+      "commands": []
+    },
+    {
+      "name": "remove",
+      "path": "hydra remove",
+      "description": "Stop, deregister and delete runners; removing every runner of a profile needs --yes or a prompt",
+      "tier": "advanced",
+      "json": true,
+      "prompts": false,
+      "passthrough": false,
+      "positionals": [
+        {
+          "name": "profile",
+          "required": false,
+          "variadic": false,
+          "description": "Profile to use"
+        },
+        {
+          "name": "ids",
+          "required": false,
+          "variadic": true,
+          "description": "Runner IDs (all by default)"
+        }
+      ],
+      "options": [
+        {
+          "name": "dryRun",
+          "flag": "--dry-run",
+          "alias": "-n",
+          "type": "boolean",
+          "default": false,
+          "description": "List what would change, change nothing"
+        },
+        {
+          "name": "yes",
+          "flag": "--yes",
+          "alias": "-y",
+          "type": "boolean",
+          "default": false,
+          "description": "Go ahead without a confirmation prompt"
+        }
+      ],
+      "examples": [
+        "hydra remove default runner-2",
+        "hydra remove default --dry-run",
+        "hydra remove default --yes"
+      ],
+      "commands": []
+    },
+    {
+      "name": "cleanup",
+      "path": "hydra cleanup",
+      "description": "Remove logs, workspaces and old runner versions; --registrations deletes stale GitHub registrations",
+      "tier": "advanced",
+      "json": true,
+      "prompts": false,
+      "passthrough": false,
+      "positionals": [],
+      "options": [
+        {
+          "name": "days",
+          "flag": "--days",
+          "alias": "-d",
+          "type": "number",
+          "default": 0,
+          "displayDefault": "config or 7 days",
+          "description": "Override log retention"
+        },
+        {
+          "name": "dryRun",
+          "flag": "--dry-run",
+          "alias": "-n",
+          "type": "boolean",
+          "default": false,
+          "description": "Preview cleanup without deleting"
+        },
+        {
+          "name": "logs",
+          "flag": "--logs",
+          "alias": "-l",
+          "type": "boolean",
+          "default": false,
+          "description": "Remove old diagnostic logs"
+        },
+        {
+          "name": "registrations",
+          "flag": "--registrations",
+          "alias": "-r",
+          "type": "boolean",
+          "default": false,
+          "description": "Delete GitHub registrations of runners this home records but no longer has"
+        },
+        {
+          "name": "shared",
+          "flag": "--shared",
+          "alias": "-s",
+          "type": "boolean",
+          "default": false,
+          "description": "Remove unused runner versions"
+        },
+        {
+          "name": "work",
+          "flag": "--work",
+          "alias": "-w",
+          "type": "boolean",
+          "default": false,
+          "description": "Clear stopped runners' workspaces"
+        },
+        {
+          "name": "yes",
+          "flag": "--yes",
+          "alias": "-y",
+          "type": "boolean",
+          "default": false,
+          "description": "Clear workspaces and delete registrations without a confirmation prompt"
+        }
+      ],
+      "examples": [
+        "hydra cleanup --dry-run",
+        "hydra cleanup --work --yes",
+        "hydra cleanup --registrations --dry-run",
+        "hydra cleanup --registrations --yes --json"
+      ],
+      "commands": []
+    },
+    {
+      "name": "profile",
+      "path": "hydra profile",
+      "description": "List the profiles, show one, make one the default or remove one",
+      "tier": "advanced",
+      "json": true,
+      "prompts": false,
+      "passthrough": false,
+      "positionals": [
+        {
+          "name": "name",
+          "required": false,
+          "variadic": false,
+          "description": "Profile to show, make the default or remove"
+        }
+      ],
+      "options": [
+        {
+          "name": "default",
+          "flag": "--default",
+          "type": "boolean",
+          "default": false,
+          "description": "Make the named profile the default"
+        },
+        {
+          "name": "remove",
+          "flag": "--remove",
+          "type": "boolean",
+          "default": false,
+          "description": "Delete the named profile and its runners"
+        },
+        {
+          "name": "yes",
+          "flag": "--yes",
+          "alias": "-y",
+          "type": "boolean",
+          "default": false,
+          "description": "With --remove, go ahead without a prompt"
+        }
+      ],
+      "examples": [
+        "hydra profile",
+        "hydra profile org --json",
+        "hydra profile org --default",
+        "hydra profile org --remove"
+      ],
+      "commands": []
+    },
+    {
+      "name": "service",
+      "path": "hydra service",
+      "description": "Show whether the supervisor service is installed and runs, and which wanted runners are down",
+      "tier": "advanced",
+      "json": true,
+      "prompts": false,
+      "passthrough": false,
+      "positionals": [],
+      "options": [],
+      "examples": [
+        "hydra service",
+        "hydra service --json",
+        "hydra service install --dry-run"
+      ],
+      "commands": [
+        {
+          "name": "install",
+          "path": "hydra service install",
+          "description": "Install the supervisor as a service of your own account, so runners come back after a reboot",
+          "tier": "advanced",
+          "json": true,
+          "prompts": false,
+          "passthrough": false,
+          "positionals": [],
+          "options": [
+            {
+              "name": "dryRun",
+              "flag": "--dry-run",
+              "alias": "-n",
+              "type": "boolean",
+              "default": false,
+              "description": "List what would change, change nothing"
+            },
+            {
+              "name": "yes",
+              "flag": "--yes",
+              "alias": "-y",
+              "type": "boolean",
+              "default": false,
+              "description": "Go ahead without a confirmation prompt"
+            },
+            {
+              "name": "daemon",
+              "flag": "--daemon",
+              "type": "boolean",
+              "default": false,
+              "description": "With --dry-run, print a macOS LaunchDaemon that starts at boot, for you to install as root"
+            }
+          ],
+          "examples": [
+            "hydra service install --dry-run",
+            "hydra service install --yes",
+            "hydra service install --dry-run --daemon > org.r5nlabs.hydra.plist"
+          ],
+          "commands": []
+        },
+        {
+          "name": "uninstall",
+          "path": "hydra service uninstall",
+          "description": "Remove the supervisor service; runners that are running keep running",
+          "tier": "advanced",
+          "json": true,
+          "prompts": false,
+          "passthrough": false,
+          "positionals": [],
+          "options": [
+            {
+              "name": "dryRun",
+              "flag": "--dry-run",
+              "alias": "-n",
+              "type": "boolean",
+              "default": false,
+              "description": "List what would change, change nothing"
+            },
+            {
+              "name": "yes",
+              "flag": "--yes",
+              "alias": "-y",
+              "type": "boolean",
+              "default": false,
+              "description": "Go ahead without a confirmation prompt"
+            }
+          ],
+          "examples": [
+            "hydra service uninstall --yes"
+          ],
+          "commands": []
+        }
+      ]
+    },
+    {
+      "name": "alerts",
+      "path": "hydra alerts",
+      "description": "Show where Hydra sends alerts, set a sink, or send a test alert",
+      "tier": "advanced",
+      "json": true,
+      "prompts": false,
+      "passthrough": false,
+      "positionals": [
+        {
+          "name": "sink",
+          "required": false,
+          "variadic": false,
+          "description": "Sink to set: discord or command"
+        }
+      ],
+      "options": [
+        {
+          "name": "argv",
+          "flag": "--argv",
+          "type": "string",
+          "description": "The command sink's program and arguments, as a JSON array"
+        },
+        {
+          "name": "botTokenFile",
+          "flag": "--bot-token-file",
+          "type": "string",
+          "description": "Absolute path of a 0600 file holding a Discord bot token"
+        },
+        {
+          "name": "channelId",
+          "flag": "--channel-id",
+          "type": "string",
+          "description": "The Discord channel the bot posts to"
+        },
+        {
+          "name": "sink",
+          "flag": "--sink",
+          "type": "string",
+          "description": "With --test, test only this sink: discord or command"
+        },
+        {
+          "name": "test",
+          "flag": "--test",
+          "type": "boolean",
+          "default": false,
+          "description": "Send a test alert to each sink and print what it answered"
+        },
+        {
+          "name": "webhookFile",
+          "flag": "--webhook-file",
+          "type": "string",
+          "description": "Absolute path of a 0600 file holding a Discord webhook URL"
+        }
+      ],
+      "examples": [
+        "hydra alerts",
+        "hydra alerts discord --webhook-file ~/.hydra/credentials/discord-webhook",
+        "hydra alerts command --argv '[\"/usr/local/bin/notify\", \"--from\", \"hydra\"]'",
+        "hydra alerts --test --sink discord"
+      ],
+      "commands": []
+    },
+    {
+      "name": "doctor",
+      "path": "hydra doctor",
+      "description": "Check the home, credentials and alert sinks, and each runner's DNS and job hooks; exits 1 when a check fails",
+      "tier": "advanced",
+      "json": true,
+      "prompts": false,
+      "passthrough": false,
+      "positionals": [],
+      "options": [],
+      "examples": [
+        "hydra doctor",
+        "hydra doctor --json"
+      ],
+      "commands": []
+    },
+    {
+      "name": "supervise",
+      "path": "hydra supervise",
+      "description": "Keep the runners that should be running alive, and watch them on GitHub, until stopped",
+      "tier": "internal",
+      "json": false,
+      "prompts": false,
+      "passthrough": false,
+      "positionals": [],
+      "options": [
+        {
+          "name": "checkInterval",
+          "flag": "--check-interval",
+          "type": "number",
+          "default": 5,
+          "description": "Minutes between checks of what GitHub shows for each runner; 0 turns them off"
+        },
+        {
+          "name": "interval",
+          "flag": "--interval",
+          "type": "number",
+          "default": 15,
+          "description": "Seconds between looks at the runner processes"
+        },
+        {
+          "name": "offlineAfter",
+          "flag": "--offline-after",
+          "type": "number",
+          "default": 10,
+          "description": "Minutes a running runner may show offline on GitHub before it is restarted"
+        },
+        {
+          "name": "once",
+          "flag": "--once",
+          "type": "boolean",
+          "default": false,
+          "description": "Look once, act, and exit"
+        },
+        {
+          "name": "reconcileInterval",
+          "flag": "--reconcile-interval",
+          "type": "number",
+          "default": 60,
+          "description": "Minutes between deletions of stale registrations; 0 turns them off"
+        }
+      ],
+      "examples": [
+        "hydra supervise",
+        "hydra supervise --interval 30 --reconcile-interval 0",
+        "hydra supervise --once"
+      ],
+      "commands": []
+    }
+  ],
+  "retired": [
+    {
+      "path": "hydra create",
+      "replacement": "hydra start --create"
+    },
+    {
+      "path": "hydra reconcile",
+      "replacement": "hydra cleanup --registrations"
+    },
+    {
+      "path": "hydra service status",
+      "replacement": "hydra service"
+    },
+    {
+      "path": "hydra service print",
+      "replacement": "hydra service install --dry-run"
+    },
+    {
+      "path": "hydra profile list",
+      "replacement": "hydra profile"
+    },
+    {
+      "path": "hydra profile default",
+      "replacement": "hydra profile <name> --default"
+    },
+    {
+      "path": "hydra profile remove",
+      "replacement": "hydra profile <name> --remove"
+    },
+    {
+      "path": "hydra alerts set",
+      "replacement": "hydra alerts <discord|command>"
+    },
+    {
+      "path": "hydra alerts test",
+      "replacement": "hydra alerts --test"
+    }
+  ]
+}
+
+$ hydra -jv
+exit 0
+out:
+{
+  "name": "HYDRA",
+  "bin": "hydra",
+  "version": "<version>"
+}
+
+$ hydra 
+exit 0
+out:
+HYDRA v<version>
+Run a fleet of self-hosted CI runners on this machine. --home <absolute path> (or HYDRA_HOME) selects the state directory, ~/.hydra by default.
+
+Suggested:
+  hydra start --create  profile main has 0 of 1 runners
+
+Usage:
+  hydra [command] [options]
+
+Commands:
+  init     Set up a runner profile
+  start    Start runners in the background; --create registers the profile's runners first. Exits 1 when any runner could not start
+  stop     Stop runners at once, without waiting for a running job, and wait for their processes to exit
+  status   Show status across profiles
+  logs     Show recent runner logs
+
+More commands:
+  update   Update runner binaries and job hooks; restarts idle running runners, skips busy ones
+  remove   Stop, deregister and delete runners; removing every runner of a profile needs --yes or a prompt
+  cleanup  Remove logs, workspaces and old runner versions; --registrations deletes stale GitHub registrations
+  profile  List the profiles, show one, make one the default or remove one
+  service  Show whether the supervisor service is installed and runs, and which wanted runners are down
+  alerts   Show where Hydra sends alerts, set a sink, or send a test alert
+  doctor   Check the home, credentials and alert sinks, and each runner's DNS and job hooks; exits 1 when a check fails
+
+Options:
+  -h, --help         Show help
+  -i, --interactive  Open interactive mode
+  -v, --version      Show version
+  -j, --json         Write one JSON document to stdout
+
+Exit codes:
+  0  success
+  1  failure
+  2  usage error
+
+Run hydra <command> --help for command details.
+Run hydra help --all to also list 1 internal command.
+
+$ hydra init --help
+exit 0
+out:
+hydra init
+Set up a runner profile
+
+Usage:
+  hydra init [url] [options]
+  Omit positional arguments to run interactively.
+
+Arguments:
+  url  GitHub repository or organisation URL (optional)
+
+Options:
+  -f, --force             Overwrite an existing profile
+  -l, --labels <value>    Set comma-separated runner labels
+  -n, --name <value>      Set the runner name prefix (default: runner)
+  -p, --profile <value>   Set the profile name (default: main)
+  -c, --runners <number>  Set the runner count (default: 1)
+  -j, --json              Write one JSON document to stdout
+
+Examples:
+  hydra init https://github.com/owner/repo -c 2
+  hydra init https://github.com/org --profile org
+
+Exit codes:
+  0  success
+  1  failure
+  2  usage error
+
+$ hydra init --help --json
+exit 0
+out:
+{
+  "name": "init",
+  "path": "hydra init",
+  "description": "Set up a runner profile",
+  "tier": "primary",
+  "json": true,
+  "prompts": true,
+  "passthrough": false,
+  "positionals": [
+    {
+      "name": "url",
+      "required": false,
+      "variadic": false,
+      "description": "GitHub repository or organisation URL"
+    }
+  ],
+  "options": [
+    {
+      "name": "force",
+      "flag": "--force",
+      "alias": "-f",
+      "type": "boolean",
+      "default": false,
+      "description": "Overwrite an existing profile"
+    },
+    {
+      "name": "labels",
+      "flag": "--labels",
+      "alias": "-l",
+      "type": "string",
+      "description": "Set comma-separated runner labels"
+    },
+    {
+      "name": "name",
+      "flag": "--name",
+      "alias": "-n",
+      "type": "string",
+      "displayDefault": "runner",
+      "description": "Set the runner name prefix"
+    },
+    {
+      "name": "profile",
+      "flag": "--profile",
+      "alias": "-p",
+      "type": "string",
+      "displayDefault": "main",
+      "description": "Set the profile name"
+    },
+    {
+      "name": "runners",
+      "flag": "--runners",
+      "alias": "-c",
+      "type": "number",
+      "displayDefault": "1",
+      "description": "Set the runner count"
+    }
+  ],
+  "examples": [
+    "hydra init https://github.com/owner/repo -c 2",
+    "hydra init https://github.com/org --profile org"
+  ],
+  "commands": []
+}
+
+$ hydra help init
+exit 0
+out:
+hydra init
+Set up a runner profile
+
+Usage:
+  hydra init [url] [options]
+  Omit positional arguments to run interactively.
+
+Arguments:
+  url  GitHub repository or organisation URL (optional)
+
+Options:
+  -f, --force             Overwrite an existing profile
+  -l, --labels <value>    Set comma-separated runner labels
+  -n, --name <value>      Set the runner name prefix (default: runner)
+  -p, --profile <value>   Set the profile name (default: main)
+  -c, --runners <number>  Set the runner count (default: 1)
+  -j, --json              Write one JSON document to stdout
+
+Examples:
+  hydra init https://github.com/owner/repo -c 2
+  hydra init https://github.com/org --profile org
+
+Exit codes:
+  0  success
+  1  failure
+  2  usage error
+
+$ hydra help init --all
+exit 0
+out:
+hydra init
+Set up a runner profile
+
+Usage:
+  hydra init [url] [options]
+  Omit positional arguments to run interactively.
+
+Arguments:
+  url  GitHub repository or organisation URL (optional)
+
+Options:
+  -f, --force             Overwrite an existing profile
+  -l, --labels <value>    Set comma-separated runner labels
+  -n, --name <value>      Set the runner name prefix (default: runner)
+  -p, --profile <value>   Set the profile name (default: main)
+  -c, --runners <number>  Set the runner count (default: 1)
+  -j, --json              Write one JSON document to stdout
+
+Examples:
+  hydra init https://github.com/owner/repo -c 2
+  hydra init https://github.com/org --profile org
+
+Exit codes:
+  0  success
+  1  failure
+  2  usage error
+
+$ hydra start --help
+exit 0
+out:
+hydra start
+Start runners in the background; --create registers the profile's runners first. Exits 1 when any runner could not start
+
+Usage:
+  hydra start [profile] [ids...] [options]
+
+Arguments:
+  profile  Profile to use (optional)
+  ids...   Runner IDs (all by default) (optional)
+
+Options:
+      --concurrency <number>  Runners to handle at the same time (default: 8)
+      --count <number>        With --create, register up to this many runners (default: numberOfMachines)
+      --create                Download and register runners up to the profile's count, then start them all
+      --timeout <number>      Seconds --wait allows for every runner to show online on GitHub (default: 120)
+  -w, --wait                  Wait until GitHub shows every runner online
+  -j, --json                  Write one JSON document to stdout
+
+Examples:
+  hydra start
+  hydra start --create
+  hydra start main --create --count 32 --concurrency 8
+  hydra start main runner-1
+  hydra start --wait --timeout 180
+
+Exit codes:
+  0  success
+  1  failure
+  2  usage error
+
+$ hydra start --help --json
+exit 0
+out:
+{
+  "name": "start",
+  "path": "hydra start",
+  "description": "Start runners in the background; --create registers the profile's runners first. Exits 1 when any runner could not start",
+  "tier": "primary",
+  "json": true,
+  "prompts": false,
+  "passthrough": false,
+  "positionals": [
+    {
+      "name": "profile",
+      "required": false,
+      "variadic": false,
+      "description": "Profile to use"
+    },
+    {
+      "name": "ids",
+      "required": false,
+      "variadic": true,
+      "description": "Runner IDs (all by default)"
+    }
+  ],
+  "options": [
+    {
+      "name": "concurrency",
+      "flag": "--concurrency",
+      "type": "number",
+      "default": 8,
+      "description": "Runners to handle at the same time"
+    },
+    {
+      "name": "count",
+      "flag": "--count",
+      "type": "number",
+      "displayDefault": "numberOfMachines",
+      "description": "With --create, register up to this many runners"
+    },
+    {
+      "name": "create",
+      "flag": "--create",
+      "type": "boolean",
+      "default": false,
+      "description": "Download and register runners up to the profile's count, then start them all"
+    },
+    {
+      "name": "timeout",
+      "flag": "--timeout",
+      "type": "number",
+      "default": 120,
+      "description": "Seconds --wait allows for every runner to show online on GitHub"
+    },
+    {
+      "name": "wait",
+      "flag": "--wait",
+      "alias": "-w",
+      "type": "boolean",
+      "default": false,
+      "description": "Wait until GitHub shows every runner online"
+    }
+  ],
+  "examples": [
+    "hydra start",
+    "hydra start --create",
+    "hydra start main --create --count 32 --concurrency 8",
+    "hydra start main runner-1",
+    "hydra start --wait --timeout 180"
+  ],
+  "commands": []
+}
+
+$ hydra help start
+exit 0
+out:
+hydra start
+Start runners in the background; --create registers the profile's runners first. Exits 1 when any runner could not start
+
+Usage:
+  hydra start [profile] [ids...] [options]
+
+Arguments:
+  profile  Profile to use (optional)
+  ids...   Runner IDs (all by default) (optional)
+
+Options:
+      --concurrency <number>  Runners to handle at the same time (default: 8)
+      --count <number>        With --create, register up to this many runners (default: numberOfMachines)
+      --create                Download and register runners up to the profile's count, then start them all
+      --timeout <number>      Seconds --wait allows for every runner to show online on GitHub (default: 120)
+  -w, --wait                  Wait until GitHub shows every runner online
+  -j, --json                  Write one JSON document to stdout
+
+Examples:
+  hydra start
+  hydra start --create
+  hydra start main --create --count 32 --concurrency 8
+  hydra start main runner-1
+  hydra start --wait --timeout 180
+
+Exit codes:
+  0  success
+  1  failure
+  2  usage error
+
+$ hydra help start --all
+exit 0
+out:
+hydra start
+Start runners in the background; --create registers the profile's runners first. Exits 1 when any runner could not start
+
+Usage:
+  hydra start [profile] [ids...] [options]
+
+Arguments:
+  profile  Profile to use (optional)
+  ids...   Runner IDs (all by default) (optional)
+
+Options:
+      --concurrency <number>  Runners to handle at the same time (default: 8)
+      --count <number>        With --create, register up to this many runners (default: numberOfMachines)
+      --create                Download and register runners up to the profile's count, then start them all
+      --timeout <number>      Seconds --wait allows for every runner to show online on GitHub (default: 120)
+  -w, --wait                  Wait until GitHub shows every runner online
+  -j, --json                  Write one JSON document to stdout
+
+Examples:
+  hydra start
+  hydra start --create
+  hydra start main --create --count 32 --concurrency 8
+  hydra start main runner-1
+  hydra start --wait --timeout 180
+
+Exit codes:
+  0  success
+  1  failure
+  2  usage error
+
+$ hydra stop --help
+exit 0
+out:
+hydra stop
+Stop runners at once, without waiting for a running job, and wait for their processes to exit
+
+Usage:
+  hydra stop [profile] [ids...] [options]
+
+Arguments:
+  profile  Profile to use (optional)
+  ids...   Runner IDs (all by default) (optional)
+
+Options:
+      --concurrency <number>  Runners to handle at the same time (default: 8)
+  -j, --json                  Write one JSON document to stdout
+
+Examples:
+  hydra stop
+  hydra stop default runner-1
+
+Exit codes:
+  0  success
+  1  failure
+  2  usage error
+
+$ hydra stop --help --json
+exit 0
+out:
+{
+  "name": "stop",
+  "path": "hydra stop",
+  "description": "Stop runners at once, without waiting for a running job, and wait for their processes to exit",
+  "tier": "primary",
+  "json": true,
+  "prompts": false,
+  "passthrough": false,
+  "positionals": [
+    {
+      "name": "profile",
+      "required": false,
+      "variadic": false,
+      "description": "Profile to use"
+    },
+    {
+      "name": "ids",
+      "required": false,
+      "variadic": true,
+      "description": "Runner IDs (all by default)"
+    }
+  ],
+  "options": [
+    {
+      "name": "concurrency",
+      "flag": "--concurrency",
+      "type": "number",
+      "default": 8,
+      "description": "Runners to handle at the same time"
+    }
+  ],
+  "examples": [
+    "hydra stop",
+    "hydra stop default runner-1"
+  ],
+  "commands": []
+}
+
+$ hydra help stop
+exit 0
+out:
+hydra stop
+Stop runners at once, without waiting for a running job, and wait for their processes to exit
+
+Usage:
+  hydra stop [profile] [ids...] [options]
+
+Arguments:
+  profile  Profile to use (optional)
+  ids...   Runner IDs (all by default) (optional)
+
+Options:
+      --concurrency <number>  Runners to handle at the same time (default: 8)
+  -j, --json                  Write one JSON document to stdout
+
+Examples:
+  hydra stop
+  hydra stop default runner-1
+
+Exit codes:
+  0  success
+  1  failure
+  2  usage error
+
+$ hydra help stop --all
+exit 0
+out:
+hydra stop
+Stop runners at once, without waiting for a running job, and wait for their processes to exit
+
+Usage:
+  hydra stop [profile] [ids...] [options]
+
+Arguments:
+  profile  Profile to use (optional)
+  ids...   Runner IDs (all by default) (optional)
+
+Options:
+      --concurrency <number>  Runners to handle at the same time (default: 8)
+  -j, --json                  Write one JSON document to stdout
+
+Examples:
+  hydra stop
+  hydra stop default runner-1
+
+Exit codes:
+  0  success
+  1  failure
+  2  usage error
+
+$ hydra status --help
+exit 0
+out:
+hydra status
+Show status across profiles
+
+Usage:
+  hydra status [options]
+
+Options:
+  -g, --github  Compare with the runners registered on GitHub
+  -j, --json    Write one JSON document to stdout
+
+Examples:
+  hydra status
+  hydra status --github --json
+
+Exit codes:
+  0  success
+  1  failure
+  2  usage error
+
+$ hydra status --help --json
+exit 0
+out:
+{
+  "name": "status",
+  "path": "hydra status",
+  "description": "Show status across profiles",
+  "tier": "primary",
+  "json": true,
+  "prompts": false,
+  "passthrough": false,
+  "positionals": [],
+  "options": [
+    {
+      "name": "github",
+      "flag": "--github",
+      "alias": "-g",
+      "type": "boolean",
+      "default": false,
+      "description": "Compare with the runners registered on GitHub"
+    }
+  ],
+  "examples": [
+    "hydra status",
+    "hydra status --github --json"
+  ],
+  "commands": []
+}
+
+$ hydra help status
+exit 0
+out:
+hydra status
+Show status across profiles
+
+Usage:
+  hydra status [options]
+
+Options:
+  -g, --github  Compare with the runners registered on GitHub
+  -j, --json    Write one JSON document to stdout
+
+Examples:
+  hydra status
+  hydra status --github --json
+
+Exit codes:
+  0  success
+  1  failure
+  2  usage error
+
+$ hydra help status --all
+exit 0
+out:
+hydra status
+Show status across profiles
+
+Usage:
+  hydra status [options]
+
+Options:
+  -g, --github  Compare with the runners registered on GitHub
+  -j, --json    Write one JSON document to stdout
+
+Examples:
+  hydra status
+  hydra status --github --json
+
+Exit codes:
+  0  success
+  1  failure
+  2  usage error
+
+$ hydra logs --help
+exit 0
+out:
+hydra logs
+Show recent runner logs
+
+Usage:
+  hydra logs [id] [options]
+
+Arguments:
+  id  Runner ID (optional)
+
+Options:
+  -n, --lines <number>  Number of lines to show (default: 100)
+  -l, --list            List log files instead of showing one
+  -r, --runner          Show the runner log instead of a job log
+  -j, --json            Write one JSON document to stdout
+
+Examples:
+  hydra logs runner-1
+  hydra logs runner-1 --list
+  hydra logs runner-1 --runner -n 50
+
+Exit codes:
+  0  success
+  1  failure
+  2  usage error
+
+$ hydra logs --help --json
+exit 0
+out:
+{
+  "name": "logs",
+  "path": "hydra logs",
+  "description": "Show recent runner logs",
+  "tier": "primary",
+  "json": true,
+  "prompts": false,
+  "passthrough": false,
+  "positionals": [
+    {
+      "name": "id",
+      "required": false,
+      "variadic": false,
+      "description": "Runner ID"
+    }
+  ],
+  "options": [
+    {
+      "name": "lines",
+      "flag": "--lines",
+      "alias": "-n",
+      "type": "number",
+      "default": 100,
+      "description": "Number of lines to show"
+    },
+    {
+      "name": "list",
+      "flag": "--list",
+      "alias": "-l",
+      "type": "boolean",
+      "default": false,
+      "description": "List log files instead of showing one"
+    },
+    {
+      "name": "runner",
+      "flag": "--runner",
+      "alias": "-r",
+      "type": "boolean",
+      "default": false,
+      "description": "Show the runner log instead of a job log"
+    }
+  ],
+  "examples": [
+    "hydra logs runner-1",
+    "hydra logs runner-1 --list",
+    "hydra logs runner-1 --runner -n 50"
+  ],
+  "commands": []
+}
+
+$ hydra help logs
+exit 0
+out:
+hydra logs
+Show recent runner logs
+
+Usage:
+  hydra logs [id] [options]
+
+Arguments:
+  id  Runner ID (optional)
+
+Options:
+  -n, --lines <number>  Number of lines to show (default: 100)
+  -l, --list            List log files instead of showing one
+  -r, --runner          Show the runner log instead of a job log
+  -j, --json            Write one JSON document to stdout
+
+Examples:
+  hydra logs runner-1
+  hydra logs runner-1 --list
+  hydra logs runner-1 --runner -n 50
+
+Exit codes:
+  0  success
+  1  failure
+  2  usage error
+
+$ hydra help logs --all
+exit 0
+out:
+hydra logs
+Show recent runner logs
+
+Usage:
+  hydra logs [id] [options]
+
+Arguments:
+  id  Runner ID (optional)
+
+Options:
+  -n, --lines <number>  Number of lines to show (default: 100)
+  -l, --list            List log files instead of showing one
+  -r, --runner          Show the runner log instead of a job log
+  -j, --json            Write one JSON document to stdout
+
+Examples:
+  hydra logs runner-1
+  hydra logs runner-1 --list
+  hydra logs runner-1 --runner -n 50
+
+Exit codes:
+  0  success
+  1  failure
+  2  usage error
+
+$ hydra update --help
+exit 0
+out:
+hydra update
+Update runner binaries and job hooks; restarts idle running runners, skips busy ones
+
+Usage:
+  hydra update [options]
+
+Options:
+      --batch <number>    Idle running runners to restart at the same time; the rest keep taking jobs (default: 1)
+      --timeout <number>  Seconds --wait allows for a restarted batch to show online on GitHub (default: 120)
+  -w, --wait              After each batch wait until GitHub shows it online; stop the rollout if it does not
+  -j, --json              Write one JSON document to stdout
+
+Examples:
+  hydra update
+  hydra update --batch 4 --wait
+  hydra update --json
+
+Exit codes:
+  0  success
+  1  failure
+  2  usage error
+
+$ hydra update --help --json
+exit 0
+out:
+{
+  "name": "update",
+  "path": "hydra update",
+  "description": "Update runner binaries and job hooks; restarts idle running runners, skips busy ones",
+  "tier": "advanced",
+  "json": true,
+  "prompts": false,
+  "passthrough": false,
+  "positionals": [],
+  "options": [
+    {
+      "name": "batch",
+      "flag": "--batch",
+      "type": "number",
+      "default": 1,
+      "description": "Idle running runners to restart at the same time; the rest keep taking jobs"
+    },
+    {
+      "name": "timeout",
+      "flag": "--timeout",
+      "type": "number",
+      "default": 120,
+      "description": "Seconds --wait allows for a restarted batch to show online on GitHub"
+    },
+    {
+      "name": "wait",
+      "flag": "--wait",
+      "alias": "-w",
+      "type": "boolean",
+      "default": false,
+      "description": "After each batch wait until GitHub shows it online; stop the rollout if it does not"
+    }
+  ],
+  "examples": [
+    "hydra update",
+    "hydra update --batch 4 --wait",
+    "hydra update --json"
+  ],
+  "commands": []
+}
+
+$ hydra help update
+exit 0
+out:
+hydra update
+Update runner binaries and job hooks; restarts idle running runners, skips busy ones
+
+Usage:
+  hydra update [options]
+
+Options:
+      --batch <number>    Idle running runners to restart at the same time; the rest keep taking jobs (default: 1)
+      --timeout <number>  Seconds --wait allows for a restarted batch to show online on GitHub (default: 120)
+  -w, --wait              After each batch wait until GitHub shows it online; stop the rollout if it does not
+  -j, --json              Write one JSON document to stdout
+
+Examples:
+  hydra update
+  hydra update --batch 4 --wait
+  hydra update --json
+
+Exit codes:
+  0  success
+  1  failure
+  2  usage error
+
+$ hydra help update --all
+exit 0
+out:
+hydra update
+Update runner binaries and job hooks; restarts idle running runners, skips busy ones
+
+Usage:
+  hydra update [options]
+
+Options:
+      --batch <number>    Idle running runners to restart at the same time; the rest keep taking jobs (default: 1)
+      --timeout <number>  Seconds --wait allows for a restarted batch to show online on GitHub (default: 120)
+  -w, --wait              After each batch wait until GitHub shows it online; stop the rollout if it does not
+  -j, --json              Write one JSON document to stdout
+
+Examples:
+  hydra update
+  hydra update --batch 4 --wait
+  hydra update --json
+
+Exit codes:
+  0  success
+  1  failure
+  2  usage error
+
+$ hydra remove --help
+exit 0
+out:
+hydra remove
+Stop, deregister and delete runners; removing every runner of a profile needs --yes or a prompt
+
+Usage:
+  hydra remove [profile] [ids...] [options]
+
+Arguments:
+  profile  Profile to use (optional)
+  ids...   Runner IDs (all by default) (optional)
+
+Options:
+  -n, --dry-run  List what would change, change nothing
+  -y, --yes      Go ahead without a confirmation prompt
+  -j, --json     Write one JSON document to stdout
+
+Examples:
+  hydra remove default runner-2
+  hydra remove default --dry-run
+  hydra remove default --yes
+
+Exit codes:
+  0  success
+  1  failure
+  2  usage error
+
+$ hydra remove --help --json
+exit 0
+out:
+{
+  "name": "remove",
+  "path": "hydra remove",
+  "description": "Stop, deregister and delete runners; removing every runner of a profile needs --yes or a prompt",
+  "tier": "advanced",
+  "json": true,
+  "prompts": false,
+  "passthrough": false,
+  "positionals": [
+    {
+      "name": "profile",
+      "required": false,
+      "variadic": false,
+      "description": "Profile to use"
+    },
+    {
+      "name": "ids",
+      "required": false,
+      "variadic": true,
+      "description": "Runner IDs (all by default)"
+    }
+  ],
+  "options": [
+    {
+      "name": "dryRun",
+      "flag": "--dry-run",
+      "alias": "-n",
+      "type": "boolean",
+      "default": false,
+      "description": "List what would change, change nothing"
+    },
+    {
+      "name": "yes",
+      "flag": "--yes",
+      "alias": "-y",
+      "type": "boolean",
+      "default": false,
+      "description": "Go ahead without a confirmation prompt"
+    }
+  ],
+  "examples": [
+    "hydra remove default runner-2",
+    "hydra remove default --dry-run",
+    "hydra remove default --yes"
+  ],
+  "commands": []
+}
+
+$ hydra help remove
+exit 0
+out:
+hydra remove
+Stop, deregister and delete runners; removing every runner of a profile needs --yes or a prompt
+
+Usage:
+  hydra remove [profile] [ids...] [options]
+
+Arguments:
+  profile  Profile to use (optional)
+  ids...   Runner IDs (all by default) (optional)
+
+Options:
+  -n, --dry-run  List what would change, change nothing
+  -y, --yes      Go ahead without a confirmation prompt
+  -j, --json     Write one JSON document to stdout
+
+Examples:
+  hydra remove default runner-2
+  hydra remove default --dry-run
+  hydra remove default --yes
+
+Exit codes:
+  0  success
+  1  failure
+  2  usage error
+
+$ hydra help remove --all
+exit 0
+out:
+hydra remove
+Stop, deregister and delete runners; removing every runner of a profile needs --yes or a prompt
+
+Usage:
+  hydra remove [profile] [ids...] [options]
+
+Arguments:
+  profile  Profile to use (optional)
+  ids...   Runner IDs (all by default) (optional)
+
+Options:
+  -n, --dry-run  List what would change, change nothing
+  -y, --yes      Go ahead without a confirmation prompt
+  -j, --json     Write one JSON document to stdout
+
+Examples:
+  hydra remove default runner-2
+  hydra remove default --dry-run
+  hydra remove default --yes
+
+Exit codes:
+  0  success
+  1  failure
+  2  usage error
+
+$ hydra cleanup --help
+exit 0
+out:
+hydra cleanup
+Remove logs, workspaces and old runner versions; --registrations deletes stale GitHub registrations
+
+Usage:
+  hydra cleanup [options]
+
+Options:
+  -d, --days <number>  Override log retention (default: config or 7 days)
+  -n, --dry-run        Preview cleanup without deleting
+  -l, --logs           Remove old diagnostic logs
+  -r, --registrations  Delete GitHub registrations of runners this home records but no longer has
+  -s, --shared         Remove unused runner versions
+  -w, --work           Clear stopped runners' workspaces
+  -y, --yes            Clear workspaces and delete registrations without a confirmation prompt
+  -j, --json           Write one JSON document to stdout
+
+Examples:
+  hydra cleanup --dry-run
+  hydra cleanup --work --yes
+  hydra cleanup --registrations --dry-run
+  hydra cleanup --registrations --yes --json
+
+Exit codes:
+  0  success
+  1  failure
+  2  usage error
+
+$ hydra cleanup --help --json
+exit 0
+out:
+{
+  "name": "cleanup",
+  "path": "hydra cleanup",
+  "description": "Remove logs, workspaces and old runner versions; --registrations deletes stale GitHub registrations",
+  "tier": "advanced",
+  "json": true,
+  "prompts": false,
+  "passthrough": false,
+  "positionals": [],
+  "options": [
+    {
+      "name": "days",
+      "flag": "--days",
+      "alias": "-d",
+      "type": "number",
+      "default": 0,
+      "displayDefault": "config or 7 days",
+      "description": "Override log retention"
+    },
+    {
+      "name": "dryRun",
+      "flag": "--dry-run",
+      "alias": "-n",
+      "type": "boolean",
+      "default": false,
+      "description": "Preview cleanup without deleting"
+    },
+    {
+      "name": "logs",
+      "flag": "--logs",
+      "alias": "-l",
+      "type": "boolean",
+      "default": false,
+      "description": "Remove old diagnostic logs"
+    },
+    {
+      "name": "registrations",
+      "flag": "--registrations",
+      "alias": "-r",
+      "type": "boolean",
+      "default": false,
+      "description": "Delete GitHub registrations of runners this home records but no longer has"
+    },
+    {
+      "name": "shared",
+      "flag": "--shared",
+      "alias": "-s",
+      "type": "boolean",
+      "default": false,
+      "description": "Remove unused runner versions"
+    },
+    {
+      "name": "work",
+      "flag": "--work",
+      "alias": "-w",
+      "type": "boolean",
+      "default": false,
+      "description": "Clear stopped runners' workspaces"
+    },
+    {
+      "name": "yes",
+      "flag": "--yes",
+      "alias": "-y",
+      "type": "boolean",
+      "default": false,
+      "description": "Clear workspaces and delete registrations without a confirmation prompt"
+    }
+  ],
+  "examples": [
+    "hydra cleanup --dry-run",
+    "hydra cleanup --work --yes",
+    "hydra cleanup --registrations --dry-run",
+    "hydra cleanup --registrations --yes --json"
+  ],
+  "commands": []
+}
+
+$ hydra help cleanup
+exit 0
+out:
+hydra cleanup
+Remove logs, workspaces and old runner versions; --registrations deletes stale GitHub registrations
+
+Usage:
+  hydra cleanup [options]
+
+Options:
+  -d, --days <number>  Override log retention (default: config or 7 days)
+  -n, --dry-run        Preview cleanup without deleting
+  -l, --logs           Remove old diagnostic logs
+  -r, --registrations  Delete GitHub registrations of runners this home records but no longer has
+  -s, --shared         Remove unused runner versions
+  -w, --work           Clear stopped runners' workspaces
+  -y, --yes            Clear workspaces and delete registrations without a confirmation prompt
+  -j, --json           Write one JSON document to stdout
+
+Examples:
+  hydra cleanup --dry-run
+  hydra cleanup --work --yes
+  hydra cleanup --registrations --dry-run
+  hydra cleanup --registrations --yes --json
+
+Exit codes:
+  0  success
+  1  failure
+  2  usage error
+
+$ hydra help cleanup --all
+exit 0
+out:
+hydra cleanup
+Remove logs, workspaces and old runner versions; --registrations deletes stale GitHub registrations
+
+Usage:
+  hydra cleanup [options]
+
+Options:
+  -d, --days <number>  Override log retention (default: config or 7 days)
+  -n, --dry-run        Preview cleanup without deleting
+  -l, --logs           Remove old diagnostic logs
+  -r, --registrations  Delete GitHub registrations of runners this home records but no longer has
+  -s, --shared         Remove unused runner versions
+  -w, --work           Clear stopped runners' workspaces
+  -y, --yes            Clear workspaces and delete registrations without a confirmation prompt
+  -j, --json           Write one JSON document to stdout
+
+Examples:
+  hydra cleanup --dry-run
+  hydra cleanup --work --yes
+  hydra cleanup --registrations --dry-run
+  hydra cleanup --registrations --yes --json
+
+Exit codes:
+  0  success
+  1  failure
+  2  usage error
+
+$ hydra profile --help
+exit 0
+out:
+hydra profile
+List the profiles, show one, make one the default or remove one
+
+Usage:
+  hydra profile [name] [options]
+
+Arguments:
+  name  Profile to show, make the default or remove (optional)
+
+Options:
+      --default  Make the named profile the default
+      --remove   Delete the named profile and its runners
+  -y, --yes      With --remove, go ahead without a prompt
+  -j, --json     Write one JSON document to stdout
+
+Examples:
+  hydra profile
+  hydra profile org --json
+  hydra profile org --default
+  hydra profile org --remove
+
+Exit codes:
+  0  success
+  1  failure
+  2  usage error
+
+$ hydra profile --help --json
+exit 0
+out:
+{
+  "name": "profile",
+  "path": "hydra profile",
+  "description": "List the profiles, show one, make one the default or remove one",
+  "tier": "advanced",
+  "json": true,
+  "prompts": false,
+  "passthrough": false,
+  "positionals": [
+    {
+      "name": "name",
+      "required": false,
+      "variadic": false,
+      "description": "Profile to show, make the default or remove"
+    }
+  ],
+  "options": [
+    {
+      "name": "default",
+      "flag": "--default",
+      "type": "boolean",
+      "default": false,
+      "description": "Make the named profile the default"
+    },
+    {
+      "name": "remove",
+      "flag": "--remove",
+      "type": "boolean",
+      "default": false,
+      "description": "Delete the named profile and its runners"
+    },
+    {
+      "name": "yes",
+      "flag": "--yes",
+      "alias": "-y",
+      "type": "boolean",
+      "default": false,
+      "description": "With --remove, go ahead without a prompt"
+    }
+  ],
+  "examples": [
+    "hydra profile",
+    "hydra profile org --json",
+    "hydra profile org --default",
+    "hydra profile org --remove"
+  ],
+  "commands": []
+}
+
+$ hydra help profile
+exit 0
+out:
+hydra profile
+List the profiles, show one, make one the default or remove one
+
+Usage:
+  hydra profile [name] [options]
+
+Arguments:
+  name  Profile to show, make the default or remove (optional)
+
+Options:
+      --default  Make the named profile the default
+      --remove   Delete the named profile and its runners
+  -y, --yes      With --remove, go ahead without a prompt
+  -j, --json     Write one JSON document to stdout
+
+Examples:
+  hydra profile
+  hydra profile org --json
+  hydra profile org --default
+  hydra profile org --remove
+
+Exit codes:
+  0  success
+  1  failure
+  2  usage error
+
+$ hydra help profile --all
+exit 0
+out:
+hydra profile
+List the profiles, show one, make one the default or remove one
+
+Usage:
+  hydra profile [name] [options]
+
+Arguments:
+  name  Profile to show, make the default or remove (optional)
+
+Options:
+      --default  Make the named profile the default
+      --remove   Delete the named profile and its runners
+  -y, --yes      With --remove, go ahead without a prompt
+  -j, --json     Write one JSON document to stdout
+
+Examples:
+  hydra profile
+  hydra profile org --json
+  hydra profile org --default
+  hydra profile org --remove
+
+Exit codes:
+  0  success
+  1  failure
+  2  usage error
+
+$ hydra service --help
+exit 0
+out:
+hydra service
+Show whether the supervisor service is installed and runs, and which wanted runners are down
+
+Usage:
+  hydra service <command> [options]
+  hydra service [options]
+
+More commands:
+  install    Install the supervisor as a service of your own account, so runners come back after a reboot
+  uninstall  Remove the supervisor service; runners that are running keep running
+
+Options:
+  -j, --json  Write one JSON document to stdout
+
+Examples:
+  hydra service
+  hydra service --json
+  hydra service install --dry-run
+
+Exit codes:
+  0  success
+  1  failure
+  2  usage error
+
+$ hydra service --help --json
+exit 0
+out:
+{
+  "name": "service",
+  "path": "hydra service",
+  "description": "Show whether the supervisor service is installed and runs, and which wanted runners are down",
+  "tier": "advanced",
+  "json": true,
+  "prompts": false,
+  "passthrough": false,
+  "positionals": [],
+  "options": [],
+  "examples": [
+    "hydra service",
+    "hydra service --json",
+    "hydra service install --dry-run"
+  ],
+  "commands": [
+    {
+      "name": "install",
+      "path": "hydra service install",
+      "description": "Install the supervisor as a service of your own account, so runners come back after a reboot",
+      "tier": "advanced",
+      "json": true,
+      "prompts": false,
+      "passthrough": false,
+      "positionals": [],
+      "options": [
+        {
+          "name": "dryRun",
+          "flag": "--dry-run",
+          "alias": "-n",
+          "type": "boolean",
+          "default": false,
+          "description": "List what would change, change nothing"
+        },
+        {
+          "name": "yes",
+          "flag": "--yes",
+          "alias": "-y",
+          "type": "boolean",
+          "default": false,
+          "description": "Go ahead without a confirmation prompt"
+        },
+        {
+          "name": "daemon",
+          "flag": "--daemon",
+          "type": "boolean",
+          "default": false,
+          "description": "With --dry-run, print a macOS LaunchDaemon that starts at boot, for you to install as root"
+        }
+      ],
+      "examples": [
+        "hydra service install --dry-run",
+        "hydra service install --yes",
+        "hydra service install --dry-run --daemon > org.r5nlabs.hydra.plist"
+      ],
+      "commands": []
+    },
+    {
+      "name": "uninstall",
+      "path": "hydra service uninstall",
+      "description": "Remove the supervisor service; runners that are running keep running",
+      "tier": "advanced",
+      "json": true,
+      "prompts": false,
+      "passthrough": false,
+      "positionals": [],
+      "options": [
+        {
+          "name": "dryRun",
+          "flag": "--dry-run",
+          "alias": "-n",
+          "type": "boolean",
+          "default": false,
+          "description": "List what would change, change nothing"
+        },
+        {
+          "name": "yes",
+          "flag": "--yes",
+          "alias": "-y",
+          "type": "boolean",
+          "default": false,
+          "description": "Go ahead without a confirmation prompt"
+        }
+      ],
+      "examples": [
+        "hydra service uninstall --yes"
+      ],
+      "commands": []
+    }
+  ]
+}
+
+$ hydra help service
+exit 0
+out:
+hydra service
+Show whether the supervisor service is installed and runs, and which wanted runners are down
+
+Usage:
+  hydra service <command> [options]
+  hydra service [options]
+
+More commands:
+  install    Install the supervisor as a service of your own account, so runners come back after a reboot
+  uninstall  Remove the supervisor service; runners that are running keep running
+
+Options:
+  -j, --json  Write one JSON document to stdout
+
+Examples:
+  hydra service
+  hydra service --json
+  hydra service install --dry-run
+
+Exit codes:
+  0  success
+  1  failure
+  2  usage error
+
+$ hydra help service --all
+exit 0
+out:
+hydra service
+Show whether the supervisor service is installed and runs, and which wanted runners are down
+
+Usage:
+  hydra service <command> [options]
+  hydra service [options]
+
+More commands:
+  install    Install the supervisor as a service of your own account, so runners come back after a reboot
+  uninstall  Remove the supervisor service; runners that are running keep running
+
+Options:
+  -j, --json  Write one JSON document to stdout
+
+Examples:
+  hydra service
+  hydra service --json
+  hydra service install --dry-run
+
+Exit codes:
+  0  success
+  1  failure
+  2  usage error
+
+$ hydra service install --help
+exit 0
+out:
+hydra service install
+Install the supervisor as a service of your own account, so runners come back after a reboot
+
+Usage:
+  hydra service install [options]
+
+Options:
+  -n, --dry-run  List what would change, change nothing
+  -y, --yes      Go ahead without a confirmation prompt
+      --daemon   With --dry-run, print a macOS LaunchDaemon that starts at boot, for you to install as root
+  -j, --json     Write one JSON document to stdout
+
+Examples:
+  hydra service install --dry-run
+  hydra service install --yes
+  hydra service install --dry-run --daemon > org.r5nlabs.hydra.plist
+
+Exit codes:
+  0  success
+  1  failure
+  2  usage error
+
+$ hydra service install --help --json
+exit 0
+out:
+{
+  "name": "install",
+  "path": "hydra service install",
+  "description": "Install the supervisor as a service of your own account, so runners come back after a reboot",
+  "tier": "advanced",
+  "json": true,
+  "prompts": false,
+  "passthrough": false,
+  "positionals": [],
+  "options": [
+    {
+      "name": "dryRun",
+      "flag": "--dry-run",
+      "alias": "-n",
+      "type": "boolean",
+      "default": false,
+      "description": "List what would change, change nothing"
+    },
+    {
+      "name": "yes",
+      "flag": "--yes",
+      "alias": "-y",
+      "type": "boolean",
+      "default": false,
+      "description": "Go ahead without a confirmation prompt"
+    },
+    {
+      "name": "daemon",
+      "flag": "--daemon",
+      "type": "boolean",
+      "default": false,
+      "description": "With --dry-run, print a macOS LaunchDaemon that starts at boot, for you to install as root"
+    }
+  ],
+  "examples": [
+    "hydra service install --dry-run",
+    "hydra service install --yes",
+    "hydra service install --dry-run --daemon > org.r5nlabs.hydra.plist"
+  ],
+  "commands": []
+}
+
+$ hydra help service install
+exit 0
+out:
+hydra service install
+Install the supervisor as a service of your own account, so runners come back after a reboot
+
+Usage:
+  hydra service install [options]
+
+Options:
+  -n, --dry-run  List what would change, change nothing
+  -y, --yes      Go ahead without a confirmation prompt
+      --daemon   With --dry-run, print a macOS LaunchDaemon that starts at boot, for you to install as root
+  -j, --json     Write one JSON document to stdout
+
+Examples:
+  hydra service install --dry-run
+  hydra service install --yes
+  hydra service install --dry-run --daemon > org.r5nlabs.hydra.plist
+
+Exit codes:
+  0  success
+  1  failure
+  2  usage error
+
+$ hydra help service install --all
+exit 0
+out:
+hydra service install
+Install the supervisor as a service of your own account, so runners come back after a reboot
+
+Usage:
+  hydra service install [options]
+
+Options:
+  -n, --dry-run  List what would change, change nothing
+  -y, --yes      Go ahead without a confirmation prompt
+      --daemon   With --dry-run, print a macOS LaunchDaemon that starts at boot, for you to install as root
+  -j, --json     Write one JSON document to stdout
+
+Examples:
+  hydra service install --dry-run
+  hydra service install --yes
+  hydra service install --dry-run --daemon > org.r5nlabs.hydra.plist
+
+Exit codes:
+  0  success
+  1  failure
+  2  usage error
+
+$ hydra service uninstall --help
+exit 0
+out:
+hydra service uninstall
+Remove the supervisor service; runners that are running keep running
+
+Usage:
+  hydra service uninstall [options]
+
+Options:
+  -n, --dry-run  List what would change, change nothing
+  -y, --yes      Go ahead without a confirmation prompt
+  -j, --json     Write one JSON document to stdout
+
+Examples:
+  hydra service uninstall --yes
+
+Exit codes:
+  0  success
+  1  failure
+  2  usage error
+
+$ hydra service uninstall --help --json
+exit 0
+out:
+{
+  "name": "uninstall",
+  "path": "hydra service uninstall",
+  "description": "Remove the supervisor service; runners that are running keep running",
+  "tier": "advanced",
+  "json": true,
+  "prompts": false,
+  "passthrough": false,
+  "positionals": [],
+  "options": [
+    {
+      "name": "dryRun",
+      "flag": "--dry-run",
+      "alias": "-n",
+      "type": "boolean",
+      "default": false,
+      "description": "List what would change, change nothing"
+    },
+    {
+      "name": "yes",
+      "flag": "--yes",
+      "alias": "-y",
+      "type": "boolean",
+      "default": false,
+      "description": "Go ahead without a confirmation prompt"
+    }
+  ],
+  "examples": [
+    "hydra service uninstall --yes"
+  ],
+  "commands": []
+}
+
+$ hydra help service uninstall
+exit 0
+out:
+hydra service uninstall
+Remove the supervisor service; runners that are running keep running
+
+Usage:
+  hydra service uninstall [options]
+
+Options:
+  -n, --dry-run  List what would change, change nothing
+  -y, --yes      Go ahead without a confirmation prompt
+  -j, --json     Write one JSON document to stdout
+
+Examples:
+  hydra service uninstall --yes
+
+Exit codes:
+  0  success
+  1  failure
+  2  usage error
+
+$ hydra help service uninstall --all
+exit 0
+out:
+hydra service uninstall
+Remove the supervisor service; runners that are running keep running
+
+Usage:
+  hydra service uninstall [options]
+
+Options:
+  -n, --dry-run  List what would change, change nothing
+  -y, --yes      Go ahead without a confirmation prompt
+  -j, --json     Write one JSON document to stdout
+
+Examples:
+  hydra service uninstall --yes
+
+Exit codes:
+  0  success
+  1  failure
+  2  usage error
+
+$ hydra alerts --help
+exit 0
+out:
+hydra alerts
+Show where Hydra sends alerts, set a sink, or send a test alert
+
+Usage:
+  hydra alerts [sink] [options]
+
+Arguments:
+  sink  Sink to set: discord or command (optional)
+
+Options:
+      --argv <value>            The command sink's program and arguments, as a JSON array
+      --bot-token-file <value>  Absolute path of a 0600 file holding a Discord bot token
+      --channel-id <value>      The Discord channel the bot posts to
+      --sink <value>            With --test, test only this sink: discord or command
+      --test                    Send a test alert to each sink and print what it answered
+      --webhook-file <value>    Absolute path of a 0600 file holding a Discord webhook URL
+  -j, --json                    Write one JSON document to stdout
+
+Examples:
+  hydra alerts
+  hydra alerts discord --webhook-file ~/.hydra/credentials/discord-webhook
+  hydra alerts command --argv '["/usr/local/bin/notify", "--from", "hydra"]'
+  hydra alerts --test --sink discord
+
+Exit codes:
+  0  success
+  1  failure
+  2  usage error
+
+$ hydra alerts --help --json
+exit 0
+out:
+{
+  "name": "alerts",
+  "path": "hydra alerts",
+  "description": "Show where Hydra sends alerts, set a sink, or send a test alert",
+  "tier": "advanced",
+  "json": true,
+  "prompts": false,
+  "passthrough": false,
+  "positionals": [
+    {
+      "name": "sink",
+      "required": false,
+      "variadic": false,
+      "description": "Sink to set: discord or command"
+    }
+  ],
+  "options": [
+    {
+      "name": "argv",
+      "flag": "--argv",
+      "type": "string",
+      "description": "The command sink's program and arguments, as a JSON array"
+    },
+    {
+      "name": "botTokenFile",
+      "flag": "--bot-token-file",
+      "type": "string",
+      "description": "Absolute path of a 0600 file holding a Discord bot token"
+    },
+    {
+      "name": "channelId",
+      "flag": "--channel-id",
+      "type": "string",
+      "description": "The Discord channel the bot posts to"
+    },
+    {
+      "name": "sink",
+      "flag": "--sink",
+      "type": "string",
+      "description": "With --test, test only this sink: discord or command"
+    },
+    {
+      "name": "test",
+      "flag": "--test",
+      "type": "boolean",
+      "default": false,
+      "description": "Send a test alert to each sink and print what it answered"
+    },
+    {
+      "name": "webhookFile",
+      "flag": "--webhook-file",
+      "type": "string",
+      "description": "Absolute path of a 0600 file holding a Discord webhook URL"
+    }
+  ],
+  "examples": [
+    "hydra alerts",
+    "hydra alerts discord --webhook-file ~/.hydra/credentials/discord-webhook",
+    "hydra alerts command --argv '[\"/usr/local/bin/notify\", \"--from\", \"hydra\"]'",
+    "hydra alerts --test --sink discord"
+  ],
+  "commands": []
+}
+
+$ hydra help alerts
+exit 0
+out:
+hydra alerts
+Show where Hydra sends alerts, set a sink, or send a test alert
+
+Usage:
+  hydra alerts [sink] [options]
+
+Arguments:
+  sink  Sink to set: discord or command (optional)
+
+Options:
+      --argv <value>            The command sink's program and arguments, as a JSON array
+      --bot-token-file <value>  Absolute path of a 0600 file holding a Discord bot token
+      --channel-id <value>      The Discord channel the bot posts to
+      --sink <value>            With --test, test only this sink: discord or command
+      --test                    Send a test alert to each sink and print what it answered
+      --webhook-file <value>    Absolute path of a 0600 file holding a Discord webhook URL
+  -j, --json                    Write one JSON document to stdout
+
+Examples:
+  hydra alerts
+  hydra alerts discord --webhook-file ~/.hydra/credentials/discord-webhook
+  hydra alerts command --argv '["/usr/local/bin/notify", "--from", "hydra"]'
+  hydra alerts --test --sink discord
+
+Exit codes:
+  0  success
+  1  failure
+  2  usage error
+
+$ hydra help alerts --all
+exit 0
+out:
+hydra alerts
+Show where Hydra sends alerts, set a sink, or send a test alert
+
+Usage:
+  hydra alerts [sink] [options]
+
+Arguments:
+  sink  Sink to set: discord or command (optional)
+
+Options:
+      --argv <value>            The command sink's program and arguments, as a JSON array
+      --bot-token-file <value>  Absolute path of a 0600 file holding a Discord bot token
+      --channel-id <value>      The Discord channel the bot posts to
+      --sink <value>            With --test, test only this sink: discord or command
+      --test                    Send a test alert to each sink and print what it answered
+      --webhook-file <value>    Absolute path of a 0600 file holding a Discord webhook URL
+  -j, --json                    Write one JSON document to stdout
+
+Examples:
+  hydra alerts
+  hydra alerts discord --webhook-file ~/.hydra/credentials/discord-webhook
+  hydra alerts command --argv '["/usr/local/bin/notify", "--from", "hydra"]'
+  hydra alerts --test --sink discord
+
+Exit codes:
+  0  success
+  1  failure
+  2  usage error
+
+$ hydra doctor --help
+exit 0
+out:
+hydra doctor
+Check the home, credentials and alert sinks, and each runner's DNS and job hooks; exits 1 when a check fails
+
+Usage:
+  hydra doctor [options]
+
+Options:
+  -j, --json  Write one JSON document to stdout
+
+Examples:
+  hydra doctor
+  hydra doctor --json
+
+Exit codes:
+  0  success
+  1  failure
+  2  usage error
+
+$ hydra doctor --help --json
+exit 0
+out:
+{
+  "name": "doctor",
+  "path": "hydra doctor",
+  "description": "Check the home, credentials and alert sinks, and each runner's DNS and job hooks; exits 1 when a check fails",
+  "tier": "advanced",
+  "json": true,
+  "prompts": false,
+  "passthrough": false,
+  "positionals": [],
+  "options": [],
+  "examples": [
+    "hydra doctor",
+    "hydra doctor --json"
+  ],
+  "commands": []
+}
+
+$ hydra help doctor
+exit 0
+out:
+hydra doctor
+Check the home, credentials and alert sinks, and each runner's DNS and job hooks; exits 1 when a check fails
+
+Usage:
+  hydra doctor [options]
+
+Options:
+  -j, --json  Write one JSON document to stdout
+
+Examples:
+  hydra doctor
+  hydra doctor --json
+
+Exit codes:
+  0  success
+  1  failure
+  2  usage error
+
+$ hydra help doctor --all
+exit 0
+out:
+hydra doctor
+Check the home, credentials and alert sinks, and each runner's DNS and job hooks; exits 1 when a check fails
+
+Usage:
+  hydra doctor [options]
+
+Options:
+  -j, --json  Write one JSON document to stdout
+
+Examples:
+  hydra doctor
+  hydra doctor --json
+
+Exit codes:
+  0  success
+  1  failure
+  2  usage error
+
+$ hydra supervise --help
+exit 0
+out:
+hydra supervise
+Keep the runners that should be running alive, and watch them on GitHub, until stopped
+
+Usage:
+  hydra supervise [options]
+
+Options:
+      --check-interval <number>      Minutes between checks of what GitHub shows for each runner; 0 turns them off (default: 5)
+      --interval <number>            Seconds between looks at the runner processes (default: 15)
+      --offline-after <number>       Minutes a running runner may show offline on GitHub before it is restarted (default: 10)
+      --once                         Look once, act, and exit
+      --reconcile-interval <number>  Minutes between deletions of stale registrations; 0 turns them off (default: 60)
+
+Examples:
+  hydra supervise
+  hydra supervise --interval 30 --reconcile-interval 0
+  hydra supervise --once
+
+Exit codes:
+  0  success
+  1  failure
+  2  usage error
+
+$ hydra supervise --help --json
+exit 0
+out:
+{
+  "name": "supervise",
+  "path": "hydra supervise",
+  "description": "Keep the runners that should be running alive, and watch them on GitHub, until stopped",
+  "tier": "internal",
+  "json": false,
+  "prompts": false,
+  "passthrough": false,
+  "positionals": [],
+  "options": [
+    {
+      "name": "checkInterval",
+      "flag": "--check-interval",
+      "type": "number",
+      "default": 5,
+      "description": "Minutes between checks of what GitHub shows for each runner; 0 turns them off"
+    },
+    {
+      "name": "interval",
+      "flag": "--interval",
+      "type": "number",
+      "default": 15,
+      "description": "Seconds between looks at the runner processes"
+    },
+    {
+      "name": "offlineAfter",
+      "flag": "--offline-after",
+      "type": "number",
+      "default": 10,
+      "description": "Minutes a running runner may show offline on GitHub before it is restarted"
+    },
+    {
+      "name": "once",
+      "flag": "--once",
+      "type": "boolean",
+      "default": false,
+      "description": "Look once, act, and exit"
+    },
+    {
+      "name": "reconcileInterval",
+      "flag": "--reconcile-interval",
+      "type": "number",
+      "default": 60,
+      "description": "Minutes between deletions of stale registrations; 0 turns them off"
+    }
+  ],
+  "examples": [
+    "hydra supervise",
+    "hydra supervise --interval 30 --reconcile-interval 0",
+    "hydra supervise --once"
+  ],
+  "commands": []
+}
+
+$ hydra help supervise
+exit 0
+out:
+hydra supervise
+Keep the runners that should be running alive, and watch them on GitHub, until stopped
+
+Usage:
+  hydra supervise [options]
+
+Options:
+      --check-interval <number>      Minutes between checks of what GitHub shows for each runner; 0 turns them off (default: 5)
+      --interval <number>            Seconds between looks at the runner processes (default: 15)
+      --offline-after <number>       Minutes a running runner may show offline on GitHub before it is restarted (default: 10)
+      --once                         Look once, act, and exit
+      --reconcile-interval <number>  Minutes between deletions of stale registrations; 0 turns them off (default: 60)
+
+Examples:
+  hydra supervise
+  hydra supervise --interval 30 --reconcile-interval 0
+  hydra supervise --once
+
+Exit codes:
+  0  success
+  1  failure
+  2  usage error
+
+$ hydra help supervise --all
+exit 0
+out:
+hydra supervise
+Keep the runners that should be running alive, and watch them on GitHub, until stopped
+
+Usage:
+  hydra supervise [options]
+
+Options:
+      --check-interval <number>      Minutes between checks of what GitHub shows for each runner; 0 turns them off (default: 5)
+      --interval <number>            Seconds between looks at the runner processes (default: 15)
+      --offline-after <number>       Minutes a running runner may show offline on GitHub before it is restarted (default: 10)
+      --once                         Look once, act, and exit
+      --reconcile-interval <number>  Minutes between deletions of stale registrations; 0 turns them off (default: 60)
+
+Examples:
+  hydra supervise
+  hydra supervise --interval 30 --reconcile-interval 0
+  hydra supervise --once
+
+Exit codes:
+  0  success
+  1  failure
+  2  usage error
+

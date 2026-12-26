@@ -1,0 +1,66 @@
+namespace hydra
+
+/// The commands about the service in one course for the service manager of `platform`, whose
+/// definition is `file`; `gone` is how it answers that it knows no such service.
+priv fn service_command_course(name: str, platform: str, file: str, gone: SiteStep) -> ShellCourse {
+    let records = [record_text("r-1", 1, ""), record_text("r-2", 2, "stopped"), record_text("r-3", 3, "running")]
+    let steps: Vec<SiteStep> = [
+        gone.clone(),
+        hydra_line("service"),
+        hydra_line("service --json"),
+        hydra_line("service install --dry-run"),
+        hydra_line("service install --dry-run --json"),
+        hydra_line("service install --dry-run --daemon"),
+        hydra_line("service install --dry-run --daemon --json"),
+        hydra_line("service install"),
+        hydra_line("service install --json"),
+        hydra_line("service uninstall --yes"),
+        hydra_line("service uninstall --yes --json"),
+        hydra_line("start main r-1"),
+        step("take", "service"),
+        hydra_line("service install --yes"),
+        step("show", file),
+        hydra_line("service"),
+        hydra_line("service --json"),
+        hydra_line("service install --yes --json"),
+        hydra_line("service uninstall"),
+        hydra_line("service uninstall --dry-run"),
+        hydra_line("service uninstall --dry-run --json"),
+        hydra_line("service uninstall --yes"),
+        step("show", file),
+        step("hold", "r-1"),
+        hydra_line("service"),
+        hydra_line("service --json"),
+        hydra_line("service install --yes"),
+        do_with("put", ".hydra/config.json", "{}"),
+        hydra_line("service"),
+        hydra_line("service install --yes"),
+        hydra_line("service uninstall --yes --json"),
+    ]
+    ShellCourse { name: name.clone(), steps, platform: platform.clone(), records: records.to_vec(), planted: ["r-1", "r-2"], watch: true }
+}
+
+test "command: service tells about, installs and removes the service of macOS" {
+    provide { std.sys.Host, clikit.Sys.Live, Groups.Live } {
+        assert_course(service_command_course("command-service-launchd", "darwin", "Library/LaunchAgents/org.r5nlabs.hydra.plist", answers_with("print", "113 Could not find service")))?
+    }
+}
+
+test "command: service tells about, installs and removes the service of Linux" {
+    provide { std.sys.Host, clikit.Sys.Live, Groups.Live } {
+        assert_course(service_command_course("command-service-systemd", "linux", ".config/systemd/user/org.r5nlabs.hydra.service", answers_with("is-active", "3")))?
+    }
+}
+
+test "command: supervise --once passes once over the runners and leaves them running" {
+    provide { std.sys.Host, clikit.Sys.Live, Groups.Live } {
+        assert_commands("supervise", [record_text("r-1", 1, "running"), record_text("r-2", 2, "stopped")], ["r-1", "r-2"], [
+            do_with("put", "runners/r-2/.runner", SECOND_RUNNER),
+            hydra_line("supervise --once"),
+            hydra_line("status"),
+            hydra_line("supervise --once --json"),
+            step("hold", "r-1"),
+            hydra_line("supervise --once"),
+        ])?
+    }
+}

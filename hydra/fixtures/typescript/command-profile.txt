@@ -1,0 +1,197 @@
+=== command-profile
+$ hydra start --create --count 2 --concurrency 1
+exit 0
+out:
+Downloading runner binary...
+Runner v2.3.4 ready
++ r-1
++ r-2
+Created 2 runner(s) for "main".
+▶ r-1
+▶ r-2
+Started 2 runner(s).
+GET /repos/actions/runner/releases/latest
+POST /repos/example/repo/actions/runners/registration-token
+POST /repos/example/repo/actions/runners/registration-token
+curl --fail --silent --show-error --location -o <root>/.hydra/shared/.github-2.3.4-<random>/actions-runner-linux-x64-2.3.4.tar.gz https://github.com/actions/runner/releases/download/v2.3.4/actions-runner-linux-x64-2.3.4.tar.gz
+config.sh [--url] [https://github.com/example/repo] [--name] [r-1] [--unattended] [--disableupdate] with fixture-registration-token
+config.sh [--url] [https://github.com/example/repo] [--name] [r-2] [--unattended] [--disableupdate] with fixture-registration-token
+r-1 running, r-2 running | r-1 up, r-2 up
+$ hydra profile
+exit 0
+out:
+main (default)
+URL: https://github.com/example/repo
+Provider: github
+OS: linux
+Name: r
+Runners: 2/1 created, 2 running
+1 profile(s)
+r-1 running, r-2 running | r-1 up, r-2 up
+$ hydra profile
+exit 0
+out:
+main (default)
+URL: https://github.com/example/repo
+Provider: github
+OS: linux
+Name: r
+Runners: 2/1 created, 2 running
+spare
+URL: https://github.com/example
+Provider: github
+OS: linux
+Name: s
+Runners: 0/undefined created, 0 running
+Labels: gpu,big
+2 profile(s)
+r-1 -, r-2 - | r-1 up, r-2 up
+$ hydra profile --json
+exit 0
+out:
+{
+  "defaultProfile": "main",
+  "profiles": [
+    {
+      "default": true,
+      "name": "main",
+      "namePrefix": "r",
+      "numberOfMachines": 1,
+      "os": "<os>",
+      "provider": "github",
+      "runners": 2,
+      "running": 2,
+      "url": "https://github.com/example/repo"
+    },
+    {
+      "default": false,
+      "name": "spare",
+      "namePrefix": "s",
+      "os": "<os>",
+      "provider": "github",
+      "runners": 0,
+      "running": 0,
+      "url": "https://github.com/example",
+      "labels": "gpu,big"
+    }
+  ]
+}
+
+r-1 -, r-2 - | r-1 up, r-2 up
+$ hydra profile spare
+exit 0
+out:
+spare
+URL: https://github.com/example
+Provider: github
+OS: linux
+Name: s
+Runners: 0/undefined created, 0 running
+Labels: gpu,big
+r-1 -, r-2 - | r-1 up, r-2 up
+$ hydra profile main --json
+exit 0
+out:
+{
+  "defaultProfile": "main",
+  "profiles": [
+    {
+      "default": true,
+      "name": "main",
+      "namePrefix": "r",
+      "numberOfMachines": 1,
+      "os": "<os>",
+      "provider": "github",
+      "runners": 2,
+      "running": 2,
+      "url": "https://github.com/example/repo"
+    }
+  ]
+}
+
+r-1 -, r-2 - | r-1 up, r-2 up
+$ hydra profile gone
+exit 1
+err:
+Profile "gone" not found
+Known profiles: main, spare
+r-1 -, r-2 - | r-1 up, r-2 up
+$ hydra profile spare --default
+exit 0
+out:
+Default profile set to "spare".
+r-1 -, r-2 - | r-1 up, r-2 up
+$ hydra profile spare --default --json
+exit 0
+out:
+{
+  "changed": false,
+  "defaultProfile": "spare"
+}
+
+r-1 -, r-2 - | r-1 up, r-2 up
+$ hydra profile main --remove
+exit 2
+err:
+Runner removal requires confirmation
+Pass --yes to remove the profile and its runners without a prompt: hydra profile --remove main --yes
+r-1 -, r-2 - | r-1 up, r-2 up
+$ hydra profile main --remove --yes
+exit 1
+out:
+Stopping and removing r-1...
+✗ r-1
+err:
+Mint a runner removal token for example/repo failed: POST /repos/example/repo/actions/runners/remove-token returned 404 (Not Found)
+gh needs admin access to the repository
+POST /repos/example/repo/actions/runners/remove-token
+r-1 stopped, r-2 - | r-1 up, r-2 up
+$ hydra profile main --remove --yes --json
+exit 0
+out:
+{
+  "profile": "main",
+  "removed": true,
+  "runners": [
+    "r-1",
+    "r-2"
+  ]
+}
+
+err:
+Stopping and removing r-1...
+- r-1
+Stopping and removing r-2...
+- r-2
+POST /repos/example/repo/actions/runners/remove-token
+POST /repos/example/repo/actions/runners/remove-token
+config.sh [remove] with fixture-removal-token
+config.sh [remove] with fixture-removal-token
+ | 
+# .hydra/config.json
+{"defaultProfile":"spare","profiles":{"spare":{"directory":"<root>/spare","labels":"gpu,big","name":"s","os":"<os>","provider":"github","url":"https://github.com/example"}},"runners":[]}
+$ hydra profile main --remove
+exit 0
+out:
+Removed profile "main".
+ | 
+# .hydra/config.json
+{"defaultProfile":"spare","profiles":{"spare":{"directory":"<root>/spare","labels":"gpu,big","name":"s","os":"<os>","provider":"github","url":"https://github.com/example"}},"runners":[]}
+$ hydra profile spare --remove --json
+exit 0
+out:
+{
+  "profile": "spare",
+  "removed": true,
+  "runners": []
+}
+
+ | 
+# .hydra/config.json
+{"profiles":{},"runners":[]}
+$ hydra profile
+exit 1
+err:
+No profiles configured
+Run hydra init to set up a profile
+ | 

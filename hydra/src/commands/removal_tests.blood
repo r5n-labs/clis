@@ -1,0 +1,154 @@
+namespace hydra
+
+/// The config of the site with the runners `ids`, and a second profile that has none.
+priv fn two_profiles(ids: [str]) -> SiteStep {
+    let records: Vec<str> = []
+    for i in 0..ids.len() {
+        records.push(record_text(ids[i], i + 1, ""))
+    }
+    let spare = r#""spare":{"directory":"<root>/spare","labels":"gpu,big","name":"s","os":"linux","provider":"github","url":"https://github.com/example"}},"#
+    do_with("put", ".hydra/config.json", PASSES_CONFIG.replace("<records>", std.text.join(records, ",")).replace("}},", "},$spare"))
+}
+
+test "command: remove tells what it will do, asks for consent, and stops at the runner it cannot remove" {
+    provide { std.sys.Host, clikit.Sys.Live, Groups.Live } {
+        assert_commands("remove", [], [], [
+            hydra_line("start --create --count 4 --concurrency 1"),
+            hydra_line("remove --dry-run"),
+            hydra_line("remove main r-2 --dry-run --json"),
+            hydra_line("remove"),
+            hydra_line("remove main --json"),
+            hydra_line("remove main r-9 --yes"),
+            hydra_line("remove main r-2"),
+            step("take", "runners/r-4/.runner"),
+            hydra_line("remove main r-4 --json"),
+            do_with("put", "config.before", "case $$PWD in */r-3) echo 'refused by the server' >&2; exit 1;; esac"),
+            hydra_line("remove --yes --json"),
+            hydra_line("remove --yes"),
+            step("take", "config.before"),
+            step("take", "api/remove-token"),
+            hydra_line("remove --yes"),
+            do_with("put", "api/remove-token", "{\"token\":\"$REMOVAL_TOKEN\"}"),
+            hydra_line("remove --yes --json"),
+            hydra_line("remove"),
+        ])?
+    }
+}
+
+test "command: profile lists, sets the default one and removes one with its runners" {
+    provide { std.sys.Host, clikit.Sys.Live, Groups.Live } {
+        assert_commands("profile", [], [], [
+            hydra_line("start --create --count 2 --concurrency 1"),
+            hydra_line("profile"),
+            two_profiles(["r-1", "r-2"]),
+            hydra_line("profile"),
+            hydra_line("profile --json"),
+            hydra_line("profile spare"),
+            hydra_line("profile main --json"),
+            hydra_line("profile gone"),
+            hydra_line("profile spare --default"),
+            hydra_line("profile spare --default --json"),
+            hydra_line("profile main --remove"),
+            step("take", "api/remove-token"),
+            hydra_line("profile main --remove --yes"),
+            do_with("put", "api/remove-token", "{\"token\":\"$REMOVAL_TOKEN\"}"),
+            hydra_line("profile main --remove --yes --json"),
+            step("show", ".hydra/config.json"),
+            two_profiles([]),
+            hydra_line("profile main --remove"),
+            step("show", ".hydra/config.json"),
+            hydra_line("profile spare --remove --json"),
+            step("show", ".hydra/config.json"),
+            hydra_line("profile"),
+        ])?
+    }
+}
+
+test "command: cleanup removes old logs, workspaces of stopped runners and unused downloads, with consent" {
+    provide { std.sys.Host, clikit.Sys.Live, Groups.Live } {
+        let old_log = "runners/r-1/_diag/Runner_20200101-000000-utc.log"
+        let shared_old = ".hydra/shared/github/1.0.0/bin/Runner.Listener"
+        let fill: Vec<SiteStep> = [
+            do_with("put", old_log, "an old log\n"),
+            step("old", old_log),
+            do_with("put", "runners/r-1/_diag/Runner_20260101-000000-utc.log", "a new log\n"),
+            do_with("put", "runners/r-1/_work/repo/file", "a checkout\n"),
+            do_with("put", "runners/r-2/_work/repo/file", "a checkout\n"),
+            do_with("put", shared_old, "listener"),
+        ]
+        let steps: Vec<SiteStep> = [hydra_line("start --create --count 2 --concurrency 1"), hydra_line("stop main r-1")]
+        steps.append_cloned(fill)
+        steps.append_cloned([
+            hydra_line("cleanup --dry-run"),
+            hydra_line("cleanup --dry-run --json"),
+            hydra_line("cleanup"),
+            hydra_line("cleanup --work"),
+            hydra_line("cleanup --work --json"),
+            hydra_line("cleanup --logs --days 5000"),
+            hydra_line("cleanup --logs --json"),
+            hydra_line("cleanup --logs"),
+            hydra_line("cleanup --yes"),
+            hydra_line("cleanup --yes --json"),
+        ])
+        steps.append_cloned(fill)
+        steps.append_cloned([
+            hydra_line("cleanup --shared --work --yes --json"),
+            step("show", "runners/r-2/_work/repo/file"),
+            step("show", "runners/r-1/_work/repo/file"),
+            do_with("put", ".hydra/config.json", "{}"),
+            hydra_line("cleanup"),
+        ])
+        assert_commands("cleanup", [], [], steps)?
+    }
+}
+
+test "command: a cleanup that is due follows start and update, and never fails them" {
+    provide { std.sys.Host, clikit.Sys.Live, Groups.Live } {
+        let old_log = "runners/r-1/_diag/Runner_20200101-000000-utc.log"
+        let settings = r#""cleanup":{"auto":true,"targets":["logs","work"]}"#
+        let fill: Vec<SiteStep> = [
+            do_with("put", old_log, "an old log that is longer than the others\n"),
+            step("old", old_log),
+            do_with("put", "runners/r-1/_diag/Runner_20260101-000000-utc.log", "a new log\n"),
+        ]
+        let steps: Vec<SiteStep> = [home_with(1, [record_text("r-1", 1, "")], settings)]
+        steps.append_cloned(fill)
+        steps.append_cloned([hydra_line("start"), hydra_line("start")])
+        steps.append_cloned(fill)
+        steps.append_cloned([hydra_line("start"), home_with(1, [record_text("r-1", 1, "")], settings), hydra_line("start --json")])
+        assert_commands("cleanup-due", [], ["r-1"], steps)?
+    }
+}
+
+test "command: cleanup --registrations deletes only what this home recorded and lost, and says what it keeps" {
+    provide { std.sys.Host, clikit.Sys.Live, Groups.Live } {
+        let on_github: Vec<(u64, str, str, bool)> = [(1, "r-1", "offline", false), (2, "r-2", "offline", false), (3, "r-3", "offline", true), (4, "r-4", "online", false), (8, "r-8", "offline", false)]
+        let steps: Vec<SiteStep> = [listed(on_github)]
+        for r in on_github {
+            steps.push(do_with("put", "api/${r.0}", registration_text(r.0, r.1, r.2, r.3)))
+        }
+        steps.append_cloned([
+            hydra_line("cleanup --registrations --dry-run"),
+            hydra_line("cleanup --registrations --dry-run --json"),
+            hydra_line("cleanup --registrations"),
+            hydra_line("cleanup --registrations --json"),
+            do_with("put", "api/2.delete", "422"),
+            hydra_line("cleanup --registrations --yes"),
+            step("take", "api/2.delete"),
+            hydra_line("cleanup --registrations --yes"),
+            hydra_line("cleanup --registrations --yes --json"),
+            do_with("put", "api/2", registration_text(2, "r-2", "online", false)),
+            hydra_line("cleanup --registrations --yes --json"),
+            hydra_line("cleanup --registrations --logs --yes"),
+            listed([(1, "r-1", "offline", false)]),
+            hydra_line("cleanup --registrations"),
+            do_with("put", ".hydra/config.json", PASSES_CONFIG.replace("<records>", "")),
+            do_with("put", "project/.hydra/config.json", "{damaged"),
+            step("cwd", "project"),
+            hydra_line("cleanup --registrations --yes --home <root>/.hydra"),
+            hydra_line("cleanup --registrations --yes --home <root>/.hydra --json"),
+        ])
+        let records = [record_text("r-1", 1, ""), record_text("r-2", 2, ""), record_text("r-3", 3, ""), record_text("r-4", 4, ""), record_text("r-5", 5, "")]
+        assert_commands("registrations", records, ["r-1"], steps)?
+    }
+}

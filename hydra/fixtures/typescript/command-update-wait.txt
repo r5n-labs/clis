@@ -1,0 +1,250 @@
+=== command-update-wait
+$ hydra start --create --count 3 --concurrency 1
+exit 0
+out:
+Downloading runner binary...
+Runner v2.3.4 ready
++ r-1
++ r-2
++ r-3
+Created 3 runner(s) for "main".
+▶ r-1
+▶ r-2
+▶ r-3
+Started 3 runner(s).
+GET /repos/actions/runner/releases/latest
+POST /repos/example/repo/actions/runners/registration-token
+POST /repos/example/repo/actions/runners/registration-token
+POST /repos/example/repo/actions/runners/registration-token
+curl --fail --silent --show-error --location -o <root>/.hydra/shared/.github-2.3.4-<random>/actions-runner-linux-x64-2.3.4.tar.gz https://github.com/actions/runner/releases/download/v2.3.4/actions-runner-linux-x64-2.3.4.tar.gz
+config.sh [--url] [https://github.com/example/repo] [--name] [r-1] [--unattended] [--disableupdate] with fixture-registration-token
+config.sh [--url] [https://github.com/example/repo] [--name] [r-2] [--unattended] [--disableupdate] with fixture-registration-token
+config.sh [--url] [https://github.com/example/repo] [--name] [r-3] [--unattended] [--disableupdate] with fixture-registration-token
+r-1 running, r-2 running, r-3 running | r-1 up, r-2 up, r-3 up
+$ hydra update --wait --timeout 1
+exit 1
+out:
+Checking for updates for "main"...
+Latest: v2.3.5
+Updating r-1...
+✓ r-1 (restarted)
+Waiting for r-1 to show online on GitHub...
+✓ r-1 online
+Updating r-2...
+✓ r-2 (restarted)
+Waiting for r-2 to show online on GitHub...
+✗ r-2 not online
+Updated 2 runner(s).
+err:
+Rollout stopped: r-2 not online after 1s
+r-2 did not come back online; the other runners keep their current version. Fix them, then run hydra update again.
+GET /repos/actions/runner/releases/latest
+GET /repos/example/repo/actions/runners?per_page=100
+GET /repos/example/repo/actions/runners?per_page=100
+GET /repos/example/repo/actions/runners?per_page=100
+curl --fail --silent --show-error --location -o <root>/.hydra/shared/.github-2.3.5-<random>/actions-runner-linux-x64-2.3.5.tar.gz https://github.com/actions/runner/releases/download/v2.3.5/actions-runner-linux-x64-2.3.5.tar.gz
+r-1 running, r-2 running, r-3 running | r-1 up, r-2 up, r-3 up
+$ hydra update --wait --timeout 1 --json
+exit 0
+out:
+{
+  "failed": [],
+  "refreshed": [],
+  "restartNeeded": [],
+  "skipped": [],
+  "updated": [
+    {
+      "id": "r-3",
+      "profile": "main",
+      "restarted": true,
+      "version": "2.3.5"
+    }
+  ]
+}
+
+err:
+Checking for updates for "main"...
+Latest: v2.3.5
+Updating r-1...
+● r-1 up to date
+Updating r-2...
+● r-2 up to date
+Updating r-3...
+✓ r-3 (restarted)
+Waiting for r-3 to show online on GitHub...
+✓ r-3 online
+Updated 1 runner(s).
+GET /repos/actions/runner/releases/latest
+GET /repos/example/repo/actions/runners?per_page=100
+r-1 running, r-2 running, r-3 running | r-1 up, r-2 up, r-3 up
+$ hydra update --wait --timeout 1 --json
+exit 1
+out:
+{
+  "failed": [],
+  "refreshed": [],
+  "restartNeeded": [],
+  "skipped": [
+    {
+      "id": "r-3",
+      "profile": "main",
+      "reason": "rollout-halted"
+    }
+  ],
+  "updated": [
+    {
+      "id": "r-1",
+      "profile": "main",
+      "restarted": true,
+      "version": "2.3.6"
+    },
+    {
+      "id": "r-2",
+      "profile": "main",
+      "restarted": true,
+      "version": "2.3.6"
+    }
+  ],
+  "halted": {
+    "pending": [
+      "r-2"
+    ],
+    "profile": "main",
+    "reason": "r-2 not online after 1s"
+  }
+}
+
+err:
+Checking for updates for "main"...
+Latest: v2.3.6
+Updating r-1...
+✓ r-1 (restarted)
+Waiting for r-1 to show online on GitHub...
+✓ r-1 online
+Updating r-2...
+✓ r-2 (restarted)
+Waiting for r-2 to show online on GitHub...
+✗ r-2 not online
+Updated 2 runner(s).
+Rollout stopped: r-2 not online after 1s
+r-2 did not come back online; the other runners keep their current version. Fix them, then run hydra update again.
+GET /repos/actions/runner/releases/latest
+GET /repos/example/repo/actions/runners?per_page=100
+GET /repos/example/repo/actions/runners?per_page=100
+GET /repos/example/repo/actions/runners?per_page=100
+curl --fail --silent --show-error --location -o <root>/.hydra/shared/.github-2.3.6-<random>/actions-runner-linux-x64-2.3.6.tar.gz https://github.com/actions/runner/releases/download/v2.3.6/actions-runner-linux-x64-2.3.6.tar.gz
+r-1 running, r-2 running, r-3 running | r-1 up, r-2 up, r-3 up
+$ hydra update --wait --timeout 1
+exit 1
+out:
+Checking for updates for "main"...
+Latest: v2.3.6
+Updating r-1...
+● r-1 up to date
+Updating r-2...
+● r-2 up to date
+Updating r-3...
+✓ r-3 (restarted)
+Waiting for r-3 to show online on GitHub...
+✗ cannot confirm that r-3 came back online: List the runners of example/repo failed: GET /repos/example/repo/actions/runners?per_page=100 returned 404 (Not Found)
+Updated 1 runner(s).
+err:
+Rollout stopped: cannot confirm that r-3 came back online: List the runners of example/repo failed: GET /repos/example/repo/actions/runners?per_page=100 returned 404 (Not Found)
+r-3 did not come back online; the other runners keep their current version. Fix them, then run hydra update again.
+GET /repos/actions/runner/releases/latest
+GET /repos/example/repo/actions/runners?per_page=100
+r-1 running, r-2 running, r-3 running | r-1 up, r-2 up, r-3 up
+$ hydra update --wait --timeout 1 --json
+exit 1
+out:
+{
+  "failed": [],
+  "refreshed": [],
+  "restartNeeded": [],
+  "skipped": [
+    {
+      "id": "r-2",
+      "profile": "main",
+      "reason": "rollout-halted"
+    },
+    {
+      "id": "r-3",
+      "profile": "main",
+      "reason": "rollout-halted"
+    }
+  ],
+  "updated": [
+    {
+      "id": "r-1",
+      "profile": "main",
+      "restarted": true,
+      "version": "2.3.7"
+    }
+  ],
+  "halted": {
+    "pending": [
+      "r-1"
+    ],
+    "profile": "main",
+    "reason": "cannot confirm that r-1 came back online: List the runners of example/repo failed: GET /repos/example/repo/actions/runners?per_page=100 returned 404 (Not Found)"
+  }
+}
+
+err:
+Checking for updates for "main"...
+Latest: v2.3.7
+Updating r-1...
+✓ r-1 (restarted)
+Waiting for r-1 to show online on GitHub...
+✗ cannot confirm that r-1 came back online: List the runners of example/repo failed: GET /repos/example/repo/actions/runners?per_page=100 returned 404 (Not Found)
+Updated 1 runner(s).
+Rollout stopped: cannot confirm that r-1 came back online: List the runners of example/repo failed: GET /repos/example/repo/actions/runners?per_page=100 returned 404 (Not Found)
+r-1 did not come back online; the other runners keep their current version. Fix them, then run hydra update again.
+GET /repos/actions/runner/releases/latest
+GET /repos/example/repo/actions/runners?per_page=100
+curl --fail --silent --show-error --location -o <root>/.hydra/shared/.github-2.3.7-<random>/actions-runner-linux-x64-2.3.7.tar.gz https://github.com/actions/runner/releases/download/v2.3.7/actions-runner-linux-x64-2.3.7.tar.gz
+r-1 running, r-2 running, r-3 running | r-1 up, r-2 up, r-3 up
+$ hydra stop --concurrency 1
+exit 0
+out:
+■ r-1
+■ r-2
+■ r-3
+Stopped 3 runner(s).
+r-1 stopped, r-2 stopped, r-3 stopped | r-1 down, r-2 down, r-3 down
+$ hydra update --wait --json
+exit 0
+out:
+{
+  "failed": [],
+  "refreshed": [],
+  "restartNeeded": [],
+  "skipped": [],
+  "updated": [
+    {
+      "id": "r-2",
+      "profile": "main",
+      "restarted": false,
+      "version": "2.3.7"
+    },
+    {
+      "id": "r-3",
+      "profile": "main",
+      "restarted": false,
+      "version": "2.3.7"
+    }
+  ]
+}
+
+err:
+Checking for updates for "main"...
+Latest: v2.3.7
+Updating r-1...
+● r-1 up to date
+Updating r-2...
+✓ r-2
+Updating r-3...
+✓ r-3
+Updated 2 runner(s).
+GET /repos/actions/runner/releases/latest
+r-1 stopped, r-2 stopped, r-3 stopped | r-1 down, r-2 down, r-3 down
