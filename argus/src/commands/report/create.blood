@@ -1,9 +1,28 @@
 namespace argus
 
 /// `argus report create`.
-priv fn run_report_create(call: Call) -> clikit.Outcome needs { std.sys.Fs, clikit.Sys, clikit.Console } fails { clikit.Fault } {
+priv fn run_report_create(call: Call) -> clikit.Outcome needs { std.sys.Fs, std.sys.Stdio, FileMode, clikit.Sys, clikit.Console } fails { clikit.Fault } {
     let loaded = open_review(call)?
-    let _only = only_globs(call)
-    let _base = review_base(call, loaded, call.interactive)?
-    fail unfinished(call)
+    let base = asked_base(call, loaded, call.interactive)?
+    let files = capture_files(loaded)?
+    let report = fresh_report(call, loaded, FreshReview { store: evaluation_store(loaded), base: base.clone(), only: only_globs(call), counts_requests: true })?
+    save_review(call, loaded, base, files, move report)?
+}
+
+/// Saves `r`, planned with `base` while the project had `files`, and its verdict template.
+priv fn save_review(call: Call, loaded: LoadedConfig, base: Option<str>, files: [(str, str)], move r: Report) -> clikit.Outcome needs { std.sys.Fs, std.sys.Stdio, FileMode } fails { clikit.Fault } {
+    let report = move r
+    join_verdicts(saved_verdicts(loaded)?, mut report)?
+    let snapshots = review_snapshots(loaded)
+    save_snapshot(snapshots, mut report, files)?
+    tell_template(save_verdict_template(snapshots, mut report, candidate_template(call))?)
+    let path = snapshot_path(snapshots, report.snapshot_id ?? "")?
+    if call.json {
+        let members = moved_members(report_index_json(report))
+        members.push(("snapshotPath", clikit.str_json(path)))
+        return clikit.Outcome { doc: moved_object(members), text: "" }
+    }
+    let catalogue = review_catalogue(move report, has_flag(call, "includeVerified"))
+    let text = snapshot_summary_text(catalogue, ReportPlace { config: loaded.path.clone(), path, base: base.clone() }) catch { e => fail fault_of(e) }
+    clikit.Outcome { doc: .Null, text }
 }

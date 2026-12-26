@@ -186,7 +186,7 @@ priv fn blood_ask(root: str, s: RunStep, runner: Runner) -> Vec<str> needs { std
     }
     let out: Vec<str> = [how]
     for stream in [("out:", std.text.from_utf8_lossy(said.view_of())), ("err:", ended.stderr.clone())] {
-        let shown = text_shown(if runner is .TypeScript && stream.0 == "err:" { unframed(stream.1) } else { stream.1.clone() }, root, false)
+        let shown = text_shown(if runner is .TypeScript && stream.0 == "err:" { unframed(stream.1) } else { stream.1.clone() }, root, false, stream.0 == "out:")
         if !shown.is_empty() { out.append_cloned([stream.0.clone(), shown]) }
     }
     out.append_move(asked)

@@ -1,0 +1,18 @@
+namespace argus
+
+/// What a review is planned from, beside its configuration.
+priv struct FreshReview {
+    store: EvaluationStore
+    base: Option<str>
+    only: Option<Vec<str>> = .None
+    /// Whether the report says how many requests the plan still needs.
+    counts_requests: bool = false
+}
+
+/// The report on a review of the project as it is, `prepareReview` in commands/shared.ts and
+/// `reportData` after it. The planner is not ported yet, so this fails once the arguments are known to
+/// be good.
+priv fn fresh_report(call: Call, loaded: LoadedConfig, move r: FreshReview) -> Report fails { clikit.Fault } {
+    refuse_missing_base(loaded.config, r.base)?
+    fail unfinished(call)
+}

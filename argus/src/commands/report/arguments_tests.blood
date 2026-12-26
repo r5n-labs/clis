@@ -37,17 +37,15 @@ test "command: at a terminal argus report asks for the base of the change questi
     }
 }
 
-test "command: argus report says after its arguments that it is not part of the Blood Argus yet" {
+test "command: argus report create and verify say where the plan is needed that it is not part of the Blood Argus yet" {
     provide { std.sys.Host, Child.Live, FileMode.Live } {
-        for command in ["create --base HEAD", "list", "show abc", "export", "verify verdicts.json --base HEAD"] {
-            assert_unfinished("report $command --config all.json", "report ${command.split(" ")[0]}")?
-        }
+        assert_unfinished("report create --base HEAD --config all.json", "report create")?
         let t = std.r#test.TempDir.with_prefix("argus-asked")?
         defer std.r#test.TempDir.close_quiet(move t)
         let root = std.sys.Fs.resolve(t.path())?
         let _ = blood_course(root, review_project(), false)?
         let words = ["report", "verify", "verdicts.json", "--config", "all.json"]
-        let asked = blood_course(root, [visits(words, [[BASE_QUESTION, " HEAD ", clikit.ENTER]])], false)?
-        assert_same("asked", "$$ argus ${query_texts(words)}\nexit 1\n? $BASE_QUESTION\n› HEAD\n=  HEAD\nargus report verify is not part of the Blood Argus yet\nUse the released Argus for reviews and reports", asked)
+        let asked = blood_course(root, [visits(words, [[BASE_QUESTION, " HEAD ", clikit.ENTER]]), shows("cache")], false)?
+        assert_same("asked", "$$ argus ${query_texts(words)}\nexit 1\n? $BASE_QUESTION\n› HEAD\n=  HEAD\nargus report verify is not part of the Blood Argus yet\nUse the released Argus for reviews and reports\n# cache\n", asked)
     }
 }

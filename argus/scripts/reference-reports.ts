@@ -10,7 +10,7 @@ const REPORT_TIME = "2026-01-02T03:04:05.678Z";
 
 Date.prototype.toISOString = () => REPORT_TIME;
 
-type Plan = { contexts: unknown[]; items: { context: number; instructions: string }[] };
+export type Plan = { contexts: unknown[]; items: { context: number; instructions: string }[] };
 
 const hashed = (text: string) => createHash("sha256").update(text).digest("hex");
 const planned = (index: number, requests: number) => reported(inputFile(index), requests);
@@ -30,14 +30,14 @@ async function reported({ contexts, items, ...plan }: Plan, requests: number) {
   );
 }
 
-async function snapshots(state: string, root: string) {
+export async function snapshots(state: string, root: string) {
   const { ReviewSnapshotStore } = await loadSource("verification/ReviewSnapshotStore.ts");
   return new ReviewSnapshotStore({ root, stateDir: join(process.cwd(), state) });
 }
 
 const judged = () => judgedPlan(inputFile(0), input(1));
 
-async function judgedPlan(plan: Plan, verdicts: unknown[]) {
+export async function judgedPlan(plan: Plan, verdicts: unknown[]) {
   const { verificationSummary } = await loadSource("reports/verification-summary.ts");
   const report = await reported(plan, REPORT_REQUESTS);
   for (const [index, item] of report.results.entries()) item.verification = verdicts[index];

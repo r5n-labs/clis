@@ -13,6 +13,16 @@ import {
 import { hostname } from "node:os";
 import { dirname, join, relative } from "node:path";
 import { checkout, input, load, loadSource, plain, type Query, tree } from "./reference-kit";
+import {
+  counted,
+  dated,
+  namesPages,
+  pages,
+  plannedOptions,
+  plannedVariables,
+  saveReview,
+  withSnapshot,
+} from "./reference-reviews";
 import { transcript } from "./reference-terminal";
 
 type Step = [action: string, subject: string, text?: string];
@@ -27,47 +37,62 @@ const KEY_DELAY_MS = 25;
 const POLL_INTERVAL_MS = 5;
 const PROMPT_TIMEOUT_MS = 20_000;
 const SUGGESTED_FROM = 3;
+const ZONE = "America/New_York";
 const SEAT = { cols: 1000, rows: 50 };
 const COMPLAINT = /^[!~] /;
 const COLOUR = new RegExp(`${String.fromCharCode(27)}\\[[0-9;?]*[A-Za-z]`, "g");
 const FRAMED = /^[│◇●▲■◆└] {2}/;
 const FRAME_ONLY = /^[│└\s]*$/;
-const ERRNO_CAUSE = /E[A-Z]+: [^,"]+, \w+(?: '[^']*')?(?: -> '[^']*')?/g;
+const ERRNO_CAUSE = /\bE[A-Z]+: [^,"]+, \w+(?: '[^']*')?(?: -> '[^']*')?/g;
 const PARSER_CAUSE = /(?<=caused by:[^"\n]*)JSON Parse error: .*|JSON Parse error: (?:[^"\n\\]|\\.)*/g;
 const VERSION: string = JSON.parse(readFileSync(join(checkout, "packages/argus/package.json"), "utf8")).version;
 
 const keptByBun = (args: string[]) => (args[0] === END_OF_OPTIONS ? [END_OF_OPTIONS, ...args] : args);
-const command = (args: string[]) => ["bun", "--no-env-file", "--preload", NO_NETWORK, CLI_ENTRY, ...keptByBun(args)];
+const command = (args: string[], options: string[] = []) => [
+  "bun",
+  "--no-env-file",
+  "--preload",
+  NO_NETWORK,
+  ...options,
+  CLI_ENTRY,
+  ...keptByBun(args),
+];
 const located = (text: string) =>
-  text.replaceAll("<dir>", process.cwd()).replaceAll("<host>", hostname()).replaceAll("<pid>", String(process.pid));
+  withSnapshot(text)
+    .replaceAll("<dir>", process.cwd())
+    .replaceAll("<host>", hostname())
+    .replaceAll("<pid>", String(process.pid));
 const variables = (text = ""): Record<string, string> => ({
   ...(process.env as Record<string, string>),
   ...JSON.parse(located(text) || "{}"),
 });
 
 function lasting(text: string): string {
-  return plain(text)
+  return namesPages(plain(text))
     .replaceAll(VERSION, "<version>")
     .replaceAll(ERRNO_CAUSE, "<system>")
     .replaceAll(PARSER_CAUSE, "<not JSON>");
 }
 
-function shown(text: string, exact: boolean): string {
+function shown(text: string, exact: boolean, spaced = false): string {
   const known = lasting(text);
-  if (exact || known.startsWith("{")) return known;
-  return known
+  if (exact || known.startsWith("{")) return counted(known);
+  const lines = known
     .replaceAll(COLOUR, "")
     .split("\n")
-    .filter((line) => !FRAME_ONLY.test(line))
-    .map((line) => line.replace(FRAMED, "").trim())
+    .filter((line) => (spaced && line.trim() === "") || !FRAME_ONLY.test(line))
+    .map((line) => (spaced ? line.replace(FRAMED, "") : line.replace(FRAMED, "").trim()))
     .join("\n");
+  return counted(lines);
 }
 
-async function run(args: string[], text: string, exact: boolean): Promise<string[]> {
-  const child = Bun.spawn(command(args), { env: variables(text), stdin: "ignore", stdout: "pipe", stderr: "pipe" });
+type Launch = { env: Record<string, string>; options?: string[] };
+
+async function run(args: string[], { env, options }: Launch, exact: boolean): Promise<string[]> {
+  const child = Bun.spawn(command(args, options), { env, stdin: "ignore", stdout: "pipe", stderr: "pipe" });
   const [stdout, stderr] = await Promise.all([new Response(child.stdout).text(), new Response(child.stderr).text()]);
   const streams = [
-    ["out:", shown(stdout, exact)],
+    ["out:", shown(stdout, exact, true)],
     ["err:", shown(stderr, exact)],
   ];
   return [`exit ${await child.exited}`, ...streams.filter(([, said]) => said !== "").flat()] as string[];
@@ -89,13 +114,14 @@ async function suggest(directory: string, text: string): Promise<string[]> {
 async function visit(args: string[], moves: Move[]): Promise<string[]> {
   let raw = "";
   let from = 0;
+  const decoder = new TextDecoder();
   const terminal = new Bun.Terminal({
     ...SEAT,
     data(_terminal, data) {
-      raw += new TextDecoder().decode(data);
+      raw += decoder.decode(data, { stream: true });
     },
   });
-  const child = Bun.spawn(command(args), { env: { ...variables(), TERM: "xterm-256color" }, terminal });
+  const child = Bun.spawn(command(args), { env: { ...variables(), TERM: "xterm-256color", TZ: ZONE }, terminal });
   const screen = () => Bun.stripANSI(raw);
   try {
     for (const [wait, ...keys] of moves) {
@@ -130,11 +156,13 @@ function contents(path: string): string {
   return plain(statSync(path).isDirectory() ? tree(path) : readFileSync(path, "utf8"));
 }
 
-const preparations: Record<string, (path: string, text: string) => void> = {
+const preparations: Record<string, (path: string, text: string) => Promise<void> | void> = {
+  date: dated,
   dir: (path) => mkdirSync(path, { recursive: true }),
   link: (path, target) => symlinkSync(located(target), path),
   mode: (path, bits) => chmodSync(path, Number.parseInt(bits, OCTAL_RADIX)),
   pad: (path, bytes) => writeFileSync(path, readFileSync(path, "utf8").padEnd(Number(bytes))),
+  save: saveReview,
   remove: (path) => rmSync(path, { force: true, recursive: true }),
   put: (path, text) => {
     mkdirSync(dirname(path), { recursive: true });
@@ -164,9 +192,10 @@ export const cliQueries: Record<string, Query> = {
   "cli-course": async () => {
     const { exact = false, steps } = input(0) as Course;
     const lines: string[] = [];
-    for (const [action, subject, text = ""] of steps) {
-      if (action === "show") {
-        lines.push(`# ${subject}`, contents(subject));
+    for (const [action, asked, text = ""] of steps) {
+      const subject = withSnapshot(asked);
+      if (action === "show" || action === "pages") {
+        lines.push(`# ${asked}`, action === "show" ? contents(subject) : pages(subject));
         continue;
       }
       if (action === "suggest") {
@@ -175,13 +204,14 @@ export const cliQueries: Record<string, Query> = {
       }
       const prepare = preparations[action];
       if (prepare) {
-        prepare(subject, text);
+        await prepare(subject, text);
         continue;
       }
-      const words: string[] = JSON.parse(subject);
-      const args = words.map(located);
-      const said = action === "run" ? await run(args, text, exact) : await visit(args, JSON.parse(text || "[]"));
-      lines.push(`$ argus ${JSON.stringify(words)}`, ...said);
+      const args: string[] = JSON.parse(asked).map(located);
+      const planned = { env: { ...variables(), ...plannedVariables(located(text)) }, options: plannedOptions };
+      const launch = action === "replan" ? planned : { env: variables(action === "run" ? text : "") };
+      const said = action === "visit" ? await visit(args, JSON.parse(text || "[]")) : await run(args, launch, exact);
+      lines.push(`$ argus ${asked}`, ...said);
     }
     return lines.join("\n");
   },

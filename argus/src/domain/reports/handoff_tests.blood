@@ -16,7 +16,7 @@ priv fn parts_answer(c: ReviewCatalogue, queue: str) -> str {
     let out: Vec<str> = [queue.clone()]
     let batches: Vec<HandoffBatch> = (try handoff_batches(c, wanted)).ok().map({ move found => found.batches }) ?? []
     for number in 0..=batches.len() + 1 {
-        let part = try handoff_part(c, number, wanted)
+        let part = try { handoff_part(c, handoff_batches(c, wanted)?.batches, number)? }
         out.push(match part {
             .Ok(text) => if whole { js_string(text) } else { checksum(std.bytes.of_str(text)) },
             .Err(e) => refusal_line(e),

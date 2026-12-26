@@ -31,6 +31,7 @@ out:
 Created <dir>/.argus/config.json
 Preview the requests:
 argus run --dry-run --config <dir>/.argus/config.json
+
 ? .
 [{"command":"argus run --dry-run","reason":"Nothing evaluated yet; preview the requests; argus run needs TYPESAFE_API_KEY"}]
 Suggested:
@@ -176,6 +177,7 @@ out:
 Created <dir>/.argus/config.json
 Preview the requests:
 argus run --dry-run --config <dir>/.argus/config.json --base HEAD
+
 ? .
 [{"command":"argus run --dry-run --base HEAD","reason":"Nothing evaluated yet; preview the requests; argus run needs TYPESAFE_API_KEY"}]
 Suggested:

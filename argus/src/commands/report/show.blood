@@ -1,9 +1,27 @@
 namespace argus
 
 /// `argus report show`.
-priv fn run_report_show(call: Call) -> clikit.Outcome needs { std.sys.Fs, clikit.Sys } fails { clikit.Fault } {
+priv fn run_report_show(call: Call) -> clikit.Outcome needs { std.sys.Fs, clikit.Sys, clikit.Console } fails { clikit.Fault } {
     let id: str = operand(call, 0) ?? ""
     if id.is_empty() { refuse_unasked(call, "Use argus report show <review-id or evidence-id>")? }
-    let _loaded = open_saved(call)?
-    fail unfinished(call)
+    let SavedReview { report, .. } = open_snapshot(call, .Candidates)?
+    let catalogue = review_catalogue(move report, false)
+    let wanted = if id.is_empty() { ask_candidate(catalogue)? } else { id }
+    let doc = catalogue_entry(catalogue, wanted) catch { e => fail fault_of(e) }
+    let text = std.json.encode_pretty(doc)
+    clikit.Outcome { doc, text }
+}
+
+/// The id of the candidate that the person picks, `ReviewPrompts.candidate` in
+/// commands/report/ReviewPrompts.ts.
+priv fn ask_candidate(c: ReviewCatalogue) -> str needs { clikit.Console } fails { clikit.Fault } {
+    let candidates = catalogue_candidates(c, .None)
+    if candidates.is_empty() { fail fault("No review candidates in this snapshot", "Run 'argus report create' to refresh it") }
+    let choices: Vec<clikit.Choice> = []
+    for at in candidates {
+        let e = candidate_entry(c.report, c.report.results[at])
+        choices.push(clikit.Choice { label: "${e.path}:${e.line} · ${e.target} · ${e.question}", hint: e.answer })
+    }
+    let picked = clikit.ask_select(clikit.Select { message: "Review candidate", choices })?
+    c.report.results[candidates[picked]].review_id.clone()
 }

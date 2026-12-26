@@ -84,7 +84,7 @@ async function ask({ words, vars, rules }: Step): Promise<string[]> {
   server.closeAllConnections();
   server.close();
   const streams = [
-    ["out:", shown(stdout, false)],
+    ["out:", shown(stdout, false, true)],
     ["err:", shown(stderr, false)],
   ];
   return [

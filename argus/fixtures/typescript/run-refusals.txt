@@ -8,6 +8,7 @@ exit 0
 out:
 4 files · 4 targets · 4 checks
 0 checked · 4 pending · 0 blocked · 4 requests needed · 0 flagged
+
 # .argus
 - .argus/cache/ 700
 - .argus/config.json 644 "{\"version\":1,\"root\":\"..\",\"include\":[\"**/*.{ts,gd}\"],\"questions\":{\"methods\":[{\"id\":\"naming\",\"type\":\"choice\",\"instructions\":\"Check naming\",\"criteria\":{\"fine\":\"Fine\",\"wrong\":\"Wrong\",\"insufficient_context\":\"Missing\"},\"flag\":[\"wrong\"],\"context\":\"class\"}]}}"
@@ -334,6 +335,7 @@ out:
 0 review candidates (unchanged settled verdicts excluded)
 Report: <dir>/.argus/reports/<time>.json
 Review queue: argus report create --config <dir>/.argus/config.json
+
 err:
 Reviewing 4 requests with jev-1.13.0…
 TypeSafe HTTP 429; retry 1/1 in at least 1s…
@@ -442,6 +444,7 @@ exit 0
 out:
 3 files · 0 targets · 0 checks
 0 checked · 0 pending · 0 blocked · 0 requests needed · 0 flagged
+
 # .argus
 - .argus/cache/ 700
 - .argus/config.json 644 "{\"version\":1,\"root\":\"..\",\"include\":[\"**/*.ts\"],\"questions\":{\"changes\":[{\"id\":\"safe\",\"type\":\"choice\",\"instructions\":\"Check safe\",\"criteria\":{\"fine\":\"Fine\",\"wrong\":\"Wrong\",\"insufficient_context\":\"Missing\"},\"flag\":[\"wrong\"],\"context\":\"class\"}]}}"
@@ -453,6 +456,7 @@ out:
 0 review candidates (unchanged settled verdicts excluded)
 Report: <dir>/.argus/reports/<time>.json
 Review queue: argus report create --config <dir>/.argus/config.json --base HEAD
+
 err:
 Removed stale Argus cache lock left by a terminated process: <dir>/.argus/cache/run.lock
 # .argus
@@ -490,6 +494,7 @@ out:
 0 review candidates (unchanged settled verdicts excluded)
 Report: <dir>/.argus/reports/<time>.json
 Review queue: argus report create --config <dir>/.argus/config.json
+
 err:
 Reviewing 1 requests with jev-1.13.0…
 Saved 1/1 requests
@@ -511,6 +516,7 @@ exit 0
 out:
 4 files · 4 targets · 4 checks
 0 checked · 4 pending · 0 blocked · 4 requests needed · 0 flagged
+
 $ argus ["run","--only","other.ts","--base","missing"]
 exit 0
 out:
@@ -519,6 +525,7 @@ out:
 0 review candidates (unchanged settled verdicts excluded)
 Report: <dir>/.argus/reports/<time>.json
 Review queue: argus report create --config <dir>/.argus/config.json --base missing
+
 err:
 Reviewing 1 requests with jev-1.13.0…
 Saved 1/1 requests

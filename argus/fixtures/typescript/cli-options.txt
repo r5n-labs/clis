@@ -256,27 +256,32 @@ exit 0
 out:
 argus run
 Evaluate the checks missing from the cache, or preview them with --dry-run
+
 Usage:
-argus run [options]
+  argus run [options]
+
 Options:
---config <value>            Path to config.json (otherwise discovered upwards)
---base <value>              Git revision to compare with the working tree for change questions
---only <value>              Plan only files matching these project-relative globs, one per line; answers keep their identity
---dry-run                   Only plan: list pending checks and the request count, with no model call, credentials or writes
---limit <number>            Maximum requests this run (0 means unlimited) (default: 0)
---concurrency <number>      Maximum simultaneous requests (1–32) (default: 8)
---retries <number>          Retries per failed request (0–10) (default: 3)
---follow-up-limit <number>  Maximum expanded-context requests this run (0 disables them); also counts towards --limit (default: 10)
--j, --json                      Write one JSON document to stdout
+      --config <value>            Path to config.json (otherwise discovered upwards)
+      --base <value>              Git revision to compare with the working tree for change questions
+      --only <value>              Plan only files matching these project-relative globs, one per line; answers keep their identity
+      --dry-run                   Only plan: list pending checks and the request count, with no model call, credentials or writes
+      --limit <number>            Maximum requests this run (0 means unlimited) (default: 0)
+      --concurrency <number>      Maximum simultaneous requests (1–32) (default: 8)
+      --retries <number>          Retries per failed request (0–10) (default: 3)
+      --follow-up-limit <number>  Maximum expanded-context requests this run (0 disables them); also counts towards --limit (default: 10)
+  -j, --json                      Write one JSON document to stdout
+
 Examples:
-argus run --dry-run
-argus run --dry-run --base HEAD --json
-argus run --limit 5
-argus run --only 'src/**' --limit 5 --json
+  argus run --dry-run
+  argus run --dry-run --base HEAD --json
+  argus run --limit 5
+  argus run --only 'src/**' --limit 5 --json
+
 Exit codes:
-0  success
-1  failure
-2  usage error
+  0  success
+  1  failure
+  2  usage error
+
 $ argus ["run","-xh","--json"]
 exit 0
 out:
@@ -2100,26 +2105,34 @@ exit 0
 out:
 Argus v<version>
 Incremental, syntax-aware code reviews with decision models
+
 Suggested:
-argus init  No .argus/config.json here or in a parent directory (or pass --config <path> to each command)
+  argus init  No .argus/config.json here or in a parent directory (or pass --config <path> to each command)
+
 Usage:
-argus [command] [options]
+  argus [command] [options]
+
 Commands:
-run     Evaluate the checks missing from the cache, or preview them with --dry-run
-report  Create review snapshots, read them, export their handoff and import verdicts
+  run     Evaluate the checks missing from the cache, or preview them with --dry-run
+  report  Create review snapshots, read them, export their handoff and import verdicts
+
 More commands:
-init    Create an Argus project config
-config  Print the effective configuration, or edit it from a menu in a terminal
+  init    Create an Argus project config
+  config  Print the effective configuration, or edit it from a menu in a terminal
+
 Options:
--h, --help         Show help
--i, --interactive  Open interactive mode
--v, --version      Show version
--j, --json         Write one JSON document to stdout
+  -h, --help         Show help
+  -i, --interactive  Open interactive mode
+  -v, --version      Show version
+  -j, --json         Write one JSON document to stdout
+
 Exit codes:
-0  success
-1  failure
-2  usage error
+  0  success
+  1  failure
+  2  usage error
+
 Run argus <command> --help for command details.
+
 $ argus ["-ih","--json"]
 exit 0
 out:
@@ -2709,6 +2722,7 @@ $ argus ["-iv"]
 exit 0
 out:
 Argus <version>
+
 $ argus ["-iv","--json"]
 exit 0
 out:
@@ -2849,27 +2863,32 @@ exit 0
 out:
 argus run
 Evaluate the checks missing from the cache, or preview them with --dry-run
+
 Usage:
-argus run [options]
+  argus run [options]
+
 Options:
---config <value>            Path to config.json (otherwise discovered upwards)
---base <value>              Git revision to compare with the working tree for change questions
---only <value>              Plan only files matching these project-relative globs, one per line; answers keep their identity
---dry-run                   Only plan: list pending checks and the request count, with no model call, credentials or writes
---limit <number>            Maximum requests this run (0 means unlimited) (default: 0)
---concurrency <number>      Maximum simultaneous requests (1–32) (default: 8)
---retries <number>          Retries per failed request (0–10) (default: 3)
---follow-up-limit <number>  Maximum expanded-context requests this run (0 disables them); also counts towards --limit (default: 10)
--j, --json                      Write one JSON document to stdout
+      --config <value>            Path to config.json (otherwise discovered upwards)
+      --base <value>              Git revision to compare with the working tree for change questions
+      --only <value>              Plan only files matching these project-relative globs, one per line; answers keep their identity
+      --dry-run                   Only plan: list pending checks and the request count, with no model call, credentials or writes
+      --limit <number>            Maximum requests this run (0 means unlimited) (default: 0)
+      --concurrency <number>      Maximum simultaneous requests (1–32) (default: 8)
+      --retries <number>          Retries per failed request (0–10) (default: 3)
+      --follow-up-limit <number>  Maximum expanded-context requests this run (0 disables them); also counts towards --limit (default: 10)
+  -j, --json                      Write one JSON document to stdout
+
 Examples:
-argus run --dry-run
-argus run --dry-run --base HEAD --json
-argus run --limit 5
-argus run --only 'src/**' --limit 5 --json
+  argus run --dry-run
+  argus run --dry-run --base HEAD --json
+  argus run --limit 5
+  argus run --only 'src/**' --limit 5 --json
+
 Exit codes:
-0  success
-1  failure
-2  usage error
+  0  success
+  1  failure
+  2  usage error
+
 $ argus ["run","-v","--help","--json"]
 exit 0
 out:
@@ -3021,27 +3040,32 @@ exit 0
 out:
 argus run
 Evaluate the checks missing from the cache, or preview them with --dry-run
+
 Usage:
-argus run [options]
+  argus run [options]
+
 Options:
---config <value>            Path to config.json (otherwise discovered upwards)
---base <value>              Git revision to compare with the working tree for change questions
---only <value>              Plan only files matching these project-relative globs, one per line; answers keep their identity
---dry-run                   Only plan: list pending checks and the request count, with no model call, credentials or writes
---limit <number>            Maximum requests this run (0 means unlimited) (default: 0)
---concurrency <number>      Maximum simultaneous requests (1–32) (default: 8)
---retries <number>          Retries per failed request (0–10) (default: 3)
---follow-up-limit <number>  Maximum expanded-context requests this run (0 disables them); also counts towards --limit (default: 10)
--j, --json                      Write one JSON document to stdout
+      --config <value>            Path to config.json (otherwise discovered upwards)
+      --base <value>              Git revision to compare with the working tree for change questions
+      --only <value>              Plan only files matching these project-relative globs, one per line; answers keep their identity
+      --dry-run                   Only plan: list pending checks and the request count, with no model call, credentials or writes
+      --limit <number>            Maximum requests this run (0 means unlimited) (default: 0)
+      --concurrency <number>      Maximum simultaneous requests (1–32) (default: 8)
+      --retries <number>          Retries per failed request (0–10) (default: 3)
+      --follow-up-limit <number>  Maximum expanded-context requests this run (0 disables them); also counts towards --limit (default: 10)
+  -j, --json                      Write one JSON document to stdout
+
 Examples:
-argus run --dry-run
-argus run --dry-run --base HEAD --json
-argus run --limit 5
-argus run --only 'src/**' --limit 5 --json
+  argus run --dry-run
+  argus run --dry-run --base HEAD --json
+  argus run --limit 5
+  argus run --only 'src/**' --limit 5 --json
+
 Exit codes:
-0  success
-1  failure
-2  usage error
+  0  success
+  1  failure
+  2  usage error
+
 $ argus ["--","run","--help","--json"]
 exit 0
 out:
@@ -3153,50 +3177,60 @@ exit 0
 out:
 argus run
 Evaluate the checks missing from the cache, or preview them with --dry-run
+
 Usage:
-argus run [options]
+  argus run [options]
+
 Options:
---config <value>            Path to config.json (otherwise discovered upwards)
---base <value>              Git revision to compare with the working tree for change questions
---only <value>              Plan only files matching these project-relative globs, one per line; answers keep their identity
---dry-run                   Only plan: list pending checks and the request count, with no model call, credentials or writes
---limit <number>            Maximum requests this run (0 means unlimited) (default: 0)
---concurrency <number>      Maximum simultaneous requests (1–32) (default: 8)
---retries <number>          Retries per failed request (0–10) (default: 3)
---follow-up-limit <number>  Maximum expanded-context requests this run (0 disables them); also counts towards --limit (default: 10)
--j, --json                      Write one JSON document to stdout
+      --config <value>            Path to config.json (otherwise discovered upwards)
+      --base <value>              Git revision to compare with the working tree for change questions
+      --only <value>              Plan only files matching these project-relative globs, one per line; answers keep their identity
+      --dry-run                   Only plan: list pending checks and the request count, with no model call, credentials or writes
+      --limit <number>            Maximum requests this run (0 means unlimited) (default: 0)
+      --concurrency <number>      Maximum simultaneous requests (1–32) (default: 8)
+      --retries <number>          Retries per failed request (0–10) (default: 3)
+      --follow-up-limit <number>  Maximum expanded-context requests this run (0 disables them); also counts towards --limit (default: 10)
+  -j, --json                      Write one JSON document to stdout
+
 Examples:
-argus run --dry-run
-argus run --dry-run --base HEAD --json
-argus run --limit 5
-argus run --only 'src/**' --limit 5 --json
+  argus run --dry-run
+  argus run --dry-run --base HEAD --json
+  argus run --limit 5
+  argus run --only 'src/**' --limit 5 --json
+
 Exit codes:
-0  success
-1  failure
-2  usage error
+  0  success
+  1  failure
+  2  usage error
+
 $ argus ["help","--","run","--json"]
 exit 0
 out:
 argus run
 Evaluate the checks missing from the cache, or preview them with --dry-run
+
 Usage:
-argus run [options]
+  argus run [options]
+
 Options:
---config <value>            Path to config.json (otherwise discovered upwards)
---base <value>              Git revision to compare with the working tree for change questions
---only <value>              Plan only files matching these project-relative globs, one per line; answers keep their identity
---dry-run                   Only plan: list pending checks and the request count, with no model call, credentials or writes
---limit <number>            Maximum requests this run (0 means unlimited) (default: 0)
---concurrency <number>      Maximum simultaneous requests (1–32) (default: 8)
---retries <number>          Retries per failed request (0–10) (default: 3)
---follow-up-limit <number>  Maximum expanded-context requests this run (0 disables them); also counts towards --limit (default: 10)
--j, --json                      Write one JSON document to stdout
+      --config <value>            Path to config.json (otherwise discovered upwards)
+      --base <value>              Git revision to compare with the working tree for change questions
+      --only <value>              Plan only files matching these project-relative globs, one per line; answers keep their identity
+      --dry-run                   Only plan: list pending checks and the request count, with no model call, credentials or writes
+      --limit <number>            Maximum requests this run (0 means unlimited) (default: 0)
+      --concurrency <number>      Maximum simultaneous requests (1–32) (default: 8)
+      --retries <number>          Retries per failed request (0–10) (default: 3)
+      --follow-up-limit <number>  Maximum expanded-context requests this run (0 disables them); also counts towards --limit (default: 10)
+  -j, --json                      Write one JSON document to stdout
+
 Examples:
-argus run --dry-run
-argus run --dry-run --base HEAD --json
-argus run --limit 5
-argus run --only 'src/**' --limit 5 --json
+  argus run --dry-run
+  argus run --dry-run --base HEAD --json
+  argus run --limit 5
+  argus run --only 'src/**' --limit 5 --json
+
 Exit codes:
-0  success
-1  failure
-2  usage error
+  0  success
+  1  failure
+  2  usage error
+

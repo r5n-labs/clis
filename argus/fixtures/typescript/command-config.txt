@@ -3,6 +3,7 @@ $ argus ["config","set","maxQuestions","7","--config","nested/alias/linked.json"
 exit 0
 out:
 Saved <dir>/nested/alias/linked.json
+
 $ argus ["config","--config","nested/alias/linked.json"]
 exit 0
 out:
@@ -58,6 +59,7 @@ $ argus ["config","preset","architecture","--config","nested/alias/linked.json"]
 exit 0
 out:
 Saved <dir>/nested/alias/linked.json
+
 # state
 --- config.json 640
 {
@@ -140,6 +142,7 @@ $ argus ["config","set","root","../project","--config","moved/config.json"]
 exit 0
 out:
 Saved <dir>/moved/config.json
+
 # moved
 --- config.json 644
 {

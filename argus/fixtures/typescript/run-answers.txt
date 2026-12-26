@@ -4,6 +4,7 @@ exit 0
 out:
 4 files · 4 targets · 5 checks
 0 checked · 5 pending · 0 blocked · 4 requests needed · 0 flagged
+
 $ argus ["run","--dry-run","--json"]
 exit 0
 out:
@@ -176,6 +177,7 @@ out:
 2 review candidates (unchanged settled verdicts excluded)
 Report: <dir>/.argus/reports/<time>.json
 Review queue: argus report create --config <dir>/.argus/config.json
+
 err:
 Reviewing 4 requests with jev-1.13.0…
 Saved 4/4 requests
@@ -468,6 +470,7 @@ exit 0
 out:
 4 files · 4 targets · 5 checks
 5 checked · 0 pending · 0 blocked · 0 requests needed · 2 flagged
+
 # .argus
 - .argus/cache/ 700
 - .argus/cache/evaluations/ 700
@@ -920,6 +923,7 @@ out:
 1 review candidates (unchanged settled verdicts excluded)
 Report: <dir>/.argus/reports/<time>.json
 Review queue: argus report create --config <dir>/.argus/config.json
+
 err:
 Reviewing 1 requests with jev-1.13.0…
 Saved 1/1 requests
@@ -1011,6 +1015,7 @@ out:
 1 review candidates (unchanged settled verdicts excluded)
 Report: <dir>/.argus/reports/<time>.json
 Review queue: argus report create --config <dir>/.argus/config.json
+
 err:
 Pruned 1 old run report (keepRunReports: 2)
 $ argus ["run","--only","owner.ts","--limit","1"]
@@ -1021,6 +1026,7 @@ out:
 0 review candidates (unchanged settled verdicts excluded)
 Report: <dir>/.argus/reports/<time>.json
 Review queue: argus report create --config <dir>/.argus/config.json
+
 err:
 Reviewing 1 requests with jev-1.13.0…
 Saved 1/1 requests
@@ -1034,6 +1040,7 @@ out:
 0 review candidates (unchanged settled verdicts excluded)
 Report: <dir>/.argus/reports/<time>.json
 Review queue: argus report create --config <dir>/.argus/config.json
+
 err:
 Pruned 1 old run report (keepRunReports: 2)
 $ argus ["run","--limit","0","--json"]
@@ -1266,6 +1273,7 @@ out:
 0 review candidates (unchanged settled verdicts excluded)
 Report: <dir>/.argus/reports/<time>.json
 Review queue: argus report create --config <dir>/.argus/config.json
+
 err:
 Pruned 1 old run report (keepRunReports: 2)
 $ argus ["run"]
@@ -1276,6 +1284,7 @@ out:
 0 review candidates (unchanged settled verdicts excluded)
 Report: <dir>/.argus/reports/<time>.json
 Review queue: argus report create --config <dir>/.argus/config.json
+
 err:
 Pruned 1 old run report (keepRunReports: 2)
 # .argus
@@ -1311,6 +1320,7 @@ out:
 0 review candidates (unchanged settled verdicts excluded)
 Report: <dir>/.argus/reports/<time>.json
 Review queue: argus report create --config <dir>/.argus/config.json
+
 err:
 Reviewing 1 requests with jev-1.13.0…
 Saved 2/2 requests
@@ -1418,8 +1428,9 @@ out:
 2 files · 2 targets · 2 checks
 0 checked · 1 pending · 1 blocked · 1 requests needed · 0 flagged
 Skipped 1 file that Argus cannot parse; fix the syntax or add the file to exclude:
-broken.gd: GDScript syntax not understood: broken.gd:1:1
+  broken.gd: GDScript syntax not understood: broken.gd:1:1
 large.ts:1  naming: Context requires 9118 bytes; request limit is 4096
+
 $ argus ["run","--dry-run","--json"]
 exit 1
 out:
@@ -1515,10 +1526,11 @@ out:
 2 files · 2 targets · 2 checks
 1 checked · 0 pending · 1 blocked · 0 requests needed · 0 flagged
 Skipped 1 file that Argus cannot parse; fix the syntax or add the file to exclude:
-broken.gd: GDScript syntax not understood: broken.gd:1:1
+  broken.gd: GDScript syntax not understood: broken.gd:1:1
 1 review candidates (unchanged settled verdicts excluded)
 Report: <dir>/.argus/reports/<time>.json
 Review queue: argus report create --config <dir>/.argus/config.json
+
 err:
 Reviewing 1 requests with jev-1.13.0…
 Saved 1/1 requests
@@ -1651,6 +1663,7 @@ exit 0
 out:
 3 files · 3 targets · 3 checks
 0 checked · 3 pending · 0 blocked · 3 requests needed · 0 flagged
+
 $ argus ["run","--base","HEAD"]
 exit 0
 out:
@@ -1659,6 +1672,7 @@ out:
 0 review candidates (unchanged settled verdicts excluded)
 Report: <dir>/.argus/reports/<time>.json
 Review queue: argus report create --config <dir>/.argus/config.json --base HEAD
+
 err:
 Reviewing 3 requests with jev-1.13.0…
 Saved 3/3 requests

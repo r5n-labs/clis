@@ -5,6 +5,7 @@ out:
 Created <dir>/.argus/config.json
 Preview the requests:
 argus run --dry-run --config <dir>/.argus/config.json
+
 ? . {"TYPESAFE_API_KEY":""}
 [{"command":"argus run --dry-run","reason":"Nothing evaluated yet; preview the requests; argus run needs TYPESAFE_API_KEY"}]
 Suggested:
@@ -104,6 +105,7 @@ $ argus ["config","set","model","clef"]
 exit 0
 out:
 Saved <dir>/.argus/config.json
+
 ? .
 [{"command":"argus run --dry-run","reason":"Nothing evaluated yet; preview the requests; argus run needs CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN"}]
 Suggested:
@@ -143,6 +145,7 @@ $ argus ["config","set","model","clef-flash"]
 exit 0
 out:
 Saved <dir>/.argus/config.json
+
 ? .
 [{"command":"argus run --dry-run","reason":"Nothing evaluated yet; preview the requests; argus run needs CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN"}]
 Suggested:
@@ -182,6 +185,7 @@ $ argus ["config","set","model","jev-custom"]
 exit 0
 out:
 Saved <dir>/.argus/config.json
+
 ? .
 [{"command":"argus run --dry-run","reason":"Nothing evaluated yet; preview the requests; argus run needs TYPESAFE_API_KEY"}]
 Suggested:
@@ -236,6 +240,7 @@ out:
 Created <dir>/.argus/config.json
 Preview the requests:
 argus run --dry-run --config <dir>/.argus/config.json --base HEAD
+
 ? . {"TYPESAFE_API_URL":"ftp://user:hidden-password@example.invalid/v1"}
 [{"command":"argus run --dry-run --base HEAD","reason":"Fix or unset TYPESAFE_API_URL"},{"command":"argus run --base HEAD","reason":"An earlier run was interrupted; run restores its saved answers and resumes; argus run needs TYPESAFE_API_KEY"},{"command":"argus report create --base HEAD","reason":"Answers are cached but no snapshot exists"}]
 Suggested:

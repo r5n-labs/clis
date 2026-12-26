@@ -20,3 +20,11 @@ priv fn iso_time(t: std.time.Timestamp) -> str {
     let ms: u64 = h.nano.to_u64() / NANOS_PER_MILLI
     "${padded(d.year.to_u64(), 4)}-${padded(d.month.to_u64(), 2)}-${padded(d.day.to_u64(), 2)}T${padded(h.hour.to_u64(), 2)}:${padded(h.minute.to_u64(), 2)}:${padded(h.second.to_u64(), 2)}.${padded(ms, 3)}Z"
 }
+
+/// `t` as JavaScript writes a time for British readers: `02/01/2026, 03:04:05`.
+priv fn british_time(t: std.time.Timestamp) -> str {
+    let u = std.time.utc(t)
+    let d = u.date
+    let h = u.time
+    "${padded(d.day.to_u64(), 2)}/${padded(d.month.to_u64(), 2)}/${padded(d.year.to_u64(), 4)}, ${padded(h.hour.to_u64(), 2)}:${padded(h.minute.to_u64(), 2)}:${padded(h.second.to_u64(), 2)}"
+}

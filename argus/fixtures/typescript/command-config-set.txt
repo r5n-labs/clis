@@ -5,10 +5,12 @@ out:
 Created <dir>/.argus/config.json
 Preview the requests:
 argus run --dry-run --config <dir>/.argus/config.json
+
 $ argus ["config","set","maxQuestions","16"]
 exit 0
 out:
 Saved <dir>/.argus/config.json
+
 # .argus/config.json
 {
   "version": 1,
@@ -80,6 +82,7 @@ $ argus ["config","set","maxQuestions","0x10"]
 exit 0
 out:
 Saved <dir>/.argus/config.json
+
 # .argus/config.json
 {
   "version": 1,
@@ -151,6 +154,7 @@ $ argus ["config","set","maxQuestions"," 7 "]
 exit 0
 out:
 Saved <dir>/.argus/config.json
+
 # .argus/config.json
 {
   "version": 1,
@@ -222,6 +226,7 @@ $ argus ["config","set","maxQuestions","1e3"]
 exit 0
 out:
 Saved <dir>/.argus/config.json
+
 # .argus/config.json
 {
   "version": 1,
@@ -293,6 +298,7 @@ $ argus ["config","set","maxRequestBytes","2048"]
 exit 0
 out:
 Saved <dir>/.argus/config.json
+
 # .argus/config.json
 {
   "version": 1,
@@ -364,6 +370,7 @@ $ argus ["config","set","keepRunReports","50"]
 exit 0
 out:
 Saved <dir>/.argus/config.json
+
 # .argus/config.json
 {
   "version": 1,
@@ -435,6 +442,7 @@ $ argus ["config","set","keepRunReports","1000"]
 exit 0
 out:
 Saved <dir>/.argus/config.json
+
 # .argus/config.json
 {
   "version": 1,
@@ -506,6 +514,7 @@ $ argus ["config","set","keepRequestPayloads","true"]
 exit 0
 out:
 Saved <dir>/.argus/config.json
+
 # .argus/config.json
 {
   "version": 1,
@@ -577,6 +586,7 @@ $ argus ["config","set","keepRequestPayloads","false"]
 exit 0
 out:
 Saved <dir>/.argus/config.json
+
 # .argus/config.json
 {
   "version": 1,
@@ -648,6 +658,7 @@ $ argus ["config","set","model","clef"]
 exit 0
 out:
 Saved <dir>/.argus/config.json
+
 # .argus/config.json
 {
   "version": 1,
@@ -719,6 +730,7 @@ $ argus ["config","set","model","jev-custom"]
 exit 0
 out:
 Saved <dir>/.argus/config.json
+
 # .argus/config.json
 {
   "version": 1,
@@ -790,6 +802,7 @@ $ argus ["config","set","model","größe \"x\""]
 exit 0
 out:
 Saved <dir>/.argus/config.json
+
 # .argus/config.json
 {
   "version": 1,
@@ -861,6 +874,7 @@ $ argus ["config","set","include","[\"**/{one,two}.gd\"]"]
 exit 0
 out:
 Saved <dir>/.argus/config.json
+
 # .argus/config.json
 {
   "version": 1,
@@ -925,6 +939,7 @@ $ argus ["config","set","include"," [ \"a\" , \"a\" ] "]
 exit 0
 out:
 Saved <dir>/.argus/config.json
+
 # .argus/config.json
 {
   "version": 1,
@@ -990,6 +1005,7 @@ $ argus ["config","set","exclude","[]"]
 exit 0
 out:
 Saved <dir>/.argus/config.json
+
 # .argus/config.json
 {
   "version": 1,
@@ -1048,6 +1064,7 @@ $ argus ["config","set","exclude","[\"b/**\"]"]
 exit 0
 out:
 Saved <dir>/.argus/config.json
+
 # .argus/config.json
 {
   "version": 1,
@@ -1108,6 +1125,7 @@ $ argus ["config","set","root","../project"]
 exit 0
 out:
 Saved <dir>/.argus/config.json
+
 # .argus/config.json
 {
   "version": 1,
@@ -1168,6 +1186,7 @@ $ argus ["config","set","root","<dir>"]
 exit 0
 out:
 Saved <dir>/.argus/config.json
+
 # .argus/config.json
 {
   "version": 1,
@@ -1228,6 +1247,7 @@ $ argus ["config","set","root",".."]
 exit 0
 out:
 Saved <dir>/.argus/config.json
+
 # .argus/config.json
 {
   "version": 1,
@@ -1298,6 +1318,7 @@ out:
 Created <dir>/.argus/config.json
 Preview the requests:
 argus run --dry-run --config <dir>/.argus/config.json
+
 $ argus ["config","set","maxQuestions","0"]
 exit 1
 err:
