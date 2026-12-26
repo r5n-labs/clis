@@ -101,6 +101,24 @@ test "planner: a follow-up question that adds nothing or does not fit is not ask
     }
 }
 
+test "planner: a request may have exactly the bytes of the limit, and an answered question is never blocked" {
+    provide { std.sys.Host, FileMode.Live, clikit.Sys.Live, NativeTrees.Live, TreeSitter } {
+        let r = recording("planner-limits")?
+        let more = method_members([owner_question("naming").replace("\"class\"", "\"target\"")])
+        let files = owner_files("42", ["answer"])
+        let refused = play_session(mut r, "too small", [SessionStep { files: files.clone(), more: more.clone(), bytes: 100 }])?
+        let reason: str = refused[0].before.items[0].blocked ?? ""
+        assert reason.starts_with("Context requires ") && refused[0].asked.is_empty()
+        let needed = std.num.parse_u64(reason.split(" ")[2])?
+        let steps: Vec<SessionStep> = []
+        for bytes in [needed - 1, needed, 100] { steps.push(SessionStep { files: files.clone(), more: more.clone(), bytes }) }
+        let played = play_session(mut r, "to the byte and below it", steps)?
+        assert played[0].asked.is_empty() && played[1].asked.len() == 1 && played[2].asked.is_empty()
+        assert item_marks(played[2].before) == "matches" && played[2].before.items[0].blocked.is_none()
+        close_recording(r)?
+    }
+}
+
 test "planner: a question whose context another one's follow-up has too is asked without a follow-up" {
     provide { std.sys.Host, FileMode.Live, clikit.Sys.Live, NativeTrees.Live, TreeSitter } {
         let r = recording("planner-shared")?
@@ -228,7 +246,7 @@ test "planner: questions share one context for each target, and a plan keeps no 
             provide { Child.Fixed(git_test_vars(home)) } {
                 let cases = session_cases(home, [SessionStep { files: files.clone(), more: more.clone(), bytes }, SessionStep { files: files.clone(), more: class.clone(), bytes }])?
                 let (planner, plan, _) = planned_case(cases[0])?
-                assert plan.items.len() == 120 && plan.contexts.len() == 40 && planner.built == 120
+                assert plan.items.len() == 120 && plan.targets.len() == 40 && plan.contexts.len() == 40 && planner.built == 120
                 for item in plan.items { save_evaluation(planner.store, missing_answer(plan, item))? }
                 refresh_plan(mut planner, mut plan)?
                 assert planner.built == 240 && plan.contexts.len() == if expanded { 80 } else { 40 }
