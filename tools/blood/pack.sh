@@ -183,8 +183,13 @@ chmod 755 "$stage/$bin/bin/$bin"
 cp "$here/$readme" "$stage/$bin/README.md"
 launcher_files=
 for extra in $extras; do
-  cp "$here/$extra" "$stage/$bin/"
-  launcher_files="$launcher_files,$(basename -- "$extra")"
+  case $extra in
+    *:*) place=${extra#*:} ;;
+    *) place=$(basename -- "$extra") ;;
+  esac
+  mkdir -p "$(dirname -- "$stage/$bin/$place")"
+  cp "$here/${extra%%:*}" "$stage/$bin/$place"
+  launcher_files="$launcher_files,$place"
 done
 cp "$repository/LICENSE" "$stage/$bin/LICENSE"
 packages=$bin

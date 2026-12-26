@@ -1,0 +1,163 @@
+namespace hydra
+
+/// How bad a finding of `hydra doctor` is; a `Fail` makes it exit 1.
+@derive(std.Eq, Copy)
+pub enum CheckStatus {
+    Fail,
+    Warn,
+}
+
+pub struct DoctorCheck {
+    pub detail: str
+    pub id: str
+    pub status: CheckStatus
+}
+
+/// A recorded runner as `hydra doctor` finds it; `hooks` is `.None` when no runner is in its
+/// directory.
+pub struct DoctorRunner {
+    pub id: str
+    pub status: RunnerStatus
+    pub hooks: Option<JobHookInspection>
+    /// Whether it started before its job hook settings changed.
+    pub needs_restart: bool
+}
+
+pub struct DoctorProfile {
+    pub name: str
+    pub url: str
+    pub hooks: JobHooks
+    /// `.None` when this machine has no program to look hosts up with.
+    pub lookups: Option<Vec<HostLookup>>
+    pub runners: Vec<DoctorRunner>
+}
+
+/// `hydra doctor`.
+priv fn run_doctor(call: Call) -> Finished needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Clock, std.sys.Stdio, std.tasks.Tasks, clikit.Sys, Child } fails { clikit.Fault } {
+    let place = call.place
+    let others = find_other_homes(place.home, place.cwd, place.user_home)
+    let checks: Vec<DoctorCheck> = []
+    for other in others {
+        checks.push(DoctorCheck { detail: "another Hydra home exists at ${other.path}", id: "home:${other.path}", status: .Warn })
+    }
+    let loaded = try load_config(place.home)
+    let lines = home_lines(place.home, others)
+    if loaded is .Ok(config) {
+        lines.append_cloned(credential_lines(config.credentials, mut checks))
+        lines.append_cloned(alert_report(config.alerts, place.home))
+        lines.append_cloned(service_lines(place, mut checks))
+    }
+    say(call.json, std.text.join(lines, "\n"))
+    let config = loaded?
+    if config.profiles.is_empty() {
+        fail clikit.fault(EXIT_TAG, "No profiles configured", if others.is_empty() { "Run hydra init to set up a profile" } else { "Run hydra init, or pass $HOME_FLAG with one of the homes above" })
+    }
+    let hooks: Vec<JobHooks> = []
+    let hosts: Vec<str> = []
+    for profile in config.profiles {
+        let resolved = resolve_job_hooks(profile.job_hooks)?
+        hosts.append_cloned(resolved.dns.hosts)
+        hooks.push(resolved)
+    }
+    let program = lookup_program()
+    if program.is_none() { checks.push(DoctorCheck { detail: "no dscacheutil or getent to look hosts up with", id: "dns", status: .Warn }) }
+    let servers = list_dns_servers()
+    let lookups: Option<Vec<HostLookup>> = if program is .Some(name) { .Some(lookup_hosts(name, hosts)) } else { .None }
+    let profiles: Vec<DoctorProfile> = []
+    for i in 0..config.profiles.len() {
+        let profile = config.profiles[i].clone()
+        let own: Option<Vec<HostLookup>> = if lookups is .Some(all) { .Some(lookups_of(hooks[i].dns.hosts, all)) } else { .None }
+        profiles.push(DoctorProfile {
+            name: profile.key.clone(),
+            url: profile.url.clone(),
+            hooks: hooks[i].clone(),
+            lookups: own,
+            runners: doctor_runners(profile, hooks[i], profile_runners(config, profile.key))?,
+        })
+        checks.append_cloned(profile_checks(profiles[i]))
+    }
+    let failed: Vec<str> = []
+    for check in checks {
+        if check.status == .Fail { failed.push(check.detail.clone()) }
+    }
+    let text = doctor_text(servers, profiles)
+    let verdict: str = if failed.is_empty() { "" } else { "Doctor found ${failed.len()} problem(s): ${std.text.join(failed, "; ")}" }
+    if !verdict.is_empty() {
+        if call.json { say(true, verdict) } else { text = "$text\n$verdict" }
+    }
+    let done = finished_with(doctor_json(place.home, checks, servers, profiles), clikit.sanitise(text, true))
+    done.outcome.code = if failed.is_empty() { 0 } else { 1 }
+    done
+}
+
+/// The lookups of `hosts` among `all`, in the order the profile names them.
+priv fn lookups_of(hosts: [str], all: Vec<HostLookup>) -> Vec<HostLookup> {
+    let out: Vec<HostLookup> = []
+    for host in hosts {
+        let found: Option<HostLookup> = all.find { l => l.host == host }
+        if found is .Some(lookup) { out.push(lookup.clone()) }
+    }
+    out
+}
+
+/// How Hydra speaks to GitHub, and what is wrong with that.
+priv fn credential_lines(credentials: Option<Credentials>, mut checks: Vec<DoctorCheck>) -> Vec<str> needs { std.sys.Fs, std.sys.Env, clikit.Sys, Child } {
+    let lines: Vec<str> = ["GitHub credentials ${describe_credentials(credentials)}"]
+    let root: str = child_var(API_ROOT_ENV) ?? ""
+    if !root.is_empty() {
+        match (try resolve_api_root(.Some(root))) {
+            .Ok(url) => lines.push("GitHub API $url (from $API_ROOT_ENV; Hydra sends its tokens there)"),
+            .Err(f) => {
+                checks.push(DoctorCheck { detail: f.message.clone(), id: "api", status: .Fail })
+                lines.push("  ${f.message}")
+                if !f.hint.is_empty() { lines.push("  ${f.hint}") }
+            },
+        }
+    }
+    let .Some(.App { private_key_path, .. }) = credentials else { return lines }
+    if private_key_problem(private_key_path) is .Some(problem) {
+        checks.push(DoctorCheck { detail: "the private key $problem", id: "credentials", status: .Fail })
+        lines.push("  The private key $problem")
+    }
+    for need in APP_PROGRAMS {
+        if has_program(need.1) { continue }
+        checks.push(DoctorCheck { detail: "${need.1} is not on PATH, and Hydra needs it to ${need.0}", id: "program:${need.1}", status: .Fail })
+        lines.push("  ${need.1} is not on PATH, and Hydra needs it to ${need.0}")
+        lines.push("  Install ${need.1} and make sure it is on PATH")
+    }
+    lines
+}
+
+/// What is wrong with the installed service of the home; one that starts Hydra as it should is not
+/// spoken of.
+priv fn service_lines(place: Place, mut checks: Vec<DoctorCheck>) -> Vec<str> needs { std.sys.Fs, clikit.Sys } {
+    let definitions = definitions_of(place)
+    for definition in definitions {
+        let detail = definition_problem(definition)
+        if detail.is_empty() { continue }
+        checks.push(DoctorCheck { detail, id: "service:${definition.label}", status: if definition.state == .Broken { .Fail } else { .Warn } })
+    }
+    definition_lines(definitions)
+}
+
+/// The recorded runners of `profile`, by name, with the state of their job hooks.
+priv fn doctor_runners(profile: Profile, hooks: JobHooks, records: Vec<RunnerRecord>) -> Vec<DoctorRunner> needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Clock, Child } fails { clikit.Fault } {
+    if records.is_empty() { return [] }
+    let listed = list_profile_runners(profile)?
+    let sorted = records.clone()
+    sorted.sort_by { a, b => compare_names(a.id, b.id) }
+    let out: Vec<DoctorRunner> = []
+    for record in sorted {
+        let info: Option<RunnerInfo> = listed.find { r => r.id == record.id }
+        let status: RunnerStatus = if info is .Some(found) { found.status } else { .Unknown }
+        let inspected: Option<JobHookInspection> = if is_registered(record.directory) { .Some(inspect_job_hooks(record.directory, hooks)?) } else { .None }
+        let needs_restart = inspected is .Some(state) && info is .Some(found) && is_loaded_before(found, state.env_modified_ns)
+        out.push(DoctorRunner { id: record.id.clone(), status, hooks: inspected, needs_restart })
+    }
+    out
+}
+
+/// Whether the running runner `info` started before its `.env` was written at `modified_ns`.
+priv fn is_loaded_before(info: RunnerInfo, modified_ns: Option<i64>) -> bool {
+    info.status == .Running && info.started_at is .Some(started) && modified_ns is .Some(modified) && modified / NS_PER_MS > started.ns / NS_PER_MS
+}

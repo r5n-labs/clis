@@ -1,0 +1,5 @@
+=== problems
+["RunnerNotProvisioned","Cannot start runner missing: its directory is missing (<root>/missing)","Drop its record with hydra remove <profile> missing, then run hydra start <profile> --create; hydra cleanup --registrations deletes a leftover GitHub registration"]
+["RunnerNotProvisioned","Cannot start runner unregistered: it has no .runner file, so it is not registered (<root>/unregistered)","Drop its record with hydra remove <profile> unregistered, then run hydra start <profile> --create; hydra cleanup --registrations deletes a leftover GitHub registration"]
+["RunnerNotProvisioned","Cannot start runner incomplete: its runner files are incomplete (no run.sh) (<root>/incomplete)","Run hydra update to restore its runner files"]
+none

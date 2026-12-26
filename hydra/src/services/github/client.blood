@@ -1,0 +1,294 @@
+namespace hydra
+
+pub const GITHUB_API_TAG: str = "GitHubApiError"
+pub const HTTP_NOT_FOUND: u64 = 404
+pub const HTTP_UNPROCESSABLE: u64 = 422
+priv const HTTP_NO_CONTENT: u64 = 204
+priv const HTTP_NOT_MODIFIED: u64 = 304
+priv const HTTP_FORBIDDEN: u64 = 403
+priv const HTTP_TOO_MANY_REQUESTS: u64 = 429
+priv const HTTP_SERVER_ERROR: u64 = 500
+priv const MAX_ATTEMPTS: u32 = 3
+priv const BASE_RETRY_DELAY_MS: u64 = 500
+priv const MAX_RATE_LIMIT_WAIT_MS: u64 = 60_000
+priv const PAGE_SIZE: u64 = 100
+priv const MAX_PAGES: u64 = 100
+
+/// A request GitHub refused, or did not answer when `status` is `.None`. `message` says which one and
+/// why, without the token.
+pub struct GitHubApiError {
+    pub message: str
+    pub status: Option<u64>
+}
+
+/// One request and what it is for, as failures name it. `idempotent` overrides whether repeating it
+/// does no harm, which holds for every method but POST and PATCH.
+pub struct GitHubRequest {
+    pub operation: str
+    pub path: str
+    pub method: str = "GET"
+    pub idempotent: Option<bool> = .None
+}
+
+/// A listing: `key` names the member of each page that holds its entries, or `""` for a page that is
+/// the list itself.
+pub struct GitHubListing {
+    pub operation: str
+    pub path: str
+    pub key: str = ""
+}
+
+/// Whom a request speaks for: the login or installation of the connection, or the GitHub App itself.
+@derive(Copy)
+priv enum Speaker {
+    Connection,
+    App,
+}
+
+/// What a request is for, its method and its path, as failures name them.
+priv struct RequestLabel {
+    operation: str
+    method: str
+    path: str
+}
+
+priv fn api_error(label: RequestLabel, status: Option<u64>, detail: str) -> GitHubApiError {
+    let outcome: str = match status {
+        .Some(code) => "returned $code",
+        .None => "got no response",
+    }
+    let reason = if detail.is_empty() { "" } else { " ($detail)" }
+    GitHubApiError { message: "${label.operation} failed: ${label.method} ${label.path} $outcome$reason", status }
+}
+
+/// `e` as the failure of a command.
+priv fn api_fault(e: GitHubApiError) -> clikit.Fault {
+    clikit.fault(GITHUB_API_TAG, e.message, "")
+}
+
+/// Sends `request` and reads its answer with `decode`, which gets the JSON document, or `.None` for
+/// an empty answer, and gives `.None` for one of another shape.
+priv fn github_request<T>(mut github: GitHub, request: GitHubRequest, speaker: Speaker, decode: |Option<std.json.Value>| -> Option<T>) -> T needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Clock, clikit.Sys, Child } fails { GitHubApiError, clikit.Fault } {
+    let root = api_root(mut github)?
+    let url = api_url(root, request.path)
+    let answer = send(mut github, request, url, speaker, .None)?
+    let label = RequestLabel { operation: request.operation.clone(), method: request.method.clone(), path: display_path(root, url) }
+    let .Some(value) = decode(answer_document(answer, label)?) else { fail api_error(label, .Some(answer.status), UNEXPECTED_SHAPE) }
+    value
+}
+
+/// Every entry of `listing`, page by page. With a `cache` each page is asked for with the entity tag
+/// kept for it, and a page GitHub has not modified comes from the cache.
+priv fn github_list<T: std.Clone>(mut github: GitHub, listing: GitHubListing, mut cache: EtagCache<T>, item: |std.json.Value| -> Option<T>) -> Vec<T> needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Clock, clikit.Sys, Child } fails { GitHubApiError, clikit.Fault } {
+    let root = api_root(mut github)?
+    let items: Vec<T> = []
+    let next: Option<str> = .Some(api_url(root, with_page_size(listing.path)))
+    let whole = RequestLabel { operation: listing.operation.clone(), method: "GET", path: listing.path.clone() }
+    let page: u64 = 0
+    while next is .Some(url) {
+        page += 1
+        if page > MAX_PAGES { fail api_error(whole, .None, "stopped after $MAX_PAGES pages") }
+        let cached: Option<CachedPage<T>> = cached_page(mut cache, url)
+        let etag: Option<str> = match cached {
+            .Some(kept) => .Some(kept.etag.clone()),
+            .None => .None,
+        }
+        let request = GitHubRequest { operation: listing.operation.clone(), path: listing.path.clone() }
+        let answer = send(mut github, request, url, .Connection, etag)?
+        if answer.status == HTTP_NOT_MODIFIED && cached is .Some(kept) {
+            for kept_item in kept.items {
+                items.push(kept_item.clone())
+            }
+            next = kept.next.clone()
+            continue
+        }
+        let label = RequestLabel { operation: listing.operation.clone(), method: "GET", path: display_path(root, url) }
+        let .Some(found) = entries_of(answer_document(answer, label)?, listing.key, item) else { fail api_error(label, .Some(answer.status), UNEXPECTED_SHAPE) }
+        let target: Option<str> = next_link(header(answer, "link") ?? "")
+        if target is .Some(link) && !is_beneath(root, link) { fail api_error(whole, .Some(answer.status), "refused a next page outside the API root") }
+        let given: str = header(answer, "etag") ?? ""
+        if is_entity_tag(given) { keep_page(mut cache, CachedPage { url: url.clone(), etag: given, items: found.clone(), next: target.clone() }) }
+        for entry in found {
+            items.push(entry.clone())
+        }
+        next = target
+    }
+    items
+}
+
+/// Sends one request until it is answered, repeating it after a server error or no answer at all when
+/// that does no harm, and after a rate limit that ends within a minute.
+priv fn send(mut github: GitHub, request: GitHubRequest, url: str, speaker: Speaker, etag: Option<str>) -> HttpAnswer needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Clock, clikit.Sys, Child } fails { GitHubApiError, clikit.Fault } {
+    let label = RequestLabel { operation: request.operation.clone(), method: request.method.clone(), path: display_path(api_root(mut github)?, url) }
+    let repeatable: bool = request.idempotent ?? (request.method != "POST" && request.method != "PATCH")
+    let attempt: u32 = 0
+    loop {
+        attempt += 1
+        let retry = attempt < MAX_ATTEMPTS
+        let token: str = match speaker {
+            .Connection => github_token(mut github)?,
+            .App => app_jwt(github)?,
+        }
+        let sent: Result<HttpAnswer, Unanswered> = match github.credentials {
+            .Gh => try ask_with_gh(request.method, url, token, etag),
+            .App { .. } => try ask_with_curl(request.method, url, token, etag),
+        }
+        let answer: HttpAnswer = match sent {
+            .Ok(given) => given.clone(),
+            .Err(e) => {
+                if repeatable && retry && !e.permanent {
+                    std.sys.Clock.sleep(std.time.millis(backoff_ms(attempt).to_i64()))
+                    continue
+                }
+                fail api_error(label, .None, scrub(e.detail, token))
+            },
+        }
+        if (answer.status >= 200 && answer.status < 300) || (etag.is_some() && answer.status == HTTP_NOT_MODIFIED) { return answer }
+        let limit = rate_limit(answer)
+        if limit is .Until { wait_ms } && retry && wait_ms <= MAX_RATE_LIMIT_WAIT_MS {
+            std.sys.Clock.sleep(std.time.millis(wait_ms.to_i64()))
+            continue
+        }
+        if limit is .None && answer.status >= HTTP_SERVER_ERROR && repeatable && retry {
+            std.sys.Clock.sleep(std.time.millis(backoff_ms(attempt).to_i64()))
+            continue
+        }
+        let details: Vec<str> = []
+        if !(limit is .None) { details.push(rate_limit_detail(answer)) }
+        let message = answer_message(answer.body)
+        if !message.is_empty() { details.push(message) }
+        fail api_error(label, .Some(answer.status), scrub(std.text.join(details, "; "), token))
+    }
+}
+
+priv fn backoff_ms(attempt: u32) -> u64 {
+    if attempt <= 1 { BASE_RETRY_DELAY_MS } else { 2 * backoff_ms(attempt - 1) }
+}
+
+/// How long GitHub asks to wait before the next request.
+@derive(Copy)
+priv enum RateLimit {
+    None,
+    Until { wait_ms: u64 },
+    Unknown,
+}
+
+priv fn rate_limit(answer: HttpAnswer) -> RateLimit needs { std.sys.Clock } {
+    if answer.status != HTTP_FORBIDDEN && answer.status != HTTP_TOO_MANY_REQUESTS { return .None }
+    if number_header(answer, "retry-after") is .Some(seconds) { return .Until { wait_ms: ms_of(seconds) } }
+    if (header(answer, "x-ratelimit-remaining") ?? "") == "0" {
+        let .Some(reset) = number_header(answer, "x-ratelimit-reset") else { return .Unknown }
+        let now = std.sys.Clock.wall().ns.to_f64() / 1_000_000_000.0
+        return .Until { wait_ms: ms_of(reset - now) }
+    }
+    if answer.status == HTTP_TOO_MANY_REQUESTS { .Until { wait_ms: BASE_RETRY_DELAY_MS } } else { .None }
+}
+
+/// The header `name` as a number, as `Number` reads it; `.None` when it is missing, blank or no
+/// number.
+priv fn number_header(answer: HttpAnswer, name: str) -> Option<f64> {
+    let text: str = js_trim(header(answer, name) ?? "")
+    if text.is_empty() { .None } else { js_number(text) }
+}
+
+/// `seconds` in milliseconds: none for a time that has passed, and more than any limit for one that
+/// is too far away to count.
+priv fn ms_of(seconds: f64) -> u64 {
+    if seconds <= 0.0 { return 0 }
+    if seconds > 1_000_000_000.0 { return std.u64.MAX }
+    (seconds * 1_000.0).to_u64()
+}
+
+priv fn rate_limit_detail(answer: HttpAnswer) -> str {
+    let retry_after: f64 = number_header(answer, "retry-after") ?? 0.0
+    if retry_after > 0.0 { return "rate limited; retry in ${number_text(retry_after)} s" }
+    let reset: f64 = number_header(answer, "x-ratelimit-reset") ?? 0.0
+    if reset <= 0.0 || reset > MAX_ISO_SECONDS { return "rate limited" }
+    "rate limited until ${iso_time(std.time.Timestamp { ns: (reset * 1_000.0).to_i64() * 1_000_000 })}"
+}
+
+/// The last whole second a nanosecond timestamp can hold.
+priv const MAX_ISO_SECONDS: f64 = 9_223_372_036.0
+
+/// The `message` of the JSON document `body`, or `""`.
+priv fn answer_message(body: str) -> str {
+    let .Some(doc) = parse_json(body) else { return "" }
+    if member(doc, "message") is .Some(.Str(text)) { text.clone() } else { "" }
+}
+
+/// The JSON document in the body of `answer`, or `.None` for an empty one. What the body held stays
+/// out of the failure.
+priv fn answer_document(answer: HttpAnswer, label: RequestLabel) -> Option<std.json.Value> fails { GitHubApiError } {
+    if answer.status == HTTP_NO_CONTENT || answer.body.is_empty() { return .None }
+    let doc = parse_json(answer.body)
+    if doc.is_none() { fail api_error(label, .Some(answer.status), "the response is not JSON") }
+    doc
+}
+
+priv const UNEXPECTED_SHAPE: str = "the response has an unexpected shape"
+
+/// The entries of the page `doc`, or `.None` when it holds no list or an entry `item` refuses.
+priv fn entries_of<T>(doc: Option<std.json.Value>, key: str, item: |std.json.Value| -> Option<T>) -> Option<Vec<T>> {
+    let .Some(page) = doc else { return .None }
+    let list: std.json.Value = if key.is_empty() { page } else { member(page, key) ?? .Null }
+    if !(list is .List { .. }) { return .None }
+    let out: Vec<T> = []
+    for entry in items_of(list) {
+        let .Some(value) = item(entry) else { return .None }
+        out.push(value)
+    }
+    .Some(out)
+}
+
+/// The URL of `path` beneath the API root.
+priv fn api_url(root: str, path: str) -> str {
+    let from: u64 = 0
+    while from < path.len() && path.byte(from) == '/' { from += 1 }
+    let resolved = try std.url.resolve("$root/", path[from..])
+    match resolved {
+        .Ok(url) => url.href(),
+        .Err(_) => "$root/${path[from..]}",
+    }
+}
+
+/// `path` asking for the largest page GitHub gives, unless it asks for a size itself.
+priv fn with_page_size(path: str) -> str {
+    let at: u64 = path.find("?") ?? path.len()
+    if at == path.len() { return "$path?per_page=$PAGE_SIZE" }
+    let query = "&${path[at + 1..]}"
+    if query.contains("&per_page=") { path.clone() } else { "$path&per_page=$PAGE_SIZE" }
+}
+
+/// `url` as failures name it: its path beneath the API root and its query.
+priv fn display_path(root: str, url: str) -> str {
+    let above = try std.url.parse("$root/")
+    let read = try std.url.parse(url)
+    let .Ok(base) = above else { return url.clone() }
+    let .Ok(full) = read else { return url.clone() }
+    let query: str = full.query ?? ""
+    let shown = if full.path.len() >= base.path.len() { full.path[base.path.len() - 1..].clone() } else { "" }
+    if query.is_empty() { shown } else { "$shown?$query" }
+}
+
+/// Whether `url` lies beneath the API root.
+priv fn is_beneath(root: str, url: str) -> bool {
+    let above = try std.url.parse("$root/")
+    let read = try std.url.parse(url)
+    let .Ok(base) = above else { return false }
+    let .Ok(full) = read else { return false }
+    full.origin() == base.origin() && full.path.starts_with(base.path)
+}
+
+/// The target of the first `<url>; rel="next"` in a `Link` header.
+priv fn next_link(links: str) -> Option<str> {
+    let from: u64 = 0
+    loop {
+        let open: u64 = links.find_from("<", from) ?? links.len()
+        if open >= links.len() { return .None }
+        let close: u64 = links.find_from(">", open) ?? links.len()
+        if close >= links.len() { return .None }
+        let after = links[close + 1..]
+        if close > open + 1 && after.starts_with(";") && js_trim(after[1..]).starts_with("rel=\"next\"") { return .Some(links[open + 1..close].clone()) }
+        from = open + 1
+    }
+}

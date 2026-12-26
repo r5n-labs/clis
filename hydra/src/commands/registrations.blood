@@ -1,0 +1,91 @@
+namespace hydra
+
+/// The registrations that `cleanup --registrations` is to delete.
+priv struct RegistrationPlan {
+    github: GitHub
+    scopes: Vec<ScopeComparison>
+    stale: Vec<StaleRegistration>
+}
+
+/// One registration that was looked at again, and what came of it.
+priv struct RegistrationDeletion {
+    id: u64
+    name: str
+    outcome: StaleOutcome
+}
+
+/// Compares this home with GitHub, shows what would go and what stays, and fails when another home
+/// that cannot be read may record one of the runners.
+priv fn plan_registrations(call: Call) -> RegistrationPlan needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Clock, std.sys.Stdio, clikit.Sys, Child } fails { clikit.Fault } {
+    let github = connect_github(call.config)
+    let compared = compare_fleet(call.config, call.place, mut github)?
+    let lines = plan_lines(compared.scopes, has_flag(call, "dryRun"))
+    say_text(call.json, if lines.is_empty() { "No GitHub profiles to compare." } else { std.text.join(lines, "\n") })
+    warn_unreadable_homes(call.json, compared.unreadable_homes)
+    if any_blocked(compared.scopes) {
+        fail clikit.fault("RegistrationsBlocked", "Not deleting: another Hydra home may record these runners", "Repair or move the home named above, then run hydra cleanup --registrations again")
+    }
+    RegistrationPlan { github, stale: stale_registrations(compared.scopes), scopes: compared.scopes.clone() }
+}
+
+priv fn plan_lines(scopes: [ScopeComparison], dry: bool) -> Vec<str> {
+    let lines: Vec<str> = []
+    for scope in scopes {
+        if !lines.is_empty() { lines.push("") }
+        lines.push(scope_heading(scope))
+        let differing = scope.rows.clone()
+        differing.retain(|row| row.placement != .Both)
+        if differing.is_empty() { lines.push("  Every runner here matches a registration on GitHub.") }
+        for row in differing {
+            let .Some(runner) = row.github else {
+                lines.push("  ${row_name(row)} is in this home but not registered on GitHub")
+                continue
+            }
+            let label = "${runner.name} · id ${runner.id}"
+            lines.push(if is_stale(row) { "  ${if dry { "would delete" } else { "delete" }} $label · ${github_state(runner)}" } else { "  keep $label · ${keep_text(row.keep, runner)}" })
+        }
+    }
+    lines
+}
+
+/// Deletes the registrations of `plan`, each after one more look at it.
+priv fn delete_registrations(call: Call, plan: RegistrationPlan) -> Vec<RegistrationDeletion> needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Clock, std.sys.Stdio, clikit.Sys, Child } fails { clikit.Fault } {
+    let github = plan.github.clone()
+    let out: Vec<RegistrationDeletion> = []
+    for stale in plan.stale {
+        let outcome = delete_stale_registration(mut github, stale)?
+        let (id, name) = (stale.github.id, stale.github.name.clone())
+        say_text(call.json, "$name · id $id · ${deletion_text(outcome)}")
+        out.push(RegistrationDeletion { id, name, outcome })
+    }
+    out
+}
+
+priv fn deletion_text(outcome: StaleOutcome) -> str {
+    match outcome {
+        .Busy => "kept: GitHub reports it busy",
+        .Changed => "kept: it is no longer offline and idle",
+        .Deleted => "deleted",
+        .Gone => "already gone",
+        .Renamed => "kept: GitHub lists it under another name now",
+        .Returned => "kept: its directory in this home holds a runner again",
+    }
+}
+
+priv fn registrations_json(plan: RegistrationPlan, deleted: [RegistrationDeletion]) -> std.json.Value {
+    let out: Vec<std.json.Value> = []
+    for d in deleted {
+        out.push(from_members([("id", jnum(d.id)), ("name", jstr(d.name)), ("outcome", jstr(stale_outcome_name(d.outcome)))]))
+    }
+    from_members([("deleted", jlist(out)), ("scopes", scopes_json(plan.scopes)), ("stale", jnum(plan.stale.len()))])
+}
+
+priv fn registration_summary(stale: u64, deleted: [RegistrationDeletion], dry: bool) -> str {
+    if stale == 0 { return "Nothing to delete." }
+    if dry { return "Would delete $stale registration(s). Run hydra cleanup --registrations --yes to delete them." }
+    let count: u64 = 0
+    for d in deleted {
+        if d.outcome == .Deleted { count += 1 }
+    }
+    "Deleted $count of $stale registration(s)."
+}

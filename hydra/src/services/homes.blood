@@ -1,0 +1,99 @@
+namespace hydra
+
+/// A home other than the one in use, with what its config holds when it can be read.
+pub struct OtherHome {
+    pub path: str
+    pub counts: Option<HomeCounts>
+}
+
+/// How many profiles and runner records a home's config holds.
+@derive(std.Eq, Copy)
+pub struct HomeCounts {
+    pub profiles: u64
+    pub runners: u64
+}
+
+/// The `.hydra` home in `cwd` when it holds a `config.json` and is not `home`.
+priv fn working_directory_home(home: str, cwd: str) -> Option<str> needs { std.sys.Fs } {
+    let candidate = std.path.join(cwd, HOME_DIR_NAME)
+    if is_home(candidate) && !same_directory(candidate, home) { .Some(candidate) } else { .None }
+}
+
+/// The homes other than `home`: a `.hydra` holding a `config.json` in `cwd` or any directory
+/// above it, then the default home under `user_home`, each once.
+priv fn find_other_homes(home: str, cwd: str, user_home: str) -> Vec<OtherHome> needs { std.sys.Fs } {
+    let candidates: Vec<str> = []
+    loop (dir: str = absolute_path(cwd)) {
+        candidates.push(std.path.join(dir, HOME_DIR_NAME))
+        if dir == "/" { break }
+        continue(parent_of(dir))
+    }
+    candidates.push(default_home(user_home))
+    let found: Vec<str> = []
+    for candidate in candidates {
+        if !is_home(candidate) || same_directory(candidate, home) { continue }
+        let seen = found.find_index { other => same_directory(other, candidate) }
+        if seen.is_some() { continue }
+        found.push(candidate.clone())
+    }
+    let out: Vec<OtherHome> = []
+    for path in found {
+        out.push(OtherHome { path: path.clone(), counts: home_counts(path) })
+    }
+    out
+}
+
+/// The runner ids and names the records of `home` hold, or `.None` when its config cannot be
+/// read as a JSON object.
+priv fn recorded_runner_names(home: str) -> Option<Vec<str>> needs { std.sys.Fs } {
+    let .Some(doc) = read_home_doc(home) else { return .None }
+    let out: Vec<str> = []
+    for entry in items_of(member(doc, "runners") ?? .Null) {
+        if !is_object(entry) { continue }
+        for key in ["id", "name"] {
+            if member(entry, key) is .Some(v) {
+                if v.as_str() is .Some(s) { out.push(s) }
+            }
+        }
+    }
+    .Some(out)
+}
+
+/// The profile and record counts of the config of `home`, or `.None` when it cannot be read.
+priv fn home_counts(home: str) -> Option<HomeCounts> needs { std.sys.Fs } {
+    let .Some(doc) = read_home_doc(home) else { return .None }
+    let profiles = member(doc, "profiles") ?? .Null
+    let runners = member(doc, "runners") ?? .Null
+    .Some(HomeCounts {
+        profiles: members(profiles).len(),
+        runners: if runners is .List { .. } { items_of(runners).len() } else { 0 },
+    })
+}
+
+/// The config document of `home` when it is a JSON object or list.
+priv fn read_home_doc(home: str) -> Option<std.json.Value> needs { std.sys.Fs } {
+    let text: str = std.sys.Fs.read_text(state_paths(home).config) ?? ""
+    let .Some(doc) = parse_json(text) else { return .None }
+    if is_object(doc) || doc is .List { .. } { .Some(doc) } else { .None }
+}
+
+/// Whether `dir` holds a regular `config.json`, following links.
+priv fn is_home(dir: str) -> bool needs { std.sys.Fs } {
+    let st = try std.sys.Fs.stat_follow_os(std.path.OsPath.from_str(std.path.join(dir, "config.json")))
+    match st {
+        .Ok(s) => s.kind is .File,
+        .Err(_) => false,
+    }
+}
+
+/// Whether `left` and `right` name one directory: the same normalised path, or the same device
+/// and inode.
+priv fn same_directory(left: str, right: str) -> bool needs { std.sys.Fs } {
+    if absolute_path(left) == absolute_path(right) { return true }
+    let a = try std.sys.Fs.stat_follow_os(std.path.OsPath.from_str(left))
+    let b = try std.sys.Fs.stat_follow_os(std.path.OsPath.from_str(right))
+    match (a, b) {
+        (.Ok(x), .Ok(y)) => x.dev == y.dev && x.inode == y.inode,
+        _ => false,
+    }
+}

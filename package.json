@@ -2,6 +2,7 @@
   "devDependencies": {
     "@biomejs/biome": "catalog:",
     "@clack/prompts": "catalog:",
+    "@r5n/sisyphus": "catalog:",
     "@types/bun": "catalog:",
     "lefthook": "catalog:",
     "typescript": "catalog:"
@@ -20,10 +21,7 @@
     "release:check": "bun sis check",
     "release:roll": "bun sis roll",
     "release:version": "bun sis version",
-    "sis": "bun --bun packages/sisyphus/src/cli.ts",
-    "sis:dbg": "bun --inspect-brk packages/sisyphus/src/cli.ts",
-    "hydra": "bun --bun packages/hydra/src/cli.ts",
-    "hydra:dbg": "bun --inspect-brk packages/hydra/src/cli.ts",
+    "sis": "sis",
     "argus": "bun --bun packages/argus/src/cli.ts",
     "argus:dbg": "bun --inspect-brk packages/argus/src/cli.ts",
     "ari": "bun --bun packages/ariadne/src/cli.ts",
@@ -36,6 +34,7 @@
     "catalog": {
       "@biomejs/biome": "2.6.11",
       "@clack/prompts": "1.9.0",
+      "@r5n/sisyphus": "0.17.1",
       "@types/bun": "1.5.0",
       "@types/gettext-parser": "9.0.0",
       "@types/prismjs": "1.26.6",

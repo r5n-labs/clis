@@ -115,6 +115,20 @@ jobs:
         working-directory: ${{ matrix.root }}
         run: ~/.blood/bin/blood pkg fetch
 
+      - name: Install Bun for the unit tests
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: ${{ env.BUN_VERSION }}
+          no-cache: true
+
+      - name: Install npm 11 for the unit tests
+        env:
+          NPM_VERSION: "11.21.3"
+        run: |
+          NPM_DIR="$RUNNER_TEMP/npm11"
+          npm install --prefix "$NPM_DIR" --no-fund --no-audit "npm@$NPM_VERSION" >/dev/null
+          echo "$NPM_DIR/node_modules/.bin" >> "$GITHUB_PATH"
+
       - name: Run the unit tests
         env:
           UNIT_ROOT: ${{ matrix.root }}

@@ -1,0 +1,20 @@
+=== supervisor-once
+# pass 0
+GET /repos/example/repo/actions/runners?per_page=100
+GET /repos/example/repo/actions/runners?per_page=100
+GET /repos/example/repo/actions/runners/9
+DELETE /repos/example/repo/actions/runners/9
+main/r-1 was not running; started it (attempt 1)
+main/r-9 was not running and could not be started: Cannot start runner r-9: its directory is missing (<root>/runners/r-9)
+r-9 · id 9 · deleted
+alert main/runner-down r-9: Cannot start runner r-9: its directory is missing (<root>/runners/r-9)
+r-1 up
+# pass 1
+GET /repos/example/repo/actions/runners?per_page=100
+GET /repos/example/repo/actions/runners?per_page=100
+GET /repos/example/repo/actions/runners/9
+DELETE /repos/example/repo/actions/runners/9
+main/r-9 was not running and could not be started: Cannot start runner r-9: its directory is missing (<root>/runners/r-9)
+r-9 · id 9 · deleted
+alert main/runner-down r-9: Cannot start runner r-9: its directory is missing (<root>/runners/r-9)
+r-1 up

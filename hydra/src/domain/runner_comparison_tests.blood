@@ -1,0 +1,125 @@
+namespace hydra
+
+priv fn at_github(id: u64, name: str, status: str, busy: bool) -> GitHubRunner {
+    GitHubRunner { id, name: name.clone(), status: status.clone(), busy }
+}
+
+priv fn here(id: str, names: [str], agent_id: Option<u64>, orphaned: bool) -> LocalRunner {
+    LocalRunner { agent_id, directory: "/srv/$id", id: id.clone(), name: names[0].clone(), names: names.to_vec(), orphaned, status: if orphaned { .Unknown } else { .Registered } }
+}
+
+priv fn comparison_json(given: ComparisonInput) -> str {
+    let github: Vec<std.json.Value> = []
+    for r in given.github {
+        github.push(from_members([("busy", jbool(r.busy)), ("id", jnum(r.id)), ("name", jstr(r.name)), ("status", jstr(r.status))]))
+    }
+    let local: Vec<std.json.Value> = []
+    for r in given.local {
+        let fields: Vec<(str, std.json.Value)> = [("directory", jstr(r.directory)), ("id", jstr(r.id)), ("name", jstr(r.name)), ("names", jstrs(r.names)), ("orphaned", jbool(r.orphaned))]
+        if r.agent_id is .Some(id) { fields.push(("agentId", jnum(id))) }
+        local.push(from_members(fields))
+    }
+    std.json.encode(from_members([
+        ("elsewhere", jstrs(given.elsewhere)),
+        ("elsewhereUnreadable", jbool(given.elsewhere_unreadable)),
+        ("github", jlist(move github)),
+        ("local", jlist(move local)),
+        ("prefixes", jstrs(given.prefixes)),
+        ("protectedNames", jstrs(given.protected_names)),
+    ]))
+}
+
+priv fn comparison_text(given: ComparisonInput) -> str {
+    let lines: Vec<str> = []
+    for row in compare_runners(given) {
+        let words: Vec<str> = [match row.placement {
+            .Both => "both",
+            .Local => "local",
+            .Recorded => "recorded",
+            .GitHub => "github",
+        }]
+        words.push(if row.local is .Some(local) { local.id.clone() } else { "-" })
+        words.push(if row.github is .Some(github) { "${github.id}" } else { "-" })
+        for reason in row.keep {
+            words.push(keep_reason_name(reason))
+        }
+        lines.push(std.text.join(words, " "))
+    }
+    std.text.join(lines, "\n")
+}
+
+/// A fleet with every way a registration and a runner can meet or miss each other.
+priv fn mixed_fleet(unreadable: bool) -> ComparisonInput {
+    ComparisonInput {
+        elsewhere: ["R-20", "r-21"],
+        elsewhere_unreadable: unreadable,
+        github: [
+            at_github(1, "r-1", "online", false),
+            at_github(2, "renamed", "offline", false),
+            at_github(3, "R-3", "offline", false),
+            at_github(10, "r-10", "offline", false),
+            at_github(11, "r-11", "online", false),
+            at_github(12, "r-12", "offline", true),
+            at_github(13, "r-13", "active", true),
+            at_github(14, "r-014", "offline", false),
+            at_github(15, "x-15", "offline", false),
+            at_github(16, "r-1", "offline", false),
+            at_github(20, "r-20", "offline", false),
+            at_github(21, "r-21", "online", false),
+            at_github(30, "r-30", "offline", false),
+            at_github(31, "a.b-31", "offline", false),
+            at_github(32, "axb-32", "offline", false),
+            at_github(40, "loose", "offline", false),
+        ],
+        local: [
+            here("r-1", ["r-1"], .Some(1), false),
+            here("r-2", ["r-2"], .Some(2), false),
+            here("r-3", ["r-3", "other"], .None, false),
+            here("r-4", ["r-4"], .Some(4), false),
+            here("r-10", ["r-10"], .Some(10), true),
+            here("r-11", ["r-11"], .Some(11), true),
+            here("r-12", ["r-12"], .None, true),
+            here("r-13", ["r-13"], .Some(13), true),
+            here("r-014", ["r-014"], .Some(14), true),
+            here("x-15", ["x-15"], .Some(15), true),
+            here("old", ["r-1"], .Some(16), true),
+            here("r-20", ["r-20"], .Some(20), true),
+            here("r-31", ["a.b-31"], .Some(31), true),
+            here("r-32", ["axb-32"], .Some(32), true),
+            here("r-33", ["r-33"], .Some(33), true),
+        ],
+        prefixes: ["r", "a.b"],
+        protected_names: ["LOOSE"],
+    }
+}
+
+test "reconcile: runners and registrations are matched and kept as in TypeScript" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("hydra-compare")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let r = recording("runner-comparison")?
+        for unreadable in [false, true] {
+            let given = mixed_fleet(unreadable)
+            let expected = answer(mut r, "unreadable $unreadable", t.path(), "comparison", [comparison_json(given)])?
+            assert_same("comparison", expected, comparison_text(given))
+        }
+        close_recording(r)?
+    }
+}
+
+test "reconcile: names sort as localeCompare with numeric order sorts them" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("hydra-compare")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let names: Vec<str> = ["r-10", "r-9", "r-1", "R-2", "r-2", "r_2", "r.2", "r2", "r-1a", "r-1-b", "r-", "r", "B", "a", "b", "A", "ab", "aB", "Ab", "a-b", "a b", "10", "9", "99999999999999999999999", "100000000000000000000000", "build-1.2.10", "build-1.2.9"]
+        let ascii = r##"!"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\]^_`abcdefghijklmnopqrstuvwxyz{|}~"##
+        for i in 0..ascii.len() {
+            names.push(ascii[i..i + 1].clone())
+        }
+        let r = recording("name-order")?
+        let expected = answer(mut r, "names", t.path(), "name-order", [std.json.encode(jstrs(names))])?
+        names.sort_by(|a, b| compare_names(a, b))
+        assert_same("names", expected, std.text.join(names, "\n"))
+        close_recording(r)?
+    }
+}

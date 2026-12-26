@@ -17,8 +17,6 @@ const SIZE_CONSTANT = /^const MAX_(?:SIZE|BUNDLE|CLI_SIZE)_KB = (\d+);$/m;
 const EXPECTED: Readonly<Record<string, Budgets>> = {
   argus: { maxRssMb: 64, maxSizeKb: 2000, maxStartupMs: 100 },
   ariadne: { maxRssMb: 48, maxSizeKb: 950, maxStartupMs: 75 },
-  hydra: { maxRssMb: 50, maxSizeKb: 212, maxStartupMs: 80 },
-  sisyphus: { maxRssMb: 52, maxSizeKb: 335, maxStartupMs: 100 },
 };
 
 function constant(source: string, pattern: RegExp, file: string): number {

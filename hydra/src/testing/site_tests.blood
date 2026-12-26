@@ -1,0 +1,266 @@
+namespace hydra
+
+/// Notes a request in `<root>/requests` and answers it with `<root>/api/<last part of the path>`, or
+/// with 404 when there is no such file. A deletion succeeds, unless a file with `.delete` added to
+/// that name holds another status.
+priv const SITE_API: str = r#"root='<root>'
+answer() {
+  path=${2#https://api.github.com}
+  path=${path#http://127.0.0.1:9}
+  echo "$1 $path" >> "$root/requests"
+  name=${path##*/}
+  file="$root/api/${name%%\?*}"
+  if [ "$1" = DELETE ]; then
+    if [ ! -f "$file.delete" ]; then printf 'HTTP/2.0 204 No Content\r\n\r\n'; return 0; fi
+    read -r status < "$file.delete" || :
+    printf 'HTTP/2.0 %s Refused\r\n\r\n{"message":"Refused"}' "$status"
+    return 1
+  fi
+  if [ ! -f "$file" ]; then printf 'HTTP/2.0 404 Not Found\r\n\r\n{"message":"Not Found"}'; return 1; fi
+  if [ "$1" = POST ]; then printf 'HTTP/2.0 201 Created\r\n\r\n'; else printf 'HTTP/2.0 200 OK\r\n\r\n'; fi
+  /bin/cat "$file"
+}
+"#
+
+/// A gh with a login, that makes the requests of `gh api`.
+priv const SITE_GH: str = r#"#!/bin/sh
+<api>
+if [ "$1" = auth ]; then echo '<token>'; exit 0; fi
+method=GET
+while [ $# -gt 1 ]; do
+  if [ "$1" = --method ]; then method=$2; fi
+  shift
+done
+answer "$method" "$1"
+"#
+
+/// A curl that makes the requests of a GitHub App, and gives `<root>/release.tar.gz` for every
+/// download, or fails with `<root>/curl.fails`.
+priv const SITE_CURL: str = r#"#!/bin/sh
+<api>
+if [ "$1" = --disable ]; then
+  while IFS= read -r line; do
+    value=${line#*\"}
+    case $line in
+      url*) url=${value%\"} ;;
+      request*) method=${value%\"} ;;
+    esac
+  done
+  answer "$method" "$url"
+  exit 0
+fi
+echo "curl $*" >> "$root/curl.calls"
+if [ -f "$root/curl.fails" ]; then /bin/cat "$root/curl.fails" >&2; exit 22; fi
+while [ $# -gt 0 ]; do
+  if [ "$1" = -o ]; then /bin/cp "$root/release.tar.gz" "$2"; fi
+  shift
+done
+"#
+
+/// The runner's config.sh: it notes its arguments and token, and registers or removes the runner, or
+/// fails with what `config.fails` holds, after the registration when `config.registers` exists. The
+/// script `config.before` has its say first.
+priv const SITE_CONFIG: str = r#"#!/bin/sh
+call='config.sh'
+for a in "$@"; do call="$call [$a]"; done
+printf '%s with %s\n' "$call" "${ACTIONS_RUNNER_INPUT_TOKEN:-no token}" >> "$HOME/config.calls"
+if [ -f "$HOME/config.before" ]; then . "$HOME/config.before"; fi
+register() {
+  printf '\357\273\277{"agentId":7,"agentName":"%s","gitHubUrl":"https://github.com/example/repo"}' "$1" > .runner
+  echo 'LANG=C.UTF-8' > .env
+}
+if [ -f "$HOME/config.fails" ]; then
+  if [ -f "$HOME/config.registers" ]; then register "$4"; fi
+  /bin/cat "$HOME/config.fails" >&2
+  exit 1
+fi
+if [ "$1" = remove ]; then rm .runner; else register "$4"; fi
+"#
+
+priv const SITE_CONFIG_JSON: str = r#"{"defaultProfile":"main","profiles":{"main":{"directory":"<root>/runners","name":"r","numberOfMachines":1,"os":"linux","provider":"github","url":"https://github.com/example/repo"<settings>}},"runners":[]}"#
+
+/// What makes a home use a GitHub App.
+priv const SITE_APP: str = r#"{"mode":"app","appId":12,"installationId":34,"privateKeyPath":"<root>/app.pem"}"#
+
+/// The programs of the host that a runner's commands need, with the gh login.
+priv const SITE_TOOLS: [str; 6] = ["bash", "gzip", "ps", "rm", "sleep", "tar"]
+
+/// Builds what a provisioning test needs in `root`: a home in `.hydra` whose profile has `settings`,
+/// the archive of a release, and stand-ins for gh and curl.
+priv fn build_site(root: str, settings: str) needs { std.sys.Fs, std.sys.Process } fails { std.sys.IoError } {
+    let more = if settings.is_empty() { "" } else { ",$settings" }
+    put_mode(root, "bin/gh", "0755", SITE_GH.replace("<api>", SITE_API).replace("<root>", root).replace("<token>", TEST_TOKEN))?
+    put_mode(root, "bin/curl", "0755", SITE_CURL.replace("<api>", SITE_API).replace("<root>", root))?
+    for name in SITE_TOOLS {
+        link_tool(root, name)?
+    }
+    put_mode(root, ".hydra/config.json", "0644", SITE_CONFIG_JSON.replace("<root>", root).replace("<settings>", more))?
+    put(std.path.join(root, "api/latest"), r#"{"tag_name":"v2.3.4"}"#)?
+    put(std.path.join(root, "api/registration-token"), "{\"token\":\"$REGISTRATION_TOKEN\"}")?
+    put(std.path.join(root, "api/remove-token"), "{\"token\":\"$REMOVAL_TOKEN\"}")?
+    put_mode(root, "release/bin/Runner.Listener", "0755", "listener")?
+    put_mode(root, "release/bin/sub/lib.txt", "0644", "lib")?
+    put_mode(root, "release/externals/node/bin/node", "0755", "node")?
+    put_mode(root, "release/config.sh", "0755", SITE_CONFIG)?
+    put_mode(root, "release/run.sh", "0755", RUN_STAND_IN)?
+    put_mode(root, "release/run-helper.sh.template", "0644", "template")?
+    put_mode(root, "release/.hidden.sh", "0644", "hidden")?
+    put_mode(root, "release/notes.txt", "0644", "notes")?
+    pack_release(root)?
+}
+
+/// Lets the commands of the site `root` find the host's own program `name`.
+priv fn link_tool(root: str, name: str) needs { std.sys.Fs } fails { std.sys.IoError } {
+    let tools = std.path.join(root, "tools")
+    std.sys.Fs.make_dir_all(tools)?
+    let found = if std.sys.Fs.exists("/usr/bin/$name")? { "/usr/bin/$name" } else { "/bin/$name" }
+    std.sys.Fs.symlink(found, std.path.join(tools, name))?
+}
+
+/// Makes the home of the site `root` use a GitHub App with a key of its own, and takes gh away.
+priv fn use_app(root: str) needs { std.sys.Fs, std.sys.Process } fails { std.sys.IoError } {
+    let config = std.path.join(root, ".hydra/config.json")
+    let credentials = parse_json(SITE_APP.replace("<root>", root)) ?? jempty()
+    put(config, json_text(with_key(parse_json(text_at(config)) ?? jempty(), "credentials", credentials)))?
+    let _ = app_connection(root)?
+    put(std.path.join(root, "api/access_tokens"), "{\"token\":\"$TEST_TOKEN\",\"expires_at\":\"2200-01-01T00:00:00Z\"}")?
+    std.sys.Fs.remove(std.path.join(root, "bin/gh"))?
+}
+
+/// Writes `text` at `path` below `root` with the permission bits `mode`.
+priv fn put_mode(root: str, path: str, mode: str, text: str) needs { std.sys.Fs, std.sys.Process } fails { std.sys.IoError } {
+    let full = std.path.join(root, path)
+    put(full, text)?
+    chmod(mode, full)?
+}
+
+/// Packs `<root>/release` into `<root>/release.tar.gz`. GNU tar gives the directory it unpacks into
+/// the mode of the packed one and bsdtar does not, so that mode is the one Hydra unpacks into.
+priv fn pack_release(root: str) needs { std.sys.Process } fails { std.sys.IoError } {
+    chmod("700", std.path.join(root, "release"))?
+    let cmd = std.sys.command("tar")
+    for a in ["czf", "release.tar.gz", "-C", "release", "."] {
+        cmd.args.push(a.clone())
+    }
+    cmd.cwd = root.clone()
+    cmd.env = .Some(["PATH=/usr/bin:/bin", "COPYFILE_DISABLE=1"])
+    let _ = std.sys.Process.run_status(cmd)?
+}
+
+/// The environment of the commands of a site.
+priv fn site_vars(root: str) -> Vec<str> {
+    ["PATH=$root/bin:$root/tools", "HOME=$root"]
+}
+
+/// One step of a provisioning test, as the reference names it.
+priv struct SiteStep {
+    action: str
+    subject: str
+    text: str = ""
+}
+
+priv fn steps_json(steps: [SiteStep]) -> str {
+    let out: Vec<std.json.Value> = []
+    for s in steps {
+        out.push(jstrs([s.action.clone(), s.subject.clone(), s.text.clone()]))
+    }
+    std.json.encode(jlist(move out))
+}
+
+/// What Blood does for `steps` in the site `root`: after each command its result, the requests and
+/// calls it made, the records and every file of the runners and downloads.
+priv fn run_site(root: str, steps: [SiteStep]) -> str needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Clock, std.sys.Random, clikit.Sys, Child, Groups } fails { clikit.Fault, std.sys.IoError } {
+    let lines: Vec<str> = []
+    for s in steps {
+        if s.action == "put" {
+            put_plain(std.path.join(root, s.subject), s.text.replace("<root>", root))?
+            continue
+        }
+        if s.action == "take" {
+            std.sys.Fs.remove_tree(std.path.join(root, s.subject)) ?? ()
+            continue
+        }
+        if s.action == "pack" {
+            pack_release(root)?
+            continue
+        }
+        let done = try site_command(root, s)
+        let said = match done {
+            .Ok(text) => plain(text, root),
+            .Err(e) => told(e, root),
+        }
+        lines.push("# ${s.action} ${s.subject}: $said")
+        lines.push("${site_calls(root)?}${recorded_runners(root)}")
+        lines.push(tree(root, ["runners", ".hydra/shared"])?)
+    }
+    std.text.join(lines, "\n")
+}
+
+/// `put` with the permission bits another program would give the file.
+priv fn put_plain(path: str, text: str) needs { std.sys.Fs } fails { clikit.Fault, std.sys.IoError } {
+    std.sys.Fs.make_dir_all(parent_of(path))?
+    write_file(path, text)?
+}
+
+priv fn site_command(root: str, s: SiteStep) -> str needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Clock, std.sys.Random, clikit.Sys, Child, Groups } fails { clikit.Fault } {
+    let home = std.path.join(root, ".hydra")
+    let config = load_config(home)?
+    let github = connect_github(config)
+    let provider = new_provider(home, config.profiles[0])
+    if s.action == "create" { return std.json.encode(jstrs(create_missing(home, config, mut provider, mut github, std.num.parse_u64(s.subject) ?? 0)?)) }
+    if s.action == "update" { update_runner(mut provider, mut github, s.subject)? }
+    if s.action == "remove" {
+        let found: Option<RunnerRecord> = config.runners.find { r => r.id == s.subject }
+        let .Some(record) = found else { fail clikit.fault("Error", "no record of ${s.subject}", "") }
+        remove_runner(home, provider.profile, mut github, record)?
+    }
+    "\"ok\""
+}
+
+/// Creates runners until the profile has `count`, as `hydra start --create` does.
+priv fn create_missing(home: str, config: Config, mut provider: Provider, mut github: GitHub, count: u64) -> Vec<str> needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Clock, std.sys.Random, clikit.Sys, Child } fails { clikit.Fault } {
+    let taken: Vec<str> = []
+    for r in config.runners {
+        taken.push(r.id.clone())
+    }
+    if taken.len() >= count { return [] }
+    let ids = free_ids(provider.profile.prefix, taken, count - taken.len())
+    for id in ids {
+        let _ = provision_runner(home, mut provider, mut github, id)?
+    }
+    ids
+}
+
+/// The requests and calls noted in the site `root` since the last command.
+priv fn site_calls(root: str) -> str needs { std.sys.Fs } fails { std.sys.IoError } {
+    let out = ""
+    for name in ["requests", "curl.calls", "config.calls"] {
+        let path = std.path.join(root, name)
+        if !std.sys.Fs.exists(path)? { continue }
+        out.push(without_random(plain(text_at(path), root)))
+        std.sys.Fs.remove(path)?
+    }
+    out
+}
+
+/// `text` with the random end of a staging directory's name left out.
+priv fn without_random(text: str) -> str {
+    let mark = ".github-"
+    let at: u64 = text.find(mark) ?? text.len()
+    if at == text.len() { return text.clone() }
+    let from: u64 = (text.find_from("-", at + mark.len()) ?? text.len()) + 1
+    if from >= text.len() { return text.clone() }
+    let end = from
+    while end < text.len() && is_word(text.byte(end)) { end += 1 }
+    "${text[..from]}<random>${text[end..]}"
+}
+
+/// The `runners` of the site's `config.json` without the times they were created at.
+priv fn recorded_runners(root: str) -> str needs { std.sys.Fs } {
+    let doc = parse_json(text_at(std.path.join(root, ".hydra/config.json"))) ?? jempty()
+    let out: Vec<std.json.Value> = []
+    for r in items_of(member(doc, "runners") ?? jempty()) {
+        out.push(if member(r, "createdAt").is_some() { with_key(r, "createdAt", jstr("<time>")) } else { r.clone() })
+    }
+    plain(std.json.encode(jlist(move out)), root)
+}

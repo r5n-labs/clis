@@ -52,7 +52,7 @@ exit 0
 
 === the config file
 {
-  "$schema": "https://raw.githubusercontent.com/r5n-labs/clis/refs/heads/develop/packages/sisyphus/schema.json",
+  "$schema": "<schema>",
   "changelog": { "append": false, "filename": "CHANGELOG.md", "generate": true, "packageHeader": "{emoji} {version} ({date})", "root": false, "rootHeader": "{date} - {packages}", "sections": { "breaking": "Breaking changes", "build": "Build", "chore": "Chores", "ci": "CI", "dependencies": "Dependency updates", "docs": "Documentation", "feat": "Features", "fix": "Bug fixes", "other": "Other changes", "perf": "Performance", "refactor": "Refactoring", "style": "Styling", "test": "Tests" } },
   "commit": { "author": "r5n-bot", "email": "r5n-bot@users.noreply.github.com", "message": "chore(release): {versions}" },
   "commits": { "skip": { "authors": ["r5n-bot[bot]"], "messagePatterns": ["^chore\\(release\\):", "^chore: add stone"] } },

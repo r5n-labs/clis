@@ -1,0 +1,64 @@
+namespace hydra
+
+/// What a runner's directory says about it.
+@derive(std.Eq, Copy)
+pub enum RunnerStatus {
+    Running,
+    Registered,
+    /// A directory without `.runner`.
+    Unknown,
+}
+
+pub struct RunnerInfo {
+    pub id: str
+    /// The name in `.runner`, or `unknown`.
+    pub name: str
+    pub agent_id: Option<u64>
+    pub directory: str
+    pub status: RunnerStatus
+    pub pid: Option<u64>
+    /// When a running runner started: `.pid` was written then.
+    pub started_at: Option<std.time.Timestamp>
+}
+
+/// The runners in the runners directory of `profile`, recorded or not.
+priv fn list_profile_runners(profile: Profile) -> Vec<RunnerInfo> needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Clock, Child } fails { clikit.Fault } {
+    if !(std.sys.Fs.exists(profile.directory) ?? false) { return [] }
+    let listed = try std.sys.Fs.list(profile.directory)
+    let entries: Vec<std.sys.DirEntry> = match listed {
+        .Ok(found) => found.clone(),
+        .Err(e) => fail file_fault("read ${profile.directory}", e),
+    }
+    let list = list_processes()?
+    let out: Vec<RunnerInfo> = []
+    for entry in entries {
+        if entry.kind is .Dir { out.push(runner_info(entry.name, std.path.join(profile.directory, entry.name), list)) }
+    }
+    out
+}
+
+priv fn runner_info(id: str, directory: str, list: ProcessList) -> RunnerInfo needs { std.sys.Fs } {
+    let registration = read_registration(directory)
+    let pid = running_pid(directory, list)
+    let started: Option<std.sys.Stat> = if pid.is_some() { try std.sys.Fs.stat(std.path.join(directory, PID_FILE)) } else { .None }
+    RunnerInfo {
+        id: id.clone(),
+        name: registration.name.clone(),
+        agent_id: registration.agent_id,
+        directory: directory.clone(),
+        status: if pid.is_some() { .Running } else { if is_registered(directory) { .Registered } else { .Unknown } },
+        pid,
+        started_at: if started is .Some(st) { .Some(st.modified) } else { .None },
+    }
+}
+
+/// Whether the runner in `directory` runs a job.
+priv fn is_runner_busy(directory: str) -> bool needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Clock, Child } fails { clikit.Fault } {
+    runs_job(directory_names(directory), list_processes()?)
+}
+
+/// The version of the runner in `directory`, or `.None` when its `externals` link does not name one.
+priv fn runner_version(directory: str) -> Option<str> needs { std.sys.Fs } {
+    let version: Option<Option<str>> = try linked_version(directory)
+    version ?? .None
+}

@@ -1,0 +1,94 @@
+=== command-creates-at-once
+$ hydra start --create --count 3 --concurrency 3 --json
+exit 0
+out:
+{
+  "failed": [],
+  "profile": "main",
+  "running": [],
+  "started": [
+    "r-3",
+    "r-2",
+    "r-1"
+  ],
+  "create": {
+    "created": [
+      "r-1",
+      "r-2",
+      "r-3"
+    ],
+    "failed": [],
+    "version": "2.3.4"
+  }
+}
+
+err:
++ r-1
++ r-2
++ r-3
+Created 3 runner(s) for "main".
+Downloading runner binary...
+Runner v2.3.4 ready
+Started 3 runner(s).
+▶ r-1
+▶ r-2
+▶ r-3
+GET /repos/actions/runner/releases/latest
+POST /repos/example/repo/actions/runners/registration-token
+POST /repos/example/repo/actions/runners/registration-token
+POST /repos/example/repo/actions/runners/registration-token
+config.sh [--url] [https://github.com/example/repo] [--name] [r-1] [--unattended] [--disableupdate] with fixture-registration-token
+config.sh [--url] [https://github.com/example/repo] [--name] [r-2] [--unattended] [--disableupdate] with fixture-registration-token
+config.sh [--url] [https://github.com/example/repo] [--name] [r-3] [--unattended] [--disableupdate] with fixture-registration-token
+curl --fail --silent --show-error --location -o <root>/.hydra/shared/.github-2.3.4-<random>/actions-runner-linux-x64-2.3.4.tar.gz https://github.com/actions/runner/releases/download/v2.3.4/actions-runner-linux-x64-2.3.4.tar.gz
+r-1 running, r-2 running, r-3 running | r-1 up, r-2 up, r-3 up
+$ hydra start --create --count 9 --concurrency 2
+exit 0
+out:
++ r-4
++ r-5
++ r-6
++ r-7
++ r-8
++ r-9
+Created 6 runner(s) for "main".
+Downloading runner binary...
+Runner v2.3.4 ready
+Started 6 runner(s).
+▶ r-4
+▶ r-5
+▶ r-6
+▶ r-7
+▶ r-8
+▶ r-9
+● r-1 already running
+● r-2 already running
+● r-3 already running
+GET /repos/actions/runner/releases/latest
+POST /repos/example/repo/actions/runners/registration-token
+POST /repos/example/repo/actions/runners/registration-token
+POST /repos/example/repo/actions/runners/registration-token
+POST /repos/example/repo/actions/runners/registration-token
+POST /repos/example/repo/actions/runners/registration-token
+POST /repos/example/repo/actions/runners/registration-token
+config.sh [--url] [https://github.com/example/repo] [--name] [r-4] [--unattended] [--disableupdate] with fixture-registration-token
+config.sh [--url] [https://github.com/example/repo] [--name] [r-5] [--unattended] [--disableupdate] with fixture-registration-token
+config.sh [--url] [https://github.com/example/repo] [--name] [r-6] [--unattended] [--disableupdate] with fixture-registration-token
+config.sh [--url] [https://github.com/example/repo] [--name] [r-7] [--unattended] [--disableupdate] with fixture-registration-token
+config.sh [--url] [https://github.com/example/repo] [--name] [r-8] [--unattended] [--disableupdate] with fixture-registration-token
+config.sh [--url] [https://github.com/example/repo] [--name] [r-9] [--unattended] [--disableupdate] with fixture-registration-token
+r-1 running, r-2 running, r-3 running, r-4 running, r-5 running, r-6 running, r-7 running, r-8 running, r-9 running | r-1 up, r-2 up, r-3 up, r-4 up, r-5 up, r-6 up, r-7 up, r-8 up, r-9 up
+$ hydra stop
+exit 0
+out:
+Stopped 9 runner(s).
+■ r-1
+■ r-2
+■ r-3
+■ r-4
+■ r-5
+■ r-6
+■ r-7
+■ r-8
+■ r-9
+r-1 stopped, r-2 stopped, r-3 stopped, r-4 stopped, r-5 stopped, r-6 stopped, r-7 stopped, r-8 stopped, r-9 stopped | r-1 down, r-2 down, r-3 down, r-4 down, r-5 down, r-6 down, r-7 down, r-8 down, r-9 down

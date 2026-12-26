@@ -1,0 +1,64 @@
+namespace hydra
+
+/// The ASCII punctuation in the order `localeCompare` puts it, before the digits and the letters.
+priv const PUNCTUATION_ORDER: str = " _-,;:!?.'\"()[]{}@*/\\&#%`^+<=>|~$$"
+priv const DIGIT_RANK: u64 = 100
+priv const LETTER_RANK: u64 = 200
+priv const OTHER_RANK: u64 = 1_000
+
+/// Compares two runner names as `localeCompare` with `numeric: true` does: punctuation, numbers by
+/// value, then letters without regard to their case; only names that are equal so far are told apart
+/// by case, lower case first. Characters outside ASCII come last, in the order of their codes.
+priv fn compare_names(a: str, b: str) -> std.Ordering {
+    let left = name_ranks(a)
+    let right = name_ranks(b)
+    for i in 0..std.num.min(left.len(), right.len()) {
+        let order = compare_ranks(left[i], right[i])
+        if order != .Equal { return order }
+    }
+    if left.len() != right.len() { return left.len().cmp(right.len()) }
+    for i in 0..std.num.min(a.len(), b.len()) {
+        let (x, y) = (a.byte(i), b.byte(i))
+        if x != y && std.text.is_ascii_alpha(x) && std.text.is_ascii_alpha(y) { return y.cmp(x) }
+    }
+    .Equal
+}
+
+/// One character of a name, or a whole number in it: its rank, and the digits of a number without
+/// leading zeros.
+priv struct NameRank {
+    rank: u64
+    digits: str = ""
+}
+
+priv fn compare_ranks(a: NameRank, b: NameRank) -> std.Ordering {
+    if a.rank != b.rank { return a.rank.cmp(b.rank) }
+    if a.digits.len() != b.digits.len() { return a.digits.len().cmp(b.digits.len()) }
+    a.digits.cmp(b.digits)
+}
+
+priv fn name_ranks(name: str) -> Vec<NameRank> {
+    let out: Vec<NameRank> = []
+    let at: u64 = 0
+    while at < name.len() {
+        let c = name.byte(at)
+        if std.text.is_ascii_digit(c) {
+            let end = at
+            while end < name.len() && std.text.is_ascii_digit(name.byte(end)) { end += 1 }
+            while at + 1 < end && name.byte(at) == '0' { at += 1 }
+            out.push(NameRank { rank: DIGIT_RANK, digits: name[at..end].clone() })
+            at = end
+            continue
+        }
+        let rank: u64 = if std.text.is_ascii_alpha(c) {
+            LETTER_RANK + (c.to_u64() | 0x20)
+        } else if c >= 0x80 {
+            OTHER_RANK + c.to_u64()
+        } else {
+            PUNCTUATION_ORDER.find(name[at..at + 1]) ?? 0
+        }
+        out.push(NameRank { rank })
+        at += 1
+    }
+    out
+}

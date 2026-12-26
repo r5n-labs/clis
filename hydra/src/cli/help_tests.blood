@@ -1,0 +1,120 @@
+namespace hydra
+
+test "cli: every help page and its JSON document are the TypeScript ones but for the version" {
+    provide { std.sys.Host, clikit.Sys.Live, Groups.Live } {
+        let steps = hydra_lines([
+            "--help",
+            "help",
+            "help --all",
+            "--help --json",
+            "help --json",
+            "help --all --json",
+            "--version",
+            "-v",
+            "--version --json",
+            "-j",
+            "-jv",
+        ])
+        steps.push(hydra_words([], []))
+        for command in hydra_commands() {
+            for line in ["${command.path} --help", "${command.path} --help --json", "help ${command.path}", "help ${command.path} --all"] {
+                steps.push(hydra_line(line))
+            }
+        }
+        assert steps.len() == 12 + 15 * 4
+        assert_course(ShellCourse { name: "cli-help", steps, exact: true })?
+    }
+}
+
+/// Sets the home of the site to one profile of `count` runners with `records` and the extra `settings`.
+priv fn home_with(count: u64, records: [str], settings: str) -> SiteStep {
+    let config = PASSES_CONFIG.replace("<records>", std.text.join(records.to_vec(), ",")).replace("\"numberOfMachines\":1", "\"numberOfMachines\":$count")
+    do_with("put", ".hydra/config.json", if settings.is_empty() { config } else { "{$settings,${config[1..]}" })
+}
+
+test "cli: help suggests the commands that fit what the files of the home say" {
+    provide { std.sys.Host, clikit.Sys.Live, Groups.Live } {
+        let shown = hydra_line("--help")
+        let running = record_text("r-1", 1, "running")
+        let stopped = record_text("r-2", 2, "stopped")
+        let fresh = record_text("r-2", 2, "")
+        let command_sink = r#""alerts":{"command":{"argv":["/bin/echo"]}}"#
+        let refused = r#"{"messages":[],"reasons":{},"stopped":{"command":{"at":1,"detail":"no","signature":"x","status":404}},"version":2,"windows":{}}"#
+        let steps: Vec<SiteStep> = [
+            home_with(2, [], ""),
+            shown.clone(),
+            home_with(2, [running.clone(), stopped.clone()], ""),
+            shown.clone(),
+            hydra_line("--help --json"),
+            home_with(2, [record_text("r-1", 1, "")], r#""defaultProfile":"other""#),
+            shown.clone(),
+            home_with(1, [record_text("r-1", 1, ""), fresh, record_text("r-3", 3, "")], ""),
+            shown.clone(),
+            home_with(2, [stopped], ""),
+            do_with("put", ".hydra/supervisor/.pid", "1"),
+            shown.clone(),
+            do_with("put", "Library/LaunchAgents/org.r5nlabs.hydra.plist", ""),
+            do_with("put", ".config/systemd/user/org.r5nlabs.hydra.service", ""),
+            shown.clone(),
+            step("take", ".hydra/supervisor"),
+            shown.clone(),
+            home_with(1, [running], command_sink),
+            shown.clone(),
+            do_with("put", ".hydra/alerts/queue.json", refused),
+            shown.clone(),
+            do_with("put", ".hydra/alerts/queue.json", "damaged"),
+            shown.clone(),
+            do_with("put", "elsewhere/.hydra/config.json", "{}"),
+            step("cwd", "elsewhere"),
+            shown.clone(),
+            do_with("put", ".hydra/config.json", r#"{"profiles":[]}"#),
+            shown.clone(),
+            step("take", ".hydra"),
+            shown.clone(),
+            step("cwd", "."),
+            shown,
+        ]
+        assert_course(ShellCourse { name: "cli-suggestions", steps, planted: ["r-1", "r-2"] })?
+    }
+}
+
+/// Command lines that only read a home, only tell something, or change it.
+priv const HOME_LINES: [str; 32] = [
+    "status", "logs", "profile", "profile main", "alerts", "alerts --json", "alerts --test", "doctor --json",
+    "--help --json", "--version", "help", "start --help", "create", "bogus", "service bogus", "-i",
+    "start", "stop", "update", "remove main --dry-run", "cleanup --dry-run", "profile main --default", "profile main --remove", "service install", "service install --dry-run=maybe",
+    "service uninstall --dry-run", "alerts discord", "alerts --argv x", "alerts bogus --test", "init https://github.com/example/other", "supervise --once", "status --bogus",
+]
+
+test "cli: another home in the working directory stops a command that changes something and warns one that reads" {
+    provide { std.sys.Host, clikit.Sys.Live, Groups.Live } {
+        let steps: Vec<SiteStep> = [do_with("put", "project/.hydra/config.json", "{}"), step("cwd", "project")]
+        steps.append_cloned(hydra_lines(HOME_LINES.to_vec()))
+        steps.append_cloned([
+            hydra_line("stop --home <root>/.hydra"),
+            hydra_line("stop --home <root>/project/.hydra"),
+            hydra_line("status --home=<root>/project/../project/.hydra/"),
+            hydra_line("status --home"),
+            hydra_line("status --home --json"),
+            hydra_line("status --home relative"),
+            hydra_line("--home /a status --home /b"),
+            hydra_words(["stop"], ["HYDRA_HOME=<root>/.hydra"]),
+            hydra_words(["stop"], ["HYDRA_HOME=<root>/project/.hydra"]),
+            hydra_words(["stop"], ["HYDRA_HOME="]),
+            hydra_words(["status"], ["HYDRA_HOME=relative"]),
+            hydra_words(["stop", "--home", "<root>/project/.hydra"], ["HYDRA_HOME=<root>/.hydra"]),
+        ])
+        assert_course(ShellCourse { name: "cli-homes", steps, records: [record_text("r-1", 1, "stopped")], planted: ["r-1"], watch: true })?
+    }
+}
+
+test "cli: a config that cannot be used stops every command but help and doctor" {
+    provide { std.sys.Host, clikit.Sys.Live, Groups.Live } {
+        let steps: Vec<SiteStep> = [do_with("put", ".hydra/config.json", r#"{"profiles":{"main":{}}}"#)]
+        steps.append_cloned(hydra_lines([
+            "status", "status --json", "start --create", "stop", "logs", "update", "remove", "cleanup", "profile", "service", "service install", "alerts", "supervise --once",
+            "init https://github.com/example/repo", "--help", "status --help", "--version", "create", "bogus", "doctor", "doctor --json", "-i",
+        ]))
+        assert_course(ShellCourse { name: "cli-broken-config", steps })?
+    }
+}

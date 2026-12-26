@@ -1,0 +1,102 @@
+namespace hydra
+
+priv const ENV_FILE: str = ".env"
+priv const HOOK_SCRIPT_MODE: u32 = 0o755
+
+/// What writing the hooks of a runner changed. A running runner reads `.env` only when it starts.
+@derive(std.Eq, Copy)
+pub struct JobHookSync {
+    pub env_changed: bool
+    pub scripts_changed: bool
+}
+
+/// How a hook of a runner compares with the profile's settings.
+@derive(std.Eq, Copy)
+pub enum JobHookState {
+    Configured,
+    Outdated,
+    Missing,
+    /// `.env` names a script that is not Hydra's.
+    Foreign,
+    Off,
+}
+
+@derive(Copy)
+pub struct JobHookInspection {
+    /// When `.env` was last written, in nanoseconds since 1970.
+    pub env_modified_ns: Option<i64>
+    pub started: JobHookState
+    pub completed: JobHookState
+}
+
+/// The script `hooks` asks for at `kind`, or `.None` when that hook is off.
+priv fn hook_script(kind: JobHookKind, directory: str, hooks: JobHooks) -> Option<str> fails { clikit.Fault } {
+    match kind {
+        .Started => if hooks.dns.enabled { .Some(dns_hook_script(hooks.dns)) } else { .None },
+        .Completed => if hooks.workspace_cleanup.enabled { .Some(cleanup_hook_script(absolute_path(directory), hooks.workspace_cleanup)?) } else { .None },
+    }
+}
+
+/// Writes the hook scripts and `.env` lines that `hooks` asks for into the runner's `directory`, and
+/// only what differs. A script that is turned off is replaced by one that does nothing.
+priv fn write_job_hooks(directory: str, hooks: JobHooks) -> JobHookSync needs { std.sys.Fs } fails { clikit.Fault } {
+    let lines: Vec<HookLine> = []
+    let scripts_changed = false
+    for kind in JOB_HOOK_KINDS {
+        let path = hook_path(directory, kind)
+        let script = hook_script(kind, directory, hooks)?
+        let existing = text_if_present(path)?
+        let desired: Option<str> = if script.is_some() || existing.is_none() { script.clone() } else { .Some(disabled_hook_script()) }
+        if desired is .Some(text) && existing != desired {
+            write_hook_script(path, text)?
+            scripts_changed = true
+        }
+        lines.push(HookLine { key: hook_env_key(kind), path, set: script.is_some() })
+    }
+    let env_path = std.path.join(absolute_path(directory), ENV_FILE)
+    let current: str = text_if_present(env_path)? ?? ""
+    let next = merge_hook_env(current, lines)
+    if next == current { return JobHookSync { env_changed: false, scripts_changed } }
+    write_file(env_path, next)?
+    JobHookSync { env_changed: true, scripts_changed }
+}
+
+priv fn write_hook_script(path: str, text: str) needs { std.sys.Fs } fails { clikit.Fault } {
+    let written: Result<(), std.sys.IoError> = try {
+        std.sys.Fs.make_dir_all(parent_of(path))?
+        write_file_mode(path, text, HOOK_SCRIPT_MODE)?
+    }
+    if written is .Err(e) { fail file_fault("write $path", e) }
+}
+
+/// The text of the file at `path`, or `.None` when there is none.
+priv fn text_if_present(path: str) -> Option<str> needs { std.sys.Fs } fails { clikit.Fault } {
+    let read = try std.sys.Fs.read(path)
+    match read {
+        .Ok(bytes) => .Some(std.text.from_utf8_lossy(bytes)),
+        .Err(e) => if e.kind is .NotFound { .None } else { fail file_fault("read $path", e) },
+    }
+}
+
+/// How the hooks of the runner in `directory` compare with `hooks`.
+priv fn inspect_job_hooks(directory: str, hooks: JobHooks) -> JobHookInspection needs { std.sys.Fs } fails { clikit.Fault } {
+    let env_path = std.path.join(absolute_path(directory), ENV_FILE)
+    let env: str = text_if_present(env_path)? ?? ""
+    let modified = try std.sys.Fs.stat(env_path)
+    JobHookInspection {
+        env_modified_ns: match modified {
+            .Ok(st) => .Some(st.modified.ns),
+            .Err(e) => if e.kind is .NotFound { .None } else { fail file_fault("read $env_path", e) },
+        },
+        started: hook_state(directory, .Started, env, hooks)?,
+        completed: hook_state(directory, .Completed, env, hooks)?,
+    }
+}
+
+priv fn hook_state(directory: str, kind: JobHookKind, env: str, hooks: JobHooks) -> JobHookState needs { std.sys.Fs } fails { clikit.Fault } {
+    let path = hook_path(directory, kind)
+    let expected = hook_script(kind, directory, hooks)?
+    let .Some(value) = last_env_value(env, hook_env_key(kind)) else { return if expected.is_none() { .Off } else { .Missing } }
+    if value != path { return .Foreign }
+    if expected.is_some() && text_if_present(path)? == expected { .Configured } else { .Outdated }
+}

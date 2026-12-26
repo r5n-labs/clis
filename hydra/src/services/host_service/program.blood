@@ -1,0 +1,31 @@
+namespace hydra
+
+priv const LAUNCHER_PATH: str = "node_modules/@r5n/hydra/bin/hydra"
+
+/// The path at which a service finds the running program `program` also after an update: that of the
+/// npm package's launcher, or `program` itself when npm packages have no part in it.
+///
+/// The program is in a package of its own for each platform. Where that one stands is up to the
+/// package manager, and pnpm even puts the version into its path. The launcher stands where the user
+/// installed Hydra, is replaced there, and looks for the program each time it starts. The outermost
+/// path to it is taken, because the inner ones lead through such a store.
+priv fn lasting_program(program: str) -> str needs { std.sys.Fs } {
+    let package = parent_of(parent_of(program))
+    let scope = parent_of(package)
+    if !scope.ends_with("/node_modules/@r5n") || !package[scope.len()..].starts_with("/hydra-") { return program.clone() }
+    let launcher = ""
+    let found = program.clone()
+    let directory = package
+    loop {
+        directory = parent_of(directory)
+        let candidate = std.path.join(directory, LAUNCHER_PATH)
+        if std.sys.Fs.exists(candidate) ?? false {
+            let real = std.sys.Fs.resolve(candidate) ?? candidate.clone()
+            if launcher.is_empty() || real == launcher {
+                launcher = real
+                found = candidate
+            }
+        }
+        if directory == "/" { return found }
+    }
+}

@@ -1,0 +1,20 @@
+namespace hydra
+
+/// `hydra supervise`, which the installed service runs.
+priv fn run_supervise(call: Call) -> Finished needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Clock, std.sys.Random, std.sys.Stdio, std.sys.Signals, clikit.Sys, Child, Groups } fails { clikit.Fault } {
+    let _ = require_profiles(call.config)?
+    supervise(call.place, SuperviseOptions {
+        check_interval_ms: time_option(call, "checkInterval", 0, MS_PER_MINUTE)?,
+        interval_ms: time_option(call, "interval", 1, MS_PER_SECOND)?,
+        offline_after_ms: time_option(call, "offlineAfter", 1, MS_PER_MINUTE)?,
+        reconcile_interval_ms: time_option(call, "reconcileInterval", 0, MS_PER_MINUTE)?,
+        once: has_flag(call, "once"),
+    })?
+    finished(jempty())
+}
+
+/// The milliseconds that the option `name`, counted in `unit_ms`, stands for.
+priv fn time_option(call: Call, name: str, least: u64, unit_ms: i64) -> i64 fails { clikit.Fault } {
+    let kind = if least == 0 { "non-negative" } else { "positive" }
+    milliseconds(whole_option(call, name, least, "--${kebab(name)} must be a $kind whole number")?.to_i64(), unit_ms)
+}

@@ -1,0 +1,140 @@
+namespace hydra
+
+priv const ORPHANED_TEXT: str = "recorded, no runner here"
+
+priv fn scope_heading(scope: ScopeComparison) -> str {
+    "${describe_target(scope.target)} on GitHub"
+}
+
+priv fn github_state(runner: GitHubRunner) -> str {
+    "${runner.status}, ${if runner.busy { "busy" } else { "idle" }}"
+}
+
+priv fn local_state(runner: LocalRunner) -> str {
+    if runner.orphaned { ORPHANED_TEXT.clone() } else { runner_status_name(runner.status) }
+}
+
+priv fn runner_status_name(status: RunnerStatus) -> str {
+    match status {
+        .Running => "running",
+        .Registered => "registered",
+        .Unknown => "unknown",
+    }
+}
+
+/// Why the registration `runner` stays, for people.
+priv fn keep_text(keep: [KeepReason], runner: GitHubRunner) -> str {
+    let out: Vec<str> = []
+    for reason in keep {
+        out.push(match reason {
+            .Online => runner.status.clone(),
+            .Busy => "busy",
+            .Elsewhere => "recorded in another Hydra home",
+            .Foreign => "name not managed here",
+            .Local => "name used by a runner in this home",
+            .Unreadable => "another Hydra home cannot be read",
+            .Unrecorded => "not recorded in this home",
+        })
+    }
+    std.text.join(out, ", ")
+}
+
+/// The comparison of one repository or organisation as `status --github` shows it.
+priv fn comparison_lines(scope: ScopeComparison) -> Vec<str> {
+    let lines: Vec<str> = [scope_heading(scope)]
+    if scope.rows.is_empty() {
+        lines.push("  No runners here or on GitHub.")
+        return lines
+    }
+    for row in scope.rows {
+        lines.push("  ${row_line(row)}")
+    }
+    lines.push("  ${rows_summary(scope.rows)}")
+    lines
+}
+
+priv fn row_line(row: RunnerRow) -> str {
+    let parts: Vec<str> = []
+    match row.placement {
+        .Both | .Local => if row.local is .Some(local) { parts.push(local_state(local)) },
+        .Recorded => parts.push(ORPHANED_TEXT.clone()),
+        .GitHub => parts.push("not in this home"),
+    }
+    if row.github is .Some(runner) {
+        parts.push(github_state(runner))
+        parts.push("id ${runner.id}")
+        if row.placement != .Both { parts.push(if is_stale(row) { "stale" } else { "left alone: ${keep_text(row.keep, runner)}" }) }
+    } else {
+        parts.push("not on GitHub")
+    }
+    "${row_name(row)}  ${std.text.join(parts, " · ")}"
+}
+
+priv fn count_placed(rows: [RunnerRow], placement: Placement) -> u64 {
+    let count: u64 = 0
+    for row in rows {
+        if row.placement == placement { count += 1 }
+    }
+    count
+}
+
+priv fn count_stale(rows: [RunnerRow]) -> u64 {
+    let count: u64 = 0
+    for row in rows {
+        if is_stale(row) { count += 1 }
+    }
+    count
+}
+
+priv fn rows_summary(rows: [RunnerRow]) -> str {
+    let both = count_placed(rows, .Both)
+    let local = count_placed(rows, .Local)
+    let recorded = count_placed(rows, .Recorded)
+    let github = count_placed(rows, .GitHub)
+    "${both + recorded + github} on GitHub, ${both + recorded + local} in this home: $both in both, $recorded recorded without a runner, $local only here, $github only on GitHub, ${count_stale(rows)} stale"
+}
+
+priv fn scopes_json(scopes: [ScopeComparison]) -> std.json.Value {
+    let out: Vec<std.json.Value> = []
+    for scope in scopes {
+        let rows: Vec<std.json.Value> = []
+        for row in scope.rows {
+            rows.push(row_json(row))
+        }
+        out.push(from_members([("rows", jlist(rows)), ("scope", jstr(describe_target(scope.target)))]))
+    }
+    jlist(out)
+}
+
+priv fn row_json(row: RunnerRow) -> std.json.Value {
+    let out: Vec<(str, std.json.Value)> = []
+    if row.github is .Some(g) { out.push(("github", from_members([("busy", jbool(g.busy)), ("id", jnum(g.id)), ("name", jstr(g.name)), ("status", jstr(g.status))]))) }
+    if row.placement == .Recorded || row.placement == .GitHub {
+        let keep: Vec<str> = []
+        for reason in row.keep {
+            keep.push(keep_reason_name(reason))
+        }
+        out.push(("keep", jstrs(keep)))
+    }
+    if row.local is .Some(local) { out.push(("local", from_members([("directory", jstr(local.directory)), ("id", jstr(local.id)), ("status", jstr(local_state(local)))]))) }
+    out.push(("name", jstr(row_name(row))))
+    out.push(("placement", jstr(placement_name(row.placement))))
+    out.push(("stale", jbool(is_stale(row))))
+    from_members(out)
+}
+
+priv fn placement_name(placement: Placement) -> str {
+    match placement {
+        .Both => "both",
+        .Local => "local",
+        .Recorded => "recorded",
+        .GitHub => "github",
+    }
+}
+
+/// Names the other homes whose runners could not be read, which keeps every registration.
+priv fn warn_unreadable_homes(json: bool, homes: [str]) needs { std.sys.Stdio } {
+    for home in homes {
+        say(json, "Cannot read the runner records of $home")
+    }
+}

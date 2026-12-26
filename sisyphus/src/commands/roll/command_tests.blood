@@ -156,7 +156,7 @@ test "cli: a release changes only the lastStone line of the config file, as Type
                 assert !date.is_empty()
                 let text = file_text("$dir/.sisyphus/config.json")
                 assert changed_lines(config, text.replace(date, "<date>")) == ["\"lastStone\": { \"commit\": \"\", \"date\": \"\" }, => \"lastStone\": { \"commit\": \"$head\", \"date\": \"<date>\" },"]
-                settle(mut r, side, "the config file", normalised(text, dir))?
+                settle(mut r, side, "the config file", normalised(text.replace(SCHEMA_URL, "<schema>"), dir))?
             }
             close_recording(r)?
         }
