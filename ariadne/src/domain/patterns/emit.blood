@@ -12,7 +12,8 @@ priv struct PartFacts {
     most: Option<u64>
     /// The groups that are set whenever it has matched.
     sure: Vec<u64>
-    /// Whether it tries to match nothing only after everything else.
+    /// Whether it tries to match nothing only after everything else. Of no use for a part with a
+    /// group, which `write_repeat` refuses before it asks.
     empty_last: bool = true
 }
 
@@ -60,7 +61,7 @@ priv fn part_facts(node: PatternNode, below: Vec<PartFacts>) -> PartFacts {
         .Group { index, body } => {
             let sure = below[body].sure.clone()
             sure.push(index)
-            PartFacts { least: below[body].least, most: below[body].most, sure, empty_last: below[body].empty_last }
+            PartFacts { least: below[body].least, most: below[body].most, sure }
         },
         .Series { items } => {
             let all = PartFacts { least: 0, most: .Some(0), sure: [] }
