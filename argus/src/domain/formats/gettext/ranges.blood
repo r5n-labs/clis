@@ -10,24 +10,11 @@ priv struct PoRange {
     end_line: u64
 }
 
-/// The lines of a catalogue whose line ends are all `\n`, as the bytes each starts and ends at.
-priv fn po_lines(text: str) -> Vec<(u64, u64)> {
-    let lines: Vec<(u64, u64)> = []
-    let start: u64 = 0
-    for at in 0..text.len() {
-        if text.byte(at) != '\n' { continue }
-        lines.push((start, at))
-        start = at + 1
-    }
-    lines.push((start, text.len()))
-    lines
-}
-
 /// The entries of the catalogue `text`, whose line ends are all `\n`, each with its own comments,
 /// `entryRanges` in source-ranges.ts. Obsolete entries are left out, and a line that no catalogue can
 /// hold is refused.
 priv fn po_ranges(path: str, text: str) -> Vec<PoRange> fails { clikit.Fault } {
-    let lines = po_lines(text)
+    let lines = text_line_spans(text)
     let out: Vec<PoRange> = []
     let start: u64 = 0
     let has_id = false

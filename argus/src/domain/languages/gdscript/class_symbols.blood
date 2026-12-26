@@ -1,0 +1,253 @@
+namespace argus
+
+/// What every class of one file shares while its symbols are read: the expressions, and for each node
+/// the nearest `body` and `pattern_section` around it.
+priv struct ScriptReader {
+    path: str
+    expressions: ScriptExpressions
+    bodies: Vec<Option<SyntaxNode>>
+    sections: Vec<Option<SyntaxNode>>
+}
+
+/// What a method assigns to: the bindings of its own, by place, the names it takes from outside, and
+/// the members it writes through `self`.
+priv struct ScriptAssignments {
+    own: Set<u64>
+    outer: Set<str>
+    members: Set<str>
+}
+
+priv fn script_reader(t: SyntaxTree, path: str) -> ScriptReader {
+    ScriptReader { path: path.clone(), expressions: script_expressions(), bodies: script_nearest_around(t, "body"), sections: script_nearest_around(t, "pattern_section") }
+}
+
+/// The nearest node of `kind` around each node of the tree. A node comes after the one around it, so
+/// one pass is enough.
+priv fn script_nearest_around(t: SyntaxTree, kind: str) -> Vec<Option<SyntaxNode>> {
+    let out: Vec<Option<SyntaxNode>> = Vec.with_capacity(tree_len(t))
+    for i in 0..tree_len(t) {
+        let around = node_parent(t, SyntaxNode { index: i.to_u32() })
+        out.push(if around is .Some(parent) { if node_kind(t, parent) == kind { around } else { out[parent.index.to_u64()] } } else { .None })
+    }
+    out
+}
+
+priv fn is_script_method_kind(kind: str) -> bool {
+    kind == "function_definition" || kind == "constructor_definition"
+}
+
+priv fn is_script_binding_kind(kind: str) -> bool {
+    kind == "variable_statement" || kind == "const_statement"
+}
+
+/// The symbols of the class whose members are the children of `scope`, `classSymbols` in
+/// gdscript/source-symbols.ts. `definition` is its `class` statement, which a script has none of.
+priv fn script_class_symbols(mut r: ScriptReader, t: SyntaxTree, scope: SyntaxNode, definition: Option<SyntaxNode>, owner: str, move declarations: Vec<ScriptDeclaration>) -> ScriptClass fails { clikit.Fault } {
+    let children = named_child_nodes(t, scope)
+    let bindings: Vec<ScriptBinding> = []
+    for n in children {
+        if is_script_binding_kind(node_kind(t, n)) { bindings.push(script_binding(mut r, t, n, .None)?) }
+    }
+    mark_script_duplicates(mut r, mut bindings)
+    let named_class = child_of_kind(t, children, "class_name_statement")
+    let global_name: Option<str> = if named_class is .Some(n) { script_field_text(t, n, "name") } else { .None }
+    let base: Option<u64> = .None
+    if script_base_node(t, children, definition, named_class) is .Some(n) {
+        base = .Some(if node_kind(t, n) == "string" { script_expression_number(mut r.expressions, script_resource_expression(t, r.path, n)?) } else { script_expression(mut r.expressions, t, r.path, n)? })
+    }
+    let operations: Vec<u64> = []
+    for n in children {
+        let kind = node_kind(t, n)
+        if is_script_method_kind(kind) || kind == "class_definition" { continue }
+        for number in script_operations(mut r, t, script_scoped_nodes(t, n))? { operations.push(number) }
+    }
+    let members: Map<str, Vec<u64>> = Map.new()
+    for i in 0..bindings.len() { members.push_entry(bindings[i].name.clone(), i) }
+    let methods: Vec<ScriptMethod> = []
+    for n in children {
+        if is_script_method_kind(node_kind(t, n)) { methods.push(script_method_symbols(mut r, t, n, mut bindings, members)?) }
+    }
+    ScriptClass { owner: owner.clone(), global_name, base, declarations, bindings, operations, methods }
+}
+
+/// What a class extends: the `extends` of its own statement, of `class_name`, or a statement alone.
+priv fn script_base_node(t: SyntaxTree, children: [SyntaxNode], definition: Option<SyntaxNode>, named_class: Option<SyntaxNode>) -> Option<SyntaxNode> {
+    for holder in [definition, named_class] {
+        let .Some(n) = holder else { continue }
+        let .Some(extends) = child_by_field(t, n, "extends") else { continue }
+        let named = named_child_nodes(t, extends)
+        if !named.is_empty() { return .Some(named[0]) }
+    }
+    let .Some(statement) = child_of_kind(t, children, "extends_statement") else { return .None }
+    let named = named_child_nodes(t, statement)
+    if named.is_empty() { .None } else { .Some(named[0]) }
+}
+
+priv fn script_field_text(t: SyntaxTree, n: SyntaxNode, field: str) -> Option<str> {
+    if child_by_field(t, n, field) is .Some(child) { .Some(node_text(t, child).to_owned()) } else { .None }
+}
+
+/// The variable or constant that the statement `n` declares.
+priv fn script_binding(mut r: ScriptReader, t: SyntaxTree, n: SyntaxNode, scope: Option<ScriptScope>) -> ScriptBinding fails { clikit.Fault } {
+    let of_type = child_by_field(t, n, "type")
+    let value = child_by_field(t, n, "value")
+    let typed = if of_type is .Some(kind) { node_kind(t, kind) == "type" && node_kind(t, n) != "const_statement" } else { false }
+    ScriptBinding {
+        name: script_field_text(t, n, "name") ?? "",
+        value: known_script_expression(mut r, t, if typed { of_type } else { value })?,
+        typed,
+        initialiser: if typed && value.is_some() { .Some(known_script_expression(mut r, t, value)?) } else { .None },
+        scope,
+    }
+}
+
+/// The number of the expression that `n` is, that of an unknown one when there is no node.
+priv fn known_script_expression(mut r: ScriptReader, t: SyntaxTree, n: Option<SyntaxNode>) -> u64 fails { clikit.Fault } {
+    let .Some(node) = n else { return script_expression_number(mut r.expressions, .Unknown { text: "" }) }
+    script_expression(mut r.expressions, t, r.path, node)?
+}
+
+/// Gives every one of `bindings` that shares its name and scope with another an unknown value.
+priv fn mark_script_duplicates(mut r: ScriptReader, mut bindings: Vec<ScriptBinding>) {
+    let counts: Map<(str, u64, u64), u64> = Map.new()
+    for b in bindings {
+        let key = script_binding_key(b)
+        let count: u64 = counts.lookup(key) ?? 0
+        counts.insert(move key, count + 1)
+    }
+    for i in 0..bindings.len() {
+        if (counts.lookup(script_binding_key(bindings[i])) ?? 0) > 1 { bindings[i].value = script_expression_number(mut r.expressions, .Unknown { text: "" }) }
+    }
+}
+
+priv fn script_binding_key(b: ScriptBinding) -> (str, u64, u64) {
+    if b.scope is .Some(scope) { (b.name.clone(), scope.start, scope.end) } else { (b.name.clone(), 0, 0) }
+}
+
+/// The nodes inside `root`, itself included, that run with it: not those of a method or a class
+/// inside it, and of a lambda only the node itself.
+priv fn script_scoped_nodes(t: SyntaxTree, root: SyntaxNode) -> Vec<SyntaxNode> {
+    let out: Vec<SyntaxNode> = []
+    let open: Vec<SyntaxNode> = [root]
+    while open.try_pop() is .Some(n) {
+        let kind = node_kind(t, n)
+        if n != root && (is_script_method_kind(kind) || kind == "class_definition") { continue }
+        out.push(n)
+        if kind == "lambda" { continue }
+        let children = named_child_nodes(t, n)
+        for i in 0..children.len() { open.push(children[children.len() - 1 - i]) }
+    }
+    out
+}
+
+/// The numbers of what `nodes` call or look up.
+priv fn script_operations(mut r: ScriptReader, t: SyntaxTree, nodes: [SyntaxNode]) -> Vec<u64> fails { clikit.Fault } {
+    let out: Vec<u64> = []
+    for n in nodes {
+        let kind = node_kind(t, n)
+        if kind == "call" || kind == "attribute" || kind == "lambda" || kind == "get_node" { out.push(script_expression(mut r.expressions, t, r.path, n)?) }
+    }
+    out
+}
+
+/// The symbols of the method `n`, `methodSymbols` in gdscript/source-symbols.ts. A member of the class
+/// that the method assigns to has no known value any more; `members` are the places of `outer`, the
+/// bindings of the class, by name.
+priv fn script_method_symbols(mut r: ScriptReader, t: SyntaxTree, n: SyntaxNode, mut outer: Vec<ScriptBinding>, members: Map<str, Vec<u64>>) -> ScriptMethod fails { clikit.Fault } {
+    let nodes = script_scoped_nodes(t, n)
+    let introduced: Set<SyntaxNode> = Set.new()
+    let bindings = script_method_bindings(mut r, mut introduced, t, n, nodes)?
+    let locals = script_binding_places(bindings)
+    let assigned = script_assignments(t, nodes, bindings, locals)
+    mark_script_duplicates(mut r, mut bindings)
+    let unknown = script_expression_number(mut r.expressions, .Unknown { text: "" })
+    for place in assigned.own.items_view() {
+        if !bindings[place].typed { bindings[place].value = unknown }
+    }
+    for written in [assigned.members, assigned.outer] {
+        for name in written.items_view() {
+            let .Some(places) = members.get_view(name) else { continue }
+            for place in places[0..] {
+                if !outer[place].typed { outer[place].value = unknown }
+            }
+        }
+    }
+    let operations = script_operations(mut r, t, nodes)?
+    let uses: Vec<ScriptUse> = []
+    for node in nodes {
+        if node_kind(t, node) == "identifier" && !introduced.contains(node) { uses.push(ScriptUse { name: node_text(t, node).to_owned(), position: node_start(t, node), expression: script_expression(mut r.expressions, t, r.path, node)? }) }
+    }
+    let returned = child_by_field(t, n, "return_type")
+    ScriptMethod {
+        name: script_method_name(t, n) ?? "",
+        bindings,
+        locals,
+        operations,
+        uses,
+        return_type: if returned.is_some() { .Some(known_script_expression(mut r, t, returned)?) } else { .None },
+    }
+}
+
+/// The name of the method `n`; a constructor is `_init`.
+priv fn script_method_name(t: SyntaxTree, n: SyntaxNode) -> Option<str> {
+    if node_kind(t, n) == "constructor_definition" { .Some("_init") } else { script_field_text(t, n, "name") }
+}
+
+/// What the method `n` introduces: its parameters, its variables, and the names of its loops and
+/// patterns. The nodes that write these names go into `introduced`, except those of variables.
+priv fn script_method_bindings(mut r: ScriptReader, mut introduced: Set<SyntaxNode>, t: SyntaxTree, n: SyntaxNode, nodes: [SyntaxNode]) -> Vec<ScriptBinding> fails { clikit.Fault } {
+    let unknown = script_expression_number(mut r.expressions, .Unknown { text: "" })
+    let out: Vec<ScriptBinding> = []
+    let whole = script_node_scope(t, child_by_field(t, n, "body") ?? n)
+    let parameters: Vec<SyntaxNode> = if child_by_field(t, n, "parameters") is .Some(list) { named_child_nodes(t, list) } else { [] }
+    for p in parameters {
+        let written = if node_kind(t, p) == "identifier" { Option.Some(p) } else { first_script_child(t, p) }
+        if written is .Some(name) { introduced.insert(name) }
+        let of_type = child_by_field(t, p, "type")
+        out.push(ScriptBinding { name: node_text(t, written ?? p).to_owned(), value: known_script_expression(mut r, t, of_type)?, typed: of_type.is_some(), scope: .Some(whole) })
+    }
+    for node in nodes {
+        if !is_script_binding_kind(node_kind(t, node)) { continue }
+        let scope = ScriptScope { available: node_end(t, node), ..script_node_scope(t, r.bodies[node.index.to_u64()] ?? node) }
+        out.push(script_binding(mut r, t, node, .Some(scope))?)
+    }
+    for node in nodes {
+        if node_kind(t, node) != "for_statement" { continue }
+        let left = child_by_field(t, node, "left")
+        if left is .Some(name) { introduced.insert(name) }
+        out.push(ScriptBinding { name: script_field_text(t, node, "left") ?? "", value: unknown, typed: false, scope: .Some(script_node_scope(t, child_by_field(t, node, "body") ?? node)) })
+    }
+    for node in nodes {
+        if node_kind(t, node) != "pattern_binding" { continue }
+        let written = first_script_child(t, node)
+        if written is .Some(name) { introduced.insert(name) }
+        let scope = ScriptScope { available: node_end(t, node), ..script_node_scope(t, r.sections[node.index.to_u64()] ?? node) }
+        out.push(ScriptBinding { name: if written is .Some(name) { node_text(t, name).to_owned() } else { "" }, value: unknown, typed: false, scope: .Some(scope) })
+    }
+    out
+}
+
+priv fn first_script_child(t: SyntaxTree, n: SyntaxNode) -> Option<SyntaxNode> {
+    let named = named_child_nodes(t, n)
+    if named.is_empty() { .None } else { .Some(named[0]) }
+}
+
+/// The whole of `n` as a scope.
+priv fn script_node_scope(t: SyntaxTree, n: SyntaxNode) -> ScriptScope {
+    ScriptScope { start: node_start(t, n), end: node_end(t, n), available: node_start(t, n) }
+}
+
+/// What the assignments among `nodes` write to.
+priv fn script_assignments(t: SyntaxTree, nodes: [SyntaxNode], bindings: [ScriptBinding], locals: Map<str, Vec<u64>>) -> ScriptAssignments {
+    let out = ScriptAssignments { own: Set.new(), outer: Set.new(), members: Set.new() }
+    for n in nodes {
+        let kind = node_kind(t, n)
+        if kind != "assignment" && kind != "augmented_assignment" { continue }
+        let .Some(left) = child_by_field(t, n, "left") else { continue }
+        let text = node_text(t, left)
+        if text.starts_with("self.") { out.members.insert(text["self.".len()..].clone()) }
+        if node_kind(t, left) != "identifier" { continue }
+        if script_scoped_binding(locals, bindings, text, node_start(t, left)) is .Some(place) { out.own.insert(place) } else { out.outer.insert(text.to_owned()) }
+    }
+    out
+}

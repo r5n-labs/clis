@@ -1,0 +1,82 @@
+namespace argus
+
+priv const TRANSLATION_USAGE_EXAMPLES: u64 = 3
+
+/// The translations of a project, `index` in TranslationEvidence.ts. Build it once for a project.
+///
+/// `parallel` holds the entries of all catalogues by message and context, `catalogues` those of one
+/// file by message, and `positions` where a target comes in the project by its id.
+priv struct TranslationIndex {
+    parallel: Map<(str, str), Vec<TargetPlace>>
+    catalogues: Map<(u64, str), Vec<TargetPlace>>
+    positions: Map<str, u64>
+}
+
+/// The index over the targets of those `files` that `included` accepts.
+priv fn translation_index(files: SourceFiles, included: |SourceFile| -> bool) -> TranslationIndex {
+    let index = TranslationIndex { parallel: Map.new(), catalogues: Map.new(), positions: Map.new() }
+    let position: u64 = 0
+    for file in 0..files.files.len() {
+        if !included(files.files[file]) { continue }
+        for target in 0..files.files[file].targets.len() {
+            index.positions.insert(files.files[file].targets[target].id.clone(), position)
+            position += 1
+            if files.files[file].targets[target].group != "translations" { continue }
+            let .Some(message) = files.files[file].targets[target].translation.clone() else { continue }
+            let place = TargetPlace { file, target }
+            index.parallel.push_entry((message.id.clone(), message.context.clone()), place)
+            index.catalogues.push_entry((file, message.id.clone()), place)
+        }
+    }
+    index
+}
+
+/// `usages`, the uses of a literal that each language found, in the order of the project,
+/// `literalUsages` in analysis/AnalysisRegistry.ts. Targets with the same id come where the last of
+/// them does.
+priv fn translation_usages(index: TranslationIndex, files: SourceFiles, usages: [TargetPlace]) -> Vec<TargetPlace> {
+    let placed: Vec<(u64, TargetPlace)> = []
+    for usage in usages { placed.push((index.positions.lookup(files.files[usage.file].targets[usage.target].id) ?? 0, usage)) }
+    placed.sort_by { a, b => a.0.cmp(b.0) }
+    let out: Vec<TargetPlace> = []
+    for usage in placed { out.push(usage.1) }
+    out
+}
+
+/// Adds what helps to judge the translation `target`, `contribute` in TranslationEvidence.ts: the same
+/// message in other catalogues, up to three places that write it as a literal, and the other text
+/// that is used there. `shown` gives what one of `usages` shows.
+priv fn add_translation_evidence(index: TranslationIndex, files: SourceFiles, target: SourceTarget, usages: [TargetPlace], mut evidence: SupportingEvidence, shown: |TargetPlace| -> LiteralEvidence) {
+    let .Some(message) = target.translation.clone() else { return }
+    for place in index.parallel.get_cloned((message.id.clone(), message.context.clone())) ?? [] {
+        let entry = files.files[place.file].targets[place.target].clone()
+        if entry.path == target.path { continue }
+        add_evidence(mut evidence, entry.path, "Parallel catalogue entry; the locale is described by its header, not assumed to be the source language:\n${entry.source}")
+    }
+    let included: u64 = 0
+    for usage in usages {
+        if included == TRANSLATION_USAGE_EXAMPLES { break }
+        let use = shown(usage)
+        if !add_evidence(mut evidence, files.files[usage.file].path, "Literal translation-key usage (not proof of runtime localisation; selected resource records only):\n${use.source}") { continue }
+        included += 1
+        for entry in use.related { add_evidence(mut evidence, entry.0, entry.1) }
+        for place in translations_beside(index, files, target, use.strings) {
+            add_evidence(mut evidence, target.path, "Other text used by the same method/resource:\n${files.files[place.file].targets[place.target].source}")
+        }
+    }
+    evidence.notes.push("Translation usage: $included of ${usages.len()} literal-key sites supplied. Computed keys and runtime-selected contexts are not resolved; do not infer UI meaning from the identifier alone.")
+}
+
+/// The other entries of the catalogue of `target` whose messages are among `strings`, in the order of
+/// the catalogue.
+priv fn translations_beside(index: TranslationIndex, files: SourceFiles, target: SourceTarget, strings: [str]) -> Vec<TargetPlace> {
+    let out: Vec<TargetPlace> = []
+    let .Some(file) = file_place(files, target.path) else { return out }
+    for literal in strings {
+        for place in index.catalogues.get_cloned((file, literal.clone())) ?? [] {
+            if files.files[file].targets[place.target].id != target.id { out.push(place) }
+        }
+    }
+    out.sort_by { a, b => a.target.cmp(b.target) }
+    out
+}

@@ -1,0 +1,227 @@
+namespace argus
+
+/// How many bytes of an expression that says nothing are kept to tell it from others.
+priv const SCRIPT_UNKNOWN_BYTES: u64 = 200
+
+/// An expression of a script as far as it can be followed without running it, `SourceExpression` in
+/// gdscript/symbols.ts. The expressions of a file are one list, and a number is a place in it.
+///
+/// `position` is the byte at which a name starts. A value whose `text` is there is one string. The
+/// `text` of an unknown one only tells it from others.
+@derive(Eq, Hash)
+priv enum ScriptExpression {
+    Name {
+        name: str
+        position: u64
+    }
+    Path {
+        path: str
+    }
+    Member {
+        receiver: u64
+        name: str
+    }
+    Call {
+        callee: u64
+        arguments: Vec<u64>
+    }
+    Value {
+        text: Option<str>
+    }
+    Unknown {
+        text: str
+    }
+}
+
+/// The expressions of a file while they are read. Two that are written alike have one number, and
+/// a node is read once.
+priv struct ScriptExpressions {
+    known: Map<ScriptExpression, u64>
+    of_node: Map<SyntaxNode, u64>
+}
+
+/// A step of `script_expression`: read a node, or join what the steps before it have read.
+priv enum ScriptExpressionStep {
+    Read(SyntaxNode)
+    Member(str)
+    Call(u64)
+    Unnamed(SyntaxNode)
+    Done(SyntaxNode)
+}
+
+priv fn script_expressions() -> ScriptExpressions {
+    ScriptExpressions { known: Map.new(), of_node: Map.new() }
+}
+
+/// The expression `n` when it cannot be followed. A long one is known by its place, so that nested ones
+/// do not add up to more than the file.
+priv fn unknown_script_expression(t: SyntaxTree, n: SyntaxNode) -> ScriptExpression {
+    let text = node_text(t, n)
+    .Unknown { text: if text.len() <= SCRIPT_UNKNOWN_BYTES { text.to_owned() } else { "at ${node_start(t, n)}" } }
+}
+
+/// The number of `e`.
+priv fn script_expression_number(mut all: ScriptExpressions, move e: ScriptExpression) -> u64 {
+    if all.known.lookup(e) is .Some(number) { return number }
+    let number = all.known.len()
+    all.known.insert(move e, number)
+    number
+}
+
+/// The number of the expression that `n` is, `expression` in gdscript/source-symbols.ts. The nodes are
+/// read in the order of TypeScript, so that the same invalid literal is reported first; a chain of
+/// calls may be as long as the file.
+priv fn script_expression(mut all: ScriptExpressions, t: SyntaxTree, path: str, n: SyntaxNode) -> u64 fails { clikit.Fault } {
+    let steps: Vec<ScriptExpressionStep> = [.Read(n)]
+    let done: Vec<u64> = []
+    while steps.try_pop() is .Some(step) {
+        match step {
+            .Read(node) => {
+                if all.of_node.lookup(node) is .Some(number) {
+                    done.push(number)
+                    continue
+                }
+                steps.push(.Done(node))
+                if read_script_expression(mut all, mut steps, t, path, node)? is .Some(number) { done.push(number) }
+            },
+            .Member(name) => {
+                let receiver = last_script_number(mut done)
+                done.push(script_expression_number(mut all, .Member { receiver, name: name.clone() }))
+            },
+            .Call(count) => {
+                let first = done.len() - count
+                let arguments = done.slice(first, done.len())
+                done.truncate(first)
+                let callee = last_script_number(mut done)
+                done.push(script_expression_number(mut all, .Call { callee, arguments }))
+            },
+            .Unnamed(node) => {
+                let _ = last_script_number(mut done)
+                done.push(script_expression_number(mut all, unknown_script_expression(t, node)))
+            },
+            .Done(node) => all.of_node.insert(node, done[done.len() - 1]),
+        }
+    }
+    done[0]
+}
+
+priv fn last_script_number(mut done: Vec<u64>) -> u64 {
+    let last = done[done.len() - 1]
+    done.truncate(done.len() - 1)
+    last
+}
+
+/// The number of the expression that `n` is by itself, or none when it joins others, whose steps are
+/// then added to `steps`, the first one last.
+priv fn read_script_expression(mut all: ScriptExpressions, mut steps: Vec<ScriptExpressionStep>, t: SyntaxTree, path: str, n: SyntaxNode) -> Option<u64> fails { clikit.Fault } {
+    let own = match node_kind(t, n) {
+        "identifier" | "name" => ScriptExpression.Name { name: node_text(t, n).to_owned(), position: node_start(t, n) },
+        "string" | "string_name" => ScriptExpression.Value { text: .Some(script_string(t, path, n)?) },
+        "integer" | "float" | "true" | "false" | "null" | "array" | "dictionary" => ScriptExpression.Value { text: .None },
+        "get_node" => return .Some(script_node_lookup(mut all, t, path, n)?),
+        "type" | "parenthesized_expression" => {
+            let named = named_child_nodes(t, n)
+            if named.len() == 1 {
+                steps.push(.Read(named[0]))
+                return .None
+            }
+            unknown_script_expression(t, n)
+        },
+        "binary_operator" => {
+            if script_cast_type(t, n) is .Some(to) {
+                steps.push(.Read(to))
+                return .None
+            }
+            unknown_script_expression(t, n)
+        },
+        "attribute" => {
+            let named = named_child_nodes(t, n)
+            if !named.is_empty() {
+                read_script_members(mut steps, t, n, named)
+                return .None
+            }
+            unknown_script_expression(t, n)
+        },
+        "call" => {
+            let named = named_child_nodes(t, n)
+            let arguments = script_arguments(t, n)
+            if named.is_empty() {
+                unknown_script_expression(t, n)
+            } else if is_script_load(node_text(t, named[0])) && !arguments.is_empty() && node_kind(t, arguments[0]) == "string" {
+                script_resource_expression(t, path, arguments[0])?
+            } else {
+                read_script_call(mut steps, arguments)
+                steps.push(.Read(named[0]))
+                return .None
+            }
+        },
+        _ => unknown_script_expression(t, n),
+    }
+    .Some(script_expression_number(mut all, move own))
+}
+
+/// Adds the steps that read `arguments` and then call what was read before them.
+priv fn read_script_call(mut steps: Vec<ScriptExpressionStep>, arguments: [SyntaxNode]) {
+    steps.push(.Call(arguments.len()))
+    for i in 0..arguments.len() { steps.push(.Read(arguments[arguments.len() - 1 - i])) }
+}
+
+/// Adds the steps that read the `attribute` node `n` whose children are `named`: the first one, then a
+/// member of it, a call of that member and so on.
+priv fn read_script_members(mut steps: Vec<ScriptExpressionStep>, t: SyntaxTree, n: SyntaxNode, named: [SyntaxNode]) {
+    let names: Vec<str> = []
+    for i in 1..named.len() {
+        let name = script_member_name(t, named[i])
+        names.push(name.clone())
+        if name.is_empty() { break }
+    }
+    for i in 0..names.len() {
+        let at = names.len() - 1 - i
+        if names[at].is_empty() {
+            steps.push(.Unnamed(n))
+            continue
+        }
+        if node_kind(t, named[at + 1]) == "attribute_call" { read_script_call(mut steps, script_arguments(t, named[at + 1])) }
+        steps.push(.Member(names[at].clone()))
+    }
+    steps.push(.Read(named[0]))
+}
+
+/// The name of a member, or `""` for one without.
+priv fn script_member_name(t: SyntaxTree, member: SyntaxNode) -> str {
+    if node_kind(t, member) != "attribute_call" { return node_text(t, member).to_owned() }
+    let named = named_child_nodes(t, member)
+    if named.is_empty() { "" } else { node_text(t, named[0]).to_owned() }
+}
+
+priv fn script_arguments(t: SyntaxTree, call: SyntaxNode) -> Vec<SyntaxNode> {
+    if child_by_field(t, call, "arguments") is .Some(list) { named_child_nodes(t, list) } else { [] }
+}
+
+priv fn is_script_load(callee: str) -> bool {
+    callee == "preload" || callee == "load"
+}
+
+/// The type `T` of a cast `value as T`.
+priv fn script_cast_type(t: SyntaxTree, n: SyntaxNode) -> Option<SyntaxNode> {
+    let .Some(op) = child_by_field(t, n, "op") else { return .None }
+    if node_text(t, op) != "as" { return .None }
+    child_by_field(t, n, "right")
+}
+
+/// The number of `self.get_node("..")`, which `$..` and `%..` stand for.
+priv fn script_node_lookup(mut all: ScriptExpressions, t: SyntaxTree, path: str, n: SyntaxNode) -> u64 fails { clikit.Fault } {
+    let text = node_text(t, n)
+    let node: str = if child_of_kind(t, child_nodes(t, n), "value") is .Some(literal) { script_string(t, path, literal)? } else { text[1..].clone() }
+    let unique: str = if text.starts_with("%") { "%" } else { "" }
+    let receiver = script_expression_number(mut all, .Name { name: "self", position: node_start(t, n) })
+    let callee = script_expression_number(mut all, .Member { receiver, name: "get_node" })
+    let argument = script_expression_number(mut all, .Value { text: .Some("$unique$node") })
+    script_expression_number(mut all, .Call { callee, arguments: [argument] })
+}
+
+/// The file that the string `n` names, when it names one of the project.
+priv fn script_resource_expression(t: SyntaxTree, path: str, n: SyntaxNode) -> ScriptExpression fails { clikit.Fault } {
+    let named = script_string(t, path, n)?
+    if named.starts_with(RESOURCE_PREFIX) && !named.contains("\\") { ScriptExpression.Path { path: named } } else { unknown_script_expression(t, n) }
+}

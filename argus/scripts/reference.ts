@@ -1,6 +1,8 @@
 import { configQueries } from "./reference-config";
 import { contextQueries } from "./reference-contexts";
 import { formatQueries } from "./reference-formats";
+import { scriptQueries } from "./reference-gdscript";
+import { godotQueries } from "./reference-godot";
 import { type Query, query } from "./reference-kit";
 import { modelQueries } from "./reference-models";
 import { plannerQueries } from "./reference-planner";
@@ -20,6 +22,8 @@ const queries: Record<string, Query> = {
   ...projectQueries,
   ...reportQueries,
   ...runnerQueries,
+  ...scriptQueries,
+  ...godotQueries,
   ...stateQueries,
   ...syntaxQueries,
   ...typescriptQueries,

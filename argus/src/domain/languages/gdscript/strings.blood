@@ -1,0 +1,61 @@
+namespace argus
+
+/// What the string literal `n` evaluates to, `stringValue` in gdscript/string-literals.ts. One with
+/// a prefix or an escape that GDScript does not have is refused rather than guessed at.
+priv fn script_string(t: SyntaxTree, path: str, n: SyntaxNode) -> str fails { clikit.Fault } {
+    let whole = node_text(t, n)
+    let raw = whole.starts_with("r")
+    let prefix: u64 = if raw || whole.starts_with("&") { 1 } else { 0 }
+    let quotes = script_quotes_at(whole, prefix)
+    if quotes == 0 { fail invalid_script_string(t, path, n) }
+    let body: view str = whole[prefix + quotes..whole.len() - quotes]
+    if raw { return body.to_owned() }
+    let out = UnitText {}
+    let at: u64 = 0
+    while at < body.len() {
+        let end = std.text.skip_bytes(body, at) { b => b != '\\' }
+        push_plain(mut out, body[at..end])
+        if end == body.len() { break }
+        let (c, width) = char_at(body, end + 1)
+        at = end + 1 + width
+        if c == 'u' || c == 'U' {
+            let digits: u64 = if c == 'u' { SHORT_ESCAPE_DIGITS } else { LONG_ESCAPE_DIGITS }
+            let code: u32 = hex_number(body, at, digits) ?? MAX_CODE_POINT + 1
+            if code > MAX_CODE_POINT { fail invalid_script_string(t, path, n) }
+            at += digits
+            push_unit(mut out, code)
+        } else if c == '\r' && at < body.len() && body.byte(at) == '\n' {
+            at += 1
+        } else if c != '\n' {
+            let .Some(meant) = script_escape(c) else { fail invalid_script_string(t, path, n) }
+            push_plain(mut out, meant)
+        }
+    }
+    unit_text(move out)
+}
+
+/// How many quotes open the literal `text` at the byte `at`: three, one or none.
+priv fn script_quotes_at(text: str, at: u64) -> u64 {
+    let rest: view str = text[at..]
+    if rest.starts_with("\"\"\"") || rest.starts_with("'''") { return 3 }
+    if rest.starts_with("\"") || rest.starts_with("'") { 1 } else { 0 }
+}
+
+/// What a backslash and `c` stand for, none when GDScript has no such escape.
+priv fn script_escape(c: u32) -> Option<str> {
+    match c {
+        'n' => .Some("\n"),
+        't' => .Some("\t"),
+        'r' => .Some("\r"),
+        'a' => .Some("\u{7}"),
+        'b' => .Some("\u{8}"),
+        'f' => .Some("\u{C}"),
+        'v' => .Some("\u{B}"),
+        '"' | '\'' | '\\' => .Some(std.text.from_scalar(c)),
+        _ => .None,
+    }
+}
+
+priv fn invalid_script_string(t: SyntaxTree, path: str, n: SyntaxNode) -> clikit.Fault {
+    syntax_not_understood("Unsupported GDScript string literal", path, node_position(t, n))
+}

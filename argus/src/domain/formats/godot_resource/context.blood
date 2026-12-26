@@ -2,6 +2,7 @@ namespace argus
 
 priv const RESOURCE_SOURCE_BYTES: u64 = 65000
 priv const SCENE_EXTENSION: str = ".tscn"
+priv const RESOURCE_EXTENSION: str = ".tres"
 priv const LOCAL_RESOURCE_SCOPE: str = "Godot resource contract review: the complete resource only. Files it names through res:// paths are deliberately omitted at this context depth, so their absence is an extraction limit, not evidence about their contents."
 priv const RESOURCE_SCOPE: str = "Godot resource references: the complete resource plus each res:// file it names, attached whole while it fits the context allowance. A scene that does not fit is narrowed to its wiring (ext_resource, node and connection records); anything still too large, and anything outside the reviewed project, is listed as omitted. Scripts and resources loaded at runtime from computed paths are not resolved."
 
@@ -9,15 +10,7 @@ priv const RESOURCE_SCOPE: str = "Godot resource references: the complete resour
 /// another kind, and the places of the resources that write a literal. Build it once for a project.
 priv struct ResourceIndex {
     sections: Vec<Vec<ResourceSection>>
-    literals: Map<str, Vec<u64>>
-}
-
-/// What a use of a literal in a resource shows: the source of the sections around it, each of their
-/// strings once, and the declarations of the scripts that they name.
-priv struct ResourceUsage {
-    source: str
-    strings: Vec<str>
-    related: Vec<(str, str)>
+    literals: Map<str, Vec<TargetPlace>>
 }
 
 /// The index over the resources of `files`, whose `sections` are given by path. `included` says
@@ -30,7 +23,7 @@ priv fn resource_index(files: SourceFiles, move sections: Map<str, Vec<ResourceS
         let seen: Set<str> = Set.new()
         for section in index.sections[place] {
             for s in section.strings {
-                if seen.insert(s.clone()) { index.literals.push_entry(s.clone(), place) }
+                if seen.insert(s.clone()) { index.literals.push_entry(s.clone(), TargetPlace { file: place, target: 0 }) }
             }
         }
     }
@@ -85,14 +78,15 @@ priv fn narrowed_scene(file: SourceFile, sections: [ResourceSection]) -> str {
     "Scene wiring only; sub-resource definitions and node properties outside the wiring records are omitted:\n${scene_wiring(file.source, sections)}"
 }
 
-/// The places of the resources that write `literal`, in the order of the project.
-priv fn resource_usages(index: ResourceIndex, literal: str) -> Vec<u64> {
+/// The resources that write `literal`, in the order of the project.
+priv fn resource_usages(index: ResourceIndex, literal: str) -> Vec<TargetPlace> {
     index.literals.lookup(literal) ?? []
 }
 
-/// What the use of `literal` in the resource at `place` shows. `declarations` gives what the script at a
-/// path declares, if there is one.
-priv fn resource_usage(index: ResourceIndex, files: SourceFiles, place: u64, literal: str, declarations: |str| -> Option<str>) -> ResourceUsage {
+/// What the use of `literal` in the resource at `place` shows: the source of the sections around it,
+/// each of their strings once, and the declarations of the scripts that they name. `declarations`
+/// gives what the script at a path declares, if there is one.
+priv fn resource_usage(index: ResourceIndex, files: SourceFiles, place: u64, literal: str, declarations: |str| -> Option<str>) -> LiteralEvidence {
     let sections = index.sections[place][0..]
     let source: view str = files.files[place].source
     let sources: Vec<str> = []
@@ -106,5 +100,5 @@ priv fn resource_usage(index: ResourceIndex, files: SourceFiles, place: u64, lit
         let schema: str = declarations(path) ?? ""
         if !schema.is_empty() { related.push((move path, move schema)) }
     }
-    ResourceUsage { source: std.text.join(sources, "\n\n"), strings: strings.items(), related }
+    LiteralEvidence { source: std.text.join(sources, "\n\n"), strings: strings.items(), related }
 }

@@ -33,8 +33,12 @@ priv fn resource_project_json(p: ResourceProject) -> std.json.Value {
     ])
 }
 
-/// `s` as `selectionFields` in scripts/reference-formats.ts writes it.
 priv fn selection_json(s: ReferenceSelection) -> std.json.Value {
+    list_json(selection_fields(s))
+}
+
+/// The fields of `s` as `selectionFields` in scripts/reference-formats.ts writes them.
+priv fn selection_fields(s: ReferenceSelection) -> Vec<std.json.Value> {
     let unresolved: std.json.Value = .Null
     if s.unresolved is .Some(entries) {
         let out: Vec<std.json.Value> = []
@@ -42,7 +46,7 @@ priv fn selection_json(s: ReferenceSelection) -> std.json.Value {
         unresolved = list_json(out)
     }
     let scope: std.json.Value = if s.scope is .Some(text) { clikit.str_json(text) } else { .Null }
-    list_json([clikit.str_json(s.source), pairs_text(s.related), unresolved, scope])
+    [clikit.str_json(s.source), pairs_text(s.related), unresolved, scope]
 }
 
 /// The files of `p`, those that are no resource as plain text, and the index over them.
@@ -75,11 +79,11 @@ priv fn resource_project_lines(p: ResourceProject) -> Vec<str> needs { NativeTre
     for literal in p.literals {
         let usages: Vec<std.json.Value> = []
         for place in resource_usages(index, literal) {
-            let usage = resource_usage(index, files, place, literal) { path =>
+            let usage = resource_usage(index, files, place.file, literal) { path =>
                 let found = p.declarations.find_index { pair => pair.0 == path }
                 if found is .Some(i) { .Some(p.declarations[i].1.clone()) } else { .None }
             }
-            usages.push(list_json([clikit.str_json(files.files[place].targets[0].id), clikit.str_json(usage.source), texts_json(usage.strings), pairs_text(usage.related)]))
+            usages.push(list_json([clikit.str_json(files.files[place.file].targets[place.target].id), clikit.str_json(usage.source), texts_json(usage.strings), pairs_text(usage.related)]))
         }
         lines.push(compact_json(list_json(usages)))
     }
