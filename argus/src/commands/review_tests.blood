@@ -55,6 +55,7 @@ test "command: at a terminal argus run asks for the base of the change questions
         let steps = review_project()
         for command in ["run", "run --dry-run"] {
             steps.push(visits(with_more(command.split(" "), ["--config", "all.json"]), [[BASE_QUESTION, clikit.ESCAPE]]))
+            steps.push(visits(with_more(command.split(" "), ["--config", "all.json"]), [[BASE_QUESTION, "v1", clikit.ENTER]]))
         }
         steps.append_cloned([
             visits(["run", "--dry-run", "--config", "all.json"], [[BASE_QUESTION, " ", clikit.ENTER], ["~ Enter the revision to compare against", clikit.ESCAPE]]),

@@ -16,11 +16,27 @@ exit 0
 ? Git base revision for change questions
 › HEAD
 = cancelled
+$ argus ["run","--config","all.json"]
+exit 1
+? Git base revision for change questions
+› HEAD
+= v1
+Cannot resolve the base revision v1: git rev-parse --verify --end-of-options v1^{commit} exited with 128
+Pass --base a commit, branch or tag that exists in this repository, for example --base HEAD
+caused by: fatal: not a git repository (or any of the parent directories): .git
 $ argus ["run","--dry-run","--config","all.json"]
 exit 0
 ? Git base revision for change questions
 › HEAD
 = cancelled
+$ argus ["run","--dry-run","--config","all.json"]
+exit 1
+? Git base revision for change questions
+› HEAD
+= v1
+Cannot resolve the base revision v1: git rev-parse --verify --end-of-options v1^{commit} exited with 128
+Pass --base a commit, branch or tag that exists in this repository, for example --base HEAD
+caused by: fatal: not a git repository (or any of the parent directories): .git
 $ argus ["run","--dry-run","--config","all.json"]
 exit 0
 ? Git base revision for change questions
