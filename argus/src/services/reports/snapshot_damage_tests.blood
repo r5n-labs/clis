@@ -1,0 +1,114 @@
+namespace argus
+
+/// A project state whose only snapshot is that of `r`, below `state`. Gives the id.
+priv fn put_snapshot(state: str, mut r: Report) -> str needs { std.sys.Fs, FileMode } fails { clikit.Fault } {
+    save_snapshot(snapshots_in(state), mut r, sample_files())?
+    r.snapshot_id.clone() ?? ""
+}
+
+/// The snapshot `text` with `from` replaced by `to` in its report, and with the hash and the id that
+/// belong to it then: what only somebody who can write a snapshot can make.
+priv fn resealed(text: str, from: str, to: str) -> (str, str) fails { std.json.Bad, Invalid } {
+    let members = moved_members(parse_js(text.replace(from, to))?)
+    let identity = parse_snapshot_identity(member(members, "identity"))?
+    identity.report_hash = restored_report_hash(restore_report(member(members, "report"), member(members, "evidence"))?)
+    let named = snapshot_identity_json(identity)
+    let id = fingerprint(named)
+    let out: Vec<(str, std.json.Value)> = [("identity", named)]
+    for m in members {
+        if m.0 != "identity" { out.push(m.clone()) }
+    }
+    (id, compact_json(moved_object(out)))
+}
+
+/// `answer` with the hash of each document that starts with `{` in its place.
+priv fn hashed_documents(answer: str) -> str {
+    let out: Vec<str> = []
+    for line in answer.split("\n") { out.push(if line.starts_with("{") { checksum(std.bytes.of_str(line)) } else { line.clone() }) }
+    std.text.join(out, "\n")
+}
+
+/// `text`, a snapshot with separate evidence, as Argus wrote it before: with the sources in the contexts.
+priv fn inlined(text: str) -> str fails { std.json.Bad, Invalid } {
+    let members = moved_members(parse_js(text)?)
+    let restored = restore_report(member(members, "report"), member(members, "evidence"))?
+    let report = restored.members.clone()
+    for i in 0..report.len() {
+        if report[i].0 == "contexts" { report[i].1 = object_of(restored.contexts) }
+        if report[i].0 == "results" { report[i].1 = member(record_of(member(members, "report"), "report")?, "results") ?? .Null }
+    }
+    compact_json(object_of([("identity", member(members, "identity") ?? .Null), ("report", moved_object(report))]))
+}
+
+test "snapshot: a snapshot or an index that was changed is refused as in TypeScript" {
+    provide { std.sys.Host, FileMode.Live } {
+        let t = std.r#test.TempDir.with_prefix("argus-damage")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = std.sys.Fs.resolve(t.path())?
+        let report = varied_report()
+        let id = put_snapshot(std.path.join(dir, "whole"), mut report)?
+        let whole = snapshots_in(std.path.join(dir, "whole"))
+        let text = std.sys.Fs.read_text(snapshot_path(whole, id)?)?
+        let index = std.sys.Fs.read_text(snapshot_file(whole, id, "index.json")?)?
+        let shared = share_evidence(report.contexts).fragments[1].id.clone()
+        let first = report.contexts[0].0.clone()
+
+        let texts: Vec<str> = [
+            "{", "[]", "null", "{}", text.replace("{\"identity\"", "{\"more\":1,\"identity\""), text.replace("\"evidence\":{", "\"evidence\":null,\"rest\":{"),
+            text.replace("\"identity\":{\"version\":1", "\"identity\":{\"version\":2"), text.replace("\"identity\":{\"version\":1", "\"identity\":{\"version\":1,\"more\":1"), text.replace("\"identity\":{", "\"identity\":null,\"report\":{"),
+            text.replace("argus-handoff-v1\",\"reportHash", "argus-handoff-v2\",\"reportHash"), text.replace("\"reportHash\":\"", "\"reportHash\":\"x"), text.replace(PLAN_ROOT, "/work/other"), text.replace(HASH_C, HASH_B),
+            text.replace("export const shared = 1;", "export const shared = 2;"), text.replace("\"$shared\":{", "\"$HASH_A\":{"), text.replace("\"evidenceId\":\"$shared\"", "\"evidenceId\":\"$HASH_A\""), text.replace("\"evidenceId\":\"$shared\"", "\"evidenceId\":7"),
+            text.replace("{\"path\":\"src/shared.ts\",\"evidenceId\"", "{\"path\":\"src/moved.ts\",\"evidenceId\""), text.replace("\"path\":\"src/a.ts\",\"unresolved\"", "\"path\":\"src/moved.ts\",\"unresolved\""), text.replace("\"evidence\":{", "\"evidence\":[],\"rest\":{"),
+            text.replace("\"related\":[", "\"related\":null,\"rest\":["), text.replace("\"related\":[{", "\"related\":[null,{"), text.replace("\"contexts\":{", "\"contexts\":[],\"rest\":{"), text.replace("\"contexts\":{", "\"contexts\":{\"extra\":null,"),
+            text.replace("\"results\":[", "\"results\":{},\"rest\":["), text.replace("\"results\":[", "\"results\":[null,"), text.replace("\"contextId\"", "\"context\""), text.replace("\"contextReview\"", "\"review\""),
+            text.replace("Expanded once", "Expanded twice"), text.replace("eval(", "evil("), text.replace("\"requests\":7", "\"requests\":8"), text.replace("\"questions\":{", "\"questions\":{\"extra\":{},"),
+            text.replace("\"generatedAt\":\"2026", "\"generatedAt\":\"2027"), text.replace("\"snapshotId\":null", "\"snapshotId\":\"$HASH_A\""), text.replace("\"root\":\"$PLAN_ROOT\",\"model\"", "\"verdictFile\":\"/tmp/v.json\",\"root\":\"$PLAN_ROOT\",\"model\""), inlined(text)?,
+        ]
+        let cases: Vec<(str, str)> = []
+        for i in 0..texts.len() {
+            put(std.path.join(dir, "text$i/reviews/$id.json"), texts[i])?
+            cases.push(("text$i", id.clone()))
+        }
+        let detailed = text.replace("\"contextReview\":{", "\"contextReview\":{\"unresolved\":[],\"notes\":[],")
+        let forged: [(str, str); 12] = [
+            ("\"skipped\":", "\"old\":"), ("\"initialEvaluation\":", "\"old\":"), ("\"formatVersion\":2", "\"formatVersion\":3"), ("\"group\":\"tests\"", "\"group\":\"suites\""), ("\"contextId\":\"$first\"", "\"contextId\":\"$HASH_B\""),
+            ("\"definitionId\":\"${report.questions[0].0}\"", "\"definitionId\":\"toString\""), ("\"contextId\":\"$first\"", "\"contextId\":\"constructor\""), ("\"verdict\":\"deferred\"", "\"verdict\":\"maybe\""),
+            ("\"unresolved\":[", "\"old\":["), ("\"minConfidence\":0.6", "\"minConfidence\":6"), ("\"reviewer\":{\"model\":\"reviewer\"", "\"more\":1,\"reviewer\":{\"model\":\"reviewer\""),
+            ("argus-handoff-v1\",\"reportHash", "argus-handoff-v2\",\"reportHash"),
+        ]
+        for i in 0..forged.len() {
+            let (own, sealed) = resealed(detailed, forged[i].0, forged[i].1)?
+            put(std.path.join(dir, "forged$i/reviews/$own.json"), sealed)?
+            put(std.path.join(dir, "forged$i/reviews/latest.json"), "{\"snapshotId\":\"$own\"}")?
+            cases.push(("forged$i", own))
+        }
+        let indexes: Vec<str> = [
+            index, "{", "[]", index.replace("\"version\":1", "\"version\":2"), index.replace("\"version\":1", "\"version\":1,\"more\":1"), index.replace(id, HASH_A), index.replace(PLAN_ROOT, "/work/other"), index.replace("argus-handoff-v1", "argus-handoff-v2"),
+            index.replace("\"candidates\":[", "\"candidates\":null,\"rest\":["), index.replace("\"queue\":\"findings\"", "\"queue\":\"lost\""), index.replace("\"verification\":null", "\"verification\":\"maybe\""), index.replace("\"confidence\":null,", "\"confidence\":null,\"extra\":[],"), index.replace("\"reviewId\":\"", "\"reviewId\":\"x"),
+        ]
+        for i in 0..indexes.len() {
+            put(std.path.join(dir, "index$i/reviews/$id.json"), "")?
+            put(std.path.join(dir, "index$i/reviews/$id.index.json"), indexes[i])?
+            cases.push(("index$i", id.clone()))
+        }
+        for wanted in [HASH_B, "", "../whole", "ABC"] { cases.push(("whole", wanted.clone())) }
+        for latest in [("none", ""), ("broken", "{"), ("list", "[]"), ("lacking", "{}"), ("wrong", "{\"snapshotId\":\"latest\"}"), ("gone", "{\"snapshotId\":\"$HASH_A\"}")] {
+            if !latest.1.is_empty() { put(std.path.join(dir, "${latest.0}/reviews/latest.json"), latest.1)? }
+            cases.push((latest.0.clone(), "latest"))
+        }
+
+        let asked: Vec<std.json.Value> = []
+        let shown: Vec<str> = []
+        for c in cases {
+            let latest = c.1 == "latest"
+            asked.push(moved_list([clikit.str_json(c.0), clikit.str_json(PLAN_ROOT), if latest { .Null } else { clikit.str_json(c.1) }]))
+            shown.push("${c.0}\n${read_answer(snapshots_in(std.path.join(dir, c.0)), if latest { .None } else { .Some(c.1.clone()) }, dir)}")
+        }
+        asked.push(moved_list([clikit.str_json("whole"), clikit.str_json("/work/other"), clikit.str_json(id)]))
+        shown.push("whole\n${read_answer(ReviewSnapshots { root: "/work/other", directory: whole.directory.clone() }, .Some(id.clone()), dir)}")
+        put(std.path.join(dir, "cases"), compact_json(moved_list(asked)))?
+        let r = recording("report-damage")?
+        assert_same("damage", answer(mut r, "damage", dir, "report-read-hashes", ["cases"])?, hashed_documents(std.text.join(shown, "\n")))
+        close_recording(r)?
+    }
+}

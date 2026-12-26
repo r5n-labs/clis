@@ -1,0 +1,47 @@
+namespace argus
+
+priv const VERIFICATIONS_DIRECTORY: str = "verifications"
+
+/// The saved verdicts of one project, `VerificationStore` in verification/VerificationStore.ts.
+priv struct SavedVerdicts {
+    project: ProjectRoot
+    directory: str
+}
+
+priv fn saved_verdicts(loaded: LoadedConfig) -> SavedVerdicts needs { std.sys.Fs } fails { clikit.Fault } {
+    SavedVerdicts { project: project_root(loaded.root)?, directory: std.path.join(loaded.state_dir, VERIFICATIONS_DIRECTORY) }
+}
+
+/// Joins the saved verdicts to `r` and counts them, `VerificationStore.apply`.
+priv fn join_verdicts(s: SavedVerdicts, mut r: Report) needs { std.sys.Fs } fails { clikit.Fault } {
+    for i in 0..r.results.len() { r.results[i].verification = find_verification(s.project, s.directory, r.results[i].review_id)? }
+    r.verification_summary = count_verdicts(r)
+}
+
+/// Saves the verdicts of `review` on `r`, each in a file of its own, `VerificationStore.import`, and
+/// gives their number. Nothing is saved when one of them is about something else than `r`, or when a
+/// file that it rests on has changed.
+priv fn import_verdicts(s: SavedVerdicts, review: VerificationImport, r: Report, now: str) -> u64 needs { std.sys.Fs, FileMode } fails { clikit.Fault } {
+    let current: Set<str> = Set.new()
+    for item in r.results { current.insert(item.review_id.clone()) }
+    for item in review.verdicts {
+        if !current.contains(item.review_id) { fail fault("Review ${item.review_id} is stale or belongs to another project", "Regenerate the LLM handoff before verifying changed evidence") }
+        for e in item.evidence {
+            if !evidence_matches(s.project, e) { fail fault("Review evidence changed or cannot be read: ${e.path}", "") }
+        }
+    }
+    for item in review.verdicts {
+        let path = std.path.join(s.directory, "${item.review_id}.json")
+        write_pretty(path, saved_verdict_json(review.reviewer, item, now)) catch { e => fail io_fault("Cannot save verdict: $path", SNAPSHOT_WRITE_HINT, e) }
+    }
+    review.verdicts.len()
+}
+
+/// The file of one verdict, as `JSON.stringify` writes it.
+priv fn saved_verdict_json(reviewer: Reviewer, item: ReviewVerdict, now: str) -> std.json.Value {
+    let evidence: Vec<std.json.Value> = []
+    for e in item.evidence { evidence.push(pairs_json([("path", e.path.clone()), ("sha256", e.sha256.clone())])) }
+    let verdict = moved_object([("reviewId", clikit.str_json(item.review_id)), ("verdict", clikit.str_json(item.verdict)), ("rationale", clikit.str_json(item.rationale)), ("evidence", moved_list(evidence))])
+    let review = moved_object([("version", count_json(VERIFICATION_VERSION.to_u64())), ("reviewer", reviewer_json(reviewer)), ("verdicts", moved_list([verdict]))])
+    moved_object([("verifiedAt", clikit.str_json(now)), ("review", review)])
+}

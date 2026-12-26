@@ -53,18 +53,21 @@ priv fn parse_submitted_verdict(v: std.json.Value) -> SubmittedVerdict fails { I
     SubmittedVerdict { review_id, verdict, rationale: rationale.clone(), evidence }
 }
 
+/// The entry of the review `id` in a template, still without a verdict.
+priv fn open_verdict_json(id: str) -> std.json.Value {
+    let item = std.json.object()
+    item.push("reviewId", clikit.str_json(id))
+    item.push("verdict", clikit.str_json(""))
+    item.push("rationale", clikit.str_json(""))
+    item.push("evidence", texts_json([]))
+    item.finish()
+}
+
 /// The submission for the snapshot `snapshot_id` that a reviewer fills in, `verdictTemplate` in
 /// verification/template.ts.
 priv fn verdict_template(snapshot_id: str, review_ids: [str]) -> std.json.Value {
     let verdicts = std.buf.new<std.json.Value>()
-    for id in review_ids {
-        let item = std.json.object()
-        item.push("reviewId", clikit.str_json(id))
-        item.push("verdict", clikit.str_json(""))
-        item.push("rationale", clikit.str_json(""))
-        item.push("evidence", texts_json([]))
-        verdicts.push(item.finish())
-    }
+    for id in review_ids { verdicts.push(open_verdict_json(id)) }
     let o = std.json.object()
     o.push("version", count_json(SUBMISSION_VERSION))
     o.push("snapshotId", clikit.str_json(snapshot_id))

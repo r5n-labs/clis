@@ -1,0 +1,91 @@
+namespace argus
+
+priv const CHOICES: [str; 5] = ["problem", "okay", "insufficient_context", "constructor", "2"]
+priv const PIECES: [str; 12] = ["const a = 1;\n", "żółć", "🦊", "\"", "\\", "\t", "```", "</script>", "\u{2028}", "<!--", "'", " "]
+priv const NOTES: [str; 4] = ["call(\"x\")", "🦊 żółć", "</script>", "a`b"]
+priv const CHANCES: [f64; 7] = [0.0, 0.1, 0.25, 0.3, 0.5, 0.75, 1.0]
+
+/// One of `items`.
+priv fn drawn(mut d: Dice, items: [str]) -> str {
+    items[roll(mut d, items.len())].clone()
+}
+
+/// Some of `items`, in their order.
+priv fn drawn_some(mut d: Dice, items: [str]) -> Vec<str> {
+    let out: Vec<str> = []
+    for item in items {
+        if roll(mut d, 2) == 0 { out.push(item.clone()) }
+    }
+    out
+}
+
+/// A text of up to `most` pieces, among them characters that need care in JSON, Markdown and HTML.
+priv fn drawn_text(mut d: Dice, most: u64) -> str {
+    thrown(mut d, PIECES, most)
+}
+
+priv fn drawn_context(mut d: Dice, shared: [RelatedSource], most: u64) -> ReviewContext {
+    let related: Vec<RelatedSource> = []
+    for source in shared {
+        if roll(mut d, 3) == 0 { related.push(source.clone()) }
+    }
+    let c = ReviewContext { language: drawn(mut d, ["TypeScript", "GDScript"]), path: drawn(mut d, ["src/a.ts", "src/b.ts", "c.gd"]), source: drawn_text(mut d, most), related }
+    if roll(mut d, 2) == 0 { c.unresolved = .Some([Unresolved { path: c.path.clone(), expressions: drawn_some(mut d, NOTES) }]) }
+    if roll(mut d, 2) == 0 { c.reference_scope = .Some("scope \"x\"") }
+    if roll(mut d, 2) == 0 { c.notes = .Some(drawn_some(mut d, NOTES)) }
+    c
+}
+
+priv fn drawn_question(mut d: Dice, id: str) -> Question {
+    let queues: Vec<(str, str)> = []
+    for choice in drawn_some(mut d, ["2", "problem", "okay", "constructor"]) { queues.push((choice.clone(), drawn(mut d, REVIEW_QUEUES))) }
+    let criteria: Vec<(str, str)> = [("2", "Two")]
+    for choice in CHOICES {
+        if choice != "2" { criteria.push((choice.clone(), "Means $choice")) }
+    }
+    Question {
+        id: id.clone(), instructions: "Question ${drawn_text(mut d, 6)}?", criteria, flag: if roll(mut d, 4) == 0 { [] } else { drawn_some(mut d, CHOICES) }, include: ["**"], min_confidence: CHANCES[roll(mut d, CHANCES.len())],
+        min_concern_probability: if roll(mut d, 2) == 0 { .Some(CHANCES[roll(mut d, CHANCES.len())]) } else { .None }, review_queues: if roll(mut d, 3) > 0 { .Some(queues) } else { .None },
+    }
+}
+
+/// An answer to a `drawn_question`: the chosen answer has at least as much as any other.
+priv fn drawn_evaluation(mut d: Dice) -> Evaluation {
+    let choice = drawn(mut d, CHOICES)
+    let probabilities: Vec<(str, f64)> = []
+    for name in ["2", "problem", "okay", "insufficient_context", "constructor"] { probabilities.push((name.clone(), if name == choice { 0.4 } else { 0.15 })) }
+    sample_answer(choice, CHANCES[roll(mut d, CHANCES.len())], probabilities)
+}
+
+/// A plan of `count` items over a few contexts, targets and questions, with sources of up to `most`
+/// pieces. The same dice give the same plan.
+priv fn drawn_plan(mut d: Dice, count: u64, most: u64) -> ReviewPlan {
+    let plan = ReviewPlan { root: PLAN_ROOT, model: "jev-1.13.0", file_count: count, target_count: 3 }
+    let shared: Vec<RelatedSource> = []
+    for name in ["x.ts", "y.ts", "z.ts", "x.ts"] { shared.push(RelatedSource { path: name.clone(), source: drawn_text(mut d, most) }) }
+    for _ in 0..1 + count / 3 { plan.contexts.push(drawn_context(mut d, shared, most)) }
+    for i in 0..3 { plan.targets.push(sample_target("src/$i.ts", drawn_text(mut d, 2), GROUPS[i], i + 1)) }
+    let questions: Vec<Question> = []
+    for i in 0..4 { questions.push(drawn_question(mut d, "q${i / 2}")) }
+    for i in 0..count {
+        let question = questions[roll(mut d, questions.len())].clone()
+        let item = ReviewItem { target: roll(mut d, 3), context: roll(mut d, plan.contexts.len()), instructions: "${question.instructions} $i", question, input_hash: checksum("input $i"), question_hash: checksum("question $i") }
+        match roll(mut d, 6) {
+            0 => item.blocked = .Some("blocked: ${drawn_text(mut d, 2)}"),
+            1 => item.initial_evaluation = .Some(drawn_evaluation(mut d)),
+            _ => item.evaluation = .Some(drawn_evaluation(mut d)),
+        }
+        item.expanded = roll(mut d, 2) == 0
+        if roll(mut d, 3) == 0 { item.context_note = .Some(drawn_text(mut d, 3)) }
+        plan.items.push(item)
+    }
+    plan
+}
+
+/// A verdict on some results of `r`.
+priv fn draw_verdicts(mut d: Dice, mut r: Report) {
+    for i in 0..r.results.len() {
+        if roll(mut d, 3) == 0 { r.results[i].verification = .Some(sample_verification(r.results[i].review_id, drawn(mut d, VERDICTS))) }
+    }
+    r.verification_summary = count_verdicts(r)
+}

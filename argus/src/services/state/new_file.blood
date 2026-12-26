@@ -1,0 +1,24 @@
+namespace argus
+
+/// Writes `text` to a new file at `path` with mode 0600, `writeFileSync(path, text, { flag: "wx" })`.
+/// Gives false, and leaves the file as it is, when one is there already; any other failure is
+/// `failure` with its cause. A file that could not be written to the end is removed, because the next try
+/// would take it for finished.
+priv fn create_private_file(path: str, text: str, failure: clikit.Fault) -> bool needs { std.sys.Fs } fails { clikit.Fault } {
+    let opened = try std.sys.Fs.open_mode_os(std.path.OsPath.from_str(path), .CreateNew, clikit.PRIVATE_MODE)
+    let fd = match move opened {
+        .Ok(fd) => fd,
+        .Err(e) => {
+            if e.kind is .Exists { return false }
+            fail io_fault(failure.message, failure.hint, e)
+        },
+    }
+    let written = try std.sys.Fs.write_all(fd, std.bytes.of_str(text))
+    let closed = try std.sys.Fs.close(move fd)
+    if written is .Ok(_) && closed is .Ok(_) { return true }
+    let failed = failure.clone()
+    if written is .Err(e) { failed.causes.push(clikit.describe_io(e)) }
+    if closed is .Err(e) { failed.causes.push(clikit.describe_io(e)) }
+    std.sys.Fs.remove(path) catch { kept => failed.causes.push("The unfinished file could not be removed: ${clikit.describe_io(kept)}") }
+    fail failed
+}

@@ -1,0 +1,194 @@
+namespace argus
+
+/// `v` as a whole number that is not negative.
+priv fn count_value(v: Option<std.json.Value>) -> u64 fails { Invalid } {
+    let .Some(x) = number_of(v) else { fail invalid("Expected a whole number") }
+    if !is_safe_integer(x) || x < 0.0 { fail invalid("Expected a whole number") }
+    x.to_u64()
+}
+
+priv fn number_value(v: Option<std.json.Value>) -> f64 fails { Invalid } {
+    let .Some(x) = number_of(v) else { fail invalid("Expected a number") }
+    x
+}
+
+/// `v` as a string, which may be empty.
+priv fn any_text_value(v: Option<std.json.Value>) -> str fails { Invalid } {
+    let .Some(.Str(s)) = v else { fail invalid("Expected a string") }
+    s.clone()
+}
+
+priv fn nullable_text(v: Option<std.json.Value>) -> Option<str> fails { Invalid } {
+    if v is .Some(.Null) { .None } else { .Some(any_text_value(v)?) }
+}
+
+priv fn nullable_number(v: Option<std.json.Value>) -> Option<f64> fails { Invalid } {
+    if v is .Some(.Null) { .None } else { .Some(number_value(v)?) }
+}
+
+priv fn nullable_evaluation(v: Option<std.json.Value>) -> Option<Evaluation> fails { Invalid } {
+    if v is .Some(.Null) { return .None }
+    let .Some(found) = v else { fail invalid("evaluation must be an object") }
+    .Some(parse_evaluation(found, .None)?)
+}
+
+priv fn parse_unresolved(v: std.json.Value) -> Vec<Unresolved> fails { Invalid } {
+    let out: Vec<Unresolved> = []
+    for item in moved_items(.Some(v.clone()), "Expected a list of unresolved expressions")? {
+        let members = record_of(.Some(item.clone()), "unresolved")?
+        out.push(Unresolved { path: text_value(member(members, "path"))?, expressions: strings_value(member(members, "expressions"))? })
+    }
+    out
+}
+
+priv fn parse_skipped(v: Option<std.json.Value>) -> Vec<SkippedFile> fails { Invalid } {
+    if v.is_none() { return [] }
+    let out: Vec<SkippedFile> = []
+    for item in moved_items(v.clone(), "Expected a list of skipped files")? {
+        let members = record_of(.Some(item.clone()), "skipped")?
+        out.push(SkippedFile { path: text_value(member(members, "path"))?, reason: text_value(member(members, "reason"))? })
+    }
+    out
+}
+
+/// `parseContext` in reports/schema.ts. The sources are taken over.
+priv fn parse_report_context(move v: std.json.Value) -> ReviewContext fails { Invalid } {
+    let members = moved_record(.Some(move v), "context")?
+    let related: Vec<RelatedSource> = []
+    for item in move moved_items(taken(mut members, "related"), "Expected a list of related sources")? {
+        let entry = moved_record(.Some(move item), "related context")?
+        related.push(RelatedSource { path: text_value(member(entry, "path"))?, source: taken_text(mut entry, "source")? })
+    }
+    ReviewContext {
+        language: text_value(member(members, "language"))?,
+        path: text_value(member(members, "path"))?,
+        source: taken_text(mut members, "source")?,
+        related,
+        unresolved: if member(members, "unresolved") is .Some(gaps) { .Some(parse_unresolved(gaps)?) } else { .None },
+        reference_scope: if member(members, "referenceScope") is .Some(scope) { .Some(text_value(.Some(scope))?) } else { .None },
+        notes: if member(members, "notes") is .Some(notes) { .Some(strings_value(.Some(notes))?) } else { .None },
+    }
+}
+
+priv fn taken_text(mut members: Vec<(str, std.json.Value)>, key: str) -> str fails { Invalid } {
+    match taken(mut members, key) {
+        .Some(.Str { value }) => value,
+        _ => fail invalid("Expected a string"),
+    }
+}
+
+/// `parseVerification` in reports/schema.ts.
+priv fn parse_report_verification(v: Option<std.json.Value>) -> Option<Verification> fails { Invalid } {
+    if v is .Some(.Null) { return .None }
+    let verdict: Vec<(str, std.json.Value)> = []
+    let members = record_of(v, "verification")?
+    for m in members {
+        if m.0 != "reviewer" && m.0 != "verifiedAt" { verdict.push(m.clone()) }
+    }
+    .Some(Verification { result: parse_verdict(moved_object(verdict))?, reviewer: parse_reviewer(member(members, "reviewer"))?, verified_at: text_value(member(members, "verifiedAt"))? })
+}
+
+priv const MISSING_PLACE: u64 = std.u64.MAX
+
+/// The places of a report's contexts and questions by their id.
+priv struct ReportPlaces {
+    contexts: Map<str, u64>
+    questions: Map<str, u64>
+}
+
+/// `parseResult` in reports/schema.ts. A result that names a context or a question which the report
+/// does not have gets `MISSING_PLACE` for it.
+priv fn parse_report_result(v: std.json.Value, places: ReportPlaces) -> ReportResult fails { Invalid } {
+    let raw = record_of(.Some(v.clone()), "result")?
+    let definition_id = text_value(member(raw, "definitionId"))?
+    let context_id = text_value(member(raw, "contextId"))?
+    let group = member(raw, "group")
+    let .Some(.Str(group_name)) = group else { fail invalid("Invalid report target group") }
+    if !has_text(GROUPS, group_name) { fail invalid("Invalid report target group") }
+    let review = record_of(member(raw, "contextReview"), "context review")?
+    ReportResult {
+        review_id: text_value(member(raw, "reviewId"))?,
+        definition: places.questions.lookup(definition_id) ?? MISSING_PLACE,
+        instructions: text_value(member(raw, "instructions"))?,
+        verification: parse_report_verification(member(raw, "verification"))?,
+        path: text_value(member(raw, "path"))?,
+        line: count_value(member(raw, "line"))?,
+        target: text_value(member(raw, "target"))?,
+        group: group_name.clone(),
+        question: text_value(member(raw, "question"))?,
+        input_hash: text_value(member(raw, "inputHash"))?,
+        question_hash: text_value(member(raw, "questionHash"))?,
+        context: places.contexts.lookup(context_id) ?? MISSING_PLACE,
+        status: text_value(member(raw, "status"))?,
+        reason: nullable_text(member(raw, "reason"))?,
+        expanded: flag_value(member(review, "expanded"))?,
+        note: nullable_text(member(review, "note"))?,
+        flagged: flag_value(member(raw, "flagged"))?,
+        concern_probability: number_value(member(raw, "concernProbability"))?,
+        selection_reason: nullable_text(member(raw, "selectionReason"))?,
+        evaluation: nullable_evaluation(member(raw, "evaluation"))?,
+        initial_evaluation: if member(raw, "initialEvaluation") is .Some(first) { nullable_evaluation(.Some(first))? } else { .None },
+    }
+}
+
+priv fn parse_verification_summary(v: Option<std.json.Value>) -> VerificationSummary fails { Invalid } {
+    let raw = record_of(v, "verificationSummary")?
+    VerificationSummary {
+        confirmed: count_value(member(raw, "confirmed"))?,
+        deferred: count_value(member(raw, "deferred"))?,
+        false_positives: count_value(member(raw, "falsePositives"))?,
+        uncertain: count_value(member(raw, "uncertain"))?,
+        total: count_value(member(raw, "total"))?,
+        acceptance_rate: nullable_number(member(raw, "acceptanceRate"))?,
+    }
+}
+
+priv fn parse_report_summary(v: Option<std.json.Value>) -> ReportSummary fails { Invalid } {
+    let raw = record_of(v, "summary")?
+    ReportSummary {
+        files: count_value(member(raw, "files"))?,
+        targets: count_value(member(raw, "targets"))?,
+        questions: count_value(member(raw, "questions"))?,
+        checked: count_value(member(raw, "checked"))?,
+        pending: count_value(member(raw, "pending"))?,
+        blocked: count_value(member(raw, "blocked"))?,
+        flagged: count_value(member(raw, "flagged"))?,
+        requests: count_value(member(raw, "requests"))?,
+    }
+}
+
+/// The report of a snapshot, `parseReport` in reports/schema.ts. It takes over the sources of `r`,
+/// whose hash has been checked, so only a report that was made by hand fails here.
+priv fn parse_report(move r: RestoredReport) -> Report fails { Invalid } {
+    let version = number_value(member(r.members, "formatVersion"))?
+    let places = ReportPlaces { contexts: Map.new(), questions: Map.new() }
+    let questions: Vec<(str, Question)> = []
+    for m in moved_record(member(r.members, "questions"), "dictionary")? {
+        places.questions.insert(m.0.clone(), questions.len())
+        questions.push((m.0.clone(), parse_question(.Some(m.1.clone()))?))
+    }
+    let contexts: Vec<(str, ReviewContext)> = []
+    for entry in mut r.contexts {
+        places.contexts.insert(entry.0.clone(), contexts.len())
+        contexts.push((entry.0.clone(), parse_report_context(std.mem.replace(mut entry.1, .Null))?))
+    }
+    let results: Vec<ReportResult> = []
+    for item in r.results { results.push(parse_report_result(item, places)?) }
+    if version != REPORT_FORMAT_VERSION.to_f64() { fail invalid("Unsupported report format; export a fresh report") }
+    for item in results {
+        if item.context == MISSING_PLACE || item.definition == MISSING_PLACE { fail invalid("Saved report references missing context or questions") }
+    }
+    let verdict_file: Option<str> = if member(r.members, "verdictFile") is .Some(path) { .Some(text_value(.Some(path))?) } else { .None }
+    Report {
+        snapshot_id: if member(r.members, "snapshotId") is .Some(.Null) { .None } else { .Some(text_value(member(r.members, "snapshotId"))?) },
+        verdict_file_saved: verdict_file.is_some(),
+        verdict_file,
+        root: text_value(member(r.members, "root"))?,
+        model: text_value(member(r.members, "model"))?,
+        generated_at: text_value(member(r.members, "generatedAt"))?,
+        verification_summary: parse_verification_summary(member(r.members, "verificationSummary"))?,
+        summary: parse_report_summary(member(r.members, "summary"))?,
+        skipped: parse_skipped(member(r.members, "skipped"))?,
+        results, contexts, questions, restored: true,
+    }
+}

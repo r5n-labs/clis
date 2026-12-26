@@ -1,0 +1,49 @@
+namespace argus
+
+/// What the tests compare of a report: its document, its index, and its candidates with their queues.
+priv fn report_answer(r: Report) -> str {
+    let entries: Vec<std.json.Value> = []
+    for include_verified in [false, true] {
+        for at in review_candidates(r, include_verified) { entries.push(candidate_entry_json(candidate_entry(r, r.results[at]))) }
+    }
+    let queues: Vec<str> = []
+    for item in r.results { queues.push(result_queue(r, item)) }
+    "${report_text(r)}\n${compact_json(report_index_json(r))}\n${compact_json(moved_list(entries))}\n${query_texts(queues)}"
+}
+
+test "report: a plan gives the report, the index, the candidates and the queues of TypeScript" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("argus-report")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let r = recording("report-data")?
+        let empty = ReviewPlan { root: PLAN_ROOT, model: "clef-1", file_count: 3 }
+        for plan in [("varied", varied_plan()), ("empty", empty)] {
+            put(t.join(plan.0), plan_text(plan.1))?
+            let expected = answer(mut r, plan.0, t.path(), "report-data", [plan.0.clone(), "7"])?
+            assert_same(plan.0, expected, report_answer(report_data(plan.1.clone(), 7, REPORT_TIME)))
+        }
+        close_recording(r)?
+    }
+}
+
+test "report: each context and each question is fingerprinted once, however many items share it" {
+    let plan = varied_plan()
+    let ids = plan_ids(plan)
+    assert ids.contexts.len() == 4 && ids.questions.len() == 4
+    assert ids.hashed == 5 + 2 * 4
+    let shared = plan.items.clone()
+    for _ in 0..50 { plan.items.append_cloned(shared) }
+    assert plan_ids(plan).hashed == ids.hashed
+}
+
+test "report: a report takes the sources of its plan over instead of copying them" {
+    let source_bytes: u64 = 200000
+    let plan = varied_plan()
+    for i in 0..50 { plan.contexts[0].related.push(RelatedSource { path: "$i.gd", source: repeated("x", source_bytes) }) }
+    let start = std.perf.heap_bytes()
+    let _ = plan_ids(plan)
+    let hashing = std.perf.heap_bytes() - start
+    let kept = report_data(plan, 0, REPORT_TIME)
+    assert std.perf.heap_bytes() - start < 2 * hashing + 10 * source_bytes
+    assert kept.contexts[0].1.related.len() == 52
+}

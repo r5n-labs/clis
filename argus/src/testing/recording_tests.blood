@@ -1,5 +1,7 @@
 namespace argus
 
+priv const EXCERPT_BYTES: u64 = 200
+
 /// What the TypeScript code gave one test, as titled texts in the order the test asks for them,
 /// read from `fixtures/typescript/<name>.txt`. When `ARGUS_REFERENCE` names a reference command,
 /// `scripts/record.sh` is recording: the TypeScript code then answers, and `close_recording` writes
@@ -90,12 +92,21 @@ priv fn assert_same(title: str, expected: str, text: str) needs { std.sys.Stdio 
             let a: str = theirs.get_cloned(i) ?? "<no line>"
             let b: str = mine.get_cloned(i) ?? "<no line>"
             if a != b {
-                std.sys.Stdio.eprintln("$title, line ${i + 1}\n  TypeScript: $a\n  Blood:      $b")
+                let at: u64 = 0
+                while at < std.num.min(a.len(), b.len()) && a.byte(at) == b.byte(at) { at += 1 }
+                std.sys.Stdio.eprintln("$title, line ${i + 1}\n  TypeScript: ${excerpt(a, at)}\n  Blood:      ${excerpt(b, at)}")
                 break
             }
         }
     }
     assert text == expected
+}
+
+/// The part of `line` around the byte `at`: a document can be one line.
+priv fn excerpt(line: str, at: u64) -> str {
+    if line.len() <= 2 * EXCERPT_BYTES { return line.clone() }
+    let from: u64 = if at > EXCERPT_BYTES { line.floor_char_boundary(at - EXCERPT_BYTES) } else { 0 }
+    "..${line[from..line.floor_char_boundary(std.num.min(line.len(), at + EXCERPT_BYTES))]}.."
 }
 
 /// Ends the test's use of `r`: every entry was asked for, and a new recording is written.

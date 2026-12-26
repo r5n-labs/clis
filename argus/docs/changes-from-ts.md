@@ -64,6 +64,9 @@ The Blood Argus in `argus/` replaces `packages/argus` once it ships. It keeps th
 | Change | Reason |
 | --- | --- |
 | A submission whose rationale is missing or no text is refused with `rationale must be a string`. | The validation library of the TypeScript Argus ended in a `TypeError` of its own there. |
+| Failures to write that the TypeScript store let escape as raw Node errors fail with a path and a hint: `Cannot save review snapshot`, `Cannot save review snapshot index`, `Cannot save latest review snapshot`, `Cannot create verdict template`, `Cannot read verdict templates` and `Cannot save verdict`. | Every failure names its operation, input and cause. |
+| A verdict template that could not be written to the end, as on a full disk, is removed again. | An existing template is never overwritten, so the TypeScript Argus would have kept half a template for good. |
+| A snapshot whose hash is right but whose report has a member of the wrong type is refused with a message such as `Expected a string` or `Expected a whole number`; a line or a count must be a whole number. | Only a snapshot that somebody made by hand gets this far. The validation library of the TypeScript Argus ended in a `TypeError` of its own there, and it accepted `1.5` as a line. |
 
 ## Syntax
 

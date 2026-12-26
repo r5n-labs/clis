@@ -1,0 +1,183 @@
+namespace argus
+
+priv const REVIEWS_DIRECTORY: str = "reviews"
+priv const LATEST_SNAPSHOT_FILE: str = "latest.json"
+priv const SNAPSHOT_WRITE_HINT: str = "Check permissions and free space in the state directory"
+priv const SNAPSHOT_READ_HINT: str = "Check permissions on the state directory"
+priv const SNAPSHOT_INDEX_HINT: str = "Run 'argus report create' and list the snapshot it saves; argus report show and argus report export still read this one without its index"
+
+/// The saved reviews of one project, `ReviewSnapshotStore` in verification/ReviewSnapshotStore.ts.
+priv struct ReviewSnapshots {
+    root: str
+    directory: str
+}
+
+priv fn review_snapshots(loaded: LoadedConfig) -> ReviewSnapshots {
+    ReviewSnapshots { root: loaded.root.clone(), directory: std.path.join(loaded.state_dir, REVIEWS_DIRECTORY) }
+}
+
+/// The path of the file `<id>.<suffix>`, where `id` must be a fingerprint.
+priv fn snapshot_file(s: ReviewSnapshots, id: str, suffix: str) -> str fails { clikit.Fault } {
+    let checked = hash_value(.Some(clikit.str_json(id))) catch { e => fail fault_of(e) }
+    std.path.join(s.directory, "$checked.$suffix")
+}
+
+/// Where the snapshot `id` is, `ReviewSnapshotStore.location`.
+priv fn snapshot_path(s: ReviewSnapshots, id: str) -> str fails { clikit.Fault } {
+    snapshot_file(s, id, "json")?
+}
+
+/// Saves `r` with the hashes `files` of the project and gives `r` its snapshot id,
+/// `ReviewSnapshotStore.save`. The id follows from the content, so a snapshot that is there already
+/// stays as it is; its index and `latest.json` are written again.
+priv fn save_snapshot(s: ReviewSnapshots, mut r: Report, files: [(str, str)]) needs { std.sys.Fs, FileMode } fails { clikit.Fault } {
+    let identity = snapshot_identity_json(snapshot_identity(r, files))
+    let id = fingerprint(identity)
+    let path = snapshot_path(s, id)?
+    if !exists_following(path) {
+        let _ = write_snapshot(path, identity, r) catch { e => fail io_fault("Cannot save review snapshot: $path", SNAPSHOT_WRITE_HINT, e) }
+    }
+    let index = snapshot_file(s, id, "index.json")?
+    let _ = write_compact(index, snapshot_index_json(id, r)) catch { e => fail io_fault("Cannot save review snapshot index: $index", SNAPSHOT_WRITE_HINT, e) }
+    r.snapshot_id = .Some(id.clone())
+    let latest = std.path.join(s.directory, LATEST_SNAPSHOT_FILE)
+    write_pretty(latest, pairs_json([("snapshotId", id)])) catch { e => fail io_fault("Cannot save latest review snapshot: $latest", SNAPSHOT_WRITE_HINT, e) }
+}
+
+/// Writes the snapshot of `r` to `path` in pieces. Sources that contexts share are written once.
+priv fn write_snapshot(path: str, identity: std.json.Value, r: Report) -> Written needs { std.sys.Fs, FileMode } fails { std.sys.IoError } {
+    make_state_dirs(parent_dir(path))?
+    let shared = share_evidence(r.contexts)
+    let file = std.sys.AtomicFile.create(path, clikit.PRIVATE_MODE)?
+    let written = try write_snapshot_pieces(file, identity, r, shared)
+    publish(move file, move written, clikit.PRIVATE_MODE)?
+}
+
+priv fn write_snapshot_pieces(file: std.sys.AtomicFile, identity: std.json.Value, r: Report, shared: SharedEvidence) -> Written needs { std.sys.Fs } fails { std.sys.IoError } {
+    let pending = std.bytes.Bytes.new()
+    let count = Written {}
+    pending.push_str("{\"identity\":")
+    emit_compact(identity) { piece => pending.push_str(piece) }
+    pending.push_str(",\"report\":")
+    emit_report(r, .Omitted, { i => shared_context_json(r.contexts, shared, i) }) { piece =>
+        pending.push_str(piece)
+        if pending.len() >= FILE_FLUSH_LENGTH { flush(file, mut pending, mut count)? }
+    }?
+    pending.push_str(",\"evidence\":{")
+    for i in 0..shared.fragments.len() {
+        if i > 0 { pending.push_str(",") }
+        pending.push_str("${js_string(shared.fragments[i].id)}:")
+        emit_compact(fragment_json(r.contexts, shared.fragments[i])) { piece =>
+            pending.push_str(piece)
+            if pending.len() >= FILE_FLUSH_LENGTH { flush(file, mut pending, mut count)? }
+        }?
+    }
+    pending.push_str("}}\n")
+    flush(file, mut pending, mut count)?
+    count
+}
+
+/// A snapshot whose identity and hash have been checked.
+priv struct CheckedSnapshot {
+    identity: SnapshotIdentity
+    report: RestoredReport
+}
+
+/// The id `wanted`, or that of the latest snapshot.
+priv fn wanted_snapshot(s: ReviewSnapshots, wanted: Option<str>) -> str needs { std.sys.Fs } fails { clikit.Fault } {
+    if wanted is .Some(id) { return id.clone() }
+    let latest = std.path.join(s.directory, LATEST_SNAPSHOT_FILE)
+    if !exists_following(latest) { fail fault("No review snapshot found", "Run 'argus report create' first") }
+    let saved = read_json(latest)?
+    try { hash_value(member(record_of(.Some(saved), "latest snapshot")?, "snapshotId"))? } catch { e => fail fault_of(e) }
+}
+
+/// The path of the snapshot `id`, which must exist.
+priv fn existing_snapshot(s: ReviewSnapshots, id: str) -> str needs { std.sys.Fs } fails { clikit.Fault } {
+    let path = snapshot_path(s, id)?
+    if !exists_following(path) { fail fault("Review snapshot not found", "Use the same Argus config that exported the report, or export a fresh report") }
+    path
+}
+
+/// Reads the snapshot `id` and refuses one that was changed or belongs to another project,
+/// `ReviewSnapshotStore.load`.
+priv fn load_snapshot(s: ReviewSnapshots, id: str) -> CheckedSnapshot needs { std.sys.Fs } fails { clikit.Fault } {
+    let raw = read_json(existing_snapshot(s, id)?)?
+    check_snapshot(s.root, id, raw) catch { e => fail fault_of(e) }
+}
+
+priv fn check_snapshot(root: str, id: str, move raw: std.json.Value) -> CheckedSnapshot fails { Invalid } {
+    let members = moved_record(.Some(move raw), "review snapshot")?
+    for m in members {
+        if !has_text(["identity", "report", "evidence"], m.0) { fail invalid("Unknown review snapshot field: ${m.0}") }
+        if m.1 is .Null { fail invalid("review snapshot.${m.0} cannot be null") }
+    }
+    let identity = parse_snapshot_identity(taken(mut members, "identity"))?
+    if fingerprint(snapshot_identity_json(identity)) != id || identity.root != root || identity.protocol != REVIEW_PROTOCOL { fail invalid(FOREIGN_SNAPSHOT) }
+    let report = restore_report(taken(mut members, "report"), taken(mut members, "evidence"))?
+    if identity.report_hash != restored_report_hash(report) { fail invalid("Saved review report does not match its snapshot") }
+    CheckedSnapshot { identity, report }
+}
+
+/// The report of the snapshot `wanted`, or of the latest one, `ReviewSnapshotStore.read`.
+priv fn read_snapshot(s: ReviewSnapshots, wanted: Option<str>) -> Report needs { std.sys.Fs } fails { clikit.Fault } {
+    let id = wanted_snapshot(s, wanted)?
+    let CheckedSnapshot { report: saved, .. } = load_snapshot(s, id)?
+    let report = parse_report(move saved) catch { e => fail fault_of(e) }
+    report.snapshot_id = .Some(id)
+    report
+}
+
+/// The candidates of the snapshot `wanted`, or of the latest one, `ReviewSnapshotStore.readIndex`.
+/// The snapshot must exist, but it is not read.
+priv fn read_snapshot_index(s: ReviewSnapshots, wanted: Option<str>) -> SnapshotIndex needs { std.sys.Fs } fails { clikit.Fault } {
+    let id = wanted_snapshot(s, wanted)?
+    let _ = existing_snapshot(s, id)?
+    let path = snapshot_file(s, id, "index.json")?
+    if !exists_following(path) { fail fault("Review snapshot $id has no candidate index", SNAPSHOT_INDEX_HINT) }
+    let message = "Cannot read review snapshot index: $path"
+    let raw = read_json(path) catch { f => fail index_fault(message, f) }
+    let index = parse_snapshot_index(raw) catch { e => fail fault_because(message, SNAPSHOT_INDEX_HINT, e.message) }
+    if index.snapshot_id != id || index.root != s.root || index.protocol != REVIEW_PROTOCOL { fail fault(FOREIGN_SNAPSHOT, "") }
+    index
+}
+
+/// `message` with `f` and its causes as the causes.
+priv fn index_fault(message: str, f: clikit.Fault) -> clikit.Fault {
+    let causes: Vec<str> = [f.message.clone()]
+    for cause in f.causes { causes.push(cause.clone()) }
+    clikit.Fault { tag: EXIT_TAG, message: message.clone(), hint: SNAPSHOT_INDEX_HINT, causes }
+}
+
+/// The verdicts that `v`, the text of a verdict file, gives, `ReviewSnapshotStore.resolve`: a
+/// submission gets the hashes that its files had when its snapshot was saved.
+priv fn resolve_verdicts(s: ReviewSnapshots, v: std.json.Value) -> VerificationImport needs { std.sys.Fs } fails { clikit.Fault } {
+    let members = record_of(.Some(v.clone()), "verification") catch { e => fail fault_of(e) }
+    if number_of(member(members, "version")) != .Some(SUBMISSION_VERSION.to_f64()) {
+        return parse_verification_import(.Some(v.clone())) catch { e => fail fault_of(e) }
+    }
+    let submission = parse_submission(.Some(v.clone())) catch { e => fail fault_of(e) }
+    let snapshot = load_snapshot(s, submission.snapshot_id)?
+    submitted_verdicts(submission, snapshot.identity) catch { e => fail fault_of(e) }
+}
+
+priv fn submitted_verdicts(submission: Submission, identity: SnapshotIdentity) -> VerificationImport fails { Invalid } {
+    let known: Set<str> = Set.new()
+    for id in identity.review_ids { known.insert(id.clone()) }
+    let hashes: Map<str, str> = Map.new()
+    for file in identity.files { hashes.insert(file.0.clone(), file.1.clone()) }
+    let verdicts: Vec<ReviewVerdict> = []
+    for item in submission.verdicts {
+        if !known.contains(item.review_id) { fail invalid("Unknown review ID in snapshot: ${item.review_id}") }
+        if item.verdict.is_empty() { continue }
+        let evidence: Vec<Evidence> = []
+        for path in item.evidence {
+            let .Some(sha256) = hashes.lookup(path) else {
+                fail Invalid { message: "Evidence was not captured in this review: $path", hint: "Export a fresh LLM report before reviewing this file" }
+            }
+            evidence.push(Evidence { path: path.clone(), sha256 })
+        }
+        verdicts.push(ReviewVerdict { review_id: item.review_id.clone(), verdict: item.verdict.clone(), rationale: item.rationale.clone(), evidence })
+    }
+    VerificationImport { reviewer: submission.reviewer.clone(), verdicts }
+}
