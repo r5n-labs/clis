@@ -61,7 +61,7 @@ priv fn godot_project(p: GodotSources) -> GodotProject needs { NativeTrees } fai
 
 priv const GODOT_BUDGETS: [u64; 3] = [100000, 150, 0]
 priv const GODOT_NAMES: [str; 9] = ["Game", "App", "toString", "constructor", "__proto__", "hasOwnProperty", "Off", "Twice", "missing"]
-priv const GODOT_NODES: [str; 18] = [".", "Child", "Child/Deep", "%Unique", "%Child", "%%odd", "%", "Twice", "Label", "Part", "undefined", "undefined/Root", "Root", "Child/Part", "./Child", "%Part", "Child/undefined", "0"]
+priv const GODOT_NODES: [str; 19] = [".", "Child", "Child/Deep", "%Unique", "%Child", "%odd", "%%odd", "%", "Twice", "Label", "Part", "undefined", "undefined/Root", "Root", "Child/Part", "./Child", "%Part", "Child/undefined", "0"]
 
 /// Every answer about `p` that `godot-runtimes` in scripts/reference-godot.ts gives.
 priv fn godot_runtime_lines(p: GodotSources, budget: u64) -> Vec<str> needs { NativeTrees } {
@@ -126,6 +126,7 @@ priv fn written_godot_projects() -> Vec<GodotSources> {
         [("a.tscn", scene_source("[ext_resource path=\"res://b.gd\" id=\"1\"]\n$script", on, "")), ("b.tscn", scene_source("[ext_resource id=\"1\"]\n$script", on, "")), ("c.tscn", scene_source("[ext_resource path=\"res://a.gd\" id=\"\"]", "]\nscript = ExtResource(\"\")\n", "")), ("d.tscn", scene_source("[ext_resource path=\"res://a.tscn\" id=\"\"]\n$script", " instance=ExtResource(\"1\")]\nscript = ExtResource(\"\")\n", ""))],
         [("a.tres", "[gd_resource format=3]\n$script[sub_resource type=\"Resource\" id=\"x\"]\n[resource$on"), ("b.tres", "[gd_resource format=3]\n$script[resource$on[resource]\n"), ("c.tres", "[gd_resource format=3]\n[resource]\n"), ("d.tscn", "[gd_scene format=3]\n$script[resource parent=\".\" name=\"Child\"$on")],
         [("a.tscn", "[gd_scene format=3]\n$script[node name=\"Root\"\n"), ("b.tscn", scene_source("[ext_resource path=\"res://a.tscn\" id=\"3\"]", " instance=ExtResource(\"3\")]", ""))],
+        [("a.tscn", scene_source("$script[ext_resource path=\"res://\" id=\"2\"]", on, "[node name=\"Child\" parent=\".\"]\nscript = ExtResource(\"2\")\n"))],
         [("a.tscn", scene_source("[ext_resource path=\"res://\" id=\"1\"]", on, "[node name=\"Child\" parent=\".\"]\nscript = ExtResource(\"1\")\n")), ("b.tscn", scene_source(script, on, "[node name=\"Child\" parent=\".\"]\nscript = ExtResource(\"1\")\n[sub_resource type=\"Theme\" id=\"9\"]\nx = 1\n[connection signal=\"ready\" from=\".\" to=\".\" method=\"go\"]\n"))],
     ]
     for more in groups {

@@ -251,7 +251,7 @@ priv fn written_script_projects() -> Vec<GodotSources> {
     let out: Vec<GodotSources> = []
     for group in groups { out.push(GodotSources { sources: group.clone() }) }
     let configuration = "[autoload]\nGame=\"*res://b.gd\"\nOther=\"*res://b.gd\"\n"
-    out.push(GodotSources { sources: [("project.godot", "; mine\n[autoload]\n\n[x]\n"), ("a.gd", "func run():\n\tload(\"res://project.godot\")\n\tGame.hit()\n\tOther.hit()\nfunc back():\n\tGame.hit()\n\tload(\"res://project.godot\")\n"), ("b.gd", "func hit():\n\tpass\n")], configuration })
+    out.push(GodotSources { sources: [("project.godot", "; mine\n[autoload]\n\n[x]\n"), ("a.gd", "func run():\n\tload(\"res://project.godot\")\n\tGame.hit()\n\tOther.hit()\nfunc back():\n\tGame.hit()\n\tload(\"res://project.godot\")\nfunc file_last():\n\tload(\"res://project.godot\")\n\tGame.hit()\n\tload(\"res://project.godot\")\nfunc name_last():\n\tGame.hit()\n\tload(\"res://project.godot\")\n\tGame.hit()\nfunc before_file():\n\tfile_last()\nfunc before_name():\n\tname_last()\n"), ("b.gd", "func hit():\n\tpass\n")], configuration })
     out
 }
 
