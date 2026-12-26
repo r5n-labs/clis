@@ -4,9 +4,15 @@ priv const INSTALL_HINT: str = "Run \"hydra service install --help\" for usage."
 
 /// The service of this home as this process would install it. `user_name` is needed by a boot
 /// service only.
-priv fn planned_service(place: Place, user_name: str) -> ServicePlan needs { std.sys.Env, clikit.Sys, Child } fails { clikit.Fault } {
+priv fn planned_service(place: Place, user_name: str) -> ServicePlan needs { std.sys.Fs, std.sys.Env, clikit.Sys, Child } fails { clikit.Fault } {
     let .Some(kind) = service_kind() else { fail clikit.fault(SERVICE_UNSUPPORTED_TAG, "Hydra installs a service on macOS and Linux only", "Run hydra supervise under your own process manager") }
-    plan_service(kind, place, place.program, child_vars(), clikit.Sys.euid(), user_name)?
+    plan_service(kind, place, lasting_program(place.program), child_vars(), clikit.Sys.euid(), user_name)?
+}
+
+/// The definitions installed for the home of `place`, on a platform whose service manager Hydra knows.
+priv fn definitions_of(place: Place) -> Vec<InstalledDefinition> needs { std.sys.Fs, clikit.Sys } {
+    let .Some(kind) = service_kind() else { return [] }
+    installed_definitions(service_target(kind, place, clikit.Sys.euid()), place, LAUNCH_DAEMONS)
 }
 
 /// `hydra service`.
@@ -35,13 +41,18 @@ priv fn run_service(call: Call) -> Finished needs { std.sys.Fs, std.sys.Env, std
         }
     }
     let kind = service_kind_name(plan.target.kind)
+    let definitions = definitions_of(call.place)
+    let own: Option<InstalledDefinition> = definitions.find { d => !d.is_daemon }
     let names: str = if down.is_empty() { "" } else { " (${std.text.join(down, ", ")})" }
-    say_text(call.json, std.text.join([
+    let lines: Vec<str> = [
         "Service ${plan.target.label} ($kind) ${if installed { "installed" } else { "not installed" }}, ${if loaded { "loaded" } else { "not loaded" }}",
         if supervisor is .Some(pid) { "Supervisor running, pid $pid" } else { "Supervisor not running" },
         "Runners $up up, ${down.len()} down$names, $stopped stopped on purpose, $undecided never started",
-    ], "\n"))
+    ]
+    lines.append_cloned(definition_lines(definitions))
+    say_text(call.json, std.text.join(lines, "\n"))
     finished(from_members([
+        ("definition", if own is .Some(found) { jstr(definition_state_name(found.state)) } else { std.json.Value.Null }),
         ("installed", jbool(installed)),
         ("kind", jstr(kind)),
         ("label", jstr(plan.target.label)),
@@ -50,6 +61,17 @@ priv fn run_service(call: Call) -> Finished needs { std.sys.Fs, std.sys.Env, std
         ("runners", from_members([("down", jstrs(down)), ("stopped", jnum(stopped)), ("undecided", jnum(undecided)), ("up", jnum(up))])),
         ("supervisor", from_members(if supervisor is .Some(pid) { [("pid", jnum(pid)), ("running", jbool(true))] } else { [("running", jbool(false))] })),
     ]))
+}
+
+/// What is wrong with each of `definitions` and what to do about it.
+priv fn definition_lines(definitions: [InstalledDefinition]) -> Vec<str> {
+    let lines: Vec<str> = []
+    for definition in definitions {
+        let problem = definition_problem(definition)
+        if problem.is_empty() { continue }
+        lines.append_cloned(["${definition.label}: $problem", "  ${definition_advice(definition)}"])
+    }
+    lines
 }
 
 /// `hydra service install`.
@@ -68,7 +90,7 @@ priv fn run_service_install(call: Call) -> Finished needs { std.sys.Fs, std.sys.
         clikit.write_stderr(clikit.sanitise("Would write $path${if daemon { "" } else { " and load it" }}", true))
         return finished_with(install_json([], content, dry, false, target, path), trimmed_end(content))
     }
-    refuse_running_supervisor(plan)?
+    let _ = supervisor_to_replace(plan)?
     if !has_consent(call, "Install $path and start the supervisor?", CONSENT_REFUSAL, CONSENT_HINT)? { return finished(install_json([], content, dry, false, target, path)) }
     let adopted = install_service(plan, call.config)?
     let lines: Vec<str> = ["Installed $path"]

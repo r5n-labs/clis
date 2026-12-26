@@ -310,6 +310,7 @@ test "service: install and uninstall write, adopt, load, unload and remove as in
             step("uninstall", ""),
             do_with("put", ".hydra/supervisor/.pid", "1"),
             step("install", ""),
+            step("take", "Library/LaunchAgents/org.r5nlabs.hydra.plist"),
             step("hold", "r-1"),
             step("install", ""),
         ]

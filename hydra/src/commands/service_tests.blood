@@ -65,3 +65,45 @@ test "command: supervise --once passes once over the runners and leaves them run
         ])?
     }
 }
+
+test "command: service and doctor tell that the installed definition is that of Hydra 2 or broken, until install renews it" {
+    provide { std.sys.Host, Child.Live } {
+        let t = std.r#test.TempDir.with_prefix("hydra-definition")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let root = std.sys.Fs.resolve(t.path())?
+        build_shell_site(root, ShellCourse { name: "", steps: [] })?
+        let vars = shell_vars(root)?
+        let kind = service_kind() ?? .Launchd
+        let path = service_path(kind, SERVICE_LABEL, root)
+        let script = "$root/node_modules/@r5n/hydra/dist/cli.js"
+        put("$root/bun", "")?
+        put(script, "")?
+        define(path, kind, ["$root/bun", script.clone(), "supervise", "--home", "$root/.hydra"])?
+
+        let former = "the definition $path is that of Hydra 2 and starts Hydra through Bun"
+        let told = "$SERVICE_LABEL: $former\n  Run hydra service install to renew it\n"
+        assert definition_member(run_hydra(["service", "--json"], root, vars)?) == "hydra-2"
+        let shown = run_hydra(["service"], root, vars)?
+        assert shown.code == 0 && "${shown.stdout}${shown.stderr}".ends_with(told)
+        let warned = run_hydra(["doctor", "--json"], root, vars)?
+        assert warned.code == 0 && check_lines(warned.stdout) == ["warn service:$SERVICE_LABEL: $former"].to_vec()
+        let advised = run_hydra(["doctor"], root, vars)?
+        assert advised.code == 0 && "${advised.stdout}${advised.stderr}".contains(told)
+
+        std.sys.Fs.remove("$root/bun")?
+        assert definition_member(run_hydra(["service", "--json"], root, vars)?) == "broken"
+        let failed = run_hydra(["doctor", "--json"], root, vars)?
+        assert failed.code == 1 && check_lines(failed.stdout) == ["fail service:$SERVICE_LABEL: the definition $path starts a program that is gone"].to_vec()
+
+        assert run_hydra(["service", "install", "--yes"], root, vars)?.code == 0
+        assert definition_member(run_hydra(["service", "--json"], root, vars)?) == "current"
+        assert check_lines(run_hydra(["doctor", "--json"], root, vars)?.stdout).is_empty()
+        let quiet = run_hydra(["service"], root, vars)?
+        assert !"${quiet.stdout}${quiet.stderr}".contains("definition")
+    }
+}
+
+/// What the document of `hydra service --json` says about the installed definition.
+priv fn definition_member(ran: Ran) -> str {
+    if member(parse_json(ran.stdout) ?? jempty(), "definition") is .Some(.Str(state)) { state.clone() } else { "" }
+}

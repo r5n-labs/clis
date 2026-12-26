@@ -45,6 +45,7 @@ priv fn run_doctor(call: Call) -> Finished needs { std.sys.Fs, std.sys.Env, std.
     if loaded is .Ok(config) {
         lines.append_cloned(credential_lines(config.credentials, mut checks))
         lines.append_cloned(alert_report(config.alerts, place.home))
+        lines.append_cloned(service_lines(place, mut checks))
     }
     say(call.json, std.text.join(lines, "\n"))
     let config = loaded?
@@ -125,6 +126,18 @@ priv fn credential_lines(credentials: Option<Credentials>, mut checks: Vec<Docto
         lines.push("  Install ${need.1} and make sure it is on PATH")
     }
     lines
+}
+
+/// What is wrong with the installed service of the home; one that starts Hydra as it should is not
+/// spoken of.
+priv fn service_lines(place: Place, mut checks: Vec<DoctorCheck>) -> Vec<str> needs { std.sys.Fs, clikit.Sys } {
+    let definitions = definitions_of(place)
+    for definition in definitions {
+        let detail = definition_problem(definition)
+        if detail.is_empty() { continue }
+        checks.push(DoctorCheck { detail, id: "service:${definition.label}", status: if definition.state == .Broken { .Fail } else { .Warn } })
+    }
+    definition_lines(definitions)
 }
 
 /// The recorded runners of `profile`, by name, with the state of their job hooks.

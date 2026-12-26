@@ -24,17 +24,22 @@ priv fn service_kind() -> Option<ServiceKind> {
 /// absolute path, with the environment `vars` gives it.
 priv fn plan_service(kind: ServiceKind, place: Place, program: str, vars: [str], uid: u32, user_name: str) -> ServicePlan fails { clikit.Fault } {
     if !program.starts_with("/") { fail clikit.fault(SERVICE_ENTRY_TAG, "Cannot tell which Hydra program to run", "Run hydra by the path it was installed at") }
-    let label = service_label(place.home, default_home(place.user_home))
-    let path = service_path(kind, label, place.user_home)
+    let target = service_target(kind, place, uid)
     ServicePlan {
         home: place.home.clone(),
         definition: ServiceDefinition {
             arguments: [program.clone(), "supervise", HOME_FLAG.clone(), place.home.clone()],
             environment: service_environment(vars, place.user_home),
-            label: label.clone(),
+            label: target.label.clone(),
             log_path: std.path.join(supervisor_directory(place.home), SUPERVISOR_LOG_FILE),
             user_name: user_name.clone(),
         },
-        target: ServiceTarget { kind, label, path, uid },
+        target,
     }
+}
+
+/// The service of `place` in the account `uid`, whether it is installed or not.
+priv fn service_target(kind: ServiceKind, place: Place, uid: u32) -> ServiceTarget {
+    let label = service_label(place.home, default_home(place.user_home))
+    ServiceTarget { kind, label, path: service_path(kind, label, place.user_home), uid }
 }

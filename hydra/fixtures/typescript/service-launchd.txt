@@ -254,46 +254,4 @@ Library/LaunchAgents/org.r5nlabs.hydra.plist 644
 r-1 stopped, r-2 stopped, r-3 -, r-4 running
 # install
 ["SupervisorRunning","A supervisor already runs for <root>/.hydra (pid <pid>)","Stop it, then run hydra service install again; its .pid file is in <root>/.hydra/supervisor"]
-Library/LaunchAgents/org.r5nlabs.hydra.plist 644
-<?xml version="1.0" encoding="UTF-8"?>
-<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<plist version="1.0">
-<dict>
-  <key>Label</key>
-  <string>org.r5nlabs.hydra</string>
-  <key>ProgramArguments</key>
-  <array>
-    <program>
-    <string>supervise</string>
-    <string>--home</string>
-    <string><root>/.hydra</string>
-  </array>
-  <key>EnvironmentVariables</key>
-  <dict>
-    <key>HOME</key>
-    <string><root></string>
-    <key>HYDRA_DISCORD_API_URL</key>
-    <string>http://127.0.0.1:9</string>
-    <key>HYDRA_GITHUB_API_URL</key>
-    <string>http://127.0.0.1:9</string>
-    <key>PATH</key>
-    <string><path></string>
-  </dict>
-  <key>RunAtLoad</key>
-  <true/>
-  <key>KeepAlive</key>
-  <true/>
-  <key>ThrottleInterval</key>
-  <integer>10</integer>
-  <key>AbandonProcessGroup</key>
-  <true/>
-  <key>ProcessType</key>
-  <string>Background</string>
-  <key>StandardOutPath</key>
-  <string><root>/.hydra/supervisor/supervisor.log</string>
-  <key>StandardErrorPath</key>
-  <string><root>/.hydra/supervisor/supervisor.log</string>
-</dict>
-</plist>
-
 r-1 stopped, r-2 stopped, r-3 -, r-4 running

@@ -200,7 +200,7 @@ priv fn shown_text(text: str, root: str, exact: bool) -> str needs { std.sys.Fs,
     let guard = std.path.join(package_root()?, ".build/guard")
     let bin = hydra_bin()?
     let known = text.replace("<string>$bin</string>", "<program>").replace("\"$bin\"", "<program>").replace("\\\"$bin\\\"", "<program>").replace("$root/bin:$guard:$root/tools", "<path>").replace(UNREACHABLE_API, "<api>")
-    let lasting = without_varying(plain(known, root)).replace(VERSION, "<version>")
+    let lasting = without_varying(plain(known, root)).replace(VERSION, "<version>").replace("  \"definition\": \"current\",\n", "").replace("  \"definition\": null,\n", "")
     for name in NAMED_FAILURES {
         lasting = lasting.replace("\"_tag\": \"$name\"", "\"_tag\": \"Exit\"")
     }

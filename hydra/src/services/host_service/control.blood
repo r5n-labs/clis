@@ -4,6 +4,7 @@ pub const SERVICE_TOOL_TAG: str = "ServiceToolMissing"
 pub const SERVICE_COMMAND_TAG: str = "ServiceCommandFailed"
 priv const LAUNCHCTL: str = "launchctl"
 priv const SYSTEMCTL: str = "systemctl"
+priv const LAUNCHD_PID: str = "pid = "
 
 /// A service of one account, as the service manager knows it.
 pub struct ServiceTarget {
@@ -39,6 +40,33 @@ priv fn is_service_loaded(target: ServiceTarget) -> bool needs { std.sys.Fs, std
         .Systemd => ask_service_manager(SYSTEMCTL, ["--user", "is-active", "--quiet", systemd_unit(target)])?,
     }
     ran.code == 0
+}
+
+/// The process that the service manager started for `target`, or `.None` when it runs none.
+priv fn service_pid(target: ServiceTarget) -> Option<u64> needs { std.sys.Fs, std.sys.Env, std.sys.Process, Child } fails { clikit.Fault } {
+    match target.kind {
+        .Launchd => {
+            let ran = ask_service_manager(LAUNCHCTL, ["print", launchd_domain(target)])?
+            if ran.code != 0 { return .None }
+            for line in ran.stdout.split("\n") {
+                let trimmed = js_trim(line)
+                if trimmed.starts_with(LAUNCHD_PID) { return read_pid_text(trimmed[LAUNCHD_PID.len()..]) }
+            }
+            .None
+        },
+        .Systemd => read_pid_text(ask_service_manager(SYSTEMCTL, ["--user", "show", "--property", "MainPID", "--value", systemd_unit(target)])?.stdout),
+    }
+}
+
+/// Tells the program of a loaded service to end and keeps it from starting again until the service is
+/// loaded once more. launchd answers before the program has ended, at times with a failure.
+priv fn halt_service(target: ServiceTarget) needs { std.sys.Fs, std.sys.Env, std.sys.Process, Child } fails { clikit.Fault } {
+    match target.kind {
+        .Launchd => {
+            let _ = ask_service_manager(LAUNCHCTL, ["bootout", launchd_domain(target)])?
+        },
+        .Systemd => must_succeed(SYSTEMCTL, ["--user", "stop", systemd_unit(target)], "Cannot stop the service")?,
+    }
 }
 
 /// Loads the definition at the path of `target` and starts its program, in place of one that is
