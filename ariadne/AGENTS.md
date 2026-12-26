@@ -23,10 +23,28 @@ Sources live under `src/`, in the folders of [docs/blood-layout.md](../docs/bloo
 | Path | Holds |
 |------|-------|
 | `main.blood`, `cli/` | the entry point, the version, the help of the program itself, and the refusal of every command that is not ported |
+| `domain/text/` | JavaScript's rules for text: UTF-16 units (`units.blood`), white space (`space.blood`), case (`case.blood`), the four normal forms (`normal.blood`), and the generated Unicode tables (`*_tables.blood`) |
 | `testing/` | shared test helpers and the recordings |
 | `docs/changes-from-ts.md` | every difference from the TypeScript Ariadne |
 
 Rules live in `domain/`, which reads at most; files, locks and processes live in `services/` and `platform/`.
+
+## Text
+
+ari compares and changes text by JavaScript's rules, and Blood's own differ. Never call `trim`, `lower`, `<` or `len` of Blood on a text where TypeScript calls its counterpart; use these:
+
+| TypeScript | Here |
+|------------|------|
+| `s.trim()`, `s.trimEnd()`, `s.trim() === ""` | `js_trimmed(s)`, `js_trimmed_end(s)`, `is_js_blank(s)` |
+| `s.toLowerCase()`, `s.toUpperCase()` | `js_lower(s)`, `js_upper(s)` |
+| `s.normalize("NFC")` | `normalised(s, .Nfc)`, also `.Nfd`, `.Nfkc`, `.Nfkd` |
+| `a < b`, `sort()` | `utf16_cmp(a, b)` |
+| `s.length`, `s.slice(0, n)`, `s.slice(-n)` | `utf16_len(s)`, `utf16_prefix(s, n)`, `utf16_suffix(s, n)` |
+
+- `utf16_prefix` and `utf16_suffix` never split a character. JavaScript's `slice` can cut a surrogate pair and leave half of it; look at each call that can do so.
+- White space, the order and the cuts by UTF-16 units were taken over from argus (`domain/text.blood`, `domain/json/string.blood`, `domain/syntax/utf16.blood`). They move to `clikit` with the other shared code of the Blood CLIs.
+- `scripts/unicode-tables.ts` writes the tables from the Unicode data of the Bun that runs it, 17.0 with Bun 1.5.0. Never edit them: `bun test ariadne/scripts` compares their digest, and makes them again when Bun has the same Unicode version. To move to a Bun with another Unicode version, run `bun ariadne/scripts/unicode-tables.ts` and record again.
+- The tests compare every code point by a digest for each block of 4,096, and random sequences one by one. A recording compares 20,000 more sequences that it does not keep; `ARIADNE_ROUNDS=<count>` sets another number.
 
 ## Recordings
 
@@ -39,6 +57,6 @@ Expected results come from the TypeScript Ariadne, never from a hand or from the
 
 ## Tests
 
-- Name every test with its area prefix, because the ari checks select areas with `-k`: `cli:` for what the program answers itself and for the recordings.
+- Name every test with its area prefix, because the ari checks select areas with `-k`: `cli:` for what the program answers itself and for the recordings, `text:` for case, white space, order and normal forms.
 - Test services in a `std.r#test.TempDir` under `std.sys.Host`. Never read the real home directory, network or user configuration.
 - Pin every bug fix with a test that fails without it.

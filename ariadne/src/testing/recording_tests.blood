@@ -53,7 +53,7 @@ priv fn recorded_entries(file: str) -> Vec<(str, str)> {
 
 /// What the TypeScript code answers to `query` of `scripts/reference.ts` with `inputs`, run in
 /// `cwd`. `title` tells several uses of one query apart.
-priv fn answer(mut r: Recording, title: str, cwd: str, query: str, inputs: [str]) -> str needs { std.sys.Env, std.sys.Process } fails { clikit.Fault } {
+priv fn answer(mut r: Recording, title: str, cwd: str, query: str, inputs: [str]) -> str needs { std.sys.Env, std.sys.Process, std.sys.Stdio } fails { clikit.Fault } {
     let hint = "Record the test again with scripts/record.sh when its steps changed"
     if is_live(r) { r.entries.push((title.clone(), reference_text(r, cwd, query, inputs)?)) }
     if r.at >= r.entries.len() { fail clikit.fault("Recording", "${r.path} ends before `$title`", hint) }
@@ -65,7 +65,7 @@ priv fn answer(mut r: Recording, title: str, cwd: str, query: str, inputs: [str]
 
 /// What a query of `scripts/reference.ts` prints in `cwd`, a temporary directory that is also the
 /// user's home for it.
-priv fn reference_text(r: Recording, cwd: str, query: str, inputs: [str]) -> str needs { std.sys.Env, std.sys.Process } fails { clikit.Fault } {
+priv fn reference_text(r: Recording, cwd: str, query: str, inputs: [str]) -> str needs { std.sys.Env, std.sys.Process, std.sys.Stdio } fails { clikit.Fault } {
     let cmd = std.sys.command(r.reference)
     cmd.args.push(query.clone())
     for i in inputs {
@@ -76,7 +76,10 @@ priv fn reference_text(r: Recording, cwd: str, query: str, inputs: [str]) -> str
     let ran = std.sys.Process.run_status(cmd) catch {
         std.sys.IoError { kind, .. } => fail clikit.fault("Recording", "Could not run ${r.reference}: ${kind.message()}", ""),
     }
-    if exit_code(ran.status) != 0 { fail clikit.fault("Recording", "The query $query failed: ${ran.stderr.trim()}", "") }
+    if exit_code(ran.status) != 0 {
+        std.sys.Stdio.eprintln(ran.stderr)
+        fail clikit.fault("Recording", "The query $query failed", "")
+    }
     if "\n${ran.stdout}".contains("\n=== ") || query.contains("\n") { fail clikit.fault("Recording", "The answer to $query cannot be told from an entry line", "") }
     ran.stdout.clone()
 }
