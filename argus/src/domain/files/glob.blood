@@ -14,49 +14,49 @@ priv enum GlobPart {
     /// (`named`) it needs a segment to go on with. At the end of a branch the separator stands
     /// `outside`, after the group.
     Globstar { more: bool, named: bool, outside: bool },
-    Group(Vec<Vec<GlobPart>>),
+    /// `{a,b}`, or `@(a|b)` and its like with the character before the bracket.
+    Group { kind: u8, branches: Vec<Vec<GlobPart>> },
+}
+
+/// A place in a pattern: the part there, the node after it, and where the branches of a group start.
+/// The branches of `*(..)` and `+(..)` end at a node of their own that `repeats` them.
+priv struct GlobNode {
+    part: GlobPart
+    next: u64
+    starts: Vec<u64> = []
+    repeats: bool = false
 }
 
 /// A glob pattern as `Bun.Glob` reads it, parsed once for many paths: `*` and `?` stay in one
 /// segment, `**` as a whole segment spans any number of them, `[..]` is a class, `{a,b}` offers
-/// alternatives, `\` takes the next character as it is, and each `!` at the start turns the answer
-/// round. A name that starts with a dot is like any other.
+/// alternatives, and so do `@(a|b)` for one of them, `?(a|b)` for at most one, `+(a|b)` for one or more,
+/// `*(a|b)` for any number and `!(a|b)` for what is none of them. `\` takes the next character as it is,
+/// and each `!` at the start turns the answer round. A name that starts with a dot is like any other.
 priv struct Glob {
     negated: bool
-    parts: Vec<GlobPart>
+    /// Node 0 is the end of the pattern.
+    nodes: Vec<GlobNode>
+    start: u64
+    grouped: bool
+    /// Whether it has a group other than `{..}`. `Bun.Glob` then tries every length of each star.
+    extended: bool
 }
 
 priv fn glob_of(pattern: str) -> Glob {
     let start: u64 = 0
-    while start < pattern.len() && pattern.byte(start) == '!' { start += 1 }
-    Glob { negated: start % 2 == 1, parts: glob_parts(pattern, start, pattern.len(), true, pattern.len()) }
+    while start < pattern.len() && pattern.byte(start) == '!' && !opens_group(pattern, start) { start += 1 }
+    let parts = glob_parts(pattern, start, pattern.len(), true, pattern.len())
+    let nodes: Vec<GlobNode> = [GlobNode { part: .Star, next: 0 }]
+    let first = linked_parts(parts, 0, mut nodes)
+    let grouped = nodes.find_index(|node| node.part is .Group { .. }).is_some()
+    let extended = nodes.find_index(|node| node.part is .Group { kind, .. } && kind != '{').is_some()
+    Glob { negated: start % 2 == 1, nodes, start: first, grouped, extended }
 }
 
 priv fn globs_of(patterns: [str]) -> Vec<Glob> {
     let out: Vec<Glob> = []
     for p in patterns { out.push(glob_of(p)) }
     out
-}
-
-/// Whether `path` matches `g`, `Bun.Glob.match`. A branch of a group is followed only when `path`
-/// matches everything before it.
-priv fn glob_matches(g: Glob, path: str) -> bool {
-    if first_group(g.parts).is_none() { return parts_match(g.parts, path) != g.negated }
-    let waiting: Vec<Vec<GlobPart>> = [g.parts.clone()]
-    while waiting.len() > 0 {
-        let parts = waiting.pop() ?? []
-        if !parts_match(parts, path) { continue }
-        let .Some(at) = first_group(parts) else { return !g.negated }
-        let .Group(branches) = parts[at] else { break }
-        for branch in branches {
-            let whole: Vec<GlobPart> = parts[..at].to_vec()
-            whole.append_move(branch.clone())
-            let separated = branch.len() > 0 && branch[branch.len() - 1] is .Globstar { outside: true, .. }
-            whole.append_move(parts[if separated { at + 2 } else { at + 1 }..].to_vec())
-            waiting.push(whole)
-        }
-    }
-    g.negated
 }
 
 /// Whether `path` matches one of `globs`, `matches` in project-files.ts.
@@ -67,11 +67,19 @@ priv fn any_glob_matches(globs: [Glob], path: str) -> bool {
     false
 }
 
-priv fn first_group(parts: [GlobPart]) -> Option<u64> {
-    for i in 0..parts.len() {
-        if parts[i] is .Group(_) { return .Some(i) }
+/// Whether `path` matches `g`, `Bun.Glob.match`.
+priv fn glob_matches(g: Glob, path: str) -> bool {
+    let walk = glob_walk(g, path)
+    (go_on(g, path, mut walk, g.start, 0) is .Matches) != g.negated
+}
+
+/// Whether one of `?*+@!` stands before a bracket at `at`.
+priv fn opens_group(pattern: str, at: u64) -> bool {
+    if at + 1 >= pattern.len() || pattern.byte(at + 1) != '(' { return false }
+    match pattern.byte(at) {
+        '?' | '*' | '+' | '@' | '!' => true,
+        _ => false,
     }
-    .None
 }
 
 /// The parts of `pattern[start..end]`, which is the pattern itself or one branch of a group. A group
@@ -88,18 +96,18 @@ priv fn glob_parts(pattern: str, start: u64, end: u64, fresh: bool, beyond: u64)
             at = after
             continue
         }
-        if b == '{' && group_marks(pattern, at) is .Some(marks) {
+        if group_at(pattern, at, end) is .Some(marks) {
             let branches: Vec<Vec<GlobPart>> = []
             let after = marks[marks.len() - 1] + 1
             for i in 1..marks.len() {
                 branches.push(glob_parts(pattern, marks[i - 1] + 1, marks[i], opens, if after < end { after } else { beyond }))
             }
-            out.push(.Group(branches))
+            out.push(.Group { kind: b, branches })
             at = after
             continue
         }
         if b == '*' {
-            let doubled = at + 1 < end && pattern.byte(at + 1) == '*'
+            let doubled = at + 1 < end && pattern.byte(at + 1) == '*' && group_at(pattern, at + 1, end).is_none()
             let after = if doubled { last_globstar(pattern, at) + 2 } else { at + 1 }
             let next = if after < end { after } else { beyond }
             let more = next < pattern.len()
@@ -135,22 +143,44 @@ priv fn escaped(b: u8) -> u8 {
     }
 }
 
-/// The places of the `{`, the commas and the `}` of the group that starts at `open`, none when it
-/// does not end.
-priv fn group_marks(pattern: str, open: u64) -> Option<Vec<u64>> {
+/// The bracket, the places between the branches and the end of the group that starts at `at`, none when
+/// no group starts there or it does not end before `end`.
+priv fn group_at(pattern: str, at: u64, end: u64) -> Option<Vec<u64>> {
+    if pattern.byte(at) == '{' { return group_marks(pattern, at, end) }
+    if opens_group(pattern, at) { group_marks(pattern, at + 1, end) } else { .None }
+}
+
+/// The places of the bracket at `open`, of the `,` or `|` between its branches, and of its end, none when
+/// it does not end before `end`. An end closes what was opened after its start as well, and a `(` counts only after
+/// one of `?*+@!`.
+priv fn group_marks(pattern: str, open: u64, end: u64) -> Option<Vec<u64>> {
     let marks: Vec<u64> = [open]
-    let depth: u64 = 1
+    let opened: Vec<u8> = [pattern.byte(open)]
+    let between: u8 = if pattern.byte(open) == '{' { ',' } else { '|' }
     let at = open + 1
-    while at < pattern.len() {
+    while at < end {
         let b = pattern.byte(at)
         if b == '[' && class_end(pattern, at) is .Some(after) {
             at = after
             continue
         }
-        if b == '{' { depth += 1 }
-        if b == '}' { depth -= 1 }
-        if depth == 0 || (b == ',' && depth == 1) { marks.push(at) }
-        if depth == 0 { return .Some(marks) }
+        if opens_group(pattern, at) {
+            opened.push('(')
+            at += 2
+            continue
+        }
+        if b == '{' { opened.push(b) }
+        if b == '}' || b == ')' {
+            let start: u8 = if b == '}' { '{' } else { '(' }
+            let depth = opened.len()
+            while depth > 0 && opened[depth - 1] != start { depth -= 1 }
+            if depth == 1 {
+                marks.push(at)
+                return .Some(marks)
+            }
+            if depth > 1 { opened.truncate(depth - 1) }
+        }
+        if b == between && opened.len() == 1 { marks.push(at) }
         at += if b == ESCAPE { 2 } else { 1 }
     }
     .None
@@ -182,63 +212,175 @@ priv fn last_globstar(pattern: str, at: u64) -> u64 {
     }
 }
 
-/// Where to go on when a star has to take more: its part, and the place in the path to try next. 0
-/// is no star, since a star has always taken something by then.
-@derive(Copy)
-priv struct GlobRetry {
-    part: u64 = 0
-    path_at: u64 = 0
-}
-
-/// Whether `path` matches `parts`, up to the first group when they hold one.
-priv fn parts_match(parts: [GlobPart], path: str) -> bool {
-    let at: u64 = 0
-    let p: u64 = 0
-    let star = GlobRetry {}
-    let globstar = GlobRetry {}
-    while at < parts.len() || p < path.len() {
-        let ended = p >= path.len()
-        let taken: Option<u64> = if at >= parts.len() { .None } else {
-            match parts[at] {
-                .Globstar { more, named, .. } => {
-                    star = GlobRetry { part: at, path_at: if ended { p + 1 } else { after_segment(path, p, more) } }
-                    if !ended { globstar = star }
-                    if ended && named { .None } else { .Some(p) }
-                },
-                .Star => {
-                    star = GlobRetry { part: at, path_at: next_char(path, p) }
-                    if !ended && path.byte(p) == SEPARATOR { star = globstar }
-                    .Some(p)
-                },
-                .AnyChar => if ended || path.byte(p) == SEPARATOR { .None } else { .Some(next_char(path, p)) },
-                .Class(class) => if ended || !class_holds(class, path, p) { .None } else { .Some(next_char(path, p)) },
-                .Byte(b) => {
-                    if ended || path.byte(p) != b { .None } else {
-                        if b == SEPARATOR { star = globstar }
-                        .Some(p + 1)
-                    }
-                },
-                .Group(_) => return true,
+/// Adds a node for each of `parts`, after which the pattern goes on at the node `end`, and gives the first.
+priv fn linked_parts(parts: [GlobPart], end: u64, mut nodes: Vec<GlobNode>) -> u64 {
+    let next = end
+    for back in 1..parts.len() + 1 {
+        let i = parts.len() - back
+        let node = GlobNode { part: parts[i].clone(), next }
+        if parts[i] is .Globstar { outside: true, .. } { node.next = after_separator(nodes, next) }
+        if parts[i] is .Group { kind, branches } {
+            let ends = next
+            if kind == '*' || kind == '+' {
+                ends = nodes.len()
+                nodes.push(GlobNode { part: .Group { kind: '*', branches: [] }, next, repeats: true })
             }
+            for branch in branches { node.starts.push(linked_parts(branch, ends, mut nodes)) }
+            if ends != next { nodes[ends].starts = node.starts.clone() }
+            node.part = .Group { kind, branches: [] }
         }
-        if taken is .Some(next) {
-            at += 1
-            p = next
-            continue
-        }
-        if star.path_at == 0 || star.path_at > path.len() { return false }
-        at = star.part
-        p = star.path_at
+        nodes.push(node)
+        next = nodes.len() - 1
     }
-    true
+    next
 }
 
-/// The place after the segment of `path` that holds `p`, with its separator. A last segment ends at
-/// the end of the path, or one past it when `more` of the pattern has to match.
-priv fn after_segment(path: str, p: u64, more: bool) -> u64 {
+/// The node after the separator that follows a group which ends at the node `end`.
+priv fn after_separator(nodes: [GlobNode], end: u64) -> u64 {
+    let at = end
+    while nodes[at].repeats { at = nodes[at].next }
+    if at > 0 && nodes[at].part is .Byte(b) && b == SEPARATOR { nodes[at].next } else { end }
+}
+
+/// How a walk from one place ended. A star takes more only after `Fails`; once a later star or a
+/// separator was reached, only a `**` before them can, and after a later `**` nothing.
+@derive(Copy)
+priv enum GlobEnd {
+    Fails,
+    StarsSettled,
+    Settled,
+    Matches,
+}
+
+/// The walks over a path that are done or going on, by node and place, so that none is made twice.
+priv struct GlobWalk {
+    ends: Vec<Option<GlobEnd>>
+    /// The nodes with their places in the path of the repetitions that are being tried.
+    trying: Vec<(u64, u64)> = []
+    /// The first of `trying` that the last walk came back to.
+    leans_on: u64 = NO_REPETITION
+    steps: u64 = 0
+}
+
+priv const NO_REPETITION: u64 = 0xFFFF_FFFF
+
+priv fn glob_walk(g: Glob, path: str) -> GlobWalk {
+    GlobWalk { ends: Vec.filled(if g.grouped { g.nodes.len() * (path.len() + 1) } else { 0 }, .None) }
+}
+
+/// How the pattern from the node `at` on goes with `path` from `p` on. A repetition that comes back to
+/// itself without having taken anything fails there; what rests on that is not kept.
+priv fn go_on(g: Glob, path: str, mut walk: GlobWalk, at: u64, p: u64) -> GlobEnd {
+    if at == 0 { return if p == path.len() { .Matches } else { .Fails } }
+    let place = at * (path.len() + 1) + p
+    if g.grouped && walk.ends[place] is .Some(known) { return known }
+    walk.steps += 1
+    if !g.grouped { return walk_part(g, path, mut walk, at, p) }
+    let depth = walk.trying.len()
+    let repeats = g.nodes[at].repeats
+    if repeats {
+        if walk.trying.find_index(|t| t.0 == at && t.1 == p) is .Some(first) {
+            if first < walk.leans_on { walk.leans_on = first }
+            return .Fails
+        }
+        walk.trying.push((at, p))
+    }
+    let before = walk.leans_on
+    walk.leans_on = NO_REPETITION
+    let reached = walk_part(g, path, mut walk, at, p)
+    let ended = if g.extended && !(reached is .Matches) { .Fails } else { reached }
+    if repeats {
+        walk.trying.truncate(depth)
+        if walk.leans_on >= depth { walk.leans_on = NO_REPETITION }
+    }
+    if walk.leans_on == NO_REPETITION { walk.ends[place] = .Some(ended) }
+    if before < walk.leans_on { walk.leans_on = before }
+    ended
+}
+
+/// `go_on` for a node that is not the end.
+priv fn walk_part(g: Glob, path: str, mut walk: GlobWalk, at: u64, p: u64) -> GlobEnd {
+    let next = g.nodes[at].next
+    let ended = p >= path.len()
+    match g.nodes[at].part {
+        .Byte(b) => {
+            if ended || path.byte(p) != b { return .Fails }
+            let rest = go_on(g, path, mut walk, next, p + 1)
+            if b == SEPARATOR && rest is .Fails { .StarsSettled } else { rest }
+        },
+        .AnyChar => if ended || path.byte(p) == SEPARATOR { .Fails } else { go_on(g, path, mut walk, next, next_char(path, p)) },
+        .Class(class) => if ended || !class_holds(class, path, p) { .Fails } else { go_on(g, path, mut walk, next, next_char(path, p)) },
+        .Star => {
+            loop (q: u64 = p) {
+                let rest = go_on(g, path, mut walk, next, q)
+                if !(rest is .Fails) { break rest }
+                if q >= path.len() || path.byte(q) == SEPARATOR { break GlobEnd.StarsSettled }
+                continue(next_char(path, q))
+            }
+        },
+        .Globstar { more, named, .. } => {
+            if !more && next == 0 { return .Matches }
+            loop (q: u64 = p) {
+                if !named || q < path.len() {
+                    let rest = go_on(g, path, mut walk, next, q)
+                    if rest is .Matches || rest is .Settled { break rest }
+                }
+                let further: Option<u64> = if more { after_segment(path, q) } else if q < path.len() { .Some(next_char(path, q)) } else { .None }
+                let .Some(to) = further else { break GlobEnd.Settled }
+                continue(to)
+            }
+        },
+        .Group { kind, .. } => match kind {
+            '{' => walk_choices(g, path, mut walk, at, p),
+            '!' => if any_branch(g, path, mut walk, at, p) { .Fails } else { walk_others(g, path, mut walk, next, p) },
+            _ => {
+                if (kind == '*' || kind == '?') && go_on(g, path, mut walk, next, p) is .Matches { return .Matches }
+                if any_branch(g, path, mut walk, at, p) { .Matches } else { .Fails }
+            },
+        },
+    }
+}
+
+/// `{a,b}` at `p`: a match of one branch, or else the end after which most can still be tried.
+priv fn walk_choices(g: Glob, path: str, mut walk: GlobWalk, at: u64, p: u64) -> GlobEnd {
+    let settled = true
+    let stars_settled = true
+    for start in g.nodes[at].starts {
+        match go_on(g, path, mut walk, start, p) {
+            .Matches => return .Matches,
+            .Settled => {},
+            .StarsSettled => settled = false,
+            .Fails => {
+                settled = false
+                stars_settled = false
+            },
+        }
+    }
+    if settled { .Settled } else if stars_settled { .StarsSettled } else { .Fails }
+}
+
+/// Whether a branch of the group `at` and what follows the group match from `p` on.
+priv fn any_branch(g: Glob, path: str, mut walk: GlobWalk, at: u64, p: u64) -> bool {
+    for start in g.nodes[at].starts {
+        if go_on(g, path, mut walk, start, p) is .Matches { return true }
+    }
+    false
+}
+
+/// `!(..)` whose branches do not match: anything up to the end of the segment, and the node `next`.
+priv fn walk_others(g: Glob, path: str, mut walk: GlobWalk, next: u64, p: u64) -> GlobEnd {
+    loop (q: u64 = p) {
+        if go_on(g, path, mut walk, next, q) is .Matches { break GlobEnd.Matches }
+        if q >= path.len() || path.byte(q) == SEPARATOR { break GlobEnd.Fails }
+        continue(next_char(path, q))
+    }
+}
+
+/// The place after the separator that ends the segment of `path` at `p`, none in the last segment.
+priv fn after_segment(path: str, p: u64) -> Option<u64> {
     let end = p
     while end < path.len() && path.byte(end) != SEPARATOR { end += 1 }
-    if more || end < path.len() { end + 1 } else { end }
+    if end < path.len() { .Some(end + 1) } else { .None }
 }
 
 /// The place after the character of `text` at `at`, one past the end after the last.
