@@ -51,9 +51,10 @@ priv struct ShellReader {
 /// Every text is read, also one that the shell would refuse.
 priv fn shell_commands(text: str) -> Vec<ShellCommand> {
     let r = ShellReader {}
+    let closers = shell_closers(text)
     let at: u64 = 0
     while at < text.len() {
-        let (token, end) = shell_token(text, at)
+        let (token, end) = shell_token(text, at, closers)
         at = end
         match token {
             .Nothing => {},
@@ -173,11 +174,12 @@ priv fn shell_expansions(text: str) -> (bool, bool) {
 /// `text` without the here-documents of `$(cat <<'MARK' .. MARK)` and without escaped characters. An
 /// escaped character above U+FFFF leaves one behind, as it leaves half of itself in TypeScript.
 priv fn shell_without_quoted(text: str) -> str {
+    let closers = shell_closers(text)
     let kept = std.text.with_capacity(text.len())
     let from: u64 = 0
     let at = shell_find(text, 0, '$')
     while at < text.len() {
-        if shell_cat_end(text, at, true) is .Some(end) {
+        if shell_cat_end(text, at, closers, true) is .Some(end) {
             kept.push(text[from..at])
             from = end
             at = end

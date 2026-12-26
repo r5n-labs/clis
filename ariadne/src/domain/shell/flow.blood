@@ -50,7 +50,8 @@ priv struct ShellFlows {
     copies: Vec<Vec<str>>
     /// The next command that gets the same output and is a `tee` with files.
     next_copy: Vec<Option<u64>>
-    reads: ShellReads
+    /// The last command that may run what each command writes, 0 when none does.
+    last_reader: Vec<u64>
 }
 
 /// `tokensOf`: the parts of `text`. A text that is no code has its braces expanded and is also split at
@@ -146,7 +147,26 @@ priv fn shell_flows(placed: [ShellPlaced]) -> ShellFlows {
     for at in 0..placed.len {
         for text in shell_feeding_reads(placed[at], onward[at].is_some()) { reads.add(placed, ShellFile { text: text.clone(), at }) }
     }
-    ShellFlows { onward, copies, next_copy, reads: reads.sorted() }
+    let last_reader = last_shell_readers(placed, copies, next_copy, reads.sorted())
+    ShellFlows { onward, copies, next_copy, last_reader }
+}
+
+/// The place of the last command that reads what each of `placed` writes, or passes on to a `tee` with
+/// files, 0 when none does. No command reads before the first one wrote, so 0 is free for that.
+priv fn last_shell_readers(placed: [ShellPlaced], copies: [Vec<str>], next_copy: [Option<u64>], reads: ShellReads) -> Vec<u64> {
+    let out: Vec<u64> = []
+    let copied: Vec<u64> = []
+    for _ in placed { copied.push(0) }
+    for back in 0..placed.len {
+        let at = placed.len - 1 - back
+        let last: u64 = if next_copy[at] is .Some(next) { copied[next] } else { 0 }
+        for text in copies[at] { last = std.num.max(last, last_shell_reader(placed[at], reads, text)) }
+        copied[at] = last
+        for text in placed[at].command.outputs { last = std.num.max(last, last_shell_reader(placed[at], reads, text)) }
+        out.push(last)
+    }
+    out.reverse()
+    out
 }
 
 /// `flowOf`: where the output of the command at `at` goes.
@@ -164,12 +184,13 @@ priv fn shell_flow(placed: [ShellPlaced], flows: ShellFlows, at: u64) -> ShellFl
 
 /// `isQuiet`: whether what the command at `at` prints stays with `flow`: nothing runs it later.
 priv fn is_shell_quiet(placed: [ShellPlaced], flows: ShellFlows, at: u64, flow: ShellFlow) -> bool {
-    at < placed.len && !placed[at].nested && flow.onward.is_none() && !shell_feeds_later(placed, flows, at, flow.outputs)
+    at < placed.len && !placed[at].nested && flow.onward.is_none() && !shell_feeds_later(flows, at)
 }
 
-/// `feedsLater`: whether a command behind the one at `at` may run what stands in one of `outputs`.
-priv fn shell_feeds_later(placed: [ShellPlaced], flows: ShellFlows, at: u64, outputs: [ShellFile]) -> bool {
-    first_shell_reader(placed, flows.reads, outputs, at).is_some()
+/// `feedsLater`: whether a command behind the one at `at` may run what stands in one of the outputs of
+/// its flow.
+priv fn shell_feeds_later(flows: ShellFlows, at: u64) -> bool {
+    at < flows.last_reader.len() && flows.last_reader[at] > at
 }
 
 /// `fedRunner`: the name of the first program that runs a file that a command in front of it wrote.
@@ -179,8 +200,9 @@ priv fn shell_fed_runner(placed: [ShellPlaced], flows: ShellFlows) -> Option<str
         for text in shell_scripts(placed[at]) { scripts.add(placed, ShellFile { text: text.clone(), at }) }
     }
     let sorted = scripts.sorted()
+    let last = last_shell_readers(placed, flows.copies, flows.next_copy, sorted)
     for at in 0..placed.len {
-        if first_shell_reader(placed, sorted, shell_flow(placed, flows, at).outputs, at) is .Some(reader) { return .Some(shell_role_name(placed[reader])) }
+        if last[at] > at && first_shell_reader(placed, sorted, shell_flow(placed, flows, at).outputs, at) is .Some(reader) { return .Some(shell_role_name(placed[reader])) }
     }
     .None
 }
@@ -207,6 +229,20 @@ priv fn sorted_shell_files(files: [ShellFile]) -> Vec<ShellFile> {
 priv fn shell_file_order(a: ShellFile, text: str, at: u64) -> Ordering {
     let by_text = a.text.cmp(text)
     if by_text is .Equal { a.at.cmp(at) } else { by_text }
+}
+
+/// The place of the last command that reads `text`, which `own` writes, or 0.
+priv fn last_shell_reader(own: ShellPlaced, reads: ShellReads, text: str) -> u64 {
+    let name = shell_normal_text(text, own)
+    let last = std.num.max(last_shell_read(reads.texts, name), last_shell_read(reads.bases, shell_base_name(name)))
+    for path in shell_readings(name, own.place) { last = std.num.max(last, last_shell_read(reads.paths, path)) }
+    last
+}
+
+/// The last place that `files`, which are sorted, give for `text`, or 0.
+priv fn last_shell_read(files: [ShellFile], text: str) -> u64 {
+    let end = std.slice.partition_point(files, { file => file.text <= text })
+    if end > 0 && files[end - 1].text == text { files[end - 1].at } else { 0 }
 }
 
 /// The first command behind `after` that reads one of `outputs`.

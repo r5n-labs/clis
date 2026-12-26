@@ -111,7 +111,7 @@ priv fn shell_flow_lines(texts: [str], answered: str) -> Vec<str> {
             let flow = shell_flow(placed, flows, at)
             let files: Vec<std.json.Value> = []
             for file in flow.outputs { files.push(list_json([clikit.str_json(file.text), count_json(file.at)])) }
-            shown.push(list_json([place_json(flow.onward), list_json(move files), .Bool(shell_feeds_later(placed, flows, at, flow.outputs)), .Bool(is_shell_quiet(placed, flows, at, flow))]))
+            shown.push(list_json([place_json(flow.onward), list_json(move files), .Bool(shell_feeds_later(flows, at)), .Bool(is_shell_quiet(placed, flows, at, flow))]))
         }
         let runner: std.json.Value = if shell_fed_runner(placed, flows) is .Some(name) { clikit.str_json(name) } else { .Null }
         out.push(compact_json(list_json([places, list_json(move shown), runner])))
@@ -139,6 +139,22 @@ test "shell: what a command writes reaches the same later commands as in TypeScr
             assert_same_lines("more", more, given, shell_flow_lines(more, given))
         }
         close_recording(r)?
+    }
+}
+
+/// The commands of `text`, all of them in the directory `SHELL_START`.
+priv fn placed_at_start(text: str) -> Vec<ShellPlaced> {
+    let out: Vec<ShellPlaced> = []
+    for command in shell_commands(text) { out.push(ShellPlaced { command: command.clone(), place: ShellPlace { directories: [SHELL_START], unknown: false }, nested: false, names: Map.new(), exported: [], closer: .None }) }
+    out
+}
+
+test "shell: the last command of a very long line is found to run what the first one wrote" {
+    for middle in [" | tee y", "; echo a > y", "; bash z", "; cat y | tee z"] {
+        let placed = placed_at_start("echo a | tee x${repeated(middle, 20_000)}; bash x")
+        let flows = shell_flows(placed)
+        assert shell_feeds_later(flows, 0) && !shell_feeds_later(flows, placed.len() - 1)
+        assert shell_fed_runner(placed, flows) == .Some("bash")
     }
 }
 
