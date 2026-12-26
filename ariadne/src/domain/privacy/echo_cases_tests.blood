@@ -135,21 +135,26 @@ priv fn echo_cases() -> Vec<EchoCase> {
     out
 }
 
+/// Asks TypeScript for `cases` under the title `title` and compares what Blood gives.
+priv fn assert_echo_cases(mut r: Recording, title: str, dir: str, cases: [EchoCase]) needs { std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Stdio } fails { clikit.Fault, std.json.Bad, std.sys.IoError } {
+    let p = echo_patterns()
+    let given: Vec<std.json.Value> = []
+    let texts: Vec<str> = []
+    let own: Vec<str> = []
+    for one in cases {
+        given.push(parse_js(std.json.encode(one))?)
+        texts.push(one.text.clone())
+        own.push(echo_answer(p, one, false))
+    }
+    assert_same_lines(title, texts, answer(mut r, title, dir, "echo-cases", [given_json(dir, js_list(given))?])?, own)
+}
+
 test "echo: the cases of the TypeScript tests give what they give there" {
     provide { std.sys.Host } {
         let t = std.r#test.TempDir.with_prefix("ariadne-echo")?
         defer std.r#test.TempDir.close_quiet(move t)
         let r = recording("echo-cases")?
-        let p = echo_patterns()
-        let given: Vec<std.json.Value> = []
-        let texts: Vec<str> = []
-        let own: Vec<str> = []
-        for one in echo_cases() {
-            given.push(parse_js(std.json.encode(one))?)
-            texts.push(one.text.clone())
-            own.push(echo_answer(p, one, false))
-        }
-        assert_same_lines("cases", texts, answer(mut r, "cases", t.path(), "echo-cases", [given_json(t.path(), js_list(given))?])?, own)
+        assert_echo_cases(mut r, "cases", t.path(), echo_cases())?
         close_recording(r)?
     }
 }

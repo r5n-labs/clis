@@ -1,0 +1,195 @@
+=== edges
+17:token,18:token 17:token,18:token "https://u:changeme@db.acme.io/\nhttps://u:Redacted@db.acme.io/\nhttps://u:example@db.acme.io/\nhttps://u:null@db.acme.io/\nhttps://u:none@db.acme.io/\nhttps://u:true@db.acme.io/\nhttps://u:FALSE@db.acme.io/\nhttps://u:string@db.acme.io/\nhttps://u:number@db.acme.io/\nhttps://u:undefined@db.acme.io/\nhttps://u:password@db.acme.io/\nhttps://u:pass@db.acme.io/\nhttps://u:secret@db.acme.io/\nhttps://u:token@db.acme.io/\nhttps://u:postgres@db.acme.io/\nhttps://u:minioadmin@db.acme.io/\nhttps://<redacted token>@db.acme.io/\nhttps://<redacted token>@db.acme.io/"
+8:token,15:token,17:token,22:token 8:token,15:token,17:token,22:token "https://u:process.env.A1b@db.acme.io/\nhttps://u:env.A1b@db.acme.io/\nhttps://u:secrets.A1b@db.acme.io/\nhttps://u:vars.A1b@db.acme.io/\nhttps://u:os.environ1@db.acme.io/\nhttps://u:your_a1@db.acme.io/\nhttps://u:YOUR-a1@db.acme.io/\nhttps://<redacted token>@db.acme.io/\nhttps://u:<a1>@db.acme.io/\nhttps://u:${A1}@db.acme.io/\nhttps://u:{a1}@db.acme.io/\nhttps://u:%a1@db.acme.io/\nhttps://u:*a1@db.acme.io/\nhttps://u:xxXX**@db.acme.io/\nhttps://<redacted token>@db.acme.io/\nhttps://u:test-1@db.acme.io/\nhttps://<redacted token>@db.acme.io/\nhttps://u:local_a_1@db.acme.io/\nhttps://u:aa.bb$@db.acme.io/\nhttps://u:aa?.bb@db.acme.io/\nhttps://u:A_B@db.acme.io/\nhttps://<redacted token>@db.acme.io/"
+59:token,60:token,62:token,63:token 59:token,60:token,62:token,63:token "The token is signed-1-aes128\nThe token is signed-1-aes192\nThe token is signed-1-aes256\nThe token is signed-1-argon2\nThe token is signed-1-argon2d\nThe token is signed-1-argon2i\nThe token is signed-1-argon2id\nThe token is signed-1-base32\nThe token is signed-1-base58\nThe token is signed-1-base64\nThe token is signed-1-base64url\nThe token is signed-1-bcrypt\nThe token is signed-1-blake2b\nThe token is signed-1-blake2s\nThe token is signed-1-blake3\nThe token is signed-1-chacha20\nThe token is signed-1-crc32\nThe token is signed-1-ed25519\nThe token is signed-1-ed448\nThe token is signed-1-es256\nThe token is signed-1-es256k\nThe token is signed-1-es384\nThe token is signed-1-es512\nThe token is signed-1-hs256\nThe token is signed-1-hs384\nThe token is signed-1-hs512\nThe token is signed-1-md5\nThe token is signed-1-p256\nThe token is signed-1-p384\nThe token is signed-1-p521\nThe token is signed-1-pbkdf2\nThe token is signed-1-poly1305\nThe token is signed-1-ps256\nThe token is signed-1-ps384\nThe token is signed-1-ps512\nThe token is signed-1-rs256\nThe token is signed-1-rs384\nThe token is signed-1-rs512\nThe token is signed-1-rsa2048\nThe token is signed-1-rsa3072\nThe token is signed-1-rsa4096\nThe token is signed-1-scrypt\nThe token is signed-1-secp256k1\nThe token is signed-1-secp256r1\nThe token is signed-1-sha1\nThe token is signed-1-sha224\nThe token is signed-1-sha256\nThe token is signed-1-sha3\nThe token is signed-1-sha384\nThe token is signed-1-sha512\nThe token is signed-1-utf16\nThe token is signed-1-utf8\nThe token is signed-1-x25519\nThe token is signed-1-x448\nThe token is signed-1-x509\nThe token is signed-1-xchacha20\nThe token is signed-1-v1\nThe token is signed-1-v123\nThe token is <redacted token>\nThe token is <redacted token>\nThe token is signed-1-SHA256\nThe token is <redacted token>\nThe token is <redacted token>"
+24:home-path,25:home-path 24:home-path,25:home-path "/home/user/x\n/home/username/x\n/home/runner/x\n/home/me/x\n/home/you/x\n/home/shared/x\n/home/node/x\n/home/bun/x\n/home/ubuntu/x\n/home/ec2-user/x\n/home/vscode/x\n/home/circleci/x\n/home/linuxbrew/x\n/home/app/x\n/home/git/x\n/home/ci/x\n/home/codespace/x\n/home/gitpod/x\n/home/coder/x\n/home/vagrant/x\n/home/pi/x\n/home/jovyan/x\n/home/RUNNER/x\n~/x\n~/x\n/home/<you>/x\n/home/$USER/x"
+1:email,2:email,3:email,4:email,5:email,6:email,7:email,8:email,9:email,10:email,11:email,12:email,13:email 5:email,12:email,13:email "bob@example.com\nbob@mail.example.com\nbob@example.net\nbob@example.org\n<redacted email>\nbob@acme.example\nbob@acme.test\nbob@acme.invalid\nbob@acme.localhost\nbob@ACME.TEST\nbob@OpenSSH.com\n<redacted email>\n<redacted email>"
+1:token,2:token,3:token,4:token,5:token 1:token,2:token,3:token,4:token,5:token "X_password=<redacted token>\nX_passwd=<redacted token>\nX_pwd=<redacted token>\nX_passphrase=<redacted token>\nX_PASSPHRASE=<redacted token>\nX_secret=1234567\nX_token=1234567\nX_api_key=1234567"
+1:token,2:token,3:token,4:token,5:token,6:token,7:token,8:token,9:token,10:token,11:token,12:token,13:token,14:token 1:token,2:token,3:token,4:token,5:token,6:token,7:token,8:token,9:token,10:token,11:token,12:token,13:token,14:token "secret_key_base=> <redacted token>\nsecret-key=> <redacted token>\nclient_secret=> <redacted token>\napikey=> <redacted token>\naccess-key=> <redacted token>\nprivate_key=> <redacted token>\npassphrase=> <redacted token>\npassword=> <redacted token>\npasswd=> <redacted token>\npwd=> <redacted token>\ncredential=> <redacted token>\ncredentials=> <redacted token>\nsecret=> <redacted token>\ntoken=> <redacted token>\ntokens=> a1b2c3"
+1:internal-host,2:internal-host,3:internal-host,4:internal-host,5:internal-host,6:internal-host,7:internal-host,8:internal-host,9:internal-host 1:internal-host,2:internal-host,3:internal-host,4:internal-host,5:internal-host,6:internal-host,7:internal-host,8:internal-host,9:internal-host "on <redacted internal-host>\non <redacted internal-host>\non <redacted internal-host>\non <redacted internal-host>\non <redacted internal-host>\non <redacted internal-host>\non <redacted internal-host>\non <redacted internal-host>\non <redacted internal-host>\non db7.internals\non db7.net\non db7.homexarpa"
+5:token,7:token,8:email,11:token,14:token 5:token,7:token,8:email,11:token,14:token "password=/a1b2c3\npassword=~/a1b2c3\npassword=./a1b2c3\npassword=../a1b2c3\npassword=<redacted token>\npassword=https://acme.io/a1\npassword=<redacted token>\npassword=https://<redacted email>/a1\npassword=https://acme.io/:a@1\npassword=a1://b\npassword=<redacted token>\npassword=1.2.3\npassword=v1.2\npassword=<redacted token>"
+6:token,7:token,8:token,9:token 6:token,7:token,8:token,9:token "https://u:hunter2@localhost\nhttps://u:hunter2@LOCALHOST\nhttps://u:hunter2@[::1]\nhttps://u:hunter2@app.localhost\nhttps://u:hunter2@127.0.0.1\nhttps://<redacted token>@127.0.0.1.x\nhttps://<redacted token>@127.0.0\nhttps://<redacted token>@[::2]\nhttps://<redacted token>@db"
+6:ip-address,9:ip-address,14:ip-address,15:ip-address,17:ip-address,20:ip-address,23:ip-address 6:ip-address,9:ip-address,14:ip-address,15:ip-address,17:ip-address,20:ip-address,23:ip-address "at 127.1.2.3\nat 192.0.2.1\nat 198.51.100.1\nat 203.0.113.1\nat 0.0.0.0\nat <redacted ip-address>\nat 1.2.3.4.5\nat 5.1.2.3.4.\nat v<redacted ip-address>\nat 256.1.1.1\nat 2001:db8::1234\nat 2001:0db8::1234\nat 2001:DB8::1234\nat <redacted ip-address>\nat <redacted ip-address>\nat 2:3:4:5:6:7:8888\nat <redacted ip-address>\nat ::12\nat ::abc\nat <redacted ip-address>\nat ::\nat ::1\nat <redacted ip-address>"
+1:home-path,2:home-path,3:home-path,4:home-path 2:home-path,3:home-path "a https://acme.io/home/alice/x\na https:~/x\na https://~/x\na https://acme.io:1/home/alice/x"
+1:token 1:token "<redacted token>"
+- - =
+- - =
+1:token 1:token "<redacted token>"
+- - =
+1:token 1:token "<redacted token>"
+- - =
+1:token 1:token "<redacted token>"
+1:token 1:token "<redacted token>"
+- - =
+- - =
+1:token 1:token "<redacted token>"
+1:token 1:token "<redacted token>"
+- - =
+1:token 1:token "<redacted token>aa"
+1:token 1:token "<redacted token>a"
+1:token 1:token "<redacted token>"
+- - =
+1:token 1:token "<redacted token>"
+1:token 1:token "<redacted token>"
+1:token 1:token "<redacted token>"
+1:token 1:token "<redacted token>"
+1:token 1:token "<redacted token>"
+1:token 1:token "<redacted token>"
+1:token 1:token "<redacted token>"
+- - =
+- - =
+1:token 1:token "<redacted token>"
+- - =
+1:token 1:token "<redacted token>"
+1:token 1:token "<redacted token>"
+- - =
+1:token 1:token "<redacted token>"
+- - =
+- - =
+1:token 1:token "bearer <redacted token>"
+- - =
+- - =
+1:token 1:token "Bearer <redacted token>"
+- - =
+- - =
+1:token 1:token "The token is <redacted token>"
+1:token 1:token "The token was: <redacted token>"
+- - =
+1:token 1:token "The api key is <redacted token>"
+1:token 1:token "The passphrase is `<redacted token>`"
+1:token 1:token "password: \"<redacted token>\""
+1:token 1:token "password: \"<redacted token>\""
+- - =
+1:token 1:token "client_secret: \"<redacted token>\""
+1:token 1:token "client_secret: \"<redacted token>\""
+1:token 1:token "atoken=<redacted token>"
+- - =
+1:token 1:token "tokens token=<redacted token>"
+1:token 1:token "my.apikey = '<redacted token>"
+1:token 1:token "xapikey=`<redacted token>,ijk"
+1:token 1:token "xtoken=\"<redacted token>;ijk"
+- - =
+1:token 1:token "secret <redacted token>"
+- - =
+- - =
+- - =
+- - =
+- - =
+1:token 1:token "secret <redacted token>"
+1:token 1:token "password=<redacted token>:"
+1:token 1:token "password=<redacted token>?"
+1:token 1:token "password=<redacted token>)]}>."
+- - =
+1:token 1:token "password=<redacted token>"
+1:token 1:token "password=<redacted token>"
+1:token 1:token "token: \"<redacted token>\""
+1:token 1:token "token: '<redacted token>)'"
+1:token 1:token "token: <redacted token>"
+1:token 1:token "token: <redacted token>"
+1:token 1:token "token: <redacted token>;"
+- - =
+1:token 1:token "token: <redacted token> x"
+1:token 1:token "token: <redacted token>"
+- - =
+- - =
+1:token 1:token "token: <redacted token>"
+- - =
+1:token 1:token "PassWord=<redacted token>"
+- - =
+- - =
+1:token 1:token "The token is <redacted token>"
+- - =
+- - =
+1:token 1:token "The token is <redacted token>"
+1:token 1:token "The token is <redacted token>"
+- - =
+- - =
+1:phone 1:phone "<redacted phone>"
+1:phone 1:phone "<redacted phone>"
+1:phone 1:phone "<redacted phone>"
+1:phone 1:phone "<redacted phone> 56"
+1:phone 1:phone "<redacted phone>"
+1:phone 1:phone "<redacted phone> 67"
+1:phone 1:phone "<redacted phone> 678 9"
+- - =
+- - =
+1:internal-host - =
+1:internal-host 1:internal-host "<redacted internal-host>"
+1:internal-host 1:internal-host "<redacted internal-host>"
+1:internal-host 1:internal-host "<redacted internal-host>"
+1:email,1:internal-host 1:email,1:internal-host "ssh <redacted email>"
+1:internal-host 1:internal-host "//<redacted internal-host>"
+1:internal-host 1:internal-host "<redacted internal-host>:3000"
+1:internal-host - =
+- - =
+- - =
+1:internal-host - =
+1:internal-host - =
+1:home-path 1:home-path "cd ~."
+1:home-path 1:home-path "cd ~"
+1:home-path 1:home-path "cd ~, then"
+1:home-path 1:home-path "(~)"
+1:home-path 1:home-path "~\\x"
+- - =
+1:home-path 1:home-path "<redacted home-path>-x"
+- - =
+- - =
+- - =
+1:home-path 1:home-path "<redacted home-path>-x"
+1:home-path 1:home-path "a=~/x"
+1:home-path - =
+1:home-path 1:home-path "a|~/x"
+1:home-path 1:home-path "{~/x"
+1:home-path - =
+1:home-path - =
+1:home-path 1:home-path "xhttp://acme.io~/x"
+1:home-path 1:home-path "http:// ~/x"
+1:home-path 1:home-path "\\srv~/x"
+1:home-path 1:home-path "a/home/alice/x ~/x"
+1:home-path 1:home-path "a ~/x"
+1:email 1:email "https://<redacted email>:<redacted email>"
+1:email,1:token 1:email,1:token "https://<redacted token>@db.acme.io <redacted email>"
+1:email - =
+1:email 1:email "<redacted email>"
+1:email 1:email "<redacted email>"
+- - =
+1:ip-address,1:token 1:ip-address,1:token "redis://<redacted token>@[<redacted ip-address>]:1/"
+1:token,1:home-path 1:token "token=<redacted token>"
+1:email,1:home-path 1:email,1:home-path "<redacted home-path>/x"
+1:email,1:internal-host 1:email,1:internal-host "<redacted email>:1"
+1:ip-address,1:token 1:ip-address,1:token "password=<redacted token> and <redacted ip-address>"
+1:email,2:email,2:ip-address 1:email,2:email,2:ip-address "<redacted email>\n<redacted email> <redacted ip-address>"
+3:token 3:token "<redacted token>"
+3:token 3:token "aaaaaaaaaaaaaaa\n<redacted token>"
+3:token 3:token "<redacted token>"
+3:token 3:token "words here\n<redacted token>"
+2:token 2:token "two words\n<redacted token>"
+2:token 2:token "<redacted token>"
+3:token 3:token "<redacted token>"
+1:token 1:token "<redacted token>"
+1:token 1:token "x: <redacted token>"
+1:token 1:token "x: <redacted token>"
+1:token 1:token "x: <redacted token>"
+1:token 1:token "x:<redacted token>"
+1:token 1:token "<redacted token>"
+1:token 1:token "<redacted token>"
+1:token 1:token "ab\\<redacted token>"
+2:token 2:token "log 1.5 aaaaaaaaaaaaaaaa\n<redacted token>"
+2:token 2:token "log 1,5 aaaaaaaaaaaaaaaa\n<redacted token>"
+2:token 2:token "log 1:5 aaaaaaaaaaaaaaaa\n<redacted token>"
+2:token 2:token "log 1;5 aaaaaaaaaaaaaaaa\n<redacted token>"
+2:token 2:token "log  1  aaaaaaaaaaaaaaaa\n<redacted token>"
+2:token 2:token "log aaaaaaaaaaaaaaaa\n<redacted token>"
+2:token 2:token "<redacted token>"
+1:token 1:token "<redacted token> <redacted token>"
+1:token 1:token "<redacted token> <redacted token> b"
+1:token 1:token "x <redacted token>"
+1:token,3:token 1:token,3:token "<redacted token> b <redacted token>"
+1:token,3:token 1:token,3:token "-<redacted token>-"
+2:token 2:token "<redacted token>"
+- - =
+- - =
+- - =
+2:token 2:token "<redacted token>-"
+2:token 2:token "<redacted token>"
+- - =

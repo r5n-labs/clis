@@ -149,10 +149,14 @@ test "privacy: a step of a record is refused when a search in one of its texts g
     assert !refusal.message.contains("eyJ")
 }
 
-test "privacy: a clone without local entries keeps each byte of a text without a match" {
-    let text = "Ｆｕｌｌ width, e\u{301} and a\u{AD}b stay"
-    let patterns = privacy_patterns()
-    assert redact_committed(CommittedRedaction { patterns, index: .None }, text)? == text
+test "privacy: the redaction folds a text only where it hides something" {
+    let kept = "Ｆｕｌｌ width, e\u{301} and a\u{AD}b stay"
+    let cited = "$kept, see LOCAL:0123456789AB"
     let index = local_index(echo_patterns(), [LocalSource { id: CACHE_ENTRY.0, text: CACHE_ENTRY.1 }], [])?
-    assert redact_committed(CommittedRedaction { patterns: privacy_patterns(), index: .Some(index) }, text)? == text
+    let without = CommittedRedaction { patterns: privacy_patterns(), index: .None }
+    let with = CommittedRedaction { patterns: privacy_patterns(), index: .Some(index) }
+    assert redact_committed(without, kept)? == kept
+    assert redact_committed(with, kept)? == kept
+    assert redact_committed(without, cited)? == "$kept, see <local id>"
+    assert redact_committed(with, cited)? == "Full width, \u{E9} and ab stay, see <local id>"
 }
