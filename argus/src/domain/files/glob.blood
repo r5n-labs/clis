@@ -241,8 +241,7 @@ priv fn after_separator(nodes: [GlobNode], end: u64) -> u64 {
 }
 
 /// How a walk from one place ended. In a pattern without groups a star takes more only after `Fails`:
-/// once a later star or a separator was reached, only a `**` before them can, and after a later `**`
-/// nothing.
+/// once a later star was reached, only a `**` before it can, and after a later `**` nothing.
 @derive(Copy)
 priv enum GlobEnd {
     Fails,
@@ -304,11 +303,7 @@ priv fn walk_part(g: Glob, path: str, mut walk: GlobWalk, at: u64, p: u64) -> Gl
     let next = g.nodes[at].next
     let ended = p >= path.len()
     match g.nodes[at].part {
-        .Byte(b) => {
-            if ended || path.byte(p) != b { return .Fails }
-            let rest = go_on(g, path, mut walk, next, p + 1)
-            if b == SEPARATOR && rest is .Fails { .StarsSettled } else { rest }
-        },
+        .Byte(b) => if ended || path.byte(p) != b { .Fails } else { go_on(g, path, mut walk, next, p + 1) },
         .AnyChar => if ended || path.byte(p) == SEPARATOR { .Fails } else { go_on(g, path, mut walk, next, next_char(path, p)) },
         .Class(class) => if ended || !class_holds(class, path, p) { .Fails } else { go_on(g, path, mut walk, next, next_char(path, p)) },
         .Star => {
@@ -320,7 +315,6 @@ priv fn walk_part(g: Glob, path: str, mut walk: GlobWalk, at: u64, p: u64) -> Gl
             }
         },
         .Globstar { more, named, .. } => {
-            if !more && next == 0 { return .Matches }
             loop (q: u64 = p) {
                 if !named || q < path.len() {
                     let rest = go_on(g, path, mut walk, next, q)

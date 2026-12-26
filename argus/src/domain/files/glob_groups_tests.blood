@@ -17,7 +17,7 @@ priv fn group_samples() -> (Vec<str>, Vec<str>) {
     let paths: Vec<str> = [
         "", "a", "b", "c", "x", "aa", "ab", "ba", "abc", "adc", "ac", "aab", "a.ts", "b.ts", "x.ts", "ab.ts", ".ts", "a.test.ts", "a.d.ts", "b.tsx", "a/b", "a/a.ts", "a/x.ts", "a/b/x.ts", "a/x/b", "c/x.ts", "a/", "/b", "a//b",
         "src", "src/", "src/x", "src/a.ts", "src/a.test.ts", "src/a.d.ts", "src/x/y.ts", "src/z/y.ts", "src/x/y.test.ts", "src/x.ts", "src/a/b/x.ts", "test/a.ts", "test/a/b.ts", "x/a", "x/a/y", "_a/b.ts", "_a.ts", "src/xa",
-        "!a", "a!c", "@a", "a|b", "(a)", "()", "(", ")", "@(a", "!(a", "!(a)", "!(", "*(a", "b(a", "x(a|b", "@(b", "{b", "a}", "@(a,b", "a)", ")a", "|", "*", "a(", ")b", "[a", "b)", "bab", "cb", "ab/c/x", "a/c/x", "ab/b/x", "ab/b/c/x", "a/b/c", "@(a,c)", "b,c)", "ż", "🦊", "🦊🦊", "aż",
+        "!a", "a!c", "@a", "a|b", "(a)", "()", "(", ")", "@(a", "!(a", "!(a)", "!(", "*(a", "b(a", "x(a|b", "@(b", "{b", "a}", "@(a,b", "a)", ")a", "|", "*", "a(", ")b", "[a", "b)", "bab", "cb", "ab/c/x", "a/c/x", "ab/b/x", "ab/b/c/x", "a/b/c", "@(a,b,c)", "a,b},c,c)", "ż", "🦊", "🦊🦊", "aż",
     ]
     (patterns, paths)
 }
@@ -87,14 +87,18 @@ test "project: an extended group of a glob matches the paths that Bun.Glob match
     }
 }
 
-test "project: a glob looks at each place of a path once for each part of the pattern" {
-    let path = "${repeated("a", 200)}/${repeated("ab", 100)}b"
-    for pattern in ["*(*(*(a)|a)|a)c", "*(*(*(*(*(*(*(*(a)|b)|c)|d)|e)|f)|g)|h)c", "+(+(+(+(+(+(+(+(|a)|b)|)|d)|e)|)|g)|h)c", "+(!(+(!(+(!(+(!(a|b))|b))|a))|b))c", "!(!(!(!(*a)*)*)*)c", "+(+(a|aa)+(a|b)|a*)/c", "{a,{a,{a,a}*}*}*c", "**/@(*a*|*b*)*(a|b|*)c", "*a*a*a*a*a*a*c", "**/*a/**/*a/**/*c"] {
-        let g = glob_of(pattern)
-        let walk = glob_walk(g, path)
-        assert !(go_on(g, path, mut walk, g.start, 0) is .Matches)
-        assert walk.steps < 4 * g.nodes.len() * path.len()
-    }
+/// Checks that a walk over `path`, which `pattern` does not match, stays near one step for each part and place.
+priv fn assert_few_steps(pattern: str, path: str) {
+    let g = glob_of(pattern)
+    let walk = glob_walk(g, path)
+    assert !(go_on(g, path, mut walk, g.start, 0) is .Matches)
+    assert walk.steps < 4 * g.nodes.len() * path.len()
+}
+
+test "project: a glob looks at each place of a path a few times at most for each part of the pattern" {
+    let long = "${repeated("a", 200)}/${repeated("ab", 100)}b"
+    for pattern in ["*(*(*(a)|a)|a)c", "*(*(*(*(*(*(*(*(a)|b)|c)|d)|e)|f)|g)|h)c", "+(+(+(+(+(+(+(+(|a)|b)|)|d)|e)|)|g)|h)c", "+(!(+(!(+(!(+(!(a|b))|b))|a))|b))c", "!(!(!(!(*a)*)*)*)c", "+(+(a|aa)+(a|b)|a*)/c", "{a,{a,{a,a}*}*}*c", "**/@(*a*|*b*)*(a|b|*)c", "*a*a*a*a*a*a*c", "**/*a/**/*a/**/*c"] { assert_few_steps(pattern, long) }
+    for pattern in ["**/a/**/a/**/a/**/a/**/c", "**/*a/**/*a/**/*a/**/*c", "**/@(a|b)/**/!(b)/**/a/**/c"] { assert_few_steps(pattern, repeated("a/", 100)) }
 }
 
 /// The patterns that may differ are those of docs/changes-from-ts.md.
