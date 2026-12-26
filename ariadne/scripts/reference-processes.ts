@@ -7,6 +7,7 @@ type Outcome = { command: string; durationMs: number; exitCode: number | null; t
 const runner = () => loadSource("services/runner.ts");
 
 const OWNER = 99_999_999;
+const IDENTITY = /^\d+ (?:\d+ |.*\| )/;
 
 async function takenNow(path: string): Promise<string> {
   const { withLockNow } = await loadSource("services/record-lock.ts");
@@ -20,6 +21,28 @@ async function takenNow(path: string): Promise<string> {
 }
 
 const bytesOf = (hex: string) => new Uint8Array(Buffer.from(hex, "hex"));
+
+async function identities(): Promise<string> {
+  const [pids, groups] = input(0) as [number[], [number, number][]];
+  const { groupState, ownerAlive, processAlive, stableStartToken, startToken } =
+    await loadSource("services/process-identity.ts");
+  const { processSpace } = await loadSource("services/process-space.ts");
+  const lines = [`space ${processSpace()}`];
+  for (const pid of pids) {
+    const start = startToken(pid);
+    const owners = [start, "x", null].map((recorded) => ownerAlive({ pid, start: recorded }));
+    lines.push(`${pid} ${start} | ${stableStartToken(pid)} | ${processAlive(pid)} ${owners.join(" ")}`);
+  }
+  for (const [pid, pgid] of groups) {
+    const starts = { none: null, other: "x", own: startToken(pid) };
+    for (const recorded of ["own", "other", "none"] as const) {
+      lines.push(`${pid} ${pgid} ${recorded} ${groupState({ pgid, pid, start: starts[recorded] })}`);
+    }
+  }
+  return lines.join("\n");
+}
+
+const stateOf = (line: string): string => line.replace(IDENTITY, "");
 
 export const processQueries: Record<string, Query> = {
   commands: async () => {
@@ -39,25 +62,8 @@ export const processQueries: Record<string, Query> = {
       return JSON.stringify([new TextDecoder().decode(bytes), linesTail(bytes, count)]);
     });
   },
-  identities: async () => {
-    const [pids, groups] = input(0) as [number[], [number, number][]];
-    const { groupState, ownerAlive, processAlive, stableStartToken, startToken } =
-      await loadSource("services/process-identity.ts");
-    const { processSpace } = await loadSource("services/process-space.ts");
-    const lines = [`space ${processSpace()}`];
-    for (const pid of pids) {
-      const start = startToken(pid);
-      const owners = [start, "x", null].map((recorded) => ownerAlive({ pid, start: recorded }));
-      lines.push(`${pid} ${start} | ${stableStartToken(pid)} | ${processAlive(pid)} ${owners.join(" ")}`);
-    }
-    for (const [pid, pgid] of groups) {
-      const starts = { none: null, other: "x", own: startToken(pid) };
-      for (const recorded of ["own", "other", "none"] as const) {
-        lines.push(`${pid} ${pgid} ${recorded} ${groupState({ pgid, pid, start: starts[recorded] })}`);
-      }
-    }
-    return lines.join("\n");
-  },
+  identities,
+  "identity-states": async () => (await identities()).split("\n").slice(1).map(stateOf).join("\n"),
   "lock-failures": async () => {
     const lines: string[] = [];
     for (const place of input(0) as string[]) {

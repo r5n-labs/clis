@@ -38,6 +38,13 @@ priv fn identity_lines(pids: [i64], groups: [(i64, i64)]) -> Vec<str> needs { Pr
     lines
 }
 
+/// `line` without the numbers and times, which every run has others of.
+priv fn state_of(line: str) -> str {
+    let parts = line.split(" | ")
+    if parts.len() == 3 { return parts[2].clone() }
+    std.text.join(line.split(" ")[2..].to_vec(), " ")
+}
+
 test "child: processes and groups are told apart as in TypeScript" {
     provide { std.sys.Host, Groups.Live, Interrupts.Unheard } {
         let t = std.r#test.TempDir.with_prefix("ariadne-identity")?
@@ -48,20 +55,22 @@ test "child: processes and groups are told apart as in TypeScript" {
         let own = std.sys.Process.pid().to_i64()
         let pids: Vec<i64> = [own, led, 1, 99999999, 99999999999, 0]
         let groups: Vec<(i64, i64)> = [(own, own), (led, led), (led, 99999999), (99999999, 99999999), (99999999, 1), (99999999, 0)]
-        let r = Recording { path: "", reference: std.sys.Env.var("ARIADNE_REFERENCE") ?? "", entries: [] }
+        let r = recording("identity-states")?
         provide { std.sys.Env.Fixed(fixture_env(control, [])?) } {
             let lines = identity_lines(pids, groups)?
             assert lines[0].len() == 70 && !lines[1].contains("null") && lines[4] == "99999999 null | null | false false false false"
-            if is_live(r) {
-                let asked = js_list([js_list(pids.map({ pid => number_json(pid.to_f64()) })), js_list(groups.map({ g => js_list([number_json(g.0.to_f64()), number_json(g.1.to_f64())]) }))])
-                assert_same("identities", reference_text(r, control, "identities", [compact_json(asked)])?, std.text.join(lines, "\n"))
-            }
+            let asked = js_list([js_list(pids.map({ pid => number_json(pid.to_f64()) })), js_list(groups.map({ g => js_list([number_json(g.0.to_f64()), number_json(g.1.to_f64())]) }))])
+            let states: Vec<str> = []
+            for line in lines[1..] { states.push(state_of(line)) }
+            assert_same("states", answer(mut r, "states", control, "identity-states", [compact_json(asked)])?, std.text.join(states, "\n"))
+            if is_live(r) { assert_same("identities", reference_text(r, control, "identities", [compact_json(asked)])?, std.text.join(lines, "\n")) }
             provide { std.sys.Env.Fixed(fixture_env(control, [("TZ", "Asia/Tokyo"), ("LC_ALL", "pl_PL.UTF-8")])?) } {
                 assert stable_start_token(led)? == .Some(lines[2].split(" | ")[1].clone())
             }
         }
         signal_background(control, "led", std.sys.SIGKILL)?
         assert background_exit(control, "led")? == 137
+        close_recording(r)?
     }
 }
 
