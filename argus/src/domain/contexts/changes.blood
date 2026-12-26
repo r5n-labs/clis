@@ -1,0 +1,46 @@
+namespace argus
+
+/// The context of the changed file at the place `change`, which rests on both of its versions.
+priv fn change_context(request_bytes: u64, mut v: ProjectVersions, change: u64, q: ContextQuestion, expanded: bool) -> ReviewContext fails { clikit.Fault } {
+    let path = v.changes[change].path.clone()
+    let e = ContextEvidence { source: v.changes[change].source.clone() }
+    if context_mode(q, expanded) == "references" {
+        let gaps: Vec<Unresolved> = []
+        if std.mem.replace(mut v.baseline, .None) is .Some(baseline) {
+            let added = try add_version(mut e, mut gaps, "before", request_bytes, mut baseline, v.modules, path, q, expanded)
+            v.baseline = .Some(baseline)
+            added?
+        }
+        add_version(mut e, mut gaps, "after", request_bytes, mut v.current, v.modules, path, q, expanded)?
+        e.notes.push(CHANGES_NOTE.clone())
+        e.unresolved = .Some(gaps)
+    }
+    e.bytes = evidence_bytes(e)
+    let support = supporting_evidence(request_bytes, e, q.bytes)
+    finished_context(v.current, path, change_language(v, path), e, support, q)?
+}
+
+/// The language of the file at `path` as it is, or as it was before it was deleted.
+priv fn change_language(v: ProjectVersions, path: str) -> str {
+    if file_place(v.current.files, path) is .Some(at) { return v.current.files.files[at].language.clone() }
+    if v.baseline is .Some(baseline) {
+        if file_place(baseline.files, path) is .Some(at) { return baseline.files.files[at].language.clone() }
+    }
+    PLAIN_TEXT_LANGUAGE
+}
+
+/// Adds to `e` and `gaps` what the file at `path` rests on in the version `p`, `changeReferences` in
+/// ContextBuilder.ts.
+priv fn add_version(mut e: ContextEvidence, mut gaps: Vec<Unresolved>, version: str, request_bytes: u64, mut p: Project, modules: [TsModule], path: str, q: ContextQuestion, expanded: bool) fails { clikit.Fault } {
+    for note in p.notes { e.notes.push(note.clone()) }
+    let .Some(file) = file_place(p.files, path) else { return }
+    let root = p.files.files[file].targets.find_index { target => target.group == "files" || target.group == "resources" }
+    let .Some(target) = root else { return }
+    let inner = ContextQuestion { id: q.id.clone(), context: "references", files: [], missing: .None, bytes: q.reference_bytes, reference_bytes: q.reference_bytes }
+    let b = ContextBuilder { request_bytes }
+    let context = source_context(mut b, mut p, modules, TargetPlace { file, target }, inner, expanded)?
+    for entry in context.related { e.related.push(("$version:${entry.path}", "Dependency from the $version version:\n${entry.source}")) }
+    if context.unresolved is .Some(found) {
+        for gap in found { gaps.push(Unresolved { path: "$version:${gap.path}", expressions: gap.expressions.clone() }) }
+    }
+}

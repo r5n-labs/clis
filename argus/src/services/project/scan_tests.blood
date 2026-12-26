@@ -1,0 +1,73 @@
+namespace argus
+
+/// Writes the samples below `dir`, each with its whole history, and gives a case for each.
+priv fn sample_cases(dir: str) -> Vec<ContextCase> needs { std.sys.Fs, std.sys.Env, std.sys.Process, Child } fails { std.sys.IoError, std.Malformed, clikit.Fault } {
+    let cases: Vec<ContextCase> = []
+    for sample in context_samples()? {
+        let config = put_versions(std.path.join(dir, "${cases.len()}"), sample.config[1..sample.config.len() - 1], sample.base, sample.current)?
+        cases.push(ContextCase { title: sample.title.clone(), config, base: .Some("HEAD"), bytes: SAMPLE_REQUEST_BYTES })
+    }
+    cases
+}
+
+test "scan: the files, targets, notes and changes of the samples are those of TypeScript" {
+    provide { std.sys.Host, FileMode.Live, clikit.Sys.Live, NativeTrees.Live, TreeSitter } {
+        let t = std.r#test.TempDir.with_prefix("argus-scan")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let r = recording("scan-projects")?
+        let home = std.sys.Fs.resolve(t.path())?
+        provide { Child.Fixed(git_test_vars(home)) } {
+            let cases = sample_cases(home)?
+            let said = case_sections(cases, home) { c => try scan_lines(c) }
+            assert_same("samples", answer(mut r, "samples", home, "scans", [input_file(home, cases_json(cases))?])?, said)
+        }
+        close_recording(r)?
+    }
+}
+
+/// The project of `files`, committed as `base` holds them.
+priv fn scanned_versions(root: str, more: str, base: [(str, str)], current: [(str, str)], revision: Option<str>) -> ProjectVersions needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Random, FileMode, Child, clikit.Sys, NativeTrees } fails { clikit.Fault, std.sys.IoError } {
+    let config = put_versions(root, more, base, current)?
+    scan_project(load_config(.Some(config))?, revision)?
+}
+
+test "scan: a file that is the same in both versions is parsed once" {
+    provide { std.sys.Host, FileMode.Live, clikit.Sys.Live, NativeTrees.Live, TreeSitter } {
+        let t = std.r#test.TempDir.with_prefix("argus-scan")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let home = std.sys.Fs.resolve(t.path())?
+        provide { Child.Fixed(git_test_vars(home)) } {
+            let base: Vec<(str, str)> = [("changed.ts", "export function changed() { return 1; }\n"), ("data.tres", "[gd_resource format=3]\n[resource]\na = 1\n")]
+            for i in 0..6 { base.push(("stable$i.ts", "export function stable$i() { return $i; }\n")) }
+            let current = base.clone()
+            current[0].1 = "export function changed() { return 2; }\n"
+            let v = scanned_versions(home, "\"include\":[\"**/*.ts\",\"**/*.tres\"]", base, current, .Some("HEAD"))?
+            let .Some(baseline) = v.baseline else { assert false; return }
+            assert v.modules.len() == 8 && v.changes.len() == 1 && v.changes[0].path == "changed.ts"
+            for i in 0..baseline.modules.len() {
+                let same = baseline.files.files[i].path != "changed.ts"
+                assert (baseline.modules[i] == v.current.modules[i]) == (same || baseline.modules[i].is_none())
+            }
+            assert baseline.indexes.resources.sections.len() == v.current.indexes.resources.sections.len()
+        }
+    }
+}
+
+test "scan: a file with a NUL is refused, named by a question or included" {
+    provide { std.sys.Host, FileMode.Live, clikit.Sys.Live, NativeTrees.Live, TreeSitter } {
+        let t = std.r#test.TempDir.with_prefix("argus-scan")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let r = recording("scan-binary")?
+        let home = std.sys.Fs.resolve(t.path())?
+        provide { Child.Fixed(git_test_vars(home)) } {
+            let files: Vec<(str, str)> = [("a.ts", "export const a = 1;\n"), ("b.bin", "a\0b")]
+            let cases: Vec<ContextCase> = []
+            for (title, more) in [("included", "\"include\":[\"**\"]"), ("named", "\"include\":[\"*.ts\"],${sample_questions("*.bin")}"), ("neither", "\"include\":[\"*.ts\"]")] {
+                cases.push(ContextCase { title: title.clone(), config: put_versions(std.path.join(home, title), more, files, files)?, base: .None, bytes: SAMPLE_REQUEST_BYTES })
+            }
+            let said = case_sections(cases, home) { c => try scan_lines(c) }
+            assert_same("cases", answer(mut r, "cases", home, "scans", [input_file(home, cases_json(cases))?])?, said)
+        }
+        close_recording(r)?
+    }
+}

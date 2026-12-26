@@ -1,0 +1,145 @@
+namespace argus
+
+priv const THROWN_PROJECTS: u64 = 40
+priv const REQUEST_LIMITS: [u64; 5] = [13631488, 100000, 30000, 6000, 2100]
+
+/// Asserts that the contexts of `cases` are those of TypeScript. While recording, a project that
+/// differs is shown target by target and context by context.
+priv fn assert_contexts(mut r: Recording, title: str, home: str, cases: [ContextCase]) needs { std.sys.Fs, std.sys.Env, std.sys.Stdio, std.sys.Process, std.sys.Random, FileMode, clikit.Sys, NativeTrees } fails { clikit.Fault, std.sys.IoError } {
+    let vars = git_test_vars(home)
+    let said = provide { Child.Fixed(vars.clone()) } { case_sections(cases, home) { c => try context_lines(c) } }
+    let expected = answer(mut r, title, home, "contexts", [input_file(home, cases_json(cases))?])?
+    if is_live(r) && said != expected {
+        for c in cases {
+            let whole: Vec<ContextCase> = [ContextCase { title: c.title.clone(), config: c.config.clone(), base: c.base.clone(), bytes: c.bytes, detail: .Contexts, every: c.every }]
+            let mine = provide { Child.Fixed(vars.clone()) } { case_sections(whole, home) { one => try context_lines(one) } }
+            assert_same("$title: ${c.title}", reference_text(r, home, "contexts", [input_file(home, cases_json(whole))?])?, mine)
+        }
+    }
+    assert_same(title, expected, said)
+}
+
+test "contexts: every context of the samples is that of TypeScript" {
+    provide { std.sys.Host, FileMode.Live, clikit.Sys.Live, NativeTrees.Live, TreeSitter } {
+        let t = std.r#test.TempDir.with_prefix("argus-contexts")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let r = recording("context-projects")?
+        let home = std.sys.Fs.resolve(t.path())?
+        let cases = provide { Child.Fixed(git_test_vars(home)) } { sample_cases(home)? }
+        assert_contexts(mut r, "samples", home, cases)?
+        for bytes in REQUEST_LIMITS {
+            let limited: Vec<ContextCase> = []
+            for c in cases { limited.push(ContextCase { title: c.title.clone(), config: c.config.clone(), base: .None, bytes, detail: .Targets }) }
+            assert_contexts(mut r, "requests of $bytes bytes", home, limited)?
+        }
+        close_recording(r)?
+    }
+}
+
+/// Whether a file can be at `path` beside `files`: no path is a file and a directory.
+priv fn has_room(files: [(str, str)], path: str) -> bool {
+    for (other, _) in files {
+        if other == path || other.starts_with("$path/") || path.starts_with("$other/") { return false }
+    }
+    true
+}
+
+/// A project of sample files in two versions: the later one lost files, has files of another sample,
+/// and its scripts gained lines.
+priv fn thrown_versions(mut d: Dice, samples: [TsSample], resources: [ResourceProject], catalogues: [(str, str)]) -> (Vec<(str, str)>, Vec<(str, str)>) {
+    let base: Vec<(str, str)> = []
+    let current: Vec<(str, str)> = []
+    let first = roll(mut d, samples.len())
+    let second = roll(mut d, samples.len())
+    let several = resources[roll(mut d, resources.len())].sources.clone()
+    several.push(("texts/ui.pl.po", catalogues[roll(mut d, catalogues.len())].1.clone()))
+    for (path, text) in samples[first].files { several.push((path.clone(), text.clone())) }
+    for (path, text) in several {
+        if path.ends_with(".gd") || !has_room(base, path) { continue }
+        base.push((path.clone(), text.clone()))
+        match roll(mut d, 5) {
+            0 => {},
+            1 => current.push((path.clone(), "$text\nexport function added() { return before(); }\n")),
+            _ => current.push((path.clone(), text.clone())),
+        }
+    }
+    for (path, text) in samples[second].files {
+        if has_room(base, path) && has_room(current, path) {
+            current.push((path.clone(), text.clone()))
+            if roll(mut d, 2) == 0 { base.push((path.clone(), text.clone())) }
+        }
+    }
+    (base, current)
+}
+
+test "contexts: those of thrown projects and their changes are those of TypeScript" {
+    provide { std.sys.Host, FileMode.Live, clikit.Sys.Live, NativeTrees.Live, TreeSitter } {
+        let t = std.r#test.TempDir.with_prefix("argus-contexts")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let r = recording("context-random")?
+        let home = std.sys.Fs.resolve(t.path())?
+        let samples = ts_samples(ts_samples_path()?)?
+        let resources = thrown_resource_projects(THROWN_PROJECTS)
+        let catalogues = thrown_catalogues(THROWN_PROJECTS)
+        let d = Dice { state: 4212026 }
+        let cases: Vec<ContextCase> = []
+        for i in 0..THROWN_PROJECTS {
+            let (base, current) = thrown_versions(mut d, samples, resources, catalogues)
+            let pattern = ["", "", "**/*.ts", "*.tres", "{a,b}*"][roll(mut d, 5)]
+            let more = "\"include\":[\"**\"],\"exclude\":[\".argus/**\",\".git/**\",\"e.tscn\"],${sample_questions(pattern)}"
+            let config = provide { Child.Fixed(git_test_vars(home)) } { put_versions(std.path.join(home, "$i"), more, base, current)? }
+            let base: Option<str> = if roll(mut d, 4) == 0 { .None } else { .Some("HEAD") }
+            cases.push(ContextCase { title: "thrown $i", config, base, bytes: REQUEST_LIMITS[roll(mut d, REQUEST_LIMITS.len())], detail: .Whole })
+        }
+        assert_contexts(mut r, "thrown", home, cases)?
+        close_recording(r)?
+    }
+}
+
+test "contexts: while recording, the projects that ARGUS_CONTEXT_PROJECTS lists give the contexts of TypeScript" {
+    provide { std.sys.Host, FileMode.Live, clikit.Sys.Live, NativeTrees.Live, TreeSitter } {
+        let t = std.r#test.TempDir.with_prefix("argus-contexts")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let list: str = std.sys.Env.var("ARGUS_CONTEXT_PROJECTS") ?? ""
+        let r = Recording { path: "", reference: std.sys.Env.var("ARGUS_REFERENCE") ?? "", entries: [] }
+        if list.is_empty() || !is_live(r) { return }
+        for line in std.sys.Fs.read_text(list)?.trim_end().split("\n") {
+            let fields = line.split("\t")
+            let base: Option<str> = if fields[1].is_empty() { .None } else { .Some(fields[1].clone()) }
+            assert_contexts(mut r, line, std.sys.Fs.resolve(t.path())?, [ContextCase { title: line.clone(), config: fields[0].clone(), base, bytes: std.num.parse_u64(fields[2])?, detail: .Whole, every: std.num.parse_u64(fields[3])? }])?
+        }
+    }
+}
+
+/// A question for each of `modes`, as contexts in `v` need it.
+priv fn method_questions(modes: [str], v: ProjectVersions) -> Vec<ContextQuestion> {
+    let out: Vec<ContextQuestion> = []
+    for mode in modes { out.push(context_question(Question { id: "q${out.len()}", instructions: "Check it", criteria: sample_criteria(), context: mode.clone() }, v.current)) }
+    out
+}
+
+test "contexts: a target is looked at once for all questions with the same context, and again for the next one" {
+    provide { std.sys.Host, FileMode.Live, clikit.Sys.Live, NativeTrees.Live, TreeSitter } {
+        let t = std.r#test.TempDir.with_prefix("argus-contexts")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let home = std.sys.Fs.resolve(t.path())?
+        provide { Child.Fixed(git_test_vars(home)) } {
+            let files: Vec<(str, str)> = [("a.ts", "export function first() { return 1; }\nexport function second() { return first(); }\n"), ("b.ts", "export function third() { return 3; }\n")]
+            let v = scanned_versions(home, "\"include\":[\"**/*.ts\"]", files, files, .None)?
+            let b = ContextBuilder { request_bytes: SAMPLE_REQUEST_BYTES }
+            let targets = review_targets(v)
+            assert targets.len() == 5
+            for expanded in [false, true] {
+                let before = b.selected
+                for at in targets {
+                    for q in method_questions(["class", "class", "class"], v) { let _ = build_context(mut b, mut v, at, q, expanded)? }
+                }
+                assert b.selected - before == targets.len()
+            }
+            let before = b.selected
+            for q in method_questions(["class", "references", "class", "references"], v) { let _ = build_context(mut b, mut v, targets[0], q)? }
+            assert b.selected - before == 2
+            assert v.current.tests.len() == 2
+        }
+    }
+}

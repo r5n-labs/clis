@@ -1,0 +1,104 @@
+=== samples
+## modes
+["empty.ts","typescript","TypeScript","100644"]
+["log/audit.ts","typescript","TypeScript","100644"]
+["settings.ts","typescript","TypeScript","100644"]
+["shop/account.ts","typescript","TypeScript","100644"]
+["shop/price.ts","typescript","TypeScript","100644"]
+["shop/round.ts","typescript","TypeScript","100644"]
+["files:empty.ts","methods:log/audit.ts:function:audit.ts.audit","files:log/audit.ts","files:settings.ts","classes:shop/account.ts:class:account.ts.Account","methods:shop/account.ts:function:account.ts.Account.pay","methods:shop/account.ts:function:account.ts.Account.refuse","methods:shop/account.ts:function:account.ts.open","files:shop/account.ts","methods:shop/price.ts:function:price.ts.price","files:shop/price.ts","methods:shop/round.ts:function:round.ts.round","files:shop/round.ts"]
+[[],[]]
+## tests and their fixtures
+["counter.test.ts","typescript","TypeScript","100644"]
+["counter.ts","typescript","TypeScript","100644"]
+["methods:counter.test.ts:function:counter.test.ts.reset","methods:counter.test.ts:function:counter.test.ts.a counter.adds a step","tests:counter.test.ts:function:counter.test.ts.a counter.adds a step","methods:counter.test.ts:function:counter.test.ts.a counter.starts at zero","tests:counter.test.ts:function:counter.test.ts.a counter.starts at zero","methods:counter.test.ts:function:counter.test.ts.helper","files:counter.test.ts","classes:counter.ts:class:counter.ts.Counter","methods:counter.ts:function:counter.ts.Counter.add","files:counter.ts"]
+[[],[]]
+## callers
+["a/shared.ts","typescript","TypeScript","100644"]
+["b.ts","typescript","TypeScript","100644"]
+["c.ts","typescript","TypeScript","100644"]
+["d.ts","typescript","TypeScript","100644"]
+["methods:a/shared.ts:function:shared.ts.shared","methods:a/shared.ts:function:shared.ts.again","methods:a/shared.ts:function:shared.ts.lonely","methods:a/shared.ts:function:shared.ts.recursive","files:a/shared.ts","methods:b.ts:function:b.ts.caller0","methods:b.ts:function:b.ts.caller1","methods:b.ts:function:b.ts.caller2","methods:b.ts:function:b.ts.caller3","methods:b.ts:function:b.ts.caller4","files:b.ts","methods:c.ts:function:c.ts.large","files:c.ts","classes:d.ts:class:d.ts.Holder","methods:d.ts:function:d.ts.Holder.first","methods:d.ts:function:d.ts.Holder.second","methods:d.ts:function:d.ts.Holder.third","files:d.ts"]
+[[],[]]
+## an oversized class
+["helper.ts","typescript","TypeScript","100644"]
+["huge.ts","typescript","TypeScript","100644"]
+["methods:helper.ts:function:helper.ts.helper","classes:helper.ts:class:helper.ts.Other","files:helper.ts","classes:huge.ts:class:huge.ts.Huge","methods:huge.ts:function:huge.ts.Huge.step0","methods:huge.ts:function:huge.ts.Huge.step1","methods:huge.ts:function:huge.ts.Huge.step2","methods:huge.ts:function:huge.ts.Huge.step3","methods:huge.ts:function:huge.ts.Huge.step4","methods:huge.ts:function:huge.ts.Huge.step5","methods:huge.ts:function:huge.ts.Huge.step6","methods:huge.ts:function:huge.ts.Huge.step7","methods:huge.ts:function:huge.ts.Huge.step8","methods:huge.ts:function:huge.ts.Huge.enormous","methods:huge.ts:function:huge.ts.Huge.even","methods:huge.ts:function:huge.ts.Huge.same","classes:huge.ts:class:huge.ts.Small","methods:huge.ts:function:huge.ts.Small.one","classes:huge.ts:class:huge.ts.Outer","classes:huge.ts:class:huge.ts.Outer.Inner","methods:huge.ts:function:huge.ts.Outer.Inner.inner","files:huge.ts"]
+[[],[]]
+## files that questions name
+["docs/apple.md","text","Text","100644"]
+["docs/guide.md","text","Text","100644"]
+["docs/Zoo.md","text","Text","100644"]
+["other/skipped.ts","typescript","TypeScript","100644"]
+["src/a.ts","typescript","TypeScript","100644"]
+["src/b.ts","typescript","TypeScript","100644"]
+["src/notes.txt","text","Text","100644"]
+["types/outside.ts","typescript","TypeScript","100644"]
+["methods:src/a.ts:function:a.ts.a","files:src/a.ts","methods:src/b.ts:function:b.ts.b","files:src/b.ts"]
+[[],[]]
+## resources and catalogues
+["labels.ts","typescript","TypeScript","100644"]
+["read me.txt","text","Text","100644"]
+["text/ui.pl.po","gettext","GNU gettext catalogue","100644"]
+["ui/button.tscn","godot-resource","Godot project data","100644"]
+["ui/icon.tres","godot-resource","Godot project data","100644"]
+["ui/menu.tscn","godot-resource","Godot project data","100644"]
+["methods:labels.ts:function:labels.ts.label","files:labels.ts","translations:[\"text/ui.pl.po\",\"\",\"menu.start\"]","translations:[\"text/ui.pl.po\",\"button\",\"menu.ok\"]","resources:ui/button.tscn","resources:ui/icon.tres","resources:ui/menu.tscn"]
+[[],[]]
+## changes in both versions
+["added.ts","typescript","TypeScript","100644"]
+["base.tres","godot-resource","Godot project data","100644"]
+["broken.ts","typescript","TypeScript","100644"]
+["entry.ts","typescript","TypeScript","100644"]
+["icon.tres","godot-resource","Godot project data","100644"]
+["middle.ts","typescript","TypeScript","100644"]
+["notes.md","text","Text","100644"]
+["price.ts","typescript","TypeScript","100644"]
+["ui.pl.po","gettext","GNU gettext catalogue","100644"]
+["files:added.ts","resources:base.tres","methods:broken.ts:function:broken.ts.repaired","files:broken.ts","methods:entry.ts:function:entry.ts.entry","files:entry.ts","resources:icon.tres","methods:middle.ts:function:middle.ts.middle","files:middle.ts","methods:price.ts:function:price.ts.price","files:price.ts","translations:[\"ui.pl.po\",\"\",\"a\"]"]
+[[],[]]
+base
+["base.tres","godot-resource","Godot project data","100644"]
+["broken.ts","text","Text","100644"]
+["deleted.ts","typescript","TypeScript","100644"]
+["entry.ts","typescript","TypeScript","100644"]
+["icon.tres","godot-resource","Godot project data","100644"]
+["middle.ts","typescript","TypeScript","100644"]
+["notes.md","text","Text","100644"]
+["old.md","text","Text","100644"]
+["price.ts","typescript","TypeScript","100644"]
+["ui.pl.po","gettext","GNU gettext catalogue","100644"]
+["baseline 51d4efbe0d0c:broken.ts could not be parsed (TypeScript syntax not understood: broken.ts:1:8); it is supplied as plain text."]
+{"id":"changes:added.ts","group":"changes","path":"added.ts","owner":"added.ts","name":"added.ts","line":1,"endLine":4,"source":"{\"base\":\"51d4efbe0d0c2d3d0d313abb40e94f19789648bc\",\"diff\":\"diff --git b/added.ts b/added.ts\\nnew file mode 100644\\nindex 0000000..8c9c690\\n--- /dev/null\\n+++ b/added.ts\\n@@ -0,0 +1,3 @@\\n+import { entry } from \\\"./entry\\\";\\n+import { price } from \\\"./price\\\";\\n+export const added = entry() + price() + mystery();\\n\",\"before\":\"\",\"after\":\"import { entry } from \\\"./entry\\\";\\nimport { price } from \\\"./price\\\";\\nexport const added = entry() + price() + mystery();\\n\"}","comments":"","declarations":[],"references":["./entry","./price"],"calls":[]}
+{"id":"changes:broken.ts","group":"changes","path":"broken.ts","owner":"broken.ts","name":"broken.ts","line":1,"endLine":3,"source":"{\"base\":\"51d4efbe0d0c2d3d0d313abb40e94f19789648bc\",\"diff\":\"diff --git a/broken.ts b/broken.ts\\nindex ff58cad..8cb9d5f 100644\\n--- a/broken.ts\\n+++ b/broken.ts\\n@@ -1 +1,2 @@\\n-export function broken( { return 2;\\n+import { middle } from \\\"./middle\\\";\\n+export function repaired() { return middle(); }\\n\",\"before\":\"export function broken( { return 2;\\n\",\"after\":\"import { middle } from \\\"./middle\\\";\\nexport function repaired() { return middle(); }\\n\"}","comments":"","declarations":[],"references":["./middle"],"calls":[]}
+{"id":"changes:deleted.ts","group":"changes","path":"deleted.ts","owner":"deleted.ts","name":"deleted.ts","line":1,"endLine":1,"source":"{\"base\":\"51d4efbe0d0c2d3d0d313abb40e94f19789648bc\",\"diff\":\"diff --git a/deleted.ts a/deleted.ts\\ndeleted file mode 100644\\nindex 61f0c45..0000000\\n--- a/deleted.ts\\n+++ /dev/null\\n@@ -1,2 +0,0 @@\\n-import { middle } from \\\"./middle\\\";\\n-export const gone = middle();\\n\",\"before\":\"import { middle } from \\\"./middle\\\";\\nexport const gone = middle();\\n\",\"after\":\"\"}","comments":"","declarations":[],"references":[],"calls":[]}
+{"id":"changes:entry.ts","group":"changes","path":"entry.ts","owner":"entry.ts","name":"entry.ts","line":1,"endLine":3,"source":"{\"base\":\"51d4efbe0d0c2d3d0d313abb40e94f19789648bc\",\"diff\":\"diff --git a/entry.ts b/entry.ts\\nindex 16c7488..56ee981 100644\\n--- a/entry.ts\\n+++ b/entry.ts\\n@@ -1,2 +1,2 @@\\n import { middle } from \\\"./middle\\\";\\n-export function entry() { return middle(); }\\n+export function entry() { return middle() * 2; }\\n\",\"before\":\"import { middle } from \\\"./middle\\\";\\nexport function entry() { return middle(); }\\n\",\"after\":\"import { middle } from \\\"./middle\\\";\\nexport function entry() { return middle() * 2; }\\n\"}","comments":"","declarations":[],"references":["./middle"],"calls":[]}
+{"id":"changes:icon.tres","group":"changes","path":"icon.tres","owner":"icon.tres","name":"icon.tres","line":1,"endLine":7,"source":"{\"base\":\"51d4efbe0d0c2d3d0d313abb40e94f19789648bc\",\"diff\":\"diff --git a/icon.tres b/icon.tres\\nindex 26b2a39..7dc86cf 100644\\n--- a/icon.tres\\n+++ b/icon.tres\\n@@ -1,4 +1,6 @@\\n [gd_resource type=\\\"Resource\\\" format=3]\\n [ext_resource type=\\\"Resource\\\" path=\\\"res://base.tres\\\" id=\\\"1\\\"]\\n+[ext_resource type=\\\"Resource\\\" path=\\\"res://none.tres\\\" id=\\\"2\\\"]\\n [resource]\\n base = ExtResource(\\\"1\\\")\\n+none = ExtResource(\\\"2\\\")\\n\",\"before\":\"[gd_resource type=\\\"Resource\\\" format=3]\\n[ext_resource type=\\\"Resource\\\" path=\\\"res://base.tres\\\" id=\\\"1\\\"]\\n[resource]\\nbase = ExtResource(\\\"1\\\")\\n\",\"after\":\"[gd_resource type=\\\"Resource\\\" format=3]\\n[ext_resource type=\\\"Resource\\\" path=\\\"res://base.tres\\\" id=\\\"1\\\"]\\n[ext_resource type=\\\"Resource\\\" path=\\\"res://none.tres\\\" id=\\\"2\\\"]\\n[resource]\\nbase = ExtResource(\\\"1\\\")\\nnone = ExtResource(\\\"2\\\")\\n\"}","comments":"","declarations":[],"references":["res://base.tres","res://none.tres"],"calls":[]}
+{"id":"changes:notes.md","group":"changes","path":"notes.md","owner":"notes.md","name":"notes.md","line":1,"endLine":3,"source":"{\"base\":\"51d4efbe0d0c2d3d0d313abb40e94f19789648bc\",\"diff\":\"diff --git a/notes.md b/notes.md\\nindex 5626abf..814f4a4 100644\\n--- a/notes.md\\n+++ b/notes.md\\n@@ -1 +1,2 @@\\n one\\n+two\\n\",\"before\":\"one\\n\",\"after\":\"one\\ntwo\\n\"}","comments":"","declarations":[],"references":[],"calls":[]}
+{"id":"changes:old.md","group":"changes","path":"old.md","owner":"old.md","name":"old.md","line":1,"endLine":1,"source":"{\"base\":\"51d4efbe0d0c2d3d0d313abb40e94f19789648bc\",\"diff\":\"diff --git a/old.md a/old.md\\ndeleted file mode 100644\\nindex 286c5f5..0000000\\n--- a/old.md\\n+++ /dev/null\\n@@ -1 +0,0 @@\\n-gone\\n\",\"before\":\"gone\\n\",\"after\":\"\"}","comments":"","declarations":[],"references":[],"calls":[]}
+{"id":"changes:price.ts","group":"changes","path":"price.ts","owner":"price.ts","name":"price.ts","line":1,"endLine":2,"source":"{\"base\":\"51d4efbe0d0c2d3d0d313abb40e94f19789648bc\",\"diff\":\"diff --git a/price.ts b/price.ts\\nindex eef6b8f..65d5739 100644\\n--- a/price.ts\\n+++ b/price.ts\\n@@ -1 +1 @@\\n-export function price() { return 10; }\\n+export function price() { return 20; }\\n\",\"before\":\"export function price() { return 10; }\\n\",\"after\":\"export function price() { return 20; }\\n\"}","comments":"","declarations":[],"references":[],"calls":[]}
+{"id":"changes:ui.pl.po","group":"changes","path":"ui.pl.po","owner":"ui.pl.po","name":"ui.pl.po","line":1,"endLine":3,"source":"{\"base\":\"51d4efbe0d0c2d3d0d313abb40e94f19789648bc\",\"diff\":\"diff --git a/ui.pl.po b/ui.pl.po\\nindex 61cb31a..8943a7a 100644\\n--- a/ui.pl.po\\n+++ b/ui.pl.po\\n@@ -1,2 +1,2 @@\\n msgid \\\"a\\\"\\n-msgstr \\\"b\\\"\\n+msgstr \\\"c\\\"\\n\",\"before\":\"msgid \\\"a\\\"\\nmsgstr \\\"b\\\"\\n\",\"after\":\"msgid \\\"a\\\"\\nmsgstr \\\"c\\\"\\n\"}","comments":"","declarations":[],"references":[],"calls":[]}
+## a change of a file that is not understood
+["user.ts","typescript","TypeScript","100644"]
+["files:user.ts"]
+[[{"path":"bad.ts","reason":"TypeScript syntax not understood: bad.ts:1:1"},{"path":"good.ts","reason":"TypeScript syntax not understood: good.ts:1:19"}],[]]
+base
+["bad.ts","text","Text","100644"]
+["good.ts","typescript","TypeScript","100644"]
+["user.ts","typescript","TypeScript","100644"]
+["baseline dd42c17cad92:bad.ts could not be parsed (TypeScript syntax not understood: bad.ts:1:1); it is supplied as plain text."]
+{"id":"changes:user.ts","group":"changes","path":"user.ts","owner":"user.ts","name":"user.ts","line":1,"endLine":4,"source":"{\"base\":\"dd42c17cad92e86782a53af8354326585a2a0894\",\"diff\":\"diff --git a/user.ts b/user.ts\\nindex ba9ba7a..96b56e7 100644\\n--- a/user.ts\\n+++ b/user.ts\\n@@ -1,2 +1,3 @@\\n import { good } from \\\"./good\\\";\\n-export const user = good;\\n+import \\\"./bad\\\";\\n+export const user = good + 1;\\n\",\"before\":\"import { good } from \\\"./good\\\";\\nexport const user = good;\\n\",\"after\":\"import { good } from \\\"./good\\\";\\nimport \\\"./bad\\\";\\nexport const user = good + 1;\\n\"}","comments":"","declarations":[],"references":["./good"],"calls":[]}
+## no changes
+["a.ts","typescript","TypeScript","100644"]
+["files:a.ts"]
+[[],[]]
+## one id for two targets
+[]
+[[{"path":"a.pl.po","reason":"Unsupported or invalid gettext syntax: a.pl.po:4"}],[]]
+## one id for two targets
+["Exit","Ambiguous duplicate source target IDs",""]
+## one id beside what is only context
+["a.ts","typescript","TypeScript","100644"]
+["a.ts:function:a.ts.T.ts","typescript","TypeScript","100644"]
+["methods:a.ts:function:a.ts.T.ts:function:a.ts:function:a.ts.T.ts.same","tests:a.ts:function:a.ts.T.ts:function:a.ts:function:a.ts.T.ts.same","files:a.ts"]
+[[],[]]

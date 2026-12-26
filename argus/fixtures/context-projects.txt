@@ -1,0 +1,424 @@
+=== modes
+{"include": ["**/*.ts"]}
+--- shop/account.ts
+import { price, type Rate } from "./price";
+import { audit } from "../log/audit";
+import settings from "../settings";
+
+/** Keeps the balance of one person. Żółw 🦊 */
+export class Account {
+  /** Never below zero. */
+  private balance = 0;
+  static readonly limit = settings.limit;
+
+  // Pays, or says that it cannot.
+  pay(cost: number, rate: Rate): boolean {
+    // the price comes first
+    const total = price(cost, rate);
+    if (total > this.balance) return this.refuse("too \"dear\"");
+    this.balance -= total;
+    audit(total);
+    return true;
+  }
+
+  private refuse(reason: string): boolean {
+    audit(reason);
+    unknown.thing(reason);
+    return false;
+  }
+}
+
+export function open(): Account {
+  return new Account();
+}
+
+--- shop/price.ts
+import { round } from "./round";
+export type Rate = { percent: number };
+/** Adds the rate. */
+export function price(cost: number, rate: Rate): number {
+  return round(cost + (cost * rate.percent) / 100);
+}
+
+--- shop/round.ts
+export const STEP = 5;
+export function round(value: number): number {
+  return Math.round(value / STEP) * STEP;
+}
+
+--- log/audit.ts
+export function audit(what: unknown): void {
+  sink.write(String(what));
+}
+declare const sink: { write(text: string): void };
+
+--- settings.ts
+export default { limit: 10 };
+
+--- empty.ts
+
+=== tests and their fixtures
+{"include": ["**/*.ts"]}
+--- counter.ts
+export class Counter {
+  value = 0;
+  add(step: number): number {
+    return (this.value += step);
+  }
+}
+
+--- counter.test.ts
+import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { Counter } from "./counter";
+
+let counter: Counter;
+beforeEach(() => {
+  counter = new Counter();
+});
+afterEach(() => reset());
+function reset(): void {
+  counter = new Counter();
+}
+
+describe("a counter", () => {
+  test("adds a step", () => {
+    expect(counter.add(2)).toBe(2);
+  });
+  test("starts at zero", () => {
+    expect(counter.value).toBe(0);
+  });
+});
+function helper(): number {
+  return counter.add(1);
+}
+
+=== callers
+{"include": ["**/*.ts"]}
+--- a/shared.ts
+export function shared(value: number): number {
+  return value;
+}
+export function again(value: number): number {
+  return shared(shared(value));
+}
+export function lonely(): number {
+  return 1;
+}
+export function recursive(value: number): number {
+  return value ? recursive(value - 1) : 0;
+}
+
+--- b.ts
+import { shared } from "./a/shared";
+export function caller0(): number {
+  const prepared = 0 + 1;
+  return shared(prepared);
+}
+export function caller1(): number {
+  const prepared = 1 + 1;
+  return shared(prepared);
+}
+export function caller2(): number {
+  const prepared = 2 + 1;
+  return shared(prepared);
+}
+export function caller3(): number {
+  const prepared = 3 + 1;
+  return shared(prepared);
+}
+export function caller4(): number {
+  const prepared = 4 + 1;
+  return shared(prepared);
+}
+
+--- c.ts
+import { shared, lonely } from "./a/shared";
+export function large(): number {
+  const text = "⟨z×15000⟩";
+  return shared(text.length) + lonely();
+}
+
+--- d.ts
+import { lonely } from "./a/shared";
+export class Holder {
+  first(): number { const text = "⟨z×5000⟩"; return lonely(); }
+  second(): number { const text = "⟨z×10000⟩"; return lonely(); }
+  third(): number { return lonely(); }
+}
+
+=== an oversized class
+{"include": ["**/*.ts"]}
+--- huge.ts
+import { helper, Other } from "./helper";
+/** What the class is for: "quoted" and żółw. */
+export class Huge {
+  first = 1;
+  second = "⟨d×300⟩";
+  third = helper(3, Other.name);
+  static fourth: string[] = [];
+  step0(value: number): number {
+    // pad 
+    return helper(this.step1(value), Other.name);
+  }
+  step1(value: number): number {
+    // pad ppppppppppppppppppppppppppppppppppppp
+    return helper(this.step2(value), Other.name);
+  }
+  step2(value: number): number {
+    // pad ⟨p×74⟩
+    return helper(this.step3(value), Other.name);
+  }
+  step3(value: number): number {
+    // pad ⟨p×111⟩
+    return helper(this.step4(value), Other.name);
+  }
+  step4(value: number): number {
+    // pad ⟨p×148⟩
+    return helper(this.step5(value), Other.name);
+  }
+  step5(value: number): number {
+    // pad ⟨p×185⟩
+    return helper(this.step6(value), Other.name);
+  }
+  step6(value: number): number {
+    // pad pppppppppppppppppppppp
+    return helper(this.step7(value), Other.name);
+  }
+  step7(value: number): number {
+    // pad ppppppppppppppppppppppppppppppppppppppppppppppppppppppppppp
+    return helper(this.step8(value), Other.name);
+  }
+  step8(value: number): number {
+    // pad ⟨p×96⟩
+    return helper(this.step0(value), Other.name);
+  }
+  enormous(): string {
+    return "⟨e×6000⟩";
+  }
+  even(): number { return 1; }
+  same(): number { return 2; }
+}
+export class Small { one(): number { return 1; } }
+class Outer { static Inner = class { inner(): number { return 3; } }; }
+
+--- helper.ts
+export function helper(value: number, name: string): number {
+  return value + name.length;
+}
+export class Other { static name = "other"; }
+
+=== files that questions name
+{"include": ["src/**"], "questions": {"methods": [{"id": "whole", "type": "choice", "instructions": "Check it", "criteria": {"yes": "Fine", "insufficient_context": "Missing"}, "context": "file", "contextFiles": ["src/a.ts", "docs/*.md"]}, {"id": "several", "type": "choice", "instructions": "Check it", "criteria": {"yes": "Fine", "insufficient_context": "Missing"}, "context": "references", "contextFiles": ["docs/*.md", "src/b.ts", "docs/guide.md"]}, {"id": "own", "type": "choice", "instructions": "Check it", "criteria": {"yes": "Fine", "insufficient_context": "Missing"}, "context": "class", "contextFiles": ["src/a.ts"]}, {"id": "plain", "type": "choice", "instructions": "Check it", "criteria": {"yes": "Fine", "insufficient_context": "Missing"}, "context": "class"}, {"id": "missing", "type": "choice", "instructions": "Check it", "criteria": {"yes": "Fine", "insufficient_context": "Missing"}, "context": "target", "contextFiles": ["docs/*.md", "none/**", "never"]}, {"id": "typed", "type": "choice", "instructions": "Check it", "criteria": {"yes": "Fine", "insufficient_context": "Missing"}, "context": "class", "contextFiles": ["types/*.ts"]}], "files": [{"id": "around", "type": "choice", "instructions": "Check it", "criteria": {"yes": "Fine", "insufficient_context": "Missing"}, "context": "file", "contextFiles": ["**/*.ts"]}]}}
+--- src/a.ts
+import { b } from "./b";
+import { outside } from "../types/outside";
+export function a(): number {
+  return b() + outside();
+}
+
+--- src/b.ts
+export function b(): number { return 2; }
+
+--- types/outside.ts
+export function outside(): number { return inner(); }
+function inner(): number { return 4; }
+
+--- docs/guide.md
+# Guide
+
+Żółw.
+
+--- docs/Zoo.md
+Z
+
+--- docs/apple.md
+a
+
+--- other/skipped.ts
+export const never = 1;
+
+--- src/notes.txt
+text without targets
+
+=== resources and catalogues
+{"include": ["**/*.tscn", "**/*.tres", "**/*.po", "**/*.ts", "**/*.txt"]}
+--- ui/menu.tscn
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Texture2D" path="res://ui/icon.tres" id="1"]
+[ext_resource type="PackedScene" path="res://ui/button.tscn" id="2"]
+[ext_resource type="Texture2D" path="res://ui/missing.png" id="3"]
+
+[node name="Menu" type="Control"]
+texture = ExtResource("1")
+
+[node name="Button" parent="." instance=ExtResource("2")]
+text = "menu.start"
+
+--- ui/button.tscn
+[gd_scene format=3]
+
+[node name="Button" type="Button"]
+text = "menu.ok"
+
+--- ui/icon.tres
+[gd_resource type="Resource" format=3]
+
+[resource]
+title = "icon.title"
+
+--- text/ui.pl.po
+msgid ""
+msgstr "Language: pl\n"
+
+#. Shown first
+#: ui/menu.tscn:9
+msgid "menu.start"
+msgstr "Zacznij"
+
+msgctxt "button"
+msgid "menu.ok"
+msgstr "Dobrze"
+
+--- labels.ts
+export function label(): string {
+  return "menu.start";
+}
+
+--- read me.txt
+plain
+
+=== changes in both versions
+{"include": ["**/*.ts", "**/*.md", "**/*.tres", "**/*.po"], "exclude": ["skipped/**"]}
+--- middle.ts
+import { price } from "./price";
+export function middle(): number { return price() + lost.call(); }
+
+<<< price.ts
+export function price() { return 10; }
+
+>>> price.ts
+export function price() { return 20; }
+
+<<< entry.ts
+import { middle } from "./middle";
+export function entry() { return middle(); }
+
+>>> entry.ts
+import { middle } from "./middle";
+export function entry() { return middle() * 2; }
+
+<<< deleted.ts
+import { middle } from "./middle";
+export const gone = middle();
+
+>>> added.ts
+import { entry } from "./entry";
+import { price } from "./price";
+export const added = entry() + price() + mystery();
+
+<<< broken.ts
+export function broken( { return 2;
+
+>>> broken.ts
+import { middle } from "./middle";
+export function repaired() { return middle(); }
+
+--- still-broken-dependency.txt
+never read
+
+<<< notes.md
+one
+
+>>> notes.md
+one
+two
+
+<<< old.md
+gone
+
+<<< icon.tres
+[gd_resource type="Resource" format=3]
+[ext_resource type="Resource" path="res://base.tres" id="1"]
+[resource]
+base = ExtResource("1")
+
+>>> icon.tres
+[gd_resource type="Resource" format=3]
+[ext_resource type="Resource" path="res://base.tres" id="1"]
+[ext_resource type="Resource" path="res://none.tres" id="2"]
+[resource]
+base = ExtResource("1")
+none = ExtResource("2")
+
+--- base.tres
+[gd_resource type="Resource" format=3]
+[resource]
+name = "base"
+
+<<< ui.pl.po
+msgid "a"
+msgstr "b"
+
+>>> ui.pl.po
+msgid "a"
+msgstr "c"
+
+<<< skipped/x.ts
+const a = 1;
+
+>>> skipped/x.ts
+const a = 2;
+
+=== a change of a file that is not understood
+{"include": ["**/*.ts"]}
+<<< good.ts
+export const good = 1;
+
+>>> good.ts
+export const good = ;
+
+--- bad.ts
+export class {{{
+
+<<< user.ts
+import { good } from "./good";
+export const user = good;
+
+>>> user.ts
+import { good } from "./good";
+import "./bad";
+export const user = good + 1;
+
+=== no changes
+{"include": ["**/*.ts"]}
+--- a.ts
+export const a = 1;
+
+=== one id for two targets
+{"include": ["**/*.po"]}
+--- a.pl.po
+msgid "a"
+msgstr "b"
+
+msgid "a"
+msgstr "c"
+
+=== one id for two targets
+{"include":["**/*.ts"]}
+--- a.ts
+import { test } from "bun:test";
+test("T.ts:function:a.ts:function:a.ts.T.ts.same", () => {});
+
+--- a.ts:function:a.ts.T.ts
+export function same() { return 1; }
+
+=== one id beside what is only context
+{"include":["a.ts"],"questions":{"methods":[{"id":"m","type":"choice","instructions":"Check it","criteria":{"yes":"Fine","no":"Bad"},"context":"references","contextFiles":["a.ts*"]}]}}
+--- a.ts
+import { test } from "bun:test";
+test("T.ts:function:a.ts:function:a.ts.T.ts.same", () => {});
+
+--- a.ts:function:a.ts.T.ts
+export function same() { return 1; }
+
