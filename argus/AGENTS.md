@@ -29,14 +29,14 @@ Sources live under `src/`, in the folders of [docs/blood-layout.md](../docs/bloo
 | `domain/source/` | targets and parsed files (`domain/source-target.ts`), the evidence that languages and frameworks give (`analysis/contracts.ts`, `contexts/SupportingContext.ts`) |
 | `domain/syntax/` | the syntax engine: trees and their navigation, groups of nodes, positions and syntax failures (`syntax/`) |
 | `domain/files/` | glob patterns, what a configuration selects, the order of names, a file with its mode (`project-files.ts`) |
-| `domain/reports/` | the report on a review plan, its ids and documents (`reports/report-data.ts`, `report-index.ts`), which answers are candidates and their queues (`selection.ts`, `candidates.ts`, `queues.ts`), evidence that contexts share (`SharedEvidence.ts`), a report read from a snapshot (`schema.ts`), the handoff for agents (`ReviewCatalogue.ts`, `llm.ts`), the texts that `run` and `report create` print (`terminal.ts`, `snapshot-summary.ts`) |
+| `domain/reports/` | the report on a review plan, its ids and documents (`reports/report-data.ts`, `report-index.ts`), which answers are candidates and their queues (`selection.ts`, `candidates.ts`, `queues.ts`), evidence that contexts share (`SharedEvidence.ts`), a report read from a snapshot (`schema.ts`), the handoff for agents (`ReviewCatalogue.ts`, `llm.ts`), the texts that `run` and `report create` print (`terminal.ts`, `snapshot-summary.ts`), the page of the HTML viewer (`html.ts`) and its generated bundle |
 | `domain/verification/` | verdicts, submissions and the verdict template (`verification/schema.ts`, `submission.ts`, `template.ts`), the identity and the index of a snapshot (`snapshot-index.ts`) |
 | `domain/text.blood`, `domain/iso_time.blood`, `domain/invalid.blood` | JavaScript white space, ISO times, the failure of a value that breaks a rule |
 | `services/config/` | finding and loading the configuration (`config/loader.ts`), the editor (`ConfigEditor.ts`) |
 | `services/state/` | atomic state files, the evaluation cache, its journals, `run.lock` (all `EvaluationStore.ts`), run reports (`RunReports.ts`) |
 | `services/project/` | the walk of a project, reading and hashing one file (`project-files.ts`), the selected sources (`ProjectScanner.ts`) |
 | `services/git/` | git commands, the snapshot and the base commit's files (`git-snapshot.ts`), diffs (`change-diff.ts`), the change set (`ChangeContextBuilder.ts`) |
-| `services/reports/` | saving and reading review snapshots, resolving submissions (`ReviewSnapshotStore.ts`) |
+| `services/reports/` | saving and reading review snapshots, resolving submissions (`ReviewSnapshotStore.ts`), writing the HTML page (`commands/report/shared.ts`) |
 | `services/verification/` | the hashes a review snapshot keeps and the verdict templates (`ReviewSnapshotStore.ts`), saved verdicts (`VerificationStore.ts`) |
 | `services/fault.blood` | failures as `clikit.Fault` |
 | `platform/` | `child.blood`, the processes Argus starts; `file_mode.blood`, permission bits of an open file |
@@ -116,6 +116,15 @@ A review reads the project once, and everything later works on what was read. Th
 - `handoff_batches` gives the parts of a handoff and `handoff_part_text` writes one. The length of a bundle is the sum of its members, so a new member of `handoff_bundle` has to be counted there too; the tests compare the sum with the written length, and `HandoffBatches.measured` bounds the work.
 - `report_keys` knows the two orders of members that TypeScript has, for a report it made and for one it read.
 
+## HTML viewer
+
+`write_html_report` writes a page that shows a report in a browser with no file beside it. The React sources stay TypeScript in `viewer/`, the private workspace package `@r5n/argus-viewer`; their bundle is `src/domain/reports/viewer_assets.blood`, a generated Blood source, so building argus needs no Bun.
+
+- After any change below `viewer/src`, to `viewer/bundle.ts` or to the version of a bundled package, bundle again with the Bun release that CI pins: `<path of bun 1.4.5>/bun argus/viewer/bundle.ts`. Another release gives other bytes, so the script refuses it. Never edit the generated file.
+- `bun test argus/viewer` fails under every Bun release when the digest of the inputs or of the content does not fit, and with the pinned release it bundles again and compares the bytes, which CI does on macOS and Linux. Move `VIEWER_BUN_VERSION` in `viewer/viewer-source.ts` with `BUN_VERSION` in CI, and bundle again.
+- A page is text from foreign projects inside HTML. Report text goes through `inline_json` only, the policy allows the one script with the nonce of the page and no request, and `tests/page.test.ts` reads recorded pages with an HTML parser. Keep all three.
+- `packages/argus` keeps its own viewer until the switch, and `tests/until-switch.test.ts` fails when the two differ in more than their imports. The switch deletes that test.
+
 ## Recordings
 
 Expected documents, messages, hints and files come from the TypeScript Argus, never from a hand or from the Blood binary. A test opens a `recording(name)`, asks it a query of `scripts/reference.ts` for each step with `answer`, compares with `assert_same` and ends with `close_recording`.
@@ -127,7 +136,7 @@ Expected documents, messages, hints and files come from the TypeScript Argus, ne
 
 ## Tests
 
-- Name every test with its area prefix, because the ari checks select areas with `-k`: `config:` for configuration, validation, models and presets, `state:` for JSON spelling, fingerprints, answers, state files, the cache, the lock and run reports, `syntax:` for trees, positions and syntax failures, `project:` for globs, the walk and reading files, `git:` for snapshots, base files and changes, `verification:` for verdicts and captured files, `report:` for reports, candidates, shared evidence and the printed texts, `handoff:` for the parts that agents get, `snapshot:` for saved reviews, templates and imports.
+- Name every test with its area prefix, because the ari checks select areas with `-k`: `config:` for configuration, validation, models and presets, `state:` for JSON spelling, fingerprints, answers, state files, the cache, the lock and run reports, `syntax:` for trees, positions and syntax failures, `project:` for globs, the walk and reading files, `git:` for snapshots, base files and changes, `verification:` for verdicts and captured files, `report:` for reports, candidates, shared evidence and the printed texts, `handoff:` for the parts that agents get, `viewer:` for the HTML page, `snapshot:` for saved reviews, templates and imports.
 - A test that needs a repository runs git under `provide { Child.Fixed(git_test_vars(home)) }`: no settings of the machine, and a fixed author and time, so a commit has the same id in every run. `stand_in_git` puts a script in the place of git.
 - Test services in a `std.r#test.TempDir` under `std.sys.Host`. Never read the real home directory, network or user configuration.
 - To act between two steps of a protocol, or to make a write fail, wrap a std service in a test layer (`Meanwhile`, `Untouched`, `FullDisk`, `LateLink`) instead of adding a seam to the source.

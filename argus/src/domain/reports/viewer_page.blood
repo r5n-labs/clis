@@ -1,0 +1,56 @@
+namespace argus
+
+priv const VIEWER_HEAD: str = "<!doctype html>\n<html lang=\"en\">\n<head>\n  <meta charset=\"utf-8\">\n  <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n  <meta http-equiv=\"Content-Security-Policy\" content=\""
+priv const VIEWER_BODY: str = "</style>\n</head>\n<body>\n  <div id=\"root\"><p class=\"loading\">Opening your Argus report…</p></div>\n  <noscript>This report needs JavaScript to show its interactive results.</noscript>\n  <script id=\"argus-report-data\" type=\"application/json\">"
+
+/// What the page of a report is allowed to do: run the one script with `nonce`, and load nothing.
+priv fn viewer_policy(nonce: str) -> str {
+    "default-src 'none'; script-src 'nonce-$nonce'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'"
+}
+
+/// How `inlineJson` in reports/html.ts writes the character that starts at the byte `at`, and how
+/// many bytes it takes; empty for a character that stays as it is.
+priv fn inline_escape(text: str, at: u64) -> (str, u64) {
+    let b = text.byte(at)
+    if b == '<' { return ("\\u003c", 1) }
+    if b == '>' { return ("\\u003e", 1) }
+    if b == '&' { return ("\\u0026", 1) }
+    if b != 0xE2 { return ("", 1) }
+    let (c, width) = char_at(text, at)
+    if c == LINE_SEPARATOR { return ("\\u2028", width) }
+    if c == PARAGRAPH_SEPARATOR { return ("\\u2029", width) }
+    ("", width)
+}
+
+/// `piece`, a part of a JSON document, written so that HTML reads it as text: a report quotes foreign
+/// source, and `</script>` in it must not end the element that holds the report.
+priv fn inline_json(piece: str) -> str {
+    let out = ""
+    let from: u64 = 0
+    let at: u64 = 0
+    while at < piece.len() {
+        let (escape, width) = inline_escape(piece, at)
+        if !escape.is_empty() {
+            out.push(piece[from..at])
+            out.push(escape)
+            from = at + width
+        }
+        at += width
+    }
+    out.push(piece[from..])
+    out
+}
+
+/// The page that shows `r` in a browser without any other file, `htmlReport` in reports/html.ts,
+/// piece by piece. `nonce` has to be new for every page.
+priv fn emit_viewer_page(r: Report, nonce: str, script: str, style: str, emit: view str -> () fails E) fails E {
+    emit(VIEWER_HEAD)?
+    emit(viewer_policy(nonce))?
+    emit("\">\n  <title>Argus review</title>\n  <style>")?
+    emit(style.replace("</style", "<\\/style"))?
+    emit(VIEWER_BODY)?
+    emit_report(r, .Whole, { i => report_context_json(r.contexts[i].1) }) { piece => emit(inline_json(piece))? }?
+    emit("</script>\n  <script nonce=\"$nonce\">")?
+    emit(script.replace("</script", "<\\/script"))?
+    emit("</script>\n</body>\n</html>")?
+}

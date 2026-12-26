@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { input, inputFile, inputs, loadSource, outcome, plain, type Query, tree } from "./reference-kit";
+import { failure, input, inputFile, inputs, loadSource, outcome, plain, type Query, tree } from "./reference-kit";
 
 const HASH_LENGTH = 64;
 const VERDICTS_DIRECTORY = "verifications";
@@ -50,6 +50,11 @@ async function catalogued(report: Awaited<ReturnType<typeof reported>>, id = "",
   report.snapshotId = id;
   if (verdictFile) report.verdictFile = verdictFile;
   return new ReviewCatalogue(report, verified === "true");
+}
+
+async function withViewer(nonce: string, script: string, style: string, run: () => Promise<string>) {
+  crypto.randomUUID = () => nonce as ReturnType<typeof crypto.randomUUID>;
+  return Object.assign(globalThis, { ARGUS_REPORT_SCRIPT: script, ARGUS_REPORT_STYLE: style }) && run();
 }
 
 async function reads(): Promise<string[]> {
@@ -180,4 +185,30 @@ export const reportQueries: Record<string, Query> = {
     );
   },
   "shell-command": async () => (await loadSource("reports/shell.ts")).shellCommand(input(0)),
+  "viewer-page": async () => {
+    const { htmlReport } = await loadSource("reports/html.ts");
+    return withViewer(inputs[2] ?? "", inputs[3] ?? "", inputs[4] ?? "", async () => htmlReport(await judged()));
+  },
+  "viewer-files": async () => {
+    const { writeHtml } = await loadSource("commands/report/shared.ts");
+    const [, , nonce = "", script = "", style = "", state = ""] = inputs;
+    const nested = join(process.cwd(), state, "a/b/żółć page.html");
+    const destinations = [undefined, nested, nested, join(process.cwd(), state, "a"), join(nested, "c.html")];
+    return withViewer(nonce, readFileSync(script, "utf8"), readFileSync(style, "utf8"), async () => {
+      const report = await judged();
+      const written: string[] = [];
+      for (const path of destinations)
+        written.push(
+          await writeHtml(report, join(process.cwd(), state), path).then(
+            (made: string) => plain(JSON.stringify(made)),
+            failure,
+          ),
+        );
+      const text = tree(state);
+      const names = text.split("\n").filter((line) => line.startsWith("--- "));
+      const [bundled, styles] = [script, style].map((path) => readFileSync(path, "utf8"));
+      const left = text.replaceAll(`${bundled}`.replaceAll("</script", "<\\/script"), "").replaceAll(`${styles}`, "");
+      return [...written, ...names, hashed(left)].join("\n").replaceAll(`<dir>/${state}/`, "<dir>/pages/");
+    });
+  },
 };
