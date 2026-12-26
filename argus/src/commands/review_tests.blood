@@ -33,6 +33,9 @@ test "command: argus run and argus report refuse the arguments that TypeScript r
             ["report", "export", "--html", "--queue", "findings"], ["report", "export", "--html", "--queue", "nope"], ["report", "export", "--html", "--include-verified"], ["report", "export", "--html", "out.html", "--queue", ""], ["report", "export", "--html", "--no-include-verified", "--snapshot", ""], ["report", "export", "--include-verified", "--snapshot", " "],
             ["report", "verify"], ["report", "verify", "--config", "missing.json"], ["report", "verify", ""], ["report", "verify", "  "], ["report", "verify", "missing.json", "--config", "naming.json"], ["report", "verify", "broken.json", "--config", "naming.json"], ["report", "verify", "broken.json", "--config", "all.json"], ["report", "verify", "verdicts.json", "--config", "all.json"], ["report", "verify", "missing.json", "--config", "all.json", "--base", " "],
         ])
+        for taken in ["run --concurrency 1", "run --concurrency 32", "run --retries 0", "run --retries 10", "run --retries 11", "run --limit 0", "run --limit 9007199254740991", "run --limit 9007199254740992", "run --limit 1e2", "run --limit 0x10", "run --limit 5.0", "run --limit .5", "run --limit=-0", "run --follow-up-limit 0", "run --follow-up-limit 9007199254740991", "report list --page 1", "report list --page 9007199254740992", "report list --queue findings", "report export 1", "report export 9007199254740991", "report export 01", "report export --html --no-include-verified"] {
+            cases.push("$taken --config missing.json".split(" "))
+        }
         for words in cases { steps.append_cloned([runs(words), runs(with_more(words, ["--json"]))]) }
         steps.append_cloned([shows("reports"), shows("reviews"), shows("runs")])
         assert_course("command-review", steps, false)?
@@ -72,7 +75,7 @@ test "command: argus run and argus report say after their arguments that they ar
         }
         assert tree_text(root)? == before
         let asked = blood_course(root, [visits(["report", "verify", "verdicts.json", "--config", "all.json"], [[BASE_QUESTION, " HEAD ", clikit.ENTER]])], false)?
-let words = query_texts(["report", "verify", "verdicts.json", "--config", "all.json"])
+        let words = query_texts(["report", "verify", "verdicts.json", "--config", "all.json"])
         let answered = "? $BASE_QUESTION\n› HEAD\n=  HEAD"
         assert_same("asked", "$$ argus $words\nexit 1\n$answered\nargus report verify is not part of the Blood Argus yet\nUse the released Argus for reviews and reports", asked)
     }

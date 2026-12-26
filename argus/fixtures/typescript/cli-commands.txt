@@ -1161,6 +1161,90 @@ out:
 
 err:
 --json can only be provided once
+$ argus ["run","-=a_b"]
+exit 2
+err:
+Unknown option: -=
+Run "argus run --help" for usage.
+$ argus ["run","-=a_b","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown option: -=",
+    "hint": "Run \"argus run --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+Unknown option: -=
+Run "argus run --help" for usage.
+$ argus ["run","--dry_run"]
+exit 2
+err:
+Unknown option: --dry_run
+Did you mean "--dry-run"? Run "argus run --help" for usage.
+$ argus ["run","--dry_run","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown option: --dry_run",
+    "hint": "Did you mean \"--dry-run\"? Run \"argus run --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+Unknown option: --dry_run
+Did you mean "--dry-run"? Run "argus run --help" for usage.
+$ argus ["run","--dry_run","value"]
+exit 2
+err:
+Unknown option: --dry_run
+Did you mean "--dry-run"? Run "argus run --help" for usage.
+$ argus ["run","--dry_run","value","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown option: --dry_run",
+    "hint": "Did you mean \"--dry-run\"? Run \"argus run --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+Unknown option: --dry_run
+Did you mean "--dry-run"? Run "argus run --help" for usage.
+$ argus ["run","--a_b=c"]
+exit 2
+err:
+Unknown option: --a_b
+Run "argus run --help" for usage.
+$ argus ["run","--a_b=c","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown option: --a_b",
+    "hint": "Run \"argus run --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+Unknown option: --a_b
+Run "argus run --help" for usage.
 $ argus ["run","-j=true","--bogus"]
 exit 2
 out:

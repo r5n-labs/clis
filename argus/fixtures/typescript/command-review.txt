@@ -3054,6 +3054,474 @@ out:
 err:
 --base needs a value
 Use --base=<value>
+$ argus ["run","--concurrency","1","--config","missing.json"]
+exit 1
+err:
+Cannot read valid JSON from <dir>/missing.json
+caused by: <system>
+$ argus ["run","--concurrency","1","--config","missing.json","--json"]
+exit 1
+out:
+{
+  "error": {
+    "_tag": "Exit",
+    "message": "Cannot read valid JSON from <dir>/missing.json",
+    "exitCode": 1,
+    "causes": [
+      "<system>"
+    ]
+  }
+}
+
+err:
+Cannot read valid JSON from <dir>/missing.json
+caused by: <system>
+$ argus ["run","--concurrency","32","--config","missing.json"]
+exit 1
+err:
+Cannot read valid JSON from <dir>/missing.json
+caused by: <system>
+$ argus ["run","--concurrency","32","--config","missing.json","--json"]
+exit 1
+out:
+{
+  "error": {
+    "_tag": "Exit",
+    "message": "Cannot read valid JSON from <dir>/missing.json",
+    "exitCode": 1,
+    "causes": [
+      "<system>"
+    ]
+  }
+}
+
+err:
+Cannot read valid JSON from <dir>/missing.json
+caused by: <system>
+$ argus ["run","--retries","0","--config","missing.json"]
+exit 1
+err:
+Cannot read valid JSON from <dir>/missing.json
+caused by: <system>
+$ argus ["run","--retries","0","--config","missing.json","--json"]
+exit 1
+out:
+{
+  "error": {
+    "_tag": "Exit",
+    "message": "Cannot read valid JSON from <dir>/missing.json",
+    "exitCode": 1,
+    "causes": [
+      "<system>"
+    ]
+  }
+}
+
+err:
+Cannot read valid JSON from <dir>/missing.json
+caused by: <system>
+$ argus ["run","--retries","10","--config","missing.json"]
+exit 1
+err:
+Cannot read valid JSON from <dir>/missing.json
+caused by: <system>
+$ argus ["run","--retries","10","--config","missing.json","--json"]
+exit 1
+out:
+{
+  "error": {
+    "_tag": "Exit",
+    "message": "Cannot read valid JSON from <dir>/missing.json",
+    "exitCode": 1,
+    "causes": [
+      "<system>"
+    ]
+  }
+}
+
+err:
+Cannot read valid JSON from <dir>/missing.json
+caused by: <system>
+$ argus ["run","--retries","11","--config","missing.json"]
+exit 2
+err:
+--retries must be an integer between 0 and 10
+$ argus ["run","--retries","11","--config","missing.json","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "--retries must be an integer between 0 and 10",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+--retries must be an integer between 0 and 10
+$ argus ["run","--limit","0","--config","missing.json"]
+exit 1
+err:
+Cannot read valid JSON from <dir>/missing.json
+caused by: <system>
+$ argus ["run","--limit","0","--config","missing.json","--json"]
+exit 1
+out:
+{
+  "error": {
+    "_tag": "Exit",
+    "message": "Cannot read valid JSON from <dir>/missing.json",
+    "exitCode": 1,
+    "causes": [
+      "<system>"
+    ]
+  }
+}
+
+err:
+Cannot read valid JSON from <dir>/missing.json
+caused by: <system>
+$ argus ["run","--limit","9007199254740991","--config","missing.json"]
+exit 1
+err:
+Cannot read valid JSON from <dir>/missing.json
+caused by: <system>
+$ argus ["run","--limit","9007199254740991","--config","missing.json","--json"]
+exit 1
+out:
+{
+  "error": {
+    "_tag": "Exit",
+    "message": "Cannot read valid JSON from <dir>/missing.json",
+    "exitCode": 1,
+    "causes": [
+      "<system>"
+    ]
+  }
+}
+
+err:
+Cannot read valid JSON from <dir>/missing.json
+caused by: <system>
+$ argus ["run","--limit","9007199254740992","--config","missing.json"]
+exit 2
+err:
+--limit must be a non-negative integer
+$ argus ["run","--limit","9007199254740992","--config","missing.json","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "--limit must be a non-negative integer",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+--limit must be a non-negative integer
+$ argus ["run","--limit","1e2","--config","missing.json"]
+exit 1
+err:
+Cannot read valid JSON from <dir>/missing.json
+caused by: <system>
+$ argus ["run","--limit","1e2","--config","missing.json","--json"]
+exit 1
+out:
+{
+  "error": {
+    "_tag": "Exit",
+    "message": "Cannot read valid JSON from <dir>/missing.json",
+    "exitCode": 1,
+    "causes": [
+      "<system>"
+    ]
+  }
+}
+
+err:
+Cannot read valid JSON from <dir>/missing.json
+caused by: <system>
+$ argus ["run","--limit","0x10","--config","missing.json"]
+exit 1
+err:
+Cannot read valid JSON from <dir>/missing.json
+caused by: <system>
+$ argus ["run","--limit","0x10","--config","missing.json","--json"]
+exit 1
+out:
+{
+  "error": {
+    "_tag": "Exit",
+    "message": "Cannot read valid JSON from <dir>/missing.json",
+    "exitCode": 1,
+    "causes": [
+      "<system>"
+    ]
+  }
+}
+
+err:
+Cannot read valid JSON from <dir>/missing.json
+caused by: <system>
+$ argus ["run","--limit","5.0","--config","missing.json"]
+exit 1
+err:
+Cannot read valid JSON from <dir>/missing.json
+caused by: <system>
+$ argus ["run","--limit","5.0","--config","missing.json","--json"]
+exit 1
+out:
+{
+  "error": {
+    "_tag": "Exit",
+    "message": "Cannot read valid JSON from <dir>/missing.json",
+    "exitCode": 1,
+    "causes": [
+      "<system>"
+    ]
+  }
+}
+
+err:
+Cannot read valid JSON from <dir>/missing.json
+caused by: <system>
+$ argus ["run","--limit",".5","--config","missing.json"]
+exit 2
+err:
+--limit must be a non-negative integer
+$ argus ["run","--limit",".5","--config","missing.json","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "--limit must be a non-negative integer",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+--limit must be a non-negative integer
+$ argus ["run","--limit=-0","--config","missing.json"]
+exit 1
+err:
+Cannot read valid JSON from <dir>/missing.json
+caused by: <system>
+$ argus ["run","--limit=-0","--config","missing.json","--json"]
+exit 1
+out:
+{
+  "error": {
+    "_tag": "Exit",
+    "message": "Cannot read valid JSON from <dir>/missing.json",
+    "exitCode": 1,
+    "causes": [
+      "<system>"
+    ]
+  }
+}
+
+err:
+Cannot read valid JSON from <dir>/missing.json
+caused by: <system>
+$ argus ["run","--follow-up-limit","0","--config","missing.json"]
+exit 1
+err:
+Cannot read valid JSON from <dir>/missing.json
+caused by: <system>
+$ argus ["run","--follow-up-limit","0","--config","missing.json","--json"]
+exit 1
+out:
+{
+  "error": {
+    "_tag": "Exit",
+    "message": "Cannot read valid JSON from <dir>/missing.json",
+    "exitCode": 1,
+    "causes": [
+      "<system>"
+    ]
+  }
+}
+
+err:
+Cannot read valid JSON from <dir>/missing.json
+caused by: <system>
+$ argus ["run","--follow-up-limit","9007199254740991","--config","missing.json"]
+exit 1
+err:
+Cannot read valid JSON from <dir>/missing.json
+caused by: <system>
+$ argus ["run","--follow-up-limit","9007199254740991","--config","missing.json","--json"]
+exit 1
+out:
+{
+  "error": {
+    "_tag": "Exit",
+    "message": "Cannot read valid JSON from <dir>/missing.json",
+    "exitCode": 1,
+    "causes": [
+      "<system>"
+    ]
+  }
+}
+
+err:
+Cannot read valid JSON from <dir>/missing.json
+caused by: <system>
+$ argus ["report","list","--page","1","--config","missing.json"]
+exit 1
+err:
+Cannot read valid JSON from <dir>/missing.json
+caused by: <system>
+$ argus ["report","list","--page","1","--config","missing.json","--json"]
+exit 1
+out:
+{
+  "error": {
+    "_tag": "Exit",
+    "message": "Cannot read valid JSON from <dir>/missing.json",
+    "exitCode": 1,
+    "causes": [
+      "<system>"
+    ]
+  }
+}
+
+err:
+Cannot read valid JSON from <dir>/missing.json
+caused by: <system>
+$ argus ["report","list","--page","9007199254740992","--config","missing.json"]
+exit 2
+err:
+--page must be a positive integer
+$ argus ["report","list","--page","9007199254740992","--config","missing.json","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "--page must be a positive integer",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+--page must be a positive integer
+$ argus ["report","list","--queue","findings","--config","missing.json"]
+exit 1
+err:
+Cannot read valid JSON from <dir>/missing.json
+caused by: <system>
+$ argus ["report","list","--queue","findings","--config","missing.json","--json"]
+exit 1
+out:
+{
+  "error": {
+    "_tag": "Exit",
+    "message": "Cannot read valid JSON from <dir>/missing.json",
+    "exitCode": 1,
+    "causes": [
+      "<system>"
+    ]
+  }
+}
+
+err:
+Cannot read valid JSON from <dir>/missing.json
+caused by: <system>
+$ argus ["report","export","1","--config","missing.json"]
+exit 1
+err:
+Cannot read valid JSON from <dir>/missing.json
+caused by: <system>
+$ argus ["report","export","1","--config","missing.json","--json"]
+exit 1
+out:
+{
+  "error": {
+    "_tag": "Exit",
+    "message": "Cannot read valid JSON from <dir>/missing.json",
+    "exitCode": 1,
+    "causes": [
+      "<system>"
+    ]
+  }
+}
+
+err:
+Cannot read valid JSON from <dir>/missing.json
+caused by: <system>
+$ argus ["report","export","9007199254740991","--config","missing.json"]
+exit 1
+err:
+Cannot read valid JSON from <dir>/missing.json
+caused by: <system>
+$ argus ["report","export","9007199254740991","--config","missing.json","--json"]
+exit 1
+out:
+{
+  "error": {
+    "_tag": "Exit",
+    "message": "Cannot read valid JSON from <dir>/missing.json",
+    "exitCode": 1,
+    "causes": [
+      "<system>"
+    ]
+  }
+}
+
+err:
+Cannot read valid JSON from <dir>/missing.json
+caused by: <system>
+$ argus ["report","export","01","--config","missing.json"]
+exit 1
+err:
+Cannot read valid JSON from <dir>/missing.json
+caused by: <system>
+$ argus ["report","export","01","--config","missing.json","--json"]
+exit 1
+out:
+{
+  "error": {
+    "_tag": "Exit",
+    "message": "Cannot read valid JSON from <dir>/missing.json",
+    "exitCode": 1,
+    "causes": [
+      "<system>"
+    ]
+  }
+}
+
+err:
+Cannot read valid JSON from <dir>/missing.json
+caused by: <system>
+$ argus ["report","export","--html","--no-include-verified","--config","missing.json"]
+exit 1
+err:
+Cannot read valid JSON from <dir>/missing.json
+caused by: <system>
+$ argus ["report","export","--html","--no-include-verified","--config","missing.json","--json"]
+exit 1
+out:
+{
+  "error": {
+    "_tag": "Exit",
+    "message": "Cannot read valid JSON from <dir>/missing.json",
+    "exitCode": 1,
+    "causes": [
+      "<system>"
+    ]
+  }
+}
+
+err:
+Cannot read valid JSON from <dir>/missing.json
+caused by: <system>
 # reports
 nothing
 # reviews
