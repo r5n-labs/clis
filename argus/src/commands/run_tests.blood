@@ -59,6 +59,7 @@ test "command: argus run asks what is open, saves it and says so as TypeScript d
             asks("run --dry-run --only owner.ts --json", []),
             asks("run --only owner.ts --limit 1", []),
             asks("run --only *.gd --concurrency 1", []),
+            asks("run --limit 0", []), asks("run --limit 0 --json", []),
             asks("run --concurrency 32 --retries 0", []), asks("run", []), states(".argus"),
         ])
         let _ = assert_run_course(mut r, "limits and follow-ups", follow)?

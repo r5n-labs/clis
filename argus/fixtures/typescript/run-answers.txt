@@ -1026,7 +1026,7 @@ Report: <dir>/.argus/reports/<time>.json
 Review queue: argus report create --config <dir>/.argus/config.json
 err:
 Pruned 1 old run report (keepRunReports: 2)
-$ argus ["run","--concurrency","32","--retries","0"]
+$ argus ["run","--limit","0"]
 exit 0
 out:
 4 files · 4 targets · 4 checks
@@ -1040,6 +1040,234 @@ Saved 2/2 requests
 Pruned 1 old run report (keepRunReports: 2)
 asked POST http://127.0.0.1:4010/v1/review Bearer fixture-key application/json 1050b3c2760c7679
 asked POST http://127.0.0.1:4010/v1/review Bearer fixture-key application/json 54e176968d82fbb7
+$ argus ["run","--limit","0","--json"]
+exit 0
+out:
+{
+  "formatVersion": 2,
+  "snapshotId": null,
+  "verificationSummary": {
+    "confirmed": 0,
+    "deferred": 0,
+    "falsePositives": 0,
+    "uncertain": 0,
+    "total": 0,
+    "acceptanceRate": null
+  },
+  "root": "<dir>",
+  "model": "jev-1.13.0",
+  "generatedAt": "<time>",
+  "summary": {
+    "files": 4,
+    "targets": 4,
+    "questions": 4,
+    "checked": 4,
+    "pending": 0,
+    "blocked": 0,
+    "flagged": 0,
+    "requests": 0
+  },
+  "skipped": [],
+  "results": [
+    {
+      "reviewId": "<review>",
+      "definitionId": "<id>",
+      "verification": null,
+      "path": "counter.ts",
+      "line": 2,
+      "target": "counter.ts.value",
+      "group": "methods",
+      "question": "naming",
+      "inputHash": "<id>",
+      "questionHash": "<id>",
+      "contextId": "<id>",
+      "status": "checked",
+      "reason": null,
+      "flagged": false,
+      "concernProbability": 0,
+      "selectionReason": null,
+      "evaluation": {
+        "version": 1,
+        "inputHash": "<id>",
+        "questionHash": "<id>",
+        "targetId": "methods:counter.ts:function:counter.ts.value",
+        "questionId": "naming",
+        "answer": {
+          "type": "choice",
+          "choice": "fine",
+          "confidence": 1,
+          "probabilities": {
+            "fine": 1,
+            "wrong": 0,
+            "insufficient_context": 0
+          }
+        },
+        "model": "jev-1.13.0",
+        "evaluatedAt": "<time>",
+        "requestId": "<id>"
+      },
+      "initialEvaluation": null,
+      "contextReview": {
+        "expanded": false,
+        "note": null,
+        "notes": [],
+        "unresolvedCount": 0
+      }
+    },
+    {
+      "reviewId": "<review>",
+      "definitionId": "<id>",
+      "verification": null,
+      "path": "game/player.gd",
+      "line": 1,
+      "target": "player.walk",
+      "group": "methods",
+      "question": "naming",
+      "inputHash": "<id>",
+      "questionHash": "<id>",
+      "contextId": "<id>",
+      "status": "checked",
+      "reason": null,
+      "flagged": false,
+      "concernProbability": 0,
+      "selectionReason": null,
+      "evaluation": {
+        "version": 1,
+        "inputHash": "<id>",
+        "questionHash": "<id>",
+        "targetId": "methods:game/player.gd:player.walk",
+        "questionId": "naming",
+        "answer": {
+          "type": "choice",
+          "choice": "fine",
+          "confidence": 1,
+          "probabilities": {
+            "fine": 1,
+            "wrong": 0,
+            "insufficient_context": 0
+          }
+        },
+        "model": "jev-1.13.0",
+        "evaluatedAt": "<time>",
+        "requestId": "<id>"
+      },
+      "initialEvaluation": null,
+      "contextReview": {
+        "expanded": false,
+        "note": null,
+        "notes": [],
+        "unresolvedCount": 0
+      }
+    },
+    {
+      "reviewId": "<review>",
+      "definitionId": "<id>",
+      "verification": null,
+      "path": "other.ts",
+      "line": 1,
+      "target": "other.ts.other",
+      "group": "methods",
+      "question": "naming",
+      "inputHash": "<id>",
+      "questionHash": "<id>",
+      "contextId": "<id>",
+      "status": "checked",
+      "reason": null,
+      "flagged": false,
+      "concernProbability": 0,
+      "selectionReason": null,
+      "evaluation": {
+        "version": 1,
+        "inputHash": "<id>",
+        "questionHash": "<id>",
+        "targetId": "methods:other.ts:function:other.ts.other",
+        "questionId": "naming",
+        "answer": {
+          "type": "choice",
+          "choice": "fine",
+          "confidence": 1,
+          "probabilities": {
+            "fine": 1,
+            "wrong": 0,
+            "insufficient_context": 0
+          }
+        },
+        "model": "jev-1.13.0",
+        "evaluatedAt": "<time>",
+        "requestId": "<id>"
+      },
+      "initialEvaluation": null,
+      "contextReview": {
+        "expanded": false,
+        "note": null,
+        "notes": [],
+        "unresolvedCount": 0
+      }
+    },
+    {
+      "reviewId": "<review>",
+      "definitionId": "<id>",
+      "verification": null,
+      "path": "owner.ts",
+      "line": 2,
+      "target": "owner.ts.answer",
+      "group": "methods",
+      "question": "naming",
+      "inputHash": "<id>",
+      "questionHash": "<id>",
+      "contextId": "<id>",
+      "status": "checked",
+      "reason": null,
+      "flagged": false,
+      "concernProbability": 0,
+      "selectionReason": null,
+      "evaluation": {
+        "version": 1,
+        "inputHash": "<id>",
+        "questionHash": "<id>",
+        "targetId": "methods:owner.ts:function:owner.ts.answer",
+        "questionId": "naming",
+        "answer": {
+          "type": "choice",
+          "choice": "fine",
+          "confidence": 1,
+          "probabilities": {
+            "fine": 1,
+            "wrong": 0,
+            "insufficient_context": 0
+          }
+        },
+        "model": "jev-1.13.0",
+        "evaluatedAt": "<time>",
+        "requestId": "<id>"
+      },
+      "initialEvaluation": null,
+      "contextReview": {
+        "expanded": true,
+        "note": "Expanded review completed. No further expansion is scheduled.",
+        "notes": [
+          "Usage sample: 0 of 0 statically resolved callers. Complete caller bodies show argument preparation and result use; examples do not establish all callers or runtime dispatch."
+        ],
+        "unresolvedCount": 0
+      }
+    }
+  ],
+  "reportPath": "<dir>/.argus/reports/<time>.json",
+  "prunedReports": 1
+}
+
+err:
+Pruned 1 old run report (keepRunReports: 2)
+$ argus ["run","--concurrency","32","--retries","0"]
+exit 0
+out:
+4 files · 4 targets · 4 checks
+4 checked · 0 pending · 0 blocked · 0 requests needed · 0 flagged
+0 review candidates (unchanged settled verdicts excluded)
+Report: <dir>/.argus/reports/<time>.json
+Review queue: argus report create --config <dir>/.argus/config.json
+err:
+Pruned 1 old run report (keepRunReports: 2)
 $ argus ["run"]
 exit 0
 out:
