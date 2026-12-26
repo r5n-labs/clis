@@ -772,6 +772,10 @@ msgstr "Nigdzie"
 msgid "⟨k×20⟩"
 msgstr "⟨d×16000⟩"
 
+--- ui.de.po
+msgid "nowhere"
+msgstr "⟨w×5000⟩"
+
 --- effects.tres
 [gd_resource format=3]
 [ext_resource type="Script" path="res://effect.gd" id="1"]
@@ -900,6 +904,10 @@ msgstr "Title"
 
 === a project file that is a source too
 {"include":["**"],"exclude":[".argus/**",".git/**"]}
+--- another/project.godot
+[autoload]
+App="*res://a.gd"
+
 --- project.godot
 config_version=5
 [autoload]
