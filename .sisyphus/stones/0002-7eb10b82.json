@@ -1,0 +1,37 @@
+{
+  "commits": [
+    {
+      "body": "The guide moved up one directory with #245, so its links to the release\nworkflows had one \"..\" too many, and the heading \"Pull request flow\" had\nbeen part of the paragraph before it.",
+      "hash": "0ba1bc8",
+      "message": "mend two workflow links and a swallowed heading (#246)",
+      "packages": [
+        "@r5n/sisyphus"
+      ],
+      "scope": "sisyphus",
+      "subject": "docs(sisyphus): mend two workflow links and a swallowed heading (#246)",
+      "type": "docs"
+    },
+    {
+      "body": "The launcher package of hydra ships dist/cli.js for services that hydra 2\ninstalled.",
+      "hash": "0ba1bc8",
+      "message": "let a launcher package ship a file below its own directory (#246)",
+      "packages": [
+        "@r5n/tools"
+      ],
+      "scope": "tools",
+      "subject": "build(tools): let a launcher package ship a file below its own directory (#246)",
+      "type": "build"
+    }
+  ],
+  "dependency": [
+    "@r5n/argus",
+    "@r5n/ariadne",
+    "@r5n/cli-core"
+  ],
+  "id": "0002-7eb10b82",
+  "message": "Smaller changes that came with the Blood hydra",
+  "patch": [
+    "@r5n/sisyphus",
+    "@r5n/tools"
+  ]
+}
