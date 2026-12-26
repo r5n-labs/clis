@@ -13,6 +13,7 @@ test "cli: argus -i leads through the commands, runs what a person picks and com
                 chooses(FIRST_LEVEL, 2), chooses(MORE_LEVEL, 0), chooses(MORE_LEVEL, 0), chooses(MORE_LEVEL, 1), chooses("config:", 3), chooses("config:", -1), chooses("config:", -1), ["Add presets", clikit.ESCAPE],
                 chooses("config:", -1), chooses(MAIN_MENU, -1), chooses("config:", -1), chooses(MORE_LEVEL, 1), chooses(FIRST_LEVEL, 1),
             ]), shows(".argus/config.json"),
+            visits(["config", "--json"], []), visits(["init"], []), visits(["init", "--json", "--preset", "nope"], []), visits(["config", "set", "maxQuestions"], []), visits(["config", "set", "maxQuestions", "7"], []), visits(["config", "preset", "naming"], []), visits(["help", "init"], []), visits(["--version"], []),
         ]
         assert_course("cli-menu", steps, false)?
     }

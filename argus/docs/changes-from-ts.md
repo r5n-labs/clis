@@ -8,6 +8,18 @@ The Blood Argus in `argus/` replaces `packages/argus` once it ships. It keeps th
 | --- | --- |
 | Version 0.8.0, one native executable per platform instead of a Bun bundle | No Bun requirement; the next minor of the 0.7 line marks the breaking runtime change of a 0.x package. |
 
+## Command line
+
+| Change | Reason |
+| --- | --- |
+| Text is plain: no colours and no frame characters. A failure begins with `error:`, its advice with `hint:`. The words are the same, and so are the streams they go to. | The text reads the same in a log, in a pipe and at a terminal, and one writer serves every Blood CLI. `--json` was and is the form for scripts. |
+| Questions and the menu of `argus -i` are drawn on stderr by `clikit`: the question, its choices with a pointer, one line of keys, and one line that records the answer. The questions, choices, their order and first answers are those of the TypeScript Argus. A question needs stderr to be a terminal as well as stdin and stdout. | Stdout stays the result of the command, and nobody would see a question on a redirected stderr. |
+| An answer that is refused is asked for again below the complaint, with the refused text to correct. The complaint about an empty choice of presets is `Select at least one preset`. | TypeScript drew the complaint into the frame of the question. |
+| Presets that a person picks, and answers that they flag anew, are taken in the order of the list. | TypeScript wrote them to the file in the order in which the person ticked them, which no question shows. The same choice now gives the same file. |
+| A cause that the system or the JSON parser gave, after `caused by:` and in `causes`, is in the words of Blood, such as `<path>: No such file or directory`. | The texts of Node and of its parser belong to a runtime that is gone. The messages, hints, tags and exit codes are unchanged. |
+| `argus -- --help` fails with `Unknown command: --help`. | What follows `--` is no option. TypeScript meant the same, but Bun took the first `--` away before Argus saw it. |
+| Not finished yet: `argus run` and `argus report` check their arguments and then fail with `argus <command> is not part of the Blood Argus yet`. | The planner comes with a later slice, which removes this row. |
+
 ## Configuration
 
 | Change | Reason |

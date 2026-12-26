@@ -2,6 +2,8 @@ namespace argus
 
 priv const ARROW_UP: str = "\u{1b}[A"
 priv const ERASE: str = "\u{7f}"
+/// Ctrl-C.
+priv const INTERRUPT: str = "\u{3}"
 priv const MAIN_MENU: str = "Argus configuration"
 
 /// The answer to the question `message`: pointer moves, or a text in place of `erased` characters.
@@ -24,7 +26,7 @@ priv fn types_in(message: str, erased: u64, text: str) -> Vec<str> {
 test "command: the menu of argus config asks what TypeScript asks and leaves the same file" {
     provide { std.sys.Host, Child.Live, FileMode.Live } {
         let steps = [
-            runs(["init"]), visits(["config"], [[MAIN_MENU, clikit.ESCAPE]]), visits(["config"], [chooses(MAIN_MENU, -1)]), visits(["config"], [chooses(MAIN_MENU, 0), chooses(MAIN_MENU, -1)]), shows(".argus/config.json"),
+            runs(["init"]), visits(["config"], [[MAIN_MENU, clikit.ESCAPE]]), visits(["config"], [[MAIN_MENU, INTERRUPT]]), visits(["config"], [chooses(MAIN_MENU, 5), ["Setting", INTERRUPT]]), visits(["config"], [chooses(MAIN_MENU, -1)]), visits(["config"], [chooses(MAIN_MENU, 0), chooses(MAIN_MENU, -1)]), shows(".argus/config.json"),
             visits(["config"], [chooses(MAIN_MENU, 1), ["Add presets", clikit.DOWN, " ", clikit.ENTER], chooses(MAIN_MENU, -2), chooses("Setting", -4), types_in("maxQuestions", 2, "16"), chooses(MAIN_MENU, -1)]), shows(".argus/config.json"),
             visits(["config"], [chooses(MAIN_MENU, 1), ["Add presets", clikit.ENTER, " ", clikit.ENTER], chooses(MAIN_MENU, 1), ["Add presets", clikit.ESCAPE]]), shows(".argus/config.json"),
             visits(["config"], [chooses(MAIN_MENU, 4), chooses("Question group", 2), chooses(MAIN_MENU, 3), chooses("Question group", 6), chooses(MAIN_MENU, -1)]),
@@ -114,5 +116,17 @@ test "command: every field of a question can be edited as in TypeScript" {
         ]
         for moves in edits { steps.append_cloned(edits_custom(moves)) }
         assert_course("command-questions-fields", steps, false)?
+    }
+}
+
+test "command: flags that a person ticks anew follow in the order of the answer choices" {
+    provide { std.sys.Host, Child.Live, FileMode.Live } {
+        let t = std.r#test.TempDir.with_prefix("argus-flags")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let root = std.sys.Fs.resolve(t.path())?
+        let steps: Vec<ShellStep> = [runs(["init"]), puts("custom.json", CUSTOM.replace("[\"keep\",\"drop\"]", "[\"drop\"]")), runs(["config", "question", "methods", "--file", "custom.json"])]
+        steps.append_cloned(edits_custom([chooses(CUSTOM_MENU, 7), ["Flagged answers", ARROW_UP, " ", clikit.DOWN, " ", clikit.ENTER]]))
+        let said = blood_course(root, steps, false)?
+        assert said.contains("\"flag\": [\n          \"drop\",\n          \"keep\",\n          \"okay\"\n        ]")
     }
 }

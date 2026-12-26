@@ -26,6 +26,38 @@ Edit question
 Remove question
 Edit settings
 Done
+= cancelled
+$ argus ["config"]
+exit 0
+? Argus configuration
+› Show configuration
+Add presets
+Add question
+Edit question
+Remove question
+Edit settings
+Done
+= Edit settings
+? Setting
+› root
+model
+include
+exclude
+maxQuestions
+maxRequestBytes
+keepRunReports
+keepRequestPayloads
+= cancelled
+$ argus ["config"]
+exit 0
+? Argus configuration
+› Show configuration
+Add presets
+Add question
+Edit question
+Remove question
+Edit settings
+Done
 = Done
 $ argus ["config"]
 exit 0

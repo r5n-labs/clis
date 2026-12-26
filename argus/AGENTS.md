@@ -22,7 +22,8 @@ Sources live under `src/`, in the folders of [docs/blood-layout.md](../docs/bloo
 
 | Path | Holds |
 |------|-------|
-| `main.blood`, `cli/` | the entry point, the version and the command line |
+| `main.blood`, `cli/` | the entry point, the version and the command line: `cli/commands.blood` is the table of every command, option and removed path |
+| `commands/` | what the commands do (`commands/`): `init.blood`, `config/` with its menu and questions, `review.blood` with the arguments of `run` and `report`, `unfinished.blood` |
 | `domain/json/` | JSON as JavaScript has it: number and string spelling, member order, key comparison, compact and pretty text, building and reading members |
 | `domain/config/` | the configuration (`config/types.ts`), questions, validation in the TypeScript order (`config/validation.ts`), review models (`providers/models.ts`), presets and the bundled questions with their upgrades and review queues (`presets/`); `preset_texts.blood` is generated from `packages/argus/src/presets/*.json` |
 | `domain/review/` | answers and evaluations (`schemas.ts`, `domain/evaluation.ts`), fingerprints (`storage/fingerprints.ts`), the types of a review plan (`domain/review-plan.ts`) |
@@ -52,6 +53,14 @@ Sources live under `src/`, in the folders of [docs/blood-layout.md](../docs/bloo
 Rules live in `domain/`, which reads at most; files, locks and processes live in `services/` and `platform/`.
 
 `testing/lock_racer.blood` is the only file with a namespace of its own, `argus.lock_racer`: Blood builds a second program only from a `pub fn main` in another namespace. It calls `argus.race_lock` and nothing else, and no package ships it.
+
+## Command line
+
+- `cli/commands.blood` holds every text that help shows. Help, the menu of `argus -i`, `--help --json` and the parser all read that table, so a new option needs one line there and nothing else.
+- `run_command_line` in `cli/exec.blood` finds and parses a command, and `dispatch` calls its function, which gets a `Call` and returns a `clikit.Outcome` or fails. Text and document are written in one place, `write_result`, and failures in `report_failure`.
+- `argus run` and `argus report` check their arguments in `commands/review.blood` and then fail with `unfinished(call)`. Whoever ports one replaces that line, and the last one deletes `unfinished.blood` and its test in `commands/review_tests.blood`.
+- Questions go through `clikit` and are drawn on stderr. `ask_checked` asks again with the refused answer in place. A cancelled question is a `quiet` failure that ends the command with exit 0; the menu of `argus config` must pass it on.
+- A course in `testing/shell_tests.blood` runs the same steps with both programs and compares exit code, streams and files; at a terminal, `visits`, also each question with its choices. After a difference both texts lie whole in `.build/differing/`.
 
 ## State
 
@@ -149,11 +158,11 @@ Expected documents, messages, hints and files come from the TypeScript Argus, ne
 - `scripts/test.sh` reads the answers from `fixtures/typescript/<name>.txt`, so the tests need neither Bun nor `packages/argus`.
 - `scripts/record.sh <checkout>` lets the TypeScript code in `<checkout>` answer, asserts that Blood agrees, and then writes the answers. Read the diff of the fixtures before you commit it.
 - A query runs with a temporary directory as its working directory and home, and with no other variables than `HOME`, `PATH`, `TMPDIR` and two that keep git from settings and repositories outside that directory; `scripts/reference-network.ts` makes every `fetch` fail. Never add a query that calls a model. `model-proxies` alone starts a second Bun that may `fetch`, from addresses of this machine only.
-- `scripts/reference-config.ts`, `scripts/reference-state.ts`, `scripts/reference-syntax.ts`, `scripts/reference-typescript.ts`, `scripts/reference-project.ts`, `scripts/reference-models.ts` and `scripts/reference-reports.ts` hold the queries by area; `scripts/reference-kit.ts` holds what they share.
+- `scripts/reference-cli.ts` (with `reference-terminal.ts`, which reads a screen), `scripts/reference-config.ts`, `scripts/reference-state.ts`, `scripts/reference-syntax.ts`, `scripts/reference-typescript.ts`, `scripts/reference-project.ts`, `scripts/reference-models.ts` and `scripts/reference-reports.ts` hold the queries by area; `scripts/reference-kit.ts` holds what they share.
 
 ## Tests
 
-- Name every test with its area prefix, because the ari checks select areas with `-k`: `config:` for configuration, validation, models and presets, `state:` for JSON spelling, fingerprints, answers, state files, the cache, the lock and run reports, `syntax:` for trees, positions and syntax failures, `typescript:` for what a TypeScript file holds, `ts-references:` for what its names mean in a project, `literals:` for the methods that write a literal, `project:` for globs, the walk and reading files, `git:` for snapshots, base files and changes, `verification:` for verdicts and captured files, `models:` for the calls to decision models, `report:` for reports, candidates, shared evidence and the printed texts, `handoff:` for the parts that agents get, `snapshot:` for saved reviews, templates and imports.
+- Name every test with its area prefix, because the ari checks select areas with `-k`: `cli:` for help, words, the menu and what the program refuses before a command runs, `command:` for what the commands do, `config:` for configuration, validation, models and presets, `state:` for JSON spelling, fingerprints, answers, state files, the cache, the lock and run reports, `syntax:` for trees, positions and syntax failures, `typescript:` for what a TypeScript file holds, `ts-references:` for what its names mean in a project, `literals:` for the methods that write a literal, `project:` for globs, the walk and reading files, `git:` for snapshots, base files and changes, `verification:` for verdicts and captured files, `models:` for the calls to decision models, `report:` for reports, candidates, shared evidence and the printed texts, `handoff:` for the parts that agents get, `snapshot:` for saved reviews, templates and imports.
 - A test that needs a repository runs git under `provide { Child.Fixed(git_test_vars(home)) }`: no settings of the machine, and a fixed author and time, so a commit has the same id in every run. `stand_in_git` puts a script in the place of git.
 - Test services in a `std.r#test.TempDir` under `std.sys.Host`. Never read the real home directory, network or user configuration.
 - To act between two steps of a protocol, or to make a write fail, wrap a std service in a test layer (`Meanwhile`, `Untouched`, `FullDisk`, `LateLink`) instead of adding a seam to the source.
