@@ -246,9 +246,11 @@ class Bare {
 
 --- described.ts
 /** ⟨t×1000⟩ */
-class Described {
-  first(): string { return "⟨q×2600⟩"; }
-  second(): number { return 1; }
+class Describing {
+  static Described = class {
+    first(): string { return "⟨q×2600⟩"; }
+    second(): number { return 1; }
+  };
 }
 
 --- vast.ts
